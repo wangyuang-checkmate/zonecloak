@@ -1,0 +1,64 @@
+=== tool launch (exit 0)
+2026-11-28T11:53:17Z started, version 0.1.0-dev
+=== zone change (exit 0)
+2026-11-28T11:53:31Z started, version 0.1.0-dev
+2026-11-28T11:53:41Z asking test.zcfixture.Target to quit
+=== cold start, auto (exit 0)
+2026-11-28T11:53:45Z started, version 0.1.0-dev
+2026-11-28T11:53:46Z test.zcfixture.Target is still starting; it is asked to quit once it is up
+2026-11-28T11:53:48Z asking test.zcfixture.Target to quit (it has finished starting)
+=== cold start, ask (exit 0)
+2026-11-28T11:54:05Z started, version 0.1.0-dev
+2026-11-28T11:54:19Z asking test.zcfixture.Target to quit
+=== second instance (exit 0)
+2026-11-28T11:54:23Z started, version 0.1.0-dev
+2026-11-28T11:54:28Z asking test.zcfixture.Target to quit
+=== target refuses to quit (exit 0)
+2026-11-28T11:54:31Z started, version 0.1.0-dev
+2026-11-28T11:54:32Z test.zcfixture.Target is still starting; it is asked to quit once it is up
+2026-11-28T11:54:34Z asking test.zcfixture.Target to quit (it has finished starting)
+2026-11-28T11:54:35Z asking test.zcfixture.Target to quit
+2026-11-28T11:54:44Z asking test.zcfixture.Target to quit
+2026-11-28T11:54:46Z asking test.zcfixture.Target to quit
+2026-11-28T11:54:47Z asking test.zcfixture.Target to quit
+=== target comes back by itself (exit 0)
+2026-11-28T11:54:55Z started, version 0.1.0-dev
+2026-11-28T11:54:55Z test.zcfixture.Target is still starting; it is asked to quit once it is up
+2026-11-28T11:54:57Z asking test.zcfixture.Target to quit (it has finished starting)
+2026-11-28T11:55:00Z asking test.zcfixture.Target to quit
+=== tool dies mid-restart (exit 0)
+2026-11-28T11:55:27Z started, version 0.1.0-dev
+2026-11-28T11:55:28Z test.zcfixture.Target is still starting; it is asked to quit once it is up
+2026-11-28T11:55:29Z asking test.zcfixture.Target to quit (it has finished starting)
+2026-11-28T11:55:33Z started, version 0.1.0-dev
+=== unreadable environments (exit 0)
+2026-11-28T11:55:35Z started, version 0.1.0-dev
+2026-11-28T11:55:54Z test.zcfixture.Target is still starting; it is asked to quit once it is up
+2026-11-28T11:55:56Z asking test.zcfixture.Target to quit (it has finished starting)
+=== restore (exit 0)
+2026-11-28T11:56:15Z started, version 0.1.0-dev
+=== browser chrome
+2026-11-28T11:56:25Z started, version 0.1.0-dev
+2026-11-28T11:56:40Z asking com.google.Chrome to quit
+2026-11-28T11:56:53Z com.google.Chrome is still starting; it is asked to quit once it is up
+2026-11-28T11:56:55Z asking com.google.Chrome to quit (it has finished starting)
+2026-11-28T11:57:44Z asking com.google.Chrome to quit
+=== browser edge
+2026-11-28T11:57:55Z started, version 0.1.0-dev
+2026-11-28T11:58:06Z asking com.microsoft.edgemac to quit
+2026-11-28T11:58:16Z com.microsoft.edgemac is still starting; it is asked to quit once it is up
+2026-11-28T11:58:17Z asking com.microsoft.edgemac to quit (it has finished starting)
+2026-11-28T11:59:11Z asking com.microsoft.edgemac to quit
+=== browser firefox
+2026-11-28T11:59:23Z started, version 0.1.0-dev
+2026-11-28T11:59:33Z asking org.mozilla.firefox to quit
+2026-11-28T12:00:10Z org.mozilla.firefox is still starting; it is asked to quit once it is up
+2026-11-28T12:00:12Z asking org.mozilla.firefox to quit (it has finished starting)
+2026-11-28T12:01:09Z asking org.mozilla.firefox to quit
+=== browser safari
+2026-11-28T12:01:22Z started, version 0.1.0-dev
+2026-11-28T12:01:38Z asking com.apple.Safari to quit
+2026-11-28T12:02:09Z com.apple.Safari is still starting; it is asked to quit once it is up
+2026-11-28T12:02:10Z asking com.apple.Safari to quit (it has finished starting)
+2026-11-28T12:02:11Z asking com.apple.Safari to quit
+2026-11-28T12:02:12Z asking com.apple.Safari to quit
