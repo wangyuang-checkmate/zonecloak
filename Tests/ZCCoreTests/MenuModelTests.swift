@@ -103,8 +103,17 @@ final class MenuModelTests: XCTestCase {
             AppRow(bundleID: "com.google.Chrome", status: .active(.injected), pendingInstances: 2, externalInstances: 1,
                    target: "Asia/Tokyo", keepWarmPaused: true),
         ], appNames: names)
-        let line = MenuModel.render(MenuModel.build(input, language: .zhHans))[2]
-        XCTAssertEqual(line, "Chrome    已生效 · 已注入 · 另有 2 个实例待处理 · 外部实例 1 个 · 保温已暂停")
+        let items = MenuModel.build(input, language: .zhHans)
+        // The restart is about the instances that are not right; the one that is stays.
+        XCTAssertEqual(MenuModel.render(items)[2], "Chrome    已生效 · 已注入 · 另有 2 个实例待处理 · 外部实例 1 个 · 保温已暂停    [重启]")
+        XCTAssertEqual(items[2].trailingCommand, .relaunch("com.google.Chrome"))
+        XCTAssertTrue(items.contains { $0.command == .relaunchAll })
+    }
+
+    func testAZoneThatWasNeverChosenIsShownAsSuch() {
+        let input = MenuInput(enabled: true, activeZone: "Asia/Shanghai", utcOffsetSeconds: 28800, following: false, zoneChosen: false)
+        XCTAssertEqual(MenuModel.build(input, language: .zhHans)[0].title, "已启用    Asia/Shanghai UTC+8 · 尚未选择时区（跟随系统）")
+        XCTAssertEqual(MenuModel.build(input, language: .en)[0].title, "On    Asia/Shanghai UTC+8 · no zone chosen yet (the system's)")
     }
 
     func testRestartAllOnlyWhenSomethingNeedsIt() {

@@ -111,9 +111,13 @@ public final class Service {
         var config: Config
         switch store.loadConfig(now: now) {
         case .value(let loaded): config = loaded
-        case .missing: config = Config(manualZone: systemZone)      // changes nothing until a zone is chosen
+        case .missing:
+            // Changes nothing until a zone is chosen: "follow" means the system zone until then.
+            config = Config(manualZone: systemZone)
+            config.zoneChosen = false
         case .unreadable:
             config = Config(manualZone: systemZone)
+            config.zoneChosen = false
             reset("config.json")
         }
         config = Service.sanitized(config, catalog: catalog, systemZone: systemZone)
@@ -152,8 +156,10 @@ public final class Service {
         var out = config
         if let zone = catalog.canonicalize(config.manualZone) {
             out.manualZone = zone
-        } else if config.manualZone != systemZone {
+        } else {
+            // Not a zone that can be a target: as if none had been chosen.
             out.manualZone = systemZone
+            out.zoneChosen = false
         }
         for (bundleID, rule) in config.rules {
             if bundleID.hasPrefix(ownBundlePrefix) || !CLIProtocol.isBundleIdentifier(bundleID) {
@@ -313,6 +319,7 @@ public final class Service {
             guard let valid = catalog.canonicalize(zone) else { reply(failed(t(.cliZoneUnknown, ["zone": zone]))); return }
             var config = driver.config
             config.manualZone = valid
+            config.zoneChosen = true
             guard commit(config) else { reply(failed(t(.cliWriteFailed))); return }
             reply(ok(withRestartHint(t(.cliZoneSet, ["zone": valid]))))
 
@@ -501,13 +508,13 @@ public final class Service {
         let offset = TimeZone(identifier: zone)?.secondsFromGMT(for: Date(timeIntervalSince1970: driver.world.now)) ?? 0
         let rows = driver.rows()
         var attention: [AttentionKind] = []
-        if rows.contains(where: { [.needsRelaunch, .paused, .stale, .ineffective].contains($0.status) }) {
+        if Planner.wrongZoneRunning(driver.state, config: driver.config, world: driver.world) {
             attention.append(.wrongZoneRunning)
         }
         if host.read(.loginItem) != .bool(true) || host.loginItemNeedsApproval { attention.append(.noLoginProtection) }
         return MenuInput(enabled: driver.config.enabled, activeZone: zone, utcOffsetSeconds: offset, following: driver.config.syncEnabled,
                          attention: attention, rows: rows, appNames: driver.appNames, features: features,
-                         startAtLogin: driver.config.startAtLogin)
+                         startAtLogin: driver.config.startAtLogin, zoneChosen: driver.config.zoneChosen)
     }
 
     func statusText() -> String {

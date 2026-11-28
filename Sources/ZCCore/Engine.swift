@@ -161,13 +161,8 @@ public final class EngineDriver {
             }
             let event = queue.removeFirst()
             world = makeWorld(platform.snapshot(managed: managedBundles()))
-            // A change of the system zone is noticed here rather than through a notification of its
-            // own, so that it is recorded before anything is judged against the new zone. The zone
-            // last seen is part of the saved state: a change made while the tool was not running
-            // is noticed at its next start in the same way.
-            if let known = state.lastSystemZone, known != world.systemZone {
-                step(.carrierChanged(.systemZone(from: known, to: world.systemZone)))
-            }
+            // A change of the system zone needs no event of its own: the planner compares each
+            // world with the zone it saw last and records the change first.
             step(event)
         }
     }

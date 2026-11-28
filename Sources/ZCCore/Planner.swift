@@ -69,7 +69,8 @@ public enum Planner {
     public static func activeZone(_ state: EngineState, _ config: Config, _ world: World) -> ZoneID {
         if config.carrier == .system { return world.systemZone }
         if config.syncEnabled, let z = state.syncedZone { return z }
-        return config.manualZone
+        // Nothing was chosen yet: follow the system, whatever it is set to.
+        return config.zoneChosen ? config.manualZone : world.systemZone
     }
 
     /// The zone a rule asks for, or `nil` when the app is not managed.
@@ -320,11 +321,22 @@ public enum Planner {
         // "Shut down cleanly" is only true from the power-off to the exit. Anything that happens
         // afterwards means the tool is still at work, and a death from here on is a crash again.
         if case .powerOff = event {} else { state.cleanShutdown = false }
+        // A change of the system zone is recorded before anything is judged against the new zone,
+        // and within the step that notices it: a step of its own ahead of `.toolStarted` would
+        // act on a state the start then resets. The zone last seen is saved, so a change made
+        // while the tool was not running is noticed at its next start in the same way.
+        if let last = state.lastSystemZone, last != world.systemZone {
+            if case .carrierChanged(.systemZone) = event {
+                // Whoever sent the event records it below.
+            } else {
+                recordEpoch(.systemZone(from: last, to: world.systemZone), &state, world)
+            }
+        }
+        state.lastSystemZone = world.systemZone
         expireLaunches(&state, config, world, &actions)
         endSuspension(&state, config, world)
 
         handle(event, &state, config, world, &actions)
-        state.lastSystemZone = world.systemZone
         advanceIntents(&state, config, world, &actions)
         observe(&state, config, world, &actions)
         keepWarm(&state, config, world, &actions)
@@ -362,6 +374,13 @@ public enum Planner {
                 if case .launching(let since, let tz) = intent.phase {
                     let product = instances(of: b, world)
                         .filter { state.ledger[$0.key] == nil && $0.key.start >= since - 1 && isOrdinaryStart($0) }
+                        .filter { p in
+                            // Where the environment can be read it has to show what the reopen
+                            // passed; otherwise this is a start by somebody else in the meantime.
+                            guard case .readable(let seen, _) = p.env else { return true }
+                            if let passed = tz { return seen.map { same($0, passed) } ?? false }
+                            return seen == nil
+                        }
                         .min { $0.key.start < $1.key.start }
                     if let product = product {
                         state.ledger[product.key] = LedgerEntry(tz: tz, args: intent.args, launchedAt: since)
@@ -406,8 +425,7 @@ public enum Planner {
 
         case .carrierChanged(let epoch):
             // Recorded in every scope: it is a fact about the past that scope C needs later.
-            state.epochs.append(EpochEntry(time: world.now, event: epoch))
-            if state.epochs.count > 64 { state.epochs.removeFirst(state.epochs.count - 64) }
+            recordEpoch(epoch, &state, world)
 
         case .syncCommitted(let zone):
             state.syncedZone = zone
@@ -441,9 +459,12 @@ public enum Planner {
                 // that instance is evaluated below as a process the tool did not start.
                 if reopening { state.intents[b] = nil }
                 // Which instance takes an open is the system's choice. When it chose one that runs
-                // in another zone (somebody else's, next to the tool's own), say so.
+                // in another zone (somebody else's next to the tool's own, or a cold start the
+                // process list did not show yet), say so. An instance the list still does not
+                // show was not started by the tool: it reads whatever a plain start reads.
+                let wanted = want(b, state, config, world)
                 let landed = world.procs.first { $0.key == key }
-                let right = landed.map { runs($0, with: want(b, state, config, world), state, config, world) } ?? true
+                let right = landed.map { runs($0, with: wanted, state, config, world) } ?? same(wanted, carrierZone(config, world))
                 actions.append(.report(AppReport(b, right ? .delivered : .misdelivered)))
             } else {
                 let reason = outcome.error ?? "no application was returned"
@@ -575,6 +596,11 @@ public enum Planner {
             state.warmDue = [:]
             state.warmChecking = []
         }
+    }
+
+    private static func recordEpoch(_ event: EpochEvent, _ state: inout EngineState, _ world: World) {
+        state.epochs.append(EpochEntry(time: world.now, event: event))
+        if state.epochs.count > 64 { state.epochs.removeFirst(state.epochs.count - 64) }
     }
 
     /// A launch whose completion is overdue stops blocking its app. It is remembered, so that a
@@ -795,6 +821,9 @@ public enum Planner {
             guard !maybeOurs else { continue }
             // Only a cold start outside the tool is repaired automatically.
             guard state.ledger[p.key] == nil, isOrdinaryStart(p), instances(of: b, world).count == 1 else { continue }
+            // And never on a guess: whether this process followed a change of the system zone is
+            // not known, so it is flagged for the user and left running.
+            guard otherCandidate(p, state, config, world) == nil else { continue }
             guard autoAllowed(p, state, config, world) else { continue }
             let age = world.now - p.key.start
             let young = age < config.timing.repairWindow
@@ -892,9 +921,25 @@ public enum Planner {
 
     // MARK: Rows for the UI
 
-    /// Apps whose restart button is meaningful right now.
+    /// Apps whose restart button is meaningful right now: the whole app needs a restart, or one of
+    /// its instances does next to another that is right.
     public static func pendingRelaunch(_ state: EngineState, config: Config, world: World) -> [BundleID] {
-        rows(state, config: config, world: world).filter { $0.status == .needsRelaunch || $0.status == .paused }.map(\.bundleID)
+        rows(state, config: config, world: world)
+            .filter { $0.status == .needsRelaunch || $0.status == .paused || $0.pendingInstances > 0 }
+            .map(\.bundleID)
+    }
+
+    /// Whether some instance the tool is responsible for runs in another zone than the wanted one
+    /// right now. This is about processes, not rows: an app the tool is only waiting to reopen
+    /// is not running at all, and an instance in the wrong zone next to a right one is.
+    public static func wrongZoneRunning(_ state: EngineState, config: Config, world: World) -> Bool {
+        world.procs.contains { p in
+            switch classify(p, state, config, world) {
+            case .needsRelaunch, .ineffective: return true
+            case .stale: return p.isRegularApp
+            case .active, .unmanaged, .external: return false
+            }
+        }
     }
 
     public static func rows(_ state: EngineState, config: Config, world: World) -> [AppRow] {

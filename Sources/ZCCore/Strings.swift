@@ -17,6 +17,7 @@ public enum StringKey: String, CaseIterable, Sendable {
     case disabled
     case followingExit
     case fixedZone
+    case zoneNotChosen
 
     case attentionZoneNotExit
     case attentionHomeNetwork
@@ -200,6 +201,7 @@ public enum Strings {
         case .disabled: return ("已停用", "Off")
         case .followingExit: return ("跟随出口", "follows the exit")
         case .fixedZone: return ("手动", "manual")
+        case .zoneNotChosen: return ("尚未选择时区（跟随系统）", "no zone chosen yet (the system's)")
 
         case .attentionZoneNotExit: return ("时区 ≠ 出口", "zone ≠ exit")
         case .attentionHomeNetwork: return ("本地网络", "home network")
