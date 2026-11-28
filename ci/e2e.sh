@@ -641,17 +641,54 @@ run() {
   return 0
 }
 
-# What the system's privacy service logged while the tool asked browsers to quit and reopened
-# them. Recorded, not judged: on the hosted Macs these permissions are granted in advance, so no
-# prompt can appear here. Lines that name the tool would still show that its requests went
-# through that gate. (By its full path: "log" by itself is the function of ci/lib.sh.)
+# What the system's privacy service (TCC) logged while the tool asked browsers to quit and
+# reopened them. Recorded, not judged: on the hosted Macs these permissions are granted in
+# advance, so no prompt can appear here, but every request that involves the tool is in the log
+# with the service it was about and the answer. Kept: those requests in full (all lines that
+# share a message number with a line naming the tool), and the tail of the whole log of the
+# window. (By its full path: "log" by itself is the function of ci/lib.sh.)
 tcc_log() {
-  local minutes file="$ZC_RESULTS/logs/tcc-e2e-$id.txt"
+  local minutes all="$ZC_RESULTS/logs/tcc-e2e-all-$id.txt" ours="$ZC_RESULTS/logs/tcc-e2e-$id.txt"
   minutes=$(( ( $(date +%s) - started_at ) / 60 + 1 ))
-  /usr/bin/log show --last "${minutes}m" --style compact --predicate 'subsystem == "com.apple.TCC"' 2>/dev/null \
-    | grep -i -E "zonecloak|zcprobe|AppleEvents" | tail -n 300 >"$file"
-  echo "lines of the privacy log in the last $minutes min that name the tool or Apple events: $(wc -l <"$file" | tr -d ' ')"
-  echo "of which name zonecloak: $(grep -c -i zonecloak "$file")"
+  /usr/bin/log show --last "${minutes}m" --style compact --predicate 'subsystem == "com.apple.TCC"' >"$all" 2>/dev/null
+  python3 - "$all" "$ours" <<'PY'
+import collections, re, sys
+
+everything, kept_path = sys.argv[1], sys.argv[2]
+lines = open(everything, encoding="utf-8", errors="replace").read().splitlines()
+tool = re.compile(r"zonecloak|zcprobe|zcfixture", re.I)
+number = re.compile(r"msgID=([0-9]+\.[0-9]+)")
+wanted = set()
+for line in lines:
+    found = number.search(line)
+    if found and tool.search(line):
+        wanted.add(found.group(1))
+kept = []
+for line in lines:
+    found = number.search(line)
+    if tool.search(line) or (found and found.group(1) in wanted):
+        kept.append(line)
+with open(kept_path, "w", encoding="utf-8") as handle:
+    handle.write("\n".join(kept) + "\n")
+
+services, answers = collections.Counter(), collections.Counter()
+as_sender = collections.Counter()
+for line in kept:
+    service = re.search(r"service=(kTCCService\w+)", line)
+    if service:
+        services[service.group(1)] += 1
+    answer = re.search(r"AUTHREQ_RESULT: .*?authValue=(\d+)", line)
+    if answer:
+        answers[answer.group(1)] += 1
+    if "kTCCServiceAppleEvents" in line and re.search(r"(accessing|responsible)=\{TCCDProcess: identifier=app\.zonecloak", line):
+        as_sender["apple events sent by the tool"] += 1
+print("lines of the privacy log in this window: %d" % len(lines))
+print("lines of requests that involve the tool: %d (%d requests)" % (len(kept), len(wanted)))
+print("services those requests were about: %s" % (dict(services) or "none named"))
+print("answers (authValue): %s" % (dict(answers) or "none"))
+print("requests about Apple events with the tool as the sender: %d" % as_sender["apple events sent by the tool"])
+PY
+  tail -c 300000 "$all" >"$all.cut" && mv "$all.cut" "$all"
   return 0
 }
 
