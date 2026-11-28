@@ -25,6 +25,8 @@ final class ProtocolTests: XCTestCase {
         try roundTrip(.setRule(app: "com.google.Chrome", mode: "follow", enforce: "ask"))
         try roundTrip(.setRule(app: "com.google.Chrome", mode: "America/Argentina/Buenos_Aires", enforce: "auto"))
         try roundTrip(.removeRule(app: "com.google.Chrome"))
+        try roundTrip(.setStartAtLogin(true))
+        try roundTrip(.setStartAtLogin(false))
         try roundTrip(.open(app: "com.google.Chrome", urls: ["https://example.com/a?b=c"], restart: true, args: ["--incognito"]))
         try roundTrip(.open(app: "org.mozilla.firefox", urls: [], restart: false, args: []))
         try roundTrip(.relaunch(app: "com.apple.Safari"))

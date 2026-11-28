@@ -92,6 +92,8 @@ public enum StringKey: String, CaseIterable, Sendable {
     case cliLoginItemOff
     case cliLoginItemNeedsApproval
     case cliLoginItemFailed
+    case cliCannotManageSelf
+    case cliWriteFailed
     case noticeFileReset
     case ruleFollow
     case ruleReal
@@ -249,6 +251,8 @@ public enum Strings {
         case .cliLoginItemNeedsApproval:
             return ("登录项已登记，但需要你在 系统设置 → 通用 → 登录项 里允许", "registered, but it needs your approval in System Settings → General → Login Items")
         case .cliLoginItemFailed: return ("登录项设置失败：{reason}", "the login item could not be changed: {reason}")
+        case .cliCannotManageSelf: return ("不能给 ZoneCloak 自己设规则", "ZoneCloak cannot manage itself")
+        case .cliWriteFailed: return ("设置没有保存成功", "the settings could not be saved")
         case .noticeFileReset: return ("{file} 无法读取，已另存并重置", "{file} could not be read; it was set aside and reset")
         case .ruleFollow: return ("跟随", "follow")
         case .ruleReal: return ("保持真实时区", "real zone")

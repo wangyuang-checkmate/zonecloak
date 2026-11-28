@@ -19,6 +19,8 @@ public enum CLICommand: Equatable, Sendable {
     /// Adds or replaces the rule of one app. `mode` is "follow", "real" or a zone; `enforce` is "auto" or "ask".
     case setRule(app: BundleID, mode: String, enforce: String)
     case removeRule(app: BundleID)
+    /// Whether the tool registers itself to start with the login session.
+    case setStartAtLogin(Bool)
     /// Start an app with its zone, or hand URLs to it. With `restart`, an instance running in the wrong zone is restarted first.
     case open(app: BundleID, urls: [String], restart: Bool, args: [String])
     case relaunch(app: BundleID)
@@ -152,7 +154,7 @@ public enum CLIProtocol {
             guard enforce == "auto" || enforce == "ask" else { throw ProtocolError.invalid("enforce") }
         case .debugShowMenu(let hold):
             guard hold.isFinite, hold >= 0, hold <= 60 else { throw ProtocolError.invalid("holdSeconds") }
-        case .status, .doctor, .relaunchAll, .restore, .setEnabled, .quit, .version, .debugShowSettings:
+        case .status, .doctor, .relaunchAll, .restore, .setEnabled, .setStartAtLogin, .quit, .version, .debugShowSettings:
             break
         }
     }
@@ -194,6 +196,9 @@ public enum CLIProtocol {
         case .restore: object["command"] = "restore"
         case .setEnabled(let on):
             object["command"] = "setEnabled"
+            object["enabled"] = on
+        case .setStartAtLogin(let on):
+            object["command"] = "setStartAtLogin"
             object["enabled"] = on
         case .quit(let handover):
             object["command"] = "quit"
@@ -287,6 +292,9 @@ public enum CLIProtocol {
         case "setEnabled":
             try only("enabled")
             command = .setEnabled(try need(wire.enabled, "enabled"))
+        case "setStartAtLogin":
+            try only("enabled")
+            command = .setStartAtLogin(try need(wire.enabled, "enabled"))
         case "quit":
             try only("handover")
             command = .quit(handover: try need(wire.handover, "handover"))

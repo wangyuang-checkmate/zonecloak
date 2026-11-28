@@ -182,6 +182,18 @@ public enum Planner {
         return .presumed
     }
 
+    /// Whether an instance the tool is responsible for runs with a zone other than the wanted one.
+    /// Nothing is ever handed to such an instance.
+    public static func hasWrongZoneInstance(_ bundleID: BundleID, _ state: EngineState, _ config: Config, _ world: World) -> Bool {
+        let wanted = want(bundleID, state, config, world)
+        return instances(of: bundleID, world).contains { !isForeign($0, state) && actual($0, state, config, world) != wanted }
+    }
+
+    /// Whether the tool is in the middle of quitting or starting this app.
+    public static func isBusy(_ bundleID: BundleID, _ state: EngineState) -> Bool {
+        state.intents[bundleID] != nil || state.pendingLaunches[bundleID] != nil
+    }
+
     // MARK: Automatic repair gating
 
     static func proofKey(_ bundleID: BundleID, _ world: World) -> String { "\(bundleID)|\(world.osBuild)" }

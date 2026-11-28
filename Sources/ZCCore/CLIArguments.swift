@@ -37,6 +37,7 @@ public enum CLIArguments {
                                       --restart first restarts an instance that runs in the wrong zone
       relaunch <app> | --all          restart apps that need it
       enable | disable                the master switch
+      autostart on | off              start ZoneCloak with the login session
       restore                         undo every change ZoneCloak made outside itself
       quit                            quit ZoneCloak
       version
@@ -115,6 +116,9 @@ public enum CLIArguments {
             }
         case "enable": return noArguments(.setEnabled(true))
         case "disable": return noArguments(.setEnabled(false))
+        case "autostart":
+            guard rest == ["on"] || rest == ["off"] else { return .failure(UsageError("usage: zonecloak autostart on | off")) }
+            return .success(Invocation(command: .setStartAtLogin(rest == ["on"])))
         case "restore":
             // --wait is accepted for scripts written against the documented form; restore always waits.
             guard rest.isEmpty || rest == ["--wait"] else { return .failure(UsageError("usage: zonecloak restore")) }
