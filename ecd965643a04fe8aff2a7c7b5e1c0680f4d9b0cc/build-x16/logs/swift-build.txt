@@ -1,0 +1,10 @@
+Building for production...
+[0/8] Write sources
+[3/8] Write swift-version--79AA4F9932D1E87A.txt
+[5/9] Compiling ZCCore Model.swift
+[6/11] Compiling zonecloak main.swift
+[7/11] Compiling zcprobe main.swift
+[7/11] Write Objects.LinkFileList
+[9/11] Linking zcprobe
+[9/11] Linking zonecloak
+Build complete! (10.27s)

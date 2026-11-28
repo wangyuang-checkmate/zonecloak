@@ -1,0 +1,26 @@
+dist/stage/ZoneCloak.app/Contents/Info.plist: OK
+dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbe.app/Contents/Info.plist: OK
+dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app/Contents/Info.plist: OK
+dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbe.app: replacing existing signature
+dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app: replacing existing signature
+dist/stage/ZoneCloak.app: replacing existing signature
+--prepared:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbe.app
+--prepared:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app
+--validated:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbe.app
+--validated:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app
+dist/stage/ZoneCloak.app: valid on disk
+dist/stage/ZoneCloak.app: satisfies its Designated Requirement
+{
+ "builder": "x16",
+ "sdk": "15.5",
+ "sha256": "2e93674068ceec07d176f81c3b3758ba55b13c3f8d9089168c81206ca5926939",
+ "swift": "Apple Swift version 6.1.2 (swiftlang-6.1.2.1.2 clang-1700.0.13.5)",
+ "version": "0.1.0-dev",
+ "xcode": "Xcode 16.4 Build version 16F6",
+ "zip": "ZoneCloak-0.1.0-dev-x16.zip"
+}
+total 1168
+drwxr-xr-x  4 runner  staff     128 Nov 28 08:52 .
+drwxr-xr-x  4 runner  staff     128 Nov 28 08:52 ..
+-rw-r--r--  1 runner  staff     302 Nov 28 08:52 build-x16.json
+-rw-r--r--  1 runner  staff  589964 Nov 28 08:52 ZoneCloak-0.1.0-dev-x16.zip
