@@ -133,17 +133,37 @@ collect_diagnostics() {
 }
 
 # --- release ----------------------------------------------------------------------------------
-# Collects the release assets from the first builder's artifact into dist/release.
+# Collects the release assets from the first builder's artifact into dist/release, and the text of
+# the release into dist/release-notes.md.
 cmd_release_prepare() {
-  local first
+  local first version dir="" candidate
   first="$(python3 -c 'import json; print(json.load(open("ci/plan.json"))["builders"][0]["id"])')"
+  version="$(tr -d '[:space:]' <VERSION)"
   rm -rf dist/release && mkdir -p dist/release
-  local zip=""
-  for zip in dist/in/app-"$first"/ZoneCloak-*-"$first".zip dist/in/ZoneCloak-*-"$first".zip; do
-    [ -f "$zip" ] && break
+  # One directory per artifact when several were downloaded, files directly in dist/in otherwise.
+  for candidate in "dist/in/app-$first" dist/in; do
+    if ls "$candidate"/ZoneCloak-*-"$first".zip >/dev/null 2>&1; then dir="$candidate"; break; fi
   done
-  step "collect assets" sh -c "cp '$zip' '$(dirname "$zip")/build-$first.json' dist/release/ && ls -la dist/release" || return 1
+  step "find the built app" test -n "$dir" || return 1
+  step "collect assets" sh -c "cp '$dir'/ZoneCloak-*-'$first'.zip '$dir/install.sh' '$dir/uninstall.sh' dist/release/ && ls -la dist/release" || return 1
+  # The installer downloads one archive and checks it against a checksum it carries: both must be this one.
+  # shellcheck disable=SC2016  # the variables belong to the inner script
+  step "installer names this archive" sh -c '
+    cd dist/release || exit 1
+    zip="$(ls ZoneCloak-*.zip)"
+    sum="$(shasum -a 256 "$zip" | cut -d" " -f1)"
+    grep -q "$zip" install.sh || { echo "install.sh does not name $zip"; exit 1; }
+    grep -q "$sum" install.sh || { echo "install.sh does not carry the checksum of $zip"; exit 1; }
+    echo "$zip $sum"' || return 1
   step "checksums" sh -c 'cd dist/release && shasum -a 256 -- * >SHA256SUMS && cat SHA256SUMS' || return 1
+  if [ -f "docs/release-notes/$version.md" ]; then
+    cp "docs/release-notes/$version.md" dist/release-notes.md
+  elif [ "${ZC_PUBLISH:-no}" = "release" ]; then
+    step "release notes for $version" false
+    return 1
+  else
+    printf 'ZoneCloak %s\n' "$version" >dist/release-notes.md
+  fi
 }
 
 cmd_release() {
