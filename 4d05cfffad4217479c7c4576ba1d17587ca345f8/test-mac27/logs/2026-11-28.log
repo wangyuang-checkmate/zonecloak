@@ -1,0 +1,37 @@
+2026-11-28T11:51:39Z started, version 0.1.0-dev
+2026-11-28T11:51:52Z verify: page
+2026-11-28T11:51:53Z verify: beacon
+2026-11-28T11:51:53Z verify: worker
+2026-11-28T11:51:53Z verify: rejected: token
+2026-11-28T11:51:53Z verify: worker
+2026-11-28T11:51:54Z verify: service worker
+2026-11-28T11:51:54Z verify: frame
+2026-11-28T11:51:54Z verify: result
+2026-11-28T11:51:54Z verify: beacon
+2026-11-28T11:51:59Z verify: page
+2026-11-28T11:51:59Z verify: beacon
+2026-11-28T11:51:59Z verify: worker
+2026-11-28T11:51:59Z verify: rejected: token
+2026-11-28T11:51:59Z verify: worker
+2026-11-28T11:51:59Z verify: service worker
+2026-11-28T11:51:59Z verify: frame
+2026-11-28T11:51:59Z verify: result
+2026-11-28T11:51:59Z verify: beacon
+2026-11-28T11:52:06Z verify: page
+2026-11-28T11:52:08Z verify: beacon
+2026-11-28T11:52:08Z verify: rejected: token
+2026-11-28T11:52:08Z verify: worker
+2026-11-28T11:52:08Z verify: worker
+2026-11-28T11:52:08Z verify: service worker
+2026-11-28T11:52:09Z verify: frame
+2026-11-28T11:52:09Z verify: result
+2026-11-28T11:52:09Z verify: beacon
+2026-11-28T11:52:16Z verify: page
+2026-11-28T11:52:16Z verify: beacon
+2026-11-28T11:52:16Z verify: worker
+2026-11-28T11:52:17Z verify: rejected: token
+2026-11-28T11:52:17Z verify: worker
+2026-11-28T11:52:17Z verify: service worker
+2026-11-28T11:52:17Z verify: frame
+2026-11-28T11:52:17Z verify: result
+2026-11-28T11:52:17Z verify: beacon
