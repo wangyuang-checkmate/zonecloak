@@ -1,0 +1,8 @@
+[09:45:23] verdict: S12 = PASS (at least two echo and two geolocation services answer in a form that can be decoded)
+[09:47:38] verdict: S2-chrome = PASS (every channel follows the zone given at launch (three zones))
+[09:47:38] verdict: S2-edge = PASS (every channel follows the zone given at launch (three zones))
+[09:47:39] verdict: S2-firefox = PASS (every channel follows the zone given at launch (three zones))
+[09:47:39] verdict: S2-safari = PASS (every channel follows the zone given at launch (three zones))
+[09:47:48] verdict: S5 = PASS (graceful quits are accepted and complete; a refusing target is reported, not forced)
+[09:47:52] verdict: S2b = INCONCLUSIVE (the Electron package has no Electron.app)
+[09:49:53] verdict: S10 = PASS (a process pinned with TZ keeps its zone across a system zone change; what follows live is in the data)

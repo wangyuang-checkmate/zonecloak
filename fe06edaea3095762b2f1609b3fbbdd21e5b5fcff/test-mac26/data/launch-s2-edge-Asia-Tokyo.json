@@ -1,0 +1,28 @@
+{
+  "__XPC_TZ" : "Asia\/Tokyo",
+  "active" : false,
+  "argv" : [
+    "\/Applications\/Microsoft Edge.app\/Contents\/MacOS\/Microsoft Edge",
+    "--user-data-dir=\/Users\/runner\/work\/_temp\/zc-results\/profiles\/s2-edge-Asia-Tokyo",
+    "--no-first-run",
+    "--no-default-browser-check",
+    "--use-mock-keychain",
+    "--disable-search-engine-choice-screen"
+  ],
+  "bundleIdentifier" : "com.microsoft.edgemac",
+  "environment" : "readable",
+  "hasTZFILE" : false,
+  "hidden" : false,
+  "newInstanceRequested" : true,
+  "ok" : true,
+  "parentPid" : 1,
+  "pid" : 4805,
+  "pidsBefore" : [
+
+  ],
+  "requestedAt" : 1795859165.580817,
+  "returnedAfterSeconds" : 0.23500800132751465,
+  "startTime" : 1795859165.592988,
+  "TZ" : "Asia\/Tokyo",
+  "wasAlreadyRunning" : false
+}

@@ -1,0 +1,12 @@
+{
+  "allExited" : false,
+  "bundleIdentifier" : "app.zonecloak.ZCProbe",
+  "instances" : [
+    {
+      "accepted" : true,
+      "exitedAfterSeconds" : null,
+      "pid" : 6848
+    }
+  ],
+  "timeoutSeconds" : 6
+}

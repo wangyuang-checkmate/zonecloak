@@ -1,0 +1,26 @@
+{
+  "__XPC_TZ" : null,
+  "active" : true,
+  "argv" : [
+    "\/Applications\/Firefox.app\/Contents\/MacOS\/firefox",
+    "-profile",
+    "\/Users\/runner\/work\/_temp\/zc-results\/profiles\/s10-firefox",
+    "-no-remote"
+  ],
+  "bundleIdentifier" : "org.mozilla.firefox",
+  "environment" : "readable",
+  "hasTZFILE" : false,
+  "hidden" : false,
+  "newInstanceRequested" : false,
+  "ok" : true,
+  "parentPid" : 1,
+  "pid" : 8472,
+  "pidsBefore" : [
+    8472
+  ],
+  "requestedAt" : 1795859353.4980459,
+  "returnedAfterSeconds" : 0.014560222625732422,
+  "startTime" : 1795859323.0995221,
+  "TZ" : null,
+  "wasAlreadyRunning" : true
+}

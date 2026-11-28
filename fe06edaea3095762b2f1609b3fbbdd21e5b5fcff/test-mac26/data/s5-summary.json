@@ -1,0 +1,193 @@
+{
+ "allBrowserQuitsClean": true,
+ "browsers": {
+  "chrome": {
+   "clean": 4,
+   "quits": 4,
+   "slowest": 1.5034679174423218
+  },
+  "edge": {
+   "clean": 4,
+   "quits": 4,
+   "slowest": 1.2087799310684204
+  },
+  "firefox": {
+   "clean": 4,
+   "quits": 4,
+   "slowest": 2.712899923324585
+  },
+  "safari": {
+   "clean": 4,
+   "quits": 4,
+   "slowest": 1.2145140171051025
+  }
+ },
+ "pass": true,
+ "probeQuitsCleanly": true,
+ "quits": {
+  "quit-s2-chrome-America-New-York": {
+   "allExited": true,
+   "instances": [
+    {
+     "accepted": true,
+     "exitedAfterSeconds": 0.4113919734954834
+    }
+   ]
+  },
+  "quit-s2-chrome-Asia-Tokyo": {
+   "allExited": true,
+   "instances": [
+    {
+     "accepted": true,
+     "exitedAfterSeconds": 0.4036600589752197
+    }
+   ]
+  },
+  "quit-s2-chrome-Europe-Kyiv": {
+   "allExited": true,
+   "instances": [
+    {
+     "accepted": true,
+     "exitedAfterSeconds": 1.015578031539917
+    }
+   ]
+  },
+  "quit-s2-chrome-control": {
+   "allExited": true,
+   "instances": [
+    {
+     "accepted": true,
+     "exitedAfterSeconds": 1.5034679174423218
+    }
+   ]
+  },
+  "quit-s2-edge-America-New-York": {
+   "allExited": true,
+   "instances": [
+    {
+     "accepted": true,
+     "exitedAfterSeconds": 0.4020479917526245
+    }
+   ]
+  },
+  "quit-s2-edge-Asia-Tokyo": {
+   "allExited": true,
+   "instances": [
+    {
+     "accepted": true,
+     "exitedAfterSeconds": 0.9088330268859863
+    }
+   ]
+  },
+  "quit-s2-edge-Europe-Kyiv": {
+   "allExited": true,
+   "instances": [
+    {
+     "accepted": true,
+     "exitedAfterSeconds": 0.40179991722106934
+    }
+   ]
+  },
+  "quit-s2-edge-control": {
+   "allExited": true,
+   "instances": [
+    {
+     "accepted": true,
+     "exitedAfterSeconds": 1.2087799310684204
+    }
+   ]
+  },
+  "quit-s2-firefox-America-New-York": {
+   "allExited": true,
+   "instances": [
+    {
+     "accepted": true,
+     "exitedAfterSeconds": 2.712899923324585
+    }
+   ]
+  },
+  "quit-s2-firefox-Asia-Tokyo": {
+   "allExited": true,
+   "instances": [
+    {
+     "accepted": true,
+     "exitedAfterSeconds": 1.0199940204620361
+    }
+   ]
+  },
+  "quit-s2-firefox-Europe-Kyiv": {
+   "allExited": true,
+   "instances": [
+    {
+     "accepted": true,
+     "exitedAfterSeconds": 1.302562952041626
+    }
+   ]
+  },
+  "quit-s2-firefox-control": {
+   "allExited": true,
+   "instances": [
+    {
+     "accepted": true,
+     "exitedAfterSeconds": 1.201475977897644
+    }
+   ]
+  },
+  "quit-s2-safari-America-New-York": {
+   "allExited": true,
+   "instances": [
+    {
+     "accepted": true,
+     "exitedAfterSeconds": 1.2145140171051025
+    }
+   ]
+  },
+  "quit-s2-safari-Asia-Tokyo": {
+   "allExited": true,
+   "instances": [
+    {
+     "accepted": true,
+     "exitedAfterSeconds": 0.8085919618606567
+    }
+   ]
+  },
+  "quit-s2-safari-Europe-Kyiv": {
+   "allExited": true,
+   "instances": [
+    {
+     "accepted": true,
+     "exitedAfterSeconds": 0.501317024230957
+    }
+   ]
+  },
+  "quit-s2-safari-control": {
+   "allExited": true,
+   "instances": [
+    {
+     "accepted": true,
+     "exitedAfterSeconds": 0.7036759853363037
+    }
+   ]
+  },
+  "s5-quit-probe": {
+   "allExited": true,
+   "instances": [
+    {
+     "accepted": true,
+     "exitedAfterSeconds": 0.1025770902633667
+    }
+   ]
+  },
+  "s5-quit-stubborn": {
+   "allExited": false,
+   "instances": [
+    {
+     "accepted": true,
+     "exitedAfterSeconds": null
+    }
+   ]
+  }
+ },
+ "stubbornStaysAndIsReported": true,
+ "tccLinesMentioningUs": 0
+}

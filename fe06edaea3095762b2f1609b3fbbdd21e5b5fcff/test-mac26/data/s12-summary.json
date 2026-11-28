@@ -1,0 +1,317 @@
+{
+ "anyAnswer": true,
+ "echo": {
+  "akamai": {
+   "decoded": true,
+   "error": null,
+   "families": [
+    "v4"
+   ],
+   "ms": 38,
+   "status": 200,
+   "type": "text/html",
+   "version": 4
+  },
+  "amazon": {
+   "decoded": true,
+   "error": null,
+   "families": [
+    "v4"
+   ],
+   "ms": 499,
+   "status": 200,
+   "type": "text/plain;charset=UTF-8",
+   "version": 4
+  },
+  "cloudflare-trace": {
+   "decoded": true,
+   "error": null,
+   "families": [
+    "v4"
+   ],
+   "ms": 97,
+   "status": 200,
+   "type": "text/plain",
+   "version": 4
+  },
+  "cloudflare-v4-literal": {
+   "decoded": true,
+   "error": null,
+   "families": [
+    "literal-v4"
+   ],
+   "ms": 22,
+   "status": 200,
+   "type": "text/plain",
+   "version": 4
+  },
+  "cloudflare-v6-literal": {
+   "decoded": false,
+   "error": "URLError: <urlopen error [Errno 65] No route to host>",
+   "families": [
+    "literal-v6"
+   ],
+   "ms": 0,
+   "status": null,
+   "type": null,
+   "version": null
+  },
+  "icanhazip-v4": {
+   "decoded": true,
+   "error": null,
+   "families": [
+    "v4"
+   ],
+   "ms": 44,
+   "status": 200,
+   "type": "text/plain",
+   "version": 4
+  },
+  "icanhazip-v6": {
+   "decoded": false,
+   "error": "URLError: <urlopen error [Errno 8] nodename nor servname provided, or not known>",
+   "families": [
+    "dns-error: [Errno 8] nodename nor servname provided, or not known"
+   ],
+   "ms": 9,
+   "status": null,
+   "type": null,
+   "version": null
+  },
+  "ipify": {
+   "decoded": true,
+   "error": null,
+   "families": [
+    "v4"
+   ],
+   "ms": 122,
+   "status": 200,
+   "type": "text/plain",
+   "version": 4
+  },
+  "ipify-json": {
+   "decoded": true,
+   "error": null,
+   "families": [
+    "v4"
+   ],
+   "ms": 86,
+   "status": 200,
+   "type": "application/json",
+   "version": 4
+  },
+  "ipify-v6": {
+   "decoded": false,
+   "error": "URLError: <urlopen error [Errno 8] nodename nor servname provided, or not known>",
+   "families": [
+    "dns-error: [Errno 8] nodename nor servname provided, or not known"
+   ],
+   "ms": 10,
+   "status": null,
+   "type": null,
+   "version": null
+  }
+ },
+ "geo": {
+  "freeipapi": {
+   "error": null,
+   "families": [
+    "v4"
+   ],
+   "keys": [
+    "asn",
+    "asnOrganization",
+    "capital",
+    "cityName",
+    "continent",
+    "continentCode",
+    "countryCode",
+    "countryName",
+    "currencies[0]",
+    "currencies[1]",
+    "currencies[2]",
+    "ipAddress",
+    "ipVersion",
+    "isProxy",
+    "languages[0]",
+    "latitude",
+    "longitude",
+    "phoneCodes[0]",
+    "regionCode",
+    "regionName",
+    "timeZones[0]",
+    "timeZones[1]",
+    "timeZones[2]",
+    "zipCode"
+   ],
+   "ms": 223,
+   "networkFields": {
+    "asn": "8075",
+    "asnOrganization": "Microsoft Corporation",
+    "isProxy": false
+   },
+   "status": 200,
+   "type": "application/json",
+   "zoneFields": {
+    "timeZones[0]": "America/Adak",
+    "timeZones[1]": "America/Anchorage",
+    "timeZones[2]": "America/Boise"
+   }
+  },
+  "geojs": {
+   "error": null,
+   "families": [
+    "v4"
+   ],
+   "keys": [
+    "accuracy",
+    "area_code",
+    "asn",
+    "city",
+    "continent_code",
+    "country",
+    "country_code",
+    "country_code3",
+    "ip",
+    "latitude",
+    "longitude",
+    "organization",
+    "organization_name",
+    "region",
+    "timezone"
+   ],
+   "ms": 123,
+   "networkFields": {
+    "asn": 8075,
+    "organization": "AS8075 Microsoft Corporation",
+    "organization_name": "Microsoft Corporation"
+   },
+   "status": 200,
+   "type": "application/json",
+   "zoneFields": {
+    "timezone": "America/Los_Angeles"
+   }
+  },
+  "ipapi": {
+   "error": null,
+   "families": [
+    "v4"
+   ],
+   "keys": [
+    "error",
+    "message",
+    "reason",
+    "wait"
+   ],
+   "ms": 56,
+   "networkFields": {},
+   "status": 429,
+   "type": "application/json",
+   "zoneFields": {}
+  },
+  "ipinfo": {
+   "error": null,
+   "families": [
+    "v4"
+   ],
+   "keys": [
+    "city",
+    "country",
+    "ip",
+    "loc",
+    "org",
+    "postal",
+    "readme",
+    "region",
+    "timezone"
+   ],
+   "ms": 100,
+   "networkFields": {
+    "org": "AS8075 Microsoft Corporation"
+   },
+   "status": 200,
+   "type": "application/json",
+   "zoneFields": {
+    "timezone": "America/Los_Angeles"
+   }
+  },
+  "ipwho": {
+   "error": null,
+   "families": [
+    "v4"
+   ],
+   "keys": [
+    "borders",
+    "calling_code",
+    "capital",
+    "city",
+    "connection.asn",
+    "connection.domain",
+    "connection.isp",
+    "connection.org",
+    "continent",
+    "continent_code",
+    "country",
+    "country_code",
+    "flag.emoji",
+    "flag.emoji_unicode",
+    "flag.img",
+    "ip",
+    "is_eu",
+    "latitude",
+    "longitude",
+    "postal",
+    "readme",
+    "region",
+    "region_code",
+    "success",
+    "timezone.abbr",
+    "timezone.id",
+    "timezone.is_dst",
+    "timezone.offset",
+    "timezone.utc",
+    "type"
+   ],
+   "ms": 46,
+   "networkFields": {
+    "connection.asn": 8075,
+    "connection.domain": "microsoft.com",
+    "connection.isp": "Microsoft Corporation",
+    "connection.org": "Microsoft Corporation"
+   },
+   "status": 200,
+   "type": "application/json; charset=utf-8",
+   "zoneFields": {
+    "timezone.id": "America/Los_Angeles"
+   }
+  },
+  "reallyfreegeoip": {
+   "error": "not JSON",
+   "families": [
+    "v4"
+   ],
+   "keys": [],
+   "ms": 51,
+   "networkFields": {},
+   "status": 403,
+   "type": "text/html; charset=UTF-8",
+   "zoneFields": {}
+  }
+ },
+ "pass": true,
+ "usableEcho": [
+  "akamai",
+  "amazon",
+  "cloudflare-trace",
+  "cloudflare-v4-literal",
+  "icanhazip-v4",
+  "ipify",
+  "ipify-json"
+ ],
+ "usableGeo": [
+  "freeipapi",
+  "geojs",
+  "ipinfo",
+  "ipwho"
+ ]
+}

@@ -1,0 +1,108 @@
+{
+ "echo:akamai": {
+  "body": "203.0.113.7",
+  "ms": 38,
+  "status": 200,
+  "type": "text/html",
+  "url": "https://whatismyip.akamai.com/"
+ },
+ "echo:amazon": {
+  "body": "203.0.113.7\n",
+  "ms": 499,
+  "status": 200,
+  "type": "text/plain;charset=UTF-8",
+  "url": "https://checkip.amazonaws.com/"
+ },
+ "echo:cloudflare-trace": {
+  "body": "fl=4f900\nh=www.cloudflare.com\nip=203.0.113.7\nts=1795859122.000\nvisit_scheme=https\nuag=curl/8.7.1\ncolo=SJC\nsliver=none\nhttp=http/1.1\nloc=US\ntls=TLSv1.3\nsni=plaintext\nwarp=off\ngateway=off\nrbi=off\nkex=X25519MLKEM768\n",
+  "ms": 97,
+  "status": 200,
+  "type": "text/plain",
+  "url": "https://www.cloudflare.com/cdn-cgi/trace"
+ },
+ "echo:cloudflare-v4-literal": {
+  "body": "fl=4f880\nh=1.1.1.1\nip=203.0.113.7\nts=1795859122.000\nvisit_scheme=https\nuag=curl/8.7.1\ncolo=SJC\nsliver=none\nhttp=http/1.1\nloc=US\ntls=TLSv1.3\nsni=off\nwarp=off\ngateway=off\nrbi=off\nkex=X25519MLKEM768\n",
+  "ms": 22,
+  "status": 200,
+  "type": "text/plain",
+  "url": "https://1.1.1.1/cdn-cgi/trace"
+ },
+ "echo:cloudflare-v6-literal": {
+  "error": "URLError: <urlopen error [Errno 65] No route to host>",
+  "ms": 0,
+  "url": "https://[2606:4700:4700::1111]/cdn-cgi/trace"
+ },
+ "echo:icanhazip-v4": {
+  "body": "203.0.113.7\n",
+  "ms": 44,
+  "status": 200,
+  "type": "text/plain",
+  "url": "https://ipv4.icanhazip.com/"
+ },
+ "echo:icanhazip-v6": {
+  "error": "URLError: <urlopen error [Errno 8] nodename nor servname provided, or not known>",
+  "ms": 9,
+  "url": "https://ipv6.icanhazip.com/"
+ },
+ "echo:ipify": {
+  "body": "203.0.113.7",
+  "ms": 122,
+  "status": 200,
+  "type": "text/plain",
+  "url": "https://api.ipify.org/"
+ },
+ "echo:ipify-json": {
+  "body": "{\"ip\":\"203.0.113.7\"}",
+  "ms": 86,
+  "status": 200,
+  "type": "application/json",
+  "url": "https://api.ipify.org/?format=json"
+ },
+ "echo:ipify-v6": {
+  "error": "URLError: <urlopen error [Errno 8] nodename nor servname provided, or not known>",
+  "ms": 10,
+  "url": "https://api6.ipify.org/"
+ },
+ "geo:freeipapi": {
+  "body": "{\"ipVersion\":4,\"ipAddress\":\"203.0.113.7\",\"latitude\":37.3387,\"longitude\":-121.885,\"countryName\":\"United States\",\"countryCode\":\"US\",\"capital\":\"Washington D.C.\",\"phoneCodes\":[1],\"timeZones\":[\"America\\/Adak\",\"America\\/Anchorage\",\"America\\/Boise\",\"America\\/Chicago\",\"America\\/Denver\",\"America\\/Detroit\",\"America\\/Indiana\\/Indianapolis\",\"America\\/Indiana\\/Knox\",\"America\\/Indiana\\/Marengo\",\"America\\/Indiana\\/Petersburg\",\"America\\/Indiana\\/Tell_City\",\"America\\/Indiana\\/Vevay\",\"America\\/Indiana\\/Vincennes\",\"America\\/Indiana\\/Winamac\",\"America\\/Juneau\",\"America\\/Kentucky\\/Louisville\",\"America\\/Kentucky\\/Monticello\",\"America\\/Los_Angeles\",\"America\\/Menominee\",\"America\\/Metlakatla\",\"America\\/New_York\",\"America\\/Nome\",\"America\\/North_Dakota\\/Beulah\",\"America\\/North_Dakota\\/Center\",\"America\\/North_Dakota\\/New_Salem\",\"America\\/Phoenix\",\"America\\/Sitka\",\"America\\/Yakutat\",\"Pacific\\/Honolulu\"],\"zipCode\":null,\"cityName\":\"San Jose\",\"regionName\":\"California\",\"regionCode\":\"CA\",\"continent\":\"Americas\",\"continentCode\":\"AM\",\"currencies\":[\"USD\",\"USN\",\"USS\"],\"languages\":[\"en\"],\"asn\":\"8075\",\"asnOrganization\":\"Microsoft Corporation\",\"isProxy\":false}",
+  "ms": 223,
+  "status": 200,
+  "type": "application/json",
+  "url": "https://free.freeipapi.com/api/json/{ip}"
+ },
+ "geo:geojs": {
+  "body": "{\"accuracy\":20,\"area_code\":\"0\",\"asn\":8075,\"city\":\"San Jose\",\"continent_code\":\"NA\",\"country\":\"United States\",\"country_code\":\"US\",\"country_code3\":\"USA\",\"ip\":\"203.0.113.7\",\"latitude\":\"37.3388\",\"longitude\":\"-121.8916\",\"organization\":\"AS8075 Microsoft Corporation\",\"organization_name\":\"Microsoft Corporation\",\"region\":\"California\",\"timezone\":\"America\\/Los_Angeles\"}\n",
+  "ms": 123,
+  "status": 200,
+  "type": "application/json",
+  "url": "https://get.geojs.io/v1/ip/geo/{ip}.json"
+ },
+ "geo:ipapi": {
+  "body": "{\"reason\": \"RateLimited\", \"message\": \"Please sign up for a paid plan at https://ipapi.co/pricing or contact us for a trial account\", \"wait\": 1.0, \"error\": true}",
+  "ms": 56,
+  "status": 429,
+  "type": "application/json",
+  "url": "https://ipapi.co/{ip}/json/"
+ },
+ "geo:ipinfo": {
+  "body": "{\n  \"ip\": \"203.0.113.7\",\n  \"city\": \"San Jose\",\n  \"region\": \"California\",\n  \"country\": \"US\",\n  \"loc\": \"37.3394,-121.8950\",\n  \"org\": \"AS8075 Microsoft Corporation\",\n  \"postal\": \"95110\",\n  \"timezone\": \"America/Los_Angeles\",\n  \"readme\": \"https://ipinfo.io/missingauth\"\n}",
+  "ms": 100,
+  "status": 200,
+  "type": "application/json",
+  "url": "https://ipinfo.io/{ip}/json"
+ },
+ "geo:ipwho": {
+  "body": "{\n    \"ip\": \"203.0.113.7\",\n    \"success\": true,\n    \"type\": \"IPv4\",\n    \"continent\": \"North America\",\n    \"continent_code\": \"NA\",\n    \"country\": \"United States\",\n    \"country_code\": \"US\",\n    \"region\": \"California\",\n    \"region_code\": \"CA\",\n    \"city\": \"San Jose\",\n    \"latitude\": 37.3393854,\n    \"longitude\": -121.894959,\n    \"is_eu\": false,\n    \"postal\": \"95025\",\n    \"calling_code\": \"1\",\n    \"capital\": \"Washington D.C.\",\n    \"borders\": \"CA,MX\",\n    \"flag\": {\n        \"img\": \"https://cdn.ipwhois.io/flags/us.svg\",\n        \"emoji\": \"\ud83c\uddfa\ud83c\uddf8\",\n        \"emoji_unicode\": \"U+1F1FA U+1F1F8\"\n    },\n    \"connection\": {\n        \"asn\": 8075,\n        \"org\": \"Microsoft Corporation\",\n        \"isp\": \"Microsoft Corporation\",\n        \"domain\": \"microsoft.com\"\n    },\n    \"timezone\": {\n        \"id\": \"America/Los_Angeles\",\n        \"abbr\": \"PST\",\n        \"is_dst\": false,\n        \"offset\": -28800,\n        \"utc\": \"-08:00\"\n    },\n    \"readme\": \"https://ipwhois.io/docs\"\n}",
+  "ms": 46,
+  "status": 200,
+  "type": "application/json; charset=utf-8",
+  "url": "https://ipwho.is/{ip}"
+ },
+ "geo:reallyfreegeoip": {
+  "body": "<!DOCTYPE html><html lang=\"en-US\"><head><title>Just a moment...</title><meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\"><meta http-equiv=\"X-UA-Compatible\" content=\"IE=Edge\"><meta name=\"robots\" content=\"noindex,nofollow\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta http-equiv=\"content-security-policy\" content=\"default-src &#39;none&#39;; script-src &#39;nonce-V3T5uN5iV8hiOiSkqYDMgi&#39; &#39;unsafe-eval&#39; https://challenges.cloudflare.com; script-src-attr &#39;none&#39;; style-src &#39;unsafe-inline&#39;; img-src &#39;self&#39; https://challenges",
+  "ms": 51,
+  "status": 403,
+  "type": "text/html; charset=UTF-8",
+  "url": "https://reallyfreegeoip.org/json/{ip}"
+ }
+}

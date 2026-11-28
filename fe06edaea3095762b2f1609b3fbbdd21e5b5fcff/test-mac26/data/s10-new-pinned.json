@@ -1,0 +1,33 @@
+{
+  "arguments" : [
+    "report",
+    "--out",
+    "\/Users\/runner\/work\/_temp\/zc-results\/data\/s10-new-pinned.json"
+  ],
+  "bundleIdentifier" : "app.zonecloak.ZCProbe",
+  "environment" : {
+    "__XPC_TZ" : "America\/New_York",
+    "TZ" : "America\/New_York",
+    "TZFILE" : null
+  },
+  "environmentCount" : 122,
+  "foundation" : {
+    "autoupdatingZone" : "America\/New_York",
+    "offsetSeconds" : -18000,
+    "zone" : "America\/New_York"
+  },
+  "libc" : {
+    "abbreviation" : "EST",
+    "gmtoffSeconds" : -18000
+  },
+  "os" : "Version 26.7.2 (Build 25G332)",
+  "parentPid" : 1,
+  "pid" : 7518,
+  "sandboxed" : false,
+  "startTime" : 1795859286.243644,
+  "webkit" : {
+    "date" : "Sat Nov 28 2026 04:48:06 GMT-0500 (Eastern Standard Time)",
+    "offsetMinutes" : 300,
+    "zone" : "America\/New_York"
+  }
+}
