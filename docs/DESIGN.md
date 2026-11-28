@@ -56,6 +56,17 @@ actual(p)   = 环境可读 ? (其中的 TZ ?? systemZone) : (台账里的显式 
 - 本工具退出的应用一定重开，即使其间规则被删或总开关被关（此时按当前应有的时区重开）。
 - 重开时要求系统回调返回的进程是新的（pid 不在启动前的集合里，启动时间不早于发起时刻），否则不记入台账。
 - 同一应用 5 分钟内第 3 次自动修复被拒绝，应用进入“已暂停”。
+- 重开交给系统之后，待办并不立刻清掉，而是进入“正在启动”并留在盘上，直到启动回调到来。工具若在这中间死掉，重新起来时：新实例已经在运行就把它记入台账；没有运行就补做这次重开。
+- 启动回调可能先于进程表到达，所以台账条目入账后 30 秒内不会因为“进程不在表里”被清掉。
+- 启动回调 60 秒不来（例如系统正弹着首次打开的对话框）就不再阻塞该应用；迟到的回调照常入账，其间出现的那个进程不会被当成冷启动。
+- 重开失败会明说，并转为“待询问”，不会让应用悄悄停在关闭状态。崩溃后遗留的旧待办，应用仍在运行的继续等它退出，应用已不在的才询问；询问 10 分钟不答即作废，点“重启”或自己把应用启动起来都算回答。
+- 收到注销 / 关机通知后的 5 分钟内不发起自动修复（否则应用会被退出却等不到重开）；用户主动操作则立即恢复正常。
+- 工具准备退出时不再发起新的自动修复，但把进行中的重启做完。
+- `terminate()` 被拒绝过、等过用户、或是崩溃后续上的重启，都不算“一次干净的手动重启”。
+- 放进应用环境的只能是 `Region/City` 形式的时区名；配置文件里手改出来的其他写法不会被传下去。
+- 引擎做了什么、拒绝了什么，都以“结果回报”的形式说出来（已启动、已交给运行中的实例、启动失败、因时区不对而拒绝、等待退出、作废……），命令行据此作答，不靠猜状态。
+
+时区名：同一个时区常有不止一个名字（`Europe/Kyiv` 与 `Europe/Kiev`）。比较一律按 CLDR 的别名表（`Sources/ZCCore/ZoneLinks.swift`，由 `ci/gen-zonelinks.py` 从固定的 CLDR 发布版生成），只共用时钟的不同时区（`Europe/Stockholm` 与 `Europe/Berlin`）不算同一个。目标时区只取系统自己提供的名字（Foundation 的已知标识列表，与“系统设置”能设的一致）；别处给来的另一个名字（例如 IP 服务返回 `Asia/Kolkata`，而系统提供的是 `Asia/Calcutta`）先换成系统提供的那个。
 
 保温（默认关闭，且要求开启出口同步）：应用的最后一个实例退出 30 秒后，先现做一次出口回显，确认是非本地出口才在后台隐藏启动。
 
@@ -113,6 +124,7 @@ actual(p)   = 环境可读 ? (其中的 TZ ?? systemZone) : (台账里的显式 
 | S4 会话环境 | 同上三个系统 | **通过**（runner 的 job 在图形会话里，`launchctl managername` 为 Aqua）。由经 LaunchServices 启动的进程执行 `launchctl setenv TZ` 与 `__XPC_TZ` 之后，不带环境启动的应用（`open`、NSWorkspace、沙盒化的应用）读到会话里的时区，WKWebView 的网页也是；启动时显式给出的另一个时区胜出；`unsetenv` 之后新启动的应用回到原状。所以范围 B 可以构建，仍需每台 Mac 自己的金丝雀放行 |
 | S5 退出 | 同上三个系统 | **通过**。`terminate()` 被接受；四个浏览器每个 4 次退出，全部在 3 s 内完成（最慢的是 Firefox，2.7 s）；这段时间的 TCC 日志里没有与本工具有关的记录。拒绝退出的夹具被如实报告为“已接受但未退出”，没有任何升级动作。runner 上 TCC 已预授权，是否出现授权提示只能在真实的 Mac 上确认 |
 | S10 系统时区 | 同上三个系统 | **通过**。系统时区从 America/New_York 改到 Asia/Tokyo 之后：用 `TZ` 钉在原时区的进程（改之前启动的和改之后启动的）仍是原时区，libc、Foundation 和 WKWebView 都是。不带 `TZ` 的进程实时跟随：改之前启动、一直在运行的探针，Foundation 与 libc 都变成了东京时区；Chrome、Firefox、Safari 里改之前就打开的页面再次上报时已是东京时区，新建的 Worker 和新开的标签页也是 |
+| S2c 时区名对照 | 同上三个系统 | **通过**。对 Europe/Kyiv / Europe/Kiev 与 Asia/Kolkata / Asia/Calcutta 两组名字：无论把哪个名字放进 `TZ`，每个浏览器报告的名字都和系统真的设在该时区时一样——Chrome 总是报告 `Europe/Kiev`、`Asia/Calcutta`，Firefox 与 Safari 总是报告 `Europe/Kyiv`、`Asia/Kolkata`。系统自己的列表（`systemsetup -listtimezones`，与 Foundation 的已知标识一致）两个 Kyiv 名字都有，而 Kolkata 只有 `Asia/Calcutta`；`systemsetup` 不接受 `Asia/Kolkata`，也不接受 `UTC`（接受 `GMT`） |
 | S12 IP 服务 | 同上三个系统 | **通过**。回显：`checkip.amazonaws.com`（纯文本）、`www.cloudflare.com/cdn-cgi/trace` 与 `1.1.1.1/cdn-cgi/trace`（`ip=` 行）、`whatismyip.akamai.com`、`api.ipify.org`（纯文本，`?format=json` 时是 `{"ip": …}`）、`ipv4.icanhazip.com` 都能解码。定位：`get.geojs.io`（`timezone`、整数 `asn`）、`ipinfo.io`（`timezone`、`org` 以 `AS<编号>` 开头）、`ipwho.is`（`timezone.id`、`connection.asn`）给出单一时区与 ASN；`free.freeipapi.com` 的 `timeZones` 是整个国家的时区列表，不能单独用来定时区；`reallyfreegeoip.org` 对脚本返回 403 的人机验证页；`ipapi.co` 返回 429。runner 没有 IPv6，IPv6 回显没有测到 |
 
 附带发现：一个带隔离属性、从未打开过的应用，经 NSWorkspace 启动时照样弹出 Gatekeeper 的首次打开对话框（即使 `promptsUserIfNeeded = false`），在用户回答之前完成回调不会到来。所以引擎不能无限期等待一次启动的回调。
@@ -125,8 +137,7 @@ actual(p)   = 环境可读 ? (其中的 TZ ?? systemZone) : (台账里的显式 
 
 | 实验 | 问题 | 失败时的退路 |
 |---|---|---|
-| S2b | Electron 应用是否生效（上一轮没装上：Electron 45 的 npm 包要显式运行 `install-electron` 才下载二进制） | 标“仅源码推断” |
-| S2c | 有两个名字的时区（Europe/Kyiv 与 Europe/Kiev）：把哪个名字放进 `TZ`，浏览器报告的名字才与系统真在该时区时一致 | 按浏览器记录差异，选差异最小的名字 |
+| S2b | Electron 应用是否生效。Electron 45.5（Chromium 156）的原始数据已经显示两处都跟随：主进程（Node）带 `TZ` 时报告 Asia/Tokyo，不带时 UTC；渲染进程的各通道同样。那一轮的裁决因统计脚本没有解码信标名而记成了失败，脚本已修，等下一轮给出正式裁决 | 标“仅源码推断” |
 | S6 | 自动修复后窗口是否回来；多实例与自重启的行为 | 该浏览器默认只提示 |
 | S7 | 隐藏启动是否真的不出窗口、不提前联网 | 该浏览器不提供保温 |
 | S8 / S9 | 各策略键是否生效、能否干净撤销 | 隐藏对应的键 |

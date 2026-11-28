@@ -12,28 +12,15 @@ public struct ZoneMatch: Equatable, Sendable {
     }
 }
 
-/// Validation, canonical spelling, equivalence and offline search of time zone identifiers.
+/// Validation, choice of spelling, equivalence and offline search of time zone identifiers.
 ///
-/// The catalog does no I/O. The platform layer gives it the identifiers that exist on this system:
-/// the names found under /usr/share/zoneinfo that Foundation also resolves.
+/// The catalog does no I/O. The platform layer gives it the identifiers this system itself
+/// offers (Foundation's list of known identifiers, which is also what System Settings can set).
 public struct ZoneCatalog: Sendable {
 
     /// The regions of real places. "Etc" and the legacy top-level names are not accepted on purpose.
     public static let regions: Set<String> = [
         "Africa", "America", "Antarctica", "Arctic", "Asia", "Atlantic", "Australia", "Europe", "Indian", "Pacific",
-    ]
-
-    /// Zones that were renamed recently enough that software with an older bundled time zone
-    /// library may not know the new name: new name -> the long-standing one.
-    ///
-    /// The old names stay valid as links (file "backward" of the IANA database), so every runtime,
-    /// old or new, accepts them. An identifier that a runtime does not know is worse than useless:
-    /// ICU, for one, then falls back to detecting the system zone, which is the real one.
-    public static let recentRenames: [ZoneID: ZoneID] = [
-        "Europe/Kyiv": "Europe/Kiev",              // renamed in tzdata 2022b
-        "America/Nuuk": "America/Godthab",         // 2020a
-        "Pacific/Kanton": "Pacific/Enderbury",     // 2021b
-        "Asia/Yangon": "Asia/Rangoon",             // 2016g
     ]
 
     private let names: Set<String>
@@ -80,25 +67,45 @@ public struct ZoneCatalog: Sendable {
         return raw
     }
 
-    /// The spelling to hand to apps: a recently renamed zone is given under its long-standing
-    /// name when this system knows that name, so that old and new software both accept it.
+    /// The name to use on this system for a zone that may have been given under another of its
+    /// names (an address lookup says Asia/Kolkata where this system offers Asia/Calcutta).
+    ///
+    /// A name this system offers is kept as it is. Otherwise the zone's other names are tried,
+    /// today's preferred one first. Measured with Chromium, Firefox and Safari: whichever of its
+    /// names a zone is given by, each browser reports the same name as it does when the system
+    /// itself is in that zone, so staying inside the system's own list is all that matters.
     public func canonicalize(_ raw: String) -> ZoneID? {
-        if let old = ZoneCatalog.recentRenames[raw], let valid = validate(old) {
-            return valid
+        if let valid = validate(raw) { return valid }
+        guard ZoneCatalog.isWellFormed(raw) else { return nil }
+        let first = ZoneCatalog.resolve(raw)
+        var candidates: [String] = []
+        if let modern = ZoneLinks.modern[first] { candidates.append(modern) }
+        candidates.append(first)
+        candidates.append(contentsOf: ZoneCatalog.otherNames[first] ?? [])
+        for candidate in candidates {
+            if let valid = validate(candidate) { return valid }
         }
-        return validate(raw)
+        return nil
     }
 
     // MARK: Equivalence
 
-    /// Follows the database's link table to the name a zone is an alias of.
+    /// The first name of the list a zone name belongs to; the name itself when it has no other names.
     public static func resolve(_ name: String) -> String {
-        ZoneLinks.targets[name] ?? name
+        ZoneLinks.canonical[name] ?? name
     }
 
+    /// The other names of each zone, by the first name of its list.
+    static let otherNames: [String: [String]] = {
+        var out: [String: [String]] = [:]
+        for (name, first) in ZoneLinks.canonical { out[first, default: []].append(name) }
+        return out.mapValues { $0.sorted() }
+    }()
+
     /// Whether two identifiers name the same zone. Engines report different spellings for one
-    /// zone (ICU says Europe/Kiev where the database says Europe/Kyiv), so a reported zone is
-    /// never compared with the wanted one as a string.
+    /// zone (Chromium says Europe/Kiev where Firefox says Europe/Kyiv), so a reported zone is
+    /// never compared with the wanted one as a string. Zones that only share their clock
+    /// (Europe/Stockholm and Europe/Berlin) are different zones: a web page sees the name.
     public static func equivalent(_ a: String, _ b: String) -> Bool {
         a == b || resolve(a) == resolve(b)
     }
@@ -136,7 +143,8 @@ public struct ZoneCatalog: Sendable {
             offer(zone, city.replacingOccurrences(of: "_", with: " "))
         }
         for (place, zone) in ZoneCatalog.places {
-            offer(zone, place)
+            // The table uses today's names; the hit is whatever this system calls that zone.
+            if let local = canonicalize(zone) { offer(local, place) }
         }
 
         return best
@@ -171,7 +179,8 @@ public struct ZoneCatalog: Sendable {
     // MARK: Place names
 
     /// Places people search for that are not zone names themselves, and Chinese names of the
-    /// cities that are. Every target is a current zone identifier; a test checks them all.
+    /// cities that are. Targets are today's names of the zones; a test checks that each can be
+    /// turned into a name this system offers.
     static let places: [(String, ZoneID)] = [
         // East and South-East Asia
         ("Beijing", "Asia/Shanghai"), ("北京", "Asia/Shanghai"), ("上海", "Asia/Shanghai"),
