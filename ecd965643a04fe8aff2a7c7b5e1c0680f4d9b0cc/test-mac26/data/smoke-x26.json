@@ -1,0 +1,11 @@
+{
+ "build": "x26",
+ "controlHasNoTZ": true,
+ "controlZone": "GMT",
+ "foundationFollowsTZ": true,
+ "launchedByLaunchd": true,
+ "libcFollowsTZ": true,
+ "openEnvWorks": true,
+ "os": "Version 26.7.2 (Build 25G332)",
+ "version": "0.1.0-dev"
+}
