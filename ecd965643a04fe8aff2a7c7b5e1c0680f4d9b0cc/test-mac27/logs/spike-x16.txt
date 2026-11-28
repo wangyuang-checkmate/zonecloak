@@ -1,0 +1,18 @@
+[08:53:56] step: hello plain (x16)
+[08:53:56] step: hello with zone (x16)
+{
+ "build": "x16",
+ "controlHasNoTZ": true,
+ "controlZone": "GMT",
+ "foundationFollowsTZ": true,
+ "launchedByLaunchd": true,
+ "libcFollowsTZ": true,
+ "openEnvWorks": true,
+ "os": "Version 27.0.1 (Build 26A434)",
+ "version": "0.1.0-dev"
+}[08:53:57] step: open --env reaches the app (x16)
+[08:53:57] step: Foundation follows TZ (x16)
+[08:53:58] step: libc follows TZ (x16)
+[08:53:58] verdict: S0-run-x16 = PASS (the x16 build starts here and reports back)
+[08:53:58] verdict: S1a-preview-x16 = PASS (TZ passed with open --env is used by Foundation and libc)
+[08:53:59] verdict: S0-screenshot-x16 = PASS (screencapture works from the job shell)
