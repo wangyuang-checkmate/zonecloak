@@ -1,0 +1,11 @@
+zone set to Asia/Tokyo
+rule: ZCFixture → follow (auto)
+started ZCFixture (Asia/Tokyo)
+pids=['5355'], report: pid=5355 zone=Asia/Tokyo TZ=Asia/Tokyo
+zone set to America/New_York
+1 app(s) need a restart: zonecloak relaunch --all
+process 5355 stayed for 8 s
+state: needsRelaunch
+restarted ZCFixture (America/New_York)
+pids=['5738'], report: pid=5738 zone=America/New_York TZ=America/New_York
+state: active
