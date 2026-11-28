@@ -107,7 +107,9 @@ cmd_test() {
     case "$mode" in
       spike) ZC_APP="$app" ZC_BUILD_ID="$id" step "spike $id" ci/spike.sh ;;
       full)  ZC_APP="$app" ZC_BUILD_ID="$id" step "smoke $id" ci/smoke.sh
-             ZC_APP="$app" ZC_BUILD_ID="$id" step "e2e $id" ci/e2e.sh ;;
+             ZC_APP="$app" ZC_BUILD_ID="$id" step "e2e $id" ci/e2e.sh
+             # Last: it installs into /Applications and scrubs the account around it.
+             ZC_DIST="$(cd "$(dirname "$zip")" && pwd)" ZC_BUILD_ID="$id" step "s11 $id" ci/s11.sh ;;
       *)     ZC_APP="$app" ZC_BUILD_ID="$id" step "smoke $id" ci/smoke.sh ;;
     esac
   done
