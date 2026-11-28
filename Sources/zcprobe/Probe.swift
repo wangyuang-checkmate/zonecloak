@@ -321,7 +321,7 @@ final class ProbeDelegate: NSObject, NSApplicationDelegate {
         var out: [String: Any] = [:]
         for name in values("--name") {
             let zone = TimeZone(identifier: name)
-            out[name] = ["known": known.contains(name), "resolves": zone != nil, "identifier": zone?.identifier ?? NSNull()]
+            out[name] = ["known": known.contains(name), "resolves": zone != nil, "identifier": zone.map { $0.identifier as Any } ?? NSNull()]
         }
         finish(["zones": out, "knownCount": known.count, "system": TimeZone.current.identifier])
     }

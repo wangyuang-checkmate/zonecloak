@@ -14,6 +14,7 @@ final class DoctorRunner {
     private let log: (String) -> Void
     private var running = false
     private var pollers: [Timer] = []
+    private var browserRun: BrowserRun?
     /// Set while the session-variable test has variables in place, so that they are removed whatever happens.
     private(set) var sessionVariablesSet = false
 
@@ -83,7 +84,10 @@ final class DoctorRunner {
             return
         }
         running = true
+        sweepScratch()
         let zoned = ["TZ": target, "__XPC_TZ": target]
+        // Browsers are only started while there is time left to wait for them.
+        let browsersBefore = Date().addingTimeInterval(DoctorRunner.browserStartWindow)
 
         // 1. Without a zone, 2. with one: what does the canary read?
         canaryReport(environment: [:], web: true) { control in
@@ -104,11 +108,12 @@ final class DoctorRunner {
                     self.quit(pid) { accepted, seconds in
                         report.checks.append(DoctorEvaluator.quit(accepted: accepted, exitedAfter: seconds, limit: 10))
                         let afterSession = {
-                            if options.browsers {
-                                // Throw-away browser instances need the verify server, which this build does not have yet.
-                                report.checks.append(DoctorCheck(.browser, .skipped, facts: ["not-in-this-version"], subject: "browsers"))
+                            guard options.browsers else { finish(); return }
+                            self.browserChecks(environment: zoned, target: target, targetOffset: targetOffset, real: real,
+                                               startBefore: browsersBefore) { checks in
+                                report.checks.append(contentsOf: checks)
+                                finish()
                             }
-                            finish()
                         }
                         guard options.session else { afterSession(); return }
                         self.sessionTest(target: target, real: real, offset: self.offset) { check in
@@ -118,6 +123,79 @@ final class DoctorRunner {
                     }
                 }
             }
+        }
+    }
+
+    // MARK: Browsers
+
+    /// A browser is started only this long after the self-check began, so that the whole
+    /// check ends before whoever asked for it stops waiting.
+    static let browserStartWindow = 170.0
+    static let browserSeconds = 40.0
+
+    /// One check per known browser, one after the other. Chrome, Edge and Firefox get an instance
+    /// with a profile directory of its own, next to whatever the user has open; Safari has no
+    /// such thing and is only looked at while it is not running. Each instance is asked to quit
+    /// afterwards; nothing the user had open is touched.
+    private func browserChecks(environment: [String: String], target: ZoneID, targetOffset: Int, real: ZoneID,
+                               startBefore: Date, completion: @escaping ([DoctorCheck]) -> Void) {
+        let pagePath = Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/verify.html").path
+        guard let page = FileManager.default.contents(atPath: pagePath) else {
+            completion([DoctorCheck(.browser, .inconclusive, facts: ["verify-page=missing"], subject: "browsers")])
+            return
+        }
+        var remaining = VerifyBrowser.all
+        var checks: [DoctorCheck] = []
+        func next() {
+            guard !remaining.isEmpty else {
+                browserRun = nil
+                completion(checks)
+                return
+            }
+            let browser = remaining.removeFirst()
+            func skip(_ fact: String) {
+                checks.append(DoctorCheck(.browser, .skipped, facts: [fact], subject: browser.name))
+                next()
+            }
+            guard let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: browser.bundleID) else {
+                skip("not-installed")
+                return
+            }
+            if !browser.hasOwnProfile, !NSRunningApplication.runningApplications(withBundleIdentifier: browser.bundleID).isEmpty {
+                skip("running")
+                return
+            }
+            guard Date() < startBefore else {
+                skip("out-of-time")
+                return
+            }
+            let run = BrowserRun(browser: browser, appURL: appURL, environment: environment, scratch: store.canaryURL,
+                                 limit: DoctorRunner.browserSeconds, log: log)
+            browserRun = run
+            run.start(page: page) { outcome in
+                var check = VerifyEvaluator.browserCheck(name: browser.name, result: outcome.result, target: target,
+                                                         targetOffsetSeconds: targetOffset, real: real)
+                if outcome.result == nil, !outcome.facts.isEmpty {
+                    check.facts = outcome.facts
+                } else {
+                    check.facts += outcome.facts
+                }
+                checks.append(check)
+                next()
+            }
+        }
+        next()
+    }
+
+    /// Removes what an earlier self-check could not: result files nobody collected and profile
+    /// directories of instances that were still running when it ended.
+    private func sweepScratch() {
+        let manager = FileManager.default
+        guard let entries = try? manager.contentsOfDirectory(at: store.canaryURL, includingPropertiesForKeys: [.contentModificationDateKey]) else { return }
+        let old = Date().addingTimeInterval(-600)
+        for entry in entries {
+            let modified = (try? entry.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+            if let modified = modified, modified < old { try? manager.removeItem(at: entry) }
         }
     }
 

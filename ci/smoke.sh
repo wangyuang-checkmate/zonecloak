@@ -55,4 +55,59 @@ check() { python3 -c 'import json,sys; sys.exit(0 if json.load(open(sys.argv[1])
 step "open --env reaches the app ($id)" check openEnvWorks
 step "Foundation follows TZ ($id)" check foundationFollowsTZ
 step "libc follows TZ ($id)" check libcFollowsTZ
+
+# --- the real app -----------------------------------------------------------------------------
+# Started by its own command line, with a state directory of its own, and asked a few things.
+home="$ZC_RESULTS/zc-home-$id"
+rm -rf "$home" && mkdir -p "$home"
+cli() { ZC_HOME="$home" ZC_LANG=en "$app/Contents/MacOS/zonecloak" "$@"; }
+# cli_to FILE ARGS...  Runs a command and keeps its output as data.
+cli_to() {
+  local file="$1"; shift
+  cli "$@" >"$file" 2>&1
+  local code=$?
+  cat "$file"
+  return "$code"
+}
+app_running() { pgrep -f "$app/Contents/MacOS/zonecloak" >/dev/null 2>&1; }
+
+step "command line: version ($id)" cli version
+step "command line: usage error is exit 2 ($id)" sh -c "ZC_HOME='$home' '$app/Contents/MacOS/zonecloak' frobnicate; [ \$? -eq 2 ]"
+step "the app starts on demand and answers ($id)" cli_to "$ZC_RESULTS/data/status-first-$id.txt" status
+step "the app is running ($id)" app_running
+step "zone ($id)" cli zone "$zone"
+step "status as JSON ($id)" cli_to "$ZC_RESULTS/data/status-$id.json" status --json
+step "self-check ($id)" cli_to "$ZC_RESULTS/data/doctor-$id.txt" doctor --session
+
+# The same with a look at every installed browser. The runner images carry Chrome, Edge and
+# Firefox still in quarantine, which would stop their first start at a dialog nobody can answer.
+for browser in "/Applications/Google Chrome.app" "/Applications/Microsoft Edge.app" "/Applications/Firefox.app"; do
+  [ -d "$browser" ] || continue
+  sudo -n xattr -dr com.apple.quarantine "$browser" 2>/dev/null || xattr -dr com.apple.quarantine "$browser" 2>/dev/null || true
+done
+browsers_left() {
+  local name left=""
+  for name in "Google Chrome" "Microsoft Edge" firefox Safari; do
+    if pgrep -x "$name" >/dev/null 2>&1; then left="$left $name;"; fi
+  done
+  [ -z "$left" ] || { echo "still running:$left"; return 1; }
+}
+step "self-check with browsers ($id)" cli_to "$ZC_RESULTS/data/doctor-browsers-$id.txt" doctor --browsers
+sleep 2
+screencapture -x "$ZC_RESULTS/shots/after-browsers-$id.png" 2>/dev/null || true
+step "the self-check left no browser running ($id)" browsers_left
+step "the self-check left no files behind ($id)" sh -c "ls -A '$home/canary'; [ -z \"\$(ls -A '$home/canary')\" ]"
+for name in "Google Chrome" "Microsoft Edge" firefox Safari; do pkill -x "$name" 2>/dev/null || true; done
+# The menu, for a look at it: opened by the app itself, captured, closed again.
+cli debug show-menu --hold 5 >/dev/null 2>&1 &
+sleep 2.5
+screencapture -x "$ZC_RESULTS/shots/menu-$id.png" 2>/dev/null || true
+wait
+step "quit ($id)" cli quit
+sleep 1
+step "the app is gone ($id)" sh -c "! pgrep -f '$app/Contents/MacOS/zonecloak' >/dev/null 2>&1"
+cp "$home"/logs/*.log "$ZC_RESULTS/logs/" 2>/dev/null || true
+for file in config.json state.json manifest.json; do
+  [ -f "$home/$file" ] && cp "$home/$file" "$ZC_RESULTS/data/$id-$file"
+done
 [ "$ZC_FAILED" -eq 0 ]

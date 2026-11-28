@@ -1,8 +1,9 @@
 import AppKit
 import ZCCore
 
-/// macOS behind the engine's platform protocol. Main thread only.
-public final class MacPlatform: EnginePlatform {
+/// macOS behind the engine's platform protocol. Main thread only: the one place where another
+/// thread calls in (the answer to a launch) hops to the main queue before touching anything.
+public final class MacPlatform: EnginePlatform, @unchecked Sendable {
     /// Called when the timer the engine asked for fires.
     public var onWake: (() -> Void)?
     /// Test switch: report every environment as unreadable, as System Integrity Protection does
