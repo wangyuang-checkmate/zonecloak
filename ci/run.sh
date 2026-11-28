@@ -56,7 +56,8 @@ cmd_linux() {
   step "python syntax" python3 -m py_compile ci/beacon.py
   step "beacon tests" python3 ci/tests/test_beacon.py
   if command -v shellcheck >/dev/null 2>&1; then
-    step "shellcheck" sh -c 'find ci scripts -name "*.sh" -print0 | xargs -0 shellcheck -x'
+    # Warnings and errors fail the job; informational notes differ between shellcheck versions.
+    step "shellcheck" sh -c 'find ci scripts -name "*.sh" -print0 2>/dev/null | xargs -0 shellcheck -x --severity=warning'
   else
     skip "shellcheck" "not installed on this runner"
   fi

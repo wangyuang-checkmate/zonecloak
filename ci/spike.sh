@@ -233,12 +233,12 @@ start_beacon() {
   beacon_pid=$!
   wait_for "$data/beacon-state.json" 15 || { echo "beacon server did not start" >&2; return 1; }
 }
-# shellcheck disable=SC2329  # called from the EXIT trap below
+# shellcheck disable=SC2317,SC2329  # called from the EXIT trap below
 stop_beacon() {
   [ -n "$beacon_pid" ] && kill "$beacon_pid" 2>/dev/null
   beacon_pid=""
 }
-trap stop_beacon EXIT
+trap 'stop_beacon; /bin/launchctl unsetenv TZ 2>/dev/null; /bin/launchctl unsetenv __XPC_TZ 2>/dev/null' EXIT
 
 # page_url LABEL  The verify page address for one run.
 page_url() {
@@ -446,6 +446,153 @@ PY
   done
 }
 
+# --- S4: variables written into the login session with launchctl setenv --------------------------
+# Does an app started afterwards, with no explicit environment, inherit them? Does an explicit
+# value given at launch win over the session's? Is everything gone after unsetenv?
+s4_cleanup() {
+  /bin/launchctl unsetenv TZ 2>/dev/null
+  /bin/launchctl unsetenv __XPC_TZ 2>/dev/null
+  return 0
+}
+s4() {
+  local other="America/New_York"
+  probe "s4-before" -- report
+  # The variables are set by a LaunchServices-started process, as the app will do it.
+  probe "s4-set-tz" -- session-env set TZ "$zone"
+  probe "s4-set-xpc" -- session-env set __XPC_TZ "$zone"
+  /bin/launchctl getenv TZ >"$data/s4-shell-getenv.txt" 2>&1 || true
+  probe "s4-inherit" -- report
+  probe "s4-explicit" --env "TZ=$other" --env "__XPC_TZ=$other" -- report
+  rm -f "$data/s4-workspace.json" "$data/s4-workspace-explicit.json"
+  probe "s4-workspace-launcher" -- launch --app "$probe_app" --new-instance --no-activate \
+    --arg report --arg --out --arg "$data/s4-workspace.json"
+  wait_for "$data/s4-workspace.json" 40
+  probe "s4-workspace-explicit-launcher" -- launch --app "$probe_app" --new-instance --no-activate \
+    --env "TZ=$other" --env "__XPC_TZ=$other" --arg report --arg --out --arg "$data/s4-workspace-explicit.json"
+  wait_for "$data/s4-workspace-explicit.json" 40
+  run_probe "$sandbox_app" "s4-sandbox" -- report --no-web
+  probe "s4-unset-tz" -- session-env unset TZ
+  probe "s4-unset-xpc" -- session-env unset __XPC_TZ
+  s4_cleanup
+  probe "s4-after" -- report
+
+  python3 - "$data" "$zone" "$other" <<'PY' >"$data/s4-summary.json"
+import json, os, sys
+folder, zone, other = sys.argv[1:4]
+
+def load(name):
+    try:
+        return json.load(open(os.path.join(folder, name + ".json")))
+    except (OSError, ValueError):
+        return None
+
+def view(name):
+    report = load(name)
+    if not report:
+        return None
+    web = report.get("webkit") or {}
+    return {"tzInEnvironment": report["environment"].get("TZ"), "xpcInEnvironment": report["environment"].get("__XPC_TZ"),
+            "foundation": report["foundation"]["zone"], "web": web.get("zone"), "webError": web.get("error")}
+
+cases = {name: view(name) for name in ["s4-before", "s4-inherit", "s4-explicit", "s4-workspace",
+                                       "s4-workspace-explicit", "s4-sandbox", "s4-after"]}
+setter = load("s4-set-tz") or {}
+got = lambda name, key: (cases.get(name) or {}).get(key)
+summary = {
+    "zone": zone, "other": other, "cases": cases,
+    "setenvStatus": setter.get("status"), "setenvOutput": setter.get("output"),
+    "shellSeesVariable": open(os.path.join(folder, "s4-shell-getenv.txt")).read().strip() == zone
+                         if os.path.exists(os.path.join(folder, "s4-shell-getenv.txt")) else False,
+    "inherits": got("s4-inherit", "foundation") == zone,
+    "webInherits": got("s4-inherit", "web") == zone,
+    "workspaceInherits": got("s4-workspace", "foundation") == zone and got("s4-workspace", "web") == zone,
+    "sandboxInherits": got("s4-sandbox", "foundation") == zone,
+    "explicitWins": got("s4-explicit", "foundation") == other and got("s4-explicit", "web") == other,
+    "workspaceExplicitWins": got("s4-workspace-explicit", "foundation") == other and got("s4-workspace-explicit", "web") == other,
+    "cleanAfterUnset": got("s4-after", "foundation") == got("s4-before", "foundation")
+                       and got("s4-after", "tzInEnvironment") is None and got("s4-after", "web") == got("s4-before", "web"),
+}
+summary["pass"] = all(summary[k] for k in ["inherits", "webInherits", "workspaceInherits", "explicitWins",
+                                           "workspaceExplicitWins", "cleanAfterUnset"])
+json.dump(summary, sys.stdout, indent=1, sort_keys=True)
+PY
+  if [ "$(launchctl managername 2>/dev/null)" != "Aqua" ]; then
+    verdict S4 INCONCLUSIVE "the job is not running in the graphical session" data/s4-summary.json
+  elif flag "$data/s4-summary.json" pass; then
+    verdict S4 PASS "session variables are inherited, an explicit value wins, and unsetenv leaves nothing behind" data/s4-summary.json
+  else
+    verdict S4 FAIL "session variables do not behave as scope B needs (see data)" data/s4-summary.json
+  fi
+}
+
+# --- S5: does a graceful quit work, and does it raise anything? -----------------------------------
+# Uses the quits recorded by S2 for the browsers, adds the probe as a target that complies and one
+# that refuses, and keeps the privacy subsystem's log around the quits.
+s5() {
+  rm -f "$data/s5-target.json"
+  open -n -g "$probe_app" --args stay --seconds 40 --out "$data/s5-target.json"
+  wait_for "$data/s5-target.json" 20
+  probe "s5-quit-probe" -- terminate --bundle-id app.zonecloak.ZCProbe --timeout 10
+
+  # A target that says no: the caller must see "accepted" but no exit, and must not escalate.
+  defaults write app.zonecloak.ZCProbe refuseQuit -bool true
+  rm -f "$data/s5-stubborn.json"
+  open -n -g "$probe_app" --args stay --seconds 25 --out "$data/s5-stubborn.json"
+  wait_for "$data/s5-stubborn.json" 20
+  probe "s5-quit-stubborn" -- terminate --bundle-id app.zonecloak.ZCProbe --timeout 6
+  defaults delete app.zonecloak.ZCProbe refuseQuit 2>/dev/null || true
+  pkill -x zcprobe 2>/dev/null || true
+
+  log show --last 6m --style compact --predicate 'subsystem == "com.apple.TCC"' 2>/dev/null \
+    | grep -i -E "zcprobe|zonecloak|AppleEvents|kTCCService" | tail -n 200 >"$ZC_RESULTS/logs/tcc-around-quits.txt" || true
+  screencapture -x "$ZC_RESULTS/shots/s5-after-quits.png" 2>/dev/null || true
+
+  python3 - "$data" "$ZC_RESULTS/logs/tcc-around-quits.txt" <<'PY' >"$data/s5-summary.json"
+import glob, json, os, sys
+folder, tcc = sys.argv[1], sys.argv[2]
+quits = {}
+for path in sorted(glob.glob(os.path.join(folder, "quit-s2-*.json")) + glob.glob(os.path.join(folder, "s5-quit-*.json"))):
+    try:
+        report = json.load(open(path))
+    except (OSError, ValueError):
+        continue
+    name = os.path.basename(path)[:-5]
+    quits[name] = {"allExited": report.get("allExited"),
+                   "instances": [{"accepted": i.get("accepted"), "exitedAfterSeconds": i.get("exitedAfterSeconds")}
+                                 for i in report.get("instances", [])]}
+browsers = {}
+for name, quit in quits.items():
+    if not name.startswith("quit-s2-"):
+        continue
+    browser = name.split("-")[2]
+    entry = browsers.setdefault(browser, {"quits": 0, "clean": 0, "slowest": 0.0})
+    entry["quits"] += 1
+    if quit["allExited"] and all(i["accepted"] for i in quit["instances"]):
+        entry["clean"] += 1
+    for i in quit["instances"]:
+        if isinstance(i["exitedAfterSeconds"], (int, float)):
+            entry["slowest"] = max(entry["slowest"], i["exitedAfterSeconds"])
+try:
+    tcc_lines = sum(1 for _ in open(tcc))
+except OSError:
+    tcc_lines = None
+stubborn = quits.get("s5-quit-stubborn", {})
+summary = {
+    "quits": quits, "browsers": browsers, "tccLinesMentioningUs": tcc_lines,
+    "probeQuitsCleanly": bool(quits.get("s5-quit-probe", {}).get("allExited")),
+    "stubbornStaysAndIsReported": stubborn.get("allExited") is False,
+    "allBrowserQuitsClean": bool(browsers) and all(b["clean"] == b["quits"] for b in browsers.values()),
+}
+summary["pass"] = summary["probeQuitsCleanly"] and summary["stubbornStaysAndIsReported"] and (not browsers or summary["allBrowserQuitsClean"])
+json.dump(summary, sys.stdout, indent=1, sort_keys=True)
+PY
+  if flag "$data/s5-summary.json" pass; then
+    verdict S5 PASS "graceful quits are accepted and complete; a refusing target is reported, not forced" data/s5-summary.json logs/tcc-around-quits.txt shots/s5-after-quits.png
+  else
+    verdict S5 FAIL "a graceful quit was refused, hung or was not reported correctly" data/s5-summary.json logs/tcc-around-quits.txt shots/s5-after-quits.png
+  fi
+}
+
 for experiment in $experiments; do
   case "$experiment" in
     S0) s0 ;;
@@ -453,6 +600,8 @@ for experiment in $experiments; do
     S1b) s1b ;;
     S2) s2 ;;
     S3) s3 ;;
+    S4) s4 ;;
+    S5) s5 ;;
     *) skip "experiment $experiment" "not implemented yet" ;;
   esac
 done

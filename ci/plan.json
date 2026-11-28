@@ -1,6 +1,6 @@
 {
   "mode": "spike",
-  "experiments": ["S1a", "S1b", "S3"],
+  "experiments": ["S4", "S1b", "S2", "S5"],
   "release_probe": false,
   "builders": [
     {"id": "x27", "runner": "xcode-27", "xcode": "/Applications/Xcode_27.2.app", "timeout": 30}

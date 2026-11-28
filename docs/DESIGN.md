@@ -104,7 +104,10 @@ actual(p)   = 环境可读 ? (其中的 TZ ?? systemZone) : (台账里的显式 
 |---|---|---|
 | S0 环路 | macOS 15.8.2、26.7.2、27.0.1 | **通过**。工作流文件可以直接推送；每个 job 的结果都发布到了 `ci-results`；故意失败的分支没有取消其他分支，它自己的报告也发布了；试建的预发布可以匿名下载且校验和一致，随后连同 tag 一起删除 |
 | S0 构建机 | Xcode 16.4（Swift 6.1.2）、26.6（6.3.3）、27.2（6.4.2） | 三台都能编译、打包并通过 ad-hoc 签名校验；三份产物在三个系统上都能经 LaunchServices 启动。此后只用 Xcode 27.2 构建，它与 Linux 一侧同为 Swift 6.4 |
-| S1a 预览 | 同上三个系统 | **通过**。经 `open --env` 传入 `TZ=Asia/Tokyo` 后，Foundation 报告 `Asia/Tokyo`，libc 报告 JST（+32400 秒）；不传时两者都是 UTC。被启动的进程父进程是 launchd（pid 1） |
+| S1a 环境 | 同上三个系统 | **通过**。带着 `TZ=Asia/Tokyo` 启动后，Foundation 报告 `Asia/Tokyo`，libc 报告 JST（+32400 秒）；不带时两者都是 UTC。三条启动路径结果相同：`open --env`、由另一个经 LaunchServices 启动的进程调用 NSWorkspace、沙盒化的应用。被启动的进程父进程是 launchd（pid 1） |
+| S1b XPC | 同上三个系统 | **通过**，并且把两个变量分开了：只给 `TZ` 时，应用自己是东京时区，但 WKWebView 里的网页仍是 UTC；只给 `__XPC_TZ` 时，应用自己是 UTC，网页是东京时区。两个都给，两处都是东京时区。所以两个变量缺一不可 |
+| S1b 附带 | 同上三个系统 | `TZFILE` 与 `TZ` 同时存在时，系统自带的 Foundation 仍然采用 `TZ`（与开源版 CoreFoundation 的查找顺序不同） |
+| S3 读回 | 同上三个系统 | SIP 关闭时，探针、访达、Dock 的环境都可读。SIP 开启时的情况只能在真实的 Mac 上记录 |
 
 ## 6. 待裁决的问题
 
