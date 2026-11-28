@@ -1,0 +1,55 @@
+{
+  "autoDemoted" : [
+
+  ],
+  "autoProven" : [
+
+  ],
+  "cleanShutdown" : true,
+  "epochs" : [
+    {
+      "event" : {
+        "sessionSet" : {
+          "_0" : "Asia\/Tokyo"
+        }
+      },
+      "time" : 1795869487.507864
+    },
+    {
+      "event" : {
+        "sessionUnset" : {
+
+        }
+      },
+      "time" : 1795869488.992079
+    }
+  ],
+  "guardState" : {
+    "autoStarts" : {
+
+    },
+    "paused" : [
+
+    ],
+    "warmPaused" : [
+
+    ],
+    "warmQuickQuits" : {
+
+    },
+    "warmStarts" : {
+
+    }
+  },
+  "intents" : {
+
+  },
+  "lastSystemZone" : "UTC",
+  "ledger" : [
+
+  ],
+  "schemaVersion" : 1,
+  "verify" : [
+
+  ]
+}

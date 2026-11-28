@@ -1,0 +1,8 @@
+==> 卸载 / Uninstalling /Applications/ZoneCloak.app
+==> 还原 ZoneCloak 对外做的改动 / Undoing the changes ZoneCloak made outside itself
+1 change(s) undone
+The master switch is now off; run zonecloak enable to use it again.
+==> 请 ZoneCloak 退出 / Asking ZoneCloak to quit
+错误：ZoneCloak 没有退出，App 和状态目录都没有删除。请从菜单栏图标退出它，然后重新运行
+Error: ZoneCloak did not quit; the app and the state directory were kept. Quit it from its menu-bar icon, then run this again
+uninstall: exit 1
