@@ -1,0 +1,28 @@
+unknown command 'frobnicate'
+
+usage: zonecloak <command>
+
+  status [--json]                 what each managed app is running with
+  zone <Region/City>              the zone that "follow" rules use, for example Asia/Tokyo
+  rule set <app> [follow|real|<Region/City>] [--auto|--ask]
+                                  manage an app: follow the zone above (default), keep the real
+                                  zone, or always use one zone; --auto restarts it once by itself
+                                  when it was started outside ZoneCloak (default: only say so)
+  rule remove <app>               stop managing an app
+  doctor [--session] [--browsers] run the self-check and print the report; --session also tests
+                                  session-wide variables, --browsers starts a throw-away
+                                  instance of each supported browser
+  open <app> [url...] [--restart]
+                                  start an app with its zone, or hand it web addresses;
+                                  --restart first restarts an instance that runs in the wrong zone
+  relaunch <app> | --all          restart apps that need it
+  cancel <app>                    stop waiting for an app to quit (it is then not reopened)
+  resume <app>                    allow automatic repair again after it was paused
+  enable | disable                the master switch
+  autostart on | off              start ZoneCloak with the login session
+  restore                         undo every change ZoneCloak made outside itself
+  quit                            quit ZoneCloak
+  version
+
+<app> is a bundle identifier (com.google.Chrome), the path of an app, or one of:
+chrome, edge, firefox, safari.
