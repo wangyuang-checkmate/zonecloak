@@ -29,12 +29,14 @@ stop_beacon() {
 
 # page_url LABEL [AGAIN_SECONDS]  The verify page address for one run. With AGAIN_SECONDS the
 # page reports a second time, that many seconds later, under the label LABEL-again.
+# With ZC_PAGE_STUN=0 the page is not pointed at the STUN logger and makes no WebRTC connection.
 page_url() {
-  python3 - "$data/beacon-state.json" "$1" "${2:-}" <<'PY'
+  python3 - "$data/beacon-state.json" "$1" "${2:-}" "${ZC_PAGE_STUN:-1}" <<'PY'
 import json, sys, time, urllib.parse
 state = json.load(open(sys.argv[1]))
-query = {"run": sys.argv[2], "alt": state["altPort"],
-         "stun": "%s:%s" % (state["stunHost"], state["stunPort"]), "lm": int(time.time())}
+query = {"run": sys.argv[2], "alt": state["altPort"], "lm": int(time.time())}
+if sys.argv[4] != "0":
+    query["stun"] = "%s:%s" % (state["stunHost"], state["stunPort"])
 if sys.argv[3]:
     query["again"] = sys.argv[3]
 print("http://127.0.0.1:%d/%s/?%s" % (state["port"], state["token"], urllib.parse.urlencode(query)))
