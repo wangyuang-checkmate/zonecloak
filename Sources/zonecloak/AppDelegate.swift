@@ -14,6 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var watcher: DirectoryWatcher?
     private var timers: [Timer] = []
     private var observers: [NSObjectProtocol] = []
+    private var runningApps: NSKeyValueObservation?
     /// When the system last announced a logout or shutdown.
     private var logoutAnnouncedAt: Date?
     private var terminationPending = false
@@ -73,6 +74,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func observe() {
         let workspace = NSWorkspace.shared.notificationCenter
+        // The list of running apps is watched directly: the workspace's launch and quit
+        // notifications below leave out apps without a Dock icon (menu-bar apps), and a rule
+        // can be about one of those. The notifications stay as a second source for ordinary apps.
+        runningApps = NSWorkspace.shared.observe(\.runningApplications, options: []) { [weak self] _, _ in
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated { self?.service.driver.send(.procsChanged) }
+            }
+        }
         for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {
             observers.append(workspace.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.service.driver.send(.procsChanged) }
