@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ZoneCloak verify</title>
+<script>
+// First script of the page: what the engine reports before anything else had a chance to run.
+window.__zcEarly = {
+  zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  offsetMinutes: new Date().getTimezoneOffset()
+};
+</script>
+<style>
+  body { font: 15px/1.5 -apple-system, system-ui, sans-serif; margin: 2.5em; color: #222; background: #fff; }
+  @media (prefers-color-scheme: dark) { body { color: #ddd; background: #1c1c1e; } }
+  #status { font-weight: 600; }
+  pre { white-space: pre-wrap; opacity: .75; }
+</style>
+</head>
+<body>
+<p id="status">ZoneCloak: checking the time zone this browser reports…</p>
+<pre id="detail"></pre>
+<script>
+// This page only reports what it observes. It is never told the expected zone, and it talks to
+// nothing but the loopback server that served it. The comparison is made by whoever opened it.
+(async function () {
+  var base = location.pathname.replace(/[^/]*$/, "");          // "/<token>/"
+  var params = new URLSearchParams(location.search);
+  var run = params.get("run") || "";
+  var alt = params.get("alt");                                  // port of the cross-origin frame server
+  var stun = params.get("stun");                                // "host:port" of the local STUN logger
+  var lm = parseInt(params.get("lm") || "", 10);                // instant the server used for Last-Modified
+
+  function here() {
+    return { zone: Intl.DateTimeFormat().resolvedOptions().timeZone, offsetMinutes: new Date().getTimezoneOffset() };
+  }
+  function within(promise, ms, fallback) {
+    return Promise.race([promise, new Promise(function (resolve) { setTimeout(function () { resolve(fallback); }, ms); })]);
+  }
+  function beacon(name) {
+    try { fetch(base + "t/" + encodeURIComponent(name) + "?run=" + encodeURIComponent(run), { cache: "no-store" }); } catch (e) {}
+  }
+  function fail(error) { return { error: String(error && error.message || error).slice(0, 80) }; }
+
+  // The engine formats document.lastModified in local time by itself. Comparing it with the
+  // instant the server put into the Last-Modified header gives the zone offset as the engine
+  // sees it, through a channel that page-level overrides of Date and Intl do not touch.
+  function lastModifiedOffset() {
+    var m = /^(\d\d)\/(\d\d)\/(\d{4}) (\d\d):(\d\d):(\d\d)$/.exec(document.lastModified);
+    if (!m || !isFinite(lm)) { return null; }
+    var shownAsUTC = Date.UTC(+m[3], +m[1] - 1, +m[2], +m[4], +m[5], +m[6]);
+    return Math.round((lm * 1000 - shownAsUTC) / 60000);        // same sign as getTimezoneOffset()
+  }
+
+  function dedicatedWorker(url) {
+    return new Promise(function (resolve) {
+      try {
+        var w = new Worker(url);
+        w.onmessage = function (e) { resolve(e.data); w.terminate(); };
+        w.onerror = function (e) { resolve(fail(e.message || "worker error")); };
+      } catch (e) { resolve(fail(e)); }
+    });
+  }
+  function blobWorker() {
+    var source = "postMessage({zone:Intl.DateTimeFormat().resolvedOptions().timeZone,offsetMinutes:new Date().getTimezoneOffset()})";
+    var url = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
+    return dedicatedWorker(url).then(function (r) { URL.revokeObjectURL(url); return r; });
+  }
+  function sharedWorker() {
+    return new Promise(function (resolve) {
+      if (typeof SharedWorker === "undefined") { resolve({ unsupported: true }); return; }
+      try {
+        var w = new SharedWorker(base + "w.js");
+        w.port.onmessage = function (e) { resolve(e.data); };
+        w.onerror = function (e) { resolve(fail(e.message || "shared worker error")); };
+        w.port.start();
+      } catch (e) { resolve(fail(e)); }
+    });
+  }
+  async function serviceWorker() {
+    if (!("serviceWorker" in navigator)) { return { unsupported: true }; }
+    var registration;
+    try {
+      registration = await navigator.serviceWorker.register(base + "sw.js");
+      var worker = registration.installing || registration.waiting || registration.active;
+      if (worker && worker.state !== "activated") {
+        await new Promise(function (resolve) {
+          worker.addEventListener("statechange", function () { if (worker.state === "activated") { resolve(); } });
+        });
+      }
+      var active = registration.active || worker;
+      return await new Promise(function (resolve) {
+        var channel = new MessageChannel();
+        channel.port1.onmessage = function (e) { resolve(e.data); };
+        active.postMessage("zone", [channel.port2]);
+      });
+    } catch (e) {
+      return fail(e);
+    } finally {
+      // Leave nothing behind in the profile.
+      try { if (registration) { await registration.unregister(); } } catch (e) {}
+    }
+  }
+  function crossOriginFrame() {
+    return new Promise(function (resolve) {
+      if (!alt) { resolve({ skipped: true }); return; }
+      var origin = "http://localhost:" + alt;
+      window.addEventListener("message", function (e) {
+        if (e.origin === origin && e.data && e.data.zcFrame) {
+          resolve({ zone: e.data.zone, offsetMinutes: e.data.offsetMinutes });
+        }
+      });
+      var frame = document.createElement("iframe");
+      frame.style.display = "none";
+      frame.src = origin + base + "frame.html";
+      document.body.appendChild(frame);
+    });
+  }
+
+  // Addresses are never reported, only what kind they are.
+  function addressKind(address) {
+    if (!address) { return "none"; }
+    if (/\.local$/i.test(address)) { return "mdns"; }
+    if (/^127\.|^::1$/.test(address)) { return "loopback"; }
+    if (/^10\.|^192\.168\.|^172\.(1[6-9]|2\d|3[01])\.|^169\.254\.|^f[cd][0-9a-f]{2}:|^fe80:/i.test(address)) { return "private"; }
+    if (/^[0-9.]+$|:/.test(address)) { return "public"; }
+    return "other";
+  }
+  async function webrtc() {
+    if (typeof RTCPeerConnection === "undefined") { return { unsupported: true }; }
+    if (!stun) { return { skipped: true }; }
+    var found = [];
+    var pc;
+    try {
+      pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:" + stun }] });
+      pc.onicecandidate = function (e) {
+        if (!e.candidate || !e.candidate.candidate) { return; }
+        var parts = e.candidate.candidate.split(" ");
+        found.push({ type: parts[7] || "", protocol: (parts[2] || "").toLowerCase(), address: addressKind(parts[4]) });
+      };
+      pc.createDataChannel("zc");
+      await pc.setLocalDescription(await pc.createOffer());
+      await new Promise(function (resolve) {
+        var timer = setTimeout(resolve, 4000);
+        pc.onicegatheringstatechange = function () {
+          if (pc.iceGatheringState === "complete") { clearTimeout(timer); resolve(); }
+        };
+      });
+      return { candidates: found.slice(0, 12) };
+    } catch (e) {
+      return fail(e);
+    } finally {
+      try { if (pc) { pc.close(); } } catch (e) {}
+    }
+  }
+  async function geolocationPermission() {
+    try {
+      var status = await navigator.permissions.query({ name: "geolocation" });
+      return status.state;
+    } catch (e) { return "unsupported"; }
+  }
+
+  beacon("start");
+  var timedOut = { timeout: true };
+  var result = {
+    early: window.__zcEarly,
+    main: here(),
+    native: { lastModifiedOffsetMinutes: lastModifiedOffset() },
+    workers: {
+      dedicated: await within(dedicatedWorker(base + "w.js"), 5000, timedOut),
+      blob: await within(blobWorker(), 5000, timedOut),
+      shared: await within(sharedWorker(), 5000, timedOut),
+      service: await within(serviceWorker(), 8000, timedOut)
+    },
+    frame: await within(crossOriginFrame(), 5000, timedOut),
+    webrtc: await within(webrtc(), 7000, timedOut),
+    geolocationPermission: await within(geolocationPermission(), 3000, "timeout"),
+    languages: (navigator.languages || []).slice(0, 6),
+    userAgent: navigator.userAgent.slice(0, 220)
+  };
+
+  var ok = false;
+  try {
+    var response = await fetch(base + "result?run=" + encodeURIComponent(run), {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(result), cache: "no-store"
+    });
+    ok = response.status === 204;
+  } catch (e) {}
+  beacon(ok ? "done" : "post-failed");
+  document.getElementById("status").textContent = ok
+    ? "ZoneCloak: check finished. You can close this tab."
+    : "ZoneCloak: the result could not be delivered. You can close this tab.";
+  document.getElementById("detail").textContent = "zone seen by this page: " + result.main.zone;
+})();
+</script>
+</body>
+</html>
