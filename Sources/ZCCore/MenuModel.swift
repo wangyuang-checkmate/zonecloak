@@ -83,10 +83,13 @@ public struct MenuInput: Equatable, Sendable {
     public var appNames: [BundleID: String]
     public var features: MenuFeatures
     public var startAtLogin: Bool
+    /// `false` while no zone has been chosen and the zone shown is simply the system's.
+    public var zoneChosen: Bool
 
     public init(enabled: Bool, activeZone: ZoneID, utcOffsetSeconds: Int, following: Bool,
                 attention: [AttentionKind] = [], rows: [AppRow] = [], appNames: [BundleID: String] = [:],
-                features: MenuFeatures = [.zonePicker, .scope, .hardening, .settings], startAtLogin: Bool = false) {
+                features: MenuFeatures = [.zonePicker, .scope, .hardening, .settings], startAtLogin: Bool = false,
+                zoneChosen: Bool = true) {
         self.enabled = enabled
         self.activeZone = activeZone
         self.utcOffsetSeconds = utcOffsetSeconds
@@ -96,6 +99,7 @@ public struct MenuInput: Equatable, Sendable {
         self.appNames = appNames
         self.features = features
         self.startAtLogin = startAtLogin
+        self.zoneChosen = zoneChosen
     }
 }
 
@@ -111,8 +115,9 @@ public enum MenuModel {
         }
         var items: [MenuItem] = []
 
+        let how: StringKey = input.following ? .followingExit : (input.zoneChosen ? .fixedZone : .zoneNotChosen)
         let header = "\(t(input.enabled ? .enabled : .disabled))    \(input.activeZone) "
-            + "\(ZoneCatalog.offsetLabel(seconds: input.utcOffsetSeconds)) · \(t(input.following ? .followingExit : .fixedZone))"
+            + "\(ZoneCatalog.offsetLabel(seconds: input.utcOffsetSeconds)) · \(t(how))"
         items.append(MenuItem(kind: .header, title: header, command: .toggleEnabled))
         // One line each: a menu cuts a long title short in the middle, and these must stay readable.
         for kind in input.attention {
@@ -150,12 +155,16 @@ public enum MenuModel {
                     item.trailingCommand = .launch(row.bundleID)
                 }
             case .active, .ineffective, .relaunching, .unmanaged:
-                break
+                // One instance is right and another is not: the restart is about that other one.
+                if row.pendingInstances > 0 {
+                    item.trailingTitle = t(.actionRestart)
+                    item.trailingCommand = .relaunch(row.bundleID)
+                }
             }
             items.append(item)
         }
 
-        let pending = input.rows.filter { $0.status == .needsRelaunch || $0.status == .paused }.count
+        let pending = input.rows.filter { $0.status == .needsRelaunch || $0.status == .paused || $0.pendingInstances > 0 }.count
         if pending > 0 {
             items.append(MenuItem(kind: .action, title: t(.actionRestartAll, ["count": String(pending)]), command: .relaunchAll))
         }

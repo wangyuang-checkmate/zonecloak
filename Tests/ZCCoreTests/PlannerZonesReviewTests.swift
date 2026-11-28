@@ -1286,7 +1286,9 @@ final class PlannerZonesReviewTests: XCTestCase {
                             // Only external instances: what the row calls the app then is not specified.
                             XCTAssertEqual(row.pendingInstances, 0, name)
                         }
-                        XCTAssertEqual(pendingRelaunch(sim) == [Sim.chrome], row.status == .needsRelaunch, name)
+                        // The restart button is there whenever an instance the tool would quit is in the
+                        // wrong zone: the only kind left, or next to instances that are right.
+                        XCTAssertEqual(pendingRelaunch(sim) == [Sim.chrome], toRestart > 0, name)
                     }
                 }
             }

@@ -200,6 +200,10 @@ public struct Config: Equatable, Codable, Sendable {
     public var carrier: Carrier = .none
     /// Mandatory fallback zone, so "follow" always has a value.
     public var manualZone: ZoneID
+    /// `false` until the user has chosen a zone. Until then "follow" means the system zone as it
+    /// is at each moment, so that nothing is changed for anybody: the zone the Mac happened to
+    /// be in at the first run must not become a target when the Mac moves on.
+    public var zoneChosen: Bool = true
     /// Exit sync. Keep-warm requires it.
     public var syncEnabled: Bool = false
     /// The real zone recorded when scope C was entered.
@@ -221,6 +225,7 @@ public struct Config: Equatable, Codable, Sendable {
         enabled = try container.decodeIfPresent(Bool.self, forKey: .enabled) ?? true
         carrier = try container.decodeIfPresent(Carrier.self, forKey: .carrier) ?? .none
         manualZone = try container.decode(ZoneID.self, forKey: .manualZone)
+        zoneChosen = try container.decodeIfPresent(Bool.self, forKey: .zoneChosen) ?? true
         syncEnabled = try container.decodeIfPresent(Bool.self, forKey: .syncEnabled) ?? false
         homeZone = try container.decodeIfPresent(ZoneID.self, forKey: .homeZone)
         rules = try container.decodeIfPresent([BundleID: Rule].self, forKey: .rules) ?? [:]
