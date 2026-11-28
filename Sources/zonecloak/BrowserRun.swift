@@ -26,6 +26,9 @@ final class BrowserRun: @unchecked Sendable {
     /// How long the instance may take to quit. Measured: Safari 27 can need more than ten
     /// seconds when it is asked right after it started.
     static let quitSeconds = 20.0
+    /// How long after the system called a launch failed the instance may still turn up.
+    /// Measured: an Edge that was reported as not started was showing its window moments later.
+    static let lateStartSeconds = 12.0
 
     private let browser: VerifyBrowser
     private let appURL: URL
@@ -41,7 +44,7 @@ final class BrowserRun: @unchecked Sendable {
     private var started = Date()
     private var app: NSRunningApplication?
     private var launchAnswered = false
-    private var launchFailed = false
+    private var launchProblemAt: Date?
     private var result: Data?
     private var resultAt: Date?
     private var goneAt: Date?
@@ -73,7 +76,8 @@ final class BrowserRun: @unchecked Sendable {
             return
         }
         self.server = server
-        guard let url = URL(string: site.pageURL(run: "doctor", lastModified: Int(Date().timeIntervalSince1970))) else {
+        let address = site.pageURL(run: "doctor", lastModified: Int(Date().timeIntervalSince1970))
+        guard let url = URL(string: address) else {
             server.stop()
             finish(Outcome(result: nil, facts: ["verify-server=unavailable"]))
             return
@@ -81,13 +85,24 @@ final class BrowserRun: @unchecked Sendable {
 
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.environment = environment
+        configuration.activates = false
+        configuration.addsToRecentItems = false
+        configuration.promptsUserIfNeeded = false
+
+        let name = browser.name
+        let handler: @Sendable (NSRunningApplication?, Error?) -> Void = { [weak self] running, error in
+            let pid = running?.processIdentifier
+            let reason = error.map { ($0 as NSError).domain + " \(($0 as NSError).code)" }
+            DispatchQueue.main.async { self?.launchAnswer(pid, reason, name) }
+        }
+
         if browser.hasOwnProfile {
             let directory = scratch.appendingPathComponent("browser-" + UUID().uuidString, isDirectory: true)
             do {
                 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
                                                         attributes: [.posixPermissions: 0o700])
-                for (name, text) in browser.profileFiles {
-                    try Data(text.utf8).write(to: directory.appendingPathComponent(name))
+                for (file, text) in browser.profileFiles {
+                    try Data(text.utf8).write(to: directory.appendingPathComponent(file))
                 }
             } catch {
                 server.stop()
@@ -95,19 +110,16 @@ final class BrowserRun: @unchecked Sendable {
                 return
             }
             profile = directory
-            configuration.arguments = browser.arguments(profile: directory.path)
+            // A new instance with a profile of its own takes the address as an argument: nothing
+            // has to be delivered to it once it runs.
+            configuration.arguments = browser.arguments(profile: directory.path) + [address]
             configuration.createsNewApplicationInstance = true
+            started = Date()
+            NSWorkspace.shared.openApplication(at: appURL, configuration: configuration, completionHandler: handler)
+        } else {
+            started = Date()
+            NSWorkspace.shared.open([url], withApplicationAt: appURL, configuration: configuration, completionHandler: handler)
         }
-        configuration.activates = false
-        configuration.addsToRecentItems = false
-        configuration.promptsUserIfNeeded = false
-
-        started = Date()
-        let handler: @Sendable (NSRunningApplication?, Error?) -> Void = { [weak self] running, _ in
-            let pid = running?.processIdentifier
-            DispatchQueue.main.async { self?.launchAnswer(pid) }
-        }
-        NSWorkspace.shared.open([url], withApplicationAt: appURL, configuration: configuration, completionHandler: handler)
 
         let timer = Timer(timeInterval: 0.2, repeats: true) { [weak self] _ in self?.tick() }
         RunLoop.main.add(timer, forMode: .common)
@@ -120,22 +132,39 @@ final class BrowserRun: @unchecked Sendable {
         resultAt = Date()
     }
 
-    private func launchAnswer(_ pid: pid_t?) {
+    private func launchAnswer(_ pid: pid_t?, _ reason: String?, _ name: String) {
         launchAnswered = true
         guard let pid = pid, pid > 0, let running = NSRunningApplication(processIdentifier: pid) else {
-            launchFailed = true
+            // Not final: the instance has been seen to come up after such an answer.
+            launchProblemAt = Date()
+            log("self-check: \(name): the system answered the launch with \(reason ?? "no application")")
             return
         }
-        app = running
+        if app == nil { app = running }
         // An answer that comes after the run has given up still leaves an instance behind: ask it to go.
         if case .done = phase, ownsInstance { _ = running.terminate() }
     }
 
-    /// The instance is this run's own: it was not there before, and it was born after the request.
+    /// Whether a process is the instance this run asked for: it was not there before, it was
+    /// born after the request and, where the browser was given a profile directory, it was
+    /// started with exactly that directory.
+    private func isOurs(_ pid: pid_t) -> Bool {
+        guard !before.contains(pid), let born = ProcProbe.facts(pid: pid)?.start,
+              born >= started.timeIntervalSince1970 - 2 else { return false }
+        guard let profile = profile else { return true }
+        guard let buffer = ProcProbe.argumentsBuffer(pid: pid), let parsed = ProcArgs.parse(buffer) else { return false }
+        return parsed.extraArgs.contains { $0.hasSuffix(profile.path) }
+    }
+
     private var ownsInstance: Bool {
-        guard let app = app, !before.contains(app.processIdentifier),
-              let born = ProcProbe.facts(pid: app.processIdentifier)?.start else { return false }
-        return born >= started.timeIntervalSince1970 - 2
+        app.map { isOurs($0.processIdentifier) } ?? false
+    }
+
+    /// Looks for the instance when the system has not named it.
+    private func discover() {
+        guard app == nil else { return }
+        app = NSRunningApplication.runningApplications(withBundleIdentifier: browser.bundleID)
+            .first { isOurs($0.processIdentifier) }
     }
 
     private func tick() {
@@ -144,14 +173,15 @@ final class BrowserRun: @unchecked Sendable {
         case .done:
             return
         case .waiting:
+            discover()
             if let result = result {
-                // The page has reported. Give the launch a moment to be answered, to know which instance to quit.
-                if launchAnswered || now.timeIntervalSince(resultAt ?? now) > 5 { end(Outcome(result: result, facts: [])) }
-            } else if launchFailed {
-                end(Outcome(result: nil, facts: ["launch=failed"]))
+                // The page has reported. Wait a moment to learn which instance to quit.
+                if app != nil || now.timeIntervalSince(resultAt ?? now) > 5 { end(Outcome(result: result, facts: [])) }
             } else if let app = app, app.isTerminated {
                 if goneAt == nil { goneAt = now }
                 if now.timeIntervalSince(goneAt ?? now) > 3 { end(Outcome(result: nil, facts: ["instance=exited-early"])) }
+            } else if app == nil, let problem = launchProblemAt, now.timeIntervalSince(problem) > BrowserRun.lateStartSeconds {
+                end(Outcome(result: nil, facts: ["launch=failed"]))
             } else if now.timeIntervalSince(started) > limit {
                 end(Outcome(result: nil, facts: [launchAnswered ? "page=no-result" : "launch=no-answer"]))
             }
@@ -195,8 +225,15 @@ final class BrowserRun: @unchecked Sendable {
     private func end(_ outcome: Outcome) {
         var outcome = outcome
         server?.stop()
-        guard let app = app, !app.isTerminated else {
-            if app != nil { removeProfile() }
+        discover()
+        guard let app = app else {
+            // No instance is known. If one was started after all, its profile directory is
+            // cleared away by a later self-check.
+            finish(outcome)
+            return
+        }
+        guard !app.isTerminated else {
+            removeProfile()
             finish(outcome)
             return
         }

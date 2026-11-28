@@ -1,5 +1,5 @@
 {
-  "mode": "smoke",
+  "mode": "full",
   "experiments": [],
   "release_probe": false,
   "builders": [
