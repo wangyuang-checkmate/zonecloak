@@ -1,0 +1,255 @@
+import Foundation
+
+// The protocol between the `zonecloak` command-line front end and the running app.
+//
+// Only the app writes configuration and state. The command line drops a request file into
+// `inbox/` and waits for the answer in `outbox/`. Requests are a closed set with a fixed shape:
+// no request can name a preference domain, a key, an endpoint or a file path, so what another
+// process of the same user can make the app do through this channel is exactly this list.
+
+/// Everything the command line can ask the app to do.
+public enum CLICommand: Equatable, Sendable {
+    case status
+    case doctor
+    /// Start an app with its zone, or hand URLs to it. With `restart`, an instance running in the wrong zone is restarted first.
+    case open(app: BundleID, urls: [String], restart: Bool, args: [String])
+    case relaunch(app: BundleID)
+    case relaunchAll
+    /// Undo every external change the tool made.
+    case restore
+    case setEnabled(Bool)
+    /// Quit the app. `handover` is set by the installer: the next copy takes over, so nothing is revoked.
+    case quit(handover: Bool)
+    case version
+    case debugShowMenu(holdSeconds: Double)
+    case debugShowSettings
+}
+
+public struct CLIRequest: Equatable, Sendable {
+    public var id: String
+    public var createdAt: Timestamp
+    public var command: CLICommand
+
+    public init(id: String, createdAt: Timestamp, command: CLICommand) {
+        self.id = id
+        self.createdAt = createdAt
+        self.command = command
+    }
+}
+
+public struct CLIResponse: Equatable, Codable, Sendable {
+    public var id: String
+    public var exitCode: Int32
+    public var output: String
+
+    public init(id: String, exitCode: Int32, output: String) {
+        self.id = id
+        self.exitCode = exitCode
+        self.output = output
+    }
+}
+
+/// Exit codes of the command line, shared by both sides.
+public enum CLIExit {
+    public static let ok: Int32 = 0
+    public static let error: Int32 = 1
+    public static let usage: Int32 = 2
+    /// The app did not answer in time.
+    public static let timeout: Int32 = 3
+    /// The app refused, for example because an instance is running in the wrong zone and `--restart` was not given.
+    public static let refused: Int32 = 4
+    /// The app to restart did not quit in time.
+    public static let didNotQuit: Int32 = 5
+    /// Restore finished but left conflicts behind.
+    public static let conflicts: Int32 = 6
+}
+
+public enum ProtocolError: Error, Equatable, Sendable {
+    case tooLarge
+    case malformed(String)
+    case unknownCommand(String)
+    case invalid(String)
+    case stale
+}
+
+public enum CLIProtocol {
+    /// A request file larger than this is dropped unread.
+    public static let maxRequestBytes = 4096
+    /// Requests older than this when the app reads them are dropped: nobody is waiting for them any more.
+    public static let maxAgeSeconds: Double = 60
+    public static let maxURLs = 16
+    public static let maxURLLength = 2048
+    public static let maxArguments = 32
+    public static let maxArgumentLength = 1024
+
+    // MARK: File names
+
+    /// Request and response files are named after the request id, which is a UUID.
+    public static func fileName(for id: String) -> String { id + ".json" }
+
+    /// Whether a file name in the inbox can be a request at all. Anything else is ignored, never parsed.
+    public static func isRequestFileName(_ name: String) -> Bool {
+        guard name.hasSuffix(".json") else { return false }
+        return isUUID(String(name.dropLast(5)))
+    }
+
+    static func isUUID(_ text: String) -> Bool {
+        let parts = text.split(separator: "-", omittingEmptySubsequences: false)
+        guard parts.map(\.count) == [8, 4, 4, 4, 12] else { return false }
+        return text.unicodeScalars.allSatisfy { scalar in
+            scalar == "-" || (scalar.value >= 48 && scalar.value <= 57)
+                || (scalar.value >= 65 && scalar.value <= 70) || (scalar.value >= 97 && scalar.value <= 102)
+        }
+    }
+
+    // MARK: Field validation
+
+    /// A bundle identifier: letters, digits, dots and hyphens, at least one dot, no path characters.
+    public static func isBundleIdentifier(_ text: String) -> Bool {
+        guard !text.isEmpty, text.count <= 255, text.contains("."), !text.hasPrefix("."), !text.hasSuffix(".") else { return false }
+        guard !text.contains("..") else { return false }
+        return text.unicodeScalars.allSatisfy { scalar in
+            scalar == "." || scalar == "-" || (scalar.value >= 48 && scalar.value <= 57)
+                || (scalar.value >= 65 && scalar.value <= 90) || (scalar.value >= 97 && scalar.value <= 122)
+        }
+    }
+
+    /// Only web addresses may be handed to an app through this channel.
+    public static func isAllowedURL(_ text: String) -> Bool {
+        guard text.count <= maxURLLength else { return false }
+        let lower = text.lowercased()
+        guard lower.hasPrefix("http://") || lower.hasPrefix("https://") else { return false }
+        guard !text.unicodeScalars.contains(where: { $0.value < 0x21 || $0.value == 0x7f }) else { return false }
+        guard let url = URL(string: text), let host = url.host, !host.isEmpty else { return false }
+        return true
+    }
+
+    static func isAllowedArgument(_ text: String) -> Bool {
+        text.count <= maxArgumentLength && !text.unicodeScalars.contains(where: { $0.value == 0 })
+    }
+
+    static func check(_ command: CLICommand) throws {
+        switch command {
+        case .open(let app, let urls, _, let args):
+            guard isBundleIdentifier(app) else { throw ProtocolError.invalid("app") }
+            guard urls.count <= maxURLs, urls.allSatisfy(isAllowedURL) else { throw ProtocolError.invalid("urls") }
+            guard args.count <= maxArguments, args.allSatisfy(isAllowedArgument) else { throw ProtocolError.invalid("args") }
+        case .relaunch(let app):
+            guard isBundleIdentifier(app) else { throw ProtocolError.invalid("app") }
+        case .debugShowMenu(let hold):
+            guard hold.isFinite, hold >= 0, hold <= 60 else { throw ProtocolError.invalid("holdSeconds") }
+        case .status, .doctor, .relaunchAll, .restore, .setEnabled, .quit, .version, .debugShowSettings:
+            break
+        }
+    }
+
+    // MARK: Encoding
+
+    public static func encode(_ request: CLIRequest) throws -> Data {
+        try check(request.command)
+        var object: [String: Any] = ["id": request.id, "createdAt": request.createdAt]
+        switch request.command {
+        case .status: object["command"] = "status"
+        case .doctor: object["command"] = "doctor"
+        case .open(let app, let urls, let restart, let args):
+            object["command"] = "open"
+            object["app"] = app
+            object["urls"] = urls
+            object["restart"] = restart
+            object["args"] = args
+        case .relaunch(let app):
+            object["command"] = "relaunch"
+            object["app"] = app
+        case .relaunchAll: object["command"] = "relaunchAll"
+        case .restore: object["command"] = "restore"
+        case .setEnabled(let on):
+            object["command"] = "setEnabled"
+            object["enabled"] = on
+        case .quit(let handover):
+            object["command"] = "quit"
+            object["handover"] = handover
+        case .version: object["command"] = "version"
+        case .debugShowMenu(let hold):
+            object["command"] = "debugShowMenu"
+            object["holdSeconds"] = hold
+        case .debugShowSettings: object["command"] = "debugShowSettings"
+        }
+        let data = try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
+        guard data.count <= maxRequestBytes else { throw ProtocolError.tooLarge }
+        return data
+    }
+
+    /// The request as it appears on disk. Decoding it with `JSONDecoder` is what makes the types
+    /// strict: a number is not accepted where a boolean is expected, and the other way round.
+    private struct Wire: Decodable {
+        var id: String
+        var createdAt: Double
+        var command: String
+        var app: String?
+        var urls: [String]?
+        var restart: Bool?
+        var args: [String]?
+        var enabled: Bool?
+        var handover: Bool?
+        var holdSeconds: Double?
+    }
+
+    /// Strict decoding: the size limit, a known command, exactly the fields that command has, valid
+    /// values, and not older than `maxAgeSeconds`. Anything else is an error; nothing is guessed.
+    public static func decode(_ data: Data, now: Timestamp) throws -> CLIRequest {
+        guard data.count <= maxRequestBytes else { throw ProtocolError.tooLarge }
+        guard let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+            throw ProtocolError.malformed("not a JSON object")
+        }
+        let wire: Wire
+        do {
+            wire = try JSONDecoder().decode(Wire.self, from: data)
+        } catch {
+            throw ProtocolError.malformed("wrong field type or missing field")
+        }
+        guard isUUID(wire.id) else { throw ProtocolError.malformed("id") }
+        guard wire.createdAt.isFinite else { throw ProtocolError.malformed("createdAt") }
+
+        func only(_ extra: String...) throws {
+            let allowed = Set(["id", "createdAt", "command"] + extra)
+            if let stray = object.keys.sorted().first(where: { !allowed.contains($0) }) {
+                throw ProtocolError.malformed("unexpected field \(stray)")
+            }
+        }
+        func need<T>(_ value: T?, _ name: String) throws -> T {
+            guard let value = value else { throw ProtocolError.malformed(name) }
+            return value
+        }
+
+        let command: CLICommand
+        switch wire.command {
+        case "status": try only(); command = .status
+        case "doctor": try only(); command = .doctor
+        case "open":
+            try only("app", "urls", "restart", "args")
+            command = .open(app: try need(wire.app, "app"), urls: try need(wire.urls, "urls"),
+                            restart: try need(wire.restart, "restart"), args: try need(wire.args, "args"))
+        case "relaunch":
+            try only("app")
+            command = .relaunch(app: try need(wire.app, "app"))
+        case "relaunchAll": try only(); command = .relaunchAll
+        case "restore": try only(); command = .restore
+        case "setEnabled":
+            try only("enabled")
+            command = .setEnabled(try need(wire.enabled, "enabled"))
+        case "quit":
+            try only("handover")
+            command = .quit(handover: try need(wire.handover, "handover"))
+        case "version": try only(); command = .version
+        case "debugShowMenu":
+            try only("holdSeconds")
+            command = .debugShowMenu(holdSeconds: try need(wire.holdSeconds, "holdSeconds"))
+        case "debugShowSettings": try only(); command = .debugShowSettings
+        default:
+            throw ProtocolError.unknownCommand(wire.command)
+        }
+        try check(command)
+        guard now - wire.createdAt <= maxAgeSeconds, wire.createdAt - now <= maxAgeSeconds else { throw ProtocolError.stale }
+        return CLIRequest(id: wire.id, createdAt: wire.createdAt, command: command)
+    }
+}
