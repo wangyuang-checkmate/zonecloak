@@ -50,10 +50,16 @@ final class MenuModelTests: XCTestCase {
         ])
     }
 
-    func testAttentionIsSpelledOutInTheHeader() {
+    func testAttentionIsSpelledOutRightUnderTheHeader() {
         let items = MenuModel.build(sample(attention: [.zoneNotExit, .noLoginProtection]), language: .zhHans)
-        XCTAssertEqual(items[0].title, "已启用    Asia/Tokyo UTC+9 · 跟随出口  ⚠ 时区 ≠ 出口  ⚠ 开机后不会自动保护")
+        XCTAssertEqual(items[0].title, "已启用    Asia/Tokyo UTC+9 · 跟随出口")
         XCTAssertEqual(items[0].command, .toggleEnabled)
+        // A line of its own for each: a menu shortens a long title in the middle.
+        XCTAssertEqual(items[1].title, "⚠ 时区 ≠ 出口")
+        XCTAssertEqual(items[2].title, "⚠ 开机后不会自动保护")
+        XCTAssertEqual(items[1].kind, .note)
+        XCTAssertNil(items[1].command)
+        XCTAssertEqual(items[3].kind, .separator)
     }
 
     func testMasterSwitchOffAndManualZone() {
