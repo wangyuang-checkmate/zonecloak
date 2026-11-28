@@ -1,0 +1,32 @@
+{
+ "commit": "4daa57895aab3d9c1ccaee597f2569b038ccfc33",
+ "experiments": {},
+ "host": {
+  "browsers": {
+   "chrome": "158.0.8127.37",
+   "edge": "158.0.4370.33",
+   "firefox": "160.0.1",
+   "safari": "27.2"
+  },
+  "build": "25G332",
+  "machine": "arm64",
+  "managername": "Aqua",
+  "sip": "disabled",
+  "sip_raw": "system integrity protection status: disabled.",
+  "sw_vers": "26.7.2",
+  "swift": "Apple Swift version 6.3.3 (swiftlang-6.3.3.1.3 clang-2100.1.1.101)",
+  "system": "Darwin",
+  "xcode": "Xcode 26.6 Build version 17F113"
+ },
+ "job": "test-mac26",
+ "mode": "full",
+ "status": "fail",
+ "steps": [
+  {
+   "log": "logs/find-built-apps.txt",
+   "name": "find built apps",
+   "seconds": 0,
+   "status": "fail"
+  }
+ ]
+}
