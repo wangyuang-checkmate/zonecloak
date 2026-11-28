@@ -22,6 +22,7 @@ jobs:
       publish: ${{ steps.plan.outputs.publish }}
       builders: ${{ steps.plan.outputs.builders }}
       systems: ${{ steps.plan.outputs.systems }}
+      published_on: ${{ steps.plan.outputs.published_on }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -141,6 +142,25 @@ jobs:
       - env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: ci/run.sh release
+      - if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: ci/report.sh
+
+  published:
+    needs: [plan, release]
+    # After a real release only: install it from its public address the way the README says.
+    if: ${{ !cancelled() && needs.plan.outputs.publish == 'release' && needs.release.result == 'success' }}
+    runs-on: ${{ needs.plan.outputs.published_on }}
+    timeout-minutes: 15
+    env:
+      ZC_JOB: published
+      ZC_MODE: ${{ needs.plan.outputs.mode }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: ci/run.sh published
       - if: always()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

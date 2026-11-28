@@ -482,6 +482,10 @@ public enum Planner {
 
         case .terminateRefused(let key):
             if let p = world.procs.first(where: { $0.key == key }) {
+                // The system answers a repeated request with "not sent" when the app is already on
+                // its way out (measured). That is no refusal: only the answer to the first
+                // request says whether the app could be asked at all.
+                if (state.quitAsks[p.bundleID] ?? 1) > 1 { break }
                 demote(p.bundleID, &state, world)
                 // Whatever becomes of this restart, it was not a clean one.
                 if var intent = state.intents[p.bundleID], intent.victims.contains(key) {

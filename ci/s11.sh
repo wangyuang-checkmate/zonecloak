@@ -103,6 +103,8 @@ install() { ZC_INSTALL_ZIP="$zip" "$shell" "$dist/install.sh"; }
 # shellcheck disable=SC2002  # the pipe is the point
 install_piped() { cat "$dist/install.sh" | ZC_INSTALL_ZIP="$zip" "$shell"; }
 uninstall() { "$shell" "$dist/uninstall.sh"; }
+# shellcheck disable=SC2002
+uninstall_piped() { cat "$dist/uninstall.sh" | "$shell"; }
 
 app_pid() { pgrep -f "$installed/Contents/MacOS/zonecloak\$" | head -n 1; }
 
@@ -216,10 +218,11 @@ t_update() {
   [ "$(wc -l <"$data/s11-after-update-$id.txt" | tr -d ' ')" = 1 ] || { echo "the old bundle was left next to the new one"; return 1; }
 }
 
-# Straight after the update, while the new version is only seconds old.
+# Straight after the update, while the new version is only seconds old, and piped in the way
+# the README says to run it.
 t_uninstall_running() {
   diagnose "before uninstalling the running app"
-  uninstall || { echo "uninstall: exit $?"; return 1; }
+  uninstall_piped || { echo "uninstall: exit $?"; return 1; }
   sleep 2
   login_items after-uninstall
   nothing_left running

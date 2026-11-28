@@ -66,6 +66,7 @@ actual(p)   = 环境可读 ? (其中的 TZ ?? systemZone) : (台账里的显式 
 - 放进应用环境的只能是 `Region/City` 形式的时区名；配置文件里手改出来的其他写法不会被传下去。
 - 应用启动完成之前不向它发退出请求（等它报告启动完成且进程已有 2 秒，最多等 8 秒）。实测：macOS 15.8.2 上的 Chrome 在启动后 0.15 秒收到退出请求，此后既不退出，也不理会之后的任何请求；等它起来再请求则一切正常。代价是冷启动的页面会先在真实时区里加载一两秒，好处是这个标签页进了会话，Chromium 重开后能恢复。
 - 退出请求没有反应就重复：同样的正常退出请求，在第 3 秒和退出超时的一半各再发一次。超时之后不再发任何东西，更不会升级为强制退出。
+- 重复的请求被系统回答“没发出去”不算拒绝：应用已经在退出的路上时就是这个回答（实测：macOS 27.0.1 上的 Edge 退出用了两秒多，其间的第二次请求得到的就是它）。只有第一次请求的回答才说明这个应用能不能被请求退出。
 - 启动回调超时之后，那次重开的承诺仍留在盘上（工具若死掉，下次启动还知道），但不再挡住任何事：用户此时启动或重启该应用，就取代了这个承诺。
 - 工具死掉再回来时，只认领“普通启动”的进程作为自己那次重开的产物；别人用自己的方式启动的实例（带自己的参数、不是 launchd 的子进程）永远不算。
 - 一次打开落在了哪个实例上由系统决定。落在一个时区不对的外部实例上时，如实报告“交到了别的实例”，不报“已交付”。
@@ -77,6 +78,14 @@ actual(p)   = 环境可读 ? (其中的 TZ ?? systemZone) : (台账里的显式 
 - 证据级别不夸大：带 `TZFILE` 的进程、环境读不到且不在台账里的进程，都只算“推定”；一个应用有多个正确实例时，行里显示其中最弱的那个级别。
 - 工具欠着一次重开的应用总有一行，即使它没有规则。
 - 引擎做了什么、拒绝了什么，都以“结果回报”的形式说出来（已启动、已交给运行中的实例、启动失败、因时区不对而拒绝、等待退出、作废……），命令行据此作答，不靠猜状态。
+
+一个状态目录只有一个 App（`Store.beginAppStart`）。命令行发现状态锁空着，就把 App 作为新实例拉起来（`open -n`：LaunchServices 仍把一个正在退出的实例算作“在运行”时，不带 `-n` 什么也不会发生）。于是两个实例可能为同一条命令而生，其中一个还可能来得很晚。规则：
+
+- 命令行拉起的实例带着标记；它拿到锁以后，如果收件箱里没有等它回答的命令（别的实例已经答过，或者提问的人已经不等了），就立刻退出。它本来就是为回答一条命令而生的。
+- 任何启动若发现锁被一个活着的 App 占着（锁文件里记着它的进程号，隔 0.1 秒看两次都如此），立刻退出，而不是等它。
+- 只有不是 App 的占用者才等：只是查看一下的命令行占一瞬间，最多等 3 秒；正在做离线还原的命令行最多等 30 秒。
+
+这样后到的实例既不会成为第二个 App，也不会在前一个退出时接手状态目录。安装器因此不自己 `open` App，只调用 `status`，由命令行拉起一次。
 
 时区名：同一个时区常有不止一个名字（`Europe/Kyiv` 与 `Europe/Kiev`）。比较一律按 CLDR 的别名表（`Sources/ZCCore/ZoneLinks.swift`，由 `ci/gen-zonelinks.py` 从固定的 CLDR 发布版生成），只共用时钟的不同时区（`Europe/Stockholm` 与 `Europe/Berlin`）不算同一个。目标时区只取系统自己提供的名字（Foundation 的已知标识列表，与“系统设置”能设的一致）；别处给来的另一个名字（例如 IP 服务返回 `Asia/Kolkata`，而系统提供的是 `Asia/Calcutta`）先换成系统提供的那个。
 
@@ -105,6 +114,7 @@ actual(p)   = 环境可读 ? (其中的 TZ ?? systemZone) : (台账里的显式 
 | NSWorkspace 的“应用已启动 / 已退出”通知不覆盖后台应用和带 `LSUIElement` 的应用（菜单栏应用）；要看到全部应用，应对 `runningApplications` 做键值观察 | [didLaunchApplicationNotification](https://developer.apple.com/documentation/appkit/nsworkspace/didlaunchapplicationnotification)、[runningApplications](https://developer.apple.com/documentation/appkit/nsworkspace/runningapplications) |
 | macOS 27 的 `NSMenu` 默认隐藏菜单项的符号图像 | [macOS 27 发行说明](https://developer.apple.com/documentation/macos-release-notes/macos-27-release-notes) |
 | macOS 27.3 beta 2 把“控制其他应用”的授权拆细，按目标应用授予，并有与 Safari / WebKit 应用交互的已知问题 | [macOS 27.3 发行说明](https://developer.apple.com/documentation/macos-release-notes/macos-27_3-release-notes) |
+| macOS 自带的 bash 3.2 读 `$name` 时逐字节问 C 库“这是不是字母或数字”（`isalnum`），没有“只认 ASCII”的保护，所以名字在哪里结束取决于语言环境怎样看待 127 以上的字节。脚本里变量后面紧跟非 ASCII 字符时必须写成 `${name}` | [subst.c](https://raw.githubusercontent.com/apple-oss-distributions/bash/main/bash-3.2/subst.c)（`param_expand`）、[general.h](https://raw.githubusercontent.com/apple-oss-distributions/bash/main/bash-3.2/general.h)（`legal_variable_char`）、[chartypes.h](https://raw.githubusercontent.com/apple-oss-distributions/bash/main/bash-3.2/include/chartypes.h)（`ISALNUM`） |
 | GitHub 的 `releases/latest` 不包含预发布 | [REST API 描述](https://raw.githubusercontent.com/github/rest-api-description/main/descriptions/api.github.com/api.github.com.yaml) |
 
 ### 本地实测（Chromium 158，Linux，2026-11-28）
@@ -135,18 +145,26 @@ actual(p)   = 环境可读 ? (其中的 TZ ?? systemZone) : (台账里的显式 
 | S2 浏览器 | 同上三个系统 | **通过**（Chrome 158、Edge 158、Firefox 160、Safari 27）。带环境冷启动后，首个脚本、主线程、四类 Worker（URL、blob、Shared、Service）、跨源 iframe 和 `document.lastModified` 在三个时区（Asia/Tokyo、Europe/Kyiv、America/New_York）下全部对应目标时区；不带环境时全部是 UTC。四个浏览器的环境都可读回（SIP 关闭），父进程都是 launchd。对 `TZ=Europe/Kyiv`，Chrome 与 Edge 报告的名字是 `Europe/Kiev`，Firefox 与 Safari 报告 `Europe/Kyiv`。runner 上这三个第三方浏览器带隔离属性，实验前先去掉，否则首次启动停在 Gatekeeper 的对话框 |
 | S3 读回 | 同上三个系统 | SIP 关闭时，探针、访达、Dock 的环境都可读。SIP 开启时的情况只能在真实的 Mac 上记录 |
 | S4 会话环境 | 同上三个系统 | **通过**（runner 的 job 在图形会话里，`launchctl managername` 为 Aqua）。由经 LaunchServices 启动的进程执行 `launchctl setenv TZ` 与 `__XPC_TZ` 之后，不带环境启动的应用（`open`、NSWorkspace、沙盒化的应用）读到会话里的时区，WKWebView 的网页也是；启动时显式给出的另一个时区胜出；`unsetenv` 之后新启动的应用回到原状。所以范围 B 可以构建，仍需每台 Mac 自己的金丝雀放行 |
-| S5 退出 | 同上三个系统 | **通过**。`terminate()` 被接受；四个浏览器每个 4 次退出，全部在 3 s 内完成（最慢的是 Firefox，2.7 s）；这段时间的 TCC 日志里没有与本工具有关的记录。拒绝退出的夹具被如实报告为“已接受但未退出”，没有任何升级动作。runner 上 TCC 已预授权，是否出现授权提示只能在真实的 Mac 上确认 |
+| S5 退出 | 同上三个系统 | **通过**。`terminate()` 被接受；四个浏览器每个 4 次退出，全部在 3 s 内完成（最慢的是 Firefox，2.7 s）。（这一行原先还写着“这段时间的 TCC 日志里没有与本工具有关的记录”，不算数：CI 脚本库里有个叫 `log` 的函数遮住了系统的 `log` 命令，那条查询从未执行。修正后的记录见下面“隐私日志”一行。）拒绝退出的夹具被如实报告为“已接受但未退出”，没有任何升级动作。runner 上 TCC 已预授权，是否出现授权提示只能在真实的 Mac 上确认 |
 | S10 系统时区 | 同上三个系统 | **通过**。系统时区从 America/New_York 改到 Asia/Tokyo 之后：用 `TZ` 钉在原时区的进程（改之前启动的和改之后启动的）仍是原时区，libc、Foundation 和 WKWebView 都是。不带 `TZ` 的进程实时跟随：改之前启动、一直在运行的探针，Foundation 与 libc 都变成了东京时区；Chrome、Firefox、Safari 里改之前就打开的页面再次上报时已是东京时区，新建的 Worker 和新开的标签页也是 |
 | S2b Electron | 同上三个系统 | **通过**（Electron 45.5，Chromium 156）。带 `TZ` 启动时，主进程（Node）报告 Asia/Tokyo，渲染进程的主线程、Worker、Service Worker 和 `document.lastModified` 也都是；不带时全部是 UTC |
 | S2c 时区名对照 | 同上三个系统 | **通过**。对 Europe/Kyiv / Europe/Kiev 与 Asia/Kolkata / Asia/Calcutta 两组名字：无论把哪个名字放进 `TZ`，每个浏览器报告的名字都和系统真的设在该时区时一样——Chrome 总是报告 `Europe/Kiev`、`Asia/Calcutta`，Firefox 与 Safari 总是报告 `Europe/Kyiv`、`Asia/Kolkata`。系统自己的列表（`systemsetup -listtimezones`，与 Foundation 的已知标识一致）两个 Kyiv 名字都有，而 Kolkata 只有 `Asia/Calcutta`；`systemsetup` 不接受 `Asia/Kolkata`，也不接受 `UTC`（接受 `GMT`） |
 | S12 IP 服务 | 同上三个系统 | **通过**。回显：`checkip.amazonaws.com`（纯文本）、`www.cloudflare.com/cdn-cgi/trace` 与 `1.1.1.1/cdn-cgi/trace`（`ip=` 行）、`whatismyip.akamai.com`、`api.ipify.org`（纯文本，`?format=json` 时是 `{"ip": …}`）、`ipv4.icanhazip.com` 都能解码。定位：`get.geojs.io`（`timezone`、整数 `asn`）、`ipinfo.io`（`timezone`、`org` 以 `AS<编号>` 开头）、`ipwho.is`（`timezone.id`、`connection.asn`）给出单一时区与 ASN；`free.freeipapi.com` 的 `timeZones` 是整个国家的时区列表，不能单独用来定时区；`reallyfreegeoip.org` 对脚本返回 403 的人机验证页；`ipapi.co` 返回 429。runner 没有 IPv6，IPv6 回显没有测到 |
 
 | S6 修复（夹具） | 同上三个系统 | **通过**。真实的 App 管理一个行为可控的夹具（探针的改名副本），每个场景从全新的状态目录开始：工具启动后不误伤自己的产物；换时区不触发任何重启；`auto` 规则下的冷启动 2 秒内被修复且只修复一次；`ask` 规则下只提示，错误时区运行时拒绝投递（退出码 4）；别人用自己的参数启动的第二实例被标注且不被退出；拒绝退出的目标从不被强制，取消后回到“待重启”，用户自己退出后照承诺重开；退出后自己重生的目标修两次即“已暂停”；工具在退出与重开之间被 `kill -9`，下次启动补上重开；强制“环境不可读”时靠台账判断，自己的产物不被当成冷启动；`restore` 关闭一切、不退出任何应用。夹具没有 Dock 图标，冷启动 2 秒内修复同时说明对 `runningApplications` 的键值观察有效 |
-| S6 浏览器 | 同上三个系统 | **通过**（Chrome 158、Edge 158、Firefox 160、Safari 27，各用日常 profile）。工具带链接启动：页面是目标时区。换时区后不重启，请求重启后：新进程、新时区；Chrome 与 Edge 的页面随会话回来（`--restore-last-session`），Firefox 与 Safari 在默认设置下不回来。`auto` 规则下从外部带链接冷启动：3–8 秒内被修复为目标时区且只修复一次；**触发冷启动的那个链接在四个浏览器上都没有保留**（多数情况下应用在加载它之前就已退出，页面没有机会在真实时区里运行）。带独立 profile 的第二实例被标注为外部实例，主实例重启时它不受影响。macOS 15.8.2 上 Chrome 有一次在冷启动瞬间收到的退出请求没有反应，页面在真实时区里加载完成，工具停在“等待退出”——由此加了“重复请求”的规则 |
+| S6 浏览器 | 同上三个系统 | **通过**（Chrome 158、Edge 158、Firefox 160、Safari 27，各用日常 profile）。工具带链接启动：页面是目标时区。换时区后不重启，请求重启后：新进程、新时区；Chrome 与 Edge 的页面随会话回来（`--restore-last-session`），Firefox 与 Safari 在默认设置下不回来。`auto` 规则下从外部带链接冷启动：5–13 秒内被修复为目标时区且只修复一次；触发冷启动的那个链接，**Chrome 与 Edge 保留**（退出请求等到应用启动完成才发，这个标签页已经进了会话，重开时随会话回来），**Firefox 与 Safari 不保留**（默认设置下不恢复上次会话）。带独立 profile 的第二实例被标注为外部实例，主实例重启时它不受影响。macOS 15.8.2 上的 Chrome 起初过不了冷启动修复：退出请求在进程启动后 0.15 秒发出，它既不退出，也不理会之后重复的请求（“重复请求”的规则因此加上，但单靠它无效）；改为“等应用启动完成再请求”之后，三个系统上四个浏览器全部通过 |
 | 应用内自检 | 同上三个系统 | **通过**（真实的 App 经自己的命令行启动，`doctor --session --browsers`）。金丝雀：带时区启动后 libc、Foundation、WKWebView 都是目标时区，不带时是真实时区；环境可读回；优雅退出 0.1 s；会话变量被继承、显式值胜出、撤销后干净。浏览器：Chrome、Edge、Firefox 各起一个带独立 profile 的实例，Safari 在未运行时启动，四者的首个脚本、主线程、四类 Worker、跨源 iframe 和 `document.lastModified` 全部是目标时区；结果由 App 自己的回环服务器收取（`Sources/ZCCore/VerifyServer.swift`，POSIX socket，与 Linux 上的测试是同一份代码）；自检结束后没有留下浏览器进程和文件 |
+| S11 安装与卸载 | 同上三个系统 | **通过**。用发布用的 `install.sh` / `uninstall.sh`，由系统自带的 `/bin/bash`（3.2.57）运行，App 装到 `/Applications`、状态目录在默认位置：全新安装后 App 在运行且只有一个实例；已安装版本的自检通过；`autostart on` 注册登录项成功（ad-hoc 签名下 `SMAppService.mainApp` 可用，后台项数据库里是 enabled）；以管道方式（与 `curl … \| bash` 相同）在运行中的旧版本上原位更新：旧进程交接退出、新进程应答、设置保留、不留旧包；随后三种卸载——更新后几秒内直接卸载（同样以管道方式）、先退出再卸载、App 已被移走再卸载——之后，`~/Library` 里名字带 zonecloak / zcprobe 的文件、偏好域、会话变量、进程四项相对安装前都没有新增。App 已被移走时卸载器以 3 退出并指出登录项要手动移除（没有 App 就没有办法注销它） |
+| 安装脚本在系统 bash 下的测试 | 同上三个系统 | **通过**。`ci/tests/test_scripts.py`（假 Mac 上的 134 个用例，覆盖失败与回滚路径）用系统的 bash 3.2 在 `en_US.UTF-8` 与 `C` 两种语言环境下各跑一遍 |
+| 隐私日志 | 同上三个系统 | 端到端的浏览器部分结束后，取这段时间里隐私服务（TCC）的日志中提到本工具或 Apple 事件的行，只记录、不裁决（runner 上相关权限是预先授予的，不可能出现提示）。结果见 `ci-results` 里各次运行的 `logs/tcc-e2e-*.txt` |
 
 附带发现：
 
+- **安装器第一次真机运行就在最后一行提示上崩溃**（`versionï: unbound variable`）。实测：runner 的步骤运行在 `en_US.UTF-8` 下（“终端”默认也是）；在这个语言环境里，系统的 bash 3.2 把 `$v` 后面紧跟的全角冒号的第一个字节并进了变量名，在 `C` 语言环境里则读得正确（成因见 §4 的 bash 一行）。两个脚本共 15 处这样的写法，5 处在“把旧版本放回去”的路径里；全部改成 `${name}`，并加了静态检查。Linux 上的 bash 5 看不出这个问题，所以脚本测试现在也在 macOS 上跑。
+- **两个实例与“旧进程没有退出”**。安装器原先先 `open` App、随即调用 `status`；这时锁还空着，命令行又以 `open -n` 拉起一个。后到的实例等锁（最多 3 秒），先到的若在这 3 秒内退出（装完立刻更新或卸载），后到的就接手，成为一个没人知道的常驻进程，脚本于是等不到“进程消失”。修正后的规则见 §3“一个状态目录只有一个 App”；修正后的运行里，每次启动都只有一个实例（App 的日志记录了每个实例的进程号与启动缘由）。
+- **重复的退出请求会被答“没发出去”**（macOS 27.0.1 上的 Edge，一次）：它退出用了两秒多，测试用的短超时下第二次请求恰好落在这段时间里；引擎把这个回答当成“拒绝”，取消了该应用的自动修复，随后的冷启动因此只提示、不修复。规则见 §3。
+- **后台项数据库留什么**（27.0.1，`sfltool dumpbtm`）：注册后是 `[enabled, allowed, notified]`；由 App 注销并卸载后，条目还在，状态变成 `disabled`；App 被直接移走而没有注销时，条目仍是 `enabled`，指向已经不存在的路径——所以卸载器在这种情况下要提示用户到“登录项”里手动移除。
+- CI 脚本库里的 `log` 函数遮住了系统的 `log` 命令：此前每次运行“收集”的统一日志都只是这个函数的回显，S5 的 TCC 查询也从未执行。两处都改为按完整路径调用。
 - runner 的系统时区是 `UTC`（`/etc/localtime` 指向它），Foundation 把它叫作 `GMT`，JavaScript 引擎报告 `UTC`。所以判断“报告的名字是不是系统自己的时区”时，UTC 与 GMT 两组名字按同一个时区处理；它们都不能作为目标时区（目标只能是地名）。
 - macOS 27.0.1 上，Safari 在刚启动 2–3 秒时被要求退出，10 秒后仍未退出（一次）；改为等它完成启动再多等 1 秒后请求，之后的运行里都在 5 秒内退出。自检因此给实例一点时间，并把退出等待放宽到 20 秒，中途礼貌地再请求一次，仍然绝不强制。
 - macOS 26.7.2 上，LaunchServices 有一次对 Edge 的启动请求回答“失败”，而 Edge 随后照常出现（一次）。所以启动回调报告的失败不是最终结论：自检继续等页面，并按“参数里带着本次的 profile 目录”认领实例，这同时也是退出它之前的归属证明。
@@ -165,9 +183,9 @@ actual(p)   = 环境可读 ? (其中的 TZ ?? systemZone) : (台账里的显式 
 | S6 余项 | 浏览器自重启（`chrome://restart`、Firefox 更新后重启）之后落在哪个状态 | 按“环境可读则如实判断，不可读则只提示”处理（见 §3） |
 | S7 | 隐藏启动是否真的不出窗口、不提前联网 | 该浏览器不提供保温 |
 | S8 / S9 | 各策略键是否生效、能否干净撤销 | 隐藏对应的键 |
-| S11 | 安装、卸载、登录项、界面截图 | 登录项改手动步骤 |
+| S11 余项 | 设置窗口与完整菜单的截图、DMG 的安装路径（随 M3） | — |
 
-只能在真实的 Mac 上确认的：高于 CI 最高版本的系统上的行为、SIP 开启时的环境可读性、27.3 的“控制其他应用”授权是否涉及优雅退出、“App 管理”权限、注销通知相对于各应用退出的先后。
+只能在真实的 Mac 上确认的：高于 CI 最高版本的系统上的行为、SIP 开启时的环境可读性、27.3 的“控制其他应用”授权是否涉及优雅退出、更新与卸载时的“App 管理”权限（终端改动或删除已安装的 App 是否被拦下）、登录项在 App 被移走之后登录时会发生什么、注销通知相对于各应用退出的先后。
 
 ## 7. 不做的事
 

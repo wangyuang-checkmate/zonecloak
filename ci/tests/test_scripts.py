@@ -1139,6 +1139,14 @@ class UninstallWithAppTests(UninstallTestCase):
         self.assertIn("ZoneCloak has been uninstalled.", run.out)
         self.assertIn("ZoneCloak 已卸载", run.out)
 
+    def test_uninstall_runs_piped_in_as_well(self):
+        # The README pipes it in from the release, as it does with the installer.
+        run = self.uninstall(piped=True)
+        self.assertEqual(run.code, 0, run.err)
+        self.assertFalse(os.path.exists(self.app))
+        self.assertFalse(os.path.exists(self.mac.state_dir))
+        self.assertEqual(self.mac.calls("zonecloak "), ["zonecloak %s restore --wait" % NEW, "zonecloak %s quit" % NEW])
+
     def test_own_preferences_are_removed_and_nobody_elses(self):
         self.mac.set_default("app.zonecloak.ZoneCloak", "NSStatusItem Preferred Position Item-0", "float", "1234")
         self.mac.set_default("app.zonecloak.ZCProbe", "refuseQuit", "boolean", "0")

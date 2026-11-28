@@ -235,6 +235,60 @@ final class PlannerLifecycleTests: XCTestCase {
         XCTAssertEqual(sim.terminated.count, 2, "an app that is quitting is not asked a third time")
     }
 
+    func testARepeatedRequestThatAQuittingAppNoLongerTakesIsNotARefusal() throws {
+        // Measured (Edge on macOS 27.0.1): the app took a few seconds to quit, was asked again
+        // meanwhile, and the system answered that second request with "not sent". The app was on
+        // its way out. That is no refusal: the restart is as clean as any, and automatic repair
+        // is not taken away from the app.
+        let sim = Sim()
+        sim.world.autoNeedsLocalProof = true
+        sim.rule(Sim.chrome, .follow, enforce: .auto)
+        sim.start()
+        let old = sim.coldStart(Sim.chrome)
+        sim.advance(30)
+        XCTAssertTrue(sim.terminated.isEmpty, "no proof on this system yet, so only a prompt")
+        sim.quitDelay = 5
+        sim.refusesRepeatedQuit = [Sim.chrome]
+        sim.send(.userRelaunch(bundleID: Sim.chrome, urls: []))
+        sim.advance(20)
+        XCTAssertEqual(sim.terminated, [old, old], "asked, and once more three seconds later")
+        XCTAssertEqual(sim.row(Sim.chrome).status, .active(.injected))
+        XCTAssertTrue(sim.state.autoDemoted.isEmpty, "the repeat that went nowhere is not held against the app")
+        XCTAssertEqual(sim.state.autoProven, ["\(Sim.chrome)|26A1"], "a clean restart the user asked for")
+
+        // And so the next cold start is repaired by itself.
+        let own = try XCTUnwrap(sim.instances(Sim.chrome).first?.key)
+        sim.quitDelay = 0.5
+        sim.refusesRepeatedQuit = []
+        sim.exit(own)
+        sim.advance(5)
+        let cold = sim.coldStart(Sim.chrome)
+        sim.advance(10)
+        XCTAssertEqual(sim.terminated.last, cold)
+        XCTAssertEqual(sim.row(Sim.chrome).status, .active(.injected))
+    }
+
+    func testAFirstRequestThatIsRefusedStillCountsWhenRepeatsFollow() {
+        // The refusal of the first request is the one that says the app could not be asked.
+        let sim = Sim()
+        sim.world.autoNeedsLocalProof = true
+        sim.rule(Sim.chrome, .follow, enforce: .auto)
+        sim.start()
+        let old = sim.coldStart(Sim.chrome)
+        sim.advance(30)
+        sim.refusesQuit = [Sim.chrome]
+        sim.send(.userRelaunch(bundleID: Sim.chrome, urls: []))
+        sim.send(.terminateRefused(old))
+        sim.advance(4)
+        XCTAssertEqual(sim.terminated, [old, old], "asked again all the same")
+        sim.send(.terminateRefused(old))
+        XCTAssertTrue(sim.state.autoDemoted.contains("\(Sim.chrome)|26A1"))
+        sim.exit(old)
+        sim.advance(10)
+        XCTAssertEqual(sim.launches.count, 1, "it is reopened once the user has quit it")
+        XCTAssertTrue(sim.state.autoProven.isEmpty, "and that restart proves nothing")
+    }
+
     func testAnAppThatWillNotQuitIsAskedThreeTimesThenLeftAlone() {
         let sim = Sim()
         sim.rule(Sim.word, .follow, enforce: .ask)
