@@ -1,0 +1,29 @@
+=== tool launch (exit 0)
+2026-11-28T11:18:16Z started, version 0.1.0-dev
+=== zone change (exit 0)
+2026-11-28T11:18:29Z started, version 0.1.0-dev
+=== cold start, auto (exit 0)
+2026-11-28T11:18:42Z started, version 0.1.0-dev
+=== cold start, ask (exit 0)
+2026-11-28T11:18:58Z started, version 0.1.0-dev
+=== second instance (exit 0)
+2026-11-28T11:19:10Z started, version 0.1.0-dev
+=== target refuses to quit (exit 0)
+2026-11-28T11:19:16Z started, version 0.1.0-dev
+=== target comes back by itself (exit 0)
+2026-11-28T11:19:37Z started, version 0.1.0-dev
+=== tool dies mid-restart (exit 0)
+2026-11-28T11:20:05Z started, version 0.1.0-dev
+2026-11-28T11:20:09Z started, version 0.1.0-dev
+=== unreadable environments (exit 0)
+2026-11-28T11:20:10Z started, version 0.1.0-dev
+=== restore (exit 0)
+2026-11-28T11:20:44Z started, version 0.1.0-dev
+=== browser chrome
+2026-11-28T11:20:52Z started, version 0.1.0-dev
+=== browser edge
+2026-11-28T11:22:04Z started, version 0.1.0-dev
+=== browser firefox
+2026-11-28T11:23:10Z started, version 0.1.0-dev
+=== browser safari
+2026-11-28T11:24:45Z started, version 0.1.0-dev
