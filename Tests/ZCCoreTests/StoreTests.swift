@@ -126,9 +126,42 @@ final class StoreTests: XCTestCase {
         other.releaseLock()
     }
 
+    func testLockSaysWhoHoldsItAndCanBeWaitedFor() {
+        let other = Store(home: store.home)
+        XCTAssertFalse(store.isLocked())
+        XCTAssertTrue(other.acquireLock(role: .restore))
+        XCTAssertTrue(store.isLocked())
+        XCTAssertEqual(store.lockHolder()?.role, .restore)
+        XCTAssertEqual(store.lockHolder()?.pid, getpid())
+
+        // A start that meets a momentary holder waits instead of giving up.
+        var naps = 0
+        let got = store.acquireLock(role: .app, waitingUpTo: 2, sleep: { _ in
+            naps += 1
+            if naps == 3 { other.releaseLock() }
+        })
+        XCTAssertTrue(got)
+        XCTAssertEqual(naps, 3)
+        XCTAssertEqual(other.lockHolder()?.role, .app)
+
+        naps = 0
+        XCTAssertFalse(other.acquireLock(role: .app, waitingUpTo: 0.5, sleep: { _ in naps += 1 }))
+        XCTAssertGreaterThanOrEqual(naps, 5)
+    }
+
+    func testAFifoPlantedAsAFileIsRefusedWithoutBlocking() throws {
+        XCTAssertEqual(mkfifo(store.configURL.path, 0o600), 0)
+        if case .unreadable = store.loadConfig(now: now) {} else { XCTFail("a FIFO is not a configuration file") }
+        let id = UUID().uuidString
+        XCTAssertEqual(mkfifo(store.inboxURL.appendingPathComponent(id + ".json").path, 0o600), 0)
+        let taken = store.takeRequests(now: now)
+        XCTAssertTrue(taken.requests.isEmpty)
+        XCTAssertEqual(taken.rejected.map(\.id), [id], "whoever waits under that id can still be told")
+    }
+
     func testRequestRoundTrip() throws {
         let first = request(.setEnabled(false), at: now - 2)
-        let second = request(.open(app: "com.google.Chrome", urls: ["https://example.com/"], restart: true, args: []), at: now - 1)
+        let second = request(.open(app: "com.google.Chrome", urls: ["https://example.com/"], restart: true), at: now - 1)
         try store.submit(second)
         try store.submit(first)
         XCTAssertEqual(mode(store.inboxURL.appendingPathComponent(first.id + ".json")), 0o600)

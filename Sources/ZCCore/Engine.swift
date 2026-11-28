@@ -76,6 +76,7 @@ public final class EngineDriver {
     private var queue: [Event] = []
     private var draining = false
     private var knownSystemZone: ZoneID?
+    private var stopped = false
 
     /// Called after every batch of events, when what the UI shows may have changed.
     public var onChange: (() -> Void)?
@@ -105,8 +106,15 @@ public final class EngineDriver {
     }
 
     public func send(_ event: Event) {
+        guard !stopped else { return }
         queue.append(event)
         drain()
+    }
+
+    /// The tool is exiting: what is on disk now is final, so nothing that still arrives is acted on.
+    public func stop() {
+        stopped = true
+        queue.removeAll()
     }
 
     /// The platform's timer fired.

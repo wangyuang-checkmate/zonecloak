@@ -93,7 +93,19 @@ public enum StringKey: String, CaseIterable, Sendable {
     case cliLoginItemNeedsApproval
     case cliLoginItemFailed
     case cliCannotManageSelf
+    case cliCannotManageSystem
     case cliWriteFailed
+    case cliStartStalled
+    case cliStartedElsewhere
+    case cliAbandoned
+    case cliCancelled
+    case cliNothingToCancel
+    case cliResumed
+    case cliNotPaused
+    case cliRestoreSwitchedOff
+    case cliInvalidRequest
+    case cliShuttingDown
+    case cliDoctorUnavailable
     case noticeFileReset
     case ruleFollow
     case ruleReal
@@ -252,7 +264,22 @@ public enum Strings {
             return ("登录项已登记，但需要你在 系统设置 → 通用 → 登录项 里允许", "registered, but it needs your approval in System Settings → General → Login Items")
         case .cliLoginItemFailed: return ("登录项设置失败：{reason}", "the login item could not be changed: {reason}")
         case .cliCannotManageSelf: return ("不能给 ZoneCloak 自己设规则", "ZoneCloak cannot manage itself")
+        case .cliCannotManageSystem: return ("{app} 是系统组件，不能设规则", "{app} is part of the system and cannot be managed")
         case .cliWriteFailed: return ("设置没有保存成功", "the settings could not be saved")
+        case .cliStartStalled:
+            return ("{app} 在 {seconds} 秒内没有启动完成，可能有系统对话框在等你回答",
+                    "{app} has not finished starting after {seconds} s; a system dialog may be waiting for an answer")
+        case .cliStartedElsewhere:
+            return ("{app} 已被别处重新启动，这次没有交给它任何东西", "{app} was started by something else meanwhile; nothing was handed to it")
+        case .cliAbandoned: return ("{app} 的重启已作废", "the restart of {app} was abandoned")
+        case .cliCancelled: return ("已取消：{app} 退出后不会被重开", "cancelled: {app} will not be reopened when it quits")
+        case .cliNothingToCancel: return ("{app} 没有可取消的重启", "nothing to cancel for {app}")
+        case .cliResumed: return ("已恢复 {app} 的自动修复", "automatic repair is allowed again for {app}")
+        case .cliNotPaused: return ("{app} 没有被暂停", "{app} is not paused")
+        case .cliRestoreSwitchedOff: return ("总开关已关闭；需要时运行 zonecloak enable", "The master switch is now off; run zonecloak enable to use it again.")
+        case .cliInvalidRequest: return ("请求无效：{reason}", "the request was not valid: {reason}")
+        case .cliShuttingDown: return ("ZoneCloak 正在退出，请求没有执行", "ZoneCloak is quitting; the request was not carried out")
+        case .cliDoctorUnavailable: return ("自检现在无法运行", "the self-check cannot run right now")
         case .noticeFileReset: return ("{file} 无法读取，已另存并重置", "{file} could not be read; it was set aside and reset")
         case .ruleFollow: return ("跟随", "follow")
         case .ruleReal: return ("保持真实时区", "real zone")

@@ -21,8 +21,25 @@ public enum MenuCommand: Equatable, Sendable {
     case openHardening
     case openDoctor
     case openSettings
+    case toggleStartAtLogin
     case restoreAll
     case quit
+}
+
+/// Which parts of the menu have something behind them in this build.
+public struct MenuFeatures: OptionSet, Sendable {
+    public let rawValue: Int
+    public init(rawValue: Int) { self.rawValue = rawValue }
+
+    public static let zonePicker = MenuFeatures(rawValue: 1 << 0)
+    public static let scope = MenuFeatures(rawValue: 1 << 1)
+    public static let hardening = MenuFeatures(rawValue: 1 << 2)
+    public static let settings = MenuFeatures(rawValue: 1 << 3)
+    public static let startAtLogin = MenuFeatures(rawValue: 1 << 4)
+
+    public static let all: MenuFeatures = [.zonePicker, .scope, .hardening, .settings, .startAtLogin]
+    /// The first prerelease: rules and the zone are set from the command line.
+    public static let minimal: MenuFeatures = [.startAtLogin]
 }
 
 public struct MenuItem: Equatable, Sendable {
@@ -64,9 +81,12 @@ public struct MenuInput: Equatable, Sendable {
     public var attention: [AttentionKind]
     public var rows: [AppRow]
     public var appNames: [BundleID: String]
+    public var features: MenuFeatures
+    public var startAtLogin: Bool
 
     public init(enabled: Bool, activeZone: ZoneID, utcOffsetSeconds: Int, following: Bool,
-                attention: [AttentionKind] = [], rows: [AppRow] = [], appNames: [BundleID: String] = [:]) {
+                attention: [AttentionKind] = [], rows: [AppRow] = [], appNames: [BundleID: String] = [:],
+                features: MenuFeatures = [.zonePicker, .scope, .hardening, .settings], startAtLogin: Bool = false) {
         self.enabled = enabled
         self.activeZone = activeZone
         self.utcOffsetSeconds = utcOffsetSeconds
@@ -74,6 +94,8 @@ public struct MenuInput: Equatable, Sendable {
         self.attention = attention
         self.rows = rows
         self.appNames = appNames
+        self.features = features
+        self.startAtLogin = startAtLogin
     }
 }
 
@@ -138,11 +160,15 @@ public enum MenuModel {
         }
 
         items.append(.separator)
-        items.append(MenuItem(kind: .action, title: t(.menuZone), command: .openZone))
-        items.append(MenuItem(kind: .action, title: t(.menuScope), command: .openScope))
-        items.append(MenuItem(kind: .action, title: t(.menuHardening), command: .openHardening))
+        // Only what has something behind it in this build is offered.
+        if input.features.contains(.zonePicker) { items.append(MenuItem(kind: .action, title: t(.menuZone), command: .openZone)) }
+        if input.features.contains(.scope) { items.append(MenuItem(kind: .action, title: t(.menuScope), command: .openScope)) }
+        if input.features.contains(.hardening) { items.append(MenuItem(kind: .action, title: t(.menuHardening), command: .openHardening)) }
         items.append(MenuItem(kind: .action, title: t(.menuDoctor), command: .openDoctor))
-        items.append(MenuItem(kind: .action, title: t(.menuSettings), command: .openSettings))
+        if input.features.contains(.settings) { items.append(MenuItem(kind: .action, title: t(.menuSettings), command: .openSettings)) }
+        if input.features.contains(.startAtLogin) {
+            items.append(MenuItem(kind: .action, title: t(input.startAtLogin ? .cliLoginItemOn : .cliLoginItemOff), command: .toggleStartAtLogin))
+        }
         items.append(MenuItem(kind: .action, title: t(.menuRestoreAll), command: .restoreAll))
         items.append(MenuItem(kind: .action, title: t(.menuQuit), command: .quit))
         return items

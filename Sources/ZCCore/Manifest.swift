@@ -136,11 +136,13 @@ public struct Manifest: Equatable, Codable, Sendable {
                     }
                     continue
                 }
-                guard found == existing.ours else {
+                // Still ours and another value is wanted now (a different WebRTC mode, say), or the
+                // value is what it was before us: the journalled write never took place, or was undone.
+                // Either way writing is safe. Anything else was put there by somebody else.
+                guard found == existing.ours || found == existing.prior else {
                     plan.conflicts.append(ManifestConflict(target: target, ours: existing.ours, found: found))
                     continue
                 }
-                // Still ours, but we now want another value (for example a different WebRTC mode).
                 plan.record.append(ManifestEntry(target: target, prior: existing.prior, ours: wanted, writtenAt: now))
                 plan.ops.append(.write(target, wanted))
 

@@ -124,6 +124,7 @@ actual(p)   = 环境可读 ? (其中的 TZ ?? systemZone) : (台账里的显式 
 | S4 会话环境 | 同上三个系统 | **通过**（runner 的 job 在图形会话里，`launchctl managername` 为 Aqua）。由经 LaunchServices 启动的进程执行 `launchctl setenv TZ` 与 `__XPC_TZ` 之后，不带环境启动的应用（`open`、NSWorkspace、沙盒化的应用）读到会话里的时区，WKWebView 的网页也是；启动时显式给出的另一个时区胜出；`unsetenv` 之后新启动的应用回到原状。所以范围 B 可以构建，仍需每台 Mac 自己的金丝雀放行 |
 | S5 退出 | 同上三个系统 | **通过**。`terminate()` 被接受；四个浏览器每个 4 次退出，全部在 3 s 内完成（最慢的是 Firefox，2.7 s）；这段时间的 TCC 日志里没有与本工具有关的记录。拒绝退出的夹具被如实报告为“已接受但未退出”，没有任何升级动作。runner 上 TCC 已预授权，是否出现授权提示只能在真实的 Mac 上确认 |
 | S10 系统时区 | 同上三个系统 | **通过**。系统时区从 America/New_York 改到 Asia/Tokyo 之后：用 `TZ` 钉在原时区的进程（改之前启动的和改之后启动的）仍是原时区，libc、Foundation 和 WKWebView 都是。不带 `TZ` 的进程实时跟随：改之前启动、一直在运行的探针，Foundation 与 libc 都变成了东京时区；Chrome、Firefox、Safari 里改之前就打开的页面再次上报时已是东京时区，新建的 Worker 和新开的标签页也是 |
+| S2b Electron | 同上三个系统 | **通过**（Electron 45.5，Chromium 156）。带 `TZ` 启动时，主进程（Node）报告 Asia/Tokyo，渲染进程的主线程、Worker、Service Worker 和 `document.lastModified` 也都是；不带时全部是 UTC |
 | S2c 时区名对照 | 同上三个系统 | **通过**。对 Europe/Kyiv / Europe/Kiev 与 Asia/Kolkata / Asia/Calcutta 两组名字：无论把哪个名字放进 `TZ`，每个浏览器报告的名字都和系统真的设在该时区时一样——Chrome 总是报告 `Europe/Kiev`、`Asia/Calcutta`，Firefox 与 Safari 总是报告 `Europe/Kyiv`、`Asia/Kolkata`。系统自己的列表（`systemsetup -listtimezones`，与 Foundation 的已知标识一致）两个 Kyiv 名字都有，而 Kolkata 只有 `Asia/Calcutta`；`systemsetup` 不接受 `Asia/Kolkata`，也不接受 `UTC`（接受 `GMT`） |
 | S12 IP 服务 | 同上三个系统 | **通过**。回显：`checkip.amazonaws.com`（纯文本）、`www.cloudflare.com/cdn-cgi/trace` 与 `1.1.1.1/cdn-cgi/trace`（`ip=` 行）、`whatismyip.akamai.com`、`api.ipify.org`（纯文本，`?format=json` 时是 `{"ip": …}`）、`ipv4.icanhazip.com` 都能解码。定位：`get.geojs.io`（`timezone`、整数 `asn`）、`ipinfo.io`（`timezone`、`org` 以 `AS<编号>` 开头）、`ipwho.is`（`timezone.id`、`connection.asn`）给出单一时区与 ASN；`free.freeipapi.com` 的 `timeZones` 是整个国家的时区列表，不能单独用来定时区；`reallyfreegeoip.org` 对脚本返回 403 的人机验证页；`ipapi.co` 返回 429。runner 没有 IPv6，IPv6 回显没有测到 |
 
@@ -137,7 +138,6 @@ actual(p)   = 环境可读 ? (其中的 TZ ?? systemZone) : (台账里的显式 
 
 | 实验 | 问题 | 失败时的退路 |
 |---|---|---|
-| S2b | Electron 应用是否生效。Electron 45.5（Chromium 156）的原始数据已经显示两处都跟随：主进程（Node）带 `TZ` 时报告 Asia/Tokyo，不带时 UTC；渲染进程的各通道同样。那一轮的裁决因统计脚本没有解码信标名而记成了失败，脚本已修，等下一轮给出正式裁决 | 标“仅源码推断” |
 | S6 | 自动修复后窗口是否回来；多实例与自重启的行为 | 该浏览器默认只提示 |
 | S7 | 隐藏启动是否真的不出窗口、不提前联网 | 该浏览器不提供保温 |
 | S8 / S9 | 各策略键是否生效、能否干净撤销 | 隐藏对应的键 |

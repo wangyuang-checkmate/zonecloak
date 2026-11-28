@@ -1,8 +1,6 @@
 {
-  "mode": "spike",
-  "experiments": [
-    "S2b"
-  ],
+  "mode": "smoke",
+  "experiments": [],
   "release_probe": false,
   "builders": [
     {

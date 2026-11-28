@@ -22,9 +22,15 @@ public enum CLICommand: Equatable, Sendable {
     /// Whether the tool registers itself to start with the login session.
     case setStartAtLogin(Bool)
     /// Start an app with its zone, or hand URLs to it. With `restart`, an instance running in the wrong zone is restarted first.
-    case open(app: BundleID, urls: [String], restart: Bool, args: [String])
+    /// There is deliberately no way to pass arguments on to the app: they could carry paths and
+    /// endpoints, and would be replayed on every later restart.
+    case open(app: BundleID, urls: [String], restart: Bool)
     case relaunch(app: BundleID)
     case relaunchAll
+    /// Stop waiting for an app to quit; it is not reopened by the tool.
+    case cancel(app: BundleID)
+    /// Allow automatic repair again for an app that was paused by the loop guard.
+    case resume(app: BundleID)
     /// Undo every external change the tool made.
     case restore
     case setEnabled(Bool)
@@ -89,8 +95,6 @@ public enum CLIProtocol {
     public static let maxAgeSeconds: Double = 60
     public static let maxURLs = 16
     public static let maxURLLength = 2048
-    public static let maxArguments = 32
-    public static let maxArgumentLength = 1024
 
     // MARK: File names
 
@@ -134,17 +138,12 @@ public enum CLIProtocol {
         return true
     }
 
-    static func isAllowedArgument(_ text: String) -> Bool {
-        text.count <= maxArgumentLength && !text.unicodeScalars.contains(where: { $0.value == 0 })
-    }
-
     static func check(_ command: CLICommand) throws {
         switch command {
-        case .open(let app, let urls, _, let args):
+        case .open(let app, let urls, _):
             guard isBundleIdentifier(app) else { throw ProtocolError.invalid("app") }
             guard urls.count <= maxURLs, urls.allSatisfy(isAllowedURL) else { throw ProtocolError.invalid("urls") }
-            guard args.count <= maxArguments, args.allSatisfy(isAllowedArgument) else { throw ProtocolError.invalid("args") }
-        case .relaunch(let app), .removeRule(let app):
+        case .relaunch(let app), .removeRule(let app), .cancel(let app), .resume(let app):
             guard isBundleIdentifier(app) else { throw ProtocolError.invalid("app") }
         case .setZone(let zone):
             guard ZoneCatalog.isWellFormed(zone) else { throw ProtocolError.invalid("zone") }
@@ -183,14 +182,19 @@ public enum CLIProtocol {
         case .removeRule(let app):
             object["command"] = "removeRule"
             object["app"] = app
-        case .open(let app, let urls, let restart, let args):
+        case .open(let app, let urls, let restart):
             object["command"] = "open"
             object["app"] = app
             object["urls"] = urls
             object["restart"] = restart
-            object["args"] = args
         case .relaunch(let app):
             object["command"] = "relaunch"
+            object["app"] = app
+        case .cancel(let app):
+            object["command"] = "cancel"
+            object["app"] = app
+        case .resume(let app):
+            object["command"] = "resume"
             object["app"] = app
         case .relaunchAll: object["command"] = "relaunchAll"
         case .restore: object["command"] = "restore"
@@ -223,7 +227,6 @@ public enum CLIProtocol {
         var app: String?
         var urls: [String]?
         var restart: Bool?
-        var args: [String]?
         var enabled: Bool?
         var handover: Bool?
         var holdSeconds: Double?
@@ -281,12 +284,18 @@ public enum CLIProtocol {
             try only("app")
             command = .removeRule(app: try need(wire.app, "app"))
         case "open":
-            try only("app", "urls", "restart", "args")
+            try only("app", "urls", "restart")
             command = .open(app: try need(wire.app, "app"), urls: try need(wire.urls, "urls"),
-                            restart: try need(wire.restart, "restart"), args: try need(wire.args, "args"))
+                            restart: try need(wire.restart, "restart"))
         case "relaunch":
             try only("app")
             command = .relaunch(app: try need(wire.app, "app"))
+        case "cancel":
+            try only("app")
+            command = .cancel(app: try need(wire.app, "app"))
+        case "resume":
+            try only("app")
+            command = .resume(app: try need(wire.app, "app"))
         case "relaunchAll": try only(); command = .relaunchAll
         case "restore": try only(); command = .restore
         case "setEnabled":

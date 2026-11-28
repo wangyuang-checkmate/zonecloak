@@ -68,6 +68,13 @@ final class CLIArgumentsTests: XCTestCase {
         XCTAssertNil(command("rule", "set", "no-such-app"))
     }
 
+    func testCancelAndResume() {
+        XCTAssertEqual(command("cancel", "chrome"), .cancel(app: "com.google.Chrome"))
+        XCTAssertEqual(command("resume", "com.apple.Notes"), .resume(app: "com.apple.Notes"))
+        XCTAssertNil(command("cancel"))
+        XCTAssertNil(command("resume", "a", "b"))
+    }
+
     func testRelaunch() {
         XCTAssertEqual(command("relaunch", "chrome"), .relaunch(app: "com.google.Chrome"))
         XCTAssertEqual(command("relaunch", "com.apple.Notes"), .relaunch(app: "com.apple.Notes"))
@@ -77,13 +84,15 @@ final class CLIArgumentsTests: XCTestCase {
     }
 
     func testOpen() {
-        XCTAssertEqual(command("open", "safari"), .open(app: "com.apple.Safari", urls: [], restart: false, args: []))
+        XCTAssertEqual(command("open", "safari"), .open(app: "com.apple.Safari", urls: [], restart: false))
         XCTAssertEqual(command("open", "Chrome", "https://example.com/", "https://example.org/x"),
-                       .open(app: "com.google.Chrome", urls: ["https://example.com/", "https://example.org/x"], restart: false, args: []))
+                       .open(app: "com.google.Chrome", urls: ["https://example.com/", "https://example.org/x"], restart: false))
         XCTAssertEqual(command("open", "firefox", "--restart", "https://example.com/"),
-                       .open(app: "org.mozilla.firefox", urls: ["https://example.com/"], restart: true, args: []))
-        XCTAssertEqual(command("open", "edge", "--", "--inprivate", "--restart"),
-                       .open(app: "com.microsoft.edgemac", urls: [], restart: false, args: ["--inprivate", "--restart"]))
+                       .open(app: "org.mozilla.firefox", urls: ["https://example.com/"], restart: true))
+        // Nothing can be passed on to the app: no "--" section, no options the tool does not know.
+        XCTAssertNil(command("open", "edge", "--", "--inprivate"))
+        XCTAssertNil(command("open", "edge", "--proxy-server=example.com:1"))
+        XCTAssertNil(command("open", "edge", "-x"))
     }
 
     func testOpenRejectsWhatIsNotAWebAddress() {
@@ -96,7 +105,7 @@ final class CLIArgumentsTests: XCTestCase {
 
     func testAppPathsGoThroughTheResolver() {
         let result = parse("open", "/Applications/Slack.app", resolve: { $0 == "/Applications/Slack.app" ? "com.tinyspeck.slackmacgap" : nil })
-        XCTAssertEqual(try? result.get().command, .open(app: "com.tinyspeck.slackmacgap", urls: [], restart: false, args: []))
+        XCTAssertEqual(try? result.get().command, .open(app: "com.tinyspeck.slackmacgap", urls: [], restart: false))
         // A resolver that returns something that is not a bundle identifier is not trusted.
         XCTAssertNil(try? parse("open", "Slack", resolve: { _ in "/tmp/evil" }).get())
     }

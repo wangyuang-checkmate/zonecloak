@@ -1,0 +1,151 @@
+import Foundation
+
+/// The command line's side of the request channel: parse, hand the request to the running app
+/// (starting it when it is not running), wait for the one answer, and turn it into an exit code.
+///
+/// Everything that touches the system is passed in, so the whole flow is tested on Linux.
+public enum CLIClient {
+
+    public struct Environment {
+        /// The arguments after the program name.
+        public var arguments: [String]
+        public var store: Store
+        public var version: String
+        public var language: Language
+        public var now: () -> Timestamp
+        public var sleep: (Double) -> Void
+        public var makeID: () -> String
+        /// Turns an app path or name into a bundle identifier.
+        public var resolveApp: (String) -> BundleID?
+        /// Starts the app this command line belongs to, as a new instance. `false` when that failed.
+        public var startApp: () -> Bool
+        /// Undoes every external change in this process. Only called while this process holds the lock.
+        public var restoreOffline: (Store) -> CLIResponse
+
+        public init(arguments: [String], store: Store, version: String, language: Language,
+                    now: @escaping () -> Timestamp = { Date().timeIntervalSince1970 },
+                    sleep: @escaping (Double) -> Void = { Thread.sleep(forTimeInterval: $0) },
+                    makeID: @escaping () -> String = { UUID().uuidString },
+                    resolveApp: @escaping (String) -> BundleID? = { _ in nil },
+                    startApp: @escaping () -> Bool,
+                    restoreOffline: @escaping (Store) -> CLIResponse) {
+            self.arguments = arguments
+            self.store = store
+            self.version = version
+            self.language = language
+            self.now = now
+            self.sleep = sleep
+            self.makeID = makeID
+            self.resolveApp = resolveApp
+            self.startApp = startApp
+            self.restoreOffline = restoreOffline
+        }
+    }
+
+    public struct Result: Equatable {
+        public var exitCode: Int32
+        public var output: String
+    }
+
+    /// How long the command line waits for the app's answer. Each is longer than the longest the
+    /// app itself takes to answer that command, so the app's answer always arrives first.
+    static func timeout(for command: CLICommand) -> Double {
+        switch command {
+        case .open, .relaunch: return 110
+        case .doctor: return 300
+        case .restore: return 60
+        case .quit: return 45
+        default: return 30
+        }
+    }
+
+    public static func run(_ environment: Environment) -> Result {
+        func text(_ key: StringKey) -> String { Strings.text(key, environment.language) }
+
+        let invocation: CLIArguments.Invocation
+        switch CLIArguments.parse(environment.arguments, resolveApp: environment.resolveApp) {
+        case .failure(let usage): return Result(exitCode: CLIExit.usage, output: usage.message)
+        case .success(let parsed): invocation = parsed
+        }
+        if case .version = invocation.command { return Result(exitCode: CLIExit.ok, output: environment.version) }
+
+        let store = environment.store
+        do {
+            try store.prepare()
+        } catch {
+            return Result(exitCode: CLIExit.error, output: text(.cliCannotStart))
+        }
+
+        let running = store.isLocked()
+        if !running {
+            switch invocation.command {
+            case .restore:
+                // Uninstalling must work without the app: this process takes its place for the moment.
+                guard store.acquireLock(role: .restore, waitingUpTo: 5, sleep: environment.sleep) else {
+                    return Result(exitCode: CLIExit.error, output: text(.cliNoAnswer))
+                }
+                defer { store.releaseLock() }
+                let response = environment.restoreOffline(store)
+                return Result(exitCode: response.exitCode, output: response.output)
+            case .quit:
+                return Result(exitCode: CLIExit.ok, output: text(.cliNotRunning))
+            default:
+                break
+            }
+        }
+
+        let request = CLIRequest(id: environment.makeID(), createdAt: environment.now(), command: invocation.command)
+        do {
+            // The request goes in first: an app that is just starting picks it up from the inbox.
+            try store.submit(request)
+        } catch {
+            return Result(exitCode: CLIExit.error, output: text(.cliNoAnswer))
+        }
+        if !running && !environment.startApp() {
+            store.withdraw(id: request.id)
+            return Result(exitCode: CLIExit.error, output: text(.cliCannotStart))
+        }
+
+        let limit = timeout(for: invocation.command)
+        let started = environment.now()
+        while environment.now() - started < limit {
+            if let response = store.takeResponse(id: request.id) {
+                return Result(exitCode: response.exitCode, output: response.output)
+            }
+            environment.sleep(0.05)
+        }
+        // Too late to matter to anybody; if the app has already taken the request this changes nothing.
+        store.withdraw(id: request.id)
+        return Result(exitCode: CLIExit.timeout, output: text(.cliNoAnswer))
+    }
+}
+
+extension Service {
+    /// `restore` for a command line that holds the lock because the app is not running: the same
+    /// journal, the same three-way rule, no engine.
+    public static func restoreOffline(store: Store, host: ServiceHost, language: Language, now: Timestamp) -> CLIResponse {
+        func t(_ key: StringKey, _ parameters: [String: String] = [:]) -> String { Strings.text(key, language, parameters) }
+        var manifest: Manifest
+        if case .value(let loaded) = store.loadManifest(now: now) { manifest = loaded } else { manifest = Manifest() }
+        if case .value(var config) = store.loadConfig(now: now) {
+            config.enabled = false
+            config.startAtLogin = false
+            try? store.saveConfig(config)
+        }
+        let plan = manifest.plan(desired: [:], current: { host.read($0) }, now: now)
+        var undone = 0
+        var failed: [OwnedTarget] = []
+        for op in plan.ops {
+            if Service.isAllowed(op.target), host.apply(op) { undone += 1 } else { failed.append(op.target) }
+        }
+        manifest.forget(plan.forget.filter { !failed.contains($0) })
+        try? store.saveManifest(manifest)
+
+        var lines = [t(.cliRestoreDone, ["count": String(undone)])]
+        for conflict in plan.conflicts { lines.append(t(.cliRestoreConflict, ["target": conflict.target.displayName])) }
+        for target in failed { lines.append(t(.cliRestoreFailed, ["target": target.displayName])) }
+        lines.append(t(.cliRestoreSwitchedOff))
+        let clean = plan.conflicts.isEmpty && failed.isEmpty
+        return CLIResponse(id: "", exitCode: clean ? CLIExit.ok : CLIExit.conflicts, output: lines.joined(separator: "\n"))
+    }
+}
