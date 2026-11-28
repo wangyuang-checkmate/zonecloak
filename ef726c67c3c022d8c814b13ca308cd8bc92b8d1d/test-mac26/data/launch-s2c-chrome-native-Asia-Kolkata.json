@@ -1,0 +1,28 @@
+{
+  "__XPC_TZ" : null,
+  "active" : true,
+  "argv" : [
+    "\/Applications\/Google Chrome.app\/Contents\/MacOS\/Google Chrome",
+    "--user-data-dir=\/Users\/runner\/work\/_temp\/zc-results\/profiles\/s2c-chrome-native-Asia-Kolkata",
+    "--no-first-run",
+    "--no-default-browser-check",
+    "--use-mock-keychain",
+    "--disable-search-engine-choice-screen"
+  ],
+  "bundleIdentifier" : "com.google.Chrome",
+  "environment" : "readable",
+  "hasTZFILE" : false,
+  "hidden" : false,
+  "newInstanceRequested" : true,
+  "ok" : true,
+  "parentPid" : 1,
+  "pid" : 3979,
+  "pidsBefore" : [
+
+  ],
+  "requestedAt" : 1795860452.8265791,
+  "returnedAfterSeconds" : 0.22659397125244141,
+  "startTime" : 1795860452.835721,
+  "TZ" : null,
+  "wasAlreadyRunning" : false
+}

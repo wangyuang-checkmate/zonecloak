@@ -1,0 +1,28 @@
+{
+  "__XPC_TZ" : "Asia\/Calcutta",
+  "active" : false,
+  "argv" : [
+    "\/Applications\/Google Chrome.app\/Contents\/MacOS\/Google Chrome",
+    "--user-data-dir=\/Users\/runner\/work\/_temp\/zc-results\/profiles\/s2c-chrome-tz-Asia-Calcutta",
+    "--no-first-run",
+    "--no-default-browser-check",
+    "--use-mock-keychain",
+    "--disable-search-engine-choice-screen"
+  ],
+  "bundleIdentifier" : "com.google.Chrome",
+  "environment" : "readable",
+  "hasTZFILE" : false,
+  "hidden" : false,
+  "newInstanceRequested" : true,
+  "ok" : true,
+  "parentPid" : 1,
+  "pid" : 3043,
+  "pidsBefore" : [
+
+  ],
+  "requestedAt" : 1795860416.960536,
+  "returnedAfterSeconds" : 0.12727212905883789,
+  "startTime" : 1795860416.971493,
+  "TZ" : "Asia\/Calcutta",
+  "wasAlreadyRunning" : false
+}
