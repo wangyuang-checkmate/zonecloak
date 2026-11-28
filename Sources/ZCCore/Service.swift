@@ -411,7 +411,7 @@ public final class Service {
             host.runDoctor(DoctorOptions(session: session, browsers: browsers)) { [weak self] report in
                 guard let self = self else { return }
                 var full = report
-                full.owned = self.manifest.entries.map(\.target.displayName).sorted()
+                full.owned = self.ownedNames()
                 self.resolve(waiter, (full.passed ? CLIExit.ok : CLIExit.error, full.render(self.language)))
             }
 
@@ -549,6 +549,12 @@ public final class Service {
         case .sessionEnv(let name): return name == "TZ" || name == "__XPC_TZ"
         case .preference: return false
         }
+    }
+
+    /// What the tool holds outside its own files, by name, for the self-check report. Only what
+    /// this code can have written: the manifest is a file any process of the user can write.
+    public func ownedNames() -> [String] {
+        manifest.entries.map(\.target).filter(Service.isAllowed).map(\.displayName).sorted()
     }
 
     /// The external state the configuration asks for right now.

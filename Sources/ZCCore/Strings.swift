@@ -337,7 +337,7 @@ public enum Strings {
             return ("此系统版本高于 CI 实测过的最高版本 {tested}：下面是这个版本上仅有的实测结果。",
                     "This OS version is above {tested}, the highest one CI has tested: the results below are the only measurements for it.")
         case .doctorPrivacy:
-            return ("本报告不含 IP、用户名和路径；时区只写成 目标 / 真实 / 其他。",
+            return ("本报告不含 IP、用户名和路径；时区只写成 target（目标）/ real（真实）/ other（其他）。",
                     "This report contains no IP address, user name or path; zones appear only as target / real / other.")
         case .doctorSummaryPass: return ("结论：核心机制在这台 Mac 上有效。", "Result: the core mechanism works on this Mac.")
         case .doctorSummaryFail: return ("结论：有检查没有通过，见上。", "Result: some checks did not pass, see above.")

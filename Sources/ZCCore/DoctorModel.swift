@@ -49,11 +49,22 @@ public enum SIPState: String, Codable, Sendable {
     case disabled
     case unknown
 
-    /// Reads the answer of `csrutil status`.
+    /// Reads the answer of `csrutil status`. Only its two plain answers count: "System Integrity
+    /// Protection status: enabled." and the same with "disabled". When the line says anything
+    /// more than that word, the protection is neither simply on nor simply off, and a report
+    /// from such a Mac must not be counted as one made with the protection on.
     public static func parse(_ output: String) -> SIPState {
-        let text = output.lowercased()
-        if text.contains("status: enabled") { return .enabled }
-        if text.contains("status: disabled") { return .disabled }
+        let marker = "system integrity protection status:"
+        for line in output.lowercased().split(whereSeparator: \.isNewline) {
+            guard let found = line.range(of: marker) else { continue }
+            var answer = line[found.upperBound...].trimmingCharacters(in: .whitespaces)
+            if answer.hasSuffix(".") { answer.removeLast() }
+            switch answer {
+            case "enabled": return .enabled
+            case "disabled": return .disabled
+            default: return .unknown
+            }
+        }
         return .unknown
     }
 }
@@ -68,7 +79,16 @@ public struct DoctorReport: Equatable, Codable, Sendable {
     public var aboveTested: Bool
     public var checks: [DoctorCheck]
     /// Names of the external settings the tool currently owns (preference keys, session variables, the login item).
+    /// They come from the manifest; the report prints only those in `ownableNames`.
     public var owned: [String]
+
+    /// The name of everything outside its own files that any version of this code writes. The
+    /// manifest is a file other processes can write into, so a name from it is printed only when
+    /// it is one of these: anything else could be a path or whatever else somebody put there.
+    static let ownableNames: Set<String> = {
+        let always: [OwnedTarget] = [.loginItem, .sessionEnv(name: "TZ"), .sessionEnv(name: "__XPC_TZ")]
+        return Set((always + Adapters.everWritten.map(\.target)).map(\.displayName))
+    }()
 
     public init(toolVersion: String, osVersion: String, osBuild: String, architecture: String, sip: SIPState,
                 aboveTested: Bool, checks: [DoctorCheck], owned: [String] = []) {
@@ -116,7 +136,10 @@ public struct DoctorReport: Equatable, Codable, Sendable {
             lines.append(line)
         }
         lines.append("")
-        if !owned.isEmpty { lines.append(t(.doctorOwned, ["targets": owned.joined(separator: ", ")])) }
+        var names = owned.filter { DoctorReport.ownableNames.contains($0) }
+        // What is not one of the tool's own names is counted, never shown.
+        if names.count < owned.count { names.append("\(owned.count - names.count) not recognised") }
+        if !names.isEmpty { lines.append(t(.doctorOwned, ["targets": names.joined(separator: ", ")])) }
         lines.append(t(passed ? .doctorSummaryPass : .doctorSummaryFail))
         lines.append(t(.doctorPrivacy))
         return lines.joined(separator: "\n")
@@ -167,6 +190,7 @@ public struct CanaryReport: Equatable, Decodable, Sendable {
     }
 
     public var tz: String? { environment["TZ"] ?? nil }
+    public var xpcTZ: String? { environment["__XPC_TZ"] ?? nil }
     public var hasTZFILE: Bool { (environment["TZFILE"] ?? nil) != nil }
 }
 
@@ -182,36 +206,49 @@ public enum DoctorEvaluator {
     }
 
     /// A zone to inject that cannot be mistaken for the real one: different name and different offset right now.
+    /// libc is judged by its offset alone, so when the real zone's offset is not known no candidate
+    /// can be told apart from it, and there is no test zone.
     public static func pickTestZone(real: ZoneID, offsetSeconds: (ZoneID) -> Int?,
                                     candidates: [ZoneID] = ["Asia/Tokyo", "America/New_York", "Europe/Berlin"]) -> ZoneID? {
-        let realOffset = offsetSeconds(real)
+        guard let realOffset = offsetSeconds(real) else { return nil }
         return candidates.first { candidate in
             guard !ZoneCatalog.equivalent(candidate, real), let offset = offsetSeconds(candidate) else { return false }
             return offset != realOffset
         }
     }
 
-    /// The canary was started with TZ and __XPC_TZ set to `target`.
-    public static func launchZone(_ report: CanaryReport?, target: ZoneID, targetOffset: Int, real: ZoneID) -> DoctorCheck {
+    /// The canary was started with TZ and __XPC_TZ set to `target`. `control` is the canary that
+    /// was started with no zone: when that one already shows the target zone or its offset, the
+    /// same reading here proves nothing, and the check says so instead of passing.
+    public static func launchZone(_ report: CanaryReport?, control: CanaryReport? = nil, target: ZoneID, targetOffset: Int,
+                                  real: ZoneID) -> DoctorCheck {
         guard let report = report else { return DoctorCheck(.launchZone, .inconclusive, facts: ["canary=no-report"]) }
-        let foundationOK = ZoneCatalog.equivalent(report.foundation.zone, target) && report.foundation.offsetSeconds == targetOffset
+        let named = ZoneCatalog.equivalent(report.foundation.zone, target)
+        let foundationOK = named && report.foundation.offsetSeconds == targetOffset
         let libcOK = report.libc.gmtoffSeconds == targetOffset
         var facts = [
             "env=" + label(report.tz, target: target, real: real),
-            "foundation=" + label(report.foundation.zone, target: target, real: real),
+            // The right name with a wrong offset fails: the fact must not read as if all were well.
+            "foundation=" + (named && !foundationOK ? "target-name-wrong-offset" : label(report.foundation.zone, target: target, real: real)),
             "libc=" + (libcOK ? "target" : "not-target"),
         ]
         if report.hasTZFILE { facts.append("TZFILE=set") }
-        return DoctorCheck(.launchZone, foundationOK && libcOK ? .pass : .fail, facts: facts)
+        guard foundationOK && libcOK else { return DoctorCheck(.launchZone, .fail, facts: facts) }
+        if let control = control,
+           ZoneCatalog.equivalent(control.foundation.zone, target) || control.libc.gmtoffSeconds == targetOffset {
+            return DoctorCheck(.launchZone, .inconclusive, facts: facts + ["control=also-target"])
+        }
+        return DoctorCheck(.launchZone, .pass, facts: facts)
     }
 
     /// The canary was started with no zone at all: it must read the real one, or the test above proves nothing.
     public static func launchControl(_ report: CanaryReport?, target: ZoneID, real: ZoneID) -> DoctorCheck {
         guard let report = report else { return DoctorCheck(.launchControl, .inconclusive, facts: ["canary=no-report"]) }
-        let facts = [
+        var facts = [
             "env=" + label(report.tz, target: target, real: real),
             "foundation=" + label(report.foundation.zone, target: target, real: real),
         ]
+        if report.hasTZFILE { facts.append("TZFILE=set") }
         if report.tz != nil {
             // Something else already puts a zone into every process (a session variable, for example).
             return DoctorCheck(.launchControl, .inconclusive, facts: facts + ["environment-already-has-TZ"])
@@ -223,15 +260,26 @@ public enum DoctorEvaluator {
     public static func webZone(_ report: CanaryReport?, control: CanaryReport?, target: ZoneID, targetOffset: Int,
                                real: ZoneID) -> DoctorCheck {
         guard let web = report?.webkit, let zone = web.zone else {
+            // Only that there was an error is reported: its text can name files.
             let reason = report?.webkit?.error.map { _ in "webview=error" } ?? "webview=no-report"
             return DoctorCheck(.webZone, .inconclusive, facts: [reason])
         }
-        var facts = ["web=" + label(zone, target: target, real: real)]
+        let named = ZoneCatalog.equivalent(zone, target)
+        let ok = named && web.offsetMinutes == -targetOffset / 60
+        var facts = ["web=" + (named && !ok ? "target-name-wrong-offset" : label(zone, target: target, real: real))]
+        var controlShowsTarget = false
         if let controlZone = control?.webkit?.zone {
             facts.append("control=" + label(controlZone, target: target, real: real))
+            controlShowsTarget = ZoneCatalog.equivalent(controlZone, target)
         }
-        let ok = ZoneCatalog.equivalent(zone, target) && web.offsetMinutes == -targetOffset / 60
-        return DoctorCheck(.webZone, ok ? .pass : .fail, facts: facts)
+        guard ok else {
+            // Which half failed: the variable for web content never arrived, or it arrived and
+            // the page did not go by it. The two call for different answers.
+            facts.append("xpc-variable=" + label(report?.xpcTZ, target: target, real: real))
+            return DoctorCheck(.webZone, .fail, facts: facts)
+        }
+        // A page that shows the target zone without having been given it says nothing about what was given.
+        return DoctorCheck(.webZone, controlShowsTarget ? .inconclusive : .pass, facts: facts)
     }
 
     /// Whether the environment of a process can be read back from outside. Not being able to is
@@ -273,12 +321,16 @@ public enum DoctorEvaluator {
         let inherits = ZoneCatalog.equivalent(inherited.foundation.zone, target)
         let webInherits = inherited.webkit?.zone.map { ZoneCatalog.equivalent($0, target) }
         let explicitWins = ZoneCatalog.equivalent(explicit.foundation.zone, other)
-        let clean = after.tz == nil && ZoneCatalog.equivalent(after.foundation.zone, real)
+        // Both variables must be gone again: the one for web content is as much a leftover as the other.
+        let clean = after.tz == nil && after.xpcTZ == nil && ZoneCatalog.equivalent(after.foundation.zone, real)
         var facts = ["inherited=" + (inherits ? "yes" : "no"), "explicit-wins=" + (explicitWins ? "yes" : "no"),
-                     "clean-after=" + (clean ? "yes" : "no")]
-        if let webInherits = webInherits { facts.append("web-inherited=" + (webInherits ? "yes" : "no")) }
+                     "clean-after=" + (clean ? "yes" : "no"),
+                     "web-inherited=" + (webInherits.map { $0 ? "yes" : "no" } ?? "unknown")]
         if inherited.hasTZFILE { facts.append("TZFILE=set") }
-        let ok = inherits && explicitWins && clean && (webInherits ?? true) && !inherited.hasTZFILE
-        return DoctorCheck(.session, ok ? .pass : .fail, facts: facts)
+        guard inherits && explicitWins && clean && webInherits != false && !inherited.hasTZFILE else {
+            return DoctorCheck(.session, .fail, facts: facts)
+        }
+        // The premise is about web content too. Where that was not seen, the rest does not make it a pass.
+        return DoctorCheck(.session, webInherits == nil ? .inconclusive : .pass, facts: facts)
     }
 }
