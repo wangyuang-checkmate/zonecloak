@@ -1,0 +1,2 @@
+lines of the privacy log in the last 7 min that name the tool or Apple events: 254
+of which name zonecloak: 224
