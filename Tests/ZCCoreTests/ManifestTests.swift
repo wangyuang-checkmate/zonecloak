@@ -127,6 +127,20 @@ final class ManifestTests: XCTestCase {
         XCTAssertEqual(change.conflicts.count, 1)
     }
 
+    func testAJournalledWriteThatNeverTookPlaceIsRepeated() {
+        let world = World()
+        var manifest = Manifest()
+        // The entry reached the journal, then the write itself failed.
+        manifest.record(manifest.plan(desired: [webrtc: strict], current: { world.values[$0] }, now: 10).record)
+        XCTAssertNil(world.values[webrtc])
+        let again = manifest.plan(desired: [webrtc: strict], current: { world.values[$0] }, now: 20)
+        XCTAssertEqual(again.ops, [.write(webrtc, strict)], "the value is what it was before us: writing is safe")
+        XCTAssertTrue(again.isClean)
+        world.apply(again, to: &manifest)
+        XCTAssertEqual(world.values[webrtc], strict)
+        XCTAssertEqual(manifest.entry(for: webrtc)?.prior, nil)
+    }
+
     func testDictionarySubKeysAreOwnedOneByOne() {
         let ours = OwnedTarget.preference(domain: "org.mozilla.firefox", key: "Preferences", subkey: "media.peerconnection.ice.no_host")
         let theirs = OwnedTarget.preference(domain: "org.mozilla.firefox", key: "Preferences", subkey: "browser.startup.homepage")

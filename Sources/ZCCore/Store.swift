@@ -68,18 +68,59 @@ public final class Store {
 
     // MARK: The single-writer lock
 
-    /// Takes the lock without waiting. The lock belongs to this process until `releaseLock()` or exit.
-    public func acquireLock() -> Bool {
+    /// Who holds the lock: the running app, or a command-line `restore` done while the app is not running.
+    public enum LockRole: String, Sendable {
+        case app
+        case restore
+    }
+
+    /// Takes the lock, trying again for up to `seconds`. The lock belongs to this process until
+    /// `releaseLock()` or exit, and the lock file says who holds it.
+    ///
+    /// The wait matters at start-up: a command line that is only checking whether the app runs
+    /// holds the lock for an instant, and an app that gave up on the first failure would not start.
+    public func acquireLock(role: LockRole = .app, waitingUpTo seconds: Double = 0,
+                            sleep: (Double) -> Void = { Thread.sleep(forTimeInterval: $0) }) -> Bool {
         if lockDescriptor >= 0 { return true }
-        let descriptor = open(lockURL.path, O_CREAT | O_RDWR, 0o600)
+        var waited = 0.0
+        while true {
+            let descriptor = open(lockURL.path, O_CREAT | O_RDWR | O_NOFOLLOW, 0o600)
+            if descriptor >= 0 {
+                _ = fcntl(descriptor, F_SETFD, FD_CLOEXEC)      // never inherited by the apps the tool starts
+                if flock(descriptor, LOCK_EX | LOCK_NB) == 0 {
+                    let note = Array("\(role.rawValue) \(getpid())\n".utf8)
+                    _ = ftruncate(descriptor, 0)
+                    _ = note.withUnsafeBytes { write(descriptor, $0.baseAddress, $0.count) }
+                    lockDescriptor = descriptor
+                    return true
+                }
+                close(descriptor)
+            }
+            if waited >= seconds { return false }
+            sleep(0.1)
+            waited += 0.1
+        }
+    }
+
+    /// Whether some process holds the lock right now. Takes it for an instant to find out.
+    public func isLocked() -> Bool {
+        if lockDescriptor >= 0 { return true }
+        let descriptor = open(lockURL.path, O_CREAT | O_RDWR | O_NOFOLLOW, 0o600)
         guard descriptor >= 0 else { return false }
-        _ = fcntl(descriptor, F_SETFD, FD_CLOEXEC)      // never inherited by the apps the tool starts
-        if flock(descriptor, LOCK_EX | LOCK_NB) != 0 {
-            close(descriptor)
+        defer { close(descriptor) }
+        if flock(descriptor, LOCK_EX | LOCK_NB) == 0 {
+            flock(descriptor, LOCK_UN)
             return false
         }
-        lockDescriptor = descriptor
         return true
+    }
+
+    /// What the lock file says about its holder. Advisory: for messages and for deciding how long to wait.
+    public func lockHolder() -> (role: LockRole, pid: Int32)? {
+        guard let data = readOwnFile(lockURL, limit: 64), let text = String(data: data, encoding: .utf8) else { return nil }
+        let parts = text.split(separator: " ").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        guard parts.count == 2, let role = LockRole(rawValue: parts[0]), let pid = Int32(parts[1]) else { return nil }
+        return (role, pid)
     }
 
     public func releaseLock() {
@@ -119,11 +160,27 @@ public final class Store {
     }
 
     /// Reads a file of ours, refusing anything that is not a plain file owned by this user.
+    ///
+    /// The file is opened first — without following a link and without blocking, so that a FIFO
+    /// planted under this name cannot hang the caller — and then judged by what was actually
+    /// opened, not by what the path named a moment earlier.
     func readOwnFile(_ url: URL, limit: Int) -> Data? {
+        let descriptor = open(url.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
+        guard descriptor >= 0 else { return nil }
+        defer { close(descriptor) }
         var info = stat()
-        guard lstat(url.path, &info) == 0 else { return nil }
-        guard (info.st_mode & S_IFMT) == S_IFREG, info.st_uid == getuid(), Int(info.st_size) <= limit else { return nil }
-        return FileManager.default.contents(atPath: url.path)
+        guard fstat(descriptor, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG, info.st_uid == getuid(),
+              Int(info.st_size) <= limit else { return nil }
+        var data = Data()
+        var chunk = [UInt8](repeating: 0, count: 16 * 1024)
+        while true {
+            let count = chunk.withUnsafeMutableBytes { read(descriptor, $0.baseAddress, $0.count) }
+            if count < 0 { return nil }
+            if count == 0 { break }
+            data.append(contentsOf: chunk[0..<count])
+            if data.count > limit { return nil }
+        }
+        return data
     }
 
     /// A file that cannot be decoded is moved aside rather than overwritten, so nothing is lost silently.
@@ -195,6 +252,8 @@ public final class Store {
     public struct Rejected: Equatable {
         public var fileName: String
         public var reason: String
+        /// The request id, when the file at least had the name of a request: somebody may be waiting for an answer.
+        public var id: String?
     }
 
     /// Reads and removes every request waiting in the inbox. Files that are not requests — wrong
@@ -210,24 +269,25 @@ public final class Store {
                 // A writer's temporary file is left alone while it is fresh; anything else goes.
                 if name.hasPrefix("."), let age = age(of: url, now: now), age < CLIProtocol.maxAgeSeconds { continue }
                 unlink(url.path)
-                rejected.append(Rejected(fileName: name, reason: "not a request file"))
+                rejected.append(Rejected(fileName: name, reason: "not a request file", id: nil))
                 continue
             }
+            let id = String(name.dropLast(5))
             let data = readOwnFile(url, limit: CLIProtocol.maxRequestBytes)
             unlink(url.path)
             guard let data = data else {
-                rejected.append(Rejected(fileName: name, reason: "not a plain file of this user, or too large"))
+                rejected.append(Rejected(fileName: name, reason: "not a plain file of this user, or too large", id: id))
                 continue
             }
             do {
                 let request = try CLIProtocol.decode(data, now: now)
                 guard CLIProtocol.fileName(for: request.id).lowercased() == name.lowercased() else {
-                    rejected.append(Rejected(fileName: name, reason: "id does not match the file name"))
+                    rejected.append(Rejected(fileName: name, reason: "id does not match the file name", id: id))
                     continue
                 }
                 requests.append(request)
             } catch {
-                rejected.append(Rejected(fileName: name, reason: String(describing: error)))
+                rejected.append(Rejected(fileName: name, reason: String(describing: error), id: id))
             }
         }
         return (requests.sorted { $0.createdAt < $1.createdAt }, rejected)

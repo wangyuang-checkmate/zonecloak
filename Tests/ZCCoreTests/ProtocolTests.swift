@@ -27,8 +27,10 @@ final class ProtocolTests: XCTestCase {
         try roundTrip(.removeRule(app: "com.google.Chrome"))
         try roundTrip(.setStartAtLogin(true))
         try roundTrip(.setStartAtLogin(false))
-        try roundTrip(.open(app: "com.google.Chrome", urls: ["https://example.com/a?b=c"], restart: true, args: ["--incognito"]))
-        try roundTrip(.open(app: "org.mozilla.firefox", urls: [], restart: false, args: []))
+        try roundTrip(.open(app: "com.google.Chrome", urls: ["https://example.com/a?b=c"], restart: true))
+        try roundTrip(.open(app: "org.mozilla.firefox", urls: [], restart: false))
+        try roundTrip(.cancel(app: "com.google.Chrome"))
+        try roundTrip(.resume(app: "com.google.Chrome"))
         try roundTrip(.relaunch(app: "com.apple.Safari"))
         try roundTrip(.relaunchAll)
         try roundTrip(.restore)
@@ -60,7 +62,11 @@ final class ProtocolTests: XCTestCase {
         XCTAssertThrowsError(try decode(#"{"id":"\#(id)","createdAt":\#(now),"command":"setEnabled","enabled":"true"}"#))
         XCTAssertThrowsError(try decode(#"{"id":"\#(id)","createdAt":"\#(now)","command":"status","json":false}"#))
         XCTAssertThrowsError(try decode(#"{"id":"\#(id)","createdAt":\#(now),"command":"debugShowMenu","holdSeconds":true}"#))
-        XCTAssertThrowsError(try decode(#"{"id":"\#(id)","createdAt":\#(now),"command":"open","app":"com.a.b","urls":"https://x","restart":false,"args":[]}"#))
+        XCTAssertThrowsError(try decode(#"{"id":"\#(id)","createdAt":\#(now),"command":"open","app":"com.a.b","urls":"https://x","restart":false}"#))
+        // Arguments for the app cannot be smuggled in: the field no longer exists.
+        XCTAssertThrowsError(try decode(#"{"id":"\#(id)","createdAt":\#(now),"command":"open","app":"com.a.b","urls":[],"restart":false,"args":["--proxy-server=x"]}"#)) {
+            XCTAssertEqual($0 as? ProtocolError, .malformed("unexpected field args"))
+        }
         // Missing fields.
         XCTAssertThrowsError(try decode(#"{"id":"\#(id)","createdAt":\#(now),"command":"open","app":"com.a.b"}"#))
         XCTAssertThrowsError(try decode(#"{"id":"\#(id)","createdAt":\#(now),"command":"quit"}"#))
@@ -77,7 +83,7 @@ final class ProtocolTests: XCTestCase {
             XCTAssertEqual($0 as? ProtocolError, .tooLarge)
         }
         let big = CLICommand.open(app: "com.a.b", urls: (0..<16).map { "https://example.com/" + String(repeating: "p", count: 400) + "\($0)" },
-                                  restart: false, args: [])
+                                  restart: false)
         XCTAssertThrowsError(try CLIProtocol.encode(CLIRequest(id: id, createdAt: now, command: big))) {
             XCTAssertEqual($0 as? ProtocolError, .tooLarge)
         }
@@ -118,12 +124,10 @@ final class ProtocolTests: XCTestCase {
     }
 
     func testLimitsOnUrlsAndArguments() {
-        let tooManyURLs = CLICommand.open(app: "com.a.b", urls: (0..<17).map { "https://e.com/\($0)" }, restart: false, args: [])
+        let tooManyURLs = CLICommand.open(app: "com.a.b", urls: (0..<17).map { "https://e.com/\($0)" }, restart: false)
         XCTAssertThrowsError(try CLIProtocol.encode(CLIRequest(id: id, createdAt: now, command: tooManyURLs)))
-        let tooManyArgs = CLICommand.open(app: "com.a.b", urls: [], restart: false, args: (0..<33).map { "--a\($0)" })
-        XCTAssertThrowsError(try CLIProtocol.encode(CLIRequest(id: id, createdAt: now, command: tooManyArgs)))
-        let nulArg = CLICommand.open(app: "com.a.b", urls: [], restart: false, args: ["a\u{0}b"])
-        XCTAssertThrowsError(try CLIProtocol.encode(CLIRequest(id: id, createdAt: now, command: nulArg)))
+        XCTAssertThrowsError(try CLIProtocol.encode(CLIRequest(id: id, createdAt: now, command: .cancel(app: "../x"))))
+        XCTAssertThrowsError(try CLIProtocol.encode(CLIRequest(id: id, createdAt: now, command: .resume(app: ""))))
         let badApp = CLICommand.relaunch(app: "/Applications/Safari.app")
         XCTAssertThrowsError(try CLIProtocol.encode(CLIRequest(id: id, createdAt: now, command: badApp)))
         XCTAssertThrowsError(try CLIProtocol.encode(CLIRequest(id: id, createdAt: now, command: .debugShowMenu(holdSeconds: 600))))

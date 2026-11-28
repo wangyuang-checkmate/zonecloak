@@ -32,10 +32,12 @@ public enum CLIArguments {
       doctor [--session] [--browsers] run the self-check and print the report; --session also tests
                                       session-wide variables, --browsers starts a throw-away
                                       instance of each supported browser
-      open <app> [url...] [--restart] [-- args...]
+      open <app> [url...] [--restart]
                                       start an app with its zone, or hand it web addresses;
                                       --restart first restarts an instance that runs in the wrong zone
       relaunch <app> | --all          restart apps that need it
+      cancel <app>                    stop waiting for an app to quit (it is then not reopened)
+      resume <app>                    allow automatic repair again after it was paused
       enable | disable                the master switch
       autostart on | off              start ZoneCloak with the login session
       restore                         undo every change ZoneCloak made outside itself
@@ -133,38 +135,37 @@ public enum CLIArguments {
             if rest[0] == "--all" { return .success(Invocation(command: .relaunchAll)) }
             return app(rest[0]).map { Invocation(command: .relaunch(app: $0)) }
 
+        case "cancel":
+            guard rest.count == 1 else { return .failure(UsageError("usage: zonecloak cancel <app>")) }
+            return app(rest[0]).map { Invocation(command: .cancel(app: $0)) }
+        case "resume":
+            guard rest.count == 1 else { return .failure(UsageError("usage: zonecloak resume <app>")) }
+            return app(rest[0]).map { Invocation(command: .resume(app: $0)) }
+
         case "open":
+            let openUsage = "usage: zonecloak open <app> [url...] [--restart]"
             var positional: [String] = []
-            var passthrough: [String] = []
             var restart = false
-            var index = 0
-            while index < rest.count {
-                let token = rest[index]
-                if token == "--" {
-                    passthrough = Array(rest[(index + 1)...])
-                    break
-                } else if token == "--restart" {
+            for token in rest {
+                if token == "--restart" {
                     restart = true
-                } else if token.hasPrefix("--") {
-                    return .failure(UsageError("unknown option '\(token)'"))
+                } else if token.hasPrefix("-") {
+                    return .failure(UsageError("unknown option '\(token)'\n" + openUsage))
                 } else {
                     positional.append(token)
                 }
-                index += 1
             }
-            guard let first = positional.first else {
-                return .failure(UsageError("usage: zonecloak open <app> [url...] [--restart] [-- args...]"))
-            }
+            guard let first = positional.first else { return .failure(UsageError(openUsage)) }
             let urls = Array(positional.dropFirst())
             if let bad = urls.first(where: { !CLIProtocol.isAllowedURL($0) }) {
                 return .failure(UsageError("not a web address: '\(bad)'"))
             }
             return app(first).flatMap { bundle in
-                let command = CLICommand.open(app: bundle, urls: urls, restart: restart, args: passthrough)
+                let command = CLICommand.open(app: bundle, urls: urls, restart: restart)
                 do {
                     try CLIProtocol.check(command)
                 } catch {
-                    return .failure(UsageError("too many or too long arguments"))
+                    return .failure(UsageError("too many or too long addresses"))
                 }
                 return .success(Invocation(command: command))
             }
