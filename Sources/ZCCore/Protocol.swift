@@ -9,8 +9,16 @@ import Foundation
 
 /// Everything the command line can ask the app to do.
 public enum CLICommand: Equatable, Sendable {
-    case status
-    case doctor
+    /// What each managed app is running with; `json` asks for the machine-readable snapshot.
+    case status(json: Bool)
+    /// The self-check. `session` adds the test of session-wide variables (it sets one for a few
+    /// seconds); `browsers` adds a throw-away instance of each supported browser.
+    case doctor(session: Bool, browsers: Bool)
+    /// The zone that "follow" rules use.
+    case setZone(ZoneID)
+    /// Adds or replaces the rule of one app. `mode` is "follow", "real" or a zone; `enforce` is "auto" or "ask".
+    case setRule(app: BundleID, mode: String, enforce: String)
+    case removeRule(app: BundleID)
     /// Start an app with its zone, or hand URLs to it. With `restart`, an instance running in the wrong zone is restarted first.
     case open(app: BundleID, urls: [String], restart: Bool, args: [String])
     case relaunch(app: BundleID)
@@ -134,8 +142,14 @@ public enum CLIProtocol {
             guard isBundleIdentifier(app) else { throw ProtocolError.invalid("app") }
             guard urls.count <= maxURLs, urls.allSatisfy(isAllowedURL) else { throw ProtocolError.invalid("urls") }
             guard args.count <= maxArguments, args.allSatisfy(isAllowedArgument) else { throw ProtocolError.invalid("args") }
-        case .relaunch(let app):
+        case .relaunch(let app), .removeRule(let app):
             guard isBundleIdentifier(app) else { throw ProtocolError.invalid("app") }
+        case .setZone(let zone):
+            guard ZoneCatalog.isWellFormed(zone) else { throw ProtocolError.invalid("zone") }
+        case .setRule(let app, let mode, let enforce):
+            guard isBundleIdentifier(app) else { throw ProtocolError.invalid("app") }
+            guard mode == "follow" || mode == "real" || ZoneCatalog.isWellFormed(mode) else { throw ProtocolError.invalid("mode") }
+            guard enforce == "auto" || enforce == "ask" else { throw ProtocolError.invalid("enforce") }
         case .debugShowMenu(let hold):
             guard hold.isFinite, hold >= 0, hold <= 60 else { throw ProtocolError.invalid("holdSeconds") }
         case .status, .doctor, .relaunchAll, .restore, .setEnabled, .quit, .version, .debugShowSettings:
@@ -149,8 +163,24 @@ public enum CLIProtocol {
         try check(request.command)
         var object: [String: Any] = ["id": request.id, "createdAt": request.createdAt]
         switch request.command {
-        case .status: object["command"] = "status"
-        case .doctor: object["command"] = "doctor"
+        case .status(let json):
+            object["command"] = "status"
+            object["json"] = json
+        case .doctor(let session, let browsers):
+            object["command"] = "doctor"
+            object["session"] = session
+            object["browsers"] = browsers
+        case .setZone(let zone):
+            object["command"] = "setZone"
+            object["zone"] = zone
+        case .setRule(let app, let mode, let enforce):
+            object["command"] = "setRule"
+            object["app"] = app
+            object["mode"] = mode
+            object["enforce"] = enforce
+        case .removeRule(let app):
+            object["command"] = "removeRule"
+            object["app"] = app
         case .open(let app, let urls, let restart, let args):
             object["command"] = "open"
             object["app"] = app
@@ -192,6 +222,12 @@ public enum CLIProtocol {
         var enabled: Bool?
         var handover: Bool?
         var holdSeconds: Double?
+        var json: Bool?
+        var session: Bool?
+        var browsers: Bool?
+        var zone: String?
+        var mode: String?
+        var enforce: String?
     }
 
     /// Strict decoding: the size limit, a known command, exactly the fields that command has, valid
@@ -223,8 +259,22 @@ public enum CLIProtocol {
 
         let command: CLICommand
         switch wire.command {
-        case "status": try only(); command = .status
-        case "doctor": try only(); command = .doctor
+        case "status":
+            try only("json")
+            command = .status(json: try need(wire.json, "json"))
+        case "doctor":
+            try only("session", "browsers")
+            command = .doctor(session: try need(wire.session, "session"), browsers: try need(wire.browsers, "browsers"))
+        case "setZone":
+            try only("zone")
+            command = .setZone(try need(wire.zone, "zone"))
+        case "setRule":
+            try only("app", "mode", "enforce")
+            command = .setRule(app: try need(wire.app, "app"), mode: try need(wire.mode, "mode"),
+                               enforce: try need(wire.enforce, "enforce"))
+        case "removeRule":
+            try only("app")
+            command = .removeRule(app: try need(wire.app, "app"))
         case "open":
             try only("app", "urls", "restart", "args")
             command = .open(app: try need(wire.app, "app"), urls: try need(wire.urls, "urls"),

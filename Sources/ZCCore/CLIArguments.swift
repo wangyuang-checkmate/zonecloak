@@ -5,12 +5,9 @@ public enum CLIArguments {
 
     public struct Invocation: Equatable, Sendable {
         public var command: CLICommand
-        /// `status --json`: print the machine-readable snapshot instead of text.
-        public var json: Bool
 
-        public init(command: CLICommand, json: Bool = false) {
+        public init(command: CLICommand) {
             self.command = command
-            self.json = json
         }
     }
 
@@ -26,7 +23,15 @@ public enum CLIArguments {
     usage: zonecloak <command>
 
       status [--json]                 what each managed app is running with
-      doctor                          run the self-check and print the report
+      zone <Region/City>              the zone that "follow" rules use, for example Asia/Tokyo
+      rule set <app> [follow|real|<Region/City>] [--auto|--ask]
+                                      manage an app: follow the zone above (default), keep the real
+                                      zone, or always use one zone; --auto restarts it once by itself
+                                      when it was started outside ZoneCloak (default: only say so)
+      rule remove <app>               stop managing an app
+      doctor [--session] [--browsers] run the self-check and print the report; --session also tests
+                                      session-wide variables, --browsers starts a throw-away
+                                      instance of each supported browser
       open <app> [url...] [--restart] [-- args...]
                                       start an app with its zone, or hand it web addresses;
                                       --restart first restarts an instance that runs in the wrong zone
@@ -67,8 +72,47 @@ public enum CLIArguments {
         switch name {
         case "status":
             guard rest.isEmpty || rest == ["--json"] else { return .failure(UsageError("usage: zonecloak status [--json]")) }
-            return .success(Invocation(command: .status, json: rest == ["--json"]))
-        case "doctor": return noArguments(.doctor)
+            return .success(Invocation(command: .status(json: rest == ["--json"])))
+        case "doctor":
+            guard Set(rest).isSubset(of: ["--session", "--browsers"]), Set(rest).count == rest.count else {
+                return .failure(UsageError("usage: zonecloak doctor [--session] [--browsers]"))
+            }
+            return .success(Invocation(command: .doctor(session: rest.contains("--session"), browsers: rest.contains("--browsers"))))
+        case "zone":
+            guard rest.count == 1, ZoneCatalog.isWellFormed(rest[0]) else {
+                return .failure(UsageError("usage: zonecloak zone <Region/City>, for example: zonecloak zone Asia/Tokyo"))
+            }
+            return .success(Invocation(command: .setZone(rest[0])))
+        case "rule":
+            let ruleUsage = "usage: zonecloak rule set <app> [follow|real|<Region/City>] [--auto|--ask]\n       zonecloak rule remove <app>"
+            guard rest.count >= 2 else { return .failure(UsageError(ruleUsage)) }
+            switch rest[0] {
+            case "remove":
+                guard rest.count == 2 else { return .failure(UsageError(ruleUsage)) }
+                return app(rest[1]).map { Invocation(command: .removeRule(app: $0)) }
+            case "set":
+                var mode = "follow"
+                var enforce = "ask"
+                var sawMode = false
+                var sawEnforce = false
+                for token in rest.dropFirst(2) {
+                    switch token {
+                    case "--auto", "--ask":
+                        guard !sawEnforce else { return .failure(UsageError(ruleUsage)) }
+                        sawEnforce = true
+                        enforce = String(token.dropFirst(2))
+                    default:
+                        guard !sawMode, token == "follow" || token == "real" || ZoneCatalog.isWellFormed(token) else {
+                            return .failure(UsageError("not a mode or a zone: '\(token)'\n" + ruleUsage))
+                        }
+                        sawMode = true
+                        mode = token
+                    }
+                }
+                return app(rest[1]).map { Invocation(command: .setRule(app: $0, mode: mode, enforce: enforce)) }
+            default:
+                return .failure(UsageError(ruleUsage))
+            }
         case "enable": return noArguments(.setEnabled(true))
         case "disable": return noArguments(.setEnabled(false))
         case "restore":

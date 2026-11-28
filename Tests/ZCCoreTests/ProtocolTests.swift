@@ -17,8 +17,14 @@ final class ProtocolTests: XCTestCase {
     }
 
     func testEveryCommandRoundTrips() throws {
-        try roundTrip(.status)
-        try roundTrip(.doctor)
+        try roundTrip(.status(json: false))
+        try roundTrip(.status(json: true))
+        try roundTrip(.doctor(session: false, browsers: false))
+        try roundTrip(.doctor(session: true, browsers: true))
+        try roundTrip(.setZone("Asia/Tokyo"))
+        try roundTrip(.setRule(app: "com.google.Chrome", mode: "follow", enforce: "ask"))
+        try roundTrip(.setRule(app: "com.google.Chrome", mode: "America/Argentina/Buenos_Aires", enforce: "auto"))
+        try roundTrip(.removeRule(app: "com.google.Chrome"))
         try roundTrip(.open(app: "com.google.Chrome", urls: ["https://example.com/a?b=c"], restart: true, args: ["--incognito"]))
         try roundTrip(.open(app: "org.mozilla.firefox", urls: [], restart: false, args: []))
         try roundTrip(.relaunch(app: "com.apple.Safari"))
@@ -39,7 +45,7 @@ final class ProtocolTests: XCTestCase {
         }
         // No request can carry a domain, a key, an endpoint or a path: such fields make it invalid.
         for stray in ["domain", "key", "path", "endpoint", "environment"] {
-            XCTAssertThrowsError(try decode(#"{"id":"\#(id)","createdAt":\#(now),"command":"status","\#(stray)":"x"}"#), stray) {
+            XCTAssertThrowsError(try decode(#"{"id":"\#(id)","createdAt":\#(now),"command":"status","json":false,"\#(stray)":"x"}"#), stray) {
                 XCTAssertEqual($0 as? ProtocolError, .malformed("unexpected field \(stray)"))
             }
         }
@@ -50,13 +56,13 @@ final class ProtocolTests: XCTestCase {
         // A number is not a boolean, a string is not a number.
         XCTAssertThrowsError(try decode(#"{"id":"\#(id)","createdAt":\#(now),"command":"setEnabled","enabled":1}"#))
         XCTAssertThrowsError(try decode(#"{"id":"\#(id)","createdAt":\#(now),"command":"setEnabled","enabled":"true"}"#))
-        XCTAssertThrowsError(try decode(#"{"id":"\#(id)","createdAt":"\#(now)","command":"status"}"#))
+        XCTAssertThrowsError(try decode(#"{"id":"\#(id)","createdAt":"\#(now)","command":"status","json":false}"#))
         XCTAssertThrowsError(try decode(#"{"id":"\#(id)","createdAt":\#(now),"command":"debugShowMenu","holdSeconds":true}"#))
         XCTAssertThrowsError(try decode(#"{"id":"\#(id)","createdAt":\#(now),"command":"open","app":"com.a.b","urls":"https://x","restart":false,"args":[]}"#))
         // Missing fields.
         XCTAssertThrowsError(try decode(#"{"id":"\#(id)","createdAt":\#(now),"command":"open","app":"com.a.b"}"#))
         XCTAssertThrowsError(try decode(#"{"id":"\#(id)","createdAt":\#(now),"command":"quit"}"#))
-        XCTAssertThrowsError(try decode(#"{"createdAt":\#(now),"command":"status"}"#))
+        XCTAssertThrowsError(try decode(#"{"createdAt":\#(now),"command":"status","json":false}"#))
         // Not an object, not JSON.
         XCTAssertThrowsError(try decode("[1,2,3]"))
         XCTAssertThrowsError(try decode("status"))
@@ -65,7 +71,7 @@ final class ProtocolTests: XCTestCase {
 
     func testOversizedRequestsAreDroppedUnread() {
         let padding = String(repeating: "a", count: CLIProtocol.maxRequestBytes)
-        XCTAssertThrowsError(try decode(#"{"id":"\#(id)","createdAt":\#(now),"command":"status","x":"\#(padding)"}"#)) {
+        XCTAssertThrowsError(try decode(#"{"id":"\#(id)","createdAt":\#(now),"command":"status","json":false,"x":"\#(padding)"}"#)) {
             XCTAssertEqual($0 as? ProtocolError, .tooLarge)
         }
         let big = CLICommand.open(app: "com.a.b", urls: (0..<16).map { "https://example.com/" + String(repeating: "p", count: 400) + "\($0)" },
@@ -76,7 +82,7 @@ final class ProtocolTests: XCTestCase {
     }
 
     func testStaleAndFutureRequestsAreDropped() throws {
-        let json = #"{"id":"\#(id)","createdAt":\#(now),"command":"status"}"#
+        let json = #"{"id":"\#(id)","createdAt":\#(now),"command":"status","json":false}"#
         XCTAssertNoThrow(try decode(json, now: now + 59))
         XCTAssertThrowsError(try decode(json, now: now + 61)) { XCTAssertEqual($0 as? ProtocolError, .stale) }
         XCTAssertThrowsError(try decode(json, now: now - 61)) { XCTAssertEqual($0 as? ProtocolError, .stale) }
@@ -85,7 +91,7 @@ final class ProtocolTests: XCTestCase {
     func testIdsMustBeUUIDs() {
         for bad in ["", "abc", "../../etc/passwd", "0F8FAD5B-D9CB-469F-A165-70867728950", "0F8FAD5B-D9CB-469F-A165-70867728950Z",
                     "0F8FAD5BD9CB469FA16570867728950E", "0F8FAD5B-D9CB-469F-A165-70867728950E "] {
-            XCTAssertThrowsError(try decode(#"{"id":"\#(bad)","createdAt":\#(now),"command":"status"}"#), bad)
+            XCTAssertThrowsError(try decode(#"{"id":"\#(bad)","createdAt":\#(now),"command":"status","json":false}"#), bad)
         }
     }
 
@@ -120,6 +126,14 @@ final class ProtocolTests: XCTestCase {
         XCTAssertThrowsError(try CLIProtocol.encode(CLIRequest(id: id, createdAt: now, command: badApp)))
         XCTAssertThrowsError(try CLIProtocol.encode(CLIRequest(id: id, createdAt: now, command: .debugShowMenu(holdSeconds: 600))))
         XCTAssertThrowsError(try CLIProtocol.encode(CLIRequest(id: id, createdAt: now, command: .debugShowMenu(holdSeconds: -1))))
+        for bad in ["GMT+8", "UTC", "../etc/localtime", "Asia/Tokyo\n"] {
+            XCTAssertThrowsError(try CLIProtocol.encode(CLIRequest(id: id, createdAt: now, command: .setZone(bad))), bad)
+            XCTAssertThrowsError(try CLIProtocol.encode(CLIRequest(id: id, createdAt: now,
+                                                                   command: .setRule(app: "com.a.b", mode: bad, enforce: "ask"))), bad)
+        }
+        XCTAssertThrowsError(try CLIProtocol.encode(CLIRequest(id: id, createdAt: now,
+                                                               command: .setRule(app: "com.a.b", mode: "follow", enforce: "always"))))
+        XCTAssertThrowsError(try CLIProtocol.encode(CLIRequest(id: id, createdAt: now, command: .removeRule(app: "/Applications/X.app"))))
     }
 
     func testRequestFileNames() {

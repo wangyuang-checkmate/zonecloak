@@ -1,0 +1,293 @@
+import Foundation
+#if canImport(Glibc)
+import Glibc
+#elseif canImport(Darwin)
+import Darwin
+#endif
+
+/// The tool's own files, and the request channel between the command line and the running app.
+///
+///     <home>/config.json     rules and settings
+///     <home>/state.json      ledger, intents, epochs, verification cache
+///     <home>/manifest.json   every change made outside this directory, with what it replaced
+///     <home>/state.lock      held by the one process that may write the three files above
+///     <home>/inbox/          requests from the command line, one file each
+///     <home>/outbox/         the app's answers
+///     <home>/canary/         result files of the self-check
+///     <home>/logs/
+///
+/// The directory is private to the user (0700) and every file in it is 0600. Unlike the rest of
+/// ZCCore this type touches the file system; it uses nothing beyond Foundation and POSIX so that
+/// it can be tested on Linux.
+public final class Store {
+    public let home: URL
+    private var lockDescriptor: Int32 = -1
+
+    public init(home: URL) {
+        self.home = home
+    }
+
+    /// `ZC_HOME` when set (CI uses it to isolate runs), otherwise the usual place under the home directory.
+    public static func defaultHome(environment: [String: String], homeDirectory: String) -> URL {
+        if let override = environment["ZC_HOME"], override.hasPrefix("/") {
+            return URL(fileURLWithPath: override, isDirectory: true)
+        }
+        return URL(fileURLWithPath: homeDirectory, isDirectory: true)
+            .appendingPathComponent("Library/Application Support/ZoneCloak", isDirectory: true)
+    }
+
+    public var configURL: URL { home.appendingPathComponent("config.json") }
+    public var stateURL: URL { home.appendingPathComponent("state.json") }
+    public var manifestURL: URL { home.appendingPathComponent("manifest.json") }
+    public var lockURL: URL { home.appendingPathComponent("state.lock") }
+    public var inboxURL: URL { home.appendingPathComponent("inbox", isDirectory: true) }
+    public var outboxURL: URL { home.appendingPathComponent("outbox", isDirectory: true) }
+    public var canaryURL: URL { home.appendingPathComponent("canary", isDirectory: true) }
+    public var logsURL: URL { home.appendingPathComponent("logs", isDirectory: true) }
+
+    public enum StoreError: Error, Equatable {
+        case cannotCreate(String)
+        case cannotWrite(String)
+    }
+
+    /// Creates the directories. Safe to call every time.
+    public func prepare() throws {
+        for directory in [home, inboxURL, outboxURL, canaryURL, logsURL] {
+            if mkdir(directory.path, 0o700) != 0 && errno != EEXIST {
+                // The parent may be missing on a fresh account ("Application Support" always exists, ZC_HOME may not).
+                do {
+                    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
+                                                            attributes: [.posixPermissions: 0o700])
+                } catch {
+                    throw StoreError.cannotCreate(directory.lastPathComponent)
+                }
+            }
+            chmod(directory.path, 0o700)
+        }
+    }
+
+    // MARK: The single-writer lock
+
+    /// Takes the lock without waiting. The lock belongs to this process until `releaseLock()` or exit.
+    public func acquireLock() -> Bool {
+        if lockDescriptor >= 0 { return true }
+        let descriptor = open(lockURL.path, O_CREAT | O_RDWR, 0o600)
+        guard descriptor >= 0 else { return false }
+        _ = fcntl(descriptor, F_SETFD, FD_CLOEXEC)      // never inherited by the apps the tool starts
+        if flock(descriptor, LOCK_EX | LOCK_NB) != 0 {
+            close(descriptor)
+            return false
+        }
+        lockDescriptor = descriptor
+        return true
+    }
+
+    public func releaseLock() {
+        guard lockDescriptor >= 0 else { return }
+        flock(lockDescriptor, LOCK_UN)
+        close(lockDescriptor)
+        lockDescriptor = -1
+    }
+
+    public var holdsLock: Bool { lockDescriptor >= 0 }
+
+    deinit { releaseLock() }
+
+    // MARK: Atomic files
+
+    /// Writes through a temporary file in the same directory and renames it into place, so a
+    /// reader never sees half a file and a crash leaves the previous version.
+    func writeAtomically(_ data: Data, to url: URL) throws {
+        let temporary = url.deletingLastPathComponent()
+            .appendingPathComponent(".\(url.lastPathComponent).\(getpid()).tmp")
+        let descriptor = open(temporary.path, O_CREAT | O_WRONLY | O_TRUNC, 0o600)
+        guard descriptor >= 0 else { throw StoreError.cannotWrite(url.lastPathComponent) }
+        var ok = true
+        data.withUnsafeBytes { (buffer: UnsafeRawBufferPointer) in
+            var offset = 0
+            while offset < buffer.count {
+                let written = write(descriptor, buffer.baseAddress! + offset, buffer.count - offset)
+                if written <= 0 { ok = false; break }
+                offset += written
+            }
+        }
+        close(descriptor)
+        guard ok, rename(temporary.path, url.path) == 0 else {
+            unlink(temporary.path)
+            throw StoreError.cannotWrite(url.lastPathComponent)
+        }
+    }
+
+    /// Reads a file of ours, refusing anything that is not a plain file owned by this user.
+    func readOwnFile(_ url: URL, limit: Int) -> Data? {
+        var info = stat()
+        guard lstat(url.path, &info) == 0 else { return nil }
+        guard (info.st_mode & S_IFMT) == S_IFREG, info.st_uid == getuid(), Int(info.st_size) <= limit else { return nil }
+        return FileManager.default.contents(atPath: url.path)
+    }
+
+    /// A file that cannot be decoded is moved aside rather than overwritten, so nothing is lost silently.
+    private func setAside(_ url: URL, now: Timestamp) {
+        let aside = url.deletingLastPathComponent().appendingPathComponent("\(url.lastPathComponent).unreadable-\(Int(now))")
+        _ = rename(url.path, aside.path)
+    }
+
+    private static let fileLimit = 4 * 1024 * 1024
+
+    public enum Loaded<T> {
+        case missing
+        case value(T)
+        /// The file was there but could not be used; it was moved aside under this name.
+        case unreadable
+    }
+
+    private func load<T: Decodable>(_ type: T.Type, _ url: URL, now: Timestamp) -> Loaded<T> {
+        guard FileManager.default.fileExists(atPath: url.path) else { return .missing }
+        guard let data = readOwnFile(url, limit: Store.fileLimit),
+              let value = try? StateCoding.decode(type, from: data) else {
+            setAside(url, now: now)
+            return .unreadable
+        }
+        return .value(value)
+    }
+
+    public func loadConfig(now: Timestamp) -> Loaded<Config> {
+        let loaded = load(Config.self, configURL, now: now)
+        if case .value(let config) = loaded, config.schemaVersion != Config.currentSchema {
+            // Written by a newer version: not interpreted.
+            setAside(configURL, now: now)
+            return .unreadable
+        }
+        return loaded
+    }
+
+    public func saveConfig(_ config: Config) throws {
+        try writeAtomically(try StateCoding.encode(config), to: configURL)
+    }
+
+    public func loadState(now: Timestamp) -> Loaded<EngineState> {
+        switch load(PersistedState.self, stateURL, now: now) {
+        case .missing: return .missing
+        case .unreadable: return .unreadable
+        case .value(let persisted):
+            guard let state = EngineState(persisted: persisted) else {
+                setAside(stateURL, now: now)
+                return .unreadable
+            }
+            return .value(state)
+        }
+    }
+
+    public func saveState(_ state: EngineState) throws {
+        try writeAtomically(try StateCoding.encode(state.persisted), to: stateURL)
+    }
+
+    public func loadManifest(now: Timestamp) -> Loaded<Manifest> {
+        load(Manifest.self, manifestURL, now: now)
+    }
+
+    public func saveManifest(_ manifest: Manifest) throws {
+        try writeAtomically(try StateCoding.encode(manifest), to: manifestURL)
+    }
+
+    // MARK: Requests (app side)
+
+    public struct Rejected: Equatable {
+        public var fileName: String
+        public var reason: String
+    }
+
+    /// Reads and removes every request waiting in the inbox. Files that are not requests — wrong
+    /// name, not a plain file of this user, too large, malformed, stale — are removed unanswered
+    /// and reported, never interpreted.
+    public func takeRequests(now: Timestamp) -> (requests: [CLIRequest], rejected: [Rejected]) {
+        var requests: [CLIRequest] = []
+        var rejected: [Rejected] = []
+        let names = ((try? FileManager.default.contentsOfDirectory(atPath: inboxURL.path)) ?? []).sorted()
+        for name in names {
+            let url = inboxURL.appendingPathComponent(name)
+            guard CLIProtocol.isRequestFileName(name) else {
+                // A writer's temporary file is left alone while it is fresh; anything else goes.
+                if name.hasPrefix("."), let age = age(of: url, now: now), age < CLIProtocol.maxAgeSeconds { continue }
+                unlink(url.path)
+                rejected.append(Rejected(fileName: name, reason: "not a request file"))
+                continue
+            }
+            let data = readOwnFile(url, limit: CLIProtocol.maxRequestBytes)
+            unlink(url.path)
+            guard let data = data else {
+                rejected.append(Rejected(fileName: name, reason: "not a plain file of this user, or too large"))
+                continue
+            }
+            do {
+                let request = try CLIProtocol.decode(data, now: now)
+                guard CLIProtocol.fileName(for: request.id).lowercased() == name.lowercased() else {
+                    rejected.append(Rejected(fileName: name, reason: "id does not match the file name"))
+                    continue
+                }
+                requests.append(request)
+            } catch {
+                rejected.append(Rejected(fileName: name, reason: String(describing: error)))
+            }
+        }
+        return (requests.sorted { $0.createdAt < $1.createdAt }, rejected)
+    }
+
+    private func age(of url: URL, now: Timestamp) -> Double? {
+        var info = stat()
+        guard lstat(url.path, &info) == 0 else { return nil }
+        #if canImport(Darwin)
+        let modified = Double(info.st_mtimespec.tv_sec)
+        #else
+        let modified = Double(info.st_mtim.tv_sec)
+        #endif
+        return now - modified
+    }
+
+    public func respond(_ response: CLIResponse) throws {
+        guard CLIProtocol.isUUID(response.id) else { throw StoreError.cannotWrite("outbox") }
+        let url = outboxURL.appendingPathComponent(CLIProtocol.fileName(for: response.id))
+        try writeAtomically(try JSONEncoder().encode(response), to: url)
+    }
+
+    /// Answers nobody collected are removed after a while.
+    public func sweepOutbox(now: Timestamp, olderThan seconds: Double = 300) {
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: outboxURL.path)) ?? [] {
+            let url = outboxURL.appendingPathComponent(name)
+            if let age = age(of: url, now: now), age > seconds { unlink(url.path) }
+        }
+    }
+
+    // MARK: Requests (command-line side)
+
+    /// Drops a request into the inbox: written under a name the app ignores, then renamed.
+    public func submit(_ request: CLIRequest) throws {
+        let data = try CLIProtocol.encode(request)
+        let final = inboxURL.appendingPathComponent(CLIProtocol.fileName(for: request.id))
+        let temporary = inboxURL.appendingPathComponent(".\(request.id).tmp")
+        let descriptor = open(temporary.path, O_CREAT | O_WRONLY | O_EXCL, 0o600)
+        guard descriptor >= 0 else { throw StoreError.cannotWrite("inbox") }
+        let written = data.withUnsafeBytes { write(descriptor, $0.baseAddress, $0.count) }
+        close(descriptor)
+        guard written == data.count, rename(temporary.path, final.path) == 0 else {
+            unlink(temporary.path)
+            throw StoreError.cannotWrite("inbox")
+        }
+    }
+
+    /// The answer to a request, removed from the outbox once read. `nil` while there is none yet.
+    public func takeResponse(id: String) -> CLIResponse? {
+        guard CLIProtocol.isUUID(id) else { return nil }
+        let url = outboxURL.appendingPathComponent(CLIProtocol.fileName(for: id))
+        guard let data = readOwnFile(url, limit: 1024 * 1024),
+              let response = try? JSONDecoder().decode(CLIResponse.self, from: data), response.id == id else { return nil }
+        unlink(url.path)
+        return response
+    }
+
+    /// Removes a request nobody picked up (the command line gave up waiting).
+    public func withdraw(id: String) {
+        guard CLIProtocol.isUUID(id) else { return }
+        unlink(inboxURL.appendingPathComponent(CLIProtocol.fileName(for: id)).path)
+    }
+}

@@ -93,4 +93,49 @@ final class PersistenceTests: XCTestCase {
         let decoded = try StateCoding.decode(PersistedState.self, from: data)
         XCTAssertEqual(EngineState(persisted: decoded)?.persisted, EngineState().persisted)
     }
+
+    // MARK: Files written by other versions
+
+    func testAnOlderConfigWithoutNewerFieldsStillLoads() throws {
+        let old = #"{"manualZone":"Asia/Tokyo","rules":{"com.google.Chrome":{"mode":"follow"},"com.apple.Notes":{"mode":"Europe/Berlin","enforce":"auto"}}}"#
+        let config = try StateCoding.decode(Config.self, from: Data(old.utf8))
+        XCTAssertEqual(config.manualZone, "Asia/Tokyo")
+        XCTAssertTrue(config.enabled)
+        XCTAssertEqual(config.carrier, .none)
+        XCTAssertFalse(config.startAtLogin)
+        XCTAssertEqual(config.timing, Timing())
+        XCTAssertEqual(config.rules["com.google.Chrome"], Rule(mode: .follow, enforce: .ask, keepWarm: false))
+        XCTAssertEqual(config.rules["com.apple.Notes"], Rule(mode: .fixed("Europe/Berlin"), enforce: .auto))
+    }
+
+    func testAConfigWithUnknownFieldsFromANewerVersionStillLoads() throws {
+        let newer = #"{"manualZone":"Asia/Tokyo","somethingNew":{"a":1},"timing":{"quitTimeout":5,"alsoNew":2}}"#
+        let config = try StateCoding.decode(Config.self, from: Data(newer.utf8))
+        XCTAssertEqual(config.timing.quitTimeout, 5)
+        XCTAssertEqual(config.timing.reopenDelay, Timing().reopenDelay)
+    }
+
+    func testAConfigWithoutAZoneIsNotAccepted() {
+        XCTAssertThrowsError(try StateCoding.decode(Config.self, from: Data("{}".utf8)))
+    }
+
+    func testRuleModesAreStoredAsPlainText() throws {
+        var config = Config(manualZone: "Asia/Tokyo")
+        config.rules["a.b"] = Rule(mode: .follow)
+        config.rules["c.d"] = Rule(mode: .real)
+        config.rules["e.f"] = Rule(mode: .fixed("America/New_York"))
+        let text = String(decoding: try StateCoding.encode(config), as: UTF8.self)
+        XCTAssertTrue(text.contains("\"mode\" : \"follow\""), text)
+        XCTAssertTrue(text.contains("\"mode\" : \"real\""))
+        XCTAssertTrue(text.contains("\"mode\" : \"America\\/New_York\"") || text.contains("\"mode\" : \"America/New_York\""))
+        XCTAssertEqual(try StateCoding.decode(Config.self, from: Data(text.utf8)), config)
+    }
+
+    func testAnOlderStateWithoutNewerFieldsStillLoads() throws {
+        let persisted = try StateCoding.decode(PersistedState.self, from: Data(#"{"syncedZone":"Asia/Seoul","guardState":{}}"#.utf8))
+        XCTAssertEqual(persisted.schemaVersion, PersistedState.currentSchema)
+        XCTAssertEqual(persisted.syncedZone, "Asia/Seoul")
+        XCTAssertTrue(persisted.cleanShutdown)
+        XCTAssertNotNil(EngineState(persisted: persisted))
+    }
 }
