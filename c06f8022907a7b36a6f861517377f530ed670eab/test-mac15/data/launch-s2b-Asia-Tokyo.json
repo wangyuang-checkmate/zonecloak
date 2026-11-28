@@ -1,0 +1,25 @@
+{
+  "__XPC_TZ" : "Asia\/Tokyo",
+  "active" : false,
+  "argv" : [
+    "\/Users\/runner\/work\/_temp\/zc-results\/electron\/node_modules\/electron\/dist\/Electron.app\/Contents\/MacOS\/Electron",
+    "\/Users\/runner\/work\/_temp\/zc-results\/electron",
+    "http:\/\/127.0.0.1:49170\/ddf6740b0e5dea6b1ae2f95b5c8a0947\/?run=s2b-Asia-Tokyo&alt=49171&stun=127.0.0.1%3A60290&lm=1795861240"
+  ],
+  "bundleIdentifier" : "com.github.Electron",
+  "environment" : "readable",
+  "hasTZFILE" : false,
+  "hidden" : false,
+  "newInstanceRequested" : true,
+  "ok" : true,
+  "parentPid" : 1,
+  "pid" : 3445,
+  "pidsBefore" : [
+
+  ],
+  "requestedAt" : 1795861240.7755229,
+  "returnedAfterSeconds" : 0.12236309051513672,
+  "startTime" : 1795861240.7831149,
+  "TZ" : "Asia\/Tokyo",
+  "wasAlreadyRunning" : false
+}
