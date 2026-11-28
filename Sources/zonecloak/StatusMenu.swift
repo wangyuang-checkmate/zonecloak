@@ -11,6 +11,10 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     private let service: Service
     private var commands: [MenuCommand] = []
     var onOpenDoctor: (() -> Void)?
+    /// While something the user asked for from the menu is under way (the self-check takes a while).
+    var busy = false {
+        didSet { refresh() }
+    }
 
     init(service: Service) {
         self.service = service
@@ -29,7 +33,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     /// Updates the item in the menu bar. The exclamation mark says that something wants attention.
     func refresh() {
         let input = service.menuInput()
-        item.button?.title = input.attention.isEmpty ? "ZC" : "ZC !"
+        item.button?.title = busy ? "ZC …" : (input.attention.isEmpty ? "ZC" : "ZC !")
         item.button?.appearsDisabled = !input.enabled
         item.button?.toolTip = MenuModel.build(input, language: service.language).first?.title
     }
