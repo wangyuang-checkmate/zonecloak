@@ -101,13 +101,15 @@ row = next((a for a in status.get("apps", []) if a.get("bundleID") == sys.argv[1
 print("absent" if row is None else row.get(sys.argv[2]))' "$subject" "$1"
 }
 
-# wait_state STATE [SECONDS]
+# wait_state STATE [SECONDS]  Bounded by the clock, not by the number of questions: a question
+# to an app that does not answer takes as long as the command line is willing to wait.
 wait_state() {
-  local waited=0 limit=$(( ${2:-20} * 2 )) now=""
-  while [ "$waited" -lt "$limit" ]; do
+  local deadline=$(( SECONDS + ${2:-20} )) now=""
+  while :; do
     now="$(app_field state)"
     [ "$now" = "$1" ] && { echo "state: $now"; return 0; }
-    sleep 0.5; waited=$((waited + 1))
+    [ "$SECONDS" -lt "$deadline" ] || break
+    sleep 0.5
   done
   echo "state is $now, expected $1"
   return 1
@@ -182,10 +184,10 @@ PY
 
 # stays PID SECONDS  The fixture keeps running as exactly that process.
 stays() {
-  local waited=0
-  while [ "$waited" -lt "$2" ]; do
+  local deadline=$(( SECONDS + $2 ))
+  while [ "$SECONDS" -lt "$deadline" ]; do
     [ "$(fixture_pids)" = "$1" ] || { echo "expected process $1 to stay; running now: $(fixture_pids)"; return 1; }
-    sleep 1; waited=$((waited + 1))
+    sleep 1
   done
   echo "process $1 stayed for $2 s"
 }
@@ -476,10 +478,10 @@ shot() { screencapture -x "$ZC_RESULTS/shots/s6-$1-$id.png" 2>/dev/null || true;
 
 # stays_browser BROWSER PID SECONDS
 stays_browser() {
-  local waited=0
-  while [ "$waited" -lt "$3" ]; do
+  local deadline=$(( SECONDS + $3 ))
+  while [ "$SECONDS" -lt "$deadline" ]; do
     [ "$(browser_pids "$1")" = "$2" ] || { echo "expected process $2 to stay; running now: $(browser_pids "$1")"; return 1; }
-    sleep 1; waited=$((waited + 1))
+    sleep 1
   done
   echo "process $2 stayed for $3 s"
 }
