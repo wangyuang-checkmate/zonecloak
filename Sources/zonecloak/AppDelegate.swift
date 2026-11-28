@@ -117,9 +117,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func runDoctorFromMenu() {
+        statusMenu.busy = true
         host.runDoctor(DoctorOptions()) { [weak self] report in
             MainActor.assumeIsolated {
                 guard let self = self else { return }
+                self.statusMenu.busy = false
                 var full = report
                 full.owned = self.service.manifest.entries.map(\.target.displayName).sorted()
                 self.statusMenu.show(text: full.render(self.service.language))
