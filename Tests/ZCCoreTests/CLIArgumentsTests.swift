@@ -50,6 +50,47 @@ final class CLIArgumentsTests: XCTestCase {
         XCTAssertNil(command("zone", "Asia/Tokyo", "Asia/Seoul"))
     }
 
+    func testAZoneCanBeGivenByThePlace() {
+        let places = ZoneCatalog(names: TimeZone.knownTimeZoneIdentifiers)
+        func zone(_ words: String...) -> Result<CLIArguments.Invocation, CLIArguments.UsageError> {
+            CLIArguments.parse(["zone"] + words, places: places)
+        }
+        XCTAssertEqual(try? zone("Tokyo").get().command, .setZone("Asia/Tokyo"))
+        XCTAssertEqual(try? zone("tokyo").get().command, .setZone("Asia/Tokyo"))
+        XCTAssertEqual(try? zone("东京").get().command, .setZone("Asia/Tokyo"))
+        XCTAssertEqual(try? zone("上海").get().command, .setZone("Asia/Shanghai"))
+        XCTAssertEqual(try? zone("New", "York").get().command, .setZone("America/New_York"), "several words are one name")
+        XCTAssertEqual(try? zone("New York").get().command, .setZone("America/New_York"))
+        XCTAssertEqual(try? zone("San Francisco").get().command, .setZone("America/Los_Angeles"), "a city that is not a zone")
+        XCTAssertEqual(try? zone("Asia/Tokyo").get().command, .setZone("Asia/Tokyo"), "an identifier is taken as it is")
+
+        // Only a whole name decides; a part of one gets a list to choose from.
+        guard case .failure(let partial) = zone("San") else { return XCTFail("a prefix must not pick a zone") }
+        XCTAssertTrue(partial.message.contains("Close to it"), partial.message)
+        XCTAssertTrue(partial.message.contains("America/"), partial.message)
+        guard case .failure(let unknown) = zone("Atlantis") else { return XCTFail("no such place") }
+        XCTAssertTrue(unknown.message.contains("no zone or place called 'Atlantis'"), unknown.message)
+        for bad in ["UTC", "GMT+8", "", String(repeating: "a", count: 200)] {
+            guard case .failure = zone(bad) else { return XCTFail("accepted '\(bad)'") }
+        }
+        // Without the system's list only identifiers are accepted.
+        XCTAssertNil(command("zone", "Tokyo"))
+    }
+
+    func testARuleCanNameItsZoneByThePlace() {
+        let places = ZoneCatalog(names: TimeZone.knownTimeZoneIdentifiers)
+        XCTAssertEqual(try? CLIArguments.parse(["rule", "set", "chrome", "Berlin", "--auto"], places: places).get().command,
+                       .setRule(app: "com.google.Chrome", mode: "Europe/Berlin", enforce: "auto"))
+        XCTAssertEqual(try? CLIArguments.parse(["rule", "set", "chrome", "New York"], places: places).get().command,
+                       .setRule(app: "com.google.Chrome", mode: "America/New_York", enforce: "ask"))
+        guard case .failure = CLIArguments.parse(["rule", "set", "chrome", "Atlantis"], places: places) else {
+            return XCTFail("no such place")
+        }
+        guard case .failure = CLIArguments.parse(["rule", "set", "chrome", "Berlin", "Tokyo"], places: places) else {
+            return XCTFail("two zones")
+        }
+    }
+
     func testRules() {
         XCTAssertEqual(command("rule", "set", "chrome"), .setRule(app: "com.google.Chrome", mode: "follow", enforce: "ask"))
         XCTAssertEqual(command("rule", "set", "chrome", "real"), .setRule(app: "com.google.Chrome", mode: "real", enforce: "ask"))

@@ -17,6 +17,8 @@ public enum CLIClient {
         public var makeID: () -> String
         /// Turns an app path or name into a bundle identifier.
         public var resolveApp: (String) -> BundleID?
+        /// The zones this system offers, for giving a zone by the name of a place.
+        public var places: ZoneCatalog?
         /// Starts the app this command line belongs to, as a new instance. `false` when that failed.
         public var startApp: () -> Bool
         /// Undoes every external change in this process. Only called while this process holds the lock.
@@ -27,6 +29,7 @@ public enum CLIClient {
                     sleep: @escaping (Double) -> Void = { Thread.sleep(forTimeInterval: $0) },
                     makeID: @escaping () -> String = { UUID().uuidString },
                     resolveApp: @escaping (String) -> BundleID? = { _ in nil },
+                    places: ZoneCatalog? = nil,
                     startApp: @escaping () -> Bool,
                     restoreOffline: @escaping (Store) -> CLIResponse) {
             self.arguments = arguments
@@ -37,6 +40,7 @@ public enum CLIClient {
             self.sleep = sleep
             self.makeID = makeID
             self.resolveApp = resolveApp
+            self.places = places
             self.startApp = startApp
             self.restoreOffline = restoreOffline
         }
@@ -63,7 +67,7 @@ public enum CLIClient {
         func text(_ key: StringKey) -> String { Strings.text(key, environment.language) }
 
         let invocation: CLIArguments.Invocation
-        switch CLIArguments.parse(environment.arguments, resolveApp: environment.resolveApp) {
+        switch CLIArguments.parse(environment.arguments, resolveApp: environment.resolveApp, places: environment.places) {
         case .failure(let usage): return Result(exitCode: CLIExit.usage, output: usage.message)
         case .success(let parsed): invocation = parsed
         }

@@ -23,8 +23,9 @@ public enum CLIArguments {
     usage: zonecloak <command>
 
       status [--json]                 what each managed app is running with
-      zone <Region/City>              the zone that "follow" rules use, for example Asia/Tokyo
-      rule set <app> [follow|real|<Region/City>] [--auto|--ask]
+      zone <zone>                     the zone that "follow" rules use: Asia/Tokyo, or the name
+                                      of a place such as Tokyo, 东京 or "New York"
+      rule set <app> [follow|real|<zone>] [--auto|--ask]
                                       manage an app: follow the zone above (default), keep the real
                                       zone, or always use one zone; --auto restarts it once by itself
                                       when it was started outside ZoneCloak (default: only say so)
@@ -56,9 +57,26 @@ public enum CLIArguments {
         "safari": "com.apple.Safari",
     ]
 
+    /// The zone a place name stands for, when it stands for exactly one. Done here, on the command
+    /// line's side, so that a request only ever carries a zone identifier.
+    static func place(_ text: String, in catalog: ZoneCatalog?, otherwise usage: String) -> Result<ZoneID, UsageError> {
+        guard let catalog = catalog, !text.isEmpty, text.count <= 60 else { return .failure(UsageError(usage)) }
+        let matches = catalog.search(text, limit: 8)
+        let wanted = ZoneCatalog.fold(text)
+        let exact = Set(matches.filter { ZoneCatalog.fold($0.label) == wanted }.map(\.zone))
+        if exact.count == 1, let zone = exact.first { return .success(zone) }
+        guard !matches.isEmpty else { return .failure(UsageError("no zone or place called '\(text)'\n" + usage)) }
+        let list = matches.prefix(6).map { "  \($0.zone)  (\($0.label))" }.joined(separator: "\n")
+        let lead = exact.count > 1 ? "'\(text)' is the name of more than one place:" : "no zone or place called '\(text)'. Close to it:"
+        return .failure(UsageError(lead + "\n" + list))
+    }
+
     /// - Parameter resolveApp: turns something that is neither an alias nor a bundle identifier
     ///   (an app path, a display name) into a bundle identifier. Done by the macOS front end.
-    public static func parse(_ arguments: [String], resolveApp: (String) -> BundleID? = { _ in nil }) -> Result<Invocation, UsageError> {
+    /// - Parameter places: the zones this system offers, for looking up a zone by the name of a
+    ///   place. Without it only identifiers are accepted.
+    public static func parse(_ arguments: [String], resolveApp: (String) -> BundleID? = { _ in nil },
+                             places: ZoneCatalog? = nil) -> Result<Invocation, UsageError> {
         guard let name = arguments.first else { return .failure(UsageError(usage)) }
         let rest = Array(arguments.dropFirst())
 
@@ -82,12 +100,12 @@ public enum CLIArguments {
             }
             return .success(Invocation(command: .doctor(session: rest.contains("--session"), browsers: rest.contains("--browsers"))))
         case "zone":
-            guard rest.count == 1, ZoneCatalog.isWellFormed(rest[0]) else {
-                return .failure(UsageError("usage: zonecloak zone <Region/City>, for example: zonecloak zone Asia/Tokyo"))
-            }
-            return .success(Invocation(command: .setZone(rest[0])))
+            let zoneUsage = "usage: zonecloak zone <Region/City or the name of a place>, for example: zonecloak zone Asia/Tokyo"
+            if rest.count == 1, ZoneCatalog.isWellFormed(rest[0]) { return .success(Invocation(command: .setZone(rest[0]))) }
+            // A place name may be several words: zonecloak zone New York
+            return place(rest.joined(separator: " "), in: places, otherwise: zoneUsage).map { Invocation(command: .setZone($0)) }
         case "rule":
-            let ruleUsage = "usage: zonecloak rule set <app> [follow|real|<Region/City>] [--auto|--ask]\n       zonecloak rule remove <app>"
+            let ruleUsage = "usage: zonecloak rule set <app> [follow|real|<zone>] [--auto|--ask]\n       zonecloak rule remove <app>"
             guard rest.count >= 2 else { return .failure(UsageError(ruleUsage)) }
             switch rest[0] {
             case "remove":
@@ -105,11 +123,16 @@ public enum CLIArguments {
                         sawEnforce = true
                         enforce = String(token.dropFirst(2))
                     default:
-                        guard !sawMode, token == "follow" || token == "real" || ZoneCatalog.isWellFormed(token) else {
-                            return .failure(UsageError("not a mode or a zone: '\(token)'\n" + ruleUsage))
-                        }
+                        guard !sawMode else { return .failure(UsageError(ruleUsage)) }
                         sawMode = true
-                        mode = token
+                        if token == "follow" || token == "real" || ZoneCatalog.isWellFormed(token) {
+                            mode = token
+                        } else {
+                            switch place(token, in: places, otherwise: "not a mode or a zone: '\(token)'\n" + ruleUsage) {
+                            case .success(let zone): mode = zone
+                            case .failure(let error): return .failure(error)
+                            }
+                        }
                     }
                 }
                 return app(rest[1]).map { Invocation(command: .setRule(app: $0, mode: mode, enforce: enforce)) }
