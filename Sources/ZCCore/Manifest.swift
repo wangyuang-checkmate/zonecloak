@@ -41,6 +41,23 @@ public enum ManifestOp: Equatable, Sendable {
     case write(OwnedTarget, PlistValue)
     /// Put back what was there before; `nil` means the key did not exist and is removed.
     case restore(OwnedTarget, PlistValue?)
+
+    public var target: OwnedTarget {
+        switch self {
+        case .write(let target, _), .restore(let target, _): return target
+        }
+    }
+}
+
+extension OwnedTarget {
+    /// A short name for reports: the preference key with its domain, the variable, or the login item.
+    public var displayName: String {
+        switch self {
+        case .loginItem: return "login item"
+        case .sessionEnv(let name): return "session variable \(name)"
+        case .preference(let domain, let key, let subkey): return subkey.map { "\(domain) \(key).\($0)" } ?? "\(domain) \(key)"
+        }
+    }
 }
 
 /// A target the tool wrote, but whose current value is neither what the tool wrote nor what was there before.
