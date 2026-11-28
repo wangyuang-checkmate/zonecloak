@@ -1,0 +1,4 @@
+UTC is not a valid timezone. The command 'listtimezones' will show a list of valid time zones.
+2026-11-28 10:08:13.967 systemsetup[4598:22715] ### Error:-99 File:/AppleInternal/Library/BuildRoots/4~CV23ugBcSuPoqTCv2d4ySbycsdbOG37Qm_PyGCo/Library/Caches/com.apple.xbs/TemporaryDirectory.ALqQnw/Sources/Admin/InternetServices.m Line:395
+Set TimeZone: GMT
+wanted UTC, now /var/db/timezone/zoneinfo/GMT

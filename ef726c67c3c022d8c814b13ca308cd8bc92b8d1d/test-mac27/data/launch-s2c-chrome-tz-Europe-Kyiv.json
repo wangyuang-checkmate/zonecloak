@@ -1,0 +1,28 @@
+{
+  "__XPC_TZ" : "Europe\/Kyiv",
+  "active" : true,
+  "argv" : [
+    "\/Applications\/Google Chrome.app\/Contents\/MacOS\/Google Chrome",
+    "--user-data-dir=\/Users\/runner\/work\/_temp\/zc-results\/profiles\/s2c-chrome-tz-Europe-Kyiv",
+    "--no-first-run",
+    "--no-default-browser-check",
+    "--use-mock-keychain",
+    "--disable-search-engine-choice-screen"
+  ],
+  "bundleIdentifier" : "com.google.Chrome",
+  "environment" : "readable",
+  "hasTZFILE" : false,
+  "hidden" : false,
+  "newInstanceRequested" : true,
+  "ok" : true,
+  "parentPid" : 1,
+  "pid" : 1726,
+  "pidsBefore" : [
+
+  ],
+  "requestedAt" : 1795860348.1120439,
+  "returnedAfterSeconds" : 0.60522317886352539,
+  "startTime" : 1795860348.237349,
+  "TZ" : "Europe\/Kyiv",
+  "wasAlreadyRunning" : false
+}

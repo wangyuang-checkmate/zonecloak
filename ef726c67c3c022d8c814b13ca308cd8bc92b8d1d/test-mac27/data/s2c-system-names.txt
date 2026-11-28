@@ -1,0 +1,2 @@
+Europe/Kyiv Europe/Kiev -> Europe/Kyiv (link: /var/db/timezone/zoneinfo/Europe/Kyiv)
+Asia/Kolkata Asia/Calcutta -> Asia/Calcutta (link: /var/db/timezone/zoneinfo/Asia/Calcutta)
