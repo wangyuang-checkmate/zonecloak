@@ -15,6 +15,9 @@ id="${ZC_BUILD_ID:-local}"
 data="$ZC_RESULTS/data"
 # shellcheck source=ci/pagelib.sh
 . "$ZC_ROOT/ci/pagelib.sh"
+# The pages here are only asked for their zone. Left to make a WebRTC connection, a browser's
+# first one brings up the system's question about devices on the local network.
+export ZC_PAGE_STUN=0
 
 tool="$app/Contents/MacOS/zonecloak"
 # Outside the results directory: everything in there is published.
