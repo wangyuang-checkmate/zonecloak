@@ -1,0 +1,147 @@
+# This file is deliberately thin and is meant to stay unchanged: what each job does is decided by
+# ci/run.sh, and which runners, modes and experiments a run uses is decided by ci/plan.json.
+name: ci
+
+on:
+  push:
+    branches-ignore:
+      - ci-results
+
+permissions:
+  contents: write       # push results to the ci-results branch, create releases
+  id-token: write       # build provenance attestation
+  attestations: write
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      mode: ${{ steps.plan.outputs.mode }}
+      version: ${{ steps.plan.outputs.version }}
+      publish: ${{ steps.plan.outputs.publish }}
+      builders: ${{ steps.plan.outputs.builders }}
+      systems: ${{ steps.plan.outputs.systems }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: plan
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: ci/run.sh plan
+
+  linux:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      ZC_JOB: linux
+      ZC_MODE: ${{ needs.plan.outputs.mode }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: ci/run.sh linux
+      - if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: ci/report.sh
+
+  build:
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix:
+        builder: ${{ fromJSON(needs.plan.outputs.builders) }}
+    runs-on: ${{ matrix.builder.runner }}
+    timeout-minutes: ${{ matrix.builder.timeout }}
+    concurrency:
+      group: ci-${{ github.ref }}-build-${{ matrix.builder.id }}
+      cancel-in-progress: true
+    env:
+      ZC_JOB: build-${{ matrix.builder.id }}
+      ZC_MODE: ${{ needs.plan.outputs.mode }}
+      ZC_BUILDER: ${{ matrix.builder.id }}
+      ZC_XCODE: ${{ matrix.builder.xcode }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: ci/run.sh build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: app-${{ matrix.builder.id }}
+          path: dist/out/
+          if-no-files-found: error
+          retention-days: 7
+      - if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: ci/report.sh
+
+  test:
+    needs: [plan, build]
+    # Run even when one builder failed: the apps that were built still get tested.
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        system: ${{ fromJSON(needs.plan.outputs.systems) }}
+    runs-on: ${{ matrix.system.runner }}
+    timeout-minutes: ${{ matrix.system.timeout }}
+    concurrency:
+      group: ci-${{ github.ref }}-test-${{ matrix.system.id }}
+      cancel-in-progress: true
+    env:
+      ZC_JOB: test-${{ matrix.system.id }}
+      ZC_MODE: ${{ needs.plan.outputs.mode }}
+      ZC_SELFTEST_FAIL: ${{ matrix.system.selftest_fail }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: app-*
+          path: dist/in
+      - run: ci/run.sh test
+      - if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: ci/report.sh
+
+  release:
+    needs: [plan, linux, build, test]
+    # A real release needs every job green. The release-path probe only needs a built app.
+    if: >-
+      ${{ !cancelled() && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+          ( needs.plan.outputs.publish == 'probe' ||
+            ( needs.plan.outputs.publish == 'release' && needs.linux.result == 'success' &&
+              needs.build.result == 'success' && needs.test.result == 'success' ) ) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      ZC_JOB: release
+      ZC_MODE: ${{ needs.plan.outputs.mode }}
+      ZC_PUBLISH: ${{ needs.plan.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: app-*
+          path: dist/in
+      - run: ci/run.sh release-prepare
+      - if: ${{ needs.plan.outputs.publish == 'release' }}
+        uses: actions/attest@v4
+        with:
+          subject-path: dist/release/*.zip
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: ci/run.sh release
+      - if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: ci/report.sh
