@@ -202,6 +202,18 @@ final class ServiceTests: XCTestCase {
         XCTAssertTrue(platform.terminated.isEmpty)
     }
 
+    func testAPlainRestartThatDoesNotQuitSaysNothingAboutAddresses() {
+        boot()
+        manage(word)
+        platform.refusesQuit = [word]
+        platform.coldStart(word)
+        let id = send(.relaunch(app: word))
+        platform.advance(21)
+        let late = answer(id)
+        XCTAssertEqual(late?.exitCode, CLIExit.didNotQuit)
+        XCTAssertEqual(late?.output, "Word did not quit within 20 s. It reopens by itself once it quits.")
+    }
+
     func testOpenWithRestartQuitsReopensAndHandsOver() {
         boot()
         manage(chrome)
@@ -230,6 +242,7 @@ final class ServiceTests: XCTestCase {
         let late = answer(id)
         XCTAssertEqual(late?.exitCode, CLIExit.didNotQuit)
         XCTAssertTrue(late?.output.contains("did not quit within 20 s") ?? false, late?.output ?? "")
+        XCTAssertTrue(late?.output.contains("addresses given now were dropped") ?? false, late?.output ?? "")
         // The promise stands: once the user quits it, it comes back — without the address.
         platform.quit(old)
         platform.advance(10)
