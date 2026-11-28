@@ -4,7 +4,8 @@ import ZCCore
 // One binary, two roles. Started by LaunchServices (no arguments, no terminal) it is the
 // menu-bar app; started with a command it is the command line that talks to that app.
 
-let arguments = Array(CommandLine.arguments.dropFirst())
+// A process serial number argument, which the system used to hand to apps it starts, is not a command.
+let arguments = Array(CommandLine.arguments.dropFirst()).filter { !$0.hasPrefix("-psn_") }
 
 if arguments.first == "hello" {
     Hello.run(arguments)
