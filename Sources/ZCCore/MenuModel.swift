@@ -111,12 +111,13 @@ public enum MenuModel {
         }
         var items: [MenuItem] = []
 
-        var header = "\(t(input.enabled ? .enabled : .disabled))    \(input.activeZone) "
+        let header = "\(t(input.enabled ? .enabled : .disabled))    \(input.activeZone) "
             + "\(ZoneCatalog.offsetLabel(seconds: input.utcOffsetSeconds)) · \(t(input.following ? .followingExit : .fixedZone))"
-        for kind in input.attention {
-            header += "  ⚠ " + t(attentionKey(kind))
-        }
         items.append(MenuItem(kind: .header, title: header, command: .toggleEnabled))
+        // One line each: a menu cuts a long title short in the middle, and these must stay readable.
+        for kind in input.attention {
+            items.append(MenuItem(kind: .note, title: "⚠ " + t(attentionKey(kind))))
+        }
         items.append(.separator)
 
         if input.rows.isEmpty {
