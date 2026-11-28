@@ -576,9 +576,8 @@ run_browser() {
     verdict "S6-$b" PASS "tool launch, restart after a zone change, repair of a cold start and a second instance behave as designed" "data/s6-facts-$id.jsonl"
   else
     verdict "S6-$b" FAIL "see logs/$(slug "e2e: browser $b ($id)").txt" "data/s6-facts-$id.jsonl"
-    cp "$home/state.json" "$data/e2e-browser-$b-state-$id.json" 2>/dev/null
-    cli status >"$data/e2e-browser-$b-status-$id.txt" 2>&1
     shot "$b-failed"
+    diagnose "browser $b"
   fi
   {
     echo "=== $scenario"
@@ -587,6 +586,21 @@ run_browser() {
   kill_browser "$b"
   rm -rf "$work/second-$b"
   subject="$fixture_id"
+  return 0
+}
+
+# diagnose NAME  For a scenario that failed: where the app's main thread is, and what it logged
+# last. An app that no longer answers shows up here.
+diagnose() {
+  local pid
+  pid="$(tool_pid)"
+  if [ -n "$pid" ]; then
+    /usr/bin/sample "$pid" 2 -file "$ZC_RESULTS/logs/e2e-sample-$(slug "$1")-$id.txt" >/dev/null 2>&1 || true
+  else
+    echo "the app is not running" >"$ZC_RESULTS/logs/e2e-sample-$(slug "$1")-$id.txt"
+  fi
+  cp "$home/state.json" "$data/e2e-$(slug "$1")-state-$id.json" 2>/dev/null
+  cli status >"$data/e2e-$(slug "$1")-status-$id.txt" 2>&1
   return 0
 }
 
@@ -623,10 +637,7 @@ run() {
     echo "=== $scenario (exit $status)"
     cat "$home"/logs/*.log 2>/dev/null
   } >>"$ZC_RESULTS/logs/e2e-app-$id.txt"
-  if [ "$status" -ne 0 ]; then
-    cp "$home/state.json" "$data/e2e-$(slug "$scenario")-state-$id.json" 2>/dev/null
-    cli status >"$data/e2e-$(slug "$scenario")-status-$id.txt" 2>&1
-  fi
+  [ "$status" -eq 0 ] || diagnose "$scenario"
   return 0
 }
 
