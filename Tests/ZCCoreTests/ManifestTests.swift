@@ -1,0 +1,182 @@
+import XCTest
+@testable import ZCCore
+
+final class ManifestTests: XCTestCase {
+    private let webrtc = OwnedTarget.preference(domain: "com.google.Chrome", key: "WebRtcIPHandling", subkey: nil)
+    private let strict = PlistValue.string("disable_non_proxied_udp")
+    private let tun = PlistValue.string("default_public_interface_only")
+
+    /// A tiny outside world: applies the operations of a plan the way the platform layer would.
+    private final class World {
+        var values: [OwnedTarget: PlistValue] = [:]
+        func apply(_ plan: ManifestPlan, to manifest: inout Manifest) {
+            manifest.record(plan.record)          // journal first
+            for op in plan.ops {
+                switch op {
+                case .write(let target, let value): values[target] = value
+                case .restore(let target, let prior): values[target] = prior
+                }
+            }
+            manifest.forget(plan.forget)
+        }
+    }
+
+    func testFirstWriteIsJournalledWithAbsentPrior() {
+        let world = World()
+        var manifest = Manifest()
+        let plan = manifest.plan(desired: [webrtc: strict], current: { world.values[$0] }, now: 10)
+        XCTAssertEqual(plan.record, [ManifestEntry(target: webrtc, prior: nil, ours: strict, writtenAt: 10)])
+        XCTAssertEqual(plan.ops, [.write(webrtc, strict)])
+        XCTAssertTrue(plan.isClean)
+        world.apply(plan, to: &manifest)
+        XCTAssertEqual(world.values[webrtc], strict)
+        XCTAssertEqual(manifest.entries.count, 1)
+    }
+
+    func testReplanIsIdempotent() {
+        let world = World()
+        var manifest = Manifest()
+        world.apply(manifest.plan(desired: [webrtc: strict], current: { world.values[$0] }, now: 10), to: &manifest)
+        let again = manifest.plan(desired: [webrtc: strict], current: { world.values[$0] }, now: 20)
+        XCTAssertTrue(again.record.isEmpty)
+        XCTAssertTrue(again.ops.isEmpty)
+        XCTAssertTrue(again.isClean)
+    }
+
+    func testRestoreRemovesAKeyThatWasAbsentBefore() {
+        let world = World()
+        var manifest = Manifest()
+        world.apply(manifest.plan(desired: [webrtc: strict], current: { world.values[$0] }, now: 10), to: &manifest)
+        let restore = manifest.plan(desired: [:], current: { world.values[$0] }, now: 20)
+        XCTAssertEqual(restore.ops, [.restore(webrtc, nil)])
+        XCTAssertEqual(restore.forget, [webrtc])
+        world.apply(restore, to: &manifest)
+        XCTAssertNil(world.values[webrtc])
+        XCTAssertTrue(manifest.entries.isEmpty)
+    }
+
+    func testAKeySomebodyElseHoldsIsNeverOverwritten() {
+        let world = World()
+        world.values[webrtc] = .string("default")
+        let manifest = Manifest()
+        let plan = manifest.plan(desired: [webrtc: strict], current: { world.values[$0] }, now: 10)
+        XCTAssertTrue(plan.ops.isEmpty)
+        XCTAssertTrue(plan.record.isEmpty)
+        XCTAssertEqual(plan.foreign, [webrtc])
+        XCTAssertFalse(plan.isClean)
+    }
+
+    func testAValueAlreadyAsWantedIsNotClaimed() {
+        let world = World()
+        world.values[webrtc] = strict           // an administrator set the same value
+        var manifest = Manifest()
+        let plan = manifest.plan(desired: [webrtc: strict], current: { world.values[$0] }, now: 10)
+        XCTAssertTrue(plan.ops.isEmpty && plan.record.isEmpty && plan.isClean)
+        world.apply(plan, to: &manifest)
+        // Restoring later must not remove what was never ours.
+        let restore = manifest.plan(desired: [:], current: { world.values[$0] }, now: 20)
+        XCTAssertTrue(restore.ops.isEmpty)
+        XCTAssertEqual(world.values[webrtc], strict)
+    }
+
+    func testThreeWayRevertLeavesAChangedValueAndReportsIt() {
+        let world = World()
+        var manifest = Manifest()
+        world.apply(manifest.plan(desired: [webrtc: strict], current: { world.values[$0] }, now: 10), to: &manifest)
+        world.values[webrtc] = .string("default")      // somebody changed our key
+        let restore = manifest.plan(desired: [:], current: { world.values[$0] }, now: 20)
+        XCTAssertTrue(restore.ops.isEmpty)
+        XCTAssertTrue(restore.forget.isEmpty)
+        XCTAssertEqual(restore.conflicts, [ManifestConflict(target: webrtc, ours: strict, found: .string("default"))])
+        world.apply(restore, to: &manifest)
+        XCTAssertEqual(world.values[webrtc], .string("default"))
+        XCTAssertEqual(manifest.entries.count, 1, "the entry stays so that the conflict remains visible")
+    }
+
+    func testAValueAlreadyBackToPriorIsJustForgotten() {
+        let world = World()
+        var manifest = Manifest()
+        world.apply(manifest.plan(desired: [webrtc: strict], current: { world.values[$0] }, now: 10), to: &manifest)
+        world.values[webrtc] = nil                      // the user deleted the key by hand
+        let restore = manifest.plan(desired: [:], current: { world.values[$0] }, now: 20)
+        XCTAssertTrue(restore.ops.isEmpty)
+        XCTAssertEqual(restore.forget, [webrtc])
+        XCTAssertTrue(restore.isClean)
+    }
+
+    func testChangingOurOwnValueKeepsTheOriginalPrior() {
+        let world = World()
+        var manifest = Manifest()
+        world.apply(manifest.plan(desired: [webrtc: strict], current: { world.values[$0] }, now: 10), to: &manifest)
+        let change = manifest.plan(desired: [webrtc: tun], current: { world.values[$0] }, now: 20)
+        XCTAssertEqual(change.ops, [.write(webrtc, tun)])
+        XCTAssertEqual(change.record, [ManifestEntry(target: webrtc, prior: nil, ours: tun, writtenAt: 20)])
+        world.apply(change, to: &manifest)
+        XCTAssertEqual(manifest.entries.count, 1)
+        world.apply(manifest.plan(desired: [:], current: { world.values[$0] }, now: 30), to: &manifest)
+        XCTAssertNil(world.values[webrtc])
+    }
+
+    func testChangingAValueSomebodyTouchedIsAConflict() {
+        let world = World()
+        var manifest = Manifest()
+        world.apply(manifest.plan(desired: [webrtc: strict], current: { world.values[$0] }, now: 10), to: &manifest)
+        world.values[webrtc] = .string("default")
+        let change = manifest.plan(desired: [webrtc: tun], current: { world.values[$0] }, now: 20)
+        XCTAssertTrue(change.ops.isEmpty)
+        XCTAssertEqual(change.conflicts.count, 1)
+    }
+
+    func testDictionarySubKeysAreOwnedOneByOne() {
+        let ours = OwnedTarget.preference(domain: "org.mozilla.firefox", key: "Preferences", subkey: "media.peerconnection.ice.no_host")
+        let theirs = OwnedTarget.preference(domain: "org.mozilla.firefox", key: "Preferences", subkey: "browser.startup.homepage")
+        let world = World()
+        world.values[theirs] = .dict(["Value": .string("https://intranet.example/"), "Status": .string("locked")])
+        var manifest = Manifest()
+        let value = PlistValue.dict(["Value": .bool(true), "Status": .string("locked")])
+        world.apply(manifest.plan(desired: [ours: value], current: { world.values[$0] }, now: 10), to: &manifest)
+        XCTAssertEqual(world.values[ours], value)
+        world.apply(manifest.plan(desired: [:], current: { world.values[$0] }, now: 20), to: &manifest)
+        XCTAssertNil(world.values[ours])
+        XCTAssertNotNil(world.values[theirs], "a sibling entry set by somebody else is never touched")
+    }
+
+    func testPriorValueIsPutBack() {
+        let env = OwnedTarget.sessionEnv(name: "TZ")
+        var manifest = Manifest()
+        // Recorded by an earlier version of the tool that replaced an existing value on purpose.
+        manifest.record([ManifestEntry(target: env, prior: .string("Europe/Paris"), ours: .string("Asia/Tokyo"), writtenAt: 1)])
+        let world = World()
+        world.values[env] = .string("Asia/Tokyo")
+        world.apply(manifest.plan(desired: [:], current: { world.values[$0] }, now: 2), to: &manifest)
+        XCTAssertEqual(world.values[env], .string("Europe/Paris"))
+    }
+
+    func testOperationsComeInAStableOrder() {
+        let targets: [OwnedTarget: PlistValue] = [
+            .preference(domain: "b", key: "k", subkey: nil): .int(1),
+            .preference(domain: "a", key: "k", subkey: nil): .int(1),
+            .sessionEnv(name: "TZ"): .string("Asia/Tokyo"),
+            .loginItem: .bool(true),
+        ]
+        let plan = Manifest().plan(desired: targets, current: { _ in nil }, now: 1)
+        XCTAssertEqual(plan.ops.map { op -> OwnedTarget in
+            if case .write(let target, _) = op { return target }
+            return .loginItem
+        }, [.loginItem, .sessionEnv(name: "TZ"), .preference(domain: "a", key: "k", subkey: nil), .preference(domain: "b", key: "k", subkey: nil)])
+    }
+
+    func testManifestIsCodable() throws {
+        var manifest = Manifest()
+        manifest.record([
+            ManifestEntry(target: webrtc, prior: nil, ours: strict, writtenAt: 1),
+            ManifestEntry(target: .sessionEnv(name: "TZ"), prior: .string("x"), ours: .string("Asia/Tokyo"), writtenAt: 2),
+            ManifestEntry(target: .loginItem, prior: .bool(false), ours: .bool(true), writtenAt: 3),
+            ManifestEntry(target: .preference(domain: "org.mozilla.firefox", key: "Permissions", subkey: "Location"), prior: nil,
+                          ours: .dict(["BlockNewRequests": .bool(true), "Locked": .bool(true), "n": .int(2), "d": .double(1.5), "a": .array([.string("x")])]),
+                          writtenAt: 4),
+        ])
+        let data = try StateCoding.encode(manifest)
+        XCTAssertEqual(try StateCoding.decode(Manifest.self, from: data), manifest)
+    }
+}
