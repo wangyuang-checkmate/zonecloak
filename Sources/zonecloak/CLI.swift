@@ -1,0 +1,54 @@
+import Foundation
+import ZCCore
+import ZCMac
+
+/// The command-line side of the same binary: `…/ZoneCloak.app/Contents/MacOS/zonecloak <command>`.
+enum CommandLineTool {
+    static var version: String {
+        Bundle.main.object(forInfoDictionaryKey: "ZCVersion") as? String ?? "0.0.0"
+    }
+
+    /// Chinese when the user's first language is Chinese, English otherwise; ZC_LANG overrides (tests).
+    static func language(_ environment: [String: String]) -> Language {
+        switch environment["ZC_LANG"] {
+        case "en": return .en
+        case "zh": return .zhHans
+        default: return Language.preferred(Locale.preferredLanguages)
+        }
+    }
+
+    /// Variables handed on to an app started from the command line: where its state lives, and test switches.
+    static let passedOn = ["ZC_HOME", "ZC_LANG", "ZC_DEBUG_ENV_UNREADABLE"]
+
+    /// Starts the app this binary belongs to, as a new instance and in the background. The app
+    /// is addressed by where this binary is, never by bundle identifier, so that the copy the
+    /// user ran is the copy that starts.
+    static func startApp(_ environment: [String: String]) -> Bool {
+        let bundle = Bundle.main.bundlePath
+        guard bundle.hasSuffix(".app") else { return false }
+        var arguments = ["-n", "-g", bundle]
+        for name in passedOn {
+            if let value = environment[name] { arguments += ["--env", "\(name)=\(value)"] }
+        }
+        return SystemFacts.run("/usr/bin/open", arguments).status == 0
+    }
+
+    static func run(arguments: [String]) -> Never {
+        let environment = ProcessInfo.processInfo.environment
+        let chosen = language(environment)
+        let store = Store(home: Store.defaultHome(environment: environment, homeDirectory: NSHomeDirectory()))
+        let host = AppHost()
+        let result = CLIClient.run(CLIClient.Environment(
+            arguments: arguments, store: store, version: version, language: chosen,
+            resolveApp: { text in text.hasSuffix(".app") ? Bundle(path: text)?.bundleIdentifier : nil },
+            startApp: { startApp(environment) },
+            restoreOffline: { store in
+                Service.restoreOffline(store: store, host: host, language: chosen, now: Date().timeIntervalSince1970)
+            }))
+        if !result.output.isEmpty {
+            let handle = result.exitCode == 0 ? FileHandle.standardOutput : FileHandle.standardError
+            handle.write(Data((result.output + "\n").utf8))
+        }
+        exit(result.exitCode)
+    }
+}

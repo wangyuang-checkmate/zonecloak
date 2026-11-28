@@ -613,7 +613,15 @@ public final class Service {
         evaluateWaiters()
     }
 
-    /// The session is ending: nothing is waited for, every promise is dropped.
+    /// A logout or shutdown was announced. It may still be cancelled, so the tool keeps running:
+    /// promises are dropped (reopening an app now could hold the logout up) and nothing automatic
+    /// happens for a while. Whoever was waiting for a restart hears that it was abandoned.
+    public func noteLogoutAnnounced() {
+        guard quitMode == nil else { return }
+        driver.send(.powerOff)
+    }
+
+    /// The session is ending now: nothing is waited for, every promise is dropped.
     public func quitForLogout() {
         quitMode = .plain
         finishQuit(handover: false)
