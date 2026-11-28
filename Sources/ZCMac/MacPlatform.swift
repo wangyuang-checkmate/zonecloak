@@ -9,6 +9,9 @@ public final class MacPlatform: EnginePlatform, @unchecked Sendable {
     /// Test switch: report every environment as unreadable, as System Integrity Protection does
     /// for restricted targets. Hosted CI runners have that protection switched off.
     public var forceUnreadable = false
+    /// The zone the login session's environment holds, when it holds one: every app started
+    /// without a zone of its own inherits it. Whoever writes or removes the variable says so here.
+    public var sessionZone: ZoneID?
 
     private let fileLog: FileLog
     private var wakeTimer: Timer?
@@ -26,6 +29,8 @@ public final class MacPlatform: EnginePlatform, @unchecked Sendable {
 
     public init(log: FileLog) {
         fileLog = log
+        // Left there by somebody else, or by a run of this tool that did not get to remove it.
+        sessionZone = SystemFacts.sessionVariable("TZ")
     }
 
     // MARK: EnginePlatform
@@ -82,7 +87,7 @@ public final class MacPlatform: EnginePlatform, @unchecked Sendable {
             }
             cachedLoginTime = SystemFacts.loginTime(agentPIDs: agents)
         }
-        return PlatformSnapshot(systemZone: SystemFacts.systemZone(), procs: procs, sessionZone: nil,
+        return PlatformSnapshot(systemZone: SystemFacts.systemZone(), procs: procs, sessionZone: sessionZone,
                                 loginTime: cachedLoginTime, osBuild: build, osVersion: SystemFacts.osVersion(),
                                 appVersions: versions, appPaths: paths, appNames: names)
     }
