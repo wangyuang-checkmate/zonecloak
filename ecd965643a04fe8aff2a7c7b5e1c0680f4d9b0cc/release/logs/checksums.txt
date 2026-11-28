@@ -1,2 +1,0 @@
-0a5b12e8aea9ddc91ed5395e0ba43dbc721805ed917a232dfe9937b3736ce470  ZoneCloak-0.1.0-dev-x27.zip
-6ec5b6d85f0f84bc47ef0c75f634594d33a59bb1246fd0aa2640fa501fcf8c94  build-x27.json

@@ -1,5 +1,0 @@
-total 576
-drwxr-xr-x 2 runner runner   4096 Nov 28 08:54 .
-drwxr-xr-x 4 runner runner   4096 Nov 28 08:54 ..
--rw-r--r-- 1 runner runner 575099 Nov 28 08:54 ZoneCloak-0.1.0-dev-x27.zip
--rw-r--r-- 1 runner runner    302 Nov 28 08:54 build-x27.json
