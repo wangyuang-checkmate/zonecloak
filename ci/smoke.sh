@@ -113,6 +113,12 @@ step "quit ($id)" cli quit
 sleep 1
 step "the app is gone ($id)" sh -c "! pgrep -f '$app/Contents/MacOS/zonecloak' >/dev/null 2>&1"
 cp "$home"/logs/*.log "$ZC_RESULTS/logs/" 2>/dev/null || true
+# For the uninstaller: what running the app and its canary leaves outside the state directory.
+{
+  find "$HOME/Library" -maxdepth 4 \( -iname '*zonecloak*' -o -iname '*zcprobe*' \) 2>/dev/null | sed "s|^$HOME|~|" | sort
+  echo "--- preference domains"
+  defaults domains 2>/dev/null | tr ',' '\n' | grep -i -e zonecloak -e zcprobe || true
+} >"$ZC_RESULTS/data/library-traces-$id.txt" 2>&1
 for file in config.json state.json manifest.json; do
   [ -f "$home/$file" ] && cp "$home/$file" "$ZC_RESULTS/data/$id-$file"
 done
