@@ -3,14 +3,9 @@ import XCTest
 
 final class ZoneCatalogTests: XCTestCase {
 
-    /// The identifiers this system knows: what Foundation lists, plus every link name it resolves.
+    /// The identifiers this system itself offers, as the platform layer builds the catalog.
     private func systemCatalog() -> ZoneCatalog {
-        var names = Set(TimeZone.knownTimeZoneIdentifiers)
-        for (alias, target) in ZoneLinks.targets {
-            if TimeZone(identifier: alias) != nil { names.insert(alias) }
-            if TimeZone(identifier: target) != nil { names.insert(target) }
-        }
-        return ZoneCatalog(names: Array(names))
+        ZoneCatalog(names: TimeZone.knownTimeZoneIdentifiers)
     }
 
     func testAcceptsOrdinaryIdentifiers() {
@@ -46,47 +41,69 @@ final class ZoneCatalogTests: XCTestCase {
         XCTAssertEqual(catalog.all, ["Asia/Tokyo"])
     }
 
-    func testRecentRenamesGoBackToTheLongStandingName() {
-        let catalog = ZoneCatalog(names: ["Europe/Kyiv", "Europe/Kiev", "America/Nuuk", "America/Godthab", "Asia/Tokyo"])
-        XCTAssertEqual(catalog.canonicalize("Europe/Kyiv"), "Europe/Kiev")
-        XCTAssertEqual(catalog.canonicalize("Europe/Kiev"), "Europe/Kiev")
-        XCTAssertEqual(catalog.canonicalize("America/Nuuk"), "America/Godthab")
-        XCTAssertEqual(catalog.canonicalize("Asia/Tokyo"), "Asia/Tokyo")
-        XCTAssertNil(catalog.canonicalize("GMT+8"))
-    }
-
-    func testRenameFallsBackToTheNewNameWhenTheOldOneIsUnknownHere() {
-        let catalog = ZoneCatalog(names: ["Europe/Kyiv"])
+    func testANameThisSystemOffersIsKept() {
+        // macOS offers both spellings of Kyiv, and only the older one of Kolkata (measured on 27.0.1).
+        let catalog = ZoneCatalog(names: ["Europe/Kyiv", "Europe/Kiev", "Asia/Calcutta", "Asia/Ho_Chi_Minh", "Asia/Tokyo"])
         XCTAssertEqual(catalog.canonicalize("Europe/Kyiv"), "Europe/Kyiv")
+        XCTAssertEqual(catalog.canonicalize("Europe/Kiev"), "Europe/Kiev")
+        XCTAssertEqual(catalog.canonicalize("Asia/Tokyo"), "Asia/Tokyo")
+        XCTAssertEqual(catalog.canonicalize("Asia/Calcutta"), "Asia/Calcutta")
     }
 
-    func testEveryRecentRenameIsALinkInTheDatabase() {
-        for (new, old) in ZoneCatalog.recentRenames {
-            XCTAssertEqual(ZoneLinks.targets[old], new, "\(old) should be a link to \(new)")
-        }
+    func testANameThisSystemDoesNotOfferBecomesTheOneItDoes() {
+        let catalog = ZoneCatalog(names: ["Europe/Kyiv", "Europe/Kiev", "Asia/Calcutta", "Asia/Ho_Chi_Minh", "Asia/Tokyo"])
+        XCTAssertEqual(catalog.canonicalize("Asia/Kolkata"), "Asia/Calcutta")
+        XCTAssertEqual(catalog.canonicalize("Asia/Saigon"), "Asia/Ho_Chi_Minh")
+        XCTAssertEqual(catalog.canonicalize("Europe/Zaporozhye"), "Europe/Kyiv", "today's name is tried first")
+        XCTAssertNil(catalog.canonicalize("Asia/Seoul"), "a zone this system does not have at all")
+        XCTAssertNil(catalog.canonicalize("GMT+8"))
+        XCTAssertNil(catalog.canonicalize("Japan"), "legacy names are compared, never used")
     }
 
-    func testEquivalenceThroughTheLinkTable() {
+    func testTodaysNameIsUsedWhenOnlyItIsOffered() {
+        let catalog = ZoneCatalog(names: ["Europe/Kyiv"])
+        XCTAssertEqual(catalog.canonicalize("Europe/Kiev"), "Europe/Kyiv")
+        let older = ZoneCatalog(names: ["Europe/Kiev"])
+        XCTAssertEqual(older.canonicalize("Europe/Kyiv"), "Europe/Kiev")
+    }
+
+    func testEquivalenceIsSharingAListOfNames() {
         XCTAssertTrue(ZoneCatalog.equivalent("Europe/Kiev", "Europe/Kyiv"))
         XCTAssertTrue(ZoneCatalog.equivalent("Asia/Calcutta", "Asia/Kolkata"))
         XCTAssertTrue(ZoneCatalog.equivalent("Asia/Kolkata", "Asia/Calcutta"))
         XCTAssertTrue(ZoneCatalog.equivalent("Asia/Tokyo", "Asia/Tokyo"))
         XCTAssertTrue(ZoneCatalog.equivalent("Asia/Saigon", "Asia/Ho_Chi_Minh"))
+        XCTAssertTrue(ZoneCatalog.equivalent("US/Eastern", "America/New_York"))
+        XCTAssertTrue(ZoneCatalog.equivalent("Japan", "Asia/Tokyo"))
         XCTAssertFalse(ZoneCatalog.equivalent("Asia/Tokyo", "Asia/Seoul"))
         XCTAssertFalse(ZoneCatalog.equivalent("Europe/Kiev", "Europe/Moscow"))
     }
 
-    func testLinkTableHasNoChains() {
-        // The database avoids links to links; the one-hop resolve relies on that.
-        for (_, target) in ZoneLinks.targets {
-            XCTAssertNil(ZoneLinks.targets[target], "\(target) is itself a link")
+    func testZonesThatOnlyShareTheirClockAreDifferentZones() {
+        // The time zone database links these since 2022; a web page still sees two names.
+        XCTAssertFalse(ZoneCatalog.equivalent("Europe/Stockholm", "Europe/Berlin"))
+        XCTAssertFalse(ZoneCatalog.equivalent("Europe/Oslo", "Europe/Copenhagen"))
+        XCTAssertFalse(ZoneCatalog.equivalent("Europe/Amsterdam", "Europe/Brussels"))
+        XCTAssertFalse(ZoneCatalog.equivalent("Asia/Kuala_Lumpur", "Asia/Singapore"))
+    }
+
+    func testNameTableIsWellFormed() {
+        for (name, first) in ZoneLinks.canonical {
+            XCTAssertNil(ZoneLinks.canonical[first], "\(first) is the first name of \(name)'s list but has a first name itself")
+            XCTAssertNotEqual(name, first)
         }
+        for (first, modern) in ZoneLinks.modern {
+            XCTAssertEqual(ZoneCatalog.resolve(modern), first, "\(modern) should belong to the list of \(first)")
+            XCTAssertTrue(ZoneCatalog.isWellFormed(modern), modern)
+        }
+        XCTAssertEqual(ZoneLinks.modern["Asia/Calcutta"], "Asia/Kolkata")
+        XCTAssertEqual(ZoneLinks.modern["Europe/Kiev"], "Europe/Kyiv")
     }
 
     func testEveryPlaceNamePointsAtAZoneThisSystemKnows() {
         let catalog = systemCatalog()
         for (place, zone) in ZoneCatalog.places {
-            XCTAssertEqual(catalog.validate(zone), zone, "\(place) -> \(zone)")
+            XCTAssertNotNil(catalog.canonicalize(zone), "\(place) -> \(zone)")
         }
     }
 
@@ -110,6 +127,10 @@ final class ZoneCatalogTests: XCTestCase {
         XCTAssertEqual(catalog.search("San Francisco").first?.zone, "America/Los_Angeles")
         XCTAssertEqual(catalog.search("frankfurt").first?.zone, "Europe/Berlin")
         XCTAssertEqual(catalog.search("纽约").first?.label, "纽约")
+        // The hit is whatever this system calls the zone (Asia/Calcutta where Kolkata is not offered).
+        let mumbai = catalog.search("孟买").first?.zone
+        XCTAssertEqual(mumbai.map(ZoneCatalog.resolve), "Asia/Calcutta")
+        XCTAssertNotNil(mumbai.flatMap(catalog.validate))
     }
 
     func testSearchFoldsDiacriticsAndWidth() {

@@ -13,6 +13,8 @@ final class Sim {
 
     /// Every action the planner asked for, in order.
     private(set) var actions: [Action] = []
+    /// Every outcome the planner reported, in order.
+    private(set) var reports: [AppReport] = []
 
     // Behaviour of the simulated apps.
     /// Apps that ignore a graceful quit (for example because a save dialog is open).
@@ -29,6 +31,10 @@ final class Sim {
     var completionFirst = true
     /// When set, the next launch fails with this error and no process is created.
     var nextLaunchError: String?
+    /// When `true`, a launch is accepted but nothing happens (no process, no callback) until
+    /// `completeHeldLaunches()`: the app is stuck behind a system dialog nobody has answered yet.
+    var holdLaunches = false
+    private(set) var heldLaunches: [LaunchRequest] = []
 
     private var nextPID: Int32 = 1000
     private var queue: [Event] = []
@@ -127,24 +133,11 @@ final class Sim {
                                               outcome: LaunchOutcome(key: nil, error: error)))
                 return
             }
-            let existing = world.procs.filter { $0.bundleID == request.bundleID }
-            let key: ProcKey
-            if let landed = existing.first, !request.newInstance {
-                // LaunchServices hands the open to an instance that is already running.
-                key = landed.key
-            } else {
-                key = addProc(request.bundleID, tz: request.environment["TZ"] ?? world.sessionZone,
-                              parentIsLaunchd: true, extraArgs: request.arguments, start: world.now)
+            if holdLaunches {
+                heldLaunches.append(request)
+                return
             }
-            let completion = Event.launchCompleted(bundleID: request.bundleID, opID: request.opID,
-                                                   outcome: LaunchOutcome(key: key))
-            if completionFirst {
-                queue.append(completion)
-                queue.append(.procsChanged)
-            } else {
-                queue.append(.procsChanged)
-                queue.append(completion)
-            }
+            deliver(request)
 
         case .requestExitCheck(let b):
             queue.append(.exitChecked(bundleID: b, confirmed: exitConfirmed))
@@ -152,9 +145,42 @@ final class Sim {
         case .wake(let at):
             requestedWake = at
 
+        case .report(let report):
+            reports.append(report)
+
         case .persist, .askAboutIntent, .log:
             break
         }
+    }
+
+    /// Creates the process a launch asks for (or lands on a running instance) and queues the callback.
+    private func deliver(_ request: LaunchRequest) {
+        let existing = world.procs.filter { $0.bundleID == request.bundleID }
+        let key: ProcKey
+        if let landed = existing.first, !request.newInstance {
+            // LaunchServices hands the open to an instance that is already running.
+            key = landed.key
+        } else {
+            key = addProc(request.bundleID, tz: request.environment["TZ"] ?? world.sessionZone,
+                          parentIsLaunchd: true, extraArgs: request.arguments, start: world.now)
+        }
+        let completion = Event.launchCompleted(bundleID: request.bundleID, opID: request.opID,
+                                               outcome: LaunchOutcome(key: key))
+        if completionFirst {
+            queue.append(completion)
+            queue.append(.procsChanged)
+        } else {
+            queue.append(.procsChanged)
+            queue.append(completion)
+        }
+    }
+
+    /// The dialog was answered: every held launch goes through now.
+    func completeHeldLaunches() {
+        let held = heldLaunches
+        heldLaunches = []
+        for request in held { deliver(request) }
+        send(.tick)
     }
 
     /// Moves the clock forward by `seconds`, stopping at every wake-up the planner asked for and at every pending exit.
@@ -199,5 +225,16 @@ final class Sim {
         actions.compactMap { if case .requestExitCheck(let b) = $0 { return b } else { return nil } }
     }
 
-    func clearActions() { actions = [] }
+    func clearActions() {
+        actions = []
+        reports = []
+    }
+
+    /// The tool dies and comes back: only what was persisted survives.
+    func crashAndRestart() {
+        let persisted = state.persisted
+        state = EngineState(persisted: persisted) ?? EngineState()
+        heldLaunches = []
+        start(afterCrash: !persisted.cleanShutdown)
+    }
 }

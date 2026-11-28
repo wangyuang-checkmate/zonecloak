@@ -680,7 +680,7 @@ s2b() {
   rm -rf "$dir"
 
   python3 - "$data" "$zone" <<'PY' >"$data/s2b-summary.json"
-import json, os, sys
+import json, os, sys, urllib.parse
 from datetime import datetime
 from zoneinfo import ZoneInfo
 folder, zone = sys.argv[1], sys.argv[2]
@@ -692,8 +692,9 @@ try:
         run = entry.get("run", "")
         if not run.startswith("s2b-"):
             continue
-        if entry.get("kind") == "beacon" and str(entry.get("name", "")).startswith("electron-main|"):
-            _, seen_zone, offset, env = entry["name"].split("|", 3)
+        name = urllib.parse.unquote(str(entry.get("name", "")))     # the server logs the path as it was sent
+        if entry.get("kind") == "beacon" and name.startswith("electron-main|"):
+            _, seen_zone, offset, env = name.split("|", 3)
             mains[run] = {"zone": seen_zone, "offsetMinutes": int(offset), "tzEnv": None if env == "null" else env}
         elif entry.get("kind") == "result":
             results[run] = entry["result"]

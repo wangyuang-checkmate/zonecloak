@@ -80,6 +80,8 @@ public final class EngineDriver {
     /// Called after every batch of events, when what the UI shows may have changed.
     public var onChange: (() -> Void)?
     public var onAskAboutIntent: ((BundleID) -> Void)?
+    /// Outcomes of what was asked for: whoever is waiting for an app hears about it here.
+    public var onReport: ((AppReport) -> Void)?
     /// Runs one fresh exit check for a keep-warm launch. Without one, the answer is "not confirmed".
     public var exitCheck: ((BundleID, @escaping (Bool) -> Void) -> Void)?
 
@@ -189,6 +191,8 @@ public final class EngineDriver {
             platform.scheduleWake(at: time)
         case .askAboutIntent(let bundleID):
             onAskAboutIntent?(bundleID)
+        case .report(let report):
+            onReport?(report)
         case .log(let line):
             platform.log(line)
         }

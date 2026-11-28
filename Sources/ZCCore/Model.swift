@@ -159,6 +159,12 @@ public struct Timing: Equatable, Codable, Sendable {
     public var powerOffResume: Double = 300
     /// Period of the watchdog timer.
     public var observeInterval: Double = 60
+    /// A launch whose completion has not arrived after this long stops blocking its app
+    /// (a system dialog may be waiting for an answer); a late completion is still honoured.
+    public var launchTimeout: Double = 60
+    /// A ledger entry is kept this long even if its process is not in the process list yet:
+    /// the completion of a launch can arrive before the list shows the new process.
+    public var ledgerGrace: Double = 30
 
     public init() {}
 
@@ -180,6 +186,8 @@ public struct Timing: Equatable, Codable, Sendable {
         loginGrace = try value(.loginGrace, defaults.loginGrace)
         powerOffResume = try value(.powerOffResume, defaults.powerOffResume)
         observeInterval = try value(.observeInterval, defaults.observeInterval)
+        launchTimeout = try value(.launchTimeout, defaults.launchTimeout)
+        ledgerGrace = try value(.ledgerGrace, defaults.ledgerGrace)
     }
 }
 
@@ -255,7 +263,11 @@ public enum IntentPhase: Equatable, Codable, Sendable {
     case waitingQuit
     /// All victims are gone; reopen at `at` unless a logout is noticed first.
     case reopening(at: Timestamp)
-    /// Left over from an abnormal tool exit and too old to complete silently: the user is asked.
+    /// The reopen was handed to the system at `since` with this zone; its completion is outstanding.
+    /// The promise stays on disk until then, so that a tool that dies in between still knows about it.
+    case launching(since: Timestamp, tz: ZoneID?)
+    /// Left over from an abnormal tool exit and too old to complete silently, or a reopen that
+    /// failed: the user is asked.
     case awaitingUser
 }
 
@@ -271,7 +283,8 @@ public struct Intent: Equatable, Codable, Sendable {
     public var urls: [String]
     /// Arguments the tool had passed to the instance being replaced; replayed on the reopen.
     public var args: [String]
-    /// `true` once the quit timeout passed: the restart was not a clean one.
+    /// `true` once the restart stopped being a clean one: the quit timed out or was refused, or
+    /// the restart was picked up again after the tool itself had died.
     public var wentWaiting: Bool
 
     public init(createdAt: Timestamp, bundlePath: String, source: RelaunchSource,
@@ -385,6 +398,17 @@ public struct PendingLaunch: Equatable, Sendable {
     }
 }
 
+/// A launch that outlived the launch timeout.
+public struct LateLaunch: Equatable, Sendable {
+    public var bundleID: BundleID
+    public var pending: PendingLaunch
+
+    public init(bundleID: BundleID, pending: PendingLaunch) {
+        self.bundleID = bundleID
+        self.pending = pending
+    }
+}
+
 public struct EngineState: Equatable, Sendable {
     // Persisted.
     public var ledger: [ProcKey: LedgerEntry] = [:]
@@ -417,6 +441,11 @@ public struct EngineState: Equatable, Sendable {
     public var firstEnumerationPending: Bool = true
     /// When the most recent keep-warm launch of each app was adopted.
     public var lastWarmLaunch: [BundleID: Timestamp] = [:]
+    /// Launches whose completion is overdue, by operation number. They no longer block their app,
+    /// but a completion that still arrives is honoured.
+    public var lateLaunches: [Int: LateLaunch] = [:]
+    /// The tool is about to exit: restarts in flight are finished, no automatic one is started.
+    public var draining: Bool = false
     public var nextOpID: Int = 1
 
     public init() {}
@@ -498,8 +527,10 @@ public enum Event: Equatable, Sendable {
     case userResume(BundleID)
     /// The user chose "quit and pause keep-warm" for this app.
     case userPauseWarm(BundleID)
-    /// A power-off notification arrived, or the tool itself was asked to quit.
+    /// A power-off notification arrived, or the tool itself is exiting for good: promises are dropped.
     case powerOff
+    /// The tool was asked to quit: no automatic restart is started any more, the ones in flight finish.
+    case beginShutdown
     case verification(VerifyKey, VerifyResult)
     /// Result of the fresh exit check requested before a keep-warm launch.
     case exitChecked(bundleID: BundleID, confirmed: Bool)
@@ -543,7 +574,52 @@ public enum Action: Equatable, Sendable {
     case wake(at: Timestamp)
     /// Ask the user what to do with an intent left over from an abnormal exit.
     case askAboutIntent(BundleID)
+    /// Something happened to an app that whoever asked for it should hear about.
+    case report(AppReport)
     case log(String)
+}
+
+/// The outcome of something that was asked for, or that the engine did, for one app. State alone
+/// cannot tell "the launch was ignored" from "nothing happened yet", so outcomes are said out loud.
+public struct AppReport: Equatable, Sendable {
+    public enum Ignored: String, Equatable, Sendable {
+        /// The tool is already quitting or starting this app.
+        case busy
+        /// An instance is running in the wrong zone; nothing is handed to it.
+        case wrongZone
+    }
+
+    public enum Abandoned: String, Equatable, Sendable {
+        case powerOff
+        case expired
+        case cancelled
+        /// Somebody else started the app before the tool reopened it.
+        case alreadyRunning
+    }
+
+    public enum Kind: Equatable, Sendable {
+        /// A new instance started by the tool is running.
+        case launched
+        /// The open landed on an instance that was already running.
+        case delivered
+        case launchFailed(String)
+        /// The launch has not completed within the launch timeout.
+        case launchStalled
+        case launchIgnored(Ignored)
+        /// A restart was asked for but no instance needed one.
+        case nothingToRestart
+        /// The quit timed out: the app reopens once it quits, addresses given with the request are dropped.
+        case waitingForQuit
+        case abandoned(Abandoned)
+    }
+
+    public var bundleID: BundleID
+    public var kind: Kind
+
+    public init(_ bundleID: BundleID, _ kind: Kind) {
+        self.bundleID = bundleID
+        self.kind = kind
+    }
 }
 
 // MARK: - What the UI shows
