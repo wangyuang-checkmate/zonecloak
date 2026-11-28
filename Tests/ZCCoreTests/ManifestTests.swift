@@ -193,4 +193,20 @@ final class ManifestTests: XCTestCase {
         let data = try StateCoding.encode(manifest)
         XCTAssertEqual(try StateCoding.decode(Manifest.self, from: data), manifest)
     }
+
+    /// scripts/uninstall.sh reads this file as text once the app is gone: with all white space
+    /// taken out, the record of a preference reads "domain":"…","key":"…". Whoever changes the
+    /// encoding changes `recorded` in that script with it.
+    func testAPreferenceRecordHasTheTextFormTheUninstallerLooksFor() throws {
+        var manifest = Manifest()
+        manifest.record([
+            ManifestEntry(target: webrtc, prior: nil, ours: strict, writtenAt: 1),
+            ManifestEntry(target: .preference(domain: "org.mozilla.firefox", key: "Permissions", subkey: "Location"),
+                          prior: nil, ours: .bool(true), writtenAt: 2),
+            ManifestEntry(target: .loginItem, prior: nil, ours: .bool(true), writtenAt: 3),
+        ])
+        let text = String(decoding: try StateCoding.encode(manifest), as: UTF8.self).filter { !$0.isWhitespace }
+        XCTAssertTrue(text.contains(#""domain":"com.google.Chrome","key":"WebRtcIPHandling""#), text)
+        XCTAssertTrue(text.contains(#""domain":"org.mozilla.firefox","key":"Permissions","subkey":"Location""#), text)
+    }
 }

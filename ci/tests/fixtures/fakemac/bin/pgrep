@@ -1,0 +1,38 @@
+#!/bin/bash
+# pgrep -f PATTERN and pgrep -x [-U UID] NAME against the one process the fake machine can have:
+# the app whose bundle path is in $ZC_FAKE/running. It belongs to FAKE_PROCESS_UID (default 501).
+#   FAKE_PGREP_EXIT   fail with this status instead
+#   FAKE_PS_PREFIX    the process list shows the path with this in front (/private on a Mac)
+# $ZC_FAKE/running.ttl, written by the app stub, lets the process stay for that many more looks.
+printf 'pgrep %s\n' "$*" >>"$ZC_FAKE/calls.log"
+[ -z "${FAKE_PGREP_EXIT:-}" ] || exit "$FAKE_PGREP_EXIT"
+if [ -f "$ZC_FAKE/running.ttl" ]; then
+  left="$(cat "$ZC_FAKE/running.ttl")"
+  if [ "$left" -le 0 ]; then
+    /bin/rm -f "$ZC_FAKE/running" "$ZC_FAKE/running.ttl"
+  else
+    echo $((left - 1)) >"$ZC_FAKE/running.ttl"
+  fi
+fi
+[ -f "$ZC_FAKE/running" ] || exit 1
+command_line="${FAKE_PS_PREFIX:-}$(cat "$ZC_FAKE/running")/Contents/MacOS/zonecloak"
+case "${1:-}" in
+  -f)
+    printf '%s\n' "$command_line" | grep -E -q -- "$2"
+    found=$?
+    [ "$found" -le 1 ] || exit 2
+    [ "$found" -eq 0 ] || exit 1
+    ;;
+  -x)
+    if [ "$2" = "-U" ]; then
+      [ "$3" = "${FAKE_PROCESS_UID:-501}" ] || exit 1
+      shift 2
+    fi
+    [ "$2" = zonecloak ] || exit 1
+    ;;
+  *)
+    echo "pgrep stub: unexpected arguments: $*" >&2
+    exit 2
+    ;;
+esac
+echo 4242

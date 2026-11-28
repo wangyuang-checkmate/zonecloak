@@ -1,0 +1,17 @@
+#!/bin/bash
+# ditto -x -k ARCHIVE DIRECTORY. The test's archives are tar files.
+#   FAKE_DITTO_EXIT           fail with this status instead
+#   FAKE_DITTO_ALSO_CREATES   a directory that turns up while the archive is being unpacked
+printf 'ditto %s\n' "$*" >>"$ZC_FAKE/calls.log"
+if [ "$#" -ne 4 ] || [ "$1" != "-x" ] || [ "$2" != "-k" ]; then
+  echo "ditto stub: unexpected arguments: $*" >&2
+  exit 64
+fi
+if [ -n "${FAKE_DITTO_EXIT:-}" ]; then
+  echo "ditto: Couldn't read PKZip signature" >&2
+  exit "$FAKE_DITTO_EXIT"
+fi
+tar -xf "$3" -C "$4" || exit 1
+if [ -n "${FAKE_DITTO_ALSO_CREATES:-}" ]; then
+  mkdir -p "$FAKE_DITTO_ALSO_CREATES"
+fi

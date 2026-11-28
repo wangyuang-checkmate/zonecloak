@@ -55,9 +55,11 @@ cmd_linux() {
   step "swift test" swift test
   step "python syntax" python3 -m py_compile ci/beacon.py
   step "beacon tests" python3 ci/tests/test_beacon.py
+  step "installer tests" python3 ci/tests/test_scripts.py
   if command -v shellcheck >/dev/null 2>&1; then
     # Warnings and errors fail the job; informational notes differ between shellcheck versions.
-    step "shellcheck" sh -c 'find ci scripts -name "*.sh" -print0 2>/dev/null | xargs -0 shellcheck -x --severity=warning'
+    # The installer is a template, so its name does not end in .sh.
+    step "shellcheck" sh -c 'find ci scripts \( -name "*.sh" -o -name "*.sh.in" \) -print0 2>/dev/null | xargs -0 shellcheck -x --severity=warning'
   else
     skip "shellcheck" "not installed on this runner"
   fi

@@ -1,0 +1,79 @@
+#!/bin/bash
+# Stands in for ZoneCloak.app/Contents/MacOS/zonecloak. Every call is recorded in
+# $ZC_FAKE/calls.log as "zonecloak <version> <arguments>", and the answers are the ones the test
+# asked for. Each list below holds versions, separated by spaces:
+#   FAKE_BROKEN        the binary cannot run at all
+#   FAKE_NO_ANSWER     "status" exits 3: the app never answers
+#   FAKE_STATUS_BLOCK  "status" hangs until $ZC_FAKE/release exists
+#   FAKE_WONT_QUIT     "quit" exits 3 and the app keeps running
+#   FAKE_QUIT_LIES     "quit" exits 0 and the app keeps running all the same
+# and for every version:
+#   FAKE_QUIT_LINGER                         after "quit" the process is seen that many more times
+#   FAKE_RESTORE_EXIT, FAKE_RESTORE_OUTPUT   what "restore --wait" does and prints
+# "The app is running" is the file $ZC_FAKE/running, holding the path of the bundle it runs from.
+bundle="$(cd "$(dirname "$0")/../.." && pwd)"
+version="$(sed -n '/<key>ZCVersion<\/key>/{n;s/.*<string>\(.*\)<\/string>.*/\1/p;}' "$bundle/Contents/Info.plist")"
+printf 'zonecloak %s %s\n' "$version" "$*" >>"$ZC_FAKE/calls.log"
+listed() {
+  case " $1 " in
+    *" $version "*) return 0 ;;
+  esac
+  return 1
+}
+if listed "${FAKE_BROKEN:-}"; then
+  echo "zonecloak: bad CPU type in executable" >&2
+  exit 126
+fi
+case "$*" in
+  version)
+    echo "$version"
+    ;;
+  status)
+    # What is next to the bundle at this moment: the old copy must still be there.
+    printf 'note status-siblings %s\n' "$(cd "$bundle/.." && echo ./*)" >>"$ZC_FAKE/calls.log"
+    if listed "${FAKE_STATUS_BLOCK:-}"; then
+      : >"$ZC_FAKE/blocked"
+      while [ ! -e "$ZC_FAKE/release" ]; do /bin/sleep 0.05; done
+    fi
+    if listed "${FAKE_NO_ANSWER:-}"; then
+      echo "ZoneCloak did not answer" >&2
+      exit 3
+    fi
+    # The real command starts the app when it is not running.
+    [ -f "$ZC_FAKE/running" ] || printf '%s\n' "$bundle" >"$ZC_FAKE/running"
+    echo "enabled"
+    ;;
+  quit|"quit --handover")
+    if [ ! -f "$ZC_FAKE/running" ]; then
+      echo "ZoneCloak is not running"
+      exit 0
+    fi
+    if listed "${FAKE_WONT_QUIT:-}"; then
+      echo "ZoneCloak did not answer" >&2
+      exit 3
+    fi
+    if listed "${FAKE_QUIT_LIES:-}"; then
+      echo "quitting"
+      exit 0
+    fi
+    if [ -n "${FAKE_QUIT_LINGER:-}" ]; then
+      echo "$FAKE_QUIT_LINGER" >"$ZC_FAKE/running.ttl"
+    else
+      /bin/rm -f "$ZC_FAKE/running"
+    fi
+    echo "quitting"
+    ;;
+  "restore --wait")
+    code="${FAKE_RESTORE_EXIT:-0}"
+    if [ "$code" -eq 0 ]; then
+      echo "${FAKE_RESTORE_OUTPUT:-2 change(s) undone}"
+    else
+      echo "${FAKE_RESTORE_OUTPUT:-left alone (changed by someone else since): TZ in the login session}" >&2
+    fi
+    exit "$code"
+    ;;
+  *)
+    echo "usage: zonecloak <command>" >&2
+    exit 2
+    ;;
+esac

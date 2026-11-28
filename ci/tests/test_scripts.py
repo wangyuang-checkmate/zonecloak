@@ -1,0 +1,1750 @@
+#!/usr/bin/env python3
+"""Runs scripts/install.sh.in and scripts/uninstall.sh on a fake Mac: a throw-away directory with
+stub commands (ci/tests/fixtures/fakemac), a fake /Applications, a fake home, and a fake
+ZoneCloak.app whose command line records its calls and answers as each test asks.
+Run with: python3 ci/tests/test_scripts.py
+
+ZC_TEST_BASH names the bash that runs the scripts (default /bin/bash, which is bash 3.2 on a Mac)."""
+
+import collections
+import hashlib
+import json
+import os
+import re
+import shutil
+import signal
+import stat
+import subprocess
+import tarfile
+import tempfile
+import time
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
+TEMPLATE = os.path.join(ROOT, "scripts", "install.sh.in")
+UNINSTALL = os.path.join(ROOT, "scripts", "uninstall.sh")
+PACKAGE = os.path.join(ROOT, "ci", "package.sh")
+FAKE_MAC = os.path.join(HERE, "fixtures", "fakemac")
+BASH = os.environ.get("ZC_TEST_BASH", "/bin/bash")
+
+BUNDLE_ID = "app.zonecloak.ZoneCloak"
+OLD = "0.0.9"
+NEW = "0.1.0"
+REPO = "example/zonecloak"
+ZIP_NAME = "ZoneCloak-%s-test.zip" % NEW
+URL = "https://github.com/%s/releases/download/v%s/%s" % (REPO, NEW, ZIP_NAME)
+SYSTEM_PATH = "/usr/bin:/bin:/usr/sbin:/sbin"
+
+INFO_PLIST = """<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0">
+<dict>
+\t<key>CFBundleIdentifier</key>
+\t<string>{identifier}</string>
+\t<key>ZCVersion</key>
+\t<string>{version}</string>
+</dict>
+</plist>
+"""
+
+Run = collections.namedtuple("Run", "code out err")
+
+
+def read(path):
+    with open(path, encoding="utf-8") as handle:
+        return handle.read()
+
+
+def write(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(text)
+
+
+def sha256_of(path):
+    with open(path, "rb") as handle:
+        return hashlib.sha256(handle.read()).hexdigest()
+
+
+def snapshot(top):
+    """Everything below a directory: kind, permissions and content of each entry."""
+    seen = {}
+    for folder, folders, files in os.walk(top):
+        for name in folders + files:
+            path = os.path.join(folder, name)
+            info = os.lstat(path)
+            if stat.S_ISLNK(info.st_mode):
+                entry = ("link", os.readlink(path))
+            elif stat.S_ISDIR(info.st_mode):
+                entry = ("directory", stat.S_IMODE(info.st_mode))
+            else:
+                entry = ("file", stat.S_IMODE(info.st_mode), sha256_of(path))
+            seen[os.path.relpath(path, top)] = entry
+    return seen
+
+
+def version_of(app):
+    """The version a fake bundle says it is."""
+    return re.search(r"<key>ZCVersion</key>\s*<string>(.*?)</string>", read(os.path.join(app, "Contents", "Info.plist"))).group(1)
+
+
+def read_only_directories_stop_this_user():
+    """False for root, who writes where the permissions say nobody may."""
+    probe = tempfile.mkdtemp(prefix="zc-probe-")
+    try:
+        os.chmod(probe, 0o555)
+        try:
+            os.mkdir(os.path.join(probe, "x"))
+        except OSError:
+            return True
+        return False
+    finally:
+        os.chmod(probe, 0o755)
+        shutil.rmtree(probe)
+
+
+def code_lines(path):
+    """The lines of a shell script that are not comments, with their numbers."""
+    with open(path, encoding="utf-8") as handle:
+        return [(number, line.rstrip("\n")) for number, line in enumerate(handle, 1) if not line.lstrip().startswith("#")]
+
+
+class FakeMac:
+    """One throw-away machine.
+
+    root/                   stands for /: bin/ (the stubs), usr/libexec/PlistBuddy, Applications/
+    home/                   the home directory, with a profile for each shell
+    fake/                   what the stubs record (calls.log) and read (served/, running, defaults/, launchctl/)
+    tmp/                    TMPDIR
+    """
+
+    def __init__(self):
+        self.base = os.path.realpath(tempfile.mkdtemp(prefix="zc-scripts-"))
+        self.root = os.path.join(self.base, "root")
+        self.home = os.path.join(self.base, "home")
+        self.fake = os.path.join(self.base, "fake")
+        self.tmp = os.path.join(self.base, "tmp")
+        self.applications = os.path.join(self.root, "Applications")
+        self.home_applications = os.path.join(self.home, "Applications")
+        self.state_dir = os.path.join(self.home, "Library", "Application Support", "ZoneCloak")
+        shutil.copytree(os.path.join(FAKE_MAC, "bin"), os.path.join(self.root, "bin"))
+        os.makedirs(os.path.join(self.root, "usr", "libexec"))
+        shutil.copy(os.path.join(FAKE_MAC, "libexec", "PlistBuddy"), os.path.join(self.root, "usr", "libexec", "PlistBuddy"))
+        for folder, _, names in os.walk(self.root):
+            for name in names:
+                os.chmod(os.path.join(folder, name), 0o755)
+        write(os.path.join(self.root, ".zonecloak-test-root"), "")
+        for directory in (self.applications, os.path.join(self.fake, "served"), self.tmp,
+                          os.path.join(self.home, "Library", "Application Support")):
+            os.makedirs(directory)
+        for profile in (".zshrc", ".bash_profile", ".profile"):
+            write(os.path.join(self.home, profile), "export PATH=/usr/bin:/bin\n")
+        # PATH is useless on purpose: the scripts have to find everything by themselves.
+        self.env = {"HOME": self.home, "ZC_TEST_ROOT": self.root, "ZC_FAKE": self.fake,
+                    "TMPDIR": self.tmp, "PATH": "/nonexistent"}
+
+    def destroy(self):
+        for folder, folders, _ in os.walk(self.base):
+            for name in folders:
+                path = os.path.join(folder, name)
+                if not os.path.islink(path):
+                    os.chmod(path, 0o755)
+        shutil.rmtree(self.base)
+
+    # -- building things -----------------------------------------------------------------------
+
+    def make_app(self, directory, version, identifier=BUNDLE_ID):
+        app = os.path.join(directory, "ZoneCloak.app")
+        write(os.path.join(app, "Contents", "Info.plist"), INFO_PLIST.format(identifier=identifier, version=version))
+        write(os.path.join(app, "Contents", "Resources", "verify.html"), "<!doctype html>\n")
+        write(os.path.join(app, "Contents", "_CodeSignature", "CodeResources"), "sealed\n")
+        cli = os.path.join(app, "Contents", "MacOS", "zonecloak")
+        os.makedirs(os.path.dirname(cli))
+        shutil.copy(os.path.join(FAKE_MAC, "app", "zonecloak"), cli)
+        os.chmod(cli, 0o755)
+        return app
+
+    def make_release(self, version=NEW, identifier=BUNDLE_ID, name=ZIP_NAME, with_app=True):
+        """Puts the archive of a build where the curl stub serves it. Returns its path and SHA-256."""
+        build = tempfile.mkdtemp(prefix="build-", dir=self.base)
+        if with_app:
+            self.make_app(build, version, identifier)
+        else:
+            write(os.path.join(build, "README"), "no app in here\n")
+        archive = os.path.join(self.fake, "served", name)
+        with tarfile.open(archive, "w") as tar:
+            for entry in sorted(os.listdir(build)):
+                tar.add(os.path.join(build, entry), arcname=entry)
+        shutil.rmtree(build)
+        return archive, sha256_of(archive)
+
+    def make_installer(self, sha, version=NEW, name=ZIP_NAME, repo=REPO):
+        """The template filled in the way ci/package.sh does it."""
+        text = read(TEMPLATE)
+        for placeholder, value in (("@VERSION@", version), ("@ZIP_NAME@", name), ("@ZIP_SHA256@", sha), ("@REPO@", repo)):
+            text = text.replace(placeholder, value)
+        path = os.path.join(self.base, "install.sh")
+        write(path, text)
+        return path
+
+    def make_state(self, directory=None):
+        """A state directory as the app leaves it."""
+        directory = directory or self.state_dir
+        for name in ("inbox", "outbox", "canary", "logs"):
+            os.makedirs(os.path.join(directory, name))
+        for name in ("config.json", "state.json", "manifest.json"):
+            write(os.path.join(directory, name), "{}\n")
+        write(os.path.join(directory, "state.lock"), "app 4242\n")
+        return directory
+
+    def record(self, *targets, compact=False):
+        """The app's own record of what it wrote outside its files (manifest.json), laid out as the
+        app writes it: keys sorted, one per line. TARGETS are (domain, key) pairs."""
+        entries = [{"ours": {"string": {"_0": "x"}}, "target": {"preference": {"domain": domain, "key": key}},
+                    "writtenAt": 1795000000} for domain, key in targets]
+        entries.append({"ours": {"bool": {"_0": True}}, "target": {"loginItem": {}}, "writtenAt": 1795000000})
+        layout = {"separators": (",", ":")} if compact else {"indent": 2, "separators": (",", " : ")}
+        write(os.path.join(self.state_dir, "manifest.json"), json.dumps({"entries": entries}, sort_keys=True, **layout) + "\n")
+
+    def set_default(self, domain, key, kind, value):
+        write(os.path.join(self.fake, "defaults", domain, key), "%s\n%s\n" % (kind, value))
+
+    def has_default(self, domain, key):
+        return os.path.exists(os.path.join(self.fake, "defaults", domain, key))
+
+    def set_session_variable(self, name, value):
+        write(os.path.join(self.fake, "launchctl", name), value + "\n")
+
+    def set_running(self, app):
+        write(os.path.join(self.fake, "running"), app + "\n")
+
+    def running(self):
+        path = os.path.join(self.fake, "running")
+        return read(path).strip() if os.path.exists(path) else None
+
+    # -- running and looking -------------------------------------------------------------------
+
+    def environment(self, changes):
+        # Variables are only ever added or replaced. Taking HOME away would make bash look the
+        # real one up, and a script under test must never get to see that.
+        env = dict(self.env)
+        env.update(changes)
+        return env
+
+    def run(self, script, *arguments, piped=False, cwd=None, **changes):
+        env = self.environment(changes)
+        if piped:  # the way "curl ... | bash" runs it
+            with open(script, "rb") as handle:
+                done = subprocess.run([BASH, "-s", "--"] + list(arguments), stdin=handle,
+                                      capture_output=True, env=env, cwd=cwd, timeout=120)
+        else:
+            done = subprocess.run([BASH, script] + list(arguments), stdin=subprocess.DEVNULL,
+                                  capture_output=True, env=env, cwd=cwd, timeout=120)
+        return Run(done.returncode, done.stdout.decode("utf-8"), done.stderr.decode("utf-8"))
+
+    def calls(self, prefix=""):
+        """What the stubs were asked to do, in order."""
+        path = os.path.join(self.fake, "calls.log")
+        if not os.path.exists(path):
+            return []
+        return [line for line in read(path).splitlines() if line.startswith(prefix)]
+
+
+class ScriptTestCase(unittest.TestCase):
+    def setUp(self):
+        self.mac = FakeMac()
+        self.addCleanup(self.mac.destroy)
+
+    def index_of(self, calls, prefix):
+        """Position of the first recorded call that starts with `prefix`."""
+        for position, call in enumerate(calls):
+            if call.startswith(prefix):
+                return position
+        self.fail("no call starting with %r in:\n%s" % (prefix, "\n".join(calls)))
+
+
+class InstallTestCase(ScriptTestCase):
+    def setUp(self):
+        super().setUp()
+        self.archive, self.sha = self.mac.make_release()
+        self.installer = self.mac.make_installer(self.sha)
+        self.app = os.path.join(self.mac.applications, "ZoneCloak.app")
+
+    def install(self, *arguments, **changes):
+        changes.setdefault("piped", True)
+        run = self.mac.run(self.installer, *arguments, **changes)
+        self.assertNotIn("\x1b", run.out + run.err, "colour codes although nothing is a terminal")
+        self.assertEqual(os.listdir(self.mac.tmp), [], "the temporary directory was not removed")
+        return run
+
+    def assertNothingInstalled(self):
+        self.assertEqual(os.listdir(self.mac.applications), [])
+        self.assertFalse(os.path.exists(self.mac.home_applications))
+        self.assertEqual(self.mac.calls("open "), [])
+
+
+# ---------------------------------------------------------------------------------------------
+# install.sh: a Mac without ZoneCloak
+# ---------------------------------------------------------------------------------------------
+
+class FreshInstallTests(InstallTestCase):
+    def test_fresh_install_goes_to_applications(self):
+        home_before = snapshot(self.mac.home)
+        root_before = snapshot(self.mac.root)
+        run = self.install()
+        self.assertEqual(run.code, 0, run.err)
+        self.assertEqual(os.listdir(self.mac.applications), ["ZoneCloak.app"])
+        self.assertEqual(version_of(self.app), NEW)
+        cli = os.path.join(self.app, "Contents", "MacOS", "zonecloak")
+        self.assertTrue(os.access(cli, os.X_OK))
+        # Exactly the zip of this version was downloaded, and nothing else.
+        downloads = self.mac.calls("curl ")
+        self.assertEqual(len(downloads), 1)
+        self.assertIn(" -fsSL ", downloads[0])
+        self.assertTrue(downloads[0].endswith(" " + URL), downloads[0])
+        # It went into the script's own temporary directory, which is gone again.
+        self.assertRegex(downloads[0], r" -o %s/zonecloak-install\.\w+/%s " % (re.escape(self.mac.tmp), re.escape(ZIP_NAME)))
+        # Every check came before anything was written next to the destination.
+        calls = self.mac.calls()
+        first_write = self.index_of(calls, "mv ")
+        self.assertLess(self.index_of(calls, "codesign --verify --deep --strict "), first_write)
+        self.assertLess(self.index_of(calls, "zonecloak %s version" % NEW), first_write)
+        # It was started in the background and asked whether it answers.
+        self.assertEqual(self.mac.calls("open "), ["open -g " + self.app])
+        self.assertIn("zonecloak %s status" % NEW, calls)
+        self.assertEqual(self.mac.running(), self.app)
+        # No profile edited, nothing else written into the home directory, and nothing but the
+        # app anywhere else.
+        self.assertEqual(snapshot(self.mac.home), home_before)
+        self.assertEqual({name: entry for name, entry in snapshot(self.mac.root).items()
+                          if not name.startswith("Applications/")}, root_before)
+        # The closing message: where the command line is, and what to do next.
+        self.assertIn("已安装 ZoneCloak %s" % NEW, run.out)
+        self.assertIn("Installed ZoneCloak %s: %s" % (NEW, self.app), run.out)
+        self.assertIn("  " + cli + "\n", run.out)
+        self.assertIn("  " + cli + " doctor\n", run.out)
+        self.assertIn("menu bar", run.out)
+        self.assertIn("PATH was not changed", run.out)
+
+    def test_fresh_install_runs_from_a_file_as_well(self):
+        run = self.install(piped=False)
+        self.assertEqual(run.code, 0, run.err)
+        self.assertEqual(version_of(self.app), NEW)
+
+    def test_fresh_install_falls_back_to_the_applications_folder_at_home(self):
+        shutil.rmtree(self.mac.applications)
+        run = self.install()
+        self.assertEqual(run.code, 0, run.err)
+        app = os.path.join(self.mac.home_applications, "ZoneCloak.app")
+        self.assertEqual(version_of(app), NEW)
+        self.assertEqual(os.listdir(self.mac.home_applications), ["ZoneCloak.app"])
+        self.assertFalse(os.path.exists(self.mac.applications))
+        self.assertEqual(self.mac.calls("open "), ["open -g " + app])
+        self.assertIn(app, run.out)
+
+    @unittest.skipUnless(read_only_directories_stop_this_user(), "this user can write to a read-only directory")
+    def test_fresh_install_falls_back_when_applications_is_not_writable(self):
+        os.chmod(self.mac.applications, 0o555)
+        run = self.install()
+        self.assertEqual(run.code, 0, run.err)
+        self.assertEqual(os.listdir(self.mac.applications), [])
+        self.assertEqual(version_of(os.path.join(self.mac.home_applications, "ZoneCloak.app")), NEW)
+
+    def test_fresh_install_that_does_not_answer_is_kept_and_reported(self):
+        run = self.install(FAKE_NO_ANSWER=NEW)
+        self.assertEqual(run.code, 3)
+        self.assertEqual(version_of(self.app), NEW)
+        self.assertEqual(os.listdir(self.mac.applications), ["ZoneCloak.app"])
+        self.assertIn("did not answer within 30 seconds", run.err)
+        self.assertNotIn("Installed ZoneCloak", run.out)
+
+    def test_fresh_install_never_moves_into_something_that_appeared(self):
+        # mv puts its source inside an existing directory of the destination's name.
+        run = self.install(FAKE_DITTO_ALSO_CREATES=self.app)
+        self.assertEqual(run.code, 1)
+        self.assertIn("already exists", run.err)
+        self.assertEqual(os.listdir(self.mac.applications), ["ZoneCloak.app"])
+        self.assertEqual(os.listdir(self.app), [])
+        self.assertEqual(self.mac.calls("open "), [])
+
+    def test_copies_left_by_an_interrupted_run_are_removed(self):
+        os.makedirs(os.path.join(self.app + ".old-999", "Contents"))
+        os.makedirs(os.path.join(self.app + ".new-999", "Contents"))
+        run = self.install()
+        self.assertEqual(run.code, 0, run.err)
+        self.assertEqual(os.listdir(self.mac.applications), ["ZoneCloak.app"])
+
+    def test_messages_are_chinese_first_then_english(self):
+        run = self.install()
+        steps = [line for line in run.out.splitlines() if line.startswith("==> ")]
+        self.assertGreaterEqual(len(steps), 5)
+        for line in steps:
+            self.assertRegex(line, r"^==> [^ -~]", line)      # starts with Chinese
+            self.assertRegex(line, r" / [A-Z]", line)         # English after the slash
+
+
+# ---------------------------------------------------------------------------------------------
+# install.sh: reasons to stop before anything is installed
+# ---------------------------------------------------------------------------------------------
+
+class RefusalTests(InstallTestCase):
+    def test_wrong_architecture_is_refused(self):
+        run = self.install(FAKE_UNAME_M="x86_64")
+        self.assertEqual(run.code, 1)
+        self.assertIn("arm64", run.err)
+        self.assertIn("x86_64", run.err)
+        self.assertEqual(self.mac.calls("curl "), [])
+        self.assertNothingInstalled()
+
+    def test_shell_under_rosetta_on_apple_silicon_is_accepted(self):
+        run = self.install(FAKE_UNAME_M="x86_64", FAKE_HW_ARM64="1")
+        self.assertEqual(run.code, 0, run.err)
+        self.assertEqual(version_of(self.app), NEW)
+
+    def test_old_macos_is_refused(self):
+        run = self.install(FAKE_MACOS_VERSION="14.7.1")
+        self.assertEqual(run.code, 1)
+        self.assertIn("macOS 15 or later is required; this Mac runs 14.7.1", run.err)
+        self.assertEqual(self.mac.calls("curl "), [])
+        self.assertNothingInstalled()
+
+    def test_newer_macos_is_accepted(self):
+        for product in ("15.0", "26.7.2", "27.0.1"):
+            with self.subTest(product=product):
+                shutil.rmtree(self.app, ignore_errors=True)
+                run = self.install(FAKE_MACOS_VERSION=product)
+                self.assertEqual(run.code, 0, run.err)
+
+    def test_unreadable_macos_version_is_refused(self):
+        for changes in ({"FAKE_SW_VERS_EXIT": "1"}, {"FAKE_MACOS_VERSION": "banana"}):
+            with self.subTest(changes=changes):
+                run = self.install(**changes)
+                self.assertEqual(run.code, 1)
+                self.assertIn("Cannot read the macOS version", run.err)
+                self.assertNothingInstalled()
+
+    def test_other_systems_are_refused(self):
+        run = self.install(FAKE_UNAME_S="Linux")
+        self.assertEqual(run.code, 1)
+        self.assertIn("macOS only", run.err)
+        self.assertNothingInstalled()
+
+    def test_root_is_refused(self):
+        run = self.install(FAKE_UID="0")
+        self.assertEqual(run.code, 1)
+        self.assertIn("Do not run this with sudo or as root", run.err)
+        self.assertEqual(self.mac.calls(), [])
+        self.assertNothingInstalled()
+
+    def test_missing_tools_are_named(self):
+        for tool in ("ditto", "codesign"):
+            if shutil.which(tool, path=SYSTEM_PATH):
+                self.skipTest("this machine has a real %s" % tool)
+            os.remove(os.path.join(self.mac.root, "bin", tool))
+        os.remove(os.path.join(self.mac.root, "usr", "libexec", "PlistBuddy"))
+        run = self.install()
+        self.assertEqual(run.code, 1)
+        self.assertIn("Missing commands: ditto codesign PlistBuddy", run.err)
+        self.assertEqual(self.mac.calls(), [])
+        self.assertNothingInstalled()
+
+    def test_checksum_mismatch_installs_nothing(self):
+        run = self.install(FAKE_CURL_TRUNCATE="64")
+        self.assertEqual(run.code, 1)
+        self.assertIn("checksum does not match", run.err)
+        self.assertIn("expected " + self.sha, run.err)
+        self.assertEqual(self.mac.calls("ditto "), [])     # a file that is not the build is never unpacked
+        self.assertEqual(self.mac.calls("zonecloak "), [])
+        self.assertNothingInstalled()
+
+    def test_failed_download_installs_nothing(self):
+        run = self.install(FAKE_CURL_EXIT="22")
+        self.assertEqual(run.code, 1)
+        self.assertIn("download failed: " + URL, run.err)
+        self.assertIn("404", run.err)
+        self.assertNothingInstalled()
+
+    def test_archive_that_cannot_be_unpacked_installs_nothing(self):
+        run = self.install(FAKE_DITTO_EXIT="1")
+        self.assertEqual(run.code, 1)
+        self.assertIn("Could not unpack", run.err)
+        self.assertNothingInstalled()
+
+    def test_archive_without_the_app_installs_nothing(self):
+        _, sha = self.mac.make_release(with_app=False)
+        self.installer = self.mac.make_installer(sha)
+        run = self.install()
+        self.assertEqual(run.code, 1)
+        self.assertIn("does not hold a complete ZoneCloak.app", run.err)
+        self.assertNothingInstalled()
+
+    def test_bad_signature_installs_nothing(self):
+        run = self.install(FAKE_CODESIGN_EXIT="3")
+        self.assertEqual(run.code, 1)
+        self.assertIn("code signature did not verify", run.err)
+        self.assertIn("invalid signature", run.err)
+        self.assertEqual(self.mac.calls("zonecloak "), [])   # an unverified binary is never run
+        self.assertEqual(self.mac.calls("mv "), [])
+        self.assertNothingInstalled()
+
+    def test_wrong_bundle_identifier_installs_nothing(self):
+        _, sha = self.mac.make_release(identifier="com.example.Other")
+        self.installer = self.mac.make_installer(sha)
+        run = self.install()
+        self.assertEqual(run.code, 1)
+        self.assertIn("Unexpected bundle identifier (com.example.Other, expected %s)" % BUNDLE_ID, run.err)
+        self.assertEqual(self.mac.calls("mv "), [])
+        self.assertNothingInstalled()
+
+    def test_binary_that_does_not_run_installs_nothing(self):
+        run = self.install(FAKE_BROKEN=NEW)
+        self.assertEqual(run.code, 1)
+        self.assertIn("does not run on this Mac", run.err)
+        self.assertIn("bad CPU type", run.err)
+        self.assertNothingInstalled()
+
+    def test_copy_that_no_longer_verifies_is_not_installed(self):
+        # The check is repeated on the copy next to the destination, which is what gets swapped in.
+        run = self.install(FAKE_CODESIGN_FAIL_MATCH=".new-")
+        self.assertEqual(run.code, 1)
+        self.assertEqual(len(self.mac.calls("codesign ")), 2)
+        self.assertNothingInstalled()
+
+    def test_template_that_was_not_filled_in_refuses_to_run(self):
+        run = self.mac.run(TEMPLATE, piped=True)
+        self.assertEqual(run.code, 1)
+        self.assertIn("template", run.err)
+        self.assertEqual(self.mac.calls(), [])
+        self.assertNothingInstalled()
+
+    def test_partly_filled_in_template_refuses_to_run(self):
+        good = {"sha": self.sha, "version": NEW, "name": ZIP_NAME, "repo": REPO}
+        for bad in ({"sha": self.sha[:-1]}, {"sha": self.sha[:-1] + "G"}, {"version": ""}, {"version": "1.0 beta"},
+                    {"name": "ZoneCloak.tar"}, {"name": "../ZoneCloak.zip"}, {"repo": ""}, {"repo": "zonecloak"},
+                    {"repo": "a/b/c"}, {"repo": "a b/c"}):
+            with self.subTest(bad=bad):
+                self.installer = self.mac.make_installer(**dict(good, **bad))
+                run = self.install()
+                self.assertEqual(run.code, 1)
+                self.assertIn("template", run.err)
+                self.assertEqual(self.mac.calls(), [])
+
+    def test_unknown_option_is_a_usage_error(self):
+        run = self.install("--frobnicate")
+        self.assertEqual(run.code, 2)
+        self.assertIn("Usage: bash install.sh [--dry-run]", run.err)
+        self.assertNothingInstalled()
+
+    def test_help(self):
+        run = self.install("--help")
+        self.assertEqual(run.code, 0)
+        self.assertIn("Usage: bash install.sh [--dry-run]", run.out)
+        self.assertNothingInstalled()
+
+
+class TestHookTests(InstallTestCase):
+    def test_hook_says_that_it_is_active(self):
+        run = self.install("--dry-run")
+        self.assertIn("TEST MODE", run.err)
+        self.assertIn(self.mac.root, run.err)
+
+    def test_hook_without_its_marker_stops_the_script(self):
+        # Dry runs, so that a script that got this wrong would still change nothing anywhere.
+        os.remove(os.path.join(self.mac.root, ".zonecloak-test-root"))
+        for script in (self.installer, UNINSTALL):
+            with self.subTest(script=os.path.basename(script)):
+                run = self.mac.run(script, "--dry-run")
+                self.assertEqual(run.code, 1)
+                self.assertIn("is not a test root", run.err)
+                self.assertNotIn("TEST MODE", run.err)
+                self.assertEqual(run.out, "")
+
+    def test_hook_needs_an_absolute_path(self):
+        for script in (self.installer, UNINSTALL):
+            with self.subTest(script=os.path.basename(script)):
+                run = self.mac.run(script, "--dry-run", ZC_TEST_ROOT="root")
+                self.assertEqual(run.code, 1)
+                self.assertIn("not an absolute path", run.err)
+                self.assertEqual(run.out, "")
+
+
+# ---------------------------------------------------------------------------------------------
+# install.sh: a Mac that already has ZoneCloak
+# ---------------------------------------------------------------------------------------------
+
+class UpdateTestCase(InstallTestCase):
+    def setUp(self):
+        super().setUp()
+        self.mac.make_app(self.mac.applications, OLD)
+        self.mac.set_running(self.app)
+        self.mac.make_state()
+        self.before = snapshot(self.mac.applications)
+        self.state_before = snapshot(self.mac.state_dir)
+
+    def assertOldVersionUntouched(self):
+        self.assertEqual(snapshot(self.mac.applications), self.before)
+        self.assertEqual(snapshot(self.mac.state_dir), self.state_before)
+        self.assertFalse(os.path.exists(self.mac.home_applications))
+
+
+class UpdateTests(UpdateTestCase):
+    def test_update_in_place_with_handover(self):
+        run = self.install()
+        self.assertEqual(run.code, 0, run.err)
+        self.assertEqual(version_of(self.app), NEW)
+        self.assertEqual(os.listdir(self.mac.applications), ["ZoneCloak.app"])   # one copy, where the old one was
+        self.assertFalse(os.path.exists(self.mac.home_applications))
+        self.assertEqual(self.mac.running(), self.app)
+        calls = self.mac.calls()
+        asked_to_quit = self.index_of(calls, "zonecloak %s quit --handover" % OLD)
+        parked = self.index_of(calls, "mv %s -> %s.old-" % (self.app, self.app))
+        placed = self.index_of(calls, "mv %s.new-" % self.app)
+        started = self.index_of(calls, "open -g " + self.app)
+        answered = self.index_of(calls, "zonecloak %s status" % NEW)
+        self.assertLess(asked_to_quit, parked)
+        self.assertLess(parked, placed)
+        self.assertLess(placed, started)
+        self.assertLess(started, answered)
+        # Handover only: a plain quit would make the old version undo its changes.
+        self.assertEqual([call for call in calls if call.startswith("zonecloak") and " quit" in call],
+                         ["zonecloak %s quit --handover" % OLD])
+        # The old copy was still there when the new version was asked, and is gone now.
+        siblings = [call for call in calls if call.startswith("note status-siblings")]
+        self.assertEqual(len(siblings), 1)
+        self.assertIn("ZoneCloak.app.old-", siblings[0])
+        # The state directory is the new version's to take over, not the installer's to touch.
+        self.assertEqual(snapshot(self.mac.state_dir), self.state_before)
+        self.assertIn("Installed ZoneCloak %s: %s" % (NEW, self.app), run.out)
+
+    def test_update_waits_for_the_old_process_to_go(self):
+        run = self.install(FAKE_QUIT_LINGER="5")
+        self.assertEqual(run.code, 0, run.err)
+        self.assertEqual(version_of(self.app), NEW)
+        calls = self.mac.calls()
+        naps = [position for position, call in enumerate(calls) if call == "sleep 0.5"]
+        self.assertEqual(len(naps), 5)
+        self.assertLess(naps[-1], self.index_of(calls, "mv %s -> " % self.app))
+
+    def test_update_of_a_copy_that_was_not_running(self):
+        os.remove(os.path.join(self.mac.fake, "running"))
+        run = self.install()
+        self.assertEqual(run.code, 0, run.err)
+        self.assertEqual(version_of(self.app), NEW)
+        self.assertEqual(self.mac.running(), self.app)
+
+    def test_old_version_that_refuses_to_quit_changes_nothing(self):
+        run = self.install(FAKE_WONT_QUIT=OLD)
+        self.assertEqual(run.code, 1)
+        self.assertOldVersionUntouched()
+        self.assertEqual(self.mac.running(), self.app)
+        self.assertIn("did not quit (exit status 3); nothing was changed", run.err)
+        self.assertIn("Quit ZoneCloak from its menu-bar icon, then run this command again.", run.err)
+        self.assertEqual(self.mac.calls("mv " + self.app), [])
+        self.assertEqual(self.mac.calls("open "), [])
+        self.assertEqual(self.mac.calls("zonecloak %s status" % NEW), [])
+
+    def test_refusal_to_quit_counts_even_when_no_process_is_seen(self):
+        # The copy that is running is not the one the process list is searched for. Its answer
+        # alone says that it stays.
+        self.mac.set_running("/Volumes/Elsewhere/ZoneCloak.app")
+        run = self.install(FAKE_WONT_QUIT=OLD)
+        self.assertEqual(run.code, 1)
+        self.assertOldVersionUntouched()
+        self.assertIn("did not quit (exit status 3); nothing was changed", run.err)
+        self.assertEqual(self.mac.calls("mv " + self.app), [])
+        self.assertEqual(self.mac.calls("open "), [])
+
+    def test_old_version_that_keeps_running_changes_nothing(self):
+        # It said it would quit, and thirty seconds later its process is still there.
+        run = self.install(FAKE_QUIT_LIES=OLD)
+        self.assertEqual(run.code, 1)
+        self.assertOldVersionUntouched()
+        self.assertEqual(self.mac.running(), self.app)
+        self.assertIn("still running after 30 seconds; nothing was changed", run.err)
+        self.assertEqual(len(self.mac.calls("sleep 0.5")), 60)
+        self.assertEqual(self.mac.calls("mv " + self.app), [])
+        self.assertEqual(self.mac.calls("open "), [])
+
+    def test_process_is_recognised_under_a_longer_path(self):
+        # The process list of a Mac shows /private/tmp for what the script knows as /tmp.
+        run = self.install(FAKE_QUIT_LIES=OLD, FAKE_PS_PREFIX="/private")
+        self.assertEqual(run.code, 1)
+        self.assertIn("still running after 30 seconds", run.err)
+        self.assertOldVersionUntouched()
+
+    def test_update_stops_when_processes_cannot_be_listed(self):
+        run = self.install(FAKE_PGREP_EXIT="3")
+        self.assertEqual(run.code, 1)
+        self.assertOldVersionUntouched()
+        self.assertIn("Cannot tell whether ZoneCloak is running; nothing was changed", run.err)
+        self.assertEqual(self.mac.calls("zonecloak %s quit" % OLD), [])
+
+    def test_new_binary_that_does_not_run_never_stops_the_old_version(self):
+        run = self.install(FAKE_BROKEN=NEW)
+        self.assertEqual(run.code, 1)
+        self.assertOldVersionUntouched()
+        self.assertEqual(self.mac.running(), self.app)
+        self.assertEqual(self.mac.calls("zonecloak %s quit" % OLD), [])
+
+    def test_bad_download_never_stops_the_old_version(self):
+        for changes in ({"FAKE_CURL_TRUNCATE": "64"}, {"FAKE_CODESIGN_EXIT": "1"}, {"FAKE_CURL_EXIT": "22"}):
+            with self.subTest(changes=changes):
+                run = self.install(**changes)
+                self.assertEqual(run.code, 1)
+                self.assertOldVersionUntouched()
+                self.assertEqual(self.mac.running(), self.app)
+                self.assertEqual(self.mac.calls("zonecloak %s" % OLD), [])
+
+    def test_copy_at_home_is_updated_where_it_is(self):
+        shutil.rmtree(self.app)
+        app = self.mac.make_app(self.mac.home_applications, OLD)
+        self.mac.set_running(app)
+        run = self.install()
+        self.assertEqual(run.code, 0, run.err)
+        self.assertEqual(version_of(app), NEW)
+        self.assertEqual(os.listdir(self.mac.home_applications), ["ZoneCloak.app"])
+        self.assertEqual(os.listdir(self.mac.applications), [])     # never a second copy elsewhere
+        self.assertEqual(self.mac.running(), app)
+
+    def test_second_copy_is_left_alone_and_mentioned(self):
+        other = self.mac.make_app(self.mac.home_applications, OLD)
+        other_before = snapshot(other)
+        run = self.install()
+        self.assertEqual(run.code, 0, run.err)
+        self.assertEqual(version_of(self.app), NEW)
+        self.assertEqual(snapshot(other), other_before)
+        self.assertIn(other, run.err)
+
+    def test_another_app_of_the_same_name_is_not_replaced(self):
+        shutil.rmtree(self.app)
+        self.mac.make_app(self.mac.applications, "7.0", identifier="com.example.Other")
+        before = snapshot(self.mac.applications)
+        run = self.install()
+        self.assertEqual(run.code, 1)
+        self.assertIn("is not ZoneCloak (its identifier is com.example.Other)", run.err)
+        self.assertEqual(snapshot(self.mac.applications), before)
+        self.assertEqual(self.mac.calls(), [])
+
+    def test_file_in_the_way_is_not_replaced(self):
+        shutil.rmtree(self.app)
+        write(self.app, "not a bundle\n")
+        run = self.install()
+        self.assertEqual(run.code, 1)
+        self.assertIn("is not an app bundle", run.err)
+        self.assertEqual(read(self.app), "not a bundle\n")
+        self.assertEqual(self.mac.calls(), [])
+
+    def test_dangling_link_in_the_way_is_not_replaced(self):
+        shutil.rmtree(self.app)
+        os.symlink(os.path.join(self.mac.base, "gone"), self.app)
+        run = self.install()
+        self.assertEqual(run.code, 1)
+        self.assertIn("is not an app bundle", run.err)
+        self.assertTrue(os.path.islink(self.app))
+        self.assertEqual(self.mac.calls(), [])
+
+    def test_old_copy_that_cannot_be_deleted_is_reported(self):
+        run = self.install(FAKE_RM_FAIL=".old-")
+        self.assertEqual(run.code, 3)
+        self.assertEqual(version_of(self.app), NEW)
+        self.assertEqual(self.mac.running(), self.app)
+        left = [name for name in os.listdir(self.mac.applications) if name != "ZoneCloak.app"]
+        self.assertEqual(len(left), 1)
+        self.assertEqual(version_of(os.path.join(self.mac.applications, left[0])), OLD)
+        self.assertIn("drag it to the Trash: " + os.path.join(self.mac.applications, left[0]), run.err)
+        self.assertIn("Installed ZoneCloak", run.out)
+
+
+class RollbackTests(UpdateTestCase):
+    def assertOldVersionBackAndRunning(self, run):
+        self.assertEqual(run.code, 1)
+        self.assertOldVersionUntouched()                          # the same bundle, nothing next to it
+        self.assertEqual(version_of(self.app), OLD)
+        self.assertEqual(self.mac.running(), self.app)
+        self.assertEqual(self.mac.calls("open ")[-1], "open -g " + self.app)
+        self.assertIn("back in place and was started again: " + self.app, run.err)
+        self.assertNotIn("Installed ZoneCloak", run.out)
+
+    def test_new_version_that_never_answers_is_replaced_by_the_old_one(self):
+        run = self.install(FAKE_NO_ANSWER=NEW, FAKE_WONT_START=NEW)
+        self.assertOldVersionBackAndRunning(run)
+        self.assertIn("did not answer within 30 seconds", run.err)
+        calls = self.mac.calls()
+        # It asks again and again, a second apart: thirty times, or fewer on a machine so slow
+        # that thirty seconds have passed before that.
+        asked = len(self.mac.calls("zonecloak %s status" % NEW))
+        self.assertGreaterEqual(asked, 2)
+        self.assertLessEqual(asked, 30)
+        self.assertEqual(len(self.mac.calls("sleep 1")), asked - 1)
+        # Started twice: the new version, then the old one again.
+        self.assertEqual(len(self.mac.calls("open ")), 2)
+        last_status = max(position for position, call in enumerate(calls) if call == "zonecloak %s status" % NEW)
+        self.assertLess(last_status, len(calls) - 1 - calls[::-1].index("open -g " + self.app))
+
+    def test_hung_new_version_is_asked_to_quit_before_the_old_one_returns(self):
+        run = self.install(FAKE_NO_ANSWER=NEW)
+        self.assertOldVersionBackAndRunning(run)
+        calls = self.mac.calls()
+        asked = self.index_of(calls, "zonecloak %s quit --handover" % NEW)
+        self.assertLess(asked, self.index_of(calls, "mv %s -> %s.new-" % (self.app, self.app)))
+
+    def test_hung_new_version_that_will_not_quit_is_never_killed(self):
+        run = self.install(FAKE_NO_ANSWER=NEW, FAKE_WONT_QUIT=NEW)
+        self.assertEqual(run.code, 1)
+        self.assertOldVersionUntouched()
+        self.assertIn("this script will not kill it", run.err)
+        self.assertIn("Activity Monitor", run.err)
+        self.assertIn("Open it yourself once that process has ended: " + self.app, run.err)
+        # The old version cannot take the state lock while that process lives, so it is not started.
+        self.assertEqual(self.mac.calls("open "), ["open -g " + self.app])
+
+    def test_operation_not_permitted_when_moving_the_old_copy(self):
+        run = self.install(FAKE_MV_FAIL_TO=".old-")
+        self.assertOldVersionBackAndRunning(run)
+        self.assertIn("Operation not permitted", run.err)
+        self.assertIn("App Management", run.err)
+        self.assertIn("App 管理", run.err)
+        self.assertIn("请把 %s 拖进废纸篓" % self.app, run.err)
+        self.assertIn("Drag %s to the Trash" % self.app, run.err)
+        self.assertIn("then run this command again", run.err)
+        # It must talk nobody into opening the terminal's access to apps.
+        self.assertIn("There is no need to give the terminal that permission.", run.err)
+        self.assertIn("不必为此给终端程序授权", run.err)
+        self.assertNotRegex(run.err, r"(?i)\b(grant|allow|enable|turn on)\b[^.]*\bterminal\b")
+        self.assertEqual(self.mac.calls("zonecloak %s status" % NEW), [])
+
+    def test_operation_not_permitted_when_placing_the_new_copy(self):
+        run = self.install(FAKE_MV_FAIL_FROM=".new-")
+        self.assertOldVersionBackAndRunning(run)
+        self.assertIn("App Management", run.err)
+        self.assertIn("Drag %s to the Trash" % self.app, run.err)
+
+    def test_other_failure_of_the_swap_is_rolled_back_too(self):
+        run = self.install(FAKE_MV_FAIL_FROM=".new-", FAKE_MV_FAIL_TEXT="Read-only file system")
+        self.assertOldVersionBackAndRunning(run)
+        self.assertIn("Read-only file system", run.err)
+        self.assertNotIn("App Management", run.err)
+
+    def test_no_write_access_next_to_the_installed_copy(self):
+        run = self.install(FAKE_MV_FAIL_TO=".new-", FAKE_MV_FAIL_TEXT="Permission denied")
+        self.assertEqual(run.code, 1)
+        self.assertOldVersionUntouched()
+        self.assertEqual(self.mac.running(), self.app)            # it was never asked to quit
+        self.assertEqual(self.mac.calls("zonecloak %s" % OLD), [])
+        self.assertEqual(self.mac.calls("open "), [])
+        self.assertIn("Permission denied", run.err)
+        self.assertIn("the installed version was not changed", run.err)
+        self.assertIn("Drag %s to the Trash" % self.app, run.err)
+        self.assertNotIn("App Management", run.err)
+
+    def test_old_version_that_was_not_running_is_not_started_after_a_rollback(self):
+        os.remove(os.path.join(self.mac.fake, "running"))
+        run = self.install(FAKE_NO_ANSWER=NEW, FAKE_WONT_START=NEW)
+        self.assertEqual(run.code, 1)
+        self.assertOldVersionUntouched()
+        self.assertIsNone(self.mac.running())
+        self.assertEqual(self.mac.calls("open "), ["open -g " + self.app])    # only the attempt with the new one
+        self.assertIn("it was not running before, so it was not started", run.err)
+
+    def test_rollback_that_fails_says_where_both_copies_are(self):
+        # The new version never answers, and then it cannot be moved away either.
+        run = self.install(FAKE_NO_ANSWER=NEW, FAKE_WONT_START=NEW,
+                           FAKE_MV_FAIL_FROM=self.app, FAKE_MV_FAIL_TO=".new-")
+        self.assertEqual(run.code, 1)
+        names = sorted(os.listdir(self.mac.applications))
+        self.assertEqual(len(names), 2)
+        self.assertEqual(names[0], "ZoneCloak.app")
+        self.assertTrue(names[1].startswith("ZoneCloak.app.old-"))
+        self.assertEqual(version_of(self.app), NEW)
+        old = os.path.join(self.mac.applications, names[1])
+        self.assertEqual(snapshot(old), {name[len("ZoneCloak.app/"):]: entry for name, entry in self.before.items()
+                                         if name.startswith("ZoneCloak.app/")})
+        self.assertIn("the new version is at: " + self.app, run.err)
+        self.assertIn("the old version is at: " + old, run.err)
+        self.assertNotIn("run this command again", run.err)
+
+    def test_swap_never_moves_into_something_that_appeared(self):
+        # Between the two renames a directory turns up where the app belongs.
+        run = self.install(FAKE_MV_REAPPEARS="/Applications/ZoneCloak.app")
+        self.assertEqual(run.code, 1)
+        names = sorted(os.listdir(self.mac.applications))
+        self.assertEqual(len(names), 2, names)
+        self.assertEqual(names[0], "ZoneCloak.app")
+        self.assertTrue(names[1].startswith("ZoneCloak.app.old-"))
+        self.assertEqual(os.listdir(self.app), [])                    # left alone, and nothing moved into it
+        old = os.path.join(self.mac.applications, names[1])
+        self.assertEqual(snapshot(old), {name[len("ZoneCloak.app/"):]: entry for name, entry in self.before.items()
+                                         if name.startswith("ZoneCloak.app/")})
+        self.assertIn("something else has appeared at " + self.app, run.err)
+        self.assertIn("the old version is at: " + old, run.err)
+        self.assertNotIn("Trash", run.err)
+
+    def interrupt(self, signal_number):
+        env = self.mac.environment({"FAKE_STATUS_BLOCK": NEW})
+        with open(self.installer, "rb") as handle:
+            process = subprocess.Popen([BASH, "-s"], stdin=handle, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                       env=env, start_new_session=True)
+        blocked = os.path.join(self.mac.fake, "blocked")
+        deadline = time.time() + 60
+        while not os.path.exists(blocked) and process.poll() is None and time.time() < deadline:
+            time.sleep(0.02)
+        self.assertTrue(os.path.exists(blocked), "the installer never got to waiting for the new version")
+        self.assertEqual(version_of(self.app), NEW)               # the swap has happened
+        os.killpg(process.pid, signal_number)                     # as Ctrl-C does: the whole group gets it
+        out, err = process.communicate(timeout=120)
+        return Run(process.returncode, out.decode("utf-8"), err.decode("utf-8"))
+
+    def test_interrupted_while_waiting_puts_the_old_version_back(self):
+        run = self.interrupt(signal.SIGINT)
+        self.assertEqual(run.code, 130)
+        self.assertOldVersionUntouched()
+        self.assertEqual(self.mac.running(), self.app)
+        self.assertEqual(os.listdir(self.mac.tmp), [])
+        self.assertIn("back in place and was started again", run.err)
+
+    def test_terminated_while_waiting_puts_the_old_version_back(self):
+        run = self.interrupt(signal.SIGTERM)
+        self.assertEqual(run.code, 143)
+        self.assertOldVersionUntouched()
+        self.assertEqual(self.mac.running(), self.app)
+        self.assertEqual(os.listdir(self.mac.tmp), [])
+
+
+# ---------------------------------------------------------------------------------------------
+# install.sh: options and environment
+# ---------------------------------------------------------------------------------------------
+
+class InstallOptionTests(InstallTestCase):
+    def whole_machine(self):
+        return snapshot(self.mac.root), snapshot(self.mac.home), snapshot(self.mac.fake)
+
+    def test_dry_run_of_a_fresh_install_changes_nothing(self):
+        before = self.whole_machine()
+        run = self.install("--dry-run")
+        self.assertEqual(run.code, 0, run.err)
+        self.assertEqual(self.whole_machine(), before)            # not even a call was recorded
+        self.assertIn("[dry-run]", run.out)
+        self.assertIn("download: " + URL, run.out)
+        self.assertIn(self.sha, run.out)
+        self.assertIn("install to: " + self.app, run.out)
+
+    def test_dry_run_of_an_update_changes_nothing(self):
+        self.mac.make_app(self.mac.applications, OLD)
+        self.mac.set_running(self.app)
+        before = self.whole_machine()
+        run = self.install("--dry-run")
+        self.assertEqual(run.code, 0, run.err)
+        self.assertEqual(self.whole_machine(), before)
+        self.assertEqual(self.mac.running(), self.app)
+        self.assertIn("quit --handover", run.out)
+        self.assertIn("replace it where it is: " + self.app, run.out)
+
+    def test_dry_run_names_the_directory_it_would_create(self):
+        shutil.rmtree(self.mac.applications)
+        run = self.install("--dry-run")
+        self.assertEqual(run.code, 0, run.err)
+        self.assertIn("create the directory: " + self.mac.home_applications, run.out)
+        self.assertFalse(os.path.exists(self.mac.home_applications))
+
+    def test_directory_can_be_forced(self):
+        target = os.path.join(self.mac.base, "elsewhere")
+        run = self.install(ZC_INSTALL_DIR=target + "/")
+        self.assertEqual(run.code, 0, run.err)
+        self.assertEqual(version_of(os.path.join(target, "ZoneCloak.app")), NEW)
+        self.assertEqual(os.listdir(self.mac.applications), [])
+
+    def test_forced_directory_with_awkward_characters(self):
+        # Spaces for the quoting, the rest for the pattern the process list is searched with.
+        target = os.path.join(self.mac.base, "My Apps (1)+[x] $HOME {a,b}|^")
+        app = self.mac.make_app(target, OLD)
+        self.mac.set_running(app)
+        before = snapshot(target)
+        run = self.install(ZC_INSTALL_DIR=target, FAKE_QUIT_LIES=OLD)
+        self.assertEqual(run.code, 1)                              # the running old version was seen
+        self.assertIn("still running after 30 seconds", run.err)
+        self.assertEqual(snapshot(target), before)
+        run = self.install(ZC_INSTALL_DIR=target)
+        self.assertEqual(run.code, 0, run.err)
+        self.assertEqual(version_of(app), NEW)
+        self.assertEqual(os.listdir(target), ["ZoneCloak.app"])
+        self.assertEqual(self.mac.running(), app)
+        self.assertEqual(os.listdir(self.mac.applications), [])
+
+    def test_relative_forced_directory_is_refused(self):
+        for value in ("Applications", "./apps", "/"):
+            with self.subTest(value=value):
+                run = self.install(ZC_INSTALL_DIR=value)
+                self.assertEqual(run.code, 1)
+                self.assertIn("ZC_INSTALL_DIR must be an absolute path", run.err)
+                self.assertNothingInstalled()
+
+    def test_state_directory_is_handed_to_the_app(self):
+        state = os.path.join(self.mac.base, "zc home")
+        run = self.install(ZC_HOME=state)
+        self.assertEqual(run.code, 0, run.err)
+        self.assertEqual(self.mac.calls("open "), ["open -g %s --env ZC_HOME=%s" % (self.app, state)])
+
+    def test_relative_state_directory_is_not_handed_on(self):
+        # The app ignores a ZC_HOME that is not absolute, so the installer does too.
+        run = self.install(ZC_HOME="state")
+        self.assertEqual(run.code, 0, run.err)
+        self.assertEqual(self.mac.calls("open "), ["open -g " + self.app])
+
+    def test_relative_temporary_directory_is_not_used(self):
+        # What the script creates it removes again, and it only removes absolute paths.
+        relative = os.path.join(self.mac.base, "reltmp")
+        os.makedirs(relative)
+        run = self.install(TMPDIR="reltmp", cwd=self.mac.base)
+        self.assertEqual(run.code, 0, run.err)
+        self.assertEqual(os.listdir(relative), [])
+        self.assertEqual(version_of(self.app), NEW)
+
+    def test_local_archive_is_used_instead_of_a_download(self):
+        run = self.install(ZC_INSTALL_ZIP=self.archive)
+        self.assertEqual(run.code, 0, run.err)
+        self.assertEqual(version_of(self.app), NEW)
+        self.assertEqual(self.mac.calls("curl "), [])
+        self.assertTrue(os.path.exists(self.archive))
+
+    def test_local_archive_has_to_match_the_checksum_all_the_same(self):
+        other, _ = self.mac.make_release(version="9.9.9", name="other.zip")
+        run = self.install(ZC_INSTALL_ZIP=other)
+        self.assertEqual(run.code, 1)
+        self.assertIn("checksum does not match", run.err)
+        self.assertNothingInstalled()
+        run = self.install(ZC_INSTALL_ZIP=os.path.join(self.mac.base, "missing.zip"))
+        self.assertEqual(run.code, 1)
+        self.assertIn("No such file", run.err)
+
+
+# ---------------------------------------------------------------------------------------------
+# both scripts: a copy that was cut short
+# ---------------------------------------------------------------------------------------------
+
+class TruncationTests(ScriptTestCase):
+    def run_every_cut(self, script):
+        with open(script, "rb") as handle:
+            data = handle.read()
+        last_line = data.rstrip(b"\n").rfind(b"\n") + 1
+        self.assertEqual(data[last_line:], b'main "$@"\n')
+        points = set(range(0, last_line, 97)) | set(range(last_line - 300, len(data)))
+        before = snapshot(self.mac.root), snapshot(self.mac.home)
+        checked = 0
+        for point in sorted(points):
+            piece = data[:point]
+            if piece[last_line:].strip() in (b"main", b'main "$@"'):
+                continue      # nothing is missing but the arguments or the final newline
+            done = subprocess.run([BASH], input=piece, capture_output=True, env=self.mac.env, timeout=60)
+            where = "cut at byte %d of %d" % (point, len(data))
+            self.assertEqual(self.mac.calls(), [], where)
+            self.assertEqual(done.stdout, b"", where)
+            self.assertNotIn(b"TEST MODE", done.stderr, where)
+            checked += 1
+        self.assertGreater(checked, 400)
+        self.assertEqual((snapshot(self.mac.root), snapshot(self.mac.home)), before)
+
+    def test_truncated_installer_runs_nothing(self):
+        _, sha = self.mac.make_release()
+        self.mac.make_app(self.mac.applications, OLD)
+        self.run_every_cut(self.mac.make_installer(sha))
+
+    def test_truncated_uninstaller_runs_nothing(self):
+        self.mac.make_app(self.mac.applications, NEW)
+        self.mac.make_state()
+        self.run_every_cut(UNINSTALL)
+
+
+# ---------------------------------------------------------------------------------------------
+# uninstall.sh
+# ---------------------------------------------------------------------------------------------
+
+class UninstallTestCase(ScriptTestCase):
+    def uninstall(self, *arguments, **changes):
+        run = self.mac.run(UNINSTALL, *arguments, **changes)
+        self.assertNotIn("\x1b", run.out + run.err, "colour codes although nothing is a terminal")
+        self.assertEqual(self.mac.calls("curl "), [])
+        self.assertEqual(self.mac.calls("launchctl unsetenv"), [])
+        self.assertEqual(self.mac.calls("launchctl setenv"), [])
+        return run
+
+    def profiles(self):
+        return {name: read(os.path.join(self.mac.home, name)) for name in (".zshrc", ".bash_profile", ".profile")}
+
+
+class UninstallWithAppTests(UninstallTestCase):
+    def setUp(self):
+        super().setUp()
+        self.app = self.mac.make_app(self.mac.applications, NEW)
+        self.mac.set_running(self.app)
+        self.mac.make_state()
+        self.before = snapshot(self.mac.root), snapshot(self.mac.home)
+
+    def assertNothingRemoved(self):
+        self.assertEqual((snapshot(self.mac.root), snapshot(self.mac.home)), self.before)
+
+    def test_uninstall_restores_quits_and_removes(self):
+        profiles = self.profiles()
+        run = self.uninstall()
+        self.assertEqual(run.code, 0, run.err)
+        self.assertFalse(os.path.exists(self.app))
+        self.assertFalse(os.path.exists(self.mac.state_dir))
+        self.assertTrue(os.path.isdir(os.path.dirname(self.mac.state_dir)))      # only the tool's own directory went
+        self.assertEqual(os.listdir(self.mac.applications), [])
+        self.assertIsNone(self.mac.running())
+        calls = self.mac.calls("zonecloak ")
+        self.assertEqual(calls, ["zonecloak %s restore --wait" % NEW, "zonecloak %s quit" % NEW])
+        # With the app there, the app does the undoing: the script only looks for the app's own preferences.
+        self.assertEqual(self.mac.calls("defaults "), ["defaults read app.zonecloak.ZoneCloak",
+                                                       "defaults read app.zonecloak.ZCProbe",
+                                                       "defaults read app.zonecloak.ZCProbeSandboxed"])
+        self.assertEqual(self.profiles(), profiles)
+        self.assertIn("2 change(s) undone", run.out)
+        self.assertIn("ZoneCloak has been uninstalled.", run.out)
+        self.assertIn("ZoneCloak 已卸载", run.out)
+
+    def test_own_preferences_are_removed_and_nobody_elses(self):
+        self.mac.set_default("app.zonecloak.ZoneCloak", "NSStatusItem Preferred Position Item-0", "float", "1234")
+        self.mac.set_default("app.zonecloak.ZCProbe", "refuseQuit", "boolean", "0")
+        self.mac.set_default("app.zonecloak.Other", "kept", "string", "not one of the three")
+        self.mac.set_default("com.google.Chrome", "WebRtcIPHandling", "string", "disable_non_proxied_udp")
+        run = self.uninstall()
+        self.assertEqual(run.code, 0, run.err)
+        self.assertEqual(sorted(os.listdir(os.path.join(self.mac.fake, "defaults"))), ["app.zonecloak.Other", "com.google.Chrome"])
+        self.assertEqual(self.mac.calls("defaults delete"), ["defaults delete app.zonecloak.ZoneCloak",
+                                                             "defaults delete app.zonecloak.ZCProbe"])
+        self.assertIn("removed the preferences: app.zonecloak.ZoneCloak", run.out)
+        # They go last, after the app that might still write them has quit and is gone.
+        calls = self.mac.calls()
+        self.assertLess(self.index_of(calls, "zonecloak %s quit" % NEW), self.index_of(calls, "defaults delete"))
+
+    def test_own_preferences_that_cannot_be_removed_are_reported(self):
+        self.mac.set_default("app.zonecloak.ZoneCloak", "x", "string", "y")
+        run = self.uninstall(FAKE_DEFAULTS_DELETE_EXIT="1")
+        self.assertEqual(run.code, 3)
+        self.assertIn("run it yourself: defaults delete app.zonecloak.ZoneCloak", run.out)
+        self.assertFalse(os.path.exists(self.app))
+
+    def test_uninstall_waits_for_the_app_to_go(self):
+        run = self.uninstall(FAKE_QUIT_LINGER="3")
+        self.assertEqual(run.code, 0, run.err)
+        self.assertEqual(len(self.mac.calls("sleep 0.5")), 3)
+        self.assertFalse(os.path.exists(self.app))
+
+    def test_uninstall_of_a_copy_that_was_not_running(self):
+        os.remove(os.path.join(self.mac.fake, "running"))
+        run = self.uninstall()
+        self.assertEqual(run.code, 0, run.err)
+        self.assertFalse(os.path.exists(self.app))
+        self.assertFalse(os.path.exists(self.mac.state_dir))
+
+    def test_conflicts_stop_the_uninstall(self):
+        self.before = snapshot(self.mac.root), snapshot(self.mac.home)
+        run = self.uninstall(FAKE_RESTORE_EXIT="6",
+                             FAKE_RESTORE_OUTPUT="left alone (changed by someone else since): TZ in the login session")
+        self.assertEqual(run.code, 6)
+        self.assertNothingRemoved()
+        self.assertEqual(self.mac.running(), self.app)
+        self.assertEqual(self.mac.calls("zonecloak "), ["zonecloak %s restore --wait" % NEW])     # not even asked to quit
+        self.assertIn("left alone (changed by someone else since): TZ in the login session", run.err)
+        self.assertIn("Nothing was removed.", run.err)
+        self.assertIn("--force", run.err)
+
+    def test_failed_restore_stops_the_uninstall(self):
+        run = self.uninstall(FAKE_RESTORE_EXIT="3", FAKE_RESTORE_OUTPUT="ZoneCloak did not answer")
+        self.assertEqual(run.code, 1)
+        self.assertNothingRemoved()
+        self.assertEqual(self.mac.calls("zonecloak "), ["zonecloak %s restore --wait" % NEW])
+        self.assertIn("ZoneCloak did not answer", run.err)
+        self.assertIn("exit status 3", run.err)
+
+    def test_command_line_that_cannot_run_stops_the_uninstall(self):
+        os.chmod(os.path.join(self.app, "Contents", "MacOS", "zonecloak"), 0o644)
+        self.before = snapshot(self.mac.root), snapshot(self.mac.home)
+        run = self.uninstall()
+        self.assertEqual(run.code, 1)
+        self.assertNothingRemoved()
+        self.assertIn("cannot be run", run.err)
+
+    def test_force_uninstalls_all_the_same_and_says_what_stays_behind(self):
+        self.mac.set_default("com.google.Chrome", "WebRtcIPHandling", "string", "disable_non_proxied_udp")
+        self.mac.set_session_variable("TZ", "Asia/Tokyo")
+        run = self.uninstall("--force", FAKE_RESTORE_EXIT="6",
+                             FAKE_RESTORE_OUTPUT="left alone (changed by someone else since): TZ in the login session")
+        self.assertEqual(run.code, 0, run.err)
+        self.assertFalse(os.path.exists(self.app))
+        self.assertFalse(os.path.exists(self.mac.state_dir))
+        self.assertIn("left alone (changed by someone else since): TZ in the login session", run.err)
+        self.assertIn("may be left behind", run.out)
+        # What is still there is said, with the command for it, and not touched: the app knew
+        # more about these than this script does, and left them alone.
+        self.assertIn("still set: com.google.Chrome WebRtcIPHandling = disable_non_proxied_udp", run.out)
+        self.assertIn("defaults delete com.google.Chrome WebRtcIPHandling", run.out)
+        self.assertTrue(self.mac.has_default("com.google.Chrome", "WebRtcIPHandling"))
+        self.assertEqual(self.mac.calls("defaults delete"), [])
+        self.assertIn("launchctl unsetenv TZ", run.out)
+        self.assertIn("login item may still be registered", run.out)
+
+    def test_app_that_does_not_quit_is_kept(self):
+        run = self.uninstall(FAKE_WONT_QUIT=NEW)
+        self.assertEqual(run.code, 1)
+        self.assertNothingRemoved()
+        self.assertEqual(self.mac.running(), self.app)
+        self.assertIn("ZoneCloak did not quit; the app and the state directory were kept.", run.err)
+
+    def test_refusal_to_quit_counts_even_when_no_process_is_seen(self):
+        self.mac.set_running("/Volumes/Elsewhere/ZoneCloak.app")
+        run = self.uninstall(FAKE_WONT_QUIT=NEW)
+        self.assertEqual(run.code, 1)
+        self.assertNothingRemoved()
+        self.assertIn("ZoneCloak did not quit", run.err)
+
+    def test_app_that_says_it_quits_but_stays_is_kept(self):
+        run = self.uninstall(FAKE_QUIT_LIES=NEW)
+        self.assertEqual(run.code, 1)
+        self.assertNothingRemoved()
+        self.assertEqual(len(self.mac.calls("sleep 0.5")), 60)
+
+    def test_force_with_an_app_that_does_not_quit(self):
+        run = self.uninstall("--force", FAKE_WONT_QUIT=NEW)
+        self.assertEqual(run.code, 3)
+        self.assertFalse(os.path.exists(self.app))
+        self.assertFalse(os.path.exists(self.mac.state_dir))
+        self.assertIn("This script will not kill it", run.err)
+        self.assertIn("Activity Monitor", run.err)
+
+    def test_app_that_cannot_be_deleted_is_reported(self):
+        run = self.uninstall(FAKE_RM_FAIL="ZoneCloak.app")
+        self.assertEqual(run.code, 3)
+        self.assertTrue(os.path.isdir(self.app))
+        self.assertFalse(os.path.exists(self.mac.state_dir))
+        self.assertIn("drag it to the Trash: " + self.app, run.err)
+        self.assertNotIn("has been uninstalled", run.out)
+
+    def test_both_copies_are_removed(self):
+        other = self.mac.make_app(self.mac.home_applications, OLD)
+        run = self.uninstall()
+        self.assertEqual(run.code, 0, run.err)
+        self.assertFalse(os.path.exists(self.app))
+        self.assertFalse(os.path.exists(other))
+        # The copy in /Applications is the one that is asked.
+        self.assertEqual(self.mac.calls("zonecloak "), ["zonecloak %s restore --wait" % NEW, "zonecloak %s quit" % NEW])
+
+    def test_second_copy_that_keeps_running_stops_the_uninstall(self):
+        other = self.mac.make_app(self.mac.home_applications, NEW)
+        self.mac.set_running(other)
+        self.before = snapshot(self.mac.root), snapshot(self.mac.home)
+        run = self.uninstall(FAKE_QUIT_LIES=NEW)
+        self.assertEqual(run.code, 1)
+        self.assertNothingRemoved()
+        self.assertEqual(self.mac.running(), other)
+
+    def test_copy_at_home_is_found(self):
+        shutil.rmtree(self.app)
+        app = self.mac.make_app(self.mac.home_applications, NEW)
+        self.mac.set_running(app)
+        run = self.uninstall()
+        self.assertEqual(run.code, 0, run.err)
+        self.assertFalse(os.path.exists(app))
+        self.assertFalse(os.path.exists(self.mac.state_dir))
+
+    def test_another_app_of_the_same_name_is_left_alone(self):
+        shutil.rmtree(self.app)
+        self.mac.make_app(self.mac.applications, "7.0", identifier="com.example.Other")
+        self.before = snapshot(self.mac.root), snapshot(self.mac.home)
+        run = self.uninstall()
+        self.assertEqual(run.code, 1)
+        self.assertNothingRemoved()
+        self.assertIn("is not ZoneCloak", run.err)
+        self.assertEqual(self.mac.calls("zonecloak "), [])
+
+    def test_dry_run_changes_nothing(self):
+        run = self.uninstall("--dry-run")
+        self.assertEqual(run.code, 0, run.err)
+        self.assertNothingRemoved()
+        self.assertEqual(self.mac.running(), self.app)
+        # It only looked: the app's command line was not run, and nothing was asked to change.
+        for call in self.mac.calls():
+            self.assertTrue(call.startswith("defaults read "), call)
+        self.assertIn("[dry-run]", run.out)
+        self.assertIn("restore --wait", run.out)
+        self.assertIn("would remove the state directory: " + self.mac.state_dir, run.out)
+        self.assertIn("would remove: " + self.app, run.out)
+
+    def test_dry_run_leaves_own_preferences_alone(self):
+        self.mac.set_default("app.zonecloak.ZoneCloak", "x", "string", "y")
+        run = self.uninstall("--dry-run")
+        self.assertEqual(run.code, 0, run.err)
+        self.assertTrue(self.mac.has_default("app.zonecloak.ZoneCloak", "x"))
+        self.assertIn("would remove the preferences: app.zonecloak.ZoneCloak", run.out)
+        self.assertEqual(self.mac.calls("defaults delete"), [])
+
+    def test_forced_directory_with_awkward_characters(self):
+        # Spaces for the quoting, the rest for the pattern the process list is searched with.
+        target = os.path.join(self.mac.base, "My Apps (1)+[x] $HOME {a,b}|^")
+        app = self.mac.make_app(target, NEW)
+        self.mac.set_running(app)
+        before = snapshot(target)
+        run = self.uninstall(ZC_INSTALL_DIR=target, FAKE_QUIT_LIES=NEW)
+        self.assertEqual(run.code, 1)                                # the app that stayed was seen
+        self.assertEqual(snapshot(target), before)
+        self.assertTrue(os.path.isdir(self.mac.state_dir))
+        run = self.uninstall(ZC_INSTALL_DIR=target)
+        self.assertEqual(run.code, 0, run.err)
+        self.assertFalse(os.path.exists(app))
+        self.assertFalse(os.path.exists(self.mac.state_dir))
+        self.assertTrue(os.path.isdir(self.app))                     # only the named directory is looked at
+
+    def test_state_directory_override_is_the_one_removed(self):
+        state = self.mac.make_state(os.path.join(self.mac.base, "zc home"))
+        write(os.path.join(state, "config.json.unreadable-1700000000"), "{")
+        write(os.path.join(state, ".state.json.4242.tmp"), "{")
+        run = self.uninstall(ZC_HOME=state + "/")
+        self.assertEqual(run.code, 0, run.err)
+        self.assertFalse(os.path.exists(state))
+        self.assertTrue(os.path.isdir(self.mac.state_dir))
+        self.assertFalse(os.path.exists(self.app))
+
+    def test_relative_state_directory_override_is_ignored(self):
+        # The app ignores a ZC_HOME that is not absolute and uses the usual place; so does this.
+        run = self.uninstall(ZC_HOME="state")
+        self.assertEqual(run.code, 0, run.err)
+        self.assertFalse(os.path.exists(self.mac.state_dir))
+        self.assertFalse(os.path.exists(self.app))
+
+    def test_state_directory_override_holding_other_files_is_kept(self):
+        state = self.mac.make_state(os.path.join(self.mac.base, "documents"))
+        write(os.path.join(state, "thesis.txt"), "not the tool's\n")
+        run = self.uninstall(ZC_HOME=state)
+        self.assertEqual(run.code, 3)
+        self.assertEqual(read(os.path.join(state, "thesis.txt")), "not the tool's\n")
+        self.assertTrue(os.path.exists(os.path.join(state, "config.json")))
+        self.assertIn("thesis.txt", run.err)
+        self.assertIn("it was not removed: " + state, run.err)
+
+    def test_state_directory_override_must_not_be_the_home_directory(self):
+        for value in (self.mac.home, self.mac.home + "/", "/", "/tmp"):
+            with self.subTest(value=value):
+                run = self.uninstall(ZC_HOME=value)
+                self.assertEqual(run.code, 1)
+                self.assertNothingRemoved()
+                self.assertIn("ZC_HOME cannot be this directory", run.err)
+                self.assertEqual(self.mac.calls(), [])
+
+    def test_state_directory_that_is_a_link_is_not_followed(self):
+        elsewhere = self.mac.make_state(os.path.join(self.mac.base, "elsewhere"))
+        shutil.rmtree(self.mac.state_dir)
+        os.symlink(elsewhere, self.mac.state_dir)
+        run = self.uninstall()
+        self.assertEqual(run.code, 3)
+        self.assertTrue(os.path.islink(self.mac.state_dir))
+        self.assertTrue(os.path.exists(os.path.join(elsewhere, "config.json")))
+        self.assertIn("not a plain directory", run.err)
+
+    def test_unknown_option_is_a_usage_error(self):
+        run = self.uninstall("--purge")
+        self.assertEqual(run.code, 2)
+        self.assertIn("Usage: bash uninstall.sh [--dry-run] [--force]", run.err)
+        self.assertNothingRemoved()
+
+    def test_other_systems_are_refused(self):
+        run = self.uninstall(FAKE_UNAME_S="Linux")
+        self.assertEqual(run.code, 1)
+        self.assertIn("macOS only", run.err)
+        self.assertNothingRemoved()
+
+    def test_root_is_refused(self):
+        run = self.uninstall(FAKE_UID="0")
+        self.assertEqual(run.code, 1)
+        self.assertIn("Do not run this with sudo or as root", run.err)
+        self.assertNothingRemoved()
+        self.assertEqual(self.mac.calls(), [])
+
+
+class UninstallWithoutAppTests(UninstallTestCase):
+    def setUp(self):
+        super().setUp()
+        self.mac.make_state()
+
+    def test_keys_with_our_values_are_removed_and_others_kept(self):
+        self.mac.set_default("com.google.Chrome", "WebRtcIPHandling", "string", "disable_non_proxied_udp")
+        self.mac.set_default("com.google.Chrome", "DefaultGeolocationSetting", "integer", "1")
+        self.mac.set_default("com.google.Chrome", "HomepageLocation", "string", "https://example.org/")
+        self.mac.set_default("com.microsoft.Edge", "WebRtcLocalhostIpHandling", "string", "default_public_interface_only")
+        self.mac.set_default("com.microsoft.Edge", "DefaultGeolocationSetting", "integer", "2")
+        self.mac.set_default("com.microsoft.Edge", "WebRtcIPHandling", "string", "disable_non_proxied_udp")
+        self.mac.record(("com.google.Chrome", "WebRtcIPHandling"), ("com.google.Chrome", "DefaultGeolocationSetting"),
+                        ("com.microsoft.Edge", "WebRtcLocalhostIpHandling"), ("com.microsoft.Edge", "DefaultGeolocationSetting"))
+        profiles = self.profiles()
+        run = self.uninstall()
+        self.assertEqual(run.code, 0, run.err)
+        # Removed: the tool's record names the key, and the current value is one the tool writes.
+        self.assertFalse(self.mac.has_default("com.google.Chrome", "WebRtcIPHandling"))
+        self.assertFalse(self.mac.has_default("com.microsoft.Edge", "WebRtcLocalhostIpHandling"))
+        self.assertFalse(self.mac.has_default("com.microsoft.Edge", "DefaultGeolocationSetting"))
+        self.assertEqual(sorted(self.mac.calls("defaults delete")),
+                         ["defaults delete com.google.Chrome WebRtcIPHandling",
+                          "defaults delete com.microsoft.Edge DefaultGeolocationSetting",
+                          "defaults delete com.microsoft.Edge WebRtcLocalhostIpHandling"])
+        self.assertIn("removed: com.google.Chrome WebRtcIPHandling = disable_non_proxied_udp", run.out)
+        # Kept and printed with the command: a value the tool does not write.
+        self.assertTrue(self.mac.has_default("com.google.Chrome", "DefaultGeolocationSetting"))
+        self.assertIn("kept (not a value ZoneCloak writes): com.google.Chrome DefaultGeolocationSetting = 1", run.out)
+        self.assertIn("to remove it: defaults delete com.google.Chrome DefaultGeolocationSetting", run.out)
+        # Never looked at: keys that are not on the list, even with a value from the list.
+        self.assertTrue(self.mac.has_default("com.google.Chrome", "HomepageLocation"))
+        self.assertTrue(self.mac.has_default("com.microsoft.Edge", "WebRtcIPHandling"))
+        self.assertNotIn("HomepageLocation", run.out)
+        self.assertNotIn("com.microsoft.Edge WebRtcIPHandling", run.out)
+        # Then the state directory, and the reminder that only a person can act on.
+        self.assertFalse(os.path.exists(self.mac.state_dir))
+        self.assertIn("System Settings > General > Date & Time", run.out)
+        self.assertIn("系统设置 > 通用 > 日期与时间", run.out)
+        self.assertEqual(self.profiles(), profiles)
+        self.assertEqual(self.mac.calls("zonecloak "), [])
+
+    def test_key_the_tool_has_no_record_of_is_kept_whatever_its_value(self):
+        # Somebody set the very value the tool would write. Without a record it is theirs.
+        self.mac.set_default("com.google.Chrome", "WebRtcIPHandling", "string", "disable_non_proxied_udp")
+        self.mac.set_default("com.microsoft.Edge", "DefaultGeolocationSetting", "integer", "2")
+        run = self.uninstall()
+        self.assertEqual(run.code, 0, run.err)
+        self.assertEqual(self.mac.calls("defaults delete"), [])
+        self.assertTrue(self.mac.has_default("com.google.Chrome", "WebRtcIPHandling"))
+        self.assertTrue(self.mac.has_default("com.microsoft.Edge", "DefaultGeolocationSetting"))
+        self.assertIn("kept (ZoneCloak has no record of writing it): com.google.Chrome WebRtcIPHandling = disable_non_proxied_udp", run.out)
+        self.assertIn("to remove it: defaults delete com.google.Chrome WebRtcIPHandling", run.out)
+        self.assertIn("kept (ZoneCloak has no record of writing it): com.microsoft.Edge DefaultGeolocationSetting = 2", run.out)
+        self.assertFalse(os.path.exists(self.mac.state_dir))
+
+    def test_record_of_one_browser_does_not_cover_the_other(self):
+        self.mac.set_default("com.google.Chrome", "DefaultGeolocationSetting", "integer", "2")
+        self.mac.set_default("com.microsoft.Edge", "DefaultGeolocationSetting", "integer", "2")
+        self.mac.record(("com.google.Chrome", "WebRtcIPHandling"), ("com.microsoft.Edge", "DefaultGeolocationSetting"))
+        run = self.uninstall()
+        self.assertEqual(run.code, 0, run.err)
+        self.assertEqual(self.mac.calls("defaults delete"), ["defaults delete com.microsoft.Edge DefaultGeolocationSetting"])
+        self.assertTrue(self.mac.has_default("com.google.Chrome", "DefaultGeolocationSetting"))
+        self.assertIn("kept (ZoneCloak has no record of writing it): com.google.Chrome DefaultGeolocationSetting = 2", run.out)
+
+    def test_record_is_read_however_it_is_laid_out(self):
+        self.mac.set_default("com.google.Chrome", "WebRtcIPHandling", "string", "default_public_interface_only")
+        self.mac.record(("com.google.Chrome", "WebRtcIPHandling"), compact=True)
+        run = self.uninstall()
+        self.assertEqual(run.code, 0, run.err)
+        self.assertFalse(self.mac.has_default("com.google.Chrome", "WebRtcIPHandling"))
+
+    def test_without_the_state_directory_no_key_is_removed(self):
+        shutil.rmtree(self.mac.state_dir)
+        self.mac.set_default("com.google.Chrome", "WebRtcIPHandling", "string", "disable_non_proxied_udp")
+        run = self.uninstall()
+        self.assertEqual(run.code, 0, run.err)
+        self.assertEqual(self.mac.calls("defaults delete"), [])
+        self.assertIn("kept (ZoneCloak has no record of writing it): com.google.Chrome WebRtcIPHandling", run.out)
+
+    def test_record_that_is_a_link_is_not_followed(self):
+        elsewhere = os.path.join(self.mac.base, "elsewhere.json")
+        self.mac.record(("com.google.Chrome", "WebRtcIPHandling"))
+        os.rename(os.path.join(self.mac.state_dir, "manifest.json"), elsewhere)
+        os.symlink(elsewhere, os.path.join(self.mac.state_dir, "manifest.json"))
+        self.mac.set_default("com.google.Chrome", "WebRtcIPHandling", "string", "disable_non_proxied_udp")
+        run = self.uninstall()
+        self.assertEqual(run.code, 0, run.err)
+        self.assertEqual(self.mac.calls("defaults delete"), [])
+        self.assertTrue(os.path.exists(elsewhere))
+
+    def test_own_preferences_are_removed_without_the_app_too(self):
+        self.mac.set_default("app.zonecloak.ZCProbeSandboxed", "x", "string", "y")
+        self.mac.set_default("app.zonecloak.ZoneCloak", "x", "string", "y")
+        run = self.uninstall()
+        self.assertEqual(run.code, 0, run.err)
+        self.assertFalse(os.path.exists(os.path.join(self.mac.fake, "defaults")) and os.listdir(os.path.join(self.mac.fake, "defaults")))
+        self.assertIn("removed the preferences: app.zonecloak.ZCProbeSandboxed", run.out)
+
+    def test_value_of_another_type_is_not_ours(self):
+        self.mac.set_default("com.google.Chrome", "DefaultGeolocationSetting", "string", "2")
+        self.mac.set_default("com.google.Chrome", "WebRtcIPHandling", "array", "(\n    disable_non_proxied_udp\n)")
+        self.mac.set_default("com.microsoft.Edge", "WebRtcLocalhostIpHandling", "string", "default")
+        run = self.uninstall()
+        self.assertEqual(run.code, 0, run.err)
+        self.assertEqual(self.mac.calls("defaults delete"), [])
+        self.assertIn("kept (not a value ZoneCloak writes): com.google.Chrome DefaultGeolocationSetting = 2", run.out)
+        self.assertIn("kept (not a value ZoneCloak writes): com.google.Chrome WebRtcIPHandling = ( ...", run.out)
+        self.assertIn("kept (not a value ZoneCloak writes): com.microsoft.Edge WebRtcLocalhostIpHandling = default", run.out)
+
+    def test_key_that_cannot_be_deleted_is_reported(self):
+        self.mac.set_default("com.google.Chrome", "DefaultGeolocationSetting", "integer", "2")
+        self.mac.record(("com.google.Chrome", "DefaultGeolocationSetting"))
+        run = self.uninstall(FAKE_DEFAULTS_DELETE_EXIT="1")
+        self.assertEqual(run.code, 3)
+        self.assertIn("could not remove: com.google.Chrome DefaultGeolocationSetting = 2", run.out)
+        self.assertIn("run it yourself: defaults delete com.google.Chrome DefaultGeolocationSetting", run.out)
+
+    def test_firefox_policies_are_only_pointed_out(self):
+        self.mac.set_default("org.mozilla.firefox", "EnterprisePoliciesEnabled", "boolean", "1")
+        self.mac.set_default("org.mozilla.firefox", "Preferences", "dictionary",
+                             '{\n        "media.peerconnection.ice.default_address_only" =         {\n'
+                             "            Status = locked;\n            Value = 1;\n        };\n"
+                             '        "media.peerconnection.ice.no_host" =         {\n'
+                             "            Status = locked;\n            Value = 1;\n        };\n    }")
+        self.mac.set_default("org.mozilla.firefox", "Permissions", "dictionary",
+                             "{\n        Location =         {\n            BlockNewRequests = 1;\n"
+                             "            Locked = 1;\n        };\n    }")
+        before = snapshot(os.path.join(self.mac.fake, "defaults"))
+        run = self.uninstall()
+        self.assertEqual(run.code, 0, run.err)
+        self.assertEqual(snapshot(os.path.join(self.mac.fake, "defaults")), before)
+        for call in self.mac.calls("defaults "):
+            self.assertRegex(call, r"^defaults read(-type)? ")       # nothing written, nothing deleted
+        self.assertIn("org.mozilla.firefox  Preferences > media.peerconnection.ice.default_address_only", run.out)
+        self.assertIn("org.mozilla.firefox  Preferences > media.peerconnection.ice.no_host", run.out)
+        self.assertNotIn("proxy_only_if_behind_proxy", run.out)
+        self.assertIn("org.mozilla.firefox  Permissions > Location", run.out)
+        self.assertIn("remove them by hand", run.out)
+        self.assertIn("defaults read org.mozilla.firefox", run.out)
+
+    def test_firefox_without_our_entries_is_not_mentioned(self):
+        self.mac.set_default("org.mozilla.firefox", "Preferences", "dictionary",
+                             '{\n        "browser.startup.homepage" =         {\n            Status = locked;\n'
+                             '            Value = "https://example.org/";\n        };\n    }')
+        self.mac.set_default("org.mozilla.firefox", "Permissions", "dictionary",
+                             "{\n        Camera =         {\n            BlockNewRequests = 1;\n        };\n    }")
+        run = self.uninstall()
+        self.assertEqual(run.code, 0, run.err)
+        self.assertNotIn("Firefox", run.out)
+
+    def test_session_variables_are_pointed_out_and_not_unset(self):
+        self.mac.set_session_variable("TZ", "Asia/Tokyo")
+        self.mac.set_session_variable("__XPC_TZ", "Asia/Tokyo")
+        run = self.uninstall()
+        self.assertEqual(run.code, 0, run.err)
+        self.assertIn("TZ=Asia/Tokyo, __XPC_TZ=Asia/Tokyo", run.out)
+        self.assertIn("    launchctl unsetenv TZ\n", run.out)
+        self.assertIn("    launchctl unsetenv __XPC_TZ\n", run.out)
+        self.assertEqual(self.mac.calls("launchctl "), ["launchctl getenv TZ", "launchctl getenv __XPC_TZ"])
+
+    def test_one_session_variable_is_enough_for_the_notice(self):
+        self.mac.set_session_variable("__XPC_TZ", "Europe/Kyiv")
+        run = self.uninstall()
+        self.assertIn("TZ=not set, __XPC_TZ=Europe/Kyiv", run.out)
+        self.assertIn("launchctl unsetenv TZ", run.out)
+        self.assertIn("launchctl unsetenv __XPC_TZ", run.out)
+
+    def test_clean_machine_gets_no_notices(self):
+        run = self.uninstall()
+        self.assertEqual(run.code, 0, run.err)
+        self.assertNotIn("launchctl unsetenv", run.out)
+        self.assertNotIn("Firefox", run.out)
+        self.assertNotIn("defaults delete", run.out)
+        self.assertIn("none of the policy keys on the list is set", run.out)
+        self.assertFalse(os.path.exists(self.mac.state_dir))
+        self.assertIn("ZoneCloak has been uninstalled.", run.out)
+
+    def test_missing_state_directory_is_fine(self):
+        shutil.rmtree(self.mac.state_dir)
+        run = self.uninstall()
+        self.assertEqual(run.code, 0, run.err)
+        self.assertIn("there is no state directory", run.out)
+
+    def test_dry_run_changes_nothing(self):
+        self.mac.set_default("com.google.Chrome", "WebRtcIPHandling", "string", "default_public_interface_only")
+        self.mac.set_default("com.google.Chrome", "DefaultGeolocationSetting", "integer", "3")
+        self.mac.record(("com.google.Chrome", "WebRtcIPHandling"), ("com.google.Chrome", "DefaultGeolocationSetting"))
+        self.mac.set_session_variable("TZ", "Asia/Tokyo")
+        before = snapshot(self.mac.root), snapshot(self.mac.home), snapshot(os.path.join(self.mac.fake, "defaults"))
+        run = self.uninstall("--dry-run")
+        self.assertEqual(run.code, 0, run.err)
+        self.assertEqual((snapshot(self.mac.root), snapshot(self.mac.home),
+                          snapshot(os.path.join(self.mac.fake, "defaults"))), before)
+        self.assertEqual(self.mac.calls("defaults delete"), [])
+        self.assertIn("would remove: com.google.Chrome WebRtcIPHandling = default_public_interface_only", run.out)
+        self.assertIn("kept (not a value ZoneCloak writes): com.google.Chrome DefaultGeolocationSetting = 3", run.out)
+        self.assertIn("would remove the state directory: " + self.mac.state_dir, run.out)
+        self.assertIn("nothing was changed", run.out)
+
+    def test_copy_still_running_from_the_trash_stops_the_cleanup(self):
+        self.mac.set_running(os.path.join(self.mac.home, ".Trash", "ZoneCloak.app"))
+        self.mac.set_default("com.google.Chrome", "DefaultGeolocationSetting", "integer", "2")
+        self.mac.record(("com.google.Chrome", "DefaultGeolocationSetting"))
+        run = self.uninstall()
+        self.assertEqual(run.code, 1)
+        self.assertTrue(os.path.isdir(self.mac.state_dir))
+        self.assertTrue(self.mac.has_default("com.google.Chrome", "DefaultGeolocationSetting"))
+        self.assertIn("ZoneCloak is still running (perhaps the copy in the Trash)", run.err)
+        self.assertEqual(self.mac.calls("pgrep "), ["pgrep -x -U 501 zonecloak"])
+        run = self.uninstall("--force")
+        self.assertEqual(run.code, 3)
+        self.assertFalse(os.path.exists(self.mac.state_dir))
+        self.assertFalse(self.mac.has_default("com.google.Chrome", "DefaultGeolocationSetting"))
+        self.assertIn("This script will not kill it", run.err)
+
+    def test_somebody_elses_copy_does_not_stop_the_cleanup(self):
+        # Another person on this Mac runs ZoneCloak. Their state is not what is cleaned up here.
+        self.mac.set_running("/Applications/ZoneCloak.app")
+        run = self.uninstall(FAKE_PROCESS_UID="502")
+        self.assertEqual(run.code, 0, run.err)
+        self.assertFalse(os.path.exists(self.mac.state_dir))
+
+    def test_home_directory_is_needed_for_the_usual_state_directory(self):
+        for value in ("", "home"):
+            with self.subTest(value=value):
+                run = self.uninstall(HOME=value)
+                self.assertEqual(run.code, 1)
+                self.assertIn("There is no usable HOME", run.err)
+                self.assertTrue(os.path.isdir(self.mac.state_dir))
+
+
+# ---------------------------------------------------------------------------------------------
+# what the scripts are made of
+# ---------------------------------------------------------------------------------------------
+
+# Things bash 3.2 or the tools of macOS do not have, or that this project keeps out of its scripts.
+NOT_FOR_BASH_3_2 = [
+    (r"\b(declare|local|typeset)\s+-\w*[AgnlU]", "declare -A, -g, -n, -l, -u"),
+    (r"\b(mapfile|readarray|coproc)\b", "mapfile, readarray, coproc"),
+    (r"\$\{!?\w+(\[[^]]*\])?(\^\^?|,,?)", "case-changing expansion"),
+    (r"\$\{\w+(\[[^]]*\])?@[A-Za-z]\}", "${name@operator}"),
+    (r"\$\{\w+\[-\d+\]\}", "negative array index"),
+    (r"\$\{\w+:[^}]*:\s*-\d+\}", "negative substring length"),
+    (r"&>>|\|&|;;&|;&", "&>>, |&, ;;& or ;&"),
+    (r"\[\[\s+-v\s", "[[ -v name ]]"),
+    (r"\b(BASHPID|EPOCHSECONDS|EPOCHREALTIME|SRANDOM|BASH_ARGV0)\b", "variables of newer bash"),
+    (r"printf\s+(-v\s+\w+\s+)?['\"]?%\(", "printf %(...)T"),
+    (r"\bread\s+(-\w+\s+)*-\w*[iN]\b", "read -i, read -N"),
+    (r"\bwait\s+-n\b", "wait -n"),
+    (r"\bshopt\s+-s\s+(globstar|lastpipe|inherit_errexit|autocd|checkjobs|dirspell)", "shell options of newer bash"),
+    (r"\b(head|tail)\s+-[nc]\s*-\d", "negative head or tail count"),
+    (r"<<", "here-document or here-string (bash 3.2 puts them into a temporary file of its own)"),
+    (r"[<>]\(", "process substitution"),
+    (r"`", "backticks"),
+    (r"\$\(\s*case\b", "case inside $( ), which bash 3.2 cannot parse"),
+    (r"\becho\s+-[en]\b", "echo -e, echo -n"),
+]
+NOT_ON_MACOS = [
+    (r"\bsed\s+(-\w+\s+)*-i\b", "sed -i"),
+    (r"\b(readlink\s+-f|realpath|sha256sum|timeout|tac|nproc|seq)\b", "tools macOS does not ship"),
+    (r"\bdate\s+(-d|--date)|\bstat\s+-c\b|\bgrep\s+-\w*P|\bxargs\s+-r\b|\bsort\s+-V\b|\bmktemp\s+--", "GNU-only options"),
+]
+NEVER = [
+    (r"(^|[;&|(]|\bthen\b|\bdo\b|\belse\b)\s*(eval|sudo|kill|pkill|killall)\b", "eval, sudo or killing a process"),
+    (r"\bxattr\b|\bspctl\b|\btccutil\b", "tampering with quarantine, Gatekeeper or privacy settings"),
+    (r"\.(zshrc|zprofile|bashrc|bash_profile|profile)\b", "shell profiles"),
+]
+
+
+# Programs a shell script could be tempted to call. Anything from this list that one of the
+# scripts uses has to be in the list it checks before doing anything.
+PROGRAMS = set("""
+    awk basename cat chmod chown cmp codesign cp curl cut date dd defaults diff dirname ditto du env expr file find grep
+    head hostname id install launchctl ln ls lsregister mdfind mkdir mktemp mv open osascript perl pgrep plutil ps python3
+    readlink rm rmdir ruby say sed shasum sleep sort stat sw_vers sysctl tail tar tee touch tr uname uniq unzip wc
+    which whoami xargs zip
+""".split())
+# A word where a command can stand: at the start of a line, after ; & | ( ! or a keyword, with
+# variables set for that one command (LC_ALL=C mv ...) skipped.
+COMMAND = re.compile(r"(?:^|[;&|(!]|\b(?:then|do|else|elif|if|while|until)\b)\s*(?:[A-Z_]+=[\w./-]*\s+)*([A-Za-z_][\w.-]*)(?=[\s;)]|$)")
+
+
+class StaticTests(unittest.TestCase):
+    def assertNone(self, path, rules):
+        for number, line in code_lines(path):
+            for pattern, what in rules:
+                self.assertIsNone(re.search(pattern, line), "%s:%d uses %s: %s" % (os.path.basename(path), number, what, line.strip()))
+
+    def stubs(self):
+        found = []
+        for folder, _, names in os.walk(FAKE_MAC):
+            found += [os.path.join(folder, name) for name in names]
+        return sorted(found)
+
+    def test_scripts_use_nothing_newer_than_bash_3_2(self):
+        for path in (TEMPLATE, UNINSTALL):
+            self.assertNone(path, NOT_FOR_BASH_3_2 + NOT_ON_MACOS + NEVER)
+
+    def test_stubs_run_under_bash_3_2_too(self):
+        self.assertEqual(len(self.stubs()), 17)
+        for path in self.stubs():
+            self.assertNone(path, NOT_FOR_BASH_3_2)
+            self.assertTrue(os.access(path, os.X_OK), path)
+
+    def test_every_program_is_checked_before_anything_is_done(self):
+        for path in (TEMPLATE, UNINSTALL):
+            with self.subTest(script=os.path.basename(path)):
+                lines = [line for _, line in code_lines(path)]
+                checked = {"uname"}       # asked for by itself: it decides whether this is a Mac at all
+                for line in lines:
+                    listed = re.match(r"\s*for tool in (.+); do$", line)
+                    if listed:
+                        checked |= set(listed.group(1).split())
+                used = set()
+                for line in lines:
+                    used |= set(COMMAND.findall(line)) & PROGRAMS
+                self.assertEqual(used - checked, set(), "called without having been checked for")
+                self.assertEqual(checked - used, set(), "checked for but never called")
+
+    def test_whole_script_is_one_function_called_on_the_last_line(self):
+        for path in (TEMPLATE, UNINSTALL):
+            with self.subTest(script=os.path.basename(path)):
+                lines = [line for _, line in code_lines(path)]
+                self.assertEqual(read(path).splitlines()[0], "#!/bin/bash")
+                top_level = [line for line in lines if line and not line.startswith((" ", "\t"))]
+                self.assertEqual(top_level, ["main() {", "}", 'main "$@"'])
+                self.assertTrue(read(path).endswith('\n}\n\nmain "$@"\n'))
+
+    def test_uninstaller_has_no_way_to_download(self):
+        for _, line in code_lines(UNINSTALL):
+            self.assertIsNone(re.search(r"\b(curl|wget|nc|ftp|scp|git)\b|https?://", line), line)
+
+    def test_installer_downloads_from_one_place_only(self):
+        urls = [line for _, line in code_lines(TEMPLATE) if re.search(r"https?://", line)]
+        self.assertEqual(urls, ['  url="https://github.com/$repo/releases/download/v$version/$zip_name"'])
+        self.assertEqual(len([line for _, line in code_lines(TEMPLATE) if re.search(r"\bcurl\b.*\$url", line)]), 1)
+
+    def test_packaging_lines_produce_the_installer_the_other_tests_run(self):
+        # The lines of ci/package.sh that make the two release scripts, run as they are with the
+        # variables package.sh has at that point. The rest of package.sh needs a Mac.
+        if not shutil.which("shasum"):
+            self.skipTest("no shasum on this machine")
+        package = read(PACKAGE)
+        start = package.index("# The installer carries the version")
+        end = package.index('ls -la "$out"', start)
+        work = os.path.realpath(tempfile.mkdtemp(prefix="zc-package-"))
+        self.addCleanup(shutil.rmtree, work)
+        archive = os.path.join(work, "ZoneCloak-%s-x27.zip" % NEW)
+        with open(archive, "wb") as handle:
+            handle.write(b"not really a zip\n")
+        script = "\n".join(["set -euo pipefail", "full_version='%s'" % NEW, "out='%s'" % work,
+                            "zip='%s'" % archive, package[start:end]])
+        done = subprocess.run([BASH, "-c", script], cwd=ROOT, capture_output=True, timeout=60,
+                              env=dict(os.environ, GITHUB_REPOSITORY=REPO))
+        self.assertEqual(done.returncode, 0, done.stderr.decode("utf-8"))
+        expected = read(TEMPLATE)
+        self.assertEqual(set(re.findall(r"@([A-Z][A-Z0-9_]*)@", expected)), {"VERSION", "ZIP_NAME", "ZIP_SHA256", "REPO"})
+        for placeholder, value in (("@VERSION@", NEW), ("@ZIP_NAME@", os.path.basename(archive)),
+                                   ("@ZIP_SHA256@", sha256_of(archive)), ("@REPO@", REPO)):
+            expected = expected.replace(placeholder, value)
+        self.assertEqual(read(os.path.join(work, "install.sh")), expected)
+        self.assertEqual(read(os.path.join(work, "uninstall.sh")), read(UNINSTALL))
+
+    def test_packaging_stops_when_a_placeholder_is_left(self):
+        if not shutil.which("shasum"):
+            self.skipTest("no shasum on this machine")
+        package = read(PACKAGE)
+        start = package.index("# The installer carries the version")
+        end = package.index('ls -la "$out"', start)
+        work = os.path.realpath(tempfile.mkdtemp(prefix="zc-package-"))
+        self.addCleanup(shutil.rmtree, work)
+        os.makedirs(os.path.join(work, "scripts"))
+        write(os.path.join(work, "scripts", "install.sh.in"), read(TEMPLATE) + "# @SOMETHING_NEW@\n")
+        shutil.copy(UNINSTALL, os.path.join(work, "scripts", "uninstall.sh"))
+        write(os.path.join(work, "a.zip"), "x")
+        script = "\n".join(["set -euo pipefail", "full_version='%s'" % NEW, "out='%s'" % work,
+                            "zip='%s'" % os.path.join(work, "a.zip"), package[start:end], "echo reached the end"])
+        done = subprocess.run([BASH, "-c", script], cwd=work, capture_output=True, timeout=60,
+                              env=dict(os.environ, GITHUB_REPOSITORY=REPO))
+        self.assertEqual(done.returncode, 1)
+        self.assertIn(b"still has a placeholder", done.stderr)
+        self.assertNotIn(b"reached the end", done.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=1)

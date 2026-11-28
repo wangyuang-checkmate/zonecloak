@@ -1,0 +1,9 @@
+#!/bin/bash
+# sysctl -n hw.optional.arm64: FAKE_HW_ARM64 when the test gives one. Without it the name does
+# not exist, which is what an Intel Mac says.
+if [ "${1:-}" = "-n" ] && [ "${2:-}" = "hw.optional.arm64" ] && [ -n "${FAKE_HW_ARM64:-}" ]; then
+  echo "$FAKE_HW_ARM64"
+  exit 0
+fi
+echo "sysctl: unknown oid '${2:-}'" >&2
+exit 1
