@@ -1,0 +1,30 @@
+{
+  "carrier" : "none",
+  "enabled" : true,
+  "liveFollow" : [
+
+  ],
+  "manualZone" : "Asia\/Tokyo",
+  "rules" : {
+
+  },
+  "schemaVersion" : 1,
+  "startAtLogin" : false,
+  "syncEnabled" : false,
+  "timing" : {
+    "crashIntentGrace" : 60,
+    "guardLimit" : 3,
+    "guardWindow" : 300,
+    "intentExpiry" : 600,
+    "keepWarmDelay" : 30,
+    "keepWarmQuickQuit" : 120,
+    "launchTimeout" : 60,
+    "ledgerGrace" : 30,
+    "loginGrace" : 120,
+    "observeInterval" : 60,
+    "powerOffResume" : 300,
+    "quitTimeout" : 20,
+    "reopenDelay" : 3,
+    "repairWindow" : 10
+  }
+}
