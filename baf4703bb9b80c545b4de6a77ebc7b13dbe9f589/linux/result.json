@@ -1,0 +1,51 @@
+{
+ "commit": "baf4703bb9b80c545b4de6a77ebc7b13dbe9f589",
+ "experiments": {},
+ "host": {
+  "machine": "x86_64",
+  "os": "Ubuntu 24.04",
+  "swift": "unavailable: TimeoutExpired",
+  "system": "Linux"
+ },
+ "job": "linux",
+ "mode": "smoke",
+ "status": "pass",
+ "steps": [
+  {
+   "log": "logs/swift-build.txt",
+   "name": "swift build",
+   "seconds": 48,
+   "status": "pass"
+  },
+  {
+   "log": "logs/swift-test.txt",
+   "name": "swift test",
+   "seconds": 9,
+   "status": "pass"
+  },
+  {
+   "log": "logs/python-syntax.txt",
+   "name": "python syntax",
+   "seconds": 0,
+   "status": "pass"
+  },
+  {
+   "log": "logs/beacon-tests.txt",
+   "name": "beacon tests",
+   "seconds": 2,
+   "status": "pass"
+  },
+  {
+   "log": "logs/shellcheck.txt",
+   "name": "shellcheck",
+   "seconds": 1,
+   "status": "pass"
+  },
+  {
+   "log": "logs/plan.json-is-valid.txt",
+   "name": "plan.json is valid",
+   "seconds": 0,
+   "status": "pass"
+  }
+ ]
+}
