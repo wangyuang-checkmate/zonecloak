@@ -1,0 +1,12 @@
+{
+  "allExited" : true,
+  "bundleIdentifier" : "org.mozilla.firefox",
+  "instances" : [
+    {
+      "accepted" : true,
+      "exitedAfterSeconds" : 1.0198889970779419,
+      "pid" : 6716
+    }
+  ],
+  "timeoutSeconds" : 15
+}

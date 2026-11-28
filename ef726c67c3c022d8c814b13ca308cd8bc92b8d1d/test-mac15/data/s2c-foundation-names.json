@@ -1,0 +1,46 @@
+{
+  "knownCount" : 443,
+  "system" : "GMT",
+  "zones" : {
+    "America\/Godthab" : {
+      "identifier" : "America\/Godthab",
+      "known" : true,
+      "resolves" : true
+    },
+    "America\/Nuuk" : {
+      "identifier" : "America\/Nuuk",
+      "known" : true,
+      "resolves" : true
+    },
+    "Asia\/Calcutta" : {
+      "identifier" : "Asia\/Calcutta",
+      "known" : true,
+      "resolves" : true
+    },
+    "Asia\/Ho_Chi_Minh" : {
+      "identifier" : "Asia\/Ho_Chi_Minh",
+      "known" : true,
+      "resolves" : true
+    },
+    "Asia\/Kolkata" : {
+      "identifier" : "Asia\/Kolkata",
+      "known" : false,
+      "resolves" : true
+    },
+    "Asia\/Saigon" : {
+      "identifier" : "Asia\/Saigon",
+      "known" : false,
+      "resolves" : true
+    },
+    "Europe\/Kiev" : {
+      "identifier" : "Europe\/Kiev",
+      "known" : true,
+      "resolves" : true
+    },
+    "Europe\/Kyiv" : {
+      "identifier" : "Europe\/Kyiv",
+      "known" : true,
+      "resolves" : true
+    }
+  }
+}

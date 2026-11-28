@@ -1,0 +1,26 @@
+{
+  "__XPC_TZ" : null,
+  "active" : false,
+  "argv" : [
+    "\/Applications\/Firefox.app\/Contents\/MacOS\/firefox",
+    "-profile",
+    "\/Users\/runner\/work\/_temp\/zc-results\/profiles\/s2c-firefox-native-Europe-Kyiv",
+    "-no-remote"
+  ],
+  "bundleIdentifier" : "org.mozilla.firefox",
+  "environment" : "readable",
+  "hasTZFILE" : false,
+  "hidden" : false,
+  "newInstanceRequested" : true,
+  "ok" : true,
+  "parentPid" : 1,
+  "pid" : 5748,
+  "pidsBefore" : [
+
+  ],
+  "requestedAt" : 1795860416.9862509,
+  "returnedAfterSeconds" : 0.4951472282409668,
+  "startTime" : 1795860416.9939511,
+  "TZ" : null,
+  "wasAlreadyRunning" : false
+}

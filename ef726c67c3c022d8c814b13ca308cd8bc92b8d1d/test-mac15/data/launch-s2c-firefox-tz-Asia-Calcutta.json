@@ -1,0 +1,26 @@
+{
+  "__XPC_TZ" : "Asia\/Calcutta",
+  "active" : false,
+  "argv" : [
+    "\/Applications\/Firefox.app\/Contents\/MacOS\/firefox",
+    "-profile",
+    "\/Users\/runner\/work\/_temp\/zc-results\/profiles\/s2c-firefox-tz-Asia-Calcutta",
+    "-no-remote"
+  ],
+  "bundleIdentifier" : "org.mozilla.firefox",
+  "environment" : "readable",
+  "hasTZFILE" : false,
+  "hidden" : false,
+  "newInstanceRequested" : true,
+  "ok" : true,
+  "parentPid" : 1,
+  "pid" : 6716,
+  "pidsBefore" : [
+
+  ],
+  "requestedAt" : 1795860452.779851,
+  "returnedAfterSeconds" : 0.39920616149902344,
+  "startTime" : 1795860452.7867091,
+  "TZ" : "Asia\/Calcutta",
+  "wasAlreadyRunning" : false
+}

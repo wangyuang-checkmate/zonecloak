@@ -1,0 +1,12 @@
+{
+  "allExited" : true,
+  "bundleIdentifier" : "com.google.Chrome",
+  "instances" : [
+    {
+      "accepted" : true,
+      "exitedAfterSeconds" : 0.40109598636627197,
+      "pid" : 6296
+    }
+  ],
+  "timeoutSeconds" : 15
+}
