@@ -1,0 +1,37 @@
+2026-11-28T23:39:52Z started for a command, version 0.1.0-dev, process 1474, waited 0.0 s for the state directory
+2026-11-28T23:40:10Z verify: page
+2026-11-28T23:40:12Z verify: beacon
+2026-11-28T23:40:12Z verify: worker
+2026-11-28T23:40:12Z verify: rejected: token
+2026-11-28T23:40:12Z verify: worker
+2026-11-28T23:40:12Z verify: service worker
+2026-11-28T23:40:12Z verify: frame
+2026-11-28T23:40:12Z verify: result
+2026-11-28T23:40:12Z verify: beacon
+2026-11-28T23:40:18Z verify: page
+2026-11-28T23:40:19Z verify: beacon
+2026-11-28T23:40:19Z verify: worker
+2026-11-28T23:40:19Z verify: rejected: token
+2026-11-28T23:40:20Z verify: worker
+2026-11-28T23:40:20Z verify: service worker
+2026-11-28T23:40:20Z verify: frame
+2026-11-28T23:40:20Z verify: result
+2026-11-28T23:40:20Z verify: beacon
+2026-11-28T23:40:30Z verify: page
+2026-11-28T23:40:30Z verify: beacon
+2026-11-28T23:40:31Z verify: worker
+2026-11-28T23:40:31Z verify: rejected: token
+2026-11-28T23:40:31Z verify: worker
+2026-11-28T23:40:31Z verify: service worker
+2026-11-28T23:40:32Z verify: frame
+2026-11-28T23:40:32Z verify: result
+2026-11-28T23:40:32Z verify: beacon
+2026-11-28T23:40:47Z verify: page
+2026-11-28T23:40:47Z verify: beacon
+2026-11-28T23:40:47Z verify: worker
+2026-11-28T23:40:47Z verify: rejected: token
+2026-11-28T23:40:47Z verify: worker
+2026-11-28T23:40:48Z verify: service worker
+2026-11-28T23:40:48Z verify: frame
+2026-11-28T23:40:48Z verify: result
+2026-11-28T23:40:48Z verify: beacon
