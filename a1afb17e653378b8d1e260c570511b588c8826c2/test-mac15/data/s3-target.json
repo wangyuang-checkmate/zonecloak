@@ -1,0 +1,31 @@
+{
+  "arguments" : [
+    "stay",
+    "--seconds",
+    "25",
+    "--out",
+    "\/Users\/runner\/work\/_temp\/zc-results\/data\/s3-target.json"
+  ],
+  "bundleIdentifier" : "app.zonecloak.ZCProbe",
+  "environment" : {
+    "__XPC_TZ" : "Asia\/Tokyo",
+    "TZ" : "Asia\/Tokyo",
+    "TZFILE" : null
+  },
+  "environmentCount" : 122,
+  "foundation" : {
+    "autoupdatingZone" : "Asia\/Tokyo",
+    "offsetSeconds" : 32400,
+    "zone" : "Asia\/Tokyo"
+  },
+  "libc" : {
+    "abbreviation" : "JST",
+    "gmtoffSeconds" : 32400
+  },
+  "os" : "Version 15.8.2 (Build 24H232)",
+  "parentPid" : 1,
+  "pid" : 3228,
+  "sandboxed" : false,
+  "startTime" : 1795856854.328325,
+  "staying" : true
+}

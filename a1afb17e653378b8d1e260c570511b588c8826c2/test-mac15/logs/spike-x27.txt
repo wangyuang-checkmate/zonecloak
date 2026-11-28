@@ -1,0 +1,5 @@
+no output for s1a-workspace-launcher
+[09:06:45] verdict: S1a = PASS (TZ given at launch is used by libc and Foundation (open, NSWorkspace, sandboxed app))
+no output for s1b-workspace-launcher
+[09:07:34] verdict: S1b = PASS (the web content process of a WKWebView uses the zone given at launch)
+[09:07:36] verdict: S3 = PASS (environment read-back recorded (see data; SIP state is in host))

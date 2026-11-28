@@ -1,0 +1,17 @@
+{
+  "__XPC_TZ" : "Asia\/Tokyo",
+  "argv" : [
+    "\/Users\/runner\/work\/zonecloak\/zonecloak\/dist\/apps\/x27\/ZoneCloak.app\/Contents\/Helpers\/ZCProbe.app\/Contents\/MacOS\/zcprobe",
+    "stay",
+    "--seconds",
+    "25",
+    "--out",
+    "\/Users\/runner\/work\/_temp\/zc-results\/data\/s3-target.json"
+  ],
+  "environment" : "readable",
+  "hasTZFILE" : false,
+  "parentPid" : 1,
+  "pid" : 3228,
+  "startTime" : 1795856854.328325,
+  "TZ" : "Asia\/Tokyo"
+}
