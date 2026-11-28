@@ -81,25 +81,106 @@ public final class Store {
     /// holds the lock for an instant, and an app that gave up on the first failure would not start.
     public func acquireLock(role: LockRole = .app, waitingUpTo seconds: Double = 0,
                             sleep: (Double) -> Void = { Thread.sleep(forTimeInterval: $0) }) -> Bool {
-        if lockDescriptor >= 0 { return true }
         var waited = 0.0
         while true {
-            let descriptor = open(lockURL.path, O_CREAT | O_RDWR | O_NOFOLLOW, 0o600)
-            if descriptor >= 0 {
-                _ = fcntl(descriptor, F_SETFD, FD_CLOEXEC)      // never inherited by the apps the tool starts
-                if flock(descriptor, LOCK_EX | LOCK_NB) == 0 {
-                    let note = Array("\(role.rawValue) \(getpid())\n".utf8)
-                    _ = ftruncate(descriptor, 0)
-                    _ = note.withUnsafeBytes { write(descriptor, $0.baseAddress, $0.count) }
-                    lockDescriptor = descriptor
-                    return true
-                }
-                close(descriptor)
-            }
+            if tryLock(role: role, pid: getpid()) { return true }
             if waited >= seconds { return false }
             sleep(0.1)
             waited += 0.1
         }
+    }
+
+    /// One attempt. On success the lock file says who holds it.
+    private func tryLock(role: LockRole, pid: Int32) -> Bool {
+        if lockDescriptor >= 0 { return true }
+        let descriptor = open(lockURL.path, O_CREAT | O_RDWR | O_NOFOLLOW, 0o600)
+        guard descriptor >= 0 else { return false }
+        _ = fcntl(descriptor, F_SETFD, FD_CLOEXEC)      // never inherited by the apps the tool starts
+        guard flock(descriptor, LOCK_EX | LOCK_NB) == 0 else {
+            close(descriptor)
+            return false
+        }
+        let note = Array("\(role.rawValue) \(pid)\n".utf8)
+        _ = ftruncate(descriptor, 0)
+        _ = note.withUnsafeBytes { write(descriptor, $0.baseAddress, $0.count) }
+        lockDescriptor = descriptor
+        return true
+    }
+
+    // MARK: Starting as the app
+
+    /// How this instance of the app came to be started.
+    public enum StartOrigin: Sendable {
+        /// By a person, by the login item, or by an installer putting an old version back.
+        case plain
+        /// By the command line, to answer a request it has just put into the inbox.
+        case commandLine
+    }
+
+    public enum StartOutcome: Equatable, Sendable {
+        /// This process holds the lock and is the app.
+        case run
+        /// Started to answer a command, and no command is waiting: another instance has answered
+        /// it since, or whoever asked has given up.
+        case nothingToAnswer
+        /// A running app holds the lock.
+        case appAlreadyRuns(pid: Int32)
+        /// Somebody held the lock for as long as a start waits.
+        case lockBusy
+    }
+
+    /// How long a start waits for a holder that is not a running app: a command line that is
+    /// only looking whether the app runs (an instant), or one that is restoring (longer).
+    static let startPatience = 3.0
+    static let restorePatience = 30.0
+
+    /// What a starting app does about the lock.
+    ///
+    /// The command line starts the app as a new instance each time it finds the lock free, so two
+    /// instances can come up for one command, and one of them may come up late. Neither may end
+    /// as a second app, and neither may take over when the first one quits:
+    /// - a start that finds a running app holding the lock (the note names an app that is alive,
+    ///   at two looks in a row) leaves at once instead of waiting for it;
+    /// - a start made for a command that finds no command waiting leaves, even with the lock free.
+    /// A holder that is not a running app is waited for, as before.
+    public func beginAppStart(origin: StartOrigin, now: () -> Timestamp, pid: Int32 = getpid(),
+                              isAlive: (Int32) -> Bool = Store.isAlive,
+                              sleep: (Double) -> Void = { Thread.sleep(forTimeInterval: $0) }) -> StartOutcome {
+        var waited = 0.0
+        var sightings = 0
+        while true {
+            if tryLock(role: .app, pid: pid) {
+                if origin == .commandLine, !hasPendingRequest(now: now()) {
+                    releaseLock()
+                    return .nothingToAnswer
+                }
+                return .run
+            }
+            var limit = Store.startPatience
+            if let holder = lockHolder(), holder.pid != pid, isAlive(holder.pid) {
+                switch holder.role {
+                case .app:
+                    // One look is not proof: the note may be an old one, about a process whose
+                    // number is in use again, while somebody holds the lock for an instant.
+                    sightings += 1
+                    if sightings >= 2 { return .appAlreadyRuns(pid: holder.pid) }
+                case .restore:
+                    sightings = 0
+                    limit = Store.restorePatience
+                }
+            } else {
+                sightings = 0
+            }
+            if waited >= limit - 0.05 { return .lockBusy }
+            sleep(0.1)
+            waited += 0.1
+        }
+    }
+
+    /// Whether a process with this number exists (also one of another user).
+    public static func isAlive(_ pid: Int32) -> Bool {
+        guard pid > 0 else { return false }
+        return kill(pid, 0) == 0 || errno == EPERM
     }
 
     /// Whether some process holds the lock right now. Takes it for an instant to find out.
@@ -259,6 +340,19 @@ public final class Store {
     /// Reads and removes every request waiting in the inbox. Files that are not requests — wrong
     /// name, not a plain file of this user, too large, malformed, stale — are removed unanswered
     /// and reported, never interpreted.
+    /// Whether the inbox holds a request that `takeRequests` would hand to the app. Nothing is
+    /// taken and nothing is removed.
+    public func hasPendingRequest(now: Timestamp) -> Bool {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: inboxURL.path)) ?? []
+        for name in names where CLIProtocol.isRequestFileName(name) {
+            guard let data = readOwnFile(inboxURL.appendingPathComponent(name), limit: CLIProtocol.maxRequestBytes),
+                  let request = try? CLIProtocol.decode(data, now: now),
+                  CLIProtocol.fileName(for: request.id).lowercased() == name.lowercased() else { continue }
+            return true
+        }
+        return false
+    }
+
     public func takeRequests(now: Timestamp) -> (requests: [CLIRequest], rejected: [Rejected]) {
         var requests: [CLIRequest] = []
         var rejected: [Rejected] = []

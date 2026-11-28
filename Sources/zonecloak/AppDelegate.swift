@@ -27,18 +27,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSTimeZone.resetSystemTimeZone()
 
         let environment = ProcessInfo.processInfo.environment
+        // An app the command line started is there to answer a command. The mark is not handed
+        // on to anything this process starts.
+        let forCommand = environment[CommandLineTool.startedByVariable] == CommandLineTool.startedByCommandLine
+        unsetenv(CommandLineTool.startedByVariable)
         store = Store(home: Store.defaultHome(environment: environment, homeDirectory: NSHomeDirectory()))
         do {
             try store.prepare()
         } catch {
             exit(1)
         }
-        // One process per state directory. A command line that is restoring gets time to finish;
-        // a momentary holder (a command line checking whether the app runs) is simply waited out.
-        let patience: Double = store.lockHolder()?.role == .restore ? 30 : 3
-        guard store.acquireLock(role: .app, waitingUpTo: patience) else { exit(0) }
-
         let log = FileLog(directory: store.logsURL)
+        // One process per state directory, and never a second app: see Store.beginAppStart.
+        let began = Date()
+        let outcome = store.beginAppStart(origin: forCommand ? .commandLine : .plain, now: { Date().timeIntervalSince1970 })
+        let waited = String(format: "%.1f", Date().timeIntervalSince(began))
+        let how = forCommand ? "started for a command" : "started"
+        guard outcome == .run else {
+            log.write("process \(getpid()), \(how), leaves after \(waited) s: \(AppDelegate.reason(outcome))")
+            exit(0)
+        }
+
         let version = CommandLineTool.version
         platform = MacPlatform(log: log)
         platform.forceUnreadable = environment["ZC_DEBUG_ENV_UNREADABLE"] == "1"
@@ -74,9 +83,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusMenu.onOpenDoctor = { [weak self] in self?.runDoctorFromMenu() }
 
         observe()
-        log.write("started, version \(version)")
+        log.write("\(how), version \(version), process \(getpid()), waited \(waited) s for the state directory")
         service.start()
         statusMenu.refresh()
+    }
+
+    private static func reason(_ outcome: Store.StartOutcome) -> String {
+        switch outcome {
+        case .run: return "it runs"
+        case .nothingToAnswer: return "no command is waiting for an answer"
+        case .appAlreadyRuns(let pid): return "the app is already running as process \(pid)"
+        case .lockBusy: return "the state directory stayed in use"
+        }
     }
 
     private func observe() {

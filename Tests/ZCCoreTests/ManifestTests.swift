@@ -195,8 +195,9 @@ final class ManifestTests: XCTestCase {
     }
 
     /// scripts/uninstall.sh reads this file as text once the app is gone: with all white space
-    /// taken out, the record of a preference reads "domain":"…","key":"…". Whoever changes the
-    /// encoding changes `recorded` in that script with it.
+    /// taken out, the record of a preference reads "domain":"…","key":"…" and that of the login
+    /// item "target":{"loginItem":{}}. Whoever changes the encoding changes `recorded` and
+    /// `login_item_recorded` in that script with it.
     func testAPreferenceRecordHasTheTextFormTheUninstallerLooksFor() throws {
         var manifest = Manifest()
         manifest.record([
@@ -208,5 +209,6 @@ final class ManifestTests: XCTestCase {
         let text = String(decoding: try StateCoding.encode(manifest), as: UTF8.self).filter { !$0.isWhitespace }
         XCTAssertTrue(text.contains(#""domain":"com.google.Chrome","key":"WebRtcIPHandling""#), text)
         XCTAssertTrue(text.contains(#""domain":"org.mozilla.firefox","key":"Permissions","subkey":"Location""#), text)
+        XCTAssertTrue(text.contains(#""target":{"loginItem":{}}"#), text)
     }
 }

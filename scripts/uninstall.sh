@@ -15,6 +15,8 @@
 # record names it and its current value is one the tool writes. Every other key on the list
 # that is set is somebody else's as far as this script can tell: it is printed with the command
 # that removes it. After that the state directory and the app's own preferences are removed.
+# A login item the record names cannot be taken back without the app; the script says where a
+# person can remove it, and exits with 3.
 #
 # This script downloads nothing and never kills a process. It is run by the person who used the
 # app, without sudo.
@@ -124,19 +126,35 @@ main() {
     [ -z "$found_id" ] || [ "$found_id" = "$bundle_id" ]
   }
 
-  # recorded DOMAIN KEY  Whether the tool's own record of what it wrote outside its files names
-  # this preference key. The record is manifest.json in the state directory. It is read as text
-  # with all white space taken out, so that it does not matter how the app laid the file out;
-  # ManifestTests (Tests/ZCCoreTests) holds the app to the form looked for here.
-  recorded() {
+  # read_record  The tool's own record of what it wrote outside its files: manifest.json in the
+  # state directory. It is read as text with all white space taken out, so that it does not
+  # matter how the app laid the file out; ManifestTests (Tests/ZCCoreTests) holds the app to the
+  # forms looked for below. Returns 1, with nothing read, when there is no such file.
+  read_record() {
     record="$state_dir/manifest.json"
+    record_text=''
     if [ ! -f "$record" ] || [ -L "$record" ] || [ ! -r "$record" ]; then
       return 1
     fi
-    record_text="$(<"$record")" || return 1
+    record_text="$(<"$record")" || record_text=''
     record_text="${record_text//[[:space:]]/}"
+    [ -n "$record_text" ]
+  }
+
+  # recorded DOMAIN KEY  Whether that record names this preference key.
+  recorded() {
+    read_record || return 1
     case "$record_text" in
       *"\"domain\":\"$1\",\"key\":\"$2\""*) return 0 ;;
+    esac
+    return 1
+  }
+
+  # login_item_recorded  Whether that record says the tool registered itself to start at login.
+  login_item_recorded() {
+    read_record || return 1
+    case "$record_text" in
+      *'"target":{"loginItem":{}}'*) return 0 ;;
     esac
     return 1
   }
@@ -264,7 +282,7 @@ main() {
       return 1
     fi
     if ! state_dir_is_ours; then
-      warn "  ZC_HOME 指向的目录里有不是 ZoneCloak 的东西（$foreign_entry），没有删除：$state_dir" \
+      warn "  ZC_HOME 指向的目录里有不是 ZoneCloak 的东西（${foreign_entry}），没有删除：$state_dir" \
            "  The directory ZC_HOME names holds something that is not ZoneCloak's ($foreign_entry); it was not removed: $state_dir"
       return 1
     fi
@@ -454,7 +472,7 @@ main() {
       if [ "$restore_code" -eq 6 ]; then
         warn "有改动没能还原（见上）/ Some changes could not be undone (see above)."
       else
-        warn "还原没有完成（退出码 $restore_code）/ Restoring did not finish (exit status $restore_code)."
+        warn "还原没有完成（退出码 ${restore_code}）/ Restoring did not finish (exit status $restore_code)."
       fi
       if [ "$force" -ne 1 ]; then
         warn "什么都没有删除。处理完上面各项后重新运行；或加 --force 照样卸载，那些改动会留下。" \
@@ -467,17 +485,27 @@ main() {
 
     step "请 ZoneCloak 退出 / Asking ZoneCloak to quit"
     still_running=0
+    quit_output=''
+    quit_code=0
     if [ -x "$cli" ]; then
-      "$cli" quit </dev/null >/dev/null 2>&1 || still_running=1
+      quit_output="$("$cli" quit 2>&1 </dev/null)"
+      quit_code=$?
+      [ "$quit_code" -eq 0 ] || still_running=1
     fi
     for copy in "$app" "$other_app"; do
       [ -n "$copy" ] || continue
       wait_gone "$copy" || still_running=1
     done
     if [ "$still_running" -ne 0 ]; then
+      if [ "$quit_code" -ne 0 ]; then
+        # What the command itself said: without it nobody can tell why.
+        warn "quit: 退出码 ${quit_code} / quit: exit status ${quit_code}"
+        [ -z "$quit_output" ] || warn "$quit_output"
+      fi
       if [ "$force" -ne 1 ]; then
-        fail "ZoneCloak 没有退出，App 和状态目录都没有删除。请从菜单栏图标退出它，然后重新运行" \
-             "ZoneCloak did not quit; the app and the state directory were kept. Quit it from its menu-bar icon, then run this again"
+        # Any process from the bundle counts, also a command of the tool in another window.
+        fail "ZoneCloak 没有退出，App 和状态目录都没有删除。请从菜单栏图标退出它（别的窗口里若还有 zonecloak 命令在运行，等它结束），然后重新运行" \
+             "ZoneCloak did not quit; the app and the state directory were kept. Quit it from its menu-bar icon (and let any zonecloak command still running in another window finish), then run this again"
       fi
       incomplete=1
       warn "ZoneCloak 没有退出；本脚本不会强行结束它，请在「活动监视器」里结束 zonecloak。" \
@@ -501,7 +529,7 @@ main() {
     fi
   else
     # --- the app is gone: the fixed list --------------------------------------------------------------
-    step "没有找到 $app_name，按固定清单清理 / $app_name was not found; cleaning up by the fixed list"
+    step "没有找到 ${app_name}，按固定清单清理 / $app_name was not found; cleaning up by the fixed list"
     # Only this person's: somebody else's ZoneCloak on the same Mac has a state directory of its own.
     if pgrep -x -U "$user_id" zonecloak >/dev/null 2>&1; then
       if [ "$force" -ne 1 ]; then
@@ -513,8 +541,17 @@ main() {
            "ZoneCloak is still running. This script will not kill it; end \"zonecloak\" in Activity Monitor."
     fi
     check_fixed_list clean
+    # Looked up before the state directory, and the record in it, are removed.
+    login_item_left=0
+    if login_item_recorded; then login_item_left=1; fi
     remove_state_dir || incomplete=1
     remove_own_preferences
+    if [ "$login_item_left" -eq 1 ]; then
+      # Only the app can take its own login item back, and the app is gone.
+      incomplete=1
+      tell "  ZoneCloak 登记过「登录时打开」，App 不在了，脚本没法替它注销。请到「系统设置 > 通用 > 登录项」里移除 ZoneCloak；那里没有列出它的话，就不用管。" \
+          "  ZoneCloak had registered itself to open at login, and without the app this script cannot take that back. Remove ZoneCloak under System Settings > General > Login Items; if it is not listed there, there is nothing to do."
+    fi
     tell "  如果你为 ZoneCloak 改过系统时区，请到「系统设置 > 通用 > 日期与时间」检查。" \
         "  If you changed the system time zone for ZoneCloak, check System Settings > General > Date & Time."
   fi

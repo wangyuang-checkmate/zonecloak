@@ -4,6 +4,7 @@
 # asked for. Each list below holds versions, separated by spaces:
 #   FAKE_BROKEN        the binary cannot run at all
 #   FAKE_NO_ANSWER     "status" exits 3: the app never answers
+#   FAKE_WONT_START    "status" does not get the app running (it dies at once); also read by open
 #   FAKE_STATUS_BLOCK  "status" hangs until $ZC_FAKE/release exists
 #   FAKE_WONT_QUIT     "quit" exits 3 and the app keeps running
 #   FAKE_QUIT_LIES     "quit" exits 0 and the app keeps running all the same
@@ -31,6 +32,13 @@ case "$*" in
   status)
     # What is next to the bundle at this moment: the old copy must still be there.
     printf 'note status-siblings %s\n' "$(cd "$bundle/.." && echo ./*)" >>"$ZC_FAKE/calls.log"
+    # The real command starts the app when it is not running, hands its state directory on,
+    # and then waits for the answer.
+    printf 'note status-home %s\n' "${ZC_HOME:-}" >>"$ZC_FAKE/calls.log"
+    if [ ! -f "$ZC_FAKE/running" ] && ! listed "${FAKE_WONT_START:-}"; then
+      /bin/rm -f "$ZC_FAKE/running.ttl"
+      printf '%s\n' "$bundle" >"$ZC_FAKE/running"
+    fi
     if listed "${FAKE_STATUS_BLOCK:-}"; then
       : >"$ZC_FAKE/blocked"
       while [ ! -e "$ZC_FAKE/release" ]; do /bin/sleep 0.05; done
@@ -39,8 +47,6 @@ case "$*" in
       echo "ZoneCloak did not answer" >&2
       exit 3
     fi
-    # The real command starts the app when it is not running.
-    [ -f "$ZC_FAKE/running" ] || printf '%s\n' "$bundle" >"$ZC_FAKE/running"
     echo "enabled"
     ;;
   quit|"quit --handover")
