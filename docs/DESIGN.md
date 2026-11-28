@@ -1,0 +1,122 @@
+# ZoneCloak 设计说明
+
+ZoneCloak 是一个 macOS 菜单栏工具：让选中的应用（或全部应用）在启动时就带着指定的时区，并提供可选的出口同步与浏览器加固。本文记录架构、引擎规则、已核实的事实及其来源，以及仍待实验裁决的问题。
+
+标注约定：**[已核实]** 读过一手来源或实测过，后面给出来源；**[待实验 Sx]** 由 CI 实验裁决；**[待本机]** CI 测不到，只能在真实的 Mac 上确认。
+
+## 1. 机制
+
+进程的时区在它出生时由环境决定，之后无法从外部修改。工具因此只做一件事：**让应用出生时就带着目标时区**。
+
+| 范围 | 做法 | 覆盖 | 代价 |
+|---|---|---|---|
+| A 仅选中的应用 | 经 LaunchServices 以 `TZ` 与 `__XPC_TZ` 启动或重启规则内的应用；看门狗修复或提示工具外的启动 | 有规则的应用 | 只在工具运行时有效；工具外的冷启动先以真实时区运行 |
+| B 会话级（实验性） | `launchctl setenv` 把两个变量写进登录会话，之后启动的应用继承 | 写入之后启动的应用 | 遗留机制；登录时由系统恢复的应用抢在前面；后台服务与终端也会继承 |
+| C 系统级 | 用户把 macOS 的系统时区改成目标时区，工具把“保持真实”的应用用显式 `TZ` 钉回原时区 | 全部进程，工具不运行时也有效 | 所有与时钟有关的界面都显示目标时区 |
+
+`__XPC_TZ` 的作用：XPC 服务（Safari 与 WKWebView 的网页进程）只继承宿主环境里带 `__XPC_` 前缀的变量，去掉前缀后生效。
+
+## 2. 模块
+
+| 模块 | 内容 |
+|---|---|
+| `ZCCore`（纯 Foundation，Linux 与 macOS 都能编译和测试） | 数据模型、引擎（`Planner`）、所有权清单、时区目录、`KERN_PROCARGS2` 解析、CLI 协议、出口同步状态机与解码器、浏览器策略适配器、菜单模型与中英文字符串 |
+| `ZCMac`（仅 macOS） | NSWorkspace 启动与退出、进程探测、CFPreferences、`launchctl`、系统时区读取、网络、验证服务器、登录项、状态文件 |
+| `zonecloak`（App 兼 CLI） | 菜单、设置、自检、命令行入口 |
+| `zcprobe`（随包的辅助 App） | 金丝雀与 CI 实验驱动，见 `ci/README.md` |
+
+引擎是纯函数：`Planner.step(state, config, world, event) -> actions`。它不读时钟、不碰文件、不启动进程；平台层把观测到的进程表和当前时间作为 `World` 传入，再执行返回的动作。因此全部启动与修复逻辑都能用假时钟和模拟进程表在 Linux 上测试（`Tests/ZCCoreTests/Sim.swift`）。
+
+## 3. 引擎规则
+
+```
+systemZone  = /etc/localtime 符号链接指向的时区
+realZone    = 范围 C ? homeZone : systemZone
+carrierZone = 范围 B ? 已写入会话的时区 : systemZone
+target(b)   = 总开关关闭或无规则 → nil；跟随 → activeZone；固定(z) → z；保持真实 → realZone
+want(b)     = target(b) ?? carrierZone
+actual(p)   = 环境可读 ? (其中的 TZ ?? systemZone) : (台账里的显式 TZ ?? p 出生时的载体时区)
+```
+
+对每个进程的判定（按顺序）：
+
+1. 没有规则：`actual == carrierZone` → 不管；否则 → “仍带旧时区”，只能手动重启。
+2. 该应用在当前注入方式下验证失败 → “未生效”。
+3. `actual == target` → “已生效”，证据分三级：已验证（验证页实测）、已注入（环境读回或启动台账）、推定（由载体覆盖）。
+4. 不是本工具启动的、也不是普通启动（父进程不是 launchd，或 argv 带有本工具不会附加的参数），且该应用另有实例 → “外部实例”，只标注。
+5. 新出现的进程，且不是本工具启动的、规则允许自动修复、年龄小于 10 秒、是该应用的唯一实例、防循环闸允许 → 自动修复（退出并以目标时区重开一次）。
+6. 其余 → “待重启”。时区、规则、范围的变化永远只到这一步，不会自动重启任何应用。
+
+重启的规则：
+
+- 只发优雅退出，从不强杀；退出前先把待办（intent）落盘。
+- 只退出时区不对的、非外部的实例；时区正确的实例和外部实例不动。
+- 20 秒没退出 → “等待退出”：不再发任何事件，用户自己退出后工具再重开；10 分钟过期。
+- 被退出的实例全部消失后等 3 秒再重开，期间收到注销 / 关机通知就放弃。
+- 本工具退出的应用一定重开，即使其间规则被删或总开关被关（此时按当前应有的时区重开）。
+- 重开时要求系统回调返回的进程是新的（pid 不在启动前的集合里，启动时间不早于发起时刻），否则不记入台账。
+- 同一应用 5 分钟内第 3 次自动修复被拒绝，应用进入“已暂停”。
+
+保温（默认关闭，且要求开启出口同步）：应用的最后一个实例退出 30 秒后，先现做一次出口回显，确认是非本地出口才在后台隐藏启动。
+
+## 4. 已核实的事实
+
+| 事实 | 来源 |
+|---|---|
+| CoreFoundation 先查 `TZFILE`，再查 `TZ`，最后才读 `/etc/localtime` | [CFTimeZone.c](https://raw.githubusercontent.com/swiftlang/swift-corelibs-foundation/main/Sources/CoreFoundation/CFTimeZone.c) |
+| Foundation 同样按 `TZFILE`、`TZ`、符号链接的顺序 | [TimeZone_Cache.swift](https://raw.githubusercontent.com/swiftlang/swift-foundation/main/Sources/FoundationEssentials/TimeZone/TimeZone_Cache.swift) |
+| ICU 在读系统默认时区之前先读 `TZ` | [putil.cpp](https://raw.githubusercontent.com/unicode-org/icu/main/icu4c/source/common/putil.cpp) |
+| SpiderMonkey（Firefox）读 `TZ` | [DateTime.cpp](https://raw.githubusercontent.com/mozilla-firefox/firefox/main/js/src/vm/DateTime.cpp) |
+| JDK 读 `TZ`，否则才取平台时区 | [TimeZone_md.c](https://raw.githubusercontent.com/openjdk/jdk/master/src/java.base/unix/native/libjava/TimeZone_md.c) |
+| XPC 服务只看到带 `__XPC_` 前缀的变量（WebKit 自己的测试工具依赖这一点） | [webkitpy/port/base.py](https://raw.githubusercontent.com/WebKit/WebKit/main/Tools/Scripts/webkitpy/port/base.py) |
+| SIP 开启时，内核对带 `CS_RESTRICT` 标记的目标直接截掉 `KERN_PROCARGS2` 的环境段，不报错 | [kern_sysctl.c](https://raw.githubusercontent.com/apple-oss-distributions/xnu/main/bsd/kern/kern_sysctl.c) |
+| Chromium 自重启走 LaunchServices，不带环境 | [relauncher.mm](https://raw.githubusercontent.com/chromium/chromium/main/chrome/browser/mac/relauncher.mm)、[launch_application.mm](https://raw.githubusercontent.com/chromium/chromium/main/base/mac/launch_application.mm) |
+| Firefox 自重启把自己的环境传给新实例 | [MacLaunchHelper.mm](https://raw.githubusercontent.com/mozilla-firefox/firefox/main/toolkit/xre/MacLaunchHelper.mm) |
+| 强杀会让 Chrome 把会话标记为崩溃 | [exit_type_service.cc](https://raw.githubusercontent.com/chromium/chromium/main/chrome/browser/sessions/exit_type_service.cc) |
+| 强杀留下的 profile 锁会被 Firefox 计作启动崩溃 | [nsAppStartup.cpp](https://raw.githubusercontent.com/mozilla-firefox/firefox/main/toolkit/components/startup/nsAppStartup.cpp) |
+| Chromium 把非强制的偏好值按“推荐级”加载 | [policy_loader_mac.mm](https://raw.githubusercontent.com/chromium/chromium/main/components/policy/core/common/policy_loader_mac.mm) |
+| 内容设置的策略提供方只用 DCHECK 断言“受管”，随后直接读取生效值 | [content_settings_policy_provider.cc](https://raw.githubusercontent.com/chromium/chromium/main/components/content_settings/core/browser/content_settings_policy_provider.cc) |
+| `disable_non_proxied_udp`：除非代理支持 UDP，否则 WebRTC 只用 TCP | [webrtc_ip_handling_policy.h](https://raw.githubusercontent.com/chromium/chromium/main/third_party/blink/public/common/peerconnection/webrtc_ip_handling_policy.h) |
+| Firefox 读取用户级策略，但把它放在系统级与受管级之下 | [macOSPoliciesParser.sys.mjs](https://raw.githubusercontent.com/mozilla-firefox/firefox/main/toolkit/components/enterprisepolicies/macOSPoliciesParser.sys.mjs)、[policy-templates](https://raw.githubusercontent.com/mozilla/policy-templates/master/mac/README.md) |
+| Firefox 把网络定位结果缓存在 profile 的 `networkGeolocationCache.json`，默认 30 天 | [NetworkGeolocationCache.sys.mjs](https://raw.githubusercontent.com/mozilla-firefox/firefox/main/dom/system/NetworkGeolocationCache.sys.mjs) |
+| macOS 27 的 `NSMenu` 默认隐藏菜单项的符号图像 | [macOS 27 发行说明](https://developer.apple.com/documentation/macos-release-notes/macos-27-release-notes) |
+| macOS 27.3 beta 2 把“控制其他应用”的授权拆细，按目标应用授予，并有与 Safari / WebKit 应用交互的已知问题 | [macOS 27.3 发行说明](https://developer.apple.com/documentation/macos-release-notes/macos-27_3-release-notes) |
+| GitHub 的 `releases/latest` 不包含预发布 | [REST API 描述](https://raw.githubusercontent.com/github/rest-api-description/main/descriptions/api.github.com/api.github.com.yaml) |
+
+### 本地实测（Chromium 158，Linux，2026-11-28）
+
+用 `ci/beacon.py` 与 `Resources/verify.html`，以不同的 `TZ` 启动浏览器：
+
+| 条件 | 结果 |
+|---|---|
+| `TZ=Asia/Tokyo` | 首个脚本、主线程、四类 Worker（URL、blob、Shared、Service）、跨站 iframe、`document.lastModified` 全部是东京时区 |
+| `TZ=Europe/Kyiv`、`TZ=Asia/Kolkata` | 引擎报告的名称是 `Europe/Kiev`、`Asia/Calcutta`（ICU 的规范名）。所以比较时区必须按别名等价，不能比字符串 |
+| `TZ=GMT+8` | `Intl` 报告 `+08:00`（偏移 −480 分钟），而 `document.lastModified` 给出 +480 分钟：ICU 与 libc 对 POSIX 偏移写法的符号理解相反。这类写法必须拒绝 |
+| 进程 `TZ=Asia/Tokyo`，再用 DevTools 协议把时区覆盖成 `America/Los_Angeles` | 主线程、Worker、iframe 都是洛杉矶；`document.lastModified` 仍是东京。它反映的是进程时区，页面级或引擎级的覆盖都改不到它，所以验证页用它作为“原生通道” |
+
+这些结果来自 Linux 上的 Chromium；macOS 上的各浏览器由实验 S2 重测。
+
+## 5. 待裁决的问题
+
+| 实验 | 问题 | 失败时的退路 |
+|---|---|---|
+| S0 | CI 环路、制品往返、发布路径、构建机选择 | 手动粘贴工作流文件 |
+| S1a | `TZ` 经 LaunchServices 传入后，libc 与 Foundation 是否采用 | 该系统版本只剩范围 C |
+| S1b | `__XPC_TZ` 是否让 WKWebView 的网页进程换时区 | Safari 与 WKWebView 应用只能用范围 C |
+| S2 | 各浏览器的每个通道是否一致 | 该浏览器标“部分生效” |
+| S2b | Electron 应用是否生效 | 标“仅源码推断” |
+| S3 | 哪些目标的环境可读 | 只做记录 |
+| S4 | 会话环境变量是否被继承、显式值是否胜出 | 不提供范围 B |
+| S5 | 优雅退出是否触发授权弹窗 | 只保留“等用户退出后重开” |
+| S6 | 自动修复后窗口是否回来；多实例与自重启的行为 | 该浏览器默认只提示 |
+| S7 | 隐藏启动是否真的不出窗口、不提前联网 | 该浏览器不提供保温 |
+| S8 / S9 | 各策略键是否生效、能否干净撤销 | 隐藏对应的键 |
+| S10 | 改系统时区后哪些应用实时跟随 | 按保守规则提示重启 |
+| S11 | 安装、卸载、登录项、界面截图 | 登录项改手动步骤 |
+| S12 | 各 IP 服务的响应格式 | 默认列表只留能解码的 |
+
+只能在真实的 Mac 上确认的：高于 CI 最高版本的系统上的行为、SIP 开启时的环境可读性、27.3 的“控制其他应用”授权是否涉及优雅退出、“App 管理”权限、注销通知相对于各应用退出的先后。
+
+## 6. 不做的事
+
+root 助手、代码注入、关闭 SIP、修改应用包、伪造 CoreLocation、强制杀进程、自动重启未列入规则的应用、改写浏览器 profile 内的文件、遥测、后台联网检查更新。

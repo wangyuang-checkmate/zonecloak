@@ -1,0 +1,182 @@
+#!/usr/bin/env bash
+# Entry point of every CI job: ci/run.sh <plan|linux|build|test|release>.
+# The workflow file only wires jobs together; what each job does is decided here and in ci/plan.json.
+
+# shellcheck source=ci/lib.sh
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
+cd "$ZC_ROOT" || exit 1
+
+# --- plan -------------------------------------------------------------------------------------
+# Decides the mode of this run and turns ci/plan.json into job matrices.
+#   publish = release  VERSION has no -dev suffix and no release of that version exists yet:
+#                      the run switches to the full mode, and publishes if everything passes.
+#   publish = probe    ci/plan.json asks for the release path to be exercised with a throw-away release.
+#   publish = no       otherwise.
+cmd_plan() {
+  python3 - <<'PY' >>"${GITHUB_OUTPUT:-/dev/stdout}"
+import json, subprocess, sys
+
+plan = json.load(open("ci/plan.json"))
+version = open("VERSION").read().strip()
+mode = plan.get("mode", "smoke")
+publish = "no"
+
+if "-dev" not in version:
+    probe = subprocess.run(["gh", "release", "view", "v" + version, "--json", "tagName"],
+                           capture_output=True, text=True)
+    if probe.returncode == 0:
+        pass  # already released: an ordinary run
+    elif "not found" in (probe.stderr + probe.stdout).lower():
+        mode, publish = "full", "release"
+    else:
+        sys.stderr.write("cannot tell whether v%s is released: %s\n" % (version, probe.stderr.strip()))
+        sys.exit(1)
+if publish == "no" and plan.get("release_probe"):
+    publish = "probe"
+
+builders = plan["builders"]
+if publish == "release":
+    builders = builders[:1]  # a release is built once, by the first builder listed
+
+print("mode=" + mode)
+print("version=" + version)
+print("publish=" + publish)
+print("builders=" + json.dumps(builders, separators=(",", ":")))
+print("systems=" + json.dumps(plan["systems"], separators=(",", ":")))
+sys.stderr.write("plan: mode=%s version=%s publish=%s builders=%d systems=%d\n"
+                 % (mode, version, publish, len(builders), len(plan["systems"])))
+PY
+}
+
+# --- linux ------------------------------------------------------------------------------------
+cmd_linux() {
+  record_host
+  step "swift build" swift build
+  step "swift test" swift test
+  step "python syntax" python3 -m py_compile ci/beacon.py
+  step "beacon tests" python3 ci/tests/test_beacon.py
+  if command -v shellcheck >/dev/null 2>&1; then
+    step "shellcheck" sh -c 'find ci scripts -name "*.sh" -print0 | xargs -0 shellcheck -x'
+  else
+    skip "shellcheck" "not installed on this runner"
+  fi
+  step "plan.json is valid" python3 -c 'import json; json.load(open("ci/plan.json"))'
+}
+
+# --- build ------------------------------------------------------------------------------------
+cmd_build() {
+  record_host
+  if [ -n "${ZC_XCODE:-}" ]; then
+    if [ -d "$ZC_XCODE" ]; then
+      export DEVELOPER_DIR="$ZC_XCODE/Contents/Developer"
+    else
+      step "select Xcode $ZC_XCODE" false
+      ls -d /Applications/Xcode*.app >"$ZC_RESULTS/logs/xcode-installed.txt" 2>&1 || true
+      return 1
+    fi
+  fi
+  step "toolchain" sh -c 'xcodebuild -version && swift --version && xcrun --show-sdk-version' || return 1
+  step "swift build" swift build -c release --arch arm64 || return 1
+  step "package" ci/package.sh "${ZC_BUILDER:-local}" || return 1
+}
+
+# --- test -------------------------------------------------------------------------------------
+cmd_test() {
+  if [ "${ZC_SELFTEST_FAIL:-}" = "true" ]; then
+    # A leg that fails on purpose: it must not cancel its siblings, and its report must still be published.
+    step "deliberate failure" false
+    return 1
+  fi
+  record_host
+  local mode="${ZC_MODE:-smoke}"
+  local found=0 zip id app
+  for zip in dist/in/app-*/ZoneCloak-*.zip; do
+    [ -f "$zip" ] || continue
+    found=1
+    id="$(basename "$(dirname "$zip")")"; id="${id#app-}"
+    app="$PWD/dist/apps/$id/ZoneCloak.app"
+    rm -rf "dist/apps/$id" && mkdir -p "dist/apps/$id"
+    step "unpack $id" ditto -x -k "$zip" "dist/apps/$id" || continue
+    step "signature $id" codesign --verify --deep --strict --verbose=2 "$app" || continue
+    step "executable bit $id" test -x "$app/Contents/MacOS/zonecloak" || continue
+    case "$mode" in
+      spike) ZC_APP="$app" ZC_BUILD_ID="$id" step "spike $id" ci/spike.sh ;;
+      full)  ZC_APP="$app" ZC_BUILD_ID="$id" step "smoke $id" ci/smoke.sh
+             ZC_APP="$app" ZC_BUILD_ID="$id" step "e2e $id" ci/e2e.sh ;;
+      *)     ZC_APP="$app" ZC_BUILD_ID="$id" step "smoke $id" ci/smoke.sh ;;
+    esac
+  done
+  if [ "$found" -eq 0 ]; then
+    step "find built apps" false
+    return 1
+  fi
+  collect_diagnostics
+}
+
+# Unified log excerpt and crash reports of our own processes, for a developer who cannot see the machine.
+collect_diagnostics() {
+  if command -v log >/dev/null 2>&1; then
+    log show --last 25m --style compact \
+      --predicate 'process == "zonecloak" OR process == "zcprobe" OR subsystem == "app.zonecloak"' \
+      >"$ZC_RESULTS/logs/unified-log.txt" 2>&1 || true
+  fi
+  local report
+  for report in "$HOME"/Library/Logs/DiagnosticReports/zonecloak*.ips "$HOME"/Library/Logs/DiagnosticReports/zcprobe*.ips; do
+    [ -f "$report" ] && cp "$report" "$ZC_RESULTS/logs/" 2>/dev/null
+  done
+  return 0
+}
+
+# --- release ----------------------------------------------------------------------------------
+# Collects the release assets from the first builder's artifact into dist/release.
+cmd_release_prepare() {
+  local first
+  first="$(python3 -c 'import json; print(json.load(open("ci/plan.json"))["builders"][0]["id"])')"
+  rm -rf dist/release && mkdir -p dist/release
+  step "collect assets" sh -c "cp dist/in/app-$first/* dist/release/ && ls -la dist/release" || return 1
+  step "checksums" sh -c 'cd dist/release && shasum -a 256 -- * >SHA256SUMS && cat SHA256SUMS' || return 1
+}
+
+cmd_release() {
+  local version publish tag
+  version="$(tr -d '[:space:]' <VERSION)"
+  publish="${ZC_PUBLISH:-no}"
+  case "$publish" in
+    probe)
+      # Exercise the whole release path with a throw-away prerelease, then remove it, tag included.
+      tag="ci-probe-${GITHUB_RUN_ID:-0}"
+      step "create probe release" gh release create "$tag" --prerelease --target "$GITHUB_SHA" \
+        --title "CI probe $tag" \
+        --notes "Temporary release created by CI to test the release path. It is deleted right away." \
+        dist/release/* || { verdict S0-release FAIL "could not create a release"; return 1; }
+      if step "anonymous download" ci/check-download.sh "$tag"; then
+        verdict S0-release PASS "release created, asset downloaded anonymously with matching checksum"
+      else
+        verdict S0-release FAIL "release created but the anonymous download did not match"
+      fi
+      step "delete probe release" gh release delete "$tag" --cleanup-tag --yes
+      ;;
+    release)
+      local flags=()
+      case "$version" in 0.*) flags+=(--prerelease) ;; esac
+      step "create release v$version" gh release create "v$version" ${flags[@]+"${flags[@]}"} --target "$GITHUB_SHA" \
+        --title "ZoneCloak $version" --notes-file dist/release-notes.md dist/release/* || return 1
+      ;;
+    *)
+      skip "release" "publish=$publish"
+      ;;
+  esac
+}
+
+case "${1:-}" in
+  plan) cmd_plan ;;
+  linux) cmd_linux ;;
+  build) cmd_build ;;
+  test) cmd_test ;;
+  release-prepare) cmd_release_prepare ;;
+  release) cmd_release ;;
+  *) echo "usage: ci/run.sh <plan|linux|build|test|release-prepare|release>" >&2; exit 2 ;;
+esac
+status=$?
+[ "$ZC_FAILED" -ne 0 ] && status=1
+exit "$status"

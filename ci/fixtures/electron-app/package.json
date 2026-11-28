@@ -1,0 +1,10 @@
+{
+  "name": "zc-electron-fixture",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Smallest Electron app that reports the time zone seen by its main and renderer processes (experiment S2b).",
+  "main": "main.js",
+  "devDependencies": {
+    "electron": "latest"
+  }
+}
