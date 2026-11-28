@@ -248,7 +248,18 @@ stop_beacon() {
 restore_zone=""
 # shellcheck disable=SC2317,SC2329  # called from the EXIT trap below
 restore_system_zone() {
-  [ -n "$restore_zone" ] && sudo -n /usr/sbin/systemsetup -settimezone "$restore_zone" >/dev/null 2>&1
+  [ -n "$restore_zone" ] || return 0
+  local name
+  # The runners start in "UTC", a name systemsetup may not take back; GMT is the same zone for every purpose here.
+  for name in "$restore_zone" GMT UTC; do
+    # shellcheck disable=SC2024  # the log file is meant to be written by the unprivileged shell
+    sudo -n /usr/sbin/systemsetup -settimezone "$name" >>"$data/zone-restore.txt" 2>&1
+    sleep 1
+    case "$(readlink /etc/localtime)" in
+      */"$restore_zone"|*/GMT|*/UTC) break ;;
+    esac
+  done
+  printf 'wanted %s, now %s\n' "$restore_zone" "$(readlink /etc/localtime)" >>"$data/zone-restore.txt"
   restore_zone=""
 }
 trap 'stop_beacon; restore_system_zone; /bin/launchctl unsetenv TZ 2>/dev/null; /bin/launchctl unsetenv __XPC_TZ 2>/dev/null' EXIT
@@ -637,7 +648,10 @@ s2b() {
   start_beacon || { verdict S2b INCONCLUSIVE "the beacon server did not start"; return 0; }
   local dir="$ZC_RESULTS/electron"
   rm -rf "$dir" && cp -R ci/fixtures/electron-app "$dir"
-  if ! ( cd "$dir" && npm install --no-audit --no-fund --loglevel=error ) >"$ZC_RESULTS/logs/electron-install.txt" 2>&1; then
+  # Since the package stopped downloading its binary from an install script, the download is a
+  # separate step: its own "install-electron" command.
+  if ! ( cd "$dir" && node --version && npm --version && npm install --no-audit --no-fund --loglevel=error \
+         && node node_modules/electron/install.js ) >"$ZC_RESULTS/logs/electron-install.txt" 2>&1; then
     rm -rf "$dir"
     verdict S2b INCONCLUSIVE "Electron could not be installed on this runner" logs/electron-install.txt
     return 0
@@ -853,6 +867,134 @@ PY
   fi
 }
 
+# --- S2c: does a zone given at launch look the same as that zone set on the system? ----------------
+# Some zones have two names (Europe/Kyiv and Europe/Kiev). A page sees a name, so which one is
+# passed matters: the aim is the name a browser shows for somebody whose Mac really is in that zone.
+# For each pair: what each browser reports with either name in TZ, and what it reports natively
+# when the system zone itself is set to that zone.
+s2c() {
+  start_beacon || { verdict S2c INCONCLUSIVE "the beacon server did not start"; return 0; }
+  local original home="America/New_York" pair new old system browser name tag label
+  original="$(system_zone_name)"
+  restore_zone="$original"
+  # shellcheck disable=SC2024  # the list is meant to be written by the unprivileged shell
+  sudo -n /usr/sbin/systemsetup -listtimezones >"$data/s2c-system-list.txt" 2>&1 || true
+  grep -c . "$data/s2c-system-list.txt" >"$data/s2c-system-list-count.txt" 2>/dev/null || true
+  # Which of the two names of each pair exists in the system's own zone directory, and as what.
+  ls -la /var/db/timezone/zoneinfo/Europe/Kyiv /var/db/timezone/zoneinfo/Europe/Kiev \
+    /var/db/timezone/zoneinfo/Asia/Kolkata /var/db/timezone/zoneinfo/Asia/Calcutta \
+    /var/db/timezone/zoneinfo/Asia/Ho_Chi_Minh /var/db/timezone/zoneinfo/Asia/Saigon >"$data/s2c-zoneinfo-entries.txt" 2>&1 || true
+  probe "s2c-foundation-names" -- zones --name Europe/Kyiv --name Europe/Kiev --name Asia/Kolkata --name Asia/Calcutta \
+    --name Asia/Ho_Chi_Minh --name Asia/Saigon --name America/Nuuk --name America/Godthab || true
+
+  : >"$data/s2c-system-names.txt"
+  for pair in "Europe/Kyiv Europe/Kiev" "Asia/Kolkata Asia/Calcutta"; do
+    new="${pair%% *}"; old="${pair##* }"
+    if out_of_time; then echo "out of time before $pair" >&2; break; fi
+    # Spoofed: the system stays in the home zone, the browser gets one of the two names.
+    set_system_zone "$home" "s2c-home" || true
+    for browser in chrome firefox safari; do
+      [ -d "$(browser_path "$browser")" ] || continue
+      for name in "$new" "$old"; do
+        tag="$(printf '%s' "$name" | tr -c 'A-Za-z0-9' '-')"
+        label="s2c-$browser-tz-$tag"
+        if launch_browser "$browser" "$label" "$name" "$(page_url "$label")"; then
+          wait_result "$label" 45 || echo "no result: $label" >&2
+        fi
+        quit_browser "$browser" "$label"
+      done
+    done
+    # Native: the system itself is put into that zone, under whichever name it accepts.
+    system=""
+    if set_system_zone "$new" "s2c-native-new"; then system="$new"
+    elif set_system_zone "$old" "s2c-native-old"; then system="$old"
+    fi
+    printf '%s %s -> %s (link: %s)\n' "$new" "$old" "${system:-none}" "$(readlink /etc/localtime)" >>"$data/s2c-system-names.txt"
+    if [ -n "$system" ]; then
+      tag="$(printf '%s' "$new" | tr -c 'A-Za-z0-9' '-')"
+      for browser in chrome firefox safari; do
+        [ -d "$(browser_path "$browser")" ] || continue
+        label="s2c-$browser-native-$tag"
+        if launch_browser "$browser" "$label" "" "$(page_url "$label")"; then
+          wait_result "$label" 45 || echo "no result: $label" >&2
+        fi
+        quit_browser "$browser" "$label"
+      done
+    fi
+  done
+  rm -rf "$ZC_RESULTS/profiles"
+  restore_system_zone
+
+  python3 - "$data" <<'PY' >"$data/s2c-summary.json"
+import json, os, sys
+folder = sys.argv[1]
+results = {}
+try:
+    for line in open(os.path.join(folder, "beacon-log.jsonl"), encoding="utf-8"):
+        entry = json.loads(line)
+        if entry.get("kind") == "result" and str(entry.get("run", "")).startswith("s2c-"):
+            results[entry["run"]] = entry["result"]
+except OSError:
+    pass
+accepted = {}
+try:
+    for line in open(os.path.join(folder, "s2c-system-names.txt"), encoding="utf-8"):
+        parts = line.split()
+        if len(parts) >= 4:
+            accepted[parts[0]] = None if parts[3] == "none" else parts[3]
+except OSError:
+    pass
+try:
+    foundation = json.load(open(os.path.join(folder, "s2c-foundation-names.json"))).get("zones")
+except (OSError, ValueError):
+    foundation = None
+try:
+    listed = set(open(os.path.join(folder, "s2c-system-list.txt"), encoding="utf-8").read().split())
+except OSError:
+    listed = set()
+
+tag = lambda name: "".join(c if c.isalnum() else "-" for c in name)
+def seen(label):
+    r = results.get(label)
+    if r is None:
+        return None
+    return {"main": (r.get("main") or {}).get("zone"), "worker": ((r.get("workers") or {}).get("dedicated") or {}).get("zone"),
+            "offsetMinutes": (r.get("main") or {}).get("offsetMinutes"),
+            "nativeOffsetMinutes": (r.get("native") or {}).get("lastModifiedOffsetMinutes")}
+
+pairs = {}
+parity_all, measured = True, False
+for new, old in [("Europe/Kyiv", "Europe/Kiev"), ("Asia/Kolkata", "Asia/Calcutta")]:
+    system = accepted.get(new)
+    rows = {}
+    for browser in ["chrome", "firefox", "safari"]:
+        with_new = seen("s2c-%s-tz-%s" % (browser, tag(new)))
+        with_old = seen("s2c-%s-tz-%s" % (browser, tag(old)))
+        native = seen("s2c-%s-native-%s" % (browser, tag(new)))
+        row = {"tzNew": with_new, "tzOld": with_old, "native": native}
+        if native and system:
+            same_as_system_name = with_new if system == new else with_old
+            row["nameWithSystemsOwnName"] = (same_as_system_name or {}).get("main")
+            row["parityWithSystemsOwnName"] = bool(same_as_system_name and same_as_system_name["main"] == native["main"]
+                                                   and same_as_system_name["worker"] == native["worker"])
+            row["parityWithNewName"] = bool(with_new and with_new["main"] == native["main"])
+            row["parityWithOldName"] = bool(with_old and with_old["main"] == native["main"])
+            measured = True
+            parity_all = parity_all and row["parityWithSystemsOwnName"]
+        rows[browser] = row
+    pairs[new] = {"old": old, "systemAccepted": system, "listedNew": new in listed, "listedOld": old in listed, "browsers": rows}
+json.dump({"pairs": pairs, "foundation": foundation, "systemListCount": len(listed), "measured": measured,
+           "pass": measured and parity_all}, sys.stdout, indent=1, sort_keys=True)
+PY
+  if ! flag "$data/s2c-summary.json" measured; then
+    verdict S2c INCONCLUSIVE "no native comparison could be made (see data)" data/s2c-summary.json data/s2c-system-names.txt
+  elif flag "$data/s2c-summary.json" pass; then
+    verdict S2c PASS "with the system's own name in TZ, every browser reports the same zone name as natively in that zone" data/s2c-summary.json
+  else
+    verdict S2c FAIL "a browser reports a different zone name when the zone comes from TZ than natively (see data)" data/s2c-summary.json
+  fi
+}
+
 # --- S12: what the IP echo and IP geolocation services answer ---------------------------------------
 # Record only: status, content type and body of each candidate endpoint as seen from the runner,
 # which address families each host has, and which fields carry the zone and the network number.
@@ -1016,6 +1158,7 @@ for experiment in $experiments; do
     S1b) s1b ;;
     S2) s2 ;;
     S2b) s2b ;;
+    S2c) s2c ;;
     S3) s3 ;;
     S4) s4 ;;
     S5) s5 ;;

@@ -108,25 +108,29 @@ actual(p)   = 环境可读 ? (其中的 TZ ?? systemZone) : (台账里的显式 
 | S1b XPC | 同上三个系统 | **通过**，并且把两个变量分开了：只给 `TZ` 时，应用自己是东京时区，但 WKWebView 里的网页仍是 UTC；只给 `__XPC_TZ` 时，应用自己是 UTC，网页是东京时区。两个都给，两处都是东京时区。所以两个变量缺一不可 |
 | S1b 附带 | 同上三个系统 | `TZFILE` 与 `TZ` 同时存在时，系统自带的 Foundation 仍然采用 `TZ`（与开源版 CoreFoundation 的查找顺序不同） |
 | S1b 沙盒 | 同上三个系统 | 沙盒化的应用（带 `com.apple.security.network.client` 权利）里，WKWebView 的网页同样是东京时区 |
-| S2 Safari | 同上三个系统 | **通过**。带环境冷启动后，首个脚本、主线程、三类 Worker、跨源 iframe 和 `document.lastModified` 在三个时区（Asia/Tokyo、Europe/Kyiv、America/New_York）下全部对应目标时区；不带环境时全部是 UTC。Chrome、Edge、Firefox 这一轮没有跑成：runner 上它们带着隔离属性，首次启动停在 Gatekeeper 的“来自互联网的应用”对话框，下一轮先去掉隔离属性再测 |
+| S2 浏览器 | 同上三个系统 | **通过**（Chrome 158、Edge 158、Firefox 160、Safari 27）。带环境冷启动后，首个脚本、主线程、四类 Worker（URL、blob、Shared、Service）、跨源 iframe 和 `document.lastModified` 在三个时区（Asia/Tokyo、Europe/Kyiv、America/New_York）下全部对应目标时区；不带环境时全部是 UTC。四个浏览器的环境都可读回（SIP 关闭），父进程都是 launchd。对 `TZ=Europe/Kyiv`，Chrome 与 Edge 报告的名字是 `Europe/Kiev`，Firefox 与 Safari 报告 `Europe/Kyiv`。runner 上这三个第三方浏览器带隔离属性，实验前先去掉，否则首次启动停在 Gatekeeper 的对话框 |
 | S3 读回 | 同上三个系统 | SIP 关闭时，探针、访达、Dock 的环境都可读。SIP 开启时的情况只能在真实的 Mac 上记录 |
 | S4 会话环境 | 同上三个系统 | **通过**（runner 的 job 在图形会话里，`launchctl managername` 为 Aqua）。由经 LaunchServices 启动的进程执行 `launchctl setenv TZ` 与 `__XPC_TZ` 之后，不带环境启动的应用（`open`、NSWorkspace、沙盒化的应用）读到会话里的时区，WKWebView 的网页也是；启动时显式给出的另一个时区胜出；`unsetenv` 之后新启动的应用回到原状。所以范围 B 可以构建，仍需每台 Mac 自己的金丝雀放行 |
-| S5 退出 | 同上三个系统 | **通过**。`terminate()` 被接受，探针与 Safari 随即退出；拒绝退出的夹具被如实报告为“已接受但未退出”，没有任何升级动作。runner 上 TCC 已预授权，是否出现授权提示只能在真实的 Mac 上确认 |
+| S5 退出 | 同上三个系统 | **通过**。`terminate()` 被接受；四个浏览器每个 4 次退出，全部在 3 s 内完成（最慢的是 Firefox，2.7 s）；这段时间的 TCC 日志里没有与本工具有关的记录。拒绝退出的夹具被如实报告为“已接受但未退出”，没有任何升级动作。runner 上 TCC 已预授权，是否出现授权提示只能在真实的 Mac 上确认 |
+| S10 系统时区 | 同上三个系统 | **通过**。系统时区从 America/New_York 改到 Asia/Tokyo 之后：用 `TZ` 钉在原时区的进程（改之前启动的和改之后启动的）仍是原时区，libc、Foundation 和 WKWebView 都是。不带 `TZ` 的进程实时跟随：改之前启动、一直在运行的探针，Foundation 与 libc 都变成了东京时区；Chrome、Firefox、Safari 里改之前就打开的页面再次上报时已是东京时区，新建的 Worker 和新开的标签页也是 |
+| S12 IP 服务 | 同上三个系统 | **通过**。回显：`checkip.amazonaws.com`（纯文本）、`www.cloudflare.com/cdn-cgi/trace` 与 `1.1.1.1/cdn-cgi/trace`（`ip=` 行）、`whatismyip.akamai.com`、`api.ipify.org`（纯文本，`?format=json` 时是 `{"ip": …}`）、`ipv4.icanhazip.com` 都能解码。定位：`get.geojs.io`（`timezone`、整数 `asn`）、`ipinfo.io`（`timezone`、`org` 以 `AS<编号>` 开头）、`ipwho.is`（`timezone.id`、`connection.asn`）给出单一时区与 ASN；`free.freeipapi.com` 的 `timeZones` 是整个国家的时区列表，不能单独用来定时区；`reallyfreegeoip.org` 对脚本返回 403 的人机验证页；`ipapi.co` 返回 429。runner 没有 IPv6，IPv6 回显没有测到 |
 
 附带发现：一个带隔离属性、从未打开过的应用，经 NSWorkspace 启动时照样弹出 Gatekeeper 的首次打开对话框（即使 `promptsUserIfNeeded = false`），在用户回答之前完成回调不会到来。所以引擎不能无限期等待一次启动的回调。
+
+由 S10 得出的规则：范围 C 下，原生应用和 Chrome、Firefox、Safari 在系统时区变化后不需要重启；Edge 与 Chrome 同属 Chromium，按同类处理（未单独测）；其余应用没有证据，仍提示重启。
+
+由 S12 得出的默认端点：时区取 `geojs`、`ipinfo`、`ipwho.is` 中任意两家一致的结果，`freeipapi` 只用来核对“该时区在它给的列表里”，另外两家不进默认列表。
 
 ## 6. 待裁决的问题
 
 | 实验 | 问题 | 失败时的退路 |
 |---|---|---|
-| S2 | Chrome、Edge、Firefox 的每个通道是否一致（Safari 已通过） | 该浏览器标“部分生效” |
-| S2b | Electron 应用是否生效 | 标“仅源码推断” |
+| S2b | Electron 应用是否生效（上一轮没装上：Electron 45 的 npm 包要显式运行 `install-electron` 才下载二进制） | 标“仅源码推断” |
+| S2c | 有两个名字的时区（Europe/Kyiv 与 Europe/Kiev）：把哪个名字放进 `TZ`，浏览器报告的名字才与系统真在该时区时一致 | 按浏览器记录差异，选差异最小的名字 |
 | S6 | 自动修复后窗口是否回来；多实例与自重启的行为 | 该浏览器默认只提示 |
 | S7 | 隐藏启动是否真的不出窗口、不提前联网 | 该浏览器不提供保温 |
 | S8 / S9 | 各策略键是否生效、能否干净撤销 | 隐藏对应的键 |
-| S10 | 改系统时区后哪些应用实时跟随 | 按保守规则提示重启 |
 | S11 | 安装、卸载、登录项、界面截图 | 登录项改手动步骤 |
-| S12 | 各 IP 服务的响应格式 | 默认列表只留能解码的 |
 
 只能在真实的 Mac 上确认的：高于 CI 最高版本的系统上的行为、SIP 开启时的环境可读性、27.3 的“控制其他应用”授权是否涉及优雅退出、“App 管理”权限、注销通知相对于各应用退出的先后。
 

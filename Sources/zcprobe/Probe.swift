@@ -153,6 +153,7 @@ final class ProbeDelegate: NSObject, NSApplicationDelegate {
         case "procenv": procenv()
         case "list": list()
         case "session-env": sessionEnvironment()
+        case "zones": zones()
         case "stay": stay(seconds: seconds)
         default:
             FileHandle.standardError.write(Data("zcprobe: unknown command '\(command)'\n".utf8))
@@ -312,6 +313,17 @@ final class ProbeDelegate: NSObject, NSApplicationDelegate {
             return entry
         }
         finish(["bundleIdentifier": bundleIdentifier, "instances": instances])
+    }
+
+    /// Which of the given zone names this system knows, and what Foundation calls them.
+    private func zones() {
+        let known = Set(TimeZone.knownTimeZoneIdentifiers)
+        var out: [String: Any] = [:]
+        for name in values("--name") {
+            let zone = TimeZone(identifier: name)
+            out[name] = ["known": known.contains(name), "resolves": zone != nil, "identifier": zone?.identifier ?? NSNull()]
+        }
+        finish(["zones": out, "knownCount": known.count, "system": TimeZone.current.identifier])
     }
 
     /// `launchctl setenv / unsetenv / getenv`, issued by a process that LaunchServices started.
