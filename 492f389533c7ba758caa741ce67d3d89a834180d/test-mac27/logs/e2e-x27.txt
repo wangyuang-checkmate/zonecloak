@@ -1,0 +1,38 @@
+[23:23:09] step: e2e: fixture (x27)
+[23:23:10] step: e2e: tool launch (x27)
+[23:23:21] step: e2e: zone change (x27)
+[23:23:32] step: e2e: cold start, auto (x27)
+[23:23:49] step: e2e: cold start, ask (x27)
+[23:24:05] step: e2e: second instance (x27)
+[23:24:11] step: e2e: target refuses to quit (x27)
+[23:24:33] step: e2e: target comes back by itself (x27)
+[23:25:01] step: e2e: tool dies mid-restart (x27)
+[23:25:08] step: e2e: unreadable environments (x27)
+[23:25:42] step: e2e: restore (x27)
+[23:25:49] step: e2e: browser chrome (x27)
+[23:26:45] verdict: S6-chrome = PASS (tool launch, restart after a zone change, repair of a cold start and a second instance behave as designed)
+[23:26:47] step: e2e: browser edge (x27)
+[23:28:06] step FAILED (1): e2e: browser edge (x27)
+zone set to Asia/Tokyo
+rule: Microsoft Edge → follow (ask)
+started Microsoft Edge (Asia/Tokyo)
+s6-edge-open: Asia/Tokyo
+state: active
+zone set to America/New_York
+1 app(s) need a restart: zonecloak relaunch --all
+state: needsRelaunch
+restarted Microsoft Edge (America/New_York)
+state: active
+s6-edge-open: America/New_York
+fact: edge pageBackAfterRestart = yes
+handed to Microsoft Edge (America/New_York)
+s6-edge-after: America/New_York
+state: notRunning
+rule: Microsoft Edge → follow (auto)
+state is needsRelaunch, expected active
+main=UTC worker=UTC native-offset=0
+[23:28:06] verdict: S6-edge = FAIL (see logs/e2e-browser-edge-x27.txt)
+[23:28:12] step: e2e: browser firefox (x27)
+[23:30:09] verdict: S6-firefox = PASS (tool launch, restart after a zone change, repair of a cold start and a second instance behave as designed)
+[23:30:11] step: e2e: browser safari (x27)
+[23:31:44] verdict: S6-safari = PASS (tool launch, restart after a zone change, repair of a cold start and a second instance behave as designed)

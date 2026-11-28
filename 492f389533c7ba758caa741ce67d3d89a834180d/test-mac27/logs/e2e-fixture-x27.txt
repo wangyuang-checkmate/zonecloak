@@ -1,0 +1,2 @@
+/Users/runner/work/_temp/zc-e2e-x27/ZCFixture.app: replacing existing signature
+pids=['51887'], report: pid=51887 zone=GMT TZ=None

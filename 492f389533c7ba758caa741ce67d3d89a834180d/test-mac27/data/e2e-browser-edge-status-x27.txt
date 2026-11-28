@@ -1,0 +1,5 @@
+On    America/New_York UTC-5 · manual
+⚠ an app is running in the wrong zone
+⚠ not protected after login
+Microsoft Edge    needs restart    [Restart]
+1 app(s) need a restart: zonecloak relaunch --all

@@ -1,0 +1,24 @@
+zone set to Asia/Tokyo
+rule: Safari → follow (ask)
+started Safari (Asia/Tokyo)
+s6-safari-open: Asia/Tokyo
+state: active
+zone set to America/New_York
+1 app(s) need a restart: zonecloak relaunch --all
+state: needsRelaunch
+restarted Safari (America/New_York)
+Its windows do not come back by themselves (with default settings); its History menu can restore the last session.
+state: active
+s6-safari-open: no result with America/New_York within 20 s; results so far: [('Asia/Tokyo', 'Asia/Tokyo')]
+fact: safari pageBackAfterRestart = no
+handed to Safari (America/New_York)
+s6-safari-after: America/New_York
+state: notRunning
+rule: Safari → follow (auto)
+state: active
+fact: safari repairSeconds = 9
+s6-safari-cold: no result with America/New_York within 20 s; results so far: []
+fact: safari linkSurvivedRepair = no
+handed to Safari (America/New_York)
+s6-safari-cold-after: America/New_York
+process 69177 stayed for 12 s
