@@ -1,0 +1,33 @@
+{
+  "arguments" : [
+    "stay",
+    "--seconds",
+    "150",
+    "--report-every",
+    "2",
+    "--out",
+    "\/Users\/runner\/work\/_temp\/zc-results\/data\/s10-plain.json"
+  ],
+  "bundleIdentifier" : "app.zonecloak.ZCProbe",
+  "environment" : {
+    "__XPC_TZ" : null,
+    "TZ" : null,
+    "TZFILE" : null
+  },
+  "environmentCount" : 120,
+  "foundation" : {
+    "autoupdatingZone" : "America\/New_York",
+    "offsetSeconds" : -18000,
+    "zone" : "America\/New_York"
+  },
+  "libc" : {
+    "abbreviation" : "EST",
+    "gmtoffSeconds" : -18000
+  },
+  "os" : "Version 27.0.1 (Build 26A434)",
+  "parentPid" : 1,
+  "pid" : 10145,
+  "sandboxed" : false,
+  "startTime" : 1795859241.692457,
+  "staying" : true
+}

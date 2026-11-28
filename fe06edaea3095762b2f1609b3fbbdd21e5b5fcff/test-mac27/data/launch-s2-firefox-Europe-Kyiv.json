@@ -1,0 +1,26 @@
+{
+  "__XPC_TZ" : "Europe\/Kyiv",
+  "active" : true,
+  "argv" : [
+    "\/Applications\/Firefox.app\/Contents\/MacOS\/firefox",
+    "-profile",
+    "\/Users\/runner\/work\/_temp\/zc-results\/profiles\/s2-firefox-Europe-Kyiv",
+    "-no-remote"
+  ],
+  "bundleIdentifier" : "org.mozilla.firefox",
+  "environment" : "readable",
+  "hasTZFILE" : false,
+  "hidden" : false,
+  "newInstanceRequested" : true,
+  "ok" : true,
+  "parentPid" : 1,
+  "pid" : 8197,
+  "pidsBefore" : [
+
+  ],
+  "requestedAt" : 1795859185.914712,
+  "returnedAfterSeconds" : 0.55511617660522461,
+  "startTime" : 1795859185.922199,
+  "TZ" : "Europe\/Kyiv",
+  "wasAlreadyRunning" : false
+}

@@ -1,0 +1,26 @@
+{
+  "__XPC_TZ" : "America\/New_York",
+  "active" : true,
+  "argv" : [
+    "\/Applications\/Firefox.app\/Contents\/MacOS\/firefox",
+    "-profile",
+    "\/Users\/runner\/work\/_temp\/zc-results\/profiles\/s2-firefox-America-New-York",
+    "-no-remote"
+  ],
+  "bundleIdentifier" : "org.mozilla.firefox",
+  "environment" : "readable",
+  "hasTZFILE" : false,
+  "hidden" : false,
+  "newInstanceRequested" : true,
+  "ok" : true,
+  "parentPid" : 1,
+  "pid" : 8531,
+  "pidsBefore" : [
+
+  ],
+  "requestedAt" : 1795859196.732326,
+  "returnedAfterSeconds" : 0.49753594398498535,
+  "startTime" : 1795859196.7398081,
+  "TZ" : "America\/New_York",
+  "wasAlreadyRunning" : false
+}
