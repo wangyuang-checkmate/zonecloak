@@ -130,7 +130,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 guard let self = self else { return }
                 self.statusMenu.busy = false
                 var full = report
-                full.owned = self.service.manifest.entries.map(\.target.displayName).sorted()
+                full.owned = self.service.ownedNames()
                 self.statusMenu.show(text: full.render(self.service.language))
             }
         }

@@ -31,7 +31,7 @@ final class DoctorRunner {
     }
 
     static func unavailableReport() -> DoctorReport {
-        DoctorReport(toolVersion: "", osVersion: SystemFacts.osVersionText(), osBuild: SystemFacts.osBuild(),
+        DoctorReport(toolVersion: CommandLineTool.version, osVersion: SystemFacts.osVersionText(), osBuild: SystemFacts.osBuild(),
                      architecture: SystemFacts.architecture(), sip: .unknown, aboveTested: false,
                      checks: [DoctorCheck(.launchZone, .inconclusive, facts: ["self-check=unavailable"])])
     }
@@ -75,10 +75,15 @@ final class DoctorRunner {
             completion(report)
             return
         }
-        guard FileManager.default.fileExists(atPath: probeURL.path),
-              let target = DoctorEvaluator.pickTestZone(real: real, offsetSeconds: offset),
-              let targetOffset = offset(target) else {
+        guard FileManager.default.fileExists(atPath: probeURL.path) else {
             report.checks.append(DoctorCheck(.launchZone, .inconclusive, facts: ["canary=missing"]))
+            completion(report)
+            return
+        }
+        // A zone that cannot be mistaken for the real one; without one nothing can be concluded.
+        guard let target = DoctorEvaluator.pickTestZone(real: real, offsetSeconds: offset),
+              let targetOffset = offset(target) else {
+            report.checks.append(DoctorCheck(.launchZone, .inconclusive, facts: ["test-zone=none"]))
             completion(report)
             return
         }
@@ -97,7 +102,8 @@ final class DoctorRunner {
         // 1. Without a zone, 2. with one: what does the canary read?
         canaryReport(environment: [:], web: true) { control in
             self.canaryReport(environment: zoned, web: true) { withZone in
-                report.checks.append(DoctorEvaluator.launchZone(withZone, target: target, targetOffset: targetOffset, real: real))
+                report.checks.append(DoctorEvaluator.launchZone(withZone, control: control, target: target,
+                                                                targetOffset: targetOffset, real: real))
                 report.checks.append(DoctorEvaluator.launchControl(control, target: target, real: real))
                 report.checks.append(DoctorEvaluator.webZone(withZone, control: control, target: target,
                                                              targetOffset: targetOffset, real: real))
