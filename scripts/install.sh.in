@@ -1,0 +1,650 @@
+#!/bin/bash
+# ZoneCloak @VERSION@ installer.
+#
+#   curl -fsSL https://github.com/@REPO@/releases/download/v@VERSION@/install.sh | bash
+#   bash install.sh [--dry-run]
+#
+# Installs exactly one build: the zip named below, recognised by its SHA-256. A ZoneCloak.app
+# that is already installed (in /Applications, else in ~/Applications) is replaced where it is.
+# Otherwise the app goes to /Applications, or to ~/Applications when /Applications is not
+# writable. PATH and shell profiles are not touched. It is run by the person who will use the
+# app, without sudo.
+#
+# Nothing installed is touched before the download has passed every check: checksum, code
+# signature, bundle identifier, and that the new binary runs on this Mac. An update then asks
+# the running version to quit with "quit --handover", swaps the two bundles with renames, and
+# deletes the old bundle only after the new version has answered "status". If a step fails, the
+# old bundle is put back and, if it was running before, started again. No process is ever killed.
+#
+# Options:      --dry-run        print what would be done and change nothing
+# Environment:  ZC_INSTALL_DIR   install into this directory instead (CI)
+#               ZC_INSTALL_ZIP   use this local copy of the zip instead of downloading it (CI,
+#                                offline); it has to match the checksum all the same
+#               ZC_HOME          the app's state directory; handed on to the app when it is started
+# Exit status:  0 installed
+#               1 not installed: nothing was changed, or the old version was put back (should
+#                 that fail as well, the message says where each copy is)
+#               2 usage
+#               3 installed, but something needs attention (the message says what)
+#               129, 130, 143 interrupted by a signal, after putting things back
+#
+# Test hook: when ZC_TEST_ROOT names a directory that holds the file ".zonecloak-test-root",
+# /Applications and /usr/libexec/PlistBuddy are looked for under that directory and its bin/ is
+# searched for commands first (ci/tests/test_scripts.py builds such a directory). The script
+# says so on standard error. A ZC_TEST_ROOT without that file stops the script, so the variable
+# alone can neither redirect anything nor let a broken test run against the real system.
+#
+# Written for the bash 3.2 that macOS ships as /bin/bash. The whole script is the body of
+# main(), which the last line calls: a download that was cut short defines and runs nothing.
+
+main() {
+  # Filled in by ci/package.sh: an installer belongs to exactly one build.
+  version='@VERSION@'
+  zip_name='@ZIP_NAME@'
+  zip_sha256='@ZIP_SHA256@'
+  repo='@REPO@'
+  bundle_id='app.zonecloak.ZoneCloak'
+  app_name='ZoneCloak.app'
+
+  if [ -z "${BASH_VERSION:-}" ]; then
+    echo "请用 bash 运行 / Run this with bash." >&2
+    exit 1
+  fi
+  set -u
+  set -o pipefail
+  umask 022
+
+  # What the exit handler looks at. Plain globals: the handler also runs after main has returned.
+  tmp=''              # the temporary directory, removed on every exit
+  staged=''           # the new bundle next to the destination, before the swap
+  parked=''           # where the old bundle waits during the swap
+  dest=''             # <directory>/ZoneCloak.app
+  phase=prepare       # prepare -> swap -> complete (update); prepare -> placed -> complete (first install)
+  old_was_running=0   # a version put back after a failed update is started again only if it was running
+  advice_zh=''        # what the person can do about a failure, said after things were put back
+  advice_en=''
+  cause_zh=''         # and, before that, why it failed, where the tool's own words do not say it
+  cause_en=''
+  state_override=''
+  move_error=''
+  open_error=''
+  status_output=''
+
+  # --- messages: Chinese first, then English; colour only when both streams are a terminal ------
+  bold=''; red=''; plain=''
+  if [ -t 1 ] && [ -t 2 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-dumb}" != dumb ]; then
+    bold=$'\033[1m'; red=$'\033[31m'; plain=$'\033[0m'
+  fi
+  tell() { printf '%s\n' "$@"; }     # not called "say": a Mac has a program of that name
+  warn() { printf '%s\n' "$@" >&2; }
+  step() { printf '%s==>%s %s\n' "$bold" "$plain" "$1"; }
+  # indented TEXT...  What a tool printed, shown as it is, on standard error.
+  indented() {
+    while [ "$#" -gt 0 ]; do
+      if [ -n "$1" ]; then
+        printf '%s\n' "$1" | while IFS= read -r line; do printf '    %s\n' "$line" >&2; done
+      fi
+      shift
+    done
+  }
+  # fail CHINESE ENGLISH [DETAIL...]
+  fail() {
+    printf '%s错误：%s%s\n' "$red" "$plain" "$1" >&2
+    printf '%sError:%s %s\n' "$red" "$plain" "$2" >&2
+    shift 2
+    if [ "$#" -gt 0 ]; then indented "$@"; fi
+    exit 1
+  }
+  usage() {
+    tell "用法 / Usage: bash install.sh [--dry-run]" \
+        "  --dry-run   只列出将要做的事，不做任何改动 / print what would be done and change nothing"
+  }
+
+  # --- helpers -----------------------------------------------------------------------------------
+  # A dangling symbolic link is in the way just as much as a file is.
+  exists() { [ -e "$1" ] || [ -L "$1" ]; }
+
+  # remove_tree PATH  Removes a directory this script made. Anything that is not an absolute
+  # path below some directory is refused, so an empty or mangled variable never reaches rm.
+  # Returns 1 if the path is still there afterwards.
+  remove_tree() {
+    case "$1" in
+      /?*/?*) ;;
+      *) return 0 ;;
+    esac
+    exists "$1" || return 0
+    rm -rf -- "$1" 2>/dev/null
+    ! exists "$1"
+  }
+
+  # remove_copy PATH  The same for a parked or staged copy of the bundle, and for nothing that
+  # is not named like one.
+  remove_copy() {
+    [ -n "$dest" ] || return 1
+    case "$1" in
+      "$dest".old-?*|"$dest".new-?*) remove_tree "$1" ;;
+      *) return 1 ;;
+    esac
+  }
+
+  # move FROM TO  A rename. mv would put FROM inside TO if TO were an existing directory, so
+  # that is refused first. What mv said is kept for the message.
+  move() {
+    move_error=''
+    if exists "$2"; then
+      move_error="$2: already exists"
+      return 1
+    fi
+    move_error="$(LC_ALL=C mv -- "$1" "$2" 2>&1)"
+  }
+
+  # bundle_running APP  0 if a process runs from that bundle's zonecloak, 1 if none does, 2 if
+  # that cannot be told. The path is matched as literal text (as a regular expression, a dot or
+  # a parenthesis in a directory name would change the answer) and anywhere in the command
+  # line, because the system may report the same file under a longer name (/private/tmp for /tmp).
+  bundle_running() {
+    text="$1/Contents/MacOS/zonecloak"
+    pattern=''
+    while [ -n "$text" ]; do
+      char="${text:0:1}"
+      text="${text:1}"
+      case "$char" in
+        "\\"|'.'|'^'|'$'|'*'|'+'|'?'|'('|')'|'['|']'|'{'|'}'|'|') pattern="$pattern\\$char" ;;
+        *) pattern="$pattern$char" ;;
+      esac
+    done
+    pgrep -f "$pattern" >/dev/null 2>&1
+    case $? in
+      0) return 0 ;;
+      1) return 1 ;;
+      *) return 2 ;;
+    esac
+  }
+
+  # wait_gone APP  0 once nothing runs from that bundle, 1 if something still does after 30 s,
+  # 2 if it cannot be told. It counts polls, not seconds, so a test can replace sleep.
+  wait_gone() {
+    polls=0
+    while :; do
+      bundle_running "$1"
+      case $? in
+        1) return 0 ;;
+        0) ;;
+        *) return 2 ;;
+      esac
+      [ "$polls" -lt 60 ] || return 1
+      polls=$((polls + 1))
+      sleep 0.5
+    done
+  }
+
+  # start_app APP  Starts it in the background through LaunchServices. An app started that way
+  # does not inherit this script's environment, so the state directory is handed over by name.
+  start_app() {
+    if [ -n "$state_override" ]; then
+      open_error="$(open -g "$1" --env "ZC_HOME=$state_override" 2>&1 </dev/null)"
+    else
+      open_error="$(open -g "$1" 2>&1 </dev/null)"
+    fi
+  }
+
+  # wait_answer APP  0 once "status" of that copy exits 0, 1 after about 30 s without that.
+  # One call may itself wait that long for the app, hence both a count and a clock.
+  wait_answer() {
+    tries=0
+    began=$SECONDS
+    while :; do
+      status_output="$("$1/Contents/MacOS/zonecloak" status 2>&1 </dev/null)" && return 0
+      tries=$((tries + 1))
+      [ "$tries" -lt 30 ] || return 1
+      [ $((SECONDS - began)) -lt 30 ] || return 1
+      sleep 1
+    done
+  }
+
+  # advise_trash  What to say when the installed copy could not be replaced. macOS reports its
+  # App Management protection as "Operation not permitted". Moving the old app to the Trash by
+  # hand needs no permission, whereas letting the terminal change apps for good is not
+  # something this script should talk anybody into.
+  advise_trash() {
+    advice_zh="请把 $dest 拖进废纸篓（它在运行的话，先从菜单栏图标退出），然后重新运行本命令。"
+    advice_en="Drag $dest to the Trash (quit it from its menu-bar icon first if it is running), then run this command again."
+    case "$move_error" in
+      *'Operation not permitted'*)
+        cause_zh="macOS 的「App 管理」保护没有允许终端程序改动已安装的 App；不必为此给终端程序授权。"
+        cause_en="The App Management protection of macOS did not let the terminal app change the installed app. There is no need to give the terminal that permission."
+        ;;
+    esac
+  }
+  advise_quit() {
+    advice_zh="请从菜单栏图标退出 ZoneCloak，然后重新运行本命令。"
+    advice_en="Quit ZoneCloak from its menu-bar icon, then run this command again."
+  }
+
+  # roll_back  Undoes a swap that did not complete. It goes by what is on disk, not by how far
+  # the script believes it got: it may be running because of a signal between two renames.
+  roll_back() {
+    warn "更新没有完成，正在把旧版本放回去 / The update did not complete; putting the old version back"
+    stray_process=0
+    if [ -n "$parked" ] && exists "$parked"; then
+      if exists "$dest" && exists "$staged"; then
+        # The new bundle never got there, so what is there now is neither version: it appeared
+        # while the destination was free. It is not this script's to move.
+        advice_zh=''
+        advice_en=''
+        warn "没能自动恢复：$dest 处出现了别的东西，本脚本没有动它。" \
+             "Could not put things back: something else has appeared at $dest, and this script left it alone." \
+             "旧版本在 / the old version is at: $parked" \
+             "要用回旧版本：把 $dest 移走，再把旧版本改名为 $app_name。" \
+             "To go back to the old version, move $dest away and rename the old version to $app_name."
+        return 1
+      fi
+      if exists "$dest"; then
+        # The new bundle is in place and something may have been started from it. That has to
+        # be gone before the old version can take the state lock again.
+        bundle_running "$dest"
+        running=$?
+        if [ "$running" -ne 1 ]; then
+          "$dest/Contents/MacOS/zonecloak" quit --handover </dev/null >/dev/null 2>&1
+          if ! wait_gone "$dest"; then
+            stray_process=1
+            warn "新版本的进程没有退出；本脚本不会强行结束它。请在「活动监视器」里结束 zonecloak。" \
+                 "A process of the new version did not quit, and this script will not kill it. End \"zonecloak\" in Activity Monitor."
+          fi
+        fi
+        if ! move "$dest" "$staged"; then
+          advice_zh=''
+          advice_en=''
+          warn "没能自动恢复：新版本移不开（$move_error）。" \
+               "Could not put things back: the new version cannot be moved away ($move_error)." \
+               "新版本在 / the new version is at: $dest" \
+               "旧版本在 / the old version is at: $parked" \
+               "要用回旧版本：把前一个拖进废纸篓，再把后一个改名为 $app_name。" \
+               "To go back to the old version, drag the first to the Trash and rename the second to $app_name."
+          return 1
+        fi
+      fi
+      if ! move "$parked" "$dest"; then
+        advice_zh=''
+        advice_en=''
+        warn "没能自动恢复：旧版本移不回去（$move_error）。" \
+             "Could not put things back: the old version cannot be moved back ($move_error)." \
+             "旧版本在 / the old version is at: $parked" \
+             "请把它改名为 $app_name，或重新运行本命令。/ Rename it to $app_name, or run this command again."
+        return 1
+      fi
+    fi
+    if [ ! -d "$dest" ]; then
+      warn "$dest 已经不在了 / $dest is no longer there"
+    elif [ "$old_was_running" -ne 1 ]; then
+      warn "旧版本在原处（它之前没有在运行，所以没有启动它）：$dest" \
+           "The old version is in place (it was not running before, so it was not started): $dest"
+    elif [ "$stray_process" -eq 1 ]; then
+      warn "旧版本已在原处。那个进程结束之后，请手动打开它：$dest" \
+           "The old version is back in place. Open it yourself once that process has ended: $dest"
+    elif start_app "$dest"; then
+      warn "旧版本已在原处，并已重新启动：$dest" \
+           "The old version is back in place and was started again: $dest"
+    else
+      warn "旧版本已在原处，但没能重新启动，请手动打开它：$dest" \
+           "The old version is back in place but could not be started; open it yourself: $dest"
+    fi
+  }
+
+  # Runs on every exit, whatever the reason.
+  on_exit() {
+    code=$?
+    trap - EXIT
+    trap '' HUP INT TERM    # putting things back is not to be cut short by a closing terminal
+    if [ "$phase" = swap ]; then
+      roll_back
+      [ "$code" -ne 0 ] || code=1
+    fi
+    if [ -n "$advice_zh" ]; then
+      if [ -n "$cause_zh" ]; then warn "$cause_zh" "$cause_en"; fi
+      warn "$advice_zh" "$advice_en"
+    fi
+    if [ -n "$staged" ]; then remove_copy "$staged"; fi
+    remove_tree "$tmp"
+    exit "$code"
+  }
+
+  # --- options -----------------------------------------------------------------------------------
+  dry_run=0
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --dry-run) dry_run=1 ;;
+      -h|--help) usage; exit 0 ;;
+      *) usage >&2; exit 2 ;;
+    esac
+    shift
+  done
+
+  # --- where the system's own things are (and the test hook) -------------------------------------
+  sysroot=''
+  if [ -n "${ZC_TEST_ROOT:-}" ]; then
+    case "$ZC_TEST_ROOT" in
+      /?*) ;;
+      *) fail "ZC_TEST_ROOT 不是绝对路径" "ZC_TEST_ROOT is not an absolute path" ;;
+    esac
+    if [ ! -f "$ZC_TEST_ROOT/.zonecloak-test-root" ]; then
+      fail "设置了 ZC_TEST_ROOT，但 $ZC_TEST_ROOT 不是测试用的根目录" "ZC_TEST_ROOT is set, but $ZC_TEST_ROOT is not a test root"
+    fi
+    sysroot="${ZC_TEST_ROOT%/}"
+    warn "TEST MODE: /Applications, PlistBuddy and commands are taken from $sysroot"
+  fi
+  # Only the system's own tools: a different curl, mv or ditto earlier in the person's PATH
+  # must not decide what this script does.
+  PATH="${sysroot:+$sysroot/bin:}/usr/bin:/bin:/usr/sbin:/sbin"
+  export PATH
+  applications="$sysroot/Applications"
+  plistbuddy="$sysroot/usr/libexec/PlistBuddy"
+
+  # --- this installer was filled in ---------------------------------------------------------------
+  filled=1
+  [ "${#zip_sha256}" -eq 64 ] || filled=0
+  case "$zip_sha256" in *[!0-9a-f]*) filled=0 ;; esac
+  case "$version" in ''|*[!0-9A-Za-z.+-]*) filled=0 ;; esac
+  case "$zip_name" in
+    *[!0-9A-Za-z._+-]*) filled=0 ;;
+    ?*.zip) ;;
+    *) filled=0 ;;
+  esac
+  case "$repo" in
+    */*/*|*[!0-9A-Za-z._/-]*) filled=0 ;;
+    ?*/?*) ;;
+    *) filled=0 ;;
+  esac
+  if [ "$filled" -ne 1 ]; then
+    fail "这是没有填入版本信息的模板，请使用发布页上的 install.sh" "This is the template without release details; use the install.sh of a release"
+  fi
+  url="https://github.com/$repo/releases/download/v$version/$zip_name"
+
+  # --- this Mac ------------------------------------------------------------------------------------
+  command -v uname >/dev/null 2>&1 || fail "缺少命令：uname" "Missing command: uname"
+  system="$(uname -s 2>/dev/null)" || system=''
+  [ "$system" = Darwin ] || fail "只支持 macOS" "This installer is for macOS only"
+  missing=''
+  for tool in id sw_vers sysctl curl shasum ditto codesign open pgrep mktemp mv rm mkdir sleep; do
+    command -v "$tool" >/dev/null 2>&1 || missing="$missing $tool"
+  done
+  [ -x "$plistbuddy" ] || missing="$missing PlistBuddy"
+  [ -z "$missing" ] || fail "缺少命令：$missing" "Missing commands:$missing"
+
+  # The app and its state belong to the person who uses it. As root, the command-line calls
+  # below would work on root's state, or leave root's files among that person's.
+  user_id="$(id -u 2>/dev/null)" || user_id=''
+  if [ "$user_id" = 0 ]; then
+    fail "不要用 sudo 或 root 运行：ZoneCloak 装给当前用户，不需要管理员权限" \
+         "Do not run this with sudo or as root: ZoneCloak is installed for the current user and needs no administrator rights"
+  fi
+
+  machine="$(uname -m 2>/dev/null)" || machine=''
+  if [ "$machine" != arm64 ]; then
+    # A shell running under Rosetta says x86_64 on an Apple silicon Mac. The hardware flag does
+    # not depend on how this shell was started.
+    native="$(sysctl -n hw.optional.arm64 2>/dev/null)" || native=''
+    if [ "$native" != 1 ]; then
+      fail "需要 Apple 芯片（arm64），这台 Mac 是 ${machine:-?}" "Apple silicon (arm64) is required; this Mac is ${machine:-?}"
+    fi
+  fi
+  product="$(sw_vers -productVersion 2>/dev/null)" || product=''
+  major="${product%%.*}"
+  case "$major" in
+    ''|*[!0-9]*) fail "读不到 macOS 的版本" "Cannot read the macOS version" ;;
+  esac
+  if [ "$major" -lt 15 ]; then
+    fail "需要 macOS 15 或更新，这台 Mac 是 $product" "macOS 15 or later is required; this Mac runs $product"
+  fi
+
+  # --- where the app is, or goes --------------------------------------------------------------------
+  home_dir=''
+  case "${HOME:-}" in /?*) home_dir="${HOME%/}" ;; esac
+  case "${ZC_HOME:-}" in /*) state_override="$ZC_HOME" ;; esac   # like the app, which ignores a relative one
+
+  mode=fresh
+  other_copy=''
+  if [ -n "${ZC_INSTALL_DIR:-}" ]; then
+    install_dir="$ZC_INSTALL_DIR"
+    while [ "${install_dir%/}" != "$install_dir" ]; do install_dir="${install_dir%/}"; done
+    case "$install_dir" in
+      /?*) ;;
+      *) fail "ZC_INSTALL_DIR 必须是绝对路径" "ZC_INSTALL_DIR must be an absolute path" ;;
+    esac
+    if exists "$install_dir/$app_name"; then mode=update; fi
+  elif exists "$applications/$app_name"; then
+    install_dir="$applications"
+    mode=update
+    if [ -n "$home_dir" ] && exists "$home_dir/Applications/$app_name"; then
+      other_copy="$home_dir/Applications/$app_name"
+    fi
+  elif [ -n "$home_dir" ] && exists "$home_dir/Applications/$app_name"; then
+    install_dir="$home_dir/Applications"
+    mode=update
+  elif [ -d "$applications" ] && [ -w "$applications" ]; then
+    install_dir="$applications"
+  elif [ -n "$home_dir" ]; then
+    install_dir="$home_dir/Applications"
+  else
+    fail "/Applications 不可写，也没有可用的 HOME" "/Applications is not writable and there is no usable HOME"
+  fi
+  dest="$install_dir/$app_name"
+
+  if [ "$mode" = update ]; then
+    if [ ! -d "$dest" ]; then
+      fail "$dest 不是一个 App，没有动它" "$dest is not an app bundle; it was left alone"
+    fi
+    installed_id=''
+    if [ -f "$dest/Contents/Info.plist" ]; then
+      installed_id="$("$plistbuddy" -c 'Print :CFBundleIdentifier' "$dest/Contents/Info.plist" 2>/dev/null </dev/null)" || installed_id=''
+    fi
+    if [ -n "$installed_id" ] && [ "$installed_id" != "$bundle_id" ]; then
+      fail "$dest 不是 ZoneCloak（它的标识是 $installed_id），没有动它" \
+           "$dest is not ZoneCloak (its identifier is $installed_id); it was left alone"
+    fi
+  fi
+
+  local_zip="${ZC_INSTALL_ZIP:-}"
+
+  if [ "$dry_run" -eq 1 ]; then
+    tell "[dry-run] ZoneCloak $version：不做任何改动，以下是将要做的事 / nothing is changed; this is what would be done:"
+    if [ -n "$local_zip" ]; then
+      tell "  使用本地压缩包，不下载 / use the local archive, download nothing: $local_zip"
+    else
+      tell "  下载 / download: $url"
+    fi
+    tell "  核对 SHA-256 / check its SHA-256: $zip_sha256" \
+        "  解包到临时目录，检查签名与包标识 / unpack into a temporary directory, check the code signature and the bundle identifier ($bundle_id)"
+    if [ "$mode" = update ]; then
+      tell "  请已安装的版本退出（quit --handover）/ ask the installed version to quit (quit --handover): $dest" \
+          "  原位替换 / replace it where it is: $dest" \
+          "  启动新版本，它应答后才删除旧版本 / start the new version; delete the old one only after the new one answered"
+    else
+      [ -d "$install_dir" ] || tell "  创建目录 / create the directory: $install_dir"
+      tell "  安装到 / install to: $dest" \
+          "  启动并等它应答 / start it and wait for its answer"
+    fi
+    exit 0
+  fi
+
+  # From here on things are created and changed, so from here on every exit is handled.
+  trap on_exit EXIT
+  trap 'exit 129' HUP
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  trap '' PIPE     # a reader that went away must not stop an installation half-way
+
+  step "安装 ZoneCloak $version / Installing ZoneCloak $version"
+  if [ -n "$other_copy" ]; then
+    warn "另有一份副本，这次不会动它；用不到的话请把它拖进废纸篓：$other_copy" \
+         "There is a second copy that this run leaves alone; drag it to the Trash if you do not need it: $other_copy"
+  fi
+
+  # --- download and check ----------------------------------------------------------------------------
+  tmp_base="${TMPDIR:-/tmp}"
+  tmp_base="${tmp_base%/}"
+  case "$tmp_base" in
+    /?*) ;;
+    *) tmp_base=/tmp ;;    # the exit handler only removes what has an absolute path
+  esac
+  tmp="$(mktemp -d "$tmp_base/zonecloak-install.XXXXXX" 2>/dev/null)" || tmp=''
+  if [ -z "$tmp" ] || [ ! -d "$tmp" ]; then
+    tmp=''
+    fail "无法创建临时目录" "Could not create a temporary directory"
+  fi
+
+  if [ -n "$local_zip" ]; then
+    step "使用本地压缩包（不下载）/ Using the local archive (nothing is downloaded): $local_zip"
+    [ -f "$local_zip" ] || fail "找不到文件：$local_zip" "No such file: $local_zip"
+    zip="$local_zip"
+  else
+    step "下载 / Downloading $zip_name"
+    zip="$tmp/$zip_name"
+    download_error="$(curl -fsSL --retry 3 -o "$zip" "$url" 2>&1 </dev/null)" \
+      || fail "下载失败：$url" "The download failed: $url" "$download_error"
+  fi
+
+  step "核对 SHA-256 / Checking the SHA-256"
+  sum_line="$(shasum -a 256 "$zip" 2>/dev/null </dev/null)" || sum_line=''
+  actual="${sum_line%% *}"
+  if [ "$actual" != "$zip_sha256" ]; then
+    fail "校验和不符，没有安装任何东西" "The checksum does not match; nothing was installed" \
+         "expected $zip_sha256" "actual   ${actual:-?}"
+  fi
+
+  step "解包并检查签名 / Unpacking and checking the signature"
+  unpacked="$tmp/unpacked"
+  mkdir "$unpacked" || fail "无法创建临时目录" "Could not create a temporary directory"
+  unpack_error="$(ditto -x -k "$zip" "$unpacked" 2>&1 </dev/null)" \
+    || fail "解包失败" "Could not unpack the archive" "$unpack_error"
+  new_app="$unpacked/$app_name"
+  if [ ! -d "$new_app" ] || [ -L "$new_app" ] || [ ! -x "$new_app/Contents/MacOS/zonecloak" ]; then
+    fail "压缩包里没有完整的 $app_name" "The archive does not hold a complete $app_name"
+  fi
+  sign_error="$(codesign --verify --deep --strict "$new_app" 2>&1 </dev/null)" \
+    || fail "签名校验没有通过，没有安装任何东西" "The code signature did not verify; nothing was installed" "$sign_error"
+  new_id="$("$plistbuddy" -c 'Print :CFBundleIdentifier' "$new_app/Contents/Info.plist" 2>/dev/null </dev/null)" || new_id=''
+  if [ "$new_id" != "$bundle_id" ]; then
+    fail "包标识不符（${new_id:-?}，应为 $bundle_id），没有安装任何东西" \
+         "Unexpected bundle identifier (${new_id:-?}, expected $bundle_id); nothing was installed"
+  fi
+  # Better to learn now than after the old version has quit that the new one cannot start here.
+  run_error="$("$new_app/Contents/MacOS/zonecloak" version 2>&1 </dev/null)" \
+    || fail "下载的程序在这台 Mac 上运行不了，没有安装任何东西" "The downloaded app does not run on this Mac; nothing was installed" "$run_error"
+
+  # --- stage next to the destination ------------------------------------------------------------------
+  # On the same volume as the destination, so that the swap below is two renames. Done before the
+  # running version is asked to quit: what can go wrong while writing there goes wrong first.
+  if [ "$mode" = update ]; then
+    step "原位更新 / Updating in place: $dest"
+  else
+    step "安装到 / Installing to $dest"
+  fi
+  if [ ! -d "$install_dir" ]; then
+    mkdir -p "$install_dir" || fail "无法创建目录：$install_dir" "Could not create the directory: $install_dir"
+  fi
+  suffix="$$"
+  while exists "$dest.new-$suffix" || exists "$dest.old-$suffix"; do suffix="$suffix-"; done   # left by an earlier run with this pid
+  staged="$dest.new-$suffix"
+  parked="$dest.old-$suffix"
+  if ! move "$new_app" "$staged"; then
+    if [ "$mode" = update ]; then
+      advise_trash
+      fail "无法写入 $install_dir；已安装的版本没有被改动" \
+           "Cannot write to $install_dir; the installed version was not changed" "$move_error"
+    fi
+    fail "无法写入 $install_dir" "Cannot write to $install_dir" "$move_error"
+  fi
+  # The move may have been a copy across volumes: what is swapped in has to be what was checked.
+  sign_error="$(codesign --verify --deep --strict "$staged" 2>&1 </dev/null)" \
+    || fail "复制后签名校验没有通过，没有安装任何东西" "The copy next to the destination did not verify; nothing was installed" "$sign_error"
+
+  if [ "$mode" = update ]; then
+    bundle_running "$dest"
+    case $? in
+      0) old_was_running=1 ;;
+      1) old_was_running=0 ;;
+      *) fail "无法判断 ZoneCloak 是否在运行，什么都没有改动" "Cannot tell whether ZoneCloak is running; nothing was changed" ;;
+    esac
+    # Handover: the old version keeps what it changed, for the new one to take over. Both its
+    # exit status and the process list have to say that it is gone.
+    step "请已安装的版本退出 / Asking the installed version to quit"
+    if [ -x "$dest/Contents/MacOS/zonecloak" ]; then
+      quit_output="$("$dest/Contents/MacOS/zonecloak" quit --handover 2>&1 </dev/null)"
+      quit_code=$?
+      if [ "$quit_code" -ne 0 ]; then
+        advise_quit
+        fail "旧版本没有退出（退出码 $quit_code），什么都没有改动" \
+             "The installed version did not quit (exit status $quit_code); nothing was changed" "$quit_output"
+      fi
+    fi
+    wait_gone "$dest"
+    gone=$?
+    if [ "$gone" -eq 2 ]; then
+      fail "无法判断旧版本是否已经退出，什么都没有改动" "Cannot tell whether the installed version has quit; nothing was changed"
+    elif [ "$gone" -ne 0 ]; then
+      advise_quit
+      fail "旧版本 30 秒内没有退出，什么都没有改动" "The installed version was still running after 30 seconds; nothing was changed"
+    fi
+
+    phase=swap
+    if ! move "$dest" "$parked"; then
+      advise_trash
+      fail "旧版本移不开" "The installed version could not be moved aside" "$move_error"
+    fi
+    if ! move "$staged" "$dest"; then
+      advise_trash
+      fail "新版本放不到位" "The new version could not be moved into place" "$move_error"
+    fi
+    step "启动新版本，等它应答 / Starting the new version and waiting for its answer"
+    start_app "$dest"     # "status" below starts the app as well, should this not have done it
+    if ! wait_answer "$dest"; then
+      fail "新版本 30 秒内没有应答" "The new version did not answer within 30 seconds" "$open_error" "$status_output"
+    fi
+    phase=complete
+  else
+    if ! move "$staged" "$dest"; then
+      fail "无法安装到 $dest" "Could not install to $dest" "$move_error"
+    fi
+    phase=placed
+    step "启动，等它应答 / Starting it and waiting for its answer"
+    start_app "$dest"
+    if ! wait_answer "$dest"; then
+      # The copy is complete and verified, and whatever kept it from answering (a question macOS
+      # is still asking, a slow first start) is not cured by taking it away again.
+      warn "已安装到 $dest，但它 30 秒内没有应答。" \
+           "ZoneCloak was installed to $dest, but it did not answer within 30 seconds."
+      indented "$open_error" "$status_output"
+      warn "如果 macOS 正在询问什么，请先回答，然后重新运行本命令。" \
+           "If macOS is asking you something, answer it, then run this command again."
+      exit 3
+    fi
+    phase=complete
+  fi
+
+  # --- the new version answers: the old one, and anything an interrupted run left, can go -------------
+  leftover=0
+  for copy in "$dest".old-* "$dest".new-*; do
+    exists "$copy" || continue    # a pattern that matched nothing
+    if ! remove_copy "$copy"; then
+      leftover=1
+      warn "没能删除旧的副本，请把它拖进废纸篓：$copy" \
+           "An old copy could not be deleted; drag it to the Trash: $copy"
+    fi
+  done
+
+  cli="$(printf '%q' "$dest/Contents/MacOS/zonecloak")"
+  tell "" \
+      "已安装 ZoneCloak $version：$dest" \
+      "Installed ZoneCloak $version: $dest" \
+      "菜单栏里现在有 ZoneCloak 的图标。/ ZoneCloak now has an icon in the menu bar." \
+      "命令行工具（没有改动 PATH）/ Command-line tool (PATH was not changed):" \
+      "  $cli" \
+      "下一步，运行自检 / Next, run the self-check:" \
+      "  $cli doctor" \
+      "完整自检（会把已安装的浏览器各打开几秒）/ The full self-check (opens each installed browser for a few seconds):" \
+      "  $cli doctor --session --browsers"
+  [ "$leftover" -eq 0 ] || exit 3
+}
+
+main "$@"

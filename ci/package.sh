@@ -80,4 +80,21 @@ info = {
 json.dump(info, open(path, "w"), indent=1, sort_keys=True)
 print(json.dumps(info, indent=1, sort_keys=True))
 PY
+
+# The installer carries the version, the name of this zip and its checksum, so it can only ever
+# install exactly this build. The uninstaller is the same for every build.
+zip_name="$(basename "$zip")"
+zip_sha="$(shasum -a 256 "$zip" | cut -d' ' -f1)"
+sed -e "s/@VERSION@/$full_version/g" \
+    -e "s/@ZIP_NAME@/$zip_name/g" \
+    -e "s/@ZIP_SHA256@/$zip_sha/g" \
+    -e "s|@REPO@|${GITHUB_REPOSITORY:-}|g" scripts/install.sh.in >"$out/install.sh"
+if grep -q '@[A-Z][A-Z0-9_]*@' "$out/install.sh"; then
+  echo "install.sh still has a placeholder" >&2
+  exit 1
+fi
+cp scripts/uninstall.sh "$out/uninstall.sh"
+# Parsed here by the bash that will run them: /bin/bash on a Mac is bash 3.2.
+/bin/bash -n "$out/install.sh"
+/bin/bash -n "$out/uninstall.sh"
 ls -la "$out"

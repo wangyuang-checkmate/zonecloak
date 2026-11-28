@@ -1,0 +1,54 @@
+#!/bin/bash
+# defaults read DOMAIN [KEY], read-type DOMAIN KEY, delete DOMAIN [KEY], over files the test
+# writes: $ZC_FAKE/defaults/<domain>/<key> holds the type on its first line and the value as
+# "defaults read" prints it on the rest. FAKE_DEFAULTS_DELETE_EXIT makes delete fail.
+printf 'defaults %s\n' "$*" >>"$ZC_FAKE/calls.log"
+action="${1:-}"
+domain="${2:-}"
+key="${3:-}"
+file="$ZC_FAKE/defaults/$domain/$key"
+missing() {
+  printf '\nThe domain/default pair of (%s, %s) does not exist\n' "$domain" "$key" >&2
+  exit 1
+}
+case "$action" in
+  read)
+    if [ -z "$key" ]; then
+      if [ ! -d "$ZC_FAKE/defaults/$domain" ]; then
+        printf '\nDomain %s does not exist\n' "$domain" >&2
+        exit 1
+      fi
+      echo "{"
+      for entry in "$ZC_FAKE/defaults/$domain"/*; do
+        [ -f "$entry" ] || continue
+        printf '    "%s" = %s;\n' "${entry##*/}" "$(tail -n +2 "$entry")"
+      done
+      echo "}"
+    else
+      [ -f "$file" ] || missing
+      tail -n +2 "$file"
+    fi
+    ;;
+  read-type)
+    [ -f "$file" ] || missing
+    printf 'Type is %s\n' "$(head -n 1 "$file")"
+    ;;
+  delete)
+    if [ -z "$key" ]; then
+      if [ ! -d "$ZC_FAKE/defaults/$domain" ]; then
+        printf '\nDomain (%s) not found.\n' "$domain" >&2
+        exit 1
+      fi
+      [ -z "${FAKE_DEFAULTS_DELETE_EXIT:-}" ] || exit "$FAKE_DEFAULTS_DELETE_EXIT"
+      /bin/rm -rf "$ZC_FAKE/defaults/$domain"
+    else
+      [ -f "$file" ] || missing
+      [ -z "${FAKE_DEFAULTS_DELETE_EXIT:-}" ] || exit "$FAKE_DEFAULTS_DELETE_EXIT"
+      /bin/rm -f "$file"
+    fi
+    ;;
+  *)
+    echo "defaults stub: unexpected arguments: $*" >&2
+    exit 64
+    ;;
+esac

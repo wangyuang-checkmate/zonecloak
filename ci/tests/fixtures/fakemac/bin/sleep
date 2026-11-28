@@ -1,0 +1,4 @@
+#!/bin/bash
+# Returns at once, so that waiting for 30 seconds costs a test nothing. The call is recorded:
+# the number of naps is how long the script believes it waited.
+printf 'sleep %s\n' "$*" >>"$ZC_FAKE/calls.log"

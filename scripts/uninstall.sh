@@ -1,0 +1,533 @@
+#!/bin/bash
+# ZoneCloak uninstaller.
+#
+#   bash uninstall.sh [--dry-run] [--force]
+#
+# With the app in place (in /Applications, else in ~/Applications) the app undoes its own
+# changes: "zonecloak restore --wait" puts back everything the tool changed outside itself.
+# Only when that reports success is the app asked to quit and are the state directory, the app
+# and the app's own preferences removed. If it reports conflicts or fails, its output is shown
+# and nothing more is changed.
+#
+# With the app gone (dragged to the Trash) what is left of its knowledge is the record it kept
+# in the state directory of everything it wrote outside its own files. The script then goes
+# through the fixed list of preference keys the tool can write and removes a key only when that
+# record names it and its current value is one the tool writes. Every other key on the list
+# that is set is somebody else's as far as this script can tell: it is printed with the command
+# that removes it. After that the state directory and the app's own preferences are removed.
+#
+# This script downloads nothing and never kills a process. It is run by the person who used the
+# app, without sudo.
+#
+# Options:      --dry-run        print what would be done and change nothing
+#               --force          go on where the script would otherwise stop; it says what stays behind
+# Environment:  ZC_INSTALL_DIR   look for the app in this directory only (CI)
+#               ZC_HOME          the state directory, as the app itself understands the variable (CI)
+# Exit status:  0 removed
+#               1 stopped; nothing more was changed
+#               2 usage
+#               3 removed, except for something the message names
+#               6 the app's restore left conflicts; nothing was removed
+#
+# Test hook: when ZC_TEST_ROOT names a directory that holds the file ".zonecloak-test-root",
+# /Applications and /usr/libexec/PlistBuddy are looked for under that directory and its bin/ is
+# searched for commands first (ci/tests/test_scripts.py builds such a directory). The script
+# says so on standard error. A ZC_TEST_ROOT without that file stops the script, so the variable
+# alone can neither redirect anything nor let a broken test run against the real system.
+#
+# Written for the bash 3.2 that macOS ships as /bin/bash. The whole script is the body of
+# main(), which the last line calls: a copy that was cut short defines and runs nothing.
+
+main() {
+  bundle_id='app.zonecloak.ZoneCloak'
+  app_name='ZoneCloak.app'
+
+  if [ -z "${BASH_VERSION:-}" ]; then
+    echo "请用 bash 运行 / Run this with bash." >&2
+    exit 1
+  fi
+  set -u
+  set -o pipefail
+  newline=$'\n'
+
+  # --- messages: Chinese first, then English; colour only when both streams are a terminal ------
+  bold=''; red=''; plain=''
+  if [ -t 1 ] && [ -t 2 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-dumb}" != dumb ]; then
+    bold=$'\033[1m'; red=$'\033[31m'; plain=$'\033[0m'
+  fi
+  tell() { printf '%s\n' "$@"; }     # not called "say": a Mac has a program of that name
+  warn() { printf '%s\n' "$@" >&2; }
+  step() { printf '%s==>%s %s\n' "$bold" "$plain" "$1"; }
+  # fail CHINESE ENGLISH  Stops the script. Whatever was going to be removed is still there.
+  fail() {
+    printf '%s错误：%s%s\n' "$red" "$plain" "$1" >&2
+    printf '%sError:%s %s\n' "$red" "$plain" "$2" >&2
+    exit 1
+  }
+  usage() {
+    tell "用法 / Usage: bash uninstall.sh [--dry-run] [--force]" \
+        "  --dry-run   只列出将要做的事，不做任何改动 / print what would be done and change nothing" \
+        "  --force     该停下的地方照样继续，并说明留下了什么 / go on where the script would stop, and say what stays behind"
+  }
+
+  # --- helpers -----------------------------------------------------------------------------------
+  # A dangling symbolic link is in the way just as much as a file is.
+  exists() { [ -e "$1" ] || [ -L "$1" ]; }
+
+  # bundle_running APP  0 if a process runs from that bundle's zonecloak, 1 if none does, 2 if
+  # that cannot be told. The path is matched as literal text (as a regular expression, a dot or
+  # a parenthesis in a directory name would change the answer) and anywhere in the command
+  # line, because the system may report the same file under a longer name (/private/tmp for /tmp).
+  bundle_running() {
+    text="$1/Contents/MacOS/zonecloak"
+    pattern=''
+    while [ -n "$text" ]; do
+      char="${text:0:1}"
+      text="${text:1}"
+      case "$char" in
+        "\\"|'.'|'^'|'$'|'*'|'+'|'?'|'('|')'|'['|']'|'{'|'}'|'|') pattern="$pattern\\$char" ;;
+        *) pattern="$pattern$char" ;;
+      esac
+    done
+    pgrep -f "$pattern" >/dev/null 2>&1
+    case $? in
+      0) return 0 ;;
+      1) return 1 ;;
+      *) return 2 ;;
+    esac
+  }
+
+  # wait_gone APP  0 once nothing runs from that bundle, 1 if something still does after 30 s,
+  # 2 if it cannot be told. It counts polls, not seconds, so a test can replace sleep.
+  wait_gone() {
+    polls=0
+    while :; do
+      bundle_running "$1"
+      case $? in
+        1) return 0 ;;
+        0) ;;
+        *) return 2 ;;
+      esac
+      [ "$polls" -lt 60 ] || return 1
+      polls=$((polls + 1))
+      sleep 0.5
+    done
+  }
+
+  # is_ours APP  Whether the bundle may be removed as ZoneCloak: it says so itself, or it is too
+  # damaged to say anything. A bundle that names another identifier is somebody else's app.
+  is_ours() {
+    found_id=''
+    if [ -f "$1/Contents/Info.plist" ]; then
+      found_id="$("$plistbuddy" -c 'Print :CFBundleIdentifier' "$1/Contents/Info.plist" 2>/dev/null </dev/null)" || found_id=''
+    fi
+    [ -z "$found_id" ] || [ "$found_id" = "$bundle_id" ]
+  }
+
+  # recorded DOMAIN KEY  Whether the tool's own record of what it wrote outside its files names
+  # this preference key. The record is manifest.json in the state directory. It is read as text
+  # with all white space taken out, so that it does not matter how the app laid the file out;
+  # ManifestTests (Tests/ZCCoreTests) holds the app to the form looked for here.
+  recorded() {
+    record="$state_dir/manifest.json"
+    if [ ! -f "$record" ] || [ -L "$record" ] || [ ! -r "$record" ]; then
+      return 1
+    fi
+    record_text="$(<"$record")" || return 1
+    record_text="${record_text//[[:space:]]/}"
+    case "$record_text" in
+      *"\"domain\":\"$1\",\"key\":\"$2\""*) return 0 ;;
+    esac
+    return 1
+  }
+
+  # check_key MODE DOMAIN KEY TYPE VALUE...
+  # One key of the fixed list. MODE "clean": remove it if the tool's record names it and its
+  # current value is one of VALUE and of TYPE, which is what the tool writes; print it with the
+  # command that removes it otherwise. MODE "report": only print what is there. A key that is
+  # not set is passed over in silence.
+  check_key() {
+    key_mode="$1"
+    key_domain="$2"
+    key_name="$3"
+    key_type="$4"
+    shift 4
+    current="$(defaults read "$key_domain" "$key_name" 2>/dev/null </dev/null)" || return 0
+    kind="$(defaults read-type "$key_domain" "$key_name" 2>/dev/null </dev/null)" || kind=''
+    written_by_tool=0
+    case "$kind" in
+      *"$key_type"*)
+        while [ "$#" -gt 0 ]; do
+          [ "$current" != "$1" ] || written_by_tool=1
+          shift
+        done
+        ;;
+    esac
+    # A dictionary or an array comes back as several lines; the first is enough to recognise it.
+    shown="${current%%"$newline"*}"
+    [ "$shown" = "$current" ] || shown="$shown ..."
+    remove_command="defaults delete $key_domain $key_name"
+    keys_seen=$((keys_seen + 1))
+    if [ "$key_mode" = report ]; then
+      tell "  还在 / still set: $key_domain $key_name = $shown" \
+          "    删除它 / to remove it: $remove_command"
+    elif [ "$written_by_tool" -ne 1 ]; then
+      tell "  保留（不是 ZoneCloak 会写入的值）/ kept (not a value ZoneCloak writes): $key_domain $key_name = $shown" \
+          "    如需删除 / to remove it: $remove_command"
+    elif ! recorded "$key_domain" "$key_name"; then
+      # The same value as the tool's is no proof: a person, or another program, may have set it.
+      tell "  保留（ZoneCloak 没有写过它的记录）/ kept (ZoneCloak has no record of writing it): $key_domain $key_name = $shown" \
+          "    如需删除 / to remove it: $remove_command"
+    elif [ "$dry_run" -eq 1 ]; then
+      tell "  [dry-run] 将删除 / would remove: $key_domain $key_name = $shown"
+    elif defaults delete "$key_domain" "$key_name" >/dev/null 2>&1 </dev/null; then
+      tell "  已删除 / removed: $key_domain $key_name = $shown"
+    else
+      incomplete=1
+      tell "  没能删除 / could not remove: $key_domain $key_name = $shown" \
+          "    请手动执行 / run it yourself: $remove_command"
+    fi
+  }
+
+  # check_fixed_list MODE  Everything the tool can have written outside its own files that a
+  # shell can still look at once the tool's own record of it is gone.
+  check_fixed_list() {
+    keys_seen=0
+    check_key "$1" com.google.Chrome WebRtcIPHandling string disable_non_proxied_udp default_public_interface_only
+    check_key "$1" com.google.Chrome DefaultGeolocationSetting integer 2
+    check_key "$1" com.microsoft.Edge WebRtcLocalhostIpHandling string disable_non_proxied_udp default_public_interface_only
+    check_key "$1" com.microsoft.Edge DefaultGeolocationSetting integer 2
+    [ "$keys_seen" -gt 0 ] || tell "  Chrome、Edge：清单里的策略键都没有设置 / Chrome, Edge: none of the policy keys on the list is set"
+
+    # Firefox keeps these inside dictionary-valued policies, which a shell cannot edit without
+    # putting whatever else is in them at risk. They are only pointed out.
+    firefox=''
+    domain_dump="$(defaults read org.mozilla.firefox 2>/dev/null </dev/null)" || domain_dump=''
+    for pref in media.peerconnection.ice.default_address_only media.peerconnection.ice.no_host \
+                media.peerconnection.ice.proxy_only_if_behind_proxy; do
+      case "$domain_dump" in
+        *"$pref"*) firefox="$firefox    org.mozilla.firefox  Preferences > $pref$newline" ;;
+      esac
+    done
+    permissions="$(defaults read org.mozilla.firefox Permissions 2>/dev/null </dev/null)" || permissions=''
+    case "$permissions" in
+      *Location*) firefox="$firefox    org.mozilla.firefox  Permissions > Location$newline" ;;
+    esac
+    if [ -n "$firefox" ]; then
+      tell "  Firefox：策略里还有 ZoneCloak 可能写入的项。脚本不改字典型策略，请手动移除：" \
+          "  Firefox: its policies still hold entries ZoneCloak may have written. This script does not edit dictionary policies; remove them by hand:"
+      printf '%s' "$firefox"
+      tell "    查看 / look at them: defaults read org.mozilla.firefox"
+    fi
+
+    # Without the tool's record nothing says who set these, so they are left alone.
+    session_tz="$(launchctl getenv TZ 2>/dev/null </dev/null)" || session_tz=''
+    session_xpc="$(launchctl getenv __XPC_TZ 2>/dev/null </dev/null)" || session_xpc=''
+    if [ -n "$session_tz$session_xpc" ]; then
+      tell "  登录会话里设着时区变量（TZ=${session_tz:-未设置}，__XPC_TZ=${session_xpc:-未设置}）。脚本无法确认是谁设的，没有动；不是你自己设的话，执行：" \
+          "  The login session has time zone variables set (TZ=${session_tz:-not set}, __XPC_TZ=${session_xpc:-not set}). This script cannot tell who set them and left them alone; if it was not you, run:" \
+          "    launchctl unsetenv TZ" \
+          "    launchctl unsetenv __XPC_TZ"
+    fi
+  }
+
+  # state_dir_is_ours  The state directory is removed as a whole, so it had better be one. The
+  # usual location is the tool's by name. A ZC_HOME is taken at its word only if it holds
+  # nothing but the files the tool writes there.
+  state_dir_is_ours() {
+    foreign_entry=''
+    [ "$state_is_default" -eq 0 ] || return 0
+    for entry in "$state_dir"/* "$state_dir"/.[!.]* "$state_dir"/..?*; do
+      exists "$entry" || continue    # a pattern that matched nothing
+      case "${entry##*/}" in
+        config.json|state.json|manifest.json|state.lock|inbox|outbox|canary|logs) ;;
+        config.json.unreadable-*|state.json.unreadable-*|manifest.json.unreadable-*) ;;
+        .config.json.*.tmp|.state.json.*.tmp|.manifest.json.*.tmp|.DS_Store) ;;
+        *)
+          foreign_entry="${entry##*/}"
+          return 1
+          ;;
+      esac
+    done
+    return 0
+  }
+
+  # remove_state_dir  Returns 1 if the directory is still there afterwards.
+  remove_state_dir() {
+    if ! exists "$state_dir"; then
+      tell "  没有状态目录 / there is no state directory: $state_dir"
+      return 0
+    fi
+    if [ ! -d "$state_dir" ] || [ -L "$state_dir" ]; then
+      warn "  状态目录不是普通目录，没有动它：$state_dir" \
+           "  The state directory is not a plain directory; it was left alone: $state_dir"
+      return 1
+    fi
+    if ! state_dir_is_ours; then
+      warn "  ZC_HOME 指向的目录里有不是 ZoneCloak 的东西（$foreign_entry），没有删除：$state_dir" \
+           "  The directory ZC_HOME names holds something that is not ZoneCloak's ($foreign_entry); it was not removed: $state_dir"
+      return 1
+    fi
+    if [ "$dry_run" -eq 1 ]; then
+      tell "  [dry-run] 将删除状态目录 / would remove the state directory: $state_dir"
+      return 0
+    fi
+    rm -rf -- "$state_dir" 2>/dev/null
+    if exists "$state_dir"; then
+      warn "  没能删除状态目录 / the state directory could not be removed: $state_dir"
+      return 1
+    fi
+    tell "  已删除状态目录 / removed the state directory: $state_dir"
+  }
+
+  # remove_own_preferences  What macOS keeps as preferences for the app and its two helpers,
+  # under their bundle identifiers. These are the tool's own, so there is nothing to compare.
+  remove_own_preferences() {
+    for own_domain in app.zonecloak.ZoneCloak app.zonecloak.ZCProbe app.zonecloak.ZCProbeSandboxed; do
+      defaults read "$own_domain" >/dev/null 2>&1 </dev/null || continue    # there is no such domain
+      if [ "$dry_run" -eq 1 ]; then
+        tell "  [dry-run] 将删除偏好设置 / would remove the preferences: $own_domain"
+      elif defaults delete "$own_domain" >/dev/null 2>&1 </dev/null; then
+        tell "  已删除偏好设置 / removed the preferences: $own_domain"
+      else
+        incomplete=1
+        tell "  没能删除偏好设置 / could not remove the preferences: $own_domain" \
+             "    请手动执行 / run it yourself: defaults delete $own_domain"
+      fi
+    done
+  }
+
+  # remove_app APP  Returns 1 if the bundle is still there afterwards.
+  remove_app() {
+    case "$1" in
+      /?*/"$app_name") ;;
+      *) return 1 ;;
+    esac
+    if [ "$dry_run" -eq 1 ]; then
+      tell "  [dry-run] 将删除 / would remove: $1"
+      return 0
+    fi
+    rm -rf -- "$1" 2>/dev/null
+    if exists "$1"; then
+      warn "  没能删除，请把它拖进废纸篓 / could not be removed; drag it to the Trash: $1"
+      return 1
+    fi
+    tell "  已删除 / removed: $1"
+  }
+
+  # --- options -----------------------------------------------------------------------------------
+  dry_run=0
+  force=0
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --dry-run) dry_run=1 ;;
+      --force) force=1 ;;
+      -h|--help) usage; exit 0 ;;
+      *) usage >&2; exit 2 ;;
+    esac
+    shift
+  done
+
+  # --- where the system's own things are (and the test hook) -------------------------------------
+  sysroot=''
+  if [ -n "${ZC_TEST_ROOT:-}" ]; then
+    case "$ZC_TEST_ROOT" in
+      /?*) ;;
+      *) fail "ZC_TEST_ROOT 不是绝对路径" "ZC_TEST_ROOT is not an absolute path" ;;
+    esac
+    if [ ! -f "$ZC_TEST_ROOT/.zonecloak-test-root" ]; then
+      fail "设置了 ZC_TEST_ROOT，但 $ZC_TEST_ROOT 不是测试用的根目录" "ZC_TEST_ROOT is set, but $ZC_TEST_ROOT is not a test root"
+    fi
+    sysroot="${ZC_TEST_ROOT%/}"
+    warn "TEST MODE: /Applications, PlistBuddy and commands are taken from $sysroot"
+  fi
+  # Only the system's own tools: a different rm or defaults earlier in the person's PATH must
+  # not decide what this script does.
+  PATH="${sysroot:+$sysroot/bin:}/usr/bin:/bin:/usr/sbin:/sbin"
+  export PATH
+  applications="$sysroot/Applications"
+  plistbuddy="$sysroot/usr/libexec/PlistBuddy"
+
+  command -v uname >/dev/null 2>&1 || fail "缺少命令：uname" "Missing command: uname"
+  system="$(uname -s 2>/dev/null)" || system=''
+  [ "$system" = Darwin ] || fail "只支持 macOS" "This script is for macOS only"
+  missing=''
+  for tool in id defaults launchctl pgrep rm sleep; do
+    command -v "$tool" >/dev/null 2>&1 || missing="$missing $tool"
+  done
+  [ -x "$plistbuddy" ] || missing="$missing PlistBuddy"
+  [ -z "$missing" ] || fail "缺少命令：$missing" "Missing commands:$missing"
+
+  # Preferences, session variables and the state directory are those of the person who uses the
+  # app. Root has others, and would look in the wrong place.
+  user_id="$(id -u 2>/dev/null)" || user_id=''
+  if [ "$user_id" = 0 ]; then
+    fail "不要用 sudo 或 root 运行：要清理的是当前用户自己的设置" \
+         "Do not run this with sudo or as root: what is to be cleaned up belongs to the current user"
+  fi
+
+  # --- where the app and its state are ---------------------------------------------------------------
+  home_dir=''
+  case "${HOME:-}" in /?*) home_dir="${HOME%/}" ;; esac
+
+  state_is_default=1
+  state_dir=''
+  case "${ZC_HOME:-}" in
+    /*)   # like the app, which ignores a relative ZC_HOME
+      state_dir="$ZC_HOME"
+      while [ "${state_dir%/}" != "$state_dir" ]; do state_dir="${state_dir%/}"; done
+      state_is_default=0
+      case "$state_dir" in
+        /?*/?*) ;;
+        *) fail "ZC_HOME 不能是这个目录：$ZC_HOME" "ZC_HOME cannot be this directory: $ZC_HOME" ;;
+      esac
+      if [ "$state_dir" = "$home_dir" ]; then
+        fail "ZC_HOME 不能是这个目录：$ZC_HOME" "ZC_HOME cannot be this directory: $ZC_HOME"
+      fi
+      ;;
+  esac
+  if [ -z "$state_dir" ]; then
+    [ -n "$home_dir" ] || fail "没有可用的 HOME" "There is no usable HOME"
+    state_dir="$home_dir/Library/Application Support/ZoneCloak"
+  fi
+
+  app=''
+  other_app=''
+  if [ -n "${ZC_INSTALL_DIR:-}" ]; then
+    install_dir="$ZC_INSTALL_DIR"
+    while [ "${install_dir%/}" != "$install_dir" ]; do install_dir="${install_dir%/}"; done
+    case "$install_dir" in
+      /?*) ;;
+      *) fail "ZC_INSTALL_DIR 必须是绝对路径" "ZC_INSTALL_DIR must be an absolute path" ;;
+    esac
+    if exists "$install_dir/$app_name"; then app="$install_dir/$app_name"; fi
+  else
+    if exists "$applications/$app_name"; then app="$applications/$app_name"; fi
+    if [ -n "$home_dir" ] && exists "$home_dir/Applications/$app_name"; then
+      if [ -z "$app" ]; then
+        app="$home_dir/Applications/$app_name"
+      else
+        other_app="$home_dir/Applications/$app_name"
+      fi
+    fi
+  fi
+
+  incomplete=0
+  keys_seen=0
+
+  if [ -n "$app" ]; then
+    # --- the app is there: it undoes its own changes ------------------------------------------------
+    step "卸载 / Uninstalling $app"
+    for copy in "$app" "$other_app"; do
+      [ -n "$copy" ] || continue
+      if [ ! -d "$copy" ] || ! is_ours "$copy"; then
+        fail "$copy 不是 ZoneCloak，没有动它" "$copy is not ZoneCloak; it was left alone"
+      fi
+    done
+    cli="$app/Contents/MacOS/zonecloak"
+
+    if [ "$dry_run" -eq 1 ]; then
+      tell "[dry-run] 不做任何改动，以下是将要做的事 / nothing is changed; this is what would be done:" \
+          "  还原 ZoneCloak 对外做的全部改动 / undo every change ZoneCloak made outside itself: $(printf '%q' "$cli") restore --wait" \
+          "  还原成功才继续：请 ZoneCloak 退出 / only if that succeeds: ask ZoneCloak to quit"
+      remove_state_dir
+      remove_app "$app"
+      if [ -n "$other_app" ]; then remove_app "$other_app"; fi
+      remove_own_preferences
+      exit 0
+    fi
+
+    step "还原 ZoneCloak 对外做的改动 / Undoing the changes ZoneCloak made outside itself"
+    if [ -x "$cli" ]; then
+      restore_output="$("$cli" restore --wait 2>&1 </dev/null)"
+      restore_code=$?
+    else
+      restore_output="不能执行 / cannot be run: $cli"
+      restore_code=127
+    fi
+    restore_failed=0
+    if [ "$restore_code" -eq 0 ]; then
+      [ -z "$restore_output" ] || tell "$restore_output"
+    else
+      restore_failed=1
+      [ -z "$restore_output" ] || warn "$restore_output"
+      if [ "$restore_code" -eq 6 ]; then
+        warn "有改动没能还原（见上）/ Some changes could not be undone (see above)."
+      else
+        warn "还原没有完成（退出码 $restore_code）/ Restoring did not finish (exit status $restore_code)."
+      fi
+      if [ "$force" -ne 1 ]; then
+        warn "什么都没有删除。处理完上面各项后重新运行；或加 --force 照样卸载，那些改动会留下。" \
+             "Nothing was removed. Deal with the items above and run this again, or pass --force to uninstall all the same and leave them behind."
+        [ "$restore_code" -ne 6 ] || exit 6
+        exit 1
+      fi
+      warn "--force：照样卸载 / uninstalling all the same"
+    fi
+
+    step "请 ZoneCloak 退出 / Asking ZoneCloak to quit"
+    still_running=0
+    if [ -x "$cli" ]; then
+      "$cli" quit </dev/null >/dev/null 2>&1 || still_running=1
+    fi
+    for copy in "$app" "$other_app"; do
+      [ -n "$copy" ] || continue
+      wait_gone "$copy" || still_running=1
+    done
+    if [ "$still_running" -ne 0 ]; then
+      if [ "$force" -ne 1 ]; then
+        fail "ZoneCloak 没有退出，App 和状态目录都没有删除。请从菜单栏图标退出它，然后重新运行" \
+             "ZoneCloak did not quit; the app and the state directory were kept. Quit it from its menu-bar icon, then run this again"
+      fi
+      incomplete=1
+      warn "ZoneCloak 没有退出；本脚本不会强行结束它，请在「活动监视器」里结束 zonecloak。" \
+           "ZoneCloak did not quit. This script will not kill it; end \"zonecloak\" in Activity Monitor."
+    fi
+
+    step "删除状态目录、App 和它自己的偏好设置 / Removing the state directory, the app and its own preferences"
+    remove_state_dir || incomplete=1
+    remove_app "$app" || incomplete=1
+    if [ -n "$other_app" ]; then
+      remove_app "$other_app" || incomplete=1
+    fi
+    remove_own_preferences
+
+    if [ "$restore_failed" -eq 1 ]; then
+      # Only said, not removed: the app, which knew what it had written, left these alone or
+      # could not finish, and this script knows less than the app did.
+      step "还原没有完成，下面这些可能还留着 / Restoring did not finish; this may be left behind"
+      check_fixed_list report
+      tell "  登录项可能还登记着 / the login item may still be registered"
+    fi
+  else
+    # --- the app is gone: the fixed list --------------------------------------------------------------
+    step "没有找到 $app_name，按固定清单清理 / $app_name was not found; cleaning up by the fixed list"
+    # Only this person's: somebody else's ZoneCloak on the same Mac has a state directory of its own.
+    if pgrep -x -U "$user_id" zonecloak >/dev/null 2>&1; then
+      if [ "$force" -ne 1 ]; then
+        fail "ZoneCloak 还在运行（也许是废纸篓里的那份）。请先从菜单栏图标退出它，再运行本脚本" \
+             "ZoneCloak is still running (perhaps the copy in the Trash). Quit it from its menu-bar icon first, then run this again"
+      fi
+      incomplete=1
+      warn "ZoneCloak 还在运行；本脚本不会强行结束它，请在「活动监视器」里结束 zonecloak。" \
+           "ZoneCloak is still running. This script will not kill it; end \"zonecloak\" in Activity Monitor."
+    fi
+    check_fixed_list clean
+    remove_state_dir || incomplete=1
+    remove_own_preferences
+    tell "  如果你为 ZoneCloak 改过系统时区，请到「系统设置 > 通用 > 日期与时间」检查。" \
+        "  If you changed the system time zone for ZoneCloak, check System Settings > General > Date & Time."
+  fi
+
+  if [ "$dry_run" -eq 1 ]; then
+    tell "[dry-run] 没有做任何改动 / nothing was changed"
+    exit 0
+  fi
+  if [ "$incomplete" -ne 0 ]; then
+    warn "已卸载，但上面有几项需要你处理 / Uninstalled, except for the items above that need you."
+    exit 3
+  fi
+  tell "ZoneCloak 已卸载 / ZoneCloak has been uninstalled."
+}
+
+main "$@"

@@ -1,0 +1,8 @@
+#!/bin/bash
+# launchctl getenv NAME prints $ZC_FAKE/launchctl/<NAME> if the test wrote it. Anything else is
+# only recorded: the scripts under test must never change the session.
+printf 'launchctl %s\n' "$*" >>"$ZC_FAKE/calls.log"
+if [ "${1:-}" = getenv ] && [ -f "$ZC_FAKE/launchctl/${2:-}" ]; then
+  cat "$ZC_FAKE/launchctl/$2"
+fi
+exit 0

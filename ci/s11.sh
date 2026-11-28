@@ -118,7 +118,8 @@ t_update() {
   "$zc" status || return 1
   after="$(pgrep -f "$installed/Contents/MacOS/zonecloak\$" | head -n 1)"
   [ -n "$after" ] && [ "$after" != "$before" ] || { echo "the app was not replaced (process $before, now ${after:-none})"; return 1; }
-  "$zc" status --json | grep -q '"activeZone" : "Asia\\/Tokyo"' || { echo "the settings did not survive the update"; return 1; }
+  [ "$("$zc" status --json | python3 -c 'import json, sys; print(json.load(sys.stdin).get("activeZone"))')" = "Asia/Tokyo" ] \
+    || { echo "the settings did not survive the update"; return 1; }
   [ ! -e "$HOME/Applications/ZoneCloak.app" ] || { echo "a second copy was installed"; return 1; }
   find /Applications -maxdepth 1 -name 'ZoneCloak.app*' 2>/dev/null | tee "$data/s11-after-update-$id.txt"
   [ "$(wc -l <"$data/s11-after-update-$id.txt" | tr -d ' ')" = 1 ] || { echo "the old bundle was left next to the new one"; return 1; }

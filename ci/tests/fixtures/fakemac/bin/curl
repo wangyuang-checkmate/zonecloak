@@ -1,0 +1,30 @@
+#!/bin/bash
+# curl ... -o FILE URL: "downloads" $ZC_FAKE/served/<last part of the URL>.
+#   FAKE_CURL_EXIT       fail with this status instead
+#   FAKE_CURL_TRUNCATE   deliver only this many bytes
+printf 'curl %s\n' "$*" >>"$ZC_FAKE/calls.log"
+out=''
+url=''
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -o) out="$2"; shift ;;
+    --retry) shift ;;
+    -*) ;;
+    *) url="$1" ;;
+  esac
+  shift
+done
+if [ -n "${FAKE_CURL_EXIT:-}" ]; then
+  echo "curl: (22) The requested URL returned error: 404" >&2
+  exit "$FAKE_CURL_EXIT"
+fi
+served="$ZC_FAKE/served/${url##*/}"
+if [ ! -f "$served" ] || [ -z "$out" ]; then
+  echo "curl: (22) The requested URL returned error: 404" >&2
+  exit 22
+fi
+if [ -n "${FAKE_CURL_TRUNCATE:-}" ]; then
+  head -c "$FAKE_CURL_TRUNCATE" "$served" >"$out"
+else
+  cp "$served" "$out"
+fi

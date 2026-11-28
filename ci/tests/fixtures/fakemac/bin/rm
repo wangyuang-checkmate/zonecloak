@@ -1,0 +1,15 @@
+#!/bin/bash
+# The real rm, except that it refuses any path containing FAKE_RM_FAIL, the way macOS refuses to
+# let a terminal delete a protected app.
+if [ -n "${FAKE_RM_FAIL:-}" ]; then
+  for argument in "$@"; do
+    case "$argument" in
+      *"$FAKE_RM_FAIL"*)
+        printf 'rm refused %s\n' "$argument" >>"$ZC_FAKE/calls.log"
+        echo "rm: $argument: Operation not permitted" >&2
+        exit 1
+        ;;
+    esac
+  done
+fi
+exec /bin/rm "$@"

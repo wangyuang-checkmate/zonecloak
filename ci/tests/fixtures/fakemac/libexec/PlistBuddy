@@ -1,0 +1,20 @@
+#!/bin/bash
+# PlistBuddy -c 'Print :KEY' FILE for a string value of a top-level key.
+if [ "$#" -ne 3 ] || [ "$1" != "-c" ]; then
+  echo "PlistBuddy stub: unexpected arguments: $*" >&2
+  exit 64
+fi
+case "$2" in
+  "Print :"?*) key="${2#Print :}" ;;
+  *) echo "PlistBuddy stub: unexpected command: $2" >&2; exit 64 ;;
+esac
+if [ ! -f "$3" ]; then
+  echo "File Doesn't Exist, Will Create: $3"
+  exit 1
+fi
+value="$(sed -n "/<key>$key<\/key>/{n;s/.*<string>\(.*\)<\/string>.*/\1/p;}" "$3")"
+if [ -z "$value" ]; then
+  echo "Print: Entry, \":$key\", Does Not Exist" >&2
+  exit 1
+fi
+printf '%s\n' "$value"

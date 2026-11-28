@@ -1,0 +1,7 @@
+#!/bin/bash
+# id -u: the user the test says is running the script (FAKE_UID), an ordinary one otherwise.
+if [ "$#" -ne 1 ] || [ "$1" != "-u" ]; then
+  echo "id stub: unexpected arguments: $*" >&2
+  exit 64
+fi
+echo "${FAKE_UID:-501}"

@@ -1,0 +1,8 @@
+#!/bin/bash
+# sw_vers -productVersion (FAKE_MACOS_VERSION; FAKE_SW_VERS_EXIT makes it fail).
+if [ "${1:-}" != "-productVersion" ]; then
+  echo "sw_vers stub: unexpected arguments: $*" >&2
+  exit 64
+fi
+[ -z "${FAKE_SW_VERS_EXIT:-}" ] || exit "$FAKE_SW_VERS_EXIT"
+echo "${FAKE_MACOS_VERSION:-15.5}"

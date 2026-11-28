@@ -1,0 +1,31 @@
+#!/bin/bash
+# open -g APP [--env NAME=VALUE]...: "starts" the app, which means writing the bundle's path to
+# $ZC_FAKE/running.
+#   FAKE_OPEN_EXIT    fail with this status instead
+#   FAKE_WONT_START   versions that die at once: accepted, but never running
+printf 'open %s\n' "$*" >>"$ZC_FAKE/calls.log"
+if [ -n "${FAKE_OPEN_EXIT:-}" ]; then
+  echo "The application cannot be opened for an unexpected reason" >&2
+  exit "$FAKE_OPEN_EXIT"
+fi
+app=''
+background=0
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -g) background=1 ;;
+    --env) shift ;;
+    -*) echo "open stub: unexpected option: $1" >&2; exit 64 ;;
+    *) app="$1" ;;
+  esac
+  shift
+done
+if [ "$background" -ne 1 ] || [ ! -d "$app" ]; then
+  echo "The file $app does not exist." >&2
+  exit 1
+fi
+version="$(sed -n '/<key>ZCVersion<\/key>/{n;s/.*<string>\(.*\)<\/string>.*/\1/p;}' "$app/Contents/Info.plist")"
+case " ${FAKE_WONT_START:-} " in
+  *" $version "*) exit 0 ;;
+esac
+/bin/rm -f "$ZC_FAKE/running.ttl"
+printf '%s\n' "$app" >"$ZC_FAKE/running"

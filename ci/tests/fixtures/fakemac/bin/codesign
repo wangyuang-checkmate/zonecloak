@@ -1,0 +1,22 @@
+#!/bin/bash
+# codesign --verify --deep --strict BUNDLE
+#   FAKE_CODESIGN_EXIT         every check fails with this status
+#   FAKE_CODESIGN_FAIL_MATCH   a check fails when the bundle's path contains this text
+printf 'codesign %s\n' "$*" >>"$ZC_FAKE/calls.log"
+if [ "$#" -ne 4 ] || [ "$1 $2 $3" != "--verify --deep --strict" ]; then
+  echo "codesign stub: unexpected arguments: $*" >&2
+  exit 64
+fi
+if [ -n "${FAKE_CODESIGN_EXIT:-}" ]; then
+  echo "$4: invalid signature (code or signature have been modified)" >&2
+  exit "$FAKE_CODESIGN_EXIT"
+fi
+if [ -n "${FAKE_CODESIGN_FAIL_MATCH:-}" ]; then
+  case "$4" in
+    *"$FAKE_CODESIGN_FAIL_MATCH"*)
+      echo "$4: a sealed resource is missing or invalid" >&2
+      exit 1
+      ;;
+  esac
+fi
+exit 0
