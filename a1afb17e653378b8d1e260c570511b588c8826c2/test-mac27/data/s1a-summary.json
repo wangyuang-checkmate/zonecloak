@@ -1,0 +1,66 @@
+{
+ "cases": {
+  "s1a-control": {
+   "foundation": "GMT",
+   "foundationOK": false,
+   "foundationOffset": 0,
+   "libcAbbreviation": "UTC",
+   "libcOK": false,
+   "libcOffset": 0,
+   "parentPid": 1,
+   "sandboxed": false,
+   "tzInEnvironment": null
+  },
+  "s1a-open": {
+   "foundation": "Asia/Tokyo",
+   "foundationOK": true,
+   "foundationOffset": 32400,
+   "libcAbbreviation": "JST",
+   "libcOK": true,
+   "libcOffset": 32400,
+   "parentPid": 1,
+   "sandboxed": false,
+   "tzInEnvironment": "Asia/Tokyo"
+  },
+  "s1a-sandbox": {
+   "foundation": "Asia/Tokyo",
+   "foundationOK": true,
+   "foundationOffset": 32400,
+   "libcAbbreviation": "JST",
+   "libcOK": true,
+   "libcOffset": 32400,
+   "parentPid": 1,
+   "sandboxed": true,
+   "tzInEnvironment": "Asia/Tokyo"
+  },
+  "s1a-sandbox-control": {
+   "foundation": "GMT",
+   "foundationOK": false,
+   "foundationOffset": 0,
+   "libcAbbreviation": "UTC",
+   "libcOK": false,
+   "libcOffset": 0,
+   "parentPid": 1,
+   "sandboxed": true,
+   "tzInEnvironment": null
+  },
+  "s1a-workspace": {
+   "foundation": "Asia/Tokyo",
+   "foundationOK": true,
+   "foundationOffset": 32400,
+   "libcAbbreviation": "JST",
+   "libcOK": true,
+   "libcOffset": 32400,
+   "parentPid": 1,
+   "sandboxed": false,
+   "tzInEnvironment": "Asia/Tokyo"
+  }
+ },
+ "controlClean": true,
+ "expectedOffsetSeconds": 32400,
+ "openToolWorks": true,
+ "pass": true,
+ "sandboxedWorks": true,
+ "workspaceWorks": true,
+ "zone": "Asia/Tokyo"
+}

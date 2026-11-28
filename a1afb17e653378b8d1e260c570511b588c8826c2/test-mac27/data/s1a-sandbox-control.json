@@ -1,0 +1,29 @@
+{
+  "arguments" : [
+    "report",
+    "--no-web",
+    "--out",
+    "\/Users\/runner\/work\/_temp\/zc-results\/data\/s1a-sandbox-control.json"
+  ],
+  "bundleIdentifier" : "app.zonecloak.ZCProbeSandboxed",
+  "environment" : {
+    "__XPC_TZ" : null,
+    "TZ" : null,
+    "TZFILE" : null
+  },
+  "environmentCount" : 122,
+  "foundation" : {
+    "autoupdatingZone" : "GMT",
+    "offsetSeconds" : 0,
+    "zone" : "GMT"
+  },
+  "libc" : {
+    "abbreviation" : "UTC",
+    "gmtoffSeconds" : 0
+  },
+  "os" : "Version 27.0.1 (Build 26A434)",
+  "parentPid" : 1,
+  "pid" : 12031,
+  "sandboxed" : true,
+  "startTime" : 1795856811.5216269
+}

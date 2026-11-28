@@ -1,0 +1,29 @@
+{
+  "arguments" : [
+    "report",
+    "--no-web",
+    "--out",
+    "\/Users\/runner\/work\/_temp\/zc-results\/data\/s1a-control.json"
+  ],
+  "bundleIdentifier" : "app.zonecloak.ZCProbe",
+  "environment" : {
+    "__XPC_TZ" : null,
+    "TZ" : null,
+    "TZFILE" : null
+  },
+  "environmentCount" : 120,
+  "foundation" : {
+    "autoupdatingZone" : "GMT",
+    "offsetSeconds" : 0,
+    "zone" : "GMT"
+  },
+  "libc" : {
+    "abbreviation" : "UTC",
+    "gmtoffSeconds" : 0
+  },
+  "os" : "Version 27.0.1 (Build 26A434)",
+  "parentPid" : 1,
+  "pid" : 10658,
+  "sandboxed" : false,
+  "startTime" : 1795856762.7297871
+}
