@@ -145,6 +145,23 @@ public enum StringKey: String, CaseIterable, Sendable {
     case checkBrowser
     case checkLoginItem
     case checkLocation
+
+    // Browser hardening.
+    case hardeningOff
+    case hardeningSupported
+    case hardeningNotControllable
+    case hardeningWithheld
+    case hardeningUnavailable
+    case hardeningWebRTCStrict
+    case hardeningWebRTCTun
+    case hardeningWebRTCPartial
+    case hardeningBlockLocation
+    case hardeningRestart
+    case firefoxPolicyTaken
+    case firefoxUserPoliciesDisabled
+    case firefoxPoliciesDisabled
+    case policyLayerSystem
+    case policyLayerManaged
 }
 
 public enum Strings {
@@ -329,6 +346,31 @@ public enum Strings {
         case .checkBrowser: return ("{subject}：验证页的每个通道都是目标时区", "{subject}: every channel of the verify page shows the target zone")
         case .checkLoginItem: return ("登录项", "login item")
         case .checkLocation: return ("安装位置", "install location")
+        default: return hardening(key)
+        }
+    }
+
+    private static func hardening(_ key: StringKey) -> (zh: String, en: String) {
+        switch key {
+        case .hardeningOff: return ("未开启", "off")
+        case .hardeningSupported: return ("支持", "supported")
+        case .hardeningNotControllable: return ("WebRTC 不可控", "WebRTC cannot be controlled here")
+        case .hardeningWithheld: return ("未提供（测试未通过）", "not offered (it did not pass testing)")
+        case .hardeningUnavailable: return ("此 Mac 上不可用：{reason}", "not available on this Mac: {reason}")
+        case .hardeningWebRTCStrict: return ("WebRTC 严格", "WebRTC strict")
+        case .hardeningWebRTCTun: return ("WebRTC（TUN / 系统级 VPN）", "WebRTC (TUN / system VPN)")
+        case .hardeningWebRTCPartial: return ("WebRTC（仅部分键）", "WebRTC (some keys only)")
+        case .hardeningBlockLocation: return ("阻断定位", "location block")
+        case .hardeningRestart: return ("重启后生效：{apps}", "takes effect after a restart: {apps}")
+        case .firefoxPolicyTaken:
+            return ("{layer}已有 {policy} 策略，用户级的同名策略会被整条丢弃",
+                    "the {layer} level already has a {policy} policy, so Firefox would discard the user-level one as a whole")
+        case .firefoxUserPoliciesDisabled:
+            return ("{layer}设置了 DisableMacOSUserPolicies", "DisableMacOSUserPolicies is set at the {layer} level")
+        case .firefoxPoliciesDisabled:
+            return ("系统级的 EnterprisePoliciesEnabled 不是 true", "EnterprisePoliciesEnabled at the system level is not true")
+        case .policyLayerSystem: return ("系统级", "system")
+        case .policyLayerManaged: return ("受管级", "managed")
         default: return (key.rawValue, key.rawValue)
         }
     }
