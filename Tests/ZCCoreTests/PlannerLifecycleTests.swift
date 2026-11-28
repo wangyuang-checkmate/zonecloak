@@ -215,6 +215,45 @@ final class PlannerLifecycleTests: XCTestCase {
         XCTAssertTrue(sim.terminated.isEmpty)
     }
 
+    // Measured: a quit request that reaches an app while it is still starting can go nowhere
+    // (Chrome on macOS 15 right after a cold start, Safari on macOS 27 in the self-check).
+    func testAQuitRequestThatGotLostIsRepeated() {
+        let sim = Sim()
+        sim.rule(Sim.chrome, .follow, enforce: .auto)
+        sim.start()
+        sim.losesQuitRequests[Sim.chrome] = 1
+        let cold = sim.coldStart(Sim.chrome)
+        sim.advance(2)
+        XCTAssertEqual(sim.terminated, [cold], "asked once, at once")
+        XCTAssertEqual(sim.instances(Sim.chrome).map(\.key), [cold], "and nothing came of it")
+        sim.advance(2)
+        XCTAssertEqual(sim.terminated, [cold, cold], "asked again after three seconds")
+        sim.advance(10)
+        XCTAssertEqual(sim.instances(Sim.chrome).count, 1)
+        XCTAssertNotEqual(sim.instances(Sim.chrome).first?.key, cold)
+        XCTAssertEqual(sim.row(Sim.chrome).status, .active(.injected))
+        XCTAssertEqual(sim.terminated.count, 2, "an app that is quitting is not asked a third time")
+    }
+
+    func testAnAppThatWillNotQuitIsAskedThreeTimesThenLeftAlone() {
+        let sim = Sim()
+        sim.rule(Sim.word, .follow, enforce: .ask)
+        sim.start()
+        sim.refusesQuit = [Sim.word]
+        let old = sim.coldStart(Sim.word)
+        sim.send(.userRelaunch(bundleID: Sim.word, urls: []))
+        sim.advance(1)
+        XCTAssertEqual(sim.terminated, [old])
+        sim.advance(3)
+        XCTAssertEqual(sim.terminated, [old, old])
+        sim.advance(7)
+        XCTAssertEqual(sim.terminated, [old, old, old], "once more halfway through")
+        sim.advance(60)
+        XCTAssertEqual(sim.terminated.count, 3, "after the timeout nothing more is sent")
+        XCTAssertEqual(sim.row(Sim.word).status, .waitingQuit)
+        XCTAssertEqual(sim.instances(Sim.word).map(\.key), [old], "never forced")
+    }
+
     func testWaitingCancellingAndExpiryAreReported() {
         let sim = Sim()
         sim.rule(Sim.word, .follow, enforce: .ask)

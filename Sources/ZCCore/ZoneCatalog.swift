@@ -52,6 +52,14 @@ public struct ZoneCatalog: Sendable {
         return true
     }
 
+    /// Whether a zone name may be put into an app's environment. Besides place names that is the
+    /// zone a system set to universal time is in: it is never offered as a target, but an app
+    /// "kept real" on such a system has to be pinned to it, and the two names are unambiguous
+    /// for every reader (no sign to misread, unlike "GMT+8").
+    public static func isPassable(_ raw: String) -> Bool {
+        isWellFormed(raw) || raw == "UTC" || raw == "GMT"
+    }
+
     private static func isLetter(_ s: Unicode.Scalar) -> Bool {
         (s.value >= 65 && s.value <= 90) || (s.value >= 97 && s.value <= 122)
     }

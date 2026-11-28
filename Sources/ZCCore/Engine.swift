@@ -75,7 +75,6 @@ public final class EngineDriver {
     private let toolStart: Timestamp
     private var queue: [Event] = []
     private var draining = false
-    private var knownSystemZone: ZoneID?
     private var stopped = false
 
     /// Called after every batch of events, when what the UI shows may have changed.
@@ -163,11 +162,12 @@ public final class EngineDriver {
             let event = queue.removeFirst()
             world = makeWorld(platform.snapshot(managed: managedBundles()))
             // A change of the system zone is noticed here rather than through a notification of its
-            // own, so that it is recorded before anything is judged against the new zone.
-            if let known = knownSystemZone, known != world.systemZone {
+            // own, so that it is recorded before anything is judged against the new zone. The zone
+            // last seen is part of the saved state: a change made while the tool was not running
+            // is noticed at its next start in the same way.
+            if let known = state.lastSystemZone, known != world.systemZone {
                 step(.carrierChanged(.systemZone(from: known, to: world.systemZone)))
             }
-            knownSystemZone = world.systemZone
             step(event)
         }
     }

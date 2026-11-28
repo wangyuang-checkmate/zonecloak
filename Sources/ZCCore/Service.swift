@@ -166,7 +166,8 @@ public final class Service {
                 }
             }
         }
-        if let home = config.homeZone, catalog.canonicalize(home) == nil { out.homeZone = nil }
+        // The home zone is whatever the system zone was, which on some systems is universal time.
+        if let home = config.homeZone, catalog.canonicalize(home) == nil, home != "UTC", home != "GMT" { out.homeZone = nil }
         return out
     }
 
@@ -446,6 +447,7 @@ public final class Service {
             switch kind {
             case .launched: return (CLIExit.ok, say(.cliStarted, [:]))
             case .delivered: return (CLIExit.ok, say(.cliDelivered, [:]))
+            case .misdelivered: return (CLIExit.error, say(.cliMisdelivered, [:]))
             case .launchFailed: return (CLIExit.error, say(.cliStartFailed, [:]))
             case .launchStalled: return (CLIExit.error, say(.cliStartStalled, ["seconds": String(Int(timing.launchTimeout))]))
             case .launchIgnored(.busy): return (CLIExit.refused, say(.cliBusy, [:]))
@@ -462,7 +464,13 @@ public final class Service {
         let say = phrase(for: app)
         wait(request: id, for: app, seconds: timing.quitTimeout + timing.reopenDelay + timing.launchTimeout + 10, onReport: { kind in
             switch kind {
-            case .launched, .delivered: return (CLIExit.ok, say(.cliRestarted, [:]))
+            case .launched, .delivered:
+                // Measured with default settings: Chromium brings its windows back when asked to,
+                // Firefox and Safari start with a fresh window.
+                let family = AppFamily.of(app)
+                let hint = family == .firefox || family == .safari ? "\n" + say(.cliSessionHint, [:]) : ""
+                return (CLIExit.ok, say(.cliRestarted, [:]) + hint)
+            case .misdelivered: return (CLIExit.error, say(.cliMisdelivered, [:]))
             case .nothingToRestart: return (CLIExit.ok, say(.cliNothingToRestart, [:]))
             case .waitingForQuit:
                 return (CLIExit.didNotQuit, say(urls.isEmpty ? .cliDidNotQuit : .cliDidNotQuitDropped, ["seconds": String(Int(timing.quitTimeout))]))

@@ -202,6 +202,21 @@ final class ServiceTests: XCTestCase {
         XCTAssertTrue(platform.terminated.isEmpty)
     }
 
+    func testARestartSaysWhenTheWindowsDoNotComeBackByThemselves() {
+        boot()
+        platform.install("org.mozilla.firefox", name: "Firefox")
+        platform.install("com.apple.Safari", name: "Safari")
+        for (app, hinted) in [(chrome, false), ("org.mozilla.firefox", true), ("com.apple.Safari", true), (word, false)] {
+            manage(app)
+            platform.coldStart(app)
+            let id = send(.relaunch(app: app))
+            platform.advance(10)
+            let done = answer(id)
+            XCTAssertEqual(done?.exitCode, 0, app)
+            XCTAssertEqual(done?.output.contains("History menu") ?? false, hinted, "\(app): \(done?.output ?? "")")
+        }
+    }
+
     func testAPlainRestartThatDoesNotQuitSaysNothingAboutAddresses() {
         boot()
         manage(word)

@@ -46,15 +46,24 @@ public enum Planner {
         return bundleID.lowercased().hasPrefix("com.apple.")
     }
 
-    /// The zone that apps without a rule read: the session variable in scope B, otherwise the system zone.
+    /// The zone an app started without a zone of its own reads right now: the session variable
+    /// while the session holds one, otherwise the system zone. This is a fact about the machine,
+    /// not about the configured scope: the variable is in the session a moment before scope B is
+    /// configured and a moment after it is left, and a start in between inherits it all the same.
     public static func carrierZone(_ config: Config, _ world: World) -> ZoneID {
-        if config.carrier == .session, let z = world.sessionZone { return z }
-        return world.systemZone
+        world.sessionZone ?? world.systemZone
     }
 
     public static func realZone(_ config: Config, _ world: World) -> ZoneID {
         if config.carrier == .system, let home = config.homeZone { return home }
         return world.systemZone
+    }
+
+    /// Whether a launch can give an app this zone: the carrier already does, or the name may be
+    /// put into an environment. A rule that asks for anything else cannot be satisfied, and no
+    /// app is quit or started on its account.
+    static func canDeliver(_ zone: ZoneID, _ config: Config, _ world: World) -> Bool {
+        same(zone, carrierZone(config, world)) || ZoneCatalog.isPassable(zone)
     }
 
     public static func activeZone(_ state: EngineState, _ config: Config, _ world: World) -> ZoneID {
@@ -69,7 +78,11 @@ public enum Planner {
         switch rule.mode {
         case .follow: return activeZone(state, config, world)
         case .fixed(let z): return z
-        case .real: return realZone(config, world)
+        case .real:
+            // In scope C the real zone is the recorded home zone. Without one it is not known,
+            // and the system zone, which is the disguise there, must not stand in for it.
+            if config.carrier == .system, config.homeZone == nil { return nil }
+            return realZone(config, world)
         }
     }
 
@@ -107,6 +120,28 @@ public enum Planner {
 
     static func ambient(_ p: Proc, _ state: EngineState, _ config: Config, _ world: World) -> ZoneID {
         sessionZone(at: p.key.start, state) ?? systemZone(for: p, state, config, world)
+    }
+
+    /// In scope C, a second zone a process may be running with: the current system zone, for a
+    /// process without a zone of its own that was born under another one and has not been shown
+    /// to follow a change. Whether it followed is not known, so it counts as being in a zone
+    /// only when both candidates are that zone.
+    static func otherCandidate(_ p: Proc, _ state: EngineState, _ config: Config, _ world: World) -> ZoneID? {
+        guard config.carrier == .system, !followsLive(p.bundleID, config) else { return nil }
+        switch p.env {
+        case .readable(let tz, _):
+            if tz != nil { return nil }
+        case .unreadable:
+            if state.ledger[p.key]?.tz != nil || sessionZone(at: p.key.start, state) != nil { return nil }
+        }
+        let born = systemZone(for: p, state, config, world)
+        return same(born, world.systemZone) ? nil : world.systemZone
+    }
+
+    /// Whether this process can be relied on to run with `zone`.
+    static func runs(_ p: Proc, with zone: ZoneID, _ state: EngineState, _ config: Config, _ world: World) -> Bool {
+        guard same(actual(p, state, config, world), zone) else { return false }
+        return otherCandidate(p, state, config, world).map { same($0, zone) } ?? true
     }
 
     /// The zone this process is taken to be running with. A readable environment is the primary
@@ -159,11 +194,8 @@ public enum Planner {
     /// How the wanted zone would reach a freshly started instance of this app.
     static func plannedInjection(_ bundleID: BundleID, _ state: EngineState, _ config: Config, _ world: World) -> Injection {
         if !same(want(bundleID, state, config, world), carrierZone(config, world)) { return .explicitEnv }
-        switch config.carrier {
-        case .none: return .none
-        case .session: return .sessionVar
-        case .system: return .systemZone
-        }
+        if world.sessionZone != nil { return .sessionVar }
+        return config.carrier == .system ? .systemZone : .none
     }
 
     static func verifyResult(_ bundleID: BundleID, _ injection: Injection, _ state: EngineState, _ world: World) -> VerifyResult? {
@@ -179,26 +211,36 @@ public enum Planner {
 
     public static func classify(_ p: Proc, _ state: EngineState, _ config: Config, _ world: World) -> ProcStatus {
         let b = p.bundleID
-        let a = actual(p, state, config, world)
         guard let t = target(b, state, config, world) else {
-            return same(a, carrierZone(config, world)) ? .unmanaged : .stale
+            if runs(p, with: carrierZone(config, world), state, config, world) { return .unmanaged }
+            // Somebody else's instance next to others is nothing the tool restarts, rule or no rule.
+            return isExternal(p, state, world) ? .external : .stale
         }
         let own = injection(of: p, state, config)
-        if same(a, t) {
+        if runs(p, with: t, state, config, world) {
             if verifyResult(b, own, state, world) == .fail { return .ineffective }
             return .active(evidence(p, target: t, injection: own, state, world))
         }
         if verifyResult(b, plannedInjection(b, state, config, world), state, world) == .fail { return .ineffective }
+        // A zone no launch can deliver: a restart would bring the app back exactly as it is.
+        if !canDeliver(t, config, world) { return .ineffective }
         if isExternal(p, state, world) { return .external }
         return .needsRelaunch
     }
 
     static func evidence(_ p: Proc, target t: ZoneID, injection: Injection, _ state: EngineState, _ world: World) -> Evidence {
-        if injection == .none { return .native }
+        // TZFILE outranks TZ for part of the system and may point anywhere: nothing is known for sure.
+        if case .readable(_, true) = p.env { return .presumed }
+        if injection == .none {
+            // "Nothing had to be passed" is known from a readable environment or from the tool's
+            // own record of the start. For anything else it is an assumption.
+            if p.env == .unreadable, state.ledger[p.key] == nil { return .presumed }
+            return .native
+        }
         if verifyResult(p.bundleID, injection, state, world) == .pass { return .verified }
         switch p.env {
-        case .readable(let tz, let hasTZFILE):
-            if let tz = tz, same(tz, t), !hasTZFILE { return .injected }
+        case .readable(let tz, _):
+            if let tz = tz, same(tz, t) { return .injected }
         case .unreadable:
             if let tz = state.ledger[p.key]?.tz, same(tz, t) { return .injected }
         }
@@ -209,7 +251,14 @@ public enum Planner {
     /// Nothing is ever handed to such an instance.
     public static func hasWrongZoneInstance(_ bundleID: BundleID, _ state: EngineState, _ config: Config, _ world: World) -> Bool {
         let wanted = want(bundleID, state, config, world)
-        return instances(of: bundleID, world).contains { !isForeign($0, state) && !same(actual($0, state, config, world), wanted) }
+        return instances(of: bundleID, world).contains { !isForeign($0, state) && !runs($0, with: wanted, state, config, world) }
+    }
+
+    /// A reopen whose completion is overdue. The promise is kept on disk in case the tool dies,
+    /// but it no longer holds anything back: the user starting or restarting the app replaces it.
+    static func hasOverdueReopen(_ bundleID: BundleID, _ state: EngineState) -> Bool {
+        guard case .launching? = state.intents[bundleID]?.phase else { return false }
+        return state.pendingLaunches[bundleID] == nil
     }
 
     /// Whether the tool is in the middle of quitting or starting this app, or waiting for it to quit.
@@ -275,6 +324,7 @@ public enum Planner {
         endSuspension(&state, config, world)
 
         handle(event, &state, config, world, &actions)
+        state.lastSystemZone = world.systemZone
         advanceIntents(&state, config, world, &actions)
         observe(&state, config, world, &actions)
         keepWarm(&state, config, world, &actions)
@@ -296,13 +346,22 @@ public enum Planner {
             state.draining = false
             let alive = Set(world.procs.map(\.key))
             state.ledger = state.ledger.filter { alive.contains($0.key) }
+            // The session variable does not outlive the login session it was written into: what
+            // the log says about an earlier login is not true of this one. When the start of this
+            // login is not known and the session holds no variable now, nothing is assumed either.
+            if let login = world.loginTime {
+                state.epochs.removeAll { $0.isSessionEvent && $0.time < login }
+            } else if world.sessionZone == nil {
+                state.epochs.removeAll { $0.isSessionEvent }
+            }
             for b in state.intents.keys.sorted() {
                 guard var intent = state.intents[b] else { continue }
                 // A reopen that was already handed to the system: if its product is running, it is
-                // ours, whatever happened to the tool in between.
+                // ours, whatever happened to the tool in between. Only an ordinary start can be
+                // that product; an instance somebody started in their own way never is.
                 if case .launching(let since, let tz) = intent.phase {
                     let product = instances(of: b, world)
-                        .filter { state.ledger[$0.key] == nil && $0.key.start >= since - 1 }
+                        .filter { state.ledger[$0.key] == nil && $0.key.start >= since - 1 && isOrdinaryStart($0) }
                         .min { $0.key.start < $1.key.start }
                     if let product = product {
                         state.ledger[product.key] = LedgerEntry(tz: tz, args: intent.args, launchedAt: since)
@@ -377,11 +436,15 @@ public enum Planner {
                 }
                 if reopening { state.intents[b] = nil }
                 actions.append(.report(AppReport(b, .launched)))
-            } else if outcome.key != nil {
+            } else if let key = outcome.key {
                 // The open landed on an instance that already existed: nothing is recorded, and
                 // that instance is evaluated below as a process the tool did not start.
                 if reopening { state.intents[b] = nil }
-                actions.append(.report(AppReport(b, .delivered)))
+                // Which instance takes an open is the system's choice. When it chose one that runs
+                // in another zone (somebody else's, next to the tool's own), say so.
+                let landed = world.procs.first { $0.key == key }
+                let right = landed.map { runs($0, with: want(b, state, config, world), state, config, world) } ?? true
+                actions.append(.report(AppReport(b, right ? .delivered : .misdelivered)))
             } else {
                 let reason = outcome.error ?? "no application was returned"
                 actions.append(.log("launch of \(b) failed: \(reason)"))
@@ -415,6 +478,7 @@ public enum Planner {
                 state.intents[b] = intent
                 break
             }
+            if hasOverdueReopen(b, state) { state.intents[b] = nil }
             if operationInProgress(b, state) || state.intents[b] != nil {
                 actions.append(.report(AppReport(b, .launchIgnored(.busy))))
                 break
@@ -444,6 +508,7 @@ public enum Planner {
                 // Starting the app is an answer to the question too.
                 state.intents[b] = nil
             }
+            if hasOverdueReopen(b, state) { state.intents[b] = nil }
             guard !operationInProgress(b, state), state.intents[b] == nil else {
                 actions.append(.report(AppReport(b, .launchIgnored(.busy))))
                 break
@@ -547,6 +612,13 @@ public enum Planner {
 
     // MARK: Relaunch
 
+    /// When a quit request that has had no effect is repeated, in seconds after the first one.
+    /// Measured: a request that reaches an app while it is still starting can go nowhere. The
+    /// repeats are the same graceful request; nothing is ever escalated.
+    static func askAgainAfter(_ timing: Timing) -> [Double] {
+        [min(3, timing.quitTimeout / 4), timing.quitTimeout / 2]
+    }
+
     /// Starts quitting the instances that run in the wrong zone. `false` when there are none.
     @discardableResult
     private static func startRelaunch(_ b: BundleID, source: RelaunchSource, urls: [String],
@@ -554,9 +626,11 @@ public enum Planner {
                                       _ actions: inout [Action]) -> Bool {
         guard state.intents[b] == nil, state.pendingLaunches[b] == nil else { return false }
         let wanted = want(b, state, config, world)
+        // Nothing is quit for a zone the reopen could not give it.
+        guard canDeliver(wanted, config, world) else { return false }
         // Instances in the right zone and external instances are never touched.
         let victims = instances(of: b, world).filter {
-            !isExternal($0, state, world) && !same(actual($0, state, config, world), wanted)
+            !isExternal($0, state, world) && !runs($0, with: wanted, state, config, world)
         }
         guard let first = victims.first else { return false }
         let replay = (state.ledger[first.key]?.args ?? []).filter { !toolArguments.contains($0) }
@@ -574,8 +648,8 @@ public enum Planner {
         let wanted = want(b, state, config, world)
         var environment: [String: String] = [:]
         if !same(wanted, carrierZone(config, world)) {
-            // Last line of defence: only a plain Region/City name ever reaches an app's environment.
-            if ZoneCatalog.isWellFormed(wanted) {
+            // Last line of defence: only a name that is safe to pass ever reaches an app's environment.
+            if ZoneCatalog.isPassable(wanted) {
                 environment = ["TZ": wanted, "__XPC_TZ": wanted]
             } else {
                 actions.append(.log("the zone wanted for \(b) is not a valid identifier; it is started without one"))
@@ -595,7 +669,7 @@ public enum Planner {
         // instance in the right zone is running, landing on it is exactly what is wanted.
         let running = instances(of: b, world)
         let newInstance = !running.isEmpty && running.allSatisfy {
-            isForeign($0, state) && !same(actual($0, state, config, world), wanted)
+            isForeign($0, state) && !runs($0, with: wanted, state, config, world)
         }
         actions.append(.launch(LaunchRequest(opID: opID, bundleID: b, bundlePath: path, environment: environment,
                                              arguments: arguments, urls: urls, hidden: hidden, newInstance: newInstance)))
@@ -603,6 +677,13 @@ public enum Planner {
 
     private static func advanceIntents(_ state: inout EngineState, _ config: Config, _ world: World, _ actions: inout [Action]) {
         let alive = Set(world.procs.map(\.key))
+        defer {
+            // The count belongs to a quit that is under way and to nothing else.
+            state.quitAsks = state.quitAsks.filter { entry in
+                if case .terminating? = state.intents[entry.key]?.phase { return true }
+                return false
+            }
+        }
         for b in state.intents.keys.sorted() {
             guard var intent = state.intents[b] else { continue }
             let victimsAlive = intent.victims.contains { alive.contains($0) }
@@ -618,6 +699,13 @@ public enum Planner {
                     intent.urls = []
                     demote(b, &state, world)
                     actions.append(.report(AppReport(b, .waitingForQuit)))
+                } else {
+                    let asked = state.quitAsks[b] ?? 1
+                    let again = askAgainAfter(config.timing)
+                    if asked <= again.count, world.now - since >= again[asked - 1] {
+                        for key in intent.victims where alive.contains(key) { actions.append(.terminate(key)) }
+                        state.quitAsks[b] = asked + 1
+                    }
                 }
                 state.intents[b] = intent
             case .waitingQuit:
@@ -712,6 +800,7 @@ public enum Planner {
             let young = age < config.timing.repairWindow
             let restoredAtLogin = relaxedSince.map { p.key.start >= $0 } ?? false
             guard young || restoredAtLogin else { continue }
+            if hasOverdueReopen(b, state) { state.intents[b] = nil }
             guard state.intents[b] == nil else { continue }
 
             var starts = (state.guardState.autoStarts[b] ?? []).filter { world.now - $0 < config.timing.guardWindow }
@@ -731,9 +820,11 @@ public enum Planner {
 
     static func warmEligible(_ b: BundleID, _ state: EngineState, _ config: Config, _ world: World) -> Bool {
         guard config.enabled, config.syncEnabled, config.rules[b]?.keepWarm == true else { return false }
-        guard state.intents[b] == nil, state.pendingLaunches[b] == nil else { return false }
+        guard state.intents[b] == nil || hasOverdueReopen(b, state), state.pendingLaunches[b] == nil else { return false }
         guard !state.guardState.warmPaused.contains(b), !isSuspended(state, world), !state.draining else { return false }
         guard let t = target(b, state, config, world), !same(t, carrierZone(config, world)) else { return false }
+        // Never a hidden instance in a zone other than the wanted one.
+        guard ZoneCatalog.isPassable(t) else { return false }
         if verifyResult(b, .explicitEnv, state, world) == .fail { return false }
         return true
     }
@@ -743,7 +834,10 @@ public enum Planner {
         for b in state.runningBundles.subtracting(running) {
             // The last instance of b just exited.
             if let warmedAt = state.lastWarmLaunch[b] {
-                if world.now - warmedAt < config.timing.keepWarmQuickQuit {
+                if state.intents[b] != nil {
+                    // The tool itself asked it to quit, for a restart: that says nothing about
+                    // whether the user wants the app kept warm.
+                } else if world.now - warmedAt < config.timing.keepWarmQuickQuit {
                     let n = (state.guardState.warmQuickQuits[b] ?? 0) + 1
                     state.guardState.warmQuickQuits[b] = n
                     if n >= 2 { state.guardState.warmPaused.insert(b) }
@@ -779,7 +873,9 @@ public enum Planner {
         var deadlines: [Timestamp] = [world.now + config.timing.observeInterval]
         for intent in state.intents.values {
             switch intent.phase {
-            case .terminating(let since): deadlines.append(since + config.timing.quitTimeout)
+            case .terminating(let since):
+                deadlines.append(since + config.timing.quitTimeout)
+                deadlines.append(contentsOf: askAgainAfter(config.timing).map { since + $0 })
             case .waitingQuit: deadlines.append(intent.createdAt + config.timing.intentExpiry)
             case .reopening(let at): deadlines.append(at)
             case .launching(let since, _): deadlines.append(since + config.timing.intentExpiry)
@@ -807,6 +903,9 @@ public enum Planner {
         for p in world.procs where config.rules[p.bundleID] == nil && p.isRegularApp {
             if classify(p, state, config, world) == .stale { bundles.insert(p.bundleID) }
         }
+        // And every app the tool has quit and still owes a reopen, or is starting right now.
+        bundles.formUnion(state.intents.keys)
+        bundles.formUnion(state.pendingLaunches.keys)
         return bundles.sorted().map { row($0, state, config, world) }
     }
 
@@ -844,9 +943,10 @@ public enum Planner {
         guard !own.isEmpty else { return out }
         let pending = own.filter { $0 == .needsRelaunch }.count
 
-        if let activeStatus = own.first(where: { if case .active = $0 { return true } else { return false } }),
-           case .active(let evidence) = activeStatus {
-            out.status = .active(evidence)
+        let levels: [Evidence] = own.compactMap { if case .active(let level) = $0 { return level } else { return nil } }
+        // With several instances in the right zone the row claims no more than the least certain one.
+        if let weakest = levels.min(by: { $0.certainty < $1.certainty }) {
+            out.status = .active(weakest)
             out.pendingInstances = pending
         } else if own.contains(.ineffective) {
             out.status = .ineffective
@@ -874,6 +974,7 @@ private struct Persisted: Equatable {
     var autoProven: Set<String>
     var autoDemoted: Set<String>
     var cleanShutdown: Bool
+    var lastSystemZone: ZoneID?
 
     init(_ s: EngineState) {
         ledger = s.ledger
@@ -885,5 +986,6 @@ private struct Persisted: Equatable {
         autoProven = s.autoProven
         autoDemoted = s.autoDemoted
         cleanShutdown = s.cleanShutdown
+        lastSystemZone = s.lastSystemZone
     }
 }
