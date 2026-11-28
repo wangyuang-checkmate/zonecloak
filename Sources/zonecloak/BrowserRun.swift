@@ -243,6 +243,16 @@ final class BrowserRun: @unchecked Sendable {
             finish(outcome)
             return
         }
+        // Whether this browser's environment can be read from outside decides which evidence the
+        // engine has for it later, so the report says it.
+        if let seen = ProcProbe.proc(pid: app.processIdentifier, bundleID: browser.bundleID, bundlePath: "", isRegularApp: true) {
+            switch seen.env {
+            case .unreadable:
+                outcome.facts.append("environment=unreadable")
+            case .readable(let zone, _):
+                outcome.facts.append(zone == environment["TZ"] ? "environment=readable" : "environment=readable-without-the-zone")
+            }
+        }
         phase = .settling(until: Date().addingTimeInterval(1), outcome)
     }
 
