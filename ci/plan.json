@@ -1,11 +1,8 @@
 {
   "mode": "spike",
   "experiments": [
-    "S12",
-    "S2",
-    "S5",
     "S2b",
-    "S10"
+    "S2c"
   ],
   "release_probe": false,
   "builders": [
