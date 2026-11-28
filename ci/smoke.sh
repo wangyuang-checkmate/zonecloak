@@ -58,7 +58,8 @@ step "libc follows TZ ($id)" check libcFollowsTZ
 
 # --- the real app -----------------------------------------------------------------------------
 # Started by its own command line, with a state directory of its own, and asked a few things.
-home="$ZC_RESULTS/zc-home-$id"
+# Outside the results directory: everything in there is published.
+home="${RUNNER_TEMP:-/tmp}/zc-smoke-home-$id"
 rm -rf "$home" && mkdir -p "$home"
 cli() { ZC_HOME="$home" ZC_LANG=en "$app/Contents/MacOS/zonecloak" "$@"; }
 # cli_to FILE ARGS...  Runs a command and keeps its output as data.
@@ -95,7 +96,12 @@ browsers_left() {
 step "self-check with browsers ($id)" cli_to "$ZC_RESULTS/data/doctor-browsers-$id.txt" doctor --browsers
 sleep 2
 screencapture -x "$ZC_RESULTS/shots/after-browsers-$id.png" 2>/dev/null || true
-step "the self-check left no browser running ($id)" browsers_left
+if ! step "the self-check left no browser running ($id)" browsers_left; then
+  # For the record: does what was left go away by itself, and when?
+  waited=0
+  while [ "$waited" -lt 30 ] && ! browsers_left >/dev/null; do sleep 1; waited=$((waited + 1)); done
+  printf 'after %s more seconds: %s\n' "$waited" "$(browsers_left 2>&1 || true)" >"$ZC_RESULTS/data/browsers-left-$id.txt"
+fi
 step "the self-check left no files behind ($id)" sh -c "ls -A '$home/canary'; [ -z \"\$(ls -A '$home/canary')\" ]"
 for name in "Google Chrome" "Microsoft Edge" firefox Safari; do pkill -x "$name" 2>/dev/null || true; done
 # The menu, for a look at it: opened by the app itself, captured, closed again.

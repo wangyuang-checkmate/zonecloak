@@ -92,8 +92,16 @@ public struct ZoneCatalog: Sendable {
 
     /// The first name of the list a zone name belongs to; the name itself when it has no other names.
     public static func resolve(_ name: String) -> String {
-        ZoneLinks.canonical[name] ?? name
+        let first = ZoneLinks.canonical[name] ?? name
+        return universal[first] ?? first
     }
+
+    /// The name lists keep Coordinated Universal Time and Greenwich Mean Time apart. For
+    /// everything compared here they are one zone: the clock is the same at all times, Foundation
+    /// calls a system that is set to UTC "GMT", and JavaScript engines report "UTC" for both.
+    /// Neither can be a target (only places can), so this only ever decides whether a reported
+    /// name is the system's own zone.
+    private static let universal: [String: String] = ["Etc/UTC": "Etc/GMT"]
 
     /// The other names of each zone, by the first name of its list.
     static let otherNames: [String: [String]] = {

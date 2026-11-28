@@ -266,8 +266,10 @@ public final class Store {
         for name in names {
             let url = inboxURL.appendingPathComponent(name)
             guard CLIProtocol.isRequestFileName(name) else {
-                // A writer's temporary file is left alone while it is fresh; anything else goes.
-                if name.hasPrefix("."), let age = age(of: url, now: now), age < CLIProtocol.maxAgeSeconds { continue }
+                // A writer's temporary file is left alone while it is fresh, and it may be gone
+                // by now, renamed to its final name; anything else goes.
+                guard let age = age(of: url, now: now) else { continue }
+                if name.hasPrefix("."), age < CLIProtocol.maxAgeSeconds { continue }
                 unlink(url.path)
                 rejected.append(Rejected(fileName: name, reason: "not a request file", id: nil))
                 continue

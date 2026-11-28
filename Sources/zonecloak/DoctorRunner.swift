@@ -130,7 +130,7 @@ final class DoctorRunner {
 
     /// A browser is started only this long after the self-check began, so that the whole
     /// check ends before whoever asked for it stops waiting.
-    static let browserStartWindow = 170.0
+    static let browserStartWindow = 150.0
     static let browserSeconds = 40.0
 
     /// One check per known browser, one after the other. Chrome, Edge and Firefox get an instance
