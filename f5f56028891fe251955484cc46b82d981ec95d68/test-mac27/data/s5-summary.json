@@ -1,0 +1,241 @@
+{
+ "allBrowserQuitsClean": true,
+ "browsers": {
+  "chrome": {
+   "clean": 4,
+   "quits": 4,
+   "slowest": 0.10485899448394775
+  },
+  "edge": {
+   "clean": 4,
+   "quits": 4,
+   "slowest": 0.10147595405578613
+  },
+  "firefox": {
+   "clean": 4,
+   "quits": 4,
+   "slowest": 0.10236799716949463
+  },
+  "safari": {
+   "clean": 4,
+   "quits": 4,
+   "slowest": 1.4150599241256714
+  }
+ },
+ "pass": true,
+ "probeQuitsCleanly": true,
+ "quits": {
+  "quit-s2-chrome-America-New-York": {
+   "allExited": true,
+   "instances": [
+    {
+     "accepted": true,
+     "exitedAfterSeconds": 0.10485899448394775
+    }
+   ]
+  },
+  "quit-s2-chrome-Asia-Tokyo": {
+   "allExited": true,
+   "instances": [
+    {
+     "accepted": true,
+     "exitedAfterSeconds": 0.1032860279083252
+    }
+   ]
+  },
+  "quit-s2-chrome-Europe-Kyiv": {
+   "allExited": true,
+   "instances": [
+    {
+     "accepted": true,
+     "exitedAfterSeconds": 0.10342192649841309
+    }
+   ]
+  },
+  "quit-s2-chrome-control": {
+   "allExited": true,
+   "instances": [
+    {
+     "accepted": true,
+     "exitedAfterSeconds": 0.10457408428192139
+    }
+   ]
+  },
+  "quit-s2-edge-America-New-York": {
+   "allExited": true,
+   "instances": [
+    {
+     "accepted": true,
+     "exitedAfterSeconds": 0.10147595405578613
+    }
+   ]
+  },
+  "quit-s2-edge-Asia-Tokyo": {
+   "allExited": true,
+   "instances": [
+    {
+     "accepted": true,
+     "exitedAfterSeconds": 0.10137295722961426
+    }
+   ]
+  },
+  "quit-s2-edge-Europe-Kyiv": {
+   "allExited": true,
+   "instances": [
+    {
+     "accepted": true,
+     "exitedAfterSeconds": 0.10115301609039307
+    }
+   ]
+  },
+  "quit-s2-edge-control": {
+   "allExited": true,
+   "instances": [
+    {
+     "accepted": true,
+     "exitedAfterSeconds": 0.10103702545166016
+    }
+   ]
+  },
+  "quit-s2-firefox-America-New-York": {
+   "allExited": true,
+   "instances": [
+    {
+     "accepted": true,
+     "exitedAfterSeconds": 0.10226202011108398
+    }
+   ]
+  },
+  "quit-s2-firefox-Asia-Tokyo": {
+   "allExited": true,
+   "instances": [
+    {
+     "accepted": true,
+     "exitedAfterSeconds": 0.10236799716949463
+    }
+   ]
+  },
+  "quit-s2-firefox-Europe-Kyiv": {
+   "allExited": true,
+   "instances": [
+    {
+     "accepted": true,
+     "exitedAfterSeconds": 0.10149598121643066
+    }
+   ]
+  },
+  "quit-s2-firefox-control": {
+   "allExited": true,
+   "instances": [
+    {
+     "accepted": true,
+     "exitedAfterSeconds": 0.10061299800872803
+    }
+   ]
+  },
+  "quit-s2-safari-America-New-York": {
+   "allExited": true,
+   "instances": [
+    {
+     "accepted": true,
+     "exitedAfterSeconds": 0.40275001525878906
+    }
+   ]
+  },
+  "quit-s2-safari-Asia-Tokyo": {
+   "allExited": true,
+   "instances": [
+    {
+     "accepted": true,
+     "exitedAfterSeconds": 0.7497470378875732
+    }
+   ]
+  },
+  "quit-s2-safari-Europe-Kyiv": {
+   "allExited": true,
+   "instances": [
+    {
+     "accepted": true,
+     "exitedAfterSeconds": 1.4150599241256714
+    }
+   ]
+  },
+  "quit-s2-safari-control": {
+   "allExited": true,
+   "instances": [
+    {
+     "accepted": true,
+     "exitedAfterSeconds": 0.9187849760055542
+    }
+   ]
+  },
+  "s5-quit-probe": {
+   "allExited": true,
+   "instances": [
+    {
+     "accepted": true,
+     "exitedAfterSeconds": 0.1449589729309082
+    },
+    {
+     "accepted": true,
+     "exitedAfterSeconds": 0.1449589729309082
+    },
+    {
+     "accepted": true,
+     "exitedAfterSeconds": 0.1449589729309082
+    },
+    {
+     "accepted": true,
+     "exitedAfterSeconds": 0.1449589729309082
+    },
+    {
+     "accepted": true,
+     "exitedAfterSeconds": 0.1449589729309082
+    },
+    {
+     "accepted": true,
+     "exitedAfterSeconds": 0.1449589729309082
+    },
+    {
+     "accepted": true,
+     "exitedAfterSeconds": 0.1449589729309082
+    },
+    {
+     "accepted": true,
+     "exitedAfterSeconds": 0.1449589729309082
+    },
+    {
+     "accepted": true,
+     "exitedAfterSeconds": 0.1449589729309082
+    },
+    {
+     "accepted": true,
+     "exitedAfterSeconds": 0.1449589729309082
+    },
+    {
+     "accepted": true,
+     "exitedAfterSeconds": 0.1449589729309082
+    },
+    {
+     "accepted": true,
+     "exitedAfterSeconds": 0.1449589729309082
+    },
+    {
+     "accepted": true,
+     "exitedAfterSeconds": 0.1449589729309082
+    }
+   ]
+  },
+  "s5-quit-stubborn": {
+   "allExited": false,
+   "instances": [
+    {
+     "accepted": true,
+     "exitedAfterSeconds": null
+    }
+   ]
+  }
+ },
+ "stubbornStaysAndIsReported": true,
+ "tccLinesMentioningUs": 0
+}
