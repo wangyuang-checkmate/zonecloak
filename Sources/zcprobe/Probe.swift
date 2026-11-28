@@ -13,7 +13,11 @@ final class WebProbe: NSObject, WKNavigationDelegate {
     func start(completion: @escaping ([String: Any]) -> Void) {
         self.completion = completion
         let frame = NSRect(x: 0, y: 0, width: 320, height: 200)
-        let view = WKWebView(frame: frame, configuration: WKWebViewConfiguration())
+        // Nothing of the page is to stay on disk: the canary runs on every self-check, and an
+        // uninstall must find nothing of it left.
+        let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = .nonPersistent()
+        let view = WKWebView(frame: frame, configuration: configuration)
         view.navigationDelegate = self
         // The window is never put on screen; it only gives the view a normal home.
         let window = NSWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
