@@ -22,6 +22,9 @@ final class Sim {
     /// How many quit requests to an app go nowhere before one is acted on (an app that is still
     /// busy starting can lose a request).
     var losesQuitRequests: [BundleID: Int] = [:]
+    /// Apps that are slow to quit and whose system answers a request repeated meanwhile with
+    /// "not sent", as it does for an app that is already on its way out.
+    var refusesRepeatedQuit: Set<BundleID> = []
     /// Apps that start themselves again through LaunchServices, without TZ, as soon as they exit.
     var respawnsClean: Set<BundleID> = []
     /// Apps whose environment cannot be read back (SIP on and a restricted target).
@@ -131,7 +134,10 @@ final class Sim {
                 losesQuitRequests[p.bundleID] = lost - 1
                 return
             }
-            guard !pendingExits.contains(where: { $0.key == key }) else { return }
+            guard !pendingExits.contains(where: { $0.key == key }) else {
+                if refusesRepeatedQuit.contains(p.bundleID) { queue.append(.terminateRefused(key)) }
+                return
+            }
             pendingExits.append((at: world.now + quitDelay, key: key))
 
         case .launch(let request):

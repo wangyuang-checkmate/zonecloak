@@ -641,6 +641,20 @@ run() {
   return 0
 }
 
+# What the system's privacy service logged while the tool asked browsers to quit and reopened
+# them. Recorded, not judged: on the hosted Macs these permissions are granted in advance, so no
+# prompt can appear here. Lines that name the tool would still show that its requests went
+# through that gate. (By its full path: "log" by itself is the function of ci/lib.sh.)
+tcc_log() {
+  local minutes file="$ZC_RESULTS/logs/tcc-e2e-$id.txt"
+  minutes=$(( ( $(date +%s) - started_at ) / 60 + 1 ))
+  /usr/bin/log show --last "${minutes}m" --style compact --predicate 'subsystem == "com.apple.TCC"' 2>/dev/null \
+    | grep -i -E "zonecloak|zcprobe|AppleEvents" | tail -n 300 >"$file"
+  echo "lines of the privacy log in the last $minutes min that name the tool or Apple events: $(wc -l <"$file" | tr -d ' ')"
+  echo "of which name zonecloak: $(grep -c -i zonecloak "$file")"
+  return 0
+}
+
 step "e2e: fixture ($id)" make_fixture || exit 1
 case " $parts " in *" fixture "*)
   run "tool launch" t_launch
@@ -660,6 +674,7 @@ case " $parts " in *" browsers "*)
     prepare_browsers
     prepare_profiles
     for browser in chrome edge firefox safari; do run_browser "$browser"; done
+    step "e2e: privacy log around the quits ($id)" tcc_log
   else
     step "e2e: beacon server ($id)" false
   fi

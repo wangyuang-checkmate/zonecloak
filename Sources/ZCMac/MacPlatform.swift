@@ -110,7 +110,10 @@ public final class MacPlatform: EnginePlatform, @unchecked Sendable {
         let name = app.bundleIdentifier ?? "an app"
         if app.isFinishedLaunching, now() - facts.start >= MacPlatform.quitSettle {
             fileLog.write("asking \(name) to quit")
-            return app.terminate()
+            let sent = app.terminate()
+            // The answer to a repeated request when the app is already on its way out.
+            if !sent { fileLog.write("the system did not send the request to \(name)") }
+            return sent
         }
         fileLog.write("\(name) is still starting; it is asked to quit once it is up")
         let asked = now()
@@ -125,7 +128,7 @@ public final class MacPlatform: EnginePlatform, @unchecked Sendable {
             self.deferredQuits[pid] = nil
             guard !app.isTerminated else { return }
             self.fileLog.write("asking \(name) to quit (\(up ? "it has finished starting" : "it still has not said that it finished starting"))")
-            _ = app.terminate()
+            if !app.terminate() { self.fileLog.write("the system did not send the request to \(name)") }
         }
         RunLoop.main.add(timer, forMode: .common)
         deferredQuits[pid] = timer

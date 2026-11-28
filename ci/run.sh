@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Entry point of every CI job: ci/run.sh <plan|linux|build|test|release>.
+# Entry point of every CI job: ci/run.sh <plan|linux|build|test|release-prepare|release|published>.
 # The workflow file only wires jobs together; what each job does is decided here and in ci/plan.json.
 
 # shellcheck source=ci/lib.sh
@@ -43,6 +43,8 @@ print("version=" + version)
 print("publish=" + publish)
 print("builders=" + json.dumps(builders, separators=(",", ":")))
 print("systems=" + json.dumps(plan["systems"], separators=(",", ":")))
+# Where a release is installed from its public address once it exists: the newest system listed.
+print("published_on=" + plan["systems"][-1]["runner"])
 sys.stderr.write("plan: mode=%s version=%s publish=%s builders=%d systems=%d\n"
                  % (mode, version, publish, len(builders), len(plan["systems"])))
 PY
@@ -206,6 +208,47 @@ cmd_release() {
   esac
 }
 
+# --- published --------------------------------------------------------------------------------
+# After a release exists: install it the way the README says (the installer piped in from the
+# public address, without credentials), ask the app a question, and take it away again with the
+# uninstaller of the same release. If the download fails the shell gets nothing to run and says
+# nothing, which is why the steps after the first check what is really there.
+# shellcheck disable=SC2329  # these four are run by name, through step
+published_install() {
+  env -u GH_TOKEN -u GITHUB_TOKEN curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors "$1/install.sh" | /bin/bash
+}
+
+# shellcheck disable=SC2329
+published_uninstall() {
+  env -u GH_TOKEN -u GITHUB_TOKEN curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors "$1/uninstall.sh" | /bin/bash
+}
+
+# shellcheck disable=SC2329
+published_version_is() { [ "$("$1" version)" = "$2" ]; }
+
+# shellcheck disable=SC2329
+published_nothing_left() { [ ! -e /Applications/ZoneCloak.app ] && [ ! -e "$HOME/Library/Application Support/ZoneCloak" ]; }
+
+cmd_published() {
+  record_host
+  local version base zc ok=1
+  version="$(tr -d '[:space:]' <VERSION)"
+  base="https://github.com/${GITHUB_REPOSITORY:?}/releases/download/v$version"
+  zc="/Applications/ZoneCloak.app/Contents/MacOS/zonecloak"
+  step "install from the public address" published_install "$base" || ok=0
+  step "the installed version is $version" published_version_is "$zc" "$version" || ok=0
+  step "the app answers" "$zc" status || ok=0
+  step "self-check" "$zc" doctor || ok=0
+  step "uninstall with the released uninstaller" published_uninstall "$base" || ok=0
+  step "nothing installed is left" published_nothing_left || ok=0
+  if [ "$ok" -eq 1 ]; then
+    verdict published PASS "v$version installs from its public address the way the README says, answers, and uninstalls"
+  else
+    verdict published FAIL "see the steps"
+  fi
+  [ "$ok" -eq 1 ]
+}
+
 case "${1:-}" in
   plan) cmd_plan ;;
   linux) cmd_linux ;;
@@ -213,7 +256,8 @@ case "${1:-}" in
   test) cmd_test ;;
   release-prepare) cmd_release_prepare ;;
   release) cmd_release ;;
-  *) echo "usage: ci/run.sh <plan|linux|build|test|release-prepare|release>" >&2; exit 2 ;;
+  published) cmd_published ;;
+  *) echo "usage: ci/run.sh <plan|linux|build|test|release-prepare|release|published>" >&2; exit 2 ;;
 esac
 status=$?
 [ "$ZC_FAILED" -ne 0 ] && status=1
