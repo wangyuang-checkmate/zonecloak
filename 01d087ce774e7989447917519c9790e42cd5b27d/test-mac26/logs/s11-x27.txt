@@ -1,0 +1,40 @@
+[12:45:43] step: s11: clear what earlier steps left (x27)
+[12:45:45] step: s11: install (x27)
+[12:45:45] step FAILED (1): s11: install (x27)
+==> 安装 ZoneCloak 0.1.0-dev / Installing ZoneCloak 0.1.0-dev
+==> 使用本地压缩包（不下载）/ Using the local archive (nothing is downloaded): /Users/runner/work/zonecloak/zonecloak/dist/in/ZoneCloak-0.1.0-dev-x27.zip
+==> 核对 SHA-256 / Checking the SHA-256
+==> 解包并检查签名 / Unpacking and checking the signature
+==> 安装到 / Installing to /Applications/ZoneCloak.app
+==> 启动，等它应答 / Starting it and waiting for its answer
+/Users/runner/work/zonecloak/zonecloak/dist/in/install.sh: line 637: version�: unbound variable
+[12:45:45] step: s11: self-check of the installed app (x27)
+[12:45:51] step: s11: login item (x27)
+[12:45:54] step: s11: update in place (x27)
+[12:45:55] step FAILED (1): s11: update in place (x27)
+zone set to Asia/Tokyo
+==> 安装 ZoneCloak 0.1.0-dev / Installing ZoneCloak 0.1.0-dev
+==> 使用本地压缩包（不下载）/ Using the local archive (nothing is downloaded): /Users/runner/work/zonecloak/zonecloak/dist/in/ZoneCloak-0.1.0-dev-x27.zip
+==> 核对 SHA-256 / Checking the SHA-256
+==> 解包并检查签名 / Unpacking and checking the signature
+==> 原位更新 / Updating in place: /Applications/ZoneCloak.app
+==> 请已安装的版本退出 / Asking the installed version to quit
+==> 启动新版本，等它应答 / Starting the new version and waiting for its answer
+/Users/runner/work/zonecloak/zonecloak/dist/in/install.sh: line 637: version�: unbound variable
+[12:45:55] step: s11: uninstall while running (x27)
+[12:46:34] step FAILED (1): s11: uninstall while running (x27)
+==> 卸载 / Uninstalling /Applications/ZoneCloak.app
+==> 还原 ZoneCloak 对外做的改动 / Undoing the changes ZoneCloak made outside itself
+1 change(s) undone
+The master switch is now off; run zonecloak enable to use it again.
+==> 请 ZoneCloak 退出 / Asking ZoneCloak to quit
+错误：ZoneCloak 没有退出，App 和状态目录都没有删除。请从菜单栏图标退出它，然后重新运行
+Error: ZoneCloak did not quit; the app and the state directory were kept. Quit it from its menu-bar icon, then run this again
+uninstall: exit 1
+[12:46:34] step: s11: uninstall while not running (x27)
+[12:46:34] step FAILED (1): s11: uninstall while not running (x27)
+reinstall failed
+[12:46:34] step: s11: uninstall after the app went to the Trash (x27)
+[12:47:13] step FAILED (1): s11: uninstall after the app went to the Trash (x27)
+reinstall failed
+[12:47:13] verdict: S11 = FAIL (see the s11 steps)

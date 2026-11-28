@@ -1,0 +1,4 @@
+start at login: on
+[INFO] login item  (status=enabled)
+External settings currently written by this tool: login item
+4 lines about ZoneCloak in the background-items database (registered)
