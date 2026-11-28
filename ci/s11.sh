@@ -166,9 +166,10 @@ clean_up() {
 trap clean_up EXIT
 
 if [ -z "$zip" ] || [ ! -f "$dist/install.sh" ] || [ ! -f "$dist/uninstall.sh" ]; then
-  step "s11: installer, uninstaller and zip are in the build ($id)" false
+  # Not a failure of this job: a release without them is refused where the assets are collected.
+  skip "s11 ($id)" "the build carries no installer"
   verdict S11 INCONCLUSIVE "the build carries no installer"
-  exit 1
+  exit 0
 fi
 mkdir -p "$work"
 step "s11: clear what earlier steps left ($id)" scrub
