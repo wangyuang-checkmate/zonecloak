@@ -1,0 +1,138 @@
+Building for debugging...
+[Pre-planning 1 / 124]
+[10 / 25] ZCCoreTests-product
+[15 / 30] ZCCoreTests-product
+[16 / 30] ZCCoreTests-product
+[19 / 30] ZCCoreTests-product
+[23 / 31] ZCCoreTests-product
+[24 / 31] ZCCoreTests-test-runner
+[27 / 34] ZCCoreTests-test-runner
+[31 / 34] ZCCoreTests-test-runner
+[35 / 35] ZCCoreTests-test-runner
+Build complete! (2.97 secs)
+Test Suite 'All tests' started at 2026-11-28 09:03:59.941
+Test Suite 'Debug-linux-x86_64.xctest' started at 2026-11-28 09:03:59.983
+Test Suite 'PlannerCoreTests' started at 2026-11-28 09:03:59.983
+Test Case 'PlannerCoreTests.testAppThatRespawnsItselfEndsPaused' started at 2026-11-28 09:03:59.983
+Test Case 'PlannerCoreTests.testAppThatRespawnsItselfEndsPaused' passed (0.003 seconds)
+Test Case 'PlannerCoreTests.testAskModeOnlyFlagsAColdStart' started at 2026-11-28 09:03:59.986
+Test Case 'PlannerCoreTests.testAskModeOnlyFlagsAColdStart' passed (0.101 seconds)
+Test Case 'PlannerCoreTests.testColdStartOutsideTheToolIsRepairedOnce' started at 2026-11-28 09:04:00.086
+Test Case 'PlannerCoreTests.testColdStartOutsideTheToolIsRepairedOnce' passed (0.0 seconds)
+Test Case 'PlannerCoreTests.testManualRestartWaitsForAnAppThatRefusesToQuit' started at 2026-11-28 09:04:00.087
+Test Case 'PlannerCoreTests.testManualRestartWaitsForAnAppThatRefusesToQuit' passed (0.0 seconds)
+Test Case 'PlannerCoreTests.testOldProcessIsNeverRepairedAutomatically' started at 2026-11-28 09:04:00.087
+Test Case 'PlannerCoreTests.testOldProcessIsNeverRepairedAutomatically' passed (0.0 seconds)
+Test Case 'PlannerCoreTests.testToolLaunchIsLedgeredAndActive' started at 2026-11-28 09:04:00.087
+Test Case 'PlannerCoreTests.testToolLaunchIsLedgeredAndActive' passed (0.0 seconds)
+Test Case 'PlannerCoreTests.testWaitingIntentExpires' started at 2026-11-28 09:04:00.087
+Test Case 'PlannerCoreTests.testWaitingIntentExpires' passed (0.0 seconds)
+Test Case 'PlannerCoreTests.testZoneChangeNeverRestartsAutomatically' started at 2026-11-28 09:04:00.087
+Test Case 'PlannerCoreTests.testZoneChangeNeverRestartsAutomatically' passed (0.0 seconds)
+Test Suite 'PlannerCoreTests' passed at 2026-11-28 09:04:00.088
+	 Executed 8 tests, with 0 failures (0 unexpected) in 0.105 (0.105) seconds
+Test Suite 'PlannerInstanceTests' started at 2026-11-28 09:04:00.088
+Test Case 'PlannerInstanceTests.testAppReopenedByTheUserWhileTheToolWaitsForItToQuit' started at 2026-11-28 09:04:00.088
+Test Case 'PlannerInstanceTests.testAppReopenedByTheUserWhileTheToolWaitsForItToQuit' passed (0.0 seconds)
+Test Case 'PlannerInstanceTests.testArgumentsPassedAtLaunchAreReplayedOnEveryRelaunch' started at 2026-11-28 09:04:00.088
+Test Case 'PlannerInstanceTests.testArgumentsPassedAtLaunchAreReplayedOnEveryRelaunch' passed (0.0 seconds)
+Test Case 'PlannerInstanceTests.testChromiumSelfRelaunchCountsAsOrdinaryStartAndIsRepaired' started at 2026-11-28 09:04:00.088
+Test Case 'PlannerInstanceTests.testChromiumSelfRelaunchCountsAsOrdinaryStartAndIsRepaired' passed (0.0 seconds)
+Test Case 'PlannerInstanceTests.testColdStartThatIsNotTheOnlyInstanceIsNeverRepaired' started at 2026-11-28 09:04:00.089
+Test Case 'PlannerInstanceTests.testColdStartThatIsNotTheOnlyInstanceIsNeverRepaired' passed (0.0 seconds)
+Test Case 'PlannerInstanceTests.testDriverChildWithOwnProfileIsExternalAndLeftAlone' started at 2026-11-28 09:04:00.089
+Test Case 'PlannerInstanceTests.testDriverChildWithOwnProfileIsExternalAndLeftAlone' passed (0.0 seconds)
+Test Case 'PlannerInstanceTests.testExternalLabelLastsOnlyWhileAnotherInstanceExists' started at 2026-11-28 09:04:00.089
+Test Case 'PlannerInstanceTests.testExternalLabelLastsOnlyWhileAnotherInstanceExists' passed (0.0 seconds)
+Test Case 'PlannerInstanceTests.testFailedFirstStartLeavesNothingBehind' started at 2026-11-28 09:04:00.089
+Test Case 'PlannerInstanceTests.testFailedFirstStartLeavesNothingBehind' passed (0.0 seconds)
+Test Case 'PlannerInstanceTests.testFailedReopenIsNotRetriedInALoop' started at 2026-11-28 09:04:00.090
+Test Case 'PlannerInstanceTests.testFailedReopenIsNotRetriedInALoop' passed (0.0 seconds)
+Test Case 'PlannerInstanceTests.testFirefoxSelfRestartWithReadableEnvironmentStaysActive' started at 2026-11-28 09:04:00.090
+Test Case 'PlannerInstanceTests.testFirefoxSelfRestartWithReadableEnvironmentStaysActive' passed (0.0 seconds)
+Test Case 'PlannerInstanceTests.testFirefoxSelfRestartWithUnreadableEnvironmentIsOnlyFlagged' started at 2026-11-28 09:04:00.090
+Test Case 'PlannerInstanceTests.testFirefoxSelfRestartWithUnreadableEnvironmentIsOnlyFlagged' passed (0.0 seconds)
+Test Case 'PlannerInstanceTests.testForeignInstanceThatAbsorbedTheOpenIsHandledAsAColdStart' started at 2026-11-28 09:04:00.090
+Test Case 'PlannerInstanceTests.testForeignInstanceThatAbsorbedTheOpenIsHandledAsAColdStart' passed (0.0 seconds)
+Test Case 'PlannerInstanceTests.testInstanceStartedInAnEarlierRunIsNeverRepairedAutomatically' started at 2026-11-28 09:04:00.091
+Test Case 'PlannerInstanceTests.testInstanceStartedInAnEarlierRunIsNeverRepairedAutomatically' passed (0.0 seconds)
+Test Case 'PlannerInstanceTests.testLedgerEntryDisappearsWhenItsProcessExits' started at 2026-11-28 09:04:00.091
+Test Case 'PlannerInstanceTests.testLedgerEntryDisappearsWhenItsProcessExits' passed (0.0 seconds)
+Test Case 'PlannerInstanceTests.testLedgerSurvivesAToolRestartOnlyForTheVeryProcessItNames' started at 2026-11-28 09:04:00.091
+Test Case 'PlannerInstanceTests.testLedgerSurvivesAToolRestartOnlyForTheVeryProcessItNames' passed (0.0 seconds)
+Test Case 'PlannerInstanceTests.testOpenAbsorbedByAnExternalInstanceDoesNotAdoptIt' started at 2026-11-28 09:04:00.091
+Test Case 'PlannerInstanceTests.testOpenAbsorbedByAnExternalInstanceDoesNotAdoptIt' passed (0.0 seconds)
+Test Case 'PlannerInstanceTests.testOpenLandingOnARunningInstanceRecordsNothing' started at 2026-11-28 09:04:00.091
+Test Case 'PlannerInstanceTests.testOpenLandingOnARunningInstanceRecordsNothing' passed (0.0 seconds)
+Test Case 'PlannerInstanceTests.testOpenThatLandsOnAnInstanceStartedBeforeItIsNotAdopted' started at 2026-11-28 09:04:00.091
+Test Case 'PlannerInstanceTests.testOpenThatLandsOnAnInstanceStartedBeforeItIsNotAdopted' passed (0.0 seconds)
+Test Case 'PlannerInstanceTests.testOrderOfProcessNotificationAndLaunchCallbackDoesNotMatter' started at 2026-11-28 09:04:00.092
+Test Case 'PlannerInstanceTests.testOrderOfProcessNotificationAndLaunchCallbackDoesNotMatter' passed (0.002 seconds)
+Test Case 'PlannerInstanceTests.testOwnLaunchSeenBeforeItsCallbackIsNotRepaired' started at 2026-11-28 09:04:00.093
+Test Case 'PlannerInstanceTests.testOwnLaunchSeenBeforeItsCallbackIsNotRepaired' passed (0.0 seconds)
+Test Case 'PlannerInstanceTests.testProcessReusingThePidOfADeadLedgeredProcessIsNotTheToolsOwn' started at 2026-11-28 09:04:00.094
+Test Case 'PlannerInstanceTests.testProcessReusingThePidOfADeadLedgeredProcessIsNotTheToolsOwn' passed (0.0 seconds)
+Test Case 'PlannerInstanceTests.testReopenWaitsUntilEveryVictimIsGoneAndHappensOnce' started at 2026-11-28 09:04:00.094
+Test Case 'PlannerInstanceTests.testReopenWaitsUntilEveryVictimIsGoneAndHappensOnce' passed (0.0 seconds)
+Test Case 'PlannerInstanceTests.testRestartingMainNextToOneExternalReopensAsNewInstance' started at 2026-11-28 09:04:00.094
+Test Case 'PlannerInstanceTests.testRestartingMainNextToOneExternalReopensAsNewInstance' passed (0.0 seconds)
+Test Case 'PlannerInstanceTests.testRestartingMainNextToTwoExternalsReopensAsNewInstance' started at 2026-11-28 09:04:00.094
+Test Case 'PlannerInstanceTests.testRestartingMainNextToTwoExternalsReopensAsNewInstance' passed (0.0 seconds)
+Test Case 'PlannerInstanceTests.testRestoreFlagIsAddedOnlyWhenAChromiumFamilyAppIsRelaunched' started at 2026-11-28 09:04:00.095
+Test Case 'PlannerInstanceTests.testRestoreFlagIsAddedOnlyWhenAChromiumFamilyAppIsRelaunched' passed (0.001 seconds)
+Test Case 'PlannerInstanceTests.testSecondOrdinaryInstanceIsOnlyFlaggedAndManualRestartQuitsOnlyIt' started at 2026-11-28 09:04:00.095
+Test Case 'PlannerInstanceTests.testSecondOrdinaryInstanceIsOnlyFlaggedAndManualRestartQuitsOnlyIt' passed (0.0 seconds)
+Test Case 'PlannerInstanceTests.testSoleInstanceThatIsNotAnOrdinaryStartIsFlaggedButNeverRepaired' started at 2026-11-28 09:04:00.096
+Test Case 'PlannerInstanceTests.testSoleInstanceThatIsNotAnOrdinaryStartIsFlaggedButNeverRepaired' passed (0.101 seconds)
+Test Case 'PlannerInstanceTests.testStartNextToOnlyExternalInstancesAsksForANewInstance' started at 2026-11-28 09:04:00.197
+Test Case 'PlannerInstanceTests.testStartNextToOnlyExternalInstancesAsksForANewInstance' passed (0.0 seconds)
+Test Case 'PlannerInstanceTests.testVictimIsIdentifiedByPidAndStartTime' started at 2026-11-28 09:04:00.197
+Test Case 'PlannerInstanceTests.testVictimIsIdentifiedByPidAndStartTime' passed (0.0 seconds)
+Test Suite 'PlannerInstanceTests' passed at 2026-11-28 09:04:00.197
+	 Executed 28 tests, with 0 failures (0 unexpected) in 0.11 (0.11) seconds
+Test Suite 'ProcArgsTests' started at 2026-11-28 09:04:00.197
+Test Case 'ProcArgsTests.testEmptyValueIsKeptAsEmpty' started at 2026-11-28 09:04:00.197
+Test Case 'ProcArgsTests.testEmptyValueIsKeptAsEmpty' passed (0.001 seconds)
+Test Case 'ProcArgsTests.testEnvironmentEndsAtTheFirstEmptyString' started at 2026-11-28 09:04:00.198
+Test Case 'ProcArgsTests.testEnvironmentEndsAtTheFirstEmptyString' passed (0.0 seconds)
+Test Case 'ProcArgsTests.testExtraArgumentsAndEmptyStringArgument' started at 2026-11-28 09:04:00.198
+Test Case 'ProcArgsTests.testExtraArgumentsAndEmptyStringArgument' passed (0.0 seconds)
+Test Case 'ProcArgsTests.testFirstDuplicateWinsLikeGetenv' started at 2026-11-28 09:04:00.199
+Test Case 'ProcArgsTests.testFirstDuplicateWinsLikeGetenv' passed (0.0 seconds)
+Test Case 'ProcArgsTests.testInvalidUTF8IsDecodedLossily' started at 2026-11-28 09:04:00.199
+Test Case 'ProcArgsTests.testInvalidUTF8IsDecodedLossily' passed (0.0 seconds)
+Test Case 'ProcArgsTests.testLastStringWithoutTerminatorIsStillRead' started at 2026-11-28 09:04:00.199
+Test Case 'ProcArgsTests.testLastStringWithoutTerminatorIsStillRead' passed (0.0 seconds)
+Test Case 'ProcArgsTests.testMalformedBuffersAreRejectedWithoutCrashing' started at 2026-11-28 09:04:00.199
+Test Case 'ProcArgsTests.testMalformedBuffersAreRejectedWithoutCrashing' passed (0.0 seconds)
+Test Case 'ProcArgsTests.testNamesThatOnlyStartWithTZAreNotTZ' started at 2026-11-28 09:04:00.199
+Test Case 'ProcArgsTests.testNamesThatOnlyStartWithTZAreNotTZ' passed (0.0 seconds)
+Test Case 'ProcArgsTests.testNothingAfterArgvMeansUnreadableNotNoTZ' started at 2026-11-28 09:04:00.199
+Test Case 'ProcArgsTests.testNothingAfterArgvMeansUnreadableNotNoTZ' passed (0.0 seconds)
+Test Case 'ProcArgsTests.testOnlyZeroPaddingAfterArgvIsStillUnreadable' started at 2026-11-28 09:04:00.199
+Test Case 'ProcArgsTests.testOnlyZeroPaddingAfterArgvIsStillUnreadable' passed (0.0 seconds)
+Test Case 'ProcArgsTests.testOrdinaryProcessWithTZ' started at 2026-11-28 09:04:00.199
+Test Case 'ProcArgsTests.testOrdinaryProcessWithTZ' passed (0.0 seconds)
+Test Case 'ProcArgsTests.testPaddingOfAnyLengthAfterThePath' started at 2026-11-28 09:04:00.199
+Test Case 'ProcArgsTests.testPaddingOfAnyLengthAfterThePath' passed (0.0 seconds)
+Test Case 'ProcArgsTests.testReadableEnvironmentWithoutTZ' started at 2026-11-28 09:04:00.199
+Test Case 'ProcArgsTests.testReadableEnvironmentWithoutTZ' passed (0.0 seconds)
+Test Case 'ProcArgsTests.testTZFILEIsReported' started at 2026-11-28 09:04:00.199
+Test Case 'ProcArgsTests.testTZFILEIsReported' passed (0.0 seconds)
+Test Case 'ProcArgsTests.testVeryLongValues' started at 2026-11-28 09:04:00.199
+Test Case 'ProcArgsTests.testVeryLongValues' passed (0.002 seconds)
+Test Suite 'ProcArgsTests' passed at 2026-11-28 09:04:00.202
+	 Executed 15 tests, with 0 failures (0 unexpected) in 0.004 (0.004) seconds
+Test Suite 'SmokeTests' started at 2026-11-28 09:04:00.202
+Test Case 'SmokeTests.testPackageBuilds' started at 2026-11-28 09:04:00.202
+Test Case 'SmokeTests.testPackageBuilds' passed (0.101 seconds)
+Test Suite 'SmokeTests' passed at 2026-11-28 09:04:00.303
+	 Executed 1 test, with 0 failures (0 unexpected) in 0.101 (0.101) seconds
+Test Suite 'Debug-linux-x86_64.xctest' passed at 2026-11-28 09:04:00.303
+	 Executed 52 tests, with 0 failures (0 unexpected) in 0.319 (0.319) seconds
+Test Suite 'All tests' passed at 2026-11-28 09:04:00.303
+	 Executed 52 tests, with 0 failures (0 unexpected) in 0.319 (0.319) seconds
+◇ Test run started.
+↳ Testing Library Version: 6.4.3 (ba0861fb203553c)
+↳ Target Platform: x86_64-unknown-linux-gnu
+✔ Test run with 0 tests in 0 suites passed after 0.001 seconds.
