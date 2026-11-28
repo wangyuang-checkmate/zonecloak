@@ -1,0 +1,525 @@
+import Foundation
+
+// Core vocabulary shared by every module of ZCCore.
+// Pure value types: no I/O, no clocks, no platform APIs. Time is always passed in
+// as seconds since 1970 so that the planner can be driven by a fake clock in tests.
+
+public typealias BundleID = String
+
+/// An IANA time zone identifier of the form Region/City that passed `ZoneCatalog` validation.
+public typealias ZoneID = String
+
+public typealias Timestamp = Double
+
+// MARK: - Processes
+
+/// Identity of one process instance. A pid alone is not enough: pids are reused.
+public struct ProcKey: Hashable, Codable, Sendable, CustomStringConvertible {
+    public var pid: Int32
+    /// Process start time, seconds since 1970.
+    public var start: Timestamp
+
+    public init(pid: Int32, start: Timestamp) {
+        self.pid = pid
+        self.start = start
+    }
+
+    public var description: String { "\(pid)@\(start)" }
+}
+
+/// What reading a process's initial environment (KERN_PROCARGS2) gave us.
+/// With SIP on, the kernel silently drops the environment of restricted targets,
+/// so "unreadable" must never be treated as "has no TZ".
+public enum EnvRead: Equatable, Codable, Sendable {
+    case unreadable
+    case readable(tz: String?, hasTZFILE: Bool)
+}
+
+/// One running instance of an application, as observed by the platform layer.
+public struct Proc: Equatable, Sendable {
+    public var key: ProcKey
+    public var bundleID: BundleID
+    public var bundlePath: String
+    /// `true` when the parent process is launchd (an ordinary LaunchServices start),
+    /// `false` when it is some other process, `nil` when it could not be determined.
+    public var parentIsLaunchd: Bool?
+    /// argv[1...] of the process, `nil` when argv could not be read.
+    public var extraArgs: [String]?
+    public var env: EnvRead
+    /// `true` for apps with a regular activation policy (shown in the Dock).
+    public var isRegularApp: Bool
+
+    public init(key: ProcKey, bundleID: BundleID, bundlePath: String,
+                parentIsLaunchd: Bool?, extraArgs: [String]?, env: EnvRead, isRegularApp: Bool = true) {
+        self.key = key
+        self.bundleID = bundleID
+        self.bundlePath = bundlePath
+        self.parentIsLaunchd = parentIsLaunchd
+        self.extraArgs = extraArgs
+        self.env = env
+        self.isRegularApp = isRegularApp
+    }
+}
+
+// MARK: - Configuration
+
+/// The global lever that gives a zone to apps without a rule.
+/// `none` = scope A (selected apps only), `session` = scope B (login session
+/// environment), `system` = scope C (the macOS system time zone itself).
+public enum Carrier: String, Codable, Sendable {
+    case none
+    case session
+    case system
+}
+
+public enum RuleMode: Equatable, Codable, Sendable {
+    /// Use the active zone (manual value, or the last exit-sync result).
+    case follow
+    /// Always use this zone.
+    case fixed(ZoneID)
+    /// Keep the real zone even when a carrier would change it.
+    case real
+}
+
+public enum Enforce: String, Codable, Sendable {
+    /// Quit and reopen once when the app was cold-started outside the tool.
+    case auto
+    /// Only show that a restart is needed.
+    case ask
+}
+
+public struct Rule: Equatable, Codable, Sendable {
+    public var mode: RuleMode
+    public var enforce: Enforce
+    public var keepWarm: Bool
+
+    public init(mode: RuleMode, enforce: Enforce = .ask, keepWarm: Bool = false) {
+        self.mode = mode
+        self.enforce = enforce
+        self.keepWarm = keepWarm
+    }
+}
+
+/// Every time constant of the engine, in seconds. CI uses shortened values.
+public struct Timing: Equatable, Codable, Sendable {
+    /// A cold start outside the tool is repaired automatically only while the process is younger than this.
+    public var repairWindow: Double = 10
+    /// How long a graceful quit may take before the relaunch turns into "waiting for you to quit".
+    public var quitTimeout: Double = 20
+    /// Pause between the last victim exiting and the reopen, so a logout in progress can be noticed.
+    public var reopenDelay: Double = 3
+    /// A pending relaunch is dropped after this long.
+    public var intentExpiry: Double = 600
+    /// After an abnormal tool exit, intents younger than this are completed without asking.
+    public var crashIntentGrace: Double = 60
+    /// Window and limit of the loop guard: the `guardLimit`-th automatic relaunch inside the window is refused.
+    public var guardWindow: Double = 300
+    public var guardLimit: Int = 3
+    /// Delay between the last instance exiting and a keep-warm launch.
+    public var keepWarmDelay: Double = 30
+    /// A warmed instance that exits sooner than this counts as "the user did not want it".
+    public var keepWarmQuickQuit: Double = 120
+    /// The tool counts as "started with the login" when it starts within this long after the session began.
+    public var loginGrace: Double = 120
+    /// Keep-warm resumes this long after a power-off notification if the session is still alive.
+    public var powerOffResume: Double = 300
+    /// Period of the watchdog timer.
+    public var observeInterval: Double = 60
+
+    public init() {}
+}
+
+public struct Config: Equatable, Codable, Sendable {
+    public static let currentSchema = 1
+
+    public var schemaVersion: Int = Config.currentSchema
+    /// Master switch. When off, no rule has a target and nothing is launched or repaired.
+    public var enabled: Bool = true
+    public var carrier: Carrier = .none
+    /// Mandatory fallback zone, so "follow" always has a value.
+    public var manualZone: ZoneID
+    /// Exit sync. Keep-warm requires it.
+    public var syncEnabled: Bool = false
+    /// The real zone recorded when scope C was entered.
+    public var homeZone: ZoneID?
+    public var rules: [BundleID: Rule] = [:]
+    /// Bundles whose processes were shown (experiment S10) to follow a system zone change live.
+    public var liveFollow: Set<BundleID> = []
+    public var timing: Timing = Timing()
+
+    public init(manualZone: ZoneID) {
+        self.manualZone = manualZone
+    }
+}
+
+// MARK: - Persisted engine state
+
+/// A launch made by the tool. Being in the ledger means "the tool started this process".
+public struct LedgerEntry: Equatable, Codable, Sendable {
+    /// The TZ passed explicitly, or `nil` when the process was started without one
+    /// because the carrier already provides the wanted zone.
+    public var tz: ZoneID?
+    /// Arguments the tool passed, replayed on a later relaunch.
+    public var args: [String]
+    public var launchedAt: Timestamp
+    /// `true` for a hidden keep-warm launch.
+    public var warm: Bool
+
+    public init(tz: ZoneID?, args: [String] = [], launchedAt: Timestamp, warm: Bool = false) {
+        self.tz = tz
+        self.args = args
+        self.launchedAt = launchedAt
+        self.warm = warm
+    }
+}
+
+public enum RelaunchSource: String, Codable, Sendable {
+    case auto
+    case manual
+}
+
+public enum IntentPhase: Equatable, Codable, Sendable {
+    /// terminate() was sent at `since`; waiting for the victims to exit.
+    case terminating(since: Timestamp)
+    /// The quit timeout passed. No further events are sent; the user quits the app themselves.
+    case waitingQuit
+    /// All victims are gone; reopen at `at` unless a logout is noticed first.
+    case reopening(at: Timestamp)
+    /// Left over from an abnormal tool exit and too old to complete silently: the user is asked.
+    case awaitingUser
+}
+
+/// A durable promise: "this app was (or is being) quit by the tool and will be reopened".
+public struct Intent: Equatable, Codable, Sendable {
+    public var createdAt: Timestamp
+    public var bundlePath: String
+    public var source: RelaunchSource
+    public var phase: IntentPhase
+    /// Instances the tool asked to quit.
+    public var victims: [ProcKey]
+    /// URLs to deliver after the reopen (`zonecloak open --restart <url>`).
+    public var urls: [String]
+    /// Arguments the tool had passed to the instance being replaced; replayed on the reopen.
+    public var args: [String]
+    /// `true` once the quit timeout passed: the restart was not a clean one.
+    public var wentWaiting: Bool
+
+    public init(createdAt: Timestamp, bundlePath: String, source: RelaunchSource,
+                phase: IntentPhase, victims: [ProcKey], urls: [String] = [], args: [String] = [],
+                wentWaiting: Bool = false) {
+        self.createdAt = createdAt
+        self.bundlePath = bundlePath
+        self.source = source
+        self.phase = phase
+        self.victims = victims
+        self.urls = urls
+        self.args = args
+        self.wentWaiting = wentWaiting
+    }
+}
+
+/// One change of a carrier, so that "what did a process without an explicit TZ read when it was born" can be answered later.
+public enum EpochEvent: Equatable, Codable, Sendable {
+    case sessionSet(ZoneID)
+    case sessionUnset
+    /// The system zone changed from `from` to `to`.
+    case systemZone(from: ZoneID, to: ZoneID)
+}
+
+public struct EpochEntry: Equatable, Codable, Sendable {
+    public var time: Timestamp
+    public var event: EpochEvent
+
+    public init(time: Timestamp, event: EpochEvent) {
+        self.time = time
+        self.event = event
+    }
+}
+
+/// How the wanted zone reaches a process. Verification results are only valid for the mechanism they were measured with.
+public enum Injection: String, Codable, Sendable {
+    /// Nothing is injected: the wanted zone is what the process reads anyway.
+    case none
+    case explicitEnv
+    case sessionVar
+    case systemZone
+}
+
+public struct VerifyKey: Hashable, Codable, Sendable {
+    public var bundleID: BundleID
+    public var appVersion: String
+    public var osBuild: String
+    public var injection: Injection
+
+    public init(bundleID: BundleID, appVersion: String, osBuild: String, injection: Injection) {
+        self.bundleID = bundleID
+        self.appVersion = appVersion
+        self.osBuild = osBuild
+        self.injection = injection
+    }
+}
+
+public enum VerifyResult: String, Codable, Sendable {
+    case pass
+    case fail
+}
+
+/// Per-app bookkeeping of the loop guard and of keep-warm.
+public struct GuardState: Equatable, Codable, Sendable {
+    /// Times at which an automatic relaunch was started, per app.
+    public var autoStarts: [BundleID: [Timestamp]] = [:]
+    /// Times at which a keep-warm launch was started, per app.
+    public var warmStarts: [BundleID: [Timestamp]] = [:]
+    /// Apps whose automatic repair is paused until the user resumes it.
+    public var paused: Set<BundleID> = []
+    /// Apps whose keep-warm is paused until the next user-initiated start.
+    public var warmPaused: Set<BundleID> = []
+    /// Consecutive quick exits of a warmed instance, per app.
+    public var warmQuickQuits: [BundleID: Int] = [:]
+
+    public init() {}
+}
+
+/// A launch the tool has issued and whose completion callback has not arrived yet. Not persisted.
+public struct PendingLaunch: Equatable, Sendable {
+    public var opID: Int
+    public var pre: Set<Int32>
+    public var openedAt: Timestamp
+    public var tz: ZoneID?
+    public var args: [String]
+    public var warm: Bool
+    /// Set when this launch completes a relaunch; `nil` for a plain start.
+    public var source: RelaunchSource?
+    /// `true` when the relaunch never had to wait for the user to quit the app.
+    public var clean: Bool
+
+    public init(opID: Int, pre: Set<Int32>, openedAt: Timestamp, tz: ZoneID?, args: [String], warm: Bool,
+                source: RelaunchSource?, clean: Bool = false) {
+        self.opID = opID
+        self.pre = pre
+        self.openedAt = openedAt
+        self.tz = tz
+        self.args = args
+        self.warm = warm
+        self.source = source
+        self.clean = clean
+    }
+}
+
+public struct EngineState: Equatable, Sendable {
+    // Persisted.
+    public var ledger: [ProcKey: LedgerEntry] = [:]
+    public var intents: [BundleID: Intent] = [:]
+    public var epochs: [EpochEntry] = []
+    public var verify: [VerifyKey: VerifyResult] = [:]
+    public var guardState = GuardState()
+    /// Last zone committed by exit sync.
+    public var syncedZone: ZoneID?
+    /// (bundle, OS build) pairs for which one clean, user-triggered restart has been seen on this Mac.
+    public var autoProven: Set<String> = []
+    /// Apps demoted to "ask" because a real terminate() failed on this OS build.
+    public var autoDemoted: Set<String> = []
+    /// `false` while the tool runs; set to `true` by a clean shutdown. Read at the next start.
+    public var cleanShutdown: Bool = true
+
+    // Volatile.
+    /// Instances already evaluated once; anything else counts as "a new process appeared".
+    public var seen: Set<ProcKey> = []
+    public var pendingLaunches: [BundleID: PendingLaunch] = [:]
+    /// Keep-warm launches waiting for their delay: app -> due time.
+    public var warmDue: [BundleID: Timestamp] = [:]
+    /// Keep-warm launches waiting for a fresh exit check.
+    public var warmChecking: Set<BundleID> = []
+    /// Apps that had at least one instance at the previous evaluation.
+    public var runningBundles: Set<BundleID> = []
+    /// Keep-warm and reopening are suspended until this time after a power-off notification.
+    public var suspendedUntil: Timestamp?
+    /// The first evaluation after the tool started has not happened yet.
+    public var firstEnumerationPending: Bool = true
+    /// When the most recent keep-warm launch of each app was adopted.
+    public var lastWarmLaunch: [BundleID: Timestamp] = [:]
+    public var nextOpID: Int = 1
+
+    public init() {}
+}
+
+// MARK: - The world as the platform layer reports it
+
+public struct World: Equatable, Sendable {
+    public var now: Timestamp
+    /// The zone the /etc/localtime symlink points at. Never `TimeZone.current`.
+    public var systemZone: ZoneID
+    /// Every running instance of every app that has a rule, plus regular apps without one.
+    public var procs: [Proc]
+    /// The zone the tool has written into the login session environment, if any.
+    public var sessionZone: ZoneID?
+    /// When the GUI login session began, if known.
+    public var loginTime: Timestamp?
+    /// When this run of the tool started.
+    public var toolStart: Timestamp
+    public var osBuild: String
+    /// `true` when this Mac runs an OS version above the highest one CI has tested:
+    /// automatic repair then needs one clean user-triggered restart per app first.
+    public var autoNeedsLocalProof: Bool
+    public var appVersions: [BundleID: String]
+    /// Where each app with a rule is installed, so an app that is not running can be started.
+    public var appPaths: [BundleID: String]
+
+    public init(now: Timestamp, systemZone: ZoneID, procs: [Proc] = [], sessionZone: ZoneID? = nil,
+                loginTime: Timestamp? = nil, toolStart: Timestamp = 0, osBuild: String = "",
+                autoNeedsLocalProof: Bool = false, appVersions: [BundleID: String] = [:],
+                appPaths: [BundleID: String] = [:]) {
+        self.now = now
+        self.systemZone = systemZone
+        self.procs = procs
+        self.sessionZone = sessionZone
+        self.loginTime = loginTime
+        self.toolStart = toolStart
+        self.osBuild = osBuild
+        self.autoNeedsLocalProof = autoNeedsLocalProof
+        self.appVersions = appVersions
+        self.appPaths = appPaths
+    }
+}
+
+// MARK: - Events in, actions out
+
+public struct LaunchOutcome: Equatable, Sendable {
+    /// The process the completion handler returned, or `nil` when the launch failed.
+    public var key: ProcKey?
+    public var error: String?
+
+    public init(key: ProcKey?, error: String? = nil) {
+        self.key = key
+        self.error = error
+    }
+}
+
+public enum Event: Equatable, Sendable {
+    /// First evaluation after the tool started. `afterCrash` is `true` when the previous run did not shut down cleanly.
+    case toolStarted(afterCrash: Bool)
+    /// The set of running instances changed.
+    case procsChanged
+    /// The watchdog timer, or a wake-up the planner asked for.
+    case tick
+    /// Rules, master switch, scope, manual zone or timing changed.
+    case configChanged
+    /// The session variable was written or revoked, or (in scope C) the system zone changed.
+    case carrierChanged(EpochEvent)
+    case syncCommitted(ZoneID)
+    case launchCompleted(bundleID: BundleID, opID: Int, outcome: LaunchOutcome)
+    /// terminate() returned `false` for this instance.
+    case terminateRefused(ProcKey)
+    /// The user asked to restart this app (already confirmed in the UI where needed). URLs are delivered after the reopen.
+    case userRelaunch(bundleID: BundleID, urls: [String])
+    case userCancelRelaunch(BundleID)
+    /// The user asked to start an app that is not running ("以该时区启动", `zonecloak open`).
+    case userLaunch(bundleID: BundleID, bundlePath: String, urls: [String], args: [String])
+    /// The user resumed automatic repair for a paused app.
+    case userResume(BundleID)
+    /// The user chose "quit and pause keep-warm" for this app.
+    case userPauseWarm(BundleID)
+    /// A power-off notification arrived, or the tool itself was asked to quit.
+    case powerOff
+    case verification(VerifyKey, VerifyResult)
+    /// Result of the fresh exit check requested before a keep-warm launch.
+    case exitChecked(bundleID: BundleID, confirmed: Bool)
+    /// After an abnormal exit the user answered the question about an old intent.
+    case userResolveIntent(bundleID: BundleID, reopen: Bool)
+}
+
+public struct LaunchRequest: Equatable, Sendable {
+    public var opID: Int
+    public var bundleID: BundleID
+    public var bundlePath: String
+    /// Environment to pass. Empty when the carrier already provides the wanted zone.
+    public var environment: [String: String]
+    public var arguments: [String]
+    public var urls: [String]
+    public var hidden: Bool
+    public var newInstance: Bool
+
+    public init(opID: Int, bundleID: BundleID, bundlePath: String, environment: [String: String],
+                arguments: [String], urls: [String], hidden: Bool, newInstance: Bool) {
+        self.opID = opID
+        self.bundleID = bundleID
+        self.bundlePath = bundlePath
+        self.environment = environment
+        self.arguments = arguments
+        self.urls = urls
+        self.hidden = hidden
+        self.newInstance = newInstance
+    }
+}
+
+public enum Action: Equatable, Sendable {
+    /// Ask this instance to quit gracefully. Never a forced kill.
+    case terminate(ProcKey)
+    case launch(LaunchRequest)
+    /// Run one fresh exit echo for this app's keep-warm launch and report back with `.exitChecked`.
+    case requestExitCheck(BundleID)
+    /// Persist the engine state now (an intent must be on disk before any quit is sent).
+    case persist
+    /// Call the planner again with `.tick` no later than this time.
+    case wake(at: Timestamp)
+    /// Ask the user what to do with an intent left over from an abnormal exit.
+    case askAboutIntent(BundleID)
+    case log(String)
+}
+
+// MARK: - What the UI shows
+
+public enum Evidence: String, Equatable, Codable, Sendable {
+    /// The verify page measured the wanted zone for this app version, OS build and injection mechanism.
+    case verified
+    /// The environment read-back or the ledger shows the process was born with the wanted zone.
+    case injected
+    /// Covered by a carrier; no direct evidence.
+    case presumed
+    /// Nothing needed to be injected.
+    case native
+}
+
+/// Classification of one process.
+public enum ProcStatus: Equatable, Sendable {
+    case unmanaged
+    case stale
+    case ineffective
+    case active(Evidence)
+    case external
+    case needsRelaunch
+}
+
+public enum AppStatus: Equatable, Sendable {
+    case notRunning
+    case active(Evidence)
+    case ineffective
+    case needsRelaunch
+    case waitingQuit
+    case relaunching
+    case paused
+    case stale
+    case unmanaged
+}
+
+public struct AppRow: Equatable, Sendable {
+    public var bundleID: BundleID
+    public var status: AppStatus
+    /// Further instances that need a restart, besides the one the status describes.
+    public var pendingInstances: Int
+    /// Instances marked external (labelled only, never touched).
+    public var externalInstances: Int
+    /// The zone this app should have, if it has a rule.
+    public var target: ZoneID?
+    public var keepWarmPaused: Bool
+
+    public init(bundleID: BundleID, status: AppStatus, pendingInstances: Int = 0, externalInstances: Int = 0,
+                target: ZoneID? = nil, keepWarmPaused: Bool = false) {
+        self.bundleID = bundleID
+        self.status = status
+        self.pendingInstances = pendingInstances
+        self.externalInstances = externalInstances
+        self.target = target
+        self.keepWarmPaused = keepWarmPaused
+    }
+}
