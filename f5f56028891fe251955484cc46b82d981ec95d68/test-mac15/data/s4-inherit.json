@@ -1,0 +1,33 @@
+{
+  "arguments" : [
+    "report",
+    "--out",
+    "\/Users\/runner\/work\/_temp\/zc-results\/data\/s4-inherit.json"
+  ],
+  "bundleIdentifier" : "app.zonecloak.ZCProbe",
+  "environment" : {
+    "__XPC_TZ" : "Asia\/Tokyo",
+    "TZ" : "Asia\/Tokyo",
+    "TZFILE" : null
+  },
+  "environmentCount" : 122,
+  "foundation" : {
+    "autoupdatingZone" : "Asia\/Tokyo",
+    "offsetSeconds" : 32400,
+    "zone" : "Asia\/Tokyo"
+  },
+  "libc" : {
+    "abbreviation" : "JST",
+    "gmtoffSeconds" : 32400
+  },
+  "os" : "Version 15.8.2 (Build 24H232)",
+  "parentPid" : 1,
+  "pid" : 1377,
+  "sandboxed" : false,
+  "startTime" : 1795857116.3775461,
+  "webkit" : {
+    "date" : "Sat Nov 28 2026 18:11:57 GMT+0900 (Japan Standard Time)",
+    "offsetMinutes" : -540,
+    "zone" : "Asia\/Tokyo"
+  }
+}
