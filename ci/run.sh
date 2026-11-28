@@ -65,16 +65,17 @@ cmd_linux() {
 
 # --- build ------------------------------------------------------------------------------------
 cmd_build() {
-  record_host
   if [ -n "${ZC_XCODE:-}" ]; then
     if [ -d "$ZC_XCODE" ]; then
       export DEVELOPER_DIR="$ZC_XCODE/Contents/Developer"
     else
+      record_host
       step "select Xcode $ZC_XCODE" false
       ls -d /Applications/Xcode*.app >"$ZC_RESULTS/logs/xcode-installed.txt" 2>&1 || true
       return 1
     fi
   fi
+  record_host   # after the Xcode choice, so that the recorded toolchain is the one that builds
   step "toolchain" sh -c 'xcodebuild -version && swift --version && xcrun --show-sdk-version' || return 1
   step "swift build" swift build -c release --arch arm64 || return 1
   step "package" ci/package.sh "${ZC_BUILDER:-local}" || return 1
