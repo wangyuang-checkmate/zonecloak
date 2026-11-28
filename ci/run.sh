@@ -109,6 +109,10 @@ cmd_test() {
     case "$mode" in
       spike) ZC_APP="$app" ZC_BUILD_ID="$id" step "spike $id" ci/spike.sh ;;
       full)  ZC_APP="$app" ZC_BUILD_ID="$id" step "smoke $id" ci/smoke.sh
+             # The installer and the uninstaller on a fake Mac, run by the bash a Mac has, in the
+             # locale of its terminal and in the plain one: bash 3.2 reads scripts differently in the two.
+             ZC_TEST_BASH=/bin/bash ZC_TEST_LOCALE=en_US.UTF-8 step "installer tests, system bash, UTF-8 ($id)" python3 ci/tests/test_scripts.py
+             ZC_TEST_BASH=/bin/bash ZC_TEST_LOCALE=C step "installer tests, system bash, C locale ($id)" python3 ci/tests/test_scripts.py
              ZC_APP="$app" ZC_BUILD_ID="$id" step "e2e $id" ci/e2e.sh
              # Last: it installs into /Applications and scrubs the account around it.
              ZC_DIST="$(cd "$(dirname "$zip")" && pwd)" ZC_BUILD_ID="$id" step "s11 $id" ci/s11.sh ;;
@@ -124,10 +128,11 @@ cmd_test() {
 
 # Unified log excerpt and crash reports of our own processes, for a developer who cannot see the machine.
 collect_diagnostics() {
-  if command -v log >/dev/null 2>&1; then
-    log show --last 25m --style compact \
-      --predicate 'process == "zonecloak" OR process == "zcprobe" OR subsystem == "app.zonecloak"' \
-      >"$ZC_RESULTS/logs/unified-log.txt" 2>&1 || true
+  # By its full path: "log" by itself is this library's own function (ci/lib.sh).
+  if [ -x /usr/bin/log ]; then
+    /usr/bin/log show --last 25m --style compact \
+      --predicate 'process == "zonecloak" OR process == "zcprobe" OR subsystem == "app.zonecloak"' 2>&1 \
+      | tail -c 600000 >"$ZC_RESULTS/logs/unified-log.txt" || true
   fi
   local report
   for report in "$HOME"/Library/Logs/DiagnosticReports/zonecloak*.ips "$HOME"/Library/Logs/DiagnosticReports/zcprobe*.ips; do

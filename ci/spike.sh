@@ -508,7 +508,8 @@ s5() {
   defaults delete app.zonecloak.ZCProbe refuseQuit 2>/dev/null || true
   pkill -x zcprobe 2>/dev/null || true
 
-  log show --last 6m --style compact --predicate 'subsystem == "com.apple.TCC"' 2>/dev/null \
+  # By its full path: "log" by itself is the function of ci/lib.sh, which prints its arguments.
+  /usr/bin/log show --last 6m --style compact --predicate 'subsystem == "com.apple.TCC"' 2>/dev/null \
     | grep -i -E "zcprobe|zonecloak|AppleEvents|kTCCService" | tail -n 200 >"$ZC_RESULTS/logs/tcc-around-quits.txt" || true
   screencapture -x "$ZC_RESULTS/shots/s5-after-quits.png" 2>/dev/null || true
 

@@ -4,7 +4,9 @@ stub commands (ci/tests/fixtures/fakemac), a fake /Applications, a fake home, an
 ZoneCloak.app whose command line records its calls and answers as each test asks.
 Run with: python3 ci/tests/test_scripts.py
 
-ZC_TEST_BASH names the bash that runs the scripts (default /bin/bash, which is bash 3.2 on a Mac)."""
+ZC_TEST_BASH names the bash that runs the scripts (default /bin/bash, which is bash 3.2 on a Mac).
+ZC_TEST_LOCALE names the locale they run in (default en_US.UTF-8 on a Mac, as in its terminal;
+none elsewhere). bash 3.2 behaves differently in the two, so a Mac runs the suite in both."""
 
 import collections
 import hashlib
@@ -15,6 +17,7 @@ import shutil
 import signal
 import stat
 import subprocess
+import sys
 import tarfile
 import tempfile
 import time
@@ -142,6 +145,11 @@ class FakeMac:
         # PATH is useless on purpose: the scripts have to find everything by themselves.
         self.env = {"HOME": self.home, "ZC_TEST_ROOT": self.root, "ZC_FAKE": self.fake,
                     "TMPDIR": self.tmp, "PATH": "/nonexistent"}
+        # bash 3.2 reads a variable's name byte by byte and asks the C library whether a byte is
+        # a letter; the answer for bytes above 127 depends on the locale.
+        locale = os.environ.get("ZC_TEST_LOCALE", "en_US.UTF-8" if sys.platform == "darwin" else "")
+        if locale:
+            self.env["LC_ALL"] = locale
 
     def destroy(self):
         for folder, folders, _ in os.walk(self.base):
@@ -197,12 +205,13 @@ class FakeMac:
         write(os.path.join(directory, "state.lock"), "app 4242\n")
         return directory
 
-    def record(self, *targets, compact=False):
+    def record(self, *targets, login_item=False, compact=False):
         """The app's own record of what it wrote outside its files (manifest.json), laid out as the
         app writes it: keys sorted, one per line. TARGETS are (domain, key) pairs."""
         entries = [{"ours": {"string": {"_0": "x"}}, "target": {"preference": {"domain": domain, "key": key}},
                     "writtenAt": 1795000000} for domain, key in targets]
-        entries.append({"ours": {"bool": {"_0": True}}, "target": {"loginItem": {}}, "writtenAt": 1795000000})
+        if login_item:
+            entries.append({"ours": {"bool": {"_0": True}}, "target": {"loginItem": {}}, "writtenAt": 1795000000})
         layout = {"separators": (",", ":")} if compact else {"indent": 2, "separators": (",", " : ")}
         write(os.path.join(self.state_dir, "manifest.json"), json.dumps({"entries": entries}, sort_keys=True, **layout) + "\n")
 
@@ -309,8 +318,9 @@ class FreshInstallTests(InstallTestCase):
         first_write = self.index_of(calls, "mv ")
         self.assertLess(self.index_of(calls, "codesign --verify --deep --strict "), first_write)
         self.assertLess(self.index_of(calls, "zonecloak %s version" % NEW), first_write)
-        # It was started in the background and asked whether it answers.
-        self.assertEqual(self.mac.calls("open "), ["open -g " + self.app])
+        # Asking for the status is what starts it. A start by the installer on top of that
+        # would be a second instance racing the first for the state directory.
+        self.assertEqual(self.mac.calls("open "), [])
         self.assertIn("zonecloak %s status" % NEW, calls)
         self.assertEqual(self.mac.running(), self.app)
         # No profile edited, nothing else written into the home directory, and nothing but the
@@ -339,7 +349,7 @@ class FreshInstallTests(InstallTestCase):
         self.assertEqual(version_of(app), NEW)
         self.assertEqual(os.listdir(self.mac.home_applications), ["ZoneCloak.app"])
         self.assertFalse(os.path.exists(self.mac.applications))
-        self.assertEqual(self.mac.calls("open "), ["open -g " + app])
+        self.assertEqual(self.mac.running(), app)
         self.assertIn(app, run.out)
 
     @unittest.skipUnless(read_only_directories_stop_this_user(), "this user can write to a read-only directory")
@@ -599,12 +609,12 @@ class UpdateTests(UpdateTestCase):
         asked_to_quit = self.index_of(calls, "zonecloak %s quit --handover" % OLD)
         parked = self.index_of(calls, "mv %s -> %s.old-" % (self.app, self.app))
         placed = self.index_of(calls, "mv %s.new-" % self.app)
-        started = self.index_of(calls, "open -g " + self.app)
         answered = self.index_of(calls, "zonecloak %s status" % NEW)
         self.assertLess(asked_to_quit, parked)
         self.assertLess(parked, placed)
-        self.assertLess(placed, started)
-        self.assertLess(started, answered)
+        self.assertLess(placed, answered)
+        # The new version is started by being asked, once: not by the installer as well.
+        self.assertEqual(self.mac.calls("open "), [])
         # Handover only: a plain quit would make the old version undo its changes.
         self.assertEqual([call for call in calls if call.startswith("zonecloak") and " quit" in call],
                          ["zonecloak %s quit --handover" % OLD])
@@ -776,8 +786,8 @@ class RollbackTests(UpdateTestCase):
         self.assertGreaterEqual(asked, 2)
         self.assertLessEqual(asked, 30)
         self.assertEqual(len(self.mac.calls("sleep 1")), asked - 1)
-        # Started twice: the new version, then the old one again.
-        self.assertEqual(len(self.mac.calls("open ")), 2)
+        # The one thing the installer opens itself is the old version, when it puts it back.
+        self.assertEqual(self.mac.calls("open "), ["open -g " + self.app])
         last_status = max(position for position, call in enumerate(calls) if call == "zonecloak %s status" % NEW)
         self.assertLess(last_status, len(calls) - 1 - calls[::-1].index("open -g " + self.app))
 
@@ -796,7 +806,7 @@ class RollbackTests(UpdateTestCase):
         self.assertIn("Activity Monitor", run.err)
         self.assertIn("Open it yourself once that process has ended: " + self.app, run.err)
         # The old version cannot take the state lock while that process lives, so it is not started.
-        self.assertEqual(self.mac.calls("open "), ["open -g " + self.app])
+        self.assertEqual(self.mac.calls("open "), [])
 
     def test_operation_not_permitted_when_moving_the_old_copy(self):
         run = self.install(FAKE_MV_FAIL_TO=".old-")
@@ -843,8 +853,38 @@ class RollbackTests(UpdateTestCase):
         self.assertEqual(run.code, 1)
         self.assertOldVersionUntouched()
         self.assertIsNone(self.mac.running())
-        self.assertEqual(self.mac.calls("open "), ["open -g " + self.app])    # only the attempt with the new one
+        self.assertEqual(self.mac.calls("open "), [])
         self.assertIn("it was not running before, so it was not started", run.err)
+
+    def test_old_copy_that_cannot_be_moved_back_is_pointed_to(self):
+        # The new version never answers, it is moved away again, and then the old copy will not
+        # go back to its place.
+        run = self.install(FAKE_NO_ANSWER=NEW, FAKE_WONT_START=NEW, FAKE_MV_FAIL_FROM=".old-")
+        self.assertEqual(run.code, 1)
+        names = os.listdir(self.mac.applications)
+        self.assertEqual(len(names), 1, names)
+        self.assertTrue(names[0].startswith("ZoneCloak.app.old-"), names)
+        old = os.path.join(self.mac.applications, names[0])
+        self.assertEqual(version_of(old), OLD)
+        self.assertIn("the old version cannot be moved back (", run.err)
+        self.assertIn("旧版本移不回去（", run.err)
+        self.assertIn("the old version is at: " + old, run.err)
+        self.assertIn("Rename it to ZoneCloak.app, or run this command again.", run.err)
+        self.assertIn("请把它改名为 ZoneCloak.app，或重新运行本命令。", run.err)
+        self.assertEqual(self.mac.calls("open "), [])             # there is nothing in place to start
+
+    def test_state_directory_is_handed_to_an_old_version_that_is_started_again(self):
+        # An app started through LaunchServices does not inherit the installer's environment.
+        state = os.path.join(self.mac.base, "zc home")
+        run = self.install(FAKE_NO_ANSWER=NEW, FAKE_WONT_START=NEW, ZC_HOME=state)
+        self.assertEqual(run.code, 1)
+        self.assertEqual(self.mac.calls("open "), ["open -g %s --env ZC_HOME=%s" % (self.app, state)])
+
+    def test_relative_state_directory_is_not_handed_on(self):
+        # The app ignores a ZC_HOME that is not absolute, so the installer does too.
+        run = self.install(FAKE_NO_ANSWER=NEW, FAKE_WONT_START=NEW, ZC_HOME="state")
+        self.assertEqual(run.code, 1)
+        self.assertEqual(self.mac.calls("open "), ["open -g " + self.app])
 
     def test_rollback_that_fails_says_where_both_copies_are(self):
         # The new version never answers, and then it cannot be moved away either.
@@ -978,17 +1018,14 @@ class InstallOptionTests(InstallTestCase):
                 self.assertIn("ZC_INSTALL_DIR must be an absolute path", run.err)
                 self.assertNothingInstalled()
 
-    def test_state_directory_is_handed_to_the_app(self):
+    def test_state_directory_reaches_the_app_through_the_command_line(self):
+        # The command line starts the app and hands ZC_HOME on to it. All the installer has to
+        # do is leave the variable in the environment of that call.
         state = os.path.join(self.mac.base, "zc home")
         run = self.install(ZC_HOME=state)
         self.assertEqual(run.code, 0, run.err)
-        self.assertEqual(self.mac.calls("open "), ["open -g %s --env ZC_HOME=%s" % (self.app, state)])
-
-    def test_relative_state_directory_is_not_handed_on(self):
-        # The app ignores a ZC_HOME that is not absolute, so the installer does too.
-        run = self.install(ZC_HOME="state")
-        self.assertEqual(run.code, 0, run.err)
-        self.assertEqual(self.mac.calls("open "), ["open -g " + self.app])
+        self.assertEqual(self.mac.calls("note status-home"), ["note status-home " + state])
+        self.assertEqual(self.mac.calls("open "), [])
 
     def test_relative_temporary_directory_is_not_used(self):
         # What the script creates it removes again, and it only removes absolute paths.
@@ -1190,6 +1227,9 @@ class UninstallWithAppTests(UninstallTestCase):
         self.assertNothingRemoved()
         self.assertEqual(self.mac.running(), self.app)
         self.assertIn("ZoneCloak did not quit; the app and the state directory were kept.", run.err)
+        # What the command itself said is shown: without it nobody can tell why.
+        self.assertIn("quit: exit status 3", run.err)
+        self.assertIn("ZoneCloak did not answer", run.err)
 
     def test_refusal_to_quit_counts_even_when_no_process_is_seen(self):
         self.mac.set_running("/Volumes/Elsewhere/ZoneCloak.app")
@@ -1203,6 +1243,9 @@ class UninstallWithAppTests(UninstallTestCase):
         self.assertEqual(run.code, 1)
         self.assertNothingRemoved()
         self.assertEqual(len(self.mac.calls("sleep 0.5")), 60)
+        # A command of the tool that is still running in another window counts as well.
+        self.assertIn("zonecloak command still running in another window", run.err)
+        self.assertNotIn("quit: exit status", run.err)            # the command itself had said yes
 
     def test_force_with_an_app_that_does_not_quit(self):
         run = self.uninstall("--force", FAKE_WONT_QUIT=NEW)
@@ -1452,6 +1495,22 @@ class UninstallWithoutAppTests(UninstallTestCase):
         self.assertEqual(self.mac.calls("defaults delete"), [])
         self.assertTrue(os.path.exists(elsewhere))
 
+    def test_login_item_the_tool_registered_is_pointed_out(self):
+        # Only the app can unregister it. The script says where a person can, and does not call that done.
+        self.mac.record(login_item=True)
+        run = self.uninstall()
+        self.assertEqual(run.code, 3)
+        self.assertIn("System Settings > General > Login Items", run.out)
+        self.assertIn("系统设置 > 通用 > 登录项", run.out)
+        self.assertFalse(os.path.exists(self.mac.state_dir))
+        self.assertIn("Uninstalled, except for the items above", run.err)
+
+    def test_login_item_is_not_mentioned_when_the_tool_never_registered_one(self):
+        self.mac.record(("com.google.Chrome", "WebRtcIPHandling"))
+        run = self.uninstall()
+        self.assertEqual(run.code, 0, run.err)
+        self.assertNotIn("Login Items", run.out + run.err)
+
     def test_own_preferences_are_removed_without_the_app_too(self):
         self.mac.set_default("app.zonecloak.ZCProbeSandboxed", "x", "string", "y")
         self.mac.set_default("app.zonecloak.ZoneCloak", "x", "string", "y")
@@ -1535,6 +1594,7 @@ class UninstallWithoutAppTests(UninstallTestCase):
         self.assertNotIn("launchctl unsetenv", run.out)
         self.assertNotIn("Firefox", run.out)
         self.assertNotIn("defaults delete", run.out)
+        self.assertNotIn("Login Items", run.out)
         self.assertIn("none of the policy keys on the list is set", run.out)
         self.assertFalse(os.path.exists(self.mac.state_dir))
         self.assertIn("ZoneCloak has been uninstalled.", run.out)
@@ -1659,6 +1719,18 @@ class StaticTests(unittest.TestCase):
     def test_scripts_use_nothing_newer_than_bash_3_2(self):
         for path in (TEMPLATE, UNINSTALL):
             self.assertNone(path, NOT_FOR_BASH_3_2 + NOT_ON_MACOS + NEVER)
+
+    def test_no_variable_name_runs_into_non_ascii_text(self):
+        # bash 3.2 reads the name after a $ byte by byte and asks the C library whether each
+        # byte is a letter. On a Mac in a UTF-8 locale the first byte of many Chinese characters
+        # is one, so "$version：" names a variable that does not exist, and "set -u" ends the
+        # script there. Braces end the name whatever the locale.
+        pattern = re.compile(r"\$[A-Za-z_][A-Za-z0-9_]*[^\x00-\x7f]")
+        for path in [TEMPLATE, UNINSTALL] + self.stubs():
+            with open(path, encoding="utf-8") as handle:
+                for number, line in enumerate(handle, 1):
+                    self.assertIsNone(pattern.search(line), "%s:%d: write ${name} where text that is not ASCII follows: %s"
+                                      % (os.path.basename(path), number, line.strip()))
 
     def test_stubs_run_under_bash_3_2_too(self):
         self.assertEqual(len(self.stubs()), 17)

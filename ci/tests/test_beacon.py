@@ -5,6 +5,7 @@ listens on loopback. Run with: python3 ci/tests/test_beacon.py"""
 import http.client
 import json
 import os
+import shutil
 import socket
 import struct
 import subprocess
@@ -35,6 +36,7 @@ class BeaconTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.process.terminate()
         cls.process.wait(timeout=10)
+        shutil.rmtree(cls.tmp, ignore_errors=True)
 
     # -- helpers ---------------------------------------------------------------------------
 

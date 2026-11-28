@@ -178,8 +178,10 @@ main() {
     done
   }
 
-  # start_app APP  Starts it in the background through LaunchServices. An app started that way
-  # does not inherit this script's environment, so the state directory is handed over by name.
+  # start_app APP  Starts it in the background through LaunchServices: the old version, when
+  # an update is undone. (A newly installed version is started by asking for its status.) An
+  # app started that way does not inherit this script's environment, so the state directory is
+  # handed over by name.
   start_app() {
     if [ -n "$state_override" ]; then
       open_error="$(open -g "$1" --env "ZC_HOME=$state_override" 2>&1 </dev/null)"
@@ -189,7 +191,9 @@ main() {
   }
 
   # wait_answer APP  0 once "status" of that copy exits 0, 1 after about 30 s without that.
-  # One call may itself wait that long for the app, hence both a count and a clock.
+  # The command starts the app if it is not running, with the state directory this script was
+  # given (it inherits ZC_HOME and hands it on). One call may itself wait that long for the
+  # app, hence both a count and a clock.
   wait_answer() {
     tries=0
     began=$SECONDS
@@ -235,7 +239,7 @@ main() {
         warn "没能自动恢复：$dest 处出现了别的东西，本脚本没有动它。" \
              "Could not put things back: something else has appeared at $dest, and this script left it alone." \
              "旧版本在 / the old version is at: $parked" \
-             "要用回旧版本：把 $dest 移走，再把旧版本改名为 $app_name。" \
+             "要用回旧版本：把 $dest 移走，再把旧版本改名为 ${app_name}。" \
              "To go back to the old version, move $dest away and rename the old version to $app_name."
         return 1
       fi
@@ -255,11 +259,11 @@ main() {
         if ! move "$dest" "$staged"; then
           advice_zh=''
           advice_en=''
-          warn "没能自动恢复：新版本移不开（$move_error）。" \
+          warn "没能自动恢复：新版本移不开（${move_error}）。" \
                "Could not put things back: the new version cannot be moved away ($move_error)." \
                "新版本在 / the new version is at: $dest" \
                "旧版本在 / the old version is at: $parked" \
-               "要用回旧版本：把前一个拖进废纸篓，再把后一个改名为 $app_name。" \
+               "要用回旧版本：把前一个拖进废纸篓，再把后一个改名为 ${app_name}。" \
                "To go back to the old version, drag the first to the Trash and rename the second to $app_name."
           return 1
         fi
@@ -267,10 +271,10 @@ main() {
       if ! move "$parked" "$dest"; then
         advice_zh=''
         advice_en=''
-        warn "没能自动恢复：旧版本移不回去（$move_error）。" \
+        warn "没能自动恢复：旧版本移不回去（${move_error}）。" \
              "Could not put things back: the old version cannot be moved back ($move_error)." \
              "旧版本在 / the old version is at: $parked" \
-             "请把它改名为 $app_name，或重新运行本命令。/ Rename it to $app_name, or run this command again."
+             "请把它改名为 ${app_name}，或重新运行本命令。/ Rename it to $app_name, or run this command again."
         return 1
       fi
     fi
@@ -288,12 +292,14 @@ main() {
     else
       warn "旧版本已在原处，但没能重新启动，请手动打开它：$dest" \
            "The old version is back in place but could not be started; open it yourself: $dest"
+      indented "$open_error"
     fi
   }
 
   # Runs on every exit, whatever the reason.
   on_exit() {
     code=$?
+    set +u    # putting things back must not end on a variable that happens to be unset
     trap - EXIT
     trap '' HUP INT TERM    # putting things back is not to be cut short by a closing terminal
     if [ "$phase" = swap ]; then
@@ -439,7 +445,7 @@ main() {
       installed_id="$("$plistbuddy" -c 'Print :CFBundleIdentifier' "$dest/Contents/Info.plist" 2>/dev/null </dev/null)" || installed_id=''
     fi
     if [ -n "$installed_id" ] && [ "$installed_id" != "$bundle_id" ]; then
-      fail "$dest 不是 ZoneCloak（它的标识是 $installed_id），没有动它" \
+      fail "$dest 不是 ZoneCloak（它的标识是 ${installed_id}），没有动它" \
            "$dest is not ZoneCloak (its identifier is $installed_id); it was left alone"
     fi
   fi
@@ -447,7 +453,7 @@ main() {
   local_zip="${ZC_INSTALL_ZIP:-}"
 
   if [ "$dry_run" -eq 1 ]; then
-    tell "[dry-run] ZoneCloak $version：不做任何改动，以下是将要做的事 / nothing is changed; this is what would be done:"
+    tell "[dry-run] ZoneCloak ${version}：不做任何改动，以下是将要做的事 / nothing is changed; this is what would be done:"
     if [ -n "$local_zip" ]; then
       tell "  使用本地压缩包，不下载 / use the local archive, download nothing: $local_zip"
     else
@@ -525,7 +531,7 @@ main() {
     || fail "签名校验没有通过，没有安装任何东西" "The code signature did not verify; nothing was installed" "$sign_error"
   new_id="$("$plistbuddy" -c 'Print :CFBundleIdentifier' "$new_app/Contents/Info.plist" 2>/dev/null </dev/null)" || new_id=''
   if [ "$new_id" != "$bundle_id" ]; then
-    fail "包标识不符（${new_id:-?}，应为 $bundle_id），没有安装任何东西" \
+    fail "包标识不符（${new_id:-?}，应为 ${bundle_id}），没有安装任何东西" \
          "Unexpected bundle identifier (${new_id:-?}, expected $bundle_id); nothing was installed"
   fi
   # Better to learn now than after the old version has quit that the new one cannot start here.
@@ -550,7 +556,7 @@ main() {
   if ! move "$new_app" "$staged"; then
     if [ "$mode" = update ]; then
       advise_trash
-      fail "无法写入 $install_dir；已安装的版本没有被改动" \
+      fail "无法写入 ${install_dir}；已安装的版本没有被改动" \
            "Cannot write to $install_dir; the installed version was not changed" "$move_error"
     fi
     fail "无法写入 $install_dir" "Cannot write to $install_dir" "$move_error"
@@ -574,7 +580,7 @@ main() {
       quit_code=$?
       if [ "$quit_code" -ne 0 ]; then
         advise_quit
-        fail "旧版本没有退出（退出码 $quit_code），什么都没有改动" \
+        fail "旧版本没有退出（退出码 ${quit_code}），什么都没有改动" \
              "The installed version did not quit (exit status $quit_code); nothing was changed" "$quit_output"
       fi
     fi
@@ -596,10 +602,12 @@ main() {
       advise_trash
       fail "新版本放不到位" "The new version could not be moved into place" "$move_error"
     fi
+    # Asking for the status is what starts the new version. Opening the app here as well would
+    # start a second instance next to the one the command line starts, and the two would race
+    # for the state directory.
     step "启动新版本，等它应答 / Starting the new version and waiting for its answer"
-    start_app "$dest"     # "status" below starts the app as well, should this not have done it
     if ! wait_answer "$dest"; then
-      fail "新版本 30 秒内没有应答" "The new version did not answer within 30 seconds" "$open_error" "$status_output"
+      fail "新版本 30 秒内没有应答" "The new version did not answer within 30 seconds" "$status_output"
     fi
     phase=complete
   else
@@ -608,13 +616,12 @@ main() {
     fi
     phase=placed
     step "启动，等它应答 / Starting it and waiting for its answer"
-    start_app "$dest"
     if ! wait_answer "$dest"; then
       # The copy is complete and verified, and whatever kept it from answering (a question macOS
       # is still asking, a slow first start) is not cured by taking it away again.
-      warn "已安装到 $dest，但它 30 秒内没有应答。" \
+      warn "已安装到 ${dest}，但它 30 秒内没有应答。" \
            "ZoneCloak was installed to $dest, but it did not answer within 30 seconds."
-      indented "$open_error" "$status_output"
+      indented "$status_output"
       warn "如果 macOS 正在询问什么，请先回答，然后重新运行本命令。" \
            "If macOS is asking you something, answer it, then run this command again."
       exit 3
@@ -635,7 +642,7 @@ main() {
 
   cli="$(printf '%q' "$dest/Contents/MacOS/zonecloak")"
   tell "" \
-      "已安装 ZoneCloak $version：$dest" \
+      "已安装 ZoneCloak ${version}：$dest" \
       "Installed ZoneCloak $version: $dest" \
       "菜单栏里现在有 ZoneCloak 的图标。/ ZoneCloak now has an icon in the menu bar." \
       "命令行工具（没有改动 PATH）/ Command-line tool (PATH was not changed):" \

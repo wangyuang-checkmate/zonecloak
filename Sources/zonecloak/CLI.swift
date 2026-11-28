@@ -20,13 +20,20 @@ enum CommandLineTool {
     /// Variables handed on to an app started from the command line: where its state lives, and test switches.
     static let passedOn = ["ZC_HOME", "ZC_LANG", "ZC_DEBUG_ENV_UNREADABLE"]
 
+    /// The mark on an app the command line started. Such an app is there to answer a command,
+    /// and leaves again when it finds none waiting (`Store.beginAppStart`).
+    static let startedByVariable = "ZC_STARTED_BY"
+    static let startedByCommandLine = "cli"
+
     /// Starts the app this binary belongs to, as a new instance and in the background. The app
     /// is addressed by where this binary is, never by bundle identifier, so that the copy the
-    /// user ran is the copy that starts.
+    /// user ran is the copy that starts. A new instance, because LaunchServices would do nothing
+    /// while it still lists an instance that is on its way out; what keeps two instances from
+    /// both staying is the lock on the state directory and the mark.
     static func startApp(_ environment: [String: String]) -> Bool {
         let bundle = Bundle.main.bundlePath
         guard bundle.hasSuffix(".app") else { return false }
-        var arguments = ["-n", "-g", bundle]
+        var arguments = ["-n", "-g", bundle, "--env", "\(startedByVariable)=\(startedByCommandLine)"]
         for name in passedOn {
             if let value = environment[name] { arguments += ["--env", "\(name)=\(value)"] }
         }

@@ -18,10 +18,14 @@ installed="/Applications/ZoneCloak.app"
 zc="$installed/Contents/MacOS/zonecloak"
 state="$HOME/Library/Application Support/ZoneCloak"
 work="${RUNNER_TEMP:-/tmp}/zc-s11-$id"
+# The bash every Mac has. "bash" by itself may be a newer one from a package manager, and the
+# bash that "curl ... | bash" finds on a user's Mac is usually this one.
+shell=/bin/bash
 zip=""
 for candidate in "$dist"/ZoneCloak-*.zip; do
   [ -f "$candidate" ] && zip="$candidate"
 done
+failed=0
 
 # traces  Everything of the tool outside the results directory, one line each, sorted: files in
 # the user's Library, the installed app, preference domains, session variables, processes.
@@ -38,15 +42,52 @@ traces() {
   return 0
 }
 
-# nothing_left NAME  The traces now are the ones from before the first install.
+# nothing_left NAME  Nothing is there now that was not there before the first install.
 nothing_left() {
+  local added
   traces >"$data/s11-traces-$1-$id.txt"
-  if diff "$data/s11-traces-baseline-$id.txt" "$data/s11-traces-$1-$id.txt"; then
+  added="$(comm -13 "$data/s11-traces-baseline-$id.txt" "$data/s11-traces-$1-$id.txt")"
+  if [ -z "$added" ]; then
     echo "nothing is left"
   else
-    echo "left behind (lines marked >)"
+    echo "left behind:"
+    echo "$added"
     return 1
   fi
+}
+
+# diagnose TITLE [sample]  What runs from the bundle and what the app wrote about itself, added to
+# one file: for whoever has to explain a step without seeing the machine. With "sample", every
+# such process is also sampled for two seconds.
+diagnose() {
+  local pid
+  {
+    echo "=== $1 ($(date -u +%H:%M:%S))"
+    echo "--- processes from the bundle"
+    # shellcheck disable=SC2009  # the start time and the parent are wanted, which pgrep does not print
+    ps -axo pid,ppid,lstart,command | grep "[Z]oneCloak.app/Contents/" || echo "(none)"
+    echo "--- state.lock"
+    cat "$state/state.lock" 2>/dev/null || echo "(no lock file)"
+    echo "--- the app's own log, last lines"
+    cat "$state"/logs/*.log 2>/dev/null | tail -n 40
+    echo "--- copies of the app"
+    ls -lad /Applications/ZoneCloak.app* "$HOME"/Applications/ZoneCloak.app* 2>/dev/null || echo "(none)"
+    echo
+  } >>"$ZC_RESULTS/logs/s11-diagnose-$id.txt" 2>&1
+  if [ "${2:-}" = sample ]; then
+    for pid in $(pgrep -f "ZoneCloak.app/Contents/MacOS/zonecloak"); do
+      /usr/bin/sample "$pid" 2 -file "$ZC_RESULTS/logs/s11-sample-$pid-$id.txt" >/dev/null 2>&1
+    done
+  fi
+  return 0
+}
+
+# run TITLE FUNCTION  One step of the experiment; a failed one is followed by a look at the machine.
+run() {
+  step "s11: $1 ($id)" "$2" && return 0
+  diagnose "after the failed step: $1" sample
+  failed=1
+  return 1
 }
 
 # The login item as the system's own database shows it. Recorded, not judged: what the database
@@ -57,14 +98,55 @@ login_items() {
   echo "$(grep -c -i "zonecloak" "$data/s11-btm-$1-$id.txt" 2>/dev/null || echo 0) lines about ZoneCloak in the background-items database ($1)"
 }
 
-install() { ZC_INSTALL_ZIP="$zip" bash "$dist/install.sh"; }
-uninstall() { bash "$dist/uninstall.sh"; }
+install() { ZC_INSTALL_ZIP="$zip" "$shell" "$dist/install.sh"; }
+# The way the README says to run it: the script comes in through a pipe, as from curl.
+# shellcheck disable=SC2002  # the pipe is the point
+install_piped() { cat "$dist/install.sh" | ZC_INSTALL_ZIP="$zip" "$shell"; }
+uninstall() { "$shell" "$dist/uninstall.sh"; }
+
+app_pid() { pgrep -f "$installed/Contents/MacOS/zonecloak\$" | head -n 1; }
+
+# quit_app  Asks the installed app to quit and waits until no process of it is left.
+quit_app() {
+  local waited=0
+  "$zc" quit || return 1
+  while pgrep -f "ZoneCloak.app/Contents/MacOS/zonecloak" >/dev/null 2>&1 && [ "$waited" -lt 40 ]; do
+    sleep 0.5
+    waited=$((waited + 1))
+  done
+  ! pgrep -f "ZoneCloak.app/Contents/MacOS/zonecloak" >/dev/null 2>&1 || { echo "the app is still running 20 s after quit"; return 1; }
+}
+
+# What bash a "curl ... | bash" runs here, and how the system's bash reads a variable name that
+# is followed by a character outside ASCII (a full-width colon, made from its bytes so that this
+# file stays ASCII) in the two locales. Recorded, not judged.
+probe_shell() {
+  local colon locale answer
+  colon="$(printf '\357\274\232')"
+  {
+    # shellcheck disable=SC2016  # the inner shells expand these
+    echo "bash on PATH: $(command -v bash) $(bash -c 'echo "$BASH_VERSION"')"
+    # shellcheck disable=SC2016
+    echo "/bin/bash:    $(/bin/bash -c 'echo "$BASH_VERSION"')"
+    echo "this step runs with LANG=${LANG:-} LC_ALL=${LC_ALL:-} LC_CTYPE=${LC_CTYPE:-}"
+    locale 2>&1 | sed 's/^/  /'
+    for locale in C en_US.UTF-8; do
+      # shellcheck disable=SC2016
+      answer="$(LC_ALL="$locale" /bin/bash -uc 'v=ok; echo "$v'"$colon"'x"' 2>&1)"
+      echo "LC_ALL=$locale: \$v followed by a full-width colon reads as: $answer"
+    done
+  } | tee "$data/s11-shell-$id.txt"
+  return 0
+}
 
 # What earlier steps of this job left on the runner (the same app, run from where it was
 # unpacked) is cleared away first, so that the baseline is an untouched account.
 scrub() {
   pkill -f "ZoneCloak.app/Contents/" 2>/dev/null
   sleep 1
+  # Crash reports of earlier steps are evidence: they go into the results before they go away.
+  cp "$HOME"/Library/Logs/DiagnosticReports/zonecloak* "$HOME"/Library/Logs/DiagnosticReports/zcprobe* \
+    "$ZC_RESULTS/logs/" 2>/dev/null
   find "$HOME/Library" -maxdepth 4 \( -iname '*zonecloak*' -o -iname '*zcprobe*' \) -prune -exec rm -rf {} + 2>/dev/null
   local domain
   for domain in app.zonecloak.ZoneCloak app.zonecloak.ZCProbe app.zonecloak.ZCProbeSandboxed; do
@@ -81,14 +163,20 @@ scrub() {
 }
 
 t_install() {
-  install || return 1
+  install >"$data/s11-install-$id.txt" 2>&1
+  local code=$? version
+  cat "$data/s11-install-$id.txt"
+  [ "$code" -eq 0 ] || { echo "install: exit $code"; return 1; }
+  grep -q "Installed ZoneCloak" "$data/s11-install-$id.txt" || { echo "the installer did not say that it installed"; return 1; }
   [ -x "$zc" ] || { echo "no command line tool at $zc"; return 1; }
   codesign --verify --deep --strict "$installed" || return 1
-  local version
   version="$("$zc" version)" || return 1
   [ "$version" = "$(tr -d '[:space:]' <VERSION)" ] || { echo "installed version is $version"; return 1; }
   "$zc" status || return 1
-  pgrep -f "$installed/Contents/MacOS/zonecloak\$" >/dev/null || { echo "the app is not running after the install"; return 1; }
+  [ -n "$(app_pid)" ] || { echo "the app is not running after the install"; return 1; }
+  # One app, also a few seconds later: starting it must not leave a second instance behind.
+  sleep 4
+  [ "$(pgrep -f "$installed/Contents/MacOS/zonecloak\$" | wc -l | tr -d ' ')" = 1 ] || { echo "not exactly one instance is running"; return 1; }
 }
 
 t_doctor() {
@@ -110,13 +198,16 @@ t_autostart() {
 
 # Installing over a running installation: the old version hands over, the new one answers.
 t_update() {
-  local before after
-  before="$(pgrep -f "$installed/Contents/MacOS/zonecloak\$" | head -n 1)"
+  local before after code
+  before="$(app_pid)"
   [ -n "$before" ] || { echo "the app is not running before the update"; return 1; }
   "$zc" zone Asia/Tokyo || return 1
-  install || return 1
+  install_piped >"$data/s11-update-$id.txt" 2>&1
+  code=$?
+  cat "$data/s11-update-$id.txt"
+  [ "$code" -eq 0 ] || { echo "install over a running installation: exit $code"; return 1; }
   "$zc" status || return 1
-  after="$(pgrep -f "$installed/Contents/MacOS/zonecloak\$" | head -n 1)"
+  after="$(app_pid)"
   [ -n "$after" ] && [ "$after" != "$before" ] || { echo "the app was not replaced (process $before, now ${after:-none})"; return 1; }
   [ "$("$zc" status --json | python3 -c 'import json, sys; print(json.load(sys.stdin).get("activeZone"))')" = "Asia/Tokyo" ] \
     || { echo "the settings did not survive the update"; return 1; }
@@ -125,7 +216,9 @@ t_update() {
   [ "$(wc -l <"$data/s11-after-update-$id.txt" | tr -d ' ')" = 1 ] || { echo "the old bundle was left next to the new one"; return 1; }
 }
 
+# Straight after the update, while the new version is only seconds old.
 t_uninstall_running() {
+  diagnose "before uninstalling the running app"
   uninstall || { echo "uninstall: exit $?"; return 1; }
   sleep 2
   login_items after-uninstall
@@ -133,28 +226,32 @@ t_uninstall_running() {
 }
 
 t_uninstall_stopped() {
-  install >/dev/null 2>&1 || { echo "reinstall failed"; return 1; }
-  "$zc" autostart on >/dev/null 2>&1
-  "$zc" quit || return 1
-  sleep 1
+  install || { echo "reinstall failed"; return 1; }
+  "$zc" autostart on || return 1
+  quit_app || return 1
+  diagnose "before uninstalling the stopped app"
   uninstall || { echo "uninstall: exit $?"; return 1; }
   sleep 2
   nothing_left stopped
 }
 
-# The app was dragged to the Trash before anybody thought of the uninstaller.
+# The app was dragged to the Trash before anybody thought of the uninstaller. Its login item
+# cannot be taken back without it: the uninstaller has to say so, and exit with 3.
 t_uninstall_trashed() {
-  install >/dev/null 2>&1 || { echo "reinstall failed"; return 1; }
-  "$zc" zone Asia/Tokyo >/dev/null 2>&1
-  "$zc" quit || return 1
-  sleep 1
+  install || { echo "reinstall failed"; return 1; }
+  "$zc" zone Asia/Tokyo || return 1
+  "$zc" autostart on || return 1
+  quit_app || return 1
   mkdir -p "$work/trash" && mv "$installed" "$work/trash/" || return 1
-  uninstall
+  diagnose "before uninstalling without the app"
+  uninstall >"$data/s11-uninstall-trashed-$id.txt" 2>&1
   local code=$?
-  echo "uninstall without the app: exit $code"
-  [ "$code" -eq 0 ] || [ "$code" -eq 3 ] || return 1
+  cat "$data/s11-uninstall-trashed-$id.txt"
+  [ "$code" -eq 3 ] || { echo "uninstall without the app: exit $code, expected 3 (a login item is left)"; return 1; }
+  grep -q "Login Items" "$data/s11-uninstall-trashed-$id.txt" || { echo "the login item was not pointed out"; return 1; }
   [ ! -e "$state" ] || { echo "the state directory is still there"; return 1; }
   sleep 2
+  login_items trashed
   nothing_left trashed
 }
 
@@ -173,18 +270,18 @@ if [ -z "$zip" ] || [ ! -f "$dist/install.sh" ] || [ ! -f "$dist/uninstall.sh" ]
   exit 0
 fi
 mkdir -p "$work"
+step "s11: the shell and its locale ($id)" probe_shell
 step "s11: clear what earlier steps left ($id)" scrub
-failed=0
-step "s11: install ($id)" t_install || failed=1
-step "s11: self-check of the installed app ($id)" t_doctor || failed=1
-step "s11: login item ($id)" t_autostart || failed=1
-step "s11: update in place ($id)" t_update || failed=1
-step "s11: uninstall while running ($id)" t_uninstall_running || failed=1
-step "s11: uninstall while not running ($id)" t_uninstall_stopped || failed=1
-step "s11: uninstall after the app went to the Trash ($id)" t_uninstall_trashed || failed=1
+run "install" t_install
+run "self-check of the installed app" t_doctor
+run "login item" t_autostart
+run "update in place, installer piped in" t_update
+run "uninstall while running" t_uninstall_running
+run "uninstall while not running" t_uninstall_stopped
+run "uninstall after the app went to the Trash" t_uninstall_trashed
 if [ "$failed" -eq 0 ]; then
-  verdict S11 PASS "install, update in place, login item, and three ways of uninstalling that leave nothing behind" "data/s11-traces-baseline-$id.txt"
+  verdict S11 PASS "install, update in place, login item, and three ways of uninstalling that leave nothing behind" "data/s11-shell-$id.txt"
 else
-  verdict S11 FAIL "see the s11 steps" "data/s11-traces-baseline-$id.txt"
+  verdict S11 FAIL "see the s11 steps and logs/s11-diagnose-$id.txt" "data/s11-shell-$id.txt"
 fi
 [ "$ZC_FAILED" -eq 0 ]
