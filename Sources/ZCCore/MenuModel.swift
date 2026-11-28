@@ -1,0 +1,247 @@
+import Foundation
+
+/// Things the header line calls attention to. They are shown as text, never only as an icon.
+public enum AttentionKind: String, Codable, Sendable, CaseIterable {
+    case zoneNotExit
+    case homeNetwork
+    case noLoginProtection
+    case ipv6Bypass
+    case wrongZoneRunning
+}
+
+/// Identifies what a menu item does, so the AppKit layer can route a click without parsing titles.
+public enum MenuCommand: Equatable, Sendable {
+    case toggleEnabled
+    case relaunch(BundleID)
+    case cancelRelaunch(BundleID)
+    case launch(BundleID)
+    case relaunchAll
+    case openZone
+    case openScope
+    case openHardening
+    case openDoctor
+    case openSettings
+    case restoreAll
+    case quit
+}
+
+public struct MenuItem: Equatable, Sendable {
+    public enum Kind: Equatable, Sendable {
+        case header
+        case appRow
+        case action
+        case separator
+        case note
+    }
+
+    public var kind: Kind
+    public var title: String
+    /// The item's own command, for items that are themselves clickable.
+    public var command: MenuCommand?
+    /// A second, right-hand action of an app row ("Restart", "Cancel", "Start with this zone").
+    public var trailingTitle: String?
+    public var trailingCommand: MenuCommand?
+
+    public init(kind: Kind, title: String = "", command: MenuCommand? = nil,
+                trailingTitle: String? = nil, trailingCommand: MenuCommand? = nil) {
+        self.kind = kind
+        self.title = title
+        self.command = command
+        self.trailingTitle = trailingTitle
+        self.trailingCommand = trailingCommand
+    }
+
+    public static let separator = MenuItem(kind: .separator)
+}
+
+/// Everything the status menu shows, as plain values.
+public struct MenuInput: Equatable, Sendable {
+    public var enabled: Bool
+    public var activeZone: ZoneID
+    public var utcOffsetSeconds: Int
+    /// Whether the zone follows the exit (sync on) or is the manual value.
+    public var following: Bool
+    public var attention: [AttentionKind]
+    public var rows: [AppRow]
+    public var appNames: [BundleID: String]
+
+    public init(enabled: Bool, activeZone: ZoneID, utcOffsetSeconds: Int, following: Bool,
+                attention: [AttentionKind] = [], rows: [AppRow] = [], appNames: [BundleID: String] = [:]) {
+        self.enabled = enabled
+        self.activeZone = activeZone
+        self.utcOffsetSeconds = utcOffsetSeconds
+        self.following = following
+        self.attention = attention
+        self.rows = rows
+        self.appNames = appNames
+    }
+}
+
+/// The status menu as a pure function of its input. The AppKit layer only draws what this returns,
+/// so the whole menu can be tested, and printed by `zonecloak status`, without a Mac.
+///
+/// The state of a row is always expressed in text: macOS 27 hides menu item symbol images by default.
+public enum MenuModel {
+
+    public static func build(_ input: MenuInput, language: Language) -> [MenuItem] {
+        func t(_ key: StringKey, _ parameters: [String: String] = [:]) -> String {
+            Strings.text(key, language, parameters)
+        }
+        var items: [MenuItem] = []
+
+        var header = "\(t(input.enabled ? .enabled : .disabled))    \(input.activeZone) "
+            + "\(ZoneCatalog.offsetLabel(seconds: input.utcOffsetSeconds)) · \(t(input.following ? .followingExit : .fixedZone))"
+        for kind in input.attention {
+            header += "  ⚠ " + t(attentionKey(kind))
+        }
+        items.append(MenuItem(kind: .header, title: header, command: .toggleEnabled))
+        items.append(.separator)
+
+        if input.rows.isEmpty {
+            items.append(MenuItem(kind: .note, title: t(.noApps)))
+        }
+        for row in input.rows {
+            let name = input.appNames[row.bundleID] ?? row.bundleID
+            var title = "\(name)    \(stateText(row.status, language))"
+            if row.pendingInstances > 0 {
+                title += " · " + t(.morePending, ["count": String(row.pendingInstances)])
+            }
+            if row.externalInstances > 0 {
+                title += " · " + t(.externalInstances, ["count": String(row.externalInstances)])
+            }
+            if row.keepWarmPaused {
+                title += " · " + t(.keepWarmPaused)
+            }
+            var item = MenuItem(kind: .appRow, title: title)
+            switch row.status {
+            case .needsRelaunch, .paused, .stale:
+                item.trailingTitle = t(.actionRestart)
+                item.trailingCommand = .relaunch(row.bundleID)
+            case .waitingQuit:
+                item.trailingTitle = t(.actionCancel)
+                item.trailingCommand = .cancelRelaunch(row.bundleID)
+            case .notRunning:
+                // Starting an app only makes sense when it has a rule.
+                if row.target != nil {
+                    item.trailingTitle = t(.actionLaunch)
+                    item.trailingCommand = .launch(row.bundleID)
+                }
+            case .active, .ineffective, .relaunching, .unmanaged:
+                break
+            }
+            items.append(item)
+        }
+
+        let pending = input.rows.filter { $0.status == .needsRelaunch || $0.status == .paused }.count
+        if pending > 0 {
+            items.append(MenuItem(kind: .action, title: t(.actionRestartAll, ["count": String(pending)]), command: .relaunchAll))
+        }
+
+        items.append(.separator)
+        items.append(MenuItem(kind: .action, title: t(.menuZone), command: .openZone))
+        items.append(MenuItem(kind: .action, title: t(.menuScope), command: .openScope))
+        items.append(MenuItem(kind: .action, title: t(.menuHardening), command: .openHardening))
+        items.append(MenuItem(kind: .action, title: t(.menuDoctor), command: .openDoctor))
+        items.append(MenuItem(kind: .action, title: t(.menuSettings), command: .openSettings))
+        items.append(MenuItem(kind: .action, title: t(.menuRestoreAll), command: .restoreAll))
+        items.append(MenuItem(kind: .action, title: t(.menuQuit), command: .quit))
+        return items
+    }
+
+    public static func stateText(_ status: AppStatus, _ language: Language) -> String {
+        func t(_ key: StringKey) -> String { Strings.text(key, language) }
+        switch status {
+        case .notRunning: return t(.stateNotRunning)
+        case .active(let evidence): return "\(t(.stateActive)) · \(t(evidenceKey(evidence)))"
+        case .ineffective: return t(.stateIneffective)
+        case .needsRelaunch: return t(.stateNeedsRelaunch)
+        case .waitingQuit: return t(.stateWaitingQuit)
+        case .relaunching: return t(.stateRelaunching)
+        case .paused: return t(.statePaused)
+        case .stale: return t(.stateStale)
+        case .unmanaged: return t(.stateUnmanaged)
+        }
+    }
+
+    static func evidenceKey(_ evidence: Evidence) -> StringKey {
+        switch evidence {
+        case .verified: return .evidenceVerified
+        case .injected: return .evidenceInjected
+        case .presumed: return .evidencePresumed
+        case .native: return .evidenceNative
+        }
+    }
+
+    static func attentionKey(_ kind: AttentionKind) -> StringKey {
+        switch kind {
+        case .zoneNotExit: return .attentionZoneNotExit
+        case .homeNetwork: return .attentionHomeNetwork
+        case .noLoginProtection: return .attentionNoLoginProtection
+        case .ipv6Bypass: return .attentionIPv6Bypass
+        case .wrongZoneRunning: return .attentionWrongZoneRunning
+        }
+    }
+
+    /// The menu as lines of text, for snapshot tests and for `zonecloak status`.
+    public static func render(_ items: [MenuItem]) -> [String] {
+        items.map { item in
+            switch item.kind {
+            case .separator: return "---"
+            case .header, .note, .action: return item.title
+            case .appRow:
+                if let trailing = item.trailingTitle { return "\(item.title)    [\(trailing)]" }
+                return item.title
+            }
+        }
+    }
+}
+
+/// The same information as the menu, for `zonecloak status --json`.
+public struct StatusSnapshot: Equatable, Codable, Sendable {
+    public struct App: Equatable, Codable, Sendable {
+        public var bundleID: BundleID
+        public var name: String
+        public var state: String
+        public var evidence: String?
+        public var target: ZoneID?
+        public var pendingInstances: Int
+        public var externalInstances: Int
+    }
+
+    public var version: String
+    public var enabled: Bool
+    public var activeZone: ZoneID
+    public var following: Bool
+    public var attention: [AttentionKind]
+    public var apps: [App]
+
+    public init(version: String, input: MenuInput) {
+        self.version = version
+        enabled = input.enabled
+        activeZone = input.activeZone
+        following = input.following
+        attention = input.attention
+        apps = input.rows.map { row in
+            var evidence: String?
+            if case .active(let level) = row.status { evidence = level.rawValue }
+            return App(bundleID: row.bundleID, name: input.appNames[row.bundleID] ?? row.bundleID,
+                       state: StatusSnapshot.stateName(row.status), evidence: evidence, target: row.target,
+                       pendingInstances: row.pendingInstances, externalInstances: row.externalInstances)
+        }
+    }
+
+    /// Stable machine-readable names, independent of the display language.
+    public static func stateName(_ status: AppStatus) -> String {
+        switch status {
+        case .notRunning: return "notRunning"
+        case .active: return "active"
+        case .ineffective: return "ineffective"
+        case .needsRelaunch: return "needsRelaunch"
+        case .waitingQuit: return "waitingQuit"
+        case .relaunching: return "relaunching"
+        case .paused: return "paused"
+        case .stale: return "stale"
+        case .unmanaged: return "unmanaged"
+        }
+    }
+}
