@@ -1,0 +1,31 @@
+[11:02:44] step: hello plain (x27)
+[11:02:45] step: hello with zone (x27)
+{
+ "build": "x27",
+ "controlHasNoTZ": true,
+ "controlZone": "GMT",
+ "foundationFollowsTZ": true,
+ "launchedByLaunchd": true,
+ "libcFollowsTZ": true,
+ "openEnvWorks": true,
+ "os": "Version 26.7.2 (Build 25G332)",
+ "version": "0.1.0-dev"
+}[11:02:46] step: open --env reaches the app (x27)
+[11:02:46] step: Foundation follows TZ (x27)
+[11:02:46] step: libc follows TZ (x27)
+[11:02:46] step: command line: version (x27)
+[11:02:46] step: command line: usage error is exit 2 (x27)
+[11:02:46] step: the app starts on demand and answers (x27)
+[11:02:47] step: the app is running (x27)
+[11:02:47] step: zone (x27)
+[11:02:47] step: status as JSON (x27)
+[11:02:47] step: self-check (x27)
+[11:02:57] step: self-check with browsers (x27)
+[11:03:49] step: the self-check left no browser running (x27)
+[11:03:49] step FAILED (1): the self-check left no browser running (x27)
+still running: Microsoft Edge;
+[11:04:27] step: the self-check left no files behind (x27)
+[11:04:27] step FAILED (1): the self-check left no files behind (x27)
+browser-AA27A746-D0E1-4131-9C26-69BB94091CEC
+[11:04:33] step: quit (x27)
+[11:04:34] step: the app is gone (x27)
