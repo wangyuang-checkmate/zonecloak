@@ -17,6 +17,10 @@ final class DoctorRunner {
     private var browserRun: BrowserRun?
     /// Set while the session-variable test has variables in place, so that they are removed whatever happens.
     private(set) var sessionVariablesSet = false
+    /// Told when the session-variable test puts its variable in place (the zone) and when it is
+    /// gone again (`nil`): for those seconds every app started without a zone inherits it, and
+    /// the engine has to know.
+    var onSessionVariable: ((ZoneID?) -> Void)?
 
     static let probeBundleID = "app.zonecloak.ZCProbe"
 
@@ -46,6 +50,7 @@ final class DoctorRunner {
         _ = SystemFacts.setSessionVariable("TZ", nil)
         _ = SystemFacts.setSessionVariable("__XPC_TZ", nil)
         sessionVariablesSet = false
+        onSessionVariable?(nil)
     }
 
     // MARK: Running
@@ -309,6 +314,7 @@ final class DoctorRunner {
                                                target: target, other: other, real: real))
             return
         }
+        onSessionVariable?(target)
         canaryReport(environment: [:], web: true) { inherited in
             self.canaryReport(environment: ["TZ": other, "__XPC_TZ": other], web: false) { explicit in
                 self.cleanUp()

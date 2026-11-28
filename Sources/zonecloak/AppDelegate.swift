@@ -46,6 +46,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                           catalog: ZoneCatalog(names: TimeZone.knownTimeZoneIdentifiers),
                           version: version, language: CommandLineTool.language(environment))
         doctor = DoctorRunner(store: store, version: version, log: { log.write($0) })
+        doctor.onSessionVariable = { [weak self] zone in
+            MainActor.assumeIsolated {
+                guard let self = self else { return }
+                self.platform.sessionZone = zone
+                self.service.driver.send(.carrierChanged(zone.map { .sessionSet($0) } ?? .sessionUnset))
+            }
+        }
         host.doctor = doctor
         statusMenu = StatusMenu(service: service)
 
