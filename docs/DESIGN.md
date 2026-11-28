@@ -107,19 +107,20 @@ actual(p)   = 环境可读 ? (其中的 TZ ?? systemZone) : (台账里的显式 
 | S1a 环境 | 同上三个系统 | **通过**。带着 `TZ=Asia/Tokyo` 启动后，Foundation 报告 `Asia/Tokyo`，libc 报告 JST（+32400 秒）；不带时两者都是 UTC。三条启动路径结果相同：`open --env`、由另一个经 LaunchServices 启动的进程调用 NSWorkspace、沙盒化的应用。被启动的进程父进程是 launchd（pid 1） |
 | S1b XPC | 同上三个系统 | **通过**，并且把两个变量分开了：只给 `TZ` 时，应用自己是东京时区，但 WKWebView 里的网页仍是 UTC；只给 `__XPC_TZ` 时，应用自己是 UTC，网页是东京时区。两个都给，两处都是东京时区。所以两个变量缺一不可 |
 | S1b 附带 | 同上三个系统 | `TZFILE` 与 `TZ` 同时存在时，系统自带的 Foundation 仍然采用 `TZ`（与开源版 CoreFoundation 的查找顺序不同） |
+| S1b 沙盒 | 同上三个系统 | 沙盒化的应用（带 `com.apple.security.network.client` 权利）里，WKWebView 的网页同样是东京时区 |
+| S2 Safari | 同上三个系统 | **通过**。带环境冷启动后，首个脚本、主线程、三类 Worker、跨源 iframe 和 `document.lastModified` 在三个时区（Asia/Tokyo、Europe/Kyiv、America/New_York）下全部对应目标时区；不带环境时全部是 UTC。Chrome、Edge、Firefox 这一轮没有跑成：runner 上它们带着隔离属性，首次启动停在 Gatekeeper 的“来自互联网的应用”对话框，下一轮先去掉隔离属性再测 |
 | S3 读回 | 同上三个系统 | SIP 关闭时，探针、访达、Dock 的环境都可读。SIP 开启时的情况只能在真实的 Mac 上记录 |
+| S4 会话环境 | 同上三个系统 | **通过**（runner 的 job 在图形会话里，`launchctl managername` 为 Aqua）。由经 LaunchServices 启动的进程执行 `launchctl setenv TZ` 与 `__XPC_TZ` 之后，不带环境启动的应用（`open`、NSWorkspace、沙盒化的应用）读到会话里的时区，WKWebView 的网页也是；启动时显式给出的另一个时区胜出；`unsetenv` 之后新启动的应用回到原状。所以范围 B 可以构建，仍需每台 Mac 自己的金丝雀放行 |
+| S5 退出 | 同上三个系统 | **通过**。`terminate()` 被接受，探针与 Safari 随即退出；拒绝退出的夹具被如实报告为“已接受但未退出”，没有任何升级动作。runner 上 TCC 已预授权，是否出现授权提示只能在真实的 Mac 上确认 |
+
+附带发现：一个带隔离属性、从未打开过的应用，经 NSWorkspace 启动时照样弹出 Gatekeeper 的首次打开对话框（即使 `promptsUserIfNeeded = false`），在用户回答之前完成回调不会到来。所以引擎不能无限期等待一次启动的回调。
 
 ## 6. 待裁决的问题
 
 | 实验 | 问题 | 失败时的退路 |
 |---|---|---|
-| S1a | `TZ` 经 LaunchServices 传入后，libc 与 Foundation 是否采用 | 该系统版本只剩范围 C |
-| S1b | `__XPC_TZ` 是否让 WKWebView 的网页进程换时区 | Safari 与 WKWebView 应用只能用范围 C |
-| S2 | 各浏览器的每个通道是否一致 | 该浏览器标“部分生效” |
+| S2 | Chrome、Edge、Firefox 的每个通道是否一致（Safari 已通过） | 该浏览器标“部分生效” |
 | S2b | Electron 应用是否生效 | 标“仅源码推断” |
-| S3 | 哪些目标的环境可读 | 只做记录 |
-| S4 | 会话环境变量是否被继承、显式值是否胜出 | 不提供范围 B |
-| S5 | 优雅退出是否触发授权弹窗 | 只保留“等用户退出后重开” |
 | S6 | 自动修复后窗口是否回来；多实例与自重启的行为 | 该浏览器默认只提示 |
 | S7 | 隐藏启动是否真的不出窗口、不提前联网 | 该浏览器不提供保温 |
 | S8 / S9 | 各策略键是否生效、能否干净撤销 | 隐藏对应的键 |

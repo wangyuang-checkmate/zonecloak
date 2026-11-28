@@ -187,6 +187,20 @@ window.__zcEarly = {
     ok = response.status === 204;
   } catch (e) {}
   beacon(ok ? "done" : "post-failed");
+
+  // Test harness only: report once more later, from this same page, so that a change of the
+  // system zone while the page stays open can be observed. The app's own server takes one result.
+  var again = parseInt(params.get("again") || "", 10);
+  if (isFinite(again) && again > 0 && again <= 120) {
+    setTimeout(async function () {
+      var later = { again: true, main: here(), workers: { dedicated: await within(dedicatedWorker(base + "w.js"), 5000, timedOut) } };
+      try {
+        await fetch(base + "result?run=" + encodeURIComponent(run + "-again"), {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(later), cache: "no-store"
+        });
+      } catch (e) {}
+    }, again * 1000);
+  }
   document.getElementById("status").textContent = ok
     ? "ZoneCloak: check finished. You can close this tab."
     : "ZoneCloak: the result could not be delivered. You can close this tab.";

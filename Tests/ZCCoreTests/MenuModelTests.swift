@@ -138,6 +138,13 @@ final class StringsTests: XCTestCase {
         }
     }
 
+    func testNoKeyFallsBackToItsOwnName() {
+        for key in StringKey.allCases {
+            XCTAssertNotEqual(Strings.template(key, .en), key.rawValue, "no English text for \(key.rawValue)")
+            XCTAssertNotEqual(Strings.template(key, .zhHans), key.rawValue, "no Chinese text for \(key.rawValue)")
+        }
+    }
+
     func testParametersAreFilledIn() {
         XCTAssertEqual(Strings.text(.morePending, .zhHans, ["count": "3"]), "另有 3 个实例待处理")
         XCTAssertEqual(Strings.text(.actionRestartAll, .en, ["count": "2"]), "Restart all that need it (2)")

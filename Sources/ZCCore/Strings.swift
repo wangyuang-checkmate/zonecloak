@@ -57,7 +57,73 @@ public enum StringKey: String, CaseIterable, Sendable {
     case menuQuit
     case menuPause
     case menuResume
+    case menuStartAtLogin
     case noApps
+
+    // Command-line answers.
+    case cliNotManaged
+    case cliNotInstalled
+    case cliWrongZoneRunning
+    case cliStarted
+    case cliDelivered
+    case cliRestarted
+    case cliDidNotQuit
+    case cliStartFailed
+    case cliNothingToRestart
+    case cliRestartingAll
+    case cliNothingPending
+    case cliBusy
+    case cliZoneSet
+    case cliZoneUnknown
+    case cliRuleSet
+    case cliRuleRemoved
+    case cliNoSuchRule
+    case cliNeedRestart
+    case cliRestoreDone
+    case cliRestoreConflict
+    case cliRestoreFailed
+    case cliStillDisguised
+    case cliSystemZoneReminder
+    case cliQuitting
+    case cliNotRunning
+    case cliNoAnswer
+    case cliCannotStart
+    case cliLoginItemOn
+    case cliLoginItemOff
+    case cliLoginItemNeedsApproval
+    case cliLoginItemFailed
+    case noticeFileReset
+    case ruleFollow
+    case ruleReal
+    case enforceAuto
+    case enforceAsk
+
+    // Self-check report.
+    case doctorTitle
+    case doctorHost
+    case doctorAboveTested
+    case doctorPrivacy
+    case doctorSummaryPass
+    case doctorSummaryFail
+    case doctorOwned
+    case sipEnabled
+    case sipDisabled
+    case sipUnknown
+    case verdictPass
+    case verdictFail
+    case verdictInconclusive
+    case verdictSkipped
+    case verdictInfo
+    case checkLaunchZone
+    case checkLaunchControl
+    case checkWebZone
+    case checkReadBack
+    case checkReadBackOther
+    case checkQuit
+    case checkSession
+    case checkBrowser
+    case checkLoginItem
+    case checkLocation
 }
 
 public enum Strings {
@@ -133,7 +199,92 @@ public enum Strings {
         case .menuQuit: return ("退出", "Quit")
         case .menuPause: return ("暂停", "Pause")
         case .menuResume: return ("启用", "Resume")
+        case .menuStartAtLogin: return ("登录时启动", "Start at Login")
         case .noApps: return ("还没有选择应用", "No apps selected yet")
+        default: return more(key)
+        }
+    }
+
+    // swiftlint:disable:next cyclomatic_complexity function_body_length
+    private static func more(_ key: StringKey) -> (zh: String, en: String) {
+        switch key {
+        case .cliNotManaged:
+            return ("{app} 没有规则。先运行：zonecloak rule set {app}", "{app} has no rule. Run first: zonecloak rule set {app}")
+        case .cliNotInstalled: return ("找不到应用 {app}", "app {app} was not found")
+        case .cliWrongZoneRunning:
+            return ("{app} 正以其他时区运行，没有交给它任何东西。加 --restart 让它先重启。",
+                    "{app} is running in a different zone; nothing was handed to it. Add --restart to restart it first.")
+        case .cliStarted: return ("已启动 {app}（{zone}）", "started {app} ({zone})")
+        case .cliDelivered: return ("已交给 {app}（{zone}）", "handed to {app} ({zone})")
+        case .cliRestarted: return ("已重启 {app}（{zone}）", "restarted {app} ({zone})")
+        case .cliDidNotQuit:
+            return ("{app} 在 {seconds} 秒内没有退出。它退出后会自动重开；这次给的地址已丢弃。",
+                    "{app} did not quit within {seconds} s. It reopens by itself once it quits; the addresses given now were dropped.")
+        case .cliStartFailed: return ("{app} 没有启动成功", "{app} did not start")
+        case .cliNothingToRestart: return ("{app} 不需要重启", "{app} does not need a restart")
+        case .cliRestartingAll: return ("正在重启：{apps}", "restarting: {apps}")
+        case .cliNothingPending: return ("没有待重启的应用", "no app needs a restart")
+        case .cliBusy: return ("{app} 还在处理上一个请求，请稍后再试", "{app} is busy with an earlier request; try again shortly")
+        case .cliZoneSet: return ("时区已设为 {zone}", "zone set to {zone}")
+        case .cliZoneUnknown: return ("这台 Mac 不认识时区 {zone}", "this Mac does not know the zone {zone}")
+        case .cliRuleSet: return ("规则：{app} → {mode}（{enforce}）", "rule: {app} → {mode} ({enforce})")
+        case .cliRuleRemoved: return ("已移除规则：{app}", "rule removed: {app}")
+        case .cliNoSuchRule: return ("{app} 没有规则", "{app} has no rule")
+        case .cliNeedRestart:
+            return ("{count} 个应用待重启：zonecloak relaunch --all", "{count} app(s) need a restart: zonecloak relaunch --all")
+        case .cliRestoreDone: return ("已还原 {count} 处改动", "{count} change(s) undone")
+        case .cliRestoreConflict: return ("未还原（之后被别人改过）：{target}", "left alone (changed by someone else since): {target}")
+        case .cliRestoreFailed: return ("还原失败：{target}", "could not undo: {target}")
+        case .cliStillDisguised:
+            return ("仍带着伪装时区在运行，退出后恢复：{apps}", "still running with the disguised zone until they are quit: {apps}")
+        case .cliSystemZoneReminder:
+            return ("系统时区仍是 {zone}，原来是 {home}，请到系统设置里改回。",
+                    "The system time zone is still {zone}; it was {home}. Change it back in System Settings.")
+        case .cliQuitting: return ("正在退出", "quitting")
+        case .cliNotRunning: return ("ZoneCloak 没有在运行", "ZoneCloak is not running")
+        case .cliNoAnswer: return ("ZoneCloak 没有应答", "ZoneCloak did not answer")
+        case .cliCannotStart: return ("无法启动 ZoneCloak", "ZoneCloak could not be started")
+        case .cliLoginItemOn: return ("登录时启动：已开启", "start at login: on")
+        case .cliLoginItemOff: return ("登录时启动：已关闭", "start at login: off")
+        case .cliLoginItemNeedsApproval:
+            return ("登录项已登记，但需要你在 系统设置 → 通用 → 登录项 里允许", "registered, but it needs your approval in System Settings → General → Login Items")
+        case .cliLoginItemFailed: return ("登录项设置失败：{reason}", "the login item could not be changed: {reason}")
+        case .noticeFileReset: return ("{file} 无法读取，已另存并重置", "{file} could not be read; it was set aside and reset")
+        case .ruleFollow: return ("跟随", "follow")
+        case .ruleReal: return ("保持真实时区", "real zone")
+        case .enforceAuto: return ("自动修复", "auto")
+        case .enforceAsk: return ("只提示", "ask")
+
+        case .doctorTitle: return ("ZoneCloak {version} 自检报告", "ZoneCloak {version} self-check")
+        case .doctorHost: return ("macOS {os} ({build}) · {arch} · SIP {sip}", "macOS {os} ({build}) · {arch} · SIP {sip}")
+        case .doctorAboveTested:
+            return ("此系统版本高于 CI 实测过的最高版本 {tested}：下面是这个版本上仅有的实测结果。",
+                    "This OS version is above {tested}, the highest one CI has tested: the results below are the only measurements for it.")
+        case .doctorPrivacy:
+            return ("本报告不含 IP、用户名和路径；时区只写成 目标 / 真实 / 其他。",
+                    "This report contains no IP address, user name or path; zones appear only as target / real / other.")
+        case .doctorSummaryPass: return ("结论：核心机制在这台 Mac 上有效。", "Result: the core mechanism works on this Mac.")
+        case .doctorSummaryFail: return ("结论：有检查没有通过，见上。", "Result: some checks did not pass, see above.")
+        case .doctorOwned: return ("本工具当前写入的外部设置：{targets}", "External settings currently written by this tool: {targets}")
+        case .sipEnabled: return ("开启", "on")
+        case .sipDisabled: return ("关闭", "off")
+        case .sipUnknown: return ("未知", "unknown")
+        case .verdictPass: return ("通过", "PASS")
+        case .verdictFail: return ("失败", "FAIL")
+        case .verdictInconclusive: return ("无法判定", "INCONCLUSIVE")
+        case .verdictSkipped: return ("跳过", "SKIPPED")
+        case .verdictInfo: return ("信息", "INFO")
+        case .checkLaunchZone: return ("带时区启动：libc 与 Foundation 读到目标时区", "zone given at launch reaches libc and Foundation")
+        case .checkLaunchControl: return ("对照：不带时区启动时读到真实时区", "control: without a zone the real zone is read")
+        case .checkWebZone: return ("网页进程（WKWebView）跟随启动时区", "web content process (WKWebView) follows the zone given at launch")
+        case .checkReadBack: return ("能读回本工具所启动进程的环境", "the environment of a process the tool started can be read back")
+        case .checkReadBackOther: return ("能读回其他应用（访达）的环境", "the environment of another app (Finder) can be read back")
+        case .checkQuit: return ("优雅退出：请求被接受，进程随后退出", "graceful quit: accepted, and the process exits")
+        case .checkSession: return ("会话变量：被继承、显式值优先、可撤销", "session variables: inherited, an explicit value wins, revocable")
+        case .checkBrowser: return ("{subject}：验证页的每个通道都是目标时区", "{subject}: every channel of the verify page shows the target zone")
+        case .checkLoginItem: return ("登录项", "login item")
+        case .checkLocation: return ("安装位置", "install location")
+        default: return (key.rawValue, key.rawValue)
         }
     }
 }
