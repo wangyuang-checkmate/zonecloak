@@ -224,11 +224,234 @@ PY
   verdict S3 PASS "environment read-back recorded (see data; SIP state is in host)" data/s3-summary.json
 }
 
+# --- helpers for experiments that use the verify page ---------------------------------------------
+beacon_pid=""
+start_beacon() {
+  [ -n "$beacon_pid" ] && return 0
+  rm -f "$data/beacon-state.json"
+  python3 ci/beacon.py --state-file "$data/beacon-state.json" --log "$data/beacon-log.jsonl" --stun &
+  beacon_pid=$!
+  wait_for "$data/beacon-state.json" 15 || { echo "beacon server did not start" >&2; return 1; }
+}
+# shellcheck disable=SC2329  # called from the EXIT trap below
+stop_beacon() {
+  [ -n "$beacon_pid" ] && kill "$beacon_pid" 2>/dev/null
+  beacon_pid=""
+}
+trap stop_beacon EXIT
+
+# page_url LABEL  The verify page address for one run.
+page_url() {
+  python3 - "$data/beacon-state.json" "$1" <<'PY'
+import json, sys, time, urllib.parse
+state = json.load(open(sys.argv[1]))
+query = urllib.parse.urlencode({"run": sys.argv[2], "alt": state["altPort"],
+                                "stun": "%s:%s" % (state["stunHost"], state["stunPort"]), "lm": int(time.time())})
+print("http://127.0.0.1:%d/%s/?%s" % (state["port"], state["token"], query))
+PY
+}
+
+# wait_result LABEL [SECONDS]  Waits until the page of that run has posted its result.
+wait_result() {
+  python3 - "$data/beacon-log.jsonl" "$1" "${2:-60}" <<'PY'
+import json, sys, time
+path, label, limit = sys.argv[1], sys.argv[2], float(sys.argv[3])
+deadline = time.time() + limit
+while time.time() < deadline:
+    try:
+        for line in open(path, encoding="utf-8"):
+            entry = json.loads(line)
+            if entry.get("kind") == "result" and entry.get("run") == label:
+                sys.exit(0)
+    except (OSError, ValueError):
+        pass
+    time.sleep(0.5)
+sys.exit(1)
+PY
+}
+
+browser_path() {
+  case "$1" in
+    chrome) echo "/Applications/Google Chrome.app" ;;
+    edge) echo "/Applications/Microsoft Edge.app" ;;
+    firefox) echo "/Applications/Firefox.app" ;;
+    safari) echo "/Applications/Safari.app" ;;
+  esac
+}
+browser_id() {
+  case "$1" in
+    chrome) echo "com.google.Chrome" ;;
+    edge) echo "com.microsoft.edgemac" ;;
+    firefox) echo "org.mozilla.firefox" ;;
+    safari) echo "com.apple.Safari" ;;
+  esac
+}
+
+# launch_browser BROWSER LABEL ZONE URL [extra probe launch options...]
+# Starts a browser the way the tool will (NSWorkspace, explicit environment) with a throw-away
+# profile where the browser allows one. ZONE may be empty for a control run.
+launch_browser() {
+  local browser="$1" label="$2" tz="$3" url="$4"; shift 4
+  local profile="$ZC_RESULTS/profiles/$label"
+  mkdir -p "$profile"
+  local arguments=()
+  case "$browser" in
+    chrome|edge)
+      arguments=(--arg "--user-data-dir=$profile" --arg --no-first-run --arg --no-default-browser-check
+                 --arg --use-mock-keychain --arg --disable-search-engine-choice-screen) ;;
+    firefox)
+      cat >"$profile/user.js" <<'JS'
+user_pref("browser.aboutwelcome.enabled", false);
+user_pref("browser.shell.checkDefaultBrowser", false);
+user_pref("browser.startup.homepage_override.mstone", "ignore");
+user_pref("startup.homepage_welcome_url", "");
+user_pref("startup.homepage_welcome_url.additional", "");
+user_pref("datareporting.policy.dataSubmissionPolicyBypassNotification", true);
+user_pref("browser.tabs.warnOnClose", false);
+user_pref("browser.warnOnQuit", false);
+JS
+      arguments=(--arg -profile --arg "$profile" --arg -no-remote) ;;
+    safari) arguments=() ;;
+  esac
+  local environment=()
+  if [ -n "$tz" ]; then environment=(--env "TZ=$tz" --env "__XPC_TZ=$tz"); fi
+  probe "launch-$label" -- launch --app "$(browser_path "$browser")" --new-instance \
+    ${environment[@]+"${environment[@]}"} ${arguments[@]+"${arguments[@]}"} --url "$url" "$@"
+}
+
+# quit_browser BROWSER LABEL  Graceful quit through the probe, then make sure nothing is left for the next run.
+quit_browser() {
+  local browser="$1" label="$2" name
+  probe "quit-$label" -- terminate --bundle-id "$(browser_id "$browser")" --timeout 15 || true
+  case "$browser" in
+    chrome) name="Google Chrome" ;;
+    edge) name="Microsoft Edge" ;;
+    firefox) name="firefox" ;;
+    safari) name="Safari" ;;
+  esac
+  if pgrep -x "$name" >/dev/null 2>&1; then
+    pkill -x "$name" 2>/dev/null || true
+    sleep 2
+    pkill -9 -x "$name" 2>/dev/null || true
+  fi
+  return 0
+}
+
+# --- S2: every channel of every browser follows the zone given at launch ---------------------------
+s2() {
+  start_beacon || { verdict S2 INCONCLUSIVE "the beacon server did not start"; return 0; }
+  local browser tz tag label
+  for browser in chrome edge firefox safari; do
+    if [ ! -d "$(browser_path "$browser")" ]; then
+      echo "$browser is not installed" >&2
+      continue
+    fi
+    for tz in "" "$zone" "Europe/Kyiv" "America/New_York"; do
+      tag="$(printf '%s' "${tz:-control}" | tr -c 'A-Za-z0-9' '-')"
+      label="s2-$browser-$tag"
+      launch_browser "$browser" "$label" "$tz" "$(page_url "$label")" || echo "launch failed: $label" >&2
+      wait_result "$label" 60 || echo "no result: $label" >&2
+      screencapture -x "$ZC_RESULTS/shots/$label.png" 2>/dev/null || true
+      quit_browser "$browser" "$label"
+    done
+  done
+  rm -rf "$ZC_RESULTS/profiles"
+
+  python3 - "$data" <<'PY' >"$data/s2-summary.json"
+import json, os, sys
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
+
+folder = sys.argv[1]
+results = {}
+try:
+    for line in open(os.path.join(folder, "beacon-log.jsonl"), encoding="utf-8"):
+        entry = json.loads(line)
+        if entry.get("kind") == "result":
+            results[entry.get("run")] = entry["result"]
+except OSError:
+    pass
+
+SAMPLES = [datetime(2026, month, 15, 12, tzinfo=timezone.utc) for month in range(1, 13)]
+
+def same_zone(a, b):
+    """Two names are the same zone when they agree on the offset all year (Europe/Kiev and Europe/Kyiv, for example)."""
+    try:
+        return all(t.astimezone(ZoneInfo(a)).utcoffset() == t.astimezone(ZoneInfo(b)).utcoffset() for t in SAMPLES)
+    except Exception:
+        return False
+
+def expected_minutes(zone):
+    return -int(datetime.now(ZoneInfo(zone)).utcoffset().total_seconds() // 60)
+
+def launch_of(label):
+    try:
+        return json.load(open(os.path.join(folder, "launch-%s.json" % label)))
+    except (OSError, ValueError):
+        return None
+
+summary = {"browsers": {}}
+for browser in ["chrome", "edge", "firefox", "safari"]:
+    rows = {}
+    for zone in ["", "Asia/Tokyo", "Europe/Kyiv", "America/New_York"]:
+        tag = "".join(c if c.isalnum() else "-" for c in (zone or "control"))
+        label = "s2-%s-%s" % (browser, tag)
+        result = results.get(label)
+        launch = launch_of(label)
+        row = {"gotResult": result is not None,
+               "launchOK": bool(launch and launch.get("ok")),
+               "environmentReadBack": (launch or {}).get("environment"),
+               "tzReadBack": (launch or {}).get("TZ"),
+               "parentPid": (launch or {}).get("parentPid")}
+        if result is not None:
+            channels = {
+                "early": result.get("early"), "main": result.get("main"), "frame": result.get("frame"),
+                "dedicated": result["workers"].get("dedicated"), "blob": result["workers"].get("blob"),
+                "shared": result["workers"].get("shared"), "service": result["workers"].get("service"),
+            }
+            row["zones"] = {name: (value or {}).get("zone") or value for name, value in channels.items()}
+            row["nativeOffsetMinutes"] = result["native"].get("lastModifiedOffsetMinutes")
+            row["userAgent"] = result.get("userAgent")
+            if zone:
+                want = expected_minutes(zone)
+                bad = []
+                for name, value in channels.items():
+                    if not isinstance(value, dict) or "zone" not in value:
+                        if isinstance(value, dict) and value.get("unsupported"):
+                            continue
+                        bad.append(name + ":missing")
+                    elif not same_zone(value["zone"], zone) or value.get("offsetMinutes") != want:
+                        bad.append("%s:%s" % (name, value["zone"]))
+                if row["nativeOffsetMinutes"] != want:
+                    bad.append("native:%s" % row["nativeOffsetMinutes"])
+                row["mismatches"] = bad
+                row["follows"] = not bad
+        rows[zone or "control"] = row
+    zoned = [rows[z] for z in rows if z != "control"]
+    summary["browsers"][browser] = {
+        "rows": rows,
+        "ran": any(r["gotResult"] for r in rows.values()),
+        "pass": bool(zoned) and all(r.get("follows") for r in zoned),
+    }
+json.dump(summary, sys.stdout, indent=1, sort_keys=True)
+PY
+  local browser state
+  for browser in chrome edge firefox safari; do
+    state="$(python3 -c 'import json,sys; b=json.load(open(sys.argv[1]))["browsers"][sys.argv[2]]; print("PASS" if b["pass"] else ("FAIL" if b["ran"] else "INCONCLUSIVE"))' "$data/s2-summary.json" "$browser" 2>/dev/null || echo INCONCLUSIVE)"
+    case "$state" in
+      PASS) verdict "S2-$browser" PASS "every channel follows the zone given at launch (three zones)" data/s2-summary.json ;;
+      FAIL) verdict "S2-$browser" FAIL "at least one channel does not follow the zone given at launch" data/s2-summary.json ;;
+      *) verdict "S2-$browser" INCONCLUSIVE "the verify page never reported back" data/s2-summary.json ;;
+    esac
+  done
+}
+
 for experiment in $experiments; do
   case "$experiment" in
     S0) s0 ;;
     S1a) s1a ;;
     S1b) s1b ;;
+    S2) s2 ;;
     S3) s3 ;;
     *) skip "experiment $experiment" "not implemented yet" ;;
   esac

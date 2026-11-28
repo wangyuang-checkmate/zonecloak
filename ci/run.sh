@@ -91,10 +91,13 @@ cmd_test() {
   record_host
   local mode="${ZC_MODE:-smoke}"
   local found=0 zip id app
-  for zip in dist/in/app-*/ZoneCloak-*.zip; do
+  ls -laR dist/in >"$ZC_RESULTS/logs/artifacts.txt" 2>&1 || true
+  # One directory per artifact when several were downloaded, files directly in dist/in when there
+  # was only one. The builder id is the last part of the file name either way.
+  for zip in dist/in/app-*/ZoneCloak-*.zip dist/in/ZoneCloak-*.zip; do
     [ -f "$zip" ] || continue
     found=1
-    id="$(basename "$(dirname "$zip")")"; id="${id#app-}"
+    id="${zip##*-}"; id="${id%.zip}"
     app="$PWD/dist/apps/$id/ZoneCloak.app"
     rm -rf "dist/apps/$id" && mkdir -p "dist/apps/$id"
     step "unpack $id" ditto -x -k "$zip" "dist/apps/$id" || continue
@@ -134,7 +137,11 @@ cmd_release_prepare() {
   local first
   first="$(python3 -c 'import json; print(json.load(open("ci/plan.json"))["builders"][0]["id"])')"
   rm -rf dist/release && mkdir -p dist/release
-  step "collect assets" sh -c "cp dist/in/app-$first/* dist/release/ && ls -la dist/release" || return 1
+  local zip=""
+  for zip in dist/in/app-"$first"/ZoneCloak-*-"$first".zip dist/in/ZoneCloak-*-"$first".zip; do
+    [ -f "$zip" ] && break
+  done
+  step "collect assets" sh -c "cp '$zip' '$(dirname "$zip")/build-$first.json' dist/release/ && ls -la dist/release" || return 1
   step "checksums" sh -c 'cd dist/release && shasum -a 256 -- * >SHA256SUMS && cat SHA256SUMS' || return 1
 }
 
