@@ -22,6 +22,15 @@ public final class MacPlatform: EnginePlatform, @unchecked Sendable {
     /// can lag behind the completion of a launch.
     private var recent: [pid_t: (bundleID: BundleID, path: String, until: Timestamp)] = [:]
     private var cachedLoginTime: Timestamp?
+    /// Quit requests that are waiting for their app to finish starting, by pid.
+    private var deferredQuits: [pid_t: Timer] = [:]
+
+    /// An app is not asked to quit before it has finished launching and is this old. Measured:
+    /// Chrome on macOS 15, asked a fraction of a second after it started, never quit and ignored
+    /// every later request as well; asked once it was up, it quit as usual.
+    static let quitSettle = 2.0
+    /// How long a quit request waits for an app to say that it has finished launching.
+    static let quitPatience = 8.0
     private let build = SystemFacts.osBuild()
     private let ownPID = ProcessInfo.processInfo.processIdentifier
 
@@ -96,7 +105,31 @@ public final class MacPlatform: EnginePlatform, @unchecked Sendable {
         // The pid alone is not the process: make sure it is still the one that was meant.
         guard let facts = ProcProbe.facts(pid: key.pid), abs(facts.start - key.start) < 0.001,
               let app = NSRunningApplication(processIdentifier: key.pid) else { return false }
-        return app.terminate()
+        let pid = key.pid
+        if deferredQuits[pid] != nil { return true }        // it will be asked as soon as it is up
+        let name = app.bundleIdentifier ?? "an app"
+        if app.isFinishedLaunching, now() - facts.start >= MacPlatform.quitSettle {
+            fileLog.write("asking \(name) to quit")
+            return app.terminate()
+        }
+        fileLog.write("\(name) is still starting; it is asked to quit once it is up")
+        let asked = now()
+        let timer = Timer(timeInterval: 0.1, repeats: true) { [weak self] timer in
+            guard let self = self else {
+                timer.invalidate()
+                return
+            }
+            let up = app.isFinishedLaunching && self.now() - facts.start >= MacPlatform.quitSettle
+            guard app.isTerminated || up || self.now() - asked >= MacPlatform.quitPatience else { return }
+            timer.invalidate()
+            self.deferredQuits[pid] = nil
+            guard !app.isTerminated else { return }
+            self.fileLog.write("asking \(name) to quit (\(up ? "it has finished starting" : "it still has not said that it finished starting"))")
+            _ = app.terminate()
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        deferredQuits[pid] = timer
+        return true
     }
 
     public func launch(_ request: LaunchRequest, completion: @escaping (LaunchOutcome) -> Void) {
