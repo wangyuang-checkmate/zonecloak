@@ -67,7 +67,8 @@ public enum CLIClient {
         func text(_ key: StringKey) -> String { Strings.text(key, environment.language) }
 
         let invocation: CLIArguments.Invocation
-        switch CLIArguments.parse(environment.arguments, resolveApp: environment.resolveApp, places: environment.places) {
+        switch CLIArguments.parse(environment.arguments, resolveApp: environment.resolveApp, places: environment.places,
+                                  language: environment.language) {
         case .failure(let usage): return Result(exitCode: CLIExit.usage, output: usage.message)
         case .success(let parsed): invocation = parsed
         }
