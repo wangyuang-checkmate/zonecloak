@@ -1,0 +1,16 @@
+{
+ "commit": "ecd965643a04fe8aff2a7c7b5e1c0680f4d9b0cc",
+ "experiments": {},
+ "host": {},
+ "job": "test-failcheck",
+ "mode": "spike",
+ "status": "fail",
+ "steps": [
+  {
+   "log": "logs/deliberate-failure.txt",
+   "name": "deliberate failure",
+   "seconds": 0,
+   "status": "fail"
+  }
+ ]
+}
