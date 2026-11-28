@@ -87,6 +87,32 @@ final class ZoneCatalogTests: XCTestCase {
         XCTAssertFalse(ZoneCatalog.equivalent("Asia/Kuala_Lumpur", "Asia/Singapore"))
     }
 
+    func testUniversalTimeAndGreenwichMeanTimeAreOneZone() {
+        // A system set to UTC is called "GMT" by Foundation and "UTC" by JavaScript engines.
+        XCTAssertTrue(ZoneCatalog.equivalent("UTC", "GMT"))
+        XCTAssertTrue(ZoneCatalog.equivalent("GMT", "UTC"))
+        XCTAssertTrue(ZoneCatalog.equivalent("Etc/UTC", "GMT"))
+        XCTAssertTrue(ZoneCatalog.equivalent("Etc/Zulu", "Etc/Greenwich"))
+        XCTAssertTrue(ZoneCatalog.equivalent("Universal", "GMT0"))
+        // Places that merely have that clock today are not that zone, and neither is an offset.
+        XCTAssertFalse(ZoneCatalog.equivalent("GMT", "Europe/London"))
+        XCTAssertFalse(ZoneCatalog.equivalent("UTC", "Atlantic/Reykjavik"))
+        XCTAssertFalse(ZoneCatalog.equivalent("UTC", "Africa/Abidjan"))
+        XCTAssertFalse(ZoneCatalog.equivalent("UTC", "Etc/GMT+1"))
+        XCTAssertFalse(ZoneCatalog.equivalent("GMT", "Etc/GMT-8"))
+        // Neither can be asked for as a target: only places can.
+        let catalog = systemCatalog()
+        XCTAssertNil(catalog.canonicalize("UTC"))
+        XCTAssertNil(catalog.canonicalize("GMT"))
+        XCTAssertNil(catalog.canonicalize("Etc/UTC"))
+    }
+
+    func testTheSelfCheckRecognisesARealZoneOfUTCUnderEitherName() {
+        XCTAssertEqual(DoctorEvaluator.label("GMT", target: "Asia/Tokyo", real: "UTC"), "real")
+        XCTAssertEqual(DoctorEvaluator.label("UTC", target: "Asia/Tokyo", real: "GMT"), "real")
+        XCTAssertEqual(DoctorEvaluator.label("Europe/London", target: "Asia/Tokyo", real: "UTC"), "other")
+    }
+
     func testNameTableIsWellFormed() {
         for (name, first) in ZoneLinks.canonical {
             XCTAssertNil(ZoneLinks.canonical[first], "\(first) is the first name of \(name)'s list but has a first name itself")

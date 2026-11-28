@@ -15,12 +15,17 @@ final class BrowserRun: @unchecked Sendable {
     }
 
     private enum Phase {
+        /// For the page's result.
         case waiting
-        case quitting(until: Date, Outcome)
+        /// The waiting is over; the instance gets a moment to finish starting before it is asked to quit.
+        case settling(until: Date, Outcome)
+        case quitting(since: Date, askedAgain: Bool, Outcome)
         case done
     }
 
-    static let quitSeconds = 10.0
+    /// How long the instance may take to quit. Measured: Safari 27 can need more than ten
+    /// seconds when it is asked right after it started.
+    static let quitSeconds = 20.0
 
     private let browser: VerifyBrowser
     private let appURL: URL
@@ -138,15 +143,6 @@ final class BrowserRun: @unchecked Sendable {
         switch phase {
         case .done:
             return
-        case .quitting(let until, var outcome):
-            if app?.isTerminated ?? true {
-                if let profile = profile { try? FileManager.default.removeItem(at: profile) }
-                finish(outcome)
-            } else if now >= until {
-                // Never forced. What is left is a browser window the user can close.
-                outcome.facts.append("instance=left-running")
-                finish(outcome)
-            }
         case .waiting:
             if let result = result {
                 // The page has reported. Give the launch a moment to be answered, to know which instance to quit.
@@ -159,15 +155,48 @@ final class BrowserRun: @unchecked Sendable {
             } else if now.timeIntervalSince(started) > limit {
                 end(Outcome(result: nil, facts: [launchAnswered ? "page=no-result" : "launch=no-answer"]))
             }
+        case .settling(let until, var outcome):
+            guard let app = app, !app.isTerminated else {
+                removeProfile()
+                finish(outcome)
+                return
+            }
+            guard (app.isFinishedLaunching && now >= until) || now >= until.addingTimeInterval(5) else { return }
+            if app.terminate() {
+                phase = .quitting(since: now, askedAgain: false, outcome)
+            } else {
+                outcome.facts.append("quit=refused")
+                finish(outcome)
+            }
+        case .quitting(let since, let askedAgain, var outcome):
+            let elapsed = now.timeIntervalSince(since)
+            if app?.isTerminated ?? true {
+                if elapsed > 5 { outcome.facts.append("quit=\(Int(elapsed))s") }
+                removeProfile()
+                finish(outcome)
+            } else if elapsed >= BrowserRun.quitSeconds {
+                // Never forced. What is left is a browser window the user can close.
+                outcome.facts.append("instance=left-running")
+                finish(outcome)
+            } else if !askedAgain, elapsed >= BrowserRun.quitSeconds / 2 {
+                // Asked once more, just as politely: a request can get lost in an app that is still busy starting.
+                _ = app?.terminate()
+                outcome.facts.append("quit=asked-twice")
+                phase = .quitting(since: since, askedAgain: true, outcome)
+            }
         }
     }
 
-    /// The waiting is over: stop serving, and ask the instance to quit if it is this run's own.
+    private func removeProfile() {
+        if let profile = profile { try? FileManager.default.removeItem(at: profile) }
+    }
+
+    /// The waiting is over: stop serving, and get ready to ask the instance to quit if it is this run's own.
     private func end(_ outcome: Outcome) {
         var outcome = outcome
         server?.stop()
         guard let app = app, !app.isTerminated else {
-            if app != nil, let profile = profile { try? FileManager.default.removeItem(at: profile) }
+            if app != nil { removeProfile() }
             finish(outcome)
             return
         }
@@ -177,12 +206,7 @@ final class BrowserRun: @unchecked Sendable {
             finish(outcome)
             return
         }
-        guard app.terminate() else {
-            outcome.facts.append("quit=refused")
-            finish(outcome)
-            return
-        }
-        phase = .quitting(until: Date().addingTimeInterval(BrowserRun.quitSeconds), outcome)
+        phase = .settling(until: Date().addingTimeInterval(1), outcome)
     }
 
     private func finish(_ outcome: Outcome) {
