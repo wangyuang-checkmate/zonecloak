@@ -1,0 +1,25 @@
+{
+  "__XPC_TZ" : null,
+  "active" : false,
+  "argv" : [
+    "\/Users\/runner\/work\/_temp\/zc-results\/electron\/node_modules\/electron\/dist\/Electron.app\/Contents\/MacOS\/Electron",
+    "\/Users\/runner\/work\/_temp\/zc-results\/electron",
+    "http:\/\/127.0.0.1:49169\/3984d40f3740df6d193ac6aec1958bab\/?run=s2b-control&alt=49170&stun=127.0.0.1%3A54254&lm=1795861233"
+  ],
+  "bundleIdentifier" : "com.github.Electron",
+  "environment" : "readable",
+  "hasTZFILE" : false,
+  "hidden" : false,
+  "newInstanceRequested" : true,
+  "ok" : true,
+  "parentPid" : 1,
+  "pid" : 2160,
+  "pidsBefore" : [
+
+  ],
+  "requestedAt" : 1795861234.4479508,
+  "returnedAfterSeconds" : 0.3161771297454834,
+  "startTime" : 1795861234.513283,
+  "TZ" : null,
+  "wasAlreadyRunning" : false
+}
