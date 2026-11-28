@@ -17,6 +17,21 @@ public struct PersistedState: Equatable, Codable, Sendable {
     public var cleanShutdown: Bool = true
 
     public init() {}
+
+    // A file from an older version lacks fields added later; they get the default instead of failing.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        schemaVersion = try container.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? PersistedState.currentSchema
+        ledger = try container.decodeIfPresent([LedgerRecord].self, forKey: .ledger) ?? []
+        intents = try container.decodeIfPresent([BundleID: Intent].self, forKey: .intents) ?? [:]
+        epochs = try container.decodeIfPresent([EpochEntry].self, forKey: .epochs) ?? []
+        verify = try container.decodeIfPresent([VerifyRecord].self, forKey: .verify) ?? []
+        guardState = try container.decodeIfPresent(GuardState.self, forKey: .guardState) ?? GuardState()
+        syncedZone = try container.decodeIfPresent(ZoneID.self, forKey: .syncedZone)
+        autoProven = try container.decodeIfPresent([String].self, forKey: .autoProven) ?? []
+        autoDemoted = try container.decodeIfPresent([String].self, forKey: .autoDemoted) ?? []
+        cleanShutdown = try container.decodeIfPresent(Bool.self, forKey: .cleanShutdown) ?? true
+    }
 }
 
 /// One ledger entry with its key. Stored as a list so that the file stays readable JSON.

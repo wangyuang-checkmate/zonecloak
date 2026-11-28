@@ -12,8 +12,8 @@ final class CLIArgumentsTests: XCTestCase {
     }
 
     func testSimpleCommands() {
-        XCTAssertEqual(command("status"), .status)
-        XCTAssertEqual(command("doctor"), .doctor)
+        XCTAssertEqual(command("status"), .status(json: false))
+        XCTAssertEqual(command("doctor"), .doctor(session: false, browsers: false))
         XCTAssertEqual(command("enable"), .setEnabled(true))
         XCTAssertEqual(command("disable"), .setEnabled(false))
         XCTAssertEqual(command("restore"), .restore)
@@ -24,10 +24,44 @@ final class CLIArgumentsTests: XCTestCase {
         XCTAssertEqual(command("--version"), .version)
     }
 
-    func testStatusJSONFlag() throws {
-        XCTAssertFalse(try parse("status").get().json)
-        XCTAssertTrue(try parse("status", "--json").get().json)
+    func testStatusJSONFlag() {
+        XCTAssertEqual(command("status", "--json"), .status(json: true))
         XCTAssertNil(command("status", "--yaml"))
+    }
+
+    func testDoctorOptions() {
+        XCTAssertEqual(command("doctor", "--session"), .doctor(session: true, browsers: false))
+        XCTAssertEqual(command("doctor", "--browsers", "--session"), .doctor(session: true, browsers: true))
+        XCTAssertNil(command("doctor", "--session", "--session"))
+        XCTAssertNil(command("doctor", "--everything"))
+    }
+
+    func testZone() {
+        XCTAssertEqual(command("zone", "Asia/Tokyo"), .setZone("Asia/Tokyo"))
+        XCTAssertEqual(command("zone", "America/Argentina/Buenos_Aires"), .setZone("America/Argentina/Buenos_Aires"))
+        for bad in ["UTC", "GMT+8", "tokyo", "Asia/Tokyo;rm", ""] {
+            XCTAssertNil(command("zone", bad), bad)
+        }
+        XCTAssertNil(command("zone"))
+        XCTAssertNil(command("zone", "Asia/Tokyo", "Asia/Seoul"))
+    }
+
+    func testRules() {
+        XCTAssertEqual(command("rule", "set", "chrome"), .setRule(app: "com.google.Chrome", mode: "follow", enforce: "ask"))
+        XCTAssertEqual(command("rule", "set", "chrome", "real"), .setRule(app: "com.google.Chrome", mode: "real", enforce: "ask"))
+        XCTAssertEqual(command("rule", "set", "com.apple.Notes", "Europe/Berlin", "--auto"),
+                       .setRule(app: "com.apple.Notes", mode: "Europe/Berlin", enforce: "auto"))
+        XCTAssertEqual(command("rule", "set", "firefox", "--ask", "follow"),
+                       .setRule(app: "org.mozilla.firefox", mode: "follow", enforce: "ask"))
+        XCTAssertEqual(command("rule", "remove", "safari"), .removeRule(app: "com.apple.Safari"))
+        XCTAssertNil(command("rule"))
+        XCTAssertNil(command("rule", "set"))
+        XCTAssertNil(command("rule", "set", "chrome", "GMT+8"))
+        XCTAssertNil(command("rule", "set", "chrome", "follow", "real"))
+        XCTAssertNil(command("rule", "set", "chrome", "--auto", "--ask"))
+        XCTAssertNil(command("rule", "remove", "chrome", "edge"))
+        XCTAssertNil(command("rule", "add", "chrome"))
+        XCTAssertNil(command("rule", "set", "no-such-app"))
     }
 
     func testRelaunch() {

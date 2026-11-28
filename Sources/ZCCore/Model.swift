@@ -79,6 +79,32 @@ public enum RuleMode: Equatable, Codable, Sendable {
     case fixed(ZoneID)
     /// Keep the real zone even when a carrier would change it.
     case real
+
+    /// "follow", "real", or the zone itself: the form used in files and on the command line.
+    public var text: String {
+        switch self {
+        case .follow: return "follow"
+        case .real: return "real"
+        case .fixed(let zone): return zone
+        }
+    }
+
+    public init(text: String) {
+        switch text {
+        case "follow": self = .follow
+        case "real": self = .real
+        default: self = .fixed(text)
+        }
+    }
+
+    public init(from decoder: Decoder) throws {
+        self.init(text: try decoder.singleValueContainer().decode(String.self))
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(text)
+    }
 }
 
 public enum Enforce: String, Codable, Sendable {
@@ -97,6 +123,14 @@ public struct Rule: Equatable, Codable, Sendable {
         self.mode = mode
         self.enforce = enforce
         self.keepWarm = keepWarm
+    }
+
+    // Files written by an older version lack fields added later; they get the default instead of failing.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        mode = try container.decode(RuleMode.self, forKey: .mode)
+        enforce = try container.decodeIfPresent(Enforce.self, forKey: .enforce) ?? .ask
+        keepWarm = try container.decodeIfPresent(Bool.self, forKey: .keepWarm) ?? false
     }
 }
 
@@ -127,6 +161,26 @@ public struct Timing: Equatable, Codable, Sendable {
     public var observeInterval: Double = 60
 
     public init() {}
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        func value(_ key: CodingKeys, _ fallback: Double) throws -> Double {
+            try container.decodeIfPresent(Double.self, forKey: key) ?? fallback
+        }
+        let defaults = Timing()
+        repairWindow = try value(.repairWindow, defaults.repairWindow)
+        quitTimeout = try value(.quitTimeout, defaults.quitTimeout)
+        reopenDelay = try value(.reopenDelay, defaults.reopenDelay)
+        intentExpiry = try value(.intentExpiry, defaults.intentExpiry)
+        crashIntentGrace = try value(.crashIntentGrace, defaults.crashIntentGrace)
+        guardWindow = try value(.guardWindow, defaults.guardWindow)
+        guardLimit = try container.decodeIfPresent(Int.self, forKey: .guardLimit) ?? defaults.guardLimit
+        keepWarmDelay = try value(.keepWarmDelay, defaults.keepWarmDelay)
+        keepWarmQuickQuit = try value(.keepWarmQuickQuit, defaults.keepWarmQuickQuit)
+        loginGrace = try value(.loginGrace, defaults.loginGrace)
+        powerOffResume = try value(.powerOffResume, defaults.powerOffResume)
+        observeInterval = try value(.observeInterval, defaults.observeInterval)
+    }
 }
 
 public struct Config: Equatable, Codable, Sendable {
@@ -145,10 +199,26 @@ public struct Config: Equatable, Codable, Sendable {
     public var rules: [BundleID: Rule] = [:]
     /// Bundles whose processes were shown (experiment S10) to follow a system zone change live.
     public var liveFollow: Set<BundleID> = []
+    /// Whether the tool registers itself to start with the login session.
+    public var startAtLogin: Bool = false
     public var timing: Timing = Timing()
 
     public init(manualZone: ZoneID) {
         self.manualZone = manualZone
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        schemaVersion = try container.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? Config.currentSchema
+        enabled = try container.decodeIfPresent(Bool.self, forKey: .enabled) ?? true
+        carrier = try container.decodeIfPresent(Carrier.self, forKey: .carrier) ?? .none
+        manualZone = try container.decode(ZoneID.self, forKey: .manualZone)
+        syncEnabled = try container.decodeIfPresent(Bool.self, forKey: .syncEnabled) ?? false
+        homeZone = try container.decodeIfPresent(ZoneID.self, forKey: .homeZone)
+        rules = try container.decodeIfPresent([BundleID: Rule].self, forKey: .rules) ?? [:]
+        liveFollow = try container.decodeIfPresent(Set<BundleID>.self, forKey: .liveFollow) ?? []
+        startAtLogin = try container.decodeIfPresent(Bool.self, forKey: .startAtLogin) ?? false
+        timing = try container.decodeIfPresent(Timing.self, forKey: .timing) ?? Timing()
     }
 }
 
@@ -278,6 +348,15 @@ public struct GuardState: Equatable, Codable, Sendable {
     public var warmQuickQuits: [BundleID: Int] = [:]
 
     public init() {}
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        autoStarts = try container.decodeIfPresent([BundleID: [Timestamp]].self, forKey: .autoStarts) ?? [:]
+        warmStarts = try container.decodeIfPresent([BundleID: [Timestamp]].self, forKey: .warmStarts) ?? [:]
+        paused = try container.decodeIfPresent(Set<BundleID>.self, forKey: .paused) ?? []
+        warmPaused = try container.decodeIfPresent(Set<BundleID>.self, forKey: .warmPaused) ?? []
+        warmQuickQuits = try container.decodeIfPresent([BundleID: Int].self, forKey: .warmQuickQuits) ?? [:]
+    }
 }
 
 /// A launch the tool has issued and whose completion callback has not arrived yet. Not persisted.
