@@ -20,7 +20,10 @@ products += [
     .executable(name: "zcprobe", targets: ["zcprobe"]),
 ]
 targets += [
-    .executableTarget(name: "zonecloak", dependencies: ["ZCCore"], path: "Sources/zonecloak"),
+    // The thin layer between ZCCore and macOS. Nothing in it can be compiled or run on Linux,
+    // so it is kept small: whatever can be decided without the system is decided in ZCCore.
+    .target(name: "ZCMac", dependencies: ["ZCCore"], path: "Sources/ZCMac"),
+    .executableTarget(name: "zonecloak", dependencies: ["ZCCore", "ZCMac"], path: "Sources/zonecloak"),
     .executableTarget(name: "zcprobe", dependencies: ["ZCCore"], path: "Sources/zcprobe"),
 ]
 #endif

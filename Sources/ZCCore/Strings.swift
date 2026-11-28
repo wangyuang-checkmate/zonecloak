@@ -106,6 +106,13 @@ public enum StringKey: String, CaseIterable, Sendable {
     case cliInvalidRequest
     case cliShuttingDown
     case cliDoctorUnavailable
+
+    // Dialogs of the menu-bar app.
+    case confirmRestartMessage
+    case confirmRestartDetail
+    case buttonCopy
+    case buttonOK
+    case doctorRunning
     case noticeFileReset
     case ruleFollow
     case ruleReal
@@ -280,6 +287,13 @@ public enum Strings {
         case .cliInvalidRequest: return ("请求无效：{reason}", "the request was not valid: {reason}")
         case .cliShuttingDown: return ("ZoneCloak 正在退出，请求没有执行", "ZoneCloak is quitting; the request was not carried out")
         case .cliDoctorUnavailable: return ("自检现在无法运行", "the self-check cannot run right now")
+        case .confirmRestartMessage: return ("重启 {apps}？", "Restart {apps}?")
+        case .confirmRestartDetail:
+            return ("应用会先退出，再带着应有的时区重新打开。隐私窗口、未提交的表单、进行中的下载和通话可能丢失。",
+                    "The app quits and is reopened with the zone it should have. Private windows, unsent forms, downloads and calls in progress may be lost.")
+        case .buttonCopy: return ("拷贝", "Copy")
+        case .buttonOK: return ("好", "OK")
+        case .doctorRunning: return ("自检进行中，大约需要半分钟…", "Self-check in progress; this takes about half a minute…")
         case .noticeFileReset: return ("{file} 无法读取，已另存并重置", "{file} could not be read; it was set aside and reset")
         case .ruleFollow: return ("跟随", "follow")
         case .ruleReal: return ("保持真实时区", "real zone")
