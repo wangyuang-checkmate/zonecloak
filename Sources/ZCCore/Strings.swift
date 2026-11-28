@@ -69,6 +69,8 @@ public enum StringKey: String, CaseIterable, Sendable {
     case cliRestarted
     case cliDidNotQuit
     case cliDidNotQuitDropped
+    case cliMisdelivered
+    case cliSessionHint
     case cliStartFailed
     case cliNothingToRestart
     case cliRestartingAll
@@ -262,6 +264,12 @@ public enum Strings {
         case .cliDidNotQuitDropped:
             return ("{app} 在 {seconds} 秒内没有退出。它退出后会自动重开；这次给的地址已丢弃。",
                     "{app} did not quit within {seconds} s. It reopens by itself once it quits; the addresses given now were dropped.")
+        case .cliMisdelivered:
+            return ("系统把这次打开交给了 {app} 的另一个实例：它不是 ZoneCloak 启动的，时区与 {zone} 不同。",
+                    "the system handed this to another instance of {app}: one ZoneCloak did not start, running in a zone other than {zone}.")
+        case .cliSessionHint:
+            return ("它的窗口不会自动恢复（默认设置下如此）；可以在它的“历史记录”菜单里恢复上次的会话。",
+                    "Its windows do not come back by themselves (with default settings); its History menu can restore the last session.")
         case .cliStartFailed: return ("{app} 没有启动成功", "{app} did not start")
         case .cliNothingToRestart: return ("{app} 不需要重启", "{app} does not need a restart")
         case .cliRestartingAll: return ("正在重启：{apps}", "restarting: {apps}")

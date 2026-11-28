@@ -15,6 +15,7 @@ public struct PersistedState: Equatable, Codable, Sendable {
     public var autoProven: [String] = []
     public var autoDemoted: [String] = []
     public var cleanShutdown: Bool = true
+    public var lastSystemZone: ZoneID?
 
     public init() {}
 
@@ -31,6 +32,7 @@ public struct PersistedState: Equatable, Codable, Sendable {
         autoProven = try container.decodeIfPresent([String].self, forKey: .autoProven) ?? []
         autoDemoted = try container.decodeIfPresent([String].self, forKey: .autoDemoted) ?? []
         cleanShutdown = try container.decodeIfPresent(Bool.self, forKey: .cleanShutdown) ?? true
+        lastSystemZone = try container.decodeIfPresent(ZoneID.self, forKey: .lastSystemZone)
     }
 }
 
@@ -71,6 +73,7 @@ extension EngineState {
         out.autoProven = autoProven.sorted()
         out.autoDemoted = autoDemoted.sorted()
         out.cleanShutdown = cleanShutdown
+        out.lastSystemZone = lastSystemZone
         return out
     }
 
@@ -88,6 +91,7 @@ extension EngineState {
         autoProven = Set(persisted.autoProven)
         autoDemoted = Set(persisted.autoDemoted)
         cleanShutdown = persisted.cleanShutdown
+        lastSystemZone = persisted.lastSystemZone
     }
 }
 

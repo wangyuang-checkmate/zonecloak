@@ -19,6 +19,9 @@ final class Sim {
     // Behaviour of the simulated apps.
     /// Apps that ignore a graceful quit (for example because a save dialog is open).
     var refusesQuit: Set<BundleID> = []
+    /// How many quit requests to an app go nowhere before one is acted on (an app that is still
+    /// busy starting can lose a request).
+    var losesQuitRequests: [BundleID: Int] = [:]
     /// Apps that start themselves again through LaunchServices, without TZ, as soon as they exit.
     var respawnsClean: Set<BundleID> = []
     /// Apps whose environment cannot be read back (SIP on and a restricted target).
@@ -124,6 +127,11 @@ final class Sim {
         case .terminate(let key):
             guard let p = world.procs.first(where: { $0.key == key }) else { return }
             if refusesQuit.contains(p.bundleID) { return }
+            if let lost = losesQuitRequests[p.bundleID], lost > 0 {
+                losesQuitRequests[p.bundleID] = lost - 1
+                return
+            }
+            guard !pendingExits.contains(where: { $0.key == key }) else { return }
             pendingExits.append((at: world.now + quitDelay, key: key))
 
         case .launch(let request):

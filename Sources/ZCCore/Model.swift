@@ -317,6 +317,14 @@ public struct EpochEntry: Equatable, Codable, Sendable {
         self.time = time
         self.event = event
     }
+
+    /// About the session variable (written or revoked), as opposed to the system zone.
+    public var isSessionEvent: Bool {
+        switch event {
+        case .sessionSet, .sessionUnset: return true
+        case .systemZone: return false
+        }
+    }
 }
 
 /// How the wanted zone reaches a process. Verification results are only valid for the mechanism they were measured with.
@@ -424,6 +432,8 @@ public struct EngineState: Equatable, Sendable {
     public var autoDemoted: Set<String> = []
     /// `false` while the tool runs; set to `true` by a clean shutdown. Read at the next start.
     public var cleanShutdown: Bool = true
+    /// The system zone at the last step, so that a change made while the tool was not running is noticed.
+    public var lastSystemZone: ZoneID?
 
     // Volatile.
     /// Instances already evaluated once; anything else counts as "a new process appeared".
@@ -446,6 +456,8 @@ public struct EngineState: Equatable, Sendable {
     public var lateLaunches: [Int: LateLaunch] = [:]
     /// The tool is about to exit: restarts in flight are finished, no automatic one is started.
     public var draining: Bool = false
+    /// How often the instances of an app that is being quit have been asked so far.
+    public var quitAsks: [BundleID: Int] = [:]
     public var nextOpID: Int = 1
 
     public init() {}
@@ -602,6 +614,9 @@ public struct AppReport: Equatable, Sendable {
         case launched
         /// The open landed on an instance that was already running.
         case delivered
+        /// The open landed on an instance that runs in another zone than the wanted one (an
+        /// instance the tool did not start, next to its own). What was handed over is there now.
+        case misdelivered
         case launchFailed(String)
         /// The launch has not completed within the launch timeout.
         case launchStalled
@@ -633,6 +648,16 @@ public enum Evidence: String, Equatable, Codable, Sendable {
     case presumed
     /// Nothing needed to be injected.
     case native
+
+    /// How much is known, for choosing what a row with several instances may claim.
+    var certainty: Int {
+        switch self {
+        case .presumed: return 0
+        case .injected: return 1
+        case .verified: return 2
+        case .native: return 3
+        }
+    }
 }
 
 /// Classification of one process.

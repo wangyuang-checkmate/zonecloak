@@ -89,9 +89,12 @@ final class PlannerCoreTests: XCTestCase {
 
         sim.advance(25)
         XCTAssertEqual(sim.row(Sim.word).status, .waitingQuit)
-        // No second terminate is ever sent, and nothing is launched while the app is still running.
+        // Within the quit timeout the same graceful request was repeated twice (a request can get
+        // lost in an app that is busy). Once the tool is waiting, nothing more is ever sent, and
+        // nothing is launched while the app is still running.
+        XCTAssertEqual(sim.terminated, [old, old, old])
         sim.advance(60)
-        XCTAssertEqual(sim.terminated, [old])
+        XCTAssertEqual(sim.terminated, [old, old, old])
         XCTAssertTrue(sim.launches.isEmpty)
 
         // The user quits the app themselves: it comes back with the zone.

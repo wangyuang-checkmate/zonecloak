@@ -377,14 +377,17 @@ final class PlannerInstanceTests: XCTestCase {
         sim.advance(60)
         XCTAssertTrue(sim.launches.isEmpty, "one victim is still running")
         XCTAssertEqual(sim.row(Sim.chrome).status, .waitingQuit)
-        XCTAssertEqual(sim.terminated.count, 2, "WAITING_QUIT sends no further events")
+        // The instance that stayed was asked twice more within the quit timeout; the one that
+        // left was asked once. WAITING_QUIT itself sends no further events.
+        XCTAssertEqual(sim.terminated.filter { $0 == first }.count, 1)
+        XCTAssertEqual(sim.terminated.filter { $0 == second }.count, 3)
 
         sim.exit(second)
         sim.advance(30)
         XCTAssertEqual(sim.launches.count, 1, "one reopen for the whole relaunch")
         XCTAssertEqual(sim.instances(Sim.chrome).count, 1)
         XCTAssertEqual(sim.row(Sim.chrome).status, .active(.injected))
-        XCTAssertEqual(sim.terminated.count, 2)
+        XCTAssertEqual(sim.terminated.count, 4, "nothing was sent while waiting or afterwards")
     }
 
     // MARK: - 3. Apps that restart themselves
@@ -800,7 +803,7 @@ final class PlannerInstanceTests: XCTestCase {
             sim.advance(120)
 
             XCTAssertTrue(sim.launches.isEmpty, "the tool must not open on top of the instance the user started")
-            XCTAssertEqual(sim.terminated, [old], "nothing was asked to quit after the first request")
+            XCTAssertEqual(Set(sim.terminated), [old], "only the instance the restart was about was ever asked to quit")
             XCTAssertTrue(sim.state.ledger.isEmpty)
             XCTAssertTrue(sim.state.intents.isEmpty)
             XCTAssertEqual(sim.status(startedByUser), .needsRelaunch)
@@ -830,7 +833,7 @@ final class PlannerInstanceTests: XCTestCase {
         sim.advance(120)
 
         XCTAssertTrue(sim.launches.isEmpty)
-        XCTAssertEqual(sim.terminated, [old])
+        XCTAssertEqual(Set(sim.terminated), [old], "the process that took over the pid is never asked to quit")
         XCTAssertTrue(sim.state.intents.isEmpty)
         XCTAssertTrue(sim.state.ledger.isEmpty)
         XCTAssertEqual(sim.status(reused), .needsRelaunch)
