@@ -91,6 +91,33 @@ final class CLIArgumentsTests: XCTestCase {
         }
     }
 
+    func testMessagesComeInTheUsersLanguage() {
+        func message(_ arguments: String..., in language: Language) -> String {
+            let places = ZoneCatalog(names: TimeZone.knownTimeZoneIdentifiers)
+            guard case .failure(let error) = CLIArguments.parse(arguments, places: places, language: language) else { return "accepted" }
+            return error.message
+        }
+        XCTAssertTrue(message(in: .zhHans).hasPrefix("用法：zonecloak <命令>"))
+        XCTAssertTrue(message(in: .en).hasPrefix("usage: zonecloak <command>"))
+        XCTAssertTrue(message("frobnicate", in: .zhHans).hasPrefix("不认识的命令“frobnicate”"))
+        XCTAssertTrue(message("zone", "Atlantis", in: .zhHans).contains("没有叫“Atlantis”的时区或地名"))
+        XCTAssertTrue(message("zone", "San", in: .zhHans).contains("相近的有："))
+        XCTAssertEqual(message("status", "--loud", in: .zhHans), "用法：zonecloak status [--json]")
+        XCTAssertEqual(message("rule", "set", "nothing-like-an-app", in: .zhHans), "不认识的应用“nothing-like-an-app”")
+        XCTAssertEqual(message("open", "chrome", "ftp://example.com/", in: .zhHans), "不是网址：“ftp://example.com/”")
+        XCTAssertEqual(message("version", "now", in: .zhHans), "“version”不带参数")
+        // Every command of the English overview is in the Chinese one as well.
+        let commands = ["status", "zone", "rule set", "rule remove", "doctor", "open", "relaunch", "cancel", "resume",
+                        "enable | disable", "autostart on | off", "restore", "quit", "version"]
+        for language in Language.allCases {
+            let overview = CLIArguments.usage(language)
+            for command in commands {
+                XCTAssertTrue(overview.contains("\n  " + command), "\(language): \(command)")
+            }
+            XCTAssertFalse(overview.contains("debug"), "the test commands are not advertised")
+        }
+    }
+
     func testRules() {
         XCTAssertEqual(command("rule", "set", "chrome"), .setRule(app: "com.google.Chrome", mode: "follow", enforce: "ask"))
         XCTAssertEqual(command("rule", "set", "chrome", "real"), .setRule(app: "com.google.Chrome", mode: "real", enforce: "ask"))
