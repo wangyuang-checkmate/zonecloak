@@ -110,6 +110,14 @@ public enum Planner {
         return extra.allSatisfy { toolArguments.contains($0) || $0.hasPrefix("-psn_") }
     }
 
+    /// An instance somebody else started in a way the tool cannot reproduce: not in the ledger and not
+    /// an ordinary LaunchServices start (a test driver's child, a start with its own arguments).
+    /// Unlike the `external` label, this does not depend on how many instances are running, so it
+    /// stays true for such an instance while the tool's own instance is being restarted next to it.
+    public static func isForeign(_ p: Proc, _ state: EngineState) -> Bool {
+        state.ledger[p.key] == nil && !isOrdinaryStart(p)
+    }
+
     /// How the zone reached (or failed to reach) this particular process.
     static func injection(of p: Proc, _ state: EngineState, _ config: Config) -> Injection {
         let sessionAtBirth = sessionZone(at: p.key.start, state)
@@ -314,7 +322,7 @@ public enum Planner {
             let running = instances(of: b, world)
             let wanted = want(b, state, config, world)
             let wrong = running.contains {
-                classify($0, state, config, world) != .external && actual($0, state, config, world) != wanted
+                !isForeign($0, state) && actual($0, state, config, world) != wanted
             }
             if wrong {
                 // Never deliver a URL to an instance running in the wrong zone.
@@ -414,9 +422,13 @@ public enum Planner {
         state.nextOpID += 1
         state.pendingLaunches[b] = PendingLaunch(opID: opID, pre: pre, openedAt: world.now, tz: environment["TZ"],
                                                  args: arguments, warm: warm, source: source, clean: clean)
-        // When instances remain (they can only be external ones, or correct ones receiving a URL),
-        // a relaunch has to ask for a new instance or the open would land on one of them.
-        let newInstance = isRelaunch && !pre.isEmpty
+        // When the only instances left are foreign ones in the wrong zone, the open has to ask for a
+        // new instance or LaunchServices would hand it, and its URLs, to one of them. As soon as an
+        // instance in the right zone is running, landing on it is exactly what is wanted.
+        let running = instances(of: b, world)
+        let newInstance = !running.isEmpty && running.allSatisfy {
+            isForeign($0, state) && actual($0, state, config, world) != wanted
+        }
         actions.append(.launch(LaunchRequest(opID: opID, bundleID: b, bundlePath: path, environment: environment,
                                              arguments: arguments, urls: urls, hidden: hidden, newInstance: newInstance)))
     }
@@ -451,7 +463,7 @@ public enum Planner {
             guard let current = state.intents[b], case .reopening(let at) = current.phase, world.now >= at else { continue }
             guard !isSuspended(state, world) else { continue }
             state.intents[b] = nil
-            let others = instances(of: b, world).filter { classify($0, state, config, world) != .external }
+            let others = instances(of: b, world).filter { !isForeign($0, state) }
             if !others.isEmpty {
                 // Someone else already started the app again: nothing to launch. That instance is evaluated on its own.
                 continue
