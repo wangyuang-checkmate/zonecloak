@@ -83,9 +83,26 @@ final class ProbeDelegate: NSObject, NSApplicationDelegate {
 
     // MARK: Arguments
 
+    /// The probe's own arguments: everything except the values handed on to the app it launches
+    /// (`--arg X`), which may well look like flags of the probe itself.
+    private var ownArguments: [String] {
+        var out: [String] = []
+        var index = 0
+        while index < arguments.count {
+            if arguments[index] == "--arg" {
+                index += 2
+            } else {
+                out.append(arguments[index])
+                index += 1
+            }
+        }
+        return out
+    }
+
     private func value(_ flag: String) -> String? {
-        guard let index = arguments.firstIndex(of: flag), index + 1 < arguments.count else { return nil }
-        return arguments[index + 1]
+        let own = ownArguments
+        guard let index = own.firstIndex(of: flag), index + 1 < own.count else { return nil }
+        return own[index + 1]
     }
 
     private func values(_ flag: String) -> [String] {
@@ -102,7 +119,7 @@ final class ProbeDelegate: NSObject, NSApplicationDelegate {
         return out
     }
 
-    private func has(_ flag: String) -> Bool { arguments.contains(flag) }
+    private func has(_ flag: String) -> Bool { ownArguments.contains(flag) }
 
     private func finish(_ object: [String: Any], code: Int32 = 0) -> Never {
         if let path = outPath {

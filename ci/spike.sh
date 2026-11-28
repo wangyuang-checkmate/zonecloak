@@ -19,6 +19,12 @@ experiments="$(python3 -c 'import json; print(" ".join(json.load(open("ci/plan.j
 
 flag() { python3 -c 'import json,sys; sys.exit(0 if json.load(open(sys.argv[1])).get(sys.argv[2]) else 1)' "$1" "$2"; }
 
+# The job is cut off at its timeout and then publishes nothing, so the script stops by itself
+# first: an experiment that would start after the budget is used up is recorded as not run.
+started_at=$(date +%s)
+budget="${ZC_BUDGET_SECONDS:-1380}"
+out_of_time() { [ $(( $(date +%s) - started_at )) -ge "$budget" ]; }
+
 # wait_for FILE [SECONDS]
 wait_for() {
   local waited=0 limit=$(( ${2:-30} * 2 ))
@@ -238,16 +244,26 @@ stop_beacon() {
   [ -n "$beacon_pid" ] && kill "$beacon_pid" 2>/dev/null
   beacon_pid=""
 }
-trap 'stop_beacon; /bin/launchctl unsetenv TZ 2>/dev/null; /bin/launchctl unsetenv __XPC_TZ 2>/dev/null' EXIT
+# Set by S10 while the system zone is changed, so that it is put back whatever happens.
+restore_zone=""
+# shellcheck disable=SC2317,SC2329  # called from the EXIT trap below
+restore_system_zone() {
+  [ -n "$restore_zone" ] && sudo -n /usr/sbin/systemsetup -settimezone "$restore_zone" >/dev/null 2>&1
+  restore_zone=""
+}
+trap 'stop_beacon; restore_system_zone; /bin/launchctl unsetenv TZ 2>/dev/null; /bin/launchctl unsetenv __XPC_TZ 2>/dev/null' EXIT
 
-# page_url LABEL  The verify page address for one run.
+# page_url LABEL [AGAIN_SECONDS]  The verify page address for one run. With AGAIN_SECONDS the
+# page reports a second time, that many seconds later, under the label LABEL-again.
 page_url() {
-  python3 - "$data/beacon-state.json" "$1" <<'PY'
+  python3 - "$data/beacon-state.json" "$1" "${2:-}" <<'PY'
 import json, sys, time, urllib.parse
 state = json.load(open(sys.argv[1]))
-query = urllib.parse.urlencode({"run": sys.argv[2], "alt": state["altPort"],
-                                "stun": "%s:%s" % (state["stunHost"], state["stunPort"]), "lm": int(time.time())})
-print("http://127.0.0.1:%d/%s/?%s" % (state["port"], state["token"], query))
+query = {"run": sys.argv[2], "alt": state["altPort"],
+         "stun": "%s:%s" % (state["stunHost"], state["stunPort"]), "lm": int(time.time())}
+if sys.argv[3]:
+    query["again"] = sys.argv[3]
+print("http://127.0.0.1:%d/%s/?%s" % (state["port"], state["token"], urllib.parse.urlencode(query)))
 PY
 }
 
@@ -287,11 +303,30 @@ browser_id() {
   esac
 }
 
+# The runner images install Chrome, Edge and Firefox with the quarantine flag still set, so their
+# very first launch stops at "… is an app downloaded from the Internet. Are you sure you want to
+# open it?" and waits for a click nobody can make. On a real Mac that click happened long ago.
+browsers_ready=""
+prepare_browsers() {
+  [ -n "$browsers_ready" ] && return 0
+  local browser path
+  : >"$data/browser-quarantine.txt"
+  for browser in chrome edge firefox; do
+    path="$(browser_path "$browser")"
+    [ -d "$path" ] || continue
+    printf '%s before: %s\n' "$browser" "$(xattr -p com.apple.quarantine "$path" 2>&1 | head -n 1)" >>"$data/browser-quarantine.txt"
+    sudo xattr -dr com.apple.quarantine "$path" 2>/dev/null || xattr -dr com.apple.quarantine "$path" 2>/dev/null || true
+    printf '%s after: %s\n' "$browser" "$(xattr -p com.apple.quarantine "$path" 2>&1 | head -n 1)" >>"$data/browser-quarantine.txt"
+  done
+  browsers_ready=1
+}
+
 # launch_browser BROWSER LABEL ZONE URL [extra probe launch options...]
 # Starts a browser the way the tool will (NSWorkspace, explicit environment) with a throw-away
 # profile where the browser allows one. ZONE may be empty for a control run.
 launch_browser() {
   local browser="$1" label="$2" tz="$3" url="$4"; shift 4
+  prepare_browsers
   local profile="$ZC_RESULTS/profiles/$label"
   mkdir -p "$profile"
   local arguments=()
@@ -349,8 +384,12 @@ s2() {
     for tz in "" "$zone" "Europe/Kyiv" "America/New_York"; do
       tag="$(printf '%s' "${tz:-control}" | tr -c 'A-Za-z0-9' '-')"
       label="s2-$browser-$tag"
-      launch_browser "$browser" "$label" "$tz" "$(page_url "$label")" || echo "launch failed: $label" >&2
-      wait_result "$label" 60 || echo "no result: $label" >&2
+      if out_of_time; then echo "out of time before $label" >&2; break; fi
+      if launch_browser "$browser" "$label" "$tz" "$(page_url "$label")"; then
+        wait_result "$label" 45 || echo "no result: $label" >&2
+      else
+        echo "launch failed: $label" >&2
+      fi
       screencapture -x "$ZC_RESULTS/shots/$label.png" 2>/dev/null || true
       quit_browser "$browser" "$label"
     done
@@ -593,15 +632,395 @@ PY
   fi
 }
 
+# --- S2b: an Electron app (Node main process, Chromium renderer) --------------------------------
+s2b() {
+  start_beacon || { verdict S2b INCONCLUSIVE "the beacon server did not start"; return 0; }
+  local dir="$ZC_RESULTS/electron"
+  rm -rf "$dir" && cp -R ci/fixtures/electron-app "$dir"
+  if ! ( cd "$dir" && npm install --no-audit --no-fund --loglevel=error ) >"$ZC_RESULTS/logs/electron-install.txt" 2>&1; then
+    rm -rf "$dir"
+    verdict S2b INCONCLUSIVE "Electron could not be installed on this runner" logs/electron-install.txt
+    return 0
+  fi
+  local electron="$dir/node_modules/electron/dist/Electron.app"
+  if [ ! -d "$electron" ]; then
+    rm -rf "$dir"
+    verdict S2b INCONCLUSIVE "the Electron package has no Electron.app" logs/electron-install.txt
+    return 0
+  fi
+  defaults read "$electron/Contents/Info" CFBundleShortVersionString >"$data/s2b-electron-version.txt" 2>&1 || true
+  local tz label environment
+  for tz in "" "$zone"; do
+    label="s2b-$(printf '%s' "${tz:-control}" | tr -c 'A-Za-z0-9' '-')"
+    environment=()
+    if [ -n "$tz" ]; then environment=(--env "TZ=$tz" --env "__XPC_TZ=$tz"); fi
+    if probe "launch-$label" -- launch --app "$electron" --new-instance ${environment[@]+"${environment[@]}"} \
+        --arg "$dir" --arg "$(page_url "$label")"; then
+      wait_result "$label" 45 || echo "no result: $label" >&2
+    else
+      echo "launch failed: $label" >&2
+    fi
+    pkill -f "$electron/Contents/MacOS/Electron" 2>/dev/null || true
+    sleep 2
+  done
+  rm -rf "$dir"
+
+  python3 - "$data" "$zone" <<'PY' >"$data/s2b-summary.json"
+import json, os, sys
+from datetime import datetime
+from zoneinfo import ZoneInfo
+folder, zone = sys.argv[1], sys.argv[2]
+want = -int(datetime.now(ZoneInfo(zone)).utcoffset().total_seconds() // 60)
+mains, results = {}, {}
+try:
+    for line in open(os.path.join(folder, "beacon-log.jsonl"), encoding="utf-8"):
+        entry = json.loads(line)
+        run = entry.get("run", "")
+        if not run.startswith("s2b-"):
+            continue
+        if entry.get("kind") == "beacon" and str(entry.get("name", "")).startswith("electron-main|"):
+            _, seen_zone, offset, env = entry["name"].split("|", 3)
+            mains[run] = {"zone": seen_zone, "offsetMinutes": int(offset), "tzEnv": None if env == "null" else env}
+        elif entry.get("kind") == "result":
+            results[run] = entry["result"]
+except OSError:
+    pass
+tag = "s2b-" + "".join(c if c.isalnum() else "-" for c in zone)
+main, renderer = mains.get(tag), results.get(tag)
+view = lambda r: None if r is None else {
+    "main": r.get("main"), "dedicated": r["workers"].get("dedicated"), "service": r["workers"].get("service"),
+    "nativeOffsetMinutes": r["native"].get("lastModifiedOffsetMinutes"), "userAgent": r.get("userAgent")}
+summary = {
+    "zone": zone, "wantOffsetMinutes": want,
+    "control": {"main": mains.get("s2b-control"), "renderer": view(results.get("s2b-control"))},
+    "withZone": {"main": main, "renderer": view(renderer)},
+    "mainFollows": bool(main and main["zone"] == zone and main["offsetMinutes"] == want),
+    "rendererFollows": bool(renderer and (renderer.get("main") or {}).get("zone") == zone
+                            and (renderer["workers"].get("dedicated") or {}).get("zone") == zone
+                            and renderer["native"].get("lastModifiedOffsetMinutes") == want),
+    "ran": bool(main or renderer),
+}
+summary["pass"] = summary["mainFollows"] and summary["rendererFollows"]
+json.dump(summary, sys.stdout, indent=1, sort_keys=True)
+PY
+  if flag "$data/s2b-summary.json" pass; then
+    verdict S2b PASS "an Electron app follows the zone given at launch in its main process and in a renderer" data/s2b-summary.json
+  elif flag "$data/s2b-summary.json" ran; then
+    verdict S2b FAIL "an Electron app does not fully follow the zone given at launch (see data)" data/s2b-summary.json
+  else
+    verdict S2b INCONCLUSIVE "the Electron fixture never reported back" data/s2b-summary.json logs/electron-install.txt
+  fi
+}
+
+# --- S10: the system zone changes while apps are running ------------------------------------------
+# Scope C. Does a process pinned with TZ keep its zone when the system zone moves? Does a process
+# without TZ follow the move live, or does it keep what it read at start? Hosted runners only.
+system_zone_name() { readlink /etc/localtime | sed 's|.*/zoneinfo/||'; }
+set_system_zone() { # set_system_zone ZONE LABEL
+  # shellcheck disable=SC2024  # the log file is meant to be written by the unprivileged shell
+  sudo -n /usr/sbin/systemsetup -settimezone "$1" >"$data/s10-set-$2.txt" 2>&1
+  local waited=0
+  while [ "$(system_zone_name)" != "$1" ] && [ "$waited" -lt 20 ]; do sleep 0.5; waited=$((waited + 1)); done
+  [ "$(system_zone_name)" = "$1" ]
+}
+s10() {
+  local original home="America/New_York" target="$zone" browser
+  original="$(system_zone_name)"
+  printf '%s\n' "$original" >"$data/s10-original-zone.txt"
+  restore_zone="$original"
+  if ! set_system_zone "$home" home; then
+    restore_system_zone
+    verdict S10 INCONCLUSIVE "the system zone could not be changed on this runner" data/s10-set-home.txt
+    return 0
+  fi
+  sleep 2
+
+  # Two long-lived probes started before the change: one plain, one pinned to the home zone.
+  rm -f "$data/s10-plain.json" "$data/s10-pinned.json"
+  open -n -g "$probe_app" --args stay --seconds 150 --report-every 2 --out "$data/s10-plain.json"
+  open -n -g "$probe_app" --env "TZ=$home" --env "__XPC_TZ=$home" --args stay --seconds 150 --report-every 2 --out "$data/s10-pinned.json"
+  wait_for "$data/s10-plain.json" 20
+  wait_for "$data/s10-pinned.json" 20
+  cp "$data/s10-plain.json" "$data/s10-plain-before.json" 2>/dev/null || true
+  cp "$data/s10-pinned.json" "$data/s10-pinned-before.json" 2>/dev/null || true
+
+  set_system_zone "$target" target || echo "could not move the system zone to $target" >&2
+  sleep 8
+  cp "$data/s10-plain.json" "$data/s10-plain-after.json" 2>/dev/null || true
+  cp "$data/s10-pinned.json" "$data/s10-pinned-after.json" 2>/dev/null || true
+  probe "s10-new-plain" -- report
+  probe "s10-new-pinned" --env "TZ=$home" --env "__XPC_TZ=$home" -- report
+  pkill -x zcprobe 2>/dev/null || true
+
+  # Browsers: a page opened before the change reports again afterwards, and a new tab is opened
+  # in the instance that was already running.
+  if start_beacon; then
+    for browser in chrome firefox safari; do
+      [ -d "$(browser_path "$browser")" ] || continue
+      if out_of_time; then echo "out of time before s10-$browser" >&2; break; fi
+      set_system_zone "$home" "home-$browser" || continue
+      sleep 2
+      if launch_browser "$browser" "s10-$browser" "" "$(page_url "s10-$browser" 22)"; then
+        if wait_result "s10-$browser" 45; then
+          set_system_zone "$target" "target-$browser" || true
+          wait_result "s10-$browser-again" 45 || echo "no second report: s10-$browser" >&2
+          probe "launch-s10-$browser-newtab" -- launch --app "$(browser_path "$browser")" --url "$(page_url "s10-$browser-newtab")" || true
+          wait_result "s10-$browser-newtab" 30 || echo "no new-tab report: s10-$browser" >&2
+        fi
+      else
+        echo "launch failed: s10-$browser" >&2
+      fi
+      quit_browser "$browser" "s10-$browser"
+    done
+    rm -rf "$ZC_RESULTS/profiles"
+  fi
+  restore_system_zone
+  printf '%s\n' "$(system_zone_name)" >"$data/s10-restored-zone.txt"
+
+  python3 - "$data" "$home" "$target" <<'PY' >"$data/s10-summary.json"
+import json, os, sys
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
+folder, home, target = sys.argv[1:4]
+
+def load(name):
+    try:
+        return json.load(open(os.path.join(folder, name + ".json")))
+    except (OSError, ValueError):
+        return None
+
+SAMPLES = [datetime(2026, month, 15, 12, tzinfo=timezone.utc) for month in range(1, 13)]
+def same(a, b):
+    try:
+        return all(t.astimezone(ZoneInfo(a)).utcoffset() == t.astimezone(ZoneInfo(b)).utcoffset() for t in SAMPLES)
+    except Exception:
+        return False
+def offset(zone):
+    return int(datetime.now(ZoneInfo(zone)).utcoffset().total_seconds())
+
+def view(name):
+    r = load(name)
+    if not r:
+        return None
+    return {"foundation": r["foundation"]["zone"], "autoupdating": r["foundation"].get("autoupdatingZone"),
+            "libcOffset": r["libc"]["gmtoffSeconds"], "tz": r["environment"].get("TZ"),
+            "web": (r.get("webkit") or {}).get("zone")}
+
+cases = {name: view(name) for name in ["s10-plain-before", "s10-plain-after", "s10-pinned-before", "s10-pinned-after",
+                                       "s10-new-plain", "s10-new-pinned"]}
+get = lambda name, key: (cases.get(name) or {}).get(key)
+results = {}
+try:
+    for line in open(os.path.join(folder, "beacon-log.jsonl"), encoding="utf-8"):
+        entry = json.loads(line)
+        if entry.get("kind") == "result" and str(entry.get("run", "")).startswith("s10-"):
+            results[entry["run"]] = entry["result"]
+except OSError:
+    pass
+browsers = {}
+for browser in ["chrome", "firefox", "safari"]:
+    first, again, newtab = (results.get("s10-%s%s" % (browser, suffix)) for suffix in ("", "-again", "-newtab"))
+    zone_of = lambda r, path: None if r is None else ((r.get(path[0]) or {}) if len(path) == 1 else ((r.get(path[0]) or {}).get(path[1]) or {})).get("zone")
+    entry = {
+        "before": zone_of(first, ["main"]),
+        "samePageAfter": zone_of(again, ["main"]), "samePageNewWorkerAfter": zone_of(again, ["workers", "dedicated"]),
+        "newTabAfter": zone_of(newtab, ["main"]),
+    }
+    entry["startedInHome"] = bool(entry["before"] and same(entry["before"], home))
+    entry["samePageFollows"] = None if entry["samePageAfter"] is None else same(entry["samePageAfter"], target)
+    entry["newTabFollows"] = None if entry["newTabAfter"] is None else same(entry["newTabAfter"], target)
+    browsers[browser] = entry
+summary = {
+    "home": home, "target": target, "cases": cases, "browsers": browsers,
+    "zoneChanged": bool(get("s10-new-plain", "foundation") and same(get("s10-new-plain", "foundation"), target)),
+    "newPinnedKeepsHome": bool(get("s10-new-pinned", "foundation") and same(get("s10-new-pinned", "foundation"), home)
+                               and get("s10-new-pinned", "libcOffset") == offset(home)
+                               and get("s10-new-pinned", "web") and same(get("s10-new-pinned", "web"), home)),
+    "runningPinnedKeepsHome": bool(get("s10-pinned-after", "foundation") and same(get("s10-pinned-after", "foundation"), home)
+                                   and get("s10-pinned-after", "libcOffset") == offset(home)),
+    "runningPlainFoundationFollows": bool(get("s10-plain-after", "foundation") and same(get("s10-plain-after", "foundation"), target)),
+    "runningPlainLibcFollows": get("s10-plain-after", "libcOffset") == offset(target),
+}
+summary["pass"] = summary["zoneChanged"] and summary["newPinnedKeepsHome"] and summary["runningPinnedKeepsHome"]
+json.dump(summary, sys.stdout, indent=1, sort_keys=True)
+PY
+  if ! flag "$data/s10-summary.json" zoneChanged; then
+    verdict S10 INCONCLUSIVE "the system zone did not change as asked" data/s10-summary.json data/s10-set-target.txt
+  elif flag "$data/s10-summary.json" pass; then
+    verdict S10 PASS "a process pinned with TZ keeps its zone across a system zone change; what follows live is in the data" data/s10-summary.json
+  else
+    verdict S10 FAIL "pinning with TZ did not hold across a system zone change" data/s10-summary.json
+  fi
+}
+
+# --- S12: what the IP echo and IP geolocation services answer ---------------------------------------
+# Record only: status, content type and body of each candidate endpoint as seen from the runner,
+# which address families each host has, and which fields carry the zone and the network number.
+s12() {
+  python3 - "$data/s12-responses.json" <<'PY' >"$data/s12-summary.json"
+import ipaddress, json, socket, sys, time, urllib.error, urllib.request
+from zoneinfo import ZoneInfo
+
+AGENT = "curl/8.7.1"
+ECHO = {
+    "amazon": "https://checkip.amazonaws.com/",
+    "cloudflare-trace": "https://www.cloudflare.com/cdn-cgi/trace",
+    "cloudflare-v4-literal": "https://1.1.1.1/cdn-cgi/trace",
+    "cloudflare-v6-literal": "https://[2606:4700:4700::1111]/cdn-cgi/trace",
+    "akamai": "https://whatismyip.akamai.com/",
+    "ipify": "https://api.ipify.org/",
+    "ipify-json": "https://api.ipify.org/?format=json",
+    "ipify-v6": "https://api6.ipify.org/",
+    "icanhazip-v4": "https://ipv4.icanhazip.com/",
+    "icanhazip-v6": "https://ipv6.icanhazip.com/",
+}
+GEO = {
+    "geojs": "https://get.geojs.io/v1/ip/geo/{ip}.json",
+    "freeipapi": "https://free.freeipapi.com/api/json/{ip}",
+    "reallyfreegeoip": "https://reallyfreegeoip.org/json/{ip}",
+    "ipinfo": "https://ipinfo.io/{ip}/json",
+    "ipwho": "https://ipwho.is/{ip}",
+    "ipapi": "https://ipapi.co/{ip}/json/",
+}
+
+def fetch(url):
+    started = time.time()
+    request = urllib.request.Request(url, headers={"User-Agent": AGENT, "Accept": "*/*"})
+    try:
+        with urllib.request.urlopen(request, timeout=10) as response:
+            body = response.read(4096)
+            return {"status": response.status, "type": response.headers.get("Content-Type"),
+                    "body": body.decode("utf-8", "replace"), "ms": int((time.time() - started) * 1000)}
+    except urllib.error.HTTPError as error:
+        return {"status": error.code, "type": error.headers.get("Content-Type"),
+                "body": error.read(600).decode("utf-8", "replace"), "ms": int((time.time() - started) * 1000)}
+    except Exception as error:
+        return {"error": "%s: %s" % (type(error).__name__, str(error)[:160]), "ms": int((time.time() - started) * 1000)}
+
+def families(url):
+    host = url.split("/")[2]
+    if host.startswith("["):
+        return ["literal-v6"]
+    try:
+        ipaddress.ip_address(host)
+        return ["literal-v4"]
+    except ValueError:
+        pass
+    found = set()
+    try:
+        for family, *_ in socket.getaddrinfo(host, 443, proto=socket.IPPROTO_TCP):
+            found.add("v4" if family == socket.AF_INET else "v6" if family == socket.AF_INET6 else str(family))
+    except OSError as error:
+        return ["dns-error: %s" % error]
+    return sorted(found)
+
+def ip_from(text):
+    text = (text or "").strip()
+    candidates = [text]
+    try:
+        value = json.loads(text)
+        if isinstance(value, dict) and isinstance(value.get("ip"), str):
+            candidates.insert(0, value["ip"])
+    except ValueError:
+        pass
+    for line in text.splitlines():
+        if line.startswith("ip="):
+            candidates.insert(0, line[3:].strip())
+    for candidate in candidates:
+        try:
+            return str(ipaddress.ip_address(candidate))
+        except ValueError:
+            continue
+    return None
+
+def walk(value, prefix=""):
+    """Flattens a JSON value into dotted paths, so the interesting fields can be found whatever the nesting."""
+    if isinstance(value, dict):
+        for key, inner in value.items():
+            yield from walk(inner, prefix + "." + key if prefix else key)
+    elif isinstance(value, list):
+        for index, inner in enumerate(value[:3]):
+            yield from walk(inner, "%s[%d]" % (prefix, index))
+    else:
+        yield prefix, value
+
+def is_zone(value):
+    if not isinstance(value, str) or "/" not in value:
+        return False
+    try:
+        ZoneInfo(value)
+        return True
+    except Exception:
+        return False
+
+raw, echo, geo = {}, {}, {}
+address = None
+for name, url in ECHO.items():
+    answer = fetch(url)
+    raw["echo:" + name] = dict(answer, url=url)
+    ip = ip_from(answer.get("body")) if answer.get("status") == 200 else None
+    echo[name] = {"families": families(url), "status": answer.get("status"), "error": answer.get("error"),
+                  "type": answer.get("type"), "ms": answer.get("ms"), "decoded": ip is not None,
+                  "version": None if ip is None else ipaddress.ip_address(ip).version}
+    if ip and ipaddress.ip_address(ip).version == 4 and address is None:
+        address = ip
+for name, template in GEO.items():
+    if address is None:
+        geo[name] = {"error": "no address to look up"}
+        continue
+    answer = fetch(template.format(ip=address))
+    raw["geo:" + name] = dict(answer, url=template)
+    entry = {"families": families(template), "status": answer.get("status"), "error": answer.get("error"),
+             "type": answer.get("type"), "ms": answer.get("ms"), "zoneFields": {}, "networkFields": {}, "keys": []}
+    try:
+        value = json.loads(answer.get("body") or "")
+        flat = dict(walk(value))
+        entry["keys"] = sorted(flat)[:60]
+        entry["zoneFields"] = {path: v for path, v in flat.items() if is_zone(v)}
+        entry["networkFields"] = {path: v for path, v in flat.items()
+                                  if any(word in path.lower() for word in ("asn", "org", "isp", "as_", "connection"))
+                                  and isinstance(v, (str, int))}
+    except ValueError:
+        entry["error"] = entry["error"] or "not JSON"
+    geo[name] = entry
+
+# The runner's own addresses are of no interest; what is kept is the shape of each answer.
+seen = sorted({ip for ip in (ip_from(r.get("body")) for r in raw.values()) if ip}, key=len, reverse=True)
+text = json.dumps(raw, indent=1, sort_keys=True)
+for ip in seen:
+    text = text.replace(ip, "2001:db8::7" if ":" in ip else "203.0.113.7")
+open(sys.argv[1], "w").write(text)
+usable_echo = sorted(name for name, e in echo.items() if e["decoded"])
+usable_geo = sorted(name for name, g in geo.items() if g.get("zoneFields"))
+json.dump({"echo": echo, "geo": geo, "usableEcho": usable_echo, "usableGeo": usable_geo,
+           "anyAnswer": any(e.get("status") for e in echo.values()),
+           "pass": len(usable_echo) >= 2 and len(usable_geo) >= 2}, sys.stdout, indent=1, sort_keys=True)
+PY
+  if flag "$data/s12-summary.json" pass; then
+    verdict S12 PASS "at least two echo and two geolocation services answer in a form that can be decoded" data/s12-summary.json data/s12-responses.json
+  elif flag "$data/s12-summary.json" anyAnswer; then
+    verdict S12 FAIL "fewer than two echo or two geolocation services could be decoded" data/s12-summary.json data/s12-responses.json
+  else
+    verdict S12 INCONCLUSIVE "no service could be reached from this runner" data/s12-summary.json
+  fi
+}
+
 for experiment in $experiments; do
+  if out_of_time; then
+    verdict "$experiment" INCONCLUSIVE "not run: the job's time budget was used up by earlier experiments"
+    continue
+  fi
   case "$experiment" in
     S0) s0 ;;
     S1a) s1a ;;
     S1b) s1b ;;
     S2) s2 ;;
+    S2b) s2b ;;
     S3) s3 ;;
     S4) s4 ;;
     S5) s5 ;;
+    S10) s10 ;;
+    S12) s12 ;;
     *) skip "experiment $experiment" "not implemented yet" ;;
   esac
 done

@@ -1,14 +1,37 @@
 {
   "mode": "spike",
-  "experiments": ["S4", "S1b", "S2", "S5"],
+  "experiments": [
+    "S12",
+    "S2",
+    "S5",
+    "S2b",
+    "S10"
+  ],
   "release_probe": false,
   "builders": [
-    {"id": "x27", "runner": "xcode-27", "xcode": "/Applications/Xcode_27.2.app", "timeout": 30}
+    {
+      "id": "x27",
+      "runner": "xcode-27",
+      "xcode": "/Applications/Xcode_27.2.app",
+      "timeout": 30
+    }
   ],
   "systems": [
-    {"id": "mac15", "runner": "macos-15", "timeout": 30},
-    {"id": "mac26", "runner": "macos-26", "timeout": 30},
-    {"id": "mac27", "runner": "xcode-27", "timeout": 30}
+    {
+      "id": "mac15",
+      "runner": "macos-15",
+      "timeout": 30
+    },
+    {
+      "id": "mac26",
+      "runner": "macos-26",
+      "timeout": 30
+    },
+    {
+      "id": "mac27",
+      "runner": "xcode-27",
+      "timeout": 30
+    }
   ],
   "sdk_grep": []
 }
