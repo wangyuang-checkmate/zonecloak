@@ -68,6 +68,7 @@ public enum StringKey: String, CaseIterable, Sendable {
     case cliDelivered
     case cliRestarted
     case cliDidNotQuit
+    case cliDidNotQuitDropped
     case cliStartFailed
     case cliNothingToRestart
     case cliRestartingAll
@@ -256,6 +257,9 @@ public enum Strings {
         case .cliDelivered: return ("已交给 {app}（{zone}）", "handed to {app} ({zone})")
         case .cliRestarted: return ("已重启 {app}（{zone}）", "restarted {app} ({zone})")
         case .cliDidNotQuit:
+            return ("{app} 在 {seconds} 秒内没有退出。它退出后会自动重开。",
+                    "{app} did not quit within {seconds} s. It reopens by itself once it quits.")
+        case .cliDidNotQuitDropped:
             return ("{app} 在 {seconds} 秒内没有退出。它退出后会自动重开；这次给的地址已丢弃。",
                     "{app} did not quit within {seconds} s. It reopens by itself once it quits; the addresses given now were dropped.")
         case .cliStartFailed: return ("{app} 没有启动成功", "{app} did not start")

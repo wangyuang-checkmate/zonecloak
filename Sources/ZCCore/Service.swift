@@ -464,7 +464,8 @@ public final class Service {
             switch kind {
             case .launched, .delivered: return (CLIExit.ok, say(.cliRestarted, [:]))
             case .nothingToRestart: return (CLIExit.ok, say(.cliNothingToRestart, [:]))
-            case .waitingForQuit: return (CLIExit.didNotQuit, say(.cliDidNotQuit, ["seconds": String(Int(timing.quitTimeout))]))
+            case .waitingForQuit:
+                return (CLIExit.didNotQuit, say(urls.isEmpty ? .cliDidNotQuit : .cliDidNotQuitDropped, ["seconds": String(Int(timing.quitTimeout))]))
             case .launchFailed: return (CLIExit.error, say(.cliStartFailed, [:]))
             case .launchStalled: return (CLIExit.error, say(.cliStartStalled, ["seconds": String(Int(timing.launchTimeout))]))
             case .launchIgnored: return (CLIExit.refused, say(.cliBusy, [:]))

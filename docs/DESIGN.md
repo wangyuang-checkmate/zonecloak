@@ -90,6 +90,7 @@ actual(p)   = 环境可读 ? (其中的 TZ ?? systemZone) : (台账里的显式 
 | `disable_non_proxied_udp`：除非代理支持 UDP，否则 WebRTC 只用 TCP | [webrtc_ip_handling_policy.h](https://raw.githubusercontent.com/chromium/chromium/main/third_party/blink/public/common/peerconnection/webrtc_ip_handling_policy.h) |
 | Firefox 读取用户级策略，但把它放在系统级与受管级之下 | [macOSPoliciesParser.sys.mjs](https://raw.githubusercontent.com/mozilla-firefox/firefox/main/toolkit/components/enterprisepolicies/macOSPoliciesParser.sys.mjs)、[policy-templates](https://raw.githubusercontent.com/mozilla/policy-templates/master/mac/README.md) |
 | Firefox 把网络定位结果缓存在 profile 的 `networkGeolocationCache.json`，默认 30 天 | [NetworkGeolocationCache.sys.mjs](https://raw.githubusercontent.com/mozilla-firefox/firefox/main/dom/system/NetworkGeolocationCache.sys.mjs) |
+| NSWorkspace 的“应用已启动 / 已退出”通知不覆盖后台应用和带 `LSUIElement` 的应用（菜单栏应用）；要看到全部应用，应对 `runningApplications` 做键值观察 | [didLaunchApplicationNotification](https://developer.apple.com/documentation/appkit/nsworkspace/didlaunchapplicationnotification)、[runningApplications](https://developer.apple.com/documentation/appkit/nsworkspace/runningapplications) |
 | macOS 27 的 `NSMenu` 默认隐藏菜单项的符号图像 | [macOS 27 发行说明](https://developer.apple.com/documentation/macos-release-notes/macos-27-release-notes) |
 | macOS 27.3 beta 2 把“控制其他应用”的授权拆细，按目标应用授予，并有与 Safari / WebKit 应用交互的已知问题 | [macOS 27.3 发行说明](https://developer.apple.com/documentation/macos-release-notes/macos-27_3-release-notes) |
 | GitHub 的 `releases/latest` 不包含预发布 | [REST API 描述](https://raw.githubusercontent.com/github/rest-api-description/main/descriptions/api.github.com/api.github.com.yaml) |
@@ -128,7 +129,16 @@ actual(p)   = 环境可读 ? (其中的 TZ ?? systemZone) : (台账里的显式 
 | S2c 时区名对照 | 同上三个系统 | **通过**。对 Europe/Kyiv / Europe/Kiev 与 Asia/Kolkata / Asia/Calcutta 两组名字：无论把哪个名字放进 `TZ`，每个浏览器报告的名字都和系统真的设在该时区时一样——Chrome 总是报告 `Europe/Kiev`、`Asia/Calcutta`，Firefox 与 Safari 总是报告 `Europe/Kyiv`、`Asia/Kolkata`。系统自己的列表（`systemsetup -listtimezones`，与 Foundation 的已知标识一致）两个 Kyiv 名字都有，而 Kolkata 只有 `Asia/Calcutta`；`systemsetup` 不接受 `Asia/Kolkata`，也不接受 `UTC`（接受 `GMT`） |
 | S12 IP 服务 | 同上三个系统 | **通过**。回显：`checkip.amazonaws.com`（纯文本）、`www.cloudflare.com/cdn-cgi/trace` 与 `1.1.1.1/cdn-cgi/trace`（`ip=` 行）、`whatismyip.akamai.com`、`api.ipify.org`（纯文本，`?format=json` 时是 `{"ip": …}`）、`ipv4.icanhazip.com` 都能解码。定位：`get.geojs.io`（`timezone`、整数 `asn`）、`ipinfo.io`（`timezone`、`org` 以 `AS<编号>` 开头）、`ipwho.is`（`timezone.id`、`connection.asn`）给出单一时区与 ASN；`free.freeipapi.com` 的 `timeZones` 是整个国家的时区列表，不能单独用来定时区；`reallyfreegeoip.org` 对脚本返回 403 的人机验证页；`ipapi.co` 返回 429。runner 没有 IPv6，IPv6 回显没有测到 |
 
-附带发现：一个带隔离属性、从未打开过的应用，经 NSWorkspace 启动时照样弹出 Gatekeeper 的首次打开对话框（即使 `promptsUserIfNeeded = false`），在用户回答之前完成回调不会到来。所以引擎不能无限期等待一次启动的回调。
+| 应用内自检 | 同上三个系统 | **通过**（真实的 App 经自己的命令行启动，`doctor --session --browsers`）。金丝雀：带时区启动后 libc、Foundation、WKWebView 都是目标时区，不带时是真实时区；环境可读回；优雅退出 0.1 s；会话变量被继承、显式值胜出、撤销后干净。浏览器：Chrome、Edge、Firefox 各起一个带独立 profile 的实例，Safari 在未运行时启动，四者的首个脚本、主线程、四类 Worker、跨源 iframe 和 `document.lastModified` 全部是目标时区；结果由 App 自己的回环服务器收取（`Sources/ZCCore/VerifyServer.swift`，POSIX socket，与 Linux 上的测试是同一份代码）；自检结束后没有留下浏览器进程和文件 |
+
+附带发现：
+
+- runner 的系统时区是 `UTC`（`/etc/localtime` 指向它），Foundation 把它叫作 `GMT`，JavaScript 引擎报告 `UTC`。所以判断“报告的名字是不是系统自己的时区”时，UTC 与 GMT 两组名字按同一个时区处理；它们都不能作为目标时区（目标只能是地名）。
+- macOS 27.0.1 上，Safari 在刚启动 2–3 秒时被要求退出，10 秒后仍未退出（一次）；改为等它完成启动再多等 1 秒后请求，之后的运行里都在 5 秒内退出。自检因此给实例一点时间，并把退出等待放宽到 20 秒，中途礼貌地再请求一次，仍然绝不强制。
+- macOS 26.7.2 上，LaunchServices 有一次对 Edge 的启动请求回答“失败”，而 Edge 随后照常出现（一次）。所以启动回调报告的失败不是最终结论：自检继续等页面，并按“参数里带着本次的 profile 目录”认领实例，这同时也是退出它之前的归属证明。
+- 命令行往收件箱写请求时先写临时文件再改名；App 一侧列目录与读文件之间文件可能已被改名，这种“消失的临时文件”不算异常。
+
+另一条附带发现：一个带隔离属性、从未打开过的应用，经 NSWorkspace 启动时照样弹出 Gatekeeper 的首次打开对话框（即使 `promptsUserIfNeeded = false`），在用户回答之前完成回调不会到来。所以引擎不能无限期等待一次启动的回调。
 
 由 S10 得出的规则：范围 C 下，原生应用和 Chrome、Firefox、Safari 在系统时区变化后不需要重启；Edge 与 Chrome 同属 Chromium，按同类处理（未单独测）；其余应用没有证据，仍提示重启。
 

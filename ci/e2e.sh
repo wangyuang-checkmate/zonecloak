@@ -28,6 +28,10 @@ zone_b="America/New_York"
 system_zone="$(readlink /etc/localtime | sed 's|.*/zoneinfo/||')"
 unreadable=""
 scenario=""
+# The app the helpers below ask about: the fixture, or a browser.
+subject="$fixture_id"
+# Which parts run: ci/plan.json may narrow them down ("e2e": ["fixture"] or ["browsers"]).
+parts="$(python3 -c 'import json; print(" ".join(json.load(open("ci/plan.json")).get("e2e", ["fixture", "browsers"])))')"
 
 # --- the app under test --------------------------------------------------------------------------
 
@@ -62,7 +66,7 @@ stop_tool() {
 }
 
 # fresh_tool auto|ask [unreadable]
-# A new state directory with short timings, the app started, zone A chosen, the fixture under a rule.
+# A new state directory with short timings, the app started, zone A chosen, the subject under a rule.
 fresh_tool() {
   stop_tool
   stop_fixture
@@ -79,10 +83,10 @@ PY
   ) || return 1
   unreadable="${2:-}"
   expect 0 zone "$zone_a" || return 1
-  expect 0 rule set "$fixture_id" follow "--$1" || return 1
+  expect 0 rule set "$subject" follow "--$1" || return 1
 }
 
-# app_field FIELD  One field of the fixture's row in the JSON status ("absent" without a row).
+# app_field FIELD  One field of the subject's row in the JSON status ("absent" without a row).
 app_field() {
   cli status --json | python3 -c '
 import json, sys
@@ -91,7 +95,7 @@ try:
 except ValueError:
     print("no-status"); sys.exit(0)
 row = next((a for a in status.get("apps", []) if a.get("bundleID") == sys.argv[1]), None)
-print("absent" if row is None else row.get(sys.argv[2]))' "$fixture_id" "$1"
+print("absent" if row is None else row.get(sys.argv[2]))' "$subject" "$1"
 }
 
 # wait_state STATE [SECONDS]
@@ -357,6 +361,225 @@ t_restore() {
   [ -z "$(tool_pid)" ] || { echo "restore started the app"; return 1; }
 }
 
+# --- real browsers (experiment S6) -----------------------------------------------------------------
+# Each browser with its everyday profile, as on a user's Mac: started by the tool with a link,
+# restarted after a change of zone, started from outside under an "auto" rule, and with a second
+# instance next to it. Zones are read from the verify page, which posts to the beacon server.
+
+browser_process() {
+  case "$1" in
+    chrome) echo "Google Chrome" ;;
+    edge) echo "Microsoft Edge" ;;
+    firefox) echo "firefox" ;;
+    safari) echo "Safari" ;;
+  esac
+}
+browser_pids() { pgrep -x "$(browser_process "$1")" | tr '\n' ' ' | sed 's/ *$//'; }
+
+# Keeps first-run pages and questions away from the everyday profiles of a machine that has
+# never run these browsers. Nothing of this exists on a user's Mac, and nothing here is done by the tool.
+prepare_profiles() {
+  mkdir -p "$HOME/Library/Application Support/Google/Chrome" "$HOME/Library/Application Support/Microsoft Edge"
+  touch "$HOME/Library/Application Support/Google/Chrome/First Run" "$HOME/Library/Application Support/Microsoft Edge/First Run"
+  defaults write com.microsoft.Edge HideFirstRunExperience -bool true
+  defaults write org.mozilla.firefox EnterprisePoliciesEnabled -bool true
+  defaults write org.mozilla.firefox OverrideFirstRunPage -string ""
+  defaults write org.mozilla.firefox OverridePostUpdatePage -string ""
+  defaults write org.mozilla.firefox DontCheckDefaultBrowser -bool true
+}
+
+# quit_browser BROWSER  A graceful quit from outside the tool (through the probe, as a user's
+# Quit would arrive), then a check that nothing is left.
+quit_browser() {
+  local out="$work/quit-$1.json" waited=0
+  rm -f "$out"
+  open -n -g "$app/Contents/Helpers/ZCProbe.app" --args terminate --bundle-id "$(browser_id "$1")" --timeout 15 --out "$out"
+  wait_for "$out" 25 || echo "no answer from the probe about quitting $1"
+  while [ -n "$(browser_pids "$1")" ] && [ "$waited" -lt 20 ]; do sleep 0.5; waited=$((waited + 1)); done
+  [ -z "$(browser_pids "$1")" ] || { echo "$1 is still running after a graceful quit: $(browser_pids "$1")"; return 1; }
+}
+
+kill_browser() {
+  local name; name="$(browser_process "$1")"
+  pkill -x "$name" 2>/dev/null
+  sleep 1
+  pkill -9 -x "$name" 2>/dev/null
+  return 0
+}
+
+# page_zones LABEL  What the page of that run reported, one line per result, oldest first.
+page_zones() {
+  python3 - "$data/beacon-log.jsonl" "$1" <<'PY'
+import json, sys
+try:
+    lines = open(sys.argv[1], encoding="utf-8").readlines()
+except OSError:
+    lines = []
+for line in lines:
+    try:
+        entry = json.loads(line)
+    except ValueError:
+        continue
+    if entry.get("kind") == "result" and entry.get("run") == sys.argv[2]:
+        result = entry.get("result") or {}
+        workers = result.get("workers") or {}
+        print("main=%s worker=%s native-offset=%s" % ((result.get("main") or {}).get("zone"),
+              (workers.get("dedicated") or {}).get("zone"), (result.get("native") or {}).get("lastModifiedOffsetMinutes")))
+PY
+}
+
+# wait_zone LABEL ZONE [SECONDS]  A result of that run shows ZONE on the main thread and in a worker.
+wait_zone() {
+  python3 - "$data/beacon-log.jsonl" "$1" "$2" "${3:-45}" <<'PY'
+import json, sys, time
+path, label, zone, limit = sys.argv[1], sys.argv[2], sys.argv[3], float(sys.argv[4])
+deadline = time.time() + limit
+seen = []
+while time.time() < deadline:
+    seen = []
+    try:
+        for line in open(path, encoding="utf-8"):
+            try:
+                entry = json.loads(line)
+            except ValueError:
+                continue
+            if entry.get("kind") == "result" and entry.get("run") == label:
+                result = entry.get("result") or {}
+                pair = ((result.get("main") or {}).get("zone"), ((result.get("workers") or {}).get("dedicated") or {}).get("zone"))
+                seen.append(pair)
+                if pair == (zone, zone):
+                    print("%s: %s" % (label, zone))
+                    sys.exit(0)
+    except OSError:
+        pass
+    time.sleep(0.5)
+print("%s: no result with %s within %d s; results so far: %s" % (label, zone, limit, seen))
+sys.exit(1)
+PY
+}
+
+# fact BROWSER NAME VALUE  Something measured about a browser that is not a pass or a fail.
+fact() {
+  json_line "$data/s6-facts-$id.jsonl" "browser=$1" "name=$2" "value=$3"
+  echo "fact: $1 $2 = $3"
+}
+
+shot() { screencapture -x "$ZC_RESULTS/shots/s6-$1-$id.png" 2>/dev/null || true; }
+
+# stays_browser BROWSER PID SECONDS
+stays_browser() {
+  local waited=0
+  while [ "$waited" -lt "$3" ]; do
+    [ "$(browser_pids "$1")" = "$2" ] || { echo "expected process $2 to stay; running now: $(browser_pids "$1")"; return 1; }
+    sleep 1; waited=$((waited + 1))
+  done
+  echo "process $2 stayed for $3 s"
+}
+
+browser_flow() {
+  local b="$1" bundle path label first repaired began second other
+  bundle="$(browser_id "$b")"
+  path="$(browser_path "$b")"
+  subject="$bundle"
+  kill_browser "$b"
+  fresh_tool ask || return 1
+
+  # 1. Started by the tool, with a link.
+  label="s6-$b-open"
+  expect 0 open "$bundle" "$(page_url "$label")" || return 1
+  wait_zone "$label" "$zone_a" 60 || { shot "$b-open"; return 1; }
+  wait_state active 10 || return 1
+  first="$(browser_pids "$b")"
+  shot "$b-open"
+
+  # 2. A change of zone restarts nothing; the restart the user then asks for brings the new zone.
+  expect 0 zone "$zone_b" || return 1
+  wait_state needsRelaunch 10 || return 1
+  [ "$(browser_pids "$b")" = "$first" ] || { echo "restarted by the change of zone alone"; return 1; }
+  expect 0 relaunch "$bundle" || return 1
+  wait_state active 30 || return 1
+  [ "$(browser_pids "$b")" != "$first" ] || { echo "the same process is still there"; return 1; }
+  # Whether the page comes back with the session is a fact about the browser and its settings.
+  if wait_zone "$label" "$zone_b" 20; then fact "$b" pageBackAfterRestart yes; else fact "$b" pageBackAfterRestart no; fi
+  # Whatever came back: a page handed to the restarted instance shows the new zone.
+  label="s6-$b-after"
+  expect 0 open "$bundle" "$(page_url "$label")" || return 1
+  wait_zone "$label" "$zone_b" 60 || { shot "$b-after"; return 1; }
+  shot "$b-after"
+
+  # 3. Quit by its user, then an ordinary start from outside with a link, under an "auto" rule.
+  quit_browser "$b" || return 1
+  wait_state notRunning 15 || return 1
+  expect 0 rule set "$bundle" follow --auto || return 1
+  label="s6-$b-cold"
+  began=$(date +%s)
+  open -g -a "$path" "$(page_url "$label")" || return 1
+  wait_state active 60 || { shot "$b-cold"; page_zones "$label"; return 1; }
+  fact "$b" repairSeconds "$(( $(date +%s) - began ))"
+  repaired="$(browser_pids "$b")"
+  if wait_zone "$label" "$zone_b" 20; then fact "$b" linkSurvivedRepair yes; else fact "$b" linkSurvivedRepair no; fi
+  page_zones "$label"
+  label="s6-$b-cold-after"
+  expect 0 open "$bundle" "$(page_url "$label")" || return 1
+  wait_zone "$label" "$zone_b" 60 || { shot "$b-cold"; return 1; }
+  shot "$b-cold"
+  stays_browser "$b" "$repaired" 12 || return 1
+
+  # 4. A second instance with a profile of its own is labelled and left alone when the first is restarted.
+  if [ "$b" != safari ]; then
+    mkdir -p "$work/second-$b"
+    label="s6-$b-second"
+    case "$b" in
+      firefox) open -n -g -a "$path" --args -profile "$work/second-$b" -no-remote "$(page_url "$label")" || return 1 ;;
+      *) open -n -g -a "$path" --args "--user-data-dir=$work/second-$b" --no-first-run --no-default-browser-check \
+           --use-mock-keychain "$(page_url "$label")" || return 1 ;;
+    esac
+    wait_result "$label" 60 || { echo "the second instance did not load its page"; shot "$b-second"; return 1; }
+    second=""
+    for other in $(browser_pids "$b"); do [ "$other" = "$repaired" ] || second="$other"; done
+    [ -n "$second" ] || { echo "no second process: $(browser_pids "$b")"; return 1; }
+    sleep 2
+    [ "$(app_field externalInstances)" = 1 ] || { echo "externalInstances: $(app_field externalInstances)"; return 1; }
+    expect 0 zone "$zone_a" || return 1
+    expect 0 relaunch "$bundle" || return 1
+    sleep 3
+    kill -0 "$second" 2>/dev/null || { echo "the second instance was quit"; return 1; }
+    ! kill -0 "$repaired" 2>/dev/null || { echo "the first instance was not replaced"; return 1; }
+    shot "$b-second"
+  fi
+  return 0
+}
+
+# One browser as a step, with a verdict for the experiment table.
+run_browser() {
+  local b="$1"
+  if [ ! -d "$(browser_path "$b")" ]; then
+    skip "e2e: browser $b ($id)" "not installed"
+    return 0
+  fi
+  if out_of_time; then
+    skip "e2e: browser $b ($id)" "out of time"
+    return 0
+  fi
+  scenario="browser $b"
+  if step "e2e: browser $b ($id)" browser_flow "$b"; then
+    verdict "S6-$b" PASS "tool launch, restart after a zone change, repair of a cold start and a second instance behave as designed" "data/s6-facts-$id.jsonl"
+  else
+    verdict "S6-$b" FAIL "see logs/$(slug "e2e: browser $b ($id)").txt" "data/s6-facts-$id.jsonl"
+    cp "$home/state.json" "$data/e2e-browser-$b-state-$id.json" 2>/dev/null
+    cli status >"$data/e2e-browser-$b-status-$id.txt" 2>&1
+    shot "$b-failed"
+  fi
+  {
+    echo "=== $scenario"
+    cat "$home"/logs/*.log 2>/dev/null
+  } >>"$ZC_RESULTS/logs/e2e-app-$id.txt"
+  kill_browser "$b"
+  rm -rf "$work/second-$b"
+  subject="$fixture_id"
+  return 0
+}
+
 # --- running them --------------------------------------------------------------------------------
 
 # shellcheck disable=SC2317,SC2329  # called from the EXIT trap
@@ -371,8 +594,18 @@ clean_up() {
 }
 trap clean_up EXIT
 
+# The job is cut off at its timeout and then publishes nothing, so the script stops starting
+# new scenarios before that.
+started_at=$(date +%s)
+budget="${ZC_BUDGET_SECONDS:-1260}"
+out_of_time() { [ $(( $(date +%s) - started_at )) -ge "$budget" ]; }
+
 # run NAME FUNCTION  One scenario as a step; the app's own log of it is kept either way.
 run() {
+  if out_of_time; then
+    skip "e2e: $1 ($id)" "out of time"
+    return 0
+  fi
   scenario="$1"
   step "e2e: $1 ($id)" "$2"
   local status=$?
@@ -388,14 +621,27 @@ run() {
 }
 
 step "e2e: fixture ($id)" make_fixture || exit 1
-run "tool launch" t_launch
-run "zone change" t_zone_change
-run "cold start, auto" t_cold_auto
-run "cold start, ask" t_cold_ask
-run "second instance" t_external
-run "target refuses to quit" t_refuses
-run "target comes back by itself" t_respawns
-run "tool dies mid-restart" t_tool_dies
-run "unreadable environments" t_unreadable
-run "restore" t_restore
+case " $parts " in *" fixture "*)
+  run "tool launch" t_launch
+  run "zone change" t_zone_change
+  run "cold start, auto" t_cold_auto
+  run "cold start, ask" t_cold_ask
+  run "second instance" t_external
+  run "target refuses to quit" t_refuses
+  run "target comes back by itself" t_respawns
+  run "tool dies mid-restart" t_tool_dies
+  run "unreadable environments" t_unreadable
+  run "restore" t_restore
+  ;;
+esac
+case " $parts " in *" browsers "*)
+  if start_beacon; then
+    prepare_browsers
+    prepare_profiles
+    for browser in chrome edge firefox safari; do run_browser "$browser"; done
+  else
+    step "e2e: beacon server ($id)" false
+  fi
+  ;;
+esac
 [ "$ZC_FAILED" -eq 0 ]
