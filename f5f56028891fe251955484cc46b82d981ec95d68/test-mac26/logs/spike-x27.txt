@@ -1,0 +1,46 @@
+no output for s4-workspace-launcher
+no output for s4-workspace-explicit-launcher
+[09:13:43] verdict: S4 = PASS (session variables are inherited, an explicit value wins, and unsetenv leaves nothing behind)
+no output for s1b-workspace-launcher
+[09:14:41] verdict: S1b = PASS (the web content process of a WKWebView uses the zone given at launch)
+no output for launch-s2-chrome-control
+launch failed: s2-chrome-control
+no result: s2-chrome-control
+no output for launch-s2-chrome-Asia-Tokyo
+launch failed: s2-chrome-Asia-Tokyo
+no result: s2-chrome-Asia-Tokyo
+no output for launch-s2-chrome-Europe-Kyiv
+launch failed: s2-chrome-Europe-Kyiv
+no result: s2-chrome-Europe-Kyiv
+no output for launch-s2-chrome-America-New-York
+launch failed: s2-chrome-America-New-York
+no result: s2-chrome-America-New-York
+no output for launch-s2-edge-control
+launch failed: s2-edge-control
+no result: s2-edge-control
+no output for launch-s2-edge-Asia-Tokyo
+launch failed: s2-edge-Asia-Tokyo
+no result: s2-edge-Asia-Tokyo
+no output for launch-s2-edge-Europe-Kyiv
+launch failed: s2-edge-Europe-Kyiv
+no result: s2-edge-Europe-Kyiv
+no output for launch-s2-edge-America-New-York
+launch failed: s2-edge-America-New-York
+no result: s2-edge-America-New-York
+no output for launch-s2-firefox-control
+launch failed: s2-firefox-control
+no result: s2-firefox-control
+no output for launch-s2-firefox-Asia-Tokyo
+launch failed: s2-firefox-Asia-Tokyo
+no result: s2-firefox-Asia-Tokyo
+no output for launch-s2-firefox-Europe-Kyiv
+launch failed: s2-firefox-Europe-Kyiv
+no result: s2-firefox-Europe-Kyiv
+no output for launch-s2-firefox-America-New-York
+launch failed: s2-firefox-America-New-York
+no result: s2-firefox-America-New-York
+[09:37:23] verdict: S2-chrome = INCONCLUSIVE (the verify page never reported back)
+[09:37:24] verdict: S2-edge = INCONCLUSIVE (the verify page never reported back)
+[09:37:24] verdict: S2-firefox = INCONCLUSIVE (the verify page never reported back)
+[09:37:24] verdict: S2-safari = PASS (every channel follows the zone given at launch (three zones))
+[09:37:33] verdict: S5 = PASS (graceful quits are accepted and complete; a refusing target is reported, not forced)

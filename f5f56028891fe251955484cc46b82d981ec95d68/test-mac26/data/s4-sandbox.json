@@ -1,0 +1,29 @@
+{
+  "arguments" : [
+    "report",
+    "--no-web",
+    "--out",
+    "\/Users\/runner\/work\/_temp\/zc-results\/data\/s4-sandbox.json"
+  ],
+  "bundleIdentifier" : "app.zonecloak.ZCProbeSandboxed",
+  "environment" : {
+    "__XPC_TZ" : "Asia\/Tokyo",
+    "TZ" : "Asia\/Tokyo",
+    "TZFILE" : null
+  },
+  "environmentCount" : 124,
+  "foundation" : {
+    "autoupdatingZone" : "Asia\/Tokyo",
+    "offsetSeconds" : 32400,
+    "zone" : "Asia\/Tokyo"
+  },
+  "libc" : {
+    "abbreviation" : "JST",
+    "gmtoffSeconds" : 32400
+  },
+  "os" : "Version 26.7.2 (Build 25G332)",
+  "parentPid" : 1,
+  "pid" : 10940,
+  "sandboxed" : true,
+  "startTime" : 1795857219.672888
+}

@@ -1,0 +1,33 @@
+{
+  "arguments" : [
+    "report",
+    "--out",
+    "\/Users\/runner\/work\/_temp\/zc-results\/data\/s4-after.json"
+  ],
+  "bundleIdentifier" : "app.zonecloak.ZCProbe",
+  "environment" : {
+    "__XPC_TZ" : null,
+    "TZ" : null,
+    "TZFILE" : null
+  },
+  "environmentCount" : 120,
+  "foundation" : {
+    "autoupdatingZone" : "GMT",
+    "offsetSeconds" : 0,
+    "zone" : "GMT"
+  },
+  "libc" : {
+    "abbreviation" : "UTC",
+    "gmtoffSeconds" : 0
+  },
+  "os" : "Version 26.7.2 (Build 25G332)",
+  "parentPid" : 1,
+  "pid" : 10961,
+  "sandboxed" : false,
+  "startTime" : 1795857221.6242869,
+  "webkit" : {
+    "date" : "Sat Nov 28 2026 09:13:43 GMT+0000 (Coordinated Universal Time)",
+    "offsetMinutes" : 0,
+    "zone" : "UTC"
+  }
+}

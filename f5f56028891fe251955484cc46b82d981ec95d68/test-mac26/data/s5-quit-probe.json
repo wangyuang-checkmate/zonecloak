@@ -1,0 +1,72 @@
+{
+  "allExited" : true,
+  "bundleIdentifier" : "app.zonecloak.ZCProbe",
+  "instances" : [
+    {
+      "accepted" : true,
+      "exitedAfterSeconds" : 0.11801600456237793,
+      "pid" : 12796
+    },
+    {
+      "accepted" : true,
+      "exitedAfterSeconds" : 0.11801600456237793,
+      "pid" : 15624
+    },
+    {
+      "accepted" : true,
+      "exitedAfterSeconds" : 0.11801600456237793,
+      "pid" : 18477
+    },
+    {
+      "accepted" : true,
+      "exitedAfterSeconds" : 0.11801600456237793,
+      "pid" : 21424
+    },
+    {
+      "accepted" : true,
+      "exitedAfterSeconds" : 0.11801600456237793,
+      "pid" : 24458
+    },
+    {
+      "accepted" : true,
+      "exitedAfterSeconds" : 0.11801600456237793,
+      "pid" : 27529
+    },
+    {
+      "accepted" : true,
+      "exitedAfterSeconds" : 0.11801600456237793,
+      "pid" : 30522
+    },
+    {
+      "accepted" : true,
+      "exitedAfterSeconds" : 0.11801600456237793,
+      "pid" : 33597
+    },
+    {
+      "accepted" : true,
+      "exitedAfterSeconds" : 0.11801600456237793,
+      "pid" : 36609
+    },
+    {
+      "accepted" : true,
+      "exitedAfterSeconds" : 0.11801600456237793,
+      "pid" : 39735
+    },
+    {
+      "accepted" : true,
+      "exitedAfterSeconds" : 0.11801600456237793,
+      "pid" : 42775
+    },
+    {
+      "accepted" : true,
+      "exitedAfterSeconds" : 0.11801600456237793,
+      "pid" : 45901
+    },
+    {
+      "accepted" : true,
+      "exitedAfterSeconds" : 0.11801600456237793,
+      "pid" : 49854
+    }
+  ],
+  "timeoutSeconds" : 10
+}
