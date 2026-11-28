@@ -41,6 +41,7 @@ enum CommandLineTool {
         let result = CLIClient.run(CLIClient.Environment(
             arguments: arguments, store: store, version: version, language: chosen,
             resolveApp: { text in text.hasSuffix(".app") ? Bundle(path: text)?.bundleIdentifier : nil },
+            places: ZoneCatalog(names: TimeZone.knownTimeZoneIdentifiers),
             startApp: { startApp(environment) },
             restoreOffline: { store in
                 Service.restoreOffline(store: store, host: host, language: chosen, now: Date().timeIntervalSince1970)

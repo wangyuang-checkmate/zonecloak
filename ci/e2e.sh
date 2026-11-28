@@ -238,6 +238,11 @@ t_cold_ask() {
   local pid; pid="$(fixture_pids)"
   wait_state needsRelaunch 10 || return 1
   stays "$pid" 8 || return 1
+  # The menu with a row that offers a restart, for a look at it.
+  cli debug show-menu --hold 4 >/dev/null 2>&1 &
+  sleep 2
+  screencapture -x "$ZC_RESULTS/shots/menu-row-$id.png" 2>/dev/null || true
+  wait
   # Not handed an address while it runs in the wrong zone, unless a restart is asked for.
   expect 4 open "$fixture_id" || return 1
   expect 0 relaunch "$fixture_id" || return 1
