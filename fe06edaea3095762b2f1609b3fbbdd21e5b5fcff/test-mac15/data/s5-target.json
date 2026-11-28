@@ -1,0 +1,31 @@
+{
+  "arguments" : [
+    "stay",
+    "--seconds",
+    "40",
+    "--out",
+    "\/Users\/runner\/work\/_temp\/zc-results\/data\/s5-target.json"
+  ],
+  "bundleIdentifier" : "app.zonecloak.ZCProbe",
+  "environment" : {
+    "__XPC_TZ" : null,
+    "TZ" : null,
+    "TZFILE" : null
+  },
+  "environmentCount" : 120,
+  "foundation" : {
+    "autoupdatingZone" : "GMT",
+    "offsetSeconds" : 0,
+    "zone" : "GMT"
+  },
+  "libc" : {
+    "abbreviation" : "UTC",
+    "gmtoffSeconds" : 0
+  },
+  "os" : "Version 15.8.2 (Build 24H232)",
+  "parentPid" : 1,
+  "pid" : 3835,
+  "sandboxed" : false,
+  "startTime" : 1795859220.7595739,
+  "staying" : true
+}

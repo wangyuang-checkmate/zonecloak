@@ -1,0 +1,33 @@
+{
+  "arguments" : [
+    "report",
+    "--out",
+    "\/Users\/runner\/work\/_temp\/zc-results\/data\/s10-new-plain.json"
+  ],
+  "bundleIdentifier" : "app.zonecloak.ZCProbe",
+  "environment" : {
+    "__XPC_TZ" : null,
+    "TZ" : null,
+    "TZFILE" : null
+  },
+  "environmentCount" : 120,
+  "foundation" : {
+    "autoupdatingZone" : "Asia\/Tokyo",
+    "offsetSeconds" : 32400,
+    "zone" : "Asia\/Tokyo"
+  },
+  "libc" : {
+    "abbreviation" : "JST",
+    "gmtoffSeconds" : 32400
+  },
+  "os" : "Version 15.8.2 (Build 24H232)",
+  "parentPid" : 1,
+  "pid" : 4301,
+  "sandboxed" : false,
+  "startTime" : 1795859242.3673241,
+  "webkit" : {
+    "date" : "Sat Nov 28 2026 18:47:24 GMT+0900 (Japan Standard Time)",
+    "offsetMinutes" : -540,
+    "zone" : "Asia\/Tokyo"
+  }
+}

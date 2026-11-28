@@ -1,0 +1,12 @@
+{
+  "allExited" : true,
+  "bundleIdentifier" : "com.microsoft.edgemac",
+  "instances" : [
+    {
+      "accepted" : true,
+      "exitedAfterSeconds" : 0.70110690593719482,
+      "pid" : 2117
+    }
+  ],
+  "timeoutSeconds" : 15
+}

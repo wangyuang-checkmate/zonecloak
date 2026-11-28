@@ -1,0 +1,28 @@
+{
+  "__XPC_TZ" : null,
+  "active" : false,
+  "argv" : [
+    "\/Applications\/Google Chrome.app\/Contents\/MacOS\/Google Chrome",
+    "--user-data-dir=\/Users\/runner\/work\/_temp\/zc-results\/profiles\/s2-chrome-control",
+    "--no-first-run",
+    "--no-default-browser-check",
+    "--use-mock-keychain",
+    "--disable-search-engine-choice-screen"
+  ],
+  "bundleIdentifier" : "com.google.Chrome",
+  "environment" : "readable",
+  "hasTZFILE" : false,
+  "hidden" : false,
+  "newInstanceRequested" : true,
+  "ok" : true,
+  "parentPid" : 1,
+  "pid" : 1804,
+  "pidsBefore" : [
+
+  ],
+  "requestedAt" : 1795859121.275949,
+  "returnedAfterSeconds" : 0.90766501426696777,
+  "startTime" : 1795859121.4590261,
+  "TZ" : null,
+  "wasAlreadyRunning" : false
+}

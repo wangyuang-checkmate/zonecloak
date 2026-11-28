@@ -1,0 +1,23 @@
+{
+  "__XPC_TZ" : "America\/New_York",
+  "active" : false,
+  "argv" : [
+    "\/System\/Volumes\/Preboot\/Cryptexes\/App\/System\/Applications\/Safari.app\/Contents\/MacOS\/Safari"
+  ],
+  "bundleIdentifier" : "com.apple.Safari",
+  "environment" : "readable",
+  "hasTZFILE" : false,
+  "hidden" : false,
+  "newInstanceRequested" : true,
+  "ok" : true,
+  "parentPid" : 1,
+  "pid" : 3610,
+  "pidsBefore" : [
+
+  ],
+  "requestedAt" : 1795859212.2782831,
+  "returnedAfterSeconds" : 0.51947402954101562,
+  "startTime" : 1795859212.28457,
+  "TZ" : "America\/New_York",
+  "wasAlreadyRunning" : false
+}

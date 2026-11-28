@@ -1,0 +1,28 @@
+{
+  "__XPC_TZ" : "America\/New_York",
+  "active" : false,
+  "argv" : [
+    "\/Applications\/Google Chrome.app\/Contents\/MacOS\/Google Chrome",
+    "--user-data-dir=\/Users\/runner\/work\/_temp\/zc-results\/profiles\/s2-chrome-America-New-York",
+    "--no-first-run",
+    "--no-default-browser-check",
+    "--use-mock-keychain",
+    "--disable-search-engine-choice-screen"
+  ],
+  "bundleIdentifier" : "com.google.Chrome",
+  "environment" : "readable",
+  "hasTZFILE" : false,
+  "hidden" : false,
+  "newInstanceRequested" : true,
+  "ok" : true,
+  "parentPid" : 1,
+  "pid" : 2069,
+  "pidsBefore" : [
+
+  ],
+  "requestedAt" : 1795859136.413892,
+  "returnedAfterSeconds" : 0.13119006156921387,
+  "startTime" : 1795859136.420805,
+  "TZ" : "America\/New_York",
+  "wasAlreadyRunning" : false
+}

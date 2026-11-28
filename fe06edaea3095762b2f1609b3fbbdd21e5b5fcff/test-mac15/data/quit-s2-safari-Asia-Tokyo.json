@@ -1,0 +1,12 @@
+{
+  "allExited" : true,
+  "bundleIdentifier" : "com.apple.Safari",
+  "instances" : [
+    {
+      "accepted" : true,
+      "exitedAfterSeconds" : 0.20179402828216553,
+      "pid" : 3369
+    }
+  ],
+  "timeoutSeconds" : 15
+}
