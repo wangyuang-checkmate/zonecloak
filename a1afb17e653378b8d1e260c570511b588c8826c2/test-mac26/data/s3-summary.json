@@ -1,0 +1,20 @@
+{
+ "s3-dock": {
+  "TZ": null,
+  "argc": 1,
+  "environment": "readable",
+  "parentPid": 1
+ },
+ "s3-finder": {
+  "TZ": null,
+  "argc": 1,
+  "environment": "readable",
+  "parentPid": 1
+ },
+ "s3-probe": {
+  "TZ": "Asia/Tokyo",
+  "argc": 6,
+  "environment": "readable",
+  "parentPid": 1
+ }
+}

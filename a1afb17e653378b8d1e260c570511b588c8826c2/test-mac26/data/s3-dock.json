@@ -1,0 +1,12 @@
+{
+  "__XPC_TZ" : null,
+  "argv" : [
+    "\/System\/Library\/CoreServices\/Dock.app\/Contents\/MacOS\/Dock"
+  ],
+  "environment" : "readable",
+  "hasTZFILE" : false,
+  "parentPid" : 1,
+  "pid" : 332,
+  "startTime" : 1795856680.5263591,
+  "TZ" : null
+}

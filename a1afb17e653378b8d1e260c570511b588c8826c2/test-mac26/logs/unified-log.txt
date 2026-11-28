@@ -1,0 +1,1 @@
+[09:07:55] show --last 25m --style compact --predicate process == "zonecloak" OR process == "zcprobe" OR subsystem == "app.zonecloak"
