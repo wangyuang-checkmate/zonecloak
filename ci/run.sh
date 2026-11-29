@@ -47,11 +47,13 @@ if publish == "release":
     builders = builders[:1]  # a release is built once, by the first builder listed
     # A release is made from a run of the whole matrix. A plan that an experiment left narrowed
     # must not pass for one.
+    release_systems = ["mac15", "mac26", "mac27"]   # edit here when a hosted image comes or goes
     narrowed = []
     if "e2e" in plan:
         narrowed.append('"e2e" restricts the end-to-end run')
-    if len(plan["systems"]) < 3:
-        narrowed.append("fewer than three systems")
+    missing = [name for name in release_systems if name not in [system.get("id") for system in plan["systems"]]]
+    if missing:
+        narrowed.append("no system " + ", ".join(missing))
     if any(system.get("selftest_fail") for system in plan["systems"]):
         narrowed.append("a system that fails on purpose")
     if narrowed:
@@ -223,10 +225,19 @@ install_command_is_current() {
 # at the old commit while its assets come from this one.
 # shellcheck disable=SC2329  # run by name, through step
 tag_is_free() {
-  if gh api "repos/${GITHUB_REPOSITORY:?}/git/ref/tags/v$1" >/dev/null 2>&1; then
+  local answer
+  if answer="$(gh api "repos/${GITHUB_REPOSITORY:?}/git/ref/tags/v$1" 2>&1)"; then
     echo "the tag v$1 exists already, without a release: delete the tag, then run again"
     return 1
   fi
+  # Only "there is no such tag" lets the release go on. Any other answer (no network, no
+  # permission) is not knowing, and not knowing is not a yes.
+  case "$answer" in
+    *"HTTP 404"*) return 0 ;;
+  esac
+  echo "cannot tell whether the tag v$1 exists:"
+  echo "$answer"
+  return 1
 }
 
 cmd_release() {

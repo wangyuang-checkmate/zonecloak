@@ -9,6 +9,7 @@
 # shellcheck source=ci/lib.sh
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
 cd "$ZC_ROOT" || exit 1
+only_on_a_throwaway_machine
 
 app="${ZC_APP:?ZC_APP is not set}"
 id="${ZC_BUILD_ID:-local}"
@@ -89,6 +90,22 @@ PY
   unreadable="${2:-}"
   expect 0 zone "$zone_a" || return 1
   expect 0 rule set "$subject" follow "--$1" || return 1
+}
+
+# starts_expected NAME  How often the app is started in a scenario: once, except where the
+# scenario itself kills it or quits it and has it started again.
+starts_expected() {
+  case "$1" in
+    "tool dies mid-restart") echo 2 ;;
+    *) echo 1 ;;
+  esac
+}
+
+# app_starts COUNT  The app's own log of this scenario's state directory has that many starts.
+app_starts() {
+  local found
+  found="$(cat "$home"/logs/*.log 2>/dev/null | grep -c 'started.*, version ')"
+  [ "$found" = "$1" ] || { echo "the app was started $found time(s), expected $1:"; cat "$home"/logs/*.log 2>/dev/null | grep 'started'; return 1; }
 }
 
 # app_field FIELD  One field of the subject's row in the JSON status ("absent" without a row).
@@ -497,7 +514,7 @@ browser_flow() {
   fresh_tool ask || return 1
 
   # 1. Started by the tool, with a link.
-  label="s6-$b-open"
+  label="s6-$id-$b-open"
   expect 0 open "$bundle" "$(page_url "$label")" || return 1
   wait_zone "$label" "$zone_a" 60 || { shot "$b-open"; return 1; }
   wait_state active 10 || return 1
@@ -514,7 +531,7 @@ browser_flow() {
   # Whether the page comes back with the session is a fact about the browser and its settings.
   if wait_zone "$label" "$zone_b" 20; then fact "$b" pageBackAfterRestart yes; else fact "$b" pageBackAfterRestart no; fi
   # Whatever came back: a page handed to the restarted instance shows the new zone.
-  label="s6-$b-after"
+  label="s6-$id-$b-after"
   expect 0 open "$bundle" "$(page_url "$label")" || return 1
   wait_zone "$label" "$zone_b" 60 || { shot "$b-after"; return 1; }
   shot "$b-after"
@@ -523,7 +540,7 @@ browser_flow() {
   quit_browser "$b" || return 1
   wait_state notRunning 15 || return 1
   expect 0 rule set "$bundle" follow --auto || return 1
-  label="s6-$b-cold"
+  label="s6-$id-$b-cold"
   began=$(date +%s)
   open -g -a "$path" "$(page_url "$label")" || return 1
   wait_state active 60 || { shot "$b-cold"; page_zones "$label"; return 1; }
@@ -531,7 +548,7 @@ browser_flow() {
   repaired="$(browser_pids "$b")"
   if wait_zone "$label" "$zone_b" 20; then fact "$b" linkSurvivedRepair yes; else fact "$b" linkSurvivedRepair no; fi
   page_zones "$label"
-  label="s6-$b-cold-after"
+  label="s6-$id-$b-cold-after"
   expect 0 open "$bundle" "$(page_url "$label")" || return 1
   wait_zone "$label" "$zone_b" 60 || { shot "$b-cold"; return 1; }
   shot "$b-cold"
@@ -540,7 +557,7 @@ browser_flow() {
   # 4. A second instance with a profile of its own is labelled and left alone when the first is restarted.
   if [ "$b" != safari ]; then
     mkdir -p "$work/second-$b"
-    label="s6-$b-second"
+    label="s6-$id-$b-second"
     case "$b" in
       firefox) open -n -g -a "$path" --args -profile "$work/second-$b" -no-remote "$(page_url "$label")" || return 1 ;;
       *) open -n -g -a "$path" --args "--user-data-dir=$work/second-$b" --no-first-run --no-default-browser-check \
@@ -588,6 +605,7 @@ run_browser() {
     echo "=== $scenario"
     cat "$home"/logs/*.log 2>/dev/null
   } >>"$ZC_RESULTS/logs/e2e-app-$id.txt"
+  step "e2e: the app was started 1 time(s) in browser $b ($id)" app_starts 1
   kill_browser "$b"
   rm -rf "$work/second-$b"
   subject="$fixture_id"
@@ -643,6 +661,10 @@ run() {
     cat "$home"/logs/*.log 2>/dev/null
   } >>"$ZC_RESULTS/logs/e2e-app-$id.txt"
   [ "$status" -eq 0 ] || diagnose "$scenario"
+  # Every scenario begins with an empty state directory and one start of the app. A second start
+  # means the app went away in between (it crashed, or was killed) and a later command started
+  # it again, which the scenario itself would not notice.
+  step "e2e: the app was started $(starts_expected "$1") time(s) in $1 ($id)" app_starts "$(starts_expected "$1")"
   return 0
 }
 
@@ -712,8 +734,6 @@ case " $parts " in *" fixture "*)
   ;;
 esac
 case " $parts " in *" browsers "*)
-  # The waits below are met by lines of the beacon's log: an earlier run's lines must not be in it.
-  rm -f "$data/beacon-log.jsonl"
   if start_beacon; then
     prepare_browsers
     prepare_profiles

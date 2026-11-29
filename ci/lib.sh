@@ -139,16 +139,31 @@ doctor_verified() {
   done
 }
 
-# no_crash_reports  Fails when the app, its probe or the test fixture left a crash report.
+# no_crash_reports  Fails when the app, its probe or the test fixture left a crash report (other
+# kinds of diagnostic report, about energy or disk use for instance, are not crashes).
 no_crash_reports() {
   local found
-  found="$(find "$HOME/Library/Logs/DiagnosticReports" -maxdepth 1 \( -iname 'zonecloak*' -o -iname 'zcprobe*' -o -iname 'zcfixture*' \) 2>/dev/null)"
+  found="$(find "$HOME/Library/Logs/DiagnosticReports" -maxdepth 1 \( -iname 'zonecloak*' -o -iname 'zcprobe*' -o -iname 'zcfixture*' \) \
+    \( -name '*.ips' -o -name '*.crash' \) 2>/dev/null)"
   [ -z "$found" ] && return 0
   echo "crash reports:"
   echo "$found"
   find "$HOME/Library/Logs/DiagnosticReports" -maxdepth 1 \( -iname 'zonecloak*' -o -iname 'zcprobe*' -o -iname 'zcfixture*' \) \
-    -exec cp {} "$ZC_RESULTS/logs/" \; 2>/dev/null
+    \( -name '*.ips' -o -name '*.crash' \) -exec cp {} "$ZC_RESULTS/logs/" \; 2>/dev/null
   return 1
+}
+
+# only_on_a_throwaway_machine  The scripts that drive real apps are written for hosted machines
+# that are thrown away after the job: they quit and kill browsers, write into browser profiles,
+# and remove an installed ZoneCloak with its settings. On anybody's own Mac that is damage, so
+# they stop unless this is a CI job or somebody says in so many words that the machine is theirs
+# to wreck.
+only_on_a_throwaway_machine() {
+  [ "${GITHUB_ACTIONS:-}" = true ] && return 0
+  [ "${ZC_ALLOW_LOCAL_RUN:-}" = 1 ] && return 0
+  echo "$(basename "$0") quits browsers, changes their profiles and may remove an installed ZoneCloak with its settings." >&2
+  echo "It is meant for throw-away CI machines. To run it here all the same, set ZC_ALLOW_LOCAL_RUN=1." >&2
+  exit 2
 }
 
 # not_run REASON  A step that stands for something that did not happen. In a run that gates a

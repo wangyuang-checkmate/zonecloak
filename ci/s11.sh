@@ -10,6 +10,7 @@
 # shellcheck source=ci/lib.sh
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
 cd "$ZC_ROOT" || exit 1
+only_on_a_throwaway_machine
 
 dist="${ZC_DIST:?ZC_DIST is not set}"
 id="${ZC_BUILD_ID:-local}"
@@ -100,6 +101,19 @@ login_items() {
   # shellcheck disable=SC2024  # the file is meant to be written by the unprivileged shell
   sudo -n sfltool dumpbtm 2>/dev/null | grep -i -B2 -A8 "zonecloak" >"$data/s11-btm-$1-$id.txt" 2>&1 || true
   echo "$(grep -c -i "zonecloak" "$data/s11-btm-$1-$id.txt" 2>/dev/null || echo 0) lines about ZoneCloak in the background-items database ($1)"
+}
+
+# login_item_is_off NAME  After an uninstall that had the app to take its login item back: the
+# record the system keeps may stay, but it must not say that the item is still switched on.
+# (Measured: "[enabled, ...]" while registered, "[disabled, ...]" once taken back.) Where the
+# database cannot be read there is nothing to judge.
+login_item_is_off() {
+  login_items "$1"
+  if grep -q 'Disposition: \[enabled' "$data/s11-btm-$1-$id.txt"; then
+    echo "the login item is still switched on:"
+    cat "$data/s11-btm-$1-$id.txt"
+    return 1
+  fi
 }
 
 install() { ZC_INSTALL_ZIP="$zip" "$shell" "$dist/install.sh"; }
@@ -238,7 +252,7 @@ t_uninstall_running() {
   diagnose "before uninstalling the running app"
   uninstall_piped || { echo "uninstall: exit $?"; return 1; }
   sleep 2
-  login_items after-uninstall
+  login_item_is_off after-uninstall || return 1
   nothing_left running
 }
 
@@ -247,8 +261,12 @@ t_uninstall_stopped() {
   "$zc" autostart on || return 1
   quit_app || return 1
   diagnose "before uninstalling the stopped app"
+  # With the app not running, the command line undoes the changes in its own process. The login
+  # item was registered by the app: this is where it shows whether that process can take it back.
+  login_items stopped-before
   uninstall || { echo "uninstall: exit $?"; return 1; }
   sleep 2
+  login_item_is_off stopped || return 1
   nothing_left stopped
 }
 
@@ -280,7 +298,6 @@ clean_up() {
   pkill -f "ZoneCloak.app/Contents/" 2>/dev/null
   rm -rf "$installed" "$work"
 }
-trap clean_up EXIT
 
 if [ -z "$zip" ] || [ ! -f "$dist/install.sh" ] || [ ! -f "$dist/uninstall.sh" ]; then
   # Not a failure of this job: a release without them is refused where the assets are collected.
@@ -288,6 +305,8 @@ if [ -z "$zip" ] || [ ! -f "$dist/install.sh" ] || [ ! -f "$dist/uninstall.sh" ]
   verdict S11 INCONCLUSIVE "the build carries no installer"
   exit 0
 fi
+# Only from here on is there anything of this script's to take away again.
+trap clean_up EXIT
 mkdir -p "$work"
 step "s11: the shell and its locale ($id)" probe_shell
 step "s11: clear what earlier steps left ($id)" scrub || failed=1
