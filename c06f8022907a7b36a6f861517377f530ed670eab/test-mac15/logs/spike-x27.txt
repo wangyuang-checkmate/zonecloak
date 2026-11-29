@@ -1,1 +1,0 @@
-[10:20:44] verdict: S2b = PASS (an Electron app follows the zone given at launch in its main process and in a renderer)
