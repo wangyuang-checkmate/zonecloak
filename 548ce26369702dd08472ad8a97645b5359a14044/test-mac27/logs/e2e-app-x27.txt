@@ -1,0 +1,39 @@
+=== tool launch (exit 0)
+2026-11-29T00:32:32Z started for a command, version 0.1.0-dev, process 32512, waited 0.0 s for the state directory
+=== zone change (exit 0)
+2026-11-29T00:32:45Z started for a command, version 0.1.0-dev, process 32997, waited 0.0 s for the state directory
+2026-11-29T00:32:53Z asking test.zcfixture.Target to quit
+=== cold start, auto (exit 0)
+2026-11-29T00:32:56Z started for a command, version 0.1.0-dev, process 33377, waited 0.0 s for the state directory
+2026-11-29T00:32:56Z test.zcfixture.Target is still starting; it is asked to quit once it is up
+2026-11-29T00:32:58Z asking test.zcfixture.Target to quit (it has finished starting)
+=== cold start, ask (exit 0)
+2026-11-29T00:33:14Z started for a command, version 0.1.0-dev, process 34160, waited 0.0 s for the state directory
+2026-11-29T00:33:27Z asking test.zcfixture.Target to quit
+=== second instance (exit 0)
+2026-11-29T00:33:31Z started for a command, version 0.1.0-dev, process 34654, waited 0.0 s for the state directory
+2026-11-29T00:33:34Z asking test.zcfixture.Target to quit
+=== target refuses to quit (exit 0)
+2026-11-29T00:33:37Z started for a command, version 0.1.0-dev, process 35128, waited 0.0 s for the state directory
+2026-11-29T00:33:37Z test.zcfixture.Target is still starting; it is asked to quit once it is up
+2026-11-29T00:33:39Z asking test.zcfixture.Target to quit (it has finished starting)
+2026-11-29T00:33:40Z asking test.zcfixture.Target to quit
+2026-11-29T00:33:48Z asking test.zcfixture.Target to quit
+2026-11-29T00:33:50Z asking test.zcfixture.Target to quit
+2026-11-29T00:33:51Z asking test.zcfixture.Target to quit
+=== target comes back by itself (exit 0)
+2026-11-29T00:33:57Z started for a command, version 0.1.0-dev, process 35949, waited 0.0 s for the state directory
+2026-11-29T00:33:58Z test.zcfixture.Target is still starting; it is asked to quit once it is up
+2026-11-29T00:34:00Z asking test.zcfixture.Target to quit (it has finished starting)
+2026-11-29T00:34:02Z asking test.zcfixture.Target to quit
+=== tool dies mid-restart (exit 0)
+2026-11-29T00:34:26Z started for a command, version 0.1.0-dev, process 36855, waited 0.0 s for the state directory
+2026-11-29T00:34:26Z test.zcfixture.Target is still starting; it is asked to quit once it is up
+2026-11-29T00:34:28Z asking test.zcfixture.Target to quit (it has finished starting)
+2026-11-29T00:34:32Z started for a command, version 0.1.0-dev, process 37237, waited 0.0 s for the state directory
+=== unreadable environments (exit 0)
+2026-11-29T00:34:32Z started for a command, version 0.1.0-dev, process 37276, waited 0.0 s for the state directory
+2026-11-29T00:34:47Z test.zcfixture.Target is still starting; it is asked to quit once it is up
+2026-11-29T00:34:49Z asking test.zcfixture.Target to quit (it has finished starting)
+=== restore (exit 0)
+2026-11-29T00:35:05Z started for a command, version 0.1.0-dev, process 38607, waited 0.0 s for the state directory
