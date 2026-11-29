@@ -1,5 +1,5 @@
 {
- "commit": "357e761c596b2b8f851a91676881a9a0578989ee",
+ "commit": "e462a4fa33059592a2ae1f0794a411e6f1349b2e",
  "experiments": {},
  "host": {
   "machine": "x86_64",
@@ -8,19 +8,19 @@
   "system": "Linux"
  },
  "job": "linux",
- "mode": "spike",
+ "mode": "full",
  "status": "pass",
  "steps": [
   {
    "log": "logs/swift-build.txt",
    "name": "swift build",
-   "seconds": 27,
+   "seconds": 22,
    "status": "pass"
   },
   {
    "log": "logs/swift-test.txt",
    "name": "swift test",
-   "seconds": 4,
+   "seconds": 18,
    "status": "pass"
   },
   {
@@ -32,13 +32,19 @@
   {
    "log": "logs/beacon-tests.txt",
    "name": "beacon tests",
-   "seconds": 2,
+   "seconds": 1,
+   "status": "pass"
+  },
+  {
+   "log": "logs/installer-tests.txt",
+   "name": "installer tests",
+   "seconds": 14,
    "status": "pass"
   },
   {
    "log": "logs/shellcheck.txt",
    "name": "shellcheck",
-   "seconds": 1,
+   "seconds": 2,
    "status": "pass"
   },
   {
