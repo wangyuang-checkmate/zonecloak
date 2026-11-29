@@ -16,6 +16,7 @@ import os
 import secrets
 import signal
 import socket
+import socketserver
 import struct
 import sys
 import threading
@@ -235,6 +236,18 @@ def stun_loop(sock, log, stop):
             pass
 
 
+class LoopbackServer(ThreadingHTTPServer):
+    """A ThreadingHTTPServer that does not ask for the name of its own address. The standard
+    class looks up the fully qualified name of the address it binds to, a reverse DNS query
+    that took more than twenty seconds on a hosted Mac whose resolver was slow, twice in a row.
+    Nothing here uses that name."""
+
+    def server_bind(self):
+        socketserver.TCPServer.server_bind(self)
+        self.server_name = self.server_address[0]
+        self.server_port = self.server_address[1]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--state-file", required=True, help="where to write port numbers and the token")
@@ -249,8 +262,8 @@ def main():
     log = Log(args.log)
     shared = Shared(secrets.token_hex(16), log, page)
 
-    main_server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(shared, "main"))
-    alt_server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(shared, "alt"))
+    main_server = LoopbackServer(("127.0.0.1", 0), make_handler(shared, "main"))
+    alt_server = LoopbackServer(("127.0.0.1", 0), make_handler(shared, "alt"))
     shared.port = main_server.server_address[1]
     shared.alt_port = alt_server.server_address[1]
 
