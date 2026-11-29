@@ -13,6 +13,10 @@ final class CLIClientTests: XCTestCase {
     private var clock: Timestamp = 1_000_000
     private var startCalls = 0
     private var restoreCalls = 0
+    /// Starts that are accepted by the system and come to nothing: no app ever takes the lock.
+    private var startsThatComeToNothing = 0
+    /// Called whenever time passes for the command line, with the time it is then.
+    private var whileWaiting: ((Timestamp) -> Void)?
 
     private let catalog = ZoneCatalog(names: ["Asia/Tokyo", "Asia/Shanghai", "Europe/Berlin"])
 
@@ -27,6 +31,8 @@ final class CLIClientTests: XCTestCase {
         clock = platform.clock
         startCalls = 0
         restoreCalls = 0
+        startsThatComeToNothing = 0
+        whileWaiting = nil
     }
 
     override func tearDownWithError() throws {
@@ -52,6 +58,7 @@ final class CLIClientTests: XCTestCase {
             sleep: { [unowned self] seconds in
                 // Time passes for everybody, and the app gets a turn.
                 self.clock += seconds
+                self.whileWaiting?(self.clock)
                 guard appAnswers, let service = self.service else { return }
                 service.pollInbox()
                 self.platform.advance(seconds)
@@ -62,6 +69,10 @@ final class CLIClientTests: XCTestCase {
                 let waiting = (try? FileManager.default.contentsOfDirectory(atPath: self.clientStore.inboxURL.path)) ?? []
                 XCTAssertEqual(waiting.filter(CLIProtocol.isRequestFileName).count, 1, "the request is in the inbox before the app is started")
                 guard startSucceeds else { return false }
+                if self.startsThatComeToNothing > 0 {
+                    self.startsThatComeToNothing -= 1
+                    return true
+                }
                 try? self.startApp()
                 return true
             },
@@ -122,6 +133,60 @@ final class CLIClientTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(clock - before, 30)
         XCTAssertLessThan(clock - before, 31)
         XCTAssertEqual(inbox(), [])
+    }
+
+    func testACommandThatArrivesWhileTheAppIsLeavingStartsItAgain() throws {
+        // The old app still holds the lock when the command line looks, so the command line does
+        // not start anything. A moment later the app is gone, without having seen the request.
+        try appStore.prepare()
+        let leaving = Store(home: root)
+        XCTAssertTrue(leaving.acquireLock(role: .app))
+        let gone = clock + 0.5
+        whileWaiting = { now in if now >= gone { leaving.releaseLock() } }
+        let before = clock
+        let result = run("zone", "Asia/Tokyo")
+        XCTAssertEqual(result, CLIClient.Result(exitCode: 0, output: "zone set to Asia/Tokyo"))
+        XCTAssertEqual(startCalls, 1, "started once the old app was seen to be gone")
+        XCTAssertLessThan(clock - before, 5, "and not after waiting for an answer that could never come")
+        XCTAssertEqual(inbox(), [])
+    }
+
+    func testAnAppThatTookTheRequestAndLeftIsNotWaitedForUntilTheTimeout() throws {
+        // It died while it was working on the request: no answer will ever be written.
+        try startApp()
+        let dies = clock + 2
+        whileWaiting = { [unowned self] now in
+            guard now >= dies, self.appStore.holdsLock else { return }
+            _ = self.appStore.takeRequests(now: now)
+            self.appStore.releaseLock()
+        }
+        let before = clock
+        let result = run("relaunch", "--all", appAnswers: false)
+        XCTAssertEqual(result, CLIClient.Result(exitCode: CLIExit.timeout, output: "ZoneCloak did not answer"))
+        XCTAssertLessThan(clock - before, 6, "the command's own limit is 110 s")
+        XCTAssertEqual(startCalls, 0, "the request is not sent a second time: it may have been half carried out")
+    }
+
+    func testAStartThatComesToNothingIsRepeated() {
+        // The system accepted the start and no app ever took the state directory.
+        startsThatComeToNothing = 1
+        let before = clock
+        let result = run("zone", "Asia/Tokyo")
+        XCTAssertEqual(result, CLIClient.Result(exitCode: 0, output: "zone set to Asia/Tokyo"))
+        XCTAssertEqual(startCalls, 2)
+        XCTAssertGreaterThanOrEqual(clock - before, 10, "a start is given ten seconds before it counts as lost")
+        XCTAssertLessThan(clock - before, 13)
+    }
+
+    func testAnAppThatNeverComesUpIsStartedThreeTimesAtMost() {
+        startsThatComeToNothing = 100
+        let before = clock
+        let result = run("status")
+        XCTAssertEqual(result, CLIClient.Result(exitCode: CLIExit.timeout, output: "ZoneCloak did not answer"))
+        XCTAssertEqual(startCalls, 3)
+        XCTAssertGreaterThanOrEqual(clock - before, 30)
+        XCTAssertLessThan(clock - before, 31)
+        XCTAssertEqual(inbox(), [], "the request is taken back")
     }
 
     func testExitCodesTravelThroughTheFiles() throws {

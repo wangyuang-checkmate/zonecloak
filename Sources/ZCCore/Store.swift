@@ -442,6 +442,13 @@ public final class Store {
     }
 
     /// Removes a request nobody picked up (the command line gave up waiting).
+    /// Whether a request sent with `submit` is still waiting in the inbox: no app has taken it.
+    public func hasRequest(id: String) -> Bool {
+        guard CLIProtocol.isUUID(id) else { return false }
+        var info = stat()
+        return lstat(inboxURL.appendingPathComponent(CLIProtocol.fileName(for: id)).path, &info) == 0
+    }
+
     public func withdraw(id: String) {
         guard CLIProtocol.isUUID(id) else { return }
         unlink(inboxURL.appendingPathComponent(CLIProtocol.fileName(for: id)).path)

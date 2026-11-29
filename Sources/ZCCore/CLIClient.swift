@@ -63,6 +63,11 @@ public enum CLIClient {
         }
     }
 
+    /// How long a started app is given to take the state directory before the start counts as
+    /// lost, and how often the app is started for one command at most.
+    static let startGrace = 10.0
+    static let maxStarts = 3
+
     public static func run(_ environment: Environment) -> Result {
         func text(_ key: StringKey) -> String { Strings.text(key, environment.language) }
 
@@ -106,16 +111,46 @@ public enum CLIClient {
         } catch {
             return Result(exitCode: CLIExit.error, output: text(.cliNoAnswer))
         }
-        if !running && !environment.startApp() {
-            store.withdraw(id: request.id)
-            return Result(exitCode: CLIExit.error, output: text(.cliCannotStart))
+        var starts = 0
+        var lastStart: Timestamp?
+        if !running {
+            guard environment.startApp() else {
+                store.withdraw(id: request.id)
+                return Result(exitCode: CLIExit.error, output: text(.cliCannotStart))
+            }
+            starts = 1
+            lastStart = environment.now()
         }
 
         let limit = timeout(for: invocation.command)
         let started = environment.now()
+        var lastLook = started
         while environment.now() - started < limit {
             if let response = store.takeResponse(id: request.id) {
                 return Result(exitCode: response.exitCode, output: response.output)
+            }
+            // Once a second: is there still an app that could answer? The app that held the lock
+            // when this command began may have been on its way out, an app may have died over the
+            // request, and a start may have come to nothing.
+            let now = environment.now()
+            let settled = lastStart.map { now - $0 >= CLIClient.startGrace } ?? true
+            if now - lastLook >= 1, settled {
+                lastLook = now
+                if !store.isLocked() {
+                    // An app writes its answer before it goes: look once more.
+                    if let response = store.takeResponse(id: request.id) {
+                        return Result(exitCode: response.exitCode, output: response.output)
+                    }
+                    if !store.hasRequest(id: request.id) {
+                        // The app took the request and is gone without an answer. The request is
+                        // not sent again: it may have been half carried out.
+                        return Result(exitCode: CLIExit.timeout, output: text(.cliNoAnswer))
+                    }
+                    if starts < CLIClient.maxStarts, environment.startApp() {
+                        starts += 1
+                        lastStart = now
+                    }
+                }
             }
             environment.sleep(0.05)
         }
