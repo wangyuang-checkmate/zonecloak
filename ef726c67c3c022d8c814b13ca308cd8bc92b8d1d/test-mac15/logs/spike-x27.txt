@@ -1,2 +1,0 @@
-[10:05:49] verdict: S2b = FAIL (an Electron app does not fully follow the zone given at launch (see data))
-[10:08:28] verdict: S2c = PASS (with the system's own name in TZ, every browser reports the same zone name as natively in that zone)

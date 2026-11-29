@@ -1,1 +1,0 @@
-Asia/Kolkata is not a valid timezone. The command 'listtimezones' will show a list of valid time zones.
