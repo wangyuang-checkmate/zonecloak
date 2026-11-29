@@ -1,7 +1,7 @@
 {
   "mode": "full",
   "experiments": [],
-  "release_probe": true,
+  "release_probe": false,
   "builders": [
     {
       "id": "x27",

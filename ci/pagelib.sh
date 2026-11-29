@@ -14,12 +14,22 @@ wait_for() {
 }
 
 beacon_pid=""
+# Starts the beacon server and waits until it has written its ports. It did once not come up
+# within 15 seconds on a hosted Mac, with nothing to show why: what it says is kept now, and a
+# server that did not come up is given a second chance.
 start_beacon() {
   [ -n "$beacon_pid" ] && return 0
-  rm -f "$data/beacon-state.json"
-  python3 ci/beacon.py --state-file "$data/beacon-state.json" --log "$data/beacon-log.jsonl" --stun &
-  beacon_pid=$!
-  wait_for "$data/beacon-state.json" 15 || { echo "beacon server did not start" >&2; return 1; }
+  local attempt said="$ZC_RESULTS/logs/beacon-server.txt"
+  for attempt in 1 2; do
+    rm -f "$data/beacon-state.json"
+    python3 ci/beacon.py --state-file "$data/beacon-state.json" --log "$data/beacon-log.jsonl" --stun >>"$said" 2>&1 &
+    beacon_pid=$!
+    wait_for "$data/beacon-state.json" 20 && return 0
+    echo "beacon server did not start (attempt $attempt)" | tee -a "$said" >&2
+    kill "$beacon_pid" 2>/dev/null
+    beacon_pid=""
+  done
+  return 1
 }
 # shellcheck disable=SC2317,SC2329  # called from the callers' EXIT traps
 stop_beacon() {
