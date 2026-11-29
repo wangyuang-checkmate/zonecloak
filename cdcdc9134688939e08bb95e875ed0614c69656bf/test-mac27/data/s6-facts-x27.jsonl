@@ -1,0 +1,12 @@
+{"browser": "chrome", "name": "pageBackAfterRestart", "value": "yes"}
+{"browser": "chrome", "name": "repairSeconds", "value": "5"}
+{"browser": "chrome", "name": "linkSurvivedRepair", "value": "yes"}
+{"browser": "edge", "name": "pageBackAfterRestart", "value": "yes"}
+{"browser": "edge", "name": "repairSeconds", "value": "5"}
+{"browser": "edge", "name": "linkSurvivedRepair", "value": "yes"}
+{"browser": "firefox", "name": "pageBackAfterRestart", "value": "no"}
+{"browser": "firefox", "name": "repairSeconds", "value": "11"}
+{"browser": "firefox", "name": "linkSurvivedRepair", "value": "no"}
+{"browser": "safari", "name": "pageBackAfterRestart", "value": "no"}
+{"browser": "safari", "name": "repairSeconds", "value": "6"}
+{"browser": "safari", "name": "linkSurvivedRepair", "value": "no"}
