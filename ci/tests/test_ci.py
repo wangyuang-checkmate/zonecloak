@@ -455,6 +455,39 @@ nothing_left more; echo "more returned $?"
                                    input=line + "\n", capture_output=True, text=True).returncode == 0
             self.assertEqual(found, counts, line)
 
+    def test_a_neighbours_entry_is_never_taken_for_the_login_item(self):
+        # Measured on macOS 26: the entry after ZoneCloak's own belonged to the runner image and
+        # was switched on, and a window of lines around the match took it for ZoneCloak's.
+        dump = (" #11:\n                 Name: Other\n          Disposition: [enabled, allowed, notified] (0xb)\n\n"
+                " #12:\n                 UUID: 8890D9D0\n                 Name: ZoneCloak\n"
+                "          Disposition: [disabled, allowed, notified] (0xa)\n"
+                "    Bundle Identifier: app.zonecloak.ZoneCloak\n\n"
+                " #13:\n                 Name: start_hca.sh\n          Disposition: [enabled, allowed, notified] (0xb)\n")
+        script = r'''
+set -uo pipefail
+data="$1"; id=local
+eval "$(sed -n '/^own_entries() {/,/^}/p' ci/s11.sh)"
+eval "$(sed -n '/^login_items() {/,/^}/p' ci/s11.sh)"
+eval "$(sed -n '/^login_item_is_off() {/,/^}/p' ci/s11.sh)"
+sudo() { shift; cat "$data/dump.txt"; }
+login_item_is_off first; echo "first returned $?"
+sed -e 's/\[disabled, allowed, notified\] (0xa)/[enabled, allowed, notified] (0xb)/' "$data/dump.txt" >"$data/on.txt"
+mv "$data/on.txt" "$data/dump.txt"
+login_item_is_off second; echo "second returned $?"
+'''
+        data = os.path.join(self.tree.base, "data")
+        os.makedirs(data)
+        with open(os.path.join(data, "dump.txt"), "w") as handle:
+            handle.write(dump)
+        done = self.tree.run("bash", "-c", script, "bash", data)
+        self.assertIn("first returned 0", done.stdout, done.stdout + done.stderr)
+        self.assertIn("second returned 1", done.stdout, done.stdout + done.stderr)
+        kept = read(os.path.join(data, "s11-btm-first-local.txt"))
+        self.assertIn("app.zonecloak.ZoneCloak", kept)
+        self.assertNotIn("start_hca.sh", kept)
+        self.assertNotIn("Other", kept)
+
+
 
 # ---------------------------------------------------------------------------------------------
 # release-prepare and release
