@@ -82,6 +82,8 @@ public final class EngineDriver {
     public var onAskAboutIntent: ((BundleID) -> Void)?
     /// Outcomes of what was asked for: whoever is waiting for an app hears about it here.
     public var onReport: ((AppReport) -> Void)?
+    /// TRIAL S2: whether the last save reached the disk. Without it, saves are taken to work.
+    public var stateIsOnDisk: (() -> Bool)?
     /// Runs one fresh exit check for a keep-warm launch. Without one, the answer is "not confirmed".
     public var exitCheck: ((BundleID, @escaping (Bool) -> Void) -> Void)?
 
@@ -177,6 +179,15 @@ public final class EngineDriver {
         case .persist:
             save(state)
         case .terminate(let key):
+            if let onDisk = stateIsOnDisk, !onDisk() {
+                // The promise to reopen comes first: one more try, and without it no quit.
+                save(state)
+                if !onDisk() {
+                    platform.log("not asking process \(key.pid) to quit: the promise to reopen it could not be saved")
+                    queue.append(.terminateRefused(key))
+                    return
+                }
+            }
             if !platform.terminate(key) { queue.append(.terminateRefused(key)) }
         case .launch(let request):
             platform.launch(request) { [weak self] outcome in

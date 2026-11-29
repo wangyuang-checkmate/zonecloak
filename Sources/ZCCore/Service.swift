@@ -54,6 +54,9 @@ public final class Service {
     private var waiters: [Waiter] = []
     private var nextWaiterID = 1
     private var quitMode: QuitMode?
+    private var manifestWasReset = false
+    private var answeringBatch = false
+    private var terminationOwed = false
 
     private enum QuitMode {
         case plain
@@ -130,22 +133,36 @@ public final class Service {
             state = EngineState()
             reset("state.json")
         }
+        // TRIAL S4: state.json is writable by any process of the user. Arguments this version never
+        // passes, addresses it would not accept and keys that are no bundle identifiers are not taken from it.
+        for (key, entry) in state.ledger { state.ledger[key]?.args = entry.args.filter { Planner.toolArguments.contains($0) } }
+        for (bundleID, intent) in state.intents {
+            guard CLIProtocol.isBundleIdentifier(bundleID) else { state.intents[bundleID] = nil; continue }
+            state.intents[bundleID]?.args = intent.args.filter { Planner.toolArguments.contains($0) }
+            state.intents[bundleID]?.urls = intent.urls.filter(CLIProtocol.isAllowedURL)
+        }
         switch store.loadManifest(now: now) {
         case .value(let loaded): manifest = loaded
         case .missing: manifest = Manifest()
         case .unreadable:
             manifest = Manifest()
+            manifestWasReset = true
             reset("manifest.json")
         }
         notices = found
 
+        final class Saved { var ok = true }
+        let saved = Saved()
         driver = EngineDriver(platform: platform, config: config, state: state, save: { [store, platform] state in
             do {
                 try store.saveState(state)
+                saved.ok = true
             } catch {
+                saved.ok = false
                 platform.log("state.json could not be written")
             }
         })
+        driver.stateIsOnDisk = { saved.ok }
         driver.onReport = { [weak self] report in self?.received(report) }
         driver.onChange = { [weak self] in self?.engineChanged() }
     }
@@ -224,10 +241,19 @@ public final class Service {
                 send(CLIResponse(id: id, exitCode: CLIExit.usage, output: t(.cliInvalidRequest, ["reason": rejected.reason])))
             }
         }
-        for request in taken.requests {
+        // TRIAL S5: the process is not ended while requests taken in this look are unanswered.
+        answeringBatch = true
+        // Quits last: what arrived in the same look is carried out before the tool leaves.
+        func isQuit(_ request: CLIRequest) -> Bool { if case .quit = request.command { return true } else { return false } }
+        for request in taken.requests.filter({ !isQuit($0) }) + taken.requests.filter(isQuit) {
             handle(request) { [weak self] response in self?.send(response) }
         }
+        answeringBatch = false
         store.sweepOutbox(now: now)
+        if terminationOwed {
+            terminationOwed = false
+            host.terminate()
+        }
     }
 
     private func send(_ response: CLIResponse) {
@@ -353,7 +379,7 @@ public final class Service {
             var config = driver.config
             config.startAtLogin = on
             guard commit(config) else { reply(failed(t(.cliWriteFailed))); return }
-            let outcome = reconcile()
+            let outcome = reconcile(unwantedLoginItemGoes: !on)
             if outcome.failed.contains(.loginItem) || outcome.conflicts.contains(where: { $0.target == .loginItem }) {
                 reply(failed(t(.cliLoginItemFailed, ["reason": OwnedTarget.loginItem.displayName])))
             } else if on && host.loginItemNeedsApproval {
@@ -566,14 +592,26 @@ public final class Service {
 
     /// Brings the outside world to what the configuration asks for: journal first, then write.
     @discardableResult
-    public func reconcile() -> ReconcileOutcome {
+    public func reconcile(unwantedLoginItemGoes: Bool = false) -> ReconcileOutcome {
         var outcome = ReconcileOutcome()
         let plan = manifest.plan(desired: desiredExternalState(), current: { [host] in host.read($0) }, now: platform.now())
         outcome.conflicts = plan.conflicts
         outcome.foreign = plan.foreign
         manifest.record(plan.record.filter { Service.isAllowed($0.target) })
-        saveManifest()
-        for op in plan.ops {
+        // TRIAL S3: journal first, then write; no journal, no write.
+        let journalled = saveManifest()
+        var ops = plan.ops
+        // TRIAL S9: the login item is this app's own registration, journal entry or not. Taken
+        // back only when somebody says that it is not wanted, never at a start of the tool.
+        if unwantedLoginItemGoes, desiredExternalState()[.loginItem] == nil, manifest.entry(for: .loginItem) == nil,
+           host.read(.loginItem) == .bool(true) {
+            ops.append(.restore(.loginItem, nil))
+        }
+        for op in ops {
+            if case .write = op, !journalled {
+                outcome.failed.append(op.target)
+                continue
+            }
             guard Service.isAllowed(op.target), host.apply(op) else {
                 outcome.failed.append(op.target)
                 continue
@@ -585,11 +623,14 @@ public final class Service {
         return outcome
     }
 
-    private func saveManifest() {
+    @discardableResult
+    private func saveManifest() -> Bool {
         do {
             try store.saveManifest(manifest)
+            return true
         } catch {
             platform.log("manifest.json could not be written")
+            return false
         }
     }
 
@@ -598,11 +639,14 @@ public final class Service {
         var config = driver.config
         config.enabled = false
         config.startAtLogin = false
-        _ = commit(config)
-        let outcome = reconcile()
+        // TRIAL S1: undo against the switched-off configuration even when it cannot be saved.
+        let saved = commit(config)
+        if !saved { driver.setConfig(config) }
+        let outcome = reconcile(unwantedLoginItemGoes: true)
         driver.refresh()
 
         var lines = [t(.cliRestoreDone, ["count": String(outcome.undone)])]
+        if !saved { lines.append(t(.cliWriteFailed)) }
         for conflict in outcome.conflicts { lines.append(t(.cliRestoreConflict, ["target": conflict.target.displayName])) }
         for target in outcome.failed { lines.append(t(.cliRestoreFailed, ["target": target.displayName])) }
         let disguised = driver.rows().filter { $0.status == .stale }.map { name($0.bundleID) }
@@ -610,8 +654,9 @@ public final class Service {
         if driver.config.carrier == .system, let home = driver.config.homeZone, !Planner.same(home, driver.world.systemZone) {
             lines.append(t(.cliSystemZoneReminder, ["zone": driver.world.systemZone, "home": home]))
         }
-        lines.append(t(.cliRestoreSwitchedOff))
-        return (outcome.conflicts.isEmpty && outcome.failed.isEmpty, lines.joined(separator: "\n"))
+        if saved { lines.append(t(.cliRestoreSwitchedOff)) }
+        if manifestWasReset { lines.append(t(.noticeFileReset, ["file": "manifest.json"])) }
+        return (saved && !manifestWasReset && outcome.conflicts.isEmpty && outcome.failed.isEmpty, lines.joined(separator: "\n"))
     }
 
     // MARK: Quitting
@@ -628,9 +673,10 @@ public final class Service {
             guard let self = self else { return done }
             return Planner.inFlight(self.driver.state) ? nil : done
         }, onTimeout: { done }, reply: { [weak self] _ in
-            self?.finishQuit(handover: handover)
+            guard let self = self else { return }
+            self.finishQuit(handover: handover)
             completion()
-            self?.host.terminate()
+            if self.answeringBatch { self.terminationOwed = true } else { self.host.terminate() }
         })
         evaluateWaiters()
     }
@@ -673,11 +719,14 @@ public final class Service {
             config.enabled.toggle()
             _ = commit(config)
         case .relaunch(let app):
+            // TRIAL S10: a click on an app that is busy is nobody's answer.
+            guard !Planner.isBusy(app, driver.state) else { return }
             driver.send(.userRelaunch(bundleID: app, urls: []))
         case .cancelRelaunch(let app):
             driver.send(.userCancelRelaunch(app))
         case .launch(let app):
             driver.refresh()
+            guard !Planner.isBusy(app, driver.state) else { return }
             if let path = driver.world.appPaths[app] ?? host.installedPath(of: app) {
                 driver.send(.userLaunch(bundleID: app, bundlePath: path, urls: [], args: []))
             }
@@ -689,7 +738,7 @@ public final class Service {
         case .toggleStartAtLogin:
             var config = driver.config
             config.startAtLogin.toggle()
-            if commit(config) { _ = reconcile() }
+            if commit(config) { _ = reconcile(unwantedLoginItemGoes: !config.startAtLogin) }
             onChange?()
         case .restoreAll:
             onMessage?(restore().text)

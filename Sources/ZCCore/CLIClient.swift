@@ -146,6 +146,13 @@ public enum CLIClient {
                         // not sent again: it may have been half carried out.
                         return Result(exitCode: CLIExit.timeout, output: text(.cliNoAnswer))
                     }
+                    // TRIAL C1: nobody is there to quit, and nobody is started in order to be quit.
+                    if case .quit = invocation.command {
+                        if store.withdraw(id: request.id) {
+                            return Result(exitCode: CLIExit.ok, output: text(.cliNotRunning))
+                        }
+                        continue
+                    }
                     if starts < CLIClient.maxStarts, environment.startApp() {
                         starts += 1
                         lastStart = now
@@ -153,6 +160,10 @@ public enum CLIClient {
                 }
             }
             environment.sleep(0.05)
+        }
+        // TRIAL C2: an answer written during the last nap is still an answer.
+        if let response = store.takeResponse(id: request.id) {
+            return Result(exitCode: response.exitCode, output: response.output)
         }
         // Too late to matter to anybody; if the app has already taken the request this changes nothing.
         store.withdraw(id: request.id)
@@ -165,17 +176,26 @@ extension Service {
     /// journal, the same three-way rule, no engine.
     public static func restoreOffline(store: Store, host: ServiceHost, language: Language, now: Timestamp) -> CLIResponse {
         func t(_ key: StringKey, _ parameters: [String: String] = [:]) -> String { Strings.text(key, language, parameters) }
-        var manifest: Manifest
-        if case .value(let loaded) = store.loadManifest(now: now) { manifest = loaded } else { manifest = Manifest() }
+        var manifest = Manifest()
+        var journalReset = false
+        switch store.loadManifest(now: now) {
+        case .value(let loaded): manifest = loaded
+        case .missing: break
+        case .unreadable: journalReset = true
+        }
+        var saved = true
         if case .value(var config) = store.loadConfig(now: now) {
             config.enabled = false
             config.startAtLogin = false
-            try? store.saveConfig(config)
+            // TRIAL S1
+            do { try store.saveConfig(config) } catch { saved = false }
         }
         let plan = manifest.plan(desired: [:], current: { host.read($0) }, now: now)
         var undone = 0
         var failed: [OwnedTarget] = []
-        for op in plan.ops {
+        var ops = plan.ops
+        if manifest.entry(for: .loginItem) == nil, host.read(.loginItem) == .bool(true) { ops.append(.restore(.loginItem, nil)) }
+        for op in ops {
             if Service.isAllowed(op.target), host.apply(op) { undone += 1 } else { failed.append(op.target) }
         }
         manifest.forget(plan.forget.filter { !failed.contains($0) })
@@ -184,8 +204,9 @@ extension Service {
         var lines = [t(.cliRestoreDone, ["count": String(undone)])]
         for conflict in plan.conflicts { lines.append(t(.cliRestoreConflict, ["target": conflict.target.displayName])) }
         for target in failed { lines.append(t(.cliRestoreFailed, ["target": target.displayName])) }
-        lines.append(t(.cliRestoreSwitchedOff))
-        let clean = plan.conflicts.isEmpty && failed.isEmpty
+        if saved { lines.append(t(.cliRestoreSwitchedOff)) } else { lines.append(t(.cliWriteFailed)) }
+        if journalReset { lines.append(t(.noticeFileReset, ["file": "manifest.json"])) }
+        let clean = saved && !journalReset && plan.conflicts.isEmpty && failed.isEmpty
         return CLIResponse(id: "", exitCode: clean ? CLIExit.ok : CLIExit.conflicts, output: lines.joined(separator: "\n"))
     }
 }

@@ -62,6 +62,13 @@ public final class Store {
                     throw StoreError.cannotCreate(directory.lastPathComponent)
                 }
             }
+            // TRIAL S6: a directory of this user, not a link to somewhere else. (The home itself may be a link.)
+            var info = stat()
+            if directory != home {
+                guard lstat(directory.path, &info) == 0, (info.st_mode & S_IFMT) == S_IFDIR, info.st_uid == getuid() else {
+                    throw StoreError.cannotCreate(directory.lastPathComponent)
+                }
+            }
             chmod(directory.path, 0o700)
         }
     }
@@ -222,7 +229,9 @@ public final class Store {
     func writeAtomically(_ data: Data, to url: URL) throws {
         let temporary = url.deletingLastPathComponent()
             .appendingPathComponent(".\(url.lastPathComponent).\(getpid()).tmp")
-        let descriptor = open(temporary.path, O_CREAT | O_WRONLY | O_TRUNC, 0o600)
+        // TRIAL S6: never through something that is already there under the temporary name.
+        unlink(temporary.path)
+        let descriptor = open(temporary.path, O_CREAT | O_WRONLY | O_EXCL | O_NOFOLLOW, 0o600)
         guard descriptor >= 0 else { throw StoreError.cannotWrite(url.lastPathComponent) }
         var ok = true
         data.withUnsafeBytes { (buffer: UnsafeRawBufferPointer) in
@@ -449,8 +458,9 @@ public final class Store {
         return lstat(inboxURL.appendingPathComponent(CLIProtocol.fileName(for: id)).path, &info) == 0
     }
 
-    public func withdraw(id: String) {
-        guard CLIProtocol.isUUID(id) else { return }
-        unlink(inboxURL.appendingPathComponent(CLIProtocol.fileName(for: id)).path)
+    @discardableResult
+    public func withdraw(id: String) -> Bool {
+        guard CLIProtocol.isUUID(id) else { return false }
+        return unlink(inboxURL.appendingPathComponent(CLIProtocol.fileName(for: id)).path) == 0
     }
 }

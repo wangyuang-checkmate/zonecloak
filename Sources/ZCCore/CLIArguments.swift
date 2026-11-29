@@ -239,6 +239,8 @@ public enum CLIArguments {
                 let command = CLICommand.open(app: bundle, urls: urls, restart: restart)
                 do {
                     try CLIProtocol.check(command)
+                    // TRIAL S13: the request as a whole has to fit as well.
+                    _ = try CLIProtocol.encode(CLIRequest(id: "00000000-0000-0000-0000-000000000000", createdAt: 0, command: command))
                 } catch {
                     return fail("网址太多或太长", "too many or too long addresses")
                 }
