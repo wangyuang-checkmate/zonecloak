@@ -156,7 +156,7 @@ actual(p)   = 环境可读 ? (其中的 TZ ?? systemZone) : (台账里的显式 
 | 应用内自检 | 同上三个系统 | **通过**（真实的 App 经自己的命令行启动，`doctor --session --browsers`）。金丝雀：带时区启动后 libc、Foundation、WKWebView 都是目标时区，不带时是真实时区；环境可读回；优雅退出 0.1 s；会话变量被继承、显式值胜出、撤销后干净。浏览器：Chrome、Edge、Firefox 各起一个带独立 profile 的实例，Safari 在未运行时启动，四者的首个脚本、主线程、四类 Worker、跨源 iframe 和 `document.lastModified` 全部是目标时区；结果由 App 自己的回环服务器收取（`Sources/ZCCore/VerifyServer.swift`，POSIX socket，与 Linux 上的测试是同一份代码）；自检结束后没有留下浏览器进程和文件 |
 | S11 安装与卸载 | 同上三个系统 | **通过**。用发布用的 `install.sh` / `uninstall.sh`，由系统自带的 `/bin/bash`（3.2.57）运行，App 装到 `/Applications`、状态目录在默认位置：全新安装后 App 在运行且只有一个实例；已安装版本的自检通过；`autostart on` 注册登录项成功（ad-hoc 签名下 `SMAppService.mainApp` 可用，后台项数据库里是 enabled）；以管道方式（与 `curl … \| bash` 相同）在运行中的旧版本上原位更新：旧进程交接退出、新进程应答、设置保留、不留旧包；随后三种卸载——更新后几秒内直接卸载（同样以管道方式）、先退出再卸载、App 已被移走再卸载——之后，`~/Library` 里名字带 zonecloak / zcprobe 的文件、偏好域、会话变量、进程四项相对安装前都没有新增。App 已被移走时卸载器以 3 退出并指出登录项要手动移除（没有 App 就没有办法注销它） |
 | 安装脚本在系统 bash 下的测试 | 同上三个系统 | **通过**。`ci/tests/test_scripts.py`（假 Mac 上的 134 个用例，覆盖失败与回滚路径）用系统的 bash 3.2 在 `en_US.UTF-8` 与 `C` 两种语言环境下各跑一遍 |
-| 隐私日志 | 同上三个系统 | 端到端的浏览器部分结束后，取这段时间里隐私服务（TCC）的日志中提到本工具或 Apple 事件的行，只记录、不裁决（runner 上相关权限是预先授予的，不可能出现提示）。结果见 `ci-results` 里各次运行的 `logs/tcc-e2e-*.txt` |
+| 隐私日志 | 同上三个系统 | 端到端运行结束后，取这段时间里隐私服务（TCC）的全部日志（约 5000 行），留下所有涉及本工具的请求（每条请求的完整记录：问的是哪项权限、谁问的、怎么答的）。结果：涉及本工具、探针和夹具的请求每次运行 82–123 条，**全部是“输入监听”权限的预检**（`kTCCServiceListenEvent`，`preflight=yes`，答复是“尚未决定”）——每个 AppKit 进程启动时由它自己和 WindowServer 各查一次，是例行查询，不会弹窗。**以本工具为发送方的 Apple 事件授权请求：0 条**，尽管这段时间里工具多次请求四个浏览器退出并重开它们。所以在这三个系统上，优雅退出（`NSRunningApplication.terminate()`）和经 NSWorkspace 的启动都不经过“自动化 / Apple 事件”这道授权。27.3 拆细了“控制其他应用”的授权，那里是否不同只能在真实的 Mac 上看。原始记录在 `ci-results` 各次运行的 `logs/tcc-e2e-*.txt` |
 
 附带发现：
 
