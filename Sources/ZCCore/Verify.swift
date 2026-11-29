@@ -9,13 +9,18 @@ import Foundation
 /// told the expected zone — it reports what it sees and the app does the comparing.
 public struct VerifySite: Equatable, Sendable {
     public var token: String
+    /// The token of the frame's port. The frame is fetched from the name "localhost", and a name
+    /// need not end at this server (somebody else on the Mac can listen on the other loopback
+    /// address of the same port), so what goes there is not the token that delivers the result.
+    public var frameToken: String
     public var mainPort: Int
     /// A second port for the cross-origin frame, reached as "localhost" so that its origin differs.
     public var altPort: Int
     public var page: Data
 
-    public init(token: String, mainPort: Int, altPort: Int, page: Data) {
+    public init(token: String, frameToken: String, mainPort: Int, altPort: Int, page: Data) {
         self.token = token
+        self.frameToken = frameToken
         self.mainPort = mainPort
         self.altPort = altPort
         self.page = page
@@ -35,6 +40,7 @@ public struct VerifySite: Equatable, Sendable {
         components.port = mainPort
         components.path = "/\(token)/"
         components.queryItems = [URLQueryItem(name: "run", value: run), URLQueryItem(name: "alt", value: String(altPort)),
+                                 URLQueryItem(name: "ft", value: frameToken),
                                  URLQueryItem(name: "lm", value: String(lastModified))]
         return components.string ?? ""
     }
@@ -153,7 +159,7 @@ public enum VerifyHTTP {
         let expectedHost = role == .main ? "127.0.0.1:\(site.mainPort)" : "localhost:\(site.altPort)"
         guard head.headers["host"] == expectedHost else { return refuse(403, "Forbidden", "rejected: host") }
         guard let components = URLComponents(string: "http://x" + head.target) else { return refuse(400, "Bad Request", "rejected: target") }
-        let prefix = "/\(site.token)/"
+        let prefix = "/\(role == .main ? site.token : site.frameToken)/"
         // Compare the path as it was sent: an encoded slash must not get past the token.
         let rawPath = head.target.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false).first.map(String.init) ?? ""
         guard rawPath.hasPrefix(prefix) else { return refuse(404, "Not Found", "rejected: token") }

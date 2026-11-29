@@ -2,8 +2,9 @@ import XCTest
 @testable import ZCCore
 
 final class VerifyTests: XCTestCase {
-    private let site = VerifySite(token: "0123456789abcdef0123456789abcdef", mainPort: 49200, altPort: 49201,
-                                  page: Data("<!doctype html><title>verify</title>".utf8))
+    private let site = VerifySite(token: "0123456789abcdef0123456789abcdef", frameToken: "fedcba9876543210fedcba9876543210",
+                                  mainPort: 49200, altPort: 49201, page: Data("<!doctype html><title>verify</title>".utf8))
+    private let framePath = "/fedcba9876543210fedcba9876543210/"
 
     private func request(_ method: String, _ target: String, host: String? = nil, origin: String? = nil, body: String = "",
                          extra: [String] = []) -> Data {
@@ -63,11 +64,23 @@ final class VerifyTests: XCTestCase {
     }
 
     func testFrameComesOnlyFromTheOtherOrigin() {
-        let frame = reply(request("GET", path + "frame.html", host: "localhost:49201"), role: .alt)
+        let frame = reply(request("GET", framePath + "frame.html", host: "localhost:49201"), role: .alt)
         XCTAssertEqual(status(frame), 200)
-        XCTAssertEqual(status(reply(request("GET", path + "frame.html"), role: .alt)), 403, "the frame server answers to localhost only")
-        XCTAssertEqual(status(reply(request("GET", path, host: "localhost:49201"), role: .alt)), 404, "it serves nothing but the frame")
-        XCTAssertEqual(status(reply(request("POST", path + "result", host: "localhost:49201", origin: "http://localhost:49201", body: "{}"), role: .alt)), 405)
+        XCTAssertEqual(status(reply(request("GET", framePath + "frame.html"), role: .alt)), 403, "the frame server answers to localhost only")
+        XCTAssertEqual(status(reply(request("GET", framePath, host: "localhost:49201"), role: .alt)), 404, "it serves nothing but the frame")
+        XCTAssertEqual(status(reply(request("POST", framePath + "result", host: "localhost:49201", origin: "http://localhost:49201", body: "{}"), role: .alt)), 405)
+    }
+
+    func testTheFrameHasATokenOfItsOwn() {
+        // The frame is fetched from the name "localhost", which need not end at this server:
+        // somebody else on the Mac can listen on the other loopback address of the same port.
+        // What goes to that name must not be the token that delivers the result.
+        XCTAssertEqual(status(reply(request("GET", path + "frame.html", host: "localhost:49201"), role: .alt)), 404,
+                       "the page's token opens nothing on the frame's port")
+        XCTAssertEqual(status(reply(request("GET", framePath), role: .main)), 404, "and the frame's token opens nothing on the page's port")
+        XCTAssertEqual(status(reply(request("POST", framePath + "result", origin: "http://127.0.0.1:49200", body: "{}"), role: .main)), 404,
+                       "least of all does it deliver a result")
+        XCTAssertFalse(site.pageURL(run: "doctor", lastModified: 1).contains("localhost"))
     }
 
     func testOneResultFromThePagesOwnOrigin() {
@@ -109,7 +122,7 @@ final class VerifyTests: XCTestCase {
         XCTAssertNotEqual(a, b)
         XCTAssertTrue(a.allSatisfy { $0.isHexDigit })
         XCTAssertEqual(site.pageURL(run: "doctor", lastModified: 1_795_858_629),
-                       "http://127.0.0.1:49200/0123456789abcdef0123456789abcdef/?run=doctor&alt=49201&lm=1795858629")
+                       "http://127.0.0.1:49200/0123456789abcdef0123456789abcdef/?run=doctor&alt=49201&ft=fedcba9876543210fedcba9876543210&lm=1795858629")
     }
 
     // MARK: Judging what the page saw

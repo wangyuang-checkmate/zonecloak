@@ -122,6 +122,39 @@ with open(sys.argv[1], "w", encoding="utf-8") as handle:
 PY
 }
 
+# doctor_verified FILE [browsers]  Whether a self-check report verified everything it looked at.
+# The command itself exits 0 as soon as the core mechanism works, also when a browser could not
+# be checked: right for a person, not enough for a gate. On the hosted Macs every check is known
+# to pass, so every line has to be PASS or INFO, and with "browsers" each of the four browsers
+# has to have its PASS line. (The scripts ask for English reports with ZC_LANG=en.)
+doctor_verified() {
+  local file="$1" bad name
+  [ -s "$file" ] || { echo "there is no report in $file"; return 1; }
+  bad="$(grep -E '^\[(FAIL|INCONCLUSIVE|SKIPPED)\]' "$file" || true)"
+  [ -z "$bad" ] || { echo "the report has checks that did not pass:"; echo "$bad"; return 1; }
+  grep -q '^\[PASS\]' "$file" || { echo "the report has no check that passed"; return 1; }
+  [ "${2:-}" = browsers ] || return 0
+  for name in Chrome Edge Firefox Safari; do
+    grep -q "^\[PASS\] $name:" "$file" || { echo "the report has no passed check for $name"; return 1; }
+  done
+}
+
+# no_crash_reports  Fails when the app, its probe or the test fixture left a crash report.
+no_crash_reports() {
+  local found
+  found="$(find "$HOME/Library/Logs/DiagnosticReports" -maxdepth 1 \( -iname 'zonecloak*' -o -iname 'zcprobe*' -o -iname 'zcfixture*' \) 2>/dev/null)"
+  [ -z "$found" ] && return 0
+  echo "crash reports:"
+  echo "$found"
+  find "$HOME/Library/Logs/DiagnosticReports" -maxdepth 1 \( -iname 'zonecloak*' -o -iname 'zcprobe*' -o -iname 'zcfixture*' \) \
+    -exec cp {} "$ZC_RESULTS/logs/" \; 2>/dev/null
+  return 1
+}
+
+# not_run REASON  A step that stands for something that did not happen. In a run that gates a
+# release, what was not run has not passed.
+not_run() { echo "not run: $1"; return 1; }
+
 # finish_result  Folds the collected pieces into result.json. Call once, at the end of the job.
 finish_result() {
   ZC_FINAL_FAILED="$ZC_FAILED" python3 - "$ZC_RESULTS" <<'PY'

@@ -1,0 +1,749 @@
+#!/usr/bin/env python3
+"""Tests of the CI harness and the release path: what a run plans, when it may publish, what the
+release consists of, and that a step which did not run, a self-check that verified nothing or an
+app that had to be killed cannot pass for a success. Each test runs the real scripts of ci/ in a
+throw-away copy of the tree, with stub commands in front of PATH (no network, no remote, no Mac).
+They grew out of a review of the release path; the Linux job runs them.
+Run with: python3 ci/tests/test_ci.py"""
+
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
+
+STUBS = {
+    # gh: what it is asked is recorded; "release view" answers as GH_VIEW says.
+    "gh": """#!/bin/bash
+printf 'gh %s\\n' "$*" >>"$STUB_STATE/calls.log"
+case "$1 $2" in
+  "release view")
+    case "${GH_VIEW:-missing}" in
+      exists) echo '{"tagName":"x","isDraft":false}'; exit 0 ;;
+      draft) echo '{"tagName":"x","isDraft":true}'; exit 0 ;;
+      missing) echo "release not found" >&2; exit 1 ;;
+      *) echo "error connecting to api.github.com" >&2; exit 1 ;;
+    esac ;;
+  "api repos/"*)
+    # Asked for a tag: there is none unless the test says so.
+    [ "${GH_TAG:-missing}" = exists ] && exit 0
+    echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
+  "release create") exit "${GH_CREATE_EXIT:-0}" ;;
+  "release delete") exit "${GH_DELETE_EXIT:-0}" ;;
+esac
+exit 0
+""",
+    # curl: serves $STUB_STATE/served/<last part of the URL> to -o FILE or to standard output.
+    "curl": """#!/bin/bash
+printf 'curl %s\\n' "$*" >>"$STUB_STATE/calls.log"
+out=''; url=''
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -o) out="$2"; shift ;;
+    --retry|--retry-delay) shift ;;
+    -*) ;;
+    *) url="$1" ;;
+  esac
+  shift
+done
+[ -z "${CURL_EXIT:-}" ] || { echo "curl: (22) The requested URL returned error: 404" >&2; exit "$CURL_EXIT"; }
+served="$STUB_STATE/served/${url##*/}"
+[ -f "$served" ] || { echo "curl: (22) The requested URL returned error: 404" >&2; exit 22; }
+if [ -n "$out" ]; then cp "$served" "$out"; else cat "$served"; fi
+""",
+    # What the fixture part of ci/e2e.sh needs of a Mac, as far as building the fixture goes.
+    "ditto": "#!/bin/bash\ncp -R \"$1\" \"$2\"\n",
+    "PlistBuddy": "#!/bin/bash\nexit 0\n",
+    "lsregister": "#!/bin/bash\nexit 0\n",
+    "codesign": "#!/bin/bash\nexit 0\n",
+    "defaults": "#!/bin/bash\nexit 0\n",
+    "xattr": "#!/bin/bash\nexit 0\n",
+    "sudo": "#!/bin/bash\nexit 0\n",
+    "screencapture": "#!/bin/bash\nexit 0\n",
+    "open": """#!/bin/bash
+printf 'open %s\\n' "$*" >>"$STUB_STATE/calls.log"
+: >"$STUB_STATE/fixture-running"
+printf '{"pid": 4242}' >"$RUNNER_TEMP/zc-e2e-local/fixture-report.json"
+""",
+    "pgrep": """#!/bin/bash
+if [ "$1" = "-x" ] && [ "$2" = zcfixture ] && [ -f "$STUB_STATE/fixture-running" ]; then echo 4242; exit 0; fi
+exit 1
+""",
+    "pkill": "#!/bin/bash\nrm -f \"$STUB_STATE/fixture-running\"\nexit 0\n",
+}
+
+
+def write(path, text, mode=0o644):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(text)
+    os.chmod(path, mode)
+
+
+def read(path):
+    with open(path, encoding="utf-8") as handle:
+        return handle.read()
+
+
+class Tree:
+    """A copy of the parts of the repository the CI scripts read, with stubs in front of PATH."""
+
+    def __init__(self):
+        self.base = os.path.realpath(tempfile.mkdtemp(prefix="zc-review-ci-"))
+        self.root = os.path.join(self.base, "repo")
+        for name in ("ci", "docs", "scripts", "Resources"):
+            shutil.copytree(os.path.join(ROOT, name), os.path.join(self.root, name))
+        shutil.copy(os.path.join(ROOT, "VERSION"), os.path.join(self.root, "VERSION"))
+        self.state = os.path.join(self.base, "stub-state")
+        self.bin = os.path.join(self.base, "bin")
+        os.makedirs(os.path.join(self.state, "served"))
+        for name, text in STUBS.items():
+            write(os.path.join(self.bin, name), text, 0o755)
+        self.results = os.path.join(self.base, "results")
+        self.env = {
+            "PATH": self.bin + ":/usr/bin:/bin",
+            "HOME": os.path.join(self.base, "home"),
+            "RUNNER_TEMP": os.path.join(self.base, "runner-temp"),
+            "ZC_RESULTS": self.results,
+            "STUB_STATE": self.state,
+            "GITHUB_REPOSITORY": "example/zonecloak",
+            "GITHUB_SHA": "0123456789abcdef0123456789abcdef01234567",
+            "GITHUB_RUN_ID": "77",
+            "GITHUB_OUTPUT": os.path.join(self.base, "github-output"),
+        }
+        for key in ("HOME", "RUNNER_TEMP"):
+            os.makedirs(self.env[key])
+
+    def destroy(self):
+        shutil.rmtree(self.base)
+
+    def set_version(self, version, readme_version=None):
+        write(os.path.join(self.root, "VERSION"), version + "\n")
+        write(os.path.join(self.root, "README.md"),
+              "# ZoneCloak\n\n```bash\ncurl -fsSL https://github.com/example/zonecloak/releases/download/v%s/install.sh | bash\n```\n"
+              % (readme_version or version))
+
+    def plan(self):
+        return json.loads(read(os.path.join(self.root, "ci", "plan.json")))
+
+    def set_plan(self, plan):
+        write(os.path.join(self.root, "ci", "plan.json"), json.dumps(plan, indent=2) + "\n")
+
+    def run(self, *command, **changes):
+        env = dict(self.env)
+        env.update(changes)
+        return subprocess.run(list(command), cwd=self.root, env=env, capture_output=True, text=True, timeout=300)
+
+    def outputs(self):
+        return dict(line.split("=", 1) for line in read(self.env["GITHUB_OUTPUT"]).splitlines() if "=" in line)
+
+    def calls(self, prefix=""):
+        path = os.path.join(self.state, "calls.log")
+        if not os.path.exists(path):
+            return []
+        return [line for line in read(path).splitlines() if line.startswith(prefix)]
+
+    def steps(self):
+        path = os.path.join(self.results, "steps.jsonl")
+        return [json.loads(line) for line in read(path).splitlines()] if os.path.exists(path) else []
+
+    def verdicts(self):
+        path = os.path.join(self.results, "experiments.jsonl")
+        return {entry["id"]: entry["verdict"] for entry in map(json.loads, read(path).splitlines())} if os.path.exists(path) else {}
+
+    def make_artifact(self, version="0.1.0", builder="x27", directory="dist/in/app-x27"):
+        """What the build job uploads: the zip, the installer filled in for it, the uninstaller."""
+        folder = os.path.join(self.root, directory)
+        os.makedirs(folder, exist_ok=True)
+        name = "ZoneCloak-%s-%s.zip" % (version, builder)
+        with open(os.path.join(folder, name), "wb") as handle:
+            handle.write(b"not really a zip: " + version.encode() + b"\n")
+        with open(os.path.join(folder, name), "rb") as handle:
+            digest = hashlib.sha256(handle.read()).hexdigest()
+        text = read(os.path.join(ROOT, "scripts", "install.sh.in"))
+        for placeholder, value in (("@VERSION@", version), ("@ZIP_NAME@", name), ("@ZIP_SHA256@", digest),
+                                   ("@REPO@", "example/zonecloak")):
+            text = text.replace(placeholder, value)
+        write(os.path.join(folder, "install.sh"), text)
+        shutil.copy(os.path.join(ROOT, "scripts", "uninstall.sh"), os.path.join(folder, "uninstall.sh"))
+        write(os.path.join(folder, "build-%s.json" % builder), "{}\n")
+        return folder, name, digest
+
+
+class TreeTestCase(unittest.TestCase):
+    def setUp(self):
+        self.tree = Tree()
+        self.addCleanup(self.tree.destroy)
+
+
+# ---------------------------------------------------------------------------------------------
+# plan: when a run publishes, and what "the full matrix" is
+# ---------------------------------------------------------------------------------------------
+
+class PlanTests(TreeTestCase):
+    def test_dev_version_never_publishes_and_never_asks(self):
+        self.tree.set_version("0.1.0-dev")
+        done = self.tree.run("ci/run.sh", "plan")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(self.tree.outputs()["publish"], "no")
+        self.assertEqual(self.tree.calls("gh "), [])
+
+    def test_released_version_is_an_ordinary_run(self):
+        self.tree.set_version("0.1.0")
+        done = self.tree.run("ci/run.sh", "plan", GH_VIEW="exists")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(self.tree.outputs()["publish"], "no")
+
+    def test_unreleased_version_switches_to_full_and_publishes(self):
+        self.tree.set_version("0.1.0")
+        plan = self.tree.plan()
+        plan["mode"] = "smoke"
+        self.tree.set_plan(plan)
+        done = self.tree.run("ci/run.sh", "plan", GH_VIEW="missing")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(self.tree.outputs()["publish"], "release")
+        self.assertEqual(self.tree.outputs()["mode"], "full")
+
+    def test_an_answer_that_cannot_be_read_stops_the_run(self):
+        self.tree.set_version("0.1.0")
+        done = self.tree.run("ci/run.sh", "plan", GH_VIEW="broken")
+        self.assertEqual(done.returncode, 1)
+        self.assertNotIn("publish", self.tree.outputs() if os.path.exists(self.tree.env["GITHUB_OUTPUT"]) else {})
+
+    def test_probe_is_not_combined_with_a_release(self):
+        self.tree.set_version("0.1.0")
+        plan = self.tree.plan()
+        plan["release_probe"] = True
+        self.tree.set_plan(plan)
+        self.tree.run("ci/run.sh", "plan", GH_VIEW="missing")
+        self.assertEqual(self.tree.outputs()["publish"], "release")
+
+    def test_release_is_refused_while_the_plan_is_narrowed(self):
+        # plan.json was left narrowed by an experiment when VERSION lost its -dev: fewer systems,
+        # only a part of the end-to-end run, or a system that fails on purpose. No release from that.
+        full = self.tree.plan()
+        narrowings = {
+            "one system": lambda plan: plan.update(systems=plan["systems"][-1:]),
+            "only the fixture part": lambda plan: plan.update(e2e=["fixture"]),
+            "a system that fails on purpose": lambda plan: plan["systems"][0].update(selftest_fail=True),
+        }
+        for name, narrow in narrowings.items():
+            with self.subTest(narrowing=name):
+                self.tree.set_version("0.1.0")
+                plan = json.loads(json.dumps(full))
+                narrow(plan)
+                self.tree.set_plan(plan)
+                if os.path.exists(self.tree.env["GITHUB_OUTPUT"]):
+                    os.remove(self.tree.env["GITHUB_OUTPUT"])
+                done = self.tree.run("ci/run.sh", "plan", GH_VIEW="missing")
+                self.assertEqual(done.returncode, 1)
+                self.assertIn("not the full matrix", done.stderr)
+                self.assertFalse(os.path.exists(self.tree.env["GITHUB_OUTPUT"]) and "publish" in self.tree.outputs())
+
+    def test_narrowed_plan_is_fine_for_a_run_that_does_not_publish(self):
+        self.tree.set_version("0.1.0-dev")
+        plan = self.tree.plan()
+        plan["systems"] = plan["systems"][-1:]
+        plan["e2e"] = ["fixture"]
+        self.tree.set_plan(plan)
+        done = self.tree.run("ci/run.sh", "plan")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(self.tree.outputs()["publish"], "no")
+
+    def test_draft_left_by_a_release_that_was_cut_off_stops_the_run(self):
+        self.tree.set_version("0.1.0")
+        done = self.tree.run("ci/run.sh", "plan", GH_VIEW="draft")
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("exists as a draft", done.stderr)
+
+    def test_plan_names_the_system_a_release_is_installed_on_afterwards(self):
+        self.tree.set_version("0.1.0-dev")
+        self.tree.run("ci/run.sh", "plan")
+        self.assertEqual(self.tree.outputs()["published_on"], self.tree.plan()["systems"][-1]["runner"])
+
+
+# ---------------------------------------------------------------------------------------------
+# the end-to-end script: skipped is not failed
+# ---------------------------------------------------------------------------------------------
+
+class EndToEndSkipTests(TreeTestCase):
+    def prepare(self):
+        # Two absolute paths of macOS tools, replaced by names the stubs answer to. Nothing else
+        # of the script is changed.
+        path = os.path.join(self.tree.root, "ci", "e2e.sh")
+        text = read(path)
+        lsregister = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
+        self.assertIn("/usr/libexec/PlistBuddy", text)
+        self.assertIn(lsregister, text)
+        write(path, text.replace("/usr/libexec/PlistBuddy", "PlistBuddy").replace(lsregister, "lsregister"), 0o755)
+        app = os.path.join(self.tree.base, "ZoneCloak.app")
+        write(os.path.join(app, "Contents", "Helpers", "ZCProbe.app", "Contents", "MacOS", "zcprobe"), "#!/bin/bash\n", 0o755)
+        write(os.path.join(app, "Contents", "Helpers", "ZCProbe.app", "Contents", "Info.plist"), "<plist/>\n")
+        write(os.path.join(app, "Contents", "MacOS", "zonecloak"),
+              "#!/bin/bash\nprintf 'zonecloak %s\\n' \"$*\" >>\"$STUB_STATE/calls.log\"\n", 0o755)
+        return app
+
+    def test_run_that_is_out_of_time_fails(self):
+        # Nothing was run: not a scenario, not a browser. In a run that gates a release that is
+        # a failure of every one of them, with a verdict to match.
+        app = self.prepare()
+        done = self.tree.run("bash", "ci/e2e.sh", ZC_APP=app, ZC_BUDGET_SECONDS="0")
+        self.assertEqual(done.returncode, 1)
+        steps = self.tree.steps()
+        self.assertEqual([step for step in steps if step["status"] == "skip"], [])
+        failed = [step["name"] for step in steps if step["status"] == "fail"]
+        self.assertEqual(len([name for name in failed if "browser" not in name]), 10, failed)
+        self.assertEqual(len([name for name in failed if "browser" in name]), 4, failed)
+        self.assertEqual(self.tree.verdicts(), {"S6-chrome": "FAIL", "S6-edge": "FAIL", "S6-firefox": "FAIL", "S6-safari": "FAIL"})
+        folded = self.tree.run("bash", "-c", ". ci/lib.sh && finish_result")
+        self.assertIn("result: fail", folded.stdout)
+
+    def test_part_left_out_by_plan_json_is_not_run(self):
+        # An experiment may leave the browsers out; cmd_plan refuses to release from such a plan.
+        app = self.prepare()
+        plan = self.tree.plan()
+        plan["e2e"] = ["fixture"]
+        self.tree.set_plan(plan)
+        self.tree.run("bash", "ci/e2e.sh", ZC_APP=app, ZC_BUDGET_SECONDS="0")
+        names = [step["name"] for step in self.tree.steps()]
+        self.assertFalse([name for name in names if "browser" in name], names)
+
+    def test_app_that_had_to_be_killed_fails_the_run(self):
+        # The scenario before may have passed, but the app it left would not quit. The functions
+        # are the script's own; only what they call on a Mac is replaced.
+        self.prepare()
+        script = r'''
+export ZC_APP="$1"
+sed -n '1,/^# --- running them/p' ci/e2e.sh >ci/e2e-definitions.sh    # everything above the part that runs the scenarios
+. ci/e2e-definitions.sh
+cli() { return 0; }
+tool_pid() { echo 4242; }            # the app never goes away
+kill() { echo "kill $*"; }
+sleep() { :; }
+stop_fixture() { :; }
+expect() { return 0; }
+fresh_tool ask; echo "fresh_tool returned $?"
+echo "ZC_FAILED=$ZC_FAILED"
+'''
+        done = self.tree.run("bash", "-c", script, "bash", os.path.join(self.tree.base, "ZoneCloak.app"))
+        self.assertIn("fresh_tool returned 0", done.stdout)
+        self.assertIn("ZC_FAILED=1", done.stdout)
+        failed = [step["name"] for step in self.tree.steps() if step["status"] == "fail"]
+        self.assertEqual(failed, ["e2e: the app of the scenario before quit when it was asked (local)"])
+
+    def test_crash_report_fails_the_run(self):
+        reports = os.path.join(self.tree.env["HOME"], "Library", "Logs", "DiagnosticReports")
+        os.makedirs(reports)
+        script = '. ci/lib.sh; no_crash_reports; echo "returned $?"'
+        self.assertIn("returned 0", self.tree.run("bash", "-c", script).stdout)
+        write(os.path.join(reports, "Safari-2026-11-29-000000.ips"), "{}\n")
+        self.assertIn("returned 0", self.tree.run("bash", "-c", script).stdout, "somebody else's crash is not ours")
+        for name in ("zonecloak-2026-11-29-000000.ips", "zcprobe_2026.ips", "zcfixture-x.ips"):
+            with self.subTest(report=name):
+                write(os.path.join(reports, name), "{}\n")
+                done = self.tree.run("bash", "-c", script)
+                self.assertIn("returned 1", done.stdout)
+                self.assertTrue(os.path.exists(os.path.join(self.tree.results, "logs", name)), "the report is kept with the results")
+                os.remove(os.path.join(reports, name))
+
+    def test_each_run_starts_with_an_empty_beacon_log(self):
+        # The waits of the browser part are met by lines of the beacon's log, and the labels
+        # carry no build id: lines of an earlier run in the same job must not be there.
+        text = read(os.path.join(self.tree.root, "ci", "e2e.sh"))
+        running = text[text.index("# --- running them"):]
+        self.assertLess(running.index('rm -f "$data/beacon-log.jsonl"'), running.index("if start_beacon; then"))
+
+
+# ---------------------------------------------------------------------------------------------
+# S11: what the baseline excuses
+# ---------------------------------------------------------------------------------------------
+
+class S11BaselineTests(TreeTestCase):
+    def test_only_what_was_added_counts_as_left_behind(self):
+        script = r'''
+set -uo pipefail
+data="$1"; id=local
+eval "$(sed -n '/^nothing_left() {/,/^}/p' ci/s11.sh)"
+state="$data/now.txt"
+traces() { cat "$state"; }
+printf '%s\n' "preference domain: app.zonecloak.Old" | sort >"$data/s11-traces-baseline-$id.txt"
+cp "$data/s11-traces-baseline-$id.txt" "$state"
+nothing_left same; echo "same returned $?"
+printf '%s\n' "preference domain: app.zonecloak.Old" "~/Library/Caches/app.zonecloak.ZoneCloak" | sort >"$state"
+nothing_left more; echo "more returned $?"
+'''
+        data = os.path.join(self.tree.base, "data")
+        os.makedirs(data)
+        done = self.tree.run("bash", "-c", script, "bash", data)
+        self.assertIn("same returned 0", done.stdout)
+        self.assertIn("more returned 1", done.stdout)
+        self.assertIn("~/Library/Caches/app.zonecloak.ZoneCloak", done.stdout)
+
+    def test_baseline_that_would_excuse_a_leftover_fails_the_experiment(self):
+        # A process, a session variable or an installed copy that survived the clearing would be
+        # in the baseline, and every uninstall after it would be excused for leaving the same.
+        # (The clearing itself is not run here: it removes things by absolute path.)
+        text = read(os.path.join(self.tree.root, "ci", "s11.sh"))
+        scrub = text[text.index("\nscrub() {"):text.index("\nt_install() {")]
+        guard = "grep -E '^(process:|session variable:|/Applications/|\\(home\\)/Applications/)' \"$data/s11-traces-baseline-$id.txt\""
+        self.assertIn(guard, scrub)
+        self.assertIn('scrub || failed=1', text)
+        for line, counts in (("process: something from ZoneCloak.app is running", True), ("session variable: TZ", True),
+                             ("/Applications/ZoneCloak.app", True), ("(home)/Applications/ZoneCloak.app", True),
+                             ("preference domain: app.zonecloak.ZCProbe", False)):
+            found = subprocess.run(["grep", "-E", r"^(process:|session variable:|/Applications/|\(home\)/Applications/)"],
+                                   input=line + "\n", capture_output=True, text=True).returncode == 0
+            self.assertEqual(found, counts, line)
+
+
+# ---------------------------------------------------------------------------------------------
+# release-prepare and release
+# ---------------------------------------------------------------------------------------------
+
+class ReleaseTests(TreeTestCase):
+    def setUp(self):
+        super().setUp()
+        self.tree.set_version("0.1.0")
+
+    def prepare(self, **changes):
+        return self.tree.run("ci/run.sh", "release-prepare", **changes)
+
+    def test_four_assets_and_the_checksums_of_three(self):
+        _, name, digest = self.tree.make_artifact()
+        done = self.prepare(ZC_PUBLISH="release")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        release = os.path.join(self.tree.root, "dist", "release")
+        self.assertEqual(sorted(os.listdir(release)), ["SHA256SUMS", name, "install.sh", "uninstall.sh"])
+        sums = dict(reversed(line.split()) for line in read(os.path.join(release, "SHA256SUMS")).splitlines())
+        self.assertEqual(sorted(sums), [name, "install.sh", "uninstall.sh"])
+        self.assertEqual(sums[name], digest)
+        self.assertIn("zip_sha256='%s'" % digest, read(os.path.join(release, "install.sh")))
+        self.assertIn("zip_name='%s'" % name, read(os.path.join(release, "install.sh")))
+        # The notes give the install command of this repository and this version, filled in here.
+        notes = read(os.path.join(self.tree.root, "dist", "release-notes.md"))
+        self.assertIn("curl -fsSL https://github.com/example/zonecloak/releases/download/v0.1.0/install.sh | bash", notes)
+        self.assertNotIn("@REPO@", notes)
+        self.assertNotIn("@VERSION@", notes)
+
+    def test_files_directly_in_the_download_directory_are_found_too(self):
+        self.tree.make_artifact(directory="dist/in")
+        done = self.prepare(ZC_PUBLISH="release")
+        self.assertEqual(done.returncode, 0, done.stderr)
+
+    def test_installer_of_another_archive_is_refused(self):
+        folder, name, _ = self.tree.make_artifact()
+        with open(os.path.join(folder, name), "ab") as handle:
+            handle.write(b"changed after the installer was made\n")
+        done = self.prepare(ZC_PUBLISH="release")
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("does not carry the checksum", read(os.path.join(self.tree.results, "logs", "installer-names-this-archive.txt")))
+
+    def test_missing_uninstaller_is_refused(self):
+        folder, _, _ = self.tree.make_artifact()
+        os.remove(os.path.join(folder, "uninstall.sh"))
+        self.assertEqual(self.prepare(ZC_PUBLISH="release").returncode, 1)
+
+    def test_release_without_notes_is_refused(self):
+        self.tree.make_artifact(version="0.1.1")
+        self.tree.set_version("0.1.1")
+        self.assertEqual(self.prepare(ZC_PUBLISH="release").returncode, 1)
+        self.assertEqual(self.prepare(ZC_PUBLISH="probe").returncode, 0)
+
+    def test_notes_copied_from_an_earlier_release_name_this_one(self):
+        # 0.1.1 is released with notes that started as a copy of those of 0.1.0.
+        self.tree.make_artifact(version="0.1.1")
+        self.tree.set_version("0.1.1")
+        shutil.copy(os.path.join(self.tree.root, "docs", "release-notes", "0.1.0.md"),
+                    os.path.join(self.tree.root, "docs", "release-notes", "0.1.1.md"))
+        done = self.prepare(ZC_PUBLISH="release")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        notes = read(os.path.join(self.tree.root, "dist", "release-notes.md"))
+        self.assertIn("/releases/download/v0.1.1/install.sh | bash", notes)
+        self.assertNotIn("v0.1.0", notes)
+
+    def test_notes_that_tell_people_to_install_another_version_are_refused(self):
+        self.tree.make_artifact(version="0.1.1")
+        self.tree.set_version("0.1.1")
+        write(os.path.join(self.tree.root, "docs", "release-notes", "0.1.1.md"),
+              "curl -fsSL https://github.com/example/zonecloak/releases/download/v0.1.0/install.sh | bash\n")
+        self.assertEqual(self.prepare(ZC_PUBLISH="release").returncode, 1)
+        write(os.path.join(self.tree.root, "docs", "release-notes", "0.1.1.md"),
+              "curl -fsSL https://github.com/example/zonecloak/releases/download/v0.1.1/install.sh | bash\n"
+              "(as before: https://github.com/example/zonecloak/releases/download/v0.1.0/install.sh)\n")
+        self.assertEqual(self.prepare(ZC_PUBLISH="release").returncode, 1, "another release is named next to this one")
+
+    def test_readme_that_still_gives_the_command_of_another_version_is_refused(self):
+        self.tree.make_artifact(version="0.1.1")
+        self.tree.set_version("0.1.1", readme_version="0.1.0")
+        shutil.copy(os.path.join(self.tree.root, "docs", "release-notes", "0.1.0.md"),
+                    os.path.join(self.tree.root, "docs", "release-notes", "0.1.1.md"))
+        done = self.prepare(ZC_PUBLISH="release")
+        self.assertEqual(done.returncode, 1)
+        log = read(os.path.join(self.tree.results, "logs", "the-notes-and-the-README-give-this-release-s-install-command.txt"))
+        self.assertIn("README.md does not give the command", log)
+
+    def test_probe_does_not_judge_the_readme(self):
+        self.tree.make_artifact(version="0.1.1")
+        self.tree.set_version("0.1.1", readme_version="0.1.0")
+        shutil.copy(os.path.join(self.tree.root, "docs", "release-notes", "0.1.0.md"),
+                    os.path.join(self.tree.root, "docs", "release-notes", "0.1.1.md"))
+        self.assertEqual(self.prepare(ZC_PUBLISH="probe").returncode, 0)
+
+    def test_release_is_created_once_with_every_asset(self):
+        _, name, _ = self.tree.make_artifact()
+        self.assertEqual(self.prepare(ZC_PUBLISH="release").returncode, 0)
+        done = self.tree.run("ci/run.sh", "release", ZC_PUBLISH="release")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(self.tree.calls("gh "), [
+            "gh api repos/example/zonecloak/git/ref/tags/v0.1.0",          # is the tag free?
+            "gh release create v0.1.0 --prerelease --target %s --title ZoneCloak 0.1.0 --notes-file dist/release-notes.md "
+            "dist/release/SHA256SUMS dist/release/%s dist/release/install.sh dist/release/uninstall.sh"
+            % (self.tree.env["GITHUB_SHA"], name)])
+        # What the job that installs the release afterwards goes by.
+        self.assertEqual(self.tree.outputs().get("created"), "true")
+
+    def test_tag_left_by_a_deleted_release_stops_the_release(self):
+        # The new release would point at the old commit while its assets come from this one.
+        self.tree.make_artifact()
+        self.assertEqual(self.prepare(ZC_PUBLISH="release").returncode, 0)
+        done = self.tree.run("ci/run.sh", "release", ZC_PUBLISH="release", GH_TAG="exists")
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual([call for call in self.tree.calls("gh ") if call.startswith("gh release")], [])
+        self.assertNotIn("created", self.tree.outputs() if os.path.exists(self.tree.env["GITHUB_OUTPUT"]) else {})
+
+    def test_failed_create_fails_the_job_and_touches_nothing_else(self):
+        self.tree.make_artifact()
+        self.prepare(ZC_PUBLISH="release")
+        done = self.tree.run("ci/run.sh", "release", ZC_PUBLISH="release", GH_CREATE_EXIT="1")
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual(len(self.tree.calls("gh release")), 1)          # no edit, no delete, no upload after it
+        self.assertNotIn("created", self.tree.outputs() if os.path.exists(self.tree.env["GITHUB_OUTPUT"]) else {})
+
+    def test_probe_deletes_its_own_tag_only_and_fails_on_a_bad_download(self):
+        _, name, _ = self.tree.make_artifact()
+        self.prepare(ZC_PUBLISH="probe")
+        # The download does not match: the stub serves something else under that name.
+        write(os.path.join(self.tree.state, "served", name), "something else\n")
+        done = self.tree.run("ci/run.sh", "release", ZC_PUBLISH="probe")
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual(self.tree.verdicts(), {"S0-release": "FAIL"})
+        gh = self.tree.calls("gh ")
+        self.assertTrue(gh[0].startswith("gh release create ci-probe-77 --prerelease --target "), gh)
+        self.assertEqual(gh[-1], "gh release delete ci-probe-77 --cleanup-tag --yes")
+        # The download carried no token.
+        self.assertEqual(len(self.tree.calls("curl ")), 1)
+
+    def test_probe_passes_on_a_matching_download(self):
+        folder, name, _ = self.tree.make_artifact()
+        self.prepare(ZC_PUBLISH="probe")
+        shutil.copy(os.path.join(folder, name), os.path.join(self.tree.state, "served", name))
+        done = self.tree.run("ci/run.sh", "release", ZC_PUBLISH="probe", GH_TOKEN="secret", GITHUB_TOKEN="secret")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(self.tree.verdicts(), {"S0-release": "PASS"})
+
+    def test_no_publish_value_creates_nothing(self):
+        self.tree.make_artifact()
+        self.prepare()
+        done = self.tree.run("ci/run.sh", "release")
+        self.assertEqual(done.returncode, 0)
+        self.assertEqual(self.tree.calls("gh "), [])
+
+
+# ---------------------------------------------------------------------------------------------
+# published: can it pass without having installed anything?
+# ---------------------------------------------------------------------------------------------
+
+class PublishedTests(TreeTestCase):
+    def setUp(self):
+        super().setUp()
+        self.tree.set_version("0.1.0")
+
+    def published(self, **changes):
+        done = self.tree.run("ci/run.sh", "published", **changes)
+        return done, {step["name"]: step["status"] for step in self.tree.steps()}
+
+    def test_failed_download_is_a_failed_step_and_a_failed_job(self):
+        done, steps = self.published(CURL_EXIT="22")
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual(steps["install from the public address"], "fail")
+        self.assertEqual(self.tree.verdicts(), {"published": "FAIL"})
+
+    def test_empty_script_passes_its_own_step_but_not_the_job(self):
+        # The address answers with nothing: the shell runs nothing and says nothing.
+        write(os.path.join(self.tree.state, "served", "install.sh"), "")
+        write(os.path.join(self.tree.state, "served", "uninstall.sh"), "")
+        done, steps = self.published()
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual(steps["install from the public address"], "pass")
+        self.assertEqual(steps["the installed version is 0.1.0"], "fail")
+        self.assertEqual(steps["the app answers"], "fail")
+        self.assertEqual(self.tree.verdicts(), {"published": "FAIL"})
+
+    def test_download_carries_no_token_and_names_the_released_version(self):
+        self.published(GH_TOKEN="secret", GITHUB_TOKEN="secret")
+        calls = self.tree.calls("curl ")
+        self.assertTrue(calls[0].endswith(" https://github.com/example/zonecloak/releases/download/v0.1.0/install.sh"), calls)
+        self.assertTrue(calls[1].endswith(" https://github.com/example/zonecloak/releases/download/v0.1.0/uninstall.sh"), calls)
+
+    def test_published_check_downloads_without_retries(self):
+        # curl --retry writes a second attempt into the pipe after what the first one already
+        # wrote, and the README's command has no retries either.
+        self.published()
+        for call in self.tree.calls("curl "):
+            self.assertNotIn("--retry", call)
+
+    def test_download_that_arrives_with_its_first_part_twice_runs_nothing(self):
+        # What a retried download would hand the shell. The scripts are one function called on
+        # the last line, so nothing of such a stream may run.
+        installer = read(os.path.join(ROOT, "scripts", "install.sh.in"))
+        for cut in (500, 3000, 9000, 20000, len(installer) - 10):
+            with self.subTest(cut=cut):
+                write(os.path.join(self.tree.state, "served", "install.sh"),
+                      installer[:cut] + installer + "\necho RAN-SOMETHING\n")
+                done = self.tree.run("bash", "-c", 'curl -fsSL "$1/install.sh" | /bin/bash', "bash", "https://example.invalid")
+                self.assertNotIn("RAN-SOMETHING", done.stdout)
+
+
+# ---------------------------------------------------------------------------------------------
+# the results branch
+# ---------------------------------------------------------------------------------------------
+
+class ReportTests(TreeTestCase):
+    def test_results_are_published_without_a_token_in_the_tree_or_the_output(self):
+        remote = os.path.join(self.tree.base, "remote.git")
+        subprocess.run(["git", "init", "-q", "--bare", remote], check=True)
+        os.makedirs(os.path.join(self.tree.results, "logs"))
+        write(os.path.join(self.tree.results, "logs", "x.txt"), "a line\n")
+        done = self.tree.run("bash", "ci/report.sh", ZC_RESULTS_REMOTE=remote, ZC_JOB="test-mac27", GH_TOKEN="sekrit-token-value")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertNotIn("sekrit", done.stdout + done.stderr)
+        listing = subprocess.run(["git", "--git-dir", remote, "ls-tree", "-r", "--name-only", "ci-results"],
+                                 capture_output=True, text=True, check=True).stdout.split("\n")
+        sha = self.tree.env["GITHUB_SHA"]
+        self.assertIn("%s/test-mac27/result.json" % sha, listing)
+        self.assertIn("%s/test-mac27/logs/x.txt" % sha, listing)
+        self.assertIn("INDEX", listing)
+        grep = subprocess.run(["git", "--git-dir", remote, "grep", "-c", "sekrit", "ci-results"], capture_output=True, text=True)
+        self.assertEqual(grep.stdout, "")
+
+    def test_results_that_cannot_be_pushed_do_not_keep_a_release_from_being_checked(self):
+        # In the release job the results are published after the release was created. If that
+        # fails the job fails, but the job that installs the release from its public address goes
+        # by whether the release was created.
+        write(os.path.join(self.tree.bin, "sleep"), "#!/bin/bash\nexit 0\n", 0o755)      # no waiting between the six attempts
+        os.makedirs(os.path.join(self.tree.results, "logs"))
+        done = self.tree.run("bash", "ci/report.sh", ZC_RESULTS_REMOTE=os.path.join(self.tree.base, "no-such-remote.git"),
+                             ZC_JOB="release")
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("results could not be published after 6 attempts", done.stderr)
+        workflow = read(os.path.join(ROOT, ".github", "workflows", "ci.yml"))
+        published = workflow[workflow.index("\n  published:"):]
+        self.assertIn("needs.plan.outputs.publish == 'release' && needs.release.outputs.created == 'true'", published)
+        self.assertNotIn("needs.release.result", published)
+        release_job = workflow[workflow.index("\n  release:"):workflow.index("\n  published:")]
+        self.assertIn("created: ${{ steps.release.outputs.created }}", release_job)
+        self.assertLess(release_job.index("- id: release"), release_job.index("run: ci/run.sh release\n"))
+
+    def test_attestation_is_rehearsed_by_the_probe(self):
+        workflow = read(os.path.join(ROOT, ".github", "workflows", "ci.yml"))
+        release_job = workflow[workflow.index("\n  release:"):workflow.index("\n  published:")]
+        attest = release_job[:release_job.index("uses: actions/attest@")]
+        self.assertTrue(attest.rstrip().endswith("- if: ${{ needs.plan.outputs.publish != 'no' }}"), attest[-200:])
+
+
+# ---------------------------------------------------------------------------------------------
+# smoke: what the step "self-check with browsers" goes by
+# ---------------------------------------------------------------------------------------------
+
+# A fake app. With FAKE_BROWSERS=unverified its self-check verified no browser at all, and says
+# so the way the real report does (Sources/ZCCore/DoctorModel.swift: a report passes when the
+# launch check passed and nothing failed; INCONCLUSIVE and SKIPPED do not count against it, so
+# the command exits 0).
+FAKE_APP_CLI = r"""#!/bin/bash
+printf 'zonecloak %s\n' "$*" >>"$STUB_STATE/calls.log"
+case "$*" in
+  version) echo 0.1.0 ;;
+  status) mkdir -p "$ZC_HOME/canary" "$ZC_HOME/logs"; : >"$STUB_STATE/app-running"; echo enabled ;;
+  "status --json") echo '{}' ;;
+  "zone "*) echo ok ;;
+  "doctor --session")
+    echo "[PASS] An app started with the zone reads it  (libc=target)"
+    echo "Result: the core mechanism works on this Mac." ;;
+  "doctor --browsers")
+    echo "[PASS] An app started with the zone reads it  (libc=target)"
+    if [ "${FAKE_BROWSERS:-}" = unverified ]; then
+      echo "[INCONCLUSIVE] Chrome: every channel of the verify page shows the target zone  (page=no-result)"
+      echo "[INCONCLUSIVE] Edge: every channel of the verify page shows the target zone  (launch=failed)"
+      echo "[INCONCLUSIVE] Firefox: every channel of the verify page shows the target zone  (verify-server=unavailable)"
+      echo "[SKIPPED] Safari: every channel of the verify page shows the target zone  (not-installed)"
+    else
+      for browser in Chrome Edge Firefox ${FAKE_BROWSERS:-Safari}; do
+        echo "[PASS] $browser: every channel of the verify page shows the target zone  (first-script=target)"
+      done
+    fi
+    echo "[INFO] login item  (status=not-found)"
+    echo "Result: the core mechanism works on this Mac." ;;
+  "debug show-menu"*) ;;
+  quit) rm -f "$STUB_STATE/app-running"; echo quitting ;;
+  *) echo "usage: zonecloak <command>" >&2; exit 2 ;;
+esac
+"""
+
+SMOKE_OPEN = r"""#!/usr/bin/env python3
+# open -n -g APP [--env K=V]... --args hello --out FILE: writes what the real "hello" reports.
+import json, sys
+args = sys.argv[1:]
+env = dict(a.split("=", 1) for i, a in enumerate(args) if i and args[i - 1] == "--env")
+out = args[args.index("--out") + 1]
+zone = env.get("TZ")
+json.dump({"version": "0.1.0", "os": "27.0.1", "environment": env, "foundationZone": zone or "GMT",
+           "foundationOffsetSeconds": 32400 if zone else 0, "libc": {"gmtoffSeconds": 32400 if zone else 0},
+           "parentPid": 1}, open(out, "w"))
+"""
+
+SMOKE_PGREP = r"""#!/bin/bash
+case "$1" in
+  -f) [ -f "$STUB_STATE/app-running" ] && exit 0 ;;
+esac
+exit 1
+"""
+
+
+class SmokeTests(TreeTestCase):
+    def smoke(self, **changes):
+        app = os.path.join(self.tree.base, "ZoneCloak.app")
+        write(os.path.join(app, "Contents", "MacOS", "zonecloak"), FAKE_APP_CLI, 0o755)
+        write(os.path.join(self.tree.bin, "open"), SMOKE_OPEN, 0o755)
+        write(os.path.join(self.tree.bin, "pgrep"), SMOKE_PGREP, 0o755)
+        done = self.tree.run("bash", "ci/smoke.sh", ZC_APP=app, **changes)
+        return done, {step["name"]: step["status"] for step in self.tree.steps()}
+
+    def test_self_check_that_verified_everything_passes(self):
+        done, steps = self.smoke()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(set(steps.values()), {"pass"}, steps)
+        self.assertIn("the self-check verified all four browsers (local)", steps)
+
+    def test_self_check_that_verified_no_browser_fails_the_run(self):
+        # The command exits 0 (the core mechanism works), which is right for a person. The gate
+        # goes by the report: not one browser was verified.
+        done, steps = self.smoke(FAKE_BROWSERS="unverified")
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual(steps["self-check with browsers (local)"], "pass")
+        self.assertEqual(steps["the self-check verified all four browsers (local)"], "fail")
+
+    def test_self_check_without_one_of_the_browsers_fails_the_run(self):
+        done, steps = self.smoke(FAKE_BROWSERS="Opera")
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual(steps["the self-check verified all four browsers (local)"], "fail")
+        log = read(os.path.join(self.tree.results, "logs", "the-self-check-verified-all-four-browsers-local.txt"))
+        self.assertIn("no passed check for Safari", log)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

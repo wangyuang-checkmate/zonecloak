@@ -79,6 +79,7 @@ step "the app is running ($id)" app_running
 step "zone ($id)" cli zone "$zone"
 step "status as JSON ($id)" cli_to "$ZC_RESULTS/data/status-$id.json" status --json
 step "self-check ($id)" cli_to "$ZC_RESULTS/data/doctor-$id.txt" doctor --session
+step "the self-check verified everything it looked at ($id)" doctor_verified "$ZC_RESULTS/data/doctor-$id.txt"
 
 # The same with a look at every installed browser. The runner images carry Chrome, Edge and
 # Firefox still in quarantine, which would stop their first start at a dialog nobody can answer.
@@ -94,6 +95,7 @@ browsers_left() {
   [ -z "$left" ] || { echo "still running:$left"; return 1; }
 }
 step "self-check with browsers ($id)" cli_to "$ZC_RESULTS/data/doctor-browsers-$id.txt" doctor --browsers
+step "the self-check verified all four browsers ($id)" doctor_verified "$ZC_RESULTS/data/doctor-browsers-$id.txt" browsers
 sleep 2
 screencapture -x "$ZC_RESULTS/shots/after-browsers-$id.png" 2>/dev/null || true
 # The self-check asks each browser to quit and never forces one. A browser that would not quit

@@ -22,10 +22,18 @@ mode = plan.get("mode", "smoke")
 publish = "no"
 
 if "-dev" not in version:
-    probe = subprocess.run(["gh", "release", "view", "v" + version, "--json", "tagName"],
+    probe = subprocess.run(["gh", "release", "view", "v" + version, "--json", "tagName,isDraft"],
                            capture_output=True, text=True)
     if probe.returncode == 0:
-        pass  # already released: an ordinary run
+        try:
+            draft = json.loads(probe.stdout).get("isDraft")
+        except ValueError:
+            draft = False
+        if draft:
+            # A release job that was cut off while it uploaded leaves a draft. It is neither released nor absent.
+            sys.stderr.write("v%s exists as a draft: delete the draft, then run again\n" % version)
+            sys.exit(1)
+        # already released: an ordinary run
     elif "not found" in (probe.stderr + probe.stdout).lower():
         mode, publish = "full", "release"
     else:
@@ -37,6 +45,18 @@ if publish == "no" and plan.get("release_probe"):
 builders = plan["builders"]
 if publish == "release":
     builders = builders[:1]  # a release is built once, by the first builder listed
+    # A release is made from a run of the whole matrix. A plan that an experiment left narrowed
+    # must not pass for one.
+    narrowed = []
+    if "e2e" in plan:
+        narrowed.append('"e2e" restricts the end-to-end run')
+    if len(plan["systems"]) < 3:
+        narrowed.append("fewer than three systems")
+    if any(system.get("selftest_fail") for system in plan["systems"]):
+        narrowed.append("a system that fails on purpose")
+    if narrowed:
+        sys.stderr.write("ci/plan.json is not the full matrix (%s): no release from this run\n" % "; ".join(narrowed))
+        sys.exit(1)
 
 print("mode=" + mode)
 print("version=" + version)
@@ -58,6 +78,7 @@ cmd_linux() {
   step "python syntax" python3 -m py_compile ci/beacon.py
   step "beacon tests" python3 ci/tests/test_beacon.py
   step "installer tests" python3 ci/tests/test_scripts.py
+  step "release path tests" python3 ci/tests/test_ci.py
   if command -v shellcheck >/dev/null 2>&1; then
     # Warnings and errors fail the job; informational notes differ between shellcheck versions.
     # The installer is a template, so its name does not end in .sh.
@@ -168,12 +189,43 @@ cmd_release_prepare() {
     echo "$zip $sum"' || return 1
   step "checksums" sh -c 'cd dist/release && shasum -a 256 -- * >SHA256SUMS && cat SHA256SUMS' || return 1
   if [ -f "docs/release-notes/$version.md" ]; then
-    cp "docs/release-notes/$version.md" dist/release-notes.md
+    # The notes name the repository and the version through placeholders, so that notes copied
+    # from an earlier release cannot tell people to install that one.
+    sed -e "s|@REPO@|${GITHUB_REPOSITORY:-}|g" -e "s|@VERSION@|$version|g" "docs/release-notes/$version.md" >dist/release-notes.md
+    if [ "${ZC_PUBLISH:-no}" = "release" ]; then
+      step "the notes and the README give this release's install command" install_command_is_current "$version" || return 1
+    fi
   elif [ "${ZC_PUBLISH:-no}" = "release" ]; then
     step "release notes for $version" false
     return 1
   else
     printf 'ZoneCloak %s\n' "$version" >dist/release-notes.md
+  fi
+}
+
+# install_command_is_current VERSION  The command people copy, in the release notes and in the
+# README, is exactly the one the "published" job runs after the release.
+# shellcheck disable=SC2329  # run by name, through step
+install_command_is_current() {
+  local command file
+  command="curl -fsSL https://github.com/${GITHUB_REPOSITORY:?}/releases/download/v$1/install.sh | bash"
+  for file in dist/release-notes.md README.md; do
+    grep -q -F -- "$command" "$file" || { echo "$file does not give the command: $command"; return 1; }
+    if grep -E -o 'releases/download/v[^/]+/' "$file" | grep -v -F "releases/download/v$1/" | grep -q .; then
+      echo "$file names another release as well:"
+      grep -n -E 'releases/download/v[^/]+/' "$file" | grep -v -F "releases/download/v$1/"
+      return 1
+    fi
+  done
+}
+
+# tag_is_free VERSION  A tag left behind by a deleted release would make the new release point
+# at the old commit while its assets come from this one.
+# shellcheck disable=SC2329  # run by name, through step
+tag_is_free() {
+  if gh api "repos/${GITHUB_REPOSITORY:?}/git/ref/tags/v$1" >/dev/null 2>&1; then
+    echo "the tag v$1 exists already, without a release: delete the tag, then run again"
+    return 1
   fi
 }
 
@@ -199,8 +251,12 @@ cmd_release() {
     release)
       local flags=()
       case "$version" in 0.*) flags+=(--prerelease) ;; esac
+      step "the tag v$version does not exist yet" tag_is_free "$version" || return 1
       step "create release v$version" gh release create "v$version" ${flags[@]+"${flags[@]}"} --target "$GITHUB_SHA" \
         --title "ZoneCloak $version" --notes-file dist/release-notes.md dist/release/* || return 1
+      # For the job that installs the release from its public address: it depends on this, and
+      # not on whether the steps after it (publishing the results) went well.
+      [ -z "${GITHUB_OUTPUT:-}" ] || echo "created=true" >>"$GITHUB_OUTPUT"
       ;;
     *)
       skip "release" "publish=$publish"
@@ -215,12 +271,22 @@ cmd_release() {
 # nothing, which is why the steps after the first check what is really there.
 # shellcheck disable=SC2329  # these four are run by name, through step
 published_install() {
-  env -u GH_TOKEN -u GITHUB_TOKEN curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors "$1/install.sh" | /bin/bash
+  # No --retry here: a retried download writes into the pipe again after what its first attempt
+  # already wrote, and the README's command has none either.
+  env -u GH_TOKEN -u GITHUB_TOKEN curl -fsSL "$1/install.sh" | /bin/bash
 }
 
 # shellcheck disable=SC2329
 published_uninstall() {
-  env -u GH_TOKEN -u GITHUB_TOKEN curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors "$1/uninstall.sh" | /bin/bash
+  env -u GH_TOKEN -u GITHUB_TOKEN curl -fsSL "$1/uninstall.sh" | /bin/bash
+}
+
+# shellcheck disable=SC2329
+published_doctor() {
+  ZC_LANG=en "$1" doctor >"$ZC_RESULTS/data/doctor-published.txt" 2>&1
+  local code=$?
+  cat "$ZC_RESULTS/data/doctor-published.txt"
+  [ "$code" -eq 0 ] && doctor_verified "$ZC_RESULTS/data/doctor-published.txt"
 }
 
 # shellcheck disable=SC2329
@@ -238,7 +304,7 @@ cmd_published() {
   step "install from the public address" published_install "$base" || ok=0
   step "the installed version is $version" published_version_is "$zc" "$version" || ok=0
   step "the app answers" "$zc" status || ok=0
-  step "self-check" "$zc" doctor || ok=0
+  step "self-check" published_doctor "$zc" || ok=0
   step "uninstall with the released uninstaller" published_uninstall "$base" || ok=0
   step "nothing installed is left" published_nothing_left || ok=0
   if [ "$ok" -eq 1 ]; then

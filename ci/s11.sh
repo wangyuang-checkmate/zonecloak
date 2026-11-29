@@ -32,6 +32,10 @@ failed=0
 traces() {
   {
     find "$HOME/Library" -maxdepth 4 \( -iname '*zonecloak*' -o -iname '*zcprobe*' \) 2>/dev/null | sed "s|^$HOME|~|"
+    # This user's private cache and temporary folders, where the system keeps a folder per app.
+    for private in "$(getconf DARWIN_USER_CACHE_DIR 2>/dev/null)" "$(getconf DARWIN_USER_TEMP_DIR 2>/dev/null)"; do
+      [ -d "$private" ] && find "$private" -maxdepth 2 \( -iname '*zonecloak*' -o -iname '*zcprobe*' \) 2>/dev/null | sed "s|^$private|(private folder) |"
+    done
     [ -e "$installed" ] && echo "$installed"
     [ -e "$HOME/Applications/ZoneCloak.app" ] && echo "(home)/Applications/ZoneCloak.app"
     defaults domains 2>/dev/null | tr ',' '\n' | sed 's/^ *//' | grep -i -e zonecloak -e zcprobe | sed 's/^/preference domain: /'
@@ -157,10 +161,19 @@ scrub() {
   /bin/launchctl unsetenv TZ 2>/dev/null
   /bin/launchctl unsetenv __XPC_TZ 2>/dev/null
   rm -rf "$installed" "$HOME/Applications/ZoneCloak.app"
+  for private in "$(getconf DARWIN_USER_CACHE_DIR 2>/dev/null)" "$(getconf DARWIN_USER_TEMP_DIR 2>/dev/null)"; do
+    [ -d "$private" ] && find "$private" -maxdepth 2 \( -iname '*zonecloak*' -o -iname '*zcprobe*' \) -prune -exec rm -rf {} + 2>/dev/null
+  done
   traces >"$data/s11-traces-baseline-$id.txt"
   cat "$data/s11-traces-baseline-$id.txt"
   # A domain the preference daemon still remembers, or a container the system protects, may
-  # survive the scrub; whatever is listed here is not held against the uninstaller.
+  # survive the scrub; such a line is not held against the uninstaller. A process, a session
+  # variable or an installed copy in the baseline is another matter: everything measured after
+  # it would be excused by it.
+  if grep -E '^(process:|session variable:|/Applications/|\(home\)/Applications/)' "$data/s11-traces-baseline-$id.txt"; then
+    echo "the account is not clean enough to measure against"
+    return 1
+  fi
   return 0
 }
 
@@ -182,10 +195,11 @@ t_install() {
 }
 
 t_doctor() {
-  "$zc" doctor --session >"$data/s11-doctor-$id.txt" 2>&1
+  ZC_LANG=en "$zc" doctor --session >"$data/s11-doctor-$id.txt" 2>&1
   local code=$?
   cat "$data/s11-doctor-$id.txt"
   [ "$code" -eq 0 ] || { echo "doctor: exit $code"; return 1; }
+  doctor_verified "$data/s11-doctor-$id.txt" || return 1
   grep -q "in-applications-folder=yes" "$data/s11-doctor-$id.txt" || { echo "the report does not see the app in /Applications"; return 1; }
 }
 
@@ -245,7 +259,9 @@ t_uninstall_trashed() {
   "$zc" zone Asia/Tokyo || return 1
   "$zc" autostart on || return 1
   quit_app || return 1
-  mkdir -p "$work/trash" && mv "$installed" "$work/trash/" || return 1
+  # Gone for good, as after the Trash was emptied: a copy moved elsewhere on this disk would be
+  # found by the uninstaller's search for other copies, which is another scenario.
+  rm -rf "$installed" || return 1
   diagnose "before uninstalling without the app"
   uninstall >"$data/s11-uninstall-trashed-$id.txt" 2>&1
   local code=$?
@@ -274,7 +290,7 @@ if [ -z "$zip" ] || [ ! -f "$dist/install.sh" ] || [ ! -f "$dist/uninstall.sh" ]
 fi
 mkdir -p "$work"
 step "s11: the shell and its locale ($id)" probe_shell
-step "s11: clear what earlier steps left ($id)" scrub
+step "s11: clear what earlier steps left ($id)" scrub || failed=1
 run "install" t_install
 run "self-check of the installed app" t_doctor
 run "login item" t_autostart
@@ -282,6 +298,7 @@ run "update in place, installer piped in" t_update
 run "uninstall while running" t_uninstall_running
 run "uninstall while not running" t_uninstall_stopped
 run "uninstall after the app went to the Trash" t_uninstall_trashed
+run "no crash reports" no_crash_reports
 if [ "$failed" -eq 0 ]; then
   verdict S11 PASS "install, update in place, login item, and three ways of uninstalling that leave nothing behind" "data/s11-shell-$id.txt"
 else

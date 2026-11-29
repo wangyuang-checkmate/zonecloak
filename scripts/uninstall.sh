@@ -18,6 +18,10 @@
 # A login item the record names cannot be taken back without the app; the script says where a
 # person can remove it, and exits with 3.
 #
+# Nothing is run from, and nothing is removed of, a ZoneCloak.app that does not say in its
+# Info.plist that it is one. A copy of the app that Spotlight knows of somewhere else stops the
+# clean-up without the app: that copy is not gone, and should undo its own changes.
+#
 # This script downloads nothing and never kills a process. It is run by the person who used the
 # app, without sudo.
 #
@@ -116,14 +120,15 @@ main() {
     done
   }
 
-  # is_ours APP  Whether the bundle may be removed as ZoneCloak: it says so itself, or it is too
-  # damaged to say anything. A bundle that names another identifier is somebody else's app.
+  # is_ours APP  Whether the bundle says, in its Info.plist, that it is ZoneCloak. Only such a
+  # bundle is run and removed. One that names another identifier is somebody else's app, and
+  # one that says nothing may be anything.
   is_ours() {
     found_id=''
     if [ -f "$1/Contents/Info.plist" ]; then
       found_id="$("$plistbuddy" -c 'Print :CFBundleIdentifier' "$1/Contents/Info.plist" 2>/dev/null </dev/null)" || found_id=''
     fi
-    [ -z "$found_id" ] || [ "$found_id" = "$bundle_id" ]
+    [ "$found_id" = "$bundle_id" ]
   }
 
   # read_record  The tool's own record of what it wrote outside its files: manifest.json in the
@@ -315,6 +320,53 @@ main() {
     done
   }
 
+  # remove_own_folders  What the system keeps for the app and its two helpers in this user's
+  # private cache and temporary folders: one folder each, named by bundle identifier.
+  remove_own_folders() {
+    for setting in DARWIN_USER_CACHE_DIR DARWIN_USER_TEMP_DIR; do
+      private="$(getconf "$setting" 2>/dev/null)" || continue
+      private="${private%/}"
+      case "$private" in
+        /?*/?*) ;;
+        *) continue ;;
+      esac
+      for own in app.zonecloak.ZoneCloak app.zonecloak.ZCProbe app.zonecloak.ZCProbeSandboxed; do
+        exists "$private/$own" || continue
+        if [ -L "$private/$own" ] || [ ! -d "$private/$own" ]; then
+          continue    # not a folder the system made for the app
+        fi
+        if [ "$dry_run" -eq 1 ]; then
+          tell "  [dry-run] 将删除 / would remove: $private/$own"
+          continue
+        fi
+        rm -rf -- "${private:?}/$own" 2>/dev/null
+        if exists "$private/$own"; then
+          incomplete=1
+          tell "  没能删除 / could not remove: $private/$own"
+        else
+          tell "  已删除 / removed: $private/$own"
+        fi
+      done
+    done
+  }
+
+  # other_copies  Copies of the app that Spotlight knows of outside the Trash, one per line.
+  # Nothing is printed when it knows of none, or cannot be asked.
+  other_copies() {
+    found="$(mdfind "kMDItemCFBundleIdentifier == '$bundle_id'" 2>/dev/null </dev/null)" || return 0
+    [ -n "$found" ] || return 0
+    printf '%s\n' "$found" | while IFS= read -r copy; do
+      case "$copy" in
+        /?*/"$app_name") ;;
+        *) continue ;;
+      esac
+      case "$copy" in
+        */.Trash/*|*/.Trashes/*) continue ;;
+      esac
+      if [ -d "$copy" ] && is_ours "$copy"; then printf '%s\n' "$copy"; fi
+    done
+  }
+
   # remove_app APP  Returns 1 if the bundle is still there afterwards.
   remove_app() {
     case "$1" in
@@ -370,7 +422,7 @@ main() {
   system="$(uname -s 2>/dev/null)" || system=''
   [ "$system" = Darwin ] || fail "只支持 macOS" "This script is for macOS only"
   missing=''
-  for tool in id defaults launchctl pgrep rm sleep; do
+  for tool in id defaults launchctl pgrep rm sleep mdfind getconf; do
     command -v "$tool" >/dev/null 2>&1 || missing="$missing $tool"
   done
   [ -x "$plistbuddy" ] || missing="$missing PlistBuddy"
@@ -439,7 +491,8 @@ main() {
     for copy in "$app" "$other_app"; do
       [ -n "$copy" ] || continue
       if [ ! -d "$copy" ] || ! is_ours "$copy"; then
-        fail "$copy 不是 ZoneCloak，没有动它" "$copy is not ZoneCloak; it was left alone"
+        fail "$copy 没有说明自己是 ZoneCloak（Info.plist 缺失、读不出，或写着别的标识），没有运行它，也没有动它。如果它是一份损坏的 ZoneCloak，请把它拖进废纸篓，然后重新运行本脚本" \
+             "$copy does not say that it is ZoneCloak (its Info.plist is missing, unreadable, or names something else); it was not run and it was left alone. If it is a damaged ZoneCloak, drag it to the Trash, then run this again"
       fi
     done
     cli="$app/Contents/MacOS/zonecloak"
@@ -452,6 +505,7 @@ main() {
       remove_app "$app"
       if [ -n "$other_app" ]; then remove_app "$other_app"; fi
       remove_own_preferences
+      remove_own_folders
       exit 0
     fi
 
@@ -519,6 +573,7 @@ main() {
       remove_app "$other_app" || incomplete=1
     fi
     remove_own_preferences
+    remove_own_folders
 
     if [ "$restore_failed" -eq 1 ]; then
       # Only said, not removed: the app, which knew what it had written, left these alone or
@@ -540,12 +595,28 @@ main() {
       warn "ZoneCloak 还在运行；本脚本不会强行结束它，请在「活动监视器」里结束 zonecloak。" \
            "ZoneCloak is still running. This script will not kill it; end \"zonecloak\" in Activity Monitor."
     fi
+    # Not in either Applications folder is not the same as gone: a copy somewhere else still
+    # knows what it changed, and should be the one to undo it.
+    strays="$(other_copies)"
+    if [ -n "$strays" ]; then
+      first="${strays%%"$newline"*}"
+      warn "在别处还有一份 ZoneCloak / There is another copy of ZoneCloak elsewhere:"
+      printf '%s\n' "$strays" | while IFS= read -r copy; do warn "    $copy"; done
+      hint="ZC_INSTALL_DIR=$(printf '%q' "${first%/*}") bash uninstall.sh"
+      if [ "$force" -ne 1 ]; then
+        fail "卸载应当由那一份自己来还原它做过的改动，所以什么都没有删除。请这样重新运行（或者先把那一份拖进废纸篓）：$hint" \
+             "Uninstalling should let that copy undo its own changes, so nothing was removed. Run it like this (or drag that copy to the Trash first): $hint"
+      fi
+      incomplete=1
+      warn "--force：照样清理，那一份没有动 / --force: cleaning up all the same; that copy was left alone"
+    fi
     check_fixed_list clean
     # Looked up before the state directory, and the record in it, are removed.
     login_item_left=0
     if login_item_recorded; then login_item_left=1; fi
     remove_state_dir || incomplete=1
     remove_own_preferences
+    remove_own_folders
     if [ "$login_item_left" -eq 1 ]; then
       # Only the app can take its own login item back, and the app is gone.
       incomplete=1

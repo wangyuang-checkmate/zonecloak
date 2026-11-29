@@ -66,6 +66,9 @@ class Log:
 class Shared:
     def __init__(self, token, log, page_path):
         self.token = token
+        # The frame's port has a token of its own: the frame is fetched from a name, and the
+        # token that delivers the result does not go to a name.
+        self.frame_token = secrets.token_hex(16)
         self.log = log
         self.page_path = page_path
         self.port = 0
@@ -102,7 +105,7 @@ def make_handler(shared, role):
                 self._reject(403, "host")
                 return None
             parts = urlsplit(self.path)
-            prefix = "/" + shared.token + "/"
+            prefix = "/" + (shared.token if role == "main" else shared.frame_token) + "/"
             if not parts.path.startswith(prefix):
                 self._reject(404, "token")
                 return None
@@ -276,7 +279,7 @@ def main():
         stun_port = stun_socket.getsockname()[1]
         threading.Thread(target=stun_loop, args=(stun_socket, log, stop), daemon=True).start()
 
-    state = {"port": shared.port, "altPort": shared.alt_port, "token": shared.token,
+    state = {"port": shared.port, "altPort": shared.alt_port, "token": shared.token, "frameToken": shared.frame_token,
              "stunHost": args.stun_host if args.stun else None, "stunPort": stun_port, "pid": os.getpid()}
     temporary = args.state_file + ".tmp"
     with open(temporary, "w", encoding="utf-8") as handle:
