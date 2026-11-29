@@ -97,10 +97,23 @@ run() {
 
 # The login item as the system's own database shows it. Recorded, not judged: what the database
 # keeps about an item that was unregistered is the system's business.
+# login_items NAME  Keeps the entries of the background-items database that are about ZoneCloak.
+# The dump is a list of entries ("#12:" and indented lines, a blank line between two); an entry
+# is kept whole or not at all, so that a neighbour's lines are never taken for ZoneCloak's.
+# (Measured on 26.7.2: the entry after ZoneCloak's was an agent of the runner image, switched on.)
 login_items() {
   # shellcheck disable=SC2024  # the file is meant to be written by the unprivileged shell
-  sudo -n sfltool dumpbtm 2>/dev/null | grep -i -B2 -A8 "zonecloak" >"$data/s11-btm-$1-$id.txt" 2>&1 || true
+  sudo -n sfltool dumpbtm 2>/dev/null | own_entries >"$data/s11-btm-$1-$id.txt" 2>&1 || true
   echo "$(grep -c -i "zonecloak" "$data/s11-btm-$1-$id.txt" 2>/dev/null || echo 0) lines about ZoneCloak in the background-items database ($1)"
+}
+own_entries() {
+  awk '
+    function flush() { if (tolower(entry) ~ /zonecloak/) printf "%s\n", entry; entry = "" }
+    /^[[:space:]]*#[0-9]+:/ { flush() }
+    /^[[:space:]]*$/ { flush(); next }
+    { entry = entry $0 "\n" }
+    END { flush() }
+  '
 }
 
 # login_item_is_off NAME  After an uninstall that had the app to take its login item back: the
