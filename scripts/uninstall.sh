@@ -320,33 +320,50 @@ main() {
     done
   }
 
-  # remove_own_folders  What the system keeps for the app and its two helpers in this user's
-  # private cache and temporary folders: one folder each, named by bundle identifier.
+  # remove_folder PATH  One folder the system made for the app. A link, or something that is not
+  # a folder, was not made that way and is left alone.
+  remove_folder() {
+    exists "$1" || return 0
+    if [ -L "$1" ] || [ ! -d "$1" ]; then
+      return 0
+    fi
+    if [ "$dry_run" -eq 1 ]; then
+      tell "  [dry-run] 将删除 / would remove: $1"
+      return 0
+    fi
+    rm -rf -- "$1" 2>/dev/null
+    if exists "$1"; then
+      incomplete=1
+      tell "  没能删除 / could not remove: $1"
+    else
+      tell "  已删除 / removed: $1"
+    fi
+  }
+
+  # remove_own_folders  What the system keeps for the app and its two helpers, by bundle
+  # identifier. In this user's private cache and temporary folders: a folder named after the
+  # identifier, and one per helper process of the web view, named "<helper>+<identifier>"
+  # (measured on macOS 15, 26 and 27). Under ~/Library: the usual per-app places; none of them
+  # was seen after a run there, they are removed should a system make them.
   remove_own_folders() {
-    for setting in DARWIN_USER_CACHE_DIR DARWIN_USER_TEMP_DIR; do
-      private="$(getconf "$setting" 2>/dev/null)" || continue
-      private="${private%/}"
-      case "$private" in
-        /?*/?*) ;;
-        *) continue ;;
-      esac
-      for own in app.zonecloak.ZoneCloak app.zonecloak.ZCProbe app.zonecloak.ZCProbeSandboxed; do
-        exists "$private/$own" || continue
-        if [ -L "$private/$own" ] || [ ! -d "$private/$own" ]; then
-          continue    # not a folder the system made for the app
-        fi
-        if [ "$dry_run" -eq 1 ]; then
-          tell "  [dry-run] 将删除 / would remove: $private/$own"
-          continue
-        fi
-        rm -rf -- "${private:?}/$own" 2>/dev/null
-        if exists "$private/$own"; then
-          incomplete=1
-          tell "  没能删除 / could not remove: $private/$own"
-        else
-          tell "  已删除 / removed: $private/$own"
-        fi
+    for own in app.zonecloak.ZoneCloak app.zonecloak.ZCProbe app.zonecloak.ZCProbeSandboxed; do
+      for setting in DARWIN_USER_CACHE_DIR DARWIN_USER_TEMP_DIR; do
+        private="$(getconf "$setting" 2>/dev/null)" || continue
+        private="${private%/}"
+        case "$private" in
+          /?*/?*) ;;
+          *) continue ;;
+        esac
+        remove_folder "$private/$own"
+        for helper in "$private"/*+"$own"; do
+          remove_folder "$helper"    # a pattern that matched nothing names nothing that exists
+        done
       done
+      [ -n "$home_dir" ] || continue
+      remove_folder "$home_dir/Library/Caches/$own"
+      remove_folder "$home_dir/Library/HTTPStorages/$own"
+      remove_folder "$home_dir/Library/WebKit/$own"
+      remove_folder "$home_dir/Library/Saved Application State/$own.savedState"
     done
   }
 
@@ -604,8 +621,8 @@ main() {
       printf '%s\n' "$strays" | while IFS= read -r copy; do warn "    $copy"; done
       hint="ZC_INSTALL_DIR=$(printf '%q' "${first%/*}") bash uninstall.sh"
       if [ "$force" -ne 1 ]; then
-        fail "卸载应当由那一份自己来还原它做过的改动，所以什么都没有删除。请这样重新运行（或者先把那一份拖进废纸篓）：$hint" \
-             "Uninstalling should let that copy undo its own changes, so nothing was removed. Run it like this (or drag that copy to the Trash first): $hint"
+        fail "卸载应当由那一份自己来还原它做过的改动，所以什么都没有删除。请这样重新运行：${hint}；那一份只是备份、不想动它的话，加 --force 照样清理" \
+             "Uninstalling should let that copy undo its own changes, so nothing was removed. Run it like this: $hint  (if that copy is only a backup you want to keep, pass --force to clean up all the same)"
       fi
       incomplete=1
       warn "--force：照样清理，那一份没有动 / --force: cleaning up all the same; that copy was left alone"
