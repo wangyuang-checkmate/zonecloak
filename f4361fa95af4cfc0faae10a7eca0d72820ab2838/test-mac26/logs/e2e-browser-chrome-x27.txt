@@ -1,0 +1,26 @@
+zone set to Asia/Tokyo
+rule: Google Chrome → follow (ask)
+started Google Chrome (Asia/Tokyo)
+s6-x27-chrome-open: Asia/Tokyo
+state: active
+zone set to America/New_York
+1 app(s) need a restart: zonecloak relaunch --all
+state: needsRelaunch
+restarted Google Chrome (America/New_York)
+state: active
+s6-x27-chrome-open: America/New_York
+fact: chrome pageBackAfterRestart = yes
+handed to Google Chrome (America/New_York)
+s6-x27-chrome-after: America/New_York
+state: notRunning
+rule: Google Chrome → follow (auto)
+state: active
+fact: chrome repairSeconds = 7
+s6-x27-chrome-cold: no result with America/New_York within 20 s; results so far: []
+fact: chrome linkSurvivedRepair = no
+handed to Google Chrome (America/New_York)
+s6-x27-chrome-cold-after: America/New_York
+process 42505 stayed for 12 s
+zone set to Asia/Tokyo
+1 app(s) need a restart: zonecloak relaunch --all
+restarted Google Chrome (Asia/Tokyo)
