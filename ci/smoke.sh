@@ -96,11 +96,42 @@ browsers_left() {
 step "self-check with browsers ($id)" cli_to "$ZC_RESULTS/data/doctor-browsers-$id.txt" doctor --browsers
 sleep 2
 screencapture -x "$ZC_RESULTS/shots/after-browsers-$id.png" 2>/dev/null || true
-if ! step "the self-check left no browser running ($id)" browsers_left; then
-  # For the record: does what was left go away by itself, and when?
+# The self-check asks each browser to quit and never forces one. A browser that would not quit
+# may therefore stay (measured: Safari 27.0.1 now and then ignores the request), but only if the
+# report says so: a browser left running in silence is a failure.
+leftover_is_reported() {
+  local name label failed=0
+  for name in "Google Chrome" "Microsoft Edge" firefox Safari; do
+    pgrep -x "$name" >/dev/null 2>&1 || continue
+    case "$name" in
+      "Google Chrome") label="Chrome" ;;
+      "Microsoft Edge") label="Edge" ;;
+      firefox) label="Firefox" ;;
+      *) label="$name" ;;
+    esac
+    if grep -q "^\[[A-Z]*\] $label:.*instance=left-running" "$ZC_RESULTS/data/doctor-browsers-$id.txt"; then
+      echo "$label is still running, and the report says that it would not quit"
+    else
+      echo "$label is still running, and the report does not say so"
+      failed=1
+    fi
+  done
+  return "$failed"
+}
+step "the self-check left no browser running without saying so ($id)" leftover_is_reported
+if ! browsers_left >/dev/null; then
+  # For the record: what the browser that stayed is doing, and whether it goes away by itself.
+  for name in "Google Chrome" "Microsoft Edge" firefox Safari; do
+    pid="$(pgrep -x "$name" | head -n 1)"
+    [ -n "$pid" ] && /usr/bin/sample "$pid" 2 -file "$ZC_RESULTS/logs/browser-left-$(slug "$name")-$id.txt" >/dev/null 2>&1
+  done
   waited=0
   while [ "$waited" -lt 30 ] && ! browsers_left >/dev/null; do sleep 1; waited=$((waited + 1)); done
   printf 'after %s more seconds: %s\n' "$waited" "$(browsers_left 2>&1 || true)" >"$ZC_RESULTS/data/browsers-left-$id.txt"
+  cat "$ZC_RESULTS/data/browsers-left-$id.txt" >&2
+  # The steps that follow start from browsers that are not running; this is the test's own tidying.
+  for name in "Google Chrome" "Microsoft Edge" firefox Safari; do pkill -x "$name" 2>/dev/null; done
+  sleep 2
 fi
 step "the self-check left no files behind ($id)" sh -c "ls -A '$home/canary'; [ -z \"\$(ls -A '$home/canary')\" ]"
 for name in "Google Chrome" "Microsoft Edge" firefox Safari; do pkill -x "$name" 2>/dev/null || true; done
