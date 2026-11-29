@@ -397,6 +397,10 @@ public struct PendingLaunch: Equatable, Sendable {
     public var source: RelaunchSource?
     /// `true` when the relaunch never had to wait for the user to quit the app.
     public var clean: Bool
+    /// Set for a reopen that repeats one an earlier run of the tool handed to the system: the
+    /// system may still go through with that first one, so a process that started at or after
+    /// this time can be the product, not only one that started after `openedAt`.
+    public var earliest: Timestamp?
 
     public init(opID: Int, pre: Set<Int32>, openedAt: Timestamp, tz: ZoneID?, args: [String], warm: Bool,
                 source: RelaunchSource?, clean: Bool = false) {
@@ -408,6 +412,12 @@ public struct PendingLaunch: Equatable, Sendable {
         self.warm = warm
         self.source = source
         self.clean = clean
+    }
+
+    /// Whether the process can be what this launch started: it was not there when the launch
+    /// was issued, and it did not start before the launch could have made it.
+    public func couldHaveMade(_ key: ProcKey) -> Bool {
+        !pre.contains(key.pid) && key.start >= (earliest ?? openedAt)
     }
 }
 
@@ -461,6 +471,12 @@ public struct EngineState: Equatable, Sendable {
     public var lateLaunches: [Int: LateLaunch] = [:]
     /// The tool is about to exit: restarts in flight are finished, no automatic one is started.
     public var draining: Bool = false
+    /// Reopens that an earlier run of the tool handed to the system and whose product was not
+    /// there when this run started: app -> the time of that hand-over.
+    public var handedOver: [BundleID: Timestamp] = [:]
+    /// Processes that two launches carrying different zones both ended in. Which of the two made
+    /// the process is not known, so nothing is claimed about its zone.
+    public var contested: Set<ProcKey> = []
     /// How often the instances of an app that is being quit have been asked so far.
     public var quitAsks: [BundleID: Int] = [:]
     public var nextOpID: Int = 1
