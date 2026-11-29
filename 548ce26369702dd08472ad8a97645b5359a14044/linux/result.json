@@ -1,5 +1,5 @@
 {
- "commit": "a1afb17e653378b8d1e260c570511b588c8826c2",
+ "commit": "548ce26369702dd08472ad8a97645b5359a14044",
  "experiments": {},
  "host": {
   "machine": "x86_64",
@@ -8,19 +8,19 @@
   "system": "Linux"
  },
  "job": "linux",
- "mode": "spike",
- "status": "fail",
+ "mode": "full",
+ "status": "pass",
  "steps": [
   {
    "log": "logs/swift-build.txt",
    "name": "swift build",
-   "seconds": 13,
+   "seconds": 18,
    "status": "pass"
   },
   {
    "log": "logs/swift-test.txt",
    "name": "swift test",
-   "seconds": 4,
+   "seconds": 16,
    "status": "pass"
   },
   {
@@ -32,14 +32,20 @@
   {
    "log": "logs/beacon-tests.txt",
    "name": "beacon tests",
-   "seconds": 1,
+   "seconds": 2,
+   "status": "pass"
+  },
+  {
+   "log": "logs/installer-tests.txt",
+   "name": "installer tests",
+   "seconds": 13,
    "status": "pass"
   },
   {
    "log": "logs/shellcheck.txt",
    "name": "shellcheck",
-   "seconds": 1,
-   "status": "fail"
+   "seconds": 3,
+   "status": "pass"
   },
   {
    "log": "logs/plan.json-is-valid.txt",
