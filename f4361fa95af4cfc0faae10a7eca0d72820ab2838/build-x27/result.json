@@ -1,0 +1,44 @@
+{
+ "commit": "f4361fa95af4cfc0faae10a7eca0d72820ab2838",
+ "experiments": {},
+ "host": {
+  "browsers": {
+   "chrome": "158.0.8127.37",
+   "edge": "158.0.4370.33",
+   "firefox": "160.0.1",
+   "safari": "27.0.1"
+  },
+  "build": "26A434",
+  "machine": "arm64",
+  "managername": "Aqua",
+  "sip": "disabled",
+  "sip_raw": "system integrity protection status: disabled.",
+  "sw_vers": "27.0.1",
+  "swift": "Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)",
+  "system": "Darwin",
+  "xcode": "Xcode 27.2 Build version 27B52"
+ },
+ "job": "build-x27",
+ "mode": "full",
+ "status": "pass",
+ "steps": [
+  {
+   "log": "logs/toolchain.txt",
+   "name": "toolchain",
+   "seconds": 5,
+   "status": "pass"
+  },
+  {
+   "log": "logs/swift-build.txt",
+   "name": "swift build",
+   "seconds": 110,
+   "status": "pass"
+  },
+  {
+   "log": "logs/package.txt",
+   "name": "package",
+   "seconds": 11,
+   "status": "pass"
+  }
+ ]
+}
