@@ -1,0 +1,27 @@
+[00:45:08] step: hello plain (x27)
+[00:45:08] step: hello with zone (x27)
+{
+ "build": "x27",
+ "controlHasNoTZ": true,
+ "controlZone": "GMT",
+ "foundationFollowsTZ": true,
+ "launchedByLaunchd": true,
+ "libcFollowsTZ": true,
+ "openEnvWorks": true,
+ "os": "Version 15.8.2 (Build 24H232)",
+ "version": "0.1.0-dev"
+}[00:45:09] step: open --env reaches the app (x27)
+[00:45:09] step: Foundation follows TZ (x27)
+[00:45:09] step: libc follows TZ (x27)
+[00:45:09] step: command line: version (x27)
+[00:45:09] step: command line: usage error is exit 2 (x27)
+[00:45:09] step: the app starts on demand and answers (x27)
+[00:45:10] step: the app is running (x27)
+[00:45:10] step: zone (x27)
+[00:45:10] step: status as JSON (x27)
+[00:45:10] step: self-check (x27)
+[00:45:16] step: self-check with browsers (x27)
+[00:45:56] step: the self-check left no browser running without saying so (x27)
+[00:45:56] step: the self-check left no files behind (x27)
+[00:46:01] step: quit (x27)
+[00:46:03] step: the app is gone (x27)
