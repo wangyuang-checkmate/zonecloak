@@ -28,6 +28,7 @@ window.__zcEarly = {
   var params = new URLSearchParams(location.search);
   var run = params.get("run") || "";
   var alt = params.get("alt");                                  // port of the cross-origin frame server
+  var frameToken = params.get("ft") || "";                      // that server's own token: this page's never goes to a name
   var stun = params.get("stun");                                // "host:port" of the local STUN logger
   var lm = parseInt(params.get("lm") || "", 10);                // instant the server used for Last-Modified
 
@@ -103,7 +104,7 @@ window.__zcEarly = {
   }
   function crossOriginFrame() {
     return new Promise(function (resolve) {
-      if (!alt) { resolve({ skipped: true }); return; }
+      if (!alt || !/^[0-9a-f]{32}$/.test(frameToken)) { resolve({ skipped: true }); return; }
       var origin = "http://localhost:" + alt;
       window.addEventListener("message", function (e) {
         if (e.origin === origin && e.data && e.data.zcFrame) {
@@ -112,7 +113,7 @@ window.__zcEarly = {
       });
       var frame = document.createElement("iframe");
       frame.style.display = "none";
-      frame.src = origin + base + "frame.html";
+      frame.src = origin + "/" + frameToken + "/frame.html";
       document.body.appendChild(frame);
     });
   }

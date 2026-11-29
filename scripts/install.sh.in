@@ -13,8 +13,10 @@
 # Nothing installed is touched before the download has passed every check: checksum, code
 # signature, bundle identifier, and that the new binary runs on this Mac. An update then asks
 # the running version to quit with "quit --handover", swaps the two bundles with renames, and
-# deletes the old bundle only after the new version has answered "status". If a step fails, the
-# old bundle is put back and, if it was running before, started again. No process is ever killed.
+# deletes the old bundle only after the new version has answered "status". If a step fails, or
+# the script is interrupted, after the old version was asked to quit, the old bundle is put back
+# where that is needed and, if it was running before, started again. No process is ever killed.
+# Nothing is ever run from a ZoneCloak.app that does not say, in its Info.plist, that it is one.
 #
 # Options:      --dry-run        print what would be done and change nothing
 # Environment:  ZC_INSTALL_DIR   install into this directory instead (CI)
@@ -59,15 +61,13 @@ main() {
   staged=''           # the new bundle next to the destination, before the swap
   parked=''           # where the old bundle waits during the swap
   dest=''             # <directory>/ZoneCloak.app
-  phase=prepare       # prepare -> swap -> complete (update); prepare -> placed -> complete (first install)
+  phase=prepare       # prepare -> quit -> swap -> complete (update); prepare -> placed -> complete (first install)
   old_was_running=0   # a version put back after a failed update is started again only if it was running
   advice_zh=''        # what the person can do about a failure, said after things were put back
   advice_en=''
   cause_zh=''         # and, before that, why it failed, where the tool's own words do not say it
   cause_en=''
-  state_override=''
   move_error=''
-  open_error=''
   status_output=''
 
   # --- messages: Chinese first, then English; colour only when both streams are a terminal ------
@@ -178,16 +178,12 @@ main() {
     done
   }
 
-  # start_app APP  Starts it in the background through LaunchServices: the old version, when
-  # an update is undone. (A newly installed version is started by asking for its status.) An
-  # app started that way does not inherit this script's environment, so the state directory is
-  # handed over by name.
-  start_app() {
-    if [ -n "$state_override" ]; then
-      open_error="$(open -g "$1" --env "ZC_HOME=$state_override" 2>&1 </dev/null)"
-    else
-      open_error="$(open -g "$1" 2>&1 </dev/null)"
-    fi
+  # start_old APP  Gets the old version running again, when an update is undone or given up:
+  # by asking it for its status, which is how every version is started. The command starts the
+  # app unless it already runs, and waits for its answer. (Opening the app instead would do
+  # nothing while the system still lists the instance that has just quit.)
+  start_old() {
+    status_output="$("$1/Contents/MacOS/zonecloak" status 2>&1 </dev/null)"
   }
 
   # wait_answer APP  0 once "status" of that copy exits 0, 1 after about 30 s without that.
@@ -204,6 +200,19 @@ main() {
       [ $((SECONDS - began)) -lt 30 ] || return 1
       sleep 1
     done
+  }
+
+  # answered_by_another_copy  The status request goes to whichever app holds the state
+  # directory. If nothing runs from the copy that was just installed, the answer came from
+  # another copy (unpacked by hand somewhere, say), and this installation is not what runs.
+  answered_by_another_copy() {
+    bundle_running "$dest"
+    [ $? -eq 1 ] || return 0
+    warn "已安装到 ${dest}，但应答的是另一份正在运行的 ZoneCloak（不在这个位置）。" \
+         "ZoneCloak was installed to $dest, but another copy of ZoneCloak is running (from somewhere else), and that one answered." \
+         "请从菜单栏图标退出它，然后打开 ${dest}；那一份用不到的话，把它拖进废纸篓。" \
+         "Quit it from its menu-bar icon and, after that, open $dest. Drag the other copy to the Trash if you do not need it."
+    exit 3
   }
 
   # advise_trash  What to say when the installed copy could not be replaced. macOS reports its
@@ -286,13 +295,29 @@ main() {
     elif [ "$stray_process" -eq 1 ]; then
       warn "旧版本已在原处。那个进程结束之后，请手动打开它：$dest" \
            "The old version is back in place. Open it yourself once that process has ended: $dest"
-    elif start_app "$dest"; then
+    elif start_old "$dest"; then
       warn "旧版本已在原处，并已重新启动：$dest" \
            "The old version is back in place and was started again: $dest"
     else
       warn "旧版本已在原处，但没能重新启动，请手动打开它：$dest" \
-           "The old version is back in place but could not be started; open it yourself: $dest"
-      indented "$open_error"
+           "The old version is back in place but could not be started. Open it yourself: $dest"
+      indented "$status_output"
+    fi
+  }
+
+  # resume_old  After a stop between "quit" and the swap. Nothing was replaced, but the version
+  # the person was using may have quit when it was asked to, and scopes that depend on the tool
+  # only work while it runs. Asking for its status starts it if it is not running and changes
+  # nothing if it is.
+  resume_old() {
+    [ "$old_was_running" -eq 1 ] || return 0
+    if start_old "$dest"; then
+      warn "已安装的版本又在运行了：$dest" \
+           "The installed version is running again: $dest"
+    else
+      warn "已安装的版本没能重新启动，请手动打开它：$dest" \
+           "The installed version could not be started again. Open it yourself: $dest"
+      indented "$status_output"
     fi
   }
 
@@ -304,6 +329,9 @@ main() {
     trap '' HUP INT TERM    # putting things back is not to be cut short by a closing terminal
     if [ "$phase" = swap ]; then
       roll_back
+      [ "$code" -ne 0 ] || code=1
+    elif [ "$phase" = quit ]; then
+      resume_old
       [ "$code" -ne 0 ] || code=1
     fi
     if [ -n "$advice_zh" ]; then
@@ -371,7 +399,7 @@ main() {
   system="$(uname -s 2>/dev/null)" || system=''
   [ "$system" = Darwin ] || fail "只支持 macOS" "This installer is for macOS only"
   missing=''
-  for tool in id sw_vers sysctl curl shasum ditto codesign open pgrep mktemp mv rm mkdir sleep; do
+  for tool in id sw_vers sysctl curl shasum ditto codesign pgrep mktemp mv rm mkdir sleep; do
     command -v "$tool" >/dev/null 2>&1 || missing="$missing $tool"
   done
   [ -x "$plistbuddy" ] || missing="$missing PlistBuddy"
@@ -406,7 +434,6 @@ main() {
   # --- where the app is, or goes --------------------------------------------------------------------
   home_dir=''
   case "${HOME:-}" in /?*) home_dir="${HOME%/}" ;; esac
-  case "${ZC_HOME:-}" in /*) state_override="$ZC_HOME" ;; esac   # like the app, which ignores a relative one
 
   mode=fresh
   other_copy=''
@@ -572,10 +599,22 @@ main() {
       1) old_was_running=0 ;;
       *) fail "无法判断 ZoneCloak 是否在运行，什么都没有改动" "Cannot tell whether ZoneCloak is running; nothing was changed" ;;
     esac
+    # Nothing is run from a copy that does not say what it is (its Info.plist is missing or
+    # unreadable): it is replaced like a damaged installation, but only if nothing runs from it.
+    if [ "$installed_id" != "$bundle_id" ]; then
+      if [ "$old_was_running" -eq 1 ]; then
+        fail "$dest 说不出自己是什么（Info.plist 缺失或读不出），又有进程从它运行，没法请它退出；什么都没有改动。请在「活动监视器」里结束 zonecloak，然后重新运行本命令" \
+             "$dest does not say what it is (its Info.plist is missing or unreadable) and something runs from it, so it cannot be asked to quit; nothing was changed. End \"zonecloak\" in Activity Monitor, then run this command again"
+      fi
+      warn "$dest 说不出自己是什么（Info.plist 缺失或读不出）：不运行其中任何东西，直接替换。" \
+           "$dest does not say what it is (its Info.plist is missing or unreadable): nothing in it is run, and it is replaced."
+    fi
     # Handover: the old version keeps what it changed, for the new one to take over. Both its
-    # exit status and the process list have to say that it is gone.
+    # exit status and the process list have to say that it is gone. From here on the version
+    # the person was using may be gone although nothing was replaced: the exit handler knows.
     step "请已安装的版本退出 / Asking the installed version to quit"
-    if [ -x "$dest/Contents/MacOS/zonecloak" ]; then
+    phase=quit
+    if [ "$installed_id" = "$bundle_id" ] && [ -x "$dest/Contents/MacOS/zonecloak" ]; then
       quit_output="$("$dest/Contents/MacOS/zonecloak" quit --handover 2>&1 </dev/null)"
       quit_code=$?
       if [ "$quit_code" -ne 0 ]; then
@@ -610,6 +649,7 @@ main() {
       fail "新版本 30 秒内没有应答" "The new version did not answer within 30 seconds" "$status_output"
     fi
     phase=complete
+    answered_by_another_copy
   else
     if ! move "$staged" "$dest"; then
       fail "无法安装到 $dest" "Could not install to $dest" "$move_error"
@@ -627,12 +667,19 @@ main() {
       exit 3
     fi
     phase=complete
+    answered_by_another_copy
   fi
 
   # --- the new version answers: the old one, and anything an interrupted run left, can go -------------
   leftover=0
   for copy in "$dest".old-* "$dest".new-*; do
     exists "$copy" || continue    # a pattern that matched nothing
+    # Only what this script names: a process number, and dashes after it. A copy somebody
+    # keeps under a name of their own choosing is theirs.
+    suffix="${copy#"$dest".???-}"
+    case "$suffix" in
+      ''|*[!0-9-]*|-*) continue ;;
+    esac
     if ! remove_copy "$copy"; then
       leftover=1
       warn "没能删除旧的副本，请把它拖进废纸篓：$copy" \

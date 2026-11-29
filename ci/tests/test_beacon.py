@@ -127,12 +127,22 @@ class BeaconTests(unittest.TestCase):
 
     def test_frame_server_checks_host_and_serves_only_the_frame(self):
         alt = self.state["altPort"]
-        response, data = self.request("GET", self.base + "frame.html", port=alt, host="localhost:%d" % alt)
+        frame_base = "/%s/" % self.state["frameToken"]
+        response, data = self.request("GET", frame_base + "frame.html", port=alt, host="localhost:%d" % alt)
         self.assertEqual(response.status, 200)
         self.assertIn(b"zcFrame", data)
-        response, _ = self.request("GET", self.base + "frame.html", port=alt, host="127.0.0.1:%d" % alt)
+        response, _ = self.request("GET", frame_base + "frame.html", port=alt, host="127.0.0.1:%d" % alt)
         self.assertEqual(response.status, 403)
-        response, _ = self.request("GET", self.base, port=alt, host="localhost:%d" % alt)
+        response, _ = self.request("GET", frame_base, port=alt, host="localhost:%d" % alt)
+        self.assertEqual(response.status, 404)
+
+    def test_frame_has_a_token_of_its_own(self):
+        # The frame is fetched from the name "localhost": the page's token must not go there.
+        alt = self.state["altPort"]
+        self.assertNotEqual(self.state["frameToken"], self.state["token"])
+        response, _ = self.request("GET", self.base + "frame.html", port=alt, host="localhost:%d" % alt)
+        self.assertEqual(response.status, 404)
+        response, _ = self.request("GET", "/%s/" % self.state["frameToken"])
         self.assertEqual(response.status, 404)
 
     def test_listens_on_loopback_only(self):

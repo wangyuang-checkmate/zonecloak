@@ -45,7 +45,8 @@ public final class VerifyServer: @unchecked Sendable {
             close(main.descriptor)
             return nil
         }
-        let made = VerifySite(token: VerifySite.makeToken(), mainPort: main.port, altPort: alt.port, page: page)
+        let made = VerifySite(token: VerifySite.makeToken(), frameToken: VerifySite.makeToken(),
+                              mainPort: main.port, altPort: alt.port, page: page)
         lock.lock()
         site = made
         lock.unlock()

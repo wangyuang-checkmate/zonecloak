@@ -1,0 +1,8 @@
+#!/bin/bash
+# mdfind QUERY: what Spotlight knows. The test lists the paths it finds, one per line, in
+# $ZC_FAKE/mdfind; without that file it finds nothing.
+#   FAKE_MDFIND_EXIT   fail with this status instead (Spotlight is switched off)
+printf 'mdfind %s\n' "$*" >>"$ZC_FAKE/calls.log"
+[ -z "${FAKE_MDFIND_EXIT:-}" ] || exit "$FAKE_MDFIND_EXIT"
+[ -f "$ZC_FAKE/mdfind" ] || exit 0
+cat "$ZC_FAKE/mdfind"

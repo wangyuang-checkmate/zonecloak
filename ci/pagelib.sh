@@ -44,7 +44,7 @@ page_url() {
   python3 - "$data/beacon-state.json" "$1" "${2:-}" "${ZC_PAGE_STUN:-1}" <<'PY'
 import json, sys, time, urllib.parse
 state = json.load(open(sys.argv[1]))
-query = {"run": sys.argv[2], "alt": state["altPort"], "lm": int(time.time())}
+query = {"run": sys.argv[2], "alt": state["altPort"], "ft": state["frameToken"], "lm": int(time.time())}
 if sys.argv[4] != "0":
     query["stun"] = "%s:%s" % (state["stunHost"], state["stunPort"])
 if sys.argv[3]:

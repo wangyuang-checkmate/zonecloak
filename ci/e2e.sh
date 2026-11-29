@@ -71,7 +71,9 @@ stop_tool() {
 # fresh_tool auto|ask [unreadable]
 # A new state directory with short timings, the app started, zone A chosen, the subject under a rule.
 fresh_tool() {
-  stop_tool
+  # A scenario can pass although the app it leaves behind will not quit. That is a failure of
+  # its own, and it must not go by unnoticed because the next scenario starts a new app.
+  stop_tool || step "e2e: the app of the scenario before quit when it was asked ($id)" false
   stop_fixture
   rm -rf "$home"
   (
@@ -563,12 +565,15 @@ browser_flow() {
 # One browser as a step, with a verdict for the experiment table.
 run_browser() {
   local b="$1"
+  # This run gates a release: a browser that was not looked at has not passed.
   if [ ! -d "$(browser_path "$b")" ]; then
-    skip "e2e: browser $b ($id)" "not installed"
+    step "e2e: browser $b ($id)" not_run "not installed"
+    verdict "S6-$b" FAIL "not run: the browser is not installed here"
     return 0
   fi
   if out_of_time; then
-    skip "e2e: browser $b ($id)" "out of time"
+    step "e2e: browser $b ($id)" not_run "out of time"
+    verdict "S6-$b" FAIL "not run: out of time"
     return 0
   fi
   scenario="browser $b"
@@ -627,7 +632,7 @@ out_of_time() { [ $(( $(date +%s) - started_at )) -ge "$budget" ]; }
 # run NAME FUNCTION  One scenario as a step; the app's own log of it is kept either way.
 run() {
   if out_of_time; then
-    skip "e2e: $1 ($id)" "out of time"
+    step "e2e: $1 ($id)" not_run "out of time"
     return 0
   fi
   scenario="$1"
@@ -707,6 +712,8 @@ case " $parts " in *" fixture "*)
   ;;
 esac
 case " $parts " in *" browsers "*)
+  # The waits below are met by lines of the beacon's log: an earlier run's lines must not be in it.
+  rm -f "$data/beacon-log.jsonl"
   if start_beacon; then
     prepare_browsers
     prepare_profiles
@@ -717,4 +724,6 @@ case " $parts " in *" browsers "*)
   fi
   ;;
 esac
+step "e2e: the app quits at the end ($id)" stop_tool
+step "e2e: no crash reports of the app, the probe or the fixture ($id)" no_crash_reports
 [ "$ZC_FAILED" -eq 0 ]

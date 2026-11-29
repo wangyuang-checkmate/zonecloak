@@ -122,6 +122,8 @@ jobs:
               needs.build.result == 'success' && needs.test.result == 'success' ) ) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    outputs:
+      created: ${{ steps.release.outputs.created }}
     env:
       ZC_JOB: release
       ZC_MODE: ${{ needs.plan.outputs.mode }}
@@ -135,11 +137,13 @@ jobs:
           pattern: app-*
           path: dist/in
       - run: ci/run.sh release-prepare
-      - if: ${{ needs.plan.outputs.publish == 'release' }}
+      # Also for the probe, so that the first real release is not the first time this step runs.
+      - if: ${{ needs.plan.outputs.publish != 'no' }}
         uses: actions/attest@v4
         with:
           subject-path: dist/release/*.zip
-      - env:
+      - id: release
+        env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: ci/run.sh release
       - if: always()
@@ -150,7 +154,8 @@ jobs:
   published:
     needs: [plan, release]
     # After a real release only: install it from its public address the way the README says.
-    if: ${{ !cancelled() && needs.plan.outputs.publish == 'release' && needs.release.result == 'success' }}
+    # It goes by whether the release was created, not by how the rest of that job went.
+    if: ${{ !cancelled() && needs.plan.outputs.publish == 'release' && needs.release.outputs.created == 'true' }}
     runs-on: ${{ needs.plan.outputs.published_on }}
     timeout-minutes: 15
     env:

@@ -1,0 +1,9 @@
+#!/bin/bash
+# getconf DARWIN_USER_CACHE_DIR / DARWIN_USER_TEMP_DIR: this user's two private folders, which
+# the test names in FAKE_USER_CACHE_DIR and FAKE_USER_TEMP_DIR (with the trailing slash a Mac
+# prints). Anything else is an error, as on a system that has no such setting.
+case "${1:-}" in
+  DARWIN_USER_CACHE_DIR) [ -n "${FAKE_USER_CACHE_DIR:-}" ] || exit 1; printf '%s/\n' "$FAKE_USER_CACHE_DIR" ;;
+  DARWIN_USER_TEMP_DIR) [ -n "${FAKE_USER_TEMP_DIR:-}" ] || exit 1; printf '%s/\n' "$FAKE_USER_TEMP_DIR" ;;
+  *) echo "getconf: no such configuration parameter: ${1:-}" >&2; exit 1 ;;
+esac

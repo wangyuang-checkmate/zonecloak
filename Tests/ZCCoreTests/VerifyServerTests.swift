@@ -116,6 +116,8 @@ final class VerifyServerTests: XCTestCase {
         XCTAssertGreaterThan(site.altPort, 0)
         XCTAssertNotEqual(site.mainPort, site.altPort)
         XCTAssertEqual(site.token.count, 32)
+        XCTAssertEqual(site.frameToken.count, 32)
+        XCTAssertNotEqual(site.token, site.frameToken)
 
         let served = get(site, "?run=x&alt=\(site.altPort)&lm=1795858629")
         XCTAssertTrue(served.hasPrefix("HTTP/1.1 200 OK\r\n"), served)
@@ -126,11 +128,12 @@ final class VerifyServerTests: XCTestCase {
         XCTAssertTrue(exchange(site.mainPort, "GET /wrong/ HTTP/1.1\r\nHost: 127.0.0.1:\(site.mainPort)\r\n\r\n").hasPrefix("HTTP/1.1 404 "))
         XCTAssertTrue(exchange(site.mainPort, "GET /\(site.token)/ HTTP/1.1\r\nHost: evil.example\r\n\r\n").hasPrefix("HTTP/1.1 403 "))
 
-        let frame = exchange(site.altPort, "GET /\(site.token)/frame.html HTTP/1.1\r\nHost: localhost:\(site.altPort)\r\n\r\n")
+        let frame = exchange(site.altPort, "GET /\(site.frameToken)/frame.html HTTP/1.1\r\nHost: localhost:\(site.altPort)\r\n\r\n")
         XCTAssertTrue(frame.hasPrefix("HTTP/1.1 200 OK"), frame)
         XCTAssertTrue(frame.contains("zcFrame"))
-        // The frame's port serves nothing else, and the page's port does not serve the frame.
-        XCTAssertTrue(exchange(site.altPort, "GET /\(site.token)/ HTTP/1.1\r\nHost: localhost:\(site.altPort)\r\n\r\n").hasPrefix("HTTP/1.1 404 "))
+        // The frame's port serves nothing else and does not know the page's token; the page's port does not serve the frame.
+        XCTAssertTrue(exchange(site.altPort, "GET /\(site.frameToken)/ HTTP/1.1\r\nHost: localhost:\(site.altPort)\r\n\r\n").hasPrefix("HTTP/1.1 404 "))
+        XCTAssertTrue(exchange(site.altPort, "GET /\(site.token)/frame.html HTTP/1.1\r\nHost: localhost:\(site.altPort)\r\n\r\n").hasPrefix("HTTP/1.1 404 "))
         XCTAssertTrue(get(site, "frame.html").hasPrefix("HTTP/1.1 404 "))
     }
 
