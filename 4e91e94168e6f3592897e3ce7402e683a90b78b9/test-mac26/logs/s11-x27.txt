@@ -1,0 +1,81 @@
+[01:12:14] step: s11: the shell and its locale (x27)
+[01:12:14] step: s11: clear what earlier steps left (x27)
+[01:12:16] step: s11: install (x27)
+[01:12:22] step: s11: self-check of the installed app (x27)
+[01:12:30] step: s11: login item (x27)
+[01:12:34] step: s11: update in place, installer piped in (x27)
+[01:12:36] step: s11: uninstall while running (x27)
+[01:12:39] step FAILED (1): s11: uninstall while running (x27)
+==> 卸载 / Uninstalling /Applications/ZoneCloak.app
+==> 还原 ZoneCloak 对外做的改动 / Undoing the changes ZoneCloak made outside itself
+1 change(s) undone
+The master switch is now off; run zonecloak enable to use it again.
+==> 请 ZoneCloak 退出 / Asking ZoneCloak to quit
+==> 删除状态目录、App 和它自己的偏好设置 / Removing the state directory, the app and its own preferences
+  已删除状态目录 / removed the state directory: /Users/runner/Library/Application Support/ZoneCloak
+  已删除 / removed: /Applications/ZoneCloak.app
+  已删除 / removed: /var/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/C/app.zonecloak.ZoneCloak
+  已删除 / removed: /var/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/C/app.zonecloak.ZCProbe
+ZoneCloak 已卸载 / ZoneCloak has been uninstalled.
+4 lines about ZoneCloak in the background-items database (after-uninstall)
+left behind:
+(private folder) com.apple.WebKit.Networking+app.zonecloak.ZCProbe
+(private folder) com.apple.WebKit.Networking+app.zonecloak.ZCProbe
+(private folder) com.apple.WebKit.WebContent+app.zonecloak.ZCProbe
+(private folder) com.apple.WebKit.WebContent+app.zonecloak.ZCProbe
+[01:12:39] step: s11: uninstall while not running (x27)
+[01:12:42] step FAILED (1): s11: uninstall while not running (x27)
+Installed ZoneCloak 0.1.0-dev: /Applications/ZoneCloak.app
+菜单栏里现在有 ZoneCloak 的图标。/ ZoneCloak now has an icon in the menu bar.
+命令行工具（没有改动 PATH）/ Command-line tool (PATH was not changed):
+  /Applications/ZoneCloak.app/Contents/MacOS/zonecloak
+下一步，运行自检 / Next, run the self-check:
+  /Applications/ZoneCloak.app/Contents/MacOS/zonecloak doctor
+完整自检（会把已安装的浏览器各打开几秒）/ The full self-check (opens each installed browser for a few seconds):
+  /Applications/ZoneCloak.app/Contents/MacOS/zonecloak doctor --session --browsers
+start at login: on
+quitting
+==> 卸载 / Uninstalling /Applications/ZoneCloak.app
+==> 还原 ZoneCloak 对外做的改动 / Undoing the changes ZoneCloak made outside itself
+1 change(s) undone
+The master switch is now off; run zonecloak enable to use it again.
+==> 请 ZoneCloak 退出 / Asking ZoneCloak to quit
+==> 删除状态目录、App 和它自己的偏好设置 / Removing the state directory, the app and its own preferences
+  已删除状态目录 / removed the state directory: /Users/runner/Library/Application Support/ZoneCloak
+  已删除 / removed: /Applications/ZoneCloak.app
+  已删除 / removed: /var/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/C/app.zonecloak.ZoneCloak
+ZoneCloak 已卸载 / ZoneCloak has been uninstalled.
+left behind:
+(private folder) com.apple.WebKit.Networking+app.zonecloak.ZCProbe
+(private folder) com.apple.WebKit.Networking+app.zonecloak.ZCProbe
+(private folder) com.apple.WebKit.WebContent+app.zonecloak.ZCProbe
+(private folder) com.apple.WebKit.WebContent+app.zonecloak.ZCProbe
+[01:12:43] step: s11: uninstall after the app went to the Trash (x27)
+[01:12:44] step FAILED (1): s11: uninstall after the app went to the Trash (x27)
+==> 安装 ZoneCloak 0.1.0-dev / Installing ZoneCloak 0.1.0-dev
+==> 使用本地压缩包（不下载）/ Using the local archive (nothing is downloaded): /Users/runner/work/zonecloak/zonecloak/dist/in/ZoneCloak-0.1.0-dev-x27.zip
+==> 核对 SHA-256 / Checking the SHA-256
+==> 解包并检查签名 / Unpacking and checking the signature
+==> 安装到 / Installing to /Applications/ZoneCloak.app
+==> 启动，等它应答 / Starting it and waiting for its answer
+
+已安装 ZoneCloak 0.1.0-dev：/Applications/ZoneCloak.app
+Installed ZoneCloak 0.1.0-dev: /Applications/ZoneCloak.app
+菜单栏里现在有 ZoneCloak 的图标。/ ZoneCloak now has an icon in the menu bar.
+命令行工具（没有改动 PATH）/ Command-line tool (PATH was not changed):
+  /Applications/ZoneCloak.app/Contents/MacOS/zonecloak
+下一步，运行自检 / Next, run the self-check:
+  /Applications/ZoneCloak.app/Contents/MacOS/zonecloak doctor
+完整自检（会把已安装的浏览器各打开几秒）/ The full self-check (opens each installed browser for a few seconds):
+  /Applications/ZoneCloak.app/Contents/MacOS/zonecloak doctor --session --browsers
+zone set to Asia/Tokyo
+start at login: on
+quitting
+==> 没有找到 ZoneCloak.app，按固定清单清理 / ZoneCloak.app was not found; cleaning up by the fixed list
+在别处还有一份 ZoneCloak / There is another copy of ZoneCloak elsewhere:
+    /Users/runner/work/zonecloak/zonecloak/dist/apps/x27/ZoneCloak.app
+错误：卸载应当由那一份自己来还原它做过的改动，所以什么都没有删除。请这样重新运行（或者先把那一份拖进废纸篓）：ZC_INSTALL_DIR=/Users/runner/work/zonecloak/zonecloak/dist/apps/x27 bash uninstall.sh
+Error: Uninstalling should let that copy undo its own changes, so nothing was removed. Run it like this (or drag that copy to the Trash first): ZC_INSTALL_DIR=/Users/runner/work/zonecloak/zonecloak/dist/apps/x27 bash uninstall.sh
+uninstall without the app: exit 1, expected 3 (a login item is left)
+[01:12:44] step: s11: no crash reports (x27)
+[01:12:44] verdict: S11 = FAIL (see the s11 steps and logs/s11-diagnose-x27.txt)
