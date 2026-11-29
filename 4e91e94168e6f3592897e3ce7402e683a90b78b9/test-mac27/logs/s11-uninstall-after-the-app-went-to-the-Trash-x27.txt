@@ -1,0 +1,25 @@
+==> 安装 ZoneCloak 0.1.0-dev / Installing ZoneCloak 0.1.0-dev
+==> 使用本地压缩包（不下载）/ Using the local archive (nothing is downloaded): /Users/runner/work/zonecloak/zonecloak/dist/in/ZoneCloak-0.1.0-dev-x27.zip
+==> 核对 SHA-256 / Checking the SHA-256
+==> 解包并检查签名 / Unpacking and checking the signature
+==> 安装到 / Installing to /Applications/ZoneCloak.app
+==> 启动，等它应答 / Starting it and waiting for its answer
+
+已安装 ZoneCloak 0.1.0-dev：/Applications/ZoneCloak.app
+Installed ZoneCloak 0.1.0-dev: /Applications/ZoneCloak.app
+菜单栏里现在有 ZoneCloak 的图标。/ ZoneCloak now has an icon in the menu bar.
+命令行工具（没有改动 PATH）/ Command-line tool (PATH was not changed):
+  /Applications/ZoneCloak.app/Contents/MacOS/zonecloak
+下一步，运行自检 / Next, run the self-check:
+  /Applications/ZoneCloak.app/Contents/MacOS/zonecloak doctor
+完整自检（会把已安装的浏览器各打开几秒）/ The full self-check (opens each installed browser for a few seconds):
+  /Applications/ZoneCloak.app/Contents/MacOS/zonecloak doctor --session --browsers
+zone set to Asia/Tokyo
+start at login: on
+quitting
+==> 没有找到 ZoneCloak.app，按固定清单清理 / ZoneCloak.app was not found; cleaning up by the fixed list
+在别处还有一份 ZoneCloak / There is another copy of ZoneCloak elsewhere:
+    /Users/runner/work/zonecloak/zonecloak/dist/apps/x27/ZoneCloak.app
+错误：卸载应当由那一份自己来还原它做过的改动，所以什么都没有删除。请这样重新运行（或者先把那一份拖进废纸篓）：ZC_INSTALL_DIR=/Users/runner/work/zonecloak/zonecloak/dist/apps/x27 bash uninstall.sh
+Error: Uninstalling should let that copy undo its own changes, so nothing was removed. Run it like this (or drag that copy to the Trash first): ZC_INSTALL_DIR=/Users/runner/work/zonecloak/zonecloak/dist/apps/x27 bash uninstall.sh
+uninstall without the app: exit 1, expected 3 (a login item is left)
