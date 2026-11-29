@@ -7,6 +7,7 @@
 # shellcheck source=ci/lib.sh
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
 cd "$ZC_ROOT" || exit 1
+only_on_a_throwaway_machine
 
 app="${ZC_APP:?ZC_APP is not set}"
 id="${ZC_BUILD_ID:-local}"

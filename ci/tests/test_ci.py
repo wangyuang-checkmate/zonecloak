@@ -31,8 +31,11 @@ case "$1 $2" in
     esac ;;
   "api repos/"*)
     # Asked for a tag: there is none unless the test says so.
-    [ "${GH_TAG:-missing}" = exists ] && exit 0
-    echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
+    case "${GH_TAG:-missing}" in
+      exists) exit 0 ;;
+      missing) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
+      *) echo "error connecting to api.github.com" >&2; exit 1 ;;
+    esac ;;
   "release create") exit "${GH_CREATE_EXIT:-0}" ;;
   "release delete") exit "${GH_DELETE_EXIT:-0}" ;;
 esac
@@ -115,6 +118,8 @@ class Tree:
             "GITHUB_SHA": "0123456789abcdef0123456789abcdef01234567",
             "GITHUB_RUN_ID": "77",
             "GITHUB_OUTPUT": os.path.join(self.base, "github-output"),
+            # The scripts that drive real apps refuse to run outside CI unless told to.
+            "ZC_ALLOW_LOCAL_RUN": "1",
         }
         for key in ("HOME", "RUNNER_TEMP"):
             os.makedirs(self.env[key])
@@ -351,12 +356,62 @@ echo "ZC_FAILED=$ZC_FAILED"
                 self.assertTrue(os.path.exists(os.path.join(self.tree.results, "logs", name)), "the report is kept with the results")
                 os.remove(os.path.join(reports, name))
 
-    def test_each_run_starts_with_an_empty_beacon_log(self):
-        # The waits of the browser part are met by lines of the beacon's log, and the labels
-        # carry no build id: lines of an earlier run in the same job must not be there.
+    def test_page_labels_carry_the_build(self):
+        # The waits of the browser part are met by lines of the beacon's log, which is one file
+        # per job: with two builds in one job, the first build's lines must not answer for the second.
         text = read(os.path.join(self.tree.root, "ci", "e2e.sh"))
-        running = text[text.index("# --- running them"):]
-        self.assertLess(running.index('rm -f "$data/beacon-log.jsonl"'), running.index("if start_beacon; then"))
+        labels = [line.strip() for line in text.splitlines() if line.strip().startswith('label="s6-')]
+        self.assertEqual(len(labels), 5, labels)
+        for label in labels:
+            self.assertTrue(label.startswith('label="s6-$id-$b-'), label)
+
+    def test_scenario_in_which_the_app_was_started_again_fails(self):
+        # The app crashed between two commands and the next command started it again: the
+        # scenario's own checks pass, the app's log shows two starts.
+        self.prepare()
+        script = r'''
+export ZC_APP="$1"
+sed -n '1,/^# --- running them/p' ci/e2e.sh >ci/e2e-definitions.sh
+. ci/e2e-definitions.sh
+mkdir -p "$home/logs"
+echo "2026-11-29T00:00:00Z started for a command, version 0.1.0, process 1, waited 0.0 s for the state directory" >"$home/logs/2026-11-29.log"
+echo "2026-11-29T00:00:01Z process 2, started for a command, leaves after 0.0 s: the app is already running as process 1" >>"$home/logs/2026-11-29.log"
+app_starts 1; echo "one start: $?"
+echo "2026-11-29T00:00:09Z started for a command, version 0.1.0, process 3, waited 0.0 s for the state directory" >>"$home/logs/2026-11-29.log"
+app_starts 1; echo "two starts: $?"
+app_starts "$(starts_expected "tool dies mid-restart")"; echo "two starts where two are expected: $?"
+'''
+        done = self.tree.run("bash", "-c", script, "bash", os.path.join(self.tree.base, "ZoneCloak.app"))
+        self.assertIn("one start: 0", done.stdout, done.stderr)
+        self.assertIn("two starts: 1", done.stdout)
+        self.assertIn("two starts where two are expected: 0", done.stdout)
+
+
+# ---------------------------------------------------------------------------------------------
+# the scripts that drive real apps only run where that is no damage
+# ---------------------------------------------------------------------------------------------
+
+class ThrowawayMachineTests(TreeTestCase):
+    def test_scripts_that_quit_browsers_and_remove_the_app_refuse_to_run_on_somebodys_own_machine(self):
+        app = os.path.join(self.tree.base, "ZoneCloak.app")
+        for script in ("ci/smoke.sh", "ci/e2e.sh", "ci/s11.sh", "ci/spike.sh"):
+            with self.subTest(script=script):
+                done = self.tree.run("bash", script, ZC_APP=app, ZC_DIST=self.tree.base, ZC_ALLOW_LOCAL_RUN="")
+                self.assertEqual(done.returncode, 2)
+                self.assertIn("ZC_ALLOW_LOCAL_RUN=1", done.stderr)
+                self.assertEqual(self.tree.calls(), [], "nothing was touched")
+                self.assertEqual(self.tree.steps(), [])
+
+    def test_ci_job_needs_no_permission(self):
+        done = self.tree.run("bash", "-c", '. ci/lib.sh; only_on_a_throwaway_machine; echo went-on',
+                             ZC_ALLOW_LOCAL_RUN="", GITHUB_ACTIONS="true")
+        self.assertIn("went-on", done.stdout)
+
+    def test_s11_takes_nothing_away_when_it_has_nothing_to_do(self):
+        # No installer in the build: the experiment is skipped, and its tidying-up (which removes
+        # the installed app) is not set up either.
+        text = read(os.path.join(self.tree.root, "ci", "s11.sh"))
+        self.assertLess(text.index('skip "s11 ($id)" "the build carries no installer"'), text.index("trap clean_up EXIT"))
 
 
 # ---------------------------------------------------------------------------------------------
@@ -516,6 +571,15 @@ class ReleaseTests(TreeTestCase):
         self.assertEqual([call for call in self.tree.calls("gh ") if call.startswith("gh release")], [])
         self.assertNotIn("created", self.tree.outputs() if os.path.exists(self.tree.env["GITHUB_OUTPUT"]) else {})
 
+    def test_tag_lookup_that_cannot_be_answered_stops_the_release(self):
+        # Not knowing whether the tag exists is not the same as knowing that it does not.
+        self.tree.make_artifact()
+        self.assertEqual(self.prepare(ZC_PUBLISH="release").returncode, 0)
+        done = self.tree.run("ci/run.sh", "release", ZC_PUBLISH="release", GH_TAG="unreachable")
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual([call for call in self.tree.calls("gh ") if call.startswith("gh release")], [])
+        self.assertIn("cannot tell whether the tag v0.1.0 exists", read(os.path.join(self.tree.results, "logs", "the-tag-v0.1.0-does-not-exist-yet.txt")))
+
     def test_failed_create_fails_the_job_and_touches_nothing_else(self):
         self.tree.make_artifact()
         self.prepare(ZC_PUBLISH="release")
@@ -649,11 +713,12 @@ class ReportTests(TreeTestCase):
         self.assertIn("created: ${{ steps.release.outputs.created }}", release_job)
         self.assertLess(release_job.index("- id: release"), release_job.index("run: ci/run.sh release\n"))
 
-    def test_attestation_is_rehearsed_by_the_probe(self):
+    def test_attestation_is_made_for_a_real_release_only(self):
+        # Every attestation is a permanent entry in a public log: none for the throw-away probe.
         workflow = read(os.path.join(ROOT, ".github", "workflows", "ci.yml"))
         release_job = workflow[workflow.index("\n  release:"):workflow.index("\n  published:")]
         attest = release_job[:release_job.index("uses: actions/attest@")]
-        self.assertTrue(attest.rstrip().endswith("- if: ${{ needs.plan.outputs.publish != 'no' }}"), attest[-200:])
+        self.assertTrue(attest.rstrip().endswith("- if: ${{ needs.plan.outputs.publish == 'release' }}"), attest[-200:])
 
 
 # ---------------------------------------------------------------------------------------------

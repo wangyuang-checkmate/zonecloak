@@ -137,8 +137,10 @@ jobs:
           pattern: app-*
           path: dist/in
       - run: ci/run.sh release-prepare
-      # Also for the probe, so that the first real release is not the first time this step runs.
-      - if: ${{ needs.plan.outputs.publish != 'no' }}
+      # Only for a real release: every attestation is a permanent entry in a public log, and a
+      # throw-away build has no business there. (Inputs checked against the action's own
+      # action.yml and README at this tag: with nothing but subject-path it attests build provenance.)
+      - if: ${{ needs.plan.outputs.publish == 'release' }}
         uses: actions/attest@v4
         with:
           subject-path: dist/release/*.zip
