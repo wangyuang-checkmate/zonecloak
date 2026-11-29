@@ -356,6 +356,8 @@ public enum Planner {
             state.lateLaunches = [:]
             state.suspendedUntil = nil
             state.draining = false
+            state.handedOver = [:]
+            state.contested = []
             let alive = Set(world.procs.map(\.key))
             state.ledger = state.ledger.filter { alive.contains($0.key) }
             // The session variable does not outlive the login session it was written into: what
@@ -372,8 +374,15 @@ public enum Planner {
                 // ours, whatever happened to the tool in between. Only an ordinary start can be
                 // that product; an instance somebody started in their own way never is.
                 if case .launching(let since, let tz) = intent.phase {
-                    let product = instances(of: b, world)
-                        .filter { state.ledger[$0.key] == nil && $0.key.start >= since - 1 && isOrdinaryStart($0) }
+                    // That product started in the login session the launch was made in, and
+                    // within the time a late completion is honoured for. What started in a later
+                    // login, or long after the hand-over, is somebody's own start. (The bound is
+                    // on the start of the process, not on how long the tool was away: the true
+                    // product is still recognised when the tool comes back a day later.)
+                    let sameLogin = world.loginTime.map { $0 <= since } ?? true
+                    let product = !sameLogin ? nil : instances(of: b, world)
+                        .filter { state.ledger[$0.key] == nil && $0.key.start >= since - 1
+                            && $0.key.start < since + config.timing.intentExpiry && isOrdinaryStart($0) }
                         .filter { p in
                             // Where the environment can be read it has to show what the reopen
                             // passed; otherwise this is a start by somebody else in the meantime.
@@ -391,8 +400,12 @@ public enum Planner {
                         state.intents[b] = nil
                         continue
                     }
-                    // Nothing came of it: treat it like a promise whose victims are gone.
+                    // Nothing came of it, as far as can be seen: treat it like a promise whose
+                    // victims are gone. The system may still go through with that launch, or have
+                    // done so already without the process list showing it yet; if the reopen is
+                    // repeated, a process from that time on is its product.
                     intent.victims = []
+                    if sameLogin { state.handedOver[b] = since }
                 }
                 guard afterCrash else { state.intents[b] = nil; continue }
                 // Nobody is waiting for these addresses any more, and a restart picked up after
@@ -407,6 +420,11 @@ public enum Planner {
                     intent.phase = .waitingQuit
                 } else if age <= config.timing.crashIntentGrace {
                     intent.phase = .reopening(at: world.now)
+                } else if instances(of: b, world).contains(where: { !isForeign($0, state) }) {
+                    // The app is running again: nothing is owed, so there is nothing to ask.
+                    state.intents[b] = nil
+                    actions.append(.report(AppReport(b, .abandoned(.alreadyRunning))))
+                    continue
                 } else {
                     intent.phase = .awaitingUser
                     intent.createdAt = world.now        // the question expires from now
@@ -441,9 +459,35 @@ public enum Planner {
             } else {
                 break
             }
+            // Whether this is the completion of the reopen in flight is said by the launch it is
+            // for, not by the phase alone: an older, overdue launch of the same app can complete
+            // while a reopen is under way.
             let reopening: Bool
-            if case .launching? = state.intents[b]?.phase { reopening = true } else { reopening = false }
-            if let key = outcome.key, !pending.pre.contains(key.pid), key.start >= pending.openedAt {
+            if case .launching(let since, _)? = state.intents[b]?.phase, pending.source != nil, pending.openedAt == since {
+                reopening = true
+            } else {
+                reopening = false
+            }
+            var isNew = outcome.key.map { pending.couldHaveMade($0) } ?? false
+            if isNew, let key = outcome.key {
+                // Another launch of this app that carried another zone may have made this
+                // process: it has claimed it already, or it is still outstanding and the process
+                // fits it too (the system starts an app once and hands a second open to that
+                // instance). Which of them it was is not known, so the process is treated like
+                // an instance that was there before: nothing is recorded about its zone.
+                var rivals = state.lateLaunches.values.filter { $0.bundleID == b }.map(\.pending)
+                if let live = state.pendingLaunches[b] { rivals.append(live) }
+                let disputed = state.contested.contains(key)
+                    || (state.ledger[key].map { $0.tz != pending.tz } ?? false)
+                    || rivals.contains { $0.tz != pending.tz && $0.couldHaveMade(key) }
+                if disputed {
+                    state.contested.insert(key)
+                    state.ledger[key] = nil
+                    actions.append(.log("two launches of \(b) ended in one process; the zone it was started with is not known"))
+                    isNew = false
+                }
+            }
+            if let key = outcome.key, isNew {
                 state.ledger[key] = LedgerEntry(tz: pending.tz, args: pending.args, launchedAt: world.now, warm: pending.warm)
                 if pending.warm { state.lastWarmLaunch[b] = world.now }
                 if pending.source == .manual && pending.clean {
@@ -470,7 +514,12 @@ public enum Planner {
                 let reason = outcome.error ?? "no application was returned"
                 actions.append(.log("launch of \(b) failed: \(reason)"))
                 actions.append(.report(AppReport(b, .launchFailed(reason))))
-                if reopening, var intent = state.intents[b] {
+                if reopening, instances(of: b, world).contains(where: { !isForeign($0, state) }) {
+                    // The app came back by other means while the launch was outstanding: it is
+                    // not closed, so there is nothing to ask.
+                    state.intents[b] = nil
+                    actions.append(.report(AppReport(b, .abandoned(.alreadyRunning))))
+                } else if reopening, var intent = state.intents[b] {
                     // The tool quit this app and could not bring it back: say so instead of leaving it closed silently.
                     intent.phase = .awaitingUser
                     intent.createdAt = world.now
@@ -500,6 +549,7 @@ public enum Planner {
                 // The restart button is the answer to "this app was quit before the tool died; reopen it?".
                 intent.phase = .reopening(at: world.now)
                 intent.wentWaiting = true
+                intent.urls = urls
                 state.intents[b] = intent
                 break
             }
@@ -557,7 +607,13 @@ public enum Planner {
             state.warmChecking.remove(b)
 
         case .powerOff:
-            for b in state.intents.keys.sorted() { actions.append(.report(AppReport(b, .abandoned(.powerOff)))) }
+            for b in state.intents.keys.sorted() {
+                // A reopen that is with the system cannot be taken back, so nothing is given up:
+                // its completion says what became of it (and the ledger still gets its product).
+                // That holds for an overdue one too; it has been reported as stalled already.
+                if case .launching? = state.intents[b]?.phase { continue }
+                actions.append(.report(AppReport(b, .abandoned(.powerOff))))
+            }
             state.intents = [:]
             state.warmDue = [:]
             state.warmChecking = []
@@ -611,13 +667,13 @@ public enum Planner {
     /// completion which does arrive later (somebody answered the system's dialog) is still honoured.
     private static func expireLaunches(_ state: inout EngineState, _ config: Config, _ world: World, _ actions: inout [Action]) {
         for b in state.pendingLaunches.keys.sorted() {
-            guard let pending = state.pendingLaunches[b], world.now - pending.openedAt >= config.timing.launchTimeout else { continue }
+            guard let pending = state.pendingLaunches[b], world.now >= pending.openedAt + config.timing.launchTimeout else { continue }
             state.pendingLaunches[b] = nil
             state.lateLaunches[pending.opID] = LateLaunch(bundleID: b, pending: pending)
             actions.append(.log("launch of \(b) has not completed after \(Int(config.timing.launchTimeout)) s"))
             actions.append(.report(AppReport(b, .launchStalled)))
         }
-        state.lateLaunches = state.lateLaunches.filter { world.now - $0.value.pending.openedAt < config.timing.intentExpiry }
+        state.lateLaunches = state.lateLaunches.filter { world.now < $0.value.pending.openedAt + config.timing.intentExpiry }
     }
 
     /// The logout that a power-off notification announced did not happen: the session is still
@@ -692,14 +748,19 @@ public enum Planner {
         let pre = Set(instances(of: b, world).map(\.key.pid))
         let opID = state.nextOpID
         state.nextOpID += 1
-        state.pendingLaunches[b] = PendingLaunch(opID: opID, pre: pre, openedAt: world.now, tz: environment["TZ"],
-                                                 args: arguments, warm: warm, source: source, clean: clean)
+        var pending = PendingLaunch(opID: opID, pre: pre, openedAt: world.now, tz: environment["TZ"],
+                                    args: arguments, warm: warm, source: source, clean: clean)
+        // One second of allowance, as when the product is looked for at the start of the tool.
+        if isRelaunch, let handedOver = state.handedOver[b] { pending.earliest = handedOver - 1 }
+        state.pendingLaunches[b] = pending
         // When the only instances left are foreign ones in the wrong zone, the open has to ask for a
-        // new instance or LaunchServices would hand it, and its URLs, to one of them. As soon as an
-        // instance in the right zone is running, landing on it is exactly what is wanted.
+        // new instance or LaunchServices would hand it, and its URLs, to one of them. For a start
+        // the user asks for, an instance in the right zone is exactly where it should land. A
+        // reopen is different: it brings back the instance the tool quit, and that is never left
+        // to an instance of somebody else, whatever zone that one runs in.
         let running = instances(of: b, world)
         let newInstance = !running.isEmpty && running.allSatisfy {
-            isForeign($0, state) && !runs($0, with: wanted, state, config, world)
+            isForeign($0, state) && (isRelaunch || !runs($0, with: wanted, state, config, world))
         }
         actions.append(.launch(LaunchRequest(opID: opID, bundleID: b, bundlePath: path, environment: environment,
                                              arguments: arguments, urls: urls, hidden: hidden, newInstance: newInstance)))
@@ -708,6 +769,8 @@ public enum Planner {
     private static func advanceIntents(_ state: inout EngineState, _ config: Config, _ world: World, _ actions: inout [Action]) {
         let alive = Set(world.procs.map(\.key))
         defer {
+            // A hand-over by an earlier run matters as long as its promise does.
+            state.handedOver = state.handedOver.filter { state.intents[$0.key] != nil }
             // The count belongs to a quit that is under way and to nothing else.
             state.quitAsks = state.quitAsks.filter { entry in
                 if case .terminating? = state.intents[entry.key]?.phase { return true }
@@ -721,7 +784,7 @@ public enum Planner {
             case .terminating(let since):
                 if !victimsAlive {
                     intent.phase = .reopening(at: world.now + config.timing.reopenDelay)
-                } else if world.now - since >= config.timing.quitTimeout {
+                } else if world.now >= since + config.timing.quitTimeout {
                     // No further events are sent. A terminate() that did not work also takes automatic
                     // repair away from this app, and whoever passed addresses is told they were dropped.
                     intent.phase = .waitingQuit
@@ -732,7 +795,7 @@ public enum Planner {
                 } else {
                     let asked = state.quitAsks[b] ?? 1
                     let again = askAgainAfter(config.timing)
-                    if asked <= again.count, world.now - since >= again[asked - 1] {
+                    if asked <= again.count, world.now >= since + again[asked - 1] {
                         for key in intent.victims where alive.contains(key) { actions.append(.terminate(key)) }
                         state.quitAsks[b] = asked + 1
                     }
@@ -742,13 +805,13 @@ public enum Planner {
                 if !victimsAlive {
                     intent.phase = .reopening(at: world.now + config.timing.reopenDelay)
                     state.intents[b] = intent
-                } else if world.now - intent.createdAt >= config.timing.intentExpiry {
+                } else if world.now >= intent.createdAt + config.timing.intentExpiry {
                     state.intents[b] = nil
                     actions.append(.report(AppReport(b, .abandoned(.expired))))
                 }
             case .launching(let since, _):
                 // Normally ended by the launch's completion. Without one, the promise lapses.
-                if world.now - since >= config.timing.intentExpiry {
+                if world.now >= since + config.timing.intentExpiry {
                     state.intents[b] = nil
                     actions.append(.report(AppReport(b, .abandoned(.expired))))
                 }
@@ -757,7 +820,7 @@ public enum Planner {
                     // The app is back anyway: the question is moot.
                     state.intents[b] = nil
                     actions.append(.report(AppReport(b, .abandoned(.alreadyRunning))))
-                } else if world.now - intent.createdAt >= config.timing.intentExpiry {
+                } else if world.now >= intent.createdAt + config.timing.intentExpiry {
                     state.intents[b] = nil
                     actions.append(.report(AppReport(b, .abandoned(.expired))))
                 }
@@ -792,6 +855,9 @@ public enum Planner {
     private static func observe(_ state: inout EngineState, _ config: Config, _ world: World, _ actions: inout [Action]) {
         let alive = Set(world.procs.map(\.key))
         state.seen = state.seen.intersection(alive)
+        // Remembered while the process lives, and at least for as long as a late completion that
+        // names it can still arrive.
+        state.contested = state.contested.filter { alive.contains($0) || world.now < $0.start + config.timing.intentExpiry }
         // The completion of a launch can arrive before the process list shows the new process, so
         // an entry is not dropped for being absent until it has had time to show up.
         state.ledger = state.ledger.filter {
@@ -819,10 +885,11 @@ public enum Planner {
             // app would leave it closed. It stays flagged; nothing is started on its account.
             guard !isSuspended(state, world), !state.draining else { continue }
             // It may be the product of a launch of ours whose completion is overdue.
-            let maybeOurs = state.lateLaunches.values.contains {
-                $0.bundleID == b && !$0.pending.pre.contains(p.key.pid) && p.key.start >= $0.pending.openedAt
-            }
+            let maybeOurs = state.lateLaunches.values.contains { $0.bundleID == b && $0.pending.couldHaveMade(p.key) }
             guard !maybeOurs else { continue }
+            // A process that two of the tool's own launches ended in is no cold start outside
+            // the tool either: it is flagged, and whether to restart it is left to the user.
+            guard !state.contested.contains(p.key) else { continue }
             // Only a cold start outside the tool is repaired automatically.
             guard state.ledger[p.key] == nil, isOrdinaryStart(p), instances(of: b, world).count == 1 else { continue }
             // And never on a guess: whether this process followed a change of the system zone is
