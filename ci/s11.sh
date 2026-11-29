@@ -284,6 +284,19 @@ t_uninstall_trashed() {
   uninstall >"$data/s11-uninstall-trashed-$id.txt" 2>&1
   local code=$?
   cat "$data/s11-uninstall-trashed-$id.txt"
+  # The copy the earlier steps of this job ran from is still on this disk. Where Spotlight knows
+  # of it the uninstaller stops, as it should: that copy is not gone, and nothing may be removed
+  # behind its back. Recorded; then that copy is taken away and the uninstaller is run again.
+  if [ "$code" -eq 1 ] && grep -q "another copy of ZoneCloak" "$data/s11-uninstall-trashed-$id.txt"; then
+    echo "found: the uninstaller stopped for a copy elsewhere" >"$data/s11-other-copy-$id.txt"
+    [ -e "$state" ] || { echo "the state directory was removed although the uninstaller stopped"; return 1; }
+    rm -rf "$ZC_ROOT/dist/apps"
+    uninstall >"$data/s11-uninstall-trashed-$id.txt" 2>&1
+    code=$?
+    cat "$data/s11-uninstall-trashed-$id.txt"
+  else
+    echo "not found: Spotlight did not report the copy the earlier steps ran from" >"$data/s11-other-copy-$id.txt"
+  fi
   [ "$code" -eq 3 ] || { echo "uninstall without the app: exit $code, expected 3 (a login item is left)"; return 1; }
   grep -q "Login Items" "$data/s11-uninstall-trashed-$id.txt" || { echo "the login item was not pointed out"; return 1; }
   [ ! -e "$state" ] || { echo "the state directory is still there"; return 1; }

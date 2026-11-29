@@ -1299,13 +1299,19 @@ class UninstallWithAppTests(UninstallTestCase):
         self.assertIn("drag it to the Trash", run.err)
 
     def test_own_folders_in_the_private_cache_and_temporary_folders_are_removed(self):
+        # Measured on the hosted Macs: next to a folder named after the app, the system keeps one
+        # for each helper process of the web view, named "<helper>+<the app's identifier>".
         ours, theirs = [], []
         for base in (self.mac.user_cache, self.mac.user_temp):
-            for name in ("app.zonecloak.ZoneCloak", "app.zonecloak.ZCProbe", "app.zonecloak.ZCProbeSandboxed"):
+            for name in ("app.zonecloak.ZoneCloak", "app.zonecloak.ZCProbe", "app.zonecloak.ZCProbeSandboxed",
+                         "com.apple.WebKit.Networking+app.zonecloak.ZCProbe", "com.apple.WebKit.WebContent+app.zonecloak.ZCProbe",
+                         "com.apple.WebKit.GPU+app.zonecloak.ZoneCloak"):
                 ours.append(os.path.join(base, name))
                 write(os.path.join(base, name, "Cache.db"), "x")
-            theirs.append(os.path.join(base, "com.example.Other"))
-            write(os.path.join(base, "com.example.Other", "Cache.db"), "x")
+            for name in ("com.example.Other", "com.apple.WebKit.WebContent+com.example.Other", "app.zonecloak.ZCProbe.backup",
+                         "notapp.zonecloak.ZCProbe"):
+                theirs.append(os.path.join(base, name))
+                write(os.path.join(base, name, "Cache.db"), "x")
         run = self.uninstall()
         self.assertEqual(run.code, 0, run.err)
         for path in ours:
@@ -1313,6 +1319,27 @@ class UninstallWithAppTests(UninstallTestCase):
         for path in theirs:
             self.assertTrue(os.path.isdir(path), path)
         self.assertIn("removed: " + ours[0], run.out)
+
+    def test_own_folders_in_the_library_are_removed(self):
+        # The places macOS keeps per app under ~/Library, by the app's identifier. None of them
+        # was seen on the hosted Macs after a run; they are removed should a system make them.
+        library = os.path.join(self.mac.home, "Library")
+        ours = [os.path.join(library, "Caches", "app.zonecloak.ZoneCloak"),
+                os.path.join(library, "Caches", "app.zonecloak.ZCProbe"),
+                os.path.join(library, "HTTPStorages", "app.zonecloak.ZoneCloak"),
+                os.path.join(library, "WebKit", "app.zonecloak.ZCProbe"),
+                os.path.join(library, "Saved Application State", "app.zonecloak.ZoneCloak.savedState")]
+        theirs = [os.path.join(library, "Caches", "com.example.Other"),
+                  os.path.join(library, "WebKit", "com.example.Other"),
+                  os.path.join(library, "Saved Application State", "com.example.Other.savedState")]
+        for path in ours + theirs:
+            write(os.path.join(path, "data"), "x")
+        run = self.uninstall()
+        self.assertEqual(run.code, 0, run.err)
+        for path in ours:
+            self.assertFalse(os.path.exists(path), path)
+        for path in theirs:
+            self.assertTrue(os.path.isdir(path), path)
 
     def test_dry_run_leaves_the_private_folders_alone(self):
         folder = os.path.join(self.mac.user_cache, "app.zonecloak.ZoneCloak")
