@@ -6,6 +6,7 @@
 # its layout is exactly what gets signed and nothing else:
 #   ZoneCloak.app/Contents/MacOS/zonecloak
 #   ZoneCloak.app/Contents/Resources/verify.html
+#   ZoneCloak.app/Contents/Resources/ZoneCloak.icns
 #   ZoneCloak.app/Contents/Helpers/ZCProbe.app            the canary and experiment driver
 #   ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app   the same binary under the App Sandbox
 
@@ -36,6 +37,21 @@ fill() { # fill TEMPLATE DESTINATION [extra sed expression]
 cp "$bin/zonecloak" "$app/Contents/MacOS/zonecloak"
 cp Resources/verify.html "$app/Contents/Resources/verify.html"
 fill packaging/Info.plist.in "$app/Contents/Info.plist"
+
+# The icon is drawn by the app's own code (no picture is kept in the repository) and put
+# together by the system's tool.
+icons="$stage/icons"
+"$bin/zonecloak" make-icon --out "$icons"
+iconutil -c icns "$icons/ZoneCloak.iconset" -o "$app/Contents/Resources/ZoneCloak.icns"
+test -s "$app/Contents/Resources/ZoneCloak.icns"
+if [ -n "${ZC_RESULTS:-}" ] && [ -d "$ZC_RESULTS/shots" ]; then
+  # For a look at what was drawn, at the sizes it was drawn in.
+  mkdir -p "$ZC_RESULTS/shots/icon"
+  for picture in icon_16x16.png icon_32x32.png icon_128x128.png icon_512x512.png; do
+    cp "$icons/ZoneCloak.iconset/$picture" "$ZC_RESULTS/shots/icon/$picture"
+  done
+  cp "$icons"/preview/*.png "$ZC_RESULTS/shots/icon/" 2>/dev/null || true
+fi
 
 make_probe() { # make_probe NAME BUNDLE_ID
   local probe="$app/Contents/Helpers/$1.app"

@@ -235,6 +235,7 @@ class PlanTests(TreeTestCase):
         narrowings = {
             "one system": lambda plan: plan.update(systems=plan["systems"][-1:]),
             "only the fixture part": lambda plan: plan.update(e2e=["fixture"]),
+            "only a part of the window checks": lambda plan: plan.update(ui=["gallery"]),
             "a system that fails on purpose": lambda plan: plan["systems"][0].update(selftest_fail=True),
         }
         for name, narrow in narrowings.items():
@@ -851,6 +852,161 @@ class SmokeTests(TreeTestCase):
         self.assertEqual(steps["the self-check verified all four browsers (local)"], "fail")
         log = read(os.path.join(self.tree.results, "logs", "the-self-check-verified-all-four-browsers-local.txt"))
         self.assertIn("no passed check for Safari", log)
+
+
+# ---------------------------------------------------------------------------------------------
+# the window: what ci/ui.sh takes for a window that works
+# ---------------------------------------------------------------------------------------------
+
+# The app and its command line, as far as ci/ui.sh asks: one "process", a window that is open or
+# not, a page, and a question that may be open in front of it.
+FAKE_UI_APP = r"""#!/bin/bash
+state="$STUB_STATE/ui"; mkdir -p "$state"
+if [ ! -f "$state/running" ]; then
+  : >"$state/running"; rm -f "$state/open" "$state/question"
+  mkdir -p "$ZC_HOME/logs"; echo "window at start: no (started to answer a command)" >>"$ZC_HOME/logs/app.log"
+fi
+page() { cat "$state/page" 2>/dev/null || echo overview; }
+facts() {
+  local visible=false policy=accessory pictures='{}'
+  [ -f "$state/open" ] && { visible=true; policy=regular; }
+  [ -n "${FAKE_UI_INVISIBLE:-}" ] && visible=false
+  [ -n "${FAKE_UI_KEEPS_DOCK:-}" ] && policy=regular
+  if [ "$visible" = true ] && [ -z "${FAKE_UI_NO_PICTURE:-}" ]; then
+    mkdir -p "$ZC_HOME/debug"
+    echo png >"$ZC_HOME/debug/shot-content.png"; echo png >"$ZC_HOME/debug/shot-frame.png"
+    pictures="{\"content\": \"$ZC_HOME/debug/shot-content.png\", \"frame\": \"$ZC_HOME/debug/shot-frame.png\"}"
+  fi
+  printf '{"visible": %s, "policy": "%s", "page": "%s", "window": 12, "active": true, "frontmost": "x", "dark": %s, "pictures": %s}\n' \
+    "$visible" "$policy" "$(page)" "$1" "$pictures"
+}
+case "$1 ${2:-}" in
+  "quit "*) rm -f "$state/running" "$state/open" "$state/question"; exit 0 ;;
+  "status "*) echo "enabled"; exit 0 ;;
+  "show "*) : >"$state/open"; echo "${2:-overview}" >"$state/page"; exit 0 ;;
+  "debug window")
+    shift 2; dark=false; close=""; rm -f "$state/question"
+    while [ "$#" -gt 0 ]; do
+      case "$1" in
+        --page) echo "$2" >"$state/page"; shift ;;
+        --sample) [ "$2" = question ] && : >"$state/question"; shift ;;
+        --lang) shift ;;
+        --dark) dark=true ;;
+        --close) close=1 ;;
+      esac
+      shift
+    done
+    if [ -n "$close" ]; then rm -f "$state/open"; else : >"$state/open"; fi
+    facts "$dark"; exit 0 ;;
+  "debug press")
+    [ -f "$state/open" ] || { echo "the window is not open" >&2; exit 1; }
+    if [ -f "$state/question" ] && [ -z "${FAKE_UI_QUESTION_LEAKS:-}" ]; then
+      case "$3" in
+        confirm.*) rm -f "$state/question"; echo pressed; exit 0 ;;
+        *) echo "no control '$3' in the window" >&2; exit 1 ;;
+      esac
+    fi
+    case "$3" in
+      nav.*) echo "${3#nav.}" >"$state/page"; echo pressed; exit 0 ;;
+      confirm.*) rm -f "$state/question"; echo pressed; exit 0 ;;
+      *) echo "no control '$3' in the window" >&2; exit 1 ;;
+    esac ;;
+  "debug dump") case "$(page)" in apps) echo "# Apps" ;; *) echo "# Overview" ;; esac; exit 0 ;;
+esac
+exit 0
+"""
+
+# `open`: a start by hand, or a second one; the window comes unless the test says otherwise.
+UI_OPEN = r"""#!/bin/bash
+printf 'open %s\n' "$*" >>"$STUB_STATE/calls.log"
+state="$STUB_STATE/ui"; mkdir -p "$state"
+home=''; plain=1
+for word in "$@"; do
+  case "$word" in
+    ZC_HOME=*) home="${word#ZC_HOME=}" ;;
+    -n|--env) plain='' ;;
+  esac
+done
+[ -n "$plain" ] && [ -n "${FAKE_UI_REOPEN_IGNORED:-}" ] && exit 0
+: >"$state/running"; : >"$state/open"
+if [ -n "$home" ]; then mkdir -p "$home/logs"; echo "window at start: yes (opened by a person)" >>"$home/logs/app.log"; fi
+exit 0
+"""
+
+UI_PGREP = """#!/bin/bash
+[ -f "$STUB_STATE/ui/running" ] && { echo 4242; exit 0; }
+exit 1
+"""
+
+
+class WindowChecksTests(TreeTestCase):
+    def ui(self, **changes):
+        app = os.path.join(self.tree.base, "ZoneCloak.app")
+        write(os.path.join(app, "Contents", "MacOS", "zonecloak"), FAKE_UI_APP, 0o755)
+        write(os.path.join(app, "Contents", "Resources", "ZoneCloak.icns"), "icns\n")
+        write(os.path.join(self.tree.bin, "open"), UI_OPEN, 0o755)
+        write(os.path.join(self.tree.bin, "pgrep"), UI_PGREP, 0o755)
+        done = self.tree.run("bash", "ci/ui.sh", ZC_APP=app, **changes)
+        return done, {step["name"]: step["status"] for step in self.tree.steps()}
+
+    def test_window_that_behaves_passes(self):
+        done, steps = self.ui()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(set(steps.values()), {"pass"}, steps)
+        self.assertIn("ui: every page in both languages (local)", steps)
+        self.assertIn("ui: started for a command, it does not (local)", steps)
+        # The pictures the app drew are kept where the report leaves them at their size.
+        shots = os.listdir(os.path.join(self.tree.results, "shots", "win"))
+        self.assertIn("open-local-frame.png", shots)
+        self.assertIn("settings-zh-local-content.png", shots)
+        self.assertEqual(self.tree.verdicts()["UI-own-picture"], "PASS")
+
+    def test_window_that_is_not_on_the_screen_fails(self):
+        done, steps = self.ui(FAKE_UI_INVISIBLE="1")
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual(steps["ui: the window opens and the app gets a Dock icon (local)"], "fail")
+
+    def test_dock_icon_that_stays_after_closing_fails(self):
+        done, steps = self.ui(FAKE_UI_KEEPS_DOCK="1")
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual(steps["ui: closing the window leaves the app in the menu bar (local)"], "fail")
+        self.assertEqual(steps["ui: the window opens and the app gets a Dock icon (local)"], "pass")
+
+    def test_app_that_ignores_being_opened_again_fails(self):
+        done, steps = self.ui(FAKE_UI_REOPEN_IGNORED="1")
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual(steps["ui: opening the app again shows the window (local)"], "fail")
+        self.assertEqual(steps["ui: a second process hands over and leaves (local)"], "pass")
+
+    def test_no_picture_of_the_window_fails(self):
+        done, steps = self.ui(FAKE_UI_NO_PICTURE="1")
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual(steps["ui: a picture of the window can be had (local)"], "fail")
+        self.assertEqual(self.tree.verdicts()["UI-own-picture"], "FAIL")
+
+    def test_control_that_can_be_used_behind_an_open_question_fails(self):
+        done, steps = self.ui(FAKE_UI_QUESTION_LEAKS="1")
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual(steps["ui: every page in both languages (local)"], "fail")
+
+    def test_bundle_without_an_icon_fails(self):
+        app = os.path.join(self.tree.base, "ZoneCloak.app")
+        write(os.path.join(app, "Contents", "MacOS", "zonecloak"), FAKE_UI_APP, 0o755)
+        write(os.path.join(self.tree.bin, "open"), UI_OPEN, 0o755)
+        write(os.path.join(self.tree.bin, "pgrep"), UI_PGREP, 0o755)
+        done = self.tree.run("bash", "ci/ui.sh", ZC_APP=app)
+        steps = {step["name"]: step["status"] for step in self.tree.steps()}
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual(steps["ui: the bundle has its icon (local)"], "fail")
+
+    def test_part_left_out_by_plan_json_is_not_run(self):
+        plan = self.tree.plan()
+        plan["ui"] = ["gallery"]
+        self.tree.set_plan(plan)
+        done, steps = self.ui()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertNotIn("ui: the window opens and the app gets a Dock icon (local)", steps)
+        self.assertIn("ui: every page in both languages (local)", steps)
 
 
 if __name__ == "__main__":

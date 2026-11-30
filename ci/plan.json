@@ -1,5 +1,5 @@
 {
-  "mode": "full",
+  "mode": "ui",
   "experiments": [],
   "release_probe": false,
   "builders": [

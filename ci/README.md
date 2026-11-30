@@ -20,12 +20,14 @@ Every job ends with `ci/report.sh`, which pushes that job's results to the `ci-r
 
 | Key | Meaning |
 |---|---|
-| `mode` | `smoke` (default for ordinary pushes), `full` (release candidate), `spike` (experiments), `sdk-grep` (look up API declarations in the runner's SDK) |
+| `mode` | `smoke` (default for ordinary pushes), `ui` (the main window only), `full` (release candidate), `spike` (experiments) |
 | `builders` | list of `{id, runner, xcode, timeout}`; `xcode` is an Xcode app path, empty for the image default |
 | `systems` | list of `{id, runner, timeout}`: where the built app is tested |
 | `experiments` | experiment ids to run in `spike` mode, for example `["S0", "S1a"]` |
 | `release_probe` | `true` makes the run create a throw-away prerelease, download one asset anonymously and delete release and tag again |
-| `sdk_grep` | list of regular expressions for `sdk-grep` mode |
+| `sdk_grep` | list of regular expressions; the build job looks each up in the SDK it builds with (`sdk_grep_frameworks`, default AppKit and SwiftUI) and records the lines in `data/sdk-grep.txt` |
+| `ui` | parts of the window checks to run (`shell`, `gallery`); all when absent. A plan with this key is not released from |
+| `e2e` | parts of the end-to-end run (`fixture`, `browsers`); all when absent. A plan with this key is not released from |
 
 A release is published only when all of these hold: the push is to the default branch, `VERSION` has
 no `-dev` suffix, no release `v$VERSION` exists yet, and this run executed the `full` mode and passed.

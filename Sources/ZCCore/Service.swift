@@ -17,7 +17,14 @@ public protocol ServiceHost: AnyObject {
     /// Runs the self-check. The completion comes back on the service's thread, always.
     func runDoctor(_ options: DoctorOptions, completion: @escaping (DoctorReport) -> Void)
     func showMenu(holdSeconds: Double)
-    func showSettings()
+    /// Shows the main window, or closes it. The completion comes back on the service's thread,
+    /// with nothing to say unless the request wants to know what is on the screen; that answer
+    /// is given once the window has drawn itself.
+    func showWindow(_ request: WindowRequest, completion: @escaping (String) -> Void)
+    /// The text of a page as the window shows it (of the page it shows when none is named).
+    func windowText(_ request: WindowRequest) -> String
+    /// Does what a click on a control of the window does. `nil` when it did, otherwise why not.
+    func pressControl(_ id: String) -> String?
     /// Ends the process. Called once every pending answer has been written.
     func terminate()
     /// The current value of something outside the tool's own files; `nil` when there is nothing.
@@ -611,9 +618,33 @@ public final class Service {
             host.showMenu(holdSeconds: hold)
             reply(ok(""))
 
-        case .debugShowSettings:
-            host.showSettings()
-            reply(ok(""))
+        case .showWindow(let page):
+            showWindow(WindowRequest(page: page.flatMap { WindowPage(rawValue: $0) }), id: id, reply: reply)
+
+        case .debugWindow(let page, let sample, let language, let dark, let close):
+            showWindow(WindowRequest(page: page.flatMap { WindowPage(rawValue: $0) }, sample: sample,
+                                     language: language.flatMap { WindowLanguageName.all[$0] },
+                                     dark: dark, close: close, wantsFacts: true), id: id, reply: reply)
+
+        case .debugDump(let page, let sample, let language):
+            reply(ok(host.windowText(WindowRequest(page: page.flatMap { WindowPage(rawValue: $0) }, sample: sample,
+                                                   language: language.flatMap { WindowLanguageName.all[$0] }))))
+
+        case .debugPress(let control):
+            if let why = host.pressControl(control) { reply(failed(why)) } else { reply(ok("pressed")) }
+        }
+    }
+
+    /// How long the window is given to say that it is up.
+    static let windowLimit: Double = 15
+
+    /// A waiter, as for the self-check: whoever asked is answered even if the window never
+    /// comes back, or the tool quits meanwhile.
+    private func showWindow(_ request: WindowRequest, id: String, reply: @escaping (CLIResponse) -> Void) {
+        let waiter = wait(request: id, for: nil, seconds: Service.windowLimit,
+                          onTimeout: { (CLIExit.timeout, "the window did not answer") }, reply: reply)
+        host.showWindow(request) { [weak self] facts in
+            self?.resolve(waiter, (CLIExit.ok, facts))
         }
     }
 
@@ -686,7 +717,7 @@ public final class Service {
 
     // MARK: Status
 
-    public func menuInput(features: MenuFeatures = .minimal) -> MenuInput {
+    public func menuInput(features: MenuFeatures = .standard) -> MenuInput {
         let zone = Planner.activeZone(driver.state, driver.config, driver.world)
         let offset = TimeZone(identifier: zone)?.secondsFromGMT(for: Date(timeIntervalSince1970: driver.world.now)) ?? 0
         let rows = driver.rows()
@@ -1019,7 +1050,8 @@ public final class Service {
             onChange?()
         case .quit:
             beginQuit(handover: false, completion: {})
-        case .openZone, .openScope, .openHardening, .openDoctor, .openSettings:
+        case .openWindow, .openZone, .openScope, .openHardening, .openDoctor, .openSettings:
+            // What is shown is the app's business; it hears of these clicks itself.
             break
         }
     }

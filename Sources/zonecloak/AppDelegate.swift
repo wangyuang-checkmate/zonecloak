@@ -11,6 +11,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var service: Service!
     private var statusMenu: StatusMenu!
     private var doctor: DoctorRunner!
+    private var windowModel: WindowViewModel!
+    private var mainWindow: MainWindowController!
+    /// The page and the made-up state the window shows until the pages are built from the real one.
+    private var shown = (page: WindowPage.overview, language: Language.en, confirming: false)
+    /// A file that is there while a window is being brought up. Found at a start, it says that
+    /// the process ended in the middle of that, and the window is then not opened unasked.
+    private var windowMark: URL { store.home.appendingPathComponent("window-opening") }
     private var watcher: DirectoryWatcher?
     private var timers: [Timer] = []
     private var observers: [NSObjectProtocol] = []
@@ -40,11 +47,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let log = FileLog(directory: store.logsURL)
         // One process per state directory, and never a second app: see Store.beginAppStart.
         let began = Date()
-        let outcome = store.beginAppStart(origin: forCommand ? .commandLine : .plain, now: { Date().timeIntervalSince1970 })
+        let origin: Store.StartOrigin = forCommand ? .commandLine : .plain
+        let outcome = store.beginAppStart(origin: origin, now: { Date().timeIntervalSince1970 })
         let waited = String(format: "%.1f", Date().timeIntervalSince(began))
         let how = forCommand ? "started for a command" : "started"
+        // What is known about this start, for the question whether it shows the window.
+        let loginTime = MacPlatform.sessionLoginTime()
+        let opened = NSAppleEventManager.shared().currentAppleEvent
+        let facts = LaunchFacts(
+            startedForCommand: forCommand,
+            markedAsLoginItemStart: opened?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem,
+            secondsSinceLogin: loginTime.map { began.timeIntervalSince1970 - $0 },
+            loginItemRegistered: LoginItem.isRegistered,
+            lastWindowOpenCrashed: FileManager.default.fileExists(atPath: windowMark.path))
+        let grace = Timing().loginGrace
         guard outcome == .run else {
-            log.write("process \(getpid()), \(how), leaves after \(waited) s: \(AppDelegate.reason(outcome))")
+            var leaves = "process \(getpid()), \(how), leaves after \(waited) s: \(AppDelegate.reason(outcome))"
+            if case .askRunningAppForWindow(let pid) = LaunchPolicy.secondStart(origin: origin, outcome: outcome, facts, loginGrace: grace) {
+                // Somebody opened the app while it runs: the instance that runs shows its window.
+                let request = CLIRequest(id: UUID().uuidString, createdAt: Date().timeIntervalSince1970, command: .showWindow(page: nil))
+                let asked = (try? store.submit(request)) != nil
+                // This process is the one the system is bringing to the front; it passes that on.
+                if let running = NSRunningApplication(processIdentifier: pid) {
+                    NSApplication.shared.yieldActivation(to: running)
+                    running.activate()
+                }
+                leaves += asked ? "; asked process \(pid) for its window" : "; could not ask process \(pid) for its window"
+            }
+            log.write(leaves)
             exit(0)
         }
 
@@ -84,6 +114,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         platform.sessionZoneIsTransient = service.sessionZoneIsOurs
         host.doctor = doctor
         statusMenu = StatusMenu(service: service)
+        // The window is there to be asked for before the first look at the inbox (in `start`):
+        // a command line may have started this process for no other reason than to show it.
+        shown.language = service.language
+        windowModel = WindowViewModel(content: WindowSamples.kitchenSink(page: shown.page, language: shown.language))
+        mainWindow = MainWindowController(model: windowModel, home: store.home, log: { log.write($0) })
+        windowModel.onAction = { [weak self] action in self?.clicked(action) }
+        host.onShowWindow = { [weak self] request, completion in
+            MainActor.assumeIsolated {
+                guard let self = self else { return completion("") }
+                self.showWindow(request, completion: completion)
+            }
+        }
+        host.onWindowText = { [weak self] request in
+            MainActor.assumeIsolated { () -> String in
+                guard let self = self else { return "" }
+                let content = WindowSamples.kitchenSink(page: request.page ?? self.shown.page, language: request.language ?? self.shown.language,
+                                                        confirming: self.shown.confirming)
+                return content.render().joined(separator: "\n")
+            }
+        }
+        host.onPressControl = { [weak self] id in
+            MainActor.assumeIsolated { () -> String? in
+                guard let self = self else { return "there is no window" }
+                guard self.mainWindow.isVisible else { return "the window is not open" }
+                guard let control = self.windowModel.content.control(id) else { return "no control '\(id)' in the window" }
+                guard control.enabled else { return "control '\(id)' is disabled" }
+                self.windowModel.send(control.action)
+                return nil
+            }
+        }
+        statusMenu.onOpenWindow = { [weak self] in self?.showWindow(WindowRequest(), completion: { _ in }) }
+        MainMenu.install(language: service.language, target: self, quit: #selector(quitFromMenu(_:)))
 
         platform.onWake = { [weak self] in
             MainActor.assumeIsolated { self?.service.driver.wake() }
@@ -106,6 +168,79 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         log.write("\(how), version \(version), process \(getpid()), waited \(waited) s for the state directory")
         service.start()
         statusMenu.refresh()
+
+        let decision = LaunchPolicy.windowAtLaunch(facts, loginGrace: grace)
+        let since = facts.secondsSinceLogin.map { String(format: "%.0f s after the login", $0) } ?? "login time unknown"
+        log.write("window at start: \(decision.show ? "yes" : "no") (\(decision.why)); \(since), login item "
+            + "\(LoginItem.statusText), marked as a login-item start: \(facts.markedAsLoginItemStart), "
+            + "opened by event \(opened.map { AppDelegate.fourCharacters($0.eventID) } ?? "none")")
+        // The mark of a window that never came up has been read; the next start is a fresh try.
+        try? FileManager.default.removeItem(at: windowMark)
+        if decision.show { showWindow(WindowRequest(), completion: { _ in }) }
+    }
+
+    private static func fourCharacters(_ code: OSType) -> String {
+        let bytes = [UInt8((code >> 24) & 0xff), UInt8((code >> 16) & 0xff), UInt8((code >> 8) & 0xff), UInt8(code & 0xff)]
+        return String(bytes: bytes.map { (32...126).contains($0) ? $0 : 63 }, encoding: .ascii) ?? "????"
+    }
+
+    // MARK: The window
+
+    /// Opens the app while it runs: from the Finder, the Dock or Launchpad.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        showWindow(WindowRequest(), completion: { _ in })
+        return false
+    }
+
+    /// The tool goes on working in the menu bar when its window is closed.
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+    func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool { true }
+
+    private func showWindow(_ request: WindowRequest, completion: @escaping (String) -> Void) {
+        if request.close {
+            mainWindow.close()
+        } else {
+            if let page = request.page { shown.page = page }
+            if let language = request.language { shown.language = language }
+            shown.confirming = request.sample == "question"
+            refreshWindow()
+            // Gone again two seconds after the window is up; see `windowMark`.
+            FileManager.default.createFile(atPath: windowMark.path, contents: nil, attributes: [.posixPermissions: 0o600])
+            mainWindow.show(dark: request.wantsFacts ? request.dark : nil)
+            let mark = windowMark
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { try? FileManager.default.removeItem(at: mark) }
+        }
+        guard request.wantsFacts else { return completion("") }
+        // The answer waits until the window has drawn itself (or has gone from the screen).
+        let name = "\(shown.page.rawValue)-\(shown.language == .zhHans ? "zh" : "en")-\(request.dark ? "dark" : "light")"
+            + (shown.confirming ? "-question" : "")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
+            MainActor.assumeIsolated { completion(self?.mainWindow.facts(name: name) ?? "{}") }
+        }
+    }
+
+    private func refreshWindow() {
+        windowModel.show(WindowSamples.kitchenSink(page: shown.page, language: shown.language, confirming: shown.confirming))
+    }
+
+    /// Until the pages are built from the real state, a click only moves about in the sample.
+    private func clicked(_ action: WindowAction) {
+        switch action {
+        case .go(let page):
+            shown.page = page
+        case .relaunch, .restoreAll, .quit:
+            shown.confirming = true
+        case .confirm, .dismissConfirmation:
+            shown.confirming = false
+        default:
+            break
+        }
+        refreshWindow()
+    }
+
+    @objc private func quitFromMenu(_ sender: Any?) {
+        clicked(.quit)
     }
 
     private static func reason(_ outcome: Store.StartOutcome) -> String {

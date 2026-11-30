@@ -51,6 +51,8 @@ if publish == "release":
     narrowed = []
     if "e2e" in plan:
         narrowed.append('"e2e" restricts the end-to-end run')
+    if "ui" in plan:
+        narrowed.append('"ui" restricts the checks of the window')
     missing = [name for name in release_systems if name not in [system.get("id") for system in plan["systems"]]]
     if missing:
         narrowed.append("no system " + ", ".join(missing))
@@ -105,8 +107,55 @@ cmd_build() {
   fi
   record_host   # after the Xcode choice, so that the recorded toolchain is the one that builds
   step "toolchain" sh -c 'xcodebuild -version && swift --version && xcrun --show-sdk-version' || return 1
+  sdk_grep
   step "swift build" swift build -c release --arch arm64 || return 1
   step "package" ci/package.sh "${ZC_BUILDER:-local}" || return 1
+}
+
+# Looks declarations up in the SDK the build uses, for a developer who has no Mac: every regular
+# expression listed under "sdk_grep" in ci/plan.json is searched for in the interface files and
+# headers of the frameworks named there (default: AppKit and SwiftUI). Recorded, never judged.
+sdk_grep() {
+  local wanted
+  wanted="$(python3 -c 'import json; print(len(json.load(open("ci/plan.json")).get("sdk_grep", [])))')"
+  [ "$wanted" -gt 0 ] || return 0
+  local sdk
+  sdk="$(xcrun --show-sdk-path 2>/dev/null)"
+  [ -d "$sdk" ] || { skip "sdk grep" "no SDK found"; return 0; }
+  step "sdk grep" python3 - "$sdk" "$ZC_RESULTS/data/sdk-grep.txt" <<'PY'
+import glob, json, os, re, sys
+
+sdk, out = sys.argv[1], sys.argv[2]
+plan = json.load(open("ci/plan.json"))
+frameworks = plan.get("sdk_grep_frameworks", ["AppKit", "SwiftUI"])
+files = []
+for name in frameworks:
+    base = os.path.join(sdk, "System/Library/Frameworks", name + ".framework")
+    files += glob.glob(os.path.join(base, "Modules", "*.swiftmodule", "arm64*-apple-macos.swiftinterface"))
+    files += glob.glob(os.path.join(base, "Headers", "*.h"))
+with open(out, "w", encoding="utf-8") as report:
+    report.write("sdk: %s\nfiles: %d\n" % (sdk, len(files)))
+    for pattern in plan.get("sdk_grep", []):
+        report.write("\n=== %s\n" % pattern)
+        try:
+            wanted = re.compile(pattern)
+        except re.error as error:
+            report.write("not a regular expression: %s\n" % error)
+            continue
+        hits = 0
+        for path in sorted(files):
+            try:
+                lines = open(path, encoding="utf-8", errors="replace").read().splitlines()
+            except OSError:
+                continue
+            for number, line in enumerate(lines, 1):
+                if wanted.search(line):
+                    hits += 1
+                    if hits <= 40:
+                        report.write("%s:%d: %s\n" % (os.path.relpath(path, sdk), number, line.strip()[:400]))
+        report.write("%d line(s)\n" % hits)
+print(open(out, encoding="utf-8").read()[:6000])
+PY
 }
 
 # --- test -------------------------------------------------------------------------------------
@@ -133,7 +182,10 @@ cmd_test() {
     step "executable bit $id" test -x "$app/Contents/MacOS/zonecloak" || continue
     case "$mode" in
       spike) ZC_APP="$app" ZC_BUILD_ID="$id" step "spike $id" ci/spike.sh ;;
+      # The window only: what a change to the window needs, in a few minutes.
+      ui)    ZC_APP="$app" ZC_BUILD_ID="$id" step "ui $id" ci/ui.sh ;;
       full)  ZC_APP="$app" ZC_BUILD_ID="$id" step "smoke $id" ci/smoke.sh
+             ZC_APP="$app" ZC_BUILD_ID="$id" step "ui $id" ci/ui.sh
              # The installer and the uninstaller on a fake Mac, run by the bash a Mac has, in the
              # locale of its terminal and in the plain one: bash 3.2 reads scripts differently in the two.
              ZC_TEST_BASH=/bin/bash ZC_TEST_LOCALE=en_US.UTF-8 step "installer tests, system bash, UTF-8 ($id)" python3 ci/tests/test_scripts.py

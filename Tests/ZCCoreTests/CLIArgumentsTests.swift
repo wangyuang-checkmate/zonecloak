@@ -179,12 +179,39 @@ final class CLIArgumentsTests: XCTestCase {
     }
 
     func testDebugCommands() {
-        XCTAssertEqual(command("debug", "show-settings"), .debugShowSettings)
+        XCTAssertEqual(command("debug", "window"), .debugWindow(page: nil, sample: nil, language: nil, dark: false, close: false))
+        XCTAssertEqual(command("debug", "window", "--page", "apps", "--sample", "configured", "--lang", "zh", "--dark"),
+                       .debugWindow(page: "apps", sample: "configured", language: "zh", dark: true, close: false))
+        XCTAssertEqual(command("debug", "window", "--close"), .debugWindow(page: nil, sample: nil, language: nil, dark: false, close: true))
+        XCTAssertNil(command("debug", "window", "--page"))
+        XCTAssertNil(command("debug", "window", "--page", "nope"))
+        XCTAssertNil(command("debug", "window", "--sample", "nope"))
+        XCTAssertNil(command("debug", "window", "--lang", "fr"))
+        XCTAssertNil(command("debug", "window", "apps"))
+        XCTAssertEqual(command("debug", "dump"), .debugDump(page: nil, sample: nil, language: nil))
+        XCTAssertEqual(command("debug", "dump", "--page", "zone", "--lang", "en"), .debugDump(page: "zone", sample: nil, language: "en"))
+        XCTAssertNil(command("debug", "dump", "--dark"))
+        XCTAssertEqual(command("debug", "press", "overview.switch"), .debugPress(control: "overview.switch"))
+        XCTAssertNil(command("debug", "press"))
+        XCTAssertNil(command("debug", "press", "a", "b"))
+        XCTAssertNil(command("debug", "press", "not an id"))
+        XCTAssertNil(command("debug", "show-settings"), "replaced by the window commands")
         XCTAssertEqual(command("debug", "show-menu"), .debugShowMenu(holdSeconds: 3))
         XCTAssertEqual(command("debug", "show-menu", "--hold", "5"), .debugShowMenu(holdSeconds: 5))
         XCTAssertNil(command("debug", "show-menu", "--hold", "600"))
         XCTAssertNil(command("debug"))
         XCTAssertNil(command("debug", "nope"))
+    }
+
+    func testShowOpensTheWindow() {
+        XCTAssertEqual(command("show"), .showWindow(page: nil))
+        for page in WindowPage.allCases {
+            XCTAssertEqual(command("show", page.rawValue), .showWindow(page: page.rawValue))
+        }
+        XCTAssertNil(command("show", "preferences"))
+        XCTAssertNil(command("show", "apps", "zone"))
+        XCTAssertTrue(CLIArguments.usage(.en).contains("show"), "a public command is in the overview")
+        XCTAssertTrue(CLIArguments.usage(.zhHans).contains("show"))
     }
 
     func testUsageErrors() {
@@ -199,7 +226,8 @@ final class CLIArgumentsTests: XCTestCase {
     func testEveryParsedCommandIsAcceptedByTheProtocol() throws {
         let samples: [[String]] = [["status"], ["doctor"], ["open", "chrome", "https://example.com/"], ["relaunch", "safari"],
                                    ["relaunch", "--all"], ["restore"], ["enable"], ["disable"], ["quit"], ["version"],
-                                   ["debug", "show-menu"], ["debug", "show-settings"]]
+                                   ["debug", "show-menu"], ["show"], ["show", "check"], ["debug", "window", "--page", "apps"],
+                                   ["debug", "dump", "--sample", "fresh"], ["debug", "press", "settings.quit"]]
         for arguments in samples {
             let invocation = try CLIArguments.parse(arguments).get()
             let request = CLIRequest(id: "0F8FAD5B-D9CB-469F-A165-70867728950E", createdAt: 1, command: invocation.command)
