@@ -1,0 +1,1818 @@
+Building for debugging...
+[Pre-planning 1 / 124]
+[Constructing 95 / 253]
+[15 / 30] ZCCoreTests-product
+[16 / 30] ZCCoreTests-product
+[19 / 30] ZCCoreTests-product
+[23 / 31] ZCCoreTests-product
+[24 / 31] ZCCoreTests-test-runner
+[27 / 34] ZCCoreTests-test-runner
+[31 / 34] ZCCoreTests-test-runner
+[35 / 35] ZCCoreTests-test-runner
+Build complete! (15.05 secs)
+Test Suite 'All tests' started at 2026-11-30 07:45:49.037
+Test Suite 'Debug-linux-x86_64.xctest' started at 2026-11-30 07:45:49.135
+Test Suite 'AdaptersTests' started at 2026-11-30 07:45:49.135
+Test Case 'AdaptersTests.testADictionaryKeyHeldAsSomethingElseIsForeignForEveryEntry' started at 2026-11-30 07:45:49.135
+Test Case 'AdaptersTests.testADictionaryKeyHeldAsSomethingElseIsForeignForEveryEntry' passed (0.002 seconds)
+Test Case 'AdaptersTests.testAForeignValueOnAWantedKeyIsReportedAndNotOverwritten' started at 2026-11-30 07:45:49.137
+Test Case 'AdaptersTests.testAForeignValueOnAWantedKeyIsReportedAndNotOverwritten' passed (0.101 seconds)
+Test Case 'AdaptersTests.testAKeySwitchedOffByAnExperimentIsLeftOut' started at 2026-11-30 07:45:49.238
+Test Case 'AdaptersTests.testAKeySwitchedOffByAnExperimentIsLeftOut' passed (0.001 seconds)
+Test Case 'AdaptersTests.testAKeySwitchedOffLaterIsTakenBack' started at 2026-11-30 07:45:49.239
+Test Case 'AdaptersTests.testAKeySwitchedOffLaterIsTakenBack' passed (0.0 seconds)
+Test Case 'AdaptersTests.testAKeyThatWasAbsentIsAbsentAgainAfterAnyNumberOfModeChanges' started at 2026-11-30 07:45:49.239
+Test Case 'AdaptersTests.testAKeyThatWasAbsentIsAbsentAgainAfterAnyNumberOfModeChanges' passed (0.0 seconds)
+Test Case 'AdaptersTests.testAPreflightThatStartsFailingTakesTheFirefoxKeysBack' started at 2026-11-30 07:45:49.239
+Test Case 'AdaptersTests.testAPreflightThatStartsFailingTakesTheFirefoxKeysBack' passed (0.0 seconds)
+Test Case 'AdaptersTests.testASwitchThatCannotBeReadForCertainCountsAsBlocking' started at 2026-11-30 07:45:49.240
+Test Case 'AdaptersTests.testASwitchThatCannotBeReadForCertainCountsAsBlocking' passed (0.0 seconds)
+Test Case 'AdaptersTests.testAllFirefoxBlocksAreListedWithTheMostGeneralFirst' started at 2026-11-30 07:45:49.240
+Test Case 'AdaptersTests.testAllFirefoxBlocksAreListedWithTheMostGeneralFirst' passed (0.0 seconds)
+Test Case 'AdaptersTests.testAnySequenceOfChangesLeavesNothingBehind' started at 2026-11-30 07:45:49.240
+Test Case 'AdaptersTests.testAnySequenceOfChangesLeavesNothingBehind' passed (0.077 seconds)
+Test Case 'AdaptersTests.testAppsWithoutKeysProduceNothing' started at 2026-11-30 07:45:49.317
+Test Case 'AdaptersTests.testAppsWithoutKeysProduceNothing' passed (0.0 seconds)
+Test Case 'AdaptersTests.testChromePayloads' started at 2026-11-30 07:45:49.317
+Test Case 'AdaptersTests.testChromePayloads' passed (0.0 seconds)
+Test Case 'AdaptersTests.testEachBrowserContributesIndependentlyOfTheOthers' started at 2026-11-30 07:45:49.318
+Test Case 'AdaptersTests.testEachBrowserContributesIndependentlyOfTheOthers' passed (0.016 seconds)
+Test Case 'AdaptersTests.testEdgePayloadsGoIntoItsOwnDomainUnderItsOwnKey' started at 2026-11-30 07:45:49.334
+Test Case 'AdaptersTests.testEdgePayloadsGoIntoItsOwnDomainUnderItsOwnKey' passed (0.0 seconds)
+Test Case 'AdaptersTests.testEnterprisePoliciesEnabledFoundTrueIsNotClaimedAndSurvivesTheRestore' started at 2026-11-30 07:45:49.334
+Test Case 'AdaptersTests.testEnterprisePoliciesEnabledFoundTrueIsNotClaimedAndSurvivesTheRestore' passed (0.0 seconds)
+Test Case 'AdaptersTests.testEnterprisePoliciesEnabledHeldAsFalseBySomebodyElseIsReportedAndKept' started at 2026-11-30 07:45:49.334
+Test Case 'AdaptersTests.testEnterprisePoliciesEnabledHeldAsFalseBySomebodyElseIsReportedAndKept' passed (0.0 seconds)
+Test Case 'AdaptersTests.testEnterprisePoliciesEnabledWrittenByTheToolGoesAwayWithItsLastFirefoxKey' started at 2026-11-30 07:45:49.334
+Test Case 'AdaptersTests.testEnterprisePoliciesEnabledWrittenByTheToolGoesAwayWithItsLastFirefoxKey' passed (0.0 seconds)
+Test Case 'AdaptersTests.testEveryBrowserWhoseKeysChangedNeedsARestart' started at 2026-11-30 07:45:49.334
+Test Case 'AdaptersTests.testEveryBrowserWhoseKeysChangedNeedsARestart' passed (0.0 seconds)
+Test Case 'AdaptersTests.testEveryCombinationOfGatesStaysInsideTheFixedList' started at 2026-11-30 07:45:49.335
+Test Case 'AdaptersTests.testEveryCombinationOfGatesStaysInsideTheFixedList' passed (0.028 seconds)
+Test Case 'AdaptersTests.testEveryKeyBelongsToABrowserThatNeedsTheRestart' started at 2026-11-30 07:45:49.363
+Test Case 'AdaptersTests.testEveryKeyBelongsToABrowserThatNeedsTheRestart' passed (0.0 seconds)
+Test Case 'AdaptersTests.testEveryListedValueIsOneTheToolWritesToday' started at 2026-11-30 07:45:49.364
+Test Case 'AdaptersTests.testEveryListedValueIsOneTheToolWritesToday' passed (0.007 seconds)
+Test Case 'AdaptersTests.testFirefoxEntriesNextToForeignEntriesLeaveThemUntouched' started at 2026-11-30 07:45:49.371
+Test Case 'AdaptersTests.testFirefoxEntriesNextToForeignEntriesLeaveThemUntouched' passed (0.0 seconds)
+Test Case 'AdaptersTests.testFirefoxPayloads' started at 2026-11-30 07:45:49.371
+Test Case 'AdaptersTests.testFirefoxPayloads' passed (0.0 seconds)
+Test Case 'AdaptersTests.testFirefoxPreflightBlocksOnEachCondition' started at 2026-11-30 07:45:49.371
+Test Case 'AdaptersTests.testFirefoxPreflightBlocksOnEachCondition' passed (0.001 seconds)
+Test Case 'AdaptersTests.testFirefoxPreflightPassesWhenTheHigherLayersDoNotInterfere' started at 2026-11-30 07:45:49.372
+Test Case 'AdaptersTests.testFirefoxPreflightPassesWhenTheHigherLayersDoNotInterfere' passed (0.0 seconds)
+Test Case 'AdaptersTests.testGatesStartWithEveryKeyOnAndLoadTolerantly' started at 2026-11-30 07:45:49.372
+Test Case 'AdaptersTests.testGatesStartWithEveryKeyOnAndLoadTolerantly' passed (0.001 seconds)
+Test Case 'AdaptersTests.testOnlyAListedValueMayBeTakenForTheTools' started at 2026-11-30 07:45:49.373
+Test Case 'AdaptersTests.testOnlyAListedValueMayBeTakenForTheTools' passed (0.0 seconds)
+Test Case 'AdaptersTests.testOnlyListedTargetsMayBeHeld' started at 2026-11-30 07:45:49.373
+Test Case 'AdaptersTests.testOnlyListedTargetsMayBeHeld' passed (0.008 seconds)
+Test Case 'AdaptersTests.testOnlyTheSystemLevelSwitchOverridesTheUserLevelOne' started at 2026-11-30 07:45:49.381
+Test Case 'AdaptersTests.testOnlyTheSystemLevelSwitchOverridesTheUserLevelOne' passed (0.0 seconds)
+Test Case 'AdaptersTests.testOptionsFromAFileWithoutLaterFieldsTakeTheDefaults' started at 2026-11-30 07:45:49.381
+Test Case 'AdaptersTests.testOptionsFromAFileWithoutLaterFieldsTakeTheDefaults' passed (0.0 seconds)
+Test Case 'AdaptersTests.testOptionsRoundTripTheWayTheConfigurationWouldStoreThem' started at 2026-11-30 07:45:49.381
+Test Case 'AdaptersTests.testOptionsRoundTripTheWayTheConfigurationWouldStoreThem' passed (0.0 seconds)
+Test Case 'AdaptersTests.testRestartNotice' started at 2026-11-30 07:45:49.381
+Test Case 'AdaptersTests.testRestartNotice' passed (0.0 seconds)
+Test Case 'AdaptersTests.testStateLinesInBothLanguages' started at 2026-11-30 07:45:49.382
+Test Case 'AdaptersTests.testStateLinesInBothLanguages' passed (0.0 seconds)
+Test Case 'AdaptersTests.testStatusAndDesiredStateAlwaysAgree' started at 2026-11-30 07:45:49.382
+Test Case 'AdaptersTests.testStatusAndDesiredStateAlwaysAgree' passed (0.073 seconds)
+Test Case 'AdaptersTests.testStatusListsTheWantedKeysByTheirDisplayNames' started at 2026-11-30 07:45:49.455
+Test Case 'AdaptersTests.testStatusListsTheWantedKeysByTheirDisplayNames' passed (0.0 seconds)
+Test Case 'AdaptersTests.testSupportLevelsAndTheirReasons' started at 2026-11-30 07:45:49.455
+Test Case 'AdaptersTests.testSupportLevelsAndTheirReasons' passed (0.0 seconds)
+Test Case 'AdaptersTests.testSwitchingBetweenModesKeepsTheOriginalPrior' started at 2026-11-30 07:45:49.455
+Test Case 'AdaptersTests.testSwitchingBetweenModesKeepsTheOriginalPrior' passed (0.0 seconds)
+Test Case 'AdaptersTests.testSwitchingFirefoxBetweenStrictAndTunTouchesOnlyTheStrictOnlyEntry' started at 2026-11-30 07:45:49.456
+Test Case 'AdaptersTests.testSwitchingFirefoxBetweenStrictAndTunTouchesOnlyTheStrictOnlyEntry' passed (0.0 seconds)
+Test Case 'AdaptersTests.testSwitchingHardeningOnMeansStrictWithoutTheGeolocationBlock' started at 2026-11-30 07:45:49.456
+Test Case 'AdaptersTests.testSwitchingHardeningOnMeansStrictWithoutTheGeolocationBlock' passed (0.0 seconds)
+Test Case 'AdaptersTests.testTheFirefoxSwitchIsWantedOnlyTogetherWithAnotherFirefoxKey' started at 2026-11-30 07:45:49.456
+Test Case 'AdaptersTests.testTheFirefoxSwitchIsWantedOnlyTogetherWithAnotherFirefoxKey' passed (0.0 seconds)
+Test Case 'AdaptersTests.testTheFixedListCoversEverythingThatCanEverBeWanted' started at 2026-11-30 07:45:49.456
+Test Case 'AdaptersTests.testTheFixedListCoversEverythingThatCanEverBeWanted' passed (0.106 seconds)
+Test Case 'AdaptersTests.testTheFixedListIsExactlyThis' started at 2026-11-30 07:45:49.562
+Test Case 'AdaptersTests.testTheFixedListIsExactlyThis' passed (0.0 seconds)
+Test Case 'AdaptersTests.testTheLayersAreCollectedKeyByKeyFromTheFirefoxDomain' started at 2026-11-30 07:45:49.562
+Test Case 'AdaptersTests.testTheLayersAreCollectedKeyByKeyFromTheFirefoxDomain' passed (0.0 seconds)
+Test Case 'AdaptersTests.testTheModesOfABrowserNeverAskForTheSameThing' started at 2026-11-30 07:45:49.563
+Test Case 'AdaptersTests.testTheModesOfABrowserNeverAskForTheSameThing' passed (0.0 seconds)
+Test Case 'AdaptersTests.testTheResultIsTheUnionOverTheBrowsersThatAreSwitchedOn' started at 2026-11-30 07:45:49.563
+Test Case 'AdaptersTests.testTheResultIsTheUnionOverTheBrowsersThatAreSwitchedOn' passed (0.0 seconds)
+Test Case 'AdaptersTests.testTheThreeBrowsersAreKnownByBundleIdentifierAndWriteToDistinctDomains' started at 2026-11-30 07:45:49.563
+Test Case 'AdaptersTests.testTheThreeBrowsersAreKnownByBundleIdentifierAndWriteToDistinctDomains' passed (0.0 seconds)
+Test Case 'AdaptersTests.testTurningTheGeolocationBlockOnAndOff' started at 2026-11-30 07:45:49.563
+Test Case 'AdaptersTests.testTurningTheGeolocationBlockOnAndOff' passed (0.0 seconds)
+Test Case 'AdaptersTests.testWhatIsShownAsInForceIsWhatTheWantedKeysAmountTo' started at 2026-11-30 07:45:49.563
+Test Case 'AdaptersTests.testWhatIsShownAsInForceIsWhatTheWantedKeysAmountTo' passed (0.001 seconds)
+Test Suite 'AdaptersTests' passed at 2026-11-30 07:45:49.564
+	 Executed 47 tests, with 0 failures (0 unexpected) in 0.428 (0.428) seconds
+Test Suite 'CLIArgumentsTests' started at 2026-11-30 07:45:49.564
+Test Case 'CLIArgumentsTests.testARuleCanNameItsZoneByThePlace' started at 2026-11-30 07:45:49.564
+Test Case 'CLIArgumentsTests.testARuleCanNameItsZoneByThePlace' passed (0.035 seconds)
+Test Case 'CLIArgumentsTests.testAZoneCanBeGivenByThePlace' started at 2026-11-30 07:45:49.599
+Test Case 'CLIArgumentsTests.testAZoneCanBeGivenByThePlace' passed (0.053 seconds)
+Test Case 'CLIArgumentsTests.testAppPathsGoThroughTheResolver' started at 2026-11-30 07:45:49.652
+Test Case 'CLIArgumentsTests.testAppPathsGoThroughTheResolver' passed (0.057 seconds)
+Test Case 'CLIArgumentsTests.testCancelAndResume' started at 2026-11-30 07:45:49.710
+Test Case 'CLIArgumentsTests.testCancelAndResume' passed (0.0 seconds)
+Test Case 'CLIArgumentsTests.testDebugCommands' started at 2026-11-30 07:45:49.710
+Test Case 'CLIArgumentsTests.testDebugCommands' passed (0.0 seconds)
+Test Case 'CLIArgumentsTests.testDoctorOptions' started at 2026-11-30 07:45:49.710
+Test Case 'CLIArgumentsTests.testDoctorOptions' passed (0.0 seconds)
+Test Case 'CLIArgumentsTests.testEveryParsedCommandIsAcceptedByTheProtocol' started at 2026-11-30 07:45:49.710
+Test Case 'CLIArgumentsTests.testEveryParsedCommandIsAcceptedByTheProtocol' passed (0.001 seconds)
+Test Case 'CLIArgumentsTests.testMessagesComeInTheUsersLanguage' started at 2026-11-30 07:45:49.711
+Test Case 'CLIArgumentsTests.testMessagesComeInTheUsersLanguage' passed (0.022 seconds)
+Test Case 'CLIArgumentsTests.testOpen' started at 2026-11-30 07:45:49.734
+Test Case 'CLIArgumentsTests.testOpen' passed (0.0 seconds)
+Test Case 'CLIArgumentsTests.testOpenRejectsWhatIsNotAWebAddress' started at 2026-11-30 07:45:49.734
+Test Case 'CLIArgumentsTests.testOpenRejectsWhatIsNotAWebAddress' passed (0.0 seconds)
+Test Case 'CLIArgumentsTests.testRelaunch' started at 2026-11-30 07:45:49.734
+Test Case 'CLIArgumentsTests.testRelaunch' passed (0.0 seconds)
+Test Case 'CLIArgumentsTests.testRules' started at 2026-11-30 07:45:49.734
+Test Case 'CLIArgumentsTests.testRules' passed (0.0 seconds)
+Test Case 'CLIArgumentsTests.testSimpleCommands' started at 2026-11-30 07:45:49.734
+Test Case 'CLIArgumentsTests.testSimpleCommands' passed (0.0 seconds)
+Test Case 'CLIArgumentsTests.testStatusJSONFlag' started at 2026-11-30 07:45:49.735
+Test Case 'CLIArgumentsTests.testStatusJSONFlag' passed (0.0 seconds)
+Test Case 'CLIArgumentsTests.testUsageErrors' started at 2026-11-30 07:45:49.735
+Test Case 'CLIArgumentsTests.testUsageErrors' passed (0.0 seconds)
+Test Case 'CLIArgumentsTests.testZone' started at 2026-11-30 07:45:49.735
+Test Case 'CLIArgumentsTests.testZone' passed (0.0 seconds)
+Test Suite 'CLIArgumentsTests' passed at 2026-11-30 07:45:49.735
+	 Executed 16 tests, with 0 failures (0 unexpected) in 0.171 (0.171) seconds
+Test Suite 'CLIClientTests' started at 2026-11-30 07:45:49.735
+Test Case 'CLIClientTests.testACommandStartsTheAppWhenItIsNotRunning' started at 2026-11-30 07:45:49.735
+Test Case 'CLIClientTests.testACommandStartsTheAppWhenItIsNotRunning' passed (0.004 seconds)
+Test Case 'CLIClientTests.testACommandThatArrivesWhileTheAppIsLeavingStartsItAgain' started at 2026-11-30 07:45:49.739
+Test Case 'CLIClientTests.testACommandThatArrivesWhileTheAppIsLeavingStartsItAgain' passed (0.003 seconds)
+Test Case 'CLIClientTests.testAStartThatComesToNothingIsRepeated' started at 2026-11-30 07:45:49.741
+Test Case 'CLIClientTests.testAStartThatComesToNothingIsRepeated' passed (0.004 seconds)
+Test Case 'CLIClientTests.testAnAppThatCannotBeStartedIsReportedAtOnce' started at 2026-11-30 07:45:49.745
+Test Case 'CLIClientTests.testAnAppThatCannotBeStartedIsReportedAtOnce' passed (0.001 seconds)
+Test Case 'CLIClientTests.testAnAppThatNeverComesUpIsStartedThreeTimesAtMost' started at 2026-11-30 07:45:49.746
+Test Case 'CLIClientTests.testAnAppThatNeverComesUpIsStartedThreeTimesAtMost' passed (0.006 seconds)
+Test Case 'CLIClientTests.testAnAppThatTookTheRequestAndLeftIsNotWaitedForUntilTheTimeout' started at 2026-11-30 07:45:49.752
+Test Case 'CLIClientTests.testAnAppThatTookTheRequestAndLeftIsNotWaitedForUntilTheTimeout' passed (0.002 seconds)
+Test Case 'CLIClientTests.testExitCodesTravelThroughTheFiles' started at 2026-11-30 07:45:49.754
+Test Case 'CLIClientTests.testExitCodesTravelThroughTheFiles' passed (0.051 seconds)
+Test Case 'CLIClientTests.testNoAnswerEndsInATimeoutAndTakesTheRequestBack' started at 2026-11-30 07:45:49.805
+Test Case 'CLIClientTests.testNoAnswerEndsInATimeoutAndTakesTheRequestBack' passed (0.007 seconds)
+Test Case 'CLIClientTests.testQuitWhenNothingRuns' started at 2026-11-30 07:45:49.812
+Test Case 'CLIClientTests.testQuitWhenNothingRuns' passed (0.001 seconds)
+Test Case 'CLIClientTests.testRestoreGoesThroughTheAppWhenItRuns' started at 2026-11-30 07:45:49.813
+Test Case 'CLIClientTests.testRestoreGoesThroughTheAppWhenItRuns' passed (0.004 seconds)
+Test Case 'CLIClientTests.testRestoreWithoutTheAppReportsConflicts' started at 2026-11-30 07:45:49.817
+Test Case 'CLIClientTests.testRestoreWithoutTheAppReportsConflicts' passed (0.001 seconds)
+Test Case 'CLIClientTests.testRestoreWorksWithoutTheApp' started at 2026-11-30 07:45:49.818
+Test Case 'CLIClientTests.testRestoreWorksWithoutTheApp' passed (0.002 seconds)
+Test Case 'CLIClientTests.testTheRunningAppIsNotStartedAgain' started at 2026-11-30 07:45:49.819
+Test Case 'CLIClientTests.testTheRunningAppIsNotStartedAgain' passed (0.008 seconds)
+Test Case 'CLIClientTests.testTimeoutsLeaveRoomForTheAppsOwnDeadlines' started at 2026-11-30 07:45:49.828
+Test Case 'CLIClientTests.testTimeoutsLeaveRoomForTheAppsOwnDeadlines' passed (0.0 seconds)
+Test Case 'CLIClientTests.testVersionAndUsageNeedNoApp' started at 2026-11-30 07:45:49.828
+Test Case 'CLIClientTests.testVersionAndUsageNeedNoApp' passed (0.0 seconds)
+Test Suite 'CLIClientTests' passed at 2026-11-30 07:45:49.828
+	 Executed 15 tests, with 0 failures (0 unexpected) in 0.093 (0.093) seconds
+Test Suite 'DecodersTests' started at 2026-11-30 07:45:49.828
+Test Case 'DecodersTests.testABodyBeyondTheCapIsNotLookedAt' started at 2026-11-30 07:45:49.828
+Test Case 'DecodersTests.testABodyBeyondTheCapIsNotLookedAt' passed (0.001 seconds)
+Test Case 'DecodersTests.testANetworkNumberIsAPositiveIntegerOrNotGiven' started at 2026-11-30 07:45:49.829
+Test Case 'DecodersTests.testANetworkNumberIsAPositiveIntegerOrNotGiven' passed (0.0 seconds)
+Test Case 'DecodersTests.testAZoneMustHaveTheShapeRegionSlashCity' started at 2026-11-30 07:45:49.830
+Test Case 'DecodersTests.testAZoneMustHaveTheShapeRegionSlashCity' passed (0.001 seconds)
+Test Case 'DecodersTests.testCloudflareTraceAsRecorded' started at 2026-11-30 07:45:49.830
+Test Case 'DecodersTests.testCloudflareTraceAsRecorded' passed (0.0 seconds)
+Test Case 'DecodersTests.testCloudflareTraceDamaged' started at 2026-11-30 07:45:49.831
+Test Case 'DecodersTests.testCloudflareTraceDamaged' passed (0.0 seconds)
+Test Case 'DecodersTests.testCloudflareTraceIgnoresEverythingButTheAddressLine' started at 2026-11-30 07:45:49.831
+Test Case 'DecodersTests.testCloudflareTraceIgnoresEverythingButTheAddressLine' passed (0.0 seconds)
+Test Case 'DecodersTests.testEveryKindHasItsRole' started at 2026-11-30 07:45:49.831
+Test Case 'DecodersTests.testEveryKindHasItsRole' passed (0.0 seconds)
+Test Case 'DecodersTests.testFreeIPAPIAsRecorded' started at 2026-11-30 07:45:49.831
+Test Case 'DecodersTests.testFreeIPAPIAsRecorded' passed (0.0 seconds)
+Test Case 'DecodersTests.testFreeIPAPIDamaged' started at 2026-11-30 07:45:49.832
+Test Case 'DecodersTests.testFreeIPAPIDamaged' passed (0.0 seconds)
+Test Case 'DecodersTests.testFreeIPAPIKeepsOnlyZoneNames' started at 2026-11-30 07:45:49.832
+Test Case 'DecodersTests.testFreeIPAPIKeepsOnlyZoneNames' passed (0.0 seconds)
+Test Case 'DecodersTests.testGeoJSAsRecorded' started at 2026-11-30 07:45:49.832
+Test Case 'DecodersTests.testGeoJSAsRecorded' passed (0.0 seconds)
+Test Case 'DecodersTests.testGeoJSDamaged' started at 2026-11-30 07:45:49.832
+Test Case 'DecodersTests.testGeoJSDamaged' passed (0.0 seconds)
+Test Case 'DecodersTests.testGeolocationIsTolerantAboutTheRestOfTheBody' started at 2026-11-30 07:45:49.832
+Test Case 'DecodersTests.testGeolocationIsTolerantAboutTheRestOfTheBody' passed (0.0 seconds)
+Test Case 'DecodersTests.testHostileBodiesAreRefusedWithoutHarm' started at 2026-11-30 07:45:49.833
+Test Case 'DecodersTests.testHostileBodiesAreRefusedWithoutHarm' passed (0.011 seconds)
+Test Case 'DecodersTests.testIPInfoAsRecorded' started at 2026-11-30 07:45:49.843
+Test Case 'DecodersTests.testIPInfoAsRecorded' passed (0.0 seconds)
+Test Case 'DecodersTests.testIPInfoDamaged' started at 2026-11-30 07:45:49.843
+Test Case 'DecodersTests.testIPInfoDamaged' passed (0.0 seconds)
+Test Case 'DecodersTests.testIPInfoReadsTheNetworkNumberFromTheOrganisation' started at 2026-11-30 07:45:49.844
+Test Case 'DecodersTests.testIPInfoReadsTheNetworkNumberFromTheOrganisation' passed (0.0 seconds)
+Test Case 'DecodersTests.testIPWhoisAsRecorded' started at 2026-11-30 07:45:49.844
+Test Case 'DecodersTests.testIPWhoisAsRecorded' passed (0.0 seconds)
+Test Case 'DecodersTests.testIPWhoisDamaged' started at 2026-11-30 07:45:49.844
+Test Case 'DecodersTests.testIPWhoisDamaged' passed (0.0 seconds)
+Test Case 'DecodersTests.testIPWhoisNeedsASuccessfulLookup' started at 2026-11-30 07:45:49.844
+Test Case 'DecodersTests.testIPWhoisNeedsASuccessfulLookup' passed (0.0 seconds)
+Test Case 'DecodersTests.testIPWhoisNetworkNumber' started at 2026-11-30 07:45:49.845
+Test Case 'DecodersTests.testIPWhoisNetworkNumber' passed (0.0 seconds)
+Test Case 'DecodersTests.testIPv6EchoInTheSameThreeFormats' started at 2026-11-30 07:45:49.845
+Test Case 'DecodersTests.testIPv6EchoInTheSameThreeFormats' passed (0.0 seconds)
+Test Case 'DecodersTests.testJSONEchoAsRecorded' started at 2026-11-30 07:45:49.845
+Test Case 'DecodersTests.testJSONEchoAsRecorded' passed (0.0 seconds)
+Test Case 'DecodersTests.testJSONEchoDamaged' started at 2026-11-30 07:45:49.845
+Test Case 'DecodersTests.testJSONEchoDamaged' passed (0.0 seconds)
+Test Case 'DecodersTests.testPlainTextEchoAsRecorded' started at 2026-11-30 07:45:49.846
+Test Case 'DecodersTests.testPlainTextEchoAsRecorded' passed (0.0 seconds)
+Test Case 'DecodersTests.testPlainTextEchoToleratesOnlyWhiteSpaceAroundTheAddress' started at 2026-11-30 07:45:49.846
+Test Case 'DecodersTests.testPlainTextEchoToleratesOnlyWhiteSpaceAroundTheAddress' passed (0.0 seconds)
+Test Case 'DecodersTests.testPlainTextEchoWithBytesThatAreNotText' started at 2026-11-30 07:45:49.846
+Test Case 'DecodersTests.testPlainTextEchoWithBytesThatAreNotText' passed (0.0 seconds)
+Test Case 'DecodersTests.testTheAddressAnAnswerIsAboutIsGivenOnlyWhenItParses' started at 2026-11-30 07:45:49.846
+Test Case 'DecodersTests.testTheAddressAnAnswerIsAboutIsGivenOnlyWhenItParses' passed (0.0 seconds)
+Test Case 'DecodersTests.testTheRecordedErrorBodiesDecodeWithNoDecoder' started at 2026-11-30 07:45:49.846
+Test Case 'DecodersTests.testTheRecordedErrorBodiesDecodeWithNoDecoder' passed (0.0 seconds)
+Test Suite 'DecodersTests' passed at 2026-11-30 07:45:49.846
+	 Executed 29 tests, with 0 failures (0 unexpected) in 0.018 (0.018) seconds
+Test Suite 'DoctorModelTests' started at 2026-11-30 07:45:49.847
+Test Case 'DoctorModelTests.testACanaryThatFollowsTheZoneItWasGivenPasses' started at 2026-11-30 07:45:49.847
+Test Case 'DoctorModelTests.testACanaryThatFollowsTheZoneItWasGivenPasses' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testAControlPageThatAlreadyShowsTheTargetZoneMakesThePassWorthless' started at 2026-11-30 07:45:49.847
+Test Case 'DoctorModelTests.testAControlPageThatAlreadyShowsTheTargetZoneMakesThePassWorthless' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testAControlThatAlreadyHasAZoneInItsEnvironmentIsInconclusive' started at 2026-11-30 07:45:49.847
+Test Case 'DoctorModelTests.testAControlThatAlreadyHasAZoneInItsEnvironmentIsInconclusive' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testAControlThatAlreadyShowsTheTargetZoneMakesThePassWorthless' started at 2026-11-30 07:45:49.847
+Test Case 'DoctorModelTests.testAControlThatAlreadyShowsTheTargetZoneMakesThePassWorthless' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testAControlThatReadsSomethingElseIsInconclusiveNeverAFailure' started at 2026-11-30 07:45:49.847
+Test Case 'DoctorModelTests.testAControlThatReadsSomethingElseIsInconclusiveNeverAFailure' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testAControlThatReadsTheRealZonePasses' started at 2026-11-30 07:45:49.847
+Test Case 'DoctorModelTests.testAControlThatReadsTheRealZonePasses' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testAControlWithoutAWebResultLeavesTheVerdictToTheMeasurement' started at 2026-11-30 07:45:49.847
+Test Case 'DoctorModelTests.testAControlWithoutAWebResultLeavesTheVerdictToTheMeasurement' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testAFailureStaysAFailureWhateverTheControlShows' started at 2026-11-30 07:45:49.847
+Test Case 'DoctorModelTests.testAFailureStaysAFailureWhateverTheControlShows' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testAManifestSomebodyElseWroteIntoDoesNotComeOutWithTheReport' started at 2026-11-30 07:45:49.847
+Test Case 'DoctorModelTests.testAManifestSomebodyElseWroteIntoDoesNotComeOutWithTheReport' passed (0.002 seconds)
+Test Case 'DoctorModelTests.testAMissingCanaryMakesTheSessionCheckInconclusive' started at 2026-11-30 07:45:49.849
+Test Case 'DoctorModelTests.testAMissingCanaryMakesTheSessionCheckInconclusive' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testAProcessThatIsGoneIsInconclusive' started at 2026-11-30 07:45:49.849
+Test Case 'DoctorModelTests.testAProcessThatIsGoneIsInconclusive' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testAQuitThatCouldNotBeTriedIsInconclusive' started at 2026-11-30 07:45:49.850
+Test Case 'DoctorModelTests.testAQuitThatCouldNotBeTriedIsInconclusive' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testAQuitThatIsAcceptedAndFollowedByAnExitPasses' started at 2026-11-30 07:45:49.850
+Test Case 'DoctorModelTests.testAQuitThatIsAcceptedAndFollowedByAnExitPasses' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testAQuitThatIsRefusedOrNotFollowedByAnExitFails' started at 2026-11-30 07:45:49.850
+Test Case 'DoctorModelTests.testAQuitThatIsRefusedOrNotFollowedByAnExitFails' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testAReportIsReadFromTheNamesItIsWrittenWith' started at 2026-11-30 07:45:49.850
+Test Case 'DoctorModelTests.testAReportIsReadFromTheNamesItIsWrittenWith' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testAReportMayComeWithoutTheWebViewPart' started at 2026-11-30 07:45:49.850
+Test Case 'DoctorModelTests.testAReportMayComeWithoutTheWebViewPart' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testAReportPassesWhenTheLaunchCheckPassesAndNothingFails' started at 2026-11-30 07:45:49.851
+Test Case 'DoctorModelTests.testAReportPassesWhenTheLaunchCheckPassesAndNothingFails' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testAReportSurvivesItsJSONForm' started at 2026-11-30 07:45:49.851
+Test Case 'DoctorModelTests.testAReportSurvivesItsJSONForm' passed (0.003 seconds)
+Test Case 'DoctorModelTests.testASessionVariableThatIsInheritedOverriddenAndRevokedPasses' started at 2026-11-30 07:45:49.854
+Test Case 'DoctorModelTests.testASessionVariableThatIsInheritedOverriddenAndRevokedPasses' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testAShortPassingReportLeavesOutWhatDoesNotApply' started at 2026-11-30 07:45:49.854
+Test Case 'DoctorModelTests.testAShortPassingReportLeavesOutWhatDoesNotApply' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testAVariableThatCouldNotBeSetFails' started at 2026-11-30 07:45:49.854
+Test Case 'DoctorModelTests.testAVariableThatCouldNotBeSetFails' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testAVariableThatIsNotInheritedFails' started at 2026-11-30 07:45:49.855
+Test Case 'DoctorModelTests.testAVariableThatIsNotInheritedFails' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testAVariableThatNeverArrivedFails' started at 2026-11-30 07:45:49.855
+Test Case 'DoctorModelTests.testAVariableThatNeverArrivedFails' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testAWebViewThatFailedSendsAnErrorInsteadOfAZone' started at 2026-11-30 07:45:49.855
+Test Case 'DoctorModelTests.testAWebViewThatFailedSendsAnErrorInsteadOfAZone' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testAWebViewThatReportsAnErrorIsInconclusiveAndItsTextStaysOut' started at 2026-11-30 07:45:49.855
+Test Case 'DoctorModelTests.testAWebViewThatReportsAnErrorIsInconclusiveAndItsTextStaysOut' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testAZoneIsOnlyEverOneOfFourWords' started at 2026-11-30 07:45:49.855
+Test Case 'DoctorModelTests.testAZoneIsOnlyEverOneOfFourWords' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testAZoneWithTheSameOffsetAsTheRealOneIsPassedOver' started at 2026-11-30 07:45:49.855
+Test Case 'DoctorModelTests.testAZoneWithTheSameOffsetAsTheRealOneIsPassedOver' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testAnAnswerThatSaysMoreThanOnOrOffIsUnknown' started at 2026-11-30 07:45:49.855
+Test Case 'DoctorModelTests.testAnAnswerThatSaysMoreThanOnOrOffIsUnknown' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testAnExplicitZoneThatDoesNotWinFails' started at 2026-11-30 07:45:49.856
+Test Case 'DoctorModelTests.testAnExplicitZoneThatDoesNotWinFails' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testAnUnreadableEnvironmentIsAFactNotAFailure' started at 2026-11-30 07:45:49.856
+Test Case 'DoctorModelTests.testAnUnreadableEnvironmentIsAFactNotAFailure' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testAnotherAppsEnvironmentIsOnlyReported' started at 2026-11-30 07:45:49.856
+Test Case 'DoctorModelTests.testAnotherAppsEnvironmentIsOnlyReported' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testAnotherSpellingOfTheTargetZoneIsTheTargetZone' started at 2026-11-30 07:45:49.856
+Test Case 'DoctorModelTests.testAnotherSpellingOfTheTargetZoneIsTheTargetZone' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testAnythingLeftAfterRevokingFails' started at 2026-11-30 07:45:49.856
+Test Case 'DoctorModelTests.testAnythingLeftAfterRevokingFails' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testChineseReport' started at 2026-11-30 07:45:49.856
+Test Case 'DoctorModelTests.testChineseReport' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testDamagedInputIsNoReport' started at 2026-11-30 07:45:49.856
+Test Case 'DoctorModelTests.testDamagedInputIsNoReport' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testDecodesAReportAsTheCanaryWritesIt' started at 2026-11-30 07:45:49.857
+Test Case 'DoctorModelTests.testDecodesAReportAsTheCanaryWritesIt' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testEitherReaderNotFollowingFails' started at 2026-11-30 07:45:49.857
+Test Case 'DoctorModelTests.testEitherReaderNotFollowingFails' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testEnglishReport' started at 2026-11-30 07:45:49.857
+Test Case 'DoctorModelTests.testEnglishReport' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testEnvironmentValuesAreTakenAsTheyAre' started at 2026-11-30 07:45:49.858
+Test Case 'DoctorModelTests.testEnvironmentValuesAreTakenAsTheyAre' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testEveryCheckAndEveryVerdictHasItsOwnWordsInBothLanguages' started at 2026-11-30 07:45:49.858
+Test Case 'DoctorModelTests.testEveryCheckAndEveryVerdictHasItsOwnWordsInBothLanguages' passed (0.001 seconds)
+Test Case 'DoctorModelTests.testNoReportFromTheCanaryIsInconclusive' started at 2026-11-30 07:45:49.859
+Test Case 'DoctorModelTests.testNoReportFromTheCanaryIsInconclusive' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testNoWebResultIsInconclusive' started at 2026-11-30 07:45:49.860
+Test Case 'DoctorModelTests.testNoWebResultIsInconclusive' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testNoZoneTheCheckWorksWithReachesTheReport' started at 2026-11-30 07:45:49.860
+Test Case 'DoctorModelTests.testNoZoneTheCheckWorksWithReachesTheReport' passed (0.022 seconds)
+Test Case 'DoctorModelTests.testNothingACanaryReportsReachesTheReport' started at 2026-11-30 07:45:49.882
+Test Case 'DoctorModelTests.testNothingACanaryReportsReachesTheReport' passed (0.17 seconds)
+Test Case 'DoctorModelTests.testNothingAVerifyPagePostsReachesTheReport' started at 2026-11-30 07:45:50.053
+Test Case 'DoctorModelTests.testNothingAVerifyPagePostsReachesTheReport' passed (0.004 seconds)
+Test Case 'DoctorModelTests.testNothingReadBackFromAnEnvironmentReachesTheReport' started at 2026-11-30 07:45:50.056
+Test Case 'DoctorModelTests.testNothingReadBackFromAnEnvironmentReachesTheReport' passed (0.004 seconds)
+Test Case 'DoctorModelTests.testNothingTheCanaryWritesBesidesItsReadingsReachesTheReport' started at 2026-11-30 07:45:50.060
+Test Case 'DoctorModelTests.testNothingTheCanaryWritesBesidesItsReadingsReachesTheReport' passed (0.001 seconds)
+Test Case 'DoctorModelTests.testNullInTheEnvironmentMeansTheVariableIsNotSet' started at 2026-11-30 07:45:50.062
+Test Case 'DoctorModelTests.testNullInTheEnvironmentMeansTheVariableIsNotSet' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testOneFailureFailsTheReport' started at 2026-11-30 07:45:50.062
+Test Case 'DoctorModelTests.testOneFailureFailsTheReport' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testOnlyTheFieldsTheChecksUseAreNeeded' started at 2026-11-30 07:45:50.062
+Test Case 'DoctorModelTests.testOnlyTheFieldsTheChecksUseAreNeeded' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testTZFILEInAnEnvironmentReadBackIsNoted' started at 2026-11-30 07:45:50.062
+Test Case 'DoctorModelTests.testTZFILEInAnEnvironmentReadBackIsNoted' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testTZFILEInTheControlIsNoted' started at 2026-11-30 07:45:50.062
+Test Case 'DoctorModelTests.testTZFILEInTheControlIsNoted' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testTZFILEInTheSessionFails' started at 2026-11-30 07:45:50.062
+Test Case 'DoctorModelTests.testTZFILEInTheSessionFails' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testTZFILENextToTheVariablesIsNotedAndJudgedByWhatWasRead' started at 2026-11-30 07:45:50.062
+Test Case 'DoctorModelTests.testTZFILENextToTheVariablesIsNotedAndJudgedByWhatWasRead' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testTheFirstCandidateThatDiffersInNameAndOffsetIsTaken' started at 2026-11-30 07:45:50.062
+Test Case 'DoctorModelTests.testTheFirstCandidateThatDiffersInNameAndOffsetIsTaken' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testTheHostLineSaysWhenTheProtectionStateIsNotKnown' started at 2026-11-30 07:45:50.063
+Test Case 'DoctorModelTests.testTheHostLineSaysWhenTheProtectionStateIsNotKnown' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testThePlainAnswersOfCsrutil' started at 2026-11-30 07:45:50.063
+Test Case 'DoctorModelTests.testThePlainAnswersOfCsrutil' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testTheReadingsRecordedOnMacOS27MakeAPassingReport' started at 2026-11-30 07:45:50.063
+Test Case 'DoctorModelTests.testTheReadingsRecordedOnMacOS27MakeAPassingReport' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testTheRealZoneIsNeverTheTestZoneUnderAnyOfItsNames' started at 2026-11-30 07:45:50.063
+Test Case 'DoctorModelTests.testTheRealZoneIsNeverTheTestZoneUnderAnyOfItsNames' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testTheRightNameWithTheWrongOffsetFailsAndSaysSo' started at 2026-11-30 07:45:50.063
+Test Case 'DoctorModelTests.testTheRightNameWithTheWrongOffsetFailsAndSaysSo' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testTheSearchForTracesWouldFindOne' started at 2026-11-30 07:45:50.063
+Test Case 'DoctorModelTests.testTheSearchForTracesWouldFindOne' passed (0.003 seconds)
+Test Case 'DoctorModelTests.testTheSessionCheckComparesZonesNotSpellings' started at 2026-11-30 07:45:50.066
+Test Case 'DoctorModelTests.testTheSessionCheckComparesZonesNotSpellings' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testTheToolsOwnProcessMustShowTheZoneItWasGiven' started at 2026-11-30 07:45:50.066
+Test Case 'DoctorModelTests.testTheToolsOwnProcessMustShowTheZoneItWasGiven' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testTheToolsOwnSettingsAreListedByName' started at 2026-11-30 07:45:50.066
+Test Case 'DoctorModelTests.testTheToolsOwnSettingsAreListedByName' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testThereIsNoTestZoneWhenNoCandidateFits' started at 2026-11-30 07:45:50.066
+Test Case 'DoctorModelTests.testThereIsNoTestZoneWhenNoCandidateFits' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testThereIsNoTestZoneWhenTheRealOffsetIsNotKnown' started at 2026-11-30 07:45:50.067
+Test Case 'DoctorModelTests.testThereIsNoTestZoneWhenTheRealOffsetIsNotKnown' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testUnknownTextGivesUnknown' started at 2026-11-30 07:45:50.067
+Test Case 'DoctorModelTests.testUnknownTextGivesUnknown' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testWebContentIsJudgedByNameAndOffset' started at 2026-11-30 07:45:50.067
+Test Case 'DoctorModelTests.testWebContentIsJudgedByNameAndOffset' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testWebContentThatDoesNotFollowFails' started at 2026-11-30 07:45:50.067
+Test Case 'DoctorModelTests.testWebContentThatDoesNotFollowFails' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testWebContentThatFollowsPasses' started at 2026-11-30 07:45:50.067
+Test Case 'DoctorModelTests.testWebContentThatFollowsPasses' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testWebContentThatWasNotSeenLeavesTheSessionCheckOpen' started at 2026-11-30 07:45:50.067
+Test Case 'DoctorModelTests.testWebContentThatWasNotSeenLeavesTheSessionCheckOpen' passed (0.0 seconds)
+Test Case 'DoctorModelTests.testWhatIsNotOneOfTheToolsOwnNamesIsCountedNotShown' started at 2026-11-30 07:45:50.067
+Test Case 'DoctorModelTests.testWhatIsNotOneOfTheToolsOwnNamesIsCountedNotShown' passed (0.001 seconds)
+Test Case 'DoctorModelTests.testWhateverTheRealZoneTheTestZonesCannotBeMistakenForIt' started at 2026-11-30 07:45:50.068
+Test Case 'DoctorModelTests.testWhateverTheRealZoneTheTestZonesCannotBeMistakenForIt' passed (0.01 seconds)
+Test Case 'DoctorModelTests.testWithoutAPassingLaunchCheckNothingElseMakesAReportPass' started at 2026-11-30 07:45:50.078
+Test Case 'DoctorModelTests.testWithoutAPassingLaunchCheckNothingElseMakesAReportPass' passed (0.0 seconds)
+Test Suite 'DoctorModelTests' passed at 2026-11-30 07:45:50.078
+	 Executed 74 tests, with 0 failures (0 unexpected) in 0.231 (0.231) seconds
+Test Suite 'EngineReviewTests' started at 2026-11-30 07:45:50.078
+Test Case 'EngineReviewTests.testE1_aRepeatedQuitRequestHeldBackDoesNotDropAPromiseWhoseFirstRequestWentOut' started at 2026-11-30 07:45:50.078
+Test Case 'EngineReviewTests.testE1_aRepeatedQuitRequestHeldBackDoesNotDropAPromiseWhoseFirstRequestWentOut' passed (0.001 seconds)
+Test Case 'EngineReviewTests.testE1_whatTheUserIsToldWhenARepeatIsHeldBack' started at 2026-11-30 07:45:50.079
+Test Case 'EngineReviewTests.testE1_whatTheUserIsToldWhenARepeatIsHeldBack' passed (0.004 seconds)
+Test Case 'EngineReviewTests.testE2_aLaunchThatNeverCompletesCastsItsDoubtOnce' started at 2026-11-30 07:45:50.083
+Test Case 'EngineReviewTests.testE2_aLaunchThatNeverCompletesCastsItsDoubtOnce' passed (0.005 seconds)
+Test Case 'EngineReviewTests.testE3_theProductOfAHandedOverReopenThatShowsUpWhileTheQuestionIsPendingIsNotQuitAgain' started at 2026-11-30 07:45:50.088
+Test Case 'EngineReviewTests.testE3_theProductOfAHandedOverReopenThatShowsUpWhileTheQuestionIsPendingIsNotQuitAgain' passed (0.001 seconds)
+Test Case 'EngineReviewTests.testE3_theProductOfAReopenThatWasAnsweredWithFailedIsNotQuitAgain' started at 2026-11-30 07:45:50.089
+Test Case 'EngineReviewTests.testE3_theProductOfAReopenThatWasAnsweredWithFailedIsNotQuitAgain' passed (0.001 seconds)
+Test Case 'EngineReviewTests.testE4_aRepeatedReopenClaimsItsProductWhereTheProcessShowsTheZoneItPassed' started at 2026-11-30 07:45:50.090
+Test Case 'EngineReviewTests.testE4_aRepeatedReopenClaimsItsProductWhereTheProcessShowsTheZoneItPassed' passed (0.001 seconds)
+Test Case 'EngineReviewTests.testE4_aRepeatedReopenClaimsNothingAboutAProcessThatShowsNeitherZone' started at 2026-11-30 07:45:50.091
+Test Case 'EngineReviewTests.testE4_aRepeatedReopenClaimsNothingAboutAProcessThatShowsNeitherZone' passed (0.001 seconds)
+Test Case 'EngineReviewTests.testE4_aRepeatedReopenDoesNotTakeAnInstanceOfSomebodyElseForItsProduct' started at 2026-11-30 07:45:50.092
+Test Case 'EngineReviewTests.testE4_aRepeatedReopenDoesNotTakeAnInstanceOfSomebodyElseForItsProduct' passed (0.001 seconds)
+Test Case 'EngineReviewTests.testE4_aRepeatedReopenTakesAProcessThatShowsTheFirstZoneForTheFirstHandOversWork' started at 2026-11-30 07:45:50.092
+Test Case 'EngineReviewTests.testE4_aRepeatedReopenTakesAProcessThatShowsTheFirstZoneForTheFirstHandOversWork' passed (0.001 seconds)
+Test Case 'EngineReviewTests.testE4_aRepeatedReopenWithAnotherZoneDoesNotClaimTheProductOfTheFirstHandOver' started at 2026-11-30 07:45:50.093
+Test Case 'EngineReviewTests.testE4_aRepeatedReopenWithAnotherZoneDoesNotClaimTheProductOfTheFirstHandOver' passed (0.001 seconds)
+Test Case 'EngineReviewTests.testE5_anAppWithoutARuleIsNotPinnedToAZoneThatIsInTheSessionForAMoment' started at 2026-11-30 07:45:50.094
+Test Case 'EngineReviewTests.testE5_anAppWithoutARuleIsNotPinnedToAZoneThatIsInTheSessionForAMoment' passed (0.004 seconds)
+Test Case 'EngineReviewTests.testE5_duringTheSelfCheckAnAppInTheRealZoneIsNotOfferedARestartThatPinsTheCheckZone' started at 2026-11-30 07:45:50.098
+Test Case 'EngineReviewTests.testE5_duringTheSelfCheckAnAppInTheRealZoneIsNotOfferedARestartThatPinsTheCheckZone' passed (0.003 seconds)
+Test Case 'EngineReviewTests.testE6_aHandOverIsForgottenWithItsPromise' started at 2026-11-30 07:45:50.102
+Test Case 'EngineReviewTests.testE6_aHandOverIsForgottenWithItsPromise' passed (0.001 seconds)
+Test Case 'EngineReviewTests.testE7_aReopenDoesNotStartASecondInstanceNextToOneThatCannotBeJudgedYet' started at 2026-11-30 07:45:50.103
+Test Case 'EngineReviewTests.testE7_aReopenDoesNotStartASecondInstanceNextToOneThatCannotBeJudgedYet' passed (0.001 seconds)
+Test Suite 'EngineReviewTests' passed at 2026-11-30 07:45:50.103
+	 Executed 14 tests, with 0 failures (0 unexpected) in 0.025 (0.025) seconds
+Test Suite 'IPAddressTests' started at 2026-11-30 07:45:50.104
+Test Case 'IPAddressTests.testAnAddressCannotBeEncoded' started at 2026-11-30 07:45:50.104
+Test Case 'IPAddressTests.testAnAddressCannotBeEncoded' passed (0.0 seconds)
+Test Case 'IPAddressTests.testAnIPv4MappedAddressIsTheIPv4Address' started at 2026-11-30 07:45:50.104
+Test Case 'IPAddressTests.testAnIPv4MappedAddressIsTheIPv4Address' passed (0.0 seconds)
+Test Case 'IPAddressTests.testCanonicalTextParsesBackToTheSameAddress' started at 2026-11-30 07:45:50.104
+Test Case 'IPAddressTests.testCanonicalTextParsesBackToTheSameAddress' passed (0.0 seconds)
+Test Case 'IPAddressTests.testOneAddressInTwoSpellingsIsEqual' started at 2026-11-30 07:45:50.104
+Test Case 'IPAddressTests.testOneAddressInTwoSpellingsIsEqual' passed (0.0 seconds)
+Test Case 'IPAddressTests.testParsesIPv4' started at 2026-11-30 07:45:50.105
+Test Case 'IPAddressTests.testParsesIPv4' passed (0.0 seconds)
+Test Case 'IPAddressTests.testParsesIPv6InItsSeveralSpellings' started at 2026-11-30 07:45:50.105
+Test Case 'IPAddressTests.testParsesIPv6InItsSeveralSpellings' passed (0.0 seconds)
+Test Case 'IPAddressTests.testParsesTheDottedTailOfAnIPv6Address' started at 2026-11-30 07:45:50.105
+Test Case 'IPAddressTests.testParsesTheDottedTailOfAnIPv6Address' passed (0.0 seconds)
+Test Case 'IPAddressTests.testPrintingAnAddressNeverShowsAllOfIt' started at 2026-11-30 07:45:50.105
+Test Case 'IPAddressTests.testPrintingAnAddressNeverShowsAllOfIt' passed (0.001 seconds)
+Test Case 'IPAddressTests.testPrintsIPv6InTheCanonicalForm' started at 2026-11-30 07:45:50.106
+Test Case 'IPAddressTests.testPrintsIPv6InTheCanonicalForm' passed (0.0 seconds)
+Test Case 'IPAddressTests.testRejectsEverythingThatIsNotExactlyOneIPv4Address' started at 2026-11-30 07:45:50.106
+Test Case 'IPAddressTests.testRejectsEverythingThatIsNotExactlyOneIPv4Address' passed (0.0 seconds)
+Test Case 'IPAddressTests.testRejectsEverythingThatIsNotExactlyOneIPv6Address' started at 2026-11-30 07:45:50.107
+Test Case 'IPAddressTests.testRejectsEverythingThatIsNotExactlyOneIPv6Address' passed (0.0 seconds)
+Test Case 'IPAddressTests.testTheSitePrefixIsTheSlash24OfAnIPv4Address' started at 2026-11-30 07:45:50.107
+Test Case 'IPAddressTests.testTheSitePrefixIsTheSlash24OfAnIPv4Address' passed (0.0 seconds)
+Test Case 'IPAddressTests.testTheSitePrefixIsTheSlash48OfAnIPv6Address' started at 2026-11-30 07:45:50.107
+Test Case 'IPAddressTests.testTheSitePrefixIsTheSlash48OfAnIPv6Address' passed (0.0 seconds)
+Test Case 'IPAddressTests.testTheTruncatedFormKeepsTheProviderAndDropsTheRest' started at 2026-11-30 07:45:50.107
+Test Case 'IPAddressTests.testTheTruncatedFormKeepsTheProviderAndDropsTheRest' passed (0.0 seconds)
+Test Suite 'IPAddressTests' passed at 2026-11-30 07:45:50.107
+	 Executed 14 tests, with 0 failures (0 unexpected) in 0.004 (0.004) seconds
+Test Suite 'MacReviewTests' started at 2026-11-30 07:45:50.107
+Test Case 'MacReviewTests.testM1_askedByTheSystemInTheMiddleOfALookWithARestartUnderWayTheReplyComesWhileTheSystemWaits' started at 2026-11-30 07:45:50.107
+Test Case 'MacReviewTests.testM1_askedByTheSystemInTheMiddleOfALookWithARestartUnderWayTheReplyComesWhileTheSystemWaits' passed (0.004 seconds)
+Test Case 'MacReviewTests.testM2_theSelfChecksOwnSafariIsLeftAloneByTheEngineUnderAnAutoRule' started at 2026-11-30 07:45:50.111
+Test Case 'MacReviewTests.testM2_theSelfChecksOwnSafariIsLeftAloneByTheEngineUnderAnAutoRule' passed (0.002 seconds)
+Test Case 'MacReviewTests.testM2_withoutASelfCheckTheSameStartIsRepaired' started at 2026-11-30 07:45:50.113
+Test Case 'MacReviewTests.testM2_withoutASelfCheckTheSameStartIsRepaired' passed (0.003 seconds)
+Test Case 'MacReviewTests.testM3_afterAJournalThatWasResetTheLossIsSaidOnce' started at 2026-11-30 07:45:50.115
+Test Case 'MacReviewTests.testM3_afterAJournalThatWasResetTheLossIsSaidOnce' passed (0.003 seconds)
+Test Suite 'MacReviewTests' passed at 2026-11-30 07:45:50.119
+	 Executed 4 tests, with 0 failures (0 unexpected) in 0.011 (0.011) seconds
+Test Suite 'ManifestTests' started at 2026-11-30 07:45:50.119
+Test Case 'ManifestTests.testAJournalledWriteThatNeverTookPlaceIsRepeated' started at 2026-11-30 07:45:50.119
+Test Case 'ManifestTests.testAJournalledWriteThatNeverTookPlaceIsRepeated' passed (0.0 seconds)
+Test Case 'ManifestTests.testAKeySomebodyElseHoldsIsNeverOverwritten' started at 2026-11-30 07:45:50.119
+Test Case 'ManifestTests.testAKeySomebodyElseHoldsIsNeverOverwritten' passed (0.0 seconds)
+Test Case 'ManifestTests.testAPreferenceRecordHasTheTextFormTheUninstallerLooksFor' started at 2026-11-30 07:45:50.119
+Test Case 'ManifestTests.testAPreferenceRecordHasTheTextFormTheUninstallerLooksFor' passed (0.0 seconds)
+Test Case 'ManifestTests.testASessionVariableRecordHasTheTextFormTheUninstallerLooksFor' started at 2026-11-30 07:45:50.119
+Test Case 'ManifestTests.testASessionVariableRecordHasTheTextFormTheUninstallerLooksFor' passed (0.0 seconds)
+Test Case 'ManifestTests.testAValueAlreadyAsWantedIsNotClaimed' started at 2026-11-30 07:45:50.120
+Test Case 'ManifestTests.testAValueAlreadyAsWantedIsNotClaimed' passed (0.0 seconds)
+Test Case 'ManifestTests.testAValueAlreadyBackToPriorIsJustForgotten' started at 2026-11-30 07:45:50.120
+Test Case 'ManifestTests.testAValueAlreadyBackToPriorIsJustForgotten' passed (0.0 seconds)
+Test Case 'ManifestTests.testChangingAValueSomebodyTouchedIsAConflict' started at 2026-11-30 07:45:50.120
+Test Case 'ManifestTests.testChangingAValueSomebodyTouchedIsAConflict' passed (0.0 seconds)
+Test Case 'ManifestTests.testChangingOurOwnValueKeepsTheOriginalPrior' started at 2026-11-30 07:45:50.120
+Test Case 'ManifestTests.testChangingOurOwnValueKeepsTheOriginalPrior' passed (0.0 seconds)
+Test Case 'ManifestTests.testDictionarySubKeysAreOwnedOneByOne' started at 2026-11-30 07:45:50.120
+Test Case 'ManifestTests.testDictionarySubKeysAreOwnedOneByOne' passed (0.0 seconds)
+Test Case 'ManifestTests.testFirstWriteIsJournalledWithAbsentPrior' started at 2026-11-30 07:45:50.120
+Test Case 'ManifestTests.testFirstWriteIsJournalledWithAbsentPrior' passed (0.0 seconds)
+Test Case 'ManifestTests.testManifestIsCodable' started at 2026-11-30 07:45:50.120
+Test Case 'ManifestTests.testManifestIsCodable' passed (0.0 seconds)
+Test Case 'ManifestTests.testOperationsComeInAStableOrder' started at 2026-11-30 07:45:50.121
+Test Case 'ManifestTests.testOperationsComeInAStableOrder' passed (0.0 seconds)
+Test Case 'ManifestTests.testPriorValueIsPutBack' started at 2026-11-30 07:45:50.121
+Test Case 'ManifestTests.testPriorValueIsPutBack' passed (0.0 seconds)
+Test Case 'ManifestTests.testReplanIsIdempotent' started at 2026-11-30 07:45:50.121
+Test Case 'ManifestTests.testReplanIsIdempotent' passed (0.0 seconds)
+Test Case 'ManifestTests.testRestoreRemovesAKeyThatWasAbsentBefore' started at 2026-11-30 07:45:50.121
+Test Case 'ManifestTests.testRestoreRemovesAKeyThatWasAbsentBefore' passed (0.0 seconds)
+Test Case 'ManifestTests.testThreeWayRevertLeavesAChangedValueAndReportsIt' started at 2026-11-30 07:45:50.121
+Test Case 'ManifestTests.testThreeWayRevertLeavesAChangedValueAndReportsIt' passed (0.0 seconds)
+Test Suite 'ManifestTests' passed at 2026-11-30 07:45:50.121
+	 Executed 16 tests, with 0 failures (0 unexpected) in 0.002 (0.002) seconds
+Test Suite 'MenuModelTests' started at 2026-11-30 07:45:50.121
+Test Case 'MenuModelTests.testAZoneThatWasNeverChosenIsShownAsSuch' started at 2026-11-30 07:45:50.121
+Test Case 'MenuModelTests.testAZoneThatWasNeverChosenIsShownAsSuch' passed (0.0 seconds)
+Test Case 'MenuModelTests.testAnAppWithoutARuleCannotBeStartedFromTheMenu' started at 2026-11-30 07:45:50.121
+Test Case 'MenuModelTests.testAnAppWithoutARuleCannotBeStartedFromTheMenu' passed (0.0 seconds)
+Test Case 'MenuModelTests.testAttentionIsSpelledOutRightUnderTheHeader' started at 2026-11-30 07:45:50.121
+Test Case 'MenuModelTests.testAttentionIsSpelledOutRightUnderTheHeader' passed (0.0 seconds)
+Test Case 'MenuModelTests.testChineseMenuMatchesThePlanSketch' started at 2026-11-30 07:45:50.122
+Test Case 'MenuModelTests.testChineseMenuMatchesThePlanSketch' passed (0.0 seconds)
+Test Case 'MenuModelTests.testEnglishMenu' started at 2026-11-30 07:45:50.122
+Test Case 'MenuModelTests.testEnglishMenu' passed (0.0 seconds)
+Test Case 'MenuModelTests.testEveryStateHasTextAndTheRightAction' started at 2026-11-30 07:45:50.122
+Test Case 'MenuModelTests.testEveryStateHasTextAndTheRightAction' passed (0.0 seconds)
+Test Case 'MenuModelTests.testMasterSwitchOffAndManualZone' started at 2026-11-30 07:45:50.122
+Test Case 'MenuModelTests.testMasterSwitchOffAndManualZone' passed (0.0 seconds)
+Test Case 'MenuModelTests.testNoAppsConfigured' started at 2026-11-30 07:45:50.122
+Test Case 'MenuModelTests.testNoAppsConfigured' passed (0.0 seconds)
+Test Case 'MenuModelTests.testRestartAllOnlyWhenSomethingNeedsIt' started at 2026-11-30 07:45:50.123
+Test Case 'MenuModelTests.testRestartAllOnlyWhenSomethingNeedsIt' passed (0.0 seconds)
+Test Case 'MenuModelTests.testSeveralInstancesAreSpelledOut' started at 2026-11-30 07:45:50.123
+Test Case 'MenuModelTests.testSeveralInstancesAreSpelledOut' passed (0.0 seconds)
+Test Case 'MenuModelTests.testStatusSnapshotIsLanguageIndependentAndCodable' started at 2026-11-30 07:45:50.123
+Test Case 'MenuModelTests.testStatusSnapshotIsLanguageIndependentAndCodable' passed (0.0 seconds)
+Test Suite 'MenuModelTests' passed at 2026-11-30 07:45:50.123
+	 Executed 11 tests, with 0 failures (0 unexpected) in 0.002 (0.002) seconds
+Test Suite 'PersistenceTests' started at 2026-11-30 07:45:50.123
+Test Case 'PersistenceTests.testAConfigWithUnknownFieldsFromANewerVersionStillLoads' started at 2026-11-30 07:45:50.123
+Test Case 'PersistenceTests.testAConfigWithUnknownFieldsFromANewerVersionStillLoads' passed (0.0 seconds)
+Test Case 'PersistenceTests.testAConfigWithoutAZoneIsNotAccepted' started at 2026-11-30 07:45:50.123
+Test Case 'PersistenceTests.testAConfigWithoutAZoneIsNotAccepted' passed (0.0 seconds)
+Test Case 'PersistenceTests.testAnOlderConfigWithoutNewerFieldsStillLoads' started at 2026-11-30 07:45:50.123
+Test Case 'PersistenceTests.testAnOlderConfigWithoutNewerFieldsStillLoads' passed (0.0 seconds)
+Test Case 'PersistenceTests.testAnOlderStateWithoutNewerFieldsStillLoads' started at 2026-11-30 07:45:50.124
+Test Case 'PersistenceTests.testAnOlderStateWithoutNewerFieldsStillLoads' passed (0.0 seconds)
+Test Case 'PersistenceTests.testConfigRoundTrip' started at 2026-11-30 07:45:50.124
+Test Case 'PersistenceTests.testConfigRoundTrip' passed (0.0 seconds)
+Test Case 'PersistenceTests.testEmptyStateRoundTrip' started at 2026-11-30 07:45:50.124
+Test Case 'PersistenceTests.testEmptyStateRoundTrip' passed (0.0 seconds)
+Test Case 'PersistenceTests.testEncodingIsStable' started at 2026-11-30 07:45:50.124
+Test Case 'PersistenceTests.testEncodingIsStable' passed (0.001 seconds)
+Test Case 'PersistenceTests.testNewerSchemaIsNotInterpreted' started at 2026-11-30 07:45:50.125
+Test Case 'PersistenceTests.testNewerSchemaIsNotInterpreted' passed (0.0 seconds)
+Test Case 'PersistenceTests.testRoundTripKeepsEverythingPersisted' started at 2026-11-30 07:45:50.125
+Test Case 'PersistenceTests.testRoundTripKeepsEverythingPersisted' passed (0.001 seconds)
+Test Case 'PersistenceTests.testRuleModesAreStoredAsPlainText' started at 2026-11-30 07:45:50.125
+Test Case 'PersistenceTests.testRuleModesAreStoredAsPlainText' passed (0.0 seconds)
+Test Case 'PersistenceTests.testVolatileFieldsStartFresh' started at 2026-11-30 07:45:50.126
+Test Case 'PersistenceTests.testVolatileFieldsStartFresh' passed (0.0 seconds)
+Test Suite 'PersistenceTests' passed at 2026-11-30 07:45:50.126
+	 Executed 11 tests, with 0 failures (0 unexpected) in 0.003 (0.003) seconds
+Test Suite 'PlannerAdoptionTests' started at 2026-11-30 07:45:50.126
+Test Case 'PlannerAdoptionTests.testALaterDockStartOfAVerifiedBrowserIsNotShownAsVerified' started at 2026-11-30 07:45:50.126
+Test Case 'PlannerAdoptionTests.testALaterDockStartOfAVerifiedBrowserIsNotShownAsVerified' passed (0.0 seconds)
+Test Case 'PlannerAdoptionTests.testAStartElevenMinutesAfterTheHandOverIsNotAdopted' started at 2026-11-30 07:45:50.126
+Test Case 'PlannerAdoptionTests.testAStartElevenMinutesAfterTheHandOverIsNotAdopted' passed (0.101 seconds)
+Test Case 'PlannerAdoptionTests.testAStartThirtySecondsAfterTheHandOverCannotBeToldApart' started at 2026-11-30 07:45:50.227
+Test Case 'PlannerAdoptionTests.testAStartThirtySecondsAfterTheHandOverCannotBeToldApart' passed (0.0 seconds)
+Test Case 'PlannerAdoptionTests.testAfterAPowerCutWithNothingRestoredTheUserIsAsked' started at 2026-11-30 07:45:50.227
+Test Case 'PlannerAdoptionTests.testAfterAPowerCutWithNothingRestoredTheUserIsAsked' passed (0.0 seconds)
+Test Case 'PlannerAdoptionTests.testAfterTheProductIsGoneALaterDockStartIsNotTheProduct' started at 2026-11-30 07:45:50.228
+Test Case 'PlannerAdoptionTests.testAfterTheProductIsGoneALaterDockStartIsNotTheProduct' passed (0.0 seconds)
+Test Case 'PlannerAdoptionTests.testAnInstanceOfALaterLoginIsFlaggedUnderARuleThatOnlyAsks' started at 2026-11-30 07:45:50.228
+Test Case 'PlannerAdoptionTests.testAnInstanceOfALaterLoginIsFlaggedUnderARuleThatOnlyAsks' passed (0.0 seconds)
+Test Case 'PlannerAdoptionTests.testAnInstanceOfALaterLoginIsNotTheProductEvenInsideTheTenMinutes' started at 2026-11-30 07:45:50.228
+Test Case 'PlannerAdoptionTests.testAnInstanceOfALaterLoginIsNotTheProductEvenInsideTheTenMinutes' passed (0.0 seconds)
+Test Case 'PlannerAdoptionTests.testTheToolThatStayedAliveDoesNotAdoptTheDockStartEither' started at 2026-11-30 07:45:50.229
+Test Case 'PlannerAdoptionTests.testTheToolThatStayedAliveDoesNotAdoptTheDockStartEither' passed (0.001 seconds)
+Test Case 'PlannerAdoptionTests.testTheTrueProductIsStillRecognisedAfterALongAbsence' started at 2026-11-30 07:45:50.230
+Test Case 'PlannerAdoptionTests.testTheTrueProductIsStillRecognisedAfterALongAbsence' passed (0.0 seconds)
+Test Case 'PlannerAdoptionTests.testWithAReadableEnvironmentALateStartIsNotAdopted' started at 2026-11-30 07:45:50.230
+Test Case 'PlannerAdoptionTests.testWithAReadableEnvironmentALateStartIsNotAdopted' passed (0.101 seconds)
+Test Suite 'PlannerAdoptionTests' passed at 2026-11-30 07:45:50.331
+	 Executed 10 tests, with 0 failures (0 unexpected) in 0.205 (0.205) seconds
+Test Suite 'PlannerChaosTests' started at 2026-11-30 07:45:50.331
+Test Case 'PlannerChaosTests.testAMachineWithoutSurprises' started at 2026-11-30 07:45:50.331
+Test Case 'PlannerChaosTests.testAMachineWithoutSurprises' passed (0.77 seconds)
+Test Case 'PlannerChaosTests.testARunCanBeRepeated' started at 2026-11-30 07:45:51.101
+Test Case 'PlannerChaosTests.testARunCanBeRepeated' passed (0.056 seconds)
+Test Case 'PlannerChaosTests.testAToolThatNeverDies' started at 2026-11-30 07:45:51.156
+Test Case 'PlannerChaosTests.testAToolThatNeverDies' passed (0.755 seconds)
+Test Case 'PlannerChaosTests.testEverythingAtOnce' started at 2026-11-30 07:45:51.911
+Test Case 'PlannerChaosTests.testEverythingAtOnce' passed (0.979 seconds)
+Test Case 'PlannerChaosTests.testEverythingAtOnceWithShortTimeConstants' started at 2026-11-30 07:45:52.890
+Test Case 'PlannerChaosTests.testEverythingAtOnceWithShortTimeConstants' passed (0.835 seconds)
+Test Case 'PlannerChaosTests.testExploration' started at 2026-11-30 07:45:53.725
+/home/runner/work/zonecloak/zonecloak/Tests/ZCCoreTests/PlannerChaosTests.swift:1588: PlannerChaosTests.testExploration : Test skipped - set ZC_CHAOS_RUNS to explore
+Test Case 'PlannerChaosTests.testExploration' skipped (0.0 seconds)
+Test Suite 'PlannerChaosTests' passed at 2026-11-30 07:45:53.726
+	 Executed 6 tests, with 1 test skipped and 0 failures (0 unexpected) in 3.395 (3.395) seconds
+Test Suite 'PlannerCoreTests' started at 2026-11-30 07:45:53.726
+Test Case 'PlannerCoreTests.testAppThatRespawnsItselfEndsPaused' started at 2026-11-30 07:45:53.726
+Test Case 'PlannerCoreTests.testAppThatRespawnsItselfEndsPaused' passed (0.001 seconds)
+Test Case 'PlannerCoreTests.testAskModeOnlyFlagsAColdStart' started at 2026-11-30 07:45:53.726
+Test Case 'PlannerCoreTests.testAskModeOnlyFlagsAColdStart' passed (0.0 seconds)
+Test Case 'PlannerCoreTests.testColdStartOutsideTheToolIsRepairedOnce' started at 2026-11-30 07:45:53.727
+Test Case 'PlannerCoreTests.testColdStartOutsideTheToolIsRepairedOnce' passed (0.0 seconds)
+Test Case 'PlannerCoreTests.testManualRestartWaitsForAnAppThatRefusesToQuit' started at 2026-11-30 07:45:53.727
+Test Case 'PlannerCoreTests.testManualRestartWaitsForAnAppThatRefusesToQuit' passed (0.0 seconds)
+Test Case 'PlannerCoreTests.testOldProcessIsNeverRepairedAutomatically' started at 2026-11-30 07:45:53.728
+Test Case 'PlannerCoreTests.testOldProcessIsNeverRepairedAutomatically' passed (0.0 seconds)
+Test Case 'PlannerCoreTests.testToolLaunchIsLedgeredAndActive' started at 2026-11-30 07:45:53.728
+Test Case 'PlannerCoreTests.testToolLaunchIsLedgeredAndActive' passed (0.0 seconds)
+Test Case 'PlannerCoreTests.testWaitingIntentExpires' started at 2026-11-30 07:45:53.728
+Test Case 'PlannerCoreTests.testWaitingIntentExpires' passed (0.001 seconds)
+Test Case 'PlannerCoreTests.testZoneChangeNeverRestartsAutomatically' started at 2026-11-30 07:45:53.729
+Test Case 'PlannerCoreTests.testZoneChangeNeverRestartsAutomatically' passed (0.0 seconds)
+Test Suite 'PlannerCoreTests' passed at 2026-11-30 07:45:53.729
+	 Executed 8 tests, with 0 failures (0 unexpected) in 0.003 (0.003) seconds
+Test Suite 'PlannerInstanceTests' started at 2026-11-30 07:45:53.729
+Test Case 'PlannerInstanceTests.testAppReopenedByTheUserWhileTheToolWaitsForItToQuit' started at 2026-11-30 07:45:53.729
+Test Case 'PlannerInstanceTests.testAppReopenedByTheUserWhileTheToolWaitsForItToQuit' passed (0.001 seconds)
+Test Case 'PlannerInstanceTests.testArgumentsPassedAtLaunchAreReplayedOnEveryRelaunch' started at 2026-11-30 07:45:53.730
+Test Case 'PlannerInstanceTests.testArgumentsPassedAtLaunchAreReplayedOnEveryRelaunch' passed (0.001 seconds)
+Test Case 'PlannerInstanceTests.testChromiumSelfRelaunchCountsAsOrdinaryStartAndIsRepaired' started at 2026-11-30 07:45:53.731
+Test Case 'PlannerInstanceTests.testChromiumSelfRelaunchCountsAsOrdinaryStartAndIsRepaired' passed (0.001 seconds)
+Test Case 'PlannerInstanceTests.testColdStartThatIsNotTheOnlyInstanceIsNeverRepaired' started at 2026-11-30 07:45:53.731
+Test Case 'PlannerInstanceTests.testColdStartThatIsNotTheOnlyInstanceIsNeverRepaired' passed (0.0 seconds)
+Test Case 'PlannerInstanceTests.testDriverChildWithOwnProfileIsExternalAndLeftAlone' started at 2026-11-30 07:45:53.732
+Test Case 'PlannerInstanceTests.testDriverChildWithOwnProfileIsExternalAndLeftAlone' passed (0.0 seconds)
+Test Case 'PlannerInstanceTests.testExternalLabelLastsOnlyWhileAnotherInstanceExists' started at 2026-11-30 07:45:53.732
+Test Case 'PlannerInstanceTests.testExternalLabelLastsOnlyWhileAnotherInstanceExists' passed (0.0 seconds)
+Test Case 'PlannerInstanceTests.testFailedFirstStartLeavesNothingBehind' started at 2026-11-30 07:45:53.732
+Test Case 'PlannerInstanceTests.testFailedFirstStartLeavesNothingBehind' passed (0.0 seconds)
+Test Case 'PlannerInstanceTests.testFailedReopenIsNotRetriedInALoop' started at 2026-11-30 07:45:53.733
+Test Case 'PlannerInstanceTests.testFailedReopenIsNotRetriedInALoop' passed (0.001 seconds)
+Test Case 'PlannerInstanceTests.testFirefoxSelfRestartWithReadableEnvironmentStaysActive' started at 2026-11-30 07:45:53.733
+Test Case 'PlannerInstanceTests.testFirefoxSelfRestartWithReadableEnvironmentStaysActive' passed (0.001 seconds)
+Test Case 'PlannerInstanceTests.testFirefoxSelfRestartWithUnreadableEnvironmentIsOnlyFlagged' started at 2026-11-30 07:45:53.734
+Test Case 'PlannerInstanceTests.testFirefoxSelfRestartWithUnreadableEnvironmentIsOnlyFlagged' passed (0.001 seconds)
+Test Case 'PlannerInstanceTests.testForeignInstanceThatAbsorbedTheOpenIsHandledAsAColdStart' started at 2026-11-30 07:45:53.735
+Test Case 'PlannerInstanceTests.testForeignInstanceThatAbsorbedTheOpenIsHandledAsAColdStart' passed (0.001 seconds)
+Test Case 'PlannerInstanceTests.testInstanceStartedInAnEarlierRunIsNeverRepairedAutomatically' started at 2026-11-30 07:45:53.736
+Test Case 'PlannerInstanceTests.testInstanceStartedInAnEarlierRunIsNeverRepairedAutomatically' passed (0.0 seconds)
+Test Case 'PlannerInstanceTests.testLedgerEntryDisappearsWhenItsProcessExits' started at 2026-11-30 07:45:53.736
+Test Case 'PlannerInstanceTests.testLedgerEntryDisappearsWhenItsProcessExits' passed (0.0 seconds)
+Test Case 'PlannerInstanceTests.testLedgerSurvivesAToolRestartOnlyForTheVeryProcessItNames' started at 2026-11-30 07:45:53.736
+Test Case 'PlannerInstanceTests.testLedgerSurvivesAToolRestartOnlyForTheVeryProcessItNames' passed (0.0 seconds)
+Test Case 'PlannerInstanceTests.testOpenAbsorbedByAnExternalInstanceDoesNotAdoptIt' started at 2026-11-30 07:45:53.736
+Test Case 'PlannerInstanceTests.testOpenAbsorbedByAnExternalInstanceDoesNotAdoptIt' passed (0.001 seconds)
+Test Case 'PlannerInstanceTests.testOpenLandingOnARunningInstanceRecordsNothing' started at 2026-11-30 07:45:53.737
+Test Case 'PlannerInstanceTests.testOpenLandingOnARunningInstanceRecordsNothing' passed (0.001 seconds)
+Test Case 'PlannerInstanceTests.testOpenThatLandsOnAnInstanceStartedBeforeItIsNotAdopted' started at 2026-11-30 07:45:53.737
+Test Case 'PlannerInstanceTests.testOpenThatLandsOnAnInstanceStartedBeforeItIsNotAdopted' passed (0.001 seconds)
+Test Case 'PlannerInstanceTests.testOrderOfProcessNotificationAndLaunchCallbackDoesNotMatter' started at 2026-11-30 07:45:53.738
+Test Case 'PlannerInstanceTests.testOrderOfProcessNotificationAndLaunchCallbackDoesNotMatter' passed (0.004 seconds)
+Test Case 'PlannerInstanceTests.testOwnLaunchSeenBeforeItsCallbackIsNotRepaired' started at 2026-11-30 07:45:53.742
+Test Case 'PlannerInstanceTests.testOwnLaunchSeenBeforeItsCallbackIsNotRepaired' passed (0.0 seconds)
+Test Case 'PlannerInstanceTests.testProcessReusingThePidOfADeadLedgeredProcessIsNotTheToolsOwn' started at 2026-11-30 07:45:53.742
+Test Case 'PlannerInstanceTests.testProcessReusingThePidOfADeadLedgeredProcessIsNotTheToolsOwn' passed (0.0 seconds)
+Test Case 'PlannerInstanceTests.testReopenWaitsUntilEveryVictimIsGoneAndHappensOnce' started at 2026-11-30 07:45:53.743
+Test Case 'PlannerInstanceTests.testReopenWaitsUntilEveryVictimIsGoneAndHappensOnce' passed (0.001 seconds)
+Test Case 'PlannerInstanceTests.testRestartingMainNextToOneExternalReopensAsNewInstance' started at 2026-11-30 07:45:53.743
+Test Case 'PlannerInstanceTests.testRestartingMainNextToOneExternalReopensAsNewInstance' passed (0.001 seconds)
+Test Case 'PlannerInstanceTests.testRestartingMainNextToTwoExternalsReopensAsNewInstance' started at 2026-11-30 07:45:53.744
+Test Case 'PlannerInstanceTests.testRestartingMainNextToTwoExternalsReopensAsNewInstance' passed (0.001 seconds)
+Test Case 'PlannerInstanceTests.testRestoreFlagIsAddedOnlyWhenAChromiumFamilyAppIsRelaunched' started at 2026-11-30 07:45:53.745
+Test Case 'PlannerInstanceTests.testRestoreFlagIsAddedOnlyWhenAChromiumFamilyAppIsRelaunched' passed (0.002 seconds)
+Test Case 'PlannerInstanceTests.testSecondOrdinaryInstanceIsOnlyFlaggedAndManualRestartQuitsOnlyIt' started at 2026-11-30 07:45:53.746
+Test Case 'PlannerInstanceTests.testSecondOrdinaryInstanceIsOnlyFlaggedAndManualRestartQuitsOnlyIt' passed (0.0 seconds)
+Test Case 'PlannerInstanceTests.testSoleInstanceThatIsNotAnOrdinaryStartIsFlaggedButNeverRepaired' started at 2026-11-30 07:45:53.747
+Test Case 'PlannerInstanceTests.testSoleInstanceThatIsNotAnOrdinaryStartIsFlaggedButNeverRepaired' passed (0.001 seconds)
+Test Case 'PlannerInstanceTests.testStartNextToOnlyExternalInstancesAsksForANewInstance' started at 2026-11-30 07:45:53.748
+Test Case 'PlannerInstanceTests.testStartNextToOnlyExternalInstancesAsksForANewInstance' passed (0.0 seconds)
+Test Case 'PlannerInstanceTests.testVictimIsIdentifiedByPidAndStartTime' started at 2026-11-30 07:45:53.748
+Test Case 'PlannerInstanceTests.testVictimIsIdentifiedByPidAndStartTime' passed (0.0 seconds)
+Test Suite 'PlannerInstanceTests' passed at 2026-11-30 07:45:53.748
+	 Executed 28 tests, with 0 failures (0 unexpected) in 0.019 (0.019) seconds
+Test Suite 'PlannerLifecycleReviewTests' started at 2026-11-30 07:45:53.749
+Test Case 'PlannerLifecycleReviewTests.testACompletionThatComesAfterThePromiseHasLapsedIsNotHonoured' started at 2026-11-30 07:45:53.749
+Test Case 'PlannerLifecycleReviewTests.testACompletionThatComesAfterThePromiseHasLapsedIsNotHonoured' passed (0.001 seconds)
+Test Case 'PlannerLifecycleReviewTests.testADeadEntryInsideItsGraceDoesNotCoverAProcessThatReusesThePid' started at 2026-11-30 07:45:53.749
+Test Case 'PlannerLifecycleReviewTests.testADeadEntryInsideItsGraceDoesNotCoverAProcessThatReusesThePid' passed (0.0 seconds)
+Test Case 'PlannerLifecycleReviewTests.testAQuitThatTimesOutDemotesTheAppAndACleanManualRestartRestoresIt' started at 2026-11-30 07:45:53.750
+Test Case 'PlannerLifecycleReviewTests.testAQuitThatTimesOutDemotesTheAppAndACleanManualRestartRestoresIt' passed (0.001 seconds)
+Test Case 'PlannerLifecycleReviewTests.testARestartOvertakenByTheUserIsReportedOnce' started at 2026-11-30 07:45:53.750
+Test Case 'PlannerLifecycleReviewTests.testARestartOvertakenByTheUserIsReportedOnce' passed (0.0 seconds)
+Test Case 'PlannerLifecycleReviewTests.testAStartOrRestartRequestEndsTheLogoutWindow' started at 2026-11-30 07:45:53.751
+Test Case 'PlannerLifecycleReviewTests.testAStartOrRestartRequestEndsTheLogoutWindow' passed (0.001 seconds)
+Test Case 'PlannerLifecycleReviewTests.testAStepThatChangesNothingSavesNothing' started at 2026-11-30 07:45:53.751
+Test Case 'PlannerLifecycleReviewTests.testAStepThatChangesNothingSavesNothing' passed (0.0 seconds)
+Test Case 'PlannerLifecycleReviewTests.testAToolThatIsLeavingDoesNotWaitForAnOverdueLaunch' started at 2026-11-30 07:45:53.751
+Test Case 'PlannerLifecycleReviewTests.testAToolThatIsLeavingDoesNotWaitForAnOverdueLaunch' passed (0.0 seconds)
+Test Case 'PlannerLifecycleReviewTests.testAToolThatIsLeavingWaitsForARestartButNotForAnAppThatWillNotQuit' started at 2026-11-30 07:45:53.752
+Test Case 'PlannerLifecycleReviewTests.testAToolThatIsLeavingWaitsForARestartButNotForAnAppThatWillNotQuit' passed (0.001 seconds)
+Test Case 'PlannerLifecycleReviewTests.testAnAppThatPredatesTheLoginRecordIsNotRepairedAtStart' started at 2026-11-30 07:45:53.752
+Test Case 'PlannerLifecycleReviewTests.testAnAppThatPredatesTheLoginRecordIsNotRepairedAtStart' passed (0.0 seconds)
+Test Case 'PlannerLifecycleReviewTests.testAnAppThatQuitsAfterAPowerOffIsNotReopened' started at 2026-11-30 07:45:53.752
+Test Case 'PlannerLifecycleReviewTests.testAnAppThatQuitsAfterAPowerOffIsNotReopened' passed (0.0 seconds)
+Test Case 'PlannerLifecycleReviewTests.testAppsRestoredAtLoginAreRepairedWhenTheToolStartsWithTheLogin' started at 2026-11-30 07:45:53.753
+Test Case 'PlannerLifecycleReviewTests.testAppsRestoredAtLoginAreRepairedWhenTheToolStartsWithTheLogin' passed (0.0 seconds)
+Test Case 'PlannerLifecycleReviewTests.testEveryStepOfARestartSavesBeforeItActs' started at 2026-11-30 07:45:53.753
+Test Case 'PlannerLifecycleReviewTests.testEveryStepOfARestartSavesBeforeItActs' passed (0.0 seconds)
+Test Case 'PlannerLifecycleReviewTests.testL10_aDeadlineReachedExactlyAtItsWakeUpIsNotMissed' started at 2026-11-30 07:45:53.754
+Test Case 'PlannerLifecycleReviewTests.testL10_aDeadlineReachedExactlyAtItsWakeUpIsNotMissed' passed (0.0 seconds)
+Test Case 'PlannerLifecycleReviewTests.testL1_anAppWhoseReopenIsOverdueCanBeStartedThroughTheTool' started at 2026-11-30 07:45:53.754
+Test Case 'PlannerLifecycleReviewTests.testL1_anAppWhoseReopenIsOverdueCanBeStartedThroughTheTool' passed (0.0 seconds)
+Test Case 'PlannerLifecycleReviewTests.testL1_anInstanceThatShowsUpWhileAReopenIsOverdueCanBeRestarted' started at 2026-11-30 07:45:53.754
+Test Case 'PlannerLifecycleReviewTests.testL1_anInstanceThatShowsUpWhileAReopenIsOverdueCanBeRestarted' passed (0.0 seconds)
+Test Case 'PlannerLifecycleReviewTests.testL2_aForeignInstanceIsNotAdoptedAndTheAppTheToolQuitComesBack' started at 2026-11-30 07:45:53.755
+Test Case 'PlannerLifecycleReviewTests.testL2_aForeignInstanceIsNotAdoptedAndTheAppTheToolQuitComesBack' passed (0.001 seconds)
+Test Case 'PlannerLifecycleReviewTests.testL2_anInstanceRestoredAtALaterLoginIsRepairedAndNotAdopted' started at 2026-11-30 07:45:53.755
+Test Case 'PlannerLifecycleReviewTests.testL2_anInstanceRestoredAtALaterLoginIsRepairedAndNotAdopted' passed (0.0 seconds)
+Test Case 'PlannerLifecycleReviewTests.testL2_anInstanceStartedAnHourAfterTheHandOverIsNotAdopted' started at 2026-11-30 07:45:53.755
+Test Case 'PlannerLifecycleReviewTests.testL2_anInstanceStartedAnHourAfterTheHandOverIsNotAdopted' passed (0.0 seconds)
+Test Case 'PlannerLifecycleReviewTests.testL4_aPowerOffDuringTheWaitBeforeTheReopenStillSaysAbandoned' started at 2026-11-30 07:45:53.756
+Test Case 'PlannerLifecycleReviewTests.testL4_aPowerOffDuringTheWaitBeforeTheReopenStillSaysAbandoned' passed (0.0 seconds)
+Test Case 'PlannerLifecycleReviewTests.testL4_aReopenInFlightAtAPowerOffReportsOnlyWhatBecomesOfIt' started at 2026-11-30 07:45:53.756
+Test Case 'PlannerLifecycleReviewTests.testL4_aReopenInFlightAtAPowerOffReportsOnlyWhatBecomesOfIt' passed (0.001 seconds)
+Test Case 'PlannerLifecycleReviewTests.testL4_aReopenThatFailsAfterAPowerOffSaysSoAndAsksNothing' started at 2026-11-30 07:45:53.757
+Test Case 'PlannerLifecycleReviewTests.testL4_aReopenThatFailsAfterAPowerOffSaysSoAndAsksNothing' passed (0.0 seconds)
+Test Case 'PlannerLifecycleReviewTests.testL5_aFailedReopenAsksNothingAboutAnAppThatIsRunningAgain' started at 2026-11-30 07:45:53.757
+Test Case 'PlannerLifecycleReviewTests.testL5_aFailedReopenAsksNothingAboutAnAppThatIsRunningAgain' passed (0.0 seconds)
+Test Case 'PlannerLifecycleReviewTests.testL5_noQuestionIsAskedAboutAnAppThatIsRunningAgain' started at 2026-11-30 07:45:53.758
+Test Case 'PlannerLifecycleReviewTests.testL5_noQuestionIsAskedAboutAnAppThatIsRunningAgain' passed (0.0 seconds)
+Test Case 'PlannerLifecycleReviewTests.testL5_theQuestionStaysWhenOnlySomebodyElsesInstanceRuns' started at 2026-11-30 07:45:53.758
+Test Case 'PlannerLifecycleReviewTests.testL5_theQuestionStaysWhenOnlySomebodyElsesInstanceRuns' passed (0.0 seconds)
+Test Case 'PlannerLifecycleReviewTests.testL6_addressesGivenWithARestartThatAnswersAQuestionAreDelivered' started at 2026-11-30 07:45:53.758
+Test Case 'PlannerLifecycleReviewTests.testL6_addressesGivenWithARestartThatAnswersAQuestionAreDelivered' passed (0.0 seconds)
+Test Case 'PlannerLifecycleReviewTests.testL7_aLaunchGivenUpLongAgoIsForgottenOnceItHasCompleted' started at 2026-11-30 07:45:53.758
+Test Case 'PlannerLifecycleReviewTests.testL7_aLaunchGivenUpLongAgoIsForgottenOnceItHasCompleted' passed (0.0 seconds)
+Test Case 'PlannerLifecycleReviewTests.testL7_aLaunchGivenUpLongAgoIsStillAPossibleMakerOfTheProcess' started at 2026-11-30 07:45:53.758
+Test Case 'PlannerLifecycleReviewTests.testL7_aLaunchGivenUpLongAgoIsStillAPossibleMakerOfTheProcess' passed (0.001 seconds)
+Test Case 'PlannerLifecycleReviewTests.testL7_theLateFailureOfAnOlderLaunchIsNotTheFailureOfTheReopen' started at 2026-11-30 07:45:53.759
+Test Case 'PlannerLifecycleReviewTests.testL7_theLateFailureOfAnOlderLaunchIsNotTheFailureOfTheReopen' passed (0.0 seconds)
+Test Case 'PlannerLifecycleReviewTests.testL7_whenTwoLaunchesEndInOneProcessNothingIsClaimedAboutItsZone' started at 2026-11-30 07:45:53.759
+Test Case 'PlannerLifecycleReviewTests.testL7_whenTwoLaunchesEndInOneProcessNothingIsClaimedAboutItsZone' passed (0.0 seconds)
+Test Case 'PlannerLifecycleReviewTests.testL8_aReopenIsNotLeftToAnInstanceOfSomebodyElseInTheRightZone' started at 2026-11-30 07:45:53.760
+Test Case 'PlannerLifecycleReviewTests.testL8_aReopenIsNotLeftToAnInstanceOfSomebodyElseInTheRightZone' passed (0.0 seconds)
+Test Case 'PlannerLifecycleReviewTests.testL9_theProductOfAReopenThatShowsUpAfterTheRestartIsNotQuitAgain' started at 2026-11-30 07:45:53.760
+Test Case 'PlannerLifecycleReviewTests.testL9_theProductOfAReopenThatShowsUpAfterTheRestartIsNotQuitAgain' passed (0.0 seconds)
+Test Case 'PlannerLifecycleReviewTests.testTheAgeLimitIsNotRelaxedWhenTheToolStartsLongAfterTheLogin' started at 2026-11-30 07:45:53.761
+Test Case 'PlannerLifecycleReviewTests.testTheAgeLimitIsNotRelaxedWhenTheToolStartsLongAfterTheLogin' passed (0.0 seconds)
+Test Case 'PlannerLifecycleReviewTests.testTheAgeLimitIsRelaxedOnlyForTheFirstLookAround' started at 2026-11-30 07:45:53.761
+Test Case 'PlannerLifecycleReviewTests.testTheAgeLimitIsRelaxedOnlyForTheFirstLookAround' passed (0.0 seconds)
+Test Case 'PlannerLifecycleReviewTests.testTheLoopGuardCountsAcrossADeathOfTheTool' started at 2026-11-30 07:45:53.761
+Test Case 'PlannerLifecycleReviewTests.testTheLoopGuardCountsAcrossADeathOfTheTool' passed (0.001 seconds)
+Test Case 'PlannerLifecycleReviewTests.testTheLoopGuardForgetsRepairsOlderThanItsWindow' started at 2026-11-30 07:45:53.762
+Test Case 'PlannerLifecycleReviewTests.testTheLoopGuardForgetsRepairsOlderThanItsWindow' passed (0.001 seconds)
+Test Suite 'PlannerLifecycleReviewTests' passed at 2026-11-30 07:45:53.763
+	 Executed 35 tests, with 0 failures (0 unexpected) in 0.014 (0.014) seconds
+Test Suite 'PlannerLifecycleTests' started at 2026-11-30 07:45:53.763
+Test Case 'PlannerLifecycleTests.testAFailedReopenIsSaidOutLoudAndCanBeRetried' started at 2026-11-30 07:45:53.763
+Test Case 'PlannerLifecycleTests.testAFailedReopenIsSaidOutLoudAndCanBeRetried' passed (0.001 seconds)
+Test Case 'PlannerLifecycleTests.testAFirstRequestThatIsRefusedStillCountsWhenRepeatsFollow' started at 2026-11-30 07:45:53.763
+Test Case 'PlannerLifecycleTests.testAFirstRequestThatIsRefusedStillCountsWhenRepeatsFollow' passed (0.0 seconds)
+Test Case 'PlannerLifecycleTests.testAPowerOffReportsThePromisesItDrops' started at 2026-11-30 07:45:53.764
+Test Case 'PlannerLifecycleTests.testAPowerOffReportsThePromisesItDrops' passed (0.0 seconds)
+Test Case 'PlannerLifecycleTests.testAQuitRequestThatGotLostIsRepeated' started at 2026-11-30 07:45:53.764
+Test Case 'PlannerLifecycleTests.testAQuitRequestThatGotLostIsRepeated' passed (0.0 seconds)
+Test Case 'PlannerLifecycleTests.testAReopenThatNeverHappenedIsCarriedOutAfterTheToolComesBack' started at 2026-11-30 07:45:53.765
+Test Case 'PlannerLifecycleTests.testAReopenThatNeverHappenedIsCarriedOutAfterTheToolComesBack' passed (0.0 seconds)
+Test Case 'PlannerLifecycleTests.testAReopenThatWentThroughWhileTheToolWasDeadIsRecognisedAsOurs' started at 2026-11-30 07:45:53.765
+Test Case 'PlannerLifecycleTests.testAReopenThatWentThroughWhileTheToolWasDeadIsRecognisedAsOurs' passed (0.0 seconds)
+Test Case 'PlannerLifecycleTests.testARepeatedRequestThatAQuittingAppNoLongerTakesIsNotARefusal' started at 2026-11-30 07:45:53.765
+Test Case 'PlannerLifecycleTests.testARepeatedRequestThatAQuittingAppNoLongerTakesIsNotARefusal' passed (0.001 seconds)
+Test Case 'PlannerLifecycleTests.testARestartPickedUpAfterACrashIsNotProofForAutomaticRepair' started at 2026-11-30 07:45:53.766
+Test Case 'PlannerLifecycleTests.testARestartPickedUpAfterACrashIsNotProofForAutomaticRepair' passed (0.0 seconds)
+Test Case 'PlannerLifecycleTests.testARestartWithNothingToRestartSaysSo' started at 2026-11-30 07:45:53.766
+Test Case 'PlannerLifecycleTests.testARestartWithNothingToRestartSaysSo' passed (0.0 seconds)
+Test Case 'PlannerLifecycleTests.testAfterACrashAPromiseWhoseAppNeverQuitGoesOnWaiting' started at 2026-11-30 07:45:53.767
+Test Case 'PlannerLifecycleTests.testAfterACrashAPromiseWhoseAppNeverQuitGoesOnWaiting' passed (0.001 seconds)
+Test Case 'PlannerLifecycleTests.testAnAppThatWillNotQuitIsAskedThreeTimesThenLeftAlone' started at 2026-11-30 07:45:53.767
+Test Case 'PlannerLifecycleTests.testAnAppThatWillNotQuitIsAskedThreeTimesThenLeftAlone' passed (0.0 seconds)
+Test Case 'PlannerLifecycleTests.testAnOldReopenThatNeverHappenedBecomesAQuestion' started at 2026-11-30 07:45:53.768
+Test Case 'PlannerLifecycleTests.testAnOldReopenThatNeverHappenedBecomesAQuestion' passed (0.0 seconds)
+Test Case 'PlannerLifecycleTests.testAnOverdueReopenLapsesWithItsPromise' started at 2026-11-30 07:45:53.768
+Test Case 'PlannerLifecycleTests.testAnOverdueReopenLapsesWithItsPromise' passed (0.0 seconds)
+Test Case 'PlannerLifecycleTests.testAskingTwiceReportsBusy' started at 2026-11-30 07:45:53.769
+Test Case 'PlannerLifecycleTests.testAskingTwiceReportsBusy' passed (0.0 seconds)
+Test Case 'PlannerLifecycleTests.testOnlyAPlainZoneNameEverReachesAnEnvironment' started at 2026-11-30 07:45:53.769
+Test Case 'PlannerLifecycleTests.testOnlyAPlainZoneNameEverReachesAnEnvironment' passed (0.001 seconds)
+Test Case 'PlannerLifecycleTests.testStartingAnAppReportsWhatHappened' started at 2026-11-30 07:45:53.770
+Test Case 'PlannerLifecycleTests.testStartingAnAppReportsWhatHappened' passed (0.0 seconds)
+Test Case 'PlannerLifecycleTests.testStartingAnAppThatRunsInTheWrongZoneIsRefusedAndReported' started at 2026-11-30 07:45:53.770
+Test Case 'PlannerLifecycleTests.testStartingAnAppThatRunsInTheWrongZoneIsRefusedAndReported' passed (0.0 seconds)
+Test Case 'PlannerLifecycleTests.testTheProductOfAnOverdueLaunchIsNotTakenForAColdStart' started at 2026-11-30 07:45:53.770
+Test Case 'PlannerLifecycleTests.testTheProductOfAnOverdueLaunchIsNotTakenForAColdStart' passed (0.0 seconds)
+Test Case 'PlannerLifecycleTests.testThePromiseStaysOnDiskUntilTheLaunchHasCompleted' started at 2026-11-30 07:45:53.770
+Test Case 'PlannerLifecycleTests.testThePromiseStaysOnDiskUntilTheLaunchHasCompleted' passed (0.0 seconds)
+Test Case 'PlannerLifecycleTests.testWaitingCancellingAndExpiryAreReported' started at 2026-11-30 07:45:53.771
+Test Case 'PlannerLifecycleTests.testWaitingCancellingAndExpiryAreReported' passed (0.001 seconds)
+Test Case 'PlannerLifecycleTests.testWhileShuttingDownNothingNewIsStartedButRestartsInFlightFinish' started at 2026-11-30 07:45:53.772
+Test Case 'PlannerLifecycleTests.testWhileShuttingDownNothingNewIsStartedButRestartsInFlightFinish' passed (0.0 seconds)
+Test Suite 'PlannerLifecycleTests' passed at 2026-11-30 07:45:53.772
+	 Executed 21 tests, with 0 failures (0 unexpected) in 0.009 (0.009) seconds
+Test Suite 'PlannerRegressionTests' started at 2026-11-30 07:45:53.772
+Test Case 'PlannerRegressionTests.testAForeignInstanceIsNotQuitWhenTheMasterSwitchIsOff' started at 2026-11-30 07:45:53.772
+Test Case 'PlannerRegressionTests.testAForeignInstanceIsNotQuitWhenTheMasterSwitchIsOff' passed (0.0 seconds)
+Test Case 'PlannerRegressionTests.testAForeignInstanceIsNotQuitWhenVerificationFailed' started at 2026-11-30 07:45:53.772
+Test Case 'PlannerRegressionTests.testAForeignInstanceIsNotQuitWhenVerificationFailed' passed (0.0 seconds)
+Test Case 'PlannerRegressionTests.testALateLaunchCompletionIsStillAdopted' started at 2026-11-30 07:45:53.773
+Test Case 'PlannerRegressionTests.testALateLaunchCompletionIsStillAdopted' passed (0.0 seconds)
+Test Case 'PlannerRegressionTests.testALaunchThatNeverCompletesStopsBlockingTheApp' started at 2026-11-30 07:45:53.773
+Test Case 'PlannerRegressionTests.testALaunchThatNeverCompletesStopsBlockingTheApp' passed (0.0 seconds)
+Test Case 'PlannerRegressionTests.testALaunchWhoseCallbackComesBeforeTheProcessListKeepsItsLedgerEntry' started at 2026-11-30 07:45:53.773
+Test Case 'PlannerRegressionTests.testALaunchWhoseCallbackComesBeforeTheProcessListKeepsItsLedgerEntry' passed (0.0 seconds)
+Test Case 'PlannerRegressionTests.testALedgerEntryWhoseProcessNeverShowsUpIsDroppedAfterTheGrace' started at 2026-11-30 07:45:53.774
+Test Case 'PlannerRegressionTests.testALedgerEntryWhoseProcessNeverShowsUpIsDroppedAfterTheGrace' passed (0.0 seconds)
+Test Case 'PlannerRegressionTests.testARestartWhoseQuitWasRefusedIsNotProofForAutomaticRepair' started at 2026-11-30 07:45:53.774
+Test Case 'PlannerRegressionTests.testARestartWhoseQuitWasRefusedIsNotProofForAutomaticRepair' passed (0.0 seconds)
+Test Case 'PlannerRegressionTests.testASoleForeignInstanceCanBeRestartedByTheUser' started at 2026-11-30 07:45:53.774
+Test Case 'PlannerRegressionTests.testASoleForeignInstanceCanBeRestartedByTheUser' passed (0.0 seconds)
+Test Case 'PlannerRegressionTests.testAUserRestartDuringTheLogoutWindowIsCarriedOutAtOnce' started at 2026-11-30 07:45:53.775
+Test Case 'PlannerRegressionTests.testAUserRestartDuringTheLogoutWindowIsCarriedOutAtOnce' passed (0.0 seconds)
+Test Case 'PlannerRegressionTests.testAddressesAreDroppedWhenTheQuitTimesOut' started at 2026-11-30 07:45:53.775
+Test Case 'PlannerRegressionTests.testAddressesAreDroppedWhenTheQuitTimesOut' passed (0.0 seconds)
+Test Case 'PlannerRegressionTests.testAnAliasOfTheWantedZoneIsTheWantedZone' started at 2026-11-30 07:45:53.775
+Test Case 'PlannerRegressionTests.testAnAliasOfTheWantedZoneIsTheWantedZone' passed (0.0 seconds)
+Test Case 'PlannerRegressionTests.testAnOldPromiseEndsWhenTheAppIsRunningAgainAnyway' started at 2026-11-30 07:45:53.776
+Test Case 'PlannerRegressionTests.testAnOldPromiseEndsWhenTheAppIsRunningAgainAnyway' passed (0.0 seconds)
+Test Case 'PlannerRegressionTests.testAnOldPromiseEndsWhenTheUserStartsTheAppThroughTheTool' started at 2026-11-30 07:45:53.776
+Test Case 'PlannerRegressionTests.testAnOldPromiseEndsWhenTheUserStartsTheAppThroughTheTool' passed (0.0 seconds)
+Test Case 'PlannerRegressionTests.testAnOldPromiseExpires' started at 2026-11-30 07:45:53.776
+Test Case 'PlannerRegressionTests.testAnOldPromiseExpires' passed (0.0 seconds)
+Test Case 'PlannerRegressionTests.testAnOldPromiseIsKeptByTheRestartButton' started at 2026-11-30 07:45:53.777
+Test Case 'PlannerRegressionTests.testAnOldPromiseIsKeptByTheRestartButton' passed (0.0 seconds)
+Test Case 'PlannerRegressionTests.testAppsShownToFollowASystemZoneChangeNeedNoRestart' started at 2026-11-30 07:45:53.777
+Test Case 'PlannerRegressionTests.testAppsShownToFollowASystemZoneChangeNeedNoRestart' passed (0.0 seconds)
+Test Case 'PlannerRegressionTests.testCleanShutdownIsTakenBackAsSoonAsARestartBeginsAfterAPowerOff' started at 2026-11-30 07:45:53.777
+Test Case 'PlannerRegressionTests.testCleanShutdownIsTakenBackAsSoonAsARestartBeginsAfterAPowerOff' passed (0.0 seconds)
+Test Case 'PlannerRegressionTests.testCleanShutdownIsTakenBackWhenTheLogoutWasCancelled' started at 2026-11-30 07:45:53.777
+Test Case 'PlannerRegressionTests.testCleanShutdownIsTakenBackWhenTheLogoutWasCancelled' passed (0.0 seconds)
+Test Case 'PlannerRegressionTests.testEnteringScopeCGivesTheSameResultWhicheverNotificationComesFirst' started at 2026-11-30 07:45:53.778
+Test Case 'PlannerRegressionTests.testEnteringScopeCGivesTheSameResultWhicheverNotificationComesFirst' passed (0.001 seconds)
+Test Case 'PlannerRegressionTests.testInScopeAAChangeOfTheSystemZoneIsRecordedButMarksNothingStale' started at 2026-11-30 07:45:53.778
+Test Case 'PlannerRegressionTests.testInScopeAAChangeOfTheSystemZoneIsRecordedButMarksNothingStale' passed (0.0 seconds)
+Test Case 'PlannerRegressionTests.testKeepWarmResumesAfterACancelledLogout' started at 2026-11-30 07:45:53.779
+Test Case 'PlannerRegressionTests.testKeepWarmResumesAfterACancelledLogout' passed (0.001 seconds)
+Test Case 'PlannerRegressionTests.testNoAutomaticRepairWhileALogoutMayBeInProgress' started at 2026-11-30 07:45:53.779
+Test Case 'PlannerRegressionTests.testNoAutomaticRepairWhileALogoutMayBeInProgress' passed (0.0 seconds)
+Test Suite 'PlannerRegressionTests' passed at 2026-11-30 07:45:53.780
+	 Executed 22 tests, with 0 failures (0 unexpected) in 0.007 (0.007) seconds
+Test Suite 'PlannerZonesReviewTests' started at 2026-11-30 07:45:53.780
+Test Case 'PlannerZonesReviewTests.testAFailedVerificationCountsOnlyForTheInjectionItWasMeasuredWith' started at 2026-11-30 07:45:53.780
+Test Case 'PlannerZonesReviewTests.testAFailedVerificationCountsOnlyForTheInjectionItWasMeasuredWith' passed (0.001 seconds)
+Test Case 'PlannerZonesReviewTests.testALaterChangeOfTheSystemZoneInScopeCByKindOfProcess' started at 2026-11-30 07:45:53.780
+Test Case 'PlannerZonesReviewTests.testALaterChangeOfTheSystemZoneInScopeCByKindOfProcess' passed (0.002 seconds)
+Test Case 'PlannerZonesReviewTests.testALedgerEntryWithoutAZoneFallsBackToWhatTheCarrierGaveAtBirth' started at 2026-11-30 07:45:53.782
+Test Case 'PlannerZonesReviewTests.testALedgerEntryWithoutAZoneFallsBackToWhatTheCarrierGaveAtBirth' passed (0.0 seconds)
+Test Case 'PlannerZonesReviewTests.testAProcessBornBetweenTheTwoNotificationsIsJudgedByWhatTheSessionHeldAtItsBirth' started at 2026-11-30 07:45:53.782
+Test Case 'PlannerZonesReviewTests.testAProcessBornBetweenTheTwoNotificationsIsJudgedByWhatTheSessionHeldAtItsBirth' passed (0.001 seconds)
+Test Case 'PlannerZonesReviewTests.testAReadableEnvironmentOutranksTheLedger' started at 2026-11-30 07:45:53.783
+Test Case 'PlannerZonesReviewTests.testAReadableEnvironmentOutranksTheLedger' passed (0.0 seconds)
+Test Case 'PlannerZonesReviewTests.testARefusedQuitTakesAutomaticRepairAwayUntilACleanManualRestart' started at 2026-11-30 07:45:53.784
+Test Case 'PlannerZonesReviewTests.testARefusedQuitTakesAutomaticRepairAwayUntilACleanManualRestart' passed (0.001 seconds)
+Test Case 'PlannerZonesReviewTests.testAWarmInstanceThatIsKeptResetsTheCountOfQuickQuits' started at 2026-11-30 07:45:53.784
+Test Case 'PlannerZonesReviewTests.testAWarmInstanceThatIsKeptResetsTheCountOfQuickQuits' passed (0.001 seconds)
+Test Case 'PlannerZonesReviewTests.testAboveTheTestedSystemsAutomaticRepairWaitsForOneCleanManualRestartPerBuild' started at 2026-11-30 07:45:53.785
+Test Case 'PlannerZonesReviewTests.testAboveTheTestedSystemsAutomaticRepairWaitsForOneCleanManualRestartPerBuild' passed (0.001 seconds)
+Test Case 'PlannerZonesReviewTests.testAnAppTheToolQuitComesBackWithTheZoneWantedAtThatMoment' started at 2026-11-30 07:45:53.786
+Test Case 'PlannerZonesReviewTests.testAnAppTheToolQuitComesBackWithTheZoneWantedAtThatMoment' passed (0.001 seconds)
+Test Case 'PlannerZonesReviewTests.testAnAppWithoutARuleIsListedOnlyWhileItCarriesAZoneTheCarrierDoesNotGive' started at 2026-11-30 07:45:53.788
+Test Case 'PlannerZonesReviewTests.testAnAppWithoutARuleIsListedOnlyWhileItCarriesAZoneTheCarrierDoesNotGive' passed (0.001 seconds)
+Test Case 'PlannerZonesReviewTests.testAnExitCheckAnswerIsDroppedWhenTheAppIsRunningOrTheToolIsLeaving' started at 2026-11-30 07:45:53.788
+Test Case 'PlannerZonesReviewTests.testAnExitCheckAnswerIsDroppedWhenTheAppIsRunningOrTheToolIsLeaving' passed (0.0 seconds)
+Test Case 'PlannerZonesReviewTests.testCanonicalizeOnlyEverAnswersWithANameTheSystemOffersForTheSameZone' started at 2026-11-30 07:45:53.788
+Test Case 'PlannerZonesReviewTests.testCanonicalizeOnlyEverAnswersWithANameTheSystemOffersForTheSameZone' passed (0.006 seconds)
+Test Case 'PlannerZonesReviewTests.testEveryRuleInEveryScopeGetsItsZoneTheWayThePlanSays' started at 2026-11-30 07:45:53.794
+Test Case 'PlannerZonesReviewTests.testEveryRuleInEveryScopeGetsItsZoneTheWayThePlanSays' passed (0.002 seconds)
+Test Case 'PlannerZonesReviewTests.testEveryTransitionBetweenCarriersEndsTheSameWhicheverNotificationComesFirst' started at 2026-11-30 07:45:53.796
+Test Case 'PlannerZonesReviewTests.testEveryTransitionBetweenCarriersEndsTheSameWhicheverNotificationComesFirst' passed (0.038 seconds)
+Test Case 'PlannerZonesReviewTests.testEvidenceSaysHowTheZoneOfThisProcessIsKnown' started at 2026-11-30 07:45:53.835
+Test Case 'PlannerZonesReviewTests.testEvidenceSaysHowTheZoneOfThisProcessIsKnown' passed (0.001 seconds)
+Test Case 'PlannerZonesReviewTests.testKeepWarmHasALoopCounterOfItsOwn' started at 2026-11-30 07:45:53.835
+Test Case 'PlannerZonesReviewTests.testKeepWarmHasALoopCounterOfItsOwn' passed (0.001 seconds)
+Test Case 'PlannerZonesReviewTests.testKeepWarmStaysOffUnlessEveryConditionHolds' started at 2026-11-30 07:45:53.836
+Test Case 'PlannerZonesReviewTests.testKeepWarmStaysOffUnlessEveryConditionHolds' passed (0.001 seconds)
+Test Case 'PlannerZonesReviewTests.testKeepWarmWaitsThirtySecondsAndAsksForAFreshExitCheckEveryTime' started at 2026-11-30 07:45:53.837
+Test Case 'PlannerZonesReviewTests.testKeepWarmWaitsThirtySecondsAndAsksForAFreshExitCheckEveryTime' passed (0.001 seconds)
+Test Case 'PlannerZonesReviewTests.testNamesInOneListKeepTheSameClockOnThisSystem' started at 2026-11-30 07:45:53.838
+Test Case 'PlannerZonesReviewTests.testNamesInOneListKeepTheSameClockOnThisSystem' passed (0.002 seconds)
+Test Case 'PlannerZonesReviewTests.testNothingIsInjectedWhenTheCarrierGivesTheWantedZoneUnderAnotherName' started at 2026-11-30 07:45:53.839
+Test Case 'PlannerZonesReviewTests.testNothingIsInjectedWhenTheCarrierGivesTheWantedZoneUnderAnotherName' passed (0.0 seconds)
+Test Case 'PlannerZonesReviewTests.testNothingIsKeptWarmOnceTheToolWasAskedToQuit' started at 2026-11-30 07:45:53.840
+Test Case 'PlannerZonesReviewTests.testNothingIsKeptWarmOnceTheToolWasAskedToQuit' passed (0.0 seconds)
+Test Case 'PlannerZonesReviewTests.testRowCountsForEveryCombinationOfInstanceKinds' started at 2026-11-30 07:45:53.840
+Test Case 'PlannerZonesReviewTests.testRowCountsForEveryCombinationOfInstanceKinds' passed (0.005 seconds)
+Test Case 'PlannerZonesReviewTests.testTZFILETakesTheInjectedLevelAway' started at 2026-11-30 07:45:53.845
+Test Case 'PlannerZonesReviewTests.testTZFILETakesTheInjectedLevelAway' passed (0.0 seconds)
+Test Case 'PlannerZonesReviewTests.testTheDriverRecordsAChangeOfTheSystemZoneBeforeAnythingIsJudgedAgainstIt' started at 2026-11-30 07:45:53.845
+Test Case 'PlannerZonesReviewTests.testTheDriverRecordsAChangeOfTheSystemZoneBeforeAnythingIsJudgedAgainstIt' passed (0.0 seconds)
+Test Case 'PlannerZonesReviewTests.testTheSelfCheckComparesZonesByAliasList' started at 2026-11-30 07:45:53.846
+Test Case 'PlannerZonesReviewTests.testTheSelfCheckComparesZonesByAliasList' passed (0.0 seconds)
+Test Case 'PlannerZonesReviewTests.testTheZoneAtBirthIsTheOneTheFirstLaterChangeReplaced' started at 2026-11-30 07:45:53.846
+Test Case 'PlannerZonesReviewTests.testTheZoneAtBirthIsTheOneTheFirstLaterChangeReplaced' passed (0.0 seconds)
+Test Case 'PlannerZonesReviewTests.testTwoQuickQuitsPauseKeepWarmUntilTheUserStartsTheAppThroughTheTool' started at 2026-11-30 07:45:53.846
+Test Case 'PlannerZonesReviewTests.testTwoQuickQuitsPauseKeepWarmUntilTheUserStartsTheAppThroughTheTool' passed (0.001 seconds)
+Test Case 'PlannerZonesReviewTests.testVerifiedIsClaimedOnlyForTheSameAppVersionSystemBuildAndInjection' started at 2026-11-30 07:45:53.847
+Test Case 'PlannerZonesReviewTests.testVerifiedIsClaimedOnlyForTheSameAppVersionSystemBuildAndInjection' passed (0.0 seconds)
+Test Case 'PlannerZonesReviewTests.testWhatCanonicalizeAnswersForEachWayASystemCanOfferAZone' started at 2026-11-30 07:45:53.848
+Test Case 'PlannerZonesReviewTests.testWhatCanonicalizeAnswersForEachWayASystemCanOfferAZone' passed (0.0 seconds)
+Test Case 'PlannerZonesReviewTests.testWhichAppsCountAsFollowingAChangeOfTheSystemZoneLive' started at 2026-11-30 07:45:53.848
+Test Case 'PlannerZonesReviewTests.testWhichAppsCountAsFollowingAChangeOfTheSystemZoneLive' passed (0.0 seconds)
+Test Case 'PlannerZonesReviewTests.testWithAnUnreadableEnvironmentAProcessIsTakenToHaveWhatTheSessionHeldWhenItWasBorn' started at 2026-11-30 07:45:53.848
+Test Case 'PlannerZonesReviewTests.testWithAnUnreadableEnvironmentAProcessIsTakenToHaveWhatTheSessionHeldWhenItWasBorn' passed (0.0 seconds)
+Test Case 'PlannerZonesReviewTests.testWithNothingToInjectThereIsNothingToVerify' started at 2026-11-30 07:45:53.849
+Test Case 'PlannerZonesReviewTests.testWithNothingToInjectThereIsNothingToVerify' passed (0.0 seconds)
+Test Case 'PlannerZonesReviewTests.testZ10_theRowDoesNotDependOnTheOrderInWhichProcessesAreListed' started at 2026-11-30 07:45:53.849
+Test Case 'PlannerZonesReviewTests.testZ10_theRowDoesNotDependOnTheOrderInWhichProcessesAreListed' passed (0.0 seconds)
+Test Case 'PlannerZonesReviewTests.testZ11_aRowDoesNotOfferARestartTheEngineRefuses' started at 2026-11-30 07:45:53.849
+Test Case 'PlannerZonesReviewTests.testZ11_aRowDoesNotOfferARestartTheEngineRefuses' passed (0.001 seconds)
+Test Case 'PlannerZonesReviewTests.testZ12_aRestartByTheToolIsNotCountedAsTheUserSendingTheWarmInstanceAway' started at 2026-11-30 07:45:53.850
+Test Case 'PlannerZonesReviewTests.testZ12_aRestartByTheToolIsNotCountedAsTheUserSendingTheWarmInstanceAway' passed (0.0 seconds)
+Test Case 'PlannerZonesReviewTests.testZ13_anAddressThatLandedOnAnInstanceInTheWrongZoneIsNotReportedAsDelivered' started at 2026-11-30 07:45:53.850
+Test Case 'PlannerZonesReviewTests.testZ13_anAddressThatLandedOnAnInstanceInTheWrongZoneIsNotReportedAsDelivered' passed (0.0 seconds)
+Test Case 'PlannerZonesReviewTests.testZ14_utcAndGmtAreOneZone' started at 2026-11-30 07:45:53.851
+Test Case 'PlannerZonesReviewTests.testZ14_utcAndGmtAreOneZone' passed (0.0 seconds)
+Test Case 'PlannerZonesReviewTests.testZ15_aForeignInstanceIsNotTakenForTheProductOfAReopenAfterACrash' started at 2026-11-30 07:45:53.851
+Test Case 'PlannerZonesReviewTests.testZ15_aForeignInstanceIsNotTakenForTheProductOfAReopenAfterACrash' passed (0.0 seconds)
+Test Case 'PlannerZonesReviewTests.testZ16_anAppTheToolOwesAReopenHasARowEvenWithoutARule' started at 2026-11-30 07:45:53.851
+Test Case 'PlannerZonesReviewTests.testZ16_anAppTheToolOwesAReopenHasARowEvenWithoutARule' passed (0.0 seconds)
+Test Case 'PlannerZonesReviewTests.testZ1_anAppKeptRealIsNotQuitAtLoginForAVariableItNeverHad' started at 2026-11-30 07:45:53.852
+Test Case 'PlannerZonesReviewTests.testZ1_anAppKeptRealIsNotQuitAtLoginForAVariableItNeverHad' passed (0.0 seconds)
+Test Case 'PlannerZonesReviewTests.testZ1_anAppRestoredAtLoginIsNeverShownAsVerified' started at 2026-11-30 07:45:53.852
+Test Case 'PlannerZonesReviewTests.testZ1_anAppRestoredAtLoginIsNeverShownAsVerified' passed (0.0 seconds)
+Test Case 'PlannerZonesReviewTests.testZ1_theSessionVariableOfAnEarlierLoginIsNotTakenForThisLogin' started at 2026-11-30 07:45:53.852
+Test Case 'PlannerZonesReviewTests.testZ1_theSessionVariableOfAnEarlierLoginIsNotTakenForThisLogin' passed (0.0 seconds)
+Test Case 'PlannerZonesReviewTests.testZ2_anAppIsNotQuitForAZoneThatCannotBePassedToIt' started at 2026-11-30 07:45:53.852
+Test Case 'PlannerZonesReviewTests.testZ2_anAppIsNotQuitForAZoneThatCannotBePassedToIt' passed (0.001 seconds)
+Test Case 'PlannerZonesReviewTests.testZ2_nothingIsKeptWarmInTheWrongZone' started at 2026-11-30 07:45:53.853
+Test Case 'PlannerZonesReviewTests.testZ2_nothingIsKeptWarmInTheWrongZone' passed (0.0 seconds)
+Test Case 'PlannerZonesReviewTests.testZ3_anAppKeptRealIsNotCalledActiveAfterScopeCIsEntered' started at 2026-11-30 07:45:53.853
+Test Case 'PlannerZonesReviewTests.testZ3_anAppKeptRealIsNotCalledActiveAfterScopeCIsEntered' passed (0.0 seconds)
+Test Case 'PlannerZonesReviewTests.testZ3_anAppKeptRealIsNotVerifiedByAMeasurementOfTheSystemZone' started at 2026-11-30 07:45:53.854
+Test Case 'PlannerZonesReviewTests.testZ3_anAppKeptRealIsNotVerifiedByAMeasurementOfTheSystemZone' passed (0.0 seconds)
+Test Case 'PlannerZonesReviewTests.testZ4_anOverdueReopenNoLongerBlocksTheApp' started at 2026-11-30 07:45:53.854
+Test Case 'PlannerZonesReviewTests.testZ4_anOverdueReopenNoLongerBlocksTheApp' passed (0.0 seconds)
+Test Case 'PlannerZonesReviewTests.testZ5_aChangeOfTheSystemZoneWhileTheToolWasNotRunningIsNoticedAtTheNextStart' started at 2026-11-30 07:45:53.855
+Test Case 'PlannerZonesReviewTests.testZ5_aChangeOfTheSystemZoneWhileTheToolWasNotRunningIsNoticedAtTheNextStart' passed (0.0 seconds)
+Test Case 'PlannerZonesReviewTests.testZ6_withoutAHomeZoneAnAppKeptRealIsNotReportedActiveInScopeC' started at 2026-11-30 07:45:53.855
+Test Case 'PlannerZonesReviewTests.testZ6_withoutAHomeZoneAnAppKeptRealIsNotReportedActiveInScopeC' passed (0.0 seconds)
+Test Case 'PlannerZonesReviewTests.testZ7_aStartWhileTheSessionVariableExistsIsPinnedWhateverTheConfiguredScope' started at 2026-11-30 07:45:53.855
+Test Case 'PlannerZonesReviewTests.testZ7_aStartWhileTheSessionVariableExistsIsPinnedWhateverTheConfiguredScope' passed (0.0 seconds)
+Test Case 'PlannerZonesReviewTests.testZ8_aProcessWithTZFILEIsNeverReportedAsVerifiedOrAsNeedingNothing' started at 2026-11-30 07:45:53.855
+Test Case 'PlannerZonesReviewTests.testZ8_aProcessWithTZFILEIsNeverReportedAsVerifiedOrAsNeedingNothing' passed (0.0 seconds)
+Test Case 'PlannerZonesReviewTests.testZ9_aGuessAboutAnUnreadableEnvironmentIsNotShownAsAFact' started at 2026-11-30 07:45:53.855
+Test Case 'PlannerZonesReviewTests.testZ9_aGuessAboutAnUnreadableEnvironmentIsNotShownAsAFact' passed (0.0 seconds)
+Test Suite 'PlannerZonesReviewTests' passed at 2026-11-30 07:45:53.856
+	 Executed 52 tests, with 0 failures (0 unexpected) in 0.075 (0.075) seconds
+Test Suite 'ProcArgsTests' started at 2026-11-30 07:45:53.856
+Test Case 'ProcArgsTests.testEmptyValueIsKeptAsEmpty' started at 2026-11-30 07:45:53.856
+Test Case 'ProcArgsTests.testEmptyValueIsKeptAsEmpty' passed (0.0 seconds)
+Test Case 'ProcArgsTests.testEnvironmentEndsAtTheFirstEmptyString' started at 2026-11-30 07:45:53.856
+Test Case 'ProcArgsTests.testEnvironmentEndsAtTheFirstEmptyString' passed (0.0 seconds)
+Test Case 'ProcArgsTests.testExtraArgumentsAndEmptyStringArgument' started at 2026-11-30 07:45:53.856
+Test Case 'ProcArgsTests.testExtraArgumentsAndEmptyStringArgument' passed (0.0 seconds)
+Test Case 'ProcArgsTests.testFirstDuplicateWinsLikeGetenv' started at 2026-11-30 07:45:53.856
+Test Case 'ProcArgsTests.testFirstDuplicateWinsLikeGetenv' passed (0.0 seconds)
+Test Case 'ProcArgsTests.testInvalidUTF8IsDecodedLossily' started at 2026-11-30 07:45:53.856
+Test Case 'ProcArgsTests.testInvalidUTF8IsDecodedLossily' passed (0.0 seconds)
+Test Case 'ProcArgsTests.testLastStringWithoutTerminatorIsStillRead' started at 2026-11-30 07:45:53.856
+Test Case 'ProcArgsTests.testLastStringWithoutTerminatorIsStillRead' passed (0.0 seconds)
+Test Case 'ProcArgsTests.testMalformedBuffersAreRejectedWithoutCrashing' started at 2026-11-30 07:45:53.856
+Test Case 'ProcArgsTests.testMalformedBuffersAreRejectedWithoutCrashing' passed (0.0 seconds)
+Test Case 'ProcArgsTests.testNamesThatOnlyStartWithTZAreNotTZ' started at 2026-11-30 07:45:53.856
+Test Case 'ProcArgsTests.testNamesThatOnlyStartWithTZAreNotTZ' passed (0.0 seconds)
+Test Case 'ProcArgsTests.testNothingAfterArgvMeansUnreadableNotNoTZ' started at 2026-11-30 07:45:53.857
+Test Case 'ProcArgsTests.testNothingAfterArgvMeansUnreadableNotNoTZ' passed (0.0 seconds)
+Test Case 'ProcArgsTests.testOnlyZeroPaddingAfterArgvIsStillUnreadable' started at 2026-11-30 07:45:53.857
+Test Case 'ProcArgsTests.testOnlyZeroPaddingAfterArgvIsStillUnreadable' passed (0.0 seconds)
+Test Case 'ProcArgsTests.testOrdinaryProcessWithTZ' started at 2026-11-30 07:45:53.857
+Test Case 'ProcArgsTests.testOrdinaryProcessWithTZ' passed (0.0 seconds)
+Test Case 'ProcArgsTests.testPaddingOfAnyLengthAfterThePath' started at 2026-11-30 07:45:53.857
+Test Case 'ProcArgsTests.testPaddingOfAnyLengthAfterThePath' passed (0.0 seconds)
+Test Case 'ProcArgsTests.testReadableEnvironmentWithoutTZ' started at 2026-11-30 07:45:53.857
+Test Case 'ProcArgsTests.testReadableEnvironmentWithoutTZ' passed (0.0 seconds)
+Test Case 'ProcArgsTests.testTZFILEIsReported' started at 2026-11-30 07:45:53.857
+Test Case 'ProcArgsTests.testTZFILEIsReported' passed (0.0 seconds)
+Test Case 'ProcArgsTests.testVeryLongValues' started at 2026-11-30 07:45:53.857
+Test Case 'ProcArgsTests.testVeryLongValues' passed (0.004 seconds)
+Test Suite 'ProcArgsTests' passed at 2026-11-30 07:45:53.861
+	 Executed 15 tests, with 0 failures (0 unexpected) in 0.005 (0.005) seconds
+Test Suite 'ProtocolTests' started at 2026-11-30 07:45:53.861
+Test Case 'ProtocolTests.testBundleIdentifierRules' started at 2026-11-30 07:45:53.861
+Test Case 'ProtocolTests.testBundleIdentifierRules' passed (0.0 seconds)
+Test Case 'ProtocolTests.testEveryCommandRoundTrips' started at 2026-11-30 07:45:53.861
+Test Case 'ProtocolTests.testEveryCommandRoundTrips' passed (0.002 seconds)
+Test Case 'ProtocolTests.testFieldTypesAreStrict' started at 2026-11-30 07:45:53.863
+Test Case 'ProtocolTests.testFieldTypesAreStrict' passed (0.0 seconds)
+Test Case 'ProtocolTests.testIdsMustBeUUIDs' started at 2026-11-30 07:45:53.864
+Test Case 'ProtocolTests.testIdsMustBeUUIDs' passed (0.0 seconds)
+Test Case 'ProtocolTests.testLimitsOnUrlsAndArguments' started at 2026-11-30 07:45:53.864
+Test Case 'ProtocolTests.testLimitsOnUrlsAndArguments' passed (0.0 seconds)
+Test Case 'ProtocolTests.testOnlyWebAddressesAreAllowed' started at 2026-11-30 07:45:53.864
+Test Case 'ProtocolTests.testOnlyWebAddressesAreAllowed' passed (0.0 seconds)
+Test Case 'ProtocolTests.testOversizedRequestsAreDroppedUnread' started at 2026-11-30 07:45:53.864
+Test Case 'ProtocolTests.testOversizedRequestsAreDroppedUnread' passed (0.001 seconds)
+Test Case 'ProtocolTests.testRequestFileNames' started at 2026-11-30 07:45:53.865
+Test Case 'ProtocolTests.testRequestFileNames' passed (0.0 seconds)
+Test Case 'ProtocolTests.testResponseIsCodable' started at 2026-11-30 07:45:53.865
+Test Case 'ProtocolTests.testResponseIsCodable' passed (0.0 seconds)
+Test Case 'ProtocolTests.testStaleAndFutureRequestsAreDropped' started at 2026-11-30 07:45:53.866
+Test Case 'ProtocolTests.testStaleAndFutureRequestsAreDropped' passed (0.0 seconds)
+Test Case 'ProtocolTests.testUnknownCommandsAndStrayFieldsAreRejected' started at 2026-11-30 07:45:53.866
+Test Case 'ProtocolTests.testUnknownCommandsAndStrayFieldsAreRejected' passed (0.0 seconds)
+Test Suite 'ProtocolTests' passed at 2026-11-30 07:45:53.866
+	 Executed 11 tests, with 0 failures (0 unexpected) in 0.005 (0.005) seconds
+Test Suite 'SHA256Tests' started at 2026-11-30 07:45:53.866
+Test Case 'SHA256Tests.testDigestIsThirtyTwoBytesAndTheHexFormSpellsThem' started at 2026-11-30 07:45:53.866
+Test Case 'SHA256Tests.testDigestIsThirtyTwoBytesAndTheHexFormSpellsThem' passed (0.0 seconds)
+Test Case 'SHA256Tests.testEmptyMessage' started at 2026-11-30 07:45:53.866
+Test Case 'SHA256Tests.testEmptyMessage' passed (0.0 seconds)
+Test Case 'SHA256Tests.testLengthsAroundTheBlockBoundaries' started at 2026-11-30 07:45:53.866
+Test Case 'SHA256Tests.testLengthsAroundTheBlockBoundaries' passed (0.001 seconds)
+Test Case 'SHA256Tests.testOneBlockMessage' started at 2026-11-30 07:45:53.867
+Test Case 'SHA256Tests.testOneBlockMessage' passed (0.0 seconds)
+Test Case 'SHA256Tests.testOneChangedBitChangesTheDigest' started at 2026-11-30 07:45:53.867
+Test Case 'SHA256Tests.testOneChangedBitChangesTheDigest' passed (0.0 seconds)
+Test Case 'SHA256Tests.testOneMillionTimesTheLetterA' started at 2026-11-30 07:45:53.867
+Test Case 'SHA256Tests.testOneMillionTimesTheLetterA' passed (0.155 seconds)
+Test Case 'SHA256Tests.testThe448BitMessage' started at 2026-11-30 07:45:54.022
+Test Case 'SHA256Tests.testThe448BitMessage' passed (0.0 seconds)
+Test Case 'SHA256Tests.testThe896BitMessage' started at 2026-11-30 07:45:54.023
+Test Case 'SHA256Tests.testThe896BitMessage' passed (0.0 seconds)
+Test Suite 'SHA256Tests' passed at 2026-11-30 07:45:54.023
+	 Executed 8 tests, with 0 failures (0 unexpected) in 0.156 (0.156) seconds
+Test Suite 'ServiceCancelTests' started at 2026-11-30 07:45:54.023
+Test Case 'ServiceCancelTests.testACancelFromTheMenuDoesNotAnswerACommandThatWaitsForTheRestart' started at 2026-11-30 07:45:54.023
+Test Case 'ServiceCancelTests.testACancelFromTheMenuDoesNotAnswerACommandThatWaitsForTheRestart' passed (0.003 seconds)
+Test Case 'ServiceCancelTests.testAClickOnAStaleCancelAfterThePromiseIsGone' started at 2026-11-30 07:45:54.026
+Test Case 'ServiceCancelTests.testAClickOnAStaleCancelAfterThePromiseIsGone' passed (0.003 seconds)
+Test Case 'ServiceCancelTests.testAClickOnAStaleCancelWhileTheAppIsBeingReopened' started at 2026-11-30 07:45:54.029
+Test Case 'ServiceCancelTests.testAClickOnAStaleCancelWhileTheAppIsBeingReopened' passed (0.003 seconds)
+Test Case 'ServiceCancelTests.testAfterTheQuestionLapsedTheAnswersTheDesignNamesAreStillAnswered' started at 2026-11-30 07:45:54.032
+Test Case 'ServiceCancelTests.testAfterTheQuestionLapsedTheAnswersTheDesignNamesAreStillAnswered' passed (0.001 seconds)
+Test Case 'ServiceCancelTests.testTheCommandLinesAnswerToCancelMatchesWhatTheEngineDoesInEveryStage' started at 2026-11-30 07:45:54.033
+Test Case 'ServiceCancelTests.testTheCommandLinesAnswerToCancelMatchesWhatTheEngineDoesInEveryStage' passed (0.016 seconds)
+Test Suite 'ServiceCancelTests' passed at 2026-11-30 07:45:54.049
+	 Executed 5 tests, with 0 failures (0 unexpected) in 0.026 (0.026) seconds
+Test Suite 'ServiceChaosTests' started at 2026-11-30 07:45:54.049
+Test Case 'ServiceChaosTests.testLongerStories' started at 2026-11-30 07:45:54.049
+REVIEW-CHAOS: 400 stories of 40 steps, 0 broken; caveats: ["taken in a look, unanswered when the process ended": 25, "being handled when the process ended": 10]
+REVIEW-CHAOS saw: [(key: "answered later", value: 8), (key: "asked to be ended", value: 221), (key: "directory made anew", value: 86), (key: "directory removed", value: 116), (key: "finished inside the question", value: 78), (key: "nested three deep", value: 51), (key: "quit asked before the end", value: 257), (key: "reply given", value: 8), (key: "session variable written", value: 179), (key: "tool died", value: 98)]
+REVIEW-CHAOS first caveat: debugShowMenu(holdSeconds: 1.0) was taken from the inbox and not answered when the process ended [inside a look]
+seed 10002
+  6.0 s pass
+  click: relaunchAll
+  THE TOOL DIES AND STARTS AGAIN
+  manifest.json cannot be written
+  THE TOOL DIES AND STARTS AGAIN
+  command, into the inbox: doctor(session: true, browsers: false)
+  a look at the inbox
+  the self-check puts America/New_York into the session: failed
+  a look at the inbox
+  command, into the inbox: restore
+  command, into the inbox: relaunch(app: "com.google.Chrome")
+  a look at the inbox
+  command, into the inbox: removeRule(app: "com.microsoft.Word")
+  a look at the inbox
+  3.0 s pass
+  command, into the inbox: setRule(app: "com.google.Chrome", mode: "follow", enforce: "ask")
+  command, into the inbox: status(json: false)
+  a look at the inbox
+  command, into the inbox: cancel(app: "com.google.Chrome")
+  a look at the inbox
+  21.0 s pass
+  click: relaunchAll
+  command, into the inbox: debugShowMenu(holdSeconds: 1.0)
+  a look at the inbox
+  held launches complete
+  command, into the inbox: debugShowMenu(holdSeconds: 1.0)
+  command, into the inbox: open(app: "com.microsoft.Word", urls: [], restart: true)
+  command, into the inbox: open(app: "com.microsoft.Word", urls: [], restart: false)
+  a look at the inbox
+  click: relaunch("com.google.Chrome")
+  command, into the inbox: debugShowMenu(holdSeconds: 1.0)
+  command, into the inbox: relaunchAll
+  command, into the inbox: debugShowMenu(holdSeconds: 1.0)
+  a look at the inbox
+    (the run loop runs inside menu)
+      the system asks whether the process may end
+      the answer is now
+      THE PROCESS ENDS: the question was answered "now"
+Test Case 'ServiceChaosTests.testLongerStories' passed (3.708 seconds)
+Test Case 'ServiceChaosTests.testN1_theQuestionIsNotAnsweredNowWhileTheQuitIsStillTakingThingsBack' started at 2026-11-30 07:45:57.757
+Test Case 'ServiceChaosTests.testN1_theQuestionIsNotAnsweredNowWhileTheQuitIsStillTakingThingsBack' passed (0.003 seconds)
+Test Case 'ServiceChaosTests.testRandomStoriesKeepTheRulesOfQuittingJournallingAndTheLostDirectory' started at 2026-11-30 07:45:57.760
+REVIEW-CHAOS: 1200 stories of 14 steps, 0 broken; caveats: ["being handled when the process ended": 4, "taken in a look, unanswered when the process ended": 30]
+REVIEW-CHAOS saw: [(key: "answered later", value: 3), (key: "asked to be ended", value: 925), (key: "directory made anew", value: 139), (key: "directory removed", value: 211), (key: "finished inside the question", value: 142), (key: "nested three deep", value: 62), (key: "quit asked before the end", value: 388), (key: "reply given", value: 3), (key: "session variable written", value: 463), (key: "tool died", value: 207)]
+REVIEW-CHAOS first caveat: debugShowMenu(holdSeconds: 1.0) was taken from the inbox and not answered when the process ended [inside a look]
+seed 7
+  70.0 s pass
+  com.microsoft.Word refuses to quit: true
+  click: relaunch("com.google.Chrome")
+  command, into the inbox: debugShowMenu(holdSeconds: 1.0)
+  command, into the inbox: status(json: false)
+  a look at the inbox
+    (the run loop runs inside menu)
+      the system asks whether the process may end
+      the answer is now
+      THE PROCESS ENDS: the question was answered "now"
+Test Case 'ServiceChaosTests.testRandomStoriesKeepTheRulesOfQuittingJournallingAndTheLostDirectory' passed (7.533 seconds)
+Test Suite 'ServiceChaosTests' passed at 2026-11-30 07:46:05.292
+	 Executed 3 tests, with 0 failures (0 unexpected) in 11.243 (11.243) seconds
+Test Suite 'ServiceHardeningTests' started at 2026-11-30 07:46:05.292
+Test Case 'ServiceHardeningTests.testACleanedConfigurationIsSaidOnceAndOneCopyIsKept' started at 2026-11-30 07:46:05.292
+Test Case 'ServiceHardeningTests.testACleanedConfigurationIsSaidOnceAndOneCopyIsKept' passed (0.002 seconds)
+Test Case 'ServiceHardeningTests.testAFirstQuitThatWasNotSentEndsTheRestartWithoutBlame' started at 2026-11-30 07:46:05.294
+Test Case 'ServiceHardeningTests.testAFirstQuitThatWasNotSentEndsTheRestartWithoutBlame' passed (0.001 seconds)
+Test Case 'ServiceHardeningTests.testAHalfSetSessionProbeIsTakenBack' started at 2026-11-30 07:46:05.295
+Test Case 'ServiceHardeningTests.testAHalfSetSessionProbeIsTakenBack' passed (0.002 seconds)
+Test Case 'ServiceHardeningTests.testALaunchWhileTheSessionHoldsTheProbesZoneCarriesTheZoneItself' started at 2026-11-30 07:46:05.297
+Test Case 'ServiceHardeningTests.testALaunchWhileTheSessionHoldsTheProbesZoneCarriesTheZoneItself' passed (0.003 seconds)
+Test Case 'ServiceHardeningTests.testALogoutAnnouncedWhileAQuitWaitsForARestartEndsTheWaitAtOnce' started at 2026-11-30 07:46:05.301
+Test Case 'ServiceHardeningTests.testALogoutAnnouncedWhileAQuitWaitsForARestartEndsTheWaitAtOnce' passed (0.002 seconds)
+Test Case 'ServiceHardeningTests.testALogoutWhileAQuitWaitsAnswersNowWithoutAskingToBeEndedInTheMiddle' started at 2026-11-30 07:46:05.303
+Test Case 'ServiceHardeningTests.testALogoutWhileAQuitWaitsAnswersNowWithoutAskingToBeEndedInTheMiddle' passed (0.002 seconds)
+Test Case 'ServiceHardeningTests.testAPromiseOnDiskIsKeptForTheAppWhereTheSystemHasIt' started at 2026-11-30 07:46:05.305
+Test Case 'ServiceHardeningTests.testAPromiseOnDiskIsKeptForTheAppWhereTheSystemHasIt' passed (0.002 seconds)
+Test Case 'ServiceHardeningTests.testAQuitDuringTheProbeTakesTheVariablesBack' started at 2026-11-30 07:46:05.306
+Test Case 'ServiceHardeningTests.testAQuitDuringTheProbeTakesTheVariablesBack' passed (0.003 seconds)
+Test Case 'ServiceHardeningTests.testARepeatedQuitThatWasNotSentKeepsThePromise' started at 2026-11-30 07:46:05.309
+Test Case 'ServiceHardeningTests.testARepeatedQuitThatWasNotSentKeepsThePromise' passed (0.001 seconds)
+Test Case 'ServiceHardeningTests.testARestartWhosePromiseCannotBeSavedIsNotStartedAndSaysWhy' started at 2026-11-30 07:46:05.310
+Test Case 'ServiceHardeningTests.testARestartWhosePromiseCannotBeSavedIsNotStartedAndSaysWhy' passed (0.004 seconds)
+Test Case 'ServiceHardeningTests.testARestoreDuringTheProbeTakesTheVariablesBack' started at 2026-11-30 07:46:05.313
+Test Case 'ServiceHardeningTests.testARestoreDuringTheProbeTakesTheVariablesBack' passed (0.002 seconds)
+Test Case 'ServiceHardeningTests.testASecondWayOfQuittingChangesNothingOnDiskAndTellsTheHostNothingMore' started at 2026-11-30 07:46:05.316
+Test Case 'ServiceHardeningTests.testASecondWayOfQuittingChangesNothingOnDiskAndTellsTheHostNothingMore' passed (0.003 seconds)
+Test Case 'ServiceHardeningTests.testAStoreKnowsWhenItsLockFileIsGone' started at 2026-11-30 07:46:05.319
+Test Case 'ServiceHardeningTests.testAStoreKnowsWhenItsLockFileIsGone' passed (0.002 seconds)
+Test Case 'ServiceHardeningTests.testAVariableSomebodyChangedDuringTheProbeIsLeftAndReported' started at 2026-11-30 07:46:05.320
+Test Case 'ServiceHardeningTests.testAVariableSomebodyChangedDuringTheProbeIsLeftAndReported' passed (0.002 seconds)
+Test Case 'ServiceHardeningTests.testAnInstanceDoesNotLeaveWhileAClickInTheMenuIsBeingCarriedOut' started at 2026-11-30 07:46:05.323
+Test Case 'ServiceHardeningTests.testAnInstanceDoesNotLeaveWhileAClickInTheMenuIsBeingCarriedOut' passed (0.002 seconds)
+Test Case 'ServiceHardeningTests.testAnInstanceThatLeavesFinishesTheRestartThatIsUnderWay' started at 2026-11-30 07:46:05.324
+Test Case 'ServiceHardeningTests.testAnInstanceThatLeavesFinishesTheRestartThatIsUnderWay' passed (0.003 seconds)
+Test Case 'ServiceHardeningTests.testAnInstanceThatLeavesKeepsTheLoginItemForASuccessorThatAsksForIt' started at 2026-11-30 07:46:05.327
+Test Case 'ServiceHardeningTests.testAnInstanceThatLeavesKeepsTheLoginItemForASuccessorThatAsksForIt' passed (0.004 seconds)
+Test Case 'ServiceHardeningTests.testAnInstanceThatLeavesWithASuccessorWritesNothingIntoItsDirectory' started at 2026-11-30 07:46:05.331
+Test Case 'ServiceHardeningTests.testAnInstanceThatLeavesWithASuccessorWritesNothingIntoItsDirectory' passed (0.004 seconds)
+Test Case 'ServiceHardeningTests.testAnInstanceWhoseStateDirectoryWasRemovedLeaves' started at 2026-11-30 07:46:05.335
+Test Case 'ServiceHardeningTests.testAnInstanceWhoseStateDirectoryWasRemovedLeaves' passed (0.003 seconds)
+Test Case 'ServiceHardeningTests.testAskedByTheSystemInTheMiddleOfALookAtTheInboxTheAnswerIsNow' started at 2026-11-30 07:46:05.338
+Test Case 'ServiceHardeningTests.testAskedByTheSystemInTheMiddleOfALookAtTheInboxTheAnswerIsNow' passed (0.002 seconds)
+Test Case 'ServiceHardeningTests.testAskedByTheSystemWithARestartUnderWayTheAnswerIsLaterAndTheReplyFollows' started at 2026-11-30 07:46:05.339
+Test Case 'ServiceHardeningTests.testAskedByTheSystemWithARestartUnderWayTheAnswerIsLaterAndTheReplyFollows' passed (0.003 seconds)
+Test Case 'ServiceHardeningTests.testAskedByTheSystemWithNothingUnderWayTheAnswerIsNowAndNoReplyIsGiven' started at 2026-11-30 07:46:05.342
+Test Case 'ServiceHardeningTests.testAskedByTheSystemWithNothingUnderWayTheAnswerIsNowAndNoReplyIsGiven' passed (0.001 seconds)
+Test Case 'ServiceHardeningTests.testEverythingIsOnDiskBeforeTheAnswerThatEndsTheProcess' started at 2026-11-30 07:46:05.343
+Test Case 'ServiceHardeningTests.testEverythingIsOnDiskBeforeTheAnswerThatEndsTheProcess' passed (0.002 seconds)
+Test Case 'ServiceHardeningTests.testRestoreIsNotCleanInTheMomentsAfterTheStateDirectoryWasRemoved' started at 2026-11-30 07:46:05.346
+Test Case 'ServiceHardeningTests.testRestoreIsNotCleanInTheMomentsAfterTheStateDirectoryWasRemoved' passed (0.002 seconds)
+Test Case 'ServiceHardeningTests.testTheHostIsToldToEndOnceHoweverOftenAQuitIsAskedFor' started at 2026-11-30 07:46:05.348
+Test Case 'ServiceHardeningTests.testTheHostIsToldToEndOnceHoweverOftenAQuitIsAskedFor' passed (0.001 seconds)
+Test Case 'ServiceHardeningTests.testTheProbeDoesNotTouchTheLoginItem' started at 2026-11-30 07:46:05.349
+Test Case 'ServiceHardeningTests.testTheProbeDoesNotTouchTheLoginItem' passed (0.003 seconds)
+Test Case 'ServiceHardeningTests.testTheSessionProbeIsJournalledAndTakenBack' started at 2026-11-30 07:46:05.352
+Test Case 'ServiceHardeningTests.testTheSessionProbeIsJournalledAndTakenBack' passed (0.002 seconds)
+Test Case 'ServiceHardeningTests.testTheSessionProbeIsNotStartedByAToolThatIsQuitting' started at 2026-11-30 07:46:05.354
+Test Case 'ServiceHardeningTests.testTheSessionProbeIsNotStartedByAToolThatIsQuitting' passed (0.001 seconds)
+Test Case 'ServiceHardeningTests.testTheSessionProbeLeavesAVariableOfSomebodyElseAlone' started at 2026-11-30 07:46:05.355
+Test Case 'ServiceHardeningTests.testTheSessionProbeLeavesAVariableOfSomebodyElseAlone' passed (0.001 seconds)
+Test Case 'ServiceHardeningTests.testTheSessionProbeSetsNothingWhenItCannotBeJournalled' started at 2026-11-30 07:46:05.357
+Test Case 'ServiceHardeningTests.testTheSessionProbeSetsNothingWhenItCannotBeJournalled' passed (0.001 seconds)
+Test Case 'ServiceHardeningTests.testTheToolsOwnQuitAsksToBeEndedAndTheQuestionThenGetsNow' started at 2026-11-30 07:46:05.358
+Test Case 'ServiceHardeningTests.testTheToolsOwnQuitAsksToBeEndedAndTheQuestionThenGetsNow' passed (0.001 seconds)
+Test Case 'ServiceHardeningTests.testTimingsFromTheFileAreKeptWithinBounds' started at 2026-11-30 07:46:05.359
+Test Case 'ServiceHardeningTests.testTimingsFromTheFileAreKeptWithinBounds' passed (0.0 seconds)
+Test Case 'ServiceHardeningTests.testVariablesLeftByARunThatDiedAreTakenBackAtTheNextStart' started at 2026-11-30 07:46:05.360
+Test Case 'ServiceHardeningTests.testVariablesLeftByARunThatDiedAreTakenBackAtTheNextStart' passed (0.003 seconds)
+Test Case 'ServiceHardeningTests.testVariablesLeftByARunThatDiedAreTakenBackByARestoreWithoutTheApp' started at 2026-11-30 07:46:05.362
+Test Case 'ServiceHardeningTests.testVariablesLeftByARunThatDiedAreTakenBackByARestoreWithoutTheApp' passed (0.002 seconds)
+Test Suite 'ServiceHardeningTests' passed at 2026-11-30 07:46:05.365
+	 Executed 34 tests, with 0 failures (0 unexpected) in 0.072 (0.072) seconds
+Test Suite 'ServiceReviewStoriesTests' started at 2026-11-30 07:46:05.365
+Test Case 'ServiceReviewStoriesTests.testA1_addressesThatFitOnlyWithoutTheRealTimeStampAreAUsageError' started at 2026-11-30 07:46:05.365
+Test Case 'ServiceReviewStoriesTests.testA1_addressesThatFitOnlyWithoutTheRealTimeStampAreAUsageError' passed (0.039 seconds)
+Test Case 'ServiceReviewStoriesTests.testR2_afterTheOldInstanceHasLeftAutostartOnRegistersAgain' started at 2026-11-30 07:46:05.403
+Test Case 'ServiceReviewStoriesTests.testR2_afterTheOldInstanceHasLeftAutostartOnRegistersAgain' passed (0.009 seconds)
+Test Case 'ServiceReviewStoriesTests.testR2_theLoginItemOfTheNextInstanceSurvivesTheLeavingOfTheOneThatLostItsDirectory' started at 2026-11-30 07:46:05.413
+Test Case 'ServiceReviewStoriesTests.testR2_theLoginItemOfTheNextInstanceSurvivesTheLeavingOfTheOneThatLostItsDirectory' passed (0.009 seconds)
+Test Suite 'ServiceReviewStoriesTests' passed at 2026-11-30 07:46:05.422
+	 Executed 3 tests, with 0 failures (0 unexpected) in 0.057 (0.057) seconds
+Test Suite 'ServiceReviewTests' started at 2026-11-30 07:46:05.422
+Test Case 'ServiceReviewTests.testD1_anAppThatWasAskedToQuitIsReopenedAlsoWhenALaterSaveFails' started at 2026-11-30 07:46:05.422
+Test Case 'ServiceReviewTests.testD1_anAppThatWasAskedToQuitIsReopenedAlsoWhenALaterSaveFails' passed (0.003 seconds)
+Test Case 'ServiceReviewTests.testD1_anInstanceThatLostItsDirectoryFinishesBothRestartsThatAreUnderWay' started at 2026-11-30 07:46:05.425
+Test Case 'ServiceReviewTests.testD1_anInstanceThatLostItsDirectoryFinishesBothRestartsThatAreUnderWay' passed (0.004 seconds)
+Test Case 'ServiceReviewTests.testJ1_aSessionVariableOfALaterLoginIsNotTakenForTheOneTheSelfCheckLeft' started at 2026-11-30 07:46:05.429
+Test Case 'ServiceReviewTests.testJ1_aSessionVariableOfALaterLoginIsNotTakenForTheOneTheSelfCheckLeft' passed (0.003 seconds)
+Test Case 'ServiceReviewTests.testQ1_aLoginItemThatNeedsApprovalIsLeftAsItIsAtTheNextStart' started at 2026-11-30 07:46:05.431
+Test Case 'ServiceReviewTests.testQ1_aLoginItemThatNeedsApprovalIsLeftAsItIsAtTheNextStart' passed (0.002 seconds)
+Test Case 'ServiceReviewTests.testQ1_aLoginItemTheUserRemovedIsNotRegisteredAgainAtTheNextStart' started at 2026-11-30 07:46:05.434
+Test Case 'ServiceReviewTests.testQ1_aLoginItemTheUserRemovedIsNotRegisteredAgainAtTheNextStart' passed (0.002 seconds)
+Test Case 'ServiceReviewTests.testQ1_anAutostartThatWasAnsweredWithAFailureIsNotCarriedOutByALaterStart' started at 2026-11-30 07:46:05.436
+Test Case 'ServiceReviewTests.testQ1_anAutostartThatWasAnsweredWithAFailureIsNotCarriedOutByALaterStart' passed (0.003 seconds)
+Test Case 'ServiceReviewTests.testQ2_whenTheQuestionIsAnsweredNowEveryRequestTakenFromTheInboxHasItsAnswer' started at 2026-11-30 07:46:05.439
+Test Case 'ServiceReviewTests.testQ2_whenTheQuestionIsAnsweredNowEveryRequestTakenFromTheInboxHasItsAnswer' passed (0.002 seconds)
+Test Case 'ServiceReviewTests.testR1_aSecondRestoreInTheAppIsCleanOnceTheResetJournalHasBeenReported' started at 2026-11-30 07:46:05.441
+Test Case 'ServiceReviewTests.testR1_aSecondRestoreInTheAppIsCleanOnceTheResetJournalHasBeenReported' passed (0.007 seconds)
+Test Case 'ServiceReviewTests.testR1_aSecondRestoreWithoutTheAppIsClean' started at 2026-11-30 07:46:05.448
+Test Case 'ServiceReviewTests.testR1_aSecondRestoreWithoutTheAppIsClean' passed (0.002 seconds)
+Test Suite 'ServiceReviewTests' passed at 2026-11-30 07:46:05.450
+	 Executed 9 tests, with 0 failures (0 unexpected) in 0.028 (0.028) seconds
+Test Suite 'ServiceTests' started at 2026-11-30 07:46:05.450
+Test Case 'ServiceTests.testADoctorThatNeverComesBackIsStillAnswered' started at 2026-11-30 07:46:05.450
+Test Case 'ServiceTests.testADoctorThatNeverComesBackIsStillAnswered' passed (0.001 seconds)
+Test Case 'ServiceTests.testAForgedManifestEntryIsNeverActedOn' started at 2026-11-30 07:46:05.452
+Test Case 'ServiceTests.testAForgedManifestEntryIsNeverActedOn' passed (0.002 seconds)
+Test Case 'ServiceTests.testAHandEditedConfigurationIsCleanedUpOnLoad' started at 2026-11-30 07:46:05.454
+Test Case 'ServiceTests.testAHandEditedConfigurationIsCleanedUpOnLoad' passed (0.002 seconds)
+Test Case 'ServiceTests.testALaunchStuckBehindADialogIsAnsweredBeforeTheCallerGivesUp' started at 2026-11-30 07:46:05.456
+Test Case 'ServiceTests.testALaunchStuckBehindADialogIsAnsweredBeforeTheCallerGivesUp' passed (0.002 seconds)
+Test Case 'ServiceTests.testAPlainRestartThatDoesNotQuitSaysNothingAboutAddresses' started at 2026-11-30 07:46:05.458
+Test Case 'ServiceTests.testAPlainRestartThatDoesNotQuitSaysNothingAboutAddresses' passed (0.003 seconds)
+Test Case 'ServiceTests.testARequestFileIsAnsweredInTheOutbox' started at 2026-11-30 07:46:05.461
+Test Case 'ServiceTests.testARequestFileIsAnsweredInTheOutbox' passed (0.002 seconds)
+Test Case 'ServiceTests.testARestartSaysWhenTheWindowsDoNotComeBackByThemselves' started at 2026-11-30 07:46:05.464
+Test Case 'ServiceTests.testARestartSaysWhenTheWindowsDoNotComeBackByThemselves' passed (0.012 seconds)
+Test Case 'ServiceTests.testAnInvalidRequestFileIsAnsweredToo' started at 2026-11-30 07:46:05.476
+Test Case 'ServiceTests.testAnInvalidRequestFileIsAnsweredToo' passed (0.003 seconds)
+Test Case 'ServiceTests.testChineseAnswers' started at 2026-11-30 07:46:05.479
+Test Case 'ServiceTests.testChineseAnswers' passed (0.002 seconds)
+Test Case 'ServiceTests.testDoctorAnswersWithTheReport' started at 2026-11-30 07:46:05.480
+Test Case 'ServiceTests.testDoctorAnswersWithTheReport' passed (0.002 seconds)
+Test Case 'ServiceTests.testEverybodyWaitingIsAnsweredWhenTheToolQuits' started at 2026-11-30 07:46:05.482
+Test Case 'ServiceTests.testEverybodyWaitingIsAnsweredWhenTheToolQuits' passed (0.001 seconds)
+Test Case 'ServiceTests.testFirstRunChangesNothing' started at 2026-11-30 07:46:05.483
+Test Case 'ServiceTests.testFirstRunChangesNothing' passed (0.001 seconds)
+Test Case 'ServiceTests.testHandoverKeepsPromisesForTheNextVersion' started at 2026-11-30 07:46:05.484
+Test Case 'ServiceTests.testHandoverKeepsPromisesForTheNextVersion' passed (0.003 seconds)
+Test Case 'ServiceTests.testLogoutDropsPromisesWithoutWaiting' started at 2026-11-30 07:46:05.487
+Test Case 'ServiceTests.testLogoutDropsPromisesWithoutWaiting' passed (0.005 seconds)
+Test Case 'ServiceTests.testMasterSwitch' started at 2026-11-30 07:46:05.492
+Test Case 'ServiceTests.testMasterSwitch' passed (0.002 seconds)
+Test Case 'ServiceTests.testMenuClicksGoThroughTheSamePaths' started at 2026-11-30 07:46:05.494
+Test Case 'ServiceTests.testMenuClicksGoThroughTheSamePaths' passed (0.005 seconds)
+Test Case 'ServiceTests.testOpenRefusesToHandAnythingToAnInstanceInTheWrongZone' started at 2026-11-30 07:46:05.498
+Test Case 'ServiceTests.testOpenRefusesToHandAnythingToAnInstanceInTheWrongZone' passed (0.002 seconds)
+Test Case 'ServiceTests.testOpenStartsAManagedAppWithItsZone' started at 2026-11-30 07:46:05.500
+Test Case 'ServiceTests.testOpenStartsAManagedAppWithItsZone' passed (0.002 seconds)
+Test Case 'ServiceTests.testOpenWithRestartQuitsReopensAndHandsOver' started at 2026-11-30 07:46:05.502
+Test Case 'ServiceTests.testOpenWithRestartQuitsReopensAndHandsOver' passed (0.003 seconds)
+Test Case 'ServiceTests.testQuitDoesNotWaitForEver' started at 2026-11-30 07:46:05.505
+Test Case 'ServiceTests.testQuitDoesNotWaitForEver' passed (0.002 seconds)
+Test Case 'ServiceTests.testQuitFinishesARestartUnderWayThenLeavesCleanly' started at 2026-11-30 07:46:05.507
+Test Case 'ServiceTests.testQuitFinishesARestartUnderWayThenLeavesCleanly' passed (0.003 seconds)
+Test Case 'ServiceTests.testRelaunchAllCancelAndResume' started at 2026-11-30 07:46:05.510
+Test Case 'ServiceTests.testRelaunchAllCancelAndResume' passed (0.004 seconds)
+Test Case 'ServiceTests.testRelaunchAnswersForEveryOutcome' started at 2026-11-30 07:46:05.515
+Test Case 'ServiceTests.testRelaunchAnswersForEveryOutcome' passed (0.004 seconds)
+Test Case 'ServiceTests.testRequestsThatWaitedForTheAppToStartAreServed' started at 2026-11-30 07:46:05.519
+Test Case 'ServiceTests.testRequestsThatWaitedForTheAppToStartAreServed' passed (0.001 seconds)
+Test Case 'ServiceTests.testRestartOfAnAppThatWillNotQuitAnswersWithItsOwnExitCode' started at 2026-11-30 07:46:05.520
+Test Case 'ServiceTests.testRestartOfAnAppThatWillNotQuitAnswersWithItsOwnExitCode' passed (0.003 seconds)
+Test Case 'ServiceTests.testRestoreLeavesWhatSomebodyElseChangedAndSaysSo' started at 2026-11-30 07:46:05.523
+Test Case 'ServiceTests.testRestoreLeavesWhatSomebodyElseChangedAndSaysSo' passed (0.002 seconds)
+Test Case 'ServiceTests.testRestoreUndoesEverythingAndSwitchesOff' started at 2026-11-30 07:46:05.526
+Test Case 'ServiceTests.testRestoreUndoesEverythingAndSwitchesOff' passed (0.003 seconds)
+Test Case 'ServiceTests.testRulesNeedAnInstalledOrdinaryApp' started at 2026-11-30 07:46:05.529
+Test Case 'ServiceTests.testRulesNeedAnInstalledOrdinaryApp' passed (0.002 seconds)
+Test Case 'ServiceTests.testSettingARuleForARunningAppSaysThatItNeedsARestart' started at 2026-11-30 07:46:05.531
+Test Case 'ServiceTests.testSettingARuleForARunningAppSaysThatItNeedsARestart' passed (0.002 seconds)
+Test Case 'ServiceTests.testStartAtLoginIsJournalledAndUndone' started at 2026-11-30 07:46:05.533
+Test Case 'ServiceTests.testStartAtLoginIsJournalledAndUndone' passed (0.002 seconds)
+Test Case 'ServiceTests.testStartAtLoginThatNeedsApprovalOrFails' started at 2026-11-30 07:46:05.535
+Test Case 'ServiceTests.testStartAtLoginThatNeedsApprovalOrFails' passed (0.004 seconds)
+Test Case 'ServiceTests.testStatusInBothForms' started at 2026-11-30 07:46:05.539
+Test Case 'ServiceTests.testStatusInBothForms' passed (0.003 seconds)
+Test Case 'ServiceTests.testUnreadableFilesAreReportedOnce' started at 2026-11-30 07:46:05.541
+Test Case 'ServiceTests.testUnreadableFilesAreReportedOnce' passed (0.002 seconds)
+Test Case 'ServiceTests.testVersion' started at 2026-11-30 07:46:05.544
+Test Case 'ServiceTests.testVersion' passed (0.001 seconds)
+Test Case 'ServiceTests.testZoneIsCheckedAgainstWhatThisSystemOffers' started at 2026-11-30 07:46:05.545
+Test Case 'ServiceTests.testZoneIsCheckedAgainstWhatThisSystemOffers' passed (0.002 seconds)
+Test Suite 'ServiceTests' passed at 2026-11-30 07:46:05.546
+	 Executed 35 tests, with 0 failures (0 unexpected) in 0.096 (0.096) seconds
+Test Suite 'ServiceVerifyStoriesTests' started at 2026-11-30 07:46:05.547
+Test Case 'ServiceVerifyStoriesTests.testV5_afterAResetNoLoginItemIsLeftThatNeitherSettingNorJournalKnows' started at 2026-11-30 07:46:05.547
+Test Case 'ServiceVerifyStoriesTests.testV5_afterAResetNoLoginItemIsLeftThatNeitherSettingNorJournalKnows' passed (0.009 seconds)
+Test Suite 'ServiceVerifyStoriesTests' passed at 2026-11-30 07:46:05.555
+	 Executed 1 test, with 0 failures (0 unexpected) in 0.009 (0.009) seconds
+Test Suite 'ServiceVerifyTests' started at 2026-11-30 07:46:05.555
+Test Case 'ServiceVerifyTests.testTwoWaysOfFinishingAnswerEverybodyOnce' started at 2026-11-30 07:46:05.555
+Test Case 'ServiceVerifyTests.testTwoWaysOfFinishingAnswerEverybodyOnce' passed (0.002 seconds)
+Test Case 'ServiceVerifyTests.testV1_aStartTakesNoLoginItemAwayOnTheWordOfAWriteThatFailed' started at 2026-11-30 07:46:05.558
+Test Case 'ServiceVerifyTests.testV1_aStartTakesNoLoginItemAwayOnTheWordOfAWriteThatFailed' passed (0.003 seconds)
+Test Case 'ServiceVerifyTests.testV1_aWriteThatFailedLeavesNoEntryForSomethingThatIsNotThere' started at 2026-11-30 07:46:05.560
+Test Case 'ServiceVerifyTests.testV1_aWriteThatFailedLeavesNoEntryForSomethingThatIsNotThere' passed (0.002 seconds)
+Test Case 'ServiceVerifyTests.testV2_autostartOnRegistersAgainAfterTheItemWasRemoved' started at 2026-11-30 07:46:05.562
+Test Case 'ServiceVerifyTests.testV2_autostartOnRegistersAgainAfterTheItemWasRemoved' passed (0.003 seconds)
+Test Case 'ServiceVerifyTests.testV2_theMenuDoesNotSayOnForALoginItemThatIsNotRegistered' started at 2026-11-30 07:46:05.565
+Test Case 'ServiceVerifyTests.testV2_theMenuDoesNotSayOnForALoginItemThatIsNotRegistered' passed (0.003 seconds)
+Test Case 'ServiceVerifyTests.testV2_theSelfCheckDoesNotListALoginItemThatIsNotRegistered' started at 2026-11-30 07:46:05.568
+Test Case 'ServiceVerifyTests.testV2_theSelfCheckDoesNotListALoginItemThatIsNotRegistered' passed (0.002 seconds)
+Test Case 'ServiceVerifyTests.testV3_aRequestThatIsTooLargeToSendIsAUsageError' started at 2026-11-30 07:46:05.570
+Test Case 'ServiceVerifyTests.testV3_aRequestThatIsTooLargeToSendIsAUsageError' passed (0.001 seconds)
+Test Case 'ServiceVerifyTests.testV3_theWidestTimeStampIsAsWideAsARealOne' started at 2026-11-30 07:46:05.571
+Test Case 'ServiceVerifyTests.testV3_theWidestTimeStampIsAsWideAsARealOne' passed (0.001 seconds)
+Test Case 'ServiceVerifyTests.testV3_whatTheUsageCheckLetsThroughCanBeSentAtARealTimeOfDay' started at 2026-11-30 07:46:05.572
+Test Case 'ServiceVerifyTests.testV3_whatTheUsageCheckLetsThroughCanBeSentAtARealTimeOfDay' passed (0.106 seconds)
+Test Case 'ServiceVerifyTests.testV4_restoreWithoutTheAppLeavesAVariableOfALaterLoginAlone' started at 2026-11-30 07:46:05.678
+Test Case 'ServiceVerifyTests.testV4_restoreWithoutTheAppLeavesAVariableOfALaterLoginAlone' passed (0.002 seconds)
+Test Case 'ServiceVerifyTests.testV4_restoreWithoutTheAppTakesBackWhatWasLeftInThisLogin' started at 2026-11-30 07:46:05.680
+Test Case 'ServiceVerifyTests.testV4_restoreWithoutTheAppTakesBackWhatWasLeftInThisLogin' passed (0.002 seconds)
+Test Suite 'ServiceVerifyTests' passed at 2026-11-30 07:46:05.682
+	 Executed 11 tests, with 0 failures (0 unexpected) in 0.127 (0.127) seconds
+Test Suite 'SmokeTests' started at 2026-11-30 07:46:05.682
+Test Case 'SmokeTests.testPackageBuilds' started at 2026-11-30 07:46:05.682
+Test Case 'SmokeTests.testPackageBuilds' passed (0.0 seconds)
+Test Suite 'SmokeTests' passed at 2026-11-30 07:46:05.682
+	 Executed 1 test, with 0 failures (0 unexpected) in 0.0 (0.0) seconds
+Test Suite 'StoreDriverFindingsTests' started at 2026-11-30 07:46:05.682
+Test Case 'StoreDriverFindingsTests.testC1_aQuitRepeatedWhileTheAppIsOnItsWayOutDoesNotTakeTheNextCommandWithIt' started at 2026-11-30 07:46:05.682
+Test Case 'StoreDriverFindingsTests.testC1_aQuitRepeatedWhileTheAppIsOnItsWayOutDoesNotTakeTheNextCommandWithIt' passed (0.074 seconds)
+Test Case 'StoreDriverFindingsTests.testC1_aQuitThatMeetsNoAppStartsNone' started at 2026-11-30 07:46:05.757
+Test Case 'StoreDriverFindingsTests.testC1_aQuitThatMeetsNoAppStartsNone' passed (0.001 seconds)
+Test Case 'StoreDriverFindingsTests.testC1_aQuitThatMetNoAppBringsNoneUp' started at 2026-11-30 07:46:05.758
+Test Case 'StoreDriverFindingsTests.testC1_aQuitThatMetNoAppBringsNoneUp' passed (0.069 seconds)
+Test Case 'StoreDriverFindingsTests.testC2_anAnswerThatArrivesInTheLastNapIsDelivered' started at 2026-11-30 07:46:05.827
+Test Case 'StoreDriverFindingsTests.testC2_anAnswerThatArrivesInTheLastNapIsDelivered' passed (0.008 seconds)
+Test Case 'StoreDriverFindingsTests.testS10_aClickInTheMenuDoesNotAnswerACommandThatIsWaitingForTheSameApp' started at 2026-11-30 07:46:05.835
+Test Case 'StoreDriverFindingsTests.testS10_aClickInTheMenuDoesNotAnswerACommandThatIsWaitingForTheSameApp' passed (0.003 seconds)
+Test Case 'StoreDriverFindingsTests.testS11_aRuleDroppedWhileLoadingIsSaidAndTheFileIsKept' started at 2026-11-30 07:46:05.838
+Test Case 'StoreDriverFindingsTests.testS11_aRuleDroppedWhileLoadingIsSaidAndTheFileIsKept' passed (0.002 seconds)
+Test Case 'StoreDriverFindingsTests.testS12_afterTheStateDirectoryWasDeletedOneAppIsLeft' started at 2026-11-30 07:46:05.840
+Test Case 'StoreDriverFindingsTests.testS12_afterTheStateDirectoryWasDeletedOneAppIsLeft' passed (0.009 seconds)
+Test Case 'StoreDriverFindingsTests.testS12_anAppWhoseStateDirectoryWasRemovedNoLongerCountsAsTheWriter' started at 2026-11-30 07:46:05.848
+Test Case 'StoreDriverFindingsTests.testS12_anAppWhoseStateDirectoryWasRemovedNoLongerCountsAsTheWriter' passed (0.001 seconds)
+Test Case 'StoreDriverFindingsTests.testS13_openWithAddressesThatAreTooLongTogetherIsAUsageError' started at 2026-11-30 07:46:05.850
+Test Case 'StoreDriverFindingsTests.testS13_openWithAddressesThatAreTooLongTogetherIsAUsageError' passed (0.004 seconds)
+Test Case 'StoreDriverFindingsTests.testS14_aZeroInTheTimingsDoesNotSwitchTheWatchdogOff' started at 2026-11-30 07:46:05.853
+Test Case 'StoreDriverFindingsTests.testS14_aZeroInTheTimingsDoesNotSwitchTheWatchdogOff' passed (0.0 seconds)
+Test Case 'StoreDriverFindingsTests.testS1_restoreIsNotCleanWhenTheSwitchedOffConfigurationCannotBeSaved' started at 2026-11-30 07:46:05.853
+Test Case 'StoreDriverFindingsTests.testS1_restoreIsNotCleanWhenTheSwitchedOffConfigurationCannotBeSaved' passed (0.002 seconds)
+Test Case 'StoreDriverFindingsTests.testS1_restoreWithoutTheAppIsNotCleanWhenTheConfigurationCannotBeSaved' started at 2026-11-30 07:46:05.855
+Test Case 'StoreDriverFindingsTests.testS1_restoreWithoutTheAppIsNotCleanWhenTheConfigurationCannotBeSaved' passed (0.001 seconds)
+Test Case 'StoreDriverFindingsTests.testS2_noAppIsAskedToQuitWhileThePromiseToReopenItIsNotOnDisk' started at 2026-11-30 07:46:05.857
+Test Case 'StoreDriverFindingsTests.testS2_noAppIsAskedToQuitWhileThePromiseToReopenItIsNotOnDisk' passed (0.003 seconds)
+Test Case 'StoreDriverFindingsTests.testS3_noLoginItemIsRegisteredWhileTheJournalCannotBeWritten' started at 2026-11-30 07:46:05.859
+Test Case 'StoreDriverFindingsTests.testS3_noLoginItemIsRegisteredWhileTheJournalCannotBeWritten' passed (0.003 seconds)
+Test Case 'StoreDriverFindingsTests.testS4_aForgedLedgerEntryPutsNoArgumentsOnTheNextRestart' started at 2026-11-30 07:46:05.862
+Test Case 'StoreDriverFindingsTests.testS4_aForgedLedgerEntryPutsNoArgumentsOnTheNextRestart' passed (0.003 seconds)
+Test Case 'StoreDriverFindingsTests.testS4_aForgedStateFileCannotMakeTheToolLaunchABundleOrPassArguments' started at 2026-11-30 07:46:05.866
+Test Case 'StoreDriverFindingsTests.testS4_aForgedStateFileCannotMakeTheToolLaunchABundleOrPassArguments' passed (0.001 seconds)
+Test Case 'StoreDriverFindingsTests.testS5_quitAnswersEveryRequestTakenWithItBeforeTheProcessEnds' started at 2026-11-30 07:46:05.867
+Test Case 'StoreDriverFindingsTests.testS5_quitAnswersEveryRequestTakenWithItBeforeTheProcessEnds' passed (0.002 seconds)
+Test Case 'StoreDriverFindingsTests.testS5_storiesWithQuitInThemLeaveNoCommandLineWithoutAnAnswer' started at 2026-11-30 07:46:05.869
+Test Case 'StoreDriverFindingsTests.testS5_storiesWithQuitInThemLeaveNoCommandLineWithoutAnAnswer' passed (22.856 seconds)
+Test Case 'StoreDriverFindingsTests.testS6_aLinkPlantedAsTheInboxIsRefused' started at 2026-11-30 07:46:28.725
+Test Case 'StoreDriverFindingsTests.testS6_aLinkPlantedAsTheInboxIsRefused' passed (0.002 seconds)
+Test Case 'StoreDriverFindingsTests.testS6_anAnswerDoesNotGoThroughALinkPlantedAtItsTemporaryName' started at 2026-11-30 07:46:28.728
+Test Case 'StoreDriverFindingsTests.testS6_anAnswerDoesNotGoThroughALinkPlantedAtItsTemporaryName' passed (0.002 seconds)
+Test Case 'StoreDriverFindingsTests.testS6_anAtomicWriteDoesNotGoThroughALinkPlantedAtItsTemporaryName' started at 2026-11-30 07:46:28.729
+Test Case 'StoreDriverFindingsTests.testS6_anAtomicWriteDoesNotGoThroughALinkPlantedAtItsTemporaryName' passed (0.001 seconds)
+Test Case 'StoreDriverFindingsTests.testS8_aRuleWrittenByHandForFinderIsDropped' started at 2026-11-30 07:46:28.731
+Test Case 'StoreDriverFindingsTests.testS8_aRuleWrittenByHandForFinderIsDropped' passed (0.002 seconds)
+Test Case 'StoreDriverFindingsTests.testS9_autostartOffTakesTheLoginItemBackAlsoAfterAReset' started at 2026-11-30 07:46:28.733
+Test Case 'StoreDriverFindingsTests.testS9_autostartOffTakesTheLoginItemBackAlsoAfterAReset' passed (0.004 seconds)
+Test Case 'StoreDriverFindingsTests.testS9_restoreInTheAppIsNotCleanWhenTheJournalCouldNotBeRead' started at 2026-11-30 07:46:28.737
+Test Case 'StoreDriverFindingsTests.testS9_restoreInTheAppIsNotCleanWhenTheJournalCouldNotBeRead' passed (0.002 seconds)
+Test Case 'StoreDriverFindingsTests.testS9_restoreWithoutTheAppIsNotCleanWhenTheJournalCouldNotBeRead' started at 2026-11-30 07:46:28.739
+Test Case 'StoreDriverFindingsTests.testS9_restoreWithoutTheAppIsNotCleanWhenTheJournalCouldNotBeRead' passed (0.001 seconds)
+Test Suite 'StoreDriverFindingsTests' passed at 2026-11-30 07:46:28.741
+	 Executed 25 tests, with 0 failures (0 unexpected) in 23.058 (23.058) seconds
+Test Suite 'StoreDriverReviewTests' started at 2026-11-30 07:46:28.741
+Test Case 'StoreDriverReviewTests.testACommandSentJustBeforeARestoreWithoutTheAppIsAnsweredAfterIt' started at 2026-11-30 07:46:28.741
+Test Case 'StoreDriverReviewTests.testACommandSentJustBeforeARestoreWithoutTheAppIsAnsweredAfterIt' passed (0.039 seconds)
+Test Case 'StoreDriverReviewTests.testACommandThatMeetsARestoreWithoutTheAppIsAnsweredOnceThatIsOver' started at 2026-11-30 07:46:28.780
+Test Case 'StoreDriverReviewTests.testACommandThatMeetsARestoreWithoutTheAppIsAnsweredOnceThatIsOver' passed (0.002 seconds)
+Test Case 'StoreDriverReviewTests.testACommandThatMeetsAnAppStillComingUpIsAnsweredWithoutASecondStart' started at 2026-11-30 07:46:28.782
+Test Case 'StoreDriverReviewTests.testACommandThatMeetsAnAppStillComingUpIsAnsweredWithoutASecondStart' passed (0.036 seconds)
+Test Case 'StoreDriverReviewTests.testACompletionThatComesTwiceOrAfterTheEndIsCountedOnce' started at 2026-11-30 07:46:28.819
+Test Case 'StoreDriverReviewTests.testACompletionThatComesTwiceOrAfterTheEndIsCountedOnce' passed (0.0 seconds)
+Test Case 'StoreDriverReviewTests.testAFloodedInboxIsEmptiedInOneLookAndTheRealRequestIsStillServed' started at 2026-11-30 07:46:28.819
+Test Case 'StoreDriverReviewTests.testAFloodedInboxIsEmptiedInOneLookAndTheRealRequestIsStillServed' passed (0.711 seconds)
+Test Case 'StoreDriverReviewTests.testAHandoverWaitsForTheReopenAndTheNextVersionLeavesTheAppAlone' started at 2026-11-30 07:46:29.530
+Test Case 'StoreDriverReviewTests.testAHandoverWaitsForTheReopenAndTheNextVersionLeavesTheAppAlone' passed (0.004 seconds)
+Test Case 'StoreDriverReviewTests.testALinkOrADirectoryWhereAnAnswerBelongsIsNotFollowed' started at 2026-11-30 07:46:29.534
+Test Case 'StoreDriverReviewTests.testALinkOrADirectoryWhereAnAnswerBelongsIsNotFollowed' passed (0.002 seconds)
+Test Case 'StoreDriverReviewTests.testALockFileThatCannotBeOpenedIsNeverFollowedAndNeverTaken' started at 2026-11-30 07:46:29.536
+Test Case 'StoreDriverReviewTests.testALockFileThatCannotBeOpenedIsNeverFollowedAndNeverTaken' passed (0.003 seconds)
+Test Case 'StoreDriverReviewTests.testALogoutWhileAQuitIsWaitingEndsTheToolOnceAndAnswersEverybody' started at 2026-11-30 07:46:29.539
+Test Case 'StoreDriverReviewTests.testALogoutWhileAQuitIsWaitingEndsTheToolOnceAndAnswersEverybody' passed (0.002 seconds)
+Test Case 'StoreDriverReviewTests.testANoteAboutARestoreWhoseWriterIsGoneGetsOnlyTheShortPatience' started at 2026-11-30 07:46:29.541
+Test Case 'StoreDriverReviewTests.testANoteAboutARestoreWhoseWriterIsGoneGetsOnlyTheShortPatience' passed (0.002 seconds)
+Test Case 'StoreDriverReviewTests.testAPromiseOnDiskForAnInstalledAppIsKeptAfterACrash' started at 2026-11-30 07:46:29.543
+Test Case 'StoreDriverReviewTests.testAPromiseOnDiskForAnInstalledAppIsKeptAfterACrash' passed (0.002 seconds)
+Test Case 'StoreDriverReviewTests.testARequestWhoseFileNameDiffersFromItsIdOnlyByCaseIsAnsweredUnderTheIdInside' started at 2026-11-30 07:46:29.545
+Test Case 'StoreDriverReviewTests.testARequestWhoseFileNameDiffersFromItsIdOnlyByCaseIsAnsweredUnderTheIdInside' passed (0.002 seconds)
+Test Case 'StoreDriverReviewTests.testARestoreThatMeetsAnAppOnItsWayOutIsStillCarriedOut' started at 2026-11-30 07:46:29.547
+Test Case 'StoreDriverReviewTests.testARestoreThatMeetsAnAppOnItsWayOutIsStillCarriedOut' passed (0.005 seconds)
+Test Case 'StoreDriverReviewTests.testAStartThatWaitedForARestoreStillAnswersItsCommand' started at 2026-11-30 07:46:29.552
+Test Case 'StoreDriverReviewTests.testAStartThatWaitedForARestoreStillAnswersItsCommand' passed (0.003 seconds)
+Test Case 'StoreDriverReviewTests.testAToolThatDiesInTheMiddleOfARestartReopensTheApp' started at 2026-11-30 07:46:29.555
+Test Case 'StoreDriverReviewTests.testAToolThatDiesInTheMiddleOfARestartReopensTheApp' passed (0.003 seconds)
+Test Case 'StoreDriverReviewTests.testAWriteThatFailsHalfWayLeavesTheOldFileAndNoRubbish' started at 2026-11-30 07:46:29.558
+Test Case 'StoreDriverReviewTests.testAWriteThatFailsHalfWayLeavesTheOldFileAndNoRubbish' passed (0.001 seconds)
+Test Case 'StoreDriverReviewTests.testAnAnswerIsOnlyTakenUnderTheIdItCarries' started at 2026-11-30 07:46:29.560
+Test Case 'StoreDriverReviewTests.testAnAnswerIsOnlyTakenUnderTheIdItCarries' passed (0.001 seconds)
+Test Case 'StoreDriverReviewTests.testAnAppWhoseRuleIsRemovedInTheMiddleOfARestartStaysInWhatThePlatformIsAskedFor' started at 2026-11-30 07:46:29.561
+Test Case 'StoreDriverReviewTests.testAnAppWhoseRuleIsRemovedInTheMiddleOfARestartStaysInWhatThePlatformIsAskedFor' passed (0.0 seconds)
+Test Case 'StoreDriverReviewTests.testAnInstanceThatComesUpLateNeverOutlivesAQuit' started at 2026-11-30 07:46:29.562
+Test Case 'StoreDriverReviewTests.testAnInstanceThatComesUpLateNeverOutlivesAQuit' passed (1.186 seconds)
+Test Case 'StoreDriverReviewTests.testAnInstanceWhoseCommandGaveUpWhileItCameUpStaysAsTheAppUntilItIsAskedToQuit' started at 2026-11-30 07:46:30.747
+Test Case 'StoreDriverReviewTests.testAnInstanceWhoseCommandGaveUpWhileItCameUpStaysAsTheAppUntilItIsAskedToQuit' passed (0.035 seconds)
+Test Case 'StoreDriverReviewTests.testAnyNumberOfCommandsAndStartsAtOnceEndAsOneAppThatAnsweredEverybody' started at 2026-11-30 07:46:30.782
+Test Case 'StoreDriverReviewTests.testAnyNumberOfCommandsAndStartsAtOnceEndAsOneAppThatAnsweredEverybody' passed (6.022 seconds)
+Test Case 'StoreDriverReviewTests.testEventsSentFromInsideThePlatformOrFromOnChangeAreCarriedOutInOrder' started at 2026-11-30 07:46:36.805
+Test Case 'StoreDriverReviewTests.testEventsSentFromInsideThePlatformOrFromOnChangeAreCarriedOutInOrder' passed (0.0 seconds)
+Test Case 'StoreDriverReviewTests.testEveryFileOfTheToolIsCreatedPrivateWhateverTheUmask' started at 2026-11-30 07:46:36.805
+Test Case 'StoreDriverReviewTests.testEveryFileOfTheToolIsCreatedPrivateWhateverTheUmask' passed (0.001 seconds)
+Test Case 'StoreDriverReviewTests.testEveryStepLeavesAWakeInTheFutureAndNoLaterThanTheWatchdog' started at 2026-11-30 07:46:36.806
+Test Case 'StoreDriverReviewTests.testEveryStepLeavesAWakeInTheFutureAndNoLaterThanTheWatchdog' passed (0.0 seconds)
+Test Case 'StoreDriverReviewTests.testLookingWhetherTheAppRunsChangesNothing' started at 2026-11-30 07:46:36.807
+Test Case 'StoreDriverReviewTests.testLookingWhetherTheAppRunsChangesNothing' passed (0.001 seconds)
+Test Case 'StoreDriverReviewTests.testRestoreWithoutTheAppDoesNotActOnAForgedEntryAndKeepsWhatFailed' started at 2026-11-30 07:46:36.808
+Test Case 'StoreDriverReviewTests.testRestoreWithoutTheAppDoesNotActOnAForgedEntryAndKeepsWhatFailed' passed (0.001 seconds)
+Test Case 'StoreDriverReviewTests.testRestoreWithoutTheAppPutsBackOnlyWhatIsStillTheTools' started at 2026-11-30 07:46:36.809
+Test Case 'StoreDriverReviewTests.testRestoreWithoutTheAppPutsBackOnlyWhatIsStillTheTools' passed (0.003 seconds)
+Test Case 'StoreDriverReviewTests.testTheJournalOnDiskUndoesTheLoginItemAfterARestartOfTheTool' started at 2026-11-30 07:46:36.812
+Test Case 'StoreDriverReviewTests.testTheJournalOnDiskUndoesTheLoginItemAfterARestartOfTheTool' passed (0.003 seconds)
+Test Case 'StoreDriverReviewTests.testThePromiseIsSavedBeforeTheQuitAndTheReopenBeforeTheLaunch' started at 2026-11-30 07:46:36.816
+Test Case 'StoreDriverReviewTests.testThePromiseIsSavedBeforeTheQuitAndTheReopenBeforeTheLaunch' passed (0.0 seconds)
+Test Case 'StoreDriverReviewTests.testTwoInstancesThatStartAtTheSameMomentEndAsOne' started at 2026-11-30 07:46:36.816
+Test Case 'StoreDriverReviewTests.testTwoInstancesThatStartAtTheSameMomentEndAsOne' passed (0.089 seconds)
+Test Case 'StoreDriverReviewTests.testWhileTheToolIsLeavingEveryCommandIsRefusedAndNothingIsTouched' started at 2026-11-30 07:46:36.905
+Test Case 'StoreDriverReviewTests.testWhileTheToolIsLeavingEveryCommandIsRefusedAndNothingIsTouched' passed (0.002 seconds)
+Test Case 'StoreDriverReviewTests.testWithNothingUnderWayTheHostIsToldToEndBeforeBeginQuitReturns' started at 2026-11-30 07:46:36.908
+Test Case 'StoreDriverReviewTests.testWithNothingUnderWayTheHostIsToldToEndBeforeBeginQuitReturns' passed (0.005 seconds)
+Test Suite 'StoreDriverReviewTests' passed at 2026-11-30 07:46:36.912
+	 Executed 32 tests, with 0 failures (0 unexpected) in 8.171 (8.171) seconds
+Test Suite 'StoreTests' started at 2026-11-30 07:46:36.912
+Test Case 'StoreTests.testAFifoPlantedAsAFileIsRefusedWithoutBlocking' started at 2026-11-30 07:46:36.912
+Test Case 'StoreTests.testAFifoPlantedAsAFileIsRefusedWithoutBlocking' passed (0.001 seconds)
+Test Case 'StoreTests.testAFreeLockIsTakenWhateverTheNoteSays' started at 2026-11-30 07:46:36.913
+Test Case 'StoreTests.testAFreeLockIsTakenWhateverTheNoteSays' passed (0.002 seconds)
+Test Case 'StoreTests.testALateInstanceLeavesWhenNothingIsWaiting' started at 2026-11-30 07:46:36.915
+Test Case 'StoreTests.testALateInstanceLeavesWhenNothingIsWaiting' passed (0.001 seconds)
+Test Case 'StoreTests.testAPlainStartRunsWithAnEmptyInbox' started at 2026-11-30 07:46:36.916
+Test Case 'StoreTests.testAPlainStartRunsWithAnEmptyInbox' passed (0.001 seconds)
+Test Case 'StoreTests.testAStartGivesUpOnAHolderThatNeverLetsGo' started at 2026-11-30 07:46:36.918
+Test Case 'StoreTests.testAStartGivesUpOnAHolderThatNeverLetsGo' passed (0.002 seconds)
+Test Case 'StoreTests.testAStartLeavesAtOnceWhenALiveAppHoldsTheLock' started at 2026-11-30 07:46:36.919
+Test Case 'StoreTests.testAStartLeavesAtOnceWhenALiveAppHoldsTheLock' passed (0.001 seconds)
+Test Case 'StoreTests.testAStartWaitsLongerForARestoreThatIsUnderWay' started at 2026-11-30 07:46:36.921
+Test Case 'StoreTests.testAStartWaitsLongerForARestoreThatIsUnderWay' passed (0.01 seconds)
+Test Case 'StoreTests.testAStartWaitsOutAMomentaryHolder' started at 2026-11-30 07:46:36.930
+Test Case 'StoreTests.testAStartWaitsOutAMomentaryHolder' passed (0.004 seconds)
+Test Case 'StoreTests.testASymlinkIsNeverFollowed' started at 2026-11-30 07:46:36.934
+Test Case 'StoreTests.testASymlinkIsNeverFollowed' passed (0.001 seconds)
+Test Case 'StoreTests.testAWritersFreshTemporaryFileIsLeftAlone' started at 2026-11-30 07:46:36.935
+Test Case 'StoreTests.testAWritersFreshTemporaryFileIsLeftAlone' passed (0.001 seconds)
+Test Case 'StoreTests.testAnInstanceLeftFromADoubleStartDoesNotOutliveAQuit' started at 2026-11-30 07:46:36.937
+Test Case 'StoreTests.testAnInstanceLeftFromADoubleStartDoesNotOutliveAQuit' passed (0.001 seconds)
+Test Case 'StoreTests.testAnInstanceStartedForAWaitingRequestRuns' started at 2026-11-30 07:46:36.938
+Test Case 'StoreTests.testAnInstanceStartedForAWaitingRequestRuns' passed (0.001 seconds)
+Test Case 'StoreTests.testAnInstanceThatOutwaitsAQuittingAppLeavesWhenNothingIsWaiting' started at 2026-11-30 07:46:36.939
+Test Case 'StoreTests.testAnInstanceThatOutwaitsAQuittingAppLeavesWhenNothingIsWaiting' passed (0.001 seconds)
+Test Case 'StoreTests.testAtomicWriteLeavesNoTemporaryFiles' started at 2026-11-30 07:46:36.940
+Test Case 'StoreTests.testAtomicWriteLeavesNoTemporaryFiles' passed (0.001 seconds)
+Test Case 'StoreTests.testDefaultHome' started at 2026-11-30 07:46:36.941
+Test Case 'StoreTests.testDefaultHome' passed (0.001 seconds)
+Test Case 'StoreTests.testDirectoriesArePrivate' started at 2026-11-30 07:46:36.941
+Test Case 'StoreTests.testDirectoriesArePrivate' passed (0.001 seconds)
+Test Case 'StoreTests.testFileFromANewerSchemaIsNotInterpreted' started at 2026-11-30 07:46:36.942
+Test Case 'StoreTests.testFileFromANewerSchemaIsNotInterpreted' passed (0.002 seconds)
+Test Case 'StoreTests.testFilesArePrivateAndRoundTrip' started at 2026-11-30 07:46:36.943
+Test Case 'StoreTests.testFilesArePrivateAndRoundTrip' passed (0.001 seconds)
+Test Case 'StoreTests.testJunkInTheInboxIsRemovedAndNeverInterpreted' started at 2026-11-30 07:46:36.945
+Test Case 'StoreTests.testJunkInTheInboxIsRemovedAndNeverInterpreted' passed (0.004 seconds)
+Test Case 'StoreTests.testLockIsExclusiveBetweenTwoStores' started at 2026-11-30 07:46:36.948
+Test Case 'StoreTests.testLockIsExclusiveBetweenTwoStores' passed (0.001 seconds)
+Test Case 'StoreTests.testLockSaysWhoHoldsItAndCanBeWaitedFor' started at 2026-11-30 07:46:36.949
+Test Case 'StoreTests.testLockSaysWhoHoldsItAndCanBeWaitedFor' passed (0.001 seconds)
+Test Case 'StoreTests.testMissingFilesAreReportedAsMissing' started at 2026-11-30 07:46:36.950
+Test Case 'StoreTests.testMissingFilesAreReportedAsMissing' passed (0.001 seconds)
+Test Case 'StoreTests.testOneLookAtALiveAppIsNotEnough' started at 2026-11-30 07:46:36.951
+Test Case 'StoreTests.testOneLookAtALiveAppIsNotEnough' passed (0.002 seconds)
+Test Case 'StoreTests.testPendingRequestsAreSeenWithoutBeingTaken' started at 2026-11-30 07:46:36.953
+Test Case 'StoreTests.testPendingRequestsAreSeenWithoutBeingTaken' passed (0.003 seconds)
+Test Case 'StoreTests.testRequestRoundTrip' started at 2026-11-30 07:46:36.955
+Test Case 'StoreTests.testRequestRoundTrip' passed (0.001 seconds)
+Test Case 'StoreTests.testResponseIdsAreValidated' started at 2026-11-30 07:46:36.956
+Test Case 'StoreTests.testResponseIdsAreValidated' passed (0.001 seconds)
+Test Case 'StoreTests.testStaleRequestIsDropped' started at 2026-11-30 07:46:36.957
+Test Case 'StoreTests.testStaleRequestIsDropped' passed (0.001 seconds)
+Test Case 'StoreTests.testUnreadableFileIsSetAsideNotOverwritten' started at 2026-11-30 07:46:36.958
+Test Case 'StoreTests.testUnreadableFileIsSetAsideNotOverwritten' passed (0.001 seconds)
+Test Case 'StoreTests.testWithdrawAndSweep' started at 2026-11-30 07:46:36.959
+Test Case 'StoreTests.testWithdrawAndSweep' passed (0.001 seconds)
+Test Suite 'StoreTests' passed at 2026-11-30 07:46:36.960
+	 Executed 29 tests, with 0 failures (0 unexpected) in 0.047 (0.047) seconds
+Test Suite 'StringsTests' started at 2026-11-30 07:46:36.960
+Test Case 'StringsTests.testEveryKeyHasBothLanguagesWithTheSameParameters' started at 2026-11-30 07:46:36.960
+Test Case 'StringsTests.testEveryKeyHasBothLanguagesWithTheSameParameters' passed (0.001 seconds)
+Test Case 'StringsTests.testLanguageChoice' started at 2026-11-30 07:46:36.961
+Test Case 'StringsTests.testLanguageChoice' passed (0.0 seconds)
+Test Case 'StringsTests.testNoKeyFallsBackToItsOwnName' started at 2026-11-30 07:46:36.961
+Test Case 'StringsTests.testNoKeyFallsBackToItsOwnName' passed (0.0 seconds)
+Test Case 'StringsTests.testParametersAreFilledIn' started at 2026-11-30 07:46:36.961
+Test Case 'StringsTests.testParametersAreFilledIn' passed (0.0 seconds)
+Test Suite 'StringsTests' passed at 2026-11-30 07:46:36.961
+	 Executed 4 tests, with 0 failures (0 unexpected) in 0.001 (0.001) seconds
+Test Suite 'SyncTests' started at 2026-11-30 07:46:36.961
+Test Case 'SyncTests.testAClockSetBackDoesNotStopTheMachine' started at 2026-11-30 07:46:36.961
+Test Case 'SyncTests.testAClockSetBackDoesNotStopTheMachine' passed (0.004 seconds)
+Test Case 'SyncTests.testAClockSetBackDuringARun' started at 2026-11-30 07:46:36.965
+Test Case 'SyncTests.testAClockSetBackDuringARun' passed (0.002 seconds)
+Test Case 'SyncTests.testAClockSetBackWhileWaiting' started at 2026-11-30 07:46:36.967
+Test Case 'SyncTests.testAClockSetBackWhileWaiting' passed (0.007 seconds)
+Test Case 'SyncTests.testAConfigurationFromAnotherVersionStillLoads' started at 2026-11-30 07:46:36.974
+Test Case 'SyncTests.testAConfigurationFromAnotherVersionStillLoads' passed (0.001 seconds)
+Test Case 'SyncTests.testAFailingEchoEndpointIsReplacedByTheNext' started at 2026-11-30 07:46:36.975
+Test Case 'SyncTests.testAFailingEchoEndpointIsReplacedByTheNext' passed (0.002 seconds)
+Test Case 'SyncTests.testAFailingIPv6EndpointIsReplacedByTheNext' started at 2026-11-30 07:46:36.976
+Test Case 'SyncTests.testAFailingIPv6EndpointIsReplacedByTheNext' passed (0.007 seconds)
+Test Case 'SyncTests.testAFingerprintOfAnotherSchemeCountsAsNone' started at 2026-11-30 07:46:36.984
+Test Case 'SyncTests.testAFingerprintOfAnotherSchemeCountsAsNone' passed (0.003 seconds)
+Test Case 'SyncTests.testAFreshStateIsEmpty' started at 2026-11-30 07:46:36.987
+Test Case 'SyncTests.testAFreshStateIsEmpty' passed (0.0 seconds)
+Test Case 'SyncTests.testAListServiceThatDoesNotAnswerDoesNotStandInTheWay' started at 2026-11-30 07:46:36.987
+Test Case 'SyncTests.testAListServiceThatDoesNotAnswerDoesNotStandInTheWay' passed (0.006 seconds)
+Test Case 'SyncTests.testAManualSyncDoesNotWaitForTheNetworkToSettle' started at 2026-11-30 07:46:36.993
+Test Case 'SyncTests.testAManualSyncDoesNotWaitForTheNetworkToSettle' passed (0.002 seconds)
+Test Case 'SyncTests.testAManualSyncDuringARunLeavesTheRunAlone' started at 2026-11-30 07:46:36.995
+Test Case 'SyncTests.testAManualSyncDuringARunLeavesTheRunAlone' passed (0.002 seconds)
+Test Case 'SyncTests.testANewExitIsCommitted' started at 2026-11-30 07:46:36.997
+Test Case 'SyncTests.testANewExitIsCommitted' passed (0.002 seconds)
+Test Case 'SyncTests.testAPathChangeDuringARunAbandonsIt' started at 2026-11-30 07:46:36.998
+Test Case 'SyncTests.testAPathChangeDuringARunAbandonsIt' passed (0.002 seconds)
+Test Case 'SyncTests.testAPersistedPartFromAnotherVersionStillLoads' started at 2026-11-30 07:46:37.000
+Test Case 'SyncTests.testAPersistedPartFromAnotherVersionStillLoads' passed (0.003 seconds)
+Test Case 'SyncTests.testAPollFindsAnExitThatChangedWithoutAnySystemEvent' started at 2026-11-30 07:46:37.003
+Test Case 'SyncTests.testAPollFindsAnExitThatChangedWithoutAnySystemEvent' passed (0.003 seconds)
+Test Case 'SyncTests.testARequestWithoutAnAnswerTimesOut' started at 2026-11-30 07:46:37.006
+Test Case 'SyncTests.testARequestWithoutAnAnswerTimesOut' passed (0.002 seconds)
+Test Case 'SyncTests.testAVeryLongListIsCutOff' started at 2026-11-30 07:46:37.008
+Test Case 'SyncTests.testAVeryLongListIsCutOff' passed (0.005 seconds)
+Test Case 'SyncTests.testAZoneKeepsItsNameFromOneCommitToTheNext' started at 2026-11-30 07:46:37.013
+Test Case 'SyncTests.testAZoneKeepsItsNameFromOneCommitToTheNext' passed (0.005 seconds)
+Test Case 'SyncTests.testAZoneThisMacDoesNotKnowIsNeverCommitted' started at 2026-11-30 07:46:37.018
+Test Case 'SyncTests.testAZoneThisMacDoesNotKnowIsNeverCommitted' passed (0.001 seconds)
+Test Case 'SyncTests.testActionsMapToEngineEvents' started at 2026-11-30 07:46:37.020
+Test Case 'SyncTests.testActionsMapToEngineEvents' passed (0.001 seconds)
+Test Case 'SyncTests.testAllThreeAgreeing' started at 2026-11-30 07:46:37.021
+Test Case 'SyncTests.testAllThreeAgreeing' passed (0.001 seconds)
+Test Case 'SyncTests.testAnAppLaunchStartsARunInTheBackground' started at 2026-11-30 07:46:37.023
+Test Case 'SyncTests.testAnAppLaunchStartsARunInTheBackground' passed (0.003 seconds)
+Test Case 'SyncTests.testAnEchoOfTheWrongFamilyIsNotTheExit' started at 2026-11-30 07:46:37.025
+Test Case 'SyncTests.testAnEchoOfTheWrongFamilyIsNotTheExit' passed (0.002 seconds)
+Test Case 'SyncTests.testAnExitCheckIsAnsweredByAFreshRun' started at 2026-11-30 07:46:37.027
+Test Case 'SyncTests.testAnExitCheckIsAnsweredByAFreshRun' passed (0.008 seconds)
+Test Case 'SyncTests.testAnExitCheckIsNotAnsweredByARunThatBeganBeforeIt' started at 2026-11-30 07:46:37.035
+Test Case 'SyncTests.testAnExitCheckIsNotAnsweredByARunThatBeganBeforeIt' passed (0.002 seconds)
+Test Case 'SyncTests.testAnExitCheckOutlivesARunThatIsAbandoned' started at 2026-11-30 07:46:37.037
+Test Case 'SyncTests.testAnExitCheckOutlivesARunThatIsAbandoned' passed (0.004 seconds)
+Test Case 'SyncTests.testAnExitCheckThatNoRunAnswersInTimeIsNotConfirmed' started at 2026-11-30 07:46:37.041
+Test Case 'SyncTests.testAnExitCheckThatNoRunAnswersInTimeIsNotConfirmed' passed (0.004 seconds)
+Test Case 'SyncTests.testAnExitCheckWaitsForTheNetworkToSettle' started at 2026-11-30 07:46:37.044
+Test Case 'SyncTests.testAnExitCheckWaitsForTheNetworkToSettle' passed (0.002 seconds)
+Test Case 'SyncTests.testAnExitThatChangesDuringTheRunIsUnstableAndRetried' started at 2026-11-30 07:46:37.046
+Test Case 'SyncTests.testAnExitThatChangesDuringTheRunIsUnstableAndRetried' passed (0.002 seconds)
+Test Case 'SyncTests.testAnUnchangedExitEndsTheRunAfterOneRequest' started at 2026-11-30 07:46:37.048
+Test Case 'SyncTests.testAnUnchangedExitEndsTheRunAfterOneRequest' passed (0.002 seconds)
+Test Case 'SyncTests.testAnotherSaltGivesOtherDigests' started at 2026-11-30 07:46:37.050
+Test Case 'SyncTests.testAnotherSaltGivesOtherDigests' passed (0.004 seconds)
+Test Case 'SyncTests.testAnswersToAnAbandonedRunAreIgnored' started at 2026-11-30 07:46:37.054
+Test Case 'SyncTests.testAnswersToAnAbandonedRunAreIgnored' passed (0.002 seconds)
+Test Case 'SyncTests.testAnswersUnderOneZonesTwoNamesAgree' started at 2026-11-30 07:46:37.055
+Test Case 'SyncTests.testAnswersUnderOneZonesTwoNamesAgree' passed (0.016 seconds)
+Test Case 'SyncTests.testCoolDownsSurviveARestart' started at 2026-11-30 07:46:37.071
+Test Case 'SyncTests.testCoolDownsSurviveARestart' passed (0.003 seconds)
+Test Case 'SyncTests.testDisagreementIsUncertain' started at 2026-11-30 07:46:37.074
+Test Case 'SyncTests.testDisagreementIsUncertain' passed (0.011 seconds)
+Test Case 'SyncTests.testEachAppGetsOneAnswer' started at 2026-11-30 07:46:37.085
+Test Case 'SyncTests.testEachAppGetsOneAnswer' passed (0.002 seconds)
+Test Case 'SyncTests.testEndpointsRemovedDuringARun' started at 2026-11-30 07:46:37.087
+Test Case 'SyncTests.testEndpointsRemovedDuringARun' passed (0.002 seconds)
+Test Case 'SyncTests.testEndpointsThatAreNotPlainHTTPSAddressesAreSkipped' started at 2026-11-30 07:46:37.089
+Test Case 'SyncTests.testEndpointsThatAreNotPlainHTTPSAddressesAreSkipped' passed (0.002 seconds)
+Test Case 'SyncTests.testEveryNetworkNumberTheServicesGiveIsRecorded' started at 2026-11-30 07:46:37.091
+Test Case 'SyncTests.testEveryNetworkNumberTheServicesGiveIsRecorded' passed (0.001 seconds)
+Test Case 'SyncTests.testEveryPathChangeRestartsTheSettleDelay' started at 2026-11-30 07:46:37.092
+Test Case 'SyncTests.testEveryPathChangeRestartsTheSettleDelay' passed (0.002 seconds)
+Test Case 'SyncTests.testEveryRequestHasItsOwnDeadline' started at 2026-11-30 07:46:37.094
+Test Case 'SyncTests.testEveryRequestHasItsOwnDeadline' passed (0.001 seconds)
+Test Case 'SyncTests.testFewerThanTwoUsableAnswersIsUncertain' started at 2026-11-30 07:46:37.095
+Test Case 'SyncTests.testFewerThanTwoUsableAnswersIsUncertain' passed (0.029 seconds)
+Test Case 'SyncTests.testForgettingTheHomeNetwork' started at 2026-11-30 07:46:37.124
+Test Case 'SyncTests.testForgettingTheHomeNetwork' passed (0.002 seconds)
+Test Case 'SyncTests.testIPv6IsNotAskedWithoutARecordedHomePrefix' started at 2026-11-30 07:46:37.126
+Test Case 'SyncTests.testIPv6IsNotAskedWithoutARecordedHomePrefix' passed (0.004 seconds)
+Test Case 'SyncTests.testIPv6LeavingFromHomeIsABypass' started at 2026-11-30 07:46:37.130
+Test Case 'SyncTests.testIPv6LeavingFromHomeIsABypass' passed (0.002 seconds)
+Test Case 'SyncTests.testIPv6ThroughTheTunnelIsNotABypass' started at 2026-11-30 07:46:37.132
+Test Case 'SyncTests.testIPv6ThroughTheTunnelIsNotABypass' passed (0.003 seconds)
+Test Case 'SyncTests.testInTheHomeNetworkTheDisguiseStaysAndPollingStops' started at 2026-11-30 07:46:37.135
+Test Case 'SyncTests.testInTheHomeNetworkTheDisguiseStaysAndPollingStops' passed (0.01 seconds)
+Test Case 'SyncTests.testInTheRealZoneEveryNetworkNumberIsHeardBeforeACommit' started at 2026-11-30 07:46:37.146
+Test Case 'SyncTests.testInTheRealZoneEveryNetworkNumberIsHeardBeforeACommit' passed (0.013 seconds)
+Test Case 'SyncTests.testLogsAndStatusNeverShowAWholeAddress' started at 2026-11-30 07:46:37.158
+Test Case 'SyncTests.testLogsAndStatusNeverShowAWholeAddress' passed (0.009 seconds)
+Test Case 'SyncTests.testNoIPv6AtAllIsNormal' started at 2026-11-30 07:46:37.168
+Test Case 'SyncTests.testNoIPv6AtAllIsNormal' passed (0.003 seconds)
+Test Case 'SyncTests.testNoPathYieldsTheRealZone' started at 2026-11-30 07:46:37.171
+Test Case 'SyncTests.testNoPathYieldsTheRealZone' passed (2.842 seconds)
+Test Case 'SyncTests.testNothingIsAskedUntilTheNetworkHasBeenQuietForTenSeconds' started at 2026-11-30 07:46:40.013
+Test Case 'SyncTests.testNothingIsAskedUntilTheNetworkHasBeenQuietForTenSeconds' passed (0.004 seconds)
+Test Case 'SyncTests.testOfflineKeepsThePreviousZone' started at 2026-11-30 07:46:40.017
+Test Case 'SyncTests.testOfflineKeepsThePreviousZone' passed (0.002 seconds)
+Test Case 'SyncTests.testOneServiceListedTwiceIsOneVoice' started at 2026-11-30 07:46:40.020
+Test Case 'SyncTests.testOneServiceListedTwiceIsOneVoice' passed (0.001 seconds)
+Test Case 'SyncTests.testOnlyANonHomeExitConfirms' started at 2026-11-30 07:46:40.021
+Test Case 'SyncTests.testOnlyANonHomeExitConfirms' passed (0.0 seconds)
+Test Case 'SyncTests.testOtherFailuresDoNotCoolAnEndpointDown' started at 2026-11-30 07:46:40.021
+Test Case 'SyncTests.testOtherFailuresDoNotCoolAnEndpointDown' passed (0.008 seconds)
+Test Case 'SyncTests.testOtherTimingsAreHonoured' started at 2026-11-30 07:46:40.029
+Test Case 'SyncTests.testOtherTimingsAreHonoured' passed (0.002 seconds)
+Test Case 'SyncTests.testPollingHappensOnlyWhileAManagedAppIsRunning' started at 2026-11-30 07:46:40.031
+Test Case 'SyncTests.testPollingHappensOnlyWhileAManagedAppIsRunning' passed (0.003 seconds)
+Test Case 'SyncTests.testPrintingARequestDoesNotShowItsAddress' started at 2026-11-30 07:46:40.034
+Test Case 'SyncTests.testPrintingARequestDoesNotShowItsAddress' passed (0.0 seconds)
+Test Case 'SyncTests.testRecordingFailsRatherThanRememberTheWrongNetwork' started at 2026-11-30 07:46:40.034
+Test Case 'SyncTests.testRecordingFailsRatherThanRememberTheWrongNetwork' passed (0.003 seconds)
+Test Case 'SyncTests.testRecordingNeedsASaltFromTheCaller' started at 2026-11-30 07:46:40.037
+Test Case 'SyncTests.testRecordingNeedsASaltFromTheCaller' passed (0.001 seconds)
+Test Case 'SyncTests.testRecordingTheHomeNetworkKeepsOnlySaltedDigests' started at 2026-11-30 07:46:40.037
+Test Case 'SyncTests.testRecordingTheHomeNetworkKeepsOnlySaltedDigests' passed (0.001 seconds)
+Test Case 'SyncTests.testRecordingWaitsForTheNetworkToSettle' started at 2026-11-30 07:46:40.039
+Test Case 'SyncTests.testRecordingWaitsForTheNetworkToSettle' passed (0.001 seconds)
+Test Case 'SyncTests.testRecordingWithoutNetworkNumbersOrIPv6' started at 2026-11-30 07:46:40.040
+Test Case 'SyncTests.testRecordingWithoutNetworkNumbersOrIPv6' passed (0.001 seconds)
+Test Case 'SyncTests.testRefusedEndpointsAreLeftAloneForAnHour' started at 2026-11-30 07:46:40.041
+Test Case 'SyncTests.testRefusedEndpointsAreLeftAloneForAnHour' passed (0.008 seconds)
+Test Case 'SyncTests.testRequestIdentifiersAreNeverReused' started at 2026-11-30 07:46:40.049
+Test Case 'SyncTests.testRequestIdentifiersAreNeverReused' passed (0.006 seconds)
+Test Case 'SyncTests.testRunsAreAtLeastFifteenSecondsApart' started at 2026-11-30 07:46:40.055
+Test Case 'SyncTests.testRunsAreAtLeastFifteenSecondsApart' passed (0.003 seconds)
+Test Case 'SyncTests.testStaleAnswersAreIgnored' started at 2026-11-30 07:46:40.058
+Test Case 'SyncTests.testStaleAnswersAreIgnored' passed (0.006 seconds)
+Test Case 'SyncTests.testTheDefaultEndpointsAreTheServicesTheRecordingFoundUsable' started at 2026-11-30 07:46:40.063
+Test Case 'SyncTests.testTheDefaultEndpointsAreTheServicesTheRecordingFoundUsable' passed (0.0 seconds)
+Test Case 'SyncTests.testTheEngineTakesTheCommittedZone' started at 2026-11-30 07:46:40.064
+Test Case 'SyncTests.testTheEngineTakesTheCommittedZone' passed (0.001 seconds)
+Test Case 'SyncTests.testTheHomePrefixEndsTheRunBeforeAnyGeolocation' started at 2026-11-30 07:46:40.065
+Test Case 'SyncTests.testTheHomePrefixEndsTheRunBeforeAnyGeolocation' passed (0.002 seconds)
+Test Case 'SyncTests.testTheHomePrefixWinsOverTheLastCommit' started at 2026-11-30 07:46:40.067
+Test Case 'SyncTests.testTheHomePrefixWinsOverTheLastCommit' passed (0.003 seconds)
+Test Case 'SyncTests.testTheListServiceCanContradictButNotDecide' started at 2026-11-30 07:46:40.070
+Test Case 'SyncTests.testTheListServiceCanContradictButNotDecide' passed (0.006 seconds)
+Test Case 'SyncTests.testThePersistedPartHoldsNoAddress' started at 2026-11-30 07:46:40.076
+Test Case 'SyncTests.testThePersistedPartHoldsNoAddress' passed (0.003 seconds)
+Test Case 'SyncTests.testTheRecheckDoesNotWaitLongerThanNeeded' started at 2026-11-30 07:46:40.080
+Test Case 'SyncTests.testTheRecheckDoesNotWaitLongerThanNeeded' passed (0.003 seconds)
+Test Case 'SyncTests.testTheRecheckFallsBackToTheEndpointThatConfirmed' started at 2026-11-30 07:46:40.083
+Test Case 'SyncTests.testTheRecheckFallsBackToTheEndpointThatConfirmed' passed (0.002 seconds)
+Test Case 'SyncTests.testTheReferenceSiteIsNotQuietlyReplacedByAnotherRoute' started at 2026-11-30 07:46:40.085
+Test Case 'SyncTests.testTheReferenceSiteIsNotQuietlyReplacedByAnotherRoute' passed (0.001 seconds)
+Test Case 'SyncTests.testTheReferenceSiteReplacesTheFirstEcho' started at 2026-11-30 07:46:40.086
+Test Case 'SyncTests.testTheReferenceSiteReplacesTheFirstEcho' passed (0.002 seconds)
+Test Case 'SyncTests.testTheRetryWaitsForTheNetworkToSettle' started at 2026-11-30 07:46:40.088
+Test Case 'SyncTests.testTheRetryWaitsForTheNetworkToSettle' passed (0.002 seconds)
+Test Case 'SyncTests.testTheSecondEchoHasToComeFromAnotherHost' started at 2026-11-30 07:46:40.090
+Test Case 'SyncTests.testTheSecondEchoHasToComeFromAnotherHost' passed (0.001 seconds)
+Test Case 'SyncTests.testTheTimingDefaultsAreThoseOfTheDesign' started at 2026-11-30 07:46:40.091
+Test Case 'SyncTests.testTheTimingDefaultsAreThoseOfTheDesign' passed (0.0 seconds)
+Test Case 'SyncTests.testTooFewGeolocationServicesIsUnavailableBeforeMoreIsAsked' started at 2026-11-30 07:46:40.091
+Test Case 'SyncTests.testTooFewGeolocationServicesIsUnavailableBeforeMoreIsAsked' passed (0.002 seconds)
+Test Case 'SyncTests.testTwoExitsAreSplitRouting' started at 2026-11-30 07:46:40.093
+Test Case 'SyncTests.testTwoExitsAreSplitRouting' passed (0.002 seconds)
+Test Case 'SyncTests.testTwoOfThreeAgreeInEveryArrivalOrder' started at 2026-11-30 07:46:40.095
+Test Case 'SyncTests.testTwoOfThreeAgreeInEveryArrivalOrder' passed (0.117 seconds)
+Test Case 'SyncTests.testWhichOfTwoAnswersArrivesFirstDoesNotDecideTheSpelling' started at 2026-11-30 07:46:40.212
+Test Case 'SyncTests.testWhichOfTwoAnswersArrivesFirstDoesNotDecideTheSpelling' passed (0.005 seconds)
+Test Case 'SyncTests.testWithAFingerprintTheSameZoneAndAnUnknownNetworkIsHome' started at 2026-11-30 07:46:40.217
+Test Case 'SyncTests.testWithAFingerprintTheSameZoneAndAnUnknownNetworkIsHome' passed (0.005 seconds)
+Test Case 'SyncTests.testWithAFingerprintTheSameZoneAndNetworkIsHome' started at 2026-11-30 07:46:40.222
+Test Case 'SyncTests.testWithAFingerprintTheSameZoneAndNetworkIsHome' passed (0.003 seconds)
+Test Case 'SyncTests.testWithAFingerprintTheSameZoneOnAnotherNetworkIsCommitted' started at 2026-11-30 07:46:40.225
+Test Case 'SyncTests.testWithAFingerprintTheSameZoneOnAnotherNetworkIsCommitted' passed (0.003 seconds)
+Test Case 'SyncTests.testWithoutAFingerprintTheRealZoneIsHome' started at 2026-11-30 07:46:40.228
+Test Case 'SyncTests.testWithoutAFingerprintTheRealZoneIsHome' passed (0.001 seconds)
+Test Case 'SyncTests.testWithoutASecondEchoEndpointTheRunIsUnavailable' started at 2026-11-30 07:46:40.229
+Test Case 'SyncTests.testWithoutASecondEchoEndpointTheRunIsUnavailable' passed (0.0 seconds)
+Test Case 'SyncTests.testWithoutTheRealZoneNothingIsAsked' started at 2026-11-30 07:46:40.230
+Test Case 'SyncTests.testWithoutTheRealZoneNothingIsAsked' passed (0.0 seconds)
+Test Suite 'SyncTests' passed at 2026-11-30 07:46:40.230
+	 Executed 91 tests, with 0 failures (0 unexpected) in 3.268 (3.268) seconds
+Test Suite 'VerifyServerTests' started at 2026-11-30 07:46:40.230
+Test Case 'VerifyServerTests.testAClientThatLeavesEarlyDoesNoHarm' started at 2026-11-30 07:46:40.230
+Test Case 'VerifyServerTests.testAClientThatLeavesEarlyDoesNoHarm' passed (0.202 seconds)
+Test Case 'VerifyServerTests.testARequestThatArrivesInPiecesIsPutTogether' started at 2026-11-30 07:46:40.432
+Test Case 'VerifyServerTests.testARequestThatArrivesInPiecesIsPutTogether' passed (0.451 seconds)
+Test Case 'VerifyServerTests.testASilentConnectionDelaysNobodyAndGetsNoAnswer' started at 2026-11-30 07:46:40.884
+Test Case 'VerifyServerTests.testASilentConnectionDelaysNobodyAndGetsNoAnswer' passed (2.068 seconds)
+Test Case 'VerifyServerTests.testOnlyOneOfManySimultaneousResultsIsTaken' started at 2026-11-30 07:46:42.951
+Test Case 'VerifyServerTests.testOnlyOneOfManySimultaneousResultsIsTaken' passed (0.103 seconds)
+Test Case 'VerifyServerTests.testOversizedAndBrokenRequestsAreRefused' started at 2026-11-30 07:46:43.054
+Test Case 'VerifyServerTests.testOversizedAndBrokenRequestsAreRefused' passed (0.002 seconds)
+Test Case 'VerifyServerTests.testServesThePageTheScriptsAndTheFrame' started at 2026-11-30 07:46:43.056
+Test Case 'VerifyServerTests.testServesThePageTheScriptsAndTheFrame' passed (0.01 seconds)
+Test Case 'VerifyServerTests.testStopClosesBothPortsAndASecondStartIsRefused' started at 2026-11-30 07:46:43.066
+Test Case 'VerifyServerTests.testStopClosesBothPortsAndASecondStartIsRefused' passed (0.021 seconds)
+Test Case 'VerifyServerTests.testTakesExactlyOneResult' started at 2026-11-30 07:46:43.087
+Test Case 'VerifyServerTests.testTakesExactlyOneResult' passed (0.101 seconds)
+Test Case 'VerifyServerTests.testTwoServersAreIndependent' started at 2026-11-30 07:46:43.188
+Test Case 'VerifyServerTests.testTwoServersAreIndependent' passed (0.002 seconds)
+Test Suite 'VerifyServerTests' passed at 2026-11-30 07:46:43.190
+	 Executed 9 tests, with 0 failures (0 unexpected) in 2.96 (2.96) seconds
+Test Suite 'VerifyTests' started at 2026-11-30 07:46:43.190
+Test Case 'VerifyTests.testABrowserThatFollowsPasses' started at 2026-11-30 07:46:43.190
+Test Case 'VerifyTests.testABrowserThatFollowsPasses' passed (0.0 seconds)
+Test Case 'VerifyTests.testAPageLevelOverrideIsReportedNotBlamed' started at 2026-11-30 07:46:43.190
+Test Case 'VerifyTests.testAPageLevelOverrideIsReportedNotBlamed' passed (0.0 seconds)
+Test Case 'VerifyTests.testAnEnginesOwnNameForTheZoneStillCounts' started at 2026-11-30 07:46:43.191
+Test Case 'VerifyTests.testAnEnginesOwnNameForTheZoneStillCounts' passed (0.0 seconds)
+Test Case 'VerifyTests.testAnyChannelShowingTheRealZoneFails' started at 2026-11-30 07:46:43.191
+Test Case 'VerifyTests.testAnyChannelShowingTheRealZoneFails' passed (0.0 seconds)
+Test Case 'VerifyTests.testBrowserArgumentsAreTheOnesTheExperimentsUsed' started at 2026-11-30 07:46:43.191
+Test Case 'VerifyTests.testBrowserArgumentsAreTheOnesTheExperimentsUsed' passed (0.004 seconds)
+Test Case 'VerifyTests.testFrameComesOnlyFromTheOtherOrigin' started at 2026-11-30 07:46:43.195
+Test Case 'VerifyTests.testFrameComesOnlyFromTheOtherOrigin' passed (0.0 seconds)
+Test Case 'VerifyTests.testNoAnswerCarriesACORSHeader' started at 2026-11-30 07:46:43.195
+Test Case 'VerifyTests.testNoAnswerCarriesACORSHeader' passed (0.0 seconds)
+Test Case 'VerifyTests.testNoResultOrNoNativeChannelIsInconclusive' started at 2026-11-30 07:46:43.196
+Test Case 'VerifyTests.testNoResultOrNoNativeChannelIsInconclusive' passed (0.0 seconds)
+Test Case 'VerifyTests.testOneResultFromThePagesOwnOrigin' started at 2026-11-30 07:46:43.196
+Test Case 'VerifyTests.testOneResultFromThePagesOwnOrigin' passed (0.001 seconds)
+Test Case 'VerifyTests.testPageIsServedOnlyUnderTheTokenAndForTheRightHost' started at 2026-11-30 07:46:43.197
+Test Case 'VerifyTests.testPageIsServedOnlyUnderTheTokenAndForTheRightHost' passed (0.001 seconds)
+Test Case 'VerifyTests.testScriptsAndBeacons' started at 2026-11-30 07:46:43.197
+Test Case 'VerifyTests.testScriptsAndBeacons' passed (0.0 seconds)
+Test Case 'VerifyTests.testSizeLimitsAndBrokenRequests' started at 2026-11-30 07:46:43.198
+Test Case 'VerifyTests.testSizeLimitsAndBrokenRequests' passed (0.0 seconds)
+Test Case 'VerifyTests.testTheFrameHasATokenOfItsOwn' started at 2026-11-30 07:46:43.198
+Test Case 'VerifyTests.testTheFrameHasATokenOfItsOwn' passed (0.0 seconds)
+Test Case 'VerifyTests.testTheReportNeverNamesTheRealZone' started at 2026-11-30 07:46:43.198
+Test Case 'VerifyTests.testTheReportNeverNamesTheRealZone' passed (0.0 seconds)
+Test Case 'VerifyTests.testTokensAndAddresses' started at 2026-11-30 07:46:43.199
+Test Case 'VerifyTests.testTokensAndAddresses' passed (0.0 seconds)
+Test Suite 'VerifyTests' passed at 2026-11-30 07:46:43.199
+	 Executed 15 tests, with 0 failures (0 unexpected) in 0.009 (0.009) seconds
+Test Suite 'ZoneCatalogTests' started at 2026-11-30 07:46:43.199
+Test Case 'ZoneCatalogTests.testANameThisSystemDoesNotOfferBecomesTheOneItDoes' started at 2026-11-30 07:46:43.199
+Test Case 'ZoneCatalogTests.testANameThisSystemDoesNotOfferBecomesTheOneItDoes' passed (0.0 seconds)
+Test Case 'ZoneCatalogTests.testANameThisSystemOffersIsKept' started at 2026-11-30 07:46:43.199
+Test Case 'ZoneCatalogTests.testANameThisSystemOffersIsKept' passed (0.0 seconds)
+Test Case 'ZoneCatalogTests.testAcceptsOrdinaryIdentifiers' started at 2026-11-30 07:46:43.199
+Test Case 'ZoneCatalogTests.testAcceptsOrdinaryIdentifiers' passed (0.001 seconds)
+Test Case 'ZoneCatalogTests.testEachZoneAppearsOnceInResults' started at 2026-11-30 07:46:43.201
+Test Case 'ZoneCatalogTests.testEachZoneAppearsOnceInResults' passed (0.007 seconds)
+Test Case 'ZoneCatalogTests.testEquivalenceIsSharingAListOfNames' started at 2026-11-30 07:46:43.207
+Test Case 'ZoneCatalogTests.testEquivalenceIsSharingAListOfNames' passed (0.0 seconds)
+Test Case 'ZoneCatalogTests.testEveryPlaceNamePointsAtAZoneThisSystemKnows' started at 2026-11-30 07:46:43.208
+Test Case 'ZoneCatalogTests.testEveryPlaceNamePointsAtAZoneThisSystemKnows' passed (0.002 seconds)
+Test Case 'ZoneCatalogTests.testNameTableIsWellFormed' started at 2026-11-30 07:46:43.209
+Test Case 'ZoneCatalogTests.testNameTableIsWellFormed' passed (0.0 seconds)
+Test Case 'ZoneCatalogTests.testNamesOutsideTheSystemListAreRejectedEvenIfWellFormed' started at 2026-11-30 07:46:43.210
+Test Case 'ZoneCatalogTests.testNamesOutsideTheSystemListAreRejectedEvenIfWellFormed' passed (0.0 seconds)
+Test Case 'ZoneCatalogTests.testOffsetLabels' started at 2026-11-30 07:46:43.210
+Test Case 'ZoneCatalogTests.testOffsetLabels' passed (0.0 seconds)
+Test Case 'ZoneCatalogTests.testRejectsEverythingThatIsNotRegionSlashCity' started at 2026-11-30 07:46:43.210
+Test Case 'ZoneCatalogTests.testRejectsEverythingThatIsNotRegionSlashCity' passed (0.001 seconds)
+Test Case 'ZoneCatalogTests.testSearchByChineseAndByCitiesThatAreNotZones' started at 2026-11-30 07:46:43.211
+Test Case 'ZoneCatalogTests.testSearchByChineseAndByCitiesThatAreNotZones' passed (0.035 seconds)
+Test Case 'ZoneCatalogTests.testSearchFoldsDiacriticsAndWidth' started at 2026-11-30 07:46:43.246
+Test Case 'ZoneCatalogTests.testSearchFoldsDiacriticsAndWidth' passed (0.019 seconds)
+Test Case 'ZoneCatalogTests.testSearchLimitsAndEmptyQueries' started at 2026-11-30 07:46:43.265
+Test Case 'ZoneCatalogTests.testSearchLimitsAndEmptyQueries' passed (0.012 seconds)
+Test Case 'ZoneCatalogTests.testSearchRanksExactThenPrefixThenSubstring' started at 2026-11-30 07:46:43.277
+Test Case 'ZoneCatalogTests.testSearchRanksExactThenPrefixThenSubstring' passed (0.029 seconds)
+Test Case 'ZoneCatalogTests.testTheSelfCheckRecognisesARealZoneOfUTCUnderEitherName' started at 2026-11-30 07:46:43.306
+Test Case 'ZoneCatalogTests.testTheSelfCheckRecognisesARealZoneOfUTCUnderEitherName' passed (0.0 seconds)
+Test Case 'ZoneCatalogTests.testTodaysNameIsUsedWhenOnlyItIsOffered' started at 2026-11-30 07:46:43.306
+Test Case 'ZoneCatalogTests.testTodaysNameIsUsedWhenOnlyItIsOffered' passed (0.0 seconds)
+Test Case 'ZoneCatalogTests.testUniversalTimeAndGreenwichMeanTimeAreOneZone' started at 2026-11-30 07:46:43.306
+Test Case 'ZoneCatalogTests.testUniversalTimeAndGreenwichMeanTimeAreOneZone' passed (0.001 seconds)
+Test Case 'ZoneCatalogTests.testWellFormedIsSyntaxOnly' started at 2026-11-30 07:46:43.308
+Test Case 'ZoneCatalogTests.testWellFormedIsSyntaxOnly' passed (0.0 seconds)
+Test Case 'ZoneCatalogTests.testZonesThatOnlyShareTheirClockAreDifferentZones' started at 2026-11-30 07:46:43.308
+Test Case 'ZoneCatalogTests.testZonesThatOnlyShareTheirClockAreDifferentZones' passed (0.0 seconds)
+Test Suite 'ZoneCatalogTests' passed at 2026-11-30 07:46:43.308
+	 Executed 19 tests, with 0 failures (0 unexpected) in 0.108 (0.108) seconds
+Test Suite 'ZonesVerifyProbeTests' started at 2026-11-30 07:46:43.308
+Test Case 'ZonesVerifyProbeTests.testBUG_Z11b_anAppWithoutARuleDoesNotOfferARestartTheEngineRefuses' started at 2026-11-30 07:46:43.308
+Test Case 'ZonesVerifyProbeTests.testBUG_Z11b_anAppWithoutARuleDoesNotOfferARestartTheEngineRefuses' passed (0.0 seconds)
+Test Case 'ZonesVerifyProbeTests.testBUG_Z13b_anAddressThatLandedOnAColdStartInTheWrongZoneIsNotReportedAsDelivered' started at 2026-11-30 07:46:43.308
+Test Case 'ZonesVerifyProbeTests.testBUG_Z13b_anAddressThatLandedOnAColdStartInTheWrongZoneIsNotReportedAsDelivered' passed (0.0 seconds)
+Test Case 'ZonesVerifyProbeTests.testBUG_Z16b_anAppWithoutARuleWhoseReopenIsOverdueHasARow' started at 2026-11-30 07:46:43.308
+Test Case 'ZonesVerifyProbeTests.testBUG_Z16b_anAppWithoutARuleWhoseReopenIsOverdueHasARow' passed (0.0 seconds)
+Test Case 'ZonesVerifyProbeTests.testBUG_Z3b_nothingIsHandedToAnAppKeptRealThatNothingPins' started at 2026-11-30 07:46:43.309
+Test Case 'ZonesVerifyProbeTests.testBUG_Z3b_nothingIsHandedToAnAppKeptRealThatNothingPins' passed (0.0 seconds)
+Test Case 'ZonesVerifyProbeTests.testBUG_Z4b_afterAnOverdueReopenARestartOfTheAppTheUserStartedIsNotRefused' started at 2026-11-30 07:46:43.309
+Test Case 'ZonesVerifyProbeTests.testBUG_Z4b_afterAnOverdueReopenARestartOfTheAppTheUserStartedIsNotRefused' passed (0.0 seconds)
+Test Case 'ZonesVerifyProbeTests.testBUG_anInstanceInTheWrongZoneNextToARightOneCanBeRestartedFromTheMenu' started at 2026-11-30 07:46:43.309
+Test Case 'ZonesVerifyProbeTests.testBUG_anInstanceInTheWrongZoneNextToARightOneCanBeRestartedFromTheMenu' passed (0.0 seconds)
+Test Case 'ZonesVerifyProbeTests.testNOTE_Z17_aLateAnswerToAnEarlierExitCheckStartsTheHiddenInstance' started at 2026-11-30 07:46:43.310
+Test Case 'ZonesVerifyProbeTests.testNOTE_Z17_aLateAnswerToAnEarlierExitCheckStartsTheHiddenInstance' passed (0.0 seconds)
+Test Case 'ZonesVerifyProbeTests.testNOTE_Z1_entriesOfThisLoginStillCountAfterTheToolComesBack' started at 2026-11-30 07:46:43.310
+Test Case 'ZonesVerifyProbeTests.testNOTE_Z1_entriesOfThisLoginStillCountAfterTheToolComesBack' passed (0.0 seconds)
+Test Case 'ZonesVerifyProbeTests.testZ15_aColdStartWhoseEnvironmentShowsNoZoneIsNotTheProductOfTheReopen' started at 2026-11-30 07:46:43.310
+Test Case 'ZonesVerifyProbeTests.testZ15_aColdStartWhoseEnvironmentShowsNoZoneIsNotTheProductOfTheReopen' passed (0.0 seconds)
+Test Case 'ZonesVerifyProbeTests.testZ5_aChangeNoticedAtToolStartNeverMakesTheToolQuitAnAppOnAGuess' started at 2026-11-30 07:46:43.311
+Test Case 'ZonesVerifyProbeTests.testZ5_aChangeNoticedAtToolStartNeverMakesTheToolQuitAnAppOnAGuess' passed (0.0 seconds)
+Test Case 'ZonesVerifyProbeTests.testZ5_theChangeIsRecordedWithinTheStartItself' started at 2026-11-30 07:46:43.311
+Test Case 'ZonesVerifyProbeTests.testZ5_theChangeIsRecordedWithinTheStartItself' passed (0.0 seconds)
+Test Suite 'ZonesVerifyProbeTests' passed at 2026-11-30 07:46:43.311
+	 Executed 11 tests, with 0 failures (0 unexpected) in 0.003 (0.003) seconds
+Test Suite 'ZonesVerifyServiceProbeTests' started at 2026-11-30 07:46:43.311
+Test Case 'ZonesVerifyServiceProbeTests.testBUG_Z16c_aFailedReopenFromTheMenuIsShownSomewhere' started at 2026-11-30 07:46:43.311
+Test Case 'ZonesVerifyServiceProbeTests.testBUG_Z16c_aFailedReopenFromTheMenuIsShownSomewhere' passed (0.003 seconds)
+Test Case 'ZonesVerifyServiceProbeTests.testBUG_Z2b_onAMacThatWasOnUTCAFollowAppIsNotQuitForAZoneThatCannotBePassed' started at 2026-11-30 07:46:43.314
+Test Case 'ZonesVerifyServiceProbeTests.testBUG_Z2b_onAMacThatWasOnUTCAFollowAppIsNotQuitForAZoneThatCannotBePassed' passed (0.002 seconds)
+Test Case 'ZonesVerifyServiceProbeTests.testBUG_theAttentionStateCoversAnInstanceInTheWrongZoneNextToARightOne' started at 2026-11-30 07:46:43.316
+Test Case 'ZonesVerifyServiceProbeTests.testBUG_theAttentionStateCoversAnInstanceInTheWrongZoneNextToARightOne' passed (0.002 seconds)
+Test Case 'ZonesVerifyServiceProbeTests.testBUG_theFirstRunDefaultChangesNothingUntilAZoneIsChosen' started at 2026-11-30 07:46:43.318
+Test Case 'ZonesVerifyServiceProbeTests.testBUG_theFirstRunDefaultChangesNothingUntilAZoneIsChosen' passed (0.002 seconds)
+Test Suite 'ZonesVerifyServiceProbeTests' passed at 2026-11-30 07:46:43.320
+	 Executed 4 tests, with 0 failures (0 unexpected) in 0.008 (0.008) seconds
+Test Suite 'Debug-linux-x86_64.xctest' passed at 2026-11-30 07:46:43.320
+	 Executed 808 tests, with 1 test skipped and 0 failures (0 unexpected) in 54.173 (54.173) seconds
+Test Suite 'All tests' passed at 2026-11-30 07:46:43.320
+	 Executed 808 tests, with 1 test skipped and 0 failures (0 unexpected) in 54.173 (54.173) seconds
+◇ Test run started.
+↳ Testing Library Version: 6.4.3 (ba0861fb203553c)
+↳ Target Platform: x86_64-unknown-linux-gnu
+✔ Test run with 0 tests in 0 suites passed after 0.001 seconds.
