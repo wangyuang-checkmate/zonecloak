@@ -1,0 +1,9 @@
+zone set to Asia/Tokyo
+rule: ZCFixture → follow (ask)
+pids=['39396'], report: pid=39396 zone=GMT TZ=None
+state: needsRelaunch
+process 39396 stayed for 8 s
+ZCFixture is running in a different zone; nothing was handed to it. Add --restart to restart it first.
+restarted ZCFixture (Asia/Tokyo)
+pids=['39892'], report: pid=39892 zone=Asia/Tokyo TZ=Asia/Tokyo
+state: active

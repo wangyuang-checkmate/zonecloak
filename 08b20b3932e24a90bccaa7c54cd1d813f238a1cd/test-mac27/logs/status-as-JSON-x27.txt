@@ -1,0 +1,12 @@
+{
+  "activeZone" : "Asia\/Tokyo",
+  "apps" : [
+
+  ],
+  "attention" : [
+    "noLoginProtection"
+  ],
+  "enabled" : true,
+  "following" : false,
+  "version" : "0.2.0-dev"
+}
