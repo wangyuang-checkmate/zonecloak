@@ -10,6 +10,9 @@ let arguments = Array(CommandLine.arguments.dropFirst()).filter { !$0.hasPrefix(
 if arguments.first == "hello" {
     Hello.run(arguments)
 }
+if arguments.first == "make-icon" {
+    MakeIcon.run(arguments)
+}
 
 if arguments.isEmpty && isatty(STDIN_FILENO) == 0 {
     // Top-level code runs on the main thread; say so, so that the main-actor types can be used.

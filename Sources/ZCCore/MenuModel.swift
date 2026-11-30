@@ -11,6 +11,8 @@ public enum AttentionKind: String, Codable, Sendable, CaseIterable {
 
 /// Identifies what a menu item does, so the AppKit layer can route a click without parsing titles.
 public enum MenuCommand: Equatable, Sendable {
+    /// Bring the main window up.
+    case openWindow
     case toggleEnabled
     case relaunch(BundleID)
     case cancelRelaunch(BundleID)
@@ -36,10 +38,14 @@ public struct MenuFeatures: OptionSet, Sendable {
     public static let hardening = MenuFeatures(rawValue: 1 << 2)
     public static let settings = MenuFeatures(rawValue: 1 << 3)
     public static let startAtLogin = MenuFeatures(rawValue: 1 << 4)
+    /// The main window exists: the menu offers to open it.
+    public static let window = MenuFeatures(rawValue: 1 << 5)
 
     public static let all: MenuFeatures = [.zonePicker, .scope, .hardening, .settings, .startAtLogin]
     /// The first prerelease: rules and the zone are set from the command line.
     public static let minimal: MenuFeatures = [.startAtLogin]
+    /// With the main window: the zone, the apps and the settings are in there, the menu opens it.
+    public static let standard: MenuFeatures = [.window, .startAtLogin]
 }
 
 public struct MenuItem: Equatable, Sendable {
@@ -171,6 +177,7 @@ public enum MenuModel {
 
         items.append(.separator)
         // Only what has something behind it in this build is offered.
+        if input.features.contains(.window) { items.append(MenuItem(kind: .action, title: t(.menuOpenWindow), command: .openWindow)) }
         if input.features.contains(.zonePicker) { items.append(MenuItem(kind: .action, title: t(.menuZone), command: .openZone)) }
         if input.features.contains(.scope) { items.append(MenuItem(kind: .action, title: t(.menuScope), command: .openScope)) }
         if input.features.contains(.hardening) { items.append(MenuItem(kind: .action, title: t(.menuHardening), command: .openHardening)) }

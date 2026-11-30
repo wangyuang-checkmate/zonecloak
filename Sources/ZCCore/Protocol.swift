@@ -37,8 +37,17 @@ public enum CLICommand: Equatable, Sendable {
     /// Quit the app. `handover` is set by the installer: the next copy takes over, so nothing is revoked.
     case quit(handover: Bool)
     case version
+    /// Bring the main window to the screen, on the page named (the one it showed last otherwise).
+    case showWindow(page: String?)
     case debugShowMenu(holdSeconds: Double)
-    case debugShowSettings
+    /// For the test scripts: show the window (or close it), optionally with a named sample in
+    /// place of the real state, in one language and appearance. The answer describes what is on
+    /// the screen.
+    case debugWindow(page: String?, sample: String?, language: String?, dark: Bool, close: Bool)
+    /// For the test scripts: the text of a page as the window would show it.
+    case debugDump(page: String?, sample: String?, language: String?)
+    /// For the test scripts: what a click on the control with this identifier does.
+    case debugPress(control: String)
 }
 
 public struct CLIRequest: Equatable, Sendable {
@@ -142,8 +151,31 @@ public enum CLIProtocol {
         return true
     }
 
+    /// The identifier of a control in the window: a short name without spaces or path characters.
+    public static func isControlIdentifier(_ text: String) -> Bool {
+        guard !text.isEmpty, text.count <= 120 else { return false }
+        return text.unicodeScalars.allSatisfy { scalar in
+            scalar == "." || scalar == "-" || scalar == "_" || scalar == ":" || (scalar.value >= 48 && scalar.value <= 57)
+                || (scalar.value >= 65 && scalar.value <= 90) || (scalar.value >= 97 && scalar.value <= 122)
+        }
+    }
+
+    private static func checkWindow(page: String?, sample: String? = nil, language: String? = nil) throws {
+        if let page = page, WindowPage(rawValue: page) == nil { throw ProtocolError.invalid("page") }
+        if let sample = sample, !WindowSamples.names.contains(sample) { throw ProtocolError.invalid("sample") }
+        if let language = language, WindowLanguageName.all[language] == nil { throw ProtocolError.invalid("language") }
+    }
+
     static func check(_ command: CLICommand) throws {
         switch command {
+        case .showWindow(let page):
+            try checkWindow(page: page)
+        case .debugWindow(let page, let sample, let language, _, _):
+            try checkWindow(page: page, sample: sample, language: language)
+        case .debugDump(let page, let sample, let language):
+            try checkWindow(page: page, sample: sample, language: language)
+        case .debugPress(let control):
+            guard isControlIdentifier(control) else { throw ProtocolError.invalid("control") }
         case .open(let app, let urls, _):
             guard isBundleIdentifier(app) else { throw ProtocolError.invalid("app") }
             guard urls.count <= maxURLs, urls.allSatisfy(isAllowedURL) else { throw ProtocolError.invalid("urls") }
@@ -157,7 +189,7 @@ public enum CLIProtocol {
             guard enforce == "auto" || enforce == "ask" else { throw ProtocolError.invalid("enforce") }
         case .debugShowMenu(let hold):
             guard hold.isFinite, hold >= 0, hold <= 60 else { throw ProtocolError.invalid("holdSeconds") }
-        case .status, .doctor, .relaunchAll, .restore, .setEnabled, .setStartAtLogin, .quit, .version, .debugShowSettings:
+        case .status, .doctor, .relaunchAll, .restore, .setEnabled, .setStartAtLogin, .quit, .version:
             break
         }
     }
@@ -215,7 +247,24 @@ public enum CLIProtocol {
         case .debugShowMenu(let hold):
             object["command"] = "debugShowMenu"
             object["holdSeconds"] = hold
-        case .debugShowSettings: object["command"] = "debugShowSettings"
+        case .showWindow(let page):
+            object["command"] = "showWindow"
+            if let page = page { object["page"] = page }
+        case .debugWindow(let page, let sample, let language, let dark, let close):
+            object["command"] = "debugWindow"
+            if let page = page { object["page"] = page }
+            if let sample = sample { object["sample"] = sample }
+            if let language = language { object["language"] = language }
+            object["dark"] = dark
+            object["close"] = close
+        case .debugDump(let page, let sample, let language):
+            object["command"] = "debugDump"
+            if let page = page { object["page"] = page }
+            if let sample = sample { object["sample"] = sample }
+            if let language = language { object["language"] = language }
+        case .debugPress(let control):
+            object["command"] = "debugPress"
+            object["control"] = control
         }
         let data = try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
         guard data.count <= maxRequestBytes else { throw ProtocolError.tooLarge }
@@ -240,6 +289,12 @@ public enum CLIProtocol {
         var zone: String?
         var mode: String?
         var enforce: String?
+        var page: String?
+        var sample: String?
+        var language: String?
+        var dark: Bool?
+        var close: Bool?
+        var control: String?
     }
 
     /// Strict decoding: the size limit, a known command, exactly the fields that command has, valid
@@ -315,7 +370,19 @@ public enum CLIProtocol {
         case "debugShowMenu":
             try only("holdSeconds")
             command = .debugShowMenu(holdSeconds: try need(wire.holdSeconds, "holdSeconds"))
-        case "debugShowSettings": try only(); command = .debugShowSettings
+        case "showWindow":
+            try only("page")
+            command = .showWindow(page: wire.page)
+        case "debugWindow":
+            try only("page", "sample", "language", "dark", "close")
+            command = .debugWindow(page: wire.page, sample: wire.sample, language: wire.language,
+                                   dark: try need(wire.dark, "dark"), close: try need(wire.close, "close"))
+        case "debugDump":
+            try only("page", "sample", "language")
+            command = .debugDump(page: wire.page, sample: wire.sample, language: wire.language)
+        case "debugPress":
+            try only("control")
+            command = .debugPress(control: try need(wire.control, "control"))
         default:
             throw ProtocolError.unknownCommand(wire.command)
         }

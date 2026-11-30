@@ -25,9 +25,12 @@ commit="${GITHUB_SHA:-local}"
 keep="${ZC_KEEP_COMMITS:-20}"
 remote="${ZC_RESULTS_REMOTE:-https://github.com/${GITHUB_REPOSITORY:-}.git}"
 
-# Keep the branch small: shrink screenshots, cap log length, drop anything large.
+# Keep the branch small: shrink screenshots, cap log length, drop anything large. Pictures of
+# the app's own window and of its icon stay as they were drawn: they are small, and they are
+# there to be looked at pixel by pixel.
 if command -v sips >/dev/null 2>&1; then
-  find "$ZC_RESULTS/shots" -name '*.png' -exec sips -Z 1400 {} \; >/dev/null 2>&1 || true
+  find "$ZC_RESULTS/shots" -name '*.png' -not -path '*/shots/win/*' -not -path '*/shots/icon/*' \
+    -exec sips -Z 1400 {} \; >/dev/null 2>&1 || true
 fi
 find "$ZC_RESULTS/logs" -type f -name '*.txt' | while IFS= read -r file; do
   if [ "$(wc -l <"$file")" -gt 3000 ]; then

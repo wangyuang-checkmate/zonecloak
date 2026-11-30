@@ -1,0 +1,180 @@
+import AppKit
+import SwiftUI
+import ZCCore
+
+/// What the window shows right now, for the views to observe.
+@MainActor
+final class WindowViewModel: ObservableObject {
+    @Published private(set) var content: WindowContent
+    /// Told what was clicked.
+    var onAction: ((WindowAction) -> Void)?
+
+    init(content: WindowContent) {
+        self.content = content
+    }
+
+    func send(_ action: WindowAction) {
+        onAction?(action)
+    }
+
+    /// Replaces what is shown; nothing is redrawn when nothing changed.
+    func show(_ new: WindowContent) {
+        if new != content { content = new }
+    }
+}
+
+/// The main window: an ordinary AppKit window around the SwiftUI views.
+///
+/// The app lives in the menu bar and has no Dock icon. While the window is open it is an
+/// ordinary app, with a Dock icon and a menu bar of its own, so that the window can be found
+/// again; when the window closes it goes back to the menu bar.
+@MainActor
+final class MainWindowController: NSObject, NSWindowDelegate {
+    let model: WindowViewModel
+    private var window: NSWindow?
+    private let home: URL
+    private let log: (String) -> Void
+    /// Told when the window has gone from the screen.
+    var onClose: (() -> Void)?
+    /// Told when the window becomes the one that is typed into (it may show something stale).
+    var onFocus: (() -> Void)?
+
+    init(model: WindowViewModel, home: URL, log: @escaping (String) -> Void) {
+        self.model = model
+        self.home = home
+        self.log = log
+    }
+
+    var isVisible: Bool { window?.isVisible ?? false }
+
+    private func makeWindow() -> NSWindow {
+        let hosting = NSHostingController(rootView: WindowRootView(model: model))
+        // The window decides its size; the views fill it.
+        hosting.sizingOptions = []
+        let made = NSWindow(contentViewController: hosting)
+        made.title = model.content.windowTitle
+        made.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+        made.isReleasedWhenClosed = false
+        made.isRestorable = false
+        made.tabbingMode = .disallowed
+        made.setContentSize(NSSize(width: 880, height: 600))
+        made.contentMinSize = NSSize(width: 760, height: 520)
+        made.center()
+        made.delegate = self
+        return made
+    }
+
+    /// Brings the window to the screen and, where the system lets it, to the front.
+    func show(dark: Bool? = nil) {
+        let window = self.window ?? makeWindow()
+        self.window = window
+        if let dark = dark {
+            window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+        }
+        if NSApplication.shared.activationPolicy() != .regular {
+            _ = NSApplication.shared.setActivationPolicy(.regular)
+        }
+        window.makeKeyAndOrderFront(nil)
+        NSApplication.shared.activate()
+        // Activation is a request the system may turn down; the window is shown regardless.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self = self, let window = self.window, window.isVisible, !NSApplication.shared.isActive else { return }
+                window.orderFrontRegardless()
+            }
+        }
+    }
+
+    func close() {
+        window?.close()
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        // The window is still on the screen inside this call; the Dock icon goes once it is not.
+        DispatchQueue.main.async { [weak self] in
+            MainActor.assumeIsolated { self?.afterClose() }
+        }
+    }
+
+    private func afterClose() {
+        guard !isVisible else { return }
+        if NSApplication.shared.activationPolicy() != .accessory {
+            _ = NSApplication.shared.setActivationPolicy(.accessory)
+        }
+        onClose?()
+    }
+
+    func windowDidBecomeKey(_ notification: Notification) {
+        onFocus?()
+    }
+
+    // MARK: For the tests
+
+    private var debugDirectory: URL { home.appendingPathComponent("debug", isDirectory: true) }
+
+    /// Draws a view, with everything in it, into a picture file.
+    private func picture(of view: NSView, to url: URL) -> Bool {
+        view.layoutSubtreeIfNeeded()
+        guard let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return false }
+        view.cacheDisplay(in: view.bounds, to: bitmap)
+        guard let data = bitmap.representation(using: .png, properties: [:]) else { return false }
+        do {
+            try data.write(to: url, options: .atomic)
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    /// What is on the screen, as JSON, with pictures of the window written next to the state
+    /// files: the scripts that test the window cannot see it any other way.
+    func facts(name: String) -> String {
+        let app = NSApplication.shared
+        var facts: [String: Any] = [:]
+        switch app.activationPolicy() {
+        case .regular: facts["policy"] = "regular"
+        case .accessory: facts["policy"] = "accessory"
+        case .prohibited: facts["policy"] = "prohibited"
+        @unknown default: facts["policy"] = "unknown"
+        }
+        facts["active"] = app.isActive
+        facts["frontmost"] = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? ""
+        facts["page"] = model.content.page.rawValue
+        facts["controls"] = model.content.controls.map(\.id)
+        if let screen = NSScreen.main {
+            facts["screen"] = [Double(screen.frame.width), Double(screen.frame.height)]
+            facts["screenVisible"] = [Double(screen.visibleFrame.width), Double(screen.visibleFrame.height)]
+            facts["screenScale"] = Double(screen.backingScaleFactor)
+        }
+        guard let window = window else {
+            facts["window"] = 0
+            facts["visible"] = false
+            return MainWindowController.json(facts)
+        }
+        facts["window"] = window.windowNumber
+        facts["visible"] = window.isVisible
+        facts["key"] = window.isKeyWindow
+        facts["onScreen"] = window.occlusionState.contains(.visible)
+        facts["frame"] = [Double(window.frame.origin.x), Double(window.frame.origin.y), Double(window.frame.width), Double(window.frame.height)]
+        facts["scale"] = Double(window.backingScaleFactor)
+        facts["dark"] = window.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        if window.isVisible, let content = window.contentView {
+            try? FileManager.default.createDirectory(at: debugDirectory, withIntermediateDirectories: true)
+            var pictures: [String: String] = [:]
+            let inside = debugDirectory.appendingPathComponent("\(name)-content.png")
+            if picture(of: content, to: inside) { pictures["content"] = inside.path }
+            // The view around the content draws the title bar as well.
+            if let frame = content.superview {
+                let whole = debugDirectory.appendingPathComponent("\(name)-frame.png")
+                if picture(of: frame, to: whole) { pictures["frame"] = whole.path }
+            }
+            facts["pictures"] = pictures
+        }
+        return MainWindowController.json(facts)
+    }
+
+    private static func json(_ object: [String: Any]) -> String {
+        guard let data = try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]) else { return "{}" }
+        return String(decoding: data, as: UTF8.self)
+    }
+}

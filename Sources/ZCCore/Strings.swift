@@ -168,6 +168,19 @@ public enum StringKey: String, CaseIterable, Sendable {
     case firefoxPoliciesDisabled
     case policyLayerSystem
     case policyLayerManaged
+
+    // The main window and the menus the app has while the window is open.
+    case menuOpenWindow
+    case appMenuHide
+    case appMenuQuit
+    case menuEdit
+    case menuCut
+    case menuCopy
+    case menuPaste
+    case menuSelectAll
+    case menuWindow
+    case menuMinimize
+    case menuCloseWindow
 }
 
 public enum Strings {
@@ -392,6 +405,23 @@ public enum Strings {
             return ("系统级的 EnterprisePoliciesEnabled 不是 true", "EnterprisePoliciesEnabled at the system level is not true")
         case .policyLayerSystem: return ("系统级", "system")
         case .policyLayerManaged: return ("受管级", "managed")
+        default: return window(key)
+        }
+    }
+
+    private static func window(_ key: StringKey) -> (zh: String, en: String) {
+        switch key {
+        case .menuOpenWindow: return ("打开 ZoneCloak…", "Open ZoneCloak…")
+        case .appMenuHide: return ("隐藏 ZoneCloak", "Hide ZoneCloak")
+        case .appMenuQuit: return ("退出 ZoneCloak", "Quit ZoneCloak")
+        case .menuEdit: return ("编辑", "Edit")
+        case .menuCut: return ("剪切", "Cut")
+        case .menuCopy: return ("拷贝", "Copy")
+        case .menuPaste: return ("粘贴", "Paste")
+        case .menuSelectAll: return ("全选", "Select All")
+        case .menuWindow: return ("窗口", "Window")
+        case .menuMinimize: return ("最小化", "Minimize")
+        case .menuCloseWindow: return ("关闭窗口", "Close Window")
         default: return (key.rawValue, key.rawValue)
         }
     }

@@ -23,7 +23,16 @@ final class AppHost: ServiceHost {
 
     func showMenu(holdSeconds: Double) { onShowMenu?(holdSeconds) }
 
-    func showSettings() {}
+    var onShowWindow: ((WindowRequest, @escaping (String) -> Void) -> Void)?
+    var onWindowText: ((WindowRequest) -> String)?
+    var onPressControl: ((String) -> String?)?
+
+    func showWindow(_ request: WindowRequest, completion: @escaping (String) -> Void) {
+        guard let show = onShowWindow else { return completion("") }
+        show(request, completion)
+    }
+    func windowText(_ request: WindowRequest) -> String { onWindowText?(request) ?? "" }
+    func pressControl(_ id: String) -> String? { onPressControl.map { $0(id) } ?? "there is no window" }
 
     func terminate() { onTerminate?() }
 

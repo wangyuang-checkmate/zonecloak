@@ -57,7 +57,9 @@ private final class RSProbeHost: ServiceHost {
     }
 
     func showMenu(holdSeconds: Double) { insideACall?("menu") }
-    func showSettings() {}
+    func showWindow(_ request: WindowRequest, completion: @escaping (String) -> Void) { completion("") }
+    func windowText(_ request: WindowRequest) -> String { "" }
+    func pressControl(_ id: String) -> String? { nil }
 
     func terminate() {
         terminated += 1

@@ -179,7 +179,27 @@ final class FakeHost: ServiceHost {
         menuShown.append(holdSeconds)
         whileMenuIsShown?()
     }
-    func showSettings() {}
+    private(set) var windowRequests: [WindowRequest] = []
+    private(set) var pressed: [String] = []
+    /// What the window answers; a control that is not on the page is not pressed.
+    var windowFacts = ""
+    var windowLines = ""
+    var controls: Set<String>?
+    /// When `false` the window never says that it is up.
+    var windowAnswers = true
+    func showWindow(_ request: WindowRequest, completion: @escaping (String) -> Void) {
+        windowRequests.append(request)
+        if windowAnswers { completion(request.wantsFacts ? windowFacts : "") }
+    }
+    func windowText(_ request: WindowRequest) -> String {
+        windowRequests.append(request)
+        return windowLines
+    }
+    func pressControl(_ id: String) -> String? {
+        if let controls = controls, !controls.contains(id) { return "no control '\(id)' on this page" }
+        pressed.append(id)
+        return nil
+    }
     /// What the app does when the service says the process may end (the app delegate's part).
     var onTerminate: (() -> Void)?
     /// What happens while the menu is held open (the run loop runs: timers fire, events arrive).

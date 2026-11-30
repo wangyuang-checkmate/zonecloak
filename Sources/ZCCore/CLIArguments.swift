@@ -48,6 +48,8 @@ public enum CLIArguments {
               enable | disable                the master switch
               autostart on | off              start ZoneCloak with the login session
               restore                         undo every change ZoneCloak made outside itself
+              show [overview|apps|zone|check|settings]
+                                              open the ZoneCloak window, on that page
               quit                            quit ZoneCloak
               version
 
@@ -76,6 +78,8 @@ public enum CLIArguments {
               enable | disable                总开关
               autostart on | off              登录时启动 ZoneCloak
               restore                         撤销 ZoneCloak 对外做过的每一处改动
+              show [overview|apps|zone|check|settings]
+                                              打开 ZoneCloak 的窗口，并停在指定的那一页
               quit                            退出 ZoneCloak
               version
 
@@ -250,12 +254,56 @@ public enum CLIArguments {
                 return .success(Invocation(command: command))
             }
 
+        case "show":
+            let showUsage = use + "zonecloak show [" + WindowPage.allCases.map(\.rawValue).joined(separator: "|") + "]"
+            guard rest.count <= 1 else { return .failure(UsageError(showUsage)) }
+            if let page = rest.first, WindowPage(rawValue: page) == nil { return .failure(UsageError(showUsage)) }
+            return .success(Invocation(command: .showWindow(page: rest.first)))
+
         case "debug":
             // For the test scripts; not in the overview and not translated.
-            guard let what = rest.first else { return .failure(UsageError("usage: zonecloak debug show-menu [--hold N] | show-settings")) }
+            let debugUsage = "usage: zonecloak debug show-menu [--hold N] | window [--page P] [--sample S] [--lang zh|en] [--dark] [--close]"
+                + " | dump [--page P] [--sample S] [--lang zh|en] | press <control>"
+            guard let what = rest.first else { return .failure(UsageError(debugUsage)) }
             switch what {
-            case "show-settings":
-                return rest.count == 1 ? .success(Invocation(command: .debugShowSettings)) : .failure(UsageError("'debug show-settings' takes no arguments"))
+            case "window", "dump":
+                var page: String?
+                var sample: String?
+                var lang: String?
+                var dark = false
+                var close = false
+                var index = 1
+                while index < rest.count {
+                    let token = rest[index]
+                    let value: String? = index + 1 < rest.count ? rest[index + 1] : nil
+                    switch token {
+                    case "--page":
+                        guard page == nil, let value = value, WindowPage(rawValue: value) != nil else { return .failure(UsageError(debugUsage)) }
+                        page = value
+                        index += 2
+                    case "--sample":
+                        guard sample == nil, let value = value, WindowSamples.names.contains(value) else { return .failure(UsageError(debugUsage)) }
+                        sample = value
+                        index += 2
+                    case "--lang":
+                        guard lang == nil, let value = value, WindowLanguageName.all[value] != nil else { return .failure(UsageError(debugUsage)) }
+                        lang = value
+                        index += 2
+                    case "--dark" where what == "window" && !dark:
+                        dark = true
+                        index += 1
+                    case "--close" where what == "window" && !close:
+                        close = true
+                        index += 1
+                    default:
+                        return .failure(UsageError(debugUsage))
+                    }
+                }
+                if what == "dump" { return .success(Invocation(command: .debugDump(page: page, sample: sample, language: lang))) }
+                return .success(Invocation(command: .debugWindow(page: page, sample: sample, language: lang, dark: dark, close: close)))
+            case "press":
+                guard rest.count == 2, CLIProtocol.isControlIdentifier(rest[1]) else { return .failure(UsageError("usage: zonecloak debug press <control>")) }
+                return .success(Invocation(command: .debugPress(control: rest[1])))
             case "show-menu":
                 var hold = 3.0
                 if rest.count == 3, rest[1] == "--hold", let value = Double(rest[2]), value >= 0, value <= 60 {

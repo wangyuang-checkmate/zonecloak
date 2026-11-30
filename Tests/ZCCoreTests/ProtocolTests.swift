@@ -40,7 +40,42 @@ final class ProtocolTests: XCTestCase {
         try roundTrip(.quit(handover: false))
         try roundTrip(.version)
         try roundTrip(.debugShowMenu(holdSeconds: 3))
-        try roundTrip(.debugShowSettings)
+        try roundTrip(.showWindow(page: nil))
+        try roundTrip(.showWindow(page: "apps"))
+        try roundTrip(.debugWindow(page: nil, sample: nil, language: nil, dark: false, close: false))
+        try roundTrip(.debugWindow(page: "zone", sample: "configured", language: "zh", dark: true, close: false))
+        try roundTrip(.debugWindow(page: nil, sample: nil, language: nil, dark: false, close: true))
+        try roundTrip(.debugDump(page: "check", sample: "checkPassed", language: "en"))
+        try roundTrip(.debugDump(page: nil, sample: nil, language: nil))
+        try roundTrip(.debugPress(control: "apps.row.com.google.Chrome.action"))
+    }
+
+    /// What the window commands may carry is a closed set too: a page and a sample by name, a
+    /// language, and the id of a control. Never a path or free text.
+    func testWindowCommandsCarryOnlyKnownNames() {
+        func rejected(_ command: CLICommand, _ field: String, file: StaticString = #filePath, line: UInt = #line) {
+            XCTAssertThrowsError(try CLIProtocol.encode(CLIRequest(id: id, createdAt: now, command: command)), file: file, line: line) {
+                XCTAssertEqual($0 as? ProtocolError, .invalid(field), file: file, line: line)
+            }
+        }
+        rejected(.showWindow(page: "preferences"), "page")
+        rejected(.showWindow(page: "../apps"), "page")
+        rejected(.debugWindow(page: "apps", sample: "no-such-sample", language: nil, dark: false, close: false), "sample")
+        rejected(.debugWindow(page: nil, sample: nil, language: "fr", dark: false, close: false), "language")
+        rejected(.debugDump(page: "nope", sample: nil, language: nil), "page")
+        rejected(.debugPress(control: ""), "control")
+        rejected(.debugPress(control: "a b"), "control")
+        rejected(.debugPress(control: "/Applications/Safari.app"), "control")
+        rejected(.debugPress(control: String(repeating: "a", count: 121)), "control")
+        for page in WindowPage.allCases {
+            XCTAssertNoThrow(try CLIProtocol.encode(CLIRequest(id: id, createdAt: now, command: .showWindow(page: page.rawValue))))
+        }
+        for sample in WindowSamples.names {
+            XCTAssertNoThrow(try CLIProtocol.encode(CLIRequest(id: id, createdAt: now,
+                                                             command: .debugDump(page: nil, sample: sample, language: nil))), sample)
+        }
+        XCTAssertThrowsError(try decode(#"{"id":"\#(id)","createdAt":\#(now),"command":"showWindow","page":"apps","path":"/tmp/x"}"#))
+        XCTAssertThrowsError(try decode(#"{"id":"\#(id)","createdAt":\#(now),"command":"debugWindow","dark":"yes","close":false}"#))
     }
 
     func testUnknownCommandsAndStrayFieldsAreRejected() {

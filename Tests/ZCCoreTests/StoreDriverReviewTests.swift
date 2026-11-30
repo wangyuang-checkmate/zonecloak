@@ -126,7 +126,9 @@ private final class ExitingHost: ServiceHost {
 
     func runDoctor(_ options: DoctorOptions, completion: @escaping (DoctorReport) -> Void) {}
     func showMenu(holdSeconds: Double) {}
-    func showSettings() {}
+    func showWindow(_ request: WindowRequest, completion: @escaping (String) -> Void) { completion("") }
+    func windowText(_ request: WindowRequest) -> String { "" }
+    func pressControl(_ id: String) -> String? { nil }
     func terminate() {
         terminations += 1
         onTerminate?()
@@ -355,7 +357,9 @@ private final class Town {
         init(town: Town) { self.town = town }
         func runDoctor(_ options: DoctorOptions, completion: @escaping (DoctorReport) -> Void) {}
         func showMenu(holdSeconds: Double) {}
-        func showSettings() {}
+        func showWindow(_ request: WindowRequest, completion: @escaping (String) -> Void) { completion("") }
+        func windowText(_ request: WindowRequest) -> String { "" }
+        func pressControl(_ id: String) -> String? { nil }
         func terminate() { onTerminate?() }
         func read(_ target: OwnedTarget) -> PlistValue? { town.external[target] }
         func apply(_ op: ManifestOp) -> Bool {
@@ -1779,7 +1783,8 @@ final class StoreDriverReviewTests: XCTestCase {
             .setRule(app: FakePlatform.word, mode: "follow", enforce: "auto"), .removeRule(app: chrome), .setStartAtLogin(true),
             .open(app: chrome, urls: ["https://example.com/"], restart: true), .relaunch(app: chrome), .relaunchAll,
             .cancel(app: chrome), .resume(app: chrome), .restore, .setEnabled(false), .version, .debugShowMenu(holdSeconds: 1),
-            .debugShowSettings,
+            .showWindow(page: nil), .debugWindow(page: "apps", sample: nil, language: nil, dark: false, close: false),
+            .debugDump(page: nil, sample: nil, language: nil), .debugPress(control: "overview.switch"),
         ]
         for command in commands {
             let refused = bench.ask(command)
@@ -1797,6 +1802,8 @@ final class StoreDriverReviewTests: XCTestCase {
         XCTAssertEqual(bench.host.applied.count, applied)
         XCTAssertEqual(bench.host.doctorRuns, [])
         XCTAssertEqual(bench.host.menuShown, [])
+        XCTAssertEqual(bench.host.windowRequests, [])
+        XCTAssertEqual(bench.host.pressed, [])
         XCTAssertEqual(bench.platform.terminated, [])
         XCTAssertEqual(bench.host.terminated, 0)
 

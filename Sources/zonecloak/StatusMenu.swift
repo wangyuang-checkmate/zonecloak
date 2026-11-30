@@ -11,6 +11,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     private let service: Service
     private var commands: [MenuCommand] = []
     var onOpenDoctor: (() -> Void)?
+    var onOpenWindow: (() -> Void)?
     /// While something the user asked for from the menu is under way (the self-check takes a while).
     var busy = false {
         didSet { refresh() }
@@ -23,6 +24,10 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         menu.delegate = self
         menu.autoenablesItems = false
         item.menu = menu
+        // A picture the system colours for a light or a dark menu bar; what needs saying is
+        // said by the letters next to it, not by the picture.
+        item.button?.image = Glyph.statusImage()
+        item.button?.imagePosition = .imageLeading
         refresh()
     }
 
@@ -33,7 +38,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     /// Updates the item in the menu bar. The exclamation mark says that something wants attention.
     func refresh() {
         let input = service.menuInput()
-        item.button?.title = busy ? "ZC …" : (input.attention.isEmpty ? "ZC" : "ZC !")
+        item.button?.title = busy ? " …" : (input.attention.isEmpty ? "" : " !")
         item.button?.appearsDisabled = !input.enabled
         item.button?.toolTip = MenuModel.build(input, language: service.language).first?.title
     }
@@ -70,6 +75,8 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         guard sender.tag >= 0, sender.tag < commands.count else { return }
         let command = commands[sender.tag]
         switch command {
+        case .openWindow:
+            onOpenWindow?()
         case .openDoctor:
             onOpenDoctor?()
         case .relaunch(let app):
