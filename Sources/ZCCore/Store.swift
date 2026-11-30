@@ -223,6 +223,13 @@ public final class Store {
     /// the lock file of the state directory.
     public var holdsLock: Bool { lockDescriptor >= 0 && !lostTheLockFile }
 
+    /// Whether there is a state directory at the path right now (the one this store was made
+    /// for, or one that somebody made anew after it was removed).
+    public var homeIsThere: Bool {
+        var info = stat()
+        return lstat(home.path, &info) == 0
+    }
+
     /// The lock is on a file. When the state directory is deleted, and perhaps made anew by a
     /// command line, that file has no name any more: somebody else can lock the new one, and
     /// this process is no longer the one writer. Always `false` for a store that holds no lock.

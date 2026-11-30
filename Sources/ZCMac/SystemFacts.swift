@@ -51,6 +51,12 @@ public enum SystemFacts {
     }
 
     /// Runs a command-line tool and returns its exit status and combined output.
+    ///
+    /// The caller is blocked until the tool has ended, and nothing else runs on its thread
+    /// meanwhile. `Process.waitUntilExit()` would not do: it polls the run loop while it waits
+    /// (Apple's documentation says so), and then a timer, a look at the inbox or the system's
+    /// quit question arrives in the middle of whatever called this: a reconciliation that has
+    /// journalled a change and not made it yet, a quit that is taking things back.
     public static func run(_ path: String, _ arguments: [String]) -> (status: Int32, output: String) {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: path)
@@ -58,13 +64,21 @@ public enum SystemFacts {
         let pipe = Pipe()
         process.standardOutput = pipe
         process.standardError = pipe
+        let ended = DispatchSemaphore(value: 0)
+        process.terminationHandler = { _ in ended.signal() }
         do {
             try process.run()
         } catch {
             return (-1, "")
         }
+        // Until the tool closes its output, which it does when it ends.
         let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
+        // Then until the system has taken note of its end: told by the handler, or seen by
+        // looking. Only a tool that still counts as running two seconds after closing its
+        // output is waited for the old way, rather than not at all.
+        var looks = 0
+        while process.isRunning, looks < 200, ended.wait(timeout: .now() + .milliseconds(10)) == .timedOut { looks += 1 }
+        if process.isRunning { process.waitUntilExit() }
         return (process.terminationStatus, String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
     }
 

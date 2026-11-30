@@ -1276,21 +1276,6 @@ final class StoreDriverFindingsTests: XCTestCase {
         XCTAssertNotNil(town.running, "and the app it started is gone" + town.account)
     }
 
-    // VERIFY PROBE (not a finding of the review): a quit that is still in the inbox when another
-    // command's instance comes up, before the quit's own command line has looked again.
-    func testVERIFY_aStaleQuitMeetsTheInstanceOfTheNextCommand() {
-        let town = Town(seed: 3)
-        town.exitDelay = { 0.3 }
-        town.appStarts(.plain, at: 0)
-        town.commandLine("first quit", at: 1.0, ["quit"])
-        town.commandLine("second quit", at: 1.2, ["quit"])
-        town.commandLine("zone", at: 1.5, ["zone", "Asia/Tokyo"])
-        town.run(until: 120)
-        print("VERIFY-STORY stale quit:" + town.account)
-        for item in town.told { print("VERIFY-TOLD \(item.name): exit \(item.exitCode) \(item.output) after \(item.ended - item.began) s") }
-        print("VERIFY-RUNNING \(town.running != nil)")
-    }
-
     // MARK: C2 — the command line gives up without a last look at the outbox
 
     func testC2_anAnswerThatArrivesInTheLastNapIsDelivered() throws {
@@ -2088,5 +2073,91 @@ final class StoreDriverReviewTests: XCTestCase {
             XCTAssertNil(town.holder, "seed \(seed): somebody still holds the state directory" + town.account)
             XCTAssertFalse(Store(home: town.root).isLocked(), "seed \(seed)" + town.account)
         }
+    }
+}
+
+// MARK: - Review of f4361fa..HEAD (service, store, command line): stories with several processes
+//
+// Added by the review before the first prerelease; in this file because the harnesses above
+// (Town, Desk) are private to it. Each test named test<id>_… failed on the code as reviewed.
+
+final class ServiceReviewStoriesTests: XCTestCase {
+
+    // MARK: R2 — the instance that lost its state directory takes the login item away from the instance that came next
+
+    func testR2_theLoginItemOfTheNextInstanceSurvivesTheLeavingOfTheOneThatLostItsDirectory() {
+        let town = Town(seed: 21)
+        // Once the inbox directory is deleted the watcher of the first app sees nothing more
+        // (InboxWatcher.swift); what is left is its look every five seconds.
+        town.pollInterval = 5
+        town.appStarts(.plain, at: 0)
+        town.commandLine("on", at: 0.5, ["autostart", "on"])
+        // "Reset and set up again": the folder is deleted while the app runs, and the next
+        // command follows at once.
+        town.happens(at: 7, "the state directory is deleted") { [root = town.root] in
+            try? FileManager.default.removeItem(at: root)
+        }
+        town.commandLine("on again", at: 7.5, ["autostart", "on"])
+        town.run(until: 60)
+
+        // (For a few seconds two instances are alive, the old one on its way out: that is the
+        // design, and the only remark the town makes here.)
+        XCTAssertEqual(town.broken.filter { !$0.hasPrefix("two instances hold the state directory") }, [], town.account)
+        XCTAssertEqual(town.told("on")?.exitCode, 0, town.account)
+        XCTAssertEqual(town.told("on again")?.output, "start at login: on", town.account)
+        XCTAssertEqual(town.instances.filter { !$0.gone }.count, 1, "one app is left, the new one" + town.account)
+        // The new instance found the item registered and answered "on" without a journal entry
+        // of its own; seconds later the old one, leaving, took "its" item back.
+        XCTAssertEqual(town.external[.loginItem], .bool(true),
+                       "the user was told \"start at login: on\" by the app that is running, and the login item is gone" + town.account)
+    }
+
+    /// The control: when the old instance has left before the next command, all is well.
+    func testR2_afterTheOldInstanceHasLeftAutostartOnRegistersAgain() {
+        let town = Town(seed: 22)
+        town.pollInterval = 5
+        town.appStarts(.plain, at: 0)
+        town.commandLine("on", at: 0.5, ["autostart", "on"])
+        town.happens(at: 7, "the state directory is deleted") { [root = town.root] in
+            try? FileManager.default.removeItem(at: root)
+        }
+        town.commandLine("on again", at: 20, ["autostart", "on"])
+        town.run(until: 60)
+        XCTAssertEqual(town.broken, [], town.account)
+        XCTAssertEqual(town.told("on again")?.output, "start at login: on", town.account)
+        XCTAssertEqual(town.external[.loginItem], .bool(true), town.account)
+    }
+
+    // MARK: A1 — S13 again: the size of a request is checked with a time stamp of one character
+
+    func testA1_addressesThatFitOnlyWithoutTheRealTimeStampAreAUsageError() throws {
+        let desk = try Desk()
+        XCTAssertEqual(desk.appArrives(.plain), .run)
+        XCTAssertEqual(desk.run(["zone", "Asia/Tokyo"]).result.exitCode, 0)
+        XCTAssertEqual(desk.run(["rule", "set", "chrome"]).result.exitCode, 0)
+
+        // Two addresses that make the request exactly as large as a request may be when it is
+        // encoded the way CLIArguments checks it: with the id of zeros and the time stamp "0".
+        func addresses(padding: Int) -> [String] {
+            ["https://example.com/1?q=" + String(repeating: "a", count: 1900),
+             "https://example.com/2?q=" + String(repeating: "a", count: padding)]
+        }
+        func checkedSize(_ urls: [String]) throws -> Int {
+            try JSONSerialization.data(withJSONObject: [
+                "id": "00000000-0000-0000-0000-000000000000", "createdAt": 0.0, "command": "open",
+                "app": "com.google.Chrome", "urls": urls, "restart": false,
+            ] as [String: Any], options: [.sortedKeys]).count
+        }
+        var padding = 1900
+        while try checkedSize(addresses(padding: padding + 1)) <= CLIProtocol.maxRequestBytes { padding += 1 }
+        let urls = addresses(padding: padding)
+        XCTAssertLessThanOrEqual(urls.map(\.count).max() ?? 0, CLIProtocol.maxURLLength)
+        // (On the code as reviewed CLIArguments.parse lets these through.)
+
+        let outcome = desk.run(["open", "chrome"] + urls)
+        // The request that is really sent carries the time of day (seventeen characters on a
+        // Mac today), is larger than a request may be, and Store.submit fails: "did not answer".
+        XCTAssertNotEqual(outcome.result.output, "ZoneCloak did not answer",
+                          "exit \(outcome.result.exitCode): nothing was sent to the app, which is running")
     }
 }

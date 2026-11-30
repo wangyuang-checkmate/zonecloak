@@ -241,7 +241,9 @@ public enum CLIArguments {
                     try CLIProtocol.check(command)
                     // Each address may be within its limit and the request as a whole still too
                     // large to be sent; that is found here, not when the app seems not to answer.
-                    _ = try CLIProtocol.encode(CLIRequest(id: "00000000-0000-0000-0000-000000000000", createdAt: 0, command: command))
+                    // (With a time stamp as wide as a real one: the request that is sent carries the time of day.)
+                    _ = try CLIProtocol.encode(CLIRequest(id: "00000000-0000-0000-0000-000000000000",
+                                                          createdAt: CLIProtocol.widestTimestamp, command: command))
                 } catch {
                     return fail("网址太多或太长", "too many or too long addresses")
                 }

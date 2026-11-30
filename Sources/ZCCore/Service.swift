@@ -62,12 +62,18 @@ public final class Service {
     private var lookDepth = 0
     /// The process is to end as soon as the outermost look at the inbox is over.
     private var endOwed = false
+    /// Requests taken from the inbox that no look has got to yet. Kept here, not in the look,
+    /// because a look can be cut short: when the tool finishes quitting inside one (the
+    /// system's question arrived while a request was being handled), these are answered then.
+    private var taken: [CLIRequest] = []
     /// Clicks in the menu that are being carried out (one may keep a message window open).
     private var performDepth = 0
     /// The waiter of the quit under way; its answer ends the process.
     private var quitWaiter: Int?
     /// Everything is on disk and nothing more will be written: the process may end.
     public private(set) var quitFinished = false
+    /// The finishing has begun (it runs once).
+    private var quitFinishing = false
     /// The state directory was removed while this instance ran; it leaves.
     public private(set) var stateDirectoryGone = false
     /// The zone the self-check has put into the login session for a moment, while it is there.
@@ -250,7 +256,24 @@ public final class Service {
 
     public func start() {
         driver.start()
-        _ = reconcile()
+        // A variable in the login session does not outlive that session: an entry for one that
+        // was written before this login began is about a variable that is gone, and a variable
+        // of the same name and value found now is somebody else's.
+        if let login = driver.world.loginTime {
+            let stale = manifest.entries.filter { entry in
+                if case .sessionEnv = entry.target { return entry.writtenAt < login }
+                return false
+            }
+            if !stale.isEmpty {
+                manifest.forget(stale.map(\.target))
+                saveManifest()
+            }
+        }
+        // A start of the tool takes back what an earlier run left; it writes nothing outside
+        // the tool's files. In particular the login item is registered when somebody asks for
+        // it and at no other time: one that the user removed in System Settings stays removed,
+        // and the status says that the tool will not start at login.
+        _ = reconcile(writes: false)
         pollInbox()
     }
 
@@ -303,8 +326,8 @@ public final class Service {
             return
         }
         let now = platform.now()
-        let taken = store.takeRequests(now: now)
-        for rejected in taken.rejected {
+        let found = store.takeRequests(now: now)
+        for rejected in found.rejected {
             platform.log("inbox: dropped \(rejected.fileName): \(rejected.reason)")
             // Whoever wrote a file with a request's name may be waiting: tell them rather than let them time out.
             if let id = rejected.id {
@@ -313,7 +336,9 @@ public final class Service {
         }
         // Quits last: what arrived in the same look is carried out before the tool leaves.
         func isQuit(_ request: CLIRequest) -> Bool { if case .quit = request.command { return true } else { return false } }
-        for request in taken.requests.filter({ !isQuit($0) }) + taken.requests.filter(isQuit) {
+        taken.append(contentsOf: found.requests.filter { !isQuit($0) } + found.requests.filter(isQuit))
+        while !taken.isEmpty {
+            let request = taken.removeFirst()
             handle(request) { [weak self] response in self?.send(response) }
         }
         store.sweepOutbox(now: now)
@@ -342,7 +367,12 @@ public final class Service {
     private func leaveIfStateDirectoryIsGone() {
         guard stateDirectoryGone, quitMode == nil, performDepth == 0 else { return }
         sessionProbe = nil
-        let outcome = reconcile(desired: [:], unwantedLoginItemGoes: true)
+        // The login item belongs to the app, not to this instance. When the directory has been
+        // made anew, a successor is coming or already running, and may just have told the user
+        // that the item is on: then only this instance's own variables are taken back.
+        let successor = store.homeIsThere
+        let outcome = reconcile(desired: [:], only: successor ? Set(Service.sessionProbeTargets) : nil,
+                                unwantedLoginItemGoes: !successor)
         for target in outcome.failed { platform.log("could not be taken back before leaving: \(target.displayName)") }
         beginQuit(handover: true, completion: {})
     }
@@ -471,11 +501,14 @@ public final class Service {
             reply(ok(withRestartHint(t(.cliRuleRemoved, ["app": name(app)]))))
 
         case .setStartAtLogin(let on):
-            var config = driver.config
+            let before = driver.config
+            var config = before
             config.startAtLogin = on
             guard commit(config) else { reply(failed(t(.cliWriteFailed))); return }
             let outcome = reconcile(unwantedLoginItemGoes: !on)
             if outcome.failed.contains(.loginItem) || outcome.conflicts.contains(where: { $0.target == .loginItem }) {
+                // The setting goes back to what it was, so that it says what the answer says.
+                _ = commit(before)
                 reply(failed(t(.cliLoginItemFailed, ["reason": OwnedTarget.loginItem.displayName])))
             } else if on && host.loginItemNeedsApproval {
                 reply(ok(t(.cliLoginItemNeedsApproval)))
@@ -697,9 +730,11 @@ public final class Service {
     ///   says it is not wanted (autostart off, restore), it is taken back even without a journal
     ///   entry for it. Never at a start of the tool: an entry the user added in System Settings
     ///   would be gone the next time the tool starts.
+    /// - `writes`: `false` only takes back; what the configuration asks for and is not there is
+    ///   left for the request that asks for it.
     @discardableResult
     public func reconcile(desired override: [OwnedTarget: PlistValue]? = nil, only subset: Set<OwnedTarget>? = nil,
-                          unwantedLoginItemGoes: Bool = false) -> ReconcileOutcome {
+                          unwantedLoginItemGoes: Bool = false, writes: Bool = true) -> ReconcileOutcome {
         var outcome = ReconcileOutcome()
         var desired = override ?? desiredExternalState()
         var journal = manifest
@@ -707,7 +742,11 @@ public final class Service {
             desired = desired.filter { subset.contains($0.key) }
             journal.entries = manifest.entries.filter { subset.contains($0.target) }
         }
-        let plan = journal.plan(desired: desired, current: { [host] in host.read($0) }, now: platform.now())
+        var plan = journal.plan(desired: desired, current: { [host] in host.read($0) }, now: platform.now())
+        if !writes {
+            plan.record = []
+            plan.ops = plan.ops.filter { if case .write = $0 { return false } else { return true } }
+        }
         outcome.conflicts = plan.conflicts
         outcome.foreign = plan.foreign
         manifest.record(plan.record.filter { Service.isAllowed($0.target) })
@@ -769,8 +808,12 @@ public final class Service {
             lines.append(t(.cliSystemZoneReminder, ["zone": driver.world.systemZone, "home": home]))
         }
         if saved { lines.append(t(.cliRestoreSwitchedOff)) }
-        if manifestWasReset { lines.append(t(.noticeFileReset, ["file": "manifest.json"])) }
-        return (saved && !manifestWasReset && outcome.conflicts.isEmpty && outcome.failed.isEmpty, lines.joined(separator: "\n"))
+        // Said once, by the restore that had to work without the journal; one that follows and
+        // finds nothing left to undo is a clean one.
+        let journalWasLost = manifestWasReset
+        manifestWasReset = false
+        if journalWasLost { lines.append(t(.noticeFileReset, ["file": "manifest.json"])) }
+        return (saved && !journalWasLost && outcome.conflicts.isEmpty && outcome.failed.isEmpty, lines.joined(separator: "\n"))
     }
 
     // MARK: Quitting
@@ -818,10 +861,15 @@ public final class Service {
     /// Runs once, whoever gets here first. Everything is on disk before the waiter of a quit that
     /// is under way gets its answer, because that answer ends the process.
     private func finishQuit(handover: Bool) {
-        guard !quitFinished else { return }
-        quitFinished = true
+        guard !quitFinishing else { return }
+        quitFinishing = true
         // Everybody still waiting gets an answer before the process goes away.
         for waiter in waiters where waiter.id != quitWaiter { resolve(waiter.id, (CLIExit.error, t(.cliShuttingDown))) }
+        // And so does every request that was taken from the inbox and not handled yet: the
+        // process may be gone before the look that took them gets back to them.
+        let unhandled = taken
+        taken = []
+        for request in unhandled { handle(request) { [weak self] response in self?.send(response) } }
         endSessionProbe()
         if handover {
             // The next version picks up where this one stops, by the rules for a tool that died.
@@ -831,6 +879,7 @@ public final class Service {
         }
         // What is on disk now is final: a timer that still fires before the process is gone changes nothing.
         driver.stop()
+        quitFinished = true
         if let waiting = quitWaiter { resolve(waiting, (CLIExit.ok, "")) }
     }
 
@@ -909,9 +958,15 @@ public final class Service {
                 driver.send(.userRelaunch(bundleID: app, urls: []))
             }
         case .toggleStartAtLogin:
-            var config = driver.config
+            let before = driver.config
+            var config = before
             config.startAtLogin.toggle()
-            if commit(config) { _ = reconcile(unwantedLoginItemGoes: !config.startAtLogin) }
+            if commit(config) {
+                let outcome = reconcile(unwantedLoginItemGoes: !config.startAtLogin)
+                if outcome.failed.contains(.loginItem) || outcome.conflicts.contains(where: { $0.target == .loginItem }) {
+                    _ = commit(before)
+                }
+            }
             onChange?()
         case .restoreAll:
             onMessage?(restore().text)
