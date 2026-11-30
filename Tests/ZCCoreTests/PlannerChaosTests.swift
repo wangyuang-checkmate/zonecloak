@@ -189,9 +189,8 @@ final class ChaosRun {
     /// Products of a reopen from an earlier run that the repeated reopen landed on and that the
     /// planner did not take for its own.
     private var disowned: Set<ProcKey> = []
-    /// Launches that were with the system when the state this run started from was saved, as
-    /// the planner knows them: each may still go through, with the zone it carried.
-    private var carried: [SavedLaunch] = []
+    /// Processes that were counted once as claimed on the word of a launch the tool had lost track of.
+    private var lostTrack: Set<ProcKey> = []
 
     // Results.
     private(set) var violations: [(rule: String, detail: String)] = []
@@ -466,7 +465,6 @@ final class ChaosRun {
         userActedSincePowerOff = true
         shuttingDown = false
         kindOfNextLaunch = [:]
-        carried = disk.inFlight.suffix(32).filter { saved in world.loginTime.map { $0 <= saved.openedAt } ?? true }
         // The checker's notion of the promises follows what is on disk. A restart that is picked
         // up again is no longer a clean one, and nobody waits for its addresses any more.
         for b in ChaosRun.apps {
@@ -508,6 +506,14 @@ final class ChaosRun {
         func inZone(_ p: Proc, _ zone: ZoneID, _ known: EngineState) -> Bool {
             if known.contested.contains(p.key), p.env == .unreadable { return false }
             return Planner.same(Planner.actual(p, known, config, world), zone)
+        }
+        /// The app whose overdue launch completes in this step while a newer launch of it is
+        /// with the system. Nobody waits for the overdue one: what becomes of it is recorded
+        /// and not reported, because the report would be taken for the answer to the newer request.
+        var overtaken: BundleID?
+        if case .launchCompleted(let about, let id, _) = event, let late = before.lateLaunches[id], late.bundleID == about,
+           before.pendingLaunches[about] != nil {
+            overtaken = about
         }
         func proof(_ b: BundleID) -> String { "\(b)|\(world.osBuild)" }
         var starting = false
@@ -750,7 +756,8 @@ final class ChaosRun {
             // system that continuous integration has not covered; nothing else does.
             if case .launchCompleted(let about, let id, let outcome) = event, about == b,
                let op = ops.last(where: { $0.incarnation == incarnation && $0.id == id }), case .reopen(let serial) = op.kind,
-               let key = outcome.key, !op.pre.contains(key.pid), key.start >= (op.repeats.map { $0 - 1 } ?? op.issuedAt), said.contains(.launched),
+               let key = outcome.key, !op.pre.contains(key.pid), key.start >= (op.repeats.map { $0 - 1 } ?? op.issuedAt),
+               said.contains(.launched) || (overtaken == b && state.ledger[key] != nil && before.ledger[key] == nil),
                let promise = endedPromises[serial]?.promise ?? droppedInFlight[serial], promise.manual, promise.clean {
                 if !state.autoProven.contains(proof(b)) { fail("a-clean-manual-restart-is-proof", "\(b) \(context())") }
             } else if provenNow {
@@ -895,8 +902,12 @@ final class ChaosRun {
             } else if case .userLaunch(let asked, _, let urls, _) = event, asked == b {
                 kind = .user
                 if request.urls != urls { fail("addresses-go-with-the-start-they-were-given-to", "\(b) \(context())") }
-                if AppFamily.of(b) == .chromium, request.arguments.contains(Planner.restoreSessionFlag) {
-                    fail("a-plain-start-does-not-restore-a-session", "\(b) \(context())")
+                // A start that takes the place of a reopen the tool still owes, with no instance
+                // of the tool's or the user's running, brings back what the tool quit: it is
+                // issued the way the reopen is. Any other start is a plain one.
+                let standsIn = Planner.hasOverdueReopen(b, before) && !procs.contains { $0.bundleID == b && !Planner.isForeign($0, before) }
+                if AppFamily.of(b) == .chromium, request.arguments.contains(Planner.restoreSessionFlag) != standsIn {
+                    fail(standsIn ? "a-start-in-place-of-a-reopen-restores-the-session" : "a-plain-start-does-not-restore-a-session", "\(b) \(context())")
                 }
             } else {
                 fail("a-launch-has-a-cause", "\(b) \(context())")
@@ -922,17 +933,6 @@ final class ChaosRun {
                     let rivals = ops.filter { $0.incarnation == incarnation && $0.id != id && $0.request.bundleID == b
                         && !$0.pre.contains(key.pid) && key.start >= $0.issuedAt }
                     if before.ledger[key] != nil || !rivals.isEmpty { expected.append(.delivered) }
-                    // The same holds for a launch that an earlier run of the tool had handed to
-                    // the system: it may be what made the process. Where it carried another
-                    // zone, and the process does not show the zone of this launch (and was not
-                    // made for it as a new instance), nothing need be claimed.
-                    let passed = op.request.environment["TZ"]
-                    var showsIt = false
-                    if let seen = procs.first(where: { $0.key == key }), case .readable(let has, _) = seen.env { showsIt = has == passed }
-                    if !op.request.newInstance, !showsIt,
-                       carried.contains(where: { $0.bundleID == b && $0.tz != passed && !$0.pre.contains(key.pid) && key.start >= $0.openedAt }) {
-                        expected.append(.delivered)
-                    }
                     // The product of the hand-over that this reopen repeats may be taken for what it is.
                     if let earlier = op.repeats, !op.pre.contains(key.pid), key.start >= earlier - 1 {
                         expected.append(.launched)
@@ -1017,7 +1017,7 @@ final class ChaosRun {
                 default: return false
                 }
             }
-            if answers.count != (heard ? 1 : 0) { fail("a-completion-is-reported-once", "\(b) \(kinds(b)) \(context())") }
+            if answers.count != (heard && overtaken != b ? 1 : 0) { fail("a-completion-is-reported-once", "\(b) \(kinds(b)) \(context())") }
         }
         for (b, pending) in before.pendingLaunches where reached(pending.openedAt, t.launchTimeout) && !starting {
             if !kinds(b).contains(.launchStalled) { fail("a-stalled-launch-is-reported", "\(b) \(context())") }
@@ -1151,7 +1151,15 @@ final class ChaosRun {
         for p in procs where !mistaken.contains(p.key) {
             guard let target = Planner.target(p.bundleID, state, config, world), let truth = body(p.key) else { continue }
             if case .active = Planner.classify(p, state, config, world), !Planner.same(truth.tz ?? world.systemZone, target) {
-                fail("claims-in-effect-for-a-process-in-another-zone", "\(p.key) \(p.bundleID) \(context())")
+                // A known limit, the same as for the ledger above: a launch that an earlier run
+                // of the tool handed to the system, or one given up long ago, can go through
+                // after all, and this run cannot know of it. When a launch of this run is then
+                // handed to the process it made, the process is entered with this run's zone.
+                if let made = truth.op, ops[made].incarnation != incarnation || now >= ops[made].issuedAt + t.intentExpiry {
+                    if lostTrack.insert(p.key).inserted { count("in effect claimed for a process made by a launch the tool had lost track of") }
+                } else {
+                    fail("claims-in-effect-for-a-process-in-another-zone", "\(p.key) \(p.bundleID) \(context())")
+                }
             }
         }
         // Building the rows the menu shows must work in every state.

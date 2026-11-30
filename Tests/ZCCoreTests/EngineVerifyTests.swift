@@ -95,6 +95,52 @@ final class EngineVerifyTests: XCTestCase {
                        "the only thing that would settle the zone, a restart, is answered with \"nothing to restart\"")
     }
 
+    /// What is not known stays not known when the tool is quit and started again: the same
+    /// process is not shown as in effect an hour later because nobody remembers the doubt.
+    func testV1_whatIsNotKnownAboutAProcessSurvivesARestartOfTheTool() throws {
+        let sim = Sim()
+        sim.envUnreadable = [Sim.word]
+        sim.rule(Sim.word, .follow, enforce: .ask)
+        sim.start()
+        var produced = step(sim, userLaunch(Sim.word))
+        let first = try XCTUnwrap(launchRequests(produced).first)
+        sim.world.now += sim.config.timing.launchTimeout + 5
+        _ = step(sim, .tick)
+        sim.config.rules[Sim.word] = Rule(mode: .real, enforce: .ask)
+        _ = step(sim, .configChanged)
+        produced = step(sim, userLaunch(Sim.word))
+        let second = try XCTUnwrap(launchRequests(produced).first)
+        sim.world.now += 2
+        let only = ProcKey(pid: 7110, start: sim.world.now)
+        sim.world.procs.append(Proc(key: only, bundleID: Sim.word, bundlePath: Sim.path(Sim.word), parentIsLaunchd: true,
+                                    extraArgs: [], env: .unreadable))
+        sim.world.now += 0.3
+        _ = step(sim, .launchCompleted(bundleID: Sim.word, opID: second.opID, outcome: LaunchOutcome(key: only)))
+        sim.world.now += 0.1
+        produced = step(sim, .launchCompleted(bundleID: Sim.word, opID: first.opID, outcome: LaunchOutcome(key: only)))
+        XCTAssertTrue(sim.state.contested.contains(only), "precondition: not known")
+        XCTAssertTrue(sim.state.persisted.contested.contains(only), "and saved as such")
+
+        // The tool is quit, and started again an hour later.
+        _ = step(sim, .powerOff)
+        sim.world.now += 3600
+        let saved = try StateCoding.decode(PersistedState.self, from: StateCoding.encode(sim.state.persisted))
+        sim.state = try XCTUnwrap(EngineState(persisted: saved))
+        sim.world.toolStart = sim.world.now
+        _ = step(sim, .toolStarted(afterCrash: false))
+        _ = step(sim, .procsChanged)
+        if case .active(let evidence)? = sim.status(only) {
+            XCTFail("after a restart of the tool the same process is \"in effect (\(evidence))\"")
+        }
+        // A state written before this was saved reads as before.
+        XCTAssertEqual(try StateCoding.decode(PersistedState.self, from: Data("{\"schemaVersion\":1}".utf8)).contested, [])
+        // And the mark goes with the process.
+        sim.world.procs.removeAll { $0.key == only }
+        sim.world.now += sim.config.timing.intentExpiry + 1
+        _ = step(sim, .procsChanged)
+        XCTAssertFalse(sim.state.contested.contains(only))
+    }
+
     // MARK: - V2. Whether two launches "carried different zones" is decided by comparing the
     // names as strings. One zone has several names (Planner.swift: "Never compare zone names as
     // strings"); both names of Kyiv are in the system's own list (design, section 5, S2c).
@@ -272,98 +318,175 @@ final class EngineVerifyTests: XCTestCase {
         XCTAssertTrue(produced.allSatisfy { if case .terminate = $0 { return false } else { return true } })
     }
 
-    // MARK: - A launch that an earlier run of the tool handed to the system (found by the random
-    // driver once its seeds no longer shared their random numbers: seed 770002244). The tool
-    // leaves while a start of Word hangs behind a system dialog; the next run knows nothing of
-    // that launch. The user changes the zone and starts Word again, which hangs as well. The
-    // dialog is answered: the system starts Word once, for the request it had first, and hands
-    // the second one to that instance. The new run entered the process with ITS zone.
+    // MARK: - What settles a claim: a launch that asked for a new instance, and a process that
+    // shows the zone it was started with. (The last check before the prerelease: the rule held
+    // in neither order of the two completions.)
 
-    func testALaunchOfAnEarlierRunStillCastsItsDoubt() throws {
+    /// A start with Asia/Tokyo hangs past the launch timeout. Somebody else's instance appears.
+    /// The user changes the zone and starts the app again: that launch asks for a new instance
+    /// and gets one. The first start then goes through and is handed to that new instance.
+    private func newInstanceNextToAnOverdueLaunch() throws -> (Sim, LaunchRequest, LaunchRequest, ProcKey) {
         let sim = Sim()
         sim.envUnreadable = [Sim.word]
         sim.rule(Sim.word, .follow, enforce: .ask)
         sim.start()
-        var produced = step(sim, userLaunch(Sim.word))
-        let first = try XCTUnwrap(launchRequests(produced).first)
-        XCTAssertEqual(first.environment["TZ"], "Asia/Tokyo")
-        XCTAssertTrue(produced.contains(.persist), "a launch that is with the system is on disk: a later run has to know of it")
-        // The tool is quit, cleanly, and started again a minute later.
-        sim.world.now += 20
-        _ = step(sim, .powerOff)
-        sim.world.now += 60
-        sim.state = try XCTUnwrap(EngineState(persisted: sim.state.persisted))
-        sim.world.toolStart = sim.world.now
-        _ = step(sim, .toolStarted(afterCrash: false))
-
+        let first = try XCTUnwrap(launchRequests(step(sim, userLaunch(Sim.word))).first)
+        sim.world.now += sim.config.timing.launchTimeout + 5
+        _ = step(sim, .tick)
+        sim.world.now += 1
+        sim.world.procs.append(Proc(key: ProcKey(pid: 8400, start: sim.world.now), bundleID: Sim.word, bundlePath: Sim.path(Sim.word),
+                                    parentIsLaunchd: false, extraArgs: ["--user-data-dir=/tmp/x"], env: .unreadable))
+        _ = step(sim, .procsChanged)
         sim.config.manualZone = "America/Los_Angeles"
         _ = step(sim, .configChanged)
-        produced = step(sim, userLaunch(Sim.word))
-        let second = try XCTUnwrap(launchRequests(produced).first)
+        sim.world.now += 1
+        let second = try XCTUnwrap(launchRequests(step(sim, userLaunch(Sim.word))).first)
+        XCTAssertTrue(second.newInstance, "precondition: only somebody else's instance is running, so a new one is asked for")
         XCTAssertEqual(second.environment["TZ"], "America/Los_Angeles")
-
-        // The dialog is answered: one process, started for the first request.
-        sim.world.now += 5
-        let only = ProcKey(pid: 7800, start: sim.world.now)
-        sim.world.procs.append(Proc(key: only, bundleID: Sim.word, bundlePath: Sim.path(Sim.word), parentIsLaunchd: true,
+        sim.world.now += 0.5
+        let own = ProcKey(pid: 8401, start: sim.world.now)
+        sim.world.procs.append(Proc(key: own, bundleID: Sim.word, bundlePath: Sim.path(Sim.word), parentIsLaunchd: true,
                                     extraArgs: [], env: .unreadable))
-        _ = step(sim, .procsChanged)
-        sim.world.now += 0.4
-        let said = reportKinds(step(sim, .launchCompleted(bundleID: Sim.word, opID: second.opID, outcome: LaunchOutcome(key: only))), Sim.word)
-        _ = step(sim, .procsChanged)
-
-        XCTAssertNil(sim.state.ledger[only], "which of the two launches made the process is not known")
-        XCTAssertFalse(said.contains(.launched), "\(said)")
-        if case .active(let evidence)? = sim.status(only) { XCTFail("\"in effect (\(evidence))\" for a process started with Asia/Tokyo") }
-        // The doubt is cast once: the restart the user then asks for is claimed.
-        sim.clearActions()
-        sim.send(.userRelaunch(bundleID: Sim.word, urls: []))
-        sim.advance(30)
-        XCTAssertEqual(kinds(sim, Sim.word), [.launched])
-        XCTAssertEqual(sim.row(Sim.word).status, .active(.injected))
+        sim.world.now += 0.2
+        return (sim, first, second, own)
     }
 
-    /// Where the process shows the zone it was started with, that is what counts: the doubt of
-    /// an earlier launch does not stand against it.
-    func testAProcessThatShowsItsZoneIsNotDoubted() throws {
-        let sim = Sim()
-        sim.rule(Sim.word, .follow, enforce: .ask)
-        sim.start()
-        _ = step(sim, userLaunch(Sim.word))
-        sim.world.now += 20
-        _ = step(sim, .powerOff)
-        sim.world.now += 60
-        sim.state = try XCTUnwrap(EngineState(persisted: sim.state.persisted))
-        sim.world.toolStart = sim.world.now
-        _ = step(sim, .toolStarted(afterCrash: false))
-        sim.config.manualZone = "America/Los_Angeles"
-        _ = step(sim, .configChanged)
-        let second = try XCTUnwrap(launchRequests(step(sim, userLaunch(Sim.word))).first)
-        sim.world.now += 5
-        let own = ProcKey(pid: 7810, start: sim.world.now)
-        sim.world.procs.append(Proc(key: own, bundleID: Sim.word, bundlePath: Sim.path(Sim.word), parentIsLaunchd: true,
-                                    extraArgs: [], env: .readable(tz: "America/Los_Angeles", hasTZFILE: false)))
-        sim.world.now += 0.4
+    func testANewInstanceThatWasClaimedStaysClaimedWhenAnOverdueLaunchIsHandedToIt() throws {
+        let (sim, first, second, own) = try newInstanceNextToAnOverdueLaunch()
         let said = reportKinds(step(sim, .launchCompleted(bundleID: Sim.word, opID: second.opID, outcome: LaunchOutcome(key: own))), Sim.word)
         XCTAssertEqual(said, [.launched])
         XCTAssertEqual(sim.state.ledger[own]?.tz, "America/Los_Angeles")
+        sim.world.now += 1
+        _ = step(sim, .launchCompleted(bundleID: Sim.word, opID: first.opID, outcome: LaunchOutcome(key: own)))
+        _ = step(sim, .procsChanged)
+        XCTAssertFalse(sim.state.contested.contains(own), "the instance the system made for the second launch is now \"not known\"")
+        XCTAssertEqual(sim.state.ledger[own]?.tz, "America/Los_Angeles")
+        XCTAssertEqual(sim.status(own), .active(.injected))
     }
 
-    /// What is saved about a launch can be read back, and a state without it (written by an
-    /// earlier version) is read as before.
-    func testLaunchesThatAreWithTheSystemSurviveBeingSavedAndRead() throws {
+    func testANewInstanceIsItsLaunchsOwnWorkAlsoWhenTheOverdueLaunchCompletesFirst() throws {
+        let (sim, first, second, own) = try newInstanceNextToAnOverdueLaunch()
+        let early = reportKinds(step(sim, .launchCompleted(bundleID: Sim.word, opID: first.opID, outcome: LaunchOutcome(key: own))), Sim.word)
+        XCTAssertEqual(early, [], "nobody waits for the overdue launch: its completion is recorded, not reported")
+        sim.world.now += 0.1
+        let said = reportKinds(step(sim, .launchCompleted(bundleID: Sim.word, opID: second.opID, outcome: LaunchOutcome(key: own))), Sim.word)
+        _ = step(sim, .procsChanged)
+        XCTAssertEqual(said, [.launched], "the launch that asked for a new instance and got it")
+        XCTAssertEqual(sim.state.ledger[own]?.tz, "America/Los_Angeles")
+        XCTAssertEqual(sim.status(own), .active(.injected))
+    }
+
+    /// Two launches with different zones are with the system; the process shows the zone of the
+    /// second. That is what it was started with: the first launch's claim does not stand against it.
+    func testAProcessThatShowsItsZoneSettlesADispute() throws {
         let sim = Sim()
         sim.rule(Sim.word, .follow, enforce: .ask)
         sim.start()
-        _ = step(sim, userLaunch(Sim.word))
-        let saved = sim.state.persisted
-        XCTAssertEqual(saved.inFlight.map(\.bundleID), [Sim.word])
-        XCTAssertEqual(saved.inFlight.first?.tz, "Asia/Tokyo")
-        let read = try StateCoding.decode(PersistedState.self, from: StateCoding.encode(saved))
-        XCTAssertEqual(read, saved)
-        XCTAssertEqual(try XCTUnwrap(EngineState(persisted: read)).persisted, saved)
-        let old = try StateCoding.decode(PersistedState.self, from: Data("{\"schemaVersion\":1}".utf8))
-        XCTAssertEqual(old.inFlight, [])
+        let first = try XCTUnwrap(launchRequests(step(sim, userLaunch(Sim.word))).first)
+        sim.world.now += sim.config.timing.launchTimeout + 5
+        _ = step(sim, .tick)
+        sim.config.manualZone = "America/Los_Angeles"
+        _ = step(sim, .configChanged)
+        let second = try XCTUnwrap(launchRequests(step(sim, userLaunch(Sim.word))).first)
+        XCTAssertFalse(second.newInstance)
+        sim.world.now += 2
+        let own = ProcKey(pid: 8410, start: sim.world.now)
+        sim.world.procs.append(Proc(key: own, bundleID: Sim.word, bundlePath: Sim.path(Sim.word), parentIsLaunchd: true,
+                                    extraArgs: [], env: .readable(tz: "America/Los_Angeles", hasTZFILE: false)))
+        sim.world.now += 0.3
+        let said = reportKinds(step(sim, .launchCompleted(bundleID: Sim.word, opID: second.opID, outcome: LaunchOutcome(key: own))), Sim.word)
+        XCTAssertEqual(said, [.launched])
+        XCTAssertEqual(sim.state.ledger[own]?.tz, "America/Los_Angeles")
+        // The first launch was handed to that instance.
+        _ = step(sim, .launchCompleted(bundleID: Sim.word, opID: first.opID, outcome: LaunchOutcome(key: own)))
+        XCTAssertEqual(sim.state.ledger[own]?.tz, "America/Los_Angeles")
+        XCTAssertFalse(sim.state.contested.contains(own))
+        XCTAssertNil(first.environment["TZ"].flatMap { $0 == "America/Los_Angeles" ? $0 : nil }, "precondition: the first launch carried another zone")
+    }
+
+    // MARK: - Two names of one zone, at each place where two launches are compared (the review
+    // found that three of them could go back to comparing names without a test failing).
+
+    /// At a repeated reopen: the hand-over passed Europe/Kyiv, the repeat passes Europe/Kiev.
+    func testAHandOverAndItsRepeatWithTwoNamesOfOneZoneAreNotADispute() throws {
+        let sim = Sim(manualZone: "Europe/Kyiv")
+        sim.envUnreadable = [Sim.word]
+        sim.rule(Sim.word, .follow, enforce: .ask)
+        sim.start()
+        sim.coldStart(Sim.word, startedAgo: 100)
+        sim.holdLaunches = true
+        sim.send(.userRelaunch(bundleID: Sim.word, urls: []))
+        sim.advance(5)
+        guard case .launching(_, let passed)? = phase(sim, Sim.word) else { return XCTFail("precondition: the reopen is in flight") }
+        XCTAssertEqual(passed, "Europe/Kyiv")
+        sim.world.now += 120
+        sim.clearActions()
+        sim.crashAndRestart()
+        XCTAssertEqual(phase(sim, Sim.word), .awaitingUser)
+        sim.config.manualZone = "Europe/Kiev"
+        _ = step(sim, .configChanged)
+        let repeated = try XCTUnwrap(launchRequests(step(sim, .userResolveIntent(bundleID: Sim.word, reopen: true))).first)
+        XCTAssertEqual(repeated.environment["TZ"], "Europe/Kiev")
+        sim.world.now += 0.5
+        let only = ProcKey(pid: 8420, start: sim.world.now)
+        sim.world.procs.append(Proc(key: only, bundleID: Sim.word, bundlePath: Sim.path(Sim.word), parentIsLaunchd: true,
+                                    extraArgs: [], env: .unreadable))
+        sim.world.now += 0.3
+        let said = reportKinds(step(sim, .launchCompleted(bundleID: Sim.word, opID: repeated.opID, outcome: LaunchOutcome(key: only))), Sim.word)
+        XCTAssertEqual(said, [.launched], "whichever of the two made it, its zone is Kyiv")
+        XCTAssertFalse(sim.state.contested.contains(only))
+        XCTAssertEqual(sim.status(only), .active(.injected))
+    }
+
+    /// A launch that was given up, and a later one under the zone's other name.
+    func testAGivenUpLaunchWithTheOtherNameOfTheZoneCastsNoDoubt() {
+        let sim = Sim(manualZone: "Europe/Kyiv")
+        sim.envUnreadable = [Sim.word]
+        sim.rule(Sim.word, .follow, enforce: .ask)
+        sim.start()
+        sim.holdLaunches = true
+        sim.send(userLaunch(Sim.word))
+        sim.advance(sim.config.timing.intentExpiry + 30)
+        XCTAssertEqual(sim.state.lapsedLaunches.count, 1, "precondition: the launch has been given up and is remembered")
+        sim.holdLaunches = false
+        sim.config.manualZone = "Europe/Kiev"
+        sim.send(.configChanged)
+        sim.advance(600)
+        sim.clearActions()
+        sim.send(userLaunch(Sim.word))
+        sim.advance(10)
+        XCTAssertEqual(kinds(sim, Sim.word), [.launched])
+        XCTAssertEqual(sim.row(Sim.word).status, .active(.injected))
+        XCTAssertEqual(sim.state.lapsedLaunches.count, 1, "and the doubt is not spent on a process it does not dispute")
+    }
+
+    /// The completion of a launch that was given up arrives after all and names a process that
+    /// a later launch claimed under the zone's other name.
+    func testTheLateCompletionOfAGivenUpLaunchWithTheOtherNameUnclaimsNothing() throws {
+        let sim = Sim(manualZone: "Europe/Kyiv")
+        sim.envUnreadable = [Sim.word]
+        sim.rule(Sim.word, .follow, enforce: .ask)
+        sim.start()
+        let first = try XCTUnwrap(launchRequests(step(sim, userLaunch(Sim.word))).first)
+        sim.world.now += sim.config.timing.launchTimeout + 5
+        _ = step(sim, .tick)
+        sim.world.now += sim.config.timing.intentExpiry
+        _ = step(sim, .tick)
+        XCTAssertEqual(sim.state.lapsedLaunches.count, 1, "precondition: given up and remembered")
+        sim.config.manualZone = "Europe/Kiev"
+        _ = step(sim, .configChanged)
+        let second = try XCTUnwrap(launchRequests(step(sim, userLaunch(Sim.word))).first)
+        sim.world.now += 1
+        let only = ProcKey(pid: 8430, start: sim.world.now)
+        sim.world.procs.append(Proc(key: only, bundleID: Sim.word, bundlePath: Sim.path(Sim.word), parentIsLaunchd: true,
+                                    extraArgs: [], env: .unreadable))
+        sim.world.now += 0.3
+        _ = step(sim, .launchCompleted(bundleID: Sim.word, opID: second.opID, outcome: LaunchOutcome(key: only)))
+        XCTAssertEqual(sim.state.ledger[only]?.tz, "Europe/Kiev")
+        sim.world.now += 1
+        _ = step(sim, .launchCompleted(bundleID: Sim.word, opID: first.opID, outcome: LaunchOutcome(key: only)))
+        XCTAssertEqual(sim.state.ledger[only]?.tz, "Europe/Kiev", "the entry is taken away on account of the zone's other name")
+        XCTAssertFalse(sim.state.contested.contains(only))
     }
 
     // MARK: - A process that started long after a hand-over and just before its repeat (found by

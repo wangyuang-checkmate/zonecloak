@@ -133,7 +133,11 @@ final class BrowserRun: @unchecked Sendable {
         if case .done = phase { return }
         server?.stop()
         discover()
-        if let app = app, ownsInstance, !BrowserRun.isGone(app) { _ = app.terminate() }
+        if let app = app, ownsInstance, !BrowserRun.isGone(app) {
+            let sent = app.terminate()
+            log("self-check: \(browser.name): the tool is ending; its instance was asked to quit "
+                + "(finished starting: \(app.isFinishedLaunching), request sent: \(sent))")
+        }
         phase = .done
         timer?.invalidate()
         timer = nil
