@@ -4,23 +4,25 @@ dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app/Contents/Info.pli
 dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbe.app: replacing existing signature
 dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app: replacing existing signature
 dist/stage/ZoneCloak.app: replacing existing signature
---prepared:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app
 --prepared:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbe.app
---validated:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app
+--prepared:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app
 --validated:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbe.app
+--validated:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app
 dist/stage/ZoneCloak.app: valid on disk
 dist/stage/ZoneCloak.app: satisfies its Designated Requirement
 {
  "builder": "x27",
  "sdk": "27.2",
- "sha256": "096260094982b72a8ccfe664d88c6c7334a2211b19c5190aa1b43a5c90ddcb78",
+ "sha256": "dad3bd9fa88d51256140c9fb18182cfca3facac6cdff97418557e89726a3c840",
  "swift": "Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)",
  "version": "0.1.0-dev",
  "xcode": "Xcode 27.2 Build version 27B52",
  "zip": "ZoneCloak-0.1.0-dev-x27.zip"
 }
-total 3408
-drwxr-xr-x  4 runner  staff      128 Nov 28 10:31 .
-drwxr-xr-x  4 runner  staff      128 Nov 28 10:31 ..
--rw-r--r--  1 runner  staff      302 Nov 28 10:31 build-x27.json
--rw-r--r--  1 runner  staff  1739061 Nov 28 10:31 ZoneCloak-0.1.0-dev-x27.zip
+total 5352
+drwxr-xr-x  6 runner  staff      192 Nov 30 05:09 .
+drwxr-xr-x  4 runner  staff      128 Nov 30 05:09 ..
+-rw-r--r--  1 runner  staff      302 Nov 30 05:09 build-x27.json
+-rw-r--r--  1 runner  staff    33987 Nov 30 05:09 install.sh
+-rwxr-xr-x  1 runner  staff    30707 Nov 30 05:09 uninstall.sh
+-rw-r--r--  1 runner  staff  2662802 Nov 30 05:09 ZoneCloak-0.1.0-dev-x27.zip
