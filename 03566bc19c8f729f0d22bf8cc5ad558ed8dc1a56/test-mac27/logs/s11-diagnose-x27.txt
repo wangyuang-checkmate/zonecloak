@@ -1,0 +1,33 @@
+=== before uninstalling the running app (05:21:40)
+--- processes from the bundle
+77309     1 Mon Nov 30 05:21:39 2026     /Applications/ZoneCloak.app/Contents/MacOS/zonecloak
+--- state.lock
+app 77309
+--- the app's own log, last lines
+2026-11-30T05:21:21Z started for a command, version 0.1.0-dev, process 76752, waited 0.0 s for the state directory
+2026-11-30T05:21:39Z started for a command, version 0.1.0-dev, process 77309, waited 0.0 s for the state directory
+--- copies of the app
+drwxr-xr-x  3 runner  staff  96 Nov 30 05:09 /Applications/ZoneCloak.app
+(none)
+
+=== before uninstalling the stopped app (05:21:44)
+--- processes from the bundle
+(none)
+--- state.lock
+app 77755
+--- the app's own log, last lines
+2026-11-30T05:21:44Z started for a command, version 0.1.0-dev, process 77755, waited 0.0 s for the state directory
+--- copies of the app
+drwxr-xr-x  3 runner  staff  96 Nov 30 05:09 /Applications/ZoneCloak.app
+(none)
+
+=== before uninstalling without the app (05:21:50)
+--- processes from the bundle
+(none)
+--- state.lock
+app 78003
+--- the app's own log, last lines
+2026-11-30T05:21:49Z started for a command, version 0.1.0-dev, process 78003, waited 0.0 s for the state directory
+--- copies of the app
+(none)
+
