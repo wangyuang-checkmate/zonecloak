@@ -194,9 +194,19 @@ public enum Planner {
 
     /// How the wanted zone would reach a freshly started instance of this app.
     static func plannedInjection(_ bundleID: BundleID, _ state: EngineState, _ config: Config, _ world: World) -> Injection {
-        if !same(want(bundleID, state, config, world), carrierZone(config, world)) { return .explicitEnv }
+        if passesZone(want(bundleID, state, config, world), config, world) { return .explicitEnv }
         if world.sessionZone != nil { return .sessionVar }
         return config.carrier == .system ? .systemZone : .none
+    }
+
+    /// Whether a launch by the tool puts the zone into the app's environment. It does not when
+    /// the carrier already gives the app that zone, with one exception: a variable in the login
+    /// session that is not the configured carrier. Such a variable is there for a moment only
+    /// (the self-check sets one for a few seconds; one left by a run that died is taken back at
+    /// the next start), and an app started bare in that moment may or may not have read it.
+    static func passesZone(_ wanted: ZoneID, _ config: Config, _ world: World) -> Bool {
+        if !same(wanted, carrierZone(config, world)) { return true }
+        return world.sessionZone != nil && config.carrier != .session
     }
 
     static func verifyResult(_ bundleID: BundleID, _ injection: Injection, _ state: EngineState, _ world: World) -> VerifyResult? {
@@ -543,6 +553,16 @@ public enum Planner {
                 }
             }
 
+        case .terminateNotSent(let key):
+            // The promise could not be put on disk, so the app was not asked to quit. Nothing was
+            // quit and nothing is owed: the restart ends here, and whoever asked for it hears why.
+            for b in state.intents.keys.sorted() {
+                guard let intent = state.intents[b], intent.victims.contains(key) else { continue }
+                guard case .terminating = intent.phase else { continue }
+                state.intents[b] = nil
+                actions.append(.report(AppReport(b, .abandoned(.notSaved))))
+            }
+
         case .userRelaunch(let b, let urls):
             state.suspendedUntil = nil      // somebody is at the keyboard: no logout is in progress
             if var intent = state.intents[b], intent.phase == .awaitingUser {
@@ -733,7 +753,7 @@ public enum Planner {
                                     _ actions: inout [Action]) {
         let wanted = want(b, state, config, world)
         var environment: [String: String] = [:]
-        if !same(wanted, carrierZone(config, world)) {
+        if passesZone(wanted, config, world) {
             // Last line of defence: only a name that is safe to pass ever reaches an app's environment.
             if ZoneCatalog.isPassable(wanted) {
                 environment = ["TZ": wanted, "__XPC_TZ": wanted]

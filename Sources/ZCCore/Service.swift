@@ -54,6 +54,24 @@ public final class Service {
     private var waiters: [Waiter] = []
     private var nextWaiterID = 1
     private var quitMode: QuitMode?
+    /// The journal on disk could not be read at start: what it knew about changes outside is lost.
+    private var manifestWasReset = false
+    /// Looks at the inbox that are on the stack. They can nest: handling a request may run the
+    /// run loop (a command that waits for a helper process, a menu held open), and the timer
+    /// behind the next look fires inside it.
+    private var lookDepth = 0
+    /// The process is to end as soon as the outermost look at the inbox is over.
+    private var endOwed = false
+    /// Clicks in the menu that are being carried out (one may keep a message window open).
+    private var performDepth = 0
+    /// The waiter of the quit under way; its answer ends the process.
+    private var quitWaiter: Int?
+    /// Everything is on disk and nothing more will be written: the process may end.
+    public private(set) var quitFinished = false
+    /// The state directory was removed while this instance ran; it leaves.
+    public private(set) var stateDirectoryGone = false
+    /// The zone the self-check has put into the login session for a moment, while it is there.
+    private var sessionProbe: ZoneID?
 
     private enum QuitMode {
         case plain
@@ -109,8 +127,11 @@ public final class Service {
         func reset(_ file: String) { found.append(Strings.text(.noticeFileReset, language, ["file": file])) }
 
         var config: Config
+        var asWritten: Config?
         switch store.loadConfig(now: now) {
-        case .value(let loaded): config = loaded
+        case .value(let loaded):
+            config = loaded
+            asWritten = loaded
         case .missing:
             // Changes nothing until a zone is chosen: "follow" means the system zone until then.
             config = Config(manualZone: systemZone)
@@ -121,6 +142,25 @@ public final class Service {
             reset("config.json")
         }
         config = Service.sanitized(config, catalog: catalog, systemZone: systemZone)
+        // The session's own components are never managed, whoever wrote the rule: the command
+        // refuses such a rule, and a file edited by hand does not get around that.
+        for bundleID in config.rules.keys {
+            if let path = host.installedPath(of: bundleID), Service.protectedPathPrefixes.contains(where: { path.hasPrefix($0) }) {
+                config.rules[bundleID] = nil
+            }
+        }
+        if let written = asWritten {
+            // What could not be used is left out, and the next save makes that final. So it is
+            // said, and the file as it was written is kept next to the new one.
+            var dropped = written.rules.keys.filter { config.rules[$0] == nil }.sorted()
+            if written.zoneChosen && !config.zoneChosen { dropped.insert(written.manualZone, at: 0) }
+            if !dropped.isEmpty {
+                store.keepConfigAsLoaded(now: now)
+                // Saved at once, so that this is said once and one copy is kept, not one at every start.
+                try? store.saveConfig(config)
+                found.append(Strings.text(.noticeConfigCleaned, language, ["entries": dropped.joined(separator: ", ")]))
+            }
+        }
 
         var state: EngineState
         switch store.loadState(now: now) {
@@ -130,30 +170,61 @@ public final class Service {
             state = EngineState()
             reset("state.json")
         }
+        state = Service.sanitized(state, installedPath: { host.installedPath(of: $0) })
         switch store.loadManifest(now: now) {
         case .value(let loaded): manifest = loaded
         case .missing: manifest = Manifest()
         case .unreadable:
             manifest = Manifest()
+            manifestWasReset = true
             reset("manifest.json")
         }
         notices = found
 
+        // Whether the engine's state as it is now has reached the disk.
+        final class Saved { var ok = true }
+        let saved = Saved()
         driver = EngineDriver(platform: platform, config: config, state: state, save: { [store, platform] state in
             do {
                 try store.saveState(state)
+                saved.ok = true
             } catch {
+                saved.ok = false
                 platform.log("state.json could not be written")
             }
         })
+        driver.stateIsOnDisk = { saved.ok }
         driver.onReport = { [weak self] report in self?.received(report) }
         driver.onChange = { [weak self] in self?.engineChanged() }
+    }
+
+    /// The engine's state as the tool will use it. state.json can be written by any process of
+    /// the user, so it carries nothing that no command could ask for: no arguments but the
+    /// tool's own, no addresses but web addresses, and no path. An app that is owed a reopen is
+    /// found again by its identifier, where the system has it, exactly as a command would
+    /// find it; what the system does not know by that identifier is not started.
+    static func sanitized(_ state: EngineState, installedPath: (BundleID) -> String?) -> EngineState {
+        var out = state
+        for (key, entry) in state.ledger {
+            out.ledger[key]?.args = entry.args.filter { Planner.toolArguments.contains($0) }
+        }
+        for (bundleID, intent) in state.intents {
+            guard CLIProtocol.isBundleIdentifier(bundleID), let path = installedPath(bundleID) else {
+                out.intents[bundleID] = nil
+                continue
+            }
+            out.intents[bundleID]?.bundlePath = path
+            out.intents[bundleID]?.args = intent.args.filter { Planner.toolArguments.contains($0) }
+            out.intents[bundleID]?.urls = intent.urls.filter(CLIProtocol.isAllowedURL)
+        }
+        return out
     }
 
     /// A configuration as the tool will use it: zones it cannot use are taken out here, once,
     /// rather than at every place that reads them. The file may have been edited by hand.
     static func sanitized(_ config: Config, catalog: ZoneCatalog, systemZone: ZoneID) -> Config {
         var out = config
+        out.timing = config.timing.withinBounds()
         if let zone = catalog.canonicalize(config.manualZone) {
             out.manualZone = zone
         } else {
@@ -215,6 +286,22 @@ public final class Service {
 
     /// Takes every request that is waiting and answers it, or starts answering it.
     public func pollInbox() {
+        lookDepth += 1
+        defer {
+            lookDepth -= 1
+            // The process is not ended while requests taken in a look are unanswered.
+            if lookDepth == 0, endOwed {
+                endOwed = false
+                host.terminate()
+            }
+        }
+        // An instance whose state directory is gone takes nothing from the directory at that
+        // path: it may be a new one, and the requests in it are for the app that comes next.
+        noteIfStateDirectoryIsGone()
+        guard !stateDirectoryGone else {
+            leaveIfStateDirectoryIsGone()
+            return
+        }
         let now = platform.now()
         let taken = store.takeRequests(now: now)
         for rejected in taken.rejected {
@@ -224,10 +311,40 @@ public final class Service {
                 send(CLIResponse(id: id, exitCode: CLIExit.usage, output: t(.cliInvalidRequest, ["reason": rejected.reason])))
             }
         }
-        for request in taken.requests {
+        // Quits last: what arrived in the same look is carried out before the tool leaves.
+        func isQuit(_ request: CLIRequest) -> Bool { if case .quit = request.command { return true } else { return false } }
+        for request in taken.requests.filter({ !isQuit($0) }) + taken.requests.filter(isQuit) {
             handle(request) { [weak self] response in self?.send(response) }
         }
         store.sweepOutbox(now: now)
+        noteIfStateDirectoryIsGone()
+        leaveIfStateDirectoryIsGone()
+    }
+
+    /// Ends the process, at once or, during a look at the inbox, when that look is over.
+    private func endProcess() {
+        if lookDepth > 0 { endOwed = true } else { host.terminate() }
+    }
+
+    // MARK: A state directory that was removed
+
+    private func noteIfStateDirectoryIsGone() {
+        guard !stateDirectoryGone, store.lostTheLockFile else { return }
+        stateDirectoryGone = true
+        platform.log("the state directory was removed while the app was running: this instance leaves")
+    }
+
+    /// The directory is this instance's identity. Without it the instance writes nothing more
+    /// (the store refuses), takes back what it changed outside its files while it still knows
+    /// what that was, finishes the restarts that are under way, and goes. Whatever starts next
+    /// begins with an empty directory. Not while a click in the menu is being carried out: its
+    /// message may still be on the screen.
+    private func leaveIfStateDirectoryIsGone() {
+        guard stateDirectoryGone, quitMode == nil, performDepth == 0 else { return }
+        sessionProbe = nil
+        let outcome = reconcile(desired: [:], unwantedLoginItemGoes: true)
+        for target in outcome.failed { platform.log("could not be taken back before leaving: \(target.displayName)") }
+        beginQuit(handover: true, completion: {})
     }
 
     private func send(_ response: CLIResponse) {
@@ -284,6 +401,10 @@ public final class Service {
     private func engineChanged() {
         evaluateWaiters()
         onChange?()
+        // A save that failed in the step just carried out may mean that the directory is gone.
+        // Looked at here, after the step, never in the middle of it.
+        noteIfStateDirectoryIsGone()
+        leaveIfStateDirectoryIsGone()
     }
 
     // MARK: Commands
@@ -353,7 +474,7 @@ public final class Service {
             var config = driver.config
             config.startAtLogin = on
             guard commit(config) else { reply(failed(t(.cliWriteFailed))); return }
-            let outcome = reconcile()
+            let outcome = reconcile(unwantedLoginItemGoes: !on)
             if outcome.failed.contains(.loginItem) || outcome.conflicts.contains(where: { $0.target == .loginItem }) {
                 reply(failed(t(.cliLoginItemFailed, ["reason": OwnedTarget.loginItem.displayName])))
             } else if on && host.loginItemNeedsApproval {
@@ -485,6 +606,7 @@ public final class Service {
             case .launchStalled: return (CLIExit.error, say(.cliStartStalled, ["seconds": String(Int(timing.launchTimeout))]))
             case .launchIgnored: return (CLIExit.refused, say(.cliBusy, [:]))
             case .abandoned(.alreadyRunning): return (CLIExit.error, say(.cliStartedElsewhere, [:]))
+            case .abandoned(.notSaved): return (CLIExit.error, say(.cliNotSaved, [:]))
             case .abandoned: return (CLIExit.error, say(.cliAbandoned, [:]))
             }
         }, onTimeout: { (CLIExit.timeout, say(.cliNoAnswer, [:])) }, reply: reply)
@@ -561,19 +683,47 @@ public final class Service {
     func desiredExternalState() -> [OwnedTarget: PlistValue] {
         var desired: [OwnedTarget: PlistValue] = [:]
         if driver.config.startAtLogin { desired[.loginItem] = .bool(true) }
+        if let zone = sessionProbe {
+            for target in Service.sessionProbeTargets { desired[target] = .string(zone) }
+        }
         return desired
     }
 
     /// Brings the outside world to what the configuration asks for: journal first, then write.
+    ///
+    /// - `desired`: instead of what the configuration asks for (`[:]` undoes everything).
+    /// - `only`: looks at these targets alone and leaves every other one as it is.
+    /// - `unwantedLoginItemGoes`: the login item is this app's own registration. When somebody
+    ///   says it is not wanted (autostart off, restore), it is taken back even without a journal
+    ///   entry for it. Never at a start of the tool: an entry the user added in System Settings
+    ///   would be gone the next time the tool starts.
     @discardableResult
-    public func reconcile() -> ReconcileOutcome {
+    public func reconcile(desired override: [OwnedTarget: PlistValue]? = nil, only subset: Set<OwnedTarget>? = nil,
+                          unwantedLoginItemGoes: Bool = false) -> ReconcileOutcome {
         var outcome = ReconcileOutcome()
-        let plan = manifest.plan(desired: desiredExternalState(), current: { [host] in host.read($0) }, now: platform.now())
+        var desired = override ?? desiredExternalState()
+        var journal = manifest
+        if let subset = subset {
+            desired = desired.filter { subset.contains($0.key) }
+            journal.entries = manifest.entries.filter { subset.contains($0.target) }
+        }
+        let plan = journal.plan(desired: desired, current: { [host] in host.read($0) }, now: platform.now())
         outcome.conflicts = plan.conflicts
         outcome.foreign = plan.foreign
         manifest.record(plan.record.filter { Service.isAllowed($0.target) })
-        saveManifest()
-        for op in plan.ops {
+        // No journal, no write: a change nothing on disk records could never be taken back.
+        // Taking something back is different: that needs no record to be made first.
+        let journalled = saveManifest()
+        var ops = plan.ops
+        if unwantedLoginItemGoes, subset == nil, desired[.loginItem] == nil, manifest.entry(for: .loginItem) == nil,
+           host.read(.loginItem) == .bool(true) {
+            ops.append(.restore(.loginItem, nil))
+        }
+        for op in ops {
+            if case .write = op, !journalled {
+                outcome.failed.append(op.target)
+                continue
+            }
             guard Service.isAllowed(op.target), host.apply(op) else {
                 outcome.failed.append(op.target)
                 continue
@@ -585,11 +735,14 @@ public final class Service {
         return outcome
     }
 
-    private func saveManifest() {
+    @discardableResult
+    private func saveManifest() -> Bool {
         do {
             try store.saveManifest(manifest)
+            return true
         } catch {
             platform.log("manifest.json could not be written")
+            return false
         }
     }
 
@@ -598,11 +751,16 @@ public final class Service {
         var config = driver.config
         config.enabled = false
         config.startAtLogin = false
-        _ = commit(config)
-        let outcome = reconcile()
+        sessionProbe = nil
+        // Undone against the switched-off configuration even when that cannot be saved; the
+        // answer then says so, and is not a clean one.
+        let saved = commit(config)
+        if !saved { driver.setConfig(config) }
+        let outcome = reconcile(unwantedLoginItemGoes: true)
         driver.refresh()
 
         var lines = [t(.cliRestoreDone, ["count": String(outcome.undone)])]
+        if !saved { lines.append(t(.cliWriteFailed)) }
         for conflict in outcome.conflicts { lines.append(t(.cliRestoreConflict, ["target": conflict.target.displayName])) }
         for target in outcome.failed { lines.append(t(.cliRestoreFailed, ["target": target.displayName])) }
         let disguised = driver.rows().filter { $0.status == .stale }.map { name($0.bundleID) }
@@ -610,8 +768,9 @@ public final class Service {
         if driver.config.carrier == .system, let home = driver.config.homeZone, !Planner.same(home, driver.world.systemZone) {
             lines.append(t(.cliSystemZoneReminder, ["zone": driver.world.systemZone, "home": home]))
         }
-        lines.append(t(.cliRestoreSwitchedOff))
-        return (outcome.conflicts.isEmpty && outcome.failed.isEmpty, lines.joined(separator: "\n"))
+        if saved { lines.append(t(.cliRestoreSwitchedOff)) }
+        if manifestWasReset { lines.append(t(.noticeFileReset, ["file": "manifest.json"])) }
+        return (saved && !manifestWasReset && outcome.conflicts.isEmpty && outcome.failed.isEmpty, lines.joined(separator: "\n"))
     }
 
     // MARK: Quitting
@@ -624,22 +783,29 @@ public final class Service {
         quitMode = handover ? .handover : .plain
         driver.send(.beginShutdown)
         let done: Outcome = (CLIExit.ok, "")
-        wait(request: "", for: nil, seconds: Service.quitDrain, check: { [weak self] in
+        quitWaiter = wait(request: "", for: nil, seconds: Service.quitDrain, check: { [weak self] in
             guard let self = self else { return done }
             return Planner.inFlight(self.driver.state) ? nil : done
         }, onTimeout: { done }, reply: { [weak self] _ in
-            self?.finishQuit(handover: handover)
+            guard let self = self else { return }
+            self.finishQuit(handover: handover)
             completion()
-            self?.host.terminate()
+            self.endProcess()
         })
         evaluateWaiters()
     }
 
     /// A logout or shutdown was announced. It may still be cancelled, so the tool keeps running:
     /// promises are dropped (reopening an app now could hold the logout up) and nothing automatic
-    /// happens for a while. Whoever was waiting for a restart hears that it was abandoned.
+    /// happens for a while. Whoever was waiting for a restart hears that it was abandoned, unless
+    /// its reopen is already with the system: that one goes through and reports for itself.
     public func noteLogoutAnnounced() {
-        guard quitMode == nil else { return }
+        guard quitMode == nil else {
+            // A quit is waiting for restarts that are under way. The session is ending: it
+            // waits no longer, or the logout would be held up for as long as that takes.
+            quitForLogout()
+            return
+        }
         driver.send(.powerOff)
     }
 
@@ -649,9 +815,14 @@ public final class Service {
         finishQuit(handover: false)
     }
 
+    /// Runs once, whoever gets here first. Everything is on disk before the waiter of a quit that
+    /// is under way gets its answer, because that answer ends the process.
     private func finishQuit(handover: Bool) {
+        guard !quitFinished else { return }
+        quitFinished = true
         // Everybody still waiting gets an answer before the process goes away.
-        for waiter in waiters { resolve(waiter.id, (CLIExit.error, t(.cliShuttingDown))) }
+        for waiter in waiters where waiter.id != quitWaiter { resolve(waiter.id, (CLIExit.error, t(.cliShuttingDown))) }
+        endSessionProbe()
         if handover {
             // The next version picks up where this one stops, by the rules for a tool that died.
             do { try store.saveState(driver.state) } catch { platform.log("state.json could not be written") }
@@ -660,6 +831,47 @@ public final class Service {
         }
         // What is on disk now is final: a timer that still fires before the process is gone changes nothing.
         driver.stop()
+        if let waiting = quitWaiter { resolve(waiting, (CLIExit.ok, "")) }
+    }
+
+    // MARK: The self-check's variables in the login session
+
+    static let sessionProbeTargets: [OwnedTarget] = [.sessionEnv(name: "TZ"), .sessionEnv(name: "__XPC_TZ")]
+
+    public enum SessionProbeStart: Equatable, Sendable {
+        /// Both variables are set, and the journal on disk says so.
+        case started
+        /// The session already holds one of them, and not from this tool: nothing was touched.
+        case occupied
+        /// Not set, or set and taken back again.
+        case failed
+    }
+
+    /// Puts a zone into the login session for the self-check, the way every change outside the
+    /// tool's files is made: journal first. A tool that dies in those seconds leaves the two
+    /// entries on disk, and its next start, a restore or the uninstaller takes the variables back.
+    public func beginSessionProbe(_ zone: ZoneID) -> SessionProbeStart {
+        guard quitMode == nil, sessionProbe == nil, ZoneCatalog.isPassable(zone) else { return .failed }
+        // Both names are looked at before either is written: a variable somebody else set is
+        // never replaced, and never joined by half a pair.
+        for target in Service.sessionProbeTargets where host.read(target) != nil && manifest.entry(for: target) == nil {
+            return .occupied
+        }
+        sessionProbe = zone
+        let outcome = reconcile(only: Set(Service.sessionProbeTargets))
+        let inPlace = Service.sessionProbeTargets.allSatisfy { host.read($0) == .string(zone) && manifest.entry(for: $0) != nil }
+        guard inPlace, outcome.failed.isEmpty, outcome.conflicts.isEmpty, outcome.foreign.isEmpty else {
+            endSessionProbe()
+            return .failed
+        }
+        return .started
+    }
+
+    /// Takes the self-check's variables back. Safe at any time, also while the tool is quitting.
+    public func endSessionProbe() {
+        guard sessionProbe != nil || Service.sessionProbeTargets.contains(where: { manifest.entry(for: $0) != nil }) else { return }
+        sessionProbe = nil
+        reconcile(only: Set(Service.sessionProbeTargets))
     }
 
     // MARK: The menu
@@ -667,17 +879,27 @@ public final class Service {
     /// Carries out a click in the status menu. Things that need a window are left to the host.
     public func perform(_ command: MenuCommand) {
         guard quitMode == nil else { return }
+        performDepth += 1
+        defer {
+            performDepth -= 1
+            noteIfStateDirectoryIsGone()
+            leaveIfStateDirectoryIsGone()
+        }
         switch command {
         case .toggleEnabled:
             var config = driver.config
             config.enabled.toggle()
             _ = commit(config)
         case .relaunch(let app):
+            // A click on an app that is busy changes nothing, and its "busy" would be taken
+            // for the answer by a command that is waiting for that app.
+            guard !Planner.isBusy(app, driver.state) else { return }
             driver.send(.userRelaunch(bundleID: app, urls: []))
         case .cancelRelaunch(let app):
             driver.send(.userCancelRelaunch(app))
         case .launch(let app):
             driver.refresh()
+            guard !Planner.isBusy(app, driver.state) else { return }
             if let path = driver.world.appPaths[app] ?? host.installedPath(of: app) {
                 driver.send(.userLaunch(bundleID: app, bundlePath: path, urls: [], args: []))
             }
@@ -689,7 +911,7 @@ public final class Service {
         case .toggleStartAtLogin:
             var config = driver.config
             config.startAtLogin.toggle()
-            if commit(config) { _ = reconcile() }
+            if commit(config) { _ = reconcile(unwantedLoginItemGoes: !config.startAtLogin) }
             onChange?()
         case .restoreAll:
             onMessage?(restore().text)

@@ -1081,7 +1081,7 @@ final class ChaosRun {
             shuttingDown = true
         case .userRelaunch, .userLaunch, .userResolveIntent, .userCancelRelaunch, .userResume, .userPauseWarm, .toolStarted,
              .procsChanged, .tick, .configChanged, .carrierChanged, .syncCommitted, .launchCompleted, .terminateRefused,
-             .verification, .exitChecked:
+             .terminateNotSent, .verification, .exitChecked:
             break
         }
         for p in procs where !Planner.operationInProgress(p.bundleID, state) { evaluated.insert(p.key) }

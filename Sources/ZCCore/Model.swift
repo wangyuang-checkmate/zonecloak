@@ -168,6 +168,34 @@ public struct Timing: Equatable, Codable, Sendable {
 
     public init() {}
 
+    /// The timings as the tool will use them when they come from a file. The file is where
+    /// tests shorten them; a value nobody can have meant (a watchdog that never fires, a repair
+    /// window without end) is brought back into a range, and one that is no number at all to
+    /// its default.
+    public func withinBounds() -> Timing {
+        let defaults = Timing()
+        func bounded(_ value: Double, _ fallback: Double, _ range: ClosedRange<Double>) -> Double {
+            guard value.isFinite else { return fallback }
+            return min(max(value, range.lowerBound), range.upperBound)
+        }
+        var out = self
+        out.repairWindow = bounded(repairWindow, defaults.repairWindow, 0...60)
+        out.quitTimeout = bounded(quitTimeout, defaults.quitTimeout, 1...600)
+        out.reopenDelay = bounded(reopenDelay, defaults.reopenDelay, 0...60)
+        out.intentExpiry = bounded(intentExpiry, defaults.intentExpiry, 10...86_400)
+        out.crashIntentGrace = bounded(crashIntentGrace, defaults.crashIntentGrace, 0...3600)
+        out.guardWindow = bounded(guardWindow, defaults.guardWindow, 1...86_400)
+        out.guardLimit = min(max(guardLimit, 2), 100)
+        out.keepWarmDelay = bounded(keepWarmDelay, defaults.keepWarmDelay, 1...3600)
+        out.keepWarmQuickQuit = bounded(keepWarmQuickQuit, defaults.keepWarmQuickQuit, 0...3600)
+        out.loginGrace = bounded(loginGrace, defaults.loginGrace, 0...3600)
+        out.powerOffResume = bounded(powerOffResume, defaults.powerOffResume, 1...3600)
+        out.observeInterval = bounded(observeInterval, defaults.observeInterval, 1...3600)
+        out.launchTimeout = bounded(launchTimeout, defaults.launchTimeout, 1...3600)
+        out.ledgerGrace = bounded(ledgerGrace, defaults.ledgerGrace, 0...600)
+        return out
+    }
+
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         func value(_ key: CodingKeys, _ fallback: Double) throws -> Double {
@@ -551,6 +579,9 @@ public enum Event: Equatable, Sendable {
     case launchCompleted(bundleID: BundleID, opID: Int, outcome: LaunchOutcome)
     /// terminate() returned `false` for this instance.
     case terminateRefused(ProcKey)
+    /// This instance was not asked to quit at all: the promise to reopen its app could not be
+    /// written to disk first. That says nothing about the app, so it is no refusal.
+    case terminateNotSent(ProcKey)
     /// The user asked to restart this app (already confirmed in the UI where needed). URLs are delivered after the reopen.
     case userRelaunch(bundleID: BundleID, urls: [String])
     case userCancelRelaunch(BundleID)
@@ -628,6 +659,8 @@ public struct AppReport: Equatable, Sendable {
         case cancelled
         /// Somebody else started the app before the tool reopened it.
         case alreadyRunning
+        /// The promise to reopen the app could not be saved, so the app was never asked to quit.
+        case notSaved
     }
 
     public enum Kind: Equatable, Sendable {

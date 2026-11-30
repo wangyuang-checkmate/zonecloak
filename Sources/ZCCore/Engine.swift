@@ -82,6 +82,11 @@ public final class EngineDriver {
     public var onAskAboutIntent: ((BundleID) -> Void)?
     /// Outcomes of what was asked for: whoever is waiting for an app hears about it here.
     public var onReport: ((AppReport) -> Void)?
+    /// Whether the last save reached the disk. Without it, saves are taken to work.
+    public var stateIsOnDisk: (() -> Bool)?
+    /// Set when a quit request of the step being carried out was held back because the promise
+    /// to reopen could not be saved: the other quit requests of that step are held back too.
+    private var quitsHeld = false
     /// Runs one fresh exit check for a keep-warm launch. Without one, the answer is "not confirmed".
     public var exitCheck: ((BundleID, @escaping (Bool) -> Void) -> Void)?
 
@@ -168,6 +173,7 @@ public final class EngineDriver {
     }
 
     private func step(_ event: Event) {
+        quitsHeld = false
         let actions = Planner.step(&state, config: config, world: world, event: event)
         for action in actions { perform(action) }
     }
@@ -177,6 +183,18 @@ public final class EngineDriver {
         case .persist:
             save(state)
         case .terminate(let key):
+            // The promise to reopen is on disk before any quit is sent. When the save that came
+            // with this step failed, it is tried once more; without it no instance of this step
+            // is asked to quit, and the planner hears that (it is no refusal by the app).
+            if !quitsHeld, let onDisk = stateIsOnDisk, !onDisk() {
+                save(state)
+                quitsHeld = !onDisk()
+            }
+            if quitsHeld {
+                platform.log("not asking process \(key.pid) to quit: the promise to reopen its app could not be saved")
+                queue.append(.terminateNotSent(key))
+                return
+            }
             if !platform.terminate(key) { queue.append(.terminateRefused(key)) }
         case .launch(let request):
             platform.launch(request) { [weak self] outcome in

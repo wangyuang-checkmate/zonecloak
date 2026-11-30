@@ -8,6 +8,10 @@ final class AppHost: ServiceHost {
     var doctor: DoctorRunner?
     var onShowMenu: ((Double) -> Void)?
     var onTerminate: (() -> Void)?
+    /// Told when the zone variable of the login session was set (the zone) or removed (`nil`)
+    /// through this host: every app started without a zone of its own inherits it from that
+    /// moment, and the engine has to know.
+    var onSessionZone: ((ZoneID?) -> Void)?
 
     func runDoctor(_ options: DoctorOptions, completion: @escaping (DoctorReport) -> Void) {
         guard let doctor = doctor else {
@@ -41,13 +45,19 @@ final class AppHost: ServiceHost {
         case .restore(.loginItem, let prior):
             return prior == nil ? LoginItem.unregister() : LoginItem.register()
         case .write(.sessionEnv(let name), .string(let value)):
-            return SystemFacts.setSessionVariable(name, value)
+            return setSessionVariable(name, value)
         case .restore(.sessionEnv(let name), let prior):
-            if case .string(let value)? = prior { return SystemFacts.setSessionVariable(name, value) }
-            return SystemFacts.setSessionVariable(name, nil)
+            if case .string(let value)? = prior { return setSessionVariable(name, value) }
+            return setSessionVariable(name, nil)
         default:
             return false
         }
+    }
+
+    private func setSessionVariable(_ name: String, _ value: String?) -> Bool {
+        guard SystemFacts.setSessionVariable(name, value) else { return false }
+        if name == "TZ" { onSessionZone?(value) }
+        return true
     }
 
     func installedPath(of bundleID: BundleID) -> String? {

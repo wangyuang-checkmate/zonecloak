@@ -211,4 +211,22 @@ final class ManifestTests: XCTestCase {
         XCTAssertTrue(text.contains(#""domain":"org.mozilla.firefox","key":"Permissions","subkey":"Location""#), text)
         XCTAssertTrue(text.contains(#""target":{"loginItem":{}}"#), text)
     }
+
+    /// The same for the two variables the self-check puts into the login session: the script
+    /// removes one only when the record names it with the value the session has now
+    /// (`session_variable_recorded`). The slash in the name of a zone may be written as it is or
+    /// with a backslash before it, depending on the encoder; the script looks for both.
+    func testASessionVariableRecordHasTheTextFormTheUninstallerLooksFor() throws {
+        var manifest = Manifest()
+        manifest.record([
+            ManifestEntry(target: .sessionEnv(name: "TZ"), prior: nil, ours: .string("America/New_York"), writtenAt: 1),
+            ManifestEntry(target: .sessionEnv(name: "__XPC_TZ"), prior: nil, ours: .string("America/New_York"), writtenAt: 1),
+        ])
+        let text = String(decoding: try StateCoding.encode(manifest), as: UTF8.self).filter { !$0.isWhitespace }
+        for name in ["TZ", "__XPC_TZ"] {
+            let plain = #""ours":{"string":{"_0":"America/New_York"}},"target":{"sessionEnv":{"name":""# + name + #""}}"#
+            let escaped = #""ours":{"string":{"_0":"America\/New_York"}},"target":{"sessionEnv":{"name":""# + name + #""}}"#
+            XCTAssertTrue(text.contains(plain) || text.contains(escaped), text)
+        }
+    }
 }
