@@ -1,4 +1,5 @@
 import AppKit
+import CoreGraphics
 import SwiftUI
 import ZCCore
 
@@ -114,13 +115,35 @@ final class MainWindowController: NSObject, NSWindowDelegate {
     // MARK: For the tests
 
     private var debugDirectory: URL { home.appendingPathComponent("debug", isDirectory: true) }
+    private var iconDrawn = false
 
-    /// Draws a view, with everything in it, into a picture file.
-    private func picture(of view: NSView, to url: URL) -> Bool {
+    /// Draws a view, with everything in it, into a picture file. Such a picture is transparent
+    /// wherever the view drew nothing; `behind` is the colour put there (for the content view the
+    /// window's background, which on the screen the window's frame draws, not the view). The
+    /// views themselves are left without a background of their own: in the dark appearance the
+    /// system tints the window's, and a flat colour on top of it would not follow.
+    private func picture(of view: NSView, to url: URL, behind: NSColor? = nil) -> Bool {
         view.layoutSubtreeIfNeeded()
         guard let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return false }
         view.cacheDisplay(in: view.bounds, to: bitmap)
-        guard let data = bitmap.representation(using: .png, properties: [:]) else { return false }
+        var drawn = bitmap
+        if let behind = behind, let image = bitmap.cgImage, let space = CGColorSpace(name: CGColorSpace.sRGB),
+           let context = CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0,
+                                   space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) {
+            // The colour as this window shows it (dark or light), which need not be the app's.
+            var colour = CGColor(gray: 1, alpha: 1)
+            view.effectiveAppearance.performAsCurrentDrawingAppearance { colour = behind.cgColor }
+            let whole = CGRect(x: 0, y: 0, width: image.width, height: image.height)
+            context.setFillColor(colour)
+            context.fill(whole)
+            context.draw(image, in: whole)
+            if let flat = context.makeImage() {
+                let made = NSBitmapImageRep(cgImage: flat)
+                made.size = bitmap.size
+                drawn = made
+            }
+        }
+        guard let data = drawn.representation(using: .png, properties: [:]) else { return false }
         do {
             try data.write(to: url, options: .atomic)
             return true
@@ -165,11 +188,22 @@ final class MainWindowController: NSObject, NSWindowDelegate {
             try? FileManager.default.createDirectory(at: debugDirectory, withIntermediateDirectories: true)
             var pictures: [String: String] = [:]
             let inside = debugDirectory.appendingPathComponent("\(name)-content.png")
-            if picture(of: content, to: inside) { pictures["content"] = inside.path }
+            if picture(of: content, to: inside, behind: window.backgroundColor) { pictures["content"] = inside.path }
             // The view around the content draws the title bar as well.
             if let frame = content.superview {
                 let whole = debugDirectory.appendingPathComponent("\(name)-frame.png")
                 if picture(of: frame, to: whole) { pictures["frame"] = whole.path }
+            }
+            // Once: the app's icon as the system hands it out for the bundle (what the Finder,
+            // the Dock and Launchpad show).
+            if !iconDrawn {
+                iconDrawn = true
+                let icon = NSWorkspace.shared.icon(forFile: Bundle.main.bundlePath)
+                var area = NSRect(x: 0, y: 0, width: 256, height: 256)
+                let file = debugDirectory.appendingPathComponent("app-icon.png")
+                if let image = icon.cgImage(forProposedRect: &area, context: nil, hints: nil), Glyph.writePNG(image, to: file) {
+                    pictures["icon"] = file.path
+                }
             }
             facts["pictures"] = pictures
         }

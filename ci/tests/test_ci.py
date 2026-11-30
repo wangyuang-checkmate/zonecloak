@@ -280,8 +280,9 @@ class PlanTests(TreeTestCase):
 class EndToEndSkipTests(TreeTestCase):
     def prepare(self):
         # Two absolute paths of macOS tools, replaced by names the stubs answer to. Nothing else
-        # of the script is changed.
-        path = os.path.join(self.tree.root, "ci", "e2e.sh")
+        # of the scripts is changed. (They are in the part about the fixture, which e2e.sh shares
+        # with the checks of the window.)
+        path = os.path.join(self.tree.root, "ci", "fixturelib.sh")
         text = read(path)
         lsregister = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
         self.assertIn("/usr/libexec/PlistBuddy", text)
@@ -958,7 +959,9 @@ class WindowChecksTests(TreeTestCase):
         return done, {step["name"]: step["status"] for step in self.tree.steps()}
 
     def test_window_that_behaves_passes(self):
-        done, steps = self.ui()
+        # Without the scenes: they drive a real app through a real fixture, which no stand-in
+        # here can be (see the test below for what happens when they cannot run).
+        done, steps = self.ui(parts=["shell", "gallery"])
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(set(steps.values()), {"pass"}, steps)
         self.assertIn("ui: every page in both languages (local)", steps)
@@ -974,6 +977,30 @@ class WindowChecksTests(TreeTestCase):
         done, steps = self.ui(parts=["shell"], FAKE_UI_INVISIBLE="1")
         self.assertEqual(done.returncode, 1)
         self.assertEqual(steps["ui: the window opens and the app gets a Dock icon (local)"], "fail")
+
+    def test_after_a_window_that_does_not_open_nothing_else_is_waited_for(self):
+        # Every later step would wait for an app that does not answer; a job that runs into its
+        # limit that way publishes nothing. They are not run, and what is not run has not passed.
+        import time
+        began = time.time()
+        done, steps = self.ui(parts=["shell", "gallery"], FAKE_UI_INVISIBLE="1")
+        self.assertLess(time.time() - began, 30)
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual(steps["ui: the window opens and the app gets a Dock icon (local)"], "fail")
+        for name in ("ui: controls are pressed by name (local)", "ui: every page in both languages (local)"):
+            self.assertEqual(steps[name], "fail", name)
+        log = read(os.path.join(self.tree.results, "logs", "ui-every-page-in-both-languages-local.txt"))
+        self.assertIn("not run: the window does not open", log)
+        self.assertTrue(os.path.exists(os.path.join(self.tree.results, "logs", "ui-look-local.txt")),
+                        "what the app was doing is written down for whoever reads the results")
+
+    def test_run_that_is_out_of_time_does_not_start_another_step(self):
+        done, steps = self.ui(parts=["shell", "gallery"], ZC_UI_BUDGET="0")
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual(steps["ui: the window opens and the app gets a Dock icon (local)"], "pass", "the first look is always taken")
+        self.assertEqual(steps["ui: every page in both languages (local)"], "fail")
+        log = read(os.path.join(self.tree.results, "logs", "ui-every-page-in-both-languages-local.txt"))
+        self.assertIn("out of time", log)
 
     def test_dock_icon_that_stays_after_closing_fails(self):
         done, steps = self.ui(parts=["shell"], FAKE_UI_KEEPS_DOCK="1")
@@ -1013,6 +1040,21 @@ class WindowChecksTests(TreeTestCase):
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn("ui: the window opens and the app gets a Dock icon (local)", steps)
         self.assertNotIn("ui: every page in both languages (local)", steps)
+
+    def test_scenes_that_cannot_be_played_fail_the_run(self):
+        # By default the scenes are part of the run, and a run in which they could not be played
+        # (here: no fixture can be built) has not passed.
+        done, steps = self.ui(parts=["scenes"])
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual(steps["ui: the fixture of the scenes (local)"], "fail")
+        self.assertNotIn("ui: scene, the first steps and the zone (local)", steps, "nothing is played without the fixture")
+        plan = self.tree.plan()
+        self.assertEqual(plan["ui"], ["scenes"])
+
+    def test_all_three_parts_run_when_the_plan_names_none(self):
+        text = read(os.path.join(self.tree.root, "ci", "ui.sh"))
+        self.assertIn('.get("ui", ["shell", "gallery", "scenes"])', text)
+        self.assertNotIn("ui", self.tree.plan(), "the plan in the tree is not narrowed")
 
     def test_gallery_without_a_picture_fails(self):
         done, steps = self.ui(parts=["gallery"], FAKE_UI_NO_PICTURE="1")

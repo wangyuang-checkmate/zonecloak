@@ -81,9 +81,14 @@ final class WindowDriver {
     /// state and a language.
     func apply(_ request: WindowRequest) {
         if request.wantsFacts {
-            // Every request of a test says the whole of what it wants to see.
-            sample = request.sample.flatMap { WindowSamples.sample($0) }
-            ui = sample?.ui ?? WindowUIState()
+            // A test names the made-up state it wants to see, or none for the real one. Going
+            // into such a state or out of it starts from that state's own page; a look at the
+            // real window leaves it as it is (a question may be open in it).
+            let made = request.sample.flatMap { WindowSamples.sample($0) }
+            if made != nil || sample != nil {
+                sample = made
+                ui = made?.ui ?? WindowUIState()
+            }
             language = request.language ?? service.language
         } else if sample != nil {
             // Asked for by a person: the real state, whatever a test showed before.

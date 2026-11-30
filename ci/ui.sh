@@ -5,7 +5,8 @@
 # are published for a person to look at; what the script itself judges is said in words.
 #
 # Needs ZC_APP (path of ZoneCloak.app). ZC_BUILD_ID names the outputs.
-# ci/plan.json may narrow the parts down: "ui": ["shell"], ["gallery"] or both (the default).
+# ci/plan.json may narrow the parts down: "ui": ["shell"], ["gallery"], ["scenes"] or any two;
+# all three by default.
 
 # shellcheck source=ci/lib.sh
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
@@ -22,7 +23,18 @@ home="$work/home"
 # Pictures of the window are kept at the size they were drawn in (ci/report.sh shrinks the rest).
 shots="$ZC_RESULTS/shots/win"
 mkdir -p "$shots" "$ZC_RESULTS/shots/icon"
-parts="$(python3 -c 'import json; print(" ".join(json.load(open("ci/plan.json")).get("ui", ["shell", "gallery"])))')"
+parts="$(python3 -c 'import json; print(" ".join(json.load(open("ci/plan.json")).get("ui", ["shell", "gallery", "scenes"])))')"
+
+# The fixture of the scenes: an app of its own, under a name of its own, so that the fixture
+# the end-to-end run builds in the same job is another app as far as the system is concerned.
+scene_dir="${RUNNER_TEMP:-/tmp}/zc-ui-fixture-$id"
+fixture="$scene_dir/ZCWindowFixture.app"
+fixture_id="test.zcfixture.Window"
+fixture_exe="zcwinfixture"
+fixture_name="ZCWindowFixture"
+report="$scene_dir/fixture-report.json"
+# shellcheck source=ci/fixturelib.sh
+. "$ZC_ROOT/ci/fixturelib.sh"
 
 cli() { ZC_HOME="$home" ZC_LANG=en "$tool" "$@"; }
 
@@ -45,6 +57,89 @@ fresh_home() {
   stop_tool
   rm -rf "$work"
   ( umask 077; mkdir -p "$home" ) || return 1
+}
+
+# press ID  What a click on that control does.
+press() { cli debug press "$1" || { echo "pressing $1 failed"; return 1; }; }
+
+# page_has TEXT [SECONDS]   The page that is showing has TEXT somewhere in it.
+# page_line REGEX [SECONDS] The page that is showing has a line that matches.
+page_has() { page_shows -F "$1" "${2:-8}"; }
+page_line() { page_shows -E "$1" "${2:-8}"; }
+page_shows() {
+  local deadline=$(( SECONDS + $3 ))
+  while :; do
+    cli debug dump >"$data/ui-$id-page.txt" 2>&1
+    grep -q "$1" -- "$2" "$data/ui-$id-page.txt" && return 0
+    [ "$SECONDS" -lt "$deadline" ] || break
+    sleep 0.5
+  done
+  echo "the page does not show: $2"
+  cat "$data/ui-$id-page.txt"
+  return 1
+}
+
+# status_is FIELD VALUE  One field of the JSON status (Python's spelling of true and false).
+status_is() {
+  local got
+  got="$(cli status --json | python3 -c 'import json, sys; print(json.load(sys.stdin).get(sys.argv[1]))' "$1")"
+  [ "$got" = "$2" ] || { echo "$1 is $got, expected $2"; return 1; }
+}
+
+# rule_is APP FIELD VALUE  What the settings on disk say about the rule of an app ("none" without one).
+rule_is() {
+  local got
+  got="$(python3 - "$home/config.json" "$1" "$2" <<'PY'
+import json, sys
+try:
+    rule = json.load(open(sys.argv[1])).get("rules", {}).get(sys.argv[2])
+except (OSError, ValueError):
+    rule = None
+print("none" if rule is None else json.dumps(rule.get(sys.argv[3]), sort_keys=True))
+PY
+)"
+  [ "$got" = "$3" ] || { echo "the rule of $1 has $2 = $got, expected $3"; return 1; }
+}
+
+# look_at_the_app TITLE  For whoever has to explain a failure without seeing the machine: what
+# the app is doing right now (a sample of its stacks, at most a few of them per run), whether
+# it has left a crash report, and the end of its own log.
+sampled=0
+look_at_the_app() {
+  local pid
+  {
+    echo "=== $1 ($(date -u +%H:%M:%S))"
+    echo "--- processes"
+    # shellcheck disable=SC2009  # the start time and the state are wanted, which pgrep does not print
+    ps -axo pid,ppid,stat,lstart,command | grep "[Z]oneCloak.app/Contents/" || echo "(none)"
+    echo "--- crash reports so far"
+    find "$HOME/Library/Logs/DiagnosticReports" -maxdepth 1 \( -iname 'zonecloak*' -o -iname 'zcprobe*' \) 2>/dev/null || true
+    echo "--- the app's log, last lines"
+    cat "$home"/logs/*.log 2>/dev/null | tail -n 25
+    echo
+  } >>"$ZC_RESULTS/logs/ui-look-$id.txt" 2>&1
+  pid="$(tool_pid)"
+  if [ -n "$pid" ] && [ "$sampled" -lt 3 ]; then
+    sampled=$((sampled + 1))
+    /usr/bin/sample "$pid" 2 -file "$ZC_RESULTS/logs/ui-sample-$sampled-$id.txt" >/dev/null 2>&1 || true
+  fi
+  cp "$HOME"/Library/Logs/DiagnosticReports/zonecloak* "$ZC_RESULTS/logs/" 2>/dev/null || true
+  return 0
+}
+
+# in_time NAME FUNCTION  One step, unless the run is out of time or the window has already
+# shown that it does not work: every step after that would only wait for an app that does not
+# answer, and a job that runs into its limit publishes nothing. What is not run has not passed.
+budget="${ZC_UI_BUDGET:-720}"
+broken=""
+in_time() {
+  if [ -n "$broken" ]; then
+    step "$1" not_run "$broken"
+  elif [ "$SECONDS" -ge "$budget" ]; then
+    step "$1" not_run "out of time after $SECONDS s (limit $budget s)"
+  else
+    step "$1" "$2"
+  fi
 }
 
 # fact FILE KEY  One value of what `debug window` answered: a word, a number, or JSON for a list.
@@ -74,6 +169,7 @@ window() {
   local file="$data/ui-$id-$name.json"
   if ! cli debug window "$@" >"$file" 2>"$file.err"; then
     echo "debug window $* failed:"; cat "$file" "$file.err"
+    look_at_the_app "debug window $* ($name)"
     return 1
   fi
   rm -f "$file.err"
@@ -245,11 +341,14 @@ s_menu() {
 # picture NAME SAMPLE [options...]  One made-up state of the tool, shown and drawn.
 picture() {
   local name="$1" sample="$2"; shift 2
-  window "$name" --sample "$sample" "$@" >/dev/null || { echo "$name: the window did not answer"; return 1; }
+  # After a window that did not answer, the pictures that follow are not waited for one by one.
+  [ -z "$gallery_broken" ] || { echo "$name: not taken ($gallery_broken)"; return 1; }
+  window "$name" --sample "$sample" "$@" >/dev/null || { gallery_broken="the window stopped answering at $name"; echo "$name: the window did not answer"; return 1; }
   is "$name" visible true || return 1
   [ -s "$shots/$name-$id-content.png" ] || { echo "no picture of $name"; return 1; }
 }
 
+gallery_broken=""
 s_gallery() {
   local page lang sample failed=0
   # A tool that is in use, on every page, in both languages.
@@ -284,14 +383,143 @@ s_gallery() {
   return "$failed"
 }
 
+# --- the real thing, used through the window's own controls ------------------------------------
+# Every change below is made by pressing a control of the window, and judged by what the tool
+# then does: its status, its settings on disk, and the zone the fixture reads.
+
+s_scene_fixture() {
+  rm -rf "$scene_dir"
+  mkdir -p "$scene_dir" || return 1
+  build_fixture
+}
+
+# A tool nobody has set up yet: the first steps lead to the zone page, and one click chooses.
+s_scene_first_steps() {
+  fresh_home || return 1
+  window scene-fresh --page overview --lang en >/dev/null || return 1
+  page_has "## Getting started" || return 1
+  page_has "[To do] Choose the target zone" || return 1
+  press overview.steps.zone.go || return 1
+  page_has "# Time Zone" || return 1
+  press zone.pick.Asia:Tokyo || return 1
+  status_is activeZone Asia/Tokyo || return 1
+  page_line '^\(•\) Tokyo ' || return 1
+  page_line '^= ' || return 1                     # what the tool answered is shown
+  press message.dismiss || return 1
+  press nav.overview || return 1
+  page_has "[Done] Choose the target zone" || return 1
+  window scene-zone-chosen >/dev/null
+}
+
+# An app from the list of installed ones: added with one click, its rule changed in its row,
+# removed with another click.
+s_scene_rules() {
+  local safari=com.apple.Safari
+  press nav.apps || return 1
+  page_has "No managed apps yet." || return 1
+  press "apps.add.$safari.add" || return 1
+  rule_is "$safari" enforce '"ask"' || return 1
+  page_has "Follow the target zone (Asia/Tokyo)" || return 1
+  window scene-rule >/dev/null || return 1
+  press "apps.row.$safari.enforce.auto" || return 1
+  rule_is "$safari" enforce '"auto"' || return 1
+  press "apps.row.$safari.mode.real" || return 1
+  rule_is "$safari" enforce '"auto"' || { echo "changing the zone of a rule changed its other half"; return 1; }
+  page_has "<Keep the real zone" || return 1
+  # The zone one app is fixed to is chosen on the zone page, and the window comes back.
+  press "apps.row.$safari.mode.other" || return 1
+  page_has "Choosing the zone Safari always uses" || return 1
+  press zone.pick.Europe:Berlin || return 1
+  page_has "# Apps" || return 1
+  page_has "<Always Europe/Berlin" || return 1
+  status_is activeZone Asia/Tokyo || { echo "choosing a zone for one app changed the target zone"; return 1; }
+  press "apps.row.$safari.remove" || return 1
+  rule_is "$safari" enforce none || return 1
+  page_has "No managed apps yet."
+}
+
+# An app that was started outside the tool: the window says that it needs a restart, asks
+# before it restarts it, and after the restart the app reads the target zone.
+s_scene_restart() {
+  cli rule set "$fixture_id" follow --ask || return 1
+  stop_fixture
+  cold_start || return 1
+  fixture_sees "" 20 || return 1
+  press nav.overview || return 1
+  page_has "needs a restart" 15 || return 1
+  window scene-needs-restart >/dev/null || return 1
+  press "overview.attention.$fixture_id.restart" || return 1
+  page_line '^\? Restart ' || return 1
+  window scene-question >/dev/null || return 1
+  # Asked, not done: the app is untouched until the question is answered.
+  fixture_sees "" 3 || return 1
+  # And "cancel" leaves it at that.
+  press confirm.cancel || return 1
+  fixture_sees "" 3 || return 1
+  press "overview.attention.$fixture_id.restart" || return 1
+  press confirm.ok || return 1
+  fixture_sees Asia/Tokyo 30 || return 1
+  page_line '^= ' 20 || return 1
+  window scene-restarted >/dev/null || return 1
+  if cli debug dump | grep -q "needs a restart"; then echo "the page still says that it needs a restart"; return 1; fi
+}
+
+s_scene_switch() {
+  press nav.overview || return 1
+  press overview.enabled || return 1
+  status_is enabled False || return 1
+  page_has "(off) Protection is off" || return 1
+  press overview.enabled || return 1
+  status_is enabled True || return 1
+  page_has "(on) Protection is on"
+}
+
+# The self-check from its page, and its report on the clipboard.
+s_scene_check() {
+  press nav.check || return 1
+  press check.run || return 1
+  page_has "Checking" 10 || return 1
+  window scene-check-running >/dev/null || return 1
+  page_has "## Result" 180 || return 1
+  page_has "The core mechanism works on this Mac." || return 1
+  window scene-check-done >/dev/null || return 1
+  press check.copy || return 1
+  pbpaste >"$data/ui-$id-copied-report.txt" 2>&1
+  grep -q "self-check" "$data/ui-$id-copied-report.txt" || { echo "the report is not on the clipboard:"; head -n 5 "$data/ui-$id-copied-report.txt"; return 1; }
+  doctor_verified "$data/ui-$id-copied-report.txt"
+}
+
+# "Restore everything" asks first and then switches the tool off; "Quit" asks first and then
+# the app is gone.
+s_scene_restore_and_quit() {
+  press nav.settings || return 1
+  press settings.restore || return 1
+  page_has "? Restore everything?" || return 1
+  press confirm.cancel || return 1
+  status_is enabled True || { echo "a question that was cancelled changed something"; return 1; }
+  press settings.restore || return 1
+  press confirm.ok || return 1
+  status_is enabled False || return 1
+  page_line '^= ' 10 || return 1
+  window scene-restored >/dev/null || return 1
+  press message.dismiss || return 1
+  press settings.quit || return 1
+  page_has "? Quit ZoneCloak?" || return 1
+  press confirm.ok || return 1
+  local waited=0
+  while [ -n "$(tool_pid)" ] && [ "$waited" -lt 40 ]; do sleep 0.5; waited=$((waited + 1)); done
+  [ -z "$(tool_pid)" ] || { echo "the app is still running 20 s after its quit was confirmed"; return 1; }
+}
+
 # The app's icon as the system shows it for the bundle.
 s_icon() {
   local icns="$app/Contents/Resources/ZoneCloak.icns"
   [ -s "$icns" ] || { echo "the bundle has no icon file"; return 1; }
   defaults read "$app/Contents/Info" CFBundleIconFile || { echo "Info.plist names no icon file"; return 1; }
   sips -s format png "$icns" --out "$ZC_RESULTS/shots/icon/icns-$id.png" >/dev/null 2>&1 || true
-  qlmanage -t -s 256 -o "$work" "$app" >/dev/null 2>&1 || true
-  [ -f "$work/ZoneCloak.app.png" ] && cp "$work/ZoneCloak.app.png" "$ZC_RESULTS/shots/icon/quicklook-$id.png"
+  # How the system shows the icon is drawn by the app itself with its first picture of the
+  # window (shots/win/open-*-icon.png). Not by the system's thumbnail tool: on a machine nobody
+  # sits at it never came back (measured on macOS 15, 26 and 27: the job ran into its limit).
   ls -la "$ZC_RESULTS/shots/icon"
 }
 
@@ -302,19 +530,38 @@ has() { case " $parts " in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
 fresh_home || exit 1
 step "ui: this machine's screen and capture tool ($id)" s_host
 step "ui: the bundle has its icon ($id)" s_icon
+# First of all, whatever the parts: a window that does not come up is the answer to every
+# question below, and is said once instead of being waited for forty times.
+if ! step "ui: the window opens and the app gets a Dock icon ($id)" s_open; then
+  look_at_the_app "the window did not open"
+  broken="the window does not open"
+fi
 if has shell; then
-  step "ui: the window opens and the app gets a Dock icon ($id)" s_open
-  step "ui: a picture of the window can be had ($id)" s_pictures
-  step "ui: controls are pressed by name ($id)" s_press
-  step "ui: closing the window leaves the app in the menu bar ($id)" s_close
-  step "ui: opening the app again shows the window ($id)" s_reopen
-  step "ui: a second process hands over and leaves ($id)" s_second
-  step "ui: started by hand, the window comes ($id)" s_started_by_hand
-  step "ui: started for a command, it does not ($id)" s_started_for_a_command
-  step "ui: the menu-bar item ($id)" s_menu
+  in_time "ui: a picture of the window can be had ($id)" s_pictures
+  in_time "ui: controls are pressed by name ($id)" s_press
+  in_time "ui: closing the window leaves the app in the menu bar ($id)" s_close
+  in_time "ui: opening the app again shows the window ($id)" s_reopen
+  in_time "ui: a second process hands over and leaves ($id)" s_second
+  in_time "ui: started by hand, the window comes ($id)" s_started_by_hand
+  in_time "ui: started for a command, it does not ($id)" s_started_for_a_command
+  in_time "ui: the menu-bar item ($id)" s_menu
 fi
 if has gallery; then
-  step "ui: every page in both languages ($id)" s_gallery
+  in_time "ui: every page in both languages ($id)" s_gallery
+fi
+if has scenes; then
+  if [ -z "$broken" ] && step "ui: the fixture of the scenes ($id)" s_scene_fixture; then
+    in_time "ui: scene, the first steps and the zone ($id)" s_scene_first_steps
+    in_time "ui: scene, a rule added, changed and removed ($id)" s_scene_rules
+    in_time "ui: scene, an app is restarted from the window ($id)" s_scene_restart
+    in_time "ui: scene, the switch ($id)" s_scene_switch
+    in_time "ui: scene, the self-check and its report ($id)" s_scene_check
+    in_time "ui: scene, restore everything, then quit ($id)" s_scene_restore_and_quit
+  elif [ -n "$broken" ]; then
+    step "ui: the scenes ($id)" not_run "$broken"
+  fi
+  stop_fixture
+  rm -rf "$scene_dir"
 fi
 cli debug window --close >/dev/null 2>&1
 step "ui: the app quits when asked ($id)" stop_tool

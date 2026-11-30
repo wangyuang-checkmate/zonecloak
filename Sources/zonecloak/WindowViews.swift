@@ -52,9 +52,6 @@ struct WindowRootView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        // On the screen the window's frame draws this behind the page; a picture taken of the
-        // content alone would otherwise be transparent wherever no row is.
-        .background(Color(nsColor: .windowBackgroundColor))
     }
 }
 
