@@ -1,0 +1,22 @@
+zone set to Asia/Tokyo
+rule: ZCFixture → follow (ask)
+pids=['36306'], report: pid=36306 zone=GMT TZ=None
+restarted ZCFixture (Asia/Tokyo)
+busy: the restart that was under way answered with exit 0
+pids=['36662'], report: pid=36662 zone=Asia/Tokyo TZ=Asia/Tokyo
+busy: the tool was gone about 10 s after the question was sent
+{
+  "allExited" : true,
+  "allGone" : true,
+  "bundleIdentifier" : "app.zonecloak.ZoneCloak",
+  "instances" : [
+    {
+      "accepted" : true,
+      "exitedAfterSeconds" : 10.102365970611572,
+      "goneAfterSeconds" : 10.102365970611572,
+      "pid" : 36301
+    }
+  ],
+  "timeoutSeconds" : 40
+}
+busy: the tool was asked while the restart was under way and answered "later"
