@@ -722,6 +722,27 @@ stays_browser() {
   echo "process $2 stayed for $3 s"
 }
 
+# repaired_or_waiting SECONDS  After a start from outside under an "auto" rule: the app is back
+# in the right zone, or the tool is waiting for an app that did not quit when asked.
+repaired_or_waiting() {
+  local deadline=$(( SECONDS + $1 )) now="" since=""
+  while :; do
+    now="$(app_field state)"
+    [ "$now" = active ] && { echo "state: $now"; return 0; }
+    if [ "$now" = waitingQuit ]; then
+      # "Waiting" has to last: for a moment the state is also passed on the way to "active".
+      [ -n "$since" ] || since="$SECONDS"
+      [ $(( SECONDS - since )) -lt 3 ] || { echo "state: $now"; return 0; }
+    else
+      since=""
+    fi
+    [ "$SECONDS" -lt "$deadline" ] || break
+    sleep 0.5
+  done
+  echo "state is $now, expected active (or waitingQuit)"
+  return 1
+}
+
 browser_flow() {
   local b="$1" bundle path label first repaired began second other
   bundle="$(browser_id "$b")"
@@ -764,7 +785,22 @@ browser_flow() {
   label="s6-$id-$b-cold"
   began=$(date +%s)
   open -g -a "$path" "$(page_url "$label")" || return 1
-  wait_state active 60 || { shot "$b-cold"; page_zones "$label"; return 1; }
+  if ! repaired_or_waiting 60; then shot "$b-cold"; page_zones "$label"; return 1; fi
+  if [ "$(app_field state)" = waitingQuit ]; then
+    # The browser was asked to quit, the system took the request, and the browser stayed
+    # (measured: Safari on macOS 27.0.1, now and then, when asked soon after it started). The
+    # tool never forces an app: it waits for its user to quit it and reopens it then. Here the
+    # test is that user; a browser that does not take a polite request is ended.
+    fact "$b" ignoredQuitAfterColdStart yes
+    shot "$b-ignored-quit"
+    for other in $(browser_pids "$b"); do
+      /usr/bin/sample "$other" 2 -file "$ZC_RESULTS/logs/e2e-sample-$b-ignored-quit-$id.txt" >/dev/null 2>&1 || true
+    done
+    kill_browser "$b"
+    wait_state active 60 || { shot "$b-cold"; page_zones "$label"; return 1; }
+  else
+    fact "$b" ignoredQuitAfterColdStart no
+  fi
   fact "$b" repairSeconds "$(( $(date +%s) - began ))"
   repaired="$(browser_pids "$b")"
   if wait_zone "$label" "$zone_b" 20; then fact "$b" linkSurvivedRepair yes; else fact "$b" linkSurvivedRepair no; fi
