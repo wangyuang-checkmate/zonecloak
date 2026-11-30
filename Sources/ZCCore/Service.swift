@@ -916,6 +916,15 @@ public final class Service {
         return .started
     }
 
+    /// Whether the zone variable the login session holds right now is one this tool put there
+    /// (the self-check's, or what a run that died during the self-check left): it is about to
+    /// be taken back, and nothing is to depend on it.
+    public var sessionZoneIsOurs: Bool {
+        let target = OwnedTarget.sessionEnv(name: "TZ")
+        guard let entry = manifest.entry(for: target), let found = host.read(target) else { return false }
+        return found == entry.ours
+    }
+
     /// Takes the self-check's variables back. Safe at any time, also while the tool is quitting.
     public func endSessionProbe() {
         guard sessionProbe != nil || Service.sessionProbeTargets.contains(where: { manifest.entry(for: $0) != nil }) else { return }

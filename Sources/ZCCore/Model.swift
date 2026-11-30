@@ -425,10 +425,11 @@ public struct PendingLaunch: Equatable, Sendable {
     public var source: RelaunchSource?
     /// `true` when the relaunch never had to wait for the user to quit the app.
     public var clean: Bool
-    /// Set for a reopen that repeats one an earlier run of the tool handed to the system: the
-    /// system may still go through with that first one, so a process that started at or after
-    /// this time can be the product, not only one that started after `openedAt`.
-    public var earliest: Timestamp?
+    /// Set for a reopen that stands in for one that was handed to the system before and never
+    /// heard of again (by an earlier run of the tool, or answered "failed"): the system may
+    /// still go through with that first one, so a process that started from that hand-over on
+    /// can be the product, not only one that started after `openedAt`.
+    public var handOver: HandOver?
 
     public init(opID: Int, pre: Set<Int32>, openedAt: Timestamp, tz: ZoneID?, args: [String], warm: Bool,
                 source: RelaunchSource?, clean: Bool = false) {
@@ -445,7 +446,20 @@ public struct PendingLaunch: Equatable, Sendable {
     /// Whether the process can be what this launch started: it was not there when the launch
     /// was issued, and it did not start before the launch could have made it.
     public func couldHaveMade(_ key: ProcKey) -> Bool {
-        !pre.contains(key.pid) && key.start >= (earliest ?? openedAt)
+        // One second of allowance, as when the product is looked for at the start of the tool.
+        !pre.contains(key.pid) && key.start >= (handOver.map { $0.since - 1 } ?? openedAt)
+    }
+}
+
+/// A reopen that was handed to the system and whose completion the tool never got: when, and
+/// with which zone.
+public struct HandOver: Equatable, Sendable {
+    public var since: Timestamp
+    public var tz: ZoneID?
+
+    public init(since: Timestamp, tz: ZoneID?) {
+        self.since = since
+        self.tz = tz
     }
 }
 
@@ -504,9 +518,10 @@ public struct EngineState: Equatable, Sendable {
     public var lapsedLaunches: [Int: LateLaunch] = [:]
     /// The tool is about to exit: restarts in flight are finished, no automatic one is started.
     public var draining: Bool = false
-    /// Reopens that an earlier run of the tool handed to the system and whose product was not
-    /// there when this run started: app -> the time of that hand-over.
-    public var handedOver: [BundleID: Timestamp] = [:]
+    /// Reopens that were handed to the system and never heard of again (an earlier run of the
+    /// tool handed it over and its product was not there when this run started, or the launch
+    /// was answered "failed", which is not always the last word): app -> that hand-over.
+    public var handedOver: [BundleID: HandOver] = [:]
     /// Processes that two launches carrying different zones both ended in. Which of the two made
     /// the process is not known, so nothing is claimed about its zone.
     public var contested: Set<ProcKey> = []
@@ -527,6 +542,9 @@ public struct World: Equatable, Sendable {
     public var procs: [Proc]
     /// The zone the tool has written into the login session environment, if any.
     public var sessionZone: ZoneID?
+    /// That zone is there for a moment only: the tool put it there itself for its self-check
+    /// (or a run that died left it, and it is about to be taken back). Nothing is to depend on it.
+    public var sessionZoneIsTransient: Bool = false
     /// When the GUI login session began, if known.
     public var loginTime: Timestamp?
     /// When this run of the tool started.

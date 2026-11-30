@@ -454,13 +454,11 @@ final class PlannerLifecycleReviewTests: XCTestCase {
         sim.advance(30)
         XCTAssertEqual(sim.terminated, [main])
 
-        if let reopen = sim.launches.first {
-            XCTAssertTrue(reopen.newInstance, "only instances of somebody else are left: the open must ask for a new one")
-            XCTAssertEqual(Set(sim.instances(Sim.chrome).map(\.key)).subtracting([first, second]).count, 1,
-                           "the instance the tool quit is back")
-        } else {
-            XCTAssertEqual(kinds(sim, Sim.chrome), [.abandoned(.alreadyRunning)])
-        }
+        // (Giving the reopen up as "already running" would leave the user's own instance closed.)
+        XCTAssertEqual(sim.launches.count, 1, "the app the tool quit is reopened")
+        XCTAssertEqual(sim.launches.first?.newInstance, true, "only instances of somebody else are left: the open must ask for a new one")
+        XCTAssertEqual(Set(sim.instances(Sim.chrome).map(\.key)).subtracting([first, second]).count, 1,
+                       "the instance the tool quit is back")
     }
 
     // L9. After a death of the tool, the product of the reopen that was in flight is recognised
