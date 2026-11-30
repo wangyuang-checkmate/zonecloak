@@ -1,0 +1,3 @@
+the window is closed
+the window is open
+one instance: 2771
