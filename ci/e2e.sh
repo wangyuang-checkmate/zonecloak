@@ -32,6 +32,8 @@ zone_b="America/New_York"
 system_zone="$(readlink /etc/localtime | sed 's|.*/zoneinfo/||')"
 unreadable=""
 scenario=""
+# Seconds between the quit of an app and its reopen; a scenario that needs room in between sets more.
+reopen_delay=2
 # The app the helpers below ask about: the fixture, or a browser.
 subject="$fixture_id"
 # Which parts run: ci/plan.json may narrow them down ("e2e": ["fixture"] or ["browsers"]).
@@ -80,9 +82,9 @@ fresh_tool() {
   (
     umask 077
     mkdir -p "$home"
-    python3 - "$home/config.json" "$system_zone" <<'PY'
+    python3 - "$home/config.json" "$system_zone" "$reopen_delay" <<'PY'
 import json, sys
-timing = {"quitTimeout": 6, "reopenDelay": 2, "observeInterval": 5, "launchTimeout": 20, "repairWindow": 10,
+timing = {"quitTimeout": 6, "reopenDelay": float(sys.argv[3]), "observeInterval": 5, "launchTimeout": 20, "repairWindow": 10,
           "guardWindow": 120, "guardLimit": 3, "crashIntentGrace": 60}
 json.dump({"manualZone": sys.argv[2], "timing": timing}, open(sys.argv[1], "w"))
 PY
@@ -97,6 +99,7 @@ PY
 starts_expected() {
   case "$1" in
     "tool dies mid-restart") echo 2 ;;
+    "quit through the system, idle") echo 2 ;;
     *) echo 1 ;;
   esac
 }
@@ -388,6 +391,94 @@ t_restore() {
   stop_tool || return 1
   expect 0 restore || return 1
   [ -z "$(tool_pid)" ] || { echo "restore started the app"; return 1; }
+}
+
+# ask_tool_to_quit OUT [SECONDS]  The way the system asks an app to quit (Activity Monitor's
+# Quit, a logout): a quit event that arrives through AppKit, not the tool's own command. Sent
+# by the probe, which then watches for up to SECONDS whether the process goes.
+ask_tool_to_quit() {
+  rm -f "$1"
+  open -n -g "$app/Contents/Helpers/ZCProbe.app" --args terminate --bundle-id app.zonecloak.ZoneCloak --timeout "${2:-15}" --out "$1"
+}
+
+# gone_within PID TENTHS  Waits for a process to go; prints how long it took.
+gone_within() {
+  local waited=0
+  while kill -0 "$1" 2>/dev/null && [ "$waited" -lt "$2" ]; do sleep 0.1; waited=$((waited + 1)); done
+  if kill -0 "$1" 2>/dev/null; then
+    echo "process $1 is still running after $(( $2 / 10 )) s"
+    return 1
+  fi
+  echo "process $1 was gone after about $(( waited / 10 )).$(( waited % 10 )) s"
+}
+
+# quit_was_sent OUT  What the probe says: there was one instance and the system took the request.
+quit_was_sent() {
+  wait_for "$1" 30 || { echo "no answer from the probe"; return 1; }
+  cat "$1"; echo
+  python3 -c '
+import json, sys
+seen = json.load(open(sys.argv[1])).get("instances") or []
+sys.exit(0 if len(seen) == 1 and seen[0].get("accepted") is True else 1)' "$1" \
+    || { echo "the quit request did not go to exactly one instance of the app"; return 1; }
+}
+
+# The app is asked to quit by the system while nothing is under way: it goes within seconds,
+# and the next command finds a state directory it can start from.
+t_quit_appkit_idle() {
+  fresh_tool ask || return 1
+  local pid out="$work/quit-tool-idle.json" note="$data/e2e-quit-through-the-system-$id.txt" took
+  pid="$(tool_pid)"
+  [ -n "$pid" ] || { echo "the app is not running"; return 1; }
+  ask_tool_to_quit "$out" 15
+  if ! took="$(gone_within "$pid" 50)"; then
+    echo "idle: $took" | tee -a "$note"
+    /usr/bin/sample "$pid" 2 -file "$ZC_RESULTS/logs/e2e-sample-quit-idle-$id.txt" >/dev/null 2>&1 || true
+    quit_was_sent "$out"
+    return 1
+  fi
+  echo "idle: $took" | tee -a "$note"
+  quit_was_sent "$out" || return 1
+  expect 0 status
+}
+
+# The same while a restart is under way: the app that was quit for it comes back, whoever asked
+# for the restart hears that it worked, and then the tool goes.
+t_quit_appkit_busy() {
+  reopen_delay=6
+  fresh_tool ask
+  local prepared=$?
+  reopen_delay=2
+  [ "$prepared" -eq 0 ] || return 1
+  cold_start || return 1
+  fixture_sees "" 15 || return 1
+  local pid toolpid asker code waited=0 out="$work/quit-tool-busy.json" note="$data/e2e-quit-through-the-system-$id.txt" took
+  pid="$(fixture_pids)"
+  toolpid="$(tool_pid)"
+  cli relaunch "$fixture_id" >"$work/relaunch-busy.txt" 2>&1 &
+  asker=$!
+  while kill -0 "$pid" 2>/dev/null && [ "$waited" -lt 100 ]; do sleep 0.1; waited=$((waited + 1)); done
+  if kill -0 "$pid" 2>/dev/null; then
+    echo "the fixture did not quit"
+    kill "$asker" 2>/dev/null
+    return 1
+  fi
+  # The fixture is gone and its reopen is six seconds away: now the system asks the tool to quit.
+  ask_tool_to_quit "$out" 30
+  wait "$asker"
+  code=$?
+  cat "$work/relaunch-busy.txt"
+  echo "busy: the restart that was under way answered with exit $code" | tee -a "$note"
+  [ "$code" -eq 0 ] || return 1
+  fixture_sees "$zone_a" 20 || return 1
+  if ! took="$(gone_within "$toolpid" 150)"; then
+    echo "busy: $took" | tee -a "$note"
+    /usr/bin/sample "$toolpid" 2 -file "$ZC_RESULTS/logs/e2e-sample-quit-busy-$id.txt" >/dev/null 2>&1 || true
+    quit_was_sent "$out"
+    return 1
+  fi
+  echo "busy: $took" | tee -a "$note"
+  quit_was_sent "$out"
 }
 
 # --- real browsers (experiment S6) -----------------------------------------------------------------
@@ -731,6 +822,8 @@ case " $parts " in *" fixture "*)
   run "tool dies mid-restart" t_tool_dies
   run "unreadable environments" t_unreadable
   run "restore" t_restore
+  run "quit through the system, idle" t_quit_appkit_idle
+  run "quit through the system, busy" t_quit_appkit_busy
   ;;
 esac
 case " $parts " in *" browsers "*)
