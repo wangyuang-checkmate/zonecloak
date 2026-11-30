@@ -1,2 +1,0 @@
-[12:26:00] skip: s11 (x27) (the build carries no installer)
-[12:26:01] verdict: S11 = INCONCLUSIVE (the build carries no installer)
