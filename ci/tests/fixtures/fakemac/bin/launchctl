@@ -1,8 +1,13 @@
 #!/bin/bash
-# launchctl getenv NAME prints $ZC_FAKE/launchctl/<NAME> if the test wrote it. Anything else is
-# only recorded: the scripts under test must never change the session.
+# launchctl getenv NAME prints $ZC_FAKE/launchctl/<NAME> if the test wrote it, and
+# launchctl unsetenv NAME removes it. Every call is recorded: the tests say which changes of the
+# session a script may make (one: taking back a variable the tool's own record names).
 printf 'launchctl %s\n' "$*" >>"$ZC_FAKE/calls.log"
 if [ "${1:-}" = getenv ] && [ -f "$ZC_FAKE/launchctl/${2:-}" ]; then
   cat "$ZC_FAKE/launchctl/$2"
+fi
+if [ "${1:-}" = unsetenv ] && [ -n "${2:-}" ]; then
+  [ -z "${FAKE_UNSETENV_FAILS:-}" ] || exit 1
+  /bin/rm -f "$ZC_FAKE/launchctl/$2"
 fi
 exit 0

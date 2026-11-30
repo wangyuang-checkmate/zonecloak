@@ -227,15 +227,22 @@ class FakeMac:
         write(os.path.join(directory, "state.lock"), "app 4242\n")
         return directory
 
-    def record(self, *targets, login_item=False, compact=False):
+    def record(self, *targets, login_item=False, compact=False, session=None, plain_slashes=False):
         """The app's own record of what it wrote outside its files (manifest.json), laid out as the
-        app writes it: keys sorted, one per line. TARGETS are (domain, key) pairs."""
+        app writes it: keys sorted, one per line. TARGETS are (domain, key) pairs; SESSION maps the
+        names of variables in the login session to the values the tool put there. The app writes
+        a slash with a backslash before it; PLAIN_SLASHES writes it bare, which is as valid."""
         entries = [{"ours": {"string": {"_0": "x"}}, "target": {"preference": {"domain": domain, "key": key}},
                     "writtenAt": 1795000000} for domain, key in targets]
         if login_item:
             entries.append({"ours": {"bool": {"_0": True}}, "target": {"loginItem": {}}, "writtenAt": 1795000000})
+        for name, value in sorted((session or {}).items()):
+            entries.append({"ours": {"string": {"_0": value}}, "target": {"sessionEnv": {"name": name}}, "writtenAt": 1795000000})
         layout = {"separators": (",", ":")} if compact else {"indent": 2, "separators": (",", " : ")}
-        write(os.path.join(self.state_dir, "manifest.json"), json.dumps({"entries": entries}, sort_keys=True, **layout) + "\n")
+        text = json.dumps({"entries": entries}, sort_keys=True, **layout) + "\n"
+        if not plain_slashes:
+            text = text.replace("/", "\\/")
+        write(os.path.join(self.state_dir, "manifest.json"), text)
 
     def set_default(self, domain, key, kind, value):
         write(os.path.join(self.fake, "defaults", domain, key), "%s\n%s\n" % (kind, value))
@@ -245,6 +252,9 @@ class FakeMac:
 
     def set_session_variable(self, name, value):
         write(os.path.join(self.fake, "launchctl", name), value + "\n")
+
+    def has_session_variable(self, name):
+        return os.path.exists(os.path.join(self.fake, "launchctl", name))
 
     def set_running(self, app):
         write(os.path.join(self.fake, "running"), app + "\n")
@@ -1237,11 +1247,13 @@ class TruncationTests(ScriptTestCase):
 # ---------------------------------------------------------------------------------------------
 
 class UninstallTestCase(ScriptTestCase):
-    def uninstall(self, *arguments, **changes):
+    def uninstall(self, *arguments, unsets=(), **changes):
+        """UNSETS: the session variables this run may take back, and must (those the tool's own
+        record names with the value they have). Nothing else in the session is ever changed."""
         run = self.mac.run(UNINSTALL, *arguments, **changes)
         self.assertNotIn("\x1b", run.out + run.err, "colour codes although nothing is a terminal")
         self.assertEqual(self.mac.calls("curl "), [])
-        self.assertEqual(self.mac.calls("launchctl unsetenv"), [])
+        self.assertEqual(self.mac.calls("launchctl unsetenv"), ["launchctl unsetenv " + name for name in unsets])
         self.assertEqual(self.mac.calls("launchctl setenv"), [])
         return run
 
@@ -1824,7 +1836,7 @@ class UninstallWithoutAppTests(UninstallTestCase):
         self.mac.set_session_variable("__XPC_TZ", "Asia/Tokyo")
         run = self.uninstall()
         self.assertEqual(run.code, 0, run.err)
-        self.assertIn("TZ=Asia/Tokyo, __XPC_TZ=Asia/Tokyo", run.out)
+        self.assertIn("(TZ=Asia/Tokyo __XPC_TZ=Asia/Tokyo)", run.out)
         self.assertIn("    launchctl unsetenv TZ\n", run.out)
         self.assertIn("    launchctl unsetenv __XPC_TZ\n", run.out)
         self.assertEqual(self.mac.calls("launchctl "), ["launchctl getenv TZ", "launchctl getenv __XPC_TZ"])
@@ -1832,9 +1844,61 @@ class UninstallWithoutAppTests(UninstallTestCase):
     def test_one_session_variable_is_enough_for_the_notice(self):
         self.mac.set_session_variable("__XPC_TZ", "Europe/Kyiv")
         run = self.uninstall()
-        self.assertIn("TZ=not set, __XPC_TZ=Europe/Kyiv", run.out)
+        self.assertIn("(__XPC_TZ=Europe/Kyiv)", run.out)
         self.assertIn("launchctl unsetenv TZ", run.out)
         self.assertIn("launchctl unsetenv __XPC_TZ", run.out)
+
+    def test_session_variables_the_tool_recorded_are_taken_back(self):
+        # The self-check puts a zone into the login session for a few seconds, and records that
+        # first. A tool that died in those seconds left the variables and the record.
+        for plain in (False, True):
+            with self.subTest(plain_slashes=plain):
+                self.setUp()
+                self.mac.set_session_variable("TZ", "America/New_York")
+                self.mac.set_session_variable("__XPC_TZ", "America/New_York")
+                self.mac.record(session={"TZ": "America/New_York", "__XPC_TZ": "America/New_York"}, plain_slashes=plain)
+                run = self.uninstall(unsets=("TZ", "__XPC_TZ"))
+                self.assertEqual(run.code, 0, run.err)
+                self.assertFalse(self.mac.has_session_variable("TZ"))
+                self.assertFalse(self.mac.has_session_variable("__XPC_TZ"))
+                self.assertIn("removed the session variable: TZ=America/New_York", run.out)
+                self.assertIn("removed the session variable: __XPC_TZ=America/New_York", run.out)
+                self.assertNotIn("cannot tell who set them", run.out)
+
+    def test_session_variable_with_another_value_than_recorded_is_somebody_elses(self):
+        self.mac.set_session_variable("TZ", "Europe/Berlin")
+        self.mac.set_session_variable("__XPC_TZ", "America/New_York")
+        self.mac.record(session={"TZ": "America/New_York", "__XPC_TZ": "America/New_York"})
+        run = self.uninstall(unsets=("__XPC_TZ",))
+        self.assertEqual(run.code, 0, run.err)
+        self.assertTrue(self.mac.has_session_variable("TZ"))
+        self.assertFalse(self.mac.has_session_variable("__XPC_TZ"))
+        self.assertIn("(TZ=Europe/Berlin)", run.out)
+        self.assertIn("cannot tell who set them", run.out)
+
+    def test_record_of_one_session_variable_does_not_cover_the_other(self):
+        self.mac.set_session_variable("TZ", "Asia/Tokyo")
+        self.mac.set_session_variable("__XPC_TZ", "Asia/Tokyo")
+        self.mac.record(session={"__XPC_TZ": "Asia/Tokyo"})
+        run = self.uninstall(unsets=("__XPC_TZ",))
+        self.assertTrue(self.mac.has_session_variable("TZ"))
+        self.assertIn("(TZ=Asia/Tokyo)", run.out)
+
+    def test_session_variable_that_cannot_be_taken_back_is_not_called_done(self):
+        self.mac.set_session_variable("TZ", "Asia/Tokyo")
+        self.mac.record(session={"TZ": "Asia/Tokyo"})
+        run = self.uninstall(unsets=("TZ",), FAKE_UNSETENV_FAILS="1")
+        self.assertEqual(run.code, 3)
+        self.assertIn("could not remove the session variable: TZ=Asia/Tokyo", run.out)
+        self.assertIn("launchctl unsetenv TZ", run.out)
+
+    def test_dry_run_takes_no_session_variable_back(self):
+        self.mac.set_session_variable("TZ", "Asia/Tokyo")
+        self.mac.record(session={"TZ": "Asia/Tokyo"})
+        run = self.uninstall("--dry-run")
+        self.assertEqual(run.code, 0, run.err)
+        self.assertTrue(self.mac.has_session_variable("TZ"))
+        self.assertIn("would remove the session variable: TZ=Asia/Tokyo", run.out)
 
     def test_clean_machine_gets_no_notices(self):
         run = self.uninstall()

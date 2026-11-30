@@ -164,6 +164,41 @@ main() {
     return 1
   }
 
+  # session_variable_recorded NAME VALUE  Whether that record says the tool itself put this
+  # value into the login session under this name (the self-check does, for a few seconds, and a
+  # tool that died in those seconds left it there). The slash of a zone's name may be written as
+  # it is or with a backslash before it.
+  session_variable_recorded() {
+    read_record || return 1
+    escaped_value="${2//\//\\/}"
+    case "$record_text" in
+      *"\"ours\":{\"string\":{\"_0\":\"$2\"}},\"target\":{\"sessionEnv\":{\"name\":\"$1\"}}"*) return 0 ;;
+      *"\"ours\":{\"string\":{\"_0\":\"$escaped_value\"}},\"target\":{\"sessionEnv\":{\"name\":\"$1\"}}"*) return 0 ;;
+    esac
+    return 1
+  }
+
+  # check_session_variable MODE NAME  A time zone variable in the login session. MODE "clean":
+  # removed when the tool's record names it with the value it has now; anything else is somebody
+  # else's, or nobody can tell whose, and is printed with the command that removes it.
+  check_session_variable() {
+    session_value="$(launchctl getenv "$2" 2>/dev/null </dev/null)" || session_value=''
+    [ -n "$session_value" ] || return 0
+    if [ "$1" = clean ] && session_variable_recorded "$2" "$session_value"; then
+      if [ "$dry_run" -eq 1 ]; then
+        tell "  [dry-run] 将移除会话变量 / would remove the session variable: $2=$session_value"
+      elif launchctl unsetenv "$2" >/dev/null 2>&1 </dev/null; then
+        tell "  已移除会话变量 / removed the session variable: $2=$session_value"
+      else
+        incomplete=1
+        tell "  没能移除会话变量 / could not remove the session variable: $2=$session_value" \
+            "    请手动执行 / run it yourself: launchctl unsetenv $2"
+      fi
+      return 0
+    fi
+    session_left="$session_left $2=$session_value"
+  }
+
   # check_key MODE DOMAIN KEY TYPE VALUE...
   # One key of the fixed list. MODE "clean": remove it if the tool's record names it and its
   # current value is one of VALUE and of TYPE, which is what the tool writes; print it with the
@@ -243,12 +278,14 @@ main() {
       tell "    查看 / look at them: defaults read org.mozilla.firefox"
     fi
 
-    # Without the tool's record nothing says who set these, so they are left alone.
-    session_tz="$(launchctl getenv TZ 2>/dev/null </dev/null)" || session_tz=''
-    session_xpc="$(launchctl getenv __XPC_TZ 2>/dev/null </dev/null)" || session_xpc=''
-    if [ -n "$session_tz$session_xpc" ]; then
-      tell "  登录会话里设着时区变量（TZ=${session_tz:-未设置}，__XPC_TZ=${session_xpc:-未设置}）。脚本无法确认是谁设的，没有动；不是你自己设的话，执行：" \
-          "  The login session has time zone variables set (TZ=${session_tz:-not set}, __XPC_TZ=${session_xpc:-not set}). This script cannot tell who set them and left them alone; if it was not you, run:" \
+    # A variable the tool's record names with its present value is the tool's own and is
+    # removed. Without that nothing says who set it, so it is left alone and pointed out.
+    session_left=''
+    check_session_variable "$1" TZ
+    check_session_variable "$1" __XPC_TZ
+    if [ -n "$session_left" ]; then
+      tell "  登录会话里设着时区变量（${session_left# }）。脚本无法确认是谁设的，没有动；不是你自己设的话，执行：" \
+          "  The login session has time zone variables set (${session_left# }). This script cannot tell who set them and left them alone; if it was not you, run:" \
           "    launchctl unsetenv TZ" \
           "    launchctl unsetenv __XPC_TZ"
     fi
