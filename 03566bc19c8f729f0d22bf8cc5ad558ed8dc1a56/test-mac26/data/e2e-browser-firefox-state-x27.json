@@ -1,0 +1,55 @@
+{
+  "autoDemoted" : [
+    "org.mozilla.firefox|25G332"
+  ],
+  "autoProven" : [
+
+  ],
+  "cleanShutdown" : false,
+  "epochs" : [
+
+  ],
+  "guardState" : {
+    "autoStarts" : {
+      "org.mozilla.firefox" : [
+        1796016060.509066
+      ]
+    },
+    "paused" : [
+
+    ],
+    "warmPaused" : [
+
+    ],
+    "warmQuickQuits" : {
+
+    },
+    "warmStarts" : {
+
+    }
+  },
+  "intents" : {
+
+  },
+  "lastSystemZone" : "UTC",
+  "ledger" : [
+    {
+      "entry" : {
+        "args" : [
+
+        ],
+        "launchedAt" : 1796016136.3177109,
+        "tz" : "Asia\/Tokyo",
+        "warm" : false
+      },
+      "key" : {
+        "pid" : 43934,
+        "start" : 1796016135.661754
+      }
+    }
+  ],
+  "schemaVersion" : 1,
+  "verify" : [
+
+  ]
+}

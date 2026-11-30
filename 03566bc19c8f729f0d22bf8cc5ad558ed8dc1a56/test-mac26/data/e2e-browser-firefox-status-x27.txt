@@ -1,0 +1,3 @@
+On    Asia/Tokyo UTC+9 · manual
+⚠ not protected after login
+Firefox    active · injected · 1 external instance(s)
