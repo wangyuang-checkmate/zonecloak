@@ -1,0 +1,27 @@
+zone set to Asia/Tokyo
+rule: Microsoft Edge → follow (ask)
+started Microsoft Edge (Asia/Tokyo)
+s6-x27-edge-open: Asia/Tokyo
+state: active
+zone set to America/New_York
+1 app(s) need a restart: zonecloak relaunch --all
+state: needsRelaunch
+restarted Microsoft Edge (America/New_York)
+state: active
+s6-x27-edge-open: America/New_York
+fact: edge pageBackAfterRestart = yes
+handed to Microsoft Edge (America/New_York)
+s6-x27-edge-after: America/New_York
+state: notRunning
+rule: Microsoft Edge → follow (auto)
+state: active
+fact: edge ignoredQuitAfterColdStart = no
+fact: edge repairSeconds = 9
+s6-x27-edge-cold: no result with America/New_York within 20 s; results so far: []
+fact: edge linkSurvivedRepair = no
+handed to Microsoft Edge (America/New_York)
+s6-x27-edge-cold-after: America/New_York
+process 40140 stayed for 12 s
+zone set to Asia/Tokyo
+1 app(s) need a restart: zonecloak relaunch --all
+restarted Microsoft Edge (Asia/Tokyo)

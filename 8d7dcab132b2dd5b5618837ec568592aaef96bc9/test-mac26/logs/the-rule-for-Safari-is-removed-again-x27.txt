@@ -1,0 +1,1 @@
+rule removed: com.apple.Safari

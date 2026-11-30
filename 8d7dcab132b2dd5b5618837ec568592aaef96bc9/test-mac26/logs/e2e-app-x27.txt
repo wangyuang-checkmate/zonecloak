@@ -1,0 +1,78 @@
+=== tool launch (exit 0)
+2026-11-30T08:13:02Z started for a command, version 0.1.0-dev, process 30007, waited 0.0 s for the state directory
+=== zone change (exit 0)
+2026-11-30T08:13:14Z started for a command, version 0.1.0-dev, process 30577, waited 0.0 s for the state directory
+2026-11-30T08:13:23Z asking test.zcfixture.Target to quit
+=== cold start, auto (exit 0)
+2026-11-30T08:13:27Z started for a command, version 0.1.0-dev, process 31074, waited 0.0 s for the state directory
+2026-11-30T08:13:28Z test.zcfixture.Target is still starting; it is asked to quit once it is up
+2026-11-30T08:13:30Z asking test.zcfixture.Target to quit (it has finished starting)
+=== cold start, ask (exit 0)
+2026-11-30T08:13:46Z started for a command, version 0.1.0-dev, process 31505, waited 0.0 s for the state directory
+2026-11-30T08:14:00Z asking test.zcfixture.Target to quit
+=== second instance (exit 0)
+2026-11-30T08:14:03Z started for a command, version 0.1.0-dev, process 32180, waited 0.0 s for the state directory
+2026-11-30T08:14:07Z asking test.zcfixture.Target to quit
+=== target refuses to quit (exit 0)
+2026-11-30T08:14:11Z started for a command, version 0.1.0-dev, process 32304, waited 0.0 s for the state directory
+2026-11-30T08:14:11Z test.zcfixture.Target is still starting; it is asked to quit once it is up
+2026-11-30T08:14:13Z asking test.zcfixture.Target to quit (it has finished starting)
+2026-11-30T08:14:14Z asking test.zcfixture.Target to quit
+2026-11-30T08:14:24Z asking test.zcfixture.Target to quit
+2026-11-30T08:14:25Z asking test.zcfixture.Target to quit
+2026-11-30T08:14:27Z asking test.zcfixture.Target to quit
+=== target comes back by itself (exit 0)
+2026-11-30T08:14:34Z started for a command, version 0.1.0-dev, process 33042, waited 0.0 s for the state directory
+2026-11-30T08:14:34Z test.zcfixture.Target is still starting; it is asked to quit once it is up
+2026-11-30T08:14:36Z asking test.zcfixture.Target to quit (it has finished starting)
+2026-11-30T08:14:38Z asking test.zcfixture.Target to quit
+=== tool dies mid-restart (exit 0)
+2026-11-30T08:15:04Z started for a command, version 0.1.0-dev, process 34054, waited 0.0 s for the state directory
+2026-11-30T08:15:05Z test.zcfixture.Target is still starting; it is asked to quit once it is up
+2026-11-30T08:15:07Z asking test.zcfixture.Target to quit (it has finished starting)
+2026-11-30T08:15:11Z started for a command, version 0.1.0-dev, process 34375, waited 0.0 s for the state directory
+=== unreadable environments (exit 0)
+2026-11-30T08:15:13Z started for a command, version 0.1.0-dev, process 34429, waited 0.0 s for the state directory
+2026-11-30T08:15:28Z test.zcfixture.Target is still starting; it is asked to quit once it is up
+2026-11-30T08:15:30Z asking test.zcfixture.Target to quit (it has finished starting)
+=== restore (exit 0)
+2026-11-30T08:15:48Z started for a command, version 0.1.0-dev, process 35588, waited 0.0 s for the state directory
+=== quit through the system, idle (exit 0)
+2026-11-30T08:15:57Z started for a command, version 0.1.0-dev, process 35955, waited 0.0 s for the state directory
+2026-11-30T08:15:59Z started for a command, version 0.1.0-dev, process 35977, waited 0.0 s for the state directory
+=== quit through the system, busy (exit 0)
+2026-11-30T08:16:00Z started for a command, version 0.1.0-dev, process 36022, waited 0.0 s for the state directory
+2026-11-30T08:16:01Z test.zcfixture.Target is still starting; it is asked to quit once it is up
+2026-11-30T08:16:03Z asking test.zcfixture.Target to quit (it has finished starting)
+2026-11-30T08:16:03Z asked to quit by the system while a restart is under way: answered "later"
+=== session variable left by a tool that died (exit 0)
+2026-11-30T08:16:14Z started for a command, version 0.1.0-dev, process 36398, waited 0.0 s for the state directory
+2026-11-30T08:16:21Z started for a command, version 0.1.0-dev, process 36815, waited 0.0 s for the state directory
+=== session variable taken back without the app (exit 0)
+2026-11-30T08:16:23Z started for a command, version 0.1.0-dev, process 36878, waited 0.0 s for the state directory
+=== state directory removed under the app (exit 0)
+2026-11-30T08:16:35Z started for a command, version 0.1.0-dev, process 37391, waited 0.0 s for the state directory
+=== browser chrome
+2026-11-30T08:16:38Z started for a command, version 0.1.0-dev, process 37488, waited 0.0 s for the state directory
+2026-11-30T08:16:51Z asking com.google.Chrome to quit
+2026-11-30T08:17:02Z com.google.Chrome is still starting; it is asked to quit once it is up
+2026-11-30T08:17:03Z asking com.google.Chrome to quit (it has finished starting)
+2026-11-30T08:17:27Z asking com.google.Chrome to quit
+=== browser edge
+2026-11-30T08:17:37Z started for a command, version 0.1.0-dev, process 39363, waited 0.0 s for the state directory
+2026-11-30T08:17:44Z asking com.microsoft.edgemac to quit
+2026-11-30T08:17:52Z com.microsoft.edgemac is still starting; it is asked to quit once it is up
+2026-11-30T08:17:53Z asking com.microsoft.edgemac to quit (it has finished starting)
+2026-11-30T08:18:41Z asking com.microsoft.edgemac to quit
+=== browser firefox
+2026-11-30T08:18:52Z started for a command, version 0.1.0-dev, process 41885, waited 0.0 s for the state directory
+2026-11-30T08:19:00Z asking org.mozilla.firefox to quit
+2026-11-30T08:19:34Z org.mozilla.firefox is still starting; it is asked to quit once it is up
+2026-11-30T08:19:36Z asking org.mozilla.firefox to quit (it has finished starting)
+2026-11-30T08:20:27Z asking org.mozilla.firefox to quit
+=== browser safari
+2026-11-30T08:20:48Z started for a command, version 0.1.0-dev, process 45074, waited 0.0 s for the state directory
+2026-11-30T08:21:02Z asking com.apple.Safari to quit
+2026-11-30T08:21:33Z com.apple.Safari is still starting; it is asked to quit once it is up
+2026-11-30T08:21:34Z asking com.apple.Safari to quit (it has finished starting)
+2026-11-30T08:21:36Z asking com.apple.Safari to quit
