@@ -8,6 +8,7 @@
 #   FAKE_STATUS_BLOCK  "status" hangs until $ZC_FAKE/release exists
 #   FAKE_WONT_QUIT     "quit" exits 3 and the app keeps running
 #   FAKE_QUIT_LIES     "quit" exits 0 and the app keeps running all the same
+#   FAKE_SHOW_FAILS    "show" exits 3: the window does not come up
 # and for every version:
 #   FAKE_QUIT_LINGER                         after "quit" the process is seen that many more times
 #   FAKE_RESTORE_EXIT, FAKE_RESTORE_OUTPUT   what "restore --wait" does and prints
@@ -56,6 +57,12 @@ case "$*" in
       exit 3
     fi
     echo "enabled"
+    ;;
+  show)
+    if listed "${FAKE_SHOW_FAILS:-}"; then
+      echo "ZoneCloak did not answer" >&2
+      exit 3
+    fi
     ;;
   quit|"quit --handover")
     if [ ! -f "$ZC_FAKE/running" ]; then

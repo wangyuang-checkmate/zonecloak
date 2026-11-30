@@ -42,3 +42,10 @@ public enum LoginItem {
         }
     }
 }
+
+extension LoginItem {
+    /// Shows the page of System Settings where login items are allowed.
+    public static func openSettings() {
+        SMAppService.openSystemSettingsLoginItems()
+    }
+}

@@ -377,13 +377,43 @@ class FreshInstallTests(InstallTestCase):
         self.assertEqual(snapshot(self.mac.home), home_before)
         self.assertEqual({name: entry for name, entry in snapshot(self.mac.root).items()
                           if not name.startswith("Applications/")}, root_before)
-        # The closing message: where the command line is, and what to do next.
+        # The window is asked for once the app answers, and only then: it is how the app is
+        # used from here on, and nobody is sent to a terminal for the next step.
+        self.assertEqual([call for call in calls if call.endswith(" show")], ["zonecloak %s show" % NEW])
+        self.assertLess(self.index_of(calls, "zonecloak %s status" % NEW), self.index_of(calls, "zonecloak %s show" % NEW))
+        self.assertEqual(self.mac.calls("open "), [], "the window is asked for through the app's own command, never by opening the app")
+        # The closing message: what is on the screen now, how to get back to it, and where the
+        # command line is for those who want it.
         self.assertIn("已安装 ZoneCloak %s" % NEW, run.out)
         self.assertIn("Installed ZoneCloak %s: %s" % (NEW, self.app), run.out)
-        self.assertIn("  " + cli + "\n", run.out)
-        self.assertIn("  " + cli + " doctor\n", run.out)
+        self.assertIn("The ZoneCloak window is open.", run.out)
+        self.assertIn("ZoneCloak 的窗口已经打开。", run.out)
         self.assertIn("menu bar", run.out)
+        self.assertIn("Launchpad", run.out)
+        self.assertIn("  " + cli + "\n", run.out)
         self.assertIn("PATH was not changed", run.out)
+        self.assertNotIn("doctor", run.out, "the self-check is a page of the window now")
+
+    def test_window_that_does_not_come_up_is_not_claimed_and_does_not_fail_the_install(self):
+        run = self.install(FAKE_SHOW_FAILS=NEW)
+        self.assertEqual(run.code, 0, run.err)
+        self.assertEqual(version_of(self.app), NEW)
+        self.assertIn("zonecloak %s show" % NEW, self.mac.calls())
+        self.assertNotIn("window is open", run.out)
+        self.assertNotIn("窗口已经打开", run.out)
+        self.assertIn("Open ZoneCloak from Launchpad or the Applications folder, or click its icon in the menu bar.", run.out)
+        self.assertIn("Installed ZoneCloak %s: %s" % (NEW, self.app), run.out)
+
+    def test_update_shows_the_window_of_the_new_version(self):
+        self.mac.make_app(self.mac.applications, OLD)
+        self.mac.set_running(self.app)
+        self.mac.make_state()
+        run = self.install()
+        self.assertEqual(run.code, 0, run.err)
+        calls = self.mac.calls()
+        self.assertEqual([call for call in calls if call.endswith(" show")], ["zonecloak %s show" % NEW],
+                         "the old version is never asked for a window: it may not have one")
+        self.assertIn("The ZoneCloak window is open.", run.out)
 
     def test_fresh_install_runs_from_a_file_as_well(self):
         run = self.install(piped=False)
@@ -1086,7 +1116,9 @@ class DoubtfulCopyTests(InstallTestCase):
         self.assertEqual(run.code, 3)
         self.assertEqual(version_of(self.app), NEW)               # the new copy is in place all the same
         self.assertEqual(self.mac.running(), stray)
-        self.assertNotIn("now has an icon in the menu bar", run.out)
+        self.assertNotIn("window is open", run.out)
+        self.assertEqual([call for call in self.mac.calls() if call.endswith(" show")], [],
+                         "the copy that answers is not the one that was installed: its window is not asked for")
         self.assertIn("another copy of ZoneCloak is running", run.err)
         self.assertIn("after that, open " + self.app, run.err)
 
