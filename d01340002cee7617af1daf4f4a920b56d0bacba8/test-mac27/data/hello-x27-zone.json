@@ -1,0 +1,24 @@
+{
+  "arguments" : [
+    "hello",
+    "--out",
+    "\/Users\/runner\/work\/_temp\/zc-results\/data\/hello-x27-zone.json"
+  ],
+  "bundleIdentifier" : "app.zonecloak.ZoneCloak",
+  "environment" : {
+    "__XPC_TZ" : "Asia\/Tokyo",
+    "TZ" : "Asia\/Tokyo",
+    "TZFILE" : null,
+    "ZC_HELLO" : "1"
+  },
+  "foundationOffsetSeconds" : 32400,
+  "foundationZone" : "Asia\/Tokyo",
+  "libc" : {
+    "abbreviation" : "JST",
+    "gmtoffSeconds" : 32400
+  },
+  "os" : "Version 27.0.1 (Build 26A434)",
+  "parentPid" : 1,
+  "pid" : 3543,
+  "version" : "0.1.0-dev"
+}
