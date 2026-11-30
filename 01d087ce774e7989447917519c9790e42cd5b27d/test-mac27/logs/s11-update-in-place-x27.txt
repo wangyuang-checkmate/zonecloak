@@ -1,9 +1,0 @@
-zone set to Asia/Tokyo
-==> 安装 ZoneCloak 0.1.0-dev / Installing ZoneCloak 0.1.0-dev
-==> 使用本地压缩包（不下载）/ Using the local archive (nothing is downloaded): /Users/runner/work/zonecloak/zonecloak/dist/in/ZoneCloak-0.1.0-dev-x27.zip
-==> 核对 SHA-256 / Checking the SHA-256
-==> 解包并检查签名 / Unpacking and checking the signature
-==> 原位更新 / Updating in place: /Applications/ZoneCloak.app
-==> 请已安装的版本退出 / Asking the installed version to quit
-==> 启动新版本，等它应答 / Starting the new version and waiting for its answer
-/Users/runner/work/zonecloak/zonecloak/dist/in/install.sh: line 637: version�: unbound variable
