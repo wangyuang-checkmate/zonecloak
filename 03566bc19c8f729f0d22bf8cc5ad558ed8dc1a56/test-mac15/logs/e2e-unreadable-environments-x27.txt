@@ -1,0 +1,10 @@
+zone set to Asia/Tokyo
+rule: ZCFixture → follow (auto)
+started ZCFixture (Asia/Tokyo)
+pids=['33589'], report: pid=33589 zone=Asia/Tokyo TZ=Asia/Tokyo
+process 33589 stayed for 14 s
+state: active
+state: notRunning
+pids=['34135'], report: pid=34135 zone=Asia/Tokyo TZ=Asia/Tokyo
+process 34135 stayed for 14 s
+state: active
