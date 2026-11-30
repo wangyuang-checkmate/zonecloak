@@ -62,6 +62,14 @@ public final class Store {
                     throw StoreError.cannotCreate(directory.lastPathComponent)
                 }
             }
+            // The directories inside are this user's own, and never a link to somewhere else:
+            // files in them are removed by name. (The home itself may be a link; people move it.)
+            var info = stat()
+            if directory != home {
+                guard lstat(directory.path, &info) == 0, (info.st_mode & S_IFMT) == S_IFDIR, info.st_uid == getuid() else {
+                    throw StoreError.cannotCreate(directory.lastPathComponent)
+                }
+            }
             chmod(directory.path, 0o700)
         }
     }
@@ -185,7 +193,7 @@ public final class Store {
 
     /// Whether some process holds the lock right now. Takes it for an instant to find out.
     public func isLocked() -> Bool {
-        if lockDescriptor >= 0 { return true }
+        if holdsLock { return true }
         let descriptor = open(lockURL.path, O_CREAT | O_RDWR | O_NOFOLLOW, 0o600)
         guard descriptor >= 0 else { return false }
         defer { close(descriptor) }
@@ -211,7 +219,21 @@ public final class Store {
         lockDescriptor = -1
     }
 
-    public var holdsLock: Bool { lockDescriptor >= 0 }
+    /// This process is the one writer: it holds the lock, and the file it holds it on is still
+    /// the lock file of the state directory.
+    public var holdsLock: Bool { lockDescriptor >= 0 && !lostTheLockFile }
+
+    /// The lock is on a file. When the state directory is deleted, and perhaps made anew by a
+    /// command line, that file has no name any more: somebody else can lock the new one, and
+    /// this process is no longer the one writer. Always `false` for a store that holds no lock.
+    public var lostTheLockFile: Bool {
+        guard lockDescriptor >= 0 else { return false }
+        var held = stat()
+        var named = stat()
+        guard fstat(lockDescriptor, &held) == 0 else { return true }
+        guard lstat(lockURL.path, &named) == 0 else { return true }
+        return held.st_ino != named.st_ino || held.st_dev != named.st_dev
+    }
 
     deinit { releaseLock() }
 
@@ -220,9 +242,15 @@ public final class Store {
     /// Writes through a temporary file in the same directory and renames it into place, so a
     /// reader never sees half a file and a crash leaves the previous version.
     func writeAtomically(_ data: Data, to url: URL) throws {
+        // A process whose state directory was deleted under it writes nothing more: the
+        // directory at that path may be a new one that belongs to another instance by now.
+        guard !lostTheLockFile else { throw StoreError.cannotWrite(url.lastPathComponent) }
         let temporary = url.deletingLastPathComponent()
             .appendingPathComponent(".\(url.lastPathComponent).\(getpid()).tmp")
-        let descriptor = open(temporary.path, O_CREAT | O_WRONLY | O_TRUNC, 0o600)
+        // Never through something that is already there under the temporary name: a leftover
+        // of a run that died, or a link somebody planted.
+        unlink(temporary.path)
+        let descriptor = open(temporary.path, O_CREAT | O_WRONLY | O_EXCL | O_NOFOLLOW, 0o600)
         guard descriptor >= 0 else { throw StoreError.cannotWrite(url.lastPathComponent) }
         var ok = true
         data.withUnsafeBytes { (buffer: UnsafeRawBufferPointer) in
@@ -266,8 +294,19 @@ public final class Store {
 
     /// A file that cannot be decoded is moved aside rather than overwritten, so nothing is lost silently.
     private func setAside(_ url: URL, now: Timestamp) {
-        let aside = url.deletingLastPathComponent().appendingPathComponent("\(url.lastPathComponent).unreadable-\(Int(now))")
-        _ = rename(url.path, aside.path)
+        _ = rename(url.path, asideURL(for: url, now: now).path)
+    }
+
+    private func asideURL(for url: URL, now: Timestamp) -> URL {
+        url.deletingLastPathComponent().appendingPathComponent("\(url.lastPathComponent).unreadable-\(Int(now))")
+    }
+
+    /// Keeps the configuration file as it is under the name of a file set aside. For a file that
+    /// could be read but held entries the tool cannot use: the next save leaves them out, and
+    /// what the user wrote should not be gone with that.
+    public func keepConfigAsLoaded(now: Timestamp) {
+        guard let data = readOwnFile(configURL, limit: Store.fileLimit) else { return }
+        try? writeAtomically(data, to: asideURL(for: configURL, now: now))
     }
 
     private static let fileLimit = 4 * 1024 * 1024
@@ -449,8 +488,9 @@ public final class Store {
         return lstat(inboxURL.appendingPathComponent(CLIProtocol.fileName(for: id)).path, &info) == 0
     }
 
-    public func withdraw(id: String) {
-        guard CLIProtocol.isUUID(id) else { return }
-        unlink(inboxURL.appendingPathComponent(CLIProtocol.fileName(for: id)).path)
+    @discardableResult
+    public func withdraw(id: String) -> Bool {
+        guard CLIProtocol.isUUID(id) else { return false }
+        return unlink(inboxURL.appendingPathComponent(CLIProtocol.fileName(for: id)).path) == 0
     }
 }

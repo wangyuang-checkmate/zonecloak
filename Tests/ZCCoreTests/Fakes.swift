@@ -6,6 +6,8 @@ import Foundation
 final class FakePlatform: EnginePlatform {
     var clock: Timestamp = 1_000_000
     var systemZone: ZoneID = "Asia/Shanghai"
+    /// The zone variable of the login session, when there is one (the fake host sets it).
+    var sessionZone: ZoneID?
     var osVersion = [26, 7, 2]
     var osBuild = "25G332"
     private(set) var procs: [Proc] = []
@@ -50,7 +52,7 @@ final class FakePlatform: EnginePlatform {
     func now() -> Timestamp { clock }
 
     func snapshot(managed: Set<BundleID>) -> PlatformSnapshot {
-        PlatformSnapshot(systemZone: systemZone, procs: procs, osBuild: osBuild, osVersion: osVersion,
+        PlatformSnapshot(systemZone: systemZone, procs: procs, sessionZone: sessionZone, osBuild: osBuild, osVersion: osVersion,
                          appVersions: installed.mapValues { _ in "1.0" }, appPaths: installed, appNames: names)
     }
 
@@ -157,9 +159,19 @@ final class FakeHost: ServiceHost {
         if doctorAnswers { completion(doctorReport) }
     }
 
-    func showMenu(holdSeconds: Double) { menuShown.append(holdSeconds) }
+    func showMenu(holdSeconds: Double) {
+        menuShown.append(holdSeconds)
+        whileMenuIsShown?()
+    }
     func showSettings() {}
-    func terminate() { terminated += 1 }
+    /// What the app does when the service says the process may end (the app delegate's part).
+    var onTerminate: (() -> Void)?
+    /// What happens while the menu is held open (the run loop runs: timers fire, events arrive).
+    var whileMenuIsShown: (() -> Void)?
+    func terminate() {
+        terminated += 1
+        onTerminate?()
+    }
 
     func read(_ target: OwnedTarget) -> PlistValue? { external[target] }
 
@@ -169,6 +181,13 @@ final class FakeHost: ServiceHost {
         switch op {
         case .write(let target, let value): external[target] = value
         case .restore(let target, let prior): external[target] = prior
+        }
+        // As in the app: the engine hears when the session's zone variable changes.
+        if op.target == .sessionEnv(name: "TZ") {
+            var zone: ZoneID?
+            if case .string(let value)? = external[op.target] { zone = value }
+            platform?.sessionZone = zone
+            platform?.driver?.send(.carrierChanged(zone.map { .sessionSet($0) } ?? .sessionUnset))
         }
         return true
     }

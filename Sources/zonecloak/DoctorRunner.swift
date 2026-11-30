@@ -17,10 +17,12 @@ final class DoctorRunner {
     private var browserRun: BrowserRun?
     /// Set while the session-variable test has variables in place, so that they are removed whatever happens.
     private(set) var sessionVariablesSet = false
-    /// Told when the session-variable test puts its variable in place (the zone) and when it is
-    /// gone again (`nil`): for those seconds every app started without a zone inherits it, and
-    /// the engine has to know.
-    var onSessionVariable: ((ZoneID?) -> Void)?
+    /// Puts the test's variables into the login session and takes them back. Both go through the
+    /// service, which journals a change outside the tool's files before it makes it: a tool that
+    /// dies with the variables in place leaves a record, and its next start, a restore or the
+    /// uninstaller takes them back. Nothing here sets a session variable directly.
+    var beginSessionProbe: ((ZoneID) -> Service.SessionProbeStart)?
+    var endSessionProbe: (() -> Void)?
 
     static let probeBundleID = "app.zonecloak.ZCProbe"
 
@@ -47,10 +49,8 @@ final class DoctorRunner {
     /// Removes session variables a test left behind. Safe to call at any time.
     func cleanUp() {
         guard sessionVariablesSet else { return }
-        _ = SystemFacts.setSessionVariable("TZ", nil)
-        _ = SystemFacts.setSessionVariable("__XPC_TZ", nil)
+        endSessionProbe?()
         sessionVariablesSet = false
-        onSessionVariable?(nil)
     }
 
     // MARK: Running
@@ -312,15 +312,18 @@ final class DoctorRunner {
             completion(DoctorCheck(.session, .inconclusive, facts: ["no-second-test-zone"]))
             return
         }
-        sessionVariablesSet = true
-        let set = SystemFacts.setSessionVariable("TZ", target) && SystemFacts.setSessionVariable("__XPC_TZ", target)
-        guard set else {
-            cleanUp()
+        switch beginSessionProbe?(target) ?? .failed {
+        case .started:
+            sessionVariablesSet = true
+        case .occupied:
+            // Somebody set one of the two between the look above and now: theirs is left alone.
+            completion(DoctorCheck(.session, .inconclusive, facts: ["session-already-has-TZ"]))
+            return
+        case .failed:
             completion(DoctorEvaluator.session(setSucceeded: false, inherited: nil, explicit: nil, after: nil,
                                                target: target, other: other, real: real))
             return
         }
-        onSessionVariable?(target)
         canaryReport(environment: [:], web: true) { inherited in
             self.canaryReport(environment: ["TZ": other, "__XPC_TZ": other], web: false) { explicit in
                 self.cleanUp()

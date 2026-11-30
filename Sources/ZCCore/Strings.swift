@@ -118,6 +118,8 @@ public enum StringKey: String, CaseIterable, Sendable {
     case buttonOK
     case doctorRunning
     case noticeFileReset
+    case noticeConfigCleaned
+    case cliNotSaved
     case ruleFollow
     case ruleReal
     case enforceAuto
@@ -326,6 +328,11 @@ public enum Strings {
         case .buttonOK: return ("好", "OK")
         case .doctorRunning: return ("自检进行中，大约需要半分钟…", "Self-check in progress; this takes about half a minute…")
         case .noticeFileReset: return ("{file} 无法读取，已另存并重置", "{file} could not be read; it was set aside and reset")
+        case .noticeConfigCleaned:
+            return ("config.json 里有用不了的内容，已略去：{entries}（原文件另存在旁边）",
+                    "config.json held entries that cannot be used; they were left out: {entries} (the file as it was is kept next to it)")
+        case .cliNotSaved:
+            return ("没能保存，{app} 没有被重启", "{app} was not restarted: its restart could not be saved first")
         case .ruleFollow: return ("跟随", "follow")
         case .ruleReal: return ("保持真实时区", "real zone")
         case .enforceAuto: return ("自动修复", "auto")

@@ -17,8 +17,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var runningApps: NSKeyValueObservation?
     /// When the system last announced a logout or shutdown.
     private var logoutAnnouncedAt: Date?
-    private var terminationPending = false
-    private var mayTerminate = false
+    /// The order of answer and reply when the system asks whether the process may end.
+    private var gate = TerminationGate()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // The tool's own environment must never decide what it reads as the system zone or hands on.
@@ -55,7 +55,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                           catalog: ZoneCatalog(names: TimeZone.knownTimeZoneIdentifiers),
                           version: version, language: CommandLineTool.language(environment))
         doctor = DoctorRunner(store: store, version: version, log: { log.write($0) })
-        doctor.onSessionVariable = { [weak self] zone in
+        doctor.beginSessionProbe = { [weak self] zone in
+            MainActor.assumeIsolated { self?.service.beginSessionProbe(zone) ?? .failed }
+        }
+        doctor.endSessionProbe = { [weak self] in
+            MainActor.assumeIsolated { self?.service.endSessionProbe() }
+        }
+        // The session's zone variable changes in one place, the host, whoever asked for it: the
+        // self-check, or the reconciliation at start that takes back what a run that died left.
+        host.onSessionZone = { [weak self] zone in
             MainActor.assumeIsolated {
                 guard let self = self else { return }
                 self.platform.sessionZone = zone
@@ -157,27 +165,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: Ending
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        if mayTerminate { return .terminateNow }
+        if gate.mayTerminate { return .terminateNow }
+        // From here to the return the question is being answered. The service may finish inside
+        // one of the calls below and say so through `finishTermination`; a reply, or a request
+        // to be ended, is not given in the middle of answering (see TerminationGate).
+        gate.beginDeciding()
         if let announced = logoutAnnouncedAt, Date().timeIntervalSince(announced) < 300 {
             // The session is ending: do not hold it up.
             service.quitForLogout()
             doctor.cleanUp()
+            _ = gate.decide(quitFinished: true)
             return .terminateNow
         }
         // Somebody asked the app to quit: restarts that are under way are finished first.
-        terminationPending = true
         service.beginQuit(handover: false, completion: {})
-        return .terminateLater
+        switch gate.decide(quitFinished: service.quitFinished) {
+        case .now:
+            doctor.cleanUp()
+            return .terminateNow
+        case .later:
+            return .terminateLater
+        }
     }
 
     /// Everything is on disk and every answer is written: the process may go.
     private func finishTermination() {
         doctor.cleanUp()
-        mayTerminate = true
-        if terminationPending {
-            NSApplication.shared.reply(toApplicationShouldTerminate: true)
-        } else {
-            NSApplication.shared.terminate(nil)
+        switch gate.finished() {
+        case .nothing: break
+        case .reply: NSApplication.shared.reply(toApplicationShouldTerminate: true)
+        case .terminate: NSApplication.shared.terminate(nil)
         }
     }
 
