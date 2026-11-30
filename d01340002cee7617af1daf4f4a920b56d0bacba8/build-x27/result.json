@@ -1,5 +1,5 @@
 {
- "commit": "4daa57895aab3d9c1ccaee597f2569b038ccfc33",
+ "commit": "d01340002cee7617af1daf4f4a920b56d0bacba8",
  "experiments": {},
  "host": {
   "browsers": {
@@ -31,7 +31,13 @@
   {
    "log": "logs/swift-build.txt",
    "name": "swift build",
-   "seconds": 83,
+   "seconds": 94,
+   "status": "pass"
+  },
+  {
+   "log": "logs/package.txt",
+   "name": "package",
+   "seconds": 8,
    "status": "pass"
   }
  ]
