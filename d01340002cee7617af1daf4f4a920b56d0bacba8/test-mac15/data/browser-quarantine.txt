@@ -1,0 +1,6 @@
+chrome before: xattr: /Applications/Google Chrome.app: No such xattr: com.apple.quarantine
+chrome after: xattr: /Applications/Google Chrome.app: No such xattr: com.apple.quarantine
+edge before: xattr: /Applications/Microsoft Edge.app: No such xattr: com.apple.quarantine
+edge after: xattr: /Applications/Microsoft Edge.app: No such xattr: com.apple.quarantine
+firefox before: xattr: /Applications/Firefox.app: No such xattr: com.apple.quarantine
+firefox after: xattr: /Applications/Firefox.app: No such xattr: com.apple.quarantine
