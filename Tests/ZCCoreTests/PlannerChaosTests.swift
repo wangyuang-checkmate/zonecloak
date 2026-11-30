@@ -1085,7 +1085,25 @@ final class ChaosRun {
             if !completion, !starting { fail("a-ledger-entry-has-a-cause", "\(key) \(context())") }
             if starting { count("adoption at a start of the tool") }
             guard let truth = body(key) else { continue }
-            if truth.op == nil, !starting { fail("a-ledger-entry-names-a-process-the-tool-started", "\(key) \(context())") }
+            if truth.op == nil, !starting {
+                // A repeated reopen takes an ordinary start that began soon after the hand-over
+                // (and before the repeat), whose environment does not say otherwise, for the
+                // product of that hand-over: the two cannot be told apart, as at a start of the tool.
+                var excusable = false
+                if case .launchCompleted(_, let id, _) = event,
+                   let op = ops.last(where: { $0.incarnation == incarnation && $0.id == id }), let since = op.repeats {
+                    let soon = key.start >= since - 1 && key.start < since + t.launchTimeout && key.start < op.issuedAt
+                    var plausibleEnvironment = true
+                    if case .readable(let has, _) = truth.proc.env { plausibleEnvironment = has == op.repeatsZone }
+                    excusable = Planner.isOrdinaryStart(truth.proc) && soon && plausibleEnvironment
+                }
+                if excusable {
+                    count("a repeated reopen took an ordinary start that could not be told from the hand-over's product")
+                    mistaken.insert(key)
+                } else {
+                    fail("a-ledger-entry-names-a-process-the-tool-started", "\(key) \(context())")
+                }
+            }
             if truth.op == nil, starting {
                 // Somebody else's process was adopted. An ordinary start soon after the hand-over,
                 // in the same session, whose environment does not say otherwise, cannot be told
