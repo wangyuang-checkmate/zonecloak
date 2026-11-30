@@ -81,8 +81,10 @@ final class ChaosRun {
         var product: ProcKey?
         /// The promise of this reopen was still on disk when the tool was started again.
         var carried = false
-        /// For a reopen that repeats one from an earlier run: when that one was handed over.
+        /// For a reopen that repeats one from an earlier run: when that one was handed over,
+        /// and the zone it passed then.
         var repeats: Timestamp?
+        var repeatsZone: String?
     }
 
     /// The truth about one running process.
@@ -386,7 +388,10 @@ final class ChaosRun {
                               kind: kind, product: nil))
                 let index = ops.count - 1
                 if case .reopen = kind {
-                    if let earlier = promises[request.bundleID]?.reopenOp, ops[earlier].carried { ops[index].repeats = ops[earlier].issuedAt }
+                    if let earlier = promises[request.bundleID]?.reopenOp, ops[earlier].carried {
+                        ops[index].repeats = ops[earlier].issuedAt
+                        ops[index].repeatsZone = ops[earlier].request.environment["TZ"]
+                    }
                     promises[request.bundleID]?.reopenOp = index
                 }
                 if knobs.launchFailures, rng.chance(0.08) {
@@ -626,6 +631,16 @@ final class ChaosRun {
             default:
                 break
             }
+        }
+
+        // A repeated reopen that did not take the process it was handed to has disowned it. That
+        // is noted before the promises are judged: a repair of that process that starts in this
+        // very step is judged with it.
+        if case .launchCompleted(let about, let id, let outcome) = event, let key = outcome.key,
+           let op = ops.last(where: { $0.incarnation == incarnation && $0.id == id }), let earlier = op.repeats,
+           !op.pre.contains(key.pid), key.start >= earlier - 1,
+           reports.contains(where: { $0.bundleID == about && ($0.kind == .delivered || $0.kind == .misdelivered) }) {
+            disowned.insert(key)
         }
 
         // --- Promises, one app at a time. Within one step a promise can end and the next one begin
@@ -877,6 +892,21 @@ final class ChaosRun {
                     // The product of the hand-over that this reopen repeats may be taken for what it is.
                     if let earlier = op.repeats, !op.pre.contains(key.pid), key.start >= earlier - 1 {
                         expected.append(.launched)
+                        // Where the hand-over passed another zone than its repeat, a process that
+                        // started after the repeat can be the work of either. What it shows of its
+                        // environment decides: the repeat's zone, or the hand-over's on an ordinary
+                        // start. Where it shows neither, or nothing, nothing need be claimed.
+                        let own = op.request.environment["TZ"]
+                        if key.start >= op.issuedAt, op.repeatsZone != own {
+                            var tells = false
+                            if let seen = procs.first(where: { $0.key == key }), case .readable(let has, _) = seen.env {
+                                tells = has == own || (has == op.repeatsZone && Planner.isOrdinaryStart(seen))
+                            }
+                            if !tells {
+                                expected.append(.delivered)
+                                count("repeated reopen whose process does not show which of two zones it was started with")
+                            }
+                        }
                         if report.kind != .launched { disowned.insert(key) }
                     }
                 } else {

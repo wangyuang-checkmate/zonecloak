@@ -23,6 +23,8 @@ public struct PlatformSnapshot: Equatable, Sendable {
     public var procs: [Proc]
     /// The zone found in the login session's environment, if any.
     public var sessionZone: ZoneID?
+    /// That zone is the tool's own and about to go again (see `World.sessionZoneIsTransient`).
+    public var sessionZoneIsTransient = false
     public var loginTime: Timestamp?
     public var osBuild: String
     public var osVersion: [Int]
@@ -142,11 +144,13 @@ public final class EngineDriver {
 
     private func makeWorld(_ snapshot: PlatformSnapshot) -> World {
         appNames = snapshot.appNames
-        return World(now: platform.now(), systemZone: snapshot.systemZone, procs: snapshot.procs,
-                     sessionZone: snapshot.sessionZone, loginTime: snapshot.loginTime, toolStart: toolStart,
-                     osBuild: snapshot.osBuild,
-                     autoNeedsLocalProof: Compatibility.isAbove(snapshot.osVersion, Compatibility.highestTestedOS),
-                     appVersions: snapshot.appVersions, appPaths: snapshot.appPaths)
+        var made = World(now: platform.now(), systemZone: snapshot.systemZone, procs: snapshot.procs,
+                         sessionZone: snapshot.sessionZone, loginTime: snapshot.loginTime, toolStart: toolStart,
+                         osBuild: snapshot.osBuild,
+                         autoNeedsLocalProof: Compatibility.isAbove(snapshot.osVersion, Compatibility.highestTestedOS),
+                         appVersions: snapshot.appVersions, appPaths: snapshot.appPaths)
+        made.sessionZoneIsTransient = snapshot.sessionZone != nil && snapshot.sessionZoneIsTransient
+        return made
     }
 
     private func drain() {

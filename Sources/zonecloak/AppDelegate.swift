@@ -67,9 +67,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             MainActor.assumeIsolated {
                 guard let self = self else { return }
                 self.platform.sessionZone = zone
+                // In this version the only zone the tool itself puts into the session is the
+                // self-check's, which is gone again in seconds.
+                self.platform.sessionZoneIsTransient = zone != nil
                 self.service.driver.send(.carrierChanged(zone.map { .sessionSet($0) } ?? .sessionUnset))
             }
         }
+        // A variable that a run which died during the self-check left: the start below takes
+        // it back; until then the engine knows that it is not there to stay.
+        platform.sessionZoneIsTransient = service.sessionZoneIsOurs
         host.doctor = doctor
         statusMenu = StatusMenu(service: service)
 

@@ -8,6 +8,8 @@ final class FakePlatform: EnginePlatform {
     var systemZone: ZoneID = "Asia/Shanghai"
     /// The zone variable of the login session, when there is one (the fake host sets it).
     var sessionZone: ZoneID?
+    /// That variable is the tool's own and about to go (the fake host says so, as the app does).
+    var sessionZoneIsTransient = false
     var osVersion = [26, 7, 2]
     var osBuild = "25G332"
     private(set) var procs: [Proc] = []
@@ -52,8 +54,10 @@ final class FakePlatform: EnginePlatform {
     func now() -> Timestamp { clock }
 
     func snapshot(managed: Set<BundleID>) -> PlatformSnapshot {
-        PlatformSnapshot(systemZone: systemZone, procs: procs, sessionZone: sessionZone, osBuild: osBuild, osVersion: osVersion,
-                         appVersions: installed.mapValues { _ in "1.0" }, appPaths: installed, appNames: names)
+        var made = PlatformSnapshot(systemZone: systemZone, procs: procs, sessionZone: sessionZone, osBuild: osBuild, osVersion: osVersion,
+                                    appVersions: installed.mapValues { _ in "1.0" }, appPaths: installed, appNames: names)
+        made.sessionZoneIsTransient = sessionZoneIsTransient
+        return made
     }
 
     func terminate(_ key: ProcKey) -> Bool {
@@ -187,6 +191,7 @@ final class FakeHost: ServiceHost {
             var zone: ZoneID?
             if case .string(let value)? = external[op.target] { zone = value }
             platform?.sessionZone = zone
+            platform?.sessionZoneIsTransient = zone != nil
             platform?.driver?.send(.carrierChanged(zone.map { .sessionSet($0) } ?? .sessionUnset))
         }
         return true

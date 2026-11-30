@@ -12,6 +12,9 @@ public final class MacPlatform: EnginePlatform, @unchecked Sendable {
     /// The zone the login session's environment holds, when it holds one: every app started
     /// without a zone of its own inherits it. Whoever writes or removes the variable says so here.
     public var sessionZone: ZoneID?
+    /// That zone is the tool's own and about to be taken back (the self-check's, or what a run
+    /// that died during the self-check left): the engine does not let anything depend on it.
+    public var sessionZoneIsTransient = false
 
     private let fileLog: FileLog
     private var wakeTimer: Timer?
@@ -96,9 +99,11 @@ public final class MacPlatform: EnginePlatform, @unchecked Sendable {
             }
             cachedLoginTime = SystemFacts.loginTime(agentPIDs: agents)
         }
-        return PlatformSnapshot(systemZone: SystemFacts.systemZone(), procs: procs, sessionZone: sessionZone,
-                                loginTime: cachedLoginTime, osBuild: build, osVersion: SystemFacts.osVersion(),
-                                appVersions: versions, appPaths: paths, appNames: names)
+        var snapshot = PlatformSnapshot(systemZone: SystemFacts.systemZone(), procs: procs, sessionZone: sessionZone,
+                                        loginTime: cachedLoginTime, osBuild: build, osVersion: SystemFacts.osVersion(),
+                                        appVersions: versions, appPaths: paths, appNames: names)
+        snapshot.sessionZoneIsTransient = sessionZoneIsTransient
+        return snapshot
     }
 
     public func terminate(_ key: ProcKey) -> Bool {
