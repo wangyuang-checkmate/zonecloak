@@ -126,6 +126,20 @@ final class BrowserRun: @unchecked Sendable {
         self.timer = timer
     }
 
+    /// The tool is about to end in the middle of this run. Nobody will be there to ask the
+    /// instance to quit when the page has reported, so it is asked now, once and politely, if
+    /// it is this run's own. Its profile directory stays for a later self-check to clear away.
+    func abandon() {
+        if case .done = phase { return }
+        server?.stop()
+        discover()
+        if let app = app, ownsInstance, !BrowserRun.isGone(app) { _ = app.terminate() }
+        phase = .done
+        timer?.invalidate()
+        timer = nil
+        completion = nil
+    }
+
     private func received(_ data: Data) {
         guard result == nil else { return }
         result = data

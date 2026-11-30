@@ -16,6 +16,8 @@ public struct PersistedState: Equatable, Codable, Sendable {
     public var autoDemoted: [String] = []
     public var cleanShutdown: Bool = true
     public var lastSystemZone: ZoneID?
+    /// Launches that were with the system when this was saved (see `SavedLaunch`).
+    public var inFlight: [SavedLaunch] = []
 
     public init() {}
 
@@ -33,6 +35,27 @@ public struct PersistedState: Equatable, Codable, Sendable {
         autoDemoted = try container.decodeIfPresent([String].self, forKey: .autoDemoted) ?? []
         cleanShutdown = try container.decodeIfPresent(Bool.self, forKey: .cleanShutdown) ?? true
         lastSystemZone = try container.decodeIfPresent(ZoneID.self, forKey: .lastSystemZone)
+        inFlight = try container.decodeIfPresent([SavedLaunch].self, forKey: .inFlight) ?? []
+    }
+}
+
+/// A launch that had been handed to the system and had not completed when the state was saved.
+/// The system may still go through with it after the tool has gone and come back (it waits
+/// behind a dialog for as long as nobody answers), and the app it then starts carries the zone
+/// of that launch. A later run cannot hear its completion, but it has to know that the launch
+/// was made: a process it could have started is not claimed for another zone.
+public struct SavedLaunch: Equatable, Codable, Sendable {
+    public var bundleID: BundleID
+    public var openedAt: Timestamp
+    public var tz: ZoneID?
+    /// Instances of the app that were running when the launch was issued.
+    public var pre: [Int32]
+
+    public init(bundleID: BundleID, openedAt: Timestamp, tz: ZoneID?, pre: [Int32]) {
+        self.bundleID = bundleID
+        self.openedAt = openedAt
+        self.tz = tz
+        self.pre = pre
     }
 }
 
@@ -74,7 +97,19 @@ extension EngineState {
         out.autoDemoted = autoDemoted.sorted()
         out.cleanShutdown = cleanShutdown
         out.lastSystemZone = lastSystemZone
+        out.inFlight = launchesWithTheSystem
         return out
+    }
+
+    /// Every launch that has been handed to the system and has not completed, whatever this
+    /// run still expects of it: in flight, overdue, or given up.
+    var launchesWithTheSystem: [SavedLaunch] {
+        var flying = pendingLaunches.map { (bundleID: $0.key, pending: $0.value) }
+        flying += lateLaunches.values.map { (bundleID: $0.bundleID, pending: $0.pending) }
+        flying += lapsedLaunches.values.map { (bundleID: $0.bundleID, pending: $0.pending) }
+        return flying
+            .map { SavedLaunch(bundleID: $0.bundleID, openedAt: $0.pending.openedAt, tz: $0.pending.tz, pre: $0.pending.pre.sorted()) }
+            .sorted { ($0.openedAt, $0.bundleID) < ($1.openedAt, $1.bundleID) }
     }
 
     /// A fresh engine state carrying what was on disk. A file written by a newer schema is not
@@ -92,6 +127,14 @@ extension EngineState {
         autoDemoted = Set(persisted.autoDemoted)
         cleanShutdown = persisted.cleanShutdown
         lastSystemZone = persisted.lastSystemZone
+        // No completion of these will ever be heard: they are kept as launches that were given
+        // up (the newest few), under keys no launch of this run can have.
+        for (index, saved) in persisted.inFlight.suffix(32).enumerated() {
+            let id = -(index + 1)
+            lapsedLaunches[id] = LateLaunch(bundleID: saved.bundleID,
+                                            pending: PendingLaunch(opID: id, pre: Set(saved.pre), openedAt: saved.openedAt, tz: saved.tz,
+                                                                   args: [], warm: false, source: nil))
+        }
     }
 }
 

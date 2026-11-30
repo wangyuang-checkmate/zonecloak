@@ -147,8 +147,22 @@ public enum Planner {
         return same(born, world.systemZone) ? nil : world.systemZone
     }
 
+    /// Whether two launches carried different zones: by the zones, not by their names, and
+    /// "no zone passed" equal only to itself.
+    static func differ(_ a: ZoneID?, _ b: ZoneID?) -> Bool {
+        switch (a, b) {
+        case (nil, nil): return false
+        case (let a?, let b?): return !same(a, b)
+        default: return true
+        }
+    }
+
     /// Whether this process can be relied on to run with `zone`.
     static func runs(_ p: Proc, with zone: ZoneID, _ state: EngineState, _ config: Config, _ world: World) -> Bool {
+        // A process that two launches with different zones ended in, and that does not show
+        // which it was started with: its zone is not known, so it is relied on for none. It is
+        // not what a plain start reads either, which is what an unknown process is taken for.
+        if state.contested.contains(p.key), p.env == .unreadable { return false }
         guard same(actual(p, state, config, world), zone) else { return false }
         return otherCandidate(p, state, config, world).map { same($0, zone) } ?? true
     }
@@ -399,7 +413,11 @@ public enum Planner {
             state.seen = []
             state.pendingLaunches = [:]
             state.lateLaunches = [:]
-            state.lapsedLaunches = [:]
+            // What an earlier run had handed to the system (restored under negative keys) may
+            // still go through, in the login session it was handed over in.
+            state.lapsedLaunches = state.lapsedLaunches.filter { entry in
+                entry.key < 0 && (world.loginTime.map { $0 <= entry.value.pending.openedAt } ?? true)
+            }
             state.suspendedUntil = nil
             state.draining = false
             state.handedOver = [:]
@@ -433,6 +451,8 @@ public enum Planner {
                     if let product = product {
                         state.ledger[product.key] = LedgerEntry(tz: tz, args: intent.args, launchedAt: since)
                         state.intents[b] = nil
+                        // That launch has made its one process.
+                        state.lapsedLaunches = state.lapsedLaunches.filter { !($0.value.bundleID == b && $0.value.pending.openedAt == since) }
                         continue
                     }
                     if instances(of: b, world).contains(where: { !isForeign($0, state) }) {
@@ -505,8 +525,8 @@ public enum Planner {
                     if let key = outcome.key, lapsed.pending.couldHaveMade(key) {
                         var others = state.lateLaunches.values.filter { $0.bundleID == b }.map(\.pending)
                         if let live = state.pendingLaunches[b] { others.append(live) }
-                        let claimed = state.ledger[key].map { $0.tz != lapsed.pending.tz } ?? false
-                        if claimed || others.contains(where: { $0.tz != lapsed.pending.tz && $0.couldHaveMade(key) }) {
+                        let claimed = state.ledger[key].map { differ($0.tz, lapsed.pending.tz) } ?? false
+                        if claimed || others.contains(where: { differ($0.tz, lapsed.pending.tz) && $0.couldHaveMade(key) }) {
                             state.contested.insert(key)
                             state.ledger[key] = nil
                             actions.append(.log("a launch of \(b) that was given up and a later one ended in one process; the zone it was started with is not known"))
@@ -537,10 +557,13 @@ public enum Planner {
                     let landed = world.procs.first { $0.key == key }
                     if let landed = landed, mayBeOrdinaryStart(landed), showsZone(landed, handed.tz) {
                         madeWith = handed.tz
+                        state.lapsedLaunches = state.lapsedLaunches.filter { !($0.value.bundleID == b && $0.value.pending.openedAt == handed.since) }
                     } else {
                         isNew = false
                     }
-                } else if handed.tz != pending.tz {
+                } else if differ(handed.tz, pending.tz), !pending.newInstance {
+                    // (A launch that asked for a new instance is not handed to a process another
+                    // launch made: what it names is its own work.)
                     // Either of the two can have made it, and they carried different zones. Where
                     // the process shows what it was started with, that decides: this launch's
                     // zone, or the earlier one's on an ordinary start. Where it shows neither, or
@@ -563,14 +586,22 @@ public enum Planner {
                 // an instance that was there before: nothing is recorded about its zone.
                 var rivals = state.lateLaunches.values.filter { $0.bundleID == b }.map(\.pending)
                 if let live = state.pendingLaunches[b] { rivals.append(live) }
-                // A launch that was given up casts its doubt once: it makes one process at most.
-                let doubting = state.lapsedLaunches.filter {
-                    $0.value.bundleID == b && $0.value.pending.tz != madeWith && $0.value.pending.couldHaveMade(key)
+                // None of that stands against a process that shows the zone it was started
+                // with, or against a launch that asked for a new instance: the system made
+                // that one for it.
+                var settled = pending.newInstance
+                if let landed = world.procs.first(where: { $0.key == key }), case .readable = landed.env, showsZone(landed, madeWith) {
+                    settled = true
+                }
+                // A launch that was given up (in this run, or handed to the system by an earlier
+                // one) casts its doubt once: it makes one process at most.
+                let doubting = settled ? [:] : state.lapsedLaunches.filter {
+                    $0.value.bundleID == b && differ($0.value.pending.tz, madeWith) && $0.value.pending.couldHaveMade(key)
                 }
                 for opID in doubting.keys { state.lapsedLaunches[opID] = nil }
-                let disputed = state.contested.contains(key) || !doubting.isEmpty
-                    || (state.ledger[key].map { $0.tz != madeWith } ?? false)
-                    || rivals.contains { $0.tz != madeWith && $0.couldHaveMade(key) }
+                let disputed = state.contested.contains(key) || (!settled && (!doubting.isEmpty
+                    || (state.ledger[key].map { differ($0.tz, madeWith) } ?? false)
+                    || rivals.contains { differ($0.tz, madeWith) && $0.couldHaveMade(key) }))
                 if disputed {
                     state.contested.insert(key)
                     state.ledger[key] = nil
@@ -772,6 +803,8 @@ public enum Planner {
 
     /// How long a launch that was given up still counts as a possible maker of a process.
     static let lapsedLaunchMemory: Double = 86_400
+    /// How long a reopen that is due is held back at most (see `reopenIsHeld`).
+    static let reopenHoldLimit: Double = 10
 
     private static func recordEpoch(_ event: EpochEvent, _ state: inout EngineState, _ world: World) {
         state.epochs.append(EpochEntry(time: world.now, event: event))
@@ -878,7 +911,6 @@ public enum Planner {
         var pending = PendingLaunch(opID: opID, pre: pre, openedAt: world.now, tz: environment["TZ"],
                                     args: arguments, warm: warm, source: source, clean: clean)
         if isRelaunch { pending.handOver = state.handedOver[b] }
-        state.pendingLaunches[b] = pending
         // When the only instances left are foreign ones in the wrong zone, the open has to ask for a
         // new instance or LaunchServices would hand it, and its URLs, to one of them. For a start
         // the user asks for, an instance in the right zone is exactly where it should land. A
@@ -888,6 +920,8 @@ public enum Planner {
         let newInstance = !running.isEmpty && running.allSatisfy {
             isForeign($0, state) && (isRelaunch || !runs($0, with: wanted, state, config, world))
         }
+        pending.newInstance = newInstance
+        state.pendingLaunches[b] = pending
         actions.append(.launch(LaunchRequest(opID: opID, bundleID: b, bundlePath: path, environment: environment,
                                              arguments: arguments, urls: urls, hidden: hidden, newInstance: newInstance)))
     }
@@ -964,7 +998,7 @@ public enum Planner {
 
             guard let current = state.intents[b], case .reopening(let at) = current.phase, world.now >= at else { continue }
             guard !isSuspended(state, world) else { continue }
-            guard !reopenIsHeld(b, state, config, world) else { continue }
+            guard !reopenIsHeld(b, dueSince: at, state, config, world) else { continue }
             let others = instances(of: b, world).filter { !isForeign($0, state) }
             if !others.isEmpty {
                 // Someone else already started the app again: nothing to launch. That instance is evaluated on its own.
@@ -985,14 +1019,17 @@ public enum Planner {
         }
     }
 
-    /// A reopen that is due waits a moment longer in two cases; both end by themselves within
-    /// seconds, and the planner looks again every second while one holds.
+    /// A reopen that is due waits a moment longer in two cases; both are expected to end by
+    /// themselves within seconds, and the planner looks again every second while one holds.
+    /// Neither is waited for longer than `reopenHoldLimit`: an app the tool quit is not left
+    /// closed, and its row busy, for a state that does not end.
     /// - An instance has just appeared whose arguments cannot be read yet: whether it is the
     ///   user's own start or somebody else's is not known, and a second instance must not be
     ///   started next to the user's.
     /// - The app has no rule (it comes back without a zone of its own) and the login session
     ///   holds a zone for a moment only: it would inherit that zone for as long as it runs.
-    static func reopenIsHeld(_ b: BundleID, _ state: EngineState, _ config: Config, _ world: World) -> Bool {
+    static func reopenIsHeld(_ b: BundleID, dueSince: Timestamp, _ state: EngineState, _ config: Config, _ world: World) -> Bool {
+        guard world.now < dueSince + min(reopenHoldLimit, config.timing.launchTimeout) else { return false }
         if instances(of: b, world).contains(where: { $0.parentIsLaunchd == true && $0.extraArgs == nil && state.ledger[$0.key] == nil }) {
             return true
         }
@@ -1126,7 +1163,8 @@ public enum Planner {
         var deadlines: [Timestamp] = [world.now + config.timing.observeInterval]
         for (b, intent) in state.intents {
             // A reopen that is due and held is looked at again in a second.
-            if case .reopening(let at) = intent.phase, world.now >= at, !isSuspended(state, world), reopenIsHeld(b, state, config, world) {
+            if case .reopening(let at) = intent.phase, world.now >= at, !isSuspended(state, world),
+               reopenIsHeld(b, dueSince: at, state, config, world) {
                 deadlines.append(world.now + 1)
             }
         }
@@ -1250,6 +1288,7 @@ private struct Persisted: Equatable {
     var autoDemoted: Set<String>
     var cleanShutdown: Bool
     var lastSystemZone: ZoneID?
+    var inFlight: [SavedLaunch]
 
     init(_ s: EngineState) {
         ledger = s.ledger
@@ -1262,5 +1301,6 @@ private struct Persisted: Equatable {
         autoDemoted = s.autoDemoted
         cleanShutdown = s.cleanShutdown
         lastSystemZone = s.lastSystemZone
+        inFlight = s.launchesWithTheSystem
     }
 }

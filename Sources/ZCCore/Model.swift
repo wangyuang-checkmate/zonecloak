@@ -430,6 +430,8 @@ public struct PendingLaunch: Equatable, Sendable {
     /// still go through with that first one, so a process that started from that hand-over on
     /// can be the product, not only one that started after `openedAt`.
     public var handOver: HandOver?
+    /// The launch asked the system for a new instance: what its completion names was made for it.
+    public var newInstance = false
 
     public init(opID: Int, pre: Set<Int32>, openedAt: Timestamp, tz: ZoneID?, args: [String], warm: Bool,
                 source: RelaunchSource?, clean: Bool = false) {

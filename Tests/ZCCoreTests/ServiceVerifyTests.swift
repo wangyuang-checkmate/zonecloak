@@ -255,6 +255,33 @@ final class ServiceVerifyTests: XCTestCase {
         XCTAssertNil(host.external[xpc])
     }
 
+    // MARK: A restart request for an app whose reopen is overdue (older than this review)
+
+    /// `zonecloak relaunch chrome`: Chrome quits, the reopen stalls and the command is answered
+    /// "stalled". The user repeats the command. The planner lets a new request take the place
+    /// of the overdue promise, and a restart request found nothing to restart: the promise was
+    /// gone, nothing was started, and the answer was exit 0, "nothing to restart". If the
+    /// stalled launch then never completed, the app the tool quit stayed closed. What the user
+    /// is asking for is the app: it is started.
+    func testARestartRequestForAnAppWhoseReopenIsOverdueStartsTheApp() {
+        boot()
+        XCTAssertEqual(ask(.setZone("Asia/Tokyo")).exitCode, 0)
+        XCTAssertEqual(ask(.setRule(app: chrome, mode: "follow", enforce: "ask")).exitCode, 0)
+        platform.coldStart(chrome)
+        platform.holdLaunches = true
+        let first = send(.relaunch(app: chrome))
+        platform.advance(service.driver.config.timing.quitTimeout + service.driver.config.timing.launchTimeout + 20)
+        XCTAssertTrue(platform.instances(chrome).isEmpty, "precondition: Chrome is closed, the tool quit it")
+        XCTAssertEqual(platform.launches.count, 1, "precondition: one reopen was handed to the system")
+        XCTAssertEqual(replies[first]?.first?.exitCode, CLIExit.error, "precondition: answered as stalled")
+        XCTAssertTrue(Planner.hasOverdueReopen(chrome, service.driver.state), "precondition: the promise is kept while the launch is overdue")
+
+        let second = send(.relaunch(app: chrome))
+        XCTAssertNotEqual(replies[second]?.first?.output, "Chrome: nothing to restart")
+        XCTAssertEqual(platform.launches.count, 2, "the app the tool quit is started for the user who asks for it")
+        XCTAssertEqual(platform.launches.last?.environment["TZ"], "Asia/Tokyo")
+    }
+
     // MARK: Two ways of finishing a quit
 
     /// The first finishing is the hand-over of a tool whose restart is still under way, the
