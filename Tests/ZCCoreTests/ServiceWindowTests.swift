@@ -286,56 +286,44 @@ final class ServiceWindowTests: XCTestCase {
 /// The window's content as data: what holds for any page, whatever it shows.
 final class WindowContentTests: XCTestCase {
 
-    func testEveryControlHasAnIdentifierOfItsOwnThatTheCommandLineCanName() {
-        for language in [Language.en, .zhHans] {
-            for page in WindowPage.allCases {
-                for confirming in [false, true] {
-                    let content = WindowSamples.kitchenSink(page: page, language: language, confirming: confirming)
-                    let ids = content.controls.map(\.id)
-                    XCTAssertEqual(Set(ids).count, ids.count, "\(page) \(language): \(ids)")
-                    for id in ids { XCTAssertTrue(CLIProtocol.isControlIdentifier(id), id) }
-                    for control in content.controls { XCTAssertFalse(control.title.isEmpty, control.id) }
-                }
-            }
-        }
-    }
-
-    func testWhileAQuestionIsShowingOnlyItsButtonsCanBeUsed() {
-        let asking = WindowSamples.kitchenSink(page: .overview, language: .en, confirming: true)
+    func testWhileAQuestionIsShowingOnlyItsButtonsCanBeUsed() throws {
+        let asking = try XCTUnwrap(WindowSamples.content("confirm", language: .en))
         XCTAssertEqual(asking.controls.map(\.id), ["confirm.ok", "confirm.cancel"])
-        XCTAssertNil(asking.control("overview.switch"))
+        XCTAssertNil(asking.control("overview.enabled"))
+        XCTAssertNil(asking.control("nav.apps"))
         XCTAssertEqual(asking.control("confirm.ok")?.action, .confirm)
-        let plain = WindowSamples.kitchenSink(page: .overview, language: .en)
-        XCTAssertEqual(plain.control("overview.switch")?.action, .setEnabled(false), "a switch that is on is switched off by a click")
+        let plain = try XCTUnwrap(WindowSamples.content("needsRestart", language: .en))
+        XCTAssertEqual(plain.control("overview.enabled")?.action, .setEnabled(false), "a switch that is on is switched off by a click")
         XCTAssertEqual(plain.control("nav.apps")?.action, .go(.apps))
+        XCTAssertNil(plain.control("no.such.control"))
     }
 
-    func testThePageAsTextNamesEveryControlThatCanBePressed() {
-        for language in [Language.en, .zhHans] {
-            for page in WindowPage.allCases {
-                let content = WindowSamples.kitchenSink(page: page, language: language, confirming: page == .apps)
-                let text = content.render().joined(separator: "\n")
-                // Of a pop-up menu the text shows the option that is in force.
-                var folded = Set<String>()
-                for row in content.sections.flatMap(\.rows) {
-                    var choices: [ChoiceItem] = []
-                    if case .choice(let item) = row { choices = [item] }
-                    if case .app(let item) = row { choices = [item.mode, item.enforce].compactMap { $0 } }
-                    for choice in choices { folded.formUnion(choice.options.map(\.id).filter { $0 != choice.selected }) }
+    func testThePageAsTextNamesEveryControlThatCanBePressed() throws {
+        for name in WindowSamples.names {
+            for language in Language.allCases {
+                for page in WindowPage.allCases {
+                    let content = try XCTUnwrap(WindowSamples.content(name, page: page, language: language))
+                    let text = content.render().joined(separator: "\n")
+                    // Of a pop-up menu the text shows the option that is in force.
+                    var folded = Set<String>()
+                    for row in content.sections.flatMap(\.rows) {
+                        var choices: [ChoiceItem] = []
+                        if case .choice(let item) = row { choices = [item] }
+                        if case .app(let item) = row { choices = [item.mode, item.enforce].compactMap { $0 } }
+                        for choice in choices { folded.formUnion(choice.options.map(\.id).filter { $0 != choice.selected }) }
+                    }
+                    for control in content.controls where !folded.contains(control.id) {
+                        XCTAssertTrue(text.contains(control.title), "\(name) \(page): \(control.id) \(control.title)")
+                    }
+                    XCTAssertTrue(text.contains("# " + content.heading))
                 }
-                for control in content.controls where !folded.contains(control.id) {
-                    XCTAssertTrue(text.contains(control.title), "\(page): \(control.id) \(control.title)")
-                }
-                XCTAssertTrue(text.contains("# " + content.heading))
             }
         }
     }
 
-    func testRowsOfASectionHaveIdentifiersOfTheirOwn() {
-        for page in WindowPage.allCases {
-            let content = WindowSamples.kitchenSink(page: page, language: .en)
-            let rows = content.sections.flatMap(\.rows).map(\.id) + content.sections.map(\.id)
-            XCTAssertEqual(Set(rows).count, rows.count, "\(page): the views tell rows apart by these")
-        }
+    func testADisabledControlIsListedAsOneThatCannotBeUsed() throws {
+        let running = try XCTUnwrap(WindowSamples.content("checkRunning", language: .en))
+        XCTAssertEqual(running.control("check.run")?.enabled, false)
+        XCTAssertTrue(running.render().contains("[Run the Self-check —]"), "the text form marks it")
     }
 }

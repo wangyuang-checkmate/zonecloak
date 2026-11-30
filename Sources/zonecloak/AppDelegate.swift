@@ -11,10 +11,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var service: Service!
     private var statusMenu: StatusMenu!
     private var doctor: DoctorRunner!
-    private var windowModel: WindowViewModel!
+    private var windowDriver: WindowDriver!
     private var mainWindow: MainWindowController!
-    /// The page and the made-up state the window shows until the pages are built from the real one.
-    private var shown = (page: WindowPage.overview, language: Language.en, confirming: false)
     /// A file that is there while a window is being brought up. Found at a start, it says that
     /// the process ended in the middle of that, and the window is then not opened unasked.
     private var windowMark: URL { store.home.appendingPathComponent("window-opening") }
@@ -116,10 +114,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusMenu = StatusMenu(service: service)
         // The window is there to be asked for before the first look at the inbox (in `start`):
         // a command line may have started this process for no other reason than to show it.
-        shown.language = service.language
-        windowModel = WindowViewModel(content: WindowSamples.kitchenSink(page: shown.page, language: shown.language))
-        mainWindow = MainWindowController(model: windowModel, home: store.home, log: { log.write($0) })
-        windowModel.onAction = { [weak self] action in self?.clicked(action) }
+        windowDriver = WindowDriver(service: service, zones: ZoneCatalog(names: TimeZone.knownTimeZoneIdentifiers))
+        mainWindow = MainWindowController(model: windowDriver.model, home: store.home, log: { log.write($0) })
+        windowDriver.window = { [weak self] in self?.mainWindow.nsWindow }
+        // Coming back to the window after a while: what it shows may be stale.
+        mainWindow.onFocus = { [weak self] in self?.windowDriver.prepareToShow() }
         host.onShowWindow = { [weak self] request, completion in
             MainActor.assumeIsolated {
                 guard let self = self else { return completion("") }
@@ -128,20 +127,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         host.onWindowText = { [weak self] request in
             MainActor.assumeIsolated { () -> String in
-                guard let self = self else { return "" }
-                let content = WindowSamples.kitchenSink(page: request.page ?? self.shown.page, language: request.language ?? self.shown.language,
-                                                        confirming: self.shown.confirming)
-                return content.render().joined(separator: "\n")
+                self?.windowDriver.text(request) ?? ""
             }
         }
         host.onPressControl = { [weak self] id in
             MainActor.assumeIsolated { () -> String? in
                 guard let self = self else { return "there is no window" }
                 guard self.mainWindow.isVisible else { return "the window is not open" }
-                guard let control = self.windowModel.content.control(id) else { return "no control '\(id)' in the window" }
-                guard control.enabled else { return "control '\(id)' is disabled" }
-                self.windowModel.send(control.action)
-                return nil
+                return self.windowDriver.press(id)
             }
         }
         statusMenu.onOpenWindow = { [weak self] in self?.showWindow(WindowRequest(), completion: { _ in }) }
@@ -157,7 +150,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             MainActor.assumeIsolated { self?.finishTermination() }
         }
         service.onChange = { [weak self] in
-            MainActor.assumeIsolated { self?.statusMenu.refresh() }
+            MainActor.assumeIsolated {
+                guard let self = self else { return }
+                self.statusMenu.refresh()
+                if self.mainWindow.isVisible { self.windowDriver.refresh() }
+            }
         }
         service.onMessage = { [weak self] text in
             MainActor.assumeIsolated { self?.statusMenu.show(text: text) }
@@ -166,6 +163,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         observe()
         log.write("\(how), version \(version), process \(getpid()), waited \(waited) s for the state directory")
+        // The mark of a window that never came up has been read (into `facts`); the next start is
+        // a fresh try. Taken away before the first look at the inbox: a request waiting there
+        // may show the window, and that window's own mark has to stay.
+        try? FileManager.default.removeItem(at: windowMark)
         service.start()
         statusMenu.refresh()
 
@@ -174,8 +175,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         log.write("window at start: \(decision.show ? "yes" : "no") (\(decision.why)); \(since), login item "
             + "\(LoginItem.statusText), marked as a login-item start: \(facts.markedAsLoginItemStart), "
             + "opened by event \(opened.map { AppDelegate.fourCharacters($0.eventID) } ?? "none")")
-        // The mark of a window that never came up has been read; the next start is a fresh try.
-        try? FileManager.default.removeItem(at: windowMark)
         if decision.show { showWindow(WindowRequest(), completion: { _ in }) }
     }
 
@@ -201,46 +200,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if request.close {
             mainWindow.close()
         } else {
-            if let page = request.page { shown.page = page }
-            if let language = request.language { shown.language = language }
-            shown.confirming = request.sample == "question"
-            refreshWindow()
+            windowDriver.apply(request)
             // Gone again two seconds after the window is up; see `windowMark`.
-            FileManager.default.createFile(atPath: windowMark.path, contents: nil, attributes: [.posixPermissions: 0o600])
+            _ = FileManager.default.createFile(atPath: windowMark.path, contents: nil, attributes: [.posixPermissions: 0o600])
             mainWindow.show(dark: request.wantsFacts ? request.dark : nil)
             let mark = windowMark
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { try? FileManager.default.removeItem(at: mark) }
         }
         guard request.wantsFacts else { return completion("") }
         // The answer waits until the window has drawn itself (or has gone from the screen).
-        let name = "\(shown.page.rawValue)-\(shown.language == .zhHans ? "zh" : "en")-\(request.dark ? "dark" : "light")"
-            + (shown.confirming ? "-question" : "")
+        let name = [request.sample ?? "real", windowDriver.model.content.page.rawValue, request.language == .zhHans ? "zh" : "en",
+                    request.dark ? "dark" : "light"].joined(separator: "-")
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
             MainActor.assumeIsolated { completion(self?.mainWindow.facts(name: name) ?? "{}") }
         }
     }
 
-    private func refreshWindow() {
-        windowModel.show(WindowSamples.kitchenSink(page: shown.page, language: shown.language, confirming: shown.confirming))
-    }
-
-    /// Until the pages are built from the real state, a click only moves about in the sample.
-    private func clicked(_ action: WindowAction) {
-        switch action {
-        case .go(let page):
-            shown.page = page
-        case .relaunch, .restoreAll, .quit:
-            shown.confirming = true
-        case .confirm, .dismissConfirmation:
-            shown.confirming = false
-        default:
-            break
-        }
-        refreshWindow()
-    }
-
+    /// "Quit ZoneCloak" in the app's own menu: the window asks first, as its own button does.
     @objc private func quitFromMenu(_ sender: Any?) {
-        clicked(.quit)
+        showWindow(WindowRequest(page: .settings), completion: { _ in })
+        windowDriver.askToQuit()
     }
 
     private static func reason(_ outcome: Store.StartOutcome) -> String {
@@ -296,15 +275,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// The self-check from the menu: what is left when the window cannot be used. It goes
+    /// through the service like the window's, so the window shows the same result.
     private func runDoctorFromMenu() {
         statusMenu.busy = true
-        host.runDoctor(DoctorOptions()) { [weak self] report in
+        service.perform(.doctor(session: false, browsers: false)) { [weak self] _, report in
             MainActor.assumeIsolated {
                 guard let self = self else { return }
                 self.statusMenu.busy = false
-                var full = report
-                full.owned = self.service.ownedNames()
-                self.statusMenu.show(text: full.render(self.service.language))
+                self.statusMenu.show(text: report)
             }
         }
     }
@@ -351,5 +330,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         doctor?.cleanUp(ending: true)
+        // An orderly end inside the two seconds after a window came up is not a window that
+        // failed (a process that dies never gets here).
+        if store != nil { try? FileManager.default.removeItem(at: windowMark) }
     }
 }

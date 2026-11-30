@@ -52,6 +52,9 @@ struct WindowRootView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // On the screen the window's frame draws this behind the page; a picture taken of the
+        // content alone would otherwise be transparent wherever no row is.
+        .background(Color(nsColor: .windowBackgroundColor))
     }
 }
 
@@ -324,7 +327,7 @@ private struct ToggleRow: View {
             }
             Spacer(minLength: 8)
             // The switch shows what the model says; a click only asks for the change.
-            Toggle(isOn: Binding(get: { item.isOn }, set: { _ in send(item.action) }), label: {
+            Toggle(isOn: Binding(get: { item.isOn }, set: { @MainActor _ in send(item.action) }), label: {
                 Text(verbatim: item.title)
             })
             .labelsHidden()
@@ -343,7 +346,7 @@ private struct ChoiceView: View {
         HStack(spacing: 6) {
             Text(verbatim: item.title)
                 .foregroundStyle(.secondary)
-            Picker(selection: Binding(get: { item.selected }, set: { chosen in
+            Picker(selection: Binding(get: { item.selected }, set: { @MainActor chosen in
                 if let option = item.options.first(where: { $0.id == chosen }) { send(option.action) }
             }), content: {
                 ForEach(item.options) { option in
@@ -386,9 +389,11 @@ private struct AppRow: View {
                 HStack(spacing: 8) {
                     Text(verbatim: item.name)
                         .fontWeight(.medium)
-                    Text(verbatim: item.status)
-                        .font(.callout)
-                        .foregroundStyle(toneColor(item.tone))
+                    if !item.status.isEmpty {
+                        Text(verbatim: item.status)
+                            .font(.callout)
+                            .foregroundStyle(toneColor(item.tone))
+                    }
                     Spacer(minLength: 0)
                 }
                 if let detail = item.detail {
@@ -402,6 +407,16 @@ private struct AppRow: View {
                 }
                 if let enforce = item.enforce {
                     ChoiceView(item: enforce, send: send)
+                }
+                if let note = item.enforceNote {
+                    HStack(alignment: .top, spacing: 6) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundStyle(Color.orange)
+                        Text(verbatim: note)
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 if !item.actions.isEmpty {
                     ActionsView(items: item.actions, send: send)

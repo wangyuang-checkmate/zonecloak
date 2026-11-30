@@ -889,7 +889,7 @@ case "$1 ${2:-}" in
     while [ "$#" -gt 0 ]; do
       case "$1" in
         --page) echo "$2" >"$state/page"; shift ;;
-        --sample) [ "$2" = question ] && : >"$state/question"; shift ;;
+        --sample) [ "$2" = confirm ] && : >"$state/question"; shift ;;
         --lang) shift ;;
         --dark) dark=true ;;
         --close) close=1 ;;
@@ -911,7 +911,9 @@ case "$1 ${2:-}" in
       confirm.*) rm -f "$state/question"; echo pressed; exit 0 ;;
       *) echo "no control '$3' in the window" >&2; exit 1 ;;
     esac ;;
-  "debug dump") case "$(page)" in apps) echo "# Apps" ;; *) echo "# Overview" ;; esac; exit 0 ;;
+  "debug dump")
+    case " $* " in *" --sample confirm "*) echo "? Restart Google Chrome?"; exit 0 ;; esac
+    case "$(page)" in apps) echo "# Apps" ;; *) echo "# Overview" ;; esac; exit 0 ;;
 esac
 exit 0
 """
@@ -940,7 +942,13 @@ exit 1
 
 
 class WindowChecksTests(TreeTestCase):
-    def ui(self, **changes):
+    def ui(self, parts=None, **changes):
+        """Runs ci/ui.sh against the fake app. `parts` narrows it as ci/plan.json can, for a test
+        that is about one part only (every picture of the gallery is a few processes)."""
+        if parts is not None:
+            plan = self.tree.plan()
+            plan["ui"] = parts
+            self.tree.set_plan(plan)
         app = os.path.join(self.tree.base, "ZoneCloak.app")
         write(os.path.join(app, "Contents", "MacOS", "zonecloak"), FAKE_UI_APP, 0o755)
         write(os.path.join(app, "Contents", "Resources", "ZoneCloak.icns"), "icns\n")
@@ -958,34 +966,35 @@ class WindowChecksTests(TreeTestCase):
         # The pictures the app drew are kept where the report leaves them at their size.
         shots = os.listdir(os.path.join(self.tree.results, "shots", "win"))
         self.assertIn("open-local-frame.png", shots)
-        self.assertIn("settings-zh-local-content.png", shots)
+        self.assertIn("configured-settings-zh-local-content.png", shots)
+        self.assertIn("confirm-en-dark-local-frame.png", shots)
         self.assertEqual(self.tree.verdicts()["UI-own-picture"], "PASS")
 
     def test_window_that_is_not_on_the_screen_fails(self):
-        done, steps = self.ui(FAKE_UI_INVISIBLE="1")
+        done, steps = self.ui(parts=["shell"], FAKE_UI_INVISIBLE="1")
         self.assertEqual(done.returncode, 1)
         self.assertEqual(steps["ui: the window opens and the app gets a Dock icon (local)"], "fail")
 
     def test_dock_icon_that_stays_after_closing_fails(self):
-        done, steps = self.ui(FAKE_UI_KEEPS_DOCK="1")
+        done, steps = self.ui(parts=["shell"], FAKE_UI_KEEPS_DOCK="1")
         self.assertEqual(done.returncode, 1)
         self.assertEqual(steps["ui: closing the window leaves the app in the menu bar (local)"], "fail")
         self.assertEqual(steps["ui: the window opens and the app gets a Dock icon (local)"], "pass")
 
     def test_app_that_ignores_being_opened_again_fails(self):
-        done, steps = self.ui(FAKE_UI_REOPEN_IGNORED="1")
+        done, steps = self.ui(parts=["shell"], FAKE_UI_REOPEN_IGNORED="1")
         self.assertEqual(done.returncode, 1)
         self.assertEqual(steps["ui: opening the app again shows the window (local)"], "fail")
         self.assertEqual(steps["ui: a second process hands over and leaves (local)"], "pass")
 
     def test_no_picture_of_the_window_fails(self):
-        done, steps = self.ui(FAKE_UI_NO_PICTURE="1")
+        done, steps = self.ui(parts=["shell"], FAKE_UI_NO_PICTURE="1")
         self.assertEqual(done.returncode, 1)
         self.assertEqual(steps["ui: a picture of the window can be had (local)"], "fail")
         self.assertEqual(self.tree.verdicts()["UI-own-picture"], "FAIL")
 
     def test_control_that_can_be_used_behind_an_open_question_fails(self):
-        done, steps = self.ui(FAKE_UI_QUESTION_LEAKS="1")
+        done, steps = self.ui(parts=["gallery"], FAKE_UI_QUESTION_LEAKS="1")
         self.assertEqual(done.returncode, 1)
         self.assertEqual(steps["ui: every page in both languages (local)"], "fail")
 
@@ -1000,13 +1009,15 @@ class WindowChecksTests(TreeTestCase):
         self.assertEqual(steps["ui: the bundle has its icon (local)"], "fail")
 
     def test_part_left_out_by_plan_json_is_not_run(self):
-        plan = self.tree.plan()
-        plan["ui"] = ["gallery"]
-        self.tree.set_plan(plan)
-        done, steps = self.ui()
+        done, steps = self.ui(parts=["shell"])
         self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertNotIn("ui: the window opens and the app gets a Dock icon (local)", steps)
-        self.assertIn("ui: every page in both languages (local)", steps)
+        self.assertIn("ui: the window opens and the app gets a Dock icon (local)", steps)
+        self.assertNotIn("ui: every page in both languages (local)", steps)
+
+    def test_gallery_without_a_picture_fails(self):
+        done, steps = self.ui(parts=["gallery"], FAKE_UI_NO_PICTURE="1")
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual(steps["ui: every page in both languages (local)"], "fail")
 
 
 if __name__ == "__main__":

@@ -80,15 +80,32 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         case .openDoctor:
             onOpenDoctor?()
         case .relaunch(let app):
-            // Restarting can lose what is open in the app: say so first.
-            if confirmRestart([service.driver.appNames[app] ?? app]) { service.perform(command) }
+            if service.menuInput().awaiting.contains(app) {
+                // The tool quit it and never reopened it: nothing is open in it to lose.
+                service.perform(command)
+            } else if confirmRestart([service.driver.appNames[app] ?? app]) {
+                // Restarting can lose what is open in the app: say so first.
+                service.perform(command)
+            }
         case .relaunchAll:
             let pending = Planner.pendingRelaunch(service.driver.state, config: service.driver.config, world: service.driver.world)
             if confirmRestart(pending.map { service.driver.appNames[$0] ?? $0 }) { service.perform(command) }
+        case .restoreAll:
+            if confirm(t(.wConfirmRestoreTitle), t(.wConfirmRestoreText), yes: t(.wConfirmRestoreButton)) { service.perform(command) }
         default:
             service.perform(command)
         }
         refresh()
+    }
+
+    private func confirm(_ title: String, _ text: String, yes: String) -> Bool {
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = text
+        alert.addButton(withTitle: yes)
+        alert.addButton(withTitle: t(.actionCancel))
+        NSApplication.shared.activate()
+        return alert.runModal() == .alertFirstButtonReturn
     }
 
     private func confirmRestart(_ names: [String]) -> Bool {
@@ -98,7 +115,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         alert.informativeText = t(.confirmRestartDetail)
         alert.addButton(withTitle: t(.actionRestart))
         alert.addButton(withTitle: t(.actionCancel))
-        NSApplication.shared.activate(ignoringOtherApps: true)
+        NSApplication.shared.activate()
         return alert.runModal() == .alertFirstButtonReturn
     }
 
@@ -109,7 +126,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         alert.informativeText = text
         alert.addButton(withTitle: t(.buttonOK))
         alert.addButton(withTitle: t(.buttonCopy))
-        NSApplication.shared.activate(ignoringOtherApps: true)
+        NSApplication.shared.activate()
         if alert.runModal() == .alertSecondButtonReturn {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(text, forType: .string)

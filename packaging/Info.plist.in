@@ -22,6 +22,8 @@
 	<string>@BUILD_NUMBER@</string>
 	<key>ZCVersion</key>
 	<string>@FULL_VERSION@</string>
+	<key>ZCRepository</key>
+	<string>@REPOSITORY@</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>15.0</string>
 	<key>LSUIElement</key>
