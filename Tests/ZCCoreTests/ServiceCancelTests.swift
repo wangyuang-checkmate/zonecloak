@@ -147,7 +147,10 @@ final class ServiceCancelTests: XCTestCase {
             XCTAssertEqual(answer.exitCode, 0, stage.rawValue)
             XCTAssertEqual(platform.launches.count, launchesBefore, "a cancel starts nothing: \(stage.rawValue)")
             XCTAssertEqual(platform.terminated.count, terminatedBefore, "a cancel quits nothing: \(stage.rawValue)")
-            if answer.output.hasPrefix("cancelled") {
+            if answer.output.hasPrefix("cancelled") || answer.output.hasPrefix("Word stays closed") {
+                // Two sentences for the same thing: an app that is still running "will not be
+                // reopened when it quits"; one the tool quit and never reopened "stays closed".
+                XCTAssertEqual(answer.output.hasPrefix("Word stays closed"), stage == .awaitingUser, stage.rawValue)
                 XCTAssertNil(after, "said cancelled, so the promise is gone: \(stage.rawValue)")
                 XCTAssertTrue(said.contains(.abandoned(.cancelled)), stage.rawValue)
             } else {

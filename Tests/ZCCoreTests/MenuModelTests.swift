@@ -141,6 +141,39 @@ final class MenuModelTests: XCTestCase {
     }
 }
 
+final class MenuWithWindowTests: XCTestCase {
+    private func input(_ rows: [AppRow], awaiting: Set<BundleID> = [], features: MenuFeatures = .standard) -> MenuInput {
+        MenuInput(enabled: true, activeZone: "Asia/Tokyo", utcOffsetSeconds: 32400, following: false, rows: rows,
+                  appNames: ["com.google.Chrome": "Chrome"], features: features, startAtLogin: true, awaiting: awaiting)
+    }
+
+    func testTheMenuOffersTheWindowFirstAmongItsCommands() {
+        let items = MenuModel.build(input([]), language: .en)
+        let commands = items.compactMap(\.command)
+        XCTAssertEqual(commands.dropFirst().first, .openWindow, "right after the header line")
+        XCTAssertEqual(items.first { $0.command == .openWindow }?.title, "Open ZoneCloak…")
+        XCTAssertEqual(MenuModel.build(input([]), language: .zhHans).first { $0.command == .openWindow }?.title, "打开 ZoneCloak…")
+        XCTAssertFalse(MenuModel.build(input([], features: .minimal), language: .en).contains { $0.command == .openWindow },
+                       "a build without the window does not offer it")
+        // Everything the menu had before is still there: it is what remains when the window cannot be opened.
+        XCTAssertTrue(commands.contains(.openDoctor))
+        XCTAssertTrue(commands.contains(.toggleStartAtLogin))
+        XCTAssertTrue(commands.contains(.restoreAll))
+        XCTAssertTrue(commands.contains(.quit))
+    }
+
+    func testAnAppTheToolQuitAndNeverReopenedIsSaidToBeThatAndOneClickReopensIt() {
+        let row = AppRow(bundleID: "com.google.Chrome", status: .needsRelaunch, target: "Asia/Tokyo")
+        let plain = MenuModel.build(input([row]), language: .en).first { $0.kind == .appRow }
+        XCTAssertEqual(plain?.title, "Chrome    needs restart")
+        XCTAssertEqual(plain?.trailingTitle, "Restart")
+        let asking = MenuModel.build(input([row], awaiting: ["com.google.Chrome"]), language: .en).first { $0.kind == .appRow }
+        XCTAssertEqual(asking?.title, "Chrome    was quit; waiting for you to say whether to reopen it")
+        XCTAssertEqual(asking?.trailingTitle, "Reopen")
+        XCTAssertEqual(asking?.trailingCommand, .relaunch("com.google.Chrome"))
+    }
+}
+
 final class StringsTests: XCTestCase {
 
     func testEveryKeyHasBothLanguagesWithTheSameParameters() {

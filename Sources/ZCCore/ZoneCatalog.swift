@@ -192,6 +192,32 @@ public struct ZoneCatalog: Sendable {
         return rest == 0 ? "UTC\(sign)\(hours)" : "UTC\(sign)\(hours):" + (rest < 10 ? "0\(rest)" : "\(rest)")
     }
 
+    /// What a zone is called where one is chosen: its city, in Chinese when the table has a
+    /// Chinese name for it (the first one listed for a zone is the name of the zone's own city).
+    public static func label(for zone: ZoneID, language: Language) -> String {
+        let city = (zone.split(separator: "/").last.map(String.init) ?? zone).replacingOccurrences(of: "_", with: " ")
+        guard language == .zhHans else { return city }
+        let wanted = resolve(zone)
+        let chinese = places.first { place in
+            resolve(place.1) == wanted && place.0.unicodeScalars.contains { $0.value >= 0x4E00 && $0.value <= 0x9FFF }
+        }
+        return chinese?.0 ?? city
+    }
+
+    /// Zones offered before anything is typed: where most people who use the tool pretend to be,
+    /// or are. Each under the name this system has for it; those it does not have are left out.
+    public var common: [ZoneID] {
+        var seen = Set<ZoneID>()
+        return ZoneCatalog.commonZones.compactMap { canonicalize($0) }.filter { seen.insert($0).inserted }
+    }
+
+    static let commonZones: [ZoneID] = [
+        "Asia/Shanghai", "Asia/Hong_Kong", "Asia/Taipei", "Asia/Tokyo", "Asia/Seoul", "Asia/Singapore", "Asia/Kolkata", "Asia/Dubai",
+        "Europe/London", "Europe/Paris", "Europe/Berlin", "Europe/Moscow",
+        "America/New_York", "America/Chicago", "America/Los_Angeles", "America/Sao_Paulo",
+        "Australia/Sydney", "Pacific/Auckland",
+    ]
+
     // MARK: Place names
 
     /// Places people search for that are not zone names themselves, and Chinese names of the
@@ -199,7 +225,7 @@ public struct ZoneCatalog: Sendable {
     /// turned into a name this system offers.
     static let places: [(String, ZoneID)] = [
         // East and South-East Asia
-        ("Beijing", "Asia/Shanghai"), ("北京", "Asia/Shanghai"), ("上海", "Asia/Shanghai"),
+        ("上海", "Asia/Shanghai"), ("Beijing", "Asia/Shanghai"), ("北京", "Asia/Shanghai"),
         ("Shenzhen", "Asia/Shanghai"), ("深圳", "Asia/Shanghai"), ("Guangzhou", "Asia/Shanghai"), ("广州", "Asia/Shanghai"),
         ("Hangzhou", "Asia/Shanghai"), ("杭州", "Asia/Shanghai"), ("Chengdu", "Asia/Shanghai"), ("成都", "Asia/Shanghai"),
         ("乌鲁木齐", "Asia/Urumqi"), ("香港", "Asia/Hong_Kong"), ("澳门", "Asia/Macau"), ("台北", "Asia/Taipei"),

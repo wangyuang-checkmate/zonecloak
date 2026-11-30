@@ -91,11 +91,14 @@ public struct MenuInput: Equatable, Sendable {
     public var startAtLogin: Bool
     /// `false` while no zone has been chosen and the zone shown is simply the system's.
     public var zoneChosen: Bool
+    /// Apps the tool quit and has not reopened, where it now waits to be told what to do. Their
+    /// rows read "needs restart" in the engine; here they are said to be what they are.
+    public var awaiting: Set<BundleID>
 
     public init(enabled: Bool, activeZone: ZoneID, utcOffsetSeconds: Int, following: Bool,
                 attention: [AttentionKind] = [], rows: [AppRow] = [], appNames: [BundleID: String] = [:],
                 features: MenuFeatures = [.zonePicker, .scope, .hardening, .settings], startAtLogin: Bool = false,
-                zoneChosen: Bool = true) {
+                zoneChosen: Bool = true, awaiting: Set<BundleID> = []) {
         self.enabled = enabled
         self.activeZone = activeZone
         self.utcOffsetSeconds = utcOffsetSeconds
@@ -106,6 +109,7 @@ public struct MenuInput: Equatable, Sendable {
         self.features = features
         self.startAtLogin = startAtLogin
         self.zoneChosen = zoneChosen
+        self.awaiting = awaiting
     }
 }
 
@@ -136,6 +140,12 @@ public enum MenuModel {
         }
         for row in input.rows {
             let name = input.appNames[row.bundleID] ?? row.bundleID
+            if input.awaiting.contains(row.bundleID) {
+                // Not running: the tool quit it and never reopened it. One click reopens it.
+                items.append(MenuItem(kind: .appRow, title: "\(name)    \(t(.stateAwaitingAnswer))",
+                                      trailingTitle: t(.wReopen), trailingCommand: .relaunch(row.bundleID)))
+                continue
+            }
             var title = "\(name)    \(stateText(row.status, language))"
             if row.pendingInstances > 0 {
                 title += " · " + t(.morePending, ["count": String(row.pendingInstances)])
