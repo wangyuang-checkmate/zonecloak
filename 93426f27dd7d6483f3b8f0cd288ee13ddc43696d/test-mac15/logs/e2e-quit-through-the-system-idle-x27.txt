@@ -1,0 +1,20 @@
+zone set to Asia/Tokyo
+rule: ZCFixture → follow (ask)
+idle: process 33920 was gone after about 0.2 s
+{
+  "allExited" : true,
+  "allGone" : true,
+  "bundleIdentifier" : "app.zonecloak.ZoneCloak",
+  "instances" : [
+    {
+      "accepted" : true,
+      "exitedAfterSeconds" : 0.21078896522521973,
+      "goneAfterSeconds" : 0.21078896522521973,
+      "pid" : 33920
+    }
+  ],
+  "timeoutSeconds" : 15
+}
+On    Asia/Tokyo UTC+9 · manual
+⚠ not protected after login
+ZCFixture    not running    [Start with this zone]

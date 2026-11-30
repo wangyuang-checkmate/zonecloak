@@ -1,0 +1,6 @@
+zone set to Asia/Tokyo
+rule: ZCFixture → follow (auto)
+pids=['30031'], report: pid=30031 zone=Asia/Tokyo TZ=Asia/Tokyo
+repaired within 4 s
+process 30031 stayed for 12 s
+state: active
