@@ -1,0 +1,28 @@
+dist/stage/ZoneCloak.app/Contents/Info.plist: OK
+dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbe.app/Contents/Info.plist: OK
+dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app/Contents/Info.plist: OK
+dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbe.app: replacing existing signature
+dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app: replacing existing signature
+dist/stage/ZoneCloak.app: replacing existing signature
+--prepared:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbe.app
+--prepared:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app
+--validated:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbe.app
+--validated:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app
+dist/stage/ZoneCloak.app: valid on disk
+dist/stage/ZoneCloak.app: satisfies its Designated Requirement
+{
+ "builder": "x27",
+ "sdk": "27.2",
+ "sha256": "3c2d2f9a287f125328ae803699ad853669460c5a6f8e8da6f9b8320c957983d0",
+ "swift": "Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)",
+ "version": "0.1.0-dev",
+ "xcode": "Xcode 27.2 Build version 27B52",
+ "zip": "ZoneCloak-0.1.0-dev-x27.zip"
+}
+total 5568
+drwxr-xr-x  6 runner  staff      192 Nov 30 07:46 .
+drwxr-xr-x  4 runner  staff      128 Nov 30 07:46 ..
+-rw-r--r--  1 runner  staff      302 Nov 30 07:46 build-x27.json
+-rw-r--r--  1 runner  staff    33987 Nov 30 07:46 install.sh
+-rwxr-xr-x  1 runner  staff    32441 Nov 30 07:46 uninstall.sh
+-rw-r--r--  1 runner  staff  2775282 Nov 30 07:46 ZoneCloak-0.1.0-dev-x27.zip
