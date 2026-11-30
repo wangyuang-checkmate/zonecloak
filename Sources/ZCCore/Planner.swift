@@ -566,7 +566,10 @@ public enum Planner {
                         state.lapsedLaunches = state.lapsedLaunches.filter { !($0.value.bundleID == b && $0.value.pending.openedAt == handed.since) }
                     } else {
                         isNew = false
-                        if fits, landed?.env == .unreadable { state.contested.insert(key) }
+                        // The same where the process list does not show it yet: what it is
+                        // cannot be judged, and it must not be taken for a cold start by the
+                        // user and quit when it turns up.
+                        if landed == nil || (fits && landed?.env == .unreadable) { state.contested.insert(key) }
                     }
                 } else if differ(handed.tz, pending.tz), !pending.newInstance {
                     // (A launch that asked for a new instance is not handed to a process another

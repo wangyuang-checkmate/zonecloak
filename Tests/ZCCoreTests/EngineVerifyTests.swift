@@ -419,6 +419,34 @@ final class EngineVerifyTests: XCTestCase {
         XCTAssertEqual(sim.state.ledger[product]?.tz, "Asia/Tokyo")
     }
 
+    /// The completion can name a process that the process list does not show yet (seed
+    /// 3606010659 with independent seeds: the tool died twice within a second of handing a
+    /// reopen over). What it is cannot be judged at that moment. It is the product of the
+    /// hand-over often enough: when it turns up it is not quit as a cold start by the user.
+    func testAProcessNamedBeforeItIsListedIsNotRepairedWhenItTurnsUp() throws {
+        let sim = reopenInFlight(unreadable: true, enforce: .auto)
+        guard case .launching(let since, _)? = phase(sim, Sim.word) else { return XCTFail("precondition: the reopen is in flight") }
+        // The tool dies right after the hand-over and is back half a second later: the reopen is repeated.
+        sim.world.now = since + 0.5
+        sim.state = try XCTUnwrap(EngineState(persisted: sim.state.persisted))
+        sim.world.toolStart = sim.world.now
+        let repeated = try XCTUnwrap(launchRequests(step(sim, .toolStarted(afterCrash: true))).first)
+        // The system had gone through with the first launch; the repeat lands on its product,
+        // which the list does not show when the completion arrives.
+        let product = ProcKey(pid: 7950, start: since + 0.3)
+        sim.world.now = since + 1.2
+        var produced = step(sim, .launchCompleted(bundleID: Sim.word, opID: repeated.opID, outcome: LaunchOutcome(key: product)))
+        sim.world.now = since + 1.5
+        sim.world.procs.append(Proc(key: product, bundleID: Sim.word, bundlePath: Sim.path(Sim.word), parentIsLaunchd: true,
+                                    extraArgs: [], env: .unreadable))
+        produced += step(sim, .procsChanged)
+        sim.world.now += 5
+        produced += step(sim, .tick)
+        XCTAssertTrue(produced.allSatisfy { if case .terminate = $0 { return false } else { return true } },
+                      "the app the tool has just reopened is quit again as a cold start outside the tool")
+        XCTAssertNotEqual(sim.status(product), .active(.injected), "nothing is claimed about it either")
+    }
+
     // MARK: - V9. A reopen that is due is held back while an instance is listed whose arguments
     // cannot be read, "which ends by itself within seconds". Whether that state occurs at all,
     // and whether it always ends, has not been measured; the hold had no bound. When it did not
