@@ -34,6 +34,10 @@ unreadable=""
 scenario=""
 # Seconds between the quit of an app and its reopen; a scenario that needs room in between sets more.
 reopen_delay=2
+# Seconds an app is given to quit before the tool waits for its user instead. Short for the
+# fixture, which quits at once or not at all. A real browser gets the product's own twenty:
+# Firefox once took more than six with a second instance next to it (measured on macOS 26.7.2).
+quit_timeout=6
 # The app the helpers below ask about: the fixture, or a browser.
 subject="$fixture_id"
 # Which parts run: ci/plan.json may narrow them down ("e2e": ["fixture"] or ["browsers"]).
@@ -82,10 +86,10 @@ fresh_tool() {
   (
     umask 077
     mkdir -p "$home"
-    python3 - "$home/config.json" "$system_zone" "$reopen_delay" <<'PY'
+    python3 - "$home/config.json" "$system_zone" "$reopen_delay" "$quit_timeout" <<'PY'
 import json, sys
-timing = {"quitTimeout": 6, "reopenDelay": float(sys.argv[3]), "observeInterval": 5, "launchTimeout": 20, "repairWindow": 10,
-          "guardWindow": 120, "guardLimit": 3, "crashIntentGrace": 60}
+timing = {"quitTimeout": float(sys.argv[4]), "reopenDelay": float(sys.argv[3]), "observeInterval": 5, "launchTimeout": 20,
+          "repairWindow": 10, "guardWindow": 120, "guardLimit": 3, "crashIntentGrace": 60}
 json.dump({"manualZone": sys.argv[2], "timing": timing}, open(sys.argv[1], "w"))
 PY
   ) || return 1
@@ -100,6 +104,7 @@ starts_expected() {
   case "$1" in
     "tool dies mid-restart") echo 2 ;;
     "quit through the system, idle") echo 2 ;;
+    "session variable left by a tool that died") echo 2 ;;
     *) echo 1 ;;
   esac
 }
@@ -481,6 +486,105 @@ t_quit_appkit_busy() {
   quit_was_sent "$out"
 }
 
+# session_zone  The time zone variables of the login session, as "TZ=… __XPC_TZ=…" (empty: none).
+session_zone() {
+  local tz xpc
+  tz="$(launchctl getenv TZ 2>/dev/null)"
+  xpc="$(launchctl getenv __XPC_TZ 2>/dev/null)"
+  [ -z "$tz$xpc" ] || echo "TZ=$tz __XPC_TZ=$xpc"
+}
+
+# clear_session_zone  The test's own tidying: nothing that runs after it may inherit a zone.
+clear_session_zone() {
+  launchctl unsetenv TZ 2>/dev/null
+  launchctl unsetenv __XPC_TZ 2>/dev/null
+  return 0
+}
+
+# die_during_the_session_check  Runs the self-check with its test of session variables and kills
+# the tool in the seconds in which those variables are in the login session. Afterwards the
+# variables are still there, and so is the tool's record of them: that is the state a crash or a
+# forced quit in that moment leaves.
+die_during_the_session_check() {
+  local waited=0 seen="" asker
+  [ -z "$(session_zone)" ] || { echo "the session has a zone before the scenario begins: $(session_zone)"; return 1; }
+  cli doctor --session >"$work/doctor-session.txt" 2>&1 &
+  asker=$!
+  while [ "$waited" -lt 900 ]; do
+    seen="$(launchctl getenv TZ 2>/dev/null)"
+    [ -z "$seen" ] || break
+    kill -0 "$asker" 2>/dev/null || break
+    sleep 0.05
+    waited=$((waited + 1))
+  done
+  if [ -z "$seen" ]; then
+    kill "$asker" 2>/dev/null
+    wait "$asker" 2>/dev/null
+    echo "the self-check did not put a zone into the session:"
+    cat "$work/doctor-session.txt"
+    return 1
+  fi
+  kill -9 "$(tool_pid)" 2>/dev/null
+  kill "$asker" 2>/dev/null
+  wait "$asker" 2>/dev/null
+  sleep 1
+  pkill -x zcprobe 2>/dev/null
+  echo "the tool was killed with the session at: $(session_zone)"
+  [ -n "$(session_zone)" ] || { echo "the variables did not outlive the tool"; return 1; }
+  grep -q sessionEnv "$home/manifest.json" 2>/dev/null || { echo "the tool left no record of the variables:"; cat "$home/manifest.json" 2>/dev/null; return 1; }
+}
+
+# session_is_clean SECONDS  The variables are gone, and so is the record of them.
+session_is_clean() {
+  local deadline=$(( SECONDS + $1 ))
+  while [ -n "$(session_zone)" ] && [ "$SECONDS" -lt "$deadline" ]; do sleep 0.2; done
+  [ -z "$(session_zone)" ] || { echo "still in the session: $(session_zone)"; return 1; }
+  ! grep -q sessionEnv "$home/manifest.json" 2>/dev/null || { echo "the record still names the variables:"; cat "$home/manifest.json"; return 1; }
+  echo "the session holds no zone, and the record names none"
+}
+
+# A tool that died while the self-check had a zone in the login session: its next start takes
+# the variables back before anything else can inherit them for long.
+t_session_leftover() {
+  fresh_tool ask || return 1
+  die_during_the_session_check || { clear_session_zone; return 1; }
+  cp "$home/manifest.json" "$data/e2e-session-leftover-record-$id.json" 2>/dev/null
+  expect 0 status || { clear_session_zone; return 1; }
+  session_is_clean 10 || { clear_session_zone; return 1; }
+}
+
+# The same, taken back without the app: "restore" from the command line, as the uninstaller runs it.
+t_session_leftover_offline() {
+  fresh_tool ask || return 1
+  die_during_the_session_check || { clear_session_zone; return 1; }
+  cli restore >"$work/restore-offline.txt" 2>&1
+  local code=$?
+  cat "$work/restore-offline.txt"
+  [ "$code" -eq 0 ] || { echo "restore: exit $code"; clear_session_zone; return 1; }
+  [ -z "$(tool_pid)" ] || { echo "restore started the app"; clear_session_zone; return 1; }
+  session_is_clean 5 || { clear_session_zone; return 1; }
+}
+
+# The state directory is deleted while the app runs (a reset by hand). The instance notices at
+# its next look, leaves, and writes nothing more: the directory is not made anew by it. The next
+# command starts afresh.
+t_state_dir_removed() {
+  fresh_tool ask || return 1
+  local pid; pid="$(tool_pid)"
+  [ -n "$pid" ] || { echo "the app is not running"; return 1; }
+  rm -rf "$home"
+  gone_within "$pid" 120 || return 1
+  if [ -e "$home" ]; then
+    echo "the instance that left made the directory again:"
+    ls -laR "$home"
+    return 1
+  fi
+  expect 0 status || return 1
+  [ "$(tool_pid)" != "$pid" ] || { echo "the same process answered"; return 1; }
+  cli status --json | python3 -c 'import json,sys; sys.exit(0 if not json.load(sys.stdin).get("apps") else 1)' \
+    || { echo "the new instance knows rules of the one before"; return 1; }
+}
+
 # --- real browsers (experiment S6) -----------------------------------------------------------------
 # Each browser with its everyday profile, as on a user's Mac: started by the tool with a link,
 # restarted after a change of zone, started from outside under an "auto" rule, and with a second
@@ -602,7 +706,11 @@ browser_flow() {
   path="$(browser_path "$b")"
   subject="$bundle"
   kill_browser "$b"
-  fresh_tool ask || return 1
+  quit_timeout=20
+  fresh_tool ask
+  local prepared=$?
+  quit_timeout=6
+  [ "$prepared" -eq 0 ] || return 1
 
   # 1. Started by the tool, with a link.
   label="s6-$id-$b-open"
@@ -723,6 +831,7 @@ diagnose() {
 # shellcheck disable=SC2317,SC2329  # called from the EXIT trap
 clean_up() {
   stop_beacon
+  clear_session_zone
   cli quit >/dev/null 2>&1
   sleep 1
   [ -n "$(tool_pid)" ] && kill -9 "$(tool_pid)" 2>/dev/null
@@ -824,6 +933,9 @@ case " $parts " in *" fixture "*)
   run "restore" t_restore
   run "quit through the system, idle" t_quit_appkit_idle
   run "quit through the system, busy" t_quit_appkit_busy
+  run "session variable left by a tool that died" t_session_leftover
+  run "session variable taken back without the app" t_session_leftover_offline
+  run "state directory removed under the app" t_state_dir_removed
   ;;
 esac
 case " $parts " in *" browsers "*)
