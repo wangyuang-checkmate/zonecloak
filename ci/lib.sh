@@ -143,12 +143,12 @@ doctor_verified() {
 # kinds of diagnostic report, about energy or disk use for instance, are not crashes).
 no_crash_reports() {
   local found
-  found="$(find "$HOME/Library/Logs/DiagnosticReports" -maxdepth 1 \( -iname 'zonecloak*' -o -iname 'zcprobe*' -o -iname 'zcfixture*' \) \
+  found="$(find "$HOME/Library/Logs/DiagnosticReports" -maxdepth 1 \( -iname 'zonecloak*' -o -iname 'zcprobe*' -o -iname 'zcfixture*' -o -iname 'zcwinfixture*' \) \
     \( -name '*.ips' -o -name '*.crash' \) 2>/dev/null)"
   [ -z "$found" ] && return 0
   echo "crash reports:"
   echo "$found"
-  find "$HOME/Library/Logs/DiagnosticReports" -maxdepth 1 \( -iname 'zonecloak*' -o -iname 'zcprobe*' -o -iname 'zcfixture*' \) \
+  find "$HOME/Library/Logs/DiagnosticReports" -maxdepth 1 \( -iname 'zonecloak*' -o -iname 'zcprobe*' -o -iname 'zcfixture*' -o -iname 'zcwinfixture*' \) \
     \( -name '*.ips' -o -name '*.crash' \) -exec cp {} "$ZC_RESULTS/logs/" \; 2>/dev/null
   return 1
 }
