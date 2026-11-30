@@ -271,8 +271,9 @@ final class ServiceHardeningTests: XCTestCase {
     }
 
     /// The directory has been made anew by the time the old instance notices: a successor is
-    /// coming, and the login item is the app's, not the instance's.
-    func testAnInstanceThatLeavesWithASuccessorTakesNothingFromIt() throws {
+    /// coming. It starts from nothing and knows of no login item, so the item goes with the
+    /// instance that registered it; nothing is written into the successor's directory.
+    func testAnInstanceThatLeavesWithASuccessorWritesNothingIntoItsDirectory() throws {
         holdTheLock()
         boot()
         manage(chrome)
@@ -293,7 +294,30 @@ final class ServiceHardeningTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: client.configURL.path), "and writes nothing into it")
         XCTAssertFalse(FileManager.default.fileExists(atPath: client.stateURL.path))
         XCTAssertFalse(FileManager.default.fileExists(atPath: client.manifestURL.path))
-        XCTAssertEqual(host.external[.loginItem], .bool(true), "the login item is left to the instance that comes next")
+        XCTAssertNil(host.external[.loginItem], "a successor that starts from nothing is not left an item it knows nothing of")
+        XCTAssertNil(host.external[tz], "its own variables in the session it takes back as well")
+        XCTAssertNil(host.external[xpc])
+    }
+
+    /// The successor has been set up by the time the old instance notices, and its settings ask
+    /// for the start at login: the item is the app's, not the instance's, and stays.
+    func testAnInstanceThatLeavesKeepsTheLoginItemForASuccessorThatAsksForIt() throws {
+        holdTheLock()
+        boot()
+        manage(chrome)
+        XCTAssertEqual(ask(.setStartAtLogin(true)).exitCode, 0)
+        XCTAssertEqual(service.beginSessionProbe("Europe/Berlin"), .started)
+
+        try FileManager.default.removeItem(at: root)
+        let successor = Store(home: root)
+        try successor.prepare()
+        var theirs = Config(manualZone: "Asia/Tokyo")
+        theirs.startAtLogin = true
+        try successor.saveConfig(theirs)
+
+        service.pollInbox()
+        XCTAssertEqual(host.terminated, 1, "it leaves")
+        XCTAssertEqual(host.external[.loginItem], .bool(true), "the login item is left to the successor that asks for it")
         XCTAssertNil(host.external[tz], "its own variables in the session it does take back")
         XCTAssertNil(host.external[xpc])
     }
@@ -457,10 +481,12 @@ final class ServiceHardeningTests: XCTestCase {
         XCTAssertEqual(host.terminated, 1)
     }
 
-    /// The finishing itself runs once: what the first way of quitting put on disk is not
-    /// written over by a second one. Here a hand-over (the installer replacing the app: promises
-    /// are kept for the next version) is followed by a logout (which would drop them).
-    func testAQuitIsFinishedOnce() throws {
+    /// A second way of quitting after the first has finished changes nothing on disk and tells
+    /// the host nothing more. Here a hand-over (the installer replacing the app: promises are
+    /// kept for the next version) is followed by a logout (which drops them when it comes
+    /// first). What keeps the promise is that the first finishing stopped the engine; the
+    /// service's own once-guard is belt and braces, and no test can fail for it alone.
+    func testASecondWayOfQuittingChangesNothingOnDiskAndTellsTheHostNothingMore() throws {
         boot()
         manage(chrome)
         platform.quitDelay = 20
@@ -476,7 +502,8 @@ final class ServiceHardeningTests: XCTestCase {
         }
         XCTAssertEqual(promisesOnDisk(), 1, "precondition: handed over with the promise on disk")
         service.quitForLogout()
-        XCTAssertEqual(promisesOnDisk(), 1, "a second finishing would have dropped it")
+        XCTAssertEqual(promisesOnDisk(), 1, "the promise that was handed over is still on disk")
+        XCTAssertEqual(host.terminated, 1, "and the host was told to end once")
     }
 
     // MARK: The system asks whether the process may end (what the app delegate does with the gate)

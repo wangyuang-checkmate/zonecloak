@@ -2161,3 +2161,39 @@ final class ServiceReviewStoriesTests: XCTestCase {
                           "exit \(outcome.result.exitCode): nothing was sent to the app, which is running")
     }
 }
+
+// MARK: - What the check of the review of the service added (in this file because Town is private to it)
+
+final class ServiceVerifyStoriesTests: XCTestCase {
+
+    /// "Reset and set up again": the folder is deleted while the app runs and the next command
+    /// follows at once. An instance that left the login item to every successor left it to this
+    /// one as well, which starts from nothing: its setting says "off", its journal is empty,
+    /// and the item the old one registered stayed registered. The item is left only to a
+    /// successor whose settings ask for it.
+    func testV5_afterAResetNoLoginItemIsLeftThatNeitherSettingNorJournalKnows() {
+        let town = Town(seed: 31)
+        town.pollInterval = 5
+        town.appStarts(.plain, at: 0)
+        town.commandLine("on", at: 0.5, ["autostart", "on"])
+        town.happens(at: 7, "the state directory is deleted") { [root = town.root] in
+            try? FileManager.default.removeItem(at: root)
+        }
+        // Setting up again. Start at login is not asked for this time.
+        town.commandLine("zone", at: 7.5, ["zone", "Asia/Tokyo"])
+        town.run(until: 60)
+
+        XCTAssertEqual(town.broken.filter { !$0.hasPrefix("two instances hold the state directory") }, [], town.account)
+        XCTAssertEqual(town.told("zone")?.exitCode, 0, town.account)
+        let left = town.instances.filter { !$0.gone }
+        XCTAssertEqual(left.count, 1, "one app is left, the new one" + town.account)
+        guard let service = left.first?.service else { return XCTFail("no app is left" + town.account) }
+        XCTAssertFalse(service.driver.config.startAtLogin, "the new app's setting says: not at login")
+        XCTAssertNil(service.manifest.entry(for: .loginItem), "and its journal has no entry")
+        let line = MenuModel.build(service.menuInput(), language: .en).first { $0.command == .toggleStartAtLogin }
+        // Either the item is gone, or the tool says that it is there.
+        XCTAssertFalse(town.external[.loginItem] == .bool(true) && line?.title == "start at login: off",
+                       "the tool still starts at login: the item the old instance registered is left with nothing that records it, "
+                       + "and the menu says \"\(line?.title ?? "")\"" + town.account)
+    }
+}

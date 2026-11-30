@@ -51,7 +51,8 @@ enum CommandLineTool {
             places: ZoneCatalog(names: TimeZone.knownTimeZoneIdentifiers),
             startApp: { startApp(environment) },
             restoreOffline: { store in
-                Service.restoreOffline(store: store, host: host, language: chosen, now: Date().timeIntervalSince1970)
+                Service.restoreOffline(store: store, host: host, language: chosen, now: Date().timeIntervalSince1970,
+                                       loginTime: MacPlatform.sessionLoginTime())
             }))
         if !result.output.isEmpty {
             let handle = result.exitCode == 0 ? FileHandle.standardOutput : FileHandle.standardError

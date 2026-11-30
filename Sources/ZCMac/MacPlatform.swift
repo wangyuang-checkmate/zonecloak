@@ -15,6 +15,8 @@ public final class MacPlatform: EnginePlatform, @unchecked Sendable {
     /// That zone is the tool's own and about to be taken back (the self-check's, or what a run
     /// that died during the self-check left): the engine does not let anything depend on it.
     public var sessionZoneIsTransient = false
+    /// Apps the self-check is running an instance of right now: the engine leaves it alone.
+    public var underCheck: Set<BundleID> = []
 
     private let fileLog: FileLog
     private var wakeTimer: Timer?
@@ -93,17 +95,22 @@ public final class MacPlatform: EnginePlatform, @unchecked Sendable {
             }
         }
 
-        if cachedLoginTime == nil {
-            let agents = MacPlatform.sessionAgents.flatMap {
-                NSRunningApplication.runningApplications(withBundleIdentifier: $0).map(\.processIdentifier)
-            }
-            cachedLoginTime = SystemFacts.loginTime(agentPIDs: agents)
-        }
+        if cachedLoginTime == nil { cachedLoginTime = MacPlatform.sessionLoginTime() }
         var snapshot = PlatformSnapshot(systemZone: SystemFacts.systemZone(), procs: procs, sessionZone: sessionZone,
                                         loginTime: cachedLoginTime, osBuild: build, osVersion: SystemFacts.osVersion(),
                                         appVersions: versions, appPaths: paths, appNames: names)
         snapshot.sessionZoneIsTransient = sessionZoneIsTransient
+        snapshot.underCheck = underCheck
         return snapshot
+    }
+
+    /// When the login session began, as far as its agents tell: the earliest start among the
+    /// Dock, the Finder and the menu bar's server. `nil` when none of them is running.
+    public static func sessionLoginTime() -> Timestamp? {
+        let agents = sessionAgents.flatMap {
+            NSRunningApplication.runningApplications(withBundleIdentifier: $0).map(\.processIdentifier)
+        }
+        return SystemFacts.loginTime(agentPIDs: agents)
     }
 
     public func terminate(_ key: ProcKey) -> Bool {
@@ -128,10 +135,11 @@ public final class MacPlatform: EnginePlatform, @unchecked Sendable {
                 return
             }
             let up = app.isFinishedLaunching && self.now() - facts.start >= MacPlatform.quitSettle
-            guard app.isTerminated || up || self.now() - asked >= MacPlatform.quitPatience else { return }
+            let gone = app.isTerminated || ProcProbe.isGone(pid: pid)
+            guard gone || up || self.now() - asked >= MacPlatform.quitPatience else { return }
             timer.invalidate()
             self.deferredQuits[pid] = nil
-            guard !app.isTerminated else { return }
+            guard !gone else { return }
             self.fileLog.write("asking \(name) to quit (\(up ? "it has finished starting" : "it still has not said that it finished starting"))")
             if !app.terminate() { self.fileLog.write("the system did not send the request to \(name)") }
         }

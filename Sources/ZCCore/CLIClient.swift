@@ -108,6 +108,10 @@ public enum CLIClient {
         do {
             // The request goes in first: an app that is just starting picks it up from the inbox.
             try store.submit(request)
+        } catch ProtocolError.tooLarge {
+            // Found beforehand as a rule (the usage check); said for what it is here as well,
+            // not as an app that did not answer.
+            return Result(exitCode: CLIExit.usage, output: environment.language == .zhHans ? "网址太多或太长" : "too many or too long addresses")
         } catch {
             return Result(exitCode: CLIExit.error, output: text(.cliNoAnswer))
         }
@@ -175,7 +179,8 @@ public enum CLIClient {
 extension Service {
     /// `restore` for a command line that holds the lock because the app is not running: the same
     /// journal, the same three-way rule, no engine.
-    public static func restoreOffline(store: Store, host: ServiceHost, language: Language, now: Timestamp) -> CLIResponse {
+    public static func restoreOffline(store: Store, host: ServiceHost, language: Language, now: Timestamp,
+                                      loginTime: Timestamp? = nil) -> CLIResponse {
         func t(_ key: StringKey, _ parameters: [String: String] = [:]) -> String { Strings.text(key, language, parameters) }
         var manifest = Manifest()
         var journalReset = false
@@ -183,6 +188,16 @@ extension Service {
         case .value(let loaded): manifest = loaded
         case .missing: break
         case .unreadable: journalReset = true
+        }
+        // As at a start of the app: a variable in the login session does not outlive that
+        // session, so an entry written before this login began is about a variable that is
+        // gone, and one of the same name and value found now is somebody else's.
+        if let login = loginTime {
+            let stale = manifest.entries.filter { entry in
+                if case .sessionEnv = entry.target { return entry.writtenAt < login }
+                return false
+            }
+            manifest.forget(stale.map(\.target))
         }
         var saved = true
         if case .value(var config) = store.loadConfig(now: now) {

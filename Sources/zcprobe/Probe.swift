@@ -78,6 +78,7 @@ final class ProbeDelegate: NSObject, NSApplicationDelegate {
     private var terminateEntries: [[String: Any]] = []
     private var terminateStarted = Date()
     private var terminateTimeout: Double = 20
+    private var terminateAllGoneAt: Double?
     private var terminateBundle = ""
 
     init(arguments: [String]) {
@@ -274,7 +275,8 @@ final class ProbeDelegate: NSObject, NSApplicationDelegate {
         terminateEntries = []
         for app in terminateTargets {
             let accepted = app.terminate()
-            terminateEntries.append(["pid": Int(app.processIdentifier), "accepted": accepted, "exitedAfterSeconds": NSNull()])
+            terminateEntries.append(["pid": Int(app.processIdentifier), "accepted": accepted, "exitedAfterSeconds": NSNull(),
+                                     "goneAfterSeconds": NSNull()])
         }
         if terminateTargets.isEmpty {
             finish(["bundleIdentifier": bundleIdentifier, "instances": terminateEntries, "allExited": true])
@@ -288,15 +290,26 @@ final class ProbeDelegate: NSObject, NSApplicationDelegate {
 
     private func pollTermination() {
         let elapsed = Date().timeIntervalSince(terminateStarted)
-        for (index, app) in terminateTargets.enumerated() where app.isTerminated {
-            if terminateEntries[index]["exitedAfterSeconds"] is NSNull {
+        // Two readings, kept apart: what the system says of the app ("exited"), and whether a
+        // process with that pid still exists ("gone"). The first was seen to stay false long
+        // after the second was true.
+        for (index, app) in terminateTargets.enumerated() {
+            if app.isTerminated, terminateEntries[index]["exitedAfterSeconds"] is NSNull {
                 terminateEntries[index]["exitedAfterSeconds"] = elapsed
+            }
+            let pid = app.processIdentifier
+            if terminateEntries[index]["goneAfterSeconds"] is NSNull, pid > 0, kill(pid, 0) == -1, errno == ESRCH {
+                terminateEntries[index]["goneAfterSeconds"] = elapsed
             }
         }
         let allExited = terminateTargets.allSatisfy { $0.isTerminated }
-        if allExited || elapsed >= terminateTimeout {
+        let allGone = terminateEntries.allSatisfy { !($0["goneAfterSeconds"] is NSNull) }
+        if allGone, terminateAllGoneAt == nil { terminateAllGoneAt = elapsed }
+        // Once every process is gone, the system's own word gets three more seconds.
+        let waitedForTheSystem = terminateAllGoneAt.map { elapsed - $0 >= 3 } ?? false
+        if allExited || waitedForTheSystem || elapsed >= terminateTimeout {
             finish(["bundleIdentifier": terminateBundle, "instances": terminateEntries, "allExited": allExited,
-                    "timeoutSeconds": terminateTimeout])
+                    "allGone": allGone, "timeoutSeconds": terminateTimeout])
         }
     }
 

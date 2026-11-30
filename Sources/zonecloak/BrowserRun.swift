@@ -177,7 +177,7 @@ final class BrowserRun: @unchecked Sendable {
             if let result = result {
                 // The page has reported. Wait a moment to learn which instance to quit.
                 if app != nil || now.timeIntervalSince(resultAt ?? now) > 5 { end(Outcome(result: result, facts: [])) }
-            } else if let app = app, app.isTerminated {
+            } else if let app = app, BrowserRun.isGone(app) {
                 if goneAt == nil { goneAt = now }
                 if now.timeIntervalSince(goneAt ?? now) > 3 { end(Outcome(result: nil, facts: ["instance=exited-early"])) }
             } else if app == nil, let problem = launchProblemAt, now.timeIntervalSince(problem) > BrowserRun.lateStartSeconds {
@@ -186,7 +186,7 @@ final class BrowserRun: @unchecked Sendable {
                 end(Outcome(result: nil, facts: [launchAnswered ? "page=no-result" : "launch=no-answer"]))
             }
         case .settling(let until, var outcome):
-            guard let app = app, !app.isTerminated else {
+            guard let app = app, !BrowserRun.isGone(app) else {
                 removeProfile()
                 finish(outcome)
                 return
@@ -200,7 +200,7 @@ final class BrowserRun: @unchecked Sendable {
             }
         case .quitting(let since, let askedAgain, var outcome):
             let elapsed = now.timeIntervalSince(since)
-            if app?.isTerminated ?? true {
+            if app.map(BrowserRun.isGone) ?? true {
                 if elapsed > 5 { outcome.facts.append("quit=\(Int(elapsed))s") }
                 removeProfile()
                 finish(outcome)
@@ -215,6 +215,12 @@ final class BrowserRun: @unchecked Sendable {
                 phase = .quitting(since: since, askedAgain: true, outcome)
             }
         }
+    }
+
+    /// Whether the instance has ended: by what the system says of it, or because its process
+    /// is no more (the first was seen to lag far behind the second on macOS 27).
+    private static func isGone(_ app: NSRunningApplication) -> Bool {
+        app.isTerminated || ProcProbe.isGone(pid: app.processIdentifier)
     }
 
     private func removeProfile() {
@@ -232,7 +238,7 @@ final class BrowserRun: @unchecked Sendable {
             finish(outcome)
             return
         }
-        guard !app.isTerminated else {
+        guard !BrowserRun.isGone(app) else {
             removeProfile()
             finish(outcome)
             return

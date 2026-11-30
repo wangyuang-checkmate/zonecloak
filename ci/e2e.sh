@@ -105,6 +105,9 @@ starts_expected() {
     "tool dies mid-restart") echo 2 ;;
     "quit through the system, idle") echo 2 ;;
     "session variable left by a tool that died") echo 2 ;;
+    # Two starts here as well, but the first instance's log goes with the directory the
+    # scenario removes: what can be counted is the one start after the removal.
+    "state directory removed under the app") echo 1 ;;
     *) echo 1 ;;
   esac
 }
@@ -418,12 +421,21 @@ gone_within() {
 }
 
 # quit_was_sent OUT  What the probe says: there was one instance and the system took the request.
+# The probe also reads twice whether the process ended: what the system says of the app, and
+# whether the process is still there. Where the two disagree, that is put on record (measured
+# on macOS 27: the system's word did not come for a process that was long gone).
 quit_was_sent() {
-  wait_for "$1" 30 || { echo "no answer from the probe"; return 1; }
+  wait_for "$1" 45 || { echo "no answer from the probe"; return 1; }
   cat "$1"; echo
   python3 -c '
 import json, sys
 seen = json.load(open(sys.argv[1])).get("instances") or []
+for one in seen:
+    said, gone = one.get("exitedAfterSeconds"), one.get("goneAfterSeconds")
+    if gone is not None and said is None:
+        print("on record: the process was gone after %.1f s; the system had not said that the app ended when the probe stopped looking" % gone)
+    elif gone is not None and said is not None and said - gone > 2:
+        print("on record: the process was gone after %.1f s; the system said so after %.1f s" % (gone, said))
 sys.exit(0 if len(seen) == 1 and seen[0].get("accepted") is True else 1)' "$1" \
     || { echo "the quit request did not go to exactly one instance of the app"; return 1; }
 }
@@ -450,14 +462,14 @@ t_quit_appkit_idle() {
 # The same while a restart is under way: the app that was quit for it comes back, whoever asked
 # for the restart hears that it worked, and then the tool goes.
 t_quit_appkit_busy() {
-  reopen_delay=6
+  reopen_delay=10
   fresh_tool ask
   local prepared=$?
   reopen_delay=2
   [ "$prepared" -eq 0 ] || return 1
   cold_start || return 1
   fixture_sees "" 15 || return 1
-  local pid toolpid asker code waited=0 out="$work/quit-tool-busy.json" note="$data/e2e-quit-through-the-system-$id.txt" took
+  local pid toolpid asker code waited=0 out="$work/quit-tool-busy.json" note="$data/e2e-quit-through-the-system-$id.txt" took asked
   pid="$(fixture_pids)"
   toolpid="$(tool_pid)"
   cli relaunch "$fixture_id" >"$work/relaunch-busy.txt" 2>&1 &
@@ -468,8 +480,9 @@ t_quit_appkit_busy() {
     kill "$asker" 2>/dev/null
     return 1
   fi
-  # The fixture is gone and its reopen is six seconds away: now the system asks the tool to quit.
-  ask_tool_to_quit "$out" 30
+  # The fixture is gone and its reopen is ten seconds away: now the system asks the tool to quit.
+  asked="$(date +%s)"
+  ask_tool_to_quit "$out" 40
   wait "$asker"
   code=$?
   cat "$work/relaunch-busy.txt"
@@ -482,8 +495,15 @@ t_quit_appkit_busy() {
     quit_was_sent "$out"
     return 1
   fi
-  echo "busy: $took" | tee -a "$note"
-  quit_was_sent "$out"
+  echo "busy: the tool was gone about $(( $(date +%s) - asked )) s after the question was sent" | tee -a "$note"
+  quit_was_sent "$out" || return 1
+  # All of the above also holds when the question came too late and found the tool idle. The
+  # app says in its own log when it was asked in the middle of a restart.
+  if ! grep -q 'asked to quit by the system while a restart is under way' "$home"/logs/*.log 2>/dev/null; then
+    echo "busy: the question did not reach the tool while the restart was under way; this run shows nothing" | tee -a "$note"
+    return 1
+  fi
+  echo "busy: the tool was asked while the restart was under way and answered \"later\"" | tee -a "$note"
 }
 
 # session_zone  The time zone variables of the login session, as "TZ=… __XPC_TZ=…" (empty: none).
@@ -572,6 +592,8 @@ t_state_dir_removed() {
   fresh_tool ask || return 1
   local pid; pid="$(tool_pid)"
   [ -n "$pid" ] || { echo "the app is not running"; return 1; }
+  # The log of the instance that is about to lose its directory, for the record.
+  cat "$home"/logs/*.log >"$ZC_RESULTS/logs/e2e-app-before-the-removal-$id.txt" 2>/dev/null || true
   rm -rf "$home"
   gone_within "$pid" 120 || return 1
   if [ -e "$home" ]; then

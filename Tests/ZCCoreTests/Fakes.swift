@@ -10,6 +10,8 @@ final class FakePlatform: EnginePlatform {
     var sessionZone: ZoneID?
     /// That variable is the tool's own and about to go (the fake host says so, as the app does).
     var sessionZoneIsTransient = false
+    /// Apps the self-check runs an instance of right now (the app says so, as its delegate does).
+    var underCheck: Set<BundleID> = []
     var osVersion = [26, 7, 2]
     var osBuild = "25G332"
     private(set) var procs: [Proc] = []
@@ -57,6 +59,7 @@ final class FakePlatform: EnginePlatform {
         var made = PlatformSnapshot(systemZone: systemZone, procs: procs, sessionZone: sessionZone, osBuild: osBuild, osVersion: osVersion,
                                     appVersions: installed.mapValues { _ in "1.0" }, appPaths: installed, appNames: names)
         made.sessionZoneIsTransient = sessionZoneIsTransient
+        made.underCheck = underCheck
         return made
     }
 

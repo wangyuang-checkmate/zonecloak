@@ -19,6 +19,13 @@ public enum ProcProbe {
         return (info.kp_eproc.e_ppid, Double(started.tv_sec) + Double(started.tv_usec) / 1_000_000)
     }
 
+    /// Whether no process has this pid any more. `NSRunningApplication.isTerminated` is not
+    /// enough alone: it was seen to stay false for tens of seconds for a process that was gone
+    /// (measured on macOS 27, asked from another process).
+    public static func isGone(pid: pid_t) -> Bool {
+        pid > 0 && kill(pid, 0) == -1 && errno == ESRCH
+    }
+
     /// The raw `KERN_PROCARGS2` buffer of a process, or `nil` when the kernel refuses.
     public static func argumentsBuffer(pid: pid_t) -> [UInt8]? {
         var limit: Int32 = 0

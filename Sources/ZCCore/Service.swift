@@ -56,6 +56,9 @@ public final class Service {
     private var quitMode: QuitMode?
     /// The journal on disk could not be read at start: what it knew about changes outside is lost.
     private var manifestWasReset = false
+    /// The system asked whether the process may end and was told "later" (the app's delegate
+    /// says so here): from then on it waits, inside its own call, for the reply.
+    public var systemAwaitsReply = false
     /// Looks at the inbox that are on the stack. They can nest: handling a request may run the
     /// run loop (a command that waits for a helper process, a menu held open), and the timer
     /// behind the next look fires inside it.
@@ -346,9 +349,11 @@ public final class Service {
         leaveIfStateDirectoryIsGone()
     }
 
-    /// Ends the process, at once or, during a look at the inbox, when that look is over.
+    /// Ends the process, at once or, during a look at the inbox, when that look is over. Not
+    /// when the system was told "later": it waits for the reply inside its own call, on top of
+    /// that look, so the look cannot end before the reply is given.
     private func endProcess() {
-        if lookDepth > 0 { endOwed = true } else { host.terminate() }
+        if lookDepth > 0, !systemAwaitsReply { endOwed = true } else { host.terminate() }
     }
 
     // MARK: A state directory that was removed
@@ -367,12 +372,17 @@ public final class Service {
     private func leaveIfStateDirectoryIsGone() {
         guard stateDirectoryGone, quitMode == nil, performDepth == 0 else { return }
         sessionProbe = nil
-        // The login item belongs to the app, not to this instance. When the directory has been
-        // made anew, a successor is coming or already running, and may just have told the user
-        // that the item is on: then only this instance's own variables are taken back.
-        let successor = store.homeIsThere
-        let outcome = reconcile(desired: [:], only: successor ? Set(Service.sessionProbeTargets) : nil,
-                                unwantedLoginItemGoes: !successor)
+        // The login item belongs to the app, not to this instance. It is left to a successor
+        // whose settings, in the directory that was made anew, ask for it: that one may just
+        // have told the user that the item is on. Any other successor starts from nothing and
+        // knows of no item, so the item goes with the instance that registered it.
+        var keeps = false
+        if store.homeIsThere, let data = store.readOwnFile(store.configURL, limit: Store.fileLimit),
+           let theirs = try? StateCoding.decode(Config.self, from: data) {
+            keeps = theirs.startAtLogin
+        }
+        let outcome = reconcile(desired: [:], only: keeps ? Set(Service.sessionProbeTargets) : nil,
+                                unwantedLoginItemGoes: !keeps)
         for target in outcome.failed { platform.log("could not be taken back before leaving: \(target.displayName)") }
         beginQuit(handover: true, completion: {})
     }
@@ -507,8 +517,11 @@ public final class Service {
             guard commit(config) else { reply(failed(t(.cliWriteFailed))); return }
             let outcome = reconcile(unwantedLoginItemGoes: !on)
             if outcome.failed.contains(.loginItem) || outcome.conflicts.contains(where: { $0.target == .loginItem }) {
-                // The setting goes back to what it was, so that it says what the answer says.
+                // The setting goes back to what it was, so that it says what the answer says,
+                // and the journal with it: an entry for a write that did not take place would
+                // read "ours, to be taken back" from now on.
                 _ = commit(before)
+                _ = reconcile(writes: false)
                 reply(failed(t(.cliLoginItemFailed, ["reason": OwnedTarget.loginItem.displayName])))
             } else if on && host.loginItemNeedsApproval {
                 reply(ok(t(.cliLoginItemNeedsApproval)))
@@ -669,7 +682,7 @@ public final class Service {
         if host.read(.loginItem) != .bool(true) || host.loginItemNeedsApproval { attention.append(.noLoginProtection) }
         return MenuInput(enabled: driver.config.enabled, activeZone: zone, utcOffsetSeconds: offset, following: driver.config.syncEnabled,
                          attention: attention, rows: rows, appNames: driver.appNames, features: features,
-                         startAtLogin: driver.config.startAtLogin, zoneChosen: driver.config.zoneChosen)
+                         startAtLogin: host.read(.loginItem) == .bool(true), zoneChosen: driver.config.zoneChosen)
     }
 
     func statusText() -> String {
@@ -744,6 +757,12 @@ public final class Service {
         }
         var plan = journal.plan(desired: desired, current: { [host] in host.read($0) }, now: platform.now())
         if !writes {
+            // A write that is not made now leaves no entry for something that is not there: the
+            // entry says "ours", and what is found is what was there before the tool wrote.
+            for op in plan.ops {
+                guard case .write(let target, _) = op, let entry = manifest.entry(for: target), host.read(target) == entry.prior else { continue }
+                plan.forget.append(target)
+            }
             plan.record = []
             plan.ops = plan.ops.filter { if case .write = $0 { return false } else { return true } }
         }
@@ -969,11 +988,14 @@ public final class Service {
         case .toggleStartAtLogin:
             let before = driver.config
             var config = before
-            config.startAtLogin.toggle()
+            // The line shows what the system reports, and the click asks for the opposite of
+            // that: after the item was removed in System Settings the setting can still say "on".
+            config.startAtLogin = host.read(.loginItem) != .bool(true)
             if commit(config) {
                 let outcome = reconcile(unwantedLoginItemGoes: !config.startAtLogin)
                 if outcome.failed.contains(.loginItem) || outcome.conflicts.contains(where: { $0.target == .loginItem }) {
                     _ = commit(before)
+                    _ = reconcile(writes: false)
                 }
             }
             onChange?()

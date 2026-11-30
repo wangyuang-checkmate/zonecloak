@@ -545,6 +545,10 @@ public struct World: Equatable, Sendable {
     /// That zone is there for a moment only: the tool put it there itself for its self-check
     /// (or a run that died left it, and it is about to be taken back). Nothing is to depend on it.
     public var sessionZoneIsTransient: Bool = false
+    /// Apps of which the tool's self-check is running an instance of its own right now, started
+    /// outside the engine and about to be quit again. Such an instance is no cold start by the
+    /// user: it is never repaired.
+    public var underCheck: Set<BundleID> = []
     /// When the GUI login session began, if known.
     public var loginTime: Timestamp?
     /// When this run of the tool started.

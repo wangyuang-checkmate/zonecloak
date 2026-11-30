@@ -61,6 +61,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         doctor.endSessionProbe = { [weak self] in
             MainActor.assumeIsolated { self?.service.endSessionProbe() }
         }
+        doctor.checking = { [weak self] bundle, running in
+            MainActor.assumeIsolated {
+                guard let self = self else { return }
+                if running { self.platform.underCheck.insert(bundle) } else { self.platform.underCheck.remove(bundle) }
+            }
+        }
         // The session's zone variable changes in one place, the host, whoever asked for it: the
         // self-check, or the reconciliation at start that takes back what a run that died left.
         host.onSessionZone = { [weak self] zone in
@@ -190,6 +196,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             doctor.cleanUp()
             return .terminateNow
         case .later:
+            // The system now waits for the reply inside its own call. Should a look at the
+            // inbox be on the stack underneath, it cannot end before that reply.
+            service.systemAwaitsReply = true
+            platform.log("asked to quit by the system while a restart is under way: answered \"later\"")
             return .terminateLater
         }
     }

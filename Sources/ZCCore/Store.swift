@@ -316,7 +316,7 @@ public final class Store {
         try? writeAtomically(data, to: asideURL(for: configURL, now: now))
     }
 
-    private static let fileLimit = 4 * 1024 * 1024
+    static let fileLimit = 4 * 1024 * 1024
 
     public enum Loaded<T> {
         case missing
