@@ -162,6 +162,16 @@ final class MenuWithWindowTests: XCTestCase {
         XCTAssertTrue(commands.contains(.quit))
     }
 
+    func testAZoneThatIsItsOwnOffsetIsWrittenOnceInTheHeader() {
+        // A Mac set to universal time with no zone chosen: "UTC UTC" says nothing twice.
+        var universal = input([])
+        universal.activeZone = "UTC"
+        universal.utcOffsetSeconds = 0
+        universal.zoneChosen = false
+        XCTAssertEqual(MenuModel.build(universal, language: .en).first?.title, "On    UTC · no zone chosen yet (the system's)")
+        XCTAssertEqual(MenuModel.build(input([]), language: .en).first?.title, "On    Asia/Tokyo UTC+9 · manual")
+    }
+
     func testAnAppTheToolQuitAndNeverReopenedIsSaidToBeThatAndOneClickReopensIt() {
         let row = AppRow(bundleID: "com.google.Chrome", status: .needsRelaunch, target: "Asia/Tokyo")
         let plain = MenuModel.build(input([row]), language: .en).first { $0.kind == .appRow }

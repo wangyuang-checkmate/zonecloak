@@ -55,6 +55,8 @@ stop_tool() {
 
 fresh_home() {
   stop_tool
+  # What the app wrote about itself so far is kept: the directory it is in goes.
+  cat "$home"/logs/*.log >>"$ZC_RESULTS/logs/ui-app-$id.txt" 2>/dev/null || true
   rm -rf "$work"
   ( umask 077; mkdir -p "$home" ) || return 1
 }
@@ -568,7 +570,7 @@ step "ui: the app quits when asked ($id)" stop_tool
 step "ui: no crash reports ($id)" no_crash_reports
 # Under a name of its own: the app's log is named after the day, and other steps of the same
 # job publish theirs next to it.
-cat "$home"/logs/*.log >"$ZC_RESULTS/logs/ui-app-$id.txt" 2>/dev/null || true
+cat "$home"/logs/*.log >>"$ZC_RESULTS/logs/ui-app-$id.txt" 2>/dev/null || true
 # For the uninstaller: what showing a window leaves outside the state directory.
 {
   find "$HOME/Library" -maxdepth 4 \( -iname '*zonecloak*' -o -iname '*zcprobe*' \) 2>/dev/null | sed "s|^$HOME|~|" | sort

@@ -160,6 +160,17 @@ final class WindowModelTests: XCTestCase {
                        ["apps.row.\(chrome).reopen", "apps.row.\(chrome).leave", "apps.row.\(chrome).remove"])
     }
 
+    func testAZoneThatIsItsOwnOffsetIsWrittenOnce() throws {
+        // A Mac set to universal time (every hosted runner is): "UTC · UTC" says nothing twice.
+        var sample = try XCTUnwrap(WindowSamples.sample("configured"))
+        sample.input.systemZone = "UTC"
+        var made = WindowModel.build(sample.input, candidates: sample.candidates, zones: WindowSamples.zones, ui: sample.ui, language: .en)
+        XCTAssertTrue(made.render().contains("This Mac's zone: UTC"), made.render().joined(separator: "\n"))
+        sample.input.systemZone = "Asia/Shanghai"
+        made = WindowModel.build(sample.input, candidates: sample.candidates, zones: WindowSamples.zones, ui: sample.ui, language: .en)
+        XCTAssertTrue(made.render().contains("This Mac's zone: Asia/Shanghai · UTC+8"))
+    }
+
     func testTheSwitchSaysWhatItIsAndWhatAClickDoes() {
         XCTAssertEqual(content("off").control("overview.enabled")?.action, .setEnabled(true))
         XCTAssertTrue(text(content("off")).contains("(off) Protection is off"))

@@ -126,8 +126,10 @@ public enum MenuModel {
         var items: [MenuItem] = []
 
         let how: StringKey = input.following ? .followingExit : (input.zoneChosen ? .fixedZone : .zoneNotChosen)
-        let header = "\(t(input.enabled ? .enabled : .disabled))    \(input.activeZone) "
-            + "\(ZoneCatalog.offsetLabel(seconds: input.utcOffsetSeconds)) · \(t(how))"
+        // A zone that is its own offset ("UTC") is written once.
+        let offset = ZoneCatalog.offsetLabel(seconds: input.utcOffsetSeconds)
+        let zone = offset == input.activeZone ? input.activeZone : "\(input.activeZone) \(offset)"
+        let header = "\(t(input.enabled ? .enabled : .disabled))    \(zone) · \(t(how))"
         items.append(MenuItem(kind: .header, title: header, command: .toggleEnabled))
         // One line each: a menu cuts a long title short in the middle, and these must stay readable.
         for kind in input.attention {
