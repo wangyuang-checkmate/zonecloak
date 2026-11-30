@@ -1,0 +1,2 @@
+/Users/runner/work/_temp/zc-ui-fixture-x27/ZCWindowFixture.app: replacing existing signature
+pids=['2782'], report: pid=2782 zone=GMT TZ=None
