@@ -78,6 +78,10 @@ public final class Service {
     private var taken: [CLIRequest] = []
     /// Clicks in the menu that are being carried out (one may keep a message window open).
     private var performDepth = 0
+    /// Numbers the requests that come from the window, so that each has an identifier of its own.
+    private var windowRequests = 0
+    /// The self-check as the window shows it: not run in this session, under way, or its last result.
+    public private(set) var check: CheckState = .never
     /// The waiter of the quit under way; its answer ends the process.
     private var quitWaiter: Int?
     /// Everything is on disk and nothing more will be written: the process may end.
@@ -310,9 +314,28 @@ public final class Service {
     }
 
     /// One more line when apps are waiting for a restart.
-    private func withRestartHint(_ text: String) -> String {
+    private func withRestartHint(_ text: String, for audience: Audience = .commandLine) -> String {
         let pending = Planner.pendingRelaunch(driver.state, config: driver.config, world: driver.world).count
-        return pending > 0 ? text + "\n" + t(.cliNeedRestart, ["count": String(pending)]) : text
+        return pending > 0 ? text + "\n" + t(Service.wording(.cliNeedRestart, for: audience), ["count": String(pending)]) : text
+    }
+
+    /// Who an answer is for. Somebody at a command line can be told which command comes next;
+    /// in the window the same thing is said by naming the page that has the button.
+    public enum Audience: Sendable {
+        case commandLine
+        case window
+    }
+
+    /// The sentence to use for an audience: the few that name a command have a twin that does not.
+    static func wording(_ key: StringKey, for audience: Audience) -> StringKey {
+        guard audience == .window else { return key }
+        switch key {
+        case .cliNeedRestart: return .wPendingRestart
+        case .cliRestoreSwitchedOff: return .wRestoreSwitchedOff
+        case .cliWrongZoneRunning: return .wWrongZoneRunning
+        case .cliNotManaged: return .wNotManaged
+        default: return key
+        }
     }
 
     // MARK: The inbox
@@ -456,9 +479,34 @@ public final class Service {
 
     // MARK: Commands
 
+    /// Carries out what was asked for in the window: the same commands the command line sends,
+    /// checked the same way, and answered in words that fit a window.
+    public func perform(_ command: CLICommand, reply: @escaping (_ exitCode: Int32, _ output: String) -> Void) {
+        performDepth += 1
+        defer {
+            performDepth -= 1
+            noteIfStateDirectoryIsGone()
+            leaveIfStateDirectoryIsGone()
+        }
+        do {
+            try CLIProtocol.check(command)
+        } catch {
+            reply(CLIExit.usage, t(.cliInvalidRequest, ["reason": "\(error)"]))
+            return
+        }
+        windowRequests += 1
+        let request = CLIRequest(id: "window-\(windowRequests)", createdAt: platform.now(), command: command)
+        handle(request, audience: .window) { response in reply(response.exitCode, response.output) }
+    }
+
     // swiftlint:disable:next cyclomatic_complexity function_body_length
-    public func handle(_ request: CLIRequest, reply: @escaping (CLIResponse) -> Void) {
+    public func handle(_ request: CLIRequest, audience: Audience = .commandLine, reply: @escaping (CLIResponse) -> Void) {
         let id = request.id
+        // Every sentence of an answer goes through here, so that none names a command to somebody in the window.
+        func t(_ key: StringKey, _ parameters: [String: String] = [:]) -> String {
+            self.t(Service.wording(key, for: audience), parameters)
+        }
+        func withRestartHint(_ text: String) -> String { self.withRestartHint(text, for: audience) }
         func ok(_ text: String) -> CLIResponse { CLIResponse(id: id, exitCode: CLIExit.ok, output: text) }
         func failed(_ text: String) -> CLIResponse { CLIResponse(id: id, exitCode: CLIExit.error, output: text) }
         func refused(_ text: String) -> CLIResponse { CLIResponse(id: id, exitCode: CLIExit.refused, output: text) }
@@ -546,9 +594,9 @@ public final class Service {
             guard !Planner.isBusy(app, driver.state) else { reply(refused(t(.cliBusy, ["app": name(app)]))); return }
             if Planner.hasWrongZoneInstance(app, driver.state, driver.config, driver.world) {
                 guard restart else { reply(refused(t(.cliWrongZoneRunning, ["app": name(app)]))); return }
-                relaunch(app, urls: urls, id: id, reply: reply)
+                relaunch(app, urls: urls, id: id, audience: audience, reply: reply)
             } else {
-                launch(app, path: path, urls: urls, id: id, reply: reply)
+                launch(app, path: path, urls: urls, id: id, audience: audience, reply: reply)
             }
 
         case .relaunch(let app):
@@ -566,9 +614,9 @@ public final class Service {
                     reply(failed(t(.cliNotInstalled, ["app": name(app)])))
                     return
                 }
-                launch(app, path: path, urls: [], id: id, reply: reply)
+                launch(app, path: path, urls: [], id: id, audience: audience, reply: reply)
             } else {
-                relaunch(app, urls: [], id: id, reply: reply)
+                relaunch(app, urls: [], id: id, audience: audience, reply: reply)
             }
 
         case .relaunchAll:
@@ -581,9 +629,13 @@ public final class Service {
 
         case .cancel(let app):
             switch driver.state.intents[app]?.phase {
-            case .waitingQuit?, .awaitingUser?:
+            case .waitingQuit?:
                 driver.send(.userCancelRelaunch(app))
                 reply(ok(t(.cliCancelled, ["app": name(app)])))
+            case .awaitingUser?:
+                // The app is not running: the tool quit it and was asked whether to reopen it.
+                driver.send(.userCancelRelaunch(app))
+                reply(ok(t(.wKeptClosed, ["app": name(app)])))
             default:
                 reply(ok(t(.cliNothingToCancel, ["app": name(app)])))
             }
@@ -595,17 +647,29 @@ public final class Service {
 
         case .doctor(let session, let browsers):
             // A waiter, so that the caller is answered even if the self-check never comes back or the tool quits.
-            let waiter = wait(request: id, for: nil, seconds: Service.doctorLimit,
-                              onTimeout: { [weak self] in (CLIExit.timeout, self?.t(.cliDoctorUnavailable) ?? "") }, reply: reply)
+            let waiter = wait(request: id, for: nil, seconds: Service.doctorLimit, onTimeout: { [weak self] in
+                let text = self?.t(.cliDoctorUnavailable) ?? ""
+                // A check that never came back is not "running" for ever.
+                if self?.check == .running {
+                    self?.check = .failed(text)
+                    self?.onChange?()
+                }
+                return (CLIExit.timeout, text)
+            }, reply: reply)
+            check = .running
+            onChange?()
             host.runDoctor(DoctorOptions(session: session, browsers: browsers)) { [weak self] report in
                 guard let self = self else { return }
                 var full = report
                 full.owned = self.ownedNames()
+                // The window shows the newest result, whoever asked for the check.
+                self.check = .finished(full)
+                self.onChange?()
                 self.resolve(waiter, (full.passed ? CLIExit.ok : CLIExit.error, full.render(self.language)))
             }
 
         case .restore:
-            let result = restore()
+            let result = restore(for: audience)
             reply(CLIResponse(id: id, exitCode: result.clean ? CLIExit.ok : CLIExit.conflicts, output: result.text))
 
         case .quit(let handover):
@@ -660,9 +724,10 @@ public final class Service {
     }
 
     /// Starts an app (or hands addresses to its instance in the right zone) and answers when it is known how that went.
-    private func launch(_ app: BundleID, path: String, urls: [String], id: String, reply: @escaping (CLIResponse) -> Void) {
+    private func launch(_ app: BundleID, path: String, urls: [String], id: String, audience: Audience = .commandLine,
+                        reply: @escaping (CLIResponse) -> Void) {
         let timing = driver.config.timing
-        let say = phrase(for: app)
+        let say = phrase(for: app, audience: audience)
         wait(request: id, for: app, seconds: timing.launchTimeout + 10, onReport: { kind in
             switch kind {
             case .launched: return (CLIExit.ok, say(.cliStarted, [:]))
@@ -679,9 +744,10 @@ public final class Service {
     }
 
     /// Restarts an app and answers when it is back, or when it is clear that it will not quit in time.
-    private func relaunch(_ app: BundleID, urls: [String], id: String, reply: @escaping (CLIResponse) -> Void) {
+    private func relaunch(_ app: BundleID, urls: [String], id: String, audience: Audience = .commandLine,
+                          reply: @escaping (CLIResponse) -> Void) {
         let timing = driver.config.timing
-        let say = phrase(for: app)
+        let say = phrase(for: app, audience: audience)
         wait(request: id, for: app, seconds: timing.quitTimeout + timing.reopenDelay + timing.launchTimeout + 10, onReport: { kind in
             switch kind {
             case .launched, .delivered:
@@ -706,12 +772,12 @@ public final class Service {
     }
 
     /// Sentences about one app, with its name and wanted zone filled in at the time they are said.
-    private func phrase(for app: BundleID) -> (StringKey, [String: String]) -> String {
+    private func phrase(for app: BundleID, audience: Audience = .commandLine) -> (StringKey, [String: String]) -> String {
         return { [weak self] key, extra in
             guard let self = self else { return "" }
             var parameters = ["app": self.name(app), "zone": self.zoneText(app)]
             for (name, value) in extra { parameters[name] = value }
-            return self.t(key, parameters)
+            return self.t(Service.wording(key, for: audience), parameters)
         }
     }
 
@@ -728,7 +794,45 @@ public final class Service {
         if host.read(.loginItem) != .bool(true) || host.loginItemNeedsApproval { attention.append(.noLoginProtection) }
         return MenuInput(enabled: driver.config.enabled, activeZone: zone, utcOffsetSeconds: offset, following: driver.config.syncEnabled,
                          attention: attention, rows: rows, appNames: driver.appNames, features: features,
-                         startAtLogin: host.read(.loginItem) == .bool(true), zoneChosen: driver.config.zoneChosen)
+                         startAtLogin: host.read(.loginItem) == .bool(true), zoneChosen: driver.config.zoneChosen,
+                         awaiting: awaitingAnswer)
+    }
+
+    /// Apps the tool quit and did not reopen, where it now takes the user's word.
+    private var awaitingAnswer: Set<BundleID> {
+        Set(driver.state.intents.filter { $0.value.phase == .awaitingUser }.map(\.key))
+    }
+
+    /// Everything the main window shows about the tool.
+    /// - Parameter installedInApplications: whether the app runs from an Applications folder (the app knows).
+    /// - Parameter releasesURL: where new versions are published, when the build says.
+    public func windowInput(installedInApplications: Bool = true, releasesURL: String? = nil) -> WindowInput {
+        let config = driver.config
+        let state = driver.state
+        let world = driver.world
+        var auto: [BundleID: AutoState] = [:]
+        for (app, rule) in config.rules where rule.enforce == .auto {
+            // The conditions of `Planner.autoAllowed` that do not go away by themselves.
+            let proof = Planner.proofKey(app, world)
+            if state.autoDemoted.contains(proof) {
+                auto[app] = .demoted
+            } else if world.autoNeedsLocalProof && !state.autoProven.contains(proof) {
+                auto[app] = .needsProof
+            } else {
+                auto[app] = .on
+            }
+        }
+        let login: LoginItemState
+        if host.read(.loginItem) != .bool(true) {
+            login = .off
+        } else {
+            login = host.loginItemNeedsApproval ? .needsApproval : .on
+        }
+        var paths = world.appPaths
+        for app in config.rules.keys where paths[app] == nil { paths[app] = host.installedPath(of: app) }
+        return WindowInput(menu: menuInput(), systemZone: world.systemZone, rules: config.rules, appPaths: paths,
+                           awaiting: awaitingAnswer, autoState: auto, loginItem: login, check: check, notices: notices,
+                           version: version, installedInApplications: installedInApplications, releasesURL: releasesURL, now: world.now)
     }
 
     func statusText() -> String {
@@ -851,7 +955,7 @@ public final class Service {
     }
 
     /// Undoes every change made outside the tool's own files and switches the tool off.
-    public func restore() -> (clean: Bool, text: String) {
+    public func restore(for audience: Audience = .commandLine) -> (clean: Bool, text: String) {
         var config = driver.config
         config.enabled = false
         config.startAtLogin = false
@@ -872,7 +976,7 @@ public final class Service {
         if driver.config.carrier == .system, let home = driver.config.homeZone, !Planner.same(home, driver.world.systemZone) {
             lines.append(t(.cliSystemZoneReminder, ["zone": driver.world.systemZone, "home": home]))
         }
-        if saved { lines.append(t(.cliRestoreSwitchedOff)) }
+        if saved { lines.append(t(Service.wording(.cliRestoreSwitchedOff, for: audience))) }
         // Said once, by the restore that had to work without the journal; one that follows and
         // finds nothing left to undo is a clean one.
         let journalWasLost = manifestWasReset
@@ -1046,7 +1150,8 @@ public final class Service {
             }
             onChange?()
         case .restoreAll:
-            onMessage?(restore().text)
+            // Shown in a dialog by the menu: nobody there is at a command line.
+            onMessage?(restore(for: .window).text)
             onChange?()
         case .quit:
             beginQuit(handover: false, completion: {})

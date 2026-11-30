@@ -181,6 +181,122 @@ public enum StringKey: String, CaseIterable, Sendable {
     case menuWindow
     case menuMinimize
     case menuCloseWindow
+
+    case wNavOverview
+    case wNavApps
+    case wNavZone
+    case wNavCheck
+    case wNavSettings
+    case wSwitchOn
+    case wSwitchOff
+    case wSwitchOnDetail
+    case wSwitchOffDetail
+    case wTargetZone
+    case wThisMac
+    case wZoneNotChosen
+    case wChange
+    case wChoose
+    case wAttention
+    case wAskReopenTitle
+    case wAskReopenText
+    case wReopen
+    case wLeaveClosed
+    case wNeedsRestartTitle
+    case wNeedsRestartText
+    case wStaleText
+    case wPausedTitle
+    case wPausedText
+    case wResume
+    case wWaitingTitle
+    case wWaitingText
+    case wIneffectiveTitle
+    case wIneffectiveText
+    case wOpenCheck
+    case wNoLoginTitle
+    case wNoLoginText
+    case wTurnOnLogin
+    case wLoginApprovalTitle
+    case wLoginApprovalText
+    case wOpenLoginSettings
+    case wSteps
+    case wStepZone
+    case wStepApps
+    case wStepLogin
+    case wStepCheck
+    case wDone
+    case wTodo
+    case wAddApps
+    case wManaged
+    case wManageApps
+    case wNotInApplications
+    case wAppsSub
+    case wNoRules
+    case wModeTitle
+    case wModeFollow
+    case wModeReal
+    case wModeFixed
+    case wModeOther
+    case wEnforceTitle
+    case wEnforceAsk
+    case wEnforceAuto
+    case wAutoNeedsProof
+    case wAutoDemoted
+    case wAwaitingStatus
+    case wRemove
+    case wAdd
+    case wAddSection
+    case wAppSearch
+    case wOtherApp
+    case wNoAppMatch
+    case wMoreApps
+    case wRuleFootnote
+    case wRunning
+    case wZoneSub
+    case wZonePickingFor
+    case wZoneSearch
+    case wZoneCommon
+    case wZoneResults
+    case wNoZoneMatch
+    case wCurrent
+    case wCheckSub
+    case wCheckAbout
+    case wCheckBrowsers
+    case wCheckBrowsersDetail
+    case wCheckSession
+    case wCheckSessionDetail
+    case wCheckRun
+    case wCheckRunning
+    case wCheckResult
+    case wCheckPassed
+    case wCheckFailed
+    case wCheckAboveTested
+    case wCheckUnavailable
+    case wCopyReport
+    case wReportCopied
+    case wReport
+    case wSettingsStart
+    case wLoginToggle
+    case wLoginOnDetail
+    case wLoginOffDetail
+    case wRestoreSection
+    case wRestoreText
+    case wRestoreButton
+    case wAbout
+    case wVersion
+    case wUpdateText
+    case wOpenReleases
+    case wQuitButton
+    case wConfirmRestoreTitle
+    case wConfirmRestoreText
+    case wConfirmRestoreButton
+    case wConfirmQuitTitle
+    case wConfirmQuitText
+    case wPendingRestart
+    case wRestoreSwitchedOff
+    case wWrongZoneRunning
+    case wNotManaged
+    case wKeptClosed
+    case stateAwaitingAnswer
 }
 
 public enum Strings {
@@ -422,6 +538,128 @@ public enum Strings {
         case .menuWindow: return ("窗口", "Window")
         case .menuMinimize: return ("最小化", "Minimize")
         case .menuCloseWindow: return ("关闭窗口", "Close Window")
+        default: return pages(key)
+        }
+    }
+
+    // swiftlint:disable:next cyclomatic_complexity function_body_length
+    private static func pages(_ key: StringKey) -> (zh: String, en: String) {
+        switch key {
+        case .wNavOverview: return ("概览", "Overview")
+        case .wNavApps: return ("应用", "Apps")
+        case .wNavZone: return ("时区", "Time Zone")
+        case .wNavCheck: return ("自检", "Self-check")
+        case .wNavSettings: return ("设置", "Settings")
+        case .wSwitchOn: return ("保护已开启", "Protection is on")
+        case .wSwitchOff: return ("保护已关闭", "Protection is off")
+        case .wSwitchOnDetail: return ("受管应用启动时带着目标时区。", "Managed apps are started with the target zone.")
+        case .wSwitchOffDetail: return ("关闭期间不启动也不重启任何应用；已在运行的应用保持原样。", "While it is off nothing is started or restarted; apps that are running stay as they are.")
+        case .wTargetZone: return ("目标时区", "Target zone")
+        case .wThisMac: return ("本机时区", "This Mac's zone")
+        case .wZoneNotChosen: return ("尚未选择（暂用本机时区）", "Not chosen yet (this Mac's zone is used)")
+        case .wChange: return ("更改…", "Change…")
+        case .wChoose: return ("选择…", "Choose…")
+        case .wAttention: return ("需要处理", "Needs attention")
+        case .wAskReopenTitle: return ("ZoneCloak 退出了 {app}，还没有重开", "ZoneCloak quit {app} and has not reopened it")
+        case .wAskReopenText: return ("上次退出它之后 ZoneCloak 被中断了。要现在带着它的时区重开吗？", "ZoneCloak was interrupted after it quit the app. Reopen it now with its zone?")
+        case .wReopen: return ("重开", "Reopen")
+        case .wLeaveClosed: return ("不用了", "Leave It Closed")
+        case .wNeedsRestartTitle: return ("{app} 待重启", "{app} needs a restart")
+        case .wNeedsRestartText: return ("它正在运行，但带着的不是它该用的时区。重启一次即可。", "It is running, but not with the zone it should have. One restart puts that right.")
+        case .wStaleText: return ("它不再受管，却还带着之前的时区在运行。重启一次即可恢复。", "It is no longer managed, yet still runs with the earlier zone. One restart puts that right.")
+        case .wPausedTitle: return ("{app} 的自动重启已暂停", "Automatic restarts of {app} are paused")
+        case .wPausedText: return ("它在短时间内被自动重启了好几次，ZoneCloak 不再自动处理它。", "It was restarted automatically several times in a short while, and ZoneCloak has stopped doing so.")
+        case .wResume: return ("恢复自动重启", "Resume")
+        case .wWaitingTitle: return ("正在等 {app} 退出", "Waiting for {app} to quit")
+        case .wWaitingText: return ("已经请它退出，它还没有退出。你手动退出后，ZoneCloak 会带着它的时区重开它。", "It was asked to quit and has not. Quit it yourself, and ZoneCloak reopens it with its zone.")
+        case .wIneffectiveTitle: return ("时区没有在 {app} 里生效", "The zone has no effect in {app}")
+        case .wIneffectiveText: return ("它是带着目标时区启动的，但检查显示它用的仍是别的时区。运行自检可以看出这台 Mac 上哪一步不成立。", "It was started with the target zone, yet a check shows it using another one. The self-check tells which step fails on this Mac.")
+        case .wOpenCheck: return ("打开自检", "Open Self-check")
+        case .wNoLoginTitle: return ("开机后不会自动保护", "No protection after this Mac restarts")
+        case .wNoLoginText: return ("ZoneCloak 没有设为登录时启动。重启电脑后，在你打开它之前启动的应用用的都是真实时区。", "ZoneCloak is not set to start at login. After a restart, apps opened before you open ZoneCloak run in the real zone.")
+        case .wTurnOnLogin: return ("开启登录时启动", "Start at Login")
+        case .wLoginApprovalTitle: return ("登录项还需要批准", "The login item still needs approval")
+        case .wLoginApprovalText: return ("ZoneCloak 已登记为登录项，但要在“系统设置 > 通用 > 登录项”里允许之后才会生效。", "ZoneCloak is registered as a login item, but that takes effect only once it is allowed in System Settings > General > Login Items.")
+        case .wOpenLoginSettings: return ("打开系统设置", "Open System Settings")
+        case .wSteps: return ("开始使用", "Getting started")
+        case .wStepZone: return ("选择目标时区", "Choose the target zone")
+        case .wStepApps: return ("添加要管理的应用", "Add the apps to manage")
+        case .wStepLogin: return ("设为登录时启动", "Have ZoneCloak start at login")
+        case .wStepCheck: return ("运行一次自检", "Run the self-check once")
+        case .wDone: return ("已完成", "Done")
+        case .wTodo: return ("待办", "To do")
+        case .wAddApps: return ("添加应用…", "Add Apps…")
+        case .wManaged: return ("受管的应用", "Managed apps")
+        case .wManageApps: return ("管理应用…", "Manage Apps…")
+        case .wNotInApplications: return ("ZoneCloak 没有在“应用程序”文件夹里运行，登录时启动和自检可能不可靠。请用发布页上的安装命令安装一次。", "ZoneCloak is not running from the Applications folder; starting at login and the self-check may be unreliable. Install it once with the command on the releases page.")
+        case .wAppsSub: return ("选择哪些应用带着目标时区启动。", "Choose which apps are started with the target zone.")
+        case .wNoRules: return ("还没有受管的应用。在下面添加浏览器或其他应用。", "No managed apps yet. Add a browser or another app below.")
+        case .wModeTitle: return ("时区", "Zone")
+        case .wModeFollow: return ("跟随目标时区（{zone}）", "Follow the target zone ({zone})")
+        case .wModeReal: return ("保持真实时区（{zone}）", "Keep the real zone ({zone})")
+        case .wModeFixed: return ("固定：{zone}", "Always {zone}")
+        case .wModeOther: return ("固定为其他时区…", "Always another zone…")
+        case .wEnforceTitle: return ("在 ZoneCloak 之外启动时", "When started outside ZoneCloak")
+        case .wEnforceAsk: return ("只提示", "Only say so")
+        case .wEnforceAuto: return ("自动重启一次", "Restart it once")
+        case .wAutoNeedsProof: return ("这台 Mac 的系统比测试过的新，自动重启暂时按“只提示”执行。等你手动重启它一次、过程正常之后才会生效。", "This Mac's system is newer than what was tested, so for now this works like “only say so”. It becomes automatic once you have restarted the app by hand without trouble.")
+        case .wAutoDemoted: return ("上次请它退出没有成功，自动重启已降为“只提示”。手动重启成功一次后恢复。", "Asking it to quit did not work last time, so this now works like “only say so”. One successful restart by hand turns it back on.")
+        case .wAwaitingStatus: return ("已被 ZoneCloak 退出，尚未重开", "quit by ZoneCloak, not reopened yet")
+        case .wRemove: return ("移除", "Remove")
+        case .wAdd: return ("添加", "Add")
+        case .wAddSection: return ("添加应用", "Add an app")
+        case .wAppSearch: return ("搜索已安装的应用", "Search installed apps")
+        case .wOtherApp: return ("其他…", "Other…")
+        case .wNoAppMatch: return ("没有匹配的应用。点“其他…”可以从磁盘上选。", "No app matches. “Other…” lets you pick one from disk.")
+        case .wMoreApps: return ("还有 {count} 个，输入名字查找。", "{count} more; type a name to find them.")
+        case .wRuleFootnote: return ("规则对之后的启动生效；已在运行的应用需要重启一次。", "A rule applies to later starts; an app that is already running needs one restart.")
+        case .wRunning: return ("正在运行", "running")
+        case .wZoneSub: return ("设为“跟随目标时区”的应用，启动时用的就是这个时区。", "Apps set to follow the target zone are started with this zone.")
+        case .wZonePickingFor: return ("正在为 {app} 选择固定时区。选中后只影响这个应用。", "Choosing the zone {app} always uses. It affects this app only.")
+        case .wZoneSearch: return ("按城市或时区名搜索，如 东京、Tokyo、Asia/Tokyo", "Search by city or zone name, such as Tokyo or Asia/Tokyo")
+        case .wZoneCommon: return ("常用", "Common")
+        case .wZoneResults: return ("搜索结果", "Results")
+        case .wNoZoneMatch: return ("没有找到“{query}”。试试城市的英文名，或 Asia/Tokyo 这样的时区名。", "Nothing found for “{query}”. Try the English name of a city, or a zone name such as Asia/Tokyo.")
+        case .wCurrent: return ("当前", "Current")
+        case .wCheckSub: return ("检查时区在这台 Mac 上是否真的生效。", "Checks whether the zone really takes effect on this Mac.")
+        case .wCheckAbout: return ("自检会把 ZoneCloak 自带的小程序实际启动几次，看它读到的时区对不对。它不会退出或重启你的应用。", "The self-check starts ZoneCloak's own small helper a few times and looks at the zone it reads. It never quits or restarts your apps.")
+        case .wCheckBrowsers: return ("同时检查已安装的浏览器", "Also check the installed browsers")
+        case .wCheckBrowsersDetail: return ("Chrome、Edge、Firefox 各用一个临时配置打开几秒；Safari 只在它没有运行时检查。", "Chrome, Edge and Firefox are each opened for a few seconds with a throw-away profile; Safari only when it is not running.")
+        case .wCheckSession: return ("同时检查会话变量", "Also check session-wide variables")
+        case .wCheckSessionDetail: return ("会把一个测试时区写进登录会话几秒钟，随后撤销。", "Puts a test zone into the login session for a few seconds, then takes it back.")
+        case .wCheckRun: return ("运行自检", "Run the Self-check")
+        case .wCheckRunning: return ("正在检查，可能需要一两分钟…", "Checking; this can take a minute or two…")
+        case .wCheckResult: return ("结果", "Result")
+        case .wCheckPassed: return ("核心机制在这台 Mac 上有效。", "The core mechanism works on this Mac.")
+        case .wCheckFailed: return ("有检查没有通过，见下。", "Some checks did not pass; see below.")
+        case .wCheckAboveTested: return ("这台 Mac 的系统高于测试过的最高版本（{tested}）。把报告发给开发者，有助于确认兼容性。", "This Mac's system is newer than the newest one tested ({tested}). Sending the report to the developer helps to confirm that it works.")
+        case .wCheckUnavailable: return ("自检没有完成：{reason}", "The self-check did not finish: {reason}")
+        case .wCopyReport: return ("拷贝报告", "Copy the Report")
+        case .wReportCopied: return ("报告已拷贝，可以直接粘贴。", "The report is on the clipboard, ready to paste.")
+        case .wReport: return ("报告全文", "The report")
+        case .wSettingsStart: return ("启动", "Starting")
+        case .wLoginToggle: return ("登录时启动 ZoneCloak", "Start ZoneCloak at login")
+        case .wLoginOnDetail: return ("登录后在菜单栏里运行，不弹出窗口。", "Runs in the menu bar after login, without showing its window.")
+        case .wLoginOffDetail: return ("关闭时，重启电脑后要手动打开 ZoneCloak 才有保护。", "When off, there is no protection after a restart until you open ZoneCloak.")
+        case .wRestoreSection: return ("还原", "Restoring")
+        case .wRestoreText: return ("撤销 ZoneCloak 在它自己的文件之外做过的每一处改动，并关闭保护。应用的规则保留。", "Undoes every change ZoneCloak made outside its own files and switches protection off. The rules for apps are kept.")
+        case .wRestoreButton: return ("全部还原…", "Restore Everything…")
+        case .wAbout: return ("关于", "About")
+        case .wVersion: return ("版本", "Version")
+        case .wUpdateText: return ("更新或卸载：到发布页找到对应的命令，在“终端”里运行一次。", "To update or uninstall: find the command on the releases page and run it once in Terminal.")
+        case .wOpenReleases: return ("打开发布页", "Open the Releases Page")
+        case .wQuitButton: return ("退出 ZoneCloak…", "Quit ZoneCloak…")
+        case .wConfirmRestoreTitle: return ("全部还原？", "Restore everything?")
+        case .wConfirmRestoreText: return ("登录项和 ZoneCloak 在系统里设置过的其他内容会被撤销，保护关闭。仍带着目标时区运行的应用保持原样，直到你重启它们。", "The login item and whatever else ZoneCloak set on the system are taken back, and protection is switched off. Apps still running with the target zone stay as they are until you restart them.")
+        case .wConfirmRestoreButton: return ("全部还原", "Restore Everything")
+        case .wConfirmQuitTitle: return ("退出 ZoneCloak？", "Quit ZoneCloak?")
+        case .wConfirmQuitText: return ("退出后不再有保护：之后启动的应用使用真实时区，已在运行的应用保持不变。", "After it quits there is no protection: apps started from then on use the real zone; apps that are running stay as they are.")
+        case .wPendingRestart: return ("{count} 个应用待重启，见“概览”。", "{count} app(s) need a restart; see Overview.")
+        case .wRestoreSwitchedOff: return ("保护已关闭；需要时在“概览”里重新打开。", "Protection is now off; switch it on again in Overview when you want it.")
+        case .wWrongZoneRunning: return ("{app} 正带着别的时区运行，没有交给它任何东西。先重启它。", "{app} is running in a different zone; nothing was handed to it. Restart it first.")
+        case .wNotManaged: return ("{app} 没有规则。先在“应用”里添加它。", "{app} has no rule. Add it under Apps first.")
+        case .wKeptClosed: return ("{app} 保持关闭，ZoneCloak 不会重开它。", "{app} stays closed; ZoneCloak will not reopen it.")
+        case .stateAwaitingAnswer: return ("已被退出，等你决定是否重开", "was quit; waiting for you to say whether to reopen it")
         default: return (key.rawValue, key.rawValue)
         }
     }

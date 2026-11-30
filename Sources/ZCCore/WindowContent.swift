@@ -123,10 +123,13 @@ public struct AppItem: Equatable, Sendable, Identifiable {
     public var detail: String?
     public var mode: ChoiceItem?
     public var enforce: ChoiceItem?
+    /// Why what `enforce` says is not in force yet, when it is not.
+    public var enforceNote: String?
     public var actions: [ActionItem]
 
     public init(id: String, bundleID: BundleID, name: String, path: String? = nil, status: String, tone: Tone = .neutral,
-                detail: String? = nil, mode: ChoiceItem? = nil, enforce: ChoiceItem? = nil, actions: [ActionItem] = []) {
+                detail: String? = nil, mode: ChoiceItem? = nil, enforce: ChoiceItem? = nil, enforceNote: String? = nil,
+                actions: [ActionItem] = []) {
         self.id = id
         self.bundleID = bundleID
         self.name = name
@@ -136,6 +139,7 @@ public struct AppItem: Equatable, Sendable, Identifiable {
         self.detail = detail
         self.mode = mode
         self.enforce = enforce
+        self.enforceNote = enforceNote
         self.actions = actions
     }
 }
@@ -438,10 +442,11 @@ public struct WindowContent: Equatable, Sendable {
                 case .choice(let item):
                     lines.append(choice(item))
                 case .app(let item):
-                    lines.append("\(item.name): \(item.status)")
+                    lines.append(item.status.isEmpty ? item.name : "\(item.name): \(item.status)")
                     if let detail = item.detail { lines.append("  " + detail) }
                     let choices = [item.mode, item.enforce].compactMap { $0 }.map(choice)
                     if !choices.isEmpty { lines.append("  " + choices.joined(separator: "  ")) }
+                    if let note = item.enforceNote { lines.append("  ! " + note) }
                     if !item.actions.isEmpty { lines.append("  " + buttons(item.actions)) }
                 case .zone(let item):
                     lines.append("\(item.selected ? "(•)" : "( )") \(item.title)  \(item.detail)")
