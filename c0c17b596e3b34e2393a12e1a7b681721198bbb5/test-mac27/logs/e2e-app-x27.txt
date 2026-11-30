@@ -1,0 +1,80 @@
+=== tool launch (exit 0)
+2026-11-30T07:51:32Z started for a command, version 0.1.0-dev, process 32806, waited 0.0 s for the state directory
+=== zone change (exit 0)
+2026-11-30T07:51:44Z started for a command, version 0.1.0-dev, process 33293, waited 0.0 s for the state directory
+2026-11-30T07:51:53Z asking test.zcfixture.Target to quit
+=== cold start, auto (exit 0)
+2026-11-30T07:51:56Z started for a command, version 0.1.0-dev, process 33850, waited 0.0 s for the state directory
+2026-11-30T07:51:56Z test.zcfixture.Target is still starting; it is asked to quit once it is up
+2026-11-30T07:51:58Z asking test.zcfixture.Target to quit (it has finished starting)
+=== cold start, ask (exit 0)
+2026-11-30T07:52:14Z started for a command, version 0.1.0-dev, process 34416, waited 0.0 s for the state directory
+2026-11-30T07:52:26Z asking test.zcfixture.Target to quit
+=== second instance (exit 0)
+2026-11-30T07:52:30Z started for a command, version 0.1.0-dev, process 35271, waited 0.0 s for the state directory
+2026-11-30T07:52:34Z asking test.zcfixture.Target to quit
+=== target refuses to quit (exit 0)
+2026-11-30T07:52:38Z started for a command, version 0.1.0-dev, process 35359, waited 0.0 s for the state directory
+2026-11-30T07:52:38Z test.zcfixture.Target is still starting; it is asked to quit once it is up
+2026-11-30T07:52:40Z asking test.zcfixture.Target to quit (it has finished starting)
+2026-11-30T07:52:41Z asking test.zcfixture.Target to quit
+2026-11-30T07:52:50Z asking test.zcfixture.Target to quit
+2026-11-30T07:52:52Z asking test.zcfixture.Target to quit
+2026-11-30T07:52:53Z asking test.zcfixture.Target to quit
+=== target comes back by itself (exit 0)
+2026-11-30T07:53:00Z started for a command, version 0.1.0-dev, process 36236, waited 0.0 s for the state directory
+2026-11-30T07:53:00Z test.zcfixture.Target is still starting; it is asked to quit once it is up
+2026-11-30T07:53:02Z asking test.zcfixture.Target to quit (it has finished starting)
+2026-11-30T07:53:04Z asking test.zcfixture.Target to quit
+=== tool dies mid-restart (exit 0)
+2026-11-30T07:53:30Z started for a command, version 0.1.0-dev, process 37434, waited 0.0 s for the state directory
+2026-11-30T07:53:31Z test.zcfixture.Target is still starting; it is asked to quit once it is up
+2026-11-30T07:53:33Z asking test.zcfixture.Target to quit (it has finished starting)
+2026-11-30T07:53:37Z started for a command, version 0.1.0-dev, process 37669, waited 0.0 s for the state directory
+=== unreadable environments (exit 0)
+2026-11-30T07:53:38Z started for a command, version 0.1.0-dev, process 37722, waited 0.0 s for the state directory
+2026-11-30T07:53:52Z test.zcfixture.Target is still starting; it is asked to quit once it is up
+2026-11-30T07:53:54Z asking test.zcfixture.Target to quit (it has finished starting)
+=== restore (exit 0)
+2026-11-30T07:54:13Z started for a command, version 0.1.0-dev, process 38984, waited 0.0 s for the state directory
+=== quit through the system, idle (exit 0)
+2026-11-30T07:54:21Z started for a command, version 0.1.0-dev, process 39502, waited 0.0 s for the state directory
+2026-11-30T07:54:22Z started for a command, version 0.1.0-dev, process 39523, waited 0.0 s for the state directory
+=== quit through the system, busy (exit 0)
+2026-11-30T07:54:23Z started for a command, version 0.1.0-dev, process 39572, waited 0.0 s for the state directory
+2026-11-30T07:54:23Z test.zcfixture.Target is still starting; it is asked to quit once it is up
+2026-11-30T07:54:25Z asking test.zcfixture.Target to quit (it has finished starting)
+2026-11-30T07:54:25Z asked to quit by the system while a restart is under way: answered "later"
+=== session variable left by a tool that died (exit 0)
+2026-11-30T07:54:40Z started for a command, version 0.1.0-dev, process 40052, waited 0.0 s for the state directory
+2026-11-30T07:54:46Z started for a command, version 0.1.0-dev, process 40530, waited 0.0 s for the state directory
+=== session variable taken back without the app (exit 0)
+2026-11-30T07:54:47Z started for a command, version 0.1.0-dev, process 40594, waited 0.0 s for the state directory
+=== state directory removed under the app (exit 0)
+2026-11-30T07:54:59Z started for a command, version 0.1.0-dev, process 41170, waited 0.0 s for the state directory
+=== browser chrome
+2026-11-30T07:55:02Z started for a command, version 0.1.0-dev, process 41270, waited 0.0 s for the state directory
+2026-11-30T07:55:14Z asking com.google.Chrome to quit
+2026-11-30T07:55:26Z com.google.Chrome is still starting; it is asked to quit once it is up
+2026-11-30T07:55:27Z asking com.google.Chrome to quit (it has finished starting)
+2026-11-30T07:55:52Z asking com.google.Chrome to quit
+=== browser edge
+2026-11-30T07:56:04Z started for a command, version 0.1.0-dev, process 43517, waited 0.0 s for the state directory
+2026-11-30T07:56:12Z asking com.microsoft.edgemac to quit
+2026-11-30T07:56:22Z com.microsoft.edgemac is still starting; it is asked to quit once it is up
+2026-11-30T07:56:24Z asking com.microsoft.edgemac to quit (it has finished starting)
+2026-11-30T07:56:48Z asking com.microsoft.edgemac to quit
+=== browser firefox
+2026-11-30T07:57:01Z started for a command, version 0.1.0-dev, process 45680, waited 0.0 s for the state directory
+2026-11-30T07:57:11Z asking org.mozilla.firefox to quit
+2026-11-30T07:57:42Z org.mozilla.firefox is still starting; it is asked to quit once it is up
+2026-11-30T07:57:44Z asking org.mozilla.firefox to quit (it has finished starting)
+2026-11-30T07:58:37Z asking org.mozilla.firefox to quit
+2026-11-30T07:58:40Z asking org.mozilla.firefox to quit
+=== browser safari
+2026-11-30T07:59:02Z started for a command, version 0.1.0-dev, process 49555, waited 0.0 s for the state directory
+2026-11-30T07:59:11Z asking com.apple.Safari to quit
+2026-11-30T07:59:45Z com.apple.Safari is still starting; it is asked to quit once it is up
+2026-11-30T07:59:47Z asking com.apple.Safari to quit (it has finished starting)
+2026-11-30T07:59:48Z asking com.apple.Safari to quit
+2026-11-30T07:59:55Z asking com.apple.Safari to quit

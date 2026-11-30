@@ -1,0 +1,64 @@
+{
+  "autoDemoted" : [
+    "com.apple.Safari|26A434"
+  ],
+  "autoProven" : [
+
+  ],
+  "cleanShutdown" : false,
+  "epochs" : [
+
+  ],
+  "guardState" : {
+    "autoStarts" : {
+      "com.apple.Safari" : [
+        1796025585.430196
+      ]
+    },
+    "paused" : [
+
+    ],
+    "warmPaused" : [
+
+    ],
+    "warmQuickQuits" : {
+
+    },
+    "warmStarts" : {
+
+    }
+  },
+  "intents" : {
+    "com.apple.Safari" : {
+      "args" : [
+
+      ],
+      "bundlePath" : "\/System\/Volumes\/Preboot\/Cryptexes\/App\/System\/Applications\/Safari.app",
+      "createdAt" : 1796025585.430196,
+      "phase" : {
+        "waitingQuit" : {
+
+        }
+      },
+      "source" : "auto",
+      "urls" : [
+
+      ],
+      "victims" : [
+        {
+          "pid" : 50535,
+          "start" : 1796025585.169902
+        }
+      ],
+      "wentWaiting" : true
+    }
+  },
+  "lastSystemZone" : "UTC",
+  "ledger" : [
+
+  ],
+  "schemaVersion" : 1,
+  "verify" : [
+
+  ]
+}

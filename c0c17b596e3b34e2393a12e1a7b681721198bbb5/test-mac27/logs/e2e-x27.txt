@@ -1,0 +1,66 @@
+[07:51:30] step: e2e: fixture (x27)
+[07:51:31] step: e2e: tool launch (x27)
+[07:51:43] step: e2e: the app was started 1 time(s) in tool launch (x27)
+[07:51:43] step: e2e: zone change (x27)
+[07:51:55] step: e2e: the app was started 1 time(s) in zone change (x27)
+[07:51:55] step: e2e: cold start, auto (x27)
+[07:52:13] step: e2e: the app was started 1 time(s) in cold start, auto (x27)
+[07:52:13] step: e2e: cold start, ask (x27)
+[07:52:29] step: e2e: the app was started 1 time(s) in cold start, ask (x27)
+[07:52:29] step: e2e: second instance (x27)
+[07:52:37] step: e2e: the app was started 1 time(s) in second instance (x27)
+[07:52:37] step: e2e: target refuses to quit (x27)
+[07:52:59] step: e2e: the app was started 1 time(s) in target refuses to quit (x27)
+[07:52:59] step: e2e: target comes back by itself (x27)
+[07:53:29] step: e2e: the app was started 1 time(s) in target comes back by itself (x27)
+[07:53:30] step: e2e: tool dies mid-restart (x27)
+[07:53:37] step: e2e: the app was started 2 time(s) in tool dies mid-restart (x27)
+[07:53:37] step: e2e: unreadable environments (x27)
+[07:54:12] step: e2e: the app was started 1 time(s) in unreadable environments (x27)
+[07:54:12] step: e2e: restore (x27)
+[07:54:20] step: e2e: the app was started 1 time(s) in restore (x27)
+[07:54:20] step: e2e: quit through the system, idle (x27)
+[07:54:22] step: e2e: the app was started 2 time(s) in quit through the system, idle (x27)
+[07:54:22] step: e2e: quit through the system, busy (x27)
+[07:54:39] step: e2e: the app was started 1 time(s) in quit through the system, busy (x27)
+[07:54:40] step: e2e: session variable left by a tool that died (x27)
+[07:54:47] step: e2e: the app was started 2 time(s) in session variable left by a tool that died (x27)
+[07:54:47] step: e2e: session variable taken back without the app (x27)
+[07:54:53] step: e2e: the app was started 1 time(s) in session variable taken back without the app (x27)
+[07:54:53] step: e2e: state directory removed under the app (x27)
+[07:54:59] step: e2e: the app was started 1 time(s) in state directory removed under the app (x27)
+[07:55:00] step: e2e: browser chrome (x27)
+[07:56:00] verdict: S6-chrome = PASS (tool launch, restart after a zone change, repair of a cold start and a second instance behave as designed)
+[07:56:00] step: e2e: the app was started 1 time(s) in browser chrome (x27)
+[07:56:01] step: e2e: browser edge (x27)
+[07:56:56] verdict: S6-edge = PASS (tool launch, restart after a zone change, repair of a cold start and a second instance behave as designed)
+[07:56:56] step: e2e: the app was started 1 time(s) in browser edge (x27)
+[07:56:59] step: e2e: browser firefox (x27)
+[07:58:57] verdict: S6-firefox = PASS (tool launch, restart after a zone change, repair of a cold start and a second instance behave as designed)
+[07:58:57] step: e2e: the app was started 1 time(s) in browser firefox (x27)
+[07:58:59] step: e2e: browser safari (x27)
+[08:00:46] step FAILED (1): e2e: browser safari (x27)
+zone set to Asia/Tokyo
+rule: Safari → follow (ask)
+started Safari (Asia/Tokyo)
+s6-x27-safari-open: Asia/Tokyo
+state: active
+zone set to America/New_York
+1 app(s) need a restart: zonecloak relaunch --all
+state: needsRelaunch
+restarted Safari (America/New_York)
+Its windows do not come back by themselves (with default settings); its History menu can restore the last session.
+state: active
+s6-x27-safari-open: no result with America/New_York within 20 s; results so far: [('Asia/Tokyo', 'Asia/Tokyo')]
+fact: safari pageBackAfterRestart = no
+handed to Safari (America/New_York)
+s6-x27-safari-after: America/New_York
+state: notRunning
+rule: Safari → follow (auto)
+state is waitingQuit, expected active
+main=UTC worker=UTC native-offset=0
+[08:00:46] verdict: S6-safari = FAIL (see logs/e2e-browser-safari-x27.txt)
+[08:00:50] step: e2e: the app was started 1 time(s) in browser safari (x27)
+[08:00:51] step: e2e: privacy log around the quits (x27)
+[08:01:00] step: e2e: the app quits at the end (x27)
+[08:01:00] step: e2e: no crash reports of the app, the probe or the fixture (x27)
