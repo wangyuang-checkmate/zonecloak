@@ -257,6 +257,11 @@ t_update() {
   [ ! -e "$HOME/Applications/ZoneCloak.app" ] || { echo "a second copy was installed"; return 1; }
   find /Applications -maxdepth 1 -name 'ZoneCloak.app*' 2>/dev/null | tee "$data/s11-after-update-$id.txt"
   [ "$(wc -l <"$data/s11-after-update-$id.txt" | tr -d ' ')" = 1 ] || { echo "the old bundle was left next to the new one"; return 1; }
+  # For the record, not judged: what the system says about the login item of a bundle that was
+  # replaced in place (ad-hoc signed, so a new code hash). A start of the tool registers nothing
+  # by itself, so this is what the update left. If it is not "enabled", an update has to say so.
+  "$zc" doctor 2>&1 | grep -i "login item" | tee "$data/s11-login-item-after-update-$id.txt"
+  login_items after-update
 }
 
 # Straight after the update, while the new version is only seconds old, and piped in the way

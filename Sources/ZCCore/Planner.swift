@@ -575,9 +575,13 @@ public enum Planner {
         case .terminateNotSent(let key):
             // The promise could not be put on disk, so the app was not asked to quit. Nothing was
             // quit and nothing is owed: the restart ends here, and whoever asked for it hears why.
+            // That is true of the first request only. When a repeat is held back, the app has
+            // been asked already (with the promise on disk, or that request would not have gone
+            // out): it may quit any moment, and the promise to reopen it stands.
             for b in state.intents.keys.sorted() {
                 guard let intent = state.intents[b], intent.victims.contains(key) else { continue }
                 guard case .terminating = intent.phase else { continue }
+                if (state.quitAsks[b] ?? 1) > 1 { continue }
                 state.intents[b] = nil
                 actions.append(.report(AppReport(b, .abandoned(.notSaved))))
             }

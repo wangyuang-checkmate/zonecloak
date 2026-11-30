@@ -260,6 +260,26 @@ final class ServiceHardeningTests: XCTestCase {
         XCTAssertEqual(host.external[.loginItem], .bool(true))
 
         try FileManager.default.removeItem(at: root)
+        service.pollInbox()
+        XCTAssertTrue(service.stateDirectoryGone)
+        XCTAssertEqual(host.terminated, 1, "it leaves")
+        XCTAssertNil(host.external[.loginItem], "what it changed outside is taken back while it still knows what that was")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: root.path), "and it does not make the directory again")
+
+        service.pollInbox()
+        XCTAssertEqual(host.terminated, 1, "once")
+    }
+
+    /// The directory has been made anew by the time the old instance notices: a successor is
+    /// coming, and the login item is the app's, not the instance's.
+    func testAnInstanceThatLeavesWithASuccessorTakesNothingFromIt() throws {
+        holdTheLock()
+        boot()
+        manage(chrome)
+        XCTAssertEqual(ask(.setStartAtLogin(true)).exitCode, 0)
+        XCTAssertEqual(service.beginSessionProbe("Europe/Berlin"), .started)
+
+        try FileManager.default.removeItem(at: root)
         // A command line makes the directory anew and leaves a request for whoever comes next.
         let client = Store(home: root)
         try client.prepare()
@@ -267,17 +287,15 @@ final class ServiceHardeningTests: XCTestCase {
         try client.submit(request)
 
         service.pollInbox()
-        XCTAssertTrue(service.stateDirectoryGone)
         XCTAssertEqual(host.terminated, 1, "it leaves")
         XCTAssertTrue(client.hasRequest(id: request.id), "and does not take what is meant for the next instance")
-        XCTAssertNil(host.external[.loginItem], "what it changed outside is taken back while it still knows what that was")
         XCTAssertNil(client.takeResponse(id: request.id), "it answers nothing into the new directory")
         XCTAssertFalse(FileManager.default.fileExists(atPath: client.configURL.path), "and writes nothing into it")
         XCTAssertFalse(FileManager.default.fileExists(atPath: client.stateURL.path))
         XCTAssertFalse(FileManager.default.fileExists(atPath: client.manifestURL.path))
-
-        service.pollInbox()
-        XCTAssertEqual(host.terminated, 1, "once")
+        XCTAssertEqual(host.external[.loginItem], .bool(true), "the login item is left to the instance that comes next")
+        XCTAssertNil(host.external[tz], "its own variables in the session it does take back")
+        XCTAssertNil(host.external[xpc])
     }
 
     func testAnInstanceThatLeavesFinishesTheRestartThatIsUnderWay() throws {
@@ -353,19 +371,40 @@ final class ServiceHardeningTests: XCTestCase {
         XCTAssertEqual(platform.launches.last?.environment["TZ"], "Europe/Berlin")
     }
 
-    func testAQuitThatWasNotSentEndsTheRestartWithoutBlame() {
+    /// Planner-level: the FIRST request for a restart is held back, so the app was never asked.
+    func testAFirstQuitThatWasNotSentEndsTheRestartWithoutBlame() {
         let sim = Sim()
         sim.rule(Sim.word, .follow, enforce: .ask)
         sim.start()
         let old = sim.coldStart(Sim.word, startedAgo: 100)
-        sim.quitDelay = 60
-        sim.send(.userRelaunch(bundleID: Sim.word, urls: []))
-        sim.clearActions()
-        sim.send(.terminateNotSent(old))
-        XCTAssertNil(sim.state.intents[Sim.word])
-        XCTAssertEqual(sim.reports.filter { $0.bundleID == Sim.word }.map(\.kind), [.abandoned(.notSaved)])
+        // The platform's part is played by hand: the quit request is planned and then not sent.
+        var actions = Planner.step(&sim.state, config: sim.config, world: sim.world, event: .userRelaunch(bundleID: Sim.word, urls: []))
+        XCTAssertTrue(actions.contains(.terminate(old)), "precondition: the first request is planned")
+        actions = Planner.step(&sim.state, config: sim.config, world: sim.world, event: .terminateNotSent(old))
+        XCTAssertNil(sim.state.intents[Sim.word], "nothing was quit, so nothing is owed")
+        XCTAssertTrue(actions.contains(.report(AppReport(Sim.word, .abandoned(.notSaved)))))
         XCTAssertTrue(sim.state.autoDemoted.isEmpty)
         XCTAssertEqual(sim.row(Sim.word).status, .needsRelaunch, "it still runs, and can be asked again")
+    }
+
+    /// A REPEAT that is held back is another matter: the app was asked already and may quit any
+    /// moment, so the promise to reopen it stands (finding D1 of the review before the release).
+    func testARepeatedQuitThatWasNotSentKeepsThePromise() {
+        let sim = Sim()
+        sim.rule(Sim.word, .follow, enforce: .ask)
+        sim.start()
+        let old = sim.coldStart(Sim.word, startedAgo: 100)
+        sim.quitDelay = 8
+        sim.send(.userRelaunch(bundleID: Sim.word, urls: []))
+        sim.advance(4)                  // the first repeat, at three seconds, has gone out
+        XCTAssertGreaterThan(sim.state.quitAsks[Sim.word] ?? 1, 1, "precondition: the request was repeated")
+        sim.clearActions()
+        sim.send(.terminateNotSent(old))
+        XCTAssertNotNil(sim.state.intents[Sim.word], "the app was asked to quit: it is still owed its reopen")
+        XCTAssertTrue(sim.reports.isEmpty)
+        sim.advance(15)
+        XCTAssertEqual(sim.instances(Sim.word).count, 1, "it quit for the first request and was reopened")
+        XCTAssertEqual(sim.row(Sim.word).status, .active(.injected))
     }
 
     // MARK: Ending
@@ -408,7 +447,7 @@ final class ServiceHardeningTests: XCTestCase {
         XCTAssertEqual(onDiskWhenEnding, true, "the process may be gone the moment the host is told")
     }
 
-    func testAQuitIsFinishedOnce() {
+    func testTheHostIsToldToEndOnceHoweverOftenAQuitIsAskedFor() {
         boot()
         service.beginQuit(handover: false, completion: {})
         XCTAssertEqual(host.terminated, 1)
@@ -416,6 +455,28 @@ final class ServiceHardeningTests: XCTestCase {
         service.noteLogoutAnnounced()
         service.beginQuit(handover: true, completion: {})
         XCTAssertEqual(host.terminated, 1)
+    }
+
+    /// The finishing itself runs once: what the first way of quitting put on disk is not
+    /// written over by a second one. Here a hand-over (the installer replacing the app: promises
+    /// are kept for the next version) is followed by a logout (which would drop them).
+    func testAQuitIsFinishedOnce() throws {
+        boot()
+        manage(chrome)
+        platform.quitDelay = 20
+        platform.holdLaunches = true
+        platform.coldStart(chrome)
+        send(.relaunch(app: chrome))
+        service.beginQuit(handover: true, completion: {})
+        platform.advance(40)            // the drain runs out with the restart still under way
+        XCTAssertEqual(host.terminated, 1)
+        func promisesOnDisk() -> Int {
+            if case .value(let state) = Store(home: root).loadState(now: platform.clock) { return state.intents.count }
+            return -1
+        }
+        XCTAssertEqual(promisesOnDisk(), 1, "precondition: handed over with the promise on disk")
+        service.quitForLogout()
+        XCTAssertEqual(promisesOnDisk(), 1, "a second finishing would have dropped it")
     }
 
     // MARK: The system asks whether the process may end (what the app delegate does with the gate)
