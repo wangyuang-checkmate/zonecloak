@@ -527,6 +527,10 @@ public struct EngineState: Equatable, Sendable {
     /// Processes that two launches carrying different zones both ended in. Which of the two made
     /// the process is not known, so nothing is claimed about its zone.
     public var contested: Set<ProcKey> = []
+    /// Processes known to be the work of the launch that claimed them: the system made each
+    /// for a launch that asked for a new instance, or it shows the zone that launch passed.
+    /// The completion of another launch that names one of them was handed to it. In memory only.
+    public var settled: Set<ProcKey> = []
     /// How often the instances of an app that is being quit have been asked so far.
     public var quitAsks: [BundleID: Int] = [:]
     public var nextOpID: Int = 1

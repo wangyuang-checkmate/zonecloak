@@ -113,6 +113,15 @@ final class FakePlatform: EnginePlatform {
         return key
     }
 
+    /// An instance somebody else started in their own way: with arguments of their own, so it
+    /// is no ordinary start.
+    @discardableResult
+    func foreignStart(_ b: BundleID, tz: String? = nil, args: [String] = ["--user-data-dir=/tmp/somebody-else"]) -> ProcKey {
+        let key = add(b, tz: tz, parentIsLaunchd: true, extraArgs: args)
+        driver?.send(.procsChanged)
+        return key
+    }
+
     func quit(_ key: ProcKey) {
         procs.removeAll { $0.key == key }
         driver?.send(.procsChanged)

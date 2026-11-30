@@ -277,9 +277,14 @@ final class ServiceVerifyTests: XCTestCase {
         XCTAssertTrue(Planner.hasOverdueReopen(chrome, service.driver.state), "precondition: the promise is kept while the launch is overdue")
 
         let second = send(.relaunch(app: chrome))
-        XCTAssertNotEqual(replies[second]?.first?.output, "Chrome: nothing to restart")
+        XCTAssertNil(replies[second]?.first, "not answered \"\(Strings.text(.cliNothingToRestart, .en, ["app": "Chrome"]))\": the app is being started")
         XCTAssertEqual(platform.launches.count, 2, "the app the tool quit is started for the user who asks for it")
         XCTAssertEqual(platform.launches.last?.environment["TZ"], "Asia/Tokyo")
+        platform.completeHeldLaunches()
+        XCTAssertEqual(platform.instances(chrome).count, 1, "one Chrome")
+        XCTAssertEqual(replies[second]?.count, 1)
+        XCTAssertEqual(replies[second]?.first?.exitCode, CLIExit.ok)
+        XCTAssertEqual(replies[second]?.first?.output, "started Chrome (Asia/Tokyo)")
     }
 
     // MARK: Two ways of finishing a quit

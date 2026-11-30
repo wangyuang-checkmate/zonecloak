@@ -413,16 +413,14 @@ public enum Planner {
             state.seen = []
             state.pendingLaunches = [:]
             state.lateLaunches = [:]
-            // What an earlier run had handed to the system (restored under negative keys) may
-            // still go through, in the login session it was handed over in.
-            state.lapsedLaunches = state.lapsedLaunches.filter { entry in
-                entry.key < 0 && (world.loginTime.map { $0 <= entry.value.pending.openedAt } ?? true)
-            }
+            state.lapsedLaunches = [:]
+            state.settled = []
             state.suspendedUntil = nil
             state.draining = false
             state.handedOver = [:]
-            state.contested = []
             let alive = Set(world.procs.map(\.key))
+            // What is not known about a process stays not known for as long as it runs.
+            state.contested = state.contested.filter { alive.contains($0) }
             state.ledger = state.ledger.filter { alive.contains($0.key) }
             // The session variable does not outlive the login session it was written into: what
             // the log says about an earlier login is not true of this one. When the start of this
@@ -451,8 +449,6 @@ public enum Planner {
                     if let product = product {
                         state.ledger[product.key] = LedgerEntry(tz: tz, args: intent.args, launchedAt: since)
                         state.intents[b] = nil
-                        // That launch has made its one process.
-                        state.lapsedLaunches = state.lapsedLaunches.filter { !($0.value.bundleID == b && $0.value.pending.openedAt == since) }
                         continue
                     }
                     if instances(of: b, world).contains(where: { !isForeign($0, state) }) {
@@ -509,12 +505,18 @@ public enum Planner {
 
         case .launchCompleted(let b, let opID, let outcome):
             let pending: PendingLaunch
+            var overtaken = false
             if let live = state.pendingLaunches[b], live.opID == opID {
                 pending = live
                 state.pendingLaunches[b] = nil
             } else if let late = state.lateLaunches[opID], late.bundleID == b {
                 pending = late.pending
                 state.lateLaunches[opID] = nil
+                // An overdue launch was reported as stalled, and nobody waits for it. When a
+                // newer launch of the app is with the system, what becomes of the old one is
+                // recorded but not reported: the report would be taken for the answer to the
+                // newer request, which is answered by its own completion.
+                overtaken = state.pendingLaunches[b] != nil
             } else {
                 // A launch that was given up long ago has completed after all. It is not
                 // honoured: nothing is recorded and nothing is reported. But the process it
@@ -522,7 +524,7 @@ public enum Planner {
                 // may claim that process, before this or after.
                 if let lapsed = state.lapsedLaunches[opID], lapsed.bundleID == b {
                     state.lapsedLaunches[opID] = nil
-                    if let key = outcome.key, lapsed.pending.couldHaveMade(key) {
+                    if let key = outcome.key, lapsed.pending.couldHaveMade(key), !state.settled.contains(key) {
                         var others = state.lateLaunches.values.filter { $0.bundleID == b }.map(\.pending)
                         if let live = state.pendingLaunches[b] { others.append(live) }
                         let claimed = state.ledger[key].map { differ($0.tz, lapsed.pending.tz) } ?? false
@@ -545,6 +547,12 @@ public enum Planner {
                 reopening = false
             }
             var isNew = outcome.key.map { pending.couldHaveMade($0) } ?? false
+            // A process that is known to be the work of a launch with another zone (the system
+            // made it for a launch that asked for a new instance, or it shows the zone that
+            // launch passed) is not this launch's: this open was handed to it.
+            if let key = outcome.key, state.settled.contains(key), let entry = state.ledger[key], differ(entry.tz, pending.tz) {
+                isNew = false
+            }
             // The zone the process was started with, if it is this launch's work or that of the
             // hand-over this launch stands in for.
             var madeWith = pending.tz
@@ -563,7 +571,6 @@ public enum Planner {
                     let fits = landed.map { mayBeOrdinaryStart($0) && showsZone($0, handed.tz) } ?? false
                     if fits, key.start < handed.since + config.timing.launchTimeout {
                         madeWith = handed.tz
-                        state.lapsedLaunches = state.lapsedLaunches.filter { !($0.value.bundleID == b && $0.value.pending.openedAt == handed.since) }
                     } else {
                         isNew = false
                         // The same where the process list does not show it yet: what it is
@@ -603,15 +610,19 @@ public enum Planner {
                 if let landed = world.procs.first(where: { $0.key == key }), case .readable = landed.env, showsZone(landed, madeWith) {
                     settled = true
                 }
-                // A launch that was given up (in this run, or handed to the system by an earlier
-                // one) casts its doubt once: it makes one process at most.
+                // A launch that was given up casts its doubt once: it makes one process at most.
                 let doubting = settled ? [:] : state.lapsedLaunches.filter {
                     $0.value.bundleID == b && differ($0.value.pending.tz, madeWith) && $0.value.pending.couldHaveMade(key)
                 }
                 for opID in doubting.keys { state.lapsedLaunches[opID] = nil }
-                let disputed = state.contested.contains(key) || (!settled && (!doubting.isEmpty
+                let disputed = !settled && (state.contested.contains(key) || !doubting.isEmpty
                     || (state.ledger[key].map { differ($0.tz, madeWith) } ?? false)
-                    || rivals.contains { differ($0.tz, madeWith) && $0.couldHaveMade(key) }))
+                    || rivals.contains { differ($0.tz, madeWith) && $0.couldHaveMade(key) })
+                if settled {
+                    // Whatever another launch's completion said of this process before, or says later.
+                    state.contested.remove(key)
+                    state.settled.insert(key)
+                }
                 if disputed {
                     state.contested.insert(key)
                     state.ledger[key] = nil
@@ -629,7 +640,7 @@ public enum Planner {
                     state.autoDemoted.remove(proof)
                 }
                 if reopening { state.intents[b] = nil }
-                actions.append(.report(AppReport(b, .launched)))
+                if !overtaken { actions.append(.report(AppReport(b, .launched))) }
             } else if let key = outcome.key {
                 // The open landed on an instance that already existed: nothing is recorded, and
                 // that instance is evaluated below as a process the tool did not start.
@@ -641,11 +652,11 @@ public enum Planner {
                 let wanted = want(b, state, config, world)
                 let landed = world.procs.first { $0.key == key }
                 let right = landed.map { runs($0, with: wanted, state, config, world) } ?? same(wanted, carrierZone(config, world))
-                actions.append(.report(AppReport(b, right ? .delivered : .misdelivered)))
+                if !overtaken { actions.append(.report(AppReport(b, right ? .delivered : .misdelivered))) }
             } else {
                 let reason = outcome.error ?? "no application was returned"
                 actions.append(.log("launch of \(b) failed: \(reason)"))
-                actions.append(.report(AppReport(b, .launchFailed(reason))))
+                if !overtaken { actions.append(.report(AppReport(b, .launchFailed(reason)))) }
                 // A failure reported for a launch is not always the last word: the app has been
                 // seen to appear all the same (measured once). So the launch is remembered as a
                 // hand-over. An instance that fits it may be its work, or a start by the user in
@@ -736,6 +747,10 @@ public enum Planner {
                 // Starting the app is an answer to the question too.
                 state.intents[b] = nil
             }
+            // A start that takes the place of a reopen the tool still owes, with no instance of
+            // the tool's or the user's running, brings back what the tool quit: it is issued
+            // the way the reopen is (the session flag, a new instance next to somebody else's).
+            let standsInForReopen = hasOverdueReopen(b, state) && !instances(of: b, world).contains { !isForeign($0, state) }
             if hasOverdueReopen(b, state) { state.intents[b] = nil }
             guard !operationInProgress(b, state), state.intents[b] == nil else {
                 actions.append(.report(AppReport(b, .launchIgnored(.busy))))
@@ -748,7 +763,7 @@ public enum Planner {
                 break
             }
             issueLaunch(b, path: path, urls: urls, args: args, hidden: false, warm: false, source: nil, clean: false,
-                        isRelaunch: false, &state, config, world, &actions)
+                        isRelaunch: standsInForReopen, &state, config, world, &actions)
 
         case .userResume(let b):
             state.guardState.paused.remove(b)
@@ -1054,6 +1069,7 @@ public enum Planner {
         // Remembered while the process lives, and at least for as long as a late completion that
         // names it can still arrive.
         state.contested = state.contested.filter { alive.contains($0) || world.now < $0.start + config.timing.intentExpiry }
+        state.settled = state.settled.filter { alive.contains($0) || world.now < $0.start + config.timing.intentExpiry }
         // The completion of a launch can arrive before the process list shows the new process, so
         // an entry is not dropped for being absent until it has had time to show up.
         state.ledger = state.ledger.filter {
@@ -1298,7 +1314,7 @@ private struct Persisted: Equatable {
     var autoDemoted: Set<String>
     var cleanShutdown: Bool
     var lastSystemZone: ZoneID?
-    var inFlight: [SavedLaunch]
+    var contested: Set<ProcKey>
 
     init(_ s: EngineState) {
         ledger = s.ledger
@@ -1311,6 +1327,6 @@ private struct Persisted: Equatable {
         autoDemoted = s.autoDemoted
         cleanShutdown = s.cleanShutdown
         lastSystemZone = s.lastSystemZone
-        inFlight = s.launchesWithTheSystem
+        contested = s.contested
     }
 }

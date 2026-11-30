@@ -551,8 +551,14 @@ public final class Service {
             // stalled). A restart request then finds nothing to restart, and the planner lets
             // a new request take the place of the overdue promise: what the user is asking
             // for is the app, so it is started.
-            if Planner.hasOverdueReopen(app, driver.state), !driver.world.procs.contains(where: { $0.bundleID == app }),
-               let path = driver.state.intents[app]?.bundlePath ?? driver.world.appPaths[app] ?? host.installedPath(of: app) {
+            // Somebody else's instance is not "the app is running". The path is the one the
+            // system reports now, as for "open"; an app that is gone is said to be gone.
+            if Planner.hasOverdueReopen(app, driver.state),
+               !driver.world.procs.contains(where: { $0.bundleID == app && !Planner.isForeign($0, driver.state) }) {
+                guard let path = driver.world.appPaths[app] ?? host.installedPath(of: app) else {
+                    reply(failed(t(.cliNotInstalled, ["app": name(app)])))
+                    return
+                }
                 launch(app, path: path, urls: [], id: id, reply: reply)
             } else {
                 relaunch(app, urls: [], id: id, reply: reply)
