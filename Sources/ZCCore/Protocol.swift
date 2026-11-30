@@ -92,8 +92,9 @@ public enum CLIProtocol {
     /// A request file larger than this is dropped unread.
     public static let maxRequestBytes = 4096
     /// A time stamp that takes as many characters in a request as any real one can (ten digits,
-    /// the point, seven more): for checking beforehand whether a request will fit.
-    public static let widestTimestamp: Timestamp = 8_888_888_888.888_888_8
+    /// the point, seven more): for checking beforehand whether a request will fit. Below 2^31,
+    /// where a Double still has seven decimals; a larger number is written with fewer.
+    public static let widestTimestamp: Timestamp = 1_999_999_999.999_999_8
     /// Requests older than this when the app reads them are dropped: nobody is waiting for them any more.
     public static let maxAgeSeconds: Double = 60
     public static let maxURLs = 16

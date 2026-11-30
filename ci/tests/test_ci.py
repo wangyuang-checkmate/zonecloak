@@ -755,7 +755,7 @@ class ReportTests(TreeTestCase):
 
 
 # ---------------------------------------------------------------------------------------------
-# smoke: what the step "self-check with browsers" goes by
+# smoke: what the step "self-check with session and browsers" goes by
 # ---------------------------------------------------------------------------------------------
 
 # A fake app. With FAKE_BROWSERS=unverified its self-check verified no browser at all, and says
@@ -769,11 +769,15 @@ case "$*" in
   status) mkdir -p "$ZC_HOME/canary" "$ZC_HOME/logs"; : >"$STUB_STATE/app-running"; echo enabled ;;
   "status --json") echo '{}' ;;
   "zone "*) echo ok ;;
+  "rule set "*|"rule remove "*) echo ok ;;
   "doctor --session")
     echo "[PASS] An app started with the zone reads it  (libc=target)"
     echo "Result: the core mechanism works on this Mac." ;;
-  "doctor --browsers")
+  "doctor --session --browsers")
     echo "[PASS] An app started with the zone reads it  (libc=target)"
+    echo "[PASS] session variables: inherited, an explicit value wins, revocable  (inherited=yes)"
+    # With FAKE_ENGINE_ACTS the app's own log shows the engine asking the checked Safari to quit.
+    [ -z "${FAKE_ENGINE_ACTS:-}" ] || echo "12:00:00 com.apple.Safari is still starting; it is asked to quit once it is up" >>"$ZC_HOME/logs/app.log"
     if [ "${FAKE_BROWSERS:-}" = unverified ]; then
       echo "[INCONCLUSIVE] Chrome: every channel of the verify page shows the target zone  (page=no-result)"
       echo "[INCONCLUSIVE] Edge: every channel of the verify page shows the target zone  (launch=failed)"
@@ -832,8 +836,14 @@ class SmokeTests(TreeTestCase):
         # goes by the report: not one browser was verified.
         done, steps = self.smoke(FAKE_BROWSERS="unverified")
         self.assertEqual(done.returncode, 1)
-        self.assertEqual(steps["self-check with browsers (local)"], "pass")
+        self.assertEqual(steps["self-check with session and browsers (local)"], "pass")
         self.assertEqual(steps["the self-check verified all four browsers (local)"], "fail")
+
+    def test_an_engine_that_acts_on_the_safari_of_the_self_check_fails_the_run(self):
+        done, steps = self.smoke(FAKE_ENGINE_ACTS="1")
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual(steps["the engine left the self-check's own Safari alone (local)"], "fail")
+        self.assertEqual(steps["the same report has the session check (local)"], "pass")
 
     def test_self_check_without_one_of_the_browsers_fails_the_run(self):
         done, steps = self.smoke(FAKE_BROWSERS="Opera")

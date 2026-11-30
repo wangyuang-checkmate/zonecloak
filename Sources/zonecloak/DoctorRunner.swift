@@ -23,6 +23,12 @@ final class DoctorRunner {
     /// uninstaller takes them back. Nothing here sets a session variable directly.
     var beginSessionProbe: ((ZoneID) -> Service.SessionProbeStart)?
     var endSessionProbe: (() -> Void)?
+    /// Tells the engine that this check runs an instance of an app itself, and when that is
+    /// over. A browser that cannot be given a profile of its own (Safari) is started the way
+    /// a user starts it; under a rule with automatic repair the engine would take it for a
+    /// cold start outside the tool, quit it and open the browser again.
+    var checking: ((BundleID, Bool) -> Void)?
+    private var underCheck: BundleID?
 
     static let probeBundleID = "app.zonecloak.ZCProbe"
 
@@ -48,6 +54,10 @@ final class DoctorRunner {
 
     /// Removes session variables a test left behind. Safe to call at any time.
     func cleanUp() {
+        if let bundle = underCheck {
+            underCheck = nil
+            checking?(bundle, false)
+        }
         guard sessionVariablesSet else { return }
         endSessionProbe?()
         sessionVariablesSet = false
@@ -183,7 +193,15 @@ final class DoctorRunner {
             let run = BrowserRun(browser: browser, appURL: appURL, environment: environment, scratch: store.canaryURL,
                                  limit: DoctorRunner.browserSeconds, log: log)
             browserRun = run
+            if !browser.hasOwnProfile {
+                self.underCheck = browser.bundleID
+                self.checking?(browser.bundleID, true)
+            }
             run.start(page: page) { outcome in
+                if self.underCheck == browser.bundleID {
+                    self.underCheck = nil
+                    self.checking?(browser.bundleID, false)
+                }
                 var check = VerifyEvaluator.browserCheck(name: browser.name, result: outcome.result, target: target,
                                                          targetOffsetSeconds: targetOffset, real: real)
                 if outcome.result == nil, !outcome.facts.isEmpty {
@@ -286,10 +304,11 @@ final class DoctorRunner {
         var timer: Timer?
         timer = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in
             let elapsed = Date().timeIntervalSince(started)
-            guard app.isTerminated || elapsed >= 10 else { return }
+            let gone = app.isTerminated || ProcProbe.isGone(pid: pid)
+            guard gone || elapsed >= 10 else { return }
             timer?.invalidate()
             self?.pollers.removeAll { $0 === timer }
-            completion(true, app.isTerminated ? elapsed : nil)
+            completion(true, gone ? elapsed : nil)
         }
         if let timer = timer {
             pollers.append(timer)

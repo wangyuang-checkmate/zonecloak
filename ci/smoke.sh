@@ -95,8 +95,21 @@ browsers_left() {
   done
   [ -z "$left" ] || { echo "still running:$left"; return 1; }
 }
-step "self-check with browsers ($id)" cli_to "$ZC_RESULTS/data/doctor-browsers-$id.txt" doctor --browsers
+# Safari cannot be given a profile of its own, so the self-check starts it the way a user does.
+# Under a rule with automatic repair the engine would take that for a cold start outside the
+# tool, quit it and open Safari again. "real" is a zone the self-check never tests with.
+step "a rule with automatic repair for Safari ($id)" cli rule set com.apple.Safari real --auto
+# The command the installer recommends, as it recommends it: both options in one run.
+step "self-check with session and browsers ($id)" cli_to "$ZC_RESULTS/data/doctor-browsers-$id.txt" doctor --session --browsers
 step "the self-check verified all four browsers ($id)" doctor_verified "$ZC_RESULTS/data/doctor-browsers-$id.txt" browsers
+step "the same report has the session check ($id)" grep -q '^\[PASS\] session variables' "$ZC_RESULTS/data/doctor-browsers-$id.txt"
+engine_left_safari_alone() {
+  local acted
+  acted="$(cat "$home"/logs/*.log 2>/dev/null | grep -E 'asking com\.apple\.Safari to quit|com\.apple\.Safari is still starting' || true)"
+  [ -z "$acted" ] || { echo "the engine acted on the Safari the self-check started:"; echo "$acted"; return 1; }
+}
+step "the engine left the self-check's own Safari alone ($id)" engine_left_safari_alone
+step "the rule for Safari is removed again ($id)" cli rule remove com.apple.Safari
 sleep 2
 screencapture -x "$ZC_RESULTS/shots/after-browsers-$id.png" 2>/dev/null || true
 # The self-check asks each browser to quit and never forces one. A browser that would not quit

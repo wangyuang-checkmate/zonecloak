@@ -1030,6 +1030,10 @@ public enum Planner {
             state.seen.insert(p.key)
             guard isNew else { continue }
             guard classify(p, state, config, world) == .needsRelaunch else { continue }
+            // The self-check runs an instance of this app itself, with a zone of its own, and
+            // quits it again. That is no cold start by the user. It has been looked at now, so
+            // it is not repaired later either, should it outlast the check.
+            guard !world.underCheck.contains(b) else { continue }
             // While a logout may be in progress, or the tool itself is about to exit, quitting an
             // app would leave it closed. It stays flagged; nothing is started on its account.
             guard !isSuspended(state, world), !state.draining else { continue }

@@ -25,6 +25,8 @@ public struct PlatformSnapshot: Equatable, Sendable {
     public var sessionZone: ZoneID?
     /// That zone is the tool's own and about to go again (see `World.sessionZoneIsTransient`).
     public var sessionZoneIsTransient = false
+    /// Apps the self-check is running an instance of right now (see `World.underCheck`).
+    public var underCheck: Set<BundleID> = []
     public var loginTime: Timestamp?
     public var osBuild: String
     public var osVersion: [Int]
@@ -150,6 +152,7 @@ public final class EngineDriver {
                          autoNeedsLocalProof: Compatibility.isAbove(snapshot.osVersion, Compatibility.highestTestedOS),
                          appVersions: snapshot.appVersions, appPaths: snapshot.appPaths)
         made.sessionZoneIsTransient = snapshot.sessionZone != nil && snapshot.sessionZoneIsTransient
+        made.underCheck = snapshot.underCheck
         return made
     }
 
