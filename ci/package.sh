@@ -30,6 +30,7 @@ fill() { # fill TEMPLATE DESTINATION [extra sed expression]
   sed -e "s/@SHORT_VERSION@/$short_version/g" \
       -e "s/@BUILD_NUMBER@/$build_number/g" \
       -e "s/@FULL_VERSION@/$full_version/g" \
+      -e "s|@REPOSITORY@|${GITHUB_REPOSITORY:-}|g" \
       ${3:+-e "$3"} "$1" >"$2"
   plutil -lint "$2"
 }

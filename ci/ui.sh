@@ -205,6 +205,10 @@ s_second() {
 
 # Started by a person, with nothing running: the window comes by itself.
 s_started_by_hand() {
+  # A window that has only just come up still has its mark on disk; the quit below takes it
+  # away as well, and this does not depend on it.
+  local settled=0
+  while [ -e "$home/window-opening" ] && [ "$settled" -lt 20 ]; do sleep 0.25; settled=$((settled + 1)); done
   stop_tool || return 1
   open "$app" --env "ZC_HOME=$home" --env ZC_LANG=en || return 1
   local waited=0
@@ -238,25 +242,45 @@ s_menu() {
 
 # --- every page, to look at --------------------------------------------------------------------
 
+# picture NAME SAMPLE [options...]  One made-up state of the tool, shown and drawn.
+picture() {
+  local name="$1" sample="$2"; shift 2
+  window "$name" --sample "$sample" "$@" >/dev/null || { echo "$name: the window did not answer"; return 1; }
+  is "$name" visible true || return 1
+  [ -s "$shots/$name-$id-content.png" ] || { echo "no picture of $name"; return 1; }
+}
+
 s_gallery() {
-  local page lang failed=0
+  local page lang sample failed=0
+  # A tool that is in use, on every page, in both languages.
   for page in overview apps zone check settings; do
     for lang in en zh; do
-      window "$page-$lang" --page "$page" --lang "$lang" >/dev/null || failed=1
-      is "$page-$lang" visible true || failed=1
-      [ -s "$shots/$page-$lang-$id-content.png" ] || { echo "no picture of $page ($lang)"; failed=1; }
+      picture "configured-$page-$lang" configured --page "$page" --lang "$lang" || failed=1
     done
   done
-  for page in overview apps check; do
-    window "$page-zh-dark" --page "$page" --lang zh --dark >/dev/null || failed=1
-    is "$page-zh-dark" dark true || failed=1
+  # The states that make a page look different, each on the page it is about.
+  for sample in fresh needsRestart waitingQuit paused question zoneSearch pickingZone checkRunning checkPassed checkFailed \
+                loginNeedsApproval off notices manyApps longNames; do
+    picture "$sample-zh" "$sample" --lang zh || failed=1
   done
-  window "question-zh" --page apps --lang zh --sample question >/dev/null || failed=1
-  window "question-en-dark" --page overview --lang en --sample question --dark >/dev/null || failed=1
-  # While a question is open nothing behind it can be used.
+  for sample in fresh needsRestart checkFailed longNames; do
+    picture "$sample-en" "$sample" --lang en || failed=1
+  done
+  # The dark appearance.
+  for sample in configured needsRestart checkPassed paused; do
+    picture "$sample-zh-dark" "$sample" --lang zh --dark || failed=1
+    is "$sample-zh-dark" dark true || failed=1
+  done
+  picture "settings-en-dark" loginNeedsApproval --lang en --dark || failed=1
+  # A question covers the page: nothing behind it can be used until it is answered.
+  picture "confirm-zh" confirm --lang zh || failed=1
+  picture "confirm-en-dark" confirm --lang en --dark || failed=1
   if cli debug press nav.apps >/dev/null 2>&1; then echo "a control behind an open question could be pressed"; failed=1; fi
   cli debug press confirm.cancel || failed=1
   cli debug press nav.apps || failed=1
+  cli debug dump --sample confirm --lang en | grep -q '^? Restart Google Chrome?$' || { echo "the text of the sample has no question"; failed=1; }
+  # Back to the real state for whatever comes next.
+  window "real-again" --page overview --lang en >/dev/null || failed=1
   return "$failed"
 }
 
@@ -295,7 +319,9 @@ fi
 cli debug window --close >/dev/null 2>&1
 step "ui: the app quits when asked ($id)" stop_tool
 step "ui: no crash reports ($id)" no_crash_reports
-cp "$home"/logs/*.log "$ZC_RESULTS/logs/" 2>/dev/null || true
+# Under a name of its own: the app's log is named after the day, and other steps of the same
+# job publish theirs next to it.
+cat "$home"/logs/*.log >"$ZC_RESULTS/logs/ui-app-$id.txt" 2>/dev/null || true
 # For the uninstaller: what showing a window leaves outside the state directory.
 {
   find "$HOME/Library" -maxdepth 4 \( -iname '*zonecloak*' -o -iname '*zcprobe*' \) 2>/dev/null | sed "s|^$HOME|~|" | sort

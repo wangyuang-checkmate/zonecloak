@@ -47,6 +47,9 @@ final class MainWindowController: NSObject, NSWindowDelegate {
 
     var isVisible: Bool { window?.isVisible ?? false }
 
+    /// The window itself, once it exists: for a panel that belongs to it.
+    var nsWindow: NSWindow? { window }
+
     private func makeWindow() -> NSWindow {
         let hosting = NSHostingController(rootView: WindowRootView(model: model))
         // The window decides its size; the views fill it.
