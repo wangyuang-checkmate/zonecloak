@@ -38,6 +38,8 @@ reopen_delay=2
 # fixture, which quits at once or not at all. A real browser gets the product's own twenty:
 # Firefox once took more than six with a second instance next to it (measured on macOS 26.7.2).
 quit_timeout=6
+# What a browser scenario adds to its verdict when the cold start was not repaired by the tool alone.
+cold_start_note=""
 # The app the helpers below ask about: the fixture, or a browser.
 subject="$fixture_id"
 # Which parts run: ci/plan.json may narrow them down ("e2e": ["fixture"] or ["browsers"]).
@@ -745,6 +747,7 @@ repaired_or_waiting() {
 
 browser_flow() {
   local b="$1" bundle path label first repaired began second other
+  cold_start_note=""
   bundle="$(browser_id "$b")"
   path="$(browser_path "$b")"
   subject="$bundle"
@@ -787,12 +790,21 @@ browser_flow() {
   open -g -a "$path" "$(page_url "$label")" || return 1
   if ! repaired_or_waiting 60; then shot "$b-cold"; page_zones "$label"; return 1; fi
   if [ "$(app_field state)" = waitingQuit ]; then
-    # The browser was asked to quit, the system took the request, and the browser stayed
-    # (measured: Safari on macOS 27.0.1, now and then, when asked soon after it started). The
-    # tool never forces an app: it waits for its user to quit it and reopens it then. Here the
-    # test is that user; a browser that does not take a polite request is ended.
+    # The browser was asked to quit, the system took the request, and the browser stayed. The
+    # tool never forces an app: it waits for its user to quit it and reopens it then.
     fact "$b" ignoredQuitAfterColdStart yes
     shot "$b-ignored-quit"
+    # That is accepted only where it was measured as the browser's own doing: Safari on macOS
+    # 27, now and then, when asked soon after it started. Anywhere else a quit request that
+    # does not work is what this step is there to catch (Chrome on macOS 15 once never quit
+    # because it was asked too early).
+    if [ "$b" != safari ] || [ "$(sw_vers -productVersion | cut -d. -f1)" != 27 ]; then
+      echo "$b did not quit when the tool asked it to; the cold start was not repaired"
+      page_zones "$label"
+      return 1
+    fi
+    cold_start_note="; the cold start was repaired only after the test, as the user, had ended a $b that ignored the tool's quit requests"
+    # Here the test is that user; a browser that does not take a polite request is ended.
     for other in $(browser_pids "$b"); do
       /usr/bin/sample "$other" 2 -file "$ZC_RESULTS/logs/e2e-sample-$b-ignored-quit-$id.txt" >/dev/null 2>&1 || true
     done
@@ -852,7 +864,7 @@ run_browser() {
   fi
   scenario="browser $b"
   if step "e2e: browser $b ($id)" browser_flow "$b"; then
-    verdict "S6-$b" PASS "tool launch, restart after a zone change, repair of a cold start and a second instance behave as designed" "data/s6-facts-$id.jsonl"
+    verdict "S6-$b" PASS "tool launch, restart after a zone change, repair of a cold start and a second instance behave as designed$cold_start_note" "data/s6-facts-$id.jsonl"
   else
     verdict "S6-$b" FAIL "see logs/$(slug "e2e: browser $b ($id)").txt" "data/s6-facts-$id.jsonl"
     shot "$b-failed"

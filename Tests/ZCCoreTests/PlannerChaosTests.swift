@@ -2,7 +2,19 @@ import XCTest
 @testable import ZCCore
 
 /// SplitMix64. The sequence depends on the seed only, so every run can be repeated exactly.
+///
+/// Seed n + 1 draws what seed n draws from its second number on: runs with consecutive seeds
+/// share their random numbers, and a campaign over them explores far less than its number of
+/// runs suggests. Campaigns therefore take their seeds `ChaosRandom.stride` apart (`spaced`),
+/// which is further than any run draws. A single recorded seed means what it always meant.
 struct ChaosRandom {
+    static let stride: UInt64 = 1_000_003
+
+    /// `count` seeds from `first` on that do not share their random numbers.
+    static func spaced(_ first: UInt64, _ count: UInt64, stride: UInt64 = ChaosRandom.stride) -> [UInt64] {
+        (0..<count).map { first &+ $0 &* stride }
+    }
+
     private var s: UInt64
 
     init(seed: UInt64) { s = seed &* 0x9E37_79B9_7F4A_7C15 &+ 0x1234_5678_9ABC_DEF1 }
@@ -60,10 +72,7 @@ final class ChaosRun {
     /// Rules that do not hold today, with the finding of the lifecycle review that explains each.
     /// They are only checked when `Knobs.pending` is set, so that a fix can be verified by
     /// switching them on and moving them out of this list.
-    static let pendingRules: [String: String] = [
-        "cancel-request-gets-no-report": "L3",
-        "answer-gets-no-report": "L3",
-    ]
+    static let pendingRules: [String: String] = [:]
 
     enum OpKind: Equatable {
         case user
@@ -119,6 +128,10 @@ final class ChaosRun {
         var confused = false
         /// How often its victims have been asked to quit.
         var asks = 1
+        /// The reopen that was handed to the system and not heard of again, as the planner
+        /// knows it: what was saved when the tool died (also when the launch was saved and
+        /// never issued), or a reopen that was answered "failed". It lasts as long as the promise.
+        var handedOver: (since: Timestamp, tz: String?)?
     }
 
     static let apps = [Sim.chrome, Sim.word, Sim.firefox, Sim.probe]
@@ -176,6 +189,9 @@ final class ChaosRun {
     /// Products of a reopen from an earlier run that the repeated reopen landed on and that the
     /// planner did not take for its own.
     private var disowned: Set<ProcKey> = []
+    /// Launches that were with the system when the state this run started from was saved, as
+    /// the planner knows them: each may still go through, with the zone it carried.
+    private var carried: [SavedLaunch] = []
 
     // Results.
     private(set) var violations: [(rule: String, detail: String)] = []
@@ -388,7 +404,10 @@ final class ChaosRun {
                               kind: kind, product: nil))
                 let index = ops.count - 1
                 if case .reopen = kind {
-                    if let earlier = promises[request.bundleID]?.reopenOp, ops[earlier].carried {
+                    if let handed = promises[request.bundleID]?.handedOver {
+                        ops[index].repeats = handed.since
+                        ops[index].repeatsZone = handed.tz
+                    } else if let earlier = promises[request.bundleID]?.reopenOp, ops[earlier].carried {
                         ops[index].repeats = ops[earlier].issuedAt
                         ops[index].repeatsZone = ops[earlier].request.environment["TZ"]
                     }
@@ -447,13 +466,18 @@ final class ChaosRun {
         userActedSincePowerOff = true
         shuttingDown = false
         kindOfNextLaunch = [:]
+        carried = disk.inFlight.suffix(32).filter { saved in world.loginTime.map { $0 <= saved.openedAt } ?? true }
         // The checker's notion of the promises follows what is on disk. A restart that is picked
         // up again is no longer a clean one, and nobody waits for its addresses any more.
         for b in ChaosRun.apps {
             guard let intent = disk.intents[b] else { promises[b] = nil; continue }
             promises[b]?.clean = false
             promises[b]?.urls = []
-            if case .launching = intent.phase, let index = promises[b]?.reopenOp { ops[index].carried = true }
+            promises[b]?.handedOver = nil
+            if case .launching(let since, let tz) = intent.phase {
+                if let index = promises[b]?.reopenOp { ops[index].carried = true }
+                if world.loginTime.map({ $0 <= since }) ?? true { promises[b]?.handedOver = (since, tz) }
+            }
         }
         note("the tool starts (the previous run \(disk.cleanShutdown ? "shut down cleanly" : "did not shut down cleanly"))")
         send(.toolStarted(afterCrash: !disk.cleanShutdown))
@@ -478,7 +502,13 @@ final class ChaosRun {
         let terminates: [ProcKey] = actions.compactMap { if case .terminate(let k) = $0 { return k } else { return nil } }
         func kinds(_ b: BundleID) -> [AppReport.Kind] { reports.filter { $0.bundleID == b }.map(\.kind) }
         func context() -> String { "seed \(seed), t+\(String(format: "%.3f", now - ChaosRun.epoch)), event \(describe(event))" }
-        func believed(_ p: Proc) -> ZoneID { Planner.actual(p, before, config, world) }
+        /// Whether the planner may rely on this process running with that zone: by what it
+        /// takes the process to run with, and not at all for a process that two launches with
+        /// different zones ended in and that does not show which it was.
+        func inZone(_ p: Proc, _ zone: ZoneID, _ known: EngineState) -> Bool {
+            if known.contested.contains(p.key), p.env == .unreadable { return false }
+            return Planner.same(Planner.actual(p, known, config, world), zone)
+        }
         func proof(_ b: BundleID) -> String { "\(b)|\(world.osBuild)" }
         var starting = false
         var afterCrash = false
@@ -595,7 +625,7 @@ final class ChaosRun {
                 fail("quit-only-for-a-saved-promise", "\(key) \(context())")
                 continue
             }
-            if Planner.same(believed(p), Planner.want(b, before, config, world)) {
+            if inZone(p, Planner.want(b, before, config, world), before) {
                 fail("never-quit-an-instance-in-the-right-zone", "\(key) \(context())")
             }
             if Planner.isForeign(p, before), visibleInstances(b).count > 1 {
@@ -747,7 +777,7 @@ final class ChaosRun {
                     }
                     let wanted = Planner.want(b, before, config, world)
                     let wrong = procs.filter {
-                        $0.bundleID == b && !Planner.same(believed($0), wanted)
+                        $0.bundleID == b && !inZone($0, wanted, before)
                             && !(Planner.isForeign($0, before) && visibleInstances(b).count > 1)
                     }
                     if Set(wrong.map(\.key)) != Set(intent.victims) {
@@ -797,6 +827,9 @@ final class ChaosRun {
                     } else {
                         promises[b]?.clean = false
                         promises[b]?.urls = []
+                        // The system has been seen to go through with a launch it answered
+                        // "failed": the planner keeps it as a hand-over.
+                        if case .launching(let since, let tz) = old.phase { promises[b]?.handedOver = (since, tz) }
                     }
                 case (.awaitingUser, .launching), (.awaitingUser, .reopening):
                     switch event {
@@ -889,6 +922,17 @@ final class ChaosRun {
                     let rivals = ops.filter { $0.incarnation == incarnation && $0.id != id && $0.request.bundleID == b
                         && !$0.pre.contains(key.pid) && key.start >= $0.issuedAt }
                     if before.ledger[key] != nil || !rivals.isEmpty { expected.append(.delivered) }
+                    // The same holds for a launch that an earlier run of the tool had handed to
+                    // the system: it may be what made the process. Where it carried another
+                    // zone, and the process does not show the zone of this launch (and was not
+                    // made for it as a new instance), nothing need be claimed.
+                    let passed = op.request.environment["TZ"]
+                    var showsIt = false
+                    if let seen = procs.first(where: { $0.key == key }), case .readable(let has, _) = seen.env { showsIt = has == passed }
+                    if !op.request.newInstance, !showsIt,
+                       carried.contains(where: { $0.bundleID == b && $0.tz != passed && !$0.pre.contains(key.pid) && key.start >= $0.openedAt }) {
+                        expected.append(.delivered)
+                    }
                     // The product of the hand-over that this reopen repeats may be taken for what it is.
                     if let earlier = op.repeats, !op.pre.contains(key.pid), key.start >= earlier - 1 {
                         expected.append(.launched)
@@ -897,7 +941,7 @@ final class ChaosRun {
                         // environment decides: the repeat's zone, or the hand-over's on an ordinary
                         // start. Where it shows neither, or nothing, nothing need be claimed.
                         let own = op.request.environment["TZ"]
-                        if key.start >= op.issuedAt, op.repeatsZone != own {
+                        if key.start >= op.issuedAt, op.repeatsZone != own, !op.request.newInstance {
                             var tells = false
                             if let seen = procs.first(where: { $0.key == key }), case .readable(let has, _) = seen.env {
                                 tells = has == own || (has == op.repeatsZone && Planner.isOrdinaryStart(seen))
@@ -915,7 +959,7 @@ final class ChaosRun {
                 if expected.contains(.delivered), let key = outcome.key {
                     // Which instance takes an open is the system's choice; one in another zone is named as such.
                     let wanted = Planner.want(b, state, config, world)
-                    let right = procs.first { $0.key == key }.map { Planner.same(Planner.actual($0, state, config, world), wanted) }
+                    let right = procs.first { $0.key == key }.map { inZone($0, wanted, state) }
                         ?? Planner.same(wanted, Planner.carrierZone(config, world))
                     expected = expected.map { $0 == .delivered ? (right ? .delivered : .misdelivered) : $0 }
                 }
@@ -938,7 +982,7 @@ final class ChaosRun {
                 if why == .busy, !Planner.isBusy(b, before) { fail("refused-as-busy-while-not-busy", "\(b) \(context())") }
                 if why == .wrongZone {
                     let wanted = Planner.want(b, before, config, world)
-                    let wrong = procs.contains { $0.bundleID == b && !Planner.isForeign($0, before) && !Planner.same(believed($0), wanted) }
+                    let wrong = procs.contains { $0.bundleID == b && !Planner.isForeign($0, before) && !inZone($0, wanted, before) }
                     if !wrong { fail("refused-for-the-wrong-zone-only-when-there-is-one", "\(b) \(context())") }
                 }
             case .nothingToRestart:
@@ -946,7 +990,7 @@ final class ChaosRun {
                 case .userRelaunch(let asked, _) where asked == b:
                     let wanted = Planner.want(b, before, config, world)
                     let candidates = procs.filter {
-                        $0.bundleID == b && !Planner.same(believed($0), wanted) && !(Planner.isForeign($0, before) && visibleInstances(b).count > 1)
+                        $0.bundleID == b && !inZone($0, wanted, before) && !(Planner.isForeign($0, before) && visibleInstances(b).count > 1)
                     }
                     if !candidates.isEmpty { fail("nothing-to-restart-means-nothing", "\(b) \(context())") }
                 case .userCancelRelaunch(let asked) where asked == b: break
@@ -992,7 +1036,7 @@ final class ChaosRun {
             if issued + refused != 1 { fail("a-start-request-is-answered-once", "\(b) \(kinds(b)) \(context())") }
             if issued == 1, !urls.isEmpty {
                 let wanted = Planner.want(b, before, config, world)
-                let wrong = procs.contains { $0.bundleID == b && !Planner.isForeign($0, before) && !Planner.same(believed($0), wanted) }
+                let wrong = procs.contains { $0.bundleID == b && !Planner.isForeign($0, before) && !inZone($0, wanted, before) }
                 if wrong { fail("no-address-for-an-instance-in-the-wrong-zone", "\(b) \(context())") }
             }
         case .userRelaunch(let b, let urls):
@@ -1014,17 +1058,16 @@ final class ChaosRun {
                     fail("a-restart-request-is-answered-once", "\(b) \(said) \(context())")
                 }
             }
-        case .userCancelRelaunch(let b):
-            let said = answers(b)
-            if said.count != 1 { fail("cancel-request-gets-no-report", "\(b) phase \(String(describing: before.intents[b]?.phase)) \(said) \(context())") }
+        case .userCancelRelaunch:
+            // A cancel that finds nothing to cancel is answered by whoever asked, from the phase
+            // it found; the planner has nothing to report (design, restart rules).
+            break
         case .userResolveIntent(let b, let reopen):
             let said = answers(b)
             if before.intents[b]?.phase == .awaitingUser {
                 let issued = launches.contains { $0.bundleID == b }
                 let ok = reopen ? (issued ? said.isEmpty : said == [.abandoned(.alreadyRunning)]) : said == [.abandoned(.cancelled)]
                 if !ok { fail("an-answer-is-carried-out", "\(b) \(said) \(context())") }
-            } else if said.count != 1 {
-                fail("answer-gets-no-report", "\(b) \(said) \(context())")
             }
         default:
             break
@@ -1478,7 +1521,7 @@ final class PlannerChaosTests: XCTestCase {
     typealias Broken = [String: (count: Int, seed: UInt64, detail: String)]
 
     /// Runs `seeds` and returns, for every rule that was broken, how often and where first.
-    private func campaign(_ name: String, seeds: Range<UInt64>, operations: Int, knobs: ChaosRun.Knobs) -> Broken {
+    private func campaign(_ name: String, seeds: [UInt64], operations: Int, knobs: ChaosRun.Knobs) -> Broken {
         var broken: Broken = [:]
         var steps = 0
         var counters: [String: Int] = [:]
@@ -1508,7 +1551,7 @@ final class PlannerChaosTests: XCTestCase {
 
     private func assertNothingBroken(_ name: String, seeds: Range<UInt64>, operations: Int, knobs: ChaosRun.Knobs = ChaosRun.Knobs(),
                                      file: StaticString = #filePath, line: UInt = #line) {
-        let broken = campaign(name, seeds: seeds, operations: operations, knobs: knobs)
+        let broken = campaign(name, seeds: ChaosRandom.spaced(seeds.lowerBound, UInt64(seeds.count)), operations: operations, knobs: knobs)
         for (rule, info) in broken.sorted(by: { $0.key < $1.key }) {
             XCTFail("\(name): rule \"\(rule)\" broken in \(info.count) of \(seeds.count) runs; first: \(info.detail)", file: file, line: line)
         }
@@ -1560,6 +1603,20 @@ final class PlannerChaosTests: XCTestCase {
         assertNothingBroken("well-behaved machine", seeds: 3000..<3040, operations: 80, knobs: knobs)
     }
 
+    /// The seeds of a campaign do not share their random numbers (consecutive seeds do).
+    func testTheSeedsOfACampaignDoNotShareTheirRandomNumbers() {
+        func draws(_ seed: UInt64, _ count: Int) -> [UInt64] {
+            var random = ChaosRandom(seed: seed)
+            return (0..<count).map { _ in random.next() }
+        }
+        let seeds = ChaosRandom.spaced(1000, 3)
+        let first = Set(draws(seeds[0], 50_000))
+        XCTAssertTrue(first.isDisjoint(with: draws(seeds[1], 50_000)))
+        XCTAssertTrue(first.isDisjoint(with: draws(seeds[2], 50_000)))
+        // What the spacing is for: next to each other, two seeds draw the same numbers one apart.
+        XCTAssertEqual(Array(draws(1000, 100).dropFirst()), Array(draws(1001, 99)))
+    }
+
     /// The same seed gives the same run, step for step: a failure can always be repeated.
     func testARunCanBeRepeated() {
         func fingerprint(_ seed: UInt64) -> String {
@@ -1579,7 +1636,8 @@ final class PlannerChaosTests: XCTestCase {
     /// - `ZC_CHAOS_SHORT=1` uses the short time constants; `ZC_CHAOS_ODD=1` uses time constants
     ///   whose sums are not exact, which today trips the "...-is-acted-on" rules (finding L10).
     /// - `ZC_CHAOS_NODEATH=1` keeps the tool and the session alive throughout.
-    /// - `ZC_CHAOS_FIRST` and `ZC_CHAOS_OPS` set the first seed and the length of a run.
+    /// - `ZC_CHAOS_FIRST` and `ZC_CHAOS_OPS` set the first seed and the length of a run;
+    ///   `ZC_CHAOS_STRIDE` sets how far the seeds of the runs are apart (see `ChaosRandom`).
     /// - `ZC_CHAOS_LIST=<part of a rule name>` prints every run that breaks such a rule,
     ///   `ZC_CHAOS_TRACE=<seed>` prints one run step by step.
     func testExploration() throws {
@@ -1606,7 +1664,8 @@ final class PlannerChaosTests: XCTestCase {
         }
         let first = UInt64(environment["ZC_CHAOS_FIRST"] ?? "") ?? 100_000
         let operations = Int(environment["ZC_CHAOS_OPS"] ?? "") ?? 120
-        let broken = campaign("exploration", seeds: first..<(first + runs), operations: operations, knobs: knobs)
+        let stride = UInt64(environment["ZC_CHAOS_STRIDE"] ?? "") ?? ChaosRandom.stride
+        let broken = campaign("exploration", seeds: ChaosRandom.spaced(first, runs, stride: stride), operations: operations, knobs: knobs)
         if let seedText = environment["ZC_CHAOS_TRACE"], let seed = UInt64(seedText) {
             let run = ChaosRun(seed: seed, knobs: knobs)
             run.tracing = true

@@ -52,8 +52,14 @@ final class DoctorRunner {
         TimeZone(identifier: zone)?.secondsFromGMT()
     }
 
-    /// Removes session variables a test left behind. Safe to call at any time.
-    func cleanUp() {
+    /// Removes session variables a test left behind. Safe to call at any time. With `ending`
+    /// the tool itself is about to go: a browser instance the self-check is still looking at
+    /// is asked to quit as well, since no report will say that it was left running.
+    func cleanUp(ending: Bool = false) {
+        if ending {
+            browserRun?.abandon()
+            browserRun = nil
+        }
         if let bundle = underCheck {
             underCheck = nil
             checking?(bundle, false)

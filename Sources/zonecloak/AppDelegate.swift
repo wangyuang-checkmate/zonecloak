@@ -185,7 +185,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let announced = logoutAnnouncedAt, Date().timeIntervalSince(announced) < 300 {
             // The session is ending: do not hold it up.
             service.quitForLogout()
-            doctor.cleanUp()
+            doctor.cleanUp(ending: true)
             _ = gate.decide(quitFinished: true)
             return .terminateNow
         }
@@ -193,7 +193,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         service.beginQuit(handover: false, completion: {})
         switch gate.decide(quitFinished: service.quitFinished) {
         case .now:
-            doctor.cleanUp()
+            doctor.cleanUp(ending: true)
             return .terminateNow
         case .later:
             // The system now waits for the reply inside its own call. Should a look at the
@@ -206,7 +206,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Everything is on disk and every answer is written: the process may go.
     private func finishTermination() {
-        doctor.cleanUp()
+        doctor.cleanUp(ending: true)
         switch gate.finished() {
         case .nothing: break
         case .reply: NSApplication.shared.reply(toApplicationShouldTerminate: true)
@@ -215,6 +215,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        doctor?.cleanUp()
+        doctor?.cleanUp(ending: true)
     }
 }

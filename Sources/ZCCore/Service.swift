@@ -547,7 +547,16 @@ public final class Service {
         case .relaunch(let app):
             driver.refresh()
             guard !Planner.isBusy(app, driver.state) else { reply(refused(t(.cliBusy, ["app": name(app)]))); return }
-            relaunch(app, urls: [], id: id, reply: reply)
+            // The tool quit this app and the reopen has not come through (it was reported as
+            // stalled). A restart request then finds nothing to restart, and the planner lets
+            // a new request take the place of the overdue promise: what the user is asking
+            // for is the app, so it is started.
+            if Planner.hasOverdueReopen(app, driver.state), !driver.world.procs.contains(where: { $0.bundleID == app }),
+               let path = driver.state.intents[app]?.bundlePath ?? driver.world.appPaths[app] ?? host.installedPath(of: app) {
+                launch(app, path: path, urls: [], id: id, reply: reply)
+            } else {
+                relaunch(app, urls: [], id: id, reply: reply)
+            }
 
         case .relaunchAll:
             driver.refresh()
