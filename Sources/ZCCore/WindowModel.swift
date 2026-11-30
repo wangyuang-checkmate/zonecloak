@@ -148,6 +148,24 @@ public enum WindowModel {
                              confirmation: ui.pending.flatMap { context.confirmation(for: $0) })
     }
 
+    /// The page new versions are published on, from what the build says about where it came
+    /// from ("owner/name"). `nil` for anything that is not exactly that: the address is opened
+    /// in a browser, so nothing but the two names may end up in it.
+    public static func releasesAddress(repository: String?) -> String? {
+        guard let repository = repository else { return nil }
+        let parts = repository.split(separator: "/", omittingEmptySubsequences: false)
+        guard parts.count == 2 else { return nil }
+        for part in parts {
+            guard !part.isEmpty, part.count <= 100, part != ".", part != ".." else { return nil }
+            let plain = part.unicodeScalars.allSatisfy { scalar in
+                scalar == "." || scalar == "-" || scalar == "_" || (scalar.value >= 48 && scalar.value <= 57)
+                    || (scalar.value >= 65 && scalar.value <= 90) || (scalar.value >= 97 && scalar.value <= 122)
+            }
+            guard plain else { return nil }
+        }
+        return "https://github.com/\(repository)/releases"
+    }
+
     /// A zone as part of a control's identifier.
     static func zoneKey(_ zone: ZoneID) -> String {
         zone.replacingOccurrences(of: "/", with: ":").replacingOccurrences(of: "+", with: "_p_")

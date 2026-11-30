@@ -139,6 +139,31 @@ uninstall_piped() { cat "$dist/uninstall.sh" | "$shell"; }
 
 app_pid() { pgrep -f "$installed/Contents/MacOS/zonecloak\$" | head -n 1; }
 
+# window_open  Whether the installed app shows its window, asked without bringing it up: a
+# control that does not exist is refused for one reason while the window is open and for
+# another while it is not.
+window_open() {
+  local deadline=$(( SECONDS + ${1:-8} )) said=""
+  while :; do
+    said="$("$zc" debug press probe.none 2>&1)"
+    case "$said" in *"no control"*) echo "the window is open"; return 0 ;; esac
+    [ "$SECONDS" -lt "$deadline" ] || break
+    sleep 0.5
+  done
+  echo "the window is not open: $said"
+  return 1
+}
+
+# visit_pages  Every page of the window once, so that what showing them leaves behind (the
+# system keeps things per app that has had a window) is there when the uninstaller runs.
+visit_pages() {
+  local page
+  for page in overview apps zone check settings; do
+    "$zc" show "$page" || { echo "show $page failed"; return 1; }
+  done
+  window_open 6
+}
+
 # quit_app  Asks the installed app to quit and waits until no process of it is left.
 quit_app() {
   local waited=0
@@ -204,6 +229,60 @@ scrub() {
   return 0
 }
 
+# The version people have: installed from its public address the way its README said, given a
+# zone, a rule and a login item, and then updated with the installer of this build.
+released="${ZC_UPDATE_FROM:-0.1.0}"
+t_update_from_released() {
+  local base="https://github.com/${GITHUB_REPOSITORY:?}/releases/download/v$released" code version
+  # In two steps, unlike the README's pipe: a download that fails must fail this step, not hand
+  # the shell an empty script.
+  env -u GH_TOKEN -u GITHUB_TOKEN curl -fsSL --retry 3 -o "$work/install-$released.sh" "$base/install.sh" \
+    || { echo "the installer of $released could not be downloaded"; return 1; }
+  # shellcheck disable=SC2002
+  cat "$work/install-$released.sh" | env -u GH_TOKEN -u GITHUB_TOKEN "$shell" >"$data/s11-released-install-$id.txt" 2>&1 \
+    || { cat "$data/s11-released-install-$id.txt"; echo "installing $released failed"; return 1; }
+  [ "$("$zc" version)" = "$released" ] || { echo "what was installed is not $released"; return 1; }
+  "$zc" zone Asia/Tokyo || return 1
+  "$zc" rule set com.apple.Safari follow --ask || return 1
+  "$zc" autostart on || return 1
+  "$zc" doctor 2>&1 | grep -i "login item" | tee "$data/s11-released-login-item-before-$id.txt"
+  login_items released-before
+
+  install_piped >"$data/s11-released-update-$id.txt" 2>&1
+  code=$?
+  cat "$data/s11-released-update-$id.txt"
+  [ "$code" -eq 0 ] || { echo "updating from $released: exit $code"; return 1; }
+  version="$("$zc" version)" || return 1
+  [ "$version" = "$(tr -d '[:space:]' <VERSION)" ] || { echo "after the update the version is $version"; return 1; }
+  "$zc" status --json >"$data/s11-released-status-$id.json" || return 1
+  python3 - "$data/s11-released-status-$id.json" <<'PY' || return 1
+import json, sys
+status = json.load(open(sys.argv[1]))
+problems = []
+if status.get("activeZone") != "Asia/Tokyo":
+    problems.append("the zone is %s" % status.get("activeZone"))
+if "com.apple.Safari" not in [app.get("bundleID") for app in status.get("apps", [])]:
+    problems.append("the rule for Safari is gone")
+if problems:
+    print("the settings of the old version did not survive: " + "; ".join(problems))
+    sys.exit(1)
+PY
+  # Nothing of the old version's files was found unreadable and set aside.
+  if find "$state" -maxdepth 1 -name '*.unreadable-*' | grep -q .; then
+    echo "a file of the old version was set aside as unreadable:"; ls -la "$state"; return 1
+  fi
+  [ "$(pgrep -f "$installed/Contents/MacOS/zonecloak\$" | wc -l | tr -d ' ')" = 1 ] || { echo "not exactly one instance is running"; return 1; }
+  grep -q "window is open" "$data/s11-released-update-$id.txt" || { echo "the installer did not say that the window is open"; return 1; }
+  window_open || return 1
+  # Recorded, not judged: the login item of a bundle that was replaced by one of another build.
+  "$zc" doctor 2>&1 | grep -i "login item" | tee "$data/s11-released-login-item-after-$id.txt"
+  login_items released-after
+  visit_pages || return 1
+  uninstall_piped || { echo "uninstall: exit $?"; return 1; }
+  sleep 2
+  nothing_left released
+}
+
 t_install() {
   install >"$data/s11-install-$id.txt" 2>&1
   local code=$? version
@@ -219,6 +298,9 @@ t_install() {
   # One app, also a few seconds later: starting it must not leave a second instance behind.
   sleep 4
   [ "$(pgrep -f "$installed/Contents/MacOS/zonecloak\$" | wc -l | tr -d ' ')" = 1 ] || { echo "not exactly one instance is running"; return 1; }
+  # The installation ends with the window on the screen, and says so.
+  grep -q "window is open" "$data/s11-install-$id.txt" || { echo "the installer did not say that the window is open"; return 1; }
+  window_open
 }
 
 t_doctor() {
@@ -267,6 +349,7 @@ t_update() {
 # Straight after the update, while the new version is only seconds old, and piped in the way
 # the README says to run it.
 t_uninstall_running() {
+  visit_pages || return 1
   diagnose "before uninstalling the running app"
   uninstall_piped || { echo "uninstall: exit $?"; return 1; }
   sleep 2
@@ -341,6 +424,7 @@ trap clean_up EXIT
 mkdir -p "$work"
 step "s11: the shell and its locale ($id)" probe_shell
 step "s11: clear what earlier steps left ($id)" scrub || failed=1
+run "update from the released $released" t_update_from_released
 run "install" t_install
 run "self-check of the installed app" t_doctor
 run "login item" t_autostart
@@ -350,7 +434,7 @@ run "uninstall while not running" t_uninstall_stopped
 run "uninstall after the app went to the Trash" t_uninstall_trashed
 run "no crash reports" no_crash_reports
 if [ "$failed" -eq 0 ]; then
-  verdict S11 PASS "install, update in place, login item, and three ways of uninstalling that leave nothing behind" "data/s11-shell-$id.txt"
+  verdict S11 PASS "update from $released, install, update in place, login item, and the ways of uninstalling that leave nothing behind" "data/s11-shell-$id.txt"
 else
   verdict S11 FAIL "see the s11 steps and logs/s11-diagnose-$id.txt" "data/s11-shell-$id.txt"
 fi

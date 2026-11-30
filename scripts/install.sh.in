@@ -687,17 +687,25 @@ main() {
     fi
   done
 
+  # The app is used through its window from here on, so the window is what the installation
+  # ends with. It is asked for through the app's own command, which reaches the instance that
+  # has just answered; opening the app from here could start a second one. A window that does
+  # not come up takes nothing away from an installation that is complete.
+  if "$dest/Contents/MacOS/zonecloak" show >/dev/null 2>&1 </dev/null; then
+    next_zh="ZoneCloak 的窗口已经打开。以后从启动台或应用程序文件夹里打开它，或点菜单栏里的图标。"
+    next_en="The ZoneCloak window is open. Later, open it from Launchpad or the Applications folder, or click its icon in the menu bar."
+  else
+    next_zh="从启动台或应用程序文件夹里打开 ZoneCloak，或点菜单栏里的图标。"
+    next_en="Open ZoneCloak from Launchpad or the Applications folder, or click its icon in the menu bar."
+  fi
   cli="$(printf '%q' "$dest/Contents/MacOS/zonecloak")"
   tell "" \
       "已安装 ZoneCloak ${version}：$dest" \
       "Installed ZoneCloak $version: $dest" \
-      "菜单栏里现在有 ZoneCloak 的图标。/ ZoneCloak now has an icon in the menu bar." \
-      "命令行工具（没有改动 PATH）/ Command-line tool (PATH was not changed):" \
-      "  $cli" \
-      "下一步，运行自检 / Next, run the self-check:" \
-      "  $cli doctor" \
-      "完整自检（会把已安装的浏览器各打开几秒）/ The full self-check (opens each installed browser for a few seconds):" \
-      "  $cli doctor --session --browsers"
+      "$next_zh" \
+      "$next_en" \
+      "命令行工具（可选，没有改动 PATH）/ Command-line tool (optional; PATH was not changed):" \
+      "  $cli"
   [ "$leftover" -eq 0 ] || exit 3
 }
 

@@ -382,6 +382,16 @@ final class WindowModelTests: XCTestCase {
         XCTAssertTrue(text(made).contains("Version: 0.2.0"))
     }
 
+    func testTheReleasesPageIsNamedOnlyByAPlainRepositoryName() {
+        XCTAssertEqual(WindowModel.releasesAddress(repository: "example/zonecloak"), "https://github.com/example/zonecloak/releases")
+        XCTAssertEqual(WindowModel.releasesAddress(repository: "Some-One_1/repo.name"), "https://github.com/Some-One_1/repo.name/releases")
+        for bad in ["", "zonecloak", "a/b/c", "/zonecloak", "example/", "example/zone cloak", "example/zonecloak?x=1", "example/../x",
+                    "example/zonecloak#frag", "https://evil.example/x", "example/zonecloak\n", "exämple/zonecloak", "@REPO@"] {
+            XCTAssertNil(WindowModel.releasesAddress(repository: bad), bad)
+        }
+        XCTAssertNil(WindowModel.releasesAddress(repository: nil))
+    }
+
     // MARK: Questions and messages
 
     func testAQuestionCoversThePage() {
