@@ -553,13 +553,20 @@ public enum Planner {
                     // It started before this launch was issued, so this launch did not make it.
                     // It can be what the earlier hand-over made, if it looks like that: an
                     // ordinary start that shows, where it can be read, the zone that was passed
-                    // then. Its zone is that one. Anything else is an instance that was there.
+                    // then, and that began soon after the hand-over (within the time the tool
+                    // itself waits for a launch). Its zone is that one. Later than that it is
+                    // more likely somebody's own start, which cannot be told from a hand-over
+                    // that went through late: where it does not show its zone, nothing is
+                    // claimed about it and it is not repaired on a guess. Anything else is an
+                    // instance that was there.
                     let landed = world.procs.first { $0.key == key }
-                    if let landed = landed, mayBeOrdinaryStart(landed), showsZone(landed, handed.tz) {
+                    let fits = landed.map { mayBeOrdinaryStart($0) && showsZone($0, handed.tz) } ?? false
+                    if fits, key.start < handed.since + config.timing.launchTimeout {
                         madeWith = handed.tz
                         state.lapsedLaunches = state.lapsedLaunches.filter { !($0.value.bundleID == b && $0.value.pending.openedAt == handed.since) }
                     } else {
                         isNew = false
+                        if fits, landed?.env == .unreadable { state.contested.insert(key) }
                     }
                 } else if differ(handed.tz, pending.tz), !pending.newInstance {
                     // (A launch that asked for a new instance is not handed to a process another

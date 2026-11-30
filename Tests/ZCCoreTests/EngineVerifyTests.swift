@@ -366,6 +366,59 @@ final class EngineVerifyTests: XCTestCase {
         XCTAssertEqual(old.inFlight, [])
     }
 
+    // MARK: - A process that started long after a hand-over and just before its repeat (found by
+    // the random driver with independent seeds: seed 2878008529, no deaths of the tool). A
+    // reopen is answered "failed" and the user is asked. Minutes later the user starts Word
+    // from the Dock and, before the process list shows it, answers "reopen it". The repeat lands
+    // on that start. It was taken for the product of the launch that had failed minutes before
+    // and entered in the ledger with that launch's zone.
+
+    func testAStartLongAfterAHandOverIsNotTakenForItsProduct() throws {
+        let sim = reopenInFlight(unreadable: true)
+        guard case .launching(_, let passed)? = phase(sim, Sim.word) else { return XCTFail("precondition: the reopen is in flight") }
+        XCTAssertEqual(passed, "Asia/Tokyo")
+        let held = try XCTUnwrap(sim.state.pendingLaunches[Sim.word])
+        _ = step(sim, .launchCompleted(bundleID: Sim.word, opID: held.opID, outcome: LaunchOutcome(key: nil, error: "cannot be opened")))
+        XCTAssertEqual(phase(sim, Sim.word), .awaitingUser)
+
+        // Four minutes later: a start from the Dock, in the real zone, not listed yet.
+        sim.world.now += 240
+        let own = ProcKey(pid: 7900, start: sim.world.now)
+        sim.world.now += 0.2
+        let repeated = try XCTUnwrap(launchRequests(step(sim, .userResolveIntent(bundleID: Sim.word, reopen: true))).first)
+        sim.world.now += 0.3
+        sim.world.procs.append(Proc(key: own, bundleID: Sim.word, bundlePath: Sim.path(Sim.word), parentIsLaunchd: true,
+                                    extraArgs: [], env: .unreadable))
+        let produced = step(sim, .launchCompleted(bundleID: Sim.word, opID: repeated.opID, outcome: LaunchOutcome(key: own)))
+            + step(sim, .procsChanged)
+
+        XCTAssertNil(sim.state.ledger[own], "a start minutes after the hand-over is more likely the user's own")
+        XCTAssertFalse(reportKinds(produced, Sim.word).contains(.launched))
+        XCTAssertNotEqual(sim.status(own), .active(.injected), "\"in effect\" for a start from the Dock")
+        XCTAssertTrue(produced.allSatisfy { if case .terminate = $0 { return false } else { return true } },
+                      "and it is not quit on a guess either: it may be the hand-over's product after all")
+        XCTAssertNil(sim.state.intents[Sim.word], "the app is running: nothing is owed")
+    }
+
+    /// Soon after the hand-over it is taken for the product, as at a start of the tool.
+    func testAStartSoonAfterAHandOverIsTakenForItsProduct() throws {
+        let sim = reopenInFlight(unreadable: true)
+        let held = try XCTUnwrap(sim.state.pendingLaunches[Sim.word])
+        _ = step(sim, .launchCompleted(bundleID: Sim.word, opID: held.opID, outcome: LaunchOutcome(key: nil, error: "cannot be opened")))
+        XCTAssertEqual(phase(sim, Sim.word), .awaitingUser)
+        // The launch goes through after all (measured once); the list does not show it yet.
+        sim.world.now += 2
+        let product = ProcKey(pid: 7910, start: sim.world.now)
+        sim.world.now += 0.2
+        let repeated = try XCTUnwrap(launchRequests(step(sim, .userResolveIntent(bundleID: Sim.word, reopen: true))).first)
+        sim.world.now += 0.3
+        sim.world.procs.append(Proc(key: product, bundleID: Sim.word, bundlePath: Sim.path(Sim.word), parentIsLaunchd: true,
+                                    extraArgs: [], env: .unreadable))
+        let produced = step(sim, .launchCompleted(bundleID: Sim.word, opID: repeated.opID, outcome: LaunchOutcome(key: product)))
+        XCTAssertEqual(reportKinds(produced, Sim.word), [.launched])
+        XCTAssertEqual(sim.state.ledger[product]?.tz, "Asia/Tokyo")
+    }
+
     // MARK: - V9. A reopen that is due is held back while an instance is listed whose arguments
     // cannot be read, "which ends by itself within seconds". Whether that state occurs at all,
     // and whether it always ends, has not been measured; the hold had no bound. When it did not
