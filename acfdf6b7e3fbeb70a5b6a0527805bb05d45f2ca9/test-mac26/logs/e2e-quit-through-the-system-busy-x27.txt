@@ -1,0 +1,19 @@
+zone set to Asia/Tokyo
+rule: ZCFixture → follow (ask)
+pids=['36067'], report: pid=36067 zone=GMT TZ=None
+restarted ZCFixture (Asia/Tokyo)
+busy: the restart that was under way answered with exit 0
+pids=['36371'], report: pid=36371 zone=Asia/Tokyo TZ=Asia/Tokyo
+busy: process 36063 was gone after about 0.0 s
+{
+  "allExited" : true,
+  "bundleIdentifier" : "app.zonecloak.ZoneCloak",
+  "instances" : [
+    {
+      "accepted" : true,
+      "exitedAfterSeconds" : 6.0068470239639282,
+      "pid" : 36063
+    }
+  ],
+  "timeoutSeconds" : 30
+}
