@@ -41,7 +41,15 @@ case "$*" in
     fi
     if listed "${FAKE_STATUS_BLOCK:-}"; then
       : >"$ZC_FAKE/blocked"
+      # The real command is a program and dies of an interrupt at once. A shell does not always:
+      # one that is waiting for a child which happens to end normally in that instant takes the
+      # interrupt for the child's business and carries on (seen once in some hundred runs, with
+      # bash 3.2 on macOS 15: this loop went on for ever and the installer above it waited).
+      # With a trap the interrupt is acted on whenever it arrives.
+      trap 'exit 130' INT
+      trap 'exit 143' TERM
       while [ ! -e "$ZC_FAKE/release" ]; do /bin/sleep 0.05; done
+      trap - INT TERM
     fi
     if listed "${FAKE_NO_ANSWER:-}"; then
       echo "ZoneCloak did not answer" >&2
