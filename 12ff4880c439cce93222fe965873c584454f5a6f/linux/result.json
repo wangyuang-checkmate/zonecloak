@@ -1,0 +1,63 @@
+{
+ "commit": "12ff4880c439cce93222fe965873c584454f5a6f",
+ "experiments": {},
+ "host": {
+  "machine": "x86_64",
+  "os": "Ubuntu 24.04",
+  "swift": "Swift version 6.4.3 (swift-6.4.3-RELEASE)",
+  "system": "Linux"
+ },
+ "job": "linux",
+ "mode": "ui",
+ "status": "pass",
+ "steps": [
+  {
+   "log": "logs/swift-build.txt",
+   "name": "swift build",
+   "seconds": 34,
+   "status": "pass"
+  },
+  {
+   "log": "logs/swift-test.txt",
+   "name": "swift test",
+   "seconds": 75,
+   "status": "pass"
+  },
+  {
+   "log": "logs/python-syntax.txt",
+   "name": "python syntax",
+   "seconds": 0,
+   "status": "pass"
+  },
+  {
+   "log": "logs/beacon-tests.txt",
+   "name": "beacon tests",
+   "seconds": 2,
+   "status": "pass"
+  },
+  {
+   "log": "logs/installer-tests.txt",
+   "name": "installer tests",
+   "seconds": 29,
+   "status": "pass"
+  },
+  {
+   "log": "logs/release-path-tests.txt",
+   "name": "release path tests",
+   "seconds": 87,
+   "status": "pass"
+  },
+  {
+   "log": "logs/shellcheck.txt",
+   "name": "shellcheck",
+   "seconds": 5,
+   "status": "pass"
+  },
+  {
+   "log": "logs/plan.json-is-valid.txt",
+   "name": "plan.json is valid",
+   "seconds": 0,
+   "status": "pass"
+  }
+ ]
+}
