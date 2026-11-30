@@ -364,6 +364,7 @@ public enum Planner {
             state.seen = []
             state.pendingLaunches = [:]
             state.lateLaunches = [:]
+            state.lapsedLaunches = [:]
             state.suspendedUntil = nil
             state.draining = false
             state.handedOver = [:]
@@ -467,6 +468,23 @@ public enum Planner {
                 pending = late.pending
                 state.lateLaunches[opID] = nil
             } else {
+                // A launch that was given up long ago has completed after all. It is not
+                // honoured: nothing is recorded and nothing is reported. But the process it
+                // names may be its work, and then no other launch that carried another zone
+                // may claim that process, before this or after.
+                if let lapsed = state.lapsedLaunches[opID], lapsed.bundleID == b {
+                    state.lapsedLaunches[opID] = nil
+                    if let key = outcome.key, lapsed.pending.couldHaveMade(key) {
+                        var others = state.lateLaunches.values.filter { $0.bundleID == b }.map(\.pending)
+                        if let live = state.pendingLaunches[b] { others.append(live) }
+                        let claimed = state.ledger[key].map { $0.tz != lapsed.pending.tz } ?? false
+                        if claimed || others.contains(where: { $0.tz != lapsed.pending.tz && $0.couldHaveMade(key) }) {
+                            state.contested.insert(key)
+                            state.ledger[key] = nil
+                            actions.append(.log("a launch of \(b) that was given up and a later one ended in one process; the zone it was started with is not known"))
+                        }
+                    }
+                }
                 break
             }
             // Whether this is the completion of the reopen in flight is said by the launch it is
@@ -485,7 +503,8 @@ public enum Planner {
                 // fits it too (the system starts an app once and hands a second open to that
                 // instance). Which of them it was is not known, so the process is treated like
                 // an instance that was there before: nothing is recorded about its zone.
-                var rivals = state.lateLaunches.values.filter { $0.bundleID == b }.map(\.pending)
+                var rivals = (Array(state.lateLaunches.values) + Array(state.lapsedLaunches.values))
+                    .filter { $0.bundleID == b }.map(\.pending)
                 if let live = state.pendingLaunches[b] { rivals.append(live) }
                 let disputed = state.contested.contains(key)
                     || (state.ledger[key].map { $0.tz != pending.tz } ?? false)
@@ -693,7 +712,16 @@ public enum Planner {
             actions.append(.log("launch of \(b) has not completed after \(Int(config.timing.launchTimeout)) s"))
             actions.append(.report(AppReport(b, .launchStalled)))
         }
-        state.lateLaunches = state.lateLaunches.filter { world.now < $0.value.pending.openedAt + config.timing.intentExpiry }
+        // Given up for good after the time a late completion is honoured for. What is given up
+        // is remembered until its completion arrives (see `lapsedLaunches`); a handful at most,
+        // and never more than the newest of them.
+        for (opID, late) in state.lateLaunches where world.now >= late.pending.openedAt + config.timing.intentExpiry {
+            state.lateLaunches[opID] = nil
+            state.lapsedLaunches[opID] = late
+        }
+        if state.lapsedLaunches.count > 32 {
+            for opID in state.lapsedLaunches.keys.sorted().dropLast(32) { state.lapsedLaunches[opID] = nil }
+        }
     }
 
     /// The logout that a power-off notification announced did not happen: the session is still

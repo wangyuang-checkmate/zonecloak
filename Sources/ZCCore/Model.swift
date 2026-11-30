@@ -497,6 +497,11 @@ public struct EngineState: Equatable, Sendable {
     /// Launches whose completion is overdue, by operation number. They no longer block their app,
     /// but a completion that still arrives is honoured.
     public var lateLaunches: [Int: LateLaunch] = [:]
+    /// Launches that were given up for good (no completion within the time a late one is
+    /// honoured for), by operation number, until their completion does arrive. A completion
+    /// that arrives for one is not honoured; they are remembered because the system may still go
+    /// through with such a launch, and the process it then makes is not another launch's.
+    public var lapsedLaunches: [Int: LateLaunch] = [:]
     /// The tool is about to exit: restarts in flight are finished, no automatic one is started.
     public var draining: Bool = false
     /// Reopens that an earlier run of the tool handed to the system and whose product was not
