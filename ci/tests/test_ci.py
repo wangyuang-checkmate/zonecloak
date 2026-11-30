@@ -302,7 +302,7 @@ class EndToEndSkipTests(TreeTestCase):
         steps = self.tree.steps()
         self.assertEqual([step for step in steps if step["status"] == "skip"], [])
         failed = [step["name"] for step in steps if step["status"] == "fail"]
-        self.assertEqual(len([name for name in failed if "browser" not in name]), 10, failed)
+        self.assertEqual(len([name for name in failed if "browser" not in name]), 12, failed)
         self.assertEqual(len([name for name in failed if "browser" in name]), 4, failed)
         self.assertEqual(self.tree.verdicts(), {"S6-chrome": "FAIL", "S6-edge": "FAIL", "S6-firefox": "FAIL", "S6-safari": "FAIL"})
         folded = self.tree.run("bash", "-c", ". ci/lib.sh && finish_result")
