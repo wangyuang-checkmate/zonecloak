@@ -370,6 +370,72 @@ final class PlannerLifecycleReviewTests: XCTestCase {
         XCTAssertEqual(sim.status(only), .needsRelaunch)
     }
 
+    // The same after the older launch has been given up for good (ten minutes without a
+    // completion): the system can still go through with it, and when it does only then, the
+    // process it makes is named by the completion of a newer launch as well. Found by the random
+    // driver (seed 501253 with short time constants and no deaths of the tool).
+
+    func testL7_aLaunchGivenUpLongAgoIsStillAPossibleMakerOfTheProcess() throws {
+        for lapsedCompletesFirst in [true, false] {
+            let sim = Sim()
+            sim.envUnreadable = [Sim.word]
+            sim.rule(Sim.word, .follow, enforce: .ask)
+            sim.start()
+            var produced = step(sim, userLaunch(Sim.word))
+            let first = try XCTUnwrap(launchRequests(produced).first)
+            XCTAssertEqual(first.environment["TZ"], "Asia/Tokyo")
+            // The open hangs behind a system dialog for longer than a late completion is honoured.
+            sim.world.now += sim.config.timing.intentExpiry + 30
+            _ = step(sim, .tick)
+            XCTAssertTrue(sim.state.lateLaunches.isEmpty, "precondition: the launch is no longer waited for")
+            sim.config.manualZone = "America/Los_Angeles"
+            _ = step(sim, .configChanged)
+            produced = step(sim, userLaunch(Sim.word))
+            let second = try XCTUnwrap(launchRequests(produced).first)
+            XCTAssertEqual(second.environment["TZ"], "America/Los_Angeles")
+
+            // Now somebody answers the dialog: the system starts the app, for the request it had first.
+            sim.world.now += 0.2
+            let only = ProcKey(pid: 7200, start: sim.world.now)
+            sim.world.procs.append(Proc(key: only, bundleID: Sim.word, bundlePath: Sim.path(Sim.word), parentIsLaunchd: true,
+                                        extraArgs: [], env: .unreadable))
+            sim.world.now += 0.5
+            let order = lapsedCompletesFirst ? [first.opID, second.opID] : [second.opID, first.opID]
+            for opID in order {
+                _ = step(sim, .launchCompleted(bundleID: Sim.word, opID: opID, outcome: LaunchOutcome(key: only)))
+                sim.world.now += 0.3
+            }
+            _ = step(sim, .procsChanged)
+            XCTAssertNil(sim.state.ledger[only], "which of the two launches made it is not known (given up first: \(lapsedCompletesFirst))")
+            XCTAssertEqual(sim.status(only), .needsRelaunch, "given up first: \(lapsedCompletesFirst)")
+        }
+    }
+
+    // And a launch that was given up does not cast doubt on a later one for ever: once its own
+    // completion has come (here: a failure), it is no possible maker any more.
+    func testL7_aLaunchGivenUpLongAgoIsForgottenOnceItHasCompleted() throws {
+        let sim = Sim()
+        sim.envUnreadable = [Sim.word]
+        sim.rule(Sim.word, .follow, enforce: .ask)
+        sim.start()
+        let first = try XCTUnwrap(launchRequests(step(sim, userLaunch(Sim.word))).first)
+        sim.world.now += sim.config.timing.intentExpiry + 30
+        _ = step(sim, .tick)
+        sim.config.manualZone = "America/Los_Angeles"
+        _ = step(sim, .configChanged)
+        // The dialog is dismissed: the old launch reports that it failed.
+        _ = step(sim, .launchCompleted(bundleID: Sim.word, opID: first.opID, outcome: LaunchOutcome(key: nil, error: "cancelled")))
+        let second = try XCTUnwrap(launchRequests(step(sim, userLaunch(Sim.word))).first)
+        sim.world.now += 0.2
+        let made = ProcKey(pid: 7300, start: sim.world.now)
+        sim.world.procs.append(Proc(key: made, bundleID: Sim.word, bundlePath: Sim.path(Sim.word), parentIsLaunchd: true,
+                                    extraArgs: [], env: .unreadable))
+        sim.world.now += 0.5
+        _ = step(sim, .launchCompleted(bundleID: Sim.word, opID: second.opID, outcome: LaunchOutcome(key: made)))
+        XCTAssertEqual(sim.state.ledger[made]?.tz, "America/Los_Angeles")
+        XCTAssertEqual(sim.status(made), .active(.injected))
+    }
+
     // L8. The tool quits the user's instance and reopens it while only instances of somebody
     // else are left. Even when those happen to have the wanted zone, the open asks for a new
     // instance: otherwise it lands on one of them, the outcome is reported as "delivered", and
