@@ -336,10 +336,10 @@ private struct Context {
         return ZoneCatalog.offsetLabel(seconds: seconds)
     }
 
-    /// "Asia/Tokyo · UTC+9"
+    /// "Asia/Tokyo · UTC+9"; a zone that is its own offset ("UTC") is written once.
     func zoneLine(_ zone: ZoneID) -> String {
         let label = offset(zone)
-        return label.isEmpty ? zone : "\(zone) · \(label)"
+        return label.isEmpty || label == zone ? zone : "\(zone) · \(label)"
     }
 
     /// "Tokyo — Asia/Tokyo · UTC+9"

@@ -366,8 +366,10 @@ private struct ChoiceView: View {
 private enum AppIcons {
     private static var known: [String: NSImage] = [:]
 
-    static func icon(_ path: String) -> NSImage {
+    /// `nil` when nothing is at that path (the system would hand out the icon of a blank document).
+    static func icon(_ path: String) -> NSImage? {
         if let image = known[path] { return image }
+        guard FileManager.default.fileExists(atPath: path) else { return nil }
         let image = NSWorkspace.shared.icon(forFile: path)
         known[path] = image
         return image
@@ -378,7 +380,35 @@ private struct AppRow: View {
     let item: AppItem
     let send: Send
 
+    /// A row with nothing to set and nothing to explain (an app in a list) is one line, its
+    /// buttons at the end of it.
+    private var isPlain: Bool {
+        item.mode == nil && item.enforce == nil && item.detail == nil && item.enforceNote == nil
+    }
+
     var body: some View {
+        if isPlain {
+            HStack(alignment: .center, spacing: 10) {
+                icon
+                    .frame(width: 28, height: 28)
+                Text(verbatim: item.name)
+                    .fontWeight(.medium)
+                if !item.status.isEmpty {
+                    Text(verbatim: item.status)
+                        .font(.callout)
+                        .foregroundStyle(toneColor(item.tone))
+                }
+                Spacer(minLength: 8)
+                ForEach(item.actions) { action in
+                    ActionButton(item: action, send: send)
+                }
+            }
+        } else {
+            full
+        }
+    }
+
+    private var full: some View {
         HStack(alignment: .top, spacing: 10) {
             icon
                 .frame(width: 32, height: 32)
@@ -423,8 +453,8 @@ private struct AppRow: View {
     }
 
     @ViewBuilder private var icon: some View {
-        if let path = item.path {
-            Image(nsImage: AppIcons.icon(path))
+        if let path = item.path, let image = AppIcons.icon(path) {
+            Image(nsImage: image)
                 .resizable()
         } else {
             Image(systemName: "app.dashed")
