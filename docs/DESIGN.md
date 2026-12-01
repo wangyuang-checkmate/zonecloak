@@ -327,6 +327,14 @@ actual(p)   = 环境可读 ? (其中的 TZ ?? systemZone) : (台账里的显式 
 | H2 用户代理 | 通过 | 用户写在 `~/Library/LaunchAgents` 的 plist 引导进 `gui/<uid>`，ad-hoc 签名的代理即时启动、被杀后 10 s 拉起。SMAppService 也成功，但只在 SIP 关闭的 runner 上，不作依据 |
 | K1 客户端接口 | 通过 | 真实 mihomo（v1.19.34）六种情形全部如预期：用户临时目录的套接字、命令行与配置文件里的密钥、root 内核的 `/tmp/clashx_meta_*.sock`、应用设置文件、密钥不对即“上锁”、什么都没有。`/configs` 的 tun 有 `device`；GLOBAL 默认停在 DIRECT；`/proxies` 用分块传输 |
 
+### 0.3.0 实验第 2 轮（2026-12-01；同上三个系统）
+
+| 实验 | 结果 | 要点 |
+|---|---|---|
+| K1 本机解析器 | 通过 | root 的 mihomo 在 127.0.0.1 上应答 DNS（UDP 与 TCP）：以 root 运行的 `probe-resolver`（libproc 列出监听者）认出它是客户端的内核；普通用户看不到 root 进程的套接字。由此助手能确认“本机上的程序”就是 VPN 客户端 |
+| W1 WebKit 进程归属 | 判定规则过严，实质成立 | Safari 的资源 coalition（`proc_pidinfo` flavor 20，任何进程都能读）里是 Safari、它的 WebContent 和 Networking 进程（与 `launchctl procinfo` 的“责任进程”完全一致），以及为 Safari 工作的 XPC 服务（SearchHelper、SandboxBroker、打开/存储面板、QuickLook、音频沙盒助手）：这些都该与 Safari 一起冻结。系统库的责任进程查询也可用且一致。Chrome 的 9 个子进程都在它自己的 coalition 里。冻结范围因此取“受保护应用主进程的资源 coalition”加它的进程树 |
+| E1b Preboot | 失败 | `diskutil apfs updatePreboot /` 正常结束（2–3 s），但不更新时区副本。SIP 开启时没有别的办法改它：助手每次改完时区都核对一遍，不一致就在“这台 Mac 上藏不住的”里如实列出 |
+
 ## 6. 待裁决的问题
 
 | 实验 | 问题 | 失败时的退路 |
