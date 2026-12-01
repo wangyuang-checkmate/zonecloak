@@ -1,3 +1,0 @@
-idle: process 35779 was gone after about 0.1 s
-busy: the restart that was under way answered with exit 0
-busy: process 35842 was gone after about 0.0 s
