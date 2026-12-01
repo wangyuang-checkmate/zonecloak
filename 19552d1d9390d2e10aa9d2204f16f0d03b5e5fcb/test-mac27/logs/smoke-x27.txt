@@ -1,0 +1,41 @@
+[06:03:44] step: hello plain (x27)
+[06:03:44] step: hello with zone (x27)
+{
+ "build": "x27",
+ "controlHasNoTZ": true,
+ "controlZone": "GMT",
+ "foundationFollowsTZ": true,
+ "launchedByLaunchd": true,
+ "libcFollowsTZ": true,
+ "openEnvWorks": true,
+ "os": "Version 27.0.1 (Build 26A434)",
+ "version": "0.2.1-dev"
+}[06:03:45] step: open --env reaches the app (x27)
+[06:03:45] step: Foundation follows TZ (x27)
+[06:03:45] step: libc follows TZ (x27)
+[06:03:46] step: command line: version (x27)
+[06:03:46] step: command line: usage error is exit 2 (x27)
+[06:03:46] step: the app starts on demand and answers (x27)
+[06:03:47] step: the app is running (x27)
+[06:03:47] step: zone (x27)
+[06:03:47] step: status as JSON (x27)
+[06:03:47] step: self-check (x27)
+[06:03:54] step: the self-check verified everything it looked at (x27)
+[06:03:54] step: environment check as JSON (x27)
+[06:03:55] step: environment check as text (x27)
+[06:03:55] step: the environment check judged this runner and named nothing (x27)
+[06:03:55] step: netstat shows loopback listeners, root's too, as the check reads them (x27)
+[06:03:57] step FAILED (1): netstat shows loopback listeners, root's too, as the check reads them (x27)
+ci/smoke.sh: line 130:  2071 Terminated: 15          python3 -c 'import socket,time; s=socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(("127.0.0.1", 18080)); s.listen(1); time.sleep(10)'
+ci/smoke.sh: line 130:  2072 Terminated: 15          sudo -n python3 -c 'import socket,time; s=socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(("127.0.0.1", 18081)); s.listen(1); time.sleep(10)'
+own listener not shown as expected
+[06:03:58] step: a rule with automatic repair for Safari (x27)
+[06:03:58] step: self-check with session and browsers (x27)
+[06:04:39] step: the self-check verified all four browsers (x27)
+[06:04:39] step: the same report has the session check (x27)
+[06:04:40] step: the engine left the self-check's own Safari alone (x27)
+[06:04:40] step: the rule for Safari is removed again (x27)
+[06:04:42] step: the self-check left no browser running without saying so (x27)
+[06:04:43] step: the self-check left no files behind (x27)
+[06:04:48] step: quit (x27)
+[06:04:49] step: the app is gone (x27)

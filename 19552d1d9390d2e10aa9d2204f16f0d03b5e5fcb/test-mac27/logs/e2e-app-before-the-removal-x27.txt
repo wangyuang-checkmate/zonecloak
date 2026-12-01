@@ -1,0 +1,2 @@
+2026-12-01T06:13:29Z started for a command, version 0.2.1-dev, process 48115, waited 0.0 s for the state directory
+2026-12-01T06:13:30Z window at start: no (started to answer a command); 692 s after the login, login item not-found, marked as a login-item start: false, opened by event oapp

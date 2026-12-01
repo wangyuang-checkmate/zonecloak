@@ -1,0 +1,55 @@
+pressed
+pressed
+the page does not show: Checking
+Overview (1) | Apps | Time Zone | [Self-check] | Settings
+# Self-check
+Checks whether the zone really takes effect on this Mac.
+
+## Environment Check
+A read-only check: it needs no administrator rights and sends nothing over the network. It looks at what this Mac shows other apps: whether traffic goes through the VPN, IPv6 and DNS, the system zone, the city the system keeps, Location Services, the computer's name. The report holds conclusions only: no zone names, cities or addresses.
+[Check Environment]
+
+The self-check starts ZoneCloak's own small helper a few times and looks at the zone it reads. It never quits or restarts your apps.
+(off) Also check the installed browsers
+  Chrome, Edge and Firefox are each opened for a few seconds with a throw-away profile; Safari only when it is not running.
+(off) Also check session-wide variables
+  Puts a test zone into the login session for a few seconds, then takes it back.
+[Run the Self-check]
+
+## Result
++ The core mechanism works on this Mac.
+[PASS] zone given at launch reaches libc and Foundation
+  env=target, foundation=target, libc=target
+[PASS] control: without a zone the real zone is read
+  env=none, foundation=real
+[PASS] web content process (WKWebView) follows the zone given at launch
+  web=target, control=real
+[PASS] the environment of a process the tool started can be read back
+  environment=readable, TZ=target
+[INFO] the environment of another app (Finder) can be read back
+  environment=readable, TZ=none
+[PASS] graceful quit: accepted, and the process exits
+  request=accepted, exit=0.1s
+[INFO] login item
+  status=not-found
+[INFO] install location
+  in-applications-folder=no
+[Copy the Report]
+
+## The report
+| ZoneCloak 0.2.1-dev self-check
+| macOS 27.0.1 (26A434) · arm64 · SIP off
+| 
+| [PASS] zone given at launch reaches libc and Foundation  (env=target, foundation=target, libc=target)
+| [PASS] control: without a zone the real zone is read  (env=none, foundation=real)
+| [PASS] web content process (WKWebView) follows the zone given at launch  (web=target, control=real)
+| [PASS] the environment of a process the tool started can be read back  (environment=readable, TZ=target)
+| [INFO] the environment of another app (Finder) can be read back  (environment=readable, TZ=none)
+| [PASS] graceful quit: accepted, and the process exits  (request=accepted, exit=0.1s)
+| [INFO] login item  (status=not-found)
+| [INFO] install location  (in-applications-folder=no)
+| 
+| Result: the core mechanism works on this Mac.
+| This report contains no IP address, user name or path; zones appear only as target / real / other.
+
+= Protection is on  [OK]

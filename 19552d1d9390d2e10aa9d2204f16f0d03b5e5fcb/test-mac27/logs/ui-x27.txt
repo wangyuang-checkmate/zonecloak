@@ -1,0 +1,48 @@
+[06:04:50] step: ui: this machine's screen and capture tool (x27)
+[06:04:50] step: ui: the bundle has its icon (x27)
+[06:04:51] step: ui: the window opens and the app gets a Dock icon (x27)
+[06:04:54] step: ui: a picture of the window can be had (x27)
+[06:04:55] step: ui: controls are pressed by name (x27)
+[06:04:59] step: ui: closing the window leaves the app in the menu bar (x27)
+[06:05:01] step: ui: opening the app again shows the window (x27)
+[06:05:02] step: ui: a second process hands over and leaves (x27)
+[06:05:07] step: ui: started by hand, the window comes (x27)
+[06:05:09] step: ui: started for a command, it does not (x27)
+[06:05:12] step: ui: the menu-bar item (x27)
+[06:05:18] step: ui: every page in both languages (x27)
+[06:06:22] step: ui: the fixture of the scenes (x27)
+[06:06:23] step: ui: scene, the first steps and the zone (x27)
+[06:06:29] step: ui: scene, a rule added, changed and removed (x27)
+[06:06:35] step: ui: scene, an app is restarted from the window (x27)
+[06:06:46] step: ui: scene, the switch (x27)
+[06:06:48] step: ui: scene, the self-check and its report (x27)
+[06:06:58] step FAILED (1): ui: scene, the self-check and its report (x27)
+[PASS] graceful quit: accepted, and the process exits
+  request=accepted, exit=0.1s
+[INFO] login item
+  status=not-found
+[INFO] install location
+  in-applications-folder=no
+[Copy the Report]
+
+## The report
+| ZoneCloak 0.2.1-dev self-check
+| macOS 27.0.1 (26A434) · arm64 · SIP off
+| 
+| [PASS] zone given at launch reaches libc and Foundation  (env=target, foundation=target, libc=target)
+| [PASS] control: without a zone the real zone is read  (env=none, foundation=real)
+| [PASS] web content process (WKWebView) follows the zone given at launch  (web=target, control=real)
+| [PASS] the environment of a process the tool started can be read back  (environment=readable, TZ=target)
+| [INFO] the environment of another app (Finder) can be read back  (environment=readable, TZ=none)
+| [PASS] graceful quit: accepted, and the process exits  (request=accepted, exit=0.1s)
+| [INFO] login item  (status=not-found)
+| [INFO] install location  (in-applications-folder=no)
+| 
+| Result: the core mechanism works on this Mac.
+| This report contains no IP address, user name or path; zones appear only as target / real / other.
+
+= Protection is on  [OK]
+[06:07:00] step: ui: scene, the environment check and its report (x27)
+[06:07:05] step: ui: scene, restore everything, then quit (x27)
+[06:07:14] step: ui: the app quits when asked (x27)
+[06:07:15] step: ui: no crash reports (x27)
