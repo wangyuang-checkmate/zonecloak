@@ -1,0 +1,3 @@
+Connecting to the system helper…
+system helper: no answer for 7 s
+exit: not confirmed
