@@ -16,6 +16,9 @@ if arguments.first == "make-icon" {
 if arguments.first == "probe-listening" {
     ProbeListening.run(arguments)
 }
+if arguments.first == "probe-client" {
+    ProbeClient.run(arguments)
+}
 
 if arguments.isEmpty && isatty(STDIN_FILENO) == 0 {
     // Top-level code runs on the main thread; say so, so that the main-actor types can be used.
