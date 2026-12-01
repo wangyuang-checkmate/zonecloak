@@ -1,0 +1,36 @@
+[22:28:17] step: z3: prepare: mihomo, the auth harness, the fixture (x27)
+[22:28:22] step: z3: the released 0.2.1 with rules and a login item (x27)
+[22:28:25] step: z3: install (the README's pipe) (x27)
+[22:28:31] step: z3: the old rules reached the helper, the old login item is off (x27)
+[22:28:32] step: z3: every part installed as it should be (x27)
+[22:28:33] step: z3: the agent under launchd (H2-gui) (x27)
+[22:28:51] step: z3: the helper's self-test reaches the window (x27)
+[22:28:51] step: z3: a VPN: a node and a client core with TUN (x27)
+[22:28:54] step: z3: the exit is confirmed through the node and the zone follows (x27)
+[22:33:54] step FAILED (1): z3: the exit is confirmed through the node and the zone follows (x27)
+the helper's status did not come to say: s.get('exit', {}).get('state') == 'confirmed' and s.get('acceptedZone') (within 300 s; last answer in data/z3-status-follow.json)
+[22:33:54] step: z3: the protected apps run while the lock is clear (x27)
+[22:35:01] step FAILED (1): z3: the protected apps run while the lock is clear (x27)
+{"all": null, "gone": [], "label": "running", "seconds": {"85752": null, "85768": null}, "want": "running"}
+the protected apps did not run while the lock was clear
+[22:35:01] step: z3: the core stops: frozen within 1 s (x27)
+[22:35:02] step: z3: a protected app opened during the freeze is stopped (x27)
+[22:35:03] step: z3: the core comes back: running once confirmed (x27)
+[22:39:04] step FAILED (1): z3: the core comes back: running once confirmed (x27)
+{"all": null, "gone": [], "label": "thaw", "seconds": {"85768": null, "88186": null}, "want": "running"}
+[22:39:04] step: z3: the node changes: frozen until confirmed (x27)
+[22:43:05] step FAILED (1): z3: the node changes: frozen until confirmed (x27)
+{"all": 0.0, "gone": [], "label": "node-freeze", "seconds": {"85768": 0.0, "88186": 0.0}, "want": "stopped"}
+{"all": null, "gone": [], "label": "node-thaw", "seconds": {"85768": null, "88186": null}, "want": "running"}
+the apps did not run again once the new node was confirmed
+[22:43:05] step: z3: the session ends: running; it resumes: frozen (x27)
+[22:47:08] step FAILED (1): z3: the session ends: running; it resumes: frozen (x27)
+{"all": 0.0, "gone": [], "label": "session-frozen", "seconds": {"85768": 0.0, "88186": 0.0}, "want": "stopped"}
+{"all": 0.0, "gone": [], "label": "session-refused", "seconds": {"85768": 0.0, "88186": 0.0}, "want": "stopped"}
+{"all": 0.0, "gone": [], "label": "session-ending", "seconds": {"85768": 0.0, "88186": 0.0}, "want": "running"}
+{"all": 0.0, "gone": [], "label": "session-resumed", "seconds": {"85768": 0.0, "88186": 0.0}, "want": "stopped"}
+{"all": null, "gone": [], "label": "session-thaw", "seconds": {"85768": null, "88186": null}, "want": "running"}
+[22:47:08] step: z3: the administrator's approval, measured (H1-auth) (x27)
+[22:47:17] skip: z3: the agent's own administrator path (x27) (a real click only; the helper's side is measured by the H1-auth step)
+[22:47:17] step: z3: uninstall: the zone is back, nothing is left (x27)
+[22:47:40] verdict: Z3 = FAIL (see the z3 steps)

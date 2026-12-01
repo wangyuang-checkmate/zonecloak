@@ -1,0 +1,46 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-01 22:44:53.620 Df timed[128:2507f] [com.apple.network:path] nw_path_libinfo_path_check [84A13D5F-1A8E-41BC-911C-E0BEF4864781 Hostname#0fa23833:123 tcp, legacy-socket, attribution: developer]
+	libinfo check path: <private>
+2026-12-01 22:44:55.636 E  timed[128:2507f] [com.apple.timed:text] errno is 0 Undefined error: 0
+2026-12-01 22:44:55.636 Df timed[128:2507f] [com.apple.timed:data] cmd,ntpPacket,result,6,t1,83aa84a2.4e38fb15,t2,0.0,t3,0.0,t4,28ccabad.f0d6931c,leap,00,delay,00.00,dispersion,00.00,
+2026-12-01 22:44:55.636 Df timed[128:2507f] [com.apple.timed:data] cmd,fetchTime,num,0,result,6,mach,37735609628,tv_sec,-2208988800,tv_usec,0,delay,-1524488436.364783,dispersion,0.000000,more,1,ip,198.18.0.9,port,123,slept,0,use_service_port,0
+2026-12-01 22:44:55.636 Df timed[128:2507f] [com.apple.network:path] nw_path_libinfo_path_check [35498468-93EF-4571-A47A-3225A05BFB2E Hostname#0fa23833:123 tcp, legacy-socket, attribution: developer]
+	libinfo check path: <private>
+2026-12-01 22:44:57.654 E  timed[128:2507f] [com.apple.timed:text] errno is 0 Undefined error: 0
+2026-12-01 22:44:57.654 Df timed[128:2507f] [com.apple.timed:data] cmd,ntpPacket,result,6,t1,83aa84a4.51be14e7,t2,0.0,t3,0.0,t4,b5d5b6a2.e1834f2a,leap,00,delay,00.00,dispersion,00.00,
+2026-12-01 22:44:57.654 Df timed[128:2507f] [com.apple.timed:data] cmd,fetchTime,num,1,result,6,mach,37784049481,tv_sec,-2208988800,tv_usec,0,delay,841691646.561603,dispersion,0.000000,more,1,ip,198.18.0.9,port,123,slept,0,use_service_port,0
+2026-12-01 22:44:57.654 Df timed[128:2507f] [com.apple.timed:text] NTP failed 4 times, switching off of high source port.
+2026-12-01 22:44:57.658 Df timed[128:2507f] [com.apple.network:path] nw_path_libinfo_path_check [92CC518D-7B37-4121-8408-77B6E696138C Hostname#0fa23833:123 tcp, legacy-socket, attribution: developer]
+	libinfo check path: <private>
+2026-12-01 22:44:59.671 E  timed[128:2507f] [com.apple.timed:text] errno is 0 Undefined error: 0
+2026-12-01 22:44:59.671 Df timed[128:2507f] [com.apple.timed:data] cmd,ntpPacket,result,6,t1,83aa84a6.575f37e2,t2,0.0,t3,0.0,t4,fb2ad228.72a21c1c,leap,00,delay,00.00,dispersion,00.00,
+2026-12-01 22:44:59.671 Df timed[128:2507f] [com.apple.timed:data] cmd,fetchTime,num,2,result,6,mach,37832460501,tv_sec,-2208988800,tv_usec,0,delay,2004897154.106489,dispersion,0.000000,more,1,ip,198.18.0.9,port,123,slept,0,use_service_port,0
+2026-12-01 22:44:59.671 Df timed[128:2507f] [com.apple.timed:data] cmd,SYNC,rtc_s,1796165099.872822046,unc_s,0.000500000,mach,37832467177
+2026-12-01 22:44:59.671 Df timed[128:2507f] [com.apple.timed:text] Done bursting
+2026-12-01 22:44:59.672 Df timed[128:4c13d] [com.apple.timed:data] cmd,checkActiveTimeSourceRequired,rtc_s,1796165100.373017,bb_want_unc_s,inf,want_unc_s,0.050000,bb_want_rtc_s,inf,want_rtc_s,-inf
+2026-12-01 22:44:59.672 Df timed[128:4c13d] [com.apple.timed:text] TDTF,WrongPredictState,Current,rtc,1795412365.679,utc,817105165.691,sf,1.00000002,utcStd,14.23788284,sfStd,0.00009560,PredictState,rtc,0.000,utc,-978307239.355,sf,1.00000002,utcStd,7325332.50449703,sfStd,0.00706552,dRtc,-1795412365.679,dUtc,-1795412405.046,ddtc,39.367,lastRtc,0.000,rtc,1795412365.679
+2026-12-01 22:44:59.672 Df timed[128:4c13d] [com.apple.timed:text] Want active time in 0.00min. Remaining retry interval: 14.899095min.
+2026-12-01 22:44:59.672 Df timed[128:4c13d] [com.apple.timed:text] Unscheduling wanted job
+2026-12-01 22:44:59.672 Df timed[128:4c13d] [com.apple.timed:text] Scheduling wanted job to fire in 893.945694 seconds
+2026-12-01 22:47:08.586 A  writeconfig[268:ef9b] (Security) SecKeyVerifySignature
+2026-12-01 22:47:08.586 A  writeconfig[268:ef9b] (Security) SecTrustEvaluateIfNecessary
+2026-12-01 22:47:08.588 Df writeconfig[268:ef9b] [com.apple.xpc:connection] [0x91b0a8000] activating connection: mach=false listener=false peer=true name=com.apple.systemadministration.writeconfig.peer[13347].0x91b0a8000
+2026-12-01 22:47:10.132 Df writeconfig[268:244a9] ### suspendPerUserLaunchd:502 suspend:1 failed
+2026-12-01 22:47:11.014 Df writeconfig[268:ef9b] ### suspendPerUserLaunchd:502 suspend:0 failed
+2026-12-01 22:47:11.489 A  writeconfig[268:ef9b] (SharedFileList) #SFLAPI LSSharedFileListCreate
+2026-12-01 22:47:11.494 Df writeconfig[268:ef9b] [com.apple.xpc:connection] [0x91acd4280] activating connection: mach=true listener=false peer=false name=com.apple.distributed_notifications@1v3
+2026-12-01 22:47:11.494 A  writeconfig[268:53657] (CFOpenDirectory) Open a given node
+2026-12-01 22:47:11.496 Df writeconfig[268:53657] [com.apple.xpc:connection] [0x91acd4140] activating connection: mach=true listener=false peer=false name=com.apple.system.opendirectoryd.api
+2026-12-01 22:47:11.497 A  writeconfig[268:53657] (CFOpenDirectory) Querying records from directories
+2026-12-01 22:47:11.504 A  writeconfig[268:ef9b] (libsystem_info.dylib) Retrieve User by ID
+2026-12-01 22:47:11.504 A  writeconfig[268:ef9b] (CoreServicesInternal) CFURLCreateBookmarkData
+2026-12-01 22:47:11.504 A  writeconfig[268:ef9b] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-01 22:47:11.507 Df writeconfig[268:ef9b] [com.apple.xpc:connection] [0x91acd43c0] activating connection: mach=true listener=false peer=false name=com.apple.lsd.mapdb
+2026-12-01 22:47:11.510 Df writeconfig[268:ef9b] [com.apple.xpc:connection] [0x91b0a8300] activating connection: mach=false listener=false peer=false name=com.apple.coreservices.SharePointManagementService
+2026-12-01 22:47:11.591 A  writeconfig[268:244a9] (CFOpenDirectory) Querying records from directories
+2026-12-01 22:47:11.595 A  writeconfig[268:ef9b] (libsystem_info.dylib) Retrieve User by Name
+2026-12-01 22:47:11.595 A  writeconfig[268:ef9b] (libsystem_info.dylib) Retrieve Group by Name
+2026-12-01 22:47:11.597 Df writeconfig[268:ef9b] [com.apple.xpc:connection] [0x91acd4500] activating connection: mach=true listener=false peer=false name=com.apple.metadata.mds
+2026-12-01 22:47:11.659 Df writeconfig[268:ef9b] [com.apple.xpc:connection] [0x91acd4640] activating connection: mach=true listener=false peer=false name=com.apple.storagekitd.dm
+2026-12-01 22:47:11.669 Df writeconfig[268:ef9b] [com.apple.xpc:connection] [0x91acd4640] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-01 22:47:11.682 Df writeconfig[268:244a9] [com.apple.xpc:connection] [0x91b0a8000] invalidated because the client process (pid 13347) either cancelled the connection or exited

@@ -1,0 +1,3 @@
+{"all": 0.0, "gone": [], "label": "node-freeze", "seconds": {"85768": 0.0, "88186": 0.0}, "want": "stopped"}
+{"all": null, "gone": [], "label": "node-thaw", "seconds": {"85768": null, "88186": null}, "want": "running"}
+the apps did not run again once the new node was confirmed

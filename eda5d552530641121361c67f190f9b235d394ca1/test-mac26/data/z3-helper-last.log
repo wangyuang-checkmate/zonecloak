@@ -1,0 +1,213 @@
+2026-12-01T22:28:27.725Z start (daemon): pin present, owner present, 0 protected apps, 0 processes left frozen, protection on
+2026-12-01T22:28:27.746Z listening
+2026-12-01T22:28:27.750Z start: decision: frozen (routeUnknown, ipv6Unknown, dnsUnknown, exitUnconfirmed, zoneMismatch, automaticZoneUnreadable, locationServicesUnreadable, agentSilent), exit unconfirmed (noReport), guard ok
+2026-12-01T22:28:27.818Z systemsetup lists 443 zones
+2026-12-01T22:28:27.820Z decision: frozen (noTunnel, dnsOutsideTunnel, exitUnconfirmed, zoneMismatch, locationServicesUnreadable, agentSilent), exit unconfirmed (noReport), guard ok
+2026-12-01T22:28:27.821Z fixes: the helper started
+2026-12-01T22:28:27.878Z self-test: SIP disabled, 443 listed zones, resolver is the client unknown, Preboot stale, Location Services no, automatic zone no, agent sound yes
+2026-12-01T22:28:28.693Z fix locationServicesOff: cannotOnThisMac
+2026-12-01T22:28:28.694Z fix cityKeysRemoved: applied
+2026-12-01T22:28:28.694Z fix genericComputerName: applied
+2026-12-01T22:28:28.694Z fix ipconfigVerboseOff: applied
+2026-12-01T22:28:28.758Z admin: status
+2026-12-01T22:28:29.444Z decision: frozen (noTunnel, dnsOutsideTunnel, exitUnconfirmed, zoneMismatch, locationServicesUnreadable), exit unconfirmed (agent), guard ok
+2026-12-01T22:28:29.473Z fix locationServicesOff: applied
+2026-12-01T22:28:29.478Z decision: frozen (noTunnel, dnsOutsideTunnel, exitUnconfirmed, zoneMismatch), exit unconfirmed (agent), guard ok
+2026-12-01T22:28:29.799Z admin: set protected (2 apps)
+2026-12-01T22:28:29.802Z the protected list now holds 2 apps
+2026-12-01T22:28:29.802Z the protected list changed: decision: frozen (noTunnel, dnsOutsideTunnel, exitUnconfirmed, zoneMismatch), exit unconfirmed (agent), guard ok
+2026-12-01T22:28:29.859Z froze 2 processes (1 apps)
+2026-12-01T22:28:31.778Z admin: status
+2026-12-01T22:28:33.769Z admin: status
+2026-12-01T22:28:40.208Z decision: frozen (noTunnel, dnsOutsideTunnel, exitUnconfirmed, zoneMismatch, locationServicesUnreadable), exit unconfirmed (agent), guard ok
+2026-12-01T22:28:40.258Z decision: frozen (noTunnel, dnsOutsideTunnel, exitUnconfirmed, zoneMismatch), exit unconfirmed (agent), guard ok
+2026-12-01T22:28:51.157Z decision: frozen (noTunnel, dnsOutsideTunnel, exitUnconfirmed, zoneMismatch, locationServicesUnreadable), exit unconfirmed (agent), guard ok
+2026-12-01T22:28:51.223Z decision: frozen (noTunnel, dnsOutsideTunnel, exitUnconfirmed, zoneMismatch), exit unconfirmed (agent), guard ok
+2026-12-01T22:28:52.782Z decision: frozen (dnsOutsideTunnel, exitUnconfirmed, zoneMismatch), exit unconfirmed (agent), guard ok
+2026-12-01T22:28:53.428Z the network changed: decision: frozen (dnsOutsideTunnel, exitUnconfirmed, zoneMismatch), exit unconfirmed (agent), guard ok
+2026-12-01T22:28:53.471Z decision: frozen (exitUnconfirmed, zoneMismatch), exit unconfirmed (agent), guard ok
+2026-12-01T22:28:54.775Z admin: status
+2026-12-01T22:28:56.777Z admin: status
+2026-12-01T22:28:58.767Z admin: status
+2026-12-01T22:29:00.822Z admin: status
+2026-12-01T22:29:02.817Z admin: status
+2026-12-01T22:29:04.761Z admin: status
+2026-12-01T22:29:06.819Z admin: status
+2026-12-01T22:29:08.775Z admin: status
+2026-12-01T22:29:10.765Z admin: status
+2026-12-01T22:29:12.827Z admin: status
+2026-12-01T22:29:14.766Z admin: status
+2026-12-01T22:29:16.816Z admin: status
+2026-12-01T22:29:18.805Z admin: status
+2026-12-01T22:29:20.777Z admin: status
+2026-12-01T22:29:22.808Z admin: status
+2026-12-01T22:29:24.789Z admin: status
+2026-12-01T22:29:26.769Z admin: status
+2026-12-01T22:29:27.773Z fixes: a check of the stored cities
+2026-12-01T22:29:28.769Z admin: status
+2026-12-01T22:29:30.786Z admin: status
+2026-12-01T22:29:32.816Z admin: status
+2026-12-01T22:29:34.821Z admin: status
+2026-12-01T22:29:36.777Z admin: status
+2026-12-01T22:29:38.774Z admin: status
+2026-12-01T22:29:40.823Z admin: status
+2026-12-01T22:29:42.791Z admin: status
+2026-12-01T22:29:44.812Z admin: status
+2026-12-01T22:29:46.824Z admin: status
+2026-12-01T22:29:48.826Z admin: status
+2026-12-01T22:29:50.817Z admin: status
+2026-12-01T22:29:52.786Z admin: status
+2026-12-01T22:29:54.830Z admin: status
+2026-12-01T22:29:56.800Z admin: status
+2026-12-01T22:29:58.818Z admin: status
+2026-12-01T22:30:00.760Z admin: status
+2026-12-01T22:30:02.777Z admin: status
+2026-12-01T22:30:04.827Z admin: status
+2026-12-01T22:30:06.808Z admin: status
+2026-12-01T22:30:08.765Z admin: status
+2026-12-01T22:30:10.781Z admin: status
+2026-12-01T22:30:12.769Z admin: status
+2026-12-01T22:30:14.825Z admin: status
+2026-12-01T22:30:16.777Z admin: status
+2026-12-01T22:30:18.813Z admin: status
+2026-12-01T22:30:20.768Z admin: status
+2026-12-01T22:30:22.769Z admin: status
+2026-12-01T22:30:24.818Z admin: status
+2026-12-01T22:30:26.793Z admin: status
+2026-12-01T22:30:27.772Z fixes: a check of the stored cities
+2026-12-01T22:30:28.789Z admin: status
+2026-12-01T22:30:30.802Z admin: status
+2026-12-01T22:30:32.781Z admin: status
+2026-12-01T22:30:34.799Z admin: status
+2026-12-01T22:30:36.799Z admin: status
+2026-12-01T22:30:38.772Z admin: status
+2026-12-01T22:30:40.787Z admin: status
+2026-12-01T22:30:42.795Z admin: status
+2026-12-01T22:30:44.816Z admin: status
+2026-12-01T22:30:46.821Z admin: status
+2026-12-01T22:30:48.828Z admin: status
+2026-12-01T22:30:50.766Z admin: status
+2026-12-01T22:30:52.834Z admin: status
+2026-12-01T22:30:54.792Z admin: status
+2026-12-01T22:30:56.758Z admin: status
+2026-12-01T22:30:58.788Z admin: status
+2026-12-01T22:31:00.771Z admin: status
+2026-12-01T22:31:02.818Z admin: status
+2026-12-01T22:31:04.768Z admin: status
+2026-12-01T22:31:06.809Z admin: status
+2026-12-01T22:31:08.768Z admin: status
+2026-12-01T22:31:10.824Z admin: status
+2026-12-01T22:31:12.774Z admin: status
+2026-12-01T22:31:14.801Z admin: status
+2026-12-01T22:31:16.819Z admin: status
+2026-12-01T22:31:18.809Z admin: status
+2026-12-01T22:31:20.818Z admin: status
+2026-12-01T22:31:22.825Z admin: status
+2026-12-01T22:31:24.822Z admin: status
+2026-12-01T22:31:26.777Z admin: status
+2026-12-01T22:31:27.794Z fixes: a check of the stored cities
+2026-12-01T22:31:28.776Z admin: status
+2026-12-01T22:31:30.761Z admin: status
+2026-12-01T22:31:32.776Z admin: status
+2026-12-01T22:31:34.811Z admin: status
+2026-12-01T22:31:36.820Z admin: status
+2026-12-01T22:31:38.787Z admin: status
+2026-12-01T22:31:40.771Z admin: status
+2026-12-01T22:31:42.822Z admin: status
+2026-12-01T22:31:44.824Z admin: status
+2026-12-01T22:31:46.767Z admin: status
+2026-12-01T22:31:48.770Z admin: status
+2026-12-01T22:31:50.825Z admin: status
+2026-12-01T22:31:52.768Z admin: status
+2026-12-01T22:31:54.820Z admin: status
+2026-12-01T22:31:56.820Z admin: status
+2026-12-01T22:31:58.826Z admin: status
+2026-12-01T22:32:00.818Z admin: status
+2026-12-01T22:32:02.824Z admin: status
+2026-12-01T22:32:04.761Z admin: status
+2026-12-01T22:32:06.781Z admin: status
+2026-12-01T22:32:08.790Z admin: status
+2026-12-01T22:32:10.826Z admin: status
+2026-12-01T22:32:12.824Z admin: status
+2026-12-01T22:32:14.764Z admin: status
+2026-12-01T22:32:16.821Z admin: status
+2026-12-01T22:32:18.789Z admin: status
+2026-12-01T22:32:20.824Z admin: status
+2026-12-01T22:32:22.779Z admin: status
+2026-12-01T22:32:24.819Z admin: status
+2026-12-01T22:32:26.763Z admin: status
+2026-12-01T22:32:27.817Z fixes: a check of the stored cities
+2026-12-01T22:32:28.816Z admin: status
+2026-12-01T22:32:30.815Z admin: status
+2026-12-01T22:32:32.824Z admin: status
+2026-12-01T22:32:34.783Z admin: status
+2026-12-01T22:32:36.804Z admin: status
+2026-12-01T22:32:38.793Z admin: status
+2026-12-01T22:32:40.822Z admin: status
+2026-12-01T22:32:42.826Z admin: status
+2026-12-01T22:32:44.777Z admin: status
+2026-12-01T22:32:46.779Z admin: status
+2026-12-01T22:32:48.821Z admin: status
+2026-12-01T22:32:50.791Z admin: status
+2026-12-01T22:32:52.830Z admin: status
+2026-12-01T22:32:54.819Z admin: status
+2026-12-01T22:32:56.797Z admin: status
+2026-12-01T22:32:58.787Z admin: status
+2026-12-01T22:33:00.798Z admin: status
+2026-12-01T22:33:02.821Z admin: status
+2026-12-01T22:33:04.778Z admin: status
+2026-12-01T22:33:06.824Z admin: status
+2026-12-01T22:33:08.797Z admin: status
+2026-12-01T22:33:10.777Z admin: status
+2026-12-01T22:33:12.791Z admin: status
+2026-12-01T22:33:14.806Z admin: status
+2026-12-01T22:33:16.766Z admin: status
+2026-12-01T22:33:18.792Z admin: status
+2026-12-01T22:33:20.794Z admin: status
+2026-12-01T22:33:22.755Z admin: status
+2026-12-01T22:33:24.820Z admin: status
+2026-12-01T22:33:26.821Z admin: status
+2026-12-01T22:33:27.768Z fixes: a check of the stored cities
+2026-12-01T22:33:28.814Z admin: status
+2026-12-01T22:33:30.815Z admin: status
+2026-12-01T22:33:32.799Z admin: status
+2026-12-01T22:33:34.770Z admin: status
+2026-12-01T22:33:36.778Z admin: status
+2026-12-01T22:33:38.817Z admin: status
+2026-12-01T22:33:40.769Z admin: status
+2026-12-01T22:33:42.793Z admin: status
+2026-12-01T22:33:44.757Z admin: status
+2026-12-01T22:33:46.825Z admin: status
+2026-12-01T22:33:48.816Z admin: status
+2026-12-01T22:33:50.776Z admin: status
+2026-12-01T22:33:52.785Z admin: status
+2026-12-01T22:33:54.808Z admin: status
+2026-12-01T22:33:55.114Z froze 1 processes (2 apps)
+2026-12-01T22:33:55.331Z froze 1 processes (2 apps)
+2026-12-01T22:34:27.812Z fixes: a check of the stored cities
+2026-12-01T22:35:02.076Z decision: frozen (noTunnel, dnsOutsideTunnel, exitUnconfirmed, zoneMismatch), exit unconfirmed (agent), guard ok
+2026-12-01T22:35:03.508Z froze 1 processes (2 apps)
+2026-12-01T22:35:03.824Z decision: frozen (exitUnconfirmed, zoneMismatch), exit unconfirmed (agent), guard ok
+2026-12-01T22:35:27.813Z fixes: a check of the stored cities
+2026-12-01T22:36:27.790Z fixes: a check of the stored cities
+2026-12-01T22:37:27.756Z fixes: a check of the stored cities
+2026-12-01T22:38:27.798Z fixes: a check of the stored cities
+2026-12-01T22:39:27.760Z fixes: a check of the stored cities
+2026-12-01T22:40:27.818Z fixes: a check of the stored cities
+2026-12-01T22:41:27.825Z fixes: a check of the stored cities
+2026-12-01T22:42:27.790Z fixes: a check of the stored cities
+2026-12-01T22:43:05.811Z decision: frozen (noTunnel, dnsOutsideTunnel, exitUnconfirmed, zoneMismatch), exit unconfirmed (agent), guard ok
+2026-12-01T22:43:06.570Z the session is ending: decision: not frozen, exit unconfirmed (agent), guard ok
+2026-12-01T22:43:06.574Z thawed 4 processes: the lock lifted
+2026-12-01T22:43:07.015Z the session goes on: decision: frozen (noTunnel, dnsOutsideTunnel, exitUnconfirmed, zoneMismatch), exit unconfirmed (agent), guard ok
+2026-12-01T22:43:07.024Z froze 4 processes (2 apps)
+2026-12-01T22:43:07.651Z decision: frozen (exitUnconfirmed, zoneMismatch), exit unconfirmed (agent), guard ok
+2026-12-01T22:43:27.785Z fixes: a check of the stored cities
+2026-12-01T22:44:27.818Z fixes: a check of the stored cities
+2026-12-01T22:45:27.796Z fixes: a check of the stored cities
+2026-12-01T22:46:27.816Z fixes: a check of the stored cities
+2026-12-01T22:47:18.784Z admin: restore all
+2026-12-01T22:47:19.785Z decision: frozen (exitUnconfirmed, zoneChanging), exit unconfirmed (agent), guard ok
+2026-12-01T22:47:22.268Z restored: zone link back (unchanged), fixes back; protection off
+2026-12-01T22:47:22.268Z restored: decision: not frozen, exit unconfirmed (agent), guard ok
+2026-12-01T22:47:22.271Z thawed 4 processes: the lock lifted

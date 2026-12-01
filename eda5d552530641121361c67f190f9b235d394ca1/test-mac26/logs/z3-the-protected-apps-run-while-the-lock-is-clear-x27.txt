@@ -1,0 +1,2 @@
+{"all": null, "gone": [], "label": "running", "seconds": {"85752": null, "85768": null}, "want": "running"}
+the protected apps did not run while the lock was clear

@@ -1,0 +1,5 @@
+{"all": 0.0, "gone": [], "label": "session-frozen", "seconds": {"85768": 0.0, "88186": 0.0}, "want": "stopped"}
+{"all": 0.0, "gone": [], "label": "session-refused", "seconds": {"85768": 0.0, "88186": 0.0}, "want": "stopped"}
+{"all": 0.0, "gone": [], "label": "session-ending", "seconds": {"85768": 0.0, "88186": 0.0}, "want": "running"}
+{"all": 0.0, "gone": [], "label": "session-resumed", "seconds": {"85768": 0.0, "88186": 0.0}, "want": "stopped"}
+{"all": null, "gone": [], "label": "session-thaw", "seconds": {"85768": null, "88186": null}, "want": "running"}
