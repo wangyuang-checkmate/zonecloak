@@ -56,6 +56,8 @@ private final class RSProbeHost: ServiceHost {
         doctorCompletions.append(completion)
     }
 
+    func environmentFacts(_ completion: @escaping (EnvironmentFacts) -> Void) { completion(EnvironmentFacts()) }
+
     func showMenu(holdSeconds: Double) { insideACall?("menu") }
     func showWindow(_ request: WindowRequest, completion: @escaping (String) -> Void) { completion("") }
     func windowText(_ request: WindowRequest) -> String { "" }

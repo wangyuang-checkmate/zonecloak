@@ -16,6 +16,9 @@ public struct DoctorOptions: Equatable, Sendable {
 public protocol ServiceHost: AnyObject {
     /// Runs the self-check. The completion comes back on the service's thread, always.
     func runDoctor(_ options: DoctorOptions, completion: @escaping (DoctorReport) -> Void)
+    /// Reads what the environment check looks at, without sending anything over the network.
+    /// The completion comes back on the service's thread, always.
+    func environmentFacts(_ completion: @escaping (EnvironmentFacts) -> Void)
     func showMenu(holdSeconds: Double)
     /// Shows the main window, or closes it. The completion comes back on the service's thread,
     /// with nothing to say unless the request wants to know what is on the screen; that answer
@@ -82,6 +85,8 @@ public final class Service {
     private var windowRequests = 0
     /// The self-check as the window shows it: not run in this session, under way, or its last result.
     public private(set) var check: CheckState = .never
+    /// The environment check as the window shows it. What it found stays in memory only.
+    public private(set) var environment: EnvironmentState = .never
     /// The waiter of the quit under way; its answer ends the process.
     private var quitWaiter: Int?
     /// Everything is on disk and nothing more will be written: the process may end.
@@ -132,6 +137,8 @@ public final class Service {
     static let quitDrain: Double = 30
     /// The self-check answers within this time or not at all.
     static let doctorLimit: Double = 240
+    /// The environment check reads settings and runs two small system tools: it answers within this time or not at all.
+    static let environmentLimit: Double = 25
 
     public init(store: Store, platform: EnginePlatform, host: ServiceHost, catalog: ZoneCatalog, version: String, language: Language) {
         self.store = store
@@ -690,6 +697,36 @@ public final class Service {
                 self.resolve(waiter, (full.passed ? CLIExit.ok : CLIExit.error, full.render(self.language)))
             }
 
+        case .environment(let json):
+            // The same shape as the self-check: a waiter answers even if the facts never come
+            // back, and the window keeps the check that is running.
+            let first = environment != .running
+            let waiter = wait(request: id, for: nil, seconds: Service.environmentLimit, onTimeout: { [weak self] in
+                let text = self?.t(.cliEnvironmentUnavailable) ?? ""
+                if first, self?.environment == .running {
+                    self?.environment = .failed(text)
+                    self?.onChange?()
+                }
+                return (CLIExit.timeout, text)
+            }, reply: reply)
+            if first {
+                environment = .running
+                onChange?()
+            }
+            host.environmentFacts { [weak self] facts in
+                guard let self = self else { return }
+                let target = self.environmentTarget()
+                if first {
+                    self.environment = .finished(facts, target: target)
+                    self.onChange?()
+                }
+                let lines = EnvironmentCheck.assess(facts, target: target, language: self.language)
+                // The check ran: what it found is the answer, not a failure of the command.
+                self.resolve(waiter, (CLIExit.ok, json
+                    ? EnvironmentCheck.json(lines, version: self.version, os: facts.os)
+                    : EnvironmentCheck.render(lines, version: self.version, os: facts.os, language: self.language)))
+            }
+
         case .restore:
             let result = restore(for: audience)
             reply(CLIResponse(id: id, exitCode: result.clean ? CLIExit.ok : CLIExit.conflicts, output: result.text))
@@ -836,6 +873,14 @@ public final class Service {
     /// Everything the main window shows about the tool.
     /// - Parameter installedInApplications: whether the app runs from an Applications folder (the app knows).
     /// - Parameter releasesURL: where new versions are published, when the build says.
+    /// The zone the environment check compares the system zone with: the one rules follow, once
+    /// the user has chosen one.
+    func environmentTarget() -> ZoneID? {
+        let config = driver.config
+        guard config.zoneChosen else { return nil }
+        return Planner.activeZone(driver.state, config, driver.world)
+    }
+
     public func windowInput(installedInApplications: Bool = true, releasesURL: String? = nil) -> WindowInput {
         let config = driver.config
         let state = driver.state
@@ -861,7 +906,7 @@ public final class Service {
         var paths = world.appPaths
         for app in config.rules.keys where paths[app] == nil { paths[app] = host.installedPath(of: app) }
         return WindowInput(menu: menuInput(), systemZone: world.systemZone, rules: config.rules, appPaths: paths,
-                           awaiting: awaitingAnswer, autoState: auto, loginItem: login, check: check, notices: notices,
+                           awaiting: awaitingAnswer, autoState: auto, loginItem: login, check: check, environment: environment, notices: notices,
                            version: version, installedInApplications: installedInApplications, releasesURL: releasesURL, now: world.now)
     }
 

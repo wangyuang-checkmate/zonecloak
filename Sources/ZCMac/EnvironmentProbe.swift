@@ -1,0 +1,217 @@
+import CFNetwork
+import CoreLocation
+import Darwin
+import Foundation
+import SystemConfiguration
+import ZCCore
+
+/// Reads what the environment check looks at. Nothing here sends a packet: settings are read,
+/// the socket list is read, and where traffic would go is found by asking the routing table
+/// (a UDP socket that is connected but never written to). The facts carry names and stay in
+/// memory; `EnvironmentCheck` turns them into conclusions.
+///
+/// Blocking (it runs two small system tools): call it off the main thread.
+public enum EnvironmentProbe {
+    /// Destinations for the route lookups: two well-known public addresses. Any address on the
+    /// internet would do; nothing is sent to them.
+    static let internetIPv4 = "1.1.1.1"
+    static let internetIPv6 = "2606:4700:4700::1111"
+
+    public static func collect() -> EnvironmentFacts {
+        let system = standardSystemZone()
+        let interfaces = InterfaceAddresses.read()
+        let servers = dnsServers()
+        let automatic = automaticZone()
+        return EnvironmentFacts(
+            os: "\(SystemFacts.osVersionText()) (\(SystemFacts.osBuild()))",
+            sip: SystemFacts.sip(),
+            systemZone: system,
+            storedCityZones: storedCityZones(),
+            locationServices: CLLocationManager.locationServicesEnabled(),
+            automaticZone: automatic.value,
+            automaticZoneConfirmed: automatic.confirmed,
+            proxy: proxy(),
+            ipv4: route(to: internetIPv4, port: 443, interfaces: interfaces),
+            ipv6: route(to: internetIPv6, port: 443, interfaces: interfaces),
+            dns: servers.map { route(to: $0, port: 53, interfaces: interfaces) },
+            fakeIPDNS: servers.contains(where: EnvironmentParse.isFakeIP),
+            globalIPv6OnPhysical: interfaces.contains { entry in
+                EnvironmentParse.path(ofInterface: entry.name) == .physical && EnvironmentParse.isGlobalIPv6(entry.address)
+            },
+            computerNameLooksPersonal: computerNameLooksPersonal())
+    }
+
+    // MARK: The zone and what the system keeps about the place
+
+    /// The zone /etc/localtime links to, only when the link has the standard form. Unlike
+    /// `SystemFacts.systemZone()` there is no fallback: an unusual link is itself a finding.
+    static func standardSystemZone() -> ZoneID? {
+        guard let target = try? FileManager.default.destinationOfSymbolicLink(atPath: "/etc/localtime"),
+              let range = target.range(of: "/zoneinfo/") else { return nil }
+        let name = String(target[range.upperBound...])
+        return name.isEmpty ? nil : name
+    }
+
+    /// The "selected city" entries macOS keeps in the global preferences: the dictionary of
+    /// current systems and the array of older ones, in the domain of every user and in the
+    /// user's own. Each one that exists gives its zone, or `nil` when no zone can be read from it.
+    static func storedCityZones() -> [ZoneID?] {
+        var zones: [ZoneID?] = []
+        for user in [kCFPreferencesAnyUser, kCFPreferencesCurrentUser] {
+            if let value = CFPreferencesCopyValue("com.apple.preferences.timezone.selected_city" as CFString,
+                                                  kCFPreferencesAnyApplication, user, kCFPreferencesAnyHost) {
+                zones.append((value as? [String: Any]).flatMap { EnvironmentParse.cityZone(selectedCity: $0) })
+            }
+            if let value = CFPreferencesCopyValue("com.apple.TimeZonePref.Last_Selected_City" as CFString,
+                                                  kCFPreferencesAnyApplication, user, kCFPreferencesAnyHost) {
+                zones.append((value as? [Any]).flatMap { EnvironmentParse.cityZone(lastSelectedCity: $0) })
+            }
+        }
+        return zones
+    }
+
+    /// "Set time zone automatically". Current systems are reported to keep it in timed's own
+    /// preferences, which ordinary processes may not be allowed to read; older ones kept it in
+    /// /Library/Preferences/com.apple.timezone.auto. Neither place is documented.
+    static func automaticZone() -> (value: Bool?, confirmed: Bool) {
+        let timed = "/private/var/db/timed/Library/Preferences/com.apple.timed.plist"
+        if let data = FileManager.default.contents(atPath: timed),
+           let plist = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any],
+           let on = plist["TMAutomaticTimeZoneEnabled"] as? Bool {
+            return (on, true)
+        }
+        if let value = CFPreferencesCopyValue("Active" as CFString, "com.apple.timezone.auto" as CFString,
+                                              kCFPreferencesAnyUser, kCFPreferencesAnyHost),
+           let on = value as? Bool {
+            return (on, false)
+        }
+        return (nil, false)
+    }
+
+    // MARK: Where traffic goes
+
+    /// The system proxy, and whether something listens where it points.
+    static func proxy() -> EnvironmentFacts.Proxy {
+        guard let settings = CFNetworkCopySystemProxySettings()?.takeRetainedValue() as? [String: Any] else { return .none }
+        func on(_ key: CFString) -> Bool { ((settings[key as String] as? NSNumber)?.intValue ?? 0) != 0 }
+        func entry(_ enable: CFString, _ host: CFString, _ port: CFString) -> EnvironmentParse.ProxyEntry? {
+            guard on(enable), let name = settings[host as String] as? String else { return nil }
+            return EnvironmentParse.ProxyEntry(host: name, port: (settings[port as String] as? NSNumber)?.intValue ?? 0)
+        }
+        let entries = [
+            entry(kCFNetworkProxiesHTTPEnable, kCFNetworkProxiesHTTPProxy, kCFNetworkProxiesHTTPPort),
+            entry(kCFNetworkProxiesHTTPSEnable, kCFNetworkProxiesHTTPSProxy, kCFNetworkProxiesHTTPSPort),
+            entry(kCFNetworkProxiesSOCKSEnable, kCFNetworkProxiesSOCKSProxy, kCFNetworkProxiesSOCKSPort),
+        ].compactMap { $0 }
+        let automatic = on(kCFNetworkProxiesProxyAutoConfigEnable) || on(kCFNetworkProxiesProxyAutoDiscoveryEnable)
+        // The socket list is only read when there is a proxy on this Mac to look for. Reading it
+        // does not touch the proxy: connecting to it to see would be a connection it logs.
+        let local = !automatic && entries.contains { EnvironmentParse.isLoopback($0.host) }
+        let ports = local ? EnvironmentParse.listeningPorts(netstat: SystemFacts.run("/usr/sbin/netstat", ["-an", "-p", "tcp"]).output) : []
+        return EnvironmentParse.proxy(entries: entries, automatic: automatic, listening: ports)
+    }
+
+    /// The DNS servers of the system's main resolver, as the system configuration has them.
+    static func dnsServers() -> [String] {
+        // "State:/Network/Global/DNS" and "ServerAddresses" are the documented strings behind
+        // kSCDynamicStoreDomainState, kSCEntNetDNS and kSCPropNetDNSServerAddresses (what
+        // `scutil --dns` shows as the first resolver).
+        guard let store = SCDynamicStoreCreate(nil, "ZoneCloak" as CFString, nil, nil),
+              let value = SCDynamicStoreCopyValue(store, "State:/Network/Global/DNS" as CFString) as? [String: Any],
+              let servers = value["ServerAddresses"] as? [String] else { return [] }
+        return servers
+    }
+
+    /// The kind of interface traffic to `address` would leave through. A UDP socket is
+    /// connected, which makes the kernel pick a route and a source address and sends nothing;
+    /// the interface that holds the source address is the one the route goes out of.
+    static func route(to address: String, port: UInt16, interfaces: [InterfaceAddresses.Entry]) -> EnvironmentFacts.Path {
+        var hints = addrinfo()
+        hints.ai_flags = AI_NUMERICHOST | AI_NUMERICSERV
+        hints.ai_family = AF_UNSPEC
+        hints.ai_socktype = SOCK_DGRAM
+        hints.ai_protocol = IPPROTO_UDP
+        var found: UnsafeMutablePointer<addrinfo>?
+        // Numeric only: no name is ever looked up here.
+        guard getaddrinfo(address, String(port), &hints, &found) == 0, let info = found else { return .unknown }
+        defer { freeaddrinfo(found) }
+        let socket = Darwin.socket(info.pointee.ai_family, SOCK_DGRAM, IPPROTO_UDP)
+        guard socket >= 0 else { return .unknown }
+        defer { close(socket) }
+        if connect(socket, info.pointee.ai_addr, info.pointee.ai_addrlen) != 0 {
+            switch errno {
+            case ENETUNREACH, EHOSTUNREACH, EADDRNOTAVAIL: return .none
+            default: return .unknown
+            }
+        }
+        var local = sockaddr_storage()
+        var length = socklen_t(MemoryLayout<sockaddr_storage>.size)
+        let named = withUnsafeMutablePointer(to: &local) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { getsockname(socket, $0, &length) }
+        }
+        guard named == 0, let source = InterfaceAddresses.numeric(&local, length) else { return .unknown }
+        // A link-local source reaches nothing beyond the link: there is no way to the internet.
+        if EnvironmentParse.isLinkLocal(source) { return .none }
+        let owner = interfaces.first { $0.address == source }?.name
+        return EnvironmentParse.path(ofInterface: owner)
+    }
+
+    // MARK: The computer's names
+
+    static func computerNameLooksPersonal() -> Bool? {
+        var names: [String] = []
+        if let name = SCDynamicStoreCopyComputerName(nil, nil) { names.append(name as String) }
+        if let name = SCDynamicStoreCopyLocalHostName(nil) { names.append(name as String) }
+        var buffer = [CChar](repeating: 0, count: 256)
+        if gethostname(&buffer, buffer.count) == 0 { names.append(String(cString: buffer)) }
+        guard !names.isEmpty else { return nil }
+        let user = NSUserName()
+        let full = NSFullUserName()
+        return names.contains { EnvironmentParse.nameLooksPersonal($0, userName: user, fullName: full) }
+    }
+}
+
+/// The addresses of this Mac's interfaces, from getifaddrs.
+public enum InterfaceAddresses {
+    public struct Entry: Equatable {
+        public var name: String
+        /// Numeric, without a scope ("%en0").
+        public var address: String
+    }
+
+    public static func read() -> [Entry] {
+        var first: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&first) == 0 else { return [] }
+        defer { freeifaddrs(first) }
+        var entries: [Entry] = []
+        var cursor = first
+        while let current = cursor {
+            defer { cursor = current.pointee.ifa_next }
+            guard let address = current.pointee.ifa_addr else { continue }
+            let family = Int32(address.pointee.sa_family)
+            guard family == AF_INET || family == AF_INET6 else { continue }
+            var storage = sockaddr_storage()
+            let length = socklen_t(address.pointee.sa_len)
+            withUnsafeMutableBytes(of: &storage) { target in
+                target.copyMemory(from: UnsafeRawBufferPointer(start: address, count: Int(length)))
+            }
+            if let text = numeric(&storage, length) {
+                entries.append(Entry(name: String(cString: current.pointee.ifa_name), address: text))
+            }
+        }
+        return entries
+    }
+
+    /// The numeric form of a socket address, without a scope.
+    static func numeric(_ storage: inout sockaddr_storage, _ length: socklen_t) -> String? {
+        var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+        let status = withUnsafePointer(to: &storage) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                getnameinfo($0, length, &host, socklen_t(host.count), nil, 0, NI_NUMERICHOST)
+            }
+        }
+        guard status == 0 else { return nil }
+        let text = String(cString: host)
+        return text.split(separator: "%", maxSplits: 1).first.map(String.init)
+    }
+}

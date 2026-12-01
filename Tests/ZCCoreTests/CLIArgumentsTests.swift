@@ -38,6 +38,10 @@ final class CLIArgumentsTests: XCTestCase {
         XCTAssertEqual(command("doctor", "--browsers", "--session"), .doctor(session: true, browsers: true))
         XCTAssertNil(command("doctor", "--session", "--session"))
         XCTAssertNil(command("doctor", "--everything"))
+        XCTAssertEqual(command("environment"), .environment(json: false))
+        XCTAssertEqual(command("environment", "--json"), .environment(json: true))
+        XCTAssertNil(command("environment", "--json", "--json"))
+        XCTAssertNil(command("environment", "--verbose"))
     }
 
     func testZone() {

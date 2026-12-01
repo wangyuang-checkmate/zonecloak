@@ -7,6 +7,7 @@ public enum WindowSamples {
     public static let names: [String] = [
         "fresh", "configured", "needsRestart", "waitingQuit", "paused", "question", "confirm",
         "zoneSearch", "pickingZone", "checkRunning", "checkPassed", "checkFailed",
+        "environmentRunning", "environmentFound", "environmentClean",
         "loginNeedsApproval", "off", "notices", "manyApps", "longNames",
     ]
 
@@ -141,6 +142,15 @@ public enum WindowSamples {
         case "checkFailed":
             input.check = .finished(report(failing: true))
             ui.page = .check
+        case "environmentRunning":
+            input.environment = .running
+            ui.page = .check
+        case "environmentFound":
+            input.environment = .finished(environmentFound, target: "Asia/Tokyo")
+            ui.page = .check
+        case "environmentClean":
+            input.environment = .finished(environmentClean, target: "Asia/Tokyo")
+            ui.page = .check
         case "loginNeedsApproval":
             input = state(rows: usualRows(), rules: usualRules, login: .needsApproval)
             ui.page = .settings
@@ -183,6 +193,19 @@ public enum WindowSamples {
         }
         return Sample(input: input, ui: ui, candidates: installed)
     }
+
+    /// What the environment check finds on a Mac in the state 0.2 leaves it: the VPN carries
+    /// IPv4, and nearly everything else still points at the real place.
+    public static let environmentFound = EnvironmentFacts(
+        os: "27.3 (26D5031c)", sip: .enabled, systemZone: "Asia/Shanghai", storedCityZones: ["Asia/Shanghai"],
+        locationServices: true, automaticZone: nil, proxy: .none, ipv4: .tunnel, ipv6: .physical, dns: [.physical],
+        globalIPv6OnPhysical: true, computerNameLooksPersonal: true)
+
+    /// And on one set up as the check advises.
+    public static let environmentClean = EnvironmentFacts(
+        os: "27.3 (26D5031c)", sip: .enabled, systemZone: "Asia/Tokyo", storedCityZones: [], locationServices: false,
+        automaticZone: true, proxy: .none, ipv4: .tunnel, ipv6: .none, dns: [.tunnel], fakeIPDNS: true,
+        globalIPv6OnPhysical: false, computerNameLooksPersonal: false)
 
     /// The window as it would look in that state, on the page the sample is about or another one.
     public static func content(_ name: String, page: WindowPage? = nil, language: Language) -> WindowContent? {

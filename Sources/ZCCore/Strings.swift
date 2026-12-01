@@ -308,6 +308,75 @@ public enum StringKey: String, CaseIterable, Sendable {
     case wQuitting
     case wRuleSet
     case wCannotHaveRule
+    case envVerdictGood
+    case envVerdictInfo
+    case envVerdictAttention
+    case envVerdictProblem
+    case envReportTitle
+    case envReportPrivacy
+    case envVPNTunnel
+    case envVPNProxyNotListening
+    case envVPNOffline
+    case envVPNNone
+    case envVPNUnknown
+    case envVPNProxyOnly
+    case envVPNProxyRemote
+    case envVPNAutomaticProxy
+    case envAdviceUseTUN
+    case envAdviceProxyNotListening
+    case envIPv6None
+    case envIPv6Tunnel
+    case envIPv6Physical
+    case envIPv6Unknown
+    case envAdviceIPv6LinkLocal
+    case envIPv6AddressPresent
+    case envIPv6AddressAbsent
+    case envDNSPhysical
+    case envDNSUnknown
+    case envDNSLocal
+    case envDNSNoRoute
+    case envDNSFakeIP
+    case envDNSTunnel
+    case envAdviceDNS
+    case envAdviceDNSLocal
+    case envZoneIsTarget
+    case envZoneNotTarget
+    case envZoneNoTarget
+    case envZoneLinkUnusual
+    case envAdviceSetSystemZone
+    case envAdviceChooseZone
+    case envCityNone
+    case envCityOther
+    case envCityUnreadable
+    case envCitySame
+    case envAdviceCity
+    case envLocationOn
+    case envLocationOff
+    case envLocationUnknown
+    case envAdviceLocation
+    case envAutomaticZoneMoot
+    case envAutomaticZoneOn
+    case envAutomaticZoneOff
+    case envAutomaticZoneOldRecord
+    case envAutomaticZoneUnknown
+    case envAdviceAutomaticZone
+    case envComputerNamePersonal
+    case envComputerNameGeneric
+    case envComputerNameUnknown
+    case envAdviceComputerName
+    case envSIPOn
+    case envSIPOff
+    case envSIPUnknown
+    case wEnvSection
+    case wEnvAbout
+    case wEnvRun
+    case wEnvRunning
+    case wEnvNothingFound
+    case wEnvFound
+    case wEnvUnavailable
+    case wLimitsBanner
+    case wLimitsCheck
+    case cliEnvironmentUnavailable
 }
 
 public enum Strings {
@@ -652,7 +721,8 @@ public enum Strings {
         case .wCheckAboveTested: return ("这台 Mac 的系统高于测试过的最高版本（{tested}）。把报告发给开发者，有助于确认兼容性。", "This Mac's system is newer than the newest one tested ({tested}). Sending the report to the developer helps to confirm that it works.")
         case .wCheckUnavailable: return ("自检没有完成：{reason}", "The self-check did not finish: {reason}")
         case .wCopyReport: return ("拷贝报告", "Copy the Report")
-        case .wReportCopied: return ("报告已拷贝，可以直接粘贴。", "The report is on the clipboard, ready to paste.")
+        case .wReportCopied:
+            return ("报告已拷贝。60 秒后剪贴板会被清空，请尽快粘贴。", "The report is on the clipboard. It is cleared after 60 seconds, so paste it soon.")
         case .wReport: return ("报告全文", "The report")
         case .wSettingsStart: return ("启动", "Starting")
         case .wLoginToggle: return ("登录时启动 ZoneCloak", "Start ZoneCloak at login")
@@ -697,6 +767,159 @@ public enum Strings {
         case .wQuitting: return ("ZoneCloak 正在退出…", "ZoneCloak is quitting…")
         case .wRuleSet: return ("{app}：{mode}；在 ZoneCloak 之外启动时：{enforce}", "{app}: {mode}; when started outside ZoneCloak: {enforce}")
         case .wCannotHaveRule: return ("{app} 不能添加规则。", "{app} cannot have a rule.")
+        default: return environment(key)
+        }
+    }
+
+    /// The environment check. Its lines say what is the case and what to do, never a zone name,
+    /// a city, a computer name or an address: the report is made to be pasted elsewhere.
+    // swiftlint:disable:next cyclomatic_complexity function_body_length
+    private static func environment(_ key: StringKey) -> (zh: String, en: String) {
+        switch key {
+        case .envVerdictGood: return ("正常", "OK")
+        case .envVerdictInfo: return ("说明", "Note")
+        case .envVerdictAttention: return ("注意", "Look")
+        case .envVerdictProblem: return ("问题", "Problem")
+        case .envReportTitle: return ("ZoneCloak {version} 环境检查 · macOS {os}", "ZoneCloak {version} environment check · macOS {os}")
+        case .envReportPrivacy:
+            return ("报告只写结论，不含时区名、城市、电脑名称和任何地址。", "The report holds conclusions only: no zone names, cities, computer names or addresses.")
+
+        case .envVPNTunnel:
+            return ("VPN：去往互联网的流量走隧道网卡。客户端按规则让哪些连接直连，从这里看不出来；需要保护时请用全局模式。",
+                    "VPN: traffic to the internet goes through a tunnel interface. Which connections the client sends direct by its rules cannot be seen from here; use global mode when protection matters.")
+        case .envVPNProxyNotListening:
+            return ("VPN：系统代理指向这台 Mac 上的一个端口，那里却没有程序在监听，代理客户端可能已经退出。遵从系统代理的应用连不上网，其余的直接用真实网络。",
+                    "VPN: the system proxy points at a port on this Mac where nothing listens; the proxy client may have quit. Apps that follow the system proxy cannot connect, the rest use the real network directly.")
+        case .envVPNOffline: return ("网络：没有去往互联网的路由（没有联网）。", "Network: there is no route to the internet (offline).")
+        case .envVPNNone:
+            return ("VPN：去往互联网的流量走 Wi‑Fi 或以太网，也没有设系统代理：所有应用都直接用真实网络。（若是路由器在替这台 Mac 走代理，这里看不出来。）",
+                    "VPN: traffic to the internet goes through Wi‑Fi or Ethernet and no system proxy is set: every app uses the real network directly. (If a router proxies for this Mac, that cannot be seen from here.)")
+        case .envVPNUnknown:
+            return ("VPN：看不出去往互联网的流量走哪块网卡，也没有设系统代理。", "VPN: it cannot be told which interface traffic to the internet uses, and no system proxy is set.")
+        case .envVPNProxyOnly:
+            return ("VPN：只开了系统代理，流量不走隧道网卡。不遵从系统代理的应用（多数命令行工具、部分原生应用、所有 UDP 流量）直接用真实网络。",
+                    "VPN: only the system proxy is on; traffic does not go through a tunnel interface. Apps that ignore the proxy (most command-line tools, some native apps, all UDP traffic) use the real network directly.")
+        case .envVPNProxyRemote:
+            return ("VPN：系统代理指向另一台机器，流量不走隧道网卡。不遵从系统代理的应用直接用真实网络。",
+                    "VPN: the system proxy points at another machine and traffic does not go through a tunnel interface. Apps that ignore the proxy use the real network directly.")
+        case .envVPNAutomaticProxy:
+            return ("VPN：系统代理用的是自动配置，哪些连接走代理由配置逐个决定；流量不走隧道网卡。",
+                    "VPN: the system proxy is configured automatically, which decides connection by connection; traffic does not go through a tunnel interface.")
+        case .envAdviceUseTUN:
+            return ("在客户端里打开 TUN（增强模式），让所有应用的流量都进入隧道。", "Turn on TUN (enhanced mode) in the client, so that every app's traffic enters the tunnel.")
+        case .envAdviceProxyNotListening:
+            return ("启动 VPN 客户端，或在系统设置里关掉代理。", "Start the VPN client, or turn the proxy off in System Settings.")
+
+        case .envIPv6None:
+            return ("IPv6：没有去往互联网的 IPv6 路由，不会有 IPv6 流量绕开隧道。", "IPv6: there is no IPv6 route to the internet, so no IPv6 traffic can go around the tunnel.")
+        case .envIPv6Tunnel: return ("IPv6：去往互联网的 IPv6 流量也走隧道网卡。", "IPv6: IPv6 traffic to the internet goes through the tunnel interface too.")
+        case .envIPv6Physical:
+            return ("IPv6：去往互联网的 IPv6 流量走 Wi‑Fi 或以太网，绕开了 VPN：能用 IPv6 访问的网站和应用看到的是真实地址。",
+                    "IPv6: IPv6 traffic to the internet goes through Wi‑Fi or Ethernet, around the VPN: sites and apps reached over IPv6 see the real address.")
+        case .envIPv6Unknown: return ("IPv6：看不出 IPv6 流量走哪块网卡。", "IPv6: it cannot be told which interface IPv6 traffic uses.")
+        case .envAdviceIPv6LinkLocal:
+            return ("系统设置 > 网络 > Wi‑Fi（或以太网）> 详细信息… > TCP/IP，把“配置 IPv6”改成“仅本地链接”。",
+                    "System Settings > Network > Wi‑Fi (or Ethernet) > Details… > TCP/IP: set Configure IPv6 to Link-local only.")
+        case .envIPv6AddressPresent:
+            return ("IPv6 地址：Wi‑Fi 或以太网上有运营商分配的公网 IPv6 地址。任何应用不用联网就能读到它，地址前缀指向你的运营商和所在国家。",
+                    "IPv6 address: Wi‑Fi or Ethernet holds a public IPv6 address from the provider. Any app can read it without going online, and its prefix points to your provider and country.")
+        case .envIPv6AddressAbsent: return ("IPv6 地址：Wi‑Fi 和以太网上没有公网 IPv6 地址。", "IPv6 address: Wi‑Fi and Ethernet hold no public IPv6 address.")
+
+        case .envDNSPhysical:
+            return ("DNS：至少有一个 DNS 服务器经 Wi‑Fi 或以太网访问，绕开了 VPN：它（通常是运营商或路由器）看得到你查询的域名，网页的 DNS 泄漏测试也看得到它。",
+                    "DNS: at least one DNS server is reached through Wi‑Fi or Ethernet, around the VPN: it (usually the provider or the router) sees the names you look up, and a web DNS leak test sees it.")
+        case .envDNSUnknown:
+            return ("DNS：读不到系统的 DNS 服务器，或看不出它们走哪块网卡。", "DNS: the system's DNS servers could not be read, or which interface they use could not be told.")
+        case .envDNSLocal:
+            return ("DNS：由这台 Mac 上的一个程序回答（多半是 VPN 客户端）；它再向哪里查询，从这里看不出来。",
+                    "DNS: a program on this Mac answers it (most likely the VPN client); where that program asks in turn cannot be seen from here.")
+        case .envDNSNoRoute: return ("DNS：没有去往 DNS 服务器的路由。", "DNS: there is no route to the DNS servers.")
+        case .envDNSFakeIP: return ("DNS：由 VPN 客户端在隧道里回答（假 IP 模式）。", "DNS: the VPN client answers it inside the tunnel (fake-IP mode).")
+        case .envDNSTunnel: return ("DNS：系统的 DNS 服务器经隧道访问。", "DNS: the system's DNS servers are reached through the tunnel.")
+        case .envAdviceDNS:
+            return ("在客户端里打开“DNS 劫持”或假 IP（fake-ip）模式，让系统的 DNS 服务器落在隧道里。",
+                    "In the client, turn on DNS hijacking or fake-IP mode, so that the system's DNS server lies inside the tunnel.")
+        case .envAdviceDNSLocal:
+            return ("在客户端里用假 IP（fake-ip）模式，或让它的上游 DNS 也经代理查询。", "In the client, use fake-IP mode, or have its upstream DNS queries go through the proxy too.")
+
+        case .envZoneIsTarget:
+            return ("系统时区：就是 ZoneCloak 的目标时区，所有应用看到的都是它。", "System zone: it is ZoneCloak's target zone, and every app sees it.")
+        case .envZoneNotTarget:
+            return ("系统时区：与 ZoneCloak 的目标时区不同。不是由 ZoneCloak 启动的应用（从程序坞、访达或链接打开的）看到的是系统时区。",
+                    "System zone: it differs from ZoneCloak's target zone. Apps not started by ZoneCloak (opened from the Dock, Finder or a link) see the system zone.")
+        case .envZoneNoTarget:
+            return ("系统时区：ZoneCloak 还没有选定目标时区，无从比较。", "System zone: ZoneCloak has no target zone yet, so there is nothing to compare it with.")
+        case .envZoneLinkUnusual:
+            return ("系统时区：/etc/localtime 不是指向时区库的标准链接，读不出系统时区。",
+                    "System zone: /etc/localtime is not the standard link into the zone database, so the system zone cannot be read.")
+        case .envAdviceSetSystemZone:
+            return ("0.3.0 之前请手动设置：系统设置 > 通用 > 日期与时间，关掉自动设定时区，把“最近的城市”改成 VPN 所在地的城市。",
+                    "Until 0.3.0, set it by hand: System Settings > General > Date & Time, turn off automatic time zone and set Closest City to a city where the VPN exits.")
+        case .envAdviceChooseZone: return ("在“时区”页选定 VPN 所在地的时区。", "Choose the VPN's zone on the Zone page.")
+
+        case .envCityNone: return ("所选城市：系统偏好里没有记下城市。", "Selected city: the system preferences hold no city.")
+        case .envCityOther:
+            return ("所选城市：系统偏好里记下的城市属于另一个时区。应用不需要任何授权就能读到这个城市和它的经纬度。",
+                    "Selected city: the city kept in the system preferences belongs to another zone. Apps can read that city and its coordinates without asking for anything.")
+        case .envCityUnreadable:
+            return ("所选城市：系统偏好里记着城市，但看不出它属于哪个时区。应用不需要任何授权就能读到它。",
+                    "Selected city: the system preferences keep a city, but its zone cannot be told. Apps can read it without asking for anything.")
+        case .envCitySame:
+            return ("所选城市：系统偏好里记下的城市与系统时区一致。", "Selected city: the city kept in the system preferences matches the system zone.")
+        case .envAdviceCity:
+            return ("系统设置 > 通用 > 日期与时间：关掉自动设定时区，在“最近的城市”里选一个 VPN 所在地的城市，这条记录随之改写。",
+                    "System Settings > General > Date & Time: turn off automatic time zone and pick a city where the VPN exits under Closest City; the entry is rewritten with it.")
+
+        case .envLocationOn:
+            return ("定位服务：开着。获得授权的应用能拿到这台 Mac 的真实位置，与 VPN 无关。", "Location Services: on. Apps you have allowed get this Mac's real location, whatever the VPN does.")
+        case .envLocationOff: return ("定位服务：关着。", "Location Services: off.")
+        case .envLocationUnknown: return ("定位服务：读不到它的状态。", "Location Services: its state could not be read.")
+        case .envAdviceLocation:
+            return ("系统设置 > 隐私与安全性 > 定位服务，关掉最上面的开关（“查找”将无法定位这台 Mac）。",
+                    "System Settings > Privacy & Security > Location Services: turn off the switch at the top (Find My can then no longer locate this Mac).")
+
+        case .envAutomaticZoneMoot:
+            return ("自动设定时区：定位服务关着，它改不了时区。", "Automatic time zone: with Location Services off it cannot change the zone.")
+        case .envAutomaticZoneOn:
+            return ("自动设定时区：开着。系统会按真实位置把时区改回去。", "Automatic time zone: on. The system sets the zone back to the real location.")
+        case .envAutomaticZoneOff: return ("自动设定时区：关着。", "Automatic time zone: off.")
+        case .envAutomaticZoneOldRecord:
+            return ("自动设定时区：只读到一份旧位置的记录（关），它不一定是现在的设置。",
+                    "Automatic time zone: only an old record could be read (off), which may not be the current setting.")
+        case .envAutomaticZoneUnknown: return ("自动设定时区：读不到它的状态。", "Automatic time zone: its state could not be read.")
+        case .envAdviceAutomaticZone:
+            return ("系统设置 > 通用 > 日期与时间，关掉自动设定时区；关掉定位服务也能让它失效。",
+                    "System Settings > General > Date & Time: turn off automatic time zone; turning off Location Services also stops it.")
+
+        case .envComputerNamePersonal:
+            return ("电脑名称：看起来带着人名。同一网络里的设备、隔空投送和应用都能看到它。",
+                    "Computer name: it seems to carry a person's name. Devices on the same network, AirDrop and apps can all see it.")
+        case .envComputerNameGeneric: return ("电脑名称：没有看出人名。", "Computer name: no person's name was found in it.")
+        case .envComputerNameUnknown: return ("电脑名称：读不到。", "Computer name: it could not be read.")
+        case .envAdviceComputerName:
+            return ("系统设置 > 通用 > 关于本机，把名称改成通用的（例如 MacBook）；系统设置 > 通用 > 共享 里的“本地主机名”也一并改掉。",
+                    "System Settings > General > About: give it a generic name (MacBook, say); change the Local hostname under General > Sharing as well.")
+
+        case .envSIPOn: return ("系统完整性保护（SIP）：开着。", "System Integrity Protection: on.")
+        case .envSIPOff: return ("系统完整性保护（SIP）：关着。", "System Integrity Protection: off.")
+        case .envSIPUnknown:
+            return ("系统完整性保护（SIP）：读不到，或只开了一部分。", "System Integrity Protection: unreadable, or only partly on.")
+
+        case .wEnvSection: return ("环境检查", "Environment Check")
+        case .wEnvAbout:
+            return ("只读检查：不需要管理员权限，不发任何网络请求。看的是这台 Mac 让其他应用看到的东西：流量走不走 VPN、IPv6 与 DNS、系统时区、系统记下的城市、定位服务、电脑名称。报告只写结论，不含时区名、城市和地址。",
+                    "A read-only check: it needs no administrator rights and sends nothing over the network. It looks at what this Mac shows other apps: whether traffic goes through the VPN, IPv6 and DNS, the system zone, the city the system keeps, Location Services, the computer's name. The report holds conclusions only: no zone names, cities or addresses.")
+        case .wEnvRun: return ("检查环境", "Check Environment")
+        case .wEnvRunning: return ("正在检查…", "Checking…")
+        case .wEnvNothingFound: return ("没有发现问题。", "Nothing to fix was found.")
+        case .wEnvFound: return ("问题 {problems} 个，需要注意 {attention} 处。", "Problems: {problems} · To look at: {attention}")
+        case .wEnvUnavailable: return ("环境检查没有完成：{reason}", "The environment check did not finish: {reason}")
+        case .wLimitsBanner:
+            return ("0.2 版的局限：只有经 ZoneCloak 启动的应用带着目标时区，从程序坞、访达或链接打开的先用系统时区；应用自己也能看出时区被改过。0.3.0 之前，最稳妥的是手动把系统时区设成 VPN 所在地，并关掉自动设定时区和定位服务。“环境检查”会逐项核对。",
+                    "Limits of version 0.2: only apps started by ZoneCloak get the target zone; apps opened from the Dock, Finder or a link start with the system zone, and an app can tell that its zone was changed. Until 0.3.0 the safe course is to set the system zone to the VPN's location by hand and to turn off automatic time zone and Location Services. The environment check goes through these one by one.")
+        case .wLimitsCheck: return ("检查环境", "Check Environment")
+        case .cliEnvironmentUnavailable:
+            return ("环境检查没有在规定时间内完成。", "The environment check did not finish in time.")
         default: return (key.rawValue, key.rawValue)
         }
     }

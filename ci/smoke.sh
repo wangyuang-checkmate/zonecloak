@@ -82,6 +82,65 @@ step "status as JSON ($id)" cli_to "$ZC_RESULTS/data/status-$id.json" status --j
 step "self-check ($id)" cli_to "$ZC_RESULTS/data/doctor-$id.txt" doctor --session
 step "the self-check verified everything it looked at ($id)" doctor_verified "$ZC_RESULTS/data/doctor-$id.txt"
 
+# The environment check: read-only, and its report holds conclusions only. A runner has no VPN,
+# so the line about it must say that traffic leaves outside any tunnel.
+step "environment check as JSON ($id)" cli_to "$ZC_RESULTS/data/environment-$id.json" environment --json
+step "environment check as text ($id)" cli_to "$ZC_RESULTS/data/environment-$id.txt" environment
+environment_judged() {
+  python3 - "$ZC_RESULTS/data/environment-$id.json" "$ZC_RESULTS/data/environment-$id.txt" \
+    "$zone" "$(readlink /etc/localtime | sed 's|.*/zoneinfo/||')" "$(scutil --get ComputerName 2>/dev/null)" <<'PY'
+import json, re, sys
+report = json.load(open(sys.argv[1]))
+text = open(sys.argv[2]).read()
+ids = ["vpn", "ipv6", "ipv6Address", "dns", "zone", "city", "location", "automaticZone", "computerName", "sip"]
+got = [item["id"] for item in report["items"]]
+assert got == ids, got
+assert all(item["verdict"] in ("good", "info", "attention", "problem") for item in report["items"])
+verdicts = {item["id"]: item["verdict"] for item in report["items"]}
+print(json.dumps(verdicts, indent=1))
+assert verdicts["vpn"] == "problem", "a runner has no VPN: " + report["items"][0]["text"]
+assert text.startswith("ZoneCloak "), text[:80]
+names = [n for n in sys.argv[3:] if len(n) >= 3]
+for output in (json.dumps(report, ensure_ascii=False), text):
+    for name in names:
+        assert name not in output, "the report names " + name
+    assert not re.search(r"\b(Africa|America|Antarctica|Asia|Atlantic|Australia|Europe|Indian|Pacific|Etc)/", output), "a zone name"
+    assert not re.search(r"\d+\.\d+\.\d+\.\d+", output), "an IPv4 address"
+    assert not re.search(r"(?i)\b[0-9a-f]{1,4}(:[0-9a-f]{0,4}){2,}", output), "an IPv6 address"
+print("conclusions only, and the VPN line says there is none")
+PY
+}
+step "the environment check judged this runner and named nothing ($id)" environment_judged
+# What it judged from, for the record (the runner's own network, nothing of a user's).
+{
+  echo "--- route to the internet"; route -n get 1.1.1.1 2>&1
+  echo "--- route over IPv6"; route -n get -inet6 2606:4700:4700::1111 2>&1
+  echo "--- resolvers"; scutil --dns 2>&1 | head -n 40
+  echo "--- proxies"; scutil --proxy 2>&1
+  echo "--- interfaces"; ifconfig -a 2>&1 | grep -E '^[a-z]|inet6? ' | head -n 60
+  echo "--- selected city"; defaults read /Library/Preferences/.GlobalPreferences 2>&1 | grep -i -A8 -E 'selected_city|Last_Selected_City' || echo "(none)"
+  echo "--- automatic zone, old place"; defaults read /Library/Preferences/com.apple.timezone.auto 2>&1
+  echo "--- automatic zone, timed (as this user)"; ls -la /private/var/db/timed/Library/Preferences/ 2>&1
+  echo "--- automatic zone, timed (as root)"; sudo -n defaults read /private/var/db/timed/Library/Preferences/com.apple.timed 2>&1 | head -n 20
+  echo "--- location clients that name ZoneCloak (asking whether Location Services is on must not add it)"
+  sudo -n plutil -p /var/db/locationd/clients.plist 2>&1 | grep -i -c zonecloak
+} >"$ZC_RESULTS/data/environment-raw-$id.txt" 2>&1
+# The check reads the socket list to see whether a proxy on this Mac is listening, including
+# one started by root (a client's service): netstat as this user must show both.
+netstat_shows_listeners() {
+  python3 -c 'import socket,time; s=socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(("127.0.0.1", 18080)); s.listen(1); time.sleep(10)' &
+  local mine=$!
+  sudo -n python3 -c 'import socket,time; s=socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(("127.0.0.1", 18081)); s.listen(1); time.sleep(10)' &
+  local roots=$!
+  sleep 2
+  netstat -an -p tcp >"$ZC_RESULTS/data/netstat-$id.txt" 2>&1
+  kill "$mine" "$roots" 2>/dev/null; sudo -n pkill -f 'bind\(\("127.0.0.1", 18081' 2>/dev/null
+  wait 2>/dev/null
+  grep -E '^tcp4 +[0-9]+ +[0-9]+ +127\.0\.0\.1\.18080 +\*\.\* +LISTEN' "$ZC_RESULTS/data/netstat-$id.txt" || { echo "own listener not shown as expected"; return 1; }
+  grep -E '^tcp4 +[0-9]+ +[0-9]+ +127\.0\.0\.1\.18081 +\*\.\* +LISTEN' "$ZC_RESULTS/data/netstat-$id.txt" || { echo "root's listener not shown"; return 1; }
+}
+step "netstat shows loopback listeners, root's too, as the check reads them ($id)" netstat_shows_listeners
+
 # The same with a look at every installed browser. The runner images carry Chrome, Edge and
 # Firefox still in quarantine, which would stop their first start at a dialog nobody can answer.
 for browser in "/Applications/Google Chrome.app" "/Applications/Microsoft Edge.app" "/Applications/Firefox.app"; do

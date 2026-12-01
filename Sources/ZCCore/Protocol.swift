@@ -14,6 +14,9 @@ public enum CLICommand: Equatable, Sendable {
     /// The self-check. `session` adds the test of session-wide variables (it sets one for a few
     /// seconds); `browsers` adds a throw-away instance of each supported browser.
     case doctor(session: Bool, browsers: Bool)
+    /// The environment check: what this Mac shows to other apps around the VPN. Read-only; the
+    /// answer holds conclusions, never zone names, cities or addresses.
+    case environment(json: Bool)
     /// The zone that "follow" rules use.
     case setZone(ZoneID)
     /// Adds or replaces the rule of one app. `mode` is "follow", "real" or a zone; `enforce` is "auto" or "ask".
@@ -189,7 +192,7 @@ public enum CLIProtocol {
             guard enforce == "auto" || enforce == "ask" else { throw ProtocolError.invalid("enforce") }
         case .debugShowMenu(let hold):
             guard hold.isFinite, hold >= 0, hold <= 60 else { throw ProtocolError.invalid("holdSeconds") }
-        case .status, .doctor, .relaunchAll, .restore, .setEnabled, .setStartAtLogin, .quit, .version:
+        case .status, .doctor, .environment, .relaunchAll, .restore, .setEnabled, .setStartAtLogin, .quit, .version:
             break
         }
     }
@@ -207,6 +210,9 @@ public enum CLIProtocol {
             object["command"] = "doctor"
             object["session"] = session
             object["browsers"] = browsers
+        case .environment(let json):
+            object["command"] = "environment"
+            object["json"] = json
         case .setZone(let zone):
             object["command"] = "setZone"
             object["zone"] = zone
@@ -332,6 +338,9 @@ public enum CLIProtocol {
         case "doctor":
             try only("session", "browsers")
             command = .doctor(session: try need(wire.session, "session"), browsers: try need(wire.browsers, "browsers"))
+        case "environment":
+            try only("json")
+            command = .environment(json: try need(wire.json, "json"))
         case "setZone":
             try only("zone")
             command = .setZone(try need(wire.zone, "zone"))

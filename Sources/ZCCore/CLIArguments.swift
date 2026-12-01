@@ -39,6 +39,8 @@ public enum CLIArguments {
               doctor [--session] [--browsers] run the self-check and print the report; --session also tests
                                               session-wide variables, --browsers starts a throw-away
                                               instance of each supported browser
+              environment [--json]            check what this Mac shows other apps around the VPN (read-only;
+                                              the report holds conclusions, no zone names or addresses)
               open <app> [url...] [--restart]
                                               start an app with its zone, or hand it web addresses;
                                               --restart first restarts an instance that runs in the wrong zone
@@ -69,6 +71,8 @@ public enum CLIArguments {
               rule remove <应用>              不再管理该应用
               doctor [--session] [--browsers] 运行自检并输出报告；--session 加测会话变量，
                                               --browsers 为每个支持的浏览器启动一个临时实例
+              environment [--json]            检查这台 Mac 围绕 VPN 让其他应用看到了什么（只读；
+                                              报告只写结论，不含时区名和地址）
               open <应用> [网址…] [--restart]
                                               以它的时区启动应用，或把网址交给它；
                                               --restart 表示先重启正以错误时区运行的实例
@@ -146,6 +150,9 @@ public enum CLIArguments {
         case "status":
             guard rest.isEmpty || rest == ["--json"] else { return .failure(UsageError(use + "zonecloak status [--json]")) }
             return .success(Invocation(command: .status(json: rest == ["--json"])))
+        case "environment":
+            guard rest.isEmpty || rest == ["--json"] else { return .failure(UsageError(use + "zonecloak environment [--json]")) }
+            return .success(Invocation(command: .environment(json: rest == ["--json"])))
         case "doctor":
             guard Set(rest).isSubset(of: ["--session", "--browsers"]), Set(rest).count == rest.count else {
                 return .failure(UsageError(use + "zonecloak doctor [--session] [--browsers]"))

@@ -125,6 +125,7 @@ private final class ExitingHost: ServiceHost {
     var external: [OwnedTarget: PlistValue] = [:]
 
     func runDoctor(_ options: DoctorOptions, completion: @escaping (DoctorReport) -> Void) {}
+    func environmentFacts(_ completion: @escaping (EnvironmentFacts) -> Void) {}
     func showMenu(holdSeconds: Double) {}
     func showWindow(_ request: WindowRequest, completion: @escaping (String) -> Void) { completion("") }
     func windowText(_ request: WindowRequest) -> String { "" }
@@ -356,6 +357,7 @@ private final class Town {
         var onTerminate: (() -> Void)?
         init(town: Town) { self.town = town }
         func runDoctor(_ options: DoctorOptions, completion: @escaping (DoctorReport) -> Void) {}
+        func environmentFacts(_ completion: @escaping (EnvironmentFacts) -> Void) {}
         func showMenu(holdSeconds: Double) {}
         func showWindow(_ request: WindowRequest, completion: @escaping (String) -> Void) { completion("") }
         func windowText(_ request: WindowRequest) -> String { "" }

@@ -169,6 +169,8 @@ public struct CheckLine: Equatable, Sendable, Identifiable {
         case unknown
         case skipped
         case info
+        /// Something to look at that is not a failure.
+        case attention
         case done
         case todo
     }
