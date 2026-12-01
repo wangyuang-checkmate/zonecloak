@@ -1,0 +1,2 @@
+{"all": null, "gone": [], "label": "freeze", "seconds": {"9030": null, "9034": 0.0}, "want": "stopped"}
+not every protected process was stopped within 1 s of the change (0.2 s of it before the change): {'9030': None, '9034': 0.0}
