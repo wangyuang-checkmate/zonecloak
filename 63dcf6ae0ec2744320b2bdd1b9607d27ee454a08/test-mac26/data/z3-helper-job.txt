@@ -1,0 +1,74 @@
+system/dev.lumen.helper = {
+	active count = 2
+	path = /Library/LaunchDaemons/dev.lumen.helper.plist
+	type = LaunchDaemon
+	state = running
+
+	program = /Library/PrivilegedHelperTools/dev.lumen.helper
+	arguments = {
+		/Library/PrivilegedHelperTools/dev.lumen.helper
+	}
+
+	default environment = {
+		PATH => /usr/bin:/bin:/usr/sbin:/sbin
+	}
+
+	environment = {
+		OSLogRateLimit => 64
+		XPC_SERVICE_NAME => dev.lumen.helper
+	}
+
+	domain = system
+	minimum runtime = 10
+	exit timeout = 5
+	runs = 1
+	pid = 76609
+	immediate reason = speculative
+	forks = 25
+	execs = 1
+	initialized = 1
+	trampolined = 1
+	started suspended = 0
+	proxy started suspended = 0
+	checked allocations = 0 (queried = 1)
+	checked allocations reason = no host
+	checked allocations flags = 0x0
+	last exit code = (never exited)
+
+	endpoints = {
+		"dev.lumen.helper" = {
+			port = 0xadbb7
+			active = 1
+			managed = 1
+			reset = 0
+			hide = 0
+			watching = 0
+		}
+	}
+
+	resource coalition = {
+		ID = 1759
+		type = resource
+		state = active
+		active count = 1
+		name = dev.lumen.helper
+	}
+
+	jetsam coalition = {
+		ID = 1760
+		type = jetsam
+		state = active
+		active count = 1
+		name = dev.lumen.helper
+	}
+
+	spawn type = interactive (4)
+	jetsam priority = 40
+	jetsam memory limit (active) = (unlimited)
+	jetsam memory limit (inactive) = (unlimited)
+	jetsamproperties category = daemon
+	jetsam thread limit = 32
+	cpumon = default
+
+	properties = keepalive | runatload | inferred program | system service | tle system
+}
