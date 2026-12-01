@@ -283,34 +283,36 @@ final class HelperPolicyTests: XCTestCase {
         XCTAssertEqual(consider(proposal(zone: "Europe/Berlin"), &lost), .refuse(.originalNotRecorded))
     }
 
+    /// The echo's evidence is `.unverified` here (no client could say which way it went); spec v2
+    /// §2.8 also takes the exit when the client saw it go through a node (HelperPolicyV2Tests).
     func testAnExitInTheMacsOwnZoneIsHomeUnlessTheFingerprintShowsAnotherNetwork() {
         // Home addresses of the exit's family are known and this is none of them: another network
         // in the same zone (an exit in the user's own city).
         var known = startedRecord()
-        XCTAssertEqual(consider(proposal(zone: "Asia/Shanghai"), &known), .accept("Asia/Shanghai"))
+        XCTAssertEqual(consider(proposal(zone: "Asia/Shanghai", evidence: .unverified), &known), .accept("Asia/Shanghai"))
 
         // No IPv4 home address known (the router did not say): an IPv4 exit there cannot be told from home...
         var onlyV6 = startedRecord()
         onlyV6.home = fingerprint([homeV6])
         let before = onlyV6
-        XCTAssertEqual(consider(proposal(zone: "Asia/Shanghai"), &onlyV6), .refuse(.homeZone))
+        XCTAssertEqual(consider(proposal(zone: "Asia/Shanghai", evidence: .unverified), &onlyV6), .refuse(.homeZone))
         XCTAssertEqual(onlyV6, before)
         // ...while an IPv6 exit there can.
-        XCTAssertEqual(consider(proposal("2001:db8:ffff::1", zone: "Asia/Shanghai"), &onlyV6), .accept("Asia/Shanghai"))
+        XCTAssertEqual(consider(proposal("2001:db8:ffff::1", zone: "Asia/Shanghai", evidence: .unverified), &onlyV6), .accept("Asia/Shanghai"))
         // Exits in other zones are not concerned.
         var elsewhere = startedRecord()
         elsewhere.home = fingerprint([homeV6])
-        XCTAssertEqual(consider(proposal(zone: "Asia/Tokyo"), &elsewhere), .accept("Asia/Tokyo"))
+        XCTAssertEqual(consider(proposal(zone: "Asia/Tokyo", evidence: .unverified), &elsewhere), .accept("Asia/Tokyo"))
 
         // Nothing known about the home network at all.
         var unknown = startedRecord()
         unknown.home = nil
-        XCTAssertEqual(consider(proposal(zone: "Asia/Shanghai"), &unknown), .refuse(.homeZone))
+        XCTAssertEqual(consider(proposal(zone: "Asia/Shanghai", evidence: .unverified), &unknown), .refuse(.homeZone))
 
         // The Mac's zone under another of its names is the same zone.
         var oldName = HelperRecord()
         oldName.originals.keep(\.zoneLink, "/var/db/timezone/zoneinfo/Asia/Calcutta", at: 100)
-        XCTAssertEqual(consider(proposal(zone: "Asia/Kolkata"), &oldName), .refuse(.homeZone))
+        XCTAssertEqual(consider(proposal(zone: "Asia/Kolkata", evidence: .unverified), &oldName), .refuse(.homeZone))
     }
 
     func testAnExitInTheZoneInEffectIsAgreementAlsoWhenThatIsTheMacsOwnZone() {
@@ -546,8 +548,10 @@ final class HelperPolicyTests: XCTestCase {
         let data = try record.encoded()
         XCTAssertEqual(try HelperRecord.decode(data), record)
         let object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
-        XCTAssertEqual(object.keys.sorted(), ["acceptedZone", "enabled", "following", "followingSince", "home", "originals",
-                                              "protectedApps", "regionChanges", "schemaVersion"])
+        // The fields of schema 2 that have nothing to say are left out (ownerUID,
+        // prebootOriginal, confirmedPair); the lists are written empty.
+        XCTAssertEqual(object.keys.sorted(), ["acceptedZone", "enabled", "following", "followingSince", "frozen", "home", "originals",
+                                              "protectedApps", "regionChanges", "schemaVersion", "zoneGuardRewrites"])
         // No address in any form: the home network is there as digests only.
         let text = String(decoding: data, as: UTF8.self)
         for address in [homeV4, "198.51", "2001:db8", exitV4] {
@@ -570,8 +574,8 @@ final class HelperPolicyTests: XCTestCase {
     func testARecordFromANewerHelperIsNotInterpreted() {
         // What a newer helper recorded may mean something this one does not know; read as a fresh
         // record, the originals in it would be lost at its first write.
-        XCTAssertThrowsError(try HelperRecord.decode(Data(#"{"schemaVersion": 2}"#.utf8))) { error in
-            XCTAssertEqual(error as? HelperRecordError, .newerSchema(2))
+        XCTAssertThrowsError(try HelperRecord.decode(Data(#"{"schemaVersion": 3}"#.utf8))) { error in
+            XCTAssertEqual(error as? HelperRecordError, .newerSchema(3))
         }
     }
 
@@ -613,7 +617,7 @@ final class HelperPolicyTests: XCTestCase {
          .setProtected([ProtectedApp(bundleID: "org.mozilla.firefox", bundlePath: "/Applications/Firefox.app"),
                         ProtectedApp(bundleID: "org.telegram.desktop", bundlePath: "/Users/alice/Applications/Telegram.app")]),
          .setEnabled(false), .manualZone("Asia/Tokyo"), .manualZone(nil),
-         .applyFixes([.locationServicesOff, .ipconfigVerboseOff]), .restoreAll, .selfTest]
+         .applyFixes([.locationServicesOff, .ipconfigVerboseOff]), .restoreAll, .selfTest, .sessionEnding, .sessionResumed]
     }
 
     func testEveryRequestSurvivesTheChannel() throws {
@@ -627,22 +631,30 @@ final class HelperPolicyTests: XCTestCase {
         func wire(_ request: HelperRequest) throws -> String {
             String(decoding: try HelperChannel.encode(request), as: UTF8.self)
         }
+        // Protocol 2: the heartbeat carries the agent's report, an administrative request its
+        // authorisation (base64 of the 32 bytes).
+        let authorization = #""authorization":"BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=""#
         XCTAssertEqual(try wire(.status), #"{"request":"status"}"#)
-        XCTAssertEqual(try wire(.heartbeat(agentVersion: "0.3.0")), #"{"agentVersion":"0.3.0","request":"heartbeat"}"#)
+        XCTAssertEqual(try wire(.heartbeat(agentVersion: "0.3.0")),
+                       #"{"report":{"exit":{"state":"unconfirmed"},"launchedPids":[],"version":"0.3.0"},"request":"heartbeat"}"#)
         XCTAssertEqual(try wire(.submitExit(proposal())),
                        #"{"exit":{"evidence":"throughNode","ip":"203.0.113.7","zone":"Asia/Tokyo"},"request":"submitExit"}"#)
         XCTAssertEqual(try wire(.setProtected([ProtectedApp(bundleID: "org.mozilla.firefox", bundlePath: "/Applications/Firefox.app")])),
-                       #"{"apps":[{"bundleID":"org.mozilla.firefox","bundlePath":"/Applications/Firefox.app"}],"request":"setProtected"}"#)
-        XCTAssertEqual(try wire(.setEnabled(true)), #"{"enabled":true,"request":"setEnabled"}"#)
-        XCTAssertEqual(try wire(.manualZone("Asia/Tokyo")), #"{"request":"manualZone","zone":"Asia/Tokyo"}"#)
-        XCTAssertEqual(try wire(.manualZone(nil)), #"{"request":"manualZone","zone":null}"#)
-        XCTAssertEqual(try wire(.applyFixes([.cityKeysRemoved])), #"{"fixes":["cityKeysRemoved"],"request":"applyFixes"}"#)
-        XCTAssertEqual(try wire(.restoreAll), #"{"request":"restoreAll"}"#)
+                       #"{"apps":[{"bundleID":"org.mozilla.firefox","bundlePath":"/Applications/Firefox.app"}],"# + authorization
+                        + #","request":"setProtected"}"#)
+        XCTAssertEqual(try wire(.setEnabled(true)), "{" + authorization + #","enabled":true,"request":"setEnabled"}"#)
+        XCTAssertEqual(try wire(.manualZone("Asia/Tokyo")), "{" + authorization + #","request":"manualZone","zone":"Asia/Tokyo"}"#)
+        XCTAssertEqual(try wire(.manualZone(nil)), "{" + authorization + #","request":"manualZone","zone":null}"#)
+        XCTAssertEqual(try wire(.applyFixes([.cityKeysRemoved])), "{" + authorization + #","fixes":["cityKeysRemoved"],"request":"applyFixes"}"#)
+        XCTAssertEqual(try wire(.restoreAll), "{" + authorization + #","request":"restoreAll"}"#)
         XCTAssertEqual(try wire(.selfTest), #"{"request":"selfTest"}"#)
+        XCTAssertEqual(try wire(.sessionEnding), #"{"request":"sessionEnding"}"#)
+        XCTAssertEqual(try wire(.sessionResumed), #"{"request":"sessionResumed"}"#)
     }
 
     func testOnlyTheAdministrativeRequestsNeedAnAdministrator() {
-        for request in [HelperRequest.status, .heartbeat(agentVersion: "0.3.0"), .submitExit(proposal()), .selfTest] {
+        for request in [HelperRequest.status, .heartbeat(agentVersion: "0.3.0"), .submitExit(proposal()), .selfTest, .sessionEnding,
+                        .sessionResumed] {
             XCTAssertFalse(request.needsAdmin, "\(request)")
         }
         for request in [HelperRequest.setProtected([]), .setEnabled(true), .setEnabled(false), .manualZone("Asia/Tokyo"),
@@ -703,8 +715,11 @@ final class HelperPolicyTests: XCTestCase {
         func check(_ path: String, home: String? = nil) -> HelperMessageError? {
             problem(.setProtected([ProtectedApp(bundleID: "com.example.app", bundlePath: path)]), userHome: home)
         }
+        // Apple's own app folders too (spec v2 §2.6): the helper resolves and checks them when it
+        // protects the app.
         for path in ["/Applications/Firefox.app", "/Applications/Utilities/Terminal.app", "/Users/alice/Applications/Telegram.app",
-                     "/Applications/Google Chrome.app", "/Applications/微信.app"] {
+                     "/Applications/Google Chrome.app", "/Applications/微信.app", "/System/Applications/Mail.app",
+                     "/System/Volumes/Preboot/Cryptexes/App/System/Applications/Safari.app"] {
             XCTAssertNil(check(path), path)
         }
         for path in [
@@ -717,7 +732,8 @@ final class HelperPolicyTests: XCTestCase {
             "/Applications/Firefox",                    // not an application bundle
             "/Applications/.app",
             "/Applications",
-            "/System/Applications/Mail.app",            // the system's own
+            "/System/Library/CoreServices/Finder.app",  // the system's own, outside its app folders
+            "/System/Applications2/Mail.app",
             "/Users/bob/Applications/Telegram.app",     // another user's
             "/Users/alice/Applications2/Telegram.app",
             "/Users/alice/Downloads/Telegram.app",      // outside both folders
@@ -825,8 +841,8 @@ final class HelperPolicyTests: XCTestCase {
         let object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
         XCTAssertEqual(object.keys.sorted(), ["reply", "status"])
         let fields = try XCTUnwrap(object["status"] as? [String: Any])
-        XCTAssertEqual(fields.keys.sorted(), ["acceptedZone", "enabled", "following", "followingSince", "homeKnown", "protectedApps",
-                                              "protocolVersion"])
+        XCTAssertEqual(fields.keys.sorted(), ["acceptedZone", "cannotHide", "enabled", "exit", "fixes", "following", "followingSince",
+                                              "homeKnown", "lock", "protectedApps", "protocolVersion"])
         XCTAssertEqual(status.acceptedZone, "Asia/Tokyo")
         XCTAssertEqual(status.following, .manual)
         XCTAssertEqual(status.protectedApps, record.protectedApps)

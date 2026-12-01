@@ -207,12 +207,19 @@ final class LockPolicyTests: XCTestCase {
         XCTAssertEqual(reasons(with { $0.locationServices = nil; $0.automaticZone = false }), [.locationServicesUnreadable])
     }
 
-    /// The brief gives the switch its reasons with no condition, and the plan (U8.4) freezes when it
-    /// is on or cannot be read. With Location Services off it has no location to act on for now,
-    /// but they can be switched back on at any moment.
-    func testTheAutomaticZoneCountsEvenWithLocationServicesOff() {
-        XCTAssertEqual(reasons(with { $0.locationServices = false; $0.automaticZone = true }), [.automaticZoneOn])
-        XCTAssertEqual(reasons(with { $0.locationServices = false; $0.automaticZone = nil }), [.automaticZoneUnreadable])
+    /// Spec v2 §1: the automatic time zone needs Location Services to find a zone, so while they
+    /// are read as off the switch gives no reason, whether it is on or cannot be read (on the
+    /// user's Mac timed's store is not readable at all, and would otherwise freeze forever). While
+    /// Location Services are on or not known, the switch freezes as before.
+    func testTheAutomaticZoneIsMootWhileLocationServicesAreOff() {
+        XCTAssertEqual(reasons(with { $0.locationServices = false; $0.automaticZone = true }), [])
+        XCTAssertEqual(reasons(with { $0.locationServices = false; $0.automaticZone = nil }), [])
+        XCTAssertEqual(reasons(with { $0.locationServices = nil; $0.automaticZone = true }), [.automaticZoneOn, .locationServicesUnreadable])
+        XCTAssertEqual(reasons(with { $0.locationServices = true; $0.automaticZone = nil }), [.automaticZoneUnreadable, .locationServicesOn])
+        XCTAssertFalse(decide(with { $0.locationServices = false; $0.automaticZone = nil }, at: t0, after: thawed).frozen)
+        // Location Services come back on: the switch counts again at once.
+        XCTAssertEqual(decide(with { $0.locationServices = true; $0.automaticZone = true }, at: t0, after: thawed),
+                       LockState(frozen: true, reasons: [.automaticZoneOn, .locationServicesOn], since: t0))
     }
 
     func testAnAgentThatIsSilentOrUnknownFreezes() {

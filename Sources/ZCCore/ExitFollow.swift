@@ -155,12 +155,18 @@ public enum ExitFollowEvent: Equatable, Sendable {
     /// A wake-up the machine asked for, or any other moment the caller wants it to look at the
     /// clock. The caller also sends it whenever `pathClear` or the client observation changed.
     case tick
-    /// The network path changed (interface, default route, proxy settings).
+    /// The network path changed: the primary interface, the default route, the DNS servers or the
+    /// proxy settings (spec v2 §2.4's list; the helper counts the same changes for the fast thaw).
     case networkChanged
     /// The Mac woke from sleep.
     case woke
     /// The user asked for a check now. It also ends "stopped following".
     case manualCheck
+    /// The node at the end of the client's GLOBAL group changed (the agent reads the client every
+    /// two seconds). The exit may be another one from this moment: nothing is vouched for until a
+    /// check has measured it, and that check starts at once, as soon as the minimum gap after the
+    /// previous one allows. There is no settle delay: the local path is as it was.
+    case nodeChanged
     /// The outcome of the request with this id.
     case answer(requestID: Int, result: SyncAnswer)
     /// The client's connections and proxies, read in answer to `.readClientConnections`.
@@ -293,6 +299,8 @@ public struct ExitFollowState: Equatable, Sendable {
     /// A network change, a wake or the path becoming clear waits for the network until then.
     var settleUntil: Timestamp?
     var manualPending = false
+    /// The client's node changed and no check has started since.
+    var nodePending = false
     var lastCheckEnded: Timestamp?
     /// When the next routine check is due.
     var nextCheckAt: Timestamp?
@@ -599,6 +607,7 @@ private struct ExitFollowStepper {
             // From here on an answer would describe this network rather than the exit.
             abandonCheck()
             s.manualPending = false
+            s.nodePending = false
             unconfirm()
         }
     }
@@ -614,8 +623,20 @@ private struct ExitFollowStepper {
             abandonCheck()
             unconfirm()
             s.settleUntil = now + settle
-            // The check after the settle answers a manual check asked for before the change.
+            // The check after the settle answers a manual check asked for before the change, and
+            // a change of node too.
             s.manualPending = false
+            s.nodePending = false
+
+        case .nodeChanged:
+            // A check under way may be measuring the node before the switch, and what was
+            // confirmed was that node's exit. The protected apps freeze now; the check that
+            // follows needs no settle delay, since only the client's choice of node changed. A
+            // network change that is still settling keeps its delay: the check after it answers
+            // this too. Following that has stopped stays stopped: a switch of node is no pardon.
+            abandonCheck()
+            unconfirm()
+            if s.gateOpen { s.nodePending = true }
 
         case .manualCheck:
             resumeFollowing()
@@ -978,6 +999,8 @@ private struct ExitFollowStepper {
         // A manual check is the one thing that does not wait for the network to settle.
         if s.manualPending { return gate }
         if let until = s.settleUntil { return max(gate, until) }
+        // A switch of node does not wait for the next interval, only for the minimum gap.
+        if s.nodePending { return gate }
         return max(gate, s.nextCheckAt ?? now)
     }
 
@@ -986,6 +1009,7 @@ private struct ExitFollowStepper {
         // This check serves every reason there was for one. A settle delay that has not passed
         // stays: the check it stands for is still to come.
         s.manualPending = false
+        s.nodePending = false
         if let until = s.settleUntil, now >= until { s.settleUntil = nil }
         s.persisted.cooldowns = s.persisted.cooldowns.filter { now < $0.value }
         s.check = State.Check()
@@ -1055,6 +1079,7 @@ extension ExitFollowEvent: CustomStringConvertible, CustomReflectable {
         case .networkChanged: return "network changed"
         case .woke: return "woke"
         case .manualCheck: return "manual check"
+        case .nodeChanged: return "node changed"
         case .answer(let id, .body(let body)): return "answer to request \(id) (\(body.count) bytes)"
         case .answer(let id, .failure(let failure)): return "answer to request \(id) (\(failure.label))"
         case .clientConnections(let connections, _): return "client connections (\(connections.count))"
