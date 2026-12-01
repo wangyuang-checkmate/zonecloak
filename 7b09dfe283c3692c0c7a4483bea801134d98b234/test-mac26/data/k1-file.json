@@ -1,0 +1,1 @@
+{"candidates":[{"client":"clash-nyanpasu","dialect":"clash","kind":"tcp","secret":true,"source":"settingsFile"},{"client":"clash-nyanpasu","dialect":"clash","kind":"tcp","secret":false,"source":"defaultPort"}],"client":"clash-nyanpasu","core":"mihomo","mode":"global","node":"direct","running":["clash-nyanpasu"],"source":"settingsFile","status":"read","tun":false,"tunDevice":null}
