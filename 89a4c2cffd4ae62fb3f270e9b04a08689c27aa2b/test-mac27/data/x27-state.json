@@ -1,0 +1,74 @@
+{
+  "autoDemoted" : [
+
+  ],
+  "autoProven" : [
+
+  ],
+  "cleanShutdown" : true,
+  "contested" : [
+
+  ],
+  "epochs" : [
+    {
+      "event" : {
+        "sessionSet" : {
+          "_0" : "Asia\/Tokyo"
+        }
+      },
+      "time" : 1796085352.376898
+    },
+    {
+      "event" : {
+        "sessionUnset" : {
+
+        }
+      },
+      "time" : 1796085354.582378
+    },
+    {
+      "event" : {
+        "sessionSet" : {
+          "_0" : "Asia\/Tokyo"
+        }
+      },
+      "time" : 1796085360.6175718
+    },
+    {
+      "event" : {
+        "sessionUnset" : {
+
+        }
+      },
+      "time" : 1796085362.517828
+    }
+  ],
+  "guardState" : {
+    "autoStarts" : {
+
+    },
+    "paused" : [
+
+    ],
+    "warmPaused" : [
+
+    ],
+    "warmQuickQuits" : {
+
+    },
+    "warmStarts" : {
+
+    }
+  },
+  "intents" : {
+
+  },
+  "lastSystemZone" : "UTC",
+  "ledger" : [
+
+  ],
+  "schemaVersion" : 1,
+  "verify" : [
+
+  ]
+}
