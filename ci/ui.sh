@@ -384,14 +384,14 @@ s_gallery() {
   done
   # The states that make a page look different, each on the page it is about.
   for sample in fresh needsRestart waitingQuit paused question zoneSearch pickingZone checkRunning checkPassed checkFailed \
-                loginNeedsApproval off notices manyApps longNames; do
+                environmentRunning environmentFound loginNeedsApproval off notices manyApps longNames; do
     picture "$sample-zh" "$sample" --lang zh || failed=1
   done
-  for sample in fresh needsRestart checkFailed longNames; do
+  for sample in fresh needsRestart checkFailed environmentFound longNames; do
     picture "$sample-en" "$sample" --lang en || failed=1
   done
   # The dark appearance: every page once.
-  for sample in configured needsRestart checkPassed paused zoneSearch; do
+  for sample in configured needsRestart checkPassed environmentClean paused zoneSearch; do
     picture "$sample-zh-dark" "$sample" --lang zh --dark || failed=1
     is "$sample-zh-dark" dark true || failed=1
   done
@@ -520,6 +520,22 @@ s_scene_check() {
   doctor_verified "$data/ui-$id-copied-report.txt"
 }
 
+# The environment check from its page, and its report on the clipboard. On a runner there is
+# no VPN, which is what the first line has to say.
+s_scene_environment() {
+  press nav.check || return 1
+  press check.env.run || return 1
+  page_line '^\[(OK|Note|Look|Problem)\] VPN: ' 30 || return 1
+  page_line '^\[Note\] System Integrity Protection: ' || return 1
+  window scene-environment >/dev/null || return 1
+  press check.env.copy || return 1
+  pbpaste >"$data/ui-$id-copied-environment.txt" 2>&1
+  grep -q "environment check" "$data/ui-$id-copied-environment.txt" \
+    || { echo "the report is not on the clipboard:"; head -n 5 "$data/ui-$id-copied-environment.txt"; return 1; }
+  page_has "cleared after 60 seconds" || return 1
+  press message.dismiss || return 1
+}
+
 # "Restore everything" asks first and then switches the tool off; "Quit" asks first and then
 # the app is gone.
 s_scene_restore_and_quit() {
@@ -591,6 +607,7 @@ if has scenes; then
     in_time "ui: scene, an app is restarted from the window ($id)" s_scene_restart
     in_time "ui: scene, the switch ($id)" s_scene_switch
     in_time "ui: scene, the self-check and its report ($id)" s_scene_check
+    in_time "ui: scene, the environment check and its report ($id)" s_scene_environment
     in_time "ui: scene, restore everything, then quit ($id)" s_scene_restore_and_quit
   elif [ -n "$broken" ]; then
     step "ui: the scenes ($id)" not_run "$broken"

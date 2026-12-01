@@ -878,9 +878,39 @@ case "$*" in
     echo "[INFO] login item  (status=not-found)"
     echo "Result: the core mechanism works on this Mac." ;;
   "debug show-menu"*) ;;
+  "environment --json")
+    # With FAKE_ENVIRONMENT=names the report gives a zone away; with =vpn it finds a tunnel.
+    vpn=problem; [ "${FAKE_ENVIRONMENT:-}" = vpn ] && vpn=good
+    text="VPN: traffic to the internet goes through Wi-Fi or Ethernet."
+    [ "${FAKE_ENVIRONMENT:-}" = names ] && text="VPN: Asia/Tokyo via 192.168.1.1"
+    printf '{"items": ['
+    printf '{"id": "vpn", "verdict": "%s", "text": "%s"}' "$vpn" "$text"
+    for item in ipv6 ipv6Address dns zone city location automaticZone computerName sip; do
+      printf ', {"id": "%s", "verdict": "info", "text": "fine"}' "$item"
+    done
+    printf '], "os": "27.0.1 (24A1)", "version": "0.1.0"}\n' ;;
+  environment)
+    echo "ZoneCloak 0.1.0 environment check · macOS 27.0.1 (24A1)"
+    echo "[Problem] VPN: traffic to the internet goes through Wi-Fi or Ethernet." ;;
   quit) rm -f "$STUB_STATE/app-running"; echo quitting ;;
   *) echo "usage: zonecloak <command>" >&2; exit 2 ;;
 esac
+"""
+
+# netstat as a Mac prints it, with the two listeners the smoke test starts (FAKE_NETSTAT=mine-only:
+# the one root started is not shown).
+SMOKE_NETSTAT = r"""#!/bin/bash
+echo "Active Internet connections (including servers)"
+echo "Proto Recv-Q Send-Q  Local Address          Foreign Address        (state)"
+echo "tcp4       0      0  127.0.0.1.18080        *.*                    LISTEN"
+[ "${FAKE_NETSTAT:-}" = mine-only ] || echo "tcp4       0      0  127.0.0.1.18081        *.*                    LISTEN"
+echo "tcp4       0      0  10.0.0.2.51000         203.0.113.9.443        ESTABLISHED"
+"""
+
+# sudo -n CMD...: runs it as the same user.
+SMOKE_SUDO = r"""#!/bin/bash
+[ "$1" = -n ] && shift
+exec "$@"
 """
 
 SMOKE_OPEN = r"""#!/usr/bin/env python3
@@ -909,6 +939,8 @@ class SmokeTests(TreeTestCase):
         write(os.path.join(app, "Contents", "MacOS", "zonecloak"), FAKE_APP_CLI, 0o755)
         write(os.path.join(self.tree.bin, "open"), SMOKE_OPEN, 0o755)
         write(os.path.join(self.tree.bin, "pgrep"), SMOKE_PGREP, 0o755)
+        write(os.path.join(self.tree.bin, "netstat"), SMOKE_NETSTAT, 0o755)
+        write(os.path.join(self.tree.bin, "sudo"), SMOKE_SUDO, 0o755)
         done = self.tree.run("bash", "ci/smoke.sh", ZC_APP=app, **changes)
         return done, {step["name"]: step["status"] for step in self.tree.steps()}
 
@@ -931,6 +963,24 @@ class SmokeTests(TreeTestCase):
         self.assertEqual(done.returncode, 1)
         self.assertEqual(steps["the engine left the self-check's own Safari alone (local)"], "fail")
         self.assertEqual(steps["the same report has the session check (local)"], "pass")
+
+    def test_an_environment_report_that_names_a_zone_or_an_address_fails_the_run(self):
+        done, steps = self.smoke(FAKE_ENVIRONMENT="names")
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual(steps["environment check as JSON (local)"], "pass")
+        self.assertEqual(steps["the environment check judged this runner and named nothing (local)"], "fail")
+        log = read(os.path.join(self.tree.results, "logs", "the-environment-check-judged-this-runner-and-named-nothing-local.txt"))
+        self.assertIn("the report names Asia/Tokyo", log)
+
+    def test_an_environment_check_that_finds_a_vpn_on_a_runner_fails_the_run(self):
+        done, steps = self.smoke(FAKE_ENVIRONMENT="vpn")
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual(steps["the environment check judged this runner and named nothing (local)"], "fail")
+
+    def test_a_socket_list_without_root_s_listener_fails_the_run(self):
+        done, steps = self.smoke(FAKE_NETSTAT="mine-only")
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual(steps["netstat shows loopback listeners, root's too, as the check reads them (local)"], "fail")
 
     def test_self_check_without_one_of_the_browsers_fails_the_run(self):
         done, steps = self.smoke(FAKE_BROWSERS="Opera")

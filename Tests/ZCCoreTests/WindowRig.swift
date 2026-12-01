@@ -59,7 +59,7 @@ final class WindowRig {
                     answers.append((command, code, output))
                     WindowModel.received(&ui, exitCode: code, output: output, for: command)
                 }
-            case .copy(let text):
+            case .copy(let text), .copyTransient(let text):
                 copied.append(text)
             default:
                 break

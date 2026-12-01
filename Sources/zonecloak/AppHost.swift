@@ -21,6 +21,14 @@ final class AppHost: ServiceHost {
         doctor.run(options, completion: completion)
     }
 
+    func environmentFacts(_ completion: @escaping (EnvironmentFacts) -> Void) {
+        // It runs two small system tools and asks CoreLocation: off the main thread, answered on it.
+        DispatchQueue.global(qos: .userInitiated).async {
+            let facts = EnvironmentProbe.collect()
+            DispatchQueue.main.async { completion(facts) }
+        }
+    }
+
     func showMenu(holdSeconds: Double) { onShowMenu?(holdSeconds) }
 
     var onShowWindow: ((WindowRequest, @escaping (String) -> Void) -> Void)?

@@ -21,6 +21,8 @@ final class ProtocolTests: XCTestCase {
         try roundTrip(.status(json: true))
         try roundTrip(.doctor(session: false, browsers: false))
         try roundTrip(.doctor(session: true, browsers: true))
+        try roundTrip(.environment(json: false))
+        try roundTrip(.environment(json: true))
         try roundTrip(.setZone("Asia/Tokyo"))
         try roundTrip(.setRule(app: "com.google.Chrome", mode: "follow", enforce: "ask"))
         try roundTrip(.setRule(app: "com.google.Chrome", mode: "America/Argentina/Buenos_Aires", enforce: "auto"))

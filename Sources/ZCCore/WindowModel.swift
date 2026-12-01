@@ -39,6 +39,7 @@ public struct WindowInput: Equatable, Sendable {
     public var autoState: [BundleID: AutoState]
     public var loginItem: LoginItemState
     public var check: CheckState
+    public var environment: EnvironmentState
     public var notices: [String]
     public var version: String
     public var installedInApplications: Bool
@@ -48,7 +49,8 @@ public struct WindowInput: Equatable, Sendable {
 
     public init(menu: MenuInput, systemZone: ZoneID, rules: [BundleID: Rule] = [:], appPaths: [BundleID: String] = [:],
                 awaiting: Set<BundleID> = [], autoState: [BundleID: AutoState] = [:], loginItem: LoginItemState = .off,
-                check: CheckState = .never, notices: [String] = [], version: String = "", installedInApplications: Bool = true,
+                check: CheckState = .never, environment: EnvironmentState = .never, notices: [String] = [], version: String = "",
+                installedInApplications: Bool = true,
                 releasesURL: String? = nil, now: Timestamp = 0) {
         self.menu = menu
         self.systemZone = systemZone
@@ -58,6 +60,7 @@ public struct WindowInput: Equatable, Sendable {
         self.autoState = autoState
         self.loginItem = loginItem
         self.check = check
+        self.environment = environment
         self.notices = notices
         self.version = version
         self.installedInApplications = installedInApplications
@@ -118,6 +121,11 @@ public enum WindowModel {
             for (index, notice) in input.notices.enumerated() {
                 banners.append(NoteItem(id: "banner.notice.\(index)", tone: .attention, text: notice))
             }
+            // What 0.2 cannot do, said where it is seen first, with the check of what to do meanwhile.
+            banners.append(NoteItem(id: "banner.limits", tone: .attention, text: context.t(.wLimitsBanner),
+                                    actions: [ActionItem(id: "banner.limits.check", title: context.t(.wLimitsCheck),
+                                                         action: .runEnvironmentCheck,
+                                                         enabled: input.environment != .running)]))
         case .apps:
             heading = context.t(.wNavApps)
             subheading = context.t(.wAppsSub)
@@ -302,7 +310,17 @@ public enum WindowModel {
         case .copyReport:
             guard case .finished(let report) = input.check else { return [] }
             ui.message = WindowUIState.Message(text: Strings.text(.wReportCopied, language), tone: .good)
-            return [.copy(report.render(language))]
+            return [.copyTransient(report.render(language))]
+        case .runEnvironmentCheck:
+            // The button is also on the overview: the result is shown on the check page.
+            ui.page = .check
+            guard input.environment != .running else { return [] }
+            return [.service(.environment(json: false))]
+        case .copyEnvironmentReport:
+            guard case .finished(let facts, let target) = input.environment else { return [] }
+            ui.message = WindowUIState.Message(text: Strings.text(.wReportCopied, language), tone: .good)
+            let lines = EnvironmentCheck.assess(facts, target: target, language: language)
+            return [.copyTransient(EnvironmentCheck.render(lines, version: input.version, os: facts.os, language: language))]
         case .setStartAtLogin(let on):
             return [.service(.setStartAtLogin(on))]
         case .openLoginItemsSettings:
@@ -324,7 +342,7 @@ public enum WindowModel {
     /// The self-check has a page of its own for its result, and a tool that quits says nothing.
     public static func received(_ ui: inout WindowUIState, exitCode: Int32, output: String, for command: CLICommand) {
         switch command {
-        case .doctor, .quit, .status, .version, .showWindow, .debugWindow, .debugDump, .debugPress, .debugShowMenu:
+        case .doctor, .environment, .quit, .status, .version, .showWindow, .debugWindow, .debugDump, .debugPress, .debugShowMenu:
             return
         default:
             break
@@ -740,6 +758,51 @@ private struct Context {
     // MARK: Self-check
 
     func check() -> [WindowSection] {
+        environmentSections() + selfCheckSections()
+    }
+
+    /// The environment check: conclusions only, worked out here from the facts in memory, so
+    /// that they come in the window's language.
+    func environmentSections() -> [WindowSection] {
+        let running = input.environment == .running
+        var rows: [WindowRow] = [
+            .note(NoteItem(id: "check.env.about", text: t(.wEnvAbout))),
+            .actions(id: "check.env.buttons", [ActionItem(id: "check.env.run", title: t(.wEnvRun), action: .runEnvironmentCheck,
+                                                          style: .prominent, enabled: !running)]),
+        ]
+        if running { rows.append(.progress(id: "check.env.progress", text: t(.wEnvRunning))) }
+        switch input.environment {
+        case .never, .running:
+            break
+        case .failed(let reason):
+            rows.append(.note(NoteItem(id: "check.env.summary", tone: .problem, text: t(.wEnvUnavailable, ["reason": reason]))))
+        case .finished(let facts, let target):
+            let lines = EnvironmentCheck.assess(facts, target: target, language: language)
+            let problems = lines.filter { $0.verdict == .problem }.count
+            let attention = lines.filter { $0.verdict == .attention }.count
+            rows.append(.note(NoteItem(id: "check.env.summary", tone: problems > 0 ? .problem : (attention > 0 ? .attention : .good),
+                                       text: problems + attention == 0
+                                           ? t(.wEnvNothingFound)
+                                           : t(.wEnvFound, ["problems": String(problems), "attention": String(attention)]))))
+            for line in lines {
+                let mark: CheckLine.Mark
+                switch line.verdict {
+                case .good: mark = .pass
+                case .info: mark = .info
+                case .attention: mark = .attention
+                case .problem: mark = .fail
+                }
+                rows.append(.check(CheckLine(id: "check.env.\(line.id)", mark: mark, markText: EnvironmentCheck.word(line.verdict, language),
+                                             text: line.text, detail: line.advice.map { "→ " + $0 })))
+            }
+            rows.append(.actions(id: "check.env.result.buttons", [
+                ActionItem(id: "check.env.copy", title: t(.wCopyReport), action: .copyEnvironmentReport, style: .prominent),
+            ]))
+        }
+        return [WindowSection(id: "check.env", title: t(.wEnvSection), rows: rows)]
+    }
+
+    func selfCheckSections() -> [WindowSection] {
         let running = input.check == .running
         var run: [WindowRow] = [
             .note(NoteItem(id: "check.about", text: t(.wCheckAbout))),

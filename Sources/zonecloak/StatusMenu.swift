@@ -146,8 +146,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         alert.addButton(withTitle: t(.buttonOK))
         alert.addButton(withTitle: t(.buttonCopy))
         if run(alert) == .alertSecondButtonReturn {
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(text, forType: .string)
+            Clipboard.putForAMoment(text)
         }
     }
 

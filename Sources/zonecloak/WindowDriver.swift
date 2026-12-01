@@ -196,6 +196,8 @@ final class WindowDriver {
         case .copy(let text):
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(text, forType: .string)
+        case .copyTransient(let text):
+            Clipboard.putForAMoment(text)
         case .openLoginItemsSettings:
             LoginItem.openSettings()
         case .openURL(let address):

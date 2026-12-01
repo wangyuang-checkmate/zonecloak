@@ -37,6 +37,9 @@ public enum WindowAction: Equatable, Sendable {
     case setCheckOption(CheckOption, Bool)
     case runCheck
     case copyReport
+    // The environment check
+    case runEnvironmentCheck
+    case copyEnvironmentReport
 
     // Settings
     case setStartAtLogin(Bool)
@@ -64,6 +67,8 @@ public enum WindowEffect: Equatable, Sendable {
     /// Hand a command to the service, as the command line would, and show its answer.
     case service(CLICommand)
     case copy(String)
+    /// A report: on the clipboard as transient and concealed, and taken off it again after a minute.
+    case copyTransient(String)
     case openLoginItemsSettings
     case openURL(String)
     /// Show the system's panel for choosing an app.

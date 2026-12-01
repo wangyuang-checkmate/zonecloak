@@ -508,6 +508,7 @@ private struct CheckRow: View {
         case .unknown: return "questionmark.circle"
         case .skipped: return "minus.circle"
         case .info: return "info.circle"
+        case .attention: return "exclamationmark.triangle.fill"
         case .todo: return "circle"
         }
     }
@@ -516,7 +517,7 @@ private struct CheckRow: View {
         switch item.mark {
         case .pass, .done: return .green
         case .fail: return .red
-        case .unknown: return .orange
+        case .unknown, .attention: return .orange
         case .skipped, .info, .todo: return .secondary
         }
     }

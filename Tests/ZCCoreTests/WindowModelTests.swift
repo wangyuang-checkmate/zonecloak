@@ -179,10 +179,24 @@ final class WindowModelTests: XCTestCase {
 
     func testNoticesAndAWrongPlaceAreSaidAboveTheOverview() {
         let made = content("notices")
-        XCTAssertEqual(made.banners.map(\.id), ["banner.location", "banner.notice.0"])
+        XCTAssertEqual(made.banners.map(\.id), ["banner.location", "banner.notice.0", "banner.limits"])
         XCTAssertTrue(made.banners[0].text.contains("Applications folder"))
         XCTAssertEqual(content("notices", .apps).banners, [], "the overview is where they are said")
-        XCTAssertEqual(content("configured").banners, [])
+        XCTAssertEqual(content("configured").banners.map(\.id), ["banner.limits"])
+    }
+
+    /// What version 0.2 cannot do is said on every overview, with the check of what to do
+    /// meanwhile one click away.
+    func testTheLimitsOfThisVersionAreSaidOnTheOverview() throws {
+        for language in Language.allCases {
+            let made = content("configured", nil, language)
+            let banner = try XCTUnwrap(made.banners.first { $0.id == "banner.limits" })
+            XCTAssertEqual(banner.tone, .attention)
+            XCTAssertEqual(banner.text, Strings.text(.wLimitsBanner, language))
+            XCTAssertEqual(made.control("banner.limits.check")?.action, .runEnvironmentCheck)
+        }
+        XCTAssertTrue(Strings.text(.wLimitsBanner, .en).contains("an app can tell that its zone was changed"))
+        XCTAssertTrue(Strings.text(.wLimitsBanner, .zhHans).contains("应用自己也能看出时区被改过"))
     }
 
     // MARK: Apps
@@ -330,7 +344,7 @@ final class WindowModelTests: XCTestCase {
         XCTAssertEqual(idle.control("check.run")?.action, .runCheck)
         XCTAssertEqual(idle.control("check.run")?.enabled, true)
         XCTAssertEqual(idle.control("check.browsers")?.action, .setCheckOption(.browsers, true))
-        XCTAssertEqual(idle.sections.map(\.id), ["check.run"])
+        XCTAssertEqual(idle.sections.map(\.id), ["check.env", "check.run"])
 
         let running = content("checkRunning")
         XCTAssertEqual(running.control("check.run")?.enabled, false)
@@ -339,7 +353,7 @@ final class WindowModelTests: XCTestCase {
         XCTAssertNotNil(row(running, "check.progress"))
 
         let passed = content("checkPassed")
-        XCTAssertEqual(passed.sections.map(\.id), ["check.run", "check.result", "check.report"])
+        XCTAssertEqual(passed.sections.map(\.id), ["check.env", "check.run", "check.result", "check.report"])
         XCTAssertEqual(passed.control("check.copy")?.action, .copyReport)
         XCTAssertTrue(text(passed).contains("+ The core mechanism works on this Mac."))
         XCTAssertTrue(text(passed).contains("newer than the newest one tested (27.0.1)"))
@@ -355,6 +369,80 @@ final class WindowModelTests: XCTestCase {
         XCTAssertTrue(lines.contains("  webkit=real"))
     }
 
+    // MARK: The environment check
+
+    func testTheEnvironmentCheckSitsAtTheTopOfTheCheckPage() throws {
+        let idle = content("configured", .check)
+        XCTAssertEqual(idle.sections.first?.id, "check.env")
+        XCTAssertEqual(idle.control("check.env.run")?.action, .runEnvironmentCheck)
+        XCTAssertEqual(idle.control("check.env.run")?.enabled, true)
+        XCTAssertNil(idle.control("check.env.copy"), "nothing to copy before a check")
+
+        let running = content("environmentRunning")
+        XCTAssertEqual(running.control("check.env.run")?.enabled, false)
+        XCTAssertNotNil(row(running, "check.env.progress"))
+        XCTAssertEqual(content("environmentRunning", .overview).control("banner.limits.check")?.enabled, false)
+
+        for language in Language.allCases {
+            let found = content("environmentFound", nil, language)
+            XCTAssertEqual(found.control("check.env.copy")?.action, .copyEnvironmentReport)
+            guard case .note(let summary)? = row(found, "check.env.summary") else { return XCTFail("no summary") }
+            XCTAssertEqual(summary.tone, .problem)
+            XCTAssertEqual(summary.text, Strings.text(.wEnvFound, language, ["problems": "3", "attention": "4"]))
+            for line in EnvironmentCheck.assess(WindowSamples.environmentFound, target: "Asia/Tokyo", language: language) {
+                guard case .check(let shown)? = row(found, "check.env.\(line.id)") else { return XCTFail("no line \(line.id)") }
+                XCTAssertEqual(shown.text, line.text)
+                XCTAssertEqual(shown.detail, line.advice.map { "→ " + $0 })
+                XCTAssertEqual(shown.markText, EnvironmentCheck.word(line.verdict, language))
+                let marks: [EnvironmentVerdict: CheckLine.Mark] = [.good: .pass, .info: .info, .attention: .attention, .problem: .fail]
+                XCTAssertEqual(shown.mark, marks[line.verdict])
+            }
+        }
+        let clean = content("environmentClean")
+        guard case .note(let summary)? = row(clean, "check.env.summary") else { return XCTFail("no summary") }
+        XCTAssertEqual(summary.tone, .good)
+        XCTAssertEqual(summary.text, Strings.text(.wEnvNothingFound, .en))
+
+        var failed = try XCTUnwrap(WindowSamples.sample("configured"))
+        failed.input.environment = .failed("no answer")
+        failed.ui.page = .check
+        let made = WindowModel.build(failed.input, candidates: [], zones: WindowSamples.zones, ui: failed.ui, language: .en)
+        guard case .note(let why)? = row(made, "check.env.summary") else { return XCTFail("no summary") }
+        XCTAssertEqual(why.tone, .problem)
+        XCTAssertEqual(why.text, Strings.text(.wEnvUnavailable, .en, ["reason": "no answer"]))
+    }
+
+    func testTheEnvironmentCheckRunsFromTheOverviewAndShowsOnTheCheckPage() throws {
+        let input = try XCTUnwrap(WindowSamples.sample("configured")).input
+        var ui = WindowUIState()
+        XCTAssertEqual(WindowModel.reduce(&ui, .runEnvironmentCheck, input: input, language: .en), [.service(.environment(json: false))])
+        XCTAssertEqual(ui.page, .check)
+        // While one runs, the click only shows where its result will be.
+        var running = input
+        running.environment = .running
+        var again = WindowUIState()
+        XCTAssertEqual(WindowModel.reduce(&again, .runEnvironmentCheck, input: running, language: .en), [])
+        XCTAssertEqual(again.page, .check)
+        // The answer of the command is the page itself, not a message.
+        var quiet = WindowUIState()
+        WindowModel.received(&quiet, exitCode: CLIExit.ok, output: "ZoneCloak …", for: .environment(json: false))
+        XCTAssertNil(quiet.message)
+    }
+
+    func testTheCopiedEnvironmentReportIsTheOneShownForAMoment() throws {
+        let sample = try XCTUnwrap(WindowSamples.sample("environmentFound"))
+        for language in Language.allCases {
+            var ui = sample.ui
+            let lines = EnvironmentCheck.assess(WindowSamples.environmentFound, target: "Asia/Tokyo", language: language)
+            let report = EnvironmentCheck.render(lines, version: sample.input.version, os: WindowSamples.environmentFound.os, language: language)
+            XCTAssertEqual(WindowModel.reduce(&ui, .copyEnvironmentReport, input: sample.input, language: language), [.copyTransient(report)])
+            XCTAssertEqual(ui.message?.text, Strings.text(.wReportCopied, language))
+        }
+        var ui = WindowUIState()
+        let none = try XCTUnwrap(WindowSamples.sample("configured")).input
+        XCTAssertEqual(WindowModel.reduce(&ui, .copyEnvironmentReport, input: none, language: .en), [])
+    }
+
     func testWhatIsShownAsTheReportIsWhatIsCopied() throws {
         let sample = try XCTUnwrap(WindowSamples.sample("checkPassed"))
         guard case .finished(let report) = sample.input.check else { return XCTFail("no report") }
@@ -362,7 +450,9 @@ final class WindowModelTests: XCTestCase {
             guard case .text(let shown)? = row(content("checkPassed", nil, language), "check.report.text") else { return XCTFail("no text") }
             XCTAssertEqual(shown.text, report.render(language))
             var ui = sample.ui
-            XCTAssertEqual(WindowModel.reduce(&ui, .copyReport, input: sample.input, language: language), [.copy(report.render(language))])
+            // A report goes onto the clipboard for a moment only.
+            XCTAssertEqual(WindowModel.reduce(&ui, .copyReport, input: sample.input, language: language),
+                           [.copyTransient(report.render(language))])
         }
     }
 

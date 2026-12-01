@@ -178,6 +178,18 @@ final class FakeHost: ServiceHost {
         if doctorAnswers { completion(doctorReport) }
     }
 
+    /// What the environment check finds; `environmentAnswers = false` keeps it from ever answering.
+    var environment = EnvironmentFacts()
+    var environmentAnswers = true
+    var environmentRuns = 0
+    /// Answers kept back while `environmentAnswers` is false, to be given later by a test.
+    var environmentCompletions: [(EnvironmentFacts) -> Void] = []
+
+    func environmentFacts(_ completion: @escaping (EnvironmentFacts) -> Void) {
+        environmentRuns += 1
+        if environmentAnswers { completion(environment) } else { environmentCompletions.append(completion) }
+    }
+
     func showMenu(holdSeconds: Double) {
         menuShown.append(holdSeconds)
         whileMenuIsShown?()
