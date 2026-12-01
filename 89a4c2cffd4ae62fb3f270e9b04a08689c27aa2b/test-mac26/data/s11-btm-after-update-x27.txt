@@ -1,0 +1,12 @@
+ #11:
+                 UUID: 47B669F0-9805-4712-A53C-C253325BBBF1
+                 Name: ZoneCloak
+       Developer Name: (null)
+                 Type: app (0x2)
+                Flags: [  ] (0)
+          Disposition: [enabled, allowed, notified] (0xb)
+           Identifier: 2.app.zonecloak.ZoneCloak
+                  URL: file:///Applications/ZoneCloak.app/
+           Generation: 3
+    Bundle Identifier: app.zonecloak.ZoneCloak
+
