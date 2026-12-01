@@ -317,9 +317,9 @@ public enum WindowModel {
             guard input.environment != .running else { return [] }
             return [.service(.environment(json: false))]
         case .copyEnvironmentReport:
-            guard case .finished(let facts, let target) = input.environment else { return [] }
+            guard case .finished(let facts) = input.environment else { return [] }
             ui.message = WindowUIState.Message(text: Strings.text(.wReportCopied, language), tone: .good)
-            let lines = EnvironmentCheck.assess(facts, target: target, language: language)
+            let lines = EnvironmentCheck.assess(facts, target: environmentTarget(input), language: language)
             return [.copyTransient(EnvironmentCheck.render(lines, version: input.version, os: facts.os, language: language))]
         case .setStartAtLogin(let on):
             return [.service(.setStartAtLogin(on))]
@@ -336,6 +336,11 @@ public enum WindowModel {
             ui.message = WindowUIState.Message(text: Strings.text(.wQuitting, language), tone: .busy)
             return [.service(.quit(handover: false))]
         }
+    }
+
+    /// The zone the environment check compares with: the target as it is now, once one is chosen.
+    static func environmentTarget(_ input: WindowInput) -> ZoneID? {
+        input.menu.zoneChosen ? input.menu.activeZone : nil
     }
 
     /// The service has answered a command the window sent: what it said is shown at the bottom.
@@ -776,8 +781,8 @@ private struct Context {
             break
         case .failed(let reason):
             rows.append(.note(NoteItem(id: "check.env.summary", tone: .problem, text: t(.wEnvUnavailable, ["reason": reason]))))
-        case .finished(let facts, let target):
-            let lines = EnvironmentCheck.assess(facts, target: target, language: language)
+        case .finished(let facts):
+            let lines = EnvironmentCheck.assess(facts, target: WindowModel.environmentTarget(input), language: language)
             let problems = lines.filter { $0.verdict == .problem }.count
             let attention = lines.filter { $0.verdict == .attention }.count
             rows.append(.note(NoteItem(id: "check.env.summary", tone: problems > 0 ? .problem : (attention > 0 ? .attention : .good),

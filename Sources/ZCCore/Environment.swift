@@ -58,20 +58,24 @@ public struct EnvironmentFacts: Equatable, Sendable {
     public var proxy: Proxy
     public var ipv4: Path
     public var ipv6: Path
-    /// One entry per DNS server the system uses.
+    /// One entry per DNS server the system uses: the interface queries to it leave through.
     public var dns: [Path]
+    /// The system binds its DNS queries to one interface (it does so for servers the network
+    /// handed out, not for servers set by hand), so they leave there whatever the routes say.
+    public var dnsBound: Bool
     /// A DNS server lies in 198.18.0.0/15, the range proxy clients use for made-up answers.
     public var fakeIPDNS: Bool
-    /// A Wi-Fi or Ethernet interface has a global IPv6 address, whose prefix names the provider.
-    public var globalIPv6OnPhysical: Bool
+    /// An interface that is not a tunnel (Wi-Fi, Ethernet, a PPPoE uplink…) has a global IPv6
+    /// address, whose prefix names the provider. Any app can read it without going online.
+    public var globalIPv6OutsideTunnel: Bool
     /// The computer's names (the one in Sharing, the local host name) look like they carry a
     /// person's name. `nil` when they could not be read.
     public var computerNameLooksPersonal: Bool?
 
     public init(os: String = "", sip: SIPState = .unknown, systemZone: ZoneID? = nil, storedCityZones: [ZoneID?] = [],
                 locationServices: Bool? = nil, automaticZone: Bool? = nil, automaticZoneConfirmed: Bool = false, proxy: Proxy = .none,
-                ipv4: Path = .unknown, ipv6: Path = .unknown, dns: [Path] = [], fakeIPDNS: Bool = false,
-                globalIPv6OnPhysical: Bool = false, computerNameLooksPersonal: Bool? = nil) {
+                ipv4: Path = .unknown, ipv6: Path = .unknown, dns: [Path] = [], dnsBound: Bool = false, fakeIPDNS: Bool = false,
+                globalIPv6OutsideTunnel: Bool = false, computerNameLooksPersonal: Bool? = nil) {
         self.os = os
         self.sip = sip
         self.systemZone = systemZone
@@ -83,8 +87,9 @@ public struct EnvironmentFacts: Equatable, Sendable {
         self.ipv4 = ipv4
         self.ipv6 = ipv6
         self.dns = dns
+        self.dnsBound = dnsBound
         self.fakeIPDNS = fakeIPDNS
-        self.globalIPv6OnPhysical = globalIPv6OnPhysical
+        self.globalIPv6OutsideTunnel = globalIPv6OutsideTunnel
         self.computerNameLooksPersonal = computerNameLooksPersonal
     }
 }
@@ -121,8 +126,9 @@ public struct EnvironmentLine: Equatable, Codable, Sendable {
 public enum EnvironmentState: Equatable, Sendable {
     case never
     case running
-    /// The facts stay in memory (they hold names); the window turns them into conclusions.
-    case finished(EnvironmentFacts, target: ZoneID?)
+    /// The facts stay in memory (they hold names); the window turns them into conclusions,
+    /// against the zone that is the target when it shows them (it may have changed since).
+    case finished(EnvironmentFacts)
     case failed(String)
 }
 
@@ -141,10 +147,13 @@ public enum EnvironmentCheck {
         }
         var lines: [EnvironmentLine] = []
 
-        // Does the VPN carry the traffic? Judged from where IPv4 traffic to the internet goes and
-        // from the proxy the system names. With a tunnel, the system proxy changes nothing that
-        // matters here: what follows it ends up in the same client, through the tunnel.
-        switch (facts.ipv4, facts.proxy) {
+        // Does the VPN carry the traffic? Judged from where traffic to the internet goes (over
+        // IPv4, or over IPv6 on a network that has no IPv4 at all) and from the proxy the system
+        // names. With a tunnel, the system proxy changes nothing that matters here: what follows
+        // it ends up in the same client, through the tunnel.
+        let primary = facts.ipv4 == .none ? facts.ipv6 : facts.ipv4
+        let ipv4Works = facts.ipv4 != .none
+        switch (primary, facts.proxy) {
         case (.tunnel, _):
             lines.append(line("vpn", .good, .envVPNTunnel))
         case (_, .local(listening: false)):
@@ -163,27 +172,34 @@ public enum EnvironmentCheck {
             lines.append(line("vpn", .attention, .envVPNAutomaticProxy, .envAdviceUseTUN))
         }
 
+        // Turning IPv6 off is only advice where IPv4 works: on an IPv6-only network it would cut
+        // the Mac off.
         switch facts.ipv6 {
         case .none: lines.append(line("ipv6", .good, .envIPv6None))
         case .tunnel: lines.append(line("ipv6", .good, .envIPv6Tunnel))
-        case .physical: lines.append(line("ipv6", .problem, .envIPv6Physical, .envAdviceIPv6LinkLocal))
+        case .physical:
+            lines.append(line("ipv6", .problem, .envIPv6Physical, ipv4Works ? .envAdviceIPv6LinkLocal : .envAdviceIPv6Tunnel))
         case .local, .unknown: lines.append(line("ipv6", .attention, .envIPv6Unknown))
         }
 
-        lines.append(facts.globalIPv6OnPhysical
-            ? line("ipv6Address", .problem, .envIPv6AddressPresent, .envAdviceIPv6LinkLocal)
+        lines.append(facts.globalIPv6OutsideTunnel
+            ? line("ipv6Address", .problem, .envIPv6AddressPresent, ipv4Works ? .envAdviceIPv6LinkLocal : .envAdviceIPv6OnlyNetwork)
             : line("ipv6Address", .good, .envIPv6AddressAbsent))
 
         if facts.dns.contains(.physical) {
-            lines.append(line("dns", .problem, .envDNSPhysical, .envAdviceDNS))
-        } else if facts.dns.isEmpty || facts.dns.contains(.unknown) {
+            // Without a tunnel there is nothing for DNS to go through yet. With one, queries that
+            // the system binds to Wi-Fi go around it whatever the routes say.
+            let text: StringKey = facts.dnsBound && primary == .tunnel ? .envDNSBound : .envDNSPhysical
+            lines.append(line("dns", .problem, text, primary == .tunnel ? .envAdviceDNS : .envAdviceUseTUN))
+        } else if facts.dns.isEmpty || facts.dns.contains(.unknown) || (facts.dns.contains(.none) && primary != .none) {
+            // A server without a way to it while the Mac is online is one nothing can be said about.
             lines.append(line("dns", .attention, .envDNSUnknown))
         } else if facts.dns.contains(.local) {
             lines.append(line("dns", .attention, .envDNSLocal, .envAdviceDNSLocal))
         } else if facts.dns.allSatisfy({ $0 == .none }) {
             lines.append(line("dns", .info, .envDNSNoRoute))
         } else {
-            // Every server is reached through the tunnel (those without a route send nothing).
+            // Every server is reached through the tunnel.
             lines.append(facts.fakeIPDNS ? line("dns", .good, .envDNSFakeIP) : line("dns", .good, .envDNSTunnel))
         }
 
@@ -199,14 +215,19 @@ public enum EnvironmentCheck {
             lines.append(line("zone", .attention, .envZoneLinkUnusual, .envAdviceSetSystemZone))
         }
 
+        // The stored city is compared with the zone apps are meant to see: the target once one is
+        // chosen (an app started by ZoneCloak gets it, and can read the city all the same),
+        // otherwise the system zone. Finding no entry proves little: the places it is looked
+        // for are those macOS has used so far.
+        let meant = target ?? facts.systemZone
         if facts.storedCityZones.isEmpty {
-            lines.append(line("city", .good, .envCityNone))
+            lines.append(line("city", .info, .envCityNone))
         } else if facts.storedCityZones.contains(where: { zone in
-            guard let zone = zone, let system = facts.systemZone else { return false }
-            return !Planner.same(zone, system)
+            guard let zone = zone, let meant = meant else { return false }
+            return !Planner.same(zone, meant)
         }) {
             lines.append(line("city", .problem, .envCityOther, .envAdviceCity))
-        } else if facts.storedCityZones.contains(where: { $0 == nil }) || facts.systemZone == nil {
+        } else if facts.storedCityZones.contains(where: { $0 == nil }) || meant == nil {
             lines.append(line("city", .attention, .envCityUnreadable, .envAdviceCity))
         } else {
             lines.append(line("city", .good, .envCitySame))
@@ -300,8 +321,9 @@ public enum EnvironmentParse {
     }
 
     /// What kind of interface a name stands for. macOS names tunnels utun (the VPN and proxy
-    /// clients, Network Extension tunnels), ipsec and ppp (the built-in VPN types); Wi-Fi and
-    /// Ethernet are en, bridges (Thunderbolt) bridge.
+    /// clients, Network Extension tunnels) and ipsec (the built-in IKEv2 and IPsec types); Wi-Fi
+    /// and Ethernet are en, bridges (Thunderbolt) bridge. ppp is left unknown on purpose: it is
+    /// the built-in L2TP VPN, but also a PPPoE uplink the Mac dials itself.
     public static func path(ofInterface name: String?) -> EnvironmentFacts.Path {
         guard let name = name, !name.isEmpty else { return .unknown }
         func starts(_ prefixes: [String]) -> Bool {
@@ -310,7 +332,7 @@ public enum EnvironmentParse {
                 return name.hasPrefix(prefix) && !number.isEmpty && number.allSatisfy(\.isNumber)
             }
         }
-        if starts(["utun", "ipsec", "ppp", "tun", "tap", "wg"]) { return .tunnel }
+        if starts(["utun", "ipsec", "tun", "tap", "wg"]) { return .tunnel }
         if starts(["en", "bridge"]) { return .physical }
         if starts(["lo"]) { return .local }
         return .unknown
@@ -358,6 +380,37 @@ public enum EnvironmentParse {
         if named.isEmpty { return .none }
         guard named.allSatisfy({ isLoopback($0.host) }) else { return .remote }
         return .local(listening: named.allSatisfy(isListening))
+    }
+
+    /// The first resolver of `scutil --dns` (the one queries go to unless a domain says otherwise):
+    /// its servers, and the interface its queries are bound to when there is one ("if_index :
+    /// 7 (en0)"). Apple's configd binds the resolver to the interface of the service whose
+    /// network handed the servers out, and not when they were set by hand. `nil` when the output
+    /// has no such resolver.
+    public static func defaultResolver(scutilDNS output: String) -> (servers: [String], boundInterface: String?)? {
+        var servers: [String] = []
+        var bound: String?
+        var inside = false
+        for raw in output.split(separator: "\n", omittingEmptySubsequences: false) {
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            if !inside {
+                if line == "resolver #1" { inside = true }
+                continue
+            }
+            if line.isEmpty || line.hasPrefix("resolver #") || line.hasPrefix("DNS configuration") { break }
+            let parts = line.split(separator: ":", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
+            guard parts.count == 2 else { continue }
+            if parts[0].hasPrefix("nameserver[") {
+                servers.append(parts[1])
+            } else if parts[0] == "if_index" {
+                // "7 (en0)"
+                if let open = parts[1].firstIndex(of: "("), let close = parts[1].lastIndex(of: ")"), open < close {
+                    let name = String(parts[1][parts[1].index(after: open)..<close])
+                    if !name.isEmpty { bound = name }
+                }
+            }
+        }
+        return inside ? (servers, bound) : nil
     }
 
     /// Whether `netstat` printed a socket list at all (its header line). On macOS 27.0.1 it

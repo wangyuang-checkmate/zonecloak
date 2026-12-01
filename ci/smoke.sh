@@ -99,6 +99,10 @@ assert all(item["verdict"] in ("good", "info", "attention", "problem") for item 
 verdicts = {item["id"]: item["verdict"] for item in report["items"]}
 print(json.dumps(verdicts, indent=1))
 assert verdicts["vpn"] == "problem", "a runner has no VPN: " + report["items"][0]["text"]
+# The runner images keep a selected city (Cupertino, from the image) and hand out DNS from the
+# network, bound to en0: neither may come out as fine.
+assert verdicts["city"] in ("problem", "attention"), "the stored city of the image was not found: " + verdicts["city"]
+assert verdicts["dns"] == "problem", "DNS handed out by the network and bound to en0 was not taken for a leak: " + verdicts["dns"]
 assert text.startswith("ZoneCloak "), text[:80]
 names = [n for n in sys.argv[3:] if len(n) >= 3]
 for output in (json.dumps(report, ensure_ascii=False), text):

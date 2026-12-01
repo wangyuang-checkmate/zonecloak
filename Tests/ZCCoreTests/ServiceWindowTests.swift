@@ -222,12 +222,11 @@ final class ServiceWindowTests: XCTestCase {
         XCTAssertTrue(text.output.hasPrefix("ZoneCloak 0.2.0 environment check · macOS 27.3 (26D5031c)\n"), text.output)
         XCTAssertTrue(text.output.contains("[Problem] " + Strings.text(.envDNSPhysical, .en)))
         XCTAssertFalse(text.output.contains("Asia/"), "conclusions only")
-        guard case .finished(let facts, let target) = service.windowInput().environment else {
+        guard case .finished(let facts) = service.windowInput().environment else {
             return XCTFail("\(service.windowInput().environment)")
         }
         XCTAssertEqual(facts, host.environment)
-        XCTAssertNil(target, "nothing to compare with before a zone is chosen")
-        XCTAssertTrue(text.output.contains(Strings.text(.envZoneNoTarget, .en)))
+        XCTAssertTrue(text.output.contains(Strings.text(.envZoneNoTarget, .en)), "nothing to compare with before a zone is chosen")
         XCTAssertGreaterThanOrEqual(changes, 2, "the window hears when the check starts and when it ends")
 
         let json = ask(.environment(json: true))
@@ -244,10 +243,30 @@ final class ServiceWindowTests: XCTestCase {
         host.environment = EnvironmentFacts(systemZone: "Asia/Shanghai")
         let shanghai = ask(.environment(json: false))
         XCTAssertTrue(shanghai.output.contains(Strings.text(.envZoneNotTarget, .en)), shanghai.output)
-        guard case .finished(_, let target) = service.windowInput().environment else { return XCTFail("no result") }
-        XCTAssertEqual(target, "Asia/Tokyo")
         host.environment = EnvironmentFacts(systemZone: "Asia/Tokyo")
         XCTAssertTrue(ask(.environment(json: false)).output.contains(Strings.text(.envZoneIsTarget, .en)))
+    }
+
+    /// What was found stays what it was; what it means follows the target. A zone chosen after
+    /// the check changes the verdict at once, in the window and in the copied report.
+    func testTheWindowJudgesAFinishedCheckAgainstTheTargetAsItIsNow() throws {
+        boot()
+        XCTAssertEqual(ask(.setZone("Asia/Shanghai")).exitCode, CLIExit.ok)
+        host.environment = EnvironmentFacts(systemZone: "Asia/Shanghai")
+        XCTAssertTrue(ask(.environment(json: false)).output.contains(Strings.text(.envZoneIsTarget, .en)))
+        XCTAssertEqual(ask(.setZone("Asia/Tokyo")).exitCode, CLIExit.ok)
+        let input = service.windowInput()
+        var ui = WindowUIState()
+        ui.page = .check
+        let page = WindowModel.build(input, candidates: [], zones: WindowSamples.zones, ui: ui, language: .en)
+        guard case .check(let zone)? = page.sections.flatMap(\.rows).first(where: { $0.id == "check.env.zone" }) else {
+            return XCTFail("no zone line")
+        }
+        XCTAssertEqual(zone.text, Strings.text(.envZoneNotTarget, .en))
+        let copied = WindowModel.reduce(&ui, .copyEnvironmentReport, input: input, language: .en)
+        guard case .copyTransient(let report)? = copied.first else { return XCTFail("\(copied)") }
+        XCTAssertTrue(report.contains(Strings.text(.envZoneNotTarget, .en)))
+        XCTAssertFalse(report.contains(Strings.text(.envZoneIsTarget, .en)))
     }
 
     func testAnEnvironmentCheckThatNeverComesBackIsNotRunningForEver() {
@@ -263,7 +282,7 @@ final class ServiceWindowTests: XCTestCase {
         XCTAssertEqual(service.windowInput().environment, .failed(Strings.text(.cliEnvironmentUnavailable, .en)))
         // An answer that comes after all is still what this Mac looks like.
         host.environmentCompletions.first?(EnvironmentFacts(systemZone: "Asia/Tokyo"))
-        guard case .finished(let facts, _) = service.windowInput().environment else { return XCTFail("\(service.windowInput().environment)") }
+        guard case .finished(let facts) = service.windowInput().environment else { return XCTFail("\(service.windowInput().environment)") }
         XCTAssertEqual(facts.systemZone, "Asia/Tokyo")
     }
 

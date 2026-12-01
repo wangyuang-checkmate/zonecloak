@@ -65,7 +65,7 @@ ZoneCloak 是一个 macOS 菜单栏工具：让选中的应用（或全部应用
 |---|---|---|
 | 流量走哪块网卡（IPv4 → `1.1.1.1`，IPv6 → `2606:4700:4700::1111`，以及每个 DNS 服务器） | UDP 套接字 `connect()` 之后 `getsockname()` 得到内核选的源地址，再用 `getifaddrs()` 找出持有这个地址的网卡；从不写入，所以不发包。网卡按名字归类：`utun`/`ipsec`/`ppp`/`tun`/`tap`/`wg` 为隧道，`en`/`bridge` 为物理网卡，`lo` 为本机；源地址是链路本地地址时按“没有路由”算（macOS 自己的 utun0–3 只有这种地址） | 机制按 xnu 源码；“没有 VPN”这一种情况每次完整运行在三个系统上实跑 |
 | 系统代理 | `CFNetworkCopySystemProxySettings()` 的 HTTP / HTTPS / SOCKS 条目与自动配置开关；指向本机时，先从 `netstat -an -p tcp` 看那个端口是否在回环或全部地址上监听（什么都不碰）；`netstat` 没给出列表时，在回环地址上试连一次（半秒，连上即关，不出这台 Mac） | 实测：15.8、26.7 上 `netstat` 以普通用户身份能看到 root 开的回环监听端口，格式为 `127.0.0.1.<端口>`；27.0.1 上它什么都没输出，所以要有退路。两条路都由隐藏的子命令 `probe-listening` 在 CI 里实测 |
-| DNS 服务器 | 动态存储 `State:/Network/Global/DNS` 的 `ServerAddresses`（即 `scutil --dns` 的第一个解析器）；VPN 下发的按域名分流的解析器不在其中 | 字符串是 `kSCDynamicStoreDomainState`、`kSCEntNetDNS`、`kSCPropNetDNSServerAddresses` 背后的值 |
+| DNS 服务器 | `scutil --dns` 的第一个解析器：服务器，以及它绑定的网卡（`if_index : 7 (en0)`）。绑定时每个服务器都按那块网卡算，不看路由；没绑定时按路由。读不到时退回动态存储 `State:/Network/Global/DNS` 的 `ServerAddresses` 与路由 | 依据 Apple 开源的 configd（`IPMonitor/ip_plugin.c` 的 `merge_dns_servers`：来自网络、没被手动覆盖的 DNS 带 `__SCOPED_QUERY__`，注释写明“所有查询都绑在对应的网卡上”，手动设置的不绑；`dns-configuration.c` 把它变成解析器的 `if_index`）与 mDNSResponder-1310.80.1（`mdns_resolver.c` 据此设 `IP_BOUND_IF`）。所以 TUN 开着、DNS 用网络下发的地址时，系统的查询走 Wi‑Fi 绕开隧道；三个 runner 上第一个解析器都绑在 en0。网络下发的链路本地服务器（`fe80::1%en0`）按它的网卡算 |
 | 系统时区 | `/etc/localtime` 链接里 `zoneinfo/` 之后的部分；不是这个形式就是一项发现，不回退到 `TimeZone.current` | 与引擎同一读法 |
 | 所选城市 | 全局偏好里的 `com.apple.preferences.timezone.selected_city`（字典，取 `TimeZoneName`）、`com.apple.preferences.timezone.new.selected_city`（编码过的字符串，读不出时区）与 `com.apple.TimeZonePref.Last_Selected_City`（数组，取第一个像时区名的元素），所有用户与当前用户两个域 | 实测（15.8、26.7、27.0.1 的托管镜像）：字典里只有 Apple 地图的地点标识 `AppleMapID`，没有时区名；数组是镜像自带的 Cupertino（含经纬度与 `America/Los_Angeles`），与系统时区不一致。在“日期与时间”里改城市会改写哪几个键 [需核实→本机]，所以建议里写明“改完再检查一次” |
 | 定位服务 | `CLLocationManager.locationServicesEnabled()`（类方法，在后台队列里调用） | 实测（三个系统）：调用之后 `/var/db/locationd/clients.plist` 里没有 ZoneCloak，即不会把它登记成定位客户端（runner 上 SIP 关闭、定位服务关闭） |
@@ -75,6 +75,9 @@ ZoneCloak 是一个 macOS 菜单栏工具：让选中的应用（或全部应用
 规则：
 - **报告只写结论。** 事实里有时区名，只留在内存里；窗口、命令行和拷贝的报告里不出现时区名、城市、电脑名称和任何地址。测试用一组很显眼的时区把每种输出都过一遍，CI 在三个系统上对真实报告再查一遍（目标时区、系统时区、电脑名称、时区名的形式、IPv4 与 IPv6 的形式）。
 - 有隧道时不看系统代理：遵从系统代理的流量最后也进同一个客户端。
+- 只有 IPv6 的网络（没有 IPv4 路由）按 IPv6 的路径判断 VPN，不说“没联网”，也不建议关掉 IPv6。
+- 系统偏好里记下的城市跟“应用应当看到的时区”比：选了目标时区就是目标时区，否则是系统时区。一条都没找到只算“说明”：较新的系统也可能存在别处。
+- `ppp` 网卡不按名字当隧道：它也是 Mac 自己拨 PPPoE 时的上行网卡。不是隧道的网卡（物理网卡和看不出种类的）上有公网 IPv6 地址都算。
 - 宁可报“注意”也不报假的“正常”：读不到的一律写“读不到”，判断不了的写“看不出”。
 - 退出码 0 表示检查做完了；发现的问题是答复的内容，不是命令的失败。
 - 窗口拷贝报告时（环境检查和自检都是）：只留在这台 Mac 上（`NSPasteboard.ContentsOptions.currentHostOnly`），标上 nspasteboard.org 约定的临时与隐藏类型，60 秒后若剪贴板没被别人改过就清空 [清空这一步没有在 CI 里实测]。
