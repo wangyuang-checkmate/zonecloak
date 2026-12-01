@@ -1,7 +1,0 @@
-zone set to Asia/Tokyo
-rule: ZCFixture → follow (ask)
-the tool was killed with the session at: TZ=Asia/Tokyo __XPC_TZ=Asia/Tokyo
-On    Asia/Tokyo UTC+9 · manual
-⚠ not protected after login
-ZCFixture    not running    [Start with this zone]
-the session holds no zone, and the record names none
