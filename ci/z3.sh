@@ -214,13 +214,18 @@ PY
 
 protected_pids() { printf '%s %s\n' "$(fixture_pids)" "$(safari_pids)" | tr -s ' ' '\n' | grep -E '^[0-9]+$' | sort -u | tr '\n' ',' | sed 's/,$//'; }
 
+# main_pids  The protected apps' main processes (the fixture's, Safari's): they must stay through
+# every wait. The others are the apps' helpers (Safari's XPC services quit when idle), and one that
+# is gone is no longer running and no longer has to be stopped (ci/z3lib.py wait --must).
+main_pids() { printf '%s %s\n' "$(fixture_pids)" "$(pgrep -x -u "$uid" Safari | head -n 1)" | tr -s ' ' '\n' | grep -E '^[0-9]+$' | sort -u | tr '\n' ',' | sed 's/,$//'; }
+
 # wait_protected WANT SECONDS NAME  Times how long until every protected process is WANT (stopped
 # or running): data/z3-NAME.json.
 wait_protected() {
   local pids
   pids="$(protected_pids)"
   [ -n "$pids" ] || { echo "no protected process runs to look at"; return 1; }
-  python3 ci/z3lib.py wait --want "$1" --pids "$pids" --timeout "$2" --label "$3" --out "$data/z3-$3.json"
+  python3 ci/z3lib.py wait --want "$1" --pids "$pids" --must "$(main_pids)" --timeout "$2" --label "$3" --out "$data/z3-$3.json"
 }
 
 # timed_stop NAME LIMIT COMMAND...  Starts timing every protected process, then runs COMMAND (what
@@ -231,7 +236,7 @@ timed_stop() {
   shift 2
   pids="$(protected_pids)"
   [ -n "$pids" ] || { echo "no protected process runs to look at"; return 1; }
-  python3 ci/z3lib.py wait --want stopped --pids "$pids" --timeout 15 --label "$name" --out "$data/z3-$name.json" >/dev/null &
+  python3 ci/z3lib.py wait --want stopped --pids "$pids" --must "$(main_pids)" --timeout 15 --label "$name" --out "$data/z3-$name.json" >/dev/null &
   sampler=$!
   sleep 0.2
   "$@"
