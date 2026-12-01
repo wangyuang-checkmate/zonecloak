@@ -1,0 +1,221 @@
+=== configured ===
+ZoneCloak：已受保护
+---
+打开 ZoneCloak…
+---
+退出 ZoneCloak…
+
+=== fresh ===
+ZoneCloak：还没有受保护的应用
+---
+打开 ZoneCloak…
+---
+退出 ZoneCloak…
+
+=== frozen ===
+ZoneCloak：受保护的应用已冻结
+原因：网络、VPN 客户端、VPN 出口
+⚠ 在 VPN 客户端里打开 TUN 模式
+---
+打开 ZoneCloak…
+---
+退出 ZoneCloak…
+
+=== thawing ===
+ZoneCloak：应用马上恢复运行
+---
+打开 ZoneCloak…
+---
+退出 ZoneCloak…
+
+=== frozenByAgent ===
+ZoneCloak：应用已冻结（系统助手无应答）
+⚠ 在“登录项”里允许系统助手
+---
+打开 ZoneCloak…
+---
+退出 ZoneCloak…
+
+=== connecting ===
+ZoneCloak：正在等待系统助手
+---
+打开 ZoneCloak…
+---
+退出 ZoneCloak…
+
+=== off ===
+ZoneCloak：保护已关闭
+---
+打开 ZoneCloak…
+---
+退出 ZoneCloak…
+
+=== needsRestart ===
+ZoneCloak：已受保护
+⚠ 重启 Google Chrome、Slack
+---
+打开 ZoneCloak…
+---
+退出 ZoneCloak…
+
+=== confirm ===
+ZoneCloak：已受保护
+⚠ 重启 Google Chrome、Slack
+---
+打开 ZoneCloak…
+---
+退出 ZoneCloak…
+
+=== unstable ===
+ZoneCloak：受保护的应用已冻结
+原因：VPN 出口
+⚠ 在 VPN 客户端里固定一个节点
+---
+打开 ZoneCloak…
+---
+退出 ZoneCloak…
+
+=== stoppedFollowing ===
+ZoneCloak：受保护的应用已冻结
+原因：VPN 出口
+⚠ 让 ZoneCloak 重新跟随出口
+---
+打开 ZoneCloak…
+---
+退出 ZoneCloak…
+
+=== manualZone ===
+ZoneCloak：已受保护
+---
+打开 ZoneCloak…
+---
+退出 ZoneCloak…
+
+=== direct ===
+ZoneCloak：受保护的应用已冻结
+原因：VPN 出口
+⚠ 连接 VPN
+---
+打开 ZoneCloak…
+---
+退出 ZoneCloak…
+
+=== notAccepted ===
+ZoneCloak：受保护的应用已冻结
+原因：VPN 出口
+---
+打开 ZoneCloak…
+---
+退出 ZoneCloak…
+
+=== locationServices ===
+ZoneCloak：受保护的应用已冻结
+原因：系统设置
+⚠ 关闭定位服务
+---
+打开 ZoneCloak…
+---
+退出 ZoneCloak…
+
+=== clientLocked ===
+ZoneCloak：受保护的应用已冻结
+原因：网络
+⚠ 在 VPN 客户端里打开假 IP（fake-ip）DNS
+---
+打开 ZoneCloak…
+---
+退出 ZoneCloak…
+
+=== loginNeedsApproval ===
+ZoneCloak：已受保护
+⚠ 在“登录项”里允许 ZoneCloak
+---
+打开 ZoneCloak…
+---
+退出 ZoneCloak…
+
+=== fixes ===
+ZoneCloak：已受保护
+---
+打开 ZoneCloak…
+---
+退出 ZoneCloak…
+
+=== migrated ===
+ZoneCloak：已受保护
+---
+打开 ZoneCloak…
+---
+退出 ZoneCloak…
+
+=== waitingForAdmin ===
+ZoneCloak：已受保护
+---
+打开 ZoneCloak…
+---
+退出 ZoneCloak…
+
+=== zoneSearch ===
+ZoneCloak：已受保护
+---
+打开 ZoneCloak…
+---
+退出 ZoneCloak…
+
+=== checkRunning ===
+ZoneCloak：已受保护
+---
+打开 ZoneCloak…
+---
+退出 ZoneCloak…
+
+=== checkPassed ===
+ZoneCloak：已受保护
+---
+打开 ZoneCloak…
+---
+退出 ZoneCloak…
+
+=== checkFailed ===
+ZoneCloak：已受保护
+---
+打开 ZoneCloak…
+---
+退出 ZoneCloak…
+
+=== environmentRunning ===
+ZoneCloak：已受保护
+---
+打开 ZoneCloak…
+---
+退出 ZoneCloak…
+
+=== environmentFound ===
+ZoneCloak：已受保护
+---
+打开 ZoneCloak…
+---
+退出 ZoneCloak…
+
+=== environmentClean ===
+ZoneCloak：已受保护
+---
+打开 ZoneCloak…
+---
+退出 ZoneCloak…
+
+=== manyApps ===
+ZoneCloak：已受保护
+⚠ 重启 Example App 4
+---
+打开 ZoneCloak…
+---
+退出 ZoneCloak…
+
+=== longNames ===
+ZoneCloak：已受保护
+⚠ 重启 Example Remote Desktop Connection Manager (Internal Preview Build)
+---
+打开 ZoneCloak…
+---
+退出 ZoneCloak…

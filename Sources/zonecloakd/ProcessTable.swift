@@ -1,0 +1,133 @@
+import Darwin
+import Foundation
+import ZCCore
+import ZCMac
+
+/// The process table as root reads it for FreezeScope: `sysctl {CTL_KERN, KERN_PROC, KERN_PROC_ALL}`
+/// for every process (pid, parent, owner, kernel name, start time: one call), `proc_pidpath` and
+/// the resource coalition (`proc_pidinfo` flavor 20, W1) only for processes not seen before. A
+/// process is known by its pid and its start time, so a reused pid is read again.
+///
+/// Used on the helper's core queue only.
+final class ProcessTable {
+    /// What the kernel says about one process, by (pid, start).
+    private var cache: [Int32: ProcessEntry] = [:]
+    /// The pids of the last reading: the watcher asks only whether new ones appeared.
+    private(set) var lastPids: Set<Int32> = []
+
+    /// The whole table now. Paths and coalitions of processes seen before are kept from then.
+    func read() -> [ProcessEntry] {
+        let raw = ProcessTable.list()
+        var entries: [ProcessEntry] = []
+        var seen: [Int32: ProcessEntry] = [:]
+        entries.reserveCapacity(raw.count)
+        for process in raw {
+            var entry: ProcessEntry
+            if let known = cache[process.pid], known.startTime == process.start {
+                entry = known
+                // The parent changes when the parent exits; the owner when the process changes its
+                // credentials: both are read anew.
+                entry.ppid = process.ppid
+                entry.uid = process.uid
+                entry.name = process.name
+            } else {
+                entry = ProcessEntry(pid: process.pid, ppid: process.ppid, uid: process.uid, executablePath: ProcessTable.path(process.pid),
+                                     name: process.name, startTime: process.start, coalition: ProcessCoalitions.ids(pid: process.pid)?.resource)
+            }
+            seen[process.pid] = entry
+            entries.append(entry)
+        }
+        cache = seen
+        lastPids = Set(seen.keys)
+        return entries
+    }
+
+    /// Whether a process appeared since the last reading (only the pids are compared: cheap).
+    func hasNewcomers() -> Bool {
+        !Set(ProcessTable.list().map(\.pid)).isSubset(of: lastPids)
+    }
+
+    struct Raw {
+        var pid: Int32
+        var ppid: Int32
+        var uid: UInt32
+        var name: String
+        var start: Timestamp
+    }
+
+    /// Every process, from one sysctl (as ClientFacts reads it). The start time comes from the same
+    /// field `ProcProbe` reads, so (pid, start) means the same everywhere.
+    static func list() -> [Raw] {
+        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_ALL]
+        var size = 0
+        guard sysctl(&mib, UInt32(mib.count), nil, &size, nil, 0) == 0, size > 0 else { return [] }
+        let room = size / MemoryLayout<kinfo_proc>.stride + 64
+        var list = [kinfo_proc](repeating: kinfo_proc(), count: room)
+        size = room * MemoryLayout<kinfo_proc>.stride
+        guard sysctl(&mib, UInt32(mib.count), &list, &size, nil, 0) == 0 else { return [] }
+        let count = min(room, size / MemoryLayout<kinfo_proc>.stride)
+        var found: [Raw] = []
+        found.reserveCapacity(count)
+        for info in list.prefix(count) {
+            let pid = info.kp_proc.p_pid
+            guard pid > 0 else { continue }
+            let name = withUnsafeBytes(of: info.kp_proc.p_comm) { raw in
+                String(decoding: raw.prefix(while: { $0 != 0 }), as: UTF8.self)
+            }
+            let started = info.kp_proc.p_un.__p_starttime
+            let start = started.tv_sec > 0 ? Double(started.tv_sec) + Double(started.tv_usec) / 1_000_000 : .nan
+            found.append(Raw(pid: pid, ppid: info.kp_eproc.e_ppid, uid: info.kp_eproc.e_ucred.cr_uid, name: name, start: start))
+        }
+        return found
+    }
+
+    /// The executable's path (the vnode's, so a link is already resolved); `nil` when unreadable.
+    static func path(_ pid: Int32) -> String? {
+        var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN) * 4)
+        let length = buffer.withUnsafeMutableBytes { proc_pidpath(pid, $0.baseAddress, UInt32($0.count)) }
+        guard length > 0 else { return nil }
+        let path = String(cString: buffer)
+        return path.hasPrefix("/") ? path : nil
+    }
+
+    // MARK: Run state
+
+    /// `pbi_status` values (xnu bsd/sys/proc.h).
+    static let stopped: UInt32 = 4      // SSTOP
+    static let zombie: UInt32 = 5       // SZOMB
+
+    struct RunState {
+        var status: UInt32
+        var uid: UInt32
+        var start: Timestamp
+    }
+
+    /// The run state of one process (`proc_pidinfo` PROC_PIDTBSDINFO); `nil` when it is gone.
+    static func runState(_ pid: Int32) -> RunState? {
+        var info = proc_bsdinfo()
+        let size = Int32(MemoryLayout<proc_bsdinfo>.stride)
+        let got = withUnsafeMutableBytes(of: &info) { proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, $0.baseAddress, size) }
+        guard got == size else { return nil }
+        return RunState(status: info.pbi_status, uid: info.pbi_uid,
+                        start: Double(info.pbi_start_tvsec) + Double(info.pbi_start_tvusec) / 1_000_000)
+    }
+
+    /// Whether the process with this pid and start time no longer runs: stopped, a zombie (it
+    /// exited while its parent is stopped; no signal reaches it), or gone.
+    static func isHeld(_ pid: Int32, start: Timestamp) -> Bool {
+        guard let state = runState(pid), state.start == start else { return true }
+        return state.status == stopped || state.status == zombie
+    }
+
+    /// SIGSTOP or SIGCONT to one process, never to pid 1 or below (kill reads 0 and negative pids
+    /// as process groups, -1 as every process). Only to the process that holds the pid with the
+    /// recorded start time (a reused pid is left alone), and only while it runs as `owner`, who is
+    /// not root (`FreezeSignal`). The pid could still be reused between the look and the signal;
+    /// the window is a few microseconds, and a signal by audit token is not in the public SDK [需核实].
+    @discardableResult
+    static func signal(_ signal: Int32, pid: Int32, start: Timestamp, owner: UInt32) -> Bool {
+        let state = pid > 1 ? runState(pid) : nil
+        guard FreezeSignal.mayReach(pid: pid, recordedStart: start, start: state?.start, uid: state?.uid, owner: owner) else { return false }
+        return kill(pid, signal) == 0
+    }
+}

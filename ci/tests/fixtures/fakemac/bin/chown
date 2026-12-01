@@ -1,0 +1,6 @@
+#!/bin/bash
+# chown OWNER PATH...: recorded, and nothing else. Only root could give a file to root, and a test
+# runs as one ordinary user. FAKE_CHOWN_EXIT makes it fail.
+printf 'chown %s\n' "$*" >>"$ZC_FAKE/calls.log"
+[ -z "${FAKE_CHOWN_EXIT:-}" ] || { echo "chown: Operation not permitted" >&2; exit "$FAKE_CHOWN_EXIT"; }
+exit 0

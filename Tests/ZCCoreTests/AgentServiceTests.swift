@@ -1,0 +1,424 @@
+import XCTest
+@testable import ZCCore
+
+/// A Mac for `AgentService`: everything the macOS layer does, in memory, answering at once.
+final class FakeAgentHost: AgentHost {
+    var mono: Double = 0
+    var wall: Timestamp { 1_800_000_000 + mono }
+    var wakeAt: Double?
+    var lines: [String] = []
+
+    // The helper.
+    var helperAnswers = true
+    var status: HelperStatus
+    var adminReply: HelperReply? = .accepted
+    var sent: [HelperRequest] = []
+    var adminSent: [AdminRequest] = []
+
+    // The client and the network.
+    var observation = ClientObservation(running: ["clash-verge-rev"],
+                                        status: .read(ClientState(mode: .global, tunEnabled: true, globalNode: "Tokyo 01"), core: .mihomo,
+                                                      clientID: "clash-verge-rev", source: .socket))
+    var exitAddress = "203.0.113.7"
+    var zone = "Asia/Tokyo"
+    var country = "JP"
+
+    // Processes.
+    let userID: UInt32 = 501
+    var table: [ProcessEntry] = []
+    var stopped: Set<Int32> = []
+    var signals: [(pids: [Int32], stop: Bool)] = []
+    /// What agent.json held each time a SIGSTOP went out.
+    var recordsAtStop: [[FrozenRecord]] = []
+    weak var store: Store?
+
+    // Preferences.
+    var region: String? = "zh-Hans_CN"
+    var userCities: [String: Data] = [:]
+    var failWrites = false
+
+    // 0.2.x's outside state.
+    var outside: [OwnedTarget: PlistValue] = [:]
+    var installed: [BundleID: String] = [:]
+    var instances: [RunningInstance] = []
+    var relaunched: [[BundleID]] = []
+    var terminated = 0
+
+    init() {
+        var record = HelperRecord()
+        record.acceptedZone = "Asia/Tokyo"
+        record.protectedApps = [ProtectedApp(bundleID: "com.google.Chrome", bundlePath: "/Applications/Google Chrome.app")]
+        status = HelperStatus(record: record, lock: LockState(frozen: false, since: 0), exit: .unconfirmed, fixes: [:], cannotHide: [])
+    }
+
+    func now() -> AgentTime { AgentTime(wall: wall, mono: mono) }
+    func scheduleWake(atMono: Double) { wakeAt = atMono }
+    func log(_ line: String) { lines.append(line) }
+
+    func readClient(full: Bool, completion: @escaping (ClientObservation) -> Void) { completion(observation) }
+
+    func send(_ request: HelperRequest, completion: @escaping (HelperReply?) -> Void) {
+        sent.append(request)
+        guard helperAnswers else { return completion(nil) }
+        switch request {
+        case .heartbeat(let report):
+            if case .confirmed(let reported) = report.exit, let accepted = status.acceptedZone, ZoneCatalog.equivalent(reported, accepted) {
+                status.exit = .confirmed(accepted)
+            } else {
+                status.exit = .unconfirmed
+            }
+            completion(.status(status))
+        case .status, .selfTest:
+            completion(.status(status))
+        case .submitExit(let submission):
+            status.acceptedZone = submission.zone
+            completion(.accepted)
+        default:
+            completion(.accepted)
+        }
+    }
+
+    func sendAdmin(_ request: AdminRequest, completion: @escaping (HelperReply?) -> Void) {
+        adminSent.append(request)
+        completion(adminReply)
+    }
+
+    /// Requests sent and waited for just before the process ends.
+    var sentBeforeExit: [HelperRequest] = []
+    func sendBeforeExit(_ request: HelperRequest, limit: Double) -> Bool {
+        sentBeforeExit.append(request)
+        return helperAnswers
+    }
+
+    func fetch(_ request: SyncRequest, completion: @escaping (SyncAnswer) -> Void) {
+        guard let endpoint = SyncEndpoint.defaults.first(where: { $0.id == request.endpoint }) else { return completion(.failure(.noRoute)) }
+        switch endpoint.decoder.role {
+        case .echo:
+            completion(.body(Data(ExitFollowSim.echoBody(endpoint.decoder, exitAddress).utf8)))
+        case .zone:
+            completion(.body(Data(ExitFollowSim.zoneBody(endpoint.decoder, about: ExitFollowSim.subject(of: request, endpoint), zone: zone,
+                                                         asn: 64510, country: country).utf8)))
+        case .zoneList:
+            completion(.failure(.http(500)))
+        }
+    }
+
+    func readClientConnections(completion: @escaping ([ClientConnection], [String: ClientProxy]) -> Void) {}
+    func probeDNS(completion: @escaping (Bool?) -> Void) { completion(true) }
+    func readLocationServices(completion: @escaping (Bool?) -> Void) { completion(false) }
+
+    func ownProcesses() -> (table: [ProcessEntry], stopped: Set<Int32>) { (table, stopped) }
+    func freezeExclusions() -> (ownBundle: String?, clientBundles: [String], clientCoalitions: Set<UInt64>) {
+        ("/Applications/ZoneCloak.app", [], [])
+    }
+
+    func signal(_ pids: [Int32], stop: Bool) {
+        signals.append((pids, stop))
+        if stop {
+            stopped.formUnion(pids)
+            recordsAtStop.append(store?.loadAgentState(now: wall).ownFreeze.records ?? [])
+        } else {
+            stopped.subtract(pids)
+        }
+    }
+
+    func readAgentFixFacts() -> FixFacts {
+        var keys: [FixFacts.CityKey: Data] = [:]
+        for (name, value) in userCities { keys[FixFacts.CityKey(scope: .currentUser, name: name)] = value }
+        return FixFacts(cityKeys: keys, uplinkHasIPv4: true, regionFormat: region)
+    }
+
+    func applyAgentFix(_ step: FixStep) -> Bool {
+        guard !failWrites else { return false }
+        switch (step.target, step.value) {
+        case (.regionFormat, .text(let value)): region = value
+        case (.cityKey(let key), .absent): userCities[key.name] = nil
+        case (.cityKey(let key), .blob(let data)): userCities[key.name] = data
+        default: return false
+        }
+        return true
+    }
+
+    func runningInstances(of apps: [ProtectedApp]) -> [RunningInstance] { instances }
+    func relaunch(_ apps: [BundleID], completion: @escaping (Bool) -> Void) {
+        relaunched.append(apps)
+        completion(true)
+    }
+
+    func read(_ target: OwnedTarget) -> PlistValue? { outside[target] }
+    func apply(_ op: ManifestOp) -> Bool {
+        switch op {
+        case .write(let target, let value): outside[target] = value
+        case .restore(let target, let prior): outside[target] = prior
+        }
+        return true
+    }
+
+    func installedPath(of bundleID: BundleID) -> String? { installed[bundleID] }
+    func systemZone() -> ZoneID? { "Asia/Tokyo" }
+    var userHome: String { "/Users/someone" }
+
+    func environmentFacts(_ completion: @escaping (EnvironmentFacts) -> Void) {}
+    func showWindow(_ request: WindowRequest, completion: @escaping (String) -> Void) { completion("{}") }
+    func windowText(_ request: WindowRequest) -> String { "window" }
+    func pressControl(_ id: String) -> String? { nil }
+    func showMenu(holdSeconds: Double) {}
+    func terminate() { terminated += 1 }
+}
+
+final class AgentServiceTests: XCTestCase {
+    private var home: URL!
+    private var store: Store!
+    private var host: FakeAgentHost!
+
+    override func setUp() {
+        super.setUp()
+        home = FileManager.default.temporaryDirectory.appendingPathComponent("zc-agent-\(UUID().uuidString)", isDirectory: true)
+        store = Store(home: home)
+        XCTAssertNoThrow(try store.prepare())
+        XCTAssertTrue(store.acquireLock())
+        host = FakeAgentHost()
+        host.store = store
+    }
+
+    override func tearDown() {
+        store.releaseLock()
+        try? FileManager.default.removeItem(at: home)
+        super.tearDown()
+    }
+
+    private func service(language: Language = .en) -> AgentService {
+        let service = AgentService(store: store, host: host, catalog: ExitFollowSim.catalog, version: "0.3.0", language: language,
+                                   startedByLaunchd: true, seed: 3)
+        service.start()
+        return service
+    }
+
+    private func advance(_ service: AgentService, _ seconds: Double) {
+        let end = host.mono + seconds
+        var rounds = 0
+        while host.mono < end {
+            rounds += 1
+            precondition(rounds < 100_000)
+            let next = min(end, max(host.wakeAt ?? end, host.mono))
+            host.mono = next
+            if let wake = host.wakeAt, wake <= host.mono {
+                host.wakeAt = nil
+                service.wake()
+            } else if host.mono >= end {
+                break
+            }
+        }
+    }
+
+    private func ask(_ service: AgentService, _ command: CLICommand) -> CLIResponse? {
+        var answer: CLIResponse?
+        service.handle(CLIRequest(id: "00000000-0000-0000-0000-000000000001", createdAt: host.wall, command: command)) { answer = $0 }
+        return answer
+    }
+
+    // MARK: - Commands
+
+    func testTheCommandsOf02ThatSetZonesAreRetiredAndPointToTheWindow() {
+        let agent = service()
+        let commands: [CLICommand] = [.setZone("Asia/Tokyo"), .setRule(app: "com.google.Chrome", mode: "follow", enforce: "ask"),
+                                      .removeRule(app: "com.google.Chrome"), .open(app: "com.google.Chrome", urls: [], restart: true),
+                                      .relaunch(app: "com.google.Chrome"), .relaunchAll, .cancel(app: "com.google.Chrome"),
+                                      .resume(app: "com.google.Chrome")]
+        for command in commands {
+            let answer = ask(agent, command)
+            XCTAssertEqual(answer?.exitCode, CLIExit.refused, "\(command)")
+            XCTAssertTrue(answer?.output.contains("zonecloak show") ?? false)
+        }
+        // Switching protection takes an administrator: only a click in the window.
+        XCTAssertEqual(ask(agent, .setEnabled(false))?.exitCode, CLIExit.refused)
+        XCTAssertTrue(host.adminSent.isEmpty, "no command line brings up the administrator's dialog")
+        XCTAssertEqual(ask(agent, .version)?.output, "0.3.0")
+    }
+
+    func testTheStatusSaysWhatHoldsWithoutAZoneAnAddressOrAnApp() throws {
+        let agent = service()
+        advance(agent, 30)
+        let text = try XCTUnwrap(ask(agent, .status(json: false))?.output)
+        let json = try XCTUnwrap(ask(agent, .status(json: true))?.output)
+        for output in [text, json] {
+            for secret in ["Tokyo", "203.0.113", "Chrome", "JP"] { XCTAssertFalse(output.contains(secret), "\(output) names \(secret)") }
+        }
+        let report = try JSONDecoder().decode(AgentStatusReport.self, from: Data(json.utf8))
+        XCTAssertTrue(report.helperReachable)
+        XCTAssertEqual(report.protectedApps, 1)
+    }
+
+    func testAutostartOffRemovesTheLoginItemOf02() {
+        host.outside[.loginItem] = .bool(true)
+        let agent = service()
+        // The migration finds no 0.2 files here; the login item is left to the command.
+        XCTAssertEqual(ask(agent, .setStartAtLogin(false))?.exitCode, CLIExit.ok)
+        XCTAssertNil(host.outside[.loginItem])
+        XCTAssertEqual(ask(agent, .setStartAtLogin(true))?.exitCode, CLIExit.refused)
+    }
+
+    // MARK: - The move from 0.2.x
+
+    func testTheFirstStartMovesA02DirectoryAndLeavesNoZoneBehind() throws {
+        var config = Config(manualZone: "Europe/Paris")
+        config.homeZone = "America/Los_Angeles"
+        config.rules["com.google.Chrome"] = Rule(mode: .follow)
+        config.rules["org.mozilla.firefox"] = Rule(mode: .real)
+        try store.saveConfig(config)
+        try store.saveState(EngineState())
+        var manifest = Manifest()
+        manifest.record([ManifestEntry(target: .sessionEnv(name: "TZ"), prior: nil, ours: .string("Europe/Paris"), writtenAt: host.wall)])
+        try store.saveManifest(manifest)
+        host.outside[.sessionEnv(name: "TZ")] = .string("Europe/Paris")
+        host.outside[.loginItem] = .bool(true)
+        host.installed["com.google.Chrome"] = "/Applications/Google Chrome.app"
+        let log = store.logsURL.appendingPathComponent("2026-11-30.log")
+        try Data("2026-11-30T10:00:00Z system zone changed to America/Los_Angeles (exit 203.0.113.7)\n".utf8).write(to: log)
+        FileManager.default.createFile(atPath: store.canaryURL.appendingPathComponent("result").path, contents: Data("Asia/Tokyo".utf8))
+
+        let agent = service()
+
+        // The list for the installer.
+        let moved = try XCTUnwrap(store.loadMigratedProtected())
+        XCTAssertEqual(moved.protectedApps.map(\.bundlePath), ["/Applications/Google Chrome.app"])
+        XCTAssertEqual(agent.state.migrationNotes, [.chosenZoneReplaced, .realZoneDropped("org.mozilla.firefox")])
+        // What 0.2.x changed outside is taken back.
+        XCTAssertNil(host.outside[.sessionEnv(name: "TZ")])
+        XCTAssertNil(host.outside[.loginItem])
+        // Its files are gone, its log scrubbed, the self-check's results removed.
+        for name in ["config.json", "state.json", "manifest.json"] {
+            XCTAssertFalse(FileManager.default.fileExists(atPath: home.appendingPathComponent(name).path), name)
+        }
+        let scrubbed = try String(contentsOf: log, encoding: .utf8)
+        XCTAssertFalse(scrubbed.contains("Los_Angeles"))
+        XCTAssertFalse(scrubbed.contains("203.0.113"))
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: store.canaryURL.path), [])
+        // Once: the next start finds nothing to move.
+        XCTAssertFalse(AgentMigration.pending(store))
+        // The notes go when the user has read them.
+        agent.dismissMigrationNotes()
+        XCTAssertEqual(store.loadAgentState(now: host.wall).migrationNotes, [])
+    }
+
+    // MARK: - Restore
+
+    func testRestoreTakesTheAgentsFixesBackAndSaysTheHelpersAreTheUninstallers() throws {
+        var state = AgentState()
+        let steps = [FixStep(fix: .regionFollowsExit, target: .regionFormat, original: .text("zh-Hans_CN"), value: .text("zh-Hans_JP"))]
+        state.fixes.record.record(steps, at: 100)
+        try store.saveAgentState(state)
+        host.region = "zh-Hans_JP"
+        let answer = AgentService.restoreOffline(store: store, host: host, language: .en, now: host.wall)
+        XCTAssertEqual(answer.exitCode, CLIExit.ok)
+        XCTAssertEqual(host.region, "zh-Hans_CN")
+        XCTAssertTrue(answer.output.contains("1 change"))
+        XCTAssertTrue(answer.output.contains("uninstaller"))
+        XCTAssertTrue(store.loadAgentState(now: host.wall).fixes.record.entries.isEmpty)
+        // The user changed it since: theirs stays, and the answer says so.
+        state.fixes.record.record(steps, at: 100)
+        try store.saveAgentState(state)
+        host.region = "en_GB"
+        let conflict = AgentService.restoreOffline(store: store, host: host, language: .en, now: host.wall)
+        XCTAssertEqual(conflict.exitCode, CLIExit.conflicts)
+        XCTAssertEqual(host.region, "en_GB")
+    }
+
+    func testARestoreInTheRunningAgentIsNotUndoneByItsNextCheck() throws {
+        let agent = service()
+        advance(agent, 60)
+        XCTAssertEqual(host.region, "zh-Hans_JP")
+        let answer = ask(agent, .restore)
+        XCTAssertEqual(answer?.exitCode, CLIExit.ok)
+        XCTAssertEqual(host.region, "zh-Hans_CN")
+        XCTAssertTrue(agent.fixesSuspended)
+        advance(agent, 1_300)
+        XCTAssertEqual(host.region, "zh-Hans_CN", "the uninstaller boots the agent out next")
+    }
+
+    // MARK: - The loop, end to end
+
+    func testTheRegionFollowsAnExitTheHelperConfirmedAndItsOriginalIsRecordedFirst() {
+        host.userCities = ["com.apple.preferences.timezone.selected_city": Data([1])]
+        let agent = service()
+        advance(agent, 60)
+        XCTAssertEqual(host.region, "zh-Hans_JP")
+        XCTAssertTrue(host.userCities.isEmpty)
+        let record = agent.state.fixes.record
+        XCTAssertEqual(record.entry(for: .regionFormat)?.original, .text("zh-Hans_CN"))
+        XCTAssertEqual(agent.state.fixes.status[.regionFollowsExit], .applied)
+        XCTAssertEqual(agent.state.fixes.status[.cityKeysRemoved], .applied)
+        // A heartbeat carried the confirmed exit; the helper took the submission.
+        XCTAssertTrue(host.sent.contains { if case .submitExit = $0 { return true } else { return false } })
+    }
+
+    func testTheAgentFreezesItsUsersProtectedAppsWhenTheHelperFallsSilentAndLetsThemGoWhenItAnswers() {
+        host.table = [ProcessEntry(pid: 400, ppid: 1, uid: 501, executablePath: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+                                   name: "Google Chrome", startTime: 10),
+                      ProcessEntry(pid: 401, ppid: 1, uid: 0, executablePath: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+                                   name: "Google Chrome", startTime: 10)]
+        let agent = service()
+        advance(agent, 6)
+        host.helperAnswers = false
+        advance(agent, 25)
+        XCTAssertEqual(host.signals.first?.pids, [400], "its own user's process only")
+        XCTAssertEqual(host.signals.first?.stop, true)
+        XCTAssertEqual(host.recordsAtStop.first?.map(\.pid), [400], "recorded before the signal")
+        XCTAssertTrue(agent.snapshot.agentFreezes)
+        host.helperAnswers = true
+        advance(agent, 10)
+        XCTAssertEqual(host.signals.last?.pids, [400])
+        XCTAssertEqual(host.signals.last?.stop, false)
+        XCTAssertTrue(store.loadAgentState(now: host.wall).ownFreeze.records.isEmpty)
+    }
+
+    func testQuittingLetsWhatTheAgentFrozeGoOnAndEndsTheProcess() {
+        host.table = [ProcessEntry(pid: 400, ppid: 1, uid: 501, executablePath: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+                                   name: "Google Chrome", startTime: 10)]
+        let agent = service()
+        advance(agent, 6)
+        host.helperAnswers = false
+        advance(agent, 25)
+        let answer = ask(agent, .quit(handover: false))
+        XCTAssertEqual(answer?.exitCode, CLIExit.ok)
+        XCTAssertEqual(host.signals.last?.stop, false)
+        XCTAssertEqual(host.terminated, 1)
+        XCTAssertEqual(ask(agent, .version)?.exitCode, CLIExit.error, "nothing new is taken on by an agent that is leaving")
+    }
+
+    func testFollowingAgainThatWentThroughIsMeasuredAtOnce() {
+        let agent = service()
+        advance(agent, 6)
+        var reply: HelperReply?
+        agent.admin(.manualZone(nil)) { reply = $0 }
+        XCTAssertEqual(reply, .accepted)
+        XCTAssertEqual(host.adminSent, [.manualZone(nil)])
+        XCTAssertTrue(host.sent.contains(.status), "the status is asked for at once")
+    }
+
+    func testTheSelfTestIsAskedOfTheHelper() {
+        let agent = service()
+        let answer = ask(agent, .doctor(session: false, browsers: false))
+        XCTAssertEqual(answer?.exitCode, CLIExit.ok)
+        XCTAssertTrue(host.sent.contains(.selfTest))
+        if case .answered = agent.selfTest {} else { XCTFail("the helper's answer is noted") }
+        host.helperAnswers = false
+        XCTAssertEqual(ask(agent, .doctor(session: false, browsers: false))?.exitCode, CLIExit.error)
+        XCTAssertEqual(agent.selfTest, .failed)
+    }
+
+    func testTheAppsToRestartFollowTheFirstSwitch() {
+        host.status.acceptedZone = nil
+        host.instances = [RunningInstance(bundleID: "com.google.Chrome", pid: 400, startTime: 1_000, hasZoneVariable: false, runtime: nil)]
+        let agent = service()
+        // Before the first check (the network settles for ten seconds after the start).
+        advance(agent, 5)
+        XCTAssertEqual(agent.appsToRestart, [], "no zone set yet")
+        host.status.acceptedZone = "Asia/Tokyo"
+        advance(agent, 15)
+        XCTAssertEqual(agent.appsToRestart, ["com.google.Chrome"], "it was running at the first switch")
+        XCTAssertNotNil(agent.state.firstSwitchAt)
+        XCTAssertNotNil(agent.state.acceptedZoneDigest)
+        XCTAssertFalse((try? String(contentsOf: store.agentStateURL, encoding: .utf8))?.contains("Tokyo") ?? true, "only a digest is kept")
+    }
+}

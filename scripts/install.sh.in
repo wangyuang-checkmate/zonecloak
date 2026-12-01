@@ -4,37 +4,58 @@
 #   curl -fsSL https://github.com/@REPO@/releases/download/v@VERSION@/install.sh | bash
 #   bash install.sh [--dry-run]
 #
-# Installs exactly one build: the zip named below, recognised by its SHA-256. A ZoneCloak.app
-# that is already installed (in /Applications, else in ~/Applications) is replaced where it is.
-# Otherwise the app goes to /Applications, or to ~/Applications when /Applications is not
-# writable. PATH and shell profiles are not touched. It is run by the person who will use the
-# app, without sudo.
+# Installs exactly one build: the zip named below, recognised by its SHA-256. It is run by the
+# person who will use ZoneCloak, without sudo. What needs an administrator (the system helper,
+# the app in /Applications) is done in one part run through sudo, which asks for the password
+# once in Terminal, after this script has said what that part will do.
 #
-# Nothing installed is touched before the download has passed every check: checksum, code
-# signature, bundle identifier, and that the new binary runs on this Mac. An update then asks
-# the running version to quit with "quit --handover", swaps the two bundles with renames, and
-# deletes the old bundle only after the new version has answered "status". If a step fails, or
-# the script is interrupted, after the old version was asked to quit, the old bundle is put back
-# where that is needed and, if it was running before, started again. No process is ever killed.
-# Nothing is ever run from a ZoneCloak.app that does not say, in its Info.plist, that it is one.
+# What gets installed:
+#   /Applications/ZoneCloak.app                         owned by root, replaced by renames
+#   /Library/PrivilegedHelperTools/dev.lumen.helper     the system helper (root), from the app
+#   /Library/LaunchDaemons/dev.lumen.helper.plist       how launchd keeps it running
+#   /Library/Application Support/dev.lumen.helper/      its own data (root only): the code
+#                                                       hash of the app it answers (pin) and
+#                                                       the person it serves (owner)
+#   /Library/Application Support/dev.lumen.helper.pub/ the helper's own code hash, for the app
+#   the authorization right dev.lumen.helper.manage     an administrator's password for every
+#                                                       change of what is protected
+#   ~/Library/LaunchAgents/dev.lumen.agent.plist        starts the app at login and keeps it
+#                                                       running; the app shows its window
+#
+# The order is the one that leaves nothing to chance (spec-v2 §5): the archive is copied into a
+# directory only root can write, its checksum is checked there, it is unpacked there, its code
+# signature, the hardened runtime and the absence of exception entitlements are checked there,
+# and the code hashes the helper pins are computed there. Nothing root installs is read back from
+# /Applications or from this person's directories after that copy.
+#
+# Nothing installed is touched before the download has passed every check (here, as this person,
+# and again as root on root's own copy). An update stops the version that runs (a 0.2 version is
+# asked to switch its login item off and to quit with "quit --handover"; a 0.3 version's agent is
+# taken out of launchd), and if the part that needs an administrator then fails or is
+# interrupted, that part puts back everything it changed and the version that ran before is
+# started again. No process is ever killed, and nothing is run from a ZoneCloak.app that does not
+# say, in its Info.plist, that it is one. The app's window is opened by the app (through its own
+# command), never with "open".
 #
 # Options:      --dry-run        print what would be done and change nothing
-# Environment:  ZC_INSTALL_DIR   install into this directory instead (CI)
-#               ZC_INSTALL_ZIP   use this local copy of the zip instead of downloading it (CI,
+# Environment:  ZC_INSTALL_ZIP   use this local copy of the zip instead of downloading it (CI,
 #                                offline); it has to match the checksum all the same
-#               ZC_HOME          the app's state directory; handed on to the app when it is started
+#               ZC_HOME          the app's state directory; handed on to the app through its
+#                                launchd job (an absolute path without &, < or >)
 # Exit status:  0 installed
-#               1 not installed: nothing was changed, or the old version was put back (should
+#               1 not installed: nothing was changed, or what was changed was put back (should
 #                 that fail as well, the message says where each copy is)
 #               2 usage
 #               3 installed, but something needs attention (the message says what)
 #               129, 130, 143 interrupted by a signal, after putting things back
 #
 # Test hook: when ZC_TEST_ROOT names a directory that holds the file ".zonecloak-test-root",
-# /Applications and /usr/libexec/PlistBuddy are looked for under that directory and its bin/ is
-# searched for commands first (ci/tests/test_scripts.py builds such a directory). The script
-# says so on standard error. A ZC_TEST_ROOT without that file stops the script, so the variable
-# alone can neither redirect anything nor let a broken test run against the real system.
+# /Applications, /Library, /private/var/tmp and /usr/libexec/PlistBuddy are looked for under that
+# directory and its bin/ is searched for commands first (ci/tests/test_scripts.py builds such a
+# directory). sudo is then that directory's bin/sudo, which cannot make anybody root: the test
+# hook never reaches the real sudo. The script says so on standard error. A ZC_TEST_ROOT without
+# that file stops the script, so the variable alone can neither redirect anything nor let a broken
+# test run against the real system.
 #
 # Written for the bash 3.2 that macOS ships as /bin/bash. The whole script is the body of
 # main(), which the last line calls: a download that was cut short defines and runs nothing.
@@ -47,6 +68,8 @@ main() {
   repo='@REPO@'
   bundle_id='app.zonecloak.ZoneCloak'
   app_name='ZoneCloak.app'
+  helper_label='dev.lumen.helper'
+  agent_label='dev.lumen.agent'
 
   if [ -z "${BASH_VERSION:-}" ]; then
     echo "请用 bash 运行 / Run this with bash." >&2
@@ -57,18 +80,19 @@ main() {
   umask 022
 
   # What the exit handler looks at. Plain globals: the handler also runs after main has returned.
-  tmp=''              # the temporary directory, removed on every exit
-  staged=''           # the new bundle next to the destination, before the swap
-  parked=''           # where the old bundle waits during the swap
-  dest=''             # <directory>/ZoneCloak.app
-  phase=prepare       # prepare -> quit -> swap -> complete (update); prepare -> placed -> complete (first install)
-  old_was_running=0   # a version put back after a failed update is started again only if it was running
+  tmp=''              # this person's temporary directory, removed on every exit
+  phase=prepare       # prepare -> stopped -> root -> installed -> complete
+  old_kind=none       # none, legacy (0.1 or 0.2: the app itself was the engine), current (0.3)
+  old_app=''          # the copy of ZoneCloak that is replaced, if any
+  old_was_running=0   # a legacy version is started again after a failure only if it was running
+  login_item_off=0    # this script switched the legacy version's login item off
+  agent_was_loaded=0  # the 0.3 agent was in launchd before this script took it out
+  attention=0         # installed, but something needs attention: exit 3
   advice_zh=''        # what the person can do about a failure, said after things were put back
   advice_en=''
-  cause_zh=''         # and, before that, why it failed, where the tool's own words do not say it
-  cause_en=''
-  move_error=''
   status_output=''
+  newline=$'\n'
+  session_ours=''     # NAME=VALUE lines: what the legacy version's record says it put into the login session
 
   # --- messages: Chinese first, then English; colour only when both streams are a terminal ------
   bold=''; red=''; plain=''
@@ -106,7 +130,6 @@ main() {
 
   # remove_tree PATH  Removes a directory this script made. Anything that is not an absolute
   # path below some directory is refused, so an empty or mangled variable never reaches rm.
-  # Returns 1 if the path is still there afterwards.
   remove_tree() {
     case "$1" in
       /?*/?*) ;;
@@ -117,25 +140,13 @@ main() {
     ! exists "$1"
   }
 
-  # remove_copy PATH  The same for a parked or staged copy of the bundle, and for nothing that
-  # is not named like one.
-  remove_copy() {
-    [ -n "$dest" ] || return 1
-    case "$1" in
-      "$dest".old-?*|"$dest".new-?*) remove_tree "$1" ;;
-      *) return 1 ;;
-    esac
-  }
-
-  # move FROM TO  A rename. mv would put FROM inside TO if TO were an existing directory, so
-  # that is refused first. What mv said is kept for the message.
-  move() {
-    move_error=''
-    if exists "$2"; then
-      move_error="$2: already exists"
-      return 1
+  # identifier_of APP  The bundle identifier its Info.plist states, or nothing.
+  identifier_of() {
+    found_id=''
+    if [ -f "$1/Contents/Info.plist" ]; then
+      found_id="$("$plistbuddy" -c 'Print :CFBundleIdentifier' "$1/Contents/Info.plist" 2>/dev/null </dev/null)" || found_id=''
     fi
-    move_error="$(LC_ALL=C mv -- "$1" "$2" 2>&1)"
+    printf '%s' "$found_id"
   }
 
   # bundle_running APP  0 if a process runs from that bundle's zonecloak, 1 if none does, 2 if
@@ -178,18 +189,9 @@ main() {
     done
   }
 
-  # start_old APP  Gets the old version running again, when an update is undone or given up:
-  # by asking it for its status, which is how every version is started. The command starts the
-  # app unless it already runs, and waits for its answer. (Opening the app instead would do
-  # nothing while the system still lists the instance that has just quit.)
-  start_old() {
-    status_output="$("$1/Contents/MacOS/zonecloak" status 2>&1 </dev/null)"
-  }
-
   # wait_answer APP  0 once "status" of that copy exits 0, 1 after about 30 s without that.
-  # The command starts the app if it is not running, with the state directory this script was
-  # given (it inherits ZC_HOME and hands it on). One call may itself wait that long for the
-  # app, hence both a count and a clock.
+  # The command inherits ZC_HOME. One call may itself wait that long for the app, hence both a
+  # count and a clock.
   wait_answer() {
     tries=0
     began=$SECONDS
@@ -202,123 +204,104 @@ main() {
     done
   }
 
-  # answered_by_another_copy  The status request goes to whichever app holds the state
-  # directory. If nothing runs from the copy that was just installed, the answer came from
-  # another copy (unpacked by hand somewhere, say), and this installation is not what runs.
-  answered_by_another_copy() {
-    bundle_running "$dest"
-    [ $? -eq 1 ] || return 0
-    warn "已安装到 ${dest}，但应答的是另一份正在运行的 ZoneCloak（不在这个位置）。" \
-         "ZoneCloak was installed to $dest, but another copy of ZoneCloak is running (from somewhere else), and that one answered." \
-         "请从菜单栏图标退出它，然后打开 ${dest}；那一份用不到的话，把它拖进废纸篓。" \
-         "Quit it from its menu-bar icon and, after that, open $dest. Drag the other copy to the Trash if you do not need it."
-    exit 3
-  }
+  # agent_loaded  Whether launchd has this person's agent job.
+  agent_loaded() { launchctl print "gui/$user_id/$agent_label" >/dev/null 2>&1 </dev/null; }
 
-  # advise_trash  What to say when the installed copy could not be replaced. macOS reports its
-  # App Management protection as "Operation not permitted". Moving the old app to the Trash by
-  # hand needs no permission, whereas letting the terminal change apps for good is not
-  # something this script should talk anybody into.
-  advise_trash() {
-    advice_zh="请把 $dest 拖进废纸篓（它在运行的话，先从菜单栏图标退出），然后重新运行本命令。"
-    advice_en="Drag $dest to the Trash (quit it from its menu-bar icon first if it is running), then run this command again."
-    case "$move_error" in
-      *'Operation not permitted'*)
-        cause_zh="macOS 的「App 管理」保护没有允许终端程序改动已安装的 App；不必为此给终端程序授权。"
-        cause_en="The App Management protection of macOS did not let the terminal app change the installed app. There is no need to give the terminal that permission."
-        ;;
+  # switched_off DOMAIN LABEL  Whether launchd keeps a "disabled" override for that job, as
+  # "launchctl disable" writes one (macOS 15 to 27 list it as '"<label>" => disabled', earlier
+  # systems as '=> true'). Such an override survives the job's removal, and launchd loads no job
+  # while it holds.
+  switched_off() {
+    listing="$(launchctl print-disabled "$1" 2>/dev/null </dev/null)" || return 1
+    case "$listing" in
+      *"\"$2\" => disabled"*|*"\"$2\" => true"*) return 0 ;;
     esac
-  }
-  advise_quit() {
-    advice_zh="请从菜单栏图标退出 ZoneCloak，然后重新运行本命令。"
-    advice_en="Quit ZoneCloak from its menu-bar icon, then run this command again."
+    return 1
   }
 
-  # roll_back  Undoes a swap that did not complete. It goes by what is on disk, not by how far
-  # the script believes it got: it may be running because of a signal between two renames.
-  roll_back() {
-    warn "更新没有完成，正在把旧版本放回去 / The update did not complete; putting the old version back"
-    stray_process=0
-    if [ -n "$parked" ] && exists "$parked"; then
-      if exists "$dest" && exists "$staged"; then
-        # The new bundle never got there, so what is there now is neither version: it appeared
-        # while the destination was free. It is not this script's to move.
-        advice_zh=''
-        advice_en=''
-        warn "没能自动恢复：$dest 处出现了别的东西，本脚本没有动它。" \
-             "Could not put things back: something else has appeared at $dest, and this script left it alone." \
-             "旧版本在 / the old version is at: $parked" \
-             "要用回旧版本：把 $dest 移走，再把旧版本改名为 ${app_name}。" \
-             "To go back to the old version, move $dest away and rename the old version to $app_name."
-        return 1
-      fi
-      if exists "$dest"; then
-        # The new bundle is in place and something may have been started from it. That has to
-        # be gone before the old version can take the state lock again.
-        bundle_running "$dest"
-        running=$?
-        if [ "$running" -ne 1 ]; then
-          "$dest/Contents/MacOS/zonecloak" quit --handover </dev/null >/dev/null 2>&1
-          if ! wait_gone "$dest"; then
-            stray_process=1
-            warn "新版本的进程没有退出；本脚本不会强行结束它。请在「活动监视器」里结束 zonecloak。" \
-                 "A process of the new version did not quit, and this script will not kill it. End \"zonecloak\" in Activity Monitor."
+  # load_agent  Puts the agent's job into launchd, from the plist that is in place. A job that
+  # was switched off is switched on first, and only then: "launchctl enable" writes an override
+  # of its own, which no command takes away again and which would outlast an uninstallation (H1).
+  # A bootstrap right after a bootout can fail while launchd is still taking the old job down: it
+  # is tried again.
+  load_agent() {
+    if switched_off "gui/$user_id" "$agent_label"; then
+      launchctl enable "gui/$user_id/$agent_label" >/dev/null 2>&1 </dev/null
+    fi
+    attempts=0
+    while :; do
+      load_output="$(launchctl bootstrap "gui/$user_id" "$agent_plist" 2>&1 </dev/null)" && return 0
+      attempts=$((attempts + 1))
+      [ "$attempts" -lt 5 ] || return 1
+      sleep 1
+    done
+  }
+
+  # recorded_true FILE KEY  Whether a JSON file of the app says KEY is true. Read as text with all
+  # white space taken out, so that it does not matter how the app laid the file out.
+  recorded_true() {
+    [ -f "$1" ] && [ ! -L "$1" ] && [ -r "$1" ] || return 1
+    record_text="$(<"$1")" || return 1
+    record_text="${record_text//[[:space:]]/}"
+    case "$record_text" in
+      *"\"$2\":true"*) return 0 ;;
+    esac
+    return 1
+  }
+
+  # session_variable_recorded NAME VALUE  Whether the legacy version's own record (manifest.json)
+  # says that it put this value into the login session under this name. The slash of a zone's
+  # name may be written as it is or with a backslash before it. Asked while that version has
+  # quit and before the new one starts: the new version scrubs zone names out of the legacy
+  # files at its first start, and the record would no longer say it.
+  session_variable_recorded() {
+    [ -f "$state_dir/manifest.json" ] && [ ! -L "$state_dir/manifest.json" ] || return 1
+    record_text="$(<"$state_dir/manifest.json")" || return 1
+    record_text="${record_text//[[:space:]]/}"
+    escaped_value="${2//\//\\/}"
+    case "$record_text" in
+      *"\"ours\":{\"string\":{\"_0\":\"$2\"}},\"target\":{\"sessionEnv\":{\"name\":\"$1\"}}"*) return 0 ;;
+      *"\"ours\":{\"string\":{\"_0\":\"$escaped_value\"}},\"target\":{\"sessionEnv\":{\"name\":\"$1\"}}"*) return 0 ;;
+    esac
+    return 1
+  }
+
+  # resume_old  After a stop between stopping the version that ran and a complete installation:
+  # whatever the part run as root changed it has put back, and the version the person was using
+  # runs again, as it did before.
+  resume_old() {
+    case "$old_kind" in
+      legacy)
+        [ -n "$old_app" ] && [ -x "$old_app/Contents/MacOS/zonecloak" ] || return 0
+        if [ "$login_item_off" -eq 1 ]; then
+          if "$old_app/Contents/MacOS/zonecloak" autostart on >/dev/null 2>&1 </dev/null; then
+            warn "已重新打开旧版本的「登录时打开」/ The old version opens at login again."
+          else
+            warn "没能重新打开旧版本的「登录时打开」，请在它的窗口里打开 / Could not switch the old version's login item back on; switch it on in its window."
           fi
         fi
-        if ! move "$dest" "$staged"; then
-          advice_zh=''
-          advice_en=''
-          warn "没能自动恢复：新版本移不开（${move_error}）。" \
-               "Could not put things back: the new version cannot be moved away ($move_error)." \
-               "新版本在 / the new version is at: $dest" \
-               "旧版本在 / the old version is at: $parked" \
-               "要用回旧版本：把前一个拖进废纸篓，再把后一个改名为 ${app_name}。" \
-               "To go back to the old version, drag the first to the Trash and rename the second to $app_name."
-          return 1
+        [ "$old_was_running" -eq 1 ] || return 0
+        if status_output="$("$old_app/Contents/MacOS/zonecloak" status 2>&1 </dev/null)"; then
+          warn "已安装的版本又在运行了：$old_app" \
+               "The installed version is running again: $old_app"
+        else
+          warn "已安装的版本没能重新启动，请手动打开它：$old_app" \
+               "The installed version could not be started again. Open it yourself: $old_app"
+          indented "$status_output"
         fi
-      fi
-      if ! move "$parked" "$dest"; then
-        advice_zh=''
-        advice_en=''
-        warn "没能自动恢复：旧版本移不回去（${move_error}）。" \
-             "Could not put things back: the old version cannot be moved back ($move_error)." \
-             "旧版本在 / the old version is at: $parked" \
-             "请把它改名为 ${app_name}，或重新运行本命令。/ Rename it to $app_name, or run this command again."
-        return 1
-      fi
-    fi
-    if [ ! -d "$dest" ]; then
-      warn "$dest 已经不在了 / $dest is no longer there"
-    elif [ "$old_was_running" -ne 1 ]; then
-      warn "旧版本在原处（它之前没有在运行，所以没有启动它）：$dest" \
-           "The old version is in place (it was not running before, so it was not started): $dest"
-    elif [ "$stray_process" -eq 1 ]; then
-      warn "旧版本已在原处。那个进程结束之后，请手动打开它：$dest" \
-           "The old version is back in place. Open it yourself once that process has ended: $dest"
-    elif start_old "$dest"; then
-      warn "旧版本已在原处，并已重新启动：$dest" \
-           "The old version is back in place and was started again: $dest"
-    else
-      warn "旧版本已在原处，但没能重新启动，请手动打开它：$dest" \
-           "The old version is back in place but could not be started. Open it yourself: $dest"
-      indented "$status_output"
-    fi
-  }
-
-  # resume_old  After a stop between "quit" and the swap. Nothing was replaced, but the version
-  # the person was using may have quit when it was asked to, and scopes that depend on the tool
-  # only work while it runs. Asking for its status starts it if it is not running and changes
-  # nothing if it is.
-  resume_old() {
-    [ "$old_was_running" -eq 1 ] || return 0
-    if start_old "$dest"; then
-      warn "已安装的版本又在运行了：$dest" \
-           "The installed version is running again: $dest"
-    else
-      warn "已安装的版本没能重新启动，请手动打开它：$dest" \
-           "The installed version could not be started again. Open it yourself: $dest"
-      indented "$status_output"
-    fi
+        ;;
+      current)
+        [ "$agent_was_loaded" -eq 1 ] || return 0
+        [ -f "$agent_plist" ] || return 0
+        if load_agent; then
+          warn "ZoneCloak 又在运行了 / ZoneCloak is running again."
+        else
+          warn "ZoneCloak 没能重新启动；注销再登录一次即可 / ZoneCloak could not be started again; logging out and in again starts it." \
+               "launchctl bootstrap gui/$user_id $agent_plist"
+          indented "$load_output"
+        fi
+        ;;
+    esac
   }
 
   # Runs on every exit, whatever the reason.
@@ -327,20 +310,534 @@ main() {
     set +u    # putting things back must not end on a variable that happens to be unset
     trap - EXIT
     trap '' HUP INT TERM    # putting things back is not to be cut short by a closing terminal
-    if [ "$phase" = swap ]; then
-      roll_back
-      [ "$code" -ne 0 ] || code=1
-    elif [ "$phase" = quit ]; then
-      resume_old
-      [ "$code" -ne 0 ] || code=1
-    fi
+    case "$phase" in
+      stopped|root)
+        resume_old
+        [ "$code" -ne 0 ] || code=1
+        ;;
+    esac
     if [ -n "$advice_zh" ]; then
-      if [ -n "$cause_zh" ]; then warn "$cause_zh" "$cause_en"; fi
       warn "$advice_zh" "$advice_en"
     fi
-    if [ -n "$staged" ]; then remove_copy "$staged"; fi
     remove_tree "$tmp"
     exit "$code"
+  }
+
+  # ===============================================================================================
+  # root_part ZIP SHA256 VERSION OWNER_UID TEST_ROOT
+  #
+  # The part that needs an administrator. It is run as root through sudo, as the text of this
+  # function handed to /bin/bash -c ("declare -f"): nothing of it is read from a file that this
+  # person's other programs could change. Everything it installs comes from its own copy of the
+  # archive in a directory only root can write, checked there. If anything fails, or it is
+  # interrupted, it puts back what it changed (the helper of an earlier 0.3 version is started
+  # again) before it exits; it exits 0 when everything is in place and the helper answers, 3 when
+  # that is so but a parked old copy could not be removed.
+  # ===============================================================================================
+  # shellcheck disable=SC2329  # r_on_exit runs from the EXIT trap, and what it calls with it
+  root_part() {
+    r_zip="$1"
+    r_sha="$2"
+    r_version="$3"
+    r_uid="$4"
+    r_root="$5"
+    set -u
+    set -o pipefail
+    umask 022
+    r_tell() { printf '%s\n' "$@"; }
+    r_warn() { printf '%s\n' "$@" >&2; }
+    r_fail() {
+      printf '错误：%s\n' "$1" >&2
+      printf 'Error: %s\n' "$2" >&2
+      shift 2
+      while [ "$#" -gt 0 ]; do
+        if [ -n "$1" ]; then printf '%s\n' "$1" | while IFS= read -r line; do printf '    %s\n' "$line" >&2; done; fi
+        shift
+      done
+      exit 1
+    }
+    r_exists() { [ -e "$1" ] || [ -L "$1" ]; }
+
+    # The test hook only ever arrives here through the test directory's own sudo, which cannot
+    # make anybody root; a test root without its marker is refused as in the part above.
+    if [ -n "$r_root" ]; then
+      case "$r_root" in
+        /?*) ;;
+        *) r_fail "测试根目录不是绝对路径" "the test root is not an absolute path" ;;
+      esac
+      [ -f "$r_root/.zonecloak-test-root" ] || r_fail "不是测试用的根目录" "not a test root: $r_root"
+    fi
+    PATH="${r_root:+$r_root/bin:}/usr/bin:/bin:/usr/sbin:/sbin"
+    export PATH
+
+    r_label='dev.lumen.helper'
+    r_right='dev.lumen.helper.manage'
+    r_tools="$r_root/Library/PrivilegedHelperTools"
+    r_daemons="$r_root/Library/LaunchDaemons"
+    r_support="$r_root/Library/Application Support"
+    r_data="$r_support/$r_label"
+    r_pub="$r_support/$r_label.pub"
+    r_helper="$r_tools/$r_label"
+    r_plist="$r_daemons/$r_label.plist"
+    r_dest="$r_root/Applications/ZoneCloak.app"
+    r_plistbuddy="$r_root/usr/libexec/PlistBuddy"
+
+    r_stage=''          # root's own copy of the archive and what is unpacked from it
+    r_done=0            # everything is in place: nothing is put back on exit
+    r_was_loaded=0      # the helper of an earlier installation was in launchd
+    r_booted_out=0      # ...and was taken out by this part
+    r_started=0         # the new helper was put into launchd
+    r_made_tools=0; r_made_data=0; r_made_pub=0; r_made_right=0
+    r_helper_parked=''; r_helper_placed=0
+    r_plist_parked=''; r_plist_placed=0
+    r_app_parked=''; r_app_placed=0
+    r_app_new=''        # the new copy next to the destination, until it is moved into place
+    r_wrote_pins=0      # pin, owner or helper.pin were written; their old values are in the stage
+
+    # r_remove PATH  rm -rf of a path this part made or parked, and of nothing that is not an
+    # absolute path below some directory.
+    r_remove() {
+      case "$1" in
+        /?*/?*) ;;
+        *) return 0 ;;
+      esac
+      r_exists "$1" || return 0
+      rm -rf -- "$1" 2>/dev/null
+      ! r_exists "$1"
+    }
+
+    # r_loaded  Whether launchd has the helper's job; r_pid prints its process, if one runs.
+    r_loaded() { launchctl print "system/$r_label" >/dev/null 2>&1 </dev/null; }
+    r_pid() { launchctl print "system/$r_label" 2>/dev/null </dev/null | awk '$1 == "pid" && $2 == "=" { print $3; exit }'; }
+
+    # r_unload  Takes the helper's job out of launchd and waits until it is gone. Its process
+    # gets SIGTERM from launchd and thaws whatever it had frozen before it exits.
+    r_unload() {
+      launchctl bootout "system/$r_label" >/dev/null 2>&1 </dev/null
+      r_polls=0
+      while r_loaded; do
+        [ "$r_polls" -lt 40 ] || return 1
+        r_polls=$((r_polls + 1))
+        sleep 0.5
+      done
+      return 0
+    }
+
+    # r_switched_off  Whether launchd keeps a "disabled" override for the helper's job (written by
+    # "launchctl disable"; macOS 15 to 27 list it as '"<label>" => disabled', earlier systems as
+    # '=> true'). It survives a bootout, and launchd loads no job while it holds.
+    r_switched_off() {
+      r_listing="$(launchctl print-disabled system 2>/dev/null </dev/null)" || return 1
+      case "$r_listing" in
+        *"\"$r_label\" => disabled"*|*"\"$r_label\" => true"*) return 0 ;;
+      esac
+      return 1
+    }
+
+    # r_load  Puts the helper's job into launchd. A job that was switched off is switched on
+    # first, and only then: "launchctl enable" writes an override of its own, which no command
+    # takes away again and which would outlast an uninstallation (H1). A bootstrap right after a
+    # bootout may fail while launchd is still taking the old job down, so it is tried again.
+    r_load() {
+      if r_switched_off; then
+        launchctl enable "system/$r_label" >/dev/null 2>&1 </dev/null
+      fi
+      r_attempts=0
+      while :; do
+        r_load_output="$(launchctl bootstrap system "$r_plist" 2>&1 </dev/null)" && return 0
+        r_attempts=$((r_attempts + 1))
+        [ "$r_attempts" -lt 5 ] || return 1
+        sleep 1
+      done
+    }
+
+    # r_cdhash PATH  The code directory hash codesign reports: 40 lowercase hexadecimal digits.
+    r_cdhash() {
+      r_info="$(codesign -dvvv "$1" 2>&1 </dev/null)" || return 1
+      r_hash="$(printf '%s\n' "$r_info" | sed -n 's/^CDHash=//p' | head -n 1)"
+      [ "${#r_hash}" -eq 40 ] || return 1
+      case "$r_hash" in *[!0-9a-f]*) return 1 ;; esac
+      printf '%s' "$r_hash"
+    }
+
+    # r_hardened PATH  The code directory says "runtime" (hardened runtime), and the signature
+    # carries none of the entitlements that would let other code into the process: then the
+    # code hash the helper pins also stands for "nothing else runs in there".
+    r_hardened() {
+      r_why=''
+      r_info="$(codesign -dvvv "$1" 2>&1 </dev/null)" || { r_why="codesign cannot read its signature"; return 1; }
+      r_flags="$(printf '%s\n' "$r_info" | sed -n 's/^CodeDirectory .*flags=0x[0-9a-fA-F]*(\([^)]*\)).*/\1/p' | head -n 1)"
+      case ",$r_flags," in
+        *,runtime,*) ;;
+        *) r_why="the code directory flags are ($r_flags), without runtime"; return 1 ;;
+      esac
+      r_entitlements="$(codesign -d --entitlements - "$1" 2>&1 </dev/null)" || { r_why="its entitlements cannot be read"; return 1; }
+      for r_key in com.apple.security.cs.allow-dyld-environment-variables com.apple.security.cs.disable-library-validation \
+                   com.apple.security.get-task-allow com.apple.security.cs.allow-unsigned-executable-memory; do
+        case "$r_entitlements" in
+          *"$r_key"*) r_why="it carries the entitlement $r_key"; return 1 ;;
+        esac
+      done
+      return 0
+    }
+
+    # r_dir PATH MODE  A directory of root's own: a link or a file in its place is taken away
+    # (nobody but root can put anything there, and what root did not make is not used).
+    # Returns 1 if it cannot be made. Sets r_made when it did not exist before.
+    r_dir() {
+      r_made=0
+      if [ -L "$1" ] || { r_exists "$1" && [ ! -d "$1" ]; }; then
+        rm -f -- "$1" 2>/dev/null || return 1
+      fi
+      if [ ! -d "$1" ]; then
+        mkdir -- "$1" 2>/dev/null || return 1
+        r_made=1
+      fi
+      chown root:wheel "$1" && chmod "$2" "$1"
+    }
+
+    # r_write FILE MODE TEXT  Replaces a small file of root's own in one step.
+    r_write() {
+      r_new="${1%/*}/.${1##*/}.new-$$"
+      rm -f -- "$r_new" 2>/dev/null
+      printf '%s\n' "$3" >"$r_new" && chmod "$2" "$r_new" && chown root:wheel "$r_new" && mv -f -- "$r_new" "$1"
+    }
+
+    # r_save NAME FILE  Keeps the present content of one of the helper's files in the stage, for
+    # putting it back; nothing is kept when there is no such file.
+    r_save() {
+      if [ -f "$2" ] && [ ! -L "$2" ]; then
+        cp -p -- "$2" "$r_stage/saved-$1" 2>/dev/null || return 1
+      fi
+      return 0
+    }
+    # r_put_saved NAME FILE  The other way round; a file that had no earlier content goes.
+    r_put_saved() {
+      if [ -f "$r_stage/saved-$1" ]; then
+        mv -f -- "$r_stage/saved-$1" "$2" 2>/dev/null
+      else
+        rm -f -- "$2" 2>/dev/null
+      fi
+    }
+
+    # r_put_back  Undoes what this part did, by what it recorded, in the reverse order.
+    r_put_back() {
+      r_warn "安装没有完成，正在恢复原状 / The installation did not complete; putting things back"
+      # Half-written files next to where they would have gone.
+      rm -f -- "$r_tools/.$r_label.new-$$" "$r_daemons/.$r_label.plist.new-$$" "$r_data/.pin.new-$$" "$r_data/.owner.new-$$" \
+        "$r_pub/.helper.pin.new-$$" 2>/dev/null
+      if [ "$r_started" -eq 1 ] || [ "$r_booted_out" -eq 1 ]; then
+        r_unload
+      fi
+      [ -z "$r_app_new" ] || r_remove "$r_app_new"
+      if [ "$r_app_placed" -eq 1 ]; then
+        r_remove "$r_dest" || r_warn "没能移走新版本 / the new version could not be taken away: $r_dest"
+      fi
+      if [ -n "$r_app_parked" ] && r_exists "$r_app_parked"; then
+        if r_exists "$r_dest"; then
+          r_warn "旧版本在 / the old version is at: $r_app_parked"
+        elif ! mv -- "$r_app_parked" "$r_dest" 2>/dev/null; then
+          r_warn "没能把旧版本放回原处 / the old version could not be moved back; it is at: $r_app_parked"
+        fi
+      fi
+      if [ "$r_helper_placed" -eq 1 ]; then
+        if [ -n "$r_helper_parked" ]; then mv -f -- "$r_helper_parked" "$r_helper" 2>/dev/null; else rm -f -- "$r_helper" 2>/dev/null; fi
+      fi
+      if [ "$r_plist_placed" -eq 1 ]; then
+        if [ -n "$r_plist_parked" ]; then mv -f -- "$r_plist_parked" "$r_plist" 2>/dev/null; else rm -f -- "$r_plist" 2>/dev/null; fi
+      fi
+      if [ "$r_wrote_pins" -eq 1 ]; then
+        r_put_saved pin "$r_data/pin"
+        r_put_saved owner "$r_data/owner"
+        r_put_saved helper.pin "$r_pub/helper.pin"
+      fi
+      [ "$r_made_data" -eq 0 ] || r_remove "$r_data"
+      [ "$r_made_pub" -eq 0 ] || r_remove "$r_pub"
+      [ "$r_made_tools" -eq 0 ] || rmdir -- "$r_tools" 2>/dev/null
+      if [ "$r_made_right" -eq 1 ]; then
+        security authorizationdb remove "$r_right" >/dev/null 2>&1 </dev/null
+      fi
+      # The helper that ran before runs again, with its own files.
+      if [ "$r_booted_out" -eq 1 ] && [ -f "$r_plist" ]; then
+        if r_load; then
+          r_warn "原来的系统助手又在运行了 / The system helper that ran before is running again."
+        else
+          r_warn "原来的系统助手没能重新启动 / The system helper that ran before could not be started again:" "$r_load_output"
+        fi
+      fi
+    }
+
+    r_on_exit() {
+      r_code=$?
+      set +u
+      trap - EXIT
+      trap '' HUP INT TERM
+      if [ "$r_done" -ne 1 ]; then
+        r_put_back
+        [ "$r_code" -ne 0 ] || r_code=1
+      fi
+      [ -z "$r_stage" ] || r_remove "$r_stage"
+      exit "$r_code"
+    }
+
+    # --- who this is for ---------------------------------------------------------------------------
+    # sudo says who asked for it. That person is the one the helper serves and whose apps it
+    # freezes (one owner, recorded by root: review uid-gate-console-user); root is nobody's owner.
+    case "${SUDO_UID:-}" in
+      ''|*[!0-9]*) r_fail "不是经 sudo 运行的" "this part runs through sudo only" ;;
+    esac
+    case "$r_uid" in
+      ''|0|*[!0-9]*) r_fail "安装者的用户号不对" "not a usable user id: $r_uid" ;;
+    esac
+    [ "$SUDO_UID" = "$r_uid" ] || r_fail "sudo 报告的用户（${SUDO_UID}）不是运行安装程序的用户" "sudo reports another user ($SUDO_UID) than the one running the installer ($r_uid)"
+    [ "${#r_sha}" -eq 64 ] || r_fail "校验和格式不对" "not a SHA-256: $r_sha"
+    case "$r_sha" in *[!0-9a-f]*) r_fail "校验和格式不对" "not a SHA-256: $r_sha" ;; esac
+
+    missing=''
+    for tool in awk chmod chown codesign cp ditto find head launchctl mkdir mktemp mv plutil rm rmdir security sed shasum sleep; do
+      command -v "$tool" >/dev/null 2>&1 || missing="$missing $tool"
+    done
+    [ -x "$r_plistbuddy" ] || missing="$missing PlistBuddy"
+    [ -z "$missing" ] || r_fail "缺少命令：$missing" "Missing commands:$missing"
+
+    # An earlier installation for somebody else stays theirs: its record (what it protects, the
+    # zone it found) belongs to that person, and replacing its owner would hand it over.
+    if [ -f "$r_data/owner" ] && [ ! -L "$r_data/owner" ]; then
+      r_was_owner="$(head -n 1 "$r_data/owner" 2>/dev/null)" || r_was_owner=''
+      if [ -n "$r_was_owner" ] && [ "$r_was_owner" != "$r_uid" ]; then
+        r_fail "这台 Mac 上的 ZoneCloak 系统助手属于另一个账户（用户号 ${r_was_owner}），没有改动。请先在那个账户里卸载它" \
+               "ZoneCloak's system helper on this Mac belongs to another account (user id $r_was_owner); nothing was changed. Uninstall it in that account first"
+      fi
+    fi
+
+    trap r_on_exit EXIT
+    trap 'exit 129' HUP
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+
+    # --- root's own copy of the archive, checked there ------------------------------------------
+    r_tell "==> 在只有 root 能写的目录里核对下载的文件 / Checking the download again, in a directory only root can write"
+    [ -d "$r_root/private/var/tmp" ] || r_fail "没有 /private/var/tmp" "/private/var/tmp is missing"
+    r_stage="$(mktemp -d "$r_root/private/var/tmp/zonecloak-install.XXXXXX" 2>/dev/null)" || r_stage=''
+    [ -n "$r_stage" ] && [ -d "$r_stage" ] || { r_stage=''; r_fail "无法创建临时目录" "Could not create a temporary directory"; }
+    { chown root:wheel "$r_stage" && chmod 700 "$r_stage"; } || r_fail "无法保护临时目录" "Could not protect the temporary directory"
+    [ -f "$r_zip" ] || r_fail "找不到下载的文件" "The download is missing: $r_zip"
+    cp -- "$r_zip" "$r_stage/payload.zip" 2>/dev/null || r_fail "无法复制下载的文件" "Could not copy the download"
+    r_line="$(shasum -a 256 "$r_stage/payload.zip" 2>/dev/null </dev/null)" || r_line=''
+    r_actual="${r_line%% *}"
+    if [ "$r_actual" != "$r_sha" ]; then
+      r_fail "root 的副本校验和不符，没有安装任何东西" "The checksum of root's copy does not match; nothing was installed" \
+             "expected $r_sha" "actual   ${r_actual:-?}"
+    fi
+    mkdir "$r_stage/unpacked" || r_fail "无法创建临时目录" "Could not create a temporary directory"
+    r_out="$(ditto -x -k "$r_stage/payload.zip" "$r_stage/unpacked" 2>&1 </dev/null)" \
+      || r_fail "解包失败，没有安装任何东西" "Could not unpack the archive; nothing was installed" "$r_out"
+    r_app="$r_stage/unpacked/ZoneCloak.app"
+    r_staged_helper="$r_app/Contents/Library/Helpers/$r_label"
+    if [ ! -d "$r_app" ] || [ -L "$r_app" ] || [ ! -f "$r_app/Contents/MacOS/zonecloak" ] || [ -L "$r_app/Contents/MacOS/zonecloak" ]; then
+      r_fail "压缩包里没有完整的 ZoneCloak.app" "The archive does not hold a complete ZoneCloak.app"
+    fi
+    if [ ! -f "$r_staged_helper" ] || [ -L "$r_staged_helper" ]; then
+      r_fail "App 里没有系统助手（Contents/Library/Helpers/${r_label}）" "The app carries no system helper (Contents/Library/Helpers/$r_label)"
+    fi
+    r_out="$(codesign --verify --strict --deep "$r_app" 2>&1 </dev/null)" \
+      || r_fail "签名校验没有通过，没有安装任何东西" "The code signature did not verify; nothing was installed" "$r_out"
+    r_out="$(codesign --verify --strict "$r_staged_helper" 2>&1 </dev/null)" \
+      || r_fail "系统助手的签名校验没有通过，没有安装任何东西" "The system helper's code signature did not verify; nothing was installed" "$r_out"
+    r_id="$("$r_plistbuddy" -c 'Print :CFBundleIdentifier' "$r_app/Contents/Info.plist" 2>/dev/null </dev/null)" || r_id=''
+    [ "$r_id" = app.zonecloak.ZoneCloak ] \
+      || r_fail "包标识不符（${r_id:-?}），没有安装任何东西" "Unexpected bundle identifier (${r_id:-?}); nothing was installed"
+    r_hardened "$r_app" || r_fail "App 没有按加固运行时签名，没有安装任何东西" "The app is not signed with the hardened runtime and nothing else; nothing was installed" "$r_why"
+    r_hardened "$r_staged_helper" || r_fail "系统助手没有按加固运行时签名，没有安装任何东西" "The system helper is not signed with the hardened runtime and nothing else; nothing was installed" "$r_why"
+    r_app_pin="$(r_cdhash "$r_app")" || r_fail "读不出 App 的代码散列，没有安装任何东西" "Cannot read the app's code hash; nothing was installed"
+    r_helper_pin="$(r_cdhash "$r_staged_helper")" || r_fail "读不出系统助手的代码散列，没有安装任何东西" "Cannot read the system helper's code hash; nothing was installed"
+
+    # What is at the app's place has to be ZoneCloak, or nothing.
+    if r_exists "$r_dest"; then
+      if [ ! -d "$r_dest" ] || [ -L "$r_dest" ]; then
+        r_fail "$r_dest 不是一个 App，没有动它" "$r_dest is not an app bundle; it was left alone"
+      fi
+      r_id="$("$r_plistbuddy" -c 'Print :CFBundleIdentifier' "$r_dest/Contents/Info.plist" 2>/dev/null </dev/null)" || r_id=''
+      if [ -n "$r_id" ] && [ "$r_id" != app.zonecloak.ZoneCloak ]; then
+        r_fail "$r_dest 不是 ZoneCloak（它的标识是 ${r_id}），没有动它" "$r_dest is not ZoneCloak (its identifier is $r_id); it was left alone"
+      fi
+    fi
+
+    # --- the helper's files ----------------------------------------------------------------------
+    r_tell "==> 安装系统助手 / Installing the system helper"
+    r_loaded && r_was_loaded=1
+    # Other software keeps its helpers there too: made when it is missing, otherwise left as it is.
+    if [ ! -d "$r_tools" ] || [ -L "$r_tools" ]; then
+      r_dir "$r_tools" 755 || r_fail "无法创建 $r_tools" "Could not create $r_tools"
+      r_made_tools="$r_made"
+    fi
+    r_dir "$r_data" 700 || r_fail "无法创建 $r_data" "Could not create $r_data"
+    r_made_data="$r_made"
+    if [ ! -d "$r_data/log" ] || [ -L "$r_data/log" ]; then
+      rm -f -- "$r_data/log" 2>/dev/null
+      mkdir -- "$r_data/log" 2>/dev/null || r_fail "无法创建 $r_data/log" "Could not create $r_data/log"
+    fi
+    { chown root:wheel "$r_data/log" && chmod 700 "$r_data/log"; } || r_fail "无法保护 $r_data/log" "Could not protect $r_data/log"
+    r_dir "$r_pub" 755 || r_fail "无法创建 $r_pub" "Could not create $r_pub"
+    r_made_pub="$r_made"
+
+    # The binary, by a rename next to where it goes.
+    r_new="$r_tools/.$r_label.new-$$"
+    rm -f -- "$r_new" 2>/dev/null
+    { cp -- "$r_staged_helper" "$r_new" && chown root:wheel "$r_new" && chmod 755 "$r_new"; } \
+      || r_fail "无法复制系统助手" "Could not copy the system helper"
+    if r_exists "$r_helper"; then
+      r_helper_parked="$r_tools/.$r_label.old-$$"
+      mv -f -- "$r_helper" "$r_helper_parked" || { r_helper_parked=''; r_fail "无法替换系统助手" "Could not replace the system helper"; }
+    fi
+    r_helper_placed=1
+    mv -f -- "$r_new" "$r_helper" || r_fail "无法放置系统助手" "Could not put the system helper in place"
+    [ "$(r_cdhash "$r_helper")" = "$r_helper_pin" ] || r_fail "放好的系统助手不是核对过的那一份" "The system helper in place is not the one that was checked"
+
+    # How launchd runs it: by itself, kept alive, reachable at its Mach service.
+    r_new="$r_daemons/.$r_label.plist.new-$$"
+    rm -f -- "$r_new" 2>/dev/null
+    { printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' \
+        '<plist version="1.0">' '<dict>' \
+        '	<key>Label</key>' "	<string>$r_label</string>" \
+        '	<key>ProgramArguments</key>' '	<array>' "		<string>$r_helper</string>" '	</array>' \
+        '	<key>MachServices</key>' '	<dict>' "		<key>$r_label</key>" '		<true/>' '	</dict>' \
+        '	<key>RunAtLoad</key>' '	<true/>' '	<key>KeepAlive</key>' '	<true/>' \
+        '	<key>ProcessType</key>' '	<string>Interactive</string>' \
+        '</dict>' '</plist>' >"$r_new" && chown root:wheel "$r_new" && chmod 644 "$r_new"; } \
+      || r_fail "无法写入 launchd 配置" "Could not write the launchd job"
+    r_out="$(plutil -lint "$r_new" 2>&1 </dev/null)" || r_fail "launchd 配置无效" "The launchd job is not a valid property list" "$r_out"
+    if r_exists "$r_plist"; then
+      r_plist_parked="$r_daemons/.$r_label.plist.old-$$"
+      mv -f -- "$r_plist" "$r_plist_parked" || { r_plist_parked=''; r_fail "无法替换 launchd 配置" "Could not replace the launchd job"; }
+    fi
+    r_plist_placed=1
+    mv -f -- "$r_new" "$r_plist" || r_fail "无法放置 launchd 配置" "Could not put the launchd job in place"
+
+    # What the helper pins: the app's code hash, and whom it serves; and for the app, the
+    # helper's own code hash. Root writes them, each in one step.
+    { r_save pin "$r_data/pin" && r_save owner "$r_data/owner" && r_save helper.pin "$r_pub/helper.pin"; } \
+      || r_fail "无法保存原来的设置" "Could not keep the earlier settings"
+    r_wrote_pins=1
+    { r_write "$r_data/pin" 600 "$r_app_pin" && r_write "$r_data/owner" 600 "$r_uid" && r_write "$r_pub/helper.pin" 644 "$r_helper_pin"; } \
+      || r_fail "无法写入系统助手的设置" "Could not write the system helper's settings"
+
+    # The right every change of what is protected asks for: an administrator's password each
+    # time, kept nowhere (a user-class rule of its own, timeout 0, not shared: review
+    # authz-timeout0-cannot-preauthorize). The comment names no product.
+    security authorizationdb read "$r_right" >/dev/null 2>&1 </dev/null || r_made_right=1
+    r_out="$(printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' \
+      '<plist version="1.0">' '<dict>' \
+      '	<key>class</key>' '	<string>user</string>' \
+      '	<key>group</key>' '	<string>admin</string>' \
+      '	<key>timeout</key>' '	<integer>0</integer>' \
+      '	<key>shared</key>' '	<false/>' \
+      '	<key>allow-root</key>' '	<false/>' \
+      '	<key>authenticate-user</key>' '	<true/>' \
+      '	<key>version</key>' '	<integer>1</integer>' \
+      '	<key>comment</key>' '	<string>An administrator approves each change of what is protected; the approval is not kept.</string>' \
+      '</dict>' '</plist>' | security authorizationdb write "$r_right" 2>&1)" \
+      || r_fail "无法登记授权规则 $r_right" "Could not write the authorization right $r_right" "$r_out"
+    r_out="$(security authorizationdb read "$r_right" 2>/dev/null </dev/null)" || r_out=''
+    r_out="${r_out//[[:space:]]/}"
+    case "$r_out" in
+      *'<key>class</key><string>user</string>'*) ;;
+      *) r_fail "授权规则没有按要求登记" "The authorization right was not stored as written" ;;
+    esac
+    case "$r_out" in
+      *'<key>group</key><string>admin</string>'*) ;;
+      *) r_fail "授权规则没有按要求登记" "The authorization right was not stored as written" ;;
+    esac
+    case "$r_out" in
+      *'<key>timeout</key><integer>0</integer>'*) ;;
+      *) r_fail "授权规则没有按要求登记" "The authorization right was not stored as written" ;;
+    esac
+    case "$r_out" in
+      *'<key>shared</key><false/>'*) ;;
+      *) r_fail "授权规则没有按要求登记" "The authorization right was not stored as written" ;;
+    esac
+
+    # --- the app, by renames, owned by root -----------------------------------------------------
+    r_tell "==> 放置 App（归 root 所有） / Putting the app in place, owned by root: $r_dest"
+    r_suffix="$$"
+    while r_exists "$r_dest.new-$r_suffix" || r_exists "$r_dest.old-$r_suffix"; do r_suffix="$r_suffix-"; done
+    r_new="$r_dest.new-$r_suffix"
+    # In /Applications from here on: should anything below go wrong, it is taken away again.
+    r_app_new="$r_new"
+    mv -- "$r_app" "$r_new" 2>/dev/null || r_fail "无法写入 /Applications" "Could not write to /Applications"
+    if ! { chown -R root:wheel "$r_new" && chmod -R go-w "$r_new"; }; then
+      r_fail "无法设置 App 的所有者" "Could not make root the owner of the app"
+    fi
+    if r_exists "$r_dest"; then
+      r_app_parked="$r_dest.old-$r_suffix"
+      if ! r_move_out="$(mv -- "$r_dest" "$r_app_parked" 2>&1)"; then
+        r_app_parked=''
+        case "$r_move_out" in
+          *'Operation not permitted'*)
+            r_fail "旧版本移不开：macOS 的「App 管理」保护没有允许终端程序改动已安装的 App（不必为此给终端程序授权）。请把 $r_dest 拖进废纸篓，然后重新运行本命令" \
+                   "The installed version could not be moved aside: the App Management protection of macOS did not let the terminal app change it (there is no need to give the terminal that permission). Drag $r_dest to the Trash, then run this command again" "$r_move_out" ;;
+        esac
+        r_fail "旧版本移不开" "The installed version could not be moved aside" "$r_move_out"
+      fi
+    fi
+    if r_exists "$r_dest"; then
+      r_fail "放置 App 时 $r_dest 处出现了别的东西，没有动它" "Something appeared at $r_dest while the app was being placed; it was left alone"
+    fi
+    if ! r_move_out="$(mv -- "$r_new" "$r_dest" 2>&1)"; then
+      r_fail "新版本放不到位" "The new version could not be moved into place" "$r_move_out"
+    fi
+    r_app_new=''
+    r_app_placed=1
+    # What is in place is what was checked, and only root can change it.
+    [ ! -L "$r_dest" ] || r_fail "$r_dest 是一个链接" "$r_dest is a symbolic link"
+    [ "$(r_cdhash "$r_dest")" = "$r_app_pin" ] || r_fail "放好的 App 不是核对过的那一份" "The app in place is not the one that was checked"
+    if [ -z "$r_root" ]; then
+      r_loose="$(find "$r_dest" \( ! -user root -o -perm -0020 -o -perm -0002 \) -print 2>&1 | head -n 5)"
+    else
+      # In a test nobody is root: the files are the one user's, and only the permissions count.
+      r_loose="$(find "$r_dest" \( -perm -0020 -o -perm -0002 \) -print 2>&1 | head -n 5)"
+    fi
+    [ -z "$r_loose" ] || r_fail "App 里有不归 root 所有或别人可写的文件" "Something in the app is not root's or can be written by others" "$r_loose"
+
+    # --- the helper runs, and answers ------------------------------------------------------------
+    r_tell "==> 启动系统助手 / Starting the system helper"
+    if [ "$r_was_loaded" -eq 1 ]; then
+      r_booted_out=1
+      r_unload || r_fail "原来的系统助手没有停下" "The system helper that ran before did not stop"
+    fi
+    r_started=1
+    r_load || r_fail "launchd 没有接受系统助手" "launchd did not take the system helper" "$r_load_output"
+    r_tries=0
+    while :; do
+      if [ -n "$(r_pid)" ] && "$r_helper" admin status --json >/dev/null 2>&1 </dev/null; then
+        break
+      fi
+      r_tries=$((r_tries + 1))
+      [ "$r_tries" -lt 30 ] || r_fail "系统助手 30 秒内没有应答" "The system helper did not answer within 30 seconds"
+      sleep 1
+    done
+
+    # --- done: what was parked can go ------------------------------------------------------------
+    r_done=1
+    r_left=0
+    if [ -n "$r_app_parked" ]; then
+      r_remove "$r_app_parked" || { r_left=1; r_warn "没能删除旧版本，请把它拖进废纸篓 / An old copy could not be deleted; drag it to the Trash: $r_app_parked"; }
+    fi
+    [ -z "$r_helper_parked" ] || rm -f -- "$r_helper_parked" 2>/dev/null
+    [ -z "$r_plist_parked" ] || rm -f -- "$r_plist_parked" 2>/dev/null
+    # And what an interrupted run left, under the names this part gives (a process number,
+    # dashes after it): a copy somebody keeps under a name of their own choosing is theirs.
+    for r_copy in "$r_dest".old-* "$r_dest".new-*; do
+      r_exists "$r_copy" || continue
+      r_suffix="${r_copy#"$r_dest".???-}"
+      case "$r_suffix" in
+        ''|*[!0-9-]*|-*) continue ;;
+      esac
+      r_remove "$r_copy" || { r_left=1; r_warn "没能删除旧的副本，请把它拖进废纸篓 / An old copy could not be deleted; drag it to the Trash: $r_copy"; }
+    done
+    r_tell "    系统助手在运行，App 的代码散列已登记 / The system helper runs and knows the app by its code hash (${r_version})"
+    [ "$r_left" -eq 0 ] || exit 3
+    exit 0
   }
 
   # --- options -----------------------------------------------------------------------------------
@@ -365,14 +862,24 @@ main() {
       fail "设置了 ZC_TEST_ROOT，但 $ZC_TEST_ROOT 不是测试用的根目录" "ZC_TEST_ROOT is set, but $ZC_TEST_ROOT is not a test root"
     fi
     sysroot="${ZC_TEST_ROOT%/}"
-    warn "TEST MODE: /Applications, PlistBuddy and commands are taken from $sysroot"
+    warn "TEST MODE: /Applications, /Library, PlistBuddy, sudo and commands are taken from $sysroot"
   fi
-  # Only the system's own tools: a different curl, mv or ditto earlier in the person's PATH
-  # must not decide what this script does.
+  # Only the system's own tools: a different curl, mv or sudo earlier in the person's PATH must
+  # not decide what this script does.
   PATH="${sysroot:+$sysroot/bin:}/usr/bin:/bin:/usr/sbin:/sbin"
   export PATH
   applications="$sysroot/Applications"
   plistbuddy="$sysroot/usr/libexec/PlistBuddy"
+  helper_bin="$sysroot/Library/PrivilegedHelperTools/$helper_label"
+  daemon_plist="$sysroot/Library/LaunchDaemons/$helper_label.plist"
+  # Root's part is run by the system's sudo and the system's bash, never by whatever a PATH finds.
+  # In a test the test directory's sudo stands in, which runs it as the same user.
+  sudo_tool=/usr/bin/sudo
+  root_shell=/bin/bash
+  if [ -n "$sysroot" ]; then
+    sudo_tool="$sysroot/bin/sudo"
+    root_shell="$BASH"
+  fi
 
   # --- this installer was filled in ---------------------------------------------------------------
   filled=1
@@ -399,19 +906,23 @@ main() {
   system="$(uname -s 2>/dev/null)" || system=''
   [ "$system" = Darwin ] || fail "只支持 macOS" "This installer is for macOS only"
   missing=''
-  for tool in id sw_vers sysctl curl shasum ditto codesign pgrep mktemp mv rm mkdir sleep; do
+  for tool in id sw_vers sysctl curl shasum ditto codesign pgrep mktemp mv rm mkdir sleep launchctl plutil; do
     command -v "$tool" >/dev/null 2>&1 || missing="$missing $tool"
   done
   [ -x "$plistbuddy" ] || missing="$missing PlistBuddy"
+  [ -x "$sudo_tool" ] || missing="$missing sudo"
   [ -z "$missing" ] || fail "缺少命令：$missing" "Missing commands:$missing"
 
-  # The app and its state belong to the person who uses it. As root, the command-line calls
-  # below would work on root's state, or leave root's files among that person's.
+  # The app, its agent and its state belong to the person who uses it; only the part that needs
+  # an administrator runs as root, through sudo. As root the rest would set things up for root.
   user_id="$(id -u 2>/dev/null)" || user_id=''
   if [ "$user_id" = 0 ]; then
-    fail "不要用 sudo 或 root 运行：ZoneCloak 装给当前用户，不需要管理员权限" \
-         "Do not run this with sudo or as root: ZoneCloak is installed for the current user and needs no administrator rights"
+    fail "不要用 sudo 或 root 运行：安装程序以你自己的身份运行，需要管理员权限的部分会自己请 sudo 询问密码" \
+         "Do not run this with sudo or as root: run it as yourself; it asks sudo for the part that needs an administrator"
   fi
+  case "$user_id" in
+    ''|*[!0-9]*) fail "读不出当前用户" "Cannot tell who is running this" ;;
+  esac
 
   machine="$(uname -m 2>/dev/null)" || machine=''
   if [ "$machine" != arm64 ]; then
@@ -431,51 +942,51 @@ main() {
     fail "需要 macOS 15 或更新，这台 Mac 是 $product" "macOS 15 or later is required; this Mac runs $product"
   fi
 
-  # --- where the app is, or goes --------------------------------------------------------------------
   home_dir=''
   case "${HOME:-}" in /?*) home_dir="${HOME%/}" ;; esac
+  [ -n "$home_dir" ] || fail "没有可用的 HOME" "There is no usable HOME"
+  agent_plist="$home_dir/Library/LaunchAgents/$agent_label.plist"
+  state_dir="$home_dir/Library/Application Support/ZoneCloak"
+  zc_home=''
+  case "${ZC_HOME:-}" in
+    /*)   # like the app, which ignores a relative ZC_HOME
+      zc_home="$ZC_HOME"
+      while [ "${zc_home%/}" != "$zc_home" ]; do zc_home="${zc_home%/}"; done
+      case "$zc_home" in
+        *'&'*|*'<'*|*'>'*|'') fail "ZC_HOME 里不能有 &、< 或 >" "ZC_HOME cannot hold &, < or >" ;;
+      esac
+      state_dir="$zc_home"
+      ;;
+  esac
 
-  mode=fresh
+  # --- what is installed now ------------------------------------------------------------------------
+  # The app goes to /Applications, owned by root. A copy in ~/Applications (where 0.2 went when
+  # /Applications was not writable) is the one replaced when it is the only one.
+  dest="$applications/$app_name"
   other_copy=''
-  if [ -n "${ZC_INSTALL_DIR:-}" ]; then
-    install_dir="$ZC_INSTALL_DIR"
-    while [ "${install_dir%/}" != "$install_dir" ]; do install_dir="${install_dir%/}"; done
-    case "$install_dir" in
-      /?*) ;;
-      *) fail "ZC_INSTALL_DIR 必须是绝对路径" "ZC_INSTALL_DIR must be an absolute path" ;;
-    esac
-    if exists "$install_dir/$app_name"; then mode=update; fi
-  elif exists "$applications/$app_name"; then
-    install_dir="$applications"
-    mode=update
-    if [ -n "$home_dir" ] && exists "$home_dir/Applications/$app_name"; then
-      other_copy="$home_dir/Applications/$app_name"
-    fi
-  elif [ -n "$home_dir" ] && exists "$home_dir/Applications/$app_name"; then
-    install_dir="$home_dir/Applications"
-    mode=update
-  elif [ -d "$applications" ] && [ -w "$applications" ]; then
-    install_dir="$applications"
-  elif [ -n "$home_dir" ]; then
-    install_dir="$home_dir/Applications"
-  else
-    fail "/Applications 不可写，也没有可用的 HOME" "/Applications is not writable and there is no usable HOME"
+  if exists "$dest"; then
+    old_app="$dest"
+    if exists "$home_dir/Applications/$app_name"; then other_copy="$home_dir/Applications/$app_name"; fi
+  elif exists "$home_dir/Applications/$app_name"; then
+    old_app="$home_dir/Applications/$app_name"
   fi
-  dest="$install_dir/$app_name"
-
-  if [ "$mode" = update ]; then
-    if [ ! -d "$dest" ]; then
-      fail "$dest 不是一个 App，没有动它" "$dest is not an app bundle; it was left alone"
+  installed_id=''
+  if [ -n "$old_app" ]; then
+    if [ ! -d "$old_app" ] || [ -L "$old_app" ]; then
+      fail "$old_app 不是一个 App，没有动它" "$old_app is not an app bundle; it was left alone"
     fi
-    installed_id=''
-    if [ -f "$dest/Contents/Info.plist" ]; then
-      installed_id="$("$plistbuddy" -c 'Print :CFBundleIdentifier' "$dest/Contents/Info.plist" 2>/dev/null </dev/null)" || installed_id=''
-    fi
+    installed_id="$(identifier_of "$old_app")"
     if [ -n "$installed_id" ] && [ "$installed_id" != "$bundle_id" ]; then
-      fail "$dest 不是 ZoneCloak（它的标识是 ${installed_id}），没有动它" \
-           "$dest is not ZoneCloak (its identifier is $installed_id); it was left alone"
+      fail "$old_app 不是 ZoneCloak（它的标识是 ${installed_id}），没有动它" \
+           "$old_app is not ZoneCloak (its identifier is $installed_id); it was left alone"
     fi
   fi
+  if [ -f "$agent_plist" ] || exists "$daemon_plist"; then
+    old_kind=current
+  elif [ -n "$old_app" ]; then
+    old_kind=legacy
+  fi
+  migration_file="$state_dir/migrated-protected.json"
 
   local_zip="${ZC_INSTALL_ZIP:-}"
 
@@ -488,16 +999,20 @@ main() {
     fi
     tell "  核对 SHA-256 / check its SHA-256: $zip_sha256" \
         "  解包到临时目录，检查签名与包标识 / unpack into a temporary directory, check the code signature and the bundle identifier ($bundle_id)"
-    if [ "$mode" = update ]; then
-      tell "  请已安装的版本退出（quit --handover）/ ask the installed version to quit (quit --handover): $dest" \
-          "  原位替换 / replace it where it is: $dest" \
-          "  启动新版本，它应答后才删除旧版本 / start the new version; delete the old one only after the new one answered" \
-          "  打开它的窗口 / open its window"
-    else
-      [ -d "$install_dir" ] || tell "  创建目录 / create the directory: $install_dir"
-      tell "  安装到 / install to: $dest" \
-          "  启动并等它应答 / start it and wait for its answer" \
-          "  打开它的窗口 / open its window"
+    case "$old_kind" in
+      legacy) tell "  请旧版本关闭「登录时打开」并退出（quit --handover）/ ask the old version to switch its login item off and to quit (quit --handover): $old_app" ;;
+      current) tell "  从 launchd 取下 ZoneCloak 的代理 / take ZoneCloak's agent out of launchd: gui/$user_id/$agent_label" ;;
+    esac
+    tell "  经 sudo（询问一次密码）/ through sudo (asks for your password once):" \
+        "    在只有 root 能写的目录里再核对一遍：SHA-256、签名、加固运行时、没有例外授权 / check again in a directory only root can write: SHA-256, signature, hardened runtime, no exception entitlements" \
+        "    安装系统助手 / install the system helper: $helper_bin, $daemon_plist" \
+        "    登记授权规则 / write the authorization right: dev.lumen.helper.manage" \
+        "    把 App 放进 /Applications，归 root 所有 / put the app into /Applications, owned by root: $dest" \
+        "    启动系统助手，等它应答 / start the system helper and wait for its answer" \
+        "  写入并启动代理 / write and start the agent: $agent_plist" \
+        "  打开它的窗口 / open its window"
+    if [ "$old_kind" = legacy ]; then
+      tell "  把 0.2 规则里的 App 交给系统助手保护（经 sudo）/ hand the apps of the 0.2 rules to the system helper (through sudo)"
     fi
     exit 0
   fi
@@ -515,7 +1030,7 @@ main() {
          "There is a second copy that this run leaves alone; drag it to the Trash if you do not need it: $other_copy"
   fi
 
-  # --- download and check ----------------------------------------------------------------------------
+  # --- download and check, as this person: nothing is touched before this passes ---------------
   tmp_base="${TMPDIR:-/tmp}"
   tmp_base="${tmp_base%/}"
   case "$tmp_base" in
@@ -558,156 +1073,252 @@ main() {
   fi
   sign_error="$(codesign --verify --deep --strict "$new_app" 2>&1 </dev/null)" \
     || fail "签名校验没有通过，没有安装任何东西" "The code signature did not verify; nothing was installed" "$sign_error"
-  new_id="$("$plistbuddy" -c 'Print :CFBundleIdentifier' "$new_app/Contents/Info.plist" 2>/dev/null </dev/null)" || new_id=''
+  new_id="$(identifier_of "$new_app")"
   if [ "$new_id" != "$bundle_id" ]; then
     fail "包标识不符（${new_id:-?}，应为 ${bundle_id}），没有安装任何东西" \
          "Unexpected bundle identifier (${new_id:-?}, expected $bundle_id); nothing was installed"
   fi
-  # Better to learn now than after the old version has quit that the new one cannot start here.
+  # Better to learn now than after the old version has stopped that the new one cannot start here.
   run_error="$("$new_app/Contents/MacOS/zonecloak" version 2>&1 </dev/null)" \
     || fail "下载的程序在这台 Mac 上运行不了，没有安装任何东西" "The downloaded app does not run on this Mac; nothing was installed" "$run_error"
 
-  # --- stage next to the destination ------------------------------------------------------------------
-  # On the same volume as the destination, so that the swap below is two renames. Done before the
-  # running version is asked to quit: what can go wrong while writing there goes wrong first.
-  if [ "$mode" = update ]; then
-    step "原位更新 / Updating in place: $dest"
-  else
-    step "安装到 / Installing to $dest"
-  fi
-  if [ ! -d "$install_dir" ]; then
-    mkdir -p "$install_dir" || fail "无法创建目录：$install_dir" "Could not create the directory: $install_dir"
-  fi
-  suffix="$$"
-  while exists "$dest.new-$suffix" || exists "$dest.old-$suffix"; do suffix="$suffix-"; done   # left by an earlier run with this pid
-  staged="$dest.new-$suffix"
-  parked="$dest.old-$suffix"
-  if ! move "$new_app" "$staged"; then
-    if [ "$mode" = update ]; then
-      advise_trash
-      fail "无法写入 ${install_dir}；已安装的版本没有被改动" \
-           "Cannot write to $install_dir; the installed version was not changed" "$move_error"
-    fi
-    fail "无法写入 $install_dir" "Cannot write to $install_dir" "$move_error"
-  fi
-  # The move may have been a copy across volumes: what is swapped in has to be what was checked.
-  sign_error="$(codesign --verify --deep --strict "$staged" 2>&1 </dev/null)" \
-    || fail "复制后签名校验没有通过，没有安装任何东西" "The copy next to the destination did not verify; nothing was installed" "$sign_error"
-
-  if [ "$mode" = update ]; then
-    bundle_running "$dest"
-    case $? in
-      0) old_was_running=1 ;;
-      1) old_was_running=0 ;;
-      *) fail "无法判断 ZoneCloak 是否在运行，什么都没有改动" "Cannot tell whether ZoneCloak is running; nothing was changed" ;;
-    esac
-    # Nothing is run from a copy that does not say what it is (its Info.plist is missing or
-    # unreadable): it is replaced like a damaged installation, but only if nothing runs from it.
-    if [ "$installed_id" != "$bundle_id" ]; then
-      if [ "$old_was_running" -eq 1 ]; then
-        fail "$dest 说不出自己是什么（Info.plist 缺失或读不出），又有进程从它运行，没法请它退出；什么都没有改动。请在「活动监视器」里结束 zonecloak，然后重新运行本命令" \
-             "$dest does not say what it is (its Info.plist is missing or unreadable) and something runs from it, so it cannot be asked to quit; nothing was changed. End \"zonecloak\" in Activity Monitor, then run this command again"
+  # --- stop the version that runs ------------------------------------------------------------------
+  case "$old_kind" in
+    legacy)
+      bundle_running "$old_app"
+      case $? in
+        0) old_was_running=1 ;;
+        1) old_was_running=0 ;;
+        *) fail "无法判断 ZoneCloak 是否在运行，什么都没有改动" "Cannot tell whether ZoneCloak is running; nothing was changed" ;;
+      esac
+      # Nothing is run from a copy that does not say what it is: it is replaced like a damaged
+      # installation, but only if nothing runs from it.
+      if [ "$installed_id" != "$bundle_id" ] && [ "$old_was_running" -eq 1 ]; then
+        fail "$old_app 说不出自己是什么（Info.plist 缺失或读不出），又有进程从它运行，没法请它退出；什么都没有改动。请在「活动监视器」里结束 zonecloak，然后重新运行本命令" \
+             "$old_app does not say what it is (its Info.plist is missing or unreadable) and something runs from it, so it cannot be asked to quit; nothing was changed. End \"zonecloak\" in Activity Monitor, then run this command again"
       fi
-      warn "$dest 说不出自己是什么（Info.plist 缺失或读不出）：不运行其中任何东西，直接替换。" \
-           "$dest does not say what it is (its Info.plist is missing or unreadable): nothing in it is run, and it is replaced."
-    fi
-    # Handover: the old version keeps what it changed, for the new one to take over. Both its
-    # exit status and the process list have to say that it is gone. From here on the version
-    # the person was using may be gone although nothing was replaced: the exit handler knows.
-    step "请已安装的版本退出 / Asking the installed version to quit"
-    phase=quit
-    if [ "$installed_id" = "$bundle_id" ] && [ -x "$dest/Contents/MacOS/zonecloak" ]; then
-      quit_output="$("$dest/Contents/MacOS/zonecloak" quit --handover 2>&1 </dev/null)"
-      quit_code=$?
-      if [ "$quit_code" -ge 126 ] && [ "$old_was_running" -eq 0 ]; then
-        # Not an answer of the app: its program could not be run at all (126, 127) or was ended
-        # by the system (128 and up). Nothing runs from this copy, so nothing has to quit.
-        warn "$dest 里的程序运行不了（退出码 ${quit_code}），也没有进程从它运行：直接替换。" \
-             "The program in $dest cannot be run (exit status $quit_code) and nothing runs from it: it is replaced."
-      elif [ "$quit_code" -ne 0 ]; then
-        advise_quit
-        fail "旧版本没有退出（退出码 ${quit_code}），什么都没有改动" \
-             "The installed version did not quit (exit status $quit_code); nothing was changed" "$quit_output"
+      step "请旧版本退出 / Asking the old version to quit"
+      phase=stopped
+      if [ "$installed_id" = "$bundle_id" ] && [ -x "$old_app/Contents/MacOS/zonecloak" ]; then
+        old_cli="$old_app/Contents/MacOS/zonecloak"
+        # 0.2 opened at login through a login item of its own bundle, which the new bundle
+        # does not take over: the old version takes it back while it still can.
+        if recorded_true "$state_dir/config.json" startAtLogin; then
+          autostart_output="$("$old_cli" autostart off 2>&1 </dev/null)" \
+            || fail "旧版本没能关闭「登录时打开」，什么都没有改动" "The old version could not switch its login item off; nothing was changed" "$autostart_output"
+          login_item_off=1
+        fi
+        # Handover: the old version keeps what it changed, for the new one to take over.
+        quit_output="$("$old_cli" quit --handover 2>&1 </dev/null)"
+        quit_code=$?
+        if [ "$quit_code" -ge 126 ] && [ "$old_was_running" -eq 0 ]; then
+          # Not an answer of the app: its program could not be run at all (126, 127) or was ended
+          # by the system (128 and up). Nothing runs from this copy, so nothing has to quit.
+          warn "$old_app 里的程序运行不了（退出码 ${quit_code}），也没有进程从它运行：直接替换。" \
+               "The program in $old_app cannot be run (exit status $quit_code) and nothing runs from it: it is replaced."
+        elif [ "$quit_code" -ne 0 ]; then
+          advice_zh="请从菜单栏图标退出 ZoneCloak，然后重新运行本命令。"
+          advice_en="Quit ZoneCloak from its menu-bar icon, then run this command again."
+          fail "旧版本没有退出（退出码 ${quit_code}），什么都没有改动" \
+               "The installed version did not quit (exit status $quit_code); nothing was changed" "$quit_output"
+        fi
+      else
+        warn "$old_app 说不出自己是什么（Info.plist 缺失或读不出）：不运行其中任何东西，直接替换。" \
+             "$old_app does not say what it is (its Info.plist is missing or unreadable): nothing in it is run, and it is replaced."
       fi
-    fi
-    wait_gone "$dest"
-    gone=$?
-    if [ "$gone" -eq 2 ]; then
-      fail "无法判断旧版本是否已经退出，什么都没有改动" "Cannot tell whether the installed version has quit; nothing was changed"
-    elif [ "$gone" -ne 0 ]; then
-      advise_quit
-      fail "旧版本 30 秒内没有退出，什么都没有改动" "The installed version was still running after 30 seconds; nothing was changed"
-    fi
+      wait_gone "$old_app"
+      case $? in
+        0) ;;
+        1)
+          advice_zh="请从菜单栏图标退出 ZoneCloak，然后重新运行本命令。"
+          advice_en="Quit ZoneCloak from its menu-bar icon, then run this command again."
+          fail "旧版本 30 秒内没有退出，什么都没有改动" "The installed version was still running after 30 seconds; nothing was changed" ;;
+        *) fail "无法判断旧版本是否已经退出，什么都没有改动" "Cannot tell whether the installed version has quit; nothing was changed" ;;
+      esac
+      # Its record of the zone it put into the login session, read now that it has quit and
+      # before the new version starts (see session_variable_recorded). Taken back at the end,
+      # once the new version is in place.
+      for name in TZ __XPC_TZ; do
+        value="$(launchctl getenv "$name" 2>/dev/null </dev/null)" || value=''
+        if [ -n "$value" ] && session_variable_recorded "$name" "$value"; then
+          session_ours="$session_ours$name=$value$newline"
+        fi
+      done
+      ;;
+    current)
+      step "停下正在运行的 ZoneCloak / Stopping the ZoneCloak that runs"
+      phase=stopped
+      if agent_loaded; then
+        agent_was_loaded=1
+        launchctl bootout "gui/$user_id/$agent_label" >/dev/null 2>&1 </dev/null
+      fi
+      if [ -n "$old_app" ]; then
+        wait_gone "$old_app"
+        case $? in
+          0) ;;
+          1)
+            # Not launchd's: opened by hand. It is asked, as a person would ask it.
+            if [ "$installed_id" = "$bundle_id" ]; then "$old_app/Contents/MacOS/zonecloak" quit >/dev/null 2>&1 </dev/null; fi
+            if ! wait_gone "$old_app"; then
+              advice_zh="请从菜单栏图标退出 ZoneCloak，然后重新运行本命令。"
+              advice_en="Quit ZoneCloak from its menu-bar icon, then run this command again."
+              fail "ZoneCloak 30 秒内没有退出，什么都没有改动" "ZoneCloak was still running after 30 seconds; nothing was changed"
+            fi
+            ;;
+          *) fail "无法判断 ZoneCloak 是否已经退出，什么都没有改动" "Cannot tell whether ZoneCloak has quit; nothing was changed" ;;
+        esac
+      fi
+      ;;
+  esac
 
-    phase=swap
-    if ! move "$dest" "$parked"; then
-      advise_trash
-      fail "旧版本移不开" "The installed version could not be moved aside" "$move_error"
-    fi
-    if ! move "$staged" "$dest"; then
-      advise_trash
-      fail "新版本放不到位" "The new version could not be moved into place" "$move_error"
-    fi
-    # Asking for the status is what starts the new version. Opening the app here as well would
-    # start a second instance next to the one the command line starts, and the two would race
-    # for the state directory.
-    step "启动新版本，等它应答 / Starting the new version and waiting for its answer"
-    if ! wait_answer "$dest"; then
-      fail "新版本 30 秒内没有应答" "The new version did not answer within 30 seconds" "$status_output"
-    fi
-    phase=complete
-    answered_by_another_copy
+  # --- the part that needs an administrator ----------------------------------------------------
+  step "需要管理员权限的部分（sudo 会询问一次你的密码） / The part that needs an administrator: sudo asks for your password once"
+  tell "  在只有 root 能写的目录里再核对一遍：SHA-256、签名、加固运行时、没有例外授权" \
+      "  check again in a directory only root can write: SHA-256, signature, hardened runtime, no exception entitlements" \
+      "  安装系统助手 / install the system helper: $helper_bin" \
+      "  launchd 配置 / its launchd job: $daemon_plist" \
+      "  登记授权规则（每次修改受保护的 App 都要管理员密码）/ the authorization right dev.lumen.helper.manage (an administrator's password for every change of what is protected)" \
+      "  把 App 放进 /Applications，归 root 所有 / put the app into /Applications, owned by root: $dest" \
+      "  启动系统助手，等它应答 / start the system helper and wait for its answer"
+  phase=root
+  # declare -f hands the function's own text to root's shell: no file is read that a program of
+  # this person could change between this check and root reading it.
+  "$sudo_tool" "$root_shell" -c "$(declare -f root_part)"'; root_part "$@"' zonecloak-root \
+    "$zip" "$zip_sha256" "$version" "$user_id" "$sysroot" </dev/null
+  root_code=$?
+  case "$root_code" in
+    0) ;;
+    3) attention=1 ;;
+    *)
+      fail "需要管理员权限的部分没有完成（退出码 ${root_code}），改动已撤回" \
+           "The part that needs an administrator did not complete (exit status $root_code); what it changed was put back" ;;
+  esac
+  phase=installed
+
+  # --- the agent: this person's own, started by launchd at every login ---------------------------
+  step "启动 ZoneCloak 的代理 / Starting ZoneCloak's agent"
+  mkdir -p "$home_dir/Library/LaunchAgents" 2>/dev/null
+  agent_new="$home_dir/Library/LaunchAgents/.$agent_label.plist.new-$$"
+  home_entry=''
+  [ -z "$zc_home" ] || home_entry="		<key>ZC_HOME</key><string>$zc_home</string>"
+  if ! printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' \
+      '<plist version="1.0">' '<dict>' \
+      '	<key>Label</key>' "	<string>$agent_label</string>" \
+      '	<key>ProgramArguments</key>' '	<array>' "		<string>$dest/Contents/MacOS/zonecloak</string>" '	</array>' \
+      '	<key>EnvironmentVariables</key>' '	<dict>' '		<key>ZC_STARTED_BY</key><string>launchd</string>' \
+      ${home_entry:+"$home_entry"} '	</dict>' \
+      '	<key>RunAtLoad</key>' '	<true/>' '	<key>KeepAlive</key>' '	<true/>' \
+      '	<key>LimitLoadToSessionType</key>' '	<string>Aqua</string>' \
+      '	<key>ProcessType</key>' '	<string>Interactive</string>' \
+      '</dict>' '</plist>' >"$agent_new" \
+    || ! plutil -lint "$agent_new" >/dev/null 2>&1 </dev/null \
+    || ! mv -f "$agent_new" "$agent_plist"; then
+    rm -f "$agent_new" 2>/dev/null
+    attention=1
+    warn "没能写入代理的 launchd 配置；注销再登录也不会启动 ZoneCloak。请重新运行本命令" \
+         "Could not write the agent's launchd job, so ZoneCloak does not start at login either. Run this command again: $agent_plist"
+  elif agent_loaded; then
+    # Left by an earlier run that stopped half-way: it runs what is in place now.
+    launchctl kickstart -k "gui/$user_id/$agent_label" >/dev/null 2>&1 </dev/null
+  elif ! load_agent; then
+    attention=1
+    warn "launchd 没有接受 ZoneCloak 的代理；注销再登录一次即可" \
+         "launchd did not take ZoneCloak's agent; logging out and in again starts it."
+    indented "$load_output"
+  fi
+  answered=0
+  if ! wait_answer "$dest"; then
+    attention=1
+    warn "已安装，但 ZoneCloak 30 秒内没有应答。" "ZoneCloak was installed, but it did not answer within 30 seconds."
+    indented "$status_output"
+    warn "如果 macOS 正在询问什么，请先回答；否则注销再登录一次。" \
+         "If macOS is asking you something, answer it; otherwise log out and in again."
+  elif bundle_running "$dest"; then
+    answered=1
   else
-    if ! move "$staged" "$dest"; then
-      fail "无法安装到 $dest" "Could not install to $dest" "$move_error"
-    fi
-    phase=placed
-    step "启动，等它应答 / Starting it and waiting for its answer"
-    if ! wait_answer "$dest"; then
-      # The copy is complete and verified, and whatever kept it from answering (a question macOS
-      # is still asking, a slow first start) is not cured by taking it away again.
-      warn "已安装到 ${dest}，但它 30 秒内没有应答。" \
-           "ZoneCloak was installed to $dest, but it did not answer within 30 seconds."
-      indented "$status_output"
-      warn "如果 macOS 正在询问什么，请先回答，然后重新运行本命令。" \
-           "If macOS is asking you something, answer it, then run this command again."
-      exit 3
-    fi
-    phase=complete
-    answered_by_another_copy
+    # The status request goes to whichever copy holds the state directory: one unpacked by hand
+    # somewhere and started from there answered, and the agent in place could not take over.
+    attention=1
+    warn "已安装到 ${dest}，但应答的是另一份正在运行的 ZoneCloak（不在这个位置）。" \
+         "ZoneCloak was installed to $dest, but another copy of ZoneCloak is running (from somewhere else), and that one answered." \
+         "请从菜单栏图标退出它；ZoneCloak 随后会自己启动。那一份用不到的话，把它拖进废纸篓。" \
+         "Quit it from its menu-bar icon; ZoneCloak then starts by itself. Drag the other copy to the Trash if you do not need it."
   fi
 
-  # --- the new version answers: the old one, and anything an interrupted run left, can go -------------
-  leftover=0
-  for copy in "$dest".old-* "$dest".new-*; do
-    exists "$copy" || continue    # a pattern that matched nothing
-    # Only what this script names: a process number, and dashes after it. A copy somebody
-    # keeps under a name of their own choosing is theirs.
-    suffix="${copy#"$dest".???-}"
-    case "$suffix" in
-      ''|*[!0-9-]*|-*) continue ;;
-    esac
-    if ! remove_copy "$copy"; then
-      leftover=1
-      warn "没能删除旧的副本，请把它拖进废纸篓：$copy" \
-           "An old copy could not be deleted; drag it to the Trash: $copy"
+  # --- what 0.2 protected, handed to the helper ------------------------------------------------------
+  # The new agent turns a 0.2 configuration into a list of apps to protect at its first start.
+  # Changing that list takes an administrator, and sudo is one: the list goes to the helper
+  # here, and the file goes once the helper has it, so that no later run hands it over again.
+  if [ "$old_kind" = legacy ] && [ -f "$migration_file" ] && [ ! -L "$migration_file" ]; then
+    set --
+    index=0
+    while [ "$index" -lt 32 ]; do
+      path="$(plutil -extract "protectedApps.$index.bundlePath" raw -o - "$migration_file" 2>/dev/null </dev/null)" || break
+      # A plain path into an Applications folder, as the helper takes it (it checks again): also
+      # Apple's own app folders, among them the cryptex Safari runs from (FreezeScope.appleAppDirectories).
+      case "$path" in
+        *//*|*/./*|*/../*|*[[:cntrl:]]*) warn "跳过不在「应用程序」文件夹里的 App / skipped an app outside the Applications folders: $path" ;;
+        /Applications/?*.app|"$home_dir"/Applications/?*.app|/System/Applications/?*.app) set -- "$@" "$path" ;;
+        /System/Volumes/Preboot/Cryptexes/App/System/Applications/?*.app) set -- "$@" "$path" ;;
+        *) warn "跳过不在「应用程序」文件夹里的 App / skipped an app outside the Applications folders: $path" ;;
+      esac
+      index=$((index + 1))
+    done
+    if [ "$#" -gt 0 ]; then
+      step "把 0.2 规则里的 App 交给系统助手保护 / Handing the apps of the 0.2 rules to the system helper"
+      for path in "$@"; do tell "  $path"; done
+      if "$sudo_tool" "$helper_bin" admin set-protected "$@" </dev/null; then
+        rm -f "$migration_file" 2>/dev/null
+      else
+        attention=1
+        warn "系统助手没有接受这些 App；请在 ZoneCloak 窗口的「App」页加上它们" \
+             "The system helper did not take these apps; add them on the Apps page of ZoneCloak's window."
+      fi
     fi
-  done
+  fi
 
-  # Installed: said before the window is asked for. Asking can take a while (the app answers
-  # within seconds or the command gives up after half a minute), and whoever interrupts it
-  # there has been told where things stand.
+  # --- what the old version left -------------------------------------------------------------------
+  if [ "$old_kind" = legacy ]; then
+    # 0.2 could put a zone into the login session; every app started afterwards would keep that
+    # zone, whatever the system's is. Taken back when 0.2's own record said, when it had quit,
+    # that it put this very value there.
+    for name in TZ __XPC_TZ; do
+      value="$(launchctl getenv "$name" 2>/dev/null </dev/null)" || value=''
+      [ -n "$value" ] || continue
+      recorded=0
+      case "$newline$session_ours" in
+        *"$newline$name=$value$newline"*) recorded=1 ;;
+      esac
+      if [ "$recorded" -eq 1 ] && launchctl unsetenv "$name" >/dev/null 2>&1 </dev/null; then
+        tell "  已移除旧版本放进登录会话的时区变量 / removed the old version's time zone variable from the login session: $name"
+      else
+        attention=1
+        warn "登录会话里设着 ${name}：之后打开的 App 都会用它，而不是系统时区。不是你自己设的话，执行：launchctl unsetenv $name" \
+             "The login session has $name set: apps opened from now on take it instead of the system time zone. If it was not you, run: launchctl unsetenv $name"
+      fi
+    done
+    # The old copy in the home folder is the one that was replaced: the new one is in /Applications.
+    if [ "$old_app" != "$dest" ] && [ -n "$old_app" ] && exists "$old_app"; then
+      if remove_tree "$old_app"; then
+        tell "  已删除旧版本 / removed the old version: $old_app"
+      else
+        attention=1
+        warn "没能删除旧版本，请把它拖进废纸篓：$old_app" "The old version could not be deleted; drag it to the Trash: $old_app"
+      fi
+    fi
+  fi
+
+  phase=complete
   cli="$(printf '%q' "$dest/Contents/MacOS/zonecloak")"
   tell "" \
       "已安装 ZoneCloak ${version}：$dest" \
       "Installed ZoneCloak $version: $dest"
 
   # The app is used through its window from here on, so the window is what the installation
-  # ends with. It is asked for through the app's own command, which reaches the instance that
-  # has just answered; opening the app from here could start a second one. A window that does
-  # not come up takes nothing away from an installation that is complete.
+  # ends with. It is asked for through the app's own command, which reaches the agent that has
+  # just answered; opening the app from here could start a second instance.
   step "打开它的窗口 / Opening its window"
-  if "$dest/Contents/MacOS/zonecloak" show >/dev/null 2>&1 </dev/null; then
+  if [ "$answered" -eq 1 ] && "$dest/Contents/MacOS/zonecloak" show >/dev/null 2>&1 </dev/null; then
     next_zh="ZoneCloak 的窗口已经打开。以后从应用程序文件夹打开它（或用聚焦搜索 ZoneCloak），或点菜单栏里的图标。"
     next_en="The ZoneCloak window is open. Later, open it from the Applications folder (or find it with Spotlight), or click its icon in the menu bar."
   else
@@ -718,7 +1329,7 @@ main() {
       "$next_en" \
       "命令行工具（可选，没有改动 PATH）/ Command-line tool (optional; PATH was not changed):" \
       "  $cli"
-  [ "$leftover" -eq 0 ] || exit 3
+  [ "$attention" -eq 0 ] || exit 3
 }
 
 main "$@"

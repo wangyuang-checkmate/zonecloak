@@ -1,4 +1,5 @@
 import AppKit
+import ServiceManagement
 import UniformTypeIdentifiers
 import ZCCore
 import ZCMac
@@ -7,31 +8,41 @@ import ZCMac
 ///
 /// All deciding is done in ZCCore: `WindowModel.build` says what a page shows, `WindowModel.reduce`
 /// what a click does. This class holds what the user is doing in the window (page, search text,
-/// an open question), asks the service for the state of the tool whenever that may have changed,
-/// and does the few things a click can ask for outside the service: copy, open a link, open
-/// System Settings, let the user pick an app.
+/// an open question, a request that waits for an administrator), asks the app for the agent's
+/// state whenever that may have changed, does the few things a click can ask for outside the agent
+/// (copy, open a link, a pane of System Settings or the VPN client, let the user pick an app), and
+/// hands everything else to the agent.
+///
+/// What the app gives it: `state`, the agent's state as `WindowInput03` (the window adds the apps
+/// it found on this Mac and where the build came from when the app leaves them out), and
+/// `perform`, which carries out an effect that is the agent's (`.adminRequest`, `.runSelfTest`,
+/// `.checkExit`, `.relaunch`, `.dismissMigrationNotes`, `.service`) and answers it exactly once.
 @MainActor
 final class WindowDriver {
+    /// The agent's state, as the window shows it.
+    typealias State = @MainActor () -> WindowInput03
+    /// Carries out what a click asks of the agent and answers once, on the main thread.
+    typealias Perform = @MainActor (WindowEffect, @escaping @MainActor (WindowAnswer) -> Void) -> Void
+
     let model: WindowViewModel
-    private let service: Service
-    private let zones: ZoneCatalog
+    private let state: State
+    private let perform: Perform
     private var ui = WindowUIState()
     private var candidates: [AppCandidate] = []
     private var scannedAt: Date?
     private var scanning = false
     /// A made-up state shown in place of the real one (for pictures of the window); nothing
-    /// clicked in it reaches the service.
+    /// clicked in it reaches the agent.
     private var sample: WindowSamples.Sample?
     private var sampleName = ""
-    /// The language shown; the tests may ask for the other one.
-    private var language: Language
+    /// The language a test asked for; `nil` for the agent's own.
+    private var language: Language?
     /// The window, for the panel that picks an app.
     var window: () -> NSWindow? = { nil }
 
-    init(service: Service, zones: ZoneCatalog) {
-        self.service = service
-        self.zones = zones
-        language = service.language
+    init(state: @escaping State, perform: @escaping Perform) {
+        self.state = state
+        self.perform = perform
         model = WindowViewModel(content: WindowDriver.empty)
         model.onAction = { [weak self] action in self?.clicked(action) }
         refresh()
@@ -39,29 +50,27 @@ final class WindowDriver {
 
     private static let empty = WindowContent(page: .overview, navigation: [], heading: "", sections: [])
 
-    private static var installedInApplications: Bool {
-        let path = Bundle.main.bundlePath
-        return path.hasPrefix("/Applications/") || path.hasPrefix(NSHomeDirectory() + "/Applications/")
+    /// Where the build came from ("owner/name"): for the releases page and the uninstall command.
+    private static var repository: String? {
+        Bundle.main.object(forInfoDictionaryKey: "ZCRepository") as? String
     }
 
-    /// Where new versions are published: the build says which repository it came from.
-    private static var releasesURL: String? {
-        WindowModel.releasesAddress(repository: Bundle.main.object(forInfoDictionaryKey: "ZCRepository") as? String)
-    }
-
-    private var input: WindowInput {
-        if let sample = sample { return sample.input }
-        return service.windowInput(installedInApplications: WindowDriver.installedInApplications, releasesURL: WindowDriver.releasesURL)
+    private var input: WindowInput03 {
+        var made = sample?.input ?? state()
+        if sample == nil {
+            // What only the window knows, where the app left it out.
+            if made.installed.isEmpty { made.installed = candidates }
+            if made.repository == nil { made.repository = WindowDriver.repository }
+        }
+        if let language = language { made.language = language }
+        return made
     }
 
     private func build() -> WindowContent {
-        if let sample = sample {
-            var made = WindowModel.build(sample.input, candidates: sample.candidates, zones: WindowSamples.zones, ui: ui, language: language)
-            // Said in the title bar: nobody who sees this window takes it for the state of the tool.
-            made.windowTitle = WindowSamples.title(sampleName)
-            return made
-        }
-        return WindowModel.build(input, candidates: candidates, zones: zones, ui: ui, language: language)
+        var made = WindowModel.build(input, ui: ui)
+        // Said in the title bar: nobody who sees a made-up state takes it for the agent's.
+        if sample != nil { made.windowTitle = WindowSamples.title(sampleName) }
+        return made
     }
 
     /// Shows what is true now. Cheap when nothing changed: the views are only told of a difference.
@@ -73,24 +82,21 @@ final class WindowDriver {
 
     /// The window is about to be looked at: what it shows may be stale.
     func prepareToShow() {
-        if sample == nil {
-            service.driver.refresh()
-            // The list of installed apps changes rarely, and reading it means reading every
-            // bundle: not on the thread the window is drawn on.
-            if !scanning, scannedAt.map({ Date().timeIntervalSince($0) > 20 }) ?? true {
-                scanning = true
-                let running = InstalledApps.running()
-                let finish: @MainActor @Sendable ([AppCandidate]) -> Void = { [weak self] found in
-                    guard let self = self else { return }
-                    self.candidates = found
-                    self.scannedAt = Date()
-                    self.scanning = false
-                    self.refresh()
-                }
-                DispatchQueue.global(qos: .userInitiated).async {
-                    let found = InstalledApps.scan(running: running)
-                    DispatchQueue.main.async { MainActor.assumeIsolated { finish(found) } }
-                }
+        // The list of installed apps changes rarely, and reading it means reading every bundle:
+        // not on the thread the window is drawn on.
+        if sample == nil, !scanning, scannedAt.map({ Date().timeIntervalSince($0) > 20 }) ?? true {
+            scanning = true
+            let running = InstalledApps.running()
+            let finish: @MainActor @Sendable ([AppCandidate]) -> Void = { [weak self] found in
+                guard let self = self else { return }
+                self.candidates = found
+                self.scannedAt = Date()
+                self.scanning = false
+                self.refresh()
+            }
+            DispatchQueue.global(qos: .userInitiated).async {
+                let found = InstalledApps.scan(running: running)
+                DispatchQueue.main.async { MainActor.assumeIsolated { finish(found) } }
             }
         }
         refresh()
@@ -109,18 +115,15 @@ final class WindowDriver {
                 sampleName = made == nil ? "" : (request.sample ?? "")
                 ui = made?.ui ?? WindowUIState()
             }
-            language = request.language ?? service.language
-        } else if sample != nil {
-            // Asked for by a person: the real state, whatever a test showed before.
+            language = request.language
+        } else if sample != nil || language != nil {
+            // Asked for by a person: the real state, in the agent's language.
             sample = nil
             sampleName = ""
             ui = WindowUIState()
-            language = service.language
+            language = nil
         }
-        if let page = request.page {
-            ui.page = page
-            if page != .zone { ui.fixedZoneFor = nil }
-        }
+        if let page = request.page { ui.page = page }
         prepareToShow()
     }
 
@@ -142,6 +145,11 @@ final class WindowDriver {
     func press(_ id: String) -> String? {
         guard let control = model.content.control(id) else { return "no control '\(id)' in the window" }
         guard control.enabled else { return "control '\(id)' is disabled" }
+        // Any program of the user can send `debug press`: what needs an administrator is started
+        // by a real click only, so that nothing but the user brings up the administrator's dialog.
+        guard !WindowModel.needsAdministrator(control.action, pending: ui.pending) else {
+            return "control '\(id)' needs an administrator: only a click in the window can use it"
+        }
         clicked(control.action)
         return nil
     }
@@ -153,15 +161,14 @@ final class WindowDriver {
         clicked(.quit)
     }
 
-    /// The window has gone from the screen: a question nobody answered, the choice of a zone
-    /// for one app and an old answer are not kept for the next time it is opened, and neither
-    /// is a made-up state.
+    /// The window has gone from the screen: a question nobody answered and an old answer are not
+    /// kept for the next time it is opened, and neither is a made-up state.
     func windowClosed() {
-        if sample != nil {
+        if sample != nil || language != nil {
             sample = nil
             sampleName = ""
             ui = WindowUIState()
-            language = service.language
+            language = nil
         } else {
             WindowModel.closed(&ui)
         }
@@ -171,41 +178,60 @@ final class WindowDriver {
     // MARK: Clicks
 
     private func clicked(_ action: WindowAction) {
-        let effects = WindowModel.reduce(&ui, action, input: input, language: language)
+        let effects = WindowModel.reduce(&ui, action, input: input)
         refresh()
         for effect in effects { carryOut(effect) }
     }
 
     private func carryOut(_ effect: WindowEffect) {
         switch effect {
-        case .service(let command):
-            guard sample == nil else {
-                // A made-up state has no tool behind it.
-                ui.message = WindowUIState.Message(text: "sample: \(command)", tone: .neutral)
-                refresh()
-                return
-            }
-            service.perform(command) { [weak self] code, output in
-                MainActor.assumeIsolated {
-                    guard let self = self else { return }
-                    WindowModel.received(&self.ui, exitCode: code, output: output, for: command)
-                    self.refresh()
-                }
-            }
-            refresh()
         case .copy(let text):
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(text, forType: .string)
         case .copyTransient(let text):
             Clipboard.putForAMoment(text)
-        case .openLoginItemsSettings:
-            LoginItem.openSettings()
         case .openURL(let address):
             // Only what the build itself names is ever opened, and only as a web address.
             guard let url = URL(string: address), url.scheme == "https" else { return }
             NSWorkspace.shared.open(url)
+        case .openSettings(let pane):
+            open(pane)
+        case .openApp(let path):
+            // An app the window found on this Mac (the VPN client): a bundle that is there.
+            var directory: ObjCBool = false
+            guard path.hasSuffix(".app"), FileManager.default.fileExists(atPath: path, isDirectory: &directory), directory.boolValue else {
+                return
+            }
+            NSWorkspace.shared.open(URL(fileURLWithPath: path, isDirectory: true))
         case .pickApp:
             pickApp()
+        case .adminRequest, .runSelfTest, .checkExit, .relaunch, .dismissMigrationNotes, .service:
+            guard sample == nil else {
+                // A made-up state has no agent behind it.
+                ui.awaitingAdministrator = false
+                ui.message = WindowUIState.Message(text: "sample: \(effect)", tone: .neutral)
+                refresh()
+                return
+            }
+            let shownIn = input.language
+            perform(effect) { [weak self] answer in
+                guard let self = self else { return }
+                WindowModel.received(&self.ui, answer, for: effect, language: shownIn)
+                self.refresh()
+            }
+            refresh()
+        }
+    }
+
+    /// The one-click ways into System Settings. Login Items through the system's own call; Location
+    /// Services, which has none, by its address.
+    private func open(_ pane: SettingsPane) {
+        switch pane {
+        case .loginItems:
+            SMAppService.openSystemSettingsLoginItems()
+        case .locationServices:
+            guard let address = pane.address, let url = URL(string: address) else { return }
+            NSWorkspace.shared.open(url)
         }
     }
 
@@ -220,14 +246,16 @@ final class WindowDriver {
         panel.beginSheetModal(for: window) { [weak self] response in
             MainActor.assumeIsolated {
                 guard let self = self, response == .OK, let path = panel.url?.path else { return }
-                guard let app = InstalledApps.candidate(at: path), let bundleID = app.bundleID, AppCatalog.manageable(app) else {
-                    // The system's own apps, ZoneCloak itself and what has no usable identifier.
-                    self.ui.message = WindowUIState.Message(text: Strings.text(.wCannotHaveRule, self.language, ["app": panel.url?.lastPathComponent ?? path]),
+                guard let app = InstalledApps.candidate(at: path), let bundleID = app.bundleID else {
+                    // What has no usable identifier cannot be protected.
+                    let name = panel.url?.deletingPathExtension().lastPathComponent ?? path
+                    self.ui.message = WindowUIState.Message(text: Strings.text(.appsCannotProtect, self.input.language, ["app": name]),
                                                             tone: .problem)
                     self.refresh()
                     return
                 }
-                self.clicked(.addApp(bundleID))
+                // Whether the helper would take it is the model's question, as for a listed app.
+                self.clicked(.protect(bundleID, path: path))
             }
         }
     }

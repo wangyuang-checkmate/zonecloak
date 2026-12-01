@@ -1,0 +1,764 @@
+#!/usr/bin/env bash
+# shellcheck disable=SC2024  # every redirect after a sudo here is meant to be written by the job's own user, into its results
+# Experiment Z3: ZoneCloak 0.3 end to end on a hosted Mac (spec-v2 section 6), with the release's own
+# installer and uninstaller run for real, and a real VPN made of two root mihomo cores:
+#
+#   node    mixed port on 127.0.0.1, everything DIRECT, bound to the physical interface (so that its
+#           own connections do not loop back into the tunnel), its own DNS to a real resolver
+#   client  TUN on (auto-route, DNS hijacked), fake-IP DNS, global mode through a proxy entry that
+#           points at the node, and its control socket where ClashX Meta keeps one
+#           (/tmp/clashx_meta_*.sock), so that the agent finds it the way it finds a real client
+#
+# so that the agent's check of the exit goes through the client's chain and shows a node, not
+# DIRECT. The protected apps are the test fixture (ci/fixturelib.sh) and Safari.
+#
+#   install      the installer, piped as the README says (sudo needs no password on a runner); with
+#                "update_from" in ci/plan.json, as an update of that released 0.2 version, which first
+#                gets rules for Safari and the fixture and its login item (they must reach the helper
+#                as the protected list, and the old login item must be off)
+#   parts        every file, owner, mode, pin, the right, both launchd jobs
+#   agent        H2-gui: one instance, under launchd; back after kill -9 and after "quit"; a second
+#                start (open) leaves one instance and shows the window
+#   follow       the agent confirms the exit through the client, the helper accepts it and moves the
+#                zone (the link, and the fixture sees it)
+#   freeze       the client's core stops: the fixture, Safari and Safari's WebKit processes are in
+#                state T within ZC_Z3_FREEZE_LIMIT seconds (default 1)
+#   reopen       the stopped fixture is killed and started again while the lock holds: the watcher
+#                stops it (how long it ran is recorded)
+#   thaw         the core comes back: everything runs again once the exit is confirmed
+#   node         the client switches its node: frozen, then running again once confirmed
+#   session      the agent says the session is ending: the apps run; then resumed: frozen again
+#   auth         H1-auth: the right as installed, measured with ci/z3auth.c for a throw-away admin
+#                (denied without approval, granted with the password in the environment, not kept)
+#   admin        the agent's own admin path with the helper's ci-auth file
+#   uninstall    the uninstaller, piped: the original zone link is back, nothing of ZoneCloak is left
+#                (no file, right, job, process or launchd override)
+#
+# Every check is a step with its data in data/z3-*.json or data/z3-facts.jsonl; a check that cannot
+# run is a failed step that says why, never a silent pass. Whatever this script changed is taken
+# away again on every exit (the cores stopped, the zone link put back, the helper and the throw-away
+# user removed).
+#
+# Needs ZC_APP (the ZoneCloak.app under test; the fixture is made from its probe) and ZC_DIST (the
+# directory holding the zip, install.sh and uninstall.sh of the same build). ZC_BUILD_ID names the
+# outputs. ZC_Z3_BUDGET (seconds, default 1500) bounds the whole run: a step that does not fit is
+# recorded as not run.
+
+# shellcheck source=ci/lib.sh
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
+cd "$ZC_ROOT" || exit 1
+only_on_a_throwaway_machine
+
+app="${ZC_APP:?ZC_APP is not set}"
+dist="${ZC_DIST:?ZC_DIST is not set}"
+id="${ZC_BUILD_ID:-local}"
+data="$ZC_RESULTS/data"
+work="${RUNNER_TEMP:-/tmp}/zc-z3-$id"
+installed=/Applications/ZoneCloak.app
+zc="$installed/Contents/MacOS/zonecloak"
+label=dev.lumen.helper
+agent=dev.lumen.agent
+right=dev.lumen.helper.manage
+helper="/Library/PrivilegedHelperTools/$label"
+daemon_plist="/Library/LaunchDaemons/$label.plist"
+helper_data="/Library/Application Support/$label"
+helper_pub="/Library/Application Support/$label.pub"
+agent_plist="$HOME/Library/LaunchAgents/$agent.plist"
+state="${ZC_HOME:-$HOME/Library/Application Support/ZoneCloak}"
+uid="$(id -u)"
+shell=/bin/bash
+zip=""
+for candidate in "$dist"/ZoneCloak-*.zip; do
+  [ -f "$candidate" ] && zip="$candidate"
+done
+# mihomo as K1 fetches it: this version, this file (ci/spike/k1.sh).
+mihomo_version="v1.19.34"
+mihomo_asset="mihomo-darwin-arm64-${mihomo_version}.gz"
+mihomo_sha256="1a7a20eca63fbbaec90137717465bfde488d0db2a3a79b8fadebf9b2545b6e4c"
+node_port=17891
+client_sock="/tmp/clashx_meta_z3$((RANDOM % 90000 + 10000)).sock"
+admin_user=zcz3admin
+freeze_limit="${ZC_Z3_FREEZE_LIMIT:-1}"
+budget="${ZC_Z3_BUDGET:-1500}"
+started_at=$(date +%s)
+pristine_link="$(readlink /etc/localtime)"
+failed=0
+# What the cleanup has to take away; set as things are made. The zone link and the helper are
+# looked at whatever the run got to: the helper may move the zone from the moment it is installed.
+cores_started=""
+user_made=""
+safari_started=""
+
+# The fixture (ci/fixturelib.sh): where the helper protects apps, under a name of its own.
+fixture="$HOME/Applications/ZCZ3Fixture.app"
+fixture_id="test.zcz3.Fixture"
+fixture_exe="zcz3fixture"
+fixture_name="ZCZ3Fixture"
+report="$work/fixture-report.json"
+# shellcheck source=ci/fixturelib.sh
+. "$ZC_ROOT/ci/fixturelib.sh"
+
+# --- small things ------------------------------------------------------------------------------------
+
+z3_fact() { json_line "$data/z3-facts.jsonl" "key=$1" "${@:2}"; }
+seconds_left() { echo $(( budget - ( $(date +%s) - started_at ) )); }
+
+# check NAME FUNCTION  One check, as a step of the job; one that does not fit into the budget is
+# recorded as not run, which fails it.
+check() {
+  local name="$1" function="$2"
+  if [ "$(seconds_left)" -lt 60 ]; then
+    step "z3: $name ($id)" not_run "out of time: $(seconds_left) s of the budget left"
+    failed=1
+    return 1
+  fi
+  step "z3: $name ($id)" "$function" && return 0
+  failed=1
+  return 1
+}
+
+# bounded SECONDS COMMAND...  COMMAND, given up on after SECONDS (exit 124).
+bounded() {
+  local limit="$1" pid waited=0
+  shift
+  "$@" &
+  pid=$!
+  while kill -0 "$pid" 2>/dev/null; do
+    if [ "$waited" -ge "$((limit * 5))" ]; then
+      kill "$pid" 2>/dev/null
+      return 124
+    fi
+    sleep 0.2
+    waited=$((waited + 1))
+  done
+  wait "$pid"
+}
+
+# helper_status FILE  What the helper says about itself (admin status --json, as root).
+helper_status() { sudo -n "$helper" admin status --json >"$1" 2>"$1.err"; }
+
+# status_says FILE EXPRESSION  Whether the helper's status in FILE satisfies EXPRESSION (Python,
+# with the status as s).
+status_says() {
+  python3 -c 'import json, sys
+try:
+    s = json.load(open(sys.argv[1]))
+except Exception:
+    sys.exit(1)
+sys.exit(0 if eval(sys.argv[2]) else 1)' "$1" "$2"
+}
+
+# wait_status EXPRESSION SECONDS NAME  Asks the helper once a second until its status satisfies
+# EXPRESSION; keeps the last answer as data/z3-status-NAME.json and the time it took in the facts.
+wait_status() {
+  local deadline=$((SECONDS + $2)) began=$SECONDS
+  while [ "$SECONDS" -lt "$deadline" ]; do
+    if helper_status "$data/z3-status-$3.json" && status_says "$data/z3-status-$3.json" "$1"; then
+      z3_fact status "name=$3" "seconds:=$((SECONDS - began))" "met:=true"
+      return 0
+    fi
+    sleep 1
+  done
+  z3_fact status "name=$3" "seconds:=$2" "met:=false"
+  echo "the helper's status did not come to say: $1 (within $2 s; last answer in data/z3-status-$3.json)"
+  return 1
+}
+
+link_zone() { python3 ci/z3lib.py zone "$(readlink /etc/localtime)"; }
+
+# same_zone A B  Two zone names stand for the same zone when their files hold the same rules.
+same_zone() {
+  [ -n "$1" ] && [ -n "$2" ] || return 1
+  [ "$1" = "$2" ] && return 0
+  cmp -s "/var/db/timezone/zoneinfo/$1" "/var/db/timezone/zoneinfo/$2"
+}
+
+# safari_pids  Safari's main process and every process in its resource coalition (its WebKit
+# processes), as root sees them through the app's own probe. Empty when Safari does not run.
+safari_pids() {
+  local main
+  main="$(pgrep -x -u "$uid" Safari | head -n 1)"
+  [ -n "$main" ] || return 0
+  sudo -n "$zc" probe-coalitions >"$work/coalitions.jsonl" 2>/dev/null || { echo "$main"; return 0; }
+  python3 - "$work/coalitions.jsonl" "$main" "$uid" <<'PY'
+import json, sys
+rows = []
+for line in open(sys.argv[1]):
+    try:
+        rows.append(json.loads(line))
+    except ValueError:
+        pass
+main, me = int(sys.argv[2]), int(sys.argv[3])
+coalition = next((row.get("resource") for row in rows if row.get("pid") == main), None)
+pids = {main}
+if coalition is not None:
+    # The helper stops only the owner's processes: a member of another user is not looked at.
+    pids |= {row["pid"] for row in rows if row.get("resource") == coalition and row.get("pid") and row.get("uid") == me}
+print(" ".join(str(pid) for pid in sorted(pids)))
+PY
+}
+
+protected_pids() { printf '%s %s\n' "$(fixture_pids)" "$(safari_pids)" | tr -s ' ' '\n' | grep -E '^[0-9]+$' | sort -u | tr '\n' ',' | sed 's/,$//'; }
+
+# wait_protected WANT SECONDS NAME  Times how long until every protected process is WANT (stopped
+# or running): data/z3-NAME.json.
+wait_protected() {
+  local pids
+  pids="$(protected_pids)"
+  [ -n "$pids" ] || { echo "no protected process runs to look at"; return 1; }
+  python3 ci/z3lib.py wait --want "$1" --pids "$pids" --timeout "$2" --label "$3" --out "$data/z3-$3.json"
+}
+
+# timed_stop NAME LIMIT COMMAND...  Starts timing every protected process, then runs COMMAND (what
+# should make the helper freeze them): the time counts from before COMMAND. Fails when they were not
+# all stopped within LIMIT seconds; data/z3-NAME.json says how long each took.
+timed_stop() {
+  local name="$1" limit="$2" pids sampler
+  shift 2
+  pids="$(protected_pids)"
+  [ -n "$pids" ] || { echo "no protected process runs to look at"; return 1; }
+  python3 ci/z3lib.py wait --want stopped --pids "$pids" --timeout 15 --label "$name" --out "$data/z3-$name.json" >/dev/null &
+  sampler=$!
+  sleep 0.2
+  "$@"
+  wait "$sampler"
+  python3 - "$data/z3-$name.json" "$limit" <<'PY'
+import json, sys
+outcome = json.load(open(sys.argv[1]))
+print(json.dumps(outcome, sort_keys=True))
+if outcome["all"] is None or outcome["all"] > float(sys.argv[2]) + 0.2:
+    print("not every protected process was stopped within %s s of the change (0.2 s of it before the change): %s"
+          % (sys.argv[2], outcome["seconds"]))
+    sys.exit(1)
+PY
+}
+
+# --- the VPN -----------------------------------------------------------------------------------------
+
+physical_interface() { route -n get default 2>/dev/null | awk '$1 == "interface:" { print $2; exit }'; }
+dns_server() {
+  local server
+  server="$(scutil --dns 2>/dev/null | awk '$1 == "nameserver[0]" { print $3; exit }')"
+  case "$server" in
+    "" | 127.* | ::1 | 198.18.*) echo 1.1.1.1 ;;
+    *) echo "$server" ;;
+  esac
+}
+
+core_api() { # core_api METHOD PATH [BODY]  The client core's control socket, as root; fails on an HTTP error.
+  local body=()
+  [ -z "${3:-}" ] || body=(-H 'Content-Type: application/json' -d "$3")
+  sudo -n curl -fsS --max-time 5 --unix-socket "$client_sock" -X "$1" ${body[@]+"${body[@]}"} "http://localhost$2"
+}
+
+select_node() { core_api PUT /proxies/GLOBAL "{\"name\":\"$1\"}" >/dev/null && z3_fact node "name=$1"; }
+
+# tunnel_interface  The interface a packet to the internet leaves by. mihomo's auto-route adds two
+# routes that cover everything (0/1 and 128/1) and leaves the default route as it was, so the
+# default route is not what to ask.
+tunnel_interface() { route -n get 1.1.1.1 2>/dev/null | awk '$1 == "interface:" { print $2; exit }'; }
+
+write_configs() {
+  local interface dns
+  interface="$(physical_interface)"
+  dns="$(dns_server)"
+  z3_fact network "physical=$interface" "dns=$dns"
+  mkdir -p "$work/node" "$work/client"
+  printf '%s\n' "mixed-port: $node_port" "bind-address: 127.0.0.1" "allow-lan: false" "mode: direct" "log-level: info" \
+    "ipv6: false" "interface-name: $interface" "find-process-mode: off" \
+    "dns:" "  enable: true" "  ipv6: false" "  enhanced-mode: redir-host" "  nameserver:" "    - $dns" \
+    "profile:" "  store-selected: false" "  store-fake-ip: false" >"$work/node/config.yaml"
+  printf '%s\n' "mode: global" "log-level: info" "ipv6: false" "allow-lan: false" "find-process-mode: off" \
+    "external-controller-unix: $client_sock" \
+    "dns:" "  enable: true" "  ipv6: false" "  enhanced-mode: fake-ip" "  fake-ip-range: 198.18.0.1/16" "  nameserver:" "    - $dns" \
+    "tun:" "  enable: true" "  stack: system" "  auto-route: true" "  auto-detect-interface: true" "  dns-hijack:" "    - any:53" \
+    "proxies:" "  - {name: \"Z3 Node A\", type: socks5, server: 127.0.0.1, port: $node_port}" \
+    "  - {name: \"Z3 Node B\", type: http, server: 127.0.0.1, port: $node_port}" \
+    "profile:" "  store-selected: false" "  store-fake-ip: false" >"$work/client/config.yaml"
+}
+
+start_node() {
+  sudo -n "$work/bin/mihomo" -d "$work/node" -f "$work/node/config.yaml" >>"$data/z3-node.log" 2>&1 &
+  cores_started=1
+  local tries=0
+  while ! nc -z 127.0.0.1 "$node_port" 2>/dev/null; do
+    [ "$tries" -lt 100 ] || { echo "the node did not listen within 20 s"; return 1; }
+    sleep 0.2
+    tries=$((tries + 1))
+  done
+}
+
+# start_client  The client core, its node chosen, and the default route through its tunnel.
+start_client() {
+  sudo -n "$work/bin/mihomo" -d "$work/client" -f "$work/client/config.yaml" >>"$data/z3-client.log" 2>&1 &
+  cores_started=1
+  local tries=0
+  while ! core_api GET /version >/dev/null 2>&1; do
+    [ "$tries" -lt 100 ] || { echo "the client core did not answer within 20 s"; return 1; }
+    sleep 0.2
+    tries=$((tries + 1))
+  done
+  select_node "${1:-Z3 Node A}" || { echo "could not choose the node"; return 1; }
+  tries=0
+  while ! tunnel_interface | grep -q '^utun'; do
+    [ "$tries" -lt 100 ] || { echo "traffic did not go through the tunnel within 20 s"; return 1; }
+    sleep 0.2
+    tries=$((tries + 1))
+  done
+  z3_fact tunnel "interface=$(tunnel_interface)"
+}
+
+stop_client() {
+  sudo -n pkill -f "$work/client/config.yaml" 2>/dev/null
+  local tries=0
+  while pgrep -f "$work/client/config.yaml" >/dev/null 2>&1; do
+    [ "$tries" -lt 50 ] || { sudo -n pkill -9 -f "$work/client/config.yaml" 2>/dev/null; break; }
+    sleep 0.1
+    tries=$((tries + 1))
+  done
+}
+
+# --- the checks --------------------------------------------------------------------------------------
+
+z3_prepare() {
+  rm -rf "$work" && mkdir -p "$work/bin" || return 1
+  z3_fact host "sip=$(csrutil status 2>&1 | head -n 1)" "link=$pristine_link" "macos=$(sw_vers -productVersion)"
+  sudo -n true || { echo "sudo needs a password on this runner"; return 1; }
+  local url="https://github.com/MetaCubeX/mihomo/releases/download/$mihomo_version/$mihomo_asset" got
+  curl -fsSL --retry 3 --retry-all-errors -o "$work/$mihomo_asset" "$url" || { echo "mihomo could not be downloaded"; return 1; }
+  got="$(shasum -a 256 "$work/$mihomo_asset" | cut -d' ' -f1)"
+  [ "$got" = "$mihomo_sha256" ] || { echo "the downloaded mihomo is not the file recorded: $got"; return 1; }
+  gunzip -c "$work/$mihomo_asset" >"$work/bin/mihomo" && chmod 755 "$work/bin/mihomo" || return 1
+  xcrun clang -O1 -Wall -mmacosx-version-min=15.0 -framework Security -o "$work/z3auth" ci/z3auth.c || { echo "z3auth did not build"; return 1; }
+  printf '<!doctype html><title>z3</title><p>z3</p><script>new Worker(URL.createObjectURL(new Blob(["setInterval(()=>{},1000)"])));</script>\n' \
+    >"$work/page.html"
+  mkdir -p "$HOME/Applications"
+  rm -rf "$fixture"
+  build_fixture || { echo "the fixture could not be made"; return 1; }
+  write_configs
+}
+
+installer_output="$data/z3-install.txt"
+
+# The released version a person has, given rules and a login item, then updated by this build.
+plan_value() {
+  python3 -c 'import json, sys; print(json.load(open("ci/plan.json")).get("update_from", {}).get(sys.argv[1], ""))' "$1" 2>/dev/null
+}
+released="${ZC_UPDATE_FROM:-$(plan_value version)}"
+released_sha256="${ZC_UPDATE_FROM_SHA256:-$(plan_value install_sha256)}"
+
+z3_released() {
+  local base="https://github.com/${GITHUB_REPOSITORY:?}/releases/download/v$released" found
+  env -u GH_TOKEN -u GITHUB_TOKEN curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 -o "$work/install-$released.sh" "$base/install.sh" \
+    || { echo "the installer of $released could not be downloaded"; return 1; }
+  found="$(shasum -a 256 "$work/install-$released.sh" | cut -d' ' -f1)"
+  [ "$found" = "$released_sha256" ] || { echo "the installer of $released is not the one released: $found"; return 1; }
+  env -u GH_TOKEN -u GITHUB_TOKEN "$shell" "$work/install-$released.sh" </dev/null >"$data/z3-released-install.txt" 2>&1 \
+    || { cat "$data/z3-released-install.txt"; return 1; }
+  [ "$("$zc" version)" = "$released" ] || { echo "what was installed is not $released"; return 1; }
+  "$zc" zone Asia/Tokyo && "$zc" rule set com.apple.Safari follow --ask && "$zc" rule set "$fixture_id" follow --ask \
+    && "$zc" autostart on || return 1
+}
+
+z3_install() {
+  # shellcheck disable=SC2002  # the pipe is the point: the README's way
+  cat "$dist/install.sh" | ZC_INSTALL_ZIP="$zip" "$shell" >"$installer_output" 2>&1
+  local code=$?
+  cat "$installer_output"
+  z3_fact install "code:=$code" "update=${released:-}"
+  [ "$code" -eq 0 ] || { echo "the installer exited $code"; return 1; }
+  [ "$("$zc" version)" = "$(tr -d '[:space:]' <VERSION)" ] || { echo "the installed version is not this build's"; return 1; }
+  grep -q "window is open" "$installer_output" || { echo "the installer did not end with the window"; return 1; }
+}
+
+z3_migrated() {
+  [ -n "$released" ] || { echo "no released version to update from (ci/plan.json update_from)"; return 1; }
+  helper_status "$data/z3-status-migrated.json" || return 1
+  status_says "$data/z3-status-migrated.json" \
+    "{'com.apple.Safari', '$fixture_id'} <= {app.get('bundleID') for app in s.get('protectedApps', [])}" \
+    || { echo "the apps of the old rules did not reach the helper"; return 1; }
+  [ ! -e "$state/migrated-protected.json" ] || { echo "the list was left to be handed over again"; return 1; }
+  # The old version's login item: taken back before its bundle was replaced.
+  sudo -n sfltool dumpbtm 2>/dev/null | awk '
+    function flush() { if (tolower(entry) ~ /app\.zonecloak/) printf "%s\n", entry; entry = "" }
+    /^[[:space:]]*#[0-9]+:/ { flush() }
+    /^[[:space:]]*$/ { flush(); next }
+    { entry = entry $0 "\n" }
+    END { flush() }' >"$data/z3-btm-after-update.txt"
+  if grep -q 'Disposition: \[enabled' "$data/z3-btm-after-update.txt"; then
+    echo "the old version's login item is still switched on"
+    return 1
+  fi
+}
+
+# root_says PATH OWNER MODE  The file's owner and permissions, as root reads them.
+root_says() {
+  local found
+  found="$(sudo -n stat -f '%Su %Lp' "$1" 2>/dev/null)"
+  z3_fact file "path=$1" "found=$found"
+  [ "$found" = "$2 $3" ] || { echo "$1: $found, expected $2 $3"; return 1; }
+}
+
+cdhash_as_root() { sudo -n codesign -dvvv "$1" 2>&1 | sed -n 's/^CDHash=//p' | head -n 1; }
+
+z3_parts() {
+  local bad=0 pin helper_pin owner
+  root_says "$helper" root 755 || bad=1
+  root_says "$daemon_plist" root 644 || bad=1
+  root_says "$helper_data" root 700 || bad=1
+  root_says "$helper_data/pin" root 600 || bad=1
+  root_says "$helper_data/owner" root 600 || bad=1
+  root_says "$helper_pub" root 755 || bad=1
+  root_says "$helper_pub/helper.pin" root 644 || bad=1
+  root_says "$installed" root 755 || bad=1
+  pin="$(sudo -n cat "$helper_data/pin")"
+  owner="$(sudo -n cat "$helper_data/owner")"
+  helper_pin="$(cat "$helper_pub/helper.pin")"
+  [ "$pin" = "$(cdhash_as_root "$installed")" ] || { echo "the pin is not the installed app's code hash"; bad=1; }
+  [ "$helper_pin" = "$(cdhash_as_root "$helper")" ] || { echo "helper.pin is not the helper's code hash"; bad=1; }
+  [ "$owner" = "$uid" ] || { echo "the owner is $owner, not $uid"; bad=1; }
+  sudo -n codesign -dvvv "$installed" 2>&1 | grep -q 'flags=0x[0-9a-f]*([^)]*runtime' || { echo "the app is not hardened"; bad=1; }
+  security authorizationdb read "$right" >"$data/z3-right.plist" 2>/dev/null || { echo "the right is missing"; bad=1; }
+  python3 - "$data/z3-right.plist" <<'PY' || bad=1
+import plistlib, sys
+right = plistlib.load(open(sys.argv[1], "rb"))
+wanted = {"class": "user", "group": "admin", "timeout": 0, "shared": False}
+wrong = {key: right.get(key) for key, value in wanted.items() if right.get(key) != value}
+if wrong:
+    print("the right is not as installed: %s" % wrong)
+    sys.exit(1)
+PY
+  sudo -n launchctl print "system/$label" >"$data/z3-helper-job.txt" 2>&1 || { echo "launchd has no helper job"; bad=1; }
+  grep -q 'pid = ' "$data/z3-helper-job.txt" || { echo "the helper does not run"; bad=1; }
+  launchctl print "gui/$uid/$agent" >"$data/z3-agent-job.txt" 2>&1 || { echo "launchd has no agent job"; bad=1; }
+  helper_status "$data/z3-status-installed.json" || { echo "the helper did not answer admin status"; bad=1; }
+  [ "$bad" -eq 0 ]
+}
+
+agent_pids() { pgrep -f "^$installed/Contents/MacOS/zonecloak\$" | tr '\n' ' ' | sed 's/ *$//'; }
+
+# wait_agent NOT_PID SECONDS  Waits for exactly one agent other than NOT_PID; prints its pid.
+wait_agent() {
+  local deadline=$((SECONDS + $2)) pids
+  while [ "$SECONDS" -lt "$deadline" ]; do
+    pids="$(agent_pids)"
+    case "$pids" in
+      "" | *" "*) ;;
+      "$1") ;;
+      *) echo "$pids"; return 0 ;;
+    esac
+    sleep 0.5
+  done
+  return 1
+}
+
+z3_agent() {
+  local first next began bad=0 said
+  first="$(wait_agent none 20)" || { echo "not exactly one agent runs: $(agent_pids)"; return 1; }
+  [ "$(ps -o ppid= -p "$first" | tr -d ' ')" = 1 ] || { echo "the agent was not started by launchd"; bad=1; }
+  began=$SECONDS
+  kill -9 "$first"
+  next="$(wait_agent "$first" 30)" || { echo "launchd did not start the agent again within 30 s"; return 1; }
+  z3_fact agentAfterKill "seconds:=$((SECONDS - began))"
+  open -a "$installed"
+  sleep 5
+  [ "$(agent_pids)" = "$next" ] || { echo "a second start left: $(agent_pids)"; bad=1; }
+  said="$("$zc" debug press probe.none 2>&1)"
+  case "$said" in *"no control"*) ;; *) echo "the window is not open after a second start: $said"; bad=1 ;; esac
+  began=$SECONDS
+  "$zc" quit >/dev/null 2>&1
+  first="$next"
+  next="$(wait_agent "$first" 30)" || { echo "launchd did not bring the agent back within 30 s after quit"; return 1; }
+  z3_fact agentAfterQuit "seconds:=$((SECONDS - began))"
+  [ "$bad" -eq 0 ]
+}
+
+z3_vpn() {
+  start_node && start_client "Z3 Node A"
+}
+
+z3_follow() {
+  local zone
+  wait_status "s.get('exit', {}).get('state') == 'confirmed' and s.get('acceptedZone')" 300 follow || return 1
+  zone="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1])).get("acceptedZone", ""))' "$data/z3-status-follow.json")"
+  local deadline=$((SECONDS + 30))
+  until same_zone "$(link_zone)" "$zone"; do
+    [ "$SECONDS" -lt "$deadline" ] || { echo "the zone link did not move to the accepted zone"; return 1; }
+    sleep 1
+  done
+  z3_fact follow "accepted=$zone" "link=$(link_zone)" "original=$(python3 ci/z3lib.py zone "$pristine_link")"
+}
+
+# start_protected  The fixture (reporting what it sees every second) and Safari with a page.
+start_protected() {
+  [ -n "$(fixture_pids)" ] || open -g "$fixture" --args stay --seconds 3000 --report-every 1 --out "$report" || return 1
+  if [ -z "$(pgrep -x -u "$uid" Safari)" ]; then
+    safari_started=1
+    bounded 30 open -g -a Safari "file://$work/page.html" || return 1
+  fi
+  local tries=0
+  until [ -n "$(fixture_pids)" ] && [ -n "$(pgrep -x -u "$uid" Safari)" ]; do
+    [ "$tries" -lt 100 ] || { echo "the fixture or Safari did not start"; return 1; }
+    sleep 0.2
+    tries=$((tries + 1))
+  done
+  sleep 5   # Safari starts its WebKit processes
+}
+
+z3_running() {
+  # The helper protects both from here on. After an update that is what the old rules handed over
+  # (z3_migrated judged that); otherwise, or should that have failed, they are protected here, so
+  # that the checks of the lock measure the lock and not the handover again.
+  helper_status "$data/z3-status-protected.json" || { echo "the helper did not answer admin status"; return 1; }
+  if ! status_says "$data/z3-status-protected.json" \
+      "{'com.apple.Safari', '$fixture_id'} <= {app.get('bundleID') for app in s.get('protectedApps', [])}"; then
+    sudo -n "$helper" admin set-protected /Applications/Safari.app "$fixture" || { echo "the helper did not take the protected list"; return 1; }
+    z3_fact protected "how=admin set-protected"
+  fi
+  start_protected || return 1
+  wait_protected running 60 running || { echo "the protected apps did not run while the lock was clear"; return 1; }
+  # The fixture sees the zone the helper set.
+  local zone
+  zone="$(link_zone)"
+  python3 - "$report" "$zone" <<'PY'
+import json, subprocess, sys, time
+deadline = time.time() + 15
+seen = None
+while time.time() < deadline:
+    try:
+        seen = (json.load(open(sys.argv[1])).get("foundation") or {}).get("zone")
+    except (OSError, ValueError):
+        seen = None
+    if seen and subprocess.run(["cmp", "-s", "/var/db/timezone/zoneinfo/" + seen, "/var/db/timezone/zoneinfo/" + sys.argv[2]]).returncode == 0:
+        sys.exit(0)
+    time.sleep(0.5)
+print("the fixture sees %s, not the system's zone" % seen)
+sys.exit(1)
+PY
+}
+
+z3_freeze() {
+  local outcome=0
+  timed_stop freeze "$freeze_limit" sudo -n pkill -f "$work/client/config.yaml" || outcome=1
+  stop_client
+  return "$outcome"
+}
+
+z3_reopen() {
+  local before
+  before="$(pgrep -x "$fixture_exe" | tr '\n' ' ')"
+  # shellcheck disable=SC2086  # one pid per word
+  kill -9 $before 2>/dev/null
+  sleep 1
+  open -g "$fixture" --args stay --seconds 3000 --report-every 1 --out "$report" &
+  python3 ci/z3lib.py launch-stop --name "$fixture_exe" --before "$before" --timeout 20 --out "$data/z3-reopen.json"
+}
+
+z3_thaw() {
+  start_client "Z3 Node A" || return 1
+  wait_protected running 240 thaw || return 1
+  helper_status "$data/z3-status-thaw.json" && status_says "$data/z3-status-thaw.json" "s.get('exit', {}).get('state') == 'confirmed'"
+}
+
+z3_node() {
+  # Not held to the drop's limit: the agent sees a new node at its next read of the client (every
+  # 2 s) and tells the helper at once. Recorded in data/z3-node-freeze.json.
+  timed_stop node-freeze 5 select_node "Z3 Node B" || { echo "a new node did not freeze the protected apps"; return 1; }
+  wait_protected running 240 node-thaw || { echo "the apps did not run again once the new node was confirmed"; return 1; }
+}
+
+z3_session() {
+  local said
+  stop_client
+  wait_protected stopped 10 session-frozen || return 1
+  said="$("$zc" debug session-ending 2>&1)"
+  if [ $? -eq 2 ]; then
+    echo "not run: the agent has no hook that says the session is ending ($said)"
+    start_client "Z3 Node A"
+    return 1
+  fi
+  wait_protected running 10 session-ending || { start_client "Z3 Node A"; return 1; }
+  "$zc" debug session-resumed >/dev/null 2>&1
+  wait_protected stopped 10 session-resumed || { start_client "Z3 Node A"; return 1; }
+  start_client "Z3 Node A" && wait_protected running 240 session-thaw
+}
+
+# auth_check NAME FLAGS AUTH_FILE EXPECTED...  One AuthorizationCopyRights as root on the agent-like
+# reference, compared with the statuses expected.
+auth_check() {
+  local name="$1" flags="$2" file="$3" got
+  shift 3
+  if [ -n "$file" ]; then
+    sudo -n "$work/z3auth" check "$work/extform" "$right" "$flags" "$file" >"$data/z3-auth-$name.json" 2>&1
+  else
+    sudo -n "$work/z3auth" check "$work/extform" "$right" "$flags" >"$data/z3-auth-$name.json" 2>&1
+  fi
+  got="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1])).get("copyRights"))' "$data/z3-auth-$name.json" 2>/dev/null)"
+  z3_fact auth "name=$name" "flags=$flags" "status=$got"
+  for expected in "$@"; do [ "$got" = "$expected" ] && return 0; done
+  echo "$name: AuthorizationCopyRights said $got, expected one of: $*"
+  return 1
+}
+
+# H1-auth on the platform's side: the right as installed, for a throw-away administrator. Also
+# writes the helper's ci-auth file, which z3_admin needs.
+z3_auth() {
+  local password bad=0 maker
+  password="z3-$(openssl rand -hex 12)"
+  sudo -n sysadminctl -addUser "$admin_user" -password "$password" -admin >"$data/z3-admin-user.txt" 2>&1 || { echo "no throw-away admin"; return 1; }
+  user_made=1
+  printf '%s\n%s\n' "$admin_user" "$password" | sudo -n tee "$helper_data/ci-auth" >/dev/null && sudo -n chmod 600 "$helper_data/ci-auth" || return 1
+  printf '%s\n%s\n' "$admin_user" "wrong-$password" | sudo -n tee "$work/wrong-auth" >/dev/null && sudo -n chmod 600 "$work/wrong-auth" || return 1
+  # The agent's side: an empty reference, kept alive while root checks it.
+  rm -f "$work/extform"
+  mkfifo "$work/hold" || return 1
+  "$work/z3auth" make "$work/extform" <"$work/hold" >"$data/z3-auth-make.json" 2>&1 &
+  maker=$!
+  exec 7>"$work/hold"
+  local tries=0
+  until [ -s "$work/extform" ]; do
+    [ "$tries" -lt 50 ] || { echo "no external form"; exec 7>&-; return 1; }
+    sleep 0.1
+    tries=$((tries + 1))
+  done
+  # errAuthorizationDenied is -60005, errAuthorizationInteractionNotAllowed -60007.
+  auth_check without-approval none "" -60005 || bad=1
+  auth_check with-password extend,interact,destroy "$helper_data/ci-auth" 0 || bad=1
+  auth_check not-kept none "" -60005 || bad=1
+  auth_check wrong-password extend,destroy "$work/wrong-auth" -60005 -60007 || bad=1
+  exec 7>&-
+  wait "$maker"
+  [ "$bad" -eq 0 ]
+}
+
+# The agent's own admin path, with the helper reading ci-auth: a control of the window that needs
+# an administrator, pressed the way CI presses controls. ci/plan.json names it.
+z3_admin() {
+  local control said bad=0
+  sudo -n test -f "$helper_data/ci-auth" || { echo "not run: no ci-auth file (see the H1-auth step)"; return 1; }
+  control="$(python3 -c 'import json; print(json.load(open("ci/plan.json")).get("z3_admin_control", ""))')"
+  if [ -z "$control" ]; then
+    echo "not run: ci/plan.json names no admin control (z3_admin_control) for the agent's own admin path"
+    return 1
+  fi
+  helper_status "$data/z3-status-admin-before.json"
+  said="$("$zc" debug press "$control" 2>&1)"
+  z3_fact adminPress "control=$control" "said=$said"
+  wait_status "s.get('enabled') is False" 30 admin-off || { echo "pressing $control did not switch protection off: $said"; bad=1; }
+  sudo -n "$helper" admin set-enabled on || bad=1
+  [ "$bad" -eq 0 ]
+}
+
+z3_uninstall() {
+  local code bad=0 path
+  # shellcheck disable=SC2002
+  cat "$dist/uninstall.sh" | "$shell" >"$data/z3-uninstall.txt" 2>&1
+  code=$?
+  cat "$data/z3-uninstall.txt"
+  z3_fact uninstall "code:=$code"
+  [ "$code" -eq 0 ] || { echo "the uninstaller exited $code"; bad=1; }
+  # The zone the runner had before, by its own name or one with the same rules.
+  same_zone "$(link_zone)" "$(python3 ci/z3lib.py zone "$pristine_link")" || { echo "the zone link is $(readlink /etc/localtime), was $pristine_link"; bad=1; }
+  for path in "$helper" "$daemon_plist" "$helper_data" "$helper_pub" "$agent_plist" "$installed" "$state"; do
+    if sudo -n test -e "$path"; then echo "left: $path"; bad=1; fi
+  done
+  if security authorizationdb read "$right" >/dev/null 2>&1; then echo "left: the right $right"; bad=1; fi
+  if sudo -n launchctl print "system/$label" >/dev/null 2>&1; then echo "left: the helper's job"; bad=1; fi
+  if launchctl print "gui/$uid/$agent" >/dev/null 2>&1; then echo "left: the agent's job"; bad=1; fi
+  # launchd keeps an override once one was written, and nothing takes it away (H1): none may be.
+  { sudo -n launchctl print-disabled system; launchctl print-disabled "gui/$uid"; } >"$data/z3-overrides-after.txt" 2>&1
+  if grep -F -e "\"$label\"" -e "\"$agent\"" "$data/z3-overrides-after.txt"; then echo "left: an override in launchd"; bad=1; fi
+  if pgrep -f "ZoneCloak.app/Contents/" >/dev/null 2>&1; then echo "left: a process from ZoneCloak.app"; bad=1; fi
+  # Nothing protected stays stopped.
+  wait_protected running 15 after-uninstall || { echo "a protected app stayed stopped"; bad=1; }
+  [ "$bad" -eq 0 ]
+}
+
+# --- cleanup, on every exit --------------------------------------------------------------------------
+
+# shellcheck disable=SC2317,SC2329  # called from the EXIT trap
+clean_up() {
+  local pid
+  [ -z "$cores_started" ] || sudo -n pkill -f "$work/bin/mihomo" 2>/dev/null
+  sudo -n rm -f "$client_sock" 2>/dev/null
+  # The helper and the agent, whatever state the run left them in (also what a failed
+  # uninstallation left of them).
+  launchctl bootout "gui/$uid/$agent" >/dev/null 2>&1
+  rm -f "$agent_plist"
+  if sudo -n test -x "$helper"; then
+    sudo -n "$helper" admin restore-all >/dev/null 2>&1
+  fi
+  sudo -n launchctl bootout "system/$label" >/dev/null 2>&1
+  sudo -n rm -rf "$helper" "$daemon_plist" "$helper_data" "$helper_pub"
+  sudo -n security authorizationdb remove "$right" >/dev/null 2>&1
+  # Anything still stopped is continued before it is ended.
+  for pid in $(pgrep -x "$fixture_exe") $(pgrep -x -u "$uid" Safari); do
+    kill -CONT "$pid" 2>/dev/null
+  done
+  stop_fixture
+  if [ -n "$safari_started" ]; then
+    bounded 20 osascript -e 'tell application "Safari" to quit' >/dev/null 2>&1 || pkill -x Safari 2>/dev/null
+  fi
+  [ -z "$user_made" ] || sudo -n sysadminctl -deleteUser "$admin_user" >/dev/null 2>&1
+  # The link the runner had, whatever moved it and whether or not the helper put it back.
+  if [ "$(readlink /etc/localtime)" != "$pristine_link" ]; then
+    if ! { sudo -n /bin/ln -sf "$pristine_link" /private/etc/.zc-z3-localtime \
+           && sudo -n /bin/mv -fh /private/etc/.zc-z3-localtime /private/etc/localtime; }; then
+      sudo -n /usr/sbin/systemsetup -settimezone GMT >/dev/null 2>&1
+    fi
+  fi
+  "$zc" quit >/dev/null 2>&1
+  pkill -f "ZoneCloak.app/Contents/" 2>/dev/null
+  sudo -n rm -rf "$installed" "$fixture" "$work"
+  return 0
+}
+
+# --- running them ------------------------------------------------------------------------------------
+
+if [ -z "$zip" ] || [ ! -f "$dist/install.sh" ] || [ ! -f "$dist/uninstall.sh" ]; then
+  # Not a failure of this job alone: a release without them is refused where the assets are collected.
+  step "z3 ($id)" not_run "the build carries no installer"
+  verdict Z3 FAIL "the build carries no installer"
+  exit 1
+fi
+# What earlier steps of this job left (the app run from where it was unpacked) would be measured
+# instead of this build: cleared first.
+pkill -f "ZoneCloak.app/Contents/" 2>/dev/null
+[ ! -e "$installed" ] || sudo -n rm -rf "$installed"
+trap clean_up EXIT
+
+check "prepare: mihomo, the auth harness, the fixture" z3_prepare || { verdict Z3 FAIL "could not prepare (see the z3 steps)"; exit 1; }
+if [ -n "$released" ]; then
+  check "the released $released with rules and a login item" z3_released
+else
+  step "z3: the released version with rules ($id)" not_run "ci/plan.json names no update_from"
+  failed=1
+fi
+check "install (the README's pipe)" z3_install
+[ -z "$released" ] || check "the old rules reached the helper, the old login item is off" z3_migrated
+check "every part installed as it should be" z3_parts
+check "the agent under launchd (H2-gui)" z3_agent
+check "a VPN: a node and a client core with TUN" z3_vpn
+check "the exit is confirmed through the node and the zone follows" z3_follow
+check "the protected apps run while the lock is clear" z3_running
+check "the core stops: frozen within ${freeze_limit} s" z3_freeze
+check "a protected app opened during the freeze is stopped" z3_reopen
+check "the core comes back: running once confirmed" z3_thaw
+check "the node changes: frozen until confirmed" z3_node
+check "the session ends: running; it resumes: frozen" z3_session
+check "the administrator's approval, measured (H1-auth)" z3_auth
+if [ -n "$(python3 -c 'import json; print(json.load(open("ci/plan.json")).get("z3_admin_control", ""))')" ]; then
+  check "the agent's own administrator path" z3_admin
+else
+  # By design only a real click can bring up the administrator's dialog (debug press refuses the
+  # controls that need it); the helper's side of the approval is measured by z3_auth above.
+  skip "z3: the agent's own administrator path ($id)" "a real click only; the helper's side is measured by the H1-auth step"
+fi
+check "uninstall: the zone is back, nothing is left" z3_uninstall
+python3 ci/z3lib.py summary "$data" "$data/z3-summary.json"
+if [ "$failed" -eq 0 ]; then
+  verdict Z3 PASS "installed, followed the exit through a node, froze on a drop and a node change, thawed on confirmation, approved by an administrator, and uninstalled without leftovers" "data/z3-summary.json"
+else
+  verdict Z3 FAIL "see the z3 steps" "data/z3-summary.json"
+fi
+[ "$failed" -eq 0 ]

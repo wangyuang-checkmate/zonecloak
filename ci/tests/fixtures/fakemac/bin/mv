@@ -6,7 +6,15 @@
 #                       macOS reports its App Management protection)
 # With both FROM and TO given, both have to match.
 #   FAKE_MV_REAPPEARS   after a move from a path ending in this text, a directory turns up there
-[ "${1:-}" != "--" ] || shift
+# mv [-f] [--] FROM TO
+force=''
+while [ "$#" -gt 2 ]; do
+  case "$1" in
+    -f) force=-f; shift ;;
+    --) shift ;;
+    *) break ;;
+  esac
+done
 printf 'mv %s -> %s\n' "${1:-}" "${2:-}" >>"$ZC_FAKE/calls.log"
 if [ -n "${FAKE_MV_FAIL_FROM:-}${FAKE_MV_FAIL_TO:-}" ]; then
   hit=1
@@ -21,7 +29,7 @@ if [ -n "${FAKE_MV_FAIL_FROM:-}${FAKE_MV_FAIL_TO:-}" ]; then
     exit 1
   fi
 fi
-/bin/mv -- "$1" "$2" || exit 1
+/bin/mv $force -- "$1" "$2" || exit 1
 if [ -n "${FAKE_MV_REAPPEARS:-}" ]; then
   case "$1" in
     *"$FAKE_MV_REAPPEARS") /bin/mkdir "$1" ;;

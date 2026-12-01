@@ -10,6 +10,9 @@
 #   FAKE_WONT_QUIT     "quit" exits 3 and the app keeps running
 #   FAKE_QUIT_LIES     "quit" exits 0 and the app keeps running all the same
 #   FAKE_SHOW_FAILS    "show" exits 3: the window does not come up
+#   FAKE_AUTOSTART_FAILS  "autostart on|off" exits 3 (like "status", the command starts the app)
+#   FAKE_SCRUBS        "status" first does what 0.3 does to 0.2's files at its first start: the zone
+#                      names in the record (manifest.json) of the state directory become "a zone"
 # and for every version:
 #   FAKE_QUIT_LINGER                         after "quit" the process is seen that many more times
 #   FAKE_RESTORE_EXIT, FAKE_RESTORE_OUTPUT   what "restore --wait" does and prints
@@ -40,6 +43,12 @@ case "$*" in
     # The real command starts the app when it is not running, hands its state directory on,
     # and then waits for the answer.
     printf 'note status-home %s\n' "${ZC_HOME:-}" >>"$ZC_FAKE/calls.log"
+    if listed "${FAKE_SCRUBS:-}"; then
+      record="${ZC_HOME:-$HOME/Library/Application Support/ZoneCloak}/manifest.json"
+      if [ -f "$record" ]; then
+        sed -E 's#[A-Z][A-Za-z]+\\?/[A-Za-z_]+#a zone#g' "$record" >"$record.scrubbed" && /bin/mv -f "$record.scrubbed" "$record"
+      fi
+    fi
     if [ ! -f "$ZC_FAKE/running" ] && ! listed "${FAKE_WONT_START:-}"; then
       /bin/rm -f "$ZC_FAKE/running.ttl"
       printf '%s\n' "$bundle" >"$ZC_FAKE/running"
@@ -61,6 +70,17 @@ case "$*" in
       exit 3
     fi
     echo "enabled"
+    ;;
+  "autostart on"|"autostart off")
+    if [ ! -f "$ZC_FAKE/running" ] && ! listed "${FAKE_WONT_START:-}"; then
+      /bin/rm -f "$ZC_FAKE/running.ttl"
+      printf '%s\n' "$bundle" >"$ZC_FAKE/running"
+    fi
+    if listed "${FAKE_AUTOSTART_FAILS:-}"; then
+      echo "ZoneCloak could not change its login item" >&2
+      exit 3
+    fi
+    echo "ok"
     ;;
   show)
     if listed "${FAKE_SHOW_FAILS:-}"; then

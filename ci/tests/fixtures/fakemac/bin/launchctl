@@ -1,13 +1,115 @@
 #!/bin/bash
-# launchctl getenv NAME prints $ZC_FAKE/launchctl/<NAME> if the test wrote it, and
-# launchctl unsetenv NAME removes it. Every call is recorded: the tests say which changes of the
-# session a script may make (one: taking back a variable the tool's own record names).
+# launchctl, as far as the scripts use it. Every call is recorded: the tests say which changes a
+# script may make. Jobs are files: $ZC_FAKE/launchd/system/<label> and $ZC_FAKE/launchd/gui/<label>
+# hold the plist a job was bootstrapped from.
+#   getenv NAME / unsetenv NAME    $ZC_FAKE/launchctl/<NAME> (FAKE_UNSETENV_FAILS)
+#   print system/LABEL, print gui/UID/LABEL   the job with a pid, or "Could not find service" (113)
+#   bootstrap system PLIST, bootstrap gui/UID PLIST
+#                                  loads the job; an agent's program (the one string of the plist
+#                                  that ends in /Contents/MacOS/zonecloak) starts at once: its bundle
+#                                  goes to $ZC_FAKE/running, unless its version is in FAKE_WONT_START.
+#                                  A job that is loaded already fails (37). FAKE_BOOTSTRAP_EXIT=N
+#                                  fails every bootstrap of a system job with N, FAKE_AGENT_BOOTSTRAP_EXIT
+#                                  every one of an agent.
+#   bootout system/LABEL, bootout gui/UID/LABEL   unloads it (an agent's program stops); 3 if not loaded
+#   enable TARGET, disable TARGET  write an override, $ZC_FAKE/launchd/overrides/<system|gui>/<label>
+#                                  ("enabled" or "disabled"), which nothing takes away again, as
+#                                  launchd keeps one (H1). A job whose override says "disabled" is
+#                                  not bootstrapped (5).
+#   print-disabled system, print-disabled gui/UID  the overrides, as macOS 15 to 27 list them
+#   kickstart [-k] TARGET          recorded
+# A system job's process "runs" while it is loaded, unless FAKE_HELPER_DIES is set.
 printf 'launchctl %s\n' "$*" >>"$ZC_FAKE/calls.log"
-if [ "${1:-}" = getenv ] && [ -f "$ZC_FAKE/launchctl/${2:-}" ]; then
-  cat "$ZC_FAKE/launchctl/$2"
-fi
-if [ "${1:-}" = unsetenv ] && [ -n "${2:-}" ]; then
-  [ -z "${FAKE_UNSETENV_FAILS:-}" ] || exit 1
-  /bin/rm -f "$ZC_FAKE/launchctl/$2"
-fi
+jobs="$ZC_FAKE/launchd"
+job_file() {
+  case "$1" in
+    system/?*) printf '%s/system/%s' "$jobs" "${1#system/}" ;;
+    gui/*/?*) printf '%s/gui/%s' "$jobs" "${1##*/}" ;;
+    *) return 1 ;;
+  esac
+}
+override_file() {
+  case "$1" in
+    system/?*) printf '%s/overrides/system/%s' "$jobs" "${1#system/}" ;;
+    gui/*/?*) printf '%s/overrides/gui/%s' "$jobs" "${1##*/}" ;;
+    *) return 1 ;;
+  esac
+}
+program_of() { grep -o '<string>[^<]*/Contents/MacOS/zonecloak</string>' "$1" | head -n 1 | sed -e 's|^<string>||' -e 's|/Contents/MacOS/zonecloak</string>$||'; }
+case "${1:-}" in
+  getenv)
+    if [ -f "$ZC_FAKE/launchctl/${2:-}" ]; then cat "$ZC_FAKE/launchctl/$2"; fi
+    ;;
+  unsetenv)
+    [ -z "${FAKE_UNSETENV_FAILS:-}" ] || exit 1
+    [ -z "${2:-}" ] || /bin/rm -f "$ZC_FAKE/launchctl/$2"
+    ;;
+  print)
+    file="$(job_file "${2:-}")" || exit 64
+    if [ ! -f "$file" ]; then echo "Could not find service \"${2##*/}\" in domain" >&2; exit 113; fi
+    printf '%s = {\n\tactive count = 1\n\tpath = %s\n\tstate = running\n' "$2" "$(cat "$file")"
+    case "$2" in
+      system/*) [ -n "${FAKE_HELPER_DIES:-}" ] || printf '\tpid = 4243\n' ;;
+      *) [ ! -f "$ZC_FAKE/running" ] || printf '\tpid = 4242\n' ;;
+    esac
+    printf '}\n'
+    ;;
+  bootstrap)
+    case "${2:-}" in
+      system) file="$jobs/system" ; [ -z "${FAKE_BOOTSTRAP_EXIT:-}" ] || { echo "Bootstrap failed: 5: Input/output error" >&2; exit "$FAKE_BOOTSTRAP_EXIT"; } ;;
+      gui/*) file="$jobs/gui" ; [ -z "${FAKE_AGENT_BOOTSTRAP_EXIT:-}" ] || { echo "Bootstrap failed: 5: Input/output error" >&2; exit "$FAKE_AGENT_BOOTSTRAP_EXIT"; } ;;
+      *) echo "launchctl stub: unexpected arguments: $*" >&2; exit 64 ;;
+    esac
+    [ -f "${3:-}" ] || { echo "Bootstrap failed: 2: No such file or directory" >&2; exit 2; }
+    label="$(grep -A1 '<key>Label</key>' "$3" | sed -n 's|.*<string>\(.*\)</string>.*|\1|p' | head -n 1)"
+    [ -n "$label" ] || { echo "Bootstrap failed: 22: Invalid argument" >&2; exit 22; }
+    if [ "$(cat "$jobs/overrides/${file##*/}/$label" 2>/dev/null)" = disabled ]; then
+      echo "Bootstrap failed: 5: Input/output error" >&2
+      exit 5
+    fi
+    mkdir -p "$file"
+    if [ -f "$file/$label" ]; then echo "Bootstrap failed: 37: Operation already in progress" >&2; exit 37; fi
+    printf '%s\n' "$3" >"$file/$label"
+    if [ "$2" != system ]; then
+      app="$(program_of "$3")"
+      version="$(sed -n '/<key>ZCVersion<\/key>/{n;s/.*<string>\(.*\)<\/string>.*/\1/p;}' "$app/Contents/Info.plist" 2>/dev/null)"
+      case " ${FAKE_WONT_START:-} " in
+        *" $version "*) ;;
+        *) /bin/rm -f "$ZC_FAKE/running.ttl"; printf '%s\n' "$app" >"$ZC_FAKE/running" ;;
+      esac
+    fi
+    ;;
+  bootout)
+    file="$(job_file "${2:-}")" || exit 64
+    if [ ! -f "$file" ]; then echo "Boot-out failed: 3: No such process" >&2; exit 3; fi
+    /bin/rm -f "$file"
+    case "$2" in
+      gui/*) [ -n "${FAKE_AGENT_LINGERS:-}" ] || /bin/rm -f "$ZC_FAKE/running" "$ZC_FAKE/running.ttl" ;;
+    esac
+    ;;
+  enable|disable)
+    file="$(override_file "${2:-}")" || exit 64
+    mkdir -p "${file%/*}"
+    printf '%sd\n' "$1" >"$file"
+    ;;
+  print-disabled)
+    case "${2:-}" in
+      system) folder="$jobs/overrides/system" ;;
+      gui/?*) folder="$jobs/overrides/gui" ;;
+      *) echo "launchctl stub: unexpected arguments: $*" >&2; exit 64 ;;
+    esac
+    printf 'disabled services = {\n'
+    for entry in "$folder"/*; do
+      [ -f "$entry" ] || continue
+      printf '\t"%s" => %s\n' "${entry##*/}" "$(cat "$entry")"
+    done
+    printf '}\n'
+    ;;
+  kickstart)
+    ;;
+  *)
+    echo "launchctl stub: unexpected arguments: $*" >&2
+    exit 64
+    ;;
+esac
 exit 0

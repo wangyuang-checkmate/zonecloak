@@ -1,0 +1,221 @@
+=== configured ===
+ZoneCloak: protected
+---
+Open ZoneCloak…
+---
+Quit ZoneCloak…
+
+=== fresh ===
+ZoneCloak: no app protected yet
+---
+Open ZoneCloak…
+---
+Quit ZoneCloak…
+
+=== frozen ===
+ZoneCloak: protected apps frozen
+Why: Network, VPN client, VPN exit
+⚠ Turn on TUN mode in the VPN client
+---
+Open ZoneCloak…
+---
+Quit ZoneCloak…
+
+=== thawing ===
+ZoneCloak: apps go on in a moment
+---
+Open ZoneCloak…
+---
+Quit ZoneCloak…
+
+=== frozenByAgent ===
+ZoneCloak: apps frozen (the system helper is silent)
+⚠ Allow the system helper in Login Items
+---
+Open ZoneCloak…
+---
+Quit ZoneCloak…
+
+=== connecting ===
+ZoneCloak: waiting for the system helper
+---
+Open ZoneCloak…
+---
+Quit ZoneCloak…
+
+=== off ===
+ZoneCloak: protection is off
+---
+Open ZoneCloak…
+---
+Quit ZoneCloak…
+
+=== needsRestart ===
+ZoneCloak: protected
+⚠ Restart Google Chrome, Slack
+---
+Open ZoneCloak…
+---
+Quit ZoneCloak…
+
+=== confirm ===
+ZoneCloak: protected
+⚠ Restart Google Chrome, Slack
+---
+Open ZoneCloak…
+---
+Quit ZoneCloak…
+
+=== unstable ===
+ZoneCloak: protected apps frozen
+Why: VPN exit
+⚠ Choose one node in the VPN client
+---
+Open ZoneCloak…
+---
+Quit ZoneCloak…
+
+=== stoppedFollowing ===
+ZoneCloak: protected apps frozen
+Why: VPN exit
+⚠ Let ZoneCloak follow the exit again
+---
+Open ZoneCloak…
+---
+Quit ZoneCloak…
+
+=== manualZone ===
+ZoneCloak: protected
+---
+Open ZoneCloak…
+---
+Quit ZoneCloak…
+
+=== direct ===
+ZoneCloak: protected apps frozen
+Why: VPN exit
+⚠ Connect the VPN
+---
+Open ZoneCloak…
+---
+Quit ZoneCloak…
+
+=== notAccepted ===
+ZoneCloak: protected apps frozen
+Why: VPN exit
+---
+Open ZoneCloak…
+---
+Quit ZoneCloak…
+
+=== locationServices ===
+ZoneCloak: protected apps frozen
+Why: System settings
+⚠ Turn off Location Services
+---
+Open ZoneCloak…
+---
+Quit ZoneCloak…
+
+=== clientLocked ===
+ZoneCloak: protected apps frozen
+Why: Network
+⚠ Turn on fake-IP DNS in the VPN client
+---
+Open ZoneCloak…
+---
+Quit ZoneCloak…
+
+=== loginNeedsApproval ===
+ZoneCloak: protected
+⚠ Allow ZoneCloak in Login Items
+---
+Open ZoneCloak…
+---
+Quit ZoneCloak…
+
+=== fixes ===
+ZoneCloak: protected
+---
+Open ZoneCloak…
+---
+Quit ZoneCloak…
+
+=== migrated ===
+ZoneCloak: protected
+---
+Open ZoneCloak…
+---
+Quit ZoneCloak…
+
+=== waitingForAdmin ===
+ZoneCloak: protected
+---
+Open ZoneCloak…
+---
+Quit ZoneCloak…
+
+=== zoneSearch ===
+ZoneCloak: protected
+---
+Open ZoneCloak…
+---
+Quit ZoneCloak…
+
+=== checkRunning ===
+ZoneCloak: protected
+---
+Open ZoneCloak…
+---
+Quit ZoneCloak…
+
+=== checkPassed ===
+ZoneCloak: protected
+---
+Open ZoneCloak…
+---
+Quit ZoneCloak…
+
+=== checkFailed ===
+ZoneCloak: protected
+---
+Open ZoneCloak…
+---
+Quit ZoneCloak…
+
+=== environmentRunning ===
+ZoneCloak: protected
+---
+Open ZoneCloak…
+---
+Quit ZoneCloak…
+
+=== environmentFound ===
+ZoneCloak: protected
+---
+Open ZoneCloak…
+---
+Quit ZoneCloak…
+
+=== environmentClean ===
+ZoneCloak: protected
+---
+Open ZoneCloak…
+---
+Quit ZoneCloak…
+
+=== manyApps ===
+ZoneCloak: protected
+⚠ Restart Example App 4
+---
+Open ZoneCloak…
+---
+Quit ZoneCloak…
+
+=== longNames ===
+ZoneCloak: protected
+⚠ Restart Example Remote Desktop Connection Manager (Internal Preview Build)
+---
+Open ZoneCloak…
+---
+Quit ZoneCloak…

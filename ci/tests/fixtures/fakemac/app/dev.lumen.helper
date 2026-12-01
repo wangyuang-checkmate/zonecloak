@@ -1,0 +1,52 @@
+#!/bin/bash
+# Stands in for the system helper, ZoneCloak.app/Contents/Library/Helpers/dev.lumen.helper and,
+# once installed, /Library/PrivilegedHelperTools/dev.lumen.helper. The test fills in its version
+# below. Every call is recorded in $ZC_FAKE/calls.log as "helper <version> <arguments>".
+#   admin status --json         answers while launchd has the job (see the launchctl stub), unless
+#                               this version is in FAKE_HELPER_SILENT
+#   admin set-protected PATH... keeps the list in $ZC_FAKE/helper-protected; FAKE_SET_PROTECTED_EXIT
+#   admin restore-all           FAKE_RESTORE_ALL_EXIT and FAKE_RESTORE_ALL_OUTPUT; $ZC_FAKE/helper-restored
+#                               says that it ran
+helper_version='@VERSION@'
+printf 'helper %s %s\n' "$helper_version" "$*" >>"$ZC_FAKE/calls.log"
+case " ${FAKE_HELPER_BROKEN:-} " in
+  *" $helper_version "*) echo "dev.lumen.helper: bad CPU type in executable" >&2; exit 126 ;;
+esac
+case "$*" in
+  "admin status --json")
+    if [ -n "${FAKE_HELPER_BLOCK:-}" ]; then
+      # Hangs until $ZC_FAKE/release exists (and leaves $ZC_FAKE/blocked), so that a test can catch
+      # the installer while it waits for the helper. Dies of an interrupt at once, as a program does.
+      : >"$ZC_FAKE/blocked"
+      trap 'exit 130' INT
+      trap 'exit 143' TERM
+      while [ ! -e "$ZC_FAKE/release" ]; do /bin/sleep 0.05; done
+      trap - INT TERM
+    fi
+    case " ${FAKE_HELPER_SILENT:-} " in
+      *" $helper_version "*) echo "the helper does not answer" >&2; exit 1 ;;
+    esac
+    [ -f "$ZC_FAKE/launchd/system/dev.lumen.helper" ] || { echo "the helper is not running" >&2; exit 1; }
+    printf '{"protocolVersion":2,"enabled":true,"following":"following","protectedApps":[],"homeKnown":false,'
+    printf '"lock":{"frozen":true,"reasons":[],"since":0},"exit":{"state":"unconfirmed"},"fixes":{},"cannotHide":[]}\n'
+    ;;
+  "admin set-protected "*)
+    [ -z "${FAKE_SET_PROTECTED_EXIT:-}" ] || { echo "refused: not an application path" >&2; exit "$FAKE_SET_PROTECTED_EXIT"; }
+    shift 2
+    printf '%s\n' "$@" >"$ZC_FAKE/helper-protected"
+    ;;
+  "admin restore-all")
+    code="${FAKE_RESTORE_ALL_EXIT:-0}"
+    if [ "$code" -eq 0 ]; then
+      : >"$ZC_FAKE/helper-restored"
+      echo "${FAKE_RESTORE_ALL_OUTPUT:-restored: the zone link, 2 fixes}"
+    else
+      echo "${FAKE_RESTORE_ALL_OUTPUT:-could not restore: the computer name was changed since}" >&2
+    fi
+    exit "$code"
+    ;;
+  *)
+    echo "usage: dev.lumen.helper admin <command>" >&2
+    exit 2
+    ;;
+esac

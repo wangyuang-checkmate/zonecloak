@@ -12,42 +12,39 @@ public enum WindowAction: Equatable, Sendable {
     case confirm
     case dismissConfirmation
 
-    // The master switch and the zone
+    // What only an administrator may change: each becomes a request to the helper that carries an
+    // administrator's approval (`WindowEffect.adminRequest`).
     case setEnabled(Bool)
-    case setZone(ZoneID)
+    /// Put the app at this path on the protected list.
+    case protect(BundleID, path: String)
+    case unprotect(BundleID)
+    /// Freeze the programs the app starts from elsewhere (the commands a terminal runs) with it.
+    case setFreezeChildren(BundleID, Bool)
+    /// Fix the system zone by hand: following the exit stops.
+    case setManualZone(ZoneID)
+    /// Follow the exit again: clears a zone set by hand, and "following stopped".
+    case followExit
+    case applyFix(FixID)
 
-    // Apps and their rules
-    case addApp(BundleID)
-    /// Let the user pick an app that is not in the list.
-    case pickOtherApp
-    /// "follow", "real" or a zone, as on the command line.
-    case setMode(BundleID, String)
-    /// Go and pick the zone an app is fixed to.
-    case chooseFixedZone(BundleID)
-    case cancelChoosingZone
-    case setEnforce(BundleID, auto: Bool)
-    case removeRule(BundleID)
-    case launch(BundleID)
-    case relaunch(BundleID)
-    case relaunchAll
-    case cancelRelaunch(BundleID)
-    case resume(BundleID)
-
-    // The self-check
-    case setCheckOption(CheckOption, Bool)
-    case runCheck
-    case copyReport
-    // The environment check
+    // What the agent does
+    /// Measure the exit now.
+    case checkExitNow
+    /// Quit these apps normally and open them again, so that they read the zone anew.
+    case restartApps([BundleID])
+    case runSelfTest
     case runEnvironmentCheck
     case copyEnvironmentReport
+    case dismissMigrationNotes
+    case quit
 
-    // Settings
-    case setStartAtLogin(Bool)
-    case openLoginItemsSettings
-    case restoreAll
+    // Outside the window
+    /// Let the user pick an app that is not in the list.
+    case pickOtherApp
+    case openSettings(SettingsPane)
+    /// Open an app the window found on this Mac (the VPN client, for a setting only it has).
+    case openApp(path: String)
     case openURL(String)
     case copy(String)
-    case quit
 }
 
 public enum SearchField: String, Equatable, Sendable {
@@ -55,22 +52,33 @@ public enum SearchField: String, Equatable, Sendable {
     case app
 }
 
-public enum CheckOption: String, Equatable, Sendable {
-    /// Also test session-wide variables (sets one for a few seconds).
-    case session
-    /// Also start a throw-away instance of each supported browser.
-    case browsers
-}
-
 /// What the app has to do outside the window model for an action.
 public enum WindowEffect: Equatable, Sendable {
+    /// A request to the system helper that needs an administrator: the agent makes an empty
+    /// authorization, sends its external form with the request (`HelperRequest.admin`) and keeps it
+    /// until the helper answers; the helper shows the dialog. Answered with `.done`, `.refused`,
+    /// `.notAuthorized` or `.unreachable`. After `.manualZone(nil)` that is done, the agent
+    /// measures the exit at once (ExitFollow `.manualCheck`): following resumes on both sides.
+    case adminRequest(AdminRequest)
+    /// The helper's read-only self-test (`HelperRequest.selfTest`); its result comes back in
+    /// `WindowInput03.selfTest`.
+    case runSelfTest
+    /// The agent measures the exit now (ExitFollow `.manualCheck`). Sent only while following.
+    case checkExit
+    /// Quit these apps normally and open them again (no zone is handed to them: the system zone is
+    /// what they read).
+    case relaunch([BundleID])
+    /// The migration notes have been read: not shown again.
+    case dismissMigrationNotes
     /// Hand a command to the service, as the command line would, and show its answer.
     case service(CLICommand)
     case copy(String)
     /// A report: on the clipboard as transient and concealed, and taken off it again after a minute.
     case copyTransient(String)
-    case openLoginItemsSettings
+    /// Only `https` addresses are opened.
     case openURL(String)
+    case openSettings(SettingsPane)
+    case openApp(path: String)
     /// Show the system's panel for choosing an app.
     case pickApp
 }

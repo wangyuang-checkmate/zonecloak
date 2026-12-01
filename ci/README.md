@@ -20,18 +20,45 @@ Every job ends with `ci/report.sh`, which pushes that job's results to the `ci-r
 
 | Key | Meaning |
 |---|---|
-| `mode` | `smoke` (default for ordinary pushes), `ui` (the main window only), `full` (release candidate), `spike` (experiments) |
+| `mode` | `smoke` (default for ordinary pushes), `ui` (the main window only), `z3` (0.3 end to end only, `ci/z3.sh`), `full` (release candidate: smoke, the window, the installer tests on the system bash, and z3), `spike` (experiments) |
 | `builders` | list of `{id, runner, xcode, timeout}`; `xcode` is an Xcode app path, empty for the image default |
 | `systems` | list of `{id, runner, timeout}`: where the built app is tested |
 | `experiments` | experiment ids to run in `spike` mode, for example `["S0", "S1a"]` |
 | `release_probe` | `true` makes the run create a throw-away prerelease, download one asset anonymously and delete release and tag again |
 | `sdk_grep` | list of regular expressions; the build job looks each up in the SDK it builds with (`sdk_grep_frameworks`, default AppKit and SwiftUI) and records the lines in `data/sdk-grep.txt` |
 | `ui` | parts of the window checks to run (`shell`, `gallery`, `scenes`); all when absent. A plan with this key is not released from |
-| `update_from` | `{version, install_sha256}`: the released version S11 installs from its public address and then updates with this build, and the checksum of that release's `install.sh` (the script is run as it arrives, so it has to be the one that was released). A plan without it is not released from |
+| `update_from` | `{version, install_sha256}`: the released version z3 installs from its public address, gives rules and a login item, and then updates with this build, and the checksum of that release's `install.sh` (the script is run as it arrives, so it has to be the one that was released). A plan without it is not released from |
+| `z3_admin_control` | the id of the window control z3 presses (`zonecloak debug press`) for the agent's own administrator path, approved through the helper's `ci-auth` file. Without it that check is a failed step that says it was not run |
 | `e2e` | parts of the end-to-end run (`fixture`, `browsers`); all when absent. A plan with this key is not released from |
 
 A release is published only when all of these hold: the push is to the default branch, `VERSION` has
 no `-dev` suffix, no release `v$VERSION` exists yet, and this run executed the `full` mode and passed.
+
+## `z3`: 0.3 end to end (`ci/z3.sh`)
+
+The release's own `install.sh` and `uninstall.sh`, run for real (sudo needs no password on a
+hosted runner), and a real VPN made of two root mihomo cores, pinned like K1's: a node (a mixed port
+on 127.0.0.1, everything DIRECT through the physical interface) and a client with TUN, fake-IP DNS
+and global mode through a proxy entry that points at the node, its control socket where ClashX Meta
+keeps one. The protected apps are the fixture (`ci/fixturelib.sh`) and Safari. Each check is a step
+with its data in `data/z3-*.json` and `data/z3-facts.jsonl`; `data/z3-summary.json` gathers them:
+
+| Check | Holds when |
+|---|---|
+| install | with `update_from`: the released version, given rules for Safari and the fixture and its login item, is updated; the rules reach the helper as its protected list and the old login item is off |
+| parts | every file has its owner and mode, the pins are the installed code hashes, the right is `{class user, group admin, timeout 0, shared false}`, both launchd jobs run |
+| agent (H2-gui) | one agent, started by launchd; back after `kill -9` and after `quit`; a second start leaves one and shows the window |
+| follow | the helper accepts the exit the agent confirmed through the node, and the zone link and the fixture follow |
+| freeze | the client core stops: the fixture, Safari and Safari's WebKit processes are in state T within `ZC_Z3_FREEZE_LIMIT` seconds (default 1) |
+| reopen | the fixture started again while frozen is stopped by the helper's watcher (how long it ran is recorded) |
+| thaw, node | the core comes back, or the node changes: frozen until the exit is confirmed again, then running |
+| session | `zonecloak debug session-ending`: running; `session-resumed`: frozen again |
+| auth (H1-auth) | for a throw-away admin, measured with `ci/z3auth.c`: denied without approval, granted with the password in the environment (ExtendRights, InteractionAllowed, DestroyRights), not kept, a wrong password refused |
+| admin | the agent's own path through `z3_admin_control`, approved with the helper's `ci-auth` file |
+| uninstall | the original zone link is back and nothing of ZoneCloak is left: files, right, jobs, processes, launchd overrides |
+
+Whatever the run changed is taken away on every exit: the cores, the zone link, the helper, the
+throw-away user.
 
 ## Results layout (`ci-results` branch)
 

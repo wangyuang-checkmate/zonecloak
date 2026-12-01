@@ -1,85 +1,37 @@
 import Foundation
 
-// The main window as a pure function: `WindowModel.build` turns the state of the tool, the
-// apps found on this Mac and what the user is doing in the window into a `WindowContent`, and
-// `WindowModel.reduce` says what a click does. Nothing here needs a Mac; the views draw what
-// `build` returns and hand every click to `reduce`.
+// The main window as a pure function (0.3.0, spec v2 §4): `WindowModel.build` turns what the agent
+// knows (`WindowInput03`) and what the user is doing in the window (`WindowUIState`) into a
+// `WindowContent`, and `WindowModel.reduce` says what a click does. Nothing here needs a Mac; the
+// views draw what `build` returns and hand every click to `reduce`.
+//
+// The rules, and why:
+// - The protection is said first, in words: protected, frozen (by the helper's lock, or by
+//   ZoneCloak itself while the helper is silent), off, or nothing protected yet. Then why, reason
+//   by reason grouped by kind, and what the user can do about each, with the one click that does
+//   it where there is one (System Settings, the VPN client, an administrator's request).
+// - The exit's zone is named on the overview only, and only once the helper composed the exit as
+//   confirmed (or an administrator set the zone): a zone the agent measured that the helper did
+//   not accept may be the real one. Nothing in the window names the client's node.
+// - Everything that changes what is protected or what the system is made to show needs an
+//   administrator: such a click becomes `WindowEffect.adminRequest`, and the helper shows the
+//   dialog. One request at a time (the next would be built from a list the first may change),
+//   none while the helper does not answer, and none from `debug press`: `needsAdministrator` names
+//   the controls only a real click may use (spec review: admin-auth-cannot-succeed, fix 4).
+// - What loses something asks first: restarting apps, switching protection off, setting the zone
+//   by hand, quitting the agent.
 
-/// Whether "restart it once by itself" is in force for an app whose rule asks for it.
-public enum AutoState: String, Equatable, Sendable {
-    case on
-    /// The system is newer than anything that was tested: one clean restart by hand comes first.
-    case needsProof
-    /// A request to quit failed: back to "only say so" until a restart by hand succeeds.
-    case demoted
-}
-
-public enum LoginItemState: String, Equatable, Sendable {
-    case off
-    case on
-    /// Registered, but the user still has to allow it in System Settings.
-    case needsApproval
-}
-
-public enum CheckState: Equatable, Sendable {
-    case never
-    case running
-    case finished(DoctorReport)
-    case failed(String)
-}
-
-/// Everything about the tool that the window shows. The service makes one of these.
-public struct WindowInput: Equatable, Sendable {
-    public var menu: MenuInput
-    public var systemZone: ZoneID
-    public var rules: [BundleID: Rule]
-    public var appPaths: [BundleID: String]
-    /// Apps the tool quit and never reopened, where it now takes the user's word.
-    public var awaiting: Set<BundleID>
-    public var autoState: [BundleID: AutoState]
-    public var loginItem: LoginItemState
-    public var check: CheckState
-    public var environment: EnvironmentState
-    public var notices: [String]
-    public var version: String
-    public var installedInApplications: Bool
-    /// Where new versions are published; `nil` when the build does not say.
-    public var releasesURL: String?
-    public var now: Timestamp
-
-    public init(menu: MenuInput, systemZone: ZoneID, rules: [BundleID: Rule] = [:], appPaths: [BundleID: String] = [:],
-                awaiting: Set<BundleID> = [], autoState: [BundleID: AutoState] = [:], loginItem: LoginItemState = .off,
-                check: CheckState = .never, environment: EnvironmentState = .never, notices: [String] = [], version: String = "",
-                installedInApplications: Bool = true,
-                releasesURL: String? = nil, now: Timestamp = 0) {
-        self.menu = menu
-        self.systemZone = systemZone
-        self.rules = rules
-        self.appPaths = appPaths
-        self.awaiting = awaiting
-        self.autoState = autoState
-        self.loginItem = loginItem
-        self.check = check
-        self.environment = environment
-        self.notices = notices
-        self.version = version
-        self.installedInApplications = installedInApplications
-        self.releasesURL = releasesURL
-        self.now = now
-    }
-}
-
-/// What the user is doing in the window: nothing of it is the tool's state, and none of it is kept.
+/// What the user is doing in the window: nothing of it is the agent's state, and none of it is kept.
 public struct WindowUIState: Equatable, Sendable {
     public var page: WindowPage = .overview
     public var zoneQuery = ""
     public var appQuery = ""
-    /// The app whose fixed zone is being chosen on the zone page.
-    public var fixedZoneFor: BundleID?
-    public var checkSession = false
-    public var checkBrowsers = false
     /// An action that waits for the user's "yes".
     public var pending: WindowAction?
+    /// A request that needs an administrator is out, and the helper's dialog may be showing. No
+    /// second one starts before it is answered: it would be built from a protected list that the
+    /// first may be about to change.
+    public var awaitingAdministrator = false
     public var message: Message?
 
     public struct Message: Equatable, Sendable {
@@ -102,64 +54,43 @@ public enum WindowModel {
 
     // MARK: Building
 
-    // swiftlint:disable:next function_body_length
-    public static func build(_ input: WindowInput, candidates: [AppCandidate], zones: ZoneCatalog,
-                             ui: WindowUIState, language: Language) -> WindowContent {
-        let context = Context(input: input, candidates: candidates, zones: zones, ui: ui, language: language)
-        let page = ui.page
-        let sections: [WindowSection]
+    public static func build(_ input: WindowInput03, ui: WindowUIState) -> WindowContent {
+        let page = Page(input: input, ui: ui)
         let heading: String
         var subheading: String?
         var banners: [NoteItem] = []
-        switch page {
+        let sections: [WindowSection]
+        switch ui.page {
         case .overview:
-            heading = context.t(.wNavOverview)
-            sections = context.overview()
-            if !input.installedInApplications {
-                banners.append(NoteItem(id: "banner.location", tone: .attention, text: context.t(.wNotInApplications)))
-            }
-            for (index, notice) in input.notices.enumerated() {
-                banners.append(NoteItem(id: "banner.notice.\(index)", tone: .attention, text: notice))
-            }
-            // What 0.2 cannot do, said where it is seen first, with the check of what to do meanwhile.
-            banners.append(NoteItem(id: "banner.limits", tone: .attention, text: context.t(.wLimitsBanner),
-                                    actions: [ActionItem(id: "banner.limits.check", title: context.t(.wLimitsCheck),
-                                                         action: .runEnvironmentCheck,
-                                                         enabled: input.environment != .running)]))
+            heading = page.t(.wNavOverview)
+            sections = page.overview()
         case .apps:
-            heading = context.t(.wNavApps)
-            subheading = context.t(.wAppsSub)
-            sections = context.apps()
-            if !input.menu.enabled {
-                // Nothing on this page works while the switch is off; the switch is on another page.
-                banners.append(NoteItem(id: "banner.off", tone: .attention, text: context.t(.wAppsProtectionOff),
-                                        actions: [ActionItem(id: "apps.protection.on", title: context.t(.wSwitchOnButton),
-                                                             action: .setEnabled(true))]))
-            }
+            heading = page.t(.wNavApps)
+            subheading = page.t(.appsSub3)
+            sections = page.apps()
+            if page.headline == .off { banners.append(page.offBanner(id: "banner.off", key: .appsOffBanner)) }
         case .zone:
-            heading = context.t(.wNavZone)
-            // While the zone of one app is being chosen, the line above the list says so instead.
-            subheading = ui.fixedZoneFor == nil ? context.t(.wZoneSub) : nil
-            sections = context.zone()
-            if let app = ui.fixedZoneFor {
-                banners.append(NoteItem(id: "banner.picking", tone: .busy, text: context.t(.wZonePickingFor, ["app": context.name(app)]),
-                                        actions: [ActionItem(id: "zone.cancel", title: context.t(.actionCancel), action: .cancelChoosingZone)]))
-            }
+            heading = page.t(.wNavZone)
+            subheading = page.t(.zoneSub3)
+            sections = page.zone()
         case .check:
-            heading = context.t(.wNavCheck)
-            subheading = context.t(.wCheckSub)
-            sections = context.check()
+            heading = page.t(.wNavCheck)
+            subheading = page.t(.checkSub3)
+            sections = page.check()
         case .settings:
-            heading = context.t(.wNavSettings)
-            sections = context.settings()
+            heading = page.t(.wNavSettings)
+            sections = page.settings()
         }
-        let message = ui.message.map {
+        // A request that waits for an administrator says so, whatever else was said last.
+        let shown = ui.awaitingAdministrator ? WindowUIState.Message(text: page.t(.msgWaitingAdmin), tone: .busy) : ui.message
+        let message = shown.map {
             MessageItem(text: $0.text, tone: $0.tone,
-                        dismiss: ActionItem(id: "message.dismiss", title: context.t(.buttonOK), action: .dismissMessage))
+                        dismiss: ActionItem(id: "message.dismiss", title: page.t(.buttonOK), action: .dismissMessage,
+                                            enabled: !ui.awaitingAdministrator))
         }
-        return WindowContent(page: page, navigation: context.navigation(), heading: heading, subheading: subheading,
+        return WindowContent(page: ui.page, navigation: page.navigation(), heading: heading, subheading: subheading,
                              banners: banners, sections: sections, message: message,
-                             confirmation: ui.pending.flatMap { context.confirmation(for: $0) })
+                             confirmation: ui.pending.flatMap { page.confirmation(for: $0) })
     }
 
     /// The page new versions are published on, from what the build says about where it came
@@ -180,73 +111,121 @@ public enum WindowModel {
         return "https://github.com/\(repository)/releases"
     }
 
+    /// The command that uninstalls this version, as the release notes give it: the uninstaller of
+    /// the same release, run in Terminal (it asks for the password once, through sudo). `nil` for a
+    /// build that is no release ("0.3.0-dev") or does not say where it came from: there is no such
+    /// script to point at, and the window then sends the user to the releases page.
+    public static func uninstallCommand(repository: String?, version: String) -> String? {
+        guard let releases = releasesAddress(repository: repository) else { return nil }
+        let parts = version.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count == 3, parts.allSatisfy({ part in
+            !part.isEmpty && part.count <= 4 && part.unicodeScalars.allSatisfy { $0.value >= 48 && $0.value <= 57 }
+        }) else { return nil }
+        return "curl -fsSL \(releases)/download/v\(version)/uninstall.sh | bash"
+    }
+
+    /// Whether an app can go on the protected list, by the helper's own rules: a proper bundle
+    /// identifier, not ZoneCloak, not a VPN client and not one of the apps that run the session
+    /// (`HelperPolicy.isProtectable`), in /Applications, the user's ~/Applications or one of
+    /// Apple's app folders (`HelperPolicy.isApplicationPath`). The window offers nothing the
+    /// helper would refuse: one refused app would cost the whole list.
+    public static func protectable(bundleID: BundleID, path: String, userHome: String) -> Bool {
+        CLIProtocol.isBundleIdentifier(bundleID) && HelperPolicy.isProtectable(bundleID)
+            && HelperPolicy.isApplicationPath(path, userHome: userHome)
+    }
+
     /// A zone as part of a control's identifier.
     static func zoneKey(_ zone: ZoneID) -> String {
         zone.replacingOccurrences(of: "/", with: ":").replacingOccurrences(of: "+", with: "_p_")
     }
 
+    /// The zone the environment check compares the system zone with: the one the helper set.
+    static func environmentTarget(_ input: WindowInput03) -> ZoneID? {
+        input.helper?.acceptedZone
+    }
+
     // MARK: What a click does
 
     /// Whether the action is carried out only after the user said yes to a question.
-    static func needsConfirmation(_ action: WindowAction, _ input: WindowInput) -> Bool {
+    static func needsConfirmation(_ action: WindowAction) -> Bool {
         switch action {
-        case .relaunch(let app):
-            // Reopening an app that is not running loses nothing.
-            guard !input.awaiting.contains(app), let row = input.menu.rows.first(where: { $0.bundleID == app }) else { return false }
-            return row.status != .notRunning
-        case .relaunchAll, .restoreAll, .quit:
+        case .restartApps(let apps): return !apps.isEmpty
+        case .setEnabled(let on): return !on
+        case .setManualZone, .quit: return true
+        default: return false
+        }
+    }
+
+    /// Whether the action asks the helper for something only an administrator may ask for. Such a
+    /// control is used by a real click only: `debug press` (any program of the user can send it)
+    /// refuses it, so that nothing but the user can bring up the administrator's dialog. A "yes"
+    /// counts as the action it answers.
+    public static func needsAdministrator(_ action: WindowAction, pending: WindowAction? = nil) -> Bool {
+        switch action {
+        case .setEnabled, .protect, .unprotect, .setFreezeChildren, .setManualZone, .followExit, .applyFix:
             return true
+        case .confirm:
+            return pending.map { needsAdministrator($0) } ?? false
         default:
             return false
         }
     }
 
-    /// The window has gone from the screen. Closing it answers an open question with "no", and
-    /// nothing that was only being looked at is kept for the next time: a question, the choice
-    /// of a zone for one app and an old answer would otherwise be the first things shown then.
+    /// The window has gone from the screen. Closing it answers an open question with "no", and an
+    /// old answer is not kept for the next time. A request that waits for an administrator stays
+    /// out: the dialog does not go away with the window, and its answer is still to come.
     public static func closed(_ ui: inout WindowUIState) {
         ui.pending = nil
         ui.message = nil
-        if ui.fixedZoneFor != nil {
-            ui.fixedZoneFor = nil
-            ui.zoneQuery = ""
-            ui.page = .apps
-        }
     }
 
     /// Carries the action out as far as the window itself is concerned and returns what has to
     /// happen outside it.
-    // swiftlint:disable:next cyclomatic_complexity function_body_length
-    public static func reduce(_ ui: inout WindowUIState, _ action: WindowAction, input: WindowInput, language: Language) -> [WindowEffect] {
+    public static func reduce(_ ui: inout WindowUIState, _ action: WindowAction, input: WindowInput03) -> [WindowEffect] {
         switch action {
         case .confirm:
             guard let pending = ui.pending else { return [] }
             ui.pending = nil
-            return perform(&ui, pending, input: input, language: language)
+            return perform(&ui, pending, input: input)
         case .dismissConfirmation:
             ui.pending = nil
             return []
         default:
             // While a question is open nothing else is taken.
             guard ui.pending == nil else { return [] }
-            if needsConfirmation(action, input) {
+            if needsConfirmation(action) {
                 ui.pending = action
                 return []
             }
-            return perform(&ui, action, input: input, language: language)
+            return perform(&ui, action, input: input)
         }
     }
 
     // swiftlint:disable:next cyclomatic_complexity function_body_length
-    private static func perform(_ ui: inout WindowUIState, _ action: WindowAction, input: WindowInput, language: Language) -> [WindowEffect] {
-        func enforce(_ app: BundleID) -> String { (input.rules[app]?.enforce ?? .ask).rawValue }
-        func mode(_ app: BundleID) -> String { input.rules[app]?.mode.text ?? "follow" }
+    private static func perform(_ ui: inout WindowUIState, _ action: WindowAction, input: WindowInput03) -> [WindowEffect] {
+        func t(_ key: StringKey, _ parameters: [String: String] = [:]) -> String { Strings.text(key, input.language, parameters) }
+        /// The list as the helper takes it: the paths it resolved are its own to fill in.
+        func asSent(_ apps: [ProtectedApp]) -> [ProtectedApp] {
+            apps.map { ProtectedApp(bundleID: $0.bundleID, bundlePath: $0.bundlePath, includeForeignChildren: $0.includeForeignChildren) }
+        }
+        func admin(_ request: AdminRequest) -> [WindowEffect] {
+            guard !ui.awaitingAdministrator else { return [] }
+            guard input.helperAnswers else {
+                ui.message = WindowUIState.Message(text: t(.msgHelperSilent), tone: .problem)
+                return []
+            }
+            ui.awaitingAdministrator = true
+            ui.message = nil
+            return [.adminRequest(request)]
+        }
+        let protected = input.protectedApps
+        func isListed(_ app: BundleID) -> Bool { protected.contains { $0.bundleID.lowercased() == app.lowercased() } }
+
         switch action {
         case .confirm, .dismissConfirmation:
             return []
         case .go(let page):
             ui.page = page
-            if page != .zone { ui.fixedZoneFor = nil }
             return []
         case .setQuery(let field, let text):
             switch field {
@@ -257,123 +236,180 @@ public enum WindowModel {
         case .dismissMessage:
             ui.message = nil
             return []
+
         case .setEnabled(let on):
-            return [.service(.setEnabled(on))]
-        case .setZone(let zone):
-            ui.zoneQuery = ""
-            return [.service(.setZone(zone))]
-        case .addApp(let app):
-            ui.appQuery = ""
-            return [.service(.setRule(app: app, mode: "follow", enforce: "ask"))]
-        case .pickOtherApp:
-            return [.pickApp]
-        case .setMode(let app, let chosen):
-            if ui.fixedZoneFor == app {
-                ui.fixedZoneFor = nil
-                ui.zoneQuery = ""
-                ui.page = .apps
+            return admin(.setEnabled(on))
+        case .protect(let app, let path):
+            guard !isListed(app), protected.count < HelperChannel.maxProtectedApps,
+                  protectable(bundleID: app, path: path, userHome: input.userHome) else {
+                ui.message = WindowUIState.Message(text: t(.appsCannotProtect, ["app": Page.appName(app, path: path, input: input)]),
+                                                   tone: .problem)
+                return []
             }
-            return [.service(.setRule(app: app, mode: chosen, enforce: enforce(app)))]
-        case .chooseFixedZone(let app):
-            ui.fixedZoneFor = app
-            ui.zoneQuery = ""
-            ui.page = .zone
-            return []
-        case .cancelChoosingZone:
-            ui.fixedZoneFor = nil
-            ui.zoneQuery = ""
-            ui.page = .apps
-            return []
-        case .setEnforce(let app, let auto):
-            return [.service(.setRule(app: app, mode: mode(app), enforce: auto ? "auto" : "ask"))]
-        case .removeRule(let app):
-            return [.service(.removeRule(app: app))]
-        case .launch(let app):
-            return [.service(.open(app: app, urls: [], restart: false))]
-        case .relaunch(let app):
-            return [.service(.relaunch(app: app))]
-        case .relaunchAll:
-            return [.service(.relaunchAll)]
-        case .cancelRelaunch(let app):
-            return [.service(.cancel(app: app))]
-        case .resume(let app):
-            return [.service(.resume(app: app))]
-        case .setCheckOption(let option, let on):
-            switch option {
-            case .session: ui.checkSession = on
-            case .browsers: ui.checkBrowsers = on
+            let effects = admin(.setProtected(asSent(protected) + [ProtectedApp(bundleID: app, bundlePath: path)]))
+            if !effects.isEmpty { ui.appQuery = "" }
+            return effects
+        case .unprotect(let app):
+            guard isListed(app) else { return [] }
+            return admin(.setProtected(asSent(protected.filter { $0.bundleID.lowercased() != app.lowercased() })))
+        case .setFreezeChildren(let app, let on):
+            guard isListed(app) else { return [] }
+            var list = asSent(protected)
+            for index in list.indices where list[index].bundleID.lowercased() == app.lowercased() {
+                list[index].includeForeignChildren = on
             }
-            return []
-        case .runCheck:
-            guard input.check != .running else { return [] }
-            return [.service(.doctor(session: ui.checkSession, browsers: ui.checkBrowsers))]
-        case .copyReport:
-            guard case .finished(let report) = input.check else { return [] }
-            ui.message = WindowUIState.Message(text: Strings.text(.wReportCopied, language), tone: .good)
-            return [.copyTransient(report.render(language))]
+            return admin(.setProtected(list))
+        case .setManualZone(let zone):
+            guard let canonical = input.zones.canonicalize(zone) else { return [] }
+            let effects = admin(.manualZone(canonical))
+            if !effects.isEmpty { ui.zoneQuery = "" }
+            return effects
+        case .followExit:
+            return admin(.manualZone(nil))
+        case .applyFix(let fix):
+            guard Page.helperFixes.contains(fix) else { return [] }
+            // Every fix wanted so far stays wanted: the request names the whole set.
+            let kept: Set<FixStatus> = [.applied, .pending, .cannotOnThisMac]
+            let wanted = Page.helperFixes.filter { $0 == fix || input.protection.fixes[$0].map(kept.contains) == true }
+            return admin(.applyFixes(wanted))
+
+        case .checkExitNow:
+            return [.checkExit]
+        case .restartApps(let apps):
+            guard !apps.isEmpty else { return [] }
+            // A stopped app cannot answer a request to quit: the restart waits until they run.
+            guard !ProtectionHeadline(input).appsStopped else {
+                ui.message = WindowUIState.Message(text: t(.msgRestartWhileFrozen), tone: .attention)
+                return []
+            }
+            return [.relaunch(apps)]
+        case .runSelfTest:
+            guard input.selfTest != .running else { return [] }
+            guard input.helperAnswers else {
+                ui.message = WindowUIState.Message(text: t(.msgHelperSilent), tone: .problem)
+                return []
+            }
+            return [.runSelfTest]
         case .runEnvironmentCheck:
-            // The button is also on the overview: the result is shown on the check page.
+            // The button is also elsewhere: the result is shown on the check page.
             ui.page = .check
             guard input.environment != .running else { return [] }
             return [.service(.environment(json: false))]
         case .copyEnvironmentReport:
             guard case .finished(let facts) = input.environment else { return [] }
-            ui.message = WindowUIState.Message(text: Strings.text(.wReportCopied, language), tone: .good)
-            let lines = EnvironmentCheck.assess(facts, target: environmentTarget(input), language: language)
-            return [.copyTransient(EnvironmentCheck.render(lines, version: input.version, os: facts.os, language: language))]
-        case .setStartAtLogin(let on):
-            return [.service(.setStartAtLogin(on))]
-        case .openLoginItemsSettings:
-            return [.openLoginItemsSettings]
-        case .restoreAll:
-            return [.service(.restore)]
+            ui.message = WindowUIState.Message(text: t(.wReportCopied), tone: .good)
+            let lines = EnvironmentCheck.assess(facts, target: environmentTarget(input), language: input.language)
+            return [.copyTransient(EnvironmentCheck.render(lines, version: input.version, os: facts.os, language: input.language))]
+        case .dismissMigrationNotes:
+            return [.dismissMigrationNotes]
+        case .quit:
+            ui.message = WindowUIState.Message(text: t(.wQuitting), tone: .busy)
+            return [.service(.quit(handover: false))]
+
+        case .pickOtherApp:
+            return [.pickApp]
+        case .openSettings(let pane):
+            return [.openSettings(pane)]
+        case .openApp(let path):
+            return [.openApp(path: path)]
         case .openURL(let address):
             return [.openURL(address)]
         case .copy(let text):
             return [.copy(text)]
-        case .quit:
-            // A restart that is under way is finished first, which takes seconds: the click was taken.
-            ui.message = WindowUIState.Message(text: Strings.text(.wQuitting, language), tone: .busy)
-            return [.service(.quit(handover: false))]
         }
     }
 
-    /// The zone the environment check compares with: the target as it is now, once one is chosen.
-    static func environmentTarget(_ input: WindowInput) -> ZoneID? {
-        input.menu.zoneChosen ? input.menu.activeZone : nil
-    }
-
-    /// The service has answered a command the window sent: what it said is shown at the bottom.
-    /// The self-check has a page of its own for its result, and a tool that quits says nothing.
-    public static func received(_ ui: inout WindowUIState, exitCode: Int32, output: String, for command: CLICommand) {
-        switch command {
-        case .doctor, .environment, .quit, .status, .version, .showWindow, .debugWindow, .debugDump, .debugPress, .debugShowMenu:
+    /// The agent has answered something the window asked of it: what it said is shown at the
+    /// bottom, in the window's words. The self-test and the environment check have their own
+    /// place for their results, and a command that quits says nothing.
+    public static func received(_ ui: inout WindowUIState, _ answer: WindowAnswer, for effect: WindowEffect, language: Language) {
+        func say(_ key: StringKey, _ tone: Tone, _ parameters: [String: String] = [:]) {
+            ui.message = WindowUIState.Message(text: Strings.text(key, language, parameters), tone: tone)
+        }
+        switch effect {
+        case .adminRequest(let request):
+            ui.awaitingAdministrator = false
+            switch answer {
+            case .done:
+                switch request {
+                case .setProtected: say(.msgProtectedChanged, .good)
+                case .setEnabled(let on): say(on ? .msgProtectionOn : .msgProtectionOff, .good)
+                case .manualZone(let zone): say(zone == nil ? .msgFollowing : .msgManualSet, .good)
+                case .applyFixes: say(.msgFixApplied, .good)
+                case .restoreAll: say(.msgDone, .good)
+                }
+            case .refused: say(.msgRefused, .problem)
+            case .notAuthorized: say(.msgNotAuthorized, .attention)
+            case .unreachable: say(.msgUnreachable, .problem)
+            case .text(let code, let output): show(&ui, code, output)
+            }
+        case .runSelfTest, .relaunch, .checkExit, .dismissMigrationNotes:
+            switch answer {
+            case .done: break
+            case .refused: say(.msgRefused, .problem)
+            case .notAuthorized: say(.msgNotAuthorized, .attention)
+            case .unreachable: say(.msgUnreachable, .problem)
+            case .text(let code, let output): show(&ui, code, output)
+            }
+        case .service(let command):
+            // The window hands the agent these two only, and names no other command: the command
+            // line's set is the agent's to change (0.3.0 retires 0.2's).
+            switch command {
+            case .environment, .quit:
+                return
+            default:
+                if case .text(let code, let output) = answer { show(&ui, code, output) }
+            }
+        case .copy, .copyTransient, .openURL, .openSettings, .openApp, .pickApp:
             return
-        default:
-            break
         }
+    }
+
+    private static func show(_ ui: inout WindowUIState, _ code: Int32, _ output: String) {
         let text = output.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
-        ui.message = WindowUIState.Message(text: text, tone: exitCode == CLIExit.ok ? .good : .problem)
+        ui.message = WindowUIState.Message(text: text, tone: code == CLIExit.ok ? .good : .problem)
     }
 }
 
-// MARK: The pages
+// MARK: - The pages
 
-private struct Context {
-    let input: WindowInput
-    let candidates: [AppCandidate]
-    let zones: ZoneCatalog
+/// One page in the making: the input, the user's state, and how things are put in words.
+struct Page {
+    let input: WindowInput03
     let ui: WindowUIState
-    let language: Language
+
+    /// The fixes the helper carries out (the region format is the agent's own; the automatic time
+    /// zone is no longer done), in the order they are listed.
+    static let helperFixes: [FixID] = [.locationServicesOff, .cityKeysRemoved, .genericComputerName, .ipv6OffOnPhysical, .ipconfigVerboseOff]
+    /// Every fix, in the order the overview lists them.
+    static let fixOrder: [FixID] = [.locationServicesOff, .cityKeysRemoved, .genericComputerName, .ipv6OffOnPhysical, .regionFollowsExit,
+                                    .ipconfigVerboseOff, .automaticZoneOff]
+
+    var language: Language { input.language }
+    var headline: ProtectionHeadline { ProtectionHeadline(input) }
+    /// A request to the helper can be made now.
+    var canAsk: Bool { input.helperAnswers && !ui.awaitingAdministrator }
 
     func t(_ key: StringKey, _ parameters: [String: String] = [:]) -> String {
         Strings.text(key, language, parameters)
     }
 
-    func name(_ app: BundleID) -> String {
-        input.menu.appNames[app] ?? candidates.first { $0.bundleID == app }?.name ?? app
+    // MARK: Names
+
+    /// What an app is called: as the window found it on this Mac, else its bundle's name, else
+    /// its identifier.
+    static func appName(_ app: BundleID, path: String?, input: WindowInput03) -> String {
+        if let found = input.installed.first(where: { $0.bundleID?.lowercased() == app.lowercased() }) { return found.name }
+        let bundle = path ?? input.protectedApps.first { $0.bundleID.lowercased() == app.lowercased() }?.bundlePath
+        if let last = bundle?.split(separator: "/").last, last.hasSuffix(".app"), last.count > 4 { return String(last.dropLast(4)) }
+        return app
     }
+
+    func name(_ app: BundleID) -> String { Page.appName(app, path: nil, input: input) }
+
+    /// Names in a row, as each language writes a list.
+    func list(_ names: [String]) -> String { names.joined(separator: language == .zhHans ? "、" : ", ") }
 
     func offset(_ zone: ZoneID) -> String {
         guard let seconds = TimeZone(identifier: zone)?.secondsFromGMT(for: Date(timeIntervalSince1970: input.now)) else { return "" }
@@ -391,60 +427,10 @@ private struct Context {
         "\(ZoneCatalog.label(for: zone, language: language)) — \(zoneLine(zone))"
     }
 
-    var target: ZoneID { input.menu.activeZone }
-
-    /// The rows of the managed apps, by name: the engine's rows, and a row for every rule the
-    /// engine has nothing to say about yet.
-    var managed: [AppRow] {
-        var rows = input.menu.rows.filter { input.rules[$0.bundleID] != nil }
-        for app in input.rules.keys where !rows.contains(where: { $0.bundleID == app }) {
-            rows.append(AppRow(bundleID: app, status: .notRunning))
-        }
-        return rows.sorted { a, b in
-            let (na, nb) = (ZoneCatalog.fold(name(a.bundleID)), ZoneCatalog.fold(name(b.bundleID)))
-            return na != nb ? na < nb : a.bundleID < b.bundleID
-        }
-    }
-
-    /// Apps without a rule that still run with a zone the tool gave them.
-    var stale: [AppRow] {
-        input.menu.rows.filter { input.rules[$0.bundleID] == nil && $0.status == .stale }
-    }
-
-    /// What "restart all" acts on: the same apps the engine restarts for it (`Planner.pendingRelaunch`).
-    var restartAll: [AppRow] {
-        input.menu.rows.filter { $0.status == .needsRelaunch || $0.status == .paused || $0.pendingInstances > 0 }
-    }
-
-    func isAwaiting(_ row: AppRow) -> Bool { input.awaiting.contains(row.bundleID) }
-
-    /// Why an app still runs with a zone no rule gives it: its rule is gone, or protection is
-    /// off (a rule that is still there has no zone to give then).
-    func staleText(_ app: BundleID) -> String {
-        t(input.rules[app] == nil ? .wStaleText : .wStaleOffText)
-    }
-
-    func tone(_ row: AppRow) -> Tone {
-        if isAwaiting(row) { return .attention }
-        switch row.status {
-        case .active: return row.pendingInstances > 0 ? .attention : .good
-        case .needsRelaunch, .stale, .paused: return .attention
-        case .ineffective: return .problem
-        case .waitingQuit, .relaunching: return .busy
-        case .notRunning, .unmanaged: return .neutral
-        }
-    }
-
-    func status(_ row: AppRow) -> String {
-        if isAwaiting(row) { return t(.wAwaitingStatus) }
-        var text = MenuModel.stateText(row.status, language)
-        if row.pendingInstances > 0 { text += " · " + t(.morePending, ["count": String(row.pendingInstances)]) }
-        if row.externalInstances > 0 { text += " · " + t(.externalInstances, ["count": String(row.externalInstances)]) }
-        return text
-    }
+    // MARK: Navigation
 
     func navigation() -> [NavItem] {
-        let waiting = attention().count
+        let waiting = input.protection.whatToDo.count
         func item(_ page: WindowPage, _ key: StringKey, badge: String? = nil) -> NavItem {
             NavItem(id: "nav.\(page.rawValue)", page: page, title: t(key), badge: badge, selected: ui.page == page)
         }
@@ -457,317 +443,575 @@ private struct Context {
         ]
     }
 
-    // MARK: Overview
-
-    /// What wants the user's attention, most pressing first. Every entry says what it is about
-    /// and carries the button that deals with it.
-    // swiftlint:disable:next function_body_length
-    func attention() -> [NoteItem] {
-        var notes: [NoteItem] = []
-        func button(_ id: String, _ key: StringKey, _ action: WindowAction, prominent: Bool = false) -> ActionItem {
-            ActionItem(id: id, title: t(key), action: action, style: prominent ? .prominent : .normal)
-        }
-        let rows = input.menu.rows.sorted { name($0.bundleID) < name($1.bundleID) }
-        for row in rows where isAwaiting(row) {
-            let app = row.bundleID
-            notes.append(NoteItem(id: "overview.attention.\(app).ask", tone: .attention,
-                                  title: t(.wAskReopenTitle, ["app": name(app)]), text: t(.wAskReopenText),
-                                  actions: [button("overview.attention.\(app).reopen", .wReopen, .relaunch(app), prominent: true),
-                                            button("overview.attention.\(app).leave", .wLeaveClosed, .cancelRelaunch(app))]))
-        }
-        for row in rows where !isAwaiting(row) {
-            let app = row.bundleID
-            let base = "overview.attention.\(app)"
-            switch row.status {
-            case .needsRelaunch:
-                notes.append(NoteItem(id: base + ".needs", tone: .attention, title: t(.wNeedsRestartTitle, ["app": name(app)]),
-                                      text: t(.wNeedsRestartText),
-                                      actions: [button(base + ".restart", .actionRestart, .relaunch(app), prominent: true)]))
-            case .stale:
-                notes.append(NoteItem(id: base + ".needs", tone: .attention, title: t(.wNeedsRestartTitle, ["app": name(app)]),
-                                      text: staleText(app),
-                                      actions: [button(base + ".restart", .actionRestart, .relaunch(app), prominent: true)]))
-            case .paused:
-                notes.append(NoteItem(id: base + ".paused", tone: .attention, title: t(.wPausedTitle, ["app": name(app)]),
-                                      text: t(.wPausedText),
-                                      actions: [button(base + ".restart", .actionRestart, .relaunch(app), prominent: true),
-                                                button(base + ".resume", .wResume, .resume(app))]))
-            case .waitingQuit:
-                notes.append(NoteItem(id: base + ".waiting", tone: .busy, title: t(.wWaitingTitle, ["app": name(app)]),
-                                      text: t(.wWaitingText),
-                                      actions: [button(base + ".cancel", .actionCancel, .cancelRelaunch(app))]))
-            case .ineffective:
-                notes.append(NoteItem(id: base + ".ineffective", tone: .problem, title: t(.wIneffectiveTitle, ["app": name(app)]),
-                                      text: t(.wIneffectiveText),
-                                      actions: [button(base + ".check", .wOpenCheck, .go(.check))]))
-            case .active, .relaunching, .notRunning, .unmanaged:
-                if row.pendingInstances > 0 {
-                    notes.append(NoteItem(id: base + ".needs", tone: .attention, title: t(.wNeedsRestartTitle, ["app": name(app)]),
-                                          text: t(.morePending, ["count": String(row.pendingInstances)]),
-                                          actions: [button(base + ".restart", .actionRestart, .relaunch(app), prominent: true)]))
-                }
-            }
-        }
-        // While the first steps are still listed, starting at login is one of them and is not
-        // said twice.
-        if !showsSteps {
-            switch input.loginItem {
-            case .off:
-                notes.append(NoteItem(id: "overview.attention.login", tone: .attention, title: t(.wNoLoginTitle), text: t(.wNoLoginText),
-                                      actions: [button("overview.attention.login.on", .wTurnOnLogin, .setStartAtLogin(true))]))
-            case .needsApproval:
-                notes.append(NoteItem(id: "overview.attention.login", tone: .attention, title: t(.wLoginApprovalTitle),
-                                      text: t(.wLoginApprovalText),
-                                      actions: [button("overview.attention.login.settings", .wOpenLoginSettings, .openLoginItemsSettings)]))
-            case .on:
-                break
-            }
-        }
-        return notes
+    /// "Protection is off", with the administrator's way to switch it on.
+    func offBanner(id: String, key: StringKey) -> NoteItem {
+        NoteItem(id: id, tone: .attention, text: t(key),
+                 actions: [ActionItem(id: id + ".on", title: t(.btnTurnOn), action: .setEnabled(true), enabled: canAsk)])
     }
 
-    /// The first steps are listed until a zone is chosen and an app is managed: before that the
-    /// tool does nothing for anybody.
-    var showsSteps: Bool { !(input.menu.zoneChosen && !input.rules.isEmpty) }
+    // MARK: Overview
 
-    // swiftlint:disable:next function_body_length
     func overview() -> [WindowSection] {
-        var sections: [WindowSection] = []
-        let enabled = input.menu.enabled
-        let chosen = input.menu.zoneChosen
-        sections.append(WindowSection(id: "overview.status", rows: [
-            .toggle(ToggleItem(id: "overview.enabled", title: t(enabled ? .wSwitchOn : .wSwitchOff),
-                               detail: t(enabled ? .wSwitchOnDetail : .wSwitchOffDetail), isOn: enabled,
-                               turnOn: .setEnabled(true), turnOff: .setEnabled(false))),
-            .value(ValueItem(id: "overview.zone", label: t(.wTargetZone), value: chosen ? zoneFull(target) : t(.wZoneNotChosen),
-                             action: ActionItem(id: "overview.zone.change", title: t(chosen ? .wChange : .wChoose), action: .go(.zone),
-                                                style: chosen ? .normal : .prominent))),
-            .value(ValueItem(id: "overview.system", label: t(.wThisMac), value: zoneLine(input.systemZone))),
-        ]))
-
-        var notes = attention().map { WindowRow.note($0) }
-        let pending = restartAll.count
-        if pending > 1 {
-            notes.append(.actions(id: "overview.attention.all", [
-                ActionItem(id: "overview.restartAll", title: t(.actionRestartAll, ["count": String(pending)]), action: .relaunchAll),
-            ]))
+        // How the protection stands comes first; what changed with the move from 0.2 right after it,
+        // until it has been read.
+        var sections = [WindowSection(id: "overview.status", rows: [.note(status())])]
+        if !input.migrationNotes.isEmpty { sections.append(migration()) }
+        if input.protection.helperReachable && input.protection.enabled && !input.protection.reasons.isEmpty {
+            sections.append(WindowSection(id: "overview.reasons", title: t(.reasonsTitle), rows: input.protection.reasons.map { group in
+                .note(NoteItem(id: "overview.reasons.\(group.kind.rawValue)", tone: .attention, title: t(Page.kindKey(group.kind)),
+                               text: group.reasons.map { t(Page.reasonKey($0)) }.joined(separator: language == .zhHans ? "" : " ")))
+            }))
         }
-        if !notes.isEmpty {
-            sections.append(WindowSection(id: "overview.attention", title: t(.wAttention), rows: notes))
+        if !input.protection.whatToDo.isEmpty {
+            sections.append(WindowSection(id: "overview.todo", title: t(.todoTitle), rows: input.protection.whatToDo.map { .note(advice($0)) }))
         }
-
-        let hasRules = !input.rules.isEmpty
-        let loginDone = input.loginItem == .on
-        if showsSteps {
-            func step(_ id: String, _ done: Bool, _ key: StringKey, _ button: ActionItem) -> WindowRow {
-                .check(CheckLine(id: id, mark: done ? .done : .todo, markText: t(done ? .wDone : .wTodo), text: t(key),
-                                 action: done ? nil : button))
-            }
-            let loginButton = input.loginItem == .needsApproval
-                ? ActionItem(id: "overview.steps.login.settings", title: t(.wOpenLoginSettings), action: .openLoginItemsSettings)
-                : ActionItem(id: "overview.steps.login.on", title: t(.wTurnOnLogin), action: .setStartAtLogin(true))
-            var checked = false
-            if case .finished = input.check { checked = true }
-            sections.append(WindowSection(id: "overview.steps", title: t(.wSteps), rows: [
-                step("overview.steps.zone", chosen, .wStepZone,
-                     ActionItem(id: "overview.steps.zone.go", title: t(.wChoose), action: .go(.zone))),
-                step("overview.steps.apps", hasRules, .wStepApps,
-                     ActionItem(id: "overview.steps.apps.go", title: t(.wAddApps), action: .go(.apps))),
-                step("overview.steps.login", loginDone, .wStepLogin, loginButton),
-                step("overview.steps.check", checked, .wStepCheck,
-                     ActionItem(id: "overview.steps.check.go", title: t(.wOpenCheck), action: .go(.check))),
-            ]))
-        }
-
-        if hasRules {
-            var rows: [WindowRow] = managed.map { row in
-                .app(AppItem(id: "overview.apps.\(row.bundleID)", bundleID: row.bundleID, name: name(row.bundleID),
-                             path: input.appPaths[row.bundleID], status: status(row), tone: tone(row)))
-            }
-            rows.append(.actions(id: "overview.apps.buttons", [
-                ActionItem(id: "overview.apps.manage", title: t(.wManageApps), action: .go(.apps)),
-            ]))
-            sections.append(WindowSection(id: "overview.apps", title: t(.wManaged), rows: rows))
-        }
+        sections.append(exit())
+        sections.append(client())
+        let fixes = fixLines()
+        if !fixes.isEmpty { sections.append(WindowSection(id: "overview.fixes", title: t(.fixesTitle), rows: fixes)) }
         return sections
+    }
+
+    func status() -> NoteItem {
+        let id = "overview.status.note"
+        switch headline {
+        case .connecting:
+            return NoteItem(id: id, tone: .busy, title: t(.hlConnectingTitle), text: t(.hlConnectingText))
+        case .off:
+            return NoteItem(id: id, tone: .attention, title: t(.hlOffTitle), text: t(.hlOffText),
+                            actions: [ActionItem(id: "overview.status.on", title: t(.btnTurnOn), action: .setEnabled(true),
+                                                 style: .prominent, enabled: canAsk)])
+        case .frozenByAgent:
+            return NoteItem(id: id, tone: .problem, title: t(.hlAgentTitle), text: t(.hlAgentText))
+        case .nothingProtected:
+            return NoteItem(id: id, tone: .attention, title: t(.hlNothingTitle), text: t(.hlNothingText),
+                            actions: [ActionItem(id: "overview.status.apps", title: t(.wAddApps), action: .go(.apps), style: .prominent)])
+        case .frozen:
+            return NoteItem(id: id, tone: .attention, title: t(.hlFrozenTitle), text: t(.hlFrozenText))
+        case .thawing:
+            return NoteItem(id: id, tone: .busy, title: t(.hlThawingTitle), text: t(.hlThawingText))
+        case .protected:
+            return NoteItem(id: id, tone: .good, title: t(.hlProtectedTitle), text: t(.hlProtectedText))
+        }
+    }
+
+    static func kindKey(_ kind: LockReasonKind) -> StringKey {
+        switch kind {
+        case .network: return .kindNetwork
+        case .client: return .kindClient
+        case .exit: return .kindExit
+        case .zone: return .kindZone
+        case .systemSetting: return .kindSystemSetting
+        case .agent: return .kindAgent
+        case .power: return .kindPower
+        }
+    }
+
+    // swiftlint:disable:next cyclomatic_complexity
+    static func reasonKey(_ reason: LockReason) -> StringKey {
+        switch reason {
+        case .offline: return .rOffline
+        case .noTunnel: return .rNoTunnel
+        case .proxyOnly: return .rProxyOnly
+        case .proxyNotListening: return .rProxyNotListening
+        case .automaticProxy: return .rAutomaticProxy
+        case .routeUnknown: return .rRouteUnknown
+        case .ipv6OutsideTunnel: return .rIPv6OutsideTunnel
+        case .ipv6Unknown: return .rIPv6Unknown
+        case .dnsOutsideTunnel: return .rDNSOutsideTunnel
+        case .dnsUnknown: return .rDNSUnknown
+        case .clientNotGlobal: return .rClientNotGlobal
+        case .clientTunOff: return .rClientTunOff
+        case .exitUnconfirmed: return .rExitUnconfirmed
+        case .exitDirect: return .rExitDirect
+        case .exitUnstable: return .rExitUnstable
+        case .exitStoppedFollowing: return .rExitStoppedFollowing
+        case .zoneMismatch: return .rZoneMismatch
+        case .zoneChanging: return .rZoneChanging
+        case .automaticZoneOn: return .rAutomaticZoneOn
+        case .automaticZoneUnreadable: return .rAutomaticZoneUnreadable
+        case .locationServicesOn: return .rLocationServicesOn
+        case .locationServicesUnreadable: return .rLocationServicesUnreadable
+        case .agentSilent: return .rAgentSilent
+        case .agentNotRegistered: return .rAgentNotRegistered
+        case .sleeping: return .rSleeping
+        case .wakeUnverified: return .rWakeUnverified
+        }
+    }
+
+    /// A short name of the advice for identifiers.
+    static func adviceKey(_ advice: Advice) -> String {
+        switch advice {
+        case .enableHelperInLoginItems: return "helper"
+        case .enableAgentInLoginItems: return "agent"
+        case .reinstall: return "reinstall"
+        case .connectVPN: return "connect"
+        case .turnOnTUN: return "tun"
+        case .switchClientToGlobal: return "global"
+        case .enableFakeIP: return "fakeip"
+        case .routeDNSThroughVPN: return "dns"
+        case .routeIPv6ThroughVPN: return "ipv6"
+        case .pinOneNode: return "node"
+        case .followAgain: return "follow"
+        case .turnOffLocationServices: return "location"
+        case .restartApps: return "restart"
+        }
+    }
+
+    /// The VPN client the agent recognised, by name, when it recognised one.
+    var clientName: String? {
+        guard let observation = input.client else { return nil }
+        var ids = observation.running
+        if case .read(_, _, let clientID?, _) = observation.status { ids.insert(clientID, at: 0) }
+        for id in ids {
+            if let known = ClientCatalog.all.first(where: { $0.id == id }) { return known.name }
+        }
+        return nil
+    }
+
+    /// The installed copy of the recognised client, for the button that opens it.
+    var clientApp: AppCandidate? {
+        guard let observation = input.client else { return nil }
+        var ids = observation.running
+        if case .read(_, _, let clientID?, _) = observation.status { ids.insert(clientID, at: 0) }
+        for id in ids {
+            guard let known = ClientCatalog.all.first(where: { $0.id == id }) else { continue }
+            let bundleIDs = Set(known.bundleIDs.map { $0.lowercased() })
+            let copies = input.installed.filter { $0.bundleID.map { bundleIDs.contains($0.lowercased()) } ?? false }
+            if let copy = copies.first(where: { $0.path.hasPrefix("/Applications/") }) ?? copies.first { return copy }
+        }
+        return nil
+    }
+
+    func advice(_ item: Advice) -> NoteItem {
+        let base = "overview.todo.\(Page.adviceKey(item))"
+        func note(_ title: StringKey, _ text: StringKey, _ actions: [ActionItem] = [], _ parameters: [String: String] = [:]) -> NoteItem {
+            NoteItem(id: base, tone: .attention, title: t(title, parameters), text: t(text, parameters), actions: actions)
+        }
+        let loginItems = ActionItem(id: base + ".settings", title: t(.btnOpenLoginItems), action: .openSettings(.loginItems), style: .prominent)
+        // What only the VPN client can change: the button opens it, when it was found.
+        var inClient: [ActionItem] = []
+        if let app = clientApp {
+            inClient = [ActionItem(id: base + ".client", title: t(.btnOpenApp, ["app": app.name]), action: .openApp(path: app.path))]
+        }
+        let client = ["client": clientName ?? t(.adYourClient)]
+        switch item {
+        case .enableHelperInLoginItems:
+            return note(.adHelperTitle, .adHelperText, [loginItems])
+        case .enableAgentInLoginItems:
+            return note(.adAgentTitle, .adAgentText, [loginItems])
+        case .reinstall:
+            var actions: [ActionItem] = []
+            if let address = WindowModel.releasesAddress(repository: input.repository) {
+                actions.append(ActionItem(id: base + ".releases", title: t(.wOpenReleases), action: .openURL(address), style: .prominent))
+            }
+            return note(.adReinstallTitle, .adReinstallText, actions)
+        case .connectVPN:
+            return note(.adConnectTitle, .adConnectText, inClient, client)
+        case .turnOnTUN:
+            return note(.adTUNTitle, .adTUNText, inClient, client)
+        case .switchClientToGlobal:
+            return note(.adGlobalTitle, .adGlobalText, inClient, client)
+        case .enableFakeIP:
+            return note(.adFakeIPTitle, .adFakeIPText, inClient, client)
+        case .routeDNSThroughVPN:
+            return note(.adDNSTitle, .adDNSText, inClient, client)
+        case .routeIPv6ThroughVPN:
+            return note(.adIPv6Title, .adIPv6Text, inClient, client)
+        case .pinOneNode:
+            return note(.adNodeTitle, .adNodeText, inClient, client)
+        case .followAgain:
+            return note(.adFollowTitle, .adFollowText, [
+                ActionItem(id: base + ".follow", title: t(.btnFollowAgain), action: .followExit, style: .prominent, enabled: canAsk),
+            ])
+        case .turnOffLocationServices:
+            return note(.adLocationTitle, .adLocationText, [
+                ActionItem(id: base + ".settings", title: t(.btnOpenLocation), action: .openSettings(.locationServices), style: .prominent),
+            ])
+        case .restartApps(let apps):
+            let names = list(apps.map(name))
+            return note(.adRestartTitle, .adRestartText, [
+                ActionItem(id: base + ".restart", title: t(.btnRestartApps), action: .restartApps(apps), style: .prominent,
+                           enabled: !headline.appsStopped),
+            ], ["apps": names])
+        }
+    }
+
+    /// The exit as the window may show it.
+    enum ExitShown: Equatable {
+        case confirmed(ZoneID)
+        case manual(ZoneID?)
+        case checking
+        case failed(ExitFollowStatus.Failure)
+        case notAccepted
+        case direct
+        case unstable
+        case stoppedFollowing
+        case measuredHelperSilent
+    }
+
+    var exitShown: ExitShown {
+        let agent = input.protection.exit
+        func fromAgent() -> ExitShown {
+            switch agent {
+            case .unconfirmed: return .checking
+            case .failed(let failure): return .failed(failure)
+            case .confirmed: return input.protection.helperReachable ? .notAccepted : .measuredHelperSilent
+            case .direct: return .direct
+            case .unstable: return .unstable
+            case .stoppedFollowing: return .stoppedFollowing
+            }
+        }
+        guard input.protection.helperReachable, let composed = input.protection.helperExit else { return fromAgent() }
+        if input.helper?.following == .manual { return .manual(input.helper?.acceptedZone) }
+        switch composed {
+        // The only zone of an exit the window names: the helper accepted it.
+        case .confirmed(let zone): return .confirmed(zone)
+        case .unconfirmed: return fromAgent()
+        case .direct: return .direct
+        case .unstable: return .unstable
+        case .stoppedFollowing: return .stoppedFollowing
+        }
+    }
+
+    func exit() -> WindowSection {
+        var rows: [WindowRow] = []
+        let shown = exitShown
+        // The client's word on the echo belongs to an exit that was measured. While a check runs,
+        // failed, or the regions alternate, it would speak for an exit that is not the one shown,
+        // and a zone set by hand was not measured at all.
+        var measured = false
+        let state: StringKey
+        switch shown {
+        case .confirmed(let zone):
+            rows.append(.value(ValueItem(id: "overview.exit.zone", label: t(.exitZoneLabel), value: zoneFull(zone))))
+            state = .exConfirmed
+            measured = true
+        case .manual(let zone):
+            if let zone = zone { rows.append(.value(ValueItem(id: "overview.exit.zone", label: t(.exitZoneLabel), value: zoneFull(zone)))) }
+            state = .exManual
+        case .checking: state = .exChecking
+        case .failed(.unreachable): state = .exUnreachable
+        case .failed(.noAgreement): state = .exNoAgreement
+        case .failed(.exitMoved): state = .exMoved
+        case .notAccepted: (state, measured) = (.exNotAccepted, true)
+        case .direct: (state, measured) = (.exDirect, true)
+        case .unstable: state = .exUnstable
+        case .stoppedFollowing: state = .exStopped
+        case .measuredHelperSilent: (state, measured) = (.exHelperSilent, true)
+        }
+        rows.append(.value(ValueItem(id: "overview.exit.state", label: t(.exitStateLabel), value: t(state))))
+        if let evidence = input.exitEvidence, measured {
+            let key: StringKey
+            switch evidence {
+            case .throughNode: key = .evThroughNode
+            case .unverified: key = .evUnverified
+            case .direct: key = .evDirect
+            }
+            rows.append(.value(ValueItem(id: "overview.exit.evidence", label: t(.exitEvidenceLabel), value: t(key))))
+        }
+        // A check by hand only while the exit is followed: after "stopped" it is for an
+        // administrator to say, and a zone set by hand is not measured.
+        var following = input.helper.map { $0.following == .following } ?? true
+        if shown == .stoppedFollowing { following = false }
+        rows.append(.actions(id: "overview.exit.buttons", [
+            ActionItem(id: "overview.exit.check", title: t(.btnCheckNow), action: .checkExitNow, enabled: following),
+        ]))
+        return WindowSection(id: "overview.exit", title: t(.exitTitle), rows: rows)
+    }
+
+    func client() -> WindowSection {
+        var rows: [WindowRow] = []
+        var name = clientName
+        if name == nil, let observation = input.client, case .read(_, let core, _, _) = observation.status {
+            switch core {
+            case .mihomo: name = "mihomo"
+            case .singbox: name = "sing-box"
+            case .surge: name = "Surge"
+            case .otherClash: name = t(.clOtherClash)
+            }
+        }
+        rows.append(.value(ValueItem(id: "overview.client.name", label: t(.clientNameLabel), value: name ?? t(.clNone))))
+        let interface: String
+        switch input.client?.status {
+        case nil: interface = t(.clNotRead)
+        case .noInterface?: interface = t(.clNoInterface)
+        case .locked?: interface = t(.clLocked)
+        case .conflicting?: interface = t(.clConflicting)
+        case .read(let state, _, _, _)?:
+            // What the client says about its mode and TUN. Never the node: its name is the user's,
+            // and often names a place.
+            let mode: StringKey
+            switch state.mode {
+            case .global: mode = state.globalEndsDirect ? .modeGlobalDirect : .modeGlobal
+            case .rule: mode = .modeRule
+            case .direct: mode = .modeDirect
+            case .unknown: mode = .modeUnknown
+            }
+            let tun: StringKey = state.tunEnabled.map { $0 ? .tunOn : .tunOff } ?? .tunUnsaid
+            interface = t(.clRead, ["mode": t(mode), "tun": t(tun)])
+        }
+        rows.append(.value(ValueItem(id: "overview.client.interface", label: t(.clientInterfaceLabel), value: interface)))
+        let fake: StringKey = input.dnsFakeIP.map { $0 ? .fakeYes : .fakeNo } ?? .fakeUnknown
+        rows.append(.value(ValueItem(id: "overview.client.fakeip", label: t(.clientFakeIPLabel), value: t(fake))))
+        return WindowSection(id: "overview.client", title: t(.clientTitle), rows: rows)
+    }
+
+    static func fixTitleKey(_ fix: FixID) -> StringKey {
+        switch fix {
+        case .locationServicesOff: return .fxLocation
+        case .automaticZoneOff: return .fxAutoZone
+        case .cityKeysRemoved: return .fxCity
+        case .ipv6OffOnPhysical: return .fxIPv6
+        case .genericComputerName: return .fxName
+        case .regionFollowsExit: return .fxRegion
+        case .ipconfigVerboseOff: return .fxIpconfig
+        }
+    }
+
+    static func fixDoneKey(_ fix: FixID) -> StringKey {
+        switch fix {
+        case .locationServicesOff: return .fdLocation
+        case .automaticZoneOff: return .fdAutoZone
+        case .cityKeysRemoved: return .fdCity
+        case .ipv6OffOnPhysical: return .fdIPv6
+        case .genericComputerName: return .fdName
+        case .regionFollowsExit: return .fdRegion
+        case .ipconfigVerboseOff: return .fdIpconfig
+        }
+    }
+
+    /// How to do by hand what the helper could not do on this Mac.
+    static func fixByHandKey(_ fix: FixID) -> StringKey {
+        switch fix {
+        case .locationServicesOff: return .fhLocation
+        case .automaticZoneOff: return .fhAutoZone
+        case .cityKeysRemoved: return .fhCity
+        case .ipv6OffOnPhysical: return .fhIPv6
+        case .genericComputerName: return .fhName
+        case .regionFollowsExit: return .fhRegion
+        case .ipconfigVerboseOff: return .fhIpconfig
+        }
+    }
+
+    /// What a fix that is asked for waits for: two of them wait for a moment of their own.
+    static func fixPendingKey(_ fix: FixID) -> StringKey {
+        switch fix {
+        case .ipv6OffOnPhysical: return .fpIPv6
+        case .regionFollowsExit: return .fpRegion
+        case .locationServicesOff, .automaticZoneOff, .cityKeysRemoved, .genericComputerName, .ipconfigVerboseOff: return .fpPending
+        }
+    }
+
+    static func fixStatusKey(_ status: FixStatus) -> StringKey {
+        switch status {
+        case .applied: return .fsApplied
+        case .pending: return .fsPending
+        case .cannotOnThisMac: return .fsCannot
+        case .notWanted: return .fsNotWanted
+        }
+    }
+
+    func fixLines() -> [WindowRow] {
+        let fixes = input.fixes
+        return Page.fixOrder.compactMap { fix -> WindowRow? in
+            guard let status = fixes[fix] else { return nil }
+            // No longer carried out: listed only while an earlier version's change still stands.
+            if fix == .automaticZoneOff && status == .notWanted { return nil }
+            let id = "overview.fixes.\(fix.rawValue)"
+            let mark: CheckLine.Mark
+            let detail: String?
+            var action: ActionItem?
+            switch status {
+            case .applied:
+                (mark, detail) = (.done, t(Page.fixDoneKey(fix)))
+            case .pending:
+                (mark, detail) = (.todo, t(Page.fixPendingKey(fix)))
+            case .cannotOnThisMac:
+                (mark, detail) = (.attention, t(Page.fixByHandKey(fix)))
+                if fix == .locationServicesOff {
+                    action = ActionItem(id: id + ".settings", title: t(.btnOpenLocation), action: .openSettings(.locationServices))
+                }
+            case .notWanted:
+                // Only the helper's fixes are applied by an administrator's request; of the agent's
+                // own (the region format) there is nothing to apply here, and nothing to say so.
+                let helpers = Page.helperFixes.contains(fix)
+                (mark, detail) = (.skipped, helpers ? t(.fnNotWanted) : nil)
+                if helpers {
+                    action = ActionItem(id: id + ".apply", title: t(.btnApplyFix), action: .applyFix(fix), enabled: canAsk)
+                }
+            }
+            return .check(CheckLine(id: id, mark: mark, markText: t(Page.fixStatusKey(status)), text: t(Page.fixTitleKey(fix)),
+                                    detail: detail, action: action))
+        }
+    }
+
+    func migration() -> WindowSection {
+        var rows: [WindowRow] = input.migrationNotes.enumerated().map { index, note in
+            .note(NoteItem(id: "overview.migration.\(index)", text: migrationText(note)))
+        }
+        rows.append(.actions(id: "overview.migration.buttons", [
+            ActionItem(id: "overview.migration.dismiss", title: t(.btnGotIt), action: .dismissMigrationNotes),
+        ]))
+        return WindowSection(id: "overview.migration", title: t(.migTitle), rows: rows)
+    }
+
+    func migrationText(_ note: MigrationNote) -> String {
+        switch note {
+        case .scopeDropped: return t(.migScope)
+        case .wasSwitchedOff: return t(.migWasOff)
+        case .chosenZoneReplaced: return t(.migChosenZone)
+        case .ownZoneDropped(let app): return t(.migOwnZone, ["app": name(app)])
+        case .realZoneDropped(let app): return t(.migRealZone, ["app": name(app)])
+        case .notProtected(let app, let reason):
+            let key: StringKey
+            switch reason {
+            case .notInstalled: key = .migNotInstalled
+            case .outsideApplications: key = .migOutside
+            case .vpnClient: key = .migVPNClient
+            case .listFull: key = .migListFull
+            }
+            return t(key, ["app": name(app)])
+        case .unusableRulesDropped(let count): return t(.migUnusable, ["count": String(count)])
+        }
     }
 
     // MARK: Apps
 
-    /// The buttons of a managed app: what its state calls for, and "remove" last.
-    func actions(_ row: AppRow, base: String) -> [ActionItem] {
-        let app = row.bundleID
-        var items: [ActionItem] = []
-        if isAwaiting(row) {
-            items.append(ActionItem(id: base + ".reopen", title: t(.wReopen), action: .relaunch(app), style: .prominent))
-            items.append(ActionItem(id: base + ".leave", title: t(.wLeaveClosed), action: .cancelRelaunch(app)))
-        } else {
-            switch row.status {
-            case .needsRelaunch, .stale:
-                items.append(ActionItem(id: base + ".restart", title: t(.actionRestart), action: .relaunch(app), style: .prominent))
-            case .paused:
-                items.append(ActionItem(id: base + ".restart", title: t(.actionRestart), action: .relaunch(app), style: .prominent))
-                items.append(ActionItem(id: base + ".resume", title: t(.wResume), action: .resume(app)))
-            case .waitingQuit:
-                items.append(ActionItem(id: base + ".cancel", title: t(.actionCancel), action: .cancelRelaunch(app)))
-            case .notRunning:
-                // With protection off no rule has a zone, so nothing can be started "with this
-                // zone" (the status menu withholds the same start).
-                if input.menu.enabled {
-                    items.append(ActionItem(id: base + ".launch", title: t(.actionLaunch), action: .launch(app)))
-                }
-            case .active, .ineffective, .relaunching, .unmanaged:
-                if row.pendingInstances > 0 {
-                    items.append(ActionItem(id: base + ".restart", title: t(.actionRestart), action: .relaunch(app), style: .prominent))
-                }
-            }
-        }
-        items.append(ActionItem(id: base + ".remove", title: t(.wRemove), action: .removeRule(app)))
-        return items
-    }
-
-    func detail(_ row: AppRow) -> String? {
-        if isAwaiting(row) { return t(.wAskReopenText) }
-        switch row.status {
-        case .needsRelaunch: return t(.wNeedsRestartText)
-        case .stale: return staleText(row.bundleID)
-        case .paused: return t(.wPausedText)
-        case .waitingQuit: return t(.wWaitingText)
-        case .ineffective: return t(.wIneffectiveText)
-        case .active(let evidence):
-            // The word after "active" says how much is known; here is what it means.
-            switch evidence {
-            case .verified: return t(.wEvidenceVerified)
-            case .injected: return t(.wEvidenceInjected)
-            case .presumed: return t(.wEvidencePresumed)
-            case .native: return t(.wEvidenceNative)
-            }
-        case .relaunching, .notRunning, .unmanaged:
-            return row.externalInstances > 0 ? t(.wExternalText) : nil
-        }
-    }
-
-    // swiftlint:disable:next function_body_length
     func apps() -> [WindowSection] {
+        // By name, numbers by their value ("App 2" before "App 10").
+        let protected = input.protectedApps.sorted { a, b in
+            let order = ZoneCatalog.fold(name(a.bundleID)).compare(ZoneCatalog.fold(name(b.bundleID)), options: .numeric)
+            return order == .orderedSame ? a.bundleID < b.bundleID : order == .orderedAscending
+        }
+        var restart: Set<String> = []
+        for case .restartApps(let apps) in input.protection.whatToDo { restart.formUnion(apps.map { $0.lowercased() }) }
+        let stopped = headline.appsStopped
         var rows: [WindowRow] = []
-        for row in managed {
-            let app = row.bundleID
-            guard let rule = input.rules[app] else { continue }
-            let base = "apps.row.\(app)"
-            var options = [
-                ChoiceOption(id: base + ".mode.follow", title: t(.wModeFollow, ["zone": target]), action: .setMode(app, "follow")),
-                ChoiceOption(id: base + ".mode.real", title: t(.wModeReal, ["zone": input.systemZone]), action: .setMode(app, "real")),
-            ]
-            var selected = base + ".mode.follow"
-            switch rule.mode {
-            case .follow: break
-            case .real: selected = base + ".mode.real"
-            case .fixed(let zone):
-                selected = base + ".mode.fixed"
-                options.append(ChoiceOption(id: selected, title: t(.wModeFixed, ["zone": zoneLine(zone)]), action: .setMode(app, zone)))
-            }
-            options.append(ChoiceOption(id: base + ".mode.other", title: t(.wModeOther), action: .chooseFixedZone(app)))
-            let mode = ChoiceItem(id: base + ".mode", title: t(.wModeTitle), options: options, selected: selected)
-            let enforce = ChoiceItem(id: base + ".enforce", title: t(.wEnforceTitle), options: [
-                ChoiceOption(id: base + ".enforce.ask", title: t(.wEnforceAsk), action: .setEnforce(app, auto: false)),
-                ChoiceOption(id: base + ".enforce.auto", title: t(.wEnforceAuto), action: .setEnforce(app, auto: true)),
-            ], selected: base + (rule.enforce == .auto ? ".enforce.auto" : ".enforce.ask"))
-            var note: String?
-            if rule.enforce == .auto {
-                switch input.autoState[app] ?? .on {
-                case .on: break
-                case .needsProof: note = t(.wAutoNeedsProof)
-                case .demoted: note = t(.wAutoDemoted)
-                }
-            }
-            rows.append(.app(AppItem(id: base, bundleID: app, name: name(app), path: input.appPaths[app], status: status(row),
-                                     tone: tone(row), detail: detail(row), mode: mode, enforce: enforce, enforceNote: note,
-                                     actions: actions(row, base: base))))
+        if input.helper == nil {
+            rows.append(.note(NoteItem(id: "apps.unavailable", tone: .attention, text: t(.appsNotYet))))
+        } else if !input.helperAnswers {
+            rows.append(.note(NoteItem(id: "apps.unavailable", tone: .attention, text: t(.appsUnavailable))))
         }
-        // An app whose rule was removed while it ran: nothing to set, one thing to do.
-        for row in stale.sorted(by: { name($0.bundleID) < name($1.bundleID) }) {
-            let base = "apps.row.\(row.bundleID)"
-            rows.append(.app(AppItem(id: base, bundleID: row.bundleID, name: name(row.bundleID), path: input.appPaths[row.bundleID],
-                                     status: status(row), tone: tone(row), detail: staleText(row.bundleID),
-                                     actions: [ActionItem(id: base + ".restart", title: t(.actionRestart), action: .relaunch(row.bundleID),
-                                                          style: .prominent)])))
+        for app in protected {
+            let base = "apps.protected.\(app.bundleID)"
+            let restarting = restart.contains(app.bundleID.lowercased())
+            var actions: [ActionItem] = []
+            if restarting {
+                // A stopped app cannot answer a request to quit.
+                actions.append(ActionItem(id: base + ".restart", title: t(.btnRestartApps), action: .restartApps([app.bundleID]), style: .prominent,
+                                          enabled: !stopped))
+            }
+            actions.append(ActionItem(id: base + ".remove", title: t(.btnRemoveApp), action: .unprotect(app.bundleID), enabled: canAsk))
+            let children = ToggleItem(id: base + ".children", title: t(.appsFreezeChildren), isOn: app.includeForeignChildren, enabled: canAsk,
+                                      turnOn: .setFreezeChildren(app.bundleID, true), turnOff: .setFreezeChildren(app.bundleID, false))
+            rows.append(.app(AppItem(id: base, bundleID: app.bundleID, name: name(app.bundleID), path: app.bundlePath,
+                                     status: restarting ? t(.appsRestartStatus) : "", tone: restarting ? .attention : .neutral,
+                                     toggles: [children], actions: actions)))
         }
-        if rows.isEmpty {
-            rows.append(.note(NoteItem(id: "apps.none", text: t(.wNoRules))))
+        if protected.isEmpty && input.helper != nil {
+            rows.append(.note(NoteItem(id: "apps.none", text: t(.appsNone3))))
         }
 
-        let offered = AppCatalog.catalogue(candidates, rules: Set(input.rules.keys))
+        let full = protected.count >= HelperChannel.maxProtectedApps
+        let canAdd = canAsk && !full
+        let listed = Set(protected.map(\.bundleID))
+        let offered = AppCatalog.catalogue(input.installed, rules: listed).filter { app in
+            guard let bundleID = app.bundleID else { return false }
+            return !listed.contains { $0.lowercased() == bundleID.lowercased() }
+                && WindowModel.protectable(bundleID: bundleID, path: app.path, userHome: input.userHome)
+        }
         let matching = AppCatalog.filter(offered, query: ui.appQuery)
         var add: [WindowRow] = [.search(SearchItem(id: "apps.search", field: .app, placeholder: t(.wAppSearch), text: ui.appQuery))]
+        if full {
+            add.append(.note(NoteItem(id: "apps.full", tone: .attention, text: t(.appsFull, ["count": String(HelperChannel.maxProtectedApps)]))))
+        }
         for app in matching.prefix(WindowModel.candidateLimit) {
             guard let bundleID = app.bundleID else { continue }
             add.append(.app(AppItem(id: "apps.add.\(bundleID)", bundleID: bundleID, name: app.name, path: app.path,
                                     status: app.isRunning ? t(.wRunning) : "", tone: .neutral,
-                                    actions: [ActionItem(id: "apps.add.\(bundleID).add", title: t(.wAdd), action: .addApp(bundleID))])))
+                                    actions: [ActionItem(id: "apps.add.\(bundleID).add", title: t(.btnAddApp),
+                                                         action: .protect(bundleID, path: app.path), enabled: canAdd)])))
         }
         if matching.isEmpty, !ui.appQuery.trimmingCharacters(in: .whitespaces).isEmpty {
             add.append(.note(NoteItem(id: "apps.add.none", text: t(.wNoAppMatch))))
         } else if matching.count > WindowModel.candidateLimit {
             add.append(.note(NoteItem(id: "apps.add.more", text: t(.wMoreApps, ["count": String(matching.count - WindowModel.candidateLimit)]))))
         }
-        add.append(.actions(id: "apps.add.buttons", [ActionItem(id: "apps.other", title: t(.wOtherApp), action: .pickOtherApp)]))
+        add.append(.actions(id: "apps.add.buttons", [ActionItem(id: "apps.other", title: t(.wOtherApp), action: .pickOtherApp, enabled: canAdd)]))
         return [
-            WindowSection(id: "apps.managed", title: t(.wManaged), rows: rows),
-            WindowSection(id: "apps.add", title: t(.wAddSection), rows: add, footnote: t(.wRuleFootnote)),
+            // What the switch of every app means, said once.
+            WindowSection(id: "apps.protected", title: t(.appsProtectedTitle), rows: rows,
+                          footnote: protected.isEmpty ? nil : t(.appsFreezeChildrenDetail)),
+            WindowSection(id: "apps.add", title: t(.wAddSection), rows: add, footnote: t(.appsFootnote3)),
         ]
     }
 
     // MARK: Zone
 
     func zone() -> [WindowSection] {
-        var sections: [WindowSection] = []
-        let picking = ui.fixedZoneFor
-        // What is in force: the target zone, or the zone the app in question is fixed to.
-        var current: ZoneID?
-        if let app = picking {
-            if case .fixed(let zone)? = input.rules[app]?.mode { current = zone }
-        } else {
-            if input.menu.zoneChosen { current = target }
-            sections.append(WindowSection(id: "zone.current", title: t(.wCurrent), rows: [
-                .value(ValueItem(id: "zone.target", label: t(.wTargetZone),
-                                 value: input.menu.zoneChosen ? zoneFull(target) : t(.wZoneNotChosen))),
-                .value(ValueItem(id: "zone.system", label: t(.wThisMac), value: zoneLine(input.systemZone))),
-            ]))
+        let helper = input.helper
+        let accepted = helper?.acceptedZone
+        var current: [WindowRow] = []
+        if helper == nil {
+            current.append(.note(NoteItem(id: "zone.unavailable", tone: .attention, text: t(.zoneUnknown))))
+        } else if !input.helperAnswers {
+            current.append(.note(NoteItem(id: "zone.unavailable", tone: .attention, text: t(.zoneUnavailable))))
         }
+        if let helper = helper {
+            current.append(.value(ValueItem(id: "zone.accepted", label: t(.zoneAcceptedLabel),
+                                            value: accepted.map(zoneFull) ?? t(.zoneNoneYet))))
+            let how: StringKey
+            switch helper.following {
+            case .following: how = .zoneFollowing
+            case .stopped: how = .zoneStopped
+            case .manual: how = .zoneManual
+            }
+            current.append(.value(ValueItem(id: "zone.how", label: t(.zoneHowLabel), value: t(how))))
+            if helper.following != .following {
+                current.append(.actions(id: "zone.current.buttons", [
+                    ActionItem(id: "zone.follow", title: t(.btnFollowAgain), action: .followExit, style: .prominent, enabled: canAsk),
+                ]))
+            }
+        }
+        var sections = [WindowSection(id: "zone.current", title: t(.wCurrent), rows: current)]
+
+        let manual = helper?.following == .manual ? accepted : nil
         func item(_ zone: ZoneID, _ label: String) -> WindowRow {
-            let selected = current.map { ZoneCatalog.equivalent($0, zone) } ?? false
-            let action: WindowAction = picking.map { .setMode($0, zone) } ?? .setZone(zone)
+            let selected = manual.map { ZoneCatalog.equivalent($0, zone) } ?? false
             return .zone(ZoneItem(id: "zone.pick.\(WindowModel.zoneKey(zone))", title: label, detail: zoneLine(zone),
-                                  selected: selected, action: action))
+                                  selected: selected, enabled: canAsk, action: .setManualZone(zone)))
         }
+        var rows: [WindowRow] = [
+            .note(NoteItem(id: "zone.manual.about", text: t(.zoneManualAbout))),
+            .search(SearchItem(id: "zone.search", field: .zone, placeholder: t(.wZoneSearch), text: ui.zoneQuery)),
+        ]
         let query = ui.zoneQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-        var rows: [WindowRow] = [.search(SearchItem(id: "zone.search", field: .zone, placeholder: t(.wZoneSearch), text: ui.zoneQuery))]
         if query.isEmpty {
-            rows.append(contentsOf: zones.common.map { item($0, ZoneCatalog.label(for: $0, language: language)) })
-            sections.append(WindowSection(id: "zone.pick", title: t(.wZoneCommon), rows: rows))
+            rows.append(contentsOf: input.zones.common.map { item($0, ZoneCatalog.label(for: $0, language: language)) })
         } else {
-            var matches = zones.search(query, limit: WindowModel.zoneLimit)
+            var matches = input.zones.search(query, limit: WindowModel.zoneLimit)
             // A zone typed out in full is a hit, whatever the place table knows.
-            if matches.isEmpty, let exact = zones.canonicalize(query) {
+            if matches.isEmpty, let exact = input.zones.canonicalize(query) {
                 matches = [ZoneMatch(zone: exact, label: ZoneCatalog.label(for: exact, language: language))]
             }
             if matches.isEmpty {
                 rows.append(.note(NoteItem(id: "zone.none", text: t(.wNoZoneMatch, ["query": query]))))
             }
             rows.append(contentsOf: matches.map { item($0.zone, $0.label) })
-            sections.append(WindowSection(id: "zone.pick", title: t(.wZoneResults), rows: rows))
         }
+        sections.append(WindowSection(id: "zone.manual", title: t(.zoneManualTitle), rows: rows))
         return sections
     }
 
-    // MARK: Self-check
+    // MARK: Check
 
     func check() -> [WindowSection] {
-        environmentSections() + selfCheckSections()
+        environmentSections() + [selfTest(), cannotHide()]
     }
 
-    /// The environment check: conclusions only, worked out here from the facts in memory, so
-    /// that they come in the window's language.
+    /// The environment check (0.2.1): conclusions only, worked out here from the facts in memory,
+    /// against the zone the helper set, so that they come in the window's language.
     func environmentSections() -> [WindowSection] {
         let running = input.environment == .running
         var rows: [WindowRow] = [
@@ -807,97 +1051,124 @@ private struct Context {
         return [WindowSection(id: "check.env", title: t(.wEnvSection), rows: rows)]
     }
 
-    func selfCheckSections() -> [WindowSection] {
-        let running = input.check == .running
-        var run: [WindowRow] = [
-            .note(NoteItem(id: "check.about", text: t(.wCheckAbout))),
-            .toggle(ToggleItem(id: "check.browsers", title: t(.wCheckBrowsers), detail: t(.wCheckBrowsersDetail), isOn: ui.checkBrowsers,
-                               enabled: !running, turnOn: .setCheckOption(.browsers, true), turnOff: .setCheckOption(.browsers, false))),
-            .toggle(ToggleItem(id: "check.session", title: t(.wCheckSession), detail: t(.wCheckSessionDetail), isOn: ui.checkSession,
-                               enabled: !running, turnOn: .setCheckOption(.session, true), turnOff: .setCheckOption(.session, false))),
-            .actions(id: "check.buttons", [ActionItem(id: "check.run", title: t(.wCheckRun), action: .runCheck, style: .prominent,
-                                                      enabled: !running)]),
-        ]
-        if running { run.append(.progress(id: "check.progress", text: t(.wCheckRunning))) }
-        var sections = [WindowSection(id: "check.run", rows: run)]
+    static func selfTestKeys(_ check: SelfTestCheck) -> (title: StringKey, detail: StringKey) {
+        switch check {
+        case .systemIntegrity: return (.stSIP, .sdSIP)
+        case .zoneList: return (.stZoneList, .sdZoneList)
+        case .resolver: return (.stResolver, .sdResolver)
+        case .preboot: return (.stPreboot, .sdPreboot)
+        case .locationServices: return (.stLocation, .sdLocation)
+        case .automaticZone: return (.stAutoZone, .sdAutoZone)
+        case .agentSigning: return (.stSigning, .sdSigning)
+        }
+    }
 
-        switch input.check {
+    func selfTest() -> WindowSection {
+        let running = input.selfTest == .running
+        var rows: [WindowRow] = [
+            .note(NoteItem(id: "check.selftest.about", text: t(.stAbout))),
+            .actions(id: "check.selftest.buttons", [ActionItem(id: "check.run", title: t(.stRun), action: .runSelfTest, style: .prominent,
+                                                               enabled: !running && input.helperAnswers)]),
+        ]
+        if running { rows.append(.progress(id: "check.selftest.progress", text: t(.stRunning))) }
+        switch input.selfTest {
         case .never, .running:
             break
-        case .failed(let reason):
-            sections.append(WindowSection(id: "check.result", title: t(.wCheckResult), rows: [
-                .note(NoteItem(id: "check.summary", tone: .problem, text: t(.wCheckUnavailable, ["reason": reason]))),
-            ]))
+        case .failed:
+            rows.append(.note(NoteItem(id: "check.selftest.summary", tone: .problem, text: t(.stFailed))))
         case .finished(let report):
-            var rows: [WindowRow] = [
-                .note(NoteItem(id: "check.summary", tone: report.passed ? .good : .problem,
-                               text: t(report.passed ? .wCheckPassed : .wCheckFailed))),
-            ]
-            if report.aboveTested {
-                let tested = Compatibility.highestTestedOS.map(String.init).joined(separator: ".")
-                rows.append(.note(NoteItem(id: "check.above", tone: .attention, text: t(.wCheckAboveTested, ["tested": tested]))))
-            }
-            for (index, check) in report.checks.enumerated() {
+            let toLook = report.results.values.filter { $0 != .pass }.count
+            rows.append(.note(NoteItem(id: "check.selftest.summary", tone: report.passed ? .good : .attention,
+                                       text: report.passed ? t(.stPassed) : t(.stFound, ["count": String(toLook)]))))
+            for check in SelfTestCheck.allCases {
+                guard let verdict = report.results[check] else { continue }
+                let keys = Page.selfTestKeys(check)
                 let mark: CheckLine.Mark
                 let word: StringKey
-                switch check.verdict {
-                case .pass: (mark, word) = (.pass, .verdictPass)
-                case .fail: (mark, word) = (.fail, .verdictFail)
-                case .inconclusive: (mark, word) = (.unknown, .verdictInconclusive)
-                case .skipped: (mark, word) = (.skipped, .verdictSkipped)
-                case .info: (mark, word) = (.info, .verdictInfo)
+                switch verdict {
+                case .pass: (mark, word) = (.pass, .svPass)
+                case .attention: (mark, word) = (.attention, .svAttention)
+                case .fail: (mark, word) = (.fail, .svFail)
+                case .unknown: (mark, word) = (.unknown, .svUnknown)
                 }
-                rows.append(.check(CheckLine(id: "check.result.\(index)", mark: mark, markText: t(word),
-                                             text: t(DoctorReport.titleKey(check.id), ["subject": check.subject ?? ""]),
-                                             detail: check.facts.isEmpty ? nil : check.facts.joined(separator: ", "))))
+                rows.append(.check(CheckLine(id: "check.selftest.\(check.rawValue)", mark: mark, markText: t(word), text: t(keys.title),
+                                             detail: verdict == .pass ? nil : t(keys.detail))))
             }
-            rows.append(.actions(id: "check.result.buttons", [
-                ActionItem(id: "check.copy", title: t(.wCopyReport), action: .copyReport, style: .prominent),
-            ]))
-            sections.append(WindowSection(id: "check.result", title: t(.wCheckResult), rows: rows))
-            sections.append(WindowSection(id: "check.report", title: t(.wReport), rows: [
-                .text(TextItem(id: "check.report.text", text: report.render(language))),
-            ]))
         }
-        return sections
+        return WindowSection(id: "check.selftest", title: t(.stTitle), rows: rows)
+    }
+
+    static func cannotHideKey(_ item: CannotHide) -> StringKey {
+        switch item {
+        case .helperVisible: return .chHelperVisible
+        case .linkChangeTime: return .chLinkChangeTime
+        case .prebootStale: return .chPrebootStale
+        case .unifiedLogOffsets: return .chUnifiedLog
+        case .cityKeysReturned: return .chCityKeysReturned
+        case .locationServicesStillOn: return .chLocationStillOn
+        case .webContentNotFrozen: return .chWebContent
+        }
+    }
+
+    func cannotHide() -> WindowSection {
+        var rows: [WindowRow] = [.note(NoteItem(id: "check.cannothide.about", text: t(.chAbout)))]
+        for item in input.protection.cannotHide {
+            let id = "check.cannothide.\(item.rawValue)"
+            var action: ActionItem?
+            if item == .locationServicesStillOn {
+                action = ActionItem(id: id + ".settings", title: t(.btnOpenLocation), action: .openSettings(.locationServices))
+            }
+            rows.append(.check(CheckLine(id: id, mark: .info, markText: t(.chWord), text: t(Page.cannotHideKey(item)), action: action)))
+        }
+        return WindowSection(id: "check.cannothide", title: t(.chTitle), rows: rows)
     }
 
     // MARK: Settings
 
     func settings() -> [WindowSection] {
-        var start: [WindowRow] = []
-        let detail: StringKey
-        switch input.loginItem {
-        case .on: detail = .wLoginOnDetail
-        case .off: detail = .wLoginOffDetail
-        case .needsApproval: detail = .wLoginApprovalText
+        var protection: [WindowRow] = []
+        if !input.helperAnswers {
+            protection.append(.note(NoteItem(id: "settings.unavailable", tone: .attention,
+                                             text: t(input.helper == nil ? .settingsNotYet : .settingsUnavailable))))
         }
-        start.append(.toggle(ToggleItem(id: "settings.login", title: t(.wLoginToggle), detail: t(detail), isOn: input.loginItem != .off,
-                                        turnOn: .setStartAtLogin(true), turnOff: .setStartAtLogin(false))))
-        if input.loginItem == .needsApproval {
-            start.append(.actions(id: "settings.login.buttons", [
-                ActionItem(id: "settings.login.settings", title: t(.wOpenLoginSettings), action: .openLoginItemsSettings, style: .prominent),
-            ]))
+        let on = input.protection.enabled
+        protection.append(.toggle(ToggleItem(id: "settings.enabled", title: t(.protectionToggle),
+                                             detail: t(on ? .protectionOnDetail : .protectionOffDetail), isOn: on, enabled: canAsk,
+                                             turnOn: .setEnabled(true), turnOff: .setEnabled(false))))
+
+        var region: [WindowRow] = [.note(NoteItem(id: "settings.region.about", text: t(.regionNote)))]
+        if let status = input.fixes[.regionFollowsExit] {
+            region.append(.value(ValueItem(id: "settings.region.now", label: t(.regionNowLabel), value: t(Page.fixStatusKey(status)))))
         }
+
         var about: [WindowRow] = [
             .value(ValueItem(id: "settings.version", label: t(.wVersion), value: input.version)),
-            .note(NoteItem(id: "settings.update", text: t(.wUpdateText))),
+            .note(NoteItem(id: "settings.update", text: t(.updateText3))),
         ]
-        if let address = input.releasesURL {
+        if let address = WindowModel.releasesAddress(repository: input.repository) {
             about.append(.actions(id: "settings.about.buttons", [
                 ActionItem(id: "settings.releases", title: t(.wOpenReleases), action: .openURL(address)),
             ]))
         }
+
+        var uninstall: [WindowRow] = []
+        if let command = WindowModel.uninstallCommand(repository: input.repository, version: input.version) {
+            uninstall.append(.note(NoteItem(id: "settings.uninstall.about", text: t(.uninstallText))))
+            uninstall.append(.text(TextItem(id: "settings.uninstall.command", text: command)))
+            uninstall.append(.actions(id: "settings.uninstall.buttons", [
+                ActionItem(id: "settings.uninstall.copy", title: t(.btnCopyCommand), action: .copy(command)),
+            ]))
+        } else {
+            uninstall.append(.note(NoteItem(id: "settings.uninstall.about", text: t(.uninstallElsewhere))))
+        }
+
         return [
-            WindowSection(id: "settings.start", title: t(.wSettingsStart), rows: start),
-            WindowSection(id: "settings.restore", title: t(.wRestoreSection), rows: [
-                .note(NoteItem(id: "settings.restore.about", text: t(.wRestoreText))),
-                .actions(id: "settings.restore.buttons", [
-                    ActionItem(id: "settings.restore", title: t(.wRestoreButton), action: .restoreAll, style: .destructive),
-                ]),
-            ]),
+            WindowSection(id: "settings.protection", title: t(.protectionTitle), rows: protection),
+            WindowSection(id: "settings.region", title: t(.regionTitle), rows: region),
             WindowSection(id: "settings.about", title: t(.wAbout), rows: about),
+            WindowSection(id: "settings.uninstall", title: t(.uninstallTitle), rows: uninstall),
             WindowSection(id: "settings.quit", rows: [
+                .note(NoteItem(id: "settings.quit.about", text: t(.quitAbout))),
                 .actions(id: "settings.quit.buttons", [ActionItem(id: "settings.quit", title: t(.wQuitButton), action: .quit)]),
             ]),
         ]
@@ -913,17 +1184,86 @@ private struct Context {
                              cancel: cancel)
         }
         switch action {
-        case .relaunch(let app):
-            return ask(t(.confirmRestartMessage, ["apps": name(app)]), t(.confirmRestartDetail), t(.actionRestart))
-        case .relaunchAll:
-            let names = restartAll.map { name($0.bundleID) }.sorted().joined(separator: ", ")
-            return ask(t(.confirmRestartMessage, ["apps": names]), t(.confirmRestartDetail), t(.actionRestart))
-        case .restoreAll:
-            return ask(t(.wConfirmRestoreTitle), t(.wConfirmRestoreText), t(.wConfirmRestoreButton), destructive: true)
+        case .restartApps(let apps):
+            return ask(t(.confirmRestartMessage, ["apps": list(apps.map(name))]), t(.confirmRestartDetail3), t(.actionRestart))
+        case .setEnabled(false):
+            return ask(t(.confirmOffTitle), t(.confirmOffText), t(.btnSwitchOff), destructive: true)
+        case .setManualZone(let zone):
+            let label = input.zones.canonicalize(zone).map { ZoneCatalog.label(for: $0, language: language) } ?? zone
+            return ask(t(.confirmManualTitle, ["zone": label]), t(.confirmManualText), t(.btnSetByHand))
         case .quit:
-            return ask(t(.wConfirmQuitTitle), t(.wConfirmQuitText), t(.menuQuit), destructive: true)
+            return ask(t(.wConfirmQuitTitle), t(.confirmQuitText3), t(.menuQuit), destructive: true)
         default:
             return nil
         }
+    }
+}
+
+// MARK: - What the 0.2 service still reports
+
+// `Service.windowInput()` (0.2's engine, which the 0.3.0 agent retires) still makes these. The
+// window no longer shows them; they go with that service.
+
+/// Whether "restart it once by itself" is in force for an app whose rule asks for it.
+public enum AutoState: String, Equatable, Sendable {
+    case on
+    /// The system is newer than anything that was tested: one clean restart by hand comes first.
+    case needsProof
+    /// A request to quit failed: back to "only say so" until a restart by hand succeeds.
+    case demoted
+}
+
+public enum LoginItemState: String, Equatable, Sendable {
+    case off
+    case on
+    /// Registered, but the user still has to allow it in System Settings.
+    case needsApproval
+}
+
+public enum CheckState: Equatable, Sendable {
+    case never
+    case running
+    case finished(DoctorReport)
+    case failed(String)
+}
+
+/// Everything about the 0.2 tool that its window showed. The 0.2 service makes one of these.
+public struct WindowInput: Equatable, Sendable {
+    public var menu: MenuInput
+    public var systemZone: ZoneID
+    public var rules: [BundleID: Rule]
+    public var appPaths: [BundleID: String]
+    /// Apps the tool quit and never reopened, where it now takes the user's word.
+    public var awaiting: Set<BundleID>
+    public var autoState: [BundleID: AutoState]
+    public var loginItem: LoginItemState
+    public var check: CheckState
+    public var environment: EnvironmentState
+    public var notices: [String]
+    public var version: String
+    public var installedInApplications: Bool
+    /// Where new versions are published; `nil` when the build does not say.
+    public var releasesURL: String?
+    public var now: Timestamp
+
+    public init(menu: MenuInput, systemZone: ZoneID, rules: [BundleID: Rule] = [:], appPaths: [BundleID: String] = [:],
+                awaiting: Set<BundleID> = [], autoState: [BundleID: AutoState] = [:], loginItem: LoginItemState = .off,
+                check: CheckState = .never, environment: EnvironmentState = .never, notices: [String] = [], version: String = "",
+                installedInApplications: Bool = true,
+                releasesURL: String? = nil, now: Timestamp = 0) {
+        self.menu = menu
+        self.systemZone = systemZone
+        self.rules = rules
+        self.appPaths = appPaths
+        self.awaiting = awaiting
+        self.autoState = autoState
+        self.loginItem = loginItem
+        self.check = check
+        self.environment = environment
+        self.notices = notices
+        self.version = version
+        self.installedInApplications = installedInApplications
+        self.releasesURL = releasesURL
+        self.now = now
     }
 }

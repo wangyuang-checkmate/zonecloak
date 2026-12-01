@@ -1,0 +1,234 @@
+import Darwin
+import Foundation
+import ZCCore
+
+/// What the helper does with each request (spec v2 §2.2, §3). Every request is decoded strictly in
+/// ZCCore (`HelperChannel.decodeRequest`: size, shape, every field), on the core queue. The replies
+/// never carry an original, the owner or anything of the fingerprint, and a refusal never says why.
+///
+/// - `heartbeat`: the agent's report is taken in (the node guard sees it first) and the status is
+///   the answer, so that the agent sees the helper's own word on the exit at every heartbeat.
+///   Processes the agent saw start are hints: they only make a freeze pass run at once.
+/// - `submitExit`: `HelperPolicy.consider`, then a decision (an accepted zone is written inside a
+///   transition).
+/// - `sessionEnding` / `sessionResumed`: see `HelperSessionState`.
+/// - `selfTest`: read-only, at most once a minute; the answer is the status.
+/// - `admin`: authd first (`Authorizer`), then the request, then the zone guard starts afresh for
+///   the requests that do not clear it themselves.
+extension Helper {
+    func handle(_ data: Data, reply: @escaping (Data) -> Void) {
+        core.async { [self] in
+            let request: HelperRequest
+            do {
+                request = try HelperChannel.decodeRequest(data, catalog: catalog, userHome: ownerHome)
+            } catch {
+                let failure = (error as? HelperMessageError) ?? .malformed
+                log.write("a request was not taken: \(failure.rawValue)")
+                send(failure.reply, reply)
+                return
+            }
+            switch request {
+            case .status:
+                send(.status(status()), reply)
+            case .heartbeat(let agentReport):
+                take(agentReport)
+                send(.status(status()), reply)
+            case .submitExit(let submission):
+                let verdict = HelperPolicy.consider(submission, record: &record, now: now, catalog: catalog)
+                lastSubmission = submission
+                lastVerdict = verdict
+                saveRecord()
+                log.write("an exit was submitted: \(verdict)")
+                reconcile("submission")
+                send(verdict.reply, reply)
+            case .sessionEnding:
+                session.ending(at: clock.now())
+                reconcile("the session is ending")
+                send(.accepted, reply)
+            case .sessionResumed:
+                session.resumed()
+                reconcile("the session goes on")
+                send(.accepted, reply)
+            case .selfTest:
+                runSelfTest { self.send(.status(self.status()), reply) }
+            case .admin(let adminRequest, let authorization):
+                guard !authorizing else {
+                    send(.refused, reply)
+                    return
+                }
+                authorizing = true
+                log.write("an administrative request: \(adminRequest)")
+                Authorizer.queue.async {
+                    let granted = Authorizer.check(authorization, for: adminRequest)
+                    self.core.async {
+                        self.authorizing = false
+                        guard granted else {
+                            self.log.write("the administrator's authorisation was not given")
+                            self.send(.needsAdmin, reply)
+                            return
+                        }
+                        self.perform(adminRequest) { ok in self.send(ok ? .accepted : .refused, reply) }
+                    }
+                }
+            }
+        }
+    }
+
+    private func send(_ message: HelperReply, _ reply: (Data) -> Void) {
+        reply((try? HelperChannel.encode(message)) ?? Data(#"{"reply":"refused"}"#.utf8))
+    }
+
+    /// Takes in the agent's report (validated already).
+    func take(_ agentReport: AgentReport) {
+        report = agentReport
+        reportAt = clock.now()
+        nodeGuard.observe(agentReport)
+        if !agentReport.launchedPids.isEmpty && lock.frozen { freeze() }
+        checkLocationFix()
+        reconcile(nil)
+    }
+
+    // MARK: Administrative requests
+
+    /// Carries out a request an administrator authorised (or root asked for through `admin`).
+    func perform(_ request: AdminRequest, completion: @escaping (Bool) -> Void) {
+        dispatchPrecondition(condition: .onQueue(core))
+        switch request {
+        case .setProtected(let apps):
+            resolveProtected(apps) { resolved in
+                guard let resolved = resolved else {
+                    completion(false)
+                    return
+                }
+                self.record.protectedApps = resolved
+                self.record.zoneGuardRewrites = []
+                self.saveRecord()
+                self.thawUnprotected()
+                self.log.write("the protected list now holds \(resolved.count) apps")
+                self.reconcile("the protected list changed")
+                completion(true)
+            }
+        case .setEnabled(let on):
+            record.enabled = on
+            record.zoneGuardRewrites = []
+            saveRecord()
+            log.write(on ? "protection was turned on" : "protection was turned off")
+            reconcile("protection was switched")
+            completion(true)
+        case .manualZone(let zone):
+            let outcome = HelperPolicy.manual(zone, record: &record, now: now, catalog: catalog)
+            saveRecord()
+            log.write("manual zone: \(outcome)")
+            reconcile("manual zone")
+            if case .refused = outcome { completion(false) } else { completion(true) }
+        case .applyFixes(let fixes):
+            fixState.setWanted(fixes)
+            saveFixes()
+            record.zoneGuardRewrites = []
+            saveRecord()
+            runFixes(reason: "an administrator asked for the fixes", scope: .admin) { completion(true) }
+        case .restoreAll:
+            restoreAll(completion: completion)
+        }
+    }
+
+    /// Resolves the apps as `ProtectedAppResolution` says (real paths, the identifier, Apple's
+    /// folders root's), off the core queue; `nil` when any one cannot be protected.
+    private func resolveProtected(_ apps: [ProtectedApp], completion: @escaping ([ProtectedApp]?) -> Void) {
+        let home = ownerHome
+        fixesQueue.async { [self] in
+            let result = ProtectedAppResolution.resolveAll(apps) { app in Helper.resolve(app, userHome: home) }
+            core.async {
+                switch result {
+                case .success(let resolved): completion(resolved)
+                case .failure(let failure):
+                    self.log.write("the protected list was refused: \(failure.rawValue)")
+                    completion(nil)
+                }
+            }
+        }
+    }
+
+    /// One app: the bundle's real path, its executable's real path, the identifier its Info.plist
+    /// says, and whether both are root's.
+    static func resolve(_ app: ProtectedApp, userHome: String) -> Result<ProtectedApp, ProtectedAppResolution.Failure> {
+        let bundle = RootFiles.realPath(app.bundlePath)
+        let info: (identifier: String?, executable: String?) = bundle.map(RootFiles.bundleInfo) ?? (identifier: nil, executable: nil)
+        let executable = bundle.flatMap { bundle in
+            info.executable.flatMap { RootFiles.realPath(BundleInfo.executablePath(bundle: bundle, name: $0)) }
+        }
+        let rootOwned = [bundle, executable].allSatisfy { path in path.flatMap(RootFiles.ownership)?.uid == 0 }
+        return ProtectedAppResolution.resolve(app, realBundle: bundle, realExecutable: executable, resolvedIdentifier: info.identifier,
+                                              rootOwned: rootOwned, userHome: userHome)
+    }
+
+    // MARK: Restore
+
+    /// Puts the Mac back (the uninstaller's first step, or an administrator's request): the zone
+    /// link with the protected apps still frozen, then the fixes and the stored cities; then the
+    /// record forgets the accepted zone (`HelperPolicy.restoreAll`), protection is left off so that
+    /// nothing freezes again before the helper is removed, and the apps go on.
+    func restoreAll(completion: @escaping (Bool) -> Void) {
+        dispatchPrecondition(condition: .onQueue(core))
+        holdFrozen = true
+        transition = true
+        // No fix is wanted from now on: a check that starts while the restore runs (the stored
+        // cities every minute and after a zone write, IPv6 after a reading of the network) would
+        // otherwise apply again, after the restore, what the restore put back. A run already under
+        // way is ahead of the restore on the fixes queue, which takes back what it did.
+        fixState.setWanted([])
+        saveFixes()
+        freeze()
+        let original = record.originals.zoneLink
+        let listed = listedZones
+        writerQueue.async { [self] in
+            // `admin` with no helper running has not read the list: read here, as root.
+            let names = listed ?? SystemsetupParse.listedZones(Runner.run("/usr/sbin/systemsetup", ["-listtimezones"], timeout: 30).output)
+            let linkBack = original.map { ZoneWriting.restore(original: $0.value, listed: names) } ?? true
+            core.async {
+                if linkBack {
+                    self.record.originals.forget(\.zoneLink)
+                } else {
+                    self.log.write("the zone link could not be put back; its original stays on record")
+                }
+                self.linkText = RootFiles.linkText(ZoneWriting.localtime)
+                self.restoreFixes(nil) { clean in
+                    HelperPolicy.restoreAll(record: &self.record, now: self.now)
+                    self.record.enabled = false
+                    self.fixState.setWanted([])
+                    self.saveFixes()
+                    self.writtenZone = nil
+                    self.transition = false
+                    self.holdFrozen = false
+                    self.saveRecord()
+                    self.log.write("restored: zone link \(linkBack ? "back" : "not back"), fixes \(clean ? "back" : "partly back"); protection off")
+                    self.reconcile("restored")
+                    completion(linkBack)
+                }
+            }
+        }
+    }
+
+    // MARK: Self-test
+
+    /// The read-only self-test, at most once a minute (at the start, and when the agent asks).
+    func runSelfTest(_ completion: @escaping () -> Void) {
+        dispatchPrecondition(condition: .onQueue(core))
+        if let last = selfTestAt, clock.now() - last < 60 {
+            completion()
+            return
+        }
+        selfTestAt = clock.now()
+        let pin = self.pin
+        // A queue of its own: a self-test must not hold up a reading of the network.
+        selfTestQueue.async { [self] in
+            let result = SelfTest.run(pin: pin)
+            core.async {
+                self.selfTest = result
+                self.preboot = result.preboot
+                self.log.write("\(result)")
+                completion()
+            }
+        }
+    }
+}

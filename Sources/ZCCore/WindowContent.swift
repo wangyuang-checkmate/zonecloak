@@ -110,7 +110,7 @@ public struct NoteItem: Equatable, Sendable, Identifiable {
     }
 }
 
-/// One app: what it is running with, its rule, and what can be done about it.
+/// One app: how it stands, what can be set for it, and what can be done about it.
 public struct AppItem: Equatable, Sendable, Identifiable {
     public var id: String
     public var bundleID: BundleID
@@ -119,17 +119,16 @@ public struct AppItem: Equatable, Sendable, Identifiable {
     public var path: String?
     public var status: String
     public var tone: Tone
-    /// A second line: why it is in this state, or what the rule means here.
+    /// A second line: why it is in this state, or what the setting means here.
     public var detail: String?
-    public var mode: ChoiceItem?
-    public var enforce: ChoiceItem?
-    /// Why what `enforce` says is not in force yet, when it is not.
-    public var enforceNote: String?
+    /// Settings of this app alone, each a switch.
+    public var toggles: [ToggleItem]
+    /// Something to know about the app that is not its state ("it cannot be changed now").
+    public var note: String?
     public var actions: [ActionItem]
 
     public init(id: String, bundleID: BundleID, name: String, path: String? = nil, status: String, tone: Tone = .neutral,
-                detail: String? = nil, mode: ChoiceItem? = nil, enforce: ChoiceItem? = nil, enforceNote: String? = nil,
-                actions: [ActionItem] = []) {
+                detail: String? = nil, toggles: [ToggleItem] = [], note: String? = nil, actions: [ActionItem] = []) {
         self.id = id
         self.bundleID = bundleID
         self.name = name
@@ -137,9 +136,8 @@ public struct AppItem: Equatable, Sendable, Identifiable {
         self.status = status
         self.tone = tone
         self.detail = detail
-        self.mode = mode
-        self.enforce = enforce
-        self.enforceNote = enforceNote
+        self.toggles = toggles
+        self.note = note
         self.actions = actions
     }
 }
@@ -150,13 +148,15 @@ public struct ZoneItem: Equatable, Sendable, Identifiable {
     public var title: String
     public var detail: String
     public var selected: Bool
+    public var enabled: Bool
     public var action: WindowAction
 
-    public init(id: String, title: String, detail: String, selected: Bool = false, action: WindowAction) {
+    public init(id: String, title: String, detail: String, selected: Bool = false, enabled: Bool = true, action: WindowAction) {
         self.id = id
         self.title = title
         self.detail = detail
         self.selected = selected
+        self.enabled = enabled
         self.action = action
     }
 }
@@ -375,12 +375,12 @@ public struct WindowContent: Equatable, Sendable {
             case .choice(let item):
                 found.append(contentsOf: item.options.map { Control(id: $0.id, title: $0.title, action: $0.action, enabled: item.enabled) })
             case .app(let item):
-                for choice in [item.mode, item.enforce].compactMap({ $0 }) {
-                    found.append(contentsOf: choice.options.map { Control(id: $0.id, title: $0.title, action: $0.action, enabled: choice.enabled) })
+                for toggle in item.toggles {
+                    found.append(Control(id: toggle.id, title: toggle.title, action: toggle.action, enabled: toggle.enabled))
                 }
                 found.append(contentsOf: item.actions.map(control))
             case .zone(let item):
-                found.append(Control(id: item.id, title: item.title, action: item.action, enabled: true))
+                found.append(Control(id: item.id, title: item.title, action: item.action, enabled: item.enabled))
             case .check(let item):
                 if let action = item.action { found.append(control(action)) }
             case .value(let item):
@@ -404,6 +404,9 @@ public struct WindowContent: Equatable, Sendable {
         func choice(_ item: ChoiceItem) -> String {
             let current = item.options.first { $0.id == item.selected }?.title ?? "?"
             return "\(item.title): <\(current)>"
+        }
+        func toggle(_ item: ToggleItem) -> String {
+            "(\(item.isOn ? "on" : "off")) \(item.title)" + (item.enabled ? "" : " —")
         }
         func note(_ item: NoteItem) -> [String] {
             var lines: [String] = []
@@ -439,19 +442,21 @@ public struct WindowContent: Equatable, Sendable {
                 case .actions(_, let items):
                     lines.append(buttons(items))
                 case .toggle(let item):
-                    lines.append("(\(item.isOn ? "on" : "off")) \(item.title)" + (item.enabled ? "" : " —"))
+                    lines.append(toggle(item))
                     if let detail = item.detail { lines.append("  " + detail) }
                 case .choice(let item):
                     lines.append(choice(item))
                 case .app(let item):
                     lines.append(item.status.isEmpty ? item.name : "\(item.name): \(item.status)")
                     if let detail = item.detail { lines.append("  " + detail) }
-                    let choices = [item.mode, item.enforce].compactMap { $0 }.map(choice)
-                    if !choices.isEmpty { lines.append("  " + choices.joined(separator: "  ")) }
-                    if let note = item.enforceNote { lines.append("  ! " + note) }
+                    for switchItem in item.toggles {
+                        lines.append("  " + toggle(switchItem))
+                        if let detail = switchItem.detail { lines.append("    " + detail) }
+                    }
+                    if let note = item.note { lines.append("  ! " + note) }
                     if !item.actions.isEmpty { lines.append("  " + buttons(item.actions)) }
                 case .zone(let item):
-                    lines.append("\(item.selected ? "(•)" : "( )") \(item.title)  \(item.detail)")
+                    lines.append("\(item.selected ? "(•)" : "( )") \(item.title)  \(item.detail)" + (item.enabled ? "" : " —"))
                 case .check(let item):
                     var line = "[\(item.markText)] \(item.text)"
                     if let action = item.action { line += "  " + button(action) }

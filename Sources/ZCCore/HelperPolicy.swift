@@ -932,8 +932,17 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
     public var fixes: [FixID: FixStatus]
     /// What cannot be hidden on this Mac, in the order of the cases.
     public var cannotHide: [CannotHide]
+    /// The verdicts of the helper's last read-only self-test, by check (`selfTestFields` says
+    /// what a name and a verdict may be: short words, never a value); `nil` when it has none to
+    /// give. The window's self-test page reads them.
+    public var selfTest: [String: String]?
 
-    public init(record: HelperRecord, lock: LockState, exit: ExitState, fixes: [FixID: FixStatus], cannotHide: [CannotHide]) {
+    /// The most checks a self-test reports, and the longest name of a check or a verdict.
+    public static let maxSelfTestChecks = 16
+    public static let maxSelfTestWord = 32
+
+    public init(record: HelperRecord, lock: LockState, exit: ExitState, fixes: [FixID: FixStatus], cannotHide: [CannotHide],
+                selfTest: [String: String]? = nil) {
         protocolVersion = HelperChannel.protocolVersion
         enabled = record.enabled
         following = record.following
@@ -945,6 +954,17 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
         self.exit = exit
         self.fixes = fixes
         self.cannotHide = CannotHide.ordered(cannotHide)
+        self.selfTest = selfTest.flatMap { HelperStatus.isSelfTest($0) ? $0 : nil }
+    }
+
+    /// A self-test's verdicts as the status may carry them: at most `maxSelfTestChecks`, each name
+    /// and verdict a word of ASCII letters of at most `maxSelfTestWord`.
+    static func isSelfTest(_ verdicts: [String: String]) -> Bool {
+        func isWord(_ text: String) -> Bool {
+            !text.isEmpty && text.utf8.count <= maxSelfTestWord
+                && text.utf8.allSatisfy { ($0 >= 65 && $0 <= 90) || ($0 >= 97 && $0 <= 122) }
+        }
+        return verdicts.count <= maxSelfTestChecks && verdicts.allSatisfy { isWord($0.key) && isWord($0.value) }
     }
 
     private static let fields = ["protocolVersion", "enabled", "following", "protectedApps", "homeKnown", "lock", "exit", "fixes",
@@ -953,7 +973,7 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
     // Exactly these fields; the optional ones are left out when there is nothing to say.
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: WireKey.self)
-        try WireKey.expect(HelperStatus.fields, optional: ["followingSince", "acceptedZone"], in: container)
+        try WireKey.expect(HelperStatus.fields, optional: ["followingSince", "acceptedZone", "selfTest"], in: container)
         protocolVersion = try container.decode(Int.self, forKey: "protocolVersion")
         enabled = try container.decode(Bool.self, forKey: "enabled")
         following = try container.decode(HelperRecord.Following.self, forKey: "following")
@@ -972,6 +992,10 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
         }
         self.fixes = fixes
         cannotHide = CannotHide.ordered(try container.decode([CannotHide].self, forKey: "cannotHide"))
+        selfTest = try container.decodeIfPresent([String: String].self, forKey: "selfTest")
+        if let verdicts = selfTest, !HelperStatus.isSelfTest(verdicts) {
+            throw DecodingError.dataCorruptedError(forKey: "selfTest", in: container, debugDescription: "not a self-test's verdicts")
+        }
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -987,6 +1011,7 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
         try container.encode(ExitWire(exit), forKey: "exit")
         try container.encode(Dictionary(uniqueKeysWithValues: fixes.map { ($0.key.rawValue, $0.value.rawValue) }), forKey: "fixes")
         try container.encode(cannotHide, forKey: "cannotHide")
+        try container.encodeIfPresent(selfTest, forKey: "selfTest")
     }
 
     public var description: String {

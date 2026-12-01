@@ -301,10 +301,10 @@ final class EnvironmentTests: XCTestCase {
         // The window's page says the same conclusions and nothing more.
         var input = try XCTUnwrap(WindowSamples.sample("environmentFound")).input
         input.environment = .finished(facts)
-        input.menu.activeZone = "Pacific/Chatham"
+        input.helper?.acceptedZone = "Pacific/Chatham"
         var ui = WindowUIState()
         ui.page = .check
-        let page = WindowModel.build(input, candidates: [], zones: WindowSamples.zones, ui: ui, language: .en)
+        let page = WindowModel.build(input, ui: ui)
         let section = try XCTUnwrap(page.sections.first { $0.id == "check.env" })
         let shown = WindowContent(page: .check, navigation: [], heading: "", sections: [section]).render().joined(separator: "\n")
         for word in forbidden { XCTAssertFalse(shown.contains(word), "\(word) in:\n\(shown)") }

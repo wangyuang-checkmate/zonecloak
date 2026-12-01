@@ -4,11 +4,22 @@
 #
 # The bundle is put together by hand instead of using SwiftPM resources or Xcode, so that
 # its layout is exactly what gets signed and nothing else:
-#   ZoneCloak.app/Contents/MacOS/zonecloak
+#   ZoneCloak.app/Contents/MacOS/zonecloak                     the app, which is also the agent
+#   ZoneCloak.app/Contents/Library/Helpers/dev.lumen.helper    the system helper (zonecloakd): the
+#                                                              installer copies it, as root, from its
+#                                                              own checked copy of the archive into
+#                                                              /Library/PrivilegedHelperTools; it is
+#                                                              never run from the bundle
 #   ZoneCloak.app/Contents/Resources/verify.html
 #   ZoneCloak.app/Contents/Resources/ZoneCloak.icns
 #   ZoneCloak.app/Contents/Helpers/ZCProbe.app            the canary and experiment driver
 #   ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app   the same binary under the App Sandbox
+#
+# The app's main executable and the helper are signed with the hardened runtime and no
+# entitlements: the helper pins the app by its code hash, and the app pins the helper, and a
+# code hash only stands for "this code and nothing else runs in there" when no exception lets
+# other code in (spec-v2 section 0). The installer checks this again before it pins anything; a build
+# that would fail there fails here. Both code hashes go into the build's record.
 
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -24,7 +35,8 @@ stage="dist/stage"
 out="dist/out"
 app="$stage/ZoneCloak.app"
 rm -rf "$stage" "$out"
-mkdir -p "$out" "$app/Contents/MacOS" "$app/Contents/Resources" "$app/Contents/Helpers"
+mkdir -p "$out" "$app/Contents/MacOS" "$app/Contents/Resources" "$app/Contents/Helpers" "$app/Contents/Library/Helpers"
+helper="$app/Contents/Library/Helpers/dev.lumen.helper"
 
 fill() { # fill TEMPLATE DESTINATION [extra sed expression]
   sed -e "s/@SHORT_VERSION@/$short_version/g" \
@@ -36,6 +48,7 @@ fill() { # fill TEMPLATE DESTINATION [extra sed expression]
 }
 
 cp "$bin/zonecloak" "$app/Contents/MacOS/zonecloak"
+cp "$bin/zonecloakd" "$helper"
 cp Resources/verify.html "$app/Contents/Resources/verify.html"
 fill packaging/Info.plist.in "$app/Contents/Info.plist"
 
@@ -63,18 +76,55 @@ make_probe() { # make_probe NAME BUNDLE_ID
 make_probe ZCProbe app.zonecloak.ZCProbe
 make_probe ZCProbeSandboxed app.zonecloak.ZCProbeSandboxed
 
-# Sign nested code first, then the app that contains it. Never --deep for signing:
-# each piece gets exactly the options meant for it.
+# --- signing facts (also run by ci/tests/test_scripts.py, with a stub codesign) ---------------
+# cdhash_of PATH  The code directory hash codesign reports: 40 lowercase hexadecimal digits.
+cdhash_of() {
+  local hash
+  hash="$(codesign -dvvv "$1" 2>&1 | sed -n 's/^CDHash=//p' | head -n 1)"
+  case "$hash" in
+    *[!0-9a-f]* | "") return 1 ;;
+  esac
+  [ "${#hash}" -eq 40 ] || return 1
+  printf '%s\n' "$hash"
+}
+# hardened PATH  The code directory says "runtime" and the signature carries none of the
+# entitlements that let other code into the process.
+hardened() {
+  local flags entitlements key
+  flags="$(codesign -dvvv "$1" 2>&1 | sed -n 's/^CodeDirectory .*flags=0x[0-9a-fA-F]*(\([^)]*\)).*/\1/p' | head -n 1)"
+  case ",$flags," in
+    *,runtime,*) ;;
+    *) echo "$1: the code directory flags are ($flags), without runtime" >&2; return 1 ;;
+  esac
+  entitlements="$(codesign -d --entitlements - "$1" 2>&1)" || { echo "$1: its entitlements cannot be read" >&2; return 1; }
+  for key in com.apple.security.cs.allow-dyld-environment-variables com.apple.security.cs.disable-library-validation \
+             com.apple.security.get-task-allow com.apple.security.cs.allow-unsigned-executable-memory; do
+    case "$entitlements" in
+      *"$key"*) echo "$1: it carries the entitlement $key" >&2; return 1 ;;
+    esac
+  done
+}
+# --- end of the signing facts ---------------------------------------------------------------
+
+# Sign nested code first, then the app that contains it. Never --deep for signing: each piece
+# gets exactly the options meant for it. The helper sits where the bundle's rules seal it as a
+# resource (Contents/Library/Helpers, like Contents/Library/LaunchServices), signed by itself first.
+codesign --force --sign - --timestamp=none --options runtime --identifier dev.lumen.helper "$helper"
 codesign --force --sign - --timestamp=none "$app/Contents/Helpers/ZCProbe.app"
 codesign --force --sign - --timestamp=none --entitlements packaging/ZCProbe-sandbox.entitlements \
   "$app/Contents/Helpers/ZCProbeSandboxed.app"
-codesign --force --sign - --timestamp=none "$app"
+codesign --force --sign - --timestamp=none --options runtime --entitlements packaging/ZoneCloak.entitlements "$app"
 codesign --verify --deep --strict --verbose=2 "$app"
+codesign --verify --strict --verbose=2 "$helper"
+hardened "$app"
+hardened "$helper"
+app_cdhash="$(cdhash_of "$app")"
+helper_cdhash="$(cdhash_of "$helper")"
 
 zip="$out/ZoneCloak-$full_version-$builder.zip"
 ditto -c -k --keepParent "$app" "$zip"
 
-python3 - "$out/build-$builder.json" "$builder" "$full_version" "$zip" <<'PY'
+python3 - "$out/build-$builder.json" "$builder" "$full_version" "$zip" "$app_cdhash" "$helper_cdhash" <<'PY'
 import hashlib, json, subprocess, sys
 
 def run(*cmd):
@@ -83,13 +133,16 @@ def run(*cmd):
     except Exception as error:
         return "unavailable: %s" % type(error).__name__
 
-path, builder, version, archive = sys.argv[1:5]
+path, builder, version, archive, app_cdhash, helper_cdhash = sys.argv[1:7]
 digest = hashlib.sha256(open(archive, "rb").read()).hexdigest()
 info = {
     "builder": builder,
     "version": version,
     "zip": archive.split("/")[-1],
     "sha256": digest,
+    # What the installer pins: the app's main executable (in the helper's "pin") and the helper
+    # (in "helper.pin", for the app). Recorded so that a run can be matched to its build.
+    "cdhash": {"app": app_cdhash, "helper": helper_cdhash},
     "swift": run("swift", "--version").split("\n")[0],
     "xcode": run("xcodebuild", "-version").replace("\n", " "),
     "sdk": run("xcrun", "--show-sdk-version"),

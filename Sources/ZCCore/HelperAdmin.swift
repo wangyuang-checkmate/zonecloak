@@ -1,0 +1,265 @@
+import Foundation
+
+// The helper's maintenance commands for root (0.3.0, WP2): what the installer, the uninstaller and
+// CI run as `sudo /Library/PrivilegedHelperTools/dev.lumen.helper admin <command>`, and the rules
+// that turn a bundle the administrator names into an app the helper may freeze.
+//
+// Root can do all of this anyway (it can edit the root-only record), so the commands give no new
+// privilege; they exist so that nobody edits the record by hand while the helper runs. A running
+// helper owns the record (it holds the record's lock for its whole life): `admin` then hands its
+// request to the helper through a root-only folder (`HelperNames.adminDirectory`) and waits for
+// the reply; with no helper running it carries the request out itself under the same lock.
+//
+// Resolving a protected app (spec v2 §2.6): the helper takes the bundle's real path and the real
+// path of its executable (Contents/MacOS/<CFBundleExecutable>) once, when the app is protected,
+// and keeps them; it never resolves at freeze time, so a link put into /Applications later cannot
+// redirect a freeze. The resolved bundle must say the identifier the request declared, lie where
+// an app may (`HelperPolicy.resolved`), and a copy in Apple's own folders must be root's.
+
+public enum HelperAdminCommand: Equatable, Sendable, Codable, CustomStringConvertible, CustomReflectable {
+    /// The status as the agent would get it, plus whether a helper answered.
+    case status(json: Bool)
+    /// The protected list, as bundle paths (none clears it).
+    case setProtected([String])
+    case setEnabled(Bool)
+    /// Puts back the zone link (with the protected apps still frozen), the fixes and the stored
+    /// cities, then lets the apps go on and leaves protection off (the uninstaller's first step).
+    case restoreAll
+    /// The read-only self-test.
+    case selfTest(json: Bool)
+
+    public static let usage = """
+        usage: dev.lumen.helper admin status [--json]
+               dev.lumen.helper admin set-protected <bundle path>...
+               dev.lumen.helper admin set-enabled on|off
+               dev.lumen.helper admin restore-all
+               dev.lumen.helper admin self-test [--json]
+        """
+
+    /// The arguments after "admin". `nil` for anything else.
+    public static func parse(_ arguments: [String]) -> HelperAdminCommand? {
+        guard let name = arguments.first else { return nil }
+        let rest = Array(arguments.dropFirst())
+        switch name {
+        case "status":
+            guard rest.isEmpty || rest == ["--json"] else { return nil }
+            return .status(json: !rest.isEmpty)
+        case "self-test":
+            guard rest.isEmpty || rest == ["--json"] else { return nil }
+            return .selfTest(json: !rest.isEmpty)
+        case "set-protected":
+            guard rest.count <= HelperChannel.maxProtectedApps, rest.allSatisfy({ $0.hasPrefix("/") && !$0.hasPrefix("--") }) else { return nil }
+            return .setProtected(rest.map(trimmedBundlePath))
+        case "set-enabled":
+            switch rest {
+            case ["on"]: return .setEnabled(true)
+            case ["off"]: return .setEnabled(false)
+            default: return nil
+            }
+        case "restore-all":
+            return rest.isEmpty ? .restoreAll : nil
+        default:
+            return nil
+        }
+    }
+
+    /// "/Applications/Safari.app/" is "/Applications/Safari.app".
+    static func trimmedBundlePath(_ path: String) -> String {
+        var trimmed = path
+        while trimmed.count > 1 && trimmed.hasSuffix("/") { trimmed.removeLast() }
+        return trimmed
+    }
+
+    /// Whether the command changes the record (and so needs the helper, or the record's lock).
+    public var changes: Bool {
+        switch self {
+        case .status, .selfTest: return false
+        case .setProtected, .setEnabled, .restoreAll: return true
+        }
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case command, json, paths, enabled
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        switch try container.decode(String.self, forKey: .command) {
+        case "status": self = .status(json: try container.decode(Bool.self, forKey: .json))
+        case "selfTest": self = .selfTest(json: try container.decode(Bool.self, forKey: .json))
+        case "setProtected":
+            let paths = try container.decode([String].self, forKey: .paths)
+            guard paths.count <= HelperChannel.maxProtectedApps,
+                  paths.allSatisfy({ $0.hasPrefix("/") && $0.utf8.count <= HelperChannel.maxPathBytes }) else {
+                throw DecodingError.dataCorruptedError(forKey: .paths, in: container, debugDescription: "not bundle paths")
+            }
+            self = .setProtected(paths)
+        case "setEnabled": self = .setEnabled(try container.decode(Bool.self, forKey: .enabled))
+        case "restoreAll": self = .restoreAll
+        default: throw DecodingError.dataCorruptedError(forKey: .command, in: container, debugDescription: "unknown command")
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case .status(let json):
+            try container.encode("status", forKey: .command)
+            try container.encode(json, forKey: .json)
+        case .selfTest(let json):
+            try container.encode("selfTest", forKey: .command)
+            try container.encode(json, forKey: .json)
+        case .setProtected(let paths):
+            try container.encode("setProtected", forKey: .command)
+            try container.encode(paths, forKey: .paths)
+        case .setEnabled(let on):
+            try container.encode("setEnabled", forKey: .command)
+            try container.encode(on, forKey: .enabled)
+        case .restoreAll:
+            try container.encode("restoreAll", forKey: .command)
+        }
+    }
+
+    public var description: String {
+        switch self {
+        case .status: return "status"
+        case .selfTest: return "self-test"
+        case .setProtected(let paths): return "set protected (\(paths.count) apps)"
+        case .setEnabled(let on): return on ? "enable protection" : "disable protection"
+        case .restoreAll: return "restore all"
+        }
+    }
+
+    public var customMirror: Mirror { Mirror(self, children: []) }
+}
+
+/// One request of `admin` to the running helper, as a root-only file, and the helper's reply.
+public struct HelperAdminMessage: Equatable, Codable, Sendable {
+    /// Letters, digits and "-" only: the id names the request's and the reply's files.
+    public var id: String
+    public var command: HelperAdminCommand
+
+    public init(id: String, command: HelperAdminCommand) {
+        self.id = id
+        self.command = command
+    }
+
+    public static func isID(_ text: String) -> Bool {
+        !text.isEmpty && text.utf8.count <= 64
+            && text.unicodeScalars.allSatisfy { CharacterSet(charactersIn: "-").contains($0) || ($0.isASCII && CharacterSet.alphanumerics.contains($0)) }
+    }
+
+    public static func requestFile(_ id: String) -> String { "request-\(id).json" }
+    public static func replyFile(_ id: String) -> String { "reply-\(id).json" }
+
+    /// The id of a request file's name, `nil` for any other name.
+    public static func requestID(fileName: String) -> String? {
+        guard fileName.hasPrefix("request-"), fileName.hasSuffix(".json") else { return nil }
+        let id = String(fileName.dropFirst("request-".count).dropLast(".json".count))
+        return isID(id) ? id : nil
+    }
+}
+
+public struct HelperAdminReply: Equatable, Codable, Sendable {
+    public var id: String
+    /// Carried out (or, for a read, answered).
+    public var ok: Bool
+    /// What `admin` prints: JSON for `--json`, else a line of text. Never an original or the owner.
+    public var output: String
+
+    public init(id: String, ok: Bool, output: String) {
+        self.id = id
+        self.ok = ok
+        self.output = output
+    }
+}
+
+// MARK: - Bundles
+
+/// What the helper reads from a bundle's Info.plist, as root: the identifier and the executable's
+/// name, nothing else. The file is the user's: it is read with a bound on its size, and both values
+/// are checked for their form before anything is done with them.
+public enum BundleInfo {
+    /// No Info.plist is larger: a bigger file is not read.
+    public static let maxInfoBytes = 1 << 20
+
+    public static func parse(_ data: Data) -> (identifier: String?, executable: String?) {
+        guard data.count <= maxInfoBytes,
+              let object = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil),
+              let plist = object as? [String: Any] else { return (nil, nil) }
+        let identifier = (plist["CFBundleIdentifier"] as? String).flatMap { CLIProtocol.isBundleIdentifier($0) ? $0 : nil }
+        let executable = (plist["CFBundleExecutable"] as? String).flatMap { isFileName($0) ? $0 : nil }
+        return (identifier, executable)
+    }
+
+    /// A plain file name: no "/", not "." or "..", no control characters, at most 255 bytes.
+    public static func isFileName(_ name: String) -> Bool {
+        !name.isEmpty && name != "." && name != ".." && name.utf8.count <= 255 && !name.contains("/")
+            && name.unicodeScalars.allSatisfy { $0.value >= 0x20 && $0.value != 0x7F }
+    }
+
+    /// Where an executable of this name lies in a bundle.
+    public static func executablePath(bundle: String, name: String) -> String {
+        bundle + "/Contents/MacOS/" + name
+    }
+}
+
+public enum ProtectedAppResolution {
+    /// Why a bundle cannot be protected, for the helper's log only.
+    public enum Failure: String, Error, Equatable, Sendable, CaseIterable {
+        /// The bundle or its executable could not be resolved or read.
+        case unreadable
+        /// Not a bundle identifier, the same app twice, too many, or an app that is never frozen.
+        case notProtectable
+        /// The real path is not one an app may have (`HelperPolicy.resolved`).
+        case path
+        /// The resolved bundle says another identifier than the one declared.
+        case identifier
+        /// A copy in Apple's folders that is not root's.
+        case notRootOwned
+    }
+
+    /// The app as the helper protects it, with the paths resolved; or why not.
+    /// - Parameters:
+    ///   - realBundle: `realpath` of the declared bundle.
+    ///   - realExecutable: `realpath` of the bundle's Contents/MacOS/<CFBundleExecutable>.
+    ///   - resolvedIdentifier: CFBundleIdentifier of the resolved bundle's Info.plist.
+    ///   - rootOwned: the resolved bundle and executable are root's.
+    ///   - userHome: the owner's home folder, for ~/Applications.
+    public static func resolve(_ app: ProtectedApp, realBundle: String?, realExecutable: String?, resolvedIdentifier: String?,
+                               rootOwned: Bool, userHome: String) -> Result<ProtectedApp, Failure> {
+        guard CLIProtocol.isBundleIdentifier(app.bundleID), HelperPolicy.isProtectable(app.bundleID) else { return .failure(.notProtectable) }
+        guard HelperPolicy.isApplicationPath(app.bundlePath, userHome: userHome) else { return .failure(.path) }
+        guard let bundle = realBundle, let executable = realExecutable else { return .failure(.unreadable) }
+        guard let identifier = resolvedIdentifier, identifier.lowercased() == app.bundleID.lowercased() else {
+            return .failure(.identifier)
+        }
+        guard let resolved = HelperPolicy.resolved(app, bundle: bundle, executable: executable, userHome: userHome) else {
+            return .failure(.path)
+        }
+        let inAppleFolder = FreezeScope.appleAppDirectories.contains { bundle.hasPrefix($0 + "/") || app.bundlePath.hasPrefix($0 + "/") }
+        if inAppleFolder && !rootOwned { return .failure(.notRootOwned) }
+        return .success(resolved)
+    }
+
+    /// A whole list: every app resolved, or none (a list the administrator did not ask for is
+    /// never put in place). Duplicates by identifier or path, and more than the list holds, are
+    /// refused.
+    public static func resolveAll(_ apps: [ProtectedApp], resolve one: (ProtectedApp) -> Result<ProtectedApp, Failure>)
+        -> Result<[ProtectedApp], Failure> {
+        guard apps.count <= HelperChannel.maxProtectedApps else { return .failure(.notProtectable) }
+        var identifiers: Set<String> = []
+        var paths: Set<String> = []
+        var out: [ProtectedApp] = []
+        for app in apps {
+            guard identifiers.insert(app.bundleID.lowercased()).inserted, paths.insert(app.bundlePath).inserted else {
+                return .failure(.notProtectable)
+            }
+            switch one(app) {
+            case .success(let resolved): out.append(resolved)
+            case .failure(let failure): return .failure(failure)
+            }
+        }
+        return .success(out)
+    }
+}

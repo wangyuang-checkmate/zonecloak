@@ -1,0 +1,34 @@
+#!/bin/bash
+# plutil -lint FILE, and plutil -extract KEYPATH raw -o - FILE for a JSON file (a key path of
+# names and array positions joined by dots, as the real one takes it).
+#   FAKE_PLUTIL_LINT_FAILS   -lint reports every file as invalid
+printf 'plutil %s\n' "$*" >>"$ZC_FAKE/calls.log"
+case "${1:-}" in
+  -lint)
+    if [ -n "${FAKE_PLUTIL_LINT_FAILS:-}" ]; then echo "$2: Encountered unexpected element" >&2; exit 1; fi
+    if ! grep -q '<plist version="1.0">' "$2" || ! grep -q '</plist>' "$2"; then echo "$2: not a property list" >&2; exit 1; fi
+    echo "$2: OK"
+    ;;
+  -extract)
+    if [ "$#" -ne 6 ] || [ "$3" != raw ] || [ "$4" != -o ] || [ "$5" != - ]; then
+      echo "plutil stub: unexpected arguments: $*" >&2
+      exit 64
+    fi
+    exec python3 -c '
+import json, sys
+path, keys = sys.argv[1], sys.argv[2].split(".")
+try:
+    value = json.load(open(path))
+    for key in keys:
+        value = value[int(key)] if isinstance(value, list) else value[key]
+except Exception:
+    sys.stderr.write("Could not extract value, error: No value at that key path or invalid key path: %s\n" % sys.argv[2])
+    sys.exit(1)
+if isinstance(value, (dict, list)):
+    sys.stderr.write("Could not extract value as raw\n")
+    sys.exit(1)
+print(json.dumps(value) if isinstance(value, bool) else value)
+' "$6" "$2"
+    ;;
+  *) echo "plutil stub: unexpected arguments: $*" >&2; exit 64 ;;
+esac

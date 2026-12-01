@@ -44,8 +44,11 @@ public enum MigrationNote: Equatable, Codable, Sendable, CustomStringConvertible
     public enum UnprotectedReason: String, Codable, Sendable, CaseIterable {
         /// The app could not be found on this Mac.
         case notInstalled
-        /// It is installed outside /Applications and ~/Applications. The helper protects nothing
-        /// else: anywhere else any program of the user could put a copy that stands in for it.
+        /// It is installed outside /Applications, ~/Applications and Apple's own app folders, or
+        /// it is one of the apps that are never frozen (Finder, the Dock, System Settings:
+        /// `HelperPolicy.neverProtected`). The helper protects nothing else: anywhere else any
+        /// program of the user could put a copy that stands in for it, and freezing those would
+        /// stop the session or the way to the switches only the user can turn.
         case outsideApplications
         /// It is a VPN client: freezing it would cut the very tunnel the protection is about.
         case vpnClient
@@ -113,7 +116,7 @@ public enum Migration03 {
     /// would be refused as a whole; cut here, the rest is said in notes.
     public static let maxProtectedApps = 32
     /// A longer path is no application path (PATH_MAX is 1024); the helper refuses it.
-    public static let maxPathBytes = 1024
+    public static let maxPathBytes = HelperChannel.maxPathBytes
 
     /// The 0.3.0 settings for a 0.2.x configuration, and what to tell the user about them.
     ///
@@ -125,7 +128,8 @@ public enum Migration03 {
     ///   - resolvePath: where an app is installed, `nil` when it is not.
     ///
     /// Only apps the helper would take end up on the list: a bundle id of the right form, not
-    /// ZoneCloak, not a VPN client, a path inside an Applications folder, no app twice, at most
+    /// ZoneCloak, not a VPN client, not one of the apps never frozen, a path inside an
+    /// Applications folder or one of Apple's, no app twice, at most
     /// `maxProtectedApps`. These are the helper's own checks of a protected list, made here too so
     /// that one app it would refuse does not cost the whole list.
     public static func migrate(_ config: Config, followedZone: ZoneID?, userHome: String,
@@ -164,6 +168,11 @@ public enum Migration03 {
                 appNotes.append(.notProtected(bundleID, .vpnClient))
                 continue
             }
+            // The helper refuses a list that holds one of these, whole: said here, for the one app.
+            guard HelperPolicy.isProtectable(bundleID) else {
+                appNotes.append(.notProtected(bundleID, .outsideApplications))
+                continue
+            }
             guard let path = resolvePath(bundleID) else {
                 appNotes.append(.notProtected(bundleID, .notInstalled))
                 continue
@@ -188,24 +197,15 @@ public enum Migration03 {
         return MigrationResult(settings: Settings03(protectedApps: apps), notes: notes + appNotes)
     }
 
-    /// Whether a path is one the helper protects: a plain absolute path (no empty, "." or ".."
-    /// component, no control character) to an app bundle inside /Applications or
-    /// ~/Applications, compared by whole components. Elsewhere any program of the user could
-    /// put a copy that stands in for the app.
+    /// Whether a path is one the helper protects: exactly the helper's own rule
+    /// (`HelperPolicy.isApplicationPath`), so that the list the installer hands over is never
+    /// refused for a path: a plain absolute path to an app bundle inside /Applications,
+    /// ~/Applications, or one of Apple's own app folders (/System/Applications, the cryptex Safari
+    /// runs from), compared by whole components. Whether a copy in an Apple folder is root's is
+    /// the helper's to check on the file. Elsewhere any program of the user could put a copy that
+    /// stands in for the app.
     public static func isApplicationPath(_ path: String, userHome: String) -> Bool {
-        guard path.utf8.count <= maxPathBytes, isPlainAbsolutePath(path) else { return false }
-        guard let name = path.utf8.split(separator: UInt8(ascii: "/")).last, name.count > 4,
-              name.suffix(4).elementsEqual(".app".utf8) else { return false }
-        return ["/Applications/", userHome + "/Applications/"].contains { path.utf8.starts(with: $0.utf8) }
-    }
-
-    private static func isPlainAbsolutePath(_ path: String) -> Bool {
-        let bytes = Array(path.utf8)
-        guard bytes.first == UInt8(ascii: "/"), !bytes.contains(where: { $0 < 0x20 || $0 == 0x7F }) else { return false }
-        guard bytes.count > 1 else { return true }
-        return bytes.dropFirst().split(separator: UInt8(ascii: "/"), omittingEmptySubsequences: false).allSatisfy { part in
-            !part.isEmpty && !part.elementsEqual(".".utf8) && !part.elementsEqual("..".utf8)
-        }
+        HelperPolicy.isApplicationPath(path, userHome: userHome)
     }
 
     /// VPN clients by their bundle ids, without regard to case.
