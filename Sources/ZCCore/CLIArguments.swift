@@ -28,67 +28,40 @@ public enum CLIArguments {
             return """
             usage: zonecloak <command>
 
-              status [--json]                 what each managed app is running with
-              zone <zone>                     the zone that "follow" rules use: Asia/Tokyo, or the name
-                                              of a place such as Tokyo, 东京 or "New York"
-              rule set <app> [follow|real|<zone>] [--auto|--ask]
-                                              manage an app: follow the zone above (default), keep the real
-                                              zone, or always use one zone; --auto restarts it once by itself
-                                              when it was started outside ZoneCloak (default: only say so)
-              rule remove <app>               stop managing an app
-              doctor [--session] [--browsers] run the self-check and print the report; --session also tests
-                                              session-wide variables, --browsers starts a throw-away
-                                              instance of each supported browser
+              status [--json]                 the protection: protected or frozen, why, what to do
               environment [--json]            check what this Mac shows other apps around the VPN (read-only;
                                               the report holds conclusions, no zone names or addresses)
-              open <app> [url...] [--restart]
-                                              start an app with its zone, or hand it web addresses;
-                                              --restart first restarts an instance that runs in the wrong zone
-              relaunch <app> | --all          restart apps that need it
-              cancel <app>                    stop waiting for an app to quit (it is then not reopened)
-              resume <app>                    allow automatic repair again after it was paused
-              enable | disable                the master switch
-              autostart on | off              start ZoneCloak with the login session
-              restore                         undo every change ZoneCloak made outside itself
+              doctor                          ask the system helper for its read-only self-test
               show [overview|apps|zone|check|settings]
                                               open the ZoneCloak window, on that page
-              quit                            quit ZoneCloak
+              restore                         undo what ZoneCloak changed in your own settings
+              autostart off                   remove the login item of ZoneCloak 0.2
+              quit                            quit ZoneCloak (its LaunchAgent starts it again; protection
+                                              is switched off in the window)
               version
 
-            <app> is a bundle identifier (com.google.Chrome), the path of an app, or one of:
-            chrome, edge, firefox, safari.
+            ZoneCloak 0.3 sets the system time zone itself, from the VPN exit. The commands of 0.2 that
+            gave apps a zone of their own (zone, rule, open, relaunch, cancel, resume, enable, disable)
+            are gone: use the window.
             """
         case .zhHans:
             return """
             用法：zonecloak <命令>
 
-              status [--json]                 每个受管应用当前带着哪个时区
-              zone <时区>                     “跟随”规则使用的时区：Asia/Tokyo，或地名，如 东京、Tokyo、"New York"
-              rule set <应用> [follow|real|<时区>] [--auto|--ask]
-                                              管理一个应用：follow 跟随上面的时区（默认），real 保持真实时区，
-                                              或固定用某个时区；--auto 表示它在 ZoneCloak 之外被启动时
-                                              自动重启一次（默认 --ask：只提示）
-              rule remove <应用>              不再管理该应用
-              doctor [--session] [--browsers] 运行自检并输出报告；--session 加测会话变量，
-                                              --browsers 为每个支持的浏览器启动一个临时实例
+              status [--json]                 保护状态：受保护还是已冻结、原因、可以做什么
               environment [--json]            检查这台 Mac 围绕 VPN 让其他应用看到了什么（只读；
                                               报告只写结论，不含时区名和地址）
-              open <应用> [网址…] [--restart]
-                                              以它的时区启动应用，或把网址交给它；
-                                              --restart 表示先重启正以错误时区运行的实例
-              relaunch <应用> | --all         重启需要重启的应用
-              cancel <应用>                   不再等待该应用退出（之后也不会重开它）
-              resume <应用>                   解除“已暂停”，重新允许自动修复
-              enable | disable                总开关
-              autostart on | off              登录时启动 ZoneCloak
-              restore                         撤销 ZoneCloak 对外做过的每一处改动
+              doctor                          请系统助手运行只读自检
               show [overview|apps|zone|check|settings]
                                               打开 ZoneCloak 的窗口，并停在指定的那一页
-              quit                            退出 ZoneCloak
+              restore                         撤销 ZoneCloak 在你自己的设置里做过的改动
+              autostart off                   移除 ZoneCloak 0.2 的登录项
+              quit                            退出 ZoneCloak（它的登录代理会再次启动它；
+                                              关闭保护请在窗口里操作）
               version
 
-            <应用> 可以是包标识（com.google.Chrome）、应用的路径，或以下简称之一：
-            chrome、edge、firefox、safari。
+            ZoneCloak 0.3 按 VPN 出口直接设定系统时区。0.2 中给单个应用另配时区的命令
+            （zone、rule、open、relaunch、cancel、resume、enable、disable）已经取消，请在窗口里操作。
             """
         }
     }

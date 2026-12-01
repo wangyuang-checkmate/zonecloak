@@ -300,3 +300,67 @@ public struct StatusSnapshot: Equatable, Codable, Sendable {
         }
     }
 }
+
+// MARK: - The 0.3.0 status menu
+
+extension MenuModel {
+    /// The most "what to do" lines the menu shows; the rest are in the window.
+    static let adviceLines = 3
+
+    /// The status menu of 0.3.0 (spec v2 §4): how the protection stands; while the helper's lock
+    /// holds, why, by kind; what to do, each on a line of its own (a menu cuts a long title short
+    /// in the middle); the window; and quitting, which asks first (`quitQuestion`): the system
+    /// starts the agent again, and only the switch stops the protection. No zone is named here.
+    public static func build(_ input: WindowInput03) -> [MenuItem] {
+        let language = input.language
+        func t(_ key: StringKey, _ parameters: [String: String] = [:]) -> String { Strings.text(key, language, parameters) }
+        let page = Page(input: input, ui: WindowUIState())
+        let headline = ProtectionHeadline(input)
+        var items = [MenuItem(kind: .header, title: t(headlineKey(headline)), command: .openWindow)]
+        let kinds = input.protection.reasons.map { t(Page.kindKey($0.kind)) }
+        if headline == .frozen, !kinds.isEmpty {
+            items.append(MenuItem(kind: .note, title: t(.menuWhy, ["kinds": page.list(kinds)])))
+        }
+        let advice = input.protection.whatToDo
+        for item in advice.prefix(adviceLines) {
+            items.append(MenuItem(kind: .note, title: "⚠ " + (page.advice(item).title ?? "")))
+        }
+        if advice.count > adviceLines {
+            items.append(MenuItem(kind: .note, title: "⚠ " + t(.menuMoreToDo, ["count": String(advice.count - adviceLines)])))
+        }
+        items.append(.separator)
+        items.append(MenuItem(kind: .action, title: t(.menuOpenWindow), command: .openWindow))
+        items.append(.separator)
+        items.append(MenuItem(kind: .action, title: t(.wQuitButton), command: .quit))
+        return items
+    }
+
+    static func headlineKey(_ headline: ProtectionHeadline) -> StringKey {
+        switch headline {
+        case .connecting: return .menuHeadConnecting
+        case .off: return .menuHeadOff
+        case .frozenByAgent: return .menuHeadAgent
+        case .nothingProtected: return .menuHeadNothing
+        case .frozen: return .menuHeadFrozen
+        case .thawing: return .menuHeadThawing
+        case .protected: return .menuHeadProtected
+        }
+    }
+
+    /// What the menu bar shows next to the picture: a word while the protected apps are stopped
+    /// (that must be seen at a glance), "…" while the helper has not answered yet, "!" while
+    /// something else wants doing, and nothing while all is well.
+    public static func statusMark(_ input: WindowInput03) -> String {
+        let headline = ProtectionHeadline(input)
+        if headline.appsStopped { return " " + Strings.text(.menuMarkFrozen, input.language) }
+        if headline == .connecting { return " …" }
+        return input.protection.whatToDo.isEmpty ? "" : " !"
+    }
+
+    /// The question before the agent quits, from the menu or the app's own Quit: the same one the
+    /// window asks.
+    public static func quitQuestion(language: Language) -> (title: String, text: String, quit: String, cancel: String) {
+        (Strings.text(.wConfirmQuitTitle, language), Strings.text(.confirmQuitText3, language), Strings.text(.menuQuit, language),
+         Strings.text(.actionCancel, language))
+    }
+}

@@ -1,0 +1,32 @@
+#!/bin/bash
+# security authorizationdb read|write|remove RIGHT over files: $ZC_FAKE/authdb/<right> holds the
+# definition as written (write reads it from standard input, as the real one does).
+#   FAKE_SECURITY_WRITE_EXIT   write fails with this status
+#   FAKE_SECURITY_STORES       write stores this text instead of what it was given
+#   FAKE_SECURITY_REMOVE_EXIT  remove fails with this status
+printf 'security %s\n' "$*" >>"$ZC_FAKE/calls.log"
+if [ "${1:-}" != authorizationdb ] || [ "$#" -ne 3 ]; then
+  echo "security stub: unexpected arguments: $*" >&2
+  exit 64
+fi
+store="$ZC_FAKE/authdb/$3"
+case "$2" in
+  read)
+    if [ ! -f "$store" ]; then echo "NO (-60005)" >&2; exit 1; fi
+    cat "$store"
+    echo "YES (0)" >&2
+    ;;
+  write)
+    mkdir -p "$ZC_FAKE/authdb"
+    if [ -n "${FAKE_SECURITY_WRITE_EXIT:-}" ]; then cat >/dev/null; echo "NO (-60005)" >&2; exit "$FAKE_SECURITY_WRITE_EXIT"; fi
+    if [ -n "${FAKE_SECURITY_STORES:-}" ]; then cat >/dev/null; printf '%s\n' "$FAKE_SECURITY_STORES" >"$store"; else cat >"$store"; fi
+    echo "YES (0)" >&2
+    ;;
+  remove)
+    [ -z "${FAKE_SECURITY_REMOVE_EXIT:-}" ] || { echo "NO (-60005)" >&2; exit "$FAKE_SECURITY_REMOVE_EXIT"; }
+    if [ ! -f "$store" ]; then echo "NO (-60008)" >&2; exit 1; fi
+    rm -f "$store"
+    echo "YES (0)" >&2
+    ;;
+  *) echo "security stub: unexpected arguments: $*" >&2; exit 64 ;;
+esac

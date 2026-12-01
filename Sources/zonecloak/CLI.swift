@@ -21,9 +21,11 @@ enum CommandLineTool {
     static let passedOn = ["ZC_HOME", "ZC_LANG", "ZC_DEBUG_ENV_UNREADABLE"]
 
     /// The mark on an app the command line started. Such an app is there to answer a command,
-    /// and leaves again when it finds none waiting (`Store.beginAppStart`).
+    /// and leaves again when it finds none waiting (`Store.beginAppStart`). The LaunchAgent the
+    /// installer writes sets it to `launchd`: the agent then runs without opening its window.
     static let startedByVariable = "ZC_STARTED_BY"
     static let startedByCommandLine = "cli"
+    static let startedByLaunchd = "launchd"
 
     /// Starts the app this binary belongs to, as a new instance and in the background. The app
     /// is addressed by where this binary is, never by bundle identifier, so that the copy the
@@ -44,15 +46,15 @@ enum CommandLineTool {
         let environment = ProcessInfo.processInfo.environment
         let chosen = language(environment)
         let store = Store(home: Store.defaultHome(environment: environment, homeDirectory: NSHomeDirectory()))
-        let host = AppHost()
         let result = CLIClient.run(CLIClient.Environment(
             arguments: arguments, store: store, version: version, language: chosen,
             resolveApp: { text in text.hasSuffix(".app") ? Bundle(path: text)?.bundleIdentifier : nil },
             places: ZoneCatalog(names: TimeZone.knownTimeZoneIdentifiers),
             startApp: { startApp(environment) },
             restoreOffline: { store in
-                Service.restoreOffline(store: store, host: host, language: chosen, now: Date().timeIntervalSince1970,
-                                       loginTime: MacPlatform.sessionLoginTime())
+                // The agent's own fixes and what 0.2.x left, with no agent running (the uninstaller).
+                AgentService.restoreOffline(store: store, host: SystemRestoreHost.shared, language: chosen,
+                                            now: Date().timeIntervalSince1970)
             }))
         if !result.output.isEmpty {
             let handle = result.exitCode == 0 ? FileHandle.standardOutput : FileHandle.standardError

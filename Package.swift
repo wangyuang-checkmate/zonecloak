@@ -18,6 +18,7 @@ var targets: [Target] = [
 products += [
     .executable(name: "zonecloak", targets: ["zonecloak"]),
     .executable(name: "zcprobe", targets: ["zcprobe"]),
+    .executable(name: "zonecloakd", targets: ["zonecloakd"]),
 ]
 targets += [
     // The thin layer between ZCCore and macOS. Nothing in it can be compiled or run on Linux,
@@ -25,6 +26,8 @@ targets += [
     .target(name: "ZCMac", dependencies: ["ZCCore"], path: "Sources/ZCMac"),
     .executableTarget(name: "zonecloak", dependencies: ["ZCCore", "ZCMac"], path: "Sources/zonecloak"),
     .executableTarget(name: "zcprobe", dependencies: ["ZCCore"], path: "Sources/zcprobe"),
+    // The root helper (0.3.0): installed as /Library/PrivilegedHelperTools/dev.lumen.helper.
+    .executableTarget(name: "zonecloakd", dependencies: ["ZCCore", "ZCMac"], path: "Sources/zonecloakd"),
 ]
 #endif
 

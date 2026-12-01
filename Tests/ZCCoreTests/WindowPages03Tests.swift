@@ -1,0 +1,702 @@
+import XCTest
+@testable import ZCCore
+
+/// The pages of the 0.3.0 window as `WindowModel` builds them: what each says in each state, and
+/// which control does what.
+final class WindowPages03Tests: XCTestCase {
+    private typealias S = WindowSamples
+
+    private func build(_ input: WindowInput03, _ page: WindowPage, pending: WindowAction? = nil, waiting: Bool = false) -> WindowContent {
+        var ui = WindowUIState()
+        ui.page = page
+        ui.pending = pending
+        ui.awaitingAdministrator = waiting
+        return WindowModel.build(input, ui: ui)
+    }
+
+    private func sample(_ name: String, file: StaticString = #filePath, line: UInt = #line) -> WindowInput03 {
+        guard let made = S.sample(name) else {
+            XCTFail("no sample \(name)", file: file, line: line)
+            return S.input(S.helper())
+        }
+        return made.input
+    }
+
+    private func rows(_ content: WindowContent, _ section: String) -> [WindowRow] {
+        content.sections.first { $0.id == section }?.rows ?? []
+    }
+
+    private func value(_ content: WindowContent, _ id: String) -> String? {
+        for case .value(let item) in content.sections.flatMap(\.rows) where item.id == id { return item.value }
+        return nil
+    }
+
+    private func note(_ content: WindowContent, _ id: String) -> NoteItem? {
+        for case .note(let item) in content.sections.flatMap(\.rows) + content.banners.map({ .note($0) }) where item.id == id { return item }
+        return nil
+    }
+
+    private func t(_ key: StringKey, _ parameters: [String: String] = [:]) -> String { Strings.text(key, .en, parameters) }
+
+    // MARK: The headline
+
+    func testTheHeadlineOfEachSample() {
+        let expected: [String: ProtectionHeadline] = [
+            "configured": .protected, "fresh": .nothingProtected, "frozen": .frozen, "thawing": .thawing,
+            "frozenByAgent": .frozenByAgent, "connecting": .connecting, "off": .off, "needsRestart": .protected,
+            "unstable": .frozen, "stoppedFollowing": .frozen, "manualZone": .protected, "direct": .frozen, "notAccepted": .frozen,
+            "locationServices": .frozen, "clientLocked": .frozen,
+        ]
+        for (name, headline) in expected {
+            XCTAssertEqual(ProtectionHeadline(sample(name)), headline, name)
+        }
+    }
+
+    func testTheHeadlineGoesBySwitchThenHelperThenListThenLock() {
+        // Off, as the helper last said, whatever else holds: an empty list, a lock, a silence.
+        XCTAssertEqual(ProtectionHeadline(S.input(S.helper(enabled: false, frozen: true, reasons: [.noTunnel]), silent: 60)), .off)
+        XCTAssertEqual(ProtectionHeadline(S.input(S.helper(enabled: false, apps: []))), .off, "switching it on comes first")
+        // Nothing to freeze: no claim that apps are frozen or protected.
+        XCTAssertEqual(ProtectionHeadline(S.input(S.helper(apps: [], frozen: true, reasons: [.noTunnel]))), .nothingProtected)
+        XCTAssertEqual(ProtectionHeadline(S.input(S.helper(apps: []), silent: 60)), .nothingProtected)
+        // Silent for the limit: the agent freezes; before that, the last word stands.
+        XCTAssertEqual(ProtectionHeadline(S.input(S.helper(), silent: ProtectionSnapshot.helperSilenceLimit)), .frozenByAgent)
+        XCTAssertEqual(ProtectionHeadline(S.input(S.helper(), silent: ProtectionSnapshot.helperSilenceLimit - 1)), .protected)
+        // Never heard from: waiting, then frozen by the agent (it keeps the list the helper last gave, or none).
+        XCTAssertEqual(ProtectionHeadline(S.input(nil, silent: 2)), .connecting)
+        XCTAssertEqual(ProtectionHeadline(S.input(nil, silent: 20)), .frozenByAgent)
+        // Frozen with nothing wrong any more: the thaw delay.
+        XCTAssertEqual(ProtectionHeadline(S.input(S.helper(frozen: true))), .thawing)
+        XCTAssertTrue(ProtectionHeadline.thawing.appsStopped)
+        XCTAssertFalse(ProtectionHeadline.nothingProtected.appsStopped)
+    }
+
+    /// A helper that has just started holds its lock frozen with no reason and no clear period:
+    /// nothing has been checked yet. That is not "everything is in order again".
+    func testAHelperThatHasJustStartedIsNotSaidToBeThawing() {
+        var record = HelperRecord()
+        record.protectedApps = S.usualApps
+        record.acceptedZone = "Asia/Tokyo"
+        let started = HelperStatus(record: record, lock: LockState.fresh(at: S.now), exit: .unconfirmed, fixes: S.usualFixes,
+                                   cannotHide: [])
+        var input = S.input(started, exit: .unconfirmed)
+        input.language = .en
+        XCTAssertEqual(ProtectionHeadline(input), .frozen)
+        XCTAssertTrue(ProtectionHeadline(input).appsStopped)
+        XCTAssertNotEqual(note(build(input, .overview), "overview.status.note")?.title, t(.hlThawingTitle))
+        // The menu says frozen, and gives no "Why:" with nothing after it.
+        let lines = MenuModel.render(MenuModel.build(input))
+        XCTAssertEqual(lines.first, Strings.text(.menuHeadFrozen, .en))
+        XCTAssertFalse(lines.contains { $0.hasPrefix("Why") }, "\(lines)")
+        XCTAssertEqual(MenuModel.statusMark(input), " Frozen")
+    }
+
+    // MARK: Overview
+
+    func testTheOverviewSaysFirstHowTheProtectionStands() throws {
+        let protected = build(sample("configured"), .overview)
+        XCTAssertEqual(protected.sections.first?.id, "overview.status")
+        XCTAssertEqual(note(protected, "overview.status.note")?.title, t(.hlProtectedTitle))
+        XCTAssertEqual(note(protected, "overview.status.note")?.tone, .good)
+        XCTAssertNil(protected.sections.first { $0.id == "overview.reasons" }, "nothing wrong: no such section")
+        XCTAssertNil(protected.sections.first { $0.id == "overview.todo" })
+
+        let off = build(sample("off"), .overview)
+        XCTAssertEqual(note(off, "overview.status.note")?.title, t(.hlOffTitle))
+        XCTAssertEqual(off.control("overview.status.on")?.action, .setEnabled(true))
+
+        let fresh = build(sample("fresh"), .overview)
+        XCTAssertEqual(note(fresh, "overview.status.note")?.title, t(.hlNothingTitle))
+        XCTAssertEqual(fresh.control("overview.status.apps")?.action, .go(.apps))
+
+        let agent = build(sample("frozenByAgent"), .overview)
+        XCTAssertEqual(note(agent, "overview.status.note")?.tone, .problem)
+        XCTAssertNil(agent.sections.first { $0.id == "overview.reasons" }, "the helper's reasons are not current while it is silent")
+    }
+
+    func testTheReasonsAreGroupedByKindInTheLocksOrder() throws {
+        let made = build(sample("frozen"), .overview)
+        let groups = rows(made, "overview.reasons").compactMap { row -> NoteItem? in
+            if case .note(let item) = row { return item }
+            return nil
+        }
+        XCTAssertEqual(groups.map(\.id), ["overview.reasons.network", "overview.reasons.client", "overview.reasons.exit"])
+        XCTAssertEqual(groups.map(\.title), [t(.kindNetwork), t(.kindClient), t(.kindExit)])
+        XCTAssertEqual(groups.first?.text, t(.rNoTunnel) + " " + t(.rDNSOutsideTunnel))
+        let zh = try XCTUnwrap(WindowSamples.content("frozen", language: .zhHans))
+        guard case .note(let network)? = zh.sections.first(where: { $0.id == "overview.reasons" })?.rows.first else { return XCTFail() }
+        XCTAssertEqual(network.text, Strings.text(.rNoTunnel, .zhHans) + Strings.text(.rDNSOutsideTunnel, .zhHans),
+                       "Chinese sentences follow each other without a space")
+    }
+
+    func testEveryReasonAndEveryKindHasItsOwnSentence() {
+        let reasons = LockReason.allCases.map(Page.reasonKey)
+        XCTAssertEqual(Set(reasons).count, LockReason.allCases.count)
+        let kinds = LockReasonKind.allCases.map(Page.kindKey)
+        XCTAssertEqual(Set(kinds).count, LockReasonKind.allCases.count)
+        for language in Language.allCases {
+            XCTAssertEqual(Set(reasons.map { Strings.text($0, language) }).count, reasons.count, "no two reasons read the same")
+            XCTAssertEqual(Set(kinds.map { Strings.text($0, language) }).count, kinds.count)
+        }
+    }
+
+    /// Each piece of advice in words, with the one click that deals with it where there is one.
+    func testEveryAdviceHasItsWordsAndItsOneClick() throws {
+        let input = sample("configured")
+        let page = Page(input: input, ui: WindowUIState())
+        let client = WindowAction.openApp(path: "/Applications/Clash Verge.app")
+        let expected: [(Advice, String, [WindowAction])] = [
+            (.enableHelperInLoginItems, "helper", [.openSettings(.loginItems)]),
+            (.enableAgentInLoginItems, "agent", [.openSettings(.loginItems)]),
+            (.reinstall, "reinstall", [.openURL("https://github.com/example/zonecloak/releases")]),
+            (.connectVPN, "connect", [client]),
+            (.turnOnTUN, "tun", [client]),
+            (.switchClientToGlobal, "global", [client]),
+            (.enableFakeIP, "fakeip", [client]),
+            (.routeDNSThroughVPN, "dns", [client]),
+            (.routeIPv6ThroughVPN, "ipv6", [client]),
+            (.pinOneNode, "node", [client]),
+            (.followAgain, "follow", [.followExit]),
+            (.turnOffLocationServices, "location", [.openSettings(.locationServices)]),
+            (.restartApps([S.chrome, S.slack]), "restart", [.restartApps([S.chrome, S.slack])]),
+        ]
+        XCTAssertEqual(Set(expected.map(\.1)).count, expected.count)
+        var titles: Set<String> = []
+        for (advice, key, actions) in expected {
+            let made = page.advice(advice)
+            XCTAssertEqual(made.id, "overview.todo.\(key)")
+            XCTAssertEqual(made.actions.map(\.action), actions, key)
+            XCTAssertEqual(made.tone, .attention)
+            XCTAssertFalse(made.text.isEmpty)
+            titles.insert(try XCTUnwrap(made.title))
+        }
+        XCTAssertEqual(titles.count, expected.count, "no two pieces of advice read the same")
+        XCTAssertEqual(page.advice(.restartApps([S.chrome, S.slack])).title, "Restart Google Chrome, Slack")
+        // What only the client can change names it when it was recognised, and says "your client" otherwise.
+        XCTAssertTrue(page.advice(.turnOnTUN).text.hasPrefix("Clash Verge Rev: "))
+        var unknown = input
+        unknown.client = nil
+        XCTAssertTrue(Page(input: unknown, ui: WindowUIState()).advice(.turnOnTUN).text.hasPrefix("Your VPN client: "))
+        XCTAssertEqual(Page(input: unknown, ui: WindowUIState()).advice(.turnOnTUN).actions, [], "nothing to open")
+        // Without a known releases page, reinstalling is said, not linked.
+        unknown.repository = nil
+        XCTAssertEqual(Page(input: unknown, ui: WindowUIState()).advice(.reinstall).actions, [])
+    }
+
+    /// Each sample opens on a page that shows what the sample is about.
+    func testTheLoginItemSampleOpensWhereTheLoginItemIsSpokenOf() throws {
+        XCTAssertEqual(WindowSamples.page("loginNeedsApproval"), .overview)
+        let made = try XCTUnwrap(WindowSamples.content("loginNeedsApproval", language: .en))
+        XCTAssertEqual(made.control("overview.todo.agent.settings")?.action, .openSettings(.loginItems))
+    }
+
+    func testTheExitZoneIsNamedOnlyOnceTheHelperConfirmedIt() {
+        // Confirmed by the helper: named.
+        XCTAssertEqual(value(build(sample("configured"), .overview), "overview.exit.zone"), "Tokyo — Asia/Tokyo · UTC+9")
+        XCTAssertEqual(value(build(sample("configured"), .overview), "overview.exit.state"), t(.exConfirmed))
+        // Located by the agent, not accepted by the helper: it may be the real zone. Not named.
+        for name in ["notAccepted", "direct"] {
+            let made = build(sample(name), .overview)
+            XCTAssertNil(value(made, "overview.exit.zone"), name)
+        }
+        XCTAssertEqual(value(build(sample("notAccepted"), .overview), "overview.exit.state"), t(.exNotAccepted))
+        XCTAssertEqual(value(build(sample("direct"), .overview), "overview.exit.state"), t(.exDirect))
+        // The helper does not answer: whatever the agent measured stays unnamed.
+        let silent = build(sample("frozenByAgent"), .overview)
+        XCTAssertNil(value(silent, "overview.exit.zone"))
+        XCTAssertEqual(value(silent, "overview.exit.state"), t(.exHelperSilent))
+        // Set by hand: the zone the administrator chose is the system's anyway.
+        let manual = build(sample("manualZone"), .overview)
+        XCTAssertEqual(value(manual, "overview.exit.zone"), "Berlin — Europe/Berlin · UTC+1")
+        XCTAssertEqual(value(manual, "overview.exit.state"), t(.exManual))
+    }
+
+    func testTheExitsStateInEveryCase() {
+        func state(_ helperExit: ExitState, agent: ExitFollowStatus) -> String? {
+            value(build(S.input(S.helper(exit: helperExit), exit: agent), .overview), "overview.exit.state")
+        }
+        XCTAssertEqual(state(.unconfirmed, agent: .unconfirmed), t(.exChecking))
+        XCTAssertEqual(state(.unconfirmed, agent: .failed(.unreachable)), t(.exUnreachable))
+        XCTAssertEqual(state(.unconfirmed, agent: .failed(.noAgreement)), t(.exNoAgreement))
+        XCTAssertEqual(state(.unconfirmed, agent: .failed(.exitMoved)), t(.exMoved))
+        XCTAssertEqual(state(.unconfirmed, agent: .confirmed("Asia/Tokyo")), t(.exNotAccepted))
+        XCTAssertEqual(state(.unstable, agent: .unstable), t(.exUnstable))
+        XCTAssertEqual(state(.stoppedFollowing, agent: .confirmed("Asia/Tokyo")), t(.exStopped), "the helper's stop wins")
+        XCTAssertEqual(state(.direct, agent: .direct), t(.exDirect))
+    }
+
+    /// What the client said about the echo belongs to a measured exit only.
+    func testTheEvidenceIsShownBesideAMeasuredExitOnly() {
+        XCTAssertEqual(value(build(sample("configured"), .overview), "overview.exit.evidence"), t(.evThroughNode))
+        XCTAssertEqual(value(build(sample("direct"), .overview), "overview.exit.evidence"), t(.evUnverified))
+        for name in ["frozen", "unstable", "stoppedFollowing", "manualZone", "fresh", "connecting"] {
+            XCTAssertNil(value(build(sample(name), .overview), "overview.exit.evidence"), name)
+        }
+        var direct = sample("configured")
+        direct.exitEvidence = .direct
+        XCTAssertEqual(value(build(direct, .overview), "overview.exit.evidence"), t(.evDirect))
+    }
+
+    func testACheckByHandOnlyWhileTheExitIsFollowed() {
+        XCTAssertEqual(build(sample("configured"), .overview).control("overview.exit.check")?.enabled, true)
+        XCTAssertEqual(build(sample("configured"), .overview).control("overview.exit.check")?.action, .checkExitNow)
+        XCTAssertEqual(build(sample("stoppedFollowing"), .overview).control("overview.exit.check")?.enabled, false)
+        XCTAssertEqual(build(sample("manualZone"), .overview).control("overview.exit.check")?.enabled, false)
+        XCTAssertEqual(build(sample("connecting"), .overview).control("overview.exit.check")?.enabled, true)
+    }
+
+    func testTheClientIsDescribedWithoutItsNode() {
+        func interface(_ observation: ClientObservation?, fake: Bool? = true) -> (String?, String?, String?) {
+            let made = build(S.input(S.helper(), client: observation, dnsFakeIP: fake), .overview)
+            return (value(made, "overview.client.name"), value(made, "overview.client.interface"), value(made, "overview.client.fakeip"))
+        }
+        XCTAssertEqual(interface(S.client()).1, "Read: global mode, TUN on")
+        XCTAssertEqual(interface(S.client(.rule, tun: false)).1, "Read: rule mode, TUN off")
+        XCTAssertEqual(interface(S.client(.direct, tun: nil)).1, "Read: direct mode, TUN not reported")
+        let endsDirect = ClientObservation(running: [], status: .read(ClientState(mode: .global, tunEnabled: true, globalNode: nil,
+                                                                                  globalEndsDirect: true),
+                                                                      core: .mihomo, clientID: nil, source: .commandLine))
+        XCTAssertEqual(interface(endsDirect).1, "Read: global mode ending at DIRECT, TUN on")
+        XCTAssertEqual(interface(endsDirect).0, "mihomo", "a core nobody's app started is named by its kind")
+        XCTAssertEqual(interface(ClientObservation(running: ["surge"], status: .locked)).1, t(.clLocked))
+        XCTAssertEqual(interface(ClientObservation(running: ["surge"], status: .locked)).0, "Surge")
+        XCTAssertEqual(interface(ClientObservation(running: [], status: .noInterface)).0, t(.clNone))
+        XCTAssertEqual(interface(ClientObservation(running: [], status: .noInterface)).1, t(.clNoInterface))
+        XCTAssertEqual(interface(ClientObservation(running: ["loon"], status: .conflicting)).1, t(.clConflicting))
+        XCTAssertEqual(interface(nil).1, t(.clNotRead))
+        XCTAssertEqual(interface(S.client(), fake: true).2, t(.fakeYes))
+        XCTAssertEqual(interface(S.client(), fake: false).2, t(.fakeNo))
+        XCTAssertEqual(interface(S.client(), fake: nil).2, t(.fakeUnknown))
+    }
+
+    func testEachFixSaysWhereItStandsAndWhatCanBeDoneAboutIt() throws {
+        let made = build(sample("fixes"), .overview)
+        var lines: [String: CheckLine] = [:]
+        for case .check(let line) in rows(made, "overview.fixes") { lines[line.id] = line }
+        XCTAssertEqual(rows(made, "overview.fixes").map(\.id), [
+            "overview.fixes.locationServicesOff", "overview.fixes.cityKeysRemoved", "overview.fixes.genericComputerName",
+            "overview.fixes.ipv6OffOnPhysical", "overview.fixes.regionFollowsExit", "overview.fixes.ipconfigVerboseOff",
+            "overview.fixes.automaticZoneOff",
+        ])
+        XCTAssertEqual(lines["overview.fixes.locationServicesOff"]?.mark, .done)
+        XCTAssertEqual(lines["overview.fixes.genericComputerName"]?.mark, .skipped)
+        XCTAssertEqual(lines["overview.fixes.genericComputerName"]?.action?.action, .applyFix(.genericComputerName))
+        XCTAssertEqual(lines["overview.fixes.ipv6OffOnPhysical"]?.mark, .attention)
+        XCTAssertEqual(lines["overview.fixes.ipv6OffOnPhysical"]?.detail, t(.fhIPv6), "what to do by hand")
+        XCTAssertEqual(lines["overview.fixes.regionFollowsExit"]?.detail, t(.fpRegion))
+        XCTAssertEqual(lines["overview.fixes.ipconfigVerboseOff"]?.detail, t(.fpPending))
+        XCTAssertEqual(lines["overview.fixes.automaticZoneOff"]?.mark, .done, "an earlier version's change, taken back at uninstall")
+
+        // Location Services that could not be turned off: the way to do it by hand is one click.
+        let location = build(sample("locationServices"), .overview)
+        let line = try XCTUnwrap(rows(location, "overview.fixes").compactMap { row -> CheckLine? in
+            if case .check(let item) = row, item.id == "overview.fixes.locationServicesOff" { return item }
+            return nil
+        }.first)
+        XCTAssertEqual(line.action?.action, .openSettings(.locationServices))
+
+        // The agent's own fix and the retired one are never offered to the helper.
+        var off = sample("configured")
+        off.agentFixes = [.regionFollowsExit: .notWanted]
+        off.protection = ProtectionSnapshot(helper: S.helper(fixes: [.automaticZoneOff: .notWanted]), client: S.client(),
+                                            exit: .confirmed("Asia/Tokyo"), dnsFakeIP: true, helperSilentFor: nil)
+        let none = build(off, .overview)
+        XCTAssertNil(none.control("overview.fixes.regionFollowsExit.apply"))
+        let region = rows(none, "overview.fixes").compactMap { row -> CheckLine? in
+            if case .check(let item) = row, item.id == "overview.fixes.regionFollowsExit" { return item }
+            return nil
+        }.first
+        XCTAssertEqual(region?.mark, .skipped)
+        XCTAssertNil(region?.detail, "no administrator applies the agent's own fix: nothing says one does")
+        XCTAssertFalse(rows(none, "overview.fixes").contains { $0.id == "overview.fixes.automaticZoneOff" }, "a retired fix nobody wants is not listed")
+    }
+
+    func testAFixBothCarryOutIsNotCalledDoneOnTheAgentsWordAlone() {
+        var input = S.input(nil, silent: 2, agentFixes: [.cityKeysRemoved: .applied, .regionFollowsExit: .applied])
+        XCTAssertNil(input.fixes[.cityKeysRemoved], "the helper's part is not known")
+        XCTAssertEqual(input.fixes[.regionFollowsExit], .applied, "the agent's alone")
+        input = S.input(S.helper(fixes: [.cityKeysRemoved: .applied]), agentFixes: [.cityKeysRemoved: .pending])
+        XCTAssertEqual(input.fixes[.cityKeysRemoved], .pending)
+        input = S.input(S.helper(fixes: [.cityKeysRemoved: .pending]), agentFixes: [.cityKeysRemoved: .cannotOnThisMac])
+        XCTAssertEqual(input.fixes[.cityKeysRemoved], .cannotOnThisMac)
+        // The helper was not asked for its part: the city it keeps for every user is still there.
+        // Not done, and the window offers to apply it; the same the other way round.
+        input = S.input(S.helper(fixes: [.cityKeysRemoved: .notWanted]), agentFixes: [.cityKeysRemoved: .applied])
+        XCTAssertEqual(input.fixes[.cityKeysRemoved], .notWanted)
+        let offered = build(input, .overview)
+        XCTAssertEqual(offered.control("overview.fixes.cityKeysRemoved.apply")?.action, .applyFix(.cityKeysRemoved))
+        XCTAssertFalse(offered.render().contains(t(.fdCity)), "not said to be done")
+        var ui = WindowUIState()
+        XCTAssertEqual(WindowModel.reduce(&ui, .applyFix(.cityKeysRemoved), input: input), [.adminRequest(.applyFixes([.cityKeysRemoved]))],
+                       "the helper is asked for its part")
+        input = S.input(S.helper(fixes: [.cityKeysRemoved: .applied]), agentFixes: [.cityKeysRemoved: .notWanted])
+        XCTAssertEqual(input.fixes[.cityKeysRemoved], .notWanted)
+        input = S.input(S.helper(fixes: [.cityKeysRemoved: .applied]), agentFixes: [.cityKeysRemoved: .applied])
+        XCTAssertEqual(input.fixes[.cityKeysRemoved], .applied, "both parts done")
+        for a in FixStatus.allCases {
+            for b in FixStatus.allCases {
+                XCTAssertEqual(WindowInput03.lessFinished(a, b), WindowInput03.lessFinished(b, a), "\(a) \(b)")
+            }
+        }
+    }
+
+    func testTheNotesAboutTheMoveFromVersion02FollowTheStatusUntilRead() {
+        let made = build(sample("migrated"), .overview)
+        XCTAssertEqual(made.sections.prefix(2).map(\.id), ["overview.status", "overview.migration"])
+        XCTAssertEqual(made.control("overview.migration.dismiss")?.action, .dismissMigrationNotes)
+        let text = made.render().joined(separator: "\n")
+        XCTAssertTrue(text.contains("Firefox had a zone of its own."))
+        XCTAssertTrue(text.contains("Microsoft Word was kept in the real zone."))
+        XCTAssertTrue(text.contains("Clash Verge is a VPN client"))
+        XCTAssertTrue(text.contains("Portable Tool is installed outside the Applications folders"))
+        XCTAssertFalse(build(sample("configured"), .overview).sections.contains { $0.id == "overview.migration" })
+        // Every note has words of its own.
+        let page = Page(input: sample("configured"), ui: WindowUIState())
+        let notes: [MigrationNote] = [.scopeDropped(.session), .wasSwitchedOff, .chosenZoneReplaced, .ownZoneDropped(S.chrome),
+                                      .realZoneDropped(S.chrome), .notProtected(S.chrome, .notInstalled),
+                                      .notProtected(S.chrome, .outsideApplications), .notProtected(S.chrome, .vpnClient),
+                                      .notProtected(S.chrome, .listFull), .unusableRulesDropped(count: 3)]
+        XCTAssertEqual(Set(notes.map(page.migrationText)).count, notes.count)
+        XCTAssertEqual(page.migrationText(.unusableRulesDropped(count: 3)), "3 rule(s) that could not be used were dropped.")
+    }
+
+    func testTheOverviewBadgeCountsWhatIsToDo() {
+        XCTAssertNil(build(sample("configured"), .apps).navigation.first?.badge)
+        XCTAssertEqual(build(sample("frozen"), .apps).navigation.first?.badge, "1")
+        XCTAssertEqual(build(sample("frozenByAgent"), .overview).navigation.first?.badge, "1")
+    }
+
+    // MARK: Apps
+
+    func testTheProtectedListIsTheHelpersInTheOrderOfTheirNames() {
+        let made = build(sample("configured"), .apps)
+        XCTAssertEqual(rows(made, "apps.protected").map(\.id), [
+            "apps.protected.org.mozilla.firefox", "apps.protected.com.google.Chrome", "apps.protected.com.apple.Safari",
+            "apps.protected.com.apple.Terminal",
+        ])
+        let many = build(sample("manyApps"), .apps)
+        let names = rows(many, "apps.protected").compactMap { row -> String? in
+            if case .app(let item) = row { return item.name }
+            return nil
+        }
+        XCTAssertEqual(Array(names.prefix(3)), ["Example App 1", "Example App 2", "Example App 3"], "numbers by their value")
+        XCTAssertEqual(names.count, HelperChannel.maxProtectedApps)
+    }
+
+    func testOnlyAppsTheHelperWouldTakeAreOffered() {
+        var input = sample("configured")
+        input.installed += [
+            AppCandidate(bundleID: "com.example.home", name: "Home Copy", path: "/Users/sample/Applications/Home Copy.app"),
+            AppCandidate(bundleID: "com.example.elsewhere", name: "Elsewhere", path: "/opt/Elsewhere.app"),
+            AppCandidate(bundleID: "com.apple.systempreferences", name: "System Settings", path: "/System/Applications/System Settings.app"),
+            AppCandidate(bundleID: nil, name: "No Identifier", path: "/Applications/No Identifier.app"),
+        ]
+        var ui = WindowUIState()
+        ui.page = .apps
+        ui.appQuery = ""
+        let offered = Set(rows(WindowModel.build(input, ui: ui), "apps.add").compactMap { row -> String? in
+            if case .app(let item) = row { return item.bundleID }
+            return nil
+        })
+        ui.appQuery = "e"
+        let more = Set(rows(WindowModel.build(input, ui: ui), "apps.add").compactMap { row -> String? in
+            if case .app(let item) = row { return item.bundleID }
+            return nil
+        })
+        let all = offered.union(more)
+        XCTAssertTrue(all.contains(S.edge))
+        XCTAssertTrue(all.contains("com.example.home"), "the user's own Applications folder")
+        XCTAssertTrue(all.contains("com.apple.mail"), "Apple's own apps")
+        for refused in [S.clashVerge, "com.apple.finder", "app.zonecloak.ZoneCloak", "com.example.portable", "com.example.elsewhere",
+                        "com.apple.systempreferences", S.chrome, S.safari] {
+            XCTAssertFalse(all.contains(refused), refused)
+        }
+        XCTAssertTrue(WindowModel.protectable(bundleID: S.slack, path: "/Applications/Slack.app", userHome: S.home))
+        XCTAssertFalse(WindowModel.protectable(bundleID: S.slack, path: "/Applications2/Slack.app", userHome: S.home))
+        XCTAssertFalse(WindowModel.protectable(bundleID: "bad id", path: "/Applications/Bad.app", userHome: S.home))
+        XCTAssertFalse(WindowModel.protectable(bundleID: S.clashVerge, path: "/Applications/Clash Verge.app", userHome: S.home))
+    }
+
+    func testAFullListTakesNoMoreApps() {
+        let made = build(sample("manyApps"), .apps)
+        XCTAssertNotNil(note(made, "apps.full"))
+        XCTAssertEqual(made.control("apps.add.com.google.Chrome.add")?.enabled, false)
+        XCTAssertEqual(made.control("apps.other")?.enabled, false)
+        XCTAssertEqual(made.control("apps.protected.com.example.app0.remove")?.enabled, true, "removing still works")
+        XCTAssertNil(note(build(sample("configured"), .apps), "apps.full"))
+    }
+
+    func testNothingCanBeChangedWhileTheHelperDoesNotAnswer() {
+        for name in ["frozenByAgent", "connecting"] {
+            let input = sample(name)
+            for page in WindowPage.allCases {
+                let made = build(input, page)
+                for control in made.controls where WindowModel.needsAdministrator(control.action) {
+                    XCTAssertFalse(control.enabled, "\(name) \(page): \(control.id)")
+                }
+            }
+            XCTAssertNotNil(note(build(input, .apps), "apps.unavailable"), name)
+            XCTAssertNotNil(note(build(input, .zone), "zone.unavailable"), name)
+            XCTAssertNotNil(note(build(input, .settings), "settings.unavailable"), name)
+            XCTAssertEqual(build(input, .check).control("check.run")?.enabled, false, "the self-test asks the helper too")
+        }
+        XCTAssertEqual(note(build(sample("connecting"), .apps), "apps.unavailable")?.text, t(.appsNotYet))
+        XCTAssertEqual(note(build(sample("frozenByAgent"), .apps), "apps.unavailable")?.text, t(.appsUnavailable))
+        // The last list the helper gave is still shown.
+        XCTAssertTrue(rows(build(sample("frozenByAgent"), .apps), "apps.protected").contains { $0.id == "apps.protected.com.google.Chrome" })
+    }
+
+    func testWhileAnAdministratorIsAskedNoOtherRequestCanStart() {
+        let made = build(sample("configured"), .apps, waiting: true)
+        for control in made.controls where WindowModel.needsAdministrator(control.action) {
+            XCTAssertFalse(control.enabled, control.id)
+        }
+        XCTAssertEqual(made.message?.text, t(.msgWaitingAdmin))
+        XCTAssertEqual(made.message?.tone, .busy)
+        XCTAssertEqual(made.message?.dismiss.enabled, false, "the wait ends with the answer, not with a click")
+        XCTAssertEqual(made.control("nav.overview")?.enabled, true, "the window can still be looked at")
+    }
+
+    func testAnAppThatKeepsItsOldZoneSaysSoAndOffersTheRestart() {
+        let made = build(sample("needsRestart"), .apps)
+        guard case .app(let chrome)? = rows(made, "apps.protected").first(where: { $0.id == "apps.protected.com.google.Chrome" }) else {
+            return XCTFail("no row")
+        }
+        XCTAssertEqual(chrome.status, t(.appsRestartStatus))
+        XCTAssertEqual(chrome.tone, .attention)
+        XCTAssertEqual(chrome.actions.map(\.action), [.restartApps([S.chrome]), .unprotect(S.chrome)])
+        guard case .app(let safari)? = rows(made, "apps.protected").first(where: { $0.id == "apps.protected.com.apple.Safari" }) else {
+            return XCTFail("no row")
+        }
+        XCTAssertEqual(safari.status, "")
+        XCTAssertEqual(safari.actions.map(\.action), [.unprotect(S.safari)])
+    }
+
+    /// A stopped app cannot answer a request to quit: no restart is offered or sent while the
+    /// protected apps are frozen.
+    func testAFrozenAppIsNotAskedToQuit() {
+        let frozen = S.input(S.helper(frozen: true, reasons: [.noTunnel]), restart: [S.chrome])
+        XCTAssertEqual(build(frozen, .overview).control("overview.todo.restart.restart")?.enabled, false)
+        XCTAssertEqual(build(frozen, .apps).control("apps.protected.com.google.Chrome.restart")?.enabled, false)
+        var ui = WindowUIState()
+        XCTAssertEqual(WindowModel.reduce(&ui, .restartApps([S.chrome]), input: frozen), [])
+        _ = WindowModel.reduce(&ui, .confirm, input: frozen)
+        XCTAssertEqual(ui.message?.text, t(.msgRestartWhileFrozen))
+        let agent = S.input(S.helper(), silent: 40, restart: [S.chrome])
+        XCTAssertEqual(build(agent, .overview).control("overview.todo.restart.restart")?.enabled, false, "frozen by ZoneCloak itself")
+        let running = S.input(S.helper(), restart: [S.chrome])
+        XCTAssertEqual(build(running, .overview).control("overview.todo.restart.restart")?.enabled, true)
+    }
+
+    func testProtectionOffIsSaidOnTheAppsPageWithTheWayToSwitchItOn() {
+        let made = build(sample("off"), .apps)
+        XCTAssertEqual(made.banners.first?.id, "banner.off")
+        XCTAssertEqual(made.control("banner.off.on")?.action, .setEnabled(true))
+        XCTAssertTrue(build(sample("configured"), .apps).banners.isEmpty)
+    }
+
+    // MARK: Zone
+
+    func testTheZonePageSaysHowTheZoneIsChosen() {
+        let following = build(sample("configured"), .zone)
+        XCTAssertEqual(value(following, "zone.accepted"), "Tokyo — Asia/Tokyo · UTC+9")
+        XCTAssertEqual(value(following, "zone.how"), t(.zoneFollowing))
+        XCTAssertNil(following.control("zone.follow"), "following already")
+        let stopped = build(sample("stoppedFollowing"), .zone)
+        XCTAssertEqual(value(stopped, "zone.how"), t(.zoneStopped))
+        XCTAssertEqual(stopped.control("zone.follow")?.action, .followExit)
+        let manual = build(sample("manualZone"), .zone)
+        XCTAssertEqual(value(manual, "zone.how"), t(.zoneManual))
+        XCTAssertEqual(manual.control("zone.follow")?.action, .followExit)
+        // Nothing accepted yet: the system zone is still the real one, and it is not shown.
+        let fresh = build(sample("fresh"), .zone)
+        XCTAssertEqual(value(fresh, "zone.accepted"), t(.zoneNoneYet))
+    }
+
+    func testOnlyAZoneSetByHandIsMarkedInThePicker() {
+        func selected(_ content: WindowContent) -> [String] {
+            content.sections.flatMap(\.rows).compactMap { row -> String? in
+                if case .zone(let item) = row, item.selected { return item.id }
+                return nil
+            }
+        }
+        XCTAssertEqual(selected(build(sample("manualZone"), .zone)), ["zone.pick.Europe:Berlin"])
+        XCTAssertEqual(selected(build(sample("configured"), .zone)), [], "the followed zone was not picked here")
+        XCTAssertEqual(build(sample("configured"), .zone).control("zone.pick.Asia:Tokyo")?.action, .setManualZone("Asia/Tokyo"))
+    }
+
+    func testTheZoneSearchFindsPlacesAndFullNames() {
+        var ui = WindowUIState()
+        ui.page = .zone
+        ui.zoneQuery = "Toronto"
+        XCTAssertNotNil(WindowModel.build(sample("configured"), ui: ui).control("zone.pick.America:Toronto"))
+        ui.zoneQuery = "Europe/Kyiv"
+        XCTAssertNotNil(WindowModel.build(sample("configured"), ui: ui).control("zone.pick.Europe:Kyiv"))
+        ui.zoneQuery = "Atlantis"
+        let none = WindowModel.build(sample("configured"), ui: ui)
+        XCTAssertEqual(note(none, "zone.none")?.text, t(.wNoZoneMatch, ["query": "Atlantis"]))
+    }
+
+    // MARK: Check
+
+    /// What was found stays what it was; what it means follows the zone the helper set, as it is
+    /// when the page is shown: in the window and in the copied report.
+    func testTheEnvironmentCheckIsJudgedAgainstTheZoneTheHelperSet() throws {
+        var input = sample("configured")
+        input.environment = .finished(EnvironmentFacts(systemZone: "Asia/Tokyo"))
+        func zoneLine(_ input: WindowInput03) -> String? {
+            for case .check(let line) in build(input, .check).sections.flatMap(\.rows) where line.id == "check.env.zone" { return line.text }
+            return nil
+        }
+        XCTAssertEqual(zoneLine(input), t(.envZoneIsTarget))
+        input.helper?.acceptedZone = "Europe/Berlin"
+        XCTAssertEqual(zoneLine(input), t(.envZoneNotTarget))
+        var ui = WindowUIState()
+        let copied = WindowModel.reduce(&ui, .copyEnvironmentReport, input: input)
+        guard case .copyTransient(let report)? = copied.first else { return XCTFail("\(copied)") }
+        XCTAssertTrue(report.contains(t(.envZoneNotTarget)))
+        input.helper?.acceptedZone = nil
+        XCTAssertEqual(zoneLine(input), t(.envZoneNoTarget))
+    }
+
+    func testTheSelfTestInEachState() throws {
+        let never = build(sample("configured"), .check)
+        XCTAssertEqual(never.control("check.run")?.action, .runSelfTest)
+        XCTAssertEqual(never.control("check.run")?.enabled, true)
+        XCTAssertNil(note(never, "check.selftest.summary"))
+
+        let running = build(sample("checkRunning"), .check)
+        XCTAssertEqual(running.control("check.run")?.enabled, false)
+        XCTAssertTrue(rows(running, "check.selftest").contains { $0.id == "check.selftest.progress" })
+
+        let passed = build(sample("checkPassed"), .check)
+        XCTAssertEqual(note(passed, "check.selftest.summary")?.text, t(.stPassed))
+        XCTAssertEqual(note(passed, "check.selftest.summary")?.tone, .good)
+        let lines = rows(passed, "check.selftest").compactMap { row -> CheckLine? in
+            if case .check(let line) = row { return line }
+            return nil
+        }
+        XCTAssertEqual(lines.map(\.id), SelfTestCheck.allCases.map { "check.selftest.\($0.rawValue)" })
+        XCTAssertTrue(lines.allSatisfy { $0.mark == .pass && $0.detail == nil })
+
+        let failed = build(sample("checkFailed"), .check)
+        XCTAssertEqual(note(failed, "check.selftest.summary")?.text, t(.stFound, ["count": "4"]))
+        var marks: [String: CheckLine] = [:]
+        for case .check(let line) in rows(failed, "check.selftest") { marks[line.id] = line }
+        XCTAssertEqual(marks["check.selftest.systemIntegrity"]?.mark, .attention)
+        XCTAssertEqual(marks["check.selftest.resolver"]?.mark, .fail)
+        XCTAssertEqual(marks["check.selftest.resolver"]?.detail, t(.sdResolver))
+        XCTAssertEqual(marks["check.selftest.locationServices"]?.mark, .unknown)
+        XCTAssertNil(marks["check.selftest.zoneList"]?.detail)
+
+        var gone = sample("configured")
+        gone.selfTest = .failed
+        XCTAssertEqual(note(build(gone, .check), "check.selftest.summary")?.text, t(.stFailed))
+        // A check the helper did not run is not listed.
+        gone.selfTest = .finished(SelfTestReport(results: [.zoneList: .pass]))
+        XCTAssertEqual(rows(build(gone, .check), "check.selftest").filter {
+            if case .check = $0 { return true }
+            return false
+        }.count, 1)
+        XCTAssertFalse(SelfTestReport(results: [:]).passed, "nothing checked is not a pass")
+    }
+
+    func testWhatCannotBeHiddenIsListedWithTheOneThingThatCanBeDone() {
+        let made = build(sample("locationServices"), .check)
+        let ids = rows(made, "check.cannothide").map(\.id)
+        XCTAssertEqual(ids, ["check.cannothide.about", "check.cannothide.helperVisible", "check.cannothide.linkChangeTime",
+                             "check.cannothide.unifiedLogOffsets", "check.cannothide.locationServicesStillOn"])
+        XCTAssertEqual(made.control("check.cannothide.locationServicesStillOn.settings")?.action, .openSettings(.locationServices))
+        let keys = CannotHide.allCases.map(Page.cannotHideKey)
+        XCTAssertEqual(Set(keys.map { t($0) }).count, CannotHide.allCases.count)
+    }
+
+    // MARK: Settings
+
+    func testTheSwitchAndWhatItSays() {
+        let on = build(sample("configured"), .settings)
+        XCTAssertEqual(on.control("settings.enabled")?.action, .setEnabled(false))
+        let off = build(sample("off"), .settings)
+        XCTAssertEqual(off.control("settings.enabled")?.action, .setEnabled(true))
+        var detail: String?
+        for case .toggle(let item) in off.sections.flatMap(\.rows) where item.id == "settings.enabled" { detail = item.detail }
+        XCTAssertEqual(detail, t(.protectionOffDetail))
+    }
+
+    func testTheRegionFormatNoteSaysWhatChangesAndHowItStands() {
+        let made = build(sample("configured"), .settings)
+        XCTAssertNotNil(note(made, "settings.region.about"))
+        XCTAssertTrue(t(.regionNote).contains("first day of the week"))
+        XCTAssertTrue(Strings.text(.regionNote, .zhHans).contains("每周的第一天"))
+        XCTAssertEqual(value(made, "settings.region.now"), t(.fsApplied))
+        var unknown = sample("configured")
+        unknown.agentFixes = [:]
+        XCTAssertNil(value(build(unknown, .settings), "settings.region.now"))
+    }
+
+    func testTheUninstallCommandIsTheReleasesOwnAndCanBeCopied() throws {
+        let made = build(sample("configured"), .settings)
+        let command = "curl -fsSL https://github.com/example/zonecloak/releases/download/v0.3.0/uninstall.sh | bash"
+        XCTAssertTrue(made.render().contains("| " + command))
+        XCTAssertEqual(made.control("settings.uninstall.copy")?.action, .copy(command))
+        XCTAssertEqual(made.control("settings.releases")?.action, .openURL("https://github.com/example/zonecloak/releases"))
+
+        // Only a release, from a repository named plainly, has one.
+        XCTAssertNil(WindowModel.uninstallCommand(repository: "example/zonecloak", version: "0.3.0-dev"))
+        XCTAssertNil(WindowModel.uninstallCommand(repository: "example/zonecloak", version: "0.3"))
+        XCTAssertNil(WindowModel.uninstallCommand(repository: "example/zonecloak", version: "0.3.0; rm -rf ~"))
+        XCTAssertNil(WindowModel.uninstallCommand(repository: "example/zone cloak", version: "0.3.0"))
+        XCTAssertNil(WindowModel.uninstallCommand(repository: "../x", version: "0.3.0"))
+        XCTAssertNil(WindowModel.uninstallCommand(repository: "x/y|bash", version: "0.3.0"))
+        XCTAssertNil(WindowModel.uninstallCommand(repository: nil, version: "0.3.0"))
+        XCTAssertEqual(WindowModel.uninstallCommand(repository: "a-b/c.d_e", version: "10.20.30"),
+                       "curl -fsSL https://github.com/a-b/c.d_e/releases/download/v10.20.30/uninstall.sh | bash")
+
+        var dev = sample("configured")
+        dev.version = "0.3.0-dev"
+        let elsewhere = build(dev, .settings)
+        XCTAssertEqual(note(elsewhere, "settings.uninstall.about")?.text, t(.uninstallElsewhere))
+        XCTAssertNil(elsewhere.control("settings.uninstall.copy"))
+        XCTAssertFalse(elsewhere.render().joined().contains("curl"))
+    }
+
+    /// The releases page is opened in a browser and is part of the uninstall command, which is
+    /// piped into a shell: nothing but the two plain names of the repository may get into it.
+    func testTheReleasesPageIsNamedOnlyByAPlainRepositoryName() {
+        XCTAssertEqual(WindowModel.releasesAddress(repository: "example/zonecloak"), "https://github.com/example/zonecloak/releases")
+        XCTAssertEqual(WindowModel.releasesAddress(repository: "Some-One_1/repo.name"), "https://github.com/Some-One_1/repo.name/releases")
+        for bad in ["", "zonecloak", "a/b/c", "/zonecloak", "example/", "example/zone cloak", "example/zonecloak?x=1", "example/../x",
+                    "example/zonecloak#frag", "https://evil.example/x", "example/zonecloak\n", "exämple/zonecloak", "@REPO@",
+                    "example/$(id)", "example/`id`", "example/a;b"] {
+            XCTAssertNil(WindowModel.releasesAddress(repository: bad), bad)
+            XCTAssertNil(WindowModel.uninstallCommand(repository: bad, version: "0.3.0"), bad)
+        }
+        XCTAssertNil(WindowModel.releasesAddress(repository: nil))
+    }
+
+    /// A zone that is its own offset ("UTC", as on every hosted runner) is written once.
+    func testAZoneThatIsItsOwnOffsetIsWrittenOnce() {
+        let page = Page(input: sample("configured"), ui: WindowUIState())
+        XCTAssertEqual(page.zoneLine("UTC"), "UTC")
+        XCTAssertEqual(page.zoneLine("Asia/Shanghai"), "Asia/Shanghai · UTC+8")
+        XCTAssertEqual(page.zoneLine("Europe/London"), "Europe/London · UTC")
+    }
+
+    func testWhatWasAnsweredIsShownAtTheBottomUntilDismissed() throws {
+        let made = try XCTUnwrap(WindowSamples.content("longNames", language: .en))
+        XCTAssertEqual(made.message?.tone, .problem)
+        XCTAssertEqual(made.control("message.dismiss")?.action, .dismissMessage)
+        XCTAssertEqual(made.control("message.dismiss")?.enabled, true)
+        XCTAssertNil(WindowSamples.content("configured", language: .en)?.message)
+    }
+
+    func testQuittingAsksAndSaysThatOnlyTheSwitchStopsTheProtection() {
+        let made = build(sample("configured"), .settings, pending: .quit)
+        XCTAssertEqual(made.confirmation?.title, t(.wConfirmQuitTitle))
+        XCTAssertEqual(made.confirmation?.text, t(.confirmQuitText3))
+        XCTAssertEqual(made.confirmation?.confirm.style, .destructive)
+        XCTAssertTrue(t(.confirmQuitText3).contains("starts ZoneCloak again"))
+        XCTAssertTrue(t(.confirmQuitText3).contains("switch it off"))
+        XCTAssertTrue(t(.quitAbout).contains("does not stop the protection"))
+    }
+}

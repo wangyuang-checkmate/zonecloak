@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- The hardened runtime blocks Apple Events to other apps without this: NSRunningApplication's
+	     terminate() sends one when ZoneCloak asks a protected app to quit for a restart. It lets the
+	     app ask the user (Automation in Privacy & Security); it opens nothing to other code. -->
+	<key>com.apple.security.automation.apple-events</key>
+	<true/>
+</dict>
+</plist>

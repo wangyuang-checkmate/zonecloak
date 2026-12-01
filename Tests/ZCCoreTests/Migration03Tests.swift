@@ -113,20 +113,34 @@ final class Migration03Tests: XCTestCase {
         XCTAssertEqual(appNotes(result), [.notProtected("com.example.gone", .notInstalled), .ownZoneDropped("com.google.Chrome")])
     }
 
-    func testOnlyAppsInAnApplicationsFolderAreProtected() {
+    func testOnlyAppsInAnApplicationsFolderOrOneOfApplesAreProtected() {
+        // The helper's own rule (HelperPolicy.isApplicationPath): Apple's app folders count, so
+        // that the list the installer hands over is never refused for a path (WP1 item 4).
         let result = migrate(config(["com.example.mine": .follow, "com.example.desktop": .follow, "com.apple.mail": .follow]))
-        XCTAssertEqual(ids(result), ["com.example.mine"])
-        XCTAssertEqual(result.notes, [.notProtected("com.apple.mail", .outsideApplications),
-                                      .notProtected("com.example.desktop", .outsideApplications)])
+        XCTAssertEqual(ids(result), ["com.apple.mail", "com.example.mine"])
+        XCTAssertEqual(result.notes, [.notProtected("com.example.desktop", .outsideApplications)])
+    }
+
+    func testAnAppTheHelperNeverFreezesIsNotProtectedSoThatTheListIsNotRefused() {
+        let result = Migration03.migrate(config(["com.apple.systempreferences": .follow, "com.google.Chrome": .follow]),
+                                         followedZone: "Asia/Tokyo", userHome: home) { bundleID in
+            bundleID == "com.apple.systempreferences" ? "/System/Applications/System Settings.app" : self.installed[bundleID]
+        }
+        XCTAssertEqual(ids(result), ["com.google.Chrome"])
+        XCTAssertEqual(result.notes, [.notProtected("com.apple.systempreferences", .outsideApplications)])
+        // What the migration lists, the helper takes.
+        XCTAssertNoThrow(try AdminRequest.setProtected(result.settings.protectedApps).validate(catalog: ZoneCatalog(names: []), userHome: home))
     }
 
     func testAnApplicationsFolderIsMatchedByWholePathComponents() {
-        let accepted = ["/Applications/Foo.app", "/Applications/Utilities/Foo.app", "/Users/someone/Applications/Foo.app"]
+        let accepted = ["/Applications/Foo.app", "/Applications/Utilities/Foo.app", "/Users/someone/Applications/Foo.app",
+                        "/System/Applications/Mail.app", "/System/Volumes/Preboot/Cryptexes/App/System/Applications/Safari.app"]
         let refused = [
             "/Applications2/Foo.app", "/Users/someone2/Applications/Foo.app", "/Users/other/Applications/Foo.app",
             "/Applications/../tmp/Foo.app", "/Applications//Foo.app", "/Applications/./Foo.app", "/Applications/Foo.app/",
             "Applications/Foo.app", "/Applications/Foo", "/Applications/.app", "/Applications/Foo.app\n", "/Applications",
-            "/Applications/Notes.txt", "/Applications/Utilities/Terminal",
+            "/Applications/Notes.txt", "/Applications/Utilities/Terminal", "/System/Library/CoreServices/Finder.app",
+            "/System/ApplicationsX/Foo.app",
             "/Applications/" + String(repeating: "a", count: 1100) + ".app",
         ]
         for path in accepted { XCTAssertTrue(Migration03.isApplicationPath(path, userHome: home), path) }

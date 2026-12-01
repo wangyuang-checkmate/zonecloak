@@ -1,0 +1,1315 @@
+=== configured · overview ===
+[Overview] | Apps | Time Zone | Self-check | Settings
+# Overview
+
++ Protected
+  The protected apps are running, and everything ZoneCloak checks is in order: traffic goes through the VPN, and the system time zone is that of the VPN exit.
+
+## VPN exit
+Exit zone: Tokyo — Asia/Tokyo · UTC+9
+State: Confirmed and stable
+Evidence: The check went through a node of the VPN client
+[Check Now]
+
+## VPN client
+Client: Clash Verge Rev
+Interface: Read: global mode, TUN on
+Fake-IP DNS: Yes: names are answered inside the VPN
+
+## Privacy fixes
+[Done] Location Services off
+  Apps cannot ask where this Mac is (Find My cannot locate it either).
+[Done] Stored city removed
+  Apps can no longer read the city the system had kept.
+[Done] Generic computer name
+  The computer name, local host name and host name name the model, not you.
+[Waiting] IPv6 off on Wi‑Fi and Ethernet
+  Done only while Wi‑Fi or Ethernet holds a public IPv6 address from the provider and the network has IPv4; that is not the case now.
+[Done] Region format follows the exit
+  Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
+[Done] Wi‑Fi name kept out of ipconfig
+  ipconfig does not name the Wi‑Fi network this Mac is on.
+
+=== fresh · overview ===
+[Overview] | Apps | Time Zone | Self-check | Settings
+# Overview
+
+! No app is protected yet
+  Add the apps that must not show where you are: ZoneCloak freezes them whenever the VPN exit is not verified.
+  [Add Apps…]
+
+## What is not in order
+! VPN exit
+  The VPN exit has not been confirmed since ZoneCloak started, this Mac woke or the network changed.
+
+## VPN exit
+State: Not confirmed yet: being checked
+[Check Now]
+
+## VPN client
+Client: Clash Verge Rev
+Interface: Read: global mode, TUN on
+Fake-IP DNS: Yes: names are answered inside the VPN
+
+## Privacy fixes
+[Waiting] Location Services off
+  Asked for, and not done yet.
+[Waiting] Stored city removed
+  Asked for, and not done yet.
+[Not used] Generic computer name  [Apply…]
+  Not asked for. Applying it needs an administrator.
+[Waiting] Region format follows the exit
+  Done once the exit's country is known.
+[Done] Wi‑Fi name kept out of ipconfig
+  ipconfig does not name the Wi‑Fi network this Mac is on.
+
+=== frozen · overview ===
+[Overview (1)] | Apps | Time Zone | Self-check | Settings
+# Overview
+
+! The protected apps are frozen
+  They are paused, not quit: their windows stay as they are, and they go on where they stopped once everything below is in order.
+
+## What is not in order
+! Network
+  Traffic to the internet does not go through a VPN tunnel. DNS lookups go around the VPN.
+! VPN client
+  The VPN client's TUN mode is off: only apps that follow the system proxy reach it.
+! VPN exit
+  The VPN exit has not been confirmed since ZoneCloak started, this Mac woke or the network changed.
+
+## What to do
+! Turn on TUN mode in the VPN client
+  Clash Verge Rev: turn on TUN mode (also called enhanced mode or virtual interface), so that the traffic of every app enters the tunnel.
+  [Open Clash Verge]
+
+## VPN exit
+State: Not confirmed yet: being checked
+[Check Now]
+
+## VPN client
+Client: Clash Verge Rev
+Interface: Read: global mode, TUN off
+Fake-IP DNS: No: names are answered with real addresses
+
+## Privacy fixes
+[Done] Location Services off
+  Apps cannot ask where this Mac is (Find My cannot locate it either).
+[Done] Stored city removed
+  Apps can no longer read the city the system had kept.
+[Done] Generic computer name
+  The computer name, local host name and host name name the model, not you.
+[Waiting] IPv6 off on Wi‑Fi and Ethernet
+  Done only while Wi‑Fi or Ethernet holds a public IPv6 address from the provider and the network has IPv4; that is not the case now.
+[Done] Region format follows the exit
+  Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
+[Done] Wi‑Fi name kept out of ipconfig
+  ipconfig does not name the Wi‑Fi network this Mac is on.
+
+=== thawing · overview ===
+[Overview] | Apps | Time Zone | Self-check | Settings
+# Overview
+
+… The protected apps go on in a moment
+  Everything is in order again; ZoneCloak waits a few seconds to be sure before it lets them go on.
+
+## VPN exit
+Exit zone: Tokyo — Asia/Tokyo · UTC+9
+State: Confirmed and stable
+Evidence: The check went through a node of the VPN client
+[Check Now]
+
+## VPN client
+Client: Clash Verge Rev
+Interface: Read: global mode, TUN on
+Fake-IP DNS: Yes: names are answered inside the VPN
+
+## Privacy fixes
+[Done] Location Services off
+  Apps cannot ask where this Mac is (Find My cannot locate it either).
+[Done] Stored city removed
+  Apps can no longer read the city the system had kept.
+[Done] Generic computer name
+  The computer name, local host name and host name name the model, not you.
+[Waiting] IPv6 off on Wi‑Fi and Ethernet
+  Done only while Wi‑Fi or Ethernet holds a public IPv6 address from the provider and the network has IPv4; that is not the case now.
+[Done] Region format follows the exit
+  Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
+[Done] Wi‑Fi name kept out of ipconfig
+  ipconfig does not name the Wi‑Fi network this Mac is on.
+
+=== frozenByAgent · overview ===
+[Overview (1)] | Apps | Time Zone | Self-check | Settings
+# Overview
+
+!! The protected apps are frozen by ZoneCloak
+  The system helper has not answered for a while, so ZoneCloak has paused the protected apps itself. They go on once the helper answers again and everything is in order.
+
+## What to do
+! Allow the system helper in Login Items
+  The system helper does not answer. In System Settings > General > Login Items & Extensions, turn on ZoneCloak's helper under Allow in the Background (it may be listed as dev.lumen.helper, from an unknown developer).
+  [Open Login Items]
+
+## VPN exit
+State: Measured by ZoneCloak; the system helper does not answer
+Evidence: The check went through a node of the VPN client
+[Check Now]
+
+## VPN client
+Client: Clash Verge Rev
+Interface: Read: global mode, TUN on
+Fake-IP DNS: Yes: names are answered inside the VPN
+
+## Privacy fixes
+[Done] Location Services off
+  Apps cannot ask where this Mac is (Find My cannot locate it either).
+[Done] Stored city removed
+  Apps can no longer read the city the system had kept.
+[Done] Generic computer name
+  The computer name, local host name and host name name the model, not you.
+[Waiting] IPv6 off on Wi‑Fi and Ethernet
+  Done only while Wi‑Fi or Ethernet holds a public IPv6 address from the provider and the network has IPv4; that is not the case now.
+[Done] Region format follows the exit
+  Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
+[Done] Wi‑Fi name kept out of ipconfig
+  ipconfig does not name the Wi‑Fi network this Mac is on.
+
+=== connecting · overview ===
+[Overview] | Apps | Time Zone | Self-check | Settings
+# Overview
+
+… Waiting for the system helper
+  ZoneCloak has just started; the system helper has not answered yet.
+
+## VPN exit
+State: Not confirmed yet: being checked
+[Check Now]
+
+## VPN client
+Client: Clash Verge Rev
+Interface: Read: global mode, TUN on
+Fake-IP DNS: Yes: names are answered inside the VPN
+
+## Privacy fixes
+[Done] Region format follows the exit
+  Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
+
+=== off · overview ===
+[Overview] | Apps | Time Zone | Self-check | Settings
+# Overview
+
+! Protection is off
+  The protected apps are not frozen, whatever the VPN does. Switching protection on needs an administrator.
+  [Turn On…]
+
+## VPN exit
+Exit zone: Tokyo — Asia/Tokyo · UTC+9
+State: Confirmed and stable
+Evidence: The check went through a node of the VPN client
+[Check Now]
+
+## VPN client
+Client: Clash Verge Rev
+Interface: Read: global mode, TUN on
+Fake-IP DNS: Yes: names are answered inside the VPN
+
+## Privacy fixes
+[Done] Location Services off
+  Apps cannot ask where this Mac is (Find My cannot locate it either).
+[Done] Stored city removed
+  Apps can no longer read the city the system had kept.
+[Done] Generic computer name
+  The computer name, local host name and host name name the model, not you.
+[Waiting] IPv6 off on Wi‑Fi and Ethernet
+  Done only while Wi‑Fi or Ethernet holds a public IPv6 address from the provider and the network has IPv4; that is not the case now.
+[Done] Region format follows the exit
+  Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
+[Done] Wi‑Fi name kept out of ipconfig
+  ipconfig does not name the Wi‑Fi network this Mac is on.
+
+=== needsRestart · overview ===
+[Overview (1)] | Apps | Time Zone | Self-check | Settings
+# Overview
+
++ Protected
+  The protected apps are running, and everything ZoneCloak checks is in order: traffic goes through the VPN, and the system time zone is that of the VPN exit.
+
+## What to do
+! Restart Google Chrome, Slack
+  They keep the time zone they started with: their runtime reads it only once, or they were already running when the zone changed. One restart makes them read the zone anew.
+  [Restart…]
+
+## VPN exit
+Exit zone: Tokyo — Asia/Tokyo · UTC+9
+State: Confirmed and stable
+Evidence: The check went through a node of the VPN client
+[Check Now]
+
+## VPN client
+Client: Clash Verge Rev
+Interface: Read: global mode, TUN on
+Fake-IP DNS: Yes: names are answered inside the VPN
+
+## Privacy fixes
+[Done] Location Services off
+  Apps cannot ask where this Mac is (Find My cannot locate it either).
+[Done] Stored city removed
+  Apps can no longer read the city the system had kept.
+[Done] Generic computer name
+  The computer name, local host name and host name name the model, not you.
+[Waiting] IPv6 off on Wi‑Fi and Ethernet
+  Done only while Wi‑Fi or Ethernet holds a public IPv6 address from the provider and the network has IPv4; that is not the case now.
+[Done] Region format follows the exit
+  Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
+[Done] Wi‑Fi name kept out of ipconfig
+  ipconfig does not name the Wi‑Fi network this Mac is on.
+
+=== confirm · overview ===
+[Overview (1)] | Apps | Time Zone | Self-check | Settings
+# Overview
+
++ Protected
+  The protected apps are running, and everything ZoneCloak checks is in order: traffic goes through the VPN, and the system time zone is that of the VPN exit.
+
+## What to do
+! Restart Google Chrome, Slack
+  They keep the time zone they started with: their runtime reads it only once, or they were already running when the zone changed. One restart makes them read the zone anew.
+  [Restart…]
+
+## VPN exit
+Exit zone: Tokyo — Asia/Tokyo · UTC+9
+State: Confirmed and stable
+Evidence: The check went through a node of the VPN client
+[Check Now]
+
+## VPN client
+Client: Clash Verge Rev
+Interface: Read: global mode, TUN on
+Fake-IP DNS: Yes: names are answered inside the VPN
+
+## Privacy fixes
+[Done] Location Services off
+  Apps cannot ask where this Mac is (Find My cannot locate it either).
+[Done] Stored city removed
+  Apps can no longer read the city the system had kept.
+[Done] Generic computer name
+  The computer name, local host name and host name name the model, not you.
+[Waiting] IPv6 off on Wi‑Fi and Ethernet
+  Done only while Wi‑Fi or Ethernet holds a public IPv6 address from the provider and the network has IPv4; that is not the case now.
+[Done] Region format follows the exit
+  Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
+[Done] Wi‑Fi name kept out of ipconfig
+  ipconfig does not name the Wi‑Fi network this Mac is on.
+
+? Restart Google Chrome?
+  They quit normally and open again, and then read the system time zone anew. Private windows, unsent forms, downloads and calls in progress may be lost.
+  [Restart] [Cancel]
+
+=== unstable · overview ===
+[Overview (1)] | Apps | Time Zone | Self-check | Settings
+# Overview
+
+! The protected apps are frozen
+  They are paused, not quit: their windows stay as they are, and they go on where they stopped once everything below is in order.
+
+## What is not in order
+! VPN exit
+  The exit keeps changing between regions.
+
+## What to do
+! Choose one node in the VPN client
+  Clash Verge Rev: the exit keeps changing between regions. Choose one node rather than a group that picks by speed or load.
+  [Open Clash Verge]
+
+## VPN exit
+State: Unstable: it alternates between regions
+[Check Now]
+
+## VPN client
+Client: Clash Verge Rev
+Interface: Read: global mode, TUN on
+Fake-IP DNS: Yes: names are answered inside the VPN
+
+## Privacy fixes
+[Done] Location Services off
+  Apps cannot ask where this Mac is (Find My cannot locate it either).
+[Done] Stored city removed
+  Apps can no longer read the city the system had kept.
+[Done] Generic computer name
+  The computer name, local host name and host name name the model, not you.
+[Waiting] IPv6 off on Wi‑Fi and Ethernet
+  Done only while Wi‑Fi or Ethernet holds a public IPv6 address from the provider and the network has IPv4; that is not the case now.
+[Done] Region format follows the exit
+  Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
+[Done] Wi‑Fi name kept out of ipconfig
+  ipconfig does not name the Wi‑Fi network this Mac is on.
+
+=== stoppedFollowing · overview ===
+[Overview (1)] | Apps | Time Zone | Self-check | Settings
+# Overview
+
+! The protected apps are frozen
+  They are paused, not quit: their windows stay as they are, and they go on where they stopped once everything below is in order.
+
+## What is not in order
+! VPN exit
+  Following the exit stopped after its region changed too often.
+
+## What to do
+! Let ZoneCloak follow the exit again
+  Following stopped after the exit's region changed more than once within an hour. An administrator can let ZoneCloak follow the exit again.
+  [Follow the Exit Again…]
+
+## VPN exit
+State: Following stopped: the region changed too often within an hour
+[Check Now —]
+
+## VPN client
+Client: Clash Verge Rev
+Interface: Read: global mode, TUN on
+Fake-IP DNS: Yes: names are answered inside the VPN
+
+## Privacy fixes
+[Done] Location Services off
+  Apps cannot ask where this Mac is (Find My cannot locate it either).
+[Done] Stored city removed
+  Apps can no longer read the city the system had kept.
+[Done] Generic computer name
+  The computer name, local host name and host name name the model, not you.
+[Waiting] IPv6 off on Wi‑Fi and Ethernet
+  Done only while Wi‑Fi or Ethernet holds a public IPv6 address from the provider and the network has IPv4; that is not the case now.
+[Done] Region format follows the exit
+  Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
+[Done] Wi‑Fi name kept out of ipconfig
+  ipconfig does not name the Wi‑Fi network this Mac is on.
+
+=== manualZone · zone ===
+Overview | Apps | [Time Zone] | Self-check | Settings
+# Time Zone
+ZoneCloak sets the system time zone to the zone of the VPN exit. An administrator can set it by hand instead.
+
+## Current
+Zone set by ZoneCloak: Berlin — Europe/Berlin · UTC+1
+Chosen by: Set by hand by an administrator
+[Follow the Exit Again…]
+
+## Set the zone by hand
+Setting the zone by hand stops following the exit: apps see this zone whatever the VPN does, and the lock takes it as confirmed. It needs an administrator.
+{Search by city or zone name, such as Tokyo or Asia/Tokyo}
+( ) Shanghai  Asia/Shanghai · UTC+8
+( ) Hong Kong  Asia/Hong_Kong · UTC+8
+( ) Taipei  Asia/Taipei · UTC+8
+( ) Tokyo  Asia/Tokyo · UTC+9
+( ) Seoul  Asia/Seoul · UTC+9
+( ) Singapore  Asia/Singapore · UTC+8
+( ) Kolkata  Asia/Kolkata · UTC+5:30
+( ) Dubai  Asia/Dubai · UTC+4
+( ) London  Europe/London · UTC
+( ) Paris  Europe/Paris · UTC+1
+(•) Berlin  Europe/Berlin · UTC+1
+( ) Moscow  Europe/Moscow · UTC+3
+( ) New York  America/New_York · UTC-5
+( ) Chicago  America/Chicago · UTC-6
+( ) Los Angeles  America/Los_Angeles · UTC-8
+( ) Sao Paulo  America/Sao_Paulo · UTC-3
+( ) Sydney  Australia/Sydney · UTC+11
+( ) Auckland  Pacific/Auckland · UTC+13
+
+=== direct · overview ===
+[Overview (1)] | Apps | Time Zone | Self-check | Settings
+# Overview
+
+! The protected apps are frozen
+  They are paused, not quit: their windows stay as they are, and they go on where they stopped once everything below is in order.
+
+## What is not in order
+! VPN exit
+  The exit is this network's own: traffic leaves without the VPN.
+
+## What to do
+! Connect the VPN
+  Clash Verge Rev: traffic does not go through the VPN (the exit is this Mac's own network, or the system proxy points at a client that is not running). Open the client and connect, with TUN mode and global mode on.
+  [Open Clash Verge]
+
+## VPN exit
+State: This network's own: traffic leaves without the VPN
+Evidence: Not verified: the VPN client's interface could not tell
+[Check Now]
+
+## VPN client
+Client: Clash Verge Rev
+Interface: Locked: it needs a secret ZoneCloak cannot read
+Fake-IP DNS: Not known
+
+## Privacy fixes
+[Done] Location Services off
+  Apps cannot ask where this Mac is (Find My cannot locate it either).
+[Done] Stored city removed
+  Apps can no longer read the city the system had kept.
+[Done] Generic computer name
+  The computer name, local host name and host name name the model, not you.
+[Waiting] IPv6 off on Wi‑Fi and Ethernet
+  Done only while Wi‑Fi or Ethernet holds a public IPv6 address from the provider and the network has IPv4; that is not the case now.
+[Done] Region format follows the exit
+  Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
+[Done] Wi‑Fi name kept out of ipconfig
+  ipconfig does not name the Wi‑Fi network this Mac is on.
+
+=== notAccepted · overview ===
+[Overview] | Apps | Time Zone | Self-check | Settings
+# Overview
+
+! The protected apps are frozen
+  They are paused, not quit: their windows stay as they are, and they go on where they stopped once everything below is in order.
+
+## What is not in order
+! VPN exit
+  The VPN exit has not been confirmed since ZoneCloak started, this Mac woke or the network changed.
+
+## VPN exit
+State: Measured, but not accepted by the system helper
+Evidence: Not verified: the VPN client's interface could not tell
+[Check Now]
+
+## VPN client
+Client: Clash Verge Rev
+Interface: Read: global mode, TUN on
+Fake-IP DNS: Yes: names are answered inside the VPN
+
+## Privacy fixes
+[Done] Location Services off
+  Apps cannot ask where this Mac is (Find My cannot locate it either).
+[Done] Stored city removed
+  Apps can no longer read the city the system had kept.
+[Done] Generic computer name
+  The computer name, local host name and host name name the model, not you.
+[Waiting] IPv6 off on Wi‑Fi and Ethernet
+  Done only while Wi‑Fi or Ethernet holds a public IPv6 address from the provider and the network has IPv4; that is not the case now.
+[Done] Region format follows the exit
+  Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
+[Done] Wi‑Fi name kept out of ipconfig
+  ipconfig does not name the Wi‑Fi network this Mac is on.
+
+=== locationServices · overview ===
+[Overview (1)] | Apps | Time Zone | Self-check | Settings
+# Overview
+
+! The protected apps are frozen
+  They are paused, not quit: their windows stay as they are, and they go on where they stopped once everything below is in order.
+
+## What is not in order
+! System settings
+  Location Services are on: apps can ask where this Mac is.
+
+## What to do
+! Turn off Location Services
+  Location Services are on: apps you allowed can learn where this Mac really is, whatever the VPN does. Turn them off in System Settings > Privacy & Security > Location Services (Find My can then no longer locate this Mac).
+  [Open Location Services]
+
+## VPN exit
+Exit zone: Tokyo — Asia/Tokyo · UTC+9
+State: Confirmed and stable
+Evidence: The check went through a node of the VPN client
+[Check Now]
+
+## VPN client
+Client: Clash Verge Rev
+Interface: Read: global mode, TUN on
+Fake-IP DNS: Yes: names are answered inside the VPN
+
+## Privacy fixes
+[Not possible here] Location Services off  [Open Location Services]
+  Turn them off in System Settings > Privacy & Security > Location Services.
+[Done] Stored city removed
+  Apps can no longer read the city the system had kept.
+[Done] Generic computer name
+  The computer name, local host name and host name name the model, not you.
+[Waiting] IPv6 off on Wi‑Fi and Ethernet
+  Done only while Wi‑Fi or Ethernet holds a public IPv6 address from the provider and the network has IPv4; that is not the case now.
+[Done] Region format follows the exit
+  Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
+[Done] Wi‑Fi name kept out of ipconfig
+  ipconfig does not name the Wi‑Fi network this Mac is on.
+
+=== clientLocked · overview ===
+[Overview (1)] | Apps | Time Zone | Self-check | Settings
+# Overview
+
+! The protected apps are frozen
+  They are paused, not quit: their windows stay as they are, and they go on where they stopped once everything below is in order.
+
+## What is not in order
+! Network
+  Where DNS lookups go cannot be told: a program on this Mac answers them, and it is not known to send them through the VPN.
+
+## What to do
+! Turn on fake-IP DNS in the VPN client
+  Clash Verge Rev: names may be looked up outside the VPN. Set its DNS to fake-IP mode (or turn on respect-rules), so that lookups go through the VPN too.
+  [Open Clash Verge]
+
+## VPN exit
+Exit zone: Tokyo — Asia/Tokyo · UTC+9
+State: Confirmed and stable
+Evidence: Not verified: the VPN client's interface could not tell
+[Check Now]
+
+## VPN client
+Client: Clash Verge Rev
+Interface: Locked: it needs a secret ZoneCloak cannot read
+Fake-IP DNS: Not known
+
+## Privacy fixes
+[Done] Location Services off
+  Apps cannot ask where this Mac is (Find My cannot locate it either).
+[Done] Stored city removed
+  Apps can no longer read the city the system had kept.
+[Done] Generic computer name
+  The computer name, local host name and host name name the model, not you.
+[Waiting] IPv6 off on Wi‑Fi and Ethernet
+  Done only while Wi‑Fi or Ethernet holds a public IPv6 address from the provider and the network has IPv4; that is not the case now.
+[Done] Region format follows the exit
+  Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
+[Done] Wi‑Fi name kept out of ipconfig
+  ipconfig does not name the Wi‑Fi network this Mac is on.
+
+=== loginNeedsApproval · overview ===
+[Overview (1)] | Apps | Time Zone | Self-check | Settings
+# Overview
+
++ Protected
+  The protected apps are running, and everything ZoneCloak checks is in order: traffic goes through the VPN, and the system time zone is that of the VPN exit.
+
+## What to do
+! Allow ZoneCloak in Login Items
+  ZoneCloak is not running as the login item the installer set up. Without it nobody measures the VPN exit after you log in, and the protected apps stay frozen. Turn on ZoneCloak under Allow in the Background.
+  [Open Login Items]
+
+## VPN exit
+Exit zone: Tokyo — Asia/Tokyo · UTC+9
+State: Confirmed and stable
+Evidence: The check went through a node of the VPN client
+[Check Now]
+
+## VPN client
+Client: Clash Verge Rev
+Interface: Read: global mode, TUN on
+Fake-IP DNS: Yes: names are answered inside the VPN
+
+## Privacy fixes
+[Done] Location Services off
+  Apps cannot ask where this Mac is (Find My cannot locate it either).
+[Done] Stored city removed
+  Apps can no longer read the city the system had kept.
+[Done] Generic computer name
+  The computer name, local host name and host name name the model, not you.
+[Waiting] IPv6 off on Wi‑Fi and Ethernet
+  Done only while Wi‑Fi or Ethernet holds a public IPv6 address from the provider and the network has IPv4; that is not the case now.
+[Done] Region format follows the exit
+  Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
+[Done] Wi‑Fi name kept out of ipconfig
+  ipconfig does not name the Wi‑Fi network this Mac is on.
+
+=== fixes · overview ===
+[Overview] | Apps | Time Zone | Self-check | Settings
+# Overview
+
++ Protected
+  The protected apps are running, and everything ZoneCloak checks is in order: traffic goes through the VPN, and the system time zone is that of the VPN exit.
+
+## VPN exit
+Exit zone: Tokyo — Asia/Tokyo · UTC+9
+State: Confirmed and stable
+Evidence: The check went through a node of the VPN client
+[Check Now]
+
+## VPN client
+Client: Clash Verge Rev
+Interface: Read: global mode, TUN on
+Fake-IP DNS: Yes: names are answered inside the VPN
+
+## Privacy fixes
+[Done] Location Services off
+  Apps cannot ask where this Mac is (Find My cannot locate it either).
+[Done] Stored city removed
+  Apps can no longer read the city the system had kept.
+[Not used] Generic computer name  [Apply…]
+  Not asked for. Applying it needs an administrator.
+[Not possible here] IPv6 off on Wi‑Fi and Ethernet
+  System Settings > Network > Wi‑Fi (or Ethernet) > Details… > TCP/IP: set Configure IPv6 to Link-local only.
+[Waiting] Region format follows the exit
+  Done once the exit's country is known.
+[Waiting] Wi‑Fi name kept out of ipconfig
+  Asked for, and not done yet.
+[Done] Automatic time zone off (no longer done)
+  An earlier version turned it off; it is put back when ZoneCloak is uninstalled.
+
+=== migrated · overview ===
+[Overview] | Apps | Time Zone | Self-check | Settings
+# Overview
+
++ Protected
+  The protected apps are running, and everything ZoneCloak checks is in order: traffic goes through the VPN, and the system time zone is that of the VPN exit.
+
+## What changed with version 0.3
+Version 0.2's way of reaching apps without a rule is gone: 0.3 sets the system time zone itself, for every app.
+Version 0.2 used a zone you chose. 0.3 gives the whole Mac the zone of the VPN exit; a zone set by hand needs an administrator and stops the following.
+Firefox had a zone of its own. 0.3 has one zone for the whole Mac: Firefox is protected and sees the exit's zone like every other app.
+Microsoft Word was kept in the real zone. 0.3 cannot keep any app there, so it is not protected.
+Clash Verge is a VPN client: freezing it would cut the very tunnel the protection is about, so it is not protected.
+Portable Tool is installed outside the Applications folders, so it is not protected: anywhere else, any program could put a copy in its place.
+[Got It]
+
+## VPN exit
+Exit zone: Tokyo — Asia/Tokyo · UTC+9
+State: Confirmed and stable
+Evidence: The check went through a node of the VPN client
+[Check Now]
+
+## VPN client
+Client: Clash Verge Rev
+Interface: Read: global mode, TUN on
+Fake-IP DNS: Yes: names are answered inside the VPN
+
+## Privacy fixes
+[Done] Location Services off
+  Apps cannot ask where this Mac is (Find My cannot locate it either).
+[Done] Stored city removed
+  Apps can no longer read the city the system had kept.
+[Done] Generic computer name
+  The computer name, local host name and host name name the model, not you.
+[Waiting] IPv6 off on Wi‑Fi and Ethernet
+  Done only while Wi‑Fi or Ethernet holds a public IPv6 address from the provider and the network has IPv4; that is not the case now.
+[Done] Region format follows the exit
+  Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
+[Done] Wi‑Fi name kept out of ipconfig
+  ipconfig does not name the Wi‑Fi network this Mac is on.
+
+=== waitingForAdmin · apps ===
+Overview | [Apps] | Time Zone | Self-check | Settings
+# Apps
+The apps ZoneCloak freezes whenever the VPN exit is not verified. Every change to this list needs an administrator's approval.
+
+## Protected apps
+Firefox
+  (off) Also freeze programs it starts —
+  [Remove… —]
+Google Chrome
+  (off) Also freeze programs it starts —
+  [Remove… —]
+Safari
+  (off) Also freeze programs it starts —
+  [Remove… —]
+Terminal
+  (on) Also freeze programs it starts —
+  [Remove… —]
+  (“Also freeze programs it starts” covers programs from elsewhere that the app starts, such as the commands a terminal runs; without it, only the app's own programs are frozen.)
+
+## Add an app
+{Search installed apps}
+Microsoft Edge
+  [Add… —]
+Slack: running
+  [Add… —]
+ChatGPT
+  [Add… —]
+Mail
+  [Add… —]
+Microsoft Word
+  [Add… —]
+Notes
+  [Add… —]
+微信
+  [Add… —]
+[Other… —]
+  (ZoneCloak protects apps in /Applications, in your own Applications folder and Apple's own apps (Safari, Mail…). It never freezes itself, a VPN client, Finder or System Settings.)
+
+= Waiting for an administrator to approve…  [OK —]
+
+=== zoneSearch · zone ===
+Overview | Apps | [Time Zone] | Self-check | Settings
+# Time Zone
+ZoneCloak sets the system time zone to the zone of the VPN exit. An administrator can set it by hand instead.
+
+## Current
+Zone set by ZoneCloak: Tokyo — Asia/Tokyo · UTC+9
+Chosen by: Following the VPN exit
+
+## Set the zone by hand
+Setting the zone by hand stops following the exit: apps see this zone whatever the VPN does, and the lock takes it as confirmed. It needs an administrator.
+{to}
+( ) Tokyo  Asia/Tokyo · UTC+9
+( ) Toronto  America/Toronto · UTC-5
+( ) Boston  America/New_York · UTC-5
+( ) Houston  America/Chicago · UTC-6
+( ) Stockholm  Europe/Stockholm · UTC+1
+( ) Wellington  Pacific/Auckland · UTC+13
+
+=== checkRunning · check ===
+Overview | Apps | Time Zone | [Self-check] | Settings
+# Self-check
+What this Mac shows other apps, what the system helper can do here, and what cannot be hidden.
+
+## Environment Check
+A read-only check: it needs no administrator rights and sends nothing out of this Mac. It looks at what this Mac shows other apps: whether traffic goes through the VPN, IPv6 and DNS, the system zone, the city the system keeps, Location Services, the computer's name. The report holds conclusions only: no zone names, cities or addresses.
+[Check Environment]
+
+## Self-test of the system helper
+Read-only: the system helper looks at what it can do on this Mac (System Integrity Protection, the list of time zones, who answers DNS, the Preboot copy of the zone, Location Services, the automatic time zone, how ZoneCloak is signed). It changes nothing.
+[Run the Self-check —]
+… Checking…
+
+## Cannot be hidden on this Mac
+What this Mac shows other apps, whatever ZoneCloak does:
+[Note] Any app can see that a system helper is installed and running (its background item and its process).
+[Note] The change time of the time zone setting tells apps when the zone last changed.
+[Note] The system log keeps the UTC offset of its earlier entries; after uninstalling, new entries carry the real offset again.
+
+=== checkPassed · check ===
+Overview | Apps | Time Zone | [Self-check] | Settings
+# Self-check
+What this Mac shows other apps, what the system helper can do here, and what cannot be hidden.
+
+## Environment Check
+A read-only check: it needs no administrator rights and sends nothing out of this Mac. It looks at what this Mac shows other apps: whether traffic goes through the VPN, IPv6 and DNS, the system zone, the city the system keeps, Location Services, the computer's name. The report holds conclusions only: no zone names, cities or addresses.
+[Check Environment]
+
+## Self-test of the system helper
+Read-only: the system helper looks at what it can do on this Mac (System Integrity Protection, the list of time zones, who answers DNS, the Preboot copy of the zone, Location Services, the automatic time zone, how ZoneCloak is signed). It changes nothing.
+[Run the Self-check]
++ Nothing to fix was found.
+[OK] System Integrity Protection
+[OK] The system's list of time zones
+[OK] Who answers DNS on this Mac
+[OK] The Preboot copy of the time zone
+[OK] Location Services, read by the helper
+[OK] Automatic time zone, read by the helper
+[OK] How ZoneCloak is signed
+
+## Cannot be hidden on this Mac
+What this Mac shows other apps, whatever ZoneCloak does:
+[Note] Any app can see that a system helper is installed and running (its background item and its process).
+[Note] The change time of the time zone setting tells apps when the zone last changed.
+[Note] The system log keeps the UTC offset of its earlier entries; after uninstalling, new entries carry the real offset again.
+
+=== checkFailed · check ===
+Overview | Apps | Time Zone | [Self-check] | Settings
+# Self-check
+What this Mac shows other apps, what the system helper can do here, and what cannot be hidden.
+
+## Environment Check
+A read-only check: it needs no administrator rights and sends nothing out of this Mac. It looks at what this Mac shows other apps: whether traffic goes through the VPN, IPv6 and DNS, the system zone, the city the system keeps, Location Services, the computer's name. The report holds conclusions only: no zone names, cities or addresses.
+[Check Environment]
+
+## Self-test of the system helper
+Read-only: the system helper looks at what it can do on this Mac (System Integrity Protection, the list of time zones, who answers DNS, the Preboot copy of the zone, Location Services, the automatic time zone, how ZoneCloak is signed). It changes nothing.
+[Run the Self-check]
+! To look at: 4
+[Look] System Integrity Protection
+  It is off or only partly on: what the helper may change on this Mac is not what it may change on a Mac where it is on.
+[OK] The system's list of time zones
+[Problem] Who answers DNS on this Mac
+  DNS is answered by a program on this Mac that is not a VPN client ZoneCloak knows: lookups may leave outside the VPN.
+[Look] The Preboot copy of the time zone
+  The copy cannot be read, or names an earlier zone; it is listed under what cannot be hidden.
+[Unknown] Location Services, read by the helper
+  The helper cannot read it; the lock goes by what ZoneCloak reads instead.
+[OK] Automatic time zone, read by the helper
+[OK] How ZoneCloak is signed
+
+## Cannot be hidden on this Mac
+What this Mac shows other apps, whatever ZoneCloak does:
+[Note] Any app can see that a system helper is installed and running (its background item and its process).
+[Note] The change time of the time zone setting tells apps when the zone last changed.
+[Note] A copy of the time zone on the startup volume (Preboot) still names an earlier zone; System Integrity Protection keeps it out of the helper's reach.
+[Note] The system log keeps the UTC offset of its earlier entries; after uninstalling, new entries carry the real offset again.
+[Note] The stored city came back after it was removed.
+[Note] Web content of a protected app runs where the helper cannot freeze it: it keeps running while the app is frozen.
+
+=== environmentRunning · check ===
+Overview | Apps | Time Zone | [Self-check] | Settings
+# Self-check
+What this Mac shows other apps, what the system helper can do here, and what cannot be hidden.
+
+## Environment Check
+A read-only check: it needs no administrator rights and sends nothing out of this Mac. It looks at what this Mac shows other apps: whether traffic goes through the VPN, IPv6 and DNS, the system zone, the city the system keeps, Location Services, the computer's name. The report holds conclusions only: no zone names, cities or addresses.
+[Check Environment —]
+… Checking…
+
+## Self-test of the system helper
+Read-only: the system helper looks at what it can do on this Mac (System Integrity Protection, the list of time zones, who answers DNS, the Preboot copy of the zone, Location Services, the automatic time zone, how ZoneCloak is signed). It changes nothing.
+[Run the Self-check]
+
+## Cannot be hidden on this Mac
+What this Mac shows other apps, whatever ZoneCloak does:
+[Note] Any app can see that a system helper is installed and running (its background item and its process).
+[Note] The change time of the time zone setting tells apps when the zone last changed.
+[Note] The system log keeps the UTC offset of its earlier entries; after uninstalling, new entries carry the real offset again.
+
+=== environmentFound · check ===
+Overview | Apps | Time Zone | [Self-check] | Settings
+# Self-check
+What this Mac shows other apps, what the system helper can do here, and what cannot be hidden.
+
+## Environment Check
+A read-only check: it needs no administrator rights and sends nothing out of this Mac. It looks at what this Mac shows other apps: whether traffic goes through the VPN, IPv6 and DNS, the system zone, the city the system keeps, Location Services, the computer's name. The report holds conclusions only: no zone names, cities or addresses.
+[Check Environment]
+!! Problems: 4 · To look at: 4
+[OK] VPN: traffic to the internet goes through a tunnel interface. Which connections the client sends direct by its rules cannot be seen from here; use global mode when protection matters.
+[Problem] IPv6: IPv6 traffic to the internet goes through Wi‑Fi or Ethernet, around the VPN: sites and apps reached over IPv6 see the real address.
+  → System Settings > Network > Wi‑Fi (or Ethernet) > Details… > TCP/IP: set Configure IPv6 to Link-local only.
+[Problem] IPv6 address: an interface that is not a tunnel (Wi‑Fi, Ethernet and the like) holds a public IPv6 address from the provider. Any app can read it without going online, and its prefix points to your provider and country.
+  → System Settings > Network > Wi‑Fi (or Ethernet) > Details… > TCP/IP: set Configure IPv6 to Link-local only.
+[Problem] DNS: at least one DNS server is reached through Wi‑Fi or Ethernet, around the VPN: it (usually the provider or the router) sees the names you look up, and a web DNS leak test sees it.
+  → System Settings > Network > Wi‑Fi (or Ethernet) > Details… > DNS: enter by hand a DNS server the tunnel carries (the DNS address the VPN client offers, for example), or turn on the client's option that sets the system DNS. The system binds DNS handed out by the network to Wi‑Fi, but not servers entered by hand; the router's address is always reached straight over Wi‑Fi.
+[Look] System zone: it is not the zone ZoneCloak set for the VPN exit, and every app sees the system zone.
+  → ZoneCloak's system helper sets the system zone to the exit's zone, and sets it again when something else changes it. If this line stays, the Overview says what holds it up.
+[Problem] Selected city: the city kept in the system preferences is not in the zone apps are meant to see. Apps can read that city and its coordinates without asking for anything.
+  → ZoneCloak's system helper removes the stored city (one of the privacy fixes on the Overview). If this is still reported after that: System Settings > General > Date & Time, turn off automatic time zone, pick a city where the VPN exits under Closest City, and check again.
+[Look] Location Services: on. Apps you have allowed get this Mac's real location, whatever the VPN does.
+  → System Settings > Privacy & Security > Location Services: turn off the switch at the top (Find My can then no longer locate this Mac).
+[Look] Automatic time zone: its state could not be read.
+  → System Settings > General > Date & Time: turn off automatic time zone; turning off Location Services also stops it.
+[Look] Computer name: it seems to carry a person's name. Devices on the same network, AirDrop and apps can all see it.
+  → System Settings > General > About: give it a generic name (MacBook, say); change the Local hostname under General > Sharing as well.
+[Note] System Integrity Protection: on.
+[Copy the Report]
+
+## Self-test of the system helper
+Read-only: the system helper looks at what it can do on this Mac (System Integrity Protection, the list of time zones, who answers DNS, the Preboot copy of the zone, Location Services, the automatic time zone, how ZoneCloak is signed). It changes nothing.
+[Run the Self-check]
+
+## Cannot be hidden on this Mac
+What this Mac shows other apps, whatever ZoneCloak does:
+[Note] Any app can see that a system helper is installed and running (its background item and its process).
+[Note] The change time of the time zone setting tells apps when the zone last changed.
+[Note] The system log keeps the UTC offset of its earlier entries; after uninstalling, new entries carry the real offset again.
+
+=== environmentClean · check ===
+Overview | Apps | Time Zone | [Self-check] | Settings
+# Self-check
+What this Mac shows other apps, what the system helper can do here, and what cannot be hidden.
+
+## Environment Check
+A read-only check: it needs no administrator rights and sends nothing out of this Mac. It looks at what this Mac shows other apps: whether traffic goes through the VPN, IPv6 and DNS, the system zone, the city the system keeps, Location Services, the computer's name. The report holds conclusions only: no zone names, cities or addresses.
+[Check Environment]
++ Nothing to fix was found.
+[OK] VPN: traffic to the internet goes through a tunnel interface. Which connections the client sends direct by its rules cannot be seen from here; use global mode when protection matters.
+[OK] IPv6: there is no IPv6 route to the internet, so no IPv6 traffic can go around the tunnel.
+[OK] IPv6 address: no interface outside the tunnel holds a public IPv6 address.
+[OK] DNS: the system's DNS server is an address inside the tunnel that the VPN client answers. Whether the client's own upstream queries go through the proxy as well cannot be seen from here.
+[OK] System zone: it is the zone ZoneCloak set for the VPN exit, and every app sees it.
+[Note] Selected city: none was found where the system preferences have kept it (newer systems may keep it elsewhere).
+[OK] Location Services: off.
+[OK] Automatic time zone: with Location Services off it cannot change the zone.
+[OK] Computer name: no person's name was found in it.
+[Note] System Integrity Protection: on.
+[Copy the Report]
+
+## Self-test of the system helper
+Read-only: the system helper looks at what it can do on this Mac (System Integrity Protection, the list of time zones, who answers DNS, the Preboot copy of the zone, Location Services, the automatic time zone, how ZoneCloak is signed). It changes nothing.
+[Run the Self-check]
+
+## Cannot be hidden on this Mac
+What this Mac shows other apps, whatever ZoneCloak does:
+[Note] Any app can see that a system helper is installed and running (its background item and its process).
+[Note] The change time of the time zone setting tells apps when the zone last changed.
+[Note] The system log keeps the UTC offset of its earlier entries; after uninstalling, new entries carry the real offset again.
+
+=== manyApps · apps ===
+Overview (1) | [Apps] | Time Zone | Self-check | Settings
+# Apps
+The apps ZoneCloak freezes whenever the VPN exit is not verified. Every change to this list needs an administrator's approval.
+
+## Protected apps
+Example App 1
+  (on) Also freeze programs it starts
+  [Remove…]
+Example App 2
+  (off) Also freeze programs it starts
+  [Remove…]
+Example App 3
+  (off) Also freeze programs it starts
+  [Remove…]
+Example App 4: restart it to pick up the zone
+  (off) Also freeze programs it starts
+  [Restart…] [Remove…]
+Example App 5
+  (off) Also freeze programs it starts
+  [Remove…]
+Example App 6
+  (on) Also freeze programs it starts
+  [Remove…]
+Example App 7
+  (off) Also freeze programs it starts
+  [Remove…]
+Example App 8
+  (off) Also freeze programs it starts
+  [Remove…]
+Example App 9
+  (off) Also freeze programs it starts
+  [Remove…]
+Example App 10
+  (off) Also freeze programs it starts
+  [Remove…]
+Example App 11
+  (on) Also freeze programs it starts
+  [Remove…]
+Example App 12
+  (off) Also freeze programs it starts
+  [Remove…]
+Example App 13
+  (off) Also freeze programs it starts
+  [Remove…]
+Example App 14
+  (off) Also freeze programs it starts
+  [Remove…]
+Example App 15
+  (off) Also freeze programs it starts
+  [Remove…]
+Example App 16
+  (on) Also freeze programs it starts
+  [Remove…]
+Example App 17
+  (off) Also freeze programs it starts
+  [Remove…]
+Example App 18
+  (off) Also freeze programs it starts
+  [Remove…]
+Example App 19
+  (off) Also freeze programs it starts
+  [Remove…]
+Example App 20
+  (off) Also freeze programs it starts
+  [Remove…]
+Example App 21
+  (on) Also freeze programs it starts
+  [Remove…]
+Example App 22
+  (off) Also freeze programs it starts
+  [Remove…]
+Example App 23
+  (off) Also freeze programs it starts
+  [Remove…]
+Example App 24
+  (off) Also freeze programs it starts
+  [Remove…]
+Example App 25
+  (off) Also freeze programs it starts
+  [Remove…]
+Example App 26
+  (on) Also freeze programs it starts
+  [Remove…]
+Example App 27
+  (off) Also freeze programs it starts
+  [Remove…]
+Example App 28
+  (off) Also freeze programs it starts
+  [Remove…]
+Example App 29
+  (off) Also freeze programs it starts
+  [Remove…]
+Example App 30
+  (off) Also freeze programs it starts
+  [Remove…]
+Example App 31
+  (on) Also freeze programs it starts
+  [Remove…]
+Example App 32
+  (off) Also freeze programs it starts
+  [Remove…]
+  (“Also freeze programs it starts” covers programs from elsewhere that the app starts, such as the commands a terminal runs; without it, only the app's own programs are frozen.)
+
+## Add an app
+{Search installed apps}
+! The list is full: the system helper takes 32 apps at most.
+Google Chrome: running
+  [Add… —]
+Microsoft Edge
+  [Add… —]
+Firefox
+  [Add… —]
+Safari: running
+  [Add… —]
+Slack: running
+  [Add… —]
+ChatGPT
+  [Add… —]
+Mail
+  [Add… —]
+Microsoft Word
+  [Add… —]
+3 more; type a name to find them.
+[Other… —]
+  (ZoneCloak protects apps in /Applications, in your own Applications folder and Apple's own apps (Safari, Mail…). It never freezes itself, a VPN client, Finder or System Settings.)
+
+=== longNames · apps ===
+Overview (1) | [Apps] | Time Zone | Self-check | Settings
+# Apps
+The apps ZoneCloak freezes whenever the VPN exit is not verified. Every change to this list needs an administrator's approval.
+
+## Protected apps
+Example Remote Desktop Connection Manager (Internal Preview Build): restart it to pick up the zone
+  (on) Also freeze programs it starts
+  [Restart…] [Remove…]
+Firefox
+  (off) Also freeze programs it starts
+  [Remove…]
+Google Chrome
+  (off) Also freeze programs it starts
+  [Remove…]
+Safari
+  (off) Also freeze programs it starts
+  [Remove…]
+Terminal
+  (on) Also freeze programs it starts
+  [Remove…]
+  (“Also freeze programs it starts” covers programs from elsewhere that the app starts, such as the commands a terminal runs; without it, only the app's own programs are frozen.)
+
+## Add an app
+{Search installed apps}
+Microsoft Edge
+  [Add…]
+Slack: running
+  [Add…]
+ChatGPT
+  [Add…]
+Mail
+  [Add…]
+Microsoft Word
+  [Add…]
+Notes
+  [Add…]
+微信
+  [Add…]
+[Other…]
+  (ZoneCloak protects apps in /Applications, in your own Applications folder and Apple's own apps (Safari, Mail…). It never freezes itself, a VPN client, Finder or System Settings.)
+
+= The system helper turned the request down; it does not say why.  [OK]
+
+=== configured · apps ===
+Overview | [Apps] | Time Zone | Self-check | Settings
+# Apps
+The apps ZoneCloak freezes whenever the VPN exit is not verified. Every change to this list needs an administrator's approval.
+
+## Protected apps
+Firefox
+  (off) Also freeze programs it starts
+  [Remove…]
+Google Chrome
+  (off) Also freeze programs it starts
+  [Remove…]
+Safari
+  (off) Also freeze programs it starts
+  [Remove…]
+Terminal
+  (on) Also freeze programs it starts
+  [Remove…]
+  (“Also freeze programs it starts” covers programs from elsewhere that the app starts, such as the commands a terminal runs; without it, only the app's own programs are frozen.)
+
+## Add an app
+{Search installed apps}
+Microsoft Edge
+  [Add…]
+Slack: running
+  [Add…]
+ChatGPT
+  [Add…]
+Mail
+  [Add…]
+Microsoft Word
+  [Add…]
+Notes
+  [Add…]
+微信
+  [Add…]
+[Other…]
+  (ZoneCloak protects apps in /Applications, in your own Applications folder and Apple's own apps (Safari, Mail…). It never freezes itself, a VPN client, Finder or System Settings.)
+
+=== configured · zone ===
+Overview | Apps | [Time Zone] | Self-check | Settings
+# Time Zone
+ZoneCloak sets the system time zone to the zone of the VPN exit. An administrator can set it by hand instead.
+
+## Current
+Zone set by ZoneCloak: Tokyo — Asia/Tokyo · UTC+9
+Chosen by: Following the VPN exit
+
+## Set the zone by hand
+Setting the zone by hand stops following the exit: apps see this zone whatever the VPN does, and the lock takes it as confirmed. It needs an administrator.
+{Search by city or zone name, such as Tokyo or Asia/Tokyo}
+( ) Shanghai  Asia/Shanghai · UTC+8
+( ) Hong Kong  Asia/Hong_Kong · UTC+8
+( ) Taipei  Asia/Taipei · UTC+8
+( ) Tokyo  Asia/Tokyo · UTC+9
+( ) Seoul  Asia/Seoul · UTC+9
+( ) Singapore  Asia/Singapore · UTC+8
+( ) Kolkata  Asia/Kolkata · UTC+5:30
+( ) Dubai  Asia/Dubai · UTC+4
+( ) London  Europe/London · UTC
+( ) Paris  Europe/Paris · UTC+1
+( ) Berlin  Europe/Berlin · UTC+1
+( ) Moscow  Europe/Moscow · UTC+3
+( ) New York  America/New_York · UTC-5
+( ) Chicago  America/Chicago · UTC-6
+( ) Los Angeles  America/Los_Angeles · UTC-8
+( ) Sao Paulo  America/Sao_Paulo · UTC-3
+( ) Sydney  Australia/Sydney · UTC+11
+( ) Auckland  Pacific/Auckland · UTC+13
+
+=== configured · check ===
+Overview | Apps | Time Zone | [Self-check] | Settings
+# Self-check
+What this Mac shows other apps, what the system helper can do here, and what cannot be hidden.
+
+## Environment Check
+A read-only check: it needs no administrator rights and sends nothing out of this Mac. It looks at what this Mac shows other apps: whether traffic goes through the VPN, IPv6 and DNS, the system zone, the city the system keeps, Location Services, the computer's name. The report holds conclusions only: no zone names, cities or addresses.
+[Check Environment]
+
+## Self-test of the system helper
+Read-only: the system helper looks at what it can do on this Mac (System Integrity Protection, the list of time zones, who answers DNS, the Preboot copy of the zone, Location Services, the automatic time zone, how ZoneCloak is signed). It changes nothing.
+[Run the Self-check]
+
+## Cannot be hidden on this Mac
+What this Mac shows other apps, whatever ZoneCloak does:
+[Note] Any app can see that a system helper is installed and running (its background item and its process).
+[Note] The change time of the time zone setting tells apps when the zone last changed.
+[Note] The system log keeps the UTC offset of its earlier entries; after uninstalling, new entries carry the real offset again.
+
+=== configured · settings ===
+Overview | Apps | Time Zone | Self-check | [Settings]
+# Settings
+
+## Protection
+(on) Freeze the protected apps while the VPN is not verified
+  On: the system helper freezes the protected apps whenever the VPN exit is not verified. Switching it off needs an administrator.
+
+## Region format
+Your region format follows the country of the VPN exit: number and date formats, units (°C or °F, metric or imperial) and the first day of the week change with it, and apps opened before the change may keep the old one until they restart. Your language stays as it is. Uninstalling ZoneCloak puts your own region back.
+Now: Done
+
+## About
+Version: 0.3.0
+To update ZoneCloak, run the install command from the releases page in Terminal; it asks for your password once.
+[Open the Releases Page]
+
+## Uninstall
+Uninstalling puts back what ZoneCloak changed (the time zone, the fixes, the stored city) and removes the system helper. Run this command in Terminal; it asks for your password once.
+| curl -fsSL https://github.com/example/zonecloak/releases/download/v0.3.0/uninstall.sh | bash
+[Copy the Command]
+
+Quitting does not stop the protection: the system starts ZoneCloak again by itself within seconds. To stop the protection, switch it off above.
+[Quit ZoneCloak…]
+
+=== frozen · apps ===
+Overview (1) | [Apps] | Time Zone | Self-check | Settings
+# Apps
+The apps ZoneCloak freezes whenever the VPN exit is not verified. Every change to this list needs an administrator's approval.
+
+## Protected apps
+Firefox
+  (off) Also freeze programs it starts
+  [Remove…]
+Google Chrome
+  (off) Also freeze programs it starts
+  [Remove…]
+Safari
+  (off) Also freeze programs it starts
+  [Remove…]
+Terminal
+  (on) Also freeze programs it starts
+  [Remove…]
+  (“Also freeze programs it starts” covers programs from elsewhere that the app starts, such as the commands a terminal runs; without it, only the app's own programs are frozen.)
+
+## Add an app
+{Search installed apps}
+Microsoft Edge
+  [Add…]
+Slack: running
+  [Add…]
+ChatGPT
+  [Add…]
+Mail
+  [Add…]
+Microsoft Word
+  [Add…]
+Notes
+  [Add…]
+微信
+  [Add…]
+[Other…]
+  (ZoneCloak protects apps in /Applications, in your own Applications folder and Apple's own apps (Safari, Mail…). It never freezes itself, a VPN client, Finder or System Settings.)
+
+=== frozen · zone ===
+Overview (1) | Apps | [Time Zone] | Self-check | Settings
+# Time Zone
+ZoneCloak sets the system time zone to the zone of the VPN exit. An administrator can set it by hand instead.
+
+## Current
+Zone set by ZoneCloak: Tokyo — Asia/Tokyo · UTC+9
+Chosen by: Following the VPN exit
+
+## Set the zone by hand
+Setting the zone by hand stops following the exit: apps see this zone whatever the VPN does, and the lock takes it as confirmed. It needs an administrator.
+{Search by city or zone name, such as Tokyo or Asia/Tokyo}
+( ) Shanghai  Asia/Shanghai · UTC+8
+( ) Hong Kong  Asia/Hong_Kong · UTC+8
+( ) Taipei  Asia/Taipei · UTC+8
+( ) Tokyo  Asia/Tokyo · UTC+9
+( ) Seoul  Asia/Seoul · UTC+9
+( ) Singapore  Asia/Singapore · UTC+8
+( ) Kolkata  Asia/Kolkata · UTC+5:30
+( ) Dubai  Asia/Dubai · UTC+4
+( ) London  Europe/London · UTC
+( ) Paris  Europe/Paris · UTC+1
+( ) Berlin  Europe/Berlin · UTC+1
+( ) Moscow  Europe/Moscow · UTC+3
+( ) New York  America/New_York · UTC-5
+( ) Chicago  America/Chicago · UTC-6
+( ) Los Angeles  America/Los_Angeles · UTC-8
+( ) Sao Paulo  America/Sao_Paulo · UTC-3
+( ) Sydney  Australia/Sydney · UTC+11
+( ) Auckland  Pacific/Auckland · UTC+13
+
+=== frozen · check ===
+Overview (1) | Apps | Time Zone | [Self-check] | Settings
+# Self-check
+What this Mac shows other apps, what the system helper can do here, and what cannot be hidden.
+
+## Environment Check
+A read-only check: it needs no administrator rights and sends nothing out of this Mac. It looks at what this Mac shows other apps: whether traffic goes through the VPN, IPv6 and DNS, the system zone, the city the system keeps, Location Services, the computer's name. The report holds conclusions only: no zone names, cities or addresses.
+[Check Environment]
+
+## Self-test of the system helper
+Read-only: the system helper looks at what it can do on this Mac (System Integrity Protection, the list of time zones, who answers DNS, the Preboot copy of the zone, Location Services, the automatic time zone, how ZoneCloak is signed). It changes nothing.
+[Run the Self-check]
+
+## Cannot be hidden on this Mac
+What this Mac shows other apps, whatever ZoneCloak does:
+[Note] Any app can see that a system helper is installed and running (its background item and its process).
+[Note] The change time of the time zone setting tells apps when the zone last changed.
+[Note] The system log keeps the UTC offset of its earlier entries; after uninstalling, new entries carry the real offset again.
+
+=== frozen · settings ===
+Overview (1) | Apps | Time Zone | Self-check | [Settings]
+# Settings
+
+## Protection
+(on) Freeze the protected apps while the VPN is not verified
+  On: the system helper freezes the protected apps whenever the VPN exit is not verified. Switching it off needs an administrator.
+
+## Region format
+Your region format follows the country of the VPN exit: number and date formats, units (°C or °F, metric or imperial) and the first day of the week change with it, and apps opened before the change may keep the old one until they restart. Your language stays as it is. Uninstalling ZoneCloak puts your own region back.
+Now: Done
+
+## About
+Version: 0.3.0
+To update ZoneCloak, run the install command from the releases page in Terminal; it asks for your password once.
+[Open the Releases Page]
+
+## Uninstall
+Uninstalling puts back what ZoneCloak changed (the time zone, the fixes, the stored city) and removes the system helper. Run this command in Terminal; it asks for your password once.
+| curl -fsSL https://github.com/example/zonecloak/releases/download/v0.3.0/uninstall.sh | bash
+[Copy the Command]
+
+Quitting does not stop the protection: the system starts ZoneCloak again by itself within seconds. To stop the protection, switch it off above.
+[Quit ZoneCloak…]

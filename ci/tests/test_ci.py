@@ -12,6 +12,7 @@ import os
 import shutil
 import signal
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
@@ -418,7 +419,7 @@ app_starts "$(starts_expected "tool dies mid-restart")"; echo "two starts where 
 class ThrowawayMachineTests(TreeTestCase):
     def test_scripts_that_quit_browsers_and_remove_the_app_refuse_to_run_on_somebodys_own_machine(self):
         app = os.path.join(self.tree.base, "ZoneCloak.app")
-        for script in ("ci/smoke.sh", "ci/e2e.sh", "ci/s11.sh", "ci/spike.sh"):
+        for script in ("ci/smoke.sh", "ci/e2e.sh", "ci/s11.sh", "ci/spike.sh", "ci/z3.sh"):
             with self.subTest(script=script):
                 done = self.tree.run("bash", script, ZC_APP=app, ZC_DIST=self.tree.base, ZC_ALLOW_LOCAL_RUN="")
                 self.assertEqual(done.returncode, 2)
@@ -1268,6 +1269,245 @@ class WindowChecksTests(TreeTestCase):
 # the system-zone experiments of 0.3.0 (ci/spike/zone.sh, ci/spike/zonelab.py): what holds them
 # in spike.sh, and verdicts that never rest on readings that are not there
 # ---------------------------------------------------------------------------------------------
+
+# ---------------------------------------------------------------------------------------------
+# z3: the 0.3 end to end run
+# ---------------------------------------------------------------------------------------------
+
+def load_z3lib():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("z3lib", os.path.join(ROOT, "ci", "z3lib.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class Z3LibTests(unittest.TestCase):
+    """What z3 measures with its own clock: driven here by a process table that changes at given
+    times and a clock that moves only when the sampler sleeps."""
+
+    def setUp(self):
+        self.z3 = load_z3lib()
+
+    def scripted(self, frames, found=None):
+        moment = [0.0]
+
+        def clock():
+            return moment[0]
+
+        def sleep(seconds):
+            moment[0] = round(moment[0] + seconds, 6)
+
+        def read(pids):
+            table = {}
+            for at, frame in frames:
+                if moment[0] >= at:
+                    table = frame
+            return {pid: stat for pid, stat in table.items() if pid in pids}
+
+        def find(name, before):
+            hits = []
+            for at, pids in (found or []):
+                if moment[0] >= at:
+                    hits = [pid for pid in pids if pid not in before]
+            return hits
+        return read, clock, sleep, find
+
+    def test_processes_are_timed_each_until_all_are_stopped(self):
+        read, clock, sleep, _ = self.scripted([(0, {1: "S", 2: "R"}), (0.3, {1: "T", 2: "S"}), (0.7, {1: "T", 2: "T+"})])
+        outcome = self.z3.wait_states([1, 2], "stopped", 5, interval=0.1, read=read, clock=clock, sleep=sleep)
+        self.assertAlmostEqual(outcome["seconds"]["1"], 0.3)
+        self.assertAlmostEqual(outcome["seconds"]["2"], 0.7)
+        self.assertAlmostEqual(outcome["all"], 0.7)
+
+    def test_a_process_that_is_gone_never_counts_as_stopped(self):
+        # A killed app is no frozen app: the freeze did not hold it.
+        read, clock, sleep, _ = self.scripted([(0, {1: "S", 2: "S"}), (0.2, {1: "T"})])
+        outcome = self.z3.wait_states([1, 2], "stopped", 1, interval=0.1, read=read, clock=clock, sleep=sleep)
+        self.assertIsNone(outcome["all"])
+        self.assertIsNone(outcome["seconds"]["2"])
+        self.assertEqual(outcome["gone"], [2])
+
+    def test_running_means_all_running_at_once(self):
+        read, clock, sleep, _ = self.scripted([(0, {1: "S", 2: "T"}), (0.2, {1: "T", 2: "S"}), (0.5, {1: "S", 2: "S"})])
+        outcome = self.z3.wait_states([1, 2], "running", 5, interval=0.1, read=read, clock=clock, sleep=sleep)
+        self.assertAlmostEqual(outcome["all"], 0.5)
+
+    def test_what_did_not_happen_in_time_says_how_far_it_got(self):
+        read, clock, sleep, _ = self.scripted([(0, {1: "T", 2: "S"})])
+        outcome = self.z3.wait_states([1, 2], "stopped", 0.5, interval=0.1, read=read, clock=clock, sleep=sleep)
+        self.assertIsNone(outcome["all"])
+        self.assertEqual(outcome["seconds"]["1"], 0)
+        self.assertIsNone(outcome["seconds"]["2"])
+
+    def test_launch_stop_measures_how_long_a_new_process_ran(self):
+        read, clock, sleep, find = self.scripted([(0, {9: "S"}), (0.6, {9: "T"})], found=[(0.4, [5, 9])])
+        outcome = self.z3.launch_stop("zcz3fixture", {5}, 5, interval=0.1, find=find, read=read, clock=clock, sleep=sleep)
+        self.assertEqual(outcome["pid"], 9)
+        self.assertAlmostEqual(outcome["appearedAfter"], 0.4)
+        self.assertAlmostEqual(outcome["stoppedAfter"], 0.6)
+        self.assertAlmostEqual(outcome["ranFor"], 0.2)
+
+    def test_launch_stop_that_never_stops_says_so(self):
+        read, clock, sleep, find = self.scripted([(0, {9: "S"})], found=[(0.1, [9])])
+        outcome = self.z3.launch_stop("zcz3fixture", set(), 1, interval=0.1, find=find, read=read, clock=clock, sleep=sleep)
+        self.assertEqual(outcome["pid"], 9)
+        self.assertIsNone(outcome["stoppedAfter"])
+
+    def test_ps_output_and_links_are_read(self):
+        self.assertEqual(self.z3.ps_states("  12 S\n 345 T+\nnonsense\n"), {12: "S", 345: "T+"})
+        self.assertEqual(self.z3.zone_of("/var/db/timezone/zoneinfo/Asia/Tokyo"), "Asia/Tokyo")
+        self.assertEqual(self.z3.zone_of("GMT"), "GMT")
+
+    def test_summary_gathers_every_measurement_and_fact(self):
+        data = tempfile.mkdtemp(prefix="zc-z3-")
+        self.addCleanup(shutil.rmtree, data)
+        write(os.path.join(data, "z3-freeze.json"), '{"all": 0.4}\n')
+        write(os.path.join(data, "z3-broken.json"), '{"all": \n')
+        write(os.path.join(data, "z3-summary.json"), '{"old": true}\n')
+        write(os.path.join(data, "z3-facts.jsonl"), '{"key": "auth", "status": "0"}\n{"key": "auth", "status": "-60005"}\nnot json\n')
+        write(os.path.join(data, "other.json"), "{}\n")
+        summary = self.z3.summary(data)
+        self.assertEqual(sorted(summary["measurements"]), ["broken", "freeze"])
+        self.assertEqual(summary["measurements"]["freeze"], {"all": 0.4})
+        self.assertIn("unreadable", summary["measurements"]["broken"])
+        self.assertEqual(summary["facts"]["auth"], [{"status": "0"}, {"status": "-60005"}])
+
+    def test_command_line_says_whether_it_held(self):
+        out = os.path.join(tempfile.mkdtemp(prefix="zc-z3-"), "x.json")
+        self.addCleanup(shutil.rmtree, os.path.dirname(out))
+        done = subprocess.run([sys.executable, os.path.join(ROOT, "ci", "z3lib.py"), "wait", "--want", "stopped", "--pids", "999999",
+                               "--timeout", "0.1", "--out", out], capture_output=True, text=True, timeout=30)
+        self.assertEqual(done.returncode, 1)
+        with open(out, encoding="utf-8") as handle:
+            self.assertIsNone(json.load(handle)["all"])
+        done = subprocess.run([sys.executable, os.path.join(ROOT, "ci", "z3lib.py"), "wait", "--want", "sideways"],
+                              capture_output=True, text=True, timeout=30)
+        self.assertEqual(done.returncode, 2)
+
+
+class Z3ScriptTests(TreeTestCase):
+    def test_z3_uses_nothing_newer_than_bash_3_2(self):
+        import re
+        import test_scripts
+        path = os.path.join(ROOT, "ci", "z3.sh")
+        for number, line in test_scripts.code_lines(path):
+            # Here-documents are a rule for the installers (bash 3.2 writes them into a temporary
+            # file of its own); a CI script may use them.
+            rules = [rule for rule in test_scripts.NOT_FOR_BASH_3_2 if not rule[1].startswith("here-document")]
+            for pattern, what in rules + test_scripts.NOT_ON_MACOS:
+                self.assertIsNone(re.search(pattern, line), "z3.sh:%d uses %s: %s" % (number, what, line.strip()))
+            self.assertIsNone(re.search(r"\$[A-Za-z_][A-Za-z0-9_]*[^\x00-\x7f]", line), "z3.sh:%d" % number)
+
+    def test_every_loop_of_z3_has_a_bound(self):
+        # A runner that never answers must not take the job's half hour: every loop counts or
+        # watches a deadline, in its condition or in its first lines.
+        import re
+        lines = read(os.path.join(ROOT, "ci", "z3.sh")).splitlines()
+        for number, line in enumerate(lines):
+            code = line.split("#", 1)[0]
+            if not re.search(r"(^|[;&|]|\bdo\b|\bthen\b)\s*(while|until)\b", code):
+                continue
+            window = " ".join(lines[number:number + 3])
+            self.assertRegex(window, r"\$SECONDS|deadline|\[ \"\$\w+\" -(lt|ge) ", "z3.sh:%d: %s" % (number + 1, line.strip()))
+
+    def test_cleanup_is_set_before_the_first_check_and_takes_everything_away(self):
+        import re
+        text = read(os.path.join(ROOT, "ci", "z3.sh"))
+        self.assertLess(text.index("trap clean_up EXIT"), text.index('check "prepare'))
+        cleanup = text[text.index("\nclean_up() {"):]
+        cleanup = cleanup[:cleanup.index("\n}\n")]
+        # Stopped processes are continued before they are ended; the helper puts things back before
+        # it goes; the throw-away administrator goes; the zone link is put back to its own text.
+        self.assertLess(cleanup.index("kill -CONT"), cleanup.index("stop_fixture"))
+        self.assertLess(cleanup.index("admin restore-all"), cleanup.index("launchctl bootout \"system/$label\""))
+        for needle in ('security authorizationdb remove "$right"', 'sysadminctl -deleteUser "$admin_user"', '"$pristine_link"',
+                       'pkill -f "$work/bin/mihomo"', 'launchctl bootout "gui/$uid/$agent"'):
+            self.assertIn(needle, cleanup)
+        # Every check this script defines is run, as a recorded step.
+        defined = set(re.findall(r"(?m)^(z3_\w+)\(\) \{", text))
+        run = set(re.findall(r'(?m)^\s*(?:\[ [^]]*\] \|\| )?check "[^"]+" (z3_\w+)', text))
+        self.assertEqual(defined - {"z3_fact"}, run)
+
+    def test_cleanup_puts_the_link_back_and_takes_the_helper_away_whatever_the_run_got_to(self):
+        # The helper may move the zone from the moment it is installed, and an uninstallation that
+        # failed half-way leaves parts of it: neither waits for a check that sets a flag.
+        import re
+        text = read(os.path.join(ROOT, "ci", "z3.sh"))
+        cleanup = text[text.index("\nclean_up() {"):]
+        cleanup = cleanup[:cleanup.index("\n}\n")]
+        self.assertRegex(cleanup, r'\n  if \[ "\$\(readlink /etc/localtime\)" != "\$pristine_link" \]; then\n')
+        for line in ('  sudo -n launchctl bootout "system/$label" >/dev/null 2>&1',
+                     '  sudo -n rm -rf "$helper" "$daemon_plist" "$helper_data" "$helper_pub"',
+                     '  sudo -n security authorizationdb remove "$right" >/dev/null 2>&1'):
+            self.assertIn("\n" + line + "\n", cleanup, "not at the top level of the cleanup: " + line)
+        self.assertIsNone(re.search(r"\bzone_touched\b", text))
+
+    def test_each_measurement_is_a_step_of_its_own(self):
+        # H1-auth is measured whatever the agent's admin path can do, and the lock is measured
+        # whatever the update handed over: the protected list is made sure of after z3_migrated.
+        text = read(os.path.join(ROOT, "ci", "z3.sh"))
+
+        def body(name):
+            start = text.index("\n%s() {" % name)
+            return text[start:text.index("\n}\n", start)]
+        self.assertNotIn("z3_admin_control", body("z3_auth"))
+        self.assertIn("z3_admin_control", body("z3_admin"))
+        self.assertLess(text.index('" z3_auth\n'), text.index('" z3_admin\n'))
+        self.assertNotIn("set-protected", body("z3_install"))
+        running = body("z3_running")
+        self.assertLess(running.index("admin set-protected"), running.index("start_protected"))
+        self.assertLess(text.index('" z3_migrated\n'), text.index('" z3_running\n'))
+
+    def test_z3_without_an_installer_fails_and_touches_nothing(self):
+        app = os.path.join(self.tree.base, "ZoneCloak.app")
+        dist = os.path.join(self.tree.base, "dist")
+        os.makedirs(dist)
+        done = self.tree.run("bash", "ci/z3.sh", ZC_APP=app, ZC_DIST=dist)
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual(self.tree.verdicts(), {"Z3": "FAIL"})
+        self.assertEqual([step["status"] for step in self.tree.steps()], ["fail"])
+        self.assertEqual(self.tree.calls(), [], "nothing was run")
+
+    def test_the_mihomo_it_runs_is_the_one_k1_pinned(self):
+        z3 = read(os.path.join(ROOT, "ci", "z3.sh"))
+        k1 = read(os.path.join(ROOT, "ci", "spike", "k1.sh"))
+        for name in ("version", "sha256"):
+            value = __import__("re").search(r'k1_%s="([^"]+)"' % name, k1).group(1)
+            self.assertIn('mihomo_%s="%s"' % (name, value), z3)
+        self.assertIn('[ "$got" = "$mihomo_sha256" ] ||', z3)
+
+
+class RunModeTests(TreeTestCase):
+    def test_z3_mode_runs_the_end_to_end_with_the_builds_own_installer(self):
+        folder, name, _ = self.tree.make_artifact(version="0.1.0")
+        # What cmd_test needs of a Mac to unpack the build: a ditto that leaves an app.
+        write(os.path.join(self.tree.bin, "ditto"),
+              '#!/bin/bash\nmkdir -p "$4/ZoneCloak.app/Contents/MacOS" && printf "#!/bin/bash\\n" >"$4/ZoneCloak.app/Contents/MacOS/zonecloak" '
+              '&& chmod 755 "$4/ZoneCloak.app/Contents/MacOS/zonecloak"\n', 0o755)
+        write(os.path.join(self.tree.root, "ci", "z3.sh"),
+              '#!/bin/bash\nprintf "z3 app=%s dist=%s id=%s\\n" "$ZC_APP" "$ZC_DIST" "$ZC_BUILD_ID" >>"$STUB_STATE/calls.log"\n', 0o755)
+        done = self.tree.run("ci/run.sh", "test", ZC_MODE="z3")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(self.tree.calls("z3 "), ["z3 app=%s/dist/apps/x27/ZoneCloak.app dist=%s id=x27" % (self.tree.root, folder)])
+
+    def test_full_mode_runs_z3_in_place_of_the_0_2_end_to_end(self):
+        text = read(os.path.join(ROOT, "ci", "run.sh"))
+        full = text[text.index("      full)"):text.index("      *)     ZC_APP")]
+        self.assertIn("ci/z3.sh", full)
+        self.assertNotIn("ci/e2e.sh", full)
+        self.assertNotIn("ci/s11.sh", full)
+        self.assertLess(full.index("test_scripts.py"), full.index("ci/z3.sh"), "the fake Mac before the real one")
+
+    def test_published_check_asks_the_system_helper_and_finds_none_of_it_afterwards(self):
+        text = read(os.path.join(ROOT, "ci", "run.sh"))
+        self.assertIn('step "the system helper answers" published_helper', text)
+        left = text[text.index("published_nothing_left() {"):]
+        left = left[:left.index("\n}\n")]
+        for path in ("/Library/PrivilegedHelperTools/dev.lumen.helper", "/Library/LaunchDaemons/dev.lumen.helper.plist",
+                     '"/Library/Application Support/dev.lumen.helper"', "dev.lumen.agent.plist", "dev.lumen.helper.manage"):
+            self.assertIn(path, left)
+
 
 ZONELAB = os.path.join(ROOT, "ci", "spike", "zonelab.py")
 

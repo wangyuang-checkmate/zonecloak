@@ -1,0 +1,726 @@
+import Foundation
+
+// The 0.3.0 agent as the app runs it (spec v2 §4): the protection loop (`ProtectionAgent`), the
+// agent's own fixes, the one-time move from 0.2.x, the restart advice, and the answers to the
+// command line. It takes the place of 0.2's `Service` in the app: no app is started with a zone of
+// its own any more (no TZ, no __XPC_TZ), and the 0.2 commands that set zones and rules say that
+// 0.3.0 sets the system zone itself, and point to the window.
+//
+// Everything here runs on one thread (the app's main thread). Whatever touches the system is the
+// host's (`AgentHost`, the macOS layer): reads, requests, signals, preferences, the window. Every
+// completion the host hands back comes back on that same thread; it may come at once.
+
+/// What only the macOS layer can do for the agent.
+public protocol AgentHost: AgentRestoreHost {
+    /// Both clocks: the wall clock, and awake time (`ProcessInfo.systemUptime`).
+    func now() -> AgentTime
+    /// Call `AgentService.wake()` at this awake time (a later call replaces an earlier one).
+    func scheduleWake(atMono: Double)
+    /// One line for the agent's own log (it holds no zone, address, city or node).
+    func log(_ line: String)
+
+    // The protection loop. Each completion comes exactly once.
+    func readClient(full: Bool, completion: @escaping (ClientObservation) -> Void)
+    /// `nil`: the helper did not answer (no connection, a timeout, an answer that could not be read).
+    func send(_ request: HelperRequest, completion: @escaping (HelperReply?) -> Void)
+    /// An administrative request: the host makes the empty authorisation, sends its external form
+    /// with the request and keeps it until the answer (`HelperRequest.admin`).
+    func sendAdmin(_ request: AdminRequest, completion: @escaping (HelperReply?) -> Void)
+    /// Sends a request and waits for the helper's answer on the calling thread, at most `limit`
+    /// seconds: for the moment just before the process ends, when a request still waiting on a
+    /// queue of this process may never leave it. `true` when the helper answered.
+    func sendBeforeExit(_ request: HelperRequest, limit: Double) -> Bool
+    func fetch(_ request: SyncRequest, completion: @escaping (SyncAnswer) -> Void)
+    func readClientConnections(completion: @escaping ([ClientConnection], [String: ClientProxy]) -> Void)
+    func probeDNS(completion: @escaping (Bool?) -> Void)
+    func readLocationServices(completion: @escaping (Bool?) -> Void)
+
+    // The agent's own freeze, over its own user's processes only.
+    var userID: UInt32 { get }
+    /// The process table as the agent reads it, and the pids it shows stopped (or exited).
+    func ownProcesses() -> (table: [ProcessEntry], stopped: Set<Int32>)
+    /// What must never be stopped: the agent's own bundle, the running VPN clients' bundles and the
+    /// coalitions of their main processes.
+    func freezeExclusions() -> (ownBundle: String?, clientBundles: [String], clientCoalitions: Set<UInt64>)
+    /// SIGSTOP or SIGCONT to each pid, own user's processes only.
+    func signal(_ pids: [Int32], stop: Bool)
+
+    // Restarts.
+    func runningInstances(of apps: [ProtectedApp]) -> [RunningInstance]
+    func relaunch(_ apps: [BundleID], completion: @escaping (Bool) -> Void)
+
+    // What 0.2.x left (with `read` and `apply` of `AgentRestoreHost`).
+    func installedPath(of bundleID: BundleID) -> String?
+    func systemZone() -> ZoneID?
+    var userHome: String { get }
+
+    // The window, the menu, the process.
+    func environmentFacts(_ completion: @escaping (EnvironmentFacts) -> Void)
+    func showWindow(_ request: WindowRequest, completion: @escaping (String) -> Void)
+    func windowText(_ request: WindowRequest) -> String
+    func pressControl(_ id: String) -> String?
+    func showMenu(holdSeconds: Double)
+    /// Ends the process. Called once every answer is written.
+    func terminate()
+}
+
+/// The helper's self-test as far as the agent can follow it: it asks, the helper runs its
+/// read-only checks and answers with its status.
+public enum AgentSelfTestRun: Equatable, Sendable {
+    case never
+    case running
+    /// The helper answered, at this time.
+    case answered(Timestamp)
+    /// It did not answer.
+    case failed
+}
+
+public final class AgentService {
+    public let store: Store
+    public let catalog: ZoneCatalog
+    public let version: String
+    public var language: Language
+    public private(set) var agent: ProtectionAgent
+    public private(set) var state: AgentState
+    public private(set) var environment: EnvironmentState = .never
+    public private(set) var selfTest: AgentSelfTestRun = .never
+    /// The verdicts of the helper's last self-test (`HelperStatus.selfTest`, check name → verdict),
+    /// from its answer to the self-test, or from a later status that carries newer ones. Kept here
+    /// and not read from the helper's last status: every heartbeat's answer replaces that status,
+    /// and a status that does not carry them would leave the window's self-test without a result
+    /// five seconds after it came.
+    public private(set) var selfTestVerdicts: [String: String] = [:]
+    /// The protected apps to restart to show the zone the system has now.
+    public private(set) var appsToRestart: [BundleID] = []
+    /// Called when what the window and the menu show may have changed.
+    public var onChange: (() -> Void)?
+
+    private unowned let host: AgentHost
+
+    /// The commands of 0.2.x that set zones and rules, which 0.3.0 does not have.
+    public static func isRetired(_ command: CLICommand) -> Bool {
+        switch command {
+        case .setZone, .setRule, .removeRule, .open, .relaunch, .relaunchAll, .cancel, .resume: return true
+        default: return false
+        }
+    }
+
+    /// Where the helper's program is (spec v2 §0): never stopped by the agent's own freeze.
+    public static let helperBinary = "/Library/PrivilegedHelperTools/dev.lumen.helper"
+    /// How often the agent's own freeze looks for newcomers and for processes let go on.
+    static let ownPassInterval: Double = 0.5
+    /// How often the agent's fixes are looked at without a reason (the stored cities come back).
+    static let fixInterval: Double = 600
+    static let restartInterval: Double = 10
+    static let environmentLimit: Double = 25
+    static let windowLimit: Double = 15
+    static let selfTestLimit: Double = 60
+
+    // Stepping.
+    private var stepping = false
+    private var queued: [ProtectionAgentEvent] = []
+    private var agentWake: Double?
+    // The agent's own freeze.
+    private var ownRules: FreezeRules?
+    private var nextOwnPass: Double?
+    // The fixes and the restart advice.
+    private var fixCountry: String?
+    private var nextFixCheck: Double
+    private var fixesDue = true
+    /// `restore` took the agent's fixes back: none is made again in this run (the uninstaller
+    /// boots the agent out next; a restart of the agent makes them again).
+    public private(set) var fixesSuspended = false
+    private var nextRestartCheck: Double
+    // The command line.
+    private var lookDepth = 0
+    private var endOwed = false
+    private var quitting = false
+    private var waiters: [Int: Waiter] = [:]
+    private var nextWaiterID = 1
+    private var windowRequests = 0
+
+    private struct Waiter {
+        var deadline: Double
+        var onTimeout: () -> (Int32, String)
+        var reply: (Int32, String) -> Void
+    }
+
+    public init(store: Store, host: AgentHost, catalog: ZoneCatalog, version: String, language: Language, startedByLaunchd: Bool,
+                seed: UInt64) {
+        self.store = store
+        self.host = host
+        self.catalog = catalog
+        self.version = version
+        self.language = language
+        let time = host.now()
+        state = store.loadAgentState(now: time.wall)
+        agent = ProtectionAgent(version: version, startedByLaunchd: startedByLaunchd, persisted: state.protection, seed: seed, at: time,
+                                catalog: catalog, ownFrozen: !state.ownFreeze.records.isEmpty)
+        nextFixCheck = time.mono
+        nextRestartCheck = time.mono
+    }
+
+    // MARK: Starting
+
+    /// The move from 0.2.x when it is due, the first step of the loop, and the first look at the inbox.
+    public func start() {
+        let time = host.now()
+        if AgentMigration.pending(store) {
+            let outcome = AgentMigration.run(store, systemZone: host.systemZone(), userHome: host.userHome, catalog: catalog, now: time.wall,
+                                             resolvePath: { [host] in host.installedPath(of: $0) }, read: { [host] in host.read($0) },
+                                             apply: { [host] in host.apply($0) })
+            host.log("\(outcome)")
+            // The notes went into the state file; this run's copy has to have them too.
+            state.migrationNotes = store.loadAgentState(now: time.wall).migrationNotes
+        }
+        step(.tick)
+        pollInbox()
+    }
+
+    // MARK: The loop
+
+    /// The host's timer fired.
+    public func wake() {
+        step(.tick)
+        expireWaiters()
+    }
+
+    /// Something the system reported: a network change, a wake, an app that started, the session
+    /// ending or going on.
+    public func notice(_ event: ProtectionAgentEvent) {
+        step(event)
+    }
+
+    /// The protection as the window shows it.
+    public var snapshot: ProtectionSnapshot { agent.snapshot(at: host.now(), appsToRestart: appsToRestart) }
+
+    func step(_ event: ProtectionAgentEvent) {
+        queued.append(event)
+        guard !stepping else { return }
+        stepping = true
+        defer { stepping = false }
+        while !queued.isEmpty {
+            let next = queued.removeFirst()
+            let time = host.now()
+            let actions = agent.handle(next, at: time)
+            for action in actions { carryOut(action) }
+            afterStep(host.now())
+        }
+    }
+
+    private func carryOut(_ action: ProtectionAgentAction) {
+        switch action {
+        case .readClient(let full):
+            host.readClient(full: full) { [weak self] observation in self?.step(.clientRead(observation, full: full)) }
+        case .send(let request):
+            host.send(request) { [weak self] reply in
+                // A status that carries self-test verdicts has the helper's latest ones.
+                if case .status(let status)? = reply, let verdicts = status.selfTest { self?.selfTestVerdicts = verdicts }
+                self?.step(reply.map { .helperAnswered(request, $0) } ?? .helperFailed(request))
+            }
+        case .exitRequest(let request):
+            host.fetch(request) { [weak self] answer in self?.step(.exitAnswer(requestID: request.id, result: answer)) }
+        case .readClientConnections:
+            host.readClientConnections { [weak self] connections, proxies in
+                self?.step(.clientConnections(connections, proxies: proxies))
+            }
+        case .probeDNS:
+            host.probeDNS { [weak self] value in self?.step(.dnsProbed(value)) }
+        case .readLocationServices:
+            host.readLocationServices { [weak self] value in self?.step(.locationServices(value)) }
+        case .persist:
+            state.protection = agent.persisted
+            save()
+        case .freezeOwn(let apps):
+            let exclusions = host.freezeExclusions()
+            ownRules = AgentFreezer.rules(apps: apps, ownUID: host.userID, ownBundle: exclusions.ownBundle,
+                                          helperBinary: AgentService.helperBinary, clientBundles: exclusions.clientBundles,
+                                          clientCoalitions: exclusions.clientCoalitions)
+            host.log("the system helper does not answer: ZoneCloak freezes the protected apps itself")
+            ownPass()
+        case .thawOwn:
+            thawOwn()
+        case .releaseOwn:
+            ownRules = nil
+            nextOwnPass = nil
+            state.ownFreeze.release()
+            save()
+            host.log("the system helper answers again and holds the protected apps")
+        case .changed:
+            onChange?()
+        case .wake(let at):
+            agentWake = at
+        }
+    }
+
+    /// After each step: the accepted zone, the fixes, the restart advice, the own freeze's pass,
+    /// and the next wake-up.
+    private func afterStep(_ time: AgentTime) {
+        if let helper = agent.helper, agent.helperReachable(at: time) {
+            let before = state.acceptedZoneDigest
+            state.note(acceptedZone: helper.acceptedZone, at: time.wall)
+            if state.acceptedZoneDigest != before {
+                save()
+                // The system writes the stored city again when the zone changes: look now.
+                fixesDue = true
+                nextRestartCheck = time.mono
+            }
+        }
+        checkFixes(time)
+        checkRestarts(time)
+        if let due = nextOwnPass, time.mono >= due { ownPass() }
+        var times = [agentWake, nextOwnPass, nextFixCheck, nextRestartCheck].compactMap { $0 }
+        times += waiters.values.map(\.deadline)
+        if let next = times.filter(\.isFinite).min() { host.scheduleWake(atMono: max(next, time.mono)) }
+    }
+
+    // MARK: The agent's own freeze
+
+    private func ownPass() {
+        guard let rules = ownRules else { return }
+        let found = host.ownProcesses()
+        var freezer = state.ownFreeze
+        let stop = freezer.pass(found.table, stopped: found.stopped, rules: rules)
+        if freezer != state.ownFreeze {
+            let saved = state.ownFreeze
+            state.ownFreeze = freezer
+            // Record before write: a process is stopped only once a thaw can find it again. A
+            // record that could not be written is not kept in memory either: the next pass would
+            // find nothing new to write and stop the process with no record of it on disk.
+            guard save() else {
+                state.ownFreeze = saved
+                nextOwnPass = host.now().mono + AgentService.ownPassInterval
+                return
+            }
+        }
+        if !stop.isEmpty { host.signal(stop, stop: true) }
+        nextOwnPass = host.now().mono + AgentService.ownPassInterval
+    }
+
+    private func thawOwn() {
+        ownRules = nil
+        nextOwnPass = nil
+        guard !state.ownFreeze.records.isEmpty else { return }
+        let found = host.ownProcesses()
+        var freezer = state.ownFreeze
+        let pids = freezer.thaw(found.table)
+        state.ownFreeze = freezer
+        save()
+        if !pids.isEmpty { host.signal(pids, stop: false) }
+        host.log("ZoneCloak let \(pids.count) processes it had stopped itself go on")
+    }
+
+    // MARK: The agent's fixes
+
+    private func checkFixes(_ time: AgentTime) {
+        guard !fixesSuspended else {
+            // No check is due any more: nothing to wake up for.
+            nextFixCheck = .infinity
+            return
+        }
+        let country = agent.confirmedExitCountry(at: time)
+        let countryChanged = country != nil && country != fixCountry
+        guard fixesDue || countryChanged || time.mono >= nextFixCheck else { return }
+        fixesDue = false
+        if country != nil { fixCountry = country }
+        nextFixCheck = time.mono + AgentService.fixInterval
+        let facts = host.readAgentFixFacts()
+        let steps = AgentFixes.plan(facts: facts, state: state.fixes, exitCountry: country)
+        var applied: [FixStep] = []
+        if !steps.isEmpty {
+            // Record before write: the originals are on disk before anything is changed.
+            state.fixes.record.record(steps, at: time.wall)
+            guard save() else { return }
+            applied = steps.filter { host.applyAgentFix($0) }
+            host.log("own fixes: \(applied.count) of \(steps.count) changes made")
+        }
+        let next = AgentFixes.settle(state.fixes, steps: steps, applied: applied, facts: facts, exitCountry: country)
+        if next != state.fixes {
+            state.fixes = next
+            save()
+            onChange?()
+        }
+    }
+
+    // MARK: Restarts
+
+    private func checkRestarts(_ time: AgentTime) {
+        guard time.mono >= nextRestartCheck else { return }
+        nextRestartCheck = time.mono + AgentService.restartInterval
+        let apps = agent.helper?.protectedApps ?? agent.persisted.protectedApps
+        let found = apps.isEmpty ? [] : RestartNeeds.apps(host.runningInstances(of: apps), protected: apps,
+                                                          zoneChangedAt: state.zoneChangedAt, firstSwitchAt: state.firstSwitchAt)
+        if found != appsToRestart {
+            appsToRestart = found
+            onChange?()
+        }
+    }
+
+    // MARK: What the window asks for
+
+    /// A request that needs an administrator (`WindowEffect.adminRequest`). Following again
+    /// (`manualZone(nil)`) that went through is measured at once: following resumes on both sides.
+    public func admin(_ request: AdminRequest, completion: @escaping (HelperReply?) -> Void) {
+        host.log("asking the system helper, with an administrator: \(request)")
+        host.sendAdmin(request) { [weak self] reply in
+            guard let self = self else { return }
+            if reply == .accepted {
+                if case .manualZone(nil) = request { self.step(.manualCheck) }
+                self.refreshStatus()
+            }
+            completion(reply)
+        }
+    }
+
+    /// The helper's read-only self-test.
+    public func runSelfTest(completion: @escaping (Bool) -> Void) {
+        guard selfTest != .running else { return completion(false) }
+        selfTest = .running
+        onChange?()
+        host.send(.selfTest) { [weak self] reply in
+            guard let self = self else { return }
+            if let reply = reply {
+                // The answer to this self-test: its verdicts, or none (a result the agent cannot read).
+                if case .status(let status) = reply { self.selfTestVerdicts = status.selfTest ?? [:] } else { self.selfTestVerdicts = [:] }
+                self.step(.helperAnswered(.selfTest, reply))
+                self.selfTest = .answered(self.host.now().wall)
+            } else {
+                self.selfTest = .failed
+            }
+            self.onChange?()
+            completion(reply != nil)
+        }
+    }
+
+    /// Measure the exit now.
+    public func checkExit() {
+        step(.manualCheck)
+    }
+
+    /// Quit these apps normally and open them again (no zone is handed to them).
+    public func relaunch(_ apps: [BundleID], completion: @escaping (Bool) -> Void) {
+        host.relaunch(apps) { [weak self] done in
+            self?.nextRestartCheck = 0
+            self?.step(.tick)
+            completion(done)
+        }
+    }
+
+    public func dismissMigrationNotes() {
+        guard !state.migrationNotes.isEmpty else { return }
+        state.migrationNotes = []
+        save()
+        onChange?()
+    }
+
+    private func refreshStatus() {
+        host.send(.status) { [weak self] reply in
+            guard let reply = reply else { return }
+            self?.step(.helperAnswered(.status, reply))
+        }
+    }
+
+    // MARK: The command line
+
+    /// Carries out a command from the window, as the command line would, with its answer.
+    public func perform(_ command: CLICommand, reply: @escaping (Int32, String) -> Void) {
+        do {
+            try CLIProtocol.check(command)
+        } catch {
+            return reply(CLIExit.usage, Strings.text(.cliInvalidRequest, language, ["reason": "\(error)"]))
+        }
+        windowRequests += 1
+        handle(CLIRequest(id: "window-\(windowRequests)", createdAt: host.now().wall, command: command)) { reply($0.exitCode, $0.output) }
+    }
+
+    /// Takes every request waiting in the inbox and answers it, or starts answering it.
+    public func pollInbox() {
+        lookDepth += 1
+        defer {
+            lookDepth -= 1
+            if lookDepth == 0, endOwed {
+                endOwed = false
+                host.terminate()
+            }
+        }
+        // The state directory was removed (the uninstaller): this instance leaves.
+        if store.lostTheLockFile {
+            if !quitting { beginQuit(handover: false) {} }
+            return
+        }
+        let now = host.now().wall
+        let found = store.takeRequests(now: now)
+        for rejected in found.rejected {
+            host.log("inbox: dropped \(rejected.fileName): \(rejected.reason)")
+            if let id = rejected.id {
+                send(CLIResponse(id: id, exitCode: CLIExit.usage, output: Strings.text(.cliInvalidRequest, language, ["reason": rejected.reason])))
+            }
+        }
+        // Quits last: what arrived in the same look is answered before the agent leaves.
+        func isQuit(_ request: CLIRequest) -> Bool { if case .quit = request.command { return true } else { return false } }
+        for request in found.requests.filter({ !isQuit($0) }) + found.requests.filter(isQuit) {
+            handle(request) { [weak self] response in self?.send(response) }
+        }
+        store.sweepOutbox(now: now)
+    }
+
+    private func send(_ response: CLIResponse) {
+        do { try store.respond(response) } catch { host.log("an answer could not be written to the outbox") }
+    }
+
+    // swiftlint:disable:next cyclomatic_complexity function_body_length
+    public func handle(_ request: CLIRequest, reply: @escaping (CLIResponse) -> Void) {
+        let id = request.id
+        func answer(_ code: Int32, _ text: String) { reply(CLIResponse(id: id, exitCode: code, output: text)) }
+        func say(_ key: AgentTextKey, _ parameters: [String: String] = [:]) -> String { AgentText.text(key, language, parameters) }
+        if quitting {
+            if case .quit = request.command { answer(CLIExit.ok, Strings.text(.cliQuitting, language)) } else {
+                answer(CLIExit.error, Strings.text(.cliShuttingDown, language))
+            }
+            return
+        }
+        if AgentService.isRetired(request.command) { return answer(CLIExit.refused, say(.retired)) }
+
+        switch request.command {
+        case .version:
+            answer(CLIExit.ok, version)
+        case .status(let json):
+            answer(CLIExit.ok, json ? statusJSON() : statusText())
+        case .setEnabled:
+            answer(CLIExit.refused, say(.needsAdministrator))
+        case .setStartAtLogin(let on):
+            guard !on else { return answer(CLIExit.refused, say(.autostartLaunchAgent)) }
+            // 0.3.0 starts as a LaunchAgent; what can be switched off here is 0.2's login item.
+            guard host.read(.loginItem) == .bool(true) else { return answer(CLIExit.ok, say(.autostartNothing)) }
+            if host.apply(.restore(.loginItem, nil)) { answer(CLIExit.ok, say(.autostartOldItemRemoved)) } else {
+                answer(CLIExit.error, say(.autostartFailed))
+            }
+        case .restore:
+            fixesSuspended = true
+            let result = AgentService.restore(store: store, state: &state, host: host, language: language, now: host.now().wall)
+            answer(result.clean ? CLIExit.ok : CLIExit.conflicts, result.text)
+        case .doctor:
+            let waiter = wait(seconds: AgentService.selfTestLimit, onTimeout: { [weak self] in
+                (CLIExit.timeout, self.map { AgentText.text(.doctorHelperSilent, $0.language) } ?? "")
+            }, reply: answer)
+            runSelfTest { [weak self] answered in
+                guard let self = self else { return }
+                self.resolve(waiter, answered ? (CLIExit.ok, AgentText.text(.doctorHelperAnswered, self.language))
+                             : (CLIExit.error, AgentText.text(.doctorHelperSilent, self.language)))
+            }
+        case .environment(let json):
+            let first = environment != .running
+            let waiter = wait(seconds: AgentService.environmentLimit, onTimeout: { [weak self] in
+                let text = self.map { Strings.text(.cliEnvironmentUnavailable, $0.language) } ?? ""
+                if first, self?.environment == .running {
+                    self?.environment = .failed(text)
+                    self?.onChange?()
+                }
+                return (CLIExit.timeout, text)
+            }, reply: answer)
+            if first {
+                environment = .running
+                onChange?()
+            }
+            host.environmentFacts { [weak self] facts in
+                guard let self = self else { return }
+                if first {
+                    self.environment = .finished(facts)
+                    self.onChange?()
+                }
+                // Judged against the zone the helper set, the target the system zone should have.
+                let lines = EnvironmentCheck.assess(facts, target: self.agent.helper?.acceptedZone, language: self.language)
+                self.resolve(waiter, (CLIExit.ok, json ? EnvironmentCheck.json(lines, version: self.version, os: facts.os)
+                                                    : EnvironmentCheck.render(lines, version: self.version, os: facts.os,
+                                                                              language: self.language)))
+            }
+        case .showWindow(let page):
+            showWindow(WindowRequest(page: page.flatMap { WindowPage(rawValue: $0) }), reply: answer)
+        case .debugWindow(let page, let sample, let language, let dark, let close):
+            showWindow(WindowRequest(page: page.flatMap { WindowPage(rawValue: $0) }, sample: sample,
+                                     language: language.flatMap { WindowLanguageName.all[$0] }, dark: dark, close: close, wantsFacts: true),
+                       reply: answer)
+        case .debugDump(let page, let sample, let language):
+            answer(CLIExit.ok, host.windowText(WindowRequest(page: page.flatMap { WindowPage(rawValue: $0) }, sample: sample,
+                                                             language: language.flatMap { WindowLanguageName.all[$0] })))
+        case .debugPress(let control):
+            if let why = host.pressControl(control) { answer(CLIExit.error, why) } else { answer(CLIExit.ok, "pressed") }
+        case .debugShowMenu(let hold):
+            host.showMenu(holdSeconds: hold)
+            answer(CLIExit.ok, "")
+        case .quit(let handover):
+            beginQuit(handover: handover) { [weak self] in
+                answer(CLIExit.ok, self.map { Strings.text(.cliQuitting, $0.language) } ?? "")
+            }
+        case .setZone, .setRule, .removeRule, .open, .relaunch, .relaunchAll, .cancel, .resume:
+            answer(CLIExit.refused, say(.retired))
+        }
+    }
+
+    private func showWindow(_ request: WindowRequest, reply: @escaping (Int32, String) -> Void) {
+        let waiter = wait(seconds: AgentService.windowLimit, onTimeout: { (CLIExit.timeout, "the window did not answer") }, reply: reply)
+        host.showWindow(request) { [weak self] facts in self?.resolve(waiter, (CLIExit.ok, facts)) }
+    }
+
+    func statusText() -> String {
+        let time = host.now()
+        let snapshot = agent.snapshot(at: time, appsToRestart: appsToRestart)
+        return AgentStatus.text(snapshot, client: agent.client, dnsFakeIP: agent.dnsFakeIP, protectedApps: agent.helper?.protectedApps.count,
+                                restart: appsToRestart, silentFor: agent.helperSilentFor(at: time), language: language)
+    }
+
+    func statusJSON() -> String {
+        let snapshot = agent.snapshot(at: host.now(), appsToRestart: appsToRestart)
+        let count = agent.helper?.protectedApps.count ?? agent.persisted.protectedApps.count
+        return AgentStatus.json(AgentStatusReport(version: version, snapshot: snapshot, client: agent.client, dnsFakeIP: agent.dnsFakeIP,
+                                                  protectedApps: count, restart: appsToRestart.count))
+    }
+
+    // MARK: Waiters
+
+    private func wait(seconds: Double, onTimeout: @escaping () -> (Int32, String), reply: @escaping (Int32, String) -> Void) -> Int {
+        let id = nextWaiterID
+        nextWaiterID += 1
+        waiters[id] = Waiter(deadline: host.now().mono + seconds, onTimeout: onTimeout, reply: reply)
+        afterStep(host.now())
+        return id
+    }
+
+    /// The one answer of a waiter; a waiter that has answered already is left alone.
+    private func resolve(_ id: Int, _ outcome: (Int32, String)) {
+        guard let waiter = waiters.removeValue(forKey: id) else { return }
+        waiter.reply(outcome.0, outcome.1)
+    }
+
+    private func expireWaiters() {
+        let now = host.now().mono
+        for (id, waiter) in waiters.sorted(by: { $0.key < $1.key }) where now >= waiter.deadline {
+            resolve(id, waiter.onTimeout())
+        }
+    }
+
+    // MARK: Quitting
+
+    /// Quits: what the agent stopped itself goes on (a quitting agent cannot watch it), every
+    /// answer still owed is given, then the process ends. With `handover` the installer replaces
+    /// the app; the next agent takes over from the state on disk.
+    public func beginQuit(handover: Bool, completion: @escaping () -> Void) {
+        guard !quitting else { return completion() }
+        quitting = true
+        thawOwn()
+        save()
+        for id in waiters.keys.sorted() { resolve(id, (CLIExit.error, Strings.text(.cliShuttingDown, language))) }
+        host.log(handover ? "quitting for the installer" : "quitting")
+        completion()
+        if lookDepth > 0 { endOwed = true } else { host.terminate() }
+    }
+
+    /// The process is being ended from outside (SIGTERM, the session ending): what the agent
+    /// stopped itself goes on and the state is saved; nothing is waited for.
+    public func endNow() {
+        thawOwn()
+        save()
+    }
+
+    /// How long the agent waits for the helper's answer to "the session is ending" before its
+    /// process ends with the session.
+    static let sessionEndingWait: Double = 2
+
+    /// The process ends because the user's session does (a logout, restart or shut down was
+    /// announced): as `endNow`, and the helper is told that the session ends, and heard from,
+    /// before the process goes. The notice sent when the logout was announced left on queues of
+    /// this process, and the system asks it to quit at once after the announcement: a notice that
+    /// never got out would leave the helper holding the protected apps stopped, and a stopped app
+    /// cannot answer the request to quit, so the logout would stall (review:
+    /// logout-with-frozen-apps). The helper takes a second notice as it takes the first.
+    public func endWithSession() {
+        endNow()
+        let heard = host.sendBeforeExit(.sessionEnding, limit: AgentService.sessionEndingWait)
+        host.log(heard ? "the session ends: the system helper knows" : "the session ends: the system helper did not answer")
+    }
+
+    // MARK: Files
+
+    @discardableResult
+    private func save() -> Bool {
+        do {
+            try store.saveAgentState(state)
+            return true
+        } catch {
+            host.log("agent.json could not be written")
+            return false
+        }
+    }
+
+    // MARK: Restore
+
+    /// `zonecloak restore` (the uninstaller's user part): the agent's own fixes back, three-way,
+    /// and what 0.2.x left outside (its login item, the session's zone variables). The helper's
+    /// changes are root's, and the uninstaller puts them back as an administrator.
+    public static func restore(store: Store, state: inout AgentState, host: AgentRestoreHost, language: Language,
+                               now: Timestamp) -> (clean: Bool, text: String) {
+        var undone = 0
+        var lines: [String] = []
+        var clean = true
+
+        let facts = host.readAgentFixFacts()
+        let back = AgentFixes.restore(state.fixes, facts: facts)
+        var forget = back.forget
+        for step in back.steps {
+            if host.applyAgentFix(step) {
+                undone += 1
+            } else {
+                forget.removeAll { $0 == step.target }
+                lines.append(Strings.text(.cliRestoreFailed, language, ["target": "\(step.target)"]))
+                clean = false
+            }
+        }
+        for conflict in back.conflicts {
+            lines.append(Strings.text(.cliRestoreConflict, language, ["target": "\(conflict.target)"]))
+            clean = false
+        }
+        state.fixes.record.forget(forget)
+        if state.fixes.record.entries.isEmpty { state.fixes = AgentFixState() }
+        if (try? store.saveAgentState(state)) == nil { clean = false }
+
+        // What 0.2.x left.
+        if case .value(var manifest) = store.loadManifest(now: now) {
+            let plan = manifest.plan(desired: [:], current: { host.read($0) }, now: now)
+            var failed: [OwnedTarget] = []
+            for op in plan.ops {
+                if Service.isAllowed(op.target), host.apply(op) { undone += 1 } else { failed.append(op.target) }
+            }
+            for target in failed { lines.append(Strings.text(.cliRestoreFailed, language, ["target": target.displayName])) }
+            for conflict in plan.conflicts { lines.append(Strings.text(.cliRestoreConflict, language, ["target": conflict.target.displayName])) }
+            manifest.forget(plan.forget.filter { !failed.contains($0) })
+            try? store.saveManifest(manifest)
+            if !failed.isEmpty || !plan.conflicts.isEmpty { clean = false }
+        }
+        if host.read(.loginItem) == .bool(true) {
+            if host.apply(.restore(.loginItem, nil)) { undone += 1 } else {
+                lines.append(Strings.text(.cliRestoreFailed, language, ["target": OwnedTarget.loginItem.displayName]))
+                clean = false
+            }
+        }
+        return (clean, ([AgentText.text(.restoreAgentDone, language, ["count": String(undone)])] + lines
+                        + [AgentText.text(.restoreHelperByUninstaller, language)]).joined(separator: "\n"))
+    }
+
+    /// `restore` for a command line that holds the lock because the agent is not running.
+    public static func restoreOffline(store: Store, host: AgentRestoreHost, language: Language, now: Timestamp) -> CLIResponse {
+        var state = store.loadAgentState(now: now)
+        let result = restore(store: store, state: &state, host: host, language: language, now: now)
+        return CLIResponse(id: "", exitCode: result.clean ? CLIExit.ok : CLIExit.conflicts, output: result.text)
+    }
+}
+
+/// What `restore` needs of the system, also from a command line with no agent running.
+public protocol AgentRestoreHost: AnyObject {
+    /// The region format and the stored cities of the user's own domain.
+    func readAgentFixFacts() -> FixFacts
+    /// Writes the step's value and reads it back: `true` when it took.
+    func applyAgentFix(_ step: FixStep) -> Bool
+    /// The outside state 0.2.x's journal names (its login item, the session's variables).
+    func read(_ target: OwnedTarget) -> PlistValue?
+    func apply(_ op: ManifestOp) -> Bool
+}

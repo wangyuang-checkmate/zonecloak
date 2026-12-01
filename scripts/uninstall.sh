@@ -3,7 +3,23 @@
 #
 #   bash uninstall.sh [--dry-run] [--force]
 #
-# With the app in place (in /Applications, else in ~/Applications) the app undoes its own
+# ZoneCloak 0.3 (a system helper and an agent):
+#   1. The app undoes its own changes: "zonecloak restore --wait" puts back what it changed in this
+#      person's preferences (the region format, the city keys).
+#   2. Its agent is taken out of launchd, so that nothing reports to the helper any more and the
+#      app's own fallback (it freezes the protected apps when the helper is silent) cannot start.
+#   3. Through sudo, which asks for the password once, the system helper puts back everything it
+#      changed ("dev.lumen.helper admin restore-all": the system's zone first, with the protected
+#      apps still frozen, then the fixes and the city keys, and then it lets the apps go). Only when
+#      that reports success is it taken out of launchd, and are its program, its launchd job, its
+#      data, the authorization right dev.lumen.helper.manage and the app removed. If the helper
+#      cannot put everything back, nothing of it is removed and the agent is started again. A
+#      helper that another account installed is left alone (without --force): that account's
+#      agent and its own changes can only be put back from that account.
+#   4. The agent's launchd job, the state directory, and the app's own preferences go.
+#
+# ZoneCloak 0.1 and 0.2 (the app was all there was): with the app in place (in /Applications,
+# else in ~/Applications) the app undoes its own
 # changes: "zonecloak restore --wait" puts back everything the tool changed outside itself.
 # Only when that reports success is the app asked to quit and are the state directory, the app
 # and the app's own preferences removed. If it reports conflicts or fails, its output is shown
@@ -23,7 +39,8 @@
 # clean-up without the app: that copy is not gone, and should undo its own changes.
 #
 # This script downloads nothing and never kills a process. It is run by the person who used the
-# app, without sudo.
+# app, without sudo; for 0.3 it asks sudo for the part that needs an administrator, after saying
+# what that part will do.
 #
 # Options:      --dry-run        print what would be done and change nothing
 #               --force          go on where the script would otherwise stop; it says what stays behind
@@ -33,13 +50,15 @@
 #               1 stopped; nothing more was changed
 #               2 usage
 #               3 removed, except for something the message names
-#               6 the app's restore left conflicts; nothing was removed
+#               6 the app's restore, or the system helper's, left conflicts; nothing was removed
 #
 # Test hook: when ZC_TEST_ROOT names a directory that holds the file ".zonecloak-test-root",
-# /Applications and /usr/libexec/PlistBuddy are looked for under that directory and its bin/ is
-# searched for commands first (ci/tests/test_scripts.py builds such a directory). The script
-# says so on standard error. A ZC_TEST_ROOT without that file stops the script, so the variable
-# alone can neither redirect anything nor let a broken test run against the real system.
+# /Applications, /Library and /usr/libexec/PlistBuddy are looked for under that directory and its
+# bin/ is searched for commands first (ci/tests/test_scripts.py builds such a directory). sudo is
+# then that directory's bin/sudo, which cannot make anybody root: the test hook never reaches the
+# real sudo. The script says so on standard error. A ZC_TEST_ROOT without that file stops the
+# script, so the variable alone can neither redirect anything nor let a broken test run against
+# the real system.
 #
 # Written for the bash 3.2 that macOS ships as /bin/bash. The whole script is the body of
 # main(), which the last line calls: a copy that was cut short defines and runs nothing.
@@ -47,6 +66,8 @@
 main() {
   bundle_id='app.zonecloak.ZoneCloak'
   app_name='ZoneCloak.app'
+  helper_label='dev.lumen.helper'
+  agent_label='dev.lumen.agent'
 
   if [ -z "${BASH_VERSION:-}" ]; then
     echo "请用 bash 运行 / Run this with bash." >&2
@@ -300,7 +321,7 @@ main() {
     for entry in "$state_dir"/* "$state_dir"/.[!.]* "$state_dir"/..?*; do
       exists "$entry" || continue    # a pattern that matched nothing
       case "${entry##*/}" in
-        config.json|state.json|manifest.json|state.lock|inbox|outbox|canary|logs) ;;
+        config.json|state.json|manifest.json|state.lock|inbox|outbox|canary|logs|migrated-protected.json) ;;
         config.json.unreadable-*|state.json.unreadable-*|manifest.json.unreadable-*) ;;
         .config.json.*.tmp|.state.json.*.tmp|.manifest.json.*.tmp|.DS_Store) ;;
         *)
@@ -439,6 +460,331 @@ main() {
     tell "  已删除 / removed: $1"
   }
 
+  # ===============================================================================================
+  # root_part FORCE TEST_ROOT
+  #
+  # The part of a 0.3 uninstallation that needs an administrator, run as root through sudo as the
+  # text of this function (declare -f), like the installer's. The helper first puts back what it
+  # changed; only then are its job, its files, the authorization right and the app removed. Exit
+  # status: 0 removed, 3 removed except for something it names, 6 the helper could not put
+  # everything back (nothing removed), 1 stopped before anything was removed.
+  # ===============================================================================================
+  root_part() {
+    r_force="$1"
+    r_root="$2"
+    set -u
+    set -o pipefail
+    r_tell() { printf '%s\n' "$@"; }
+    r_warn() { printf '%s\n' "$@" >&2; }
+    r_exists() { [ -e "$1" ] || [ -L "$1" ]; }
+    if [ -n "$r_root" ]; then
+      case "$r_root" in
+        /?*) ;;
+        *) r_warn "Error: the test root is not an absolute path"; exit 1 ;;
+      esac
+      [ -f "$r_root/.zonecloak-test-root" ] || { r_warn "Error: not a test root: $r_root"; exit 1; }
+    fi
+    PATH="${r_root:+$r_root/bin:}/usr/bin:/bin:/usr/sbin:/sbin"
+    export PATH
+    r_label='dev.lumen.helper'
+    r_right='dev.lumen.helper.manage'
+    r_helper="$r_root/Library/PrivilegedHelperTools/$r_label"
+    r_plist="$r_root/Library/LaunchDaemons/$r_label.plist"
+    r_data="$r_root/Library/Application Support/$r_label"
+    r_pub="$r_root/Library/Application Support/$r_label.pub"
+    r_apps="$r_root/Applications"
+    r_plistbuddy="$r_root/usr/libexec/PlistBuddy"
+    r_left=0
+    missing=''
+    for tool in launchctl rm security sleep; do
+      command -v "$tool" >/dev/null 2>&1 || missing="$missing $tool"
+    done
+    [ -x "$r_plistbuddy" ] || missing="$missing PlistBuddy"
+    if [ -n "$missing" ]; then r_warn "缺少命令 / Missing commands:$missing"; exit 1; fi
+    trap '' HUP INT TERM    # once it removes things, it removes them all
+
+    # r_ours APP  The bundle says in its Info.plist that it is ZoneCloak.
+    r_ours() {
+      [ -d "$1" ] && [ ! -L "$1" ] && [ -f "$1/Contents/Info.plist" ] || return 1
+      [ "$("$r_plistbuddy" -c 'Print :CFBundleIdentifier' "$1/Contents/Info.plist" 2>/dev/null </dev/null)" = app.zonecloak.ZoneCloak ]
+    }
+    # r_gone PATH  Removes one thing; says so, or says that it could not.
+    r_gone() {
+      r_exists "$1" || return 0
+      rm -rf -- "$1" 2>/dev/null
+      if r_exists "$1"; then
+        r_left=1
+        r_warn "  没能删除 / could not remove: $1"
+      else
+        r_tell "  已删除 / removed: $1"
+      fi
+    }
+
+    # The helper serves the account that installed it, recorded as its owner. Taken away from
+    # another account, it would leave that account's agent job, state directory and own changes
+    # behind, with nothing left to put them back: that account uninstalls it.
+    r_owner=''
+    if [ -f "$r_data/owner" ] && [ ! -L "$r_data/owner" ]; then
+      IFS= read -r r_owner 2>/dev/null <"$r_data/owner"
+    fi
+    if [ -n "$r_owner" ] && [ "$r_owner" != "${SUDO_UID:-}" ]; then
+      r_warn "这台 Mac 上的 ZoneCloak 系统助手属于另一个账户（用户号 ${r_owner}）。请在那个账户里卸载它：那个账户的代理和设置只能在那里还原。" \
+             "ZoneCloak's system helper on this Mac belongs to another account (user id $r_owner). Uninstall it in that account: that account's agent and settings can only be put back there."
+      if [ "$r_force" -ne 1 ]; then
+        r_warn "什么都没有删除 / Nothing was removed."
+        exit 1
+      fi
+      r_left=1
+      r_warn "--force：照样删除；那个账户的代理和它自己的改动会留下 / --force: removing it all the same; that account's agent and its own changes stay behind"
+    fi
+
+    # What the helper changed goes back first, by the helper, which recorded it.
+    r_tell "==> 系统助手还原它改过的一切 / The system helper puts back everything it changed"
+    if [ -f "$r_helper" ] && [ -x "$r_helper" ]; then
+      r_out="$("$r_helper" admin restore-all 2>&1 </dev/null)"
+      r_code=$?
+      [ -z "$r_out" ] || printf '%s\n' "$r_out" | while IFS= read -r line; do printf '    %s\n' "$line"; done
+      if [ "$r_code" -ne 0 ]; then
+        r_warn "系统助手没能还原全部改动（退出码 ${r_code}）/ The system helper could not put everything back (exit status $r_code)."
+        if [ "$r_force" -ne 1 ]; then
+          r_warn "系统助手和它的记录都没有删除 / The system helper and its record were kept."
+          exit 6
+        fi
+        r_left=1
+        r_warn "--force：照样删除；没有还原的改动会留下 / --force: removing it all the same; what was not put back stays as it is"
+      fi
+    else
+      r_warn "系统助手的程序不在了，它改过的设置（系统时区、定位服务、电脑名称、IPv6）没法由它还原" \
+             "The system helper's program is gone, so what it changed (the system time zone, Location Services, the computer's name, IPv6) cannot be put back by it."
+      if [ "$r_force" -ne 1 ]; then
+        r_warn "什么都没有删除。加 --force 照样删除，然后请到「系统设置」里检查这几项 / Nothing was removed. Pass --force to remove it all the same, then check these in System Settings."
+        exit 1
+      fi
+      r_left=1
+    fi
+
+    r_tell "==> 取下并删除系统助手 / Taking the system helper out of launchd and removing it"
+    if launchctl print "system/$r_label" >/dev/null 2>&1 </dev/null; then
+      launchctl bootout "system/$r_label" >/dev/null 2>&1 </dev/null
+      r_polls=0
+      while launchctl print "system/$r_label" >/dev/null 2>&1 </dev/null; do
+        if [ "$r_polls" -ge 40 ]; then
+          r_left=1
+          r_warn "  launchd 还留着系统助手 / launchd still has the system helper: system/$r_label"
+          break
+        fi
+        r_polls=$((r_polls + 1))
+        sleep 0.5
+      done
+    fi
+    r_gone "$r_plist"
+    r_gone "$r_helper"
+    r_gone "$r_data"
+    r_gone "$r_pub"
+    if security authorizationdb read "$r_right" >/dev/null 2>&1 </dev/null; then
+      if security authorizationdb remove "$r_right" >/dev/null 2>&1 </dev/null; then
+        r_tell "  已删除授权规则 / removed the authorization right: $r_right"
+      else
+        r_left=1
+        r_warn "  没能删除授权规则 / could not remove the authorization right: $r_right" \
+               "    security authorizationdb remove $r_right"
+      fi
+    fi
+
+    # The app is root's: only root removes it. So are copies an interrupted installation left
+    # under the names it gives them (a process number, dashes after it).
+    r_tell "==> 删除 App / Removing the app"
+    for r_copy in "$r_apps/ZoneCloak.app" "$r_apps"/ZoneCloak.app.old-* "$r_apps"/ZoneCloak.app.new-*; do
+      r_exists "$r_copy" || continue
+      case "${r_copy##*/}" in
+        ZoneCloak.app) ;;
+        ZoneCloak.app.old-[0-9]*|ZoneCloak.app.new-[0-9]*)
+          r_suffix="${r_copy##*/ZoneCloak.app.???-}"
+          case "$r_suffix" in *[!0-9-]*) continue ;; esac
+          ;;
+        *) continue ;;
+      esac
+      if r_ours "$r_copy"; then
+        r_gone "$r_copy"
+      else
+        r_left=1
+        r_warn "  不是 ZoneCloak，没有动它 / not ZoneCloak, left alone: $r_copy"
+      fi
+    done
+    [ "$r_left" -eq 0 ] || exit 3
+    exit 0
+  }
+
+  # uninstall_current  Takes a 0.3 installation away (see the top of this file). Ends the script.
+  uninstall_current() {
+    step "卸载 ZoneCloak / Uninstalling ZoneCloak"
+    for copy in "$app" "$other_app"; do
+      [ -n "$copy" ] || continue
+      if [ ! -d "$copy" ] || ! is_ours "$copy"; then
+        fail "$copy 没有说明自己是 ZoneCloak（Info.plist 缺失、读不出，或写着别的标识），没有运行它，也没有动它。如果它是一份损坏的 ZoneCloak，请把它拖进废纸篓，然后重新运行本脚本" \
+             "$copy does not say that it is ZoneCloak (its Info.plist is missing, unreadable, or names something else); it was not run and it was left alone. If it is a damaged ZoneCloak, drag it to the Trash, then run this again"
+      fi
+    done
+    cli=''
+    [ -z "$app" ] || cli="$app/Contents/MacOS/zonecloak"
+
+    if [ "$dry_run" -eq 1 ]; then
+      tell "[dry-run] 不做任何改动，以下是将要做的事 / nothing is changed; this is what would be done:"
+      if [ -n "$cli" ]; then
+        tell "  还原 ZoneCloak 在你的偏好设置里做的改动 / undo what ZoneCloak changed in your preferences: $(printf '%q' "$cli") restore --wait"
+      fi
+      tell "  从 launchd 取下 ZoneCloak 的代理 / take ZoneCloak's agent out of launchd: gui/$user_id/$agent_label" \
+          "  经 sudo（询问一次密码）/ through sudo (asks for your password once):" \
+          "    系统助手还原它改过的一切，然后解冻受保护的 App / the system helper puts back everything it changed, then lets the protected apps go: $helper_bin admin restore-all" \
+          "    取下并删除系统助手 / take the system helper out of launchd and remove it: $helper_bin, $daemon_plist, $helper_data, $helper_pub" \
+          "    删除授权规则 / remove the authorization right: dev.lumen.helper.manage" \
+          "    删除 App / remove the app: $applications/$app_name" \
+          "  删除代理的 launchd 配置 / remove the agent's launchd job: $agent_plist"
+      remove_state_dir
+      if [ -n "$other_app" ]; then remove_app "$other_app"; fi
+      if [ -n "$app" ] && [ "$app" != "$applications/$app_name" ]; then remove_app "$app"; fi
+      remove_own_preferences
+      remove_own_folders
+      tell "[dry-run] 没有做任何改动 / nothing was changed"
+      exit 0
+    fi
+
+    # 1. The app's own changes, in this person's preferences.
+    restore_failed=0
+    if [ -n "$cli" ]; then
+      step "还原 ZoneCloak 在你的偏好设置里做的改动 / Undoing what ZoneCloak changed in your preferences"
+      if [ -x "$cli" ]; then
+        restore_output="$("$cli" restore --wait 2>&1 </dev/null)"
+        restore_code=$?
+      else
+        restore_output="不能执行 / cannot be run: $cli"
+        restore_code=127
+      fi
+      if [ "$restore_code" -eq 0 ]; then
+        [ -z "$restore_output" ] || tell "$restore_output"
+      else
+        restore_failed=1
+        [ -z "$restore_output" ] || warn "$restore_output"
+        if [ "$restore_code" -eq 6 ]; then
+          warn "有改动没能还原（见上）/ Some changes could not be undone (see above)."
+        else
+          warn "还原没有完成（退出码 ${restore_code}）/ Restoring did not finish (exit status $restore_code)."
+        fi
+        if [ "$force" -ne 1 ]; then
+          warn "什么都没有删除。处理完上面各项后重新运行；或加 --force 照样卸载，那些改动会留下。" \
+               "Nothing was removed. Deal with the items above and run this again, or pass --force to uninstall all the same and leave them behind."
+          [ "$restore_code" -ne 6 ] || exit 6
+          exit 1
+        fi
+        warn "--force：照样卸载 / uninstalling all the same"
+      fi
+    else
+      incomplete=1
+      warn "App 不在了：它在你的偏好设置里改过的地区格式没法由它还原；请到「系统设置 > 通用 > 语言与地区」检查。" \
+           "The app is gone, so the region format it set in your preferences cannot be put back by it; check System Settings > General > Language & Region."
+    fi
+
+    # 2. The agent, out of launchd: nothing reports to the helper any more.
+    step "从 launchd 取下 ZoneCloak 的代理 / Taking ZoneCloak's agent out of launchd"
+    agent_was_loaded=0
+    if launchctl print "gui/$user_id/$agent_label" >/dev/null 2>&1 </dev/null; then
+      agent_was_loaded=1
+      launchctl bootout "gui/$user_id/$agent_label" >/dev/null 2>&1 </dev/null
+    fi
+    still_running=0
+    for copy in "$app" "$other_app"; do
+      [ -n "$copy" ] || continue
+      if ! wait_gone "$copy"; then
+        # Opened by hand rather than by launchd: asked, as a person would ask it.
+        "$copy/Contents/MacOS/zonecloak" quit >/dev/null 2>&1 </dev/null
+        wait_gone "$copy" || still_running=1
+      fi
+    done
+    if [ "$still_running" -ne 0 ]; then
+      if [ "$force" -ne 1 ]; then
+        restart_agent
+        fail "ZoneCloak 没有退出，什么都没有删除。请从菜单栏图标退出它，然后重新运行" \
+             "ZoneCloak did not quit; nothing was removed. Quit it from its menu-bar icon, then run this again"
+      fi
+      incomplete=1
+      warn "ZoneCloak 没有退出；本脚本不会强行结束它，请在「活动监视器」里结束 zonecloak。" \
+           "ZoneCloak did not quit. This script will not kill it; end \"zonecloak\" in Activity Monitor."
+    fi
+
+    # 3. The part that needs an administrator.
+    step "需要管理员权限的部分（sudo 会询问一次你的密码） / The part that needs an administrator: sudo asks for your password once"
+    tell "  系统助手还原它改过的一切（系统时区、各项修正），受保护的 App 冻结着还原，然后解冻" \
+        "  the system helper puts back everything it changed (the system time zone, the fixes) with the protected apps still frozen, then lets them go" \
+        "  然后取下并删除系统助手、它的数据、授权规则 dev.lumen.helper.manage 和 App" \
+        "  then the system helper, its data, the authorization right dev.lumen.helper.manage and the app are removed"
+    "$sudo_tool" "$root_shell" -c "$(declare -f root_part)"'; root_part "$@"' zonecloak-root "$force" "$sysroot" </dev/null
+    root_code=$?
+    case "$root_code" in
+      0) ;;
+      3) incomplete=1 ;;
+      6)
+        restart_agent
+        warn "系统助手没能还原全部改动，所以什么都没有删除。处理完上面各项后重新运行；或加 --force 照样卸载。" \
+             "The system helper could not put everything back, so nothing was removed. Deal with the items above and run this again, or pass --force to uninstall all the same."
+        exit 6
+        ;;
+      *)
+        restart_agent
+        fail "需要管理员权限的部分没有完成（退出码 ${root_code}），系统助手没有删除" \
+             "The part that needs an administrator did not complete (exit status $root_code); the system helper was not removed"
+        ;;
+    esac
+
+    # 4. This person's part.
+    step "删除代理、状态目录和 App 自己的偏好设置 / Removing the agent, the state directory and the app's own preferences"
+    if exists "$agent_plist"; then
+      if rm -f -- "$agent_plist" 2>/dev/null && ! exists "$agent_plist"; then
+        tell "  已删除 / removed: $agent_plist"
+      else
+        incomplete=1
+        tell "  没能删除 / could not remove: $agent_plist"
+      fi
+    fi
+    remove_state_dir || incomplete=1
+    # The copy in /Applications was root's and is gone with the part above; one in the home
+    # folder is this person's.
+    for copy in "$app" "$other_app"; do
+      [ -n "$copy" ] || continue
+      [ "$copy" != "$applications/$app_name" ] || continue
+      remove_app "$copy" || incomplete=1
+    done
+    remove_own_preferences
+    remove_own_folders
+    if [ "$restore_failed" -eq 1 ]; then
+      incomplete=1
+      tell "  ZoneCloak 自己的改动没有全部还原（见上）/ ZoneCloak's own changes were not all undone (see above)."
+    fi
+    if [ "$incomplete" -ne 0 ]; then
+      warn "已卸载，但上面有几项需要你处理 / Uninstalled, except for the items above that need you."
+      exit 3
+    fi
+    tell "ZoneCloak 已卸载 / ZoneCloak has been uninstalled."
+    exit 0
+  }
+
+  # restart_agent  After a stop that removed nothing: the agent this script took out of launchd
+  # runs again. A job that was switched off ("disabled" override: '"<label>" => disabled' on
+  # macOS 15 to 27, '=> true' before) is switched on first, and only then: "launchctl enable"
+  # writes an override of its own that no command takes away again (H1).
+  restart_agent() {
+    [ "${agent_was_loaded:-0}" -eq 1 ] && [ -f "$agent_plist" ] || return 0
+    listing="$(launchctl print-disabled "gui/$user_id" 2>/dev/null </dev/null)" || listing=''
+    case "$listing" in
+      *"\"$agent_label\" => disabled"*|*"\"$agent_label\" => true"*)
+        launchctl enable "gui/$user_id/$agent_label" >/dev/null 2>&1 </dev/null ;;
+    esac
+    if launchctl bootstrap "gui/$user_id" "$agent_plist" >/dev/null 2>&1 </dev/null; then
+      warn "ZoneCloak 又在运行了 / ZoneCloak is running again."
+    else
+      warn "ZoneCloak 没能重新启动；注销再登录一次即可 / ZoneCloak could not be started again; logging out and in again starts it."
+    fi
+  }
+
   # --- options -----------------------------------------------------------------------------------
   dry_run=0
   force=0
@@ -463,7 +809,7 @@ main() {
       fail "设置了 ZC_TEST_ROOT，但 $ZC_TEST_ROOT 不是测试用的根目录" "ZC_TEST_ROOT is set, but $ZC_TEST_ROOT is not a test root"
     fi
     sysroot="${ZC_TEST_ROOT%/}"
-    warn "TEST MODE: /Applications, PlistBuddy and commands are taken from $sysroot"
+    warn "TEST MODE: /Applications, /Library, PlistBuddy, sudo and commands are taken from $sysroot"
   fi
   # Only the system's own tools: a different rm or defaults earlier in the person's PATH must
   # not decide what this script does.
@@ -471,6 +817,18 @@ main() {
   export PATH
   applications="$sysroot/Applications"
   plistbuddy="$sysroot/usr/libexec/PlistBuddy"
+  helper_bin="$sysroot/Library/PrivilegedHelperTools/$helper_label"
+  daemon_plist="$sysroot/Library/LaunchDaemons/$helper_label.plist"
+  helper_data="$sysroot/Library/Application Support/$helper_label"
+  helper_pub="$sysroot/Library/Application Support/$helper_label.pub"
+  # Root's part is run by the system's sudo and the system's bash, never by whatever a PATH finds.
+  # In a test the test directory's sudo stands in, which runs it as the same user.
+  sudo_tool=/usr/bin/sudo
+  root_shell=/bin/bash
+  if [ -n "$sysroot" ]; then
+    sudo_tool="$sysroot/bin/sudo"
+    root_shell="$BASH"
+  fi
 
   command -v uname >/dev/null 2>&1 || fail "缺少命令：uname" "Missing command: uname"
   system="$(uname -s 2>/dev/null)" || system=''
@@ -480,6 +838,7 @@ main() {
     command -v "$tool" >/dev/null 2>&1 || missing="$missing $tool"
   done
   [ -x "$plistbuddy" ] || missing="$missing PlistBuddy"
+  [ -x "$sudo_tool" ] || missing="$missing sudo"
   [ -z "$missing" ] || fail "缺少命令：$missing" "Missing commands:$missing"
 
   # Preferences, session variables and the state directory are those of the person who uses the
@@ -538,6 +897,20 @@ main() {
 
   incomplete=0
   keys_seen=0
+
+  # --- 0.3: the system helper and the agent ------------------------------------------------------
+  # Any of its parts is enough: whatever an interrupted installation or uninstallation left is
+  # taken away the same way.
+  agent_plist=''
+  [ -z "$home_dir" ] || agent_plist="$home_dir/Library/LaunchAgents/$agent_label.plist"
+  current=0
+  for part in "$daemon_plist" "$helper_bin" "$helper_data" "$helper_pub" "$agent_plist"; do
+    [ -n "$part" ] || continue
+    if exists "$part"; then current=1; fi
+  done
+  if [ "$current" -eq 1 ]; then
+    uninstall_current
+  fi
 
   if [ -n "$app" ]; then
     # --- the app is there: it undoes its own changes ------------------------------------------------

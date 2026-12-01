@@ -116,6 +116,11 @@ final class ProtectionTests: XCTestCase {
             ([.clientTunOff], .turnOnTUN),
             ([.noTunnel], .turnOnTUN),
             ([.proxyOnly], .turnOnTUN),
+            ([.automaticProxy], .turnOnTUN),
+            ([.exitDirect], .connectVPN),
+            ([.proxyNotListening], .connectVPN),
+            ([.dnsOutsideTunnel], .routeDNSThroughVPN),
+            ([.ipv6OutsideTunnel], .routeIPv6ThroughVPN),
             ([.dnsUnknown], .enableFakeIP),
             ([.exitUnstable], .pinOneNode),
             ([.exitStoppedFollowing], .followAgain),
@@ -126,10 +131,19 @@ final class ProtectionTests: XCTestCase {
             XCTAssertEqual(snapshot(helper(frozen: true, reasons: reasons), dnsFakeIP: false).whatToDo, [advice], "\(reasons)")
         }
         // Reasons the helper clears itself, or that pass by themselves, have none.
-        for reason in [LockReason.offline, .routeUnknown, .ipv6OutsideTunnel, .zoneMismatch, .zoneChanging, .exitUnconfirmed, .exitDirect,
+        for reason in [LockReason.offline, .routeUnknown, .zoneMismatch, .zoneChanging, .exitUnconfirmed,
                        .sleeping, .wakeUnverified, .locationServicesUnreadable, .automaticZoneUnreadable] {
             XCTAssertEqual(snapshot(helper(frozen: true, reasons: [reason])).whatToDo, [], "\(reason)")
         }
+    }
+
+    func testDNSAndIPv6AdviceWaitsForTheTunnel() {
+        // The VPN dropped: connecting it is the advice, not the DNS that follows from it.
+        XCTAssertEqual(snapshot(helper(frozen: true, reasons: [.noTunnel, .dnsOutsideTunnel, .ipv6OutsideTunnel])).whatToDo, [.turnOnTUN])
+        XCTAssertEqual(snapshot(helper(frozen: true, reasons: [.exitDirect, .dnsOutsideTunnel])).whatToDo, [.connectVPN])
+        // The tunnel carries the traffic but DNS and IPv6 do not go with it.
+        XCTAssertEqual(snapshot(helper(frozen: true, reasons: [.dnsOutsideTunnel, .ipv6OutsideTunnel])).whatToDo,
+                       [.routeDNSThroughVPN, .routeIPv6ThroughVPN])
     }
 
     func testFakeIPIsAdvisedOnlyWhenTheProbeDidNotFindIt() {

@@ -1,21 +1,25 @@
 import Foundation
 
-/// Named states of the window, made up, for the tests and for the pictures the test scripts take:
-/// every page can be looked at in every state without bringing real apps into that state.
+/// Named states of the window and the menu, made up, for the tests and for the pictures the test
+/// scripts take: every page can be looked at in every state without bringing a Mac into that state.
 public enum WindowSamples {
     /// The names `debug window --sample` and `debug dump --sample` take.
     public static let names: [String] = [
-        "fresh", "configured", "needsRestart", "waitingQuit", "paused", "question", "confirm",
-        "zoneSearch", "pickingZone", "checkRunning", "checkPassed", "checkFailed",
-        "environmentRunning", "environmentFound", "environmentClean",
-        "loginNeedsApproval", "off", "notices", "manyApps", "longNames",
+        "configured", "fresh", "frozen", "thawing", "frozenByAgent", "connecting", "off", "needsRestart", "confirm",
+        "unstable", "stoppedFollowing", "manualZone", "direct", "notAccepted", "locationServices", "clientLocked",
+        "loginNeedsApproval", "fixes", "migrated", "waitingForAdmin", "zoneSearch", "checkRunning", "checkPassed",
+        "checkFailed", "environmentRunning", "environmentFound", "environmentClean", "manyApps", "longNames",
     ]
 
-    /// One made-up state: what the tool would report, what the user is doing, the apps on the Mac.
-    public struct Sample: Equatable, Sendable {
-        public var input: WindowInput
+    /// The page each sample is about: where the window opens it.
+    public static func page(_ name: String) -> WindowPage {
+        sample(name)?.ui.page ?? .overview
+    }
+
+    /// One made-up state: what the agent would report, and what the user is doing in the window.
+    public struct Sample: Sendable {
+        public var input: WindowInput03
         public var ui: WindowUIState
-        public var candidates: [AppCandidate]
     }
 
     /// A moment in January, so that no zone used here is on summer time.
@@ -31,6 +35,14 @@ public enum WindowSamples {
     static let safari = "com.apple.Safari"
     static let word = "com.microsoft.Word"
     static let slack = "com.tinyspeck.slackmacgap"
+    static let clashVerge = "io.github.clash-verge-rev.clash-verge-rev"
+    static let home = "/Users/sample"
+    /// The zone this made-up Mac is really in. The agent may have measured it (an exit that turned
+    /// out to be the home network); no page and no menu may ever show it. One that no list in the
+    /// window offers, so that a test can look for it.
+    static let realZone = "Asia/Kathmandu"
+    /// A node named after a place, as users name them. Nothing may ever show it.
+    static let nodeName = "JP Tokyo 01 (home relay)"
 
     static let installed: [AppCandidate] = [
         AppCandidate(bundleID: chrome, name: "Google Chrome", path: "/Applications/Google Chrome.app", isRunning: true),
@@ -45,153 +57,185 @@ public enum WindowSamples {
         AppCandidate(bundleID: "com.openai.chat", name: "ChatGPT", path: "/Applications/ChatGPT.app"),
         AppCandidate(bundleID: "com.apple.Terminal", name: "Terminal", path: "/System/Applications/Utilities/Terminal.app"),
         AppCandidate(bundleID: "com.apple.finder", name: "Finder", path: "/System/Library/CoreServices/Finder.app", isRunning: true),
+        AppCandidate(bundleID: clashVerge, name: "Clash Verge", path: "/Applications/Clash Verge.app", isRunning: true),
         AppCandidate(bundleID: "app.zonecloak.ZoneCloak", name: "ZoneCloak", path: "/Applications/ZoneCloak.app", isAgent: true, isRunning: true),
+        AppCandidate(bundleID: "com.example.portable", name: "Portable Tool", path: "/Users/sample/Downloads/Portable Tool.app"),
     ]
 
-    private static func state(rows: [AppRow] = [], rules: [BundleID: Rule] = [:], enabled: Bool = true, zoneChosen: Bool = true,
-                              login: LoginItemState = .on, names: [BundleID: String] = [:]) -> WindowInput {
-        var appNames = Dictionary(uniqueKeysWithValues: installed.compactMap { app in app.bundleID.map { ($0, app.name) } })
-        appNames.merge(names) { _, new in new }
-        var paths = Dictionary(uniqueKeysWithValues: installed.compactMap { app in app.bundleID.map { ($0, app.path) } })
-        for app in names.keys where paths[app] == nil { paths[app] = "/Applications/\(names[app] ?? app).app" }
-        let zone = zoneChosen ? "Asia/Tokyo" : "Asia/Shanghai"
-        let menu = MenuInput(enabled: enabled, activeZone: zone, utcOffsetSeconds: zoneChosen ? 32400 : 28800, following: false,
-                             attention: login == .on ? [] : [.noLoginProtection], rows: rows, appNames: appNames, features: .standard,
-                             startAtLogin: login != .off, zoneChosen: zoneChosen)
-        return WindowInput(menu: menu, systemZone: "Asia/Shanghai", rules: rules, appPaths: paths, loginItem: login,
-                           version: "0.2.0", installedInApplications: true, releasesURL: "https://example.com/zonecloak/releases", now: now)
+    static func app(_ bundleID: BundleID, _ path: String, children: Bool = false) -> ProtectedApp {
+        // As the helper lists them: with the paths it resolved when they were protected.
+        let resolved = bundleID == safari ? "/System/Volumes/Preboot/Cryptexes/App/System/Applications/Safari.app" : path
+        let executable = resolved + "/Contents/MacOS/" + (path.split(separator: "/").last.map { String($0.dropLast(4)) } ?? "app")
+        return ProtectedApp(bundleID: bundleID, bundlePath: path, includeForeignChildren: children, resolvedBundlePath: resolved,
+                            resolvedExecutable: executable)
     }
 
-    private static let usualRules: [BundleID: Rule] = [
-        chrome: Rule(mode: .follow, enforce: .ask),
-        safari: Rule(mode: .follow, enforce: .auto),
-        firefox: Rule(mode: .fixed("Europe/Berlin"), enforce: .ask),
-        word: Rule(mode: .real, enforce: .ask),
+    static let usualApps: [ProtectedApp] = [
+        app(chrome, "/Applications/Google Chrome.app"),
+        app(safari, "/Applications/Safari.app"),
+        app(firefox, "/Applications/Firefox.app"),
+        app("com.apple.Terminal", "/System/Applications/Utilities/Terminal.app", children: true),
     ]
 
-    private static func usualRows(chrome status: AppStatus = .active(.verified)) -> [AppRow] {
-        [
-            AppRow(bundleID: chrome, status: status, target: "Asia/Tokyo"),
-            AppRow(bundleID: safari, status: .active(.injected), target: "Asia/Tokyo"),
-            AppRow(bundleID: firefox, status: .notRunning, target: "Europe/Berlin"),
-            AppRow(bundleID: word, status: .active(.native), target: "Asia/Shanghai"),
-        ]
+    static let usualFixes: [FixID: FixStatus] = [
+        .locationServicesOff: .applied, .cityKeysRemoved: .applied, .genericComputerName: .applied, .ipv6OffOnPhysical: .pending,
+        .ipconfigVerboseOff: .applied,
+    ]
+
+    static func helper(enabled: Bool = true, following: HelperRecord.Following = .following, accepted: ZoneID? = "Asia/Tokyo",
+                       apps: [ProtectedApp] = usualApps, frozen: Bool = false, reasons: [LockReason] = [],
+                       exit: ExitState = .confirmed("Asia/Tokyo"), fixes: [FixID: FixStatus] = usualFixes,
+                       cannotHide: [CannotHide] = [.helperVisible, .linkChangeTime]) -> HelperStatus {
+        var record = HelperRecord()
+        record.enabled = enabled
+        record.following = following
+        record.acceptedZone = accepted
+        record.protectedApps = apps
+        let lock = LockState(frozen: frozen, reasons: reasons, since: now - 40, clearSince: frozen && reasons.isEmpty ? now - 1 : nil)
+        return HelperStatus(record: record, lock: lock, exit: exit, fixes: fixes, cannotHide: cannotHide)
     }
 
-    private static func report(failing: Bool) -> DoctorReport {
-        var checks = [
-            DoctorCheck(.launchZone, .pass, facts: ["libc=target", "foundation=target"]),
-            DoctorCheck(.launchControl, .pass, facts: ["libc=real"]),
-            DoctorCheck(.webZone, failing ? .fail : .pass, facts: [failing ? "webkit=real" : "webkit=target"]),
-            DoctorCheck(.readBack, failing ? .inconclusive : .pass, facts: failing ? ["environment=unreadable"] : ["tz=target"]),
-            DoctorCheck(.quit, .pass, facts: ["accepted", "gone=0.4s"]),
-            DoctorCheck(.browser, .pass, facts: ["main=target", "workers=target"], subject: "Chrome"),
-            DoctorCheck(.browser, failing ? .skipped : .pass, facts: failing ? ["not-installed"] : ["main=target"], subject: "Firefox"),
-            DoctorCheck(.browser, .pass, facts: ["main=target", "native=target"], subject: "Safari"),
-            DoctorCheck(.loginItem, .info, facts: ["enabled"]),
-        ]
-        if !failing { checks.insert(DoctorCheck(.session, .pass, facts: ["inherited", "revoked"]), at: 5) }
-        return DoctorReport(toolVersion: "0.2.0", osVersion: "27.3", osBuild: "26D5031c", architecture: "arm64", sip: .enabled,
-                            aboveTested: true, checks: checks, owned: ["login item"])
+    static func client(_ mode: ClientMode = .global, tun: Bool? = true) -> ClientObservation {
+        ClientObservation(running: ["clash-verge-rev"],
+                          status: .read(ClientState(mode: mode, tunEnabled: tun, tunDevice: "utun1024", globalNode: nodeName),
+                                        core: .mihomo, clientID: "clash-verge-rev", source: .socket))
     }
+
+    // swiftlint:disable:next function_parameter_count
+    static func input(_ helper: HelperStatus?, client: ClientObservation? = client(), exit: ExitFollowStatus = .confirmed("Asia/Tokyo"),
+                      dnsFakeIP: Bool? = true, silent: Double? = nil, loginItem: Bool? = true, restart: [BundleID] = [],
+                      evidence: ExitProposalSubmission.Evidence? = .throughNode,
+                      agentFixes: [FixID: FixStatus] = [.regionFollowsExit: .applied, .cityKeysRemoved: .applied]) -> WindowInput03 {
+        let protection = ProtectionSnapshot(helper: helper, client: client, exit: exit, dnsFakeIP: dnsFakeIP, helperSilentFor: silent,
+                                            agentIsLoginItem: loginItem, appsToRestart: restart)
+        return WindowInput03(protection: protection, helper: helper, client: client, dnsFakeIP: dnsFakeIP, exitEvidence: evidence,
+                             agentFixes: agentFixes, installed: installed, zones: zones, version: "0.3.0", language: .en,
+                             repository: "example/zonecloak", userHome: home, now: now)
+    }
+
+    static let passedSelfTest = SelfTestReport(results: Dictionary(uniqueKeysWithValues: SelfTestCheck.allCases.map { ($0, .pass) }))
+    static let failedSelfTest = SelfTestReport(results: [
+        .systemIntegrity: .attention, .zoneList: .pass, .resolver: .fail, .preboot: .attention, .locationServices: .unknown,
+        .automaticZone: .pass, .agentSigning: .pass,
+    ])
 
     // swiftlint:disable:next cyclomatic_complexity function_body_length
     public static func sample(_ name: String) -> Sample? {
-        var input = state(rows: usualRows(), rules: usualRules)
+        var made = input(helper())
         var ui = WindowUIState()
         switch name {
-        case "fresh":
-            input = state(zoneChosen: false, login: .off)
         case "configured":
             break
+        case "fresh":
+            // Just installed: nothing on the list yet, no exit accepted, the fixes still to come.
+            made = input(helper(accepted: nil, apps: [], frozen: true, reasons: [.exitUnconfirmed], exit: .unconfirmed,
+                                fixes: [.locationServicesOff: .pending, .cityKeysRemoved: .pending, .genericComputerName: .notWanted,
+                                        .ipconfigVerboseOff: .applied]),
+                         exit: .unconfirmed, evidence: nil, agentFixes: [.regionFollowsExit: .pending])
+        case "frozen":
+            // The VPN dropped: the tunnel is gone and the client says its TUN is off.
+            made = input(helper(frozen: true, reasons: [.noTunnel, .dnsOutsideTunnel, .clientTunOff, .exitUnconfirmed], exit: .unconfirmed),
+                         client: client(tun: false), exit: .unconfirmed, dnsFakeIP: false)
+        case "thawing":
+            made = input(helper(frozen: true))
+        case "frozenByAgent":
+            made = input(helper(frozen: false), silent: 40)
+        case "connecting":
+            made = input(nil, exit: .unconfirmed, silent: 3, evidence: nil)
+        case "off":
+            made = input(helper(enabled: false))
         case "needsRestart":
-            var rules = usualRules
-            rules[slack] = Rule(mode: .follow, enforce: .ask)
-            input = state(rows: usualRows(chrome: .needsRelaunch) + [AppRow(bundleID: slack, status: .needsRelaunch, target: "Asia/Tokyo")],
-                          rules: rules)
-        case "waitingQuit":
-            input = state(rows: usualRows(chrome: .waitingQuit), rules: usualRules)
-        case "paused":
-            var rules = usualRules
-            rules[edge] = Rule(mode: .follow, enforce: .auto)
-            input = state(rows: usualRows(chrome: .paused) + [AppRow(bundleID: edge, status: .active(.injected), pendingInstances: 1,
-                                                                    externalInstances: 1, target: "Asia/Tokyo")], rules: rules)
-            input.autoState = [safari: .needsProof, edge: .demoted]
-            ui.page = .apps
-        case "question":
-            input = state(rows: usualRows(chrome: .needsRelaunch), rules: usualRules)
-            input.awaiting = [chrome]
+            made = input(helper(apps: usualApps + [app(slack, "/Applications/Slack.app")]), restart: [chrome, slack])
         case "confirm":
-            input = state(rows: usualRows(chrome: .needsRelaunch), rules: usualRules)
-            ui.pending = .relaunch(chrome)
+            made = input(helper(apps: usualApps + [app(slack, "/Applications/Slack.app")]), restart: [chrome, slack])
+            ui.pending = .restartApps([chrome])
+        case "unstable":
+            made = input(helper(frozen: true, reasons: [.exitUnstable], exit: .unstable), exit: .unstable)
+        case "stoppedFollowing":
+            made = input(helper(following: .stopped, frozen: true, reasons: [.exitStoppedFollowing], exit: .stoppedFollowing),
+                         exit: .stoppedFollowing)
+        case "manualZone":
+            made = input(helper(following: .manual, accepted: "Europe/Berlin", exit: .confirmed("Europe/Berlin")))
+            ui.page = .zone
+        case "direct":
+            // The exit was this network: the agent located it (the real zone) and the helper refused
+            // it. Nobody can read the client to tell.
+            made = input(helper(frozen: true, reasons: [.exitDirect], exit: .direct),
+                         client: ClientObservation(running: ["clash-verge-rev"], status: .locked), exit: .confirmed(realZone),
+                         dnsFakeIP: nil, evidence: .unverified)
+        case "notAccepted":
+            made = input(helper(frozen: true, reasons: [.exitUnconfirmed], exit: .unconfirmed), exit: .confirmed(realZone),
+                         evidence: .unverified)
+        case "locationServices":
+            var fixes = usualFixes
+            fixes[.locationServicesOff] = .cannotOnThisMac
+            made = input(helper(frozen: true, reasons: [.locationServicesOn], fixes: fixes,
+                                cannotHide: [.helperVisible, .linkChangeTime, .locationServicesStillOn]))
+        case "clientLocked":
+            made = input(helper(frozen: true, reasons: [.dnsUnknown]), client: ClientObservation(running: ["clash-verge-rev"], status: .locked),
+                         dnsFakeIP: nil, evidence: .unverified)
+        case "loginNeedsApproval":
+            // The agent was not started as the login item: the Overview says what to do about it.
+            made = input(helper(), loginItem: false)
+        case "fixes":
+            made = input(helper(fixes: [.locationServicesOff: .applied, .cityKeysRemoved: .applied, .genericComputerName: .notWanted,
+                                        .ipv6OffOnPhysical: .cannotOnThisMac, .ipconfigVerboseOff: .pending, .automaticZoneOff: .applied]),
+                         agentFixes: [.regionFollowsExit: .pending, .cityKeysRemoved: .applied])
+        case "migrated":
+            made = input(helper())
+            made.migrationNotes = [.scopeDropped(.session), .chosenZoneReplaced, .ownZoneDropped(firefox), .realZoneDropped(word),
+                                   .notProtected(clashVerge, .vpnClient), .notProtected("com.example.portable", .outsideApplications)]
+        case "waitingForAdmin":
+            made = input(helper())
+            ui.page = .apps
+            ui.awaitingAdministrator = true
         case "zoneSearch":
             ui.page = .zone
             ui.zoneQuery = "to"
-        case "pickingZone":
-            ui.page = .zone
-            ui.fixedZoneFor = firefox
         case "checkRunning":
-            input.check = .running
+            made.selfTest = .running
             ui.page = .check
-            ui.checkBrowsers = true
         case "checkPassed":
-            input.check = .finished(report(failing: false))
+            made.selfTest = .finished(passedSelfTest)
             ui.page = .check
-            ui.checkBrowsers = true
-            ui.checkSession = true
         case "checkFailed":
-            input.check = .finished(report(failing: true))
+            made = input(helper(cannotHide: [.helperVisible, .linkChangeTime, .prebootStale, .cityKeysReturned, .webContentNotFrozen]))
+            made.selfTest = .finished(failedSelfTest)
             ui.page = .check
         case "environmentRunning":
-            input.environment = .running
+            made.environment = .running
             ui.page = .check
         case "environmentFound":
-            input.environment = .finished(environmentFound)
+            made.environment = .finished(environmentFound)
             ui.page = .check
         case "environmentClean":
-            input.environment = .finished(environmentClean)
+            made.environment = .finished(environmentClean)
             ui.page = .check
-        case "loginNeedsApproval":
-            input = state(rows: usualRows(), rules: usualRules, login: .needsApproval)
-            ui.page = .settings
-        case "off":
-            // As the engine reports it while the switch is off: no rule has a zone to give, so
-            // what still runs with one is stale and the rest is not managed.
-            input = state(rows: [
-                AppRow(bundleID: chrome, status: .stale),
-                AppRow(bundleID: safari, status: .stale),
-                AppRow(bundleID: firefox, status: .notRunning),
-                AppRow(bundleID: word, status: .unmanaged),
-            ], rules: usualRules, enabled: false)
-        case "notices":
-            input.notices = [Strings.text(.noticeFileReset, .en, ["file": "state.json"])]
-            input.installedInApplications = false
         case "manyApps":
-            var rules: [BundleID: Rule] = [:]
-            var rows: [AppRow] = []
-            var names: [BundleID: String] = [:]
-            let states: [AppStatus] = [.active(.verified), .needsRelaunch, .notRunning, .active(.presumed), .ineffective, .relaunching]
-            for index in 0..<12 {
-                let app = "com.example.app\(index)"
-                names[app] = "Example App \(index + 1)"
-                rules[app] = Rule(mode: index % 3 == 0 ? .fixed("Europe/London") : .follow, enforce: index % 2 == 0 ? .auto : .ask)
-                rows.append(AppRow(bundleID: app, status: states[index % states.count], target: "Asia/Tokyo"))
+            // A full list: as many apps as the helper takes.
+            var apps: [ProtectedApp] = []
+            var found = installed
+            for index in 0..<HelperChannel.maxProtectedApps {
+                let bundleID = "com.example.app\(index)"
+                let path = "/Applications/Example App \(index + 1).app"
+                apps.append(app(bundleID, path, children: index % 5 == 0))
+                found.append(AppCandidate(bundleID: bundleID, name: "Example App \(index + 1)", path: path))
             }
-            input = state(rows: rows, rules: rules, names: names)
+            made = input(helper(apps: apps), restart: ["com.example.app3"])
+            made.installed = found
             ui.page = .apps
         case "longNames":
-            let app = "com.example.remote-desktop.internal-preview"
-            let names = [app: "Example Remote Desktop Connection Manager (Internal Preview Build)"]
-            input = state(rows: [AppRow(bundleID: app, status: .needsRelaunch, pendingInstances: 2, externalInstances: 3,
-                                        target: "America/Argentina/Buenos_Aires")],
-                          rules: [app: Rule(mode: .fixed("America/Argentina/Buenos_Aires"), enforce: .auto)], names: names)
-            input.autoState = [app: .needsProof]
+            let bundleID = "com.example.remote-desktop.internal-preview"
+            let path = "/Applications/Example Remote Desktop Connection Manager (Internal Preview Build).app"
+            made = input(helper(apps: usualApps + [app(bundleID, path, children: true)]), restart: [bundleID])
+            made.installed.append(AppCandidate(bundleID: bundleID, name: "Example Remote Desktop Connection Manager (Internal Preview Build)",
+                                               path: path))
             ui.page = .apps
-            ui.message = WindowUIState.Message(text: Strings.text(.cliStartStalled, .en, ["app": names[app] ?? app, "seconds": "20"]), tone: .problem)
+            ui.message = WindowUIState.Message(text: Strings.text(.msgRefused, .en), tone: .problem)
         default:
             return nil
         }
-        return Sample(input: input, ui: ui, candidates: installed)
+        return Sample(input: made, ui: ui)
     }
 
     /// What the environment check finds on a Mac in the state 0.2 leaves it: the VPN carries
@@ -211,9 +255,17 @@ public enum WindowSamples {
     public static func content(_ name: String, page: WindowPage? = nil, language: Language) -> WindowContent? {
         guard var made = sample(name) else { return nil }
         if let page = page { made.ui.page = page }
-        var content = WindowModel.build(made.input, candidates: made.candidates, zones: zones, ui: made.ui, language: language)
+        made.input.language = language
+        var content = WindowModel.build(made.input, ui: made.ui)
         content.windowTitle = title(name)
         return content
+    }
+
+    /// The status menu in that state.
+    public static func menu(_ name: String, language: Language) -> [MenuItem]? {
+        guard var made = sample(name) else { return nil }
+        made.input.language = language
+        return MenuModel.build(made.input)
     }
 
     /// What a window that shows a made-up state is called: nobody who sees it takes it for the

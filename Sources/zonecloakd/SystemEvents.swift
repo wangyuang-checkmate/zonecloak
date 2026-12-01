@@ -1,0 +1,178 @@
+import Darwin
+import Foundation
+import IOKit
+import IOKit.pwr_mgt
+import SystemConfiguration
+import ZCCore
+
+/// The events the helper decides on, each handed to the core queue (spec v2 §3):
+/// - power (IORegisterForSystemPower): the apps are frozen before the Mac sleeps, and the sleep is
+///   allowed only after the freeze; a wake makes the exit unconfirmed until the agent confirms it
+///   after the wake (`HelperPower.woke`) and is a change for the fast thaw (`lastChange`). It gives
+///   no notice of a shutdown or a restart: those come from the agent (`sessionEnding`) and SIGTERM.
+/// - the network (SCDynamicStore State:/Network/Global/IPv4, /IPv6, /DNS, /Proxies): a change of
+///   what can move the exit (`NetworkSignature`) reads the facts again and counts for the fast thaw.
+/// - the console user (State:/Users/ConsoleUser): ends a session's "ending" (spec v2 §3).
+/// - the zone link (Darwin notification com.apple.system.timezone, which notifyd posts at every
+///   change of the link): the zone guard looks at once instead of at the next second.
+/// - SIGTERM: thaw everything and end (`Helper.stop`).
+final class SystemEvents {
+    /// IOMessage.h values (xnu iokit/IOKit/IOMessage.h); Swift does not import these macros.
+    static let canSystemSleep: UInt32 = 0xE000_0270
+    static let systemWillSleep: UInt32 = 0xE000_0280
+    static let systemHasPoweredOn: UInt32 = 0xE000_0300
+
+    static let networkKeys = ["State:/Network/Global/IPv4", "State:/Network/Global/IPv6", "State:/Network/Global/DNS",
+                              "State:/Network/Global/Proxies"]
+    static let consoleKey = "State:/Users/ConsoleUser"
+
+    private unowned let helper: Helper
+    private var store: SCDynamicStore?
+    private var rootPort: io_connect_t = 0
+    private var notifier: io_object_t = 0
+    private var powerPort: IONotificationPortRef?
+    private var signals: [DispatchSourceSignal] = []
+    private var signature: NetworkSignature?
+    private var consoleUID: uid_t?
+
+    init(helper: Helper) {
+        self.helper = helper
+    }
+
+    func start() {
+        startSignals()
+        startPower()
+        startStore()
+        startZoneNotification()
+    }
+
+    // MARK: Signals
+
+    private func startSignals() {
+        for (number, action) in [(SIGTERM, { [weak self] in self?.helper.stop() }), (SIGHUP, {}), (SIGPIPE, {})] as [(Int32, () -> Void)] {
+            signal(number, SIG_IGN)
+            let source = DispatchSource.makeSignalSource(signal: number, queue: helper.core)
+            source.setEventHandler(handler: action)
+            source.resume()
+            signals.append(source)
+        }
+    }
+
+    // MARK: Power
+
+    private func startPower() {
+        let refcon = Unmanaged.passUnretained(self).toOpaque()
+        rootPort = IORegisterForSystemPower(refcon, &powerPort, { refcon, _, messageType, messageArgument in
+            guard let refcon = refcon else { return }
+            Unmanaged<SystemEvents>.fromOpaque(refcon).takeUnretainedValue().power(messageType, messageArgument)
+        }, &notifier)
+        guard rootPort != 0, let port = powerPort else {
+            helper.log.write("power notices are not available")
+            return
+        }
+        IONotificationPortSetDispatchQueue(port, helper.core)
+    }
+
+    /// Called on the core queue (the notification port's queue).
+    private func power(_ message: UInt32, _ argument: UnsafeMutableRawPointer?) {
+        switch message {
+        case SystemEvents.canSystemSleep:
+            IOAllowPowerChange(rootPort, Int(bitPattern: argument))
+        case SystemEvents.systemWillSleep:
+            helper.power = .goingToSleep
+            helper.reconcile("the Mac goes to sleep")
+            // Frozen first, then the sleep is allowed.
+            IOAllowPowerChange(rootPort, Int(bitPattern: argument))
+        case SystemEvents.systemHasPoweredOn:
+            helper.power = .woke(at: helper.clock.now())
+            helper.lastChange = helper.now
+            helper.reconcile("the Mac woke")
+            helper.refreshFacts("wake")
+        default:
+            break
+        }
+    }
+
+    // MARK: The network and the console user
+
+    private func startStore() {
+        var context = SCDynamicStoreContext(version: 0, info: Unmanaged.passUnretained(self).toOpaque(), retain: nil, release: nil,
+                                            copyDescription: nil)
+        guard let store = SCDynamicStoreCreate(nil, HelperNames.label as CFString, { _, keys, info in
+            guard let info = info else { return }
+            let changed = (keys as NSArray as? [String]) ?? []
+            Unmanaged<SystemEvents>.fromOpaque(info).takeUnretainedValue().storeChanged(changed)
+        }, &context) else {
+            helper.log.write("network notices are not available")
+            return
+        }
+        self.store = store
+        signature = currentSignature()
+        consoleUID = currentConsoleUID()
+        guard SCDynamicStoreSetNotificationKeys(store, (SystemEvents.networkKeys + [SystemEvents.consoleKey]) as CFArray, nil),
+              SCDynamicStoreSetDispatchQueue(store, helper.core) else {
+            helper.log.write("network notices could not be set up")
+            return
+        }
+    }
+
+    /// Called on the core queue.
+    private func storeChanged(_ keys: [String]) {
+        if keys.contains(SystemEvents.consoleKey) {
+            let uid = currentConsoleUID()
+            if uid != consoleUID {
+                consoleUID = uid
+                helper.session.resumed()
+                helper.reconcile("the console user changed")
+            }
+        }
+        guard keys.contains(where: SystemEvents.networkKeys.contains) else { return }
+        let now = currentSignature()
+        guard now != signature else { return }
+        signature = now
+        helper.lastChange = helper.now
+        helper.reconcile("the network changed")
+        helper.refreshFacts("network")
+    }
+
+    private func value(_ key: String) -> [String: Any]? {
+        guard let store = store else { return nil }
+        return SCDynamicStoreCopyValue(store, key as CFString) as? [String: Any]
+    }
+
+    private func currentSignature() -> NetworkSignature {
+        NetworkSignature(ipv4: value(SystemEvents.networkKeys[0]), ipv6: value(SystemEvents.networkKeys[1]),
+                         dns: value(SystemEvents.networkKeys[2]), proxies: value(SystemEvents.networkKeys[3]))
+    }
+
+    private func currentConsoleUID() -> uid_t? {
+        var uid: uid_t = 0
+        guard SCDynamicStoreCopyConsoleUser(store, &uid, nil) != nil else { return nil }
+        return uid
+    }
+
+    // MARK: The zone link
+
+    /// Through the Darwin notify center (as experiment E2/E3's watcher received it), registered
+    /// from the main thread, whose run loop the daemon runs. The one second timer reads the link
+    /// too, so a notice that does not come only makes the guard a second slower.
+    private func startZoneNotification() {
+        let observer = Unmanaged.passUnretained(self).toOpaque()
+        DispatchQueue.main.async {
+            let callback: CFNotificationCallback = { _, observer, _, _, _ in
+                guard let observer = observer else { return }
+                Unmanaged<SystemEvents>.fromOpaque(observer).takeUnretainedValue().zoneLinkChanged()
+            }
+            CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), observer, callback,
+                                            "com.apple.system.timezone" as CFString, nil, .deliverImmediately)
+        }
+    }
+
+    private func zoneLinkChanged() {
+        helper.core.async { [weak self] in
+            guard let helper = self?.helper else { return }
+            helper.linkText = RootFiles.linkText(ZoneWriting.localtime)
+            helper.reconcile(helper.transition ? nil : "the zone link changed")
+        }
+    }
+}

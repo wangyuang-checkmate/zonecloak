@@ -1,0 +1,171 @@
+import XCTest
+@testable import ZCCore
+
+/// The helper's maintenance commands, the root-only channel to a running helper, the resolution of
+/// a protected app, the self-test's result and the log's text (WP2).
+final class HelperAdminTests: XCTestCase {
+    // MARK: Commands
+
+    func testTheCommandsTheInstallerAndCIUseAreUnderstood() {
+        XCTAssertEqual(HelperAdminCommand.parse(["status"]), .status(json: false))
+        XCTAssertEqual(HelperAdminCommand.parse(["status", "--json"]), .status(json: true))
+        XCTAssertEqual(HelperAdminCommand.parse(["self-test", "--json"]), .selfTest(json: true))
+        XCTAssertEqual(HelperAdminCommand.parse(["set-protected", "/Applications/Safari.app/", "/Applications/Firefox.app"]),
+                       .setProtected(["/Applications/Safari.app", "/Applications/Firefox.app"]))
+        XCTAssertEqual(HelperAdminCommand.parse(["set-protected"]), .setProtected([]))
+        XCTAssertEqual(HelperAdminCommand.parse(["set-enabled", "on"]), .setEnabled(true))
+        XCTAssertEqual(HelperAdminCommand.parse(["set-enabled", "off"]), .setEnabled(false))
+        XCTAssertEqual(HelperAdminCommand.parse(["restore-all"]), .restoreAll)
+    }
+
+    func testAnythingElseIsRefused() {
+        for arguments in [[], ["status", "--yaml"], ["set-enabled"], ["set-enabled", "yes"], ["restore-all", "now"],
+                          ["set-protected", "Safari.app"], ["set-protected", "--json"], ["rm", "-rf"], ["self-test", "--json", "x"]] {
+            XCTAssertNil(HelperAdminCommand.parse(arguments), "\(arguments)")
+        }
+        let many = ["set-protected"] + (0...HelperChannel.maxProtectedApps).map { "/Applications/A\($0).app" }
+        XCTAssertNil(HelperAdminCommand.parse(many))
+        XCTAssertTrue(HelperAdminCommand.parse(["set-enabled", "on"])!.changes)
+        XCTAssertFalse(HelperAdminCommand.parse(["status"])!.changes)
+    }
+
+    func testARequestTravelsAsAFileAndComesBackTheSame() throws {
+        for command in [HelperAdminCommand.status(json: true), .selfTest(json: false), .setProtected(["/Applications/Safari.app"]),
+                        .setEnabled(false), .restoreAll] {
+            let message = HelperAdminMessage(id: "4F1A-22", command: command)
+            XCTAssertEqual(try JSONDecoder().decode(HelperAdminMessage.self, from: JSONEncoder().encode(message)), message)
+        }
+        XCTAssertThrowsError(try JSONDecoder().decode(HelperAdminMessage.self,
+                                                      from: Data(#"{"id":"a","command":{"command":"setProtected","paths":["Safari.app"]}}"#.utf8)))
+        XCTAssertThrowsError(try JSONDecoder().decode(HelperAdminMessage.self, from: Data(#"{"id":"a","command":{"command":"format"}}"#.utf8)))
+    }
+
+    func testOnlyPlainIDsNameFiles() {
+        XCTAssertEqual(HelperAdminMessage.requestID(fileName: "request-4F1A-22.json"), "4F1A-22")
+        XCTAssertNil(HelperAdminMessage.requestID(fileName: "request-../../x.json"))
+        XCTAssertNil(HelperAdminMessage.requestID(fileName: "request-.json"))
+        XCTAssertNil(HelperAdminMessage.requestID(fileName: "reply-4F1A.json"))
+        XCTAssertNil(HelperAdminMessage.requestID(fileName: "request-a b.json"))
+        XCTAssertNil(HelperAdminMessage.requestID(fileName: "request-é.json"))
+        XCTAssertEqual(HelperAdminMessage.replyFile("x1"), "reply-x1.json")
+    }
+
+    // MARK: Bundles
+
+    private func plist(_ entries: [String: Any]) -> Data {
+        // swiftlint:disable:next force_try
+        try! PropertyListSerialization.data(fromPropertyList: entries, format: .xml, options: 0)
+    }
+
+    func testTheIdentifierAndTheExecutableAreReadAndChecked() {
+        let info = BundleInfo.parse(plist(["CFBundleIdentifier": "com.apple.Safari", "CFBundleExecutable": "Safari"]))
+        XCTAssertEqual(info.identifier, "com.apple.Safari")
+        XCTAssertEqual(info.executable, "Safari")
+        let bad = BundleInfo.parse(plist(["CFBundleIdentifier": "not an id", "CFBundleExecutable": "../../bin/sh"]))
+        XCTAssertNil(bad.identifier)
+        XCTAssertNil(bad.executable)
+        XCTAssertNil(BundleInfo.parse(Data("garbage".utf8)).identifier)
+        XCTAssertNil(BundleInfo.parse(Data(count: BundleInfo.maxInfoBytes + 1)).identifier)
+        XCTAssertEqual(BundleInfo.executablePath(bundle: "/Applications/X.app", name: "X"), "/Applications/X.app/Contents/MacOS/X")
+        XCTAssertFalse(BundleInfo.isFileName("."))
+        XCTAssertFalse(BundleInfo.isFileName("a\nb"))
+    }
+
+    // MARK: Resolving a protected app
+
+    private let safari = ProtectedApp(bundleID: "com.apple.Safari", bundlePath: "/Applications/Safari.app")
+    private let cryptex = "/System/Volumes/Preboot/Cryptexes/App/System/Applications/Safari.app"
+    private let home = "/Users/anna"
+
+    func testSafariResolvesIntoTheCryptexWhenItIsRoots() {
+        let result = ProtectedAppResolution.resolve(safari, realBundle: cryptex, realExecutable: cryptex + "/Contents/MacOS/Safari",
+                                                    resolvedIdentifier: "com.apple.Safari", rootOwned: true, userHome: home)
+        XCTAssertEqual(try result.get().resolvedBundlePath, cryptex)
+        XCTAssertEqual(try result.get().resolvedExecutable, cryptex + "/Contents/MacOS/Safari")
+        XCTAssertEqual(try result.get().bundlePath, "/Applications/Safari.app", "the chosen path is kept")
+        // A copy in Apple's folders that is not root's is refused.
+        let planted = ProtectedAppResolution.resolve(safari, realBundle: cryptex, realExecutable: cryptex + "/Contents/MacOS/Safari",
+                                                     resolvedIdentifier: "com.apple.Safari", rootOwned: false, userHome: home)
+        XCTAssertEqual(planted, .failure(.notRootOwned))
+    }
+
+    func testABundleThatSaysAnotherIdentifierOrLiesElsewhereIsRefused() {
+        let app = ProtectedApp(bundleID: "org.mozilla.firefox", bundlePath: "/Applications/Firefox.app")
+        let real = "/Applications/Firefox.app"
+        XCTAssertEqual(ProtectedAppResolution.resolve(app, realBundle: real, realExecutable: real + "/Contents/MacOS/firefox",
+                                                      resolvedIdentifier: "com.example.evil", rootOwned: false, userHome: home),
+                       .failure(.identifier))
+        // A link in /Applications to a bundle somewhere else.
+        XCTAssertEqual(ProtectedAppResolution.resolve(app, realBundle: "/tmp/Firefox.app", realExecutable: "/tmp/Firefox.app/Contents/MacOS/firefox",
+                                                      resolvedIdentifier: "org.mozilla.firefox", rootOwned: false, userHome: home),
+                       .failure(.path))
+        // An executable that resolves outside the bundle.
+        XCTAssertEqual(ProtectedAppResolution.resolve(app, realBundle: real, realExecutable: "/usr/local/bin/firefox",
+                                                      resolvedIdentifier: "org.mozilla.firefox", rootOwned: false, userHome: home),
+                       .failure(.path))
+        XCTAssertEqual(ProtectedAppResolution.resolve(app, realBundle: nil, realExecutable: nil, resolvedIdentifier: nil, rootOwned: false,
+                                                      userHome: home), .failure(.unreadable))
+        // The user's own ~/Applications is a place an app may lie; another user's is not.
+        let mine = ProtectedApp(bundleID: "org.mozilla.firefox", bundlePath: home + "/Applications/Firefox.app")
+        XCTAssertNoThrow(try ProtectedAppResolution.resolve(mine, realBundle: mine.bundlePath, realExecutable: mine.bundlePath + "/Contents/MacOS/firefox",
+                                                            resolvedIdentifier: "org.mozilla.firefox", rootOwned: false, userHome: home).get())
+        let theirs = ProtectedApp(bundleID: "org.mozilla.firefox", bundlePath: "/Users/bob/Applications/Firefox.app")
+        XCTAssertEqual(ProtectedAppResolution.resolve(theirs, realBundle: theirs.bundlePath, realExecutable: theirs.bundlePath + "/Contents/MacOS/firefox",
+                                                      resolvedIdentifier: "org.mozilla.firefox", rootOwned: false, userHome: home), .failure(.path))
+    }
+
+    func testClientsZoneCloakAndTheSessionsAppsAreNeverProtected() {
+        for id in ["io.github.clash-verge-rev.clash-verge-rev", "app.zonecloak.ZoneCloak", "com.apple.finder", "com.apple.systempreferences"] {
+            let app = ProtectedApp(bundleID: id, bundlePath: "/Applications/X.app")
+            XCTAssertEqual(ProtectedAppResolution.resolve(app, realBundle: "/Applications/X.app", realExecutable: "/Applications/X.app/Contents/MacOS/X",
+                                                          resolvedIdentifier: id, rootOwned: true, userHome: home), .failure(.notProtectable), id)
+        }
+    }
+
+    func testAListIsResolvedWholeOrNotAtAll() {
+        let firefox = ProtectedApp(bundleID: "org.mozilla.firefox", bundlePath: "/Applications/Firefox.app")
+        var asked: [String] = []
+        let ok = ProtectedAppResolution.resolveAll([safari, firefox]) { app in
+            asked.append(app.bundleID)
+            var resolved = app
+            resolved.resolvedBundlePath = app.bundlePath
+            return .success(resolved)
+        }
+        XCTAssertEqual(try ok.get().count, 2)
+        let one = ProtectedAppResolution.resolveAll([safari, firefox]) { app in
+            app.bundleID == "org.mozilla.firefox" ? .failure(.identifier) : .success(app)
+        }
+        XCTAssertEqual(one.map(\.count), .failure(.identifier))
+        let twice = ProtectedAppResolution.resolveAll([safari, ProtectedApp(bundleID: "COM.APPLE.SAFARI", bundlePath: "/Applications/S2.app")]) { .success($0) }
+        XCTAssertEqual(twice.map(\.count), .failure(.notProtectable))
+        XCTAssertEqual(asked, ["com.apple.Safari", "org.mozilla.firefox"])
+    }
+
+    // MARK: The self-test and the log
+
+    func testTheSelfTestSaysWhatCannotBeHiddenAndNamesNothing() throws {
+        let test = HelperSelfTest(sip: .enabled, listedZones: 443, resolverIsClient: true, preboot: .stale, locationServices: true,
+                                  automaticZone: nil, agentRuntime: true, agentForbiddenEntitlements: [], agentMatchesPin: true, at: 1)
+        XCTAssertEqual(test.cannotHide, [.prebootStale, .locationServicesStillOn])
+        XCTAssertEqual(test.agentSound, true)
+        var unsound = test
+        unsound.agentForbiddenEntitlements = ["com.apple.security.get-task-allow"]
+        XCTAssertEqual(unsound.agentSound, false)
+        unsound.agentRuntime = nil
+        XCTAssertNil(unsound.agentSound)
+        XCTAssertEqual(try JSONDecoder().decode(HelperSelfTest.self, from: Data(test.json().utf8)), test)
+        XCTAssertTrue(test.json().contains("\"preboot\":\"stale\""))
+    }
+
+    func testTheLogDropsZonesAndAddresses() {
+        XCTAssertEqual(HelperLogText.line("zone is Asia/Tokyo now"), "zone is <redacted> now")
+        XCTAssertEqual(HelperLogText.line("link=/var/db/timezone/zoneinfo/America/Los_Angeles."), "<redacted>")
+        XCTAssertEqual(HelperLogText.line("exit 203.0.113.5 accepted"), "exit <redacted> accepted")
+        XCTAssertEqual(HelperLogText.line("peer [2001:db8::1]:443 and fe80::1%en0"), "peer <redacted> and <redacted>")
+        XCTAssertEqual(HelperLogText.line("(Etc/GMT+8)"), "<redacted>")
+        // Counts, times and plain words stay.
+        XCTAssertEqual(HelperLogText.line("froze 3 processes of 2 apps in 0.12 s at 12:30:45"), "froze 3 processes of 2 apps in 0.12 s at 12:30:45")
+        XCTAssertEqual(HelperLogText.line("one\ntwo"), "one two")
+        XCTAssertEqual(HelperLogText.line(String(repeating: "x", count: 600)).utf8.count, 512)
+    }
+}

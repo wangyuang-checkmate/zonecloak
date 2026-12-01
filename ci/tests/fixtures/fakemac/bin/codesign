@@ -1,22 +1,63 @@
 #!/bin/bash
-# codesign --verify --deep --strict BUNDLE
-#   FAKE_CODESIGN_EXIT         every check fails with this status
-#   FAKE_CODESIGN_FAIL_MATCH   a check fails when the bundle's path contains this text
+# codesign --verify [--deep] [--strict] PATH, codesign -dvvv PATH, codesign -d --entitlements - PATH.
+# The code hash of a bundle is that of its Contents/MacOS/zonecloak, of a file that of the file:
+# the SHA-1 of its content, as 40 hexadecimal digits, so that a copy keeps it and a change does not.
+#   FAKE_CODESIGN_EXIT           every check fails with this status
+#   FAKE_CODESIGN_FAIL_MATCH     a check fails when the path contains this text
+#   FAKE_CODESIGN_PLAIN_MATCH    a path containing this text was signed without the hardened runtime
+#   FAKE_ENTITLEMENT             an entitlement every signature of a path that contains
+#   FAKE_ENTITLEMENT_MATCH       this text (default: every path) carries
+#   FAKE_CDHASH_OTHER_MATCH      a path containing this text reports another code hash
+#   FAKE_CODESIGN_UNREADABLE     -dvvv fails
 printf 'codesign %s\n' "$*" >>"$ZC_FAKE/calls.log"
-if [ "$#" -ne 4 ] || [ "$1 $2 $3" != "--verify --deep --strict" ]; then
-  echo "codesign stub: unexpected arguments: $*" >&2
-  exit 64
-fi
-if [ -n "${FAKE_CODESIGN_EXIT:-}" ]; then
-  echo "$4: invalid signature (code or signature have been modified)" >&2
-  exit "$FAKE_CODESIGN_EXIT"
-fi
-if [ -n "${FAKE_CODESIGN_FAIL_MATCH:-}" ]; then
-  case "$4" in
-    *"$FAKE_CODESIGN_FAIL_MATCH"*)
-      echo "$4: a sealed resource is missing or invalid" >&2
+path="${!#}"
+matches() { [ -n "${1:-}" ] && case "$path" in *"$1"*) true ;; *) false ;; esac; }
+executable="$path"
+[ -d "$path" ] && executable="$path/Contents/MacOS/zonecloak"
+case "$1" in
+  --verify)
+    for option in "${@:2:$#-2}"; do
+      case "$option" in --deep|--strict) ;; *) echo "codesign stub: unexpected arguments: $*" >&2; exit 64 ;; esac
+    done
+    if [ -n "${FAKE_CODESIGN_EXIT:-}" ]; then
+      echo "$path: invalid signature (code or signature have been modified)" >&2
+      exit "$FAKE_CODESIGN_EXIT"
+    fi
+    if matches "${FAKE_CODESIGN_FAIL_MATCH:-}"; then
+      echo "$path: a sealed resource is missing or invalid" >&2
       exit 1
-      ;;
-  esac
-fi
-exit 0
+    fi
+    exit 0
+    ;;
+  -dvvv)
+    [ "$#" -eq 2 ] || { echo "codesign stub: unexpected arguments: $*" >&2; exit 64; }
+    [ -z "${FAKE_CODESIGN_UNREADABLE:-}" ] || { echo "$path: code object is not signed at all" >&2; exit 1; }
+    [ -f "$executable" ] || { echo "$path: No such file or directory" >&2; exit 1; }
+    if command -v sha1sum >/dev/null 2>&1; then hash="$(sha1sum "$executable")"; else hash="$(/usr/bin/shasum -a 1 "$executable")"; fi
+    hash="${hash%% *}"
+    if matches "${FAKE_CDHASH_OTHER_MATCH:-}"; then hash="0000000000000000000000000000000000000001"; fi
+    flags='0x10002(adhoc,runtime)'
+    if matches "${FAKE_CODESIGN_PLAIN_MATCH:-}"; then flags='0x2(adhoc)'; fi
+    {
+      echo "Executable=$executable"
+      echo "Identifier=stub"
+      echo "Format=app bundle with Mach-O thin (arm64)"
+      echo "CodeDirectory v=20500 size=1234 flags=$flags hashes=27+7 location=embedded"
+      echo "Hash type=sha256 size=32"
+      echo "CandidateCDHash sha256=${hash}0123456789abcdef01234567"
+      echo "CDHash=$hash"
+      echo "Signature=adhoc"
+    } >&2
+    ;;
+  -d)
+    [ "$#" -eq 4 ] && [ "$2" = --entitlements ] && [ "$3" = - ] || { echo "codesign stub: unexpected arguments: $*" >&2; exit 64; }
+    echo "Executable=$executable" >&2
+    if [ -n "${FAKE_ENTITLEMENT:-}" ] && { [ -z "${FAKE_ENTITLEMENT_MATCH:-}" ] || matches "$FAKE_ENTITLEMENT_MATCH"; }; then
+      printf '[Dict]\n\t[Key] %s\n\t[Value]\n\t\t[Bool] true\n' "$FAKE_ENTITLEMENT"
+    fi
+    ;;
+  *)
+    echo "codesign stub: unexpected arguments: $*" >&2
+    exit 64
+    ;;
+esac

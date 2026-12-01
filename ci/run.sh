@@ -81,7 +81,7 @@ cmd_linux() {
   record_host
   step "swift build" swift build
   step "swift test" swift test
-  step "python syntax" python3 -m py_compile ci/beacon.py
+  step "python syntax" python3 -m py_compile ci/beacon.py ci/z3lib.py
   step "beacon tests" python3 ci/tests/test_beacon.py
   step "installer tests" python3 ci/tests/test_scripts.py
   step "release path tests" python3 ci/tests/test_ci.py
@@ -186,6 +186,8 @@ cmd_test() {
       spike) ZC_APP="$app" ZC_BUILD_ID="$id" step "spike $id" ci/spike.sh ;;
       # The window only: what a change to the window needs, in a few minutes.
       ui)    ZC_APP="$app" ZC_BUILD_ID="$id" step "ui $id" ci/ui.sh ;;
+      # 0.3 end to end only: the installer, the helper, a VPN, the lock, the uninstaller.
+      z3)    ZC_APP="$app" ZC_DIST="$(cd "$(dirname "$zip")" && pwd)" ZC_BUILD_ID="$id" step "z3 $id" ci/z3.sh ;;
       full)  ZC_APP="$app" ZC_BUILD_ID="$id" step "smoke $id" ci/smoke.sh
              # Measured: 133-145 s on the three systems. Here it is one part of a job that has
              # half an hour for everything and publishes nothing when it runs out of it.
@@ -194,9 +196,10 @@ cmd_test() {
              # locale of its terminal and in the plain one: bash 3.2 reads scripts differently in the two.
              ZC_TEST_BASH=/bin/bash ZC_TEST_LOCALE=en_US.UTF-8 step "installer tests, system bash, UTF-8 ($id)" python3 ci/tests/test_scripts.py
              ZC_TEST_BASH=/bin/bash ZC_TEST_LOCALE=C step "installer tests, system bash, C locale ($id)" python3 ci/tests/test_scripts.py
-             ZC_APP="$app" ZC_BUILD_ID="$id" step "e2e $id" ci/e2e.sh
-             # Last: it installs into /Applications and scrubs the account around it.
-             ZC_DIST="$(cd "$(dirname "$zip")" && pwd)" ZC_BUILD_ID="$id" step "s11 $id" ci/s11.sh ;;
+             # Last: it installs into /Applications, with the system helper, and takes it all away
+             # again. It replaces 0.2's e2e.sh (the engine that gave apps a TZ is gone in 0.3) and
+             # s11.sh (the installer of the app alone, which 0.3's installer replaced).
+             ZC_APP="$app" ZC_DIST="$(cd "$(dirname "$zip")" && pwd)" ZC_BUILD_ID="$id" step "z3 $id" ci/z3.sh ;;
       *)     ZC_APP="$app" ZC_BUILD_ID="$id" step "smoke $id" ci/smoke.sh ;;
     esac
   done
@@ -336,9 +339,10 @@ cmd_release() {
 
 # --- published --------------------------------------------------------------------------------
 # After a release exists: install it the way the README says (the installer piped in from the
-# public address, without credentials), ask the app a question, and take it away again with the
-# uninstaller of the same release. If the download fails the shell gets nothing to run and says
-# nothing, which is why the steps after the first check what is really there.
+# public address, without credentials; sudo needs no password on a runner), ask the app and the
+# system helper a question, and take it all away again with the uninstaller of the same release.
+# If the download fails the shell gets nothing to run and says nothing, which is why the steps
+# after the first check what is really there.
 # shellcheck disable=SC2329  # these four are run by name, through step
 published_install() {
   # No --retry here: a retried download writes into the pipe again after what its first attempt
@@ -369,19 +373,27 @@ published_uninstall() {
   env -u GH_TOKEN -u GITHUB_TOKEN curl -fsSL "$1/uninstall.sh" | /bin/bash
 }
 
+# The system helper answers: launchd runs it and it says how it stands (as root).
 # shellcheck disable=SC2329
-published_doctor() {
-  ZC_LANG=en "$1" doctor >"$ZC_RESULTS/data/doctor-published.txt" 2>&1
-  local code=$?
-  cat "$ZC_RESULTS/data/doctor-published.txt"
-  [ "$code" -eq 0 ] && doctor_verified "$ZC_RESULTS/data/doctor-published.txt"
+published_helper() {
+  sudo -n /Library/PrivilegedHelperTools/dev.lumen.helper admin status --json
 }
 
 # shellcheck disable=SC2329
 published_version_is() { [ "$("$1" version)" = "$2" ]; }
 
+# Nothing of ZoneCloak: the app, its state, its agent, and every part of the system helper.
 # shellcheck disable=SC2329
-published_nothing_left() { [ ! -e /Applications/ZoneCloak.app ] && [ ! -e "$HOME/Library/Application Support/ZoneCloak" ]; }
+published_nothing_left() {
+  local path left=0
+  for path in /Applications/ZoneCloak.app "$HOME/Library/Application Support/ZoneCloak" "$HOME/Library/LaunchAgents/dev.lumen.agent.plist" \
+              /Library/PrivilegedHelperTools/dev.lumen.helper /Library/LaunchDaemons/dev.lumen.helper.plist \
+              "/Library/Application Support/dev.lumen.helper" "/Library/Application Support/dev.lumen.helper.pub"; do
+    if [ -e "$path" ]; then echo "left: $path"; left=1; fi
+  done
+  if security authorizationdb read dev.lumen.helper.manage >/dev/null 2>&1; then echo "left: the right dev.lumen.helper.manage"; left=1; fi
+  [ "$left" -eq 0 ]
+}
 
 cmd_published() {
   record_host
@@ -393,11 +405,11 @@ cmd_published() {
   step "the installed version is $version" published_version_is "$zc" "$version" || ok=0
   step "the app answers" "$zc" status || ok=0
   step "the window is open after the installation" published_window "$zc" || ok=0
-  step "self-check" published_doctor "$zc" || ok=0
+  step "the system helper answers" published_helper || ok=0
   step "uninstall with the released uninstaller" published_uninstall "$base" || ok=0
   step "nothing installed is left" published_nothing_left || ok=0
   if [ "$ok" -eq 1 ]; then
-    verdict published PASS "v$version installs from its public address the way the README says, opens its window, answers, and uninstalls"
+    verdict published PASS "v$version installs from its public address the way the README says, opens its window, its system helper answers, and it uninstalls without leftovers"
   else
     verdict published FAIL "see the steps"
   fi

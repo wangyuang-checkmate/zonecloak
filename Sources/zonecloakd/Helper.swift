@@ -1,0 +1,375 @@
+import Darwin
+import Foundation
+import ZCCore
+import ZCMac
+
+/// The time that runs through sleep (`ContinuousClock`, macOS 13): the age of the agent's report
+/// keeps growing while the Mac sleeps, so a report from before a long sleep counts as old.
+struct MonotonicClock {
+    private let clock = ContinuousClock()
+    private let origin: ContinuousClock.Instant
+
+    init() {
+        origin = clock.now
+    }
+
+    /// Seconds since the helper started.
+    func now() -> Double {
+        let parts = origin.duration(to: clock.now).components
+        return Double(parts.seconds) + Double(parts.attoseconds) / 1e18
+    }
+}
+
+/// The root helper (spec v2 §3). All of its state lives on one serial queue (`core`); blocking
+/// work (the system's tools, the zone writer, the fixes, authorisation) runs on queues of its own
+/// and hands its result back to `core`. Every decision is `HelperLoop.decide`, made again at every
+/// event: the agent's report, the one second timer, a change of the zone link, of the network, of
+/// power, of the console user, an administrator's request.
+final class Helper {
+    enum Mode {
+        /// Started by launchd: listens, watches, decides.
+        case daemon
+        /// `admin` with no helper running: carries one request out and ends.
+        case offline
+    }
+
+    let mode: Mode
+    let core = DispatchQueue(label: "dev.lumen.helper.core")
+    /// Replaced when a reading is stuck (`refreshFacts`): the tools it runs have no time limit of
+    /// their own.
+    var factsQueue = DispatchQueue(label: "dev.lumen.helper.facts")
+    let writerQueue = DispatchQueue(label: "dev.lumen.helper.writer")
+    let fixesQueue = DispatchQueue(label: "dev.lumen.helper.fixes")
+    let selfTestQueue = DispatchQueue(label: "dev.lumen.helper.selftest")
+    let log = HelperLog()
+    let clock = MonotonicClock()
+    let table = ProcessTable()
+
+    // MARK: Kept on disk
+
+    var record = HelperRecord()
+    var fixState = HelperFixState()
+
+    // MARK: In memory
+
+    /// The agent's cdhash, as the installer pinned it; `nil` when there is none of the right form.
+    var pin: String?
+    /// The user the helper serves.
+    var owner: uid_t = 0
+    var ownerHome = "/var/empty"
+    var lock = LockState.fresh(at: Date().timeIntervalSince1970)
+    var report: AgentReport?
+    var reportAt: Double?
+    var nodeGuard = NodeEpochGuard()
+    var lastSubmission: ExitProposalSubmission?
+    var lastVerdict: HelperVerdict?
+    var environment: (value: HelperEnvironment, at: Double)?
+    var resolverOwnerIsClient: Bool?
+    var locationServicesFile: Bool?
+    var linkText: String?
+    var power: HelperPower = .awake
+    var session = HelperSessionState()
+    var lastChange: Timestamp?
+    /// A zone write (or the restore) is under way: the apps stay frozen for it.
+    var transition = false
+    /// The restore holds the apps frozen whatever the lock says (protection may be off by then).
+    var holdFrozen = false
+    var writtenZone: ZoneID?
+    var writeFailedAt: Double?
+    var guardAlarm = false
+    /// The names `systemsetup -listtimezones` gives; `nil` until read.
+    var listedZones: [String]?
+    var catalog = ZoneCatalog(names: TimeZone.knownTimeZoneIdentifiers)
+    var preboot = PrebootState.unreadable
+    var selfTest: HelperSelfTest?
+    var selfTestAt: Double?
+    var webContentNotFrozen = false
+    /// Processes the helper stopped that something else let go on, since the start.
+    var resumedByOthers = 0
+    /// The frozen processes seen in the stopped state: one of them running again was let go on.
+    var stoppedSeen: Set<ProcKey> = []
+    var factsRunning = false
+    var factsAgain = false
+    var factsStartedAt: Double?
+    /// Counts the readings started: the result of one given up as stuck is not taken.
+    var factsGeneration = 0
+    var fixesRunning = false
+    var lastIPv6Decision: FixPlan.IPv6Decision?
+    /// The fixes are checked once the first reading of the environment is in (spec v2 §1: at every
+    /// start of the helper).
+    var fixesAtStart = true
+    var authorizing = false
+    var timers: [DispatchSourceTimer] = []
+    var watchTimer: DispatchSourceTimer?
+    var thawTimer: DispatchSourceTimer?
+    var events: SystemEvents?
+    var server: XPCServer?
+    /// The Info.plist identifiers of bundles, by path and the file's change time.
+    var bundleIDs: [String: (stamp: String, id: String?, executable: String?)] = [:]
+    var lastDecisionText = ""
+    /// The exit the last decision went by (`LockExit`), for the status.
+    var composedExit: ExitState = .unconfirmed
+
+    init(mode: Mode) {
+        self.mode = mode
+    }
+
+    var now: Timestamp { Date().timeIntervalSince1970 }
+
+    // MARK: Start
+
+    /// Loads what the installer and the last run left, records the originals that are not on
+    /// record yet, and (as a daemon) starts listening and watching. Called on `core`.
+    func start() {
+        dispatchPrecondition(condition: .onQueue(core))
+        pin = RootFiles.text(HelperNames.pinFile).flatMap { CodesignParse.isCDHash($0) ? $0 : nil }
+        let installed = RootFiles.text(HelperNames.ownerFile).flatMap { UInt32($0) }
+        loadRecord()
+        loadFixes()
+        if let uid = installed, uid != 0 {
+            if let recorded = record.ownerUID, recorded != uid {
+                // Installed again by another user: the list was the other user's choice.
+                thawAll(reason: "the owner changed")
+                record.protectedApps = []
+                log.write("the owner changed: the protected list was cleared")
+            }
+            record.ownerUID = uid
+        }
+        owner = record.ownerUID ?? 0
+        ownerHome = Helper.home(of: owner)
+        recordOriginals()
+        saveRecord()
+        log.write("start (\(mode == .daemon ? "daemon" : "admin")): pin \(pin == nil ? "missing" : "present"), owner \(owner == 0 ? "missing" : "present"), "
+                  + "\(record.protectedApps.count) protected apps, \(record.frozen.count) processes left frozen, protection "
+                  + (record.enabled ? "on" : "off"))
+        guard mode == .daemon else { return }
+        if let pin = pin, owner != 0 {
+            server = XPCServer(helper: self, pin: pin, owner: owner)
+        } else {
+            log.write("not listening: no pin or no owner on record")
+        }
+        events = SystemEvents(helper: self)
+        events?.start()
+        startTimers()
+        readListedZones()
+        refreshFacts("start")
+        reconcile("start")
+        runSelfTest {}
+    }
+
+    /// The zone link as it was before the helper changed anything, and the Preboot copy's, unless
+    /// on record already (record before write: a change is never made before its original is kept).
+    func recordOriginals() {
+        let text = RootFiles.linkText("/private/etc/localtime")
+        if record.originals.zoneLink == nil {
+            var info = Darwin.stat()
+            if let text = text {
+                record.originals.keep(\.zoneLink, text, at: now)
+            } else if lstat("/private/etc/localtime", &info) != 0 && errno == ENOENT {
+                // No link at all is an original too (the Mac in universal time); anything else
+                // (a plain file) is not one the helper could put back, and stays unrecorded.
+                record.originals.keep(\.zoneLink, nil, at: now)
+            }
+        }
+        if record.prebootOriginal == nil, let path = Helper.prebootLinkPath(), let copy = RootFiles.linkText(path) {
+            record.prebootOriginal = HelperOriginals.Entry(value: copy, at: now)
+        }
+        linkText = text
+    }
+
+    static func home(of uid: uid_t) -> String {
+        guard uid != 0, let entry = getpwuid(uid), let directory = entry.pointee.pw_dir else { return "/var/empty" }
+        let path = String(cString: directory)
+        return path.hasPrefix("/") ? path : "/var/empty"
+    }
+
+    static func prebootLinkPath() -> String? {
+        var size = 0
+        guard sysctlbyname("kern.apfsprebootuuid", nil, &size, nil, 0) == 0, size > 0 else { return nil }
+        var buffer = [CChar](repeating: 0, count: size)
+        guard sysctlbyname("kern.apfsprebootuuid", &buffer, &size, nil, 0) == 0 else { return nil }
+        return SystemPrefsParse.prebootLink(uuid: String(cString: buffer))
+    }
+
+    // MARK: Persistence
+
+    func loadRecord() {
+        guard let data = RootFiles.read(HelperNames.recordFile) else { return }
+        do {
+            record = try HelperRecord.decode(data)
+        } catch HelperRecordError.newerSchema {
+            // A newer helper's record is neither read nor overwritten.
+            log.write("the record was written by a newer helper: ending")
+            exit(78)
+        } catch {
+            log.write("the record cannot be read: starting from an empty one, the old file kept aside")
+            _ = rename(HelperNames.recordFile, HelperNames.recordFile + ".unreadable")
+        }
+    }
+
+    func saveRecord() {
+        guard let data = try? record.encoded(), RootFiles.write(data, to: HelperNames.recordFile) else {
+            log.write("the record could not be saved")
+            return
+        }
+    }
+
+    /// The fixes' state; a helper that has none yet (a fresh install) starts from
+    /// `HelperFixState.initial`: every fix of the helper's is wanted.
+    func loadFixes() {
+        guard let data = RootFiles.read(HelperNames.fixesFile), let state = try? JSONDecoder().decode(HelperFixState.self, from: data) else {
+            var info = Darwin.stat()
+            if lstat(HelperNames.fixesFile, &info) == 0 { log.write("the fixes' state cannot be read: starting from the first one") }
+            fixState = .initial
+            saveFixes()
+            return
+        }
+        fixState = state
+    }
+
+    func saveFixes() {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        guard let data = try? encoder.encode(fixState), RootFiles.write(data, to: HelperNames.fixesFile) else {
+            log.write("the fixes' state could not be saved")
+            return
+        }
+    }
+
+    // MARK: Timers
+
+    func startTimers() {
+        timers.append(repeating(every: 1) { [weak self] in self?.tick() })
+        timers.append(repeating(every: 10) { [weak self] in self?.refreshFacts("timer") })
+        timers.append(repeating(every: 60) { [weak self] in self?.recheckFixes() })
+    }
+
+    func repeating(every seconds: Double, _ action: @escaping () -> Void) -> DispatchSourceTimer {
+        let timer = DispatchSource.makeTimerSource(queue: core)
+        timer.schedule(deadline: .now() + seconds, repeating: seconds, leeway: .milliseconds(50))
+        timer.setEventHandler(handler: action)
+        timer.resume()
+        return timer
+    }
+
+    /// Every second: the link, the admin requests, the frozen processes, and a decision (ages grow
+    /// without any event).
+    func tick() {
+        linkText = RootFiles.linkText("/private/etc/localtime")
+        if lock.frozen { recheckFrozen() }
+        checkLocationFix()
+        reconcile(nil)
+        serveAdminRequests()
+    }
+
+    // MARK: The decision
+
+    /// Decides again and carries the decision out: the confirmed pair into the record, the freeze
+    /// or the thaw, the zone write. `why` names the event for the log (nil: the timer, not logged
+    /// unless the decision changed).
+    func reconcile(_ why: String?) {
+        dispatchPrecondition(condition: .onQueue(core))
+        // `admin` with no helper running decides nothing: it has no agent and no facts. It freezes
+        // only for the restore, and lets go what it froze (or a helper that died left frozen).
+        guard mode == .daemon else {
+            if holdFrozen {
+                freeze()
+            } else if !record.frozen.isEmpty {
+                thawAll(reason: "admin")
+            }
+            return
+        }
+        let mono = clock.now()
+        // A link found holding the accepted zone counts as written: a change after this one is
+        // somebody else's, for the zone guard.
+        if writtenZone == nil, let accepted = record.acceptedZone, ZoneLinkText.holds(linkText, zone: accepted) {
+            writtenZone = accepted
+        }
+        let outcome = HelperLoop.decide(loopInput(mono: mono))
+        composedExit = outcome.exit
+        if outcome.pair != record.confirmedPair {
+            record.confirmedPair = outcome.pair
+            saveRecord()
+        }
+        power = outcome.power
+        lock = outcome.lock
+        let text = outcome.description
+        if text != lastDecisionText || why != nil {
+            log.write((why.map { "\($0): " } ?? "") + text)
+            lastDecisionText = text
+        }
+        if outcome.guardDecision == .alarm {
+            if !guardAlarm { log.write("zone guard: something keeps changing the zone; it is left as it is until an administrator acts") }
+            guardAlarm = true
+        } else {
+            guardAlarm = false
+        }
+
+        if lock.frozen || holdFrozen {
+            freeze()
+        } else if !record.frozen.isEmpty {
+            thawAll(reason: "the lock lifted")
+        }
+        updateWatcher()
+        scheduleThawCheck()
+
+        if let action = outcome.zoneAction, !transition {
+            if let failed = writeFailedAt, mono - failed < 30 {
+                // A write that failed is tried again after a pause, not in a loop.
+            } else {
+                startWrite(action)
+            }
+        }
+    }
+
+    /// Everything a decision goes by, as the helper knows it now. The environment reading counts
+    /// only while it is recent.
+    func loopInput(mono: Double) -> HelperLoopInput {
+        let environment = self.environment.flatMap { mono - $0.at <= HelperLoop.environmentMaxAge ? $0.value : nil }
+        return HelperLoopInput(record: record, previous: lock, report: report, reportAt: reportAt, nodeGuard: nodeGuard,
+                               lastSubmission: lastSubmission, lastVerdict: lastVerdict, environment: environment,
+                               resolverOwnerIsClient: resolverOwnerIsClient, linkText: linkText,
+                               locationServicesFile: locationServicesFile, agentRegistered: pin != nil, power: power,
+                               transition: transition, session: session, lastChange: lastChange, writtenZone: writtenZone,
+                               now: now, mono: mono)
+    }
+
+    /// The end of the thaw delay, to the moment.
+    func scheduleThawCheck() {
+        thawTimer?.cancel()
+        thawTimer = nil
+        guard let due = LockPolicy.nextCheck(lock, limits: LockLimits()) else { return }
+        let timer = DispatchSource.makeTimerSource(queue: core)
+        timer.schedule(deadline: .now() + max(0.01, due - now), leeway: .milliseconds(10))
+        timer.setEventHandler { [weak self] in self?.reconcile(nil) }
+        timer.resume()
+        thawTimer = timer
+    }
+
+    // MARK: Status
+
+    /// What the agent's window shows: never an original, the fingerprint or the owner.
+    func status() -> HelperStatus {
+        var hidden: [CannotHide] = [.helperVisible]
+        if writtenZone != nil || record.acceptedZone != nil { hidden.append(.linkChangeTime) }
+        if preboot == .stale { hidden.append(.prebootStale) }
+        if fixState.cityKeysReturned { hidden.append(.cityKeysReturned) }
+        if fixState.status[.locationServicesOff] == .cannotOnThisMac { hidden.append(.locationServicesStillOn) }
+        if webContentNotFrozen { hidden.append(.webContentNotFrozen) }
+        return HelperStatus(record: record, lock: lock, exit: composedExit, fixes: fixState.report, cannotHide: hidden)
+    }
+
+    // MARK: Stop
+
+    /// launchd's SIGTERM (bootout, a shutdown, KeepAlive's restart): every app the helper stopped
+    /// goes on, the record is saved, and the helper ends. A helper switched off must not leave apps
+    /// stopped. Nothing is restored here: that is `restore-all`, never a stop.
+    func stop() {
+        dispatchPrecondition(condition: .onQueue(core))
+        thawAll(reason: "the helper stops")
+        saveRecord()
+        saveFixes()
+        log.write("stop")
+        exit(0)
+    }
+}

@@ -110,15 +110,18 @@ final class CLIArgumentsTests: XCTestCase {
         XCTAssertEqual(message("rule", "set", "nothing-like-an-app", in: .zhHans), "不认识的应用“nothing-like-an-app”")
         XCTAssertEqual(message("open", "chrome", "ftp://example.com/", in: .zhHans), "不是网址：“ftp://example.com/”")
         XCTAssertEqual(message("version", "now", in: .zhHans), "“version”不带参数")
-        // Every command of the English overview is in the Chinese one as well.
-        let commands = ["status", "zone", "rule set", "rule remove", "doctor", "open", "relaunch", "cancel", "resume",
-                        "enable | disable", "autostart on | off", "restore", "quit", "version"]
+        // Every command of the English overview is in the Chinese one as well: the commands of 0.3.0
+        // (the retired ones of 0.2 are named in a sentence, not as commands).
+        let commands = ["status", "environment", "doctor", "show", "restore", "autostart off", "quit", "version"]
         for language in Language.allCases {
             let overview = CLIArguments.usage(language)
             for command in commands {
                 XCTAssertTrue(overview.contains("\n  " + command), "\(language): \(command)")
             }
             XCTAssertFalse(overview.contains("debug"), "the test commands are not advertised")
+            for retired in ["\n  zone", "\n  rule", "\n  open", "\n  relaunch", "\n  enable"] {
+                XCTAssertFalse(overview.contains(retired), "\(language): 0.3.0 does not offer\(retired)")
+            }
         }
     }
 

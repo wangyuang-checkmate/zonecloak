@@ -390,7 +390,7 @@ private struct AppRow: View {
     /// A row with nothing to set and nothing to explain (an app in a list) is one line, its
     /// buttons at the end of it.
     private var isPlain: Bool {
-        item.mode == nil && item.enforce == nil && item.detail == nil && item.enforceNote == nil
+        item.toggles.isEmpty && item.detail == nil && item.note == nil
     }
 
     var body: some View {
@@ -436,13 +436,10 @@ private struct AppRow: View {
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                if let mode = item.mode {
-                    ChoiceView(item: mode, send: send)
+                ForEach(item.toggles) { toggle in
+                    ToggleRow(item: toggle, send: send)
                 }
-                if let enforce = item.enforce {
-                    ChoiceView(item: enforce, send: send)
-                }
-                if let note = item.enforceNote {
+                if let note = item.note {
                     HStack(alignment: .top, spacing: 6) {
                         Image(systemName: "exclamationmark.triangle.fill")
                             .foregroundStyle(Color.orange)
@@ -492,6 +489,7 @@ private struct ZoneRow: View {
             .contentShape(Rectangle())
         })
         .buttonStyle(.plain)
+        .disabled(!item.enabled)
         .accessibilityIdentifier(item.id)
         .accessibilityAddTraits(item.selected ? .isSelected : [])
     }

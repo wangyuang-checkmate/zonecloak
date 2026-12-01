@@ -1,0 +1,29 @@
+#!/bin/bash
+# sudo COMMAND...: runs COMMAND as the same user. Nobody becomes root in a test: this stands in
+# for the system's sudo only through the test hook, which never reaches the real one. What a real
+# sudo changes is changed here too: SUDO_UID and SUDO_USER are set, and the person's ZC_HOME,
+# TMPDIR and the test hook's own variable are gone (macOS keeps HOME; so does this).
+#   FAKE_SUDO_EXIT   sudo refuses (a wrong password, or nobody at the terminal) with this status
+#   FAKE_SUDO_UID    the user sudo reports (default FAKE_UID, else 501)
+#   FAKE_SUDO_BEFORE a shell command run first, the first time only: what another program of the
+#                    person could do while sudo asks for the password (replace the download)
+# A long argument (the text of a shell function) is recorded as <script>.
+line='sudo'
+for argument in "$@"; do
+  if [ "${#argument}" -gt 200 ]; then line="$line <script>"; else line="$line $argument"; fi
+done
+printf '%s\n' "$line" >>"$ZC_FAKE/calls.log"
+if [ -n "${FAKE_SUDO_BEFORE:-}" ] && [ ! -e "$ZC_FAKE/sudo-before-done" ]; then
+  : >"$ZC_FAKE/sudo-before-done"
+  /bin/bash -c "$FAKE_SUDO_BEFORE"
+fi
+if [ -n "${FAKE_SUDO_EXIT:-}" ]; then
+  echo "sudo: 3 incorrect password attempts" >&2
+  exit "$FAKE_SUDO_EXIT"
+fi
+SUDO_UID="${FAKE_UID:-501}"
+[ -z "${FAKE_SUDO_UID:-}" ] || SUDO_UID="$FAKE_SUDO_UID"
+SUDO_USER=tester
+export SUDO_UID SUDO_USER
+unset ZC_TEST_ROOT ZC_HOME TMPDIR ZC_INSTALL_ZIP
+exec "$@"

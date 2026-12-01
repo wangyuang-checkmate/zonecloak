@@ -247,28 +247,6 @@ final class ServiceWindowTests: XCTestCase {
         XCTAssertTrue(ask(.environment(json: false)).output.contains(Strings.text(.envZoneIsTarget, .en)))
     }
 
-    /// What was found stays what it was; what it means follows the target. A zone chosen after
-    /// the check changes the verdict at once, in the window and in the copied report.
-    func testTheWindowJudgesAFinishedCheckAgainstTheTargetAsItIsNow() throws {
-        boot()
-        XCTAssertEqual(ask(.setZone("Asia/Shanghai")).exitCode, CLIExit.ok)
-        host.environment = EnvironmentFacts(systemZone: "Asia/Shanghai")
-        XCTAssertTrue(ask(.environment(json: false)).output.contains(Strings.text(.envZoneIsTarget, .en)))
-        XCTAssertEqual(ask(.setZone("Asia/Tokyo")).exitCode, CLIExit.ok)
-        let input = service.windowInput()
-        var ui = WindowUIState()
-        ui.page = .check
-        let page = WindowModel.build(input, candidates: [], zones: WindowSamples.zones, ui: ui, language: .en)
-        guard case .check(let zone)? = page.sections.flatMap(\.rows).first(where: { $0.id == "check.env.zone" }) else {
-            return XCTFail("no zone line")
-        }
-        XCTAssertEqual(zone.text, Strings.text(.envZoneNotTarget, .en))
-        let copied = WindowModel.reduce(&ui, .copyEnvironmentReport, input: input, language: .en)
-        guard case .copyTransient(let report)? = copied.first else { return XCTFail("\(copied)") }
-        XCTAssertTrue(report.contains(Strings.text(.envZoneNotTarget, .en)))
-        XCTAssertFalse(report.contains(Strings.text(.envZoneIsTarget, .en)))
-    }
-
     func testAnEnvironmentCheckThatNeverComesBackIsNotRunningForEver() {
         boot()
         host.environmentAnswers = false
@@ -377,50 +355,5 @@ final class ServiceWindowTests: XCTestCase {
         XCTAssertEqual(answer?.code, CLIExit.error)
         XCTAssertEqual(answer?.text, "ZoneCloak is quitting; the request was not carried out")
         XCTAssertEqual(service.driver.config.manualZone, "Asia/Tokyo")
-    }
-}
-
-/// The window's content as data: what holds for any page, whatever it shows.
-final class WindowContentTests: XCTestCase {
-
-    func testWhileAQuestionIsShowingOnlyItsButtonsCanBeUsed() throws {
-        let asking = try XCTUnwrap(WindowSamples.content("confirm", language: .en))
-        XCTAssertEqual(asking.controls.map(\.id), ["confirm.ok", "confirm.cancel"])
-        XCTAssertNil(asking.control("overview.enabled"))
-        XCTAssertNil(asking.control("nav.apps"))
-        XCTAssertEqual(asking.control("confirm.ok")?.action, .confirm)
-        let plain = try XCTUnwrap(WindowSamples.content("needsRestart", language: .en))
-        XCTAssertEqual(plain.control("overview.enabled")?.action, .setEnabled(false), "a switch that is on is switched off by a click")
-        XCTAssertEqual(plain.control("nav.apps")?.action, .go(.apps))
-        XCTAssertNil(plain.control("no.such.control"))
-    }
-
-    func testThePageAsTextNamesEveryControlThatCanBePressed() throws {
-        for name in WindowSamples.names {
-            for language in Language.allCases {
-                for page in WindowPage.allCases {
-                    let content = try XCTUnwrap(WindowSamples.content(name, page: page, language: language))
-                    let text = content.render().joined(separator: "\n")
-                    // Of a pop-up menu the text shows the option that is in force.
-                    var folded = Set<String>()
-                    for row in content.sections.flatMap(\.rows) {
-                        var choices: [ChoiceItem] = []
-                        if case .choice(let item) = row { choices = [item] }
-                        if case .app(let item) = row { choices = [item.mode, item.enforce].compactMap { $0 } }
-                        for choice in choices { folded.formUnion(choice.options.map(\.id).filter { $0 != choice.selected }) }
-                    }
-                    for control in content.controls where !folded.contains(control.id) {
-                        XCTAssertTrue(text.contains(control.title), "\(name) \(page): \(control.id) \(control.title)")
-                    }
-                    XCTAssertTrue(text.contains("# " + content.heading))
-                }
-            }
-        }
-    }
-
-    func testADisabledControlIsListedAsOneThatCannotBeUsed() throws {
-        let running = try XCTUnwrap(WindowSamples.content("checkRunning", language: .en))
-        XCTAssertEqual(running.control("check.run")?.enabled, false)
-        XCTAssertTrue(running.render().contains("[Run the Self-check —]"), "the text form marks it")
     }
 }

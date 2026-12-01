@@ -24,6 +24,9 @@ public enum Advice: Hashable, Sendable, CustomStringConvertible, CustomReflectab
     case enableAgentInLoginItems
     /// The ZoneCloak that talks to the helper is not the build the installer recorded: install again.
     case reinstall
+    /// The exit is this Mac's own network, or the system proxy points at a client that is not
+    /// running: connect the VPN client (TUN on, global mode).
+    case connectVPN
     /// Traffic does not go through the VPN's tunnel: connect the client with its TUN mode on.
     case turnOnTUN
     /// The client is in rule or direct mode, or its GLOBAL group ends at DIRECT: switch it to global
@@ -31,6 +34,12 @@ public enum Advice: Hashable, Sendable, CustomStringConvertible, CustomReflectab
     case switchClientToGlobal
     /// The client resolves names outside the VPN: turn on its fake-IP mode (or respect-rules).
     case enableFakeIP
+    /// DNS queries reach a server outside the tunnel (routed or bound to Wi-Fi): let the client
+    /// take over DNS (its DNS hijack, or the Wi-Fi DNS set to the client).
+    case routeDNSThroughVPN
+    /// IPv6 traffic leaves outside the tunnel and ZoneCloak could not turn IPv6 off on this
+    /// network: turn on IPv6 in the client's TUN settings.
+    case routeIPv6ThroughVPN
     /// The exit flips between regions: pin one node rather than a group that picks by latency.
     case pinOneNode
     /// Following stopped after too many region changes: an administrator says to follow again.
@@ -48,13 +57,16 @@ public enum Advice: Hashable, Sendable, CustomStringConvertible, CustomReflectab
         case .enableHelperInLoginItems: return 0
         case .enableAgentInLoginItems: return 1
         case .reinstall: return 2
-        case .turnOnTUN: return 3
-        case .switchClientToGlobal: return 4
-        case .enableFakeIP: return 5
-        case .pinOneNode: return 6
-        case .followAgain: return 7
-        case .turnOffLocationServices: return 8
-        case .restartApps: return 9
+        case .connectVPN: return 3
+        case .turnOnTUN: return 4
+        case .switchClientToGlobal: return 5
+        case .enableFakeIP: return 6
+        case .routeDNSThroughVPN: return 7
+        case .routeIPv6ThroughVPN: return 8
+        case .pinOneNode: return 9
+        case .followAgain: return 10
+        case .turnOffLocationServices: return 11
+        case .restartApps: return 12
         }
     }
 
@@ -63,9 +75,12 @@ public enum Advice: Hashable, Sendable, CustomStringConvertible, CustomReflectab
         case .enableHelperInLoginItems: return "enable the helper in Login Items"
         case .enableAgentInLoginItems: return "enable the agent in Login Items"
         case .reinstall: return "reinstall"
+        case .connectVPN: return "connect the VPN"
         case .turnOnTUN: return "turn on TUN"
         case .switchClientToGlobal: return "switch the client to global mode"
         case .enableFakeIP: return "enable fake-IP DNS"
+        case .routeDNSThroughVPN: return "route DNS through the VPN"
+        case .routeIPv6ThroughVPN: return "route IPv6 through the VPN"
         case .pinOneNode: return "pin one node"
         case .followAgain: return "follow again"
         case .turnOffLocationServices: return "turn off Location Services"
@@ -155,11 +170,20 @@ public struct ProtectionSnapshot: Equatable, Sendable, CustomStringConvertible, 
         if longSilent { add(.enableHelperInLoginItems) }
         if agentIsLoginItem == false { add(.enableAgentInLoginItems) }
         if enabled {
+            // DNS or IPv6 outside the tunnel is only worth its own advice while the tunnel itself
+            // carries the traffic: when the VPN is down, connecting it is the one thing to do.
+            let tunnelMissing = lockReasons.contains { [.offline, .noTunnel, .proxyOnly, .proxyNotListening, .automaticProxy,
+                                                        .routeUnknown, .clientTunOff, .exitDirect].contains($0) }
             for reason in lockReasons {
                 switch reason {
                 case .locationServicesOn, .automaticZoneOn: add(.turnOffLocationServices)
                 case .clientNotGlobal: add(.switchClientToGlobal)
-                case .clientTunOff, .noTunnel, .proxyOnly: add(.turnOnTUN)
+                case .clientTunOff, .noTunnel, .proxyOnly, .automaticProxy: add(.turnOnTUN)
+                case .exitDirect, .proxyNotListening: add(.connectVPN)
+                case .dnsOutsideTunnel where !tunnelMissing: add(.routeDNSThroughVPN)
+                // The helper turns IPv6 off itself where it can; the advice is for where it cannot.
+                case .ipv6OutsideTunnel where !tunnelMissing && helper?.fixes[.ipv6OffOnPhysical] != .applied:
+                    add(.routeIPv6ThroughVPN)
                 case .dnsUnknown where dnsFakeIP != true: add(.enableFakeIP)
                 case .exitUnstable: add(.pinOneNode)
                 case .exitStoppedFollowing: add(.followAgain)
