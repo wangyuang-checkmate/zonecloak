@@ -1,0 +1,40 @@
+{
+  "chromeChildren": 9,
+  "chromeChildrenSameCoalition": 9,
+  "othersInSafarisCoalition": [
+    "QuickLookUIService",
+    "com.apple.Safari.SandboxBroker",
+    "com.apple.Safari.SearchHelper",
+    "com.apple.WebPrivacy.Service",
+    "com.apple.appkit.xpc.openAndSav",
+    "com.apple.audio.SandboxHelper"
+  ],
+  "responsibleAvailable": true,
+  "rows": 477,
+  "safari": 1,
+  "services": [
+    {
+      "launchctlSaysSafari": true,
+      "name": "com.apple.WebKit.WebContent",
+      "ppid": 1,
+      "responsibleIsSafari": true,
+      "sameCoalition": true
+    },
+    {
+      "launchctlSaysSafari": true,
+      "name": "com.apple.WebKit.Networking",
+      "ppid": 1,
+      "responsibleIsSafari": true,
+      "sameCoalition": true
+    },
+    {
+      "launchctlSaysSafari": true,
+      "name": "com.apple.WebKit.WebContent",
+      "ppid": 1,
+      "responsibleIsSafari": true,
+      "sameCoalition": true
+    }
+  ],
+  "userRows": 467,
+  "userSeesCoalitions": 466
+}
