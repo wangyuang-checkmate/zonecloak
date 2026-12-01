@@ -1,13 +1,9 @@
 {
   "mode": "spike",
   "experiments": [
-    "H1",
-    "H2",
     "K1",
-    "E1",
-    "E2",
-    "E3",
-    "E5"
+    "W1",
+    "E1b"
   ],
   "release_probe": false,
   "builders": [
@@ -22,17 +18,17 @@
     {
       "id": "mac15",
       "runner": "macos-15",
-      "timeout": 60
+      "timeout": 35
     },
     {
       "id": "mac26",
       "runner": "macos-26",
-      "timeout": 60
+      "timeout": 35
     },
     {
       "id": "mac27",
       "runner": "xcode-27",
-      "timeout": 60
+      "timeout": 35
     }
   ],
   "sdk_grep": [],
@@ -40,5 +36,5 @@
     "version": "0.2.1",
     "install_sha256": "d19e3f789620408d6444ee3bd7210e5464c02e2b491c9b33f51a1851f30344a9"
   },
-  "spike_budget": 3000
+  "spike_budget": 1500
 }
