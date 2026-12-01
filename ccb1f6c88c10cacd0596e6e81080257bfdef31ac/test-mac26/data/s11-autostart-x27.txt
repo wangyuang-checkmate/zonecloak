@@ -1,0 +1,3 @@
+start at login: on
+[INFO] login item  (status=enabled)
+External settings currently written by this tool: login item

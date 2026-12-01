@@ -1,0 +1,36 @@
+2026-12-01T07:11:10Z started for a command, version 0.2.1, process 1468, waited 0.0 s for the state directory
+2026-12-01T07:11:10Z window at start: no (started to answer a command); 92 s after the login, login item not-found, marked as a login-item start: false, opened by event oapp
+2026-12-01T07:11:40Z verify: page
+2026-12-01T07:11:40Z verify: beacon
+2026-12-01T07:11:40Z verify: worker
+2026-12-01T07:11:40Z verify: rejected: token
+2026-12-01T07:11:40Z verify: worker
+2026-12-01T07:11:40Z verify: service worker
+2026-12-01T07:11:40Z verify: frame
+2026-12-01T07:11:40Z verify: result
+2026-12-01T07:11:40Z verify: beacon
+2026-12-01T07:11:47Z verify: page
+2026-12-01T07:11:49Z verify: beacon
+2026-12-01T07:11:49Z verify: worker
+2026-12-01T07:11:49Z verify: rejected: token
+2026-12-01T07:11:50Z verify: worker
+2026-12-01T07:11:50Z verify: service worker
+2026-12-01T07:11:50Z verify: frame
+2026-12-01T07:11:51Z verify: result
+2026-12-01T07:11:51Z verify: beacon
+2026-12-01T07:11:59Z verify: page
+2026-12-01T07:12:00Z verify: beacon
+2026-12-01T07:12:00Z verify: worker
+2026-12-01T07:12:01Z verify: rejected: token
+2026-12-01T07:12:01Z verify: worker
+2026-12-01T07:12:01Z verify: service worker
+2026-12-01T07:12:02Z verify: frame
+2026-12-01T07:12:02Z verify: result
+2026-12-01T07:12:17Z verify: page
+2026-12-01T07:12:17Z verify: beacon
+2026-12-01T07:12:17Z verify: worker
+2026-12-01T07:12:17Z verify: rejected: token
+2026-12-01T07:12:18Z verify: worker
+2026-12-01T07:12:18Z verify: service worker
+2026-12-01T07:12:18Z verify: frame
+2026-12-01T07:12:18Z verify: result

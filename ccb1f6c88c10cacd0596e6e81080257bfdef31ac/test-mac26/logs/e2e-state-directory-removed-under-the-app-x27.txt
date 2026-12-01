@@ -1,0 +1,6 @@
+zone set to Asia/Tokyo
+rule: ZCFixture → follow (ask)
+process 44150 was gone after about 2.8 s
+On    UTC · no zone chosen yet (the system's)
+⚠ not protected after login
+No apps selected yet

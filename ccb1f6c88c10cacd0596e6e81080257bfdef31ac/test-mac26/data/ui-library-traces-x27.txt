@@ -1,0 +1,4 @@
+--- preference domains
+--- the app's preferences
+2026-12-01 07:15:26.878 defaults[7562:27741] 
+Domain app.zonecloak.ZoneCloak does not exist
