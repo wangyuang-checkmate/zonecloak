@@ -730,7 +730,10 @@ z3_uninstall() {
   z3_fact uninstall "code:=$code"
   [ "$code" -eq 0 ] || { echo "the uninstaller exited $code"; bad=1; }
   # The zone the runner had before, by its own name or one with the same rules.
-  same_zone "$(link_zone)" "$(python3 ci/z3lib.py zone "$pristine_link")" || { echo "the zone link is $(readlink /etc/localtime), was $pristine_link"; bad=1; }
+  # Read as this user: a link only root can read (xnu checks read permission on the link in
+  # readlink) names no zone to the apps, and Foundation reports GMT.
+  same_zone "$(link_zone)" "$(python3 ci/z3lib.py zone "$pristine_link")" \
+    || { echo "the zone link reads '$(readlink /etc/localtime)' to this user ($(stat -f '%Sp %Su' /private/etc/localtime 2>&1)), was $pristine_link"; bad=1; }
   for path in "$helper" "$daemon_plist" "$helper_data" "$helper_pub" "$agent_plist" "$installed" "$state"; do
     if sudo -n test -e "$path"; then echo "left: $path"; bad=1; fi
   done
