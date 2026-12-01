@@ -1,0 +1,10 @@
+Building for debugging...
+[Provisioning 1 / 3]
+[Pre-planning 1 / 66]
+[Planning deferred tasks]
+[6 / 26]
+[23 / 32] ZCCore
+[25 / 32] ZCCore
+[32 / 33] ZCCore
+[33 / 33] ZCCore-product
+Build complete! (21.83 secs)
