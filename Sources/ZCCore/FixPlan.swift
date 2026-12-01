@@ -1,0 +1,621 @@
+import Foundation
+
+// The reversible privacy fixes of 0.3.0, as data.
+//
+// The helper (root) carries the fixes out; this file only decides. From what the helper read
+// (`FixFacts`) and the fixes wanted, `FixPlan.plan` gives the steps: for each setting, the value
+// found, which has to be on record before anything is changed (so that a helper that dies halfway
+// can still undo what it did), and the value to set. Taking a fix back is three-way, as for the
+// tool's other outside changes (`Manifest`): a setting is put back only while it still holds the
+// helper's value. One that somebody changed since is theirs now: it is left as it is and reported.
+//
+// The facts are exactly what the fixes are about: the computer's name, the region format (whose
+// region is the home country), the stored cities, manual IPv6 configurations. None of it may get
+// into a log, so every type here describes itself without values, and shows nothing more to a
+// mirror.
+
+// Defined here so that this file builds on its own: module D (HelperPolicy) defines the same
+// `FixID` for its messages; whoever puts the modules together keeps one.
+/// The reversible fixes the helper can apply.
+public enum FixID: String, CaseIterable, Codable, Sendable {
+    /// Location Services off: apps cannot ask where the Mac is (Find My cannot either).
+    case locationServicesOff
+    /// "Set time zone automatically" off: it would set the real zone back.
+    case automaticZoneOff
+    /// The stored "selected city" entries removed: any app can read them, with no permission.
+    case cityKeysRemoved
+    /// IPv6 off on Wi-Fi, Ethernet and the like: the provider's prefix and IPv6 traffic around
+    /// the tunnel are gone with it.
+    case ipv6OffOnPhysical
+    /// A computer name that names the model, not the owner, and the host names that go with it.
+    case genericComputerName
+    /// The region format of the exit's country, in the user's own language.
+    case regionFollowsExit
+    /// ipconfig's verbose mode off: with it on, ipconfig stops hiding the name of the Wi-Fi
+    /// network, which can tell where the Mac is.
+    case ipconfigVerboseOff
+}
+
+/// What the helper read of the settings the fixes change. `nil` is "could not be read", which is
+/// never taken for any value: a setting whose original cannot be recorded is not changed.
+public struct FixFacts: Equatable, Sendable, CustomStringConvertible, CustomReflectable {
+    /// One stored "selected city" entry of the global preferences.
+    public struct CityKey: Hashable, Codable, Sendable, CustomStringConvertible {
+        /// The global preferences of every user, or of the user the helper serves.
+        public enum Scope: String, Codable, Sendable, CaseIterable {
+            case anyUser
+            case currentUser
+        }
+
+        public var scope: Scope
+        public var name: String
+
+        public init(scope: Scope, name: String) {
+            self.scope = scope
+            self.name = name
+        }
+
+        /// The entries macOS 15, 26 and 27 were found to keep (the environment check reads the
+        /// same): the dictionary, its encoded new form, and the older array with coordinates, zone
+        /// and city, each in both scopes.
+        public static let names = [
+            "com.apple.preferences.timezone.selected_city",
+            "com.apple.preferences.timezone.new.selected_city",
+            "com.apple.TimeZonePref.Last_Selected_City",
+        ]
+
+        public static let known: [CityKey] = Scope.allCases.flatMap { scope in names.map { CityKey(scope: scope, name: $0) } }
+
+        /// The name of the entry, which is the same on every Mac; never its value.
+        public var description: String { "\(scope.rawValue) \(name)" }
+    }
+
+    /// How a network service gets IPv6.
+    public enum IPv6Mode: Equatable, Codable, Sendable, CustomStringConvertible, CustomReflectable {
+        case off
+        case automatic
+        /// Link-local addresses only: no global address, no way to the internet.
+        case linkLocal
+        /// Set by hand (address, prefix, router) or another method, kept as the macOS layer
+        /// wrote it down so that it can be put back exactly. It can hold an address.
+        case other(String)
+
+        public var description: String {
+            switch self {
+            case .off: return "off"
+            case .automatic: return "automatic"
+            case .linkLocal: return "link-local"
+            case .other: return "other"
+            }
+        }
+
+        public var customMirror: Mirror { Mirror(self, children: []) }
+    }
+
+    /// One network service, as `networksetup` names it.
+    public struct NetworkService: Equatable, Sendable, CustomStringConvertible, CustomReflectable {
+        /// The service's name, which the user chose and may hold a person's name ("Anna's iPhone").
+        public var name: String
+        /// Wi-Fi, Ethernet, Thunderbolt Ethernet and the like: traffic that leaves through it
+        /// leaves outside the VPN.
+        public var physical: Bool
+        /// `nil` when it could not be read.
+        public var ipv6: IPv6Mode?
+
+        public init(name: String, physical: Bool, ipv6: IPv6Mode?) {
+            self.name = name
+            self.physical = physical
+            self.ipv6 = ipv6
+        }
+
+        public var description: String {
+            "network service (\(physical ? "physical" : "not physical"), IPv6 \(ipv6?.description ?? "unreadable"))"
+        }
+
+        public var customMirror: Mirror { Mirror(self, children: []) }
+    }
+
+    /// The computer's names, as System Settings and `scutil` know them.
+    public struct Names: Equatable, Sendable, CustomStringConvertible, CustomReflectable {
+        /// The name in Sharing, shown to the network, AirDrop and apps.
+        public var computerName: String
+        /// The Bonjour name ("<name>.local").
+        public var localHostName: String
+        /// `nil` when none is set, which is usual: the system then answers with the local host name.
+        public var hostName: String?
+
+        public init(computerName: String, localHostName: String, hostName: String?) {
+            self.computerName = computerName
+            self.localHostName = localHostName
+            self.hostName = hostName
+        }
+
+        public var description: String { "computer names (host name \(hostName == nil ? "not set" : "set"))" }
+        public var customMirror: Mirror { Mirror(self, children: []) }
+    }
+
+    public var locationServices: Bool?
+    public var automaticZone: Bool?
+    /// The stored city entries that exist, each with its value as the macOS layer read it (opaque
+    /// here); an entry that is not listed does not exist.
+    public var cityKeys: [CityKey: Data]?
+    public var networkServices: [NetworkService]?
+    /// Whether the network the Mac is on has IPv4 (`EnvironmentFacts.uplinkHasIPv4`). It has no
+    /// default: a value left out must not read as "IPv4 works", which lets IPv6 go.
+    public var uplinkHasIPv4: Bool
+    public var names: Names?
+    /// The family of the model, as Apple names it ("MacBook Pro", "iMac", "Mac mini"), for the
+    /// generic name. `nil` when not known.
+    public var modelFamily: String?
+    /// The region format: the locale identifier of the user's global preferences ("zh_CN").
+    public var regionFormat: String?
+    public var ipconfigVerbose: Bool?
+
+    public init(locationServices: Bool? = nil, automaticZone: Bool? = nil, cityKeys: [CityKey: Data]? = nil,
+                networkServices: [NetworkService]? = nil, uplinkHasIPv4: Bool, names: Names? = nil,
+                modelFamily: String? = nil, regionFormat: String? = nil, ipconfigVerbose: Bool? = nil) {
+        self.locationServices = locationServices
+        self.automaticZone = automaticZone
+        self.cityKeys = cityKeys
+        self.networkServices = networkServices
+        self.uplinkHasIPv4 = uplinkHasIPv4
+        self.names = names
+        self.modelFamily = modelFamily
+        self.regionFormat = regionFormat
+        self.ipconfigVerbose = ipconfigVerbose
+    }
+
+    /// What one setting holds now, `nil` when that is not known (not read, or a network service
+    /// of that name is not there any more).
+    public func value(of target: FixTarget) -> FixValue? {
+        switch target {
+        case .locationServices: return locationServices.map(FixValue.flag)
+        case .automaticZone: return automaticZone.map(FixValue.flag)
+        case .cityKey(let key): return cityKeys.map { keys in keys[key].map(FixValue.blob) ?? .absent }
+        case .ipv6(let service): return networkServices?.first { $0.name == service }?.ipv6.map(FixValue.ipv6)
+        case .computerName: return names.map { .text($0.computerName) }
+        case .localHostName: return names.map { .text($0.localHostName) }
+        case .hostName: return names.map { $0.hostName.map(FixValue.text) ?? .absent }
+        case .regionFormat: return regionFormat.map(FixValue.text)
+        case .ipconfigVerbose: return ipconfigVerbose.map(FixValue.flag)
+        }
+    }
+
+    public var description: String {
+        func flag(_ value: Bool?) -> String { value.map { $0 ? "on" : "off" } ?? "unreadable" }
+        let cities = cityKeys.map { "\($0.count)" } ?? "unreadable"
+        let services = networkServices.map { "\($0.filter(\.physical).count) physical of \($0.count)" } ?? "unreadable"
+        return "fix facts: Location Services \(flag(locationServices)), automatic zone \(flag(automaticZone)), "
+            + "stored cities \(cities), network services \(services), IPv4 \(uplinkHasIPv4 ? "yes" : "no"), "
+            + "names \(names == nil ? "unreadable" : "read"), region format \(regionFormat == nil ? "unreadable" : "read"), "
+            + "ipconfig verbose \(flag(ipconfigVerbose))"
+    }
+
+    public var customMirror: Mirror { Mirror(self, children: []) }
+}
+
+/// One setting a fix changes.
+public enum FixTarget: Hashable, Codable, Sendable, CustomStringConvertible, CustomReflectable {
+    case locationServices
+    case automaticZone
+    case cityKey(FixFacts.CityKey)
+    case ipv6(service: String)
+    case computerName
+    case localHostName
+    case hostName
+    case regionFormat
+    case ipconfigVerbose
+
+    /// A network service is not named: its name is the user's and may name a person.
+    public var description: String {
+        switch self {
+        case .locationServices: return "Location Services"
+        case .automaticZone: return "automatic time zone"
+        case .cityKey(let key): return "stored city \(key)"
+        case .ipv6: return "IPv6 of a network service"
+        case .computerName: return "computer name"
+        case .localHostName: return "local host name"
+        case .hostName: return "host name"
+        case .regionFormat: return "region format"
+        case .ipconfigVerbose: return "ipconfig verbose mode"
+        }
+    }
+
+    public var customMirror: Mirror { Mirror(self, children: []) }
+
+    /// A stable order, the order of the fixes, so that plans and the record do not depend on the
+    /// order of a dictionary.
+    var order: String {
+        switch self {
+        case .locationServices: return "0"
+        case .automaticZone: return "1"
+        case .cityKey(let key): return "2/\(key.scope == .anyUser ? 0 : 1)/\(key.name)"
+        case .ipv6(let service): return "3/\(service)"
+        case .computerName: return "4/0"
+        case .localHostName: return "4/1"
+        case .hostName: return "4/2"
+        case .regionFormat: return "5"
+        case .ipconfigVerbose: return "6"
+        }
+    }
+}
+
+/// A value of a setting.
+public enum FixValue: Equatable, Codable, Sendable, CustomStringConvertible, CustomReflectable {
+    /// There is none: the entry does not exist, the name is not set. Setting it removes it.
+    case absent
+    case flag(Bool)
+    case text(String)
+    /// A value as the macOS layer read it, to be written back as it was (a stored city).
+    case blob(Data)
+    case ipv6(FixFacts.IPv6Mode)
+
+    /// Switches are said; names, regions and cities never are.
+    public var description: String {
+        switch self {
+        case .absent: return "absent"
+        case .flag(let on): return on ? "on" : "off"
+        case .text: return "<text>"
+        case .blob(let data): return "<\(data.count) bytes>"
+        case .ipv6(let mode): return "IPv6 \(mode)"
+        }
+    }
+
+    public var customMirror: Mirror { Mirror(self, children: []) }
+}
+
+/// One change to make.
+public struct FixStep: Equatable, Codable, Sendable, CustomStringConvertible, CustomReflectable {
+    public var fix: FixID
+    public var target: FixTarget
+    /// What the setting holds before this step. In a step of `FixPlan.plan` this is the original
+    /// the record must hold before the change is made (`FixRecord.record` keeps the one recorded
+    /// at the first change while it stands); in a step of `FixPlan.restore` it is the helper's
+    /// value being taken back.
+    public var original: FixValue
+    /// What to set.
+    public var value: FixValue
+
+    public init(fix: FixID, target: FixTarget, original: FixValue, value: FixValue) {
+        self.fix = fix
+        self.target = target
+        self.original = original
+        self.value = value
+    }
+
+    public var description: String { "\(fix.rawValue): \(target) \(original) -> \(value)" }
+    public var customMirror: Mirror { Mirror(self, children: []) }
+}
+
+/// Why a wanted fix is not planned, or only in part.
+public enum FixBlockReason: String, Codable, Sendable, CaseIterable {
+    /// The setting could not be read, or read but not understood: its original cannot be
+    /// recorded, so it is not changed.
+    case unreadable
+    /// The network has no IPv4: without IPv6 the Mac, and the VPN client's own way to its
+    /// server, would be cut off.
+    case ipv6OnlyNetwork
+    /// The exit's country is not known, or not a country.
+    case noExitCountry
+}
+
+public struct FixBlocker: Equatable, Sendable, CustomStringConvertible {
+    public var fix: FixID
+    public var reason: FixBlockReason
+
+    public init(fix: FixID, reason: FixBlockReason) {
+        self.fix = fix
+        self.reason = reason
+    }
+
+    public var description: String { "\(fix.rawValue): \(reason.rawValue)" }
+}
+
+/// One setting the helper changed: what it was before, and what the helper put there.
+public struct FixRecordEntry: Equatable, Codable, Sendable, CustomStringConvertible, CustomReflectable {
+    public var fix: FixID
+    public var target: FixTarget
+    public var original: FixValue
+    public var ours: FixValue
+    /// When the original was recorded.
+    public var recordedAt: Timestamp
+
+    public init(fix: FixID, target: FixTarget, original: FixValue, ours: FixValue, recordedAt: Timestamp) {
+        self.fix = fix
+        self.target = target
+        self.original = original
+        self.ours = ours
+        self.recordedAt = recordedAt
+    }
+
+    public var description: String { "\(fix.rawValue): \(target) was \(original), ours \(ours)" }
+    public var customMirror: Mirror { Mirror(self, children: []) }
+}
+
+/// The helper's record of its fixes: written before each change, read to take the changes back.
+/// It holds the originals, so it is kept where only root can read it.
+public struct FixRecord: Equatable, Codable, Sendable, CustomStringConvertible, CustomReflectable {
+    /// In the order of the fixes.
+    public var entries: [FixRecordEntry] = []
+
+    public init() {}
+
+    public func entry(for target: FixTarget) -> FixRecordEntry? {
+        entries.first { $0.target == target }
+    }
+
+    /// Call with the steps of a plan BEFORE carrying them out.
+    ///
+    /// The original on record is the value before the helper's first change, and a later step
+    /// keeps it, whatever value that step starts from. From the helper's own value (the exit moved
+    /// on and the region follows it) that is plain: the value replaced is no original, and putting
+    /// it back would restore the disguise. From any other value too: what replaced the helper's
+    /// value while its change stood may be the system's doing (a stored city written again when
+    /// the helper changed the zone, the helper's own value spelled anew), which would bring a trace
+    /// of the disguise, or the disguise itself, back as an original. Taking the fixes back gives
+    /// the Mac back as it was before ZoneCloak, as the helper's other originals do. A step back to
+    /// the original leaves nothing of the helper's, so nothing stays on record.
+    public mutating func record(_ steps: [FixStep], at now: Timestamp) {
+        for step in steps {
+            var entry = FixRecordEntry(fix: step.fix, target: step.target, original: step.original, ours: step.value, recordedAt: now)
+            if let existing = self.entry(for: step.target) {
+                entry.original = existing.original
+                entry.recordedAt = existing.recordedAt
+            }
+            entries.removeAll { $0.target == step.target }
+            if entry.ours != entry.original { entries.append(entry) }
+        }
+        entries.sort { $0.target.order < $1.target.order }
+    }
+
+    /// Call with `FixRestore.forget` after the steps of the restore have succeeded.
+    public mutating func forget(_ targets: [FixTarget]) {
+        entries.removeAll { targets.contains($0.target) }
+    }
+
+    public var description: String {
+        "fix record: \(entries.count) setting(s)" + (entries.isEmpty ? "" : " (" + entries.map(\.fix.rawValue).joined(separator: ", ") + ")")
+    }
+
+    public var customMirror: Mirror { Mirror(self, children: []) }
+}
+
+/// A setting the helper changed whose value is now neither the helper's nor the original.
+public struct FixConflict: Equatable, Sendable, CustomStringConvertible, CustomReflectable {
+    public var fix: FixID
+    public var target: FixTarget
+    public var ours: FixValue
+    public var found: FixValue
+
+    public init(fix: FixID, target: FixTarget, ours: FixValue, found: FixValue) {
+        self.fix = fix
+        self.target = target
+        self.ours = ours
+        self.found = found
+    }
+
+    public var description: String { "\(fix.rawValue): \(target) changed since (ours \(ours), found \(found))" }
+    public var customMirror: Mirror { Mirror(self, children: []) }
+}
+
+/// What taking fixes back takes.
+public struct FixRestore: Equatable, Sendable, CustomStringConvertible, CustomReflectable {
+    /// Put the originals back: set each target to the step's value.
+    public var steps: [FixStep] = []
+    /// Drop these from the record once the steps have succeeded (also those already back as they were).
+    public var forget: [FixTarget] = []
+    /// Changed by somebody since: left as they are, kept on record, reported.
+    public var conflicts: [FixConflict] = []
+    /// Could not be read: left as they are and kept on record, to be tried again.
+    public var unreadable: [FixTarget] = []
+
+    public init() {}
+
+    public var isClean: Bool { conflicts.isEmpty && unreadable.isEmpty }
+
+    public var description: String {
+        "restore: \(steps.count) step(s), \(forget.count) to forget, \(conflicts.count) conflict(s), \(unreadable.count) unreadable"
+    }
+
+    public var customMirror: Mirror { Mirror(self, children: []) }
+}
+
+public enum FixPlan {
+    /// The steps that bring the wanted fixes about, in the order of the fixes. A setting that
+    /// already has the fixed value needs none (planning again after the steps gives nothing), and
+    /// one that cannot be read gets none (see `blockers`).
+    public static func plan(current: FixFacts, wanted: Set<FixID>, exitCountry: String?) -> [FixStep] {
+        evaluate(current, wanted, exitCountry).steps
+    }
+
+    /// The wanted fixes that cannot be carried out, or only in part, and why.
+    public static func blockers(current: FixFacts, wanted: Set<FixID>, exitCountry: String?) -> [FixBlocker] {
+        evaluate(current, wanted, exitCountry).blockers
+    }
+
+    /// The steps that take the recorded fixes back (all of them, or those in `fixes`): three-way,
+    /// as `Manifest` does. A setting that still holds the helper's value gets its original back; one
+    /// that already holds the original is only forgotten; anything else is somebody's choice since,
+    /// which is never overwritten.
+    public static func restore(record: FixRecord, current: FixFacts, fixes: Set<FixID>? = nil) -> FixRestore {
+        var out = FixRestore()
+        for entry in record.entries where fixes?.contains(entry.fix) ?? true {
+            guard let found = current.value(of: entry.target) else {
+                out.unreadable.append(entry.target)
+                continue
+            }
+            if found == entry.original {
+                out.forget.append(entry.target)
+            } else if found == entry.ours {
+                out.steps.append(FixStep(fix: entry.fix, target: entry.target, original: found, value: entry.original))
+                out.forget.append(entry.target)
+            } else {
+                out.conflicts.append(FixConflict(fix: entry.fix, target: entry.target, ours: entry.ours, found: found))
+            }
+        }
+        return out
+    }
+
+    private static func evaluate(_ current: FixFacts, _ wanted: Set<FixID>, _ exitCountry: String?)
+        -> (steps: [FixStep], blockers: [FixBlocker]) {
+        var steps: [FixStep] = []
+        var blockers: [FixBlocker] = []
+        func block(_ fix: FixID, _ reason: FixBlockReason) {
+            let blocker = FixBlocker(fix: fix, reason: reason)
+            if !blockers.contains(blocker) { blockers.append(blocker) }
+        }
+        func change(_ fix: FixID, _ target: FixTarget, from original: FixValue, to value: FixValue) {
+            if original != value { steps.append(FixStep(fix: fix, target: target, original: original, value: value)) }
+        }
+
+        for fix in FixID.allCases where wanted.contains(fix) {
+            switch fix {
+            case .locationServicesOff:
+                guard let on = current.locationServices else { block(fix, .unreadable); continue }
+                change(fix, .locationServices, from: .flag(on), to: .flag(false))
+
+            case .automaticZoneOff:
+                guard let on = current.automaticZone else { block(fix, .unreadable); continue }
+                change(fix, .automaticZone, from: .flag(on), to: .flag(false))
+
+            case .cityKeysRemoved:
+                guard let keys = current.cityKeys else { block(fix, .unreadable); continue }
+                for (key, value) in keys.sorted(by: { FixTarget.cityKey($0.key).order < FixTarget.cityKey($1.key).order }) {
+                    change(fix, .cityKey(key), from: .blob(value), to: .absent)
+                }
+
+            case .ipv6OffOnPhysical:
+                // On a network without IPv4 this would cut the Mac off, the VPN client's own way
+                // to its server included.
+                guard current.uplinkHasIPv4 else { block(fix, .ipv6OnlyNetwork); continue }
+                guard let services = current.networkServices else { block(fix, .unreadable); continue }
+                for service in services.filter(\.physical).sorted(by: { $0.name < $1.name }) {
+                    guard let mode = service.ipv6 else { block(fix, .unreadable); continue }
+                    // Link-local only has no global address and no way out either: that is the
+                    // user's own fix (the environment check advised it), and it is left alone.
+                    if mode == .off || mode == .linkLocal { continue }
+                    change(fix, .ipv6(service: service.name), from: .ipv6(mode), to: .ipv6(.off))
+                }
+
+            case .genericComputerName:
+                guard let names = current.names else { block(fix, .unreadable); continue }
+                let name = genericName(modelFamily: current.modelFamily)
+                let local = localHostName(from: name)
+                // A generic name is the same on many Macs, so another device on the network may
+                // have it already: macOS then numbers it ("MacBook Pro (2)", "MacBook-Pro-2").
+                // The numbered name gives away no more; setting it back would only have it
+                // numbered again, at every check of the fixes.
+                if !isNumbered(names.computerName, name, open: " (", close: ")") {
+                    change(fix, .computerName, from: .text(names.computerName), to: .text(name))
+                }
+                if !isNumbered(names.localHostName, local, open: "-", close: "") {
+                    change(fix, .localHostName, from: .text(names.localHostName), to: .text(local))
+                }
+                // A host name nobody set is not set now either: the system then answers with the
+                // local host name, which is generic already.
+                if let host = names.hostName { change(fix, .hostName, from: .text(host), to: .text(local)) }
+
+            case .regionFollowsExit:
+                guard let country = countryCode(exitCountry) else { block(fix, .noExitCountry); continue }
+                guard let found = current.regionFormat, let format = regionFormat(keeping: found, country: country) else {
+                    block(fix, .unreadable)
+                    continue
+                }
+                change(fix, .regionFormat, from: .text(found), to: .text(format))
+
+            case .ipconfigVerboseOff:
+                guard let on = current.ipconfigVerbose else { block(fix, .unreadable); continue }
+                change(fix, .ipconfigVerbose, from: .flag(on), to: .flag(false))
+            }
+        }
+        return (steps, blockers)
+    }
+
+    // MARK: The generic name
+
+    /// The name a Mac of this family gets: the family itself ("MacBook Pro"), as on a Mac nobody
+    /// has named. Only Apple's words for its models are taken, so that whatever the caller hands
+    /// over (a model identifier such as "Mac15,3", a name somebody typed) cannot become the name;
+    /// anything else gives "Mac", which is generic too.
+    public static func genericName(modelFamily: String?) -> String {
+        guard let family = modelFamily else { return fallbackName }
+        let words = family.split(separator: " ").map(String.init)
+        guard let first = words.first, familyHeads.contains(first), words.count <= 3,
+              words.dropFirst().allSatisfy(familyWords.contains) else { return fallbackName }
+        return words.joined(separator: " ")
+    }
+
+    /// Whether `found` is `name` as macOS numbers a name that another device on the network uses:
+    /// "MacBook Pro (2)", "MacBook-Pro-2". Nothing else after the name counts, not even a number
+    /// with a leading zero.
+    static func isNumbered(_ found: String, _ name: String, open: String, close: String) -> Bool {
+        let found = Array(found.unicodeScalars)
+        let head = Array((name + open).unicodeScalars)
+        let tail = Array(close.unicodeScalars)
+        guard found.count > head.count + tail.count, found.starts(with: head), found.suffix(tail.count).elementsEqual(tail) else {
+            return false
+        }
+        let number = found[head.count..<(found.count - tail.count)]
+        return number.count <= 4 && number.first != "0" && number.allSatisfy { $0.value >= 48 && $0.value <= 57 }
+    }
+
+    static let fallbackName = "Mac"
+    static let familyHeads: Set<String> = ["Mac", "MacBook", "iMac"]
+    static let familyWords: Set<String> = ["Pro", "Air", "mini", "Studio", "Neo"]
+
+    /// The local host name macOS makes of a computer name: spaces become hyphens, what a host name
+    /// cannot hold is dropped ("Anna's MacBook Pro" becomes "Annas-MacBook-Pro"), at most 63
+    /// characters.
+    public static func localHostName(from name: String) -> String {
+        var out = String.UnicodeScalarView()
+        var hyphen = true                       // no hyphen at the start
+        for scalar in name.unicodeScalars {
+            if isASCIILetter(scalar) || (scalar.value >= 48 && scalar.value <= 57) {
+                out.append(scalar)
+                hyphen = false
+            } else if scalar == " " || scalar == "-" {
+                if !hyphen { out.append("-") }
+                hyphen = true
+            }
+        }
+        var result = String(String(out).prefix(63))
+        while result.hasSuffix("-") { result.removeLast() }
+        return result.isEmpty ? fallbackName : result
+    }
+
+    // MARK: The region format
+
+    /// A country code as the exit's geolocation gives it ("jp" or "JP"): two letters, upper case.
+    /// Codes some databases use for no country (unknown, the European Union, Asia/Pacific) are
+    /// none.
+    public static func countryCode(_ raw: String?) -> String? {
+        guard let raw = raw, raw.unicodeScalars.count == 2, raw.unicodeScalars.allSatisfy(isASCIILetter) else { return nil }
+        let code = raw.uppercased()
+        return notCountries.contains(code) ? nil : code
+    }
+
+    static let notCountries: Set<String> = ["ZZ", "XX", "EU", "AP"]
+
+    /// The region format for the exit's country in the user's language: "<language>_<COUNTRY>",
+    /// the script kept with the language ("zh-Hans_CN" becomes "zh-Hans_JP"). Keywords after "@"
+    /// go: one can name the home region on its own ("rg"), others its currency. `nil` when the
+    /// current format names no language.
+    public static func regionFormat(keeping current: String, country: String) -> String? {
+        guard let country = countryCode(country) else { return nil }
+        let base = current.split(separator: "@", maxSplits: 1, omittingEmptySubsequences: false).first.map(String.init) ?? ""
+        // Empty parts are kept: in "_CN" the first part, the language, is missing, and the region
+        // must not be taken for one ("cn").
+        let subtags = base.split(omittingEmptySubsequences: false, whereSeparator: { $0 == "_" || $0 == "-" }).map(String.init)
+        guard let language = subtags.first, (2...3).contains(language.unicodeScalars.count),
+              language.unicodeScalars.allSatisfy(isASCIILetter) else { return nil }
+        var kept = language.lowercased()
+        if subtags.count > 1, subtags[1].unicodeScalars.count == 4, subtags[1].unicodeScalars.allSatisfy(isASCIILetter) {
+            kept += "-" + subtags[1].prefix(1).uppercased() + subtags[1].dropFirst().lowercased()
+        }
+        return kept + "_" + country
+    }
+
+    private static func isASCIILetter(_ s: Unicode.Scalar) -> Bool {
+        (s.value >= 65 && s.value <= 90) || (s.value >= 97 && s.value <= 122)
+    }
+}
