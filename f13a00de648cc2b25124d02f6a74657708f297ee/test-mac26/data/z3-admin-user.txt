@@ -1,0 +1,7 @@
+2026-12-01 20:18:56.758 sysadminctl[26545:145440] ----------------------------
+2026-12-01 20:18:56.759 sysadminctl[26545:145440] No clear text password or interactive option was specified (adduser, change/reset password will not allow user to use FDE) !
+2026-12-01 20:18:56.759 sysadminctl[26545:145440] ----------------------------
+IOServiceMatchingfailed for: AppleM2ScalerParavirtDriver
+2026-12-01 20:18:57.363 sysadminctl[26545:145440] Creating user record…
+2026-12-01 20:18:58.208 sysadminctl[26545:145440] Assigning UID: 502 GID: 20
+2026-12-01 20:18:59.069 sysadminctl[26545:145440] Creating home directory at /Users/zcz3admin

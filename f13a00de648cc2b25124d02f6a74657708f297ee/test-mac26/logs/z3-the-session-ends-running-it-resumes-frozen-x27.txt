@@ -1,0 +1,2 @@
+{"all": 0.0, "gone": [], "label": "session-frozen", "seconds": {"11067": 0.0, "9074": 0.0}, "want": "stopped"}
+not run: the agent has no hook that says the session is ending (unknown debug command 'session-ending')
