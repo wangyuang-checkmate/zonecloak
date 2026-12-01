@@ -22,6 +22,9 @@ if arguments.first == "probe-client" {
 if arguments.first == "probe-resolver" {
     ProbeResolver.run(arguments)
 }
+if arguments.first == "probe-coalitions" {
+    ProbeCoalitions.run(arguments)
+}
 
 if arguments.isEmpty && isatty(STDIN_FILENO) == 0 {
     // Top-level code runs on the main thread; say so, so that the main-actor types can be used.

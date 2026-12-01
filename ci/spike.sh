@@ -37,6 +37,9 @@ out_of_time() { [ $(( $(date +%s) - started_at )) -ge "$budget" ]; }
 # K1: finding the VPN client's control interface with nothing from the user, against a real mihomo.
 # shellcheck source=ci/spike/k1.sh
 . "$ZC_ROOT/ci/spike/k1.sh"
+# W1 and E1b: WebKit's processes and whom they work for; refreshing the Preboot copy of the zone.
+# shellcheck source=ci/spike/round2.sh
+. "$ZC_ROOT/ci/spike/round2.sh"
 
 # run_probe APP NAME [open options...] -- [probe arguments...]
 # Starts a probe through LaunchServices and waits for data/NAME.json.
@@ -1109,6 +1112,8 @@ for experiment in $experiments; do
     H1) h1 ;;
     H2) h2 ;;
     K1) k1 ;;
+    W1) w1 ;;
+    E1b) e1b ;;
     *) skip "experiment $experiment" "not implemented yet" ;;
   esac
 done
