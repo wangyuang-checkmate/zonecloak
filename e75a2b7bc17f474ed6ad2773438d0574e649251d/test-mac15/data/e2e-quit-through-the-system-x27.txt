@@ -1,0 +1,4 @@
+idle: process 40370 was gone after about 0.3 s
+busy: the restart that was under way answered with exit 0
+busy: the tool was gone about 10 s after the question was sent
+busy: the tool was asked while the restart was under way and answered "later"
