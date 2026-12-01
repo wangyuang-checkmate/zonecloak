@@ -1,0 +1,19 @@
+unknown command 'frobnicate'
+
+usage: zonecloak <command>
+
+  status [--json]                 the protection: protected or frozen, why, what to do
+  environment [--json]            check what this Mac shows other apps around the VPN (read-only;
+                                  the report holds conclusions, no zone names or addresses)
+  doctor                          ask the system helper for its read-only self-test
+  show [overview|apps|zone|check|settings]
+                                  open the ZoneCloak window, on that page
+  restore                         undo what ZoneCloak changed in your own settings
+  autostart off                   remove the login item of ZoneCloak 0.2
+  quit                            quit ZoneCloak (its LaunchAgent starts it again; protection
+                                  is switched off in the window)
+  version
+
+ZoneCloak 0.3 sets the system time zone itself, from the VPN exit. The commands of 0.2 that
+gave apps a zone of their own (zone, rule, open, relaunch, cancel, resume, enable, disable)
+are gone: use the window.

@@ -1,0 +1,13 @@
+    coalition: 893
+    checkin time = 39 seconds ago, 2026/12/01 22:00:44 ( 39.2222 seconds ago )
+34) "ZoneCloak" ASN:0x0-0x2a02a: 
+    bundleID="app.zonecloak.ZoneCloak"
+    bundle path="/Users/runner/work/zonecloak/zonecloak/dist/apps/x27/ZoneCloak.app"
+    executable path="/Users/runner/work/zonecloak/zonecloak/dist/apps/x27/ZoneCloak.app/Contents/MacOS/zonecloak"
+    pid = 1865 token=[sess=100002 pid=1865 uid:501,501,501 g:20,20 pV:4019] type="UIElement" flavor=3 Version="54" fileType="APPL" creator="????" Arch=ARM64 
+    coalition: 951  { 1865 1866 }
+    launch time =  9 seconds ago, 2026/12/01 22:01:14 ( 9.08324 seconds ago )
+    checkin time = 9 seconds ago, 2026/12/01 22:01:14 ( 9.02609 seconds ago )
+    launch to checkin time: 0.0571561 seconds
+35) "Shortcuts" ASN:0x0-0x2b02b: 
+    bundleID="com.apple.WorkflowKit.ShortcutsViewService"
