@@ -447,3 +447,50 @@ final class EnvironmentTests: XCTestCase {
         XCTAssertFalse(personal("", user: "anna", full: "Anna Smith"))
     }
 }
+
+/// The lock of 0.3.0 and the report must never disagree about the network: over every
+/// combination of the facts that decide it, a condition holds exactly when the report's VPN,
+/// IPv6 or DNS line is not fine.
+final class LeakConditionTests: XCTestCase {
+    func testTheConditionsAndTheReportAgreeOnEveryCombination() {
+        typealias Path = EnvironmentFacts.Path
+        let paths: [Path] = [.tunnel, .physical, .local, .none, .unknown]
+        let proxies: [EnvironmentFacts.Proxy] = [.none, .local(listening: true), .local(listening: false), .remote, .automatic]
+        let dnsSets: [[Path]] = [[], [.tunnel], [.physical], [.tunnel, .physical], [.local], [.none], [.unknown], [.tunnel, .none]]
+        var combinations = 0
+        for ipv4 in paths {
+            for ipv6 in paths {
+                for proxy in proxies {
+                    for dns in dnsSets {
+                        for bound in [false, true] {
+                            let facts = EnvironmentFacts(proxy: proxy, ipv4: ipv4, ipv6: ipv6, dns: dns, dnsBound: bound)
+                            let lines = EnvironmentCheck.assess(facts, target: nil, language: .en)
+                            func fine(_ id: String) -> Bool {
+                                guard let line = lines.first(where: { $0.id == id }) else { return false }
+                                return line.verdict == .good || line.verdict == .info
+                            }
+                            let conditions = EnvironmentCheck.conditions(facts)
+                            let network: Set<LeakCondition> = [.noTunnel, .proxyOnly, .proxyNotListening, .automaticProxy, .routeUnknown]
+                            XCTAssertEqual(conditions.isDisjoint(with: network), fine("vpn"), "vpn: \(facts)")
+                            // Offline is said as a note, and is a condition of its own (nothing can be checked then).
+                            XCTAssertEqual(conditions.contains(.offline),
+                                           lines.first { $0.id == "vpn" }?.text == Strings.text(.envVPNOffline, .en), "offline: \(facts)")
+                            XCTAssertEqual(!conditions.contains(.ipv6OutsideTunnel) && !conditions.contains(.ipv6Unknown), fine("ipv6"),
+                                           "ipv6: \(facts)")
+                            XCTAssertEqual(!conditions.contains(.dnsOutsideTunnel) && !conditions.contains(.dnsUnknown), fine("dns"),
+                                           "dns: \(facts)")
+                            combinations += 1
+                        }
+                    }
+                }
+            }
+        }
+        XCTAssertEqual(combinations, 5 * 5 * 5 * 8 * 2)
+    }
+
+    func testAMacThatSendsEverythingIntoTheTunnelHasNoCondition() {
+        XCTAssertEqual(EnvironmentCheck.conditions(WindowSamples.environmentClean), [])
+        XCTAssertEqual(EnvironmentCheck.conditions(WindowSamples.environmentFound), [.ipv6OutsideTunnel, .dnsOutsideTunnel])
+        XCTAssertEqual(EnvironmentCheck.conditions(EnvironmentFacts(proxy: .none, ipv4: .none, ipv6: .none, dns: [.none])), [.offline])
+    }
+}
