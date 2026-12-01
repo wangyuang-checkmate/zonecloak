@@ -365,8 +365,17 @@ final class AgentServiceTests: XCTestCase {
         XCTAssertEqual(record.entry(for: .regionFormat)?.original, .text("zh-Hans_CN"))
         XCTAssertEqual(agent.state.fixes.status[.regionFollowsExit], .applied)
         XCTAssertEqual(agent.state.fixes.status[.cityKeysRemoved], .applied)
+        // The stored city is gone without its original: it names the home, and the state directory
+        // is readable by every unsandboxed app of the user (review agent-json-keeps-real-city).
+        XCTAssertEqual(record.entries.map(\.target), [.regionFormat])
+        let onDisk = try? Data(contentsOf: store.home.appendingPathComponent("agent.json"))
+        XCTAssertNotNil(onDisk)
+        XCTAssertFalse(String(decoding: onDisk ?? Data(), as: UTF8.self).contains("selected_city"))
         // A heartbeat carried the confirmed exit; the helper took the submission.
         XCTAssertTrue(host.sent.contains { if case .submitExit = $0 { return true } else { return false } })
+        // The exit check's conclusions are logged by kind, with no zone in them.
+        XCTAssertTrue(host.lines.contains("the exit check: confirmed"), "\(host.lines)")
+        XCTAssertFalse(host.lines.contains { $0.contains("Asia/") || $0.contains("Tokyo") })
     }
 
     func testTheAgentFreezesItsUsersProtectedAppsWhenTheHelperFallsSilentAndLetsThemGoWhenItAnswers() {

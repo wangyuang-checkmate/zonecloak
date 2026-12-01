@@ -199,6 +199,14 @@ public enum EnvironmentProbe {
         return name
     }
 
+    /// Whether traffic of `family` to the internet leaves by a tunnel right now: the route the
+    /// kernel picks for the same address as `read()` (nothing is sent). `false` without a route.
+    public static func internetGoesThroughTunnel(_ family: IPFamily) -> Bool {
+        let address = family == .ipv6 ? internetIPv6 : internetIPv4
+        guard case .interface(let name) = routeInterface(to: address, port: 443, interfaces: InterfaceAddresses.read()) else { return false }
+        return EnvironmentParse.path(ofInterface: name) == .tunnel
+    }
+
     enum RouteAnswer: Equatable {
         case noRoute
         case unknown

@@ -222,7 +222,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         })
         // The user came back to this session (fast user switching): it goes on.
         observers.append(workspace.addObserver(forName: NSWorkspace.sessionDidBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.agent.notice(.sessionResumed) }
+            MainActor.assumeIsolated {
+                self?.logoutAnnouncedAt = nil
+                self?.agent.notice(.sessionResumed)
+            }
         })
         observers.append(workspace.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.agent.notice(.woke) }
@@ -258,9 +261,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     // MARK: Ending
 
-    /// A logout, restart or shut down was announced, and not long ago.
+    /// A logout, restart or shut down was announced, and not longer ago than the agent and the
+    /// helper keep a session "ending": a logout that was called off does not make every later end
+    /// of this process (an update, an uninstall) suspend the lock again for that long.
     private var sessionIsEnding: Bool {
-        logoutAnnouncedAt.map { Date().timeIntervalSince($0) < 300 } ?? false
+        logoutAnnouncedAt.map { Date().timeIntervalSince($0) < ProtectionAgent.sessionEndingLimit } ?? false
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {

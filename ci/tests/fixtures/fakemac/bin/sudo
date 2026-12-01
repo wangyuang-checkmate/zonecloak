@@ -7,6 +7,11 @@
 #   FAKE_SUDO_UID    the user sudo reports (default FAKE_UID, else 501)
 #   FAKE_SUDO_BEFORE a shell command run first, the first time only: what another program of the
 #                    person could do while sudo asks for the password (replace the download)
+#   FAKE_SUDO_INTERRUPT  Ctrl-C, which a terminal sends to the whole process group (the test starts
+#                    the script in a group of its own): "prompt" at the password prompt, and nothing
+#                    is run; "root" while the command runs, which goes on (it ignores the signal,
+#                    as root's parts of the scripts do). At the FAKE_SUDO_INTERRUPT_CALL-th sudo
+#                    (default the first).
 # A long argument (the text of a shell function) is recorded as <script>.
 line='sudo'
 for argument in "$@"; do
@@ -16,6 +21,12 @@ printf '%s\n' "$line" >>"$ZC_FAKE/calls.log"
 if [ -n "${FAKE_SUDO_BEFORE:-}" ] && [ ! -e "$ZC_FAKE/sudo-before-done" ]; then
   : >"$ZC_FAKE/sudo-before-done"
   /bin/bash -c "$FAKE_SUDO_BEFORE"
+fi
+if [ -n "${FAKE_SUDO_INTERRUPT:-}" ] && [ "$(grep -c '^sudo' "$ZC_FAKE/calls.log")" -eq "${FAKE_SUDO_INTERRUPT_CALL:-1}" ]; then
+  case "$FAKE_SUDO_INTERRUPT" in
+    prompt) kill -INT 0; exit 1 ;;
+    root) trap '' INT; kill -INT 0 ;;
+  esac
 fi
 if [ -n "${FAKE_SUDO_EXIT:-}" ]; then
   echo "sudo: 3 incorrect password attempts" >&2

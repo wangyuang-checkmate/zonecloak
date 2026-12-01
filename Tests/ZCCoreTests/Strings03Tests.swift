@@ -28,7 +28,7 @@ final class Strings03Tests: XCTestCase {
     /// The placeholders the window and the menu fill in, and nothing else.
     func testOnlyTheseTextsTakeSomethingFilledIn() {
         let expected: [StringKey: Set<String>] = [
-            .adTUNText: ["client"], .adGlobalText: ["client"], .adFakeIPText: ["client"], .adNodeText: ["client"],
+            .adTUNText: ["client"], .adGlobalText: ["client"], .adFakeIPText: ["client"], .adNodeText: ["client"], .adAnotherText: ["client"],
             .adConnectText: ["client"], .adDNSText: ["client"], .adIPv6Text: ["client"],
             .adRestartTitle: ["apps"], .btnOpenApp: ["app"], .appsFull: ["count"], .appsCannotProtect: ["app"],
             .confirmManualTitle: ["zone"], .stFound: ["count"], .clRead: ["mode", "tun"], .migOwnZone: ["app"], .migRealZone: ["app"],

@@ -548,7 +548,13 @@ z3_vpn() {
 
 z3_follow() {
   local zone
-  wait_status "s.get('exit', {}).get('state') == 'confirmed' and s.get('acceptedZone')" 300 follow || return 1
+  if ! wait_status "s.get('exit', {}).get('state') == 'confirmed' and s.get('acceptedZone')" 300 follow; then
+    # The agent's own word on why: "failed (noAgreement)" means the location services did not
+    # agree on this runner's address, and the window advises another node.
+    "$zc" debug dump --page overview --lang en >"$data/z3-agent-overview-follow.txt" 2>&1
+    cat "$state"/logs/*.log 2>/dev/null | grep "the exit check:" | tail -n 5
+    return 1
+  fi
   zone="$(status_value "$data/z3-status-follow.json" acceptedZone)"
   [ -n "$zone" ] || { echo "the helper's status names no accepted zone"; return 1; }
   local deadline=$((SECONDS + 30))

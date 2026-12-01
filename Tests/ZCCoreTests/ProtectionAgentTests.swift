@@ -303,6 +303,17 @@ final class ProtectionAgentTests: XCTestCase {
         let leak = AgentSim { $0.status.lock = LockState(frozen: true, reasons: [.dnsUnknown], since: 0) }
         leak.advance(300)
         XCTAssertEqual(leak.exitRequests, 0)
+        // The session is ending: the helper's lock is suspended and names no reason, while the VPN
+        // client may already be gone (review: agent-gate-open-during-session-ending).
+        let ending = AgentSim()
+        ending.send(.sessionEnding)
+        ending.advance(170)
+        XCTAssertEqual(ending.exitRequests, 0)
+        // The helper says the session is ending (an agent started again after a logout was called
+        // off has not heard it itself), with a lock that names no reason.
+        let told = AgentSim { $0.status.sessionEnding = true }
+        told.advance(300)
+        XCTAssertEqual(told.exitRequests, 0)
         // Clear: the exit is measured and proposed.
         let clear = AgentSim()
         clear.runUntilConfirmed()
@@ -413,6 +424,32 @@ final class ProtectionAgentTests: XCTestCase {
         sim.helperAnswers = false
         sim.advance(60)
         XCTAssertFalse(sim.actions.contains { if case .freezeOwn = $0 { return true } else { return false } })
+    }
+
+    func testProtectionSwitchedOffIsRememberedAcrossARestartOfTheAgent() {
+        // The helper says off, then stops answering; the agent restarts (login, KeepAlive) and the
+        // helper is still silent: nothing is frozen (review: protection-off-forgotten-on-restart).
+        let first = AgentSim(persisted: ProtectionAgentPersisted(protectedApps: [AgentSim.safari]))
+        first.status.enabled = false
+        first.advance(5)
+        XCTAssertEqual(first.agent.persisted.enabled, false)
+        XCTAssertTrue(first.actions.contains(.persist))
+        let again = AgentSim(persisted: first.agent.persisted) { $0.helperAnswers = false }
+        again.advance(60)
+        XCTAssertFalse(again.actions.contains { if case .freezeOwn = $0 { return true } else { return false } })
+        XCTAssertFalse(again.agent.snapshot(at: again.time).agentFreezes)
+        XCTAssertFalse(again.agent.snapshot(at: again.time).enabled)
+        // On again, as the helper said last: the agent's own freeze holds after a restart.
+        let on = AgentSim(persisted: ProtectionAgentPersisted(protectedApps: [AgentSim.safari]))
+        on.advance(5)
+        XCTAssertEqual(on.agent.persisted.enabled, true)
+        let restarted = AgentSim(persisted: on.agent.persisted) { $0.helperAnswers = false }
+        restarted.advance(16)
+        XCTAssertTrue(restarted.actions.contains(.freezeOwn([AgentSim.safari])))
+        // A file from before the field existed: taken as on.
+        let old = try? JSONDecoder().decode(ProtectionAgentPersisted.self, from: Data(#"{"protectedApps":[]}"#.utf8))
+        XCTAssertNotNil(old)
+        XCTAssertNil(old?.enabled)
     }
 
     func testFrozenProcessesOfAnEarlierRunAreTakenUpAgainWhileTheHelperStaysSilent() {

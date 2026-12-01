@@ -936,13 +936,17 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
     /// what a name and a verdict may be: short words, never a value); `nil` when it has none to
     /// give. The window's self-test page reads them.
     public var selfTest: [String: String]?
+    /// Whether the session is ending (`HelperSessionState`): the lock is suspended then and names
+    /// no reason, so it says nothing about where traffic leaves this Mac; no agent may take it for a
+    /// clear path (review: agent-gate-open-during-session-ending). On the wire only when true.
+    public var sessionEnding: Bool
 
     /// The most checks a self-test reports, and the longest name of a check or a verdict.
     public static let maxSelfTestChecks = 16
     public static let maxSelfTestWord = 32
 
     public init(record: HelperRecord, lock: LockState, exit: ExitState, fixes: [FixID: FixStatus], cannotHide: [CannotHide],
-                selfTest: [String: String]? = nil) {
+                selfTest: [String: String]? = nil, sessionEnding: Bool = false) {
         protocolVersion = HelperChannel.protocolVersion
         enabled = record.enabled
         following = record.following
@@ -955,6 +959,7 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
         self.fixes = fixes
         self.cannotHide = CannotHide.ordered(cannotHide)
         self.selfTest = selfTest.flatMap { HelperStatus.isSelfTest($0) ? $0 : nil }
+        self.sessionEnding = sessionEnding
     }
 
     /// A self-test's verdicts as the status may carry them: at most `maxSelfTestChecks`, each name
@@ -973,7 +978,8 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
     // Exactly these fields; the optional ones are left out when there is nothing to say.
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: WireKey.self)
-        try WireKey.expect(HelperStatus.fields, optional: ["followingSince", "acceptedZone", "selfTest"], in: container)
+        try WireKey.expect(HelperStatus.fields, optional: ["followingSince", "acceptedZone", "selfTest", "sessionEnding"],
+                           in: container)
         protocolVersion = try container.decode(Int.self, forKey: "protocolVersion")
         enabled = try container.decode(Bool.self, forKey: "enabled")
         following = try container.decode(HelperRecord.Following.self, forKey: "following")
@@ -996,6 +1002,7 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
         if let verdicts = selfTest, !HelperStatus.isSelfTest(verdicts) {
             throw DecodingError.dataCorruptedError(forKey: "selfTest", in: container, debugDescription: "not a self-test's verdicts")
         }
+        sessionEnding = try container.decodeIfPresent(Bool.self, forKey: "sessionEnding") ?? false
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -1012,6 +1019,7 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
         try container.encode(Dictionary(uniqueKeysWithValues: fixes.map { ($0.key.rawValue, $0.value.rawValue) }), forKey: "fixes")
         try container.encode(cannotHide, forKey: "cannotHide")
         try container.encodeIfPresent(selfTest, forKey: "selfTest")
+        if sessionEnding { try container.encode(true, forKey: "sessionEnding") }
     }
 
     public var description: String {
@@ -1022,6 +1030,7 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
                      lock.frozen ? "frozen (\(lock.reasons.map(\.rawValue).joined(separator: ", ")))" : "not frozen",
                      "exit \(exit)", "\(applied) of \(fixes.count) fixes applied",
                      "cannot hide: " + (cannotHide.isEmpty ? "nothing" : cannotHide.map(\.rawValue).joined(separator: ", "))]
+            + (sessionEnding ? ["the session is ending"] : [])
         return "helper status (" + parts.joined(separator: "; ") + ")"
     }
 

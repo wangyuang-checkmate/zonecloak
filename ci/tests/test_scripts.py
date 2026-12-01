@@ -936,6 +936,40 @@ class RefusalTests(InstallTestCase):
         self.assertEqual(self.mac.calls("helper %s admin status" % NEW), [], "no process, no answer to ask for")
         self.assertNothingInstalled()
 
+    def test_answer_that_admin_gave_itself_is_not_the_helpers(self):
+        # The helper died at its start: "admin" finds the record free and answers offline
+        # ("running":false, exit 0). That is no running helper (review INST-2).
+        run = self.install(FAKE_HELPER_OFFLINE=NEW)
+        self.assertEqual(run.code, 1)
+        self.assertIn("The system helper did not answer within 30 seconds", run.err)
+        self.assertEqual(len(self.mac.calls("helper %s admin status --json" % NEW)), 30)
+        self.assertNothingInstalled()
+
+    def test_new_helper_puts_back_what_it_changed_before_its_record_goes(self):
+        # A new helper applies its fixes within a second of starting, and their originals are only
+        # in its record: a rollback has it put them back first (review INST-1).
+        run = self.install(FAKE_HELPER_SILENT=NEW)
+        self.assertEqual(run.code, 1)
+        calls = self.mac.calls()
+        self.assertLess(self.index_of(calls, "helper %s admin restore-all" % NEW), self.index_of(calls, "launchctl bootout system/" + HELPER))
+        self.assertEqual(len(self.mac.calls("helper %s admin restore-all" % NEW)), 1)
+        self.assertTrue(os.path.exists(os.path.join(self.mac.fake, "helper-restored")))
+        self.assertNothingInstalled()
+
+    def test_helper_that_cannot_put_back_what_it_changed_keeps_its_program_and_record(self):
+        run = self.install(FAKE_HELPER_SILENT=NEW, FAKE_RESTORE_ALL_EXIT="1")
+        self.assertEqual(run.code, 1)
+        # Asked while it ran, and again by "admin" itself once it was out of launchd.
+        self.assertEqual(len(self.mac.calls("helper %s admin restore-all" % NEW)), 2)
+        self.assertIsNone(self.mac.job("system", HELPER))
+        self.assertTrue(os.path.isfile(self.mac.helper), "the uninstaller needs it to put things back")
+        self.assertTrue(os.path.isdir(self.mac.helper_data))
+        self.assertFalse(os.path.lexists(self.mac.daemon_plist), "it does not start again on its own")
+        self.assertIn("could not put back the fixes it had made", run.err)
+        self.assertIn("releases/download/v%s/uninstall.sh | bash" % NEW, run.err)
+        self.assertEqual(os.listdir(self.mac.applications), [])
+        self.assertFalse(os.path.lexists(self.mac.agent_plist))
+
 
 class TestHookTests(InstallTestCase):
     def test_hook_says_that_it_is_active(self):
@@ -986,6 +1020,11 @@ class LegacyUpdateTestCase(InstallTestCase):
         self.before = snapshot(self.mac.applications)
         self.state_before = snapshot(self.mac.state_dir)
 
+    def install(self, *arguments, **changes):
+        # The new agent lists what 0.2 protected at its first start, as the real one does.
+        changes.setdefault("FAKE_MIGRATES", NEW)
+        return super().install(*arguments, **changes)
+
     def assertOldVersionUntouched(self):
         self.assertEqual(snapshot(self.mac.applications), self.before)
         self.assertEqual(snapshot(self.mac.state_dir), self.state_before)
@@ -1022,8 +1061,12 @@ class LegacyUpdateTests(LegacyUpdateTestCase):
         self.assertEqual([call for call in calls if "autostart" in call], [])
         # The old version is never asked for a window, and the new one is.
         self.assertEqual([call for call in calls if call.endswith(" show")], ["zonecloak %s show" % NEW])
-        # The state directory is the new version's to take over, not the installer's to touch.
-        self.assertEqual(snapshot(self.mac.state_dir), self.state_before)
+        # The state directory is the new version's to take over, not the installer's to touch (the
+        # new agent listed what 0.2 protected there, an empty list here).
+        after = snapshot(self.mac.state_dir)
+        self.assertIn("migrated-protected.json", after)
+        del after["migrated-protected.json"]
+        self.assertEqual(after, self.state_before)
 
     def test_login_item_of_the_old_bundle_is_switched_off_before_it_quits(self):
         self.config(start_at_login=True)
@@ -1199,6 +1242,20 @@ class LegacyUpdateTests(LegacyUpdateTestCase):
         self.assertEqual(self.mac.protected(), [safari, "/System/Applications/Mail.app"])
         self.assertIn("skipped an app outside the Applications folders: /System/Volumes/Preboot/Elsewhere.app", run.err)
 
+    def test_list_not_handed_over_because_of_an_interruption_is_said(self):
+        # Ctrl-C at sudo's prompt for the hand-over: the new version is in place, and no later run
+        # hands the list over (review INST-4).
+        self.migrated("/Applications/Safari.app")
+        env = self.mac.environment({"FAKE_MIGRATES": NEW, "FAKE_SUDO_INTERRUPT": "prompt", "FAKE_SUDO_INTERRUPT_CALL": "2"})
+        with open(self.installer, "rb") as handle:
+            process = subprocess.Popen([BASH, "-s"], stdin=handle, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                       env=env, start_new_session=True)
+            out, err = process.communicate(timeout=120)
+        self.assertEqual(process.returncode, 130, err.decode("utf-8"))
+        self.assertIn("The apps of the 0.2 rules could not be handed to the system helper", err.decode("utf-8"))
+        self.assertIsNone(self.mac.protected())
+        self.assertEqual(version_of(self.app), NEW)
+
     def test_list_the_helper_does_not_take_is_kept_and_said(self):
         self.migrated("/Applications/Safari.app")
         run = self.install(FAKE_SET_PROTECTED_EXIT="1")
@@ -1212,6 +1269,17 @@ class LegacyUpdateTests(LegacyUpdateTestCase):
         self.assertEqual(run.code, 0, run.err)
         self.assertEqual(len(self.mac.calls("sudo ")), 1)
         self.assertIsNone(self.mac.protected())
+        self.assertNotIn("0.2 rules", run.err)
+
+    def test_list_the_new_agent_never_wrote_is_said(self):
+        # 0.2's configuration was there, and the new agent did not list it within its time: the
+        # apps 0.2 protected are not protected now, and the person is told (review INST-4).
+        run = self.install(FAKE_MIGRATES="")
+        self.assertEqual(run.code, 3, run.err)
+        self.assertIn("The apps of the 0.2 rules could not be handed to the system helper", run.err)
+        self.assertIn("0.2 规则里的 App 没能交给系统助手保护", run.err)
+        self.assertIsNone(self.mac.protected())
+        self.assertEqual(version_of(self.app), NEW)
 
     def test_session_variable_the_old_version_recorded_is_taken_back(self):
         self.mac.set_session_variable("TZ", "Asia/Tokyo")
@@ -1546,6 +1614,8 @@ class CurrentUpdateTests(InstallTestCase):
         self.assertIn("The system helper that ran before is running again.", run.err)
         self.assertIn("ZoneCloak is running again.", run.err)
         self.assertIsNotNone(self.mac.right(), "the right of the earlier installation stays")
+        # The earlier helper's record is its own, and it goes on with it: nothing is restored.
+        self.assertEqual(self.mac.calls("helper %s admin restore-all" % NEW), [])
 
     def test_app_opened_by_hand_that_does_not_quit_changes_nothing(self):
         run = self.install(FAKE_AGENT_LINGERS="1", FAKE_QUIT_LIES=OLD)
@@ -1555,13 +1625,27 @@ class CurrentUpdateTests(InstallTestCase):
         self.assertEqual(snapshot(self.mac.applications), self.before)
         self.assertEqual(self.mac.job("gui", AGENT), self.mac.agent_plist, "the agent this script took out is back")
 
-    def test_migration_file_is_not_read_for_a_current_installation(self):
-        write(os.path.join(self.mac.state_dir, "migrated-protected.json"),
-              '{"protectedApps":[{"bundleID":"a.b","bundlePath":"/Applications/Old.app"}]}\n')
+    def test_migration_file_is_not_handed_over_for_a_current_installation(self):
+        # Left by an earlier run that stopped at sudo's prompt: only the run that saw 0.2 hands
+        # its list over. It is said once, and the file goes (review INST-4).
+        migration = os.path.join(self.mac.state_dir, "migrated-protected.json")
+        write(migration, '{"protectedApps":[{"bundleID":"a.b","bundlePath":"/Applications/Old.app"}]}\n')
+        run = self.install()
+        self.assertEqual(run.code, 3, run.err)
+        self.assertIsNone(self.mac.protected())
+        self.assertEqual(self.mac.calls("helper %s admin set-protected" % NEW), [])
+        self.assertIn("An earlier installation did not hand the apps of the 0.2 rules to the system helper", run.err)
+        self.assertFalse(os.path.lexists(migration))
+        again = self.install()
+        self.assertEqual(again.code, 0, again.err)
+
+    def test_empty_migration_file_of_an_earlier_run_goes_without_a_word(self):
+        migration = os.path.join(self.mac.state_dir, "migrated-protected.json")
+        write(migration, '{"protectedApps":[]}\n')
         run = self.install()
         self.assertEqual(run.code, 0, run.err)
-        self.assertEqual(self.mac.calls("plutil -extract"), [])
-        self.assertIsNone(self.mac.protected())
+        self.assertNotIn("0.2 rules", run.err)
+        self.assertFalse(os.path.lexists(migration))
 
 
 # ---------------------------------------------------------------------------------------------
@@ -2545,6 +2629,38 @@ class UninstallCurrentTests(UninstallTestCase):
         self.assertEqual(self.mac.calls("sudo "), [])
         self.assertEqual(self.mac.calls("launchctl bootout"), [])
         self.assertIn("left alone (changed by someone else since): AppleLocale", run.err)
+        # The agent that took the request stopped its own fixes and put back what it could: a
+        # fresh process applies them again (review UNIN-2).
+        self.assertEqual(self.mac.calls("launchctl kickstart"), ["launchctl kickstart -k gui/501/" + AGENT])
+
+    def interrupted(self, when, *arguments):
+        env = self.mac.environment({"FAKE_SUDO_INTERRUPT": when})
+        process = subprocess.Popen([BASH, UNINSTALL] + list(arguments), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                   stderr=subprocess.PIPE, env=env, start_new_session=True)
+        out, err = process.communicate(timeout=120)
+        return Run(process.returncode, out.decode("utf-8"), err.decode("utf-8"))
+
+    def test_interrupted_at_sudos_prompt_has_the_agent_run_again(self):
+        # The agent is out of launchd and the helper still installed: left so, the helper would
+        # take the silence for a reason to freeze the protected apps (review UNIN-1).
+        run = self.interrupted("prompt")
+        self.assertNotEqual(run.code, 0)
+        self.assertEqual(self.mac.calls("sudo "), ["sudo /bin/bash -c <script> zonecloak-root 0 " + self.mac.root])
+        self.assertEqual(self.mac.job("gui", AGENT), self.mac.agent_plist)
+        self.assertEqual(self.mac.running(), self.app)
+        self.assertEqual(self.mac.job("system", HELPER), self.mac.daemon_plist)
+        self.assertTrue(os.path.exists(self.mac.helper))
+
+    def test_interrupted_while_root_removes_the_helper_finishes_the_uninstallation(self):
+        # Root's part ignores the interruption and finishes; so does the script: an agent started
+        # again without its helper would freeze the apps itself.
+        run = self.interrupted("root")
+        self.assertEqual(run.code, 0, run.err)
+        self.assertIsNone(self.mac.job("system", HELPER))
+        self.assertIsNone(self.mac.job("gui", AGENT))
+        self.assertFalse(os.path.lexists(self.mac.agent_plist))
+        self.assertFalse(os.path.exists(self.mac.helper))
+        self.assertEqual(self.mac.calls("launchctl bootstrap gui/"), [])
 
     def test_sudo_that_refuses_removes_nothing_and_the_agent_runs_again(self):
         run = self.uninstall(FAKE_SUDO_EXIT="1")
@@ -2808,7 +2924,12 @@ class StaticTests(unittest.TestCase):
 
     def test_installer_downloads_from_one_place_only(self):
         urls = [line for _, line in code_lines(TEMPLATE) if re.search(r"https?://", line)]
-        self.assertEqual(urls, ['  url="https://github.com/$repo/releases/download/v$version/$zip_name"'])
+        # The one other address is the uninstall command that a rollback which could not put the
+        # helper's fixes back names: it is printed, never fetched.
+        named = [line.strip() for line in urls if "uninstall.sh | bash" in line]
+        self.assertEqual(named, ['"curl -fsSL https://github.com/$repo/releases/download/v$version/uninstall.sh | bash" ;;'])
+        self.assertEqual([line for line in urls if "uninstall.sh | bash" not in line],
+                         ['  url="https://github.com/$repo/releases/download/v$version/$zip_name"'])
         self.assertEqual(len([line for _, line in code_lines(TEMPLATE) if re.search(r"\bcurl\b.*\$url", line)]), 1)
 
     def test_packaging_lines_produce_the_installer_the_other_tests_run(self):

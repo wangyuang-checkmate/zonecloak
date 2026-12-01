@@ -13,6 +13,9 @@
 #   FAKE_AUTOSTART_FAILS  "autostart on|off" exits 3 (like "status", the command starts the app)
 #   FAKE_SCRUBS        "status" first does what 0.3 does to 0.2's files at its first start: the zone
 #                      names in the record (manifest.json) of the state directory become "a zone"
+#   FAKE_MIGRATES      the first "status" does what 0.3 does with 0.2's configuration at its first
+#                      start: the list of apps to protect is written to migrated-protected.json (an
+#                      empty one here; a test that wants apps in it writes it itself beforehand)
 # and for every version:
 #   FAKE_QUIT_LINGER                         after "quit" the process is seen that many more times
 #   FAKE_RESTORE_EXIT, FAKE_RESTORE_OUTPUT   what "restore --wait" does and prints
@@ -47,6 +50,13 @@ case "$*" in
       record="${ZC_HOME:-$HOME/Library/Application Support/ZoneCloak}/manifest.json"
       if [ -f "$record" ]; then
         sed -E 's#[A-Z][A-Za-z]+\\?/[A-Za-z_]+#a zone#g' "$record" >"$record.scrubbed" && /bin/mv -f "$record.scrubbed" "$record"
+      fi
+    fi
+    if listed "${FAKE_MIGRATES:-}" && [ ! -e "$ZC_FAKE/migrated" ]; then
+      : >"$ZC_FAKE/migrated"
+      state="${ZC_HOME:-$HOME/Library/Application Support/ZoneCloak}"
+      if [ -f "$state/config.json" ] && [ ! -e "$state/migrated-protected.json" ]; then
+        printf '{"schemaVersion":1,"protectedApps":[]}\n' >"$state/migrated-protected.json"
       fi
     fi
     if [ ! -f "$ZC_FAKE/running" ] && ! listed "${FAKE_WONT_START:-}"; then

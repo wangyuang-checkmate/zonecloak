@@ -158,6 +158,9 @@ final class ProtectionTests: XCTestCase {
         XCTAssertEqual(snapshot(helper(), client: read(.global, tun: false)).whatToDo, [.turnOnTUN])
         XCTAssertEqual(snapshot(helper(), client: read(.global, tun: nil)).whatToDo, [], "a client that does not say is no reason")
         XCTAssertEqual(snapshot(helper(), exit: .unstable).whatToDo, [.pinOneNode])
+        // The services did not agree on the exit's zone: another node, or a zone set by hand.
+        XCTAssertEqual(snapshot(helper(), exit: .failed(.noAgreement)).whatToDo, [.chooseAnotherNode])
+        XCTAssertEqual(snapshot(helper(), exit: .failed(.unreachable)).whatToDo, [])
         XCTAssertEqual(snapshot(helper(), exit: .stoppedFollowing).whatToDo, [.followAgain])
         XCTAssertEqual(snapshot(helper(following: .stopped)).whatToDo, [.followAgain])
         XCTAssertEqual(snapshot(helper(), loginItem: false).whatToDo, [.enableAgentInLoginItems])
