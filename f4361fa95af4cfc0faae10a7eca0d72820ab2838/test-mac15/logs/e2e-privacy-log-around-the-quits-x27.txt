@@ -1,5 +1,0 @@
-lines of the privacy log in this window: 4067
-lines of requests that involve the tool: 977 (123 requests)
-services those requests were about: {'kTCCServiceListenEvent': 123}
-answers (authValue): {'1': 123}
-requests about Apple events with the tool as the sender: 0
