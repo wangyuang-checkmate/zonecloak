@@ -79,8 +79,8 @@ public enum AgentText {
             return ("系统助手做的改动（系统时区、隐私修正）由卸载程序以管理员身份还原。",
                     "What the system helper changed (the system time zone, the privacy fixes) is put back by the uninstaller, as an administrator.")
         case .doctorHelperAnswered:
-            return ("系统助手已回应并运行了只读自检；结果见窗口的“检查”页：zonecloak show check",
-                    "The system helper answered and ran its read-only self-test; see the Check page of the window: zonecloak show check")
+            return ("系统助手已回应并运行了只读自检；结果见窗口的“自检”页：zonecloak show check",
+                    "The system helper answered and ran its read-only self-test; see the Self-check page of the window: zonecloak show check")
         case .doctorHelperSilent:
             return ("系统助手没有回应。", "The system helper does not answer.")
         case .statusProtected:
