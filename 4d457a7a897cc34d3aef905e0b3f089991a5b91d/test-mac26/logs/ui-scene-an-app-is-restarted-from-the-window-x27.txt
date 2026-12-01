@@ -1,0 +1,10 @@
+rule: ZCWindowFixture → follow (ask)
+pids=['6040'], report: pid=6040 zone=GMT TZ=None
+pressed
+pressed
+pids=['6040'], report: pid=6040 zone=GMT TZ=None
+pressed
+pids=['6040'], report: pid=6040 zone=GMT TZ=None
+pressed
+pressed
+pids=['6318'], report: pid=6318 zone=Asia/Tokyo TZ=Asia/Tokyo
