@@ -1,0 +1,159 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-01 23:40:34.313 Df tzd[5903:4e36] [com.apple.xpc.activity:Client] xpc_activity_register: com.apple.timezoneupdates.local-asset-check, criteria: check-in
+2026-12-01 23:40:34.313 Df tzd[5903:4e36] [com.apple.xpc:connection] [0x10279f280] activating connection: mach=true listener=true peer=false name=com.apple.xpc.activity
+2026-12-01 23:40:34.313 Df tzd[5903:4e3a] [com.apple.xpc:connection] [0x10279f610] activating connection: mach=false listener=false peer=true name=com.apple.xpc.activity.peer[88].0x10279f610
+2026-12-01 23:40:34.313 Df tzd[5903:4e36] [com.apple.xpc.activity:Client] _xpc_activity_register: com.apple.timezoneupdates.local-asset-check (0x10279fb20), 0
+2026-12-01 23:40:34.313 Df tzd[5903:4e36] [com.apple.xpc.activity:Client] xpc_activity_set_criteria: com.apple.timezoneupdates.local-asset-check (0x10279fb20), check-in
+2026-12-01 23:40:34.313 Df tzd[5903:4e36] [com.apple.xpc.activity:Client] xpc_activity_register: com.apple.timezoneupdates.stale-data-cleanup, criteria: check-in
+2026-12-01 23:40:34.313 Df tzd[5903:4e36] [com.apple.xpc.activity:Client] _xpc_activity_register: com.apple.timezoneupdates.stale-data-cleanup (0xc1ac18000), 0
+2026-12-01 23:40:34.313 Df tzd[5903:4e36] [com.apple.xpc.activity:Client] xpc_activity_set_criteria: com.apple.timezoneupdates.stale-data-cleanup (0xc1ac18000), check-in
+2026-12-01 23:40:34.315 Df tzd[5903:4e3b] [com.apple.xpc.activity:Client] _xpc_activity_dispatch: beginning dispatch, activity name com.apple.timezoneupdates.local-asset-check, seqno 0
+2026-12-01 23:40:34.315 Df tzd[5903:4e3b] [com.apple.xpc.activity:Client] _xpc_activity_dispatch: com.apple.timezoneupdates.local-asset-check (0x10279fb20): state is checking and criteria is checking. Calling _xpc_activity_set_criteria(...CHECK_IN)
+2026-12-01 23:40:34.315 Df tzd[5903:4e3b] [com.apple.xpc.activity:Client] _xpc_activity_set_criteria: com.apple.timezoneupdates.local-asset-check (0x10279fb20), check-in
+2026-12-01 23:40:34.316 Df tzd[5903:4e3a] [com.apple.xpc.activity:Client] xpc_activity_set_criteria, lower half: com.apple.timezoneupdates.stale-data-cleanup (0xc1ac18000), check-in
+2026-12-01 23:40:34.316 Df tzd[5903:4e3c] [com.apple.xpc.activity:Client] xpc_activity_set_criteria, lower half: com.apple.timezoneupdates.local-asset-check (0x10279fb20), check-in
+2026-12-01 23:40:34.316 Df tzd[5903:4e3b] [com.apple.xpc.activity:Client] _xpc_activity_dispatch: com.apple.timezoneupdates.local-asset-check (0x10279fb20): found an activity with matching seqno 0
+2026-12-01 23:40:34.316 Df tzd[5903:4e3a] [com.apple.xpc.activity:Client] _xpc_activity_set_criteria: com.apple.timezoneupdates.stale-data-cleanup (0xc1ac18000), check-in
+2026-12-01 23:40:34.316 Df tzd[5903:4e3a] [com.apple.xpc.activity:Client] xpc_activity_set_criteria: com.apple.timezoneupdates.stale-data-cleanup (0xc1ac18000), setting state now to 0
+2026-12-01 23:40:34.316 Df tzd[5903:4e3a] [com.apple.xpc.activity:Client] _xpc_activity_set_state: com.apple.timezoneupdates.stale-data-cleanup (0xc1ac18000), 0
+2026-12-01 23:40:34.316 Df tzd[5903:4e3a] [com.apple.xpc.activity:Client] __XPC_ACTIVITY_CALLING_HANDLER__: com.apple.timezoneupdates.stale-data-cleanup (0xc1ac18000), current state 0, pending state 0
+2026-12-01 23:40:34.316 Df tzd[5903:4e3a] [com.apple.xpc.activity:Client] __XPC_ACTIVITY_CALLING_HANDLER__ returned from handler: com.apple.timezoneupdates.stale-data-cleanup (0xc1ac18000), current state 0, pending state 0
+2026-12-01 23:40:34.316 Df tzd[5903:4e3a] [com.apple.xpc.activity:Client] _xpc_activity_set_state: com.apple.timezoneupdates.stale-data-cleanup (0xc1ac18000), 1
+2026-12-01 23:40:34.316 Df tzd[5903:4e3c] [com.apple.xpc.activity:Client] _xpc_activity_set_criteria: com.apple.timezoneupdates.local-asset-check (0x10279fb20), check-in
+2026-12-01 23:40:34.316 Df tzd[5903:4e3b] [com.apple.xpc:connection] [0x1027a1c50] activating connection: mach=true listener=false peer=false name=com.apple.distributed_notifications@1v3
+2026-12-01 23:40:34.316 Df tzd[5903:4e3c] [com.apple.xpc.activity:Client] xpc_activity_set_criteria: com.apple.timezoneupdates.local-asset-check (0x10279fb20), setting state now to 0
+2026-12-01 23:40:34.316 Df tzd[5903:4e3c] [com.apple.xpc.activity:Client] _xpc_activity_set_state: com.apple.timezoneupdates.local-asset-check (0x10279fb20), 0
+2026-12-01 23:40:34.316 Df tzd[5903:4e3c] [com.apple.xpc.activity:Client] __XPC_ACTIVITY_CALLING_HANDLER__: com.apple.timezoneupdates.local-asset-check (0x10279fb20), current state 0, pending state 0
+2026-12-01 23:40:34.316 Df tzd[5903:4e3c] [com.apple.xpc.activity:Client] __XPC_ACTIVITY_CALLING_HANDLER__ returned from handler: com.apple.timezoneupdates.local-asset-check (0x10279fb20), current state 0, pending state 0
+2026-12-01 23:40:34.316 Df tzd[5903:4e3c] [com.apple.xpc.activity:Client] _xpc_activity_set_state: com.apple.timezoneupdates.local-asset-check (0x10279fb20), 1
+2026-12-01 23:40:34.316 Df tzd[5903:4e3b] [com.apple.xpc.activity:Client] _xpc_activity_begin_running: com.apple.timezoneupdates.local-asset-check (0x10279fb20) seqno: 0.
+2026-12-01 23:40:34.316 Df tzd[5903:4e3c] [com.apple.xpc.activity:Client] _xpc_activity_dispatch: lower half, activity name com.apple.timezoneupdates.local-asset-check (0x10279fb20), seqno from top half was 0
+2026-12-01 23:40:34.316 Df tzd[5903:4e3c] [com.apple.xpc:connection] [0x1027a14a0] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-01 23:40:34.316 Df tzd[5903:4e3c] [com.apple.xpc.activity:Client] _xpc_activity_dispatch: created connection 0x1027a14a0 for activity name com.apple.timezoneupdates.local-asset-check (0x10279fb20), seqno 0
+2026-12-01 23:40:34.316 Df tzd[5903:4e3c] [com.apple.xpc.activity:Client] _xpc_activity_set_state: com.apple.timezoneupdates.local-asset-check (0x10279fb20), 2
+2026-12-01 23:40:34.316 Df tzd[5903:4e3c] [com.apple.xpc.activity:Client] _xpc_activity_set_state: send new state to CTS: com.apple.timezoneupdates.local-asset-check (0x10279fb20), 2
+2026-12-01 23:40:34.316 Df tzd[5903:4e3a] [com.apple.xpc.activity:Client] _xpc_activity_set_state_from_cts: com.apple.timezoneupdates.local-asset-check (0x10279fb20), set activity state to 2
+2026-12-01 23:40:34.316 Df tzd[5903:4e3a] [com.apple.xpc.activity:Client] __XPC_ACTIVITY_CALLING_HANDLER__: com.apple.timezoneupdates.local-asset-check (0x10279fb20), current state 2, pending state 0
+2026-12-01 23:40:34.317 Df tzd[5903:4e3a] [com.apple.xpc.activity:Client] __XPC_ACTIVITY_CALLING_HANDLER__ returned from handler: com.apple.timezoneupdates.local-asset-check (0x10279fb20), current state 2, pending state 0
+2026-12-01 23:40:34.317 Df tzd[5903:4e3a] [com.apple.xpc.activity:Client] _xpc_activity_set_state: com.apple.timezoneupdates.local-asset-check (0x10279fb20), 5
+2026-12-01 23:40:34.317 Df tzd[5903:4e3a] [com.apple.xpc.activity:Client] _xpc_activity_set_state: send new state to CTS: com.apple.timezoneupdates.local-asset-check (0x10279fb20), 5
+2026-12-01 23:40:34.319 Df tzd[5903:4e3b] [com.apple.xpc:connection] [0xc1b060000] activating connection: mach=true listener=false peer=false name=com.apple.mobileassetd.v2
+2026-12-01 23:40:34.320 Df tzd[5903:4e3b] [com.apple.MobileAsset:V2] Creating client/daemon connection: 404CB35A-C8B8-476D-AA08-57BF2B0BFB6C
+2026-12-01 23:40:34.351 Df tzd[5903:4e3c] [com.apple.xpc.activity:Client] _xpc_activity_set_state_from_cts: com.apple.timezoneupdates.local-asset-check (0x10279fb20), set activity state to 1
+2026-12-01 23:40:34.351 Df tzd[5903:4e3c] [com.apple.xpc.activity:Client] _xpc_activity_end_running: com.apple.timezoneupdates.local-asset-check (0x10279fb20) seqno: 0.
+2026-12-01 23:40:34.589 Df tzd[5903:4e3c] [com.apple.MobileAsset:V2] Got the download meta data reply for com.apple.MobileAsset.TimeZoneUpdate, response: 0 (MADownloadSuccessful)
+2026-12-01 23:40:34.589 Df tzd[5903:4e3b] [com.apple.xpc:connection] [0x1027a5b70] activating connection: mach=false listener=false peer=true name=com.apple.notifyd.matching.peer[148].0x1027a5b70
+2026-12-01 23:40:34.980 Df tzd[5903:4e3c] [com.apple.MobileAsset:V2] Got the query meta data reply for: com.apple.MobileAsset.TimeZoneUpdate, response: 0
+2026-12-01 23:40:34.981 Df tzd[5903:4e3c] [com.apple.MobileAsset:V2] Got the query meta data reply for: com.apple.MobileAsset.TimeZoneUpdate, response: 0
+2026-12-01 23:41:30.066 Df timed[128:4ea] [com.apple.xpc:connection] [0x720cbc300] activating connection: mach=false listener=false peer=true name=com.apple.timed.xpc.peer[20707].0x720cbc300
+2026-12-01 23:41:35.006 Df timed[128:4ea] [com.apple.xpc:connection] [0x720cbc000] activating connection: mach=false listener=false peer=true name=com.apple.xpc.activity.peer[88].0x720cbc000
+2026-12-01 23:41:35.013 Df timed[128:4ea] [com.apple.xpc.activity:Client] _xpc_activity_dispatch: beginning dispatch, activity name com.apple.timed.heartbeat, seqno 1
+2026-12-01 23:41:35.013 Df timed[128:4ea] [com.apple.xpc.activity:Client] _xpc_activity_dispatch: com.apple.timed.heartbeat (0x720c48780): found an activity with matching seqno 1
+2026-12-01 23:41:35.021 Df timed[128:4ea] [com.apple.xpc:connection] [0x720c5c780] activating connection: mach=true listener=false peer=false name=com.apple.distributed_notifications@1v3
+2026-12-01 23:41:35.052 Df timed[128:4ea] [com.apple.xpc.activity:Client] _xpc_activity_begin_running: com.apple.timed.heartbeat (0x720c48780) seqno: 1.
+2026-12-01 23:41:35.052 Df timed[128:4ea] [com.apple.xpc.activity:Client] _xpc_activity_dispatch: lower half, activity name com.apple.timed.heartbeat (0x720c48780), seqno from top half was 1
+2026-12-01 23:41:35.052 Df timed[128:4ea] [com.apple.xpc:connection] [0x720c5c8c0] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-01 23:41:35.052 Df timed[128:4ea] [com.apple.xpc.activity:Client] _xpc_activity_dispatch: created connection 0x720c5c8c0 for activity name com.apple.timed.heartbeat (0x720c48780), seqno 1
+2026-12-01 23:41:35.052 Df timed[128:4ea] [com.apple.xpc.activity:Client] _xpc_activity_set_state: com.apple.timed.heartbeat (0x720c48780), 2
+2026-12-01 23:41:35.052 Df timed[128:4ea] [com.apple.xpc.activity:Client] _xpc_activity_set_state: send new state to CTS: com.apple.timed.heartbeat (0x720c48780), 2
+2026-12-01 23:41:35.083 Df timed[128:c098] [com.apple.xpc.activity:Client] _xpc_activity_set_state_from_cts: com.apple.timed.heartbeat (0x720c48780), set activity state to 2
+2026-12-01 23:41:35.083 Df timed[128:c098] [com.apple.xpc.activity:Client] __XPC_ACTIVITY_CALLING_HANDLER__: com.apple.timed.heartbeat (0x720c48780), current state 2, pending state 0
+2026-12-01 23:41:35.083 Df timed[128:c098] [com.apple.xpc.activity:Client] __XPC_ACTIVITY_CALLING_HANDLER__ returned from handler: com.apple.timed.heartbeat (0x720c48780), current state 2, pending state 0
+2026-12-01 23:41:35.083 Df timed[128:c098] [com.apple.xpc.activity:Client] _xpc_activity_set_state: com.apple.timed.heartbeat (0x720c48780), 5
+2026-12-01 23:41:35.083 Df timed[128:c098] [com.apple.xpc.activity:Client] _xpc_activity_set_state: send new state to CTS: com.apple.timed.heartbeat (0x720c48780), 5
+2026-12-01 23:41:35.086 Df timed[128:4ea] [com.apple.xpc.activity:Client] _xpc_activity_set_state_from_cts: com.apple.timed.heartbeat (0x720c48780), set activity state to 1
+2026-12-01 23:41:35.089 Df timed[128:4ea] [com.apple.xpc.activity:Client] _xpc_activity_end_running: com.apple.timed.heartbeat (0x720c48780) seqno: 1.
+2026-12-01 23:41:35.546 Df timed[128:c098] [com.apple.timed:data] cmd,checkActiveTimeSourceRequired,rtc_s,1796168496.141213,bb_want_unc_s,inf,want_unc_s,0.050000,bb_want_rtc_s,inf,want_rtc_s,-inf
+2026-12-01 23:41:35.546 Df timed[128:c098] [com.apple.timed:text] TDTF,WrongPredictState,Current,rtc,1795412365.679,utc,817105165.691,sf,1.00000002,utcStd,14.23788284,sfStd,0.00009560,PredictState,rtc,0.000,utc,-978307239.355,sf,1.00000002,utcStd,7325332.50449703,sfStd,0.00706552,dRtc,-1795412365.679,dUtc,-1795412405.046,ddtc,39.367,lastRtc,0.000,rtc,1795412365.679
+2026-12-01 23:41:35.546 Df timed[128:c098] [com.apple.timed:text] Want active time in -0.00min. Remaining retry interval: 9.989379min.
+2026-12-01 23:41:35.546 Df timed[128:c098] [com.apple.timed:text] Unscheduling wanted job
+2026-12-01 23:41:35.546 Df timed[128:c098] [com.apple.timed:text] Scheduling wanted job to fire in 599.362734 seconds
+2026-12-01 23:41:55.476 Df timed[128:c098] [com.apple.xpc:connection] [0x720c5c500] Re-initialization successful; calling out to event handler with XPC_ERROR_CONNECTION_INTERRUPTED
+2026-12-01 23:45:33.548 Df tzd[5903:4e3b] [com.apple.xpc:connection] [0x1027a3510] activating connection: mach=false listener=false peer=true name=com.apple.xpc.activity.peer[88].0x1027a3510
+2026-12-01 23:45:33.581 Df tzd[5903:226ab] [com.apple.xpc.activity:Client] _xpc_activity_dispatch: beginning dispatch, activity name com.apple.timezoneupdates.stale-data-cleanup, seqno 0
+2026-12-01 23:45:33.599 Df tzd[5903:226ab] [com.apple.xpc.activity:Client] _xpc_activity_dispatch: com.apple.timezoneupdates.stale-data-cleanup (0xc1ac18000): found an activity with matching seqno 0
+2026-12-01 23:45:33.601 Df tzd[5903:226ab] [com.apple.xpc.activity:Client] _xpc_activity_begin_running: com.apple.timezoneupdates.stale-data-cleanup (0xc1ac18000) seqno: 0.
+2026-12-01 23:45:33.613 Df tzd[5903:4e3b] [com.apple.xpc.activity:Client] _xpc_activity_dispatch: lower half, activity name com.apple.timezoneupdates.stale-data-cleanup (0xc1ac18000), seqno from top half was 0
+2026-12-01 23:45:33.613 Df tzd[5903:4e3b] [com.apple.xpc:connection] [0xc1b060280] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-01 23:45:33.613 Df tzd[5903:4e3b] [com.apple.xpc.activity:Client] _xpc_activity_dispatch: created connection 0xc1b060280 for activity name com.apple.timezoneupdates.stale-data-cleanup (0xc1ac18000), seqno 0
+2026-12-01 23:45:33.613 Df tzd[5903:4e3b] [com.apple.xpc.activity:Client] _xpc_activity_set_state: com.apple.timezoneupdates.stale-data-cleanup (0xc1ac18000), 2
+2026-12-01 23:45:33.613 Df tzd[5903:4e3b] [com.apple.xpc.activity:Client] _xpc_activity_set_state: send new state to CTS: com.apple.timezoneupdates.stale-data-cleanup (0xc1ac18000), 2
+2026-12-01 23:45:33.616 Df tzd[5903:4e3b] [com.apple.xpc.activity:Client] _xpc_activity_set_state_from_cts: com.apple.timezoneupdates.stale-data-cleanup (0xc1ac18000), set activity state to 2
+2026-12-01 23:45:33.616 Df tzd[5903:4e3b] [com.apple.xpc.activity:Client] __XPC_ACTIVITY_CALLING_HANDLER__: com.apple.timezoneupdates.stale-data-cleanup (0xc1ac18000), current state 2, pending state 0
+2026-12-01 23:45:33.618 Df tzd[5903:4e3b] [com.apple.xpc.activity:Client] __XPC_ACTIVITY_CALLING_HANDLER__ returned from handler: com.apple.timezoneupdates.stale-data-cleanup (0xc1ac18000), current state 2, pending state 0
+2026-12-01 23:45:33.618 Df tzd[5903:4e3b] [com.apple.xpc.activity:Client] _xpc_activity_set_state: com.apple.timezoneupdates.stale-data-cleanup (0xc1ac18000), 5
+2026-12-01 23:45:33.620 Df tzd[5903:4e3b] [com.apple.xpc.activity:Client] _xpc_activity_set_state: send new state to CTS: com.apple.timezoneupdates.stale-data-cleanup (0xc1ac18000), 5
+2026-12-01 23:45:33.634 Df tzd[5903:4e3b] [com.apple.xpc.activity:Client] _xpc_activity_set_state_from_cts: com.apple.timezoneupdates.stale-data-cleanup (0xc1ac18000), set activity state to 1
+2026-12-01 23:45:33.634 Df tzd[5903:4e3b] [com.apple.xpc.activity:Client] _xpc_activity_end_running: com.apple.timezoneupdates.stale-data-cleanup (0xc1ac18000) seqno: 0.
+2026-12-01 23:46:39.675 A  writeconfig[225:df2] (Security) SecKeyVerifySignature
+2026-12-01 23:46:39.675 A  writeconfig[225:df2] (Security) SecTrustEvaluateIfNecessary
+2026-12-01 23:46:39.677 Df writeconfig[225:df2] [com.apple.xpc:connection] [0xc9d0dc000] activating connection: mach=false listener=false peer=true name=com.apple.systemadministration.writeconfig.peer[85654].0xc9d0dc000
+2026-12-01 23:46:39.678 A  writeconfig[225:df2] (Security) SecKeyVerifySignature
+2026-12-01 23:46:39.678 A  writeconfig[225:df2] (Security) SecTrustEvaluateIfNecessary
+2026-12-01 23:46:39.681 Df writeconfig[225:df2] [com.apple.xpc:connection] [0xc9d0dc180] activating connection: mach=false listener=false peer=true name=com.apple.systemadministration.writeconfig.peer[85656].0xc9d0dc180
+2026-12-01 23:46:39.684 Df writeconfig[225:2830a] [com.apple.xpc:connection] [0xc9d0dc000] invalidated because the client process (pid 85654) either cancelled the connection or exited
+2026-12-01 23:46:39.700 Df writeconfig[225:2830d] [com.apple.xpc:connection] [0xc9d0dc180] invalidated because the client process (pid 85656) either cancelled the connection or exited
+2026-12-01 23:47:03.116 Df timed[128:c098] [com.apple.network:] -[NWConcrete_nw_resolver initWithEndpoint:parameters:path:log_str:] [R4] created for Hostname#ee37b981:0 using: generic, attribution: developer
+2026-12-01 23:47:03.116 Df timed[128:c098] [com.apple.network:] nw_resolver_set_update_handler_block_invoke [R4] started
+2026-12-01 23:47:03.132 Df timed[128:28d5a] [com.apple.network:path] nw_path_libinfo_path_check [91474FF4-A762-4275-8BEC-14CB396941A5 Hostname#a5dcdc02:123 tcp, legacy-socket, attribution: developer]
+	libinfo check path: <private>
+2026-12-01 23:47:05.137 E  timed[128:28d5a] [com.apple.timed:text] errno is 0 Undefined error: 0
+2026-12-01 23:47:05.137 Df timed[128:28d5a] [com.apple.timed:data] cmd,ntpPacket,result,6,t1,83aa80ff.c80eb24a,t2,0.0,t3,0.0,t4,89369dbd.735936ef,leap,00,delay,00.00,dispersion,00.00,
+2026-12-01 23:47:05.137 Df timed[128:28d5a] [com.apple.timed:data] cmd,fetchTime,num,0,result,6,mach,15402848278,tv_sec,-2208988800,tv_usec,0,delay,93068477.669106,dispersion,0.000000,more,1,ip,198.18.0.5,port,123,slept,0,use_service_port,1
+2026-12-01 23:47:05.137 Df timed[128:28d5a] [com.apple.timed:text] NTP failed 4 times, switching off of low source port.
+2026-12-01 23:47:05.143 Df timed[128:28d5a] [com.apple.network:path] nw_path_libinfo_path_check [CDA14F4E-AAEF-4287-815C-7ED9497F54E7 Hostname#a5dcdc02:123 tcp, legacy-socket, attribution: developer]
+	libinfo check path: <private>
+2026-12-01 23:47:07.161 E  timed[128:28d5a] [com.apple.timed:text] errno is 0 Undefined error: 0
+2026-12-01 23:47:07.161 Df timed[128:28d5a] [com.apple.timed:data] cmd,ntpPacket,result,6,t1,83aa8101.cb1a5ebb,t2,0.0,t3,0.0,t4,6aed49a.43e73b8f,leap,00,delay,00.00,dispersion,00.00,
+2026-12-01 23:47:07.161 Df timed[128:28d5a] [com.apple.timed:data] cmd,fetchTime,num,1,result,6,mach,15451426790,tv_sec,-2208988800,tv_usec,0,delay,-2096868455.528124,dispersion,0.000000,more,1,ip,198.18.0.5,port,123,slept,0,use_service_port,1
+2026-12-01 23:47:07.162 Df timed[128:28d5a] [com.apple.network:path] nw_path_libinfo_path_check [7548949A-1EBC-44F9-871E-4149CDF5A2CD Hostname#a5dcdc02:123 tcp, legacy-socket, attribution: developer]
+	libinfo check path: <private>
+2026-12-01 23:47:09.175 E  timed[128:28d5a] [com.apple.timed:text] errno is 0 Undefined error: 0
+2026-12-01 23:47:09.175 Df timed[128:28d5a] [com.apple.timed:data] cmd,ntpPacket,result,6,t1,83aa8103.d008c33f,t2,0.0,t3,0.0,t4,7425d0ea.1606226c,leap,00,delay,00.00,dispersion,00.00,
+2026-12-01 23:47:09.175 Df timed[128:28d5a] [com.apple.timed:data] cmd,fetchTime,num,2,result,6,mach,15499756877,tv_sec,-2208988800,tv_usec,0,delay,-260354073.726603,dispersion,0.000000,more,1,ip,198.18.0.5,port,123,slept,0,use_service_port,1
+2026-12-01 23:47:09.175 Df timed[128:28d5c] [com.apple.timed:data] cmd,SYNC,rtc_s,1796168829.270865917,unc_s,0.000500000,mach,15499768510
+2026-12-01 23:47:09.175 Df timed[128:28d5c] [com.apple.timed:text] Done bursting
+2026-12-01 23:47:09.176 Df timed[128:28d5a] [com.apple.timed:data] cmd,checkActiveTimeSourceRequired,rtc_s,1796168829.770978,bb_want_unc_s,inf,want_unc_s,0.050000,bb_want_rtc_s,inf,want_rtc_s,-inf
+2026-12-01 23:47:09.176 Df timed[128:28d5a] [com.apple.timed:text] TDTF,WrongPredictState,Current,rtc,1795412365.679,utc,817105165.691,sf,1.00000002,utcStd,14.23788284,sfStd,0.00009560,PredictState,rtc,0.000,utc,-978307239.355,sf,1.00000002,utcStd,7325332.50449703,sfStd,0.00706552,dRtc,-1795412365.679,dUtc,-1795412405.046,ddtc,39.367,lastRtc,0.000,rtc,1795412365.679
+2026-12-01 23:47:09.177 Df timed[128:28d5a] [com.apple.timed:text] Want active time in -0.00min. Remaining retry interval: 14.899201min.
+2026-12-01 23:47:09.177 Df timed[128:28d5a] [com.apple.timed:text] Unscheduling wanted job
+2026-12-01 23:47:09.177 Df timed[128:28d5a] [com.apple.timed:text] Scheduling wanted job to fire in 893.952040 seconds
+2026-12-01 23:47:15.866 A  writeconfig[225:df2] (Security) SecKeyVerifySignature
+2026-12-01 23:47:15.866 A  writeconfig[225:df2] (Security) SecTrustEvaluateIfNecessary
+2026-12-01 23:47:15.868 Df writeconfig[225:df2] [com.apple.xpc:connection] [0xc9d0dc000] activating connection: mach=false listener=false peer=true name=com.apple.systemadministration.writeconfig.peer[87091].0xc9d0dc000
+2026-12-01 23:47:15.878 Df writeconfig[225:2907f] [com.apple.xpc:connection] [0xc9d0d8280] activating connection: mach=true listener=false peer=false name=com.apple.tzlink
+2026-12-01 23:47:15.880 Df systemsetup[87091:2907c] (SystemAdministration) ### Error:-99 File:/AppleInternal/Library/BuildRoots/4~Cak9ugCe34dCcM82G6vcWlbstuEYct3cpWzLmrw/Library/Caches/com.apple.xbs/TemporaryDirectory.0pqZTq/Sources/Admin/InternetServices.m Line:395
+2026-12-01 23:47:15.881 Df writeconfig[225:df2] [com.apple.xpc:connection] [0xc9d0dc000] invalidated because the client process (pid 87091) either cancelled the connection or exited
+2026-12-01 23:47:15.881 Df systemsetup[87091:29079] [com.apple.xpc:connection] [0x1056077d0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-01 23:47:15.891 A  tzlinkd[87092:29082] (libsystem_info.dylib) Retrieve User by ID
+2026-12-01 23:47:15.893 Df tzlinkd[87092:29082] [com.apple.libcoreservices:] _dirhelper_update_tmpdir: old=(null), new=<private>
+2026-12-01 23:47:15.919 Df tzlinkd[87092:29082] [com.apple.xpc:connection] [0x104937df0] activating connection: mach=true listener=true peer=false name=com.apple.tzlink
+2026-12-01 23:47:15.920 Df tzlinkd[87092:29086] [com.apple.xpc:connection] [0x104938a40] activating connection: mach=false listener=false peer=true name=com.apple.tzlink.peer[225].0x104938a40
+2026-12-01 23:47:16.175 Df tzlinkd[87092:29086] (libcopyfile.dylib) fchmodx_np on destination readonly fd: Operation not permitted
+2026-12-01 23:47:16.175 E  tzlinkd[87092:29086] Could not copy file: <private> to: <private>
+2026-12-01 23:47:16.175 E  tzlinkd[87092:29086] Error while updating zoneinfo file
+2026-12-01 23:47:16.175 E  tzlinkd[87092:29086] Could not update preboot volume
+2026-12-01 18:47:16.460 Df writeconfig[225:2907f] [com.apple.xpc:connection] [0xc9d0d8280] invalidated after the last release of the connection object
+2026-12-01 18:47:16.479 Df tzlinkd[87092:29086] [com.apple.xpc:connection] [0x104938a40] invalidated because the client process (pid 225) either cancelled the connection or exited
+2026-12-01 18:47:16.489 Df writeconfig[225:2907f] [com.apple.xpc:connection] [0xc9d0d8280] activating connection: mach=true listener=false peer=false name=com.apple.distributed_notifications@1v3
+2026-12-01 18:48:14.004 A  writeconfig[225:df2] (Security) SecKeyVerifySignature
+2026-12-01 18:48:14.005 A  writeconfig[225:df2] (Security) SecTrustEvaluateIfNecessary
+2026-12-01 18:48:14.007 Df writeconfig[225:df2] [com.apple.xpc:connection] [0xc9d0dc000] activating connection: mach=false listener=false peer=true name=com.apple.systemadministration.writeconfig.peer[89414].0xc9d0dc000
+2026-12-01 18:48:15.424 Df writeconfig[225:df2] ### suspendPerUserLaunchd:502 suspend:1 failed
+2026-12-01 18:48:16.333 Df writeconfig[225:29081] ### suspendPerUserLaunchd:502 suspend:0 failed
+2026-12-01 18:48:16.839 A  writeconfig[225:df2] (SharedFileList) #SFLAPI LSSharedFileListCreate
+2026-12-01 18:48:16.842 A  writeconfig[225:29081] (CFOpenDirectory) Open a given node
+2026-12-01 18:48:16.844 Df writeconfig[225:29081] [com.apple.xpc:connection] [0xc9d0d8140] activating connection: mach=true listener=false peer=false name=com.apple.system.opendirectoryd.api
+2026-12-01 18:48:16.845 A  writeconfig[225:29081] (CFOpenDirectory) Querying records from directories
+2026-12-01 18:48:16.850 A  writeconfig[225:df2] (libsystem_info.dylib) Retrieve User by ID
+2026-12-01 18:48:16.850 A  writeconfig[225:df2] (CoreServicesInternal) CFURLCreateBookmarkData
+2026-12-01 18:48:16.850 A  writeconfig[225:df2] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-01 18:48:16.851 Df writeconfig[225:df2] [com.apple.xpc:connection] [0xc9d0d83c0] activating connection: mach=true listener=false peer=false name=com.apple.lsd.mapdb
+2026-12-01 18:48:16.854 Df writeconfig[225:df2] [com.apple.xpc:connection] [0xc9d0dc300] activating connection: mach=false listener=false peer=false name=com.apple.coreservices.SharePointManagementService
+2026-12-01 18:48:16.941 A  writeconfig[225:2ba82] (CFOpenDirectory) Querying records from directories
+2026-12-01 18:48:16.946 A  writeconfig[225:df2] (libsystem_info.dylib) Retrieve User by Name
+2026-12-01 18:48:16.946 A  writeconfig[225:df2] (libsystem_info.dylib) Retrieve Group by Name
+2026-12-01 18:48:16.950 Df writeconfig[225:df2] [com.apple.xpc:connection] [0xc9d0d8500] activating connection: mach=true listener=false peer=false name=com.apple.metadata.mds
+2026-12-01 18:48:17.032 Df writeconfig[225:df2] [com.apple.xpc:connection] [0xc9d0d8640] activating connection: mach=true listener=false peer=false name=com.apple.storagekitd.dm
+2026-12-01 18:48:17.041 Df writeconfig[225:df2] [com.apple.xpc:connection] [0xc9d0d8640] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-01 18:48:17.054 Df writeconfig[225:2ba9d] [com.apple.xpc:connection] [0xc9d0dc000] invalidated because the client process (pid 89414) either cancelled the connection or exited

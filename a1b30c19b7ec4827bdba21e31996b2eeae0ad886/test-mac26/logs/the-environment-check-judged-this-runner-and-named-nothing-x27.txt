@@ -1,0 +1,13 @@
+{
+ "vpn": "problem",
+ "ipv6": "good",
+ "ipv6Address": "good",
+ "dns": "problem",
+ "zone": "info",
+ "city": "problem",
+ "location": "good",
+ "automaticZone": "good",
+ "computerName": "good",
+ "sip": "info"
+}
+conclusions only, and the VPN line says there is none
