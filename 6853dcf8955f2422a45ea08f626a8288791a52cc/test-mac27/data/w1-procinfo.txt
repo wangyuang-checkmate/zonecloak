@@ -1,0 +1,9 @@
+pid 2575
+responsible pid = 2421
+responsible path = /System/Volumes/Preboot/Cryptexes/App/System/Applications/Safari.app/Contents/MacOS/Safari
+pid 2476
+responsible pid = 2421
+responsible path = /System/Volumes/Preboot/Cryptexes/App/System/Applications/Safari.app/Contents/MacOS/Safari
+pid 2442
+responsible pid = 2421
+responsible path = /System/Volumes/Preboot/Cryptexes/App/System/Applications/Safari.app/Contents/MacOS/Safari

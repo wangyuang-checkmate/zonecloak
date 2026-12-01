@@ -1,0 +1,432 @@
+Started APFS operation
+UpdatePreboot: Commencing operation to update the Preboot Volume for Target Volume disk2s1 (Macintosh HD)
+UpdatePreboot: Commanded forwarding to System-role regardless of target input = InhibitAutoGroupTarget = 0; ForwardingEnabled
+UpdatePreboot: Commanded moving Preboot/etc UUID dirs from old to modern = MigrateSubjectDir = 1; MigrationEnabled
+UpdatePreboot: The Target Volume is part of APFS Container disk2
+UpdatePreboot: The Data-sibling or self of the target is disk2s5 err=0
+UpdatePreboot: The Target (normalized to Data-role) Volume's non-special-kind-probably-OD user count is 1 and the Recovery (any of 4 kinds) user count is 0
+UpdatePreboot: There are OpenDirectory user(s) but no Recovery user(s)
+UpdatePreboot: The above is an abort condition for some purposes but not UpdatePreboot; continuing
+UpdatePreboot: The Target Volume is part of APFS Volume Group D9E48A93-490F-4E51-A138-45C41519285A
+UpdatePreboot: Explicit macOS and OD source paths given to the UP core
+UpdatePreboot: Sourcing VAR directory relative to source macOS
+UpdatePreboot: Sourcing USR directory relative to source macOS
+UpdatePreboot: Search Path For macOS Source Files = (nil=NotMounted) = /
+UpdatePreboot: Directory That macOS "var" Is Searched To Be In = (nil=NoMacOS) = /
+UpdatePreboot: Directory That macOS "usr" Is Searched To Be In = (nil=NoMacOS) = /
+UpdatePreboot: Open Directory Database Search Path = (nil=MacOSSearchPathNotMounted) = /private/var/db/dslocal/nodes/Default
+UpdatePreboot: Preserve EncryptedRootPList When No-OD = 0
+UpdatePreboot: Successfully opened Open Directory database; setting AuthODNodeOrNil accordingly
+UpdatePreboot: Mounting and ensuring as mounted the related Preboot Volume
+UpdatePreboot: Preboot Volume = disk2s2 (Preboot)
+UpdatePreboot: Preboot Volume Target Directory (currently in use; no migration, if any, yet) = /System/Volumes/Preboot/D9E48A93-490F-4E51-A138-45C41519285A
+UpdatePreboot: Taking mount hold on Preboot Volume
+UpdatePreboot: Taking flock hold on Preboot Volume Subject (Group UUID) Directory
+UpdatePreboot: Migrating UUID Folder name as necessary
+UpdatePreboot: Checking for Preboot Subject UUID Folder naming policy
+UpdatePreboot: If Current != Modern, and target >= 10.16.0, then will additively migrate and refresh Subject UUID Folder path
+UpdatePreboot: After possible migration and obtaining refreshed Subject UUID and paths; err=0
+UpdatePreboot: Did migrate Subject UUID Dirs = 0
+UpdatePreboot: New-use Subject UUID Dir Naming = D9E48A93-490F-4E51-A138-45C41519285A
+UpdatePreboot: Possibly-new Preboot Subject UUID Dir Path = /System/Volumes/Preboot/D9E48A93-490F-4E51-A138-45C41519285A
+UpdatePreboot: Obtained list of 1 APFS Crypto User(s) on Target Volume
+UpdatePreboot: If a "DISK" APFS Crypto User exists, it is expected to be D9E48A93-490F-4E51-A138-45C41519285A
+UpdatePreboot: Considering APFS Crypto User 2D4BA39E-8E5A-4716-9EE8-DA726701B505
+UpdatePreboot: Defaulting and requiring that this be an Open Directory User
+UpdatePreboot: Treating this APFS Crypto User to be, and requiring to match, an Open Directory User
+UpdatePreboot: If no OD database match below, that will result in no ERPL user record for this user
+UpdatePreboot: Correlated APFS Volume Crypto User with Open Directory User 2D4BA39E-8E5A-4716-9EE8-DA726701B505 aka "runner"
+UpdatePreboot: Reading JPEG user picture of length 705898 from Open Directory database
+UpdatePreboot: All required data for this Open Directory user has been obtained
+UpdatePreboot: Parameters for EFILoginUserGraphics count=1 "unlockOptions"="0"
+UpdatePreboot: Before rendering EFILoginUserGraphics user (graphics/audio) resources Name=Anka PictureSize=(NoneIsOK)=705898 HintOptional=(null)
+UpdatePreboot: After rendering EFILoginUserGraphics DataObj=(NullIsError)=0x7cd1255b80 DataLen=1160720
+UpdatePreboot: Before rendering EFILoginUserNamesData resources UserArrayCount=2
+UpdatePreboot: After rendering EFILoginUserNamesData DataObj=(NullMeansWeWillSkip)=0x7cd11f9770 ItemCount=2
+UpdatePreboot: Successfully added a macOS OD User to the building dictionary
+UpdatePreboot: Processed APFS Volume Crypto User 2D4BA39E-8E5A-4716-9EE8-DA726701B505
+UpdatePreboot: Error for this processed user was 0
+UpdatePreboot: Error among all processed users was 0
+UpdatePreboot: Successfully processed these user styles: TheDISK=0 AtLeastOneOD=1 AtLeastOneRecoveryKind=0
+UpdatePreboot: At least one OD user was processed successfully, so clearing among-all-users error if any
+UpdatePreboot: The Encrypted Root PList File content is ready
+UpdatePreboot: Not encrypting the Encrypted Root PList File content
+UpdatePreboot: Encrypted Root PList File to be created path will or would be /System/Volumes/Preboot/D9E48A93-490F-4E51-A138-45C41519285A/System/Library/Caches/com.apple.corestorage/EncryptedRoot.plist.wipekey
+UpdatePreboot: Proceeding to write Encrypted Root PList, creating a path as necessary
+UpdatePreboot: Successfully wrote Encrypted Root PList File
+UpdatePreboot: DiskManagement Info PList File path will be /System/Volumes/Preboot/D9E48A93-490F-4E51-A138-45C41519285A/var/db/CryptoUserInfo.plist
+UpdatePreboot: Successfully wrote DiskManagement Info PList File
+UpdatePreboot: Checking for existence of Static EFI Resources directory /usr/standalone/i386/EfiLoginUI
+UpdatePreboot: Before copying contents of directory of Static EFI Resources at /usr/standalone/i386/EfiLoginUI into directory /System/Volumes/Preboot/D9E48A93-490F-4E51-A138-45C41519285A/usr/standalone/i386
+UpdatePreboot: After copying error=(ZeroMeansSuccess)=0 CFStage/What/Err=2/3/0
+UpdatePreboot: Looking for locale list on macOS on Target Volume
+UpdatePreboot: Locale list item count is 1
+UpdatePreboot: Before rendering EFILoginInterfaceGraphics global localized resources
+UpdatePreboot: After rendering EFILoginInterfaceGraphics FileNamesAndDataObj=(NullIsError)=0x1fad00b18 ItemCount=0
+UpdatePreboot: Generating AdminUserList for Recovery purposes
+UpdatePreboot: Creation of OD query for "admin" group members gave no error and returned results
+UpdatePreboot: OD query action for "admin" group members gave no error and returned results
+UpdatePreboot: Admin user list(s) (count=1 (expect 1)) found; using index=0 item
+UpdatePreboot: Got 0th admin record's fields
+UpdatePreboot: Got group member UUID list field from 0th admin record's fields
+UpdatePreboot: Generating UserList for Recovery purposes
+UpdatePreboot: In preparation for loop, creation of OD query for total user list gave no error and returned results
+UpdatePreboot: OD query action for total user list gave no error and returned results
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000057
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000117
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA000000E3
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA000000E4
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA000000C8
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000043
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000102
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000110
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA000000EF
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA000000FB
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA0000011D
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA000000F6
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA000000F5
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000111
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA0000005B
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA0000005C
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA000000E0
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA000000CA
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000104
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA000000E6
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000133
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000120
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000107
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA000000EB
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA000000D0
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA000000F9
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000119
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000126
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000041
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000049
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000058
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA000000D8
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000036
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA0000012E
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000004
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000038
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA000000EC
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000106
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000020
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA0000012A
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000047
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAAFFFFFFFE
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA0000005D
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000060
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000116
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000103
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000061
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000101
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000112
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA0000004A
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA000000D6
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA000000D9
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000053
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000109
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA0000010A
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000127
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000019
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000052
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA000000D7
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000063
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000115
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000021
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000046
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA000000F8
+UpdatePreboot: Got authentication auths strings for this user; strings=(
+    ";ShadowHash;HASHLIST:<SALTED-SHA512-PBKDF2,SRP-RFC5054-4096-SHA512-PBKDF2>",
+    ";Kerberosv5;;_mbsetupuser@LKDC:SHA1.B80C73FF99D7EEF87E613EC1F578E0924C666FEA;LKDC:SHA1.B80C73FF99D7EEF87E613EC1F578E0924C666FEA;"
+)
+UpdatePreboot: Got username (Setup User) for this user
+UpdatePreboot: This is an admin user (in set of admin users from query above)
+UpdatePreboot: Did not get FVTokenSecret
+UpdatePreboot: Did not get SmartCardEnforcement
+UpdatePreboot: Did not get SmartCardSecureTokenUUID
+UpdatePreboot: Did not get SmartCardSecureTokenData
+UpdatePreboot: Did not get UserAccountControl data
+UpdatePreboot: Got UserHomeDir
+UpdatePreboot: Got UID
+UpdatePreboot: Did not get AltSecurityIdentities
+UpdatePreboot: Did not get PlatformSSOTemporaryUser
+UpdatePreboot: Did not get PlatformSSOUniqueIdentifier
+UpdatePreboot: Did not get InputSources (string of plist of array of dict of keyboard infos) for this user
+UpdatePreboot: Added item to rec-user list
+UpdatePreboot: Got identity
+UpdatePreboot: Added item to all-user list (AACount=2)
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000132
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA0000011B
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA000000D4
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA000000D5
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000062
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000129
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000125
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000059
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA0000012C
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA000000D3
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA0000012F
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA0000004B
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA000000F4
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA0000010E
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA0000001A
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000113
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA000000DE
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA0000012D
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA000000E9
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000054
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA0000004E
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000128
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA000001B9
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA0000005F
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000018
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA000000FD
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA000000DD
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA000000EA
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000118
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA000000DC
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA000000F0
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA0000011C
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA000000DB
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA0000011A
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA000000DA
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA0000003B
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA0000003C
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000037
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000000
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA000000F2
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA0000005E
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user 2D4BA39E-8E5A-4716-9EE8-DA726701B505
+UpdatePreboot: Got authentication auths strings for this user; strings=(
+    ";ShadowHash;HASHLIST:<SALTED-SHA512-PBKDF2,SRP-RFC5054-4096-SHA512-PBKDF2>",
+    ";SecureToken;",
+    ";Kerberosv5;;runner@LKDC:SHA1.B80C73FF99D7EEF87E613EC1F578E0924C666FEA;LKDC:SHA1.B80C73FF99D7EEF87E613EC1F578E0924C666FEA;"
+)
+UpdatePreboot: Got username (Anka) for this user
+UpdatePreboot: This is an admin user (in set of admin users from query above)
+UpdatePreboot: Did not get FVTokenSecret
+UpdatePreboot: Did not get SmartCardEnforcement
+UpdatePreboot: Did not get SmartCardSecureTokenUUID
+UpdatePreboot: Did not get SmartCardSecureTokenData
+UpdatePreboot: Did not get UserAccountControl data
+UpdatePreboot: Got UserHomeDir
+UpdatePreboot: Got UID
+UpdatePreboot: Did not get AltSecurityIdentities
+UpdatePreboot: Did not get PlatformSSOTemporaryUser
+UpdatePreboot: Did not get PlatformSSOUniqueIdentifier
+UpdatePreboot: Reading JPEG user picture of length 705898 from Open Directory database
+UpdatePreboot: Got InputSources (string of plist of array of dict of keyboard infos) for this user
+UpdatePreboot: Added item to rec-user list
+UpdatePreboot: Got identity
+UpdatePreboot: Added item to all-user list (AACount=3)
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000001
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000121
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000123
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA000000FC
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA000000D2
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA000000E5
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA0000001F
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA0000010C
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000134
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA0000001B
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000105
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA000000E7
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA0000010F
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA0000000D
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA000000F7
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA0000010D
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA000000FE
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000130
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA000000CB
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000048
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA0000004D
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA000000F1
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000131
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA0000004C
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA000000CD
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA0000004F
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Considering user FFFFEEEE-DDDD-CCCC-BBBB-AAAA000000E8
+UpdatePreboot: Error for this user was 0
+UpdatePreboot: Error among all users was 0
+UpdatePreboot: Item (user) counts: ForRecoveryPListItems=2 and ForAllUserPListItems=2
+UpdatePreboot: Writing Admin User Info File to path /System/Volumes/Preboot/D9E48A93-490F-4E51-A138-45C41519285A/var/db/AdminUserRecoveryInfo.plist
+UpdatePreboot: Successfully wrote Admin User Info File
+UpdatePreboot: Writing User Info File to path /System/Volumes/Preboot/D9E48A93-490F-4E51-A138-45C41519285A/var/db/AllUsersInfo.plist
+UpdatePreboot: Successfully wrote User Info File
+UpdatePreboot: Checking for existence of /private/var/db/dslocal/nodes/Default/secureaccesstoken.plist
+UpdatePreboot: Before copying /private/var/db/dslocal/nodes/Default/secureaccesstoken.plist into directory /System/Volumes/Preboot/D9E48A93-490F-4E51-A138-45C41519285A/var/db
+UpdatePreboot: After copying error=(ZeroMeansSuccess)=0 CFStage/What/Err=4/4/0
+UpdatePreboot: Checking for existence of /Library/Preferences/SystemConfiguration/NetworkInterfaces.plist
+UpdatePreboot: Before copying /Library/Preferences/SystemConfiguration/NetworkInterfaces.plist into directory /System/Volumes/Preboot/D9E48A93-490F-4E51-A138-45C41519285A/Library/Preferences/SystemConfiguration
+UpdatePreboot: After copying error=(ZeroMeansSuccess)=0 CFStage/What/Err=4/4/0
+UpdatePreboot: Checking for existence of /private/etc/SmartcardLogin.plist
+UpdatePreboot: Checking for existence of /Library/Preferences/com.apple.security.smartcard.plist
+UpdatePreboot: Checking for existence of /Library/Preferences/com.apple.windowserver.displays.plist
+UpdatePreboot: Before copying /Library/Preferences/com.apple.windowserver.displays.plist into directory /System/Volumes/Preboot/D9E48A93-490F-4E51-A138-45C41519285A/Library/Preferences
+UpdatePreboot: After copying error=(ZeroMeansSuccess)=0 CFStage/What/Err=4/4/0
+UpdatePreboot: Checking for existence of /Library/Preferences/com.apple.prodisplaylibrary.plist
+UpdatePreboot: Checking for existence of /Library/Managed Preferences/com.apple.security.smartcard.plist
+UpdatePreboot: Checking for existence of /Library/Managed Preferences/com.apple.loginwindow.plist
+UpdatePreboot: Checking for existence of /Library/Managed Preferences/com.apple.MCX.plist
+UpdatePreboot: Checking for existence of /Library/Preferences/com.apple.loginwindow.plist
+UpdatePreboot: Before copying /Library/Preferences/com.apple.loginwindow.plist into directory /System/Volumes/Preboot/D9E48A93-490F-4E51-A138-45C41519285A/Library/Preferences
+UpdatePreboot: After copying error=(ZeroMeansSuccess)=0 CFStage/What/Err=4/4/0
+UpdatePreboot: Checking for existence of Policy Banner /Library/Security/PolicyBanner.txt
+UpdatePreboot: Before deleting old Policy Banner file /System/Volumes/Preboot/D9E48A93-490F-4E51-A138-45C41519285A/Library/Security/PolicyBanner.txt from directory /System/Volumes/Preboot/D9E48A93-490F-4E51-A138-45C41519285A/Library/Security. willDelete=0, isDirectory=0
+UpdatePreboot: Checking for existence of Policy Banner /Library/Security/PolicyBanner.rtf
+UpdatePreboot: Before deleting old Policy Banner file /System/Volumes/Preboot/D9E48A93-490F-4E51-A138-45C41519285A/Library/Security/PolicyBanner.rtf from directory /System/Volumes/Preboot/D9E48A93-490F-4E51-A138-45C41519285A/Library/Security. willDelete=0, isDirectory=0
+UpdatePreboot: Checking for existence of Policy Banner /Library/Security/PolicyBanner.rtfd
+UpdatePreboot: Before deleting old Policy Banner file /System/Volumes/Preboot/D9E48A93-490F-4E51-A138-45C41519285A/Library/Security/PolicyBanner.rtfd from directory /System/Volumes/Preboot/D9E48A93-490F-4E51-A138-45C41519285A/Library/Security. willDelete=0, isDirectory=0
+UpdatePreboot: Checking for existence of token login file /Users/.localized/Library/Preferences/com.apple.security.tokenlogin.plist
+UpdatePreboot: Checking for existence of token login file /Users/runner/Library/Preferences/com.apple.security.tokenlogin.plist
+UpdatePreboot: Checking for existence of token login file /Users/Shared/Library/Preferences/com.apple.security.tokenlogin.plist
+UpdatePreboot: Checking for existence of preferences file /Library/Preferences/SystemConfiguration/preferences.plist
+UpdatePreboot: Before copying preferences file /Library/Preferences/SystemConfiguration/preferences.plist into directory /System/Volumes/Preboot/D9E48A93-490F-4E51-A138-45C41519285A/Library/Preferences/SystemConfiguration
+UpdatePreboot: After copying error=(ZeroMeansSuccess)=0 CFStage/What/Err=4/4/0
+UpdatePreboot: Checking for existence of secure smartcard file file /Users/.localized/Library/Preferences/com.apple.security.smartcard.plist
+UpdatePreboot: Checking for existence of secure smartcard file file /Users/runner/Library/Preferences/com.apple.security.smartcard.plist
+UpdatePreboot: Checking for existence of secure smartcard file file /Users/Shared/Library/Preferences/com.apple.security.smartcard.plist
+UpdatePreboot: Checking for existence of Wallpapers folder /private/var/db/Wallpapers
+UpdatePreboot: Before copying Wallpapers folder /private/var/db/Wallpapers into directory /System/Volumes/Preboot/D9E48A93-490F-4E51-A138-45C41519285A/var/db
+UpdatePreboot: After copying error=(ZeroMeansSuccess)=0 CFStage/What/Err=2/3/0
+UpdatePreboot: Checking for existence of PlatformSSO/preboot folder /private/var/db/ExtensibleSSO/Configuration/PlatformSSO/preboot
+UpdatePreboot: Releasing flock hold on Preboot Volume Subject Dir
+UpdatePreboot: Releasing mount hold on Preboot Volume
+UpdatePreboot: Restoring mount state of Preboot Volume
+UpdatePreboot: Did restore mount state of Preboot Volume err=(ignored)=0
+UpdatePreboot: Doing memory releases
+UpdatePreboot: Exiting Update Preboot operation with overall error=(ZeroMeansSuccess)=0
+Finished APFS operation
