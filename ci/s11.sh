@@ -229,15 +229,26 @@ scrub() {
   return 0
 }
 
-# The version people have: installed from its public address the way its README said, given a
-# zone, a rule and a login item, and then updated with the installer of this build.
-released="${ZC_UPDATE_FROM:-0.1.0}"
+# A version people have: installed from its public address the way its README said, given a
+# zone, a rule and a login item, and then updated with the installer of this build. Which
+# version, and what its installer is known to be, is in ci/plan.json ("update_from"): the
+# script that is fetched is run, so it has to be the one that was released.
+plan_value() {
+  python3 -c 'import json, sys; print(json.load(open("ci/plan.json")).get("update_from", {}).get(sys.argv[1], ""))' "$1" 2>/dev/null
+}
+released="${ZC_UPDATE_FROM:-$(plan_value version)}"
+released_sha256="${ZC_UPDATE_FROM_SHA256:-$(plan_value install_sha256)}"
 t_update_from_released() {
-  local base="https://github.com/${GITHUB_REPOSITORY:?}/releases/download/v$released" code version
+  local base="https://github.com/${GITHUB_REPOSITORY:?}/releases/download/v$released" code version found
   # In two steps, unlike the README's pipe: a download that fails must fail this step, not hand
   # the shell an empty script.
   env -u GH_TOKEN -u GITHUB_TOKEN curl -fsSL --retry 3 -o "$work/install-$released.sh" "$base/install.sh" \
-    || { echo "the installer of $released could not be downloaded"; return 1; }
+    || { echo "the installer of $released could not be downloaded (the release is gone, or the download failed)"; return 1; }
+  found="$(shasum -a 256 "$work/install-$released.sh" | cut -d' ' -f1)"
+  if [ "$found" != "$released_sha256" ]; then
+    echo "the installer of $released is not the one that was released: sha256 $found, expected $released_sha256"
+    return 1
+  fi
   # shellcheck disable=SC2002
   cat "$work/install-$released.sh" | env -u GH_TOKEN -u GITHUB_TOKEN "$shell" >"$data/s11-released-install-$id.txt" 2>&1 \
     || { cat "$data/s11-released-install-$id.txt"; echo "installing $released failed"; return 1; }
@@ -259,10 +270,15 @@ t_update_from_released() {
 import json, sys
 status = json.load(open(sys.argv[1]))
 problems = []
+if status.get("enabled") is not True:
+    problems.append("protection is %s" % status.get("enabled"))
 if status.get("activeZone") != "Asia/Tokyo":
     problems.append("the zone is %s" % status.get("activeZone"))
-if "com.apple.Safari" not in [app.get("bundleID") for app in status.get("apps", [])]:
+safari = [app for app in status.get("apps", []) if app.get("bundleID") == "com.apple.Safari"]
+if not safari:
     problems.append("the rule for Safari is gone")
+elif safari[0].get("target") != "Asia/Tokyo":
+    problems.append("Safari's rule no longer follows the zone (its target is %s)" % safari[0].get("target"))
 if problems:
     print("the settings of the old version did not survive: " + "; ".join(problems))
     sys.exit(1)
@@ -278,8 +294,18 @@ PY
   "$zc" doctor 2>&1 | grep -i "login item" | tee "$data/s11-released-login-item-after-$id.txt"
   login_items released-after
   visit_pages || return 1
+  # Whether the rule still only says so is on disk (the status has no word for it).
+  python3 - "$state/config.json" <<'PY' || return 1
+import json, sys
+rule = json.load(open(sys.argv[1])).get("rules", {}).get("com.apple.Safari", {})
+if rule.get("enforce") != "ask":
+    print("Safari's rule changed in the update: %s" % rule)
+    sys.exit(1)
+PY
   uninstall_piped || { echo "uninstall: exit $?"; return 1; }
   sleep 2
+  # The login item was registered by the old version and taken back by the new one.
+  login_item_is_off released || return 1
   nothing_left released
 }
 
@@ -424,7 +450,13 @@ trap clean_up EXIT
 mkdir -p "$work"
 step "s11: the shell and its locale ($id)" probe_shell
 step "s11: clear what earlier steps left ($id)" scrub || failed=1
-run "update from the released $released" t_update_from_released
+if [ -n "$released" ]; then
+  # A failure part-way leaves the old version installed, with its zone, rule and login item:
+  # the scenarios after this one start from a clean account all the same.
+  run "update from the released $released" t_update_from_released || { uninstall_piped >/dev/null 2>&1; scrub; }
+else
+  skip "s11: update from a released version ($id)" "ci/plan.json names none"
+fi
 run "install" t_install
 run "self-check of the installed app" t_doctor
 run "login item" t_autostart
@@ -434,7 +466,7 @@ run "uninstall while not running" t_uninstall_stopped
 run "uninstall after the app went to the Trash" t_uninstall_trashed
 run "no crash reports" no_crash_reports
 if [ "$failed" -eq 0 ]; then
-  verdict S11 PASS "update from $released, install, update in place, login item, and the ways of uninstalling that leave nothing behind" "data/s11-shell-$id.txt"
+  verdict S11 PASS "update from ${released:-no released version}, install, update in place, login item, and the ways of uninstalling that leave nothing behind" "data/s11-shell-$id.txt"
 else
   verdict S11 FAIL "see the s11 steps and logs/s11-diagnose-$id.txt" "data/s11-shell-$id.txt"
 fi

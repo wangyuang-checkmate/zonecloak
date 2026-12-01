@@ -257,6 +257,11 @@ final class WindowOnServiceTests: XCTestCase {
                 XCTAssertTrue(text.contains(real), "\(key) \(language): and what a start from elsewhere means: \(text)")
             }
         }
+        for language in Language.allCases {
+            XCTAssertTrue(Strings.text(.wZoneSub, language).contains("ZoneCloak"), "\(language)")
+            // The page of the apps points at the choice that decides what happens to such a start.
+            XCTAssertTrue(Strings.text(.wAppsSub, language).contains(Strings.text(.wEnforceTitle, language)), "\(language)")
+        }
         // And the app is pointed out, with the button that puts it right.
         XCTAssertNotNil(rig.content.control("overview.attention.\(word).restart"))
     }

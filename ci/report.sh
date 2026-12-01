@@ -14,6 +14,7 @@
 #   ZC_RESULTS_REMOTE   override the remote (used by the local test)
 #   ZC_RESULTS_BRANCH   default ci-results
 #   ZC_KEEP_COMMITS     how many commits' worth of results to keep (default 20)
+#   ZC_KEEP_PICTURES    for how many of the newest commits the pictures of the window are kept (default 5)
 
 # shellcheck source=ci/lib.sh
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
@@ -23,6 +24,7 @@ finish_result || log "could not write result.json"
 branch="${ZC_RESULTS_BRANCH:-ci-results}"
 commit="${GITHUB_SHA:-local}"
 keep="${ZC_KEEP_COMMITS:-20}"
+keep_pictures="${ZC_KEEP_PICTURES:-5}"
 remote="${ZC_RESULTS_REMOTE:-https://github.com/${GITHUB_REPOSITORY:-}.git}"
 
 # Keep the branch small: shrink screenshots, cap log length, drop anything large. Pictures of
@@ -83,6 +85,14 @@ while [ "$attempt" -lt 6 ]; do
         [ -n "$old" ] && rm -rf "./$old"
       done
       tail -n "$keep" INDEX >INDEX.new && mv INDEX.new INDEX
+    fi
+    # The pictures of the window are most of what a run adds (measured: 23 of 42 MB over three
+    # systems), and they are looked at for the newest commits. Older commits keep the rest.
+    total="$(wc -l <INDEX | tr -d ' ')"
+    if [ "$total" -gt "$keep_pictures" ]; then
+      head -n "$((total - keep_pictures))" INDEX | while IFS= read -r old; do
+        [ -n "$old" ] && rm -rf "./$old"/*/shots/win
+      done
     fi
 
     git add -A

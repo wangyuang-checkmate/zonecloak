@@ -3,6 +3,7 @@
 # $ZC_FAKE/calls.log as "zonecloak <version> <arguments>", and the answers are the ones the test
 # asked for. Each list below holds versions, separated by spaces:
 #   FAKE_BROKEN        the binary cannot run at all
+#   FAKE_KILLED        the system ends the program the moment it starts (a shell sees status 137)
 #   FAKE_NO_ANSWER     "status" exits 3: the app never answers
 #   FAKE_WONT_START    "status" does not get the app running (it dies at once); also read by open
 #   FAKE_STATUS_BLOCK  "status" hangs until $ZC_FAKE/release exists
@@ -22,6 +23,9 @@ listed() {
   esac
   return 1
 }
+if listed "${FAKE_KILLED:-}"; then
+  kill -KILL $$
+fi
 if listed "${FAKE_BROKEN:-}"; then
   echo "zonecloak: bad CPU type in executable" >&2
   exit 126

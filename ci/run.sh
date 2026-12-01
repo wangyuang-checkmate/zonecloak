@@ -58,6 +58,8 @@ if publish == "release":
         narrowed.append("no system " + ", ".join(missing))
     if any(system.get("selftest_fail") for system in plan["systems"]):
         narrowed.append("a system that fails on purpose")
+    if not plan.get("update_from", {}).get("version"):
+        narrowed.append('no "update_from": the update from a released version is not tested')
     if narrowed:
         sys.stderr.write("ci/plan.json is not the full matrix (%s): no release from this run\n" % "; ".join(narrowed))
         sys.exit(1)
@@ -185,7 +187,9 @@ cmd_test() {
       # The window only: what a change to the window needs, in a few minutes.
       ui)    ZC_APP="$app" ZC_BUILD_ID="$id" step "ui $id" ci/ui.sh ;;
       full)  ZC_APP="$app" ZC_BUILD_ID="$id" step "smoke $id" ci/smoke.sh
-             ZC_APP="$app" ZC_BUILD_ID="$id" step "ui $id" ci/ui.sh
+             # Measured: 133-145 s on the three systems. Here it is one part of a job that has
+             # half an hour for everything and publishes nothing when it runs out of it.
+             ZC_APP="$app" ZC_BUILD_ID="$id" ZC_UI_BUDGET="${ZC_UI_BUDGET:-360}" step "ui $id" ci/ui.sh
              # The installer and the uninstaller on a fake Mac, run by the bash a Mac has, in the
              # locale of its terminal and in the plain one: bash 3.2 reads scripts differently in the two.
              ZC_TEST_BASH=/bin/bash ZC_TEST_LOCALE=en_US.UTF-8 step "installer tests, system bash, UTF-8 ($id)" python3 ci/tests/test_scripts.py
@@ -257,14 +261,17 @@ cmd_release_prepare() {
   fi
 }
 
-# install_command_is_current VERSION  The command people copy, in the release notes and in the
-# README, is exactly the one the "published" job runs after the release.
+# install_command_is_current VERSION  The commands people copy, in the release notes and in the
+# README, are exactly the ones the "published" job runs after the release: the one that
+# installs, and the one that uninstalls (the window sends people to the releases page for it).
 # shellcheck disable=SC2329  # run by name, through step
 install_command_is_current() {
-  local command file
-  command="curl -fsSL https://github.com/${GITHUB_REPOSITORY:?}/releases/download/v$1/install.sh | bash"
+  local command file script
   for file in dist/release-notes.md README.md; do
-    grep -q -F -- "$command" "$file" || { echo "$file does not give the command: $command"; return 1; }
+    for script in install uninstall; do
+      command="curl -fsSL https://github.com/${GITHUB_REPOSITORY:?}/releases/download/v$1/$script.sh | bash"
+      grep -q -F -- "$command" "$file" || { echo "$file does not give the command: $command"; return 1; }
+    done
     if grep -E -o 'releases/download/v[^/]+/' "$file" | grep -v -F "releases/download/v$1/" | grep -q .; then
       echo "$file names another release as well:"
       grep -n -E 'releases/download/v[^/]+/' "$file" | grep -v -F "releases/download/v$1/"
@@ -336,7 +343,25 @@ cmd_release() {
 published_install() {
   # No --retry here: a retried download writes into the pipe again after what its first attempt
   # already wrote, and the README's command has none either.
-  env -u GH_TOKEN -u GITHUB_TOKEN curl -fsSL "$1/install.sh" | /bin/bash
+  # What the installer says is kept: the step after this one reads it.
+  env -u GH_TOKEN -u GITHUB_TOKEN curl -fsSL "$1/install.sh" | /bin/bash 2>&1 | tee "$ZC_RESULTS/data/published-install.txt"
+  local codes=("${PIPESTATUS[@]}")
+  [ "${codes[0]}" -eq 0 ] && [ "${codes[1]}" -eq 0 ]
+}
+
+# The installation ends with the app's window, as the README says: the installer says so, and
+# the app agrees (a control that does not exist is refused for one reason while the window is
+# open and for another while it is not).
+# shellcheck disable=SC2329
+published_window() {
+  local said
+  grep -q "window is open" "$ZC_RESULTS/data/published-install.txt" || { echo "the installer did not say that the window is open"; return 1; }
+  said="$("$1" debug press probe.none 2>&1)"
+  case "$said" in
+    *"no control"*) return 0 ;;
+  esac
+  echo "the app does not have its window open: $said"
+  return 1
 }
 
 # shellcheck disable=SC2329
@@ -367,11 +392,12 @@ cmd_published() {
   step "install from the public address" published_install "$base" || ok=0
   step "the installed version is $version" published_version_is "$zc" "$version" || ok=0
   step "the app answers" "$zc" status || ok=0
+  step "the window is open after the installation" published_window "$zc" || ok=0
   step "self-check" published_doctor "$zc" || ok=0
   step "uninstall with the released uninstaller" published_uninstall "$base" || ok=0
   step "nothing installed is left" published_nothing_left || ok=0
   if [ "$ok" -eq 1 ]; then
-    verdict published PASS "v$version installs from its public address the way the README says, answers, and uninstalls"
+    verdict published PASS "v$version installs from its public address the way the README says, opens its window, answers, and uninstalls"
   else
     verdict published FAIL "see the steps"
   fi
