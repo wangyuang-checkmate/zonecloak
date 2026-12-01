@@ -1,0 +1,6 @@
+command: sudo -n /usr/sbin/systemsetup -settimezone Australia/Sydney
+exit: 0
+--- stdout
+Set TimeZone: Australia/Sydney
+--- stderr
+2026-12-01 11:46:45.904 systemsetup[24573:70223] ### Error:-99 File:/AppleInternal/Library/BuildRoots/4~CV23ugBcSuPoqTCv2d4ySbycsdbOG37Qm_PyGCo/Library/Caches/com.apple.xbs/TemporaryDirectory.ALqQnw/Sources/Admin/InternetServices.m Line:395

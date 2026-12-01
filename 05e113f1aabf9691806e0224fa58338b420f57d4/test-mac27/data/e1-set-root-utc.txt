@@ -1,0 +1,5 @@
+command: sudo -n /usr/sbin/systemsetup -settimezone UTC
+exit: 1
+--- stdout
+UTC is not a valid timezone. The command 'listtimezones' will show a list of valid time zones.
+--- stderr

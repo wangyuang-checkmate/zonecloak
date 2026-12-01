@@ -1,0 +1,6 @@
+command: sudo -n /usr/sbin/systemsetup -settimezone Asia/Tokyo
+exit: 0
+--- stdout
+Set TimeZone: Asia/Tokyo
+--- stderr
+2026-12-01 20:43:07.427 systemsetup[15366:44006] ### Error:-99 File:/AppleInternal/Library/BuildRoots/4~CV23ugBcSuPoqTCv2d4ySbycsdbOG37Qm_PyGCo/Library/Caches/com.apple.xbs/TemporaryDirectory.ALqQnw/Sources/Admin/InternetServices.m Line:395

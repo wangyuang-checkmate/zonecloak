@@ -1,0 +1,23 @@
+Executable=/System/Applications/System Settings.app/Contents/MacOS/System Settings
+Identifier=com.apple.systempreferences
+Format=app bundle with Mach-O universal (arm64e arm64e.x1)
+CodeDirectory v=20400 size=4980 flags=0x0(none) hashes=145+7 location=embedded
+Platform identifier=26
+Hash type=sha256 size=32
+CandidateCDHash sha256=3dfa2284676756ba4820586ef1735e1470e9cca9
+CandidateCDHashFull sha256=3dfa2284676756ba4820586ef1735e1470e9cca96f8d59f96d8d59fb19c735d7
+Hash choices=sha256
+CMSDigest=3dfa2284676756ba4820586ef1735e1470e9cca96f8d59f96d8d59fb19c735d7
+CMSDigestType=2
+CDHash=3dfa2284676756ba4820586ef1735e1470e9cca9
+Signature size=4202
+Authority=macOS Software Signing
+Authority=Apple Code Signing Certification Authority
+Authority=Apple Root CA
+Signed Time=Aug 9, 2026 at 6:26:31 AM
+Info.plist entries=39
+TeamIdentifier=not set
+Sealed Resources version=2 rules=2 files=0
+Internal requirements count=1 size=76
+Total signatures=1
+Chosen signature=1

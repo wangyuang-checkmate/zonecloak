@@ -1,0 +1,6 @@
+HTTP/1.1 200 OK
+Content-Type: application/json
+Vary: Origin
+Date: Tue, 01 Dec 2026 11:42:39 GMT
+Content-Length: 35
+

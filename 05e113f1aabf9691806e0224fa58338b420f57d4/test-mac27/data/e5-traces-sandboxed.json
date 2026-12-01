@@ -1,0 +1,133 @@
+{
+  "cityKeys" : {
+    "com.apple.preferences.timezone.selected_city" : {
+      "cfpreferencesAnyUser" : {
+        "keys" : [
+          "AppleMapID"
+        ],
+        "present" : true,
+        "type" : "dictionary"
+      },
+      "userDefaults" : {
+        "keys" : [
+          "AppleMapID"
+        ],
+        "present" : true,
+        "type" : "dictionary"
+      }
+    },
+    "com.apple.TimeZonePref.Last_Selected_City" : {
+      "cfpreferencesAnyUser" : {
+        "count" : 10,
+        "present" : true,
+        "type" : "array",
+        "zones" : [
+          "America\/Los_Angeles"
+        ]
+      },
+      "userDefaults" : {
+        "count" : 10,
+        "present" : true,
+        "type" : "array",
+        "zones" : [
+          "America\/Los_Angeles"
+        ]
+      }
+    }
+  },
+  "finishedAt" : 1796125749.857465,
+  "foundationZone" : "GMT",
+  "globalPreferencesFile" : {
+    "bytes" : 546,
+    "ok" : true
+  },
+  "launchctlPrint" : {
+    "lineCount" : 61,
+    "ok" : true,
+    "status" : 0,
+    "timedOut" : false
+  },
+  "launchDaemons" : {
+    "count" : 8,
+    "hasLabel" : true,
+    "ok" : true
+  },
+  "localtime" : {
+    "birthtime" : 1796125733.8901401,
+    "ctime" : 1796125733.9109204,
+    "mode" : "120755",
+    "mtime" : 1796125733.8901401,
+    "ok" : true,
+    "uid" : 0,
+    "zone" : "UTC"
+  },
+  "logShow" : {
+    "lineCount" : 1,
+    "markerLines" : 0,
+    "ok" : false,
+    "status" : 64,
+    "systemsetupLines" : 0,
+    "timedOut" : false
+  },
+  "osLogStore" : {
+    "error" : "Connection to logd failed",
+    "ok" : false
+  },
+  "preboot" : {
+    "link" : {
+      "birthtime" : 1791173615.5619054,
+      "ctime" : 1791173615.5647743,
+      "mode" : "120755",
+      "mtime" : 1791173615.5619054,
+      "ok" : true,
+      "uid" : 0,
+      "zone" : "America\/Los_Angeles"
+    },
+    "listing" : {
+      "count" : 4,
+      "ok" : true
+    },
+    "listingHasTheVolume" : true,
+    "sysctlNamesTheVolume" : true,
+    "sysctlUUIDReadable" : true
+  },
+  "privateLocaltime" : {
+    "birthtime" : 1796125733.8901401,
+    "ctime" : 1796125733.9109204,
+    "mode" : "120755",
+    "mtime" : 1796125733.8901401,
+    "ok" : true,
+    "uid" : 0,
+    "zone" : "UTC"
+  },
+  "processes" : {
+    "count" : 682,
+    "hasHelper" : true,
+    "helperArguments" : {
+      "error" : "Invalid argument",
+      "ok" : false
+    },
+    "ok" : true
+  },
+  "ps" : {
+    "error" : "could not start: The operation couldn’t be completed. Operation not permitted",
+    "hasHelper" : false,
+    "ok" : false
+  },
+  "sandboxed" : true,
+  "startedAt" : 1796125749.581718,
+  "timedPreferences" : {
+    "error" : "The file “com.apple.timed.plist” couldn’t be opened because you don’t have permission to view it.",
+    "ok" : false
+  },
+  "timezoneAuto" : {
+    "active" : {
+      "present" : false
+    },
+    "file" : {
+      "error" : "The file “com.apple.timezone.auto.plist” couldn’t be opened because you don’t have permission to view it.",
+      "ok" : false
+    }
+  },
+  "uid" : 501
+}

@@ -1,0 +1,34 @@
+{
+  "arguments" : [
+    "stay",
+    "--seconds",
+    "2785",
+    "--report-every",
+    "1",
+    "--out",
+    "\/Users\/runner\/work\/_temp\/zc-results\/data\/e23-probe-pinned.json"
+  ],
+  "bundleIdentifier" : "app.zonecloak.ZCProbe",
+  "environment" : {
+    "__XPC_TZ" : "Asia\/Kathmandu",
+    "TZ" : "Asia\/Kathmandu",
+    "TZFILE" : null
+  },
+  "environmentCount" : 122,
+  "foundation" : {
+    "autoupdatingZone" : "Asia\/Kathmandu",
+    "offsetSeconds" : 20700,
+    "zone" : "Asia\/Kathmandu"
+  },
+  "libc" : {
+    "abbreviation" : "+0545",
+    "gmtoffSeconds" : 20700
+  },
+  "os" : "Version 27.0.1 (Build 26A434)",
+  "parentPid" : 1,
+  "pid" : 17801,
+  "sandboxed" : false,
+  "startTime" : 1796125450.6513,
+  "staying" : true,
+  "updatedAt" : 1796125731.9865952
+}

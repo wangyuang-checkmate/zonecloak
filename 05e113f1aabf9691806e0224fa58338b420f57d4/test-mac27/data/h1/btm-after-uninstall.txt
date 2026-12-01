@@ -1,0 +1,14 @@
+ #6:
+                 UUID: <uuid>
+                 Name: zcspike.h1
+       Developer Name: (null)
+                 Type: legacy daemon (0x10010)
+                Flags: [ legacy ] (0x1)
+          Disposition: [enabled, allowed, notified] (0xb)
+           Identifier: 16.zcspike.h1
+                  URL: /Library/LaunchDaemons/zcspike.h1.plist
+      Executable Path: /Library/PrivilegedHelperTools/zcspike.h1
+           Generation: 14
+             Last Use: 2026-12-01 11:40:28Z
+    Parent Identifier: Unknown Developer
+

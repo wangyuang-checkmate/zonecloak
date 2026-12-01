@@ -1,0 +1,34 @@
+{
+  "arguments" : [
+    "stay",
+    "--seconds",
+    "2785",
+    "--report-every",
+    "1",
+    "--out",
+    "\/Users\/runner\/work\/_temp\/zc-results\/data\/e23-probe-plain.json"
+  ],
+  "bundleIdentifier" : "app.zonecloak.ZCProbe",
+  "environment" : {
+    "__XPC_TZ" : null,
+    "TZ" : null,
+    "TZFILE" : null
+  },
+  "environmentCount" : 120,
+  "foundation" : {
+    "autoupdatingZone" : "GMT",
+    "offsetSeconds" : 0,
+    "zone" : "GMT"
+  },
+  "libc" : {
+    "abbreviation" : "HST",
+    "gmtoffSeconds" : -36000
+  },
+  "os" : "Version 27.0.1 (Build 26A434)",
+  "parentPid" : 1,
+  "pid" : 17799,
+  "sandboxed" : false,
+  "startTime" : 1796125450.5203359,
+  "staying" : true,
+  "updatedAt" : 1796125731.9866738
+}

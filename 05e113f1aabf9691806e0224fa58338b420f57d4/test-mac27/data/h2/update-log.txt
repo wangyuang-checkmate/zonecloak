@@ -1,0 +1,9 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-01 11:40:34.975 E  launchd[1:1455] [user/501:] Could not find job with label zcspike.h2.sma
+2026-12-01 11:40:34.975 Df smd[96:5fb0] [com.apple.libxpc.OSLaunchdJob:all] copyJobWithLabel for label zcspike.h2.sma failed with error 113: Could not find specified service
+2026-12-01 11:40:34.977 Df launchd[1:e98] [gui/501 [100002]:] Setting service zcspike.h2.sma to enabled (initiated by smd[96])
+2026-12-01 11:40:34.979 Df launchd[1:e98] [gui/501 [100002]:] Submit job succeeded: service = zcspike.h2.sma
+2026-12-01 11:40:35.970 Df launchd[1:e98] [gui/501 [100002]:] service inactive: zcspike.h2.sma
+2026-12-01 11:40:46.604 Df launchd[1:1455] [gui/501 [100002]:] service inactive: zcspike.h2.sma
+2026-12-01 11:40:56.616 Df launchd[1:1455] [gui/501 [100002]:] service inactive: zcspike.h2.sma
+2026-12-01 11:41:07.274 Df log[10629:7fd4] [com.apple.log:] log run noninteractively, parent: 10626 (sudo), args: 'log' 'show' '--last' '2m' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "Launch Constraint" OR (eventMessage CONTAINS[c] "zcspike.h2" AND (process == "launchd" OR process == "kernel" OR pro

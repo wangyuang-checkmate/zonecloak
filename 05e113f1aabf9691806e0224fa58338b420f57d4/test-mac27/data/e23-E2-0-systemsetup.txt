@@ -1,0 +1,6 @@
+command: sudo -n /usr/sbin/systemsetup -settimezone America/New_York
+exit: 0
+--- stdout
+Set TimeZone: America/New_York
+--- stderr
+2026-12-01 11:45:18.761 systemsetup[19708:56644] ### Error:-99 File:/AppleInternal/Library/BuildRoots/4~CV23ugBcSuPoqTCv2d4ySbycsdbOG37Qm_PyGCo/Library/Caches/com.apple.xbs/TemporaryDirectory.ALqQnw/Sources/Admin/InternetServices.m Line:395

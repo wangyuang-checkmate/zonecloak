@@ -1,0 +1,14 @@
+ #5:
+                 UUID: <uuid>
+                 Name: zch2agent-la
+       Developer Name: (null)
+                 Type: legacy agent (0x10008)
+                Flags: [ legacy ] (0x1)
+          Disposition: [enabled, allowed, notified] (0xb)
+           Identifier: 8.zcspike.h2.la
+                  URL: /Users/501/Library/LaunchAgents/zcspike.h2.la.plist
+      Executable Path: /Users/501/work/_temp/zcspike-h1/h2/zch2agent-la
+           Generation: 3
+             Last Use: 2026-12-01 11:42:34Z
+    Parent Identifier: Unknown Developer
+

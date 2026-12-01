@@ -1,0 +1,20 @@
+lines naming org.zcspike: 4; lines in all: 314
+
+ #5:
+                 UUID: <uuid>
+                 Name: org.zcspike.svc
+       Developer Name: (null)
+                 Type: legacy daemon (0x10010)
+                Flags: [ legacy ] (0x1)
+          Disposition: [enabled, allowed, notified] (0xb)
+           Identifier: 16.org.zcspike.svc
+                  URL: /Library/LaunchDaemons/org.zcspike.svc.plist
+      Executable Path: /Library/PrivilegedHelperTools/org.zcspike.svc
+           Generation: 3
+             Last Use: 2026-12-01 11:49:17Z
+    Parent Identifier: Unknown Developer
+
+ #6:
+                 UUID: <uuid>
+                 Name: systemsetup
+       Developer Name: (null)

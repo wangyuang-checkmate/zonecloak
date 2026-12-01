@@ -1,0 +1,1 @@
+{"candidates":[{"client":"clash-nyanpasu","dialect":"clash","kind":"tcp","secret":true,"source":"settingsFile"},{"client":"clash-nyanpasu","dialect":"clash","kind":"tcp","secret":false,"source":"defaultPort"}],"running":["clash-nyanpasu"],"status":"locked"}

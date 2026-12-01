@@ -1,0 +1,199 @@
+1796125140.393 START pid=5165 euid=0 label=zcspike.h1 pin=ff80dcf2e15f770a8d5b09688519d11d469e28a6 uid=501
+1796125140.394 LISTEN service=zcspike.h1.conn mode=per-connection
+1796125140.402 LISTEN service=zcspike.h1.lsnr mode=listener cdhash=ff80dcf2e15f770a8d5b09688519d11d469e28a6
+1796125140.403 LISTEN service=zcspike.h1.open mode=uid-only
+1796125140.403 READY objects=6
+1796125153.865 CONNECT service=zcspike.h1.conn pid=5620 euid=501
+1796125153.865 REQUIRE service=zcspike.h1.conn pid=5620 cdhash=ff80dcf2e15f770a8d5b09688519d11d469e28a6
+1796125153.871 ACCEPT service=zcspike.h1.conn pid=5620 euid=501 tag=1-conn-genuine
+1796125154.151 INVALIDATED service=zcspike.h1.conn pid=5620
+1796125154.369 CONNECT service=zcspike.h1.lsnr pid=5630 euid=501
+1796125154.370 ACCEPT service=zcspike.h1.lsnr pid=5630 euid=501 tag=1-lsnr-genuine
+1796125154.637 INVALIDATED service=zcspike.h1.lsnr pid=5630
+1796125154.789 CONNECT service=zcspike.h1.open pid=5642 euid=501
+1796125154.789 ACCEPT service=zcspike.h1.open pid=5642 euid=501 tag=1-open-genuine
+1796125155.050 INVALIDATED service=zcspike.h1.open pid=5642
+1796125155.195 CONNECT service=zcspike.h1.conn pid=5653 euid=501
+1796125155.196 REQUIRE service=zcspike.h1.conn pid=5653 cdhash=ff80dcf2e15f770a8d5b09688519d11d469e28a6
+1796125155.199 ACCEPT service=zcspike.h1.conn pid=5653 euid=501 tag=1s-conn-serverpin-right
+1796125155.488 INVALIDATED service=zcspike.h1.conn pid=5653
+1796125155.656 CONNECT service=zcspike.h1.conn pid=5669 euid=501
+1796125155.657 REQUIRE service=zcspike.h1.conn pid=5669 cdhash=ff80dcf2e15f770a8d5b09688519d11d469e28a6
+1796125155.658 ACCEPT service=zcspike.h1.conn pid=5669 euid=501 tag=1s-conn-serverpin-wrong
+1796125155.887 INVALIDATED service=zcspike.h1.conn pid=5669
+1796125156.032 CONNECT service=zcspike.h1.conn pid=5681 euid=501
+1796125156.032 REQUIRE service=zcspike.h1.conn pid=5681 cdhash=ff80dcf2e15f770a8d5b09688519d11d469e28a6
+1796125156.034 ACCEPT service=zcspike.h1.conn pid=5681 euid=501 tag=2-conn-control
+1796125156.261 INVALIDATED service=zcspike.h1.conn pid=5681
+1796125156.507 CONNECT service=zcspike.h1.conn pid=5696 euid=501
+1796125156.507 REQUIRE service=zcspike.h1.conn pid=5696 cdhash=ff80dcf2e15f770a8d5b09688519d11d469e28a6
+1796125156.509 ACCEPT service=zcspike.h1.conn pid=5696 euid=501 tag=2-conn-copy
+1796125156.770 INVALIDATED service=zcspike.h1.conn pid=5696
+1796125156.947 CONNECT service=zcspike.h1.lsnr pid=5707 euid=501
+1796125156.948 ACCEPT service=zcspike.h1.lsnr pid=5707 euid=501 tag=2-lsnr-copy
+1796125157.178 INVALIDATED service=zcspike.h1.lsnr pid=5707
+1796125157.357 CONNECT service=zcspike.h1.conn pid=5717 euid=501
+1796125157.358 REQUIRE service=zcspike.h1.conn pid=5717 cdhash=ff80dcf2e15f770a8d5b09688519d11d469e28a6
+1796125157.359 INVALIDATED service=zcspike.h1.conn pid=5717
+1796125158.319 CONNECT service=zcspike.h1.conn pid=5751 euid=501
+1796125158.320 REQUIRE service=zcspike.h1.conn pid=5751 cdhash=ff80dcf2e15f770a8d5b09688519d11d469e28a6
+1796125158.322 ACCEPT service=zcspike.h1.conn pid=5751 euid=501 tag=2t-conn-res
+1796125158.582 INVALIDATED service=zcspike.h1.conn pid=5751
+1796125158.743 CONNECT service=zcspike.h1.lsnr pid=5762 euid=501
+1796125158.743 ACCEPT service=zcspike.h1.lsnr pid=5762 euid=501 tag=2t-lsnr-res
+1796125159.004 INVALIDATED service=zcspike.h1.lsnr pid=5762
+1796125159.341 CONNECT service=zcspike.h1.conn pid=5787 euid=501
+1796125159.342 REQUIRE service=zcspike.h1.conn pid=5787 cdhash=ff80dcf2e15f770a8d5b09688519d11d469e28a6
+1796125159.343 INVALIDATED service=zcspike.h1.conn pid=5787
+1796125160.174 CONNECT service=zcspike.h1.conn pid=5927 euid=501
+1796125160.175 REQUIRE service=zcspike.h1.conn pid=5927 cdhash=ff80dcf2e15f770a8d5b09688519d11d469e28a6
+1796125160.176 ACCEPT service=zcspike.h1.conn pid=5927 euid=501 tag=8-conn-planted
+1796125160.411 INVALIDATED service=zcspike.h1.conn pid=5927
+1796125160.872 CONNECT service=zcspike.h1.conn pid=6102 euid=501
+1796125160.873 REQUIRE service=zcspike.h1.conn pid=6102 cdhash=ff80dcf2e15f770a8d5b09688519d11d469e28a6
+1796125160.875 ACCEPT service=zcspike.h1.conn pid=6102 euid=501 tag=9-conn-privileged
+1796125161.125 INVALIDATED service=zcspike.h1.conn pid=6102
+1796125161.753 CONNECT service=zcspike.h1.open pid=6161 euid=501
+1796125161.754 HOLD service=zcspike.h1.open pid=6161 microseconds=400000
+1796125162.188 HELD service=zcspike.h1.open pid=6161
+1796125162.189 ACCEPT service=zcspike.h1.open pid=6161 euid=501 tag=7-open-race-1
+1796125162.189 INVALIDATED service=zcspike.h1.open pid=6161
+1796125163.045 CONNECT service=zcspike.h1.conn pid=6178 euid=501
+1796125163.045 HOLD service=zcspike.h1.conn pid=6178 microseconds=400000
+1796125163.505 HELD service=zcspike.h1.conn pid=6178
+1796125163.506 REQUIRE service=zcspike.h1.conn pid=6178 cdhash=ff80dcf2e15f770a8d5b09688519d11d469e28a6
+1796125163.507 INVALIDATED service=zcspike.h1.conn pid=6178
+1796125165.341 CONNECT service=zcspike.h1.open pid=6209 euid=501
+1796125165.342 HOLD service=zcspike.h1.open pid=6209 microseconds=400000
+1796125165.743 HELD service=zcspike.h1.open pid=6209
+1796125165.743 ACCEPT service=zcspike.h1.open pid=6209 euid=501 tag=7-open-race-2
+1796125165.744 INVALIDATED service=zcspike.h1.open pid=6209
+1796125166.427 CONNECT service=zcspike.h1.conn pid=6224 euid=501
+1796125166.428 HOLD service=zcspike.h1.conn pid=6224 microseconds=400000
+1796125166.881 HELD service=zcspike.h1.conn pid=6224
+1796125166.882 REQUIRE service=zcspike.h1.conn pid=6224 cdhash=ff80dcf2e15f770a8d5b09688519d11d469e28a6
+1796125166.882 INVALIDATED service=zcspike.h1.conn pid=6224
+1796125168.804 CONNECT service=zcspike.h1.open pid=6257 euid=501
+1796125168.804 HOLD service=zcspike.h1.open pid=6257 microseconds=400000
+1796125169.238 HELD service=zcspike.h1.open pid=6257
+1796125169.239 ACCEPT service=zcspike.h1.open pid=6257 euid=501 tag=7-open-race-3
+1796125169.239 INVALIDATED service=zcspike.h1.open pid=6257
+1796125169.983 CONNECT service=zcspike.h1.conn pid=6278 euid=501
+1796125169.989 HOLD service=zcspike.h1.conn pid=6278 microseconds=400000
+1796125170.458 HELD service=zcspike.h1.conn pid=6278
+1796125170.465 REQUIRE service=zcspike.h1.conn pid=6278 cdhash=ff80dcf2e15f770a8d5b09688519d11d469e28a6
+1796125170.471 INVALIDATED service=zcspike.h1.conn pid=6278
+1796125172.808 CONNECT service=zcspike.h1.lsnr pid=6464 euid=501
+1796125172.808 HOLD service=zcspike.h1.lsnr pid=6464 microseconds=400000
+1796125173.233 HELD service=zcspike.h1.lsnr pid=6464
+1796125173.235 ACCEPT service=zcspike.h1.lsnr pid=6464 euid=501 tag=7s-lsnr-blocker
+1796125173.236 CONNECT service=zcspike.h1.lsnr pid=6483 euid=501
+1796125173.236 HOLD service=zcspike.h1.lsnr pid=6483 microseconds=400000
+1796125173.499 INVALIDATED service=zcspike.h1.lsnr pid=6464
+1796125173.639 HELD service=zcspike.h1.lsnr pid=6483
+1796125173.646 ACCEPT service=zcspike.h1.lsnr pid=6483 euid=501 tag=7s-lsnr-second
+1796125173.876 INVALIDATED service=zcspike.h1.lsnr pid=6483
+1796125174.064 CONNECT service=zcspike.h1.lsnr pid=6633 euid=501
+1796125174.070 HOLD service=zcspike.h1.lsnr pid=6633 microseconds=400000
+1796125174.524 HELD service=zcspike.h1.lsnr pid=6633
+1796125174.525 ACCEPT service=zcspike.h1.lsnr pid=6633 euid=501 tag=7b-lsnr-blocker-1
+1796125174.729 INVALIDATED service=zcspike.h1.lsnr pid=6633
+1796125175.293 CONNECT service=zcspike.h1.lsnr pid=6664 euid=501
+1796125175.293 HOLD service=zcspike.h1.lsnr pid=6664 microseconds=400000
+1796125175.770 HELD service=zcspike.h1.lsnr pid=6664
+1796125175.771 ACCEPT service=zcspike.h1.lsnr pid=6664 euid=501 tag=7b-lsnr-blocker-2
+1796125176.055 INVALIDATED service=zcspike.h1.lsnr pid=6664
+1796125176.606 CONNECT service=zcspike.h1.conn pid=6694 euid=501
+1796125176.606 REQUIRE service=zcspike.h1.conn pid=6694 cdhash=ff80dcf2e15f770a8d5b09688519d11d469e28a6
+1796125176.608 ACCEPT service=zcspike.h1.conn pid=6694 euid=501 tag=7-conn-control
+1796125176.864 INVALIDATED service=zcspike.h1.conn pid=6694
+1796125176.918 CONNECT service=zcspike.h1.lsnr pid=6704 euid=501
+1796125176.918 ACCEPT service=zcspike.h1.lsnr pid=6704 euid=501 tag=7-lsnr-control
+1796125177.188 INVALIDATED service=zcspike.h1.lsnr pid=6704
+1796125177.332 CONNECT service=zcspike.h1.open pid=6714 euid=501
+1796125177.333 ACCEPT service=zcspike.h1.open pid=6714 euid=501 tag=7-open-control
+1796125177.544 INVALIDATED service=zcspike.h1.open pid=6714
+1796125177.691 CONNECT service=zcspike.h1.conn pid=6726 euid=501
+1796125177.692 REQUIRE service=zcspike.h1.conn pid=6726 cdhash=ff80dcf2e15f770a8d5b09688519d11d469e28a6
+1796125177.693 ACCEPT service=zcspike.h1.conn pid=6726 euid=501 tag=4-conn-control
+1796125177.896 INVALIDATED service=zcspike.h1.conn pid=6726
+1796125178.151 CONNECT service=zcspike.h1.conn pid=6740 euid=4294967294
+1796125178.151 REJECT-UID service=zcspike.h1.conn pid=6740 euid=4294967294 allowed=501
+1796125178.469 CONNECT service=zcspike.h1.lsnr pid=6750 euid=4294967294
+1796125178.469 REJECT-UID service=zcspike.h1.lsnr pid=6750 euid=4294967294 allowed=501
+1796125180.346 CONNECT service=zcspike.h1.conn pid=6845 euid=600
+1796125180.346 REJECT-UID service=zcspike.h1.conn pid=6845 euid=600 allowed=501
+1796125180.736 CONNECT service=zcspike.h1.lsnr pid=6857 euid=600
+1796125180.749 REJECT-UID service=zcspike.h1.lsnr pid=6857 euid=600 allowed=501
+1796125181.303 CONNECT service=zcspike.h1.conn pid=6879 euid=501
+1796125181.303 REQUIRE service=zcspike.h1.conn pid=6879 cdhash=ff80dcf2e15f770a8d5b09688519d11d469e28a6
+1796125181.305 ACCEPT service=zcspike.h1.conn pid=6879 euid=501 tag=3-conn-control
+1796125181.568 INVALIDATED service=zcspike.h1.conn pid=6879
+1796125181.828 CONNECT service=zcspike.h1.conn pid=6892 euid=501
+1796125181.828 REQUIRE service=zcspike.h1.conn pid=6892 cdhash=ff80dcf2e15f770a8d5b09688519d11d469e28a6
+1796125181.831 ACCEPT service=zcspike.h1.conn pid=6892 euid=501 tag=3-conn-hardened-inject
+1796125182.103 INVALIDATED service=zcspike.h1.conn pid=6892
+1796125182.239 CONNECT service=zcspike.h1.lsnr pid=6907 euid=501
+1796125182.239 ACCEPT service=zcspike.h1.lsnr pid=6907 euid=501 tag=3-lsnr-hardened-inject
+1796125182.449 INVALIDATED service=zcspike.h1.lsnr pid=6907
+1796125183.774 CONNECT service=zcspike.h1.conn pid=6977 euid=501
+1796125183.791 REQUIRE service=zcspike.h1.conn pid=6977 cdhash=ff80dcf2e15f770a8d5b09688519d11d469e28a6
+1796125183.806 ACCEPT service=zcspike.h1.conn pid=6977 euid=501 tag=5a-conn-control
+1796125184.023 INVALIDATED service=zcspike.h1.conn pid=6977
+1796125184.304 CONNECT service=zcspike.h1.conn pid=7017 euid=501
+1796125184.305 REQUIRE service=zcspike.h1.conn pid=7017 cdhash=ff80dcf2e15f770a8d5b09688519d11d469e28a6
+1796125184.313 INVALIDATED service=zcspike.h1.conn pid=7017
+1796125185.363 CONNECT service=zcspike.h1.conn pid=7153 euid=501
+1796125185.363 REQUIRE service=zcspike.h1.conn pid=7153 cdhash=9ee11bc6c539baee898072f2b2c5e7bee300d6bd
+1796125185.365 ACCEPT service=zcspike.h1.conn pid=7153 euid=501 tag=5p-conn-newbuild
+1796125185.653 INVALIDATED service=zcspike.h1.conn pid=7153
+1796125186.449 REPIN-BEGIN service=zcspike.h1.lsnr cdhash=9ee11bc6c539baee898072f2b2c5e7bee300d6bd
+1796125186.474 START pid=7275 euid=0 label=zcspike.h1 pin=9ee11bc6c539baee898072f2b2c5e7bee300d6bd uid=501
+1796125186.475 LISTEN service=zcspike.h1.conn mode=per-connection
+1796125186.574 LISTEN service=zcspike.h1.lsnr mode=listener cdhash=9ee11bc6c539baee898072f2b2c5e7bee300d6bd
+1796125186.580 LISTEN service=zcspike.h1.open mode=uid-only
+1796125186.591 READY objects=6
+1796125187.212 CONNECT service=zcspike.h1.lsnr pid=7350 euid=501
+1796125187.218 ACCEPT service=zcspike.h1.lsnr pid=7350 euid=501 tag=5r-lsnr-newbuild
+1796125187.482 INVALIDATED service=zcspike.h1.lsnr pid=7350
+1796125188.392 STOP signal=TERM pid=7275
+1796125197.434 START pid=7455 euid=0 label=zcspike.h1 pin=9ee11bc6c539baee898072f2b2c5e7bee300d6bd uid=501
+1796125197.435 LISTEN service=zcspike.h1.conn mode=per-connection
+1796125197.445 LISTEN service=zcspike.h1.lsnr mode=listener cdhash=9ee11bc6c539baee898072f2b2c5e7bee300d6bd
+1796125197.446 LISTEN service=zcspike.h1.open mode=uid-only
+1796125197.447 READY objects=6
+1796125197.651 CONNECT service=zcspike.h1.conn pid=7466 euid=501
+1796125197.652 REQUIRE service=zcspike.h1.conn pid=7466 cdhash=9ee11bc6c539baee898072f2b2c5e7bee300d6bd
+1796125197.662 ACCEPT service=zcspike.h1.conn pid=7466 euid=501 tag=5b-conn-newbuild
+1796125197.863 INVALIDATED service=zcspike.h1.conn pid=7466
+1796125198.117 CONNECT service=zcspike.h1.lsnr pid=7530 euid=501
+1796125198.117 ACCEPT service=zcspike.h1.lsnr pid=7530 euid=501 tag=5b-lsnr-newbuild
+1796125198.427 INVALIDATED service=zcspike.h1.lsnr pid=7530
+1796125198.609 CONNECT service=zcspike.h1.conn pid=7612 euid=501
+1796125198.609 REQUIRE service=zcspike.h1.conn pid=7612 cdhash=9ee11bc6c539baee898072f2b2c5e7bee300d6bd
+1796125198.620 INVALIDATED service=zcspike.h1.conn pid=7612
+1796125199.594 STOP signal=TERM pid=7455
+1796125207.629 START pid=7945 euid=0 label=zcspike.h1 pin=f48a3786e2bfe3cdc05993b5bae8deda3b90b746 uid=501
+1796125207.629 LISTEN service=zcspike.h1.conn mode=per-connection
+1796125207.636 LISTEN service=zcspike.h1.lsnr mode=listener cdhash=f48a3786e2bfe3cdc05993b5bae8deda3b90b746
+1796125207.636 LISTEN service=zcspike.h1.open mode=uid-only
+1796125207.637 READY objects=6
+1796125207.804 CONNECT service=zcspike.h1.conn pid=7958 euid=501
+1796125207.804 REQUIRE service=zcspike.h1.conn pid=7958 cdhash=f48a3786e2bfe3cdc05993b5bae8deda3b90b746
+1796125207.813 ACCEPT service=zcspike.h1.conn pid=7958 euid=501 tag=3c-conn-plain-inject
+1796125208.127 INVALIDATED service=zcspike.h1.conn pid=7958
+1796125208.322 CONNECT service=zcspike.h1.lsnr pid=7971 euid=501
+1796125208.322 ACCEPT service=zcspike.h1.lsnr pid=7971 euid=501 tag=3c-lsnr-plain-inject
+1796125208.628 INVALIDATED service=zcspike.h1.lsnr pid=7971
+1796125213.633 STOP signal=TERM pid=7945
+1796125217.662 START pid=8441 euid=0 label=zcspike.h1 pin=f48a3786e2bfe3cdc05993b5bae8deda3b90b746 uid=501
+1796125217.662 LISTEN service=zcspike.h1.conn mode=per-connection
+1796125217.670 LISTEN service=zcspike.h1.lsnr mode=listener cdhash=f48a3786e2bfe3cdc05993b5bae8deda3b90b746
+1796125217.670 LISTEN service=zcspike.h1.open mode=uid-only
+1796125217.670 READY objects=6
+1796125228.119 START pid=8997 euid=0 label=zcspike.h1 pin=f48a3786e2bfe3cdc05993b5bae8deda3b90b746 uid=501
+1796125228.120 LISTEN service=zcspike.h1.conn mode=per-connection
+1796125228.126 LISTEN service=zcspike.h1.lsnr mode=listener cdhash=f48a3786e2bfe3cdc05993b5bae8deda3b90b746
+1796125228.127 LISTEN service=zcspike.h1.open mode=uid-only
+1796125228.127 READY objects=6
+1796125228.485 STOP signal=TERM pid=8997

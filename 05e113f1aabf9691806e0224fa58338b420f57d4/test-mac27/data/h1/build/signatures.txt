@@ -1,0 +1,196 @@
+== client-genuine
+Executable=/Users/runner/work/_temp/zcspike-h1/v1/ZCSpikeH1.app/Contents/MacOS/zcspikeclient
+Identifier=zcspike.h1.client
+Format=app bundle with Mach-O thin (arm64)
+CodeDirectory v=20500 size=434 flags=0x10002(adhoc,runtime) hashes=7+3 location=embedded
+Hash type=sha256 size=32
+CandidateCDHash sha256=ff80dcf2e15f770a8d5b09688519d11d469e28a6
+CandidateCDHashFull sha256=ff80dcf2e15f770a8d5b09688519d11d469e28a6d284295ddabe761967b50ee7
+Hash choices=sha256
+CMSDigest=ff80dcf2e15f770a8d5b09688519d11d469e28a6d284295ddabe761967b50ee7
+CMSDigestType=2
+CDHash=ff80dcf2e15f770a8d5b09688519d11d469e28a6
+Signature=adhoc
+Info.plist entries=8
+TeamIdentifier=not set
+Runtime Version=27.0.0
+Sealed Resources version=2 rules=13 files=1
+Internal requirements count=0 size=12
+Total signatures=1
+Chosen signature=1
+designated => cdhash H"ff80dcf2e15f770a8d5b09688519d11d469e28a6"
+
+== client-no-runtime
+Executable=/Users/runner/work/_temp/zcspike-h1/nohr/ZCSpikeH1.app/Contents/MacOS/zcspikeclient
+Identifier=zcspike.h1.client
+Format=app bundle with Mach-O thin (arm64)
+CodeDirectory v=20400 size=426 flags=0x2(adhoc) hashes=7+3 location=embedded
+Hash type=sha256 size=32
+CandidateCDHash sha256=f48a3786e2bfe3cdc05993b5bae8deda3b90b746
+CandidateCDHashFull sha256=f48a3786e2bfe3cdc05993b5bae8deda3b90b746c39c51b000cfbf3d366467c8
+Hash choices=sha256
+CMSDigest=f48a3786e2bfe3cdc05993b5bae8deda3b90b746c39c51b000cfbf3d366467c8
+CMSDigestType=2
+CDHash=f48a3786e2bfe3cdc05993b5bae8deda3b90b746
+Signature=adhoc
+Info.plist entries=8
+TeamIdentifier=not set
+Sealed Resources version=2 rules=13 files=1
+Internal requirements count=0 size=12
+Total signatures=1
+Chosen signature=1
+designated => cdhash H"f48a3786e2bfe3cdc05993b5bae8deda3b90b746"
+
+== client-second-build
+Executable=/Users/runner/work/_temp/zcspike-h1/v2/ZCSpikeH1.app/Contents/MacOS/zcspikeclient
+Identifier=zcspike.h1.client
+Format=app bundle with Mach-O thin (arm64)
+CodeDirectory v=20500 size=434 flags=0x10002(adhoc,runtime) hashes=7+3 location=embedded
+Hash type=sha256 size=32
+CandidateCDHash sha256=9ee11bc6c539baee898072f2b2c5e7bee300d6bd
+CandidateCDHashFull sha256=9ee11bc6c539baee898072f2b2c5e7bee300d6bdad2cf2c5ba36d90f6d0f0ed7
+Hash choices=sha256
+CMSDigest=9ee11bc6c539baee898072f2b2c5e7bee300d6bdad2cf2c5ba36d90f6d0f0ed7
+CMSDigestType=2
+CDHash=9ee11bc6c539baee898072f2b2c5e7bee300d6bd
+Signature=adhoc
+Info.plist entries=8
+TeamIdentifier=not set
+Runtime Version=27.0.0
+Sealed Resources version=2 rules=13 files=1
+Internal requirements count=0 size=12
+Total signatures=1
+Chosen signature=1
+designated => cdhash H"9ee11bc6c539baee898072f2b2c5e7bee300d6bd"
+
+== client-impostor
+Executable=/Users/runner/work/_temp/zcspike-h1/impostor/ZCSpikeH1.app/Contents/MacOS/zcspikeclient
+Identifier=zcspike.h1.client
+Format=app bundle with Mach-O thin (arm64)
+CodeDirectory v=20500 size=434 flags=0x10002(adhoc,runtime) hashes=7+3 location=embedded
+Hash type=sha256 size=32
+CandidateCDHash sha256=8586ee4dd7cf788fa1abec2c26d673c3dc5bdee6
+CandidateCDHashFull sha256=8586ee4dd7cf788fa1abec2c26d673c3dc5bdee688ad1d5b230539ab16858589
+Hash choices=sha256
+CMSDigest=8586ee4dd7cf788fa1abec2c26d673c3dc5bdee688ad1d5b230539ab16858589
+CMSDigestType=2
+CDHash=8586ee4dd7cf788fa1abec2c26d673c3dc5bdee6
+Signature=adhoc
+Info.plist entries=8
+TeamIdentifier=not set
+Runtime Version=27.0.0
+Sealed Resources version=2 rules=13 files=1
+Internal requirements count=0 size=12
+Total signatures=1
+Chosen signature=1
+designated => cdhash H"8586ee4dd7cf788fa1abec2c26d673c3dc5bdee6"
+
+== helper
+Executable=/Users/runner/work/_temp/zcspike-h1/bin/zch1helper
+Identifier=zcspike.h1.helper
+Format=Mach-O thin (arm64)
+CodeDirectory v=20500 size=370 flags=0x10002(adhoc,runtime) hashes=6+2 location=embedded
+Hash type=sha256 size=32
+CandidateCDHash sha256=44bd613966f56beed776d7c88761de1e5bcbfe87
+CandidateCDHashFull sha256=44bd613966f56beed776d7c88761de1e5bcbfe879dc2ab57be694d7a3f5fe28a
+Hash choices=sha256
+CMSDigest=44bd613966f56beed776d7c88761de1e5bcbfe879dc2ab57be694d7a3f5fe28a
+CMSDigestType=2
+CDHash=44bd613966f56beed776d7c88761de1e5bcbfe87
+Signature=adhoc
+Info.plist=not bound
+TeamIdentifier=not set
+Runtime Version=27.0.0
+Sealed Resources=none
+Internal requirements count=0 size=12
+Total signatures=1
+Chosen signature=1
+designated => cdhash H"44bd613966f56beed776d7c88761de1e5bcbfe87"
+
+== inject-dylib
+Executable=/Users/runner/work/_temp/zcspike-h1/bin/inject.dylib
+Identifier=inject-55554944fda3e6938ba630cb95ce76045fec36ee
+Format=Mach-O thin (arm64)
+CodeDirectory v=20400 size=296 flags=0x2(adhoc) hashes=3+2 location=embedded
+Hash type=sha256 size=32
+CandidateCDHash sha256=0d05bd222ef0f16bc0468b7043b9f40df6382f19
+CandidateCDHashFull sha256=0d05bd222ef0f16bc0468b7043b9f40df6382f19b10825ce712dff3b2a474c08
+Hash choices=sha256
+CMSDigest=0d05bd222ef0f16bc0468b7043b9f40df6382f19b10825ce712dff3b2a474c08
+CMSDigestType=2
+CDHash=0d05bd222ef0f16bc0468b7043b9f40df6382f19
+Signature=adhoc
+Info.plist=not bound
+TeamIdentifier=not set
+Sealed Resources=none
+Internal requirements count=0 size=12
+Total signatures=1
+Chosen signature=1
+designated => cdhash H"0d05bd222ef0f16bc0468b7043b9f40df6382f19"
+
+== h2-app
+Executable=/Users/runner/work/_temp/zcspike-h1/h2/ZCSpikeH2.app/Contents/MacOS/zcspikeh2
+Identifier=zcspike.h2.app
+Format=app bundle with Mach-O thin (arm64)
+CodeDirectory v=20500 size=431 flags=0x10002(adhoc,runtime) hashes=7+3 location=embedded
+Hash type=sha256 size=32
+CandidateCDHash sha256=f065c591d148c2f569fe5d3c9150be443fca0d8e
+CandidateCDHashFull sha256=f065c591d148c2f569fe5d3c9150be443fca0d8ea1371e84dfe45470d1d8ccf9
+Hash choices=sha256
+CMSDigest=f065c591d148c2f569fe5d3c9150be443fca0d8ea1371e84dfe45470d1d8ccf9
+CMSDigestType=2
+CDHash=f065c591d148c2f569fe5d3c9150be443fca0d8e
+Signature=adhoc
+Info.plist entries=8
+TeamIdentifier=not set
+Runtime Version=27.0.0
+Sealed Resources version=2 rules=13 files=2
+Internal requirements count=0 size=12
+Total signatures=1
+Chosen signature=1
+designated => cdhash H"f065c591d148c2f569fe5d3c9150be443fca0d8e"
+
+== h2-agent
+Executable=/Users/runner/work/_temp/zcspike-h1/h2/ZCSpikeH2.app/Contents/MacOS/zch2agent
+Identifier=zcspike.h2.agent
+Format=Mach-O thin (arm64)
+CodeDirectory v=20500 size=305 flags=0x10002(adhoc,runtime) hashes=4+2 location=embedded
+Hash type=sha256 size=32
+CandidateCDHash sha256=680f31d83d681ac7815576b319b7e016d1a48fd5
+CandidateCDHashFull sha256=680f31d83d681ac7815576b319b7e016d1a48fd56834db7c6e0111a75d5a088b
+Hash choices=sha256
+CMSDigest=680f31d83d681ac7815576b319b7e016d1a48fd56834db7c6e0111a75d5a088b
+CMSDigestType=2
+CDHash=680f31d83d681ac7815576b319b7e016d1a48fd5
+Signature=adhoc
+Info.plist=not bound
+TeamIdentifier=not set
+Runtime Version=27.0.0
+Sealed Resources=none
+Internal requirements count=0 size=12
+Total signatures=1
+Chosen signature=1
+designated => cdhash H"680f31d83d681ac7815576b319b7e016d1a48fd5"
+
+== h2-agent-update
+Executable=/Users/runner/work/_temp/zcspike-h1/h2b/ZCSpikeH2.app/Contents/MacOS/zch2agent
+Identifier=zcspike.h2.agent
+Format=Mach-O thin (arm64)
+CodeDirectory v=20500 size=305 flags=0x10002(adhoc,runtime) hashes=4+2 location=embedded
+Hash type=sha256 size=32
+CandidateCDHash sha256=81610a9dc04075fe1dd7553bc150426f3e337816
+CandidateCDHashFull sha256=81610a9dc04075fe1dd7553bc150426f3e337816b00afb2439d29f75c633e441
+Hash choices=sha256
+CMSDigest=81610a9dc04075fe1dd7553bc150426f3e337816b00afb2439d29f75c633e441
+CMSDigestType=2
+CDHash=81610a9dc04075fe1dd7553bc150426f3e337816
+Signature=adhoc
+Info.plist=not bound
+TeamIdentifier=not set
+Runtime Version=27.0.0
+Sealed Resources=none
+Internal requirements count=0 size=12
+Total signatures=1
+Chosen signature=1
+designated => cdhash H"81610a9dc04075fe1dd7553bc150426f3e337816"
+

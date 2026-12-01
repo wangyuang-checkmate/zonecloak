@@ -1,0 +1,2298 @@
+{
+ "baseline": {
+  "events": {
+   "notifyutil SignificantTimeChangeNotification": 3,
+   "notifyutil com.apple.system.timezone": 1,
+   "watch:NSSystemTimeZoneDidChange NSSystemTimeZoneDidChange": 1,
+   "watch:cf kCFTimeZoneSystemTimeZoneDidChangeNotification": 1,
+   "watch:darwin SignificantTimeChangeNotification": 3,
+   "watch:darwin com.apple.system.timezone": 1,
+   "watch:distributed NSSystemTimeZoneDidChangeDistributedNotification": 1
+  },
+  "experiment": "E3",
+  "frozen": {
+   "count": 9,
+   "missed": [],
+   "pids": [
+    {
+     "group": "probe-frozen",
+     "name": "zcprobe",
+     "pass": 1,
+     "pid": 17803,
+     "ppid": 1,
+     "state": "T"
+    },
+    {
+     "group": "chrome-frozen",
+     "name": "Google Chrome",
+     "pass": 1,
+     "pid": 18050,
+     "ppid": 1,
+     "state": "T"
+    },
+    {
+     "group": "chrome-frozen",
+     "name": "Google Chrome Helper (Aperitif)",
+     "pass": 1,
+     "pid": 18234,
+     "ppid": 18050,
+     "state": "T"
+    },
+    {
+     "group": "chrome-frozen",
+     "name": "Google Chrome Helper (Aperitif)",
+     "pass": 1,
+     "pid": 18235,
+     "ppid": 18050,
+     "state": "T"
+    },
+    {
+     "group": "chrome-frozen",
+     "name": "Google Chrome Helper (Aperitif)",
+     "pass": 1,
+     "pid": 18239,
+     "ppid": 18050,
+     "state": "T"
+    },
+    {
+     "group": "chrome-frozen",
+     "name": "Google Chrome Helper (Aperitif Renderer)",
+     "pass": 1,
+     "pid": 18247,
+     "ppid": 18050,
+     "state": "T"
+    },
+    {
+     "group": "chrome-frozen",
+     "name": "Google Chrome Helper (Aperitif Renderer)",
+     "pass": 1,
+     "pid": 18249,
+     "ppid": 18050,
+     "state": "T"
+    },
+    {
+     "group": "chrome-frozen",
+     "name": "Google Chrome Helper (Aperitif Renderer)",
+     "pass": 1,
+     "pid": 21269,
+     "ppid": 18050,
+     "state": "T"
+    },
+    {
+     "group": "chrome-frozen",
+     "name": "Google Chrome Helper (Aperitif)",
+     "pass": 2,
+     "pid": 24040,
+     "ppid": 18050,
+     "state": "T"
+    }
+   ],
+   "t": 1796125599.612,
+   "tDone": 1796125602.676
+  },
+  "frozenPids": 9,
+  "id": "E3A",
+  "kind": "change",
+  "latencyUnknown": false,
+  "linkAfter": "/var/db/timezone/zoneinfo/Australia/Sydney",
+  "linkChanged": true,
+  "linkSecondsAfterStart": 0.144,
+  "linkWanted": "/var/db/timezone/zoneinfo/Australia/Sydney",
+  "method": "systemsetup",
+  "note": "",
+  "observers": {
+   "app-autoupdating": {
+    "after": {
+     "offset": null,
+     "t": 1796125618.987,
+     "zone": "Australia/Sydney"
+    },
+    "before": {
+     "offset": null,
+     "t": 1796125604.988,
+     "zone": "America/Sao_Paulo"
+    },
+    "fellBack": false,
+    "lastSampleAfterChange": 13.02,
+    "latency": 1.02,
+    "result": "followed",
+    "samples": 14
+   },
+   "app-foundation": {
+    "after": {
+     "offset": 39600,
+     "t": 1796125618.987,
+     "zone": "Australia/Sydney"
+    },
+    "before": {
+     "offset": -10800,
+     "t": 1796125604.988,
+     "zone": "America/Sao_Paulo"
+    },
+    "fellBack": false,
+    "lastSampleAfterChange": 13.02,
+    "latency": 1.02,
+    "result": "followed",
+    "samples": 14
+   },
+   "app-libc": {
+    "after": {
+     "offset": 39600,
+     "t": 1796125618.987,
+     "zone": null
+    },
+    "before": {
+     "offset": -10800,
+     "t": 1796125604.988,
+     "zone": null
+    },
+    "fellBack": false,
+    "lastSampleAfterChange": 13.02,
+    "latency": 1.02,
+    "result": "followed",
+    "samples": 14
+   },
+   "chrome-frozen-main": {
+    "after": {
+     "offset": 39600,
+     "t": 1796125618.25,
+     "zone": "Australia/Sydney"
+    },
+    "before": {
+     "offset": -10800,
+     "t": 1796125600.255,
+     "zone": "America/Sao_Paulo"
+    },
+    "fellBack": false,
+    "frozen": "proven",
+    "lastSampleAfterChange": 7.082,
+    "latency": 1.08,
+    "result": "followed",
+    "samples": 8
+   },
+   "chrome-frozen-worker": {
+    "after": {
+     "offset": 39600,
+     "t": 1796125618.403,
+     "zone": "Australia/Sydney"
+    },
+    "before": {
+     "offset": -10800,
+     "t": 1796125600.404,
+     "zone": "America/Sao_Paulo"
+    },
+    "fellBack": false,
+    "frozen": "proven",
+    "lastSampleAfterChange": 7.235,
+    "latency": 0.237,
+    "result": "followed",
+    "samples": 9
+   },
+   "chrome-main": {
+    "after": {
+     "offset": 39600,
+     "t": 1796125618.396,
+     "zone": "Australia/Sydney"
+    },
+    "before": {
+     "offset": -10800,
+     "t": 1796125605.399,
+     "zone": "America/Sao_Paulo"
+    },
+    "fellBack": false,
+    "lastSampleAfterChange": 12.429,
+    "latency": 0.433,
+    "result": "followed",
+    "samples": 13
+   },
+   "chrome-worker": {
+    "after": {
+     "offset": 39600,
+     "t": 1796125618.461,
+     "zone": "Australia/Sydney"
+    },
+    "before": {
+     "offset": -10800,
+     "t": 1796125605.467,
+     "zone": "America/Sao_Paulo"
+    },
+    "fellBack": false,
+    "lastSampleAfterChange": 12.494,
+    "latency": 0.503,
+    "result": "followed",
+    "samples": 13
+   },
+   "cli-autoupdating": {
+    "after": {
+     "offset": null,
+     "t": 1796125618.868,
+     "zone": "Australia/Sydney"
+    },
+    "before": {
+     "offset": null,
+     "t": 1796125605.29,
+     "zone": "America/Sao_Paulo"
+    },
+    "fellBack": false,
+    "lastSampleAfterChange": 12.901,
+    "latency": 0.296,
+    "result": "followed",
+    "samples": 28
+   },
+   "cli-foundation": {
+    "after": {
+     "offset": 39600,
+     "t": 1796125618.868,
+     "zone": "Australia/Sydney"
+    },
+    "before": {
+     "offset": -10800,
+     "t": 1796125605.29,
+     "zone": "America/Sao_Paulo"
+    },
+    "fellBack": false,
+    "lastSampleAfterChange": 12.901,
+    "latency": 0.296,
+    "result": "followed",
+    "samples": 28
+   },
+   "cli-libc-loop": {
+    "after": {
+     "offset": 39600,
+     "t": 1796125618.536,
+     "zone": null
+    },
+    "before": {
+     "offset": -10800,
+     "t": 1796125605.7,
+     "zone": null
+    },
+    "fellBack": false,
+    "lastSampleAfterChange": 12.569,
+    "latency": 0.346,
+    "result": "followed",
+    "samples": 21
+   },
+   "cli-libc-watch": {
+    "after": {
+     "offset": 39600,
+     "t": 1796125618.868,
+     "zone": null
+    },
+    "before": {
+     "offset": -10800,
+     "t": 1796125605.29,
+     "zone": null
+    },
+    "fellBack": false,
+    "lastSampleAfterChange": 12.901,
+    "latency": 0.296,
+    "result": "followed",
+    "samples": 28
+   },
+   "cli-nstimezone-system": {
+    "after": {
+     "offset": null,
+     "t": 1796125618.868,
+     "zone": "Australia/Sydney"
+    },
+    "before": {
+     "offset": null,
+     "t": 1796125605.29,
+     "zone": "America/Sao_Paulo"
+    },
+    "fellBack": false,
+    "lastSampleAfterChange": 12.901,
+    "latency": 0.296,
+    "result": "followed",
+    "samples": 28
+   },
+   "firefox-main": {
+    "after": {
+     "offset": 39600,
+     "t": 1796125618.741,
+     "zone": "Australia/Sydney"
+    },
+    "before": {
+     "offset": -10800,
+     "t": 1796125605.737,
+     "zone": "America/Sao_Paulo"
+    },
+    "fellBack": false,
+    "lastSampleAfterChange": 12.774,
+    "latency": 0.773,
+    "result": "followed",
+    "samples": 13
+   },
+   "firefox-worker": {
+    "after": {
+     "offset": 39600,
+     "t": 1796125618.513,
+     "zone": "Australia/Sydney"
+    },
+    "before": {
+     "offset": -10800,
+     "t": 1796125605.503,
+     "zone": "America/Sao_Paulo"
+    },
+    "fellBack": false,
+    "lastSampleAfterChange": 12.546,
+    "latency": 0.55,
+    "result": "followed",
+    "samples": 13
+   },
+   "frozen-app-foundation": {
+    "after": {
+     "offset": 39600,
+     "t": 1796125618.987,
+     "zone": "Australia/Sydney"
+    },
+    "before": {
+     "offset": -10800,
+     "t": 1796125600.985,
+     "zone": "America/Sao_Paulo"
+    },
+    "fellBack": false,
+    "frozen": "proven",
+    "lastSampleAfterChange": 7.819,
+    "latency": 0.82,
+    "result": "followed",
+    "samples": 9
+   },
+   "frozen-app-libc": {
+    "after": {
+     "offset": 39600,
+     "t": 1796125618.987,
+     "zone": null
+    },
+    "before": {
+     "offset": -10800,
+     "t": 1796125600.985,
+     "zone": null
+    },
+    "fellBack": false,
+    "frozen": "proven",
+    "lastSampleAfterChange": 7.819,
+    "latency": 0.017,
+    "result": "followed",
+    "samples": 9
+   },
+   "new-process-date": {
+    "after": {
+     "offset": 39600,
+     "t": 1796125618.5,
+     "zone": null
+    },
+    "before": {
+     "offset": -10800,
+     "t": 1796125605.5,
+     "zone": null
+    },
+    "fellBack": false,
+    "lastSampleAfterChange": 12.533,
+    "latency": 0.533,
+    "result": "followed",
+    "samples": 12
+   },
+   "pinned-foundation": {
+    "firstMoved": null,
+    "result": "kept",
+    "samples": 14
+   },
+   "pinned-libc": {
+    "firstMoved": null,
+    "result": "kept",
+    "samples": 14
+   },
+   "safari-main": {
+    "after": {
+     "offset": 39600,
+     "t": 1796125618.917,
+     "zone": "Australia/Sydney"
+    },
+    "before": {
+     "offset": -10800,
+     "t": 1796125604.857,
+     "zone": "America/Sao_Paulo"
+    },
+    "fellBack": false,
+    "lastSampleAfterChange": 12.95,
+    "latency": 0.898,
+    "result": "followed",
+    "samples": 13
+   },
+   "safari-worker": {
+    "after": {
+     "offset": 39600,
+     "t": 1796125618.464,
+     "zone": "Australia/Sydney"
+    },
+    "before": {
+     "offset": -10800,
+     "t": 1796125605.372,
+     "zone": "America/Sao_Paulo"
+    },
+    "fellBack": false,
+    "lastSampleAfterChange": 12.497,
+    "latency": 0.418,
+    "result": "followed",
+    "samples": 13
+   }
+  },
+  "post": null,
+  "preboot": "/var/db/timezone/zoneinfo/America/Los_Angeles",
+  "settle": "settled",
+  "statAfter": {
+   "birthtime": 1796125605.904491,
+   "ctimeNs": 1796125605904491001,
+   "exists": true,
+   "inode": 2092490,
+   "link": "/var/db/timezone/zoneinfo/Australia/Sydney",
+   "mtimeNs": 1796125605904491001
+  },
+  "t0": 1796125605.823,
+  "tEnd": 1796125619.144,
+  "tLink": 1796125605.967,
+  "tThaw": 1796125611.168,
+  "target": "Australia/Sydney",
+  "verdict": {
+   "value": "PASS",
+   "why": "every observer followed within 10s"
+  },
+  "why": null
+ },
+ "observers": {
+  "caveats": [],
+  "core": [
+   "cli-libc-loop",
+   "new-process-date",
+   "cli-foundation",
+   "cli-libc-watch",
+   "app-foundation",
+   "app-libc",
+   "chrome-main",
+   "chrome-worker",
+   "firefox-main",
+   "firefox-worker",
+   "safari-main",
+   "safari-worker"
+  ],
+  "frozen": [
+   "frozen-app-foundation",
+   "frozen-app-libc",
+   "chrome-frozen-main",
+   "chrome-frozen-worker"
+  ],
+  "groups": {
+   "chrome": {
+    "expected": true,
+    "started": true,
+    "why": ""
+   },
+   "chrome-frozen": {
+    "expected": true,
+    "started": true,
+    "why": ""
+   },
+   "cloop": {
+    "expected": true,
+    "started": true,
+    "why": ""
+   },
+   "date": {
+    "expected": true,
+    "started": true,
+    "why": ""
+   },
+   "firefox": {
+    "expected": true,
+    "started": true,
+    "why": ""
+   },
+   "probe-frozen": {
+    "expected": true,
+    "started": true,
+    "why": ""
+   },
+   "probe-pinned": {
+    "expected": true,
+    "started": true,
+    "why": ""
+   },
+   "probe-plain": {
+    "expected": true,
+    "started": true,
+    "why": ""
+   },
+   "safari": {
+    "expected": true,
+    "started": true,
+    "why": ""
+   },
+   "tzwatch": {
+    "expected": true,
+    "started": true,
+    "why": ""
+   }
+  },
+  "pinned": true
+ },
+ "steps": [
+  {
+   "events": {
+    "notifyutil SignificantTimeChangeNotification": 2,
+    "notifyutil com.apple.system.timezone": 1,
+    "watch:NSSystemTimeZoneDidChange NSSystemTimeZoneDidChange": 1,
+    "watch:cf kCFTimeZoneSystemTimeZoneDidChangeNotification": 1,
+    "watch:darwin SignificantTimeChangeNotification": 2,
+    "watch:darwin com.apple.system.timezone": 1
+   },
+   "experiment": "E3",
+   "frozen": {
+    "count": 8,
+    "missed": [],
+    "pids": [
+     {
+      "group": "probe-frozen",
+      "name": "zcprobe",
+      "pass": 1,
+      "pid": 17803,
+      "ppid": 1,
+      "state": "T"
+     },
+     {
+      "group": "chrome-frozen",
+      "name": "Google Chrome",
+      "pass": 1,
+      "pid": 18050,
+      "ppid": 1,
+      "state": "T"
+     },
+     {
+      "group": "chrome-frozen",
+      "name": "Google Chrome Helper (Aperitif)",
+      "pass": 1,
+      "pid": 18234,
+      "ppid": 18050,
+      "state": "T"
+     },
+     {
+      "group": "chrome-frozen",
+      "name": "Google Chrome Helper (Aperitif)",
+      "pass": 1,
+      "pid": 18235,
+      "ppid": 18050,
+      "state": "T"
+     },
+     {
+      "group": "chrome-frozen",
+      "name": "Google Chrome Helper (Aperitif)",
+      "pass": 1,
+      "pid": 18239,
+      "ppid": 18050,
+      "state": "T"
+     },
+     {
+      "group": "chrome-frozen",
+      "name": "Google Chrome Helper (Aperitif Renderer)",
+      "pass": 1,
+      "pid": 18247,
+      "ppid": 18050,
+      "state": "T"
+     },
+     {
+      "group": "chrome-frozen",
+      "name": "Google Chrome Helper (Aperitif Renderer)",
+      "pass": 1,
+      "pid": 18249,
+      "ppid": 18050,
+      "state": "T"
+     },
+     {
+      "group": "chrome-frozen",
+      "name": "Google Chrome Helper (Aperitif Renderer)",
+      "pass": 1,
+      "pid": 21269,
+      "ppid": 18050,
+      "state": "T"
+     }
+    ],
+    "t": 1796125619.33,
+    "tDone": 1796125621.324
+   },
+   "frozenPids": 8,
+   "id": "E3B",
+   "kind": "change",
+   "latencyUnknown": false,
+   "linkAfter": "/var/db/timezone/zoneinfo/Asia/Dubai",
+   "linkChanged": true,
+   "linkSecondsAfterStart": 0.119,
+   "linkWanted": "/var/db/timezone/zoneinfo/Asia/Dubai",
+   "method": "link",
+   "note": "",
+   "observers": {
+    "app-autoupdating": {
+     "after": {
+      "offset": null,
+      "t": 1796125635.988,
+      "zone": "Asia/Dubai"
+     },
+     "before": {
+      "offset": null,
+      "t": 1796125623.988,
+      "zone": "Australia/Sydney"
+     },
+     "fellBack": false,
+     "lastSampleAfterChange": 11.689,
+     "latency": 0.689,
+     "result": "followed",
+     "samples": 12
+    },
+    "app-foundation": {
+     "after": {
+      "offset": 14400,
+      "t": 1796125635.988,
+      "zone": "Asia/Dubai"
+     },
+     "before": {
+      "offset": 39600,
+      "t": 1796125623.988,
+      "zone": "Australia/Sydney"
+     },
+     "fellBack": false,
+     "lastSampleAfterChange": 11.689,
+     "latency": 0.689,
+     "result": "followed",
+     "samples": 12
+    },
+    "app-libc": {
+     "after": {
+      "offset": 14400,
+      "t": 1796125635.988,
+      "zone": null
+     },
+     "before": {
+      "offset": 39600,
+      "t": 1796125623.988,
+      "zone": null
+     },
+     "fellBack": false,
+     "lastSampleAfterChange": 11.689,
+     "latency": 0.689,
+     "result": "followed",
+     "samples": 12
+    },
+    "chrome-frozen-main": {
+     "after": {
+      "offset": 14400,
+      "t": 1796125636.253,
+      "zone": "Asia/Dubai"
+     },
+     "before": {
+      "offset": 39600,
+      "t": 1796125620.253,
+      "zone": "Australia/Sydney"
+     },
+     "fellBack": false,
+     "frozen": "proven",
+     "lastSampleAfterChange": 6.763,
+     "latency": 0.052,
+     "result": "followed",
+     "samples": 8
+    },
+    "chrome-frozen-worker": {
+     "after": {
+      "offset": 14400,
+      "t": 1796125636.401,
+      "zone": "Asia/Dubai"
+     },
+     "before": {
+      "offset": 39600,
+      "t": 1796125620.407,
+      "zone": "Australia/Sydney"
+     },
+     "fellBack": false,
+     "frozen": "proven",
+     "lastSampleAfterChange": 6.911,
+     "latency": 0.049,
+     "result": "followed",
+     "samples": 8
+    },
+    "chrome-main": {
+     "after": {
+      "offset": 14400,
+      "t": 1796125636.405,
+      "zone": "Asia/Dubai"
+     },
+     "before": {
+      "offset": 39600,
+      "t": 1796125623.399,
+      "zone": "Australia/Sydney"
+     },
+     "fellBack": false,
+     "lastSampleAfterChange": 12.106,
+     "latency": 1.105,
+     "result": "followed",
+     "samples": 13
+    },
+    "chrome-worker": {
+     "after": {
+      "offset": 14400,
+      "t": 1796125636.468,
+      "zone": "Asia/Dubai"
+     },
+     "before": {
+      "offset": 39600,
+      "t": 1796125623.465,
+      "zone": "Australia/Sydney"
+     },
+     "fellBack": false,
+     "lastSampleAfterChange": 12.169,
+     "latency": 1.166,
+     "result": "followed",
+     "samples": 13
+    },
+    "cli-autoupdating": {
+     "after": {
+      "offset": null,
+      "t": 1796125636.386,
+      "zone": "Asia/Dubai"
+     },
+     "before": {
+      "offset": null,
+      "t": 1796125623.873,
+      "zone": "Australia/Sydney"
+     },
+     "fellBack": false,
+     "lastSampleAfterChange": 12.087,
+     "latency": 0.483,
+     "result": "followed",
+     "samples": 27
+    },
+    "cli-foundation": {
+     "after": {
+      "offset": 14400,
+      "t": 1796125636.386,
+      "zone": "Asia/Dubai"
+     },
+     "before": {
+      "offset": 39600,
+      "t": 1796125623.873,
+      "zone": "Australia/Sydney"
+     },
+     "fellBack": false,
+     "lastSampleAfterChange": 12.087,
+     "latency": 0.483,
+     "result": "followed",
+     "samples": 27
+    },
+    "cli-libc-loop": {
+     "after": {
+      "offset": 14400,
+      "t": 1796125636.469,
+      "zone": null
+     },
+     "before": {
+      "offset": 39600,
+      "t": 1796125623.688,
+      "zone": null
+     },
+     "fellBack": false,
+     "lastSampleAfterChange": 12.17,
+     "latency": 0.588,
+     "result": "followed",
+     "samples": 21
+    },
+    "cli-libc-watch": {
+     "after": {
+      "offset": 14400,
+      "t": 1796125636.386,
+      "zone": null
+     },
+     "before": {
+      "offset": 39600,
+      "t": 1796125623.873,
+      "zone": null
+     },
+     "fellBack": false,
+     "lastSampleAfterChange": 12.087,
+     "latency": 0.483,
+     "result": "followed",
+     "samples": 27
+    },
+    "cli-nstimezone-system": {
+     "after": {
+      "offset": null,
+      "t": 1796125636.386,
+      "zone": "Asia/Dubai"
+     },
+     "before": {
+      "offset": null,
+      "t": 1796125623.873,
+      "zone": "Australia/Sydney"
+     },
+     "fellBack": false,
+     "lastSampleAfterChange": 12.087,
+     "latency": 0.483,
+     "result": "followed",
+     "samples": 27
+    },
+    "firefox-main": {
+     "after": {
+      "offset": 14400,
+      "t": 1796125635.761,
+      "zone": "Asia/Dubai"
+     },
+     "before": {
+      "offset": 39600,
+      "t": 1796125623.745,
+      "zone": "Australia/Sydney"
+     },
+     "fellBack": false,
+     "lastSampleAfterChange": 11.462,
+     "latency": 0.49,
+     "result": "followed",
+     "samples": 12
+    },
+    "firefox-worker": {
+     "after": {
+      "offset": 14400,
+      "t": 1796125636.531,
+      "zone": "Asia/Dubai"
+     },
+     "before": {
+      "offset": 39600,
+      "t": 1796125623.527,
+      "zone": "Australia/Sydney"
+     },
+     "fellBack": false,
+     "lastSampleAfterChange": 12.232,
+     "latency": 1.224,
+     "result": "followed",
+     "samples": 13
+    },
+    "frozen-app-foundation": {
+     "after": {
+      "offset": 14400,
+      "t": 1796125635.987,
+      "zone": "Asia/Dubai"
+     },
+     "before": {
+      "offset": 39600,
+      "t": 1796125619.989,
+      "zone": "Australia/Sydney"
+     },
+     "fellBack": false,
+     "frozen": "proven",
+     "lastSampleAfterChange": 6.497,
+     "latency": 0.497,
+     "result": "followed",
+     "samples": 8
+    },
+    "frozen-app-libc": {
+     "after": {
+      "offset": 14400,
+      "t": 1796125635.987,
+      "zone": null
+     },
+     "before": {
+      "offset": 39600,
+      "t": 1796125619.989,
+      "zone": null
+     },
+     "fellBack": false,
+     "frozen": "proven",
+     "lastSampleAfterChange": 6.497,
+     "latency": 0.006,
+     "result": "followed",
+     "samples": 8
+    },
+    "new-process-date": {
+     "after": {
+      "offset": 14400,
+      "t": 1796125636.5,
+      "zone": null
+     },
+     "before": {
+      "offset": 39600,
+      "t": 1796125623.5,
+      "zone": null
+     },
+     "fellBack": false,
+     "lastSampleAfterChange": 12.201,
+     "latency": 0.201,
+     "result": "followed",
+     "samples": 11
+    },
+    "pinned-foundation": {
+     "firstMoved": null,
+     "result": "kept",
+     "samples": 12
+    },
+    "pinned-libc": {
+     "firstMoved": null,
+     "result": "kept",
+     "samples": 12
+    },
+    "safari-main": {
+     "after": {
+      "offset": 14400,
+      "t": 1796125635.995,
+      "zone": "Asia/Dubai"
+     },
+     "before": {
+      "offset": 39600,
+      "t": 1796125623.941,
+      "zone": "Australia/Sydney"
+     },
+     "fellBack": false,
+     "lastSampleAfterChange": 11.696,
+     "latency": 0.65,
+     "result": "followed",
+     "samples": 12
+    },
+    "safari-worker": {
+     "after": {
+      "offset": 14400,
+      "t": 1796125636.582,
+      "zone": "Asia/Dubai"
+     },
+     "before": {
+      "offset": 39600,
+      "t": 1796125623.49,
+      "zone": "Australia/Sydney"
+     },
+     "fellBack": false,
+     "lastSampleAfterChange": 12.283,
+     "latency": 1.213,
+     "result": "followed",
+     "samples": 13
+    }
+   },
+   "post": null,
+   "preboot": "/var/db/timezone/zoneinfo/America/Los_Angeles",
+   "settle": "settled",
+   "statAfter": {
+    "birthtime": 1796125624.2450874,
+    "ctimeNs": 1796125624272197250,
+    "exists": true,
+    "inode": 2092664,
+    "link": "/var/db/timezone/zoneinfo/Asia/Dubai",
+    "mtimeNs": 1796125624245087417
+   },
+   "t0": 1796125624.18,
+   "tEnd": 1796125636.586,
+   "tLink": 1796125624.299,
+   "tThaw": 1796125629.49,
+   "target": "Asia/Dubai",
+   "verdict": {
+    "groups": {
+     "fail": [],
+     "followed": [
+      "cli-libc-loop",
+      "new-process-date",
+      "cli-foundation",
+      "cli-libc-watch",
+      "app-foundation",
+      "app-libc",
+      "chrome-main",
+      "chrome-worker",
+      "firefox-main",
+      "firefox-worker",
+      "safari-main",
+      "safari-worker"
+     ],
+     "like-session": [],
+     "unknown": [],
+     "why": {}
+    },
+    "value": "PASS",
+    "why": "every observer followed within 10s of the link change (slowest 1.2s); the TZ-pinned probe kept its zone"
+   },
+   "why": null
+  },
+  {
+   "events": {
+    "notifyutil SignificantTimeChangeNotification": 3,
+    "notifyutil com.apple.system.timezone": 1,
+    "watch:NSSystemTimeZoneDidChange NSSystemTimeZoneDidChange": 1,
+    "watch:cf kCFTimeZoneSystemTimeZoneDidChangeNotification": 1,
+    "watch:darwin SignificantTimeChangeNotification": 3,
+    "watch:darwin com.apple.system.timezone": 1
+   },
+   "experiment": "E3",
+   "frozen": {
+    "count": 9,
+    "missed": [],
+    "pids": [
+     {
+      "group": "probe-frozen",
+      "name": "zcprobe",
+      "pass": 1,
+      "pid": 17803,
+      "ppid": 1,
+      "state": "T"
+     },
+     {
+      "group": "chrome-frozen",
+      "name": "Google Chrome",
+      "pass": 1,
+      "pid": 18050,
+      "ppid": 1,
+      "state": "T"
+     },
+     {
+      "group": "chrome-frozen",
+      "name": "Google Chrome Helper (Aperitif)",
+      "pass": 1,
+      "pid": 18234,
+      "ppid": 18050,
+      "state": "T"
+     },
+     {
+      "group": "chrome-frozen",
+      "name": "Google Chrome Helper (Aperitif)",
+      "pass": 1,
+      "pid": 18235,
+      "ppid": 18050,
+      "state": "T"
+     },
+     {
+      "group": "chrome-frozen",
+      "name": "Google Chrome Helper (Aperitif)",
+      "pass": 1,
+      "pid": 18239,
+      "ppid": 18050,
+      "state": "T"
+     },
+     {
+      "group": "chrome-frozen",
+      "name": "Google Chrome Helper (Aperitif Renderer)",
+      "pass": 1,
+      "pid": 18247,
+      "ppid": 18050,
+      "state": "T"
+     },
+     {
+      "group": "chrome-frozen",
+      "name": "Google Chrome Helper (Aperitif Renderer)",
+      "pass": 1,
+      "pid": 18249,
+      "ppid": 18050,
+      "state": "T"
+     },
+     {
+      "group": "chrome-frozen",
+      "name": "Google Chrome Helper (Aperitif Renderer)",
+      "pass": 1,
+      "pid": 21269,
+      "ppid": 18050,
+      "state": "T"
+     },
+     {
+      "group": "chrome-frozen",
+      "name": "Google Chrome Helper (Aperitif)",
+      "pass": 1,
+      "pid": 26017,
+      "ppid": 18050,
+      "state": "T"
+     }
+    ],
+    "t": 1796125636.724,
+    "tDone": 1796125638.54
+   },
+   "frozenPids": 9,
+   "id": "E3B1",
+   "kind": "change",
+   "latencyUnknown": false,
+   "linkAfter": "/var/db/timezone/zoneinfo/Asia/Bangkok",
+   "linkChanged": true,
+   "linkSecondsAfterStart": 0.12,
+   "linkWanted": "/var/db/timezone/zoneinfo/Asia/Bangkok",
+   "method": "link+significant",
+   "note": "",
+   "observers": {
+    "app-autoupdating": {
+     "after": {
+      "offset": null,
+      "t": 1796125653.986,
+      "zone": "Asia/Bangkok"
+     },
+     "before": {
+      "offset": null,
+      "t": 1796125640.987,
+      "zone": "Asia/Dubai"
+     },
+     "fellBack": false,
+     "lastSampleAfterChange": 12.773,
+     "latency": 0.775,
+     "result": "followed",
+     "samples": 13
+    },
+    "app-foundation": {
+     "after": {
+      "offset": 25200,
+      "t": 1796125653.986,
+      "zone": "Asia/Bangkok"
+     },
+     "before": {
+      "offset": 14400,
+      "t": 1796125640.987,
+      "zone": "Asia/Dubai"
+     },
+     "fellBack": false,
+     "lastSampleAfterChange": 12.773,
+     "latency": 0.775,
+     "result": "followed",
+     "samples": 13
+    },
+    "app-libc": {
+     "after": {
+      "offset": 25200,
+      "t": 1796125653.986,
+      "zone": null
+     },
+     "before": {
+      "offset": 14400,
+      "t": 1796125640.987,
+      "zone": null
+     },
+     "fellBack": false,
+     "lastSampleAfterChange": 12.773,
+     "latency": 0.775,
+     "result": "followed",
+     "samples": 13
+    },
+    "chrome-frozen-main": {
+     "after": {
+      "offset": 25200,
+      "t": 1796125653.253,
+      "zone": "Asia/Bangkok"
+     },
+     "before": {
+      "offset": 14400,
+      "t": 1796125637.254,
+      "zone": "Asia/Dubai"
+     },
+     "fellBack": false,
+     "frozen": "proven",
+     "lastSampleAfterChange": 6.88,
+     "latency": 0.069,
+     "result": "followed",
+     "samples": 8
+    },
+    "chrome-frozen-worker": {
+     "after": {
+      "offset": 25200,
+      "t": 1796125653.403,
+      "zone": "Asia/Bangkok"
+     },
+     "before": {
+      "offset": 14400,
+      "t": 1796125637.403,
+      "zone": "Asia/Dubai"
+     },
+     "fellBack": false,
+     "frozen": "proven",
+     "lastSampleAfterChange": 7.03,
+     "latency": 1.034,
+     "result": "followed",
+     "samples": 8
+    },
+    "chrome-main": {
+     "after": {
+      "offset": 25200,
+      "t": 1796125653.396,
+      "zone": "Asia/Bangkok"
+     },
+     "before": {
+      "offset": 14400,
+      "t": 1796125640.401,
+      "zone": "Asia/Dubai"
+     },
+     "fellBack": false,
+     "lastSampleAfterChange": 12.183,
+     "latency": 1.188,
+     "result": "followed",
+     "samples": 13
+    },
+    "chrome-worker": {
+     "after": {
+      "offset": 25200,
+      "t": 1796125653.467,
+      "zone": "Asia/Bangkok"
+     },
+     "before": {
+      "offset": 14400,
+      "t": 1796125640.461,
+      "zone": "Asia/Dubai"
+     },
+     "fellBack": false,
+     "lastSampleAfterChange": 12.254,
+     "latency": 0.35,
+     "result": "followed",
+     "samples": 13
+    },
+    "cli-autoupdating": {
+     "after": {
+      "offset": null,
+      "t": 1796125653.877,
+      "zone": "Asia/Bangkok"
+     },
+     "before": {
+      "offset": null,
+      "t": 1796125640.868,
+      "zone": "Asia/Dubai"
+     },
+     "fellBack": false,
+     "lastSampleAfterChange": 12.664,
+     "latency": 0.355,
+     "result": "followed",
+     "samples": 28
+    },
+    "cli-foundation": {
+     "after": {
+      "offset": 25200,
+      "t": 1796125653.877,
+      "zone": "Asia/Bangkok"
+     },
+     "before": {
+      "offset": 14400,
+      "t": 1796125640.868,
+      "zone": "Asia/Dubai"
+     },
+     "fellBack": false,
+     "lastSampleAfterChange": 12.664,
+     "latency": 0.355,
+     "result": "followed",
+     "samples": 28
+    },
+    "cli-libc-loop": {
+     "after": {
+      "offset": 25200,
+      "t": 1796125654.081,
+      "zone": null
+     },
+     "before": {
+      "offset": 14400,
+      "t": 1796125640.532,
+      "zone": null
+     },
+     "fellBack": false,
+     "lastSampleAfterChange": 12.868,
+     "latency": 0.6,
+     "result": "followed",
+     "samples": 22
+    },
+    "cli-libc-watch": {
+     "after": {
+      "offset": 25200,
+      "t": 1796125653.877,
+      "zone": null
+     },
+     "before": {
+      "offset": 14400,
+      "t": 1796125640.868,
+      "zone": null
+     },
+     "fellBack": false,
+     "lastSampleAfterChange": 12.664,
+     "latency": 0.355,
+     "result": "followed",
+     "samples": 28
+    },
+    "cli-nstimezone-system": {
+     "after": {
+      "offset": null,
+      "t": 1796125653.877,
+      "zone": "Asia/Bangkok"
+     },
+     "before": {
+      "offset": null,
+      "t": 1796125640.868,
+      "zone": "Asia/Dubai"
+     },
+     "fellBack": false,
+     "lastSampleAfterChange": 12.664,
+     "latency": 0.355,
+     "result": "followed",
+     "samples": 28
+    },
+    "firefox-main": {
+     "after": {
+      "offset": 25200,
+      "t": 1796125653.778,
+      "zone": "Asia/Bangkok"
+     },
+     "before": {
+      "offset": 14400,
+      "t": 1796125640.766,
+      "zone": "Asia/Dubai"
+     },
+     "fellBack": false,
+     "lastSampleAfterChange": 12.565,
+     "latency": 0.56,
+     "result": "followed",
+     "samples": 13
+    },
+    "firefox-worker": {
+     "after": {
+      "offset": 25200,
+      "t": 1796125653.557,
+      "zone": "Asia/Bangkok"
+     },
+     "before": {
+      "offset": 14400,
+      "t": 1796125640.534,
+      "zone": "Asia/Dubai"
+     },
+     "fellBack": false,
+     "lastSampleAfterChange": 12.344,
+     "latency": 0.36,
+     "result": "followed",
+     "samples": 13
+    },
+    "frozen-app-foundation": {
+     "after": {
+      "offset": 25200,
+      "t": 1796125653.986,
+      "zone": "Asia/Bangkok"
+     },
+     "before": {
+      "offset": 14400,
+      "t": 1796125636.987,
+      "zone": "Asia/Dubai"
+     },
+     "fellBack": false,
+     "frozen": "proven",
+     "lastSampleAfterChange": 7.613,
+     "latency": 0.614,
+     "result": "followed",
+     "samples": 9
+    },
+    "frozen-app-libc": {
+     "after": {
+      "offset": 25200,
+      "t": 1796125653.986,
+      "zone": null
+     },
+     "before": {
+      "offset": 14400,
+      "t": 1796125636.987,
+      "zone": null
+     },
+     "fellBack": false,
+     "frozen": "proven",
+     "lastSampleAfterChange": 7.613,
+     "latency": 0.008,
+     "result": "followed",
+     "samples": 9
+    },
+    "new-process-date": {
+     "after": {
+      "offset": 25200,
+      "t": 1796125653.5,
+      "zone": null
+     },
+     "before": {
+      "offset": 14400,
+      "t": 1796125640.5,
+      "zone": null
+     },
+     "fellBack": false,
+     "lastSampleAfterChange": 12.287,
+     "latency": 0.287,
+     "result": "followed",
+     "samples": 11
+    },
+    "pinned-foundation": {
+     "firstMoved": null,
+     "result": "kept",
+     "samples": 13
+    },
+    "pinned-libc": {
+     "firstMoved": null,
+     "result": "kept",
+     "samples": 13
+    },
+    "safari-main": {
+     "after": {
+      "offset": 25200,
+      "t": 1796125654.081,
+      "zone": "Asia/Bangkok"
+     },
+     "before": {
+      "offset": 14400,
+      "t": 1796125641.013,
+      "zone": "Asia/Dubai"
+     },
+     "fellBack": false,
+     "lastSampleAfterChange": 12.868,
+     "latency": 0.803,
+     "result": "followed",
+     "samples": 13
+    },
+    "safari-worker": {
+     "after": {
+      "offset": 25200,
+      "t": 1796125653.726,
+      "zone": "Asia/Bangkok"
+     },
+     "before": {
+      "offset": 14400,
+      "t": 1796125640.612,
+      "zone": "Asia/Dubai"
+     },
+     "fellBack": false,
+     "lastSampleAfterChange": 12.513,
+     "latency": 0.406,
+     "result": "followed",
+     "samples": 13
+    }
+   },
+   "post": null,
+   "preboot": "/var/db/timezone/zoneinfo/America/Los_Angeles",
+   "settle": "settled",
+   "statAfter": {
+    "birthtime": 1796125641.1631835,
+    "ctimeNs": 1796125641193770667,
+    "exists": true,
+    "inode": 2092951,
+    "link": "/var/db/timezone/zoneinfo/Asia/Bangkok",
+    "mtimeNs": 1796125641163183375
+   },
+   "t0": 1796125641.093,
+   "tEnd": 1796125654.237,
+   "tLink": 1796125641.213,
+   "tThaw": 1796125646.373,
+   "target": "Asia/Bangkok",
+   "verdict": {
+    "groups": {
+     "fail": [],
+     "followed": [
+      "cli-libc-loop",
+      "new-process-date",
+      "cli-foundation",
+      "cli-libc-watch",
+      "app-foundation",
+      "app-libc",
+      "chrome-main",
+      "chrome-worker",
+      "firefox-main",
+      "firefox-worker",
+      "safari-main",
+      "safari-worker"
+     ],
+     "like-session": [],
+     "unknown": [],
+     "why": {}
+    },
+    "value": "PASS",
+    "why": "every observer followed within 10s of the link change (slowest 1.2s); the TZ-pinned probe kept its zone"
+   },
+   "why": null
+  },
+  {
+   "events": {
+    "notifyutil SignificantTimeChangeNotification": 2,
+    "notifyutil com.apple.system.timezone": 1,
+    "watch:NSSystemTimeZoneDidChange NSSystemTimeZoneDidChange": 1,
+    "watch:cf kCFTimeZoneSystemTimeZoneDidChangeNotification": 1,
+    "watch:darwin SignificantTimeChangeNotification": 2,
+    "watch:darwin com.apple.system.timezone": 1
+   },
+   "experiment": "E3",
+   "frozen": {
+    "count": 9,
+    "missed": [],
+    "pids": [
+     {
+      "group": "probe-frozen",
+      "name": "zcprobe",
+      "pass": 1,
+      "pid": 17803,
+      "ppid": 1,
+      "state": "T"
+     },
+     {
+      "group": "chrome-frozen",
+      "name": "Google Chrome",
+      "pass": 1,
+      "pid": 18050,
+      "ppid": 1,
+      "state": "T"
+     },
+     {
+      "group": "chrome-frozen",
+      "name": "Google Chrome Helper (Aperitif)",
+      "pass": 1,
+      "pid": 18234,
+      "ppid": 18050,
+      "state": "T"
+     },
+     {
+      "group": "chrome-frozen",
+      "name": "Google Chrome Helper (Aperitif)",
+      "pass": 1,
+      "pid": 18235,
+      "ppid": 18050,
+      "state": "T"
+     },
+     {
+      "group": "chrome-frozen",
+      "name": "Google Chrome Helper (Aperitif)",
+      "pass": 1,
+      "pid": 18239,
+      "ppid": 18050,
+      "state": "T"
+     },
+     {
+      "group": "chrome-frozen",
+      "name": "Google Chrome Helper (Aperitif Renderer)",
+      "pass": 1,
+      "pid": 18247,
+      "ppid": 18050,
+      "state": "T"
+     },
+     {
+      "group": "chrome-frozen",
+      "name": "Google Chrome Helper (Aperitif Renderer)",
+      "pass": 1,
+      "pid": 18249,
+      "ppid": 18050,
+      "state": "T"
+     },
+     {
+      "group": "chrome-frozen",
+      "name": "Google Chrome Helper (Aperitif Renderer)",
+      "pass": 1,
+      "pid": 21269,
+      "ppid": 18050,
+      "state": "T"
+     },
+     {
+      "group": "chrome-frozen",
+      "name": "Google Chrome Helper (Aperitif)",
+      "pass": 1,
+      "pid": 26017,
+      "ppid": 18050,
+      "state": "T"
+     }
+    ],
+    "t": 1796125654.409,
+    "tDone": 1796125656.151
+   },
+   "frozenPids": 9,
+   "id": "E3B2",
+   "kind": "change",
+   "latencyUnknown": false,
+   "linkAfter": "/var/db/timezone/zoneinfo/Asia/Kolkata",
+   "linkChanged": true,
+   "linkSecondsAfterStart": 0.158,
+   "linkWanted": "/var/db/timezone/zoneinfo/Asia/Kolkata",
+   "method": "link",
+   "note": "",
+   "observers": {
+    "app-autoupdating": {
+     "after": {
+      "offset": null,
+      "t": 1796125670.989,
+      "zone": "Asia/Kolkata"
+     },
+     "before": {
+      "offset": null,
+      "t": 1796125657.986,
+      "zone": "Asia/Bangkok"
+     },
+     "fellBack": false,
+     "lastSampleAfterChange": 12.218,
+     "latency": 0.218,
+     "result": "followed",
+     "samples": 13
+    },
+    "app-foundation": {
+     "after": {
+      "offset": 19800,
+      "t": 1796125670.989,
+      "zone": "Asia/Kolkata"
+     },
+     "before": {
+      "offset": 25200,
+      "t": 1796125657.986,
+      "zone": "Asia/Bangkok"
+     },
+     "fellBack": false,
+     "lastSampleAfterChange": 12.218,
+     "latency": 0.218,
+     "result": "followed",
+     "samples": 13
+    },
+    "app-libc": {
+     "after": {
+      "offset": 19800,
+      "t": 1796125670.989,
+      "zone": null
+     },
+     "before": {
+      "offset": 25200,
+      "t": 1796125657.986,
+      "zone": null
+     },
+     "fellBack": false,
+     "lastSampleAfterChange": 12.218,
+     "latency": 0.218,
+     "result": "followed",
+     "samples": 13
+    },
+    "chrome-frozen-main": {
+     "after": {
+      "offset": 19800,
+      "t": 1796125671.252,
+      "zone": "Asia/Calcutta"
+     },
+     "before": {
+      "offset": 25200,
+      "t": 1796125655.252,
+      "zone": "Asia/Bangkok"
+     },
+     "fellBack": false,
+     "frozen": "proven",
+     "lastSampleAfterChange": 7.293,
+     "latency": 0.295,
+     "result": "followed",
+     "samples": 9
+    },
+    "chrome-frozen-worker": {
+     "after": {
+      "offset": 19800,
+      "t": 1796125671.407,
+      "zone": "Asia/Calcutta"
+     },
+     "before": {
+      "offset": 25200,
+      "t": 1796125654.41,
+      "zone": "Asia/Bangkok"
+     },
+     "fellBack": false,
+     "frozen": "proven",
+     "lastSampleAfterChange": 7.448,
+     "latency": 0.447,
+     "result": "followed",
+     "samples": 9
+    },
+    "chrome-main": {
+     "after": {
+      "offset": 19800,
+      "t": 1796125671.4,
+      "zone": "Asia/Calcutta"
+     },
+     "before": {
+      "offset": 25200,
+      "t": 1796125658.407,
+      "zone": "Asia/Bangkok"
+     },
+     "fellBack": false,
+     "lastSampleAfterChange": 12.629,
+     "latency": 0.636,
+     "result": "followed",
+     "samples": 13
+    },
+    "chrome-worker": {
+     "after": {
+      "offset": 19800,
+      "t": 1796125671.465,
+      "zone": "Asia/Calcutta"
+     },
+     "before": {
+      "offset": 25200,
+      "t": 1796125658.47,
+      "zone": "Asia/Bangkok"
+     },
+     "fellBack": false,
+     "lastSampleAfterChange": 12.694,
+     "latency": 0.699,
+     "result": "followed",
+     "samples": 13
+    },
+    "cli-autoupdating": {
+     "after": {
+      "offset": null,
+      "t": 1796125671.388,
+      "zone": "Asia/Kolkata"
+     },
+     "before": {
+      "offset": null,
+      "t": 1796125658.39,
+      "zone": "Asia/Bangkok"
+     },
+     "fellBack": false,
+     "lastSampleAfterChange": 12.617,
+     "latency": 0.323,
+     "result": "followed",
+     "samples": 28
+    },
+    "cli-foundation": {
+     "after": {
+      "offset": 19800,
+      "t": 1796125671.388,
+      "zone": "Asia/Kolkata"
+     },
+     "before": {
+      "offset": 25200,
+      "t": 1796125658.39,
+      "zone": "Asia/Bangkok"
+     },
+     "fellBack": false,
+     "lastSampleAfterChange": 12.617,
+     "latency": 0.323,
+     "result": "followed",
+     "samples": 28
+    },
+    "cli-libc-loop": {
+     "after": {
+      "offset": 19800,
+      "t": 1796125671.004,
+      "zone": null
+     },
+     "before": {
+      "offset": 25200,
+      "t": 1796125658.444,
+      "zone": null
+     },
+     "fellBack": false,
+     "lastSampleAfterChange": 12.233,
+     "latency": 0.324,
+     "result": "followed",
+     "samples": 20
+    },
+    "cli-libc-watch": {
+     "after": {
+      "offset": 19800,
+      "t": 1796125671.388,
+      "zone": null
+     },
+     "before": {
+      "offset": 25200,
+      "t": 1796125658.39,
+      "zone": null
+     },
+     "fellBack": false,
+     "lastSampleAfterChange": 12.617,
+     "latency": 0.323,
+     "result": "followed",
+     "samples": 28
+    },
+    "cli-nstimezone-system": {
+     "after": {
+      "offset": null,
+      "t": 1796125671.388,
+      "zone": "Asia/Kolkata"
+     },
+     "before": {
+      "offset": null,
+      "t": 1796125658.39,
+      "zone": "Asia/Bangkok"
+     },
+     "fellBack": false,
+     "lastSampleAfterChange": 12.617,
+     "latency": 0.323,
+     "result": "followed",
+     "samples": 28
+    },
+    "firefox-main": {
+     "after": {
+      "offset": 19800,
+      "t": 1796125670.828,
+      "zone": "Asia/Kolkata"
+     },
+     "before": {
+      "offset": 25200,
+      "t": 1796125657.787,
+      "zone": "Asia/Bangkok"
+     },
+     "fellBack": false,
+     "lastSampleAfterChange": 12.057,
+     "latency": 1.049,
+     "result": "followed",
+     "samples": 13
+    },
+    "firefox-worker": {
+     "after": {
+      "offset": 19800,
+      "t": 1796125671.607,
+      "zone": "Asia/Kolkata"
+     },
+     "before": {
+      "offset": 25200,
+      "t": 1796125658.577,
+      "zone": "Asia/Bangkok"
+     },
+     "fellBack": false,
+     "lastSampleAfterChange": 12.836,
+     "latency": 0.803,
+     "result": "followed",
+     "samples": 13
+    },
+    "frozen-app-foundation": {
+     "after": {
+      "offset": 19800,
+      "t": 1796125670.989,
+      "zone": "Asia/Kolkata"
+     },
+     "before": {
+      "offset": 25200,
+      "t": 1796125654.987,
+      "zone": "Asia/Bangkok"
+     },
+     "fellBack": false,
+     "frozen": "proven",
+     "lastSampleAfterChange": 7.03,
+     "latency": 0.028,
+     "result": "followed",
+     "samples": 8
+    },
+    "frozen-app-libc": {
+     "after": {
+      "offset": 19800,
+      "t": 1796125670.989,
+      "zone": null
+     },
+     "before": {
+      "offset": 25200,
+      "t": 1796125654.987,
+      "zone": null
+     },
+     "fellBack": false,
+     "frozen": "proven",
+     "lastSampleAfterChange": 7.03,
+     "latency": 0.028,
+     "result": "followed",
+     "samples": 8
+    },
+    "new-process-date": {
+     "after": {
+      "offset": 19800,
+      "t": 1796125671.5,
+      "zone": null
+     },
+     "before": {
+      "offset": 25200,
+      "t": 1796125657.5,
+      "zone": null
+     },
+     "fellBack": false,
+     "lastSampleAfterChange": 12.729,
+     "latency": 0.729,
+     "result": "followed",
+     "samples": 12
+    },
+    "pinned-foundation": {
+     "firstMoved": null,
+     "result": "kept",
+     "samples": 13
+    },
+    "pinned-libc": {
+     "firstMoved": null,
+     "result": "kept",
+     "samples": 13
+    },
+    "safari-main": {
+     "after": {
+      "offset": 19800,
+      "t": 1796125671.163,
+      "zone": "Asia/Kolkata"
+     },
+     "before": {
+      "offset": 25200,
+      "t": 1796125658.101,
+      "zone": "Asia/Bangkok"
+     },
+     "fellBack": false,
+     "lastSampleAfterChange": 12.392,
+     "latency": 0.335,
+     "result": "followed",
+     "samples": 13
+    },
+    "safari-worker": {
+     "after": {
+      "offset": 19800,
+      "t": 1796125670.886,
+      "zone": "Asia/Kolkata"
+     },
+     "before": {
+      "offset": 25200,
+      "t": 1796125657.766,
+      "zone": "Asia/Bangkok"
+     },
+     "fellBack": false,
+     "lastSampleAfterChange": 12.115,
+     "latency": 1.05,
+     "result": "followed",
+     "samples": 13
+    }
+   },
+   "post": null,
+   "preboot": "/var/db/timezone/zoneinfo/America/Los_Angeles",
+   "settle": "settled",
+   "statAfter": {
+    "birthtime": 1796125658.6587112,
+    "ctimeNs": 1796125658683680750,
+    "exists": true,
+    "inode": 2093071,
+    "link": "/var/db/timezone/zoneinfo/Asia/Kolkata",
+    "mtimeNs": 1796125658658711167
+   },
+   "t0": 1796125658.613,
+   "tEnd": 1796125671.615,
+   "tLink": 1796125658.771,
+   "tThaw": 1796125663.959,
+   "target": "Asia/Kolkata",
+   "verdict": {
+    "groups": {
+     "fail": [],
+     "followed": [
+      "cli-libc-loop",
+      "new-process-date",
+      "cli-foundation",
+      "cli-libc-watch",
+      "app-foundation",
+      "app-libc",
+      "chrome-main",
+      "chrome-worker",
+      "firefox-main",
+      "firefox-worker",
+      "safari-main",
+      "safari-worker"
+     ],
+     "like-session": [],
+     "unknown": [],
+     "why": {}
+    },
+    "value": "PASS",
+    "why": "every observer followed within 10s of the link change (slowest 1.1s); the TZ-pinned probe kept its zone"
+   },
+   "why": null
+  },
+  {
+   "events": {},
+   "experiment": "E3",
+   "frozen": null,
+   "frozenPids": null,
+   "id": "E3C0",
+   "kind": "key",
+   "linkAfter": "/var/db/timezone/zoneinfo/Asia/Kolkata",
+   "linkWanted": null,
+   "method": "post",
+   "note": "",
+   "post": "",
+   "preboot": "/var/db/timezone/zoneinfo/America/Los_Angeles",
+   "settle": null,
+   "statAfter": {
+    "birthtime": 1796125658.6587112,
+    "ctimeNs": 1796125658683680750,
+    "exists": true,
+    "inode": 2093071,
+    "link": "/var/db/timezone/zoneinfo/Asia/Kolkata",
+    "mtimeNs": 1796125658658711167
+   },
+   "t0": 1796125673.505,
+   "tEnd": 1796125679.204,
+   "tLink": null,
+   "tThaw": null,
+   "target": "",
+   "trick": {
+    "cfNotifications": 0,
+    "currentAfter": "Asia/Kolkata",
+    "currentBefore": "Asia/Kolkata",
+    "darwin": [],
+    "nsNotifications": 0,
+    "readingsAfter": 21,
+    "resetAfterSeconds": null,
+    "result": "kept",
+    "tzSetBeforeThePost": 1.691
+   },
+   "why": null
+  },
+  {
+   "events": {},
+   "experiment": "E3",
+   "frozen": null,
+   "frozenPids": null,
+   "id": "E3CP",
+   "kind": "key",
+   "linkAfter": "/var/db/timezone/zoneinfo/Asia/Kolkata",
+   "linkWanted": null,
+   "method": "post",
+   "note": "",
+   "post": "",
+   "preboot": "/var/db/timezone/zoneinfo/America/Los_Angeles",
+   "settle": null,
+   "statAfter": {
+    "birthtime": 1796125658.6587112,
+    "ctimeNs": 1796125658683680750,
+    "exists": true,
+    "inode": 2093071,
+    "link": "/var/db/timezone/zoneinfo/Asia/Kolkata",
+    "mtimeNs": 1796125658658711167
+   },
+   "t0": 1796125681.184,
+   "tEnd": 1796125686.879,
+   "tLink": null,
+   "tThaw": null,
+   "target": "",
+   "trick": {
+    "cfNotifications": 0,
+    "currentAfter": "Pacific/Auckland",
+    "currentBefore": "Asia/Kolkata",
+    "darwin": [],
+    "nsNotifications": 0,
+    "readingsAfter": 12,
+    "resetAfterSeconds": 0.0,
+    "result": "reset",
+    "tzSetBeforeThePost": 4.123
+   },
+   "why": null
+  },
+  {
+   "events": {
+    "notifyutil SignificantTimeChangeNotification": 2,
+    "notifyutil com.apple.system.timezone": 1,
+    "watch:NSSystemTimeZoneDidChange NSSystemTimeZoneDidChange": 1,
+    "watch:cf kCFTimeZoneSystemTimeZoneDidChangeNotification": 1,
+    "watch:darwin SignificantTimeChangeNotification": 2,
+    "watch:darwin com.apple.system.timezone": 1
+   },
+   "experiment": "E3",
+   "frozen": null,
+   "frozenPids": null,
+   "id": "E3C1",
+   "kind": "key",
+   "linkAfter": "/var/db/timezone/zoneinfo/Asia/Kolkata",
+   "linkWanted": null,
+   "method": "post",
+   "note": "",
+   "post": "com.apple.system.timezone",
+   "preboot": "/var/db/timezone/zoneinfo/America/Los_Angeles",
+   "settle": null,
+   "statAfter": {
+    "birthtime": 1796125658.6587112,
+    "ctimeNs": 1796125658683680750,
+    "exists": true,
+    "inode": 2093071,
+    "link": "/var/db/timezone/zoneinfo/Asia/Kolkata",
+    "mtimeNs": 1796125658658711167
+   },
+   "t0": 1796125688.858,
+   "tEnd": 1796125694.748,
+   "tLink": null,
+   "tThaw": null,
+   "target": "",
+   "trick": {
+    "cfNotifications": 1,
+    "currentAfter": "Pacific/Auckland",
+    "currentBefore": "Asia/Kolkata",
+    "darwin": [
+     "SignificantTimeChangeNotification",
+     "com.apple.system.timezone"
+    ],
+    "nsNotifications": 1,
+    "readingsAfter": 24,
+    "resetAfterSeconds": 0.173,
+    "result": "reset",
+    "tzSetBeforeThePost": 1.775
+   },
+   "why": null
+  },
+  {
+   "events": {
+    "notifyutil SignificantTimeChangeNotification": 1,
+    "watch:darwin SignificantTimeChangeNotification": 1
+   },
+   "experiment": "E3",
+   "frozen": null,
+   "frozenPids": null,
+   "id": "E3C2",
+   "kind": "key",
+   "linkAfter": "/var/db/timezone/zoneinfo/Asia/Kolkata",
+   "linkWanted": null,
+   "method": "post",
+   "note": "",
+   "post": "SignificantTimeChangeNotification",
+   "preboot": "/var/db/timezone/zoneinfo/America/Los_Angeles",
+   "settle": null,
+   "statAfter": {
+    "birthtime": 1796125658.6587112,
+    "ctimeNs": 1796125658683680750,
+    "exists": true,
+    "inode": 2093071,
+    "link": "/var/db/timezone/zoneinfo/Asia/Kolkata",
+    "mtimeNs": 1796125658658711167
+   },
+   "t0": 1796125696.642,
+   "tEnd": 1796125702.622,
+   "tLink": null,
+   "tThaw": null,
+   "target": "",
+   "trick": {
+    "cfNotifications": 0,
+    "currentAfter": "Asia/Kolkata",
+    "currentBefore": "Asia/Kolkata",
+    "darwin": [
+     "SignificantTimeChangeNotification"
+    ],
+    "nsNotifications": 0,
+    "readingsAfter": 21,
+    "resetAfterSeconds": null,
+    "result": "kept",
+    "tzSetBeforeThePost": 1.692
+   },
+   "why": null
+  },
+  {
+   "events": {
+    "notifyutil SignificantTimeChangeNotification": 2,
+    "notifyutil com.apple.system.timezone": 1,
+    "watch:NSSystemTimeZoneDidChange NSSystemTimeZoneDidChange": 1,
+    "watch:cf kCFTimeZoneSystemTimeZoneDidChangeNotification": 1,
+    "watch:darwin SignificantTimeChangeNotification": 2,
+    "watch:darwin com.apple.system.timezone": 1
+   },
+   "experiment": "E3",
+   "freshProcess": {
+    "foundation": "GMT",
+    "foundationOffset": 0,
+    "libcAbbreviation": "HST",
+    "libcOffset": -36000,
+    "webkit": "Pacific/Honolulu"
+   },
+   "frozen": null,
+   "frozenPids": null,
+   "id": "E3D",
+   "kind": "wrong-prefix",
+   "linkAfter": "/usr/share/zoneinfo/Pacific/Honolulu",
+   "linkSecondsAfterStart": 0.246,
+   "linkWanted": "/usr/share/zoneinfo/Pacific/Honolulu",
+   "method": "link",
+   "note": "",
+   "observersAtEnd": {
+    "app-autoupdating": {
+     "offset": null,
+     "t": 1796125708.99,
+     "zone": "GMT"
+    },
+    "app-foundation": {
+     "offset": 0,
+     "t": 1796125708.99,
+     "zone": "GMT"
+    },
+    "app-libc": {
+     "offset": -36000,
+     "t": 1796125708.99,
+     "zone": null
+    },
+    "chrome-main": {
+     "offset": -36000,
+     "t": 1796125709.394,
+     "zone": "Pacific/Honolulu"
+    },
+    "chrome-worker": {
+     "offset": -36000,
+     "t": 1796125709.465,
+     "zone": "Pacific/Honolulu"
+    },
+    "cli-autoupdating": {
+     "offset": null,
+     "t": 1796125709.368,
+     "zone": "GMT"
+    },
+    "cli-foundation": {
+     "offset": 0,
+     "t": 1796125709.368,
+     "zone": "GMT"
+    },
+    "cli-libc-loop": {
+     "offset": -36000,
+     "t": 1796125709.258,
+     "zone": null
+    },
+    "cli-libc-watch": {
+     "offset": -36000,
+     "t": 1796125709.368,
+     "zone": null
+    },
+    "cli-nstimezone-system": {
+     "offset": null,
+     "t": 1796125709.368,
+     "zone": "GMT"
+    },
+    "firefox-main": {
+     "offset": -36000,
+     "t": 1796125708.901,
+     "zone": "Pacific/Honolulu"
+    },
+    "firefox-worker": {
+     "offset": -36000,
+     "t": 1796125708.684,
+     "zone": "Pacific/Honolulu"
+    },
+    "new-process-date": {
+     "offset": -36000,
+     "t": 1796125709.5,
+     "zone": null
+    },
+    "safari-main": {
+     "offset": -36000,
+     "t": 1796125709.373,
+     "zone": "Pacific/Honolulu"
+    },
+    "safari-worker": {
+     "offset": -36000,
+     "t": 1796125709.175,
+     "zone": "Pacific/Honolulu"
+    }
+   },
+   "post": null,
+   "preboot": "/var/db/timezone/zoneinfo/America/Los_Angeles",
+   "settle": null,
+   "statAfter": {
+    "birthtime": 1796125703.2652438,
+    "ctimeNs": 1796125703299134709,
+    "exists": true,
+    "inode": 2093287,
+    "link": "/usr/share/zoneinfo/Pacific/Honolulu",
+    "mtimeNs": 1796125703265243834
+   },
+   "t0": 1796125703.204,
+   "tEnd": 1796125709.631,
+   "tLink": 1796125703.45,
+   "tThaw": null,
+   "target": "Pacific/Honolulu",
+   "why": null
+  }
+ ],
+ "watchedNames": {
+  "darwin": [
+   "com.apple.system.timezone",
+   "SignificantTimeChangeNotification",
+   "NSSystemTimeZoneDidChangeNotification",
+   "kCFTimeZoneSystemTimeZoneDidChangeNotification",
+   "NSSystemTimeZoneDidChangeDistributedNotification",
+   "TimeZoneChangeNotification",
+   "TMTimeZoneConfirmedNotification",
+   "TMLocationTimeZoneActiveNotification",
+   "DTSAutomaticTimeZoneChanged",
+   "system.preferences.dateandtime.changetimezone"
+  ],
+  "distributed": [
+   "NSSystemTimeZoneDidChangeNotification",
+   "kCFTimeZoneSystemTimeZoneDidChangeNotification",
+   "NSSystemTimeZoneDidChangeDistributedNotification",
+   "SignificantTimeChangeNotification",
+   "TimeZoneChangeNotification",
+   "TMTimeZoneConfirmedNotification",
+   "TMLocationTimeZoneActiveNotification",
+   "DTSAutomaticTimeZoneChanged",
+   "system.preferences.dateandtime.changetimezone"
+  ]
+ }
+}

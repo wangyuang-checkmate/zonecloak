@@ -1,0 +1,184 @@
+{
+ "available": true,
+ "canonicalCount": 418,
+ "canonicalNotListed": [
+  {
+   "listedAlias": [
+    "Asia/Calcutta"
+   ],
+   "name": "Asia/Kolkata",
+   "present": true,
+   "tzlinkdAccepts": true
+  }
+ ],
+ "listedButNoZoneFile": [],
+ "listedButNotCanonical": [
+  {
+   "canonicalTwin": [
+    "America/Nuuk"
+   ],
+   "name": "America/Godthab"
+  },
+  {
+   "canonicalTwin": [
+    "America/Nassau",
+    "America/Toronto"
+   ],
+   "name": "America/Montreal"
+  },
+  {
+   "canonicalTwin": [
+    "America/Nassau",
+    "America/Toronto"
+   ],
+   "name": "America/Nipigon"
+  },
+  {
+   "canonicalTwin": [
+    "America/Iqaluit"
+   ],
+   "name": "America/Pangnirtung"
+  },
+  {
+   "canonicalTwin": [
+    "America/Winnipeg"
+   ],
+   "name": "America/Rainy_River"
+  },
+  {
+   "canonicalTwin": [
+    "America/Tijuana"
+   ],
+   "name": "America/Santa_Isabel"
+  },
+  {
+   "canonicalTwin": [
+    "America/Denver"
+   ],
+   "name": "America/Shiprock"
+  },
+  {
+   "canonicalTwin": [
+    "America/Nassau",
+    "America/Toronto"
+   ],
+   "name": "America/Thunder_Bay"
+  },
+  {
+   "canonicalTwin": [
+    "America/Edmonton"
+   ],
+   "name": "America/Yellowknife"
+  },
+  {
+   "canonicalTwin": [
+    "Antarctica/McMurdo",
+    "Pacific/Auckland"
+   ],
+   "name": "Antarctica/South_Pole"
+  },
+  {
+   "canonicalTwin": [
+    "Asia/Kolkata"
+   ],
+   "name": "Asia/Calcutta"
+  },
+  {
+   "canonicalTwin": [
+    "Asia/Ulaanbaatar"
+   ],
+   "name": "Asia/Choibalsan"
+  },
+  {
+   "canonicalTwin": [
+    "Asia/Shanghai"
+   ],
+   "name": "Asia/Chongqing"
+  },
+  {
+   "canonicalTwin": [
+    "Asia/Shanghai"
+   ],
+   "name": "Asia/Harbin"
+  },
+  {
+   "canonicalTwin": [
+    "Asia/Urumqi"
+   ],
+   "name": "Asia/Kashgar"
+  },
+  {
+   "canonicalTwin": [
+    "Asia/Kathmandu"
+   ],
+   "name": "Asia/Katmandu"
+  },
+  {
+   "canonicalTwin": [
+    "Asia/Yangon",
+    "Indian/Cocos"
+   ],
+   "name": "Asia/Rangoon"
+  },
+  {
+   "canonicalTwin": [
+    "Australia/Hobart"
+   ],
+   "name": "Australia/Currie"
+  },
+  {
+   "canonicalTwin": [
+    "Europe/Kyiv"
+   ],
+   "name": "Europe/Kiev"
+  },
+  {
+   "canonicalTwin": [
+    "Europe/Kyiv"
+   ],
+   "name": "Europe/Uzhgorod"
+  },
+  {
+   "canonicalTwin": [
+    "Europe/Kyiv"
+   ],
+   "name": "Europe/Zaporozhye"
+  },
+  {
+   "canonicalTwin": [],
+   "name": "GMT"
+  },
+  {
+   "canonicalTwin": [
+    "Pacific/Kanton"
+   ],
+   "name": "Pacific/Enderbury"
+  },
+  {
+   "canonicalTwin": [
+    "Pacific/Honolulu"
+   ],
+   "name": "Pacific/Johnston"
+  },
+  {
+   "canonicalTwin": [
+    "Pacific/Guadalcanal",
+    "Pacific/Pohnpei"
+   ],
+   "name": "Pacific/Ponape"
+  },
+  {
+   "canonicalTwin": [
+    "Antarctica/DumontDUrville",
+    "Pacific/Chuuk",
+    "Pacific/Port_Moresby"
+   ],
+   "name": "Pacific/Truk"
+  }
+ ],
+ "listedCount": 443,
+ "listedTzlinkdWouldRefuse": [],
+ "symlinkedZones": [],
+ "zoneFileCount": 599,
+ "zoneFilesNotListed": 156
+}

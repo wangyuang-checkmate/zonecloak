@@ -1,0 +1,23 @@
+Executable=/usr/libexec/tzlinkd
+Identifier=com.apple.tzlinkd
+Format=Mach-O universal (x86_64 arm64e arm64e.x1)
+CodeDirectory v=20400 size=458 flags=0x0(none) hashes=4+7 location=embedded
+Platform identifier=26
+Hash type=sha256 size=32
+CandidateCDHash sha256=e5220c809c68360c3599efe5ea60abde98161efb
+CandidateCDHashFull sha256=e5220c809c68360c3599efe5ea60abde98161efb4d407e95f832abe4cbe914d0
+Hash choices=sha256
+CMSDigest=e5220c809c68360c3599efe5ea60abde98161efb4d407e95f832abe4cbe914d0
+CMSDigestType=2
+CDHash=e5220c809c68360c3599efe5ea60abde98161efb
+Signature size=4202
+Authority=macOS Software Signing
+Authority=Apple Code Signing Certification Authority
+Authority=Apple Root CA
+Signed Time=Aug 8, 2026 at 8:50:33 PM
+Info.plist=not bound
+TeamIdentifier=not set
+Sealed Resources=none
+Internal requirements count=1 size=68
+Total signatures=1
+Chosen signature=1

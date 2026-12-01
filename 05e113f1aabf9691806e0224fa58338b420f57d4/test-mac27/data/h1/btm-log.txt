@@ -1,0 +1,47 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-01 11:38:50.763 E  backgroundtaskmanagementd[282:4429] [com.apple.backgroundtaskmanagement:main] Bundle identifiers from launchd plist ignored because the executable doesn't have a Team ID. Item=uuid=<uuid>, name=zcspike.h1, type=legacy daemon, disposition=[enabled, allowed, not notified], identifier=16.zcspike.h1, url=file:///Library/LaunchDaemons/zcspike.h1.plist
+2026-12-01 11:38:50.764 Df backgroundtaskmanagementd[282:4429] [com.apple.backgroundtaskmanagement:main] effectiveItemDisposition: appURL=(null), type=legacy daemon, url=file:///Library/LaunchDaemons/zcspike.h1.plist, config={
+    BTMConfigArguments =     (
+        "/Library/PrivilegedHelperTools/zcspike.h1",
+        "--state",
+        "/Library/Application Support/zcspike.h1",
+        "--label",
+        "zcspike.h1"
+    );
+    BTMConfigBundleIdentifiers =     (
+        "zcspike.h1.client"
+    );
+    BTMConfigExecutablePath = "/Library/PrivilegedHelperTools/zcspike.h1";
+    BTMConfigLabel = "zcspike.h1";
+}
+2026-12-01 11:38:50.765 Df backgroundtaskmanagementd[282:4429] [com.apple.libxpc.OSLaunchdJob:all] copyJobWithLabel for label zcspike.h1 failed with error 113: Could not find specified service
+2026-12-01 11:38:51.636 Df backgroundtaskmanagementd[282:4429] [com.apple.libxpc.OSLaunchdJob:all] copyJobWithLabel for label zcspike.h1 failed with error 113: Could not find specified service
+2026-12-01 11:39:02.924 Df backgroundtaskmanagementd[282:4a80] [com.apple.libxpc.OSLaunchdJob:all] <OSLaunchdJob | handle=<uuid>>: copyJobWithLabel for label zcspike.h1 created a job
+2026-12-01 11:39:10.702 Df backgroundtaskmanagementd[282:4a80] [com.apple.backgroundtaskmanagement:main] effectiveItemDispositionWithAuditToken: pid=5572, type=legacy daemon, url=file:///Library/LaunchDaemons/zcspike.h1.plist, config={
+    BTMConfigArguments =     (
+        "/Library/PrivilegedHelperTools/zcspike.h1",
+        "--state",
+        "/Library/Application Support/zcspike.h1",
+        "--label",
+        "zcspike.h1"
+    );
+    BTMConfigBundleIdentifiers =     (
+        "zcspike.h1.client"
+    );
+    BTMConfigExecutablePath = "/Library/PrivilegedHelperTools/zcspike.h1";
+    BTMConfigLabel = "zcspike.h1";
+}
+2026-12-01 11:39:10.702 Df backgroundtaskmanagementd[282:4a80] [com.apple.backgroundtaskmanagement:main] effectiveItemDisposition: appURL=(null), type=legacy daemon, url=file:///Library/LaunchDaemons/zcspike.h1.plist, config={
+    BTMConfigArguments =     (
+        "/Library/PrivilegedHelperTools/zcspike.h1",
+        "--state",
+        "/Library/Application Support/zcspike.h1",
+        "--label",
+        "zcspike.h1"
+    );
+    BTMConfigBundleIdentifiers =     (
+        "zcspike.h1.client"
+    );
+    BTMConfigExecutablePath = "/Library/PrivilegedHelperTools/zcspike.h1";
+    BTMConfigLabel = "zcspike.h1";
+}

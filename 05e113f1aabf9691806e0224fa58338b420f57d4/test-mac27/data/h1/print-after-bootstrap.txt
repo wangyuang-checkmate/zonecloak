@@ -1,0 +1,96 @@
+system/zcspike.h1 = {
+	active count = 4
+	path = /Library/LaunchDaemons/zcspike.h1.plist
+	type = LaunchDaemon
+	state = running
+
+	program = /Library/PrivilegedHelperTools/zcspike.h1
+	arguments = {
+		/Library/PrivilegedHelperTools/zcspike.h1
+		--state
+		/Library/Application Support/zcspike.h1
+		--label
+		zcspike.h1
+	}
+
+	stderr path = /Library/Application Support/zcspike.h1/stderr.log
+	default environment = {
+		PATH => /usr/bin:/bin:/usr/sbin:/sbin
+	}
+
+	environment = {
+		OSLogRateLimit => 64
+		XPC_SERVICE_NAME => zcspike.h1
+	}
+
+	domain = system
+	minimum runtime = 10
+	exit timeout = 5
+	runs = 1
+	pid = 5165
+	immediate reason = speculative
+	forks = 0
+	execs = 1
+	initialized = 1
+	trampolined = 1
+	started suspended = 0
+	proxy started suspended = 0
+	checked allocations = 0 (queried = 1)
+	checked allocations reason = no host
+	checked allocations flags = 0x0
+	last exit code = (never exited)
+
+	endpoints = {
+		"zcspike.h1.conn" = {
+			port = 0xfedcf
+			active = 1
+			managed = 1
+			reset = 0
+			hide = 0
+			watching = 0
+		}
+		"zcspike.h1.lsnr" = {
+			port = 0xf4053
+			active = 1
+			managed = 1
+			reset = 0
+			hide = 0
+			watching = 0
+		}
+		"zcspike.h1.open" = {
+			port = 0xdf9cf
+			active = 1
+			managed = 1
+			reset = 0
+			hide = 0
+			watching = 0
+		}
+	}
+
+	resource coalition = {
+		ID = 1684
+		type = resource
+		state = active
+		active count = 1
+		name = zcspike.h1
+	}
+
+	jetsam coalition = {
+		ID = 1685
+		type = jetsam
+		state = active
+		active count = 1
+		name = zcspike.h1
+	}
+
+	spawn type = daemon (3)
+	jetsam priority = 40
+	jetsam memory limit (active) = (unlimited)
+	jetsam memory limit (inactive) = (unlimited)
+	jetsamproperties category = daemon
+	jetsam thread limit = 32
+	cpumon = default
+	sanitizer flags = 0x0
+
+	properties = keepalive | runatload | inferred program | system service | tle system
+}

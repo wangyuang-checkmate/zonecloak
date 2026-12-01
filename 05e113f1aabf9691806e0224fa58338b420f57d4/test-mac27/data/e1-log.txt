@@ -1,0 +1,127 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-01 11:41:55.653 I  timed[137:7c5a] [com.apple.timed:text] Client 6784 issued command: {
+    TMCommand = TMGetReferenceTime;
+}
+2026-12-01 11:41:55.654 Df timed[137:7c5a] [com.apple.timed:data] TDTF, Filter Not Available for timeAtRtc
+2026-12-01 11:41:55.654 I  timed[137:7c5a] [com.apple.timed:text] Returning reference time to client: {
+}
+2026-12-01 11:42:31.601 I  timed[137:7c5a] [com.apple.timed:text] Client 6784 issued command: {
+    TMCommand = TMGetReferenceTime;
+}
+2026-12-01 11:42:31.601 Df timed[137:7c5a] [com.apple.timed:data] TDTF, Filter Not Available for timeAtRtc
+2026-12-01 11:42:31.601 I  timed[137:7c5a] [com.apple.timed:text] Returning reference time to client: {
+}
+2026-12-01 11:42:37.029 I  timed[137:7c5a] [com.apple.timed:text] Client 542 issued command: {
+    TMCommand = TMIsAutomaticTimeEnabled;
+}
+2026-12-01 11:42:37.030 I  timed[137:7c5a] [com.apple.timed:text] Client 542 issued command: {
+    TMCommand = TMGetReferenceTime;
+}
+2026-12-01 11:42:37.030 Df timed[137:7c5a] [com.apple.timed:data] TDTF, Filter Not Available for timeAtRtc
+2026-12-01 11:42:37.030 I  timed[137:7c5a] [com.apple.timed:text] Returning reference time to client: {
+}
+2026-12-01 11:42:38.042 I  timed[137:7c5a] [com.apple.timed:text] Client 542 issued command: {
+    TMCommand = TMIsAutomaticTimeEnabled;
+}
+2026-12-01 11:42:38.042 I  timed[137:7c5a] [com.apple.timed:text] Client 542 issued command: {
+    TMCommand = TMGetReferenceTime;
+}
+2026-12-01 11:42:38.043 Df timed[137:7c5a] [com.apple.timed:data] TDTF, Filter Not Available for timeAtRtc
+2026-12-01 11:42:38.043 I  timed[137:7c5a] [com.apple.timed:text] Returning reference time to client: {
+}
+2026-12-01 11:42:39.824 I  timed[137:7c5a] [com.apple.timed:text] Client 542 issued command: {
+    TMCommand = TMIsAutomaticTimeEnabled;
+}
+2026-12-01 11:42:39.824 I  timed[137:7c5a] [com.apple.timed:text] Client 542 issued command: {
+    TMCommand = TMGetReferenceTime;
+}
+2026-12-01 11:42:39.824 Df timed[137:7c5a] [com.apple.timed:data] TDTF, Filter Not Available for timeAtRtc
+2026-12-01 11:42:39.824 I  timed[137:7c5a] [com.apple.timed:text] Returning reference time to client: {
+}
+2026-12-01 11:42:40.925 I  timed[137:7c5a] [com.apple.timed:text] Client 542 issued command: {
+    TMCommand = TMIsAutomaticTimeEnabled;
+}
+2026-12-01 11:42:40.927 I  timed[137:7c5a] [com.apple.timed:text] Client 542 issued command: {
+    TMCommand = TMGetReferenceTime;
+}
+2026-12-01 11:42:40.927 Df timed[137:7c5a] [com.apple.timed:data] TDTF, Filter Not Available for timeAtRtc
+2026-12-01 11:42:40.927 I  timed[137:7c5a] [com.apple.timed:text] Returning reference time to client: {
+}
+2026-12-01 11:42:47.004 I  timed[137:7c5a] [com.apple.timed:text] Client 542 issued command: {
+    TMCommand = TMIsAutomaticTimeEnabled;
+}
+2026-12-01 11:42:47.005 I  timed[137:7c5a] [com.apple.timed:text] Client 542 issued command: {
+    TMCommand = TMGetReferenceTime;
+}
+2026-12-01 11:42:47.005 Df timed[137:7c5a] [com.apple.timed:data] TDTF, Filter Not Available for timeAtRtc
+2026-12-01 11:42:47.005 I  timed[137:7c5a] [com.apple.timed:text] Returning reference time to client: {
+}
+2026-12-01 11:42:48.655 I  timed[137:7c5a] [com.apple.timed:text] Client 542 issued command: {
+    TMCommand = TMIsAutomaticTimeEnabled;
+}
+2026-12-01 11:42:48.655 I  timed[137:7c5a] [com.apple.timed:text] Client 542 issued command: {
+    TMCommand = TMGetReferenceTime;
+}
+2026-12-01 11:42:48.656 Df timed[137:7c5a] [com.apple.timed:data] TDTF, Filter Not Available for timeAtRtc
+2026-12-01 11:42:48.656 I  timed[137:7c5a] [com.apple.timed:text] Returning reference time to client: {
+}
+2026-12-01 11:42:50.418 I  timed[137:7c5a] [com.apple.timed:text] Client 542 issued command: {
+    TMCommand = TMIsAutomaticTimeEnabled;
+}
+2026-12-01 11:42:50.418 I  timed[137:7c5a] [com.apple.timed:text] Client 542 issued command: {
+    TMCommand = TMGetReferenceTime;
+}
+2026-12-01 11:42:50.418 Df timed[137:7c5a] [com.apple.timed:data] TDTF, Filter Not Available for timeAtRtc
+2026-12-01 11:42:50.418 I  timed[137:7c5a] [com.apple.timed:text] Returning reference time to client: {
+}
+2026-12-01 11:42:55.393 I  timed[137:7c5a] [com.apple.timed:text] Client 542 issued command: {
+    TMCommand = TMIsAutomaticTimeEnabled;
+}
+2026-12-01 11:42:55.393 I  timed[137:7c5a] [com.apple.timed:text] Client 542 issued command: {
+    TMCommand = TMGetReferenceTime;
+}
+2026-12-01 11:42:55.394 Df timed[137:7c5a] [com.apple.timed:data] TDTF, Filter Not Available for timeAtRtc
+2026-12-01 11:42:55.394 I  timed[137:7c5a] [com.apple.timed:text] Returning reference time to client: {
+}
+2026-12-01 11:43:03.435 Df systemsetup[15277:aa9c] (SystemAdministration) ### Error:-99 File:/AppleInternal/Library/BuildRoots/4~CV23ugBcSuPoqTCv2d4ySbycsdbOG37Qm_PyGCo/Library/Caches/com.apple.xbs/TemporaryDirectory.ALqQnw/Sources/Admin/InternetServices.m Line:395
+2026-12-01 11:43:03.465 A  tzlinkd[15278:aaa3] (libsystem_info.dylib) Retrieve User by ID
+2026-12-01 11:43:03.471 Df systemsetup[15277:aa9b] [com.apple.xpc:connection] [0x105342a80] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-01 11:43:03.471 Df tzlinkd[15278:aaa3] [com.apple.libcoreservices:] _dirhelper_update_tmpdir: old=(null), new=<private>
+2026-12-01 11:43:03.514 I  tzlinkd[15278:aaa3] (libsandbox.1.dylib) sandbox compile: using compatibility definitions for version 1 (latest version is 3)
+2026-12-01 11:43:03.550 Df tzlinkd[15278:aaa3] [com.apple.xpc:connection] [0x1008e7680] activating connection: mach=true listener=true peer=false name=com.apple.tzlink
+2026-12-01 11:43:03.553 Df tzlinkd[15278:aaa5] [com.apple.xpc:connection] [0x1008e82d0] activating connection: mach=false listener=false peer=true name=com.apple.tzlink.peer[234].0x1008e82d0
+2026-12-01 20:43:04.103 Df tzlinkd[15278:aaa5] (libcopyfile.dylib) fchmodx_np on destination readonly fd: Operation not permitted
+2026-12-01 20:43:04.103 E  tzlinkd[15278:aaa5] Could not copy file: <private> to: <private>
+2026-12-01 20:43:04.103 E  tzlinkd[15278:aaa5] Error while updating zoneinfo file
+2026-12-01 20:43:04.103 E  tzlinkd[15278:aaa5] Could not update preboot volume
+2026-12-01 20:43:07.398 Df tzlinkd[15278:aaa5] [com.apple.xpc:connection] [0x1008e82d0] invalidated because the client process (pid 234) either cancelled the connection or exited
+2026-12-01 20:43:07.398 Df tzlinkd[15278:aaa5] [com.apple.xpc:connection] [0x1008e8c30] activating connection: mach=false listener=false peer=true name=com.apple.tzlink.peer[234].0x1008e8c30
+2026-12-01 20:43:07.400 Df tzlinkd[15278:aaa5] (libcopyfile.dylib) fchmodx_np on destination readonly fd: Operation not permitted
+2026-12-01 20:43:07.400 E  tzlinkd[15278:aaa5] Could not copy file: <private> to: <private>
+2026-12-01 20:43:07.400 E  tzlinkd[15278:aaa5] Error while updating zoneinfo file
+2026-12-01 20:43:07.400 E  tzlinkd[15278:aaa5] Could not update preboot volume
+2026-12-01 20:43:07.425 Df systemsetup[15366:abe6] (SystemAdministration) ### Error:-99 File:/AppleInternal/Library/BuildRoots/4~CV23ugBcSuPoqTCv2d4ySbycsdbOG37Qm_PyGCo/Library/Caches/com.apple.xbs/TemporaryDirectory.ALqQnw/Sources/Admin/InternetServices.m Line:395
+2026-12-01 20:43:07.426 Df systemsetup[15366:abe5] [com.apple.xpc:connection] [0x100dd2a80] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-01 20:43:07.435 Df tzlinkd[15278:aaa5] [com.apple.xpc:connection] [0x1008e8c30] invalidated because the client process (pid 234) either cancelled the connection or exited
+2026-12-01 20:43:12.182 I  timed[137:7c5a] [com.apple.timed:text] Client 6784 issued command: {
+    TMCommand = TMGetReferenceTime;
+}
+2026-12-01 20:43:12.183 Df timed[137:7c5a] [com.apple.timed:data] TDTF, Filter Not Available for timeAtRtc
+2026-12-01 20:43:12.183 I  timed[137:7c5a] [com.apple.timed:text] Returning reference time to client: {
+}
+2026-12-01 20:43:14.882 Df tzlinkd[15278:aaa5] [com.apple.xpc:connection] [0x1008e81a0] activating connection: mach=false listener=false peer=true name=com.apple.tzlink.peer[234].0x1008e81a0
+2026-12-01 20:43:14.883 Df systemsetup[15573:ada2] (SystemAdministration) ### Error:-99 File:/AppleInternal/Library/BuildRoots/4~CV23ugBcSuPoqTCv2d4ySbycsdbOG37Qm_PyGCo/Library/Caches/com.apple.xbs/TemporaryDirectory.ALqQnw/Sources/Admin/InternetServices.m Line:395
+2026-12-01 20:43:14.922 Df tzlinkd[15278:aaa5] (libcopyfile.dylib) fchmodx_np on destination readonly fd: Operation not permitted
+2026-12-01 20:43:14.922 E  tzlinkd[15278:aaa5] Could not copy file: <private> to: <private>
+2026-12-01 20:43:14.922 E  tzlinkd[15278:aaa5] Error while updating zoneinfo file
+2026-12-01 20:43:14.922 E  tzlinkd[15278:aaa5] Could not update preboot volume
+2026-12-01 20:43:14.922 Df systemsetup[15573:ada1] [com.apple.xpc:connection] [0x1026c6a80] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-01 20:43:14.942 Df tzlinkd[15278:aaa5] [com.apple.xpc:connection] [0x1008e81a0] invalidated because the client process (pid 234) either cancelled the connection or exited
+2026-12-01 17:13:19.602 Df tzlinkd[15278:aaa5] [com.apple.xpc:connection] [0x1008e81a0] activating connection: mach=false listener=false peer=true name=com.apple.tzlink.peer[234].0x1008e81a0
+2026-12-01 17:13:19.603 Df systemsetup[15729:af2a] (SystemAdministration) ### Error:-99 File:/AppleInternal/Library/BuildRoots/4~CV23ugBcSuPoqTCv2d4ySbycsdbOG37Qm_PyGCo/Library/Caches/com.apple.xbs/TemporaryDirectory.ALqQnw/Sources/Admin/InternetServices.m Line:395
+2026-12-01 17:13:19.644 Df tzlinkd[15278:aaa5] (libcopyfile.dylib) fchmodx_np on destination readonly fd: Operation not permitted
+2026-12-01 17:13:19.644 E  tzlinkd[15278:aaa5] Could not copy file: <private> to: <private>
+2026-12-01 17:13:19.644 E  tzlinkd[15278:aaa5] Error while updating zoneinfo file
+2026-12-01 17:13:19.644 E  tzlinkd[15278:aaa5] Could not update preboot volume
+2026-12-01 17:13:19.650 Df systemsetup[15729:af29] [com.apple.xpc:connection] [0x105942a80] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-01 17:13:19.663 Df tzlinkd[15278:aaa5] [com.apple.xpc:connection] [0x1008e81a0] invalidated because the client process (pid 234) either cancelled the connection or exited

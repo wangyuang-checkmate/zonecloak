@@ -1,0 +1,31 @@
+{
+  "__XPC_TZ" : null,
+  "active" : true,
+  "argv" : [
+    "\/Applications\/Google Chrome.app\/Contents\/MacOS\/Google Chrome",
+    "--user-data-dir=\/Users\/runner\/work\/_temp\/zc-results\/profiles\/e23-chrome",
+    "--no-first-run",
+    "--no-default-browser-check",
+    "--use-mock-keychain",
+    "--disable-search-engine-choice-screen",
+    "--disable-background-timer-throttling",
+    "--disable-renderer-backgrounding",
+    "--disable-backgrounding-occluded-windows"
+  ],
+  "bundleIdentifier" : "com.google.Chrome",
+  "environment" : "readable",
+  "hasTZFILE" : false,
+  "hidden" : false,
+  "newInstanceRequested" : true,
+  "ok" : true,
+  "parentPid" : 1,
+  "pid" : 18282,
+  "pidsBefore" : [
+    18050
+  ],
+  "requestedAt" : 1796125460.9067631,
+  "returnedAfterSeconds" : 0.60500597953796387,
+  "startTime" : 1796125460.9374571,
+  "TZ" : null,
+  "wasAlreadyRunning" : false
+}

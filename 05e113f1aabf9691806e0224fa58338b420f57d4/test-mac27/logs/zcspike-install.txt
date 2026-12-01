@@ -1,0 +1,19 @@
+-rwxr-xr-x  1 root  wheel  35664 Dec  1 11:49 /Library/PrivilegedHelperTools/org.zcspike.svc
+Executable=/Library/PrivilegedHelperTools/org.zcspike.svc
+Identifier=org.zcspike.svc
+Format=Mach-O thin (arm64)
+CodeDirectory v=20400 size=264 flags=0x2(adhoc) hashes=3+2 location=embedded
+Hash type=sha256 size=32
+CandidateCDHash sha256=938322fbc9e5edd92423cab9f7c0e966db0a94a9
+CandidateCDHashFull sha256=938322fbc9e5edd92423cab9f7c0e966db0a94a99dfd3494a13a0f8ad718c412
+Hash choices=sha256
+CMSDigest=938322fbc9e5edd92423cab9f7c0e966db0a94a99dfd3494a13a0f8ad718c412
+CMSDigestType=2
+CDHash=938322fbc9e5edd92423cab9f7c0e966db0a94a9
+Signature=adhoc
+Info.plist=not bound
+TeamIdentifier=not set
+Sealed Resources=none
+Internal requirements count=0 size=12
+Total signatures=1
+Chosen signature=1

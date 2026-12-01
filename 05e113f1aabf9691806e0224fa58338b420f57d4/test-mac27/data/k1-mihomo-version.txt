@@ -1,0 +1,2 @@
+Mihomo Meta v1.19.34 darwin arm64 with go1.26.11 Wed Nov 11 06:51:28 UTC 2026
+Use tags: with_gvisor

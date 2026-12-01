@@ -1,0 +1,40 @@
+bundle id:                  ZCSpikeH1 (0x80c)
+path:                       /Users/runner/work/_temp/zcspike-h1/nohr/ZCSpikeH1.app (0x16ec)
+name:                       ZCSpikeH1
+localizedShortNames:        "LSDefaultLocalizedValue" = "ZCSpikeH1"
+identifier:                 zcspike.h1.client
+codeInfoID:                 zcspike.h1.client
+executable:                 Contents/MacOS/zcspikeclient
+                                CFBundleExecutable = zcspikeclient;
+                                CFBundleIdentifier = "zcspike.h1.client";
+                                CFBundleName = ZCSpikeH1;
+activityTypes:              NOTIFICATION#:zcspike.h1.client, pv-ff53e8947a3477
+bundle id:                  ZCSpikeH1 (0x814)
+path:                       /Users/runner/work/_temp/zcspike-h1/v1/ZCSpikeH1.app (0x16f4)
+name:                       ZCSpikeH1
+localizedShortNames:        "LSDefaultLocalizedValue" = "ZCSpikeH1"
+identifier:                 zcspike.h1.client
+codeInfoID:                 zcspike.h1.client
+executable:                 Contents/MacOS/zcspikeclient
+                                CFBundleExecutable = zcspikeclient;
+                                CFBundleIdentifier = "zcspike.h1.client";
+                                CFBundleName = ZCSpikeH1;
+activityTypes:              NOTIFICATION#:zcspike.h1.client, pv-ff53e8947a3477
+bundle id:                  ZCSpikeH1 (0x818)
+path:                       /Users/runner/work/_temp/zcspike-h1/v2/ZCSpikeH1.app (0x16f8)
+name:                       ZCSpikeH1
+localizedShortNames:        "LSDefaultLocalizedValue" = "ZCSpikeH1"
+identifier:                 zcspike.h1.client
+codeInfoID:                 zcspike.h1.client
+executable:                 Contents/MacOS/zcspikeclient
+                                CFBundleExecutable = zcspikeclient;
+                                CFBundleIdentifier = "zcspike.h1.client";
+                                CFBundleName = ZCSpikeH1;
+activityTypes:              NOTIFICATION#:zcspike.h1.client, pv-ff53e8947a3477
+bundle id:                  ZCSpikeH1 (0x820)
+path:                       /Users/runner/work/_temp/zcspike-h1/impostor/ZCSpikeH1.app (0x1700)
+name:                       ZCSpikeH1
+localizedShortNames:        "LSDefaultLocalizedValue" = "ZCSpikeH1"
+identifier:                 zcspike.h1.client
+codeInfoID:                 zcspike.h1.client
+executable:                 Contents/MacOS/zcspikeclient

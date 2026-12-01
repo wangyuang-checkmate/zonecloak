@@ -1,0 +1,15 @@
+{"csrutil": "System Integrity Protection status: disabled.", "key": "sip", "rc": 0}
+{"build": "zcspike-h2-agent-first-build", "key": "sma", "pid": 9534, "running": true}
+{"key": "btm", "records": 2, "when": "sma-registered"}
+{"key": "relaunch", "name": "sma", "new": 9873, "old": 9534, "ran": true, "relaunched": true, "seconds": 10}
+{"build": "zcspike-h2-agent-second-build", "key": "update", "kickstartRc": 0, "pid": 10607, "ran": true, "running": true}
+{"build": "zcspike-h2-agent-second-build", "key": "reregister", "pid": 10607, "running": true}
+{"key": "background", "ran": true}
+{"key": "sma-gone", "printRc": 113}
+{"key": "btm", "records": 2, "when": "sma-removed"}
+{"bootstrapRc": 0, "key": "la"}
+{"key": "la", "pid": 13307, "running": true}
+{"key": "relaunch", "name": "la", "new": 13892, "old": 13307, "ran": true, "relaunched": true, "seconds": 10}
+{"key": "btm", "records": 1, "when": "la-loaded"}
+{"key": "la-bootout", "rc": 0}
+{"key": "la-gone", "printRc": 113, "processes": ""}

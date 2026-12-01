@@ -1,0 +1,19 @@
+27.0
+== zcspike (C)
+/Users/runner/work/_temp/zcspike/zcspike: replacing existing signature
+== zcspike-tzwatch (Swift, Foundation)
+/Users/runner/work/_temp/zcspike/zcspike-tzwatch: replacing existing signature
+== ZCTraces (Swift, AppKit), plain and sandboxed
+/Users/runner/work/_temp/zcspike/ZCTraces.app: replacing existing signature
+/Users/runner/work/_temp/zcspike/ZCTracesSandboxed.app: replacing existing signature
+total 16944
+drwxr-xr-x  10 runner  staff      320 Dec  1 11:43 .
+drwxr-xr-x   8 runner  staff      256 Dec  1 11:38 ..
+-rw-r--r--   1 runner  staff    10348 Dec  1 11:43 e1-log.txt
+-rw-r--r--   1 runner  staff  7567157 Dec  1 11:43 fsusage.txt
+-rw-r--r--   1 runner  staff     7809 Dec  1 11:42 systemsetup-man.txt
+-rwxr-xr-x   1 runner  staff    35664 Dec  1 11:42 zcspike
+-rwxr-xr-x   1 runner  staff    85776 Dec  1 11:42 zcspike-tzwatch
+-rwxr-xr-x   1 runner  staff   137160 Dec  1 11:43 zctraces
+drwxr-xr-x   3 runner  staff       96 Dec  1 11:43 ZCTraces.app
+drwxr-xr-x   3 runner  staff       96 Dec  1 11:43 ZCTracesSandboxed.app

@@ -1,0 +1,1 @@
+{"candidates":[{"client":null,"dialect":"clash","kind":"tcp","secret":true,"source":"commandLine"}],"client":null,"core":"mihomo","mode":"rule","node":"direct","running":[],"source":"commandLine","status":"read","tun":false,"tunDevice":null}

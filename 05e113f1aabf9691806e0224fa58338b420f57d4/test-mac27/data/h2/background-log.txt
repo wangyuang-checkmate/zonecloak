@@ -1,0 +1,157 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-01 11:40:28.929 Df backgroundtaskmanagementd[282:608c] [com.apple.libxpc.OSLaunchdJob:all] copyJobWithLabel for label zcspike.h1 failed with error 113: Could not find specified service
+2026-12-01 11:40:30.104 Df backgroundtaskmanagementd[282:70ab] [com.apple.backgroundtaskmanagement:main] effectiveItemDisposition: appURL=(null), type=legacy daemon, url=file:///Library/LaunchDaemons/zcspike.h1q1.plist, config={
+    BTMConfigArguments =     (
+        "/usr/bin/true"
+    );
+    BTMConfigBundleIdentifiers =     (
+    );
+    BTMConfigExecutablePath = "/usr/bin/true";
+    BTMConfigLabel = "zcspike.h1q1";
+}
+2026-12-01 11:40:30.109 Df backgroundtaskmanagementd[282:70ab] [com.apple.libxpc.OSLaunchdJob:all] copyJobWithLabel for label zcspike.h1q1 failed with error 113: Could not find specified service
+2026-12-01 11:40:30.109 Df backgroundtaskmanagementd[282:70ab] [com.apple.libxpc.OSLaunchdJob:all] copyJobWithLabel for label zcspike.h1 failed with error 113: Could not find specified service
+2026-12-01 11:40:30.179 Df backgroundtaskmanagementd[282:70ab] [com.apple.libxpc.OSLaunchdJob:all] copyJobWithLabel for label zcspike.h1q1 failed with error 113: Could not find specified service
+2026-12-01 11:40:30.179 Df backgroundtaskmanagementd[282:70ab] [com.apple.libxpc.OSLaunchdJob:all] copyJobWithLabel for label zcspike.h1 failed with error 113: Could not find specified service
+2026-12-01 11:40:30.500 Df backgroundtaskmanagementd[282:70ab] [com.apple.libxpc.OSLaunchdJob:all] copyJobWithLabel for label zcspike.h1q1 failed with error 113: Could not find specified service
+2026-12-01 11:40:30.500 Df backgroundtaskmanagementd[282:70ab] [com.apple.libxpc.OSLaunchdJob:all] copyJobWithLabel for label zcspike.h1 failed with error 113: Could not find specified service
+2026-12-01 11:40:30.600 Df backgroundtaskmanagementd[282:70ab] [com.apple.libxpc.OSLaunchdJob:all] copyJobWithLabel for label zcspike.h1q1 failed with error 113: Could not find specified service
+2026-12-01 11:40:30.600 Df backgroundtaskmanagementd[282:70ab] [com.apple.libxpc.OSLaunchdJob:all] copyJobWithLabel for label zcspike.h1 failed with error 113: Could not find specified service
+2026-12-01 11:40:30.976 Df backgroundtaskmanagementd[282:70ab] [com.apple.libxpc.OSLaunchdJob:all] copyJobWithLabel for label zcspike.h1q1 failed with error 113: Could not find specified service
+2026-12-01 11:40:30.977 Df backgroundtaskmanagementd[282:70ab] [com.apple.libxpc.OSLaunchdJob:all] copyJobWithLabel for label zcspike.h1q3 failed with error 113: Could not find specified service
+2026-12-01 11:40:30.977 Df backgroundtaskmanagementd[282:70ab] [com.apple.libxpc.OSLaunchdJob:all] copyJobWithLabel for label zcspike.h1 failed with error 113: Could not find specified service
+2026-12-01 11:40:30.977 Df backgroundtaskmanagementd[282:710e] [com.apple.backgroundtaskmanagement:main] effectiveItemDisposition: appURL=(null), type=legacy daemon, url=file:///Library/LaunchDaemons/zcspike.h1q3.plist, config={
+    BTMConfigArguments =     (
+        "/Library/PrivilegedHelperTools/zcspike.h1q3"
+    );
+    BTMConfigBundleIdentifiers =     (
+    );
+    BTMConfigExecutablePath = "/Library/PrivilegedHelperTools/zcspike.h1q3";
+    BTMConfigLabel = "zcspike.h1q3";
+}
+2026-12-01 11:40:30.984 Df backgroundtaskmanagementd[282:710e] [com.apple.libxpc.OSLaunchdJob:all] copyJobWithLabel for label zcspike.h1q1 failed with error 113: Could not find specified service
+2026-12-01 11:40:30.985 Df backgroundtaskmanagementd[282:710e] [com.apple.libxpc.OSLaunchdJob:all] copyJobWithLabel for label zcspike.h1q3 failed with error 113: Could not find specified service
+2026-12-01 11:40:30.985 Df backgroundtaskmanagementd[282:710e] [com.apple.libxpc.OSLaunchdJob:all] copyJobWithLabel for label zcspike.h1 failed with error 113: Could not find specified service
+2026-12-01 11:40:31.289 Df backgroundtaskmanagementd[282:710e] [com.apple.libxpc.OSLaunchdJob:all] copyJobWithLabel for label zcspike.h1q1 failed with error 113: Could not find specified service
+2026-12-01 11:40:31.289 Df backgroundtaskmanagementd[282:710e] [com.apple.libxpc.OSLaunchdJob:all] copyJobWithLabel for label zcspike.h1q3 failed with error 113: Could not find specified service
+2026-12-01 11:40:31.289 Df backgroundtaskmanagementd[282:710e] [com.apple.libxpc.OSLaunchdJob:all] copyJobWithLabel for label zcspike.h1 failed with error 113: Could not find specified service
+2026-12-01 11:40:31.290 Df backgroundtaskmanagementd[282:608c] [com.apple.libxpc.OSLaunchdJob:all] copyJobWithLabel for label zcspike.h1q1 failed with error 113: Could not find specified service
+2026-12-01 11:40:31.290 Df backgroundtaskmanagementd[282:608c] [com.apple.libxpc.OSLaunchdJob:all] copyJobWithLabel for label zcspike.h1q3 failed with error 113: Could not find specified service
+2026-12-01 11:40:31.290 Df backgroundtaskmanagementd[282:608c] [com.apple.libxpc.OSLaunchdJob:all] copyJobWithLabel for label zcspike.h1 failed with error 113: Could not find specified service
+2026-12-01 11:40:34.923 Df backgroundtaskmanagementd[282:70ab] [com.apple.backgroundtaskmanagement:main] effectiveItemDispositionWithAuditToken: pid=9526, type=agent, url=Contents/Library/LaunchAgents/zcspike.h2.sma.plist -- file:///, config={
+    BTMConfigArguments =     (
+    );
+    BTMConfigBundleIdentifiers =     (
+    );
+    BTMConfigExecutablePath = "Contents/MacOS/zch2agent";
+    BTMConfigLabel = "zcspike.h2.sma";
+    BTMConfigSHA256Checksum = {length = 32, bytes = 0x3b53bc9f b1b2ef32 f5b516d0 83e09ee1 ... 14c61c79 a0172398 };
+}
+2026-12-01 11:40:34.924 Df backgroundtaskmanagementd[282:70ab] [com.apple.backgroundtaskmanagement:main] effectiveItemDisposition: appURL=file:///Applications/ZCSpikeH2.app/, type=agent, url=Contents/Library/LaunchAgents/zcspike.h2.sma.plist -- file:///, config={
+    BTMConfigArguments =     (
+    );
+    BTMConfigBundleIdentifiers =     (
+    );
+    BTMConfigExecutablePath = "Contents/MacOS/zch2agent";
+    BTMConfigLabel = "zcspike.h2.sma";
+    BTMConfigSHA256Checksum = {length = 32, bytes = 0x3b53bc9f b1b2ef32 f5b516d0 83e09ee1 ... 14c61c79 a0172398 };
+}
+2026-12-01 11:40:34.924 E  backgroundtaskmanagementd[282:70ab] [com.apple.backgroundtaskmanagement:main] effectiveItemDisposition: record not found: appURL=/Applications/ZCSpikeH2.app, url=/Contents/Library/LaunchAgents/zcspike.h2.sma.plist, type=agent, config={
+    BTMConfigArguments =     (
+    );
+    BTMConfigBundleIdentifiers =     (
+    );
+    BTMConfigExecutablePath = "Contents/MacOS/zch2agent";
+    BTMConfigLabel = "zcspike.h2.sma";
+    BTMConfigSHA256Checksum = {length = 32, bytes = 0x3b53bc9f b1b2ef32 f5b516d0 83e09ee1 ... 14c61c79 a0172398 };
+}
+2026-12-01 11:40:34.974 Df backgroundtaskmanagementd[282:70ab] [com.apple.backgroundtaskmanagement:main] effectiveItemDisposition: appURL=file:///Applications/ZCSpikeH2.app/, type=agent, url=Contents/Library/LaunchAgents/zcspike.h2.sma.plist -- file:///, config={
+    BTMConfigArguments =     (
+    );
+    BTMConfigBundleIdentifiers =     (
+    );
+    BTMConfigExecutablePath = "Contents/MacOS/zch2agent";
+    BTMConfigLabel = "zcspike.h2.sma";
+    BTMConfigSHA256Checksum = {length = 32, bytes = 0x3b53bc9f b1b2ef32 f5b516d0 83e09ee1 ... 14c61c79 a0172398 };
+}
+2026-12-01 11:40:34.975 Df backgroundtaskmanagementd[282:70ab] [com.apple.backgroundtaskmanagement:main] itemWithAppURL: appURL=file:///Applications/ZCSpikeH2.app/, type=agent, url=Contents/Library/LaunchAgents/zcspike.h2.sma.plist -- file:///, config={
+    BTMConfigArguments =     (
+    );
+    BTMConfigBundleIdentifiers =     (
+    );
+    BTMConfigExecutablePath = "Contents/MacOS/zch2agent";
+    BTMConfigLabel = "zcspike.h2.sma";
+    BTMConfigSHA256Checksum = {length = 32, bytes = 0x3b53bc9f b1b2ef32 f5b516d0 83e09ee1 ... 14c61c79 a0172398 };
+} uid=501
+2026-12-01 11:40:34.981 Df backgroundtaskmanagementd[282:70ab] [com.apple.backgroundtaskmanagement:main] effectiveItemDispositionWithAuditToken: pid=9526, type=agent, url=Contents/Library/LaunchAgents/zcspike.h2.sma.plist -- file:///, config={
+    BTMConfigArguments =     (
+    );
+    BTMConfigBundleIdentifiers =     (
+    );
+    BTMConfigExecutablePath = "Contents/MacOS/zch2agent";
+    BTMConfigLabel = "zcspike.h2.sma";
+    BTMConfigSHA256Checksum = {length = 32, bytes = 0x3b53bc9f b1b2ef32 f5b516d0 83e09ee1 ... 14c61c79 a0172398 };
+}
+2026-12-01 11:40:34.983 Df backgroundtaskmanagementd[282:70ab] [com.apple.backgroundtaskmanagement:main] effectiveItemDisposition: appURL=file:///Applications/ZCSpikeH2.app/, type=agent, url=Contents/Library/LaunchAgents/zcspike.h2.sma.plist -- file:///, config={
+    BTMConfigArguments =     (
+    );
+    BTMConfigBundleIdentifiers =     (
+    );
+    BTMConfigExecutablePath = "Contents/MacOS/zch2agent";
+    BTMConfigLabel = "zcspike.h2.sma";
+    BTMConfigSHA256Checksum = {length = 32, bytes = 0x3b53bc9f b1b2ef32 f5b516d0 83e09ee1 ... 14c61c79 a0172398 };
+}
+2026-12-01 11:40:35.434 Df backgroundtaskmanagementd[282:70ab] [com.apple.libxpc.OSLaunchdJob:all] <OSLaunchdJob | handle=<uuid>>: copyJobWithLabel for label zcspike.h2.sma created a job
+2026-12-01 11:40:41.866 Df backgroundtaskmanagementd[282:608c] [com.apple.libxpc.OSLaunchdJob:all] copyJobWithLabel for label zcspike.h1q1 failed with error 113: Could not find specified service
+2026-12-01 11:40:41.866 Df backgroundtaskmanagementd[282:608c] [com.apple.libxpc.OSLaunchdJob:all] copyJobWithLabel for label zcspike.h1q3 failed with error 113: Could not find specified service
+2026-12-01 11:40:41.867 Df backgroundtaskmanagementd[282:608c] [com.apple.libxpc.OSLaunchdJob:all] copyJobWithLabel for label zcspike.h1 failed with error 113: Could not find specified service
+2026-12-01 11:40:45.609 Df BackgroundTaskManagementAgent[1016:7018] [com.apple.backgroundtaskmanagement:main] Posting advisory notification request: identifier=<uuid>, body='“ZCSpikeH2” can run in the background. You can manage backgr…'
+2026-12-01 11:41:10.396 Df backgroundtaskmanagementd[282:7855] [com.apple.backgroundtaskmanagement:main] effectiveItemDispositionWithAuditToken: pid=10673, type=agent, url=Contents/Library/LaunchAgents/zcspike.h2.sma.plist -- file:///, config={
+    BTMConfigArguments =     (
+    );
+    BTMConfigBundleIdentifiers =     (
+    );
+    BTMConfigExecutablePath = "Contents/MacOS/zch2agent";
+    BTMConfigLabel = "zcspike.h2.sma";
+    BTMConfigSHA256Checksum = {length = 32, bytes = 0x3b53bc9f b1b2ef32 f5b516d0 83e09ee1 ... 14c61c79 a0172398 };
+}
+2026-12-01 11:41:10.397 Df backgroundtaskmanagementd[282:7855] [com.apple.backgroundtaskmanagement:main] effectiveItemDisposition: appURL=file:///Applications/ZCSpikeH2.app/, type=agent, url=Contents/Library/LaunchAgents/zcspike.h2.sma.plist -- file:///, config={
+    BTMConfigArguments =     (
+    );
+    BTMConfigBundleIdentifiers =     (
+    );
+    BTMConfigExecutablePath = "Contents/MacOS/zch2agent";
+    BTMConfigLabel = "zcspike.h2.sma";
+    BTMConfigSHA256Checksum = {length = 32, bytes = 0x3b53bc9f b1b2ef32 f5b516d0 83e09ee1 ... 14c61c79 a0172398 };
+}
+2026-12-01 11:41:10.402 Df backgroundtaskmanagementd[282:7855] [com.apple.backgroundtaskmanagement:main] registerLaunchItem: found existing item: uuid=<uuid>, name=zch2agent, type=agent, disposition=[enabled, allowed, notified], identifier=8.zcspike.h2.sma, url=Contents/Library/LaunchAgents/zcspike.h2.sma.plist -- file:///
+2026-12-01 11:41:10.402 Df backgroundtaskmanagementd[282:7855] [com.apple.backgroundtaskmanagement:main] effectiveItemDisposition: appURL=file:///Applications/ZCSpikeH2.app/, type=agent, url=Contents/Library/LaunchAgents/zcspike.h2.sma.plist -- file:///, config={
+    BTMConfigArguments =     (
+    );
+    BTMConfigBundleIdentifiers =     (
+    );
+    BTMConfigExecutablePath = "Contents/MacOS/zch2agent";
+    BTMConfigLabel = "zcspike.h2.sma";
+    BTMConfigSHA256Checksum = {length = 32, bytes = 0x3b53bc9f b1b2ef32 f5b516d0 83e09ee1 ... 14c61c79 a0172398 };
+}
+2026-12-01 11:41:10.404 Df backgroundtaskmanagementd[282:7855] [com.apple.backgroundtaskmanagement:main] effectiveItemDispositionWithAuditToken: pid=10673, type=agent, url=Contents/Library/LaunchAgents/zcspike.h2.sma.plist -- file:///, config={
+    BTMConfigArguments =     (
+    );
+    BTMConfigBundleIdentifiers =     (
+    );
+    BTMConfigExecutablePath = "Contents/MacOS/zch2agent";
+    BTMConfigLabel = "zcspike.h2.sma";
+    BTMConfigSHA256Checksum = {length = 32, bytes = 0x3b53bc9f b1b2ef32 f5b516d0 83e09ee1 ... 14c61c79 a0172398 };
+}
+2026-12-01 11:41:10.405 Df backgroundtaskmanagementd[282:7855] [com.apple.backgroundtaskmanagement:main] effectiveItemDisposition: appURL=file:///Applications/ZCSpikeH2.app/, type=agent, url=Contents/Library/LaunchAgents/zcspike.h2.sma.plist -- file:///, config={
+    BTMConfigArguments =     (
+    );
+    BTMConfigBundleIdentifiers =     (
+    );
+    BTMConfigExecutablePath = "Contents/MacOS/zch2agent";
+    BTMConfigLabel = "zcspike.h2.sma";
+    BTMConfigSHA256Checksum = {length = 32, bytes = 0x3b53bc9f b1b2ef32 f5b516d0 83e09ee1 ... 14c61c79 a0172398 };
+}
+2026-12-01 11:41:32.236 Df backgroundtaskmanagementd[282:7fac] [com.apple.backgroundtaskmanagement:gc] UserIdentifier: <uuid>: removing uuid=<uuid>, name=true, type=legacy daemon, identifier=16.zcspike.h1q1, url=file:///Library/LaunchDaemons/zcspike.h1q1.plist
+2026-12-01 11:41:32.236 Df backgroundtaskmanagementd[282:7fac] [com.apple.backgroundtaskmanagement:gc] UserIdentifier: <uuid>: removing uuid=<uuid>, name=zcspike.h1q3, type=legacy daemon, identifier=16.zcspike.h1q3, url=file:///Library/LaunchDaemons/zcspike.h1q3.plist
+2026-12-01 11:41:32.236 Df backgroundtaskmanagementd[282:7fac] [com.apple.backgroundtaskmanagement:gc] UserIdentifier: <uuid>: removing uuid=<uuid>, name=zcspike.h1, type=legacy daemon, identifier=16.zcspike.h1, url=file:///Library/LaunchDaemons/zcspike.h1.plist

@@ -1,0 +1,306 @@
+{
+ "btm": {
+  "la": [
+   {
+    "Developer Name": "(null)",
+    "Disposition": "[enabled, allowed, notified] (0xb)",
+    "Executable Path": "/Users/501/work/_temp/zcspike-h1/h2/zch2agent-la",
+    "Flags": "[ legacy ] (0x1)",
+    "Generation": "3",
+    "Identifier": "8.zcspike.h2.la",
+    "Last Use": "2026-12-01 11:42:34Z",
+    "Name": "zch2agent-la",
+    "Parent Identifier": "Unknown Developer",
+    "Type": "legacy agent (0x10008)",
+    "URL": "/Users/501/Library/LaunchAgents/zcspike.h2.la.plist",
+    "UUID": "<uuid>",
+    "embedded": []
+   }
+  ],
+  "sma": [
+   {
+    "Bundle Identifier": "zcspike.h2.app",
+    "Developer Name": "(null)",
+    "Disposition": "[disabled, allowed, not notified] (0x2)",
+    "Flags": "[  ] (0)",
+    "Generation": "0",
+    "Identifier": "2.zcspike.h2.app",
+    "Name": "ZCSpikeH2",
+    "Type": "app (0x2)",
+    "URL": "/Applications/ZCSpikeH2.app",
+    "UUID": "<uuid>",
+    "embedded": []
+   },
+   {
+    "Developer Name": "(null)",
+    "Disposition": "[enabled, allowed, not notified] (0x3)",
+    "Executable Path": "Contents/MacOS/zch2agent",
+    "Flags": "[  ] (0)",
+    "Generation": "0",
+    "Identifier": "8.zcspike.h2.sma",
+    "Name": "zch2agent",
+    "Parent Identifier": "2.zcspike.h2.app",
+    "Type": "agent (0x8)",
+    "URL": "Contents/Library/LaunchAgents/zcspike.h2.sma.plist",
+    "UUID": "<uuid>",
+    "embedded": []
+   }
+  ],
+  "smaAfter": [
+   {
+    "Bundle Identifier": "zcspike.h2.app",
+    "Developer Name": "(null)",
+    "Disposition": "[disabled, allowed, not notified] (0x2)",
+    "Flags": "[  ] (0)",
+    "Generation": "0",
+    "Identifier": "2.zcspike.h2.app",
+    "Name": "ZCSpikeH2",
+    "Type": "app (0x2)",
+    "URL": "/Applications/ZCSpikeH2.app",
+    "UUID": "<uuid>",
+    "embedded": []
+   },
+   {
+    "Developer Name": "(null)",
+    "Disposition": "[disabled, allowed, notified] (0xa)",
+    "Executable Path": "Contents/MacOS/zch2agent",
+    "Flags": "[  ] (0)",
+    "Generation": "8",
+    "Identifier": "8.zcspike.h2.sma",
+    "Last Use": "2026-12-01 11:42:23Z",
+    "Name": "zch2agent",
+    "Parent Identifier": "2.zcspike.h2.app",
+    "Type": "agent (0x8)",
+    "URL": "Contents/Library/LaunchAgents/zcspike.h2.sma.plist",
+    "UUID": "<uuid>",
+    "embedded": []
+   }
+  ]
+ },
+ "facts": {
+  "background": [
+   {
+    "key": "background",
+    "ran": true
+   }
+  ],
+  "btm": [
+   {
+    "key": "btm",
+    "records": 2,
+    "when": "sma-registered"
+   },
+   {
+    "key": "btm",
+    "records": 2,
+    "when": "sma-removed"
+   },
+   {
+    "key": "btm",
+    "records": 1,
+    "when": "la-loaded"
+   }
+  ],
+  "la": [
+   {
+    "bootstrapRc": 0,
+    "key": "la"
+   },
+   {
+    "key": "la",
+    "pid": 13307,
+    "running": true
+   }
+  ],
+  "la-bootout": [
+   {
+    "key": "la-bootout",
+    "rc": 0
+   }
+  ],
+  "la-gone": [
+   {
+    "key": "la-gone",
+    "printRc": 113,
+    "processes": ""
+   }
+  ],
+  "relaunch": [
+   {
+    "key": "relaunch",
+    "name": "sma",
+    "new": 9873,
+    "old": 9534,
+    "ran": true,
+    "relaunched": true,
+    "seconds": 10
+   },
+   {
+    "key": "relaunch",
+    "name": "la",
+    "new": 13892,
+    "old": 13307,
+    "ran": true,
+    "relaunched": true,
+    "seconds": 10
+   }
+  ],
+  "reregister": [
+   {
+    "build": "zcspike-h2-agent-second-build",
+    "key": "reregister",
+    "pid": 10607,
+    "running": true
+   }
+  ],
+  "sip": [
+   {
+    "csrutil": "System Integrity Protection status: disabled.",
+    "key": "sip",
+    "rc": 0
+   }
+  ],
+  "sma": [
+   {
+    "build": "zcspike-h2-agent-first-build",
+    "key": "sma",
+    "pid": 9534,
+    "running": true
+   }
+  ],
+  "sma-gone": [
+   {
+    "key": "sma-gone",
+    "printRc": 113
+   }
+  ],
+  "update": [
+   {
+    "build": "zcspike-h2-agent-second-build",
+    "key": "update",
+    "kickstartRc": 0,
+    "pid": 10607,
+    "ran": true,
+    "running": true
+   }
+  ]
+ },
+ "register": {
+  "again": {
+   "bundle": "/Applications/ZCSpikeH2.app",
+   "command": "agent-register",
+   "dyldInsertVisible": false,
+   "euid": 501,
+   "injected": false,
+   "mark": "zcspike-h1-client-second-build",
+   "ok": true,
+   "pid": 10673,
+   "plistName": "zcspike.h2.sma.plist",
+   "statusAfter": "enabled",
+   "statusBefore": "enabled",
+   "uid": 501
+  },
+  "direct": {
+   "bundle": "/Applications/ZCSpikeH2.app",
+   "command": "agent-register",
+   "dyldInsertVisible": false,
+   "euid": 501,
+   "injected": false,
+   "mark": "zcspike-h1-client-first-build",
+   "ok": true,
+   "pid": 9526,
+   "plistName": "zcspike.h2.sma.plist",
+   "statusAfter": "enabled",
+   "statusBefore": "notFound",
+   "uid": 501
+  },
+  "throughOpen": null
+ },
+ "sip": {
+  "repeatWithSipOn": [
+   {
+    "id": "H2-smappservice",
+    "verdict": "PASS",
+    "why": "an ad-hoc SMAppService agent was registered and started (acceptance of ad-hoc code, launch constraints)"
+   },
+   {
+    "id": "H2-update",
+    "verdict": "PASS",
+    "why": "the rebuilt agent was started without a new registration: no launch constraint derived from the registered ad-hoc agent (whose designated requirement is its cdhash) was enforced here"
+   }
+  ],
+  "source": "csrutil status (data/h2/sip.txt)",
+  "status": "disabled"
+ },
+ "status": {
+  "bundle": "/Applications/ZCSpikeH2.app",
+  "command": "agent-status",
+  "dyldInsertVisible": false,
+  "euid": 501,
+  "injected": false,
+  "mark": "zcspike-h1-client-second-build",
+  "ok": true,
+  "pid": 13259,
+  "plistName": "zcspike.h2.sma.plist",
+  "statusAfter": "enabled",
+  "statusBefore": "enabled",
+  "uid": 501
+ },
+ "unregister": {
+  "bundle": "/Applications/ZCSpikeH2.app",
+  "command": "agent-unregister",
+  "dyldInsertVisible": false,
+  "euid": 501,
+  "injected": false,
+  "mark": "zcspike-h1-client-second-build",
+  "ok": true,
+  "pid": 13266,
+  "plistName": "zcspike.h2.sma.plist",
+  "statusAfter": "notRegistered",
+  "statusBefore": "enabled",
+  "uid": 501
+ },
+ "verdicts": [
+  {
+   "consequence": "Runner only (SIP not on here): launch constraints and the acceptance of ad-hoc code may not be enforced on this runner, so this does not show that an SMAppService agent works on a Mac with SIP on. Repeat H2 on a SIP-on Mac (U2) before choosing the SMAppService route; until then plan for the ~/Library/LaunchAgents route (H2-launchctl). The root helper's heartbeat timeout must cover a missing agent either way (F3).",
+   "data": [
+    "data/h2/sma-print.txt",
+    "data/h2/btm-sma.txt",
+    "data/h2/btm-sma-after.txt",
+    "shots/h2-after-register.png",
+    "data/h2/runs/sma-register.err",
+    "data/h2/sip.txt"
+   ],
+   "id": "H2-smappservice",
+   "summary": "runner only (SIP off): launch constraints and the acceptance of ad-hoc code may not be enforced here; repeat H2 on a SIP-on Mac (U2) before choosing the SMAppService route; until then plan for the ~/Library/LaunchAgents route (H2-launchctl). What this runner showed: an ad-hoc app registered its agent (run directly) without any approval (status enabled), launchd started it at once and again 10 s after kill -9; status later enabled; unregister ok, job gone afterwards; BTM: app (0x2) 'ZCSpikeH2' [disabled, allowed, not notified] (0x2); agent (0x8) 'zch2agent' [enabled, allowed, not notified] (0x3), filed under app (0x2) 'ZCSpikeH2' (attributed to the app)",
+   "verdict": "PASS"
+  },
+  {
+   "consequence": "Runner only (SIP not on here): for ad-hoc code the designated requirement is the cdhash of that build, so if launchd derives a spawn constraint from the registered agent (inferred, research Q1d), it refuses every updated agent wherever launch constraints are enforced, and this runner may not enforce them. Repeat H2 on a SIP-on Mac (U2) before choosing the SMAppService route; until then plan for the ~/Library/LaunchAgents route (H2-launchctl), since an agent left down by an update keeps the protected apps frozen by the heartbeat timeout.",
+   "data": [
+    "data/h2/update-kickstart.txt",
+    "data/h2/update-print.txt",
+    "data/h2/update-log.txt",
+    "shots/h2-after-reregister.png",
+    "shots/h2-background-70s.png",
+    "data/h2/background-log.txt",
+    "data/h2/sip.txt"
+   ],
+   "id": "H2-update",
+   "summary": "runner only (SIP off): launch constraints and the acceptance of ad-hoc code may not be enforced here; repeat H2 on a SIP-on Mac (U2) before choosing the SMAppService route; until then plan for the ~/Library/LaunchAgents route (H2-launchctl). What this runner showed: after the app was replaced root-owned by a rebuilt one (other cdhashes, same identifiers), launchd started the new agent (build zcspike-h2-agent-second-build) on kickstart -k without a new registration; register() once more succeeded, after which the agent ran (build zcspike-h2-agent-second-build); the screenshot 70 s after the app quit shows whether the system warned about it",
+   "verdict": "PASS"
+  },
+  {
+   "consequence": "There is a keep-alive agent without SMAppService, but its plist is writable by the user (any same-user process can remove it): the helper must freeze protected apps when the heartbeat stops.",
+   "data": [
+    "data/h2/la-bootstrap.txt",
+    "data/h2/la-print.txt",
+    "data/h2/la-bootout.txt",
+    "data/h2/btm-la.txt"
+   ],
+   "id": "H2-launchctl",
+   "summary": "a plist the user wrote was bootstrapped into gui/<uid> (rc 0), the ad-hoc agent started at once and again 10 s after kill -9; bootout rc 0, job gone, process gone; BTM: legacy agent (0x10008) 'zch2agent-la' [enabled, allowed, notified] (0xb), parent 'Unknown Developer'",
+   "verdict": "PASS"
+  }
+ ]
+}

@@ -1,0 +1,27 @@
+{
+  "results": {
+    "command": "as expected",
+    "file": "as expected",
+    "locked": "as expected",
+    "none": "as expected",
+    "root": "as expected",
+    "socket": "as expected"
+  },
+  "shapes": {
+    "configsTunKeys": [
+      "auto-detect-interface",
+      "auto-route",
+      "device",
+      "dns-hijack",
+      "dns-mode",
+      "enable",
+      "file-descriptor",
+      "inet4-address",
+      "processors-per-channel",
+      "recvmsgx",
+      "stack"
+    ],
+    "proxiesChunked": true,
+    "versionHasMeta": true
+  }
+}

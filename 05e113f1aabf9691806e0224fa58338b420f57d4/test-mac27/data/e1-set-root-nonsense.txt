@@ -1,0 +1,5 @@
+command: sudo -n /usr/sbin/systemsetup -settimezone Not/A_Zone
+exit: 1
+--- stdout
+Not/A_Zone is not a valid timezone. The command 'listtimezones' will show a list of valid time zones.
+--- stderr

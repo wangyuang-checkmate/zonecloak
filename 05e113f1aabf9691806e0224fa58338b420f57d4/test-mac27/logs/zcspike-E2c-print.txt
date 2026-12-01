@@ -1,0 +1,55 @@
+system/org.zcspike.E2c = {
+	active count = 0
+	path = /Library/LaunchDaemons/org.zcspike.E2c.plist
+	type = LaunchDaemon
+	state = not running
+
+	program = /Library/PrivilegedHelperTools/org.zcspike.svc
+	arguments = {
+		/Library/PrivilegedHelperTools/org.zcspike.svc
+		change
+		link
+		America/Sao_Paulo
+		/private/var/tmp/zcspike/E2c.json
+		com.apple.system.timezone
+		SignificantTimeChangeNotification
+	}
+
+	stdout path = /private/var/tmp/zcspike/E2c.launchd.txt
+	stderr path = /private/var/tmp/zcspike/E2c.launchd.txt
+
+
+	domain = system
+	minimum runtime = 10
+	exit timeout = 5
+	runs = 1
+	last exit code = 0
+
+	resource coalition = {
+		ID = 2307
+		type = resource
+		state = active
+		active count = 1
+		name = org.zcspike.E2c
+	}
+
+	jetsam coalition = {
+		ID = 2308
+		type = jetsam
+		state = active
+		active count = 1
+		name = org.zcspike.E2c
+	}
+
+	spawn type = daemon (3)
+	jetsam priority = 40
+	jetsam memory limit (active) = (unlimited)
+	jetsam memory limit (inactive) = (unlimited)
+	jetsamproperties category = daemon
+	jetsam thread limit = 32
+	cpumon = default
+	job state = exited
+	sanitizer flags = 0x0
+
+	properties = runatload | inferred program | system service | tle system
+}

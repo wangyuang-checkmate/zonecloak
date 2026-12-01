@@ -1,0 +1,174 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-01 11:43:03.435 Df systemsetup[15277:aa9c] (SystemAdministration) ### Error:-99 File:/AppleInternal/Library/BuildRoots/4~CV23ugBcSuPoqTCv2d4ySbycsdbOG37Qm_PyGCo/Library/Caches/com.apple.xbs/TemporaryDirectory.ALqQnw/Sources/Admin/InternetServices.m Line:395
+2026-12-01 11:43:03.465 A  tzlinkd[15278:aaa3] (libsystem_info.dylib) Retrieve User by ID
+2026-12-01 11:43:03.471 Df systemsetup[15277:aa9b] [com.apple.xpc:connection] [0x105342a80] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-01 11:43:03.471 Df tzlinkd[15278:aaa3] [com.apple.libcoreservices:] _dirhelper_update_tmpdir: old=(null), new=<private>
+2026-12-01 11:43:03.514 I  tzlinkd[15278:aaa3] (libsandbox.1.dylib) sandbox compile: using compatibility definitions for version 1 (latest version is 3)
+2026-12-01 11:43:03.550 Df tzlinkd[15278:aaa3] [com.apple.xpc:connection] [0x1008e7680] activating connection: mach=true listener=true peer=false name=com.apple.tzlink
+2026-12-01 11:43:03.553 Df tzlinkd[15278:aaa5] [com.apple.xpc:connection] [0x1008e82d0] activating connection: mach=false listener=false peer=true name=com.apple.tzlink.peer[234].0x1008e82d0
+2026-12-01 20:43:04.103 Df tzlinkd[15278:aaa5] (libcopyfile.dylib) fchmodx_np on destination readonly fd: Operation not permitted
+2026-12-01 20:43:04.103 E  tzlinkd[15278:aaa5] Could not copy file: <private> to: <private>
+2026-12-01 20:43:04.103 E  tzlinkd[15278:aaa5] Error while updating zoneinfo file
+2026-12-01 20:43:04.103 E  tzlinkd[15278:aaa5] Could not update preboot volume
+2026-12-01 20:43:07.398 Df tzlinkd[15278:aaa5] [com.apple.xpc:connection] [0x1008e82d0] invalidated because the client process (pid 234) either cancelled the connection or exited
+2026-12-01 20:43:07.398 Df tzlinkd[15278:aaa5] [com.apple.xpc:connection] [0x1008e8c30] activating connection: mach=false listener=false peer=true name=com.apple.tzlink.peer[234].0x1008e8c30
+2026-12-01 20:43:07.400 Df tzlinkd[15278:aaa5] (libcopyfile.dylib) fchmodx_np on destination readonly fd: Operation not permitted
+2026-12-01 20:43:07.400 E  tzlinkd[15278:aaa5] Could not copy file: <private> to: <private>
+2026-12-01 20:43:07.400 E  tzlinkd[15278:aaa5] Error while updating zoneinfo file
+2026-12-01 20:43:07.400 E  tzlinkd[15278:aaa5] Could not update preboot volume
+2026-12-01 20:43:07.425 Df systemsetup[15366:abe6] (SystemAdministration) ### Error:-99 File:/AppleInternal/Library/BuildRoots/4~CV23ugBcSuPoqTCv2d4ySbycsdbOG37Qm_PyGCo/Library/Caches/com.apple.xbs/TemporaryDirectory.ALqQnw/Sources/Admin/InternetServices.m Line:395
+2026-12-01 20:43:07.426 Df systemsetup[15366:abe5] [com.apple.xpc:connection] [0x100dd2a80] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-01 20:43:07.435 Df tzlinkd[15278:aaa5] [com.apple.xpc:connection] [0x1008e8c30] invalidated because the client process (pid 234) either cancelled the connection or exited
+2026-12-01 20:43:12.182 I  timed[137:7c5a] [com.apple.timed:text] Client 6784 issued command: {
+    TMCommand = TMGetReferenceTime;
+}
+2026-12-01 20:43:12.183 Df timed[137:7c5a] [com.apple.timed:data] TDTF, Filter Not Available for timeAtRtc
+2026-12-01 20:43:12.183 I  timed[137:7c5a] [com.apple.timed:text] Returning reference time to client: {
+}
+2026-12-01 20:43:14.882 Df tzlinkd[15278:aaa5] [com.apple.xpc:connection] [0x1008e81a0] activating connection: mach=false listener=false peer=true name=com.apple.tzlink.peer[234].0x1008e81a0
+2026-12-01 20:43:14.883 Df systemsetup[15573:ada2] (SystemAdministration) ### Error:-99 File:/AppleInternal/Library/BuildRoots/4~CV23ugBcSuPoqTCv2d4ySbycsdbOG37Qm_PyGCo/Library/Caches/com.apple.xbs/TemporaryDirectory.ALqQnw/Sources/Admin/InternetServices.m Line:395
+2026-12-01 20:43:14.922 Df tzlinkd[15278:aaa5] (libcopyfile.dylib) fchmodx_np on destination readonly fd: Operation not permitted
+2026-12-01 20:43:14.922 E  tzlinkd[15278:aaa5] Could not copy file: <private> to: <private>
+2026-12-01 20:43:14.922 E  tzlinkd[15278:aaa5] Error while updating zoneinfo file
+2026-12-01 20:43:14.922 E  tzlinkd[15278:aaa5] Could not update preboot volume
+2026-12-01 20:43:14.922 Df systemsetup[15573:ada1] [com.apple.xpc:connection] [0x1026c6a80] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-01 20:43:14.942 Df tzlinkd[15278:aaa5] [com.apple.xpc:connection] [0x1008e81a0] invalidated because the client process (pid 234) either cancelled the connection or exited
+2026-12-01 17:13:19.602 Df tzlinkd[15278:aaa5] [com.apple.xpc:connection] [0x1008e81a0] activating connection: mach=false listener=false peer=true name=com.apple.tzlink.peer[234].0x1008e81a0
+2026-12-01 17:13:19.603 Df systemsetup[15729:af2a] (SystemAdministration) ### Error:-99 File:/AppleInternal/Library/BuildRoots/4~CV23ugBcSuPoqTCv2d4ySbycsdbOG37Qm_PyGCo/Library/Caches/com.apple.xbs/TemporaryDirectory.ALqQnw/Sources/Admin/InternetServices.m Line:395
+2026-12-01 17:13:19.644 Df tzlinkd[15278:aaa5] (libcopyfile.dylib) fchmodx_np on destination readonly fd: Operation not permitted
+2026-12-01 17:13:19.644 E  tzlinkd[15278:aaa5] Could not copy file: <private> to: <private>
+2026-12-01 17:13:19.644 E  tzlinkd[15278:aaa5] Error while updating zoneinfo file
+2026-12-01 17:13:19.644 E  tzlinkd[15278:aaa5] Could not update preboot volume
+2026-12-01 17:13:19.650 Df systemsetup[15729:af29] [com.apple.xpc:connection] [0x105942a80] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-01 17:13:19.663 Df tzlinkd[15278:aaa5] [com.apple.xpc:connection] [0x1008e81a0] invalidated because the client process (pid 234) either cancelled the connection or exited
+2026-12-01 11:43:56.861 I  timed[137:7c5a] [com.apple.timed:text] Client 6784 issued command: {
+    TMCommand = TMGetReferenceTime;
+}
+2026-12-01 11:43:56.861 Df timed[137:7c5a] [com.apple.timed:data] TDTF, Filter Not Available for timeAtRtc
+2026-12-01 11:43:56.861 I  timed[137:7c5a] [com.apple.timed:text] Returning reference time to client: {
+}
+2026-12-01 11:44:40.850 I  timed[137:7c5a] [com.apple.timed:text] Client 542 issued command: {
+    TMCommand = TMIsAutomaticTimeEnabled;
+}
+2026-12-01 11:44:40.905 I  timed[137:7c5a] [com.apple.timed:text] Client 542 issued command: {
+    TMCommand = TMGetReferenceTime;
+}
+2026-12-01 11:44:40.905 Df timed[137:7c5a] [com.apple.timed:data] TDTF, Filter Not Available for timeAtRtc
+2026-12-01 11:44:40.906 I  timed[137:7c5a] [com.apple.timed:text] Returning reference time to client: {
+}
+2026-12-01 11:44:53.362 I  timed[137:7c5a] [com.apple.timed:text] Client 6784 issued command: {
+    TMCommand = TMGetReferenceTime;
+}
+2026-12-01 11:44:53.364 Df timed[137:7c5a] [com.apple.timed:data] TDTF, Filter Not Available for timeAtRtc
+2026-12-01 11:44:53.364 I  timed[137:7c5a] [com.apple.timed:text] Returning reference time to client: {
+}
+2026-12-01 11:45:18.761 Df systemsetup[19708:dd44] (SystemAdministration) ### Error:-99 File:/AppleInternal/Library/BuildRoots/4~CV23ugBcSuPoqTCv2d4ySbycsdbOG37Qm_PyGCo/Library/Caches/com.apple.xbs/TemporaryDirectory.ALqQnw/Sources/Admin/InternetServices.m Line:395
+2026-12-01 11:45:18.767 Df tzlinkd[15278:aaa5] [com.apple.xpc:connection] [0x7c69078000] activating connection: mach=false listener=false peer=true name=com.apple.tzlink.peer[234].0x7c69078000
+2026-12-01 11:45:18.872 Df systemsetup[19708:dd41] [com.apple.xpc:connection] [0x103306ac0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-01 11:45:18.935 Df tzlinkd[15278:aaa5] (libcopyfile.dylib) fchmodx_np on destination readonly fd: Operation not permitted
+2026-12-01 11:45:18.935 E  tzlinkd[15278:aaa5] Could not copy file: <private> to: <private>
+2026-12-01 11:45:18.935 E  tzlinkd[15278:aaa5] Error while updating zoneinfo file
+2026-12-01 11:45:18.935 E  tzlinkd[15278:aaa5] Could not update preboot volume
+2026-12-01 11:45:18.935 Df tzlinkd[15278:aaa5] [com.apple.xpc:connection] [0x7c69078000] invalidated because the client process (pid 234) either cancelled the connection or exited
+2026-12-01 06:45:42.377 Df launchd[1:663c] [system/org.zcspike.E2a [21028]:] Successfully spawned org.zcspike.svc[21028] because speculative
+2026-12-01 06:45:42.625 Df tzlinkd[15278:aaa5] [com.apple.xpc:connection] [0x7c69078000] activating connection: mach=false listener=false peer=true name=com.apple.tzlink.peer[234].0x7c69078000
+2026-12-01 06:45:42.669 Df tzlinkd[15278:aaa5] (libcopyfile.dylib) fchmodx_np on destination readonly fd: Operation not permitted
+2026-12-01 06:45:42.669 E  tzlinkd[15278:aaa5] Could not copy file: <private> to: <private>
+2026-12-01 06:45:42.669 E  tzlinkd[15278:aaa5] Error while updating zoneinfo file
+2026-12-01 06:45:42.669 E  tzlinkd[15278:aaa5] Could not update preboot volume
+2026-12-01 06:45:42.669 Df systemsetup[21053:ed46] (SystemAdministration) ### Error:-99 File:/AppleInternal/Library/BuildRoots/4~CV23ugBcSuPoqTCv2d4ySbycsdbOG37Qm_PyGCo/Library/Caches/com.apple.xbs/TemporaryDirectory.ALqQnw/Sources/Admin/InternetServices.m Line:395
+2026-12-01 06:45:42.677 Df systemsetup[21053:ed40] [com.apple.xpc:connection] [0x100dba630] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-01 06:45:42.697 Df tzlinkd[15278:aaa5] [com.apple.xpc:connection] [0x7c69078000] invalidated because the client process (pid 234) either cancelled the connection or exited
+2026-12-01 06:45:42.770 Df launchd[1:663c] [system:] service inactive: org.zcspike.E2a
+2026-12-01 20:45:43.320 Df launchd[1:3c48] [system:] removing service: org.zcspike.E2a
+2026-12-01 20:45:43.371 E  launchd[1:3c48] [system:] Could not find job with label org.zcspike.E2a
+2026-12-01 20:45:49.145 I  timed[137:7c5a] [com.apple.timed:text] Client 6784 issued command: {
+    TMCommand = TMGetReferenceTime;
+}
+2026-12-01 20:45:49.146 Df timed[137:7c5a] [com.apple.timed:data] TDTF, Filter Not Available for timeAtRtc
+2026-12-01 20:45:49.146 I  timed[137:7c5a] [com.apple.timed:text] Returning reference time to client: {
+}
+2026-12-01 20:45:54.837 E  launchd[1:663c] [system:] Could not find job with label org.zcspike.E2a
+2026-12-01 20:46:05.387 Df launchd[1:913a] [system/org.zcspike.E2b [22206]:] Successfully spawned org.zcspike.svc[22206] because speculative
+2026-12-01 20:46:05.605 E  launchd[1:913a] [system:] Could not find job with label org.zcspike.E2a
+2026-12-01 20:46:05.748 Df tzlinkd[15278:aaa5] [com.apple.xpc:connection] [0x7c69078000] activating connection: mach=false listener=false peer=true name=com.apple.tzlink.peer[234].0x7c69078000
+2026-12-01 20:46:05.749 Df systemsetup[22214:f9bd] (SystemAdministration) ### Error:-99 File:/AppleInternal/Library/BuildRoots/4~CV23ugBcSuPoqTCv2d4ySbycsdbOG37Qm_PyGCo/Library/Caches/com.apple.xbs/TemporaryDirectory.ALqQnw/Sources/Admin/InternetServices.m Line:395
+2026-12-01 20:46:05.751 Df systemsetup[22214:f9b9] [com.apple.xpc:connection] [0x10369e630] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-01 20:46:05.826 Df tzlinkd[15278:aaa5] (libcopyfile.dylib) fchmodx_np on destination readonly fd: Operation not permitted
+2026-12-01 20:46:05.826 E  tzlinkd[15278:aaa5] Could not copy file: <private> to: <private>
+2026-12-01 20:46:05.826 E  tzlinkd[15278:aaa5] Error while updating zoneinfo file
+2026-12-01 20:46:05.826 E  tzlinkd[15278:aaa5] Could not update preboot volume
+2026-12-01 20:46:05.866 Df launchd[1:913a] [system:] service inactive: org.zcspike.E2b
+2026-12-01 20:46:05.922 Df tzlinkd[15278:aaa5] [com.apple.xpc:connection] [0x7c69078000] invalidated because the client process (pid 234) either cancelled the connection or exited
+2026-12-01 20:46:05.932 E  launchd[1:663c] [system:] Could not find job with label org.zcspike.E2a
+2026-12-01 12:46:06.643 Df launchd[1:3c48] [system:] removing service: org.zcspike.E2b
+2026-12-01 12:46:06.734 E  launchd[1:663c] [system:] Could not find job with label org.zcspike.E2a
+2026-12-01 12:46:06.734 E  launchd[1:3c48] [system:] Could not find job with label org.zcspike.E2b
+2026-12-01 12:46:17.533 E  launchd[1:913a] [system:] Could not find job with label org.zcspike.E2a
+2026-12-01 12:46:17.533 E  launchd[1:913a] [system:] Could not find job with label org.zcspike.E2b
+2026-12-01 12:46:25.688 Df launchd[1:913a] [system/org.zcspike.E2c [23203]:] Successfully spawned org.zcspike.svc[23203] because speculative
+2026-12-01 12:46:25.818 E  launchd[1:663c] [system:] Could not find job with label org.zcspike.E2a
+2026-12-01 12:46:25.818 E  launchd[1:913a] [system:] Could not find job with label org.zcspike.E2b
+2026-12-01 12:46:26.064 Df launchd[1:913a] [system:] service inactive: org.zcspike.E2c
+2026-12-01 08:46:26.389 Df launchd[1:913a] [system:] removing service: org.zcspike.E2c
+2026-12-01 08:46:26.549 E  launchd[1:913a] [system:] Could not find job with label org.zcspike.E2c
+2026-12-01 08:46:26.549 E  launchd[1:663c] [system:] Could not find job with label org.zcspike.E2a
+2026-12-01 08:46:26.549 E  launchd[1:913a] [system:] Could not find job with label org.zcspike.E2b
+2026-12-01 08:46:26.563 E  launchd[1:663c] [system:] Could not find job with label org.zcspike.E2c
+2026-12-01 08:46:26.564 E  launchd[1:913a] [system:] Could not find job with label org.zcspike.E2a
+2026-12-01 08:46:26.564 E  launchd[1:913a] [system:] Could not find job with label org.zcspike.E2b
+2026-12-01 08:46:37.809 E  launchd[1:913a] [system:] Could not find job with label org.zcspike.E2c
+2026-12-01 08:46:37.809 E  launchd[1:913a] [system:] Could not find job with label org.zcspike.E2a
+2026-12-01 08:46:37.809 E  launchd[1:913a] [system:] Could not find job with label org.zcspike.E2b
+2026-12-01 08:46:45.903 Df tzlinkd[15278:aaa5] [com.apple.xpc:connection] [0x7c69078000] activating connection: mach=false listener=false peer=true name=com.apple.tzlink.peer[234].0x7c69078000
+2026-12-01 08:46:45.904 Df systemsetup[24573:1124f] (SystemAdministration) ### Error:-99 File:/AppleInternal/Library/BuildRoots/4~CV23ugBcSuPoqTCv2d4ySbycsdbOG37Qm_PyGCo/Library/Caches/com.apple.xbs/TemporaryDirectory.ALqQnw/Sources/Admin/InternetServices.m Line:395
+2026-12-01 08:46:45.945 Df systemsetup[24573:1124c] [com.apple.xpc:connection] [0x1048e2ac0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-01 08:46:45.978 Df tzlinkd[15278:aaa5] (libcopyfile.dylib) fchmodx_np on destination readonly fd: Operation not permitted
+2026-12-01 08:46:45.978 E  tzlinkd[15278:aaa5] Could not copy file: <private> to: <private>
+2026-12-01 08:46:45.978 E  tzlinkd[15278:aaa5] Error while updating zoneinfo file
+2026-12-01 08:46:45.978 E  tzlinkd[15278:aaa5] Could not update preboot volume
+2026-12-01 08:46:45.979 Df tzlinkd[15278:aaa5] [com.apple.xpc:connection] [0x7c69078000] invalidated because the client process (pid 234) either cancelled the connection or exited
+2026-12-01 22:46:46.751 I  timed[137:7c5a] [com.apple.timed:text] Client 6784 issued command: {
+    TMCommand = TMGetReferenceTime;
+}
+2026-12-01 22:46:46.751 Df timed[137:7c5a] [com.apple.timed:data] TDTF, Filter Not Available for timeAtRtc
+2026-12-01 22:46:46.751 I  timed[137:7c5a] [com.apple.timed:text] Returning reference time to client: {
+}
+2026-12-01 22:46:53.207 I  timed[137:7c5a] [com.apple.timed:text] NTP job timer fired
+2026-12-01 22:46:53.209 I  timed[137:7c5a] [com.apple.timed:text] Current reachability flags are 2. So, I'm going to try for NTP now!
+2026-12-01 22:46:53.209 I  timed[137:7c5a] [com.apple.timed:text] Reachability changed to flags:2
+2026-12-01 22:46:53.209 I  timed[137:7c5a] [com.apple.timed:text] Fetching NTP time.
+2026-12-01 22:46:53.213 Df timed[137:7c5a] [com.apple.network:path] nw_path_libinfo_path_check [<uuid> Hostname#73a124c0:123 tcp, legacy-socket, attribution: developer]
+	libinfo check path: <private>
+2026-12-01 22:46:55.228 E  timed[137:7c5a] [com.apple.timed:text] errno is 0 Undefined error: 0
+2026-12-01 22:46:55.228 Df timed[137:7c5a] [com.apple.timed:data] cmd,ntpPacket,result,6,t1,83aa8166.c93885a4,t2,0.0,t3,0.0,t4,e6e66e89.bff445f1,leap,00,delay,00.00,dispersion,00.00,
+2026-12-01 22:46:55.228 Df timed[137:7c5a] [com.apple.timed:data] cmd,fetchTime,num,0,result,6,mach,17874893001,tv_sec,-2208988800,tv_usec,0,delay,1664871714.963802,dispersion,0.000000,more,1,ip,<ipv4>,port,123,slept,0,use_service_port,1
+2026-12-01 22:46:55.229 Df timed[137:7c5a] [com.apple.network:path] nw_path_libinfo_path_check [<uuid> Hostname#73a124c0:123 tcp, legacy-socket, attribution: developer]
+	libinfo check path: <private>
+2026-12-01 22:46:57.241 E  timed[137:7c5a] [com.apple.timed:text] errno is 0 Undefined error: 0
+2026-12-01 22:46:57.241 Df timed[137:7c5a] [com.apple.timed:data] cmd,ntpPacket,result,6,t1,83aa8168.ca25918a,t2,0.0,t3,0.0,t4,b8931f.46e9f9ad,leap,00,delay,00.00,dispersion,00.00,
+2026-12-01 22:46:57.241 Df timed[137:7c5a] [com.apple.timed:data] cmd,fetchTime,num,1,result,6,mach,17923197553,tv_sec,-2208988800,tv_usec,0,delay,-2196893257.512628,dispersion,0.000000,more,1,ip,<ipv4>,port,123,slept,0,use_service_port,1
+2026-12-01 22:46:57.242 Df timed[137:7c5a] [com.apple.network:path] nw_path_libinfo_path_check [<uuid> Hostname#73a124c0:123 tcp, legacy-socket, attribution: developer]
+	libinfo check path: <private>
+2026-12-01 22:46:59.249 E  timed[137:7c5a] [com.apple.timed:text] errno is 0 Undefined error: 0
+2026-12-01 22:46:59.249 Df timed[137:7c5a] [com.apple.timed:data] cmd,ntpPacket,result,6,t1,83aa816a.cd736744,t2,0.0,t3,0.0,t4,9758e4e2.501ec699,leap,00,delay,00.00,dispersion,00.00,
+2026-12-01 22:46:59.249 Df timed[137:7c5a] [com.apple.timed:data] cmd,fetchTime,num,2,result,6,mach,17971388322,tv_sec,-2208988800,tv_usec,0,delay,330195831.510427,dispersion,0.000000,more,1,ip,<ipv4>,port,123,slept,0,use_service_port,1
+2026-12-01 22:46:59.249 Df timed[137:7c5a] [com.apple.timed:text] NTP failed 4 times, switching off of low source port.
+2026-12-01 22:46:59.255 Df timed[137:7c5a] [com.apple.timed:text] Done bursting
+2026-12-01 22:46:59.255 I  timed[137:7c5a] [com.apple.timed:text] Finishing transaction after unsuccessful exchange
+2026-12-01 22:46:59.255 Df timed[137:113b5] [com.apple.timed:data] cmd,checkActiveTimeSourceRequired,rtc_s,1796125620.014925,bb_want_unc_s,inf,want_unc_s,0.050000,bb_want_rtc_s,-inf,want_rtc_s,-inf
+2026-12-01 22:46:59.257 Df timed[137:113b5] [com.apple.timed:text] Want active time in -0.00min. Remaining retry interval: 4.899199min.
+2026-12-01 22:46:59.257 Df timed[137:113b5] [com.apple.timed:text] Unscheduling wanted job
+2026-12-01 22:46:59.257 Df timed[137:113b5] [com.apple.timed:text] Scheduling wanted job to fire in 293.951915 seconds
+2026-12-01 17:17:48.599 I  timed[137:7c5a] [com.apple.timed:text] Client 6784 issued command: {
+    TMCommand = TMGetReferenceTime;
+}
+2026-12-01 17:17:48.600 Df timed[137:7c5a] [com.apple.timed:data] TDTF, Filter Not Available for timeAtRtc
+2026-12-01 17:17:48.600 I  timed[137:7c5a] [com.apple.timed:text] Returning reference time to client: {
+}
+2026-12-01 11:48:54.506 I  timed[137:7c5a] [com.apple.timed:text] Client 6784 issued command: {
+    TMCommand = TMGetReferenceTime;
+}
+2026-12-01 11:48:54.506 Df timed[137:7c5a] [com.apple.timed:data] TDTF, Filter Not Available for timeAtRtc
+2026-12-01 11:48:54.506 I  timed[137:7c5a] [com.apple.timed:text] Returning reference time to client: {
+}

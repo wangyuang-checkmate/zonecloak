@@ -1,0 +1,2 @@
+file modified: /Users/runner/work/_temp/zcspike-h1/res/ZCSpikeH1.app/Contents/Resources/zc.txt
+/Users/runner/work/_temp/zcspike-h1/res/ZCSpikeH1.app: a sealed resource is missing or invalid

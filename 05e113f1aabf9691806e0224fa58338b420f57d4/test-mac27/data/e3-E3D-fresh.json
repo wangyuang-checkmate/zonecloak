@@ -1,0 +1,33 @@
+{
+  "arguments" : [
+    "report",
+    "--out",
+    "\/Users\/runner\/work\/_temp\/zc-results\/data\/e3-E3D-fresh.json"
+  ],
+  "bundleIdentifier" : "app.zonecloak.ZCProbe",
+  "environment" : {
+    "__XPC_TZ" : null,
+    "TZ" : null,
+    "TZFILE" : null
+  },
+  "environmentCount" : 120,
+  "foundation" : {
+    "autoupdatingZone" : "GMT",
+    "offsetSeconds" : 0,
+    "zone" : "GMT"
+  },
+  "libc" : {
+    "abbreviation" : "HST",
+    "gmtoffSeconds" : -36000
+  },
+  "os" : "Version 27.0.1 (Build 26A434)",
+  "parentPid" : 1,
+  "pid" : 29944,
+  "sandboxed" : false,
+  "startTime" : 1796125706.9753721,
+  "webkit" : {
+    "date" : "Tue Dec 01 2026 01:48:29 GMT-1000 (Hawaii-Aleutian Standard Time)",
+    "offsetMinutes" : 600,
+    "zone" : "Pacific\/Honolulu"
+  }
+}

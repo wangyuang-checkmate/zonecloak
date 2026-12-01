@@ -1,0 +1,5 @@
+quarantine value written: 0081;6b0eb22e;zcspike;
+spctl --status: assessments enabled
+-rw-rw-r--  1 root  wheel     376 Dec  1 11:40 /Library/LaunchDaemons/zcspike.h1q2.plist
+-rwxr-xr-x  1 root  wheel  133184 Sep 24 07:10 /usr/bin/true
+Bootstrap failed: 5: Input/output error
