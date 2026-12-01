@@ -2,63 +2,56 @@ import Foundation
 
 // The read-only control interface of the user's VPN client, for 0.3.0: which mode it is in,
 // whether its TUN is on, which node carries traffic, and which chain a given connection took.
-// The user gives the address and the secret (kept in the Keychain); nothing here reads a
-// client's configuration files, and nothing is ever changed through the interface.
+// ZoneCloak finds the interface itself (ClientDiscovery.swift); nothing is ever changed through
+// it, and only the reads named in `ClientAPI.Path` are ever sent.
 //
-// mihomo (the core of Clash Verge, Clash Verge Rev, ClashX Meta, Mihomo Party, FlClash...)
-// documents `Authorization: Bearer <secret>`, GET /configs (mode, tun, ports), GET /proxies
-// (every group's `now`), GET /connections (`chains`, `rule`, `rulePayload`, `metadata`)
-// [documented: MetaCubeX/Meta-Docs docs/api/index.en.md]. The exact shapes are read
-// leniently: only the fields named there are used, and a field that is missing or of another
-// type is "not known", never a guess. Whole responses as the clients send them are to be
-// recorded by experiment K1 [需核实→K1].
+// Two dialects:
+// - The Clash API, spoken by mihomo (the core of Clash Verge Rev, ClashX Meta, Clash Party,
+//   FlClash, Clash Nyanpasu) and by sing-box's `clash_api` option (Hiddify, v2rayN, sing-box):
+//   `Authorization: Bearer <secret>`, GET /version, /configs (mode, tun), /proxies (every group's
+//   `now`), /connections (`chains`, `rule`, `metadata`) [documented: MetaCubeX/Meta-Docs
+//   docs/api/index.en.md; sing-box experimental/clashapi, read at v1.14.6]. A Unix socket
+//   (`external-controller-unix`) needs no secret [source: mihomo hub/route/server.go, v1.19.34].
+//   sing-box answers /configs with `tun: null` and its mode in capitals ("Rule", "Global").
+// - Surge's HTTP API: `X-Key: <key>`, GET /v1/outbound → {"mode": "direct" | "proxy" | "rule"}
+//   [secondary sources only; 需核实].
 //
-// Node and group names are the user's data and often name places ("Tokyo 01"): they stay in
-// memory, and nothing that leaves the process (reports, logs, files) carries them.
+// The exact shapes are read leniently: only the fields named here are used, and a field that is
+// missing or of another type is "not known", never a guess. Whole answers from a real mihomo are
+// recorded by experiment K1.
+//
+// Node and group names are the user's data and often name places ("Tokyo 01"); secrets are
+// credentials. Both stay in memory: nothing that leaves the process (reports, logs, files)
+// carries them.
 
-public enum ClientKind: String, Codable, Sendable, CaseIterable {
-    case mihomo
+/// The language a control interface speaks.
+public enum ClientDialect: String, Codable, Sendable {
+    case clash
+    case surge
 }
 
-/// Where the client's controller listens. Only an address on this Mac is accepted: the secret
-/// goes with every request, and it must never leave the Mac.
-public struct ClientEndpoint: Equatable, Sendable {
-    public var kind: ClientKind
-    public var host: String
-    public var port: Int
+/// A control interface found on this Mac, with what it takes to use it.
+public struct ClientEndpoint: Hashable, Sendable {
+    public var address: LocalAddress
+    public var dialect: ClientDialect
+    /// Empty when none is needed (a Unix socket, or a controller without a secret).
+    public var secret: String
 
-    /// From what the user pastes: "127.0.0.1:9090", "http://127.0.0.1:9090", "localhost:9097",
-    /// "[::1]:9090". `nil` for anything else (another machine, https, a path, no port).
-    public init?(kind: ClientKind, address: String) {
-        var text = address.trimmingCharacters(in: .whitespacesAndNewlines)
-        if text.lowercased().hasPrefix("http://") { text = String(text.dropFirst("http://".count)) }
-        if text.hasSuffix("/") { text = String(text.dropLast()) }
-        guard !text.isEmpty, !text.contains("/"), !text.contains("@"), !text.contains("?"), !text.contains("#") else { return nil }
-        let host: String
-        let portText: Substring
-        if text.hasPrefix("[") {
-            guard let close = text.firstIndex(of: "]") else { return nil }
-            host = String(text[text.index(after: text.startIndex)..<close])
-            let rest = text[text.index(after: close)...]
-            guard rest.hasPrefix(":") else { return nil }
-            portText = rest.dropFirst()
-        } else {
-            let parts = text.split(separator: ":", omittingEmptySubsequences: false)
-            guard parts.count == 2 else { return nil }
-            host = String(parts[0])
-            portText = parts[1]
-        }
-        guard let port = Int(portText), (1...65_535).contains(port), String(port) == portText,
-              EnvironmentParse.isLoopback(host) else { return nil }
-        self.kind = kind
-        self.host = host.lowercased() == "localhost" ? "127.0.0.1" : host
-        self.port = port
+    public init(address: LocalAddress, dialect: ClientDialect, secret: String = "") {
+        self.address = address
+        self.dialect = dialect
+        self.secret = secret
     }
 
-    /// The address of a request, built from fixed paths only.
-    public func url(_ path: ClientAPI.Path) -> String {
-        let shownHost = host.contains(":") ? "[\(host)]" : host
-        return "http://\(shownHost):\(port)\(path.rawValue)"
+    /// The headers of a request. The secret is only ever put here, never into a path.
+    public var headers: [String: String] {
+        var headers = ["Accept": "application/json"]
+        guard !secret.isEmpty else { return headers }
+        switch dialect {
+        case .clash: headers["Authorization"] = "Bearer \(secret)"
+        case .surge: headers["X-Key"] = secret
+        }
+        return headers
     }
 }
 
@@ -71,6 +64,15 @@ public enum ClientMode: String, Codable, Sendable {
     /// Nothing goes through a node.
     case direct
     case unknown
+}
+
+/// The program behind a Clash API, from GET /version.
+public enum ClientCore: String, Codable, Sendable {
+    case mihomo
+    case singbox
+    /// Another program speaking the Clash API (Clash Premium, Stash, ...).
+    case otherClash
+    case surge
 }
 
 /// One proxy or group as GET /proxies lists it (only the fields used).
@@ -88,8 +90,11 @@ public struct ClientProxy: Equatable, Sendable {
         self.members = members
     }
 
-    /// Groups pick among members; everything else is a node or a built-in outbound.
-    public var isGroup: Bool { ["selector", "urltest", "fallback", "loadbalance", "relay"].contains(type.lowercased()) }
+    /// Groups pick among members; everything else is a node or a built-in outbound. sing-box
+    /// calls its groups Selector and URLTest, Hiddify adds Balancer.
+    public var isGroup: Bool {
+        ["selector", "urltest", "fallback", "loadbalance", "relay", "balancer"].contains(type.lowercased())
+    }
 }
 
 /// One connection as GET /connections lists it (only the fields used).
@@ -106,33 +111,35 @@ public struct ClientConnection: Equatable, Sendable {
 /// What the client says about itself, put together from its answers.
 public struct ClientState: Equatable, Sendable {
     public var mode: ClientMode
-    /// `nil` when the answer did not say.
+    /// `nil` when the answer did not say (sing-box never does).
     public var tunEnabled: Bool?
+    /// The TUN interface the client says it uses ("utun1024"), when it says.
+    public var tunDevice: String?
     /// The node global mode sends everything through, following `now` from the built-in GLOBAL
     /// group down nested groups. `nil` when it cannot be told (no GLOBAL group, a loop, a
     /// load-balancing group on the way).
     public var globalNode: String?
+    /// GLOBAL ends at the built-in DIRECT (or REJECT) outbound: in global mode nothing goes
+    /// through a node.
+    public var globalEndsDirect: Bool
 
-    public init(mode: ClientMode, tunEnabled: Bool?, globalNode: String?) {
+    public init(mode: ClientMode, tunEnabled: Bool?, tunDevice: String? = nil, globalNode: String?, globalEndsDirect: Bool = false) {
         self.mode = mode
         self.tunEnabled = tunEnabled
+        self.tunDevice = tunDevice
         self.globalNode = globalNode
+        self.globalEndsDirect = globalEndsDirect
     }
 }
 
 public enum ClientAPI {
-    /// The only requests ever sent: three reads.
+    /// The only requests ever sent: reads.
     public enum Path: String, CaseIterable, Sendable {
+        case version = "/version"
         case configs = "/configs"
         case proxies = "/proxies"
         case connections = "/connections"
-    }
-
-    /// The headers of a request. The secret is only ever put here, never into an address.
-    public static func headers(secret: String) -> [String: String] {
-        var headers = ["Accept": "application/json"]
-        if !secret.isEmpty { headers["Authorization"] = "Bearer \(secret)" }
-        return headers
+        case surgeOutbound = "/v1/outbound"
     }
 
     // MARK: Decoding
@@ -141,18 +148,42 @@ public enum ClientAPI {
         (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
     }
 
-    /// GET /configs: the mode and whether TUN is on. `nil` when the answer is not a JSON object.
-    public static func decodeConfigs(_ data: Data) -> (mode: ClientMode, tunEnabled: Bool?)? {
+    /// GET /version: which program answers. `nil` when the answer is not a Clash API's.
+    public static func decodeVersion(_ data: Data) -> ClientCore? {
+        guard let root = object(data), let version = root["version"] as? String else { return nil }
+        if version.lowercased().hasPrefix("sing-box") { return .singbox }
+        if root["meta"] as? Bool == true { return .mihomo }
+        return .otherClash
+    }
+
+    /// GET /configs: the mode, whether TUN is on, and its interface. `nil` when the answer is not
+    /// a JSON object.
+    public static func decodeConfigs(_ data: Data) -> (mode: ClientMode, tunEnabled: Bool?, tunDevice: String?)? {
         guard let root = object(data) else { return nil }
-        let mode: ClientMode
-        switch (root["mode"] as? String)?.lowercased() {
-        case "global"?: mode = .global
-        case "rule"?: mode = .rule
-        case "direct"?: mode = .direct
-        default: mode = .unknown
+        let tun = root["tun"] as? [String: Any]
+        let device = (tun?["device"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+        return (mode(root["mode"]), tun?["enable"] as? Bool, device)
+    }
+
+    private static func mode(_ value: Any?) -> ClientMode {
+        switch (value as? String)?.lowercased() {
+        case "global"?: return .global
+        case "rule"?: return .rule
+        case "direct"?: return .direct
+        default: return .unknown
         }
-        let tun = (root["tun"] as? [String: Any])?["enable"] as? Bool
-        return (mode, tun)
+    }
+
+    /// Surge's GET /v1/outbound: {"mode": "direct" | "proxy" | "rule"}; "proxy" is Surge's
+    /// global mode [需核实: secondary sources only].
+    public static func decodeSurgeOutbound(_ data: Data) -> ClientMode? {
+        guard let root = object(data), let text = root["mode"] as? String else { return nil }
+        switch text.lowercased() {
+        case "proxy": return .global
+        case "rule": return .rule
+        case "direct": return .direct
+        default: return .unknown
+        }
     }
 
     /// GET /proxies: every proxy and group by name. Entries without a name of their own take the
@@ -203,26 +234,33 @@ public enum ClientAPI {
     }
 
     /// What the client is doing, from its /configs and /proxies answers.
-    public static func state(configs: Data, proxies: Data) -> ClientState? {
+    public static func state(configs: Data, proxies: Data?) -> ClientState? {
         guard let config = decodeConfigs(configs) else { return nil }
-        let table = decodeProxies(proxies)
-        return ClientState(mode: config.mode, tunEnabled: config.tunEnabled,
-                           globalNode: table.flatMap { resolve("GLOBAL", in: $0) })
+        var node: String?
+        var endsDirect = false
+        if let table = proxies.flatMap(decodeProxies), let end = resolve("GLOBAL", in: table) {
+            if isBuiltIn(end, in: table) { endsDirect = true } else { node = end }
+        }
+        return ClientState(mode: config.mode, tunEnabled: config.tunEnabled, tunDevice: config.tunDevice,
+                           globalNode: node, globalEndsDirect: endsDirect)
+    }
+
+    /// The outbounds every client has built in, none of which is a node: by type, or by name
+    /// when the table does not list it.
+    static func isBuiltIn(_ name: String, in proxies: [String: ClientProxy]) -> Bool {
+        let kind = proxies[name]?.type.lowercased() ?? name.lowercased()
+        return ["direct", "reject", "reject-drop", "pass", "compatible", "block", "dns"].contains(kind)
     }
 
     /// Whether a connection to `host` went through a node and not out directly: the chain the
-    /// client lists for it ends in something other than its built-in DIRECT (or REJECT)
-    /// outbound. `nil` when no such connection is listed (it may be over already).
+    /// client lists for it holds nothing but nodes and groups. `nil` when no such connection is
+    /// listed (it may be over already).
     public static func wentThroughNode(host: String, in connections: [ClientConnection], proxies: [String: ClientProxy]) -> Bool? {
         let wanted = host.lowercased()
         let matching = connections.filter { $0.host?.lowercased() == wanted }
         guard !matching.isEmpty else { return nil }
         // Read the same whichever end of the chain the client lists first: any built-in outbound
         // in it means the connection did not go through a node.
-        func builtIn(_ name: String) -> Bool {
-            let kind = proxies[name]?.type.lowercased() ?? name.lowercased()
-            return ["direct", "reject", "reject-drop", "pass", "compatible"].contains(kind)
-        }
-        return matching.allSatisfy { !$0.chains.isEmpty && !$0.chains.contains(where: builtIn) }
+        return matching.allSatisfy { !$0.chains.isEmpty && !$0.chains.contains(where: { isBuiltIn($0, in: proxies) }) }
     }
 }

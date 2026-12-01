@@ -2,30 +2,65 @@ import XCTest
 @testable import ZCCore
 
 /// The read-only interface of the VPN client. The answers below are shaped after mihomo's API
-/// documentation (field names and meanings); answers recorded from a real client come with
-/// experiment K1.
+/// documentation and sing-box's clash_api source (field names and meanings); answers recorded
+/// from a real mihomo come with experiment K1.
 final class ClientAPITests: XCTestCase {
     func testOnlyAnAddressOnThisMacIsAccepted() {
-        for address in ["127.0.0.1:9090", "http://127.0.0.1:9090", "http://127.0.0.1:9090/", " localhost:9097 ", "[::1]:9090"] {
-            XCTAssertNotNil(ClientEndpoint(kind: .mihomo, address: address), address)
-        }
-        XCTAssertEqual(ClientEndpoint(kind: .mihomo, address: "localhost:9097")?.host, "127.0.0.1")
-        XCTAssertEqual(ClientEndpoint(kind: .mihomo, address: "[::1]:9090")?.url(.configs), "http://[::1]:9090/configs")
+        let accepted: [(String, LocalAddress)] = [
+            ("127.0.0.1:9090", .tcp(host: "127.0.0.1", port: 9090)),
+            ("http://127.0.0.1:9090/", .tcp(host: "127.0.0.1", port: 9090)),
+            (" localhost:9097 ", .tcp(host: "127.0.0.1", port: 9097)),
+            ("[::1]:9090", .tcp(host: "::1", port: 9090)),
+            // Wildcards mean "every address of this Mac": reached on loopback.
+            (":9090", .tcp(host: "127.0.0.1", port: 9090)),
+            ("0.0.0.0:9090", .tcp(host: "127.0.0.1", port: 9090)),
+            ("[::]:9090", .tcp(host: "127.0.0.1", port: 9090)),
+            ("127.0.0.2:17650", .tcp(host: "127.0.0.2", port: 17650)),
+        ]
+        for (text, address) in accepted { XCTAssertEqual(LocalAddress(controller: text), address, text) }
+        XCTAssertEqual(LocalAddress(controller: "[::1]:9090")?.description, "[::1]:9090")
         // The secret goes with every request: never to another machine, never over another scheme.
-        for address in ["192.168.1.2:9090", "example.com:9090", "https://127.0.0.1:9090", "127.0.0.1", "127.0.0.1:0",
-                        "127.0.0.1:70000", "127.0.0.1:9090/ui", "user@127.0.0.1:9090", "127.0.0.1:09090", "127.0.0.1:9090?x",
-                        "::1:9090", "", "http://"] {
-            XCTAssertNil(ClientEndpoint(kind: .mihomo, address: address), address)
+        for text in ["192.168.1.2:9090", "example.com:9090", "https://127.0.0.1:9090", "127.0.0.1", "127.0.0.1:0",
+                     "127.0.0.1:70000", "127.0.0.1:9090/ui", "user@127.0.0.1:9090", "127.0.0.1:09090", "127.0.0.1:9090?x",
+                     "::1:9090", "", "http://", "127.0.0.1: 9090", "10.0.0.1:9090"] {
+            XCTAssertNil(LocalAddress(controller: text), text)
         }
     }
 
-    func testRequestsAreThreeReadsAndTheSecretIsOnlyAHeader() throws {
-        let endpoint = try XCTUnwrap(ClientEndpoint(kind: .mihomo, address: "127.0.0.1:9090"))
-        XCTAssertEqual(ClientAPI.Path.allCases.map { endpoint.url($0) },
-                       ["http://127.0.0.1:9090/configs", "http://127.0.0.1:9090/proxies", "http://127.0.0.1:9090/connections"])
-        XCTAssertEqual(ClientAPI.headers(secret: "s3cret")["Authorization"], "Bearer s3cret")
-        XCTAssertNil(ClientAPI.headers(secret: "")["Authorization"], "no secret configured: no header")
-        for path in ClientAPI.Path.allCases { XCTAssertFalse(endpoint.url(path).contains("s3cret")) }
+    func testTheSecretIsOnlyAHeaderInTheClientsDialect() {
+        let clash = ClientEndpoint(address: .tcp(host: "127.0.0.1", port: 9090), dialect: .clash, secret: "s3cret")
+        XCTAssertEqual(clash.headers["Authorization"], "Bearer s3cret")
+        XCTAssertNil(ClientEndpoint(address: .unix(path: "/tmp/x.sock"), dialect: .clash).headers["Authorization"],
+                     "no secret: no header")
+        let surge = ClientEndpoint(address: .tcp(host: "127.0.0.1", port: 6170), dialect: .surge, secret: "k")
+        XCTAssertEqual(surge.headers["X-Key"], "k")
+        XCTAssertNil(surge.headers["Authorization"])
+        for path in ClientAPI.Path.allCases { XCTAssertFalse(path.rawValue.contains("s3cret")) }
+        XCTAssertEqual(Set(ClientAPI.Path.allCases.map(\.rawValue)),
+                       ["/version", "/configs", "/proxies", "/connections", "/v1/outbound"], "reads only")
+    }
+
+    func testTheProgramBehindTheInterfaceIsToldFromItsVersion() {
+        XCTAssertEqual(ClientAPI.decodeVersion(Data(#"{"meta":true,"version":"v1.19.34"}"#.utf8)), .mihomo)
+        XCTAssertEqual(ClientAPI.decodeVersion(Data(#"{"version":"sing-box 1.14.6","premium":true,"meta":true}"#.utf8)), .singbox)
+        XCTAssertEqual(ClientAPI.decodeVersion(Data(#"{"premium":true,"version":"2023.08.17"}"#.utf8)), .otherClash)
+        XCTAssertNil(ClientAPI.decodeVersion(Data(#"{"hello":"clash"}"#.utf8)))
+        XCTAssertNil(ClientAPI.decodeVersion(Data("<html>".utf8)))
+    }
+
+    func testSingBoxAndSurgeAnswersAreReadToo() throws {
+        // sing-box: mode in capitals, tun always null.
+        let singbox = try XCTUnwrap(ClientAPI.decodeConfigs(Data(#"{"port":0,"mode":"Global","mode-list":["Rule","Global","Direct"],"tun":null}"#.utf8)))
+        XCTAssertEqual(singbox.mode, .global)
+        XCTAssertNil(singbox.tunEnabled)
+        let mihomo = try XCTUnwrap(ClientAPI.decodeConfigs(Data(#"{"mode":"rule","tun":{"enable":true,"device":"utun1024","stack":"mixed"}}"#.utf8)))
+        XCTAssertEqual(mihomo.tunDevice, "utun1024")
+        XCTAssertNil(ClientAPI.decodeConfigs(Data(#"{"tun":{"enable":true,"device":""}}"#.utf8))?.tunDevice ?? nil)
+        XCTAssertEqual(ClientAPI.decodeSurgeOutbound(Data(#"{"mode":"proxy"}"#.utf8)), .global)
+        XCTAssertEqual(ClientAPI.decodeSurgeOutbound(Data(#"{"mode":"rule"}"#.utf8)), .rule)
+        XCTAssertEqual(ClientAPI.decodeSurgeOutbound(Data(#"{"mode":"direct"}"#.utf8)), .direct)
+        XCTAssertNil(ClientAPI.decodeSurgeOutbound(Data(#"{"policy":"x"}"#.utf8)))
+        XCTAssertTrue(ClientProxy(name: "lowest", type: "Balancer").isGroup, "Hiddify's groups")
     }
 
     func testTheModeAndTUNAreReadFromConfigs() throws {
@@ -65,7 +100,12 @@ final class ClientAPITests: XCTestCase {
         XCTAssertNil(ClientAPI.resolve("Missing", in: table))
         let state = try XCTUnwrap(ClientAPI.state(configs: Data(#"{"mode": "global", "tun": {"enable": true}}"#.utf8), proxies: proxies))
         XCTAssertEqual(state, ClientState(mode: .global, tunEnabled: true, globalNode: "Node B"))
+        XCTAssertNil(ClientAPI.state(configs: Data(#"{"mode": "global"}"#.utf8), proxies: nil)?.globalNode ?? nil, "no table: no node")
         XCTAssertNil(ClientAPI.decodeProxies(Data(#"{"providers": {}}"#.utf8)))
+        // Global mode whose GLOBAL group is left on DIRECT sends nothing through a node.
+        let direct = Data(#"{"proxies":{"GLOBAL":{"type":"Selector","now":"DIRECT","all":["DIRECT","Node A"]},"DIRECT":{"type":"Direct"},"Node A":{"type":"Trojan"}}}"#.utf8)
+        XCTAssertEqual(ClientAPI.state(configs: Data(#"{"mode":"global"}"#.utf8), proxies: direct),
+                       ClientState(mode: .global, tunEnabled: nil, globalNode: nil, globalEndsDirect: true))
     }
 
     func testWhetherAConnectionWentThroughANodeIsReadFromItsChain() throws {

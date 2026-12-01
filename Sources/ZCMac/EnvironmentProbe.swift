@@ -185,6 +185,27 @@ public enum EnvironmentProbe {
     /// connected, which makes the kernel pick a route and a source address and sends nothing;
     /// the interface that holds the source address is the one the route goes out of.
     static func route(to address: String, port: UInt16, interfaces: [InterfaceAddresses.Entry]) -> EnvironmentFacts.Path {
+        switch routeInterface(to: address, port: port, interfaces: interfaces) {
+        case .noRoute: return .none
+        case .unknown: return .unknown
+        case .interface(let name): return EnvironmentParse.path(ofInterface: name)
+        }
+    }
+
+    /// The interface traffic to the internet over IPv4 would leave by ("utun4", "en0"), `nil`
+    /// when there is no such route or it cannot be told.
+    public static func internetInterface() -> String? {
+        guard case .interface(let name) = routeInterface(to: internetIPv4, port: 443, interfaces: InterfaceAddresses.read()) else { return nil }
+        return name
+    }
+
+    enum RouteAnswer: Equatable {
+        case noRoute
+        case unknown
+        case interface(String?)
+    }
+
+    static func routeInterface(to address: String, port: UInt16, interfaces: [InterfaceAddresses.Entry]) -> RouteAnswer {
         var hints = addrinfo()
         hints.ai_flags = AI_NUMERICHOST | AI_NUMERICSERV
         hints.ai_family = AF_UNSPEC
@@ -199,7 +220,7 @@ public enum EnvironmentProbe {
         defer { close(socket) }
         if connect(socket, info.pointee.ai_addr, info.pointee.ai_addrlen) != 0 {
             switch errno {
-            case ENETUNREACH, EHOSTUNREACH, EADDRNOTAVAIL: return .none
+            case ENETUNREACH, EHOSTUNREACH, EADDRNOTAVAIL: return .noRoute
             default: return .unknown
             }
         }
@@ -213,9 +234,8 @@ public enum EnvironmentProbe {
         // Unless the destination is on the link itself (a router's fe80:: address as DNS server):
         // then the interface it is on is the answer.
         let destination = address.split(separator: "%", maxSplits: 1).first.map(String.init) ?? address
-        if EnvironmentParse.isLinkLocal(source) && !EnvironmentParse.isLinkLocal(destination) { return .none }
-        let owner = interfaces.first { $0.address == source }?.name
-        return EnvironmentParse.path(ofInterface: owner)
+        if EnvironmentParse.isLinkLocal(source) && !EnvironmentParse.isLinkLocal(destination) { return .noRoute }
+        return .interface(interfaces.first { $0.address == source }?.name)
     }
 
     // MARK: The computer's names
