@@ -1,0 +1,14 @@
+==> 安装 ZoneCloak 0.2.1 / Installing ZoneCloak 0.2.1
+==> 使用本地压缩包（不下载）/ Using the local archive (nothing is downloaded): /Users/runner/work/zonecloak/zonecloak/dist/in/ZoneCloak-0.2.1-x27.zip
+==> 核对 SHA-256 / Checking the SHA-256
+==> 解包并检查签名 / Unpacking and checking the signature
+==> 安装到 / Installing to /Applications/ZoneCloak.app
+==> 启动，等它应答 / Starting it and waiting for its answer
+
+已安装 ZoneCloak 0.2.1：/Applications/ZoneCloak.app
+Installed ZoneCloak 0.2.1: /Applications/ZoneCloak.app
+==> 打开它的窗口 / Opening its window
+ZoneCloak 的窗口已经打开。以后从应用程序文件夹打开它（或用聚焦搜索 ZoneCloak），或点菜单栏里的图标。
+The ZoneCloak window is open. Later, open it from the Applications folder (or find it with Spotlight), or click its icon in the menu bar.
+命令行工具（可选，没有改动 PATH）/ Command-line tool (optional; PATH was not changed):
+  /Applications/ZoneCloak.app/Contents/MacOS/zonecloak

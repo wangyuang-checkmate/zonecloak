@@ -1,0 +1,99 @@
+=== tool launch (exit 0)
+2026-12-01T07:16:27Z started for a command, version 0.2.1, process 42666, waited 0.0 s for the state directory
+2026-12-01T07:16:27Z window at start: no (started to answer a command); 635 s after the login, login item not-found, marked as a login-item start: false, opened by event oapp
+=== zone change (exit 0)
+2026-12-01T07:16:38Z started for a command, version 0.2.1, process 43145, waited 0.0 s for the state directory
+2026-12-01T07:16:38Z window at start: no (started to answer a command); 646 s after the login, login item not-found, marked as a login-item start: false, opened by event oapp
+2026-12-01T07:16:46Z asking test.zcfixture.Target to quit
+=== cold start, auto (exit 0)
+2026-12-01T07:16:49Z started for a command, version 0.2.1, process 43623, waited 0.0 s for the state directory
+2026-12-01T07:16:49Z window at start: no (started to answer a command); 657 s after the login, login item not-found, marked as a login-item start: false, opened by event oapp
+2026-12-01T07:16:49Z test.zcfixture.Target is still starting; it is asked to quit once it is up
+2026-12-01T07:16:51Z asking test.zcfixture.Target to quit (it has finished starting)
+=== cold start, ask (exit 0)
+2026-12-01T07:17:06Z started for a command, version 0.2.1, process 44561, waited 0.0 s for the state directory
+2026-12-01T07:17:06Z window at start: no (started to answer a command); 674 s after the login, login item not-found, marked as a login-item start: false, opened by event oapp
+2026-12-01T07:17:19Z asking test.zcfixture.Target to quit
+=== second instance (exit 0)
+2026-12-01T07:17:23Z started for a command, version 0.2.1, process 45099, waited 0.0 s for the state directory
+2026-12-01T07:17:23Z window at start: no (started to answer a command); 691 s after the login, login item not-found, marked as a login-item start: false, opened by event oapp
+2026-12-01T07:17:26Z asking test.zcfixture.Target to quit
+=== target refuses to quit (exit 0)
+2026-12-01T07:17:29Z started for a command, version 0.2.1, process 45461, waited 0.0 s for the state directory
+2026-12-01T07:17:29Z window at start: no (started to answer a command); 697 s after the login, login item not-found, marked as a login-item start: false, opened by event oapp
+2026-12-01T07:17:29Z test.zcfixture.Target is still starting; it is asked to quit once it is up
+2026-12-01T07:17:31Z asking test.zcfixture.Target to quit (it has finished starting)
+2026-12-01T07:17:32Z asking test.zcfixture.Target to quit
+2026-12-01T07:17:40Z asking test.zcfixture.Target to quit
+2026-12-01T07:17:42Z asking test.zcfixture.Target to quit
+2026-12-01T07:17:43Z asking test.zcfixture.Target to quit
+=== target comes back by itself (exit 0)
+2026-12-01T07:17:49Z started for a command, version 0.2.1, process 46298, waited 0.0 s for the state directory
+2026-12-01T07:17:49Z window at start: no (started to answer a command); 717 s after the login, login item not-found, marked as a login-item start: false, opened by event oapp
+2026-12-01T07:17:50Z test.zcfixture.Target is still starting; it is asked to quit once it is up
+2026-12-01T07:17:52Z asking test.zcfixture.Target to quit (it has finished starting)
+2026-12-01T07:17:54Z asking test.zcfixture.Target to quit
+=== tool dies mid-restart (exit 0)
+2026-12-01T07:18:20Z started for a command, version 0.2.1, process 47655, waited 0.0 s for the state directory
+2026-12-01T07:18:20Z window at start: no (started to answer a command); 748 s after the login, login item not-found, marked as a login-item start: false, opened by event oapp
+2026-12-01T07:18:20Z test.zcfixture.Target is still starting; it is asked to quit once it is up
+2026-12-01T07:18:22Z asking test.zcfixture.Target to quit (it has finished starting)
+2026-12-01T07:18:26Z started for a command, version 0.2.1, process 47695, waited 0.0 s for the state directory
+2026-12-01T07:18:26Z window at start: no (started to answer a command); 754 s after the login, login item not-found, marked as a login-item start: false, opened by event oapp
+=== unreadable environments (exit 0)
+2026-12-01T07:18:26Z started for a command, version 0.2.1, process 47748, waited 0.0 s for the state directory
+2026-12-01T07:18:26Z window at start: no (started to answer a command); 754 s after the login, login item not-found, marked as a login-item start: false, opened by event oapp
+2026-12-01T07:18:42Z test.zcfixture.Target is still starting; it is asked to quit once it is up
+2026-12-01T07:18:44Z asking test.zcfixture.Target to quit (it has finished starting)
+=== restore (exit 0)
+2026-12-01T07:19:01Z started for a command, version 0.2.1, process 49386, waited 0.0 s for the state directory
+2026-12-01T07:19:01Z window at start: no (started to answer a command); 789 s after the login, login item not-found, marked as a login-item start: false, opened by event oapp
+=== quit through the system, idle (exit 0)
+2026-12-01T07:19:08Z started for a command, version 0.2.1, process 49489, waited 0.0 s for the state directory
+2026-12-01T07:19:08Z window at start: no (started to answer a command); 796 s after the login, login item not-found, marked as a login-item start: false, opened by event oapp
+2026-12-01T07:19:09Z started for a command, version 0.2.1, process 49509, waited 0.0 s for the state directory
+2026-12-01T07:19:09Z window at start: no (started to answer a command); 797 s after the login, login item not-found, marked as a login-item start: false, opened by event oapp
+=== quit through the system, busy (exit 0)
+2026-12-01T07:19:10Z started for a command, version 0.2.1, process 49559, waited 0.0 s for the state directory
+2026-12-01T07:19:10Z window at start: no (started to answer a command); 798 s after the login, login item not-found, marked as a login-item start: false, opened by event oapp
+2026-12-01T07:19:10Z test.zcfixture.Target is still starting; it is asked to quit once it is up
+2026-12-01T07:19:12Z asking test.zcfixture.Target to quit (it has finished starting)
+2026-12-01T07:19:12Z asked to quit by the system while a restart is under way: answered "later"
+=== session variable left by a tool that died (exit 0)
+2026-12-01T07:19:26Z started for a command, version 0.2.1, process 50459, waited 0.0 s for the state directory
+2026-12-01T07:19:26Z window at start: no (started to answer a command); 814 s after the login, login item not-found, marked as a login-item start: false, opened by event oapp
+2026-12-01T07:19:31Z started for a command, version 0.2.1, process 50565, waited 0.0 s for the state directory
+2026-12-01T07:19:31Z window at start: no (started to answer a command); 819 s after the login, login item not-found, marked as a login-item start: false, opened by event oapp
+=== session variable taken back without the app (exit 0)
+2026-12-01T07:19:31Z started for a command, version 0.2.1, process 50626, waited 0.0 s for the state directory
+2026-12-01T07:19:31Z window at start: no (started to answer a command); 819 s after the login, login item not-found, marked as a login-item start: false, opened by event oapp
+=== state directory removed under the app (exit 0)
+2026-12-01T07:19:41Z started for a command, version 0.2.1, process 51184, waited 0.0 s for the state directory
+2026-12-01T07:19:41Z window at start: no (started to answer a command); 829 s after the login, login item not-found, marked as a login-item start: false, opened by event oapp
+=== browser chrome
+2026-12-01T07:19:44Z started for a command, version 0.2.1, process 51364, waited 0.0 s for the state directory
+2026-12-01T07:19:44Z window at start: no (started to answer a command); 832 s after the login, login item not-found, marked as a login-item start: false, opened by event oapp
+2026-12-01T07:19:50Z asking com.google.Chrome to quit
+2026-12-01T07:19:59Z com.google.Chrome is still starting; it is asked to quit once it is up
+2026-12-01T07:20:01Z asking com.google.Chrome to quit (it has finished starting)
+2026-12-01T07:20:22Z asking com.google.Chrome to quit
+=== browser edge
+2026-12-01T07:20:32Z started for a command, version 0.2.1, process 53437, waited 0.0 s for the state directory
+2026-12-01T07:20:32Z window at start: no (started to answer a command); 880 s after the login, login item not-found, marked as a login-item start: false, opened by event oapp
+2026-12-01T07:20:38Z asking com.microsoft.edgemac to quit
+2026-12-01T07:20:46Z com.microsoft.edgemac is still starting; it is asked to quit once it is up
+2026-12-01T07:20:47Z asking com.microsoft.edgemac to quit (it has finished starting)
+2026-12-01T07:21:10Z asking com.microsoft.edgemac to quit
+=== browser firefox
+2026-12-01T07:21:19Z started for a command, version 0.2.1, process 55549, waited 0.0 s for the state directory
+2026-12-01T07:21:20Z window at start: no (started to answer a command); 927 s after the login, login item not-found, marked as a login-item start: false, opened by event oapp
+2026-12-01T07:21:27Z asking org.mozilla.firefox to quit
+2026-12-01T07:22:01Z org.mozilla.firefox is still starting; it is asked to quit once it is up
+2026-12-01T07:22:02Z asking org.mozilla.firefox to quit (it has finished starting)
+2026-12-01T07:22:56Z asking org.mozilla.firefox to quit
+=== browser safari
+2026-12-01T07:23:13Z started for a command, version 0.2.1, process 59404, waited 0.0 s for the state directory
+2026-12-01T07:23:13Z window at start: no (started to answer a command); 1041 s after the login, login item not-found, marked as a login-item start: false, opened by event oapp
+2026-12-01T07:23:22Z asking com.apple.Safari to quit
+2026-12-01T07:23:52Z com.apple.Safari is still starting; it is asked to quit once it is up
+2026-12-01T07:23:54Z asking com.apple.Safari to quit (it has finished starting)
