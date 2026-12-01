@@ -145,6 +145,9 @@ try:
     s = json.load(open(sys.argv[1]))
 except Exception:
     sys.exit(1)
+# "admin status --json" answers {"running": ..., "status": {...}}: the expressions read the status.
+if isinstance(s, dict) and isinstance(s.get("status"), dict):
+    s = s["status"]
 sys.exit(0 if eval(sys.argv[2]) else 1)' "$1" "$2"
 }
 
@@ -236,6 +239,36 @@ PY
 # --- the VPN -----------------------------------------------------------------------------------------
 
 physical_interface() { route -n get default 2>/dev/null | awk '$1 == "interface:" { print $2; exit }'; }
+
+# primary_service  The network service of the interface the default route leaves by ("Ethernet").
+primary_service() {
+  local interface
+  interface="$(physical_interface)"
+  networksetup -listnetworkserviceorder 2>/dev/null | awk -v dev="$interface" '
+    /^\([0-9*]+\) / { name = $0; sub(/^\([0-9*]+\) /, "", name); next }
+    /Device: / { if (index($0, "Device: " dev ")") > 0) { print name; exit } }'
+}
+
+# DNS through the tunnel, the way the clients do it (Clash Verge's set_dns.sh sets the service's DNS
+# to an address the tunnel's routes cover; mihomo's dns-hijack answers it): a server set by hand is not
+# bound to the interface, so its queries follow the routes into utun. Put back in clean_up.
+dns_service="" dns_before=""
+point_dns_into_tunnel() {
+  dns_service="$(primary_service)"
+  [ -n "$dns_service" ] || { echo "no network service for $(physical_interface)"; return 1; }
+  dns_before="$(networksetup -getdnsservers "$dns_service" 2>/dev/null | tr '\n' ' ')"
+  sudo -n networksetup -setdnsservers "$dns_service" 198.18.0.2 || return 1
+  z3_fact dns "service=$dns_service" "before=$dns_before"
+}
+restore_dns() {
+  [ -n "$dns_service" ] || return 0
+  case "$dns_before" in
+    *"aren't any"* | "") sudo -n networksetup -setdnsservers "$dns_service" Empty ;;
+    *) # shellcheck disable=SC2086
+       sudo -n networksetup -setdnsservers "$dns_service" $dns_before ;;
+  esac
+  dns_service=""
+}
 dns_server() {
   local server
   server="$(scutil --dns 2>/dev/null | awk '$1 == "nameserver[0]" { print $3; exit }')"
@@ -474,7 +507,7 @@ z3_agent() {
 }
 
 z3_vpn() {
-  start_node && start_client "Z3 Node A"
+  start_node && start_client "Z3 Node A" && point_dns_into_tunnel
 }
 
 z3_follow() {
@@ -541,6 +574,11 @@ z3_freeze() {
   local outcome=0
   timed_stop freeze "$freeze_limit" sudo -n pkill -f "$work/client/config.yaml" || outcome=1
   stop_client
+  # Which processes were meant, and how they stand (state T is stopped), when the check fails.
+  if [ "$outcome" -ne 0 ]; then
+    ps -o pid=,ppid=,stat=,comm= -p "$(protected_pids)" >"$data/z3-freeze-processes.txt" 2>&1
+    cat "$data/z3-freeze-processes.txt"
+  fi
   return "$outcome"
 }
 
@@ -649,8 +687,16 @@ z3_admin() {
   [ "$bad" -eq 0 ]
 }
 
+# collect_logs  The helper's log (root-only, written without zones, addresses or names) and the
+# agent's, before the uninstaller removes them.
+collect_logs() {
+  sudo -n sh -c "cat '$helper_data'/log/*.log" >"$data/z3-helper.log" 2>&1 || true
+  cat "$state"/logs/*.log >"$data/z3-agent.log" 2>&1 || true
+}
+
 z3_uninstall() {
   local code bad=0 path
+  collect_logs
   # shellcheck disable=SC2002
   cat "$dist/uninstall.sh" | "$shell" >"$data/z3-uninstall.txt" 2>&1
   code=$?
@@ -679,6 +725,7 @@ z3_uninstall() {
 # shellcheck disable=SC2317,SC2329  # called from the EXIT trap
 clean_up() {
   local pid
+  restore_dns
   [ -z "$cores_started" ] || sudo -n pkill -f "$work/bin/mihomo" 2>/dev/null
   sudo -n rm -f "$client_sock" 2>/dev/null
   # The helper and the agent, whatever state the run left them in (also what a failed
