@@ -1,0 +1,5 @@
+lines of the privacy log in this window: 5513
+lines of requests that involve the tool: 1027 (135 requests)
+services those requests were about: {'kTCCServiceListenEvent': 130, 'kTCCServiceMicrophone': 5, 'kTCCServiceCamera': 5}
+answers (authValue): {'1': 130}
+requests about Apple events with the tool as the sender: 0

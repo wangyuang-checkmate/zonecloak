@@ -1,0 +1,28 @@
+Overview | [Apps] | Time Zone | Self-check | Settings
+# Apps
+Choose the apps to manage and the zone of each. An app gets its zone when ZoneCloak starts or restarts it; started elsewhere (the Dock, a link) it first runs in the real zone, and “When started outside ZoneCloak” says what happens then.
+
+## Managed apps
+No managed apps yet. Add a browser or another app below.
+
+## Add an app
+{Search installed apps}
+Google Chrome
+  [Add]
+Microsoft Edge
+  [Add]
+Firefox
+  [Add]
+Safari
+  [Add]
+Activity Monitor
+  [Add]
+AirPort Utility
+  [Add]
+App Store
+  [Add]
+Audio MIDI Setup
+  [Add]
+65 more; type a name to find them.
+[Other…]
+  (A rule applies when ZoneCloak next starts or restarts the app. Until then an app that is already running keeps the zone it has, and one started elsewhere (the Dock, a link) runs in the real zone.)
