@@ -1,8 +1,0 @@
-zone set to Asia/Tokyo
-rule: ZCFixture → follow (ask)
-started ZCFixture (Asia/Tokyo)
-pids=['31584'], report: pid=31584 zone=Asia/Tokyo TZ=Asia/Tokyo
-state: active
-process 31584 stayed for 8 s
-handed to ZCFixture (Asia/Tokyo)
-process 31584 stayed for 2 s
