@@ -1,0 +1,33 @@
+Active Internet connections (including servers)
+Proto Recv-Q Send-Q  Local Address          Foreign Address        (state)    
+tcp4       0      0  127.0.0.1.18081        *.*                    LISTEN     
+tcp4       0      0  127.0.0.1.18080        *.*                    LISTEN     
+tcp4       0      0  127.0.0.1.631          *.*                    LISTEN     
+tcp6       0      0  ::1.631                *.*                    LISTEN     
+tcp4       0      0  192.168.64.7.49165     140.82.112.21.443      CLOSE_WAIT 
+tcp4       0      0  192.168.64.7.49163     20.209.178.193.443     ESTABLISHED
+tcp4       0      0  192.168.64.7.49162     20.85.130.105.443      ESTABLISHED
+tcp4       0      0  192.168.64.7.49160     140.82.112.21.443      ESTABLISHED
+tcp4       0      0  192.168.64.7.49159     140.82.112.21.443      ESTABLISHED
+tcp4       0      0  192.168.64.7.49158     140.82.112.21.443      ESTABLISHED
+tcp4       0      0  192.168.64.7.49157     20.85.130.105.443      ESTABLISHED
+tcp4       0      0  192.168.64.7.49156     20.85.130.105.443      ESTABLISHED
+tcp4       0      0  192.168.64.7.49155     20.85.130.105.443      ESTABLISHED
+tcp4       0      0  192.168.64.7.49154     140.82.113.23.443      ESTABLISHED
+tcp4       0      0  192.168.64.7.49153     140.82.113.23.443      ESTABLISHED
+tcp4       0      0  192.168.64.7.49152     140.82.113.23.443      ESTABLISHED
+tcp4       0      0  *.22                   *.*                    LISTEN     
+tcp6       0      0  *.22                   *.*                    LISTEN     
+tcp4       0      0  192.168.64.7.49169     20.209.112.225.443     TIME_WAIT  
+tcp4       0      0  192.168.64.7.50680     17.253.5.152.443       ESTABLISHED
+tcp4       0      0  192.168.64.7.50676     17.253.5.152.443       ESTABLISHED
+tcp4       0      0  192.168.64.7.50675     17.248.230.11.443      ESTABLISHED
+tcp4       0      0  192.168.64.7.50674     184.28.148.217.443     ESTABLISHED
+tcp4       0      0  192.168.64.7.50672     17.111.103.20.443      ESTABLISHED
+tcp4       0      0  192.168.64.7.50671     17.253.5.152.443       ESTABLISHED
+tcp4       0      0  192.168.64.7.50669     172.66.2.5.80          ESTABLISHED
+tcp4       0      0  192.168.64.7.50661     17.253.253.5.443       ESTABLISHED
+tcp4       0      0  192.168.64.7.50616     17.253.5.159.443       ESTABLISHED
+tcp4       0      0  192.168.64.7.50613     17.253.5.159.443       ESTABLISHED
+tcp4       0      0  192.168.64.7.50594     44.233.108.18.443      ESTABLISHED
+tcp4       0      0  192.168.64.7.50592     44.233.108.18.443      ESTABLISHED
