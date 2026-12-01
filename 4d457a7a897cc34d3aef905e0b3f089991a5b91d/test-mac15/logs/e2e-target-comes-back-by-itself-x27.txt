@@ -1,0 +1,6 @@
+zone set to Asia/Tokyo
+rule: ZCFixture → follow (auto)
+state: paused
+process 38489 stayed for 12 s
+automatic repair is allowed again for ZCFixture
+process 38489 stayed for 8 s

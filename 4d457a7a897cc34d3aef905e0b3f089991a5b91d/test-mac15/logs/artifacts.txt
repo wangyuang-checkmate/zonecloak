@@ -1,0 +1,7 @@
+total 8496
+drwxr-xr-x  6 runner  staff      192 Dec  1 07:41 .
+drwxr-xr-x  3 runner  staff       96 Dec  1 07:41 ..
+-rw-r--r--  1 runner  staff      294 Dec  1 07:41 build-x27.json
+-rw-r--r--  1 runner  staff    35526 Dec  1 07:41 install.sh
+-rw-r--r--  1 runner  staff    32441 Dec  1 07:41 uninstall.sh
+-rw-r--r--  1 runner  staff  4272614 Dec  1 07:41 ZoneCloak-0.2.1-x27.zip

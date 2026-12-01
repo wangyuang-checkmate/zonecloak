@@ -1,0 +1,18 @@
+the window is open
+==> 卸载 / Uninstalling /Applications/ZoneCloak.app
+==> 还原 ZoneCloak 对外做的改动 / Undoing the changes ZoneCloak made outside itself
+1 change(s) undone
+The master switch is now off; run zonecloak enable to use it again.
+==> 请 ZoneCloak 退出 / Asking ZoneCloak to quit
+==> 删除状态目录、App 和它自己的偏好设置 / Removing the state directory, the app and its own preferences
+  已删除状态目录 / removed the state directory: /Users/runner/Library/Application Support/ZoneCloak
+  已删除 / removed: /Applications/ZoneCloak.app
+  已删除 / removed: /var/folders/9d/l02zfgrs7c16twd3wbpdmhkc0000gn/C/app.zonecloak.ZoneCloak
+  已删除 / removed: /var/folders/9d/l02zfgrs7c16twd3wbpdmhkc0000gn/C/app.zonecloak.ZCProbe
+  已删除 / removed: /var/folders/9d/l02zfgrs7c16twd3wbpdmhkc0000gn/C/com.apple.WebKit.Networking+app.zonecloak.ZCProbe
+  已删除 / removed: /var/folders/9d/l02zfgrs7c16twd3wbpdmhkc0000gn/C/com.apple.WebKit.WebContent+app.zonecloak.ZCProbe
+  已删除 / removed: /var/folders/9d/l02zfgrs7c16twd3wbpdmhkc0000gn/T/com.apple.WebKit.Networking+app.zonecloak.ZCProbe
+  已删除 / removed: /var/folders/9d/l02zfgrs7c16twd3wbpdmhkc0000gn/T/com.apple.WebKit.WebContent+app.zonecloak.ZCProbe
+ZoneCloak 已卸载 / ZoneCloak has been uninstalled.
+4 lines about ZoneCloak in the background-items database (after-uninstall)
+nothing is left
