@@ -1,0 +1,21 @@
+2026-12-01T23:39:21Z started for a command, version 0.2.1, process 85365, waited 0.0 s for the state directory
+2026-12-01T23:39:21Z window at start: no (started to answer a command); 479 s after the login, login item not-found, marked as a login-item start: false, opened by event oapp
+2026-12-01T23:39:26Z started by launchd, version 0.3.0, process 85613, waited 0.0 s for the state directory
+2026-12-01T23:39:26Z migration: migration: 2 protected, 1 note(s), 0 outside changes taken back, 0 not, 3 files removed, 0 logs scrubbed
+2026-12-01T23:39:26Z the exit check: unconfirmed
+2026-12-01T23:39:26Z window at start: no (started by launchd as the agent)
+2026-12-01T23:39:26Z process 85618, started for a command, leaves after 0.1 s: the agent is already running as process 85613
+2026-12-01T23:39:36Z started by launchd, version 0.3.0, process 86191, waited 0.0 s for the state directory
+2026-12-01T23:39:36Z the exit check: unconfirmed
+2026-12-01T23:39:36Z window at start: no (started by launchd as the agent)
+2026-12-01T23:39:42Z quitting
+2026-12-01T23:39:47Z started by launchd, version 0.3.0, process 86632, waited 0.0 s for the state directory
+2026-12-01T23:39:47Z the exit check: unconfirmed
+2026-12-01T23:39:47Z window at start: no (started by launchd as the agent)
+2026-12-01T23:40:05Z the exit check: confirmed
+2026-12-01T23:40:19Z the exit check: unconfirmed
+2026-12-01T23:40:34Z the exit check: confirmed
+2026-12-01T23:40:39Z the exit check: unconfirmed
+2026-12-01T23:40:39Z the exit check: confirmed
+2026-12-01T23:40:43Z the exit check: unconfirmed
+2026-12-01T23:40:56Z the exit check: confirmed

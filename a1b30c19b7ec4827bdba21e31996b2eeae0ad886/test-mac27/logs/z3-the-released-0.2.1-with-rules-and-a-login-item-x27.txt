@@ -1,0 +1,4 @@
+zone set to Asia/Tokyo
+rule: Safari → follow (ask)
+rule: ZCZ3Fixture → follow (ask)
+start at login: on
