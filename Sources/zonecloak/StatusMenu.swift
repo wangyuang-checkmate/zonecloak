@@ -28,6 +28,8 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         // said by the letters next to it, not by the picture.
         item.button?.image = Glyph.statusImage()
         item.button?.imagePosition = .imageLeading
+        // The picture has no words: this is what a screen reader says for the item.
+        item.button?.setAccessibilityLabel("ZoneCloak")
         refresh()
     }
 
@@ -38,7 +40,9 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     /// Updates the item in the menu bar. The exclamation mark says that something wants attention.
     func refresh() {
         let input = service.menuInput()
-        item.button?.title = busy ? " …" : (input.attention.isEmpty ? "" : " !")
+        // A self-check is under way, whoever started it (this menu, the window, the command line).
+        let checking = busy || service.check == .running
+        item.button?.title = checking ? " …" : (input.attention.isEmpty ? "" : " !")
         item.button?.appearsDisabled = !input.enabled
         item.button?.toolTip = MenuModel.build(input, language: service.language).first?.title
     }
@@ -98,14 +102,30 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         refresh()
     }
 
+    /// Runs an alert where it can be seen. Activation is a request the system may turn down,
+    /// and the modal panel of an app that is not active is not brought to the front; while the
+    /// alert is up neither the menu nor the window answers. A timer, not the main queue: a
+    /// modal loop entered from a block of the main queue does not run that queue (the report
+    /// of a self-check whose helper could not be started arrives in such a block).
+    private func run(_ alert: NSAlert) -> NSApplication.ModalResponse {
+        NSApplication.shared.activate()
+        let timer = Timer(timeInterval: 0.3, repeats: false) { _ in
+            MainActor.assumeIsolated {
+                if alert.window.isVisible, !NSApplication.shared.isActive { alert.window.orderFrontRegardless() }
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        defer { timer.invalidate() }
+        return alert.runModal()
+    }
+
     private func confirm(_ title: String, _ text: String, yes: String) -> Bool {
         let alert = NSAlert()
         alert.messageText = title
         alert.informativeText = text
         alert.addButton(withTitle: yes)
         alert.addButton(withTitle: t(.actionCancel))
-        NSApplication.shared.activate()
-        return alert.runModal() == .alertFirstButtonReturn
+        return run(alert) == .alertFirstButtonReturn
     }
 
     private func confirmRestart(_ names: [String]) -> Bool {
@@ -115,8 +135,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         alert.informativeText = t(.confirmRestartDetail)
         alert.addButton(withTitle: t(.actionRestart))
         alert.addButton(withTitle: t(.actionCancel))
-        NSApplication.shared.activate()
-        return alert.runModal() == .alertFirstButtonReturn
+        return run(alert) == .alertFirstButtonReturn
     }
 
     /// Shows a text the user asked for (a self-check report, the outcome of "restore everything"), with a way to copy it.
@@ -126,8 +145,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         alert.informativeText = text
         alert.addButton(withTitle: t(.buttonOK))
         alert.addButton(withTitle: t(.buttonCopy))
-        NSApplication.shared.activate()
-        if alert.runModal() == .alertSecondButtonReturn {
+        if run(alert) == .alertSecondButtonReturn {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(text, forType: .string)
         }

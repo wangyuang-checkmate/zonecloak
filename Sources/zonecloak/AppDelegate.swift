@@ -56,7 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             startedForCommand: forCommand,
             markedAsLoginItemStart: opened?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem,
             secondsSinceLogin: loginTime.map { began.timeIntervalSince1970 - $0 },
-            loginItemRegistered: LoginItem.isRegistered,
+            loginItemRegistered: LoginItem.isEnabled,
             lastWindowOpenCrashed: FileManager.default.fileExists(atPath: windowMark.path))
         let grace = Timing().loginGrace
         guard outcome == .run else {
@@ -119,6 +119,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         windowDriver.window = { [weak self] in self?.mainWindow.nsWindow }
         // Coming back to the window after a while: what it shows may be stale.
         mainWindow.onFocus = { [weak self] in self?.windowDriver.prepareToShow() }
+        mainWindow.onClose = { [weak self] in self?.windowDriver.windowClosed() }
         host.onShowWindow = { [weak self] request, completion in
             MainActor.assumeIsolated {
                 guard let self = self else { return completion("") }
@@ -278,6 +279,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// The self-check from the menu: what is left when the window cannot be used. It goes
     /// through the service like the window's, so the window shows the same result.
     private func runDoctorFromMenu() {
+        // One is under way already (the window's): its page shows it, and its result.
+        guard service.check != .running else {
+            showWindow(WindowRequest(page: .check), completion: { _ in })
+            return
+        }
         statusMenu.busy = true
         service.perform(.doctor(session: false, browsers: false)) { [weak self] _, report in
             MainActor.assumeIsolated {

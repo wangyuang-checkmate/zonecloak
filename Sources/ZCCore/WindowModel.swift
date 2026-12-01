@@ -122,6 +122,12 @@ public enum WindowModel {
             heading = context.t(.wNavApps)
             subheading = context.t(.wAppsSub)
             sections = context.apps()
+            if !input.menu.enabled {
+                // Nothing on this page works while the switch is off; the switch is on another page.
+                banners.append(NoteItem(id: "banner.off", tone: .attention, text: context.t(.wAppsProtectionOff),
+                                        actions: [ActionItem(id: "apps.protection.on", title: context.t(.wSwitchOnButton),
+                                                             action: .setEnabled(true))]))
+            }
         case .zone:
             heading = context.t(.wNavZone)
             // While the zone of one app is being chosen, the line above the list says so instead.
@@ -184,6 +190,19 @@ public enum WindowModel {
             return true
         default:
             return false
+        }
+    }
+
+    /// The window has gone from the screen. Closing it answers an open question with "no", and
+    /// nothing that was only being looked at is kept for the next time: a question, the choice
+    /// of a zone for one app and an old answer would otherwise be the first things shown then.
+    public static func closed(_ ui: inout WindowUIState) {
+        ui.pending = nil
+        ui.message = nil
+        if ui.fixedZoneFor != nil {
+            ui.fixedZoneFor = nil
+            ui.zoneQuery = ""
+            ui.page = .apps
         }
     }
 
@@ -295,6 +314,8 @@ public enum WindowModel {
         case .copy(let text):
             return [.copy(text)]
         case .quit:
+            // A restart that is under way is finished first, which takes seconds: the click was taken.
+            ui.message = WindowUIState.Message(text: Strings.text(.wQuitting, language), tone: .busy)
             return [.service(.quit(handover: false))]
         }
     }
@@ -374,6 +395,12 @@ private struct Context {
 
     func isAwaiting(_ row: AppRow) -> Bool { input.awaiting.contains(row.bundleID) }
 
+    /// Why an app still runs with a zone no rule gives it: its rule is gone, or protection is
+    /// off (a rule that is still there has no zone to give then).
+    func staleText(_ app: BundleID) -> String {
+        t(input.rules[app] == nil ? .wStaleText : .wStaleOffText)
+    }
+
     func tone(_ row: AppRow) -> Tone {
         if isAwaiting(row) { return .attention }
         switch row.status {
@@ -435,7 +462,7 @@ private struct Context {
                                       actions: [button(base + ".restart", .actionRestart, .relaunch(app), prominent: true)]))
             case .stale:
                 notes.append(NoteItem(id: base + ".needs", tone: .attention, title: t(.wNeedsRestartTitle, ["app": name(app)]),
-                                      text: t(.wStaleText),
+                                      text: staleText(app),
                                       actions: [button(base + ".restart", .actionRestart, .relaunch(app), prominent: true)]))
             case .paused:
                 notes.append(NoteItem(id: base + ".paused", tone: .attention, title: t(.wPausedTitle, ["app": name(app)]),
@@ -561,7 +588,11 @@ private struct Context {
             case .waitingQuit:
                 items.append(ActionItem(id: base + ".cancel", title: t(.actionCancel), action: .cancelRelaunch(app)))
             case .notRunning:
-                items.append(ActionItem(id: base + ".launch", title: t(.actionLaunch), action: .launch(app)))
+                // With protection off no rule has a zone, so nothing can be started "with this
+                // zone" (the status menu withholds the same start).
+                if input.menu.enabled {
+                    items.append(ActionItem(id: base + ".launch", title: t(.actionLaunch), action: .launch(app)))
+                }
             case .active, .ineffective, .relaunching, .unmanaged:
                 if row.pendingInstances > 0 {
                     items.append(ActionItem(id: base + ".restart", title: t(.actionRestart), action: .relaunch(app), style: .prominent))
@@ -576,11 +607,20 @@ private struct Context {
         if isAwaiting(row) { return t(.wAskReopenText) }
         switch row.status {
         case .needsRelaunch: return t(.wNeedsRestartText)
-        case .stale: return t(.wStaleText)
+        case .stale: return staleText(row.bundleID)
         case .paused: return t(.wPausedText)
         case .waitingQuit: return t(.wWaitingText)
         case .ineffective: return t(.wIneffectiveText)
-        case .active, .relaunching, .notRunning, .unmanaged: return nil
+        case .active(let evidence):
+            // The word after "active" says how much is known; here is what it means.
+            switch evidence {
+            case .verified: return t(.wEvidenceVerified)
+            case .injected: return t(.wEvidenceInjected)
+            case .presumed: return t(.wEvidencePresumed)
+            case .native: return t(.wEvidenceNative)
+            }
+        case .relaunching, .notRunning, .unmanaged:
+            return row.externalInstances > 0 ? t(.wExternalText) : nil
         }
     }
 
@@ -625,7 +665,7 @@ private struct Context {
         for row in stale.sorted(by: { name($0.bundleID) < name($1.bundleID) }) {
             let base = "apps.row.\(row.bundleID)"
             rows.append(.app(AppItem(id: base, bundleID: row.bundleID, name: name(row.bundleID), path: input.appPaths[row.bundleID],
-                                     status: status(row), tone: tone(row), detail: t(.wStaleText),
+                                     status: status(row), tone: tone(row), detail: staleText(row.bundleID),
                                      actions: [ActionItem(id: base + ".restart", title: t(.actionRestart), action: .relaunch(row.bundleID),
                                                           style: .prominent)])))
         }

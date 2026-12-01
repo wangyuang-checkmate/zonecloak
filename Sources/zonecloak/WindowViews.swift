@@ -47,8 +47,10 @@ struct WindowRootView: View {
                 }
             }
             .disabled(model.content.confirmation != nil)
+            .accessibilityHidden(model.content.confirmation != nil)
             if let question = model.content.confirmation {
                 ConfirmationView(question: question, send: model.send)
+                    .accessibilityAddTraits(.isModal)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -122,6 +124,7 @@ private struct SidebarRow: View {
         .buttonStyle(.plain)
         .background(RoundedRectangle(cornerRadius: 6).fill(item.selected ? Color.accentColor.opacity(0.22) : Color.clear))
         .accessibilityIdentifier(item.id)
+        .accessibilityAddTraits(item.selected ? .isSelected : [])
     }
 }
 
@@ -157,6 +160,8 @@ private struct PageView: View {
             .padding(20)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        // A page of its own scroll position: one that is opened starts at its top.
+        .id(content.page)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
@@ -370,7 +375,9 @@ private enum AppIcons {
     static func icon(_ path: String) -> NSImage? {
         if let image = known[path] { return image }
         guard FileManager.default.fileExists(atPath: path) else { return nil }
-        let image = NSWorkspace.shared.icon(forFile: path)
+        // Of the app itself: for a path that is a link (Safari's in the Applications folder) the
+        // system draws the arrow of an alias on the icon.
+        let image = NSWorkspace.shared.icon(forFile: URL(fileURLWithPath: path).resolvingSymlinksInPath().path)
         known[path] = image
         return image
     }
@@ -486,6 +493,7 @@ private struct ZoneRow: View {
         })
         .buttonStyle(.plain)
         .accessibilityIdentifier(item.id)
+        .accessibilityAddTraits(item.selected ? .isSelected : [])
     }
 }
 

@@ -159,6 +159,22 @@ final class ZoneCatalogTests: XCTestCase {
         XCTAssertNotNil(mumbai.flatMap(catalog.validate))
     }
 
+    /// Where the system lists a zone under an old name, today's name of its city finds it, and
+    /// the other way round.
+    func testSearchFindsAZoneByEitherNameOfItsCity() {
+        let old = ZoneCatalog(names: ["Asia/Calcutta", "Europe/Kiev", "Asia/Katmandu", "Asia/Rangoon", "Asia/Saigon", "Asia/Tokyo"])
+        XCTAssertEqual(old.search("Kolkata").map(\.zone), ["Asia/Calcutta"])
+        XCTAssertEqual(old.search("Kyiv").map(\.zone), ["Europe/Kiev"])
+        XCTAssertEqual(old.search("Kathmandu").map(\.zone), ["Asia/Katmandu"])
+        XCTAssertEqual(old.search("Yangon").map(\.zone), ["Asia/Rangoon"])
+        XCTAssertEqual(old.search("Calcutta").map(\.zone), ["Asia/Calcutta"], "its own name still finds it")
+        let new = ZoneCatalog(names: ["Asia/Kolkata", "Europe/Kyiv", "Asia/Tokyo"])
+        XCTAssertEqual(new.search("Calcutta").map(\.zone), ["Asia/Kolkata"])
+        XCTAssertEqual(new.search("Kiev").map(\.zone), ["Europe/Kyiv"])
+        // A zone is listed once, under the name that matches best.
+        XCTAssertEqual(new.search("k").filter { $0.zone == "Asia/Kolkata" }.count, 1)
+    }
+
     func testSearchFoldsDiacriticsAndWidth() {
         let catalog = systemCatalog()
         XCTAssertEqual(catalog.search("são paulo").first?.zone, "America/Sao_Paulo")

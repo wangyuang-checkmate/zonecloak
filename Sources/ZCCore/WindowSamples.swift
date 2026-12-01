@@ -181,6 +181,14 @@ public enum WindowSamples {
     public static func content(_ name: String, page: WindowPage? = nil, language: Language) -> WindowContent? {
         guard var made = sample(name) else { return nil }
         if let page = page { made.ui.page = page }
-        return WindowModel.build(made.input, candidates: made.candidates, zones: zones, ui: made.ui, language: language)
+        var content = WindowModel.build(made.input, candidates: made.candidates, zones: zones, ui: made.ui, language: language)
+        content.windowTitle = title(name)
+        return content
+    }
+
+    /// What a window that shows a made-up state is called: nobody who sees it takes it for the
+    /// state of the tool.
+    public static func title(_ name: String) -> String {
+        "ZoneCloak — sample: \(name)"
     }
 }

@@ -297,6 +297,17 @@ public enum StringKey: String, CaseIterable, Sendable {
     case wNotManaged
     case wKeptClosed
     case stateAwaitingAnswer
+    case wStaleOffText
+    case wAppsProtectionOff
+    case wSwitchOnButton
+    case wEvidenceVerified
+    case wEvidenceInjected
+    case wEvidencePresumed
+    case wEvidenceNative
+    case wExternalText
+    case wQuitting
+    case wRuleSet
+    case wCannotHaveRule
 }
 
 public enum Strings {
@@ -552,7 +563,9 @@ public enum Strings {
         case .wNavSettings: return ("设置", "Settings")
         case .wSwitchOn: return ("保护已开启", "Protection is on")
         case .wSwitchOff: return ("保护已关闭", "Protection is off")
-        case .wSwitchOnDetail: return ("受管应用启动时带着目标时区。", "Managed apps are started with the target zone.")
+        case .wSwitchOnDetail:
+            return ("由 ZoneCloak 启动或重启的受管应用带着目标时区。从程序坞、链接等别处启动的，先以真实时区运行：这里会标出来，或按它的规则自动重启一次。",
+                    "Managed apps get the target zone when ZoneCloak starts or restarts them. One that is started elsewhere (the Dock, a link) first runs in the real zone: it is pointed out here, or restarted once if its rule says so.")
         case .wSwitchOffDetail: return ("关闭期间不启动也不重启任何应用；已在运行的应用保持原样。", "While it is off nothing is started or restarted; apps that are running stay as they are.")
         case .wTargetZone: return ("目标时区", "Target zone")
         case .wThisMac: return ("本机时区", "This Mac's zone")
@@ -561,7 +574,7 @@ public enum Strings {
         case .wChoose: return ("选择…", "Choose…")
         case .wAttention: return ("需要处理", "Needs attention")
         case .wAskReopenTitle: return ("ZoneCloak 退出了 {app}，还没有重开", "ZoneCloak quit {app} and has not reopened it")
-        case .wAskReopenText: return ("上次退出它之后 ZoneCloak 被中断了。要现在带着它的时区重开吗？", "ZoneCloak was interrupted after it quit the app. Reopen it now with its zone?")
+        case .wAskReopenText: return ("可能是 ZoneCloak 当时被中断了，也可能是重开没有成功。要现在带着它的时区重开吗？", "ZoneCloak may have been interrupted, or reopening the app did not work. Reopen it now with its zone?")
         case .wReopen: return ("重开", "Reopen")
         case .wLeaveClosed: return ("不用了", "Leave It Closed")
         case .wNeedsRestartTitle: return ("{app} 待重启", "{app} needs a restart")
@@ -592,7 +605,9 @@ public enum Strings {
         case .wManaged: return ("受管的应用", "Managed apps")
         case .wManageApps: return ("管理应用…", "Manage Apps…")
         case .wNotInApplications: return ("ZoneCloak 没有在“应用程序”文件夹里运行，登录时启动和自检可能不可靠。请用发布页上的安装命令安装一次。", "ZoneCloak is not running from the Applications folder; starting at login and the self-check may be unreliable. Install it once with the command on the releases page.")
-        case .wAppsSub: return ("选择哪些应用带着目标时区启动。", "Choose which apps are started with the target zone.")
+        case .wAppsSub:
+            return ("选择要管理的应用。由 ZoneCloak 启动或重启时，它们带着目标时区；在别处启动的先以真实时区运行，怎么处理由每个应用的第二个选项决定。",
+                    "Choose the apps to manage. Started or restarted by ZoneCloak they get the target zone; started elsewhere they first run in the real zone, and the second choice of each app says what happens then.")
         case .wNoRules: return ("还没有受管的应用。在下面添加浏览器或其他应用。", "No managed apps yet. Add a browser or another app below.")
         case .wModeTitle: return ("时区", "Zone")
         case .wModeFollow: return ("跟随目标时区（{zone}）", "Follow the target zone ({zone})")
@@ -602,8 +617,8 @@ public enum Strings {
         case .wEnforceTitle: return ("在 ZoneCloak 之外启动时", "When started outside ZoneCloak")
         case .wEnforceAsk: return ("只提示", "Only say so")
         case .wEnforceAuto: return ("自动重启一次", "Restart it once")
-        case .wAutoNeedsProof: return ("这台 Mac 的系统比测试过的新，自动重启暂时按“只提示”执行。等你手动重启它一次、过程正常之后才会生效。", "This Mac's system is newer than what was tested, so for now this works like “only say so”. It becomes automatic once you have restarted the app by hand without trouble.")
-        case .wAutoDemoted: return ("上次请它退出没有成功，自动重启已降为“只提示”。手动重启成功一次后恢复。", "Asking it to quit did not work last time, so this now works like “only say so”. One successful restart by hand turns it back on.")
+        case .wAutoNeedsProof: return ("这台 Mac 的系统比测试过的新，自动重启暂时按“只提示”执行。等你用 ZoneCloak 里的“重启”按钮重启它一次、过程正常之后才会生效。", "This Mac's system is newer than what was tested, so for now this works like “only say so”. It becomes automatic once a restart of the app with the Restart button in ZoneCloak has gone through without trouble.")
+        case .wAutoDemoted: return ("上次请它退出没有成功，自动重启已降为“只提示”。用 ZoneCloak 里的“重启”按钮成功重启它一次后恢复。", "Asking it to quit did not work last time, so this now works like “only say so”. One successful restart with the Restart button in ZoneCloak turns it back on.")
         case .wAwaitingStatus: return ("已被 ZoneCloak 退出，尚未重开", "quit by ZoneCloak, not reopened yet")
         case .wRemove: return ("移除", "Remove")
         case .wAdd: return ("添加", "Add")
@@ -612,9 +627,11 @@ public enum Strings {
         case .wOtherApp: return ("其他…", "Other…")
         case .wNoAppMatch: return ("没有匹配的应用。点“其他…”可以从磁盘上选。", "No app matches. “Other…” lets you pick one from disk.")
         case .wMoreApps: return ("还有 {count} 个，输入名字查找。", "{count} more; type a name to find them.")
-        case .wRuleFootnote: return ("规则对之后的启动生效；已在运行的应用需要重启一次。", "A rule applies to later starts; an app that is already running needs one restart.")
+        case .wRuleFootnote:
+            return ("规则对之后由 ZoneCloak 启动或重启的应用生效；已在运行的、以及从别处启动的应用用的是真实时区，重启一次才会带上规则里的时区。",
+                    "A rule applies when ZoneCloak next starts or restarts the app. An app that is already running, or that is started elsewhere, uses the real zone until it is restarted once.")
         case .wRunning: return ("正在运行", "running")
-        case .wZoneSub: return ("设为“跟随目标时区”的应用，启动时用的就是这个时区。", "Apps set to follow the target zone are started with this zone.")
+        case .wZoneSub: return ("设为“跟随目标时区”的应用，由 ZoneCloak 启动或重启时用的就是这个时区。", "Apps set to follow the target zone get this zone when ZoneCloak starts or restarts them.")
         case .wZonePickingFor: return ("正在为 {app} 选择固定时区。选中后只影响这个应用。", "Choosing the zone {app} always uses. It affects this app only.")
         case .wZoneSearch: return ("按城市或时区名搜索，如 东京、Tokyo、Asia/Tokyo", "Search by city or zone name, such as Tokyo or Asia/Tokyo")
         case .wZoneCommon: return ("常用", "Common")
@@ -660,6 +677,26 @@ public enum Strings {
         case .wNotManaged: return ("{app} 没有规则。先在“应用”里添加它。", "{app} has no rule. Add it under Apps first.")
         case .wKeptClosed: return ("{app} 保持关闭，ZoneCloak 不会重开它。", "{app} stays closed; ZoneCloak will not reopen it.")
         case .stateAwaitingAnswer: return ("已被退出，等你决定是否重开", "was quit; waiting for you to say whether to reopen it")
+        case .wStaleOffText:
+            return ("保护已关闭，它却还带着之前给它的时区在运行。重启一次即可回到真实时区。",
+                    "Protection is off, yet it still runs with the zone it was given. One restart returns it to the real zone.")
+        case .wAppsProtectionOff:
+            return ("保护已关闭：现在启动的应用都用真实时区，规则暂不生效。", "Protection is off: apps started now use the real zone, and the rules below are not applied.")
+        case .wSwitchOnButton: return ("开启保护", "Switch On")
+        case .wEvidenceVerified: return ("检查确认它用的就是它该用的时区。", "A check has confirmed that it uses the zone it should.")
+        case .wEvidenceInjected:
+            return ("它是带着该用的时区启动的。应用内部的效果没有单独检查；“自检”检查的是这台 Mac 上的机制。",
+                    "It was started with the zone it should have. The effect inside the app was not checked on its own; the self-check tests the mechanism on this Mac.")
+        case .wEvidencePresumed:
+            return ("按它的启动方式推断，它用的应该是该用的时区；没有直接证据。", "Going by how it was started it should be using the right zone; there is no direct evidence.")
+        case .wEvidenceNative:
+            return ("它该用的时区就是这台 Mac 自己的时区，不需要改动任何东西。", "The zone it should have is this Mac's own, so nothing has to be changed.")
+        case .wExternalText:
+            return ("“外部实例”是别的程序按自己的方式启动的（例如带着专用的参数），ZoneCloak 不动它们。",
+                    "“External” instances were started by something else in its own way (with arguments of its own, for instance); ZoneCloak leaves them alone.")
+        case .wQuitting: return ("ZoneCloak 正在退出…", "ZoneCloak is quitting…")
+        case .wRuleSet: return ("{app}：{mode}；在 ZoneCloak 之外启动时：{enforce}", "{app}: {mode}; when started outside ZoneCloak: {enforce}")
+        case .wCannotHaveRule: return ("{app} 不能添加规则。", "{app} cannot have a rule.")
         default: return (key.rawValue, key.rawValue)
         }
     }

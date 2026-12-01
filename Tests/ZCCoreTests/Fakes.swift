@@ -17,6 +17,8 @@ final class FakePlatform: EnginePlatform {
     private(set) var procs: [Proc] = []
     /// Installed apps: bundle identifier -> path.
     var installed: [BundleID: String] = [:]
+    /// Apps the snapshot says nothing about (the system reports paths for what it looked at).
+    var pathsLeftOut: Set<BundleID> = []
     var names: [BundleID: String] = [:]
 
     var refusesQuit: Set<BundleID> = []
@@ -57,7 +59,8 @@ final class FakePlatform: EnginePlatform {
 
     func snapshot(managed: Set<BundleID>) -> PlatformSnapshot {
         var made = PlatformSnapshot(systemZone: systemZone, procs: procs, sessionZone: sessionZone, osBuild: osBuild, osVersion: osVersion,
-                                    appVersions: installed.mapValues { _ in "1.0" }, appPaths: installed, appNames: names)
+                                    appVersions: installed.mapValues { _ in "1.0" }, appPaths: installed.filter { !pathsLeftOut.contains($0.key) },
+                                    appNames: names)
         made.sessionZoneIsTransient = sessionZoneIsTransient
         made.underCheck = underCheck
         return made

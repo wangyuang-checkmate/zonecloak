@@ -154,9 +154,17 @@ public struct ZoneCatalog: Sendable {
             best[zone] = (rank, label)
         }
 
+        func city(_ zone: String) -> String {
+            (zone.split(separator: "/").last.map(String.init) ?? zone).replacingOccurrences(of: "_", with: " ")
+        }
         for zone in names {
-            let city = zone.split(separator: "/").last.map(String.init) ?? zone
-            offer(zone, city.replacingOccurrences(of: "_", with: " "))
+            offer(zone, city(zone))
+            // A zone this system lists under an old name (Asia/Calcutta, Europe/Kiev) is also
+            // found by what its city is called today, and the other way round.
+            let first = ZoneCatalog.resolve(zone)
+            for other in [first] + (ZoneCatalog.otherNames[first] ?? []) where other != zone && ZoneCatalog.isWellFormed(other) {
+                offer(zone, city(other))
+            }
         }
         for (place, zone) in ZoneCatalog.places {
             // The table uses today's names; the hit is whatever this system calls that zone.

@@ -969,8 +969,11 @@ class WindowChecksTests(TreeTestCase):
         # The pictures the app drew are kept where the report leaves them at their size.
         shots = os.listdir(os.path.join(self.tree.results, "shots", "win"))
         self.assertIn("open-local-frame.png", shots)
-        self.assertIn("configured-settings-zh-local-content.png", shots)
+        self.assertIn("configured-settings-zh-local-frame.png", shots)
         self.assertIn("confirm-en-dark-local-frame.png", shots)
+        # One picture per page: the content alone is kept for the first window only.
+        self.assertIn("open-local-content.png", shots)
+        self.assertEqual([name for name in shots if name.endswith("-content.png")], ["open-local-content.png"])
         self.assertEqual(self.tree.verdicts()["UI-own-picture"], "PASS")
 
     def test_window_that_is_not_on_the_screen_fails(self):

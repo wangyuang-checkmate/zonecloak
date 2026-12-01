@@ -33,9 +33,20 @@ public enum InstalledApps {
 
     /// Every app in the usual places and one folder below them ("Utilities", a vendor's folder),
     /// and every ordinary app that is running from anywhere else.
-    public static func scan() -> [AppCandidate] {
+    /// Where the running apps are, and which of them are ordinary apps (asked on the main thread).
+    public struct Running: Sendable {
+        public var paths: Set<String>
+        public var regular: [String]
+    }
+
+    public static func running() -> Running {
         let apps = NSWorkspace.shared.runningApplications
-        let running = Set(apps.compactMap { $0.bundleURL?.path })
+        return Running(paths: Set(apps.compactMap { $0.bundleURL?.path }),
+                       regular: apps.filter { $0.activationPolicy == .regular }.compactMap { $0.bundleURL?.path })
+    }
+
+    public static func scan(running apps: Running) -> [AppCandidate] {
+        let running = apps.paths
         var found: [AppCandidate] = []
         var seen = Set<String>()
         func add(_ path: String) {
@@ -55,9 +66,7 @@ public enum InstalledApps {
                 }
             }
         }
-        for app in apps where app.activationPolicy == .regular {
-            if let path = app.bundleURL?.path { add(path) }
-        }
+        for path in apps.regular { add(path) }
         return found
     }
 }

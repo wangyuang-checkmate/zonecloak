@@ -334,6 +334,8 @@ public final class Service {
         case .cliRestoreSwitchedOff: return .wRestoreSwitchedOff
         case .cliWrongZoneRunning: return .wWrongZoneRunning
         case .cliNotManaged: return .wNotManaged
+        case .enabled: return .wSwitchOn
+        case .disabled: return .wSwitchOff
         default: return key
         }
     }
@@ -555,7 +557,20 @@ public final class Service {
             let enforce = Enforce(rawValue: enforceText) ?? .ask
             config.rules[app] = Rule(mode: mode, enforce: enforce, keepWarm: config.rules[app]?.keepWarm ?? false)
             guard commit(config) else { reply(failed(t(.cliWriteFailed))); return }
-            let text = t(.cliRuleSet, ["app": name(app), "mode": self.modeText(mode), "enforce": t(enforce == .auto ? .enforceAuto : .enforceAsk)])
+            let text: String
+            switch audience {
+            case .commandLine:
+                text = t(.cliRuleSet, ["app": name(app), "mode": self.modeText(mode), "enforce": t(enforce == .auto ? .enforceAuto : .enforceAsk)])
+            case .window:
+                // In the words of the two pop-ups the rule was set with.
+                let chosen: String
+                switch mode {
+                case .follow: chosen = t(.wModeFollow, ["zone": Planner.activeZone(driver.state, driver.config, driver.world)])
+                case .real: chosen = t(.wModeReal, ["zone": driver.world.systemZone])
+                case .fixed(let zone): chosen = t(.wModeFixed, ["zone": zone])
+                }
+                text = t(.wRuleSet, ["app": name(app), "mode": chosen, "enforce": t(enforce == .auto ? .wEnforceAuto : .wEnforceAsk)])
+            }
             reply(ok(withRestartHint(text)))
 
         case .removeRule(let app):
@@ -647,24 +662,31 @@ public final class Service {
 
         case .doctor(let session, let browsers):
             // A waiter, so that the caller is answered even if the self-check never comes back or the tool quits.
+            // One check at a time (the host answers a second one at once, saying so): what the
+            // window shows stays with the check that is running.
+            let first = check != .running
             let waiter = wait(request: id, for: nil, seconds: Service.doctorLimit, onTimeout: { [weak self] in
                 let text = self?.t(.cliDoctorUnavailable) ?? ""
                 // A check that never came back is not "running" for ever.
-                if self?.check == .running {
+                if first, self?.check == .running {
                     self?.check = .failed(text)
                     self?.onChange?()
                 }
                 return (CLIExit.timeout, text)
             }, reply: reply)
-            check = .running
-            onChange?()
+            if first {
+                check = .running
+                onChange?()
+            }
             host.runDoctor(DoctorOptions(session: session, browsers: browsers)) { [weak self] report in
                 guard let self = self else { return }
                 var full = report
                 full.owned = self.ownedNames()
                 // The window shows the newest result, whoever asked for the check.
-                self.check = .finished(full)
-                self.onChange?()
+                if first {
+                    self.check = .finished(full)
+                    self.onChange?()
+                }
                 self.resolve(waiter, (full.passed ? CLIExit.ok : CLIExit.error, full.render(self.language)))
             }
 
@@ -748,7 +770,7 @@ public final class Service {
                           reply: @escaping (CLIResponse) -> Void) {
         let timing = driver.config.timing
         let say = phrase(for: app, audience: audience)
-        wait(request: id, for: app, seconds: timing.quitTimeout + timing.reopenDelay + timing.launchTimeout + 10, onReport: { kind in
+        wait(request: id, for: app, seconds: timing.quitTimeout + timing.reopenDelay + timing.launchTimeout + 10, onReport: { [weak self] kind in
             switch kind {
             case .launched, .delivered:
                 // Measured with default settings: Chromium brings its windows back when asked to,
@@ -763,7 +785,15 @@ public final class Service {
             case .launchFailed: return (CLIExit.error, say(.cliStartFailed, [:]))
             case .launchStalled: return (CLIExit.error, say(.cliStartStalled, ["seconds": String(Int(timing.launchTimeout))]))
             case .launchIgnored: return (CLIExit.refused, say(.cliBusy, [:]))
-            case .abandoned(.alreadyRunning): return (CLIExit.error, say(.cliStartedElsewhere, [:]))
+            case .abandoned(.alreadyRunning):
+                // Nothing is reopened because an instance in the right zone is there. When that
+                // is all that is left of the app, the wrong one is gone and the right one
+                // stayed: what was asked for.
+                if let self = self, self.driver.world.procs.contains(where: { $0.bundleID == app }),
+                   !Planner.hasWrongZoneInstance(app, self.driver.state, self.driver.config, self.driver.world) {
+                    return (CLIExit.ok, say(.cliRestarted, [:]))
+                }
+                return (CLIExit.error, say(.cliStartedElsewhere, [:]))
             case .abandoned(.notSaved): return (CLIExit.error, say(.cliNotSaved, [:]))
             case .abandoned: return (CLIExit.error, say(.cliAbandoned, [:]))
             }

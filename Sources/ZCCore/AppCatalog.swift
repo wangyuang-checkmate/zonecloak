@@ -54,13 +54,12 @@ public enum AppCatalog {
             if app.isRunning && !app.isAgent { return browsers.count }
             return app.isAgent ? browsers.count + 2 : browsers.count + 1
         }
-        return byID.values.sorted { a, b in
-            let (ra, rb) = (rank(a), rank(b))
-            if ra != rb { return ra < rb }
-            let (na, nb) = (ZoneCatalog.fold(a.name), ZoneCatalog.fold(b.name))
-            if na != nb { return na < nb }
-            return a.path < b.path
-        }
+        // The name of each app is folded once, not at every comparison of the sort.
+        return byID.values.map { (app: $0, rank: rank($0), name: ZoneCatalog.fold($0.name)) }.sorted { a, b in
+            if a.rank != b.rank { return a.rank < b.rank }
+            if a.name != b.name { return a.name < b.name }
+            return a.app.path < b.app.path
+        }.map(\.app)
     }
 
     private static func prefers(_ a: AppCandidate, over b: AppCandidate) -> Bool {

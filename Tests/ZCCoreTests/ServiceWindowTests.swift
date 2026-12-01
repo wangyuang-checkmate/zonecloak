@@ -214,6 +214,29 @@ final class ServiceWindowTests: XCTestCase {
 
     // MARK: What the window is told
 
+    /// The host runs one check at a time and answers a second request at once, saying so.
+    /// That answer is for whoever asked; the window stays with the check that runs.
+    func testASecondSelfCheckWhileOneRunsLeavesTheWindowWithTheFirst() {
+        boot()
+        host.doctorAnswers = false
+        XCTAssertNil(click(.doctor(session: false, browsers: true)))
+        XCTAssertEqual(service.windowInput().check, .running)
+        host.doctorAnswers = true
+        let real = host.doctorReport
+        host.doctorReport.checks = [DoctorCheck(.launchZone, .inconclusive, facts: ["self-check=already-running"])]
+        XCTAssertEqual(click(.doctor(session: false, browsers: false))?.code, CLIExit.error, "the second is answered at once")
+        XCTAssertEqual(service.windowInput().check, .running, "the first check is still running")
+        // The first one never came back: that is still said.
+        host.doctorReport = real
+        platform.advance(Service.doctorLimit + 1)
+        service.tick()
+        guard case .failed = service.windowInput().check else { return XCTFail("\(service.windowInput().check)") }
+        // And the next one counts again.
+        XCTAssertEqual(click(.doctor(session: false, browsers: false))?.code, CLIExit.ok)
+        guard case .finished(let report) = service.windowInput().check else { return XCTFail("no result") }
+        XCTAssertTrue(report.passed)
+    }
+
     func testNoAnswerGivenToTheWindowNamesACommand() {
         boot()
         manage(chrome)
