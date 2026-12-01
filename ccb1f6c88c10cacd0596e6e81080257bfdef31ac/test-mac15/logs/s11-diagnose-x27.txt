@@ -1,0 +1,46 @@
+=== after the failed step: update from the released 0.2.0 (07:30:59)
+--- processes from the bundle
+(none)
+--- state.lock
+(no lock file)
+--- the app's own log, last lines
+--- copies of the app
+(none)
+
+=== before uninstalling the running app (07:31:29)
+--- processes from the bundle
+53479     1 Tue Dec  1 07:31:21 2026     /Applications/ZoneCloak.app/Contents/MacOS/zonecloak
+--- state.lock
+app 53479
+--- the app's own log, last lines
+2026-12-01T07:31:02Z started for a command, version 0.2.1, process 52759, waited 0.0 s for the state directory
+2026-12-01T07:31:02Z window at start: no (started to answer a command); 954 s after the login, login item not-found, marked as a login-item start: false, opened by event oapp
+2026-12-01T07:31:21Z started for a command, version 0.2.1, process 53479, waited 0.0 s for the state directory
+2026-12-01T07:31:21Z window at start: no (started to answer a command); 973 s after the login, login item enabled, marked as a login-item start: false, opened by event oapp
+--- copies of the app
+drwxr-xr-x  3 runner  staff  96 Dec  1 07:10 /Applications/ZoneCloak.app
+(none)
+
+=== before uninstalling the stopped app (07:31:35)
+--- processes from the bundle
+(none)
+--- state.lock
+app 53937
+--- the app's own log, last lines
+2026-12-01T07:31:34Z started for a command, version 0.2.1, process 53937, waited 0.0 s for the state directory
+2026-12-01T07:31:34Z window at start: no (started to answer a command); 986 s after the login, login item not-registered, marked as a login-item start: false, opened by event oapp
+--- copies of the app
+drwxr-xr-x  3 runner  staff  96 Dec  1 07:10 /Applications/ZoneCloak.app
+(none)
+
+=== before uninstalling without the app (07:31:40)
+--- processes from the bundle
+(none)
+--- state.lock
+app 54066
+--- the app's own log, last lines
+2026-12-01T07:31:39Z started for a command, version 0.2.1, process 54066, waited 0.0 s for the state directory
+2026-12-01T07:31:39Z window at start: no (started to answer a command); 991 s after the login, login item not-registered, marked as a login-item start: false, opened by event oapp
+--- copies of the app
+(none)
+

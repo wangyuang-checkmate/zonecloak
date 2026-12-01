@@ -1,0 +1,2 @@
+curl: (56) The requested URL returned error: 618
+the installer of 0.2.0 could not be downloaded (the release is gone, or the download failed)
