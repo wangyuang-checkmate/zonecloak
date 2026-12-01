@@ -118,15 +118,29 @@ extension Helper {
         }
     }
 
-    /// Takes back every fix of the helper's (`nil`) or those given, for `restoreAll`.
-    func restoreFixes(_ fixes: Set<FixID>?, completion: @escaping (Bool) -> Void) {
+    /// Takes back every fix of the helper's (`nil`) or those given, for `restoreAll`. Completes
+    /// with what is not back: settings that still hold the helper's value (a step failed) or that
+    /// cannot be read (a network service that is gone). Settings somebody changed since are theirs:
+    /// left as they are, and their originals forgotten (review HR-1).
+    func restoreFixes(_ fixes: Set<FixID>?, completion: @escaping ([FixTarget]) -> Void) {
         dispatchPrecondition(condition: .onQueue(core))
         let environment = self.environment?.value
         fixesQueue.async { [self] in
             var current = FixReading.facts(uplinkHasIPv4: environment?.uplinkHasIPv4 ?? false)
-            _ = takeBack(fixes ?? Set(HelperFixes.helperFixes), current: &current)
-            let clean = core.sync { HelperFixes.fixRecord(originals: record.originals, current: current).entries.isEmpty }
-            core.async { completion(clean) }
+            let chosen = fixes ?? Set(HelperFixes.helperFixes)
+            _ = takeBack(chosen, current: &current)
+            let left: [FixTarget] = core.sync {
+                let remaining = HelperFixes.fixRecord(originals: record.originals, current: current)
+                let plan = FixPlan.restore(record: remaining, current: current, fixes: chosen)
+                let changedSince = plan.conflicts.map(\.target)
+                if !changedSince.isEmpty {
+                    let back = HelperFixes.settled(record: remaining, current: current, fixes: chosen)
+                    HelperFixes.forget(back + changedSince, remaining: remaining, in: &record.originals)
+                    saveRecord()
+                }
+                return plan.steps.map(\.target) + plan.unreadable
+            }
+            core.async { completion(left) }
         }
     }
 
@@ -176,7 +190,13 @@ extension Helper {
         case .apply where wanted && fixState.status[.ipv6OffOnPhysical] != .cannotOnThisMac:
             runFixes(reason: "IPv6 can be turned off on this network", scope: .ipv6)
         case .restore:
-            runFixes(reason: "this network has no IPv4: IPv6 back on", scope: .ipv6)
+            runFixes(reason: "this network has no IPv4: IPv6 back on", scope: .ipv6) { [weak self] in
+                // Not back (a step failed or timed out, a setting could not be read): the decision
+                // is not kept, so that the next reading asks again. On a network without IPv4 a
+                // service left without IPv6 cuts the Mac off (review HR-2).
+                guard let self = self, !self.record.originals.ipv6Modes.isEmpty else { return }
+                self.lastIPv6Decision = nil
+            }
         default:
             break
         }

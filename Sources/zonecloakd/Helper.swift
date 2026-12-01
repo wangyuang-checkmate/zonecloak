@@ -356,7 +356,8 @@ final class Helper {
         if fixState.cityKeysReturned { hidden.append(.cityKeysReturned) }
         if fixState.status[.locationServicesOff] == .cannotOnThisMac { hidden.append(.locationServicesStillOn) }
         if webContentNotFrozen { hidden.append(.webContentNotFrozen) }
-        return HelperStatus(record: record, lock: lock, exit: composedExit, fixes: fixState.report, cannotHide: hidden)
+        return HelperStatus(record: record, lock: lock, exit: composedExit, fixes: fixState.report, cannotHide: hidden,
+                            selfTest: selfTest?.verdicts)
     }
 
     // MARK: Stop

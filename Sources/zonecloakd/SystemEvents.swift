@@ -39,9 +39,15 @@ final class SystemEvents {
     private var consoleUID: uid_t?
     private var routes: DispatchSourceRead?
     private var routeReadingPending = false
+    private var lastRouteReading = -Double.infinity
     /// How long a burst of routing messages (a TUN's routes and addresses going together) is
     /// given to end before the one reading it causes.
     static let routeSettle: Double = 0.1
+    /// Readings set off by routing messages are this far apart at least: any program may write
+    /// messages the kernel passes on, and a flood of them must not keep root reading the network
+    /// back to back (review HS-3). The first change of a quiet network is still read after
+    /// `routeSettle`.
+    static let routeGap: Double = 1
 
     init(helper: Helper) {
         self.helper = helper
@@ -204,9 +210,12 @@ final class SystemEvents {
         }
         guard moved, !routeReadingPending else { return }
         routeReadingPending = true
-        helper.core.asyncAfter(deadline: .now() + SystemEvents.routeSettle) { [weak self] in
+        let uptime = ProcessInfo.processInfo.systemUptime
+        let delay = max(SystemEvents.routeSettle, lastRouteReading + SystemEvents.routeGap - uptime)
+        helper.core.asyncAfter(deadline: .now() + delay) { [weak self] in
             guard let self = self else { return }
             self.routeReadingPending = false
+            self.lastRouteReading = ProcessInfo.processInfo.systemUptime
             self.helper.refreshFacts("routes")
         }
     }

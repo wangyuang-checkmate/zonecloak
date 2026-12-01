@@ -19,6 +19,8 @@
 #   parts        every file, owner, mode, pin, the right, both launchd jobs
 #   agent        H2-gui: one instance, under launchd; back after kill -9 and after "quit"; a second
 #                start (open) leaves one instance and shows the window
+#   selftest     the helper's read-only self-test, asked for with doctor: its verdicts on the
+#                Self-check page, one line per check
 #   follow       the agent confirms the exit through the client, the helper accepts it and moves the
 #                zone (the link, and the fixture sees it)
 #   freeze       the client's core stops: the fixture, Safari and Safari's WebKit processes are in
@@ -28,6 +30,8 @@
 #   thaw         the core comes back: everything runs again once the exit is confirmed
 #   node         the client switches its node: frozen, then running again once confirmed
 #   session      the agent says the session is ending: the apps run; then resumed: frozen again
+#                (debug session-ending/-resumed, which the agent takes only while root has put the
+#                test-hooks marker in the helper's public folder)
 #   auth         H1-auth: the right as installed, measured with ci/z3auth.c for a throw-away admin
 #                (denied without approval, granted with the password in the environment, not kept)
 #   admin        the agent's own admin path with the helper's ci-auth file
@@ -63,6 +67,7 @@ helper="/Library/PrivilegedHelperTools/$label"
 daemon_plist="/Library/LaunchDaemons/$label.plist"
 helper_data="/Library/Application Support/$label"
 helper_pub="/Library/Application Support/$label.pub"
+hooks_marker="$helper_pub/test-hooks"       # TestHooks.marker: only root may make it
 agent_plist="$HOME/Library/LaunchAgents/$agent.plist"
 state="${ZC_HOME:-$HOME/Library/Application Support/ZoneCloak}"
 uid="$(id -u)"
@@ -522,6 +527,21 @@ z3_agent() {
   [ "$bad" -eq 0 ]
 }
 
+# The helper's read-only self-test, asked for as a person does (doctor, or the button on the
+# Self-check page), and its result on that page: one line per check, never "no result".
+z3_selftest() {
+  local said deadline=$((SECONDS + 30))
+  said="$("$zc" doctor 2>&1)" || { echo "doctor: $said"; return 1; }
+  echo "$said"
+  until ZC_LANG=en "$zc" debug dump --page check --lang en >"$data/z3-selftest-page.txt" 2>&1 \
+        && grep -q -E '^\[(OK|Look)\] System Integrity Protection' "$data/z3-selftest-page.txt"; do
+    [ "$SECONDS" -lt "$deadline" ] || { echo "the Self-check page shows no result of the helper's self-test:"; cat "$data/z3-selftest-page.txt"; return 1; }
+    sleep 1
+  done
+  grep -E '^\[(OK|Look|Problem|Unknown)\] ' "$data/z3-selftest-page.txt"
+  if grep -q "The self-test gave no result" "$data/z3-selftest-page.txt"; then echo "the page says the self-test gave no result"; return 1; fi
+}
+
 z3_vpn() {
   start_node && start_client "Z3 Node A" && point_dns_into_tunnel
 }
@@ -623,17 +643,20 @@ z3_node() {
 }
 
 z3_session() {
-  local said
+  local said code
   stop_client
   wait_protected stopped 10 session-frozen || return 1
+  # The hooks let the protected apps run: without root's marker the agent refuses them.
   said="$("$zc" debug session-ending 2>&1)"
-  if [ $? -eq 2 ]; then
-    echo "not run: the agent has no hook that says the session is ending ($said)"
-    start_client "Z3 Node A"
-    return 1
-  fi
-  wait_protected running 10 session-ending || { start_client "Z3 Node A"; return 1; }
+  code=$?
+  z3_fact hooks "withoutMarker:=$code"
+  [ "$code" -ne 0 ] || { echo "the agent took the session hook without root's marker: $said"; start_client "Z3 Node A"; return 1; }
+  wait_protected stopped 3 session-refused || { echo "a refused hook let the apps run"; start_client "Z3 Node A"; return 1; }
+  sudo -n touch "$hooks_marker" || { start_client "Z3 Node A"; return 1; }
+  said="$("$zc" debug session-ending 2>&1)" || { echo "debug session-ending: $said"; sudo -n rm -f "$hooks_marker"; start_client "Z3 Node A"; return 1; }
+  wait_protected running 10 session-ending || { sudo -n rm -f "$hooks_marker"; start_client "Z3 Node A"; return 1; }
   "$zc" debug session-resumed >/dev/null 2>&1
+  sudo -n rm -f "$hooks_marker"
   wait_protected stopped 10 session-resumed || { start_client "Z3 Node A"; return 1; }
   start_client "Z3 Node A" && wait_protected running 240 session-thaw
 }
@@ -759,6 +782,7 @@ z3_uninstall() {
 # shellcheck disable=SC2317,SC2329  # called from the EXIT trap
 clean_up() {
   local pid
+  sudo -n rm -f "$hooks_marker" 2>/dev/null
   restore_dns
   [ -z "$cores_started" ] || sudo -n pkill -f "$work/bin/mihomo" 2>/dev/null
   sudo -n rm -f "$client_sock" 2>/dev/null
@@ -819,6 +843,7 @@ check "install (the README's pipe)" z3_install
 [ -z "$released" ] || check "the old rules reached the helper, the old login item is off" z3_migrated
 check "every part installed as it should be" z3_parts
 check "the agent under launchd (H2-gui)" z3_agent
+check "the helper's self-test reaches the window" z3_selftest
 check "a VPN: a node and a client core with TUN" z3_vpn
 check "the exit is confirmed through the node and the zone follows" z3_follow
 check "the protected apps run while the lock is clear" z3_running

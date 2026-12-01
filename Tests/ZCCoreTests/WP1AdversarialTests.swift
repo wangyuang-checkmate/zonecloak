@@ -37,10 +37,10 @@ final class WP1AdversarialTests: XCTestCase {
             XCTAssertEqual(HelperPolicy.consider(tokyo, record: &record, now: t0 + 600, catalog: catalog), .refuse(.unchanged))
         }
         XCTAssertEqual(ZoneGuard.decide(linkZone: "Europe/Berlin", acceptedZone: record.acceptedZone, inTransition: false,
-                                        history: record.zoneGuardRewrites, now: t0 + 700), .alarm)
-        XCTAssertEqual(HelperPolicy.manual("Asia/Tokyo", record: &record, now: t0 + 800, catalog: catalog), .fixed("Asia/Tokyo"))
+                                        history: record.zoneGuardRewrites, now: t0 + 400), .alarm)
+        XCTAssertEqual(HelperPolicy.manual("Asia/Tokyo", record: &record, now: t0 + 450, catalog: catalog), .fixed("Asia/Tokyo"))
         XCTAssertEqual(ZoneGuard.decide(linkZone: "Europe/Berlin", acceptedZone: record.acceptedZone, inTransition: false,
-                                        history: record.zoneGuardRewrites, now: t0 + 900), .rewrite)
+                                        history: record.zoneGuardRewrites, now: t0 + 500), .rewrite)
     }
 
     // MARK: - Records older helpers wrote
@@ -198,7 +198,8 @@ final class WP1AdversarialTests: XCTestCase {
     func testTheIPv6DecisionOverEveryCase() {
         let table: [(global: Bool, ipv4: Bool, applied: Bool, decision: FixPlan.IPv6Decision)] = [
             (false, false, false, .leave), (false, true, false, .leave), (true, false, false, .leave), (true, true, false, .apply),
-            (false, false, true, .restore), (true, false, true, .restore), (false, true, true, .leave), (true, true, true, .leave),
+            // Applied, with a global address seen: on a service that came since (review HR-3).
+            (false, false, true, .restore), (true, false, true, .restore), (false, true, true, .leave), (true, true, true, .apply),
         ]
         for row in table {
             XCTAssertEqual(FixPlan.ipv6Decision(hasGlobalIPv6: row.global, uplinkHasIPv4: row.ipv4, applied: row.applied), row.decision,

@@ -103,6 +103,9 @@ final class FakeAgentHost: AgentHost {
         }
     }
 
+    var testHooks = false
+    func testHooksEnabled() -> Bool { testHooks }
+
     func readClientConnections(completion: @escaping ([ClientConnection], [String: ClientProxy]) -> Void) {}
     func probeDNS(completion: @escaping (Bool?) -> Void) { completion(true) }
     func readLocationServices(completion: @escaping (Bool?) -> Void) { completion(false) }
@@ -234,6 +237,20 @@ final class AgentServiceTests: XCTestCase {
         XCTAssertEqual(ask(agent, .setEnabled(false))?.exitCode, CLIExit.refused)
         XCTAssertTrue(host.adminSent.isEmpty, "no command line brings up the administrator's dialog")
         XCTAssertEqual(ask(agent, .version)?.output, "0.3.0")
+    }
+
+    /// The session hooks let the protected apps run: only root can switch them on (review HS-1).
+    func testTheSessionHooksWorkOnlyWhileRootHasSwitchedThemOn() {
+        let agent = service()
+        for ending in [true, false] {
+            let answer = ask(agent, .debugSession(ending: ending))
+            XCTAssertEqual(answer?.exitCode, CLIExit.refused)
+            XCTAssertTrue(answer?.output.contains("test hooks are off") ?? false)
+        }
+        XCTAssertFalse(host.sent.contains { if case .sessionEnding = $0 { return true }; return false }, "nothing reached the helper")
+        host.testHooks = true
+        XCTAssertEqual(ask(agent, .debugSession(ending: true))?.exitCode, CLIExit.ok)
+        XCTAssertTrue(host.sent.contains { if case .sessionEnding = $0 { return true }; return false })
     }
 
     func testTheStatusSaysWhatHoldsWithoutAZoneAnAddressOrAnApp() throws {

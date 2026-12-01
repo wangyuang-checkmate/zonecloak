@@ -127,6 +127,7 @@ final class AppHost: AgentHost {
 
     func windowText(_ request: WindowRequest) -> String { onWindowText?(request) ?? "" }
     func pressControl(_ id: String) -> String? { onPressControl.map { $0(id) } ?? "there is no window" }
+    func testHooksEnabled() -> Bool { TestHooks.enabled() }
     func showMenu(holdSeconds: Double) { onShowMenu?(holdSeconds) }
     func terminate() { onTerminate?() }
 }

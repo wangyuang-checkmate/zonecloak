@@ -59,6 +59,8 @@ public protocol AgentHost: AgentRestoreHost {
     func showWindow(_ request: WindowRequest, completion: @escaping (String) -> Void)
     func windowText(_ request: WindowRequest) -> String
     func pressControl(_ id: String) -> String?
+    /// Whether root has switched the test hooks on (`TestHooks`).
+    func testHooksEnabled() -> Bool
     func showMenu(holdSeconds: Double)
     /// Ends the process. Called once every answer is written.
     func terminate()
@@ -547,7 +549,9 @@ public final class AgentService {
             if let why = host.pressControl(control) { answer(CLIExit.error, why) } else { answer(CLIExit.ok, "pressed") }
         case .debugSession(let ending):
             // The same path as the system's announcement (AppDelegate's observers), without the
-            // request to quit that follows a real one.
+            // request to quit that follows a real one. It lets the protected apps run, so it is a
+            // test hook only root can switch on.
+            guard host.testHooksEnabled() else { return answer(CLIExit.refused, "the test hooks are off") }
             notice(ending ? .sessionEnding : .sessionResumed)
             answer(CLIExit.ok, ending ? "session ending" : "session resumed")
         case .debugShowMenu(let hold):

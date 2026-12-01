@@ -48,6 +48,19 @@ final class RouteMessageTests: XCTestCase {
         XCTAssertFalse(RouteMessage.movesTraffic(message(type: 0x3, flags: 0x2_0400)))
     }
 
+    /// A request the kernel refused comes back to every listener with its error filled in: it
+    /// changed nothing (review HS-3).
+    func testARefusedRouteRequestDoesNotCount() {
+        var bytes = message(type: 0x1, flags: 0x1 | 0x2)
+        bytes[24] = 1   // EPERM
+        XCTAssertFalse(RouteMessage.movesTraffic(bytes))
+        bytes[24] = 0
+        bytes[25] = 0x01   // 256: any error at all
+        XCTAssertFalse(RouteMessage.movesTraffic(bytes))
+        bytes[25] = 0
+        XCTAssertTrue(RouteMessage.movesTraffic(bytes))
+    }
+
     /// Lookups (every `route get` broadcasts one), misses, redirects, multicast memberships.
     func testLookupsAndTheRestDoNot() {
         for type: UInt8 in [0x4, 0x5, 0x6, 0x7, 0x8, 0xb, 0xf, 0x10, 0x12, 0x13, 0x14] {
@@ -55,11 +68,15 @@ final class RouteMessageTests: XCTestCase {
         }
     }
 
-    /// A message too short to say counts: one reading too many is cheap, one too few is not.
-    func testShortMessagesCount() {
+    /// A message too short to say its type counts: one reading too many is cheap, one too few is
+    /// not. A route message shorter than the kernel's header is no message of the kernel's: a
+    /// refused request passed on unchanged (review HS-3).
+    func testShortMessages() {
         XCTAssertTrue(RouteMessage.movesTraffic([UInt8]()))
-        XCTAssertTrue(RouteMessage.movesTraffic(message(type: 0x1, length: 3)))
-        XCTAssertTrue(RouteMessage.movesTraffic(message(type: 0x1, flags: 0x400, length: 11)))
+        XCTAssertTrue(RouteMessage.movesTraffic([UInt8](repeating: 0, count: 3)))
+        XCTAssertFalse(RouteMessage.movesTraffic(message(type: 0x1, length: 11)))
+        XCTAssertFalse(RouteMessage.movesTraffic(message(type: 0x1, flags: 0x1, length: 91)))
+        XCTAssertTrue(RouteMessage.movesTraffic(message(type: 0x1, flags: 0x1, length: 92)))
         XCTAssertFalse(RouteMessage.movesTraffic(message(type: 0x4, length: 4)))
     }
 

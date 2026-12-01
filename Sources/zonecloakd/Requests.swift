@@ -128,7 +128,7 @@ extension Helper {
             saveRecord()
             runFixes(reason: "an administrator asked for the fixes", scope: .admin) { completion(true) }
         case .restoreAll:
-            restoreAll(completion: completion)
+            restoreAll { ok, _ in completion(ok) }
         }
     }
 
@@ -170,7 +170,13 @@ extension Helper {
     /// left as it was: `ZoneWriting.restore` watches it for a few seconds); then the record forgets
     /// the accepted zone (`HelperPolicy.restoreAll`), protection is left off so that nothing freezes
     /// again before the helper is removed, and the apps go on.
-    func restoreAll(completion: @escaping (Bool) -> Void) {
+    ///
+    /// Completes with whether everything is back, and a line for the administrator saying what is
+    /// not (by kind, never by value). The uninstaller removes the helper and its record only on
+    /// success: what is not back keeps its original on record (review HR-1). After a restore the
+    /// Mac's own zone link is recorded again as the original, so that a helper switched on again
+    /// without a restart accepts exits (review HS-5).
+    func restoreAll(completion: @escaping (Bool, String) -> Void) {
         dispatchPrecondition(condition: .onQueue(core))
         holdFrozen = true
         transition = true
@@ -182,7 +188,7 @@ extension Helper {
         saveFixes()
         freeze()
         let listed = listedZones
-        restoreFixes(nil) { clean in
+        restoreFixes(nil) { left in
             let original = self.record.originals.zoneLink
             self.writerQueue.async { [self] in
                 // `admin` with no helper running has not read the list: read here, as root.
@@ -203,13 +209,39 @@ extension Helper {
                     self.writtenZone = nil
                     self.transition = false
                     self.holdFrozen = false
+                    if linkBack { self.recordOriginals() }
                     self.saveRecord()
-                    self.log.write("restored: zone link \(restored?.logText ?? "not on record"), fixes \(clean ? "back" : "partly back"); protection off")
+                    let kinds = Helper.restoreKinds(left)
+                    self.log.write("restored: zone link \(restored?.logText ?? "not on record"), "
+                                   + (left.isEmpty ? "fixes back" : "fixes not back: \(kinds.joined(separator: ", "))") + "; protection off")
                     self.reconcile("restored")
-                    completion(linkBack)
+                    var problems: [String] = []
+                    if !linkBack { problems.append("the zone link") }
+                    problems += kinds
+                    completion(problems.isEmpty, problems.isEmpty ? "restored" : "not put back: " + problems.joined(separator: ", "))
                 }
             }
         }
+    }
+
+    /// What a setting that is not back is, in words for the administrator: its kind, never its
+    /// value (a network service's name is no value of the person's, but a city or a name would be).
+    static func restoreKinds(_ targets: [FixTarget]) -> [String] {
+        var kinds: [String] = []
+        for target in targets {
+            let kind: String
+            switch target {
+            case .locationServices: kind = "Location Services"
+            case .ipv6(let service): kind = "IPv6 of the network service \(service)"
+            case .computerName, .localHostName, .hostName: kind = "the computer's names"
+            case .ipconfigVerbose: kind = "ipconfig's verbose mode"
+            case .cityKey: kind = "the stored city"
+            case .automaticZone: kind = "automatic time zone"
+            case .regionFormat: kind = "the region format"
+            }
+            if !kinds.contains(kind) { kinds.append(kind) }
+        }
+        return kinds
     }
 
     // MARK: Self-test

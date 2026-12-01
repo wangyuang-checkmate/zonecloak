@@ -165,7 +165,7 @@ extension Helper {
         case .setEnabled(let on):
             perform(.setEnabled(on)) { ok in completion(ok, on ? "protection on" : "protection off") }
         case .restoreAll:
-            perform(.restoreAll) { ok in completion(ok, ok ? "restored" : "the zone link could not be put back") }
+            restoreAll { ok, line in completion(ok, line) }
         }
     }
 

@@ -20,8 +20,10 @@ final class ProcessTable {
     private(set) var lastNames: [Int32: String] = [:]
 
     /// The whole table now. Paths and coalitions of processes seen before are kept from then.
-    func read() -> [ProcessEntry] {
-        let raw = ProcessTable.list()
+    /// `nil` when the kernel's list could not be had: never an empty table, which would read as
+    /// "every process is gone" and drop the records of the processes the helper stopped.
+    func read() -> [ProcessEntry]? {
+        guard let raw = ProcessTable.list() else { return nil }
         var entries: [ProcessEntry] = []
         var seen: [Int32: ProcessEntry] = [:]
         entries.reserveCapacity(raw.count)
@@ -50,7 +52,7 @@ final class ProcessTable {
     /// Whether a process appeared since the last reading, or one runs another program now (only
     /// pids and kernel names are compared: cheap).
     func hasNewcomers() -> Bool {
-        ProcessTable.list().contains { lastNames[$0.pid] != $0.name }
+        ProcessTable.list()?.contains { lastNames[$0.pid] != $0.name } ?? false
     }
 
     /// Whether a path read for a process can be kept: the kernel name is the start of the
@@ -70,16 +72,27 @@ final class ProcessTable {
     }
 
     /// Every process, from one sysctl (as ClientFacts reads it). The start time comes from the same
-    /// field `ProcProbe` reads, so (pid, start) means the same everywhere.
-    static func list() -> [Raw] {
+    /// field `ProcProbe` reads, so (pid, start) means the same everywhere. When more processes
+    /// appeared between the size and the list than the room left for them (ENOMEM, a burst of
+    /// forks), it asks again with more room; `nil` when it still has no list (review HS-4, HR-4).
+    static func list() -> [Raw]? {
         var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_ALL]
+        var listed: [kinfo_proc]?
         var size = 0
-        guard sysctl(&mib, UInt32(mib.count), nil, &size, nil, 0) == 0, size > 0 else { return [] }
-        let room = size / MemoryLayout<kinfo_proc>.stride + 64
-        var list = [kinfo_proc](repeating: kinfo_proc(), count: room)
-        size = room * MemoryLayout<kinfo_proc>.stride
-        guard sysctl(&mib, UInt32(mib.count), &list, &size, nil, 0) == 0 else { return [] }
-        let count = min(room, size / MemoryLayout<kinfo_proc>.stride)
+        for attempt in 0..<3 {
+            size = 0
+            guard sysctl(&mib, UInt32(mib.count), nil, &size, nil, 0) == 0, size > 0 else { return nil }
+            let room = size / MemoryLayout<kinfo_proc>.stride + (64 << attempt) * 4
+            var list = [kinfo_proc](repeating: kinfo_proc(), count: room)
+            size = room * MemoryLayout<kinfo_proc>.stride
+            if sysctl(&mib, UInt32(mib.count), &list, &size, nil, 0) == 0 {
+                listed = list
+                break
+            }
+            guard errno == ENOMEM else { return nil }
+        }
+        guard let list = listed else { return nil }
+        let count = min(list.count, size / MemoryLayout<kinfo_proc>.stride)
         var found: [Raw] = []
         found.reserveCapacity(count)
         for info in list.prefix(count) {
@@ -92,7 +105,8 @@ final class ProcessTable {
             let start = started.tv_sec > 0 ? Double(started.tv_sec) + Double(started.tv_usec) / 1_000_000 : .nan
             found.append(Raw(pid: pid, ppid: info.kp_eproc.e_ppid, uid: info.kp_eproc.e_ucred.cr_uid, name: name, start: start))
         }
-        return found
+        // A list without a single process (not even launchd or the helper) is no list.
+        return found.isEmpty ? nil : found
     }
 
     /// The executable's path (the vnode's, so a link is already resolved); `nil` when unreadable.

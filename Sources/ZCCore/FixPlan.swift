@@ -457,10 +457,12 @@ public enum FixPlan {
     /// the provider's prefix around the tunnel, and the uplink has IPv4; and it is put back as
     /// soon as the uplink has no IPv4. Once applied it is not taken back for want of a global
     /// address, since with IPv6 off none can appear: that would turn it on and off again with every
-    /// look, each time a change the network and the VPN client see.
+    /// look, each time a change the network and the VPN client see. A global address seen while it
+    /// is applied is on a service that came since (a dock's Ethernet, a phone's tethering): it is
+    /// applied there too, service by service (review HR-3).
     public static func ipv6Decision(hasGlobalIPv6: Bool, uplinkHasIPv4: Bool, applied: Bool) -> IPv6Decision {
-        if applied { return uplinkHasIPv4 ? .leave : .restore }
-        return hasGlobalIPv6 && uplinkHasIPv4 ? .apply : .leave
+        guard uplinkHasIPv4 else { return applied ? .restore : .leave }
+        return hasGlobalIPv6 ? .apply : .leave
     }
 
     /// The steps that take the recorded fixes back (all of them, or those in `fixes`): three-way,
