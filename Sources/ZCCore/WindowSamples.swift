@@ -145,7 +145,14 @@ public enum WindowSamples {
             input = state(rows: usualRows(), rules: usualRules, login: .needsApproval)
             ui.page = .settings
         case "off":
-            input = state(rows: usualRows(chrome: .stale), rules: usualRules, enabled: false)
+            // As the engine reports it while the switch is off: no rule has a zone to give, so
+            // what still runs with one is stale and the rest is not managed.
+            input = state(rows: [
+                AppRow(bundleID: chrome, status: .stale),
+                AppRow(bundleID: safari, status: .stale),
+                AppRow(bundleID: firefox, status: .notRunning),
+                AppRow(bundleID: word, status: .unmanaged),
+            ], rules: usualRules, enabled: false)
         case "notices":
             input.notices = [Strings.text(.noticeFileReset, .en, ["file": "state.json"])]
             input.installedInApplications = false
