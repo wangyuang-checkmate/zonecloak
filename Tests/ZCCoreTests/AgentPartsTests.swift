@@ -165,6 +165,21 @@ final class AgentPartsTests: XCTestCase {
                         .status[.cityKeysRemoved], .cannotOnThisMac)
     }
 
+    func testAStoredCitysOriginalIsNeverKept() throws {
+        // It names the home, and the agent's state directory is readable by every unsandboxed app
+        // of the user (review agent-json-keeps-real-city).
+        let target = FixTarget.cityKey(FixFacts.CityKey(scope: .currentUser, name: city))
+        let steps = AgentFixes.plan(facts: facts(user: [city: Data([1])]), state: AgentFixState(), exitCountry: "JP")
+        XCTAssertEqual(steps.filter(AgentFixes.keepsOriginal).map(\.target), [.regionFormat])
+        // One an earlier build wrote is dropped when the state is read.
+        var old = AgentFixState()
+        old.record.record(steps, at: 100)
+        XCTAssertNotNil(old.record.entry(for: target))
+        let read = try JSONDecoder().decode(AgentFixState.self, from: try JSONEncoder().encode(old))
+        XCTAssertNil(read.record.entry(for: target))
+        XCTAssertNotNil(read.record.entry(for: .regionFormat))
+    }
+
     func testAWriteThatDidNotTakeIsCannotOnThisMac() {
         let steps = AgentFixes.plan(facts: facts(), state: AgentFixState(), exitCountry: "JP")
         let state = AgentFixes.settle(AgentFixState(), steps: steps, applied: [], facts: facts(), exitCountry: "JP")

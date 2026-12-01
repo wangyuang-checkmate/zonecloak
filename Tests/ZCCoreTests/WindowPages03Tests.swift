@@ -156,6 +156,7 @@ final class WindowPages03Tests: XCTestCase {
             (.routeDNSThroughVPN, "dns", [client]),
             (.routeIPv6ThroughVPN, "ipv6", [client]),
             (.pinOneNode, "node", [client]),
+            (.chooseAnotherNode, "another", [client, .go(.zone)]),
             (.followAgain, "follow", [.followExit]),
             (.turnOffLocationServices, "location", [.openSettings(.locationServices)]),
             (.restartApps([S.chrome, S.slack]), "restart", [.restartApps([S.chrome, S.slack])]),

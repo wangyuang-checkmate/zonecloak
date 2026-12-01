@@ -348,7 +348,10 @@ final class Helper {
 
     // MARK: Status
 
-    /// What the agent's window shows: never an original, the fingerprint or the owner.
+    /// What the agent's window shows: never an original, the fingerprint or the owner. While the
+    /// session is ending the lock is suspended and names no reason, and the status says so, so
+    /// that no agent (one started again after a logout was cancelled included) takes the clear lock
+    /// for a clear path and measures the exit (review: agent-gate-open-during-session-ending).
     func status() -> HelperStatus {
         var hidden: [CannotHide] = [.helperVisible]
         if writtenZone != nil || record.acceptedZone != nil { hidden.append(.linkChangeTime) }
@@ -357,7 +360,7 @@ final class Helper {
         if fixState.status[.locationServicesOff] == .cannotOnThisMac { hidden.append(.locationServicesStillOn) }
         if webContentNotFrozen { hidden.append(.webContentNotFrozen) }
         return HelperStatus(record: record, lock: lock, exit: composedExit, fixes: fixState.report, cannotHide: hidden,
-                            selfTest: selfTest?.verdicts)
+                            selfTest: selfTest?.verdicts, sessionEnding: session.isEnding(at: clock.now()))
     }
 
     // MARK: Stop

@@ -82,10 +82,15 @@ public struct ProtectionAgentPersisted: Equatable, Codable, Sendable {
     /// The protected apps as the helper last listed them (with the paths it resolved): what the
     /// agent freezes itself while the helper is silent, after a restart of the agent too.
     public var protectedApps: [ProtectedApp]
+    /// Whether protection was on as the helper last said (`nil`: it never said): an administrator's
+    /// "off" holds for the agent's own freeze after a restart of the agent too, while the helper
+    /// does not answer (review: protection-off-forgotten-on-restart).
+    public var enabled: Bool?
 
-    public init(exitFollow: ExitFollowPersisted = ExitFollowPersisted(), protectedApps: [ProtectedApp] = []) {
+    public init(exitFollow: ExitFollowPersisted = ExitFollowPersisted(), protectedApps: [ProtectedApp] = [], enabled: Bool? = nil) {
         self.exitFollow = exitFollow
         self.protectedApps = protectedApps
+        self.enabled = enabled
     }
 
     // A file from before a field existed lacks it.
@@ -93,6 +98,7 @@ public struct ProtectionAgentPersisted: Equatable, Codable, Sendable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         exitFollow = (try? container.decodeIfPresent(ExitFollowPersisted.self, forKey: .exitFollow)) ?? ExitFollowPersisted()
         protectedApps = (try? container.decodeIfPresent([ProtectedApp].self, forKey: .protectedApps)) ?? []
+        enabled = (try? container.decodeIfPresent(Bool.self, forKey: .enabled)) ?? nil
     }
 }
 
@@ -328,7 +334,7 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
 
     public func snapshot(at time: AgentTime, appsToRestart: [BundleID] = []) -> ProtectionSnapshot {
         ProtectionSnapshot(helper: helper, client: client, exit: exit.status, dnsFakeIP: dnsFakeIP, helperSilentFor: helperSilentFor(at: time),
-                           agentIsLoginItem: startedByLaunchd, appsToRestart: appsToRestart)
+                           agentIsLoginItem: startedByLaunchd, appsToRestart: appsToRestart, enabledBefore: persisted.enabled)
     }
 
     /// What ExitFollow's echo said about the exit the agent confirmed last.
@@ -441,9 +447,12 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
     // MARK: Exit following
 
     /// The helper's own route check: it answers, protection is on, and its lock names no reason
-    /// about where traffic, IPv6 or DNS leave this Mac.
+    /// about where traffic, IPv6 or DNS leave this Mac. Never while the session is ending, as this
+    /// agent heard it or the helper says: the lock is suspended then and names no reason, while the
+    /// VPN client may already be gone (review: agent-gate-open-during-session-ending).
     func pathClear(at time: AgentTime) -> Bool {
-        guard helperReachable(at: time), let helper = helper, helper.enabled else { return false }
+        guard !sessionEnding(at: time), helperReachable(at: time), let helper = helper, helper.enabled, !helper.sessionEnding
+        else { return false }
         return !helper.lock.reasons.contains { $0.kind == .network }
     }
 
@@ -573,6 +582,7 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
         if case .status(let status) = reply {
             helper = status
             if status.protectedApps != persisted.protectedApps { persisted.protectedApps = status.protectedApps }
+            if status.enabled != persisted.enabled { persisted.enabled = status.enabled }
         }
         switch request {
         case .heartbeat:
@@ -600,7 +610,7 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
 
     mutating func decideOwnFreeze(_ time: AgentTime, _ out: inout [ProtectionAgentAction]) {
         let silent = !(helperSilentFor(at: time) < ProtectionSnapshot.helperSilenceLimit)
-        let enabled = helper?.enabled ?? true
+        let enabled = helper?.enabled ?? persisted.enabled ?? true
         if sessionEnding(at: time) || !enabled {
             if ownFreeze == .frozen { out.append(.thawOwn) }
             ownFreeze = .none

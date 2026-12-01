@@ -453,6 +453,9 @@ public enum StringKey: String, CaseIterable, Sendable {
     case adFakeIPText
     case adNodeTitle
     case adNodeText
+    case adAnotherTitle
+    case adAnotherText
+    case btnZonePage
     case adFollowTitle
     case adFollowText
     case adLocationTitle
@@ -1349,6 +1352,11 @@ public enum Strings {
         case .adNodeText:
             return ("{client}：出口在不同地区之间来回变化。请固定选一个节点，不要用按速度或负载自动选择的节点组。",
                     "{client}: the exit keeps changing between regions. Choose one node rather than a group that picks by speed or load.")
+        case .adAnotherTitle: return ("换一个节点，或手动设定时区", "Choose another node, or set the zone by hand")
+        case .adAnotherText:
+            return ("{client}：几个定位服务对这个出口在哪个时区说法不一，一小时内不再为它查询。请换一个节点，或在“时区”页手动设定时区（需要管理员批准）。",
+                    "{client}: the location services did not agree on this exit's zone, and it is not looked up again for an hour. Choose another node, or set the zone by hand on the Zone page (an administrator approves it).")
+        case .btnZonePage: return ("前往“时区”页", "Go to the Zone page")
         case .adFollowTitle: return ("让 ZoneCloak 重新跟随出口", "Let ZoneCloak follow the exit again")
         case .adFollowText:
             return ("一小时内出口所在地区变化了不止一次，跟随已停止。管理员可以让 ZoneCloak 重新跟随出口。",

@@ -42,6 +42,9 @@ public enum Advice: Hashable, Sendable, CustomStringConvertible, CustomReflectab
     case routeIPv6ThroughVPN
     /// The exit flips between regions: pin one node rather than a group that picks by latency.
     case pinOneNode
+    /// The location services did not agree on the exit's zone, and the address is not looked up
+    /// again for an hour: choose another node, or set the zone by hand.
+    case chooseAnotherNode
     /// Following stopped after too many region changes: an administrator says to follow again.
     case followAgain
     /// Location Services are on (or the automatic time zone, which needs them): Privacy & Security
@@ -64,9 +67,10 @@ public enum Advice: Hashable, Sendable, CustomStringConvertible, CustomReflectab
         case .routeDNSThroughVPN: return 7
         case .routeIPv6ThroughVPN: return 8
         case .pinOneNode: return 9
-        case .followAgain: return 10
-        case .turnOffLocationServices: return 11
-        case .restartApps: return 12
+        case .chooseAnotherNode: return 10
+        case .followAgain: return 11
+        case .turnOffLocationServices: return 12
+        case .restartApps: return 13
         }
     }
 
@@ -82,6 +86,7 @@ public enum Advice: Hashable, Sendable, CustomStringConvertible, CustomReflectab
         case .routeDNSThroughVPN: return "route DNS through the VPN"
         case .routeIPv6ThroughVPN: return "route IPv6 through the VPN"
         case .pinOneNode: return "pin one node"
+        case .chooseAnotherNode: return "choose another node"
         case .followAgain: return "follow again"
         case .turnOffLocationServices: return "turn off Location Services"
         case .restartApps(let apps): return "restart \(apps.count) apps"
@@ -113,7 +118,8 @@ public struct ProtectionSnapshot: Equatable, Sendable, CustomStringConvertible, 
     /// The helper has not answered for the limit: the agent freezes the protected apps itself
     /// (unless the helper last said protection was off).
     public let agentFreezes: Bool
-    /// Protection is on, as the helper last said; taken as on when it never did.
+    /// Protection is on, as the helper last said (in this run of the agent, or as the agent kept
+    /// it on disk: `enabledBefore`); taken as on when it never did.
     public let enabled: Bool
     /// The protected apps are stopped: by the helper's lock, or by the agent while the helper is gone.
     public let frozen: Bool
@@ -145,11 +151,11 @@ public struct ProtectionSnapshot: Equatable, Sendable, CustomStringConvertible, 
     ///     (`ZC_STARTED_BY`); `nil` when not known.
     ///   - appsToRestart: the protected apps the agent found keeping the zone they started with.
     public init(helper: HelperStatus?, client: ClientObservation?, exit: ExitFollowStatus, dnsFakeIP: Bool?, helperSilentFor: Double?,
-                agentIsLoginItem: Bool? = nil, appsToRestart: [BundleID] = []) {
+                agentIsLoginItem: Bool? = nil, appsToRestart: [BundleID] = [], enabledBefore: Bool? = nil) {
         // A silence that is no number is taken for a long one.
         let longSilent = helperSilentFor.map { !($0 < ProtectionSnapshot.helperSilenceLimit) } ?? (helper == nil)
         let reachable = helper != nil && !longSilent
-        let enabled = helper?.enabled ?? true
+        let enabled = helper?.enabled ?? enabledBefore ?? true
         helperReachable = reachable
         self.enabled = enabled
         agentFreezes = longSilent && enabled
@@ -198,6 +204,7 @@ public struct ProtectionSnapshot: Equatable, Sendable, CustomStringConvertible, 
                 if state.tunEnabled == false { add(.turnOnTUN) }
             }
             if exit == .unstable { add(.pinOneNode) }
+            if exit == .failed(.noAgreement) { add(.chooseAnotherNode) }
             if exit == .stoppedFollowing || (reachable && helper?.following == .stopped) { add(.followAgain) }
         }
         let restart = Array(Set(appsToRestart)).sorted()

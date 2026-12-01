@@ -860,10 +860,17 @@ final class HelperPolicyTests: XCTestCase {
     }
 
     func testEveryReplySurvivesTheChannel() throws {
+        var ending = HelperStatus(record: populatedRecord())
+        ending.sessionEnding = true
         for reply in [HelperReply.accepted, .refused, .needsAdmin, .status(HelperStatus(record: populatedRecord())),
-                      .status(HelperStatus(record: HelperRecord()))] {
+                      .status(HelperStatus(record: HelperRecord())), .status(ending)] {
             XCTAssertEqual(try HelperChannel.decodeReply(try HelperChannel.encode(reply)), reply, "\(reply)")
         }
+        // On the wire only when true.
+        let quiet = String(decoding: try HelperChannel.encode(HelperReply.status(HelperStatus(record: HelperRecord()))), as: UTF8.self)
+        XCTAssertFalse(quiet.contains("sessionEnding"))
+        XCTAssertTrue(String(decoding: try HelperChannel.encode(HelperReply.status(ending)), as: UTF8.self)
+            .contains(#""sessionEnding":true"#))
         for text in [#"{"reply":"maybe"}"#, #"{"reply":"status"}"#, #"{"reply":"accepted","why":"home"}"#, "{"] {
             XCTAssertThrowsError(try HelperChannel.decodeReply(Data(text.utf8)), text) { error in
                 XCTAssertEqual(error as? HelperMessageError, .malformed, text)

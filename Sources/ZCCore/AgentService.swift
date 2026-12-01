@@ -121,6 +121,8 @@ public final class AgentService {
     // Stepping.
     private var stepping = false
     private var queued: [ProtectionAgentEvent] = []
+    /// What the exit check concluded last, as logged (its kind only: never a zone or an address).
+    private var loggedExit: String?
     private var agentWake: Double?
     // The agent's own freeze.
     private var ownRules: FreezeRules?
@@ -258,6 +260,13 @@ public final class AgentService {
     /// After each step: the accepted zone, the fixes, the restart advice, the own freeze's pass,
     /// and the next wake-up.
     private func afterStep(_ time: AgentTime) {
+        // The exit check's conclusions, by kind: why the exit is not confirmed shows in the log
+        // ("failed (noAgreement)": the location services did not agree on a zone).
+        let exit = "\(agent.exit.status)"
+        if exit != loggedExit {
+            loggedExit = exit
+            host.log("the exit check: \(exit)")
+        }
         if let helper = agent.helper, agent.helperReachable(at: time) {
             let before = state.acceptedZoneDigest
             state.note(acceptedZone: helper.acceptedZone, at: time.wall)
@@ -330,8 +339,9 @@ public final class AgentService {
         let steps = AgentFixes.plan(facts: facts, state: state.fixes, exitCountry: country)
         var applied: [FixStep] = []
         if !steps.isEmpty {
-            // Record before write: the originals are on disk before anything is changed.
-            state.fixes.record.record(steps, at: time.wall)
+            // Record before write: the originals are on disk before anything is changed (not a
+            // stored city's, which names the home: AgentFixes.keepsOriginal).
+            state.fixes.record.record(steps.filter(AgentFixes.keepsOriginal), at: time.wall)
             guard save() else { return }
             applied = steps.filter { host.applyAgentFix($0) }
             host.log("own fixes: \(applied.count) of \(steps.count) changes made")

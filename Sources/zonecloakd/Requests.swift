@@ -10,7 +10,7 @@ import ZCCore
 ///   the answer, so that the agent sees the helper's own word on the exit at every heartbeat.
 ///   Processes the agent saw start are hints: they only make a freeze pass run at once.
 /// - `submitExit`: `HelperPolicy.consider`, then a decision (an accepted zone is written inside a
-///   transition).
+///   transition). Refused unseen while the session is ending.
 /// - `sessionEnding` / `sessionResumed`: see `HelperSessionState`.
 /// - `selfTest`: read-only, at most once a minute; the answer is the status.
 /// - `admin`: authd first (`Authorizer`), then the request, then the zone guard starts afresh for
@@ -34,6 +34,14 @@ extension Helper {
                 take(agentReport)
                 send(.status(status()), reply)
             case .submitExit(let submission):
+                // Not while the session is ending: the lock is suspended and the agent had no word
+                // on the path when it measured. The agent sends it again once the helper says
+                // unconfirmed after the session went on (review: agent-gate-open-during-session-ending).
+                guard !session.isEnding(at: clock.now()) else {
+                    log.write("an exit was submitted while the session is ending: not considered")
+                    send(.refused, reply)
+                    return
+                }
                 let verdict = HelperPolicy.consider(submission, record: &record, now: now, catalog: catalog)
                 lastSubmission = submission
                 lastVerdict = verdict
@@ -117,6 +125,15 @@ extension Helper {
             completion(true)
         case .manualZone(let zone):
             let outcome = HelperPolicy.manual(zone, record: &record, now: now, catalog: catalog)
+            // Following again: the verdict on the last submission may be the one that stopped it,
+            // and the exit is composed from it. Without it the exit is unconfirmed, and the agent
+            // submits the exit it confirmed again (`ProtectionAgent.resubmitWanted`), to be judged
+            // afresh; otherwise the apps would stay frozen until the exit's address changed
+            // (review: follow-again after stopped following).
+            if case .following = outcome {
+                lastSubmission = nil
+                lastVerdict = nil
+            }
             saveRecord()
             log.write("manual zone: \(outcome)")
             reconcile("manual zone")

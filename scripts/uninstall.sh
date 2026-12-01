@@ -671,6 +671,9 @@ main() {
           warn "还原没有完成（退出码 ${restore_code}）/ Restoring did not finish (exit status $restore_code)."
         fi
         if [ "$force" -ne 1 ]; then
+          # The agent that took the request stopped its own fixes for good and put back what it
+          # could (the stored city among it): a fresh process applies them again (review UNIN-2).
+          launchctl kickstart -k "gui/$user_id/$agent_label" >/dev/null 2>&1 </dev/null
           warn "什么都没有删除。处理完上面各项后重新运行；或加 --force 照样卸载，那些改动会留下。" \
                "Nothing was removed. Deal with the items above and run this again, or pass --force to uninstall all the same and leave them behind."
           [ "$restore_code" -ne 6 ] || exit 6
@@ -687,8 +690,14 @@ main() {
     # 2. The agent, out of launchd: nothing reports to the helper any more.
     step "从 launchd 取下 ZoneCloak 的代理 / Taking ZoneCloak's agent out of launchd"
     agent_was_loaded=0
+    interrupted=0
     if launchctl print "gui/$user_id/$agent_label" >/dev/null 2>&1 </dev/null; then
       agent_was_loaded=1
+      # From here an interruption (Ctrl-C, a closed Terminal) is noted and acted on where that is
+      # safe. Before the part that needs an administrator, the agent goes back into launchd: the
+      # helper would take its silence for a reason to freeze the protected apps. Once that part
+      # runs, root finishes it whatever happens, and so does this script (review UNIN-1).
+      trap 'interrupted=1' HUP INT TERM
       launchctl bootout "gui/$user_id/$agent_label" >/dev/null 2>&1 </dev/null
     fi
     still_running=0
@@ -709,6 +718,12 @@ main() {
       incomplete=1
       warn "ZoneCloak 没有退出；本脚本不会强行结束它，请在「活动监视器」里结束 zonecloak。" \
            "ZoneCloak did not quit. This script will not kill it; end \"zonecloak\" in Activity Monitor."
+    fi
+
+    if [ "$interrupted" -eq 1 ]; then
+      restart_agent
+      warn "卸载被中断，什么都没有删除 / The uninstallation was interrupted; nothing was removed."
+      exit 130
     fi
 
     # 3. The part that needs an administrator.

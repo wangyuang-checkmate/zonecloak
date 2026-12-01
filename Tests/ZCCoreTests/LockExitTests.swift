@@ -143,6 +143,15 @@ final class LockExitTests: XCTestCase {
         XCTAssertEqual(verdict, .refuse(.tooManyRegionChanges))
         XCTAssertEqual(LockExit.compose(agent: report(.confirmed("America/New_York")), lastSubmission: third, lastVerdict: verdict,
                                         record: helper, confirmedPair: nil, lastChange: nil, now: 30), .stoppedFollowing)
+        // An administrator has the helper follow again. The daemon forgets the last submission and
+        // its verdict then (Requests, manualZone): the exit is unconfirmed, the agent submits it
+        // again, and it is judged afresh. Kept, the stale verdict would keep it stopped.
+        XCTAssertEqual(HelperPolicy.manual(nil, record: &helper, now: 40, catalog: catalog), .following)
+        XCTAssertEqual(LockExit.compose(agent: report(.confirmed("America/New_York")), lastSubmission: third, lastVerdict: verdict,
+                                        record: helper, confirmedPair: nil, lastChange: nil, now: 41), .stoppedFollowing)
+        XCTAssertEqual(LockExit.compose(agent: report(.confirmed("America/New_York")), lastSubmission: nil, lastVerdict: nil,
+                                        record: helper, confirmedPair: nil, lastChange: nil, now: 41), .unconfirmed)
+        XCTAssertEqual(HelperPolicy.consider(third, record: &helper, now: 50, catalog: catalog), .accept("America/New_York"))
     }
 
     func testEveryOtherRefusalLeavesTheExitUnconfirmed() {

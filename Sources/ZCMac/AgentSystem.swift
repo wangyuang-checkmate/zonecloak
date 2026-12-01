@@ -55,7 +55,11 @@ public final class ClientReader {
 /// Carries out ExitFollow's HTTPS GETs (spec v2 §4): an ephemeral session (nothing on disk), no
 /// cookies, no cache, no stored credentials, a fixed User-Agent that names no product (the one the
 /// services were measured with, S12), and time limits. The request takes the route every app's
-/// takes: the helper's route check gates whether it is made at all.
+/// takes: the helper's route check gates whether it is made at all, and right before it is sent the
+/// route to the internet for its family must go through a tunnel. The helper's word reaches the
+/// agent seconds after a TUN stops (its routing socket sees it at once, the agent hears it with the
+/// next status): a request in between would leave by the physical interface, and the echo or
+/// geolocation service would see this network's own address (review: agent-gate-lags-tunnel).
 public final class ExitTransport {
     static let userAgent = "curl/8.7.1"
     private let session: URLSession
@@ -75,11 +79,22 @@ public final class ExitTransport {
         session = URLSession(configuration: configuration)
     }
 
-    /// One GET; `completion` runs on the main queue.
+    /// One GET; `completion` runs on the main queue. Not sent, and answered "no route", when the
+    /// route to the internet does not go through a tunnel at that moment.
     public func fetch(_ request: SyncRequest, completion: @escaping (SyncAnswer) -> Void) {
         guard let url = URL(string: request.url), url.scheme == "https" else {
             return DispatchQueue.main.async { completion(.failure(.noRoute)) }
         }
+        let session = self.session
+        DispatchQueue.global(qos: .utility).async {
+            guard EnvironmentProbe.internetGoesThroughTunnel(request.family) else {
+                return DispatchQueue.main.async { completion(.failure(.noRoute)) }
+            }
+            ExitTransport.send(url, on: session, completion: completion)
+        }
+    }
+
+    private static func send(_ url: URL, on session: URLSession, completion: @escaping (SyncAnswer) -> Void) {
         session.dataTask(with: url) { data, response, error in
             let answer: SyncAnswer
             if let error = error as? URLError {

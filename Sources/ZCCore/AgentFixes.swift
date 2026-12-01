@@ -14,10 +14,14 @@ import Foundation
 //   removes those of every user's domain); looked at again after each change of the zone and
 //   every few minutes, since the system writes them back when the zone changes by hand.
 //
-// The originals are recorded before the first change (`FixRecord`, record before write) in the
-// agent's state directory, which only the user can read: they are the user's own settings. Taking
-// them back is three-way (`FixPlan.restore`): a setting the user changed since stays theirs. The
-// uninstaller's `restore` does it.
+// The region format's original is recorded before the first change (`FixRecord`, record before
+// write) in the agent's state directory, which only the user can read: it is the user's own
+// setting. Taking it back is three-way (`FixPlan.restore`): a format the user changed since stays
+// theirs. The uninstaller's `restore` does it. The stored cities are removed without their
+// originals: they name the home (its zone, its city, its coordinates), and every unsandboxed app of
+// the user can read the state directory (review agent-json-keeps-real-city). macOS writes them
+// again the next time the zone is set in System Settings; the helper keeps the originals of the
+// other domain where only root reads them.
 //
 // Nothing here prints a value: a region names the home country, a city the home.
 
@@ -36,6 +40,8 @@ public struct AgentFixState: Equatable, Codable, Sendable, CustomStringConvertib
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         record = (try? container.decodeIfPresent(FixRecord.self, forKey: .record)) ?? FixRecord()
+        // A stored city's original from an earlier build is dropped: it is written no more.
+        record.entries.removeAll { if case .cityKey = $0.target { return true } else { return false } }
         regionCountry = (try? container.decodeIfPresent(String.self, forKey: .regionCountry)).flatMap { FixPlan.countryCode($0) }
         var statuses: [FixID: FixStatus] = [:]
         if let names = try? container.decodeIfPresent([String: String].self, forKey: .status) {
@@ -76,6 +82,12 @@ public enum AgentFixes {
         var wanted: Set<FixID> = [.cityKeysRemoved]
         if let country = FixPlan.countryCode(exitCountry), country != state.regionCountry { wanted.insert(.regionFollowsExit) }
         return FixPlan.plan(current: userOnly(facts), wanted: wanted, exitCountry: exitCountry).filter(isUsers)
+    }
+
+    /// Whether the original a step replaces is recorded: not a stored city's (see the top).
+    public static func keepsOriginal(_ step: FixStep) -> Bool {
+        if case .cityKey = step.target { return false }
+        return true
     }
 
     /// After the steps were tried: the state to keep. `applied` holds the steps that took (the

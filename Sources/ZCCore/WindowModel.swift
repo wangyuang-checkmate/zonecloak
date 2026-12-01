@@ -552,6 +552,7 @@ struct Page {
         case .routeDNSThroughVPN: return "dns"
         case .routeIPv6ThroughVPN: return "ipv6"
         case .pinOneNode: return "node"
+        case .chooseAnotherNode: return "another"
         case .followAgain: return "follow"
         case .turnOffLocationServices: return "location"
         case .restartApps: return "restart"
@@ -620,6 +621,9 @@ struct Page {
             return note(.adIPv6Title, .adIPv6Text, inClient, client)
         case .pinOneNode:
             return note(.adNodeTitle, .adNodeText, inClient, client)
+        case .chooseAnotherNode:
+            return note(.adAnotherTitle, .adAnotherText,
+                        inClient + [ActionItem(id: base + ".zone", title: t(.btnZonePage), action: .go(.zone))], client)
         case .followAgain:
             return note(.adFollowTitle, .adFollowText, [
                 ActionItem(id: base + ".follow", title: t(.btnFollowAgain), action: .followExit, style: .prominent, enabled: canAsk),
