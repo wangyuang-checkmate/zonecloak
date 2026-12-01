@@ -23,11 +23,20 @@ flag() { python3 -c 'import json,sys; sys.exit(0 if json.load(open(sys.argv[1]))
 # The job is cut off at its timeout and then publishes nothing, so the script stops by itself
 # first: an experiment that would start after the budget is used up is recorded as not run.
 started_at=$(date +%s)
-budget="${ZC_BUDGET_SECONDS:-1380}"
+budget="${ZC_BUDGET_SECONDS:-$(python3 -c 'import json; print(int(json.load(open("ci/plan.json")).get("spike_budget", 1380)))')}"
 out_of_time() { [ $(( $(date +%s) - started_at )) -ge "$budget" ]; }
 
 # shellcheck source=ci/pagelib.sh
 . "$ZC_ROOT/ci/pagelib.sh"
+# The system-zone experiments of 0.3.0 (E1, E2, E3, E5) and what they put back (zs_cleanup).
+# shellcheck source=ci/spike/zone.sh
+. "$ZC_ROOT/ci/spike/zone.sh"
+# H1 and H2: the root helper of 0.3.0 and its XPC gate, a per-user agent without UI.
+# shellcheck source=ci/spike/h1.sh
+. "$ZC_ROOT/ci/spike/h1.sh"
+# K1: finding the VPN client's control interface with nothing from the user, against a real mihomo.
+# shellcheck source=ci/spike/k1.sh
+. "$ZC_ROOT/ci/spike/k1.sh"
 
 # run_probe APP NAME [open options...] -- [probe arguments...]
 # Starts a probe through LaunchServices and waits for data/NAME.json.
@@ -246,7 +255,11 @@ restore_system_zone() {
   printf 'wanted %s, now %s\n' "$restore_zone" "$(readlink /etc/localtime)" >>"$data/zone-restore.txt"
   restore_zone=""
 }
-trap 'stop_beacon; restore_system_zone; /bin/launchctl unsetenv TZ 2>/dev/null; /bin/launchctl unsetenv __XPC_TZ 2>/dev/null' EXIT
+# zs_cleanup comes after restore_system_zone: it puts the link back to its exact first text (UTC on
+# the runners), which systemsetup cannot, and it thaws, stops and removes what E1-E5 started.
+# H1 and H2 take away what they installed last, in a subshell: nothing in there can keep the zone from
+# being put back. K1 stops the cores it started.
+trap 'stop_beacon; restore_system_zone; zs_cleanup; /bin/launchctl unsetenv TZ 2>/dev/null; /bin/launchctl unsetenv __XPC_TZ 2>/dev/null; (h1_cleanup); (k1_cleanup)' EXIT
 
 # launch_browser BROWSER LABEL ZONE URL [extra probe launch options...]
 # Starts a browser the way the tool will (NSWorkspace, explicit environment) with a throw-away
@@ -1066,8 +1079,16 @@ PY
 }
 
 for experiment in $experiments; do
+  # E2 and E3 share one run (zs_lab): the first of them records both, and its verdicts must not be
+  # overwritten by a "budget used up" line for the second.
+  case " $zs_done " in *" $experiment "*) continue ;; esac
   if out_of_time; then
-    verdict "$experiment" INCONCLUSIVE "not run: the job's time budget was used up by earlier experiments"
+    case "$experiment" in
+      # H1 and H2 answer several questions each: every one of them is recorded as not answered.
+      H1) h1_not_run h1 "not run: the job's time budget was used up by earlier experiments" ;;
+      H2) h1_not_run h2 "not run: the job's time budget was used up by earlier experiments" ;;
+      *) verdict "$experiment" INCONCLUSIVE "not run: the job's time budget was used up by earlier experiments" ;;
+    esac
     continue
   fi
   case "$experiment" in
@@ -1082,6 +1103,12 @@ for experiment in $experiments; do
     S5) s5 ;;
     S10) s10 ;;
     S12) s12 ;;
+    E1) zs_e1 ;;
+    E2|E3) zs_lab ;;
+    E5) zs_e5 ;;
+    H1) h1 ;;
+    H2) h2 ;;
+    K1) k1 ;;
     *) skip "experiment $experiment" "not implemented yet" ;;
   esac
 done

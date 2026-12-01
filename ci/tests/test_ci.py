@@ -10,8 +10,10 @@ import hashlib
 import json
 import os
 import shutil
+import signal
 import subprocess
 import tempfile
+import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -1260,6 +1262,399 @@ class WindowChecksTests(TreeTestCase):
         done, steps = self.ui(parts=["gallery"], FAKE_UI_NO_PICTURE="1")
         self.assertEqual(done.returncode, 1)
         self.assertEqual(steps["ui: every page in both languages (local)"], "fail")
+
+
+# ---------------------------------------------------------------------------------------------
+# the system-zone experiments of 0.3.0 (ci/spike/zone.sh, ci/spike/zonelab.py): what holds them
+# in spike.sh, and verdicts that never rest on readings that are not there
+# ---------------------------------------------------------------------------------------------
+
+ZONELAB = os.path.join(ROOT, "ci", "spike", "zonelab.py")
+
+
+class SystemZoneScriptTests(unittest.TestCase):
+    def test_spike_runs_the_system_zone_experiments_and_puts_the_link_back_last(self):
+        text = read(os.path.join(ROOT, "ci", "spike.sh"))
+        self.assertLess(text.index('. "$ZC_ROOT/ci/pagelib.sh"'), text.index('. "$ZC_ROOT/ci/spike/zone.sh"'))
+        trap = [line for line in text.splitlines() if line.startswith("trap ") and line.rstrip().endswith(" EXIT")]
+        self.assertEqual(len(trap), 1)
+        # After restore_system_zone, which can only put back a name systemsetup takes (GMT for UTC).
+        self.assertIn("restore_system_zone; zs_cleanup;", trap[0])
+        loop = text[text.index("for experiment in $experiments; do"):]
+        # The lab records E2 and E3 at the place of the first: a later "budget used up" must not overwrite them.
+        self.assertLess(loop.index('case " $zs_done " in *" $experiment "*) continue ;; esac'), loop.index("if out_of_time; then"))
+        for entry in ("E1) zs_e1 ;;", "E2|E3) zs_lab ;;", "E5) zs_e5 ;;"):
+            self.assertIn(entry, loop)
+
+    def test_zone_script_uses_nothing_newer_than_bash_3_2(self):
+        import re
+        import test_scripts
+        path = os.path.join(ROOT, "ci", "spike", "zone.sh")
+        for number, line in test_scripts.code_lines(path):
+            for pattern, what in test_scripts.NOT_FOR_BASH_3_2 + test_scripts.NOT_ON_MACOS:
+                self.assertIsNone(re.search(pattern, line), "zone.sh:%d uses %s: %s" % (number, what, line.strip()))
+            self.assertIsNone(re.search(r"\$[A-Za-z_][A-Za-z0-9_]*[^\x00-\x7f]", line), "zone.sh:%d" % number)
+
+    def test_every_wait_of_the_zone_script_has_a_bound(self):
+        # `wait` blocks for as long as the child runs; only zs_reap may call it, after its own bounded loop.
+        path = os.path.join(ROOT, "ci", "spike", "zone.sh")
+        text = read(path)
+        reap = text[text.index("zs_reap() {"):]
+        reap = reap[:reap.index("\n}\n")]
+        waits = [line for line in text.splitlines() if not line.lstrip().startswith("#")
+                 and __import__("re").search(r"(^|[;&|]|\bthen\b|\bdo\b)\s*wait\b", line)]
+        self.assertEqual(waits, ['  wait "$pid" 2>/dev/null'])
+        self.assertIn('wait "$pid" 2>/dev/null', reap)
+
+    def test_every_process_stopped_here_is_continued_by_zs_thaw_first_thing_at_exit(self):
+        # A job cut off between SIGSTOP and SIGCONT must not leave a frozen app or a frozen Safari behind.
+        import re
+        text = read(os.path.join(ROOT, "ci", "spike", "zone.sh"))
+        functions = dict(re.findall(r"(?ms)^(zs_\w+)\(\) \{\n(.*?)^\}\n", text))
+        thaw = functions["zs_thaw"]
+        stopping = sorted(name for name, body in functions.items() if "kill -STOP" in body)
+        self.assertEqual(stopping, ["zs_stop_targets", "zs_webkit_freeze"])
+        # zs_stop_targets writes into the file zs_freeze gives it: frozen-pids.txt.
+        self.assertIn('>>"$file"', functions["zs_stop_targets"])
+        self.assertIn('>>"$zs_work/webkit-pids.txt"', functions["zs_webkit_freeze"])
+        self.assertIn('"$zs_work/frozen-pids.txt" "$zs_work/webkit-pids.txt"', thaw)
+        cleanup = functions["zs_cleanup"].strip().splitlines()
+        self.assertEqual(cleanup[1].strip(), "zs_thaw")
+        # The stop of Safari is written down before its signal can leave it stopped.
+        webkit = functions["zs_webkit_freeze"]
+        self.assertLess(webkit.index(': >"$zs_work/webkit-pids.txt"'), webkit.index("kill -STOP"))
+        self.assertLess(webkit.index("kill -STOP"), webkit.index("kill -CONT"))
+        self.assertIn(functions["zs_stop_targets"].count("kill -STOP"), (1,))
+        self.assertIn('zs_stop_targets "$zs_work/frozen-pids.txt"', functions["zs_freeze"])
+
+    def test_spike_with_nothing_planned_cleans_up_quietly(self):
+        tree = Tree()
+        self.addCleanup(tree.destroy)
+        plan = tree.plan()
+        plan["experiments"] = []
+        tree.set_plan(plan)
+        done = tree.run("bash", "ci/spike.sh", ZC_APP=os.path.join(tree.base, "NoApp.app"))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertNotIn("unbound variable", done.stderr)
+        self.assertFalse(os.path.exists(os.path.join(tree.results, "data", "zone-restore-exact.txt")),
+                         "the zone was not touched, so it is not put back either")
+
+
+class SystemZoneAnalysisTests(unittest.TestCase):
+    def setUp(self):
+        import zonedata
+        self.data = zonedata
+        self.folder = os.path.realpath(tempfile.mkdtemp(prefix="zc-zonelab-"))
+        self.addCleanup(shutil.rmtree, self.folder)
+
+    def analyse(self, kind, env=None):
+        done = subprocess.run(["python3", ZONELAB, kind, self.folder], capture_output=True, text=True, timeout=120,
+                              env=dict(os.environ, **(env or {})))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(done.stderr, "")
+        verdicts = {}
+        for line in done.stdout.splitlines():
+            identifier, value, text = line.split("|", 2)
+            verdicts[identifier] = (value, text)
+        return verdicts
+
+    def lab(self, **knobs):
+        self.data.make_lab(self.folder, **knobs)
+        return self.analyse("lab")
+
+    def test_daemon_change_that_moves_every_observer_passes(self):
+        verdicts = self.lab()
+        for identifier in ("E2", "E2a", "E2b", "E2c", "E2-layers", "E2-freeze", "E2-freeze-webkit", "E3", "E3-B1", "E3-B2",
+                           "E3-C", "E3-D"):
+            self.assertEqual(verdicts[identifier][0], "PASS", (identifier, verdicts[identifier]))
+        self.assertIn("session control E2-0 PASS, E3A PASS", verdicts["E2"][1])
+
+    def test_slowness_that_hits_every_writer_is_like_the_session_and_reported_by_layer(self):
+        # Chrome needs 12 s for every change, the session's own as well: no writer does worse than the
+        # session, so the variants pass and say so; that Chrome is late for every writer is E2-layers' finding.
+        verdicts = self.lab(slow={"chrome-main": 12, "chrome-worker": 12})
+        for identifier in ("E2", "E2a", "E2b", "E2c", "E3", "E3-B1", "E3-B2"):
+            self.assertEqual(verdicts[identifier][0], "PASS", (identifier, verdicts[identifier]))
+        self.assertIn("like the session's own changes", verdicts["E2a"][1])
+        self.assertIn("not within 10s here either: Chrome[page,worker] (late)", verdicts["E2a"][1])
+        self.assertEqual(verdicts["E2-layers"][0], "FAIL")
+        self.assertIn("late for every writer (10-30s): Chrome[page,worker]", verdicts["E2-layers"][1])
+        self.assertNotIn("follow no writer", verdicts["E2-layers"][1])
+
+    def test_layer_that_follows_no_writer_does_not_make_every_variant_inconclusive(self):
+        # A long-lived worker that never re-reads the zone, after nobody's change: E2 can still decide the
+        # writing method, and the worker gets a line of its own.
+        steps = {"E2-0", "E2a", "E2b", "E2c", "E3A", "E3B", "E3B1", "E3B2"}
+        verdicts = self.lab(never={"safari-worker": steps})
+        for identifier in ("E2", "E2a", "E2b", "E2c", "E3", "E3-B1", "E3-B2"):
+            self.assertEqual(verdicts[identifier][0], "PASS", (identifier, verdicts[identifier]))
+            self.assertIn("Safari[worker] (not-followed)", verdicts[identifier][1])
+        self.assertEqual(verdicts["E2-layers"][0], "FAIL")
+        self.assertIn("follow no writer within 30s: Safari[worker]", verdicts["E2-layers"][1])
+
+    def test_daemon_change_missed_by_a_layer_that_follows_the_session_still_fails(self):
+        # Like the session is no excuse for doing worse: the worker follows every session change, not E2a.
+        verdicts = self.lab(never={"safari-worker": {"E2a"}})
+        self.assertEqual(verdicts["E2a"][0], "FAIL")
+        self.assertIn("not this one within 10s: Safari[worker]", verdicts["E2a"][1])
+        self.assertEqual(verdicts["E2-layers"][0], "PASS")
+
+    def test_slower_than_a_session_that_was_late_itself_is_no_failure(self):
+        # Late after the session's changes, not followed within the window after the daemon's: a later turn
+        # of the same delay cannot be told from "never", so this is no reading, not a FAIL.
+        verdicts = self.lab(slow={"firefox-main": 14}, never={"firefox-main": {"E2a"}})
+        self.assertEqual(verdicts["E2a"][0], "INCONCLUSIVE")
+        self.assertIn("no clear reading from Firefox[page]", verdicts["E2a"][1])
+        self.assertEqual(verdicts["E2b"][0], "PASS")
+
+    def test_one_stale_reading_and_then_silence_is_not_a_failure(self):
+        verdicts = self.lab(thin="app-foundation")
+        self.assertEqual(verdicts["E2a"][0], "INCONCLUSIVE")
+        self.assertIn("no clear reading from Foundation[app]", verdicts["E2a"][1])
+
+    def test_browsers_that_never_report_never_pass(self):
+        verdicts = self.lab(notick=True)
+        for identifier in ("E2", "E2a", "E2b", "E2c", "E2-freeze", "E3", "E3-B1", "E3-B2"):
+            self.assertEqual(verdicts[identifier][0], "INCONCLUSIVE", (identifier, verdicts[identifier]))
+
+    def test_apps_that_miss_only_the_daemons_change_fail_and_are_named_by_layer(self):
+        names = ("app-foundation", "cli-foundation", "chrome-main", "chrome-worker", "firefox-main", "firefox-worker",
+                 "safari-main", "safari-worker")
+        verdicts = self.lab(never={name: {"E2a"} for name in names})
+        self.assertEqual(verdicts["E2a"][0], "FAIL")
+        self.assertEqual(verdicts["E2"][0], "FAIL")
+        self.assertIn("not this one within 10s: Foundation[app,cli] Chrome[page,worker] Firefox[page,worker] Safari[page,worker]",
+                      verdicts["E2a"][1])
+        self.assertIn("followed: libc[app,runloop,no-runloop] new process[date]", verdicts["E2a"][1])
+        self.assertEqual(verdicts["E2b"][0], "PASS")
+
+    def test_frozen_apps_that_stay_behind_after_the_thaw_fail_the_freeze_check(self):
+        verdicts = self.lab(frozen_never=True)
+        self.assertEqual(verdicts["E2"][0], "PASS")
+        self.assertEqual(verdicts["E2-freeze"][0], "FAIL")
+        self.assertIn("SIGSTOP checked", verdicts["E2-freeze"][1])
+
+    def test_freeze_that_stopped_nothing_proves_nothing(self):
+        # Nothing was stopped, and the "frozen" observers simply ran on and followed: not a PASS.
+        verdicts = self.lab(unfrozen=True)
+        self.assertEqual(verdicts["E2-freeze"][0], "INCONCLUSIVE", verdicts["E2-freeze"])
+        self.assertIn("frozen[app-Foundation,app-libc,Chrome-page,Chrome-worker] in E2-0, E2a, E2b, E2c, E3A: nothing was stopped",
+                      verdicts["E2-freeze"][1])
+
+    def test_frozen_observers_that_kept_reporting_were_not_frozen(self):
+        # The record says stopped, the observers say otherwise: they reported until the thaw.
+        verdicts = self.lab(frozen_keep_reporting=True)
+        self.assertEqual(verdicts["E2-freeze"][0], "INCONCLUSIVE", verdicts["E2-freeze"])
+        self.assertIn("reported", verdicts["E2-freeze"][1])
+        self.assertIn("while it should have been stopped", verdicts["E2-freeze"][1])
+
+    def test_browser_stopped_without_its_renderer_is_not_frozen(self):
+        verdicts = self.lab(partial_freeze=True)
+        self.assertEqual(verdicts["E2-freeze"][0], "INCONCLUSIVE", verdicts["E2-freeze"])
+        self.assertIn("frozen[Chrome-page,Chrome-worker] in E2-0, E2a, E2b, E2c, E3A: 1 of its processes still ran after SIGSTOP",
+                      verdicts["E2-freeze"][1])
+        self.assertNotIn("app-Foundation", verdicts["E2-freeze"][1].split("not covered")[0])
+
+    def test_page_that_ran_while_its_reports_waited_for_the_thaw_was_not_frozen(self):
+        # Its reports arrive after SIGCONT, but by the page's own clock they were read during the stop.
+        verdicts = self.lab(frozen_queued=True)
+        self.assertEqual(verdicts["E2-freeze"][0], "INCONCLUSIVE", verdicts["E2-freeze"])
+        self.assertIn("frozen[Chrome-page,Chrome-worker]", verdicts["E2-freeze"][1])
+
+    def test_freeze_check_says_webkit_is_not_covered(self):
+        self.data.make_lab(self.folder)
+        verdicts = self.analyse("lab")
+        self.assertIn("not covered: WebKit (Safari, WKWebView apps)", verdicts["E2-freeze"][1])
+        summary = json.loads(read(os.path.join(self.folder, "e2-summary.json")))
+        self.assertTrue(any(entry.startswith("WebKit (Safari, WKWebView apps)") for entry in summary["notCovered"]))
+
+    def test_webkit_page_that_runs_while_safari_is_stopped_fails(self):
+        verdicts = self.lab(webkit_runs=True)
+        self.assertEqual(verdicts["E2-freeze-webkit"][0], "FAIL")
+        self.assertIn("leaves WebKit's page processes running", verdicts["E2-freeze-webkit"][1])
+        self.assertIn("2 of them outside Safari's process tree", verdicts["E2-freeze-webkit"][1])
+
+    def test_webkit_page_without_readings_around_the_stop_is_inconclusive(self):
+        for knobs, words in (({"webkit_silent_before": True}, "did not report in the 3 s before the stop"),
+                             ({"webkit_skip": True}, "not run: Safari is not installed"),
+                             ({"notick": True}, "did not report in the 3 s before the stop")):
+            with self.subTest(**knobs):
+                verdicts = self.lab(**knobs)
+                self.assertEqual(verdicts["E2-freeze-webkit"][0], "INCONCLUSIVE", verdicts["E2-freeze-webkit"])
+                self.assertIn(words, verdicts["E2-freeze-webkit"][1])
+                shutil.rmtree(self.folder)
+                os.makedirs(self.folder)
+
+    def test_freeze_record_tells_stopped_from_running_and_finds_what_was_missed(self):
+        stopped = subprocess.Popen(["sleep", "30"])
+        running = subprocess.Popen(["sleep", "30"])
+        for process in (stopped, running):
+            self.addCleanup(process.wait, 10)
+            self.addCleanup(process.kill)
+        os.kill(stopped.pid, signal.SIGSTOP)
+        self.addCleanup(os.kill, stopped.pid, signal.SIGCONT)
+        listed = os.path.join(self.folder, "stopped.txt")
+        scan = os.path.join(self.folder, "scan.txt")
+        with open(listed, "w", encoding="utf-8") as handle:
+            handle.write("%d\tprobe-frozen\t1\n" % stopped.pid)
+        with open(scan, "w", encoding="utf-8") as handle:
+            handle.write("%d\tprobe-frozen\n%d\tchrome-frozen\n" % (stopped.pid, running.pid))
+        deadline = time.time() + 5
+        while time.time() < deadline:
+            done = subprocess.run(["python3", ZONELAB, "freeze-record", listed, scan, "100.5", "101.0"], capture_output=True,
+                                  text=True, timeout=30)
+            record = json.loads(done.stdout)
+            if record["pids"] and record["pids"][0]["state"].startswith("T"):
+                break
+            time.sleep(0.1)
+        self.assertEqual(record["count"], 1)
+        self.assertEqual(record["tDone"], 101.0)
+        self.assertEqual([entry["pid"] for entry in record["pids"]], [stopped.pid])
+        self.assertTrue(record["pids"][0]["state"].startswith("T"), record)
+        self.assertEqual(record["pids"][0]["name"], "sleep")
+        self.assertEqual([(entry["pid"], entry["group"]) for entry in record["missed"]], [(running.pid, "chrome-frozen")])
+
+    def test_tick_server_keeps_the_pages_own_clock(self):
+        import urllib.request
+        state = os.path.join(self.folder, "state.json")
+        log = os.path.join(self.folder, "ticks.jsonl")
+        server = subprocess.Popen(["python3", os.path.join(ROOT, "ci", "spike", "tickserver.py"), "serve", "--state", state,
+                                   "--log", log, "--seconds", "20"])
+        self.addCleanup(server.wait, 30)
+        self.addCleanup(server.terminate)
+        deadline = time.time() + 15
+        while not os.path.exists(state) and time.time() < deadline:
+            time.sleep(0.1)
+        page = subprocess.run(["python3", os.path.join(ROOT, "ci", "spike", "tickserver.py"), "url", state, "e23-safari"],
+                              capture_output=True, text=True, timeout=30).stdout.strip()
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        self.assertIn("&c=\" + Date.now()", opener.open(page, timeout=10).read().decode("utf-8"))
+        base = page.split("?")[0]
+        for clock in ("1796100000123", "junk"):
+            opener.open(base + "t?run=e23-safari&src=main&seq=1&zone=Asia%2FTokyo&off=-540&vis=visible&c=" + clock, timeout=10)
+        rows = [json.loads(line) for line in read(log).splitlines()]
+        self.assertEqual([row["c"] for row in rows], [1796100000.123, None])
+
+    def test_watcher_that_could_not_be_built_drops_its_rows_only(self):
+        verdicts = self.lab(notzwatch=True)
+        self.assertEqual(verdicts["E2"][0], "PASS")
+        self.assertIn("tzwatch left out: zcspike-tzwatch was not built", verdicts["E2"][1])
+        self.assertIn("not observable", verdicts["E3-C"][1])
+
+    def test_trick_watcher_whose_tz_came_too_late_is_inconclusive(self):
+        self.assertEqual(self.lab(trick_late=True)["E3-C"][0], "INCONCLUSIVE")
+
+    def test_trick_that_an_explicit_reset_does_not_show_is_inconclusive(self):
+        verdicts = self.lab(trick_blind=True)
+        self.assertEqual(verdicts["E3-C"][0], "INCONCLUSIVE")
+        self.assertIn("resetSystemTimeZone", verdicts["E3-C"][1])
+
+    def test_a_post_that_did_not_happen_is_no_reading(self):
+        verdicts = self.lab(post_failed=True)
+        self.assertEqual(verdicts["E3-C"][0], "INCONCLUSIVE")
+        self.assertIn("the post itself failed", verdicts["E3-C"][1])
+
+    def test_direct_write_that_foundation_misses_fails_and_the_post_is_measured_apart(self):
+        verdicts = self.lab(never={"app-foundation": {"E3B"}, "cli-foundation": {"E3B"}})
+        self.assertEqual(verdicts["E3"][0], "FAIL")
+        self.assertEqual(verdicts["E3-B1"][0], "PASS")
+
+    def test_asuser_that_did_not_reach_the_gui_session_answers_nothing(self):
+        verdicts = self.lab(context={"E2b": {"asuserManagername": "Background"}})
+        self.assertEqual(verdicts["E2b"][0], "INCONCLUSIVE")
+        self.assertIn("did not reach the Aqua session", verdicts["E2b"][1])
+
+    def test_daemon_that_cannot_move_the_link_fails(self):
+        verdicts = self.lab(link_fails={"E2a"})
+        self.assertEqual(verdicts["E2a"][0], "FAIL")
+        self.assertIn("the link did not change", verdicts["E2a"][1])
+
+    def test_watching_ends_once_everybody_follows_and_runs_its_length_for_a_straggler(self):
+        import time
+        for slow, expected in (({}, "settled"), ({"chrome-main": 40, "chrome-worker": 40}, "window")):
+            with self.subTest(slow=slow):
+                self.data.make_lab(self.folder, slow=slow)
+                steps = [json.loads(line) for line in read(os.path.join(self.folder, "e23-steps.jsonl")).splitlines()]
+                step = [entry for entry in steps if entry["id"] == "E2a"][0]
+                cut = step["tLink"] + 15            # what the files hold 15 s after the change, as they would live
+                for name, when in (("e23-probes.jsonl", lambda line: json.loads(line)["t"]),
+                                   ("e23-watch.jsonl", lambda line: json.loads(line)["t"]),
+                                   ("e23-ticks.jsonl", lambda line: json.loads(line)["t"]),
+                                   ("e23-cloop.txt", lambda line: float(line.split()[0])),
+                                   ("e23-date.txt", lambda line: float(line.split()[0]))):
+                    path = os.path.join(self.folder, name)
+                    rows = [line for line in read(path).splitlines() if line.strip() and when(line) < cut]
+                    with open(path, "w", encoding="utf-8") as handle:
+                        handle.write("\n".join(rows) + "\n")
+                thaw = os.path.join(self.folder, "thaw.txt")
+                with open(thaw, "w", encoding="utf-8") as handle:
+                    handle.write("%.3f\n" % step["tThaw"])
+                started = time.time()
+                done = subprocess.run(["python3", ZONELAB, "settle", self.folder, step["target"], str(step["t0"]), str(step["tLink"]),
+                                       thaw, "%.3f" % (time.time() + 3)], capture_output=True, text=True, timeout=60)
+                self.assertEqual(done.stdout.strip(), expected)
+                self.assertLess(time.time() - started, 10)
+
+    def e1(self, **knobs):
+        self.data.make_e1(self.folder, **knobs)
+        zones = os.path.join(self.folder, "zones")
+        os.makedirs(os.path.join(zones, "Asia"))
+        for name in ("Asia/Tokyo", "Asia/Kolkata", "Asia/Calcutta", "GMT", "UTC"):
+            with open(os.path.join(zones, name), "wb") as handle:
+                handle.write(b"TZif2" + name.encode())
+        with open(os.path.join(zones, "zone1970.tab"), "w", encoding="utf-8") as handle:
+            handle.write("JP\t+3541+13946\tAsia/Tokyo\nIN\t+2232+08822\tAsia/Kolkata\n")
+        return self.analyse("e1", {"ZC_ZONE_FILES_FOR_TESTS": zones})["E1"]
+
+    def test_e1_rests_on_what_tzlinkd_did_not_on_who_holds_the_entitlement(self):
+        value, text = self.e1(entitled=False)
+        self.assertEqual(value, "PASS", text)
+        self.assertIn("systemsetup=False", text)
+
+    def test_e1_fails_when_somebody_else_writes_the_link_or_the_preboot_copy_stays(self):
+        self.assertEqual(self.e1(entitled=False, runs=(2, 2), writers=("systemsetup",))[0], "FAIL")
+        shutil.rmtree(self.folder)
+        self.assertEqual(self.e1(preboot_follows=False)[0], "FAIL")
+
+    def test_e1_that_saw_no_mechanism_is_inconclusive(self):
+        self.assertEqual(self.e1(runs=(3, 3), fs_ran=False)[0], "INCONCLUSIVE")
+
+    def e5(self, **knobs):
+        self.data.make_e5(self.folder, **knobs)
+        return self.analyse("e5")["E5"]
+
+    def test_e5_passes_only_when_what_root_sees_is_denied_to_the_sandbox(self):
+        self.assertEqual(self.e5()[0], "PASS")
+
+    def test_e5_tests_the_log_on_its_own_line_when_systemsetup_leaves_none(self):
+        value, text = self.e5(root_lines=0, marker_lines=1)
+        self.assertEqual(value, "PASS", text)
+        self.assertIn("root 0+1", text)
+
+    def test_e5_without_anything_to_read_is_inconclusive(self):
+        for knobs in ({"marker": False}, {"root_lines": 0, "marker_lines": 0}, {"running": False}):
+            with self.subTest(**knobs):
+                value, text = self.e5(**knobs)
+                self.assertEqual(value, "INCONCLUSIVE", text)
+                shutil.rmtree(self.folder)
+                os.makedirs(self.folder)
+
+    def test_e5_fails_on_what_the_sandbox_can_read(self):
+        value, text = self.e5(boxed_log=2)
+        self.assertEqual(value, "FAIL")
+        self.assertIn("unified log (log show)", text)
+
+    def test_published_e5_reports_name_no_volume_and_no_address(self):
+        self.data.make_e5(self.folder)
+        path = os.path.join(self.folder, "e5-traces-sandboxed.json")
+        report = json.loads(read(path))
+        report["preboot"]["error"] = "/System/Volumes/Preboot/0A1B2C3D-0000-1111-2222-333344445555 from 192.0.2.7"
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump(report, handle)
+        self.analyse("e5")
+        summary = read(os.path.join(self.folder, "e5-summary.json"))
+        self.assertNotIn("0A1B2C3D-0000-1111-2222-333344445555", summary)
+        self.assertNotIn("192.0.2.7", summary)
 
 
 if __name__ == "__main__":
