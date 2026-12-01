@@ -51,6 +51,9 @@ public enum CLICommand: Equatable, Sendable {
     case debugDump(page: String?, sample: String?, language: String?)
     /// For the test scripts: what a click on the control with this identifier does.
     case debugPress(control: String)
+    /// For the test scripts: what the agent does when the system announces that the user's session
+    /// ends (`ending`, as `willPowerOffNotification`), or that it goes on after all.
+    case debugSession(ending: Bool)
 }
 
 public struct CLIRequest: Equatable, Sendable {
@@ -179,6 +182,8 @@ public enum CLIProtocol {
             try checkWindow(page: page, sample: sample, language: language)
         case .debugPress(let control):
             guard isControlIdentifier(control) else { throw ProtocolError.invalid("control") }
+        case .debugSession:
+            break
         case .open(let app, let urls, _):
             guard isBundleIdentifier(app) else { throw ProtocolError.invalid("app") }
             guard urls.count <= maxURLs, urls.allSatisfy(isAllowedURL) else { throw ProtocolError.invalid("urls") }
@@ -271,6 +276,9 @@ public enum CLIProtocol {
         case .debugPress(let control):
             object["command"] = "debugPress"
             object["control"] = control
+        case .debugSession(let ending):
+            object["command"] = "debugSession"
+            object["ending"] = ending
         }
         let data = try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
         guard data.count <= maxRequestBytes else { throw ProtocolError.tooLarge }
@@ -301,6 +309,7 @@ public enum CLIProtocol {
         var dark: Bool?
         var close: Bool?
         var control: String?
+        var ending: Bool?
     }
 
     /// Strict decoding: the size limit, a known command, exactly the fields that command has, valid
@@ -392,6 +401,9 @@ public enum CLIProtocol {
         case "debugPress":
             try only("control")
             command = .debugPress(control: try need(wire.control, "control"))
+        case "debugSession":
+            try only("ending")
+            command = .debugSession(ending: try need(wire.ending, "ending"))
         default:
             throw ProtocolError.unknownCommand(wire.command)
         }

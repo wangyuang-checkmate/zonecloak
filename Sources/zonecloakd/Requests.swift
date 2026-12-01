@@ -164,10 +164,12 @@ extension Helper {
 
     // MARK: Restore
 
-    /// Puts the Mac back (the uninstaller's first step, or an administrator's request): the zone
-    /// link with the protected apps still frozen, then the fixes and the stored cities; then the
-    /// record forgets the accepted zone (`HelperPolicy.restoreAll`), protection is left off so that
-    /// nothing freezes again before the helper is removed, and the apps go on.
+    /// Puts the Mac back (the uninstaller's first step, or an administrator's request), with the
+    /// protected apps frozen throughout: the fixes and the stored cities first, then the zone link
+    /// (putting a fix back may make the system write the zone again, and the link is what must be
+    /// left as it was: `ZoneWriting.restore` watches it for a few seconds); then the record forgets
+    /// the accepted zone (`HelperPolicy.restoreAll`), protection is left off so that nothing freezes
+    /// again before the helper is removed, and the apps go on.
     func restoreAll(completion: @escaping (Bool) -> Void) {
         dispatchPrecondition(condition: .onQueue(core))
         holdFrozen = true
@@ -179,20 +181,21 @@ extension Helper {
         fixState.setWanted([])
         saveFixes()
         freeze()
-        let original = record.originals.zoneLink
         let listed = listedZones
-        writerQueue.async { [self] in
-            // `admin` with no helper running has not read the list: read here, as root.
-            let names = listed ?? SystemsetupParse.listedZones(Runner.run("/usr/sbin/systemsetup", ["-listtimezones"], timeout: 30).output)
-            let linkBack = original.map { ZoneWriting.restore(original: $0.value, listed: names) } ?? true
-            core.async {
-                if linkBack {
-                    self.record.originals.forget(\.zoneLink)
-                } else {
-                    self.log.write("the zone link could not be put back; its original stays on record")
-                }
-                self.linkText = RootFiles.linkText(ZoneWriting.localtime)
-                self.restoreFixes(nil) { clean in
+        restoreFixes(nil) { clean in
+            let original = self.record.originals.zoneLink
+            self.writerQueue.async { [self] in
+                // `admin` with no helper running has not read the list: read here, as root.
+                let names = listed ?? SystemsetupParse.listedZones(Runner.run("/usr/sbin/systemsetup", ["-listtimezones"], timeout: 30).output)
+                let restored = original.map { ZoneWriting.restore(original: $0.value, listed: names) }
+                core.async {
+                    let linkBack = restored?.ok ?? true
+                    if linkBack {
+                        self.record.originals.forget(\.zoneLink)
+                    } else {
+                        self.log.write("the zone link could not be put back; its original stays on record")
+                    }
+                    self.linkText = RootFiles.linkText(ZoneWriting.localtime)
                     HelperPolicy.restoreAll(record: &self.record, now: self.now)
                     self.record.enabled = false
                     self.fixState.setWanted([])
@@ -201,7 +204,7 @@ extension Helper {
                     self.transition = false
                     self.holdFrozen = false
                     self.saveRecord()
-                    self.log.write("restored: zone link \(linkBack ? "back" : "not back"), fixes \(clean ? "back" : "partly back"); protection off")
+                    self.log.write("restored: zone link \(restored?.logText ?? "not on record"), fixes \(clean ? "back" : "partly back"); protection off")
                     self.reconcile("restored")
                     completion(linkBack)
                 }

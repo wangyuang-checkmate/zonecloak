@@ -545,6 +545,11 @@ public final class AgentService {
                                                              language: language.flatMap { WindowLanguageName.all[$0] })))
         case .debugPress(let control):
             if let why = host.pressControl(control) { answer(CLIExit.error, why) } else { answer(CLIExit.ok, "pressed") }
+        case .debugSession(let ending):
+            // The same path as the system's announcement (AppDelegate's observers), without the
+            // request to quit that follows a real one.
+            notice(ending ? .sessionEnding : .sessionResumed)
+            answer(CLIExit.ok, ending ? "session ending" : "session resumed")
         case .debugShowMenu(let hold):
             host.showMenu(holdSeconds: hold)
             answer(CLIExit.ok, "")

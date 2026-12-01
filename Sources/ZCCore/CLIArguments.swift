@@ -243,7 +243,7 @@ public enum CLIArguments {
         case "debug":
             // For the test scripts; not in the overview and not translated.
             let debugUsage = "usage: zonecloak debug show-menu [--hold N] | window [--page P] [--sample S] [--lang zh|en] [--dark] [--close]"
-                + " | dump [--page P] [--sample S] [--lang zh|en] | press <control>"
+                + " | dump [--page P] [--sample S] [--lang zh|en] | press <control> | session-ending | session-resumed"
             guard let what = rest.first else { return .failure(UsageError(debugUsage)) }
             switch what {
             case "window", "dump":
@@ -281,6 +281,9 @@ public enum CLIArguments {
                 }
                 if what == "dump" { return .success(Invocation(command: .debugDump(page: page, sample: sample, language: lang))) }
                 return .success(Invocation(command: .debugWindow(page: page, sample: sample, language: lang, dark: dark, close: close)))
+            case "session-ending", "session-resumed":
+                guard rest.count == 1 else { return .failure(UsageError("usage: zonecloak debug \(what)")) }
+                return .success(Invocation(command: .debugSession(ending: what == "session-ending")))
             case "press":
                 guard rest.count == 2, CLIProtocol.isControlIdentifier(rest[1]) else { return .failure(UsageError("usage: zonecloak debug press <control>")) }
                 return .success(Invocation(command: .debugPress(control: rest[1])))
