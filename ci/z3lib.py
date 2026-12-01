@@ -8,6 +8,7 @@ clock as arguments, so that ci/tests/test_ci.py can drive it without a Mac.
   z3lib.py launch-stop --name EXE --before "12 34" [--timeout 30] --out FILE
   z3lib.py zone LINK_TEXT
   z3lib.py summary DATA_DIR OUT
+  z3lib.py watch-link --out FILE --stop FILE [--timeout 300] [--keep-log DIR --log-copy FILE]
 
 Exit status 0 when what was waited for happened in time, 1 when not, 2 on usage errors. Every
 measurement is written to its file either way: a check that did not hold says by how much."""
@@ -95,6 +96,55 @@ def launch_stop(name, before, timeout, interval=0.02, find=new_pids, read=read_s
     return {"pid": pid, "appearedAfter": appeared, "stoppedAfter": None, "ranFor": None}
 
 
+def link_state(path="/private/etc/localtime"):
+    """What the zone link is now: its text, or "(absent)", or "(not a link)"."""
+    try:
+        return os.readlink(path)
+    except FileNotFoundError:
+        return "(absent)"
+    except OSError:
+        return "(not a link)"
+
+
+def watch_link(out, stop, timeout, keep_log=None, log_copy=None, interval=0.02, state=link_state,
+               clock=time.time, sleep=time.sleep, exists=os.path.exists):
+    """Writes every change of the zone link, with the time (epoch seconds), one JSON line each,
+    until the stop file appears or the timeout passes; with keep_log, the newest *.log in that
+    directory is copied to log_copy every 0.2 s while the directory exists (the uninstaller removes
+    it: what it held last is what is kept). Returns the changes seen."""
+    changes = []
+    last = None
+    started = clock()
+    next_copy = 0.0
+    with open(out, "a", encoding="utf-8") as handle:
+        while True:
+            now = clock()
+            current = state()
+            if current != last:
+                entry = {"t": round(now, 3), "link": current}
+                changes.append(entry)
+                handle.write(json.dumps(entry) + "\n")
+                handle.flush()
+                last = current
+            if keep_log and log_copy and now >= next_copy:
+                next_copy = now + 0.2
+                try:
+                    names = sorted(name for name in os.listdir(keep_log) if name.endswith(".log"))
+                except OSError:
+                    names = []
+                if names:
+                    try:
+                        with open(os.path.join(keep_log, names[-1]), "rb") as source:
+                            data = source.read()
+                        with open(log_copy, "wb") as target:
+                            target.write(data)
+                    except OSError:
+                        pass
+            if exists(stop) or now - started > timeout:
+                return changes
+            sleep(interval)
+
+
 def zone_of(link):
     """The zone a /etc/localtime link names: what follows /zoneinfo/."""
     marker = "/zoneinfo/"
@@ -156,6 +206,14 @@ def main(argv):
         before = {int(pid) for pid in options.get("before", "").split() if pid.isdigit()}
         outcome = launch_stop(options["name"], before, float(options.get("timeout", "30")))
         outcome["ok"] = outcome["stoppedAfter"] is not None
+    elif command == "watch-link":
+        if "out" not in options or "stop" not in options:
+            print("usage: z3lib.py watch-link --out FILE --stop FILE [--timeout 300] [--keep-log DIR --log-copy FILE]",
+                  file=sys.stderr)
+            return 2
+        watch_link(options["out"], options["stop"], float(options.get("timeout", "300")),
+                   options.get("keep-log"), options.get("log-copy"))
+        return 0
     elif command == "zone" and len(positional) == 1:
         print(zone_of(positional[0]))
         return 0

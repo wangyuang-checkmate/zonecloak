@@ -50,6 +50,8 @@ final class ProtocolTests: XCTestCase {
         try roundTrip(.debugDump(page: "check", sample: "checkPassed", language: "en"))
         try roundTrip(.debugDump(page: nil, sample: nil, language: nil))
         try roundTrip(.debugPress(control: "apps.row.com.google.Chrome.action"))
+        try roundTrip(.debugSession(ending: true))
+        try roundTrip(.debugSession(ending: false))
     }
 
     /// What the window commands may carry is a closed set too: a page and a sample by name, a

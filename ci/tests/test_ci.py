@@ -1373,6 +1373,49 @@ class Z3LibTests(unittest.TestCase):
         self.assertIn("unreadable", summary["measurements"]["broken"])
         self.assertEqual(summary["facts"]["auth"], [{"status": "0"}, {"status": "-60005"}])
 
+    def test_the_link_watcher_writes_each_change_and_keeps_the_last_log(self):
+        work = tempfile.mkdtemp(prefix="zc-z3-")
+        self.addCleanup(shutil.rmtree, work)
+        logs = os.path.join(work, "log")
+        os.mkdir(logs)
+        write(os.path.join(logs, "2026-12-01.log"), "old\n")
+        write(os.path.join(logs, "2026-12-02.log"), "restored: zone link back (link)\n")
+        out, stop, copy = (os.path.join(work, name) for name in ("watch.jsonl", "stop", "helper.log"))
+        moment = [100.0]
+        states = iter(["/var/db/timezone/zoneinfo/America/New_York"] * 3 + ["(absent)"] * 2
+                      + ["/var/db/timezone/zoneinfo/UTC"] * 1000)
+
+        def sleep(seconds):
+            moment[0] = round(moment[0] + seconds, 6)
+            if moment[0] >= 100.2:
+                # The uninstaller removed the helper's data: the last copy stays.
+                shutil.rmtree(logs, ignore_errors=True)
+            if moment[0] >= 100.5:
+                write(stop, "")
+
+        changes = self.z3.watch_link(out, stop, 60, logs, copy, interval=0.05, state=lambda: next(states),
+                                     clock=lambda: moment[0], sleep=sleep)
+        self.assertEqual([change["link"] for change in changes],
+                         ["/var/db/timezone/zoneinfo/America/New_York", "(absent)", "/var/db/timezone/zoneinfo/UTC"])
+        self.assertEqual([change["t"] for change in changes], [100.0, 100.15, 100.25])
+        with open(out, encoding="utf-8") as handle:
+            self.assertEqual([json.loads(line)["link"] for line in handle], [change["link"] for change in changes])
+        with open(copy, encoding="utf-8") as handle:
+            self.assertEqual(handle.read(), "restored: zone link back (link)\n")
+
+    def test_the_link_watcher_ends_at_its_timeout(self):
+        work = tempfile.mkdtemp(prefix="zc-z3-")
+        self.addCleanup(shutil.rmtree, work)
+        moment = [0.0]
+
+        def sleep(seconds):
+            moment[0] += seconds
+
+        changes = self.z3.watch_link(os.path.join(work, "w.jsonl"), os.path.join(work, "never"), 1.0, interval=0.25,
+                                     state=lambda: "(not a link)", clock=lambda: moment[0], sleep=sleep)
+        self.assertEqual(changes, [{"t": 0.0, "link": "(not a link)"}])
+        self.assertGreater(moment[0], 1.0)
+
     def test_command_line_says_whether_it_held(self):
         out = os.path.join(tempfile.mkdtemp(prefix="zc-z3-"), "x.json")
         self.addCleanup(shutil.rmtree, os.path.dirname(out))

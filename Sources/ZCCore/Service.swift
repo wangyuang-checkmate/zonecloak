@@ -754,6 +754,10 @@ public final class Service {
 
         case .debugPress(let control):
             if let why = host.pressControl(control) { reply(failed(why)) } else { reply(ok("pressed")) }
+
+        case .debugSession:
+            // 0.2's engine has no protection to hand over: nothing to drive.
+            reply(failed("no session hook in this service"))
         }
     }
 

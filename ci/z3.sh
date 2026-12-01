@@ -151,6 +151,17 @@ if isinstance(s, dict) and isinstance(s.get("status"), dict):
 sys.exit(0 if eval(sys.argv[2]) else 1)' "$1" "$2"
 }
 
+# status_value FILE KEY  One top-level value of the helper's status in FILE, unwrapped as status_says
+# reads it; empty when there is none.
+status_value() {
+  python3 -c 'import json, sys
+s = json.load(open(sys.argv[1]))
+if isinstance(s, dict) and isinstance(s.get("status"), dict):
+    s = s["status"]
+value = s.get(sys.argv[2]) if isinstance(s, dict) else None
+print("" if value is None else value)' "$1" "$2" 2>/dev/null
+}
+
 # wait_status EXPRESSION SECONDS NAME  Asks the helper once a second until its status satisfies
 # EXPRESSION; keeps the last answer as data/z3-status-NAME.json and the time it took in the facts.
 wait_status() {
@@ -513,7 +524,8 @@ z3_vpn() {
 z3_follow() {
   local zone
   wait_status "s.get('exit', {}).get('state') == 'confirmed' and s.get('acceptedZone')" 300 follow || return 1
-  zone="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1])).get("acceptedZone", ""))' "$data/z3-status-follow.json")"
+  zone="$(status_value "$data/z3-status-follow.json" acceptedZone)"
+  [ -n "$zone" ] || { echo "the helper's status names no accepted zone"; return 1; }
   local deadline=$((SECONDS + 30))
   until same_zone "$(link_zone)" "$zone"; do
     [ "$SECONDS" -lt "$deadline" ] || { echo "the zone link did not move to the accepted zone"; return 1; }
@@ -695,11 +707,25 @@ collect_logs() {
 }
 
 z3_uninstall() {
-  local code bad=0 path
+  local code bad=0 path watcher
   collect_logs
+  # The zone link and the helper's log while the uninstaller runs, and for a few seconds after it:
+  # when the link is not back, these say when it moved and what the helper had done (the
+  # uninstaller removes the helper's log).
+  rm -f "$work/watch.stop"
+  sudo -n "$(command -v python3)" "$ZC_ROOT/ci/z3lib.py" watch-link --out "$data/z3-link-during-uninstall.jsonl" \
+    --stop "$work/watch.stop" --timeout 420 --keep-log "$helper_data/log" --log-copy "$data/z3-helper-last.log" >/dev/null 2>&1 &
+  watcher=$!
   # shellcheck disable=SC2002
   cat "$dist/uninstall.sh" | "$shell" >"$data/z3-uninstall.txt" 2>&1
   code=$?
+  sleep 5
+  touch "$work/watch.stop"
+  wait "$watcher" 2>/dev/null
+  sudo -n chown "$uid" "$data/z3-link-during-uninstall.jsonl" "$data/z3-helper-last.log" 2>/dev/null
+  sudo -n /usr/bin/log show --last 10m --style compact \
+    --predicate 'process == "tzlinkd" OR process == "systemsetup" OR process == "writeconfig" OR process == "timed" OR process == "tzd"' \
+    2>&1 | tail -n 600 >"$data/z3-zone-log.txt"
   cat "$data/z3-uninstall.txt"
   z3_fact uninstall "code:=$code"
   [ "$code" -eq 0 ] || { echo "the uninstaller exited $code"; bad=1; }

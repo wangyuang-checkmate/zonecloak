@@ -12,6 +12,9 @@ import ZCCore
 ///   no notice of a shutdown or a restart: those come from the agent (`sessionEnding`) and SIGTERM.
 /// - the network (SCDynamicStore State:/Network/Global/IPv4, /IPv6, /DNS, /Proxies): a change of
 ///   what can move the exit (`NetworkSignature`) reads the facts again and counts for the fast thaw.
+/// - the routing socket (route(4)): a route, an address or an interface that can move traffic
+///   (`RouteMessage.movesTraffic`) reads the facts again within a tenth of a second. A client's
+///   TUN coming and going changes only its own routes, which the keys above do not show.
 /// - the console user (State:/Users/ConsoleUser): ends a session's "ending" (spec v2 §3).
 /// - the zone link (Darwin notification com.apple.system.timezone, which notifyd posts at every
 ///   change of the link): the zone guard looks at once instead of at the next second.
@@ -34,6 +37,11 @@ final class SystemEvents {
     private var signals: [DispatchSourceSignal] = []
     private var signature: NetworkSignature?
     private var consoleUID: uid_t?
+    private var routes: DispatchSourceRead?
+    private var routeReadingPending = false
+    /// How long a burst of routing messages (a TUN's routes and addresses going together) is
+    /// given to end before the one reading it causes.
+    static let routeSettle: Double = 0.1
 
     init(helper: Helper) {
         self.helper = helper
@@ -43,6 +51,7 @@ final class SystemEvents {
         startSignals()
         startPower()
         startStore()
+        startRoutes()
         startZoneNotification()
     }
 
@@ -149,6 +158,57 @@ final class SystemEvents {
         var uid: uid_t = 0
         guard SCDynamicStoreCopyConsoleUser(store, &uid, nil) != nil else { return nil }
         return uid
+    }
+
+    // MARK: Routes
+
+    /// The routing socket, read on the core queue. Every message is read; one that can move
+    /// traffic starts a reading of the facts after `routeSettle`, and the ones that follow before
+    /// it starts join it (a reading under way is followed by one more, `refreshFacts`). Whether the
+    /// lock holds is then decided from the facts, as after any other reading; `lastChange` (the
+    /// fast thaw's change) stays with the keys above.
+    private func startRoutes() {
+        let socketFD = socket(AF_ROUTE, SOCK_RAW, AF_UNSPEC)
+        guard socketFD >= 0 else {
+            helper.log.write("route notices are not available")
+            return
+        }
+        guard fcntl(socketFD, F_SETFL, fcntl(socketFD, F_GETFL, 0) | O_NONBLOCK) == 0 else {
+            close(socketFD)
+            helper.log.write("route notices could not be set up")
+            return
+        }
+        let source = DispatchSource.makeReadSource(fileDescriptor: socketFD, queue: helper.core)
+        source.setEventHandler { [weak self] in self?.readRoutes(socketFD) }
+        source.setCancelHandler { close(socketFD) }
+        source.resume()
+        routes = source
+    }
+
+    /// Called on the core queue.
+    private func readRoutes(_ socketFD: Int32) {
+        var buffer = [UInt8](repeating: 0, count: 4096)
+        var moved = false
+        // One message per read, until none is left or a few hundred were read: the source fires
+        // again for the rest, and the core queue is not held by a storm of them.
+        for _ in 0..<256 {
+            let count = buffer.withUnsafeMutableBytes { read(socketFD, $0.baseAddress, $0.count) }
+            if count > 0 {
+                if !moved && RouteMessage.movesTraffic(buffer[0..<count]) { moved = true }
+                continue
+            }
+            if count < 0 && errno == EINTR { continue }
+            // Messages the socket had no room for (ENOBUFS) may have been ones that count.
+            if count < 0 && errno == ENOBUFS { moved = true; continue }
+            break
+        }
+        guard moved, !routeReadingPending else { return }
+        routeReadingPending = true
+        helper.core.asyncAfter(deadline: .now() + SystemEvents.routeSettle) { [weak self] in
+            guard let self = self else { return }
+            self.routeReadingPending = false
+            self.helper.refreshFacts("routes")
+        }
     }
 
     // MARK: The zone link

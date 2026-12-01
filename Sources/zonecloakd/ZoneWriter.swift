@@ -48,27 +48,84 @@ enum ZoneWriting {
         return Outcome(ok: link != nil, method: "link", link: link ?? RootFiles.linkText(localtime))
     }
 
+    /// How a restore of the link went, for the log: never the link's text, which names the real zone.
+    struct Restored {
+        var ok: Bool
+        /// "unchanged", "systemsetup", "link", "removed" or "failed".
+        var method: String
+        /// What the link had become each time it moved away in the seconds after it was put back
+        /// ("absent", "not a link", "another target"), and was put back once more.
+        var movedAway: [String] = []
+
+        var logText: String {
+            ok ? "back (\(method)" + (movedAway.isEmpty ? ")" : "; it moved away \(movedAway.count) times and was put back again: \(movedAway.joined(separator: ", ")))")
+                : "not back (\(method))"
+        }
+    }
+
     /// Puts the link back to the exact text it had before the helper (`nil`: there was none).
-    /// Nothing is written when it holds that text already. Blocking.
-    static func restore(original: String?, listed: [String]?) -> Bool {
+    /// Nothing is written when it holds that text already. Then the link is watched for a few
+    /// seconds (`holdRestored`): what the restore of the fixes just before it may set off in the
+    /// system (a zone written again) must not be what is left. Blocking.
+    static func restore(original: String?, listed: [String]?) -> Restored {
+        var restored = putBack(original: original, listed: listed)
+        if restored.ok {
+            restored.movedAway = holdRestored(original)
+            restored.ok = RootFiles.linkText(localtime) == original
+        }
+        return restored
+    }
+
+    private static func putBack(original: String?, listed: [String]?) -> Restored {
         let current = RootFiles.linkText(localtime)
         guard let text = original else {
             // No link before: the helper's link goes.
             var info = Darwin.stat()
-            guard lstat(localtime, &info) == 0 else { return true }
-            guard (info.st_mode & S_IFMT) == S_IFLNK, unlink(localtime) == 0 else { return false }
+            guard lstat(localtime, &info) == 0 else { return Restored(ok: true, method: "unchanged") }
+            guard (info.st_mode & S_IFMT) == S_IFLNK, unlink(localtime) == 0 else { return Restored(ok: false, method: "failed") }
             postSignificantTimeChange()
-            return true
+            return Restored(ok: true, method: "removed")
         }
-        if current == text { return true }
+        if current == text { return Restored(ok: true, method: "unchanged") }
         // The standard form, and a name systemsetup lists exactly: through tzlinkd, as any change.
         if let name = ZoneLinkText.zone(of: text), text == ZoneLinkText.text(for: name), listed?.contains(name) == true {
             let result = Runner.run("/usr/sbin/systemsetup", ["-settimezone", name], timeout: 30)
-            if SystemsetupParse.setSucceeded(status: result.status, output: result.output), awaitLink({ $0 == text }) != nil { return true }
+            if SystemsetupParse.setSucceeded(status: result.status, output: result.output), awaitLink({ $0 == text }) != nil {
+                return Restored(ok: true, method: "systemsetup")
+            }
         }
-        guard relink(to: text) else { return false }
+        guard relink(to: text) else { return Restored(ok: false, method: "failed") }
         postSignificantTimeChange()
-        return awaitLink { $0 == text } != nil
+        return Restored(ok: awaitLink { $0 == text } != nil, method: "link")
+    }
+
+    /// Watches the link for `seconds` after a restore; each time it is not `text` (`nil`: no link),
+    /// it is put back once more, at most `times` times. What it had become, each time. Blocking.
+    static func holdRestored(_ text: String?, seconds: Double = 3, times: Int = 3) -> [String] {
+        var seen: [String] = []
+        let deadline = Date().addingTimeInterval(seconds)
+        while Date() < deadline {
+            let current = RootFiles.linkText(localtime)
+            if current != text {
+                guard seen.count < times else { break }
+                seen.append(kind(of: current))
+                if let text = text {
+                    _ = relink(to: text)
+                } else {
+                    unlink(localtime)
+                }
+                postSignificantTimeChange()
+            }
+            usleep(100_000)
+        }
+        return seen
+    }
+
+    /// What the link is when it is not the text looked for: for the log, without the text.
+    static func kind(of text: String?) -> String {
+        if text != nil { return "another target" }
+        var info = Darwin.stat()
+        return lstat(localtime, &info) != 0 && errno == ENOENT ? "absent" : "not a link"
     }
 
     /// The link once it passes `test`, waiting up to `seconds` for it (polled every 50 ms).
