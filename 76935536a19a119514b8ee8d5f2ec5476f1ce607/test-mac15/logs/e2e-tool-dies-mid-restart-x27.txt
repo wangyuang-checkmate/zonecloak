@@ -1,8 +1,0 @@
-zone set to Asia/Tokyo
-rule: ZCFixture → follow (ask)
-pids=['33458'], report: pid=33458 zone=GMT TZ=None
-On    Asia/Tokyo UTC+9 · manual
-⚠ not protected after login
-ZCFixture    restarting
-pids=['33501'], report: pid=33501 zone=Asia/Tokyo TZ=Asia/Tokyo
-state: active
