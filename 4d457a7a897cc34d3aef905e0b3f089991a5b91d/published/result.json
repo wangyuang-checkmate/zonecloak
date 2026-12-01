@@ -1,0 +1,74 @@
+{
+ "commit": "4d457a7a897cc34d3aef905e0b3f089991a5b91d",
+ "experiments": {
+  "published": {
+   "data": [],
+   "summary": "v0.2.1 installs from its public address the way the README says, opens its window, answers, and uninstalls",
+   "verdict": "PASS"
+  }
+ },
+ "host": {
+  "browsers": {
+   "chrome": "158.0.8127.37",
+   "edge": "158.0.4370.33",
+   "firefox": "160.0.1",
+   "safari": "27.0.1"
+  },
+  "build": "26A434",
+  "machine": "arm64",
+  "managername": "Aqua",
+  "sip": "disabled",
+  "sip_raw": "system integrity protection status: disabled.",
+  "sw_vers": "27.0.1",
+  "swift": "Apple Swift version 6.4 (swiftlang-6.4.0.34.1 clang-2100.3.34.1)",
+  "system": "Darwin",
+  "xcode": "Xcode 27.1 Build version 27A9275"
+ },
+ "job": "published",
+ "mode": "full",
+ "status": "pass",
+ "steps": [
+  {
+   "log": "logs/install-from-the-public-address.txt",
+   "name": "install from the public address",
+   "seconds": 5,
+   "status": "pass"
+  },
+  {
+   "log": "logs/the-installed-version-is-0.2.1.txt",
+   "name": "the installed version is 0.2.1",
+   "seconds": 0,
+   "status": "pass"
+  },
+  {
+   "log": "logs/the-app-answers.txt",
+   "name": "the app answers",
+   "seconds": 0,
+   "status": "pass"
+  },
+  {
+   "log": "logs/the-window-is-open-after-the-installation.txt",
+   "name": "the window is open after the installation",
+   "seconds": 0,
+   "status": "pass"
+  },
+  {
+   "log": "logs/self-check.txt",
+   "name": "self-check",
+   "seconds": 6,
+   "status": "pass"
+  },
+  {
+   "log": "logs/uninstall-with-the-released-uninstaller.txt",
+   "name": "uninstall with the released uninstaller",
+   "seconds": 1,
+   "status": "pass"
+  },
+  {
+   "log": "logs/nothing-installed-is-left.txt",
+   "name": "nothing installed is left",
+   "seconds": 0,
+   "status": "pass"
+  }
+ ]
+}
