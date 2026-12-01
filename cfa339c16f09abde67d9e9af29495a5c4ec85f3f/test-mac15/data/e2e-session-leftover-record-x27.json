@@ -1,0 +1,30 @@
+{
+  "entries" : [
+    {
+      "ours" : {
+        "string" : {
+          "_0" : "Asia\/Tokyo"
+        }
+      },
+      "target" : {
+        "sessionEnv" : {
+          "name" : "TZ"
+        }
+      },
+      "writtenAt" : 1796089413.270457
+    },
+    {
+      "ours" : {
+        "string" : {
+          "_0" : "Asia\/Tokyo"
+        }
+      },
+      "target" : {
+        "sessionEnv" : {
+          "name" : "__XPC_TZ"
+        }
+      },
+      "writtenAt" : 1796089413.270457
+    }
+  ]
+}
