@@ -1,0 +1,5 @@
+ci/smoke.sh: line 146:  1569 Terminated: 15          python3 -c 'import socket,time; s=socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(("127.0.0.1", 18080)); s.listen(1); time.sleep(12)'
+ci/smoke.sh: line 146:  1570 Terminated: 15          sudo -n python3 -c 'import socket,time; s=socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(("127.0.0.1", 18081)); s.listen(1); time.sleep(12)'
+18080 listening (socket-list)
+18081 listening (socket-list)
+18082 closed (socket-list)

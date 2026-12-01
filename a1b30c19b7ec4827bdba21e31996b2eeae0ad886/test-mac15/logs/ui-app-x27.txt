@@ -1,0 +1,25 @@
+2026-12-01T23:33:34Z started for a command, version 0.3.0, process 1862, waited 0.0 s for the state directory
+2026-12-01T23:33:34Z the exit check: unconfirmed
+2026-12-01T23:33:35Z window at start: no (started to answer a command)
+2026-12-01T23:33:42Z process 2075, started, leaves after 0.1 s: the agent is already running as process 1862; asked process 1862 for its window
+2026-12-01T23:33:45Z quitting
+2026-12-01T23:33:46Z started, version 0.3.0, process 2120, waited 0.0 s for the state directory
+2026-12-01T23:33:46Z the exit check: unconfirmed
+2026-12-01T23:33:46Z window at start: yes (opened by a person)
+2026-12-01T23:33:46Z quitting
+2026-12-01T23:33:47Z started for a command, version 0.3.0, process 2155, waited 0.0 s for the state directory
+2026-12-01T23:33:47Z the exit check: unconfirmed
+2026-12-01T23:33:47Z window at start: no (started to answer a command)
+2026-12-01T23:33:47Z quitting
+2026-12-01T23:33:47Z started for a command, version 0.3.0, process 2169, waited 0.0 s for the state directory
+2026-12-01T23:33:47Z the exit check: unconfirmed
+2026-12-01T23:33:48Z window at start: no (started to answer a command)
+2026-12-01T23:35:18Z quitting
+2026-12-01T23:35:19Z started for a command, version 0.3.0, process 3974, waited 0.0 s for the state directory
+2026-12-01T23:35:19Z the exit check: unconfirmed
+2026-12-01T23:35:20Z window at start: no (started to answer a command)
+2026-12-01T23:35:29Z quitting
+2026-12-01T23:35:30Z started for a command, version 0.3.0, process 4233, waited 0.0 s for the state directory
+2026-12-01T23:35:30Z the exit check: unconfirmed
+2026-12-01T23:35:30Z window at start: no (started to answer a command)
+2026-12-01T23:35:31Z quitting

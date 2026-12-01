@@ -1,0 +1,29 @@
+{"key": "host", "link": "/var/db/timezone/zoneinfo/UTC", "macos": "15.8.2", "sip": "System Integrity Protection status: disabled."}
+{"dns": "192.168.64.1", "key": "network", "physical": "en0"}
+{"code": 0, "key": "install", "update": "0.2.1"}
+{"found": "root 755", "key": "file", "path": "/Library/PrivilegedHelperTools/dev.lumen.helper"}
+{"found": "root 644", "key": "file", "path": "/Library/LaunchDaemons/dev.lumen.helper.plist"}
+{"found": "root 700", "key": "file", "path": "/Library/Application Support/dev.lumen.helper"}
+{"found": "root 600", "key": "file", "path": "/Library/Application Support/dev.lumen.helper/pin"}
+{"found": "root 600", "key": "file", "path": "/Library/Application Support/dev.lumen.helper/owner"}
+{"found": "root 755", "key": "file", "path": "/Library/Application Support/dev.lumen.helper.pub"}
+{"found": "root 644", "key": "file", "path": "/Library/Application Support/dev.lumen.helper.pub/helper.pin"}
+{"found": "root 755", "key": "file", "path": "/Applications/ZoneCloak.app"}
+{"key": "agentAfterKill", "seconds": 5}
+{"key": "agentAfterQuit", "seconds": 5}
+{"key": "node", "name": "Z3 Node A"}
+{"interface": "utun4", "key": "tunnel"}
+{"before": "There aren't any DNS Servers set on Ethernet. ", "key": "dns", "service": "Ethernet"}
+{"key": "status", "met": true, "name": "follow", "seconds": 14}
+{"accepted": "America/Los_Angeles", "key": "follow", "link": "America/Los_Angeles", "original": "UTC"}
+{"key": "node", "name": "Z3 Node A"}
+{"interface": "utun4", "key": "tunnel"}
+{"key": "node", "name": "Z3 Node B"}
+{"key": "hooks", "withoutMarker": 4}
+{"key": "node", "name": "Z3 Node A"}
+{"interface": "utun4", "key": "tunnel"}
+{"flags": "none", "key": "auth", "name": "without-approval", "status": "-60005"}
+{"flags": "extend,interact,destroy", "key": "auth", "name": "with-password", "status": "0"}
+{"flags": "none", "key": "auth", "name": "not-kept", "status": "-60005"}
+{"flags": "extend,destroy", "key": "auth", "name": "wrong-password", "status": "-60005"}
+{"code": 0, "key": "uninstall"}
