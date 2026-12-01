@@ -45,6 +45,10 @@ public enum EnvironmentProbe {
                 let kind = EnvironmentParse.path(ofInterface: entry.name)
                 return (kind == .physical || kind == .unknown) && EnvironmentParse.isGlobalIPv6(entry.address)
             },
+            uplinkHasIPv4: interfaces.contains { entry in
+                let kind = EnvironmentParse.path(ofInterface: entry.name)
+                return (kind == .physical || kind == .unknown) && EnvironmentParse.isRoutableIPv4(entry.address)
+            },
             computerNameLooksPersonal: computerNameLooksPersonal())
     }
 

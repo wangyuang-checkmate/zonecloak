@@ -68,6 +68,10 @@ public struct EnvironmentFacts: Equatable, Sendable {
     /// An interface that is not a tunnel (Wi-Fi, Ethernet, a PPPoE uplink…) has a global IPv6
     /// address, whose prefix names the provider. Any app can read it without going online.
     public var globalIPv6OutsideTunnel: Bool
+    /// An interface that is not a tunnel has an IPv4 address that is not link-local. Without one
+    /// the network is IPv6-only, whatever IPv4 routes a TUN adds: turning IPv6 off there cuts
+    /// the Mac (and the VPN client's own way to its server) off.
+    public var uplinkHasIPv4: Bool
     /// The computer's names (the one in Sharing, the local host name) look like they carry a
     /// person's name. `nil` when they could not be read.
     public var computerNameLooksPersonal: Bool?
@@ -75,7 +79,7 @@ public struct EnvironmentFacts: Equatable, Sendable {
     public init(os: String = "", sip: SIPState = .unknown, systemZone: ZoneID? = nil, storedCityZones: [ZoneID?] = [],
                 locationServices: Bool? = nil, automaticZone: Bool? = nil, automaticZoneConfirmed: Bool = false, proxy: Proxy = .none,
                 ipv4: Path = .unknown, ipv6: Path = .unknown, dns: [Path] = [], dnsBound: Bool = false, fakeIPDNS: Bool = false,
-                globalIPv6OutsideTunnel: Bool = false, computerNameLooksPersonal: Bool? = nil) {
+                globalIPv6OutsideTunnel: Bool = false, uplinkHasIPv4: Bool = true, computerNameLooksPersonal: Bool? = nil) {
         self.os = os
         self.sip = sip
         self.systemZone = systemZone
@@ -90,6 +94,7 @@ public struct EnvironmentFacts: Equatable, Sendable {
         self.dnsBound = dnsBound
         self.fakeIPDNS = fakeIPDNS
         self.globalIPv6OutsideTunnel = globalIPv6OutsideTunnel
+        self.uplinkHasIPv4 = uplinkHasIPv4
         self.computerNameLooksPersonal = computerNameLooksPersonal
     }
 }
@@ -152,7 +157,8 @@ public enum EnvironmentCheck {
         // names. With a tunnel, the system proxy changes nothing that matters here: what follows
         // it ends up in the same client, through the tunnel.
         let primary = facts.ipv4 == .none ? facts.ipv6 : facts.ipv4
-        let ipv4Works = facts.ipv4 != .none
+        // Whether the network itself has IPv4: a TUN's IPv4 routes do not say so.
+        let ipv4Works = facts.ipv4 != .none && facts.uplinkHasIPv4
         switch (primary, facts.proxy) {
         case (.tunnel, _):
             lines.append(line("vpn", .good, .envVPNTunnel))
@@ -228,7 +234,9 @@ public enum EnvironmentCheck {
         }) {
             lines.append(line("city", .problem, .envCityOther, .envAdviceCity))
         } else if facts.storedCityZones.contains(where: { $0 == nil }) || meant == nil {
-            lines.append(line("city", .attention, .envCityUnreadable, .envAdviceCity))
+            // Current systems keep the place as an Apple Maps identifier, which cannot be read
+            // here: this line cannot become fine, and the advice says so.
+            lines.append(line("city", .attention, .envCityUnreadable, .envAdviceCityUnreadable))
         } else {
             lines.append(line("city", .good, .envCitySame))
         }
@@ -363,6 +371,12 @@ public enum EnvironmentParse {
         case .ipv4: return address.bytes[0] == 169 && address.bytes[1] == 254
         case .ipv6: return address.bytes[0] == 0xFE && (address.bytes[1] & 0xC0) == 0x80
         }
+    }
+
+    /// An IPv4 address an uplink can use: not loopback, not link-local, not unspecified.
+    public static func isRoutableIPv4(_ text: String) -> Bool {
+        guard let address = IPAddress(text), address.family == .ipv4 else { return false }
+        return address.bytes[0] != 127 && address.bytes[0] != 0 && !(address.bytes[0] == 169 && address.bytes[1] == 254)
     }
 
     /// A global unicast IPv6 address (2000::/3): one the provider hands out, routable on the internet.

@@ -118,7 +118,10 @@ final class EnvironmentTests: XCTestCase {
         expect("city", with { $0.storedCityZones = ["Asia/Tokyo", "Asia/Shanghai"] }, .problem, .envCityOther, advice: .envAdviceCity)
         // An entry whose zone cannot be read does not hide one that gives the place away.
         expect("city", with { $0.storedCityZones = [nil, "Asia/Shanghai"] }, .problem, .envCityOther, advice: .envAdviceCity)
-        expect("city", with { $0.storedCityZones = [nil] }, .attention, .envCityUnreadable, advice: .envAdviceCity)
+        // An entry kept as a map identifier cannot be read: the advice does not promise it will turn fine.
+        expect("city", with { $0.storedCityZones = [nil] }, .attention, .envCityUnreadable, advice: .envAdviceCityUnreadable)
+        expect("city", with { $0.storedCityZones = [nil, nil, "Asia/Tokyo"] }, .attention, .envCityUnreadable,
+               advice: .envAdviceCityUnreadable)
         // The state 0.2 leaves a Mac in: the system zone and the stored city still the real
         // ones, a target chosen. Apps started by ZoneCloak get the target and can read the city.
         expect("city", with { $0.systemZone = "Asia/Shanghai"; $0.storedCityZones = ["Asia/Shanghai"] }, .problem, .envCityOther,
@@ -126,7 +129,7 @@ final class EnvironmentTests: XCTestCase {
         // With no target, the system zone is what apps are meant to see.
         expect("city", with { $0.systemZone = "Asia/Shanghai"; $0.storedCityZones = ["Asia/Shanghai"] }, .good, .envCitySame, target: nil)
         expect("city", with { $0.systemZone = nil; $0.storedCityZones = ["Asia/Tokyo"] }, .attention, .envCityUnreadable,
-               advice: .envAdviceCity, target: nil)
+               advice: .envAdviceCityUnreadable, target: nil)
     }
 
     func testAnIPv6OnlyNetworkIsNeitherOfflineNorToldToTurnIPv6Off() {
@@ -138,6 +141,12 @@ final class EnvironmentTests: XCTestCase {
         expect("vpn", with { $0.ipv4 = .none; $0.ipv6 = .none }, .info, .envVPNOffline)
         // Where IPv4 works, turning IPv6 off is the advice.
         expect("ipv6", with { $0.ipv4 = .tunnel; $0.ipv6 = .physical }, .problem, .envIPv6Physical, advice: .envAdviceIPv6LinkLocal)
+        // A TUN's IPv4 routes on an IPv6-only uplink do not make it a network with IPv4: turning
+        // IPv6 off would cut the client's own way to its server.
+        let tunOnIPv6Only = with { $0.ipv4 = .tunnel; $0.ipv6 = .physical; $0.globalIPv6OutsideTunnel = true; $0.uplinkHasIPv4 = false }
+        expect("vpn", tunOnIPv6Only, .good, .envVPNTunnel)
+        expect("ipv6", tunOnIPv6Only, .problem, .envIPv6Physical, advice: .envAdviceIPv6Tunnel)
+        expect("ipv6Address", tunOnIPv6Only, .problem, .envIPv6AddressPresent, advice: .envAdviceIPv6OnlyNetwork)
     }
 
     /// Apple's configd binds the resolver of servers the network handed out to that network's
@@ -331,6 +340,12 @@ final class EnvironmentTests: XCTestCase {
         }
         for address in ["198.17.255.255", "198.20.0.1", "10.0.0.1", "2001:db8::1", "x"] {
             XCTAssertFalse(EnvironmentParse.isFakeIP(address), address)
+        }
+        for address in ["192.168.1.5", "10.0.0.2", "100.64.1.1", "198.18.0.1"] {
+            XCTAssertTrue(EnvironmentParse.isRoutableIPv4(address), address)
+        }
+        for address in ["127.0.0.1", "169.254.3.4", "0.0.0.0", "fe80::1", "2001:db8::1", "x"] {
+            XCTAssertFalse(EnvironmentParse.isRoutableIPv4(address), address)
         }
         for address in ["fe80::1", "febf::1", "169.254.10.20"] {
             XCTAssertTrue(EnvironmentParse.isLinkLocal(address), address)

@@ -353,6 +353,7 @@ public enum StringKey: String, CaseIterable, Sendable {
     case envCityUnreadable
     case envCitySame
     case envAdviceCity
+    case envAdviceCityUnreadable
     case envLocationOn
     case envLocationOff
     case envLocationUnknown
@@ -844,8 +845,8 @@ public enum Strings {
         case .envDNSUnknown:
             return ("DNS：读不到系统的 DNS 服务器，或看不出它们走哪块网卡。", "DNS: the system's DNS servers could not be read, or which interface they use could not be told.")
         case .envDNSLocal:
-            return ("DNS：由这台 Mac 上的一个程序回答（多半是 VPN 客户端）；它再向哪里查询，从这里看不出来。",
-                    "DNS: a program on this Mac answers it (most likely the VPN client); where that program asks in turn cannot be seen from here.")
+            return ("DNS：系统的 DNS 查询交给这台 Mac 上的一个程序回答（多半是 VPN 客户端）。它是谁、自己再向哪里查询，从这里看不出来。",
+                    "DNS: the system's DNS queries go to a program on this Mac (most likely the VPN client). Which program, and where it asks in turn, cannot be seen from here.")
         case .envDNSNoRoute: return ("DNS：没有去往 DNS 服务器的路由。", "DNS: there is no route to the DNS servers.")
         case .envDNSFakeIP:
             return ("DNS：系统的 DNS 服务器是隧道里由 VPN 客户端回答的地址。客户端自己向上游查询时是否也经代理，从这里看不出来。",
@@ -889,6 +890,9 @@ public enum Strings {
             return ("系统设置 > 通用 > 日期与时间：关掉自动设定时区，在“最近的城市”里选一个 VPN 所在地的城市，再检查一次。仍然报这一项的话，是系统早先留下的记录，改设置不会改写它；0.3.0 的系统助手会清掉它。",
                     "System Settings > General > Date & Time: turn off automatic time zone, pick a city where the VPN exits under Closest City, and check again. If this is still reported, it is an entry the system left earlier, which the setting does not rewrite; the system helper of 0.3.0 removes it.")
 
+        case .envAdviceCityUnreadable:
+            return ("系统设置 > 通用 > 日期与时间：确认“最近的城市”是 VPN 所在地的城市。较新的系统用地图编号记下城市，从这里读不出是哪里，所以改完这一项也不会变成“正常”。",
+                    "System Settings > General > Date & Time: make sure Closest City is a city where the VPN exits. Newer systems keep the city as a map identifier, which cannot be read here, so this line stays as it is after the change.")
         case .envLocationOn:
             return ("定位服务：开着。获得授权的应用能拿到这台 Mac 的真实位置，与 VPN 无关。", "Location Services: on. Apps you have allowed get this Mac's real location, whatever the VPN does.")
         case .envLocationOff: return ("定位服务：关着。", "Location Services: off.")
