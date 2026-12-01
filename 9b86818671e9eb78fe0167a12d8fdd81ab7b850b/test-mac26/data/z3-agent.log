@@ -1,0 +1,11 @@
+2026-12-01T20:50:51Z started for a command, version 0.2.1, process 1470, waited 0.0 s for the state directory
+2026-12-01T20:50:52Z window at start: no (started to answer a command); 59 s after the login, login item not-found, marked as a login-item start: false, opened by event oapp
+2026-12-01T20:50:56Z started by launchd, version 0.3.0-dev, process 1708, waited 0.0 s for the state directory
+2026-12-01T20:50:56Z migration: migration: 2 protected, 1 note(s), 0 outside changes taken back, 0 not, 3 files removed, 0 logs scrubbed
+2026-12-01T20:50:56Z window at start: no (started by launchd as the agent)
+2026-12-01T20:50:56Z process 1712, started for a command, leaves after 0.1 s: the agent is already running as process 1708
+2026-12-01T20:51:07Z started by launchd, version 0.3.0-dev, process 2058, waited 0.0 s for the state directory
+2026-12-01T20:51:07Z window at start: no (started by launchd as the agent)
+2026-12-01T20:51:12Z quitting
+2026-12-01T20:51:17Z started by launchd, version 0.3.0-dev, process 2274, waited 0.0 s for the state directory
+2026-12-01T20:51:17Z window at start: no (started by launchd as the agent)

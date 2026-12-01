@@ -1,0 +1,62 @@
+[20:50:47] step: z3: prepare: mihomo, the auth harness, the fixture (x27)
+[20:50:50] step: z3: the released 0.2.1 with rules and a login item (x27)
+[20:50:53] step: z3: install (the README's pipe) (x27)
+[20:50:57] step: z3: the old rules reached the helper, the old login item is off (x27)
+[20:50:58] step: z3: every part installed as it should be (x27)
+[20:50:59] step: z3: the agent under launchd (H2-gui) (x27)
+[20:51:18] step: z3: a VPN: a node and a client core with TUN (x27)
+[20:51:19] step: z3: the exit is confirmed through the node and the zone follows (x27)
+[20:52:04] step FAILED (1): z3: the exit is confirmed through the node and the zone follows (x27)
+the zone link did not move to the accepted zone
+[20:52:04] step: z3: the protected apps run while the lock is clear (x27)
+[20:52:13] step: z3: the core stops: frozen within 1 s (x27)
+[20:52:15] step FAILED (1): z3: the core stops: frozen within 1 s (x27)
+{"all": 1.412, "gone": [], "label": "freeze", "seconds": {"3210": 1.412, "3214": 1.412, "3225": 1.412, "3227": 1.412, "3228": 1.412, "3234": 1.412, "3236": 1.412, "3238": 1.412, "3298": 1.412, "3310": 1.412, "3440": 1.412}, "want": "stopped"}
+not every protected process was stopped within 1 s of the change (0.2 s of it before the change): {'3210': 1.412, '3214': 1.412, '3225': 1.412, '3227': 1.412, '3228': 1.412, '3234': 1.412, '3236': 1.412, '3238': 1.412, '3298': 1.412, '3310': 1.412, '3440': 1.412}
+ 3210     1 T    /Users/runner/Applications/ZCZ3Fixture.app/Contents/MacOS/zcz3fixture
+ 3214     1 T    /System/Volumes/Preboot/Cryptexes/App/System/Applications/Safari.app/Contents/MacOS/Safari
+ 3225     1 Ts   /System/Volumes/Preboot/Cryptexes/App/System/Applications/Safari.app/Contents/XPCServices/com.apple.Safari.SandboxBroker.xpc/Contents/MacOS/com.apple.Safari.SandboxBroker
+ 3227     1 Ts   /System/Volumes/Preboot/Cryptexes/App/System/Library/StagedFrameworks/Safari/WebPrivacy.framework/Versions/A/XPCServices/com.apple.WebPrivacy.Service.xpc/Contents/MacOS/com.apple.WebPrivacy.Service
+ 3228     1 Ts   /System/Volumes/Preboot/Cryptexes/App/System/Library/StagedFrameworks/Safari/WebKit.framework/Versions/A/XPCServices/com.apple.WebKit.WebContent.xpc/Contents/MacOS/com.apple.WebKit.WebContent
+ 3234     1 Ts   /System/Library/Frameworks/AudioToolbox.framework/XPCServices/com.apple.audio.SandboxHelper.xpc/Contents/MacOS/com.apple.audio.SandboxHelper
+ 3236     1 Ts   /System/Volumes/Preboot/Cryptexes/App/System/Library/StagedFrameworks/Safari/WebKit.framework/Versions/A/XPCServices/com.apple.WebKit.Networking.xpc/Contents/MacOS/com.apple.WebKit.Networking
+ 3238     1 Ts   /System/Volumes/Preboot/Cryptexes/App/System/Library/StagedFrameworks/Safari/SafariShared.framework/Versions/A/XPCServices/com.apple.Safari.SearchHelper.xpc/Contents/MacOS/com.apple.Safari.SearchHelper
+ 3298     1 Ts   /System/Library/Frameworks/AppKit.framework/Versions/C/XPCServices/com.apple.appkit.xpc.openAndSavePanelService.xpc/Contents/MacOS/com.apple.appkit.xpc.openAndSavePanelService
+ 3310     1 Ts   /System/Library/Frameworks/QuickLookUI.framework/Versions/A/XPCServices/QuickLookUIService.xpc/Contents/MacOS/QuickLookUIService
+ 3440     1 Ts   /System/Volumes/Preboot/Cryptexes/App/System/Library/StagedFrameworks/Safari/WebKit.framework/Versions/A/XPCServices/com.apple.WebKit.WebContent.xpc/Contents/MacOS/com.apple.WebKit.WebContent
+[20:52:15] step: z3: a protected app opened during the freeze is stopped (x27)
+[20:52:16] step: z3: the core comes back: running once confirmed (x27)
+[20:52:40] step: z3: the node changes: frozen until confirmed (x27)
+[20:52:45] step: z3: the session ends: running; it resumes: frozen (x27)
+[20:52:55] step FAILED (1): z3: the session ends: running; it resumes: frozen (x27)
+{"all": null, "gone": [4538, 4539], "label": "session-frozen", "seconds": {"3214": 9.226, "3225": 9.226, "3227": 9.226, "3228": 9.226, "3234": 9.226, "3236": 9.226, "3238": 9.226, "3298": 9.226, "3310": 9.226, "3440": 9.226, "3548": 9.226, "4533": 9.226, "4538": null, "4539": null}, "want": "stopped"}
+[20:52:55] step: z3: the administrator's approval, measured (H1-auth) (x27)
+[20:53:03] skip: z3: the agent's own administrator path (x27) (a real click only; the helper's side is measured by the H1-auth step)
+[20:53:03] step: z3: uninstall: the zone is back, nothing is left (x27)
+[20:53:06] step FAILED (1): z3: uninstall: the zone is back, nothing is left (x27)
+0 change(s) ZoneCloak made in your own settings undone.
+What the system helper changed (the system time zone, the privacy fixes) is put back by the uninstaller, as an administrator.
+==> 从 launchd 取下 ZoneCloak 的代理 / Taking ZoneCloak's agent out of launchd
+==> 需要管理员权限的部分（sudo 会询问一次你的密码） / The part that needs an administrator: sudo asks for your password once
+  系统助手还原它改过的一切（系统时区、各项修正），受保护的 App 冻结着还原，然后解冻
+  the system helper puts back everything it changed (the system time zone, the fixes) with the protected apps still frozen, then lets them go
+  然后取下并删除系统助手、它的数据、授权规则 dev.lumen.helper.manage 和 App
+  then the system helper, its data, the authorization right dev.lumen.helper.manage and the app are removed
+==> 系统助手还原它改过的一切 / The system helper puts back everything it changed
+    restored
+==> 取下并删除系统助手 / Taking the system helper out of launchd and removing it
+  已删除 / removed: /Library/LaunchDaemons/dev.lumen.helper.plist
+  已删除 / removed: /Library/PrivilegedHelperTools/dev.lumen.helper
+  已删除 / removed: /Library/Application Support/dev.lumen.helper
+  已删除 / removed: /Library/Application Support/dev.lumen.helper.pub
+  已删除授权规则 / removed the authorization right: dev.lumen.helper.manage
+==> 删除 App / Removing the app
+  已删除 / removed: /Applications/ZoneCloak.app
+==> 删除代理、状态目录和 App 自己的偏好设置 / Removing the agent, the state directory and the app's own preferences
+  已删除 / removed: /Users/runner/Library/LaunchAgents/dev.lumen.agent.plist
+  已删除状态目录 / removed the state directory: /Users/runner/Library/Application Support/ZoneCloak
+  已删除 / removed: /var/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/C/app.zonecloak.ZoneCloak
+ZoneCloak 已卸载 / ZoneCloak has been uninstalled.
+the zone link is , was /var/db/timezone/zoneinfo/UTC
+{"all": 0.0, "gone": [], "label": "after-uninstall", "seconds": {"3214": 0.0, "3548": 0.0}, "want": "running"}
+[20:53:06] verdict: Z3 = FAIL (see the z3 steps)

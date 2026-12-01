@@ -1,0 +1,13 @@
+{"all": 1.412, "gone": [], "label": "freeze", "seconds": {"3210": 1.412, "3214": 1.412, "3225": 1.412, "3227": 1.412, "3228": 1.412, "3234": 1.412, "3236": 1.412, "3238": 1.412, "3298": 1.412, "3310": 1.412, "3440": 1.412}, "want": "stopped"}
+not every protected process was stopped within 1 s of the change (0.2 s of it before the change): {'3210': 1.412, '3214': 1.412, '3225': 1.412, '3227': 1.412, '3228': 1.412, '3234': 1.412, '3236': 1.412, '3238': 1.412, '3298': 1.412, '3310': 1.412, '3440': 1.412}
+ 3210     1 T    /Users/runner/Applications/ZCZ3Fixture.app/Contents/MacOS/zcz3fixture
+ 3214     1 T    /System/Volumes/Preboot/Cryptexes/App/System/Applications/Safari.app/Contents/MacOS/Safari
+ 3225     1 Ts   /System/Volumes/Preboot/Cryptexes/App/System/Applications/Safari.app/Contents/XPCServices/com.apple.Safari.SandboxBroker.xpc/Contents/MacOS/com.apple.Safari.SandboxBroker
+ 3227     1 Ts   /System/Volumes/Preboot/Cryptexes/App/System/Library/StagedFrameworks/Safari/WebPrivacy.framework/Versions/A/XPCServices/com.apple.WebPrivacy.Service.xpc/Contents/MacOS/com.apple.WebPrivacy.Service
+ 3228     1 Ts   /System/Volumes/Preboot/Cryptexes/App/System/Library/StagedFrameworks/Safari/WebKit.framework/Versions/A/XPCServices/com.apple.WebKit.WebContent.xpc/Contents/MacOS/com.apple.WebKit.WebContent
+ 3234     1 Ts   /System/Library/Frameworks/AudioToolbox.framework/XPCServices/com.apple.audio.SandboxHelper.xpc/Contents/MacOS/com.apple.audio.SandboxHelper
+ 3236     1 Ts   /System/Volumes/Preboot/Cryptexes/App/System/Library/StagedFrameworks/Safari/WebKit.framework/Versions/A/XPCServices/com.apple.WebKit.Networking.xpc/Contents/MacOS/com.apple.WebKit.Networking
+ 3238     1 Ts   /System/Volumes/Preboot/Cryptexes/App/System/Library/StagedFrameworks/Safari/SafariShared.framework/Versions/A/XPCServices/com.apple.Safari.SearchHelper.xpc/Contents/MacOS/com.apple.Safari.SearchHelper
+ 3298     1 Ts   /System/Library/Frameworks/AppKit.framework/Versions/C/XPCServices/com.apple.appkit.xpc.openAndSavePanelService.xpc/Contents/MacOS/com.apple.appkit.xpc.openAndSavePanelService
+ 3310     1 Ts   /System/Library/Frameworks/QuickLookUI.framework/Versions/A/XPCServices/QuickLookUIService.xpc/Contents/MacOS/QuickLookUIService
+ 3440     1 Ts   /System/Volumes/Preboot/Cryptexes/App/System/Library/StagedFrameworks/Safari/WebKit.framework/Versions/A/XPCServices/com.apple.WebKit.WebContent.xpc/Contents/MacOS/com.apple.WebKit.WebContent
