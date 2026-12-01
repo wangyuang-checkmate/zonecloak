@@ -1,0 +1,16 @@
+ZoneCloak 0.2.1-dev environment check · macOS 27.0.1 (26A434)
+The report holds conclusions only: no zone names, cities, computer names or addresses.
+[Problem] VPN: traffic to the internet goes through Wi‑Fi or Ethernet and no system proxy is set: every app uses the real network directly. (If a router proxies for this Mac, that cannot be seen from here.)
+    → Turn on TUN (enhanced mode) in the client, so that every app's traffic enters the tunnel.
+[OK] IPv6: there is no IPv6 route to the internet, so no IPv6 traffic can go around the tunnel.
+[OK] IPv6 address: Wi‑Fi and Ethernet hold no public IPv6 address.
+[Problem] DNS: at least one DNS server is reached through Wi‑Fi or Ethernet, around the VPN: it (usually the provider or the router) sees the names you look up, and a web DNS leak test sees it.
+    → In the client, turn on DNS hijacking or fake-IP mode, so that the system's DNS server lies inside the tunnel.
+[Look] System zone: it differs from ZoneCloak's target zone. Apps not started by ZoneCloak (opened from the Dock, Finder or a link) see the system zone.
+    → Until 0.3.0, set it by hand: System Settings > General > Date & Time, turn off automatic time zone and set Closest City to a city where the VPN exits.
+[Problem] Selected city: the city kept in the system preferences belongs to another zone. Apps can read that city and its coordinates without asking for anything.
+    → System Settings > General > Date & Time: turn off automatic time zone, pick a city where the VPN exits under Closest City, and check again. If this is still reported, it is an entry the system left earlier, which the setting does not rewrite; the system helper of 0.3.0 removes it.
+[OK] Location Services: off.
+[OK] Automatic time zone: with Location Services off it cannot change the zone.
+[OK] Computer name: no person's name was found in it.
+[Note] System Integrity Protection: off.

@@ -1,0 +1,37 @@
+=== before uninstalling the running app (06:52:09)
+--- processes from the bundle
+66382     1 Tue Dec  1 06:52:02 2026     /Applications/ZoneCloak.app/Contents/MacOS/zonecloak
+--- state.lock
+app 66382
+--- the app's own log, last lines
+2026-12-01T06:51:46Z started for a command, version 0.2.1-dev, process 65697, waited 0.0 s for the state directory
+2026-12-01T06:51:46Z window at start: no (started to answer a command); 1285 s after the login, login item not-registered, marked as a login-item start: false, opened by event oapp
+2026-12-01T06:52:02Z started for a command, version 0.2.1-dev, process 66382, waited 0.0 s for the state directory
+2026-12-01T06:52:03Z window at start: no (started to answer a command); 1302 s after the login, login item enabled, marked as a login-item start: false, opened by event oapp
+--- copies of the app
+drwxr-xr-x  3 runner  staff  96 Dec  1 06:36 /Applications/ZoneCloak.app
+(none)
+
+=== before uninstalling the stopped app (06:52:14)
+--- processes from the bundle
+(none)
+--- state.lock
+app 66868
+--- the app's own log, last lines
+2026-12-01T06:52:13Z started for a command, version 0.2.1-dev, process 66868, waited 0.0 s for the state directory
+2026-12-01T06:52:13Z window at start: no (started to answer a command); 1312 s after the login, login item not-registered, marked as a login-item start: false, opened by event oapp
+--- copies of the app
+drwxr-xr-x  3 runner  staff  96 Dec  1 06:36 /Applications/ZoneCloak.app
+(none)
+
+=== before uninstalling without the app (06:52:18)
+--- processes from the bundle
+(none)
+--- state.lock
+app 67330
+--- the app's own log, last lines
+2026-12-01T06:52:17Z started for a command, version 0.2.1-dev, process 67330, waited 0.0 s for the state directory
+2026-12-01T06:52:17Z window at start: no (started to answer a command); 1317 s after the login, login item not-registered, marked as a login-item start: false, opened by event oapp
+--- copies of the app
+(none)
+
