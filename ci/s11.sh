@@ -242,7 +242,9 @@ t_update_from_released() {
   local base="https://github.com/${GITHUB_REPOSITORY:?}/releases/download/v$released" code version found
   # In two steps, unlike the README's pipe: a download that fails must fail this step, not hand
   # the shell an empty script.
-  env -u GH_TOKEN -u GITHUB_TOKEN curl -fsSL --retry 3 -o "$work/install-$released.sh" "$base/install.sh" \
+  # Into a file, so a retry starts over. Any error is retried: GitHub's download host once
+  # answered with a status of 618 (macOS 15.8.2, 2026-12-01), which --retry alone does not cover.
+  env -u GH_TOKEN -u GITHUB_TOKEN curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 -o "$work/install-$released.sh" "$base/install.sh" \
     || { echo "the installer of $released could not be downloaded (the release is gone, or the download failed)"; return 1; }
   found="$(shasum -a 256 "$work/install-$released.sh" | cut -d' ' -f1)"
   if [ "$found" != "$released_sha256" ]; then
