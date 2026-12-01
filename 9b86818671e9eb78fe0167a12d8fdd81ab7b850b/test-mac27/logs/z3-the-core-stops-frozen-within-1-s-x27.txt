@@ -1,0 +1,15 @@
+{"all": 8.934, "gone": [], "label": "freeze", "seconds": {"3677": 8.934, "3681": 8.934, "3783": 8.934, "3786": 8.934, "3790": 8.934, "3792": 8.934, "3793": 8.934, "3798": 8.934, "3815": 8.934, "3871": 8.934, "3887": 8.934, "3889": 8.934, "3890": 8.934}, "want": "stopped"}
+not every protected process was stopped within 1 s of the change (0.2 s of it before the change): {'3677': 8.934, '3681': 8.934, '3783': 8.934, '3786': 8.934, '3790': 8.934, '3792': 8.934, '3793': 8.934, '3798': 8.934, '3815': 8.934, '3871': 8.934, '3887': 8.934, '3889': 8.934, '3890': 8.934}
+ 3677     1 T    /Users/runner/Applications/ZCZ3Fixture.app/Contents/MacOS/zcz3fixture
+ 3681     1 T    /System/Volumes/Preboot/Cryptexes/App/System/Applications/Safari.app/Contents/MacOS/Safari
+ 3783     1 Ts   /System/Volumes/Preboot/Cryptexes/App/System/Applications/Safari.app/Contents/XPCServices/com.apple.Safari.SandboxBroker.xpc/Contents/MacOS/com.apple.Safari.SandboxBroker
+ 3786     1 Ts   /System/Library/Frameworks/WebKit.framework/Versions/A/XPCServices/com.apple.WebKit.WebContent.xpc/Contents/MacOS/com.apple.WebKit.WebContent
+ 3790     1 Ts   /System/Library/Frameworks/AudioToolbox.framework/XPCServices/com.apple.audio.SandboxHelper.xpc/Contents/MacOS/com.apple.audio.SandboxHelper
+ 3792     1 Ts   /System/Library/PrivateFrameworks/CascadeSets.framework/Versions/A/XPCServices/SetStoreUpdateService.xpc/Contents/MacOS/SetStoreUpdateService
+ 3793     1 Ts   /System/Library/Frameworks/WebKit.framework/Versions/A/XPCServices/com.apple.WebKit.Networking.xpc/Contents/MacOS/com.apple.WebKit.Networking
+ 3798     1 Ts   /System/Library/PrivateFrameworks/SafariShared.framework/Versions/A/XPCServices/com.apple.Safari.SearchHelper.xpc/Contents/MacOS/com.apple.Safari.SearchHelper
+ 3815     1 Ts   /System/Library/Frameworks/WebKit.framework/Versions/A/XPCServices/com.apple.WebKit.WebContent.xpc/Contents/MacOS/com.apple.WebKit.WebContent
+ 3871     1 Ts   /System/Library/Frameworks/AppKit.framework/Versions/C/XPCServices/com.apple.appkit.xpc.openAndSavePanelService.xpc/Contents/MacOS/com.apple.appkit.xpc.openAndSavePanelService
+ 3887     1 Ts   /System/Library/Frameworks/QuickLookUI.framework/Versions/A/XPCServices/QuickLookUIService.xpc/Contents/MacOS/QuickLookUIService
+ 3889     1 Ts   /System/Library/Frameworks/CoreMedia.framework/Versions/A/XPCServices/com.apple.CMExtensionBroker.xpc/Contents/MacOS/com.apple.CMExtensionBroker
+ 3890     1 Ts   /System/Library/PrivateFrameworks/CascadeSets.framework/Versions/A/XPCServices/SetStoreUpdateService.xpc/Contents/MacOS/SetStoreUpdateService
