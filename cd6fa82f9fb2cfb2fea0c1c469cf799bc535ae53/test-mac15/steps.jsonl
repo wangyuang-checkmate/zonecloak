@@ -1,0 +1,3 @@
+{"log": "logs/z3-the-administrator-s-approval-measured-H1-auth-x27.txt", "name": "z3: the administrator's approval, measured (H1-auth) (x27)", "seconds": 9, "status": "pass"}
+{"name": "z3: the agent's own administrator path (x27)", "note": "a real click only; the helper's side is measured by the H1-auth step", "seconds": 0, "status": "skip"}
+{"log": "logs/z3-uninstall-the-zone-is-back-nothing-is-left-x27.txt", "name": "z3: uninstall: the zone is back, nothing is left (x27)", "seconds": 23, "status": "pass"}

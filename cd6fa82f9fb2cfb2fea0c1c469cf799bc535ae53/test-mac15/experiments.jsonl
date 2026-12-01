@@ -1,0 +1,1 @@
+{"data": ["data/z3-summary.json"], "id": "Z3", "summary": "installed, followed the exit through a node, froze on a drop and a node change, thawed on confirmation, approved by an administrator, and uninstalled without leftovers", "verdict": "PASS"}

@@ -1,0 +1,10 @@
+2026-12-01T22:18:39Z started for a command, version 0.2.1, process 73933, waited 0.0 s for the state directory
+2026-12-01T22:18:39Z window at start: no (started to answer a command); 533 s after the login, login item not-found, marked as a login-item start: false, opened by event oapp
+2026-12-01T22:18:44Z started by launchd, version 0.3.0-dev, process 74265, waited 0.0 s for the state directory
+2026-12-01T22:18:45Z migration: migration: 2 protected, 1 note(s), 0 outside changes taken back, 0 not, 3 files removed, 0 logs scrubbed
+2026-12-01T22:18:45Z window at start: no (started by launchd as the agent)
+2026-12-01T22:18:55Z started by launchd, version 0.3.0-dev, process 74603, waited 0.0 s for the state directory
+2026-12-01T22:18:55Z window at start: no (started by launchd as the agent)
+2026-12-01T22:19:00Z quitting
+2026-12-01T22:19:06Z started by launchd, version 0.3.0-dev, process 74899, waited 0.0 s for the state directory
+2026-12-01T22:19:06Z window at start: no (started by launchd as the agent)
