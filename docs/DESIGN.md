@@ -318,7 +318,7 @@ actual(p)   = 环境可读 ? (其中的 TZ ?? systemZone) : (台账里的显式 
 
 | 实验 | 结果 | 要点 |
 |---|---|---|
-| E2、E3 改系统时区 | 通过 | 系统守护进程（root）运行 `systemsetup -settimezone` 与在会话里改一样：原生应用、Chrome、Firefox、Safari、Electron 渲染进程都在 2 s 内跟随。写入路径是 systemsetup → writeconfig → tzlinkd（`fs_usage`）；tzlinkd 先删后建 `/etc/localtime`，并发出 `SignificantTimeChangeNotification`，`com.apple.system.timezone` 由 notifyd 在链接变化时自行发出（libutil `tzlinkd.c`）。root 直接原子替换链接，观察者同样跟随。链接必须指向 `/var/db/timezone/zoneinfo/<名字>`：指向 `/usr/share/zoneinfo` 时 Foundation 读成 GMT（E3-D）|
+| E2、E3 改系统时区 | 通过 | 系统守护进程（root）运行 `systemsetup -settimezone` 与在会话里改一样：原生应用、命令行程序、Chrome、Firefox、Safari（页面与 Worker）都在 2 s 内跟随（Electron 不在这一轮的观察者里：它的主进程是否跟随由以后的 E4 实测）。写入路径是 systemsetup → writeconfig → tzlinkd（`fs_usage`）；tzlinkd 先删后建 `/etc/localtime`，并发出 `SignificantTimeChangeNotification`，`com.apple.system.timezone` 由 notifyd 在链接变化时自行发出（libutil `tzlinkd.c`）。root 直接原子替换链接，观察者同样跟随。链接必须指向 `/var/db/timezone/zoneinfo/<名字>`：指向 `/usr/share/zoneinfo` 时 Foundation 读成 GMT（E3-D）|
 | E1 systemsetup | 失败（Preboot） | systemsetup 只收 `-listtimezones` 列出的 443 个名字（收 `Asia/Calcutta`，不收 `Asia/Kolkata`），即系统设置自己写的名字。Preboot 卷里的副本 `/System/Volumes/Preboot/<uuid>/etc/localtime` 不跟随：tzlinkd 每次都去更新，又每次失败（`fchmodx_np on destination readonly fd: Operation not permitted … Could not update preboot volume`）；写这个卷要 Apple 的 `com.apple.rootless.volume.Preboot` 授权，SIP 开启时 ZoneCloak 的助手写不了。E1b 检验 `diskutil apfs updatePreboot /` |
 | E2-freeze | 通过 | 冻结（`SIGSTOP`）中改时区，解冻后 10 s 内跟随 |
 | E2-freeze-webkit | 失败 | Safari 的网页进程和网络进程由 launchd 启动，不在 Safari 的进程树里：只停 Safari 本身，网页照常运行。`launchctl procinfo` 说它们的责任进程是 Safari。W1 检验更快的归属办法（资源 coalition、系统库的责任进程查询） |
