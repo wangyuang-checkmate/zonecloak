@@ -1,0 +1,19 @@
+{
+  "activeZone" : "Asia\/Tokyo",
+  "apps" : [
+    {
+      "bundleID" : "com.apple.Safari",
+      "externalInstances" : 0,
+      "name" : "Safari",
+      "pendingInstances" : 0,
+      "state" : "notRunning",
+      "target" : "Asia\/Tokyo"
+    }
+  ],
+  "attention" : [
+
+  ],
+  "enabled" : true,
+  "following" : false,
+  "version" : "0.2.0"
+}

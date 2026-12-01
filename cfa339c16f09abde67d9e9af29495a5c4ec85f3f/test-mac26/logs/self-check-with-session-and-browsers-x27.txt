@@ -1,0 +1,19 @@
+ZoneCloak 0.2.0 self-check
+macOS 26.7.2 (25G332) · arm64 · SIP off
+
+[PASS] zone given at launch reaches libc and Foundation  (env=target, foundation=target, libc=target)
+[PASS] control: without a zone the real zone is read  (env=none, foundation=real)
+[PASS] web content process (WKWebView) follows the zone given at launch  (web=target, control=real)
+[PASS] the environment of a process the tool started can be read back  (environment=readable, TZ=target)
+[INFO] the environment of another app (Finder) can be read back  (environment=readable, TZ=none)
+[PASS] graceful quit: accepted, and the process exits  (request=accepted, exit=0.1s)
+[PASS] session variables: inherited, an explicit value wins, revocable  (inherited=yes, explicit-wins=yes, clean-after=yes, web-inherited=yes)
+[PASS] Chrome: every channel of the verify page shows the target zone  (first-script=target, main=target, worker=target, blob-worker=target, shared-worker=target, service-worker=target, frame=target, native=target, environment=readable)
+[PASS] Edge: every channel of the verify page shows the target zone  (first-script=target, main=target, worker=target, blob-worker=target, shared-worker=target, service-worker=target, frame=target, native=target, environment=readable)
+[PASS] Firefox: every channel of the verify page shows the target zone  (first-script=target, main=target, worker=target, blob-worker=target, shared-worker=target, service-worker=target, frame=target, native=target, environment=readable)
+[PASS] Safari: every channel of the verify page shows the target zone  (first-script=target, main=target, worker=target, blob-worker=target, shared-worker=target, service-worker=target, frame=target, native=target, environment=readable)
+[INFO] login item  (status=not-found)
+[INFO] install location  (in-applications-folder=no)
+
+Result: the core mechanism works on this Mac.
+This report contains no IP address, user name or path; zones appear only as target / real / other.

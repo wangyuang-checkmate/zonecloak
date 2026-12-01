@@ -1,0 +1,33 @@
+==> 安装 ZoneCloak 0.2.0 / Installing ZoneCloak 0.2.0
+==> 使用本地压缩包（不下载）/ Using the local archive (nothing is downloaded): /Users/runner/work/zonecloak/zonecloak/dist/in/ZoneCloak-0.2.0-x27.zip
+==> 核对 SHA-256 / Checking the SHA-256
+==> 解包并检查签名 / Unpacking and checking the signature
+==> 安装到 / Installing to /Applications/ZoneCloak.app
+==> 启动，等它应答 / Starting it and waiting for its answer
+
+已安装 ZoneCloak 0.2.0：/Applications/ZoneCloak.app
+Installed ZoneCloak 0.2.0: /Applications/ZoneCloak.app
+==> 打开它的窗口 / Opening its window
+ZoneCloak 的窗口已经打开。以后从应用程序文件夹打开它（或用聚焦搜索 ZoneCloak），或点菜单栏里的图标。
+The ZoneCloak window is open. Later, open it from the Applications folder (or find it with Spotlight), or click its icon in the menu bar.
+命令行工具（可选，没有改动 PATH）/ Command-line tool (optional; PATH was not changed):
+  /Applications/ZoneCloak.app/Contents/MacOS/zonecloak
+zone set to Asia/Tokyo
+start at login: on
+quitting
+==> 没有找到 ZoneCloak.app，按固定清单清理 / ZoneCloak.app was not found; cleaning up by the fixed list
+在别处还有一份 ZoneCloak / There is another copy of ZoneCloak elsewhere:
+    /Users/runner/work/zonecloak/zonecloak/dist/apps/x27/ZoneCloak.app
+错误：卸载应当由那一份自己来还原它做过的改动，所以什么都没有删除。请这样重新运行：ZC_INSTALL_DIR=/Users/runner/work/zonecloak/zonecloak/dist/apps/x27 bash uninstall.sh；那一份只是备份、不想动它的话，加 --force 照样清理
+Error: Uninstalling should let that copy undo its own changes, so nothing was removed. Run it like this: ZC_INSTALL_DIR=/Users/runner/work/zonecloak/zonecloak/dist/apps/x27 bash uninstall.sh  (if that copy is only a backup you want to keep, pass --force to clean up all the same)
+==> 没有找到 ZoneCloak.app，按固定清单清理 / ZoneCloak.app was not found; cleaning up by the fixed list
+  Chrome、Edge：清单里的策略键都没有设置 / Chrome, Edge: none of the policy keys on the list is set
+  已删除状态目录 / removed the state directory: /Users/runner/Library/Application Support/ZoneCloak
+  已删除 / removed: /var/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/C/app.zonecloak.ZoneCloak
+  ZoneCloak 登记过「登录时打开」，App 不在了，脚本没法替它注销。请到「系统设置 > 通用 > 登录项」里移除 ZoneCloak；那里没有列出它的话，就不用管。
+  ZoneCloak had registered itself to open at login, and without the app this script cannot take that back. Remove ZoneCloak under System Settings > General > Login Items; if it is not listed there, there is nothing to do.
+  如果你为 ZoneCloak 改过系统时区，请到「系统设置 > 通用 > 日期与时间」检查。
+  If you changed the system time zone for ZoneCloak, check System Settings > General > Date & Time.
+已卸载，但上面有几项需要你处理 / Uninstalled, except for the items above that need you.
+4 lines about ZoneCloak in the background-items database (trashed)
+nothing is left
