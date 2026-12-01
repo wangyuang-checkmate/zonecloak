@@ -1,0 +1,5 @@
+command: /usr/sbin/systemsetup -listtimezones
+exit: 0
+--- stdout
+You need administrator access to run this tool... exiting!
+--- stderr

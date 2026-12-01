@@ -1,0 +1,6 @@
+command: sudo -n /usr/sbin/systemsetup -settimezone Asia/Calcutta
+exit: 0
+--- stdout
+Set TimeZone: Asia/Calcutta
+--- stderr
+2026-12-01 12:05:31.715 systemsetup[8549:25475] ### Error:-99 File:/AppleInternal/Library/BuildRoots/4~CakhugD20qnHhkijKWZXh-HOXWqRxMB3CTzKc9Q/Library/Caches/com.apple.xbs/Sources/Admin/InternetServices.m Line:395

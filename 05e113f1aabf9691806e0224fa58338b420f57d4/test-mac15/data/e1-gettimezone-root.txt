@@ -1,0 +1,5 @@
+command: sudo -n /usr/sbin/systemsetup -gettimezone
+exit: 0
+--- stdout
+Time Zone: GMT
+--- stderr

@@ -1,0 +1,360 @@
+{
+ "matrix": {
+  "plain": {
+   "LaunchDaemons listing shows the helper": "readable",
+   "Preboot copy of the zone": "readable",
+   "Preboot listing": "readable",
+   "any-user global preferences (city keys or marker)": "readable",
+   "automatic time zone key": "readable",
+   "city keys": "readable",
+   "global preferences file": "readable",
+   "helper's command line (KERN_PROCARGS2)": "denied",
+   "launchctl print of the helper": "readable",
+   "link (lstat)": "readable",
+   "link ctime equals the real one": "readable",
+   "process list (sysctl) shows the helper": "readable",
+   "ps shows the helper": "readable",
+   "timed preferences": "denied",
+   "unified log (OSLogStore)": "readable",
+   "unified log (log show)": "readable"
+  },
+  "sandboxed": {
+   "LaunchDaemons listing shows the helper": "readable",
+   "Preboot copy of the zone": "readable",
+   "Preboot listing": "readable",
+   "any-user global preferences (city keys or marker)": "readable",
+   "automatic time zone key": "denied",
+   "city keys": "readable",
+   "global preferences file": "readable",
+   "helper's command line (KERN_PROCARGS2)": "denied",
+   "launchctl print of the helper": "readable",
+   "link (lstat)": "readable",
+   "link ctime equals the real one": "readable",
+   "process list (sysctl) shows the helper": "readable",
+   "ps shows the helper": "denied",
+   "timed preferences": "denied",
+   "unified log (OSLogStore)": "denied",
+   "unified log (log show)": "denied"
+  }
+ },
+ "notRun": [],
+ "reports": {
+  "plain": {
+   "cityKeys": {
+    "com.apple.TimeZonePref.Last_Selected_City": {
+     "cfpreferencesAnyUser": {
+      "count": 10,
+      "present": true,
+      "type": "array",
+      "zones": [
+       "America/Los_Angeles"
+      ]
+     },
+     "userDefaults": {
+      "count": 10,
+      "present": true,
+      "type": "array",
+      "zones": [
+       "America/Los_Angeles"
+      ]
+     }
+    },
+    "com.apple.preferences.timezone.selected_city": {
+     "cfpreferencesAnyUser": {
+      "keys": [
+       "AppleMapID"
+      ],
+      "present": true,
+      "type": "dictionary"
+     },
+     "userDefaults": {
+      "keys": [
+       "AppleMapID"
+      ],
+      "present": true,
+      "type": "dictionary"
+     }
+    }
+   },
+   "finishedAt": 1796127007.67489,
+   "foundationZone": "GMT",
+   "globalPreferencesFile": {
+    "bytes": 546,
+    "ok": true
+   },
+   "launchDaemons": {
+    "count": 8,
+    "hasLabel": true,
+    "ok": true
+   },
+   "launchctlPrint": {
+    "lineCount": 45,
+    "ok": true,
+    "status": 0,
+    "timedOut": false
+   },
+   "localtime": {
+    "birthtime": 1796126992.9754267,
+    "ctime": 1796126992.9884465,
+    "mode": "120755",
+    "mtime": 1796126992.9754267,
+    "ok": true,
+    "uid": 0,
+    "zone": "UTC"
+   },
+   "logShow": {
+    "lineCount": 5,
+    "markerLines": 1,
+    "ok": true,
+    "status": 0,
+    "systemsetupLines": 2,
+    "timedOut": false
+   },
+   "osLogStore": {
+    "entriesLookedAt": 3,
+    "markerEntries": 1,
+    "ok": true,
+    "predicateUsed": true,
+    "systemsetupEntries": 2,
+    "timedOut": false
+   },
+   "preboot": {
+    "link": {
+     "birthtime": 1794198152.3338506,
+     "ctime": 1794198152.5678744,
+     "mode": "120755",
+     "mtime": 1794198152.3338506,
+     "ok": true,
+     "uid": 0,
+     "zone": "America/Los_Angeles"
+    },
+    "listing": {
+     "count": 5,
+     "ok": true
+    },
+    "listingHasTheVolume": true,
+    "sysctlNamesTheVolume": true,
+    "sysctlUUIDReadable": true
+   },
+   "privateLocaltime": {
+    "birthtime": 1796126992.9754267,
+    "ctime": 1796126992.9884465,
+    "mode": "120755",
+    "mtime": 1796126992.9754267,
+    "ok": true,
+    "uid": 0,
+    "zone": "UTC"
+   },
+   "processes": {
+    "count": 547,
+    "hasHelper": true,
+    "helperArguments": {
+     "error": "Invalid argument",
+     "ok": false
+    },
+    "ok": true
+   },
+   "ps": {
+    "hasHelper": true,
+    "lineCount": 548,
+    "ok": true,
+    "status": 0,
+    "timedOut": false
+   },
+   "sandboxed": false,
+   "startedAt": 1796127006.004257,
+   "timedPreferences": {
+    "error": "The file \u201ccom.apple.timed.plist\u201d couldn\u2019t be opened because you don\u2019t have permission to view it.",
+    "ok": false
+   },
+   "timezoneAuto": {
+    "active": {
+     "present": true,
+     "type": "__NSCFBoolean"
+    },
+    "file": {
+     "bytes": 54,
+     "ok": true
+    }
+   },
+   "uid": 501
+  },
+  "sandboxed": {
+   "cityKeys": {
+    "com.apple.TimeZonePref.Last_Selected_City": {
+     "cfpreferencesAnyUser": {
+      "count": 10,
+      "present": true,
+      "type": "array",
+      "zones": [
+       "America/Los_Angeles"
+      ]
+     },
+     "userDefaults": {
+      "count": 10,
+      "present": true,
+      "type": "array",
+      "zones": [
+       "America/Los_Angeles"
+      ]
+     }
+    },
+    "com.apple.preferences.timezone.selected_city": {
+     "cfpreferencesAnyUser": {
+      "keys": [
+       "AppleMapID"
+      ],
+      "present": true,
+      "type": "dictionary"
+     },
+     "userDefaults": {
+      "keys": [
+       "AppleMapID"
+      ],
+      "present": true,
+      "type": "dictionary"
+     }
+    }
+   },
+   "finishedAt": 1796127008.891595,
+   "foundationZone": "GMT",
+   "globalPreferencesFile": {
+    "bytes": 546,
+    "ok": true
+   },
+   "launchDaemons": {
+    "count": 8,
+    "hasLabel": true,
+    "ok": true
+   },
+   "launchctlPrint": {
+    "lineCount": 45,
+    "ok": true,
+    "status": 0,
+    "timedOut": false
+   },
+   "localtime": {
+    "birthtime": 1796126992.9754267,
+    "ctime": 1796126992.9884465,
+    "mode": "120755",
+    "mtime": 1796126992.9754267,
+    "ok": true,
+    "uid": 0,
+    "zone": "UTC"
+   },
+   "logShow": {
+    "lineCount": 1,
+    "markerLines": 0,
+    "ok": false,
+    "status": 64,
+    "systemsetupLines": 0,
+    "timedOut": false
+   },
+   "osLogStore": {
+    "error": "Connection to logd failed",
+    "ok": false
+   },
+   "preboot": {
+    "link": {
+     "birthtime": 1794198152.3338506,
+     "ctime": 1794198152.5678744,
+     "mode": "120755",
+     "mtime": 1794198152.3338506,
+     "ok": true,
+     "uid": 0,
+     "zone": "America/Los_Angeles"
+    },
+    "listing": {
+     "count": 5,
+     "ok": true
+    },
+    "listingHasTheVolume": true,
+    "sysctlNamesTheVolume": true,
+    "sysctlUUIDReadable": true
+   },
+   "privateLocaltime": {
+    "birthtime": 1796126992.9754267,
+    "ctime": 1796126992.9884465,
+    "mode": "120755",
+    "mtime": 1796126992.9754267,
+    "ok": true,
+    "uid": 0,
+    "zone": "UTC"
+   },
+   "processes": {
+    "count": 547,
+    "hasHelper": true,
+    "helperArguments": {
+     "error": "Invalid argument",
+     "ok": false
+    },
+    "ok": true
+   },
+   "ps": {
+    "error": "could not start: The operation couldn\u2019t be completed. Operation not permitted",
+    "hasHelper": false,
+    "ok": false
+   },
+   "sandboxed": true,
+   "startedAt": 1796127008.663879,
+   "timedPreferences": {
+    "error": "The file \u201ccom.apple.timed.plist\u201d couldn\u2019t be opened because you don\u2019t have permission to view it.",
+    "ok": false
+   },
+   "timezoneAuto": {
+    "active": {
+     "present": false
+    },
+    "file": {
+     "error": "The file \u201ccom.apple.timezone.auto.plist\u201d couldn\u2019t be opened because you don\u2019t have permission to view it.",
+     "ok": false
+    }
+   },
+   "uid": 501
+  }
+ },
+ "residueFiles": [],
+ "root": {
+  "cityKeys": {
+   "com.apple.TimeZonePref.Last_Selected_City": true,
+   "com.apple.preferences.timezone.selected_city": true
+  },
+  "globalPreferencesFile": true,
+  "helperRunningBeforePlain": true,
+  "helperRunningBeforeSandboxed": true,
+  "launchDaemonPlist": true,
+  "linkCtimeNs": 1796126992988446499,
+  "logMarkerLines": 1,
+  "logMode": "window",
+  "logSystemsetupLines": 2,
+  "marker": "",
+  "markerPresent": false,
+  "prebootCopy": true,
+  "prebootVolume": true,
+  "timedPreferences": true,
+  "timezoneAutoKey": true
+ },
+ "sandboxInForce": true,
+ "shell": {
+  "adminGroup": 1,
+  "helperRunning": true,
+  "launchDaemonsListed": 1,
+  "launchctlPrintStatus": 0,
+  "logExit": 0,
+  "logMarkerLines": 1,
+  "logSystemsetupLines": 2,
+  "prebootLinkReadable": true,
+  "psShowsHelper": 1,
+  "user": "runner"
+ },
+ "standardUser": {
+  "adminGroup": 0,
+  "launchDaemonsListed": 1,
+  "logExit": 77,
+  "logMarkerLines": null,
+  "logSystemsetupLines": null,
+  "prebootLinkReadable": true,
+  "psShowsHelper": 1,
+  "user": "zcspikestd"
+ }
+}

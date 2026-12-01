@@ -1,0 +1,233 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-01 12:04:18.503 I  timed[123:4b1] [com.apple.timed:text] Client 490 issued command: {
+    TMCommand = TMIsAutomaticTimeEnabled;
+}
+2026-12-01 12:05:21.370 Df systemsetup[8042:5ed7] (SystemAdministration) ### Error:-99 File:/AppleInternal/Library/BuildRoots/4~CakhugD20qnHhkijKWZXh-HOXWqRxMB3CTzKc9Q/Library/Caches/com.apple.xbs/Sources/Admin/InternetServices.m Line:395
+2026-12-01 12:05:21.370 A  tzlinkd[8055:5eea] (libsystem_info.dylib) Retrieve User by ID
+2026-12-01 12:05:21.371 Df tzlinkd[8055:5eea] [com.apple.libcoreservices:] _dirhelper_update_tmpdir: old=(null), new=<private>
+2026-12-01 12:05:21.371 Df systemsetup[8042:5ed6] [com.apple.xpc:connection] [0x149e06530] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-01 12:05:21.408 I  tzlinkd[8055:5eea] (libsandbox.1.dylib) sandbox compile: using compatibility definitions for version 1 (latest version is 3)
+2026-12-01 12:05:21.423 Df tzlinkd[8055:5eea] [com.apple.xpc:connection] [0x1013039b0] activating connection: mach=true listener=true peer=false name=com.apple.tzlink
+2026-12-01 12:05:21.425 Df tzlinkd[8055:5eed] [com.apple.xpc:connection] [0x101304600] activating connection: mach=false listener=false peer=true name=com.apple.tzlink.peer[314].0x101304600
+2026-12-01 21:05:21.641 Df tzlinkd[8055:5eed] (libcopyfile.dylib) fchmodx_np on destination readonly fd: Operation not permitted
+2026-12-01 21:05:21.641 E  tzlinkd[8055:5eed] Could not copy file: <private> to: <private>
+2026-12-01 21:05:21.641 E  tzlinkd[8055:5eed] Error while updating zoneinfo file
+2026-12-01 21:05:21.641 E  tzlinkd[8055:5eed] Could not update preboot volume
+2026-12-01 21:05:22.104 Df tzlinkd[8055:5eed] [com.apple.xpc:connection] [0x101304600] invalidated because the client process (pid 314) either cancelled the connection or exited
+2026-12-01 21:05:25.148 Df systemsetup[8170:604a] (SystemAdministration) ### Error:-99 File:/AppleInternal/Library/BuildRoots/4~CakhugD20qnHhkijKWZXh-HOXWqRxMB3CTzKc9Q/Library/Caches/com.apple.xbs/Sources/Admin/InternetServices.m Line:395
+2026-12-01 21:05:25.156 Df systemsetup[8170:6049] [com.apple.xpc:connection] [0x136004710] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-01 21:05:25.156 Df tzlinkd[8055:5eed] [com.apple.xpc:connection] [0x101304600] activating connection: mach=false listener=false peer=true name=com.apple.tzlink.peer[314].0x101304600
+2026-12-01 21:05:25.164 Df tzlinkd[8055:5eed] (libcopyfile.dylib) fchmodx_np on destination readonly fd: Operation not permitted
+2026-12-01 21:05:25.164 E  tzlinkd[8055:5eed] Could not copy file: <private> to: <private>
+2026-12-01 21:05:25.164 E  tzlinkd[8055:5eed] Error while updating zoneinfo file
+2026-12-01 21:05:25.164 E  tzlinkd[8055:5eed] Could not update preboot volume
+2026-12-01 21:05:25.185 Df tzlinkd[8055:5eed] [com.apple.xpc:connection] [0x101304600] invalidated because the client process (pid 314) either cancelled the connection or exited
+2026-12-01 21:05:31.715 Df tzlinkd[8055:5eed] [com.apple.xpc:connection] [0x101304600] activating connection: mach=false listener=false peer=true name=com.apple.tzlink.peer[314].0x101304600
+2026-12-01 21:05:31.715 Df systemsetup[8549:6383] (SystemAdministration) ### Error:-99 File:/AppleInternal/Library/BuildRoots/4~CakhugD20qnHhkijKWZXh-HOXWqRxMB3CTzKc9Q/Library/Caches/com.apple.xbs/Sources/Admin/InternetServices.m Line:395
+2026-12-01 21:05:31.716 Df systemsetup[8549:6382] [com.apple.xpc:connection] [0x126004690] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-01 21:05:31.737 Df tzlinkd[8055:5eed] (libcopyfile.dylib) fchmodx_np on destination readonly fd: Operation not permitted
+2026-12-01 21:05:31.737 E  tzlinkd[8055:5eed] Could not copy file: <private> to: <private>
+2026-12-01 21:05:31.737 E  tzlinkd[8055:5eed] Error while updating zoneinfo file
+2026-12-01 21:05:31.737 E  tzlinkd[8055:5eed] Could not update preboot volume
+2026-12-01 21:05:31.745 Df tzlinkd[8055:5eed] [com.apple.xpc:connection] [0x101304600] invalidated because the client process (pid 314) either cancelled the connection or exited
+2026-12-01 17:35:35.905 Df tzlinkd[8055:5eed] [com.apple.xpc:connection] [0x101304600] activating connection: mach=false listener=false peer=true name=com.apple.tzlink.peer[314].0x101304600
+2026-12-01 17:35:35.906 Df systemsetup[8681:64f0] (SystemAdministration) ### Error:-99 File:/AppleInternal/Library/BuildRoots/4~CakhugD20qnHhkijKWZXh-HOXWqRxMB3CTzKc9Q/Library/Caches/com.apple.xbs/Sources/Admin/InternetServices.m Line:395
+2026-12-01 17:35:35.912 Df tzlinkd[8055:5eed] (libcopyfile.dylib) fchmodx_np on destination readonly fd: Operation not permitted
+2026-12-01 17:35:35.912 E  tzlinkd[8055:5eed] Could not copy file: <private> to: <private>
+2026-12-01 17:35:35.912 E  tzlinkd[8055:5eed] Error while updating zoneinfo file
+2026-12-01 17:35:35.912 E  tzlinkd[8055:5eed] Could not update preboot volume
+2026-12-01 17:35:35.914 Df systemsetup[8681:64ef] [com.apple.xpc:connection] [0x12d004610] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-01 17:35:35.931 Df tzlinkd[8055:5eed] [com.apple.xpc:connection] [0x101304600] invalidated because the client process (pid 314) either cancelled the connection or exited
+2026-12-01 12:06:04.775 I  timed[123:4b1] [com.apple.timed:text] New connection from PID: 9721
+2026-12-01 12:06:04.775 Df timed[123:4b1] [com.apple.xpc:connection] [0x8a4150640] activating connection: mach=false listener=false peer=true name=com.apple.timed.xpc.peer[9721].0x8a4150640
+2026-12-01 12:06:04.775 I  timed[123:4b1] [com.apple.timed:text] Client 9721 issued command: {
+    TMCommand = TMGetReferenceTime;
+}
+2026-12-01 12:06:04.776 I  timed[123:4b1] [com.apple.CoreAnalytics:client] Dropping "com.apple.timed.referenceTime" as it isn't used in any transform (not in the config or budgeted?)
+2026-12-01 12:06:04.776 I  timed[123:4b1] [com.apple.timed:text] Returning reference time to client: {
+    TMCurrentTime = "817819566.0265646";
+    TMReliability = 0;
+    TMRtcTime = "1796126766.15892";
+    TMScaleFactor = "0.9999998918209265";
+    TMScaleFactorError = "0.0001707290863050175";
+    TMSource = TMTimeSynthesizer;
+    TMTimeError = "94.11279717142988";
+}
+2026-12-01 12:06:06.897 I  timed[123:4b1] [com.apple.timed:text] Client 9721 issued command: {
+    TMCommand = TMGetReferenceTime;
+}
+2026-12-01 12:06:06.898 I  timed[123:4b1] [com.apple.CoreAnalytics:client] Dropping "com.apple.timed.referenceTime" as it isn't used in any transform (not in the config or budgeted?)
+2026-12-01 12:06:06.913 I  timed[123:4b1] [com.apple.timed:text] Returning reference time to client: {
+    TMCurrentTime = "817819568.1483123";
+    TMReliability = 0;
+    TMRtcTime = "1796126768.280668";
+    TMScaleFactor = "0.9999998918209265";
+    TMScaleFactorError = "0.0001707292590481775";
+    TMSource = TMTimeSynthesizer;
+    TMTimeError = "94.11311447505491";
+}
+2026-12-01 12:06:13.404 I  timed[123:4b1] [com.apple.timed:text] Client 9721 issued command: {
+    TMCommand = TMGetReferenceTime;
+}
+2026-12-01 12:06:13.404 I  timed[123:4b1] [com.apple.CoreAnalytics:client] Dropping "com.apple.timed.referenceTime" as it isn't used in any transform (not in the config or budgeted?)
+2026-12-01 12:06:13.405 I  timed[123:4b1] [com.apple.timed:text] Returning reference time to client: {
+    TMCurrentTime = "817819574.6549966";
+    TMReliability = 0;
+    TMRtcTime = "1796126774.787353";
+    TMScaleFactor = "0.9999998918209265";
+    TMScaleFactorError = "0.0001707297887920652";
+    TMSource = TMTimeSynthesizer;
+    TMTimeError = "94.11408754021868";
+}
+2026-12-01 12:06:16.333 Df timed[123:4b1] [com.apple.xpc:connection] [0x8a4064400] Re-initialization successful; calling out to event handler with XPC_ERROR_CONNECTION_INTERRUPTED
+2026-12-01 12:06:24.244 I  timed[123:4b1] [com.apple.timed:text] Client 9721 issued command: {
+    TMCommand = TMGetReferenceTime;
+}
+2026-12-01 12:06:24.245 I  timed[123:4b1] [com.apple.CoreAnalytics:client] Dropping "com.apple.timed.referenceTime" as it isn't used in any transform (not in the config or budgeted?)
+2026-12-01 12:06:24.246 I  timed[123:4b1] [com.apple.timed:text] Returning reference time to client: {
+    TMCurrentTime = "817819585.4953325";
+    TMReliability = 0;
+    TMRtcTime = "1796126785.62769";
+    TMScaleFactor = "0.9999998918209265";
+    TMScaleFactorError = "0.0001707306713579984";
+    TMSource = TMTimeSynthesizer;
+    TMTimeError = "94.11570870343819";
+}
+2026-12-01 12:06:35.010 Df tzlinkd[8055:5eed] [com.apple.xpc:connection] [0x101304600] activating connection: mach=false listener=false peer=true name=com.apple.tzlink.peer[314].0x101304600
+2026-12-01 12:06:35.010 Df systemsetup[10642:7fc8] (SystemAdministration) ### Error:-99 File:/AppleInternal/Library/BuildRoots/4~CakhugD20qnHhkijKWZXh-HOXWqRxMB3CTzKc9Q/Library/Caches/com.apple.xbs/Sources/Admin/InternetServices.m Line:395
+2026-12-01 12:06:35.068 Df systemsetup[10642:7fc5] [com.apple.xpc:connection] [0x155f04690] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-01 12:06:35.143 Df tzlinkd[8055:5eed] (libcopyfile.dylib) fchmodx_np on destination readonly fd: Operation not permitted
+2026-12-01 12:06:35.143 E  tzlinkd[8055:5eed] Could not copy file: <private> to: <private>
+2026-12-01 12:06:35.143 E  tzlinkd[8055:5eed] Error while updating zoneinfo file
+2026-12-01 12:06:35.143 E  tzlinkd[8055:5eed] Could not update preboot volume
+2026-12-01 07:06:35.630 Df tzlinkd[8055:5eed] [com.apple.xpc:connection] [0x101304600] invalidated because the client process (pid 314) either cancelled the connection or exited
+2026-12-01 07:06:39.618 I  timed[123:4b1] [com.apple.timed:text] Client 9721 issued command: {
+    TMCommand = TMGetReferenceTime;
+}
+2026-12-01 07:06:39.618 I  timed[123:4b1] [com.apple.CoreAnalytics:client] Dropping "com.apple.timed.referenceTime" as it isn't used in any transform (not in the config or budgeted?)
+2026-12-01 07:06:39.618 I  timed[123:4b1] [com.apple.timed:text] Returning reference time to client: {
+    TMCurrentTime = "817819600.8687258";
+    TMReliability = 0;
+    TMRtcTime = "1796126801.001085";
+    TMScaleFactor = "0.9999998918209265";
+    TMScaleFactorError = "0.0001707319229749753";
+    TMSource = TMTimeSynthesizer;
+    TMTimeError = "94.11800779615417";
+}
+2026-12-01 07:06:49.902 I  timed[123:4b1] [com.apple.timed:text] Client 490 issued command: {
+    TMCommand = TMIsAutomaticTimeEnabled;
+}
+2026-12-01 07:06:58.273 Df launchd[1:763d] [system/org.zcspike.E2a [11763]:] Successfully spawned org.zcspike.svc[11763] because speculative
+2026-12-01 07:06:58.482 Df tzlinkd[8055:5eed] [com.apple.xpc:connection] [0x53c0ac000] activating connection: mach=false listener=false peer=true name=com.apple.tzlink.peer[314].0x53c0ac000
+2026-12-01 07:06:58.482 Df systemsetup[11768:8ce1] (SystemAdministration) ### Error:-99 File:/AppleInternal/Library/BuildRoots/4~CakhugD20qnHhkijKWZXh-HOXWqRxMB3CTzKc9Q/Library/Caches/com.apple.xbs/Sources/Admin/InternetServices.m Line:395
+2026-12-01 07:06:58.483 Df systemsetup[11768:8ce0] [com.apple.xpc:connection] [0x13d6065c0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-01 07:06:58.526 Df tzlinkd[8055:5eed] (libcopyfile.dylib) fchmodx_np on destination readonly fd: Operation not permitted
+2026-12-01 07:06:58.526 E  tzlinkd[8055:5eed] Could not copy file: <private> to: <private>
+2026-12-01 07:06:58.526 E  tzlinkd[8055:5eed] Error while updating zoneinfo file
+2026-12-01 07:06:58.526 E  tzlinkd[8055:5eed] Could not update preboot volume
+2026-12-01 07:06:58.542 Df tzlinkd[8055:5eed] [com.apple.xpc:connection] [0x53c0ac000] invalidated because the client process (pid 314) either cancelled the connection or exited
+2026-12-01 07:06:58.656 Df launchd[1:7641] No spawn timestamp found; service=org.zcspike.E2a, pid=11763
+2026-12-01 07:06:58.656 Df launchd[1:7641] [system:] service inactive: org.zcspike.E2a
+2026-12-01 21:06:58.825 I  timed[123:4b1] [com.apple.timed:text] Client 9721 issued command: {
+    TMCommand = TMGetReferenceTime;
+}
+2026-12-01 21:06:58.825 I  timed[123:4b1] [com.apple.CoreAnalytics:client] Dropping "com.apple.timed.referenceTime" as it isn't used in any transform (not in the config or budgeted?)
+2026-12-01 21:06:58.826 I  timed[123:4b1] [com.apple.timed:text] Returning reference time to client: {
+    TMCurrentTime = "817819620.0758618";
+    TMReliability = 0;
+    TMRtcTime = "1796126820.208223";
+    TMScaleFactor = "0.9999998918209265";
+    TMScaleFactorError = "0.000170733486701265";
+    TMSource = TMTimeSynthesizer;
+    TMTimeError = "94.12088024946121";
+}
+2026-12-01 21:06:59.114 Df launchd[1:7681] [system:] removing service: org.zcspike.E2a
+2026-12-01 21:07:17.927 Df launchd[1:8e3a] [system/org.zcspike.E2b [12648]:] Successfully spawned org.zcspike.svc[12648] because speculative
+2026-12-01 21:07:18.399 Df tzlinkd[8055:5eed] [com.apple.xpc:connection] [0x53c0ac000] activating connection: mach=false listener=false peer=true name=com.apple.tzlink.peer[314].0x53c0ac000
+2026-12-01 21:07:18.399 Df systemsetup[12654:9784] (SystemAdministration) ### Error:-99 File:/AppleInternal/Library/BuildRoots/4~CakhugD20qnHhkijKWZXh-HOXWqRxMB3CTzKc9Q/Library/Caches/com.apple.xbs/Sources/Admin/InternetServices.m Line:395
+2026-12-01 21:07:18.400 Df systemsetup[12654:9781] [com.apple.xpc:connection] [0x12c604ad0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-01 21:07:18.438 Df tzlinkd[8055:5eed] (libcopyfile.dylib) fchmodx_np on destination readonly fd: Operation not permitted
+2026-12-01 21:07:18.438 E  tzlinkd[8055:5eed] Could not copy file: <private> to: <private>
+2026-12-01 21:07:18.438 E  tzlinkd[8055:5eed] Error while updating zoneinfo file
+2026-12-01 21:07:18.438 E  tzlinkd[8055:5eed] Could not update preboot volume
+2026-12-01 21:07:18.469 Df tzlinkd[8055:5eed] [com.apple.xpc:connection] [0x53c0ac000] invalidated because the client process (pid 314) either cancelled the connection or exited
+2026-12-01 21:07:18.539 Df launchd[1:7681] No spawn timestamp found; service=org.zcspike.E2b, pid=12648
+2026-12-01 21:07:18.539 Df launchd[1:7681] [system:] service inactive: org.zcspike.E2b
+2026-12-01 13:07:18.935 Df launchd[1:8e3a] [system:] removing service: org.zcspike.E2b
+2026-12-01 13:07:22.340 I  timed[123:4b1] [com.apple.timed:text] Client 9721 issued command: {
+    TMCommand = TMGetReferenceTime;
+}
+2026-12-01 13:07:22.340 I  timed[123:4b1] [com.apple.CoreAnalytics:client] Dropping "com.apple.timed.referenceTime" as it isn't used in any transform (not in the config or budgeted?)
+2026-12-01 13:07:22.340 I  timed[123:4b1] [com.apple.timed:text] Returning reference time to client: {
+    TMCurrentTime = "817819643.5904661";
+    TMReliability = 0;
+    TMRtcTime = "1796126843.72283";
+    TMScaleFactor = "0.9999998918209265";
+    TMScaleFactorError = "0.0001707354010955089";
+    TMSource = TMTimeSynthesizer;
+    TMTimeError = "94.12439692673372";
+}
+2026-12-01 13:07:36.108 Df launchd[1:a260] [system/org.zcspike.E2c [13900]:] Successfully spawned org.zcspike.svc[13900] because speculative
+2026-12-01 13:07:36.309 Df launchd[1:a260] No spawn timestamp found; service=org.zcspike.E2c, pid=13900
+2026-12-01 13:07:36.309 Df launchd[1:a260] [system:] service inactive: org.zcspike.E2c
+2026-12-01 09:07:36.664 Df launchd[1:a260] [system:] removing service: org.zcspike.E2c
+2026-12-01 09:07:50.070 I  timed[123:4b1] [com.apple.timed:text] Client 9721 issued command: {
+    TMCommand = TMGetReferenceTime;
+}
+2026-12-01 09:07:50.071 I  timed[123:4b1] [com.apple.CoreAnalytics:client] Dropping "com.apple.timed.referenceTime" as it isn't used in any transform (not in the config or budgeted?)
+2026-12-01 09:07:50.071 I  timed[123:4b1] [com.apple.timed:text] Returning reference time to client: {
+    TMCurrentTime = "817819671.3210962";
+    TMReliability = 0;
+    TMRtcTime = "1796126871.453463";
+    TMScaleFactor = "0.9999998918209265";
+    TMScaleFactorError = "0.0001707376587014191";
+    TMSource = TMTimeSynthesizer;
+    TMTimeError = "94.12854417407463";
+}
+2026-12-01 09:07:53.821 Df tzlinkd[8055:5eed] [com.apple.xpc:connection] [0x53c0ac000] activating connection: mach=false listener=false peer=true name=com.apple.tzlink.peer[314].0x53c0ac000
+2026-12-01 09:07:53.821 Df systemsetup[14661:ad17] (SystemAdministration) ### Error:-99 File:/AppleInternal/Library/BuildRoots/4~CakhugD20qnHhkijKWZXh-HOXWqRxMB3CTzKc9Q/Library/Caches/com.apple.xbs/Sources/Admin/InternetServices.m Line:395
+2026-12-01 09:07:53.838 Df systemsetup[14661:ad14] [com.apple.xpc:connection] [0x13af04790] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-01 09:07:53.876 Df tzlinkd[8055:5eed] (libcopyfile.dylib) fchmodx_np on destination readonly fd: Operation not permitted
+2026-12-01 09:07:53.876 E  tzlinkd[8055:5eed] Could not copy file: <private> to: <private>
+2026-12-01 09:07:53.876 E  tzlinkd[8055:5eed] Error while updating zoneinfo file
+2026-12-01 09:07:53.876 E  tzlinkd[8055:5eed] Could not update preboot volume
+2026-12-01 09:07:53.878 Df tzlinkd[8055:5eed] [com.apple.xpc:connection] [0x53c0ac000] invalidated because the client process (pid 314) either cancelled the connection or exited
+2026-12-01 16:08:22.068 I  timed[123:4b1] [com.apple.timed:text] Client 9721 issued command: {
+    TMCommand = TMGetReferenceTime;
+}
+2026-12-01 16:08:22.068 I  timed[123:4b1] [com.apple.CoreAnalytics:client] Dropping "com.apple.timed.referenceTime" as it isn't used in any transform (not in the config or budgeted?)
+2026-12-01 16:08:22.068 I  timed[123:4b1] [com.apple.timed:text] Returning reference time to client: {
+    TMCurrentTime = "817819703.3186477";
+    TMReliability = 0;
+    TMRtcTime = "1796126903.451018";
+    TMScaleFactor = "0.9999998918209265";
+    TMScaleFactorError = "0.0001707402636488294";
+    TMSource = TMTimeSynthesizer;
+    TMTimeError = "94.13332962865819";
+}
+2026-12-01 17:38:58.308 I  timed[123:4b1] [com.apple.timed:text] Client 9721 issued command: {
+    TMCommand = TMGetReferenceTime;
+}
+2026-12-01 17:38:58.309 I  timed[123:4b1] [com.apple.CoreAnalytics:client] Dropping "com.apple.timed.referenceTime" as it isn't used in any transform (not in the config or budgeted?)
+2026-12-01 17:38:58.309 I  timed[123:4b1] [com.apple.timed:text] Returning reference time to client: {
+    TMCurrentTime = "817819739.5593708";
+    TMReliability = 0;
+    TMRtcTime = "1796126939.691745";
+    TMScaleFactor = "0.9999998918209265";
+    TMScaleFactorError = "0.0001707432139883776";
+    TMSource = TMTimeSynthesizer;
+    TMTimeError = "94.13874976792901";
+}
+2026-12-01 02:09:38.841 I  timed[123:4b1] [com.apple.timed:text] Client 9721 issued command: {
+    TMCommand = TMGetReferenceTime;
+}
+2026-12-01 02:09:38.841 I  timed[123:4b1] [com.apple.CoreAnalytics:client] Dropping "com.apple.timed.referenceTime" as it isn't used in any transform (not in the config or budgeted?)
+2026-12-01 02:09:38.841 I  timed[123:4b1] [com.apple.timed:text] Returning reference time to client: {
+    TMCurrentTime = "817819780.0913794";
+    TMReliability = 0;
+    TMRtcTime = "1796126980.223758";
+    TMScaleFactor = "0.9999998918209265";
+    TMScaleFactorError = "0.000170746513618992";
+    TMSource = TMTimeSynthesizer;
+    TMTimeError = "94.14481182124503";
+}

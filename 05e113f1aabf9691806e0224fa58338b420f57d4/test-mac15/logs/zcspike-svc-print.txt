@@ -1,0 +1,45 @@
+system/org.zcspike.svc = {
+	active count = 1
+	path = /Library/LaunchDaemons/org.zcspike.svc.plist
+	type = LaunchDaemon
+	state = running
+
+	program = /Library/PrivilegedHelperTools/org.zcspike.svc
+	arguments = {
+		/Library/PrivilegedHelperTools/org.zcspike.svc
+		sleep
+		900
+	}
+
+	stdout path = /private/var/tmp/zcspike/svc.launchd.txt
+	stderr path = /private/var/tmp/zcspike/svc.launchd.txt
+
+
+	domain = system
+	minimum runtime = 10
+	exit timeout = 5
+	runs = 1
+	pid = 20545
+	immediate reason = speculative
+	forks = 0
+	execs = 1
+	initialized = 1
+	trampolined = 1
+	started suspended = 0
+	proxy started suspended = 0
+	last exit code = (never exited)
+
+	spawn type = daemon (3)
+	jetsam priority = 40
+	jetsam memory limit (active) = (unlimited)
+	jetsam memory limit (inactive) = (unlimited)
+	jetsamproperties category = daemon
+	jetsam thread limit = 32
+	cpumon = default
+	probabilistic guard malloc policy = {
+		activation rate = 1/1000
+		sample rate = 1/0
+	}
+
+	properties = runatload | inferred program | system service | tle system
+}

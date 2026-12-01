@@ -1,0 +1,2 @@
+/Users/runner/work/_temp/zcspike-h1/payload-a/payload/zcspike.h1.plist: OK
+/Users/runner/work/_temp/zcspike-h1/h2/ZCSpikeH2.app/Contents/Library/LaunchAgents/zcspike.h2.sma.plist: OK

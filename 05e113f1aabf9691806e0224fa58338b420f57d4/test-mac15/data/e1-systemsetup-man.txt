@@ -1,0 +1,29 @@
+     systemsetup [-getdate] [-setdate mm:dd:yy] [-gettime] [-settime hh:mm:ss] [-gettimezone]
+		 [-listtimezones] [-settimezone timezone] [-getusingnetworktime]
+		 [-setusingnetworktime on | off] [-getnetworktimeserver]
+		 [-setnetworktimeserver timeserver] [-getsleep] [-setsleep minutes]
+		 [-getcomputersleep] [-setcomputersleep minutes] [-getdisplaysleep]
+     -gettimezone
+	     Displays current time zone.
+
+     -listtimezones
+	     Lists all time zones supported by this machine.
+
+     -settimezone timezone
+	     Use this command to set the local time zone.  Use "-listtimezones" to list valid
+	     timezone arguments.
+
+     -getusingnetworktime
+	     Sets remote login (SSH) to either on or off.  Requires Full Disk Access privileges.
+	     Important: If you turn off remote login, you won't be able to administer the server
+	     using remote command line tools and SSH.  To turn remote login back on, you'll need to
+	     connect a monitor and keyboard to the server to administer it locally.  Use
+	     (such as AppleScripts). Requires Full Disk Access privileges.
+
+     -getcomputername
+	     Displays computer name.
+     systemsetup -settimezone US/Pacific
+
+     systemsetup -setnetworktimeserver time.apple.com
+
+[28 of 215 lines kept; sha256 of the whole page: c1c48155eb751cfb12c74a821f4b3cb9eec574888b0ab59dfb045ec28b745c3a]

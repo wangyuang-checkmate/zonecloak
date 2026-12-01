@@ -1,0 +1,44 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-01 12:02:33.221 E  backgroundtaskmanagementd[281:1901] [com.apple.backgroundtaskmanagement:main] Bundle identifiers from launchd plist ignored because the executable doesn't have a Team ID. Item=uuid=<uuid>, name=zcspike.h1, type=legacy daemon, disposition=[enabled, allowed, visible, not notified], identifier=16.zcspike.h1, url=file:///Library/LaunchDaemons/zcspike.h1.plist
+2026-12-01 12:02:33.221 Df backgroundtaskmanagementd[281:1901] [com.apple.backgroundtaskmanagement:main] effectiveItemDisposition: appURL=(null), type=legacy daemon, url=file:///Library/LaunchDaemons/zcspike.h1.plist, config={
+    BTMConfigArguments =     (
+        "/Library/PrivilegedHelperTools/zcspike.h1",
+        "--state",
+        "/Library/Application Support/zcspike.h1",
+        "--label",
+        "zcspike.h1"
+    );
+    BTMConfigBundleIdentifiers =     (
+        "zcspike.h1.client"
+    );
+    BTMConfigExecutablePath = "/Library/PrivilegedHelperTools/zcspike.h1";
+    BTMConfigLabel = "zcspike.h1";
+}
+2026-12-01 12:02:51.354 Df backgroundtaskmanagementd[281:1901] [com.apple.backgroundtaskmanagement:main] effectiveItemDispositionWithAuditToken: pid=2383, type=legacy daemon, url=file:///Library/LaunchDaemons/zcspike.h1.plist, config={
+    BTMConfigArguments =     (
+        "/Library/PrivilegedHelperTools/zcspike.h1",
+        "--state",
+        "/Library/Application Support/zcspike.h1",
+        "--label",
+        "zcspike.h1"
+    );
+    BTMConfigBundleIdentifiers =     (
+        "zcspike.h1.client"
+    );
+    BTMConfigExecutablePath = "/Library/PrivilegedHelperTools/zcspike.h1";
+    BTMConfigLabel = "zcspike.h1";
+}
+2026-12-01 12:02:51.354 Df backgroundtaskmanagementd[281:1901] [com.apple.backgroundtaskmanagement:main] effectiveItemDisposition: appURL=(null), type=legacy daemon, url=file:///Library/LaunchDaemons/zcspike.h1.plist, config={
+    BTMConfigArguments =     (
+        "/Library/PrivilegedHelperTools/zcspike.h1",
+        "--state",
+        "/Library/Application Support/zcspike.h1",
+        "--label",
+        "zcspike.h1"
+    );
+    BTMConfigBundleIdentifiers =     (
+        "zcspike.h1.client"
+    );
+    BTMConfigExecutablePath = "/Library/PrivilegedHelperTools/zcspike.h1";
+    BTMConfigLabel = "zcspike.h1";
+}

@@ -1,0 +1,21 @@
+Executable=/System/Library/ExtensionKit/Extensions/DateAndTime Extension.appex/Contents/MacOS/DateAndTime Extension
+Identifier=com.apple.Date-Time-Settings.extension
+Format=bundle with Mach-O universal (x86_64 arm64e)
+CodeDirectory v=20400 size=3039 flags=0x0(none) hashes=84+7 location=embedded
+Platform identifier=16
+Hash type=sha256 size=32
+CandidateCDHash sha256=14c727123369c4ab01bfb00a81c8270683c2046d
+CandidateCDHashFull sha256=14c727123369c4ab01bfb00a81c8270683c2046db98e0e084f8658da4b8a9c45
+Hash choices=sha256
+CMSDigest=14c727123369c4ab01bfb00a81c8270683c2046db98e0e084f8658da4b8a9c45
+CMSDigestType=2
+CDHash=14c727123369c4ab01bfb00a81c8270683c2046d
+Signature size=4442
+Authority=Software Signing
+Authority=Apple Code Signing Certification Authority
+Authority=Apple Root CA
+Signed Time=Oct 12, 2026 at 10:05:23 AM
+Info.plist entries=24
+TeamIdentifier=not set
+Sealed Resources version=2 rules=2 files=0
+Internal requirements count=1 size=88

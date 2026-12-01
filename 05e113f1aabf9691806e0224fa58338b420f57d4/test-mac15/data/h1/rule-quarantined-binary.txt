@@ -1,0 +1,52 @@
+quarantine value written: 0081;6b0eb7b8;zcspike;
+spctl --status: assessments enabled
+-rw-r--r--  1 root  wheel    405 Dec  1 12:04 /Library/LaunchDaemons/zcspike.h1q3.plist
+-rwxr-xr-x@ 1 root  wheel  74192 Dec  1 12:04 /Library/PrivilegedHelperTools/zcspike.h1q3
+	com.apple.quarantine	   22 
+system/zcspike.h1q3 = {
+	active count = 1
+	path = /Library/LaunchDaemons/zcspike.h1q3.plist
+	type = LaunchDaemon
+	state = running
+
+	program = /Library/PrivilegedHelperTools/zcspike.h1q3
+	arguments = {
+		/Library/PrivilegedHelperTools/zcspike.h1q3
+	}
+
+	default environment = {
+		PATH => /usr/bin:/bin:/usr/sbin:/sbin
+	}
+
+	environment = {
+		XPC_SERVICE_NAME => zcspike.h1q3
+	}
+
+	domain = system
+	minimum runtime = 10
+	exit timeout = 5
+	runs = 1
+	pid = 5170
+	immediate reason = speculative
+	forks = 0
+	execs = 1
+	initialized = 1
+	trampolined = 1
+	started suspended = 0
+	proxy started suspended = 0
+	last exit code = (never exited)
+
+	spawn type = daemon (3)
+	jetsam priority = 40
+	jetsam memory limit (active) = (unlimited)
+	jetsam memory limit (inactive) = (unlimited)
+	jetsamproperties category = daemon
+	jetsam thread limit = 32
+	cpumon = default
+	probabilistic guard malloc policy = {
+		activation rate = 1/1000
+		sample rate = 1/0
+	}
+
+	properties = runatload | inferred program | system service | tle system
+}

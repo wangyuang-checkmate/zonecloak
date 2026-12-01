@@ -1,0 +1,14 @@
+# /System/Library/PrivateFrameworks/SystemAdministration.framework
+/System/Library/PrivateFrameworks/SystemAdministration.framework/Versions/A/Resources/UpdateSettingsTool
+/System/Library/PrivateFrameworks/SystemAdministration.framework/XPCServices/writeconfig.xpc/Contents/MacOS/writeconfig
+# /System/Library/ExtensionKit/Extensions
+# /usr/libexec
+/usr/libexec/tzlinkd
+/usr/libexec/timed
+# /usr/sbin
+# /System/Applications/System Settings.app
+# /System/Library/CoreServices
+/System/Library/CoreServices/ManagedClient.app/Contents/MacOS/ManagedClient
+# /System/Library/PrivateFrameworks
+/System/Library/PrivateFrameworks/SystemAdministration.framework/Versions/A/Resources/UpdateSettingsTool
+/System/Library/PrivateFrameworks/SystemAdministration.framework/XPCServices/writeconfig.xpc/Contents/MacOS/writeconfig

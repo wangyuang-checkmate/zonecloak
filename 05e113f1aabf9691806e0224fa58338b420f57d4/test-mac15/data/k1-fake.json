@@ -1,0 +1,31 @@
+{
+  "arguments" : [
+    "stay",
+    "--seconds",
+    "120",
+    "--out",
+    "\/Users\/runner\/work\/_temp\/zc-results\/data\/k1-fake.json"
+  ],
+  "bundleIdentifier" : "moe.elaina.clash.nyanpasu",
+  "environment" : {
+    "__XPC_TZ" : null,
+    "TZ" : null,
+    "TZFILE" : null
+  },
+  "environmentCount" : 120,
+  "foundation" : {
+    "autoupdatingZone" : "GMT",
+    "offsetSeconds" : 0,
+    "zone" : "GMT"
+  },
+  "libc" : {
+    "abbreviation" : "UTC",
+    "gmtoffSeconds" : 0
+  },
+  "os" : "Version 15.8.2 (Build 24H232)",
+  "parentPid" : 1,
+  "pid" : 7066,
+  "sandboxed" : false,
+  "startTime" : 1796126703.2079811,
+  "staying" : true
+}

@@ -1,0 +1,21 @@
+Executable=/usr/libexec/timed
+Identifier=com.apple.timed
+Format=Mach-O universal (x86_64 arm64e)
+CodeDirectory v=20400 size=2152 flags=0x0(none) hashes=57+7 location=embedded
+Platform identifier=16
+Hash type=sha256 size=32
+CandidateCDHash sha256=3e58970cb4ddfef3f550260a1a7c2ada74eab2d5
+CandidateCDHashFull sha256=3e58970cb4ddfef3f550260a1a7c2ada74eab2d52e4f67042f3a20d75c8d9e89
+Hash choices=sha256
+CMSDigest=3e58970cb4ddfef3f550260a1a7c2ada74eab2d52e4f67042f3a20d75c8d9e89
+CMSDigestType=2
+CDHash=3e58970cb4ddfef3f550260a1a7c2ada74eab2d5
+Signature size=4442
+Authority=Software Signing
+Authority=Apple Code Signing Certification Authority
+Authority=Apple Root CA
+Signed Time=Oct 12, 2026 at 8:30:57 AM
+Info.plist entries=19
+TeamIdentifier=not set
+Sealed Resources=none
+Internal requirements count=1 size=64

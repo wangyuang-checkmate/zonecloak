@@ -1,0 +1,2 @@
+/Users/runner/work/_temp/zcspike-h1/plist/ZCSpikeH1.app: invalid Info.plist (plist or signature have been modified)
+In architecture: arm64

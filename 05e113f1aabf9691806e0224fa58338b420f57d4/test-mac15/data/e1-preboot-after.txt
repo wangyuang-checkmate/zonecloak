@@ -1,0 +1,6 @@
+link (as root): /var/db/timezone/zoneinfo/America/Los_Angeles
+link (as runner): /var/db/timezone/zoneinfo/America/Los_Angeles
+zone files of the system: /var/db/timezone/tz/2026f.1.0/zoneinfo
+zone files in the Preboot copy:
+find: /System/Volumes/Preboot/<uuid>/var/db/timezone/tz/2026f.1.0/zoneinfo: No such file or directory
+/System/Volumes/Preboot/<uuid>/var/db/timezone/zoneinfo

@@ -1,0 +1,40 @@
+{"csrutil": "System Integrity Protection status: disabled.", "key": "sip", "rc": 0}
+{"key": "compile", "ok": true, "seconds": 12}
+{"cdhash": "114b0c17be02ff1ceddc2fb805f7c1b9fd35c057", "designated": "cdhash H\"114b0c17be02ff1ceddc2fb805f7c1b9fd35c057\"", "flags": "0x10002(adhoc,runtime)", "identifier": "zcspike.h1.client", "key": "artifact", "name": "client-genuine"}
+{"cdhash": "dcdff2105a239401f53cbd14175e4cb7f9cd53c3", "designated": "cdhash H\"dcdff2105a239401f53cbd14175e4cb7f9cd53c3\"", "flags": "0x2(adhoc)", "identifier": "zcspike.h1.client", "key": "artifact", "name": "client-no-runtime"}
+{"cdhash": "45d93aa3f3a91073149a22f8bd2f9282f6b0cac6", "designated": "cdhash H\"45d93aa3f3a91073149a22f8bd2f9282f6b0cac6\"", "flags": "0x10002(adhoc,runtime)", "identifier": "zcspike.h1.client", "key": "artifact", "name": "client-second-build"}
+{"cdhash": "803cd8ea78c8d73b0c81eb2ba6c23fa3840116a8", "designated": "cdhash H\"803cd8ea78c8d73b0c81eb2ba6c23fa3840116a8\"", "flags": "0x10002(adhoc,runtime)", "identifier": "zcspike.h1.client", "key": "artifact", "name": "client-impostor"}
+{"cdhash": "527d82820cd12b1f719037192e967be55e782016", "designated": "cdhash H\"527d82820cd12b1f719037192e967be55e782016\"", "flags": "0x10002(adhoc,runtime)", "identifier": "zcspike.h1.helper", "key": "artifact", "name": "helper"}
+{"cdhash": "348dc3ea9800c25ed3a5efff907c3e7e92180a59", "designated": "cdhash H\"348dc3ea9800c25ed3a5efff907c3e7e92180a59\"", "flags": "0x2(adhoc)", "identifier": "inject-555549447d3b8b0921c63cb08d2b9db6b0225793", "key": "artifact", "name": "inject-dylib"}
+{"cdhash": "e8ad3187cb5c689c04249676727d315e0963a303", "designated": "cdhash H\"e8ad3187cb5c689c04249676727d315e0963a303\"", "flags": "0x10002(adhoc,runtime)", "identifier": "zcspike.h2.app", "key": "artifact", "name": "h2-app"}
+{"cdhash": "bc5af35b765e78b59578c312bc99768c29e737c2", "designated": "cdhash H\"bc5af35b765e78b59578c312bc99768c29e737c2\"", "flags": "0x10002(adhoc,runtime)", "identifier": "zcspike.h2.agent", "key": "artifact", "name": "h2-agent"}
+{"cdhash": "628171d66e9ef40afc079e15a8c9d5306e873bc2", "designated": "cdhash H\"628171d66e9ef40afc079e15a8c9d5306e873bc2\"", "flags": "0x10002(adhoc,runtime)", "identifier": "zcspike.h2.agent", "key": "artifact", "name": "h2-agent-update"}
+{"a": "c8e2f550d9dba4391e5174cdfc9cb530c7d0f1a70f00e4d004601273340dd50b", "b": "5bb39bac6766774de1249f9182ba03ed7e1d404c9b70e28f8d1a1b7ed0c37342", "key": "payload", "seconds": 13}
+{"cdhash": "114b0c17be02ff1ceddc2fb805f7c1b9fd35c057", "key": "pin", "what": "staged"}
+{"helperCdhash": "527d82820cd12b1f719037192e967be55e782016", "key": "install", "ok": true, "pin": "114b0c17be02ff1ceddc2fb805f7c1b9fd35c057"}
+{"key": "launchServices", "known": true}
+{"key": "bootstrap", "rc": 0}
+{"key": "helperStarted", "ok": true, "seconds": 0}
+{"key": "btm", "records": 1, "when": "after-install"}
+{"copy": "res", "key": "staticCheck", "rc": 1}
+{"copy": "plist", "key": "staticCheck", "rc": 1}
+{"key": "appPath", "mvRc": 1, "plantOwner": "", "plantRc": 1, "restored": true, "undoRc": 1}
+{"bootstrapRc": 0, "key": "decoy", "running": true}
+{"key": "user", "name": "zcspikeh1u", "uid": 600}
+{"key": "injectMark", "label": "3-conn-hardened-inject", "present": true}
+{"key": "injectMark", "label": "3-lsnr-hardened-inject", "present": true}
+{"cdhash": "45d93aa3f3a91073149a22f8bd2f9282f6b0cac6", "key": "update", "ok": true}
+{"cdhash": "45d93aa3f3a91073149a22f8bd2f9282f6b0cac6", "key": "pin", "what": "re-pinned"}
+{"key": "repin", "newPid": "3643", "oldPid": 2193, "outcome": "restarted", "sent": true}
+{"key": "restart", "ok": true, "rc": 0, "why": "case5"}
+{"cdhash": "dcdff2105a239401f53cbd14175e4cb7f9cd53c3", "key": "pin", "what": "no-runtime"}
+{"key": "restart", "ok": true, "rc": 0, "why": "case3-control"}
+{"key": "control", "ok": true}
+{"key": "injectMark", "label": "3c-conn-plain-inject", "present": true}
+{"key": "injectMark", "label": "3c-lsnr-plain-inject", "present": true}
+{"disableRc": 0, "enableRc": 0, "key": "switchedOff", "kickstartRc": 0, "ran": true, "runningAgain": true, "runningWhileDisabled": true, "sigterm": false, "startedWhileDisabled": true}
+{"key": "relaunch", "name": "helper", "new": 4976, "old": 4539, "ran": true, "relaunched": true, "seconds": 11}
+{"bootoutRc": 0, "btmRecords": 1, "key": "uninstall", "leftover": "", "newDisabled": "", "newEnabled": " \"zcspike.h1\" => enabled", "printRc": 113, "processes": "", "userPrintRc": 113}
+{"bootstrapRc": 0, "key": "rule", "kind": "quarantined-plist", "loaded": true, "running": false}
+{"bootstrapRc": 5, "key": "rule", "kind": "group-writable-plist", "loaded": false, "running": false}
+{"bootstrapRc": 0, "key": "rule", "kind": "quarantined-binary", "loaded": true, "running": true}

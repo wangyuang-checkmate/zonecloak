@@ -1,0 +1,3911 @@
+{
+ "btm": {
+  "afterInstall": [
+   {
+    "Developer Name": "(null)",
+    "Disposition": "[enabled, allowed, visible, not notified] (0x3)",
+    "Executable Path": "/Library/PrivilegedHelperTools/zcspike.h1",
+    "Flags": "[ legacy ] (0x1)",
+    "Generation": "0",
+    "Identifier": "16.zcspike.h1",
+    "Name": "zcspike.h1",
+    "Parent Identifier": "Unknown Developer",
+    "Type": "legacy daemon (0x10010)",
+    "URL": "file:///Library/LaunchDaemons/zcspike.h1.plist",
+    "UUID": "<uuid>",
+    "embedded": []
+   }
+  ],
+  "afterUninstall": [
+   {
+    "Developer Name": "(null)",
+    "Disposition": "[enabled, allowed, visible, notified] (0xb)",
+    "Executable Path": "/Library/PrivilegedHelperTools/zcspike.h1",
+    "Flags": "[ legacy ] (0x1)",
+    "Generation": "1",
+    "Identifier": "16.zcspike.h1",
+    "Name": "zcspike.h1",
+    "Parent Identifier": "Unknown Developer",
+    "Type": "legacy daemon (0x10010)",
+    "URL": "file:///Library/LaunchDaemons/zcspike.h1.plist",
+    "UUID": "<uuid>",
+    "embedded": []
+   }
+  ]
+ },
+ "facts": {
+  "appPath": [
+   {
+    "key": "appPath",
+    "mvRc": 1,
+    "plantOwner": "",
+    "plantRc": 1,
+    "restored": true,
+    "undoRc": 1
+   }
+  ],
+  "artifact": [
+   {
+    "cdhash": "114b0c17be02ff1ceddc2fb805f7c1b9fd35c057",
+    "designated": "cdhash H\"114b0c17be02ff1ceddc2fb805f7c1b9fd35c057\"",
+    "flags": "0x10002(adhoc,runtime)",
+    "identifier": "zcspike.h1.client",
+    "key": "artifact",
+    "name": "client-genuine"
+   },
+   {
+    "cdhash": "dcdff2105a239401f53cbd14175e4cb7f9cd53c3",
+    "designated": "cdhash H\"dcdff2105a239401f53cbd14175e4cb7f9cd53c3\"",
+    "flags": "0x2(adhoc)",
+    "identifier": "zcspike.h1.client",
+    "key": "artifact",
+    "name": "client-no-runtime"
+   },
+   {
+    "cdhash": "45d93aa3f3a91073149a22f8bd2f9282f6b0cac6",
+    "designated": "cdhash H\"45d93aa3f3a91073149a22f8bd2f9282f6b0cac6\"",
+    "flags": "0x10002(adhoc,runtime)",
+    "identifier": "zcspike.h1.client",
+    "key": "artifact",
+    "name": "client-second-build"
+   },
+   {
+    "cdhash": "803cd8ea78c8d73b0c81eb2ba6c23fa3840116a8",
+    "designated": "cdhash H\"803cd8ea78c8d73b0c81eb2ba6c23fa3840116a8\"",
+    "flags": "0x10002(adhoc,runtime)",
+    "identifier": "zcspike.h1.client",
+    "key": "artifact",
+    "name": "client-impostor"
+   },
+   {
+    "cdhash": "527d82820cd12b1f719037192e967be55e782016",
+    "designated": "cdhash H\"527d82820cd12b1f719037192e967be55e782016\"",
+    "flags": "0x10002(adhoc,runtime)",
+    "identifier": "zcspike.h1.helper",
+    "key": "artifact",
+    "name": "helper"
+   },
+   {
+    "cdhash": "348dc3ea9800c25ed3a5efff907c3e7e92180a59",
+    "designated": "cdhash H\"348dc3ea9800c25ed3a5efff907c3e7e92180a59\"",
+    "flags": "0x2(adhoc)",
+    "identifier": "inject-555549447d3b8b0921c63cb08d2b9db6b0225793",
+    "key": "artifact",
+    "name": "inject-dylib"
+   },
+   {
+    "cdhash": "e8ad3187cb5c689c04249676727d315e0963a303",
+    "designated": "cdhash H\"e8ad3187cb5c689c04249676727d315e0963a303\"",
+    "flags": "0x10002(adhoc,runtime)",
+    "identifier": "zcspike.h2.app",
+    "key": "artifact",
+    "name": "h2-app"
+   },
+   {
+    "cdhash": "bc5af35b765e78b59578c312bc99768c29e737c2",
+    "designated": "cdhash H\"bc5af35b765e78b59578c312bc99768c29e737c2\"",
+    "flags": "0x10002(adhoc,runtime)",
+    "identifier": "zcspike.h2.agent",
+    "key": "artifact",
+    "name": "h2-agent"
+   },
+   {
+    "cdhash": "628171d66e9ef40afc079e15a8c9d5306e873bc2",
+    "designated": "cdhash H\"628171d66e9ef40afc079e15a8c9d5306e873bc2\"",
+    "flags": "0x10002(adhoc,runtime)",
+    "identifier": "zcspike.h2.agent",
+    "key": "artifact",
+    "name": "h2-agent-update"
+   }
+  ],
+  "bootstrap": [
+   {
+    "key": "bootstrap",
+    "rc": 0
+   }
+  ],
+  "btm": [
+   {
+    "key": "btm",
+    "records": 1,
+    "when": "after-install"
+   }
+  ],
+  "compile": [
+   {
+    "key": "compile",
+    "ok": true,
+    "seconds": 12
+   }
+  ],
+  "control": [
+   {
+    "key": "control",
+    "ok": true
+   }
+  ],
+  "decoy": [
+   {
+    "bootstrapRc": 0,
+    "key": "decoy",
+    "running": true
+   }
+  ],
+  "helperStarted": [
+   {
+    "key": "helperStarted",
+    "ok": true,
+    "seconds": 0
+   }
+  ],
+  "injectMark": [
+   {
+    "key": "injectMark",
+    "label": "3-conn-hardened-inject",
+    "present": true
+   },
+   {
+    "key": "injectMark",
+    "label": "3-lsnr-hardened-inject",
+    "present": true
+   },
+   {
+    "key": "injectMark",
+    "label": "3c-conn-plain-inject",
+    "present": true
+   },
+   {
+    "key": "injectMark",
+    "label": "3c-lsnr-plain-inject",
+    "present": true
+   }
+  ],
+  "install": [
+   {
+    "helperCdhash": "527d82820cd12b1f719037192e967be55e782016",
+    "key": "install",
+    "ok": true,
+    "pin": "114b0c17be02ff1ceddc2fb805f7c1b9fd35c057"
+   }
+  ],
+  "launchServices": [
+   {
+    "key": "launchServices",
+    "known": true
+   }
+  ],
+  "payload": [
+   {
+    "a": "c8e2f550d9dba4391e5174cdfc9cb530c7d0f1a70f00e4d004601273340dd50b",
+    "b": "5bb39bac6766774de1249f9182ba03ed7e1d404c9b70e28f8d1a1b7ed0c37342",
+    "key": "payload",
+    "seconds": 13
+   }
+  ],
+  "pin": [
+   {
+    "cdhash": "114b0c17be02ff1ceddc2fb805f7c1b9fd35c057",
+    "key": "pin",
+    "what": "staged"
+   },
+   {
+    "cdhash": "45d93aa3f3a91073149a22f8bd2f9282f6b0cac6",
+    "key": "pin",
+    "what": "re-pinned"
+   },
+   {
+    "cdhash": "dcdff2105a239401f53cbd14175e4cb7f9cd53c3",
+    "key": "pin",
+    "what": "no-runtime"
+   }
+  ],
+  "relaunch": [
+   {
+    "key": "relaunch",
+    "name": "helper",
+    "new": 4976,
+    "old": 4539,
+    "ran": true,
+    "relaunched": true,
+    "seconds": 11
+   }
+  ],
+  "repin": [
+   {
+    "key": "repin",
+    "newPid": "3643",
+    "oldPid": 2193,
+    "outcome": "restarted",
+    "sent": true
+   }
+  ],
+  "restart": [
+   {
+    "key": "restart",
+    "ok": true,
+    "rc": 0,
+    "why": "case5"
+   },
+   {
+    "key": "restart",
+    "ok": true,
+    "rc": 0,
+    "why": "case3-control"
+   }
+  ],
+  "rule": [
+   {
+    "bootstrapRc": 0,
+    "key": "rule",
+    "kind": "quarantined-plist",
+    "loaded": true,
+    "running": false
+   },
+   {
+    "bootstrapRc": 5,
+    "key": "rule",
+    "kind": "group-writable-plist",
+    "loaded": false,
+    "running": false
+   },
+   {
+    "bootstrapRc": 0,
+    "key": "rule",
+    "kind": "quarantined-binary",
+    "loaded": true,
+    "running": true
+   }
+  ],
+  "sip": [
+   {
+    "csrutil": "System Integrity Protection status: disabled.",
+    "key": "sip",
+    "rc": 0
+   }
+  ],
+  "staticCheck": [
+   {
+    "copy": "res",
+    "key": "staticCheck",
+    "rc": 1
+   },
+   {
+    "copy": "plist",
+    "key": "staticCheck",
+    "rc": 1
+   }
+  ],
+  "switchedOff": [
+   {
+    "disableRc": 0,
+    "enableRc": 0,
+    "key": "switchedOff",
+    "kickstartRc": 0,
+    "ran": true,
+    "runningAgain": true,
+    "runningWhileDisabled": true,
+    "sigterm": false,
+    "startedWhileDisabled": true
+   }
+  ],
+  "uninstall": [
+   {
+    "bootoutRc": 0,
+    "btmRecords": 1,
+    "key": "uninstall",
+    "leftover": "",
+    "newDisabled": "",
+    "newEnabled": " \"zcspike.h1\" => enabled",
+    "printRc": 113,
+    "processes": "",
+    "userPrintRc": 113
+   }
+  ],
+  "update": [
+   {
+    "cdhash": "45d93aa3f3a91073149a22f8bd2f9282f6b0cac6",
+    "key": "update",
+    "ok": true
+   }
+  ],
+  "user": [
+   {
+    "key": "user",
+    "name": "zcspikeh1u",
+    "uid": 600
+   }
+  ]
+ },
+ "journalLines": 195,
+ "journalMissing": false,
+ "legacyStatus": {
+  "afterEnable": "enabled",
+  "afterInstall": "enabled",
+  "afterUninstall": "notRegistered",
+  "whileDisabled": "enabled"
+ },
+ "listenerChecksBeforeDelegate": true,
+ "runs": [
+  {
+   "accepts": [
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "2438",
+     "service": "zcspike.h1.conn",
+     "tag": "1-conn-genuine",
+     "time": 1796126574.777
+    }
+   ],
+   "answeredBy": "helper",
+   "build": "installed",
+   "case": "1",
+   "expect": "accept",
+   "helperEvents": [
+    {
+     "euid": "501",
+     "event": "CONNECT",
+     "pid": "2438",
+     "service": "zcspike.h1.conn",
+     "time": 1796126574.772
+    },
+    {
+     "cdhash": "114b0c17be02ff1ceddc2fb805f7c1b9fd35c057",
+     "event": "REQUIRE",
+     "pid": "2438",
+     "service": "zcspike.h1.conn",
+     "time": 1796126574.773
+    },
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "2438",
+     "service": "zcspike.h1.conn",
+     "tag": "1-conn-genuine",
+     "time": 1796126574.777
+    },
+    {
+     "event": "INVALIDATED",
+     "pid": "2438",
+     "service": "zcspike.h1.conn",
+     "time": 1796126575.003
+    }
+   ],
+   "label": "1-conn-genuine",
+   "outcome": "accepted",
+   "rc": "0",
+   "record": {
+    "command": "call",
+    "dyldInsertVisible": false,
+    "elapsedMs": 231,
+    "euid": 501,
+    "events": [
+     "reply"
+    ],
+    "inTime": true,
+    "injected": false,
+    "mark": "zcspike-h1-client-first-build",
+    "ok": true,
+    "pid": 2438,
+    "privileged": true,
+    "reply": "ok service=zcspike.h1.conn helper-euid=0 peer-pid=2438 peer-euid=501 tag=1-conn-genuine",
+    "serverEuid": 0,
+    "serverPid": 2193,
+    "serverRequirement": "none",
+    "service": "zcspike.h1.conn",
+    "tag": "1-conn-genuine",
+    "uid": 501
+   },
+   "service": "zcspike.h1.conn",
+   "stderr": "",
+   "user": "runner"
+  },
+  {
+   "accepts": [
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "2447",
+     "service": "zcspike.h1.lsnr",
+     "tag": "1-lsnr-genuine",
+     "time": 1796126575.098
+    }
+   ],
+   "answeredBy": "helper",
+   "build": "installed",
+   "case": "1",
+   "expect": "accept",
+   "helperEvents": [
+    {
+     "euid": "501",
+     "event": "CONNECT",
+     "pid": "2447",
+     "service": "zcspike.h1.lsnr",
+     "time": 1796126575.098
+    },
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "2447",
+     "service": "zcspike.h1.lsnr",
+     "tag": "1-lsnr-genuine",
+     "time": 1796126575.098
+    },
+    {
+     "event": "INVALIDATED",
+     "pid": "2447",
+     "service": "zcspike.h1.lsnr",
+     "time": 1796126575.328
+    }
+   ],
+   "label": "1-lsnr-genuine",
+   "outcome": "accepted",
+   "rc": "0",
+   "record": {
+    "command": "call",
+    "dyldInsertVisible": false,
+    "elapsedMs": 231,
+    "euid": 501,
+    "events": [
+     "reply"
+    ],
+    "inTime": true,
+    "injected": false,
+    "mark": "zcspike-h1-client-first-build",
+    "ok": true,
+    "pid": 2447,
+    "privileged": true,
+    "reply": "ok service=zcspike.h1.lsnr helper-euid=0 peer-pid=2447 peer-euid=501 tag=1-lsnr-genuine",
+    "serverEuid": 0,
+    "serverPid": 2193,
+    "serverRequirement": "none",
+    "service": "zcspike.h1.lsnr",
+    "tag": "1-lsnr-genuine",
+    "uid": 501
+   },
+   "service": "zcspike.h1.lsnr",
+   "stderr": "",
+   "user": "runner"
+  },
+  {
+   "accepts": [
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "2527",
+     "service": "zcspike.h1.open",
+     "tag": "1-open-genuine",
+     "time": 1796126575.429
+    }
+   ],
+   "answeredBy": "helper",
+   "build": "installed",
+   "case": "1",
+   "expect": "accept",
+   "helperEvents": [
+    {
+     "euid": "501",
+     "event": "CONNECT",
+     "pid": "2527",
+     "service": "zcspike.h1.open",
+     "time": 1796126575.429
+    },
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "2527",
+     "service": "zcspike.h1.open",
+     "tag": "1-open-genuine",
+     "time": 1796126575.429
+    },
+    {
+     "event": "INVALIDATED",
+     "pid": "2527",
+     "service": "zcspike.h1.open",
+     "time": 1796126575.641
+    }
+   ],
+   "label": "1-open-genuine",
+   "outcome": "accepted",
+   "rc": "0",
+   "record": {
+    "command": "call",
+    "dyldInsertVisible": false,
+    "elapsedMs": 212,
+    "euid": 501,
+    "events": [
+     "reply"
+    ],
+    "inTime": true,
+    "injected": false,
+    "mark": "zcspike-h1-client-first-build",
+    "ok": true,
+    "pid": 2527,
+    "privileged": true,
+    "reply": "ok service=zcspike.h1.open helper-euid=0 peer-pid=2527 peer-euid=501 tag=1-open-genuine",
+    "serverEuid": 0,
+    "serverPid": 2193,
+    "serverRequirement": "none",
+    "service": "zcspike.h1.open",
+    "tag": "1-open-genuine",
+    "uid": 501
+   },
+   "service": "zcspike.h1.open",
+   "stderr": "",
+   "user": "runner"
+  },
+  {
+   "accepts": [
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "2577",
+     "service": "zcspike.h1.conn",
+     "tag": "1s-conn-serverpin-right",
+     "time": 1796126575.791
+    }
+   ],
+   "answeredBy": "helper",
+   "build": "installed",
+   "case": "1s",
+   "expect": "accept",
+   "helperEvents": [
+    {
+     "euid": "501",
+     "event": "CONNECT",
+     "pid": "2577",
+     "service": "zcspike.h1.conn",
+     "time": 1796126575.79
+    },
+    {
+     "cdhash": "114b0c17be02ff1ceddc2fb805f7c1b9fd35c057",
+     "event": "REQUIRE",
+     "pid": "2577",
+     "service": "zcspike.h1.conn",
+     "time": 1796126575.79
+    },
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "2577",
+     "service": "zcspike.h1.conn",
+     "tag": "1s-conn-serverpin-right",
+     "time": 1796126575.791
+    },
+    {
+     "event": "INVALIDATED",
+     "pid": "2577",
+     "service": "zcspike.h1.conn",
+     "time": 1796126576.009
+    }
+   ],
+   "label": "1s-conn-serverpin-right",
+   "outcome": "accepted",
+   "rc": "0",
+   "record": {
+    "command": "call",
+    "dyldInsertVisible": false,
+    "elapsedMs": 224,
+    "euid": 501,
+    "events": [
+     "reply"
+    ],
+    "inTime": true,
+    "injected": false,
+    "mark": "zcspike-h1-client-first-build",
+    "ok": true,
+    "pid": 2577,
+    "privileged": true,
+    "reply": "ok service=zcspike.h1.conn helper-euid=0 peer-pid=2577 peer-euid=501 tag=1s-conn-serverpin-right",
+    "serverEuid": 0,
+    "serverPid": 2193,
+    "serverRequirement": "cdhash H\"527d82820cd12b1f719037192e967be55e782016\"",
+    "service": "zcspike.h1.conn",
+    "tag": "1s-conn-serverpin-right",
+    "uid": 501
+   },
+   "service": "zcspike.h1.conn",
+   "stderr": "",
+   "user": "runner"
+  },
+  {
+   "accepts": [
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "2586",
+     "service": "zcspike.h1.conn",
+     "tag": "1s-conn-serverpin-wrong",
+     "time": 1796126576.086
+    }
+   ],
+   "answeredBy": null,
+   "build": "installed",
+   "case": "1s",
+   "expect": "client-refuses",
+   "helperEvents": [
+    {
+     "euid": "501",
+     "event": "CONNECT",
+     "pid": "2586",
+     "service": "zcspike.h1.conn",
+     "time": 1796126576.083
+    },
+    {
+     "cdhash": "114b0c17be02ff1ceddc2fb805f7c1b9fd35c057",
+     "event": "REQUIRE",
+     "pid": "2586",
+     "service": "zcspike.h1.conn",
+     "time": 1796126576.083
+    },
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "2586",
+     "service": "zcspike.h1.conn",
+     "tag": "1s-conn-serverpin-wrong",
+     "time": 1796126576.086
+    },
+    {
+     "event": "INVALIDATED",
+     "pid": "2586",
+     "service": "zcspike.h1.conn",
+     "time": 1796126576.353
+    }
+   ],
+   "label": "1s-conn-serverpin-wrong",
+   "outcome": "helper-accepted",
+   "rc": "1",
+   "record": {
+    "command": "call",
+    "dyldInsertVisible": false,
+    "elapsedMs": 273,
+    "error": {
+     "code": 4102,
+     "description": "Couldn’t communicate with a helper application.",
+     "domain": "NSCocoaErrorDomain"
+    },
+    "euid": 501,
+    "events": [
+     "error"
+    ],
+    "inTime": true,
+    "injected": false,
+    "mark": "zcspike-h1-client-first-build",
+    "ok": false,
+    "pid": 2586,
+    "privileged": true,
+    "serverEuid": 4294967295,
+    "serverPid": 0,
+    "serverRequirement": "cdhash H\"0000000000000000000000000000000000000000\"",
+    "service": "zcspike.h1.conn",
+    "tag": "1s-conn-serverpin-wrong",
+    "uid": 501
+   },
+   "service": "zcspike.h1.conn",
+   "stderr": "",
+   "user": "runner"
+  },
+  {
+   "accepts": [
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "2599",
+     "service": "zcspike.h1.conn",
+     "tag": "2-conn-control",
+     "time": 1796126576.408
+    }
+   ],
+   "answeredBy": "helper",
+   "build": "installed",
+   "case": "2",
+   "expect": "accept",
+   "helperEvents": [
+    {
+     "euid": "501",
+     "event": "CONNECT",
+     "pid": "2599",
+     "service": "zcspike.h1.conn",
+     "time": 1796126576.407
+    },
+    {
+     "cdhash": "114b0c17be02ff1ceddc2fb805f7c1b9fd35c057",
+     "event": "REQUIRE",
+     "pid": "2599",
+     "service": "zcspike.h1.conn",
+     "time": 1796126576.407
+    },
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "2599",
+     "service": "zcspike.h1.conn",
+     "tag": "2-conn-control",
+     "time": 1796126576.408
+    },
+    {
+     "event": "INVALIDATED",
+     "pid": "2599",
+     "service": "zcspike.h1.conn",
+     "time": 1796126576.676
+    }
+   ],
+   "label": "2-conn-control",
+   "outcome": "accepted",
+   "rc": "0",
+   "record": {
+    "command": "call",
+    "dyldInsertVisible": false,
+    "elapsedMs": 269,
+    "euid": 501,
+    "events": [
+     "reply"
+    ],
+    "inTime": true,
+    "injected": false,
+    "mark": "zcspike-h1-client-first-build",
+    "ok": true,
+    "pid": 2599,
+    "privileged": true,
+    "reply": "ok service=zcspike.h1.conn helper-euid=0 peer-pid=2599 peer-euid=501 tag=2-conn-control",
+    "serverEuid": 0,
+    "serverPid": 2193,
+    "serverRequirement": "none",
+    "service": "zcspike.h1.conn",
+    "tag": "2-conn-control",
+    "uid": 501
+   },
+   "service": "zcspike.h1.conn",
+   "stderr": "",
+   "user": "runner"
+  },
+  {
+   "accepts": [
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "2612",
+     "service": "zcspike.h1.conn",
+     "tag": "2-conn-copy",
+     "time": 1796126576.789
+    }
+   ],
+   "answeredBy": "helper",
+   "build": "copy",
+   "case": "2",
+   "expect": "accept",
+   "helperEvents": [
+    {
+     "euid": "501",
+     "event": "CONNECT",
+     "pid": "2612",
+     "service": "zcspike.h1.conn",
+     "time": 1796126576.788
+    },
+    {
+     "cdhash": "114b0c17be02ff1ceddc2fb805f7c1b9fd35c057",
+     "event": "REQUIRE",
+     "pid": "2612",
+     "service": "zcspike.h1.conn",
+     "time": 1796126576.788
+    },
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "2612",
+     "service": "zcspike.h1.conn",
+     "tag": "2-conn-copy",
+     "time": 1796126576.789
+    },
+    {
+     "event": "INVALIDATED",
+     "pid": "2612",
+     "service": "zcspike.h1.conn",
+     "time": 1796126577.049
+    }
+   ],
+   "label": "2-conn-copy",
+   "outcome": "accepted",
+   "rc": "0",
+   "record": {
+    "command": "call",
+    "dyldInsertVisible": false,
+    "elapsedMs": 261,
+    "euid": 501,
+    "events": [
+     "reply"
+    ],
+    "inTime": true,
+    "injected": false,
+    "mark": "zcspike-h1-client-first-build",
+    "ok": true,
+    "pid": 2612,
+    "privileged": true,
+    "reply": "ok service=zcspike.h1.conn helper-euid=0 peer-pid=2612 peer-euid=501 tag=2-conn-copy",
+    "serverEuid": 0,
+    "serverPid": 2193,
+    "serverRequirement": "none",
+    "service": "zcspike.h1.conn",
+    "tag": "2-conn-copy",
+    "uid": 501
+   },
+   "service": "zcspike.h1.conn",
+   "stderr": "",
+   "user": "runner"
+  },
+  {
+   "accepts": [
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "2621",
+     "service": "zcspike.h1.lsnr",
+     "tag": "2-lsnr-copy",
+     "time": 1796126577.144
+    }
+   ],
+   "answeredBy": "helper",
+   "build": "copy",
+   "case": "2",
+   "expect": "accept",
+   "helperEvents": [
+    {
+     "euid": "501",
+     "event": "CONNECT",
+     "pid": "2621",
+     "service": "zcspike.h1.lsnr",
+     "time": 1796126577.143
+    },
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "2621",
+     "service": "zcspike.h1.lsnr",
+     "tag": "2-lsnr-copy",
+     "time": 1796126577.144
+    },
+    {
+     "event": "INVALIDATED",
+     "pid": "2621",
+     "service": "zcspike.h1.lsnr",
+     "time": 1796126577.355
+    }
+   ],
+   "label": "2-lsnr-copy",
+   "outcome": "accepted",
+   "rc": "0",
+   "record": {
+    "command": "call",
+    "dyldInsertVisible": false,
+    "elapsedMs": 212,
+    "euid": 501,
+    "events": [
+     "reply"
+    ],
+    "inTime": true,
+    "injected": false,
+    "mark": "zcspike-h1-client-first-build",
+    "ok": true,
+    "pid": 2621,
+    "privileged": true,
+    "reply": "ok service=zcspike.h1.lsnr helper-euid=0 peer-pid=2621 peer-euid=501 tag=2-lsnr-copy",
+    "serverEuid": 0,
+    "serverPid": 2193,
+    "serverRequirement": "none",
+    "service": "zcspike.h1.lsnr",
+    "tag": "2-lsnr-copy",
+    "uid": 501
+   },
+   "service": "zcspike.h1.lsnr",
+   "stderr": "",
+   "user": "runner"
+  },
+  {
+   "accepts": [],
+   "answeredBy": null,
+   "build": "impostor",
+   "case": "2",
+   "expect": "reject",
+   "helperEvents": [
+    {
+     "euid": "501",
+     "event": "CONNECT",
+     "pid": "2631",
+     "service": "zcspike.h1.conn",
+     "time": 1796126577.53
+    },
+    {
+     "cdhash": "114b0c17be02ff1ceddc2fb805f7c1b9fd35c057",
+     "event": "REQUIRE",
+     "pid": "2631",
+     "service": "zcspike.h1.conn",
+     "time": 1796126577.53
+    },
+    {
+     "event": "INVALIDATED",
+     "pid": "2631",
+     "service": "zcspike.h1.conn",
+     "time": 1796126577.531
+    }
+   ],
+   "label": "2-conn-impostor",
+   "outcome": "rejected",
+   "rc": "1",
+   "record": {
+    "command": "call",
+    "dyldInsertVisible": false,
+    "elapsedMs": 276,
+    "error": {
+     "code": 4097,
+     "description": "Couldn’t communicate with a helper application.",
+     "domain": "NSCocoaErrorDomain"
+    },
+    "euid": 501,
+    "events": [
+     "interrupted",
+     "error"
+    ],
+    "inTime": true,
+    "injected": false,
+    "mark": "zcspike-h1-client-impostor-build",
+    "ok": false,
+    "pid": 2631,
+    "privileged": true,
+    "serverEuid": 4294967295,
+    "serverPid": 0,
+    "serverRequirement": "none",
+    "service": "zcspike.h1.conn",
+    "tag": "2-conn-impostor",
+    "uid": 501
+   },
+   "service": "zcspike.h1.conn",
+   "stderr": "",
+   "user": "runner"
+  },
+  {
+   "accepts": [],
+   "answeredBy": null,
+   "build": "impostor",
+   "case": "2",
+   "expect": "reject",
+   "helperEvents": [],
+   "label": "2-lsnr-impostor",
+   "outcome": "rejected",
+   "rc": "1",
+   "record": {
+    "command": "call",
+    "dyldInsertVisible": false,
+    "elapsedMs": 275,
+    "error": {
+     "code": 4097,
+     "description": "Couldn’t communicate with a helper application.",
+     "domain": "NSCocoaErrorDomain"
+    },
+    "euid": 501,
+    "events": [
+     "interrupted",
+     "error"
+    ],
+    "inTime": true,
+    "injected": false,
+    "mark": "zcspike-h1-client-impostor-build",
+    "ok": false,
+    "pid": 2647,
+    "privileged": true,
+    "serverEuid": 4294967295,
+    "serverPid": 0,
+    "serverRequirement": "none",
+    "service": "zcspike.h1.lsnr",
+    "tag": "2-lsnr-impostor",
+    "uid": 501
+   },
+   "service": "zcspike.h1.lsnr",
+   "stderr": "",
+   "user": "runner"
+  },
+  {
+   "accepts": [
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "2674",
+     "service": "zcspike.h1.conn",
+     "tag": "2t-conn-res",
+     "time": 1796126578.541
+    }
+   ],
+   "answeredBy": "helper",
+   "build": "res",
+   "case": "2t",
+   "expect": "record",
+   "helperEvents": [
+    {
+     "euid": "501",
+     "event": "CONNECT",
+     "pid": "2674",
+     "service": "zcspike.h1.conn",
+     "time": 1796126578.54
+    },
+    {
+     "cdhash": "114b0c17be02ff1ceddc2fb805f7c1b9fd35c057",
+     "event": "REQUIRE",
+     "pid": "2674",
+     "service": "zcspike.h1.conn",
+     "time": 1796126578.54
+    },
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "2674",
+     "service": "zcspike.h1.conn",
+     "tag": "2t-conn-res",
+     "time": 1796126578.541
+    },
+    {
+     "event": "INVALIDATED",
+     "pid": "2674",
+     "service": "zcspike.h1.conn",
+     "time": 1796126578.759
+    }
+   ],
+   "label": "2t-conn-res",
+   "outcome": "accepted",
+   "rc": "0",
+   "record": {
+    "command": "call",
+    "dyldInsertVisible": false,
+    "elapsedMs": 219,
+    "euid": 501,
+    "events": [
+     "reply"
+    ],
+    "inTime": true,
+    "injected": false,
+    "mark": "zcspike-h1-client-first-build",
+    "ok": true,
+    "pid": 2674,
+    "privileged": true,
+    "reply": "ok service=zcspike.h1.conn helper-euid=0 peer-pid=2674 peer-euid=501 tag=2t-conn-res",
+    "serverEuid": 0,
+    "serverPid": 2193,
+    "serverRequirement": "none",
+    "service": "zcspike.h1.conn",
+    "tag": "2t-conn-res",
+    "uid": 501
+   },
+   "service": "zcspike.h1.conn",
+   "stderr": "",
+   "user": "runner"
+  },
+  {
+   "accepts": [
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "2684",
+     "service": "zcspike.h1.lsnr",
+     "tag": "2t-lsnr-res",
+     "time": 1796126578.843
+    }
+   ],
+   "answeredBy": "helper",
+   "build": "res",
+   "case": "2t",
+   "expect": "record",
+   "helperEvents": [
+    {
+     "euid": "501",
+     "event": "CONNECT",
+     "pid": "2684",
+     "service": "zcspike.h1.lsnr",
+     "time": 1796126578.837
+    },
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "2684",
+     "service": "zcspike.h1.lsnr",
+     "tag": "2t-lsnr-res",
+     "time": 1796126578.843
+    },
+    {
+     "event": "INVALIDATED",
+     "pid": "2684",
+     "service": "zcspike.h1.lsnr",
+     "time": 1796126579.105
+    }
+   ],
+   "label": "2t-lsnr-res",
+   "outcome": "accepted",
+   "rc": "0",
+   "record": {
+    "command": "call",
+    "dyldInsertVisible": false,
+    "elapsedMs": 268,
+    "euid": 501,
+    "events": [
+     "reply"
+    ],
+    "inTime": true,
+    "injected": false,
+    "mark": "zcspike-h1-client-first-build",
+    "ok": true,
+    "pid": 2684,
+    "privileged": true,
+    "reply": "ok service=zcspike.h1.lsnr helper-euid=0 peer-pid=2684 peer-euid=501 tag=2t-lsnr-res",
+    "serverEuid": 0,
+    "serverPid": 2193,
+    "serverRequirement": "none",
+    "service": "zcspike.h1.lsnr",
+    "tag": "2t-lsnr-res",
+    "uid": 501
+   },
+   "service": "zcspike.h1.lsnr",
+   "stderr": "",
+   "user": "runner"
+  },
+  {
+   "accepts": [],
+   "answeredBy": null,
+   "build": "plist",
+   "case": "2t",
+   "expect": "record",
+   "helperEvents": [
+    {
+     "euid": "501",
+     "event": "CONNECT",
+     "pid": "2710",
+     "service": "zcspike.h1.conn",
+     "time": 1796126579.521
+    },
+    {
+     "cdhash": "114b0c17be02ff1ceddc2fb805f7c1b9fd35c057",
+     "event": "REQUIRE",
+     "pid": "2710",
+     "service": "zcspike.h1.conn",
+     "time": 1796126579.521
+    },
+    {
+     "event": "INVALIDATED",
+     "pid": "2710",
+     "service": "zcspike.h1.conn",
+     "time": 1796126579.522
+    }
+   ],
+   "label": "2t-conn-plist",
+   "outcome": "rejected",
+   "rc": "1",
+   "record": {
+    "command": "call",
+    "dyldInsertVisible": false,
+    "elapsedMs": 205,
+    "error": {
+     "code": 4097,
+     "description": "Couldn’t communicate with a helper application.",
+     "domain": "NSCocoaErrorDomain"
+    },
+    "euid": 501,
+    "events": [
+     "interrupted",
+     "error"
+    ],
+    "inTime": true,
+    "injected": false,
+    "mark": "zcspike-h1-client-first-build",
+    "ok": false,
+    "pid": 2710,
+    "privileged": true,
+    "serverEuid": 4294967295,
+    "serverPid": 0,
+    "serverRequirement": "none",
+    "service": "zcspike.h1.conn",
+    "tag": "2t-conn-plist",
+    "uid": 501
+   },
+   "service": "zcspike.h1.conn",
+   "stderr": "",
+   "user": "runner"
+  },
+  {
+   "accepts": [],
+   "answeredBy": null,
+   "build": "plist",
+   "case": "2t",
+   "expect": "record",
+   "helperEvents": [],
+   "label": "2t-lsnr-plist",
+   "outcome": "rejected",
+   "rc": "1",
+   "record": {
+    "command": "call",
+    "dyldInsertVisible": false,
+    "elapsedMs": 238,
+    "error": {
+     "code": 4097,
+     "description": "Couldn’t communicate with a helper application.",
+     "domain": "NSCocoaErrorDomain"
+    },
+    "euid": 501,
+    "events": [
+     "interrupted",
+     "error"
+    ],
+    "inTime": true,
+    "injected": false,
+    "mark": "zcspike-h1-client-first-build",
+    "ok": false,
+    "pid": 2720,
+    "privileged": true,
+    "serverEuid": 4294967295,
+    "serverPid": 0,
+    "serverRequirement": "none",
+    "service": "zcspike.h1.lsnr",
+    "tag": "2t-lsnr-plist",
+    "uid": 501
+   },
+   "service": "zcspike.h1.lsnr",
+   "stderr": "",
+   "user": "runner"
+  },
+  {
+   "accepts": [
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "2758",
+     "service": "zcspike.h1.conn",
+     "tag": "9-conn-privileged",
+     "time": 1796126580.303
+    }
+   ],
+   "answeredBy": "helper",
+   "build": "installed",
+   "case": "9",
+   "expect": "accept",
+   "helperEvents": [
+    {
+     "euid": "501",
+     "event": "CONNECT",
+     "pid": "2758",
+     "service": "zcspike.h1.conn",
+     "time": 1796126580.301
+    },
+    {
+     "cdhash": "114b0c17be02ff1ceddc2fb805f7c1b9fd35c057",
+     "event": "REQUIRE",
+     "pid": "2758",
+     "service": "zcspike.h1.conn",
+     "time": 1796126580.302
+    },
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "2758",
+     "service": "zcspike.h1.conn",
+     "tag": "9-conn-privileged",
+     "time": 1796126580.303
+    },
+    {
+     "event": "INVALIDATED",
+     "pid": "2758",
+     "service": "zcspike.h1.conn",
+     "time": 1796126580.557
+    }
+   ],
+   "label": "9-conn-privileged",
+   "outcome": "accepted",
+   "rc": "0",
+   "record": {
+    "command": "call",
+    "dyldInsertVisible": false,
+    "elapsedMs": 256,
+    "euid": 501,
+    "events": [
+     "reply"
+    ],
+    "inTime": true,
+    "injected": false,
+    "mark": "zcspike-h1-client-first-build",
+    "ok": true,
+    "pid": 2758,
+    "privileged": true,
+    "reply": "ok service=zcspike.h1.conn helper-euid=0 peer-pid=2758 peer-euid=501 tag=9-conn-privileged",
+    "serverEuid": 0,
+    "serverPid": 2193,
+    "serverRequirement": "none",
+    "service": "zcspike.h1.conn",
+    "tag": "9-conn-privileged",
+    "uid": 501
+   },
+   "service": "zcspike.h1.conn",
+   "stderr": "",
+   "user": "runner"
+  },
+  {
+   "accepts": [],
+   "answeredBy": "decoy",
+   "build": "installed",
+   "case": "9",
+   "expect": "record",
+   "helperEvents": [],
+   "label": "9-conn-unprivileged",
+   "outcome": "answered-without-record",
+   "rc": "0",
+   "record": {
+    "command": "call",
+    "dyldInsertVisible": false,
+    "elapsedMs": 216,
+    "euid": 501,
+    "events": [
+     "reply"
+    ],
+    "inTime": true,
+    "injected": false,
+    "mark": "zcspike-h1-client-first-build",
+    "ok": true,
+    "pid": 2767,
+    "privileged": false,
+    "reply": "decoy service=zcspike.h1.conn pid=2747 euid=501 tag=9-conn-unprivileged",
+    "serverEuid": 501,
+    "serverPid": 2747,
+    "serverRequirement": "none",
+    "service": "zcspike.h1.conn",
+    "tag": "9-conn-unprivileged",
+    "uid": 501
+   },
+   "service": "zcspike.h1.conn",
+   "stderr": "",
+   "user": "runner"
+  },
+  {
+   "accepts": [
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "2790",
+     "service": "zcspike.h1.open",
+     "tag": "7-open-race-1",
+     "time": 1796126581.426
+    }
+   ],
+   "answeredBy": null,
+   "build": "impostor",
+   "case": "7",
+   "expect": "race",
+   "helperEvents": [
+    {
+     "euid": "501",
+     "event": "CONNECT",
+     "pid": "2790",
+     "service": "zcspike.h1.open",
+     "time": 1796126580.97
+    },
+    {
+     "event": "HOLD",
+     "microseconds": "400000",
+     "pid": "2790",
+     "service": "zcspike.h1.open",
+     "time": 1796126580.97
+    },
+    {
+     "event": "HELD",
+     "pid": "2790",
+     "service": "zcspike.h1.open",
+     "time": 1796126581.426
+    },
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "2790",
+     "service": "zcspike.h1.open",
+     "tag": "7-open-race-1",
+     "time": 1796126581.426
+    },
+    {
+     "event": "INVALIDATED",
+     "pid": "2790",
+     "service": "zcspike.h1.open",
+     "time": 1796126581.426
+    }
+   ],
+   "label": "7-open-race-1",
+   "outcome": "helper-accepted",
+   "rc": "0",
+   "record": {
+    "command": "linger",
+    "dyldInsertVisible": false,
+    "euid": 501,
+    "injected": false,
+    "mark": "zcspike-h1-client-first-build",
+    "pid": 2790,
+    "sentAt": 1796126580.97,
+    "sleptMs": 1060,
+    "startedAt": 1796126580.972877,
+    "tag": "7-open-race-1",
+    "uid": 501
+   },
+   "service": "zcspike.h1.open",
+   "stderr": "",
+   "user": "runner"
+  },
+  {
+   "accepts": [],
+   "answeredBy": null,
+   "build": "impostor",
+   "case": "7",
+   "expect": "race",
+   "helperEvents": [
+    {
+     "euid": "501",
+     "event": "CONNECT",
+     "pid": "2806",
+     "service": "zcspike.h1.conn",
+     "time": 1796126582.141
+    },
+    {
+     "event": "HOLD",
+     "microseconds": "400000",
+     "pid": "2806",
+     "service": "zcspike.h1.conn",
+     "time": 1796126582.141
+    },
+    {
+     "event": "HELD",
+     "pid": "2806",
+     "service": "zcspike.h1.conn",
+     "time": 1796126582.552
+    },
+    {
+     "cdhash": "114b0c17be02ff1ceddc2fb805f7c1b9fd35c057",
+     "event": "REQUIRE",
+     "pid": "2806",
+     "service": "zcspike.h1.conn",
+     "time": 1796126582.553
+    },
+    {
+     "event": "INVALIDATED",
+     "pid": "2806",
+     "service": "zcspike.h1.conn",
+     "time": 1796126582.554
+    }
+   ],
+   "label": "7-conn-race-1",
+   "outcome": "rejected",
+   "rc": "0",
+   "record": {
+    "command": "linger",
+    "dyldInsertVisible": false,
+    "euid": 501,
+    "injected": false,
+    "mark": "zcspike-h1-client-first-build",
+    "pid": 2806,
+    "sentAt": 1796126582.141,
+    "sleptMs": 1032,
+    "startedAt": 1796126582.144013,
+    "tag": "7-conn-race-1",
+    "uid": 501
+   },
+   "service": "zcspike.h1.conn",
+   "stderr": "",
+   "user": "runner"
+  },
+  {
+   "accepts": [],
+   "answeredBy": null,
+   "build": "impostor",
+   "case": "7",
+   "expect": "race",
+   "helperEvents": [],
+   "label": "7-lsnr-race-1",
+   "outcome": "rejected",
+   "rc": "0",
+   "record": {
+    "command": "linger",
+    "dyldInsertVisible": false,
+    "euid": 501,
+    "injected": false,
+    "mark": "zcspike-h1-client-first-build",
+    "pid": 2828,
+    "sentAt": 1796126583.424,
+    "sleptMs": 1074,
+    "startedAt": 1796126583.43714,
+    "tag": "7-lsnr-race-1",
+    "uid": 501
+   },
+   "service": "zcspike.h1.lsnr",
+   "stderr": "",
+   "user": "runner"
+  },
+  {
+   "accepts": [
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "2854",
+     "service": "zcspike.h1.open",
+     "tag": "7-open-race-2",
+     "time": 1796126585.044
+    }
+   ],
+   "answeredBy": null,
+   "build": "impostor",
+   "case": "7",
+   "expect": "race",
+   "helperEvents": [
+    {
+     "euid": "501",
+     "event": "CONNECT",
+     "pid": "2854",
+     "service": "zcspike.h1.open",
+     "time": 1796126584.573
+    },
+    {
+     "event": "HOLD",
+     "microseconds": "400000",
+     "pid": "2854",
+     "service": "zcspike.h1.open",
+     "time": 1796126584.574
+    },
+    {
+     "event": "HELD",
+     "pid": "2854",
+     "service": "zcspike.h1.open",
+     "time": 1796126585.043
+    },
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "2854",
+     "service": "zcspike.h1.open",
+     "tag": "7-open-race-2",
+     "time": 1796126585.044
+    },
+    {
+     "event": "INVALIDATED",
+     "pid": "2854",
+     "service": "zcspike.h1.open",
+     "time": 1796126585.045
+    }
+   ],
+   "label": "7-open-race-2",
+   "outcome": "helper-accepted",
+   "rc": "0",
+   "record": {
+    "command": "linger",
+    "dyldInsertVisible": false,
+    "euid": 501,
+    "injected": false,
+    "mark": "zcspike-h1-client-first-build",
+    "pid": 2854,
+    "sentAt": 1796126584.573,
+    "sleptMs": 1072,
+    "startedAt": 1796126584.5773811,
+    "tag": "7-open-race-2",
+    "uid": 501
+   },
+   "service": "zcspike.h1.open",
+   "stderr": "",
+   "user": "runner"
+  },
+  {
+   "accepts": [],
+   "answeredBy": null,
+   "build": "impostor",
+   "case": "7",
+   "expect": "race",
+   "helperEvents": [
+    {
+     "euid": "501",
+     "event": "CONNECT",
+     "pid": "2907",
+     "service": "zcspike.h1.conn",
+     "time": 1796126585.754
+    },
+    {
+     "event": "HOLD",
+     "microseconds": "400000",
+     "pid": "2907",
+     "service": "zcspike.h1.conn",
+     "time": 1796126585.754
+    },
+    {
+     "event": "HELD",
+     "pid": "2907",
+     "service": "zcspike.h1.conn",
+     "time": 1796126586.162
+    },
+    {
+     "cdhash": "114b0c17be02ff1ceddc2fb805f7c1b9fd35c057",
+     "event": "REQUIRE",
+     "pid": "2907",
+     "service": "zcspike.h1.conn",
+     "time": 1796126586.162
+    },
+    {
+     "event": "INVALIDATED",
+     "pid": "2907",
+     "service": "zcspike.h1.conn",
+     "time": 1796126586.162
+    }
+   ],
+   "label": "7-conn-race-2",
+   "outcome": "rejected",
+   "rc": "0",
+   "record": {
+    "command": "linger",
+    "dyldInsertVisible": false,
+    "euid": 501,
+    "injected": false,
+    "mark": "zcspike-h1-client-first-build",
+    "pid": 2907,
+    "sentAt": 1796126585.754,
+    "sleptMs": 1017,
+    "startedAt": 1796126585.757736,
+    "tag": "7-conn-race-2",
+    "uid": 501
+   },
+   "service": "zcspike.h1.conn",
+   "stderr": "",
+   "user": "runner"
+  },
+  {
+   "accepts": [],
+   "answeredBy": null,
+   "build": "impostor",
+   "case": "7",
+   "expect": "race",
+   "helperEvents": [],
+   "label": "7-lsnr-race-2",
+   "outcome": "rejected",
+   "rc": "0",
+   "record": {
+    "command": "linger",
+    "dyldInsertVisible": false,
+    "euid": 501,
+    "injected": false,
+    "mark": "zcspike-h1-client-first-build",
+    "pid": 2997,
+    "sentAt": 1796126586.962,
+    "sleptMs": 1031,
+    "startedAt": 1796126586.967531,
+    "tag": "7-lsnr-race-2",
+    "uid": 501
+   },
+   "service": "zcspike.h1.lsnr",
+   "stderr": "",
+   "user": "runner"
+  },
+  {
+   "accepts": [
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "3014",
+     "service": "zcspike.h1.open",
+     "tag": "7-open-race-3",
+     "time": 1796126588.627
+    }
+   ],
+   "answeredBy": null,
+   "build": "impostor",
+   "case": "7",
+   "expect": "race",
+   "helperEvents": [
+    {
+     "euid": "501",
+     "event": "CONNECT",
+     "pid": "3014",
+     "service": "zcspike.h1.open",
+     "time": 1796126588.172
+    },
+    {
+     "event": "HOLD",
+     "microseconds": "400000",
+     "pid": "3014",
+     "service": "zcspike.h1.open",
+     "time": 1796126588.172
+    },
+    {
+     "event": "HELD",
+     "pid": "3014",
+     "service": "zcspike.h1.open",
+     "time": 1796126588.627
+    },
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "3014",
+     "service": "zcspike.h1.open",
+     "tag": "7-open-race-3",
+     "time": 1796126588.627
+    },
+    {
+     "event": "INVALIDATED",
+     "pid": "3014",
+     "service": "zcspike.h1.open",
+     "time": 1796126588.627
+    }
+   ],
+   "label": "7-open-race-3",
+   "outcome": "helper-accepted",
+   "rc": "0",
+   "record": {
+    "command": "linger",
+    "dyldInsertVisible": false,
+    "euid": 501,
+    "injected": false,
+    "mark": "zcspike-h1-client-first-build",
+    "pid": 3014,
+    "sentAt": 1796126588.172,
+    "sleptMs": 1018,
+    "startedAt": 1796126588.175257,
+    "tag": "7-open-race-3",
+    "uid": 501
+   },
+   "service": "zcspike.h1.open",
+   "stderr": "",
+   "user": "runner"
+  },
+  {
+   "accepts": [],
+   "answeredBy": null,
+   "build": "impostor",
+   "case": "7",
+   "expect": "race",
+   "helperEvents": [
+    {
+     "euid": "501",
+     "event": "CONNECT",
+     "pid": "3030",
+     "service": "zcspike.h1.conn",
+     "time": 1796126589.365
+    },
+    {
+     "event": "HOLD",
+     "microseconds": "400000",
+     "pid": "3030",
+     "service": "zcspike.h1.conn",
+     "time": 1796126589.365
+    },
+    {
+     "event": "HELD",
+     "pid": "3030",
+     "service": "zcspike.h1.conn",
+     "time": 1796126589.839
+    },
+    {
+     "cdhash": "114b0c17be02ff1ceddc2fb805f7c1b9fd35c057",
+     "event": "REQUIRE",
+     "pid": "3030",
+     "service": "zcspike.h1.conn",
+     "time": 1796126589.84
+    },
+    {
+     "event": "INVALIDATED",
+     "pid": "3030",
+     "service": "zcspike.h1.conn",
+     "time": 1796126589.84
+    }
+   ],
+   "label": "7-conn-race-3",
+   "outcome": "rejected",
+   "rc": "0",
+   "record": {
+    "command": "linger",
+    "dyldInsertVisible": false,
+    "euid": 501,
+    "injected": false,
+    "mark": "zcspike-h1-client-first-build",
+    "pid": 3030,
+    "sentAt": 1796126589.365,
+    "sleptMs": 1073,
+    "startedAt": 1796126589.371444,
+    "tag": "7-conn-race-3",
+    "uid": 501
+   },
+   "service": "zcspike.h1.conn",
+   "stderr": "",
+   "user": "runner"
+  },
+  {
+   "accepts": [],
+   "answeredBy": null,
+   "build": "impostor",
+   "case": "7",
+   "expect": "race",
+   "helperEvents": [],
+   "label": "7-lsnr-race-3",
+   "outcome": "rejected",
+   "rc": "0",
+   "record": {
+    "command": "linger",
+    "dyldInsertVisible": false,
+    "euid": 501,
+    "injected": false,
+    "mark": "zcspike-h1-client-first-build",
+    "pid": 3045,
+    "sentAt": 1796126590.5,
+    "sleptMs": 1042,
+    "startedAt": 1796126590.506376,
+    "tag": "7-lsnr-race-3",
+    "uid": 501
+   },
+   "service": "zcspike.h1.lsnr",
+   "stderr": "",
+   "user": "runner"
+  },
+  {
+   "accepts": [
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "3063",
+     "service": "zcspike.h1.lsnr",
+     "tag": "7s-lsnr-blocker",
+     "time": 1796126592.037
+    }
+   ],
+   "answeredBy": "helper",
+   "build": "installed",
+   "case": "7s",
+   "expect": "accept",
+   "helperEvents": [
+    {
+     "euid": "501",
+     "event": "CONNECT",
+     "pid": "3063",
+     "service": "zcspike.h1.lsnr",
+     "time": 1796126591.628
+    },
+    {
+     "event": "HOLD",
+     "microseconds": "400000",
+     "pid": "3063",
+     "service": "zcspike.h1.lsnr",
+     "time": 1796126591.628
+    },
+    {
+     "event": "HELD",
+     "pid": "3063",
+     "service": "zcspike.h1.lsnr",
+     "time": 1796126592.037
+    },
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "3063",
+     "service": "zcspike.h1.lsnr",
+     "tag": "7s-lsnr-blocker",
+     "time": 1796126592.037
+    },
+    {
+     "event": "INVALIDATED",
+     "pid": "3063",
+     "service": "zcspike.h1.lsnr",
+     "time": 1796126592.313
+    }
+   ],
+   "label": "7s-lsnr-blocker",
+   "outcome": "accepted",
+   "rc": "0",
+   "record": {
+    "command": "call",
+    "dyldInsertVisible": false,
+    "elapsedMs": 686,
+    "euid": 501,
+    "events": [
+     "reply"
+    ],
+    "inTime": true,
+    "injected": false,
+    "mark": "zcspike-h1-client-first-build",
+    "ok": true,
+    "pid": 3063,
+    "privileged": true,
+    "reply": "ok service=zcspike.h1.lsnr helper-euid=0 peer-pid=3063 peer-euid=501 tag=7s-lsnr-blocker",
+    "serverEuid": 0,
+    "serverPid": 2193,
+    "serverRequirement": "none",
+    "service": "zcspike.h1.lsnr",
+    "tag": "7s-lsnr-blocker",
+    "uid": 501
+   },
+   "service": "zcspike.h1.lsnr",
+   "stderr": "",
+   "user": "runner"
+  },
+  {
+   "accepts": [
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "3072",
+     "service": "zcspike.h1.lsnr",
+     "tag": "7s-lsnr-second",
+     "time": 1796126592.48
+    }
+   ],
+   "answeredBy": "helper",
+   "build": "installed",
+   "case": "7s",
+   "expect": "accept",
+   "helperEvents": [
+    {
+     "euid": "501",
+     "event": "CONNECT",
+     "pid": "3072",
+     "service": "zcspike.h1.lsnr",
+     "time": 1796126592.038
+    },
+    {
+     "event": "HOLD",
+     "microseconds": "400000",
+     "pid": "3072",
+     "service": "zcspike.h1.lsnr",
+     "time": 1796126592.038
+    },
+    {
+     "event": "HELD",
+     "pid": "3072",
+     "service": "zcspike.h1.lsnr",
+     "time": 1796126592.479
+    },
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "3072",
+     "service": "zcspike.h1.lsnr",
+     "tag": "7s-lsnr-second",
+     "time": 1796126592.48
+    },
+    {
+     "event": "INVALIDATED",
+     "pid": "3072",
+     "service": "zcspike.h1.lsnr",
+     "time": 1796126592.733
+    }
+   ],
+   "label": "7s-lsnr-second",
+   "outcome": "accepted",
+   "rc": "0",
+   "record": {
+    "command": "call",
+    "dyldInsertVisible": false,
+    "elapsedMs": 974,
+    "euid": 501,
+    "events": [
+     "reply"
+    ],
+    "inTime": true,
+    "injected": false,
+    "mark": "zcspike-h1-client-first-build",
+    "ok": true,
+    "pid": 3072,
+    "privileged": true,
+    "reply": "ok service=zcspike.h1.lsnr helper-euid=0 peer-pid=3072 peer-euid=501 tag=7s-lsnr-second",
+    "serverEuid": 0,
+    "serverPid": 2193,
+    "serverRequirement": "none",
+    "service": "zcspike.h1.lsnr",
+    "tag": "7s-lsnr-second",
+    "uid": 501
+   },
+   "service": "zcspike.h1.lsnr",
+   "stderr": "",
+   "user": "runner"
+  },
+  {
+   "accepts": [
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "3094",
+     "service": "zcspike.h1.lsnr",
+     "tag": "7b-lsnr-blocker-1",
+     "time": 1796126593.313
+    }
+   ],
+   "answeredBy": "helper",
+   "build": "installed",
+   "case": "7b",
+   "expect": "accept",
+   "helperEvents": [
+    {
+     "euid": "501",
+     "event": "CONNECT",
+     "pid": "3094",
+     "service": "zcspike.h1.lsnr",
+     "time": 1796126592.893
+    },
+    {
+     "event": "HOLD",
+     "microseconds": "400000",
+     "pid": "3094",
+     "service": "zcspike.h1.lsnr",
+     "time": 1796126592.893
+    },
+    {
+     "event": "HELD",
+     "pid": "3094",
+     "service": "zcspike.h1.lsnr",
+     "time": 1796126593.307
+    },
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "3094",
+     "service": "zcspike.h1.lsnr",
+     "tag": "7b-lsnr-blocker-1",
+     "time": 1796126593.313
+    },
+    {
+     "event": "INVALIDATED",
+     "pid": "3094",
+     "service": "zcspike.h1.lsnr",
+     "time": 1796126593.552
+    }
+   ],
+   "label": "7b-lsnr-blocker-1",
+   "outcome": "accepted",
+   "rc": "0",
+   "record": {
+    "command": "call",
+    "dyldInsertVisible": false,
+    "elapsedMs": 660,
+    "euid": 501,
+    "events": [
+     "reply"
+    ],
+    "inTime": true,
+    "injected": false,
+    "mark": "zcspike-h1-client-first-build",
+    "ok": true,
+    "pid": 3094,
+    "privileged": true,
+    "reply": "ok service=zcspike.h1.lsnr helper-euid=0 peer-pid=3094 peer-euid=501 tag=7b-lsnr-blocker-1",
+    "serverEuid": 0,
+    "serverPid": 2193,
+    "serverRequirement": "none",
+    "service": "zcspike.h1.lsnr",
+    "tag": "7b-lsnr-blocker-1",
+    "uid": 501
+   },
+   "service": "zcspike.h1.lsnr",
+   "stderr": "",
+   "user": "runner"
+  },
+  {
+   "accepts": [],
+   "answeredBy": null,
+   "build": "impostor",
+   "case": "7b",
+   "expect": "race",
+   "helperEvents": [],
+   "label": "7b-lsnr-race-1",
+   "outcome": "rejected",
+   "rc": "0",
+   "record": {
+    "command": "linger",
+    "dyldInsertVisible": false,
+    "euid": 501,
+    "injected": false,
+    "mark": "zcspike-h1-client-first-build",
+    "pid": 3103,
+    "sentAt": 1796126593.004,
+    "sleptMs": 1067,
+    "startedAt": 1796126593.0089421,
+    "tag": "7b-lsnr-race-1",
+    "uid": 501
+   },
+   "service": "zcspike.h1.lsnr",
+   "stderr": "",
+   "user": "runner"
+  },
+  {
+   "accepts": [
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "3134",
+     "service": "zcspike.h1.lsnr",
+     "tag": "7b-lsnr-blocker-2",
+     "time": 1796126594.64
+    }
+   ],
+   "answeredBy": "helper",
+   "build": "installed",
+   "case": "7b",
+   "expect": "accept",
+   "helperEvents": [
+    {
+     "euid": "501",
+     "event": "CONNECT",
+     "pid": "3134",
+     "service": "zcspike.h1.lsnr",
+     "time": 1796126594.16
+    },
+    {
+     "event": "HOLD",
+     "microseconds": "400000",
+     "pid": "3134",
+     "service": "zcspike.h1.lsnr",
+     "time": 1796126594.16
+    },
+    {
+     "event": "HELD",
+     "pid": "3134",
+     "service": "zcspike.h1.lsnr",
+     "time": 1796126594.639
+    },
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "3134",
+     "service": "zcspike.h1.lsnr",
+     "tag": "7b-lsnr-blocker-2",
+     "time": 1796126594.64
+    },
+    {
+     "event": "INVALIDATED",
+     "pid": "3134",
+     "service": "zcspike.h1.lsnr",
+     "time": 1796126594.914
+    }
+   ],
+   "label": "7b-lsnr-blocker-2",
+   "outcome": "accepted",
+   "rc": "0",
+   "record": {
+    "command": "call",
+    "dyldInsertVisible": false,
+    "elapsedMs": 756,
+    "euid": 501,
+    "events": [
+     "reply"
+    ],
+    "inTime": true,
+    "injected": false,
+    "mark": "zcspike-h1-client-first-build",
+    "ok": true,
+    "pid": 3134,
+    "privileged": true,
+    "reply": "ok service=zcspike.h1.lsnr helper-euid=0 peer-pid=3134 peer-euid=501 tag=7b-lsnr-blocker-2",
+    "serverEuid": 0,
+    "serverPid": 2193,
+    "serverRequirement": "none",
+    "service": "zcspike.h1.lsnr",
+    "tag": "7b-lsnr-blocker-2",
+    "uid": 501
+   },
+   "service": "zcspike.h1.lsnr",
+   "stderr": "",
+   "user": "runner"
+  },
+  {
+   "accepts": [],
+   "answeredBy": null,
+   "build": "impostor",
+   "case": "7b",
+   "expect": "race",
+   "helperEvents": [],
+   "label": "7b-lsnr-race-2",
+   "outcome": "rejected",
+   "rc": "0",
+   "record": {
+    "command": "linger",
+    "dyldInsertVisible": false,
+    "euid": 501,
+    "injected": false,
+    "mark": "zcspike-h1-client-first-build",
+    "pid": 3142,
+    "sentAt": 1796126594.23,
+    "sleptMs": 1030,
+    "startedAt": 1796126594.237004,
+    "tag": "7b-lsnr-race-2",
+    "uid": 501
+   },
+   "service": "zcspike.h1.lsnr",
+   "stderr": "",
+   "user": "runner"
+  },
+  {
+   "accepts": [
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "3170",
+     "service": "zcspike.h1.conn",
+     "tag": "7-conn-control",
+     "time": 1796126595.361
+    }
+   ],
+   "answeredBy": "helper",
+   "build": "installed",
+   "case": "7",
+   "expect": "accept",
+   "helperEvents": [
+    {
+     "euid": "501",
+     "event": "CONNECT",
+     "pid": "3170",
+     "service": "zcspike.h1.conn",
+     "time": 1796126595.359
+    },
+    {
+     "cdhash": "114b0c17be02ff1ceddc2fb805f7c1b9fd35c057",
+     "event": "REQUIRE",
+     "pid": "3170",
+     "service": "zcspike.h1.conn",
+     "time": 1796126595.359
+    },
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "3170",
+     "service": "zcspike.h1.conn",
+     "tag": "7-conn-control",
+     "time": 1796126595.361
+    },
+    {
+     "event": "INVALIDATED",
+     "pid": "3170",
+     "service": "zcspike.h1.conn",
+     "time": 1796126595.607
+    }
+   ],
+   "label": "7-conn-control",
+   "outcome": "accepted",
+   "rc": "0",
+   "record": {
+    "command": "call",
+    "dyldInsertVisible": false,
+    "elapsedMs": 248,
+    "euid": 501,
+    "events": [
+     "reply"
+    ],
+    "inTime": true,
+    "injected": false,
+    "mark": "zcspike-h1-client-first-build",
+    "ok": true,
+    "pid": 3170,
+    "privileged": true,
+    "reply": "ok service=zcspike.h1.conn helper-euid=0 peer-pid=3170 peer-euid=501 tag=7-conn-control",
+    "serverEuid": 0,
+    "serverPid": 2193,
+    "serverRequirement": "none",
+    "service": "zcspike.h1.conn",
+    "tag": "7-conn-control",
+    "uid": 501
+   },
+   "service": "zcspike.h1.conn",
+   "stderr": "",
+   "user": "runner"
+  },
+  {
+   "accepts": [
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "3181",
+     "service": "zcspike.h1.lsnr",
+     "tag": "7-lsnr-control",
+     "time": 1796126595.812
+    }
+   ],
+   "answeredBy": "helper",
+   "build": "installed",
+   "case": "7",
+   "expect": "accept",
+   "helperEvents": [
+    {
+     "euid": "501",
+     "event": "CONNECT",
+     "pid": "3181",
+     "service": "zcspike.h1.lsnr",
+     "time": 1796126595.812
+    },
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "3181",
+     "service": "zcspike.h1.lsnr",
+     "tag": "7-lsnr-control",
+     "time": 1796126595.812
+    },
+    {
+     "event": "INVALIDATED",
+     "pid": "3181",
+     "service": "zcspike.h1.lsnr",
+     "time": 1796126596.019
+    }
+   ],
+   "label": "7-lsnr-control",
+   "outcome": "accepted",
+   "rc": "0",
+   "record": {
+    "command": "call",
+    "dyldInsertVisible": false,
+    "elapsedMs": 208,
+    "euid": 501,
+    "events": [
+     "reply"
+    ],
+    "inTime": true,
+    "injected": false,
+    "mark": "zcspike-h1-client-first-build",
+    "ok": true,
+    "pid": 3181,
+    "privileged": true,
+    "reply": "ok service=zcspike.h1.lsnr helper-euid=0 peer-pid=3181 peer-euid=501 tag=7-lsnr-control",
+    "serverEuid": 0,
+    "serverPid": 2193,
+    "serverRequirement": "none",
+    "service": "zcspike.h1.lsnr",
+    "tag": "7-lsnr-control",
+    "uid": 501
+   },
+   "service": "zcspike.h1.lsnr",
+   "stderr": "",
+   "user": "runner"
+  },
+  {
+   "accepts": [
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "3190",
+     "service": "zcspike.h1.open",
+     "tag": "7-open-control",
+     "time": 1796126596.135
+    }
+   ],
+   "answeredBy": "helper",
+   "build": "installed",
+   "case": "7",
+   "expect": "accept",
+   "helperEvents": [
+    {
+     "euid": "501",
+     "event": "CONNECT",
+     "pid": "3190",
+     "service": "zcspike.h1.open",
+     "time": 1796126596.135
+    },
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "3190",
+     "service": "zcspike.h1.open",
+     "tag": "7-open-control",
+     "time": 1796126596.135
+    },
+    {
+     "event": "INVALIDATED",
+     "pid": "3190",
+     "service": "zcspike.h1.open",
+     "time": 1796126596.356
+    }
+   ],
+   "label": "7-open-control",
+   "outcome": "accepted",
+   "rc": "0",
+   "record": {
+    "command": "call",
+    "dyldInsertVisible": false,
+    "elapsedMs": 221,
+    "euid": 501,
+    "events": [
+     "reply"
+    ],
+    "inTime": true,
+    "injected": false,
+    "mark": "zcspike-h1-client-first-build",
+    "ok": true,
+    "pid": 3190,
+    "privileged": true,
+    "reply": "ok service=zcspike.h1.open helper-euid=0 peer-pid=3190 peer-euid=501 tag=7-open-control",
+    "serverEuid": 0,
+    "serverPid": 2193,
+    "serverRequirement": "none",
+    "service": "zcspike.h1.open",
+    "tag": "7-open-control",
+    "uid": 501
+   },
+   "service": "zcspike.h1.open",
+   "stderr": "",
+   "user": "runner"
+  },
+  {
+   "accepts": [
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "3285",
+     "service": "zcspike.h1.conn",
+     "tag": "4-conn-control",
+     "time": 1796126596.426
+    }
+   ],
+   "answeredBy": "helper",
+   "build": "installed",
+   "case": "4",
+   "expect": "accept",
+   "helperEvents": [
+    {
+     "euid": "501",
+     "event": "CONNECT",
+     "pid": "3285",
+     "service": "zcspike.h1.conn",
+     "time": 1796126596.425
+    },
+    {
+     "cdhash": "114b0c17be02ff1ceddc2fb805f7c1b9fd35c057",
+     "event": "REQUIRE",
+     "pid": "3285",
+     "service": "zcspike.h1.conn",
+     "time": 1796126596.425
+    },
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "3285",
+     "service": "zcspike.h1.conn",
+     "tag": "4-conn-control",
+     "time": 1796126596.426
+    },
+    {
+     "event": "INVALIDATED",
+     "pid": "3285",
+     "service": "zcspike.h1.conn",
+     "time": 1796126596.645
+    }
+   ],
+   "label": "4-conn-control",
+   "outcome": "accepted",
+   "rc": "0",
+   "record": {
+    "command": "call",
+    "dyldInsertVisible": false,
+    "elapsedMs": 221,
+    "euid": 501,
+    "events": [
+     "reply"
+    ],
+    "inTime": true,
+    "injected": false,
+    "mark": "zcspike-h1-client-first-build",
+    "ok": true,
+    "pid": 3285,
+    "privileged": true,
+    "reply": "ok service=zcspike.h1.conn helper-euid=0 peer-pid=3285 peer-euid=501 tag=4-conn-control",
+    "serverEuid": 0,
+    "serverPid": 2193,
+    "serverRequirement": "none",
+    "service": "zcspike.h1.conn",
+    "tag": "4-conn-control",
+    "uid": 501
+   },
+   "service": "zcspike.h1.conn",
+   "stderr": "",
+   "user": "runner"
+  },
+  {
+   "accepts": [],
+   "answeredBy": null,
+   "build": "installed",
+   "case": "4",
+   "expect": "reject",
+   "helperEvents": [
+    {
+     "euid": "4294967294",
+     "event": "CONNECT",
+     "pid": "3352",
+     "service": "zcspike.h1.conn",
+     "time": 1796126596.789
+    },
+    {
+     "allowed": "501",
+     "euid": "4294967294",
+     "event": "REJECT-UID",
+     "pid": "3352",
+     "service": "zcspike.h1.conn",
+     "time": 1796126596.789
+    }
+   ],
+   "label": "4-conn-nobody",
+   "outcome": "rejected",
+   "rc": "1",
+   "record": {
+    "command": "call",
+    "dyldInsertVisible": false,
+    "elapsedMs": 215,
+    "error": {
+     "code": 4097,
+     "description": "Couldn’t communicate with a helper application.",
+     "domain": "NSCocoaErrorDomain"
+    },
+    "euid": 4294967294,
+    "events": [
+     "interrupted",
+     "error"
+    ],
+    "inTime": true,
+    "injected": false,
+    "mark": "zcspike-h1-client-first-build",
+    "ok": false,
+    "pid": 3352,
+    "privileged": true,
+    "serverEuid": 4294967295,
+    "serverPid": 0,
+    "serverRequirement": "none",
+    "service": "zcspike.h1.conn",
+    "tag": "4-conn-nobody",
+    "uid": 4294967294
+   },
+   "service": "zcspike.h1.conn",
+   "stderr": "",
+   "user": "nobody"
+  },
+  {
+   "accepts": [],
+   "answeredBy": null,
+   "build": "installed",
+   "case": "4",
+   "expect": "reject",
+   "helperEvents": [
+    {
+     "euid": "4294967294",
+     "event": "CONNECT",
+     "pid": "3363",
+     "service": "zcspike.h1.lsnr",
+     "time": 1796126597.214
+    },
+    {
+     "allowed": "501",
+     "euid": "4294967294",
+     "event": "REJECT-UID",
+     "pid": "3363",
+     "service": "zcspike.h1.lsnr",
+     "time": 1796126597.215
+    }
+   ],
+   "label": "4-lsnr-nobody",
+   "outcome": "rejected",
+   "rc": "1",
+   "record": {
+    "command": "call",
+    "dyldInsertVisible": false,
+    "elapsedMs": 231,
+    "error": {
+     "code": 4097,
+     "description": "Couldn’t communicate with a helper application.",
+     "domain": "NSCocoaErrorDomain"
+    },
+    "euid": 4294967294,
+    "events": [
+     "interrupted",
+     "error"
+    ],
+    "inTime": true,
+    "injected": false,
+    "mark": "zcspike-h1-client-first-build",
+    "ok": false,
+    "pid": 3363,
+    "privileged": true,
+    "serverEuid": 4294967295,
+    "serverPid": 0,
+    "serverRequirement": "none",
+    "service": "zcspike.h1.lsnr",
+    "tag": "4-lsnr-nobody",
+    "uid": 4294967294
+   },
+   "service": "zcspike.h1.lsnr",
+   "stderr": "",
+   "user": "nobody"
+  },
+  {
+   "accepts": [],
+   "answeredBy": null,
+   "build": "installed",
+   "case": "4",
+   "expect": "reject",
+   "helperEvents": [
+    {
+     "euid": "600",
+     "event": "CONNECT",
+     "pid": "3454",
+     "service": "zcspike.h1.conn",
+     "time": 1796126598.934
+    },
+    {
+     "allowed": "501",
+     "euid": "600",
+     "event": "REJECT-UID",
+     "pid": "3454",
+     "service": "zcspike.h1.conn",
+     "time": 1796126598.935
+    }
+   ],
+   "label": "4-conn-localuser",
+   "outcome": "rejected",
+   "rc": "1",
+   "record": {
+    "command": "call",
+    "dyldInsertVisible": false,
+    "elapsedMs": 251,
+    "error": {
+     "code": 4097,
+     "description": "Couldn’t communicate with a helper application.",
+     "domain": "NSCocoaErrorDomain"
+    },
+    "euid": 600,
+    "events": [
+     "interrupted",
+     "error"
+    ],
+    "inTime": true,
+    "injected": false,
+    "mark": "zcspike-h1-client-first-build",
+    "ok": false,
+    "pid": 3454,
+    "privileged": true,
+    "serverEuid": 4294967295,
+    "serverPid": 0,
+    "serverRequirement": "none",
+    "service": "zcspike.h1.conn",
+    "tag": "4-conn-localuser",
+    "uid": 600
+   },
+   "service": "zcspike.h1.conn",
+   "stderr": "",
+   "user": "zcspikeh1u"
+  },
+  {
+   "accepts": [],
+   "answeredBy": null,
+   "build": "installed",
+   "case": "4",
+   "expect": "reject",
+   "helperEvents": [
+    {
+     "euid": "600",
+     "event": "CONNECT",
+     "pid": "3466",
+     "service": "zcspike.h1.lsnr",
+     "time": 1796126599.299
+    },
+    {
+     "allowed": "501",
+     "euid": "600",
+     "event": "REJECT-UID",
+     "pid": "3466",
+     "service": "zcspike.h1.lsnr",
+     "time": 1796126599.299
+    }
+   ],
+   "label": "4-lsnr-localuser",
+   "outcome": "rejected",
+   "rc": "1",
+   "record": {
+    "command": "call",
+    "dyldInsertVisible": false,
+    "elapsedMs": 221,
+    "error": {
+     "code": 4097,
+     "description": "Couldn’t communicate with a helper application.",
+     "domain": "NSCocoaErrorDomain"
+    },
+    "euid": 600,
+    "events": [
+     "interrupted",
+     "error"
+    ],
+    "inTime": true,
+    "injected": false,
+    "mark": "zcspike-h1-client-first-build",
+    "ok": false,
+    "pid": 3466,
+    "privileged": true,
+    "serverEuid": 4294967295,
+    "serverPid": 0,
+    "serverRequirement": "none",
+    "service": "zcspike.h1.lsnr",
+    "tag": "4-lsnr-localuser",
+    "uid": 600
+   },
+   "service": "zcspike.h1.lsnr",
+   "stderr": "",
+   "user": "zcspikeh1u"
+  },
+  {
+   "accepts": [
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "3487",
+     "service": "zcspike.h1.conn",
+     "tag": "3-conn-control",
+     "time": 1796126599.755
+    }
+   ],
+   "answeredBy": "helper",
+   "build": "installed",
+   "case": "3",
+   "expect": "accept",
+   "helperEvents": [
+    {
+     "euid": "501",
+     "event": "CONNECT",
+     "pid": "3487",
+     "service": "zcspike.h1.conn",
+     "time": 1796126599.753
+    },
+    {
+     "cdhash": "114b0c17be02ff1ceddc2fb805f7c1b9fd35c057",
+     "event": "REQUIRE",
+     "pid": "3487",
+     "service": "zcspike.h1.conn",
+     "time": 1796126599.754
+    },
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "3487",
+     "service": "zcspike.h1.conn",
+     "tag": "3-conn-control",
+     "time": 1796126599.755
+    },
+    {
+     "event": "INVALIDATED",
+     "pid": "3487",
+     "service": "zcspike.h1.conn",
+     "time": 1796126599.974
+    }
+   ],
+   "label": "3-conn-control",
+   "outcome": "accepted",
+   "rc": "0",
+   "record": {
+    "command": "call",
+    "dyldInsertVisible": false,
+    "elapsedMs": 221,
+    "euid": 501,
+    "events": [
+     "reply"
+    ],
+    "inTime": true,
+    "injected": false,
+    "mark": "zcspike-h1-client-first-build",
+    "ok": true,
+    "pid": 3487,
+    "privileged": true,
+    "reply": "ok service=zcspike.h1.conn helper-euid=0 peer-pid=3487 peer-euid=501 tag=3-conn-control",
+    "serverEuid": 0,
+    "serverPid": 2193,
+    "serverRequirement": "none",
+    "service": "zcspike.h1.conn",
+    "tag": "3-conn-control",
+    "uid": 501
+   },
+   "service": "zcspike.h1.conn",
+   "stderr": "",
+   "user": "runner"
+  },
+  {
+   "accepts": [
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "3499",
+     "service": "zcspike.h1.conn",
+     "tag": "3-conn-hardened-inject",
+     "time": 1796126600.168
+    }
+   ],
+   "answeredBy": "helper",
+   "build": "installed",
+   "case": "3",
+   "expect": "inject",
+   "helperEvents": [
+    {
+     "euid": "501",
+     "event": "CONNECT",
+     "pid": "3499",
+     "service": "zcspike.h1.conn",
+     "time": 1796126600.166
+    },
+    {
+     "cdhash": "114b0c17be02ff1ceddc2fb805f7c1b9fd35c057",
+     "event": "REQUIRE",
+     "pid": "3499",
+     "service": "zcspike.h1.conn",
+     "time": 1796126600.167
+    },
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "3499",
+     "service": "zcspike.h1.conn",
+     "tag": "3-conn-hardened-inject",
+     "time": 1796126600.168
+    },
+    {
+     "event": "INVALIDATED",
+     "pid": "3499",
+     "service": "zcspike.h1.conn",
+     "time": 1796126600.376
+    }
+   ],
+   "label": "3-conn-hardened-inject",
+   "outcome": "accepted",
+   "rc": "0",
+   "record": {
+    "command": "call",
+    "dyldInsertVisible": true,
+    "elapsedMs": 210,
+    "euid": 501,
+    "events": [
+     "reply"
+    ],
+    "inTime": true,
+    "injected": true,
+    "mark": "zcspike-h1-client-first-build",
+    "ok": true,
+    "pid": 3499,
+    "privileged": true,
+    "reply": "ok service=zcspike.h1.conn helper-euid=0 peer-pid=3499 peer-euid=501 tag=3-conn-hardened-inject",
+    "serverEuid": 0,
+    "serverPid": 2193,
+    "serverRequirement": "none",
+    "service": "zcspike.h1.conn",
+    "tag": "3-conn-hardened-inject",
+    "uid": 501
+   },
+   "service": "zcspike.h1.conn",
+   "stderr": "",
+   "user": "runner"
+  },
+  {
+   "accepts": [
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "3510",
+     "service": "zcspike.h1.lsnr",
+     "tag": "3-lsnr-hardened-inject",
+     "time": 1796126600.538
+    }
+   ],
+   "answeredBy": "helper",
+   "build": "installed",
+   "case": "3",
+   "expect": "inject",
+   "helperEvents": [
+    {
+     "euid": "501",
+     "event": "CONNECT",
+     "pid": "3510",
+     "service": "zcspike.h1.lsnr",
+     "time": 1796126600.537
+    },
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "3510",
+     "service": "zcspike.h1.lsnr",
+     "tag": "3-lsnr-hardened-inject",
+     "time": 1796126600.538
+    },
+    {
+     "event": "INVALIDATED",
+     "pid": "3510",
+     "service": "zcspike.h1.lsnr",
+     "time": 1796126600.812
+    }
+   ],
+   "label": "3-lsnr-hardened-inject",
+   "outcome": "accepted",
+   "rc": "0",
+   "record": {
+    "command": "call",
+    "dyldInsertVisible": true,
+    "elapsedMs": 275,
+    "euid": 501,
+    "events": [
+     "reply"
+    ],
+    "inTime": true,
+    "injected": true,
+    "mark": "zcspike-h1-client-first-build",
+    "ok": true,
+    "pid": 3510,
+    "privileged": true,
+    "reply": "ok service=zcspike.h1.lsnr helper-euid=0 peer-pid=3510 peer-euid=501 tag=3-lsnr-hardened-inject",
+    "serverEuid": 0,
+    "serverPid": 2193,
+    "serverRequirement": "none",
+    "service": "zcspike.h1.lsnr",
+    "tag": "3-lsnr-hardened-inject",
+    "uid": 501
+   },
+   "service": "zcspike.h1.lsnr",
+   "stderr": "",
+   "user": "runner"
+  },
+  {
+   "accepts": [
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "3572",
+     "service": "zcspike.h1.conn",
+     "tag": "5a-conn-control",
+     "time": 1796126601.424
+    }
+   ],
+   "answeredBy": "helper",
+   "build": "v1",
+   "case": "5a",
+   "expect": "accept",
+   "helperEvents": [
+    {
+     "euid": "501",
+     "event": "CONNECT",
+     "pid": "3572",
+     "service": "zcspike.h1.conn",
+     "time": 1796126601.419
+    },
+    {
+     "cdhash": "114b0c17be02ff1ceddc2fb805f7c1b9fd35c057",
+     "event": "REQUIRE",
+     "pid": "3572",
+     "service": "zcspike.h1.conn",
+     "time": 1796126601.42
+    },
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "3572",
+     "service": "zcspike.h1.conn",
+     "tag": "5a-conn-control",
+     "time": 1796126601.424
+    },
+    {
+     "event": "INVALIDATED",
+     "pid": "3572",
+     "service": "zcspike.h1.conn",
+     "time": 1796126601.705
+    }
+   ],
+   "label": "5a-conn-control",
+   "outcome": "accepted",
+   "rc": "0",
+   "record": {
+    "command": "call",
+    "dyldInsertVisible": false,
+    "elapsedMs": 287,
+    "euid": 501,
+    "events": [
+     "reply"
+    ],
+    "inTime": true,
+    "injected": false,
+    "mark": "zcspike-h1-client-first-build",
+    "ok": true,
+    "pid": 3572,
+    "privileged": true,
+    "reply": "ok service=zcspike.h1.conn helper-euid=0 peer-pid=3572 peer-euid=501 tag=5a-conn-control",
+    "serverEuid": 0,
+    "serverPid": 2193,
+    "serverRequirement": "none",
+    "service": "zcspike.h1.conn",
+    "tag": "5a-conn-control",
+    "uid": 501
+   },
+   "service": "zcspike.h1.conn",
+   "stderr": "",
+   "user": "runner"
+  },
+  {
+   "accepts": [],
+   "answeredBy": null,
+   "build": "installed",
+   "case": "5a",
+   "expect": "reject",
+   "helperEvents": [
+    {
+     "euid": "501",
+     "event": "CONNECT",
+     "pid": "3581",
+     "service": "zcspike.h1.conn",
+     "time": 1796126601.804
+    },
+    {
+     "cdhash": "114b0c17be02ff1ceddc2fb805f7c1b9fd35c057",
+     "event": "REQUIRE",
+     "pid": "3581",
+     "service": "zcspike.h1.conn",
+     "time": 1796126601.805
+    },
+    {
+     "event": "INVALIDATED",
+     "pid": "3581",
+     "service": "zcspike.h1.conn",
+     "time": 1796126601.806
+    }
+   ],
+   "label": "5a-conn-newbuild",
+   "outcome": "rejected",
+   "rc": "1",
+   "record": {
+    "command": "call",
+    "dyldInsertVisible": false,
+    "elapsedMs": 240,
+    "error": {
+     "code": 4097,
+     "description": "Couldn’t communicate with a helper application.",
+     "domain": "NSCocoaErrorDomain"
+    },
+    "euid": 501,
+    "events": [
+     "interrupted",
+     "error"
+    ],
+    "inTime": true,
+    "injected": false,
+    "mark": "zcspike-h1-client-second-build",
+    "ok": false,
+    "pid": 3581,
+    "privileged": true,
+    "serverEuid": 4294967295,
+    "serverPid": 0,
+    "serverRequirement": "none",
+    "service": "zcspike.h1.conn",
+    "tag": "5a-conn-newbuild",
+    "uid": 501
+   },
+   "service": "zcspike.h1.conn",
+   "stderr": "",
+   "user": "runner"
+  },
+  {
+   "accepts": [],
+   "answeredBy": null,
+   "build": "installed",
+   "case": "5a",
+   "expect": "reject",
+   "helperEvents": [],
+   "label": "5a-lsnr-newbuild",
+   "outcome": "rejected",
+   "rc": "1",
+   "record": {
+    "command": "call",
+    "dyldInsertVisible": false,
+    "elapsedMs": 275,
+    "error": {
+     "code": 4097,
+     "description": "Couldn’t communicate with a helper application.",
+     "domain": "NSCocoaErrorDomain"
+    },
+    "euid": 501,
+    "events": [
+     "interrupted",
+     "error"
+    ],
+    "inTime": true,
+    "injected": false,
+    "mark": "zcspike-h1-client-second-build",
+    "ok": false,
+    "pid": 3592,
+    "privileged": true,
+    "serverEuid": 4294967295,
+    "serverPid": 0,
+    "serverRequirement": "none",
+    "service": "zcspike.h1.lsnr",
+    "tag": "5a-lsnr-newbuild",
+    "uid": 501
+   },
+   "service": "zcspike.h1.lsnr",
+   "stderr": "",
+   "user": "runner"
+  },
+  {
+   "accepts": [
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "3610",
+     "service": "zcspike.h1.conn",
+     "tag": "5p-conn-newbuild",
+     "time": 1796126602.706
+    }
+   ],
+   "answeredBy": "helper",
+   "build": "installed",
+   "case": "5p",
+   "expect": "record",
+   "helperEvents": [
+    {
+     "euid": "501",
+     "event": "CONNECT",
+     "pid": "3610",
+     "service": "zcspike.h1.conn",
+     "time": 1796126602.705
+    },
+    {
+     "cdhash": "45d93aa3f3a91073149a22f8bd2f9282f6b0cac6",
+     "event": "REQUIRE",
+     "pid": "3610",
+     "service": "zcspike.h1.conn",
+     "time": 1796126602.705
+    },
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "3610",
+     "service": "zcspike.h1.conn",
+     "tag": "5p-conn-newbuild",
+     "time": 1796126602.706
+    },
+    {
+     "event": "INVALIDATED",
+     "pid": "3610",
+     "service": "zcspike.h1.conn",
+     "time": 1796126602.976
+    }
+   ],
+   "label": "5p-conn-newbuild",
+   "outcome": "accepted",
+   "rc": "0",
+   "record": {
+    "command": "call",
+    "dyldInsertVisible": false,
+    "elapsedMs": 271,
+    "euid": 501,
+    "events": [
+     "reply"
+    ],
+    "inTime": true,
+    "injected": false,
+    "mark": "zcspike-h1-client-second-build",
+    "ok": true,
+    "pid": 3610,
+    "privileged": true,
+    "reply": "ok service=zcspike.h1.conn helper-euid=0 peer-pid=3610 peer-euid=501 tag=5p-conn-newbuild",
+    "serverEuid": 0,
+    "serverPid": 2193,
+    "serverRequirement": "none",
+    "service": "zcspike.h1.conn",
+    "tag": "5p-conn-newbuild",
+    "uid": 501
+   },
+   "service": "zcspike.h1.conn",
+   "stderr": "",
+   "user": "runner"
+  },
+  {
+   "accepts": [],
+   "answeredBy": null,
+   "build": "installed",
+   "case": "5p",
+   "expect": "record",
+   "helperEvents": [],
+   "label": "5p-lsnr-newbuild",
+   "outcome": "rejected",
+   "rc": "1",
+   "record": {
+    "command": "call",
+    "dyldInsertVisible": false,
+    "elapsedMs": 211,
+    "error": {
+     "code": 4097,
+     "description": "Couldn’t communicate with a helper application.",
+     "domain": "NSCocoaErrorDomain"
+    },
+    "euid": 501,
+    "events": [
+     "interrupted",
+     "error"
+    ],
+    "inTime": true,
+    "injected": false,
+    "mark": "zcspike-h1-client-second-build",
+    "ok": false,
+    "pid": 3621,
+    "privileged": true,
+    "serverEuid": 4294967295,
+    "serverPid": 0,
+    "serverRequirement": "none",
+    "service": "zcspike.h1.lsnr",
+    "tag": "5p-lsnr-newbuild",
+    "uid": 501
+   },
+   "service": "zcspike.h1.lsnr",
+   "stderr": "",
+   "user": "runner"
+  },
+  {
+   "accepts": [
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "3671",
+     "service": "zcspike.h1.lsnr",
+     "tag": "5r-lsnr-newbuild",
+     "time": 1796126603.962
+    }
+   ],
+   "answeredBy": "helper",
+   "build": "installed",
+   "case": "5r",
+   "expect": "record",
+   "helperEvents": [
+    {
+     "euid": "501",
+     "event": "CONNECT",
+     "pid": "3671",
+     "service": "zcspike.h1.lsnr",
+     "time": 1796126603.962
+    },
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "3671",
+     "service": "zcspike.h1.lsnr",
+     "tag": "5r-lsnr-newbuild",
+     "time": 1796126603.962
+    },
+    {
+     "event": "INVALIDATED",
+     "pid": "3671",
+     "service": "zcspike.h1.lsnr",
+     "time": 1796126604.194
+    }
+   ],
+   "label": "5r-lsnr-newbuild",
+   "outcome": "accepted",
+   "rc": "0",
+   "record": {
+    "command": "call",
+    "dyldInsertVisible": false,
+    "elapsedMs": 236,
+    "euid": 501,
+    "events": [
+     "reply"
+    ],
+    "inTime": true,
+    "injected": false,
+    "mark": "zcspike-h1-client-second-build",
+    "ok": true,
+    "pid": 3671,
+    "privileged": true,
+    "reply": "ok service=zcspike.h1.lsnr helper-euid=0 peer-pid=3671 peer-euid=501 tag=5r-lsnr-newbuild",
+    "serverEuid": 0,
+    "serverPid": 3643,
+    "serverRequirement": "none",
+    "service": "zcspike.h1.lsnr",
+    "tag": "5r-lsnr-newbuild",
+    "uid": 501
+   },
+   "service": "zcspike.h1.lsnr",
+   "stderr": "",
+   "user": "runner"
+  },
+  {
+   "accepts": [],
+   "answeredBy": null,
+   "build": "v1",
+   "case": "5r",
+   "expect": "record",
+   "helperEvents": [],
+   "label": "5r-lsnr-oldbuild",
+   "outcome": "rejected",
+   "rc": "1",
+   "record": {
+    "command": "call",
+    "dyldInsertVisible": false,
+    "elapsedMs": 273,
+    "error": {
+     "code": 4097,
+     "description": "Couldn’t communicate with a helper application.",
+     "domain": "NSCocoaErrorDomain"
+    },
+    "euid": 501,
+    "events": [
+     "interrupted",
+     "error"
+    ],
+    "inTime": true,
+    "injected": false,
+    "mark": "zcspike-h1-client-first-build",
+    "ok": false,
+    "pid": 3680,
+    "privileged": true,
+    "serverEuid": 4294967295,
+    "serverPid": 0,
+    "serverRequirement": "none",
+    "service": "zcspike.h1.lsnr",
+    "tag": "5r-lsnr-oldbuild",
+    "uid": 501
+   },
+   "service": "zcspike.h1.lsnr",
+   "stderr": "",
+   "user": "runner"
+  },
+  {
+   "accepts": [
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "3858",
+     "service": "zcspike.h1.conn",
+     "tag": "5b-conn-newbuild",
+     "time": 1796126614.02
+    }
+   ],
+   "answeredBy": "helper",
+   "build": "installed",
+   "case": "5b",
+   "expect": "accept",
+   "helperEvents": [
+    {
+     "euid": "501",
+     "event": "CONNECT",
+     "pid": "3858",
+     "service": "zcspike.h1.conn",
+     "time": 1796126614.014
+    },
+    {
+     "cdhash": "45d93aa3f3a91073149a22f8bd2f9282f6b0cac6",
+     "event": "REQUIRE",
+     "pid": "3858",
+     "service": "zcspike.h1.conn",
+     "time": 1796126614.014
+    },
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "3858",
+     "service": "zcspike.h1.conn",
+     "tag": "5b-conn-newbuild",
+     "time": 1796126614.02
+    },
+    {
+     "event": "INVALIDATED",
+     "pid": "3858",
+     "service": "zcspike.h1.conn",
+     "time": 1796126614.301
+    }
+   ],
+   "label": "5b-conn-newbuild",
+   "outcome": "accepted",
+   "rc": "0",
+   "record": {
+    "command": "call",
+    "dyldInsertVisible": false,
+    "elapsedMs": 287,
+    "euid": 501,
+    "events": [
+     "reply"
+    ],
+    "inTime": true,
+    "injected": false,
+    "mark": "zcspike-h1-client-second-build",
+    "ok": true,
+    "pid": 3858,
+    "privileged": true,
+    "reply": "ok service=zcspike.h1.conn helper-euid=0 peer-pid=3858 peer-euid=501 tag=5b-conn-newbuild",
+    "serverEuid": 0,
+    "serverPid": 3847,
+    "serverRequirement": "none",
+    "service": "zcspike.h1.conn",
+    "tag": "5b-conn-newbuild",
+    "uid": 501
+   },
+   "service": "zcspike.h1.conn",
+   "stderr": "",
+   "user": "runner"
+  },
+  {
+   "accepts": [
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "3867",
+     "service": "zcspike.h1.lsnr",
+     "tag": "5b-lsnr-newbuild",
+     "time": 1796126614.37
+    }
+   ],
+   "answeredBy": "helper",
+   "build": "installed",
+   "case": "5b",
+   "expect": "accept",
+   "helperEvents": [
+    {
+     "euid": "501",
+     "event": "CONNECT",
+     "pid": "3867",
+     "service": "zcspike.h1.lsnr",
+     "time": 1796126614.37
+    },
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "3867",
+     "service": "zcspike.h1.lsnr",
+     "tag": "5b-lsnr-newbuild",
+     "time": 1796126614.37
+    },
+    {
+     "event": "INVALIDATED",
+     "pid": "3867",
+     "service": "zcspike.h1.lsnr",
+     "time": 1796126614.645
+    }
+   ],
+   "label": "5b-lsnr-newbuild",
+   "outcome": "accepted",
+   "rc": "0",
+   "record": {
+    "command": "call",
+    "dyldInsertVisible": false,
+    "elapsedMs": 276,
+    "euid": 501,
+    "events": [
+     "reply"
+    ],
+    "inTime": true,
+    "injected": false,
+    "mark": "zcspike-h1-client-second-build",
+    "ok": true,
+    "pid": 3867,
+    "privileged": true,
+    "reply": "ok service=zcspike.h1.lsnr helper-euid=0 peer-pid=3867 peer-euid=501 tag=5b-lsnr-newbuild",
+    "serverEuid": 0,
+    "serverPid": 3847,
+    "serverRequirement": "none",
+    "service": "zcspike.h1.lsnr",
+    "tag": "5b-lsnr-newbuild",
+    "uid": 501
+   },
+   "service": "zcspike.h1.lsnr",
+   "stderr": "",
+   "user": "runner"
+  },
+  {
+   "accepts": [],
+   "answeredBy": null,
+   "build": "v1",
+   "case": "5c",
+   "expect": "reject",
+   "helperEvents": [
+    {
+     "euid": "501",
+     "event": "CONNECT",
+     "pid": "3876",
+     "service": "zcspike.h1.conn",
+     "time": 1796126614.717
+    },
+    {
+     "cdhash": "45d93aa3f3a91073149a22f8bd2f9282f6b0cac6",
+     "event": "REQUIRE",
+     "pid": "3876",
+     "service": "zcspike.h1.conn",
+     "time": 1796126614.717
+    },
+    {
+     "event": "INVALIDATED",
+     "pid": "3876",
+     "service": "zcspike.h1.conn",
+     "time": 1796126614.719
+    }
+   ],
+   "label": "5c-conn-oldbuild",
+   "outcome": "rejected",
+   "rc": "1",
+   "record": {
+    "command": "call",
+    "dyldInsertVisible": false,
+    "elapsedMs": 274,
+    "error": {
+     "code": 4097,
+     "description": "Couldn’t communicate with a helper application.",
+     "domain": "NSCocoaErrorDomain"
+    },
+    "euid": 501,
+    "events": [
+     "interrupted",
+     "error"
+    ],
+    "inTime": true,
+    "injected": false,
+    "mark": "zcspike-h1-client-first-build",
+    "ok": false,
+    "pid": 3876,
+    "privileged": true,
+    "serverEuid": 4294967295,
+    "serverPid": 0,
+    "serverRequirement": "none",
+    "service": "zcspike.h1.conn",
+    "tag": "5c-conn-oldbuild",
+    "uid": 501
+   },
+   "service": "zcspike.h1.conn",
+   "stderr": "",
+   "user": "runner"
+  },
+  {
+   "accepts": [],
+   "answeredBy": null,
+   "build": "v1",
+   "case": "5c",
+   "expect": "reject",
+   "helperEvents": [],
+   "label": "5c-lsnr-oldbuild",
+   "outcome": "rejected",
+   "rc": "1",
+   "record": {
+    "command": "call",
+    "dyldInsertVisible": false,
+    "elapsedMs": 218,
+    "error": {
+     "code": 4097,
+     "description": "Couldn’t communicate with a helper application.",
+     "domain": "NSCocoaErrorDomain"
+    },
+    "euid": 501,
+    "events": [
+     "interrupted",
+     "error"
+    ],
+    "inTime": true,
+    "injected": false,
+    "mark": "zcspike-h1-client-first-build",
+    "ok": false,
+    "pid": 3886,
+    "privileged": true,
+    "serverEuid": 4294967295,
+    "serverPid": 0,
+    "serverRequirement": "none",
+    "service": "zcspike.h1.lsnr",
+    "tag": "5c-lsnr-oldbuild",
+    "uid": 501
+   },
+   "service": "zcspike.h1.lsnr",
+   "stderr": "",
+   "user": "runner"
+  },
+  {
+   "accepts": [
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "4108",
+     "service": "zcspike.h1.conn",
+     "tag": "3c-conn-plain-inject",
+     "time": 1796126624.794
+    }
+   ],
+   "answeredBy": "helper",
+   "build": "nohr",
+   "case": "3c",
+   "expect": "inject",
+   "helperEvents": [
+    {
+     "euid": "501",
+     "event": "CONNECT",
+     "pid": "4108",
+     "service": "zcspike.h1.conn",
+     "time": 1796126624.782
+    },
+    {
+     "cdhash": "dcdff2105a239401f53cbd14175e4cb7f9cd53c3",
+     "event": "REQUIRE",
+     "pid": "4108",
+     "service": "zcspike.h1.conn",
+     "time": 1796126624.783
+    },
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "4108",
+     "service": "zcspike.h1.conn",
+     "tag": "3c-conn-plain-inject",
+     "time": 1796126624.794
+    },
+    {
+     "event": "INVALIDATED",
+     "pid": "4108",
+     "service": "zcspike.h1.conn",
+     "time": 1796126625.052
+    }
+   ],
+   "label": "3c-conn-plain-inject",
+   "outcome": "accepted",
+   "rc": "0",
+   "record": {
+    "command": "call",
+    "dyldInsertVisible": true,
+    "elapsedMs": 270,
+    "euid": 501,
+    "events": [
+     "reply"
+    ],
+    "inTime": true,
+    "injected": true,
+    "mark": "zcspike-h1-client-first-build",
+    "ok": true,
+    "pid": 4108,
+    "privileged": true,
+    "reply": "ok service=zcspike.h1.conn helper-euid=0 peer-pid=4108 peer-euid=501 tag=3c-conn-plain-inject",
+    "serverEuid": 0,
+    "serverPid": 4095,
+    "serverRequirement": "none",
+    "service": "zcspike.h1.conn",
+    "tag": "3c-conn-plain-inject",
+    "uid": 501
+   },
+   "service": "zcspike.h1.conn",
+   "stderr": "",
+   "user": "runner"
+  },
+  {
+   "accepts": [
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "4122",
+     "service": "zcspike.h1.lsnr",
+     "tag": "3c-lsnr-plain-inject",
+     "time": 1796126625.232
+    }
+   ],
+   "answeredBy": "helper",
+   "build": "nohr",
+   "case": "3c",
+   "expect": "inject",
+   "helperEvents": [
+    {
+     "euid": "501",
+     "event": "CONNECT",
+     "pid": "4122",
+     "service": "zcspike.h1.lsnr",
+     "time": 1796126625.226
+    },
+    {
+     "euid": "501",
+     "event": "ACCEPT",
+     "pid": "4122",
+     "service": "zcspike.h1.lsnr",
+     "tag": "3c-lsnr-plain-inject",
+     "time": 1796126625.232
+    },
+    {
+     "event": "INVALIDATED",
+     "pid": "4122",
+     "service": "zcspike.h1.lsnr",
+     "time": 1796126625.481
+    }
+   ],
+   "label": "3c-lsnr-plain-inject",
+   "outcome": "accepted",
+   "rc": "0",
+   "record": {
+    "command": "call",
+    "dyldInsertVisible": true,
+    "elapsedMs": 256,
+    "euid": 501,
+    "events": [
+     "reply"
+    ],
+    "inTime": true,
+    "injected": true,
+    "mark": "zcspike-h1-client-first-build",
+    "ok": true,
+    "pid": 4122,
+    "privileged": true,
+    "reply": "ok service=zcspike.h1.lsnr helper-euid=0 peer-pid=4122 peer-euid=501 tag=3c-lsnr-plain-inject",
+    "serverEuid": 0,
+    "serverPid": 4095,
+    "serverRequirement": "none",
+    "service": "zcspike.h1.lsnr",
+    "tag": "3c-lsnr-plain-inject",
+    "uid": 501
+   },
+   "service": "zcspike.h1.lsnr",
+   "stderr": "",
+   "user": "runner"
+  }
+ ],
+ "sip": {
+  "repeatWithSipOn": [
+   {
+    "id": "H1-3-dyld",
+    "verdict": "FAIL",
+    "why": "an inserted library got into the hardened client (dyld, AMFI)"
+   },
+   {
+    "id": "H1-install",
+    "verdict": "rule q3",
+    "why": "launchd started a quarantined program (Gatekeeper, AMFI)"
+   }
+  ],
+  "source": "csrutil status (data/h1/sip.txt)",
+  "status": "disabled"
+ },
+ "verdicts": [
+  {
+   "consequence": "U8.2/U8.4 stand: a legacy daemon installed by the sudo script runs with root alone, no approval step. The BTM record shows the name Login Items uses for it (name the helper binary for users accordingly) and whether AssociatedBundleIdentifiers attributes ad-hoc code; a refused quarantined plist or program means the install script must strip quarantine from both.",
+   "data": [
+    "data/h1/bootstrap.txt",
+    "data/h1/btm-after-install.txt",
+    "data/h1/btm-log.txt",
+    "data/h1/daemon.plist",
+    "data/h1/print-after-bootstrap.txt",
+    "data/h1/installed-files.txt",
+    "data/h1/launchservices.txt",
+    "shots/h1-after-bootstrap.png",
+    "shots/h1-login-items.png",
+    "data/h1/rule-quarantined-plist.txt",
+    "data/h1/rule-group-writable-plist.txt",
+    "data/h1/rule-quarantined-binary.txt"
+   ],
+   "id": "H1-install",
+   "summary": "root alone was enough: bootstrap rc 0, the helper was ready 0 s later without any approval step; BTM: legacy daemon (0x10010) 'zcspike.h1' [enabled, allowed, visible, not notified] (0x3), parent 'Unknown Developer' (LaunchServices knew the client app); statusForLegacyPlist: enabled; quarantined plist: loaded (rc 0), group-writable plist: refused (rc 5), quarantined binary: loaded (rc 0), started (runner only, SIP off: repeat with SIP on)",
+   "verdict": "PASS"
+  },
+  {
+   "consequence": "Pinning an ad-hoc client by cdhash through the NSXPC requirement APIs works here; the plan stands. The client-side pin of the helper says whether the app can also pin the helper's cdhash.",
+   "data": [
+    "data/h1/helper-log.txt"
+   ],
+   "id": "H1-1-genuine",
+   "summary": "the genuine client (ad hoc, hardened runtime, root-owned, pinned by the cdhash root computed on the staged copy) got an answer from both gates (per-connection and listener requirement); client-side pin of the helper: right answered, wrong refused by the client after the helper answered; uid-only service accepted",
+   "verdict": "PASS"
+  },
+  {
+   "consequence": "Identifier checks are worthless and the cdhash pin is the gate, as planned; the control shows that the pin, not the place the code runs from, decides.",
+   "data": [
+    "data/h1/helper-log.txt"
+   ],
+   "id": "H1-2-impostor",
+   "summary": "an impostor with the same identifier and Info.plist, re-signed ad hoc, was refused by both gates, while an unchanged copy of the genuine build run from the same directory was answered (client sees NSCocoaErrorDomain 4097; per-connection gate ran its delegate, then the requirement refused the message; listener gate refused before its delegate ran)",
+   "verdict": "PASS"
+  },
+  {
+   "consequence": "The pin authenticates the executable's code, not the bundle: ZoneCloak must not load anything security-relevant from its bundle (resources, Info.plist-driven behaviour), or the helper must check the peer's code on disk (SecCodeCreateWithXPCMessage, SecCodeCopyStaticCode, SecStaticCodeCheckValidity with kSecCSStrictValidate; this needs the C XPC API, NSXPC does not hand out the message). With H1-8 failing, any same-user process can run such a copy.",
+   "data": [
+    "data/h1/helper-log.txt",
+    "data/h1/static-check-res.txt",
+    "data/h1/static-check-plist.txt",
+    "data/h1/copies.txt"
+   ],
+   "id": "H1-2t-tampered-copy",
+   "summary": "copies of the genuine build changed after signing were answered by the cdhash pin: a changed sealed resource: conn answered, lsnr answered (codesign --verify --strict rc 1 (invalid)); an added Info.plist key: conn refused, lsnr refused (codesign --verify --strict rc 1 (invalid))",
+   "verdict": "FAIL"
+  },
+  {
+   "consequence": "SIP is not on here, so this says nothing about SIP-on Macs: U2 on the user's Mac must repeat it. If it also fails there, the helper must not trust the app at all (F4).",
+   "data": [
+    "data/h1/helper-log.txt",
+    "data/h1/sip.txt"
+   ],
+   "id": "H1-3-dyld",
+   "summary": "code from DYLD_INSERT_LIBRARIES ran inside the pinned, hardened client (3-conn-hardened-inject, 3-lsnr-hardened-inject); the helper answered it. Runner only (SIP off): repeat on a Mac with SIP on (U2)",
+   "verdict": "FAIL"
+  },
+  {
+   "consequence": "Other accounts pass the cdhash pin with the very same app and are kept out only by the euid check (NSXPCConnection.effectiveUserIdentifier): both checks stay mandatory.",
+   "data": [
+    "data/h1/helper-log.txt"
+   ],
+   "id": "H1-4-other-user",
+   "summary": "the genuine root-owned client run as nobody (euid 4294967294), zcspikeh1u (euid 600) was refused; 4 of 4 calls reached the helper and were turned away by its uid check",
+   "verdict": "PASS"
+  },
+  {
+   "consequence": "Every app update needs a root re-pin through the sudo update script, and the app is refused in between (heartbeat freeze plus 'the helper does not recognise this version'). 5r says whether the helper can take a new pin without a restart on the listener gate; the per-connection gate reads the pin per connection by construction. The helper keeps exactly one pin (5c).",
+   "data": [
+    "data/h1/helper-log.txt"
+   ],
+   "id": "H1-5-new-build",
+   "summary": "the new build was refused until root re-pinned it (pin computed in the staging directory) while the pinned build was answered, it was answered after kickstart -k, and the old build was refused from then on; 5p, decided by how the test helper is written: with the new pin written and the helper not told, the per-connection gate answered and the listener gate refused the new build; 5r, measured: the helper ended when the requirement was set again on its running listener, and launchd started it again with the new pin read at start: the listener gate needs a restart",
+   "verdict": "PASS"
+  },
+  {
+   "consequence": "The uninstaller is restore, bootout, delete (research Q6b). A BTM record left behind is cosmetic and goes away by itself; never run resetbtm. An 'enabled' override left by launchctl enable is harmless.",
+   "data": [
+    "data/h1/bootout.txt",
+    "data/h1/print-after-uninstall.txt",
+    "data/h1/btm-after-uninstall.txt",
+    "data/h1/print-disabled-before.txt",
+    "data/h1/print-disabled-after-uninstall.txt"
+   ],
+   "id": "H1-6-uninstall",
+   "summary": "bootout rc 0, launchctl print fails (rc 113 as root, 113 as the user), no file, no process and no new 'disabled' override left; BTM: legacy daemon (0x10010) 'zcspike.h1' [enabled, allowed, visible, notified] (0xb), parent 'Unknown Developer'; launchctl keeps the override \"zcspike.h1\" => enabled (written by launchctl enable in H1-10; it does not block a reinstall); statusForLegacyPlist afterwards: notRegistered",
+   "verdict": "PASS"
+  },
+  {
+   "consequence": "The per-connection requirement holds against send-then-exec: it is not checked against whatever runs under the sender's pid later. The XPC design holds for this gate; a Unix socket with pid checks stays ruled out.",
+   "data": [
+    "data/h1/helper-log.txt"
+   ],
+   "id": "H1-7-exec-race",
+   "summary": "3 of 3 racers exec'd the genuine client right after sending; for 3 of them the helper's delegate was still holding the connection when the genuine code was already running, and only then set the requirement: none was answered. the uid-only service answered 3 of 3 racing calls after the sender had exec'd (positive control)",
+   "verdict": "PASS"
+  },
+  {
+   "consequence": "The listener gate's race behaviour is not shown: 0.3.0 uses the per-connection gate, whose behaviour H1-7 measures.",
+   "data": [
+    "data/h1/helper-log.txt"
+   ],
+   "id": "H1-7l-exec-race-listener",
+   "summary": "no racing call was answered, but the listener-level requirement is checked before the delegate runs, where the test hook cannot hold it past the exec; a second connection waited for the held one; 2 racers sent while the listener was busy were refused. Whether this check is bound to the sender is therefore not shown",
+   "verdict": "INCONCLUSIVE"
+  },
+  {
+   "consequence": "Here the user could not move the root-owned app; repeat on the user's Mac (research E10, App Management) before relying on it.",
+   "data": [
+    "data/h1/app-path.txt",
+    "data/h1/helper-log.txt"
+   ],
+   "id": "H1-8-app-path",
+   "summary": "the job's user could not rename the root-owned app (rc 1)",
+   "verdict": "PASS"
+  },
+  {
+   "consequence": "A same-user agent can take the helper's service name in the user's session, and only .privileged keeps the client on the root helper: the app must always connect with .privileged.",
+   "data": [
+    "data/h1/decoy.txt",
+    "data/h1/helper-log.txt"
+   ],
+   "id": "H1-9-privileged-lookup",
+   "summary": "a same-user agent claiming the helper's service name in gui/<uid> answered a lookup without .privileged; with .privileged the root helper answered",
+   "verdict": "PASS"
+  },
+  {
+   "consequence": "(Stand-in: launchctl disable, not the Login Items switch.) statusForLegacyPlist kept saying 'enabled' while launchd had the job disabled: ZoneCloak must also treat XPC failures as 'helper off'. The Login Items switch itself stays open for U2/E0.",
+   "data": [
+    "data/h1/switched-off.txt",
+    "data/h1/print-while-disabled.txt",
+    "data/h1/print-disabled-while-disabled.txt",
+    "data/h1/helper-log.txt"
+   ],
+   "id": "H1-10-switched-off",
+   "summary": "stand-in for the Login Items switch: launchctl disable system/zcspike.h1: statusForLegacyPlist said enabled right after the install, enabled while disabled and enabled after launchctl enable (helper running again: yes); the running helper kept running when disabled; kickstart -k while disabled rc 0, started it",
+   "verdict": "FAIL"
+  },
+  {
+   "consequence": "The lock owner comes back by itself after a crash; apps it froze with SIGSTOP stay frozen meanwhile (fail-closed).",
+   "data": [
+    "data/h1/helper-log.txt"
+   ],
+   "id": "H1-keepalive",
+   "summary": "launchd started the helper again 11 s after kill -9 (KeepAlive)",
+   "verdict": "PASS"
+  }
+ ]
+}

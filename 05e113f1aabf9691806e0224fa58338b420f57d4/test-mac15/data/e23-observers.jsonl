@@ -1,0 +1,10 @@
+{"expected": true, "group": "cloop", "started": true, "why": ""}
+{"expected": true, "group": "date", "started": true, "why": ""}
+{"expected": true, "group": "tzwatch", "started": true, "why": ""}
+{"expected": true, "group": "probe-plain", "started": true, "why": ""}
+{"expected": true, "group": "probe-pinned", "started": true, "why": ""}
+{"expected": true, "group": "probe-frozen", "started": true, "why": ""}
+{"expected": true, "group": "chrome-frozen", "started": true, "why": ""}
+{"expected": true, "group": "chrome", "started": true, "why": ""}
+{"expected": true, "group": "firefox", "started": true, "why": ""}
+{"expected": true, "group": "safari", "started": true, "why": ""}

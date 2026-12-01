@@ -1,0 +1,10 @@
+bundle id:                  ZCSpikeH1 (0x203c)
+path:                       /Applications/ZCSpikeH1.app (0x3828)
+name:                       ZCSpikeH1
+localizedShortNames:        "LSDefaultLocalizedValue" = "ZCSpikeH1"
+identifier:                 zcspike.h1.client
+executable:                 Contents/MacOS/zcspikeclient
+                                CFBundleExecutable = zcspikeclient;
+                                CFBundleIdentifier = "zcspike.h1.client";
+                                CFBundleName = ZCSpikeH1;
+activityTypes:              NOTIFICATION#:zcspike.h1.client, pv-ff53e8947a3477

@@ -1,0 +1,55 @@
+gui/501/zcspike.h2.sma = {
+	active count = 1
+	path = (submitted by smd.83)
+	type = Submitted
+	managed_by = com.apple.xpc.ServiceManagement
+	state = running
+
+	program identifier = Contents/MacOS/zch2agent (mode: 2)
+	parent bundle identifier = zcspike.h2.app
+	parent bundle version = 1
+	BTM uuid = <uuid>
+	inherited environment = {
+		SSH_AUTH_SOCK => /private/tmp/com.apple.launchd.921KthRJTI/Listeners
+	}
+
+	default environment = {
+		PATH => /usr/bin:/bin:/usr/sbin:/sbin
+	}
+
+	environment = {
+		ZC_AGENT_MARK_FILE => /Users/runner/work/_temp/zcspike-h1/marks/h2-sma.txt
+		XPC_SERVICE_NAME => zcspike.h2.sma
+	}
+
+	domain = gui/501 [100003]
+	asid = 100003
+	minimum runtime = 10
+	exit timeout = 5
+	runs = 4
+	pid = 6186
+	immediate reason = inefficient
+	forks = 0
+	execs = 1
+	initialized = 1
+	trampolined = 1
+	started suspended = 0
+	proxy started suspended = 0
+	last terminating signal = Terminated: 15
+
+	spawn type = daemon (3)
+	jetsam priority = 40
+	jetsam memory limit (active) = (unlimited)
+	jetsam memory limit (inactive) = (unlimited)
+	jetsamproperties category = daemon
+	submitted job. ignore execute allowed
+	jetsam thread limit = 32
+	cpumon = default
+	job state = running
+	probabilistic guard malloc policy = {
+		activation rate = 1/1000
+		sample rate = 1/0
+	}
+
+	properties = partial import | keepalive | runatload | resolve program | has LWCR | tle system
+}

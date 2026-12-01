@@ -1,0 +1,25 @@
+ #9:
+                 UUID: <uuid>
+                 Name: ZCSpikeH2
+       Developer Name: (null)
+                 Type: app (0x2)
+                Flags: [  ] (0)
+          Disposition: [disabled, allowed, visible, not notified] (0x2)
+           Identifier: 2.zcspike.h2.app
+                  URL: file:///Applications/ZCSpikeH2.app/
+           Generation: 0
+    Bundle Identifier: zcspike.h2.app
+
+ #10:
+                 UUID: <uuid>
+                 Name: zch2agent
+       Developer Name: (null)
+                 Type: agent (0x8)
+                Flags: [  ] (0)
+          Disposition: [disabled, allowed, visible, notified] (0xa)
+           Identifier: 8.zcspike.h2.sma
+                  URL: Contents/Library/LaunchAgents/zcspike.h2.sma.plist
+      Executable Path: Contents/MacOS/zch2agent
+           Generation: 2
+    Parent Identifier: 2.zcspike.h2.app
+

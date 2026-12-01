@@ -1,0 +1,1 @@
+srw-rw-rw-  1 root  wheel  0 Dec  1 12:05 /tmp/clashx_meta_k113912.sock

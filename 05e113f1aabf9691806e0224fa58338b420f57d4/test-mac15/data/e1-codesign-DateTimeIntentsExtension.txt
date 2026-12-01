@@ -1,0 +1,21 @@
+Executable=/System/Library/ExtensionKit/Extensions/DateTimeIntentsExtension.appex/Contents/MacOS/DateTimeIntentsExtension
+Identifier=com.apple.settings-intents.DateTimeIntents
+Format=bundle with Mach-O universal (x86_64 arm64e)
+CodeDirectory v=20400 size=2403 flags=0x0(none) hashes=64+7 location=embedded
+Platform identifier=16
+Hash type=sha256 size=32
+CandidateCDHash sha256=b60f92517c33c885bc1f5f6bd2c52e951575ebc1
+CandidateCDHashFull sha256=b60f92517c33c885bc1f5f6bd2c52e951575ebc173cf786ce40c9e9221f0f8db
+Hash choices=sha256
+CMSDigest=b60f92517c33c885bc1f5f6bd2c52e951575ebc173cf786ce40c9e9221f0f8db
+CMSDigestType=2
+CDHash=b60f92517c33c885bc1f5f6bd2c52e951575ebc1
+Signature size=4442
+Authority=Software Signing
+Authority=Apple Code Signing Certification Authority
+Authority=Apple Root CA
+Signed Time=Oct 12, 2026 at 10:05:22 AM
+Info.plist entries=23
+TeamIdentifier=not set
+Sealed Resources version=2 rules=2 files=0
+Internal requirements count=1 size=92

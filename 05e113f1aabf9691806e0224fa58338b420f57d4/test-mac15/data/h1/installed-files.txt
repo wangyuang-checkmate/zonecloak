@@ -1,0 +1,4 @@
+drwxr-xr-x  3 root  wheel  -     96 Dec  1 12:02 /Applications/ZCSpikeH1.app
+drwx------  4 root  wheel  -    128 Dec  1 12:02 /Library/Application Support/zcspike.h1
+-rw-r--r--  1 root  wheel  -    899 Dec  1 12:02 /Library/LaunchDaemons/zcspike.h1.plist
+-rwxr-xr-x  1 root  wheel  - 127808 Dec  1 12:02 /Library/PrivilegedHelperTools/zcspike.h1

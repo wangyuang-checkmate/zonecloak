@@ -1,0 +1,12 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-01 12:04:10.447 E  launchd[1:109d] [user/501:] Could not find job with label zcspike.h2.sma
+2026-12-01 12:04:10.447 Df smd[83:3cdf] [com.apple.libxpc.OSLaunchdJob:all] copyJobWithLabel for label zcspike.h2.sma failed with error 113: Could not find specified service
+2026-12-01 12:04:10.448 Df launchd[1:1cc4] [gui/501 [100003]:] Setting service zcspike.h2.sma to enabled (initiated by smd[83])
+2026-12-01 12:04:10.450 Df launchd[1:1cc4] [gui/501 [100003]:] Submit job succeeded: service = zcspike.h2.sma
+2026-12-01 12:04:11.124 Df launchd[1:1cc3] No spawn timestamp found; service=zcspike.h2.sma, pid=5483
+2026-12-01 12:04:11.124 Df launchd[1:1cc3] [gui/501 [100003]:] service inactive: zcspike.h2.sma
+2026-12-01 12:04:21.656 Df launchd[1:2db0] No spawn timestamp found; service=zcspike.h2.sma, pid=5850
+2026-12-01 12:04:21.656 Df launchd[1:2db0] [gui/501 [100003]:] service inactive: zcspike.h2.sma
+2026-12-01 12:04:31.663 Df launchd[1:1cc3] No spawn timestamp found; service=zcspike.h2.sma, pid=6001
+2026-12-01 12:04:31.663 Df launchd[1:1cc3] [gui/501 [100003]:] service inactive: zcspike.h2.sma
+2026-12-01 12:04:42.125 Df log[6207:4cea] [com.apple.log:] log run noninteractively, parent: 6204 (sudo), args: 'log' 'show' '--last' '2m' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "Launch Constraint" OR (eventMessage CONTAINS[c] "zcspike.h2" AND (process == "launchd" OR process == "kernel" OR proc

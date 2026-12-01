@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>zcspike.h1</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Library/PrivilegedHelperTools/zcspike.h1</string>
+    <string>--state</string><string>/Library/Application Support/zcspike.h1</string>
+    <string>--label</string><string>zcspike.h1</string>
+  </array>
+  <key>MachServices</key>
+  <dict>
+    <key>zcspike.h1.conn</key><true/>
+    <key>zcspike.h1.lsnr</key><true/>
+    <key>zcspike.h1.open</key><true/>
+  </dict>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>StandardErrorPath</key><string>/Library/Application Support/zcspike.h1/stderr.log</string>
+  <key>AssociatedBundleIdentifiers</key>
+  <array><string>zcspike.h1.client</string></array>
+</dict>
+</plist>

@@ -1,0 +1,21 @@
+Executable=/System/Library/ExtensionKit/Extensions/SoftwareUpdateSettingsExtension.appex/Contents/MacOS/SoftwareUpdateSettingsExtension
+Identifier=com.apple.Software-Update-Settings.extension
+Format=bundle with Mach-O universal (x86_64 arm64e)
+CodeDirectory v=20400 size=9029 flags=0x0(none) hashes=271+7 location=embedded
+Platform identifier=16
+Hash type=sha256 size=32
+CandidateCDHash sha256=4027a4d3ac5a96174ca01590d6086e9f96146980
+CandidateCDHashFull sha256=4027a4d3ac5a96174ca01590d6086e9f96146980eedbc9414432910b21583bcc
+Hash choices=sha256
+CMSDigest=4027a4d3ac5a96174ca01590d6086e9f96146980eedbc9414432910b21583bcc
+CMSDigestType=2
+CDHash=4027a4d3ac5a96174ca01590d6086e9f96146980
+Signature size=4442
+Authority=Software Signing
+Authority=Apple Code Signing Certification Authority
+Authority=Apple Root CA
+Signed Time=Oct 12, 2026 at 10:19:01 AM
+Info.plist entries=25
+TeamIdentifier=not set
+Sealed Resources version=2 rules=2 files=0
+Internal requirements count=1 size=92

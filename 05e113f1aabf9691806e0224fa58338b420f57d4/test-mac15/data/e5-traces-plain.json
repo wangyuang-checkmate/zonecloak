@@ -1,0 +1,140 @@
+{
+  "cityKeys" : {
+    "com.apple.preferences.timezone.selected_city" : {
+      "cfpreferencesAnyUser" : {
+        "keys" : [
+          "AppleMapID"
+        ],
+        "present" : true,
+        "type" : "dictionary"
+      },
+      "userDefaults" : {
+        "keys" : [
+          "AppleMapID"
+        ],
+        "present" : true,
+        "type" : "dictionary"
+      }
+    },
+    "com.apple.TimeZonePref.Last_Selected_City" : {
+      "cfpreferencesAnyUser" : {
+        "count" : 10,
+        "present" : true,
+        "type" : "array",
+        "zones" : [
+          "America\/Los_Angeles"
+        ]
+      },
+      "userDefaults" : {
+        "count" : 10,
+        "present" : true,
+        "type" : "array",
+        "zones" : [
+          "America\/Los_Angeles"
+        ]
+      }
+    }
+  },
+  "finishedAt" : 1796127007.67489,
+  "foundationZone" : "GMT",
+  "globalPreferencesFile" : {
+    "bytes" : 546,
+    "ok" : true
+  },
+  "launchctlPrint" : {
+    "lineCount" : 45,
+    "ok" : true,
+    "status" : 0,
+    "timedOut" : false
+  },
+  "launchDaemons" : {
+    "count" : 8,
+    "hasLabel" : true,
+    "ok" : true
+  },
+  "localtime" : {
+    "birthtime" : 1796126992.9754267,
+    "ctime" : 1796126992.9884465,
+    "mode" : "120755",
+    "mtime" : 1796126992.9754267,
+    "ok" : true,
+    "uid" : 0,
+    "zone" : "UTC"
+  },
+  "logShow" : {
+    "lineCount" : 5,
+    "markerLines" : 1,
+    "ok" : true,
+    "status" : 0,
+    "systemsetupLines" : 2,
+    "timedOut" : false
+  },
+  "osLogStore" : {
+    "entriesLookedAt" : 3,
+    "markerEntries" : 1,
+    "ok" : true,
+    "predicateUsed" : true,
+    "systemsetupEntries" : 2,
+    "timedOut" : false
+  },
+  "preboot" : {
+    "link" : {
+      "birthtime" : 1794198152.3338506,
+      "ctime" : 1794198152.5678744,
+      "mode" : "120755",
+      "mtime" : 1794198152.3338506,
+      "ok" : true,
+      "uid" : 0,
+      "zone" : "America\/Los_Angeles"
+    },
+    "listing" : {
+      "count" : 5,
+      "ok" : true
+    },
+    "listingHasTheVolume" : true,
+    "sysctlNamesTheVolume" : true,
+    "sysctlUUIDReadable" : true
+  },
+  "privateLocaltime" : {
+    "birthtime" : 1796126992.9754267,
+    "ctime" : 1796126992.9884465,
+    "mode" : "120755",
+    "mtime" : 1796126992.9754267,
+    "ok" : true,
+    "uid" : 0,
+    "zone" : "UTC"
+  },
+  "processes" : {
+    "count" : 547,
+    "hasHelper" : true,
+    "helperArguments" : {
+      "error" : "Invalid argument",
+      "ok" : false
+    },
+    "ok" : true
+  },
+  "ps" : {
+    "hasHelper" : true,
+    "lineCount" : 548,
+    "ok" : true,
+    "status" : 0,
+    "timedOut" : false
+  },
+  "sandboxed" : false,
+  "startedAt" : 1796127006.004257,
+  "timedPreferences" : {
+    "error" : "The file “com.apple.timed.plist” couldn’t be opened because you don’t have permission to view it.",
+    "ok" : false
+  },
+  "timezoneAuto" : {
+    "active" : {
+      "present" : true,
+      "type" : "__NSCFBoolean"
+    },
+    "file" : {
+      "bytes" : 54,
+      "ok" : true
+    }
+  },
+  "uid" : 501
+}

@@ -1,0 +1,6 @@
+command: sudo -n /usr/sbin/systemsetup -settimezone GMT
+exit: 0
+--- stdout
+Set TimeZone: GMT
+--- stderr
+2026-12-01 12:05:35.906 systemsetup[8681:25840] ### Error:-99 File:/AppleInternal/Library/BuildRoots/4~CakhugD20qnHhkijKWZXh-HOXWqRxMB3CTzKc9Q/Library/Caches/com.apple.xbs/Sources/Admin/InternetServices.m Line:395
