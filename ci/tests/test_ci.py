@@ -892,19 +892,21 @@ case "$*" in
   environment)
     echo "ZoneCloak 0.1.0 environment check · macOS 27.0.1 (24A1)"
     echo "[Problem] VPN: traffic to the internet goes through Wi-Fi or Ethernet." ;;
+  "probe-listening 18080 18081 18082")
+    # With FAKE_LISTENING=mine-only the listener root started is not found.
+    echo "18080 listening (socket-list)"
+    if [ "${FAKE_LISTENING:-}" = mine-only ]; then echo "18081 closed (socket-list)"; else echo "18081 listening (socket-list)"; fi
+    echo "18082 closed (socket-list)" ;;
   quit) rm -f "$STUB_STATE/app-running"; echo quitting ;;
   *) echo "usage: zonecloak <command>" >&2; exit 2 ;;
 esac
 """
 
-# netstat as a Mac prints it, with the two listeners the smoke test starts (FAKE_NETSTAT=mine-only:
-# the one root started is not shown).
+# netstat as a Mac prints it (only recorded by the smoke test).
 SMOKE_NETSTAT = r"""#!/bin/bash
 echo "Active Internet connections (including servers)"
 echo "Proto Recv-Q Send-Q  Local Address          Foreign Address        (state)"
 echo "tcp4       0      0  127.0.0.1.18080        *.*                    LISTEN"
-[ "${FAKE_NETSTAT:-}" = mine-only ] || echo "tcp4       0      0  127.0.0.1.18081        *.*                    LISTEN"
-echo "tcp4       0      0  10.0.0.2.51000         203.0.113.9.443        ESTABLISHED"
 """
 
 # sudo -n CMD...: runs it as the same user.
@@ -977,10 +979,10 @@ class SmokeTests(TreeTestCase):
         self.assertEqual(done.returncode, 1)
         self.assertEqual(steps["the environment check judged this runner and named nothing (local)"], "fail")
 
-    def test_a_socket_list_without_root_s_listener_fails_the_run(self):
-        done, steps = self.smoke(FAKE_NETSTAT="mine-only")
+    def test_a_listener_of_root_that_is_not_found_fails_the_run(self):
+        done, steps = self.smoke(FAKE_LISTENING="mine-only")
         self.assertEqual(done.returncode, 1)
-        self.assertEqual(steps["netstat shows loopback listeners, root's too, as the check reads them (local)"], "fail")
+        self.assertEqual(steps["a proxy port on this Mac is found listening, root's too, and a closed one closed (local)"], "fail")
 
     def test_self_check_without_one_of_the_browsers_fails_the_run(self):
         done, steps = self.smoke(FAKE_BROWSERS="Opera")

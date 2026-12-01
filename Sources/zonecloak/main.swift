@@ -13,6 +13,9 @@ if arguments.first == "hello" {
 if arguments.first == "make-icon" {
     MakeIcon.run(arguments)
 }
+if arguments.first == "probe-listening" {
+    ProbeListening.run(arguments)
+}
 
 if arguments.isEmpty && isatty(STDIN_FILENO) == 0 {
     // Top-level code runs on the main thread; say so, so that the main-actor types can be used.

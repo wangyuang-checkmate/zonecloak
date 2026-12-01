@@ -125,21 +125,31 @@ step "the environment check judged this runner and named nothing ($id)" environm
   echo "--- location clients that name ZoneCloak (asking whether Location Services is on must not add it)"
   sudo -n plutil -p /var/db/locationd/clients.plist 2>&1 | grep -i -c zonecloak
 } >"$ZC_RESULTS/data/environment-raw-$id.txt" 2>&1
-# The check reads the socket list to see whether a proxy on this Mac is listening, including
-# one started by root (a client's service): netstat as this user must show both.
-netstat_shows_listeners() {
-  python3 -c 'import socket,time; s=socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(("127.0.0.1", 18080)); s.listen(1); time.sleep(10)' &
+# Whether a proxy on this Mac is listening, including one started by root (a client's service):
+# the function the check uses, through the app's own hidden subcommand. It reads the socket list
+# and falls back to a connection on the loopback interface where netstat prints none (27.0.1).
+listening_judged() {
+  python3 -c 'import socket,time; s=socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(("127.0.0.1", 18080)); s.listen(1); time.sleep(12)' &
   local mine=$!
-  sudo -n python3 -c 'import socket,time; s=socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(("127.0.0.1", 18081)); s.listen(1); time.sleep(10)' &
-  local roots=$!
+  sudo -n python3 -c 'import socket,time; s=socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(("127.0.0.1", 18081)); s.listen(1); time.sleep(12)' &
   sleep 2
-  netstat -an -p tcp >"$ZC_RESULTS/data/netstat-$id.txt" 2>&1
-  kill "$mine" "$roots" 2>/dev/null; sudo -n pkill -f 'bind\(\("127.0.0.1", 18081' 2>/dev/null
+  "$app/Contents/MacOS/zonecloak" probe-listening 18080 18081 18082 >"$ZC_RESULTS/data/listening-$id.txt" 2>&1
+  # What netstat does on this system, for the record.
+  {
+    echo "--- netstat -an -p tcp (as this user)"; netstat -an -p tcp 2>&1 | head -n 12; echo "exit: ${PIPESTATUS[0]}"
+    echo "--- netstat -an (as this user)"; netstat -an 2>&1 | head -n 8; echo "exit: ${PIPESTATUS[0]}"
+    echo "--- netstat -an -p tcp (as root)"; sudo -n netstat -an -p tcp 2>&1 | head -n 8; echo "exit: ${PIPESTATUS[0]}"
+    echo "--- the binary"; ls -l /usr/sbin/netstat 2>&1
+    echo "--- lsof (as this user)"; lsof -nP -iTCP -sTCP:LISTEN 2>&1 | head -n 8
+  } >"$ZC_RESULTS/data/netstat-$id.txt" 2>&1
+  kill "$mine" 2>/dev/null; sudo -n pkill -f 'bind\(\("127.0.0.1", 18081' 2>/dev/null
   wait 2>/dev/null
-  grep -E '^tcp4 +[0-9]+ +[0-9]+ +127\.0\.0\.1\.18080 +\*\.\* +LISTEN' "$ZC_RESULTS/data/netstat-$id.txt" || { echo "own listener not shown as expected"; return 1; }
-  grep -E '^tcp4 +[0-9]+ +[0-9]+ +127\.0\.0\.1\.18081 +\*\.\* +LISTEN' "$ZC_RESULTS/data/netstat-$id.txt" || { echo "root's listener not shown"; return 1; }
+  cat "$ZC_RESULTS/data/listening-$id.txt"
+  grep -q '^18080 listening ' "$ZC_RESULTS/data/listening-$id.txt" || { echo "its own listener was not found"; return 1; }
+  grep -q '^18081 listening ' "$ZC_RESULTS/data/listening-$id.txt" || { echo "root's listener was not found"; return 1; }
+  grep -q '^18082 closed ' "$ZC_RESULTS/data/listening-$id.txt" || { echo "a port nobody listens on was taken for one that is listened on"; return 1; }
 }
-step "netstat shows loopback listeners, root's too, as the check reads them ($id)" netstat_shows_listeners
+step "a proxy port on this Mac is found listening, root's too, and a closed one closed ($id)" listening_judged
 
 # The same with a look at every installed browser. The runner images carry Chrome, Edge and
 # Firefox still in quarantine, which would stop their first start at a dialog nobody can answer.

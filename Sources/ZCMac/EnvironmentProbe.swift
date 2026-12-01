@@ -52,15 +52,21 @@ public enum EnvironmentProbe {
         return name.isEmpty ? nil : name
     }
 
-    /// The "selected city" entries macOS keeps in the global preferences: the dictionary of
-    /// current systems and the array of older ones, in the domain of every user and in the
-    /// user's own. Each one that exists gives its zone, or `nil` when no zone can be read from it.
+    /// The "selected city" entries macOS keeps in the global preferences, in the domain of every
+    /// user and in the user's own. Each one that exists gives its zone, or `nil` when no zone can
+    /// be read from it. Measured on macOS 15, 26 and 27: the dictionary holds only an Apple Maps
+    /// identifier of the place (`AppleMapID`), "new.selected_city" an encoded form of it, and the
+    /// older array still holds coordinates, zone and city name.
     static func storedCityZones() -> [ZoneID?] {
         var zones: [ZoneID?] = []
         for user in [kCFPreferencesAnyUser, kCFPreferencesCurrentUser] {
             if let value = CFPreferencesCopyValue("com.apple.preferences.timezone.selected_city" as CFString,
                                                   kCFPreferencesAnyApplication, user, kCFPreferencesAnyHost) {
                 zones.append((value as? [String: Any]).flatMap { EnvironmentParse.cityZone(selectedCity: $0) })
+            }
+            if CFPreferencesCopyValue("com.apple.preferences.timezone.new.selected_city" as CFString,
+                                      kCFPreferencesAnyApplication, user, kCFPreferencesAnyHost) != nil {
+                zones.append(nil)
             }
             if let value = CFPreferencesCopyValue("com.apple.TimeZonePref.Last_Selected_City" as CFString,
                                                   kCFPreferencesAnyApplication, user, kCFPreferencesAnyHost) {
@@ -70,9 +76,9 @@ public enum EnvironmentProbe {
         return zones
     }
 
-    /// "Set time zone automatically". Current systems are reported to keep it in timed's own
-    /// preferences, which ordinary processes may not be allowed to read; older ones kept it in
-    /// /Library/Preferences/com.apple.timezone.auto. Neither place is documented.
+    /// "Set time zone automatically". Current systems keep it in timed's own preferences, which
+    /// only root can read (measured on macOS 15, 26 and 27, where it said off while the older
+    /// record in /Library/Preferences/com.apple.timezone.auto said on). Neither place is documented.
     static func automaticZone() -> (value: Bool?, confirmed: Bool) {
         let timed = "/private/var/db/timed/Library/Preferences/com.apple.timed.plist"
         if let data = FileManager.default.contents(atPath: timed),
@@ -104,11 +110,53 @@ public enum EnvironmentProbe {
             entry(kCFNetworkProxiesSOCKSEnable, kCFNetworkProxiesSOCKSProxy, kCFNetworkProxiesSOCKSPort),
         ].compactMap { $0 }
         let automatic = on(kCFNetworkProxiesProxyAutoConfigEnable) || on(kCFNetworkProxiesProxyAutoDiscoveryEnable)
-        // The socket list is only read when there is a proxy on this Mac to look for. Reading it
-        // does not touch the proxy: connecting to it to see would be a connection it logs.
+        // Whether anything listens is only looked at when there is a proxy on this Mac.
         let local = !automatic && entries.contains { EnvironmentParse.isLoopback($0.host) }
-        let ports = local ? EnvironmentParse.listeningPorts(netstat: SystemFacts.run("/usr/sbin/netstat", ["-an", "-p", "tcp"]).output) : []
-        return EnvironmentParse.proxy(entries: entries, automatic: automatic, listening: ports)
+        let check = local ? listeningCheck().check : { _ in false }
+        return EnvironmentParse.proxy(entries: entries, automatic: automatic, isListening: check)
+    }
+
+    /// How to tell whether something on this Mac accepts connections at an entry's address. The
+    /// socket list comes first: reading it touches nothing. Where `netstat` prints no list at all
+    /// (macOS 27.0.1 printed nothing, measured), a connection is tried on the loopback interface
+    /// instead; it never leaves this Mac and is closed at once. `method` says which, for the tests.
+    public static func listeningCheck() -> (method: String, check: (EnvironmentParse.ProxyEntry) -> Bool) {
+        let netstat = SystemFacts.run("/usr/sbin/netstat", ["-an", "-p", "tcp"]).output
+        if EnvironmentParse.isSocketList(netstat) {
+            let ports = EnvironmentParse.listeningPorts(netstat: netstat)
+            return ("socket-list", { ports.contains($0.port) })
+        }
+        return ("loopback-connection", { entry in
+            let hosts = entry.host.lowercased() == "localhost" ? ["127.0.0.1", "::1"] : [entry.host]
+            return hosts.contains { connects(to: $0, port: entry.port) }
+        })
+    }
+
+    /// A TCP connection to an address on this Mac, given half a second. Only loopback addresses
+    /// are ever tried.
+    static func connects(to host: String, port: Int) -> Bool {
+        guard (1...65_535).contains(port), EnvironmentParse.isLoopback(host) else { return false }
+        var hints = addrinfo()
+        hints.ai_flags = AI_NUMERICHOST | AI_NUMERICSERV
+        hints.ai_family = AF_UNSPEC
+        hints.ai_socktype = SOCK_STREAM
+        hints.ai_protocol = IPPROTO_TCP
+        var found: UnsafeMutablePointer<addrinfo>?
+        guard getaddrinfo(host, String(port), &hints, &found) == 0, let info = found else { return false }
+        defer { freeaddrinfo(found) }
+        let socket = Darwin.socket(info.pointee.ai_family, SOCK_STREAM, IPPROTO_TCP)
+        guard socket >= 0 else { return false }
+        defer { close(socket) }
+        let flags = fcntl(socket, F_GETFL, 0)
+        guard flags >= 0, fcntl(socket, F_SETFL, flags | O_NONBLOCK) == 0 else { return false }
+        if connect(socket, info.pointee.ai_addr, info.pointee.ai_addrlen) == 0 { return true }
+        guard errno == EINPROGRESS else { return false }
+        var waiting = pollfd(fd: socket, events: Int16(POLLOUT), revents: 0)
+        guard poll(&waiting, 1, 500) == 1 else { return false }
+        var failure: Int32 = 0
+        var length = socklen_t(MemoryLayout<Int32>.size)
+        guard getsockopt(socket, SOL_SOCKET, SO_ERROR, &failure, &length) == 0 else { return false }
+        return failure == 0
     }
 
     /// The DNS servers of the system's main resolver, as the system configuration has them.
@@ -151,7 +199,10 @@ public enum EnvironmentProbe {
         }
         guard named == 0, let source = InterfaceAddresses.numeric(&local, length) else { return .unknown }
         // A link-local source reaches nothing beyond the link: there is no way to the internet.
-        if EnvironmentParse.isLinkLocal(source) { return .none }
+        // Unless the destination is on the link itself (a router's fe80:: address as DNS server):
+        // then the interface it is on is the answer.
+        let destination = address.split(separator: "%", maxSplits: 1).first.map(String.init) ?? address
+        if EnvironmentParse.isLinkLocal(source) && !EnvironmentParse.isLinkLocal(destination) { return .none }
         let owner = interfaces.first { $0.address == source }?.name
         return EnvironmentParse.path(ofInterface: owner)
     }
