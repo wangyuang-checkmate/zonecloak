@@ -176,15 +176,9 @@ final class IPAddressTests: XCTestCase {
     }
 
     func testPrintingAnAddressNeverShowsAllOfIt() throws {
-        struct Holder {
-            var note = "exit"
-            var address: IPAddress
-            var maybe: IPAddress?
-            var list: [IPAddress]
-        }
         for text in ["203.0.113.7", "2001:db8:1234:5678:9abc:def0:1234:5678"] {
             let address = try XCTUnwrap(IPAddress(text))
-            let holder = Holder(address: address, maybe: address, list: [address])
+            let holder = AddressHolder(address: address, maybe: address, list: [address])
             var dumped = ""
             dump(address, to: &dumped)
             dump(holder, to: &dumped)
@@ -207,4 +201,14 @@ final class IPAddressTests: XCTestCase {
         XCTAssertFalse((address as Any) is Encodable)
         XCTAssertFalse((address as Any) is Decodable)
     }
+}
+
+/// At file scope: printed, a type declared inside a function starts with
+/// "(unknown context at $…)", an address that differs from run to run and now and then
+/// contains the very digits the test looks for. (Not private either: that adds a hash to the name.)
+struct AddressHolder {
+    var note = "exit"
+    var address: IPAddress
+    var maybe: IPAddress?
+    var list: [IPAddress]
 }

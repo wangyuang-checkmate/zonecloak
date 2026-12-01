@@ -9,6 +9,12 @@ public enum LoginItem {
         return status == .enabled || status == .requiresApproval
     }
 
+    /// The system starts the app at login: registered and allowed. An item that still needs the
+    /// user's approval is not started.
+    public static var isEnabled: Bool {
+        SMAppService.mainApp.status == .enabled
+    }
+
     public static var needsApproval: Bool {
         SMAppService.mainApp.status == .requiresApproval
     }

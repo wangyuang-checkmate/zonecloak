@@ -18,9 +18,11 @@ final class WindowDriver {
     private var ui = WindowUIState()
     private var candidates: [AppCandidate] = []
     private var scannedAt: Date?
+    private var scanning = false
     /// A made-up state shown in place of the real one (for pictures of the window); nothing
     /// clicked in it reaches the service.
     private var sample: WindowSamples.Sample?
+    private var sampleName = ""
     /// The language shown; the tests may ask for the other one.
     private var language: Language
     /// The window, for the panel that picks an app.
@@ -54,24 +56,41 @@ final class WindowDriver {
 
     private func build() -> WindowContent {
         if let sample = sample {
-            return WindowModel.build(sample.input, candidates: sample.candidates, zones: WindowSamples.zones, ui: ui, language: language)
+            var made = WindowModel.build(sample.input, candidates: sample.candidates, zones: WindowSamples.zones, ui: ui, language: language)
+            // Said in the title bar: nobody who sees this window takes it for the state of the tool.
+            made.windowTitle = WindowSamples.title(sampleName)
+            return made
         }
         return WindowModel.build(input, candidates: candidates, zones: zones, ui: ui, language: language)
     }
 
     /// Shows what is true now. Cheap when nothing changed: the views are only told of a difference.
     func refresh() {
-        model.show(build())
+        let content = build()
+        model.show(content)
+        if let window = window(), window.title != content.windowTitle { window.title = content.windowTitle }
     }
 
     /// The window is about to be looked at: what it shows may be stale.
     func prepareToShow() {
         if sample == nil {
             service.driver.refresh()
-            // The list of installed apps changes rarely, and reading it means reading every bundle.
-            if scannedAt.map({ Date().timeIntervalSince($0) > 20 }) ?? true {
-                candidates = InstalledApps.scan()
-                scannedAt = Date()
+            // The list of installed apps changes rarely, and reading it means reading every
+            // bundle: not on the thread the window is drawn on.
+            if !scanning, scannedAt.map({ Date().timeIntervalSince($0) > 20 }) ?? true {
+                scanning = true
+                let running = InstalledApps.running()
+                let finish: @MainActor @Sendable ([AppCandidate]) -> Void = { [weak self] found in
+                    guard let self = self else { return }
+                    self.candidates = found
+                    self.scannedAt = Date()
+                    self.scanning = false
+                    self.refresh()
+                }
+                DispatchQueue.global(qos: .userInitiated).async {
+                    let found = InstalledApps.scan(running: running)
+                    DispatchQueue.main.async { MainActor.assumeIsolated { finish(found) } }
+                }
             }
         }
         refresh()
@@ -87,12 +106,14 @@ final class WindowDriver {
             let made = request.sample.flatMap { WindowSamples.sample($0) }
             if made != nil || sample != nil {
                 sample = made
+                sampleName = made == nil ? "" : (request.sample ?? "")
                 ui = made?.ui ?? WindowUIState()
             }
             language = request.language ?? service.language
         } else if sample != nil {
             // Asked for by a person: the real state, whatever a test showed before.
             sample = nil
+            sampleName = ""
             ui = WindowUIState()
             language = service.language
         }
@@ -105,10 +126,11 @@ final class WindowDriver {
 
     /// The text of a page: the one that is showing, or the one a test names.
     func text(_ request: WindowRequest) -> String {
-        let shown = (ui: ui, sample: sample, language: language)
-        defer { (ui, sample, language) = (shown.ui, shown.sample, shown.language) }
+        let shown = (ui: ui, sample: sample, name: sampleName, language: language)
+        defer { (ui, sample, sampleName, language) = (shown.ui, shown.sample, shown.name, shown.language) }
         if let name = request.sample, let made = WindowSamples.sample(name) {
             sample = made
+            sampleName = name
             ui = made.ui
         }
         if let page = request.page { ui.page = page }
@@ -126,7 +148,24 @@ final class WindowDriver {
 
     /// The app's own "Quit" menu item: the same question the button in the window asks.
     func askToQuit() {
+        // A question that is still open gives way: the newest wish is the one that is asked about.
+        clicked(.dismissConfirmation)
         clicked(.quit)
+    }
+
+    /// The window has gone from the screen: a question nobody answered, the choice of a zone
+    /// for one app and an old answer are not kept for the next time it is opened, and neither
+    /// is a made-up state.
+    func windowClosed() {
+        if sample != nil {
+            sample = nil
+            sampleName = ""
+            ui = WindowUIState()
+            language = service.language
+        } else {
+            WindowModel.closed(&ui)
+        }
+        refresh()
     }
 
     // MARK: Clicks
@@ -180,7 +219,8 @@ final class WindowDriver {
             MainActor.assumeIsolated {
                 guard let self = self, response == .OK, let path = panel.url?.path else { return }
                 guard let app = InstalledApps.candidate(at: path), let bundleID = app.bundleID, AppCatalog.manageable(app) else {
-                    self.ui.message = WindowUIState.Message(text: Strings.text(.cliCannotManageSystem, self.language, ["app": panel.url?.lastPathComponent ?? path]),
+                    // The system's own apps, ZoneCloak itself and what has no usable identifier.
+                    self.ui.message = WindowUIState.Message(text: Strings.text(.wCannotHaveRule, self.language, ["app": panel.url?.lastPathComponent ?? path]),
                                                             tone: .problem)
                     self.refresh()
                     return

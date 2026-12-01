@@ -164,8 +164,10 @@ PY
 }
 
 # window NAME [options of `debug window`...]
-# Asks the app for its window, keeps the answer as data/ui-<build>-NAME.json and the pictures
-# the app drew of itself as shots/win/NAME-<build>-content.png and -frame.png.
+# Asks the app for its window, keeps the answer as data/ui-<build>-NAME.json and the picture the
+# app drew of its window as shots/win/NAME-<build>-frame.png. The picture of the content alone
+# is kept for the first window only ("open"): it is the same page without the title bar, and
+# every picture stays in the results branch for good.
 window() {
   local name="$1"; shift
   local file="$data/ui-$id-$name.json"
@@ -176,10 +178,12 @@ window() {
   fi
   rm -f "$file.err"
   cat "$file"; echo
-  python3 - "$file" "$shots" "$name-$id" <<'PY'
+  python3 - "$file" "$shots" "$name-$id" "$name" <<'PY'
 import json, os, shutil, sys
 facts = json.load(open(sys.argv[1]))
 for kind, path in sorted((facts.get("pictures") or {}).items()):
+    if kind == "content" and sys.argv[4] != "open":
+        continue
     if os.path.isfile(path):
         shutil.copy(path, os.path.join(sys.argv[2], "%s-%s.png" % (sys.argv[3], kind)))
 PY
@@ -347,7 +351,7 @@ picture() {
   [ -z "$gallery_broken" ] || { echo "$name: not taken ($gallery_broken)"; return 1; }
   window "$name" --sample "$sample" "$@" >/dev/null || { gallery_broken="the window stopped answering at $name"; echo "$name: the window did not answer"; return 1; }
   is "$name" visible true || return 1
-  [ -s "$shots/$name-$id-content.png" ] || { echo "no picture of $name"; return 1; }
+  [ -s "$shots/$name-$id-frame.png" ] || { echo "no picture of $name"; return 1; }
 }
 
 gallery_broken=""
@@ -419,6 +423,8 @@ s_scene_rules() {
   local safari=com.apple.Safari
   press nav.apps || return 1
   page_has "No managed apps yet." || return 1
+  # The apps on this Mac are read in the background; the list fills in when that is done.
+  page_has "Safari" 20 || return 1
   press "apps.add.$safari.add" || return 1
   rule_is "$safari" enforce '"ask"' || return 1
   page_has "Follow the target zone (Asia/Tokyo)" || return 1
@@ -471,8 +477,12 @@ s_scene_switch() {
   press overview.enabled || return 1
   status_is enabled False || return 1
   page_has "(off) Protection is off" || return 1
-  press overview.enabled || return 1
+  # While it is off the page of the apps says so, and has the switch as well.
+  press nav.apps || return 1
+  page_has "Protection is off: apps started now use the real zone" || return 1
+  press apps.protection.on || return 1
   status_is enabled True || return 1
+  press nav.overview || return 1
   page_has "(on) Protection is on"
 }
 
