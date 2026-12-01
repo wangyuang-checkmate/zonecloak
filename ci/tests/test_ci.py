@@ -1052,27 +1052,54 @@ case "$1 ${2:-}" in
     [ -f "$state/open" ] || { echo "the window is not open" >&2; exit 1; }
     if [ -f "$state/question" ] && [ -z "${FAKE_UI_QUESTION_LEAKS:-}" ]; then
       case "$3" in
-        confirm.*) rm -f "$state/question"; echo pressed; exit 0 ;;
+        confirm.ok)
+          rm -f "$state/question"
+          # A confirmed quit ends the app.
+          [ -f "$state/quitting" ] && rm -f "$state/quitting" "$state/running" "$state/open"
+          echo pressed; exit 0 ;;
+        confirm.*) rm -f "$state/question" "$state/quitting"; echo pressed; exit 0 ;;
         *) echo "no control '$3' in the window" >&2; exit 1 ;;
       esac
     fi
     case "$3" in
       nav.*) echo "${3#nav.}" >"$state/page"; echo pressed; exit 0 ;;
       confirm.*) rm -f "$state/question"; echo pressed; exit 0 ;;
+      # What needs the system helper, which is not installed where ci/ui.sh runs.
+      apps.other|settings.enabled)
+        [ -n "${FAKE_UI_WORKS_WITHOUT_HELPER:-}" ] && { echo pressed; exit 0; }
+        echo "control '$3' is disabled" >&2; exit 1 ;;
+      check.env.run) : >"$state/environment"; echo pressed; exit 0 ;;
+      check.env.copy) : >"$state/copied"; echo pressed; exit 0 ;;
+      message.dismiss) rm -f "$state/copied"; echo pressed; exit 0 ;;
+      settings.quit) : >"$state/question"; : >"$state/quitting"; echo pressed; exit 0 ;;
       *) echo "no control '$3' in the window" >&2; exit 1 ;;
     esac ;;
   "debug dump")
     case " $* " in *" --sample confirm "*) echo "? Restart Google Chrome?"; exit 0 ;; esac
     echo "Overview | Apps | Time Zone | Self-check | Settings"
     case "$(page)-$(cat "$state/lang" 2>/dev/null || echo en)" in
-      overview-en) echo "# Overview" ;;  overview-zh) echo "# 概览" ;;
-      apps-en)     echo "# Apps" ;;      apps-zh)     echo "# 应用" ;;
+      overview-en) echo "# Overview"; echo "… Waiting for the system helper" ;;  overview-zh) echo "# 概览" ;;
+      apps-en)     echo "# Apps"; echo "! The system helper has not answered yet: it keeps the protected list." ;;
+      apps-zh)     echo "# 应用" ;;
       zone-en)     echo "# Time Zone" ;; zone-zh)     echo "# 时区" ;;
-      check-en)    echo "# Self-check" ;; check-zh)   echo "# 自检" ;;
+      check-en)    echo "# Self-check"
+                   if [ -f "$state/environment" ]; then
+                     echo "[OK] VPN: there is none."
+                     echo "[Note] System Integrity Protection: off."
+                   fi
+                   [ -f "$state/copied" ] && echo "The report is on the clipboard. It is cleared after 60 seconds, so paste it soon." ;;
+      check-zh)    echo "# 自检" ;;
       settings-en) echo "# Settings" ;;  settings-zh) echo "# 设置" ;;
     esac
+    [ -f "$state/quitting" ] && echo "? Quit ZoneCloak?"
     exit 0 ;;
 esac
+exit 0
+"""
+
+# The clipboard: what the window copied last.
+UI_PBPASTE = """#!/bin/bash
+[ -f "$STUB_STATE/ui/copied" ] && echo "ZoneCloak 0.3.0 environment check · macOS 27.0.1"
 exit 0
 """
 
@@ -1131,6 +1158,7 @@ class WindowChecksTests(TreeTestCase):
         write(os.path.join(self.tree.bin, "pgrep"), UI_PGREP, 0o755)
         write(os.path.join(self.tree.bin, "defaults"), UI_DEFAULTS, 0o755)
         write(os.path.join(self.tree.bin, "sips"), UI_SIPS, 0o755)
+        write(os.path.join(self.tree.bin, "pbpaste"), UI_PBPASTE, 0o755)
         done = self.tree.run("bash", "ci/ui.sh", ZC_APP=app, **changes)
         return done, {step["name"]: step["status"] for step in self.tree.steps()}
 
@@ -1230,15 +1258,23 @@ class WindowChecksTests(TreeTestCase):
         self.assertIn("ui: the window opens and the app gets a Dock icon (local)", steps)
         self.assertNotIn("ui: every page in both languages (local)", steps)
 
-    def test_scenes_that_cannot_be_played_fail_the_run(self):
-        # By default the scenes are part of the run, and a run in which they could not be played
-        # (here: no fixture can be built) has not passed.
+    def test_scenes_that_behave_pass(self):
         done, steps = self.ui(parts=["scenes"])
-        self.assertEqual(done.returncode, 1)
-        self.assertEqual(steps["ui: the fixture of the scenes (local)"], "fail")
-        self.assertNotIn("ui: scene, the first steps and the zone (local)", steps, "nothing is played without the fixture")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(steps["ui: scene, the window without the system helper (local)"], "pass")
+        self.assertEqual(steps["ui: scene, the environment check and its report (local)"], "pass")
+        self.assertEqual(steps["ui: scene, quit from the window (local)"], "pass")
         plan = self.tree.plan()
         self.assertEqual(plan["ui"], ["scenes"])
+
+    def test_a_control_that_works_without_the_helper_fails_the_scene(self):
+        # Adding a protected app or switching the protection needs the system helper; a window
+        # that lets them be pressed without one has a bug the scenes must not pass.
+        done, steps = self.ui(parts=["scenes"], FAKE_UI_WORKS_WITHOUT_HELPER="1")
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual(steps["ui: scene, the window without the system helper (local)"], "fail")
+        log = read(os.path.join(self.tree.results, "logs", "ui-scene-the-window-without-the-system-helper-local.txt"))
+        self.assertIn("adding an app could be pressed without the system helper", log)
 
     def test_all_three_parts_run_when_the_plan_names_none(self):
         text = read(os.path.join(self.tree.root, "ci", "ui.sh"))
