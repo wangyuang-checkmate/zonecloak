@@ -169,7 +169,10 @@ final class HelperPolicyAdversarialTests: XCTestCase {
                     XCTAssertNotEqual(submission.evidence, .direct)
                     XCTAssertEqual(catalog.validate(zone), zone)
                     if ZoneCatalog.equivalent(zone, "Asia/Shanghai") {
-                        XCTAssertEqual(before.home?.knows(submission.ip.family), true, "the Mac's own zone from an unknown network")
+                        // Spec v2 §2.8: only with the client's word that the echo went through a node,
+                        // or a fingerprint that knows home addresses of the family.
+                        XCTAssertTrue(submission.evidence == .throughNode || before.home?.knows(submission.ip.family) == true,
+                                      "the Mac's own zone from an unknown network")
                     }
                     if before.acceptedZone != nil {
                         if let last = changes.last {
@@ -284,7 +287,7 @@ final class HelperPolicyAdversarialTests: XCTestCase {
                              ("/var/db/timezone/zoneinfo/Asia/Chongqing", "Asia/Shanghai")] {
             var record = startedRecord(link: link)
             record.home = fingerprint([homeV6])
-            XCTAssertEqual(consider(proposal(zone: zone), &record), .refuse(.homeZone), link)
+            XCTAssertEqual(consider(proposal(zone: zone, evidence: .unverified), &record), .refuse(.homeZone), link)
         }
     }
 
@@ -300,7 +303,7 @@ final class HelperPolicyAdversarialTests: XCTestCase {
             var record = startedRecord()
             record.home = home
             XCTAssertFalse(HelperStatus(record: record).homeKnown)
-            XCTAssertEqual(consider(proposal(zone: "Asia/Shanghai"), &record), .refuse(.homeZone), "\(entries)")
+            XCTAssertEqual(consider(proposal(zone: "Asia/Shanghai", evidence: .unverified), &record), .refuse(.homeZone), "\(entries)")
         }
         // A real digest among them still counts.
         let digest = fingerprint([homeV4]).ipv4[0]
@@ -474,18 +477,22 @@ final class HelperPolicyAdversarialTests: XCTestCase {
 
         // A message of exactly the limit is read (and then refused for what it says); one byte
         // more is not read at all.
-        let frame = #"{"request":"heartbeat","agentVersion":""}"#
-        let exact = #"{"request":"heartbeat","agentVersion":""# + String(repeating: "1", count: HelperChannel.maxMessageBytes - frame.utf8.count)
-            + #""}"#
+        let head = #"{"request":"heartbeat","report":{"exit":{"state":"unconfirmed"},"launchedPids":[],"version":""#
+        let tail = #""}}"#
+        let exact = head + String(repeating: "1", count: HelperChannel.maxMessageBytes - head.utf8.count - tail.utf8.count) + tail
         XCTAssertEqual(exact.utf8.count, HelperChannel.maxMessageBytes)
         XCTAssertEqual(decodeError(exact), .version)
         XCTAssertEqual(decodeError(" " + exact), .tooLarge)
     }
 
     func testAnErrorFromTheChannelNamesNoValue() {
-        let texts = [#"{"request":"manualZone","zone":"Asia/Shanghai-Atlantis"}"#,
+        let authorization = #""authorization":"BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=","#
+        let texts = [#"{"# + authorization + #""request":"manualZone","zone":"Asia/Shanghai-Atlantis"}"#,
                      #"{"request":"submitExit","exit":{"ip":"192.168.7.7","zone":"Asia/Shanghai","evidence":"throughNode"}}"#,
-                     #"{"request":"setProtected","apps":[{"bundleID":"com.example.app","bundlePath":"/Users/alice/Secret/Shanghai.app"}]}"#]
+                     #"{"# + authorization
+                        + #""request":"setProtected","apps":[{"bundleID":"com.example.app","bundlePath":"/Users/alice/Secret/Shanghai.app"}]}"#,
+                     #"{"request":"heartbeat","report":{"version":"0.3.0","exit":{"state":"confirmed","zone":"Asia/Shanghai-Atlantis"},"#
+                        + #""launchedPids":[]}}"#]
         for text in texts {
             do {
                 _ = try HelperChannel.decodeRequest(Data(text.utf8), catalog: catalog, userHome: userHome)

@@ -17,20 +17,31 @@ import Foundation
 //   3. homeNetwork          the address is the home network's (fingerprint)
 //   4. evidenceDirect       the client listed the echo as going out directly
 //   5. invalidZone          not a zone this Mac has
-//   6. unchanged            the accepted zone already: nothing to do
-//   7. originalNotRecorded  the Mac's own zone is not on record: a change could not be undone
-//   8. homeZone             the zone the Mac was in before the helper, and nothing shows the
-//                           address to be another network
+//   6. homeZone             the zone the Mac was in before the helper, and nothing shows the
+//                           address to be another network: neither the client (the echo went
+//                           through a node) nor the fingerprint (it knows home addresses of the
+//                           address's family, and this is none of them)
+//   7. unchanged            the accepted zone already: nothing to do
+//   8. originalNotRecorded  the Mac's own zone is not on record: a change could not be undone
 //   9. manualZone           an administrator fixed the zone
 //  10. followingStopped     too many region changes earlier, until an administrator resets it
 //  11. tooManyRegionChanges this would be the second region change within an hour: following stops
 //
-// The home and direct checks come before "unchanged": an exit at home that happens to be in the
-// accepted zone must not read as confirmed. "Unchanged" comes before the checks that guard a
-// change: nothing changes, so there is nothing to undo and the zone moves nowhere. That holds
-// when an administrator chose the Mac's own zone, too; otherwise an exit there could never be
-// confirmed on a Mac whose router does not tell its address. The real-zone judgement (rule 8) is
-// made here and not in the agent because 0.3.0 keeps the real zone from the agent altogether.
+// The checks of what the exit is (home, direct, possibly home) come before "unchanged": an exit
+// that is or may be home must not read as confirmed because it happens to be in the accepted
+// zone, and the lock takes "unchanged" as the helper's word that the exit is fine (`LockExit`).
+// That holds when the accepted zone is the Mac's own (a node in the user's own city, or an
+// administrator's choice): there an exit is fine with the client's word that the echo went
+// through a node, or a fingerprint that tells it from home, as anywhere else (spec v2 §2.8).
+// "Unchanged" comes before the checks that guard a change: nothing changes, so there is nothing
+// to undo and the zone moves nowhere. The real-zone judgement (rule 6) is made here and not in the
+// agent because 0.3.0 keeps the real zone from the agent altogether.
+//
+// Besides its submissions the agent reports, in every heartbeat, what it sees: its exit state,
+// what the VPN client says (without a node's name), DNS, the apps it saw start, Location
+// Services. The helper checks every field and composes the exit the lock goes by itself
+// (`LockExit`). What changes the protected list or the system's settings needs an administrator's
+// authorisation, which travels with the request and is never printed.
 //
 // Privacy: nothing here prints an address (not even the truncated form), a zone name, a stored
 // city, a computer name or anything of the fingerprint. The reasons are for the helper's own log;
@@ -204,6 +215,129 @@ public struct ExitProposalSubmission: Equatable, Sendable, Codable, CustomString
     public var customMirror: Mirror { Mirror(self, children: []) }
 }
 
+// MARK: - What the agent reports
+
+/// What the agent read of the VPN client's control interface, as it tells the helper: what the lock
+/// and the fast thaw (`LockExit`) go by, and nothing that names a node. Node names are the user's
+/// and often name a place; the agent keeps them, and says only whether the node changed.
+public struct ClientSummary: Equatable, Sendable, CustomStringConvertible, CustomReflectable {
+    public enum Status: String, CaseIterable, Sendable {
+        /// No control interface was found ("none" on the wire).
+        case noInterface = "none"
+        /// One was found but wants a secret that could not be read.
+        case locked
+        case read
+        /// Several answered and disagree.
+        case conflicting
+    }
+
+    public var status: Status
+    /// What the client said, when it was read.
+    public var mode: ClientMode?
+    public var tunEnabled: Bool?
+    public var globalEndsDirect: Bool
+    /// A counter the agent moves on whenever the node at the end of the client's GLOBAL group
+    /// changes: the same number is the same node, without its name.
+    public var nodeEpoch: Int
+
+    public init(status: Status, mode: ClientMode? = nil, tunEnabled: Bool? = nil, globalEndsDirect: Bool = false, nodeEpoch: Int) {
+        self.status = status
+        self.mode = mode
+        self.tunEnabled = tunEnabled
+        self.globalEndsDirect = globalEndsDirect
+        self.nodeEpoch = nodeEpoch
+    }
+
+    /// The summary of what the agent observed; the node itself stays with the agent.
+    public init(_ observation: ClientObservation, nodeEpoch: Int) {
+        switch observation.status {
+        case .noInterface: self.init(status: .noInterface, nodeEpoch: nodeEpoch)
+        case .locked: self.init(status: .locked, nodeEpoch: nodeEpoch)
+        case .conflicting: self.init(status: .conflicting, nodeEpoch: nodeEpoch)
+        case .read(let state, _, _, _):
+            self.init(status: .read, mode: state.mode, tunEnabled: state.tunEnabled, globalEndsDirect: state.globalEndsDirect,
+                      nodeEpoch: nodeEpoch)
+        }
+    }
+
+    /// The client was read and says that everything leaves through one node: global mode, its
+    /// TUN on, GLOBAL not ending at DIRECT.
+    public var isGlobalThroughTUN: Bool {
+        status == .read && mode == .global && tunEnabled == true && !globalEndsDirect
+    }
+
+    /// A summary that says nothing it cannot know: a mode, a TUN state or a DIRECT ending only
+    /// when the client was read (and then a mode always), and a counter that has not gone below zero.
+    var isConsistent: Bool {
+        guard nodeEpoch >= 0 else { return false }
+        switch status {
+        case .read: return mode != nil
+        case .noInterface, .locked, .conflicting: return mode == nil && tunEnabled == nil && !globalEndsDirect
+        }
+    }
+
+    public var description: String {
+        guard status == .read else { return "client \(status.rawValue)" }
+        let tun = tunEnabled.map { $0 ? "tun on" : "tun off" } ?? "tun unknown"
+        return "client read (\(mode?.rawValue ?? "?"), \(tun)" + (globalEndsDirect ? ", global ends at direct)" : ")")
+    }
+
+    public var customMirror: Mirror { Mirror(self, children: []) }
+}
+
+/// What the agent tells the helper in every heartbeat (spec v2 §2.2): every five seconds, and at
+/// once when the client's node, mode or TUN changes.
+public struct AgentReport: Equatable, Sendable, CustomStringConvertible, CustomReflectable {
+    /// The agent's version, as its bundle states it.
+    public var version: String
+    /// The agent's own exit state (`ExitFollowState.exitState`). The zone of a confirmed exit is
+    /// compared by the helper and never written anywhere.
+    public var exit: ExitState
+    /// What the client says; `nil` when the agent did not look.
+    public var client: ClientSummary?
+    /// Whether the agent's probe found DNS answered in the client's fake-IP range (spec v2 §2.5);
+    /// `nil` when it has not probed.
+    public var dnsFakeIP: Bool?
+    /// Processes the agent saw start since its last report: hints only, which the helper checks
+    /// against the process table before it acts on any of them.
+    public var launchedPids: [Int32]
+    /// Location Services as the agent reads them in the user's session (CLLocationManager);
+    /// `nil` when it could not.
+    public var locationServicesEnabled: Bool?
+
+    public init(version: String, exit: ExitState, client: ClientSummary? = nil, dnsFakeIP: Bool? = nil, launchedPids: [Int32] = [],
+                locationServicesEnabled: Bool? = nil) {
+        self.version = version
+        self.exit = exit
+        self.client = client
+        self.dnsFakeIP = dnsFakeIP
+        self.launchedPids = launchedPids
+        self.locationServicesEnabled = locationServicesEnabled
+    }
+
+    /// Every field: a plain version, a zone this Mac has for a confirmed exit, a client summary
+    /// that does not contradict itself, and at most `HelperChannel.maxLaunchedPids` processes,
+    /// each above launchd and each once.
+    public func validate(catalog: ZoneCatalog) throws {
+        guard HelperRequest.isVersion(version) else { throw HelperMessageError.version }
+        if case .confirmed(let zone) = exit, catalog.canonicalize(zone) == nil { throw HelperMessageError.zone }
+        if let client = client, !client.isConsistent { throw HelperMessageError.client }
+        guard launchedPids.count <= HelperChannel.maxLaunchedPids, launchedPids.allSatisfy({ $0 > 1 }) else {
+            throw HelperMessageError.pids
+        }
+        guard Set(launchedPids).count == launchedPids.count else { throw HelperMessageError.duplicate }
+    }
+
+    public var description: String {
+        func known(_ value: Bool?, _ yes: String, _ no: String) -> String { value.map { $0 ? yes : no } ?? "unknown" }
+        return "agent report (agent " + (HelperRequest.isVersion(version) ? version : "?") + ", exit \(exit), "
+            + (client?.description ?? "client not looked for") + ", fake-IP DNS \(known(dnsFakeIP, "yes", "no")), "
+            + "\(launchedPids.count) launched, location services \(known(locationServicesEnabled, "on", "off")))"
+    }
+
+    public var customMirror: Mirror { Mirror(self, children: []) }
+}
+
 // MARK: - The verdict
 
 /// Why the helper did not take a submission (or an administrator's zone). For the helper's own
@@ -224,8 +358,9 @@ public enum RefusalReason: String, CaseIterable, Codable, Sendable {
     case unchanged
     /// The Mac's own zone link is not on record: a change made now could not be undone.
     case originalNotRecorded
-    /// The zone the Mac was in before the helper, and the fingerprint cannot show the address to
-    /// be another network: the exit may well be home.
+    /// The zone the Mac was in before the helper, and neither the client (the echo went through a
+    /// node) nor the fingerprint (it knows home addresses of the family, and this is none of
+    /// them) shows the address to be another network: the exit may well be home.
     case homeZone
     /// An administrator fixed the zone: exits are not followed until that is cleared.
     case manualZone
@@ -389,7 +524,10 @@ public enum HelperRecordError: Error, Equatable, Sendable {
 /// leaves the helper except through `HelperStatus`, which is built to carry none of the originals
 /// and nothing of the fingerprint.
 public struct HelperRecord: Equatable, Codable, Sendable, CustomStringConvertible, CustomReflectable {
-    public static let currentSchema = 1
+    /// 2 added the owner, the Preboot original, the zone guard's history, the frozen processes and
+    /// the confirmed pair. A helper of schema 1 must not read such a record: writing it back would
+    /// lose the list of stopped processes, which would then never be continued.
+    public static let currentSchema = 2
 
     public enum Following: String, Codable, Sendable, CaseIterable {
         /// Exits the agent measures are taken.
@@ -414,6 +552,21 @@ public struct HelperRecord: Equatable, Codable, Sendable, CustomStringConvertibl
     public var followingSince: Timestamp?
     /// When the accepted zone moved from one exit region to another, as far as it still counts.
     public var regionChanges: [Timestamp] = []
+    /// The user the helper serves and whose apps it freezes, as the installer recorded it (the
+    /// uid that ran sudo), whoever is at the console.
+    public var ownerUID: UInt32?
+    /// The link text of the Preboot volume's copy of the zone before the helper's first change.
+    /// For the report only ("cannot be hidden on this Mac"): the helper never writes that copy.
+    public var prebootOriginal: HelperOriginals.Entry<String>?
+    /// When the zone guard put the accepted zone back (`ZoneGuard`), since the accepted zone last
+    /// changed or an administrator last acted.
+    public var zoneGuardRewrites: [Timestamp] = []
+    /// The processes the helper stopped, by pid and start time, so that a helper that restarts
+    /// continues exactly those.
+    public var frozen: [FrozenRecord] = []
+    /// The client's node and the accepted zone the agent last confirmed the exit with, and when it
+    /// first did (`LockExit`): what the fast thaw after a wake or a change of the network goes by.
+    public var confirmedPair: ConfirmedPair?
 
     public init() {}
 
@@ -423,6 +576,7 @@ public struct HelperRecord: Equatable, Codable, Sendable, CustomStringConvertibl
 
     private enum CodingKeys: String, CodingKey {
         case schemaVersion, originals, home, protectedApps, enabled, acceptedZone, following, followingSince, regionChanges
+        case ownerUID, prebootOriginal, zoneGuardRewrites, frozen, confirmedPair
     }
 
     // Fields a file lacks get their defaults. A file from a newer helper is refused rather than
@@ -430,8 +584,11 @@ public struct HelperRecord: Equatable, Codable, Sendable, CustomStringConvertibl
     // would lose the originals.
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        schemaVersion = try container.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? HelperRecord.currentSchema
-        guard schemaVersion <= HelperRecord.currentSchema else { throw HelperRecordError.newerSchema(schemaVersion) }
+        let schema = try container.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? HelperRecord.currentSchema
+        guard schema <= HelperRecord.currentSchema else { throw HelperRecordError.newerSchema(schema) }
+        // An older record, once read, is this version's: written back, it says so, and a helper of
+        // the older schema will not read what it would lose.
+        schemaVersion = HelperRecord.currentSchema
         originals = try container.decodeIfPresent(HelperOriginals.self, forKey: .originals) ?? HelperOriginals()
         home = try container.decodeIfPresent(HomeFingerprint03.self, forKey: .home)
         protectedApps = try container.decodeIfPresent([AppWire].self, forKey: .protectedApps)?.map(\.app) ?? []
@@ -444,6 +601,14 @@ public struct HelperRecord: Equatable, Codable, Sendable, CustomStringConvertibl
         }
         followingSince = try container.decodeIfPresent(Timestamp.self, forKey: .followingSince)
         regionChanges = (try container.decodeIfPresent([Timestamp].self, forKey: .regionChanges) ?? []).filter(\.isFinite)
+        // What a record of schema 1 lacks reads as nothing recorded.
+        ownerUID = try container.decodeIfPresent(UInt32.self, forKey: .ownerUID)
+        prebootOriginal = try container.decodeIfPresent(HelperOriginals.Entry<String>.self, forKey: .prebootOriginal)
+        zoneGuardRewrites = (try container.decodeIfPresent([Timestamp].self, forKey: .zoneGuardRewrites) ?? []).filter(\.isFinite)
+        frozen = try container.decodeIfPresent([FrozenRecord].self, forKey: .frozen) ?? []
+        // A pair that cannot be read is no pair: without one the exit waits for the agent to
+        // confirm it, which is the cautious way, and the rest of the record is still read.
+        confirmedPair = (try? container.decodeIfPresent(ConfirmedPair.self, forKey: .confirmedPair)) ?? nil
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -457,6 +622,11 @@ public struct HelperRecord: Equatable, Codable, Sendable, CustomStringConvertibl
         try container.encode(following, forKey: .following)
         try container.encodeIfPresent(followingSince, forKey: .followingSince)
         try container.encode(regionChanges, forKey: .regionChanges)
+        try container.encodeIfPresent(ownerUID, forKey: .ownerUID)
+        try container.encodeIfPresent(prebootOriginal, forKey: .prebootOriginal)
+        try container.encode(zoneGuardRewrites, forKey: .zoneGuardRewrites)
+        try container.encode(frozen, forKey: .frozen)
+        try container.encodeIfPresent(confirmedPair, forKey: .confirmedPair)
     }
 
     /// The record from its file. Throws `HelperRecordError.newerSchema` for a newer helper's file:
@@ -480,6 +650,11 @@ public struct HelperRecord: Equatable, Codable, Sendable, CustomStringConvertibl
             home?.description ?? "no home fingerprint",
             originals.description,
             "\(regionChanges.count) region changes on record",
+            ownerUID == nil ? "no owner" : "an owner",
+            prebootOriginal == nil ? "no Preboot original" : "the Preboot original recorded",
+            "\(zoneGuardRewrites.count) zone guard rewrites",
+            "\(frozen.count) frozen processes",
+            confirmedPair == nil ? "no confirmed pair" : "a confirmed pair",
         ]
         return "helper record (" + parts.joined(separator: "; ") + ")"
     }
@@ -506,14 +681,19 @@ public enum HelperPolicy {
         if record.home?.matches(ip: proposal.ip) == true { return .refuse(.homeNetwork) }
         guard proposal.evidence != .direct else { return .refuse(.evidenceDirect) }
         guard let zone = catalog.canonicalize(proposal.zone) else { return .refuse(.invalidZone) }
+        // An exit in the zone the Mac was in may well be home: taking it would put the real zone
+        // back, and finding it "unchanged" (the accepted zone is the Mac's own) would let the
+        // protected apps run on it. It is taken only when something shows another network: the
+        // client listed the echo as going through a node, or the fingerprint knows home addresses
+        // of the address's family and (rule 3) this one is none of them. (Every exit the agent
+        // measures is IPv4; an IPv4 fingerprint says nothing about an IPv6 address.)
+        if let own = record.originals.zone, ZoneCatalog.equivalent(own, zone), proposal.evidence != .throughNode,
+           record.home?.knows(proposal.ip.family) != true {
+            return .refuse(.homeZone)
+        }
         // The zone in effect, under whatever name: nothing would change.
         if let accepted = record.acceptedZone, ZoneCatalog.equivalent(accepted, zone) { return .refuse(.unchanged) }
         guard record.originals.zoneLink != nil else { return .refuse(.originalNotRecorded) }
-        // An exit in the zone the Mac was in is home unless the fingerprint shows otherwise: it
-        // knows home addresses of this family, and (rule 3) this address is none of them.
-        if let own = record.originals.zone, ZoneCatalog.equivalent(own, zone), record.home?.knows(proposal.ip.family) != true {
-            return .refuse(.homeZone)
-        }
         switch record.following {
         case .manual: return .refuse(.manualZone)
         case .stopped: return .refuse(.followingStopped)
@@ -534,6 +714,10 @@ public enum HelperPolicy {
             record.regionChanges = recent + [now]
         }
         record.acceptedZone = zone
+        // Another zone to guard: the guard's count starts again (`ZoneGuard`). The node the old
+        // zone was confirmed with says nothing about the new one.
+        record.zoneGuardRewrites = []
+        record.confirmedPair = nil
         return .accept(zone)
     }
 
@@ -558,10 +742,14 @@ public enum HelperPolicy {
     /// An administrator's zone. A zone makes it the accepted zone and suspends following; `nil`
     /// clears it and is also the reset after following stopped: following resumes and the region
     /// changes of the hour are forgiven, or the next change would stop it again. The
-    /// administrator's own choice is no region change and is not counted. The caller has checked
-    /// the authorisation.
+    /// administrator's own choice is no region change and is not counted. Either way it is an
+    /// administrator's word, which ends the zone guard's alarm (`ZoneGuard`). A zone of their own
+    /// drops the confirmed pair unless the pair names that zone. The caller has checked the
+    /// authorisation.
     public static func manual(_ zone: ZoneID?, record: inout HelperRecord, now: Timestamp, catalog: ZoneCatalog) -> ManualOutcome {
         guard let wanted = zone else {
+            // An administrator's word: the zone guard may put the accepted zone back again.
+            record.zoneGuardRewrites = []
             guard record.following != .following else { return .following }
             record.following = .following
             record.followingSince = now
@@ -570,10 +758,31 @@ public enum HelperPolicy {
         }
         guard let canonical = catalog.canonicalize(wanted) else { return .refused(.invalidZone) }
         guard record.originals.zoneLink != nil else { return .refused(.originalNotRecorded) }
+        if let pair = record.confirmedPair, !ZoneCatalog.equivalent(pair.zone, canonical) { record.confirmedPair = nil }
         record.acceptedZone = canonical
         record.following = .manual
         record.followingSince = now
+        record.zoneGuardRewrites = []
         return .fixed(canonical)
+    }
+
+    /// What `restoreAll` does to the record. No zone is accepted any more, the region changes are
+    /// forgiven and following starts again, the node the exit was confirmed with is forgotten, and
+    /// the zone guard starts afresh (an administrator acted). The originals are not touched here:
+    /// the helper puts them back one by one and forgets each once it is back
+    /// (`HelperOriginals.forget`), so that one that could not be put back is still on record. The
+    /// Preboot original is never put back (the helper does not write that copy) and stays for
+    /// the report. Protection stays on or off as it was (`setEnabled` switches it), and the
+    /// stopped processes are the executor's to continue and drop.
+    public static func restoreAll(record: inout HelperRecord, now: Timestamp) {
+        record.acceptedZone = nil
+        record.regionChanges = []
+        if record.following != .following {
+            record.following = .following
+            record.followingSince = now
+        }
+        record.confirmedPair = nil
+        record.zoneGuardRewrites = []
     }
 
     /// Whether a service on the internet can have seen this address as the sender: not one of the
@@ -600,17 +809,36 @@ public enum HelperPolicy {
         }
     }
 
-    /// Whether `path` names an application bundle in /Applications or in the user's own
-    /// ~/Applications: absolute, in plain form (no empty, "." or ".." component, so it cannot climb
-    /// out of the folder), no control characters, at most `HelperChannel.maxPathBytes`, ending in
-    /// a ".app" component. Compared byte by byte: "/Applications2" is not "/Applications". A home
-    /// that is not a plain absolute path needs no check of its own: no plain path begins with a
-    /// folder made from it.
+    /// Whether `path` names an application bundle in /Applications, in the user's own
+    /// ~/Applications, or in one of Apple's own app folders (`FreezeScope.appleAppDirectories`:
+    /// /System/Applications, where Mail and the like live, and the cryptex Safari runs from):
+    /// absolute, in plain form (no empty, "." or ".." component, so it cannot climb out of the
+    /// folder), no control characters, at most `HelperChannel.maxPathBytes`, ending in a ".app"
+    /// component. Compared byte by byte: "/Applications2" is not "/Applications". A home that is
+    /// not a plain absolute path needs no check of its own: no plain path begins with a folder made
+    /// from it. Whether a copy in an Apple folder is root's is for the helper to check on the file.
     public static func isApplicationPath(_ path: String, userHome: String) -> Bool {
         guard path.utf8.count <= HelperChannel.maxPathBytes, isPlainAbsolutePath(path) else { return false }
         guard let name = path.utf8.split(separator: UInt8(ascii: "/")).last, name.count > 4,
               name.suffix(4).elementsEqual(".app".utf8) else { return false }
-        return ["/Applications/", userHome + "/Applications/"].contains { path.utf8.starts(with: $0.utf8) }
+        let folders = ["/Applications/", userHome + "/Applications/"] + FreezeScope.appleAppDirectories.map { $0 + "/" }
+        return folders.contains { path.utf8.starts(with: $0.utf8) }
+    }
+
+    /// The protected app with the real paths the helper resolved (`realpath`) when it was
+    /// protected, or `nil` when they are not ones it may freeze by: the bundle must lie where an
+    /// app may (`isApplicationPath`), and the executable inside that bundle, under its Contents. An
+    /// executable that resolves elsewhere (a link to a program in /usr/local, say) would point the
+    /// freeze at whatever runs that program. Resolved once, here, and never at freeze time.
+    public static func resolved(_ app: ProtectedApp, bundle: String, executable: String, userHome: String) -> ProtectedApp? {
+        let contents = bundle + "/Contents/"
+        guard isApplicationPath(bundle, userHome: userHome), executable.utf8.count <= HelperChannel.maxPathBytes,
+              isPlainAbsolutePath(executable), executable.utf8.count > contents.utf8.count,
+              executable.utf8.starts(with: contents.utf8) else { return nil }
+        var resolved = app
+        resolved.resolvedBundlePath = bundle
+        resolved.resolvedExecutable = executable
+        return resolved
     }
 
     private static func isPlainAbsolutePath(_ path: String) -> Bool {
@@ -622,21 +850,69 @@ public enum HelperPolicy {
         }
     }
 
+    /// Apps that are never frozen, wherever they are found. Finder, the Dock, the login window and
+    /// the menu bar run the session. System Settings is where the user clears the reasons only
+    /// they can clear (Location Services, Login Items): the window's one-click ways open it, and a
+    /// frozen one would keep the lock from ever lifting.
+    public static let neverProtected: Set<String> = [
+        "com.apple.finder", "com.apple.dock", "com.apple.loginwindow", "com.apple.systemuiserver", "com.apple.systempreferences",
+    ]
+
     /// Whether an app may be on the protected list: never ZoneCloak itself, never a VPN client
-    /// (freezing the client would cut the tunnel the protection is about). Bundle identifiers
-    /// are compared without regard to case, as the system does.
+    /// (freezing the client would cut the tunnel the protection is about), never one of
+    /// `neverProtected`. Bundle identifiers are compared without regard to case, as the system does.
     public static func isProtectable(_ bundleID: BundleID) -> Bool {
         let id = bundleID.lowercased()
-        guard !id.hasPrefix(Service.ownBundlePrefix) else { return false }
+        guard !id.hasPrefix(Service.ownBundlePrefix), !neverProtected.contains(id) else { return false }
         return !ClientCatalog.all.contains { client in client.bundleIDs.contains { $0.lowercased() == id } }
     }
 }
 
 // MARK: - What the helper says about itself
 
-/// The answer to `HelperRequest.status`. Built from the record by copying what may leave the
-/// helper: never an original, the real zone, the fingerprint or anything of it. The accepted
-/// zone is what the system zone is set to, which every app can read anyway.
+/// Where one fix stands, for the window.
+public enum FixStatus: String, CaseIterable, Codable, Sendable {
+    /// Done, and still in place.
+    case applied
+    /// It cannot be done on this Mac (SIP refused the write, or it did not take): the window gives
+    /// the one-click way to do it by hand.
+    case cannotOnThisMac
+    /// Not asked for, or no longer carried out.
+    case notWanted
+    /// Asked for and not done yet (it waits for its moment: the exit's country, a network with IPv4).
+    case pending
+}
+
+/// What this Mac shows whatever the helper does, for the window's "cannot be hidden on this Mac".
+/// A closed set without values: the window says what each one is, never which zone or city.
+public enum CannotHide: String, CaseIterable, Codable, Sendable {
+    /// Any app can see that a system helper is installed and running (its launch daemon, its process).
+    case helperVisible
+    /// The time zone link's change time tells apps when the zone last changed.
+    case linkChangeTime
+    /// The Preboot volume's copy of the zone still names an earlier zone (SIP keeps it from the helper).
+    case prebootStale
+    /// The unified log keeps the UTC offset of every earlier entry.
+    case unifiedLogOffsets
+    /// The stored city came back after it was removed.
+    case cityKeysReturned
+    /// Location Services could not be turned off on this Mac.
+    case locationServicesStillOn
+    /// A protected app's web content runs outside the coalition the helper could read: it keeps
+    /// running while the app is frozen.
+    case webContentNotFrozen
+
+    /// Without repeats, in the order of the cases.
+    public static func ordered<S: Sequence>(_ items: S) -> [CannotHide] where S.Element == CannotHide {
+        let wanted = Set(items)
+        return allCases.filter(wanted.contains)
+    }
+}
+
+/// The answer to `HelperRequest.status`: what the agent's window shows. Built from the record by
+/// copying what may leave the helper: never an original, the real zone, the fingerprint or
+/// anything of it, and never the owner. The accepted zone is what the system zone is set to,
+/// which every app can read anyway; the exit's zone is the window's only.
 public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertible, CustomReflectable {
     public var protocolVersion: Int
     public var enabled: Bool
@@ -645,10 +921,19 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
     public var acceptedZone: ZoneID?
     public var protectedApps: [ProtectedApp]
     /// Whether a home network is known (one of either family). Without one, exits in the Mac's
-    /// own zone are refused, which the window has to be able to explain.
+    /// own zone are refused unless the client shows them going through a node, which the window
+    /// has to be able to explain.
     public var homeKnown: Bool
+    /// The lock as the helper decided it last: frozen or not, and why.
+    public var lock: LockState
+    /// The exit as the helper composed it (`LockExit`). Its zone is shown in the window only.
+    public var exit: ExitState
+    /// Each fix and where it stands.
+    public var fixes: [FixID: FixStatus]
+    /// What cannot be hidden on this Mac, in the order of the cases.
+    public var cannotHide: [CannotHide]
 
-    public init(record: HelperRecord) {
+    public init(record: HelperRecord, lock: LockState, exit: ExitState, fixes: [FixID: FixStatus], cannotHide: [CannotHide]) {
         protocolVersion = HelperChannel.protocolVersion
         enabled = record.enabled
         following = record.following
@@ -656,10 +941,19 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
         acceptedZone = record.acceptedZone
         protectedApps = record.protectedApps
         homeKnown = record.home.map { $0.knows(.ipv4) || $0.knows(.ipv6) } ?? false
+        self.lock = lock
+        self.exit = exit
+        self.fixes = fixes
+        self.cannotHide = CannotHide.ordered(cannotHide)
     }
 
+    private static let fields = ["protocolVersion", "enabled", "following", "protectedApps", "homeKnown", "lock", "exit", "fixes",
+                                 "cannotHide"]
+
+    // Exactly these fields; the optional ones are left out when there is nothing to say.
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: WireKey.self)
+        try WireKey.expect(HelperStatus.fields, optional: ["followingSince", "acceptedZone"], in: container)
         protocolVersion = try container.decode(Int.self, forKey: "protocolVersion")
         enabled = try container.decode(Bool.self, forKey: "enabled")
         following = try container.decode(HelperRecord.Following.self, forKey: "following")
@@ -667,6 +961,17 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
         acceptedZone = try container.decodeIfPresent(ZoneID.self, forKey: "acceptedZone")
         protectedApps = try container.decode([AppWire].self, forKey: "protectedApps").map(\.app)
         homeKnown = try container.decode(Bool.self, forKey: "homeKnown")
+        lock = try container.decode(LockState.self, forKey: "lock")
+        exit = try container.decode(ExitWire.self, forKey: "exit").state
+        var fixes: [FixID: FixStatus] = [:]
+        for (name, status) in try container.decode([String: String].self, forKey: "fixes") {
+            guard let fix = FixID(rawValue: name), let status = FixStatus(rawValue: status) else {
+                throw DecodingError.dataCorruptedError(forKey: "fixes", in: container, debugDescription: "unknown fix or status")
+            }
+            fixes[fix] = status
+        }
+        self.fixes = fixes
+        cannotHide = CannotHide.ordered(try container.decode([CannotHide].self, forKey: "cannotHide"))
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -678,12 +983,20 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
         try container.encodeIfPresent(acceptedZone, forKey: "acceptedZone")
         try container.encode(protectedApps.map { AppWire($0) }, forKey: "protectedApps")
         try container.encode(homeKnown, forKey: "homeKnown")
+        try container.encode(lock, forKey: "lock")
+        try container.encode(ExitWire(exit), forKey: "exit")
+        try container.encode(Dictionary(uniqueKeysWithValues: fixes.map { ($0.key.rawValue, $0.value.rawValue) }), forKey: "fixes")
+        try container.encode(cannotHide, forKey: "cannotHide")
     }
 
     public var description: String {
+        let applied = fixes.values.filter { $0 == .applied }.count
         let parts = [enabled ? "protection on" : "protection off", following.rawValue,
                      acceptedZone == nil ? "no zone accepted" : "a zone accepted",
-                     "\(protectedApps.count) protected apps", homeKnown ? "home known" : "home not known"]
+                     "\(protectedApps.count) protected apps", homeKnown ? "home known" : "home not known",
+                     lock.frozen ? "frozen (\(lock.reasons.map(\.rawValue).joined(separator: ", ")))" : "not frozen",
+                     "exit \(exit)", "\(applied) of \(fixes.count) fixes applied",
+                     "cannot hide: " + (cannotHide.isEmpty ? "nothing" : cannotHide.map(\.rawValue).joined(separator: ", "))]
         return "helper status (" + parts.joined(separator: "; ") + ")"
     }
 
@@ -692,42 +1005,46 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
 
 // MARK: - Messages
 
-/// Everything the agent can ask the helper, as a closed set. The channel's peer is checked by the
-/// macOS layer (code signature and user); the administrative requests also need an
-/// administrator's authorisation, which the macOS layer checks before handling them.
-public enum HelperRequest: Equatable, Sendable, Codable, CustomStringConvertible, CustomReflectable {
-    case status
-    case heartbeat(agentVersion: String)
-    case submitExit(ExitProposalSubmission)
+/// An administrator's authorisation, as the agent obtained it and passed it on: the 32 bytes of
+/// an `AuthorizationExternalForm` (`kAuthorizationExternalFormLength`), which the helper turns back
+/// into a reference and checks for the right `dev.lumen.helper.manage` before it acts on anything
+/// of the request. Opaque here, and never printed or shown to a mirror: whoever holds it can act as
+/// that administrator for as long as authd keeps it.
+public struct AdminAuthorization: Equatable, Sendable, CustomStringConvertible, CustomReflectable {
+    /// `kAuthorizationExternalFormLength`.
+    public static let externalFormLength = 32
+
+    public let externalForm: Data
+
+    public init(externalForm: Data) {
+        self.externalForm = externalForm
+    }
+
+    /// Exactly the length of an external form. Anything else (missing on the wire: empty) is no
+    /// authorisation, and the answer is `needsAdmin`.
+    public var isWellFormed: Bool { externalForm.count == AdminAuthorization.externalFormLength }
+
+    public var description: String { "an authorization" }
+    public var customMirror: Mirror { Mirror(self, children: []) }
+}
+
+/// The requests that change what is protected or what the system is made to show. They reach the
+/// helper only inside `HelperRequest.admin`, with an administrator's authorisation: no code path
+/// gets at one of them without passing that authorisation's check.
+public enum AdminRequest: Equatable, Sendable, CustomStringConvertible, CustomReflectable {
     case setProtected([ProtectedApp])
     case setEnabled(Bool)
     /// `nil` clears the manual zone, and is the reset after following stopped.
     case manualZone(ZoneID?)
     case applyFixes([FixID])
     case restoreAll
-    case selfTest
 
-    /// Requests that change what is protected or what the system is made to show.
-    public var needsAdmin: Bool {
+    /// Every field, as `HelperRequest.validate` describes it. The paths the helper resolves are
+    /// the helper's to fill in: a list that comes with them is refused.
+    func validate(catalog: ZoneCatalog, userHome: String) throws {
         switch self {
-        case .setProtected, .setEnabled, .manualZone, .applyFixes, .restoreAll: return true
-        case .status, .heartbeat, .submitExit, .selfTest: return false
-        }
-    }
-
-    /// Every field, checked before anything is done with the request. The address and zone of a
-    /// submission are checked here for their form; whether the helper takes them is the policy's
-    /// question (`HelperPolicy.consider`). `userHome` is the home folder of the user the helper
-    /// serves, for ~/Applications.
-    public func validate(catalog: ZoneCatalog, userHome: String) throws {
-        switch self {
-        case .status, .setEnabled, .restoreAll, .selfTest:
+        case .setEnabled, .restoreAll:
             return
-        case .heartbeat(let version):
-            guard HelperRequest.isVersion(version) else { throw HelperMessageError.version }
-        case .submitExit(let exit):
-            guard HelperPolicy.isInternetAddress(exit.ip) else { throw HelperMessageError.address }
-            guard catalog.canonicalize(exit.zone) != nil else { throw HelperMessageError.zone }
         case .setProtected(let apps):
             guard apps.count <= HelperChannel.maxProtectedApps else { throw HelperMessageError.tooMany }
             var bundleIDs: Set<String> = []
@@ -736,6 +1053,7 @@ public enum HelperRequest: Equatable, Sendable, Codable, CustomStringConvertible
                 guard CLIProtocol.isBundleIdentifier(app.bundleID) else { throw HelperMessageError.bundleID }
                 guard HelperPolicy.isProtectable(app.bundleID) else { throw HelperMessageError.notProtectable }
                 guard HelperPolicy.isApplicationPath(app.bundlePath, userHome: userHome) else { throw HelperMessageError.path }
+                guard app.resolvedBundlePath == nil, app.resolvedExecutable == nil else { throw HelperMessageError.path }
                 guard bundleIDs.insert(app.bundleID.lowercased()).inserted, paths.insert(app.bundlePath).inserted else {
                     throw HelperMessageError.duplicate
                 }
@@ -744,6 +1062,85 @@ public enum HelperRequest: Equatable, Sendable, Codable, CustomStringConvertible
             if let zone = zone, catalog.canonicalize(zone) == nil { throw HelperMessageError.zone }
         case .applyFixes(let fixes):
             guard Set(fixes.map(\.rawValue)).count == fixes.count else { throw HelperMessageError.duplicate }
+        }
+    }
+
+    var name: String {
+        switch self {
+        case .setProtected: return "setProtected"
+        case .setEnabled: return "setEnabled"
+        case .manualZone: return "manualZone"
+        case .applyFixes: return "applyFixes"
+        case .restoreAll: return "restoreAll"
+        }
+    }
+
+    /// For the helper's log: what was asked, without a zone or a path.
+    public var description: String {
+        switch self {
+        case .setProtected(let apps): return "set protected (\(apps.count) apps)"
+        case .setEnabled(let on): return on ? "enable protection" : "disable protection"
+        case .manualZone(let zone): return zone == nil ? "clear the manual zone" : "set a manual zone"
+        case .applyFixes(let fixes): return "apply fixes (" + fixes.map(\.rawValue).joined(separator: ", ") + ")"
+        case .restoreAll: return "restore all"
+        }
+    }
+
+    public var customMirror: Mirror { Mirror(self, children: []) }
+}
+
+/// Everything the agent can ask the helper, as a closed set. The channel's peer is checked by the
+/// macOS layer (code signature and user); the administrative requests also carry an
+/// administrator's authorisation, which the helper checks before anything else of them.
+public enum HelperRequest: Equatable, Sendable, Codable, CustomStringConvertible, CustomReflectable {
+    case status
+    /// The agent's heartbeat: every five seconds, and at once when the client's node, mode or TUN
+    /// changes.
+    case heartbeat(AgentReport)
+    case submitExit(ExitProposalSubmission)
+    /// The user's session is ending (logout, restart, shut down: the agent saw
+    /// `willPowerOffNotification`). The helper continues what it stopped and stops nothing, and
+    /// does not count the agent as silent, for that session, until `sessionResumed`, a change of
+    /// the console user or three minutes: a stopped app cannot answer the request to quit.
+    case sessionEnding
+    /// The session goes on after all (a logout was cancelled): the lock applies again.
+    case sessionResumed
+    /// Read-only by definition: it reads (csrutil status, the zones systemsetup lists, the
+    /// resolver's owner, whether the Preboot copy can be read, Location Services and the automatic
+    /// zone, the agent's code flags) and never writes, changes a zone, applies a fix or runs
+    /// anything from the app bundle or a user-writable path. So it needs no administrator, and the
+    /// agent may ask for it at any time.
+    case selfTest
+    /// A request that changes what is protected or what the system is made to show, with the
+    /// administrator's authorisation for it.
+    case admin(AdminRequest, authorization: AdminAuthorization)
+
+    /// Requests that change what is protected or what the system is made to show.
+    public var needsAdmin: Bool {
+        switch self {
+        case .admin: return true
+        case .status, .heartbeat, .submitExit, .sessionEnding, .sessionResumed, .selfTest: return false
+        }
+    }
+
+    /// Every field, checked before anything is done with the request. The address and zone of a
+    /// submission are checked here for their form; whether the helper takes them is the policy's
+    /// question (`HelperPolicy.consider`). An administrative request's authorisation is checked
+    /// first, for its form (`HelperMessageError.authorization`, which is answered with
+    /// `needsAdmin`); the macOS layer then has authd check it. `userHome` is the home folder of
+    /// the user the helper serves, for ~/Applications.
+    public func validate(catalog: ZoneCatalog, userHome: String) throws {
+        switch self {
+        case .status, .sessionEnding, .sessionResumed, .selfTest:
+            return
+        case .heartbeat(let report):
+            try report.validate(catalog: catalog)
+        case .submitExit(let exit):
+            guard HelperPolicy.isInternetAddress(exit.ip) else { throw HelperMessageError.address }
+            guard catalog.canonicalize(exit.zone) != nil else { throw HelperMessageError.zone }
+        case .admin(let request, let authorization):
+            guard authorization.isWellFormed else { throw HelperMessageError.authorization }
+            try request.validate(catalog: catalog, userHome: userHome)
         }
     }
 
@@ -762,36 +1159,44 @@ public enum HelperRequest: Equatable, Sendable, Codable, CustomStringConvertible
         case .status: return "status"
         case .heartbeat: return "heartbeat"
         case .submitExit: return "submitExit"
-        case .setProtected: return "setProtected"
-        case .setEnabled: return "setEnabled"
-        case .manualZone: return "manualZone"
-        case .applyFixes: return "applyFixes"
-        case .restoreAll: return "restoreAll"
+        case .sessionEnding: return "sessionEnding"
+        case .sessionResumed: return "sessionResumed"
         case .selfTest: return "selfTest"
+        case .admin(let request, _): return request.name
         }
     }
 
     // The wire form: {"request": <name>} plus exactly the fields of that request. Decoding is
     // strict: an unknown request, a missing or extra field, or a value of another JSON type is an
-    // error, and nothing is guessed. Clearing the manual zone is said out loud ("zone": null).
+    // error, and nothing is guessed. Clearing the manual zone is said out loud ("zone": null). An
+    // administrative request carries "authorization" (base64); one without it decodes with an
+    // empty authorisation, which `validate` answers with `needsAdmin`.
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: WireKey.self)
         try container.encode(name, forKey: "request")
         switch self {
-        case .status, .restoreAll, .selfTest:
+        case .status, .sessionEnding, .sessionResumed, .selfTest:
             break
-        case .heartbeat(let version):
-            try container.encode(version, forKey: "agentVersion")
+        case .heartbeat(let report):
+            try container.encode(ReportWire(report), forKey: "report")
         case .submitExit(let exit):
             try container.encode(exit, forKey: "exit")
-        case .setProtected(let apps):
-            try container.encode(apps.map { AppWire($0) }, forKey: "apps")
-        case .setEnabled(let on):
-            try container.encode(on, forKey: "enabled")
-        case .manualZone(let zone):
-            if let zone = zone { try container.encode(zone, forKey: "zone") } else { try container.encodeNil(forKey: "zone") }
-        case .applyFixes(let fixes):
-            try container.encode(fixes.map(\.rawValue), forKey: "fixes")
+        case .admin(let request, let authorization):
+            if !authorization.externalForm.isEmpty {
+                try container.encode(authorization.externalForm.base64EncodedString(), forKey: "authorization")
+            }
+            switch request {
+            case .restoreAll:
+                break
+            case .setProtected(let apps):
+                try container.encode(apps.map { AppWire($0) }, forKey: "apps")
+            case .setEnabled(let on):
+                try container.encode(on, forKey: "enabled")
+            case .manualZone(let zone):
+                if let zone = zone { try container.encode(zone, forKey: "zone") } else { try container.encodeNil(forKey: "zone") }
+            case .applyFixes(let fixes):
+                try container.encode(fixes.map(\.rawValue), forKey: "fixes")
+            }
         }
     }
 
@@ -801,27 +1206,48 @@ public enum HelperRequest: Equatable, Sendable, Codable, CustomStringConvertible
         func fields(_ names: String...) throws {
             try WireKey.expect(["request"] + names, in: container)
         }
+        // The fields of an administrative request, and its authorisation.
+        func admin(_ names: String...) throws -> AdminAuthorization {
+            try WireKey.expect(["request"] + names, optional: ["authorization"], in: container)
+            guard let text = try container.decodeIfPresent(String.self, forKey: "authorization") else {
+                return AdminAuthorization(externalForm: Data())
+            }
+            guard let data = Data(base64Encoded: text) else {
+                throw DecodingError.dataCorruptedError(forKey: "authorization", in: container, debugDescription: "not base64")
+            }
+            return AdminAuthorization(externalForm: data)
+        }
         switch name {
         case "status":
             try fields()
             self = .status
         case "heartbeat":
-            try fields("agentVersion")
-            self = .heartbeat(agentVersion: try container.decode(String.self, forKey: "agentVersion"))
+            try fields("report")
+            self = .heartbeat(try container.decode(ReportWire.self, forKey: "report").report)
         case "submitExit":
             try fields("exit")
             self = .submitExit(try container.decode(ExitProposalSubmission.self, forKey: "exit"))
+        case "sessionEnding":
+            try fields()
+            self = .sessionEnding
+        case "sessionResumed":
+            try fields()
+            self = .sessionResumed
+        case "selfTest":
+            try fields()
+            self = .selfTest
         case "setProtected":
-            try fields("apps")
-            self = .setProtected(try container.decode([AppWire].self, forKey: "apps").map(\.app))
+            let authorization = try admin("apps")
+            self = .admin(.setProtected(try container.decode([AppWire].self, forKey: "apps").map(\.app)), authorization: authorization)
         case "setEnabled":
-            try fields("enabled")
-            self = .setEnabled(try container.decode(Bool.self, forKey: "enabled"))
+            let authorization = try admin("enabled")
+            self = .admin(.setEnabled(try container.decode(Bool.self, forKey: "enabled")), authorization: authorization)
         case "manualZone":
-            try fields("zone")
-            self = .manualZone(try container.decodeNil(forKey: "zone") ? nil : try container.decode(String.self, forKey: "zone"))
+            let authorization = try admin("zone")
+            let zone = try container.decodeNil(forKey: "zone") ? nil : try container.decode(String.self, forKey: "zone")
+            self = .admin(.manualZone(zone), authorization: authorization)
         case "applyFixes":
-            try fields("fixes")
+            let authorization = try admin("fixes")
             var fixes: [FixID] = []
             for text in try container.decode([String].self, forKey: "fixes") {
                 guard let fix = FixID(rawValue: text) else {
@@ -829,30 +1255,24 @@ public enum HelperRequest: Equatable, Sendable, Codable, CustomStringConvertible
                 }
                 fixes.append(fix)
             }
-            self = .applyFixes(fixes)
+            self = .admin(.applyFixes(fixes), authorization: authorization)
         case "restoreAll":
-            try fields()
-            self = .restoreAll
-        case "selfTest":
-            try fields()
-            self = .selfTest
+            self = .admin(.restoreAll, authorization: try admin())
         default:
             throw DecodingError.dataCorruptedError(forKey: "request", in: container, debugDescription: "unknown request")
         }
     }
 
-    /// For the helper's log: what was asked, without an address, a zone or a path.
+    /// For the helper's log: what was asked, without an address, a zone, a path or an authorisation.
     public var description: String {
         switch self {
         case .status: return "status"
-        case .heartbeat(let version): return "heartbeat (agent " + (HelperRequest.isVersion(version) ? version : "?") + ")"
+        case .heartbeat(let report): return "heartbeat (agent " + (HelperRequest.isVersion(report.version) ? report.version : "?") + ")"
         case .submitExit(let exit): return "submit \(exit)"
-        case .setProtected(let apps): return "set protected (\(apps.count) apps)"
-        case .setEnabled(let on): return on ? "enable protection" : "disable protection"
-        case .manualZone(let zone): return zone == nil ? "clear the manual zone" : "set a manual zone"
-        case .applyFixes(let fixes): return "apply fixes (" + fixes.map(\.rawValue).joined(separator: ", ") + ")"
-        case .restoreAll: return "restore all"
+        case .sessionEnding: return "session ending"
+        case .sessionResumed: return "session resumed"
         case .selfTest: return "self-test"
+        case .admin(let request, _): return request.description
         }
     }
 
@@ -927,23 +1347,45 @@ public enum HelperMessageError: String, Error, CaseIterable, Sendable {
     case bundleID
     /// Not an application bundle in /Applications or the user's ~/Applications.
     case path
-    /// ZoneCloak itself, or a VPN client.
+    /// ZoneCloak itself, a VPN client, or one of the apps that are never frozen.
     case notProtectable
-    /// An app or a fix named twice.
+    /// An app, a fix or a process named twice.
     case duplicate
     /// More protected apps than the list holds.
     case tooMany
+    /// An administrative request without an authorisation of the form one has. Answered with
+    /// `needsAdmin`, not `refused`.
+    case authorization
+    /// A client summary that says what it cannot know (a mode of a client that was not read) or a
+    /// counter below zero.
+    case client
+    /// More launched processes than a report holds, or one at or below launchd.
+    case pids
+
+    /// What the agent is told for a request that does not get through: `needsAdmin` when only an
+    /// administrator's authorisation is missing, `refused` for everything else.
+    public var reply: HelperReply {
+        self == .authorization ? .needsAdmin : .refused
+    }
 }
 
 /// The channel between agent and helper: JSON over XPC, bounded in size, strict.
 public enum HelperChannel {
-    public static let protocolVersion = 1
-    /// No message is longer: the largest, a full protected list, is under half of it.
-    public static let maxMessageBytes = 128 * 1024
+    /// 2: the heartbeat carries the agent's report, the session requests and the administrative
+    /// requests' authorisation are new, and the status carries the lock, the exit, the fixes and
+    /// what cannot be hidden.
+    public static let protocolVersion = 2
+    /// No message is longer. The largest is the status of a full protected list: per app an
+    /// identifier and three paths (as chosen, as resolved, the executable) of up to
+    /// `maxPathBytes` each, which JSON can double ('"' and '\' are allowed in a path and escaped),
+    /// about 210 KB in all. A status the helper cannot send would read as a helper that is gone.
+    public static let maxMessageBytes = 256 * 1024
     public static let maxProtectedApps = 32
     /// A path longer than this is no application path (PATH_MAX is 1024).
     public static let maxPathBytes = 1024
     public static let maxVersionBytes = 64
+    /// The most processes one report names as started: more than any five seconds see.
+    public static let maxLaunchedPids = 64
 
     public static func encode(_ request: HelperRequest) throws -> Data {
         try encodeMessage(request)
@@ -1029,29 +1471,38 @@ private struct WireKey: CodingKey, ExpressibleByStringLiteral {
     }
 }
 
-/// A protected app on the wire and in the record: its two fields, and whether programs from
-/// elsewhere that it starts are frozen with it (absent means no).
+/// A protected app on the wire and in the record: its two fields, whether programs from
+/// elsewhere that it starts are frozen with it (absent means no), and the paths the helper
+/// resolved (absent until it has; a request that sets the list must not carry them).
 private struct AppWire: Codable {
     var bundleID: String
     var bundlePath: String
     var includeForeignChildren: Bool
+    var resolvedBundlePath: String?
+    var resolvedExecutable: String?
 
     init(_ app: ProtectedApp) {
         bundleID = app.bundleID
         bundlePath = app.bundlePath
         includeForeignChildren = app.includeForeignChildren
+        resolvedBundlePath = app.resolvedBundlePath
+        resolvedExecutable = app.resolvedExecutable
     }
 
     var app: ProtectedApp {
-        ProtectedApp(bundleID: bundleID, bundlePath: bundlePath, includeForeignChildren: includeForeignChildren)
+        ProtectedApp(bundleID: bundleID, bundlePath: bundlePath, includeForeignChildren: includeForeignChildren,
+                     resolvedBundlePath: resolvedBundlePath, resolvedExecutable: resolvedExecutable)
     }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: WireKey.self)
-        try WireKey.expect(["bundleID", "bundlePath"], optional: ["includeForeignChildren"], in: container)
+        try WireKey.expect(["bundleID", "bundlePath"], optional: ["includeForeignChildren", "resolvedBundlePath", "resolvedExecutable"],
+                           in: container)
         bundleID = try container.decode(String.self, forKey: "bundleID")
         bundlePath = try container.decode(String.self, forKey: "bundlePath")
         includeForeignChildren = try container.decodeIfPresent(Bool.self, forKey: "includeForeignChildren") ?? false
+        resolvedBundlePath = try container.decodeIfPresent(String.self, forKey: "resolvedBundlePath")
+        resolvedExecutable = try container.decodeIfPresent(String.self, forKey: "resolvedExecutable")
     }
 
     func encode(to encoder: Encoder) throws {
@@ -1059,5 +1510,110 @@ private struct AppWire: Codable {
         try container.encode(bundleID, forKey: "bundleID")
         try container.encode(bundlePath, forKey: "bundlePath")
         if includeForeignChildren { try container.encode(true, forKey: "includeForeignChildren") }
+        try container.encodeIfPresent(resolvedBundlePath, forKey: "resolvedBundlePath")
+        try container.encodeIfPresent(resolvedExecutable, forKey: "resolvedExecutable")
+    }
+}
+
+/// An exit state on the wire: {"state": <case>}, and the zone only for a confirmed exit.
+private struct ExitWire: Codable {
+    var state: ExitState
+
+    init(_ state: ExitState) {
+        self.state = state
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: WireKey.self)
+        let name = try container.decode(String.self, forKey: "state")
+        if name == "confirmed" {
+            try WireKey.expect(["state", "zone"], in: container)
+            state = .confirmed(try container.decode(String.self, forKey: "zone"))
+            return
+        }
+        try WireKey.expect(["state"], in: container)
+        switch name {
+        case "unconfirmed": state = .unconfirmed
+        case "direct": state = .direct
+        case "unstable": state = .unstable
+        case "stoppedFollowing": state = .stoppedFollowing
+        default: throw DecodingError.dataCorruptedError(forKey: "state", in: container, debugDescription: "unknown exit state")
+        }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: WireKey.self)
+        switch state {
+        case .confirmed(let zone):
+            try container.encode("confirmed", forKey: "state")
+            try container.encode(zone, forKey: "zone")
+        case .unconfirmed: try container.encode("unconfirmed", forKey: "state")
+        case .direct: try container.encode("direct", forKey: "state")
+        case .unstable: try container.encode("unstable", forKey: "state")
+        case .stoppedFollowing: try container.encode("stoppedFollowing", forKey: "state")
+        }
+    }
+}
+
+/// A client summary on the wire: its status, the counter and whether GLOBAL ends at DIRECT, and
+/// the mode and TUN state when they are known.
+private struct ClientWire: Codable {
+    var summary: ClientSummary
+
+    init(_ summary: ClientSummary) {
+        self.summary = summary
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: WireKey.self)
+        try WireKey.expect(["status", "globalEndsDirect", "nodeEpoch"], optional: ["mode", "tunEnabled"], in: container)
+        guard let status = ClientSummary.Status(rawValue: try container.decode(String.self, forKey: "status")) else {
+            throw DecodingError.dataCorruptedError(forKey: "status", in: container, debugDescription: "unknown client status")
+        }
+        summary = ClientSummary(status: status, mode: try container.decodeIfPresent(ClientMode.self, forKey: "mode"),
+                                tunEnabled: try container.decodeIfPresent(Bool.self, forKey: "tunEnabled"),
+                                globalEndsDirect: try container.decode(Bool.self, forKey: "globalEndsDirect"),
+                                nodeEpoch: try container.decode(Int.self, forKey: "nodeEpoch"))
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: WireKey.self)
+        try container.encode(summary.status.rawValue, forKey: "status")
+        try container.encodeIfPresent(summary.mode, forKey: "mode")
+        try container.encodeIfPresent(summary.tunEnabled, forKey: "tunEnabled")
+        try container.encode(summary.globalEndsDirect, forKey: "globalEndsDirect")
+        try container.encode(summary.nodeEpoch, forKey: "nodeEpoch")
+    }
+}
+
+/// An agent's report on the wire: the version, the exit and the launched processes always, the
+/// rest when the agent knows it.
+private struct ReportWire: Codable {
+    var report: AgentReport
+
+    init(_ report: AgentReport) {
+        self.report = report
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: WireKey.self)
+        try WireKey.expect(["version", "exit", "launchedPids"], optional: ["client", "dnsFakeIP", "locationServicesEnabled"],
+                           in: container)
+        report = AgentReport(version: try container.decode(String.self, forKey: "version"),
+                             exit: try container.decode(ExitWire.self, forKey: "exit").state,
+                             client: try container.decodeIfPresent(ClientWire.self, forKey: "client")?.summary,
+                             dnsFakeIP: try container.decodeIfPresent(Bool.self, forKey: "dnsFakeIP"),
+                             launchedPids: try container.decode([Int32].self, forKey: "launchedPids"),
+                             locationServicesEnabled: try container.decodeIfPresent(Bool.self, forKey: "locationServicesEnabled"))
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: WireKey.self)
+        try container.encode(report.version, forKey: "version")
+        try container.encode(ExitWire(report.exit), forKey: "exit")
+        try container.encodeIfPresent(report.client.map(ClientWire.init), forKey: "client")
+        try container.encodeIfPresent(report.dnsFakeIP, forKey: "dnsFakeIP")
+        try container.encode(report.launchedPids, forKey: "launchedPids")
+        try container.encodeIfPresent(report.locationServicesEnabled, forKey: "locationServicesEnabled")
     }
 }

@@ -32,9 +32,11 @@ final class FixPlanTests: XCTestCase {
                        [FixStep(fix: .locationServicesOff, target: .locationServices, original: .flag(true), value: .flag(false))])
     }
 
-    func testTheAutomaticZoneIsTurnedOff() {
-        XCTAssertEqual(FixPlan.plan(current: leaky(), wanted: [.automaticZoneOff], exitCountry: "JP"),
-                       [FixStep(fix: .automaticZoneOff, target: .automaticZone, original: .flag(true), value: .flag(false))])
+    /// Spec v2 §1: no longer written (moot while Location Services are off); see FixPlanV2Tests.
+    func testTheAutomaticZoneIsNoLongerTurnedOff() {
+        XCTAssertEqual(FixPlan.plan(current: leaky(), wanted: [.automaticZoneOff], exitCountry: "JP"), [])
+        XCTAssertEqual(FixPlan.blockers(current: leaky(), wanted: [.automaticZoneOff], exitCountry: "JP"),
+                       [FixBlocker(fix: .automaticZoneOff, reason: .retired)])
     }
 
     func testIpconfigVerboseModeIsTurnedOff() {
@@ -47,7 +49,7 @@ final class FixPlanTests: XCTestCase {
         facts.locationServices = false
         facts.automaticZone = false
         facts.ipconfigVerbose = false
-        let wanted: Set<FixID> = [.locationServicesOff, .automaticZoneOff, .ipconfigVerboseOff]
+        let wanted: Set<FixID> = [.locationServicesOff, .ipconfigVerboseOff]
         XCTAssertEqual(FixPlan.plan(current: facts, wanted: wanted, exitCountry: "JP"), [])
         XCTAssertEqual(FixPlan.blockers(current: facts, wanted: wanted, exitCountry: "JP"), [])
     }
@@ -56,7 +58,7 @@ final class FixPlanTests: XCTestCase {
         let facts = FixFacts(uplinkHasIPv4: true)
         XCTAssertEqual(FixPlan.plan(current: facts, wanted: all, exitCountry: "JP"), [])
         XCTAssertEqual(FixPlan.blockers(current: facts, wanted: all, exitCountry: "JP"),
-                       FixID.allCases.map { FixBlocker(fix: $0, reason: .unreadable) })
+                       FixID.allCases.map { FixBlocker(fix: $0, reason: $0 == .automaticZoneOff ? .retired : .unreadable) })
     }
 
     func testEveryStoredCityIsRemovedAfterItsValueIsRecorded() {
@@ -184,7 +186,7 @@ final class FixPlanTests: XCTestCase {
         XCTAssertEqual(FixPlan.blockers(current: FixFacts(uplinkHasIPv4: false), wanted: [], exitCountry: nil), [])
         let steps = FixPlan.plan(current: leaky(), wanted: all, exitCountry: "JP")
         XCTAssertEqual(steps.map(\.fix), [
-            .locationServicesOff, .automaticZoneOff, .cityKeysRemoved, .cityKeysRemoved, .ipv6OffOnPhysical, .ipv6OffOnPhysical,
+            .locationServicesOff, .cityKeysRemoved, .cityKeysRemoved, .ipv6OffOnPhysical, .ipv6OffOnPhysical,
             .genericComputerName, .genericComputerName, .regionFollowsExit, .ipconfigVerboseOff,
         ])
     }
@@ -195,7 +197,8 @@ final class FixPlanTests: XCTestCase {
         let steps = FixPlan.plan(current: leaky(), wanted: all, exitCountry: "JP")
         let fixed = leaky().after(steps)
         XCTAssertEqual(FixPlan.plan(current: fixed, wanted: all, exitCountry: "JP"), [])
-        XCTAssertEqual(FixPlan.blockers(current: fixed, wanted: all, exitCountry: "JP"), [])
+        // Only the note that the automatic zone is no longer one of the fixes.
+        XCTAssertEqual(FixPlan.blockers(current: fixed, wanted: all, exitCountry: "JP"), [FixBlocker(fix: .automaticZoneOff, reason: .retired)])
     }
 
     func testRestorePutsBackEverythingThatIsStillOurs() {
@@ -337,7 +340,8 @@ final class FixPlanTests: XCTestCase {
         record.record(FixPlan.plan(current: leaky(), wanted: all, exitCountry: "JP"), at: 100)
         let decoded = try StateCoding.decode(FixRecord.self, from: try StateCoding.encode(record))
         XCTAssertEqual(decoded, record)
-        XCTAssertEqual(decoded.entries.count, 10)
+        // Every planned setting but the automatic zone, which is not planned any more.
+        XCTAssertEqual(decoded.entries.count, 9)
     }
 
     // MARK: - Privacy

@@ -77,8 +77,10 @@ public enum LockReason: String, CaseIterable, Codable, Sendable {
     /// The helper is changing the system zone right now; apps must not watch it happen.
     case zoneChanging
 
-    /// "Set time zone automatically" is on: the system would put the real zone back.
+    /// "Set time zone automatically" is on: the system would put the real zone back. Only while
+    /// Location Services are on or not known: without them the switch has no location to act on.
     case automaticZoneOn
+    /// The switch could not be read, while Location Services are on or not known.
     case automaticZoneUnreadable
     /// Location Services are on: apps can ask where the Mac is.
     case locationServicesOn
@@ -342,14 +344,19 @@ public enum LockPolicy {
             found.insert(.zoneMismatch)
         }
 
-        // On or not known freezes, whatever Location Services say (the plan, U8.4: "on or
-        // unreadable: do not change the zone, freeze"). With Location Services off the switch has
-        // no location to act on for now, but they can be switched back on at any moment, and the
-        // switch then puts the real zone back before the helper has read them again.
-        switch inputs.automaticZone {
-        case true?: found.insert(.automaticZoneOn)
-        case nil: found.insert(.automaticZoneUnreadable)
-        case false?: break
+        // The automatic time zone needs Location Services to find a zone (spec v2 §1). While they
+        // are read as off it has nothing to act on, on or unreadable alike; and its store (timed's,
+        // readable by root only, not always even then) is the one fact that could otherwise keep
+        // the apps frozen forever on a Mac where Location Services are off. While Location
+        // Services are on or not known, the switch on, or not known, freezes (the plan, U8.4: "on
+        // or unreadable: do not change the zone, freeze"). Should Location Services come back on,
+        // the decision that reads them counts the switch again.
+        if inputs.locationServices != false {
+            switch inputs.automaticZone {
+            case true?: found.insert(.automaticZoneOn)
+            case nil: found.insert(.automaticZoneUnreadable)
+            case false?: break
+            }
         }
         switch inputs.locationServices {
         case true?: found.insert(.locationServicesOn)

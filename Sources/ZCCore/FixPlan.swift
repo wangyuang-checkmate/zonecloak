@@ -20,7 +20,10 @@ import Foundation
 public enum FixID: String, CaseIterable, Codable, Sendable {
     /// Location Services off: apps cannot ask where the Mac is (Find My cannot either).
     case locationServicesOff
-    /// "Set time zone automatically" off: it would set the real zone back.
+    /// "Set time zone automatically" off. No longer carried out (spec v2 §1): the switch needs
+    /// Location Services, so it is moot once they are off, and its store (timed's) is the write
+    /// whose effect with SIP on is least known. Kept so that records an earlier build wrote still
+    /// read and can be taken back; a wish for it is answered with `FixBlockReason.retired`.
     case automaticZoneOff
     /// The stored "selected city" entries removed: any app can read them, with no permission.
     case cityKeysRemoved
@@ -297,6 +300,9 @@ public enum FixBlockReason: String, Codable, Sendable, CaseIterable {
     case ipv6OnlyNetwork
     /// The exit's country is not known, or not a country.
     case noExitCountry
+    /// The fix is no longer one the helper carries out (the automatic time zone, `FixID`): the
+    /// wish is noted and nothing is planned for it.
+    case retired
 }
 
 public struct FixBlocker: Equatable, Sendable, CustomStringConvertible {
@@ -433,6 +439,30 @@ public enum FixPlan {
         evaluate(current, wanted, exitCountry).blockers
     }
 
+    /// What to do about IPv6 on the physical network services now (`ipv6OffOnPhysical`).
+    public enum IPv6Decision: String, Equatable, Sendable, CaseIterable {
+        /// Turn it off: plan the fix.
+        case apply
+        /// Put back what the fix turned off, at once: restore its record entries.
+        case restore
+        /// Change nothing.
+        case leave
+    }
+
+    /// Whether the IPv6 fix is to be applied or taken back on the network the Mac is on now
+    /// (spec v2 §1). Turning IPv6 off is a setting of each network service, and it stays when the
+    /// Mac moves to another network: on one without IPv4 (a hotel, a carrier, a conference) it
+    /// would cut the Mac off, and the VPN client's own way to its server with it. So it is applied
+    /// only while a physical interface holds a global IPv6 address, which could carry traffic and
+    /// the provider's prefix around the tunnel, and the uplink has IPv4; and it is put back as
+    /// soon as the uplink has no IPv4. Once applied it is not taken back for want of a global
+    /// address, since with IPv6 off none can appear: that would turn it on and off again with every
+    /// look, each time a change the network and the VPN client see.
+    public static func ipv6Decision(hasGlobalIPv6: Bool, uplinkHasIPv4: Bool, applied: Bool) -> IPv6Decision {
+        if applied { return uplinkHasIPv4 ? .leave : .restore }
+        return hasGlobalIPv6 && uplinkHasIPv4 ? .apply : .leave
+    }
+
     /// The steps that take the recorded fixes back (all of them, or those in `fixes`): three-way,
     /// as `Manifest` does. A setting that still holds the helper's value gets its original back; one
     /// that already holds the original is only forgotten; anything else is somebody's choice since,
@@ -475,8 +505,9 @@ public enum FixPlan {
                 change(fix, .locationServices, from: .flag(on), to: .flag(false))
 
             case .automaticZoneOff:
-                guard let on = current.automaticZone else { block(fix, .unreadable); continue }
-                change(fix, .automaticZone, from: .flag(on), to: .flag(false))
+                // Never planned any more, whatever the switch reads: see `FixID.automaticZoneOff`.
+                // Taking back what an earlier build changed still works through the record.
+                block(fix, .retired)
 
             case .cityKeysRemoved:
                 guard let keys = current.cityKeys else { block(fix, .unreadable); continue }

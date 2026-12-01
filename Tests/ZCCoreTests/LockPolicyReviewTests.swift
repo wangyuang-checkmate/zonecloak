@@ -45,23 +45,26 @@ final class LockPolicyReviewTests: XCTestCase {
 
     // MARK: The brief's rules, read a second time
 
-    /// The brief: `automaticZone` true → `automaticZoneOn`, nil → `automaticZoneUnreadable`, with
-    /// no condition; the plan (U8.4) says the same ("on or unreadable: do not change the zone,
-    /// freeze, red alarm"). Location Services being off does not make the switch harmless for the
-    /// lock: they can be switched back on at any moment, and the switch then puts the real zone
-    /// back before the helper has read them again.
-    func testTheAutomaticZoneFreezesWhateverLocationServicesSay() {
-        XCTAssertEqual(reasons(with { $0.locationServices = false; $0.automaticZone = true }), [.automaticZoneOn])
-        XCTAssertEqual(reasons(with { $0.locationServices = false; $0.automaticZone = nil }), [.automaticZoneUnreadable])
+    /// The first reading of the brief gave the switch its reasons with no condition. Spec v2 §1
+    /// decides the other way: the automatic zone needs Location Services to find a zone, so while
+    /// they are read as off the switch gives no reason, on or unreadable (timed's store may not be
+    /// readable at all, and the lock would never thaw). Location Services that come back on, or
+    /// can no longer be read, make the switch count again in the same decision: the freeze does
+    /// not wait for anything else to be read.
+    func testTheAutomaticZoneFreezesOnlyWhileLocationServicesMayBeOn() {
+        XCTAssertEqual(reasons(with { $0.locationServices = false; $0.automaticZone = true }), [])
+        XCTAssertEqual(reasons(with { $0.locationServices = false; $0.automaticZone = nil }), [])
         XCTAssertEqual(reasons(with { $0.locationServices = false; $0.automaticZone = false }), [])
 
-        // Thawed, both off; the switch can no longer be read: the apps stop at once.
+        // Thawed, both off; the switch can no longer be read: moot while Location Services are off.
         var state = decide(with { $0.automaticZone = nil }, at: t0, after: thawed)
-        XCTAssertEqual(state, LockState(frozen: true, reasons: [.automaticZoneUnreadable], since: t0))
-        // Location Services come back on while the switch is on: both are listed, and the freeze
-        // did not have to wait for Location Services to be read.
-        state = decide(with { $0.automaticZone = true; $0.locationServices = true }, at: t0 + 1, after: state)
-        XCTAssertEqual(state, LockState(frozen: true, reasons: [.automaticZoneOn, .locationServicesOn], since: t0))
+        XCTAssertEqual(state, thawed)
+        // Location Services can no longer be read either: the apps stop at once, for both.
+        state = decide(with { $0.automaticZone = nil; $0.locationServices = nil }, at: t0 + 1, after: state)
+        XCTAssertEqual(state, LockState(frozen: true, reasons: [.automaticZoneUnreadable, .locationServicesUnreadable], since: t0 + 1))
+        // Location Services come back on while the switch is on: both are listed.
+        state = decide(with { $0.automaticZone = true; $0.locationServices = true }, at: t0 + 2, after: state)
+        XCTAssertEqual(state, LockState(frozen: true, reasons: [.automaticZoneOn, .locationServicesOn], since: t0 + 1))
     }
 
     /// The brief names the modes that give `clientNotGlobal` (rule, direct, global ending at
@@ -125,8 +128,9 @@ final class LockPolicyReviewTests: XCTestCase {
                 }
                 if !same { out.insert(.zoneMismatch) }
             }
-            if inputs.automaticZone == true { out.insert(.automaticZoneOn) }
-            if inputs.automaticZone == nil { out.insert(.automaticZoneUnreadable) }
+            // Spec v2 §1: the automatic zone is moot while Location Services are read as off.
+            if inputs.automaticZone == true && inputs.locationServices != false { out.insert(.automaticZoneOn) }
+            if inputs.automaticZone == nil && inputs.locationServices != false { out.insert(.automaticZoneUnreadable) }
             if inputs.locationServices == true { out.insert(.locationServicesOn) }
             if inputs.locationServices == nil { out.insert(.locationServicesUnreadable) }
             if let age = inputs.agentHeartbeatAge, age.isFinite, age <= heartbeat, -age <= heartbeat {} else {
@@ -212,7 +216,8 @@ final class LockPolicyReviewTests: XCTestCase {
                 func expect(_ holds: Bool, _ what: String) {
                     if !holds && failures.count < 10 { failures.append("seed \(seed), step \(step): \(what), \(inputs)") }
                 }
-                expect(inputs.automaticZone == false || state.frozen, "automatic zone not read as off but thawed")
+                expect(inputs.automaticZone == false || inputs.locationServices == false || state.frozen,
+                       "automatic zone not read as off, Location Services not read as off, but thawed")
                 expect(inputs.locationServices == false || state.frozen, "location services not read as off but thawed")
                 if case .read(let client, _, _, _)? = inputs.client?.status {
                     expect((client.mode == .global && !client.globalEndsDirect && client.tunEnabled != false) || state.frozen,
