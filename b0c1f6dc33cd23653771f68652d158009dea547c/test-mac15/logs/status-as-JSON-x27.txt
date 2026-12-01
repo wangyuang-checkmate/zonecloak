@@ -1,0 +1,22 @@
+{
+  "advice" : [
+    "enable the agent in Login Items"
+  ],
+  "cannotHide" : [
+    "unifiedLogOffsets"
+  ],
+  "client" : "none",
+  "dnsFakeIP" : false,
+  "enabled" : true,
+  "exit" : "unconfirmed",
+  "frozen" : false,
+  "frozenByAgent" : false,
+  "helperReachable" : false,
+  "isProtected" : false,
+  "protectedApps" : 0,
+  "reasons" : [
+
+  ],
+  "restartRecommended" : 0,
+  "version" : "0.3.0-dev"
+}

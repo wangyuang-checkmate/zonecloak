@@ -1,0 +1,26 @@
+==> 卸载 ZoneCloak / Uninstalling ZoneCloak
+==> 还原 ZoneCloak 在你的偏好设置里做的改动 / Undoing what ZoneCloak changed in your preferences
+0 change(s) ZoneCloak made in your own settings undone.
+What the system helper changed (the system time zone, the privacy fixes) is put back by the uninstaller, as an administrator.
+==> 从 launchd 取下 ZoneCloak 的代理 / Taking ZoneCloak's agent out of launchd
+==> 需要管理员权限的部分（sudo 会询问一次你的密码） / The part that needs an administrator: sudo asks for your password once
+  系统助手还原它改过的一切（系统时区、各项修正），受保护的 App 冻结着还原，然后解冻
+  the system helper puts back everything it changed (the system time zone, the fixes) with the protected apps still frozen, then lets them go
+  然后取下并删除系统助手、它的数据、授权规则 dev.lumen.helper.manage 和 App
+  then the system helper, its data, the authorization right dev.lumen.helper.manage and the app are removed
+==> 系统助手还原它改过的一切 / The system helper puts back everything it changed
+    restored
+==> 取下并删除系统助手 / Taking the system helper out of launchd and removing it
+  已删除 / removed: /Library/LaunchDaemons/dev.lumen.helper.plist
+  已删除 / removed: /Library/PrivilegedHelperTools/dev.lumen.helper
+  已删除 / removed: /Library/Application Support/dev.lumen.helper
+  已删除 / removed: /Library/Application Support/dev.lumen.helper.pub
+  已删除授权规则 / removed the authorization right: dev.lumen.helper.manage
+==> 删除 App / Removing the app
+  已删除 / removed: /Applications/ZoneCloak.app
+==> 删除代理、状态目录和 App 自己的偏好设置 / Removing the agent, the state directory and the app's own preferences
+  已删除 / removed: /Users/runner/Library/LaunchAgents/dev.lumen.agent.plist
+  已删除状态目录 / removed the state directory: /Users/runner/Library/Application Support/ZoneCloak
+  已删除 / removed: /var/folders/9d/l02zfgrs7c16twd3wbpdmhkc0000gn/C/app.zonecloak.ZoneCloak
+ZoneCloak 已卸载 / ZoneCloak has been uninstalled.
+{"all": 0.0, "gone": [], "label": "after-uninstall", "seconds": {"80810": 0.0, "80969": 0.0}, "want": "running"}
