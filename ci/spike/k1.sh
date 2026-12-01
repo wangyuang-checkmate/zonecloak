@@ -1,6 +1,6 @@
-# shellcheck shell=bash
-# app and data come from ci/spike.sh, which sources this file.
-# shellcheck disable=SC2154
+# shellcheck shell=bash disable=SC2154,SC2024
+# app and data come from ci/spike.sh, which sources this file (SC2154). Logs and outputs of commands
+# run with sudo belong to the runner's user: the redirections are meant to stay outside sudo (SC2024).
 # K1: finding the VPN client's control interface with nothing from the user (U9), against a real
 # mihomo. Sourced by ci/spike.sh, which provides $app, $data, verdict and log.
 #
@@ -14,6 +14,7 @@
 #   file     Clash Nyanpasu's way: root's core, controller and secret in the app's runtime settings,
 #            with a stand-in app carrying Nyanpasu's bundle id
 #   locked   the same, after the settings file's secret no longer matches the core's
+#   resolver root's core answering DNS on a loopback port: root sees which program it is
 
 k1_version="v1.19.34"
 k1_asset="mihomo-darwin-arm64-${k1_version}.gz"
@@ -31,7 +32,7 @@ k1_config() {
   {
     printf 'mode: %s\nlog-level: info\nipv6: false\nallow-lan: false\nfind-process-mode: off\n' "$mode"
     printf 'geodata-mode: false\ngeo-auto-update: false\nunified-delay: false\n'
-    printf 'dns:\n  enable: false\n'
+    case " $* " in *" dns: "*) ;; *) printf 'dns:\n  enable: false\n' ;; esac
     printf 'tun:\n  enable: false\n'
     printf 'profile:\n  store-selected: false\n  store-fake-ip: false\n'
     printf 'proxies:\n'
@@ -90,8 +91,6 @@ k1_start_user() {   # k1_start_user LOG BINARY ARGS...
 
 k1_start_root() {   # k1_start_root LOG ARGS...
   local logfile="$1"; shift
-  # The log belongs to the runner's user, not to root: the redirection is meant to stay outside sudo.
-  # shellcheck disable=SC2024
   sudo -n "$@" >"$logfile" 2>&1 &
 }
 
@@ -196,6 +195,19 @@ k1() {
     printf 'the stand-in app could not be made\n' >>"$data/k1-fake-sign.txt"
   fi
 
+  # resolver: root's core answers DNS on 127.0.0.1; the helper (root) must see it is the client.
+  local resolver_sock="/tmp/k1-resolver.sock"
+  k1_config "$k1_dir/e/config.yaml" rule "external-controller-unix: $resolver_sock" "dns:" "  enable: true" \
+    "  listen: 127.0.0.1:1053" "  ipv6: false" "  enhanced-mode: fake-ip" "  nameserver:" "    - 1.1.1.1"
+  k1_start_root "$data/k1-core-resolver.log" "$k1_dir/bin/mihomo" -d "$k1_dir/e" -f "$k1_dir/e/config.yaml"
+  if k1_wait "unix:$resolver_sock"; then
+    sleep 1
+    sudo -n "$app/Contents/MacOS/zonecloak" probe-resolver 1053 >"$data/k1-resolver-root.jsonl" 2>"$data/k1-resolver-root.err" || true
+    "$app/Contents/MacOS/zonecloak" probe-resolver 1053 >"$data/k1-resolver-user.jsonl" 2>"$data/k1-resolver-user.err" || true
+  fi
+  k1_stop_cores
+  sudo -n rm -f "$resolver_sock"
+
   python3 - "$data" <<'PY'
 import json, os, sys
 data = sys.argv[1]
@@ -221,10 +233,19 @@ expect = {
     "file": lambda f: f.get("status") == "read" and f.get("source") == "settingsFile" and f.get("client") == "clash-nyanpasu"
         and "clash-nyanpasu" in f.get("running", []) and f.get("mode") == "global" and f.get("node") in ("direct", "resolved"),
     "locked": lambda f: f.get("status") == "locked" and "clash-nyanpasu" in f.get("running", []),
+    "resolver-root": lambda f: any(line.get("name") == "mihomo" and line.get("clientCore") and line.get("udp")
+                                   and line.get("address") == "127.0.0.1" for line in f.get("lines", [])),
 }
+
+def lines(name):
+    try:
+        with open(os.path.join(data, "k1-%s.jsonl" % name)) as handle:
+            return {"lines": [json.loads(line) for line in handle if line.strip()]}
+    except Exception:
+        return None
 results, missing = {}, []
 for name, check in expect.items():
-    found = load(name)
+    found = lines(name) if name.startswith("resolver") else load(name)
     if found is None:
         missing.append(name)
         results[name] = "not run"
@@ -251,6 +272,9 @@ try:
 except Exception:
     shapes["configsTunKeys"] = None
 shapes["proxiesChunked"] = "chunked" in answer("socket-proxies.headers").lower()
+user_view = lines("resolver-user")
+shapes["userSeesRootsResolver"] = None if user_view is None else any(
+    line.get("name") == "mihomo" for line in user_view["lines"])
 summary = {"results": results, "shapes": shapes}
 with open(os.path.join(data, "k1-summary.json"), "w") as handle:
     json.dump(summary, handle, indent=2, sort_keys=True)
