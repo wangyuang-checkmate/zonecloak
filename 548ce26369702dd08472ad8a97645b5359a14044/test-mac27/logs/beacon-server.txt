@@ -1,2 +1,0 @@
-beacon server did not start (attempt 1)
-beacon server did not start (attempt 2)
