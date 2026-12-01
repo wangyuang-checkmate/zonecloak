@@ -146,11 +146,20 @@ enum ZoneWriting {
     }
 
     /// Points the link at `text` in one step: a new link next to it, renamed over it (rename
-    /// replaces a link, it never follows it).
+    /// replaces a link, it never follows it). The new link is made readable by everyone (0755, as
+    /// tzlinkd makes it): xnu gives a symlink the creator's umask (ACCESSPERMS & ~umask) and checks
+    /// read permission on the link itself in readlink (vfs_syscalls.c, readlinkat_internal) [已核实],
+    /// and the helper runs with umask 077. A 0700 link is followed by nobody's readlink but root's,
+    /// so Foundation, which names the system zone from the link, would report GMT in every app
+    /// (z3 round 3: the link was back, and the runner's user read nothing).
     static func relink(to text: String) -> Bool {
         let temporary = "/private/etc/.dev.lumen.localtime.\(getpid())"
         unlink(temporary)
         guard symlink(text, temporary) == 0 else { return false }
+        guard lchmod(temporary, 0o755) == 0 else {
+            unlink(temporary)
+            return false
+        }
         guard rename(temporary, localtime) == 0 else {
             unlink(temporary)
             return false

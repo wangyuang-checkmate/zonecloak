@@ -6,14 +6,18 @@ import ZCMac
 /// The process table as root reads it for FreezeScope: `sysctl {CTL_KERN, KERN_PROC, KERN_PROC_ALL}`
 /// for every process (pid, parent, owner, kernel name, start time: one call), `proc_pidpath` and
 /// the resource coalition (`proc_pidinfo` flavor 20, W1) only for processes not seen before. A
-/// process is known by its pid and its start time, so a reused pid is read again.
+/// process is known by its pid, its start time and its kernel name, so a reused pid is read again,
+/// and so is a process that has run another program since: launchd starts an app as `xpcproxy`,
+/// which then becomes the app under the same pid and start time. A path read in between named
+/// xpcproxy for good, and the app was never frozen (z3 round 3, Safari on macOS 26.7).
 ///
 /// Used on the helper's core queue only.
 final class ProcessTable {
-    /// What the kernel says about one process, by (pid, start).
+    /// What the kernel says about one process, by (pid, start, name).
     private var cache: [Int32: ProcessEntry] = [:]
-    /// The pids of the last reading: the watcher asks only whether new ones appeared.
-    private(set) var lastPids: Set<Int32> = []
+    /// The pids of the last reading and their kernel names: the watcher asks only whether a new
+    /// pid appeared or a known one runs another program now.
+    private(set) var lastNames: [Int32: String] = [:]
 
     /// The whole table now. Paths and coalitions of processes seen before are kept from then.
     func read() -> [ProcessEntry] {
@@ -23,7 +27,8 @@ final class ProcessTable {
         entries.reserveCapacity(raw.count)
         for process in raw {
             var entry: ProcessEntry
-            if let known = cache[process.pid], known.startTime == process.start {
+            if let known = cache[process.pid], known.startTime == process.start, known.name == process.name,
+               ProcessTable.pathFits(known.executablePath, name: process.name) {
                 entry = known
                 // The parent changes when the parent exits; the owner when the process changes its
                 // credentials: both are read anew.
@@ -38,13 +43,22 @@ final class ProcessTable {
             entries.append(entry)
         }
         cache = seen
-        lastPids = Set(seen.keys)
+        lastNames = seen.mapValues(\.name)
         return entries
     }
 
-    /// Whether a process appeared since the last reading (only the pids are compared: cheap).
+    /// Whether a process appeared since the last reading, or one runs another program now (only
+    /// pids and kernel names are compared: cheap).
     func hasNewcomers() -> Bool {
-        !Set(ProcessTable.list().map(\.pid)).isSubset(of: lastPids)
+        ProcessTable.list().contains { lastNames[$0.pid] != $0.name }
+    }
+
+    /// Whether a path read for a process can be kept: the kernel name is the start of the
+    /// executable's file name (MAXCOMLEN, 16 bytes of it). A path read while the process was
+    /// between two programs, or none at all, is read again next time.
+    static func pathFits(_ path: String?, name: String) -> Bool {
+        guard let path = path, !name.isEmpty, let last = path.split(separator: "/").last else { return false }
+        return last.hasPrefix(name)
     }
 
     struct Raw {
