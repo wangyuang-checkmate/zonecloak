@@ -1,4 +1,0 @@
-(private folder) com.apple.WebKit.Networking+app.zonecloak.ZCProbe
-(private folder) com.apple.WebKit.Networking+app.zonecloak.ZCProbe
-(private folder) com.apple.WebKit.WebContent+app.zonecloak.ZCProbe
-(private folder) com.apple.WebKit.WebContent+app.zonecloak.ZCProbe

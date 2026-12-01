@@ -1,5 +1,0 @@
-==> 没有找到 ZoneCloak.app，按固定清单清理 / ZoneCloak.app was not found; cleaning up by the fixed list
-在别处还有一份 ZoneCloak / There is another copy of ZoneCloak elsewhere:
-    /Users/runner/work/zonecloak/zonecloak/dist/apps/x27/ZoneCloak.app
-错误：卸载应当由那一份自己来还原它做过的改动，所以什么都没有删除。请这样重新运行（或者先把那一份拖进废纸篓）：ZC_INSTALL_DIR=/Users/runner/work/zonecloak/zonecloak/dist/apps/x27 bash uninstall.sh
-Error: Uninstalling should let that copy undo its own changes, so nothing was removed. Run it like this (or drag that copy to the Trash first): ZC_INSTALL_DIR=/Users/runner/work/zonecloak/zonecloak/dist/apps/x27 bash uninstall.sh
