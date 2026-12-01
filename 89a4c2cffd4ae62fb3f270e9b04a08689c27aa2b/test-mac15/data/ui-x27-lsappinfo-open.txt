@@ -1,0 +1,12 @@
+    pid = 2766 !cgsConnection !signalled type="UIElement" flavor=2 Version="20621.3.11.11.3" fileType="XPC!" creator="????" Arch=ARM64 sandboxed 
+
+32) "ZoneCloak" ASN:0x0-0x5a05a: (in front) 
+    bundleID="app.zonecloak.ZoneCloak"
+    bundle path="/Users/runner/work/zonecloak/zonecloak/dist/apps/x27/ZoneCloak.app"
+    executable path="/Users/runner/work/zonecloak/zonecloak/dist/apps/x27/ZoneCloak.app/Contents/MacOS/zonecloak"
+    pid = 2860 type="Foreground" flavor=3 Version="40" fileType="APPL" creator="????" Arch=ARM64 
+    parentASN=ASN:0x1-0xb2b: 
+    launch time =  3 seconds ago, 2026/12/01 00:36:42 ( 3.3253 seconds ago )
+    checkin time = 3 seconds ago, 2026/12/01 00:36:42 ( 3.25668 seconds ago )
+    launch to checkin time: 0.0686247 seconds
+
