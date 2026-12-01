@@ -1,0 +1,37 @@
+[07:41:08] step: hello plain (x27)
+[07:41:09] step: hello with zone (x27)
+{
+ "build": "x27",
+ "controlHasNoTZ": true,
+ "controlZone": "GMT",
+ "foundationFollowsTZ": true,
+ "launchedByLaunchd": true,
+ "libcFollowsTZ": true,
+ "openEnvWorks": true,
+ "os": "Version 27.0.1 (Build 26A434)",
+ "version": "0.2.1"
+}[07:41:09] step: open --env reaches the app (x27)
+[07:41:10] step: Foundation follows TZ (x27)
+[07:41:10] step: libc follows TZ (x27)
+[07:41:10] step: command line: version (x27)
+[07:41:10] step: command line: usage error is exit 2 (x27)
+[07:41:10] step: the app starts on demand and answers (x27)
+[07:41:11] step: the app is running (x27)
+[07:41:11] step: zone (x27)
+[07:41:11] step: status as JSON (x27)
+[07:41:11] step: self-check (x27)
+[07:41:18] step: the self-check verified everything it looked at (x27)
+[07:41:18] step: environment check as JSON (x27)
+[07:41:18] step: environment check as text (x27)
+[07:41:18] step: the environment check judged this runner and named nothing (x27)
+[07:41:19] step: a proxy port on this Mac is found listening, root's too, and a closed one closed (x27)
+[07:41:22] step: a rule with automatic repair for Safari (x27)
+[07:41:22] step: self-check with session and browsers (x27)
+[07:42:08] step: the self-check verified all four browsers (x27)
+[07:42:08] step: the same report has the session check (x27)
+[07:42:08] step: the engine left the self-check's own Safari alone (x27)
+[07:42:08] step: the rule for Safari is removed again (x27)
+[07:42:12] step: the self-check left no browser running without saying so (x27)
+[07:42:13] step: the self-check left no files behind (x27)
+[07:42:18] step: quit (x27)
+[07:42:20] step: the app is gone (x27)
