@@ -388,8 +388,12 @@ final class WindowModelTests: XCTestCase {
             XCTAssertEqual(found.control("check.env.copy")?.action, .copyEnvironmentReport)
             guard case .note(let summary)? = row(found, "check.env.summary") else { return XCTFail("no summary") }
             XCTAssertEqual(summary.tone, .problem)
-            XCTAssertEqual(summary.text, Strings.text(.wEnvFound, language, ["problems": "3", "attention": "4"]))
-            for line in EnvironmentCheck.assess(WindowSamples.environmentFound, target: "Asia/Tokyo", language: language) {
+            let assessed = EnvironmentCheck.assess(WindowSamples.environmentFound, target: "Asia/Tokyo", language: language)
+            let problems = assessed.filter { $0.verdict == .problem }.count
+            let attention = assessed.filter { $0.verdict == .attention }.count
+            XCTAssertEqual([problems, attention], [4, 4], "IPv6 twice, DNS and the city; the zone, Location Services, the switch, the name")
+            XCTAssertEqual(summary.text, Strings.text(.wEnvFound, language, ["problems": String(problems), "attention": String(attention)]))
+            for line in assessed {
                 guard case .check(let shown)? = row(found, "check.env.\(line.id)") else { return XCTFail("no line \(line.id)") }
                 XCTAssertEqual(shown.text, line.text)
                 XCTAssertEqual(shown.detail, line.advice.map { "→ " + $0 })

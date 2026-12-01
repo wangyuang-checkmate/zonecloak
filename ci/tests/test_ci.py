@@ -886,7 +886,10 @@ case "$*" in
     printf '{"items": ['
     printf '{"id": "vpn", "verdict": "%s", "text": "%s"}' "$vpn" "$text"
     for item in ipv6 ipv6Address dns zone city location automaticZone computerName sip; do
-      printf ', {"id": "%s", "verdict": "info", "text": "fine"}' "$item"
+      verdict=info
+      case "$item" in dns|city) verdict=problem ;; esac
+      [ "${FAKE_ENVIRONMENT:-}" = city-missed ] && [ "$item" = city ] && verdict=info
+      printf ', {"id": "%s", "verdict": "%s", "text": "fine"}' "$item" "$verdict"
     done
     printf '], "os": "27.0.1 (24A1)", "version": "0.1.0"}\n' ;;
   environment)
@@ -973,6 +976,12 @@ class SmokeTests(TreeTestCase):
         self.assertEqual(steps["the environment check judged this runner and named nothing (local)"], "fail")
         log = read(os.path.join(self.tree.results, "logs", "the-environment-check-judged-this-runner-and-named-nothing-local.txt"))
         self.assertIn("the report names Asia/Tokyo", log)
+
+    def test_an_environment_check_that_misses_the_stored_city_fails_the_run(self):
+        done, steps = self.smoke(FAKE_ENVIRONMENT="city-missed")
+        self.assertEqual(done.returncode, 1)
+        log = read(os.path.join(self.tree.results, "logs", "the-environment-check-judged-this-runner-and-named-nothing-local.txt"))
+        self.assertIn("the stored city of the image was not found", log)
 
     def test_an_environment_check_that_finds_a_vpn_on_a_runner_fails_the_run(self):
         done, steps = self.smoke(FAKE_ENVIRONMENT="vpn")

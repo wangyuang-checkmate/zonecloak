@@ -79,21 +79,24 @@ final class EnvironmentTests: XCTestCase {
         expect("ipv6", with { $0.ipv6 = .unknown }, .attention, .envIPv6Unknown)
         expect("ipv6", with { $0.ipv6 = .local }, .attention, .envIPv6Unknown)
         // The address on Wi-Fi gives the provider away even when every route goes into the tunnel.
-        expect("ipv6Address", with { $0.ipv6 = .tunnel; $0.globalIPv6OnPhysical = true }, .problem, .envIPv6AddressPresent,
+        expect("ipv6Address", with { $0.ipv6 = .tunnel; $0.globalIPv6OutsideTunnel = true }, .problem, .envIPv6AddressPresent,
                advice: .envAdviceIPv6LinkLocal)
-        expect("ipv6Address", with { $0.globalIPv6OnPhysical = false }, .good, .envIPv6AddressAbsent)
+        expect("ipv6Address", with { $0.globalIPv6OutsideTunnel = false }, .good, .envIPv6AddressAbsent)
     }
 
     func testOneDNSServerOutsideTheTunnelIsEnough() {
         expect("dns", with { $0.dns = [.tunnel, .physical] }, .problem, .envDNSPhysical, advice: .envAdviceDNS)
         expect("dns", with { $0.dns = [.local, .physical] }, .problem, .envDNSPhysical, advice: .envAdviceDNS)
+        // A link-local server on Wi-Fi (a router's fe80:: address) is judged by its interface, in the probe.
         expect("dns", with { $0.dns = [] }, .attention, .envDNSUnknown)
         expect("dns", with { $0.dns = [.tunnel, .unknown] }, .attention, .envDNSUnknown)
         expect("dns", with { $0.dns = [.local] }, .attention, .envDNSLocal, advice: .envAdviceDNSLocal)
         expect("dns", with { $0.dns = [.tunnel, .local] }, .attention, .envDNSLocal, advice: .envAdviceDNSLocal)
-        expect("dns", with { $0.dns = [.none, .none] }, .info, .envDNSNoRoute)
+        expect("dns", with { $0.ipv4 = .none; $0.ipv6 = .none; $0.dns = [.none, .none] }, .info, .envDNSNoRoute)
+        // A server without a way to it while the Mac is online is one nothing can be said about.
+        expect("dns", with { $0.dns = [.none, .none] }, .attention, .envDNSUnknown)
+        expect("dns", with { $0.dns = [.tunnel, .none]; $0.fakeIPDNS = false }, .attention, .envDNSUnknown)
         expect("dns", with { $0.dns = [.tunnel]; $0.fakeIPDNS = false }, .good, .envDNSTunnel)
-        expect("dns", with { $0.dns = [.tunnel, .none]; $0.fakeIPDNS = false }, .good, .envDNSTunnel)
         expect("dns", with { $0.dns = [.tunnel]; $0.fakeIPDNS = true }, .good, .envDNSFakeIP)
     }
 
@@ -106,8 +109,9 @@ final class EnvironmentTests: XCTestCase {
         expect("zone", with { $0.systemZone = nil }, .attention, .envZoneLinkUnusual, advice: .envAdviceSetSystemZone)
     }
 
-    func testAStoredCityOfAnotherZoneGivesThePlaceAway() {
-        expect("city", with { $0.storedCityZones = [] }, .good, .envCityNone)
+    func testAStoredCityIsComparedWithTheZoneAppsAreMeantToSee() {
+        // Finding none proves little: macOS may keep it somewhere not looked at.
+        expect("city", with { $0.storedCityZones = [] }, .info, .envCityNone)
         expect("city", with { $0.storedCityZones = ["Asia/Tokyo"] }, .good, .envCitySame)
         expect("city", with { $0.systemZone = "Asia/Kolkata"; $0.storedCityZones = ["Asia/Calcutta"] }, .good, .envCitySame,
                target: "Asia/Kolkata")
@@ -115,8 +119,90 @@ final class EnvironmentTests: XCTestCase {
         // An entry whose zone cannot be read does not hide one that gives the place away.
         expect("city", with { $0.storedCityZones = [nil, "Asia/Shanghai"] }, .problem, .envCityOther, advice: .envAdviceCity)
         expect("city", with { $0.storedCityZones = [nil] }, .attention, .envCityUnreadable, advice: .envAdviceCity)
-        expect("city", with { $0.systemZone = nil; $0.storedCityZones = ["Asia/Tokyo"] }, .attention, .envCityUnreadable,
+        // The state 0.2 leaves a Mac in: the system zone and the stored city still the real
+        // ones, a target chosen. Apps started by ZoneCloak get the target and can read the city.
+        expect("city", with { $0.systemZone = "Asia/Shanghai"; $0.storedCityZones = ["Asia/Shanghai"] }, .problem, .envCityOther,
                advice: .envAdviceCity)
+        // With no target, the system zone is what apps are meant to see.
+        expect("city", with { $0.systemZone = "Asia/Shanghai"; $0.storedCityZones = ["Asia/Shanghai"] }, .good, .envCitySame, target: nil)
+        expect("city", with { $0.systemZone = nil; $0.storedCityZones = ["Asia/Tokyo"] }, .attention, .envCityUnreadable,
+               advice: .envAdviceCity, target: nil)
+    }
+
+    func testAnIPv6OnlyNetworkIsNeitherOfflineNorToldToTurnIPv6Off() {
+        let only = with { $0.ipv4 = .none; $0.ipv6 = .physical; $0.globalIPv6OutsideTunnel = true; $0.dns = [.physical] }
+        expect("vpn", only, .problem, .envVPNNone, advice: .envAdviceUseTUN)
+        expect("ipv6", only, .problem, .envIPv6Physical, advice: .envAdviceIPv6Tunnel)
+        expect("ipv6Address", only, .problem, .envIPv6AddressPresent, advice: .envAdviceIPv6OnlyNetwork)
+        expect("vpn", with { $0.ipv4 = .none; $0.ipv6 = .tunnel }, .good, .envVPNTunnel)
+        expect("vpn", with { $0.ipv4 = .none; $0.ipv6 = .none }, .info, .envVPNOffline)
+        // Where IPv4 works, turning IPv6 off is the advice.
+        expect("ipv6", with { $0.ipv4 = .tunnel; $0.ipv6 = .physical }, .problem, .envIPv6Physical, advice: .envAdviceIPv6LinkLocal)
+    }
+
+    /// Apple's configd binds the resolver of servers the network handed out to that network's
+    /// interface; the system's queries then leave there whatever the routes of a TUN say.
+    func testDNSBoundToWiFiGoesAroundTheTunnel() {
+        expect("dns", with { $0.ipv4 = .tunnel; $0.dns = [.physical]; $0.dnsBound = true }, .problem, .envDNSBound, advice: .envAdviceDNS)
+        expect("dns", with { $0.ipv4 = .physical; $0.dns = [.physical]; $0.dnsBound = true }, .problem, .envDNSPhysical, advice: .envAdviceUseTUN)
+        // Bound to the tunnel (a Network Extension VPN hands out its own DNS): fine.
+        expect("dns", with { $0.ipv4 = .tunnel; $0.dns = [.tunnel]; $0.dnsBound = true; $0.fakeIPDNS = false }, .good, .envDNSTunnel)
+    }
+
+    func testTheFirstResolverAndItsBindingAreReadFromScutil() throws {
+        // As the runners print it (macOS 27.0.1).
+        let runner = """
+        DNS configuration
+
+        resolver #1
+          nameserver[0] : 192.168.64.1
+          if_index : 7 (en0)
+          flags    : Request A records
+          reach    : 0x00020002 (Reachable,Directly Reachable Address)
+
+        resolver #2
+          domain   : local
+          options  : mdns
+          timeout  : 5
+
+        DNS configuration (for scoped queries)
+
+        resolver #1
+          nameserver[0] : 192.168.64.1
+          if_index : 7 (en0)
+          flags    : Scoped, Request A records
+        """
+        let bound = try XCTUnwrap(EnvironmentParse.defaultResolver(scutilDNS: runner))
+        XCTAssertEqual(bound.servers, ["192.168.64.1"])
+        XCTAssertEqual(bound.boundInterface, "en0")
+        // Servers set by hand: no binding. A link-local server keeps its scope.
+        let byHand = """
+        DNS configuration
+
+        resolver #1
+          nameserver[0] : 198.18.0.2
+          nameserver[1] : fe80::1%en0
+          flags    : Request A records
+          reach    : 0x00000002 (Reachable)
+
+        resolver #2
+          domain   : local
+        """
+        let unbound = try XCTUnwrap(EnvironmentParse.defaultResolver(scutilDNS: byHand))
+        XCTAssertEqual(unbound.servers, ["198.18.0.2", "fe80::1%en0"])
+        XCTAssertNil(unbound.boundInterface)
+        XCTAssertNil(EnvironmentParse.defaultResolver(scutilDNS: ""))
+        XCTAssertNil(EnvironmentParse.defaultResolver(scutilDNS: "No DNS configuration available\n"))
+        let tunnel = try XCTUnwrap(EnvironmentParse.defaultResolver(scutilDNS: "DNS configuration\n\nresolver #1\n  nameserver[0] : 198.18.0.2\n  if_index : 23 (utun4)\n"))
+        XCTAssertEqual(tunnel.boundInterface, "utun4")
+    }
+
+    func testTheDNSAdviceFitsWhetherThereIsATunnel() {
+        expect("dns", with { $0.ipv4 = .tunnel; $0.dns = [.physical] }, .problem, .envDNSPhysical, advice: .envAdviceDNS)
+        // Without a tunnel there is nothing for DNS to go through yet.
+        expect("dns", with { $0.ipv4 = .physical; $0.dns = [.physical] }, .problem, .envDNSPhysical, advice: .envAdviceUseTUN)
+        XCTAssertFalse(Strings.text(.envAdviceDNS, .en).localizedCaseInsensitiveContains("hijacking or fake-IP mode"),
+                       "neither switch moves the system's DNS server into the tunnel")
     }
 
     func testLocationServicesAndTheAutomaticZone() {
@@ -188,7 +274,7 @@ final class EnvironmentTests: XCTestCase {
         let facts = EnvironmentFacts(os: "27.3 (26D5031c)", sip: .enabled, systemZone: "America/Argentina/Salta",
                                      storedCityZones: ["Asia/Kathmandu", nil], locationServices: true, automaticZone: true,
                                      proxy: .local(listening: false), ipv4: .physical, ipv6: .physical, dns: [.physical, .local],
-                                     fakeIPDNS: true, globalIPv6OnPhysical: true, computerNameLooksPersonal: true)
+                                     fakeIPDNS: true, globalIPv6OutsideTunnel: true, computerNameLooksPersonal: true)
         let forbidden = ["Salta", "Argentina", "Kathmandu", "Chatham", "Asia/", "America/", "Pacific/"]
         for language in Language.allCases {
             for target in ["Pacific/Chatham", nil] as [ZoneID?] {
@@ -205,7 +291,8 @@ final class EnvironmentTests: XCTestCase {
         }
         // The window's page says the same conclusions and nothing more.
         var input = try XCTUnwrap(WindowSamples.sample("environmentFound")).input
-        input.environment = .finished(facts, target: "Pacific/Chatham")
+        input.environment = .finished(facts)
+        input.menu.activeZone = "Pacific/Chatham"
         var ui = WindowUIState()
         ui.page = .check
         let page = WindowModel.build(input, candidates: [], zones: WindowSamples.zones, ui: ui, language: .en)
@@ -217,9 +304,11 @@ final class EnvironmentTests: XCTestCase {
     // MARK: Reading the raw material
 
     func testInterfaceNamesTellTheKindOfInterface() {
-        for name in ["utun0", "utun12", "ipsec0", "ppp0", "tun3", "tap1", "wg0"] {
+        for name in ["utun0", "utun12", "ipsec0", "tun3", "tap1", "wg0"] {
             XCTAssertEqual(EnvironmentParse.path(ofInterface: name), .tunnel, name)
         }
+        // ppp is the built-in L2TP VPN, but also a PPPoE uplink the Mac dials itself: not a tunnel by its name.
+        XCTAssertEqual(EnvironmentParse.path(ofInterface: "ppp0"), .unknown)
         for name in ["en0", "en12", "bridge0", "bridge100"] {
             XCTAssertEqual(EnvironmentParse.path(ofInterface: name), .physical, name)
         }

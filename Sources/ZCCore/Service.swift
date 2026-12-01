@@ -715,12 +715,11 @@ public final class Service {
             }
             host.environmentFacts { [weak self] facts in
                 guard let self = self else { return }
-                let target = self.environmentTarget()
                 if first {
-                    self.environment = .finished(facts, target: target)
+                    self.environment = .finished(facts)
                     self.onChange?()
                 }
-                let lines = EnvironmentCheck.assess(facts, target: target, language: self.language)
+                let lines = EnvironmentCheck.assess(facts, target: self.environmentTarget(), language: self.language)
                 // The check ran: what it found is the answer, not a failure of the command.
                 self.resolve(waiter, (CLIExit.ok, json
                     ? EnvironmentCheck.json(lines, version: self.version, os: facts.os)

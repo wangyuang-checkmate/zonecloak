@@ -329,10 +329,13 @@ public enum StringKey: String, CaseIterable, Sendable {
     case envIPv6Physical
     case envIPv6Unknown
     case envAdviceIPv6LinkLocal
+    case envAdviceIPv6Tunnel
+    case envAdviceIPv6OnlyNetwork
     case envIPv6AddressPresent
     case envIPv6AddressAbsent
     case envDNSPhysical
     case envDNSUnknown
+    case envDNSBound
     case envDNSLocal
     case envDNSNoRoute
     case envDNSFakeIP
@@ -820,25 +823,39 @@ public enum Strings {
         case .envAdviceIPv6LinkLocal:
             return ("系统设置 > 网络 > Wi‑Fi（或以太网）> 详细信息… > TCP/IP，把“配置 IPv6”改成“仅本地链接”。",
                     "System Settings > Network > Wi‑Fi (or Ethernet) > Details… > TCP/IP: set Configure IPv6 to Link-local only.")
+        case .envAdviceIPv6Tunnel:
+            return ("这个网络只有 IPv6，关掉它会断网：在客户端里打开 IPv6，让隧道也接管 IPv6 流量。",
+                    "This network has only IPv6, and turning it off would cut the Mac off: turn IPv6 on in the client, so that the tunnel takes IPv6 traffic too.")
+        case .envAdviceIPv6OnlyNetwork:
+            return ("这个网络只有 IPv6，地址去不掉：要藏住它，就换一个有 IPv4 的网络，或让路由器替这台 Mac 走 VPN。",
+                    "This network has only IPv6, so the address cannot go: to hide it, use a network with IPv4, or have a router take this Mac through the VPN.")
         case .envIPv6AddressPresent:
-            return ("IPv6 地址：Wi‑Fi 或以太网上有运营商分配的公网 IPv6 地址。任何应用不用联网就能读到它，地址前缀指向你的运营商和所在国家。",
-                    "IPv6 address: Wi‑Fi or Ethernet holds a public IPv6 address from the provider. Any app can read it without going online, and its prefix points to your provider and country.")
-        case .envIPv6AddressAbsent: return ("IPv6 地址：Wi‑Fi 和以太网上没有公网 IPv6 地址。", "IPv6 address: Wi‑Fi and Ethernet hold no public IPv6 address.")
+            return ("IPv6 地址：Wi‑Fi、以太网等不是隧道的网卡上有运营商分配的公网 IPv6 地址。任何应用不用联网就能读到它，地址前缀指向你的运营商和所在国家。",
+                    "IPv6 address: an interface that is not a tunnel (Wi‑Fi, Ethernet and the like) holds a public IPv6 address from the provider. Any app can read it without going online, and its prefix points to your provider and country.")
+        case .envIPv6AddressAbsent:
+            return ("IPv6 地址：不是隧道的网卡上都没有公网 IPv6 地址。", "IPv6 address: no interface outside the tunnel holds a public IPv6 address.")
 
         case .envDNSPhysical:
             return ("DNS：至少有一个 DNS 服务器经 Wi‑Fi 或以太网访问，绕开了 VPN：它（通常是运营商或路由器）看得到你查询的域名，网页的 DNS 泄漏测试也看得到它。",
                     "DNS: at least one DNS server is reached through Wi‑Fi or Ethernet, around the VPN: it (usually the provider or the router) sees the names you look up, and a web DNS leak test sees it.")
+        case .envDNSBound:
+            return ("DNS：DNS 服务器是网络自动下发的，系统把对它们的查询绑在 Wi‑Fi 或以太网上，查询绕开了隧道：运营商或路由器看得到你查询的域名，网页的 DNS 泄漏测试也看得到它们。",
+                    "DNS: the DNS servers were handed out by the network, and the system binds queries to them to Wi‑Fi or Ethernet, so they go around the tunnel: the provider or the router sees the names you look up, and a web DNS leak test sees them.")
         case .envDNSUnknown:
             return ("DNS：读不到系统的 DNS 服务器，或看不出它们走哪块网卡。", "DNS: the system's DNS servers could not be read, or which interface they use could not be told.")
         case .envDNSLocal:
             return ("DNS：由这台 Mac 上的一个程序回答（多半是 VPN 客户端）；它再向哪里查询，从这里看不出来。",
                     "DNS: a program on this Mac answers it (most likely the VPN client); where that program asks in turn cannot be seen from here.")
         case .envDNSNoRoute: return ("DNS：没有去往 DNS 服务器的路由。", "DNS: there is no route to the DNS servers.")
-        case .envDNSFakeIP: return ("DNS：由 VPN 客户端在隧道里回答（假 IP 模式）。", "DNS: the VPN client answers it inside the tunnel (fake-IP mode).")
-        case .envDNSTunnel: return ("DNS：系统的 DNS 服务器经隧道访问。", "DNS: the system's DNS servers are reached through the tunnel.")
+        case .envDNSFakeIP:
+            return ("DNS：系统的 DNS 服务器是隧道里由 VPN 客户端回答的地址。客户端自己向上游查询时是否也经代理，从这里看不出来。",
+                    "DNS: the system's DNS server is an address inside the tunnel that the VPN client answers. Whether the client's own upstream queries go through the proxy as well cannot be seen from here.")
+        case .envDNSTunnel:
+            return ("DNS：系统的 DNS 服务器经隧道访问。VPN 客户端自己向上游查询时是否也经代理，从这里看不出来。",
+                    "DNS: the system's DNS servers are reached through the tunnel. Whether the VPN client's own upstream queries go through the proxy as well cannot be seen from here.")
         case .envAdviceDNS:
-            return ("在客户端里打开“DNS 劫持”或假 IP（fake-ip）模式，让系统的 DNS 服务器落在隧道里。",
-                    "In the client, turn on DNS hijacking or fake-IP mode, so that the system's DNS server lies inside the tunnel.")
+            return ("系统设置 > 网络 > Wi‑Fi（或以太网）> 详细信息… > DNS：手动填一个经隧道访问的 DNS 服务器（例如 VPN 客户端提供的 DNS 地址），或打开客户端里设置系统 DNS 的选项。网络自动下发的 DNS 会被系统绑在 Wi‑Fi 上，手动填的不会；路由器的地址则总是直接走 Wi‑Fi。",
+                    "System Settings > Network > Wi‑Fi (or Ethernet) > Details… > DNS: enter by hand a DNS server the tunnel carries (the DNS address the VPN client offers, for example), or turn on the client's option that sets the system DNS. The system binds DNS handed out by the network to Wi‑Fi, but not servers entered by hand; the router's address is always reached straight over Wi‑Fi.")
         case .envAdviceDNSLocal:
             return ("在客户端里用假 IP（fake-ip）模式，或让它的上游 DNS 也经代理查询。", "In the client, use fake-IP mode, or have its upstream DNS queries go through the proxy too.")
 
@@ -857,15 +874,17 @@ public enum Strings {
                     "Until 0.3.0, set it by hand: System Settings > General > Date & Time, turn off automatic time zone and set Closest City to a city where the VPN exits.")
         case .envAdviceChooseZone: return ("在“时区”页选定 VPN 所在地的时区。", "Choose the VPN's zone on the Zone page.")
 
-        case .envCityNone: return ("所选城市：系统偏好里没有记下城市。", "Selected city: the system preferences hold no city.")
+        case .envCityNone:
+            return ("所选城市：在系统偏好里记城市的已知位置都没有找到它（较新的系统也可能存在别处）。",
+                    "Selected city: none was found where the system preferences have kept it (newer systems may keep it elsewhere).")
         case .envCityOther:
-            return ("所选城市：系统偏好里记下的城市属于另一个时区。应用不需要任何授权就能读到这个城市和它的经纬度。",
-                    "Selected city: the city kept in the system preferences belongs to another zone. Apps can read that city and its coordinates without asking for anything.")
+            return ("所选城市：系统偏好里记下的城市不在应用应当看到的那个时区。应用不需要任何授权就能读到这个城市和它的经纬度。",
+                    "Selected city: the city kept in the system preferences is not in the zone apps are meant to see. Apps can read that city and its coordinates without asking for anything.")
         case .envCityUnreadable:
             return ("所选城市：系统偏好里记着城市，但看不出它属于哪个时区。应用不需要任何授权就能读到它。",
                     "Selected city: the system preferences keep a city, but its zone cannot be told. Apps can read it without asking for anything.")
         case .envCitySame:
-            return ("所选城市：系统偏好里记下的城市与系统时区一致。", "Selected city: the city kept in the system preferences matches the system zone.")
+            return ("所选城市：系统偏好里记下的城市在应用应当看到的那个时区里。", "Selected city: the city kept in the system preferences is in the zone apps are meant to see.")
         case .envAdviceCity:
             return ("系统设置 > 通用 > 日期与时间：关掉自动设定时区，在“最近的城市”里选一个 VPN 所在地的城市，再检查一次。仍然报这一项的话，是系统早先留下的记录，改设置不会改写它；0.3.0 的系统助手会清掉它。",
                     "System Settings > General > Date & Time: turn off automatic time zone, pick a city where the VPN exits under Closest City, and check again. If this is still reported, it is an entry the system left earlier, which the setting does not rewrite; the system helper of 0.3.0 removes it.")

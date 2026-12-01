@@ -146,7 +146,10 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         alert.addButton(withTitle: t(.buttonOK))
         alert.addButton(withTitle: t(.buttonCopy))
         if run(alert) == .alertSecondButtonReturn {
-            Clipboard.putForAMoment(text)
+            // A plain copy: these are messages (the outcome of "restore everything" among them),
+            // and nothing here says that they would be taken off the clipboard again.
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(text, forType: .string)
         }
     }
 
