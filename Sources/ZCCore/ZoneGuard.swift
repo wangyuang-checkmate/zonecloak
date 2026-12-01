@@ -17,8 +17,13 @@ import Foundation
 // - No zone accepted yet: nothing to guard (the lock freezes on the unknown zone meanwhile).
 // - Otherwise put the accepted zone back, but at most twice within ten minutes. A third time
 //   within ten minutes is a fight the helper does not win (each rewrite is a change every running
-//   app sees): the guard raises an alarm instead, and stays at the alarm until the accepted zone
-//   changes or an administrator acts. Both clear the history, which the helper keeps in its record
+//   app sees): the guard raises an alarm instead, and stays at the alarm until ten minutes have
+//   passed since its last rewrite, the accepted zone changes or an administrator acts. Then it puts
+//   the zone back once more: when the cause is gone (the user turned Location Services off), that
+//   is the end of it; when it is not, the next change raises the alarm again at once. So a fight
+//   costs one rewrite every ten minutes, and the protected apps are not frozen for good once
+//   whatever changed the zone has stopped (review HR-5). A new accepted zone and an administrator's
+//   request clear the history, which the helper keeps in its record
 //   (`HelperRecord.zoneGuardRewrites`): `HelperPolicy.consider` when it takes a new zone,
 //   `HelperPolicy.manual` and `HelperPolicy.restoreAll` themselves; for every other administrator's
 //   request the helper clears it after carrying the request out.
@@ -54,7 +59,14 @@ public enum ZoneGuard {
         // An accepted zone that cannot be a zone's name is nothing to write back.
         guard ZoneCatalog.isPassable(accepted) else { return .alarm }
         if let link = linkZone, ZoneCatalog.isPassable(link), ZoneCatalog.equivalent(link, accepted) { return .ok }
-        return fought(history) ? .alarm : .rewrite
+        return fought(history) && !cooledDown(history, now: now) ? .alarm : .rewrite
+    }
+
+    /// Whether `window` has passed since the last rewrite. A clock that reads earlier than the last
+    /// rewrite (set back) has not: it gives no rewrite the rule would not.
+    static func cooledDown(_ history: [Timestamp], now: Timestamp) -> Bool {
+        guard now.isFinite, let last = history.filter(\.isFinite).max() else { return true }
+        return now - last >= window
     }
 
     /// The history after a rewrite at `now`: the most recent `maxHistory` rewrites, in time order.
@@ -64,9 +76,9 @@ public enum ZoneGuard {
         return Array(kept.suffix(maxHistory))
     }
 
-    /// Whether `rewritesPerWindow` rewrites already lie within one `window`: the next one would
-    /// be one too many, now or at any later time, until the history is cleared. A clock set back
-    /// is no reason to allow more: the rewrites are compared with each other, not with now.
+    /// Whether `rewritesPerWindow` rewrites already lie within one `window`: a fight. The
+    /// rewrites are compared with each other, not with now; `cooledDown` says when the next one may
+    /// be tried.
     static func fought(_ history: [Timestamp]) -> Bool {
         let times = history.filter(\.isFinite).sorted()
         let span = rewritesPerWindow - 1

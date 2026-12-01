@@ -57,7 +57,11 @@ public enum SystemFacts {
     /// (Apple's documentation says so), and then a timer, a look at the inbox or the system's
     /// quit question arrives in the middle of whatever called this: a reconciliation that has
     /// journalled a change and not made it yet, a quit that is taking things back.
-    public static func run(_ path: String, _ arguments: [String]) -> (status: Int32, output: String) {
+    /// A tool that has not ended after `timeout` seconds is asked to end (SIGTERM), and two seconds
+    /// later made to (SIGKILL): one that hangs (configd wedged under `scutil --dns`) must neither
+    /// hold its caller for good nor leave a hung process behind each time it is run again (review
+    /// HR-6). Its output up to then is what it gave.
+    public static func run(_ path: String, _ arguments: [String], timeout: Double = 30) -> (status: Int32, output: String) {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: path)
         process.arguments = arguments
@@ -71,8 +75,17 @@ public enum SystemFacts {
         } catch {
             return (-1, "")
         }
+        let watchdog = DispatchWorkItem {
+            guard process.isRunning else { return }
+            process.terminate()
+            DispatchQueue.global().asyncAfter(deadline: .now() + 2) {
+                if process.isRunning { kill(process.processIdentifier, SIGKILL) }
+            }
+        }
+        DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: watchdog)
         // Until the tool closes its output, which it does when it ends.
         let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        watchdog.cancel()
         // Then until the system has taken note of its end: told by the handler, or seen by
         // looking. Only a tool that still counts as running two seconds after closing its
         // output is waited for the old way, rather than not at all.

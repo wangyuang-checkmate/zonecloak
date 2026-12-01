@@ -71,9 +71,15 @@ final class FixPlanV2Tests: XCTestCase {
     /// With the fix applied no physical interface can hold a global IPv6 address: putting IPv6
     /// back because none is seen would only turn it off again when one appears, each time a change
     /// the network and the VPN client see.
-    func testIPv6StaysOffWhileTheNetworkHasIPv4WhateverTheAddressesSay() {
+    func testIPv6StaysOffWhileTheNetworkHasIPv4() {
         XCTAssertEqual(FixPlan.ipv6Decision(hasGlobalIPv6: false, uplinkHasIPv4: true, applied: true), .leave)
-        XCTAssertEqual(FixPlan.ipv6Decision(hasGlobalIPv6: true, uplinkHasIPv4: true, applied: true), .leave)
+    }
+
+    /// A global address seen while the fix is applied is on a service that came since (a dock's
+    /// Ethernet, a phone's tethering): left alone, it carries traffic around the tunnel and the
+    /// protected apps stay frozen while the fix says "applied" (review HR-3).
+    func testAServiceThatCameSinceGetsTheFixToo() {
+        XCTAssertEqual(FixPlan.ipv6Decision(hasGlobalIPv6: true, uplinkHasIPv4: true, applied: true), .apply)
     }
 
     /// A day of networks: whatever comes, the fix is applied only on networks that have IPv4 and

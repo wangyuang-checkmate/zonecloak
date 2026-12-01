@@ -21,7 +21,11 @@ extension Helper {
     /// stopped (ZoneCloak, the helper, the running VPN clients' bundles, their cores by name, and
     /// the coalitions of their main processes).
     func freezeRules(_ entries: [ProcessEntry]) -> FreezeRules {
-        let bundles = ClientIdentity.clientBundles(table: entries, bundleID: { self.bundleIdentifier($0) })
+        // A VPN client runs as the user or as root: only their processes' bundles are read (as
+        // root, on this queue, before the first SIGSTOP). Another account's processes, however many
+        // bundles they run, cost nothing here (review HS-2).
+        let mine = entries.filter { $0.uid == owner || $0.uid == 0 }
+        let bundles = ClientIdentity.clientBundles(table: mine, bundleID: { self.bundleIdentifier($0) })
         let mains = Set(bundles.compactMap { bundle in
             bundleExecutableName(bundle).map { BundleInfo.executablePath(bundle: bundle, name: $0) }
         })
@@ -35,7 +39,12 @@ extension Helper {
     /// their parent was being stopped) and for what has not stopped yet.
     func freeze() {
         guard owner != 0, !record.protectedApps.isEmpty || !record.frozen.isEmpty else { return }
-        let first = table.read()
+        // Without the process table nothing is planned, and no record is dropped: the next pass
+        // (the 200 ms watcher, the recheck every second, the next decision) tries again.
+        guard let first = table.read() else {
+            log.write("the process table could not be read: this pass stopped nothing")
+            return
+        }
         let rules = freezeRules(first)
         let sent = stopPass(FreezeScope.replan(FreezePlan(records: record.frozen, rules: rules), after: first), table: first)
         guard sent > 0 else {
@@ -44,7 +53,7 @@ extension Helper {
         }
         // A stop takes effect when the process's threads next run: a moment, not at once.
         usleep(20_000)
-        let second = table.read()
+        guard let second = table.read() else { return }
         let plan = FreezeScope.replan(FreezePlan(records: record.frozen, rules: rules), after: second)
         if plan.records.contains(where: { !ProcessTable.isHeld($0.pid, start: $0.startTime) }) { stopPass(plan, table: second) }
         noteWebContent(second)
@@ -116,13 +125,19 @@ extension Helper {
     var frozenOwner: UInt32 { record.ownerUID ?? owner }
 
     /// Continues every recorded process that is still the one stopped, and forgets the records.
+    /// No table is needed: `ProcessTable.signal` looks at each pid itself, at the moment of the
+    /// signal, and continues it only while it holds the recorded start time and runs as the owner.
+    /// A thaw that depended on a table could be handed an empty one, continue nothing and forget
+    /// every record, leaving the apps stopped for good (review HS-4, HR-4).
     func thawAll(reason: String) {
         guard !record.frozen.isEmpty else { return }
-        let entries = table.read()
-        let due = Set(FreezeScope.thawTargets(record.frozen, in: entries))
         var count = 0
-        for target in record.frozen where due.contains(target.pid) {
-            if ProcessTable.signal(SIGCONT, pid: target.pid, start: target.startTime, owner: frozenOwner) { count += 1 }
+        var continued = Set<Int32>()
+        for target in record.frozen where !continued.contains(target.pid) {
+            if ProcessTable.signal(SIGCONT, pid: target.pid, start: target.startTime, owner: frozenOwner) {
+                count += 1
+                continued.insert(target.pid)
+            }
         }
         record.frozen = []
         stoppedSeen = []
@@ -130,19 +145,19 @@ extension Helper {
         log.write("thawed \(count) processes: \(reason)")
     }
 
-    /// Continues the processes of apps that are no longer protected.
+    /// Continues the processes of apps that are no longer protected (each checked at the moment of
+    /// its signal, as in `thawAll`).
     func thawUnprotected() {
         let protected = Set(record.protectedApps.map { $0.bundleID.lowercased() })
         let leaving = record.frozen.filter { !protected.contains($0.bundleID.lowercased()) }
         guard !leaving.isEmpty else { return }
-        let entries = table.read()
-        let due = Set(FreezeScope.thawTargets(leaving, in: entries))
-        for target in leaving where due.contains(target.pid) {
-            ProcessTable.signal(SIGCONT, pid: target.pid, start: target.startTime, owner: frozenOwner)
+        var continued = Set<Int32>()
+        for target in leaving where !continued.contains(target.pid) {
+            if ProcessTable.signal(SIGCONT, pid: target.pid, start: target.startTime, owner: frozenOwner) { continued.insert(target.pid) }
         }
         record.frozen.removeAll { !protected.contains($0.bundleID.lowercased()) }
         saveRecord()
-        log.write("continued \(due.count) processes of apps no longer protected")
+        log.write("continued \(continued.count) processes of apps no longer protected")
     }
 
     /// A protected app's main process whose coalition cannot be read: its web content cannot be
@@ -176,7 +191,7 @@ extension Helper {
         let stamp = "\(info.st_mtimespec.tv_sec).\(info.st_mtimespec.tv_nsec).\(info.st_ino).\(info.st_size)"
         if let cached = bundleIDs[bundle], cached.stamp == stamp { return (cached.id, cached.executable) }
         let read = RootFiles.bundleInfo(bundle)
-        if bundleIDs.count > 512 { bundleIDs.removeAll() }
+        if bundleIDs.count > 4096 { bundleIDs.removeAll() }
         bundleIDs[bundle] = (stamp, read.identifier, read.executable)
         return (read.identifier, read.executable)
     }

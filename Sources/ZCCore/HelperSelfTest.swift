@@ -61,6 +61,29 @@ public struct HelperSelfTest: Equatable, Codable, Sendable, CustomStringConverti
         return runtime && forbidden.isEmpty && pin
     }
 
+    /// What each check found, as the window shows it (`SelfTestCheck`, `SelfTestVerdict`): words
+    /// only, never a value. The helper sends them with its status; without them the window could
+    /// only say that the self-test gave no result.
+    /// - System Integrity Protection: on passes; off, or only partly on, is to know.
+    /// - The zone list: names listed pass; none means the helper replaces the link itself.
+    /// - DNS: no resolver on this Mac, or one that is the VPN client's, passes; another program
+    ///   answering is to look at.
+    /// - The Preboot copy: naming the zone of the link passes; stale or unreadable is to know.
+    /// - Location Services and the automatic time zone: readable passes (whether they are on is
+    ///   the lock's and the fixes' business); unreadable is to know.
+    /// - The agent's signing: sound passes, unsound fails, unreadable is unknown.
+    public var verdicts: [String: String] {
+        var found: [SelfTestCheck: SelfTestVerdict] = [:]
+        found[.systemIntegrity] = sip == .enabled ? .pass : .attention
+        found[.zoneList] = (listedZones ?? 0) > 0 ? .pass : .attention
+        found[.resolver] = resolverIsClient == false ? .attention : .pass
+        found[.preboot] = preboot == .current ? .pass : .attention
+        found[.locationServices] = locationServices == nil ? .attention : .pass
+        found[.automaticZone] = automaticZone == nil ? .attention : .pass
+        found[.agentSigning] = agentSound.map { $0 ? .pass : .fail } ?? .unknown
+        return Dictionary(uniqueKeysWithValues: found.map { ($0.key.rawValue, $0.value.rawValue) })
+    }
+
     /// Sorted keys, for the installer and CI.
     public func json() -> String {
         let encoder = JSONEncoder()

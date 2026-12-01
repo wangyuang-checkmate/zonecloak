@@ -48,9 +48,14 @@ final class ZoneGuardTests: XCTestCase {
         XCTAssertEqual(history, [t0, t0 + 60])
         // A third time within the ten minutes: a fight the helper does not win.
         XCTAssertEqual(decide(link: "Europe/Berlin", history: history, at: t0 + 120), .alarm)
-        // And it stands, ten minutes later or a day later, until the history is cleared.
-        XCTAssertEqual(decide(link: "Europe/Berlin", history: history, at: t0 + 3_600), .alarm)
-        XCTAssertEqual(decide(link: "Europe/Berlin", history: history, at: t0 + 86_400), .alarm)
+        // It stands while the last rewrite is less than ten minutes old...
+        XCTAssertEqual(decide(link: "Europe/Berlin", history: history, at: t0 + 60 + ZoneGuard.window - 1), .alarm)
+        // ...then the zone is put back once more: the cause may be gone (review HR-5).
+        XCTAssertEqual(decide(link: "Europe/Berlin", history: history, at: t0 + 60 + ZoneGuard.window), .rewrite)
+        XCTAssertEqual(decide(link: "Europe/Berlin", history: history, at: t0 + 86_400), .rewrite)
+        // A change right after that one: the alarm again, at once.
+        history = ZoneGuard.recordRewrite(at: t0 + 60 + ZoneGuard.window, history: history)
+        XCTAssertEqual(decide(link: "Europe/Berlin", history: history, at: t0 + 60 + ZoneGuard.window + 30), .alarm)
         XCTAssertEqual(decide(link: "Europe/Berlin", history: [], at: t0 + 86_400), .rewrite)
     }
 
@@ -63,7 +68,7 @@ final class ZoneGuardTests: XCTestCase {
         }
         XCTAssertEqual(decide(link: "Europe/Berlin", history: [t0, t0 + ZoneGuard.window], at: t0 + 2 * ZoneGuard.window), .rewrite,
                        "exactly ten minutes apart is not within ten minutes")
-        XCTAssertEqual(decide(link: "Europe/Berlin", history: [t0, t0 + ZoneGuard.window - 0.001], at: t0 + 2 * ZoneGuard.window), .alarm)
+        XCTAssertEqual(decide(link: "Europe/Berlin", history: [t0, t0 + ZoneGuard.window - 0.001], at: t0 + ZoneGuard.window + 1), .alarm)
     }
 
     func testAClockSetBackGivesNoExtraRewrite() {
@@ -142,7 +147,10 @@ final class ZoneGuardTests: XCTestCase {
                 if let current = link, ZoneCatalog.isPassable(current), ZoneCatalog.equivalent(current, tokyo) {
                     XCTAssertEqual(decision, .ok, "run \(run)")
                 }
-                if alarmed, decision != .ok { XCTAssertEqual(decision, .alarm, "run \(run): the alarm stands") }
+                // The alarm stands while the last rewrite is less than ten minutes old.
+                if alarmed, decision != .ok, let last = performed.last, now - last < ZoneGuard.window {
+                    XCTAssertEqual(decision, .alarm, "run \(run): the alarm stands")
+                }
                 switch decision {
                 case .rewrite:
                     rewrites += 1

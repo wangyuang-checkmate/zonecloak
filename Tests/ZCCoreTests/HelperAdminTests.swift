@@ -157,6 +157,37 @@ final class HelperAdminTests: XCTestCase {
         XCTAssertTrue(test.json().contains("\"preboot\":\"stale\""))
     }
 
+    /// The window shows the self-test from these words; a status without them made the window
+    /// say, after every self-test, that the helper did not answer (review HR-7).
+    func testTheSelfTestGivesTheWindowAVerdictForEveryCheck() throws {
+        let sound = HelperSelfTest(sip: .enabled, listedZones: 443, resolverIsClient: true, preboot: .current, locationServices: false,
+                                   automaticZone: false, agentRuntime: true, agentForbiddenEntitlements: [], agentMatchesPin: true, at: 1)
+        XCTAssertEqual(Set(sound.verdicts.keys), Set(SelfTestCheck.allCases.map(\.rawValue)))
+        XCTAssertTrue(sound.verdicts.values.allSatisfy { $0 == SelfTestVerdict.pass.rawValue })
+
+        let worrying = HelperSelfTest(sip: .disabled, listedZones: nil, resolverIsClient: false, preboot: .stale, locationServices: nil,
+                                      automaticZone: nil, agentRuntime: true, agentForbiddenEntitlements: ["com.apple.security.get-task-allow"],
+                                      agentMatchesPin: true, at: 1)
+        XCTAssertEqual(worrying.verdicts, ["systemIntegrity": "attention", "zoneList": "attention", "resolver": "attention", "preboot": "attention",
+                                           "locationServices": "attention", "automaticZone": "attention", "agentSigning": "fail"])
+        var partly = sound
+        partly.sip = .unknown
+        partly.resolverIsClient = nil     // nothing answers DNS on this Mac: nothing to look at
+        partly.preboot = .unreadable
+        partly.agentMatchesPin = nil
+        XCTAssertEqual(partly.verdicts["systemIntegrity"], "attention")
+        XCTAssertEqual(partly.verdicts["resolver"], "pass")
+        XCTAssertEqual(partly.verdicts["preboot"], "attention")
+        XCTAssertEqual(partly.verdicts["agentSigning"], "unknown")
+
+        // They pass the status's own rule for self-test words, and travel with it.
+        let status = HelperStatus(record: HelperRecord(), lock: LockState(frozen: false, reasons: [], since: 0), exit: .unconfirmed,
+                                  fixes: [:], cannotHide: [], selfTest: worrying.verdicts)
+        XCTAssertEqual(status.selfTest, worrying.verdicts)
+        let decoded = try JSONDecoder().decode(HelperStatus.self, from: JSONEncoder().encode(status))
+        XCTAssertEqual(decoded.selfTest, worrying.verdicts)
+    }
+
     func testTheLogDropsZonesAndAddresses() {
         XCTAssertEqual(HelperLogText.line("zone is Asia/Tokyo now"), "zone is <redacted> now")
         XCTAssertEqual(HelperLogText.line("link=/var/db/timezone/zoneinfo/America/Los_Angeles."), "<redacted>")
