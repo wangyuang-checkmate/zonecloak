@@ -1,1 +1,0 @@
-2026-11-30T07:54:21Z started for a command, version 0.1.0-dev, process 37569, waited 0.0 s for the state directory

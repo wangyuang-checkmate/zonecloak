@@ -1,5 +1,0 @@
-On    America/New_York UTC-5 · manual
-⚠ an app is running in the wrong zone
-⚠ not protected after login
-Safari    waiting for you to quit it; reopens by itself    [Cancel]
-config.json held entries that cannot be used; they were left out: UTC (the file as it was is kept next to it)
