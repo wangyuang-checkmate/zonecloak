@@ -1,0 +1,14 @@
+2026-12-01T06:04:41Z started for a command, version 0.2.1-dev, process 4346, waited 0.0 s for the state directory
+2026-12-01T06:04:41Z window at start: no (started to answer a command); 225 s after the login, login item not-found, marked as a login-item start: false, opened by event oapp
+2026-12-01T06:04:50Z process 4670, started, leaves after 0.1 s: the app is already running as process 4346; asked process 4346 for its window
+2026-12-01T06:04:53Z started, version 0.2.1-dev, process 4840, waited 0.0 s for the state directory
+2026-12-01T06:04:53Z window at start: yes (opened by a person); 237 s after the login, login item not-found, marked as a login-item start: false, opened by event oapp
+2026-12-01T06:04:55Z started for a command, version 0.2.1-dev, process 4879, waited 0.0 s for the state directory
+2026-12-01T06:04:55Z window at start: no (started to answer a command); 239 s after the login, login item not-found, marked as a login-item start: false, opened by event oapp
+2026-12-01T06:04:56Z started for a command, version 0.2.1-dev, process 4895, waited 0.0 s for the state directory
+2026-12-01T06:04:56Z window at start: no (started to answer a command); 240 s after the login, login item not-found, marked as a login-item start: false, opened by event oapp
+2026-12-01T06:06:07Z started for a command, version 0.2.1-dev, process 7200, waited 0.0 s for the state directory
+2026-12-01T06:06:08Z window at start: no (started to answer a command); 312 s after the login, login item not-found, marked as a login-item start: false, opened by event oapp
+2026-12-01T06:06:26Z asking test.zcfixture.Window to quit
+2026-12-01T06:06:51Z started for a command, version 0.2.1-dev, process 8503, waited 0.0 s for the state directory
+2026-12-01T06:06:52Z window at start: no (started to answer a command); 356 s after the login, login item not-found, marked as a login-item start: false, opened by event oapp

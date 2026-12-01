@@ -1,0 +1,4 @@
+{"active":false,"controls":["nav.overview","nav.apps","nav.zone","nav.check","nav.settings","banner.limits.check","overview.enabled","overview.zone.change","overview.steps.zone.go","overview.steps.apps.go","overview.steps.login.on","overview.steps.check.go"],"dark":false,"frame":[72,97,880,628],"frontmost":"com.apple.finder","key":false,"onScreen":false,"page":"overview","policy":"accessory","scale":1,"screen":[1024,768],"screenScale":1,"screenVisible":[1024,676],"visible":false,"window":83}
+
+visible: false
+policy: accessory
