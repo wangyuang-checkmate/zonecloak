@@ -1,0 +1,2 @@
+[13:03:03] verdict: W1 = FAIL (the resource coalition does not match whom launchd holds responsible (see w1-summary.json))
+[13:03:08] verdict: E1b = FAIL (diskutil apfs updatePreboot ran but the Preboot copy of the zone stayed as it was)
