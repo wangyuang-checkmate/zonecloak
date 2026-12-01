@@ -1,0 +1,11 @@
+    coalition: 988
+    checkin time = 15 seconds ago, 2026/12/01 01:08:44 ( 15.0113 seconds ago )
+33) "ZoneCloak" ASN:0x0-0x58058: (in front) 
+    bundleID="app.zonecloak.ZoneCloak"
+    bundle path="/Users/runner/work/zonecloak/zonecloak/dist/apps/x27/ZoneCloak.app"
+    executable path="/Users/runner/work/zonecloak/zonecloak/dist/apps/x27/ZoneCloak.app/Contents/MacOS/zonecloak"
+    pid = 2796 type="Foreground" flavor=3 Version="41" fileType="APPL" creator="????" Arch=ARM64 
+    coalition: 992
+    launch time =  4 seconds ago, 2026/12/01 01:08:55 ( 3.76594 seconds ago )
+    checkin time = 4 seconds ago, 2026/12/01 01:08:55 ( 3.69432 seconds ago )
+    launch to checkin time: 0.0716143 seconds

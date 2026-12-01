@@ -1,0 +1,33 @@
+[01:07:25] step: hello plain (x27)
+[01:07:25] step: hello with zone (x27)
+{
+ "build": "x27",
+ "controlHasNoTZ": true,
+ "controlZone": "GMT",
+ "foundationFollowsTZ": true,
+ "launchedByLaunchd": true,
+ "libcFollowsTZ": true,
+ "openEnvWorks": true,
+ "os": "Version 26.7.2 (Build 25G332)",
+ "version": "0.2.0-dev"
+}[01:07:26] step: open --env reaches the app (x27)
+[01:07:26] step: Foundation follows TZ (x27)
+[01:07:26] step: libc follows TZ (x27)
+[01:07:26] step: command line: version (x27)
+[01:07:27] step: command line: usage error is exit 2 (x27)
+[01:07:27] step: the app starts on demand and answers (x27)
+[01:07:27] step: the app is running (x27)
+[01:07:28] step: zone (x27)
+[01:07:28] step: status as JSON (x27)
+[01:07:28] step: self-check (x27)
+[01:07:39] step: the self-check verified everything it looked at (x27)
+[01:07:40] step: a rule with automatic repair for Safari (x27)
+[01:07:40] step: self-check with session and browsers (x27)
+[01:08:42] step: the self-check verified all four browsers (x27)
+[01:08:42] step: the same report has the session check (x27)
+[01:08:42] step: the engine left the self-check's own Safari alone (x27)
+[01:08:42] step: the rule for Safari is removed again (x27)
+[01:08:45] step: the self-check left no browser running without saying so (x27)
+[01:08:46] step: the self-check left no files behind (x27)
+[01:08:51] step: quit (x27)
+[01:08:53] step: the app is gone (x27)
