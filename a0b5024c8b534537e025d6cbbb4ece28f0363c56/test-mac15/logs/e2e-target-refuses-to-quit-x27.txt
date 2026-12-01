@@ -1,0 +1,11 @@
+zone set to Asia/Tokyo
+rule: ZCFixture → follow (ask)
+pids=['38758'], report: pid=38758 zone=GMT TZ=None
+ZCFixture did not quit within 6 s. It reopens by itself once it quits.
+state: waitingQuit
+process 38758 stayed for 5 s
+cancelled: ZCFixture will not be reopened when it quits
+state: needsRelaunch
+ZCFixture did not quit within 6 s. It reopens by itself once it quits.
+pids=['39388'], report: pid=39388 zone=Asia/Tokyo TZ=Asia/Tokyo
+state: active
