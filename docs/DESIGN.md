@@ -1,6 +1,6 @@
 # ZoneCloak 设计说明
 
-ZoneCloak 是一个 macOS 菜单栏工具：让选中的应用（或全部应用）在启动时就带着指定的时区，并提供可选的出口同步与浏览器加固。本文记录架构、引擎规则、已核实的事实及其来源，以及仍待实验裁决的问题。
+ZoneCloak 是一个 macOS 工具。0.3 起，一个系统助手（root）让整台 Mac 的系统时区跟随 VPN 出口，并在出口没有核实时冻结用户指定的应用；ZoneCloak 本身以用户身份在后台运行，测量出口、只读 VPN 客户端的控制接口、显示窗口（§8、§9）。0.1–0.2 的做法（在启动时把时区交给单个应用）记在 §1–§3，作为历史和实测依据。本文记录架构、规则、已核实的事实及其来源、实验结果，以及仍待裁决的问题。
 
 标注约定：**[已核实]** 读过一手来源或实测过，后面给出来源；**[待实验 Sx]** 由 CI 实验裁决；**[待本机]** CI 测不到，只能在真实的 Mac 上确认。
 
@@ -335,6 +335,25 @@ actual(p)   = 环境可读 ? (其中的 TZ ?? systemZone) : (台账里的显式 
 | W1 WebKit 进程归属 | 判定规则过严，实质成立 | Safari 的资源 coalition（`proc_pidinfo` flavor 20，任何进程都能读）里是 Safari、它的 WebContent 和 Networking 进程（与 `launchctl procinfo` 的“责任进程”完全一致），以及为 Safari 工作的 XPC 服务（SearchHelper、SandboxBroker、打开/存储面板、QuickLook、音频沙盒助手）：这些都该与 Safari 一起冻结。系统库的责任进程查询也可用且一致。Chrome 的 9 个子进程都在它自己的 coalition 里。冻结范围因此取“受保护应用主进程的资源 coalition”加它的进程树 |
 | E1b Preboot | 失败 | `diskutil apfs updatePreboot /` 正常结束（2–3 s），但不更新时区副本。SIP 开启时没有别的办法改它：助手每次改完时区都核对一遍，不一致就在“这台 Mac 上藏不住的”里如实列出 |
 
+### 0.3.0 端到端（z3；2026-12-01；同上三个系统）
+
+`ci/z3.sh`：先装已发布的 0.2.1 并设好规则和登录项，再用 README 的原样命令更新；起两个 root 的 mihomo（一个当节点，只开 mixed 端口、直连出网；一个当客户端，TUN、假 IP DNS、全局模式经节点），把系统 DNS 手动指到隧道里；受保护的是一个测试应用和 Safari（打开一个页面）。结果在 `ci-results` 分支的各提交目录下 `test-mac{15,26,27}/data/z3-*`。
+
+| 检查 | 结果 |
+|---|---|
+| 从 0.2.1 更新 | 规则里的应用交到助手的受保护列表；0.2 的登录项关闭；代理由 launchd 运行，被 `quit` 之后 10 s 内回来 |
+| 出口核实、时区跟随 | 出口经节点核实后，助手经 systemsetup 改系统时区，测试应用读到新时区 |
+| 冻结 | 客户端内核一停，受保护的进程（测试应用、Safari 和它资源 coalition 里的 12 个左右进程）全部停下：第 2 轮 8.5–8.9 s（等下一次定时读取网络），改为监听路由套接字后 0.40–0.83 s。冻结期间新开的受保护应用 0.05 s 内被停 |
+| 解冻、换节点、注销 | 内核回来、出口重新核实后解冻；换节点先冻结、核实后解冻；`debug session-ending` 走与 `willPowerOffNotification` 相同的路径：注销时解冻，`session-resumed`（注销被取消）后再冻结 |
+| 管理员授权 | 规则 `dev.lumen.helper.manage` 按安装的样子登记；一个临时管理员给对密码放行，没有批准或密码错误都拒绝，批准不被缓存 |
+| 卸载 | 发布的卸载命令：助手先改回各项修复和系统时区，再取下助手、数据、授权规则、App、代理和状态目录；之后一样不留，受保护的应用都在运行 |
+
+端到端找出、并已修掉的问题：
+- **路由变化看不见**：客户端的 TUN 只增删自己的路由（mihomo 是 0/1 与 128/1），`State:/Network/Global/IPv4` 不变，所以内核停了要等下一次定时读取（10 s）。助手现在读路由套接字（route(4)）：增删改路由（链路层为邻居建的、为使用中的目的地克隆的除外）、增删地址、网卡起落，0.1 s 内重读网络（`RouteMessage`；消息类型、标志与头部布局取自 xnu `bsd/net/route.h`）。
+- **助手做的链接别人读不了**：助手以 umask 077 运行；xnu 建符号链接时给它 `ACCESSPERMS & ~umask`，`readlink` 又要对链接本身有读权限（`bsd/vfs/vfs_syscalls.c` 的 `symlinkat_internal`、`readlinkat_internal`）[已核实]。所以助手自己做的 `/etc/localtime`（直接改链接的退路、卸载时的还原）是 0700，root 之外谁都读不出它指向哪里，Foundation 于是在所有应用里报告 GMT。新链接在换上去之前先 `lchmod` 成 0755（tzlinkd 做的链接也是 0755）。
+- **xpcproxy 的路径被记住**：launchd 先以 `xpcproxy` 起应用，再在同一个 pid、同一个启动时间里换成应用本身。助手的进程表按 (pid, 启动时间) 记住可执行文件的路径，若恰好在两者之间读到，就一直当它是 xpcproxy，Safari 的主进程从此不被冻结（26.7 上出现）。现在键里加上内核名，路径与内核名对不上就重读；200 ms 的看守把“某个 pid 换了程序”也当作新来的。
+- 卸载时的还原顺序改为先改回各项修复（放回所选城市、打开定位服务可能让系统再写一次时区），最后改回时区链接，之后再盯 3 s，被改动就再改回一次。
+
 ## 6. 待裁决的问题
 
 | 实验 | 问题 | 失败时的退路 |
@@ -388,3 +407,32 @@ actual(p)   = 环境可读 ? (其中的 TZ ?? systemZone) : (台账里的显式 
 - 几个接口都回答且说法一致，算同一个客户端；说法不一致时以 TUN 网卡与默认路由出口一致的那个为准，否则都不采信。全局模式下 GLOBAL 停在 DIRECT 上，等于不经节点。
 - 回答了的接口只被当作“它自己说的”：冻结锁仍以路由、DNS、出口的独立判断为准。
 - 实测：实验 K1 在 runner 上跑真的 mihomo（按 SHA-256 固定版本），逐一检验以上五种暴露方式和“密钥不对 → 上锁”。
+
+## 9. 0.3.0 的规则
+
+部件与位置：
+- 系统助手 `dev.lumen.helper`（root）：程序 `/Library/PrivilegedHelperTools/dev.lumen.helper`，由 `/Library/LaunchDaemons/dev.lumen.helper.plist` 开机即运行（KeepAlive）；数据 `/Library/Application Support/dev.lumen.helper/`（记录、钉住的散列、属主、日志、管理请求，都只有 root 能读写）；公开目录 `…/dev.lumen.helper.pub/helper.pin`；授权规则 `dev.lumen.helper.manage`（用户类、admin 组、timeout 0、不共享：每次都问）。
+- ZoneCloak（代理）：用户的 LaunchAgent `dev.lumen.agent` 运行 `/Applications/ZoneCloak.app`（归 root）；状态在 `~/Library/Application Support/ZoneCloak/`。
+
+信任：
+- 助手的 XPC 只接受安装时登记的那一份 App：`setConnectionCodeSigningRequirement` 钉 cdhash（root 在暂存副本上算出），再核对属主的 uid；代理按 `.privileged` 查找服务并核对助手的散列。App 以加固运行时签名。
+- 代理只能提交“测得的出口、它算出的时区、客户端给的证据”，不能指定时区。助手用自己的记录判断出口是不是家里的网络（家庭特征加盐保存，只有 root 能读），拒绝时不说原因，状态里也不带真实时区。
+- 更改保护（受保护的应用、总开关、手动时区）由代理带一个空的授权引用发来，助手以 `ExtendRights | InteractionAllowed` 为上面的规则要授权：每次都要管理员批准。
+- root 的维护命令 `dev.lumen.helper admin …`（status、set-protected、set-enabled、restore-all、self-test）只有 root 能运行；助手在运行时经只有 root 能写的目录转交。
+
+改系统时区：
+- 只在链接不是已接受的时区时才写，而且总在一次“过渡”里：先冻结受保护的应用，再写，核实链接，再由锁重新决定。
+- 先用 `systemsetup -settimezone <它列出的名字>`（经 tzlinkd，系统自己的记账一并更新；tzlinkd 先删后建，链接要等，不能只读一次）；没成功才直接改链接：在旁边做一个指向 `/var/db/timezone/zoneinfo/<名字>` 的新链接（0755），一步换上，再发 `SignificantTimeChangeNotification`。
+- 别的程序改了时区：先冻结再改回；10 分钟内超过 2 次就不再改回，改为报警（`ZoneGuard`）。
+- Preboot 卷里的副本在 SIP 开启时写不了：只比较、只报告。
+
+冻结锁：
+- 原因是一个封闭的集合（`LockReason`）：网络（没有网络、没有隧道、只有系统代理、代理没人听、自动代理、路由/IPv6/DNS 不明或在隧道外）、客户端（不是全局、TUN 关）、出口（未核实、直连、不稳定、停止跟随）、时区（不符、正在改）、系统设置（自动设定时区或定位服务开着、读不到）、代理（沉默、不是登记的那一份）、电源（要睡眠、醒来未核实）。
+- 触发重新判断的：`SCDynamicStore` 的全局 IPv4、IPv6、DNS、代理键；路由套接字；时区链接的通知；电源；代理的报告与提示；每 10 s 一次的定时读取。
+- 冻结范围（`FreezeScope`）：受保护应用的可执行文件、它主进程的资源 coalition、它们的子进程；排除 ZoneCloak、助手、VPN 客户端及其 coalition。每个进程先记入记录（存盘）再发 `SIGSTOP`；冻结期间 200 ms 看一次有没有新进程或换了程序的进程，每秒核对一次被别人继续的进程并再停；解冻只继续记录里 (pid, 启动时间) 仍对得上的进程。助手收到 `SIGTERM` 时全部解冻再退出。
+- 助手 15 s 没有应答时，代理自己按同样的规则冻结它能看到的本用户进程（先记录再停）；助手重新应答后交还给它，或在锁已解除时继续这些进程。
+
+还原（`restore-all`，卸载的第一步）：受保护的应用冻结着；先改回各项修复，再改回时区链接（系统列出的名字经 systemsetup，否则直接改链接），盯 3 s；记录忘掉已接受的时区，保护关闭，然后解冻。时区没能改回时原值留在记录里，卸载器停下。
+
+隐私卫生：真实时区、真实城市、任何形式的 IP、家庭特征都不进用户能读的文件、日志、窗口和命令行输出；助手的日志只写结论（“写了时区（systemsetup）”），不写名字；出口地址只在代理的内存和交给助手的请求里。
+
