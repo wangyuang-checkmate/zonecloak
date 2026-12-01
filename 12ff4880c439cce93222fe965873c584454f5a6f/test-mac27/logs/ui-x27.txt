@@ -1,2 +1,0 @@
-[22:44:08] step: ui: this machine's screen and capture tool (x27)
-[22:44:09] step: ui: the bundle has its icon (x27)

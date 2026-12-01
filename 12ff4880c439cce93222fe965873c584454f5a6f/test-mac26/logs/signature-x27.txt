@@ -1,6 +1,0 @@
---prepared:/Users/runner/work/zonecloak/zonecloak/dist/apps/x27/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app
---validated:/Users/runner/work/zonecloak/zonecloak/dist/apps/x27/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app
---prepared:/Users/runner/work/zonecloak/zonecloak/dist/apps/x27/ZoneCloak.app/Contents/Helpers/ZCProbe.app
---validated:/Users/runner/work/zonecloak/zonecloak/dist/apps/x27/ZoneCloak.app/Contents/Helpers/ZCProbe.app
-/Users/runner/work/zonecloak/zonecloak/dist/apps/x27/ZoneCloak.app: valid on disk
-/Users/runner/work/zonecloak/zonecloak/dist/apps/x27/ZoneCloak.app: satisfies its Designated Requirement
