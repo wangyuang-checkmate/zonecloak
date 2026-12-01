@@ -87,6 +87,7 @@ main() {
   old_was_running=0   # a legacy version is started again after a failure only if it was running
   login_item_off=0    # this script switched the legacy version's login item off
   agent_was_loaded=0  # the 0.3 agent was in launchd before this script took it out
+  legacy_config=0     # 0.2's configuration was in the state directory: its protected list is handed over
   attention=0         # installed, but something needs attention: exit 3
   advice_zh=''        # what the person can do about a failure, said after things were put back
   advice_en=''
@@ -318,7 +319,7 @@ main() {
     esac
     # Stopped after the new version was in place and before 0.2's list reached the helper (at
     # sudo's prompt for it): said now, as no later run hands it over (review INST-4).
-    if [ "$phase" = installed ] && [ "$old_kind" = legacy ] && [ -f "$migration_file" ] && [ ! -L "$migration_file" ] \
+    if [ "$phase" = installed ] && [ "$legacy_config" -eq 1 ] && [ -f "$migration_file" ] && [ ! -L "$migration_file" ] \
       && plutil -extract "protectedApps.0.bundlePath" raw -o - "$migration_file" >/dev/null 2>&1 </dev/null; then
       warn "0.2 规则里的 App 没能交给系统助手保护；请在 ZoneCloak 窗口的「App」页加上要保护的 App" \
            "The apps of the 0.2 rules could not be handed to the system helper; add the apps to protect on the Apps page of ZoneCloak's window."
@@ -1031,8 +1032,9 @@ main() {
   fi
   migration_file="$state_dir/migrated-protected.json"
   # 0.2's configuration, which the new agent turns into that list at its first start.
-  legacy_config=0
-  if [ "$old_kind" = legacy ] && [ -f "$state_dir/config.json" ]; then legacy_config=1; fi
+  # Also when the 0.2 app itself is gone (dragged to the Trash when macOS's App Management would
+  # not let it be moved aside): the configuration is what the list is made from.
+  if [ "$old_kind" != current ] && [ -f "$state_dir/config.json" ]; then legacy_config=1; fi
 
   local_zip="${ZC_INSTALL_ZIP:-}"
 
@@ -1301,7 +1303,7 @@ main() {
   # here, and the file goes once the helper has it, so that no later run hands it over again.
   # The agent writes the list once it has read 0.2's configuration; one that started late gets a
   # little longer. Without it, nothing can be handed over, and no later run reads it (review INST-4).
-  if [ "$old_kind" = legacy ] && [ "$legacy_config" -eq 1 ]; then
+  if [ "$legacy_config" -eq 1 ]; then
     waited=0
     while [ ! -f "$migration_file" ] && [ "$waited" -lt 10 ]; do
       waited=$((waited + 1))
@@ -1323,7 +1325,7 @@ main() {
     fi
     rm -f "$migration_file" 2>/dev/null
   fi
-  if [ "$old_kind" = legacy ] && [ -f "$migration_file" ] && [ ! -L "$migration_file" ]; then
+  if [ "$legacy_config" -eq 1 ] && [ -f "$migration_file" ] && [ ! -L "$migration_file" ]; then
     set --
     index=0
     while [ "$index" -lt 32 ]; do
