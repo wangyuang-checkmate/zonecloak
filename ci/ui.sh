@@ -509,7 +509,8 @@ s_scene_switch() {
 s_scene_check() {
   press nav.check || return 1
   press check.run || return 1
-  page_has "Checking" 10 || return 1
+  # The check can be over before the page is first looked at (seen on macOS 27.0.1).
+  page_has "Checking" 10 || page_has "## Result" 1 || return 1
   window scene-check-running >/dev/null || return 1
   page_has "## Result" 180 || return 1
   page_has "The core mechanism works on this Mac." || return 1

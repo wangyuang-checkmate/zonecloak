@@ -128,8 +128,11 @@ final class EnvironmentTests: XCTestCase {
             expect("automaticZone", with { $0.locationServices = false; $0.automaticZone = automatic }, .good, .envAutomaticZoneMoot)
         }
         for location in [true, nil] as [Bool?] {
-            expect("automaticZone", with { $0.locationServices = location; $0.automaticZone = true }, .problem, .envAutomaticZoneOn,
-                   advice: .envAdviceAutomaticZone)
+            expect("automaticZone", with { $0.locationServices = location; $0.automaticZone = true; $0.automaticZoneConfirmed = true },
+                   .problem, .envAutomaticZoneOn, advice: .envAdviceAutomaticZone)
+            // The older record is not taken either way: on the runners it said "on" while the switch was off.
+            expect("automaticZone", with { $0.locationServices = location; $0.automaticZone = true; $0.automaticZoneConfirmed = false },
+                   .attention, .envAutomaticZoneOldRecord, advice: .envAdviceAutomaticZone)
             expect("automaticZone", with { $0.locationServices = location; $0.automaticZone = false; $0.automaticZoneConfirmed = true },
                    .good, .envAutomaticZoneOff)
             // An old record saying "off" is not taken for the setting.
@@ -256,17 +259,32 @@ final class EnvironmentTests: XCTestCase {
 
     func testTheSystemProxyIsReadFromItsEnabledEntries() {
         typealias Entry = EnvironmentParse.ProxyEntry
-        XCTAssertEqual(EnvironmentParse.proxy(entries: [], automatic: false, listening: []), .none)
-        XCTAssertEqual(EnvironmentParse.proxy(entries: [Entry(host: " ", port: 7890)], automatic: false, listening: []), .none)
-        XCTAssertEqual(EnvironmentParse.proxy(entries: [Entry(host: "127.0.0.1", port: 7890)], automatic: true, listening: [7890]),
-                       .automatic, "auto-configuration decides on its own")
-        XCTAssertEqual(EnvironmentParse.proxy(entries: [Entry(host: "127.0.0.1", port: 7890), Entry(host: "localhost", port: 7891)],
-                                              automatic: false, listening: [7890, 7891]), .local(listening: true))
-        XCTAssertEqual(EnvironmentParse.proxy(entries: [Entry(host: "127.0.0.1", port: 7890), Entry(host: "::1", port: 7891)],
-                                              automatic: false, listening: [7890]), .local(listening: false))
-        XCTAssertEqual(EnvironmentParse.proxy(entries: [Entry(host: "127.0.0.1", port: 7890), Entry(host: "192.168.1.2", port: 8080)],
-                                              automatic: false, listening: [7890]), .remote)
-        XCTAssertEqual(EnvironmentParse.proxy(entries: [Entry(host: "proxy.example", port: 3128)], automatic: false, listening: []), .remote)
+        func proxy(_ entries: [Entry], automatic: Bool = false, open ports: Set<Int> = []) -> (EnvironmentFacts.Proxy, [Entry]) {
+            var asked: [Entry] = []
+            let found = EnvironmentParse.proxy(entries: entries, automatic: automatic) { entry in
+                asked.append(entry)
+                return ports.contains(entry.port)
+            }
+            return (found, asked)
+        }
+        XCTAssertEqual(proxy([]).0, .none)
+        XCTAssertEqual(proxy([Entry(host: " ", port: 7890)]).0, .none)
+        XCTAssertEqual(proxy([Entry(host: "127.0.0.1", port: 7890)], automatic: true, open: [7890]).0, .automatic,
+                       "auto-configuration decides on its own")
+        XCTAssertEqual(proxy([Entry(host: "127.0.0.1", port: 7890), Entry(host: " localhost", port: 7891)], open: [7890, 7891]).0,
+                       .local(listening: true))
+        XCTAssertEqual(proxy([Entry(host: "127.0.0.1", port: 7890), Entry(host: "::1", port: 7891)], open: [7890]).0,
+                       .local(listening: false))
+        let remote = proxy([Entry(host: "127.0.0.1", port: 7890), Entry(host: "192.168.1.2", port: 8080)], open: [7890])
+        XCTAssertEqual(remote.0, .remote)
+        XCTAssertEqual(remote.1, [], "nothing is looked at for a proxy on another machine")
+        XCTAssertEqual(proxy([Entry(host: "proxy.example", port: 3128)]).0, .remote)
+    }
+
+    func testAnEmptyAnswerFromNetstatIsNotASocketList() {
+        XCTAssertTrue(EnvironmentParse.isSocketList("Active Internet connections (including servers)\nProto Recv-Q Send-Q  Local Address\n"))
+        XCTAssertFalse(EnvironmentParse.isSocketList(""), "macOS 27.0.1 printed nothing at all")
+        XCTAssertFalse(EnvironmentParse.isSocketList("netstat: sysctl: net.inet.tcp.pcblist_n: Operation not permitted\n"))
     }
 
     func testListeningPortsAreThoseThatTakeConnectionsFromThisMac() {

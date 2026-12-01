@@ -20,8 +20,8 @@ ZoneCloak 是一个 macOS 菜单栏工具：让选中的应用（或全部应用
 
 | 模块 | 内容 |
 |---|---|
-| `ZCCore`（纯 Foundation，Linux 与 macOS 都能编译和测试） | 数据模型、引擎（`Planner`）、所有权清单、时区目录、`KERN_PROCARGS2` 解析、CLI 协议、出口同步状态机与解码器、浏览器策略适配器、菜单模型、窗口模型（`WindowModel`）、图标的几何（`IconArt`）与中英文字符串 |
-| `ZCMac`（仅 macOS） | NSWorkspace 启动与退出、进程探测、CFPreferences、`launchctl`、系统时区读取、网络、验证服务器、登录项、状态文件 |
+| `ZCCore`（纯 Foundation，Linux 与 macOS 都能编译和测试） | 数据模型、引擎（`Planner`）、所有权清单、时区目录、`KERN_PROCARGS2` 解析、CLI 协议、出口同步状态机与解码器、浏览器策略适配器、菜单模型、窗口模型（`WindowModel`）、图标的几何（`IconArt`）、环境检查的判断（`Environment.swift`）与中英文字符串 |
+| `ZCMac`（仅 macOS） | NSWorkspace 启动与退出、进程探测、CFPreferences、`launchctl`、系统时区读取、网络、验证服务器、登录项、状态文件、环境检查的探测（`EnvironmentProbe`） |
 | `zonecloak`（App 兼 CLI） | 主窗口（AppKit 的窗口壳 + SwiftUI 视图）、菜单栏图标与菜单、自检、命令行入口 |
 | `zcprobe`（随包的辅助 App） | 金丝雀与 CI 实验驱动，见 `ci/README.md` |
 
@@ -56,6 +56,30 @@ ZoneCloak 是一个 macOS 菜单栏工具：让选中的应用（或全部应用
 | 工具已在运行时又被打开 | 正在运行的实例显示窗口；若确实另起了一个进程，它把“显示窗口”放进收件箱后退出，始终只有一个实例 |
 
 拿不准的时候按“出现”处理：多开一次窗口，比双击之后什么也没发生代价小。窗口开着的时候工具是普通应用（有 Dock 图标和自己的菜单栏），关掉窗口回到菜单栏；关窗不是退出。
+
+### 环境检查（0.2.1）
+
+只读：不需要管理员权限，不向外发出任何请求。`ZCMac/EnvironmentProbe` 收集事实（`EnvironmentFacts`），`ZCCore/Environment.swift` 把事实变成结论（`EnvironmentCheck.assess`），判断全部在 Linux 上有表驱动的测试。
+
+| 事实 | 来源 | 状态 |
+|---|---|---|
+| 流量走哪块网卡（IPv4 → `1.1.1.1`，IPv6 → `2606:4700:4700::1111`，以及每个 DNS 服务器） | UDP 套接字 `connect()` 之后 `getsockname()` 得到内核选的源地址，再用 `getifaddrs()` 找出持有这个地址的网卡；从不写入，所以不发包。网卡按名字归类：`utun`/`ipsec`/`ppp`/`tun`/`tap`/`wg` 为隧道，`en`/`bridge` 为物理网卡，`lo` 为本机；源地址是链路本地地址时按“没有路由”算（macOS 自己的 utun0–3 只有这种地址） | 机制按 xnu 源码；“没有 VPN”这一种情况每次完整运行在三个系统上实跑 |
+| 系统代理 | `CFNetworkCopySystemProxySettings()` 的 HTTP / HTTPS / SOCKS 条目与自动配置开关；指向本机时，先从 `netstat -an -p tcp` 看那个端口是否在回环或全部地址上监听（什么都不碰）；`netstat` 没给出列表时，在回环地址上试连一次（半秒，连上即关，不出这台 Mac） | 实测：15.8、26.7 上 `netstat` 以普通用户身份能看到 root 开的回环监听端口，格式为 `127.0.0.1.<端口>`；27.0.1 上它什么都没输出，所以要有退路。两条路都由隐藏的子命令 `probe-listening` 在 CI 里实测 |
+| DNS 服务器 | 动态存储 `State:/Network/Global/DNS` 的 `ServerAddresses`（即 `scutil --dns` 的第一个解析器）；VPN 下发的按域名分流的解析器不在其中 | 字符串是 `kSCDynamicStoreDomainState`、`kSCEntNetDNS`、`kSCPropNetDNSServerAddresses` 背后的值 |
+| 系统时区 | `/etc/localtime` 链接里 `zoneinfo/` 之后的部分；不是这个形式就是一项发现，不回退到 `TimeZone.current` | 与引擎同一读法 |
+| 所选城市 | 全局偏好里的 `com.apple.preferences.timezone.selected_city`（字典，取 `TimeZoneName`）、`com.apple.preferences.timezone.new.selected_city`（编码过的字符串，读不出时区）与 `com.apple.TimeZonePref.Last_Selected_City`（数组，取第一个像时区名的元素），所有用户与当前用户两个域 | 实测（15.8、26.7、27.0.1 的托管镜像）：字典里只有 Apple 地图的地点标识 `AppleMapID`，没有时区名；数组是镜像自带的 Cupertino（含经纬度与 `America/Los_Angeles`），与系统时区不一致。在“日期与时间”里改城市会改写哪几个键 [需核实→本机]，所以建议里写明“改完再检查一次” |
+| 定位服务 | `CLLocationManager.locationServicesEnabled()`（类方法，在后台队列里调用） | 实测（三个系统）：调用之后 `/var/db/locationd/clients.plist` 里没有 ZoneCloak，即不会把它登记成定位客户端（runner 上 SIP 关闭、定位服务关闭） |
+| 自动设定时区 | 先读 `/private/var/db/timed/Library/Preferences/com.apple.timed.plist` 的 `TMAutomaticTimeZoneEnabled`，再读旧位置 `/Library/Preferences/com.apple.timezone.auto` 的 `Active`；只读到旧位置时，无论它写什么都报告“读不到现在的设置” | 实测（三个系统）：timed 的目录只有 root 能读，里面是 0（关）；旧位置写的是 1（开）。旧记录不可信，所以只认 timed 的值。两处都没有文档 |
+| 电脑名称 | `SCDynamicStoreCopyComputerName`、`SCDynamicStoreCopyLocalHostName`、`gethostname()`，与 `NSUserName()`、`NSFullUserName()` 比较（所有格、名字的词作前缀；太短的词和默认名称里的词不算） | 启发式 |
+
+规则：
+- **报告只写结论。** 事实里有时区名，只留在内存里；窗口、命令行和拷贝的报告里不出现时区名、城市、电脑名称和任何地址。测试用一组很显眼的时区把每种输出都过一遍，CI 在三个系统上对真实报告再查一遍（目标时区、系统时区、电脑名称、时区名的形式、IPv4 与 IPv6 的形式）。
+- 有隧道时不看系统代理：遵从系统代理的流量最后也进同一个客户端。
+- 宁可报“注意”也不报假的“正常”：读不到的一律写“读不到”，判断不了的写“看不出”。
+- 退出码 0 表示检查做完了；发现的问题是答复的内容，不是命令的失败。
+- 窗口拷贝报告时（环境检查和自检都是）：只留在这台 Mac 上（`NSPasteboard.ContentsOptions.currentHostOnly`），标上 nspasteboard.org 约定的临时与隐藏类型，60 秒后若剪贴板没被别人改过就清空 [清空这一步没有在 CI 里实测]。
+
+看不到的：客户端按规则让哪些连接直连、路由器做的透明代理、以“网络扩展”透明代理方式接管流量的客户端（路由仍指向物理网卡）。
 
 ## 3. 引擎规则
 
@@ -303,4 +327,8 @@ actual(p)   = 环境可读 ? (其中的 TZ ?? systemZone) : (台账里的显式 
 
 ## 7. 不做的事
 
-root 助手、代码注入、关闭 SIP、修改应用包、伪造 CoreLocation、强制杀进程、自动重启未列入规则的应用、改写浏览器 profile 内的文件、遥测、后台联网检查更新。
+0.2 版不做：root 助手（0.3.0 起改为做，见 §8）、代码注入、关闭 SIP、修改应用包、伪造 CoreLocation、强制杀进程、自动重启未列入规则的应用、改写浏览器 profile 内的文件、遥测、后台联网检查更新。
+
+## 8. 0.3 的方向
+
+0.2 版在应用启动时把 `TZ` 交给它，由此带来三个无法在这条路上修好的问题：只有经 ZoneCloak 启动的应用带着目标时区；ZoneCloak 不在时没有任何保护；应用能读到自己进程里的 `TZ`，与 `/etc/localtime` 一比就知道被改过。0.3.0 改为让整台 Mac 的系统时区跟随 VPN 出口：一个由安装脚本装好的系统守护进程（root）是唯一能改系统时区、掌握真实信息、在 VPN 断开或出口变化时冻结（`SIGSTOP`）指定应用的部件；ZoneCloak 只观察、测量和显示。它只接受“经代理链测到的出口”这一类提交，不接受“把时区设成某某”。0.2.1 的环境检查是这一版的证据来源：它在真实的 Mac 上告诉我们哪些设置读得到、默认是什么样子。

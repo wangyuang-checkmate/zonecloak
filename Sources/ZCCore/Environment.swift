@@ -2,8 +2,9 @@ import Foundation
 
 // The environment check: what this Mac shows to other apps, judged around the VPN.
 //
-// The macOS layer collects `EnvironmentFacts` without sending a single packet: settings it can
-// read, the list of listening sockets, and route lookups that only consult the routing table.
+// The macOS layer collects `EnvironmentFacts` without sending anything out of this Mac: settings
+// it can read, the list of listening sockets (or, where the system gives none, a connection on the
+// loopback interface), and route lookups that only consult the routing table.
 // The facts hold names (the system zone, the zone a stored city belongs to) and stay in memory.
 // What leaves this file (the window, the command line, the copied report) is the assessment: one
 // line per item saying what is the case and what to do about it, never a zone name, a city, a
@@ -50,8 +51,9 @@ public struct EnvironmentFacts: Equatable, Sendable {
     public var locationServices: Bool?
     /// `nil` when it could not be read: macOS keeps this switch in an undocumented place.
     public var automaticZone: Bool?
-    /// `automaticZone` comes from where current systems keep the switch, not from an older record
-    /// that may have been left behind.
+    /// `automaticZone` comes from where current systems keep the switch. When it does not, it is
+    /// an older record, which is not taken for the setting (on the runners it said "on" while the
+    /// switch was off).
     public var automaticZoneConfirmed: Bool
     public var proxy: Proxy
     public var ipv4: Path
@@ -220,14 +222,16 @@ public enum EnvironmentCheck {
         if facts.locationServices == false {
             lines.append(line("automaticZone", .good, .envAutomaticZoneMoot))
         } else {
-            switch facts.automaticZone {
-            case true?:
+            // Only the place current systems keep the switch counts. The older record is not
+            // taken either way: on macOS 15, 26 and 27 it said "on" while the switch was off.
+            switch (facts.automaticZone, facts.automaticZoneConfirmed) {
+            case (true?, true):
                 lines.append(line("automaticZone", .problem, .envAutomaticZoneOn, .envAdviceAutomaticZone))
-            case false? where facts.automaticZoneConfirmed:
+            case (false?, true):
                 lines.append(line("automaticZone", .good, .envAutomaticZoneOff))
-            case false?:
+            case (_?, false):
                 lines.append(line("automaticZone", .attention, .envAutomaticZoneOldRecord, .envAdviceAutomaticZone))
-            case nil:
+            case (nil, _):
                 lines.append(line("automaticZone", .attention, .envAutomaticZoneUnknown, .envAdviceAutomaticZone))
             }
         }
@@ -346,13 +350,20 @@ public enum EnvironmentParse {
     }
 
     /// The system proxy, from its enabled entries. `automatic`: auto-configuration (a script or
-    /// discovery) is on, which decides on its own.
-    public static func proxy(entries: [ProxyEntry], automatic: Bool, listening ports: Set<Int>) -> EnvironmentFacts.Proxy {
+    /// discovery) is on, which decides on its own. `isListening` is only asked about entries on
+    /// this Mac.
+    public static func proxy(entries: [ProxyEntry], automatic: Bool, isListening: (ProxyEntry) -> Bool) -> EnvironmentFacts.Proxy {
         if automatic { return .automatic }
-        let named = entries.filter { !$0.host.trimmingCharacters(in: .whitespaces).isEmpty }
+        let named = entries.map { ProxyEntry(host: $0.host.trimmingCharacters(in: .whitespaces), port: $0.port) }.filter { !$0.host.isEmpty }
         if named.isEmpty { return .none }
-        guard named.allSatisfy({ isLoopback($0.host.trimmingCharacters(in: .whitespaces)) }) else { return .remote }
-        return .local(listening: named.allSatisfy { ports.contains($0.port) })
+        guard named.allSatisfy({ isLoopback($0.host) }) else { return .remote }
+        return .local(listening: named.allSatisfy(isListening))
+    }
+
+    /// Whether `netstat` printed a socket list at all (its header line). On macOS 27.0.1 it
+    /// printed nothing, which must not be read as "nothing listens".
+    public static func isSocketList(_ output: String) -> Bool {
+        output.split(whereSeparator: \.isNewline).contains { $0.hasPrefix("Proto ") }
     }
 
     /// The TCP ports something listens on for connections from this Mac, from the output of

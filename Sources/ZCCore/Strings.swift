@@ -867,8 +867,8 @@ public enum Strings {
         case .envCitySame:
             return ("所选城市：系统偏好里记下的城市与系统时区一致。", "Selected city: the city kept in the system preferences matches the system zone.")
         case .envAdviceCity:
-            return ("系统设置 > 通用 > 日期与时间：关掉自动设定时区，在“最近的城市”里选一个 VPN 所在地的城市，这条记录随之改写。",
-                    "System Settings > General > Date & Time: turn off automatic time zone and pick a city where the VPN exits under Closest City; the entry is rewritten with it.")
+            return ("系统设置 > 通用 > 日期与时间：关掉自动设定时区，在“最近的城市”里选一个 VPN 所在地的城市，再检查一次。仍然报这一项的话，是系统早先留下的记录，改设置不会改写它；0.3.0 的系统助手会清掉它。",
+                    "System Settings > General > Date & Time: turn off automatic time zone, pick a city where the VPN exits under Closest City, and check again. If this is still reported, it is an entry the system left earlier, which the setting does not rewrite; the system helper of 0.3.0 removes it.")
 
         case .envLocationOn:
             return ("定位服务：开着。获得授权的应用能拿到这台 Mac 的真实位置，与 VPN 无关。", "Location Services: on. Apps you have allowed get this Mac's real location, whatever the VPN does.")
@@ -884,8 +884,8 @@ public enum Strings {
             return ("自动设定时区：开着。系统会按真实位置把时区改回去。", "Automatic time zone: on. The system sets the zone back to the real location.")
         case .envAutomaticZoneOff: return ("自动设定时区：关着。", "Automatic time zone: off.")
         case .envAutomaticZoneOldRecord:
-            return ("自动设定时区：只读到一份旧位置的记录（关），它不一定是现在的设置。",
-                    "Automatic time zone: only an old record could be read (off), which may not be the current setting.")
+            return ("自动设定时区：普通程序读不到现在的设置；能读到的只有一份旧记录，它和实际设置不一定一致。",
+                    "Automatic time zone: an ordinary program cannot read the current setting; what can be read is an old record, which does not always match it.")
         case .envAutomaticZoneUnknown: return ("自动设定时区：读不到它的状态。", "Automatic time zone: its state could not be read.")
         case .envAdviceAutomaticZone:
             return ("系统设置 > 通用 > 日期与时间，关掉自动设定时区；关掉定位服务也能让它失效。",
@@ -907,8 +907,8 @@ public enum Strings {
 
         case .wEnvSection: return ("环境检查", "Environment Check")
         case .wEnvAbout:
-            return ("只读检查：不需要管理员权限，不发任何网络请求。看的是这台 Mac 让其他应用看到的东西：流量走不走 VPN、IPv6 与 DNS、系统时区、系统记下的城市、定位服务、电脑名称。报告只写结论，不含时区名、城市和地址。",
-                    "A read-only check: it needs no administrator rights and sends nothing over the network. It looks at what this Mac shows other apps: whether traffic goes through the VPN, IPv6 and DNS, the system zone, the city the system keeps, Location Services, the computer's name. The report holds conclusions only: no zone names, cities or addresses.")
+            return ("只读检查：不需要管理员权限，不向外发出任何请求。看的是这台 Mac 让其他应用看到的东西：流量走不走 VPN、IPv6 与 DNS、系统时区、系统记下的城市、定位服务、电脑名称。报告只写结论，不含时区名、城市和地址。",
+                    "A read-only check: it needs no administrator rights and sends nothing out of this Mac. It looks at what this Mac shows other apps: whether traffic goes through the VPN, IPv6 and DNS, the system zone, the city the system keeps, Location Services, the computer's name. The report holds conclusions only: no zone names, cities or addresses.")
         case .wEnvRun: return ("检查环境", "Check Environment")
         case .wEnvRunning: return ("正在检查…", "Checking…")
         case .wEnvNothingFound: return ("没有发现问题。", "Nothing to fix was found.")
