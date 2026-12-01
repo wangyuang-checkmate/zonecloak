@@ -497,3 +497,60 @@ public enum EnvironmentParse {
         }
     }
 }
+
+/// What about the network lets traffic or lookups leave outside the VPN, as a closed set: the
+/// conditions 0.3.0's lock freezes protected apps on. The environment check's report says the
+/// same things in words; a test keeps the two in agreement.
+public enum LeakCondition: String, CaseIterable, Codable, Sendable {
+    /// No route to the internet at all.
+    case offline
+    /// Traffic leaves over Wi-Fi or Ethernet and no proxy is set.
+    case noTunnel
+    /// Only a system proxy, no tunnel: whatever ignores it leaves directly.
+    case proxyOnly
+    /// The system proxy points at this Mac, where nothing listens (the client is gone).
+    case proxyNotListening
+    /// The system proxy is configured automatically: it decides connection by connection.
+    case automaticProxy
+    /// The interface traffic leaves through cannot be told.
+    case routeUnknown
+    /// IPv6 traffic leaves outside the tunnel.
+    case ipv6OutsideTunnel
+    /// The interface IPv6 traffic leaves through cannot be told.
+    case ipv6Unknown
+    /// A DNS server is reached outside the tunnel (by its route, or bound to Wi-Fi by the system).
+    case dnsOutsideTunnel
+    /// Where DNS queries go cannot be told (no servers read, an interface of unknown kind, a
+    /// server with no way to it while the Mac is online, or a resolver on this Mac).
+    case dnsUnknown
+}
+
+extension EnvironmentCheck {
+    /// The conditions that hold, from the same facts the report is made of. An empty set means
+    /// traffic, IPv6 and DNS all go into the tunnel as far as this Mac can tell.
+    public static func conditions(_ facts: EnvironmentFacts) -> Set<LeakCondition> {
+        var found: Set<LeakCondition> = []
+        let primary = facts.ipv4 == .none ? facts.ipv6 : facts.ipv4
+        switch (primary, facts.proxy) {
+        case (.tunnel, _): break
+        case (_, .local(listening: false)): found.insert(.proxyNotListening)
+        case (.none, _): found.insert(.offline)
+        case (.physical, .none): found.insert(.noTunnel)
+        case (.unknown, .none), (.local, .none): found.insert(.routeUnknown)
+        case (_, .local(listening: true)), (_, .remote): found.insert(.proxyOnly)
+        case (_, .automatic): found.insert(.automaticProxy)
+        }
+        switch facts.ipv6 {
+        case .physical: found.insert(.ipv6OutsideTunnel)
+        case .local, .unknown: found.insert(.ipv6Unknown)
+        case .none, .tunnel: break
+        }
+        if facts.dns.contains(.physical) {
+            found.insert(.dnsOutsideTunnel)
+        } else if facts.dns.isEmpty || facts.dns.contains(.unknown) || facts.dns.contains(.local)
+                    || (facts.dns.contains(.none) && primary != .none) {
+            found.insert(.dnsUnknown)
+        }
+        return found
+    }
+}
