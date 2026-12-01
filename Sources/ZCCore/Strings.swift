@@ -1498,8 +1498,8 @@ public enum Strings {
 
         case .stTitle: return ("系统助手自检", "Self-test of the system helper")
         case .stAbout:
-            return ("只读：系统助手查看它在这台 Mac 上能做什么（系统完整性保护、时区列表、谁在回答 DNS、Preboot 上的时区副本、定位服务、自动设定时区、ZoneCloak 的签名方式）。它不改动任何东西。",
-                    "Read-only: the system helper looks at what it can do on this Mac (System Integrity Protection, the list of time zones, who answers DNS, the Preboot copy of the zone, Location Services, the automatic time zone, how ZoneCloak is signed). It changes nothing.")
+            return ("只读：系统助手查看它在这台 Mac 上读得到什么（系统完整性保护、时区列表、谁在回答 DNS、Preboot 上的时区副本、定位服务、自动设定时区、ZoneCloak 的签名方式）。它不改动任何东西。",
+                    "Read-only: the system helper looks at what it can read on this Mac (System Integrity Protection, the list of time zones, who answers DNS, the Preboot copy of the zone, Location Services, the automatic time zone, how ZoneCloak is signed). It changes nothing.")
         case .stRun: return ("运行自检", "Run the Self-check")
         case .stRunning: return ("正在检查…", "Checking…")
         case .stFailed: return ("自检没有结果：系统助手没有应答。", "The self-test gave no result: the system helper did not answer.")
@@ -1547,8 +1547,8 @@ public enum Strings {
                     "The system helper does not answer: this is the last list it gave, and it cannot be changed until the helper answers again.")
         case .appsFreezeChildren: return ("一并冻结它启动的程序", "Also freeze programs it starts")
         case .appsFreezeChildrenDetail:
-            return ("“一并冻结它启动的程序”指它启动的、来自别处的程序，例如终端里运行的命令；不打开时，冻结只针对应用自己的程序。",
-                    "“Also freeze programs it starts” covers programs from elsewhere that the app starts, such as the commands a terminal runs; without it, only the app's own programs are frozen.")
+            return ("打开后，它启动的、读不出归属的程序也一并冻结。不打开时，它启动的程序一般也会冻结，因为它们归属于这个应用；系统自带的程序（shell、ssh 等）开不开都不冻结。",
+                    "With it on, programs the app starts whose belonging cannot be read are frozen too. Without it, the programs it starts are usually frozen anyway, as they belong to the app; the system's own programs (a shell, ssh and the like) are never frozen.")
         case .appsRestartStatus: return ("重启后才会用上新时区", "restart it to pick up the zone")
         case .appsFull: return ("列表已满：系统助手最多接受 {count} 个应用。", "The list is full: the system helper takes {count} apps at most.")
         case .appsFootnote3:
@@ -1577,8 +1577,8 @@ public enum Strings {
             return ("手动设定时区后就不再跟随出口：无论 VPN 状态如何，应用看到的都是这个时区，冻结判断也把它当作已确认。这需要管理员批准。",
                     "Setting the zone by hand stops following the exit: apps see this zone whatever the VPN does, and the lock takes it as confirmed. It needs an administrator.")
         case .checkSub3:
-            return ("这台 Mac 让其他应用看到了什么、系统助手在这里能做什么，以及哪些藏不住。",
-                    "What this Mac shows other apps, what the system helper can do here, and what cannot be hidden.")
+            return ("这台 Mac 让其他应用看到了什么、系统助手在这里读得到什么，以及哪些藏不住。",
+                    "What this Mac shows other apps, what the system helper can read here, and what cannot be hidden.")
 
         case .protectionTitle: return ("保护", "Protection")
         case .protectionToggle: return ("VPN 未核实时冻结受保护的应用", "Freeze the protected apps while the VPN is not verified")

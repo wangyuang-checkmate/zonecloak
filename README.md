@@ -1,98 +1,102 @@
 # ZoneCloak
 
-ZoneCloak 是一个 macOS 菜单栏工具，让你选中的应用在启动时就带着指定的时区。
+ZoneCloak 让整台 Mac 的系统时区跟随 VPN 出口。新打开的应用，以及绝大多数正在运行的应用（连已经打开的网页在内），当场就看到出口所在的时区；少数只在启动时读一次时区的程序要重启一次，窗口会把受保护应用里的这些列出来。VPN 断开、出口还没有核实，或者出口换了地区时，它先把你指定的应用冻结（暂停它们的进程：不退出、不丢数据，它们自己的进程也不再发出任何请求），核实无误后再让它们继续。围绕 VPN 出口，它还逐项检查、修复这台 Mac 让其他应用看到的东西：定位服务、系统记下的城市、电脑名称、绕开隧道的 IPv6 和 DNS 等；修不了的如实列出。
 
-浏览器扩展只能改页面里的 `Date` 和 `Intl`，够不到浏览器以外的应用，也改不到页面的第一批脚本和部分 Worker。ZoneCloak 换了一个层面：进程的时区在它出生时由环境决定，所以由工具来启动（或重启）应用，并在启动时把时区交给它。应用自己读到的就是目标时区，不需要在页面里覆盖任何接口，也不注入任何代码。
-
-> **当前版本：0.2.1（预发布）。** 新增“环境检查”：只读地核对这台 Mac 围绕 VPN 让其他应用看到了什么，每项给出结论和改法。
+> **当前版本：0.3.0（预发布）。** 0.3 换了做法。0.2 版在启动时把时区交给单个应用：只有经 ZoneCloak 启动的应用带着目标时区，应用自己也能看出时区被改过。0.3 由一个系统助手直接设定系统时区：无论应用怎么打开，读到的都是同一个系统时区，进程里没有任何时区变量。改系统时区需要管理员权限，所以安装时会用 `sudo` 询问一次密码。
 >
-> **0.2 版有两个根本局限**：只有经 ZoneCloak 启动或重启的应用带着目标时区；应用自己也能看出时区被改过。0.3.0 会换一种做法：由一个系统助手让整台 Mac 的系统时区跟随 VPN 出口，并在 VPN 断开或出口变化时冻结你指定的应用。在那之前，请按“环境检查”的建议手动设置系统时区（见[工作方式与边界](#工作方式与边界)）。
+> 托管在 CI 上的 Mac 都关闭了系统完整性保护（SIP），真实的 Mac 通常开着。装好之后到“自检”页运行一次：它显示 SIP 开没开、系统助手在这台 Mac 上读得到什么。改时区和各项修复成没成，要看系统助手第一次去做之后“概览”页的状态；做不到的事窗口会写明，并把受保护的应用冻结着，而不是假装一切正常。
+
+## 需要什么
+
+- Apple 芯片的 Mac，macOS 15 或更新。
+- 一个管理员账户。一台 Mac 上只有安装它的那个账户能用，也只冻结这个账户的应用；安装、卸载、开关保护、更改受保护的应用、手动设定时区和“重新跟随出口”都要管理员批准。
+- 一个开着 **TUN** 的 VPN 客户端：Clash Verge Rev、ClashX Meta、Clash Party、FlClash、Clash Nyanpasu、Hiddify、Surge、Stash 这类。需要保护时请用**全局模式**：规则模式下哪些连接直连，ZoneCloak 看不到，所以客户端不是全局模式时，受保护的应用会被冻结。只开了系统代理、没有 TUN 时也一样。系统 DNS 也要走进隧道：用客户端“设置系统 DNS”一类的选项，或手动填写；网络自动下发的 DNS 会被系统绑在 Wi‑Fi 或以太网上，那样受保护的应用会一直冻结，窗口会说明。
+- 不需要你填写任何东西。ZoneCloak 自己认出正在运行的客户端，找到它的只读控制接口（本地套接字、客户端自己的配置文件、常用端口），只读它的模式、TUN、节点和连接，从不改客户端的设置。读不到控制接口的客户端（v2rayN、sing-box、Loon、Quantumult X、Shadowrocket）开着 TUN 也能用，只是窗口里会写明哪些看不到；读不到控制接口时，ZoneCloak 看不出客户端是不是全局模式，也就不会因此冻结，请自己确认客户端在全局模式；出口和你原来所在的时区相同时，没有客户端的连接列表就无法核实（见下文）。
 
 ## 安装
 
-要求：Apple 芯片的 Mac，macOS 15 或更新。打开“终端”，粘贴这一行：
+打开“终端”，粘贴这一行（不要加 `sudo`：安装器以你自己的身份运行，需要时自己调用 `sudo`）：
 
 ```bash
-curl -fsSL https://github.com/wangyuang-checkmate/zonecloak/releases/download/v0.2.1/install.sh | bash
+curl -fsSL https://github.com/wangyuang-checkmate/zonecloak/releases/download/v0.3.0/install.sh | bash
 ```
 
-装好之后 ZoneCloak 的窗口会自己打开。以后从“应用程序”文件夹打开它（或用聚焦搜索 ZoneCloak），或者点菜单栏里的图标。
+安装器会做这些事（想先看再跑，就把脚本下载下来读一遍；用 `bash install.sh --dry-run` 运行，它只列出要做的事，不做任何改动）：
 
-脚本只下载与自己同版本的压缩包并核对内置的 SHA-256，核对代码签名与包标识，然后装到 `/Applications/ZoneCloak.app`（不可写时装到 `~/Applications`）。想先看再跑的话，把脚本下载下来读一遍再执行；信任模型见[下文](#信任模型)。
+1. 下载与自己同版本的压缩包，核对脚本里写死的 SHA-256。
+2. 经 `sudo`（询问一次密码），在只有 root 能写的目录里再核对一遍（SHA-256、代码签名、加固运行时、没有例外授权），然后：
+   - 安装系统助手 `/Library/PrivilegedHelperTools/dev.lumen.helper`，由 `/Library/LaunchDaemons/dev.lumen.helper.plist` 开机即运行；它的数据在 `/Library/Application Support/dev.lumen.helper`，只有 root 能读写；
+   - 登记授权规则 `dev.lumen.helper.manage`：更改保护时要管理员批准，每次都问，不缓存；
+   - 把 App 放到 `/Applications/ZoneCloak.app`，归 root 所有，你账户里的程序改不了它的内容；系统助手只认安装时登记的这一份（按代码散列），就算有程序把它整个换掉（macOS 26、27 上管理员账户做得到），换上来的那一份也指挥不了系统助手。
+3. 让 ZoneCloak 以你的身份在后台运行（`~/Library/LaunchAgents/dev.lumen.agent.plist`），然后打开它的窗口。
 
-**不要从发布页下载压缩包后直接双击。** 应用没有经过 Apple 公证，这样打开会被系统拦下，而且会在一个临时位置运行，登录时启动和自检都不可靠。窗口顶部会在这种情况下提示你。
+**装好之后，系统助手马上做下文“隐私修复”里的那些事**：关闭定位服务（“查找我的 Mac”随之失效）、删除系统记下的城市、把电脑名称改成机型名、关掉 `ipconfig` 的详细模式，条件满足时关掉物理网卡的 IPv6；出口核实之后，ZoneCloak 再让地区格式跟随出口所在的国家。这些在窗口里不能单独关掉，关闭保护也不会改回；卸载时改回（例外见下文“隐私修复”）。
 
-已经装过 0.1.0 或 0.2.0 的话，直接运行上面的命令即可：旧版本会被请求正常退出，新版本应答之后才删除旧包，时区和规则保留，中途失败会把旧版本放回去。以后的更新同理。
+“系统设置 > 通用 > 登录项与扩展”的“允许在后台”里会多出两项：ZoneCloak 和它的系统助手（可能显示为 dev.lumen.helper，开发者未知）。两项都要保持打开：关掉系统助手，时区就不再跟随出口，受保护的应用由 ZoneCloak 自己冻结着，窗口会提醒你重新打开它。
 
-卸载（先还原工具对外做过的每一处改动，再删除应用和它的状态目录）：
+**从 0.2.x 更新**：运行同一条命令。
+- 0.2 规则里跟随目标时区或固定了某个时区的应用交给系统助手保护（0.3 整台 Mac 只有一个时区，固定的时区不再保留）；“保持真实时区”的应用、VPN 客户端、装在“应用程序”文件夹之外的应用不受保护。这些变化在“概览”里逐条列出。
+- 更新之后保护是开着的，哪怕 0.2 是关着的：迁移过来的应用在 VPN 不满足条件（没开 TUN、不是全局模式……）时马上就会被冻结。
+- 0.2 的“登录时启动”关闭，改由上面的后台项运行；0.2 留在登录会话里的时区变量清掉；0.2 启动的、还带着时区变量在运行的受保护应用，会被标出来建议重启。
+- 安装器如果说旧版本移不开（macOS 的“App 管理”不让“终端”动它）：先从菜单栏图标退出 ZoneCloak，再把 `/Applications/ZoneCloak.app` 拖进废纸篓，然后再运行一次。0.2 规则里的应用照样交给系统助手。
+
+**不要从发布页下载压缩包后直接双击。** 应用是 ad-hoc 签名、没有经过 Apple 公证的，这样打开会被系统拦下；而且没有系统助手，它不能改时区，也不能冻结应用。
+
+卸载：
 
 ```bash
-curl -fsSL https://github.com/wangyuang-checkmate/zonecloak/releases/download/v0.2.1/uninstall.sh | bash
+curl -fsSL https://github.com/wangyuang-checkmate/zonecloak/releases/download/v0.3.0/uninstall.sh | bash
 ```
+
+卸载器先请系统助手把它改过的东西逐一改回原样（各项修复，然后系统时区；受保护的应用在这期间冻结着，之后解冻），再删除系统助手、它的数据、授权规则、App、后台项和状态目录。有哪一项没能改回，卸载器就什么都不删，并说明是哪一项；这时能改回的（通常包括系统时区）都已改回，保护也已关闭。查看之后可以重新运行，或加 `--force` 照样删除（那一项保持现状），经管道运行时写成 `curl -fsSL https://github.com/wangyuang-checkmate/zonecloak/releases/download/v0.3.0/uninstall.sh | bash -s -- --force`。加 `--dry-run` 只列出要做的事。
+
+请直接用上面的命令卸载，不要先把 App 拖进废纸篓：那样系统助手还在运行，ZoneCloak 却不再向它报告，受保护的应用会一直冻结着；之后再运行卸载命令，ZoneCloak 在你自己账户里改过的地区格式也没法自动改回，要到“系统设置 > 通用 > 语言与地区”里自己改。
 
 ## 装好之后
 
 窗口左边是五页：
 
-- **概览**：总开关、目标时区和本机时区，以及现在需要你处理的事，每件事旁边就是处理它的按钮（例如“Chrome 待重启 [重启]”）。
-- **应用**：从列表里添加要管理的应用（浏览器排在最前；列表里没有的点“其他…”）。每个应用可以选“跟随目标时区”“保持真实时区”或“固定为其他时区…”，以及它在 ZoneCloak 之外被启动时是“只提示”还是“自动重启一次”。没在运行的应用，它那一行有“以该时区启动”。
-- **时区**：按城市搜（中文或英文都行，比如“东京”“Tokyo”），点一下就是目标时区。
-- **自检**：上半页是“环境检查”（见[下文](#环境检查说明)）；下半页是原来的自检：点“运行自检”，看这台 Mac 上时区是否真的生效。两份报告都只写结论，不含时区名、城市、IP、用户名和路径，可以直接贴出来；“拷贝报告”放进剪贴板的内容只留在这台 Mac 上，60 秒后自动清除（期间你又拷贝了别的就不动）。
-- **设置**：登录时启动、全部还原、版本、退出。
+- **概览**：保护状态（“受保护”，或“已冻结”和原因）；需要你处理的事，每件旁边是处理它的按钮或去哪里改；VPN 出口（时区、是否已核实、证据）；VPN 客户端（哪个客户端、模式和 TUN、DNS 是否走客户端的假 IP）；各项隐私修复做到了哪一步。
+- **应用**：受保护的应用，最多 32 个。从已安装的应用里添加（浏览器排在最前），或点“其他…”；只能保护“应用程序”文件夹、你自己的“应用程序”文件夹和 Apple 自带的应用，访达、程序坞、系统设置、ZoneCloak 自己和已知的 VPN 客户端不能加进来。冻结的是这个应用自己的进程，和归属于它的进程：Safari 的网页进程、应用自己启动的程序都算在内。系统自带的程序（`/usr`（含 `/usr/local`）、`/bin`、`/sbin`、`/Library/Apple` 下的，比如 shell、`curl`、`ssh`、`ping`）永远不冻结，哪怕是受保护的应用启动的。每个应用还有“一并冻结它启动的程序”：打开后，它启动的、读不出归属的程序也一并冻结；一般用不着，因为它启动的程序本来就归属于它，会一起冻结。
+- **时区**：系统助手接受的出口时区；默认跟随出口。也可以手动指定一个时区（需要管理员批准）：那之后不再跟随出口，冻结判断也把它当作已核实。
+- **自检**：“环境检查”（只读，看这台 Mac 让其他应用看到了什么）；系统助手的自检（只读，看 SIP、系统的时区列表、谁在回答 DNS、Preboot 卷里的时区副本、定位服务和“自动设定时区”读不读得到、ZoneCloak 的签名）；以及这台 Mac 上藏不住的东西。报告只写结论，不含时区名、城市、IP、用户名和路径，可以直接贴出来；“拷贝报告”放进剪贴板的内容只留在这台 Mac 上，60 秒后自动清除。
+- **设置**：保护的总开关（需要管理员批准）、地区格式、版本与更新、卸载命令、退出。
 
-第一次用，“概览”里有一份“开始使用”清单：选时区、添加应用、开启登录时启动、运行一次自检。选好时区并添加了第一个应用之后，清单就不再显示：登录时启动改在“概览”的“需要处理”里（或“设置”页）开启，自检到“自检”页运行。
+关掉窗口不会停止保护，退出 ZoneCloak 也不会：退出前会先问一次，系统几秒内会把它重新启动；它回来后要重新测一次出口，这期间（十几秒）受保护的应用冻结着。要停止保护，在“设置”里关闭（需要管理员批准）。关闭保护后，系统时区停在最后一个出口的时区，各项修复也保持原样（系统记下的城市照样会被删掉）；要恢复原样，请卸载。
 
-**带着目标时区的，是由 ZoneCloak 启动或重启的应用。** 从程序坞、链接等别处启动的受管应用先以真实时区运行，窗口和菜单栏图标会把它标出来（“待重启”）：点“重启”，ZoneCloak 请它正常退出，退出后以目标时区重开。重启前会先问你，因为隐私窗口、未提交的表单、进行中的下载和通话可能丢失。想让这一步自动发生，把该应用的第二个选项改成“自动重启一次”。
+菜单栏图标：平常只有图标；“已冻结”表示受保护的应用正被冻结；`!` 表示有需要你处理的事；`…` 表示正在等系统助手应答；图标变淡表示保护关着。
 
-总开关关着的时候，规则不生效：ZoneCloak 不会自己启动或重启任何应用，现在启动的应用都用真实时区，“应用”页会写明这一点。之前带上了时区、现在还在运行的应用旁边有“重启”，点了它就以真实时区重开。
+## 它怎么做
 
-关掉窗口不会退出 ZoneCloak：它留在菜单栏里继续工作。窗口开着时 Dock 里有它的图标，关窗后图标消失。要真正退出，用“设置”页或菜单里的“退出”。
+- **出口**。只有本机路由确认流量走隧道、并且读得到的客户端说是全局模式时（读不到客户端时只看路由），ZoneCloak 才经 VPN 测一次出口：大约每 90 秒一次（前后浮动 30 秒），网络变化或唤醒后等 10 秒再测；每次请求发出之前，还要再确认一次去往互联网的路由走的是隧道。出口地址变了，要在 2.5 秒后再看到一次，再由两家地理定位服务给出一致的时区才采用；两家不一致时问第三家，仍然没有两家一致，这个地址一小时内不再查询，受保护的应用冻结着，窗口建议换一个节点或手动设定时区。读得到客户端时，还从它的连接列表里核对这次检测走的是哪条链：走了直连，这次检测作废，出口判为直连，地址不再告诉任何人。出口地址只留在内存里。
+- **系统时区**。没有管理员批准时，ZoneCloak 只能把测得的出口提交给系统助手，不能指定时区。系统助手不接受落在这台 Mac 原来时区里的出口，除非客户端的连接列表显示这次检测经过了节点（出口和你原来的时区相同、又读不到客户端时，就无法核实，受保护的应用冻结着）；检测是直连出去的，出口判为直连，受保护的应用也冻结着。接受之后，它先冻结受保护的应用，经系统的 `systemsetup` 改系统时区（不行时直接改 `/etc/localtime`），核实后再让它们继续。之后别的程序再改系统时区，它先冻结再改回；10 分钟里改回过两次还被改，就先不改回（受保护的应用冻结着），等离上一次改回满 10 分钟（或者出口换了地区、管理员做了更改）再改回一次，免得和系统来回拉锯。出口在两个地区之间来回跳（10 分钟内两次测得的地区不同），受保护的应用冻结到出口稳定为止；一小时里换了不止一次地区，就停止跟随并冻结着，等管理员在窗口里点“重新跟随出口”（需要管理员批准）。
+- **冻结**。下面任何一条成立，受保护的应用就被冻结（SIGSTOP），全部消失 3 秒后再继续（SIGCONT）：没有网络；没有隧道；只有系统代理、系统代理是自动配置的（PAC），或者系统代理指向的端口没有程序在监听；看不出流量走哪块网卡；IPv6 或 DNS 走在隧道外，或者看不出走哪里；客户端说它不是全局模式、全局组的尽头是直连，或者 TUN 关着；出口还没有核实、是直连、不稳定或停止跟随；系统时区与出口不符或正在改；定位服务开着或读不到，或者“自动设定时区”在定位服务开着（或读不到）时打开着或读不到；ZoneCloak 没有按时报告，或者向系统助手报告的不是安装时登记的那一份；这台 Mac 正要睡眠，或者醒来之后还没有核实出口。客户端内核一停，受保护的应用在 1 秒内全部被冻结（CI 实测 0.40–0.83 秒）；冻结期间新打开的受保护应用一出现就被冻结。
+- **网络变化和唤醒之后**：读得到客户端、它仍是全局模式、TUN 开着、节点没变时，30 秒内先按客户端的说法当作已核实，同时在后台重新测；读不到客户端时，要等重新测完。
+- **注销、重启和关机**：从系统开始注销、重启或关机起（最多 3 分钟），受保护的应用不冻结，好让它们正常退出；这期间 ZoneCloak 不测出口，系统助手也不接受新的出口。注销被取消时系统不发通知：受保护的应用要等这 3 分钟期满，或你切换用户再回到这个会话时，才再冻结。
+- **隐私修复**（卸载时改回；系统助手改的，原值记在只有 root 能读的记录里）：
+  - 关闭定位服务（“查找我的 Mac”随之失效）。系统助手关不掉时，窗口会请你到“系统设置 > 隐私与安全性 > 定位服务”里关掉，在那之前受保护的应用冻结着；你自己重新打开定位服务，受保护的应用也会被冻结，系统助手下次启动时（比如重启 Mac 后）会再把它关掉。
+  - 删除系统记下的“所选城市”及其经纬度（沙盒里的应用不用授权也读得到）。所有用户共用的那一份由系统助手删除，卸载时改回；你自己账户里的那一份由 ZoneCloak 删除，不留副本（它写着你原来的城市和坐标），卸载后 macOS 会在你下次设定时区时重新写入。之后每次改时区都再看一遍；共用的那一份每分钟看一次，你账户里的那一份每 10 分钟看一次。
+  - 电脑名称、本地主机名和主机名改成机型名。
+  - 不让 `ipconfig` 的详细模式说出 Wi‑Fi 的名字。
+  - 物理网卡上有运营商分配的公网 IPv6、而网络又有 IPv4 时，关掉这些网卡的 IPv6（之后新出现的网卡，比如扩展坞的以太网，也一样）；到了没有 IPv4 的网络，马上改回。
+  - 地区格式跟随出口所在的国家（数字和日期的格式、单位、每周第一天随 macOS 的地区设定变化；你单独改过的单位或每周第一天保持不变），界面语言不变。这一项由 ZoneCloak 在你自己的账户里改，原值记在它的状态文件里（见“信任模型”）。
+- **需要重启的应用**。实测原生应用、Chrome、Firefox、Safari 当场跟随系统时区，连已经打开的网页也会跟着变。Electron 应用的主进程、Java 和 Go 程序可能只在启动时读一次时区（尚未实测）；在 ZoneCloak 第一次设定时区之前就在运行的应用，也看到了那一次变化。这些受保护的应用会在“应用”页标出来，建议重启一次。
 
-### 菜单栏图标
+## 藏不住的东西
 
-| 样子 | 含义 |
-|---|---|
-| 图标 | 一切正常 |
-| 图标 + `!` | 有需要处理的事（有应用待重启，或没有开启登录时启动）。打开窗口的“概览”页就能看到 |
-| 图标 + `…` | 正在自检 |
-| 图标变淡 | 总开关关着 |
+能如实承诺的是：和出口一致，逐项检查，告诉你哪些藏不住。“自检”页的“这台 Mac 上藏不住的”按这台 Mac 的实际情况列出其中几项：装着一个系统助手、系统日志里较早条目的 UTC 偏移（这两项总会列出），时区设置的修改时间（ZoneCloak 设过时区之后），Preboot 卷里过时的时区副本；此外还可能列出被删除的城市记录又出现了、这台 Mac 上关不掉定位服务、某个受保护应用的网页内容冻结不到。下面其余几条在每台 Mac 上都成立：
 
-点图标出来的菜单里有每个应用的状态和最常用的几个动作；“打开 ZoneCloak…”打开窗口。
+- **掉线的那一瞬间**：从 VPN 断开到 ZoneCloak 发现（实测不到一秒），正在运行的应用可能已经经物理网卡连了出去。这个窗口只有客户端自己的断网保护（kill switch、严格路由）能关掉，请在客户端里打开它。
+- **系统自带的程序**：受保护的应用启动的系统程序（`/usr`、`/bin`、`/sbin`、`/Library/Apple` 下的，比如受保护的“终端”里运行的 shell、`curl`、`ssh`）不会被冻结。来自别处的程序（例如 Homebrew 或 Xcode 命令行工具里的 `git`）会随受保护的应用一起冻结。
+- **系统替应用做的事**：受保护的应用交给系统服务去做的网络工作（例如后台下载、上传，iCloud 同步）由系统进程完成，冻结期间照常进行。
+- **受保护应用的网页内容**：读不到某个受保护应用的资源 coalition 时，分辨不出它的网页进程，这些进程不会随它冻结；出现这种情况时，“自检”页会列出。
+- **时区变化本身**：正在运行的应用能收到“时区变了”的通知，所以换地区时先冻结受保护的应用。`/etc/localtime` 的修改时间告诉应用时区最近一次是什么时候变的；系统日志里较早的条目保留着原来的 UTC 偏移，卸载后新条目又是真实的偏移。
+- **Preboot 卷里的时区副本**：在开着 SIP 的 Mac 上，系统助手改不了它。
+- **系统助手和 ZoneCloak 本身**：任何应用都能看到装着一个系统助手（它的后台项和进程），也能看到你在用 VPN（隧道网卡、代理设置）。
+- **绕开隧道的连接**：把连接绑定到物理网卡的应用（例如通话类应用收集 WebRTC 候选地址时），TUN 拦不住；只有客户端的断网保护能拦。应用向路由器询问公网 IP（NAT-PMP、PCP、UPnP）也拦不住，建议在路由器上关掉这些功能。
+- **其他**：浏览器的语言、App Store 的地区、输入法、字体、硬件序列号、用户名、路由器的 MAC 地址。浏览器建议每个出口用一个单独的配置。另一个 macOS 用户里运行的应用不受 ZoneCloak 保护。
 
-### 自检说明
-
-自检只启动工具自带的探针。勾选“同时检查已安装的浏览器”时，还会给 Chrome、Edge、Firefox 各开一个临时实例（独立的临时配置，和你正开着的浏览器互不相干）；Safari 没有这种机制，只在它没在运行时才测。每个实例看完验证页就被请求退出，从不强制——Safari 偶尔不理会这个请求（在 macOS 27.0.1 上见过），报告里会写明它“留在运行”，你自己关掉即可。
-
-勾选“同时检查会话变量”会把一个测试时区（`TZ` 与 `__XPC_TZ` 两个变量）放进登录会话几秒钟再撤销，这几秒里你自己启动的应用会带上测试时区，重启该应用即恢复。这个改动和工具对外的其他改动一样先记账再执行：工具若恰好在这几秒里被强制退出，这两个变量会在它下次启动、执行“全部还原”或卸载时被收回。
-
-### 环境检查说明
-
-“环境检查”只读，不需要管理员权限，也不向外发出任何请求。它看的是这台 Mac 让其他应用看到的东西：
-
-| 项目 | 怎么看 |
-|---|---|
-| VPN | 去往互联网的流量走哪块网卡（只问路由表，不发包），以及系统代理；系统代理指向本机时，从系统的套接字列表看那个端口有没有程序在监听（列表读不到时在本机回环地址上试连一下，连接不出这台 Mac） |
-| IPv6 | IPv6 流量走哪块网卡；不是隧道的网卡上有没有运营商分配的公网 IPv6 地址（任何应用不联网就能读到它）。只有 IPv6 的网络不会被建议关掉 IPv6 |
-| DNS | 系统的 DNS 查询经哪块网卡出去：网络自动下发的 DNS 会被系统绑在 Wi‑Fi 或以太网上（TUN 的路由管不到），手动填写的才按路由走；是不是客户端的假 IP 地址 |
-| 系统时区 | 是不是 ZoneCloak 的目标时区 |
-| 所选城市 | 系统偏好里记下的城市在不在应用应当看到的时区里（选了目标时区就跟目标时区比）；应用不需要授权就能读到这个城市和它的经纬度 |
-| 定位服务、自动设定时区 | 开着还是关着；自动设定时区的开关存在只有管理员才能读的地方，读不到就如实说（旧位置的记录实测与实际设置不符，不采用） |
-| 电脑名称 | 名称和本地主机名里像不像有人名 |
-| SIP | 开着还是关着（0.3.0 的设计需要知道） |
-
-它看不到的：客户端在规则模式下让哪些连接直连（需要保护时请用全局模式）；路由器替这台 Mac 做的代理；以“网络扩展”透明代理方式接管流量的客户端。结论分“正常 / 说明 / 注意 / 问题”四档，“注意”和“问题”下面写着怎么改。命令行版本是 `zonecloak environment`（加 `--json` 输出给脚本用的格式）。
-
-## 工作方式与边界
-
-- **0.2 版的局限（0.3.0 会换做法）。** 时区是在启动那一刻交给单个应用的，所以：从程序坞、访达、链接或登录时打开的应用先用系统时区；ZoneCloak 没在运行时没有任何保护，也没有“锁”；应用能读到自己进程里的时区变量，与系统时区一比就知道被改过。在 0.3.0 之前，最稳妥的做法是把系统时区手动设成 VPN 所在地（系统设置 > 通用 > 日期与时间，关掉自动设定时区，把“最近的城市”改成 VPN 所在地的城市），并关掉定位服务——“环境检查”会逐项核对。
-- **只在进程出生时生效。** 已经在运行的进程改不了，只能重启一次；工具只发“正常退出”的请求，从不强杀，应用不肯退出就等你自己退出后再重开。
-- **只在工具运行时有效。** 工具没运行时启动的应用是真实时区。建议打开“登录时启动”（“设置”页）。你若在系统设置里把它从登录项移除，工具不会自己加回去；“设置”页显示的是系统的实际状态：开关是关的，点一下即可重新注册；开关还开着并写着“登录项还需要批准”，就点旁边的“打开系统设置”去允许（移除之后系统报告的是哪一种，没有实测）。登录时启动的 ZoneCloak 按设计只出现在菜单栏，不弹出窗口（真实的登录在 CI 里测不到；窗口万一出现，关掉即可，工具照常留在菜单栏）。
-- **想撤回工具对系统做过的改动，用“全部还原”（“设置”页）**：登录项被收回，总开关关闭；时区和规则保留。想从头开始就卸载重装，或者删掉状态目录：正在运行的工具会在几秒内发现，收回登录项后自行退出，下次打开时是空白设置。
-- **工具之外的冷启动**（点 Dock、点链接、登录时恢复）先以真实时区运行，随后被提示，或按“自动重启一次”的规则被重启一次（实测 5–13 秒内完成）。触发冷启动的那个链接：Chrome 重开后还在；Edge 有时在、有时不在（实测约一半的运行里保留）；Firefox 与 Safari 需要再点一次。这几秒里页面看到的是真实时区；要避免这段窗口，从 ZoneCloak 启动应用（应用没在运行时，它那一行有“以该时区启动”）。应用若不理会退出请求（Safari 在 macOS 27.0.1 上偶尔如此），工具不会强制它，状态停在“等待退出”：你自己退出它之后，工具把它以目标时区重开。
-- **重启后的窗口**：Chrome 与 Edge 会恢复上次的窗口和标签页；Firefox 与 Safari 在默认设置下不会，可以在它们的“历史记录”菜单里恢复上次的会话。
-- **未列入规则的应用永远不会被自动重启。**
-- 不伪造定位，不改 IP，不是反取证工具：刻意检查的本机应用仍然能看出端倪（环境变量本身、`/etc/localtime`、IP、语言）。
-- 不需要 root，不关闭 SIP，不修改任何应用的文件，不联网（0.2.x 没有任何联网功能，环境检查也不向外发出任何请求；“设置”页的“打开发布页”只是让浏览器打开一个网址）。
+ZoneCloak 不伪造定位，不改 IP，不是反取证工具。
 
 ## 实测范围
 
@@ -100,98 +104,84 @@ curl -fsSL https://github.com/wangyuang-checkmate/zonecloak/releases/download/v0
 
 | 系统 | 状态 |
 |---|---|
-| macOS 15.8、26.7、27.0.1 | 每次完整运行都跑（发布所用的提交必须是一次完整运行；平时的提交按 `ci/plan.json` 的模式，可能只跑其中一部分）：原生应用（libc、Foundation）、WKWebView、Chrome 158、Edge 158、Firefox 160、Safari 27 的首个脚本、主线程、各类 Worker、跨源 iframe 全部跟随目标时区。安装、原位更新、三种情形的卸载（之后不留文件、偏好设置和进程）也在这三个系统上用发布的脚本实跑。Electron 应用（主进程和渲染进程）单独实测过一次，结果相同，不在完整运行的范围里 |
-| 更高的版本（含 27.3） | CI 没有对应的机器，以你 Mac 上的自检为准 |
+| macOS 15.8、26.7、27.0.1 | 每次完整运行都跑一遍端到端：先装已发布的 0.2.1 并设好规则和登录项，再把本次构建的安装脚本像 README 那样经管道交给 bash 来更新（发布的就是这一份，压缩包由本地提供）；规则交到系统助手手里、旧登录项关闭；在同一台 Mac 上起两个 mihomo 内核（一个当节点、直接出网，一个是开 TUN、全局模式经这个节点的客户端内核，假 IP DNS），并把系统 DNS 手动指到隧道里，出口经节点核实后系统时区跟过去；系统助手的自检结果出现在“自检”页；客户端内核停止后受保护的应用（一个测试用的应用和 Safari，含它的网页进程）在 1 秒内全部冻结，冻结期间新打开的受保护应用一出现就被冻结，内核回来、出口重新核实后解冻；换节点时先冻结、核实后解冻；用测试钩子模拟注销（与系统的注销通知走同一段代码，没有真的注销）：解冻，会话继续后再冻结；管理员授权规则用测试程序实测（给对密码放行，没有批准或密码错误都拒绝，批准不被缓存；窗口里点按钮的整条批准流程只能真实点击，CI 上没有跑）；最后以管道方式运行本次构建的卸载脚本：系统时区改回原样（其他账户读得到），系统助手、规则、App、后台项都不留。窗口的五页以中文和英文各画一遍，环境检查在没有 VPN 的托管 Mac 上逐项判定。发布之后，另在 macOS 27 上按 README 的原样命令全新安装和卸载一次 |
+| 更高的版本（含 27.3） | CI 没有对应的机器，以你 Mac 上的实际情况为准 |
 
-托管的 Mac 关闭了系统完整性保护（SIP），而真实的 Mac 通常是开启的。两者的差别主要在“能否读回其他进程的环境”，工具对此有独立的路径（它记得自己启动过谁），但这条路径只在测试里用强制开关演练过。所以请先跑一次自检。窗口本身也在这三个系统上验证：五页各以中文和英文画一遍，深色外观每页一张；选时区、添加和修改规则、重启应用、总开关、自检并拷贝报告、全部还原、退出这几条流程由脚本按控件执行，并以工具随后的实际状态判定（不只看窗口上的文字）。脚本走的是与点击相同的那段代码，但没有真的移动鼠标；最近几次运行的截图公开在结果分支里。
-
-环境检查也在这三个系统上每次完整运行都跑一遍：托管的 Mac 上没有 VPN，所以验证的是“没有隧道”时的结论、报告里没有时区名、地址和电脑名称，以及系统的套接字列表能看到 root 开的监听端口；接了 VPN 的各种情况只能在你的 Mac 上看。
-
-在高于 CI 实测最高版本的系统上，“自动重启一次”先按“只提示”执行，直到你用 ZoneCloak 里的“重启”按钮把该应用干净地重启过一次；应用那一行会写明这一点。
+托管的 Mac 关闭了 SIP，而真实的 Mac 通常开着。开着 SIP 时系统助手能不能改系统时区、能不能关掉定位服务、读不读得到“自动设定时区”的开关，只有你的 Mac 能回答：装好之后看“自检”页和“概览”页。
 
 ## 与 GeoSpoof 的关系
 
-[GeoSpoof](https://github.com/GeoSpoof/geospoof) 是一个浏览器扩展，在页面里覆盖时区、定位与 WebRTC。ZoneCloak 不是它的替代品，两者作用在不同的层面，可以一起用：
+[GeoSpoof](https://github.com/GeoSpoof/geospoof) 是一个浏览器扩展，在页面里覆盖时区、定位与 WebRTC。两者作用在不同的层面，可以一起用：
 
-- ZoneCloak 管浏览器之外的应用，以及页面里扩展够不到的位置（标签页的第一批脚本、部分 Worker）：进程时区从一开始就是目标时区。
-- 定位伪装、按站点规则、WebRTC 开关仍然用扩展。
-- 两层的时区请保持一致（同一个城市）。在 ZoneCloak 管理的浏览器里，扩展的“站点排除”对时区不再起作用：被排除的站点读到的是进程时区。
+- 系统时区跟随出口之后，扩展的时区覆盖可以关掉：它变得多余，而且页面能查出“被覆盖过”的破绽。
+- 定位伪装和 WebRTC 设置仍然用扩展；ZoneCloak 只是把定位服务整个关掉，浏览器要定位时就拿不到真实位置。
 
-本项目与 GeoSpoof 没有关联，没有使用它的代码；以上对比只依据它公开的说明，未做同机对测。
+本项目与 GeoSpoof 没有关联，没有使用它的代码；以上只依据它公开的说明。
 
 ## 信任模型
 
 - 安装命令从本仓库的 Release 下载；压缩包由 GitHub Actions 从对应的提交构建，带构建来源证明。脚本内置的 SHA-256 只能发现下载损坏，不能防篡改；想核实来源，把压缩包下载下来后执行：
 
   ```bash
-  gh attestation verify ZoneCloak-0.2.1-x27.zip --repo wangyuang-checkmate/zonecloak
+  gh attestation verify ZoneCloak-0.3.0-x27.zip --repo wangyuang-checkmate/zonecloak
   ```
 - 应用是 ad-hoc 签名、未公证的。用 `curl` 安装的文件不带隔离属性，所以不会经过 Gatekeeper 的检查；信任来自这个仓库和它的构建记录。
-- 工具的状态在 `~/Library/Application Support/ZoneCloak/`（仅本人可读写）。它对外的改动只有两样：登录项，以及自检时放进登录会话几秒钟的时区变量。两样都先记录在案再执行，可用“全部还原”撤回。卸载之后，系统的“登录项”列表里可能还留着一条已停用的 ZoneCloak 记录，那是系统自己的账本，可以在“系统设置 > 通用 > 登录项”里删掉。
-- 如果你是先把 App 拖进了废纸篓再想起卸载，卸载脚本没有办法替一个已经不在的 App 注销登录项，它会提示你到同一个地方手动移除。
+- 系统助手以 root 运行，所以它的门窄：它只接受安装时登记的那一份 App（按代码散列）在你的账户里发来的请求；没有管理员批准时，ZoneCloak 只能提交测得的出口，不能指定时区；更改保护（受保护的应用、总开关、手动时区、重新跟随）每次都要管理员批准。例外是注销、重启或关机开始时：ZoneCloak 不经批准就让系统助手暂停冻结（每次最多 3 分钟），好让应用正常退出，这期间系统助手也不接受新的出口。
+- 你原来的时区链接只记在系统助手只有 root 能读的记录里；ZoneCloak 的日志、窗口和命令行输出里都没有它，也没有任何形式的 IP。ZoneCloak 的状态文件 `~/Library/Application Support/ZoneCloak/agent.json`（只有你的账户能读，你账户里不在沙盒中的程序也读得到）记着它改之前的地区格式，卸载时用来改回：其中的地区就是你所在的国家。你自己账户里的“所选城市”删除时不留副本。
+- 你账户里的程序改不了 App 的内容；更新只经安装命令（`sudo`）进行。
 
 ## 文档
 
-- [设计说明](docs/DESIGN.md)：机制、引擎规则、已核实的事实及来源、实验结果与待裁决的问题。
+- [设计说明](docs/DESIGN.md)：机制、规则、已核实的事实及来源、实验结果。
 - [CI 约定](ci/README.md)：构建与实验是怎么在 GitHub Actions 上跑的。
 
 ## 附录：命令行
 
-窗口能做的事，命令行都能做，适合写脚本。它不改你的 `PATH`，入口就是包里的可执行文件，下文简写为 `zonecloak`：
+下表的命令只读；表后另有三条会改动东西的命令，都不需要管理员批准。命令行不改你的 `PATH`，入口就是包里的可执行文件，下文简写为 `zonecloak`：
 
 ```bash
 /Applications/ZoneCloak.app/Contents/MacOS/zonecloak version
 ```
 
-```bash
-zonecloak zone 东京                             # 目标时区：地名，或 Asia/Tokyo 这样的标识
-zonecloak rule set chrome                       # 让 Chrome 跟随目标时区（默认只提示，不自动重启）
-zonecloak open chrome                           # 以目标时区启动它
-zonecloak status                                # 每个受管应用的状态
-zonecloak relaunch chrome                       # 请它正常退出，退出后以目标时区重开
-zonecloak doctor --session --browsers           # 自检，报告打印在终端里
-zonecloak environment                           # 环境检查，只写结论
-zonecloak show                                  # 打开窗口
-```
-
 | 命令 | 作用 |
 |---|---|
-| `rule set <应用> follow\|real\|<时区> [--auto\|--ask]` | 跟随目标时区 / 保持真实时区 / 固定某个时区。`--auto`：应用在工具之外冷启动时，自动请它退出并以目标时区重开一次；`--ask`（默认）：只提示 |
-| `rule remove <应用>` | 不再管理该应用 |
-| `open <应用> [网址…] [--restart]` | 启动应用，或把网址交给已在正确时区运行的实例；应用正以错误时区运行时拒绝，加 `--restart` 则先重启 |
-| `relaunch <应用>` / `relaunch --all` | 重启一个 / 全部待重启的应用 |
-| `cancel <应用>` / `resume <应用>` | 取消等待中的重启 / 解除“已暂停” |
-| `enable` / `disable` | 总开关 |
-| `autostart on\|off` | 登录时启动 |
-| `status [--json]` | 状态 |
+| `status [--json]` | 保护的状态 |
 | `environment [--json]` | 环境检查：只读，不联网，报告只写结论 |
+| `doctor` | 请系统助手运行一次只读自检，结果在窗口的“自检”页 |
 | `show [overview\|apps\|zone\|check\|settings]` | 打开窗口，并停在指定的那一页 |
-| `restore` | 全部还原：关闭总开关、撤销登录项，列出仍带着目标时区运行的应用 |
-| `quit` | 退出工具（先把进行中的重启做完） |
+| `version` | 版本 |
 
-应用可以用简称（`chrome`、`edge`、`firefox`、`safari`）、包标识（`com.example.app`）或应用的路径（`/Applications/Example.app`）指定。不带参数运行 `zonecloak` 可以看到完整的用法说明。
+| 会改动东西的命令 | 作用 |
+|---|---|
+| `restore` | 撤销 ZoneCloak 在你自己设置里的改动（地区格式，以及 0.2 留下的）；在 ZoneCloak 重新启动之前不再做这些改动。卸载器会用它 |
+| `autostart off` | 移除 0.2 的登录项 |
+| `quit` | 立即退出，不询问；后台项几秒内会再启动它，重新测出口期间受保护的应用冻结着 |
+
+需要管理员批准的更改，zonecloak 命令行做不了，请在窗口里点按钮。管理员也可以在“终端”里用 `sudo` 运行系统助手的维护命令：`sudo /Library/PrivilegedHelperTools/dev.lumen.helper admin set-enabled on|off`、`set-protected <应用路径>…`、`restore-all`（改回一切并关闭保护）；手动时区和重新跟随只能在窗口里。0.2 的 `zone`、`rule`、`open`、`relaunch` 等命令已经取消，运行它们会告诉你用窗口。
 
 ## English summary
 
-ZoneCloak is a macOS menu bar app that gives the apps you choose a time zone at launch. A process
-takes its time zone from its environment when it starts, so the tool starts (or restarts) the app
-and hands it the zone; nothing is patched inside pages or apps, and no code is injected. Version
-0.2.1 is a prerelease with an icon and a full window: choose the target zone, add apps, see what
-each one runs with, restart those that need it, run the self-check and copy its report, all
-without a terminal. New in 0.2.1 is a read-only environment check (no administrator rights, no
-network requests) of what the Mac shows other apps around the VPN: whether traffic, IPv6 and DNS
-go through the tunnel, the system zone, the stored city, Location Services, automatic time zone and
-the computer name, with conclusions only in its report. Version 0.2 has two inherent limits: only
-apps started by ZoneCloak get the zone, and an app can tell that its zone was changed; 0.3.0 moves
-to a system helper that makes the system zone follow the VPN exit and freezes chosen apps when the
-VPN drops. The window and the reports are in Chinese or English, following the system
-language. Everything can also be done from the command line (`zonecloak zone Asia/Tokyo`,
-`zonecloak rule set com.google.Chrome follow`, `zonecloak open com.google.Chrome`,
-`zonecloak status`, `zonecloak doctor --session --browsers`, `zonecloak environment`, `zonecloak restore`). It is verified
-on hosted runners with macOS 15.8, 26.7 and 27.0.1 for native apps, WKWebView, Chrome, Edge,
-Firefox, Safari and Electron; newer systems rely on the built-in self-check. Requirements: Apple
-silicon, macOS 15 or later.
-See [docs/DESIGN.md](docs/DESIGN.md) (in Chinese) for the design and the list of verified facts.
+ZoneCloak makes the Mac's system time zone follow the VPN exit, and freezes the apps you choose
+(SIGSTOP: nothing quits, nothing is lost, their own processes send nothing more) whenever the exit is not verified:
+the VPN dropped, TUN is off, the client is not in global mode, IPv6 or DNS go around the tunnel,
+the exit has not been confirmed or changed region, the system zone does not match, Location
+Services are on, or the agent stopped reporting. A root helper (a LaunchDaemon installed through
+`sudo` by the install script) makes every system-wide change: it accepts an exit the agent measured
+only after its own checks (an exit in the Mac's original zone only when the client shows the check
+went through a node), sets the zone through `systemsetup`, keeps the original of everything it
+changes in a root-only record, applies privacy fixes as soon as it is installed (Location Services
+off, the stored city removed for every user, a generic computer name, ipconfig's verbose mode off,
+IPv6 off on physical interfaces that hold a public IPv6 address while the network has IPv4) and puts
+it all back when uninstalled. The agent itself changes two settings of your own account: once an
+exit is confirmed it sets your region format to the exit's country, keeping the original to put
+back on uninstall, and it removes the city stored in your own preferences without keeping a copy. The agent finds the VPN client by itself
+(Clash family, Surge, Stash) and reads its control interface read-only; nothing has to be entered.
+Changing what is protected, switching protection off, setting a zone by hand or following the exit
+again needs an administrator every time. One account per Mac. Version 0.3.0 is a prerelease,
+verified end to end on hosted runners with macOS 15.8, 26.7 and 27.0.1 (SIP off) with a real proxy
+node and a TUN client core; on a Mac with SIP on, the self-test and the overview say what works
+there. Requirements: Apple silicon, macOS 15 or later, an administrator account. See
+[docs/DESIGN.md](docs/DESIGN.md) (in Chinese) for the design and the list of verified facts.
 
 ## 许可证
 

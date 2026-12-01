@@ -1271,6 +1271,18 @@ class LegacyUpdateTests(LegacyUpdateTestCase):
         self.assertIsNone(self.mac.protected())
         self.assertNotIn("0.2 rules", run.err)
 
+    def test_list_is_handed_over_after_the_old_app_was_dragged_to_the_trash(self):
+        # macOS's App Management would not let the old app be moved aside, the person dragged it to
+        # the Trash and ran the command again: 0.2's configuration is still there, and so is its
+        # list once the new agent has made it (review M03).
+        shutil.rmtree(self.app)
+        os.remove(os.path.join(self.mac.fake, "running"))
+        self.migrated("/Applications/Safari.app")
+        run = self.install()
+        self.assertEqual(run.code, 0, run.err)
+        self.assertEqual(self.mac.protected(), ["/Applications/Safari.app"])
+        self.assertFalse(os.path.exists(os.path.join(self.mac.state_dir, "migrated-protected.json")))
+
     def test_list_the_new_agent_never_wrote_is_said(self):
         # 0.2's configuration was there, and the new agent did not list it within its time: the
         # apps 0.2 protected are not protected now, and the person is told (review INST-4).

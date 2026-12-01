@@ -702,7 +702,7 @@ Safari
 Terminal
   (on) Also freeze programs it starts —
   [Remove… —]
-  (“Also freeze programs it starts” covers programs from elsewhere that the app starts, such as the commands a terminal runs; without it, only the app's own programs are frozen.)
+  (With it on, programs the app starts whose belonging cannot be read are frozen too. Without it, the programs it starts are usually frozen anyway, as they belong to the app; the system's own programs (a shell, ssh and the like) are never frozen.)
 
 ## Add an app
 {Search installed apps}
@@ -747,14 +747,14 @@ Setting the zone by hand stops following the exit: apps see this zone whatever t
 === checkRunning · check ===
 Overview | Apps | Time Zone | [Self-check] | Settings
 # Self-check
-What this Mac shows other apps, what the system helper can do here, and what cannot be hidden.
+What this Mac shows other apps, what the system helper can read here, and what cannot be hidden.
 
 ## Environment Check
 A read-only check: it needs no administrator rights and sends nothing out of this Mac. It looks at what this Mac shows other apps: whether traffic goes through the VPN, IPv6 and DNS, the system zone, the city the system keeps, Location Services, the computer's name. The report holds conclusions only: no zone names, cities or addresses.
 [Check Environment]
 
 ## Self-test of the system helper
-Read-only: the system helper looks at what it can do on this Mac (System Integrity Protection, the list of time zones, who answers DNS, the Preboot copy of the zone, Location Services, the automatic time zone, how ZoneCloak is signed). It changes nothing.
+Read-only: the system helper looks at what it can read on this Mac (System Integrity Protection, the list of time zones, who answers DNS, the Preboot copy of the zone, Location Services, the automatic time zone, how ZoneCloak is signed). It changes nothing.
 [Run the Self-check —]
 … Checking…
 
@@ -767,14 +767,14 @@ What this Mac shows other apps, whatever ZoneCloak does:
 === checkPassed · check ===
 Overview | Apps | Time Zone | [Self-check] | Settings
 # Self-check
-What this Mac shows other apps, what the system helper can do here, and what cannot be hidden.
+What this Mac shows other apps, what the system helper can read here, and what cannot be hidden.
 
 ## Environment Check
 A read-only check: it needs no administrator rights and sends nothing out of this Mac. It looks at what this Mac shows other apps: whether traffic goes through the VPN, IPv6 and DNS, the system zone, the city the system keeps, Location Services, the computer's name. The report holds conclusions only: no zone names, cities or addresses.
 [Check Environment]
 
 ## Self-test of the system helper
-Read-only: the system helper looks at what it can do on this Mac (System Integrity Protection, the list of time zones, who answers DNS, the Preboot copy of the zone, Location Services, the automatic time zone, how ZoneCloak is signed). It changes nothing.
+Read-only: the system helper looks at what it can read on this Mac (System Integrity Protection, the list of time zones, who answers DNS, the Preboot copy of the zone, Location Services, the automatic time zone, how ZoneCloak is signed). It changes nothing.
 [Run the Self-check]
 + Nothing to fix was found.
 [OK] System Integrity Protection
@@ -794,14 +794,14 @@ What this Mac shows other apps, whatever ZoneCloak does:
 === checkFailed · check ===
 Overview | Apps | Time Zone | [Self-check] | Settings
 # Self-check
-What this Mac shows other apps, what the system helper can do here, and what cannot be hidden.
+What this Mac shows other apps, what the system helper can read here, and what cannot be hidden.
 
 ## Environment Check
 A read-only check: it needs no administrator rights and sends nothing out of this Mac. It looks at what this Mac shows other apps: whether traffic goes through the VPN, IPv6 and DNS, the system zone, the city the system keeps, Location Services, the computer's name. The report holds conclusions only: no zone names, cities or addresses.
 [Check Environment]
 
 ## Self-test of the system helper
-Read-only: the system helper looks at what it can do on this Mac (System Integrity Protection, the list of time zones, who answers DNS, the Preboot copy of the zone, Location Services, the automatic time zone, how ZoneCloak is signed). It changes nothing.
+Read-only: the system helper looks at what it can read on this Mac (System Integrity Protection, the list of time zones, who answers DNS, the Preboot copy of the zone, Location Services, the automatic time zone, how ZoneCloak is signed). It changes nothing.
 [Run the Self-check]
 ! To look at: 4
 [Look] System Integrity Protection
@@ -828,7 +828,7 @@ What this Mac shows other apps, whatever ZoneCloak does:
 === environmentRunning · check ===
 Overview | Apps | Time Zone | [Self-check] | Settings
 # Self-check
-What this Mac shows other apps, what the system helper can do here, and what cannot be hidden.
+What this Mac shows other apps, what the system helper can read here, and what cannot be hidden.
 
 ## Environment Check
 A read-only check: it needs no administrator rights and sends nothing out of this Mac. It looks at what this Mac shows other apps: whether traffic goes through the VPN, IPv6 and DNS, the system zone, the city the system keeps, Location Services, the computer's name. The report holds conclusions only: no zone names, cities or addresses.
@@ -836,7 +836,7 @@ A read-only check: it needs no administrator rights and sends nothing out of thi
 … Checking…
 
 ## Self-test of the system helper
-Read-only: the system helper looks at what it can do on this Mac (System Integrity Protection, the list of time zones, who answers DNS, the Preboot copy of the zone, Location Services, the automatic time zone, how ZoneCloak is signed). It changes nothing.
+Read-only: the system helper looks at what it can read on this Mac (System Integrity Protection, the list of time zones, who answers DNS, the Preboot copy of the zone, Location Services, the automatic time zone, how ZoneCloak is signed). It changes nothing.
 [Run the Self-check]
 
 ## Cannot be hidden on this Mac
@@ -848,7 +848,7 @@ What this Mac shows other apps, whatever ZoneCloak does:
 === environmentFound · check ===
 Overview | Apps | Time Zone | [Self-check] | Settings
 # Self-check
-What this Mac shows other apps, what the system helper can do here, and what cannot be hidden.
+What this Mac shows other apps, what the system helper can read here, and what cannot be hidden.
 
 ## Environment Check
 A read-only check: it needs no administrator rights and sends nothing out of this Mac. It looks at what this Mac shows other apps: whether traffic goes through the VPN, IPv6 and DNS, the system zone, the city the system keeps, Location Services, the computer's name. The report holds conclusions only: no zone names, cities or addresses.
@@ -875,7 +875,7 @@ A read-only check: it needs no administrator rights and sends nothing out of thi
 [Copy the Report]
 
 ## Self-test of the system helper
-Read-only: the system helper looks at what it can do on this Mac (System Integrity Protection, the list of time zones, who answers DNS, the Preboot copy of the zone, Location Services, the automatic time zone, how ZoneCloak is signed). It changes nothing.
+Read-only: the system helper looks at what it can read on this Mac (System Integrity Protection, the list of time zones, who answers DNS, the Preboot copy of the zone, Location Services, the automatic time zone, how ZoneCloak is signed). It changes nothing.
 [Run the Self-check]
 
 ## Cannot be hidden on this Mac
@@ -887,7 +887,7 @@ What this Mac shows other apps, whatever ZoneCloak does:
 === environmentClean · check ===
 Overview | Apps | Time Zone | [Self-check] | Settings
 # Self-check
-What this Mac shows other apps, what the system helper can do here, and what cannot be hidden.
+What this Mac shows other apps, what the system helper can read here, and what cannot be hidden.
 
 ## Environment Check
 A read-only check: it needs no administrator rights and sends nothing out of this Mac. It looks at what this Mac shows other apps: whether traffic goes through the VPN, IPv6 and DNS, the system zone, the city the system keeps, Location Services, the computer's name. The report holds conclusions only: no zone names, cities or addresses.
@@ -906,7 +906,7 @@ A read-only check: it needs no administrator rights and sends nothing out of thi
 [Copy the Report]
 
 ## Self-test of the system helper
-Read-only: the system helper looks at what it can do on this Mac (System Integrity Protection, the list of time zones, who answers DNS, the Preboot copy of the zone, Location Services, the automatic time zone, how ZoneCloak is signed). It changes nothing.
+Read-only: the system helper looks at what it can read on this Mac (System Integrity Protection, the list of time zones, who answers DNS, the Preboot copy of the zone, Location Services, the automatic time zone, how ZoneCloak is signed). It changes nothing.
 [Run the Self-check]
 
 ## Cannot be hidden on this Mac
@@ -1017,7 +1017,7 @@ Example App 31
 Example App 32
   (off) Also freeze programs it starts
   [Remove…]
-  (“Also freeze programs it starts” covers programs from elsewhere that the app starts, such as the commands a terminal runs; without it, only the app's own programs are frozen.)
+  (With it on, programs the app starts whose belonging cannot be read are frozen too. Without it, the programs it starts are usually frozen anyway, as they belong to the app; the system's own programs (a shell, ssh and the like) are never frozen.)
 
 ## Add an app
 {Search installed apps}
@@ -1063,7 +1063,7 @@ Safari
 Terminal
   (on) Also freeze programs it starts
   [Remove…]
-  (“Also freeze programs it starts” covers programs from elsewhere that the app starts, such as the commands a terminal runs; without it, only the app's own programs are frozen.)
+  (With it on, programs the app starts whose belonging cannot be read are frozen too. Without it, the programs it starts are usually frozen anyway, as they belong to the app; the system's own programs (a shell, ssh and the like) are never frozen.)
 
 ## Add an app
 {Search installed apps}
@@ -1104,7 +1104,7 @@ Safari
 Terminal
   (on) Also freeze programs it starts
   [Remove…]
-  (“Also freeze programs it starts” covers programs from elsewhere that the app starts, such as the commands a terminal runs; without it, only the app's own programs are frozen.)
+  (With it on, programs the app starts whose belonging cannot be read are frozen too. Without it, the programs it starts are usually frozen anyway, as they belong to the app; the system's own programs (a shell, ssh and the like) are never frozen.)
 
 ## Add an app
 {Search installed apps}
@@ -1159,14 +1159,14 @@ Setting the zone by hand stops following the exit: apps see this zone whatever t
 === configured · check ===
 Overview | Apps | Time Zone | [Self-check] | Settings
 # Self-check
-What this Mac shows other apps, what the system helper can do here, and what cannot be hidden.
+What this Mac shows other apps, what the system helper can read here, and what cannot be hidden.
 
 ## Environment Check
 A read-only check: it needs no administrator rights and sends nothing out of this Mac. It looks at what this Mac shows other apps: whether traffic goes through the VPN, IPv6 and DNS, the system zone, the city the system keeps, Location Services, the computer's name. The report holds conclusions only: no zone names, cities or addresses.
 [Check Environment]
 
 ## Self-test of the system helper
-Read-only: the system helper looks at what it can do on this Mac (System Integrity Protection, the list of time zones, who answers DNS, the Preboot copy of the zone, Location Services, the automatic time zone, how ZoneCloak is signed). It changes nothing.
+Read-only: the system helper looks at what it can read on this Mac (System Integrity Protection, the list of time zones, who answers DNS, the Preboot copy of the zone, Location Services, the automatic time zone, how ZoneCloak is signed). It changes nothing.
 [Run the Self-check]
 
 ## Cannot be hidden on this Mac
@@ -1218,7 +1218,7 @@ Safari
 Terminal
   (on) Also freeze programs it starts
   [Remove…]
-  (“Also freeze programs it starts” covers programs from elsewhere that the app starts, such as the commands a terminal runs; without it, only the app's own programs are frozen.)
+  (With it on, programs the app starts whose belonging cannot be read are frozen too. Without it, the programs it starts are usually frozen anyway, as they belong to the app; the system's own programs (a shell, ssh and the like) are never frozen.)
 
 ## Add an app
 {Search installed apps}
@@ -1273,14 +1273,14 @@ Setting the zone by hand stops following the exit: apps see this zone whatever t
 === frozen · check ===
 Overview (1) | Apps | Time Zone | [Self-check] | Settings
 # Self-check
-What this Mac shows other apps, what the system helper can do here, and what cannot be hidden.
+What this Mac shows other apps, what the system helper can read here, and what cannot be hidden.
 
 ## Environment Check
 A read-only check: it needs no administrator rights and sends nothing out of this Mac. It looks at what this Mac shows other apps: whether traffic goes through the VPN, IPv6 and DNS, the system zone, the city the system keeps, Location Services, the computer's name. The report holds conclusions only: no zone names, cities or addresses.
 [Check Environment]
 
 ## Self-test of the system helper
-Read-only: the system helper looks at what it can do on this Mac (System Integrity Protection, the list of time zones, who answers DNS, the Preboot copy of the zone, Location Services, the automatic time zone, how ZoneCloak is signed). It changes nothing.
+Read-only: the system helper looks at what it can read on this Mac (System Integrity Protection, the list of time zones, who answers DNS, the Preboot copy of the zone, Location Services, the automatic time zone, how ZoneCloak is signed). It changes nothing.
 [Run the Self-check]
 
 ## Cannot be hidden on this Mac
