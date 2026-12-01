@@ -1,9 +1,0 @@
-==> 没有找到 ZoneCloak.app，按固定清单清理 / ZoneCloak.app was not found; cleaning up by the fixed list
-  Chrome、Edge：清单里的策略键都没有设置 / Chrome, Edge: none of the policy keys on the list is set
-  已删除状态目录 / removed the state directory: /Users/runner/Library/Application Support/ZoneCloak
-  已删除 / removed: /var/folders/9d/l02zfgrs7c16twd3wbpdmhkc0000gn/C/app.zonecloak.ZoneCloak
-  ZoneCloak 登记过「登录时打开」，App 不在了，脚本没法替它注销。请到「系统设置 > 通用 > 登录项」里移除 ZoneCloak；那里没有列出它的话，就不用管。
-  ZoneCloak had registered itself to open at login, and without the app this script cannot take that back. Remove ZoneCloak under System Settings > General > Login Items; if it is not listed there, there is nothing to do.
-  如果你为 ZoneCloak 改过系统时区，请到「系统设置 > 通用 > 日期与时间」检查。
-  If you changed the system time zone for ZoneCloak, check System Settings > General > Date & Time.
-已卸载，但上面有几项需要你处理 / Uninstalled, except for the items above that need you.

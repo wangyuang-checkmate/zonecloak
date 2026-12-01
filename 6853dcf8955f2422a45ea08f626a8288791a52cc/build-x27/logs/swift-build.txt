@@ -1,0 +1,51 @@
+Building for production...
+[Computing dependencies]
+[Pre-planning 1 / 153]
+[Planning deferred tasks]
+[16 / 58] zonecloak-product
+[33 / 58]
+[34 / 59] ZCCore
+[39 / 94]
+[43 / 94]
+[45 / 94]
+[47 / 94]
+[52 / 94]
+[54 / 94]
+[57 / 94]
+[59 / 94]
+[61 / 94]
+[63 / 94]
+[66 / 94]
+[67 / 94]
+[68 / 94]
+[69 / 94]
+[70 / 94] ZCCore
+[78 / 96]
+[79 / 96] zcprobe-product
+[84 / 134]
+[86 / 134]
+[91 / 134]
+[93 / 134]
+[95 / 134]
+[97 / 134]
+[102 / 134]
+[104 / 134]
+[107 / 134]
+[108 / 134]
+[111 / 134]
+[113 / 134]
+[115 / 134]
+[116 / 134]
+[118 / 134]
+[119 / 134] zcprobe-product
+[121 / 134] ZCMac
+[128 / 135] zonecloak-product
+[131 / 140]
+[132 / 140]
+[133 / 140]
+[134 / 140] zcprobe-product
+[135 / 140] zcprobe-product
+[136 / 140] zonecloak-product
+[138 / 140] zonecloak-product
+[139 / 140] zonecloak-product
+Build complete! (94.98 sec)
