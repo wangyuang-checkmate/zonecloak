@@ -858,28 +858,11 @@ case "$*" in
   version) echo 0.1.0 ;;
   status) mkdir -p "$ZC_HOME/canary" "$ZC_HOME/logs"; : >"$STUB_STATE/app-running"; echo enabled ;;
   "status --json") echo '{}' ;;
-  "zone "*) echo ok ;;
-  "rule set "*|"rule remove "*) echo ok ;;
-  "doctor --session")
-    echo "[PASS] An app started with the zone reads it  (libc=target)"
-    echo "Result: the core mechanism works on this Mac." ;;
-  "doctor --session --browsers")
-    echo "[PASS] An app started with the zone reads it  (libc=target)"
-    echo "[PASS] session variables: inherited, an explicit value wins, revocable  (inherited=yes)"
-    # With FAKE_ENGINE_ACTS the app's own log shows the engine asking the checked Safari to quit.
-    [ -z "${FAKE_ENGINE_ACTS:-}" ] || echo "12:00:00 com.apple.Safari is still starting; it is asked to quit once it is up" >>"$ZC_HOME/logs/app.log"
-    if [ "${FAKE_BROWSERS:-}" = unverified ]; then
-      echo "[INCONCLUSIVE] Chrome: every channel of the verify page shows the target zone  (page=no-result)"
-      echo "[INCONCLUSIVE] Edge: every channel of the verify page shows the target zone  (launch=failed)"
-      echo "[INCONCLUSIVE] Firefox: every channel of the verify page shows the target zone  (verify-server=unavailable)"
-      echo "[SKIPPED] Safari: every channel of the verify page shows the target zone  (not-installed)"
-    else
-      for browser in Chrome Edge Firefox ${FAKE_BROWSERS:-Safari}; do
-        echo "[PASS] $browser: every channel of the verify page shows the target zone  (first-script=target)"
-      done
-    fi
-    echo "[INFO] login item  (status=not-found)"
-    echo "Result: the core mechanism works on this Mac." ;;
+  "zone "*)
+    # 0.3 refuses it; with FAKE_ZONE_WORKS an app that still takes it.
+    [ -n "${FAKE_ZONE_WORKS:-}" ] && { echo ok; exit 0; }
+    echo "ZoneCloak 0.3 sets the system time zone itself, from the VPN exit: apps no longer get a zone of their own, and this command is gone. Use the window: zonecloak show"
+    exit 4 ;;
   "debug show-menu"*) ;;
   "environment --json")
     # With FAKE_ENVIRONMENT=names the report gives a zone away; with =vpn it finds a tunnel.
@@ -952,25 +935,17 @@ class SmokeTests(TreeTestCase):
         done = self.tree.run("bash", "ci/smoke.sh", ZC_APP=app, **changes)
         return done, {step["name"]: step["status"] for step in self.tree.steps()}
 
-    def test_self_check_that_verified_everything_passes(self):
+    def test_an_app_that_behaves_passes(self):
         done, steps = self.smoke()
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(set(steps.values()), {"pass"}, steps)
-        self.assertIn("the self-check verified all four browsers (local)", steps)
+        self.assertIn("0.2's commands are refused and point to the window (local)", steps)
+        self.assertNotIn("zonecloak doctor", read(os.path.join(self.tree.state, "calls.log")), "0.3 has no self-check without its helper")
 
-    def test_self_check_that_verified_no_browser_fails_the_run(self):
-        # The command exits 0 (the core mechanism works), which is right for a person. The gate
-        # goes by the report: not one browser was verified.
-        done, steps = self.smoke(FAKE_BROWSERS="unverified")
+    def test_an_app_that_still_takes_a_zone_fails_the_run(self):
+        done, steps = self.smoke(FAKE_ZONE_WORKS="1")
         self.assertEqual(done.returncode, 1)
-        self.assertEqual(steps["self-check with session and browsers (local)"], "pass")
-        self.assertEqual(steps["the self-check verified all four browsers (local)"], "fail")
-
-    def test_an_engine_that_acts_on_the_safari_of_the_self_check_fails_the_run(self):
-        done, steps = self.smoke(FAKE_ENGINE_ACTS="1")
-        self.assertEqual(done.returncode, 1)
-        self.assertEqual(steps["the engine left the self-check's own Safari alone (local)"], "fail")
-        self.assertEqual(steps["the same report has the session check (local)"], "pass")
+        self.assertEqual(steps["0.2's commands are refused and point to the window (local)"], "fail")
 
     def test_an_environment_report_that_names_a_zone_or_an_address_fails_the_run(self):
         done, steps = self.smoke(FAKE_ENVIRONMENT="names")
@@ -995,13 +970,6 @@ class SmokeTests(TreeTestCase):
         done, steps = self.smoke(FAKE_LISTENING="mine-only")
         self.assertEqual(done.returncode, 1)
         self.assertEqual(steps["a proxy port on this Mac is found listening, root's too, and a closed one closed (local)"], "fail")
-
-    def test_self_check_without_one_of_the_browsers_fails_the_run(self):
-        done, steps = self.smoke(FAKE_BROWSERS="Opera")
-        self.assertEqual(done.returncode, 1)
-        self.assertEqual(steps["the self-check verified all four browsers (local)"], "fail")
-        log = read(os.path.join(self.tree.results, "logs", "the-self-check-verified-all-four-browsers-local.txt"))
-        self.assertIn("no passed check for Safari", log)
 
 
 # ---------------------------------------------------------------------------------------------
