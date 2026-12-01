@@ -1,6 +1,0 @@
-zone set to Asia/Tokyo
-rule: ZCFixture → follow (ask)
-process 35121 was gone after about 1.9 s
-On    UTC UTC · no zone chosen yet (the system's)
-⚠ not protected after login
-No apps selected yet
