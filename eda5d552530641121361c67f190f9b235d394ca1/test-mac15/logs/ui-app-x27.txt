@@ -1,0 +1,19 @@
+2026-12-01T22:26:50Z started for a command, version 0.3.0-dev, process 1713, waited 0.0 s for the state directory
+2026-12-01T22:26:50Z window at start: no (started to answer a command)
+2026-12-01T22:26:56Z process 1846, started, leaves after 0.1 s: the agent is already running as process 1713; asked process 1713 for its window
+2026-12-01T22:26:59Z quitting
+2026-12-01T22:26:59Z started, version 0.3.0-dev, process 1977, waited 0.0 s for the state directory
+2026-12-01T22:26:59Z window at start: yes (opened by a person)
+2026-12-01T22:27:00Z quitting
+2026-12-01T22:27:00Z started for a command, version 0.3.0-dev, process 2010, waited 0.0 s for the state directory
+2026-12-01T22:27:00Z window at start: no (started to answer a command)
+2026-12-01T22:27:00Z quitting
+2026-12-01T22:27:00Z started for a command, version 0.3.0-dev, process 2025, waited 0.0 s for the state directory
+2026-12-01T22:27:00Z window at start: no (started to answer a command)
+2026-12-01T22:28:21Z quitting
+2026-12-01T22:28:21Z started for a command, version 0.3.0-dev, process 3831, waited 0.0 s for the state directory
+2026-12-01T22:28:21Z window at start: no (started to answer a command)
+2026-12-01T22:28:30Z quitting
+2026-12-01T22:28:30Z started for a command, version 0.3.0-dev, process 4136, waited 0.0 s for the state directory
+2026-12-01T22:28:30Z window at start: no (started to answer a command)
+2026-12-01T22:28:31Z quitting
