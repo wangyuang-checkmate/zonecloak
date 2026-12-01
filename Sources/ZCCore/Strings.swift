@@ -564,8 +564,8 @@ public enum Strings {
         case .wSwitchOn: return ("保护已开启", "Protection is on")
         case .wSwitchOff: return ("保护已关闭", "Protection is off")
         case .wSwitchOnDetail:
-            return ("由 ZoneCloak 启动或重启的受管应用带着目标时区。从程序坞、链接等别处启动的，先以真实时区运行：这里会标出来，或按它的规则自动重启一次。",
-                    "Managed apps get the target zone when ZoneCloak starts or restarts them. One that is started elsewhere (the Dock, a link) first runs in the real zone: it is pointed out here, or restarted once if its rule says so.")
+            return ("受管应用由 ZoneCloak 启动或重启时带着它的时区。从别处（程序坞、链接）启动的先以真实时区运行；那不是它该用的时区时，这里会把它列为待重启，规则设为“自动重启一次”的则被重启一次。",
+                    "A managed app gets its zone when ZoneCloak starts or restarts it. Started elsewhere (the Dock, a link) it first runs in the real zone; where that is not its zone it is listed here as needing a restart, or is restarted once if its rule says so.")
         case .wSwitchOffDetail: return ("关闭期间不启动也不重启任何应用；已在运行的应用保持原样。", "While it is off nothing is started or restarted; apps that are running stay as they are.")
         case .wTargetZone: return ("目标时区", "Target zone")
         case .wThisMac: return ("本机时区", "This Mac's zone")
@@ -606,8 +606,8 @@ public enum Strings {
         case .wManageApps: return ("管理应用…", "Manage Apps…")
         case .wNotInApplications: return ("ZoneCloak 没有在“应用程序”文件夹里运行，登录时启动和自检可能不可靠。请用发布页上的安装命令安装一次。", "ZoneCloak is not running from the Applications folder; starting at login and the self-check may be unreliable. Install it once with the command on the releases page.")
         case .wAppsSub:
-            return ("选择要管理的应用。由 ZoneCloak 启动或重启时，它们带着目标时区；在别处启动的先以真实时区运行，怎么处理由每个应用的第二个选项决定。",
-                    "Choose the apps to manage. Started or restarted by ZoneCloak they get the target zone; started elsewhere they first run in the real zone, and the second choice of each app says what happens then.")
+            return ("选择要管理的应用和各自的时区。应用由 ZoneCloak 启动或重启时带着它的时区；从别处（程序坞、链接）启动的先以真实时区运行，之后怎么办由“在 ZoneCloak 之外启动时”决定。",
+                    "Choose the apps to manage and the zone of each. An app gets its zone when ZoneCloak starts or restarts it; started elsewhere (the Dock, a link) it first runs in the real zone, and “When started outside ZoneCloak” says what happens then.")
         case .wNoRules: return ("还没有受管的应用。在下面添加浏览器或其他应用。", "No managed apps yet. Add a browser or another app below.")
         case .wModeTitle: return ("时区", "Zone")
         case .wModeFollow: return ("跟随目标时区（{zone}）", "Follow the target zone ({zone})")
@@ -628,8 +628,8 @@ public enum Strings {
         case .wNoAppMatch: return ("没有匹配的应用。点“其他…”可以从磁盘上选。", "No app matches. “Other…” lets you pick one from disk.")
         case .wMoreApps: return ("还有 {count} 个，输入名字查找。", "{count} more; type a name to find them.")
         case .wRuleFootnote:
-            return ("规则对之后由 ZoneCloak 启动或重启的应用生效；已在运行的、以及从别处启动的应用用的是真实时区，重启一次才会带上规则里的时区。",
-                    "A rule applies when ZoneCloak next starts or restarts the app. An app that is already running, or that is started elsewhere, uses the real zone until it is restarted once.")
+            return ("规则在 ZoneCloak 下一次启动或重启该应用时生效。在那之前，已在运行的应用保持它现有的时区，从别处（程序坞、链接）启动的用的是真实时区。",
+                    "A rule applies when ZoneCloak next starts or restarts the app. Until then an app that is already running keeps the zone it has, and one started elsewhere (the Dock, a link) runs in the real zone.")
         case .wRunning: return ("正在运行", "running")
         case .wZoneSub: return ("设为“跟随目标时区”的应用，由 ZoneCloak 启动或重启时用的就是这个时区。", "Apps set to follow the target zone get this zone when ZoneCloak starts or restarts them.")
         case .wZonePickingFor: return ("正在为 {app} 选择固定时区。选中后只影响这个应用。", "Choosing the zone {app} always uses. It affects this app only.")

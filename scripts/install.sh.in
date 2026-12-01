@@ -491,11 +491,13 @@ main() {
     if [ "$mode" = update ]; then
       tell "  请已安装的版本退出（quit --handover）/ ask the installed version to quit (quit --handover): $dest" \
           "  原位替换 / replace it where it is: $dest" \
-          "  启动新版本，它应答后才删除旧版本 / start the new version; delete the old one only after the new one answered"
+          "  启动新版本，它应答后才删除旧版本 / start the new version; delete the old one only after the new one answered" \
+          "  打开它的窗口 / open its window"
     else
       [ -d "$install_dir" ] || tell "  创建目录 / create the directory: $install_dir"
       tell "  安装到 / install to: $dest" \
-          "  启动并等它应答 / start it and wait for its answer"
+          "  启动并等它应答 / start it and wait for its answer" \
+          "  打开它的窗口 / open its window"
     fi
     exit 0
   fi
@@ -617,7 +619,12 @@ main() {
     if [ "$installed_id" = "$bundle_id" ] && [ -x "$dest/Contents/MacOS/zonecloak" ]; then
       quit_output="$("$dest/Contents/MacOS/zonecloak" quit --handover 2>&1 </dev/null)"
       quit_code=$?
-      if [ "$quit_code" -ne 0 ]; then
+      if [ "$quit_code" -ge 126 ] && [ "$old_was_running" -eq 0 ]; then
+        # Not an answer of the app: its program could not be run at all (126, 127) or was ended
+        # by the system (128 and up). Nothing runs from this copy, so nothing has to quit.
+        warn "$dest 里的程序运行不了（退出码 ${quit_code}），也没有进程从它运行：直接替换。" \
+             "The program in $dest cannot be run (exit status $quit_code) and nothing runs from it: it is replaced."
+      elif [ "$quit_code" -ne 0 ]; then
         advise_quit
         fail "旧版本没有退出（退出码 ${quit_code}），什么都没有改动" \
              "The installed version did not quit (exit status $quit_code); nothing was changed" "$quit_output"
@@ -687,22 +694,27 @@ main() {
     fi
   done
 
+  # Installed: said before the window is asked for. Asking can take a while (the app answers
+  # within seconds or the command gives up after half a minute), and whoever interrupts it
+  # there has been told where things stand.
+  cli="$(printf '%q' "$dest/Contents/MacOS/zonecloak")"
+  tell "" \
+      "已安装 ZoneCloak ${version}：$dest" \
+      "Installed ZoneCloak $version: $dest"
+
   # The app is used through its window from here on, so the window is what the installation
   # ends with. It is asked for through the app's own command, which reaches the instance that
   # has just answered; opening the app from here could start a second one. A window that does
   # not come up takes nothing away from an installation that is complete.
+  step "打开它的窗口 / Opening its window"
   if "$dest/Contents/MacOS/zonecloak" show >/dev/null 2>&1 </dev/null; then
-    next_zh="ZoneCloak 的窗口已经打开。以后从启动台或应用程序文件夹里打开它，或点菜单栏里的图标。"
-    next_en="The ZoneCloak window is open. Later, open it from Launchpad or the Applications folder, or click its icon in the menu bar."
+    next_zh="ZoneCloak 的窗口已经打开。以后从应用程序文件夹打开它（或用聚焦搜索 ZoneCloak），或点菜单栏里的图标。"
+    next_en="The ZoneCloak window is open. Later, open it from the Applications folder (or find it with Spotlight), or click its icon in the menu bar."
   else
-    next_zh="从启动台或应用程序文件夹里打开 ZoneCloak，或点菜单栏里的图标。"
-    next_en="Open ZoneCloak from Launchpad or the Applications folder, or click its icon in the menu bar."
+    next_zh="从应用程序文件夹打开 ZoneCloak（或用聚焦搜索它），或点菜单栏里的图标。"
+    next_en="Open ZoneCloak from the Applications folder (or find it with Spotlight), or click its icon in the menu bar."
   fi
-  cli="$(printf '%q' "$dest/Contents/MacOS/zonecloak")"
-  tell "" \
-      "已安装 ZoneCloak ${version}：$dest" \
-      "Installed ZoneCloak $version: $dest" \
-      "$next_zh" \
+  tell "$next_zh" \
       "$next_en" \
       "命令行工具（可选，没有改动 PATH）/ Command-line tool (optional; PATH was not changed):" \
       "  $cli"

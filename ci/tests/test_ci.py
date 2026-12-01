@@ -93,6 +93,20 @@ def read(path):
         return handle.read()
 
 
+NOTES = """# ZoneCloak @VERSION@
+
+```bash
+curl -fsSL https://github.com/@REPO@/releases/download/v@VERSION@/install.sh | bash
+```
+
+Uninstall:
+
+```bash
+curl -fsSL https://github.com/@REPO@/releases/download/v@VERSION@/uninstall.sh | bash
+```
+"""
+
+
 class Tree:
     """A copy of the parts of the repository the CI scripts read, with stubs in front of PATH."""
 
@@ -102,6 +116,9 @@ class Tree:
         for name in ("ci", "docs", "scripts", "Resources"):
             shutil.copytree(os.path.join(ROOT, name), os.path.join(self.root, name))
         shutil.copy(os.path.join(ROOT, "VERSION"), os.path.join(self.root, "VERSION"))
+        # The notes of the version the tests release: their own, so that what a release is
+        # required to say can change without rewriting what an earlier release said.
+        write(os.path.join(self.root, "docs", "release-notes", "0.1.0.md"), NOTES)
         self.state = os.path.join(self.base, "stub-state")
         self.bin = os.path.join(self.base, "bin")
         os.makedirs(os.path.join(self.state, "served"))
@@ -129,9 +146,11 @@ class Tree:
 
     def set_version(self, version, readme_version=None):
         write(os.path.join(self.root, "VERSION"), version + "\n")
+        named = readme_version or version
         write(os.path.join(self.root, "README.md"),
               "# ZoneCloak\n\n```bash\ncurl -fsSL https://github.com/example/zonecloak/releases/download/v%s/install.sh | bash\n```\n"
-              % (readme_version or version))
+              "\n```bash\ncurl -fsSL https://github.com/example/zonecloak/releases/download/v%s/uninstall.sh | bash\n```\n"
+              % (named, named))
 
     def plan(self):
         return json.loads(read(os.path.join(self.root, "ci", "plan.json")))
@@ -237,6 +256,7 @@ class PlanTests(TreeTestCase):
             "only the fixture part": lambda plan: plan.update(e2e=["fixture"]),
             "only a part of the window checks": lambda plan: plan.update(ui=["gallery"]),
             "a system that fails on purpose": lambda plan: plan["systems"][0].update(selftest_fail=True),
+            "no released version to update from": lambda plan: plan.pop("update_from"),
         }
         for name, narrow in narrowings.items():
             with self.subTest(narrowing=name):
@@ -567,6 +587,32 @@ class ReleaseTests(TreeTestCase):
               "(as before: https://github.com/example/zonecloak/releases/download/v0.1.0/install.sh)\n")
         self.assertEqual(self.prepare(ZC_PUBLISH="release").returncode, 1, "another release is named next to this one")
 
+    def test_notes_or_a_readme_without_the_uninstall_command_are_refused(self):
+        # The window sends people to the releases page for the command that uninstalls; the
+        # notes shown there have to carry it, and so has the README.
+        self.tree.make_artifact()
+        install = "curl -fsSL https://github.com/example/zonecloak/releases/download/v0.1.0/install.sh | bash\n"
+        notes = os.path.join(self.tree.root, "docs", "release-notes", "0.1.0.md")
+        write(notes, install)
+        done = self.prepare(ZC_PUBLISH="release")
+        self.assertEqual(done.returncode, 1)
+        log = read(os.path.join(self.tree.results, "logs", "the-notes-and-the-README-give-this-release-s-install-command.txt"))
+        self.assertIn("dist/release-notes.md does not give the command", log)
+        self.assertIn("uninstall.sh | bash", log)
+        write(notes, NOTES)
+        self.assertEqual(self.prepare(ZC_PUBLISH="release").returncode, 0)
+        write(os.path.join(self.tree.root, "README.md"), install)
+        self.assertEqual(self.prepare(ZC_PUBLISH="release").returncode, 1)
+
+    def test_every_later_release_in_the_repository_says_how_to_uninstall(self):
+        folder = os.path.join(ROOT, "docs", "release-notes")
+        for name in sorted(os.listdir(folder)):
+            if name == "0.1.0.md":      # released before this was asked for
+                continue
+            text = read(os.path.join(folder, name))
+            self.assertIn("releases/download/v@VERSION@/install.sh | bash", text, name)
+            self.assertIn("releases/download/v@VERSION@/uninstall.sh | bash", text, name)
+
     def test_readme_that_still_gives_the_command_of_another_version_is_refused(self):
         self.tree.make_artifact(version="0.1.1")
         self.tree.set_version("0.1.1", readme_version="0.1.0")
@@ -683,6 +729,26 @@ class PublishedTests(TreeTestCase):
         self.assertEqual(steps["the app answers"], "fail")
         self.assertEqual(self.tree.verdicts(), {"published": "FAIL"})
 
+    def test_installer_that_does_not_end_with_the_window_fails_the_job(self):
+        # The README's next sentence after the command is that the window opens by itself.
+        write(os.path.join(self.tree.state, "served", "install.sh"), "echo 'Installed ZoneCloak 0.1.0: /Applications/ZoneCloak.app'\n")
+        write(os.path.join(self.tree.state, "served", "uninstall.sh"), "")
+        done, steps = self.published()
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual(steps["install from the public address"], "pass")
+        self.assertEqual(steps["the window is open after the installation"], "fail")
+        log = read(os.path.join(self.tree.results, "logs", "the-window-is-open-after-the-installation.txt"))
+        self.assertIn("the installer did not say that the window is open", log)
+        # What the installer said is kept with the results.
+        self.assertIn("Installed ZoneCloak 0.1.0", read(os.path.join(self.tree.results, "data", "published-install.txt")))
+
+    def test_installer_that_fails_is_a_failed_step_although_its_output_is_kept(self):
+        write(os.path.join(self.tree.state, "served", "install.sh"), "echo 'cannot install' >&2\nexit 3\n")
+        done, steps = self.published()
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual(steps["install from the public address"], "fail")
+        self.assertIn("cannot install", read(os.path.join(self.tree.results, "data", "published-install.txt")))
+
     def test_download_carries_no_token_and_names_the_released_version(self):
         self.published(GH_TOKEN="secret", GITHUB_TOKEN="secret")
         calls = self.tree.calls("curl ")
@@ -729,6 +795,25 @@ class ReportTests(TreeTestCase):
         self.assertIn("INDEX", listing)
         grep = subprocess.run(["git", "--git-dir", remote, "grep", "-c", "sekrit", "ci-results"], capture_output=True, text=True)
         self.assertEqual(grep.stdout, "")
+
+    def test_pictures_of_the_window_are_kept_for_the_newest_commits_only(self):
+        remote = os.path.join(self.tree.base, "remote.git")
+        subprocess.run(["git", "init", "-q", "--bare", remote], check=True)
+        for number in range(4):
+            shutil.rmtree(self.tree.results, ignore_errors=True)
+            write(os.path.join(self.tree.results, "logs", "x.txt"), "a line\n")
+            write(os.path.join(self.tree.results, "shots", "win", "open-frame.png"), "png\n")
+            write(os.path.join(self.tree.results, "shots", "screen.png"), "png\n")
+            done = self.tree.run("bash", "ci/report.sh", ZC_JOB="test-mac27", ZC_RESULTS_REMOTE=remote,
+                                 ZC_KEEP_PICTURES="2", GITHUB_SHA="%040d" % number)
+            self.assertEqual(done.returncode, 0, done.stderr)
+        listing = subprocess.run(["git", "--git-dir", remote, "ls-tree", "-r", "--name-only", "ci-results"],
+                                 capture_output=True, text=True).stdout.split()
+        with_pictures = sorted(name.split("/")[0] for name in listing if name.endswith("shots/win/open-frame.png"))
+        self.assertEqual(with_pictures, ["%040d" % 2, "%040d" % 3])
+        # Everything else of the older commits is still there.
+        self.assertIn("%040d/test-mac27/shots/screen.png" % 0, listing)
+        self.assertIn("%040d/test-mac27/logs/x.txt" % 0, listing)
 
     def test_results_that_cannot_be_pushed_do_not_keep_a_release_from_being_checked(self):
         # In the release job the results are published after the release was created. If that
@@ -889,9 +974,9 @@ case "$1 ${2:-}" in
     shift 2; dark=false; close=""; rm -f "$state/question"
     while [ "$#" -gt 0 ]; do
       case "$1" in
-        --page) echo "$2" >"$state/page"; shift ;;
+        --page) [ -n "${FAKE_UI_ONE_PAGE:-}" ] || echo "$2" >"$state/page"; shift ;;
         --sample) [ "$2" = confirm ] && : >"$state/question"; shift ;;
-        --lang) shift ;;
+        --lang) [ -n "${FAKE_UI_ONE_LANGUAGE:-}" ] || echo "$2" >"$state/lang"; shift ;;
         --dark) dark=true ;;
         --close) close=1 ;;
       esac
@@ -914,7 +999,15 @@ case "$1 ${2:-}" in
     esac ;;
   "debug dump")
     case " $* " in *" --sample confirm "*) echo "? Restart Google Chrome?"; exit 0 ;; esac
-    case "$(page)" in apps) echo "# Apps" ;; *) echo "# Overview" ;; esac; exit 0 ;;
+    echo "Overview | Apps | Time Zone | Self-check | Settings"
+    case "$(page)-$(cat "$state/lang" 2>/dev/null || echo en)" in
+      overview-en) echo "# Overview" ;;  overview-zh) echo "# 概览" ;;
+      apps-en)     echo "# Apps" ;;      apps-zh)     echo "# 应用" ;;
+      zone-en)     echo "# Time Zone" ;; zone-zh)     echo "# 时区" ;;
+      check-en)    echo "# Self-check" ;; check-zh)   echo "# 自检" ;;
+      settings-en) echo "# Settings" ;;  settings-zh) echo "# 设置" ;;
+    esac
+    exit 0 ;;
 esac
 exit 0
 """
@@ -933,6 +1026,23 @@ done
 [ -n "$plain" ] && [ -n "${FAKE_UI_REOPEN_IGNORED:-}" ] && exit 0
 : >"$state/running"; : >"$state/open"
 if [ -n "$home" ]; then mkdir -p "$home/logs"; echo "window at start: yes (opened by a person)" >>"$home/logs/app.log"; fi
+exit 0
+"""
+
+# What Info.plist says the icon file is called, and a tool that turns it into a picture.
+UI_DEFAULTS = """#!/bin/bash
+case "$*" in
+  *CFBundleIconFile*) [ -n "${FAKE_ICON_NAME-ZoneCloak}" ] || exit 1; echo "${FAKE_ICON_NAME-ZoneCloak}" ;;
+esac
+exit 0
+"""
+
+UI_SIPS = """#!/bin/bash
+[ -n "${FAKE_ICON_UNREADABLE:-}" ] && exit 1
+while [ "$#" -gt 0 ]; do
+  [ "$1" = --out ] && { echo png >"$2"; exit 0; }
+  shift
+done
 exit 0
 """
 
@@ -955,6 +1065,8 @@ class WindowChecksTests(TreeTestCase):
         write(os.path.join(app, "Contents", "Resources", "ZoneCloak.icns"), "icns\n")
         write(os.path.join(self.tree.bin, "open"), UI_OPEN, 0o755)
         write(os.path.join(self.tree.bin, "pgrep"), UI_PGREP, 0o755)
+        write(os.path.join(self.tree.bin, "defaults"), UI_DEFAULTS, 0o755)
+        write(os.path.join(self.tree.bin, "sips"), UI_SIPS, 0o755)
         done = self.tree.run("bash", "ci/ui.sh", ZC_APP=app, **changes)
         return done, {step["name"]: step["status"] for step in self.tree.steps()}
 
@@ -1033,10 +1145,20 @@ class WindowChecksTests(TreeTestCase):
         write(os.path.join(app, "Contents", "MacOS", "zonecloak"), FAKE_UI_APP, 0o755)
         write(os.path.join(self.tree.bin, "open"), UI_OPEN, 0o755)
         write(os.path.join(self.tree.bin, "pgrep"), UI_PGREP, 0o755)
+        write(os.path.join(self.tree.bin, "defaults"), UI_DEFAULTS, 0o755)
+        write(os.path.join(self.tree.bin, "sips"), UI_SIPS, 0o755)
         done = self.tree.run("bash", "ci/ui.sh", ZC_APP=app)
         steps = {step["name"]: step["status"] for step in self.tree.steps()}
         self.assertEqual(done.returncode, 1)
         self.assertEqual(steps["ui: the bundle has its icon (local)"], "fail")
+
+    def test_icon_file_that_is_not_the_one_the_bundle_names_fails(self):
+        # The file is there, and Info.plist names another: the Finder shows the generic icon.
+        for change in ({"FAKE_ICON_NAME": "AppIcon"}, {"FAKE_ICON_NAME": ""}, {"FAKE_ICON_UNREADABLE": "1"}):
+            with self.subTest(change=change):
+                done, steps = self.ui(parts=["shell"], **change)
+                self.assertEqual(done.returncode, 1)
+                self.assertEqual(steps["ui: the bundle has its icon (local)"], "fail")
 
     def test_part_left_out_by_plan_json_is_not_run(self):
         done, steps = self.ui(parts=["shell"])
@@ -1058,6 +1180,20 @@ class WindowChecksTests(TreeTestCase):
         text = read(os.path.join(self.tree.root, "ci", "ui.sh"))
         self.assertIn('.get("ui", ["shell", "gallery", "scenes"])', text)
         self.assertNotIn("ui", self.tree.plan(), "the plan in the tree is not narrowed")
+
+    def test_gallery_that_shows_one_page_under_every_name_fails(self):
+        done, steps = self.ui(parts=["gallery"], FAKE_UI_ONE_PAGE="1")
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual(steps["ui: every page in both languages (local)"], "fail")
+        log = read(os.path.join(self.tree.results, "logs", "ui-every-page-in-both-languages-local.txt"))
+        self.assertIn("configured-apps-en", log)
+
+    def test_gallery_in_one_language_only_fails(self):
+        done, steps = self.ui(parts=["gallery"], FAKE_UI_ONE_LANGUAGE="1")
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual(steps["ui: every page in both languages (local)"], "fail")
+        log = read(os.path.join(self.tree.results, "logs", "ui-every-page-in-both-languages-local.txt"))
+        self.assertIn("configured-overview-zh does not show the page 'overview' in 'zh'", log)
 
     def test_gallery_without_a_picture_fails(self):
         done, steps = self.ui(parts=["gallery"], FAKE_UI_NO_PICTURE="1")

@@ -389,7 +389,15 @@ class FreshInstallTests(InstallTestCase):
         self.assertIn("The ZoneCloak window is open.", run.out)
         self.assertIn("ZoneCloak 的窗口已经打开。", run.out)
         self.assertIn("menu bar", run.out)
-        self.assertIn("Launchpad", run.out)
+        # Where to find it later is said in terms every supported system has (there is no
+        # Launchpad from macOS 26 on).
+        self.assertIn("open it from the Applications folder (or find it with Spotlight)", run.out)
+        self.assertNotIn("Launchpad", run.out)
+        self.assertNotIn("启动台", run.out)
+        # That it is installed is said before the window is asked for: asking can take a
+        # while, and whoever interrupts it there has been told where things stand.
+        self.assertLess(run.out.index("Installed ZoneCloak"), run.out.index("Opening its window"))
+        self.assertLess(run.out.index("Opening its window"), run.out.index("The ZoneCloak window is open."))
         self.assertIn("  " + cli + "\n", run.out)
         self.assertIn("PATH was not changed", run.out)
         self.assertNotIn("doctor", run.out, "the self-check is a page of the window now")
@@ -401,7 +409,7 @@ class FreshInstallTests(InstallTestCase):
         self.assertIn("zonecloak %s show" % NEW, self.mac.calls())
         self.assertNotIn("window is open", run.out)
         self.assertNotIn("窗口已经打开", run.out)
-        self.assertIn("Open ZoneCloak from Launchpad or the Applications folder, or click its icon in the menu bar.", run.out)
+        self.assertIn("Open ZoneCloak from the Applications folder (or find it with Spotlight), or click its icon in the menu bar.", run.out)
         self.assertIn("Installed ZoneCloak %s: %s" % (NEW, self.app), run.out)
 
     def test_update_shows_the_window_of_the_new_version(self):
@@ -1122,6 +1130,36 @@ class DoubtfulCopyTests(InstallTestCase):
         self.assertIn("another copy of ZoneCloak is running", run.err)
         self.assertIn("after that, open " + self.app, run.err)
 
+    def test_copy_that_is_not_running_and_cannot_be_run_is_replaced(self):
+        # A copy that sits in /Applications, is not running, and whose program cannot be run at
+        # all (unpacked from the zip by hand and stopped by the system, built for another kind
+        # of Mac, damaged). Nothing has to quit, so nothing stands in the way of replacing it,
+        # and nobody is told to quit an app that has no icon in the menu bar.
+        app = self.mac.make_app(self.mac.applications, OLD)
+        run = self.install(FAKE_BROKEN=OLD)
+        self.assertEqual(run.code, 0, run.err)
+        self.assertEqual(version_of(app), NEW)
+        self.assertIn("cannot be run (exit status 126) and nothing runs from it", run.err)
+        self.assertNotIn("menu-bar icon, then run this command again", run.err)
+
+    def test_copy_that_the_system_ends_at_once_is_replaced(self):
+        # What a shell sees of a program the system will not let run (a copy unpacked by hand
+        # that is still in quarantine, a broken signature): ended by a signal, status 137.
+        app = self.mac.make_app(self.mac.applications, OLD)
+        run = self.install(FAKE_KILLED=OLD)
+        self.assertEqual(run.code, 0, run.err)
+        self.assertEqual(version_of(app), NEW)
+        self.assertIn("cannot be run (exit status 137) and nothing runs from it", run.err)
+        self.assertNotIn("menu-bar icon, then run this command again", run.err)
+
+    def test_running_copy_whose_program_cannot_be_run_still_stops_the_update(self):
+        app = self.mac.make_app(self.mac.applications, OLD)
+        self.mac.set_running(app)
+        run = self.install(FAKE_BROKEN=OLD)
+        self.assertEqual(run.code, 1)
+        self.assertEqual(version_of(app), OLD)
+        self.assertIn("did not quit (exit status 126); nothing was changed", run.err)
+
     def test_only_what_the_installer_itself_left_is_removed(self):
         self.mac.make_app(self.mac.applications, OLD)
         kept = self.app + ".old-keep-0.0.8"                       # somebody's own copy under a name of their choosing
@@ -1150,6 +1188,7 @@ class InstallOptionTests(InstallTestCase):
         self.assertIn("download: " + URL, run.out)
         self.assertIn(self.sha, run.out)
         self.assertIn("install to: " + self.app, run.out)
+        self.assertIn("open its window", run.out)
 
     def test_dry_run_of_an_update_changes_nothing(self):
         self.mac.make_app(self.mac.applications, OLD)
@@ -1161,6 +1200,7 @@ class InstallOptionTests(InstallTestCase):
         self.assertEqual(self.mac.running(), self.app)
         self.assertIn("quit --handover", run.out)
         self.assertIn("replace it where it is: " + self.app, run.out)
+        self.assertIn("open its window", run.out)
 
     def test_dry_run_names_the_directory_it_would_create(self):
         shutil.rmtree(self.mac.applications)

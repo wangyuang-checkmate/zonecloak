@@ -354,13 +354,32 @@ picture() {
   [ -s "$shots/$name-$id-frame.png" ] || { echo "no picture of $name"; return 1; }
 }
 
+# heading PAGE LANGUAGE  What the page is called in that language: the line the text of the
+# page has under its list of pages.
+heading() {
+  case "$1-$2" in
+    overview-en) echo "# Overview" ;;  overview-zh) echo "# 概览" ;;
+    apps-en)     echo "# Apps" ;;      apps-zh)     echo "# 应用" ;;
+    zone-en)     echo "# Time Zone" ;; zone-zh)     echo "# 时区" ;;
+    check-en)    echo "# Self-check" ;; check-zh)   echo "# 自检" ;;
+    settings-en) echo "# Settings" ;;  settings-zh) echo "# 设置" ;;
+  esac
+}
+
 gallery_broken=""
 s_gallery() {
   local page lang sample failed=0
-  # A tool that is in use, on every page, in both languages.
+  # A tool that is in use, on every page, in both languages. Each picture is of the page and
+  # the language it is named after: an app that showed one page forty times would have its
+  # forty pictures all the same.
   for page in overview apps zone check settings; do
     for lang in en zh; do
-      picture "configured-$page-$lang" configured --page "$page" --lang "$lang" || failed=1
+      picture "configured-$page-$lang" configured --page "$page" --lang "$lang" || { failed=1; continue; }
+      is "configured-$page-$lang" page "$page" || failed=1
+      # The text of the page that is showing: its second line is what the page is called.
+      cli debug dump >"$data/ui-$id-page.txt" 2>&1
+      [ "$(sed -n 2p "$data/ui-$id-page.txt")" = "$(heading "$page" "$lang")" ] \
+        || { echo "configured-$page-$lang does not show the page '$page' in '$lang'"; head -n 3 "$data/ui-$id-page.txt"; failed=1; }
     done
   done
   # The states that make a page look different, each on the page it is about.
@@ -371,8 +390,8 @@ s_gallery() {
   for sample in fresh needsRestart checkFailed longNames; do
     picture "$sample-en" "$sample" --lang en || failed=1
   done
-  # The dark appearance.
-  for sample in configured needsRestart checkPassed paused; do
+  # The dark appearance: every page once.
+  for sample in configured needsRestart checkPassed paused zoneSearch; do
     picture "$sample-zh-dark" "$sample" --lang zh --dark || failed=1
     is "$sample-zh-dark" dark true || failed=1
   done
@@ -525,10 +544,14 @@ s_scene_restore_and_quit() {
 
 # The app's icon as the system shows it for the bundle.
 s_icon() {
-  local icns="$app/Contents/Resources/ZoneCloak.icns"
-  [ -s "$icns" ] || { echo "the bundle has no icon file"; return 1; }
-  defaults read "$app/Contents/Info" CFBundleIconFile || { echo "Info.plist names no icon file"; return 1; }
-  sips -s format png "$icns" --out "$ZC_RESULTS/shots/icon/icns-$id.png" >/dev/null 2>&1 || true
+  local name icns
+  # The file Info.plist names is the one that has to be there: a name that points nowhere
+  # gives the app the generic icon although an icon file is in the bundle.
+  name="$(defaults read "$app/Contents/Info" CFBundleIconFile)" && [ -n "$name" ] || { echo "Info.plist names no icon file"; return 1; }
+  icns="$app/Contents/Resources/${name%.icns}.icns"
+  [ -s "$icns" ] || { echo "the bundle has no icon file of the name Info.plist gives: $icns"; return 1; }
+  sips -s format png "$icns" --out "$ZC_RESULTS/shots/icon/icns-$id.png" >/dev/null 2>&1
+  [ -s "$ZC_RESULTS/shots/icon/icns-$id.png" ] || { echo "the icon file cannot be read as a picture"; return 1; }
   # How the system shows the icon is drawn by the app itself with its first picture of the
   # window (shots/win/open-*-icon.png). Not by the system's thumbnail tool: on a machine nobody
   # sits at it never came back (measured on macOS 15, 26 and 27: the job ran into its limit).

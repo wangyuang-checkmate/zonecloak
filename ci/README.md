@@ -26,7 +26,8 @@ Every job ends with `ci/report.sh`, which pushes that job's results to the `ci-r
 | `experiments` | experiment ids to run in `spike` mode, for example `["S0", "S1a"]` |
 | `release_probe` | `true` makes the run create a throw-away prerelease, download one asset anonymously and delete release and tag again |
 | `sdk_grep` | list of regular expressions; the build job looks each up in the SDK it builds with (`sdk_grep_frameworks`, default AppKit and SwiftUI) and records the lines in `data/sdk-grep.txt` |
-| `ui` | parts of the window checks to run (`shell`, `gallery`); all when absent. A plan with this key is not released from |
+| `ui` | parts of the window checks to run (`shell`, `gallery`, `scenes`); all when absent. A plan with this key is not released from |
+| `update_from` | `{version, install_sha256}`: the released version S11 installs from its public address and then updates with this build, and the checksum of that release's `install.sh` (the script is run as it arrives, so it has to be the one that was released). A plan without it is not released from |
 | `e2e` | parts of the end-to-end run (`fixture`, `browsers`); all when absent. A plan with this key is not released from |
 
 A release is published only when all of these hold: the push is to the default branch, `VERSION` has
@@ -38,6 +39,7 @@ no `-dev` suffix, no release `v$VERSION` exists yet, and this run executed the `
 <commit sha>/<job id>/result.json      one object, see below
 <commit sha>/<job id>/logs/*.txt       step logs, unified log excerpt, crash reports
 <commit sha>/<job id>/shots/*.png      screenshots, downscaled
+<commit sha>/<job id>/shots/win/*.png  the app's own pictures of its window, as drawn; kept for the newest 5 commits
 <commit sha>/<job id>/data/*.json      raw probe and verify-page outputs
 ```
 
