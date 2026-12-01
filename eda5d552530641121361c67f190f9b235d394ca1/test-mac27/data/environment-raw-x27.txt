@@ -1,0 +1,109 @@
+--- route to the internet
+   route to: 1.1.1.1
+destination: 1.1.1.1
+    gateway: 192.168.64.1
+  interface: en0
+      flags: <UP,GATEWAY,HOST,DONE,WASCLONED,IFSCOPE,IFREF,GLOBAL>
+ recvpipe  sendpipe  ssthresh  rtt,msec    rttvar  hopcount      mtu     expire
+       0         0         0         0         0         0      1500         0 
+--- route over IPv6
+route: writing to routing socket: not in table
+--- resolvers
+DNS configuration
+
+resolver #1
+  nameserver[0] : 192.168.64.1
+  if_index : 7 (en0)
+  flags    : Request A records
+  reach    : 0x00020002 (Reachable,Directly Reachable Address)
+
+resolver #2
+  domain   : local
+  options  : mdns
+  timeout  : 5
+  flags    : Request A records
+  reach    : 0x00000000 (Not Reachable)
+  order    : 300000
+
+resolver #3
+  domain   : 254.169.in-addr.arpa
+  options  : mdns
+  timeout  : 5
+  flags    : Request A records
+  reach    : 0x00000000 (Not Reachable)
+  order    : 300200
+
+resolver #4
+  domain   : 8.e.f.ip6.arpa
+  options  : mdns
+  timeout  : 5
+  flags    : Request A records
+  reach    : 0x00000000 (Not Reachable)
+  order    : 300400
+
+resolver #5
+  domain   : 9.e.f.ip6.arpa
+  options  : mdns
+  timeout  : 5
+  flags    : Request A records
+  reach    : 0x00000000 (Not Reachable)
+  order    : 300600
+
+--- proxies
+<dictionary> {
+  ExceptionsList : <array> {
+    0 : *.local
+    1 : 169.254/16
+  }
+  FTPPassive : 1
+}
+--- interfaces
+lo0: flags=8049<UP,LOOPBACK,RUNNING,MULTICAST> mtu 16384
+	inet 127.0.0.1 netmask 0xff000000
+	inet6 ::1 prefixlen 128 
+	inet6 fe80::1%lo0 prefixlen 64 scopeid 0x1 
+gif0: flags=8010<POINTOPOINT,MULTICAST> mtu 1280
+stf0: flags=0<> mtu 1280
+anpi0: flags=8863<UP,BROADCAST,SMART,RUNNING,SIMPLEX,MULTICAST> mtu 1500
+en1: flags=8863<UP,BROADCAST,SMART,RUNNING,SIMPLEX,MULTICAST> mtu 1500
+en0: flags=8863<UP,BROADCAST,SMART,RUNNING,SIMPLEX,MULTICAST> mtu 1500
+	inet6 fe80::14d7:3b8b:4cab:f4c3%en0 prefixlen 64 secured scopeid 0x7 
+	inet 192.168.64.2 netmask 0xffffff00 broadcast 192.168.64.255
+utun0: flags=8051<UP,POINTOPOINT,RUNNING,MULTICAST> mtu 1380
+	inet6 fe80::2d79:9e2d:93d9:e885%utun0 prefixlen 64 scopeid 0x8 
+utun1: flags=8051<UP,POINTOPOINT,RUNNING,MULTICAST> mtu 1500
+	inet6 fe80::fd4:759f:aba6:b9a9%utun1 prefixlen 64 scopeid 0x9 
+utun2: flags=8051<UP,POINTOPOINT,RUNNING,MULTICAST> mtu 2000
+	inet6 fe80::22fc:e016:e28d:bd39%utun2 prefixlen 64 scopeid 0xa 
+utun3: flags=8051<UP,POINTOPOINT,RUNNING,MULTICAST> mtu 1000
+	inet6 fe80::ce81:b1c:bd2c:69e%utun3 prefixlen 64 scopeid 0xb 
+--- selected city
+    "com.apple.TimeZonePref.Last_Selected_City" =     (
+        "37.31931",
+        "-122.0293",
+        0,
+        "America/Los_Angeles",
+        US,
+        Cupertino,
+        "United States",
+        Cupertino,
+--
+    "com.apple.preferences.timezone.new.selected_city" = "tuxrwt";
+    "com.apple.preferences.timezone.selected_city" =     {
+        AppleMapID = "tuxrwt";
+    };
+}
+--- automatic zone, old place
+{
+    Active = 1;
+}
+--- automatic zone, timed (as this user)
+ls: /private/var/db/timed/Library/Preferences/: Permission denied
+--- automatic zone, timed (as root)
+{
+    NtpUseServicePort = 0;
+    TMAutomaticTimeOnlyEnabled = 0;
+    TMAutomaticTimeZoneEnabled = 0;
+}
+--- location clients that name ZoneCloak (asking whether Location Services is on must not add it)
+0

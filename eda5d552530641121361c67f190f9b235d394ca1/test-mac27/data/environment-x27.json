@@ -1,0 +1,60 @@
+{
+  "items" : [
+    {
+      "advice" : "Turn on TUN (enhanced mode) in the client, so that every app's traffic enters the tunnel.",
+      "id" : "vpn",
+      "text" : "VPN: traffic to the internet goes through Wi‑Fi or Ethernet and no system proxy is set: every app uses the real network directly. (If a router proxies for this Mac, that cannot be seen from here.)",
+      "verdict" : "problem"
+    },
+    {
+      "id" : "ipv6",
+      "text" : "IPv6: there is no IPv6 route to the internet, so no IPv6 traffic can go around the tunnel.",
+      "verdict" : "good"
+    },
+    {
+      "id" : "ipv6Address",
+      "text" : "IPv6 address: no interface outside the tunnel holds a public IPv6 address.",
+      "verdict" : "good"
+    },
+    {
+      "advice" : "Turn on TUN (enhanced mode) in the client, so that every app's traffic enters the tunnel.",
+      "id" : "dns",
+      "text" : "DNS: at least one DNS server is reached through Wi‑Fi or Ethernet, around the VPN: it (usually the provider or the router) sees the names you look up, and a web DNS leak test sees it.",
+      "verdict" : "problem"
+    },
+    {
+      "advice" : "Once the VPN exit is confirmed, ZoneCloak's system helper sets the system zone to its zone; the Overview says what it is waiting for.",
+      "id" : "zone",
+      "text" : "System zone: ZoneCloak has not set a zone for the VPN exit yet, so there is nothing to compare it with.",
+      "verdict" : "info"
+    },
+    {
+      "advice" : "ZoneCloak's system helper removes the stored city (one of the privacy fixes on the Overview). If this is still reported after that: System Settings > General > Date & Time, turn off automatic time zone, pick a city where the VPN exits under Closest City, and check again.",
+      "id" : "city",
+      "text" : "Selected city: the city kept in the system preferences is not in the zone apps are meant to see. Apps can read that city and its coordinates without asking for anything.",
+      "verdict" : "problem"
+    },
+    {
+      "id" : "location",
+      "text" : "Location Services: off.",
+      "verdict" : "good"
+    },
+    {
+      "id" : "automaticZone",
+      "text" : "Automatic time zone: with Location Services off it cannot change the zone.",
+      "verdict" : "good"
+    },
+    {
+      "id" : "computerName",
+      "text" : "Computer name: no person's name was found in it.",
+      "verdict" : "good"
+    },
+    {
+      "id" : "sip",
+      "text" : "System Integrity Protection: off.",
+      "verdict" : "info"
+    }
+  ],
+  "os" : "27.0.1 (26A434)",
+  "version" : "0.3.0-dev"
+}

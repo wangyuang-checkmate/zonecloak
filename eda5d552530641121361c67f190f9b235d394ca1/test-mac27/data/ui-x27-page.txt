@@ -1,0 +1,22 @@
+Overview (1) | Apps | Time Zone | Self-check | [Settings]
+# Settings
+
+## Protection
+! The system helper has not answered yet; protection cannot be switched until it does.
+(on) Freeze the protected apps while the VPN is not verified —
+  On: the system helper freezes the protected apps whenever the VPN exit is not verified. Switching it off needs an administrator.
+
+## Region format
+Your region format follows the country of the VPN exit: number and date formats, units (°C or °F, metric or imperial) and the first day of the week change with it, and apps opened before the change may keep the old one until they restart. Your language stays as it is. Uninstalling ZoneCloak puts your own region back.
+Now: Waiting
+
+## About
+Version: 0.3.0-dev
+To update ZoneCloak, run the install command from the releases page in Terminal; it asks for your password once.
+[Open the Releases Page]
+
+## Uninstall
+This build does not say where it was published: find the uninstall command on the releases page.
+
+Quitting does not stop the protection: the system starts ZoneCloak again by itself within seconds. To stop the protection, switch it off above.
+[Quit ZoneCloak…]
