@@ -19,6 +19,24 @@ r2_prepare() {
   [ -n "$r2_dir" ] || r2_dir="$(mktemp -d /tmp/zc-r2.XXXXXX)"
 }
 
+# r2_bounded SECONDS COMMAND...  Runs COMMAND, but never for longer than SECONDS: a launch that waits
+# on a dialog nobody can answer must not take the job's whole time (round 2's first run hung there).
+r2_bounded() {
+  local limit="$1" pid waited=0; shift
+  "$@" &
+  pid=$!
+  while kill -0 "$pid" 2>/dev/null; do
+    if [ "$waited" -ge "$limit" ]; then
+      kill "$pid" 2>/dev/null
+      log "W1/E1b: gave up after ${limit}s: $*"
+      return 124
+    fi
+    sleep 1
+    waited=$((waited + 1))
+  done
+  wait "$pid"
+}
+
 # r2_wait_for NAME SECONDS  Waits until a process of this user with that name runs.
 r2_wait_for() {
   local tries=0 limit=$(( $2 * 5 ))
@@ -33,12 +51,15 @@ r2_wait_for() {
 w1() {
   r2_prepare
   printf '<!doctype html><title>w1</title><p>w1</p><script>new Worker(URL.createObjectURL(new Blob(["setInterval(()=>{},1000)"])));</script>\n' >"$r2_dir/w1.html"
-  open -g -a Safari "file://$r2_dir/w1.html" || true
-  open -g -na "Google Chrome" --args --user-data-dir="$r2_dir/chrome" --no-first-run --no-default-browser-check "file://$r2_dir/w1.html" 2>/dev/null || true
+  # The runner images ship the browsers quarantined; their first launch waits on Gatekeeper.
+  prepare_browsers
+  r2_bounded 30 open -g -a Safari "file://$r2_dir/w1.html" || true
+  r2_bounded 30 open -g -na "Google Chrome" --args --user-data-dir="$r2_dir/chrome" --no-first-run \
+    --no-default-browser-check "file://$r2_dir/w1.html" 2>/dev/null || true
   r2_wait_for Safari 20 || true
   sleep 8   # let Safari start its page and network processes
-  "$app/Contents/MacOS/zonecloak" probe-coalitions >"$data/w1-user.jsonl" 2>"$data/w1-user.err" || true
-  sudo -n "$app/Contents/MacOS/zonecloak" probe-coalitions >"$data/w1-root.jsonl" 2>"$data/w1-root.err" || true
+  r2_bounded 60 "$app/Contents/MacOS/zonecloak" probe-coalitions >"$data/w1-user.jsonl" 2>"$data/w1-user.err" || true
+  r2_bounded 60 sudo -n "$app/Contents/MacOS/zonecloak" probe-coalitions >"$data/w1-root.jsonl" 2>"$data/w1-root.err" || true
   # launchctl's view, for up to six WebKit services (about 4 s each).
   local pid count=0
   : >"$data/w1-procinfo.txt"
@@ -52,9 +73,10 @@ for line in open(sys.argv[1]):
     [ "$count" -ge 6 ] && break
     count=$((count + 1))
     printf 'pid %s\n' "$pid" >>"$data/w1-procinfo.txt"
-    sudo -n /bin/launchctl procinfo "$pid" 2>&1 | grep -E '^[[:space:]]*responsible (pid|path) =' >>"$data/w1-procinfo.txt" || true
+    r2_bounded 20 sudo -n /bin/launchctl procinfo "$pid" >"$r2_dir/procinfo.txt" 2>&1 || true
+    grep -E '^[[:space:]]*responsible (pid|path) =' "$r2_dir/procinfo.txt" >>"$data/w1-procinfo.txt" || true
   done
-  osascript -e 'tell application "Safari" to quit' >/dev/null 2>&1 || true
+  r2_bounded 20 osascript -e 'tell application "Safari" to quit' >/dev/null 2>&1 || pkill -x Safari 2>/dev/null || true
   pkill -f "$r2_dir/chrome" 2>/dev/null || true
 
   local outcome

@@ -1,7 +1,6 @@
 {
   "mode": "spike",
   "experiments": [
-    "K1",
     "W1",
     "E1b"
   ],
@@ -36,5 +35,5 @@
     "version": "0.2.1",
     "install_sha256": "d19e3f789620408d6444ee3bd7210e5464c02e2b491c9b33f51a1851f30344a9"
   },
-  "spike_budget": 1500
+  "spike_budget": 1200
 }
