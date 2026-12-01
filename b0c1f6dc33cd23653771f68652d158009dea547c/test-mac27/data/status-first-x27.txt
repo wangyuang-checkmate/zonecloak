@@ -1,0 +1,6 @@
+Connecting to the system helper…
+system helper: no answer for 0 s
+exit: not confirmed
+VPN client: not read yet
+DNS: not known yet
+to do: enable the agent in Login Items

@@ -1,0 +1,4 @@
+{"active":false,"controls":["nav.overview","nav.apps","nav.zone","nav.check","nav.settings","overview.todo.agent.settings","overview.exit.check"],"dark":false,"frame":[72,97,880,628],"frontmost":"com.apple.finder","key":false,"onScreen":false,"page":"overview","policy":"accessory","scale":1,"screen":[1024,768],"screenScale":1,"screenVisible":[1024,674],"visible":false,"window":34}
+
+visible: false
+policy: accessory
