@@ -1,0 +1,1 @@
+the helper's status did not come to say: s.get('exit', {}).get('state') == 'confirmed' and s.get('acceptedZone') (within 300 s; last answer in data/z3-status-follow.json)
