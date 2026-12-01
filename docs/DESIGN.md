@@ -338,3 +338,30 @@ actual(p)   = 环境可读 ? (其中的 TZ ?? systemZone) : (台账里的显式 
 0.2 版在应用启动时把 `TZ` 交给它，由此带来三个无法在这条路上修好的问题：只有经 ZoneCloak 启动的应用带着目标时区；ZoneCloak 不在时没有任何保护；应用能读到自己进程里的 `TZ`，与 `/etc/localtime` 一比就知道被改过。0.3.0 改为让整台 Mac 的系统时区跟随 VPN 出口：一个由安装脚本装好的系统守护进程（root）是唯一能改系统时区、掌握真实信息、在 VPN 断开或出口变化时冻结（`SIGSTOP`）指定应用的部件；ZoneCloak 只观察、测量和显示。它只接受“经代理链测到的出口”这一类提交，不接受“把时区设成某某”。0.2.1 的环境检查是这一版的判断基础：同一组事实（`EnvironmentFacts`、`LeakCondition`）也是冻结锁的输入。
 
 零输入：0.3.0 不向用户要任何信息。用哪个客户端由运行中的进程认出；只读控制接口自己找（内核与界面之间的本地套接字不校验密钥，其次是客户端自己的配置文件，只读、只在内存里），找不到就只用不依赖客户端的判断并如实说明；DNS 是否被绑在 Wi‑Fi 上由 `scutil --dns` 看出、由助手修好；这台 Mac 上哪种改时区的写法有效，由助手装好后的第一次自检实测决定。
+
+### 客户端的只读控制接口（U9，0.3.0）
+
+依据：逐个客户端读源码（Clash Verge Rev 2.5.10、ClashX Meta 1.4.48、Clash Party 2.0.5、FlClash 0.9.5、Clash Nyanpasu 2.0.1、mihomo 1.19.34、sing-box 1.14.6、sing-box for Apple、Hiddify、v2rayN），每条结论由第二位读者在所引提交上复核；Surge、Stash、Loon、Quantumult X、Shadowrocket 不开源，只有二手资料，相应行为标 [需核实]。
+
+| 客户端 | 接口所在 | 密钥 |
+|---|---|---|
+| Clash Verge Rev | 2.5.4+：用户临时目录 `verge-mihomo.sock`（界面自起内核）或 `/var/run/clash-verge-service/users/<uid>/verge-mihomo.sock`（服务起内核，目录 0700 归用户）；2.4.3–2.5.2：`/tmp/verge/`；2.4.0–2.4.2：`/var/tmp/verge/`。TCP 控制口自 2.4 起默认关 | 套接字不要 |
+| ClashX Meta | 内核总由 root 运行；`/tmp/clashx_meta_<5 位随机>.sock`，每次启动换名，0666 | 不要 |
+| Clash Party | setuid root 内核；`/tmp/mihomo-party-<uid>-<界面 pid>.sock`，0666（`/tmp/mihomo-party-helper.sock` 是它助手自己的接口，不是 mihomo） | 不要 |
+| FlClash | 默认没有 REST 接口（`/tmp/FlClashSocket_N.sock` 是私有通道，不可用）；用户打开后为 `127.0.0.1:9090`，密钥在偏好 `com.follow.clash` 的 `flutter.config` | 偏好里读 |
+| Clash Nyanpasu | 默认优先本地套接字（`<config>/runtime/control/core-*.sock`，服务起内核时在 `/var/run/nyanpasu-core/`，root:nyanpasu 0660）；另有 `127.0.0.1:17650`（被占则随机），密钥是持久的 UUID，写在 `runtime/clash-config.yaml` | 配置文件里读 |
+| Hiddify | sing-box `clash_api`，默认 `127.0.0.1:16756`，密钥每个内核进程随机，写在 `~/Library/Application Support/apple.hiddify.com/data/current-config.json` | 配置文件里读 |
+| v2rayN | 带 Clash API 的内核只看到通往主内核（默认 Xray）的本地一跳，读它会误导：认出，不问 | — |
+| sing-box for Apple | 控制口只在群组容器里的配置中；macOS 27 默认拒绝其他团队读取群组容器：认出，不问 | — |
+| Surge | 档案 `[General]` 里 `http-api = <key>@<host>:<port>`（档案位置由 `KDDefaults.plist` 指出），`X-Key` 头，`GET /v1/outbound` [需核实] | 档案里读 |
+| Stash | 据二手资料为 Clash 兼容接口 `127.0.0.1:9090`，密钥在群组容器里（读不到）：只试默认口，要密钥就记为“上锁” | — |
+| Loon、Quantumult X、Shadowrocket | 没有可用的状态接口：认出，只用路由判断 | — |
+
+规则：
+- 套接字不论哪个客户端在运行都试（内核可以比窗口活得久）；配置文件和默认端口只对正在运行的客户端试；其他应用的容器、群组容器、iCloud 文件夹一律不读。
+- 只信任属主是本用户或 root 的套接字：`/tmp` 里谁都能建文件，但只有 root 和本用户能建出属主是 root 或本用户的套接字。
+- 本用户内核的命令行（`-ext-ctl-unix`、`-ext-ctl`、`-secret`、`-f`、`-d`）由内核告诉同一用户；root 的内核看不到，只能靠套接字和配置文件。相对路径不跟（工作目录未知）。
+- 只连本机回环地址和本机套接字；只发 `GET /version`、`/configs`、`/proxies`、`/connections`（Surge 为 `/v1/outbound`）；密钥只放在请求头里，节点名和密钥都不离开进程。
+- 几个接口都回答且说法一致，算同一个客户端；说法不一致时以 TUN 网卡与默认路由出口一致的那个为准，否则都不采信。全局模式下 GLOBAL 停在 DIRECT 上，等于不经节点。
+- 回答了的接口只被当作“它自己说的”：冻结锁仍以路由、DNS、出口的独立判断为准。
+- 实测：实验 K1 在 runner 上跑真的 mihomo（按 SHA-256 固定版本），逐一检验以上五种暴露方式和“密钥不对 → 上锁”。
