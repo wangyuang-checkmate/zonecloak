@@ -4,7 +4,7 @@
 runs before it is stopped. Also the summary of a run. The polling takes its process table and its
 clock as arguments, so that ci/tests/test_ci.py can drive it without a Mac.
 
-  z3lib.py wait --want stopped|running --pids 12,34 [--timeout 10] [--interval 0.02] --out FILE
+  z3lib.py wait --want stopped|running --pids 12,34 [--must 12] [--timeout 10] [--interval 0.02] --out FILE
   z3lib.py launch-stop --name EXE --before "12 34" [--timeout 30] --out FILE
   z3lib.py zone LINK_TEXT
   z3lib.py summary DATA_DIR OUT
@@ -43,11 +43,20 @@ def read_states(pids):
     return ps_states(done.stdout)
 
 
-def wait_states(pids, want, timeout, interval=0.02, read=read_states, clock=time.monotonic, sleep=time.sleep):
+def wait_states(pids, want, timeout, interval=0.02, read=read_states, clock=time.monotonic, sleep=time.sleep, must=None):
     """Polls until every pid is in the wanted state ("stopped": T; "running": anything else).
     Returns {"want", "seconds": {pid: first time it was so, or None}, "all": seconds or None,
-    "gone": [pids that disappeared]}. A process that is gone is neither: it never counts."""
+    "gone": [pids that disappeared]}.
+
+    Without `must`, a process that is gone is neither: it never counts, and the wait fails. With
+    `must` (the apps' main processes), only those have to stay: the other processes of a protected
+    app are its helpers (Safari's XPC services, which quit when idle and are started again), and one
+    that is gone is no longer running and no longer has to be stopped. A main process that is gone
+    still fails the wait: an app that died was neither frozen nor let go on."""
     start = clock()
+    pids = list(pids)
+    must = set(must or [])
+    pids += [pid for pid in sorted(must) if pid not in pids]
     seen = {pid: None for pid in pids}
     gone = set()
     while True:
@@ -63,7 +72,13 @@ def wait_states(pids, want, timeout, interval=0.02, read=read_states, clock=time
                 seen[pid] = round(now, 3)
             if not matched and want == "running":
                 seen[pid] = None      # running means running now, not once
-        if pids and all(seen[pid] is not None for pid in pids):
+        if must:
+            present = [pid for pid in pids if pid not in gone]
+            done = bool(present) and not (must & gone) and all(seen[pid] is not None for pid in present)
+            if done:
+                return {"want": want, "seconds": {str(pid): seen[pid] for pid in pids},
+                        "all": max(seen[pid] for pid in present), "gone": sorted(gone)}
+        elif pids and all(seen[pid] is not None for pid in pids):
             return {"want": want, "seconds": {str(pid): seen[pid] for pid in pids}, "all": max(seen.values()), "gone": []}
         if now >= timeout:
             return {"want": want, "seconds": {str(pid): seen[pid] for pid in pids}, "all": None, "gone": sorted(gone)}
@@ -198,7 +213,8 @@ def main(argv):
         if want not in ("stopped", "running") or not pids:
             print("usage: z3lib.py wait --want stopped|running --pids 12,34 --out FILE", file=sys.stderr)
             return 2
-        outcome = wait_states(pids, want, float(options.get("timeout", "10")), float(options.get("interval", "0.02")))
+        must = [int(pid) for pid in options.get("must", "").split(",") if pid.strip().isdigit()]
+        outcome = wait_states(pids, want, float(options.get("timeout", "10")), float(options.get("interval", "0.02")), must=must)
     elif command == "launch-stop":
         if "name" not in options:
             print("usage: z3lib.py launch-stop --name EXE --before PIDS --out FILE", file=sys.stderr)

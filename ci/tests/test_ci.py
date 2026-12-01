@@ -1332,6 +1332,34 @@ class Z3LibTests(unittest.TestCase):
         self.assertIsNone(outcome["seconds"]["2"])
         self.assertEqual(outcome["gone"], [2])
 
+    def test_a_helper_that_quits_does_not_hold_up_a_wait_with_main_processes(self):
+        # Safari's XPC services quit when idle: gone, they are neither running nor stopped, and
+        # neither the thaw nor the freeze has anything left to do for them.
+        read, clock, sleep, _ = self.scripted([(0, {1: "T", 2: "T", 3: "T"}), (0.2, {1: "T", 2: "T"}), (0.4, {1: "S", 2: "S"})])
+        outcome = self.z3.wait_states([1, 2, 3], "running", 5, interval=0.1, read=read, clock=clock, sleep=sleep, must=[1])
+        self.assertAlmostEqual(outcome["all"], 0.4)
+        self.assertEqual(outcome["gone"], [3])
+        read, clock, sleep, _ = self.scripted([(0, {1: "S", 2: "S", 3: "S"}), (0.2, {1: "T", 3: "T"})])
+        outcome = self.z3.wait_states([1, 2, 3], "stopped", 5, interval=0.1, read=read, clock=clock, sleep=sleep, must=[1])
+        self.assertAlmostEqual(outcome["all"], 0.2)
+        self.assertEqual(outcome["gone"], [2])
+
+    def test_a_main_process_that_is_gone_fails_the_wait(self):
+        # An app that died was neither frozen nor let go on.
+        for want, frames in (("stopped", [(0, {1: "S", 2: "S"}), (0.2, {2: "T"})]),
+                             ("running", [(0, {1: "T", 2: "T"}), (0.2, {2: "S"})])):
+            with self.subTest(want=want):
+                read, clock, sleep, _ = self.scripted(frames)
+                outcome = self.z3.wait_states([1, 2], want, 1, interval=0.1, read=read, clock=clock, sleep=sleep, must=[1])
+                self.assertIsNone(outcome["all"])
+                self.assertEqual(outcome["gone"], [1])
+
+    def test_a_main_process_is_waited_for_even_when_it_was_not_listed(self):
+        read, clock, sleep, _ = self.scripted([(0, {1: "S", 2: "T"}), (0.3, {1: "T", 2: "T"})])
+        outcome = self.z3.wait_states([2], "stopped", 5, interval=0.1, read=read, clock=clock, sleep=sleep, must=[1])
+        self.assertAlmostEqual(outcome["all"], 0.3)
+        self.assertIn("1", outcome["seconds"])
+
     def test_running_means_all_running_at_once(self):
         read, clock, sleep, _ = self.scripted([(0, {1: "S", 2: "T"}), (0.2, {1: "T", 2: "S"}), (0.5, {1: "S", 2: "S"})])
         outcome = self.z3.wait_states([1, 2], "running", 5, interval=0.1, read=read, clock=clock, sleep=sleep)
