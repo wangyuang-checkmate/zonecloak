@@ -1,5 +1,0 @@
-zone set to Asia/Tokyo
-rule: ZCFixture → follow (ask)
-pids=['32185'], report: pid=32185 zone=GMT TZ=None
-restarted ZCFixture (Asia/Tokyo)
-pids=['32208'], report: pid=32208 zone=Asia/Tokyo TZ=Asia/Tokyo
