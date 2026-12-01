@@ -1,0 +1,3 @@
+9bed85d93d523df005ca0fcee2ebd4265b750584c5eba899fac86e4878966a9e  ZoneCloak-0.2.0-x27.zip
+baf0c6cd47defc7dce12904c8e53752ea706c930a58c9bad93ecffb288552440  install.sh
+97aa8df09e63f0bddcb214a9f16fb9b17e508155c4afb4fa89e6fecc5654fc7e  uninstall.sh
