@@ -1,0 +1,21 @@
+Executable=/System/Library/PrivateFrameworks/SystemAdministration.framework/XPCServices/writeconfig.xpc/Contents/MacOS/writeconfig
+Identifier=com.apple.systemadministration.writeconfig
+Format=bundle with Mach-O universal (x86_64 arm64e)
+CodeDirectory v=20400 size=707 flags=0x0(none) hashes=11+7 location=embedded
+Platform identifier=26
+Hash type=sha256 size=32
+CandidateCDHash sha256=21da7584d7af566adc10117dc1f5dac6f0379391
+CandidateCDHashFull sha256=21da7584d7af566adc10117dc1f5dac6f03793912ba0f2d447b3644bfc248b3f
+Hash choices=sha256
+CMSDigest=21da7584d7af566adc10117dc1f5dac6f03793912ba0f2d447b3644bfc248b3f
+CMSDigestType=2
+CDHash=21da7584d7af566adc10117dc1f5dac6f0379391
+Signature size=4567
+Authority=macOS Software Signing
+Authority=Apple Code Signing Certification Authority
+Authority=Apple Root CA
+Signed Time=Oct 12, 2026 at 11:59:34 AM
+Info.plist entries=21
+TeamIdentifier=not set
+Sealed Resources version=2 rules=7 files=0
+Internal requirements count=1 size=92

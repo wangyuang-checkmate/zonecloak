@@ -1,0 +1,344 @@
+{
+ "commit": "05e113f1aabf9691806e0224fa58338b420f57d4",
+ "experiments": {
+  "E1": {
+   "data": [
+    "data/e1-summary.json",
+    "data/e1-names.json",
+    "data/e1-sets.jsonl"
+   ],
+   "summary": "systemsetup changed the zone but the Preboot copy did not follow; com.apple.tzlink.allow: DateAndTime-Extension=False, DateTimeIntentsExtension=False, SoftwareUpdateSettingsExtension=False, System-Settings=False, systemsetup=False, timed=True, tzlinkd=False, writeconfig=True; 7 binaries contain the string; tzlinkd runs 0->1; fs_usage ran, link written by: tzlinkd, writeconfig; Preboot copy did not follow (/var/db/timezone/zoneinfo/America/Los_Angeles); refused: Asia/Tokyo (no sudo) exit 0 refused, UTC exit 1 refused, Asia/Kolkata exit 1 refused, Not/A_Zone exit 1 refused; Asia/Calcutta leaves ",
+   "verdict": "FAIL"
+  },
+  "E2": {
+   "data": [
+    "data/e2-summary.json",
+    "data/e23-steps.jsonl"
+   ],
+   "summary": "a LaunchDaemon running systemsetup moves the observers in the GUI session as a change from the session does (every observer within 10s); E2b PASS; E2c PASS; session control E2-0 PASS, E3A PASS",
+   "verdict": "PASS"
+  },
+  "E2-freeze": {
+   "data": [
+    "data/e2-summary.json",
+    "data/e23-steps.jsonl"
+   ],
+   "summary": "every frozen observer (frozen[app-Foundation,app-libc,Chrome-page,Chrome-worker]), each shown stopped from before the change until SIGCONT, followed within 10s of SIGCONT, after a session change and after a daemon's change; not covered: WebKit (Safari, WKWebView apps): their page processes are WebKit's XPC services, started by launchd, outside the app's bundle and process tree, so the frozen browser here is Chrome or Firefox; E2-freeze-webkit measures what stopping only the app's own processes does to a Safari page (for WKWebView apps the same is inferred, not measured)",
+   "verdict": "PASS"
+  },
+  "E2-freeze-webkit": {
+   "data": [
+    "data/e2-summary.json",
+    "data/e23-steps.jsonl"
+   ],
+   "summary": "with Safari's own processes stopped for 10 s, its page kept running (readings by the page's own clock during the stop: page 9, worker 9): a lock that stops only an app's bundle and process tree leaves WebKit's page processes running, so it must also stop the WebKit services that act for a protected app (by the responsible pid [unverified API]) or quit the app; stopped: 1 of Safari's processes (Safari); WebKit processes meanwhile: com.apple.WebKit.Networking x1, com.apple.WebKit.WebContent x2, 3 of them outside Safari's process tree (parent 1); launchd holds Safari responsible for 3 of 3 asked ",
+   "verdict": "FAIL"
+  },
+  "E2-layers": {
+   "data": [
+    "data/e2-summary.json",
+    "data/e23-steps.jsonl"
+   ],
+   "summary": "every observer followed at least one writer within 10s over 8 changes (E2-0, E2a, E2b, E2c, E3A, E3B, E3B1, E3B2); which writer reaches which is in E2a-c and E3",
+   "verdict": "PASS"
+  },
+  "E2a": {
+   "data": [
+    "data/e2-summary.json",
+    "data/e23-steps.jsonl"
+   ],
+   "summary": "daemon:systemsetup -> Asia/Tokyo: every observer followed within 10s of the link change (slowest 1.3s); the TZ-pinned probe kept its zone [NS=1 CF=1 darwin(timezone)=1 darwin(significant)=3; of 9 watched names seen: NSSystemTimeZoneDidChangeDistributedNotification]",
+   "verdict": "PASS"
+  },
+  "E2b": {
+   "data": [
+    "data/e2-summary.json",
+    "data/e23-steps.jsonl"
+   ],
+   "summary": "daemon:asuser:501 -> Europe/Berlin: every observer followed within 10s of the link change (slowest 1.3s); the TZ-pinned probe kept its zone [NS=1 CF=1 darwin(timezone)=1 darwin(significant)=3; of 9 watched names seen: NSSystemTimeZoneDidChangeDistributedNotification]",
+   "verdict": "PASS"
+  },
+  "E2c": {
+   "data": [
+    "data/e2-summary.json",
+    "data/e23-steps.jsonl"
+   ],
+   "summary": "daemon:link -> America/Sao_Paulo: every observer followed within 10s of the link change (slowest 0.9s); the TZ-pinned probe kept its zone [NS=2 CF=2 darwin(timezone)=2 darwin(significant)=5; of 9 watched names seen: none]",
+   "verdict": "PASS"
+  },
+  "E3": {
+   "data": [
+    "data/e3-summary.json",
+    "data/e23-steps.jsonl"
+   ],
+   "summary": "atomic link replacement, nothing posted: every observer followed within 10s of the link change (slowest 1.3s); the TZ-pinned probe kept its zone [NS=1 CF=1 darwin(timezone)=1 darwin(significant)=2; of 9 watched names seen: none]; with SignificantTimeChangeNotification posted: PASS; the unlisted name Asia/Kolkata written directly: PASS; session control E2-0 PASS, E3A PASS",
+   "verdict": "PASS"
+  },
+  "E3-B1": {
+   "data": [
+    "data/e3-summary.json",
+    "data/e23-steps.jsonl"
+   ],
+   "summary": "link+significant -> Asia/Bangkok: every observer followed within 10s of the link change (slowest 1.1s); the TZ-pinned probe kept its zone [NS=1 CF=1 darwin(timezone)=1 darwin(significant)=3; of 9 watched names seen: none]",
+   "verdict": "PASS"
+  },
+  "E3-B2": {
+   "data": [
+    "data/e3-summary.json",
+    "data/e23-steps.jsonl"
+   ],
+   "summary": "link -> Asia/Kolkata: every observer followed within 10s of the link change (slowest 1.0s); the TZ-pinned probe kept its zone [NS=1 CF=1 darwin(timezone)=1 darwin(significant)=2; of 9 watched names seen: none]",
+   "verdict": "PASS"
+  },
+  "E3-C": {
+   "data": [
+    "data/e3-summary.json",
+    "data/e23-steps.jsonl"
+   ],
+   "summary": "Foundation re-reads the zone on: com.apple.system.timezone; not on: SignificantTimeChangeNotification; NS notifications in the trick watcher after the post: 1/0; NSSystemTimeZoneDidChange in the running watcher without a real change: com.apple.system.timezone=1, SignificantTimeChangeNotification=0",
+   "verdict": "PASS"
+  },
+  "E3-D": {
+   "data": [
+    "data/e3-summary.json",
+    "data/e23-steps.jsonl"
+   ],
+   "summary": "the split is real: link /usr/share/zoneinfo/Pacific/Honolulu: a new process sees Foundation GMT (0 s), libc HST (-36000 s), WebKit Pacific/Honolulu",
+   "verdict": "PASS"
+  },
+  "E5": {
+   "data": [
+    "data/e5-summary.json"
+   ],
+   "summary": "a sandboxed app can read: any-user global preferences (city keys or marker), city keys, global preferences file, Preboot listing, Preboot copy of the zone, LaunchDaemons listing shows the helper, process list (sysctl) shows the helper, launchctl print of the helper; ctime of the link visible in the sandbox: readable; log lines (systemsetup+marker) in the window: root 2+1, the admin shell 2+1, a standard user None+None; ps as the admin user shows the helper: 1, as a standard user: 1; readable outside the sandbox: any-user global preferences (city keys or marker), city keys, global preferences f",
+   "verdict": "FAIL"
+  },
+  "H1-1-genuine": {
+   "data": [
+    "data/h1-summary.json",
+    "data/h1/helper-log.txt"
+   ],
+   "summary": "the genuine client (ad hoc, hardened runtime, root-owned, pinned by the cdhash root computed on the staged copy) got an answer from both gates (per-connection and listener requirement); client-side pin of the helper: right answered, wrong refused by the client after the helper answered; uid-only service accepted",
+   "verdict": "PASS"
+  },
+  "H1-10-switched-off": {
+   "data": [
+    "data/h1-summary.json",
+    "data/h1/switched-off.txt",
+    "data/h1/print-while-disabled.txt",
+    "data/h1/print-disabled-while-disabled.txt",
+    "data/h1/helper-log.txt"
+   ],
+   "summary": "stand-in for the Login Items switch: launchctl disable system/zcspike.h1: statusForLegacyPlist said enabled right after the install, enabled while disabled and enabled after launchctl enable (helper running again: yes); the running helper kept running when disabled; kickstart -k while disabled rc 0, started it",
+   "verdict": "FAIL"
+  },
+  "H1-2-impostor": {
+   "data": [
+    "data/h1-summary.json",
+    "data/h1/helper-log.txt"
+   ],
+   "summary": "an impostor with the same identifier and Info.plist, re-signed ad hoc, was refused by both gates, while an unchanged copy of the genuine build run from the same directory was answered (client sees NSCocoaErrorDomain 4097; per-connection gate ran its delegate, then the requirement refused the message; listener gate refused before its delegate ran)",
+   "verdict": "PASS"
+  },
+  "H1-2t-tampered-copy": {
+   "data": [
+    "data/h1-summary.json",
+    "data/h1/helper-log.txt",
+    "data/h1/static-check-res.txt",
+    "data/h1/static-check-plist.txt",
+    "data/h1/copies.txt"
+   ],
+   "summary": "copies of the genuine build changed after signing were answered by the cdhash pin: a changed sealed resource: conn answered, lsnr answered (codesign --verify --strict rc 1 (invalid)); an added Info.plist key: conn refused, lsnr refused (codesign --verify --strict rc 1 (invalid))",
+   "verdict": "FAIL"
+  },
+  "H1-3-dyld": {
+   "data": [
+    "data/h1-summary.json",
+    "data/h1/helper-log.txt",
+    "data/h1/sip.txt"
+   ],
+   "summary": "code from DYLD_INSERT_LIBRARIES ran inside the pinned, hardened client (3-conn-hardened-inject, 3-lsnr-hardened-inject); the helper answered it. Runner only (SIP off): repeat on a Mac with SIP on (U2)",
+   "verdict": "FAIL"
+  },
+  "H1-4-other-user": {
+   "data": [
+    "data/h1-summary.json",
+    "data/h1/helper-log.txt"
+   ],
+   "summary": "the genuine root-owned client run as nobody (euid 4294967294), zcspikeh1u (euid 600) was refused; 4 of 4 calls reached the helper and were turned away by its uid check",
+   "verdict": "PASS"
+  },
+  "H1-5-new-build": {
+   "data": [
+    "data/h1-summary.json",
+    "data/h1/helper-log.txt"
+   ],
+   "summary": "the new build was refused until root re-pinned it (pin computed in the staging directory) while the pinned build was answered, it was answered after kickstart -k, and the old build was refused from then on; 5p, decided by how the test helper is written: with the new pin written and the helper not told, the per-connection gate answered and the listener gate refused the new build; 5r, measured: the helper ended when the requirement was set again on its running listener, and launchd started it again with the new pin read at start: the listener gate needs a restart",
+   "verdict": "PASS"
+  },
+  "H1-6-uninstall": {
+   "data": [
+    "data/h1-summary.json",
+    "data/h1/bootout.txt",
+    "data/h1/print-after-uninstall.txt",
+    "data/h1/btm-after-uninstall.txt",
+    "data/h1/print-disabled-before.txt",
+    "data/h1/print-disabled-after-uninstall.txt"
+   ],
+   "summary": "bootout rc 0, launchctl print fails (rc 113 as root, 113 as the user), no file, no process and no new 'disabled' override left; BTM: legacy daemon (0x10010) 'zcspike.h1' [enabled, allowed, notified] (0xb), parent 'Unknown Developer'; launchctl keeps the override \"zcspike.h1\" => enabled (written by launchctl enable in H1-10; it does not block a reinstall); statusForLegacyPlist afterwards: notRegistered",
+   "verdict": "PASS"
+  },
+  "H1-7-exec-race": {
+   "data": [
+    "data/h1-summary.json",
+    "data/h1/helper-log.txt"
+   ],
+   "summary": "3 of 3 racers exec'd the genuine client right after sending; for 3 of them the helper's delegate was still holding the connection when the genuine code was already running, and only then set the requirement: none was answered. the uid-only service answered 3 of 3 racing calls after the sender had exec'd (positive control)",
+   "verdict": "PASS"
+  },
+  "H1-7l-exec-race-listener": {
+   "data": [
+    "data/h1-summary.json",
+    "data/h1/helper-log.txt"
+   ],
+   "summary": "no racing call was answered, but the listener-level requirement is checked before the delegate runs, where the test hook cannot hold it past the exec; a second connection waited for the held one; 2 racers sent while the listener was busy were refused. Whether this check is bound to the sender is therefore not shown",
+   "verdict": "INCONCLUSIVE"
+  },
+  "H1-8-app-path": {
+   "data": [
+    "data/h1-summary.json",
+    "data/h1/app-path.txt",
+    "data/h1/helper-log.txt"
+   ],
+   "summary": "the job's user, without sudo, renamed the root-owned app in /Applications (rc 0) and put its own copy at the path (rc 0, owner runner:staff); a call from that copy was answered (the pin authenticates code, not the path); root's app put back: yes",
+   "verdict": "FAIL"
+  },
+  "H1-9-privileged-lookup": {
+   "data": [
+    "data/h1-summary.json",
+    "data/h1/decoy.txt",
+    "data/h1/helper-log.txt"
+   ],
+   "summary": "a same-user agent claiming the helper's service name in gui/<uid> answered a lookup without .privileged; with .privileged the root helper answered",
+   "verdict": "PASS"
+  },
+  "H1-install": {
+   "data": [
+    "data/h1-summary.json",
+    "data/h1/bootstrap.txt",
+    "data/h1/btm-after-install.txt",
+    "data/h1/btm-log.txt",
+    "data/h1/daemon.plist",
+    "data/h1/print-after-bootstrap.txt",
+    "data/h1/installed-files.txt",
+    "data/h1/launchservices.txt",
+    "shots/h1-after-bootstrap.png",
+    "shots/h1-login-items.png",
+    "data/h1/rule-quarantined-plist.txt",
+    "data/h1/rule-group-writable-plist.txt",
+    "data/h1/rule-quarantined-binary.txt"
+   ],
+   "summary": "root alone was enough: bootstrap rc 0, the helper was ready 1 s later without any approval step; BTM: legacy daemon (0x10010) 'zcspike.h1' [enabled, allowed, not notified] (0x3), parent 'Unknown Developer' (LaunchServices knew the client app); statusForLegacyPlist: enabled; quarantined plist: loaded (rc 0), group-writable plist: refused (rc 5), quarantined binary: loaded (rc 0), started (runner only, SIP off: repeat with SIP on)",
+   "verdict": "PASS"
+  },
+  "H1-keepalive": {
+   "data": [
+    "data/h1-summary.json",
+    "data/h1/helper-log.txt"
+   ],
+   "summary": "launchd started the helper again 10 s after kill -9 (KeepAlive)",
+   "verdict": "PASS"
+  },
+  "H2-launchctl": {
+   "data": [
+    "data/h2-summary.json",
+    "data/h2/la-bootstrap.txt",
+    "data/h2/la-print.txt",
+    "data/h2/la-bootout.txt",
+    "data/h2/btm-la.txt"
+   ],
+   "summary": "a plist the user wrote was bootstrapped into gui/<uid> (rc 0), the ad-hoc agent started at once and again 10 s after kill -9; bootout rc 0, job gone, process gone; BTM: legacy agent (0x10008) 'zch2agent-la' [enabled, allowed, not notified] (0x3)",
+   "verdict": "PASS"
+  },
+  "H2-smappservice": {
+   "data": [
+    "data/h2-summary.json",
+    "data/h2/sma-print.txt",
+    "data/h2/btm-sma.txt",
+    "data/h2/btm-sma-after.txt",
+    "shots/h2-after-register.png",
+    "data/h2/runs/sma-register.err",
+    "data/h2/sip.txt"
+   ],
+   "summary": "runner only (SIP off): launch constraints and the acceptance of ad-hoc code may not be enforced here; repeat H2 on a SIP-on Mac (U2) before choosing the SMAppService route; until then plan for the ~/Library/LaunchAgents route (H2-launchctl). What this runner showed: an ad-hoc app registered its agent (run directly) without any approval (status enabled), launchd started it at once and again 10 s after kill -9; status later enabled; unregister ok, job gone afterwards; BTM: app (0x2) 'ZCSpikeH2' [disabled, allowed, not notified] (0x2); agent (0x8) 'zch2agent' [enabled, allowed, not notified] (0x3), filed under app (0x2) 'ZCSpikeH2' (attributed to the app)",
+   "verdict": "PASS"
+  },
+  "H2-update": {
+   "data": [
+    "data/h2-summary.json",
+    "data/h2/update-kickstart.txt",
+    "data/h2/update-print.txt",
+    "data/h2/update-log.txt",
+    "shots/h2-after-reregister.png",
+    "shots/h2-background-70s.png",
+    "data/h2/background-log.txt",
+    "data/h2/sip.txt"
+   ],
+   "summary": "runner only (SIP off): launch constraints and the acceptance of ad-hoc code may not be enforced here; repeat H2 on a SIP-on Mac (U2) before choosing the SMAppService route; until then plan for the ~/Library/LaunchAgents route (H2-launchctl). What this runner showed: after the app was replaced root-owned by a rebuilt one (other cdhashes, same identifiers), launchd started the new agent (build zcspike-h2-agent-second-build) on kickstart -k without a new registration; register() once more succeeded, after which the agent ran (build zcspike-h2-agent-second-build); the screenshot 70 s after the app quit shows whether the system warned about it",
+   "verdict": "PASS"
+  },
+  "K1": {
+   "data": [
+    "data/k1-summary.json"
+   ],
+   "summary": "every way a client puts its interface was found, and a wrong secret reads as locked",
+   "verdict": "PASS"
+  }
+ },
+ "host": {
+  "browsers": {
+   "chrome": "158.0.8127.37",
+   "edge": "158.0.4370.33",
+   "firefox": "160.0.1",
+   "safari": "27.2"
+  },
+  "build": "25G332",
+  "machine": "arm64",
+  "managername": "Aqua",
+  "sip": "disabled",
+  "sip_raw": "system integrity protection status: disabled.",
+  "sw_vers": "26.7.2",
+  "swift": "Apple Swift version 6.3.3 (swiftlang-6.3.3.1.3 clang-2100.1.1.101)",
+  "system": "Darwin",
+  "xcode": "Xcode 26.6 Build version 17F113"
+ },
+ "job": "test-mac26",
+ "mode": "spike",
+ "status": "pass",
+ "steps": [
+  {
+   "log": "logs/unpack-x27.txt",
+   "name": "unpack x27",
+   "seconds": 0,
+   "status": "pass"
+  },
+  {
+   "log": "logs/signature-x27.txt",
+   "name": "signature x27",
+   "seconds": 1,
+   "status": "pass"
+  },
+  {
+   "log": "logs/executable-bit-x27.txt",
+   "name": "executable bit x27",
+   "seconds": 0,
+   "status": "pass"
+  },
+  {
+   "log": "logs/spike-x27.txt",
+   "name": "spike x27",
+   "seconds": 596,
+   "status": "pass"
+  }
+ ]
+}

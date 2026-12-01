@@ -1,0 +1,31 @@
+{
+  "__XPC_TZ" : null,
+  "active" : false,
+  "argv" : [
+    "\/Applications\/Google Chrome.app\/Contents\/MacOS\/Google Chrome",
+    "--user-data-dir=\/Users\/runner\/work\/_temp\/zc-results\/profiles\/e23-chrome-frozen",
+    "--no-first-run",
+    "--no-default-browser-check",
+    "--use-mock-keychain",
+    "--disable-search-engine-choice-screen",
+    "--disable-background-timer-throttling",
+    "--disable-renderer-backgrounding",
+    "--disable-backgrounding-occluded-windows"
+  ],
+  "bundleIdentifier" : "com.google.Chrome",
+  "environment" : "readable",
+  "hasTZFILE" : false,
+  "hidden" : false,
+  "newInstanceRequested" : true,
+  "ok" : true,
+  "parentPid" : 1,
+  "pid" : 11259,
+  "pidsBefore" : [
+
+  ],
+  "requestedAt" : 1796126023.736438,
+  "returnedAfterSeconds" : 0.96977591514587402,
+  "startTime" : 1796126023.8729551,
+  "TZ" : null,
+  "wasAlreadyRunning" : false
+}

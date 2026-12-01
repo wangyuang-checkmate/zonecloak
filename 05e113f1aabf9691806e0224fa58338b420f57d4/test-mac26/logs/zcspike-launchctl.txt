@@ -1,0 +1,8 @@
+== bootstrap org.zcspike.E2a
+== bootout org.zcspike.E2a
+== bootstrap org.zcspike.E2b
+== bootout org.zcspike.E2b
+== bootstrap org.zcspike.E2c
+== bootout org.zcspike.E2c
+== bootstrap org.zcspike.svc
+== bootout org.zcspike.svc

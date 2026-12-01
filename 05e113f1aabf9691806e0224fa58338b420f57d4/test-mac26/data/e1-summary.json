@@ -1,0 +1,396 @@
+{
+ "binariesContainingTheString": [
+  "/System/Library/PrivateFrameworks/SystemAdministration.framework/Versions/A/Resources/UpdateSettingsTool",
+  "/System/Library/PrivateFrameworks/SystemAdministration.framework/XPCServices/writeconfig.xpc/Contents/MacOS/writeconfig",
+  "/usr/libexec/tzlinkd",
+  "/usr/libexec/timed",
+  "/System/Library/CoreServices/ManagedClient.app/Contents/MacOS/ManagedClient",
+  "/System/Library/PrivateFrameworks/SystemAdministration.framework/Versions/A/Resources/UpdateSettingsTool",
+  "/System/Library/PrivateFrameworks/SystemAdministration.framework/XPCServices/writeconfig.xpc/Contents/MacOS/writeconfig"
+ ],
+ "candidates": {
+  "DateAndTime-Extension": {
+   "entitlements": [
+    "com.apple.ahp",
+    "com.apple.locationd.authorizeapplications",
+    "com.apple.locationd.effective_bundle",
+    "com.apple.locationd.status",
+    "com.apple.private.admin.writeconfig",
+    "com.apple.private.timezoneupdates.tzd.access",
+    "com.apple.timed",
+    "system.preferences.dateandtime.changetimezone"
+   ],
+   "path": "/System/Library/ExtensionKit/Extensions/DateAndTime Extension.appex",
+   "readable": true,
+   "tzlinkAllow": false
+  },
+  "DateTimeIntentsExtension": {
+   "entitlements": [
+    "com.apple.ahp",
+    "com.apple.chrono.effectiveContainerBundleIdentifier",
+    "com.apple.locationd.authorizeapplications",
+    "com.apple.locationd.effective_bundle",
+    "com.apple.locationd.status",
+    "com.apple.private.admin.writeconfig",
+    "com.apple.private.appintents.attribution.bundle-identifier",
+    "com.apple.private.timezoneupdates.tzd.access",
+    "com.apple.security.app-sandbox",
+    "com.apple.security.temporary-exception.mach-lookup.global-name",
+    "com.apple.security.temporary-exception.sbpl",
+    "com.apple.timed"
+   ],
+   "path": "/System/Library/ExtensionKit/Extensions/DateTimeIntentsExtension.appex",
+   "readable": true,
+   "tzlinkAllow": false
+  },
+  "SoftwareUpdateSettingsExtension": {
+   "entitlements": [
+    "com.apple.authkit.client.internal",
+    "com.apple.authkit.client.private",
+    "com.apple.private.AuthorizationServices",
+    "com.apple.private.CoreAuthentication.SPI",
+    "com.apple.private.IASInstallerAuthAgent",
+    "com.apple.private.LocalAuthentication.ContextData.ExtendedMaxAge",
+    "com.apple.private.LocalAuthentication.ExtractCredential",
+    "com.apple.private.SoftwareUpdate.Client",
+    "com.apple.private.SoftwareUpdateNotificationManagerService",
+    "com.apple.private.assets.accessible-asset-types",
+    "com.apple.private.assets.change-daemon-config",
+    "com.apple.private.followup",
+    "com.apple.private.opendirectoryd.ownership.read",
+    "com.apple.private.securityd.stash",
+    "com.apple.private.seeding.client",
+    "com.apple.private.softwareupdate.preferences",
+    "com.apple.private.softwareupdated.OSUpdate",
+    "com.apple.private.suhelperd",
+    "com.apple.seeding.client-helper",
+    "com.apple.seeding.enrollment-helper"
+   ],
+   "path": "/System/Library/ExtensionKit/Extensions/SoftwareUpdateSettingsExtension.appex",
+   "readable": true,
+   "tzlinkAllow": false
+  },
+  "System-Settings": {
+   "entitlements": [
+    "com.apple.Settings.extension.host",
+    "com.apple.accounts.appleaccount.fullaccess",
+    "com.apple.developer.extension-host.systemprefsapp.appleid",
+    "com.apple.developer.extension-host.systemprefsapp.privacy",
+    "com.apple.developer.extension-host.systemprefsapp.sharing",
+    "com.apple.extensionkit.host.extension-point-identifiers",
+    "com.apple.private.AmbientDisplay.messaging",
+    "com.apple.private.accounts.allaccounts",
+    "com.apple.private.assets.change-daemon-config",
+    "com.apple.private.biome.client-identifier",
+    "com.apple.private.biome.writer",
+    "com.apple.private.contactsui",
+    "com.apple.private.domain-extension",
+    "com.apple.private.extensionkit.host.unsandboxed-extensions-for-extension-points",
+    "com.apple.private.followup",
+    "com.apple.private.hid.client.event-dispatch.internal",
+    "com.apple.private.iaaccounts",
+    "com.apple.private.security.restricted-application-groups",
+    "com.apple.private.skylight.plugin-power",
+    "com.apple.private.systempreferences",
+    "com.apple.private.viewbridge.host.command-equivalent.attempt-at-will",
+    "com.apple.security.application-groups",
+    "com.apple.security.assets.pictures.read-only"
+   ],
+   "path": "/System/Applications/System Settings.app",
+   "readable": true,
+   "tzlinkAllow": false
+  },
+  "systemsetup": {
+   "entitlements": [
+    "com.apple.private.admin.writeconfig",
+    "com.apple.private.diskmanagement.set-boot-device"
+   ],
+   "path": "/usr/sbin/systemsetup",
+   "readable": true,
+   "tzlinkAllow": false
+  },
+  "timed": {
+   "entitlements": [
+    "com.apple.CommCenter.fine-grained",
+    "com.apple.adjtime",
+    "com.apple.nano.nanoregistry",
+    "com.apple.nano.nanoregistry.pairunpairobliterate",
+    "com.apple.private.assets.accessible-asset-types",
+    "com.apple.private.ids.messaging",
+    "com.apple.private.ids.messaging.high-priority",
+    "com.apple.private.settime",
+    "com.apple.security.network.client",
+    "com.apple.security.network.server",
+    "com.apple.security.system-groups",
+    "com.apple.springboard.CFUserNotification",
+    "com.apple.tzlink.allow"
+   ],
+   "path": "/usr/libexec/timed",
+   "readable": true,
+   "tzlinkAllow": true
+  },
+  "tzlinkd": {
+   "entitlements": [
+    "com.apple.rootless.storage.timezone",
+    "com.apple.rootless.volume.Preboot",
+    "seatbelt-profiles"
+   ],
+   "path": "/usr/libexec/tzlinkd",
+   "readable": true,
+   "tzlinkAllow": false
+  },
+  "writeconfig": {
+   "entitlements": [
+    "com.apple.private.AuthorizationServices",
+    "com.apple.private.assessment.recording",
+    "com.apple.private.canmodifysharepointswithoutauthright",
+    "com.apple.private.coreservices.canaccessanysharedfilelist",
+    "com.apple.private.netfs.server.control",
+    "com.apple.private.security.storage-exempt.heritable",
+    "com.apple.private.security.storage.Messages",
+    "com.apple.private.security.storage.scripting",
+    "com.apple.private.syspolicy.gatekeeper.settings-management",
+    "com.apple.private.tcc.manager.access.modify",
+    "com.apple.private.tcc.manager.check-by-audit-token",
+    "com.apple.rootless.storage.Accessibility",
+    "com.apple.rootless.volume.Preboot",
+    "com.apple.timed",
+    "com.apple.tzlink.allow"
+   ],
+   "path": "/System/Library/PrivateFrameworks/SystemAdministration.framework/XPCServices/writeconfig.xpc",
+   "readable": true,
+   "tzlinkAllow": true
+  }
+ },
+ "changed": true,
+ "citykeysAfter": {
+  "com.apple.TimeZonePref.Last_Selected_City": {
+   "count": 10,
+   "present": true,
+   "type": "list",
+   "zones": [
+    "America/Los_Angeles"
+   ]
+  },
+  "com.apple.preferences.timezone.selected_city": {
+   "keys": [
+    "AppleMapID"
+   ],
+   "present": true,
+   "type": "dict"
+  },
+  "source": "file"
+ },
+ "citykeysBefore": {
+  "com.apple.TimeZonePref.Last_Selected_City": {
+   "count": 10,
+   "present": true,
+   "type": "list",
+   "zones": [
+    "America/Los_Angeles"
+   ]
+  },
+  "com.apple.preferences.timezone.selected_city": {
+   "keys": [
+    "AppleMapID"
+   ],
+   "present": true,
+   "type": "dict"
+  },
+  "source": "file"
+ },
+ "fsUsage": {
+  "linesAboutTheLink": 78,
+  "linkWriters": [
+   "tzlinkd",
+   "writeconfig"
+  ],
+  "ran": true
+ },
+ "getRoot": {
+  "command": "sudo -n /usr/sbin/systemsetup -gettimezone",
+  "exit": 0,
+  "stderr": [],
+  "stdout": [
+   "Time Zone: GMT"
+  ]
+ },
+ "getUser": {
+  "command": "/usr/sbin/systemsetup -gettimezone",
+  "exit": 0,
+  "stderr": [],
+  "stdout": [
+   "You need administrator access to run this tool... exiting!"
+  ]
+ },
+ "listUser": {
+  "command": "/usr/sbin/systemsetup -listtimezones",
+  "exit": 0,
+  "stderr": [],
+  "stdout": [
+   "You need administrator access to run this tool... exiting!"
+  ]
+ },
+ "names": {
+  "available": true,
+  "canonicalCount": 418,
+  "listedCount": 443,
+  "zoneFileCount": 599,
+  "zoneFilesNotListed": 156
+ },
+ "noopRewritesLink": true,
+ "notRun": [],
+ "preboot": {
+  "copyAfterTokyo": "/var/db/timezone/zoneinfo/America/Los_Angeles",
+  "copyBefore": "/var/db/timezone/zoneinfo/America/Los_Angeles",
+  "copyExists": true,
+  "followed": false,
+  "volumeFound": true,
+  "zoneFileAfterTokyo": "yes"
+ },
+ "sets": {
+  "root-calcutta": {
+   "ctimeChanged": true,
+   "exit": 0,
+   "inodeChanged": true,
+   "linkAfter": "/var/db/timezone/zoneinfo/Asia/Calcutta",
+   "linkBefore": "/var/db/timezone/zoneinfo/Asia/Tokyo",
+   "linkChanged": true,
+   "preboot": "/var/db/timezone/zoneinfo/America/Los_Angeles",
+   "prebootZoneFile": "yes",
+   "stderr": [
+    "2026-12-01 11:53:09.531 systemsetup[10010:30727] ### Error:-99 File:/AppleInternal/Library/BuildRoots/4~Cak9ugCe34dCcM82G6vcWlbstuEYct3cpWzLmrw/Library/Caches/com.apple.xbs/TemporaryDirectory.0pqZTq/Sources/Admin/InternetServices.m Line:395"
+   ],
+   "stdout": [
+    "Set TimeZone: Asia/Calcutta"
+   ],
+   "who": "root",
+   "zone": "Asia/Calcutta"
+  },
+  "root-gmt": {
+   "ctimeChanged": true,
+   "exit": 0,
+   "inodeChanged": true,
+   "linkAfter": "/var/db/timezone/zoneinfo/GMT",
+   "linkBefore": "/var/db/timezone/zoneinfo/Asia/Calcutta",
+   "linkChanged": true,
+   "preboot": "/var/db/timezone/zoneinfo/America/Los_Angeles",
+   "prebootZoneFile": "yes",
+   "stderr": [
+    "2026-12-01 11:53:13.555 systemsetup[10123:31086] ### Error:-99 File:/AppleInternal/Library/BuildRoots/4~Cak9ugCe34dCcM82G6vcWlbstuEYct3cpWzLmrw/Library/Caches/com.apple.xbs/TemporaryDirectory.0pqZTq/Sources/Admin/InternetServices.m Line:395"
+   ],
+   "stdout": [
+    "Set TimeZone: GMT"
+   ],
+   "who": "root",
+   "zone": "GMT"
+  },
+  "root-kolkata": {
+   "ctimeChanged": false,
+   "exit": 1,
+   "inodeChanged": false,
+   "linkAfter": "/var/db/timezone/zoneinfo/Asia/Tokyo",
+   "linkBefore": "/var/db/timezone/zoneinfo/Asia/Tokyo",
+   "linkChanged": false,
+   "preboot": "/var/db/timezone/zoneinfo/America/Los_Angeles",
+   "prebootZoneFile": "yes",
+   "stderr": [],
+   "stdout": [
+    "Asia/Kolkata is not a valid timezone. The command 'listtimezones' will show a list of valid time zones."
+   ],
+   "who": "root",
+   "zone": "Asia/Kolkata"
+  },
+  "root-nonsense": {
+   "ctimeChanged": false,
+   "exit": 1,
+   "inodeChanged": false,
+   "linkAfter": "/var/db/timezone/zoneinfo/Asia/Calcutta",
+   "linkBefore": "/var/db/timezone/zoneinfo/Asia/Calcutta",
+   "linkChanged": false,
+   "preboot": "/var/db/timezone/zoneinfo/America/Los_Angeles",
+   "prebootZoneFile": "no",
+   "stderr": [],
+   "stdout": [
+    "Not/A_Zone is not a valid timezone. The command 'listtimezones' will show a list of valid time zones."
+   ],
+   "who": "root",
+   "zone": "Not/A_Zone"
+  },
+  "root-tokyo": {
+   "ctimeChanged": true,
+   "exit": 0,
+   "inodeChanged": true,
+   "linkAfter": "/var/db/timezone/zoneinfo/Asia/Tokyo",
+   "linkBefore": "/var/db/timezone/zoneinfo/UTC",
+   "linkChanged": true,
+   "preboot": "/var/db/timezone/zoneinfo/America/Los_Angeles",
+   "prebootZoneFile": "yes",
+   "stderr": [
+    "2026-12-01 11:52:59.015 systemsetup[9693:29891] ### Error:-99 File:/AppleInternal/Library/BuildRoots/4~Cak9ugCe34dCcM82G6vcWlbstuEYct3cpWzLmrw/Library/Caches/com.apple.xbs/TemporaryDirectory.0pqZTq/Sources/Admin/InternetServices.m Line:395"
+   ],
+   "stdout": [
+    "Set TimeZone: Asia/Tokyo"
+   ],
+   "who": "root",
+   "zone": "Asia/Tokyo"
+  },
+  "root-tokyo-again": {
+   "ctimeChanged": true,
+   "exit": 0,
+   "inodeChanged": true,
+   "linkAfter": "/var/db/timezone/zoneinfo/Asia/Tokyo",
+   "linkBefore": "/var/db/timezone/zoneinfo/Asia/Tokyo",
+   "linkChanged": false,
+   "preboot": "/var/db/timezone/zoneinfo/America/Los_Angeles",
+   "prebootZoneFile": "yes",
+   "stderr": [
+    "2026-12-01 20:53:02.253 systemsetup[9802:30242] ### Error:-99 File:/AppleInternal/Library/BuildRoots/4~Cak9ugCe34dCcM82G6vcWlbstuEYct3cpWzLmrw/Library/Caches/com.apple.xbs/TemporaryDirectory.0pqZTq/Sources/Admin/InternetServices.m Line:395"
+   ],
+   "stdout": [
+    "Set TimeZone: Asia/Tokyo"
+   ],
+   "who": "root",
+   "zone": "Asia/Tokyo"
+  },
+  "root-utc": {
+   "ctimeChanged": false,
+   "exit": 1,
+   "inodeChanged": false,
+   "linkAfter": "/var/db/timezone/zoneinfo/Asia/Tokyo",
+   "linkBefore": "/var/db/timezone/zoneinfo/Asia/Tokyo",
+   "linkChanged": false,
+   "preboot": "/var/db/timezone/zoneinfo/America/Los_Angeles",
+   "prebootZoneFile": "yes",
+   "stderr": [],
+   "stdout": [
+    "UTC is not a valid timezone. The command 'listtimezones' will show a list of valid time zones."
+   ],
+   "who": "root",
+   "zone": "UTC"
+  },
+  "user-tokyo": {
+   "ctimeChanged": false,
+   "exit": 0,
+   "inodeChanged": false,
+   "linkAfter": "/var/db/timezone/zoneinfo/UTC",
+   "linkBefore": "/var/db/timezone/zoneinfo/UTC",
+   "linkChanged": false,
+   "preboot": "/var/db/timezone/zoneinfo/America/Los_Angeles",
+   "prebootZoneFile": "yes",
+   "stderr": [],
+   "stdout": [
+    "You need administrator access to run this tool... exiting!"
+   ],
+   "who": "user",
+   "zone": "Asia/Tokyo"
+  }
+ },
+ "tzlinkdLogLines": 28,
+ "tzlinkdRuns": {
+  "afterAll": 1,
+  "afterTokyo": 1,
+  "before": 0
+ },
+ "tzlinkdShown": true
+}

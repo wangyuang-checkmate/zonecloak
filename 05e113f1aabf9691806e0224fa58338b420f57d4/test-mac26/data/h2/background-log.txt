@@ -1,0 +1,153 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-01 11:50:26.995 Df backgroundtaskmanagementd[273:4303] [com.apple.backgroundtaskmanagement:main] effectiveItemDisposition: appURL=(null), type=legacy daemon, url=file:///Library/LaunchDaemons/zcspike.h1q1.plist, config={
+    BTMConfigArguments =     (
+        "/usr/bin/true"
+    );
+    BTMConfigBundleIdentifiers =     (
+    );
+    BTMConfigExecutablePath = "/usr/bin/true";
+    BTMConfigLabel = "zcspike.h1q1";
+}
+2026-12-01 11:50:27.069 Df backgroundtaskmanagementd[273:245e] [com.apple.backgroundtaskmanagement:main] registerLaunchItem: found existing item: uuid=<uuid>, name=true, type=legacy daemon, disposition=[enabled, allowed, not notified], identifier=16.zcspike.h1q1, url=file:///Library/LaunchDaemons/zcspike.h1q1.plist
+2026-12-01 11:50:27.069 Df backgroundtaskmanagementd[273:245e] [com.apple.backgroundtaskmanagement:main] registerLaunchItem: checking for an updated legacy agent or daemon item: uuid=<uuid>, name=true, type=legacy daemon, disposition=[enabled, allowed, not notified], identifier=16.zcspike.h1q1, url=file:///Library/LaunchDaemons/zcspike.h1q1.plist
+2026-12-01 11:50:27.069 Df backgroundtaskmanagementd[273:245e] [com.apple.backgroundtaskmanagement:main] effectiveItemDisposition: appURL=(null), type=legacy daemon, url=file:///Library/LaunchDaemons/zcspike.h1q1.plist, config={
+    BTMConfigArguments =     (
+        "/usr/bin/true"
+    );
+    BTMConfigBundleIdentifiers =     (
+    );
+    BTMConfigExecutablePath = "/usr/bin/true";
+    BTMConfigLabel = "zcspike.h1q1";
+}
+2026-12-01 11:50:27.351 Df backgroundtaskmanagementd[273:245e] [com.apple.backgroundtaskmanagement:main] effectiveItemDisposition: appURL=(null), type=legacy daemon, url=file:///Library/LaunchDaemons/zcspike.h1q2.plist, config={
+    BTMConfigArguments =     (
+        "/usr/bin/true"
+    );
+    BTMConfigBundleIdentifiers =     (
+    );
+    BTMConfigExecutablePath = "/usr/bin/true";
+    BTMConfigLabel = "zcspike.h1q2";
+}
+2026-12-01 11:50:27.847 Df backgroundtaskmanagementd[273:4303] [com.apple.backgroundtaskmanagement:main] effectiveItemDisposition: appURL=(null), type=legacy daemon, url=file:///Library/LaunchDaemons/zcspike.h1q3.plist, config={
+    BTMConfigArguments =     (
+        "/Library/PrivilegedHelperTools/zcspike.h1q3"
+    );
+    BTMConfigBundleIdentifiers =     (
+    );
+    BTMConfigExecutablePath = "/Library/PrivilegedHelperTools/zcspike.h1q3";
+    BTMConfigLabel = "zcspike.h1q3";
+}
+2026-12-01 11:50:31.209 Df backgroundtaskmanagementd[273:4303] [com.apple.backgroundtaskmanagement:main] effectiveItemDispositionWithAuditToken: pid=5283, type=agent, url=Contents/Library/LaunchAgents/zcspike.h2.sma.plist -- file:///, config={
+    BTMConfigArguments =     (
+    );
+    BTMConfigBundleIdentifiers =     (
+    );
+    BTMConfigExecutablePath = "Contents/MacOS/zch2agent";
+    BTMConfigLabel = "zcspike.h2.sma";
+    BTMConfigSHA256Checksum = {length = 32, bytes = 0x3b53bc9f b1b2ef32 f5b516d0 83e09ee1 ... 14c61c79 a0172398 };
+}
+2026-12-01 11:50:31.211 Df backgroundtaskmanagementd[273:4303] [com.apple.backgroundtaskmanagement:main] effectiveItemDisposition: appURL=file:///Applications/ZCSpikeH2.app/, type=agent, url=Contents/Library/LaunchAgents/zcspike.h2.sma.plist -- file:///, config={
+    BTMConfigArguments =     (
+    );
+    BTMConfigBundleIdentifiers =     (
+    );
+    BTMConfigExecutablePath = "Contents/MacOS/zch2agent";
+    BTMConfigLabel = "zcspike.h2.sma";
+    BTMConfigSHA256Checksum = {length = 32, bytes = 0x3b53bc9f b1b2ef32 f5b516d0 83e09ee1 ... 14c61c79 a0172398 };
+}
+2026-12-01 11:50:31.211 E  backgroundtaskmanagementd[273:4303] [com.apple.backgroundtaskmanagement:main] effectiveItemDisposition: record not found: appURL=/Applications/ZCSpikeH2.app, url=/Contents/Library/LaunchAgents/zcspike.h2.sma.plist, type=agent, config={
+    BTMConfigArguments =     (
+    );
+    BTMConfigBundleIdentifiers =     (
+    );
+    BTMConfigExecutablePath = "Contents/MacOS/zch2agent";
+    BTMConfigLabel = "zcspike.h2.sma";
+    BTMConfigSHA256Checksum = {length = 32, bytes = 0x3b53bc9f b1b2ef32 f5b516d0 83e09ee1 ... 14c61c79 a0172398 };
+}
+2026-12-01 11:50:31.235 Df backgroundtaskmanagementd[273:4303] [com.apple.backgroundtaskmanagement:main] effectiveItemDisposition: appURL=file:///Applications/ZCSpikeH2.app/, type=agent, url=Contents/Library/LaunchAgents/zcspike.h2.sma.plist -- file:///, config={
+    BTMConfigArguments =     (
+    );
+    BTMConfigBundleIdentifiers =     (
+    );
+    BTMConfigExecutablePath = "Contents/MacOS/zch2agent";
+    BTMConfigLabel = "zcspike.h2.sma";
+    BTMConfigSHA256Checksum = {length = 32, bytes = 0x3b53bc9f b1b2ef32 f5b516d0 83e09ee1 ... 14c61c79 a0172398 };
+}
+2026-12-01 11:50:31.236 Df backgroundtaskmanagementd[273:4303] [com.apple.backgroundtaskmanagement:main] itemWithAppURL: appURL=file:///Applications/ZCSpikeH2.app/, type=agent, url=Contents/Library/LaunchAgents/zcspike.h2.sma.plist -- file:///, config={
+    BTMConfigArguments =     (
+    );
+    BTMConfigBundleIdentifiers =     (
+    );
+    BTMConfigExecutablePath = "Contents/MacOS/zch2agent";
+    BTMConfigLabel = "zcspike.h2.sma";
+    BTMConfigSHA256Checksum = {length = 32, bytes = 0x3b53bc9f b1b2ef32 f5b516d0 83e09ee1 ... 14c61c79 a0172398 };
+} uid=501
+2026-12-01 11:50:31.239 Df backgroundtaskmanagementd[273:4303] [com.apple.backgroundtaskmanagement:main] effectiveItemDispositionWithAuditToken: pid=5283, type=agent, url=Contents/Library/LaunchAgents/zcspike.h2.sma.plist -- file:///, config={
+    BTMConfigArguments =     (
+    );
+    BTMConfigBundleIdentifiers =     (
+    );
+    BTMConfigExecutablePath = "Contents/MacOS/zch2agent";
+    BTMConfigLabel = "zcspike.h2.sma";
+    BTMConfigSHA256Checksum = {length = 32, bytes = 0x3b53bc9f b1b2ef32 f5b516d0 83e09ee1 ... 14c61c79 a0172398 };
+}
+2026-12-01 11:50:31.240 Df backgroundtaskmanagementd[273:4303] [com.apple.backgroundtaskmanagement:main] effectiveItemDisposition: appURL=file:///Applications/ZCSpikeH2.app/, type=agent, url=Contents/Library/LaunchAgents/zcspike.h2.sma.plist -- file:///, config={
+    BTMConfigArguments =     (
+    );
+    BTMConfigBundleIdentifiers =     (
+    );
+    BTMConfigExecutablePath = "Contents/MacOS/zch2agent";
+    BTMConfigLabel = "zcspike.h2.sma";
+    BTMConfigSHA256Checksum = {length = 32, bytes = 0x3b53bc9f b1b2ef32 f5b516d0 83e09ee1 ... 14c61c79 a0172398 };
+}
+2026-12-01 11:50:41.626 Df BackgroundTaskManagementAgent[975:26b9] [com.apple.backgroundtaskmanagement:main] Posting advisory notification request: identifier=<uuid>, body='“ZCSpikeH2” can run in the background. You can manage backgr…'
+2026-12-01 11:51:05.478 Df backgroundtaskmanagementd[273:245e] [com.apple.backgroundtaskmanagement:main] effectiveItemDispositionWithAuditToken: pid=6299, type=agent, url=Contents/Library/LaunchAgents/zcspike.h2.sma.plist -- file:///, config={
+    BTMConfigArguments =     (
+    );
+    BTMConfigBundleIdentifiers =     (
+    );
+    BTMConfigExecutablePath = "Contents/MacOS/zch2agent";
+    BTMConfigLabel = "zcspike.h2.sma";
+    BTMConfigSHA256Checksum = {length = 32, bytes = 0x3b53bc9f b1b2ef32 f5b516d0 83e09ee1 ... 14c61c79 a0172398 };
+}
+2026-12-01 11:51:05.480 Df backgroundtaskmanagementd[273:245e] [com.apple.backgroundtaskmanagement:main] effectiveItemDisposition: appURL=file:///Applications/ZCSpikeH2.app/, type=agent, url=Contents/Library/LaunchAgents/zcspike.h2.sma.plist -- file:///, config={
+    BTMConfigArguments =     (
+    );
+    BTMConfigBundleIdentifiers =     (
+    );
+    BTMConfigExecutablePath = "Contents/MacOS/zch2agent";
+    BTMConfigLabel = "zcspike.h2.sma";
+    BTMConfigSHA256Checksum = {length = 32, bytes = 0x3b53bc9f b1b2ef32 f5b516d0 83e09ee1 ... 14c61c79 a0172398 };
+}
+2026-12-01 11:51:05.484 Df backgroundtaskmanagementd[273:245e] [com.apple.backgroundtaskmanagement:main] registerLaunchItem: found existing item: uuid=<uuid>, name=zch2agent, type=agent, disposition=[enabled, allowed, notified], identifier=8.zcspike.h2.sma, url=Contents/Library/LaunchAgents/zcspike.h2.sma.plist -- file:///
+2026-12-01 11:51:05.485 Df backgroundtaskmanagementd[273:245e] [com.apple.backgroundtaskmanagement:main] effectiveItemDisposition: appURL=file:///Applications/ZCSpikeH2.app/, type=agent, url=Contents/Library/LaunchAgents/zcspike.h2.sma.plist -- file:///, config={
+    BTMConfigArguments =     (
+    );
+    BTMConfigBundleIdentifiers =     (
+    );
+    BTMConfigExecutablePath = "Contents/MacOS/zch2agent";
+    BTMConfigLabel = "zcspike.h2.sma";
+    BTMConfigSHA256Checksum = {length = 32, bytes = 0x3b53bc9f b1b2ef32 f5b516d0 83e09ee1 ... 14c61c79 a0172398 };
+}
+2026-12-01 11:51:05.487 Df backgroundtaskmanagementd[273:245e] [com.apple.backgroundtaskmanagement:main] effectiveItemDispositionWithAuditToken: pid=6299, type=agent, url=Contents/Library/LaunchAgents/zcspike.h2.sma.plist -- file:///, config={
+    BTMConfigArguments =     (
+    );
+    BTMConfigBundleIdentifiers =     (
+    );
+    BTMConfigExecutablePath = "Contents/MacOS/zch2agent";
+    BTMConfigLabel = "zcspike.h2.sma";
+    BTMConfigSHA256Checksum = {length = 32, bytes = 0x3b53bc9f b1b2ef32 f5b516d0 83e09ee1 ... 14c61c79 a0172398 };
+}
+2026-12-01 11:51:05.488 Df backgroundtaskmanagementd[273:245e] [com.apple.backgroundtaskmanagement:main] effectiveItemDisposition: appURL=file:///Applications/ZCSpikeH2.app/, type=agent, url=Contents/Library/LaunchAgents/zcspike.h2.sma.plist -- file:///, config={
+    BTMConfigArguments =     (
+    );
+    BTMConfigBundleIdentifiers =     (
+    );
+    BTMConfigExecutablePath = "Contents/MacOS/zch2agent";
+    BTMConfigLabel = "zcspike.h2.sma";
+    BTMConfigSHA256Checksum = {length = 32, bytes = 0x3b53bc9f b1b2ef32 f5b516d0 83e09ee1 ... 14c61c79 a0172398 };
+}
+2026-12-01 11:51:28.963 Df backgroundtaskmanagementd[273:245e] [com.apple.backgroundtaskmanagement:gc] UserIdentifier: <uuid>: removing uuid=<uuid>, name=true, type=legacy daemon, identifier=16.zcspike.h1q1, url=file:///Library/LaunchDaemons/zcspike.h1q1.plist
+2026-12-01 11:51:28.963 Df backgroundtaskmanagementd[273:245e] [com.apple.backgroundtaskmanagement:gc] UserIdentifier: <uuid>: removing uuid=<uuid>, name=true, type=legacy daemon, identifier=16.zcspike.h1q2, url=file:///Library/LaunchDaemons/zcspike.h1q2.plist
+2026-12-01 11:51:28.963 Df backgroundtaskmanagementd[273:245e] [com.apple.backgroundtaskmanagement:gc] UserIdentifier: <uuid>: removing uuid=<uuid>, name=zcspike.h1, type=legacy daemon, identifier=16.zcspike.h1, url=file:///Library/LaunchDaemons/zcspike.h1.plist
+2026-12-01 11:51:28.963 Df backgroundtaskmanagementd[273:245e] [com.apple.backgroundtaskmanagement:gc] UserIdentifier: <uuid>: removing uuid=<uuid>, name=zcspike.h1q3, type=legacy daemon, identifier=16.zcspike.h1q3, url=file:///Library/LaunchDaemons/zcspike.h1q3.plist

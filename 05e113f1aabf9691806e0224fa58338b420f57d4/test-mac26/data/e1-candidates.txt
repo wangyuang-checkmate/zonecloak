@@ -1,0 +1,8 @@
+systemsetup	/usr/sbin/systemsetup
+tzlinkd	/usr/libexec/tzlinkd
+timed	/usr/libexec/timed
+writeconfig	/System/Library/PrivateFrameworks/SystemAdministration.framework/XPCServices/writeconfig.xpc
+System-Settings	/System/Applications/System Settings.app
+DateAndTime-Extension	/System/Library/ExtensionKit/Extensions/DateAndTime Extension.appex
+DateTimeIntentsExtension	/System/Library/ExtensionKit/Extensions/DateTimeIntentsExtension.appex
+SoftwareUpdateSettingsExtension	/System/Library/ExtensionKit/Extensions/SoftwareUpdateSettingsExtension.appex

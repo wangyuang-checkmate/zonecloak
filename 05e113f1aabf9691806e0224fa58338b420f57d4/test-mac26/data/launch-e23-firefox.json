@@ -1,0 +1,26 @@
+{
+  "__XPC_TZ" : null,
+  "active" : false,
+  "argv" : [
+    "\/Applications\/Firefox.app\/Contents\/MacOS\/firefox",
+    "-profile",
+    "\/Users\/runner\/work\/_temp\/zc-results\/profiles\/e23-firefox",
+    "-no-remote"
+  ],
+  "bundleIdentifier" : "org.mozilla.firefox",
+  "environment" : "readable",
+  "hasTZFILE" : false,
+  "hidden" : false,
+  "newInstanceRequested" : true,
+  "ok" : true,
+  "parentPid" : 1,
+  "pid" : 11445,
+  "pidsBefore" : [
+
+  ],
+  "requestedAt" : 1796126036.6704431,
+  "returnedAfterSeconds" : 2.1473960876464844,
+  "startTime" : 1796126036.8618021,
+  "TZ" : null,
+  "wasAlreadyRunning" : false
+}
