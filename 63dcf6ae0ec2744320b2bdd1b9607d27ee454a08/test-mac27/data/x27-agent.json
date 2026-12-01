@@ -1,0 +1,33 @@
+{
+  "fixes" : {
+    "record" : {
+      "entries" : [
+
+      ]
+    },
+    "status" : {
+      "cityKeysRemoved" : "applied",
+      "regionFollowsExit" : "pending"
+    }
+  },
+  "migrationNotes" : [
+
+  ],
+  "ownFreeze" : {
+    "records" : [
+
+    ]
+  },
+  "protection" : {
+    "exitFollow" : {
+      "cooldowns" : {
+
+      },
+      "stoppedFollowing" : false
+    },
+    "protectedApps" : [
+
+    ]
+  },
+  "schemaVersion" : 1
+}
