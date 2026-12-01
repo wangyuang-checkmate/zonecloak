@@ -312,6 +312,21 @@ actual(p)   = 环境可读 ? (其中的 TZ ?? systemZone) : (台账里的显式 
 
 由 S12 得出的默认端点：时区取 `geojs`、`ipinfo`、`ipwho.is` 中任意两家一致的结果，`freeipapi` 只用来核对“该时区在它给的列表里”，另外两家不进默认列表。
 
+### 0.3.0 实验第 1 轮（2026-12-01；macOS 15.8.2、26.7.2、27.0.1 的 runner，SIP 关闭）
+
+结果在 `ci-results` 分支的 `05e113f…/test-mac{15,26,27}/`。
+
+| 实验 | 结果 | 要点 |
+|---|---|---|
+| E2、E3 改系统时区 | 通过 | 系统守护进程（root）运行 `systemsetup -settimezone` 与在会话里改一样：原生应用、Chrome、Firefox、Safari、Electron 渲染进程都在 2 s 内跟随。写入路径是 systemsetup → writeconfig → tzlinkd（`fs_usage`）；tzlinkd 先删后建 `/etc/localtime`，并发出 `SignificantTimeChangeNotification`，`com.apple.system.timezone` 由 notifyd 在链接变化时自行发出（libutil `tzlinkd.c`）。root 直接原子替换链接，观察者同样跟随。链接必须指向 `/var/db/timezone/zoneinfo/<名字>`：指向 `/usr/share/zoneinfo` 时 Foundation 读成 GMT（E3-D）|
+| E1 systemsetup | 失败（Preboot） | systemsetup 只收 `-listtimezones` 列出的 443 个名字（收 `Asia/Calcutta`，不收 `Asia/Kolkata`），即系统设置自己写的名字。Preboot 卷里的副本 `/System/Volumes/Preboot/<uuid>/etc/localtime` 不跟随：tzlinkd 每次都去更新，又每次失败（`fchmodx_np on destination readonly fd: Operation not permitted … Could not update preboot volume`）；写这个卷要 Apple 的 `com.apple.rootless.volume.Preboot` 授权，SIP 开启时 ZoneCloak 的助手写不了。E1b 检验 `diskutil apfs updatePreboot /` |
+| E2-freeze | 通过 | 冻结（`SIGSTOP`）中改时区，解冻后 10 s 内跟随 |
+| E2-freeze-webkit | 失败 | Safari 的网页进程和网络进程由 launchd 启动，不在 Safari 的进程树里：只停 Safari 本身，网页照常运行。`launchctl procinfo` 说它们的责任进程是 Safari。W1 检验更快的归属办法（资源 coalition、系统库的责任进程查询） |
+| E5 痕迹 | 失败（有痕迹） | 沙盒应用能读到：所选城市的两个键（任意用户和本用户的全局偏好）、Preboot 副本、链接的 ctime、LaunchDaemons 列表、进程列表、助手的 `launchctl print`。读不到：统一日志、`ps`、timed 的偏好、自动时区的键。未沙盒的应用能读统一日志，systemsetup 每次改动留 2 行 |
+| H1 系统助手 | 大部分通过 | root 引导老式 LaunchDaemon 不需要批准；KeepAlive 10 s 后拉起；按 root 在暂存副本上算的 cdhash 钉住客户端，同标识重签的冒充者、其他用户、未重钉的新版本、exec 竞速都被拒；客户端必须用 `.privileged` 查找服务（否则同用户的代理能冒名，H1-9）。缺口：签名后改动的资源不改变 cdhash（H1-2t，只有完整的静态校验能发现）；SIP 关闭时 `DYLD_INSERT_LIBRARIES` 进得了加固运行时的客户端（H1-3，要在 SIP 开启的 Mac 上确认）；26/27 上管理员用户能改名 /Applications 里 root 拥有的 App 并放入自己的副本（H1-8；15 上不能）；登录项开关对老式守护进程读不出来（H1-10） |
+| H2 用户代理 | 通过 | 用户写在 `~/Library/LaunchAgents` 的 plist 引导进 `gui/<uid>`，ad-hoc 签名的代理即时启动、被杀后 10 s 拉起。SMAppService 也成功，但只在 SIP 关闭的 runner 上，不作依据 |
+| K1 客户端接口 | 通过 | 真实 mihomo（v1.19.34）六种情形全部如预期：用户临时目录的套接字、命令行与配置文件里的密钥、root 内核的 `/tmp/clashx_meta_*.sock`、应用设置文件、密钥不对即“上锁”、什么都没有。`/configs` 的 tun 有 `device`；GLOBAL 默认停在 DIRECT；`/proxies` 用分块传输 |
+
 ## 6. 待裁决的问题
 
 | 实验 | 问题 | 失败时的退路 |
