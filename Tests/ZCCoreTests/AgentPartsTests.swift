@@ -217,12 +217,13 @@ final class AgentPartsTests: XCTestCase {
         XCTAssertTrue(freezer.records.isEmpty)
     }
 
-    /// Only "no such process" tells that nothing of the process stopped is left. The kernel refuses
-    /// to tell one user about another's process (EPERM): that says nothing about whether it is the
-    /// one stopped, so it is not known.
-    func testALookThatFailedIsGoneOnlyWhenNoProcessHoldsThePid() {
+    /// "No such process" tells that nothing of the process stopped is left, and so does the
+    /// kernel's refusal (EPERM), which it gives only about another user's process: one the agent
+    /// stopped runs as the agent's user and cannot change it while stopped. Anything else is not
+    /// known, and the record stays.
+    func testALookThatFailedIsGoneWhenNoProcessOfTheUserHoldsThePid() {
         XCTAssertEqual(AgentFreezer.Look.failed(errno: ESRCH), .gone)
-        XCTAssertEqual(AgentFreezer.Look.failed(errno: EPERM), .unreadable)
+        XCTAssertEqual(AgentFreezer.Look.failed(errno: EPERM), .gone)
         XCTAssertEqual(AgentFreezer.Look.failed(errno: EINVAL), .unreadable)
         XCTAssertEqual(AgentFreezer.Look.failed(errno: 0), .unreadable)
     }
