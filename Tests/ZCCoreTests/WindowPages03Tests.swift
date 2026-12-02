@@ -104,7 +104,8 @@ final class WindowPages03Tests: XCTestCase {
         XCTAssertTrue(rows.contains { if case .text(let item) = $0 { return item.id == "overview.status.command" && item.text == command }
                                       return false })
         let install = Page(input: sample("notInstalled"), ui: WindowUIState()).advice(.install)
-        XCTAssertEqual(install.actions.map(\.action), [.copy(command), .openURL("https://github.com/example/zonecloak/releases")])
+        XCTAssertEqual(install.actions.map(\.action), [.copy(command), .openApp(path: WindowModel.terminalPath),
+                                                        .openURL("https://github.com/example/zonecloak/releases")])
         XCTAssertEqual(install.actions.first?.style, .prominent)
         let text = page.render().joined(separator: "\n")
         for absent in [t(.adHelperTitle), t(.hlAgentTitle), t(.hlFrozenTitle), "Login Items"] {
@@ -223,6 +224,7 @@ final class WindowPages03Tests: XCTestCase {
         let client = WindowAction.openApp(path: "/Applications/Clash Verge.app")
         let expected: [(Advice, String, [WindowAction])] = [
             (.install, "install", [.copy("curl -fsSL https://github.com/example/zonecloak/releases/download/v0.3.0/install.sh | bash"),
+                                   .openApp(path: "/System/Applications/Utilities/Terminal.app"),
                                    .openURL("https://github.com/example/zonecloak/releases")]),
             (.exitNotTaken, "nottaken", [client, .checkExitNow]),
             (.stopZoneChanges, "zoneguard", []),
