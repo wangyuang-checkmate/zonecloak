@@ -37,13 +37,19 @@ public protocol AgentHost: AgentRestoreHost {
 
     // The agent's own freeze, over its own user's processes only.
     var userID: UInt32 { get }
-    /// The process table as the agent reads it, and the pids it shows stopped (or exited).
-    func ownProcesses() -> (table: [ProcessEntry], stopped: Set<Int32>)
+    /// The process table as the agent reads it, and the pids it shows stopped (or exited). `nil`
+    /// when the kernel's list could not be had: never an empty table, which would read as "every
+    /// process is gone" (review RT-1).
+    func ownProcesses() -> (table: [ProcessEntry], stopped: Set<Int32>)?
     /// What must never be stopped: the agent's own bundle, the running VPN clients' bundles and the
     /// coalitions of their main processes.
     func freezeExclusions() -> (ownBundle: String?, clientBundles: [String], clientCoalitions: Set<UInt64>)
-    /// SIGSTOP or SIGCONT to each pid, own user's processes only.
-    func signal(_ pids: [Int32], stop: Bool)
+    /// SIGSTOP to each pid, own user's processes only.
+    func stopOwn(_ pids: [Int32])
+    /// SIGCONT to the process a record names, judged at that moment on what the kernel says about
+    /// its pid (`AgentFreezer.continueRecord`), with no table: only while the pid holds the
+    /// recorded start time and runs as the agent's own user.
+    func continueOwn(_ record: FrozenRecord) -> AgentFreezer.ThawResult
 
     // Restarts.
     func runningInstances(of apps: [ProtectedApp]) -> [RunningInstance]
@@ -127,6 +133,8 @@ public final class AgentService {
     // The agent's own freeze.
     private var ownRules: FreezeRules?
     private var nextOwnPass: Double?
+    /// The last pass had no process table: said once in the log, not at every pass.
+    private var ownTableMissing = false
     // The fixes and the restart advice.
     private var fixCountry: String?
     private var nextFixCheck: Double
@@ -289,9 +297,17 @@ public final class AgentService {
 
     private func ownPass() {
         guard let rules = ownRules else { return }
-        let found = host.ownProcesses()
+        defer { nextOwnPass = host.now().mono + AgentService.ownPassInterval }
         var freezer = state.ownFreeze
-        let stop = freezer.pass(found.table, stopped: found.stopped, rules: rules)
+        // Without the process table (or with one that lists no process at all) nothing is
+        // planned, no record is dropped and agent.json is not written: a table read as empty would
+        // forget every process stopped. The next pass tries again (review RT-1).
+        guard let found = host.ownProcesses(), let stop = freezer.pass(found.table, stopped: found.stopped, rules: rules) else {
+            if !ownTableMissing { host.log("the process table could not be read: the own freeze stopped nothing and forgot nothing") }
+            ownTableMissing = true
+            return
+        }
+        ownTableMissing = false
         if freezer != state.ownFreeze {
             let saved = state.ownFreeze
             state.ownFreeze = freezer
@@ -300,25 +316,31 @@ public final class AgentService {
             // find nothing new to write and stop the process with no record of it on disk.
             guard save() else {
                 state.ownFreeze = saved
-                nextOwnPass = host.now().mono + AgentService.ownPassInterval
                 return
             }
         }
-        if !stop.isEmpty { host.signal(stop, stop: true) }
-        nextOwnPass = host.now().mono + AgentService.ownPassInterval
+        if !stop.isEmpty { host.stopOwn(stop) }
     }
 
+    /// Lets go on what the agent stopped itself. No table is read: the host looks at each recorded
+    /// pid at the moment of its SIGCONT (`AgentFreezer.continueRecord`), so a table that could not
+    /// be read cannot make the thaw continue nothing and forget every record (review RT-1). A record
+    /// leaves the disk only after its signal, and only once handled; one whose pid could not be
+    /// looked at stays on disk for the next run, which starts with the freeze held and lets it go
+    /// on, or leaves it to the helper, once the helper answers.
     private func thawOwn() {
         ownRules = nil
         nextOwnPass = nil
+        ownTableMissing = false
         guard !state.ownFreeze.records.isEmpty else { return }
-        let found = host.ownProcesses()
         var freezer = state.ownFreeze
-        let pids = freezer.thaw(found.table)
-        state.ownFreeze = freezer
-        save()
-        if !pids.isEmpty { host.signal(pids, stop: false) }
-        host.log("ZoneCloak let \(pids.count) processes it had stopped itself go on")
+        let done = freezer.thaw { host.continueOwn($0) }
+        if freezer != state.ownFreeze {
+            state.ownFreeze = freezer
+            save()
+        }
+        host.log("ZoneCloak let \(done.continued) processes it had stopped itself go on"
+                 + (done.kept > 0 ? "; \(done.kept) could not be looked at and stay on record for the next run" : ""))
     }
 
     // MARK: The agent's fixes
@@ -622,7 +644,8 @@ public final class AgentService {
 
     /// Quits: what the agent stopped itself goes on (a quitting agent cannot watch it), every
     /// answer still owed is given, then the process ends. With `handover` the installer replaces
-    /// the app; the next agent takes over from the state on disk.
+    /// the app; the next agent takes over from the state on disk, records the thaw could not look
+    /// at among it.
     public func beginQuit(handover: Bool, completion: @escaping () -> Void) {
         guard !quitting else { return completion() }
         quitting = true
@@ -635,7 +658,8 @@ public final class AgentService {
     }
 
     /// The process is being ended from outside (SIGTERM, the session ending): what the agent
-    /// stopped itself goes on and the state is saved; nothing is waited for.
+    /// stopped itself goes on and the state is saved, with the records the thaw could not look at
+    /// for the next run; nothing is waited for, and no process table is needed.
     public func endNow() {
         thawOwn()
         save()

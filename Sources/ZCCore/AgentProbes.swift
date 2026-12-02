@@ -169,6 +169,13 @@ public enum RestartNeeds {
 /// a fresh table, so that a protected app opened meanwhile, or let go on by another program, is
 /// stopped too; the records are written before the signals are sent, so that a thaw continues
 /// exactly the processes stopped, recognised by pid and start time.
+///
+/// A process table that could not be read is no table (review RT-1): a pass without one plans
+/// nothing and drops no record, and the thaw needs none at all. It looks at each recorded pid at the
+/// moment of its SIGCONT, as the helper does (`ProcessTable.signal`), and forgets a record only once
+/// it is handled; one whose pid could not be looked at stays, on disk, for the next run. An empty
+/// table read as "every process is gone" would otherwise forget every record and leave the apps the
+/// agent stopped stopped for good.
 public struct AgentFreezer: Equatable, Codable, Sendable, CustomStringConvertible, CustomReflectable {
     public private(set) var records: [FrozenRecord] = []
 
@@ -186,17 +193,35 @@ public struct AgentFreezer: Equatable, Codable, Sendable, CustomStringConvertibl
     }
 
     /// One pass: the records to keep (save them before signalling) and the pids to stop now (those
-    /// of the plan that the table does not show stopped).
-    public mutating func pass(_ table: [ProcessEntry], stopped: Set<Int32>, rules: FreezeRules) -> [Int32] {
+    /// of the plan that the table does not show stopped). `nil`, with the records as they were, for
+    /// a table that lists no process at all: the kernel's list always holds launchd and the agent
+    /// itself, and an empty one would drop the record of every process stopped.
+    public mutating func pass(_ table: [ProcessEntry], stopped: Set<Int32>, rules: FreezeRules) -> [Int32]? {
+        guard !table.isEmpty else { return nil }
         let plan = FreezeScope.replan(FreezePlan(records: records, rules: rules), after: table)
         records = plan.records
         return plan.targets.filter { !stopped.contains($0) }
     }
 
-    /// The pids to continue (by pid and start time); the records are dropped.
-    public mutating func thaw(_ table: [ProcessEntry]) -> [Int32] {
-        defer { records = [] }
-        return FreezeScope.thawTargets(records, in: table)
+    /// The thaw, with no table: `continueOne` takes each record to its process (the host's look at
+    /// the pid and its SIGCONT, at one moment: `AgentFreezer.continueRecord`). A record it handled
+    /// is dropped; one it could not look at is kept, for the next run. Save after it, never before:
+    /// a record leaves the disk only after its signal. How many processes went on, and how many
+    /// records are kept.
+    public mutating func thaw(_ continueOne: (FrozenRecord) -> ThawResult) -> (continued: Int, kept: Int) {
+        var continued: Set<Int32> = []
+        var kept: [FrozenRecord] = []
+        for record in records {
+            // A file that lists a pid twice: the process it names went on with the first.
+            if continued.contains(record.pid) { continue }
+            switch continueOne(record) {
+            case .continued: continued.insert(record.pid)
+            case .notThere: break
+            case .unreadable: kept.append(record)
+            }
+        }
+        records = kept
+        return (continued.count, kept.count)
     }
 
     /// The helper took over: the records are dropped and nothing is continued.
@@ -206,4 +231,100 @@ public struct AgentFreezer: Equatable, Codable, Sendable, CustomStringConvertibl
 
     public var description: String { "agent freezer: \(records.count) processes" }
     public var customMirror: Mirror { Mirror(self, children: []) }
+}
+
+extension AgentFreezer {
+    /// What the agent can learn about one pid at the moment of a thaw's signal (`proc_pidinfo`
+    /// PROC_PIDTBSDINFO). The kernel answers that call about the caller's own user's processes only,
+    /// and, without an argument, not about a process that exited and is not reaped yet.
+    public enum Look: Equatable, Sendable {
+        /// A process holds the pid: when it started, and the user it runs as (the effective one, as
+        /// the process table gives it).
+        case running(start: Timestamp, uid: UInt32)
+        /// No process holds it (ESRCH): the one stopped exited; a zombie needs no SIGCONT.
+        case gone
+        /// No answer. A refusal (EPERM: the kernel tells a user about that user's own processes
+        /// only) does not say whether the pid's process is the one stopped; any other failure says
+        /// nothing either.
+        case unreadable
+
+        /// A look that failed, by its `errno`: only "no such process" tells that nothing of the
+        /// process stopped is left.
+        public static func failed(errno: Int32) -> Look {
+            errno == ESRCH ? .gone : .unreadable
+        }
+    }
+
+    /// What became of one record at a thaw.
+    public enum ThawResult: Equatable, Sendable {
+        /// SIGCONT went to the process the agent stopped.
+        case continued
+        /// Nothing of it is left to continue: no process holds the pid, another one does (another
+        /// start time), it runs as another user now, or the record names a pid no signal may reach.
+        case notThere
+        /// Its pid could not be looked at, or the signal failed for another reason: the record is
+        /// kept, and tried again at the next thaw (the agent's next run, at the latest).
+        case unreadable
+    }
+
+    /// SIGCONT to the process a record names, as the helper's `ProcessTable.signal` does: judged on
+    /// what the kernel says about the pid at that moment (`look`), never on a table, and sent
+    /// (`send`: `nil` when the kernel took it, else its `errno`) only while the pid holds the
+    /// recorded start time and runs as the agent's own user (`FreezeSignal`). A process cannot change
+    /// its user while it is stopped, so one that runs as someone else now is not one the agent holds
+    /// stopped; nor is another process that took over the pid, which must never be continued.
+    public static func continueRecord(_ record: FrozenRecord, ownUID: UInt32, look: (Int32) -> Look,
+                                      send: (Int32) -> Int32?) -> ThawResult {
+        // Launchd or below (kill reads 0 and negative pids as groups, -1 as every process), a start
+        // time that is no number, root as the user: nothing is asked, nothing is sent, and a record
+        // that no signal could ever reach is not kept.
+        guard record.pid > 1, record.startTime.isFinite, ownUID != 0 else { return .notThere }
+        switch look(record.pid) {
+        case .gone:
+            return .notThere
+        case .unreadable:
+            return .unreadable
+        case .running(let start, let uid):
+            guard FreezeSignal.mayReach(pid: record.pid, recordedStart: record.startTime, start: start, uid: uid, owner: ownUID) else {
+                return .notThere
+            }
+            guard let refused = send(record.pid) else { return .continued }
+            // It exited between the look and the signal; any other refusal leaves it not known.
+            return refused == ESRCH ? .notThere : .unreadable
+        }
+    }
+
+    /// What one try at the kernel's process list (sysctl KERN_PROC_ALL) gave.
+    public enum ListAttempt<Entry> {
+        case listed([Entry])
+        /// More processes appeared between the size and the list than the room left for them
+        /// (ENOMEM, a burst of forks): worth another try with more room.
+        case grew
+        /// Any other failure: no list this time.
+        case failed
+    }
+
+    /// How many tries the list gets.
+    public static let listAttempts = 3
+
+    /// The room for a try, in entries: the kernel's estimate and more, more at each try (as the
+    /// helper's `ProcessTable.list`).
+    public static func listRoom(estimate: Int, attempt: Int) -> Int {
+        max(0, estimate) + (64 << min(max(0, attempt), 8)) * 4
+    }
+
+    /// The process list, as the helper reads it (review HS-4, HR-4, RT-1): another try with more room
+    /// when the list grew past the room, up to `listAttempts`; `nil` when no try gave a list, or the
+    /// list holds no process at all. Never an empty list: the own freeze would read it as "every
+    /// process stopped is gone".
+    public static func list<Entry>(_ attempt: (Int) -> ListAttempt<Entry>) -> [Entry]? {
+        for index in 0..<listAttempts {
+            switch attempt(index) {
+            case .listed(let entries): return entries.isEmpty ? nil : entries
+            case .grew: continue
+            case .failed: return nil
+            }
+        }
+        return nil
+    }
 }
