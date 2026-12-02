@@ -1,0 +1,3 @@
+Not installed: this copy of ZoneCloak has no system helper, so it can neither set the time zone nor freeze apps. Run the install command from the releases page.
+system helper: no answer for 8 s
+exit: not confirmed

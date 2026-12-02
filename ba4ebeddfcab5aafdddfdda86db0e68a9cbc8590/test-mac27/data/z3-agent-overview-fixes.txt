@@ -1,0 +1,41 @@
+[Overview (1)] | Apps | Time Zone | Self-check | Settings
+# Overview
+
+! The protected apps are frozen
+  They are paused, not quit: their windows stay as they are, and they go on where they stopped once everything below is in order.
+  [Switch Protection Off…]
+
+## What is not in order
+! Network
+  Traffic to the internet does not go through a VPN tunnel. DNS lookups go around the VPN.
+! VPN exit
+  The VPN exit has not been confirmed since ZoneCloak started, this Mac woke or the network changed.
+! Time zone
+  The system time zone is not the zone accepted for the exit.
+
+## What to do
+! Turn on TUN mode in the VPN client
+  Your VPN client: turn on TUN mode (also called enhanced mode or virtual interface), so that the traffic of every app enters the tunnel.
+
+## VPN exit
+State: Not checked: the items above come first
+[Check Now —]
+
+## VPN client
+Client: None recognised
+Interface: None that ZoneCloak can read
+Fake-IP DNS: No: names are answered with real addresses
+
+## Privacy fixes
+[Done] Location Services off
+  Apps cannot ask where this Mac is (Find My cannot locate it either).
+[Done] Stored city removed
+  Apps can no longer read the city the system had kept.
+[Done] Generic computer name
+  The computer name, local host name and host name name the model, not you.
+[Waiting] IPv6 off on Wi‑Fi and Ethernet
+  Done only while Wi‑Fi or Ethernet holds a public IPv6 address from the provider and the network has IPv4; that is not the case now.
+[Waiting] Region format follows the exit
+  Done once the exit's country is known.
+[Done] Wi‑Fi name kept out of ipconfig
+  ipconfig does not name the Wi‑Fi network this Mac is on.

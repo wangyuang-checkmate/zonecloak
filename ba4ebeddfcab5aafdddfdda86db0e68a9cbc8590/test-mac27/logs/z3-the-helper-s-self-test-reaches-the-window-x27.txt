@@ -1,0 +1,8 @@
+The system helper answered and ran its read-only self-test; see the Self-check page of the window: zonecloak show check
+[Look] System Integrity Protection
+[OK] The system's list of time zones
+[OK] Who answers DNS on this Mac
+[Look] The Preboot copy of the time zone
+[OK] Location Services, read by the helper
+[OK] Automatic time zone, read by the helper
+[OK] How ZoneCloak is signed

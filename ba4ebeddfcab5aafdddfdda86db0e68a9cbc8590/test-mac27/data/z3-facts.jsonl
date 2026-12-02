@@ -1,0 +1,36 @@
+{"key": "host", "link": "/var/db/timezone/zoneinfo/UTC", "macos": "27.0.1", "sip": "System Integrity Protection status: disabled."}
+{"dns": "192.168.64.1", "key": "network", "physical": "en0"}
+{"automaticZone": "1", "computerName": "iad20-eo1207-023b87f2-0b3a-42af-bd8f-a19d703c6965-6E6A6227B638", "hostName": "iad20-eo1207-023b87f2-0b3a-42af-bd8f-a19d703c6965-6E6A6227B638.local", "key": "pristine", "localHostName": "iad20-eo1207-023b87f2-0b3a-42af-bd8f-a19d703c6965-6E6A6227B638", "locationServices": "0"}
+{"computerName": "Jane Appleseed's MacBook Pro", "hostName": "", "key": "field", "localHostName": "Jane-Appleseeds-MacBook-Pro", "locationServices": "1"}
+{"code": 0, "key": "install", "update": "0.3.0"}
+{"found": "root 755", "key": "file", "path": "/Library/PrivilegedHelperTools/dev.lumen.helper"}
+{"found": "root 644", "key": "file", "path": "/Library/LaunchDaemons/dev.lumen.helper.plist"}
+{"found": "root 700", "key": "file", "path": "/Library/Application Support/dev.lumen.helper"}
+{"found": "root 600", "key": "file", "path": "/Library/Application Support/dev.lumen.helper/pin"}
+{"found": "root 600", "key": "file", "path": "/Library/Application Support/dev.lumen.helper/owner"}
+{"found": "root 755", "key": "file", "path": "/Library/Application Support/dev.lumen.helper.pub"}
+{"found": "root 644", "key": "file", "path": "/Library/Application Support/dev.lumen.helper.pub/helper.pin"}
+{"found": "root 755", "key": "file", "path": "/Applications/ZoneCloak.app"}
+{"key": "agentAfterKill", "seconds": 7}
+{"key": "agentAfterQuit", "seconds": 4}
+{"key": "status", "met": true, "name": "fixes", "seconds": 2}
+{"computerName": "Mac", "hostName": "", "key": "fixes", "localHostName": "Mac", "locationServices": "0"}
+{"key": "node", "name": "Z3 Node A"}
+{"interface": "utun4", "key": "tunnel"}
+{"before": "There aren't any DNS Servers set on Ethernet. ", "key": "dns", "service": "Ethernet"}
+{"key": "status", "met": true, "name": "follow", "seconds": 17}
+{"accepted": "America/New_York", "key": "follow", "link": "America/New_York", "original": "UTC"}
+{"key": "node", "name": "Z3 Node A"}
+{"interface": "utun4", "key": "tunnel"}
+{"key": "node", "name": "Z3 Node B"}
+{"key": "hooks", "withoutMarker": 4}
+{"key": "node", "name": "Z3 Node A"}
+{"interface": "utun4", "key": "tunnel"}
+{"key": "dns", "now": "127.0.0.1", "service": "Ethernet"}
+{"key": "status", "met": true, "name": "loopback-dns", "seconds": 5}
+{"flags": "none", "key": "auth", "name": "without-approval", "status": "-60005"}
+{"flags": "extend,interact,destroy", "key": "auth", "name": "with-password", "status": "0"}
+{"flags": "none", "key": "auth", "name": "not-kept", "status": "-60005"}
+{"flags": "extend,destroy", "key": "auth", "name": "wrong-password", "status": "-60005"}
+{"code": 0, "key": "uninstall"}
+{"computerName": "Jane Appleseed's MacBook Pro", "hostName": "", "key": "fieldBack", "locationServices": "1"}

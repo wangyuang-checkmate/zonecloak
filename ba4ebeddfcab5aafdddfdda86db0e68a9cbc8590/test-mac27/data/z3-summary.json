@@ -1,0 +1,910 @@
+{
+ "facts": {
+  "agentAfterKill": [
+   {
+    "seconds": 7
+   }
+  ],
+  "agentAfterQuit": [
+   {
+    "seconds": 4
+   }
+  ],
+  "auth": [
+   {
+    "flags": "none",
+    "name": "without-approval",
+    "status": "-60005"
+   },
+   {
+    "flags": "extend,interact,destroy",
+    "name": "with-password",
+    "status": "0"
+   },
+   {
+    "flags": "none",
+    "name": "not-kept",
+    "status": "-60005"
+   },
+   {
+    "flags": "extend,destroy",
+    "name": "wrong-password",
+    "status": "-60005"
+   }
+  ],
+  "dns": [
+   {
+    "before": "There aren't any DNS Servers set on Ethernet. ",
+    "service": "Ethernet"
+   },
+   {
+    "now": "127.0.0.1",
+    "service": "Ethernet"
+   }
+  ],
+  "field": [
+   {
+    "computerName": "Jane Appleseed's MacBook Pro",
+    "hostName": "",
+    "localHostName": "Jane-Appleseeds-MacBook-Pro",
+    "locationServices": "1"
+   }
+  ],
+  "fieldBack": [
+   {
+    "computerName": "Jane Appleseed's MacBook Pro",
+    "hostName": "",
+    "locationServices": "1"
+   }
+  ],
+  "file": [
+   {
+    "found": "root 755",
+    "path": "/Library/PrivilegedHelperTools/dev.lumen.helper"
+   },
+   {
+    "found": "root 644",
+    "path": "/Library/LaunchDaemons/dev.lumen.helper.plist"
+   },
+   {
+    "found": "root 700",
+    "path": "/Library/Application Support/dev.lumen.helper"
+   },
+   {
+    "found": "root 600",
+    "path": "/Library/Application Support/dev.lumen.helper/pin"
+   },
+   {
+    "found": "root 600",
+    "path": "/Library/Application Support/dev.lumen.helper/owner"
+   },
+   {
+    "found": "root 755",
+    "path": "/Library/Application Support/dev.lumen.helper.pub"
+   },
+   {
+    "found": "root 644",
+    "path": "/Library/Application Support/dev.lumen.helper.pub/helper.pin"
+   },
+   {
+    "found": "root 755",
+    "path": "/Applications/ZoneCloak.app"
+   }
+  ],
+  "fixes": [
+   {
+    "computerName": "Mac",
+    "hostName": "",
+    "localHostName": "Mac",
+    "locationServices": "0"
+   }
+  ],
+  "follow": [
+   {
+    "accepted": "America/New_York",
+    "link": "America/New_York",
+    "original": "UTC"
+   }
+  ],
+  "hooks": [
+   {
+    "withoutMarker": 4
+   }
+  ],
+  "host": [
+   {
+    "link": "/var/db/timezone/zoneinfo/UTC",
+    "macos": "27.0.1",
+    "sip": "System Integrity Protection status: disabled."
+   }
+  ],
+  "install": [
+   {
+    "code": 0,
+    "update": "0.3.0"
+   }
+  ],
+  "network": [
+   {
+    "dns": "192.168.64.1",
+    "physical": "en0"
+   }
+  ],
+  "node": [
+   {
+    "name": "Z3 Node A"
+   },
+   {
+    "name": "Z3 Node A"
+   },
+   {
+    "name": "Z3 Node B"
+   },
+   {
+    "name": "Z3 Node A"
+   }
+  ],
+  "pristine": [
+   {
+    "automaticZone": "1",
+    "computerName": "iad20-eo1207-023b87f2-0b3a-42af-bd8f-a19d703c6965-6E6A6227B638",
+    "hostName": "iad20-eo1207-023b87f2-0b3a-42af-bd8f-a19d703c6965-6E6A6227B638.local",
+    "localHostName": "iad20-eo1207-023b87f2-0b3a-42af-bd8f-a19d703c6965-6E6A6227B638",
+    "locationServices": "0"
+   }
+  ],
+  "status": [
+   {
+    "met": true,
+    "name": "fixes",
+    "seconds": 2
+   },
+   {
+    "met": true,
+    "name": "follow",
+    "seconds": 17
+   },
+   {
+    "met": true,
+    "name": "loopback-dns",
+    "seconds": 5
+   }
+  ],
+  "tunnel": [
+   {
+    "interface": "utun4"
+   },
+   {
+    "interface": "utun4"
+   },
+   {
+    "interface": "utun4"
+   }
+  ],
+  "uninstall": [
+   {
+    "code": 0
+   }
+  ]
+ },
+ "measurements": {
+  "after-uninstall": {
+   "all": 0.0,
+   "gone": [],
+   "label": "after-uninstall",
+   "seconds": {
+    "96192": 0.0,
+    "96829": 0.0
+   },
+   "want": "running"
+  },
+  "auth-make": {
+   "create": 0,
+   "externalForm": 0,
+   "written": true
+  },
+  "auth-not-kept": {
+   "copyRights": -60005,
+   "internalize": 0
+  },
+  "auth-with-password": {
+   "copyRights": 0,
+   "internalize": 0
+  },
+  "auth-without-approval": {
+   "copyRights": -60005,
+   "internalize": 0
+  },
+  "auth-wrong-password": {
+   "copyRights": -60005,
+   "internalize": 0
+  },
+  "freeze": {
+   "all": 0.454,
+   "gone": [],
+   "label": "freeze",
+   "seconds": {
+    "96187": 0.454,
+    "96192": 0.454,
+    "96207": 0.454,
+    "96209": 0.454,
+    "96212": 0.454,
+    "96215": 0.454,
+    "96216": 0.454,
+    "96217": 0.454,
+    "96234": 0.454,
+    "96235": 0.454,
+    "96278": 0.454,
+    "96302": 0.454,
+    "96319": 0.454,
+    "96327": 0.454,
+    "96328": 0.454,
+    "96329": 0.454
+   },
+   "want": "stopped"
+  },
+  "loopback-dns": {
+   "all": 0.0,
+   "gone": [],
+   "label": "loopback-dns",
+   "seconds": {
+    "96192": 0.0,
+    "96207": 0.0,
+    "96209": 0.0,
+    "96212": 0.0,
+    "96215": 0.0,
+    "96234": 0.0,
+    "96235": 0.0,
+    "96278": 0.0,
+    "96302": 0.0,
+    "96319": 0.0,
+    "96327": 0.0,
+    "96328": 0.0,
+    "96329": 0.0,
+    "96829": 0.0
+   },
+   "want": "running"
+  },
+  "node-freeze": {
+   "all": 2.016,
+   "gone": [],
+   "label": "node-freeze",
+   "seconds": {
+    "96192": 2.016,
+    "96207": 2.016,
+    "96209": 2.016,
+    "96212": 2.016,
+    "96215": 2.016,
+    "96234": 2.016,
+    "96235": 2.016,
+    "96278": 2.016,
+    "96302": 2.016,
+    "96319": 2.016,
+    "96327": 2.016,
+    "96328": 2.016,
+    "96329": 2.016,
+    "96829": 2.016
+   },
+   "want": "stopped"
+  },
+  "node-thaw": {
+   "all": 2.756,
+   "gone": [],
+   "label": "node-thaw",
+   "seconds": {
+    "96192": 2.756,
+    "96207": 2.756,
+    "96209": 2.756,
+    "96212": 2.756,
+    "96215": 2.756,
+    "96234": 2.756,
+    "96235": 2.756,
+    "96278": 2.756,
+    "96302": 2.756,
+    "96319": 2.756,
+    "96327": 2.756,
+    "96328": 2.756,
+    "96329": 2.756,
+    "96829": 2.756
+   },
+   "want": "running"
+  },
+  "reopen": {
+   "appearedAfter": 0.056,
+   "ok": true,
+   "pid": 96829,
+   "ranFor": 0.173,
+   "stoppedAfter": 0.229
+  },
+  "running": {
+   "all": 0.0,
+   "gone": [],
+   "label": "running",
+   "seconds": {
+    "96187": 0.0,
+    "96192": 0.0,
+    "96207": 0.0,
+    "96209": 0.0,
+    "96212": 0.0,
+    "96215": 0.0,
+    "96216": 0.0,
+    "96217": 0.0,
+    "96234": 0.0,
+    "96235": 0.0
+   },
+   "want": "running"
+  },
+  "session-ending": {
+   "all": 0.0,
+   "gone": [],
+   "label": "session-ending",
+   "seconds": {
+    "96192": 0.0,
+    "96207": 0.0,
+    "96209": 0.0,
+    "96212": 0.0,
+    "96215": 0.0,
+    "96234": 0.0,
+    "96235": 0.0,
+    "96278": 0.0,
+    "96302": 0.0,
+    "96319": 0.0,
+    "96327": 0.0,
+    "96328": 0.0,
+    "96329": 0.0,
+    "96829": 0.0
+   },
+   "want": "running"
+  },
+  "session-frozen": {
+   "all": 0.0,
+   "gone": [],
+   "label": "session-frozen",
+   "seconds": {
+    "96192": 0.0,
+    "96207": 0.0,
+    "96209": 0.0,
+    "96212": 0.0,
+    "96215": 0.0,
+    "96234": 0.0,
+    "96235": 0.0,
+    "96278": 0.0,
+    "96302": 0.0,
+    "96319": 0.0,
+    "96327": 0.0,
+    "96328": 0.0,
+    "96329": 0.0,
+    "96829": 0.0
+   },
+   "want": "stopped"
+  },
+  "session-refused": {
+   "all": 0.0,
+   "gone": [],
+   "label": "session-refused",
+   "seconds": {
+    "96192": 0.0,
+    "96207": 0.0,
+    "96209": 0.0,
+    "96212": 0.0,
+    "96215": 0.0,
+    "96234": 0.0,
+    "96235": 0.0,
+    "96278": 0.0,
+    "96302": 0.0,
+    "96319": 0.0,
+    "96327": 0.0,
+    "96328": 0.0,
+    "96329": 0.0,
+    "96829": 0.0
+   },
+   "want": "stopped"
+  },
+  "session-resumed": {
+   "all": 0.0,
+   "gone": [],
+   "label": "session-resumed",
+   "seconds": {
+    "96192": 0.0,
+    "96207": 0.0,
+    "96209": 0.0,
+    "96212": 0.0,
+    "96215": 0.0,
+    "96234": 0.0,
+    "96235": 0.0,
+    "96278": 0.0,
+    "96302": 0.0,
+    "96319": 0.0,
+    "96327": 0.0,
+    "96328": 0.0,
+    "96329": 0.0,
+    "96829": 0.0
+   },
+   "want": "stopped"
+  },
+  "session-thaw": {
+   "all": 12.844,
+   "gone": [],
+   "label": "session-thaw",
+   "seconds": {
+    "96192": 12.844,
+    "96207": 12.844,
+    "96209": 12.844,
+    "96212": 12.844,
+    "96215": 12.844,
+    "96234": 12.844,
+    "96235": 12.844,
+    "96278": 12.844,
+    "96302": 12.844,
+    "96319": 12.844,
+    "96327": 12.844,
+    "96328": 12.844,
+    "96329": 12.844,
+    "96829": 12.844
+   },
+   "want": "running"
+  },
+  "status-fixes": {
+   "running": true,
+   "status": {
+    "cannotHide": [
+     "helperVisible",
+     "prebootStale"
+    ],
+    "enabled": true,
+    "exit": {
+     "state": "unconfirmed"
+    },
+    "fixes": {
+     "cityKeysRemoved": "applied",
+     "genericComputerName": "applied",
+     "ipconfigVerboseOff": "applied",
+     "ipv6OffOnPhysical": "pending",
+     "locationServicesOff": "applied"
+    },
+    "following": "following",
+    "homeKnown": false,
+    "lock": {
+     "frozen": true,
+     "reasons": [
+      "noTunnel",
+      "dnsOutsideTunnel",
+      "exitUnconfirmed",
+      "zoneMismatch"
+     ],
+     "since": 1796192790.8403769
+    },
+    "protectedApps": [
+     {
+      "bundleID": "com.apple.Safari",
+      "bundlePath": "/Applications/Safari.app",
+      "resolvedBundlePath": "/System/Volumes/Preboot/Cryptexes/App/System/Applications/Safari.app",
+      "resolvedExecutable": "/System/Volumes/Preboot/Cryptexes/App/System/Applications/Safari.app/Contents/MacOS/Safari"
+     },
+     {
+      "bundleID": "test.zcz3.Fixture",
+      "bundlePath": "/Users/runner/Applications/ZCZ3Fixture.app",
+      "resolvedBundlePath": "/Users/runner/Applications/ZCZ3Fixture.app",
+      "resolvedExecutable": "/Users/runner/Applications/ZCZ3Fixture.app/Contents/MacOS/zcz3fixture"
+     }
+    ],
+    "protocolVersion": 2,
+    "selfTest": {
+     "agentSigning": "pass",
+     "automaticZone": "pass",
+     "locationServices": "pass",
+     "preboot": "attention",
+     "resolver": "pass",
+     "systemIntegrity": "attention",
+     "zoneList": "pass"
+    }
+   }
+  },
+  "status-follow": {
+   "running": true,
+   "status": {
+    "acceptedZone": "America/New_York",
+    "cannotHide": [
+     "helperVisible",
+     "linkChangeTime",
+     "prebootStale"
+    ],
+    "enabled": true,
+    "exit": {
+     "state": "confirmed",
+     "zone": "America/New_York"
+    },
+    "fixes": {
+     "cityKeysRemoved": "applied",
+     "genericComputerName": "applied",
+     "ipconfigVerboseOff": "applied",
+     "ipv6OffOnPhysical": "pending",
+     "locationServicesOff": "applied"
+    },
+    "following": "following",
+    "homeKnown": false,
+    "lock": {
+     "clearSince": 1796192837.077633,
+     "frozen": true,
+     "reasons": [],
+     "since": 1796192790.8403769
+    },
+    "protectedApps": [
+     {
+      "bundleID": "com.apple.Safari",
+      "bundlePath": "/Applications/Safari.app",
+      "resolvedBundlePath": "/System/Volumes/Preboot/Cryptexes/App/System/Applications/Safari.app",
+      "resolvedExecutable": "/System/Volumes/Preboot/Cryptexes/App/System/Applications/Safari.app/Contents/MacOS/Safari"
+     },
+     {
+      "bundleID": "test.zcz3.Fixture",
+      "bundlePath": "/Users/runner/Applications/ZCZ3Fixture.app",
+      "resolvedBundlePath": "/Users/runner/Applications/ZCZ3Fixture.app",
+      "resolvedExecutable": "/Users/runner/Applications/ZCZ3Fixture.app/Contents/MacOS/zcz3fixture"
+     }
+    ],
+    "protocolVersion": 2,
+    "selfTest": {
+     "agentSigning": "pass",
+     "automaticZone": "pass",
+     "locationServices": "pass",
+     "preboot": "attention",
+     "resolver": "pass",
+     "systemIntegrity": "attention",
+     "zoneList": "pass"
+    }
+   }
+  },
+  "status-installed": {
+   "running": true,
+   "status": {
+    "cannotHide": [
+     "helperVisible",
+     "prebootStale"
+    ],
+    "enabled": true,
+    "exit": {
+     "state": "unconfirmed"
+    },
+    "fixes": {
+     "cityKeysRemoved": "applied",
+     "genericComputerName": "applied",
+     "ipconfigVerboseOff": "applied",
+     "ipv6OffOnPhysical": "pending",
+     "locationServicesOff": "applied"
+    },
+    "following": "following",
+    "homeKnown": false,
+    "lock": {
+     "frozen": true,
+     "reasons": [
+      "noTunnel",
+      "dnsOutsideTunnel",
+      "exitUnconfirmed",
+      "zoneMismatch"
+     ],
+     "since": 1796192790.8403769
+    },
+    "protectedApps": [
+     {
+      "bundleID": "com.apple.Safari",
+      "bundlePath": "/Applications/Safari.app",
+      "resolvedBundlePath": "/System/Volumes/Preboot/Cryptexes/App/System/Applications/Safari.app",
+      "resolvedExecutable": "/System/Volumes/Preboot/Cryptexes/App/System/Applications/Safari.app/Contents/MacOS/Safari"
+     },
+     {
+      "bundleID": "test.zcz3.Fixture",
+      "bundlePath": "/Users/runner/Applications/ZCZ3Fixture.app",
+      "resolvedBundlePath": "/Users/runner/Applications/ZCZ3Fixture.app",
+      "resolvedExecutable": "/Users/runner/Applications/ZCZ3Fixture.app/Contents/MacOS/zcz3fixture"
+     }
+    ],
+    "protocolVersion": 2,
+    "selfTest": {
+     "agentSigning": "pass",
+     "automaticZone": "pass",
+     "locationServices": "pass",
+     "preboot": "attention",
+     "resolver": "pass",
+     "systemIntegrity": "attention",
+     "zoneList": "pass"
+    }
+   }
+  },
+  "status-loopback-dns": {
+   "running": true,
+   "status": {
+    "acceptedZone": "America/New_York",
+    "cannotHide": [
+     "helperVisible",
+     "linkChangeTime",
+     "prebootStale"
+    ],
+    "enabled": true,
+    "exit": {
+     "state": "confirmed",
+     "zone": "America/New_York"
+    },
+    "fixes": {
+     "cityKeysRemoved": "applied",
+     "genericComputerName": "applied",
+     "ipconfigVerboseOff": "applied",
+     "ipv6OffOnPhysical": "pending",
+     "locationServicesOff": "applied"
+    },
+    "following": "following",
+    "homeKnown": false,
+    "lock": {
+     "frozen": false,
+     "reasons": [],
+     "since": 1796192899.15183
+    },
+    "protectedApps": [
+     {
+      "bundleID": "com.apple.Safari",
+      "bundlePath": "/Applications/Safari.app",
+      "resolvedBundlePath": "/System/Volumes/Preboot/Cryptexes/App/System/Applications/Safari.app",
+      "resolvedExecutable": "/System/Volumes/Preboot/Cryptexes/App/System/Applications/Safari.app/Contents/MacOS/Safari"
+     },
+     {
+      "bundleID": "test.zcz3.Fixture",
+      "bundlePath": "/Users/runner/Applications/ZCZ3Fixture.app",
+      "resolvedBundlePath": "/Users/runner/Applications/ZCZ3Fixture.app",
+      "resolvedExecutable": "/Users/runner/Applications/ZCZ3Fixture.app/Contents/MacOS/zcz3fixture"
+     }
+    ],
+    "protocolVersion": 2,
+    "selfTest": {
+     "agentSigning": "pass",
+     "automaticZone": "pass",
+     "locationServices": "pass",
+     "preboot": "attention",
+     "resolver": "pass",
+     "systemIntegrity": "attention",
+     "zoneList": "pass"
+    }
+   }
+  },
+  "status-migrated": {
+   "running": true,
+   "status": {
+    "cannotHide": [
+     "helperVisible",
+     "prebootStale"
+    ],
+    "enabled": true,
+    "exit": {
+     "state": "unconfirmed"
+    },
+    "fixes": {
+     "cityKeysRemoved": "applied",
+     "genericComputerName": "applied",
+     "ipconfigVerboseOff": "applied",
+     "ipv6OffOnPhysical": "pending",
+     "locationServicesOff": "applied"
+    },
+    "following": "following",
+    "homeKnown": false,
+    "lock": {
+     "frozen": true,
+     "reasons": [
+      "noTunnel",
+      "dnsOutsideTunnel",
+      "exitUnconfirmed",
+      "zoneMismatch"
+     ],
+     "since": 1796192790.8403769
+    },
+    "protectedApps": [
+     {
+      "bundleID": "com.apple.Safari",
+      "bundlePath": "/Applications/Safari.app",
+      "resolvedBundlePath": "/System/Volumes/Preboot/Cryptexes/App/System/Applications/Safari.app",
+      "resolvedExecutable": "/System/Volumes/Preboot/Cryptexes/App/System/Applications/Safari.app/Contents/MacOS/Safari"
+     },
+     {
+      "bundleID": "test.zcz3.Fixture",
+      "bundlePath": "/Users/runner/Applications/ZCZ3Fixture.app",
+      "resolvedBundlePath": "/Users/runner/Applications/ZCZ3Fixture.app",
+      "resolvedExecutable": "/Users/runner/Applications/ZCZ3Fixture.app/Contents/MacOS/zcz3fixture"
+     }
+    ],
+    "protocolVersion": 2,
+    "selfTest": {
+     "agentSigning": "pass",
+     "automaticZone": "pass",
+     "locationServices": "pass",
+     "preboot": "attention",
+     "resolver": "pass",
+     "systemIntegrity": "attention",
+     "zoneList": "pass"
+    }
+   }
+  },
+  "status-protected": {
+   "running": true,
+   "status": {
+    "acceptedZone": "America/New_York",
+    "cannotHide": [
+     "helperVisible",
+     "linkChangeTime",
+     "prebootStale"
+    ],
+    "enabled": true,
+    "exit": {
+     "state": "confirmed",
+     "zone": "America/New_York"
+    },
+    "fixes": {
+     "cityKeysRemoved": "applied",
+     "genericComputerName": "applied",
+     "ipconfigVerboseOff": "applied",
+     "ipv6OffOnPhysical": "pending",
+     "locationServicesOff": "applied"
+    },
+    "following": "following",
+    "homeKnown": false,
+    "lock": {
+     "clearSince": 1796192837.077633,
+     "frozen": true,
+     "reasons": [],
+     "since": 1796192790.8403769
+    },
+    "protectedApps": [
+     {
+      "bundleID": "com.apple.Safari",
+      "bundlePath": "/Applications/Safari.app",
+      "resolvedBundlePath": "/System/Volumes/Preboot/Cryptexes/App/System/Applications/Safari.app",
+      "resolvedExecutable": "/System/Volumes/Preboot/Cryptexes/App/System/Applications/Safari.app/Contents/MacOS/Safari"
+     },
+     {
+      "bundleID": "test.zcz3.Fixture",
+      "bundlePath": "/Users/runner/Applications/ZCZ3Fixture.app",
+      "resolvedBundlePath": "/Users/runner/Applications/ZCZ3Fixture.app",
+      "resolvedExecutable": "/Users/runner/Applications/ZCZ3Fixture.app/Contents/MacOS/zcz3fixture"
+     }
+    ],
+    "protocolVersion": 2,
+    "selfTest": {
+     "agentSigning": "pass",
+     "automaticZone": "pass",
+     "locationServices": "pass",
+     "preboot": "attention",
+     "resolver": "pass",
+     "systemIntegrity": "attention",
+     "zoneList": "pass"
+    }
+   }
+  },
+  "status-thaw": {
+   "running": true,
+   "status": {
+    "acceptedZone": "America/New_York",
+    "cannotHide": [
+     "helperVisible",
+     "linkChangeTime",
+     "prebootStale"
+    ],
+    "enabled": true,
+    "exit": {
+     "state": "confirmed",
+     "zone": "America/New_York"
+    },
+    "fixes": {
+     "cityKeysRemoved": "applied",
+     "genericComputerName": "applied",
+     "ipconfigVerboseOff": "applied",
+     "ipv6OffOnPhysical": "pending",
+     "locationServicesOff": "applied"
+    },
+    "following": "following",
+    "homeKnown": false,
+    "lock": {
+     "frozen": false,
+     "reasons": [],
+     "since": 1796192873.458541
+    },
+    "protectedApps": [
+     {
+      "bundleID": "com.apple.Safari",
+      "bundlePath": "/Applications/Safari.app",
+      "resolvedBundlePath": "/System/Volumes/Preboot/Cryptexes/App/System/Applications/Safari.app",
+      "resolvedExecutable": "/System/Volumes/Preboot/Cryptexes/App/System/Applications/Safari.app/Contents/MacOS/Safari"
+     },
+     {
+      "bundleID": "test.zcz3.Fixture",
+      "bundlePath": "/Users/runner/Applications/ZCZ3Fixture.app",
+      "resolvedBundlePath": "/Users/runner/Applications/ZCZ3Fixture.app",
+      "resolvedExecutable": "/Users/runner/Applications/ZCZ3Fixture.app/Contents/MacOS/zcz3fixture"
+     }
+    ],
+    "protocolVersion": 2,
+    "selfTest": {
+     "agentSigning": "pass",
+     "automaticZone": "pass",
+     "locationServices": "pass",
+     "preboot": "attention",
+     "resolver": "pass",
+     "systemIntegrity": "attention",
+     "zoneList": "pass"
+    }
+   }
+  },
+  "thaw": {
+   "all": 13.609,
+   "gone": [],
+   "label": "thaw",
+   "seconds": {
+    "96192": 13.609,
+    "96207": 13.609,
+    "96209": 13.609,
+    "96212": 13.609,
+    "96215": 13.609,
+    "96216": 13.609,
+    "96217": 13.609,
+    "96234": 13.609,
+    "96235": 13.609,
+    "96278": 13.609,
+    "96302": 13.609,
+    "96319": 13.609,
+    "96327": 13.609,
+    "96328": 13.609,
+    "96329": 13.609,
+    "96829": 13.609
+   },
+   "want": "running"
+  },
+  "window-facts": {
+   "active": false,
+   "controls": [
+    "nav.overview",
+    "nav.apps",
+    "nav.zone",
+    "nav.check",
+    "nav.settings",
+    "overview.status.off",
+    "overview.exit.check"
+   ],
+   "dark": false,
+   "frame": [
+    72,
+    96,
+    880,
+    628
+   ],
+   "frontmost": "com.apple.finder",
+   "key": false,
+   "onScreen": true,
+   "page": "overview",
+   "pictures": {
+    "content": "/Users/runner/Library/Application Support/ZoneCloak/debug/real-overview-en-light-content.png",
+    "frame": "/Users/runner/Library/Application Support/ZoneCloak/debug/real-overview-en-light-frame.png",
+    "icon": "/Users/runner/Library/Application Support/ZoneCloak/debug/app-icon.png"
+   },
+   "policy": "regular",
+   "scale": 1,
+   "screen": [
+    1024,
+    768
+   ],
+   "screenScale": 1,
+   "screenVisible": [
+    1024,
+    677
+   ],
+   "statusItem": {
+    "frame": [
+     714,
+     738,
+     85,
+     30
+    ],
+    "onScreen": true,
+    "visible": true,
+    "windowVisible": true
+   },
+   "visible": true,
+   "window": 74
+  }
+ }
+}
