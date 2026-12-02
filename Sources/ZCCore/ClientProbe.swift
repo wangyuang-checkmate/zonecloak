@@ -78,7 +78,7 @@ public enum ClientProbe {
             guard ClientAPI.modeDecidesRouting(core: core, configs: configs.body) else { return .notUnderstood }
             var proxies: Data?
             if case .success(let answer) = get(.proxies), answer.status == 200 { proxies = answer.body }
-            guard let state = ClientAPI.state(configs: configs.body, proxies: proxies) else { return .notUnderstood }
+            guard let state = ClientAPI.state(configs: configs.body, proxies: proxies, core: core) else { return .notUnderstood }
             return .answered(state, core: core)
         }
     }
