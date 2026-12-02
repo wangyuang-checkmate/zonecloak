@@ -7,10 +7,13 @@ import Foundation
 
 /// Whether the names this Mac resolves are answered by the VPN client in its fake-IP mode (spec
 /// v2 §2.5, review: dns-mode-unchecked). The helper can see who listens for DNS on this Mac, not
-/// where that program sends the lookups. A fresh random name under `.example` (reserved: it never
-/// resolves on the internet) is looked up through the system resolver: a client in fake-IP mode
-/// answers it at once with an address of its fake range and sends nothing anywhere; a client
-/// that resolves for real sends it to a server, which knows no such name. One random name per
+/// where that program sends the lookups. A fresh random name under a random top-level label (none
+/// that exists: it never resolves on the internet, and only the root servers would be asked) is
+/// looked up through the system resolver: a client in fake-IP mode answers it at once with an
+/// address of its fake range and sends nothing anywhere; a client that resolves for real sends it
+/// to a server, which knows no such name. Not `.example` or any other special-use name: the
+/// "private" lists many clients keep out of fake-IP hold those, and such a client answers them for
+/// real although every other name gets a fake address (field review VC-5). One random name per
 /// probe, so that no cache answers for the client.
 public enum DNSProbe {
     /// What the lookup gave.
@@ -23,15 +26,18 @@ public enum DNSProbe {
         case failed
     }
 
-    /// Random bytes a probe needs: eight for the first label, four for the second.
-    public static let randomBytes = 12
+    /// Random bytes a probe needs: eight for the first label, four for the second, ten for the
+    /// top-level label.
+    public static let randomBytes = 22
 
-    /// "<16 hex>.<8 hex>.example": nothing in it names ZoneCloak or this Mac. `nil` without
-    /// enough random bytes.
+    /// "<16 hex>.<8 hex>.<10 letters>": nothing in it names ZoneCloak or this Mac, and the last
+    /// label is no top-level domain that exists (ten random letters). `nil` without enough random
+    /// bytes.
     public static func name(random: [UInt8]) -> String? {
         guard random.count >= randomBytes else { return nil }
         func hex(_ bytes: ArraySlice<UInt8>) -> String { bytes.map { String(format: "%02x", $0) }.joined() }
-        return hex(random[0..<8]) + "." + hex(random[8..<12]) + ".example"
+        let top = String(String.UnicodeScalarView(random[12..<22].map { Unicode.Scalar(UInt8(97) + $0 % 26) }))
+        return hex(random[0..<8]) + "." + hex(random[8..<12]) + "." + top
     }
 
     /// `true` when an answer lies in 198.18.0.0/15, the fake range of the Clash cores (and the

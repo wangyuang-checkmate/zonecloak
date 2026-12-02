@@ -940,13 +940,17 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
     /// no reason, so it says nothing about where traffic leaves this Mac; no agent may take it for a
     /// clear path (review: agent-gate-open-during-session-ending). On the wire only when true.
     public var sessionEnding: Bool
+    /// Whether the zone guard has stopped putting the accepted zone back for now: something set
+    /// the zone back again and again (`ZoneGuard`, the alarm). The window says so and what to do
+    /// (field review HELPER-SIP-3, LOCK-5). On the wire only when true.
+    public var zoneGuardAlarm: Bool
 
     /// The most checks a self-test reports, and the longest name of a check or a verdict.
     public static let maxSelfTestChecks = 16
     public static let maxSelfTestWord = 32
 
     public init(record: HelperRecord, lock: LockState, exit: ExitState, fixes: [FixID: FixStatus], cannotHide: [CannotHide],
-                selfTest: [String: String]? = nil, sessionEnding: Bool = false) {
+                selfTest: [String: String]? = nil, sessionEnding: Bool = false, zoneGuardAlarm: Bool = false) {
         protocolVersion = HelperChannel.protocolVersion
         enabled = record.enabled
         following = record.following
@@ -960,6 +964,7 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
         self.cannotHide = CannotHide.ordered(cannotHide)
         self.selfTest = selfTest.flatMap { HelperStatus.isSelfTest($0) ? $0 : nil }
         self.sessionEnding = sessionEnding
+        self.zoneGuardAlarm = zoneGuardAlarm
     }
 
     /// A self-test's verdicts as the status may carry them: at most `maxSelfTestChecks`, each name
@@ -978,7 +983,8 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
     // Exactly these fields; the optional ones are left out when there is nothing to say.
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: WireKey.self)
-        try WireKey.expect(HelperStatus.fields, optional: ["followingSince", "acceptedZone", "selfTest", "sessionEnding"],
+        try WireKey.expect(HelperStatus.fields, optional: ["followingSince", "acceptedZone", "selfTest", "sessionEnding",
+                                                                          "zoneGuardAlarm"],
                            in: container)
         protocolVersion = try container.decode(Int.self, forKey: "protocolVersion")
         enabled = try container.decode(Bool.self, forKey: "enabled")
@@ -1003,6 +1009,7 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
             throw DecodingError.dataCorruptedError(forKey: "selfTest", in: container, debugDescription: "not a self-test's verdicts")
         }
         sessionEnding = try container.decodeIfPresent(Bool.self, forKey: "sessionEnding") ?? false
+        zoneGuardAlarm = try container.decodeIfPresent(Bool.self, forKey: "zoneGuardAlarm") ?? false
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -1020,6 +1027,7 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
         try container.encode(cannotHide, forKey: "cannotHide")
         try container.encodeIfPresent(selfTest, forKey: "selfTest")
         if sessionEnding { try container.encode(true, forKey: "sessionEnding") }
+        if zoneGuardAlarm { try container.encode(true, forKey: "zoneGuardAlarm") }
     }
 
     public var description: String {
@@ -1030,7 +1038,7 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
                      lock.frozen ? "frozen (\(lock.reasons.map(\.rawValue).joined(separator: ", ")))" : "not frozen",
                      "exit \(exit)", "\(applied) of \(fixes.count) fixes applied",
                      "cannot hide: " + (cannotHide.isEmpty ? "nothing" : cannotHide.map(\.rawValue).joined(separator: ", "))]
-            + (sessionEnding ? ["the session is ending"] : [])
+            + (sessionEnding ? ["the session is ending"] : []) + (zoneGuardAlarm ? ["the zone guard waits"] : [])
         return "helper status (" + parts.joined(separator: "; ") + ")"
     }
 

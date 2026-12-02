@@ -862,6 +862,7 @@ final class HelperPolicyTests: XCTestCase {
     func testEveryReplySurvivesTheChannel() throws {
         var ending = HelperStatus(record: populatedRecord())
         ending.sessionEnding = true
+        ending.zoneGuardAlarm = true
         for reply in [HelperReply.accepted, .refused, .needsAdmin, .status(HelperStatus(record: populatedRecord())),
                       .status(HelperStatus(record: HelperRecord())), .status(ending)] {
             XCTAssertEqual(try HelperChannel.decodeReply(try HelperChannel.encode(reply)), reply, "\(reply)")

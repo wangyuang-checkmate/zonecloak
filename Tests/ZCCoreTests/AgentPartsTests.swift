@@ -7,12 +7,23 @@ final class AgentPartsTests: XCTestCase {
 
     // MARK: - The DNS probe
 
-    func testTheProbeNameIsRandomHexUnderExampleAndNamesNothing() {
-        let name = DNSProbe.name(random: Array(0..<12))
-        XCTAssertEqual(name, "0001020304050607.08090a0b.example")
-        XCTAssertNil(DNSProbe.name(random: Array(repeating: 1, count: 11)), "too few random bytes is no name")
+    func testTheProbeNameIsRandomAndUnderNoSpecialUseName() {
+        let name = DNSProbe.name(random: Array(0..<22))
+        XCTAssertEqual(name, "0001020304050607.08090a0b.mnopqrstuv")
+        XCTAssertNil(DNSProbe.name(random: Array(repeating: 1, count: 21)), "too few random bytes is no name")
         XCTAssertFalse(name?.lowercased().contains("zone") ?? true)
         XCTAssertFalse(name?.lowercased().contains("cloak") ?? true)
+        // Not under a name the "private" lists of the clients keep out of fake-IP (field review VC-5):
+        // the special-use names of RFC 2606 and 6761, and the local ones.
+        let reserved = ["example", "invalid", "test", "localhost", "local", "lan", "internal", "home.arpa", "arpa", "onion"]
+        for seed in 0..<200 {
+            let random = (0..<22).map { UInt8(truncatingIfNeeded: ($0 * 37 + seed * 101) & 0xFF) }
+            guard let probe = DNSProbe.name(random: random) else { return XCTFail("no name") }
+            let top = probe.split(separator: ".").last.map(String.init) ?? ""
+            XCTAssertEqual(top.count, 10, probe)
+            XCTAssertTrue(top.unicodeScalars.allSatisfy { $0.value >= 97 && $0.value <= 122 }, probe)
+            XCTAssertFalse(reserved.contains { probe.hasSuffix("." + $0) }, probe)
+        }
     }
 
     func testOnlyAnAnswerInTheFakeRangeIsFakeIP() {

@@ -298,12 +298,18 @@ public enum HelperLoop {
                                  power: power, guardDecision: zone.guardDecision, zoneAction: zone.action)
     }
 
-    /// The DNS server on this Mac is the client's: its code behind every socket, and fake-IP
-    /// answers. Either one seen to fail is a no; anything not looked at, not known.
+    /// The DNS server on this Mac answers for the VPN client. What settles it is the agent's probe:
+    /// a random name that exists nowhere came back with an address of the fake-IP range, which
+    /// only a VPN client's fake-IP DNS gives (directly, or through a forwarder that asks it). Names
+    /// then are not resolved on this Mac for what goes through the tunnel, whichever program holds
+    /// port 53 (field review VC-1, VC-2, LOCK-1: the owner check alone kept the root cores of real
+    /// clients, ClashX Meta's among them, and every forwarder in front of a client, frozen for
+    /// good). A real answer is a no: that resolver looks names up itself, and where it sends them
+    /// cannot be told. Without a probe yet: a no only when the program behind port 53 is known
+    /// not to be the client's code; otherwise not known.
     public static func resolverIsClient(owner: Bool?, fakeIP: Bool?) -> Bool? {
-        if owner == false || fakeIP == false { return false }
-        if owner == true && fakeIP == true { return true }
-        return nil
+        if let fakeIP = fakeIP { return fakeIP }
+        return owner == false ? false : nil
     }
 
     /// What to do about the zone link now (see the top of this file).
