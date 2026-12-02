@@ -243,15 +243,17 @@ extension AgentFreezer {
         case running(start: Timestamp, uid: UInt32)
         /// No process holds it (ESRCH): the one stopped exited; a zombie needs no SIGCONT.
         case gone
-        /// No answer. A refusal (EPERM: the kernel tells a user about that user's own processes
-        /// only) does not say whether the pid's process is the one stopped; any other failure says
-        /// nothing either.
+        /// No answer: a failure that says nothing about the pid's process.
         case unreadable
 
-        /// A look that failed, by its `errno`: only "no such process" tells that nothing of the
-        /// process stopped is left.
+        /// A look that failed, by its `errno`. "No such process" and a refusal both tell that
+        /// nothing the agent stopped holds the pid: the kernel refuses (EPERM) to tell a user about
+        /// another user's process only, and a process the agent stopped runs as the agent's user
+        /// and cannot change its user while stopped, as the helper's rule has it ("runs as another
+        /// user: not ours"). Kept, such a record would be tried at every run for as long as the
+        /// other process lives.
         public static func failed(errno: Int32) -> Look {
-            errno == ESRCH ? .gone : .unreadable
+            errno == ESRCH || errno == EPERM ? .gone : .unreadable
         }
     }
 
