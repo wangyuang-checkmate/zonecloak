@@ -808,8 +808,10 @@ main() {
         r_app_parked=''
         case "$r_move_out" in
           *'Operation not permitted'*)
-            r_fail "旧版本移不开：macOS 的「App 管理」保护没有允许终端程序改动已安装的 App（不必为此给终端程序授权）。请把 $r_dest 拖进废纸篓，然后重新运行本命令" \
-                   "The installed version could not be moved aside: the App Management protection of macOS did not let the terminal app change it (there is no need to give the terminal that permission). Drag $r_dest to the Trash, then run this command again" "$r_move_out" ;;
+            # The version that ran is started again when this part has put everything back: it is
+            # quit before it goes to the Trash, or it runs on from there (field review INST-5).
+            r_fail "旧版本移不开：macOS 的「App 管理」保护没有允许终端程序改动已安装的 App（不必为此给终端程序授权）。请先从菜单栏图标退出 ZoneCloak，再把 $r_dest 拖进废纸篓，然后重新运行本命令" \
+                   "The installed version could not be moved aside: the App Management protection of macOS did not let the terminal app change it (there is no need to give the terminal that permission). Quit ZoneCloak from its menu-bar icon first, then drag $r_dest to the Trash and run this command again" "$r_move_out" ;;
         esac
         r_fail "旧版本移不开" "The installed version could not be moved aside" "$r_move_out"
       fi
@@ -1033,8 +1035,11 @@ main() {
   migration_file="$state_dir/migrated-protected.json"
   # 0.2's configuration, which the new agent turns into that list at its first start.
   # Also when the 0.2 app itself is gone (dragged to the Trash when macOS's App Management would
-  # not let it be moved aside): the configuration is what the list is made from.
-  if [ "$old_kind" != current ] && [ -f "$state_dir/config.json" ]; then legacy_config=1; fi
+  # not let it be moved aside): the configuration is what the list is made from. And the list
+  # itself, without the configuration: a copy of 0.3.0 opened before any installer ran (from the
+  # download) made it and took 0.2's configuration away, and only this run can hand it over (field
+  # review INST-1).
+  if [ "$old_kind" != current ] && { [ -f "$state_dir/config.json" ] || [ -f "$migration_file" ]; }; then legacy_config=1; fi
 
   local_zip="${ZC_INSTALL_ZIP:-}"
 
@@ -1059,7 +1064,7 @@ main() {
         "    启动系统助手，等它应答 / start the system helper and wait for its answer" \
         "  写入并启动代理 / write and start the agent: $agent_plist" \
         "  打开它的窗口 / open its window"
-    if [ "$old_kind" = legacy ]; then
+    if [ "$old_kind" = legacy ] || [ "$legacy_config" -eq 1 ]; then
       tell "  把 0.2 规则里的 App 交给系统助手保护（经 sudo）/ hand the apps of the 0.2 rules to the system helper (through sudo)"
     fi
     exit 0
@@ -1297,12 +1302,68 @@ main() {
          "Quit it from its menu-bar icon; ZoneCloak then starts by itself. Drag the other copy to the Trash if you do not need it."
   fi
 
+  # --- what the old version left -------------------------------------------------------------------
+  if [ "$old_kind" = legacy ]; then
+    # 0.2 could put a zone into the login session; every app started afterwards would keep that
+    # zone, whatever the system's is. Taken back when 0.2's own record said, when it had quit,
+    # that it put this very value there.
+    for name in TZ __XPC_TZ; do
+      value="$(launchctl getenv "$name" 2>/dev/null </dev/null)" || value=''
+      [ -n "$value" ] || continue
+      recorded=0
+      case "$newline$session_ours" in
+        *"$newline$name=$value$newline"*) recorded=1 ;;
+      esac
+      if [ "$recorded" -eq 1 ] && launchctl unsetenv "$name" >/dev/null 2>&1 </dev/null; then
+        tell "  已移除旧版本放进登录会话的时区变量 / removed the old version's time zone variable from the login session: $name"
+      else
+        attention=1
+        warn "登录会话里设着 ${name}：之后打开的 App 都会用它，而不是系统时区。不是你自己设的话，执行：launchctl unsetenv $name" \
+             "The login session has $name set: apps opened from now on take it instead of the system time zone. If it was not you, run: launchctl unsetenv $name"
+      fi
+    done
+    # The old copy in the home folder is the one that was replaced: the new one is in /Applications.
+    if [ "$old_app" != "$dest" ] && [ -n "$old_app" ] && exists "$old_app"; then
+      if remove_tree "$old_app"; then
+        tell "  已删除旧版本 / removed the old version: $old_app"
+      else
+        attention=1
+        warn "没能删除旧版本，请把它拖进废纸篓：$old_app" "The old version could not be deleted; drag it to the Trash: $old_app"
+      fi
+    fi
+  fi
+
+  cli="$(printf '%q' "$dest/Contents/MacOS/zonecloak")"
+  tell "" \
+      "已安装 ZoneCloak ${version}：$dest" \
+      "Installed ZoneCloak $version: $dest"
+
+  # The app is used through its window from here on, so the window is what the installation
+  # ends with (only 0.2's list is handed over after it, below). It is asked for through the app's
+  # own command, which reaches the agent that has just answered; opening the app from here could
+  # start a second instance.
+  step "打开它的窗口 / Opening its window"
+  if [ "$answered" -eq 1 ] && "$dest/Contents/MacOS/zonecloak" show >/dev/null 2>&1 </dev/null; then
+    next_zh="ZoneCloak 的窗口已经打开。以后从应用程序文件夹打开它（或用聚焦搜索 ZoneCloak），或点菜单栏里的图标。"
+    next_en="The ZoneCloak window is open. Later, open it from the Applications folder (or find it with Spotlight), or click its icon in the menu bar."
+  else
+    next_zh="从应用程序文件夹打开 ZoneCloak（或用聚焦搜索它），或点菜单栏里的图标。"
+    next_en="Open ZoneCloak from the Applications folder (or find it with Spotlight), or click its icon in the menu bar."
+  fi
+  tell "$next_zh" \
+      "$next_en" \
+      "命令行工具（可选，没有改动 PATH）/ Command-line tool (optional; PATH was not changed):" \
+      "  $cli"
+
   # --- what 0.2 protected, handed to the helper ------------------------------------------------------
   # The new agent turns a 0.2 configuration into a list of apps to protect at its first start.
   # Changing that list takes an administrator, and sudo is one: the list goes to the helper
   # here, and the file goes once the helper has it, so that no later run hands it over again.
   # The agent writes the list once it has read 0.2's configuration; one that started late gets a
   # little longer. Without it, nothing can be handed over, and no later run reads it (review INST-4).
+  # Last of all, after the window and the final messages: the helper freezes the apps on the list
+  # from the moment it has them until the VPN exit is verified, and a terminal app among them
+  # stops this installer in its own window (field review INST-4).
   if [ "$legacy_config" -eq 1 ]; then
     waited=0
     while [ ! -f "$migration_file" ] && [ "$waited" -lt 10 ]; do
@@ -1342,7 +1403,18 @@ main() {
     done
     if [ "$#" -gt 0 ]; then
       step "把 0.2 规则里的 App 交给系统助手保护 / Handing the apps of the 0.2 rules to the system helper"
-      for path in "$@"; do tell "  $path"; done
+      terminals=''
+      for path in "$@"; do
+        tell "  $path"
+        case "${path##*/}" in
+          Terminal.app|iTerm.app|Warp.app|Ghostty.app|Alacritty.app|kitty.app|WezTerm.app|Hyper.app|Tabby.app)
+            terminals="${terminals:+$terminals, }${path##*/}" ;;
+        esac
+      done
+      if [ -n "$terminals" ]; then
+        tell "  其中有终端程序（${terminals}）：系统助手保护它之后，VPN 出口核实之前这个终端窗口可能会停住。不想保护它，就在 ZoneCloak 窗口的「App」页把它移除。" \
+             "  Among them is a terminal app ($terminals): once the system helper protects it, this Terminal window may pause until the VPN exit is verified. To stop protecting it, remove it on the Apps page of ZoneCloak's window."
+      fi
       if "$sudo_tool" "$helper_bin" admin set-protected "$@" </dev/null; then
         rm -f "$migration_file" 2>/dev/null
       else
@@ -1353,58 +1425,7 @@ main() {
     fi
   fi
 
-  # --- what the old version left -------------------------------------------------------------------
-  if [ "$old_kind" = legacy ]; then
-    # 0.2 could put a zone into the login session; every app started afterwards would keep that
-    # zone, whatever the system's is. Taken back when 0.2's own record said, when it had quit,
-    # that it put this very value there.
-    for name in TZ __XPC_TZ; do
-      value="$(launchctl getenv "$name" 2>/dev/null </dev/null)" || value=''
-      [ -n "$value" ] || continue
-      recorded=0
-      case "$newline$session_ours" in
-        *"$newline$name=$value$newline"*) recorded=1 ;;
-      esac
-      if [ "$recorded" -eq 1 ] && launchctl unsetenv "$name" >/dev/null 2>&1 </dev/null; then
-        tell "  已移除旧版本放进登录会话的时区变量 / removed the old version's time zone variable from the login session: $name"
-      else
-        attention=1
-        warn "登录会话里设着 ${name}：之后打开的 App 都会用它，而不是系统时区。不是你自己设的话，执行：launchctl unsetenv $name" \
-             "The login session has $name set: apps opened from now on take it instead of the system time zone. If it was not you, run: launchctl unsetenv $name"
-      fi
-    done
-    # The old copy in the home folder is the one that was replaced: the new one is in /Applications.
-    if [ "$old_app" != "$dest" ] && [ -n "$old_app" ] && exists "$old_app"; then
-      if remove_tree "$old_app"; then
-        tell "  已删除旧版本 / removed the old version: $old_app"
-      else
-        attention=1
-        warn "没能删除旧版本，请把它拖进废纸篓：$old_app" "The old version could not be deleted; drag it to the Trash: $old_app"
-      fi
-    fi
-  fi
-
   phase=complete
-  cli="$(printf '%q' "$dest/Contents/MacOS/zonecloak")"
-  tell "" \
-      "已安装 ZoneCloak ${version}：$dest" \
-      "Installed ZoneCloak $version: $dest"
-
-  # The app is used through its window from here on, so the window is what the installation
-  # ends with. It is asked for through the app's own command, which reaches the agent that has
-  # just answered; opening the app from here could start a second instance.
-  step "打开它的窗口 / Opening its window"
-  if [ "$answered" -eq 1 ] && "$dest/Contents/MacOS/zonecloak" show >/dev/null 2>&1 </dev/null; then
-    next_zh="ZoneCloak 的窗口已经打开。以后从应用程序文件夹打开它（或用聚焦搜索 ZoneCloak），或点菜单栏里的图标。"
-    next_en="The ZoneCloak window is open. Later, open it from the Applications folder (or find it with Spotlight), or click its icon in the menu bar."
-  else
-    next_zh="从应用程序文件夹打开 ZoneCloak（或用聚焦搜索它），或点菜单栏里的图标。"
-    next_en="Open ZoneCloak from the Applications folder (or find it with Spotlight), or click its icon in the menu bar."
-  fi
-  tell "$next_zh" \
-      "$next_en" \
-      "命令行工具（可选，没有改动 PATH）/ Command-line tool (optional; PATH was not changed):" \
-      "  $cli"
   [ "$attention" -eq 0 ] || exit 3
 }
 
