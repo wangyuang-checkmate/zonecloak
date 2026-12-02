@@ -192,8 +192,11 @@ public enum WindowSamples {
             made = input(helper(frozen: true, reasons: [.locationServicesOn], fixes: fixes,
                                 cannotHide: [.helperVisible, .linkChangeTime, .locationServicesStillOn]))
         case "clientLocked":
-            made = input(helper(frozen: true, reasons: [.dnsUnknown]), client: ClientObservation(running: ["clash-verge-rev"], status: .locked),
-                         dnsFakeIP: nil, evidence: .unverified)
+            // The field report's Mac before 0.3.1: a client nobody can read and DNS answered on this
+            // Mac, not yet probed. Nothing can be checked until the DNS is in order.
+            made = input(helper(frozen: true, reasons: [.dnsUnknown, .exitUnconfirmed], exit: .unconfirmed),
+                         client: ClientObservation(running: ["clash-verge-rev"], status: .locked), exit: .unconfirmed,
+                         dnsFakeIP: nil, evidence: nil)
         case "loginNeedsApproval":
             // The agent was not started as the login item: the Overview says what to do about it.
             made = input(helper(), loginItem: false)

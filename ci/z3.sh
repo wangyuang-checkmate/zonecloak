@@ -93,6 +93,13 @@ failed=0
 cores_started=""
 user_made=""
 safari_started=""
+# The Mac's own settings as the runner had them (z3_field), put back on every exit.
+field_set=""
+pristine_ls="" pristine_computer="" pristine_local="" pristine_host=""
+# As the field report had them: a computer name that names a person (made up), no HostName.
+field_computer="Jane Appleseed's MacBook Pro"
+field_local="Jane-Appleseeds-MacBook-Pro"
+field_host=""
 
 # The fixture (ci/fixturelib.sh): where the helper protects apps, under a name of its own.
 fixture="$HOME/Applications/ZCZ3Fixture.app"
@@ -324,7 +331,8 @@ write_configs() {
     "profile:" "  store-selected: false" "  store-fake-ip: false" >"$work/node/config.yaml"
   printf '%s\n' "mode: global" "log-level: info" "ipv6: false" "allow-lan: false" "find-process-mode: off" \
     "external-controller-unix: $client_sock" \
-    "dns:" "  enable: true" "  ipv6: false" "  enhanced-mode: fake-ip" "  fake-ip-range: 198.18.0.1/16" "  nameserver:" "    - $dns" \
+    "dns:" "  enable: true" "  listen: 127.0.0.1:53" "  ipv6: false" "  enhanced-mode: fake-ip" "  fake-ip-range: 198.18.0.1/16" \
+    "  nameserver:" "    - $dns" \
     "tun:" "  enable: true" "  stack: system" "  auto-route: true" "  auto-detect-interface: true" "  dns-hijack:" "    - any:53" \
     "proxies:" "  - {name: \"Z3 Node A\", type: socks5, server: 127.0.0.1, port: $node_port}" \
     "  - {name: \"Z3 Node B\", type: http, server: 127.0.0.1, port: $node_port}" \
@@ -372,6 +380,35 @@ stop_client() {
   done
 }
 
+# --- the Mac's own settings, as the field report had them ------------------------------------------
+
+# ls_value  Location Services as locationd keeps them (its ByHost preferences, read as _locationd
+# as mSCP reads them): 1, 0, or "absent".
+ls_value() {
+  local value
+  value="$(sudo -n -u _locationd /usr/bin/defaults -currentHost read com.apple.locationd LocationServicesEnabled 2>/dev/null)" \
+    || value=absent
+  echo "$value"
+}
+
+# ls_set 1|0|absent  Writes them and restarts locationd to take it (SIP is off on these runners; on a
+# Mac with SIP on the helper has to do without that restart).
+ls_set() {
+  case "$1" in
+    absent) sudo -n -u _locationd /usr/bin/defaults -currentHost delete com.apple.locationd LocationServicesEnabled >/dev/null 2>&1 ;;
+    1) sudo -n -u _locationd /usr/bin/defaults -currentHost write com.apple.locationd LocationServicesEnabled -bool true || return 1 ;;
+    *) sudo -n -u _locationd /usr/bin/defaults -currentHost write com.apple.locationd LocationServicesEnabled -bool false || return 1 ;;
+  esac
+  sudo -n launchctl kickstart -k system/com.apple.locationd >/dev/null 2>&1 || true
+}
+
+# name_value NAME  ComputerName, LocalHostName or HostName; empty when it is not set (scutil says so
+# on stderr and exits 1).
+name_value() { scutil --get "$1" 2>/dev/null; }
+
+# name_set NAME VALUE  An empty VALUE takes the name away (scutil --set with an empty name).
+name_set() { sudo -n scutil --set "$1" "$2"; }
+
 # --- the checks --------------------------------------------------------------------------------------
 
 z3_prepare() {
@@ -390,6 +427,94 @@ z3_prepare() {
   rm -rf "$fixture"
   build_fixture || { echo "the fixture could not be made"; return 1; }
   write_configs
+}
+
+# The field report's Mac, before ZoneCloak is installed: Location Services on, a computer name that
+# names a person, no HostName set. The helper has to turn them off and give the names of the model
+# (the lock holds the apps while Location Services are on or cannot be read), and the uninstaller
+# has to put them back as they were.
+z3_field() {
+  pristine_ls="$(ls_value)"
+  pristine_computer="$(name_value ComputerName)"
+  pristine_local="$(name_value LocalHostName)"
+  pristine_host="$(name_value HostName)"
+  field_set=1
+  z3_fact pristine "locationServices=$pristine_ls" "computerName=$pristine_computer" "localHostName=$pristine_local" \
+    "hostName=$pristine_host" "automaticZone=$(sudo -n defaults read /Library/Preferences/com.apple.timezone.auto Active 2>&1 | head -n 1)"
+  ls_set 1 || { echo "Location Services could not be switched on"; return 1; }
+  if ! { name_set ComputerName "$field_computer" && name_set LocalHostName "$field_local"; }; then
+    echo "the names could not be set"
+    return 1
+  fi
+  # Unset, as on the field report's Mac; where it cannot be taken away, the step goes on with it set.
+  name_set HostName "" || true
+  field_host="$(name_value HostName)"
+  local tries=0
+  until [ "$(ls_value)" = 1 ]; do
+    [ "$tries" -lt 20 ] || { echo "Location Services do not read as on: $(ls_value)"; return 1; }
+    sleep 0.5
+    tries=$((tries + 1))
+  done
+  [ "$(name_value ComputerName)" = "$field_computer" ] || { echo "the computer name reads '$(name_value ComputerName)'"; return 1; }
+  z3_fact field "locationServices=$(ls_value)" "computerName=$(name_value ComputerName)" "localHostName=$(name_value LocalHostName)" \
+    "hostName=$field_host"
+}
+
+# The fixes the field report's Mac needed, made by the helper on its own: Location Services off and
+# the names those of the model; nothing about them left on the lock.
+z3_fixes() {
+  local bad=0 computer local_name
+  wait_status "s.get('fixes', {}).get('locationServicesOff') == 'applied' and s.get('fixes', {}).get('genericComputerName') == 'applied'" \
+    120 fixes || bad=1
+  status_says "$data/z3-status-fixes.json" \
+    "not ({'locationServicesOn', 'locationServicesUnreadable', 'automaticZoneOn', 'automaticZoneUnreadable'} & set(s.get('lock', {}).get('reasons', [])))" \
+    || { echo "the lock still names Location Services or the automatic zone: see data/z3-status-fixes.json"; bad=1; }
+  [ "$(ls_value)" = 0 ] || { echo "Location Services read $(ls_value), not off"; bad=1; }
+  computer="$(name_value ComputerName)"
+  local_name="$(name_value LocalHostName)"
+  case "$computer $local_name" in
+    *Jane* | *Appleseed*) echo "a name still names the person: '$computer', '$local_name'"; bad=1 ;;
+  esac
+  z3_fact fixes "locationServices=$(ls_value)" "computerName=$computer" "localHostName=$local_name" "hostName=$(name_value HostName)"
+  # The installed copy is no copy "not installed".
+  "$zc" debug dump --page overview --lang en >"$data/z3-agent-overview-fixes.txt" 2>&1
+  if grep -q "ZoneCloak is not installed" "$data/z3-agent-overview-fixes.txt"; then echo "the installed window says it is not installed"; bad=1; fi
+  [ "$bad" -eq 0 ]
+}
+
+# The field report's DNS: the system's DNS server on this Mac (127.0.0.1), answered by the client's
+# core in fake-IP mode. This core lies where anyone could have put it, so its socket alone would not
+# do: the helper takes it for the client's on the agent's probe (a random name answered with a fake
+# address), and the apps run with the exit confirmed. Before 0.3.1 the lock held them for good.
+z3_loopback_dns() {
+  local outcome=0
+  [ -n "$dns_service" ] || { echo "the DNS was not set by the VPN step"; return 1; }
+  sudo -n lsof -nP -iUDP:53 >"$data/z3-dns-listeners.txt" 2>&1
+  sudo -n networksetup -setdnsservers "$dns_service" 127.0.0.1 || return 1
+  z3_fact dns "service=$dns_service" "now=127.0.0.1"
+  wait_status "'dnsUnknown' not in s.get('lock', {}).get('reasons', []) and not s.get('lock', {}).get('frozen') \
+and s.get('exit', {}).get('state') == 'confirmed'" 180 loopback-dns || outcome=1
+  [ "$outcome" -ne 0 ] || wait_protected running 60 loopback-dns || outcome=1
+  "$zc" debug dump --page overview --lang en >"$data/z3-agent-overview-loopback-dns.txt" 2>&1
+  grep -q '^Fake-IP DNS: Yes' "$data/z3-agent-overview-loopback-dns.txt" || { echo "the window does not say fake-IP DNS"; outcome=1; }
+  if [ "$outcome" -ne 0 ]; then
+    cat "$data/z3-agent-overview-loopback-dns.txt" "$data/z3-dns-listeners.txt"
+    scutil --dns 2>&1 | head -n 20
+  fi
+  # Back into the tunnel, as the checks after this one were written for.
+  sudo -n networksetup -setdnsservers "$dns_service" 198.18.0.2
+  return "$outcome"
+}
+
+# Uninstalling put the field report's settings back as they were before ZoneCloak.
+z3_field_back() {
+  local bad=0
+  [ "$(ls_value)" = 1 ] || { echo "Location Services read $(ls_value) after uninstalling, not on as before"; bad=1; }
+  [ "$(name_value ComputerName)" = "$field_computer" ] || { echo "the computer name reads '$(name_value ComputerName)', not as before"; bad=1; }
+  [ "$(name_value LocalHostName)" = "$field_local" ] || { echo "the local host name reads '$(name_value LocalHostName)', not as before"; bad=1; }
+  [ "$(name_value HostName)" = "$field_host" ] || { echo "HostName reads '$(name_value HostName)', was '$field_host'"; bad=1; }
+  z3_fact fieldBack "locationServices=$(ls_value)" "computerName=$(name_value ComputerName)" "hostName=$(name_value HostName)"
+  [ "$bad" -eq 0 ]
 }
 
 installer_output="$data/z3-install.txt"
@@ -811,6 +936,13 @@ clean_up() {
     bounded 20 osascript -e 'tell application "Safari" to quit' >/dev/null 2>&1 || pkill -x Safari 2>/dev/null
   fi
   [ -z "$user_made" ] || sudo -n sysadminctl -deleteUser "$admin_user" >/dev/null 2>&1
+  # The runner's Location Services and names, whatever the run did with them.
+  if [ -n "$field_set" ]; then
+    [ "$(ls_value)" = "$pristine_ls" ] || ls_set "$pristine_ls"
+    [ -z "$pristine_computer" ] || [ "$(name_value ComputerName)" = "$pristine_computer" ] || name_set ComputerName "$pristine_computer"
+    [ -z "$pristine_local" ] || [ "$(name_value LocalHostName)" = "$pristine_local" ] || name_set LocalHostName "$pristine_local"
+    [ "$(name_value HostName)" = "$pristine_host" ] || name_set HostName "$pristine_host"
+  fi
   # The link the runner had, whatever moved it and whether or not the helper put it back.
   if [ "$(readlink /etc/localtime)" != "$pristine_link" ]; then
     if ! { sudo -n /bin/ln -sf "$pristine_link" /private/etc/.zc-z3-localtime \
@@ -839,6 +971,7 @@ pkill -f "ZoneCloak.app/Contents/" 2>/dev/null
 trap clean_up EXIT
 
 check "prepare: mihomo, the auth harness, the fixture" z3_prepare || { verdict Z3 FAIL "could not prepare (see the z3 steps)"; exit 1; }
+check "the field's Mac: Location Services on, a person's computer name, no HostName" z3_field
 if [ -n "$released" ]; then
   check "the released $released with rules and a login item" z3_released
 else
@@ -850,6 +983,7 @@ check "install (the README's pipe)" z3_install
 check "every part installed as it should be" z3_parts
 check "the agent under launchd (H2-gui)" z3_agent
 check "the helper's self-test reaches the window" z3_selftest
+check "the fixes: Location Services off, the model's names" z3_fixes
 check "a VPN: a node and a client core with TUN" z3_vpn
 check "the exit is confirmed through the node and the zone follows" z3_follow
 check "the protected apps run while the lock is clear" z3_running
@@ -858,6 +992,7 @@ check "a protected app opened during the freeze is stopped" z3_reopen
 check "the core comes back: running once confirmed" z3_thaw
 check "the node changes: frozen until confirmed" z3_node
 check "the session ends: running; it resumes: frozen" z3_session
+check "the DNS on this Mac's loopback, fake-IP: running, the exit confirmed" z3_loopback_dns
 check "the administrator's approval, measured (H1-auth)" z3_auth
 if [ -n "$(python3 -c 'import json; print(json.load(open("ci/plan.json")).get("z3_admin_control", ""))')" ]; then
   check "the agent's own administrator path" z3_admin
@@ -867,6 +1002,7 @@ else
   skip "z3: the agent's own administrator path ($id)" "a real click only; the helper's side is measured by the H1-auth step"
 fi
 check "uninstall: the zone is back, nothing is left" z3_uninstall
+check "uninstall put Location Services and the names back" z3_field_back
 python3 ci/z3lib.py summary "$data" "$data/z3-summary.json"
 if [ "$failed" -eq 0 ]; then
   verdict Z3 PASS "installed, followed the exit through a node, froze on a drop and a node change, thawed on confirmation, approved by an administrator, and uninstalled without leftovers" "data/z3-summary.json"

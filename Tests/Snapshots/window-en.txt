@@ -548,6 +548,8 @@ Fake-IP DNS: Yes: names are answered inside the VPN
 ## What is not in order
 ! Network
   Where DNS lookups go cannot be told: a program on this Mac answers them, and it is not known to send them through the VPN.
+! VPN exit
+  The VPN exit has not been confirmed since ZoneCloak started, this Mac woke or the network changed.
 
 ## What to do
 ! Send DNS queries through the VPN
@@ -555,9 +557,7 @@ Fake-IP DNS: Yes: names are answered inside the VPN
   [Open Clash Verge]
 
 ## VPN exit
-Exit zone: Tokyo — Asia/Tokyo · UTC+9
-State: Confirmed and stable
-Evidence: Not verified: the VPN client's interface could not tell
+State: Not checked: the items above come first
 [Check Now —]
 
 ## VPN client

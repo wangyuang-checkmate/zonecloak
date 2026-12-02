@@ -238,6 +238,10 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
     public private(set) var nodeEpoch: Int
     /// The helper's last status; `nil` until it first answered.
     public private(set) var helper: HelperStatus?
+    /// The fake-IP probe (`DNSProbe`) on the DNS as it is now: `nil` until probed, and again from a
+    /// change of the network or a wake until the probe that followed it answered. The helper takes a
+    /// DNS server on this Mac for the client's on this word alone (`HelperLoop.resolverIsClient`), so
+    /// a word about the DNS before a change must not be carried across it.
     public private(set) var dnsFakeIP: Bool?
     public private(set) var locationServices: Bool?
     /// The exit the agent last submitted, and the proposal it came from (which also has the
@@ -384,10 +388,10 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
             failed(request, time)
         case .networkChanged:
             stepExit(.networkChanged, time, &out)
-            probeDNSSoon(time)
+            forgetDNSProbe(time)
         case .woke:
             stepExit(.woke, time, &out)
-            probeDNSSoon(time)
+            forgetDNSProbe(time)
         case .manualCheck:
             stepExit(.manualCheck, time, &out)
         case .exitAnswer(let id, let result):
@@ -396,7 +400,9 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
             stepExit(.clientConnections(connections, proxies: proxies), time, &out)
         case .dnsProbed(let value):
             dnsInFlight = false
-            dnsFakeIP = value
+            // A probe that began before a change of the network speaks of the DNS before it: not
+            // taken, and the one owed goes out at once.
+            if !dnsOwed { dnsFakeIP = value }
             nextDNSProbe = dnsOwed ? time.mono : time.mono + timing.dnsProbe
             dnsOwed = false
         case .locationServices(let value):
@@ -540,6 +546,13 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
 
     mutating func probeDNSSoon(_ time: AgentTime) {
         if dnsInFlight { dnsOwed = true } else { nextDNSProbe = time.mono }
+    }
+
+    /// The network changed or the Mac woke: the DNS may be another one, and what was probed before
+    /// is no word on it (fail closed until probed again).
+    mutating func forgetDNSProbe(_ time: AgentTime) {
+        dnsFakeIP = nil
+        probeDNSSoon(time)
     }
 
     mutating func probeDNSIfDue(_ time: AgentTime, _ out: inout [ProtectionAgentAction]) {
