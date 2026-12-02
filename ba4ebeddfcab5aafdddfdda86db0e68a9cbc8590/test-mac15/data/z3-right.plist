@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>allow-root</key>
+	<false/>
+	<key>authenticate-user</key>
+	<true/>
+	<key>class</key>
+	<string>user</string>
+	<key>comment</key>
+	<string>An administrator approves each change of what is protected; the approval is not kept.</string>
+	<key>created</key>
+	<real>817885524.17832506</real>
+	<key>group</key>
+	<string>admin</string>
+	<key>identifier</key>
+	<string>com.apple.security</string>
+	<key>modified</key>
+	<real>817885529.218979</real>
+	<key>requirement</key>
+	<string>identifier "com.apple.security" and anchor apple</string>
+	<key>session-owner</key>
+	<false/>
+	<key>shared</key>
+	<false/>
+	<key>timeout</key>
+	<integer>0</integer>
+	<key>tries</key>
+	<integer>10000</integer>
+	<key>version</key>
+	<integer>1</integer>
+</dict>
+</plist>

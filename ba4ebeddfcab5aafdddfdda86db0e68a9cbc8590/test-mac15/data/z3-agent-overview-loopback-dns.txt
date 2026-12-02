@@ -1,0 +1,30 @@
+[Overview] | Apps | Time Zone | Self-check | Settings
+# Overview
+
++ Protected
+  The protected apps are running, and everything ZoneCloak checks is in order: traffic goes through the VPN, and the system time zone is that of the VPN exit.
+
+## VPN exit
+Exit zone: Los Angeles — America/Los_Angeles · UTC-8
+State: Confirmed and stable
+Evidence: The check went through a node of the VPN client
+[Check Now]
+
+## VPN client
+Client: ClashX Meta
+Interface: Read: global mode, TUN on
+Fake-IP DNS: Yes: names are answered inside the VPN
+
+## Privacy fixes
+[Done] Location Services off
+  Apps cannot ask where this Mac is (Find My cannot locate it either).
+[Done] Stored city removed
+  Apps can no longer read the city the system had kept.
+[Done] Generic computer name
+  The computer name, local host name and host name name the model, not you.
+[Waiting] IPv6 off on Wi‑Fi and Ethernet
+  Done only while Wi‑Fi or Ethernet holds a public IPv6 address from the provider and the network has IPv4; that is not the case now.
+[Done] Region format follows the exit
+  Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
+[Done] Wi‑Fi name kept out of ipconfig
+  ipconfig does not name the Wi‑Fi network this Mac is on.
