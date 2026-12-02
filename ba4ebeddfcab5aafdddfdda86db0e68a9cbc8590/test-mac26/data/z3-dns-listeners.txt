@@ -1,0 +1,2 @@
+COMMAND   PID USER   FD   TYPE            DEVICE SIZE/OFF NODE NAME
+mihomo  91800 root    5u  IPv4 0x47736c83514c281      0t0  UDP 127.0.0.1:53

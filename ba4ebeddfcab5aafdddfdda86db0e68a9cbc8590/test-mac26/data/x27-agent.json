@@ -1,0 +1,32 @@
+{
+  "fixes" : {
+    "record" : {
+      "entries" : [
+
+      ]
+    },
+    "status" : {
+
+    }
+  },
+  "migrationNotes" : [
+
+  ],
+  "ownFreeze" : {
+    "records" : [
+
+    ]
+  },
+  "protection" : {
+    "exitFollow" : {
+      "cooldowns" : {
+
+      },
+      "stoppedFollowing" : false
+    },
+    "protectedApps" : [
+
+    ]
+  },
+  "schemaVersion" : 1
+}
