@@ -342,6 +342,49 @@ final class ProtectionAgentTests: XCTestCase {
         XCTAssertTrue(sim.submissions.allSatisfy { $0.submission == sim.agent.lastSubmission })
     }
 
+    /// Submitted again and still not taken: the window has a step for it (field review W3). Taken
+    /// at last, the step goes.
+    func testAnExitSubmittedAgainAndStillNotTakenIsSaidSo() {
+        let sim = AgentSim()
+        sim.composesExit = false
+        sim.submissionReply = .refused
+        sim.runUntilConfirmed()
+        sim.advance(5)
+        XCTAssertEqual(sim.submissions.count, 1)
+        XCTAssertFalse(sim.agent.exitNotTaken(at: sim.time), "submitted once: the helper may not have answered yet")
+        XCTAssertFalse(sim.agent.snapshot(at: sim.time).whatToDo.contains(.exitNotTaken))
+        sim.advance(30)
+        XCTAssertGreaterThanOrEqual(sim.submissions.count, 2)
+        XCTAssertTrue(sim.agent.exitNotTaken(at: sim.time))
+        XCTAssertTrue(sim.agent.snapshot(at: sim.time).whatToDo.contains(.exitNotTaken))
+        // Taken after all (another node, in another region): the step goes.
+        sim.status.exit = .confirmed("Asia/Tokyo")
+        sim.advance(15)
+        XCTAssertFalse(sim.agent.exitNotTaken(at: sim.time))
+        XCTAssertFalse(sim.agent.snapshot(at: sim.time).whatToDo.contains(.exitNotTaken))
+    }
+
+    /// With no protected app to freeze, a silent helper does not have the window say apps are
+    /// frozen (field review W5); with one, the agent stands in.
+    func testASilentHelperMakesTheAgentStandInOnlyWithAppsToFreeze() {
+        let empty = AgentSim(apps: [])
+        empty.advance(5)
+        empty.helperAnswers = false
+        empty.advance(40)
+        let view = empty.agent.snapshot(at: empty.time)
+        XCTAssertTrue(view.helperLongSilent)
+        XCTAssertFalse(view.agentFreezes)
+        XCTAssertFalse(view.frozen)
+        let held = AgentSim()
+        held.advance(5)
+        held.helperAnswers = false
+        held.advance(40)
+        XCTAssertTrue(held.agent.snapshot(at: held.time).agentFreezes)
+        // Not installed: nothing frozen whatever the agent holds (field review INST-1).
+        XCTAssertFalse(held.agent.snapshot(at: held.time, helperInstalled: false).agentFreezes)
+        XCTAssertEqual(held.agent.snapshot(at: held.time, helperInstalled: false).whatToDo, [.install])
+    }
+
     func testNothingIsSubmittedAgainWhenTheHelperComposedSomethingElse() {
         for exit in [ExitState.direct, .stoppedFollowing, .confirmed("Asia/Tokyo")] {
             let sim = AgentSim()

@@ -120,7 +120,7 @@ Quit ZoneCloak…
 === clientLocked ===
 ZoneCloak: protected apps frozen
 Why: Network
-⚠ Turn on fake-IP DNS in the VPN client
+⚠ Send DNS queries through the VPN
 ---
 Open ZoneCloak…
 ---
@@ -215,6 +215,38 @@ Quit ZoneCloak…
 === longNames ===
 ZoneCloak: protected
 ⚠ Restart Example Remote Desktop Connection Manager (Internal Preview Build)
+---
+Open ZoneCloak…
+---
+Quit ZoneCloak…
+
+=== notInstalled ===
+ZoneCloak: not installed
+⚠ Install ZoneCloak
+---
+Open ZoneCloak…
+---
+Quit ZoneCloak…
+
+=== helperSilent ===
+ZoneCloak: the system helper does not answer
+⚠ Allow the system helper in Login Items
+---
+Open ZoneCloak…
+---
+Quit ZoneCloak…
+
+=== sessionEnding ===
+ZoneCloak: the session is ending (nothing is frozen)
+---
+Open ZoneCloak…
+---
+Quit ZoneCloak…
+
+=== exitNotTaken ===
+ZoneCloak: protected apps frozen
+Why: VPN exit
+⚠ Choose a node in another region
 ---
 Open ZoneCloak…
 ---

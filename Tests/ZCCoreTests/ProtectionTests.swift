@@ -99,6 +99,73 @@ final class ProtectionTests: XCTestCase {
         XCTAssertEqual(starting.whatToDo, [])
     }
 
+    /// A copy opened from the download was never installed: no helper, no agent login item. It
+    /// says so and freezes nothing; installing is the one thing to do (field review INST-1).
+    func testACopyThatWasNeverInstalledSaysSoAndFreezesNothing() {
+        let view = ProtectionSnapshot(helper: nil, client: read(), exit: .unconfirmed, dnsFakeIP: nil, helperSilentFor: 60,
+                                      agentIsLoginItem: false, helperInstalled: false)
+        XCTAssertEqual(view.helperInstalled, false)
+        XCTAssertFalse(view.agentFreezes)
+        XCTAssertFalse(view.frozen)
+        XCTAssertFalse(view.isProtected)
+        XCTAssertFalse(view.pathClear)
+        XCTAssertEqual(view.whatToDo, [.install], "no Login Items to point to: they do not exist")
+        // Even with a list the agent kept from before.
+        XCTAssertFalse(ProtectionSnapshot(helper: helper(), client: read(), exit: .unconfirmed, dnsFakeIP: true, helperSilentFor: 60,
+                                          agentHoldsApps: true, helperInstalled: false).agentFreezes)
+        // Not known (an agent that cannot tell): as before.
+        XCTAssertEqual(ProtectionSnapshot(helper: nil, client: read(), exit: .unconfirmed, dnsFakeIP: nil, helperSilentFor: 60).whatToDo,
+                       [.enableHelperInLoginItems])
+    }
+
+    /// The agent stands in for a silent helper only with apps to freeze: with none, the window does
+    /// not say that apps are frozen (field review W5).
+    func testTheAgentStandsInOnlyWithAppsToFreeze() {
+        let holding = ProtectionSnapshot(helper: helper(), client: read(), exit: .confirmed("Asia/Tokyo"), dnsFakeIP: true,
+                                         helperSilentFor: 30, agentHoldsApps: true)
+        XCTAssertTrue(holding.agentFreezes)
+        XCTAssertTrue(holding.frozen)
+        let empty = ProtectionSnapshot(helper: nil, client: read(), exit: .unconfirmed, dnsFakeIP: true, helperSilentFor: 30,
+                                       agentHoldsApps: false)
+        XCTAssertFalse(empty.agentFreezes)
+        XCTAssertFalse(empty.frozen)
+        XCTAssertTrue(empty.helperLongSilent)
+        XCTAssertEqual(empty.whatToDo, [.enableHelperInLoginItems])
+    }
+
+    /// The window offers a check only where the agent would send one (`ProtectionAgent.pathClear`).
+    func testTheMeasuringPathIsClearOnlyOnTheHelpersWord() {
+        XCTAssertTrue(snapshot(helper()).pathClear)
+        XCTAssertTrue(snapshot(helper(frozen: true, reasons: [.exitUnconfirmed, .locationServicesOn])).pathClear, "no network reason")
+        for reason in [LockReason.dnsUnknown, .noTunnel, .ipv6OutsideTunnel, .routeUnknown] {
+            XCTAssertFalse(snapshot(helper(frozen: true, reasons: [reason])).pathClear, "\(reason)")
+        }
+        XCTAssertFalse(snapshot(helper(enabled: false)).pathClear)
+        XCTAssertFalse(snapshot(helper(), silent: 20).pathClear)
+        XCTAssertFalse(snapshot(nil, silent: 3).pathClear)
+        var ending = helper()
+        ending.sessionEnding = true
+        XCTAssertTrue(snapshot(ending).sessionEnding)
+        XCTAssertFalse(snapshot(ending).pathClear)
+        XCTAssertFalse(snapshot(ending, silent: 20).sessionEnding, "a helper that does not answer has no word on the session")
+    }
+
+    /// The located exit was submitted again and the helper still did not take it: a step, not a
+    /// silent freeze (field review W3). Submitted once, the helper may simply not have answered.
+    func testAnExitTheHelperKeepsRefusingHasAStep() {
+        let refused = helper(frozen: true, reasons: [.exitUnconfirmed], exit: .unconfirmed)
+        func view(_ status: HelperStatus, notTaken: Bool) -> ProtectionSnapshot {
+            ProtectionSnapshot(helper: status, client: read(), exit: .confirmed("Asia/Tokyo"), dnsFakeIP: true, helperSilentFor: nil,
+                               exitNotTaken: notTaken)
+        }
+        XCTAssertEqual(view(refused, notTaken: true).whatToDo, [.exitNotTaken])
+        XCTAssertEqual(view(refused, notTaken: false).whatToDo, [])
+        XCTAssertEqual(view(helper(enabled: false), notTaken: true).whatToDo, [], "nothing about the exit while protection is off")
+        // Between choosing another node and following again.
+        XCTAssertEqual(Advice.chooseAnotherNode.rank + 1, Advice.exitNotTaken.rank)
+        XCTAssertEqual(Advice.exitNotTaken.rank + 1, Advice.followAgain.rank)
+    }
+
     func testAHelperThatLastSaidProtectionWasOffIsNotStandedInForByTheAgent() {
         let view = snapshot(helper(enabled: false), silent: 30)
         XCTAssertFalse(view.agentFreezes)
@@ -122,6 +189,10 @@ final class ProtectionTests: XCTestCase {
             ([.dnsOutsideTunnel], .routeDNSThroughVPN),
             ([.ipv6OutsideTunnel], .routeIPv6ThroughVPN),
             ([.dnsUnknown], .enableFakeIP),
+            ([.ipv6Unknown], .routeIPv6ThroughVPN),
+            ([.routeUnknown], .turnOnTUN),
+            ([.locationServicesUnreadable], .turnOffLocationServices),
+            ([.automaticZoneUnreadable], .turnOffLocationServices),
             ([.exitUnstable], .pinOneNode),
             ([.exitStoppedFollowing], .followAgain),
             ([.agentSilent], .enableAgentInLoginItems),
@@ -131,9 +202,23 @@ final class ProtectionTests: XCTestCase {
             XCTAssertEqual(snapshot(helper(frozen: true, reasons: reasons), dnsFakeIP: false).whatToDo, [advice], "\(reasons)")
         }
         // Reasons the helper clears itself, or that pass by themselves, have none.
-        for reason in [LockReason.offline, .routeUnknown, .zoneMismatch, .zoneChanging, .exitUnconfirmed,
-                       .sleeping, .wakeUnverified, .locationServicesUnreadable, .automaticZoneUnreadable] {
+        for reason in [LockReason.offline, .zoneMismatch, .zoneChanging, .exitUnconfirmed, .sleeping, .wakeUnverified] {
             XCTAssertEqual(snapshot(helper(frozen: true, reasons: [reason])).whatToDo, [], "\(reason)")
+        }
+        // A zone the system keeps setting back has a step (field review HELPER-SIP-3).
+        var guarded = helper(frozen: true, reasons: [.zoneMismatch])
+        guarded.zoneGuardAlarm = true
+        XCTAssertEqual(snapshot(guarded).whatToDo, [.stopZoneChanges])
+    }
+
+    /// Every reason that can last has a step, whatever the probe said (field review W1, LOCK-1):
+    /// a frozen Overview with nothing to do is a dead end.
+    func testNoLastingReasonLeavesTheOverviewWithNothingToDo() {
+        let passing: Set<LockReason> = [.offline, .zoneMismatch, .zoneChanging, .exitUnconfirmed, .sleeping, .wakeUnverified]
+        for reason in LockReason.allCases where !passing.contains(reason) {
+            for fakeIP in [true, false, nil] as [Bool?] {
+                XCTAssertFalse(snapshot(helper(frozen: true, reasons: [reason]), dnsFakeIP: fakeIP).whatToDo.isEmpty, "\(reason) \(String(describing: fakeIP))")
+            }
         }
     }
 
@@ -146,10 +231,15 @@ final class ProtectionTests: XCTestCase {
                        [.routeDNSThroughVPN, .routeIPv6ThroughVPN])
     }
 
-    func testFakeIPIsAdvisedOnlyWhenTheProbeDidNotFindIt() {
+    func testADNSServerOnThisMacAlwaysHasAStep() {
+        // It answered for real: fake-IP in the client is the step.
         XCTAssertEqual(snapshot(helper(frozen: true, reasons: [.dnsUnknown]), dnsFakeIP: false).whatToDo, [.enableFakeIP])
-        XCTAssertEqual(snapshot(helper(frozen: true, reasons: [.dnsUnknown]), dnsFakeIP: nil).whatToDo, [.enableFakeIP])
-        XCTAssertEqual(snapshot(helper(frozen: true, reasons: [.dnsUnknown]), dnsFakeIP: true).whatToDo, [])
+        // Not probed yet, or fake answers next to another server: DNS into the tunnel always works
+        // (field review VC-1, LOCK-1: with fake-IP it used to say nothing at all).
+        XCTAssertEqual(snapshot(helper(frozen: true, reasons: [.dnsUnknown]), dnsFakeIP: nil).whatToDo, [.routeDNSThroughVPN])
+        XCTAssertEqual(snapshot(helper(frozen: true, reasons: [.dnsUnknown]), dnsFakeIP: true).whatToDo, [.routeDNSThroughVPN])
+        // The VPN is down: connecting it comes first.
+        XCTAssertEqual(snapshot(helper(frozen: true, reasons: [.noTunnel, .dnsUnknown]), dnsFakeIP: false).whatToDo, [.turnOnTUN])
     }
 
     func testTheAgentsOwnReadingAddsAdviceTheHelperHasNotHeardOfYet() {
@@ -158,9 +248,11 @@ final class ProtectionTests: XCTestCase {
         XCTAssertEqual(snapshot(helper(), client: read(.global, tun: false)).whatToDo, [.turnOnTUN])
         XCTAssertEqual(snapshot(helper(), client: read(.global, tun: nil)).whatToDo, [], "a client that does not say is no reason")
         XCTAssertEqual(snapshot(helper(), exit: .unstable).whatToDo, [.pinOneNode])
-        // The services did not agree on the exit's zone: another node, or a zone set by hand.
+        // The exit could not be located (the services disagree, or cannot be reached through this
+        // node): another node. A zone set by hand would not thaw anything (field review LOCK-3).
         XCTAssertEqual(snapshot(helper(), exit: .failed(.noAgreement)).whatToDo, [.chooseAnotherNode])
-        XCTAssertEqual(snapshot(helper(), exit: .failed(.unreachable)).whatToDo, [])
+        XCTAssertEqual(snapshot(helper(), exit: .failed(.unreachable)).whatToDo, [.chooseAnotherNode])
+        XCTAssertEqual(snapshot(helper(), exit: .failed(.exitMoved)).whatToDo, [], "the next check settles it")
         XCTAssertEqual(snapshot(helper(), exit: .stoppedFollowing).whatToDo, [.followAgain])
         XCTAssertEqual(snapshot(helper(following: .stopped)).whatToDo, [.followAgain])
         XCTAssertEqual(snapshot(helper(), loginItem: false).whatToDo, [.enableAgentInLoginItems])
@@ -175,7 +267,8 @@ final class ProtectionTests: XCTestCase {
                                                           .locationServicesOn, .automaticZoneOn, .agentSilent, .agentNotRegistered]),
                             client: read(.rule, tun: false), exit: .unstable, dnsFakeIP: false, loginItem: false,
                             restart: ["org.mozilla.firefox", "com.tinyspeck.slackmacgap", "org.mozilla.firefox"])
-        XCTAssertEqual(view.whatToDo, [.enableAgentInLoginItems, .reinstall, .turnOnTUN, .switchClientToGlobal, .enableFakeIP, .pinOneNode,
+        // DNS on this Mac waits for the tunnel, as DNS outside it does.
+        XCTAssertEqual(view.whatToDo, [.enableAgentInLoginItems, .reinstall, .turnOnTUN, .switchClientToGlobal, .pinOneNode,
                                        .turnOffLocationServices, .restartApps(["com.tinyspeck.slackmacgap", "org.mozilla.firefox"])])
     }
 

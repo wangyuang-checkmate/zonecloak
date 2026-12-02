@@ -9,6 +9,7 @@ public enum WindowSamples {
         "unstable", "stoppedFollowing", "manualZone", "direct", "notAccepted", "locationServices", "clientLocked",
         "loginNeedsApproval", "fixes", "migrated", "waitingForAdmin", "zoneSearch", "checkRunning", "checkPassed",
         "checkFailed", "environmentRunning", "environmentFound", "environmentClean", "manyApps", "longNames",
+        "notInstalled", "helperSilent", "sessionEnding", "exitNotTaken",
     ]
 
     /// The page each sample is about: where the window opens it.
@@ -85,14 +86,16 @@ public enum WindowSamples {
     static func helper(enabled: Bool = true, following: HelperRecord.Following = .following, accepted: ZoneID? = "Asia/Tokyo",
                        apps: [ProtectedApp] = usualApps, frozen: Bool = false, reasons: [LockReason] = [],
                        exit: ExitState = .confirmed("Asia/Tokyo"), fixes: [FixID: FixStatus] = usualFixes,
-                       cannotHide: [CannotHide] = [.helperVisible, .linkChangeTime]) -> HelperStatus {
+                       cannotHide: [CannotHide] = [.helperVisible, .linkChangeTime], sessionEnding: Bool = false,
+                       zoneGuardAlarm: Bool = false) -> HelperStatus {
         var record = HelperRecord()
         record.enabled = enabled
         record.following = following
         record.acceptedZone = accepted
         record.protectedApps = apps
         let lock = LockState(frozen: frozen, reasons: reasons, since: now - 40, clearSince: frozen && reasons.isEmpty ? now - 1 : nil)
-        return HelperStatus(record: record, lock: lock, exit: exit, fixes: fixes, cannotHide: cannotHide)
+        return HelperStatus(record: record, lock: lock, exit: exit, fixes: fixes, cannotHide: cannotHide, sessionEnding: sessionEnding,
+                            zoneGuardAlarm: zoneGuardAlarm)
     }
 
     static func client(_ mode: ClientMode = .global, tun: Bool? = true) -> ClientObservation {
@@ -105,9 +108,11 @@ public enum WindowSamples {
     static func input(_ helper: HelperStatus?, client: ClientObservation? = client(), exit: ExitFollowStatus = .confirmed("Asia/Tokyo"),
                       dnsFakeIP: Bool? = true, silent: Double? = nil, loginItem: Bool? = true, restart: [BundleID] = [],
                       evidence: ExitProposalSubmission.Evidence? = .throughNode,
-                      agentFixes: [FixID: FixStatus] = [.regionFollowsExit: .applied, .cityKeysRemoved: .applied]) -> WindowInput03 {
+                      agentFixes: [FixID: FixStatus] = [.regionFollowsExit: .applied, .cityKeysRemoved: .applied],
+                      installed helperInstalled: Bool? = true, holdsApps: Bool = true, exitNotTaken: Bool = false) -> WindowInput03 {
         let protection = ProtectionSnapshot(helper: helper, client: client, exit: exit, dnsFakeIP: dnsFakeIP, helperSilentFor: silent,
-                                            agentIsLoginItem: loginItem, appsToRestart: restart)
+                                            agentIsLoginItem: loginItem, appsToRestart: restart, agentHoldsApps: holdsApps,
+                                            helperInstalled: helperInstalled, exitNotTaken: exitNotTaken)
         return WindowInput03(protection: protection, helper: helper, client: client, dnsFakeIP: dnsFakeIP, exitEvidence: evidence,
                              agentFixes: agentFixes, installed: installed, zones: zones, version: "0.3.0", language: .en,
                              repository: "example/zonecloak", userHome: home, now: now)
@@ -142,6 +147,21 @@ public enum WindowSamples {
             made = input(helper(frozen: false), silent: 40)
         case "connecting":
             made = input(nil, exit: .unconfirmed, silent: 3, evidence: nil)
+        case "notInstalled":
+            // Opened from a download, never installed: no system helper, nothing to freeze (field review INST-1).
+            made = input(nil, exit: .unconfirmed, silent: 60, evidence: nil, agentFixes: [:], installed: false, holdsApps: false)
+        case "helperSilent":
+            // The helper stopped answering, and the agent holds no list of apps to freeze in its place.
+            made = input(nil, exit: .unconfirmed, silent: 60, evidence: nil, holdsApps: false)
+        case "sessionEnding":
+            // Logging out or shutting down: the helper suspends the lock for up to three minutes.
+            made = input(helper(sessionEnding: true))
+        case "exitNotTaken":
+            // The agent located the exit twice; the helper took neither: an exit in the Mac's own zone,
+            // and a client that cannot be read to show the check going through a node.
+            made = input(helper(frozen: true, reasons: [.exitUnconfirmed], exit: .unconfirmed),
+                         client: ClientObservation(running: ["clash-verge-rev"], status: .locked), exit: .confirmed(realZone),
+                         dnsFakeIP: nil, evidence: .unverified, exitNotTaken: true)
         case "off":
             made = input(helper(enabled: false))
         case "needsRestart":

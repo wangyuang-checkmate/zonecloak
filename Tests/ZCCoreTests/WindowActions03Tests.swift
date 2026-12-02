@@ -53,13 +53,18 @@ final class WindowActions03Tests: XCTestCase {
     func testWhatTheHelperWouldRefuseIsNotSent() {
         for (action, name) in [(WindowAction.protect(S.clashVerge, path: "/Applications/Clash Verge.app"), "configured"),
                                (.protect("com.example.portable", path: "/Users/sample/Downloads/Portable Tool.app"), "configured"),
-                               (.protect(S.chrome, path: "/Applications/Google Chrome.app"), "configured"),
                                (.protect(S.slack, path: "/Applications/Slack.app"), "manyApps")] {
             let outcome = click(action, in: name)
             XCTAssertEqual(outcome.effects, [], "\(action)")
             XCTAssertEqual(outcome.ui.message?.tone, .problem, "\(action)")
             XCTAssertFalse(outcome.ui.awaitingAdministrator)
         }
+        // An app already on the list is not a mistake: it is protected already, and the window says so.
+        let again = click(.protect(S.chrome, path: "/Applications/Google Chrome.app"), in: "configured")
+        XCTAssertEqual(again.effects, [])
+        XCTAssertEqual(again.ui.message?.tone, .attention)
+        XCTAssertEqual(again.ui.message?.text, Strings.text(.appsAlreadyProtected, .en, ["app": "Google Chrome"]))
+        XCTAssertFalse(again.ui.awaitingAdministrator)
         XCTAssertEqual(click(.unprotect("com.example.never")).effects, [])
         XCTAssertEqual(click(.setFreezeChildren("com.example.never", true)).effects, [])
         XCTAssertEqual(click(.setManualZone("Mars/Olympus")).effects, [], "a zone this Mac does not know")
@@ -114,6 +119,13 @@ final class WindowActions03Tests: XCTestCase {
         XCTAssertNil(ui.message, "a restart that worked shows in the apps themselves")
         WindowModel.received(&ui, .text(exitCode: CLIExit.error, output: "  could not restart  \n"), for: .relaunch([S.chrome]), language: .en)
         XCTAssertEqual(ui.message, WindowUIState.Message(text: "could not restart", tone: .problem))
+        // The helper takes no part in a restart: an app that did not quit is what stopped it, and the
+        // window says that, not that the helper refused (field review W4).
+        for answer in [WindowAnswer.refused, .unreachable] {
+            ui.message = nil
+            WindowModel.received(&ui, answer, for: .relaunch([S.chrome]), language: .en)
+            XCTAssertEqual(ui.message, WindowUIState.Message(text: t(.msgRestartNotDone), tone: .attention), "\(answer)")
+        }
         ui.message = nil
         WindowModel.received(&ui, .text(exitCode: CLIExit.ok, output: "fine"), for: .service(.environment(json: false)), language: .en)
         XCTAssertNil(ui.message, "the environment check has a page of its own for its result")

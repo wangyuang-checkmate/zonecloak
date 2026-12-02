@@ -115,6 +115,12 @@ public enum WindowModel {
     /// the same release, run in Terminal (it asks for the password once, through sudo). `nil` for a
     /// build that is no release ("0.3.0-dev") or does not say where it came from: there is no such
     /// script to point at, and the window then sends the user to the releases page.
+    /// The install command of this version, as the release page gives it; `nil` for a build that
+    /// is no release (a version that is not three numbers) or without a repository.
+    public static func installCommand(repository: String?, version: String) -> String? {
+        uninstallCommand(repository: repository, version: version).map { $0.replacingOccurrences(of: "/uninstall.sh", with: "/install.sh") }
+    }
+
     public static func uninstallCommand(repository: String?, version: String) -> String? {
         guard let releases = releasesAddress(repository: repository) else { return nil }
         let parts = version.split(separator: ".", omittingEmptySubsequences: false)
@@ -240,7 +246,13 @@ public enum WindowModel {
         case .setEnabled(let on):
             return admin(.setEnabled(on))
         case .protect(let app, let path):
-            guard !isListed(app), protected.count < HelperChannel.maxProtectedApps,
+            if isListed(app) {
+                // Picked again through "Other…": it is protected already (field review W7).
+                ui.message = WindowUIState.Message(text: t(.appsAlreadyProtected, ["app": Page.appName(app, path: path, input: input)]),
+                                                   tone: .attention)
+                return []
+            }
+            guard protected.count < HelperChannel.maxProtectedApps,
                   protectable(bundleID: app, path: path, userHome: input.userHome) else {
                 ui.message = WindowUIState.Message(text: t(.appsCannotProtect, ["app": Page.appName(app, path: path, input: input)]),
                                                    tone: .problem)
@@ -343,7 +355,17 @@ public enum WindowModel {
             case .unreachable: say(.msgUnreachable, .problem)
             case .text(let code, let output): show(&ui, code, output)
             }
-        case .runSelfTest, .relaunch, .checkExit, .dismissMigrationNotes:
+        case .relaunch:
+            // The helper takes no part in a restart: an app that did not quit (a question about
+            // unsaved work, a running job) is what stopped it (field review W4).
+            switch answer {
+            case .done: break
+            case .refused: say(.msgRestartNotDone, .attention)
+            case .notAuthorized: say(.msgNotAuthorized, .attention)
+            case .unreachable: say(.msgRestartNotDone, .attention)
+            case .text(let code, let output): show(&ui, code, output)
+            }
+        case .runSelfTest, .checkExit, .dismissMigrationNotes:
             switch answer {
             case .done: break
             case .refused: say(.msgRefused, .problem)
@@ -454,7 +476,11 @@ struct Page {
     func overview() -> [WindowSection] {
         // How the protection stands comes first; what changed with the move from 0.2 right after it,
         // until it has been read.
-        var sections = [WindowSection(id: "overview.status", rows: [.note(status())])]
+        var statusRows: [WindowRow] = [.note(status())]
+        if headline == .notInstalled, let command = WindowModel.installCommand(repository: input.repository, version: input.version) {
+            statusRows.append(.text(TextItem(id: "overview.status.command", text: command)))
+        }
+        var sections = [WindowSection(id: "overview.status", rows: statusRows)]
         if !input.migrationNotes.isEmpty { sections.append(migration()) }
         if input.protection.helperReachable && input.protection.enabled && !input.protection.reasons.isEmpty {
             sections.append(WindowSection(id: "overview.reasons", title: t(.reasonsTitle), rows: input.protection.reasons.map { group in
@@ -481,13 +507,24 @@ struct Page {
             return NoteItem(id: id, tone: .attention, title: t(.hlOffTitle), text: t(.hlOffText),
                             actions: [ActionItem(id: "overview.status.on", title: t(.btnTurnOn), action: .setEnabled(true),
                                                  style: .prominent, enabled: canAsk)])
+        case .notInstalled:
+            // The command follows as a row of its own; the buttons are those of the advice below.
+            return NoteItem(id: id, tone: .problem, title: t(.hlNotInstalledTitle), text: t(.hlNotInstalledText))
+        case .helperSilent:
+            return NoteItem(id: id, tone: .problem, title: t(.hlHelperSilentTitle), text: t(.hlHelperSilentText))
+        case .sessionEnding:
+            return NoteItem(id: id, tone: .attention, title: t(.hlSessionEndingTitle), text: t(.hlSessionEndingText))
         case .frozenByAgent:
             return NoteItem(id: id, tone: .problem, title: t(.hlAgentTitle), text: t(.hlAgentText))
         case .nothingProtected:
             return NoteItem(id: id, tone: .attention, title: t(.hlNothingTitle), text: t(.hlNothingText),
                             actions: [ActionItem(id: "overview.status.apps", title: t(.wAddApps), action: .go(.apps), style: .prominent)])
         case .frozen:
-            return NoteItem(id: id, tone: .attention, title: t(.hlFrozenTitle), text: t(.hlFrozenText))
+            // Always a way out: what each reason needs is listed below; switching protection off
+            // (an administrator approves it) lets the apps run whatever is wrong (field review W1).
+            return NoteItem(id: id, tone: .attention, title: t(.hlFrozenTitle), text: t(.hlFrozenText),
+                            actions: [ActionItem(id: "overview.status.off", title: t(.btnSwitchOffEllipsis), action: .setEnabled(false),
+                                                 enabled: canAsk)])
         case .thawing:
             return NoteItem(id: id, tone: .busy, title: t(.hlThawingTitle), text: t(.hlThawingText))
         case .protected:
@@ -542,6 +579,7 @@ struct Page {
     /// A short name of the advice for identifiers.
     static func adviceKey(_ advice: Advice) -> String {
         switch advice {
+        case .install: return "install"
         case .enableHelperInLoginItems: return "helper"
         case .enableAgentInLoginItems: return "agent"
         case .reinstall: return "reinstall"
@@ -553,6 +591,8 @@ struct Page {
         case .routeIPv6ThroughVPN: return "ipv6"
         case .pinOneNode: return "node"
         case .chooseAnotherNode: return "another"
+        case .exitNotTaken: return "nottaken"
+        case .stopZoneChanges: return "zoneguard"
         case .followAgain: return "follow"
         case .turnOffLocationServices: return "location"
         case .restartApps: return "restart"
@@ -597,6 +637,23 @@ struct Page {
         }
         let client = ["client": clientName ?? t(.adYourClient)]
         switch item {
+        case .install:
+            var actions: [ActionItem] = []
+            if let command = WindowModel.installCommand(repository: input.repository, version: input.version) {
+                actions.append(ActionItem(id: base + ".copy", title: t(.btnCopyCommand), action: .copy(command), style: .prominent))
+            }
+            if let address = WindowModel.releasesAddress(repository: input.repository) {
+                actions.append(ActionItem(id: base + ".releases", title: t(.wOpenReleases), action: .openURL(address)))
+            }
+            return note(.adInstallTitle, .adInstallText, actions)
+        case .exitNotTaken:
+            // After another node was chosen: a client nobody can read does not tell the agent, and
+            // Check Now saves waiting for the next check.
+            return note(.adNotTakenTitle, .adNotTakenText,
+                        inClient + [ActionItem(id: base + ".check", title: t(.btnCheckNow), action: .checkExitNow, enabled: exitCheckRuns)],
+                        client)
+        case .stopZoneChanges:
+            return note(.adZoneGuardTitle, .adZoneGuardText)
         case .enableHelperInLoginItems:
             return note(.adHelperTitle, .adHelperText, [loginItems])
         case .enableAgentInLoginItems:
@@ -622,8 +679,11 @@ struct Page {
         case .pinOneNode:
             return note(.adNodeTitle, .adNodeText, inClient, client)
         case .chooseAnotherNode:
+            // No way to the Zone page: a zone set by hand does not thaw the apps without a
+            // measured exit (field review LOCK-3). Check Now asks the services again.
             return note(.adAnotherTitle, .adAnotherText,
-                        inClient + [ActionItem(id: base + ".zone", title: t(.btnZonePage), action: .go(.zone))], client)
+                        inClient + [ActionItem(id: base + ".check", title: t(.btnCheckNow), action: .checkExitNow, enabled: exitCheckRuns)],
+                        client)
         case .followAgain:
             return note(.adFollowTitle, .adFollowText, [
                 ActionItem(id: base + ".follow", title: t(.btnFollowAgain), action: .followExit, style: .prominent, enabled: canAsk),
@@ -641,11 +701,20 @@ struct Page {
         }
     }
 
+    /// Whether the agent may measure the exit now, as it decides it itself
+    /// (`ExitFollow.requestsAllowed` with the helper's word on the path): while it may not, no
+    /// check runs, a check by hand included, and the window says so instead of "being checked"
+    /// (field review CI-4, W7).
+    var exitCheckRuns: Bool {
+        ExitFollow.requestsAllowed(pathClear: input.protection.pathClear, client: input.client)
+    }
+
     /// The exit as the window may show it.
     enum ExitShown: Equatable {
         case confirmed(ZoneID)
         case manual(ZoneID?)
         case checking
+        case notChecked
         case failed(ExitFollowStatus.Failure)
         case notAccepted
         case direct
@@ -658,7 +727,7 @@ struct Page {
         let agent = input.protection.exit
         func fromAgent() -> ExitShown {
             switch agent {
-            case .unconfirmed: return .checking
+            case .unconfirmed: return exitCheckRuns ? .checking : .notChecked
             case .failed(let failure): return .failed(failure)
             case .confirmed: return input.protection.helperReachable ? .notAccepted : .measuredHelperSilent
             case .direct: return .direct
@@ -695,6 +764,7 @@ struct Page {
             if let zone = zone { rows.append(.value(ValueItem(id: "overview.exit.zone", label: t(.exitZoneLabel), value: zoneFull(zone)))) }
             state = .exManual
         case .checking: state = .exChecking
+        case .notChecked: state = .exNotChecked
         case .failed(.unreachable): state = .exUnreachable
         case .failed(.noAgreement): state = .exNoAgreement
         case .failed(.exitMoved): state = .exMoved
@@ -714,12 +784,14 @@ struct Page {
             }
             rows.append(.value(ValueItem(id: "overview.exit.evidence", label: t(.exitEvidenceLabel), value: t(key))))
         }
-        // A check by hand only while the exit is followed: after "stopped" it is for an
-        // administrator to say, and a zone set by hand is not measured.
-        var following = input.helper.map { $0.following == .following } ?? true
+        // A check by hand while the agent may measure, and not after following stopped (that is
+        // for an administrator to say). With a zone set by hand too: the apps still run only on a
+        // measured exit, and a check by hand is what asks the location services again after they
+        // disagreed (field review LOCK-3).
+        var following = input.helper.map { $0.following != .stopped } ?? true
         if shown == .stoppedFollowing { following = false }
         rows.append(.actions(id: "overview.exit.buttons", [
-            ActionItem(id: "overview.exit.check", title: t(.btnCheckNow), action: .checkExitNow, enabled: following),
+            ActionItem(id: "overview.exit.check", title: t(.btnCheckNow), action: .checkExitNow, enabled: following && exitCheckRuns),
         ]))
         return WindowSection(id: "overview.exit", title: t(.exitTitle), rows: rows)
     }

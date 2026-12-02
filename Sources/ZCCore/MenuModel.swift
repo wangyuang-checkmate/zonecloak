@@ -337,6 +337,9 @@ extension MenuModel {
 
     static func headlineKey(_ headline: ProtectionHeadline) -> StringKey {
         switch headline {
+        case .notInstalled: return .menuHeadNotInstalled
+        case .helperSilent: return .menuHeadHelperSilent
+        case .sessionEnding: return .menuHeadSessionEnding
         case .connecting: return .menuHeadConnecting
         case .off: return .menuHeadOff
         case .frozenByAgent: return .menuHeadAgent

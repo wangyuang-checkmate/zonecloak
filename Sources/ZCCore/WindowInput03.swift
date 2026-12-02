@@ -206,8 +206,14 @@ public struct WindowInput03: Sendable {
 /// section. Worked out from the snapshot alone, in this order: what the helper last said about the
 /// switch, then whether it answers, then the protected list, then its lock.
 public enum ProtectionHeadline: String, CaseIterable, Sendable {
+    /// This copy was never installed: there is no system helper (field review INST-1).
+    case notInstalled
     /// The agent has just started and the helper has not answered yet.
     case connecting
+    /// The helper has not answered for the limit and the agent holds nothing to freeze.
+    case helperSilent
+    /// The session is ending: the lock is suspended for up to three minutes (field review LOCK-6).
+    case sessionEnding
     /// Protection is switched off (as the helper last said).
     case off
     /// The helper has not answered for the limit: ZoneCloak freezes the protected apps itself.
@@ -224,14 +230,18 @@ public enum ProtectionHeadline: String, CaseIterable, Sendable {
 
     public init(_ input: WindowInput03) {
         let protection = input.protection
-        if !protection.enabled {
+        if protection.helperInstalled == false {
+            self = .notInstalled
+        } else if !protection.enabled {
             self = .off
+        } else if protection.sessionEnding {
+            self = .sessionEnding
         } else if let helper = input.helper, helper.protectedApps.isEmpty {
             self = .nothingProtected
         } else if protection.agentFreezes {
             self = .frozenByAgent
         } else if !protection.helperReachable {
-            self = .connecting
+            self = protection.helperLongSilent ? .helperSilent : .connecting
         } else if protection.frozen {
             // Frozen with no reason is the thaw delay only while a clear period runs. A helper that
             // has just started holds a lock with neither (`LockState.fresh`): nothing has been
@@ -247,7 +257,7 @@ public enum ProtectionHeadline: String, CaseIterable, Sendable {
     public var appsStopped: Bool {
         switch self {
         case .frozen, .thawing, .frozenByAgent: return true
-        case .connecting, .off, .nothingProtected, .protected: return false
+        case .notInstalled, .connecting, .helperSilent, .sessionEnding, .off, .nothingProtected, .protected: return false
         }
     }
 }

@@ -45,7 +45,8 @@ final class WindowPages03Tests: XCTestCase {
             "configured": .protected, "fresh": .nothingProtected, "frozen": .frozen, "thawing": .thawing,
             "frozenByAgent": .frozenByAgent, "connecting": .connecting, "off": .off, "needsRestart": .protected,
             "unstable": .frozen, "stoppedFollowing": .frozen, "manualZone": .protected, "direct": .frozen, "notAccepted": .frozen,
-            "locationServices": .frozen, "clientLocked": .frozen,
+            "locationServices": .frozen, "clientLocked": .frozen, "notInstalled": .notInstalled, "helperSilent": .helperSilent,
+            "sessionEnding": .sessionEnding, "exitNotTaken": .frozen,
         ]
         for (name, headline) in expected {
             XCTAssertEqual(ProtectionHeadline(sample(name)), headline, name)
@@ -69,6 +70,81 @@ final class WindowPages03Tests: XCTestCase {
         XCTAssertEqual(ProtectionHeadline(S.input(S.helper(frozen: true))), .thawing)
         XCTAssertTrue(ProtectionHeadline.thawing.appsStopped)
         XCTAssertFalse(ProtectionHeadline.nothingProtected.appsStopped)
+    }
+
+    /// The 0.3.1 headlines (field review INST-1, W5, LOCK-6): never "frozen" for apps nothing freezes.
+    func testWhatIsSaidWhenThereIsNoHelperOrTheSessionEnds() {
+        // Never installed, whatever else the agent saw: the list it kept, a long silence.
+        XCTAssertEqual(ProtectionHeadline(S.input(S.helper(), silent: 60, installed: false)), .notInstalled)
+        XCTAssertEqual(ProtectionHeadline(S.input(nil, silent: 2, installed: false)), .notInstalled)
+        // Installed, silent for the limit, and nothing to freeze in its place: the helper is silent.
+        XCTAssertEqual(ProtectionHeadline(S.input(nil, silent: 20, holdsApps: false)), .helperSilent)
+        XCTAssertEqual(ProtectionHeadline(S.input(nil, silent: 2, holdsApps: false)), .connecting, "not silent for long yet")
+        // The session is ending: the lock is suspended, whatever it shows.
+        XCTAssertEqual(ProtectionHeadline(S.input(S.helper(frozen: true, reasons: [.noTunnel], sessionEnding: true))), .sessionEnding)
+        XCTAssertEqual(ProtectionHeadline(S.input(S.helper(enabled: false, sessionEnding: true))), .off)
+        for headline in [ProtectionHeadline.notInstalled, .helperSilent, .sessionEnding, .connecting] {
+            XCTAssertFalse(headline.appsStopped, "\(headline)")
+        }
+        // The menu has a line of its own for each.
+        let lines = ProtectionHeadline.allCases.map { Strings.text(MenuModel.headlineKey($0), .en) }
+        XCTAssertEqual(Set(lines).count, lines.count)
+    }
+
+    /// A copy that was never installed shows the install command and one way to run it: no
+    /// Login Items (there is no helper to allow), no frozen apps, no fixes (field review INST-1).
+    func testACopyThatWasNeverInstalledShowsTheInstallCommand() throws {
+        let page = build(sample("notInstalled"), .overview)
+        let status = try XCTUnwrap(note(page, "overview.status.note"))
+        XCTAssertEqual(status.title, t(.hlNotInstalledTitle))
+        XCTAssertEqual(status.actions, [], "the buttons are those of the advice, once")
+        let command = "curl -fsSL https://github.com/example/zonecloak/releases/download/v0.3.0/install.sh | bash"
+        XCTAssertEqual(WindowModel.installCommand(repository: "example/zonecloak", version: "0.3.0"), command)
+        let rows = page.sections.flatMap(\.rows)
+        XCTAssertTrue(rows.contains { if case .text(let item) = $0 { return item.id == "overview.status.command" && item.text == command }
+                                      return false })
+        let install = Page(input: sample("notInstalled"), ui: WindowUIState()).advice(.install)
+        XCTAssertEqual(install.actions.map(\.action), [.copy(command), .openURL("https://github.com/example/zonecloak/releases")])
+        XCTAssertEqual(install.actions.first?.style, .prominent)
+        let text = page.render().joined(separator: "\n")
+        for absent in [t(.adHelperTitle), t(.hlAgentTitle), t(.hlFrozenTitle), "Login Items"] {
+            XCTAssertFalse(text.contains(absent), absent)
+        }
+        // A development build has no release to point to: no command, no broken link.
+        XCTAssertNil(WindowModel.installCommand(repository: "example/zonecloak", version: "0.3.1-dev"))
+        XCTAssertNil(WindowModel.installCommand(repository: nil, version: "0.3.0"))
+    }
+
+    /// A frozen Overview always has a way out: switching protection off (an administrator's word).
+    func testAFrozenOverviewOffersToSwitchProtectionOff() throws {
+        for name in ["frozen", "unstable", "direct", "notAccepted", "locationServices", "clientLocked", "exitNotTaken"] {
+            let status = try XCTUnwrap(note(build(sample(name), .overview), "overview.status.note"), name)
+            XCTAssertEqual(status.actions.map(\.action), [.setEnabled(false)], name)
+            XCTAssertEqual(status.actions.first?.id, "overview.status.off")
+        }
+        // A question first: it loses the protection.
+        var ui = WindowUIState()
+        _ = WindowModel.reduce(&ui, .setEnabled(false), input: sample("frozen"))
+        XCTAssertNotNil(ui.pending)
+    }
+
+    /// The exit's state says when nothing is being checked, and why (field review CI-4).
+    func testAnExitNotBeingCheckedSaysSo() {
+        let frozen = build(sample("frozen"), .overview)
+        XCTAssertEqual(value(frozen, "overview.exit.state"), t(.exNotChecked))
+        XCTAssertEqual(frozen.control("overview.exit.check")?.enabled, false)
+        XCTAssertEqual(value(build(sample("exitNotTaken"), .overview), "overview.exit.state"), t(.exNotAccepted))
+    }
+
+    /// The located exit, refused again, has its step; its button checks again after another node
+    /// was chosen (field review W3).
+    func testAnExitTheHelperKeepsRefusingHasItsStep() {
+        let input = sample("exitNotTaken")
+        XCTAssertEqual(input.protection.whatToDo, [.exitNotTaken])
+        let made = Page(input: input, ui: WindowUIState()).advice(.exitNotTaken)
+        XCTAssertEqual(made.id, "overview.todo.nottaken")
+        XCTAssertEqual(made.text, t(.adNotTakenText, ["client": "Clash Verge Rev"]))
+        XCTAssertEqual(build(input, .overview).control("overview.exit.check")?.enabled, true)
     }
 
     /// A helper that has just started holds its lock frozen with no reason and no clear period:
@@ -146,6 +222,10 @@ final class WindowPages03Tests: XCTestCase {
         let page = Page(input: input, ui: WindowUIState())
         let client = WindowAction.openApp(path: "/Applications/Clash Verge.app")
         let expected: [(Advice, String, [WindowAction])] = [
+            (.install, "install", [.copy("curl -fsSL https://github.com/example/zonecloak/releases/download/v0.3.0/install.sh | bash"),
+                                   .openURL("https://github.com/example/zonecloak/releases")]),
+            (.exitNotTaken, "nottaken", [client, .checkExitNow]),
+            (.stopZoneChanges, "zoneguard", []),
             (.enableHelperInLoginItems, "helper", [.openSettings(.loginItems)]),
             (.enableAgentInLoginItems, "agent", [.openSettings(.loginItems)]),
             (.reinstall, "reinstall", [.openURL("https://github.com/example/zonecloak/releases")]),
@@ -156,7 +236,7 @@ final class WindowPages03Tests: XCTestCase {
             (.routeDNSThroughVPN, "dns", [client]),
             (.routeIPv6ThroughVPN, "ipv6", [client]),
             (.pinOneNode, "node", [client]),
-            (.chooseAnotherNode, "another", [client, .go(.zone)]),
+            (.chooseAnotherNode, "another", [client, .checkExitNow]),
             (.followAgain, "follow", [.followExit]),
             (.turnOffLocationServices, "location", [.openSettings(.locationServices)]),
             (.restartApps([S.chrome, S.slack]), "restart", [.restartApps([S.chrome, S.slack])]),
@@ -238,12 +318,18 @@ final class WindowPages03Tests: XCTestCase {
         XCTAssertEqual(value(build(direct, .overview), "overview.exit.evidence"), t(.evDirect))
     }
 
-    func testACheckByHandOnlyWhileTheExitIsFollowed() {
+    /// Check Now works whenever the agent would let a check go out: also with a zone set by hand, where
+    /// protected apps still wait for a measured exit (field review W1). Not after following stopped,
+    /// and not while the path to the exit is not clear (the agent would not send the request).
+    func testACheckByHandWheneverTheAgentWouldSendOne() {
         XCTAssertEqual(build(sample("configured"), .overview).control("overview.exit.check")?.enabled, true)
         XCTAssertEqual(build(sample("configured"), .overview).control("overview.exit.check")?.action, .checkExitNow)
         XCTAssertEqual(build(sample("stoppedFollowing"), .overview).control("overview.exit.check")?.enabled, false)
-        XCTAssertEqual(build(sample("manualZone"), .overview).control("overview.exit.check")?.enabled, false)
-        XCTAssertEqual(build(sample("connecting"), .overview).control("overview.exit.check")?.enabled, true)
+        XCTAssertEqual(build(sample("manualZone"), .overview).control("overview.exit.check")?.enabled, true)
+        // Before the helper answers, the agent measures nothing (ProtectionAgent.pathClear): no button
+        // that does nothing.
+        XCTAssertEqual(build(sample("connecting"), .overview).control("overview.exit.check")?.enabled, false)
+        XCTAssertEqual(build(sample("frozen"), .overview).control("overview.exit.check")?.enabled, false, "the path is not clear")
     }
 
     func testTheClientIsDescribedWithoutItsNode() {

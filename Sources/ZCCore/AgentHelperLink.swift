@@ -36,7 +36,10 @@ public enum AgentHelperLink {
     /// dialog; the self-test reads a few system tools as root.
     public static func timeout(for request: HelperRequest) -> Double {
         switch request {
-        case .admin: return 300
+        // The helper waits for the administrator's dialog for as long as it stays open; giving
+        // up earlier would say "nothing changed" before a late approval changes it, and keep
+        // every new request refused meanwhile (field review W6).
+        case .admin: return 3600
         case .selfTest: return 60
         case .status, .heartbeat, .submitExit, .sessionEnding, .sessionResumed: return 5
         }

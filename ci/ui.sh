@@ -352,10 +352,11 @@ s_gallery() {
   # The states that make a page look different, each on the page it is about.
   for sample in fresh frozen thawing frozenByAgent connecting off needsRestart unstable stoppedFollowing manualZone \
                 direct notAccepted locationServices clientLocked loginNeedsApproval fixes migrated waitingForAdmin \
-                zoneSearch checkRunning checkPassed checkFailed environmentFound manyApps longNames; do
+                zoneSearch checkRunning checkPassed checkFailed environmentFound manyApps longNames \
+                notInstalled helperSilent sessionEnding exitNotTaken; do
     picture "$sample-zh" "$sample" --lang zh || failed=1
   done
-  for sample in fresh frozen direct checkFailed environmentFound longNames; do
+  for sample in fresh frozen direct checkFailed environmentFound longNames notInstalled; do
     picture "$sample-en" "$sample" --lang en || failed=1
   done
   # The dark appearance: every page once.

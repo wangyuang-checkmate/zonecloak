@@ -389,6 +389,12 @@ public enum StringKey: String, CaseIterable, Sendable {
     case hlOffText
     case hlAgentTitle
     case hlAgentText
+    case hlNotInstalledTitle
+    case hlNotInstalledText
+    case hlHelperSilentTitle
+    case hlHelperSilentText
+    case hlSessionEndingTitle
+    case hlSessionEndingText
     case hlNothingTitle
     case hlNothingText
     case hlFrozenTitle
@@ -453,9 +459,14 @@ public enum StringKey: String, CaseIterable, Sendable {
     case adFakeIPText
     case adNodeTitle
     case adNodeText
+    case adInstallTitle
+    case adInstallText
+    case adNotTakenTitle
+    case adNotTakenText
+    case adZoneGuardTitle
+    case adZoneGuardText
     case adAnotherTitle
     case adAnotherText
-    case btnZonePage
     case adFollowTitle
     case adFollowText
     case adLocationTitle
@@ -475,6 +486,7 @@ public enum StringKey: String, CaseIterable, Sendable {
     case btnGotIt
     case btnTurnOn
     case btnSwitchOff
+    case btnSwitchOffEllipsis
     case btnSetByHand
     case exitTitle
     case exitZoneLabel
@@ -483,6 +495,7 @@ public enum StringKey: String, CaseIterable, Sendable {
     case exConfirmed
     case exManual
     case exChecking
+    case exNotChecked
     case exUnreachable
     case exNoAgreement
     case exMoved
@@ -593,6 +606,7 @@ public enum StringKey: String, CaseIterable, Sendable {
     case appsFootnote3
     case appsOffBanner
     case appsCannotProtect
+    case appsAlreadyProtected
     case zoneSub3
     case zoneAcceptedLabel
     case zoneNoneYet
@@ -628,6 +642,7 @@ public enum StringKey: String, CaseIterable, Sendable {
     case msgWaitingAdmin
     case msgNotAuthorized
     case msgRefused
+    case msgRestartNotDone
     case msgUnreachable
     case msgHelperSilent
     case msgProtectedChanged
@@ -652,6 +667,9 @@ public enum StringKey: String, CaseIterable, Sendable {
     case menuHeadConnecting
     case menuHeadOff
     case menuHeadAgent
+    case menuHeadNotInstalled
+    case menuHeadHelperSilent
+    case menuHeadSessionEnding
     case menuHeadNothing
     case menuHeadFrozen
     case menuHeadThawing
@@ -1136,7 +1154,8 @@ public enum Strings {
             return ("系统设置 > 网络 > Wi‑Fi（或以太网）> 详细信息… > DNS：手动填一个经隧道访问的 DNS 服务器（例如 VPN 客户端提供的 DNS 地址），或打开客户端里设置系统 DNS 的选项。网络自动下发的 DNS 会被系统绑在 Wi‑Fi 上，手动填的不会；路由器的地址则总是直接走 Wi‑Fi。",
                     "System Settings > Network > Wi‑Fi (or Ethernet) > Details… > DNS: enter by hand a DNS server the tunnel carries (the DNS address the VPN client offers, for example), or turn on the client's option that sets the system DNS. The system binds DNS handed out by the network to Wi‑Fi, but not servers entered by hand; the router's address is always reached straight over Wi‑Fi.")
         case .envAdviceDNSLocal:
-            return ("在客户端里用假 IP（fake-ip）模式，或让它的上游 DNS 也经代理查询。", "In the client, use fake-IP mode, or have its upstream DNS queries go through the proxy too.")
+            return ("在客户端里用假 IP（fake-ip）模式：那样域名在 VPN 里应答，ZoneCloak 也认可。否则请把系统 DNS 改成一个手动填写的公共 DNS 服务器，由客户端的 TUN 劫持到隧道里。",
+                    "Use fake-IP mode in the client: names are then answered inside the VPN, and ZoneCloak accepts it. Otherwise set the system DNS to a public server entered by hand, which the client's TUN takes into the tunnel.")
 
         case .envZoneIsTarget:
             return ("系统时区：就是 ZoneCloak 为 VPN 出口设定的时区，所有应用看到的都是它。",
@@ -1243,8 +1262,20 @@ public enum Strings {
                     "The protected apps are not frozen, whatever the VPN does. Switching protection on needs an administrator.")
         case .hlAgentTitle: return ("受保护的应用已被 ZoneCloak 冻结", "The protected apps are frozen by ZoneCloak")
         case .hlAgentText:
-            return ("系统助手已有一段时间没有应答，ZoneCloak 自己暂停了受保护的应用。等系统助手重新应答、一切检查无误后，它们会继续运行。",
-                    "The system helper has not answered for a while, so ZoneCloak has paused the protected apps itself. They go on once the helper answers again and everything is in order.")
+            return ("系统助手已有一段时间没有应答，ZoneCloak 自己暂停了受保护的应用。等系统助手重新应答、一切检查无误后，它们会继续运行。要让它们马上继续：在“登录项”里重新允许系统助手；或者运行“设置”页上的卸载命令。",
+                    "The system helper has not answered for a while, so ZoneCloak has paused the protected apps itself. They go on once the helper answers again and everything is in order. To let them go on now: allow the system helper again in Login Items, or run the uninstall command from the Settings page.")
+        case .hlNotInstalledTitle: return ("ZoneCloak 还没有安装", "ZoneCloak is not installed")
+        case .hlNotInstalledText:
+            return ("这一份 ZoneCloak 没有系统助手（例如是从下载的压缩包直接打开的），所以它不能改时区，也不能冻结应用。请在“终端”里运行下面的安装命令（不要加 sudo）；装好之后窗口会自己打开。",
+                    "This copy of ZoneCloak has no system helper (it was opened from the downloaded archive, for example), so it can neither set the time zone nor freeze apps. Run the install command below in Terminal (without sudo); the window opens by itself once it is installed.")
+        case .hlHelperSilentTitle: return ("系统助手没有应答", "The system helper does not answer")
+        case .hlHelperSilentText:
+            return ("在它重新应答之前，时区不会跟随出口，保护也无法开关。请按下面说的在“登录项”里允许它。",
+                    "Until it answers again, the time zone does not follow the exit and protection cannot be switched. Allow it in Login Items as described below.")
+        case .hlSessionEndingTitle: return ("正在注销、重启或关机", "Logging out, restarting or shutting down")
+        case .hlSessionEndingText:
+            return ("最多 3 分钟内受保护的应用不会被冻结，好让它们正常退出。注销被取消时，3 分钟后保护自动恢复。",
+                    "For up to three minutes the protected apps are not frozen, so that they can quit normally. If the logout was cancelled, protection comes back after those three minutes.")
         case .hlNothingTitle: return ("还没有受保护的应用", "No app is protected yet")
         case .hlNothingText:
             return ("把不能暴露你所在位置的应用加进来：只要 VPN 出口没有核实，ZoneCloak 就会冻结它们。",
@@ -1330,8 +1361,8 @@ public enum Strings {
                     "{client}: traffic does not go through the VPN (the exit is this Mac's own network, or the system proxy points at a client that is not running). Open the client and connect, with TUN mode and global mode on.")
         case .adDNSTitle: return ("让 DNS 查询也经过 VPN", "Send DNS queries through the VPN")
         case .adDNSText:
-            return ("{client}：DNS 查询发往了隧道之外的服务器。请在客户端里开启 DNS 劫持（dns-hijack）或假 IP DNS，或把 Wi-Fi 的 DNS 设为客户端提供的地址。",
-                    "{client}: DNS queries go to a server outside the tunnel. Turn on DNS hijacking (dns-hijack) or fake-IP DNS in the client, or set the Wi-Fi DNS to the address the client provides.")
+            return ("{client}：DNS 查询没有确定经过 VPN。通常的办法：在“系统设置 > 网络 > Wi‑Fi（或以太网）> 详细信息… > DNS”里手动填一个公共 DNS 服务器（客户端的 TUN 会把它劫持到隧道里），或打开客户端里设置系统 DNS 的选项。这台 Mac 上的程序回答 DNS 时，它必须用假 IP（fake-ip）模式；路由器的地址总是直接走 Wi‑Fi。",
+                    "{client}: DNS queries are not known to go through the VPN. The usual fix: in System Settings > Network > Wi‑Fi (or Ethernet) > Details… > DNS, enter a public DNS server by hand (the client's TUN takes it into the tunnel), or turn on the client's option that sets the system DNS. When a program on this Mac answers DNS, it has to be in fake-IP mode; the router's address is always reached straight over Wi‑Fi.")
         case .adIPv6Title: return ("让 IPv6 流量也经过 VPN", "Send IPv6 traffic through the VPN")
         case .adIPv6Text:
             return ("{client}：IPv6 流量走在隧道之外，而 ZoneCloak 在这个网络上没能关掉 IPv6。请在客户端的 TUN 设置里开启 IPv6。",
@@ -1346,17 +1377,28 @@ public enum Strings {
                     "{client}: switch to global mode with a node (not DIRECT), so that every connection goes through the VPN.")
         case .adFakeIPTitle: return ("在 VPN 客户端里打开假 IP（fake-ip）DNS", "Turn on fake-IP DNS in the VPN client")
         case .adFakeIPText:
-            return ("{client}：域名可能是在 VPN 之外查询的。请把 DNS 设为 fake-ip 模式（或开启 respect-rules），让查询也经过 VPN。",
-                    "{client}: names may be looked up outside the VPN. Set its DNS to fake-IP mode (or turn on respect-rules), so that lookups go through the VPN too.")
+            return ("{client}：回答这台 Mac 的 DNS 的程序给出的是真实地址，所以它自己去查域名，查询可能在 VPN 之外发出。请在客户端里把 DNS 设为假 IP（fake-ip）模式；或者在“系统设置 > 网络”里把 DNS 改成一个手动填写的公共 DNS 服务器，由客户端的 TUN 劫持。",
+                    "{client}: the program answering DNS on this Mac gives real addresses, so it looks names up itself, and the lookups may leave outside the VPN. Set the client's DNS to fake-IP mode, or set the DNS in System Settings > Network to a public server entered by hand, which the client's TUN takes into the tunnel.")
         case .adNodeTitle: return ("在 VPN 客户端里固定一个节点", "Choose one node in the VPN client")
         case .adNodeText:
             return ("{client}：出口在不同地区之间来回变化。请固定选一个节点，不要用按速度或负载自动选择的节点组。",
                     "{client}: the exit keeps changing between regions. Choose one node rather than a group that picks by speed or load.")
-        case .adAnotherTitle: return ("换一个节点，或手动设定时区", "Choose another node, or set the zone by hand")
+        case .adInstallTitle: return ("安装 ZoneCloak", "Install ZoneCloak")
+        case .adInstallText:
+            return ("拷贝安装命令，粘贴到“终端”里运行（不要加 sudo，安装器会自己询问一次密码）。已经打开的这一份可以随后退出。",
+                    "Copy the install command and run it in Terminal (without sudo: the installer asks for your password once itself). You can quit this copy afterwards.")
+        case .adNotTakenTitle: return ("换一个其他地区的节点", "Choose a node in another region")
+        case .adNotTakenText:
+            return ("{client}：系统助手两次都没有接受测得的出口。最常见的原因：出口在这台 Mac 原来的时区里，又看不出检测经过了节点，助手无法把它和本地网络区分开。请换一个其他地区的节点；能读到客户端的连接列表时，同一时区的出口也能核实。",
+                    "{client}: the system helper did not take the measured exit, twice. The usual reason: the exit is in this Mac's own time zone and nothing showed that the check went through a node, so the helper cannot tell it from this network. Choose a node in another region; when ZoneCloak can read the client's connection list, an exit in the same zone can be verified as well.")
+        case .adZoneGuardTitle: return ("让系统不再改回时区", "Stop the system from setting the zone back")
+        case .adZoneGuardText:
+            return ("有程序一再把系统时区改回去，ZoneCloak 暂停改回，最多 10 分钟后再试。请在“系统设置 > 通用 > 日期与时间”里关闭“自动设定时区”（并关闭定位服务），也不要手动改时区。",
+                    "Something keeps setting the system time zone back, so ZoneCloak waits before setting it again, at most ten minutes. Turn off “Set time zone automatically” in System Settings > General > Date & Time (and turn off Location Services), and do not change the zone by hand.")
+        case .adAnotherTitle: return ("换一个节点", "Choose another node")
         case .adAnotherText:
-            return ("{client}：几个定位服务对这个出口在哪个时区说法不一，一小时内不再为它查询。请换一个节点，或在“时区”页手动设定时区（需要管理员批准）。",
-                    "{client}: the location services did not agree on this exit's zone, and it is not looked up again for an hour. Choose another node, or set the zone by hand on the Zone page (an administrator approves it).")
-        case .btnZonePage: return ("前往“时区”页", "Go to the Zone page")
+            return ("{client}：这个出口没能定位：几个定位服务对它在哪个时区说法不一（一小时内不再为它查询），或者经这个节点联系不上它们。请换一个节点；“立即检查”会再问一次。手动设定时区不能让受保护的应用继续：它们只在测得的出口核实后运行。",
+                    "{client}: this exit could not be located: the location services did not agree on its zone (it is not looked up again for an hour), or could not be reached through this node. Choose another node; Check Now asks them again. Setting the zone by hand does not let the protected apps run: they run only once a measured exit is verified.")
         case .adFollowTitle: return ("让 ZoneCloak 重新跟随出口", "Let ZoneCloak follow the exit again")
         case .adFollowText:
             return ("一小时内出口所在地区变化了不止一次，跟随已停止。管理员可以让 ZoneCloak 重新跟随出口。",
@@ -1382,6 +1424,7 @@ public enum Strings {
         case .btnGotIt: return ("知道了", "Got It")
         case .btnTurnOn: return ("开启…", "Turn On…")
         case .btnSwitchOff: return ("关闭保护", "Switch Off")
+        case .btnSwitchOffEllipsis: return ("关闭保护…", "Switch Protection Off…")
         case .btnSetByHand: return ("手动设定", "Set by Hand")
 
         case .exitTitle: return ("VPN 出口", "VPN exit")
@@ -1389,8 +1432,9 @@ public enum Strings {
         case .exitStateLabel: return ("状态", "State")
         case .exitEvidenceLabel: return ("证据", "Evidence")
         case .exConfirmed: return ("已确认，稳定", "Confirmed and stable")
-        case .exManual: return ("由管理员手动设定（不测量）", "Set by hand by an administrator (not measured)")
+        case .exManual: return ("时区由管理员手动设定", "Zone set by hand by an administrator")
         case .exChecking: return ("尚未确认：正在检查", "Not confirmed yet: being checked")
+        case .exNotChecked: return ("尚未检查：先处理上面列出的问题", "Not checked: the items above come first")
         case .exUnreachable: return ("尚未确认：检查请求没有成功", "Not confirmed: the checks did not get through")
         case .exNoAgreement: return ("尚未确认：几个定位服务给出的时区不一致", "Not confirmed: the location services did not agree on a zone")
         case .exMoved: return ("尚未确认：检查期间出口地址变了", "Not confirmed: the exit address changed during the check")
@@ -1555,6 +1599,7 @@ public enum Strings {
             return ("ZoneCloak 保护“应用程序”文件夹、你自己的“应用程序”文件夹里的应用，以及 Apple 自带的应用（Safari、邮件……）。它从不冻结自己、VPN 客户端、访达和系统设置。",
                     "ZoneCloak protects apps in /Applications, in your own Applications folder and Apple's own apps (Safari, Mail…). It never freezes itself, a VPN client, Finder or System Settings.")
         case .appsOffBanner: return ("保护已关闭：无论 VPN 状态如何，这些应用都不会被冻结。", "Protection is off: these apps are not frozen, whatever the VPN does.")
+        case .appsAlreadyProtected: return ("{app} 已经在受保护的列表里。", "{app} is protected already.")
         case .appsCannotProtect:
             return ("{app} 不能加入保护：只有“应用程序”文件夹里的应用和 Apple 自带的应用可以，而且 VPN 客户端、访达、系统设置和 ZoneCloak 自己都不行。",
                     "{app} cannot be protected: only apps in an Applications folder and Apple's own apps can be, and never a VPN client, Finder, System Settings or ZoneCloak itself.")
@@ -1574,8 +1619,8 @@ public enum Strings {
                     "The system helper does not answer: this is what it said last, and nothing can be changed until it answers again.")
         case .zoneManualTitle: return ("手动设定时区", "Set the zone by hand")
         case .zoneManualAbout:
-            return ("手动设定时区后就不再跟随出口：无论 VPN 状态如何，应用看到的都是这个时区，冻结判断也把它当作已确认。这需要管理员批准。",
-                    "Setting the zone by hand stops following the exit: apps see this zone whatever the VPN does, and the lock takes it as confirmed. It needs an administrator.")
+            return ("手动设定时区后就不再跟随出口：无论 VPN 状态如何，系统时区都是这个时区。受保护的应用仍然只在测得的出口核实后运行。这需要管理员批准。",
+                    "Setting the zone by hand stops following the exit: the system zone stays this zone whatever the VPN does. The protected apps still run only once a measured exit is verified. It needs an administrator.")
         case .checkSub3:
             return ("这台 Mac 让其他应用看到了什么、系统助手在这里读得到什么，以及哪些藏不住。",
                     "What this Mac shows other apps, what the system helper can read here, and what cannot be hidden.")
@@ -1626,6 +1671,9 @@ public enum Strings {
         case .msgWaitingAdmin: return ("正在等待管理员批准…", "Waiting for an administrator to approve…")
         case .msgNotAuthorized: return ("没有做任何更改：没有管理员批准。", "Nothing was changed: no administrator approved it.")
         case .msgRefused: return ("系统助手拒绝了这个请求；它不说明原因。", "The system helper turned the request down; it does not say why.")
+        case .msgRestartNotDone:
+            return ("有的应用没有退出（可能在等你回答，比如是否保存），所以没有重新打开。处理完它的提问后再试一次。",
+                    "An app did not quit (it may be asking you something, such as whether to save), so it was not opened again. Answer it, then try again.")
         case .msgUnreachable: return ("没有做任何更改：系统助手没有应答。", "Nothing was changed: the system helper did not answer.")
         case .msgHelperSilent: return ("系统助手没有应答，现在无法更改。", "Nothing can be changed while the system helper does not answer.")
         case .msgProtectedChanged: return ("受保护的应用已更改。", "The protected apps were changed.")
@@ -1668,6 +1716,9 @@ public enum Strings {
         case .menuHeadConnecting: return ("ZoneCloak：正在等待系统助手", "ZoneCloak: waiting for the system helper")
         case .menuHeadOff: return ("ZoneCloak：保护已关闭", "ZoneCloak: protection is off")
         case .menuHeadAgent: return ("ZoneCloak：应用已冻结（系统助手无应答）", "ZoneCloak: apps frozen (the system helper is silent)")
+        case .menuHeadNotInstalled: return ("ZoneCloak：还没有安装", "ZoneCloak: not installed")
+        case .menuHeadHelperSilent: return ("ZoneCloak：系统助手没有应答", "ZoneCloak: the system helper does not answer")
+        case .menuHeadSessionEnding: return ("ZoneCloak：正在注销（暂不冻结）", "ZoneCloak: the session is ending (nothing is frozen)")
         case .menuHeadNothing: return ("ZoneCloak：还没有受保护的应用", "ZoneCloak: no app protected yet")
         case .menuHeadFrozen: return ("ZoneCloak：受保护的应用已冻结", "ZoneCloak: protected apps frozen")
         case .menuHeadThawing: return ("ZoneCloak：应用马上恢复运行", "ZoneCloak: apps go on in a moment")

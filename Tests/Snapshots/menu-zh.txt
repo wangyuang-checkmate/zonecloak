@@ -120,7 +120,7 @@ ZoneCloak：受保护的应用已冻结
 === clientLocked ===
 ZoneCloak：受保护的应用已冻结
 原因：网络
-⚠ 在 VPN 客户端里打开假 IP（fake-ip）DNS
+⚠ 让 DNS 查询也经过 VPN
 ---
 打开 ZoneCloak…
 ---
@@ -215,6 +215,38 @@ ZoneCloak：已受保护
 === longNames ===
 ZoneCloak：已受保护
 ⚠ 重启 Example Remote Desktop Connection Manager (Internal Preview Build)
+---
+打开 ZoneCloak…
+---
+退出 ZoneCloak…
+
+=== notInstalled ===
+ZoneCloak：还没有安装
+⚠ 安装 ZoneCloak
+---
+打开 ZoneCloak…
+---
+退出 ZoneCloak…
+
+=== helperSilent ===
+ZoneCloak：系统助手没有应答
+⚠ 在“登录项”里允许系统助手
+---
+打开 ZoneCloak…
+---
+退出 ZoneCloak…
+
+=== sessionEnding ===
+ZoneCloak：正在注销（暂不冻结）
+---
+打开 ZoneCloak…
+---
+退出 ZoneCloak…
+
+=== exitNotTaken ===
+ZoneCloak：受保护的应用已冻结
+原因：VPN 出口
+⚠ 换一个其他地区的节点
 ---
 打开 ZoneCloak…
 ---

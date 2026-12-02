@@ -17,6 +17,9 @@ import Foundation
 
 /// One thing the user can do, for the window to put into words and a button.
 public enum Advice: Hashable, Sendable, CustomStringConvertible, CustomReflectable {
+    /// This copy of ZoneCloak was never installed (no system helper: opened from the downloaded
+    /// archive, for example): run the install command (field review INST-1).
+    case install
     /// The system helper does not answer: allow it in System Settings → Login Items.
     case enableHelperInLoginItems
     /// ZoneCloak's agent is not running as a login item: allow it, or the apps freeze whenever it
@@ -42,9 +45,19 @@ public enum Advice: Hashable, Sendable, CustomStringConvertible, CustomReflectab
     case routeIPv6ThroughVPN
     /// The exit flips between regions: pin one node rather than a group that picks by latency.
     case pinOneNode
-    /// The location services did not agree on the exit's zone, and the address is not looked up
-    /// again for an hour: choose another node, or set the zone by hand.
+    /// The exit could not be located: the location services did not agree on its zone (the
+    /// address is not looked up again for an hour) or did not answer through this node. Choose
+    /// another node; Check Now asks again. A zone set by hand does not help: the apps run only on
+    /// a measured exit (field review LOCK-3).
     case chooseAnotherNode
+    /// The agent measured and located the exit, and the system helper did not take it, again: it
+    /// is in this Mac's own time zone and nothing showed the check went through a node (field
+    /// review LOCK-4, VC-7). Choose a node in another region.
+    case exitNotTaken
+    /// Something keeps setting the system time zone back, and ZoneCloak waits before it puts the
+    /// zone back again: turn off "Set time zone automatically" (and Location Services), and do not
+    /// change the zone by hand (field review HELPER-SIP-3, LOCK-5).
+    case stopZoneChanges
     /// Following stopped after too many region changes: an administrator says to follow again.
     case followAgain
     /// Location Services are on (or the automatic time zone, which needs them): Privacy & Security
@@ -57,25 +70,29 @@ public enum Advice: Hashable, Sendable, CustomStringConvertible, CustomReflectab
     /// The order they are shown in: what keeps everything frozen first, the apps to restart last.
     var rank: Int {
         switch self {
-        case .enableHelperInLoginItems: return 0
-        case .enableAgentInLoginItems: return 1
-        case .reinstall: return 2
-        case .connectVPN: return 3
-        case .turnOnTUN: return 4
-        case .switchClientToGlobal: return 5
-        case .enableFakeIP: return 6
-        case .routeDNSThroughVPN: return 7
-        case .routeIPv6ThroughVPN: return 8
-        case .pinOneNode: return 9
-        case .chooseAnotherNode: return 10
-        case .followAgain: return 11
-        case .turnOffLocationServices: return 12
-        case .restartApps: return 13
+        case .install: return 0
+        case .enableHelperInLoginItems: return 1
+        case .enableAgentInLoginItems: return 2
+        case .reinstall: return 3
+        case .connectVPN: return 4
+        case .turnOnTUN: return 5
+        case .switchClientToGlobal: return 6
+        case .enableFakeIP: return 7
+        case .routeDNSThroughVPN: return 8
+        case .routeIPv6ThroughVPN: return 9
+        case .pinOneNode: return 10
+        case .chooseAnotherNode: return 11
+        case .exitNotTaken: return 12
+        case .followAgain: return 13
+        case .turnOffLocationServices: return 14
+        case .stopZoneChanges: return 15
+        case .restartApps: return 16
         }
     }
 
     public var description: String {
         switch self {
+        case .install: return "install"
         case .enableHelperInLoginItems: return "enable the helper in Login Items"
         case .enableAgentInLoginItems: return "enable the agent in Login Items"
         case .reinstall: return "reinstall"
@@ -87,6 +104,8 @@ public enum Advice: Hashable, Sendable, CustomStringConvertible, CustomReflectab
         case .routeIPv6ThroughVPN: return "route IPv6 through the VPN"
         case .pinOneNode: return "pin one node"
         case .chooseAnotherNode: return "choose another node"
+        case .exitNotTaken: return "the exit was not taken"
+        case .stopZoneChanges: return "stop changing the zone"
         case .followAgain: return "follow again"
         case .turnOffLocationServices: return "turn off Location Services"
         case .restartApps(let apps): return "restart \(apps.count) apps"
@@ -115,8 +134,14 @@ public struct ProtectionSnapshot: Equatable, Sendable, CustomStringConvertible, 
 
     /// The helper answers.
     public let helperReachable: Bool
-    /// The helper has not answered for the limit: the agent freezes the protected apps itself
-    /// (unless the helper last said protection was off).
+    /// The helper has not answered for the limit (or never did).
+    public let helperLongSilent: Bool
+    /// Whether this copy is installed with its system helper (the helper's public pin file is
+    /// there); `nil` when not known. A copy opened from the downloaded archive is not.
+    public let helperInstalled: Bool?
+    /// The helper has not answered for the limit and the agent holds apps to freeze: it freezes
+    /// them itself (unless the helper last said protection was off). With no app to hold, nothing
+    /// is frozen and nothing is said to be (field review CI-6, W7).
     public let agentFreezes: Bool
     /// Protection is on, as the helper last said (in this run of the agent, or as the agent kept
     /// it on disk: `enabledBefore`); taken as on when it never did.
@@ -139,6 +164,13 @@ public struct ProtectionSnapshot: Equatable, Sendable, CustomStringConvertible, 
     public let exit: ExitFollowStatus
     /// The exit as the helper composed it; `nil` while the helper does not answer.
     public let helperExit: ExitState?
+    /// The session is ending (as the helper says): the lock is suspended for up to three minutes,
+    /// whatever it shows (field review LOCK-6).
+    public let sessionEnding: Bool
+    /// The agent's measuring is allowed by the helper's word: it answers, protection is on, the
+    /// session is not ending, and its lock names no network reason (`ProtectionAgent.pathClear`).
+    /// The window tells a check that cannot run from one that runs (field review CI-4).
+    public let pathClear: Bool
 
     /// - Parameters:
     ///   - helper: the helper's last status; `nil` when it has not answered.
@@ -150,18 +182,30 @@ public struct ProtectionSnapshot: Equatable, Sendable, CustomStringConvertible, 
     ///   - agentIsLoginItem: whether the agent runs as the login item the installer set up
     ///     (`ZC_STARTED_BY`); `nil` when not known.
     ///   - appsToRestart: the protected apps the agent found keeping the zone they started with.
+    ///   - agentHoldsApps: whether the agent holds apps it would freeze itself (the helper's last
+    ///     list or the one it kept, or a freeze of its own under way).
+    ///   - helperInstalled: whether this copy is installed with its system helper; `nil` when not known.
+    ///   - exitNotTaken: the agent's located exit was submitted again and the helper still did
+    ///     not take it.
     public init(helper: HelperStatus?, client: ClientObservation?, exit: ExitFollowStatus, dnsFakeIP: Bool?, helperSilentFor: Double?,
-                agentIsLoginItem: Bool? = nil, appsToRestart: [BundleID] = [], enabledBefore: Bool? = nil) {
+                agentIsLoginItem: Bool? = nil, appsToRestart: [BundleID] = [], enabledBefore: Bool? = nil, agentHoldsApps: Bool = true,
+                helperInstalled: Bool? = nil, exitNotTaken: Bool = false) {
         // A silence that is no number is taken for a long one.
         let longSilent = helperSilentFor.map { !($0 < ProtectionSnapshot.helperSilenceLimit) } ?? (helper == nil)
         let reachable = helper != nil && !longSilent
         let enabled = helper?.enabled ?? enabledBefore ?? true
+        let notInstalled = helperInstalled == false
         helperReachable = reachable
+        helperLongSilent = longSilent
+        self.helperInstalled = helperInstalled
         self.enabled = enabled
-        agentFreezes = longSilent && enabled
+        // A copy that was never installed holds nothing; it says so, and freezes nothing.
+        agentFreezes = longSilent && enabled && agentHoldsApps && !notInstalled
         frozen = reachable ? helper?.lock.frozen == true : agentFreezes
         isProtected = reachable && enabled && !frozen
+        sessionEnding = reachable && helper?.sessionEnding == true
         let lockReasons = reachable ? helper?.lock.reasons ?? [] : []
+        pathClear = reachable && enabled && !sessionEnding && !lockReasons.contains { $0.kind == .network }
         reasons = LockReasonKind.allCases.compactMap { kind in
             let ofKind = lockReasons.filter { $0.kind == kind }
             return ofKind.isEmpty ? nil : ReasonGroup(kind: kind, reasons: ofKind)
@@ -173,6 +217,13 @@ public struct ProtectionSnapshot: Equatable, Sendable, CustomStringConvertible, 
 
         var advice: [Advice] = []
         func add(_ item: Advice) { if !advice.contains(item) { advice.append(item) } }
+        // Not installed: installing is the one thing to do; the Login Items it would point to do
+        // not exist (field review INST-1).
+        if notInstalled {
+            add(.install)
+            whatToDo = advice
+            return
+        }
         if longSilent { add(.enableHelperInLoginItems) }
         if agentIsLoginItem == false { add(.enableAgentInLoginItems) }
         if enabled {
@@ -180,21 +231,29 @@ public struct ProtectionSnapshot: Equatable, Sendable, CustomStringConvertible, 
             // carries the traffic: when the VPN is down, connecting it is the one thing to do.
             let tunnelMissing = lockReasons.contains { [.offline, .noTunnel, .proxyOnly, .proxyNotListening, .automaticProxy,
                                                         .routeUnknown, .clientTunOff, .exitDirect].contains($0) }
+            // Every reason that can last has a step the user can take (field review W1, LOCK-1):
+            // a frozen Overview with nothing to do is a dead end.
             for reason in lockReasons {
                 switch reason {
-                case .locationServicesOn, .automaticZoneOn: add(.turnOffLocationServices)
+                case .locationServicesOn, .automaticZoneOn, .locationServicesUnreadable, .automaticZoneUnreadable:
+                    add(.turnOffLocationServices)
                 case .clientNotGlobal: add(.switchClientToGlobal)
-                case .clientTunOff, .noTunnel, .proxyOnly, .automaticProxy: add(.turnOnTUN)
+                case .clientTunOff, .noTunnel, .proxyOnly, .automaticProxy, .routeUnknown: add(.turnOnTUN)
                 case .exitDirect, .proxyNotListening: add(.connectVPN)
                 case .dnsOutsideTunnel where !tunnelMissing: add(.routeDNSThroughVPN)
+                // A program on this Mac answers DNS: in fake-IP mode it would have passed, so it
+                // answered for real (fake-IP is the step), or it has not been probed yet (pointing
+                // the system DNS into the tunnel always works).
+                case .dnsUnknown where !tunnelMissing: add(dnsFakeIP == false ? .enableFakeIP : .routeDNSThroughVPN)
                 // The helper turns IPv6 off itself where it can; the advice is for where it cannot.
                 case .ipv6OutsideTunnel where !tunnelMissing && helper?.fixes[.ipv6OffOnPhysical] != .applied:
                     add(.routeIPv6ThroughVPN)
-                case .dnsUnknown where dnsFakeIP != true: add(.enableFakeIP)
+                case .ipv6Unknown where !tunnelMissing: add(.routeIPv6ThroughVPN)
                 case .exitUnstable: add(.pinOneNode)
                 case .exitStoppedFollowing: add(.followAgain)
                 case .agentSilent: add(.enableAgentInLoginItems)
                 case .agentNotRegistered: add(.reinstall)
+                case .zoneMismatch where helper?.zoneGuardAlarm == true: add(.stopZoneChanges)
                 default: break
                 }
             }
@@ -204,7 +263,8 @@ public struct ProtectionSnapshot: Equatable, Sendable, CustomStringConvertible, 
                 if state.tunEnabled == false { add(.turnOnTUN) }
             }
             if exit == .unstable { add(.pinOneNode) }
-            if exit == .failed(.noAgreement) { add(.chooseAnotherNode) }
+            if exit == .failed(.noAgreement) || exit == .failed(.unreachable) { add(.chooseAnotherNode) }
+            if exitNotTaken { add(.exitNotTaken) }
             if exit == .stoppedFollowing || (reachable && helper?.following == .stopped) { add(.followAgain) }
         }
         let restart = Array(Set(appsToRestart)).sorted()
