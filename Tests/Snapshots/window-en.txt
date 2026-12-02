@@ -69,6 +69,7 @@ Fake-IP DNS: Yes: names are answered inside the VPN
 
 ! The protected apps are frozen
   They are paused, not quit: their windows stay as they are, and they go on where they stopped once everything below is in order.
+  [Switch Protection Off…]
 
 ## What is not in order
 ! Network
@@ -84,8 +85,8 @@ Fake-IP DNS: Yes: names are answered inside the VPN
   [Open Clash Verge]
 
 ## VPN exit
-State: Not confirmed yet: being checked
-[Check Now]
+State: Not checked: the items above come first
+[Check Now —]
 
 ## VPN client
 Client: Clash Verge Rev
@@ -143,7 +144,7 @@ Fake-IP DNS: Yes: names are answered inside the VPN
 # Overview
 
 !! The protected apps are frozen by ZoneCloak
-  The system helper has not answered for a while, so ZoneCloak has paused the protected apps itself. They go on once the helper answers again and everything is in order.
+  The system helper has not answered for a while, so ZoneCloak has paused the protected apps itself. They go on once the helper answers again and everything is in order. To let them go on now: allow the system helper again in Login Items, or run the uninstall command from the Settings page.
 
 ## What to do
 ! Allow the system helper in Login Items
@@ -153,7 +154,7 @@ Fake-IP DNS: Yes: names are answered inside the VPN
 ## VPN exit
 State: Measured by ZoneCloak; the system helper does not answer
 Evidence: The check went through a node of the VPN client
-[Check Now]
+[Check Now —]
 
 ## VPN client
 Client: Clash Verge Rev
@@ -182,8 +183,8 @@ Fake-IP DNS: Yes: names are answered inside the VPN
   ZoneCloak has just started; the system helper has not answered yet.
 
 ## VPN exit
-State: Not confirmed yet: being checked
-[Check Now]
+State: Not checked: the items above come first
+[Check Now —]
 
 ## VPN client
 Client: Clash Verge Rev
@@ -206,7 +207,7 @@ Fake-IP DNS: Yes: names are answered inside the VPN
 Exit zone: Tokyo — Asia/Tokyo · UTC+9
 State: Confirmed and stable
 Evidence: The check went through a node of the VPN client
-[Check Now]
+[Check Now —]
 
 ## VPN client
 Client: Clash Verge Rev
@@ -311,6 +312,7 @@ Fake-IP DNS: Yes: names are answered inside the VPN
 
 ! The protected apps are frozen
   They are paused, not quit: their windows stay as they are, and they go on where they stopped once everything below is in order.
+  [Switch Protection Off…]
 
 ## What is not in order
 ! VPN exit
@@ -350,6 +352,7 @@ Fake-IP DNS: Yes: names are answered inside the VPN
 
 ! The protected apps are frozen
   They are paused, not quit: their windows stay as they are, and they go on where they stopped once everything below is in order.
+  [Switch Protection Off…]
 
 ## What is not in order
 ! VPN exit
@@ -394,7 +397,7 @@ Chosen by: Set by hand by an administrator
 [Follow the Exit Again…]
 
 ## Set the zone by hand
-Setting the zone by hand stops following the exit: apps see this zone whatever the VPN does, and the lock takes it as confirmed. It needs an administrator.
+Setting the zone by hand stops following the exit: the system zone stays this zone whatever the VPN does. The protected apps still run only once a measured exit is verified. It needs an administrator.
 {Search by city or zone name, such as Tokyo or Asia/Tokyo}
 ( ) Shanghai  Asia/Shanghai · UTC+8
 ( ) Hong Kong  Asia/Hong_Kong · UTC+8
@@ -421,6 +424,7 @@ Setting the zone by hand stops following the exit: apps see this zone whatever t
 
 ! The protected apps are frozen
   They are paused, not quit: their windows stay as they are, and they go on where they stopped once everything below is in order.
+  [Switch Protection Off…]
 
 ## What is not in order
 ! VPN exit
@@ -461,6 +465,7 @@ Fake-IP DNS: Not known
 
 ! The protected apps are frozen
   They are paused, not quit: their windows stay as they are, and they go on where they stopped once everything below is in order.
+  [Switch Protection Off…]
 
 ## What is not in order
 ! VPN exit
@@ -496,6 +501,7 @@ Fake-IP DNS: Yes: names are answered inside the VPN
 
 ! The protected apps are frozen
   They are paused, not quit: their windows stay as they are, and they go on where they stopped once everything below is in order.
+  [Switch Protection Off…]
 
 ## What is not in order
 ! System settings
@@ -537,21 +543,22 @@ Fake-IP DNS: Yes: names are answered inside the VPN
 
 ! The protected apps are frozen
   They are paused, not quit: their windows stay as they are, and they go on where they stopped once everything below is in order.
+  [Switch Protection Off…]
 
 ## What is not in order
 ! Network
   Where DNS lookups go cannot be told: a program on this Mac answers them, and it is not known to send them through the VPN.
 
 ## What to do
-! Turn on fake-IP DNS in the VPN client
-  Clash Verge Rev: names may be looked up outside the VPN. Set its DNS to fake-IP mode (or turn on respect-rules), so that lookups go through the VPN too.
+! Send DNS queries through the VPN
+  Clash Verge Rev: DNS queries are not known to go through the VPN. The usual fix: in System Settings > Network > Wi‑Fi (or Ethernet) > Details… > DNS, enter a public DNS server by hand (the client's TUN takes it into the tunnel), or turn on the client's option that sets the system DNS. When a program on this Mac answers DNS, it has to be in fake-IP mode; the router's address is always reached straight over Wi‑Fi.
   [Open Clash Verge]
 
 ## VPN exit
 Exit zone: Tokyo — Asia/Tokyo · UTC+9
 State: Confirmed and stable
 Evidence: Not verified: the VPN client's interface could not tell
-[Check Now]
+[Check Now —]
 
 ## VPN client
 Client: Clash Verge Rev
@@ -735,7 +742,7 @@ Zone set by ZoneCloak: Tokyo — Asia/Tokyo · UTC+9
 Chosen by: Following the VPN exit
 
 ## Set the zone by hand
-Setting the zone by hand stops following the exit: apps see this zone whatever the VPN does, and the lock takes it as confirmed. It needs an administrator.
+Setting the zone by hand stops following the exit: the system zone stays this zone whatever the VPN does. The protected apps still run only once a measured exit is verified. It needs an administrator.
 {to}
 ( ) Tokyo  Asia/Tokyo · UTC+9
 ( ) Toronto  America/Toronto · UTC-5
@@ -1086,6 +1093,126 @@ Notes
 
 = The system helper turned the request down; it does not say why.  [OK]
 
+=== notInstalled · overview ===
+[Overview (1)] | Apps | Time Zone | Self-check | Settings
+# Overview
+
+!! ZoneCloak is not installed
+  This copy of ZoneCloak has no system helper (it was opened from the downloaded archive, for example), so it can neither set the time zone nor freeze apps. Run the install command below in Terminal (without sudo); the window opens by itself once it is installed.
+| curl -fsSL https://github.com/example/zonecloak/releases/download/v0.3.0/install.sh | bash
+
+## What to do
+! Install ZoneCloak
+  Copy the install command and run it in Terminal (without sudo: the installer asks for your password once itself). You can quit this copy afterwards.
+  [Copy the Command] [Open the Releases Page]
+
+## VPN exit
+State: Not checked: the items above come first
+[Check Now —]
+
+## VPN client
+Client: Clash Verge Rev
+Interface: Read: global mode, TUN on
+Fake-IP DNS: Yes: names are answered inside the VPN
+
+=== helperSilent · overview ===
+[Overview (1)] | Apps | Time Zone | Self-check | Settings
+# Overview
+
+!! The system helper does not answer
+  Until it answers again, the time zone does not follow the exit and protection cannot be switched. Allow it in Login Items as described below.
+
+## What to do
+! Allow the system helper in Login Items
+  The system helper does not answer. In System Settings > General > Login Items & Extensions, turn on ZoneCloak's helper under Allow in the Background (it may be listed as dev.lumen.helper, from an unknown developer).
+  [Open Login Items]
+
+## VPN exit
+State: Not checked: the items above come first
+[Check Now —]
+
+## VPN client
+Client: Clash Verge Rev
+Interface: Read: global mode, TUN on
+Fake-IP DNS: Yes: names are answered inside the VPN
+
+## Privacy fixes
+[Done] Region format follows the exit
+  Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
+
+=== sessionEnding · overview ===
+[Overview] | Apps | Time Zone | Self-check | Settings
+# Overview
+
+! Logging out, restarting or shutting down
+  For up to three minutes the protected apps are not frozen, so that they can quit normally. If the logout was cancelled, protection comes back after those three minutes.
+
+## VPN exit
+Exit zone: Tokyo — Asia/Tokyo · UTC+9
+State: Confirmed and stable
+Evidence: The check went through a node of the VPN client
+[Check Now —]
+
+## VPN client
+Client: Clash Verge Rev
+Interface: Read: global mode, TUN on
+Fake-IP DNS: Yes: names are answered inside the VPN
+
+## Privacy fixes
+[Done] Location Services off
+  Apps cannot ask where this Mac is (Find My cannot locate it either).
+[Done] Stored city removed
+  Apps can no longer read the city the system had kept.
+[Done] Generic computer name
+  The computer name, local host name and host name name the model, not you.
+[Waiting] IPv6 off on Wi‑Fi and Ethernet
+  Done only while Wi‑Fi or Ethernet holds a public IPv6 address from the provider and the network has IPv4; that is not the case now.
+[Done] Region format follows the exit
+  Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
+[Done] Wi‑Fi name kept out of ipconfig
+  ipconfig does not name the Wi‑Fi network this Mac is on.
+
+=== exitNotTaken · overview ===
+[Overview (1)] | Apps | Time Zone | Self-check | Settings
+# Overview
+
+! The protected apps are frozen
+  They are paused, not quit: their windows stay as they are, and they go on where they stopped once everything below is in order.
+  [Switch Protection Off…]
+
+## What is not in order
+! VPN exit
+  The VPN exit has not been confirmed since ZoneCloak started, this Mac woke or the network changed.
+
+## What to do
+! Choose a node in another region
+  Clash Verge Rev: the system helper did not take the measured exit, twice. The usual reason: the exit is in this Mac's own time zone and nothing showed that the check went through a node, so the helper cannot tell it from this network. Choose a node in another region; when ZoneCloak can read the client's connection list, an exit in the same zone can be verified as well.
+  [Open Clash Verge] [Check Now]
+
+## VPN exit
+State: Measured, but not accepted by the system helper
+Evidence: Not verified: the VPN client's interface could not tell
+[Check Now]
+
+## VPN client
+Client: Clash Verge Rev
+Interface: Locked: it needs a secret ZoneCloak cannot read
+Fake-IP DNS: Not known
+
+## Privacy fixes
+[Done] Location Services off
+  Apps cannot ask where this Mac is (Find My cannot locate it either).
+[Done] Stored city removed
+  Apps can no longer read the city the system had kept.
+[Done] Generic computer name
+  The computer name, local host name and host name name the model, not you.
+[Waiting] IPv6 off on Wi‑Fi and Ethernet
+  Done only while Wi‑Fi or Ethernet holds a public IPv6 address from the provider and the network has IPv4; that is not the case now.
+[Done] Region format follows the exit
+  Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
+[Done] Wi‑Fi name kept out of ipconfig
+  ipconfig does not name the Wi‑Fi network this Mac is on.
+
 === configured · apps ===
 Overview | [Apps] | Time Zone | Self-check | Settings
 # Apps
@@ -1135,7 +1262,7 @@ Zone set by ZoneCloak: Tokyo — Asia/Tokyo · UTC+9
 Chosen by: Following the VPN exit
 
 ## Set the zone by hand
-Setting the zone by hand stops following the exit: apps see this zone whatever the VPN does, and the lock takes it as confirmed. It needs an administrator.
+Setting the zone by hand stops following the exit: the system zone stays this zone whatever the VPN does. The protected apps still run only once a measured exit is verified. It needs an administrator.
 {Search by city or zone name, such as Tokyo or Asia/Tokyo}
 ( ) Shanghai  Asia/Shanghai · UTC+8
 ( ) Hong Kong  Asia/Hong_Kong · UTC+8
@@ -1249,7 +1376,7 @@ Zone set by ZoneCloak: Tokyo — Asia/Tokyo · UTC+9
 Chosen by: Following the VPN exit
 
 ## Set the zone by hand
-Setting the zone by hand stops following the exit: apps see this zone whatever the VPN does, and the lock takes it as confirmed. It needs an administrator.
+Setting the zone by hand stops following the exit: the system zone stays this zone whatever the VPN does. The protected apps still run only once a measured exit is verified. It needs an administrator.
 {Search by city or zone name, such as Tokyo or Asia/Tokyo}
 ( ) Shanghai  Asia/Shanghai · UTC+8
 ( ) Hong Kong  Asia/Hong_Kong · UTC+8

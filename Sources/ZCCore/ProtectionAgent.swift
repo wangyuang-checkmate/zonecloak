@@ -264,6 +264,8 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
     var lastSentReport: AgentReport?
     var launched: [Int32] = []
     var lastSubmitAt: Double?
+    /// How often the last submission was sent again because the helper still said unconfirmed.
+    var resubmissions = 0
     var nextDNSProbe: Double
     var dnsInFlight = false
     var dnsOwed = false
@@ -332,9 +334,17 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
         helper != nil && helperSilentFor(at: time) < ProtectionSnapshot.helperSilenceLimit
     }
 
-    public func snapshot(at time: AgentTime, appsToRestart: [BundleID] = []) -> ProtectionSnapshot {
+    public func snapshot(at time: AgentTime, appsToRestart: [BundleID] = [], helperInstalled: Bool? = nil) -> ProtectionSnapshot {
         ProtectionSnapshot(helper: helper, client: client, exit: exit.status, dnsFakeIP: dnsFakeIP, helperSilentFor: helperSilentFor(at: time),
-                           agentIsLoginItem: startedByLaunchd, appsToRestart: appsToRestart, enabledBefore: persisted.enabled)
+                           agentIsLoginItem: startedByLaunchd, appsToRestart: appsToRestart, enabledBefore: persisted.enabled,
+                           agentHoldsApps: ownFreeze == .frozen || !fallbackApps.isEmpty, helperInstalled: helperInstalled,
+                           exitNotTaken: exitNotTaken(at: time))
+    }
+
+    /// The located exit was sent again and the helper still did not take it: not a helper that
+    /// restarted and forgot (one resubmission settles that), but a refusal (field review LOCK-4).
+    public func exitNotTaken(at time: AgentTime) -> Bool {
+        resubmissions >= 1 && resubmitWanted(time)
     }
 
     /// What ExitFollow's echo said about the exit the agent confirmed last.
@@ -474,6 +484,7 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
                 lastProposal = proposal
                 lastSubmission = submission
                 lastSubmitAt = time.mono
+                resubmissions = 0
                 out.append(.send(.submitExit(submission)))
             case .status:
                 break
@@ -494,6 +505,7 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
     mutating func resubmitIfDue(_ time: AgentTime, _ out: inout [ProtectionAgentAction]) {
         guard resubmitDue(time), let submission = lastSubmission else { return }
         lastSubmitAt = time.mono
+        resubmissions += 1
         out.append(.send(.submitExit(submission)))
     }
 

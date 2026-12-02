@@ -376,10 +376,10 @@ public final class AgentService {
         host.log("asking the system helper, with an administrator: \(request)")
         host.sendAdmin(request) { [weak self] reply in
             guard let self = self else { return }
-            if reply == .accepted {
-                if case .manualZone(nil) = request { self.step(.manualCheck) }
-                self.refreshStatus()
-            }
+            if reply == .accepted, case .manualZone(nil) = request { self.step(.manualCheck) }
+            // Whatever the answer: a request the helper carried out after all (an approval that
+            // came late) shows at once (field review W6).
+            self.refreshStatus()
             completion(reply)
         }
     }

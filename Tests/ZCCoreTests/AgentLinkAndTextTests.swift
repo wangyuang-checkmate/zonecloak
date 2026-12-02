@@ -26,7 +26,8 @@ final class AgentLinkAndTextTests: XCTestCase {
         XCTAssertEqual(AgentHelperLink.timeout(for: .status), 5)
         XCTAssertEqual(AgentHelperLink.timeout(for: .heartbeat(AgentReport(version: "0.3.0", exit: .unconfirmed))), 5)
         XCTAssertEqual(AgentHelperLink.timeout(for: .selfTest), 60)
-        XCTAssertEqual(AgentHelperLink.timeout(for: .setEnabled(false)), 300)
+        // As long as the helper waits for the dialog (field review W6).
+        XCTAssertEqual(AgentHelperLink.timeout(for: .setEnabled(false)), 3600)
         XCTAssertEqual(AgentHelperLink.machService, "dev.lumen.helper")
     }
 

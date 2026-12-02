@@ -44,8 +44,11 @@ final class WindowContent03Tests: XCTestCase {
             // No placeholder is left unfilled (a search field is written in braces by the text form).
             let unfilled = all.split(separator: "\n").filter { $0.contains("{") && !$0.hasPrefix("{") }
             XCTAssertEqual(unfilled, [], place)
-            // The one command the window gives is the uninstaller, on the settings page, as text to copy.
-            if page != .settings { XCTAssertFalse(all.contains("curl "), "\(place): \(all)") }
+            // The commands the window gives, as text to copy: the uninstaller on the settings page, and
+            // the installer on the Overview of a copy that was never installed (field review INST-1).
+            let installer = page == .overview && WindowSamples.sample(name).map { ProtectionHeadline($0.input) } == .notInstalled
+            if page != .settings && !installer { XCTAssertFalse(all.contains("curl "), "\(place): \(all)") }
+            if installer { XCTAssertTrue(all.contains("/install.sh | bash"), place) }
             XCTAssertFalse(all.contains(" --"), place)
         }
     }

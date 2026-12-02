@@ -29,7 +29,8 @@ final class Strings03Tests: XCTestCase {
     func testOnlyTheseTextsTakeSomethingFilledIn() {
         let expected: [StringKey: Set<String>] = [
             .adTUNText: ["client"], .adGlobalText: ["client"], .adFakeIPText: ["client"], .adNodeText: ["client"], .adAnotherText: ["client"],
-            .adConnectText: ["client"], .adDNSText: ["client"], .adIPv6Text: ["client"],
+            .adConnectText: ["client"], .adDNSText: ["client"], .adIPv6Text: ["client"], .adNotTakenText: ["client"],
+            .appsAlreadyProtected: ["app"],
             .adRestartTitle: ["apps"], .btnOpenApp: ["app"], .appsFull: ["count"], .appsCannotProtect: ["app"],
             .confirmManualTitle: ["zone"], .stFound: ["count"], .clRead: ["mode", "tun"], .migOwnZone: ["app"], .migRealZone: ["app"],
             .migNotInstalled: ["app"], .migOutside: ["app"], .migVPNClient: ["app"], .migListFull: ["app"], .migUnusable: ["count"],
