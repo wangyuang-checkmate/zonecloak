@@ -257,13 +257,24 @@ public enum ClientAPI {
         }
     }
 
-    /// What the client is doing, from its /configs and /proxies answers.
-    public static func state(configs: Data, proxies: Data?) -> ClientState? {
+    /// What the client is doing, from its /configs and /proxies answers. `core`, when known, is
+    /// whose answers they are.
+    public static func state(configs: Data, proxies: Data?, core: ClientCore? = nil) -> ClientState? {
         guard let config = decodeConfigs(configs) else { return nil }
         var node: String?
         var endsDirect = false
         if let table = proxies.flatMap(decodeProxies), let end = resolve("GLOBAL", in: table) {
-            if isBuiltIn(end, in: table) { endsDirect = true } else { node = end }
+            if isBuiltIn(end, in: table) {
+                // sing-box's GLOBAL is a group of its Clash API alone: its `now` is the default
+                // outbound (route.final), not where its global mode sends traffic (that is where its
+                // `clash_mode: global` rule says). Its ending at DIRECT says nothing about global
+                // mode there, and taken for a direct global mode it would hold the apps for good
+                // with advice already followed. Whether the exit check itself went straight out is
+                // still told by the client's connection list.
+                endsDirect = core != .singbox
+            } else {
+                node = end
+            }
         }
         return ClientState(mode: config.mode, tunEnabled: config.tunEnabled, tunDevice: config.tunDevice,
                            globalNode: node, globalEndsDirect: endsDirect)

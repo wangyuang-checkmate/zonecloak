@@ -500,19 +500,63 @@ z3_fixes() {
   [ "$bad" -eq 0 ]
 }
 
-# The field report's DNS: the system's DNS server on this Mac (127.0.0.1), answered by the client's
-# core in fake-IP mode. This core lies where anyone could have put it, so its socket alone would not
-# do: the helper takes it for the client's on the agent's probe (a random name answered with a fake
-# address), and the apps run with the exit confirmed. Before 0.3.1 the lock held them for good.
+# A DNS server on this Mac that answers for real (not fake-IP): every A question gets 203.0.113.9.
+# It listens on 127.0.0.2, a loopback address of its own, as the client core has 127.0.0.1.
+real_dns_started=""
+start_real_dns() {
+  sudo -n ifconfig lo0 alias 127.0.0.2 up || return 1
+  rm -f "$work/dns.stop"
+  real_dns_started=1
+  sudo -n "$(command -v python3)" "$ZC_ROOT/ci/z3lib.py" dns-answer --address 127.0.0.2 --answer 203.0.113.9 \
+    --stop "$work/dns.stop" --timeout 900 --out "$data/z3-real-dns.json" >/dev/null 2>"$data/z3-real-dns.err" &
+  local tries=0
+  until [ "$(dig +short +time=1 +tries=1 @127.0.0.2 z3probe.invalid A 2>/dev/null)" = 203.0.113.9 ]; do
+    [ "$tries" -lt 30 ] || { echo "the DNS server on 127.0.0.2 does not answer"; cat "$data/z3-real-dns.err" 2>/dev/null; return 1; }
+    sleep 0.5
+    tries=$((tries + 1))
+  done
+}
+stop_real_dns() {
+  [ -n "$real_dns_started" ] || return 0
+  touch "$work/dns.stop" 2>/dev/null
+  sleep 0.5
+  sudo -n pkill -f "z3lib.py dns-answer" 2>/dev/null
+  sudo -n ifconfig lo0 -alias 127.0.0.2 2>/dev/null
+  real_dns_started=""
+}
+
+# The field report's DNS: the system's DNS server on this Mac, answered by a program there.
+# 1. One that answers for real (127.0.0.2): names may be looked up outside the VPN, so the lock
+#    holds the apps, and the window asks for fake-IP DNS. What the agent probed of the DNS before
+#    the change must not count (it said fake-IP: the tunnel's DNS).
+# 2. The client core answering on 127.0.0.1 in fake-IP mode, from where anyone could have put it,
+#    so that its socket alone would not do: the helper takes it for the client's on the agent's
+#    probe (a random name answered with a fake address), and the apps run again with the exit
+#    confirmed. Before 0.3.1 the lock held them for good.
+# Each half starts from the other's end state, so neither can pass on what held before the switch.
 z3_loopback_dns() {
-  local outcome=0
+  local outcome=0 advice='' tries=0
   [ -n "$dns_service" ] || { echo "the DNS was not set by the VPN step"; return 1; }
+  start_real_dns || { stop_real_dns; return 1; }
   sudo -n lsof -nP -iUDP:53 >"$data/z3-dns-listeners.txt" 2>&1
-  sudo -n networksetup -setdnsservers "$dns_service" 127.0.0.1 || return 1
-  z3_fact dns "service=$dns_service" "now=127.0.0.1"
+  sudo -n networksetup -setdnsservers "$dns_service" 127.0.0.2 || { stop_real_dns; return 1; }
+  z3_fact dns "service=$dns_service" "now=127.0.0.2 (real answers)"
+  wait_status "'dnsUnknown' in s.get('lock', {}).get('reasons', []) and s.get('lock', {}).get('frozen')" 60 real-dns \
+    || { echo "a DNS server on this Mac that answers for real did not hold the apps"; outcome=1; }
+  [ "$outcome" -ne 0 ] || wait_protected stopped 30 real-dns || outcome=1
+  # The probe's answer comes a moment after the change: until then the window gives the general step.
+  while [ "$tries" -lt 30 ]; do
+    "$zc" debug dump --page overview --lang en >"$data/z3-agent-overview-real-dns.txt" 2>&1
+    if grep -q '^! Turn on fake-IP DNS in the VPN client$' "$data/z3-agent-overview-real-dns.txt"; then advice=yes; break; fi
+    sleep 0.5
+    tries=$((tries + 1))
+  done
+  [ -n "$advice" ] || { echo "the window does not ask for fake-IP DNS:"; cat "$data/z3-agent-overview-real-dns.txt"; outcome=1; }
+  sudo -n networksetup -setdnsservers "$dns_service" 127.0.0.1 || outcome=1
+  z3_fact dns "service=$dns_service" "now=127.0.0.1 (the client core, fake-IP)"
   wait_status "'dnsUnknown' not in s.get('lock', {}).get('reasons', []) and not s.get('lock', {}).get('frozen') \
 and s.get('exit', {}).get('state') == 'confirmed'" 180 loopback-dns || outcome=1
-  [ "$outcome" -ne 0 ] || wait_protected running 60 loopback-dns || outcome=1
+  wait_protected running 60 loopback-dns || outcome=1
   "$zc" debug dump --page overview --lang en >"$data/z3-agent-overview-loopback-dns.txt" 2>&1
   grep -q '^Fake-IP DNS: Yes' "$data/z3-agent-overview-loopback-dns.txt" || { echo "the window does not say fake-IP DNS"; outcome=1; }
   if [ "$outcome" -ne 0 ]; then
@@ -521,6 +565,7 @@ and s.get('exit', {}).get('state') == 'confirmed'" 180 loopback-dns || outcome=1
   fi
   # Back into the tunnel, as the checks after this one were written for.
   sudo -n networksetup -setdnsservers "$dns_service" 198.18.0.2
+  stop_real_dns
   return "$outcome"
 }
 
@@ -943,6 +988,7 @@ clean_up() {
   local pid
   sudo -n rm -f "$hooks_marker" 2>/dev/null
   restore_dns
+  stop_real_dns
   [ -z "$cores_started" ] || sudo -n pkill -f "$work/bin/mihomo" 2>/dev/null
   sudo -n rm -f "$client_sock" 2>/dev/null
   # The helper and the agent, whatever state the run left them in (also what a failed

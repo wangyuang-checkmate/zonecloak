@@ -146,6 +146,13 @@ final class ClientAPITests: XCTestCase {
         let direct = Data(#"{"proxies":{"GLOBAL":{"type":"Selector","now":"DIRECT","all":["DIRECT","Node A"]},"DIRECT":{"type":"Direct"},"Node A":{"type":"Trojan"}}}"#.utf8)
         XCTAssertEqual(ClientAPI.state(configs: Data(#"{"mode":"global"}"#.utf8), proxies: direct),
                        ClientState(mode: .global, tunEnabled: nil, globalNode: nil, globalEndsDirect: true))
+        XCTAssertEqual(ClientAPI.state(configs: Data(#"{"mode":"global"}"#.utf8), proxies: direct, core: .mihomo)?.globalEndsDirect, true)
+        // sing-box: its GLOBAL is its default outbound, not where its global mode sends traffic.
+        let singbox = try XCTUnwrap(ClientAPI.state(configs: Data(#"{"mode":"Global","mode-list":["Rule","Global","Direct"]}"#.utf8),
+                                                    proxies: direct, core: .singbox))
+        XCTAssertFalse(singbox.globalEndsDirect)
+        XCTAssertNil(singbox.globalNode)
+        XCTAssertEqual(singbox.mode, .global)
     }
 
     func testWhetherAConnectionWentThroughANodeIsReadFromItsChain() throws {

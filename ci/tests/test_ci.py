@@ -1393,6 +1393,60 @@ class Z3LibTests(unittest.TestCase):
         self.assertEqual(self.z3.zone_of("/var/db/timezone/zoneinfo/Asia/Tokyo"), "Asia/Tokyo")
         self.assertEqual(self.z3.zone_of("GMT"), "GMT")
 
+    @staticmethod
+    def dns_query(name, kind=1, ident=b"\xab\xcd"):
+        labels = b"".join(bytes([len(part)]) + part.encode() for part in name.split(".")) + b"\x00"
+        return ident + b"\x01\x00" + b"\x00\x01" + b"\x00\x00" * 3 + labels + kind.to_bytes(2, "big") + b"\x00\x01"
+
+    def test_the_real_dns_server_answers_every_name_with_one_address(self):
+        query = self.dns_query("k2f8.a1b2.qwertyuiop")
+        reply = self.z3.dns_reply(query, "203.0.113.9")
+        self.assertEqual(reply[0:2], b"\xab\xcd", "the query's id")
+        self.assertEqual(reply[2:4], b"\x81\x80", "a response, recursion desired and available, no error")
+        self.assertEqual(reply[4:8], b"\x00\x01\x00\x01", "one question, one answer")
+        self.assertEqual(reply[12:len(query)], query[12:], "the question as asked")
+        self.assertEqual(reply[-4:], bytes([203, 0, 113, 9]))
+        self.assertEqual(reply[len(query):len(query) + 2], b"\xc0\x0c", "the name by a pointer to the question's")
+        # AAAA and anything else: no record, no error.
+        reply = self.z3.dns_reply(self.dns_query("a.b", kind=28), "203.0.113.9")
+        self.assertEqual(reply[4:8], b"\x00\x01\x00\x00")
+        # Not a query with one question: nothing is answered.
+        for broken in [b"", b"\x00" * 11, self.dns_query("a.b")[:-3], b"\xab\xcd\x81\x00" + self.dns_query("a.b")[4:],
+                       b"\xab\xcd\x01\x00\x00\x02" + self.dns_query("a.b")[6:], b"\xab\xcd\x01\x00\x00\x01" + b"\x00" * 6 + b"\xc0\x0c"]:
+            self.assertIsNone(self.z3.dns_reply(broken, "203.0.113.9"), broken)
+
+    def test_the_real_dns_server_serves_until_told_to_stop(self):
+        import socket
+        import threading
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        stop = os.path.join(folder.name, "dns.stop")
+        probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+        probe.close()
+        served = []
+        server = threading.Thread(target=lambda: served.append(self.z3.dns_answer("127.0.0.1", "203.0.113.9", stop, 20, port=port)))
+        server.start()
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as client:
+                client.settimeout(2)
+                reply = None
+                for _ in range(20):
+                    client.sendto(self.dns_query("x.invalid"), ("127.0.0.1", port))
+                    try:
+                        reply, _ = client.recvfrom(4096)
+                        break
+                    except socket.timeout:
+                        continue
+            self.assertIsNotNone(reply)
+            self.assertEqual(reply[-4:], bytes([203, 0, 113, 9]))
+        finally:
+            open(stop, "w").close()
+            server.join(5)
+        self.assertFalse(server.is_alive(), "it stops once the file is there")
+        self.assertGreaterEqual(served[0], 1)
+
     def test_summary_gathers_every_measurement_and_fact(self):
         data = tempfile.mkdtemp(prefix="zc-z3-")
         self.addCleanup(shutil.rmtree, data)

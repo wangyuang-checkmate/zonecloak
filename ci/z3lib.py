@@ -9,6 +9,7 @@ clock as arguments, so that ci/tests/test_ci.py can drive it without a Mac.
   z3lib.py zone LINK_TEXT
   z3lib.py summary DATA_DIR OUT
   z3lib.py watch-link --out FILE --stop FILE [--timeout 300] [--keep-log DIR --log-copy FILE]
+  z3lib.py dns-answer --address 127.0.0.2 --answer 203.0.113.9 --stop FILE [--timeout 600] [--out FILE]
 
 Exit status 0 when what was waited for happened in time, 1 when not, 2 on usage errors. Every
 measurement is written to its file either way: a check that did not hold says by how much."""
@@ -192,6 +193,64 @@ def summary(data):
     return result
 
 
+def dns_reply(query, answer):
+    """The reply of a DNS server that answers every A question with one record for the IPv4
+    address `answer` (time to live 0), and every other question with no record: a server on this
+    Mac that answers for real, unlike a client's fake-IP DNS. None for what is not one query with
+    one question."""
+    if len(query) < 12:
+        return None
+    flags = int.from_bytes(query[2:4], "big")
+    if flags & 0x8000 or int.from_bytes(query[4:6], "big") != 1:
+        return None
+    index = 12
+    while True:
+        if index >= len(query):
+            return None
+        length = query[index]
+        if length == 0:
+            index += 1
+            break
+        if length & 0xC0:
+            return None
+        index += 1 + length
+    if index + 4 > len(query):
+        return None
+    question = query[12:index + 4]
+    kind = int.from_bytes(query[index:index + 2], "big")
+    klass = int.from_bytes(query[index + 2:index + 4], "big")
+    record = b""
+    if kind == 1 and klass == 1:
+        address = bytes(int(part) for part in answer.split("."))
+        # The name by a pointer to the question's (offset 12), type A, class IN, TTL 0, 4 bytes.
+        record = b"\xc0\x0c" + b"\x00\x01" + b"\x00\x01" + b"\x00\x00\x00\x00" + b"\x00\x04" + address
+    # A response, recursion desired as asked, recursion available, no error.
+    reply_flags = 0x8000 | (flags & 0x0100) | 0x0080
+    header = query[0:2] + reply_flags.to_bytes(2, "big") + b"\x00\x01" + (1 if record else 0).to_bytes(2, "big") + b"\x00\x00\x00\x00"
+    return header + question + record
+
+
+def dns_answer(address, answer, stop, timeout, port=53):
+    """Serves dns_reply on UDP address:port until the file `stop` exists or `timeout` seconds have
+    passed; returns how many queries it answered. Run as root for port 53."""
+    import socket
+    served = 0
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        sock.bind((address, port))
+        sock.settimeout(0.2)
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline and not os.path.exists(stop):
+            try:
+                query, peer = sock.recvfrom(4096)
+            except socket.timeout:
+                continue
+            reply = dns_reply(query, answer)
+            if reply is not None:
+                sock.sendto(reply, peer)
+                served += 1
+    return served
+
+
 def main(argv):
     if len(argv) < 2:
         print(__doc__, file=sys.stderr)
@@ -230,6 +289,12 @@ def main(argv):
         watch_link(options["out"], options["stop"], float(options.get("timeout", "300")),
                    options.get("keep-log"), options.get("log-copy"))
         return 0
+    elif command == "dns-answer":
+        if "address" not in options or "answer" not in options or "stop" not in options:
+            print("usage: z3lib.py dns-answer --address 127.0.0.2 --answer 203.0.113.9 --stop FILE [--timeout 600]", file=sys.stderr)
+            return 2
+        served = dns_answer(options["address"], options["answer"], options["stop"], float(options.get("timeout", "600")))
+        outcome = {"ok": True, "served": served}
     elif command == "zone" and len(positional) == 1:
         print(zone_of(positional[0]))
         return 0
