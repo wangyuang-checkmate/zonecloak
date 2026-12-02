@@ -104,11 +104,12 @@ final class AppHost: AgentHost {
     // MARK: The own freeze
 
     var userID: UInt32 { getuid() }
-    func ownProcesses() -> (table: [ProcessEntry], stopped: Set<Int32>) { AgentProcesses.table() }
+    func ownProcesses() -> (table: [ProcessEntry], stopped: Set<Int32>)? { AgentProcesses.table() }
     func freezeExclusions() -> (ownBundle: String?, clientBundles: [String], clientCoalitions: Set<UInt64>) {
         AgentProcesses.freezeExclusions()
     }
-    func signal(_ pids: [Int32], stop: Bool) { AgentProcesses.signal(pids, stop: stop) }
+    func stopOwn(_ pids: [Int32]) { AgentProcesses.stop(pids) }
+    func continueOwn(_ record: FrozenRecord) -> AgentFreezer.ThawResult { AgentProcesses.continueRecorded(record) }
 
     // MARK: Fixes, restarts, what 0.2.x left
 

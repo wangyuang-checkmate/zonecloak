@@ -25,11 +25,21 @@ final class FakeAgentHost: AgentHost {
 
     // Processes.
     let userID: UInt32 = 501
+    /// The processes there are, as the kernel knows them.
     var table: [ProcessEntry] = []
     var stopped: Set<Int32> = []
+    /// What a read of the process table gives (review RT-1): the processes there are, no list (the
+    /// kernel's could not be had), or an empty one.
+    enum TableRead { case actual, unreadable, empty }
+    var tableRead = TableRead.actual
+    /// How many times the process table was read.
+    var tableReads = 0
+    /// Pids the kernel tells the agent nothing about at a thaw.
+    var unreadablePids: Set<Int32> = []
     var signals: [(pids: [Int32], stop: Bool)] = []
-    /// What agent.json held each time a SIGSTOP went out.
+    /// What agent.json held each time a SIGSTOP went out, and each time a SIGCONT did.
     var recordsAtStop: [[FrozenRecord]] = []
+    var recordsAtContinue: [[FrozenRecord]] = []
     weak var store: Store?
 
     // Preferences.
@@ -114,19 +124,40 @@ final class FakeAgentHost: AgentHost {
     func probeDNS(completion: @escaping (Bool?) -> Void) { completion(true) }
     func readLocationServices(completion: @escaping (Bool?) -> Void) { completion(false) }
 
-    func ownProcesses() -> (table: [ProcessEntry], stopped: Set<Int32>) { (table, stopped) }
+    func ownProcesses() -> (table: [ProcessEntry], stopped: Set<Int32>)? {
+        tableReads += 1
+        switch tableRead {
+        case .actual: return (table, stopped)
+        case .unreadable: return nil
+        case .empty: return ([], [])
+        }
+    }
+
     func freezeExclusions() -> (ownBundle: String?, clientBundles: [String], clientCoalitions: Set<UInt64>) {
         ("/Applications/ZoneCloak.app", [], [])
     }
 
-    func signal(_ pids: [Int32], stop: Bool) {
-        signals.append((pids, stop))
-        if stop {
-            stopped.formUnion(pids)
-            recordsAtStop.append(store?.loadAgentState(now: wall).ownFreeze.records ?? [])
-        } else {
-            stopped.subtract(pids)
-        }
+    func stopOwn(_ pids: [Int32]) {
+        signals.append((pids, true))
+        stopped.formUnion(pids)
+        recordsAtStop.append(store?.loadAgentState(now: wall).ownFreeze.records ?? [])
+    }
+
+    /// As the macOS layer continues a record: a look at its pid, as the agent's user may ask, then
+    /// the signal, both decided by `AgentFreezer.continueRecord`. No table is read.
+    func continueOwn(_ record: FrozenRecord) -> AgentFreezer.ThawResult {
+        AgentFreezer.continueRecord(record, ownUID: userID, look: { pid in
+            if self.unreadablePids.contains(pid) { return .unreadable }
+            // The process holding the pid now is the one that started last.
+            guard let entry = self.table.filter({ $0.pid == pid }).max(by: { $0.startTime < $1.startTime }) else { return .gone }
+            // The kernel tells a user about that user's own processes only.
+            return entry.uid == self.userID ? .running(start: entry.startTime, uid: entry.uid) : .unreadable
+        }, send: { pid in
+            self.signals.append(([pid], false))
+            self.stopped.remove(pid)
+            self.recordsAtContinue.append(self.store?.loadAgentState(now: self.wall).ownFreeze.records ?? [])
+            return nil
+        })
     }
 
     func readAgentFixFacts() -> FixFacts {
