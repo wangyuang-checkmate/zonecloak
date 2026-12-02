@@ -63,6 +63,46 @@ final class ClientAPITests: XCTestCase {
         XCTAssertTrue(ClientProxy(name: "lowest", type: "Balancer").isGroup, "Hiddify's groups")
     }
 
+    /// sing-box's mode is a label its own rules compare with: it decides routing only when the
+    /// rules have a global mode, which `mode-list` shows (field review VC-4).
+    func testASingBoxModeDecidesRoutingOnlyWithAGlobalModeInItsList() {
+        // Hiddify: no clash_mode rules, so the list holds only the default label.
+        let hiddify = Data(#"{"mode":"Rule","mode-list":["Rule"],"tun":null}"#.utf8)
+        // The same with every field sing-box 1.14.6 sends (its configSchema, in order).
+        let whole = Data((#"{"port":0,"socks-port":0,"redir-port":0,"tproxy-port":0,"mixed-port":0,"allow-lan":false,"#
+                          + #""bind-address":"*","mode":"Rule","mode-list":["Rule"],"log-level":"info","ipv6":false,"tun":null}"#).utf8)
+        let switchable = Data(#"{"mode":"Rule","mode-list":["Rule","Global","Direct"],"tun":null}"#.utf8)
+        XCTAssertEqual(ClientAPI.decodeModeList(hiddify), ["Rule"])
+        XCTAssertEqual(ClientAPI.decodeModeList(whole), ["Rule"])
+        XCTAssertEqual(ClientAPI.decodeModeList(switchable), ["Rule", "Global", "Direct"])
+        XCTAssertEqual(ClientAPI.decodeModeList(Data(#"{"mode-list":["Rule",1,null,"Global"]}"#.utf8)), ["Rule", "Global"],
+                       "only labels are read")
+        for unlisted in [#"{"mode":"Rule","tun":null}"#, #"{"mode":"Rule","mode-list":null}"#, #"{"mode-list":"Global"}"#, "[]", "x"] {
+            XCTAssertNil(ClientAPI.decodeModeList(Data(unlisted.utf8)), unlisted)
+        }
+
+        XCTAssertFalse(ClientAPI.modeDecidesRouting(core: .singbox, configs: hiddify))
+        XCTAssertFalse(ClientAPI.modeDecidesRouting(core: .singbox, configs: whole))
+        XCTAssertTrue(ClientAPI.modeDecidesRouting(core: .singbox, configs: switchable))
+        // Its rules compare labels ignoring case; only the label itself counts.
+        XCTAssertTrue(ClientAPI.modeDecidesRouting(core: .singbox, configs: Data(#"{"mode":"rule","mode-list":["rule","global"]}"#.utf8)))
+        XCTAssertTrue(ClientAPI.modeDecidesRouting(core: .singbox, configs: Data(#"{"mode":"Rule","mode-list":["GLOBAL","Rule"]}"#.utf8)))
+        for list in [#"["Rule","Direct"]"#, #"["Rule","Global Proxy"]"#, #"["Rule"," Global"]"#, "[]"] {
+            XCTAssertFalse(ClientAPI.modeDecidesRouting(core: .singbox, configs: Data(#"{"mode":"Rule","mode-list":\#(list)}"#.utf8)), list)
+        }
+        // sing-box before 1.10.3 does not list its modes: nothing shows a global mode.
+        XCTAssertFalse(ClientAPI.modeDecidesRouting(core: .singbox, configs: Data(#"{"mode":"Rule","tun":null}"#.utf8)))
+        XCTAssertFalse(ClientAPI.modeDecidesRouting(core: .singbox, configs: Data(#"{"mode":"Global","tun":null}"#.utf8)))
+        XCTAssertFalse(ClientAPI.modeDecidesRouting(core: .singbox, configs: Data("not json".utf8)))
+
+        // Other cores' modes are built in, whatever else their answer holds.
+        let mihomoRule = Data(#"{"mode":"rule","tun":{"enable":true}}"#.utf8)
+        for core in [ClientCore.mihomo, .otherClash, .surge] {
+            XCTAssertTrue(ClientAPI.modeDecidesRouting(core: core, configs: mihomoRule), "\(core)")
+            XCTAssertTrue(ClientAPI.modeDecidesRouting(core: core, configs: hiddify), "\(core)")
+        }
+    }
+
     func testTheModeAndTUNAreReadFromConfigs() throws {
         let global = Data(#"{"port": 0, "mixed-port": 7890, "mode": "global", "tun": {"enable": true, "stack": "system"}}"#.utf8)
         let read = try XCTUnwrap(ClientAPI.decodeConfigs(global))
