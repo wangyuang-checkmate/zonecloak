@@ -30,6 +30,10 @@ public protocol AgentHost: AgentRestoreHost {
     /// seconds: for the moment just before the process ends, when a request still waiting on a
     /// queue of this process may never leave it. `true` when the helper answered.
     func sendBeforeExit(_ request: HelperRequest, limit: Double) -> Bool
+    /// Whether the system helper is installed: its public pin file (`AgentHelperLink.pinFile`) is
+    /// there, root's, and holds a pin, the test the connection to the helper makes. A copy of the
+    /// app opened from the download, before any installer ran, finds none.
+    func helperInstalled() -> Bool
     func fetch(_ request: SyncRequest, completion: @escaping (SyncAnswer) -> Void)
     func readClientConnections(completion: @escaping ([ClientConnection], [String: ClientProxy]) -> Void)
     func probeDNS(completion: @escaping (Bool?) -> Void)
@@ -94,6 +98,12 @@ public final class AgentService {
     public private(set) var selfTestVerdicts: [String: String] = [:]
     /// The protected apps to restart to show the zone the system has now.
     public private(set) var appsToRestart: [BundleID] = []
+    /// Whether the system helper is installed (`AgentHost.helperInstalled`), as last looked at: at
+    /// the start, and again with the helper's status every few seconds, for the app may be
+    /// installed while it runs. Until it is, the agent leaves the user's things alone: it neither
+    /// moves 0.2.x's files (the installer hands their list to the helper) nor makes its fixes
+    /// (field review INST-1, INST-2). For the window, to say that ZoneCloak is not installed.
+    public private(set) var helperIsInstalled = false
     /// Called when what the window and the menu show may have changed.
     public var onChange: (() -> Void)?
 
@@ -117,6 +127,9 @@ public final class AgentService {
     static let environmentLimit: Double = 25
     static let windowLimit: Double = 15
     static let selfTestLimit: Double = 60
+    /// How often the agent looks again whether the system helper is installed: as often as it
+    /// hears from the helper (`ProtectionAgentTiming.heartbeat`).
+    static let helperLookInterval: Double = 5
 
     // Stepping.
     private var stepping = false
@@ -131,6 +144,8 @@ public final class AgentService {
     private var fixCountry: String?
     private var nextFixCheck: Double
     private var fixesDue = true
+    /// When the agent looks again whether the system helper is installed.
+    private var nextHelperLook: Double = 0
     /// `restore` took the agent's fixes back: none is made again in this run (the uninstaller
     /// boots the agent out next; a restart of the agent makes them again).
     public private(set) var fixesSuspended = false
@@ -166,19 +181,50 @@ public final class AgentService {
 
     // MARK: Starting
 
-    /// The move from 0.2.x when it is due, the first step of the loop, and the first look at the inbox.
+    /// Whether the system helper is installed, the move from 0.2.x when it is due (only with the
+    /// helper installed), the first step of the loop, and the first look at the inbox.
     public func start() {
         let time = host.now()
-        if AgentMigration.pending(store) {
-            let outcome = AgentMigration.run(store, systemZone: host.systemZone(), userHome: host.userHome, catalog: catalog, now: time.wall,
-                                             resolvePath: { [host] in host.installedPath(of: $0) }, read: { [host] in host.read($0) },
-                                             apply: { [host] in host.apply($0) })
-            host.log("\(outcome)")
-            // The notes went into the state file; this run's copy has to have them too.
-            state.migrationNotes = store.loadAgentState(now: time.wall).migrationNotes
+        helperIsInstalled = host.helperInstalled()
+        nextHelperLook = time.mono + AgentService.helperLookInterval
+        if helperIsInstalled {
+            moveFrom02IfDue(time)
+        } else {
+            host.log("the system helper is not installed: nothing of 0.2 is moved and no fix is made until it is")
         }
         step(.tick)
         pollInbox()
+    }
+
+    /// The move from 0.2.x, when 0.2.x left its files here. Called only with the system helper
+    /// installed: the installer hands the list made here to the helper, and an installer that runs
+    /// after a copy was merely opened has to find 0.2.x's files and its login item as they were.
+    private func moveFrom02IfDue(_ time: AgentTime) {
+        guard AgentMigration.pending(store) else { return }
+        let outcome = AgentMigration.run(store, systemZone: host.systemZone(), userHome: host.userHome, catalog: catalog, now: time.wall,
+                                         resolvePath: { [host] in host.installedPath(of: $0) }, read: { [host] in host.read($0) },
+                                         apply: { [host] in host.apply($0) })
+        host.log("\(outcome)")
+        // The notes went into the state file; this run's copy has to have them too.
+        state.migrationNotes = store.loadAgentState(now: time.wall).migrationNotes
+    }
+
+    /// Looks again whether the system helper is installed, at most every few seconds. Installed
+    /// while the agent ran: what waited for it (the move from 0.2.x, the fixes) is due now.
+    private func lookForHelper(_ time: AgentTime) {
+        guard time.mono >= nextHelperLook else { return }
+        nextHelperLook = time.mono + AgentService.helperLookInterval
+        let installed = host.helperInstalled()
+        guard installed != helperIsInstalled else { return }
+        helperIsInstalled = installed
+        if installed {
+            host.log("the system helper is installed now")
+            moveFrom02IfDue(time)
+            fixesDue = true
+        } else {
+            host.log("the system helper is not installed any more: ZoneCloak makes none of its fixes")
+        }
+        onChange?()
     }
 
     // MARK: The loop
@@ -324,8 +370,17 @@ public final class AgentService {
     // MARK: The agent's fixes
 
     private func checkFixes(_ time: AgentTime) {
+        // With the helper's status: whether it is installed decides whether there are fixes at all.
+        lookForHelper(time)
         guard !fixesSuspended else {
             // No check is due any more: nothing to wake up for.
+            nextFixCheck = .infinity
+            return
+        }
+        // Without the system helper (a copy opened from the download, before any installer ran)
+        // the user's settings stay as they are: no stored city is removed, no region format set.
+        // The check is due again once the helper is there (`lookForHelper`).
+        guard helperIsInstalled else {
             nextFixCheck = .infinity
             return
         }
