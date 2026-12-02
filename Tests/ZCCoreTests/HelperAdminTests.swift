@@ -141,6 +141,72 @@ final class HelperAdminTests: XCTestCase {
         XCTAssertEqual(asked, ["com.apple.Safari", "org.mozilla.firefox"])
     }
 
+    /// Field review W2: the window sends the whole list with every change; one protected app
+    /// deleted since made every later change of the list fail.
+    func testAnAppDeletedSinceKeepsWhatWasResolvedAndTheListStillChanges() throws {
+        let gone = ProtectedApp(bundleID: "org.mozilla.firefox", bundlePath: "/Applications/Firefox.app",
+                                resolvedBundlePath: "/Applications/Firefox.app",
+                                resolvedExecutable: "/Applications/Firefox.app/Contents/MacOS/firefox")
+        let recordedSafari = ProtectedApp(bundleID: "com.apple.Safari", bundlePath: "/Applications/Safari.app",
+                                          resolvedBundlePath: cryptex, resolvedExecutable: cryptex + "/Contents/MacOS/Safari")
+        let recorded = [recordedSafari, gone]
+        let notes = ProtectedApp(bundleID: "com.example.Notes", bundlePath: "/Applications/Notes Plus.app")
+        func resolve(_ app: ProtectedApp) -> Result<ProtectedApp, ProtectedAppResolution.Failure> {
+            // Firefox is gone from the disk: realpath finds nothing.
+            guard app.bundlePath != gone.bundlePath else { return .failure(.unreadable) }
+            var resolved = app
+            resolved.resolvedBundlePath = app.bundlePath == safari.bundlePath ? cryptex : app.bundlePath
+            resolved.resolvedExecutable = (resolved.resolvedBundlePath ?? "") + "/Contents/MacOS/x"
+            return .success(resolved)
+        }
+        // The window asks to add an app: the list as the agent sends it (no resolved paths).
+        let request = [safari, ProtectedApp(bundleID: gone.bundleID, bundlePath: gone.bundlePath), notes]
+        let added = try ProtectedAppResolution.resolveAll(request, recorded: recorded, resolve: resolve).get()
+        XCTAssertEqual(added.map(\.bundleID), ["com.apple.Safari", "org.mozilla.firefox", "com.example.Notes"])
+        XCTAssertEqual(added[1], gone, "what was resolved when it was protected")
+        XCTAssertEqual(added[2].resolvedBundlePath, "/Applications/Notes Plus.app")
+        XCTAssertEqual(added[0].resolvedBundlePath, cryptex, "what resolves now is resolved as now")
+
+        // Removing another app, and switching what the gone one takes along, work as well.
+        let removed = try ProtectedAppResolution.resolveAll([ProtectedApp(bundleID: gone.bundleID, bundlePath: gone.bundlePath)],
+                                                            recorded: recorded, resolve: resolve).get()
+        XCTAssertEqual(removed, [gone])
+        var switched = ProtectedApp(bundleID: gone.bundleID, bundlePath: gone.bundlePath)
+        switched.includeForeignChildren = true
+        let kept = try ProtectedAppResolution.resolveAll([switched], recorded: recorded, resolve: resolve).get()
+        XCTAssertEqual(kept.first?.includeForeignChildren, true, "the request's own choice applies")
+        XCTAssertEqual(kept.first?.resolvedExecutable, gone.resolvedExecutable)
+        // Removing the gone app itself needs no resolution of it at all.
+        XCTAssertEqual(try ProtectedAppResolution.resolveAll([safari], recorded: recorded, resolve: resolve).get().count, 1)
+    }
+
+    func testANewOrChangedEntryThatCannotBeResolvedStillRefusesTheList() {
+        let recorded = [ProtectedApp(bundleID: "org.mozilla.firefox", bundlePath: "/Applications/Firefox.app",
+                                     resolvedBundlePath: "/Applications/Firefox.app",
+                                     resolvedExecutable: "/Applications/Firefox.app/Contents/MacOS/firefox")]
+        let failing: (ProtectedApp) -> Result<ProtectedApp, ProtectedAppResolution.Failure> = { app in
+            app.bundleID == "com.apple.Safari" ? .success(app) : .failure(.identifier)
+        }
+        // Never on record.
+        let new = ProtectedApp(bundleID: "com.example.Evil", bundlePath: "/Applications/Evil.app")
+        XCTAssertEqual(ProtectedAppResolution.resolveAll([safari, new], recorded: recorded, resolve: failing).map(\.count), .failure(.identifier))
+        // On record under another path, or another identifier: changed, so resolved as new.
+        let moved = ProtectedApp(bundleID: "org.mozilla.firefox", bundlePath: "/Applications/Firefox Old.app")
+        XCTAssertEqual(ProtectedAppResolution.resolveAll([moved], recorded: recorded, resolve: failing).map(\.count), .failure(.identifier))
+        let renamed = ProtectedApp(bundleID: "org.mozilla.firefox.beta", bundlePath: "/Applications/Firefox.app")
+        XCTAssertEqual(ProtectedAppResolution.resolveAll([renamed], recorded: recorded, resolve: failing).map(\.count), .failure(.identifier))
+        let otherCase = ProtectedApp(bundleID: "ORG.MOZILLA.FIREFOX", bundlePath: "/Applications/Firefox.app")
+        XCTAssertEqual(ProtectedAppResolution.resolveAll([otherCase], recorded: recorded, resolve: failing).map(\.count), .failure(.identifier))
+        // Nothing on record: as before.
+        let same = ProtectedApp(bundleID: "org.mozilla.firefox", bundlePath: "/Applications/Firefox.app")
+        XCTAssertEqual(ProtectedAppResolution.resolveAll([same], resolve: failing).map(\.count), .failure(.identifier))
+        XCTAssertEqual(ProtectedAppResolution.resolveAll([same], recorded: recorded, resolve: failing).map(\.count), .success(1))
+        // The list's own rules hold whatever is on record: duplicates and too many are refused.
+        XCTAssertEqual(ProtectedAppResolution.resolveAll([same, same], recorded: recorded, resolve: failing).map(\.count), .failure(.notProtectable))
+        let many = (0...HelperChannel.maxProtectedApps).map { ProtectedApp(bundleID: "com.example.a\($0)", bundlePath: "/Applications/A\($0).app") }
+        XCTAssertEqual(ProtectedAppResolution.resolveAll(many, recorded: many, resolve: failing).map(\.count), .failure(.notProtectable))
+    }
+
     // MARK: The self-test and the log
 
     func testTheSelfTestSaysWhatCannotBeHiddenAndNamesNothing() throws {

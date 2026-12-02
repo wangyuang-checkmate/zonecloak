@@ -169,15 +169,101 @@ public enum ScutilParse {
         case unreadable
     }
 
-    /// `scutil --get <name>`: the value on its own line with exit 0; "<name>: not set" with a
-    /// failing exit when there is none (usual for HostName). [需核实: the "not set" wording]
-    public static func name(status: Int32, output: String, key: String) -> Name {
-        let text = output.trimmingCharacters(in: .whitespacesAndNewlines)
+    /// `scutil --get <name>`: the value on its own line of standard output with exit 0. When there
+    /// is none (usual for HostName) it says "<name>: not set" on standard ERROR and exits 1 (configd
+    /// scutil.tproj/prefs.c, get_HostName, get_ComputerName, get_LocalHostName). Standard output is
+    /// empty then: read only there, a Mac without a host name read as one whose names cannot be
+    /// read, and the generic computer name became "cannot on this Mac" although `scutil --set`
+    /// works (field review HELPER-SIP-2). Any other failure is not known.
+    public static func name(status: Int32, output: String, errors: String, key: String) -> Name {
         if status == 0 {
+            let text = output.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !text.isEmpty, !text.contains("\n"), text.utf8.count <= 255 else { return .unreadable }
             return .set(text)
         }
-        return text == "\(key): not set" ? .notSet : .unreadable
+        let notSet = "\(key): not set"
+        let said = errors.split(whereSeparator: \.isNewline).contains { $0.trimmingCharacters(in: .whitespaces) == notSet }
+        return said ? .notSet : .unreadable
+    }
+
+    /// The computer's names from the three readings: the computer name and the local host name
+    /// must be there; the host name may be not set (the system then answers with the local host
+    /// name). `nil` when any of them cannot be read: the fix is then blocked as unreadable.
+    public static func names(computerName: Name, localHostName: Name, hostName: Name) -> FixFacts.Names? {
+        guard case .set(let computer) = computerName, case .set(let local) = localHostName else { return nil }
+        switch hostName {
+        case .set(let host): return FixFacts.Names(computerName: computer, localHostName: local, hostName: host)
+        case .notSet: return FixFacts.Names(computerName: computer, localHostName: local, hostName: nil)
+        case .unreadable: return nil
+        }
+    }
+}
+
+// MARK: - launchctl
+
+public enum LaunchctlParse {
+    /// What launchd says about one service.
+    public enum Service: Equatable, Sendable {
+        /// Running, with this pid (always above 1).
+        case running(pid: Int32)
+        /// Known to launchd and not running: launchd starts it when it is next asked for.
+        case notRunning
+        /// Nothing that can be relied on: the tool failed, or printed another shape.
+        case unknown
+    }
+
+    /// `launchctl print system/<label>` as root: the service's own block, "<target> = {", whose own
+    /// lines are one level in. "pid = 389" is there while it runs, with "state = running"; without
+    /// a pid the state says what it is ("not running", "waiting"). The lines of the blocks inside it
+    /// ("endpoints = {", "environment = {") are not the service's own, and are passed over. A
+    /// failing exit (a service launchd does not know: "Could not find service ...") or any other
+    /// shape is not known: never a guessed process killed. launchctl(1) calls this output no API,
+    /// so the helper asks the process table when it cannot be read (`LocationdRestart`).
+    public static func service(status: Int32, output: String) -> Service {
+        guard status == 0, let fields = fields(output) else { return .unknown }
+        if let text = fields["pid"] {
+            guard let pid = Int32(text), pid > 1 else { return .unknown }
+            return .running(pid: pid)
+        }
+        guard let state = fields["state"], !state.isEmpty, state != "running" else { return .unknown }
+        return .notRunning
+    }
+
+    /// The program launchd runs for the service ("program = /usr/libexec/locationd"), from the same
+    /// output; `nil` when it does not say, or says something that is no absolute path.
+    public static func program(_ output: String) -> String? {
+        guard let path = fields(output)?["program"], path.hasPrefix("/"), !path.contains("\n") else { return nil }
+        return path
+    }
+
+    /// The "key = value" lines one level into the first block, the first of each key; `nil` when
+    /// the output opens no block. A key given twice with two values is left out: it could be either.
+    static func fields(_ output: String) -> [String: String]? {
+        var depth = 0
+        var opened = false
+        var found: [String: String] = [:]
+        var doubtful: Set<String> = []
+        for raw in output.split(whereSeparator: \.isNewline) {
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            if line == "}" {
+                depth -= 1
+                if opened && depth <= 0 { break }
+                continue
+            }
+            if line.hasSuffix("{") {
+                if depth == 0 { opened = true }
+                depth += 1
+                continue
+            }
+            guard depth == 1, let range = line.range(of: " = ") else { continue }
+            let key = String(line[..<range.lowerBound])
+            let value = line[range.upperBound...].trimmingCharacters(in: .whitespaces)
+            if let known = found[key], known != value { doubtful.insert(key) }
+            if found[key] == nil { found[key] = value }
+        }
+        guard opened else { return nil }
+        for key in doubtful { found[key] = nil }
+        return found
     }
 }
 
@@ -281,15 +367,40 @@ public enum SystemPrefsParse {
     /// (`defaults -currentHost` as `_locationd` writes there). [需核实: path and key on 27.3]
     public static let locationdPreferences = "/var/db/locationd/Library/Preferences/ByHost"
 
-    /// The file of this host among the listed ones: "com.apple.locationd.<host UUID>.plist"; when
-    /// the host's UUID is not known, the only such file there is. `nil` when it cannot be told.
-    public static func locationdFile(listing: [String], hostUUID: String?) -> String? {
+    /// The file of this host among the listed ones: "com.apple.locationd.<ByHost identifier>.plist"
+    /// (`byHostIdentifier`). A Mac can hold several: a disk image cloned to other Macs, or a system
+    /// migrated from another Mac, brings their files along, and then only the identifier tells this
+    /// Mac's apart (CI's runners had more than one, and the reading was "unreadable" on every run:
+    /// field review CI-2, HELPER-SIP-1). When this host's file is not there, or the identifier is
+    /// not known, the only such file there is. `nil` when it cannot be told.
+    public static func locationdFile(listing: [String], hostID: String?) -> String? {
         let candidates = listing.filter { $0.hasPrefix("com.apple.locationd.") && $0.hasSuffix(".plist") }
-        if let uuid = hostUUID {
-            let wanted = "com.apple.locationd.\(uuid).plist"
+        if let id = hostID, !id.isEmpty {
+            let wanted = "com.apple.locationd.\(id).plist"
             if candidates.contains(wanted) { return wanted }
         }
         return candidates.count == 1 ? candidates[0] : nil
+    }
+
+    /// The name CFPreferences gives this Mac's host-specific files (what `defaults -currentHost`
+    /// writes), from the 16 bytes `gethostuuid()` gives, which xnu takes from IOKit's platform UUID
+    /// (sys_generic.c, `IOBSDGetPlatformUUID`). As CF makes it (CF-1153.18 CFPreferences.c,
+    /// `_CFGetHostUUIDString` and `_CFPreferencesGetByHostIdentifierString`): the UUID as
+    /// `CFUUIDCreateString` writes it, upper case in groups of 8-4-4-4-12; for a UUID of the old
+    /// "compatible" form, which begins "00000000-0000-1000-8000-", only its last twelve digits (the
+    /// primary Ethernet address) in lower case. `nil` for anything but 16 bytes.
+    public static func byHostIdentifier(hostUUID bytes: [UInt8]) -> String? {
+        guard bytes.count == 16 else { return nil }
+        let digits = Array("0123456789ABCDEF")
+        var text = ""
+        for (index, byte) in bytes.enumerated() {
+            if index == 4 || index == 6 || index == 8 || index == 10 { text.append("-") }
+            text.append(digits[Int(byte >> 4)])
+            text.append(digits[Int(byte & 0x0F)])
+        }
+        let compatible = "00000000-0000-1000-8000-"
+        if text.hasPrefix(compatible) { return String(text.dropFirst(compatible.count)).lowercased() }
+        return text
     }
 
     /// `LocationServicesEnabled` (stored as 0/1, or a boolean). `nil` when absent or of another type.

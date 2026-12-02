@@ -135,11 +135,133 @@ final class HelperParseTests: XCTestCase {
     // MARK: scutil
 
     func testScutilNamesAreSetNotSetOrUnreadable() {
-        XCTAssertEqual(ScutilParse.name(status: 0, output: "MacBook Pro\n", key: "ComputerName"), .set("MacBook Pro"))
-        XCTAssertEqual(ScutilParse.name(status: 1, output: "HostName: not set\n", key: "HostName"), .notSet)
-        XCTAssertEqual(ScutilParse.name(status: 1, output: "something else", key: "HostName"), .unreadable)
-        XCTAssertEqual(ScutilParse.name(status: 0, output: "", key: "ComputerName"), .unreadable)
-        XCTAssertEqual(ScutilParse.name(status: 0, output: "one\ntwo", key: "ComputerName"), .unreadable)
+        XCTAssertEqual(ScutilParse.name(status: 0, output: "MacBook Pro\n", errors: "", key: "ComputerName"), .set("MacBook Pro"))
+        // As scutil says it (configd scutil.tproj/prefs.c, get_HostName): on standard error, exit 1,
+        // nothing on standard output.
+        XCTAssertEqual(ScutilParse.name(status: 1, output: "", errors: "HostName: not set\n", key: "HostName"), .notSet)
+        XCTAssertEqual(ScutilParse.name(status: 1, output: "something else", errors: "", key: "HostName"), .unreadable)
+        XCTAssertEqual(ScutilParse.name(status: 0, output: "", errors: "", key: "ComputerName"), .unreadable)
+        XCTAssertEqual(ScutilParse.name(status: 0, output: "one\ntwo", errors: "", key: "ComputerName"), .unreadable)
+    }
+
+    /// Field review HELPER-SIP-2: with only standard output read, a Mac without a host name read as
+    /// one whose names cannot be read, and the generic computer name was "cannot on this Mac".
+    func testAHostNameNobodySetIsReadFromStandardError() {
+        XCTAssertEqual(ScutilParse.name(status: 1, output: "", errors: "HostName: not set\n", key: "HostName"), .notSet)
+        // A line of something else before it (a framework's warning) does not hide it.
+        XCTAssertEqual(ScutilParse.name(status: 1, output: "", errors: "note: something\nHostName: not set\n", key: "HostName"), .notSet)
+        // The words for another name, or other failures, are no answer.
+        XCTAssertEqual(ScutilParse.name(status: 1, output: "", errors: "ComputerName: not set\n", key: "HostName"), .unreadable)
+        XCTAssertEqual(ScutilParse.name(status: 1, output: "", errors: "SCPreferencesGetHostName() failed: Permission denied\n",
+                                        key: "HostName"), .unreadable)
+        XCTAssertEqual(ScutilParse.name(status: 1, output: "", errors: "", key: "HostName"), .unreadable)
+        XCTAssertEqual(ScutilParse.name(status: -1, output: "", errors: "", key: "HostName"), .unreadable, "the tool did not start")
+        // Exit 0 is a value, whatever standard error says.
+        XCTAssertEqual(ScutilParse.name(status: 0, output: "anna-mbp\n", errors: "HostName: not set\n", key: "HostName"), .set("anna-mbp"))
+    }
+
+    func testTheGenericNameIsPlannedOnAMacWithoutAHostName() {
+        let computer = ScutilParse.name(status: 0, output: "Anna's MacBook Pro\n", errors: "", key: "ComputerName")
+        let local = ScutilParse.name(status: 0, output: "Annas-MacBook-Pro\n", errors: "", key: "LocalHostName")
+        let host = ScutilParse.name(status: 1, output: "", errors: "HostName: not set\n", key: "HostName")
+        let names = ScutilParse.names(computerName: computer, localHostName: local, hostName: host)
+        XCTAssertEqual(names, FixFacts.Names(computerName: "Anna's MacBook Pro", localHostName: "Annas-MacBook-Pro", hostName: nil))
+        let facts = FixFacts(uplinkHasIPv4: true, names: names, modelFamily: "MacBook Pro")
+        XCTAssertEqual(FixPlan.blockers(current: facts, wanted: [.genericComputerName], exitCountry: nil), [])
+        let steps = FixPlan.plan(current: facts, wanted: [.genericComputerName], exitCountry: nil)
+        XCTAssertEqual(steps.map(\.target), [.computerName, .localHostName], "no host name is set where there was none")
+        XCTAssertEqual(HelperFixes.status(of: .genericComputerName, remaining: [], blockers: [], carriedOut: steps), .applied)
+
+        // A host name that is set is taken along; one that cannot be read leaves the names unread.
+        XCTAssertEqual(ScutilParse.names(computerName: computer, localHostName: local, hostName: .set("anna-mbp"))?.hostName, "anna-mbp")
+        XCTAssertNil(ScutilParse.names(computerName: computer, localHostName: local, hostName: .unreadable))
+        XCTAssertNil(ScutilParse.names(computerName: .notSet, localHostName: local, hostName: host))
+        XCTAssertNil(ScutilParse.names(computerName: computer, localHostName: .unreadable, hostName: host))
+        let unread = FixFacts(uplinkHasIPv4: true, names: nil, modelFamily: "MacBook Pro")
+        XCTAssertEqual(FixPlan.blockers(current: unread, wanted: [.genericComputerName], exitCountry: nil),
+                       [FixBlocker(fix: .genericComputerName, reason: .unreadable)])
+    }
+
+    // MARK: launchctl
+
+    /// `sudo launchctl print system/com.apple.locationd`, cut down: the service's own lines one
+    /// level in, its blocks a level further.
+    private let locationdRunning = """
+        system/com.apple.locationd = {
+        \tactive count = 4
+        \tpath = /System/Library/LaunchDaemons/com.apple.locationd.plist
+        \ttype = LaunchDaemon
+        \tstate = running
+
+        \tprogram = /usr/libexec/locationd
+        \targuments = {
+        \t\t/usr/libexec/locationd
+        \t}
+
+        \tenvironment = {
+        \t\tXPC_SERVICE_NAME => com.apple.locationd
+        \t}
+
+        \tdomain = system
+        \tusername = _locationd
+        \tminimum runtime = 10
+        \truns = 1
+        \tpid = 389
+        \timmediate reason = ipc (mach)
+        \tlast exit code = (never exited)
+
+        \tendpoints = {
+        \t\t"com.apple.locationd.registration" = {
+        \t\t\tport = 0x4e03
+        \t\t\tactive = 1
+        \t\t}
+        \t}
+
+        \tproperties = keepalive | runatload | inferred program | system service
+        }
+        """
+
+    func testLaunchdsPidOfARunningServiceIsRead() {
+        XCTAssertEqual(LaunchctlParse.service(status: 0, output: locationdRunning), .running(pid: 389))
+        XCTAssertEqual(LaunchctlParse.program(locationdRunning), "/usr/libexec/locationd")
+        // Spaces in place of tabs read the same.
+        XCTAssertEqual(LaunchctlParse.service(status: 0, output: locationdRunning.replacingOccurrences(of: "\t", with: "    ")),
+                       .running(pid: 389))
+    }
+
+    func testAServiceWithoutAPidIsNotRunning() {
+        let stopped = locationdRunning.replacingOccurrences(of: "\tstate = running", with: "\tstate = not running")
+            .replacingOccurrences(of: "\tpid = 389\n", with: "")
+        XCTAssertEqual(LaunchctlParse.service(status: 0, output: stopped), .notRunning)
+        let waiting = stopped.replacingOccurrences(of: "\tstate = not running", with: "\tstate = waiting")
+        XCTAssertEqual(LaunchctlParse.service(status: 0, output: waiting), .notRunning)
+    }
+
+    func testOnlyTheServicesOwnPidCounts() {
+        // A pid inside one of its blocks is not the service's.
+        let nested = locationdRunning.replacingOccurrences(of: "\tpid = 389\n", with: "")
+            .replacingOccurrences(of: "\t\t\tport = 0x4e03", with: "\t\t\tpid = 77")
+        XCTAssertEqual(LaunchctlParse.service(status: 0, output: nested), .unknown, "running, and no pid of its own")
+        // What follows the service's block is not the service's either.
+        let after = locationdRunning.replacingOccurrences(of: "\tpid = 389\n", with: "") + "\nother = {\n\tpid = 55\n}\n"
+        XCTAssertEqual(LaunchctlParse.service(status: 0, output: after), .unknown)
+    }
+
+    func testAnythingElseFromLaunchctlIsNotKnown() {
+        XCTAssertEqual(LaunchctlParse.service(status: 113, output: "Could not find service \"com.apple.locationd\" in domain for system"),
+                       .unknown)
+        XCTAssertEqual(LaunchctlParse.service(status: 1, output: locationdRunning), .unknown, "a failing exit")
+        XCTAssertEqual(LaunchctlParse.service(status: 0, output: ""), .unknown)
+        XCTAssertEqual(LaunchctlParse.service(status: 0, output: "pid = 389\nstate = running\n"), .unknown, "no block")
+        for pid in ["0", "1", "-1", "abc", "389x", "99999999999"] {
+            let odd = locationdRunning.replacingOccurrences(of: "\tpid = 389", with: "\tpid = \(pid)")
+            XCTAssertEqual(LaunchctlParse.service(status: 0, output: odd), .unknown, pid)
+        }
+        // Two pids of its own: either could be meant.
+        let two = locationdRunning.replacingOccurrences(of: "\truns = 1", with: "\tpid = 390")
+        XCTAssertEqual(LaunchctlParse.service(status: 0, output: two), .unknown)
+        XCTAssertNil(LaunchctlParse.program(locationdRunning.replacingOccurrences(of: "\tprogram = /usr/libexec/locationd", with: "\tprogram = locationd")))
+        XCTAssertNil(LaunchctlParse.program("Could not find service"))
     }
 
     // MARK: codesign
@@ -210,16 +332,54 @@ final class HelperParseTests: XCTestCase {
 
     func testLocationdsFileIsTheHostsOwn() {
         let listing = ["com.apple.locationd.11111111-2222-3333-4444-555555555555.plist", "com.apple.other.plist"]
-        XCTAssertEqual(SystemPrefsParse.locationdFile(listing: listing, hostUUID: "11111111-2222-3333-4444-555555555555"), listing[0])
-        XCTAssertEqual(SystemPrefsParse.locationdFile(listing: listing, hostUUID: nil), listing[0])
+        XCTAssertEqual(SystemPrefsParse.locationdFile(listing: listing, hostID: "11111111-2222-3333-4444-555555555555"), listing[0])
+        XCTAssertEqual(SystemPrefsParse.locationdFile(listing: listing, hostID: nil), listing[0])
         let two = listing + ["com.apple.locationd.99999999-2222-3333-4444-555555555555.plist"]
-        XCTAssertNil(SystemPrefsParse.locationdFile(listing: two, hostUUID: nil))
-        XCTAssertNil(SystemPrefsParse.locationdFile(listing: two, hostUUID: "AAAA"))
+        XCTAssertNil(SystemPrefsParse.locationdFile(listing: two, hostID: nil))
+        XCTAssertNil(SystemPrefsParse.locationdFile(listing: two, hostID: "AAAA"))
         XCTAssertEqual(SystemPrefsParse.locationServices(["LocationServicesEnabled": 1]), true)
         XCTAssertEqual(SystemPrefsParse.locationServices(["LocationServicesEnabled": 0]), false)
         XCTAssertEqual(SystemPrefsParse.locationServices(["LocationServicesEnabled": false]), false)
         XCTAssertNil(SystemPrefsParse.locationServices([:]))
         XCTAssertNil(SystemPrefsParse.locationServices(["LocationServicesEnabled": "yes"]))
+    }
+
+    /// Field review CI-2: the runners' disk images carry the files of the Macs they were made on,
+    /// and without this Mac's identifier none of them could be chosen, on every run.
+    func testAmongSeveralHostsFilesThisMacsIsChosenByItsIdentifier() {
+        let mine: [UInt8] = [0x9F, 0x3C, 0x0B, 0x51, 0x7A, 0xD2, 0x4E, 0x11, 0x8C, 0x60, 0x02, 0xAB, 0xCD, 0xEF, 0x01, 0x23]
+        let id = SystemPrefsParse.byHostIdentifier(hostUUID: mine)
+        XCTAssertEqual(id, "9F3C0B51-7AD2-4E11-8C60-02ABCDEF0123")
+        let several = ["com.apple.locationd.11111111-2222-3333-4444-555555555555.plist",
+                       "com.apple.locationd.9F3C0B51-7AD2-4E11-8C60-02ABCDEF0123.plist",
+                       "com.apple.locationd.0016cba1b2c3.plist",
+                       "com.apple.locationd.notbackedup.plist"]
+        XCTAssertEqual(SystemPrefsParse.locationdFile(listing: several, hostID: id), several[1])
+        XCTAssertEqual(SystemPrefsParse.locationdFile(listing: several, hostID: "0016cba1b2c3"), several[2])
+        // Without the identifier, or with one whose file is not there, several cannot be told apart.
+        XCTAssertNil(SystemPrefsParse.locationdFile(listing: several, hostID: nil))
+        XCTAssertNil(SystemPrefsParse.locationdFile(listing: several, hostID: ""))
+        XCTAssertNil(SystemPrefsParse.locationdFile(listing: several, hostID: "AAAAAAAA-2222-3333-4444-555555555555"))
+        // The one file there is taken when this Mac's is not found (the fallback of before).
+        XCTAssertEqual(SystemPrefsParse.locationdFile(listing: [several[0]], hostID: id), several[0])
+        XCTAssertNil(SystemPrefsParse.locationdFile(listing: [], hostID: id))
+    }
+
+    /// As CF names ByHost files (CF-1153.18 CFPreferences.c): the UUID as CFUUIDCreateString writes
+    /// it, and for the old "compatible" UUIDs only the Ethernet address, in lower case.
+    func testTheByHostIdentifierIsMadeAsCoreFoundationMakesIt() {
+        let plain: [UInt8] = [0x11, 0x11, 0x11, 0x11, 0x22, 0x22, 0x33, 0x33, 0x44, 0x44, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55]
+        XCTAssertEqual(SystemPrefsParse.byHostIdentifier(hostUUID: plain), "11111111-2222-3333-4444-555555555555")
+        let lettered: [UInt8] = [0xAB, 0xCD, 0xEF, 0x01, 0x23, 0x45, 0x67, 0x89, 0xFE, 0xDC, 0xBA, 0x98, 0x76, 0x54, 0x32, 0x10]
+        XCTAssertEqual(SystemPrefsParse.byHostIdentifier(hostUUID: lettered), "ABCDEF01-2345-6789-FEDC-BA9876543210", "upper case")
+        let compatible: [UInt8] = [0, 0, 0, 0, 0, 0, 0x10, 0x00, 0x80, 0x00, 0x00, 0x16, 0xCB, 0xA1, 0xB2, 0xC3]
+        XCTAssertEqual(SystemPrefsParse.byHostIdentifier(hostUUID: compatible), "0016cba1b2c3")
+        // Only exactly that prefix makes the short form.
+        let near: [UInt8] = [0, 0, 0, 0, 0, 0, 0x10, 0x00, 0x80, 0x01, 0x00, 0x16, 0xCB, 0xA1, 0xB2, 0xC3]
+        XCTAssertEqual(SystemPrefsParse.byHostIdentifier(hostUUID: near), "00000000-0000-1000-8001-0016CBA1B2C3")
+        XCTAssertNil(SystemPrefsParse.byHostIdentifier(hostUUID: []))
+        XCTAssertNil(SystemPrefsParse.byHostIdentifier(hostUUID: Array(plain.prefix(15))))
+        XCTAssertNil(SystemPrefsParse.byHostIdentifier(hostUUID: plain + [0]))
     }
 
     func testIPConfigurationsVerboseSwitchIsOffUnlessSet() {

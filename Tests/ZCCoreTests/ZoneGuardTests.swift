@@ -2,8 +2,8 @@ import XCTest
 @testable import ZCCore
 
 /// The zone guard (spec v2 §2.7): put the accepted zone back when something else changed the link,
-/// at most twice in ten minutes, then an alarm that stands until the accepted zone changes or an
-/// administrator acts.
+/// at most twice in ten minutes, then an alarm that stands for ten minutes, or until the accepted
+/// zone changes, an administrator acts or the cause is gone.
 final class ZoneGuardTests: XCTestCase {
     private let tokyo = "Asia/Tokyo"
     private let t0: Timestamp = 1_800_000_000
@@ -118,6 +118,34 @@ final class ZoneGuardTests: XCTestCase {
             act(&record)
             XCTAssertEqual(record.zoneGuardRewrites, [])
         }
+    }
+
+    // MARK: - When the cause goes
+
+    /// Field review HELPER-SIP-3, LOCK-5: the owner turned Location Services off, and the guard
+    /// still waited out its ten minutes with the apps frozen.
+    func testLocationServicesGoingOffIsTheCauseGone() {
+        XCTAssertTrue(ZoneGuard.causeGone(before: true, after: false))
+        XCTAssertTrue(ZoneGuard.causeGone(before: nil, after: false), "the first reading after a start")
+        XCTAssertFalse(ZoneGuard.causeGone(before: false, after: false), "off and off again is no news")
+        XCTAssertFalse(ZoneGuard.causeGone(before: true, after: true))
+        XCTAssertFalse(ZoneGuard.causeGone(before: false, after: true))
+        XCTAssertFalse(ZoneGuard.causeGone(before: true, after: nil), "a lost reading is not off")
+        XCTAssertFalse(ZoneGuard.causeGone(before: nil, after: nil))
+    }
+
+    func testOnceTheCauseIsGoneTheZoneIsPutBackAtOnce() {
+        // The fight: two rewrites a minute apart, the alarm at the third change.
+        var history = ZoneGuard.recordRewrite(at: t0 + 60, history: ZoneGuard.recordRewrite(at: t0, history: []))
+        XCTAssertEqual(decide(link: "Europe/Berlin", history: history, at: t0 + 120), .alarm)
+        // The agent's next report shows Location Services off: the helper clears the history.
+        if ZoneGuard.causeGone(before: true, after: false) { history = [] }
+        XCTAssertEqual(decide(link: "Europe/Berlin", history: history, at: t0 + 125), .rewrite, "not ten minutes later")
+        // Should something still change the zone, the limit holds as before.
+        history = ZoneGuard.recordRewrite(at: t0 + 125, history: history)
+        XCTAssertEqual(decide(link: "Europe/Berlin", history: history, at: t0 + 130), .rewrite)
+        history = ZoneGuard.recordRewrite(at: t0 + 130, history: history)
+        XCTAssertEqual(decide(link: "Europe/Berlin", history: history, at: t0 + 135), .alarm)
     }
 
     /// A writer that keeps changing the zone at random moments, against the guard and the helper:
