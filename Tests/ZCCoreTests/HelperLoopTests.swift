@@ -161,18 +161,31 @@ final class HelperLoopTests: XCTestCase {
         XCTAssertTrue(outcome.lock.reasons.contains(.ipv6Unknown))
     }
 
-    func testTheDNSServerOnThisMacCountsAsTheClientsOnlyWithItsCodeAndFakeIPAnswers() {
+    func testTheDNSServerOnThisMacCountsAsTheClientsWhenItGivesFakeIPAnswers() {
         let local = HelperEnvironment(conditions: [.dnsUnknown], dnsPaths: [.local], automaticZone: false, uplinkHasIPv4: true,
                                       globalIPv6OutsideTunnel: false)
         XCTAssertFalse(HelperLoop.decide(input(environment: local, resolver: true)).lock.frozen)
-        XCTAssertTrue(HelperLoop.decide(input(environment: local, resolver: false)).lock.frozen)
-        XCTAssertTrue(HelperLoop.decide(input(environment: local, resolver: nil)).lock.frozen)
+        // Fake-IP answers settle it, whoever listens on port 53: the root core of ClashX Meta in the
+        // owner's home folder, or a forwarder in front of the client (field review VC-1, LOCK-1).
+        XCTAssertFalse(HelperLoop.decide(input(environment: local, resolver: false)).lock.frozen)
+        XCTAssertFalse(HelperLoop.decide(input(environment: local, resolver: nil)).lock.frozen)
+        // Real answers: that resolver looks names up itself.
         XCTAssertTrue(HelperLoop.decide(input(report: report(fakeIP: false), environment: local, resolver: true)).lock.frozen)
+        // No probe yet: frozen until it answers.
         XCTAssertTrue(HelperLoop.decide(input(report: report(fakeIP: nil), environment: local, resolver: true)).lock.frozen)
+        XCTAssertTrue(HelperLoop.decide(input(report: report(fakeIP: nil), environment: local, resolver: false)).lock.frozen)
         XCTAssertEqual(HelperLoop.resolverIsClient(owner: true, fakeIP: true), true)
+        XCTAssertEqual(HelperLoop.resolverIsClient(owner: false, fakeIP: true), true)
+        XCTAssertEqual(HelperLoop.resolverIsClient(owner: nil, fakeIP: true), true)
         XCTAssertEqual(HelperLoop.resolverIsClient(owner: false, fakeIP: nil), false)
         XCTAssertEqual(HelperLoop.resolverIsClient(owner: nil, fakeIP: false), false)
+        XCTAssertEqual(HelperLoop.resolverIsClient(owner: true, fakeIP: false), false)
         XCTAssertNil(HelperLoop.resolverIsClient(owner: true, fakeIP: nil))
+        XCTAssertNil(HelperLoop.resolverIsClient(owner: nil, fakeIP: nil))
+        // A resolver on this Mac next to one outside the tunnel still leaks, fake answers or not.
+        let mixed = HelperEnvironment(conditions: [.dnsUnknown, .dnsOutsideTunnel], dnsPaths: [.local, .physical], automaticZone: false,
+                                      uplinkHasIPv4: true, globalIPv6OutsideTunnel: false)
+        XCTAssertTrue(HelperLoop.decide(input(environment: mixed, resolver: true)).lock.frozen)
     }
 
     func testLocationServicesAreTakenFromTheAgentsReadingFirst() {

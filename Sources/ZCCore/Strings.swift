@@ -1519,8 +1519,8 @@ public enum Strings {
             return ("系统没有列出时区：系统助手会直接替换时区链接来设定时区。",
                     "The system did not list its time zones: the helper sets the zone by replacing the time zone link itself.")
         case .sdResolver:
-            return ("回答 DNS 的是这台 Mac 上一个 ZoneCloak 不认识的程序，不是已知的 VPN 客户端：查询可能在 VPN 之外发出。",
-                    "DNS is answered by a program on this Mac that is not a VPN client ZoneCloak knows: lookups may leave outside the VPN.")
+            return ("回答 DNS 的是这台 Mac 上一个 ZoneCloak 认不出是 VPN 客户端的程序。它用假 IP 应答时没有问题（“概览”的客户端一栏会写明）；否则查询可能在 VPN 之外发出。",
+                    "DNS is answered by a program on this Mac that ZoneCloak does not recognise as a VPN client. That is fine when it gives fake-IP answers (the Overview's client section says whether it does); otherwise lookups may leave outside the VPN.")
         case .sdPreboot:
             return ("这份副本读不到，或者仍是之前的时区；它列在“藏不住的”里。",
                     "The copy cannot be read, or names an earlier zone; it is listed under what cannot be hidden.")

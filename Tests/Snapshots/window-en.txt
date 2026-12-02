@@ -808,7 +808,7 @@ Read-only: the system helper looks at what it can read on this Mac (System Integ
   It is off or only partly on: what the helper may change on this Mac is not what it may change on a Mac where it is on.
 [OK] The system's list of time zones
 [Problem] Who answers DNS on this Mac
-  DNS is answered by a program on this Mac that is not a VPN client ZoneCloak knows: lookups may leave outside the VPN.
+  DNS is answered by a program on this Mac that ZoneCloak does not recognise as a VPN client. That is fine when it gives fake-IP answers (the Overview's client section says whether it does); otherwise lookups may leave outside the VPN.
 [Look] The Preboot copy of the time zone
   The copy cannot be read, or names an earlier zone; it is listed under what cannot be hidden.
 [Unknown] Location Services, read by the helper
