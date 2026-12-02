@@ -119,7 +119,7 @@ Quit ZoneCloak…
 
 === clientLocked ===
 ZoneCloak: protected apps frozen
-Why: Network
+Why: Network, VPN exit
 ⚠ Send DNS queries through the VPN
 ---
 Open ZoneCloak…
