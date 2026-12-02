@@ -119,7 +119,7 @@ ZoneCloak：受保护的应用已冻结
 
 === clientLocked ===
 ZoneCloak：受保护的应用已冻结
-原因：网络
+原因：网络、VPN 出口
 ⚠ 让 DNS 查询也经过 VPN
 ---
 打开 ZoneCloak…
