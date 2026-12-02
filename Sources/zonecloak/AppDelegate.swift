@@ -180,7 +180,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let name = [request.sample ?? "real", windowDriver.model.content.page.rawValue, request.language == .zhHans ? "zh" : "en",
                     request.dark ? "dark" : "light"].joined(separator: "-")
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
-            MainActor.assumeIsolated { completion(self?.mainWindow.facts(name: name) ?? "{}") }
+            MainActor.assumeIsolated {
+                let item: [String: Any] = self?.statusMenu?.facts ?? [:]
+                completion(self?.mainWindow.facts(name: name, extra: ["statusItem": item]) ?? "{}")
+            }
         }
     }
 

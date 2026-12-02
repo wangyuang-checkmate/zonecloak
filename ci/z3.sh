@@ -93,6 +93,23 @@ failed=0
 cores_started=""
 user_made=""
 safari_started=""
+# The agent as installed (started by launchd, not by LaunchServices) has its item in the menu bar:
+# the system may not show an item of a process it cannot place (macOS 26 betas did not), and the
+# menu is the way to the window when the window is closed.
+z3_menubar() {
+  local facts="$data/z3-window-facts.json"
+  "$zc" debug window --page overview --lang en >"$facts" 2>&1 || { cat "$facts"; return 1; }
+  screencapture -x "$ZC_RESULTS/shots/z3-menubar-$id.png" 2>/dev/null || true
+  "$zc" debug window --close >/dev/null 2>&1
+  python3 - "$facts" <<'PY'
+import json, sys
+facts = json.load(open(sys.argv[1]))
+item = facts.get("statusItem") or {}
+print("the menu bar item:", json.dumps(item, sort_keys=True))
+sys.exit(0 if item.get("visible") and item.get("windowVisible") and item.get("onScreen") else 1)
+PY
+}
+
 # The Mac's own settings as the runner had them (z3_field), put back on every exit.
 field_set=""
 pristine_ls="" pristine_computer="" pristine_local="" pristine_host=""
@@ -982,6 +999,7 @@ check "install (the README's pipe)" z3_install
 [ -z "$released" ] || check "the old rules reached the helper, the old login item is off" z3_migrated
 check "every part installed as it should be" z3_parts
 check "the agent under launchd (H2-gui)" z3_agent
+check "the installed agent's item is in the menu bar" z3_menubar
 check "the helper's self-test reaches the window" z3_selftest
 check "the fixes: Location Services off, the model's names" z3_fixes
 check "a VPN: a node and a client core with TUN" z3_vpn

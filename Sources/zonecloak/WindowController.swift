@@ -154,9 +154,9 @@ final class MainWindowController: NSObject, NSWindowDelegate {
 
     /// What is on the screen, as JSON, with pictures of the window written next to the state
     /// files: the scripts that test the window cannot see it any other way.
-    func facts(name: String) -> String {
+    func facts(name: String, extra: [String: Any] = [:]) -> String {
         let app = NSApplication.shared
-        var facts: [String: Any] = [:]
+        var facts: [String: Any] = extra
         switch app.activationPolicy() {
         case .regular: facts["policy"] = "regular"
         case .accessory: facts["policy"] = "accessory"
