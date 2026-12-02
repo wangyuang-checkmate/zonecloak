@@ -408,15 +408,16 @@ ls_value() {
   echo "$value"
 }
 
-# ls_set 1|0|absent  Writes them and restarts locationd to take it (SIP is off on these runners; on a
-# Mac with SIP on the helper has to do without that restart).
+# ls_set 1|0|absent  Writes them and has locationd read them again, as the helper does it: locationd
+# killed, launchd starts it again (`launchctl kickstart -k` of it is refused since macOS 14.4).
 ls_set() {
   case "$1" in
     absent) sudo -n -u _locationd /usr/bin/defaults -currentHost delete com.apple.locationd LocationServicesEnabled >/dev/null 2>&1 ;;
     1) sudo -n -u _locationd /usr/bin/defaults -currentHost write com.apple.locationd LocationServicesEnabled -bool true || return 1 ;;
     *) sudo -n -u _locationd /usr/bin/defaults -currentHost write com.apple.locationd LocationServicesEnabled -bool false || return 1 ;;
   esac
-  sudo -n launchctl kickstart -k system/com.apple.locationd >/dev/null 2>&1 || true
+  sudo -n /usr/bin/killall -9 locationd >/dev/null 2>&1 || true
+  sleep 1
 }
 
 # name_value NAME  ComputerName, LocalHostName or HostName; empty when it is not set (scutil says so
