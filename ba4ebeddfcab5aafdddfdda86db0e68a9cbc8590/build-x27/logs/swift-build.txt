@@ -1,0 +1,61 @@
+Building for production...
+[Pre-planning 1 / 182]
+[Planning deferred tasks]
+[1 / 67]
+[37 / 67]
+[38 / 68] ZCCore
+[43 / 103]
+[46 / 103]
+[49 / 103]
+[51 / 103]
+[54 / 103]
+[56 / 103]
+[58 / 103]
+[61 / 103]
+[62 / 103]
+[63 / 103]
+[64 / 103]
+[65 / 103]
+[67 / 103]
+[70 / 103]
+[71 / 103]
+[72 / 103]
+[73 / 103]
+[74 / 103] ZCCore
+[82 / 105]
+[83 / 105] ZCCore-product
+[83 / 105] zcprobe-product
+[88 / 143]
+[91 / 143]
+[94 / 143]
+[95 / 143]
+[98 / 143]
+[100 / 143]
+[103 / 143]
+[105 / 143]
+[107 / 143]
+[109 / 143]
+[110 / 143]
+[112 / 143]
+[113 / 143]
+[114 / 143] ZCMac
+[115 / 143]
+[118 / 143]
+[120 / 143]
+[122 / 143]
+[123 / 143] zcprobe-product
+[125 / 143] ZCMac
+[133 / 145]
+[136 / 151]
+[137 / 151]
+[138 / 151] zonecloakd-product
+[140 / 151] zonecloak-product
+[141 / 151] zcprobe-product
+[142 / 151] zcprobe-product
+[143 / 151] zonecloakd-product
+[145 / 151] zonecloak-product
+[147 / 151] zonecloakd-product
+[148 / 151] zonecloak-product
+[149 / 151] zonecloakd-product
+[150 / 151] zonecloak-product
+Build complete! (162.09 sec)

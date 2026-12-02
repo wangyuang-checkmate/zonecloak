@@ -1,3 +1,0 @@
-the window is open
-2026-11-30T23:18:18Z window at start: no (started to answer a command); 91 s after the login, login item not-found, marked as a login-item start: false, opened by event oapp
-2026-11-30T23:18:40Z window at start: yes (opened by a person); 113 s after the login, login item not-found, marked as a login-item start: false, opened by event oapp
