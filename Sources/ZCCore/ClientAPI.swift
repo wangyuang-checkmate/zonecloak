@@ -12,7 +12,9 @@ import Foundation
 //   `now`), /connections (`chains`, `rule`, `metadata`) [documented: MetaCubeX/Meta-Docs
 //   docs/api/index.en.md; sing-box experimental/clashapi, read at v1.14.6]. A Unix socket
 //   (`external-controller-unix`) needs no secret [source: mihomo hub/route/server.go, v1.19.34].
-//   sing-box answers /configs with `tun: null` and its mode in capitals ("Rule", "Global").
+//   sing-box answers /configs with `tun: null` and its mode in capitals ("Rule", "Global"). Its
+//   mode is a label its own rules compare with, and `mode-list` lists the labels they use
+//   (`ClientAPI.modeDecidesRouting`).
 // - Surge's HTTP API: `X-Key: <key>`, GET /v1/outbound → {"mode": "direct" | "proxy" | "rule"}
 //   [secondary sources only; 需核实].
 //
@@ -172,6 +174,28 @@ public enum ClientAPI {
         case "direct"?: return .direct
         default: return .unknown
         }
+    }
+
+    /// sing-box's GET /configs: the modes it can be switched between ("mode-list"), as it lists
+    /// them. `nil` when the answer does not list them: sing-box lists them from 1.10.3 on.
+    public static func decodeModeList(_ data: Data) -> [String]? {
+        guard let root = object(data), let list = root["mode-list"] as? [Any] else { return nil }
+        return list.compactMap { $0 as? String }
+    }
+
+    /// Whether the mode a core reports decides where its traffic goes. mihomo's modes, like the
+    /// other cores', are built in: global mode sends every connection through the selected node.
+    /// sing-box's mode is only a label that its own `clash_mode` rules compare with, ignoring
+    /// case: it is "Rule" when the settings name no other, and `mode-list` holds the labels the
+    /// rules use and nothing else [source: sing-box experimental/clashmode/manager.go and
+    /// mode_list.go, read at v1.14.6]. Without a "global" label among them there is no global
+    /// mode to switch to, and "Rule" says nothing about routing: read as rule mode, it would keep
+    /// the protected apps frozen for good and advise a switch the client does not have (Hiddify
+    /// writes no such rules: field review VC-4). A sing-box that does not list its modes cannot
+    /// show that it has one either.
+    public static func modeDecidesRouting(core: ClientCore, configs: Data) -> Bool {
+        guard core == .singbox else { return true }
+        return decodeModeList(configs)?.contains { $0.lowercased() == "global" } ?? false
     }
 
     /// Surge's GET /v1/outbound: {"mode": "direct" | "proxy" | "rule"}; "proxy" is Surge's
