@@ -1283,6 +1283,65 @@ class LegacyUpdateTests(LegacyUpdateTestCase):
         self.assertEqual(self.mac.protected(), ["/Applications/Safari.app"])
         self.assertFalse(os.path.exists(os.path.join(self.mac.state_dir, "migrated-protected.json")))
 
+    def test_list_a_copy_opened_before_the_installer_made_is_handed_over(self):
+        # The release zip was opened before any installer ran: that copy of 0.3.0 made the list,
+        # took 0.2's configuration away and switched its login item off. The list is all that is
+        # left of 0.2's rules, and only this run hands it over (field review INST-1).
+        for name in ("config.json", "state.json", "manifest.json"):
+            os.remove(os.path.join(self.mac.state_dir, name))
+        self.migrated("/Applications/Safari.app")
+        run = self.install()
+        self.assertEqual(run.code, 0, run.err)
+        self.assertEqual(self.mac.protected(), ["/Applications/Safari.app"])
+        self.assertFalse(os.path.exists(os.path.join(self.mac.state_dir, "migrated-protected.json")))
+        self.assertNotIn("0.2 rules", run.err)
+
+    def test_list_is_handed_over_last_after_the_window_and_the_final_messages(self):
+        # The helper freezes the apps on the list from the moment it has them until the VPN exit
+        # is verified: everything else is done and said by then (field review INST-4).
+        self.migrated("/Applications/Safari.app")
+        run = self.install()
+        self.assertEqual(run.code, 0, run.err)
+        calls = self.mac.calls()
+        handed = calls.index("sudo %s admin set-protected /Applications/Safari.app" % self.mac.helper)
+        self.assertLess(self.index_of(calls, "zonecloak %s show" % NEW), handed)
+        for said in ("Installed ZoneCloak %s" % NEW, "Opening its window", "The ZoneCloak window is open.", "Command-line tool"):
+            self.assertLess(run.out.index(said), run.out.index("Handing the apps of the 0.2 rules to the system helper"), said)
+        self.assertNotIn("terminal app", run.out)
+
+    def terminal_apps(self):
+        self.migrated("/System/Applications/Utilities/Terminal.app", "/Applications/Safari.app", "/Applications/iTerm.app")
+        return ["/System/Applications/Utilities/Terminal.app", "/Applications/Safari.app", "/Applications/iTerm.app"]
+
+    def test_a_terminal_app_on_the_list_is_announced_before_it_is_handed_over(self):
+        # Once the helper protects Terminal, the window this installer runs in may stop until the
+        # VPN exit is verified. Stopped at sudo's prompt for the hand-over, the notice is out already.
+        self.terminal_apps()
+        env = self.mac.environment({"FAKE_MIGRATES": NEW, "FAKE_SUDO_INTERRUPT": "prompt", "FAKE_SUDO_INTERRUPT_CALL": "2"})
+        with open(self.installer, "rb") as handle:
+            process = subprocess.Popen([BASH, "-s"], stdin=handle, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                       env=env, start_new_session=True)
+            out, err = process.communicate(timeout=120)
+        out = out.decode("utf-8")
+        self.assertEqual(process.returncode, 130, err.decode("utf-8"))
+        self.assertIsNone(self.mac.protected())
+        notice = ("  Among them is a terminal app (Terminal.app, iTerm.app): once the system helper protects it, this Terminal "
+                  "window may pause until the VPN exit is verified. To stop protecting it, remove it on the Apps page of "
+                  "ZoneCloak's window.")
+        self.assertIn(notice + "\n", out)
+        self.assertIn("  其中有终端程序（Terminal.app, iTerm.app）：系统助手保护它之后，VPN 出口核实之前这个终端窗口可能会停住。"
+                      "不想保护它，就在 ZoneCloak 窗口的「App」页把它移除。\n", out)
+        self.assertLess(out.index("其中有终端程序"), out.index("Among them is a terminal app"), "Chinese first")
+        self.assertLess(out.index("Installed ZoneCloak %s" % NEW), out.index("其中有终端程序"))
+        self.assertLess(out.index("  /Applications/iTerm.app\n"), out.index("其中有终端程序"), "after the list it is about")
+
+    def test_a_terminal_app_on_the_list_is_handed_over_all_the_same(self):
+        paths = self.terminal_apps()
+        run = self.install()
+        self.assertEqual(run.code, 0, run.err)
+        self.assertEqual(self.mac.protected(), paths)
+        self.assertEqual(run.out.count("Among them is a terminal app (Terminal.app, iTerm.app)"), 1)
+
     def test_list_the_new_agent_never_wrote_is_said(self):
         # 0.2's configuration was there, and the new agent did not list it within its time: the
         # apps 0.2 protected are not protected now, and the person is told (review INST-4).
@@ -1370,8 +1429,11 @@ class LegacyRollbackTests(LegacyUpdateTestCase):
         self.assertIn("Operation not permitted", run.err)
         self.assertIn("App Management", run.err)
         self.assertIn("「App 管理」", run.err)
-        self.assertIn("Drag %s to the Trash" % self.app, run.err)
-        self.assertIn("请把 %s 拖进废纸篓" % self.app, run.err)
+        # The old version runs again by the time the message is read: it is quit before it goes
+        # to the Trash, or it runs on from there (field review INST-5).
+        self.assertIn("Quit ZoneCloak from its menu-bar icon first, then drag %s to the Trash and run this command again" % self.app,
+                      run.err)
+        self.assertIn("请先从菜单栏图标退出 ZoneCloak，再把 %s 拖进废纸篓，然后重新运行本命令" % self.app, run.err)
         self.assertIn("there is no need to give the terminal that permission", run.err)
         self.assertIn("不必为此给终端程序授权", run.err)
         self.assertNotRegex(run.err, r"(?i)\b(grant|allow|enable|turn on)\b[^.]*\bterminal\b")
@@ -1658,6 +1720,55 @@ class CurrentUpdateTests(InstallTestCase):
         self.assertEqual(run.code, 0, run.err)
         self.assertNotIn("0.2 rules", run.err)
         self.assertFalse(os.path.lexists(migration))
+
+    def test_operation_not_permitted_says_to_quit_the_version_that_runs_again_first(self):
+        # launchd runs the earlier version again once everything is put back: it is quit before
+        # it goes to the Trash, or it runs on from there (field review INST-5). (The helper's own
+        # parked copy is moved aside first, under another name.)
+        run = self.install(FAKE_MV_FAIL_TO="ZoneCloak.app.old-")
+        self.assertEqual(run.code, 1)
+        self.assertEqual(snapshot(self.mac.applications), self.before)
+        self.assertEqual(self.mac.job("gui", AGENT), self.mac.agent_plist)
+        self.assertIn("ZoneCloak is running again.", run.err)
+        self.assertIn("Quit ZoneCloak from its menu-bar icon first, then drag %s to the Trash and run this command again" % self.app,
+                      run.err)
+        self.assertIn("请先从菜单栏图标退出 ZoneCloak，再把 %s 拖进废纸篓，然后重新运行本命令" % self.app, run.err)
+
+
+# ---------------------------------------------------------------------------------------------
+# install.sh: a copy of the app that was opened before any installer ran (field review INST-1)
+# ---------------------------------------------------------------------------------------------
+
+class StrayCopyTests(InstallTestCase):
+    """The release zip was opened before the installer ran. A 0.3.0 copy that ran from there took
+    0.2's configuration and left the list it made of it in the state directory."""
+
+    def setUp(self):
+        super().setUp()
+        self.migration = os.path.join(self.mac.state_dir, "migrated-protected.json")
+        apps = [{"bundleID": "com.apple.Safari", "bundlePath": "/Applications/Safari.app"}]
+        write(self.migration, json.dumps({"schemaVersion": 1, "protectedApps": apps}).replace("/", "\\/") + "\n")
+
+    def test_list_left_by_a_copy_that_was_only_opened_is_handed_over(self):
+        run = self.install()
+        self.assertEqual(run.code, 0, run.err)
+        self.assertEqual(self.mac.protected(), ["/Applications/Safari.app"])
+        self.assertFalse(os.path.exists(self.migration), "handed over once")
+        calls = self.mac.calls()
+        self.assertLess(self.index_of(calls, "zonecloak %s show" % NEW), self.index_of(calls, "sudo %s admin set-protected" % self.mac.helper))
+
+    def test_dry_run_says_that_the_list_is_handed_over(self):
+        before = snapshot(self.mac.root), snapshot(self.mac.home), snapshot(self.mac.fake)
+        run = self.install("--dry-run")
+        self.assertEqual(run.code, 0, run.err)
+        self.assertEqual((snapshot(self.mac.root), snapshot(self.mac.home), snapshot(self.mac.fake)), before)
+        self.assertIn("hand the apps of the 0.2 rules to the system helper (through sudo)", run.out)
+
+    def test_list_that_cannot_be_handed_over_is_said(self):
+        run = self.install(FAKE_SET_PROTECTED_EXIT="1")
+        self.assertEqual(run.code, 3)
+        self.assertIn("add them on the Apps page", run.err)
+        self.assertTrue(os.path.exists(self.migration), "kept for the person to see")
 
 
 # ---------------------------------------------------------------------------------------------

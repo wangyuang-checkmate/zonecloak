@@ -31,7 +31,8 @@ enum CommandLineTool {
     /// is addressed by where this binary is, never by bundle identifier, so that the copy the
     /// user ran is the copy that starts. A new instance, because LaunchServices would do nothing
     /// while it still lists an instance that is on its way out; what keeps two instances from
-    /// both staying is the lock on the state directory and the mark.
+    /// both staying is the lock on the state directory and the mark. Only when launchd's job does
+    /// not run the agent: otherwise launchd starts it (`kickstartAgentJob`, `CLIClient`).
     static func startApp(_ environment: [String: String]) -> Bool {
         let bundle = Bundle.main.bundlePath
         guard bundle.hasSuffix(".app") else { return false }
@@ -42,6 +43,30 @@ enum CommandLineTool {
         return SystemFacts.run("/usr/bin/open", arguments).status == 0
     }
 
+    // MARK: launchd's job for the agent
+
+    /// What launchd has of the agent's job, by the installer's own tests: its file in
+    /// ~/Library/LaunchAgents, `launchctl print` (`agent_loaded`) and `launchctl print-disabled`
+    /// (`switched_off`). `LaunchPolicy.jobRunsTheAgent` decides what that means.
+    static func agentJob() -> AgentJob {
+        let label = HelperNames.agentLabel
+        let path = NSHomeDirectory() + "/Library/LaunchAgents/\(label).plist"
+        guard let file = FileManager.default.contents(atPath: path).flatMap(AgentJobFile.init(plist:)) else { return .notInstalled }
+        let domain = "gui/\(getuid())"
+        guard SystemFacts.run("/bin/launchctl", ["print", "\(domain)/\(label)"], timeout: 10).status == 0 else {
+            return AgentJob(file: file, loaded: false, switchedOff: nil)
+        }
+        let listing = SystemFacts.run("/bin/launchctl", ["print-disabled", domain], timeout: 10)
+        return AgentJob(file: file, loaded: true,
+                        switchedOff: listing.status == 0 ? LaunchPolicy.isSwitchedOff(listing: listing.output, label: label) : nil)
+    }
+
+    /// Has launchd start the agent's job now. Without -k: an agent of the job's that runs is left
+    /// as it is. `false` when launchd refused.
+    static func kickstartAgentJob() -> Bool {
+        SystemFacts.run("/bin/launchctl", ["kickstart", "gui/\(getuid())/\(HelperNames.agentLabel)"], timeout: 10).status == 0
+    }
+
     static func run(arguments: [String]) -> Never {
         let environment = ProcessInfo.processInfo.environment
         let chosen = language(environment)
@@ -50,6 +75,9 @@ enum CommandLineTool {
             arguments: arguments, store: store, version: version, language: chosen,
             resolveApp: { text in text.hasSuffix(".app") ? Bundle(path: text)?.bundleIdentifier : nil },
             places: ZoneCatalog(names: TimeZone.knownTimeZoneIdentifiers),
+            homeDirectory: NSHomeDirectory(),
+            agentJob: { agentJob() },
+            kickstartJob: { kickstartAgentJob() },
             startApp: { startApp(environment) },
             restoreOffline: { store in
                 // The agent's own fixes and what 0.2.x left, with no agent running (the uninstaller).

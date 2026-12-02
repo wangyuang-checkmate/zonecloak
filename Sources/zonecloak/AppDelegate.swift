@@ -8,6 +8,9 @@ import ZCMac
 /// - Started by launchd as the user's LaunchAgent (`ZC_STARTED_BY=launchd`): the agent, without
 ///   its window. Opened by a person: the agent too (one per state directory, `Store.beginAppStart`)
 ///   and the window; when the agent runs already, it is asked for its window and this start leaves.
+/// - A start outside launchd (a person, the command line) that finds no agent running while
+///   launchd's job runs one for this state directory has launchd start it, hands it the wish for
+///   the window, and leaves (`LaunchPolicy.firstStart`).
 /// - No app is ever started with a zone of its own: 0.2's engine is not run (no TZ, no __XPC_TZ).
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -83,6 +86,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             log.write(leaves)
             exit(0)
         }
+        // A start outside launchd that found the state directory free leaves the agent to
+        // launchd's job when that job runs one for this directory: next to it this process would
+        // hold the lock, launchd's agent would leave and come back every ten seconds, and the window
+        // would ask for a login item that is there (field review INST-3, RT-2).
+        if !byLaunchd {
+            let jobRuns = LaunchPolicy.jobRunsTheAgent(CommandLineTool.agentJob(), stateHome: store.home, homeDirectory: NSHomeDirectory())
+            if case .leaveToJob(let askForWindow) = LaunchPolicy.firstStart(startedByLaunchd: byLaunchd, origin: origin, facts,
+                                                                            jobRunsTheAgent: jobRuns, loginGrace: grace) {
+                leaveToJob(askForWindow: askForWindow, how: how, waited: waited)
+            }
+        }
 
         let version = CommandLineTool.version
         host = AppHost(log: log)
@@ -149,6 +163,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let show = !byLaunchd && decision.show
         log.write("window at start: \(show ? "yes" : "no") (\(byLaunchd ? "started by launchd as the agent" : decision.why))")
         if show { showWindow(WindowRequest(), completion: { _ in }) }
+    }
+
+    /// Leaves the agent to launchd's job (`LaunchPolicy.FirstStart.leaveToJob`): the wish for the
+    /// window goes to the inbox, launchd starts the job, and only then does this process let go of
+    /// the lock and leave, before launchd's agent looks for it. Should launchd refuse, this process
+    /// is the agent after all: the wish is taken back, and the window comes as at any start.
+    private func leaveToJob(askForWindow: Bool, how: String, waited: String) {
+        var asked: CLIRequest?
+        if askForWindow {
+            let request = CLIRequest(id: UUID().uuidString, createdAt: Date().timeIntervalSince1970, command: .showWindow(page: nil))
+            if (try? store.submit(request)) != nil { asked = request }
+            // A person opened the app: the job's agent may come to the front with its window. It
+            // does not run yet, so it is named by its bundle.
+            if let identifier = Bundle.main.bundleIdentifier {
+                NSApplication.shared.yieldActivation(toApplicationWithBundleIdentifier: identifier)
+            }
+        }
+        guard CommandLineTool.kickstartAgentJob() else {
+            if let request = asked { store.withdraw(id: request.id) }
+            log.write("process \(getpid()), \(how): launchd did not start its job; this process is the agent")
+            return
+        }
+        store.releaseLock()
+        var leaves = "process \(getpid()), \(how), leaves after \(waited) s: launchd's job runs the agent"
+        if askForWindow { leaves += asked != nil ? "; asked it for its window" : "; could not ask it for its window" }
+        log.write(leaves)
+        exit(0)
     }
 
     // MARK: The window
