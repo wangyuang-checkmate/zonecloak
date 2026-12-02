@@ -44,6 +44,21 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         item.button?.setAccessibilityLabel(headline)
     }
 
+    /// Where the item is, for the scripts that test the app (`debug window`): whether the system
+    /// shows it, and where. An item of a process the system cannot place may not be shown at all
+    /// (seen on macOS 26 betas), and nothing else would tell.
+    var facts: [String: Any] {
+        var facts: [String: Any] = ["visible": item.isVisible]
+        guard let window = item.button?.window else {
+            facts["windowVisible"] = false
+            return facts
+        }
+        facts["windowVisible"] = window.isVisible
+        facts["onScreen"] = window.occlusionState.contains(.visible)
+        facts["frame"] = [Double(window.frame.origin.x), Double(window.frame.origin.y), Double(window.frame.width), Double(window.frame.height)]
+        return facts
+    }
+
     func menuNeedsUpdate(_ menu: NSMenu) {
         rebuild()
     }
