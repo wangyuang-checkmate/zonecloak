@@ -40,7 +40,7 @@ curl -fsSL https://github.com/wangyuang-checkmate/zonecloak/releases/download/v0
 - 0.2 的“登录时启动”关闭，改由上面的后台项运行；0.2 留在登录会话里的时区变量清掉；0.2 启动的、还带着时区变量在运行的受保护应用，会被标出来建议重启。
 - 安装器如果说旧版本移不开（macOS 的“App 管理”不让“终端”动它）：先从菜单栏图标退出 ZoneCloak，再把 `/Applications/ZoneCloak.app` 拖进废纸篓，然后再运行一次。0.2 规则里的应用照样交给系统助手。
 
-**不要从发布页下载压缩包后直接双击。** 应用是 ad-hoc 签名、没有经过 Apple 公证的，这样打开会被系统拦下；而且没有系统助手，它不能改时区，也不能冻结应用。
+**不要从发布页下载压缩包后直接双击。** 应用是 ad-hoc 签名、没有经过 Apple 公证的，这样打开会被系统拦下；而且没有系统助手，它不能改时区，也不能冻结应用。这样打开的一份会在窗口里写明“ZoneCloak 没有安装”，给出安装命令和打开“终端”的按钮；装好之前它不动这台 Mac 上的任何设置（不接管 0.2 的设置，不删除“所选城市”，也不冻结应用）。
 
 卸载：
 
@@ -58,7 +58,7 @@ curl -fsSL https://github.com/wangyuang-checkmate/zonecloak/releases/download/v0
 
 - **概览**：保护状态（“受保护”，或“已冻结”和原因）；需要你处理的事，每件旁边是处理它的按钮或去哪里改；VPN 出口（时区、是否已核实、证据）；VPN 客户端（哪个客户端、模式和 TUN、DNS 是否走客户端的假 IP）；各项隐私修复做到了哪一步。
 - **应用**：受保护的应用，最多 32 个。从已安装的应用里添加（浏览器排在最前），或点“其他…”；只能保护“应用程序”文件夹、你自己的“应用程序”文件夹和 Apple 自带的应用，访达、程序坞、系统设置、ZoneCloak 自己和已知的 VPN 客户端不能加进来。冻结的是这个应用自己的进程，和归属于它的进程：Safari 的网页进程、应用自己启动的程序都算在内。系统自带的程序（`/usr`（含 `/usr/local`）、`/bin`、`/sbin`、`/Library/Apple` 下的，比如 shell、`curl`、`ssh`、`ping`）永远不冻结，哪怕是受保护的应用启动的。每个应用还有“一并冻结它启动的程序”：打开后，它启动的、读不出归属的程序也一并冻结；一般用不着，因为它启动的程序本来就归属于它，会一起冻结。
-- **时区**：系统助手接受的出口时区；默认跟随出口。也可以手动指定一个时区（需要管理员批准）：那之后不再跟随出口，冻结判断也把它当作已核实。
+- **时区**：系统助手接受的出口时区；默认跟随出口。也可以手动指定一个时区（需要管理员批准）：那之后系统时区不再跟随出口；受保护的应用仍然要等 ZoneCloak 经 VPN 测到的出口通过系统助手的核实之后才运行（出口在哪个地区都可以）。
 - **自检**：“环境检查”（只读，看这台 Mac 让其他应用看到了什么）；系统助手的自检（只读，看 SIP、系统的时区列表、谁在回答 DNS、Preboot 卷里的时区副本、定位服务和“自动设定时区”读不读得到、ZoneCloak 的签名）；以及这台 Mac 上藏不住的东西。报告只写结论，不含时区名、城市、IP、用户名和路径，可以直接贴出来；“拷贝报告”放进剪贴板的内容只留在这台 Mac 上，60 秒后自动清除。
 - **设置**：保护的总开关（需要管理员批准）、地区格式、版本与更新、卸载命令、退出。
 
@@ -68,13 +68,14 @@ curl -fsSL https://github.com/wangyuang-checkmate/zonecloak/releases/download/v0
 
 ## 它怎么做
 
-- **出口**。只有本机路由确认流量走隧道、并且读得到的客户端说是全局模式时（读不到客户端时只看路由），ZoneCloak 才经 VPN 测一次出口：大约每 90 秒一次（前后浮动 30 秒），网络变化或唤醒后等 10 秒再测；每次请求发出之前，还要再确认一次去往互联网的路由走的是隧道。出口地址变了，要在 2.5 秒后再看到一次，再由两家地理定位服务给出一致的时区才采用；两家不一致时问第三家，仍然没有两家一致，这个地址一小时内不再查询，受保护的应用冻结着，窗口建议换一个节点或手动设定时区。读得到客户端时，还从它的连接列表里核对这次检测走的是哪条链：走了直连，这次检测作废，出口判为直连，地址不再告诉任何人。出口地址只留在内存里。
-- **系统时区**。没有管理员批准时，ZoneCloak 只能把测得的出口提交给系统助手，不能指定时区。系统助手不接受落在这台 Mac 原来时区里的出口，除非客户端的连接列表显示这次检测经过了节点（出口和你原来的时区相同、又读不到客户端时，就无法核实，受保护的应用冻结着）；检测是直连出去的，出口判为直连，受保护的应用也冻结着。接受之后，它先冻结受保护的应用，经系统的 `systemsetup` 改系统时区（不行时直接改 `/etc/localtime`），核实后再让它们继续。之后别的程序再改系统时区，它先冻结再改回；10 分钟里改回过两次还被改，就先不改回（受保护的应用冻结着），等离上一次改回满 10 分钟（或者出口换了地区、管理员做了更改）再改回一次，免得和系统来回拉锯。出口在两个地区之间来回跳（10 分钟内两次测得的地区不同），受保护的应用冻结到出口稳定为止；一小时里换了不止一次地区，就停止跟随并冻结着，等管理员在窗口里点“重新跟随出口”（需要管理员批准）。
+- **出口**。只有本机路由确认流量走隧道、并且读得到的客户端说是全局模式时（读不到客户端时只看路由），ZoneCloak 才经 VPN 测一次出口：大约每 90 秒一次（前后浮动 30 秒），网络变化或唤醒后等 10 秒再测；每次请求发出之前，还要再确认一次去往互联网的路由走的是隧道。出口地址变了，要在 2.5 秒后再看到一次，再由两家地理定位服务给出一致的时区才采用；两家不一致时问第三家，仍然没有两家一致，这个地址一小时内不再查询，受保护的应用冻结着，窗口建议换一个节点，换好之后可以点“立即检查”。读得到客户端时，还从它的连接列表里核对这次检测走的是哪条链：走了直连，这次检测作废，出口判为直连，地址不再告诉任何人。出口地址只留在内存里。
+- **系统时区**。没有管理员批准时，ZoneCloak 只能把测得的出口提交给系统助手，不能指定时区。系统助手不接受落在这台 Mac 原来时区里的出口，除非客户端的连接列表显示这次检测经过了节点（出口和你原来的时区相同、又读不到客户端时，就无法核实，受保护的应用冻结着，窗口会建议换一个其他地区的节点）；检测是直连出去的，出口判为直连，受保护的应用也冻结着。接受之后，它先冻结受保护的应用，经系统的 `systemsetup` 改系统时区（不行时直接改 `/etc/localtime`），核实后再让它们继续。之后别的程序再改系统时区，它先冻结再改回；10 分钟里改回过两次还被改，就先不改回（受保护的应用冻结着），等离上一次改回满 10 分钟（或者出口换了地区、管理员做了更改）再改回一次，免得和系统来回拉锯。出口在两个地区之间来回跳（10 分钟内两次测得的地区不同），受保护的应用冻结到出口稳定为止；一小时里换了不止一次地区，就停止跟随并冻结着，等管理员在窗口里点“重新跟随出口”（需要管理员批准）。
 - **冻结**。下面任何一条成立，受保护的应用就被冻结（SIGSTOP），全部消失 3 秒后再继续（SIGCONT）：没有网络；没有隧道；只有系统代理、系统代理是自动配置的（PAC），或者系统代理指向的端口没有程序在监听；看不出流量走哪块网卡；IPv6 或 DNS 走在隧道外，或者看不出走哪里；客户端说它不是全局模式、全局组的尽头是直连，或者 TUN 关着；出口还没有核实、是直连、不稳定或停止跟随；系统时区与出口不符或正在改；定位服务开着或读不到，或者“自动设定时区”在定位服务开着（或读不到）时打开着或读不到；ZoneCloak 没有按时报告，或者向系统助手报告的不是安装时登记的那一份；这台 Mac 正要睡眠，或者醒来之后还没有核实出口。客户端内核一停，受保护的应用在 1 秒内全部被冻结（CI 实测 0.40–0.83 秒）；冻结期间新打开的受保护应用一出现就被冻结。
+- **DNS 由这台 Mac 上的程序回答时**（客户端在 127.0.0.1 这类地址上回答 DNS）：只有它对一个随机的名字给出客户端的假 IP（fake-ip），才算 DNS 走客户端。ZoneCloak 每分钟问一次，网络变化或唤醒之后马上再问，在那之前的回答作废，问到之前算“看不出走哪里”。回答的是真实地址，窗口会请你在客户端里打开 fake-ip 模式，或者在“系统设置 > 网络”里手动填一个公共 DNS 服务器，由客户端的 TUN 把它劫持到隧道里。
 - **网络变化和唤醒之后**：读得到客户端、它仍是全局模式、TUN 开着、节点没变时，30 秒内先按客户端的说法当作已核实，同时在后台重新测；读不到客户端时，要等重新测完。
 - **注销、重启和关机**：从系统开始注销、重启或关机起（最多 3 分钟），受保护的应用不冻结，好让它们正常退出；这期间 ZoneCloak 不测出口，系统助手也不接受新的出口。注销被取消时系统不发通知：受保护的应用要等这 3 分钟期满，或你切换用户再回到这个会话时，才再冻结。
 - **隐私修复**（卸载时改回；系统助手改的，原值记在只有 root 能读的记录里）：
-  - 关闭定位服务（“查找我的 Mac”随之失效）。系统助手关不掉时，窗口会请你到“系统设置 > 隐私与安全性 > 定位服务”里关掉，在那之前受保护的应用冻结着；你自己重新打开定位服务，受保护的应用也会被冻结，系统助手下次启动时（比如重启 Mac 后）会再把它关掉。
+  - 关闭定位服务（“查找我的 Mac”随之失效）。系统助手按这台 Mac 的硬件 UUID 改 locationd 的设置，再让 launchd 重新启动 locationd（`launchctl kickstart -k` 自 macOS 14.4 起对它不起作用）；开着 SIP 的 Mac 上能不能关掉，以你的 Mac 上“概览”和“自检”的结果为准。系统助手关不掉时，窗口会请你到“系统设置 > 隐私与安全性 > 定位服务”里关掉，在那之前受保护的应用冻结着；你自己重新打开定位服务，受保护的应用也会被冻结，系统助手下次启动时（比如重启 Mac 后）会再把它关掉。
   - 删除系统记下的“所选城市”及其经纬度（沙盒里的应用不用授权也读得到）。所有用户共用的那一份由系统助手删除，卸载时改回；你自己账户里的那一份由 ZoneCloak 删除，不留副本（它写着你原来的城市和坐标），卸载后 macOS 会在你下次设定时区时重新写入。之后每次改时区都再看一遍；共用的那一份每分钟看一次，你账户里的那一份每 10 分钟看一次。
   - 电脑名称、本地主机名和主机名改成机型名。
   - 不让 `ipconfig` 的详细模式说出 Wi‑Fi 的名字。
@@ -157,7 +158,7 @@ ZoneCloak 不伪造定位，不改 IP，不是反取证工具。
 | `autostart off` | 移除 0.2 的登录项 |
 | `quit` | 立即退出，不询问；后台项几秒内会再启动它，重新测出口期间受保护的应用冻结着 |
 
-需要管理员批准的更改，zonecloak 命令行做不了，请在窗口里点按钮。管理员也可以在“终端”里用 `sudo` 运行系统助手的维护命令：`sudo /Library/PrivilegedHelperTools/dev.lumen.helper admin set-enabled on|off`、`set-protected <应用路径>…`、`restore-all`（改回一切并关闭保护）；手动时区和重新跟随只能在窗口里。0.2 的 `zone`、`rule`、`open`、`relaunch` 等命令已经取消，运行它们会告诉你用窗口。
+需要管理员批准的更改，zonecloak 命令行做不了，请在窗口里点按钮。管理员也可以在“终端”里用 `sudo` 运行系统助手的维护命令：`sudo /Library/PrivilegedHelperTools/dev.lumen.helper admin set-enabled on|off`、`set-protected <应用路径>…`、`restore-all`（改回一切并关闭保护）；手动时区和重新跟随只能在窗口里。系统助手没有在运行时（窗口说受保护的应用是 ZoneCloak 自己冻结的），这些命令到不了 ZoneCloak 自己的冻结：请在“系统设置 > 通用 > 登录项与扩展”里重新允许系统助手，或者运行卸载命令。0.2 的 `zone`、`rule`、`open`、`relaunch` 等命令已经取消，运行它们会告诉你用窗口。
 
 ## English summary
 
@@ -165,7 +166,9 @@ ZoneCloak makes the Mac's system time zone follow the VPN exit, and freezes the 
 (SIGSTOP: nothing quits, nothing is lost, their own processes send nothing more) whenever the exit is not verified:
 the VPN dropped, TUN is off, the client is not in global mode, IPv6 or DNS go around the tunnel,
 the exit has not been confirmed or changed region, the system zone does not match, Location
-Services are on, or the agent stopped reporting. A root helper (a LaunchDaemon installed through
+Services are on, or the agent stopped reporting. A DNS server on the Mac itself (a client answering
+on 127.0.0.1) counts as the client's only while it answers a random name with a fake-IP address;
+the agent asks every minute and again at once after a change of the network or a wake. A root helper (a LaunchDaemon installed through
 `sudo` by the install script) makes every system-wide change: it accepts an exit the agent measured
 only after its own checks (an exit in the Mac's original zone only when the client shows the check
 went through a node), sets the zone through `systemsetup`, keeps the original of everything it
@@ -177,7 +180,8 @@ exit is confirmed it sets your region format to the exit's country, keeping the 
 back on uninstall, and it removes the city stored in your own preferences without keeping a copy. The agent finds the VPN client by itself
 (Clash family, Surge, Stash) and reads its control interface read-only; nothing has to be entered.
 Changing what is protected, switching protection off, setting a zone by hand or following the exit
-again needs an administrator every time. One account per Mac. Version 0.3.0 is a prerelease,
+again needs an administrator every time. One account per Mac. A copy opened from the downloaded archive is not installed: its window says
+so and shows the install command, and it changes nothing until it is installed. Version 0.3.0 is a prerelease,
 verified end to end on hosted runners with macOS 15.8, 26.7 and 27.0.1 (SIP off) with a real proxy
 node and a TUN client core; on a Mac with SIP on, the self-test and the overview say what works
 there. Requirements: Apple silicon, macOS 15 or later, an administrator account. See

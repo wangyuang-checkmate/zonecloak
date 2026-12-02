@@ -297,7 +297,9 @@ s_started_for_a_command() {
   stop_tool || return 1
   cli show apps || { echo "show failed"; return 1; }
   window_is open 8 || return 1
-  cli debug dump | grep -q '^# Apps$' || { echo "show apps did not open the Apps page"; return 1; }
+  # Not `cli … | grep -q`: with pipefail, grep leaving at its match can end the writer with SIGPIPE.
+  cli debug dump >"$data/ui-$id-show-apps.txt" 2>&1
+  grep -q '^# Apps$' "$data/ui-$id-show-apps.txt" || { echo "show apps did not open the Apps page"; return 1; }
 }
 
 s_menu() {
@@ -371,7 +373,8 @@ s_gallery() {
   if cli debug press nav.apps >/dev/null 2>&1; then echo "a control behind an open question could be pressed"; failed=1; fi
   cli debug press confirm.cancel || failed=1
   cli debug press nav.apps || failed=1
-  cli debug dump --sample confirm --lang en | grep -q '^? Restart Google Chrome?$' || { echo "the text of the sample has no question"; failed=1; }
+  cli debug dump --sample confirm --lang en >"$data/ui-$id-confirm.txt" 2>&1
+  grep -q '^? Restart Google Chrome?$' "$data/ui-$id-confirm.txt" || { echo "the text of the sample has no question"; failed=1; }
   # Back to the real state for whatever comes next.
   window "real-again" --page overview --lang en >/dev/null || failed=1
   return "$failed"
@@ -383,12 +386,22 @@ s_gallery() {
 # through its own controls, and judged by what the app then says and does.
 
 # Without the system helper: every page says that it has not answered, nothing that needs it can
-# be used, and the window goes on working.
+# be used, and the window goes on working. A copy that was never installed says so on the Overview,
+# with no frozen apps and no Login Items to allow (field review INST-1).
 s_scene_without_helper() {
   local said
   fresh_home || return 1
   window scene-start --page overview --lang en >/dev/null || return 1
   page_line 'system helper' 20 || return 1
+  page_has "ZoneCloak is not installed" 10 || return 1
+  if grep -q -e "Login Items" -e "are frozen" "$data/ui-$id-page.txt"; then
+    echo "a copy that was never installed speaks of Login Items or frozen apps:"; cat "$data/ui-$id-page.txt"; return 1
+  fi
+  # A released version shows the command that installs it; a -dev build has no release to name.
+  case "$(tr -d '[:space:]' <VERSION)" in
+    *-*) ;;
+    *) page_has "/install.sh | bash" || return 1 ;;
+  esac
   press nav.apps || return 1
   page_has "The system helper has not answered yet: it keeps the protected list." 10 || return 1
   # The list of protected apps is the helper's: adding one cannot even be asked for.

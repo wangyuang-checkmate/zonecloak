@@ -82,6 +82,36 @@ final class AgentInstallationTests: XCTestCase {
         host.helperAnswers = false
     }
 
+    /// What the window, the menu and `zonecloak status` say of such a copy: not installed, and how
+    /// to install it; nothing frozen, no Login Items to point to. Installed while it runs, it says
+    /// what an installed copy says.
+    func testACopyThatWasNeverInstalledSaysSo() throws {
+        host.helperIsInstalled = false
+        // Asked before its start (the menu is made first): not known yet, which is not "not installed".
+        let early = AgentService(store: store, host: host, catalog: ExitFollowSim.catalog, version: "0.3.1", language: .en,
+                                 startedByLaunchd: false, seed: 4)
+        XCTAssertNil(early.snapshot.helperInstalled)
+        XCTAssertFalse(early.snapshot.whatToDo.contains(.install))
+        let agent = service()
+        advance(agent, 60)
+        XCTAssertEqual(agent.snapshot.helperInstalled, false)
+        XCTAssertFalse(agent.snapshot.frozen)
+        XCTAssertEqual(agent.snapshot.whatToDo, [.install])
+        var answer: CLIResponse?
+        agent.handle(CLIRequest(id: "00000000-0000-0000-0000-000000000001", createdAt: host.wall, command: .status(json: false))) { answer = $0 }
+        let text = try XCTUnwrap(answer?.output)
+        XCTAssertTrue(text.hasPrefix("Not installed:"), text)
+        agent.handle(CLIRequest(id: "00000000-0000-0000-0000-000000000002", createdAt: host.wall, command: .status(json: true))) { answer = $0 }
+        let report = try JSONDecoder().decode(AgentStatusReport.self, from: Data(try XCTUnwrap(answer?.output).utf8))
+        XCTAssertEqual(report.helperInstalled, false)
+        XCTAssertFalse(report.frozen)
+        // Installed now: the next look tells.
+        host.helperIsInstalled = true
+        advance(agent, 10)
+        XCTAssertEqual(agent.snapshot.helperInstalled, true)
+        XCTAssertFalse(agent.snapshot.whatToDo.contains(.install))
+    }
+
     func testACopyThatWasNeverInstalledChangesNothingOfTheUsers() throws {
         try leave02Behind()
         uninstall()

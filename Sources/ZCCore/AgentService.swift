@@ -104,6 +104,11 @@ public final class AgentService {
     /// moves 0.2.x's files (the installer hands their list to the helper) nor makes its fixes
     /// (field review INST-1, INST-2). For the window, to say that ZoneCloak is not installed.
     public private(set) var helperIsInstalled = false
+    /// Whether `helperIsInstalled` was looked at yet: before `start` the menu and the window may
+    /// already ask, and "not known" is not "not installed".
+    private var lookedForHelper = false
+    /// What the window and the status command say about the installation.
+    private var installedAsShown: Bool? { lookedForHelper ? helperIsInstalled : nil }
     /// Called when what the window and the menu show may have changed.
     public var onChange: (() -> Void)?
 
@@ -186,6 +191,7 @@ public final class AgentService {
     public func start() {
         let time = host.now()
         helperIsInstalled = host.helperInstalled()
+        lookedForHelper = true
         nextHelperLook = time.mono + AgentService.helperLookInterval
         if helperIsInstalled {
             moveFrom02IfDue(time)
@@ -242,7 +248,9 @@ public final class AgentService {
     }
 
     /// The protection as the window shows it.
-    public var snapshot: ProtectionSnapshot { agent.snapshot(at: host.now(), appsToRestart: appsToRestart) }
+    public var snapshot: ProtectionSnapshot {
+        agent.snapshot(at: host.now(), appsToRestart: appsToRestart, helperInstalled: installedAsShown)
+    }
 
     func step(_ event: ProtectionAgentEvent) {
         queued.append(event)
@@ -638,13 +646,13 @@ public final class AgentService {
 
     func statusText() -> String {
         let time = host.now()
-        let snapshot = agent.snapshot(at: time, appsToRestart: appsToRestart)
+        let snapshot = agent.snapshot(at: time, appsToRestart: appsToRestart, helperInstalled: installedAsShown)
         return AgentStatus.text(snapshot, client: agent.client, dnsFakeIP: agent.dnsFakeIP, protectedApps: agent.helper?.protectedApps.count,
                                 restart: appsToRestart, silentFor: agent.helperSilentFor(at: time), language: language)
     }
 
     func statusJSON() -> String {
-        let snapshot = agent.snapshot(at: host.now(), appsToRestart: appsToRestart)
+        let snapshot = agent.snapshot(at: host.now(), appsToRestart: appsToRestart, helperInstalled: installedAsShown)
         let count = agent.helper?.protectedApps.count ?? agent.persisted.protectedApps.count
         return AgentStatus.json(AgentStatusReport(version: version, snapshot: snapshot, client: agent.client, dnsFakeIP: agent.dnsFakeIP,
                                                   protectedApps: count, restart: appsToRestart.count))

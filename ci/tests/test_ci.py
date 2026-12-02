@@ -1046,7 +1046,9 @@ case "$1 ${2:-}" in
     case " $* " in *" --sample confirm "*) echo "? Restart Google Chrome?"; exit 0 ;; esac
     echo "Overview | Apps | Time Zone | Self-check | Settings"
     case "$(page)-$(cat "$state/lang" 2>/dev/null || echo en)" in
-      overview-en) echo "# Overview"; echo "… Waiting for the system helper" ;;  overview-zh) echo "# 概览" ;;
+      overview-en) echo "# Overview"; echo "!! ZoneCloak is not installed"
+                   echo "  This copy of ZoneCloak has no system helper (it was opened from the downloaded archive, for example)." ;;
+      overview-zh) echo "# 概览" ;;
       apps-en)     echo "# Apps"; echo "! The system helper has not answered yet: it keeps the protected list." ;;
       apps-zh)     echo "# 应用" ;;
       zone-en)     echo "# Time Zone" ;; zone-zh)     echo "# 时区" ;;
