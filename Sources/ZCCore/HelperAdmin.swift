@@ -245,8 +245,16 @@ public enum ProtectedAppResolution {
     /// A whole list: every app resolved, or none (a list the administrator did not ask for is
     /// never put in place). Duplicates by identifier or path, and more than the list holds, are
     /// refused.
-    public static func resolveAll(_ apps: [ProtectedApp], resolve one: (ProtectedApp) -> Result<ProtectedApp, Failure>)
-        -> Result<[ProtectedApp], Failure> {
+    ///
+    /// The window sends the whole list with every change, so every entry is resolved again each
+    /// time. An entry the record already holds as it is (the same identifier and the same bundle
+    /// path, `recorded`) whose resolution fails now keeps what was resolved when it was protected:
+    /// otherwise one protected app deleted since made every later change of the list fail,
+    /// adding, removing and switching alike (field review W2). Kept, it is exactly what the record
+    /// held and the helper froze by until now; the request's own choice for the programs it starts
+    /// applies. A new or changed entry is resolved as ever, and one that fails refuses the list.
+    public static func resolveAll(_ apps: [ProtectedApp], recorded: [ProtectedApp] = [],
+                                  resolve one: (ProtectedApp) -> Result<ProtectedApp, Failure>) -> Result<[ProtectedApp], Failure> {
         guard apps.count <= HelperChannel.maxProtectedApps else { return .failure(.notProtectable) }
         var identifiers: Set<String> = []
         var paths: Set<String> = []
@@ -256,8 +264,14 @@ public enum ProtectedAppResolution {
                 return .failure(.notProtectable)
             }
             switch one(app) {
-            case .success(let resolved): out.append(resolved)
-            case .failure(let failure): return .failure(failure)
+            case .success(let resolved):
+                out.append(resolved)
+            case .failure(let failure):
+                guard var kept = recorded.first(where: { $0.bundleID == app.bundleID && $0.bundlePath == app.bundlePath }) else {
+                    return .failure(failure)
+                }
+                kept.includeForeignChildren = app.includeForeignChildren
+                out.append(kept)
             }
         }
         return .success(out)
