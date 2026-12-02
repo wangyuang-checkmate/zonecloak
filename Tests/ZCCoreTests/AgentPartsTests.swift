@@ -118,9 +118,16 @@ final class AgentPartsTests: XCTestCase {
         // A second pass stops only what is not stopped, and a newcomer.
         let later = table + [process(410, "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", start: 20, coalition: 12)]
         XCTAssertEqual(freezer.pass(later, stopped: [400, 401], rules: rules), [410])
-        // The thaw continues exactly what was stopped, by pid and start time.
+        // The thaw continues exactly what was stopped, by pid and start time, as the kernel tells
+        // them at the moment of each signal.
         let reused = later.map { $0.pid == 401 ? process(401, "/usr/bin/other", start: 99) : $0 }
-        XCTAssertEqual(freezer.thaw(reused), [400, 410])
+        var sent: [Int32] = []
+        let done = freezer.thaw { record in
+            AgentFreezer.continueRecord(record, ownUID: ownUID, look: { self.look($0, in: reused) }, send: { sent.append($0); return nil })
+        }
+        XCTAssertEqual(sent, [400, 410])
+        XCTAssertEqual(done.continued, 2)
+        XCTAssertEqual(done.kept, 0)
         XCTAssertTrue(freezer.records.isEmpty)
     }
 
@@ -128,6 +135,223 @@ final class AgentPartsTests: XCTestCase {
         var freezer = AgentFreezer(records: [FrozenRecord(pid: 400, startTime: 10, bundleID: "com.google.Chrome")])
         freezer.release()
         XCTAssertTrue(freezer.records.isEmpty)
+    }
+
+    // MARK: - The own freeze without a process table (review RT-1)
+
+    /// What the kernel tells the agent's user about a pid: the process holding it (the one that
+    /// started last), and nothing about another user's.
+    private func look(_ pid: Int32, in table: [ProcessEntry]) -> AgentFreezer.Look {
+        guard let entry = table.filter({ $0.pid == pid }).max(by: { $0.startTime < $1.startTime }) else { return .gone }
+        return entry.uid == ownUID ? .running(start: entry.startTime, uid: entry.uid) : .unreadable
+    }
+
+    private var chromeRules: FreezeRules {
+        AgentFreezer.rules(apps: [chrome], ownUID: ownUID, ownBundle: "/Applications/ZoneCloak.app", helperBinary: AgentService.helperBinary,
+                           clientBundles: [], clientCoalitions: [])
+    }
+
+    /// The kernel's list always holds launchd and the agent itself: a pass handed an empty one plans
+    /// nothing and forgets nothing, where a replan would have dropped every record.
+    func testAPassOnAnEmptyTableStopsNothingAndForgetsNothing() {
+        let records = [FrozenRecord(pid: 400, startTime: 10, bundleID: "com.google.Chrome"),
+                       FrozenRecord(pid: 401, startTime: 10, bundleID: "com.google.Chrome")]
+        var freezer = AgentFreezer(records: records)
+        XCTAssertNil(freezer.pass([], stopped: [], rules: chromeRules))
+        XCTAssertNil(freezer.pass([], stopped: [400, 401], rules: chromeRules))
+        XCTAssertEqual(freezer.records, records)
+        // A table that lists other processes but not these: they exited, and their records go.
+        let launchd = process(1, "/sbin/launchd", uid: 0, ppid: 0)
+        XCTAssertEqual(freezer.pass([launchd], stopped: [], rules: chromeRules), [])
+        XCTAssertTrue(freezer.records.isEmpty)
+    }
+
+    /// The thaw needs no table: a record goes on while its pid holds the recorded start time and
+    /// runs as the agent's user, as the kernel says at the moment of the signal.
+    func testARecordGoesOnOnlyWhileItsPidHoldsTheProcessStoppedAndRunsAsTheUser() {
+        let record = FrozenRecord(pid: 400, startTime: 1_800_000_000.25, bundleID: "com.google.Chrome")
+        var sent: [Int32] = []
+        func thaw(_ look: AgentFreezer.Look, refused: Int32? = nil) -> AgentFreezer.ThawResult {
+            AgentFreezer.continueRecord(record, ownUID: ownUID, look: { _ in look }, send: { sent.append($0); return refused })
+        }
+        XCTAssertEqual(thaw(.running(start: 1_800_000_000.25, uid: 501)), .continued)
+        XCTAssertEqual(sent, [400])
+        sent = []
+        // Another process took the pid over, or the one stopped runs as another user now: nothing
+        // is sent, and nothing of the record is left to continue.
+        XCTAssertEqual(thaw(.running(start: 1_800_000_000.250001, uid: 501)), .notThere)
+        XCTAssertEqual(thaw(.running(start: .nan, uid: 501)), .notThere)
+        XCTAssertEqual(thaw(.running(start: 1_800_000_000.25, uid: 502)), .notThere)
+        XCTAssertEqual(thaw(.running(start: 1_800_000_000.25, uid: 0)), .notThere)
+        XCTAssertEqual(thaw(.gone), .notThere)
+        // Nothing known: nothing is sent, and the record is kept.
+        XCTAssertEqual(thaw(.unreadable), .unreadable)
+        XCTAssertEqual(sent, [])
+        // The signal itself: the process exited in between, or the kernel refused for another reason.
+        XCTAssertEqual(thaw(.running(start: 1_800_000_000.25, uid: 501), refused: ESRCH), .notThere)
+        XCTAssertEqual(thaw(.running(start: 1_800_000_000.25, uid: 501), refused: EPERM), .unreadable)
+    }
+
+    /// A record no signal may reach is never asked about, never signalled, and not kept: kill reads
+    /// 0 and negative pids as groups and -1 as every process, pid 1 is launchd, and a start time that
+    /// is no number cannot be matched.
+    func testARecordNoSignalMayReachIsNeitherAskedAboutNorKept() {
+        var asked: [Int32] = []
+        var sent: [Int32] = []
+        let records = [FrozenRecord(pid: 1, startTime: 10, bundleID: "x"), FrozenRecord(pid: 0, startTime: 10, bundleID: "x"),
+                       FrozenRecord(pid: -1, startTime: 10, bundleID: "x"), FrozenRecord(pid: -400, startTime: 10, bundleID: "x"),
+                       FrozenRecord(pid: 400, startTime: .nan, bundleID: "x"), FrozenRecord(pid: 400, startTime: .infinity, bundleID: "x")]
+        for record in records {
+            let result = AgentFreezer.continueRecord(record, ownUID: ownUID, look: { asked.append($0); return .running(start: record.startTime, uid: 501) },
+                                                     send: { sent.append($0); return nil })
+            XCTAssertEqual(result, .notThere, "pid \(record.pid)")
+        }
+        // Root as the agent's user: nothing, as for the helper's signals (`FreezeSignal`).
+        let root = AgentFreezer.continueRecord(FrozenRecord(pid: 400, startTime: 10, bundleID: "x"), ownUID: 0,
+                                               look: { asked.append($0); return .running(start: 10, uid: 0) }, send: { sent.append($0); return nil })
+        XCTAssertEqual(root, .notThere)
+        XCTAssertEqual(asked, [])
+        XCTAssertEqual(sent, [])
+        var freezer = AgentFreezer(records: records)
+        XCTAssertEqual(freezer.thaw { AgentFreezer.continueRecord($0, ownUID: self.ownUID, look: { _ in .unreadable }, send: { _ in nil }) }.kept, 0)
+        XCTAssertTrue(freezer.records.isEmpty)
+    }
+
+    /// Only "no such process" tells that nothing of the process stopped is left. The kernel refuses
+    /// to tell one user about another's process (EPERM): that says nothing about whether it is the
+    /// one stopped, so it is not known.
+    func testALookThatFailedIsGoneOnlyWhenNoProcessHoldsThePid() {
+        XCTAssertEqual(AgentFreezer.Look.failed(errno: ESRCH), .gone)
+        XCTAssertEqual(AgentFreezer.Look.failed(errno: EPERM), .unreadable)
+        XCTAssertEqual(AgentFreezer.Look.failed(errno: EINVAL), .unreadable)
+        XCTAssertEqual(AgentFreezer.Look.failed(errno: 0), .unreadable)
+    }
+
+    /// A record is forgotten once handled; one that could not be looked at stays for the next thaw.
+    func testTheThawForgetsWhatItHandledAndKeepsWhatItCouldNotLookAt() {
+        let records = [400, 401, 402, 403].map { FrozenRecord(pid: $0, startTime: 10, bundleID: "com.google.Chrome") }
+        var freezer = AgentFreezer(records: records)
+        let results: [Int32: AgentFreezer.ThawResult] = [400: .continued, 401: .notThere, 402: .unreadable, 403: .continued]
+        let done = freezer.thaw { results[$0.pid] ?? .unreadable }
+        XCTAssertEqual(done.continued, 2)
+        XCTAssertEqual(done.kept, 1)
+        XCTAssertEqual(freezer.records, [records[2]])
+        // The next thaw can look at it.
+        XCTAssertEqual(freezer.thaw { _ in .continued }.continued, 1)
+        XCTAssertTrue(freezer.records.isEmpty)
+        // Nothing could be looked at: every record stays as it was.
+        var blind = AgentFreezer(records: records)
+        XCTAssertEqual(blind.thaw { _ in .unreadable }.kept, 4)
+        XCTAssertEqual(blind.records, records)
+    }
+
+    func testAPidListedTwiceGoesOnOnce() {
+        var freezer = AgentFreezer(records: [FrozenRecord(pid: 400, startTime: 10, bundleID: "com.google.Chrome"),
+                                             FrozenRecord(pid: 400, startTime: 10, bundleID: "com.google.Chrome.canary")])
+        var calls = 0
+        let done = freezer.thaw { _ in
+            calls += 1
+            return .continued
+        }
+        XCTAssertEqual(calls, 1)
+        XCTAssertEqual(done.continued, 1)
+        XCTAssertTrue(freezer.records.isEmpty)
+    }
+
+    /// The process list as the helper reads it: another try with more room when the list grew
+    /// past the room (ENOMEM), a few times; never an empty or a cut-short list.
+    func testTheProcessListIsAskedForAgainWithMoreRoomWhenItGrewAndIsNeverEmpty() {
+        var rooms: [Int] = []
+        let listed: [Int]? = AgentFreezer.list { attempt in
+            rooms.append(AgentFreezer.listRoom(estimate: 500, attempt: attempt))
+            return attempt < 2 ? .grew : .listed([1, 2, 3])
+        }
+        XCTAssertEqual(listed, [1, 2, 3])
+        XCTAssertEqual(rooms, [756, 1_012, 1_524], "more room at each try")
+        // Grew at every try: no list.
+        var tries = 0
+        XCTAssertNil(AgentFreezer.list { (_: Int) -> AgentFreezer.ListAttempt<Int> in
+            tries += 1
+            return .grew
+        })
+        XCTAssertEqual(tries, AgentFreezer.listAttempts)
+        // Any other failure: no list, and no other try.
+        tries = 0
+        XCTAssertNil(AgentFreezer.list { (_: Int) -> AgentFreezer.ListAttempt<Int> in
+            tries += 1
+            return .failed
+        })
+        XCTAssertEqual(tries, 1)
+        // A list without a single process is no list.
+        XCTAssertNil(AgentFreezer.list { (_: Int) -> AgentFreezer.ListAttempt<Int> in .listed([]) })
+        // The room never shrinks below the estimate, however odd the numbers.
+        XCTAssertEqual(AgentFreezer.listRoom(estimate: -5, attempt: -1), 256)
+        XCTAssertGreaterThan(AgentFreezer.listRoom(estimate: 500, attempt: 1_000), 500)
+    }
+
+    /// The macOS layer reads the list in this shape (`AgentProcesses.table`), with Darwin's sysctl:
+    /// here against a stand-in with the same signature, whose list grows by a burst of forks between
+    /// the size and the list, and answers ENOMEM with a cut-short list when it does not fit.
+    func testTheListAsTheMacOSLayerReadsIt() {
+        struct Info { var pid: Int32 = 0 }
+        var processes = (1...300).map { Info(pid: Int32($0)) }
+        var forks = 2
+        var burst = 1_000
+        var calls = 0
+        func sysctl(_ name: UnsafeMutablePointer<Int32>!, _ count: UInt32, _ old: UnsafeMutableRawPointer!, _ oldSize: UnsafeMutablePointer<Int>!,
+                    _ new: UnsafeMutableRawPointer!, _ newSize: Int) -> Int32 {
+            calls += 1
+            XCTAssertEqual(count, 3)
+            XCTAssertEqual(name[2], 0)
+            let entrySize = MemoryLayout<Info>.stride
+            guard let old = old else {
+                oldSize.pointee = (processes.count + 5) * entrySize
+                // A burst of forks before the list is asked for.
+                if forks > 0 {
+                    forks -= 1
+                    processes += (0..<burst).map { Info(pid: Int32(10_000 + processes.count + $0)) }
+                }
+                return 0
+            }
+            let fits = min(processes.count, oldSize.pointee / entrySize)
+            let buffer = old.bindMemory(to: Info.self, capacity: fits)
+            for index in 0..<fits { buffer[index] = processes[index] }
+            oldSize.pointee = fits * entrySize
+            guard fits == processes.count else {
+                errno = ENOMEM
+                return -1
+            }
+            return 0
+        }
+        var mib: [Int32] = [1, 14, 0]
+        let entrySize = MemoryLayout<Info>.stride
+        let listed = AgentFreezer.list { (attempt: Int) -> AgentFreezer.ListAttempt<Info> in
+            var size = 0
+            guard sysctl(&mib, UInt32(mib.count), nil, &size, nil, 0) == 0, size > 0 else { return .failed }
+            let room = AgentFreezer.listRoom(estimate: size / entrySize, attempt: attempt)
+            var list = [Info](repeating: Info(), count: room)
+            size = room * entrySize
+            guard sysctl(&mib, UInt32(mib.count), &list, &size, nil, 0) == 0 else { return errno == ENOMEM ? .grew : .failed }
+            return .listed(Array(list.prefix(min(room, size / entrySize))))
+        }
+        XCTAssertEqual(calls, 6, "two tries cut short by forks, then the whole list")
+        XCTAssertEqual(listed?.count, processes.count)
+        XCTAssertEqual(listed?.map(\.pid), processes.map(\.pid))
+        // Bursts larger than the room at every try: no list at all, never the part that fit.
+        forks = 10
+        burst = 5_000
+        calls = 0
+        let none = AgentFreezer.list { (attempt: Int) -> AgentFreezer.ListAttempt<Info> in
+            var size = 0
+            guard sysctl(&mib, UInt32(mib.count), nil, &size, nil, 0) == 0, size > 0 else { return .failed }
+            let room = AgentFreezer.listRoom(estimate: size / entrySize, attempt: attempt)
+            var list = [Info](repeating: Info(), count: room)
+            size = room * entrySize
+            guard sysctl(&mib, UInt32(mib.count), &list, &size, nil, 0) == 0 else { return errno == ENOMEM ? .grew : .failed }
+            return .listed(Array(list.prefix(min(room, size / entrySize))))
+        }
+        XCTAssertNil(none)
+        XCTAssertEqual(calls, 2 * AgentFreezer.listAttempts)
     }
 
     // MARK: - The agent's fixes
