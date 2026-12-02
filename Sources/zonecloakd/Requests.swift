@@ -8,7 +8,10 @@ import ZCCore
 ///
 /// - `heartbeat`: the agent's report is taken in (the node guard sees it first) and the status is
 ///   the answer, so that the agent sees the helper's own word on the exit at every heartbeat.
-///   Processes the agent saw start are hints: they only make a freeze pass run at once.
+///   Processes the agent saw start are hints: they only make a freeze pass run at once. Location
+///   Services that go off as the agent reads them start the zone guard afresh.
+/// - `setProtected`: the list as the window sends it, whole; an app on record that cannot be
+///   resolved now keeps what was resolved before (`ProtectedAppResolution.resolveAll`).
 /// - `submitExit`: `HelperPolicy.consider`, then a decision (an accepted zone is written inside a
 ///   transition). Refused unseen while the session is ending.
 /// - `sessionEnding` / `sessionResumed`: see `HelperSessionState`.
@@ -86,13 +89,23 @@ extension Helper {
         reply((try? HelperChannel.encode(message)) ?? Data(#"{"reply":"refused"}"#.utf8))
     }
 
-    /// Takes in the agent's report (validated already).
+    /// Takes in the agent's report (validated already). Location Services that read off now where
+    /// they read on (or were not known) are the end of the usual fight over the zone: the zone guard
+    /// starts afresh at once, instead of leaving the apps frozen for the rest of its ten minutes
+    /// (`ZoneGuard.causeGone`; field review HELPER-SIP-3, LOCK-5).
     func take(_ agentReport: AgentReport) {
+        let before = report?.locationServicesEnabled
         report = agentReport
         reportAt = clock.now()
         nodeGuard.observe(agentReport)
         if !agentReport.launchedPids.isEmpty && lock.frozen { freeze() }
         checkLocationFix()
+        if ZoneGuard.causeGone(before: before, after: agentReport.locationServicesEnabled), !record.zoneGuardRewrites.isEmpty {
+            record.zoneGuardRewrites = []
+            saveRecord()
+            reconcile("Location Services went off: the zone guard starts afresh")
+            return
+        }
         reconcile(nil)
     }
 
@@ -150,14 +163,27 @@ extension Helper {
     }
 
     /// Resolves the apps as `ProtectedAppResolution` says (real paths, the identifier, Apple's
-    /// folders root's), off the core queue; `nil` when any one cannot be protected.
+    /// folders root's), off the core queue; `nil` when a new or changed one cannot be protected.
+    /// An app the record holds as it is keeps what was resolved when it was protected if it cannot
+    /// be resolved now (deleted since): the window sends the whole list with every change, and one
+    /// app gone must not make every later change fail (field review W2).
     private func resolveProtected(_ apps: [ProtectedApp], completion: @escaping ([ProtectedApp]?) -> Void) {
         let home = ownerHome
+        let recorded = record.protectedApps
         fixesQueue.async { [self] in
-            let result = ProtectedAppResolution.resolveAll(apps) { app in Helper.resolve(app, userHome: home) }
+            // Counted as they are tried; a list that is put in place kept every one of them as it was.
+            var unresolved = 0
+            let result = ProtectedAppResolution.resolveAll(apps, recorded: recorded) { app in
+                let resolution = Helper.resolve(app, userHome: home)
+                if case .failure = resolution { unresolved += 1 }
+                return resolution
+            }
+            let kept = unresolved
             core.async {
                 switch result {
-                case .success(let resolved): completion(resolved)
+                case .success(let resolved):
+                    if kept > 0 { self.log.write("protected apps that cannot be resolved now, kept as they were protected: \(kept)") }
+                    completion(resolved)
                 case .failure(let failure):
                     self.log.write("the protected list was refused: \(failure.rawValue)")
                     completion(nil)

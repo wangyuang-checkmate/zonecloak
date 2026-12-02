@@ -76,6 +76,7 @@ final class Helper {
     var holdFrozen = false
     var writtenZone: ZoneID?
     var writeFailedAt: Double?
+    /// The zone guard's alarm as the last decision gave it: what the status says to the window.
     var guardAlarm = false
     /// The names `systemsetup -listtimezones` gives; `nil` until read.
     var listedZones: [String]?
@@ -299,7 +300,12 @@ final class Helper {
             lastDecisionText = text
         }
         if outcome.guardDecision == .alarm {
-            if !guardAlarm { log.write("zone guard: something keeps changing the zone; it is left as it is until an administrator acts") }
+            // It waits ten minutes from its last rewrite, or less when the cause goes (Location
+            // Services turned off: `ZoneGuard.causeGone`), a new zone is accepted or an
+            // administrator acts; then it puts the zone back once more.
+            if !guardAlarm {
+                log.write("zone guard: something keeps changing the zone; it is not put back for ten minutes, or until the cause is gone")
+            }
             guardAlarm = true
         } else {
             guardAlarm = false
@@ -352,6 +358,8 @@ final class Helper {
     /// session is ending the lock is suspended and names no reason, and the status says so, so
     /// that no agent (one started again after a logout was cancelled included) takes the clear lock
     /// for a clear path and measures the exit (review: agent-gate-open-during-session-ending).
+    /// The zone guard's alarm goes with it as the last decision left it (`guardAlarm`), so that the
+    /// window can say that something keeps changing the zone (field review HELPER-SIP-3, LOCK-5).
     func status() -> HelperStatus {
         var hidden: [CannotHide] = [.helperVisible]
         if writtenZone != nil || record.acceptedZone != nil { hidden.append(.linkChangeTime) }
@@ -360,7 +368,7 @@ final class Helper {
         if fixState.status[.locationServicesOff] == .cannotOnThisMac { hidden.append(.locationServicesStillOn) }
         if webContentNotFrozen { hidden.append(.webContentNotFrozen) }
         return HelperStatus(record: record, lock: lock, exit: composedExit, fixes: fixState.report, cannotHide: hidden,
-                            selfTest: selfTest?.verdicts, sessionEnding: session.isEnding(at: clock.now()))
+                            selfTest: selfTest?.verdicts, sessionEnding: session.isEnding(at: clock.now()), zoneGuardAlarm: guardAlarm)
     }
 
     // MARK: Stop
