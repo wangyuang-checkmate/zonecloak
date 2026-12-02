@@ -262,9 +262,11 @@ final class ClientDiscoveryTests: XCTestCase {
     func testAnswersThatDisagreeAreNotBelievedUnlessTheTUNSettlesIt() {
         let a = LocalAddress.unix(path: "/tmp/a.sock")
         let b = LocalAddress.tcp(host: "127.0.0.1", port: 9090)
+        // b is a sing-box whose rules have a global mode: its mode is read (ClientProbeTests).
         let fetch = answers([
             a: ["/version": ok(#"{"meta":true,"version":"v1"}"#), "/configs": ok(#"{"mode":"global","tun":{"enable":true,"device":"utun4"}}"#)],
-            b: ["/version": ok(#"{"version":"sing-box 1.14.6","meta":true}"#), "/configs": ok(#"{"mode":"Rule","tun":null}"#)],
+            b: ["/version": ok(#"{"version":"sing-box 1.14.6","meta":true}"#),
+                "/configs": ok(#"{"mode":"Rule","mode-list":["Rule","Global","Direct"],"tun":null}"#)],
         ])
         let candidates = [ClientCandidate(endpoint: ClientEndpoint(address: a, dialect: .clash), clientID: nil, source: .socket),
                           ClientCandidate(endpoint: ClientEndpoint(address: b, dialect: .clash), clientID: "hiddify", source: .settingsFile)]

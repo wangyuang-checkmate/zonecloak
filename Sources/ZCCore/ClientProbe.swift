@@ -9,7 +9,8 @@ public enum ClientReading: Equatable, Sendable {
     case answered(ClientState, core: ClientCore)
     /// It is there but refused: it needs a secret ZoneCloak could not read (or read wrong).
     case locked
-    /// Something answered, but not a control interface ZoneCloak understands.
+    /// Something answered, but not a control interface ZoneCloak understands, or one whose mode
+    /// decides nothing about routing (`ClientAPI.modeDecidesRouting`).
     case notUnderstood
     /// Nothing answered.
     case unreachable
@@ -22,7 +23,9 @@ public struct ClientObservation: Equatable, Sendable {
     public var status: Status
 
     public enum Status: Equatable, Sendable {
-        /// No control interface was found (none of the running clients has one, or it is off).
+        /// No control interface was found that speaks for this Mac's traffic: none of the running
+        /// clients has one, it is off, its mode decides nothing, or the only cores that answered
+        /// do not carry the traffic (`ClientProbe.observe`).
         case noInterface
         /// One was found but it wants a secret that could not be read.
         case locked
@@ -69,6 +72,10 @@ public enum ClientProbe {
                 core = found
             }
             guard case .success(let configs) = get(.configs), configs.status == 200 else { return .notUnderstood }
+            // A sing-box without a global mode reports a label that routes nothing: it adds no
+            // reason, and the path and the exit are judged on their own, as for a client without
+            // an interface.
+            guard ClientAPI.modeDecidesRouting(core: core, configs: configs.body) else { return .notUnderstood }
             var proxies: Data?
             if case .success(let answer) = get(.proxies), answer.status == 200 { proxies = answer.body }
             guard let state = ClientAPI.state(configs: configs.body, proxies: proxies) else { return .notUnderstood }
@@ -79,8 +86,9 @@ public enum ClientProbe {
     /// Tries every candidate and puts the answers together. Interfaces that answered with the
     /// same mode, TUN state and node count as one client seen twice (its socket and its port);
     /// answers that disagree are not believed. `tunInterface` is the interface the default
-    /// route leaves by: when it is known, an answer naming another TUN interface is not this
-    /// Mac's VPN.
+    /// route leaves by, given when it is known: when it is a tunnel, only answers from a core
+    /// that may carry the traffic count (`mayCarry`), and one that names the tunnel goes before
+    /// one that does not say. When none is left, nothing was read.
     public static func observe(running: [KnownClient], candidates: [ClientCandidate], tunInterface: String? = nil,
                                fetch: Fetch) -> ClientObservation {
         var answers: [(state: ClientState, core: ClientCore, candidate: ClientCandidate)] = []
@@ -92,9 +100,15 @@ public enum ClientProbe {
             case .notUnderstood, .unreachable: continue
             }
         }
-        if let tunInterface = tunInterface {
-            let carrying = answers.filter { $0.state.tunDevice == tunInterface }
-            if !carrying.isEmpty { answers = carrying }
+        // Every trusted socket is tried and every core of this user asked, so a core the user
+        // started by hand or one an old client left running answers too. Believed while another
+        // client's tunnel carries the traffic, its rule mode and TUN off would keep the apps
+        // frozen for good (field review VC-6). A default route that is not a tunnel sets nothing
+        // aside: a client with its TUN off may be carrying traffic through the system proxy.
+        if let tunnel = tunInterface, EnvironmentParse.path(ofInterface: tunnel) == .tunnel {
+            answers = answers.filter { mayCarry($0.state, through: tunnel) }
+            let naming = answers.filter { $0.state.tunDevice == tunnel }
+            if !naming.isEmpty { answers = naming }
         }
         let ids = running.map(\.id)
         guard let first = answers.first else {
@@ -106,5 +120,15 @@ public enum ClientProbe {
         let owner = answers.compactMap(\.candidate.clientID).first
         return ClientObservation(running: ids, status: .read(first.state, core: first.core, clientID: owner,
                                                              source: first.candidate.source))
+    }
+
+    /// Whether a client that says `state` may be the one whose tunnel carries traffic that leaves
+    /// by `tunnel`: not with its TUN off (even when it names that tunnel: mihomo repeats its
+    /// settings while its TUN is not running), nor with a TUN of another name. One that does not
+    /// say may be: sing-box never does, and Surge's answer has no TUN in it.
+    static func mayCarry(_ state: ClientState, through tunnel: String) -> Bool {
+        if state.tunEnabled == false { return false }
+        if let device = state.tunDevice, device != tunnel { return false }
+        return true
     }
 }
