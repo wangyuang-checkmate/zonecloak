@@ -90,6 +90,10 @@ final class FakeAgentHost: AgentHost {
         return helperAnswers
     }
 
+    /// The installer put the system helper in place (its pin file is there and root's).
+    var helperIsInstalled = true
+    func helperInstalled() -> Bool { helperIsInstalled }
+
     func fetch(_ request: SyncRequest, completion: @escaping (SyncAnswer) -> Void) {
         guard let endpoint = SyncEndpoint.defaults.first(where: { $0.id == request.endpoint }) else { return completion(.failure(.noRoute)) }
         switch endpoint.decoder.role {

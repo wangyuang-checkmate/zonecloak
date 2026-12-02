@@ -17,6 +17,16 @@ final class CLIClientTests: XCTestCase {
     private var startsThatComeToNothing = 0
     /// Called whenever time passes for the command line, with the time it is then.
     private var whileWaiting: ((Timestamp) -> Void)?
+    /// launchd's job for the agent, as the command line finds it each time it would start the app.
+    private var agentJob = AgentJob.notInstalled
+    private var jobLooks = 0
+    /// Kickstarts of the job: how many, whether launchd takes them, how long its agent takes to
+    /// come up, and how many come to nothing.
+    private var kickstarts = 0
+    private var launchdRefuses = false
+    private var launchdStartsAfter = 0.0
+    private var kickstartsThatComeToNothing = 0
+    private var launchdStartsAt: Timestamp?
 
     private let catalog = ZoneCatalog(names: ["Asia/Tokyo", "Asia/Shanghai", "Europe/Berlin"])
 
@@ -33,6 +43,13 @@ final class CLIClientTests: XCTestCase {
         restoreCalls = 0
         startsThatComeToNothing = 0
         whileWaiting = nil
+        agentJob = .notInstalled
+        jobLooks = 0
+        kickstarts = 0
+        launchdRefuses = false
+        launchdStartsAfter = 0
+        kickstartsThatComeToNothing = 0
+        launchdStartsAt = nil
     }
 
     override func tearDownWithError() throws {
@@ -59,10 +76,36 @@ final class CLIClientTests: XCTestCase {
                 // Time passes for everybody, and the app gets a turn.
                 self.clock += seconds
                 self.whileWaiting?(self.clock)
+                if let due = self.launchdStartsAt, self.clock >= due {
+                    self.launchdStartsAt = nil
+                    try? self.startApp()
+                }
                 guard appAnswers, let service = self.service else { return }
                 service.pollInbox()
                 self.platform.advance(seconds)
                 service.tick()
+            },
+            homeDirectory: "/nonexistent/home",
+            agentJob: { [unowned self] in
+                self.jobLooks += 1
+                return self.agentJob
+            },
+            kickstartJob: { [unowned self] in
+                self.kickstarts += 1
+                let waiting = (try? FileManager.default.contentsOfDirectory(atPath: self.clientStore.inboxURL.path)) ?? []
+                XCTAssertEqual(waiting.filter(CLIProtocol.isRequestFileName).count, 1, "the request is in the inbox before launchd is asked")
+                guard !self.launchdRefuses else { return false }
+                if self.kickstartsThatComeToNothing > 0 {
+                    self.kickstartsThatComeToNothing -= 1
+                    return true
+                }
+                // launchd starts its agent, which comes up a moment later.
+                if self.launchdStartsAfter > 0 {
+                    self.launchdStartsAt = self.clock + self.launchdStartsAfter
+                } else {
+                    try? self.startApp()
+                }
+                return true
             },
             startApp: { [unowned self] in
                 self.startCalls += 1
@@ -258,5 +301,94 @@ final class CLIClientTests: XCTestCase {
         let restart = timing.quitTimeout + timing.reopenDelay + timing.launchTimeout + 10
         XCTAssertLessThan(restart, CLIClient.timeout(for: .relaunch(app: "a.b")))
         XCTAssertLessThan(Service.quitDrain, CLIClient.timeout(for: .quit(handover: true)))
+    }
+
+    // MARK: launchd's job runs the agent (field review INST-3, RT-2)
+
+    /// launchd has the agent's job, switched on, for this state directory, with a program that is there.
+    private var launchdsJob: AgentJob {
+        AgentJob(file: AgentJobFile(program: "/bin/sh", environment: ["ZC_STARTED_BY": "launchd", "ZC_HOME": root.path]),
+                 loaded: true, switchedOff: false)
+    }
+
+    /// Back to a Mac where nothing runs, between two commands of one test.
+    private func stopApp() {
+        service = nil
+        appStore.releaseLock()
+        startCalls = 0
+        kickstarts = 0
+    }
+
+    func testACommandHasLaunchdStartItsAgentRatherThanStartingASecondOne() {
+        // Right after the installer loaded the job: an instance of the command line's own would
+        // take the lock, launchd's agent would leave and come back every ten seconds.
+        agentJob = launchdsJob
+        let result = run("zone", "Asia/Tokyo")
+        XCTAssertEqual(result, CLIClient.Result(exitCode: 0, output: "zone set to Asia/Tokyo"))
+        XCTAssertEqual(kickstarts, 1)
+        XCTAssertEqual(startCalls, 0, "no instance of its own")
+        XCTAssertEqual(inbox(), [])
+    }
+
+    func testAnAgentLaunchdStartsAMomentLaterIsWaitedFor() {
+        agentJob = launchdsJob
+        launchdStartsAfter = 4
+        let before = clock
+        let result = run("status")
+        XCTAssertEqual(result.exitCode, 0)
+        XCTAssertEqual(kickstarts, 1, "a start is given ten seconds before it counts as lost")
+        XCTAssertEqual(startCalls, 0)
+        XCTAssertGreaterThanOrEqual(clock - before, 4)
+        XCTAssertLessThan(clock - before, 5)
+    }
+
+    func testAKickstartThatComesToNothingIsRepeatedThreeTimesAtMost() {
+        agentJob = launchdsJob
+        kickstartsThatComeToNothing = 100
+        let result = run("status")
+        XCTAssertEqual(result, CLIClient.Result(exitCode: CLIExit.timeout, output: "ZoneCloak did not answer"))
+        XCTAssertEqual(kickstarts, 3)
+        XCTAssertEqual(startCalls, 0)
+        XCTAssertEqual(jobLooks, 3, "the job is looked at again before every start")
+        XCTAssertEqual(inbox(), [], "the request is taken back")
+    }
+
+    func testAJobLaunchdRefusesToStartLeavesTheStartToTheCommandLine() {
+        agentJob = launchdsJob
+        launchdRefuses = true
+        let result = run("zone", "Asia/Tokyo")
+        XCTAssertEqual(result.exitCode, 0)
+        XCTAssertEqual(kickstarts, 1)
+        XCTAssertEqual(startCalls, 1, "started as before")
+    }
+
+    func testAJobThatDoesNotRunTheAgentIsLeftAlone() {
+        let file = launchdsJob.file
+        let jobs: [(AgentJob, String)] = [
+            (.notInstalled, "no job: the installer has not run"),
+            (AgentJob(file: file, loaded: false, switchedOff: false), "launchd does not have it"),
+            (AgentJob(file: file, loaded: true, switchedOff: true), "switched off"),
+            (AgentJob(file: file, loaded: true, switchedOff: nil), "whether it is switched off cannot be read"),
+            (AgentJob(file: AgentJobFile(program: "/bin/sh"), loaded: true, switchedOff: false), "it runs the usual state directory, not this one"),
+            (AgentJob(file: AgentJobFile(program: "/nonexistent/ZoneCloak.app/Contents/MacOS/zonecloak", environment: ["ZC_HOME": root.path]),
+                      loaded: true, switchedOff: false), "its program is gone"),
+        ]
+        for (job, why) in jobs {
+            stopApp()
+            agentJob = job
+            XCTAssertEqual(run("status").exitCode, 0, why)
+            XCTAssertEqual(kickstarts, 0, why)
+            XCTAssertEqual(startCalls, 1, why)
+        }
+    }
+
+    func testNeitherQuitNorRestoreHasLaunchdStartAnything() throws {
+        agentJob = launchdsJob
+        XCTAssertEqual(run("quit"), CLIClient.Result(exitCode: 0, output: "ZoneCloak is not running"))
+        XCTAssertEqual(run("restore", "--wait").exitCode, 0)
+        XCTAssertEqual(restoreCalls, 1)
+        XCTAssertEqual(kickstarts, 0)
+        XCTAssertEqual(startCalls, 0)
+        XCTAssertEqual(jobLooks, 0)
     }
 }

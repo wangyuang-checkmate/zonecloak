@@ -1,7 +1,8 @@
 import Foundation
 
 /// The command line's side of the request channel: parse, hand the request to the running app
-/// (starting it when it is not running), wait for the one answer, and turn it into an exit code.
+/// (when it is not running, having launchd start its agent, or starting the app), wait for the one
+/// answer, and turn it into an exit code.
 ///
 /// Everything that touches the system is passed in, so the whole flow is tested on Linux.
 public enum CLIClient {
@@ -19,7 +20,15 @@ public enum CLIClient {
         public var resolveApp: (String) -> BundleID?
         /// The zones this system offers, for giving a zone by the name of a place.
         public var places: ZoneCatalog?
-        /// Starts the app this command line belongs to, as a new instance. `false` when that failed.
+        /// The user's home directory: the state directory of a launchd job that names none is in it.
+        public var homeDirectory: String
+        /// launchd's job for the agent as it stands, looked at each time the app is to be started.
+        public var agentJob: () -> AgentJob
+        /// Has launchd start the job's agent now (`launchctl kickstart`; one that runs is left
+        /// alone). `false` when launchd refused.
+        public var kickstartJob: () -> Bool
+        /// Starts the app this command line belongs to, as a new instance (when launchd's job does
+        /// not run the agent, or launchd refused). `false` when that failed.
         public var startApp: () -> Bool
         /// Undoes every external change in this process. Only called while this process holds the lock.
         public var restoreOffline: (Store) -> CLIResponse
@@ -30,6 +39,9 @@ public enum CLIClient {
                     makeID: @escaping () -> String = { UUID().uuidString },
                     resolveApp: @escaping (String) -> BundleID? = { _ in nil },
                     places: ZoneCatalog? = nil,
+                    homeDirectory: String = NSHomeDirectory(),
+                    agentJob: @escaping () -> AgentJob = { .notInstalled },
+                    kickstartJob: @escaping () -> Bool = { false },
                     startApp: @escaping () -> Bool,
                     restoreOffline: @escaping (Store) -> CLIResponse) {
             self.arguments = arguments
@@ -41,6 +53,9 @@ public enum CLIClient {
             self.makeID = makeID
             self.resolveApp = resolveApp
             self.places = places
+            self.homeDirectory = homeDirectory
+            self.agentJob = agentJob
+            self.kickstartJob = kickstartJob
             self.startApp = startApp
             self.restoreOffline = restoreOffline
         }
@@ -104,6 +119,17 @@ public enum CLIClient {
             }
         }
 
+        // Who starts the app: launchd, when its job runs the agent for this state directory (an
+        // instance started here would take the lock from launchd's agent: field review INST-3);
+        // this command line, as a new instance, otherwise and when launchd refuses.
+        func start() -> Bool {
+            if LaunchPolicy.jobRunsTheAgent(environment.agentJob(), stateHome: store.home, homeDirectory: environment.homeDirectory),
+               environment.kickstartJob() {
+                return true
+            }
+            return environment.startApp()
+        }
+
         let request = CLIRequest(id: environment.makeID(), createdAt: environment.now(), command: invocation.command)
         do {
             // The request goes in first: an app that is just starting picks it up from the inbox.
@@ -118,7 +144,7 @@ public enum CLIClient {
         var starts = 0
         var lastStart: Timestamp?
         if !running {
-            guard environment.startApp() else {
+            guard start() else {
                 store.withdraw(id: request.id)
                 return Result(exitCode: CLIExit.error, output: text(.cliCannotStart))
             }
@@ -158,7 +184,7 @@ public enum CLIClient {
                         }
                         continue
                     }
-                    if starts < CLIClient.maxStarts, environment.startApp() {
+                    if starts < CLIClient.maxStarts, start() {
                         starts += 1
                         lastStart = now
                     }
