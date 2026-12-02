@@ -229,19 +229,29 @@ public enum AgentProcesses {
 
     /// The process table as the agent sees it (sysctl KERN_PROC_ALL): every process, with the
     /// executable's path and coalition read for its own user's processes only, and the pids the
-    /// kernel shows stopped or exited.
-    public static func table() -> (table: [ProcessEntry], stopped: Set<Int32>) {
+    /// kernel shows stopped or exited. When more processes appeared between the size and the list
+    /// than the room left for them (ENOMEM, a burst of forks), it asks again with more room, as the
+    /// helper's `ProcessTable.list` does (`AgentFreezer.list`); `nil` when it still has no list.
+    /// Never an empty table: the own freeze would read it as "every process it stopped is gone"
+    /// and forget them (review RT-1).
+    public static func table() -> (table: [ProcessEntry], stopped: Set<Int32>)? {
         var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_ALL]
-        var size = 0
-        guard sysctl(&mib, UInt32(mib.count), nil, &size, nil, 0) == 0, size > 0 else { return ([], []) }
-        let room = size / MemoryLayout<kinfo_proc>.stride + 32
-        var list = [kinfo_proc](repeating: kinfo_proc(), count: room)
-        size = room * MemoryLayout<kinfo_proc>.stride
-        guard sysctl(&mib, UInt32(mib.count), &list, &size, nil, 0) == 0 else { return ([], []) }
+        let entrySize = MemoryLayout<kinfo_proc>.stride
+        let listed = AgentFreezer.list { (attempt: Int) -> AgentFreezer.ListAttempt<kinfo_proc> in
+            var size = 0
+            guard sysctl(&mib, UInt32(mib.count), nil, &size, nil, 0) == 0, size > 0 else { return .failed }
+            let room = AgentFreezer.listRoom(estimate: size / entrySize, attempt: attempt)
+            var list = [kinfo_proc](repeating: kinfo_proc(), count: room)
+            size = room * entrySize
+            // A list that does not fit comes back cut short, with ENOMEM: it is never used.
+            guard sysctl(&mib, UInt32(mib.count), &list, &size, nil, 0) == 0 else { return errno == ENOMEM ? .grew : .failed }
+            return .listed(Array(list.prefix(min(room, size / entrySize))))
+        }
+        guard let list = listed else { return nil }
         let own = getuid()
         var entries: [ProcessEntry] = []
         var stopped: Set<Int32> = []
-        for info in list.prefix(min(room, size / MemoryLayout<kinfo_proc>.stride)) {
+        for info in list {
             let pid = info.kp_proc.p_pid
             guard pid > 0 else { continue }
             let uid = info.kp_eproc.e_ucred.cr_uid
@@ -253,7 +263,8 @@ public enum AgentProcesses {
                                         startTime: start, coalition: mine ? ProcessCoalitions.ids(pid: pid)?.resource : nil))
             if info.kp_proc.p_stat == stoppedState || info.kp_proc.p_stat == zombieState { stopped.insert(pid) }
         }
-        return (entries, stopped)
+        // A list without a single process (not even launchd or the agent itself) is no list.
+        return entries.isEmpty ? nil : (entries, stopped)
     }
 
     static func path(_ pid: Int32) -> String? {
@@ -262,10 +273,37 @@ public enum AgentProcesses {
         return length > 0 ? String(cString: buffer) : nil
     }
 
-    /// SIGSTOP or SIGCONT. Never to pid 1 or below (kill reads 0 and negative numbers as groups);
-    /// the kernel refuses another user's processes to a process that is not root.
-    public static func signal(_ pids: [Int32], stop: Bool) {
-        for pid in pids where pid > 1 { _ = kill(pid, stop ? SIGSTOP : SIGCONT) }
+    /// SIGSTOP, to pids of a table read a moment ago. Never to pid 1 or below (kill reads 0 and
+    /// negative numbers as groups); the kernel refuses another user's processes to a process that is
+    /// not root. Nothing is continued by a bare pid: the thaw goes by record (`continueRecorded`).
+    public static func stop(_ pids: [Int32]) {
+        for pid in pids where pid > 1 { _ = kill(pid, SIGSTOP) }
+    }
+
+    /// SIGCONT to the process a record of the own freeze names, as the helper's
+    /// `ProcessTable.signal` does: judged at the moment of the signal on what the kernel says about
+    /// the pid, never on a table, and sent only while the pid holds the recorded start time and runs
+    /// as this user (`AgentFreezer.continueRecord`). The pid could still be taken over between the
+    /// look and the signal; the window is a few microseconds, as in the helper.
+    public static func continueRecorded(_ record: FrozenRecord) -> AgentFreezer.ThawResult {
+        AgentFreezer.continueRecord(record, ownUID: getuid(), look: AgentProcesses.lookAt, send: AgentProcesses.sendContinue)
+    }
+
+    /// What the kernel says about a pid now (`proc_pidinfo` PROC_PIDTBSDINFO, the call and the start
+    /// time the helper's `ProcessTable.runState` reads; the start is the same `p_start` the process
+    /// table gives). The kernel answers it about this user's own processes only (EPERM otherwise),
+    /// and, with no argument, not about a zombie (ESRCH).
+    static func lookAt(_ pid: Int32) -> AgentFreezer.Look {
+        var info = proc_bsdinfo()
+        let size = Int32(MemoryLayout<proc_bsdinfo>.stride)
+        let got = withUnsafeMutableBytes(of: &info) { proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, $0.baseAddress, size) }
+        guard got == size else { return got > 0 ? .unreadable : AgentFreezer.Look.failed(errno: errno) }
+        return .running(start: Double(info.pbi_start_tvsec) + Double(info.pbi_start_tvusec) / 1_000_000, uid: info.pbi_uid)
+    }
+
+    /// SIGCONT to one pid: `nil` when the kernel took it, else its `errno`.
+    static func sendContinue(_ pid: Int32) -> Int32? {
+        kill(pid, SIGCONT) == 0 ? nil : errno
     }
 
     /// What the own freeze never stops: ZoneCloak, and the VPN clients that run (their bundles and
