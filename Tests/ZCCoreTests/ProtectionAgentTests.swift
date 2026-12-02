@@ -342,6 +342,36 @@ final class ProtectionAgentTests: XCTestCase {
         XCTAssertTrue(sim.submissions.allSatisfy { $0.submission == sim.agent.lastSubmission })
     }
 
+    /// What the DNS probe said before a change of the network or a wake says nothing of the DNS
+    /// after it: the helper takes a DNS server on this Mac for the client's on the probe's word
+    /// alone, so the word is unknown until probed again, and a probe that began before the change
+    /// is not taken (fail closed).
+    func testTheDNSProbeIsNotCarriedAcrossANetworkChange() {
+        let sim = AgentSim()
+        sim.advance(5)
+        XCTAssertEqual(sim.agent.dnsFakeIP, true)
+        // The DNS is another one now, answering for real.
+        sim.dnsAnswer = false
+        sim.clear()
+        sim.send(.networkChanged)
+        XCTAssertNil(sim.agent.dnsFakeIP)
+        sim.advance(1)
+        XCTAssertEqual(sim.agent.dnsFakeIP, false)
+        XCTAssertFalse(sim.heartbeats.contains { $0.report.dnsFakeIP == true }, "no report after the change said fake-IP")
+        // A probe under way when the network changes again: its answer speaks of the DNS before.
+        sim.dnsAnswer = true
+        sim.send(.woke)
+        XCTAssertNil(sim.agent.dnsFakeIP)
+        XCTAssertEqual(sim.actions.filter { $0 == .probeDNS }.count, 2, "probed at once after the wake")
+        sim.dnsAnswer = false
+        sim.clear()
+        sim.send(.networkChanged)
+        sim.advance(1)
+        XCTAssertEqual(sim.agent.dnsFakeIP, false)
+        XCTAssertFalse(sim.heartbeats.contains { $0.report.dnsFakeIP == true }, "the answer of the probe begun before was not taken")
+        XCTAssertEqual(sim.actions.filter { $0 == .probeDNS }.count, 1, "the probe owed went out once its predecessor answered")
+    }
+
     /// Submitted again and still not taken: the window has a step for it (field review W3). Taken
     /// at last, the step goes.
     func testAnExitSubmittedAgainAndStillNotTakenIsSaidSo() {
@@ -511,6 +541,9 @@ final class ProtectionAgentTests: XCTestCase {
         sim.clear()
         sim.send(.networkChanged)
         XCTAssertEqual(sim.probes.count, 1)
+        // Unknown until the probe on the new network answers (not the word from before the change).
+        XCTAssertNil(sim.agent.dnsFakeIP)
+        sim.advance(1)
         XCTAssertEqual(sim.agent.dnsFakeIP, true)
     }
 

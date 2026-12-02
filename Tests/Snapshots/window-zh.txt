@@ -548,6 +548,8 @@ ZoneCloak 设定的时区: 柏林 — Europe/Berlin · UTC+1
 ## 尚未就绪的地方
 ! 网络
   看不出 DNS 查询去了哪里：回答它们的是这台 Mac 上的一个程序，无法确认它经 VPN 转发查询。
+! VPN 出口
+  自 ZoneCloak 启动、这台 Mac 唤醒或网络变化以来，VPN 出口还没有确认。
 
 ## 需要你处理的事
 ! 让 DNS 查询也经过 VPN
@@ -555,9 +557,7 @@ ZoneCloak 设定的时区: 柏林 — Europe/Berlin · UTC+1
   [打开 Clash Verge]
 
 ## VPN 出口
-出口时区: 东京 — Asia/Tokyo · UTC+9
-状态: 已确认，稳定
-证据: 未核实：VPN 客户端的接口无法说明
+状态: 尚未检查：先处理上面列出的问题
 [立即检查 —]
 
 ## VPN 客户端
