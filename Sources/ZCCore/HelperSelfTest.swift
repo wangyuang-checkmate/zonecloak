@@ -22,6 +22,9 @@ public struct HelperSelfTest: Equatable, Codable, Sendable, CustomStringConverti
     public var resolverIsClient: Bool?
     /// The Preboot volume's copy of the zone against the link.
     public var preboot: PrebootState
+    /// Location Services as the helper's fixes read them (`HelperFixes.locationReading`: locationd's
+    /// preferences, else CoreLocation), so that the verdict says what the fix can work with; `nil`
+    /// when neither could be read, which is when the fix cannot be carried out.
     public var locationServices: Bool?
     public var automaticZone: Bool?
     /// How the installed agent is signed: the hardened runtime, the forbidden entitlements it
@@ -70,7 +73,8 @@ public struct HelperSelfTest: Equatable, Codable, Sendable, CustomStringConverti
     ///   answering is to look at.
     /// - The Preboot copy: naming the zone of the link passes; stale or unreadable is to know.
     /// - Location Services and the automatic time zone: readable passes (whether they are on is
-    ///   the lock's and the fixes' business); unreadable is to know.
+    ///   the lock's and the fixes' business); unreadable is to know. Location Services are read as
+    ///   the fix reads them, so a pass here is a fix that can record its original.
     /// - The agent's signing: sound passes, unsound fails, unreadable is unknown.
     public var verdicts: [String: String] {
         var found: [SelfTestCheck: SelfTestVerdict] = [:]

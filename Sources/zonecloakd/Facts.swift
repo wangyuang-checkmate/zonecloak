@@ -1,3 +1,4 @@
+import CoreLocation
 import Darwin
 import Foundation
 import SystemConfiguration
@@ -9,8 +10,9 @@ import ZCMac
 ///   check makes, here as root): where traffic, IPv6 and DNS leave, the automatic time zone (timed's
 ///   own preferences, readable by root only);
 /// - who answers DNS on this Mac (the sockets on port 53, `ClientIdentity`);
-/// - Location Services as locationd's preferences say (the agent's reading comes first when it has
-///   one: that is the effect).
+/// - Location Services as locationd's preferences say, for the lock (the agent's reading comes
+///   first when it has one: that is the effect). The fixes, their restore and the self-test read
+///   them with CoreLocation behind the file (`locationServicesReading`).
 /// It is read at the start, after every change of the network or a wake, after a zone write, and
 /// every ten seconds; a reading that does not come back within a minute counts as not known.
 extension Helper {
@@ -64,12 +66,34 @@ extension Helper {
         return servers
     }
 
-    /// Location Services from locationd's host preferences: `nil` when they cannot be read.
-    /// [需核实: the file and key on 27.3]
+    /// Location Services as the fixes, their restore and the self-test read them
+    /// (`HelperFixes.locationReading`): locationd's own preferences, and where those cannot be
+    /// read, CoreLocation as the helper's process sees it, so that the fix records an original and
+    /// is attempted either way (field review HELPER-SIP-1). Blocking: CoreLocation asks locationd,
+    /// which is why it is never asked on the core queue.
+    static func locationServicesReading() -> Bool? {
+        HelperFixes.locationReading(file: locationServicesFromFile(), coreLocation: CLLocationManager.locationServicesEnabled())
+    }
+
+    /// The identifier CFPreferences names this Mac's ByHost files with
+    /// (`SystemPrefsParse.byHostIdentifier`), from the host UUID `gethostuuid()` gives, which is
+    /// what CF itself asks (CF-1153.18 CFPreferences.c, `_CFGetHostUUIDString`); `nil` when it gives
+    /// none. CF waits without a limit; the helper waits five seconds at most, though the platform
+    /// UUID is there long before any daemon runs.
+    static func byHostIdentifier() -> String? {
+        var bytes = [UInt8](repeating: 0, count: 16)
+        var wait = timespec(tv_sec: 5, tv_nsec: 0)
+        guard gethostuuid(&bytes, &wait) == 0 else { return nil }
+        return SystemPrefsParse.byHostIdentifier(hostUUID: bytes)
+    }
+
+    /// Location Services from locationd's host preferences: `nil` when they cannot be read. The
+    /// file is this Mac's own by the identifier CF names it with: a Mac may hold other hosts' files
+    /// beside it, and then none was chosen (field review CI-2). [需核实: the key on 27.3]
     static func locationServicesFromFile() -> Bool? {
         let folder = SystemPrefsParse.locationdPreferences
         let listing = (try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []
-        guard let name = SystemPrefsParse.locationdFile(listing: listing, hostUUID: nil) else { return nil }
+        guard let name = SystemPrefsParse.locationdFile(listing: listing, hostID: byHostIdentifier()) else { return nil }
         let path = folder + "/" + name
         let descriptor = open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
         guard descriptor >= 0 else { return nil }

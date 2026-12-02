@@ -18,21 +18,25 @@ import Foundation
 // - Otherwise put the accepted zone back, but at most twice within ten minutes. A third time
 //   within ten minutes is a fight the helper does not win (each rewrite is a change every running
 //   app sees): the guard raises an alarm instead, and stays at the alarm until ten minutes have
-//   passed since its last rewrite, the accepted zone changes or an administrator acts. Then it puts
-//   the zone back once more: when the cause is gone (the user turned Location Services off), that
-//   is the end of it; when it is not, the next change raises the alarm again at once. So a fight
-//   costs one rewrite every ten minutes, and the protected apps are not frozen for good once
-//   whatever changed the zone has stopped (review HR-5). A new accepted zone and an administrator's
-//   request clear the history, which the helper keeps in its record
-//   (`HelperRecord.zoneGuardRewrites`): `HelperPolicy.consider` when it takes a new zone,
-//   `HelperPolicy.manual` and `HelperPolicy.restoreAll` themselves; for every other administrator's
-//   request the helper clears it after carrying the request out.
+//   passed since its last rewrite, the accepted zone changes, an administrator acts, or the cause
+//   is gone. Then it puts the zone back once more: when the cause is gone, that is the end of it;
+//   when it is not, the next change raises the alarm again at once. So a fight costs one rewrite
+//   every ten minutes, and the protected apps are not frozen for good once whatever changed the
+//   zone has stopped (review HR-5).
+// - The usual cause is the automatic time zone, which follows Location Services. When the agent's
+//   report shows them going off (`causeGone`), the helper does not wait out the ten minutes: it
+//   clears the history at once, and the guard puts the zone back at the next look (field review
+//   HELPER-SIP-3, LOCK-5).
+// - A new accepted zone and an administrator's request clear the history too, which the helper
+//   keeps in its record (`HelperRecord.zoneGuardRewrites`): `HelperPolicy.consider` when it takes
+//   a new zone, `HelperPolicy.manual` and `HelperPolicy.restoreAll` themselves; for every other
+//   administrator's request the helper clears it after carrying the request out.
 // - A link that cannot be read counts as not holding the accepted zone: it is put back, within the
 //   same limit.
 //
 // While the alarm stands, the link is not the accepted zone, so the lock keeps the apps frozen for
-// that reason; the alarm is for the window, which says that something keeps changing the zone.
-// Nothing here prints a zone.
+// that reason; the alarm is for the window (`HelperStatus.zoneGuardAlarm`), which says that
+// something keeps changing the zone. Nothing here prints a zone.
 
 public enum ZoneGuardDecision: String, Equatable, Sendable, CaseIterable {
     /// Nothing to do.
@@ -67,6 +71,13 @@ public enum ZoneGuard {
     static func cooledDown(_ history: [Timestamp], now: Timestamp) -> Bool {
         guard now.isFinite, let last = history.filter(\.isFinite).max() else { return true }
         return now - last >= window
+    }
+
+    /// Whether the cause of a fight is gone: Location Services, which the automatic time zone needs,
+    /// read off now where they read on before, or were not known (the first report after a start).
+    /// Off and off again is no news, and a reading that is lost (`nil`) is not "off".
+    public static func causeGone(before: Bool?, after: Bool?) -> Bool {
+        after == false && before != false
     }
 
     /// The history after a rewrite at `now`: the most recent `maxHistory` rewrites, in time order.

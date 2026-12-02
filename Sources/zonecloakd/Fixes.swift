@@ -6,26 +6,17 @@ import ZCCore
 /// The helper's fixes executor (spec v2 §1 and §3): read what the fixes are about, record each
 /// original first (`HelperOriginals`, saved before anything changes), carry the steps out, read
 /// again to verify, report. Taking fixes back is three-way (`FixPlan.restore` over the record the
-/// originals give). A fix that did not take is not tried again until an administrator asks for the
-/// fixes again: the checks after each zone change and every minute look only at fixes that took
-/// (a stored city the system wrote again is removed again) or wait for their moment (IPv6).
+/// originals give). A fix that did not take is tried again when an administrator asks for the fixes
+/// again, and once at every start of the helper (`HelperFixes.tryable`): it may have failed only
+/// because its setting could not be read then. The checks after each zone change and every minute
+/// look only at fixes that took (a stored city the system wrote again is removed again) or wait for
+/// their moment (IPv6).
 ///
 /// Runs on the fixes queue; the record and the fixes' state are touched on the core queue only
 /// (`core.sync` from here; the core queue never waits for this one).
 extension Helper {
-    /// Which fixes one run looks at.
-    enum FixScope {
-        /// An administrator asked: every wanted fix, those that did not take before included.
-        case admin
-        /// The helper started (a fresh install, an update, a macOS update): every wanted fix but
-        /// those that cannot be done on this Mac.
-        case start
-        /// After a zone change and every minute: the stored cities, which the system writes again
-        /// when the zone changes. Nothing else is applied again: a fix is never looped.
-        case cities
-        /// The network changed what IPv6 should be (`FixPlan.ipv6Decision`).
-        case ipv6
-    }
+    /// Which fixes one run looks at (`HelperFixScope`, decided in ZCCore).
+    typealias FixScope = HelperFixScope
 
     /// Applies the wanted fixes of the helper's in `scope` and takes back those no longer wanted.
     func runFixes(reason: String, scope: FixScope, completion: (() -> Void)? = nil) {
@@ -45,25 +36,16 @@ extension Helper {
         }
         fixesRunning = true
         let wanted = Set(fixState.wanted).intersection(HelperFixes.helperFixes)
-        let possible = wanted.filter { fixState.status[$0] != .cannotOnThisMac }
-        let tryable: Set<FixID>
-        switch scope {
-        case .admin: tryable = wanted
-        case .start: tryable = possible
-        case .cities: tryable = possible.intersection([.cityKeysRemoved])
-        case .ipv6: tryable = possible.intersection([.ipv6OffOnPhysical])
-        }
+        // At the start a fix found impossible before is tried again: it may have been so only
+        // because its setting could not be read then (field review HELPER-SIP-1).
+        let tryable = HelperFixes.tryable(scope: scope, wanted: fixState.wanted, status: fixState.status)
         let environment = self.environment?.value
         let ipv6Applied = !record.originals.ipv6Modes.isEmpty
         let ipv6 = environment.map {
             FixPlan.ipv6Decision(hasGlobalIPv6: $0.globalIPv6OutsideTunnel, uplinkHasIPv4: $0.uplinkHasIPv4, applied: ipv6Applied)
         } ?? .leave
         let previous = fixState.status
-        let takesBackUnwanted: Bool
-        switch scope {
-        case .admin, .start: takesBackUnwanted = true
-        case .cities, .ipv6: takesBackUnwanted = false
-        }
+        let takesBackUnwanted = HelperFixes.takesBackUnwanted(scope)
         log.write("fixes: \(reason)")
         fixesQueue.async { [self] in
             let uplink = environment?.uplinkHasIPv4 ?? false
@@ -80,7 +62,7 @@ extension Helper {
             var carried: [FixStep] = []
             for step in doable {
                 guard let command = HelperFixes.command(for: step) else { continue }
-                if FixReading.execute(command) { carried.append(step) }
+                if FixReading.execute(command, log: log) { carried.append(step) }
             }
             var after = carried.isEmpty ? facts : FixReading.facts(uplinkHasIPv4: uplink)
             let remaining = FixPlan.plan(current: after, wanted: apply, exitCountry: nil)
@@ -98,12 +80,19 @@ extension Helper {
                         fixState.status[fix] = record.originals.ipv6Modes.isEmpty ? .pending : .applied
                         continue
                     }
-                    let state = HelperFixes.status(of: fix, remaining: remaining, blockers: blockers, carriedOut: carried)
+                    var state = HelperFixes.status(of: fix, remaining: remaining, blockers: blockers, carriedOut: carried)
+                    let wrote = carried.contains { $0.fix == fix }
+                    if fix == .locationServicesOff {
+                        // Read off with nothing written now: the agent's reading of the effect
+                        // decides, not the file (`HelperFixes.locationAfterRun`). Where it stands now,
+                        // the agent's readings during the run included.
+                        state = HelperFixes.locationAfterRun(state, before: fixState.status[fix], wrote: wrote)
+                    }
                     if HelperFixes.cityKeysReturned(fix: fix, before: previous[fix], steps: steps) {
                         fixState.cityKeysReturned = true
                         log.write("a stored city came back and was removed again")
                     }
-                    if fix == .locationServicesOff, state == .pending { fixState.locationWrittenAt = now }
+                    if fix == .locationServicesOff, state == .pending, wrote { fixState.locationWrittenAt = now }
                     if fixState.status[fix] != state { log.write("fix \(fix.rawValue): \(state.rawValue)") }
                     fixState.status[fix] = state
                 }
@@ -151,7 +140,7 @@ extension Helper {
         let restore = FixPlan.restore(record: record, current: current, fixes: fixes)
         var done: [FixTarget] = []
         for step in restore.steps {
-            guard let command = HelperFixes.command(for: step), FixReading.execute(command) else { continue }
+            guard let command = HelperFixes.command(for: step), FixReading.execute(command, log: log) else { continue }
             done.append(step.target)
         }
         if !done.isEmpty { current = FixReading.facts(uplinkHasIPv4: current.uplinkHasIPv4) }
@@ -220,8 +209,11 @@ enum FixReading {
     /// The family of the Mac's model, read once (system_profiler takes a moment).
     private static var family: String??
 
+    /// What the fixes are about, as they stand now. Location Services are read from locationd's
+    /// file, and where it cannot be read, from CoreLocation (`Helper.locationServicesReading`): the
+    /// fix, its restore and the self-test read them alike.
     static func facts(uplinkHasIPv4: Bool) -> FixFacts {
-        FixFacts(locationServices: Helper.locationServicesFromFile(), automaticZone: nil, cityKeys: anyUserCities(),
+        FixFacts(locationServices: Helper.locationServicesReading(), automaticZone: nil, cityKeys: anyUserCities(),
                  networkServices: networkServices(), uplinkHasIPv4: uplinkHasIPv4, names: names(), modelFamily: modelFamily(),
                  regionFormat: nil, ipconfigVerbose: ipconfigVerbose())
     }
@@ -259,17 +251,14 @@ enum FixReading {
         return services
     }
 
+    /// The computer's names (`ScutilParse.names`). scutil says that a name is not set on standard
+    /// error, so both streams go to the parser (field review HELPER-SIP-2).
     static func names() -> FixFacts.Names? {
         func get(_ key: String) -> ScutilParse.Name {
             let result = Runner.run("/usr/sbin/scutil", ["--get", key])
-            return result.timedOut ? .unreadable : ScutilParse.name(status: result.status, output: result.output, key: key)
+            return result.timedOut ? .unreadable : ScutilParse.name(status: result.status, output: result.output, errors: result.errors, key: key)
         }
-        guard case .set(let computer) = get("ComputerName"), case .set(let local) = get("LocalHostName") else { return nil }
-        switch get("HostName") {
-        case .set(let host): return FixFacts.Names(computerName: computer, localHostName: local, hostName: host)
-        case .notSet: return FixFacts.Names(computerName: computer, localHostName: local, hostName: nil)
-        case .unreadable: return nil
-        }
+        return ScutilParse.names(computerName: get("ComputerName"), localHostName: get("LocalHostName"), hostName: get("HostName"))
     }
 
     static func modelFamily() -> String? {
@@ -292,18 +281,24 @@ enum FixReading {
 
     /// Carries one command out; `true` when the tool (or the preferences) said it took. The
     /// setting is read again afterwards in any case: that is the verification.
-    static func execute(_ command: FixCommand) -> Bool {
+    static func execute(_ command: FixCommand, log: HelperLog) -> Bool {
         switch command {
         case .run(let path, let arguments):
             return Runner.run(path, arguments, timeout: 30).succeeded
         case .locationServices(let on):
-            // As locationd's own account, which owns its preferences, then locationd restarted so
-            // that it reads them [需核实: with SIP on the restart may be refused; the agent's
-            // reading within ten seconds decides].
-            let write = Runner.run("/usr/bin/sudo", ["-u", "_locationd", "/usr/bin/defaults", "-currentHost", "write", "com.apple.locationd",
-                                                     "LocationServicesEnabled", "-int", on ? "1" : "0"], timeout: 20)
-            _ = Runner.run("/bin/launchctl", ["kickstart", "-k", "system/com.apple.locationd"], timeout: 20)
-            return write.succeeded
+            // As locationd's own account, which owns its preferences (`defaults -currentHost` writes
+            // the file `locationServicesFromFile` reads), then locationd restarted so that it reads
+            // them; the agent's reading within ten seconds then says whether it took effect. Taken
+            // back the same way. Both outcomes are logged, in words only.
+            let write = Runner.run("/usr/bin/sudo", ["-u", LocationdRestart.account, "/usr/bin/defaults", "-currentHost", "write",
+                                                     "com.apple.locationd", "LocationServicesEnabled", "-int", on ? "1" : "0"], timeout: 20)
+            guard write.succeeded else {
+                log.write("Location Services: the write did not take, so locationd was left as it is")
+                return false
+            }
+            let restart = restartLocationd()
+            log.write("Location Services: the write took; " + restart.logText)
+            return restart.takesEffect
         case .cityKey(let name, let value):
             var plist: CFPropertyList?
             if let data = value {
@@ -313,5 +308,52 @@ enum FixReading {
             CFPreferencesSetValue(name as CFString, plist, kCFPreferencesAnyApplication, kCFPreferencesAnyUser, kCFPreferencesAnyHost)
             return CFPreferencesSynchronize(kCFPreferencesAnyApplication, kCFPreferencesAnyUser, kCFPreferencesAnyHost)
         }
+    }
+
+    /// Restarts locationd so that it reads the setting just written (`LocationdRestart`): the pid
+    /// launchd names, checked to be locationd's program run by locationd's account, SIGKILL, and
+    /// launchd starts it again. Not `launchctl kickstart -k`, which macOS refuses for critical
+    /// system processes since 14.4. Blocking: up to `LocationdRestart.wait` seconds after the kill.
+    /// [需核实: that root's SIGKILL reaches locationd on 27 with SIP on, as NIST's rule has it for
+    /// 15, and that locationd reads the key again when launchd starts it]
+    static func restartLocationd() -> LocationdRestart.Outcome {
+        let account = locationdAccount()
+        let before = locationdService(account: account)
+        let pid: Int32
+        switch before.service {
+        case .unknown: return .unknown
+        case .notRunning: return .notRunning
+        case .running(let running): pid = running
+        }
+        guard LocationdRestart.mayKill(pid: pid, path: ProcessTable.path(pid), uid: ProcessTable.runState(pid)?.uid, accountUID: account,
+                                       launchdProgram: before.program) else { return .notLocationd }
+        // A process that ended between the look and the signal (ESRCH) is started again by launchd
+        // all the same.
+        guard kill(pid, SIGKILL) == 0 || errno == ESRCH else { return .refused }
+        let deadline = Date().addingTimeInterval(LocationdRestart.wait)
+        repeat {
+            usleep(useconds_t(LocationdRestart.interval * 1_000_000))
+            if LocationdRestart.isBack(killed: pid, now: locationdService(account: account).service) { return .restarted }
+        } while Date() < deadline
+        return .notBack
+    }
+
+    /// The uid of locationd's account; `nil` when there is none of that name.
+    private static func locationdAccount() -> UInt32? {
+        guard let entry = getpwnam(LocationdRestart.account) else { return nil }
+        return entry.pointee.pw_uid
+    }
+
+    /// What launchd says about locationd (`launchctl print`, as root), and the program it runs for
+    /// it. Its output names no value of the user's; it is parsed, never logged. launchctl(1) calls
+    /// that output no API: where it cannot be read, the process table says whether locationd runs.
+    private static func locationdService(account: UInt32?) -> (service: LaunchctlParse.Service, program: String?) {
+        let result = Runner.run("/bin/launchctl", ["print", LocationdRestart.target], timeout: 10)
+        let service: LaunchctlParse.Service = result.timedOut ? .unknown : LaunchctlParse.service(status: result.status, output: result.output)
+        guard service == .unknown else { return (service, LaunchctlParse.program(result.output)) }
+        // Only processes whose kernel name is locationd's have their path read.
+        guard let table = ProcessTable.list() else { return (.unknown, nil) }
+        let seen = table.filter { $0.name == "locationd" }.map { LocationdRestart.Seen(pid: $0.pid, uid: $0.uid, path: ProcessTable.path($0.pid)) }
+        return (LocationdRestart.service(inTable: seen, accountUID: account), nil)
     }
 }
