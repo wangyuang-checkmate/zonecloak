@@ -379,7 +379,7 @@ start_client() {
   done
   select_node "${1:-Z3 Node A}" || { echo "could not choose the node"; return 1; }
   tries=0
-  while ! tunnel_interface | grep -q '^utun'; do
+  while case "$(tunnel_interface)" in utun*) false ;; *) true ;; esac; do
     [ "$tries" -lt 100 ] || { echo "traffic did not go through the tunnel within 20 s"; return 1; }
     sleep 0.2
     tries=$((tries + 1))
@@ -537,7 +537,8 @@ z3_field_back() {
 
 installer_output="$data/z3-install.txt"
 
-# The released version a person has, given rules and a login item, then updated by this build.
+# The released version a person has, with apps protected, then updated by this build: 0.2's rules
+# and login item, or 0.3's protected list in the helper's record.
 plan_value() {
   python3 -c 'import json, sys; print(json.load(open("ci/plan.json")).get("update_from", {}).get(sys.argv[1], ""))' "$1" 2>/dev/null
 }
@@ -553,8 +554,12 @@ z3_released() {
   env -u GH_TOKEN -u GITHUB_TOKEN "$shell" "$work/install-$released.sh" </dev/null >"$data/z3-released-install.txt" 2>&1 \
     || { cat "$data/z3-released-install.txt"; return 1; }
   [ "$("$zc" version)" = "$released" ] || { echo "what was installed is not $released"; return 1; }
-  "$zc" zone Asia/Tokyo && "$zc" rule set com.apple.Safari follow --ask && "$zc" rule set "$fixture_id" follow --ask \
-    && "$zc" autostart on || return 1
+  case "$released" in
+    0.2.*) "$zc" zone Asia/Tokyo && "$zc" rule set com.apple.Safari follow --ask && "$zc" rule set "$fixture_id" follow --ask \
+             && "$zc" autostart on || return 1 ;;
+    # 0.3: the list is the helper's, changed by an administrator.
+    *) sudo -n "$helper" admin set-protected /Applications/Safari.app "$fixture" || { echo "the released helper did not take the list"; return 1; } ;;
+  esac
 }
 
 z3_install() {
@@ -573,7 +578,9 @@ z3_migrated() {
   helper_status "$data/z3-status-migrated.json" || return 1
   status_says "$data/z3-status-migrated.json" \
     "{'com.apple.Safari', '$fixture_id'} <= {app.get('bundleID') for app in s.get('protectedApps', [])}" \
-    || { echo "the apps of the old rules did not reach the helper"; return 1; }
+    || { echo "the protected apps of $released are not the helper's after the update"; return 1; }
+  # From 0.3 the helper's record stays as it was: nothing of 0.2 to hand over or switch off.
+  case "$released" in 0.2.*) ;; *) return 0 ;; esac
   [ ! -e "$state/migrated-protected.json" ] || { echo "the list was left to be handed over again"; return 1; }
   # The old version's login item: taken back before its bundle was replaced.
   sudo -n sfltool dumpbtm 2>/dev/null | awk '
@@ -614,7 +621,10 @@ z3_parts() {
   [ "$pin" = "$(cdhash_as_root "$installed")" ] || { echo "the pin is not the installed app's code hash"; bad=1; }
   [ "$helper_pin" = "$(cdhash_as_root "$helper")" ] || { echo "helper.pin is not the helper's code hash"; bad=1; }
   [ "$owner" = "$uid" ] || { echo "the owner is $owner, not $uid"; bad=1; }
-  sudo -n codesign -dvvv "$installed" 2>&1 | grep -q 'flags=0x[0-9a-f]*([^)]*runtime' || { echo "the app is not hardened"; bad=1; }
+  # Read whole first: with pipefail, grep -q leaving at its match can end codesign with SIGPIPE.
+  local signature
+  signature="$(sudo -n codesign -dvvv "$installed" 2>&1)"
+  grep -q 'flags=0x[0-9a-f]*([^)]*runtime' <<<"$signature" || { echo "the app is not hardened"; bad=1; }
   security authorizationdb read "$right" >"$data/z3-right.plist" 2>/dev/null || { echo "the right is missing"; bad=1; }
   python3 - "$data/z3-right.plist" <<'PY' || bad=1
 import plistlib, sys
@@ -991,13 +1001,13 @@ trap clean_up EXIT
 check "prepare: mihomo, the auth harness, the fixture" z3_prepare || { verdict Z3 FAIL "could not prepare (see the z3 steps)"; exit 1; }
 check "the field's Mac: Location Services on, a person's computer name, no HostName" z3_field
 if [ -n "$released" ]; then
-  check "the released $released with rules and a login item" z3_released
+  check "the released $released, with apps protected" z3_released
 else
   step "z3: the released version with rules ($id)" not_run "ci/plan.json names no update_from"
   failed=1
 fi
 check "install (the README's pipe)" z3_install
-[ -z "$released" ] || check "the old rules reached the helper, the old login item is off" z3_migrated
+[ -z "$released" ] || check "after the update from $released the helper protects the same apps" z3_migrated
 check "every part installed as it should be" z3_parts
 check "the agent under launchd (H2-gui)" z3_agent
 check "the installed agent's item is in the menu bar" z3_menubar

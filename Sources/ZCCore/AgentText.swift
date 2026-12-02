@@ -22,6 +22,9 @@ public enum AgentTextKey: String, CaseIterable, Sendable {
     case statusFrozenByAgent
     case statusOff
     case statusConnecting
+    case statusNotInstalled
+    case statusSessionEnding
+    case statusHelperNotAnswering
     case statusNothingProtected
     case statusHelperAnswers
     case statusHelperSilent
@@ -97,6 +100,16 @@ public enum AgentText {
             return ("保护已关闭。", "Protection is off.")
         case .statusConnecting:
             return ("正在连接系统助手…", "Connecting to the system helper…")
+        case .statusNotInstalled:
+            return ("没有安装：这一份 ZoneCloak 没有系统助手，不能改时区，也不能冻结应用。请运行发布页上的安装命令。",
+                    "Not installed: this copy of ZoneCloak has no system helper, so it can neither set the time zone nor freeze apps. "
+                        + "Run the install command from the releases page.")
+        case .statusSessionEnding:
+            return ("会话正在结束：最多 3 分钟内受保护的应用不冻结，好让它们正常退出。",
+                    "The session is ending: for up to three minutes the protected apps are not frozen, so that they can quit normally.")
+        case .statusHelperNotAnswering:
+            return ("系统助手没有回应：时区不跟随出口；ZoneCloak 也没有要代为冻结的应用。",
+                    "The system helper does not answer: the time zone does not follow the exit, and ZoneCloak has no app to freeze in its place.")
         case .statusNothingProtected:
             return ("还没有受保护的应用。", "No app is protected yet.")
         case .statusHelperAnswers:
@@ -147,6 +160,9 @@ public enum AgentText {
 /// node or app name (the request channel is open to every program of the user).
 public struct AgentStatusReport: Equatable, Codable, Sendable {
     public var version: String
+    /// Whether this copy is installed with its system helper; absent when not known.
+    public var helperInstalled: Bool?
+    public var sessionEnding: Bool
     public var helperReachable: Bool
     public var enabled: Bool
     public var frozen: Bool
@@ -165,6 +181,8 @@ public struct AgentStatusReport: Equatable, Codable, Sendable {
     public init(version: String, snapshot: ProtectionSnapshot, client: ClientObservation?, dnsFakeIP: Bool?, protectedApps: Int,
                 restart: Int) {
         self.version = version
+        helperInstalled = snapshot.helperInstalled
+        sessionEnding = snapshot.sessionEnding
         helperReachable = snapshot.helperReachable
         enabled = snapshot.enabled
         frozen = snapshot.frozen
@@ -209,14 +227,19 @@ public enum AgentStatus {
                             restart: [BundleID], silentFor: Double, language: Language) -> String {
         func t(_ key: AgentTextKey, _ parameters: [String: String] = [:]) -> String { AgentText.text(key, language, parameters) }
         var lines: [String] = []
-        if !snapshot.enabled {
+        // In the order of the window's headline (`ProtectionHeadline`).
+        if snapshot.helperInstalled == false {
+            lines.append(t(.statusNotInstalled))
+        } else if !snapshot.enabled {
             lines.append(t(.statusOff))
+        } else if snapshot.sessionEnding {
+            lines.append(t(.statusSessionEnding))
         } else if protectedApps == 0 {
             lines.append(t(.statusNothingProtected))
         } else if snapshot.agentFreezes {
             lines.append(t(.statusFrozenByAgent))
         } else if !snapshot.helperReachable {
-            lines.append(t(.statusConnecting))
+            lines.append(t(snapshot.helperLongSilent ? .statusHelperNotAnswering : .statusConnecting))
         } else if snapshot.frozen {
             lines.append(t(snapshot.reasons.isEmpty ? .statusThawing : .statusFrozen))
         } else {
