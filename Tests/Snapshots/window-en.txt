@@ -1104,7 +1104,7 @@ Notes
 ## What to do
 ! Install ZoneCloak
   Copy the install command and run it in Terminal (without sudo: the installer asks for your password once itself). You can quit this copy afterwards.
-  [Copy the Command] [Open the Releases Page]
+  [Copy the Command] [Open Terminal] [Open the Releases Page]
 
 ## VPN exit
 State: Not checked: the items above come first

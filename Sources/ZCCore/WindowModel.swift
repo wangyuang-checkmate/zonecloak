@@ -117,6 +117,9 @@ public enum WindowModel {
     /// script to point at, and the window then sends the user to the releases page.
     /// The install command of this version, as the release page gives it; `nil` for a build that
     /// is no release (a version that is not three numbers) or without a repository.
+    /// Terminal, where the install and uninstall commands are pasted (in every macOS since 10.15).
+    public static let terminalPath = "/System/Applications/Utilities/Terminal.app"
+
     public static func installCommand(repository: String?, version: String) -> String? {
         uninstallCommand(repository: repository, version: version).map { $0.replacingOccurrences(of: "/uninstall.sh", with: "/install.sh") }
     }
@@ -641,6 +644,8 @@ struct Page {
             var actions: [ActionItem] = []
             if let command = WindowModel.installCommand(repository: input.repository, version: input.version) {
                 actions.append(ActionItem(id: base + ".copy", title: t(.btnCopyCommand), action: .copy(command), style: .prominent))
+                // Where the command is pasted: one click instead of looking for it in Utilities.
+                actions.append(ActionItem(id: base + ".terminal", title: t(.btnOpenTerminal), action: .openApp(path: WindowModel.terminalPath)))
             }
             if let address = WindowModel.releasesAddress(repository: input.repository) {
                 actions.append(ActionItem(id: base + ".releases", title: t(.wOpenReleases), action: .openURL(address)))

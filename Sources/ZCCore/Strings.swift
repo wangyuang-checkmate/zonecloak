@@ -483,6 +483,7 @@ public enum StringKey: String, CaseIterable, Sendable {
     case btnRemoveApp
     case btnAddApp
     case btnCopyCommand
+    case btnOpenTerminal
     case btnGotIt
     case btnTurnOn
     case btnSwitchOff
@@ -1421,6 +1422,7 @@ public enum Strings {
         case .btnRemoveApp: return ("移除…", "Remove…")
         case .btnAddApp: return ("添加…", "Add…")
         case .btnCopyCommand: return ("拷贝命令", "Copy the Command")
+        case .btnOpenTerminal: return ("打开“终端”", "Open Terminal")
         case .btnGotIt: return ("知道了", "Got It")
         case .btnTurnOn: return ("开启…", "Turn On…")
         case .btnSwitchOff: return ("关闭保护", "Switch Off")
