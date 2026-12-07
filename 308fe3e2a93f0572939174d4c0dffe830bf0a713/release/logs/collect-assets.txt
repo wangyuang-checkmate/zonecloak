@@ -1,0 +1,6 @@
+total 9884
+drwxr-xr-x 2 runner runner    4096 Dec  7 08:04 .
+drwxr-xr-x 4 runner runner    4096 Dec  7 08:04 ..
+-rw-r--r-- 1 runner runner 9972458 Dec  7 08:04 ZoneCloak-0.3.1-x27.zip
+-rw-r--r-- 1 runner runner   82261 Dec  7 08:04 install.sh
+-rw-r--r-- 1 runner runner   53080 Dec  7 08:04 uninstall.sh
