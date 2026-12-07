@@ -1,0 +1,1 @@
+the menu bar item: {"frame": [715, 738, 85, 30], "onScreen": true, "visible": true, "windowVisible": true}
