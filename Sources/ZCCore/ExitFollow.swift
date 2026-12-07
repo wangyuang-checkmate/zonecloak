@@ -946,23 +946,33 @@ private struct ExitFollowStepper {
                     country: ExitFollowStepper.shared(pair.compactMap(\.country)))
             return
         }
-        var pending = check.requests.values.filter { $0.purpose == .locate }.count
+        // A request whose time is up is no answer still to come, even while its timeout is still
+        // being worked through (`expireRequests` takes them one at a time).
+        var pending = check.requests.values.filter { $0.purpose == .locate && $0.deadline > now }.count
         // A pair needs an answer still to come, and two answers in all.
         while !(pending >= 1 && check.votes.count + pending >= 2) {
             let asked = s.check?.asked ?? []
             let lifted = s.check?.lifted ?? []
             let manual = s.check?.manual ?? false
             let unasked = locators.filter { !asked.contains($0.endpoint.id) }
-            if let next = unasked.first(where: { available($0) || lifted.contains($0.endpoint.id) }) {
+            let ready = unasked.filter { available($0) || lifted.contains($0.endpoint.id) }
+            // The services that could be asked did not settle the exit: they disagree, or one of
+            // them did not answer (a timeout cools nothing, so it counted when the check began).
+            // Before giving up, a service that is cooling down is asked on the same terms as at
+            // the start (`mayLift`), once in this check. Only now: while the others could still
+            // make a pair it was left alone.
+            let cooling = unasked.filter { !available($0) && !lifted.contains($0.endpoint.id) && mayLift($0, for: address, manual: manual) }
+            // Nobody is told the address for nothing: one more service is asked only while those
+            // that can still be asked, with the answers here and still to come, could make a pair.
+            guard check.votes.count + pending + ready.count + cooling.count >= 2 else {
+                notLocated()
+                return
+            }
+            if let next = ready.first {
                 send(next, .locate, about: address)
-            } else if let cooling = unasked.first(where: { !available($0) && mayLift($0, for: address, manual: manual) }) {
-                // The services that could be asked did not settle the exit: they disagree, or one
-                // of them did not answer (a timeout cools nothing, so it counted when the check
-                // began). Before giving up, a service that is cooling down is asked on the same
-                // terms as at the start (`mayLift`), once in this check. Only now: while the
-                // others could still make a pair it was left alone.
-                s.check?.lifted.insert(cooling.endpoint.id)
-                send(cooling, .locate, about: address)
+            } else if let next = cooling.first {
+                s.check?.lifted.insert(next.endpoint.id)
+                send(next, .locate, about: address)
             } else {
                 notLocated()
                 return
