@@ -106,6 +106,33 @@ final class FakeAgentHost: AgentHost {
     var helperIsInstalled = true
     func helperInstalled() -> Bool { helperIsInstalled }
 
+    // launchd's job for the agent (review WINDOW-4).
+    var agentJob = AgentJob.notInstalled
+    var jobLooks = 0
+    /// Kickstarts of the job: how many, whether launchd takes them, and what the Mac does then
+    /// (launchd's agent taking the state directory, say).
+    var kickstarts = 0
+    var launchdRefuses = false
+    var onKickstart: (() -> Void)?
+    var windowOpen = false
+    /// Each time the agent ended its process for launchd's job: whether it had asked for the
+    /// window, and whether it still held the state directory at that moment.
+    var leftToJob: [(askedForWindow: Bool, heldLock: Bool)] = []
+
+    func readAgentJob(completion: @escaping (AgentJob) -> Void) {
+        jobLooks += 1
+        completion(agentJob)
+    }
+
+    func kickstartAgentJob() -> Bool {
+        kickstarts += 1
+        onKickstart?()
+        return !launchdRefuses
+    }
+
+    func windowIsOpen() -> Bool { windowOpen }
+    func leaveToJob(askedForWindow: Bool) { leftToJob.append((askedForWindow, store?.holdsLock ?? false)) }
+
     func fetch(_ request: SyncRequest, completion: @escaping (SyncAnswer) -> Void) {
         guard let endpoint = SyncEndpoint.defaults.first(where: { $0.id == request.endpoint }) else { return completion(.failure(.noRoute)) }
         switch endpoint.decoder.role {

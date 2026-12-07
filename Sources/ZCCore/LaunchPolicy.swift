@@ -29,7 +29,8 @@ public struct LaunchFacts: Equatable, Sendable {
 ///
 /// And who runs the agent: launchd's job, once the installer has set it up. A start outside
 /// launchd (a person, the command line) leaves the agent to that job rather than becoming a
-/// second one next to it.
+/// second one next to it, and so does an agent that launchd did not start, once it finds the job
+/// set up while it runs (a copy opened from the download, installed since).
 public enum LaunchPolicy {
 
     public struct Decision: Equatable, Sendable {
@@ -86,6 +87,18 @@ public enum LaunchPolicy {
         listing.contains("\"\(label)\" => disabled") || listing.contains("\"\(label)\" => true")
     }
 
+    /// Whether `launchctl print` of the job says that its process runs: the job's own
+    /// "state = running" line, the first "state" line of the listing (those of what the job holds
+    /// come further down, further in). A job between two runs says "not running", "spawn
+    /// scheduled" or "waiting".
+    public static func isRunning(printed: String) -> Bool {
+        for line in printed.split(whereSeparator: \.isNewline) {
+            let text = line.trimmingCharacters(in: .whitespaces)
+            if text.hasPrefix("state = ") { return text == "state = running" }
+        }
+        return false
+    }
+
     /// Whether launchd's job runs the agent for this state directory: launchd has the job, it is
     /// not switched off, its program is there, and it hands its agent this state directory. Then
     /// nothing else starts the agent (field review INST-3, RT-2): a second agent next to launchd's
@@ -113,9 +126,9 @@ public enum LaunchPolicy {
     public enum FirstStart: Equatable, Sendable {
         /// It is the agent.
         case runAsAgent
-        /// It leaves the agent to launchd's job: its wish for the window, if any, goes to the
-        /// inbox, launchd starts the job, and this start lets go of the lock and leaves. Should
-        /// launchd not start the job, it is the agent after all.
+        /// It leaves the agent to launchd's job (`leaveToJob`): its wish for the window, if any,
+        /// goes to the inbox, it lets go of the lock, and launchd starts the job. Should launchd
+        /// not start the job, it is the agent after all.
         case leaveToJob(askForWindow: Bool)
     }
 
@@ -132,6 +145,90 @@ public enum LaunchPolicy {
         asked.lastWindowOpenCrashed = false
         return .leaveToJob(askForWindow: windowAtLaunch(asked, loginGrace: loginGrace).show)
     }
+
+    /// What an agent that runs does each time it looks at launchd's job (review WINDOW-4). One
+    /// that launchd did not start leaves the agent to the job as soon as the job runs one for its
+    /// state directory: a copy opened from the download and installed since, or one opened by hand
+    /// while the job was switched off. Next to the job it would keep the state directory, launchd's
+    /// agent would leave and come back every ten seconds, and the window would ask for a login
+    /// item that is there. Its window, when open, is asked of the job's agent.
+    ///
+    /// Never without the system helper (the job is the installer's, and so is the helper), and not
+    /// at a moment when leaving would let something go: while this agent holds the protected apps
+    /// stopped itself (until the job's agent is up nobody would stop one that starts, and should
+    /// that agent not come, nobody would be there to let them go on), or while it owes somebody an
+    /// answer. The next look comes a few seconds later; the helper that answers again takes the
+    /// apps over, and then this agent leaves.
+    public static func whileRunning(startedByLaunchd: Bool, helperInstalled: Bool, jobRunsTheAgent: Bool, holdsAppsItself: Bool,
+                                    owesAnswers: Bool, windowIsOpen: Bool) -> FirstStart {
+        guard !startedByLaunchd, helperInstalled, jobRunsTheAgent, !holdsAppsItself, !owesAnswers else { return .runAsAgent }
+        return .leaveToJob(askForWindow: windowIsOpen)
+    }
+
+    /// Whether launchd's job has an agent running or coming: one whose process runs is left as it
+    /// is, and nothing is asked of launchd (what `launchctl kickstart` says of a job that runs
+    /// already is not relied on: review INSTALL-7); one that does not run is started now
+    /// (`kickstart`, `false` when launchd refused).
+    public static func jobStartsTheAgent(_ job: AgentJob, kickstart: () -> Bool) -> Bool {
+        job.running || kickstart()
+    }
+
+    /// How leaving the agent to launchd's job ended (`leaveToJob`).
+    public enum Leaving: Equatable, Sendable {
+        /// launchd's job has an agent running or coming, and this process has let go of the state
+        /// directory: it leaves. `askedForWindow`: its wish for the window waits in the inbox.
+        case left(askedForWindow: Bool)
+        /// launchd refused to start the job, and this process took the state directory again: it
+        /// is the agent after all. Its wish for the window is taken back.
+        case stays
+        /// launchd refused, and the state directory is not this process's any more: what a start
+        /// finds then (an agent that came up meanwhile, as a rule). `askedForWindow`: the wish
+        /// still waits in the inbox, for that agent.
+        case lost(Store.StartOutcome, askedForWindow: Bool)
+    }
+
+    /// Leaves the agent to launchd's job (`FirstStart.leaveToJob`), for a process that holds the
+    /// state directory: the wish for the window goes to the inbox, the process lets go of the lock,
+    /// and only then is launchd asked to start the job. In this order launchd's agent finds the
+    /// directory free whenever it looks: one that found it held would leave again, the kickstart
+    /// would find that agent still on its way out and do nothing, and launchd would bring the agent
+    /// back only after its ten seconds (review INSTALL-1). Should launchd refuse, the process takes
+    /// the directory again as a start takes it (`Store.beginAppStart`).
+    public static func leaveToJob(store: Store, job: AgentJob, askForWindow: Bool, origin: Store.StartOrigin, kickstart: () -> Bool,
+                                  now: () -> Timestamp = { Date().timeIntervalSince1970 }, makeID: () -> String = { UUID().uuidString },
+                                  pid: Int32 = getpid(), isAlive: (Int32) -> Bool = Store.isAlive,
+                                  sleep: (Double) -> Void = { Thread.sleep(forTimeInterval: $0) }) -> Leaving {
+        var wish: CLIRequest?
+        if askForWindow {
+            let request = CLIRequest(id: makeID(), createdAt: now(), command: .showWindow(page: nil))
+            if (try? store.submit(request)) != nil { wish = request }
+        }
+        store.releaseLock()
+        if jobStartsTheAgent(job, kickstart: kickstart) { return .left(askedForWindow: wish != nil) }
+        let outcome = store.beginAppStart(origin: origin, now: now, pid: pid, isAlive: isAlive, sleep: sleep)
+        guard outcome == .run else { return .lost(outcome, askedForWindow: wish.map { store.hasRequest(id: $0.id) } ?? false) }
+        if let wish = wish { store.withdraw(id: wish.id) }
+        return .stays
+    }
+
+    /// The agent that took the state directory after this process let go of it, looked for until
+    /// `seconds` have passed: the lock's note names another app that is alive. For bringing that
+    /// agent to the front with the window it was asked for (review INSTALL-2); `nil` when none came
+    /// in time (launchd starts it later, and its window comes then).
+    public static func agentThatTookOver(store: Store, from pid: Int32 = getpid(), waitingUpTo seconds: Double,
+                                         isAlive: (Int32) -> Bool = Store.isAlive,
+                                         sleep: (Double) -> Void = { Thread.sleep(forTimeInterval: $0) }) -> Int32? {
+        var waited = 0.0
+        while true {
+            if let holder = store.lockHolder(), holder.role == .app, holder.pid != pid, isAlive(holder.pid) { return holder.pid }
+            if waited >= seconds - 0.05 { return nil }
+            sleep(0.1)
+            waited += 0.1
+        }
+    }
+
+    /// How long a process that left the agent to launchd's job waits for that agent before it goes.
+    public static let takeOverWait = 5.0
 }
 
 /// The agent's job as the installer writes it (~/Library/LaunchAgents/dev.lumen.agent.plist):
@@ -169,11 +266,15 @@ public struct AgentJob: Equatable, Sendable {
     /// `LaunchPolicy.isSwitchedOff`), which keeps launchd from starting it; `nil` when that could
     /// not be read.
     public var switchedOff: Bool?
+    /// The job's process runs: the same `launchctl print` says "state = running"
+    /// (`LaunchPolicy.isRunning`). Such a job needs no start.
+    public var running: Bool
 
-    public init(file: AgentJobFile?, loaded: Bool, switchedOff: Bool?) {
+    public init(file: AgentJobFile?, loaded: Bool, switchedOff: Bool?, running: Bool = false) {
         self.file = file
         self.loaded = loaded
         self.switchedOff = switchedOff
+        self.running = running
     }
 
     /// No job: a Mac the installer has not been run on.

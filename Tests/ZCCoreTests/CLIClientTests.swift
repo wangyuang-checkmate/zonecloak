@@ -353,6 +353,46 @@ final class CLIClientTests: XCTestCase {
         XCTAssertEqual(inbox(), [], "the request is taken back")
     }
 
+    func testAJobWhoseAgentRunsAlreadyIsWaitedForAndNotKickstarted() {
+        // Right after the installer loaded the job, launchd has started its agent (RunAtLoad),
+        // which has not taken the state directory yet. Nothing is asked of launchd: what a
+        // kickstart says of a job that runs is not relied on (review INSTALL-7).
+        agentJob = launchdsJob
+        agentJob.running = true
+        launchdStartsAt = clock + 2
+        let before = clock
+        let result = run("status")
+        XCTAssertEqual(result.exitCode, 0)
+        XCTAssertEqual(kickstarts, 0)
+        XCTAssertEqual(startCalls, 0, "and no instance of its own next to launchd's")
+        XCTAssertEqual(jobLooks, 1)
+        XCTAssertGreaterThanOrEqual(clock - before, 2)
+        XCTAssertLessThan(clock - before, 3)
+    }
+
+    func testAJobThatRunsWithoutEverTakingTheStateDirectoryEndsInATimeout() {
+        agentJob = launchdsJob
+        agentJob.running = true
+        let result = run("status")
+        XCTAssertEqual(result, CLIClient.Result(exitCode: CLIExit.timeout, output: "ZoneCloak did not answer"))
+        XCTAssertEqual(kickstarts, 0)
+        XCTAssertEqual(startCalls, 0)
+        XCTAssertEqual(jobLooks, 3, "looked at again as often as a start is tried")
+        XCTAssertEqual(inbox(), [], "the request is taken back")
+    }
+
+    func testAJobThatStoppedRunningIsKickstartedAtTheNextLook() {
+        // The agent that ran was on its way out: the next look finds the job not running.
+        agentJob = launchdsJob
+        agentJob.running = true
+        whileWaiting = { [unowned self] _ in self.agentJob.running = false }
+        let result = run("status")
+        XCTAssertEqual(result.exitCode, 0)
+        XCTAssertEqual(kickstarts, 1)
+        XCTAssertEqual(startCalls, 0)
+        XCTAssertEqual(jobLooks, 2)
+    }
+
     func testAJobLaunchdRefusesToStartLeavesTheStartToTheCommandLine() {
         agentJob = launchdsJob
         launchdRefuses = true

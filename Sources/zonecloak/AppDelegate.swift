@@ -10,7 +10,9 @@ import ZCMac
 ///   and the window; when the agent runs already, it is asked for its window and this start leaves.
 /// - A start outside launchd (a person, the command line) that finds no agent running while
 ///   launchd's job runs one for this state directory has launchd start it, hands it the wish for
-///   the window, and leaves (`LaunchPolicy.firstStart`).
+///   the window, and leaves (`LaunchPolicy.firstStart`). An agent that launchd did not start does
+///   the same once it finds that job set up while it runs: a copy opened from the download, with
+///   the installer run since (`AgentService.lookAtJob`).
 /// - No app is ever started with a zone of its own: 0.2's engine is not run (no TZ, no __XPC_TZ).
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -57,7 +59,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         log = FileLog(directory: store.logsURL, catalog: zones)
         let began = Date()
         let origin: Store.StartOrigin = forCommand ? .commandLine : .plain
-        let outcome = store.beginAppStart(origin: origin, now: { Date().timeIntervalSince1970 })
+        // launchd's job is looked at before the state directory is taken, not while it is held:
+        // the look runs launchctl twice, and launchd's own start, finding the directory held by a
+        // live app that long, would leave again (review INSTALL-1).
+        let job = byLaunchd ? AgentJob.notInstalled : CommandLineTool.agentJob()
+        var outcome = store.beginAppStart(origin: origin, now: { Date().timeIntervalSince1970 })
         let waited = String(format: "%.1f", Date().timeIntervalSince(began))
         let how = byLaunchd ? "started by launchd" : forCommand ? "started for a command" : "started"
         let loginTime = MacPlatform.sessionLoginTime()
@@ -70,13 +76,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             loginItemRegistered: false,
             lastWindowOpenCrashed: FileManager.default.fileExists(atPath: windowMark.path))
         let grace = Timing().loginGrace
+        // A start outside launchd that found the state directory free leaves the agent to
+        // launchd's job when that job runs one for this directory: next to it this process would
+        // hold the lock, launchd's agent would leave and come back every ten seconds, and the window
+        // would ask for a login item that is there (field review INST-3, RT-2).
+        var wishWaits = false
+        if outcome == .run, !byLaunchd {
+            let jobRuns = LaunchPolicy.jobRunsTheAgent(job, stateHome: store.home, homeDirectory: NSHomeDirectory())
+            if case .leaveToJob(let askForWindow) = LaunchPolicy.firstStart(startedByLaunchd: byLaunchd, origin: origin, facts,
+                                                                            jobRunsTheAgent: jobRuns, loginGrace: grace) {
+                // The wish for the window, the lock let go, then launchd: `LaunchPolicy.leaveToJob`.
+                switch LaunchPolicy.leaveToJob(store: store, job: job, askForWindow: askForWindow, origin: origin,
+                                               kickstart: { CommandLineTool.kickstartAgentJob() }) {
+                case .left(let asked):
+                    var leaves = "process \(getpid()), \(how), leaves after \(waited) s: launchd's job runs the agent"
+                    if askForWindow { leaves += asked ? "; asked it for its window" : "; could not ask it for its window" }
+                    log.write(leaves)
+                    endForJob(askedForWindow: asked)
+                case .stays:
+                    // The window comes as at any start: the wish was taken back.
+                    log.write("process \(getpid()), \(how): launchd did not start its job; this process is the agent")
+                case .lost(let found, let asked):
+                    // An agent came up after all: this start goes on as one that found it running.
+                    outcome = found
+                    wishWaits = asked
+                }
+            }
+        }
         guard outcome == .run else {
             var leaves = "process \(getpid()), \(how), leaves after \(waited) s: \(AppDelegate.reason(outcome))"
             // A person opened the app while the agent runs: the agent shows its window. launchd's
             // own start of a second agent asks for nothing.
             if !byLaunchd, case .askRunningAppForWindow(let pid) = LaunchPolicy.secondStart(origin: origin, outcome: outcome, facts, loginGrace: grace) {
                 let request = CLIRequest(id: UUID().uuidString, createdAt: Date().timeIntervalSince1970, command: .showWindow(page: nil))
-                let asked = (try? store.submit(request)) != nil
+                // (A wish left for launchd's job waits in the inbox already.)
+                let asked = wishWaits || (try? store.submit(request)) != nil
                 if let running = NSRunningApplication(processIdentifier: pid) {
                     NSApplication.shared.yieldActivation(to: running)
                     running.activate()
@@ -85,17 +119,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             log.write(leaves)
             exit(0)
-        }
-        // A start outside launchd that found the state directory free leaves the agent to
-        // launchd's job when that job runs one for this directory: next to it this process would
-        // hold the lock, launchd's agent would leave and come back every ten seconds, and the window
-        // would ask for a login item that is there (field review INST-3, RT-2).
-        if !byLaunchd {
-            let jobRuns = LaunchPolicy.jobRunsTheAgent(CommandLineTool.agentJob(), stateHome: store.home, homeDirectory: NSHomeDirectory())
-            if case .leaveToJob(let askForWindow) = LaunchPolicy.firstStart(startedByLaunchd: byLaunchd, origin: origin, facts,
-                                                                            jobRunsTheAgent: jobRuns, loginGrace: grace) {
-                leaveToJob(askForWindow: askForWindow, how: how, waited: waited)
-            }
         }
 
         let version = CommandLineTool.version
@@ -141,6 +164,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         host.onTerminate = { [weak self] in
             MainActor.assumeIsolated { self?.finishTermination() }
         }
+        host.onWindowIsOpen = { [weak self] in
+            MainActor.assumeIsolated { () -> Bool in self?.mainWindow.isVisible ?? false }
+        }
+        host.onLeaveToJob = { [weak self] askedForWindow in
+            MainActor.assumeIsolated {
+                guard let self = self else { return }
+                self.endForJob(askedForWindow: askedForWindow)
+            }
+        }
         agent.onChange = { [weak self] in
             MainActor.assumeIsolated {
                 guard let self = self else { return }
@@ -165,30 +197,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if show { showWindow(WindowRequest(), completion: { _ in }) }
     }
 
-    /// Leaves the agent to launchd's job (`LaunchPolicy.FirstStart.leaveToJob`): the wish for the
-    /// window goes to the inbox, launchd starts the job, and only then does this process let go of
-    /// the lock and leave, before launchd's agent looks for it. Should launchd refuse, this process
-    /// is the agent after all: the wish is taken back, and the window comes as at any start.
-    private func leaveToJob(askForWindow: Bool, how: String, waited: String) {
-        var asked: CLIRequest?
-        if askForWindow {
-            let request = CLIRequest(id: UUID().uuidString, createdAt: Date().timeIntervalSince1970, command: .showWindow(page: nil))
-            if (try? store.submit(request)) != nil { asked = request }
-            // A person opened the app: the job's agent may come to the front with its window. It
-            // does not run yet, so it is named by its bundle.
+    /// Ends this process, which has left the agent to launchd's job and let go of the state
+    /// directory (`LaunchPolicy.leaveToJob`): at a start outside launchd, or while it ran as the
+    /// agent and found the job set up (`AgentService.lookAtJob`). Nothing is saved or answered on
+    /// the way out: the directory is the job's agent's.
+    ///
+    /// When that agent was asked for its window it is brought to the front first, as a second
+    /// start brings the agent that runs to the front: this process waits a moment for it to take
+    /// the state directory, then yields its place to it and activates it. Yielding to an app that
+    /// does not run yet and leaving at once would not do: an app that has left has no place to
+    /// yield, and the window would open behind whatever became active (review INSTALL-2).
+    private func endForJob(askedForWindow: Bool) -> Never {
+        if askedForWindow {
+            // This process's own window, if it has one, goes now: the job's agent opens its own.
+            mainWindow?.close()
+            // Until the agent is there it can only be named by its bundle.
             if let identifier = Bundle.main.bundleIdentifier {
                 NSApplication.shared.yieldActivation(toApplicationWithBundleIdentifier: identifier)
             }
+            if let pid = LaunchPolicy.agentThatTookOver(store: store, waitingUpTo: LaunchPolicy.takeOverWait),
+               let running = NSRunningApplication(processIdentifier: pid) {
+                NSApplication.shared.yieldActivation(to: running)
+                running.activate()
+            }
         }
-        guard CommandLineTool.kickstartAgentJob() else {
-            if let request = asked { store.withdraw(id: request.id) }
-            log.write("process \(getpid()), \(how): launchd did not start its job; this process is the agent")
-            return
-        }
-        store.releaseLock()
-        var leaves = "process \(getpid()), \(how), leaves after \(waited) s: launchd's job runs the agent"
-        if askForWindow { leaves += asked != nil ? "; asked it for its window" : "; could not ask it for its window" }
-        log.write(leaves)
         exit(0)
     }
 
