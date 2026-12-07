@@ -35,15 +35,19 @@ public struct KnownClient: Sendable, Equatable {
     public var locators: [ClientLocator]
     /// Why it has no usable control interface, when it has none.
     public var noInterface: Bool
+    /// Set for a VPN with its own daemon (`DaemonVPN.swift`): a kind of its own, with no
+    /// controller to ask, whose state its own command-line tool tells.
+    public var daemon: DaemonVPNClient?
 
     public init(id: String, name: String, bundleIDs: [String], coreNames: [String] = [],
-                locators: [ClientLocator] = [], noInterface: Bool = false) {
+                locators: [ClientLocator] = [], noInterface: Bool = false, daemon: DaemonVPNClient? = nil) {
         self.id = id
         self.name = name
         self.bundleIDs = bundleIDs
         self.coreNames = coreNames
         self.locators = locators
         self.noInterface = noInterface
+        self.daemon = daemon
     }
 }
 
@@ -144,6 +148,10 @@ public enum ClientCatalog {
         KnownClient(id: "loon", name: "Loon", bundleIDs: ["com.loon.Loon", "com.ruikq.decar"], noInterface: true),
         KnownClient(id: "quantumult-x", name: "Quantumult X", bundleIDs: ["com.crossutility.quantumult-x"], noInterface: true),
         KnownClient(id: "shadowrocket", name: "Shadowrocket", bundleIDs: ["com.liguangming.Shadowrocket"], noInterface: true),
+        // A VPN with its own daemon: no controller, nothing in `locators`. Its daemon is not among
+        // `coreNames`: those are cores whose command line is read and whose name counts for the
+        // Clash-type rules, and neither is wanted of root's daemon.
+        KnownClient(id: "mullvad", name: "Mullvad VPN", bundleIDs: ["net.mullvad.vpn"], daemon: .mullvad),
     ]
 
     /// Cores run without a window (a mihomo or sing-box started by hand, by a service, or by a
@@ -212,6 +220,8 @@ public enum DiscoverySource: String, Codable, Sendable {
     case commandLine
     case settingsFile
     case defaultPort
+    /// The command-line tool of a VPN with its own daemon (`DaemonVPNProbe`).
+    case daemonTool
 }
 
 /// One control interface to try.
@@ -229,9 +239,14 @@ public struct ClientCandidate: Equatable, Sendable {
 }
 
 public enum ClientDiscovery {
-    /// The clients that are running, by their bundle ids, in catalogue order.
+    /// The clients that are running, by their bundle ids, in catalogue order. A VPN with its own
+    /// daemon also runs while its window is closed: root's daemon of that name counts for it.
     public static func recognised(_ facts: DiscoveryFacts, catalog: [KnownClient] = ClientCatalog.all) -> [KnownClient] {
-        catalog.filter { client in client.bundleIDs.contains(where: facts.runningBundleIDs.contains) }
+        catalog.filter { client in
+            if client.bundleIDs.contains(where: facts.runningBundleIDs.contains) { return true }
+            guard let daemon = client.daemon else { return false }
+            return facts.processes.contains { $0.uid == 0 && $0.name == daemon.daemonName }
+        }
     }
 
     /// Every control interface worth trying, best first, each address once.

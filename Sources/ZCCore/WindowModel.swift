@@ -876,6 +876,7 @@ struct Page {
             case .singbox: name = "sing-box"
             case .surge: name = "Surge"
             case .otherClash: name = t(.clOtherClash)
+            case .daemonVPN: name = nil
             }
         }
         rows.append(.value(ValueItem(id: "overview.client.name", label: t(.clientNameLabel), value: name ?? t(.clNone))))
