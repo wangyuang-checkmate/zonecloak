@@ -92,8 +92,8 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         case .openWindow:
             onOpenWindow?()
         case .quit:
-            // The system starts the agent again by itself; the question says so, and that only
-            // the switch stops the protection.
+            // The question says what quitting does in the state the menu shows: an installed agent
+            // is started again by the system, a copy that is not installed stays closed.
             if confirmQuit() { onQuit?() }
         default:
             // The 0.3.0 menu offers nothing else.
