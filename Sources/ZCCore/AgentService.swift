@@ -49,6 +49,10 @@ public protocol AgentHost: AgentRestoreHost {
     func leaveToJob(askedForWindow: Bool)
     func fetch(_ request: SyncRequest, completion: @escaping (SyncAnswer) -> Void)
     func readClientConnections(completion: @escaping ([ClientConnection], [String: ClientProxy]) -> Void)
+    /// For a VPN with its own daemon, in place of `readClientConnections`: read its status again
+    /// and hand back the exit address its daemon stands behind (`DaemonVPNObservation.vouchedExit`
+    /// of `DaemonVPNProbe.observe`), `nil` when there is none. A host that does not, never answers.
+    func readDaemonExit(clientID: String, completion: @escaping (IPAddress?) -> Void)
     /// The fake-IP probe: one lookup of a fresh random name through the system resolver, with the
     /// system's DNS servers read right before it and right after it (`DNSProbe.reading`).
     func probeDNS(completion: @escaping (DNSProbe.Reading) -> Void)
@@ -515,6 +519,11 @@ public final class AgentService {
         case .exitRequest(let request):
             host.fetch(request) { [weak self] answer in self?.step(.exitAnswer(requestID: request.id, result: answer)) }
         case .readClientConnections:
+            // A VPN with its own daemon lists no connections: its own word on its exit is asked for.
+            if let daemon = agent.client?.daemonVPN {
+                host.readDaemonExit(clientID: daemon.clientID) { [weak self] address in self?.step(.daemonExit(address)) }
+                return
+            }
             host.readClientConnections { [weak self] connections, proxies in
                 self?.step(.clientConnections(connections, proxies: proxies))
             }

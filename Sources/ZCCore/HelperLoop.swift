@@ -188,6 +188,10 @@ public struct HelperLoopInput: Sendable {
     /// them with the environment; `nil` before the first reading. The agent's fake-IP word counts
     /// only when it was probed under these (`HelperLoop.probedFakeIP`). Addresses: never printed.
     public var dnsServers: [String]?
+    /// What root saw of a VPN with its own daemon (`DaemonVPNHelperFacts`); `nil` when it was not
+    /// looked at. With such a daemon behind port 53 and the route in a tunnel, the DNS on this Mac
+    /// counts as the VPN's without the fake-IP probe (`DaemonVPNPolicy.dnsGoesThroughDaemon`).
+    public var daemonVPN: DaemonVPNHelperFacts?
     /// The text of /etc/localtime; `nil` when it could not be read.
     public var linkText: String?
     /// Location Services as the helper read locationd's preferences; `nil` when it could not.
@@ -214,7 +218,8 @@ public struct HelperLoopInput: Sendable {
                 lastSubmission: ExitProposalSubmission?, lastVerdict: HelperVerdict?, environment: HelperEnvironment?,
                 resolverOwnerIsClient: Bool?, linkText: String?, locationServicesFile: Bool?, agentRegistered: Bool,
                 power: HelperPower, transition: Bool, session: HelperSessionState, lastChange: Timestamp?, writtenZone: ZoneID?,
-                now: Timestamp, mono: Double, limits: LockLimits = LockLimits(), dnsServers: [String]? = nil) {
+                now: Timestamp, mono: Double, limits: LockLimits = LockLimits(), dnsServers: [String]? = nil,
+                daemonVPN: DaemonVPNHelperFacts? = nil) {
         self.record = record
         self.previous = previous
         self.report = report
@@ -225,6 +230,7 @@ public struct HelperLoopInput: Sendable {
         self.environment = environment
         self.resolverOwnerIsClient = resolverOwnerIsClient
         self.dnsServers = dnsServers
+        self.daemonVPN = daemonVPN
         self.linkText = linkText
         self.locationServicesFile = locationServicesFile
         self.agentRegistered = agentRegistered
@@ -293,10 +299,13 @@ public enum HelperLoop {
         let environment = input.environment ?? .unknown
         let sessionEnding = input.session.isEnding(at: input.mono)
         let age = input.reportAt.map { input.mono - $0 }
+        // A VPN with its own daemon forwards DNS itself and answers with real addresses: root's own
+        // sight of it settles the question there, and only there (`DaemonVPNPolicy`).
+        let daemonDNS = DaemonVPNPolicy.dnsGoesThroughDaemon(input.daemonVPN, conditions: environment.conditions)
         let inputs = LockInputs(conditions: environment.conditions, dnsPaths: environment.dnsPaths,
-                                localResolverIsClient: resolverIsClient(owner: input.resolverOwnerIsClient,
-                                                                        fakeIP: probedFakeIP(report: input.report,
-                                                                                             dnsServers: input.dnsServers)),
+                                localResolverIsClient: daemonDNS ? true
+                                    : resolverIsClient(owner: input.resolverOwnerIsClient,
+                                                       fakeIP: probedFakeIP(report: input.report, dnsServers: input.dnsServers)),
                                 client: input.report?.client.map(ClientObservation.init(summary:)), exit: composed.exit,
                                 systemZone: ZoneLinkText.zone(of: input.linkText), acceptedZone: record.acceptedZone,
                                 automaticZone: environment.automaticZone,

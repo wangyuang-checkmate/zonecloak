@@ -21,6 +21,9 @@ public struct ClientObservation: Equatable, Sendable {
     /// The clients that are running, by catalogue id.
     public var running: [String]
     public var status: Status
+    /// Set when `status` speaks for a VPN with its own daemon (`DaemonVPNProbe.combine`): what was
+    /// read of it beyond the lock's terms, for the advice and the window.
+    public var daemonVPN: DaemonVPNObservation?
 
     public enum Status: Equatable, Sendable {
         /// No control interface was found that speaks for this Mac's traffic: none of the running
@@ -37,9 +40,10 @@ public struct ClientObservation: Equatable, Sendable {
         case conflicting
     }
 
-    public init(running: [String], status: Status) {
+    public init(running: [String], status: Status, daemonVPN: DaemonVPNObservation? = nil) {
         self.running = running
         self.status = status
+        self.daemonVPN = daemonVPN
     }
 }
 

@@ -343,8 +343,11 @@ public enum WindowModel {
         case .copyEnvironmentReport:
             guard case .finished(let facts) = input.environment else { return [] }
             ui.message = WindowUIState.Message(text: t(.wReportCopied), tone: .good)
-            let lines = EnvironmentCheck.assess(facts, target: environmentTarget(input), language: input.language)
-            return [.copyTransient(EnvironmentCheck.render(lines, version: input.version, os: facts.os, language: input.language))]
+            // A VPN with its own daemon has the findings in its words, and a block of its own (`WindowDaemonVPN.swift`).
+            let page = Page(input: input, ui: ui)
+            let lines = page.daemonEnvironment(EnvironmentCheck.assess(facts, target: environmentTarget(input), language: input.language))
+            return [.copyTransient(page.daemonReport(EnvironmentCheck.render(lines, version: input.version, os: facts.os,
+                                                                             language: input.language)))]
         case .dismissMigrationNotes:
             return [.dismissMigrationNotes]
         case .quit:
@@ -371,6 +374,10 @@ public enum WindowModel {
             return [.openURL(address)]
         case .copy(let text):
             return [.copy(text)]
+        case .connectClient(let id):
+            // Only a catalogued client of that kind has such a command.
+            guard ClientCatalog.daemonVPN(id: id)?.daemon?.command(.connect) != nil else { return [] }
+            return [.connectClient(clientID: id)]
         }
     }
 
@@ -430,6 +437,8 @@ public enum WindowModel {
             if case .text(let code, let output) = answer { show(&ui, code, output) }
         case .copy, .copyTransient, .openURL, .openSettings, .openApp, .pickApp, .setUpdateMode:
             return
+        case .connectClient:
+            if answer == .done { say(.dvMsgConnectAsked, .good) } else { say(.dvMsgConnectFailed, .attention) }
         }
     }
 
@@ -546,7 +555,7 @@ struct Page {
         if input.protection.helperReachable && input.protection.enabled && !input.protection.reasons.isEmpty {
             sections.append(WindowSection(id: "overview.reasons", title: t(.reasonsTitle), rows: input.protection.reasons.map { group in
                 .note(NoteItem(id: "overview.reasons.\(group.kind.rawValue)", tone: .attention, title: t(Page.kindKey(group.kind)),
-                               text: group.reasons.map { t(Page.reasonKey($0)) }.joined(separator: language == .zhHans ? "" : " ")))
+                               text: group.reasons.map(reasonText).joined(separator: language == .zhHans ? "" : " ")))
             }))
         }
         if !input.protection.whatToDo.isEmpty {
@@ -660,6 +669,10 @@ struct Page {
         case .followAgain: return "follow"
         case .turnOffLocationServices: return "location"
         case .restartApps: return "restart"
+        case .connectDaemonVPN: return "daemonconnect"
+        case .includeInTunnel: return "split"
+        case .useDaemonVPNDNS: return "daemondns"
+        case .enableDaemonVPNIPv6: return "daemonipv6"
         }
     }
 
@@ -708,6 +721,8 @@ struct Page {
 
     func advice(_ item: Advice) -> NoteItem {
         let base = "overview.todo.\(Page.adviceKey(item))"
+        // A VPN with its own daemon has advice and words of its own (`WindowDaemonVPN.swift`).
+        if let note = daemonAdvice(item, base: base) { return note }
         func note(_ title: StringKey, _ text: StringKey, _ actions: [ActionItem] = [], _ parameters: [String: String] = [:]) -> NoteItem {
             NoteItem(id: base, tone: .attention, title: t(title, parameters), text: t(text, parameters), actions: actions)
         }
@@ -783,6 +798,9 @@ struct Page {
                 ActionItem(id: base + ".restart", title: t(.btnRestartApps), action: .restartApps(apps), style: .prominent,
                            enabled: !headline.appsStopped),
             ], ["apps": names])
+        case .connectDaemonVPN, .includeInTunnel, .useDaemonVPNDNS, .enableDaemonVPNIPv6:
+            // Worded above; this is only reached if that changes.
+            return note(.adConnectTitle, .adConnectText, inClient, client)
         }
     }
 
@@ -866,6 +884,7 @@ struct Page {
             case .throughNode: key = .evThroughNode
             case .unverified: key = .evUnverified
             case .direct: key = .evDirect
+            case .daemonExit: key = .dvEvDaemonExit
             }
             rows.append(.value(ValueItem(id: "overview.exit.evidence", label: t(.exitEvidenceLabel), value: t(key))))
         }
@@ -882,6 +901,7 @@ struct Page {
     }
 
     func client() -> WindowSection {
+        if let daemon = daemonVPN { return daemonClientSection(daemon) }
         var rows: [WindowRow] = []
         var name = clientName
         if name == nil, let observation = input.client, case .read(_, let core, _, _) = observation.status {
@@ -890,6 +910,7 @@ struct Page {
             case .singbox: name = "sing-box"
             case .surge: name = "Surge"
             case .otherClash: name = t(.clOtherClash)
+            case .daemonVPN: name = nil
             }
         }
         rows.append(.value(ValueItem(id: "overview.client.name", label: t(.clientNameLabel), value: name ?? t(.clNone))))
@@ -1056,6 +1077,7 @@ struct Page {
         } else if !input.helperAnswers {
             rows.append(.note(NoteItem(id: "apps.unavailable", tone: .attention, text: t(.appsUnavailable))))
         }
+        if let note = daemonAppsUnverified(id: "apps.split") { rows.append(.note(note)) }
         for app in protected {
             let base = "apps.protected.\(app.bundleID)"
             let restarting = restart.contains(app.bundleID.lowercased())
@@ -1068,8 +1090,11 @@ struct Page {
             actions.append(ActionItem(id: base + ".remove", title: t(.btnRemoveApp), action: .unprotect(app.bundleID), enabled: canAsk))
             let children = ToggleItem(id: base + ".children", title: t(.appsFreezeChildren), isOn: app.includeForeignChildren, enabled: canAsk,
                                       turnOn: .setFreezeChildren(app.bundleID, true), turnOff: .setFreezeChildren(app.bundleID, false))
+            // Excluded from the VPN's tunnel (split tunnelling) goes before "restart it".
+            let excluded = daemonAppStatus(app.bundleID)
             rows.append(.app(AppItem(id: base, bundleID: app.bundleID, name: name(app.bundleID), path: app.bundlePath,
-                                     status: restarting ? t(.appsRestartStatus) : "", tone: restarting ? .attention : .neutral,
+                                     status: excluded ?? (restarting ? t(.appsRestartStatus) : ""),
+                                     tone: excluded != nil || restarting ? .attention : .neutral,
                                      toggles: [children], actions: actions)))
         }
         if protected.isEmpty && input.helper != nil && !notInstalled {
@@ -1178,7 +1203,7 @@ struct Page {
             return environmentSections() + [WindowSection(id: "check.selftest", title: t(.stTitle),
                                                           rows: [.note(notInstalledNote(id: "check.selftest.unavailable"))])]
         }
-        return environmentSections() + [selfTest(), cannotHide()]
+        return environmentSections() + [selfTest()] + [daemonDiagnosticsSection()].compactMap { $0 } + [cannotHide()]
     }
 
     /// The environment check (0.2.1): conclusions only, worked out here from the facts in memory,
@@ -1197,7 +1222,7 @@ struct Page {
         case .failed(let reason):
             rows.append(.note(NoteItem(id: "check.env.summary", tone: .problem, text: t(.wEnvUnavailable, ["reason": reason]))))
         case .finished(let facts):
-            let lines = EnvironmentCheck.assess(facts, target: WindowModel.environmentTarget(input), language: language)
+            let lines = daemonEnvironment(EnvironmentCheck.assess(facts, target: WindowModel.environmentTarget(input), language: language))
             let problems = lines.filter { $0.verdict == .problem }.count
             let attention = lines.filter { $0.verdict == .attention }.count
             rows.append(.note(NoteItem(id: "check.env.summary", tone: problems > 0 ? .problem : (attention > 0 ? .attention : .good),

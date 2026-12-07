@@ -75,6 +75,8 @@ public enum ClientCore: String, Codable, Sendable {
     /// Another program speaking the Clash API (Clash Premium, Stash, ...).
     case otherClash
     case surge
+    /// No Clash API at all: a VPN with its own daemon, read through its own tool (`DaemonVPNProbe`).
+    case daemonVPN
 }
 
 /// One proxy or group as GET /proxies lists it (only the fields used).
