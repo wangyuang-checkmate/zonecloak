@@ -36,6 +36,11 @@ public enum WindowAction: Equatable, Sendable {
     case copyEnvironmentReport
     case dismissMigrationNotes
     case quit
+    /// Updates (0.4.0): the user's choice of the three modes; "check now"; "install". The last two
+    /// ask first when the request would go out without the VPN (`WindowModel.updateGoesOffVPN`).
+    case setUpdateMode(UpdateMode)
+    case checkForUpdates
+    case installUpdate
 
     // Outside the window
     /// Let the user pick an app that is not in the list.
@@ -81,4 +86,10 @@ public enum WindowEffect: Equatable, Sendable {
     case openApp(path: String)
     /// Show the system's panel for choosing an app.
     case pickApp
+    /// The user's choice for updates (`UpdateCoordinator.setMode`). Answered with `.done`.
+    case setUpdateMode(UpdateMode)
+    /// "Check now" or "install" (`UpdateCoordinator.request`). `offTunnelConfirmed`: the user was
+    /// asked and said yes to a request that goes out without the VPN. Answered with
+    /// `WindowModel.updateAnswer` of what the coordinator said.
+    case update(UpdateVerb, offTunnelConfirmed: Bool)
 }

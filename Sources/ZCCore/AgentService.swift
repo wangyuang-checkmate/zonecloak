@@ -203,6 +203,8 @@ public final class AgentService {
     lazy var jobFileStamp: () -> Double? = { [unowned self] in LaunchPolicy.jobFileStamp(homeDirectory: self.host.userHome) }
     /// Called when what the window and the menu show may have changed.
     public var onChange: (() -> Void)?
+    /// The updater (0.4.0), which the macOS layer makes and drives; `zonecloak update` is handed to it.
+    public var updates: UpdateCoordinator?
 
     private unowned let host: AgentHost
 
@@ -899,6 +901,9 @@ public final class AgentService {
             }
         case .setZone, .setRule, .removeRule, .open, .relaunch, .relaunchAll, .cancel, .resume:
             answer(CLIExit.refused, say(.retired))
+        case .update(let verb):
+            let told = UpdateCoordinator.command(verb, of: updates, language: language)
+            answer(told.exitCode, told.output)
         }
     }
 
