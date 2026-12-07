@@ -306,6 +306,8 @@ public struct ExitFollowState: Equatable, Sendable {
     var followed: ZoneID?
     /// The address of the last proposal.
     var proposed: IPAddress?
+    /// That proposal carried the word of the VPN's own daemon on the address (`.daemonExit`).
+    var proposedWithDaemonExit = false
     /// When the followed zone changed, within the last `regionChangeWindow`.
     var regionChanges: [Timestamp] = []
     /// An address the services could not agree on.
@@ -1062,14 +1064,20 @@ private struct ExitFollowStepper {
             }
         }
         s.followed = zone
-        if s.proposed != address {
+        let evidence: ExitProposal.Evidence
+        switch s.check?.sighting {
+        case .throughNode?: evidence = .throughNode
+        case .daemonExit?: evidence = .daemonExit
+        case .direct?, .notListed?, nil: evidence = .unverified
+        }
+        // An address is proposed once. One proposed before the daemon's own word on it was in is
+        // proposed once more with that word: the helper refuses an exit in the Mac's own zone
+        // without it, the daemon's word can be a moment late, and the same server gives the same
+        // address at every check, so nothing else would ever tell the helper.
+        let daemonWordIsNew = evidence == .daemonExit && !s.proposedWithDaemonExit
+        if s.proposed != address || daemonWordIsNew {
             s.proposed = address
-            let evidence: ExitProposal.Evidence
-            switch s.check?.sighting {
-            case .throughNode?: evidence = .throughNode
-            case .daemonExit?: evidence = .daemonExit
-            case .direct?, .notListed?, nil: evidence = .unverified
-            }
+            s.proposedWithDaemonExit = evidence == .daemonExit
             out.append(.propose(ExitProposal(ip: address, zone: zone, asn: asn, country: country, evidence: evidence)))
         }
         conclude(.confirmed(zone))
