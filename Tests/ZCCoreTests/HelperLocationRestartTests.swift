@@ -64,7 +64,8 @@ final class HelperLocationRestartTests: XCTestCase {
         for outcome in LocationdRestart.Outcome.allCases {
             for undoWorks in [true, false] {
                 var undone = 0
-                let result = LocationWrite.finish(restart: outcome) {
+                // The file agreed with locationd before the write (ahead of it: HelperLocationAheadTests).
+                let result = LocationWrite.finish(restart: outcome, fileAhead: false) {
                     undone += 1
                     return undoWorks
                 }
@@ -87,9 +88,9 @@ final class HelperLocationRestartTests: XCTestCase {
 
     func testWhatAWriteCameToSaysWhatTheFileHoldsAndWhatIsOwed() {
         typealias Result = LocationWrite.Result
-        XCTAssertEqual(Result.allCases.filter(\.inFile), [.tookEffect, .awaitsLocationd, .notUndone])
+        XCTAssertEqual(Result.allCases.filter(\.inFile), [.tookEffect, .awaitsLocationd, .notUndone, .standsUnread])
         XCTAssertEqual(Result.allCases.filter(\.made), [.tookEffect, .awaitsLocationd])
-        XCTAssertEqual(Result.allCases.filter(\.restartOwed), [.awaitsLocationd, .notUndone])
+        XCTAssertEqual(Result.allCases.filter(\.restartOwed), [.awaitsLocationd, .notUndone, .standsUnread])
         // Nothing made that is not in the file; nothing owed that is not in the file.
         XCTAssertTrue(Result.allCases.allSatisfy { $0.inFile || (!$0.made && !$0.restartOwed) })
         for result in Result.allCases {
@@ -230,7 +231,7 @@ final class HelperLocationRestartTests: XCTestCase {
     /// again, the file read as the original, the original was forgotten and the restore said
     /// "restored" while locationd still held the helper's value.
     func testARestoreKeepsTheOriginalUntilLocationdHasReadIt() {
-        for write in [LocationWrite.Result.awaitsLocationd, .notUndone] {
+        for write in [LocationWrite.Result.awaitsLocationd, .notUndone, .standsUnread] {
             var (originals, facts) = fixedMac()
             var owed = false
             let left = restorePass(&originals, owed: &owed, facts: &facts, write: write)
@@ -332,8 +333,9 @@ final class HelperLocationRestartTests: XCTestCase {
 
     func testAFixWhoseFileReadsOffAndWasNeverSeenToTakeGetsARestartAlone() {
         func alone(_ scope: HelperFixScope = .start, tried: Set<FixID> = [.locationServicesOff], steps: [FixStep] = [],
-                   status: FixStatus? = .cannotOnThisMac, agent: Bool? = nil, file: Bool? = false) -> Bool {
-            HelperFixes.restartsLocationdAlone(scope: scope, tried: tried, steps: steps, status: status, agentReading: agent, file: file)
+                   status: FixStatus? = .cannotOnThisMac, onRecord: Bool = false, agent: Bool? = nil, file: Bool? = false) -> Bool {
+            HelperFixes.restartsLocationdAlone(scope: scope, tried: tried, steps: steps, status: status, originalOnRecord: onRecord,
+                                               agentReading: agent, file: file)
         }
         XCTAssertTrue(alone(), "what 0.3.0 left: written, its restart refused, found impossible")
         XCTAssertTrue(alone(.admin))
@@ -350,6 +352,23 @@ final class HelperLocationRestartTests: XCTestCase {
         XCTAssertFalse(alone(status: .applied), "seen to take before")
         XCTAssertFalse(alone(status: nil), "never tried: the Mac as the helper found it")
         XCTAssertFalse(alone(status: .notWanted))
+        // An original on record makes the "off" in the file the helper's own write: with no status
+        // (dropped when the fix was unticked or everything restored) nobody saw it take, as when
+        // it stands as pending. (Second review round: it read "applied" by the file's word.)
+        XCTAssertTrue(alone(status: nil, onRecord: true), "the helper's own write, and never seen to take")
+        XCTAssertTrue(alone(.admin, status: nil, onRecord: true))
+        XCTAssertTrue(alone(status: nil, onRecord: true, agent: true))
+        XCTAssertFalse(alone(status: nil, onRecord: true, agent: false), "off as the agent reads them: it took effect")
+        XCTAssertFalse(alone(status: .applied, onRecord: true), "seen to take: the usual state of a fix that stands")
+        XCTAssertFalse(alone(status: .notWanted, onRecord: true))
+        XCTAssertFalse(alone(.cities, status: nil, onRecord: true))
+        XCTAssertFalse(alone(tried: [.genericComputerName], status: nil, onRecord: true))
+        XCTAssertFalse(alone(status: nil, onRecord: true, file: true))
+        XCTAssertFalse(alone(status: nil, onRecord: true, file: nil))
+        XCTAssertFalse(alone(steps: [FixStep(fix: .locationServicesOff, target: .locationServices, original: .flag(true), value: .flag(false))],
+                             status: nil, onRecord: true))
+        // The record changes nothing where the status or the agent decided already.
+        for status in [FixStatus.pending, .cannotOnThisMac] { XCTAssertTrue(alone(status: status, onRecord: true)) }
         XCTAssertFalse(alone(file: true), "on in the file: the step writes and restarts")
         XCTAssertFalse(alone(file: nil), "the file cannot be read: CoreLocation's word is the effect, and nothing was written there")
         let step = FixStep(fix: .locationServicesOff, target: .locationServices, original: .flag(true), value: .flag(false))
@@ -361,13 +380,18 @@ final class HelperLocationRestartTests: XCTestCase {
             return false
         }
         _ = HelperFixes.restartsLocationdAlone(scope: .cities, tried: [.locationServicesOff], steps: [], status: .cannotOnThisMac,
-                                               agentReading: true, file: file())
-        _ = HelperFixes.restartsLocationdAlone(scope: .start, tried: [.locationServicesOff], steps: [], status: .applied, agentReading: nil,
-                                               file: file())
+                                               originalOnRecord: true, agentReading: true, file: file())
+        _ = HelperFixes.restartsLocationdAlone(scope: .start, tried: [.locationServicesOff], steps: [], status: .applied,
+                                               originalOnRecord: true, agentReading: nil, file: file())
+        _ = HelperFixes.restartsLocationdAlone(scope: .start, tried: [.locationServicesOff], steps: [], status: nil,
+                                               originalOnRecord: false, agentReading: nil, file: file())
         XCTAssertEqual(read, 0)
-        _ = HelperFixes.restartsLocationdAlone(scope: .start, tried: [.locationServicesOff], steps: [], status: .pending, agentReading: nil,
-                                               file: file())
+        _ = HelperFixes.restartsLocationdAlone(scope: .start, tried: [.locationServicesOff], steps: [], status: .pending,
+                                               originalOnRecord: false, agentReading: nil, file: file())
         XCTAssertEqual(read, 1)
+        _ = HelperFixes.restartsLocationdAlone(scope: .start, tried: [.locationServicesOff], steps: [], status: nil,
+                                               originalOnRecord: true, agentReading: nil, file: file())
+        XCTAssertEqual(read, 2)
     }
 
     /// The finding as reported: 0.3.0 wrote the file, its restart was refused, the fix stood as
@@ -382,7 +406,7 @@ final class HelperLocationRestartTests: XCTestCase {
             var state = try JSONDecoder().decode(HelperFixState.self, from: left)
             let tried = HelperFixes.tryable(scope: .start, wanted: state.wanted, status: state.status)
             XCTAssertTrue(HelperFixes.restartsLocationdAlone(scope: .start, tried: tried, steps: [], status: state.status[.locationServicesOff],
-                                                            agentReading: nil, file: landed.locationServices))
+                                                            originalOnRecord: true, agentReading: nil, file: landed.locationServices))
             let lines = run(&state, from: landed, wanted: both, write: nil, restartAlone: outcome, at: t0).lines
             if nothingStopped.contains(outcome) {
                 XCTAssertEqual(state.status[.locationServicesOff], .cannotOnThisMac, outcome.rawValue)

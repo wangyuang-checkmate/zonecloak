@@ -27,6 +27,11 @@ import Foundation
 //   file says what locationd holds; a write that stands without a restart seen to work is finished
 //   later by a restart alone (`restartsLocationdAlone` for the fix, `HelperFixState.locationRestartOwed`
 //   for its restore).
+// - The file can be ahead of locationd before a write: it holds an earlier write of the helper's
+//   that locationd never read (0.3.0 left every Mac whose locationd it could not restart so: off
+//   in the file, on in locationd). The value a write replaces is then not what locationd holds,
+//   the value written is, and such a write is never undone (`LocationWrite.fileAhead`): it stands,
+//   and the restart it is still owed is made later, as above.
 // - Nothing is tried in a loop: a fix that did not take is tried again when an administrator asks
 //   for the fixes again, and once at every start of the helper (`tryable`): it may have failed only
 //   because its setting could not be read then.
@@ -51,6 +56,15 @@ public struct HelperFixState: Equatable, Codable, Sendable, CustomStringConverti
     /// effect the original stays on record and Location Services count as not put back
     /// (`HelperFixes.notBack`). It outlives what is wanted: a restore wants nothing.
     public var locationRestartOwed = false
+    /// The Location Services fix stopped being wanted while it had not been seen to take (it stood
+    /// as pending or as impossible): its write may stand in locationd's file while locationd holds
+    /// the setting from before, which is how 0.3.0 left a Mac whose locationd it could not restart.
+    /// Taking the fix back then writes what locationd holds already, and such a write is not undone
+    /// where nothing can be stopped (`LocationWrite.fileAhead`). What is wanted drops the status
+    /// before the pass that takes the fix back can read it, and the helper may be started in
+    /// between, so what the status said is kept here. It ends when a write of the restore's stands
+    /// in the file (`tookBack`), and when the fix is given up again after it was seen to take.
+    public var locationNeverTook = false
 
     public init() {}
 
@@ -67,6 +81,11 @@ public struct HelperFixState: Equatable, Codable, Sendable, CustomStringConverti
 
     public mutating func setWanted(_ fixes: [FixID]) {
         let set = Set(fixes)
+        // The status goes with the fix; whether it was ever seen to take is still needed to take
+        // it back. No status says nothing new: a restore says twice that nothing is wanted.
+        if !set.contains(.locationServicesOff), let stood = status[.locationServicesOff] {
+            locationNeverTook = stood == .pending || stood == .cannotOnThisMac
+        }
         wanted = FixID.allCases.filter(set.contains)
         status = status.filter { set.contains($0.key) }
         if !set.contains(.locationServicesOff) { locationWrittenAt = nil }
@@ -76,7 +95,7 @@ public struct HelperFixState: Equatable, Codable, Sendable, CustomStringConverti
     public func isWanted(_ fix: FixID) -> Bool { wanted.contains(fix) }
 
     private enum CodingKeys: String, CodingKey {
-        case wanted, status, locationWrittenAt, cityKeysReturned, locationRestartOwed
+        case wanted, status, locationWrittenAt, cityKeysReturned, locationRestartOwed, locationNeverTook
     }
 
     // A fix or a status a newer helper wrote is left out rather than making the file unreadable.
@@ -92,6 +111,7 @@ public struct HelperFixState: Equatable, Codable, Sendable, CustomStringConverti
         locationWrittenAt = (try? container.decodeIfPresent(Timestamp.self, forKey: .locationWrittenAt)) ?? nil
         cityKeysReturned = (try? container.decodeIfPresent(Bool.self, forKey: .cityKeysReturned)) ?? false
         locationRestartOwed = (try? container.decodeIfPresent(Bool.self, forKey: .locationRestartOwed)) ?? false
+        locationNeverTook = (try? container.decodeIfPresent(Bool.self, forKey: .locationNeverTook)) ?? false
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -101,6 +121,7 @@ public struct HelperFixState: Equatable, Codable, Sendable, CustomStringConverti
         try container.encodeIfPresent(locationWrittenAt, forKey: .locationWrittenAt)
         try container.encode(cityKeysReturned, forKey: .cityKeysReturned)
         try container.encode(locationRestartOwed, forKey: .locationRestartOwed)
+        try container.encode(locationNeverTook, forKey: .locationNeverTook)
     }
 
     /// Every fix of the helper's and where it stands, for the status (`HelperStatus.fixes`): the
@@ -182,16 +203,20 @@ public enum LocationWrite {
         /// Written, nothing could be stopped, and the write could not be undone either: the file
         /// reads as written while locationd holds the old setting.
         case notUndone
+        /// Written, nothing could be stopped, and the write was left as it is, because the file
+        /// was ahead of locationd before it (`fileAhead`): the value written is the one locationd
+        /// is taken to hold, and the value it replaced is not. Nobody saw locationd read it.
+        case standsUnread
 
         /// The file holds the written value now.
-        public var inFile: Bool { self == .tookEffect || self == .awaitsLocationd || self == .notUndone }
+        public var inFile: Bool { self == .tookEffect || self == .awaitsLocationd || self == .notUndone || self == .standsUnread }
 
         /// The step was made, as far as the helper can tell: for the fix, the agent's reading of
         /// the effect decides from here (`HelperFixes.locationStatus`).
         public var made: Bool { self == .tookEffect || self == .awaitsLocationd }
 
         /// The file holds a value locationd has not been seen to read: a restart is still owed.
-        public var restartOwed: Bool { self == .awaitsLocationd || self == .notUndone }
+        public var restartOwed: Bool { self == .awaitsLocationd || self == .notUndone || self == .standsUnread }
 
         /// What the log adds to the restart's own words; never the setting.
         public var logText: String {
@@ -201,18 +226,44 @@ public enum LocationWrite {
             case .awaitsLocationd: return "the write stands, and whether it took effect is not known yet"
             case .undone: return "the write was undone, so the setting reads as locationd holds it"
             case .notUndone: return "the write could not be undone: the setting reads as written while locationd holds the old one"
+            case .standsUnread: return "the write stands: locationd was not seen to read the setting it replaced, and a restart is still owed"
             }
         }
     }
 
     /// What a write that took came to, by how the restart went. Where nothing was stopped
-    /// (`LocationdRestart.Outcome.nothingStopped`) locationd runs on with the old setting, and
-    /// `undo` writes the old value back so that the file matches it; `undo` is not called
-    /// otherwise.
-    public static func finish(restart: LocationdRestart.Outcome, undo: () -> Bool) -> Result {
+    /// (`LocationdRestart.Outcome.nothingStopped`) locationd runs on with the setting it held. That
+    /// is the value the write replaced, and `undo` writes it back so that the file matches
+    /// locationd; unless the file was ahead of locationd before the write (`fileAhead`): then the
+    /// value written is the one locationd holds, and writing the old one back would put the file
+    /// wrong again (second review round: from the state 0.3.0 left, every restore ended with "off"
+    /// in the file under a locationd that held "on", and Location Services went off at the next
+    /// restart of the Mac, with ZoneCloak removed). `undo` is not called otherwise.
+    public static func finish(restart: LocationdRestart.Outcome, fileAhead: Bool, undo: () -> Bool) -> Result {
         if restart.takesEffect { return .tookEffect }
         guard restart.nothingStopped else { return .awaitsLocationd }
+        if fileAhead { return .standsUnread }
         return undo() ? .undone : .notUndone
+    }
+
+    /// Whether locationd's file is ahead of locationd before a write of `value`: the file holds an
+    /// earlier write of the helper's that locationd was not seen to read, so locationd is taken to
+    /// hold the other value still, which is the one written now.
+    ///
+    /// - The fix (`restoring` false) writes over a restore's write whose restart is owed
+    ///   (`HelperFixState.locationRestartOwed`): the original in the file, the helper's value in
+    ///   locationd. The agent's reading is not asked here: it may be from before the agent
+    ///   stopped, and a write left standing on an old "off" would read as applied by that same
+    ///   reading (`HelperFixes.locationCheck`) while locationd holds "on", with nothing to finish it.
+    /// - Taking the fix back writes over a fix never seen to take
+    ///   (`HelperFixState.locationNeverTook`), or the agent's last reading is the value being
+    ///   written: CoreLocation's word is what locationd holds. A reading that is out of date errs
+    ///   to the side of the original in the file, with the restart owed.
+    ///
+    /// Neither is proof, so a write that stands for this reason still counts as unread
+    /// (`Result.standsUnread`): a restart is owed, and what was to be done is not reported done.
+    public static func fileAhead(restoring: Bool, writing value: Bool, restartOwed: Bool, neverTook: Bool, agentReading: Bool?) -> Bool {
+        restoring ? neverTook || agentReading == value : restartOwed
     }
 }
 
@@ -300,6 +351,18 @@ extension HelperFixState {
             status[fix] = state
         }
         return lines
+    }
+
+    /// Takes in what a restore pass did about Location Services: whether a restart is owed from
+    /// now on (`HelperFixes.restartOwed(afterRestore:)`), and the end of the mark that the fix
+    /// never took once a write of the restore's stands in the file, because the write that never
+    /// took is no longer there. Returns whether anything changed, which is when the state is saved.
+    @discardableResult
+    public mutating func tookBack(_ did: LocationAttempt) -> Bool {
+        let before = self
+        locationRestartOwed = HelperFixes.restartOwed(afterRestore: did, before: locationRestartOwed)
+        if case .wrote(let result) = did, result.inFile { locationNeverTook = false }
+        return self != before
     }
 }
 
@@ -558,8 +621,9 @@ public enum HelperFixes {
     ///
     /// - A write: made (locationd restarted, or stopped and not seen back), pending, and the
     ///   agent's reading decides; anything else (not written, undone, or left in the file with
-    ///   nothing stopped), cannot on this Mac, whatever the file reads now. It is tried again at
-    ///   the next start.
+    ///   nothing stopped, because it could not be undone or because the file was ahead of
+    ///   locationd), cannot on this Mac, whatever the file reads now. It is tried again at the
+    ///   next start.
     /// - A restart alone, of a file that read off already: locationd stopped or not running,
     ///   pending from now; nothing stopped, cannot on this Mac.
     /// - Nothing done because the setting reads off: this does not make a fix applied that stood
@@ -588,14 +652,23 @@ public enum HelperFixes {
     /// is planned and no restart follows one. The agent reading them off means it took effect, and
     /// a fix never tried (no status) with the file off is the Mac as the helper found it.
     ///
+    /// Not so while an original for Location Services is on record (`originalOnRecord`): the "off"
+    /// in the file is then the helper's own write, and no status means only that the status was
+    /// dropped (the fix was unticked or everything restored, and the step that took the fix back
+    /// did not stand), not that the write was seen to take. It counts as pending (second review
+    /// round: wanted again with no agent reporting, such a fix read "applied" by the file's word
+    /// while locationd held "on", and nothing repaired it before the Mac restarted).
+    ///
     /// `steps` are the run's planned steps: one for Location Services writes and restarts by
     /// itself. `file` is locationd's own file (not CoreLocation's word, which is the effect) and is
     /// read only when everything else says a restart is owed.
     public static func restartsLocationdAlone(scope: HelperFixScope, tried: Set<FixID>, steps: [FixStep], status: FixStatus?,
-                                              agentReading: Bool?, file: @autoclosure () -> Bool?) -> Bool {
+                                              originalOnRecord: Bool, agentReading: Bool?, file: @autoclosure () -> Bool?) -> Bool {
         guard scope == .admin || scope == .start, tried.contains(.locationServicesOff),
               !steps.contains(where: { $0.target == .locationServices }), agentReading != false,
-              status == .pending || status == .cannotOnThisMac || agentReading == true else { return false }
+              status == .pending || status == .cannotOnThisMac || (status == nil && originalOnRecord) || agentReading == true else {
+            return false
+        }
         return file() == false
     }
 
@@ -613,7 +686,7 @@ public enum HelperFixes {
     /// Whether a restart is still owed after a restore pass. A write: owed when it stands in the
     /// file without a restart seen to work, and not otherwise (before it the file read as the
     /// helper's value, so nothing of an earlier pass was left). A restart alone: owed until one
-    /// takes effect. Nothing done: as before.
+    /// takes effect. Nothing done: as before. (`HelperFixState.tookBack` takes it in.)
     public static func restartOwed(afterRestore did: LocationAttempt, before: Bool) -> Bool {
         switch did {
         case .nothing: return before
@@ -734,6 +807,8 @@ public enum LocationdRestart {
     /// One process whose kernel name is locationd's, as the process table shows it: the kernel's
     /// pid and owner, the path of its executable (`proc_pidpath`; `nil` when it cannot be read),
     /// and whether it is a zombie (it has exited and only waits to be reaped: no program, no path).
+    /// The helper never says "zombie": `proc_pidinfo`, as it asks, finds no zombie, so one reads as
+    /// gone and is left out before it gets here. The flag is for a table that does show them.
     public struct Seen: Equatable, Sendable {
         public var pid: Int32
         public var uid: UInt32
