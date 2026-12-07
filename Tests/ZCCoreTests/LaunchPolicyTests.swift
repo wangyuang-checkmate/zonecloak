@@ -345,6 +345,209 @@ final class LaunchPolicyTests: XCTestCase {
         XCTAssertFalse(store.holdsLock)
     }
 
+    // MARK: A job seen running by the agent that held the directory (second review round)
+
+    /// Leaves as an agent does that ran as process 500 and held the state directory while the job
+    /// was read; `during` is what the Mac does while it waits, with the time waited so far.
+    private func leaveWhileRunning(job: AgentJob, alive: Set<Int32> = [], during: @escaping (Double) -> Void = { _ in },
+                                   launchd: () -> Bool) -> (leaving: LaunchPolicy.Leaving, waited: Double) {
+        XCTAssertEqual(store.beginAppStart(origin: .plain, now: { self.clock }, pid: 500), .run)
+        var waited = 0.0
+        let leaving = LaunchPolicy.leaveToJob(store: store, job: job, askForWindow: true, origin: .plain, heldAtTheRead: true,
+                                              kickstart: launchd, now: { self.clock }, makeID: { self.wishID }, pid: 500,
+                                              isAlive: { alive.contains($0) }, sleep: {
+            waited += $0
+            self.clock += $0
+            during(waited)
+        })
+        return (leaving, waited)
+    }
+
+    private var runningJob: AgentJob {
+        var running = job
+        running.running = true
+        return running
+    }
+
+    func testAJobSeenRunningFromTheHeldDirectoryIsKickstartedWhenNobodyTakesIt() {
+        // The process seen was launchd's agent on its way out, having found the directory held.
+        var seen: (waited: Double, held: Bool, locked: Bool, wish: Bool)?
+        var waitedSoFar = 0.0
+        let other = Store(home: stateHome)
+        let left = leaveWhileRunning(job: runningJob, during: { waitedSoFar = $0 }, launchd: {
+            seen = (waitedSoFar, self.store.holdsLock, other.isLocked(), self.store.hasRequest(id: self.wishID))
+            return true
+        })
+        XCTAssertEqual(left.leaving, .left(askedForWindow: true))
+        XCTAssertEqual(seen?.waited ?? 0, LaunchPolicy.bounceWait, accuracy: 0.01, "the bouncing agent had its time to take the directory")
+        XCTAssertEqual(seen?.held, false)
+        XCTAssertEqual(seen?.locked, false, "the directory was free all the while")
+        XCTAssertEqual(seen?.wish, true)
+        XCTAssertEqual(LaunchPolicy.bounceWait, 2)
+        XCTAssertFalse(store.holdsLock)
+    }
+
+    func testAJobSeenRunningFromTheHeldDirectoryThatTakesItIsAskedNothing() {
+        // The process seen was launchd's agent before its last look at the lock: it takes the
+        // directory this agent let go of (process 600), and launchd is asked nothing (review INSTALL-7).
+        var kickstarts = 0
+        let other = Store(home: stateHome)
+        let left = leaveWhileRunning(job: runningJob, alive: [600], during: { waited in
+            if waited >= 0.3, !other.holdsLock { XCTAssertEqual(other.beginAppStart(origin: .plain, now: { self.clock }, pid: 600), .run) }
+        }, launchd: {
+            kickstarts += 1
+            return true
+        })
+        XCTAssertEqual(left.leaving, .left(askedForWindow: true))
+        XCTAssertEqual(kickstarts, 0)
+        XCTAssertEqual(left.waited, 0.3, accuracy: 0.01, "not waited for longer than it takes")
+        XCTAssertTrue(store.hasRequest(id: wishID))
+        other.releaseLock()
+    }
+
+    func testAJobSeenRunningFromTheHeldDirectoryThatLaunchdThenRefusesLeavesTheProcessTheAgent() {
+        let stayed = leaveWhileRunning(job: runningJob, launchd: { false })
+        XCTAssertEqual(stayed.leaving, .stays)
+        XCTAssertTrue(store.holdsLock)
+        XCTAssertFalse(store.hasRequest(id: wishID))
+    }
+
+    func testAJobNotSeenRunningIsKickstartedAtOnceAlsoFromTheHeldDirectory() {
+        var kickstarts = 0
+        let left = leaveWhileRunning(job: job, launchd: {
+            kickstarts += 1
+            return true
+        })
+        XCTAssertEqual(left.leaving, .left(askedForWindow: true))
+        XCTAssertEqual(kickstarts, 1)
+        XCTAssertEqual(left.waited, 0, "nothing to wait for")
+    }
+
+    // MARK: How often the job is looked at (second review round)
+
+    private func jobThatDoesNotRunTheAgent() -> AgentJob { AgentJob(file: AgentJobFile(program: program), loaded: true, switchedOff: true) }
+
+    func testLooksAtAJobThatKeepsNotRunningTheAgentSlowDown() {
+        var looks = LaunchPolicy.JobLooks()
+        XCTAssertTrue(looks.due(at: 0), "the first look comes at once")
+        var time = 0.0
+        // A minute's worth at the pace of the looks for the helper.
+        for look in 1..<LaunchPolicy.JobLooks.eagerLooks {
+            time += 5
+            looks.found(jobThatDoesNotRunTheAgent(), runsTheAgent: false, at: time)
+            XCTAssertTrue(looks.due(at: time), "look \(look)")
+        }
+        time += 5
+        looks.found(jobThatDoesNotRunTheAgent(), runsTheAgent: false, at: time)
+        XCTAssertFalse(looks.due(at: time + 5))
+        XCTAssertFalse(looks.due(at: time + 59.9))
+        XCTAssertTrue(looks.due(at: time + 60))
+        // And stay slow while the answer stays the same, whether or not the job's process runs.
+        var running = jobThatDoesNotRunTheAgent()
+        running.running = true
+        looks.found(running, runsTheAgent: false, at: time + 60)
+        XCTAssertFalse(looks.due(at: time + 119))
+        XCTAssertTrue(looks.due(at: time + 120))
+        XCTAssertEqual(LaunchPolicy.JobLooks.eagerLooks, 12)
+        XCTAssertEqual(LaunchPolicy.JobLooks.slowInterval, 60)
+    }
+
+    private func slowedDown(at time: Double = 100) -> LaunchPolicy.JobLooks {
+        var looks = LaunchPolicy.JobLooks()
+        for _ in 0..<LaunchPolicy.JobLooks.eagerLooks { looks.found(jobThatDoesNotRunTheAgent(), runsTheAgent: false, at: time) }
+        XCTAssertFalse(looks.due(at: time + 30))
+        return looks
+    }
+
+    func testAnotherAnswerTheHelperOrAJobThatRunsTheAgentMakeTheLooksEagerAgain() {
+        // Another answer that still does not run the agent (the installer at work: the file, then the job).
+        var looks = slowedDown()
+        looks.found(AgentJob(file: AgentJobFile(program: program), loaded: false, switchedOff: nil), runsTheAgent: false, at: 160)
+        XCTAssertTrue(looks.due(at: 160))
+        // The helper found installed: at once.
+        looks = slowedDown()
+        looks.helperAppeared()
+        XCTAssertTrue(looks.due(at: 100))
+        looks.found(jobThatDoesNotRunTheAgent(), runsTheAgent: false, at: 100)
+        XCTAssertTrue(looks.due(at: 100), "and eagerly again, counted from there")
+        // A job that runs the agent, which this agent cannot be left to yet (it owes an answer):
+        // with every look for the helper until it can.
+        looks = slowedDown()
+        for _ in 0..<50 {
+            looks.found(job, runsTheAgent: true, at: 160)
+            XCTAssertTrue(looks.due(at: 160))
+        }
+    }
+
+    func testTheJobsFileWrittenAnewMakesTheLooksEagerAgain() {
+        // The first sight of the file tells nothing new.
+        var looks = slowedDown()
+        looks.note(fileStamp: 1_000)
+        XCTAssertFalse(looks.due(at: 130))
+        looks.note(fileStamp: 1_000)
+        XCTAssertFalse(looks.due(at: 130), "the same file")
+        // Written anew (the installer), gone (the uninstaller), there again.
+        for stamp in [2_000, nil, 3_000] as [Double?] {
+            looks = slowedDown()
+            looks.note(fileStamp: 1_000)
+            looks.note(fileStamp: stamp)
+            XCTAssertTrue(looks.due(at: 130), "\(String(describing: stamp))")
+            looks.found(jobThatDoesNotRunTheAgent(), runsTheAgent: false, at: 130)
+            XCTAssertTrue(looks.due(at: 130), "eagerly again")
+        }
+        // No file, and still none.
+        looks = slowedDown()
+        looks.note(fileStamp: nil)
+        looks.note(fileStamp: nil)
+        XCTAssertFalse(looks.due(at: 130))
+        // A pause after a refusal stays.
+        looks = LaunchPolicy.JobLooks()
+        looks.note(fileStamp: 1_000)
+        looks.refused(at: 100)
+        looks.note(fileStamp: 2_000)
+        XCTAssertFalse(looks.due(at: 130))
+        XCTAssertTrue(looks.due(at: 160))
+    }
+
+    func testTheJobsFileIsStampedByWhenItWasWritten() throws {
+        let home = stateHome.appendingPathComponent("home", isDirectory: true)
+        XCTAssertEqual(LaunchPolicy.jobFilePath(homeDirectory: "/Users/someone"), "/Users/someone/Library/LaunchAgents/dev.lumen.agent.plist")
+        XCTAssertNil(LaunchPolicy.jobFileStamp(homeDirectory: home.path), "no file")
+        let file = URL(fileURLWithPath: LaunchPolicy.jobFilePath(homeDirectory: home.path))
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("one".utf8).write(to: file)
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1_700_000_000)], ofItemAtPath: file.path)
+        XCTAssertEqual(LaunchPolicy.jobFileStamp(homeDirectory: home.path) ?? 0, 1_700_000_000, accuracy: 1)
+        // As the installer replaces it: a new file moved over the old one.
+        let new = file.deletingLastPathComponent().appendingPathComponent(".new")
+        try Data("two".utf8).write(to: new)
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1_700_000_100)], ofItemAtPath: new.path)
+        XCTAssertEqual(rename(new.path, file.path), 0)
+        XCTAssertEqual(LaunchPolicy.jobFileStamp(homeDirectory: home.path) ?? 0, 1_700_000_100, accuracy: 1)
+    }
+
+    func testARefusedKickstartIsTriedAgainAMinuteLaterThreeTimesAtMost() {
+        var looks = LaunchPolicy.JobLooks()
+        var time = 10.0
+        for refusal in 1...LaunchPolicy.JobLooks.retries {
+            looks.found(job, runsTheAgent: true, at: time)
+            looks.refused(at: time)
+            XCTAssertFalse(looks.givenUp, "refusal \(refusal)")
+            XCTAssertFalse(looks.due(at: time + 59), "refusal \(refusal)")
+            // The helper found again meanwhile does not shorten the pause.
+            looks.helperAppeared()
+            XCTAssertFalse(looks.due(at: time + 59), "refusal \(refusal)")
+            time += 60
+            XCTAssertTrue(looks.due(at: time), "refusal \(refusal)")
+        }
+        looks.refused(at: time)
+        XCTAssertTrue(looks.givenUp)
+        XCTAssertFalse(looks.due(at: time + 100_000), "left alone for the rest of the run")
+        XCTAssertEqual(looks.refusals, 4)
+        XCTAssertEqual(LaunchPolicy.JobLooks.retries, 3)
+        XCTAssertEqual(LaunchPolicy.JobLooks.retryPause, 60)
+    }
+
     func testWhenLaunchdRefusesTheProcessTakesTheDirectoryAgainAndIsTheAgent() {
         XCTAssertEqual(leave { false }, .stays)
         XCTAssertTrue(store.holdsLock)

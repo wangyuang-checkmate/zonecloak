@@ -10,6 +10,11 @@ final class AgentInstallationTests: XCTestCase {
     private var store: Store!
     private var host: FakeAgentHost!
     private var changes = 0
+    /// How long the agent waited on its own thread (`AgentService.pause`), and what the Mac did meanwhile.
+    private var paused = 0.0
+    private var onPause: (() -> Void)?
+    /// When the file of launchd's job was last written on this fake Mac; `nil`: there is none.
+    private var jobFileWritten: Double?
 
     override func setUp() {
         super.setUp()
@@ -20,6 +25,9 @@ final class AgentInstallationTests: XCTestCase {
         host = FakeAgentHost()
         host.store = store
         changes = 0
+        paused = 0
+        onPause = nil
+        jobFileWritten = nil
     }
 
     override func tearDown() {
@@ -32,6 +40,11 @@ final class AgentInstallationTests: XCTestCase {
         let service = AgentService(store: store, host: host, catalog: ExitFollowSim.catalog, version: "0.3.1", language: .en,
                                    startedByLaunchd: false, seed: 3)
         service.onChange = { [unowned self] in self.changes += 1 }
+        service.pause = { [unowned self] in
+            self.paused += $0
+            self.onPause?()
+        }
+        service.jobFileStamp = { [unowned self] in self.jobFileWritten }
         service.start()
         return service
     }
@@ -286,17 +299,54 @@ final class AgentInstallationTests: XCTestCase {
         XCTAssertTrue(host.lines.contains("launchd's job runs the agent for this state directory now: this process leaves"), "\(host.lines)")
     }
 
+    /// launchd's agent takes the state directory this copy let go of: a live app of another pid in
+    /// the lock's note.
+    private func launchdsAgentTakesTheDirectory() -> Store {
+        let other = Store(home: home)
+        XCTAssertTrue(other.acquireLock())
+        try? Data("app 1\n".utf8).write(to: store.lockURL)
+        return other
+    }
+
     func testAJobWhoseAgentRunsAlreadyIsNotStartedAgain() {
         // launchd started the job's agent when the installer loaded it (RunAtLoad): it is on its
-        // way to the state directory, and launchd is asked nothing (review INSTALL-7).
+        // way to the state directory, takes it once this copy lets go, and launchd is asked
+        // nothing (review INSTALL-7).
         let agent = copyFromTheDownload()
         installHelper()
         host.agentJob = launchdsJob(running: true)
+        var taker: Store?
+        onPause = { [unowned self] in
+            XCTAssertFalse(self.store.holdsLock, "the directory is let go before the job's agent is waited for")
+            if taker == nil, self.paused >= 0.3 { taker = self.launchdsAgentTakesTheDirectory() }
+        }
         advance(agent, 6)
+        taker?.releaseLock()
+        XCTAssertNotNil(taker)
         XCTAssertTrue(agent.leftToJob)
         XCTAssertEqual(host.kickstarts, 0)
         XCTAssertFalse(store.holdsLock)
         XCTAssertEqual(host.leftToJob.first?.askedForWindow, true)
+    }
+
+    func testAJobSeenRunningWhileThisCopyHeldTheDirectoryIsStartedWhenNobodyTakesIt() {
+        // While this copy holds the state directory, the only process of the job's that can be
+        // seen running is launchd's agent bouncing off it. Caught on its way out, it takes
+        // nothing: without a kickstart nobody would hold the directory until launchd's next start,
+        // ten seconds later (second review round).
+        let agent = copyFromTheDownload()
+        installHelper()
+        host.agentJob = launchdsJob(running: true)
+        var atKickstart: (heldLock: Bool, paused: Double, waiting: [CLICommand])?
+        host.onKickstart = { [unowned self] in atKickstart = (self.store.holdsLock, self.paused, self.waiting()) }
+        advance(agent, 6)
+        XCTAssertTrue(agent.leftToJob)
+        XCTAssertEqual(host.kickstarts, 1, "nobody took the directory: launchd is asked to start its job")
+        XCTAssertEqual(atKickstart?.heldLock, false)
+        XCTAssertEqual(atKickstart?.paused ?? 0, LaunchPolicy.bounceWait, accuracy: 0.01, "after the bouncing agent had its time to take it")
+        XCTAssertEqual(atKickstart?.waiting, [.showWindow(page: nil)])
+        XCTAssertEqual(host.leftToJob.count, 1)
+        XCTAssertFalse(store.holdsLock)
     }
 
     func testAJobThatDoesNotRunTheAgentChangesNothing() {
@@ -316,7 +366,9 @@ final class AgentInstallationTests: XCTestCase {
             host.agentJob = job
             let looks = host.jobLooks
             let sent = host.sent.count
-            advance(agent, 60)
+            // Another answer is seen within a minute (the looks had slowed down by then), and
+            // looked at eagerly for the next.
+            advance(agent, 125)
             XCTAssertGreaterThanOrEqual(host.jobLooks, looks + 10, why)
             XCTAssertFalse(agent.leftToJob, why)
             XCTAssertTrue(store.holdsLock, why)
@@ -359,8 +411,9 @@ final class AgentInstallationTests: XCTestCase {
         advance(agent, 60)
         XCTAssertFalse(agent.leftToJob)
         XCTAssertTrue(agent.snapshot.whatToDo.contains(.enableAgentInLoginItems))
+        // By then the job was looked at once a minute: this copy leaves within a minute.
         host.agentJob = launchdsJob(running: true)
-        advance(agent, 6)
+        advance(agent, 66)
         XCTAssertTrue(agent.leftToJob)
         XCTAssertEqual(host.leftToJob.first?.askedForWindow, true)
     }
@@ -376,15 +429,130 @@ final class AgentInstallationTests: XCTestCase {
         XCTAssertTrue(store.holdsLock, "it took the state directory again")
         XCTAssertEqual(waiting(), [], "the wish for a window that is open here is taken back")
         XCTAssertEqual(host.leftToJob.count, 0)
-        XCTAssertTrue(host.lines.contains("launchd did not start its job: this process stays the agent"))
-        // It goes on as the agent, and does not ask launchd again in this run.
+        let again = "launchd did not start its job: this process stays the agent, and asks again in a minute"
+        XCTAssertTrue(host.lines.contains(again), "\(host.lines)")
+        // It goes on as the agent, and leaves launchd alone for a minute.
         let sent = host.sent.count
         let looks = host.jobLooks
-        advance(agent, 120)
+        advance(agent, 50)
         XCTAssertGreaterThan(host.sent.count, sent)
         XCTAssertEqual(host.kickstarts, 1)
         XCTAssertEqual(host.jobLooks, looks)
+        // Then it asks again, once a minute, three times at most in this run.
+        advance(agent, 15)
+        XCTAssertEqual(host.kickstarts, 2)
+        XCTAssertEqual(host.jobLooks, looks + 1)
+        advance(agent, 130)
+        XCTAssertEqual(host.kickstarts, 4)
+        XCTAssertEqual(host.lines.filter { $0 == again }.count, 3)
+        XCTAssertTrue(host.lines.contains("launchd did not start its job: this process stays the agent, and does not ask again in this run"),
+                      "\(host.lines)")
+        let after = host.jobLooks
+        advance(agent, 1_200)
+        XCTAssertEqual(host.kickstarts, 4, "launchd is left alone for the rest of this run")
+        XCTAssertEqual(host.jobLooks, after)
+        XCTAssertFalse(agent.leftToJob)
         XCTAssertTrue(store.holdsLock)
+        XCTAssertEqual(waiting(), [])
+    }
+
+    func testARefusalThatPassesDoesNotKeepThisCopyTheAgent() {
+        // The installer took the job out of launchd between this copy's look and its kickstart,
+        // and put it back: the refusal was of that moment (second review round).
+        let agent = copyFromTheDownload()
+        installHelper()
+        host.agentJob = launchdsJob()
+        host.launchdRefuses = true
+        advance(agent, 6)
+        XCTAssertEqual(host.kickstarts, 1)
+        XCTAssertFalse(agent.leftToJob)
+        host.launchdRefuses = false
+        advance(agent, 50)
+        XCTAssertFalse(agent.leftToJob, "not before the pause is over")
+        advance(agent, 15)
+        XCTAssertTrue(agent.leftToJob, "the next try, a minute later")
+        XCTAssertEqual(host.kickstarts, 2)
+        XCTAssertFalse(store.holdsLock)
+        XCTAssertEqual(host.leftToJob.first?.askedForWindow, true)
+        XCTAssertEqual(waiting(), [.showWindow(page: nil)], "one wish for the window, not one per try")
+    }
+
+    func testAJobThatKeepsNotRunningTheAgentIsAskedAboutOnceAMinute() {
+        // An installed copy opened by hand next to a job that is switched off in Login Items: it
+        // may run for days, and each look at the job runs launchctl twice (second review round).
+        var job = launchdsJob()
+        job.switchedOff = true
+        host.agentJob = job
+        host.windowOpen = true
+        let agent = service()
+        advance(agent, 60)
+        XCTAssertGreaterThanOrEqual(host.jobLooks, 10, "eagerly at first: something may be about to change")
+        let looks = host.jobLooks
+        advance(agent, 600)
+        XCTAssertGreaterThanOrEqual(host.jobLooks - looks, 9)
+        XCTAssertLessThanOrEqual(host.jobLooks - looks, 11, "once a minute while the answer stays the same")
+        // Whether its process runs is no other answer (launchd's agent comes and goes).
+        job.running = true
+        host.agentJob = job
+        let slow = host.jobLooks
+        advance(agent, 300)
+        XCTAssertLessThanOrEqual(host.jobLooks - slow, 6)
+        // Another answer that still does not run the agent: eagerly again, for a while.
+        host.agentJob = AgentJob(file: job.file, loaded: false, switchedOff: nil)
+        advance(agent, 60)
+        let changed = host.jobLooks
+        advance(agent, 30)
+        XCTAssertGreaterThanOrEqual(host.jobLooks - changed, 5)
+        XCTAssertFalse(agent.leftToJob)
+        XCTAssertEqual(host.kickstarts, 0)
+    }
+
+    func testTheInstallerWritingTheJobsFileAnewIsLookedAtAtOnce() {
+        // The helper is installed, the job switched off, a copy opened from somewhere else has
+        // run for a while. The installer runs again: the helper's pin file stays where it was, so
+        // nothing "appears", and the installer waits some twenty seconds for this copy to leave.
+        var job = launchdsJob()
+        job.switchedOff = true
+        host.agentJob = job
+        jobFileWritten = 1_000
+        host.windowOpen = true
+        let agent = service()
+        advance(agent, 310)
+        let looks = host.jobLooks
+        advance(agent, 20)
+        XCTAssertEqual(host.jobLooks, looks, "the looks have slowed down")
+        // It writes the job's file, then switches the job on and loads it.
+        jobFileWritten = 2_000
+        advance(agent, 5)
+        XCTAssertEqual(host.jobLooks, looks + 1, "looked at with the next look for the helper")
+        XCTAssertFalse(agent.leftToJob)
+        host.agentJob = launchdsJob()
+        advance(agent, 6)
+        XCTAssertTrue(agent.leftToJob, "within one look of the job running the agent")
+        XCTAssertEqual(host.leftToJob.first?.askedForWindow, true)
+    }
+
+    func testTheHelperAppearingIsLookedAtAtOnceHoweverSlowTheLooksHadBecome() {
+        var job = launchdsJob()
+        job.switchedOff = true
+        host.agentJob = job
+        let agent = service()
+        advance(agent, 300)
+        // The installer runs again: the helper goes and comes back, and the job with it.
+        uninstall()
+        advance(agent, 10)
+        let looks = host.jobLooks
+        advance(agent, 20)
+        XCTAssertEqual(host.jobLooks, looks, "without the helper no job is looked for")
+        installHelper()
+        advance(agent, 5)
+        XCTAssertTrue(agent.helperIsInstalled)
+        XCTAssertEqual(host.jobLooks, looks + 1, "with the look that found the helper, not a minute later")
+        // The job follows some seconds later: this copy leaves within one look of it.
+        advance(agent, 15)
+        host.agentJob = launchdsJob()
+        advance(agent, 6)
+        XCTAssertTrue(agent.leftToJob)
     }
 
     func testAJobLaunchdRefusesWhileAnotherAgentTakesTheDirectoryEndsThisCopy() throws {
@@ -431,5 +599,257 @@ final class AgentInstallationTests: XCTestCase {
         advance(agent, 12)
         XCTAssertTrue(agent.leftToJob)
         XCTAssertEqual(host.kickstarts, 1)
+    }
+
+    // MARK: What keeps it from leaving in the middle of something (second review round)
+
+    private func outbox() -> [String] { (try? FileManager.default.contentsOfDirectory(atPath: store.outboxURL.path)) ?? [] }
+
+    func testAnAnswerOwedKeepsItUntilGiven() throws {
+        // The command line waits for an environment check that is on its way.
+        host.windowOpen = true
+        let agent = service()
+        advance(agent, 6)
+        let id = UUID().uuidString
+        try store.submit(CLIRequest(id: id, createdAt: host.wall, command: .environment(json: false)))
+        agent.pollInbox()
+        host.agentJob = launchdsJob()
+        advance(agent, 12)
+        XCTAssertFalse(agent.leftToJob, "it owes the environment check's answer")
+        XCTAssertEqual(host.kickstarts, 0)
+        XCTAssertTrue(store.holdsLock)
+        advance(agent, 30)
+        XCTAssertTrue(outbox().contains { $0.lowercased().contains(id.lowercased()) }, "the answer (it took too long) was written: \(outbox())")
+        XCTAssertTrue(agent.leftToJob, "and then it leaves")
+    }
+
+    func testACommandBeingAnsweredKeepsItUntilItsAnswerIsWritten() throws {
+        // A command whose handling steps the agent, at the moment a look at the job is due: the
+        // job runs the agent, and the command's answer is not written yet. On a Mac the process
+        // ends inside `leaveToJob`, and the command line would wait for nothing.
+        host.windowOpen = true
+        host.testHooks = true
+        let agent = service()
+        advance(agent, 6)
+        host.agentJob = launchdsJob()
+        host.mono += 5.5
+        try store.submit(CLIRequest(id: UUID().uuidString, createdAt: host.wall, command: .debugSession(ending: false)))
+        agent.pollInbox()
+        XCTAssertEqual(waiting(), [], "the command was taken and answered")
+        XCTAssertFalse(agent.leftToJob, "not while the inbox is being answered")
+        XCTAssertEqual(host.kickstarts, 0)
+        XCTAssertEqual(host.leftToJob.count, 0)
+        XCTAssertTrue(store.holdsLock)
+        advance(agent, 6)
+        XCTAssertTrue(agent.leftToJob, "at the next look")
+    }
+
+    func testAQuittingAgentDoesNotLeave() {
+        let agent = service()
+        advance(agent, 6)
+        agent.beginQuit(handover: false) {}
+        XCTAssertEqual(host.terminated, 1)
+        // Whatever still wakes it before the process has ended.
+        host.agentJob = launchdsJob()
+        advance(agent, 12)
+        XCTAssertFalse(agent.leftToJob)
+        XCTAssertEqual(host.kickstarts, 0)
+        XCTAssertEqual(host.leftToJob.count, 0)
+        XCTAssertTrue(store.holdsLock)
+    }
+
+    /// An installed copy opened by hand, with its window open, before its job runs the agent.
+    private func copyOpenedByHand() -> AgentService {
+        host.windowOpen = true
+        let agent = service()
+        advance(agent, 6)
+        return agent
+    }
+
+    /// The job runs the agent now, while something the window started is on its way: this copy
+    /// stays until that has its answer, and leaves at the next look, not from inside the answer.
+    private func assertItStaysUntilAnswered(_ agent: AgentService, _ what: String, answered: () -> Bool, line: UInt = #line) {
+        host.agentJob = launchdsJob()
+        advance(agent, 12)
+        XCTAssertFalse(agent.leftToJob, what, line: line)
+        XCTAssertEqual(host.kickstarts, 0, what, line: line)
+        XCTAssertTrue(store.holdsLock, what, line: line)
+        XCTAssertFalse(answered(), what, line: line)
+        host.answerHeld()
+        XCTAssertTrue(answered(), what, line: line)
+        XCTAssertFalse(agent.leftToJob, "\(what): not from inside the answer", line: line)
+        advance(agent, 6)
+        XCTAssertTrue(agent.leftToJob, "\(what): at the next look", line: line)
+        XCTAssertEqual(host.leftToJob.first?.askedForWindow, true, what, line: line)
+    }
+
+    func testAnAdministratorsPromptOnTheScreenKeepsItUntilAnswered() {
+        let agent = copyOpenedByHand()
+        host.holdAdmin = true
+        var reply: HelperReply??
+        agent.admin(.setEnabled(false)) { reply = $0 }
+        assertItStaysUntilAnswered(agent, "the administrator's prompt would go with the process", answered: { reply != nil })
+        XCTAssertEqual(reply, .some(.accepted))
+    }
+
+    func testAppsThatWereQuitAndAreNotOpenAgainKeepItUntilTheyAre() {
+        let agent = copyOpenedByHand()
+        host.holdRelaunch = true
+        var done: Bool?
+        agent.relaunch(["com.google.Chrome"]) { done = $0 }
+        assertItStaysUntilAnswered(agent, "the apps would stay quit", answered: { done != nil })
+        XCTAssertEqual(host.relaunched, [["com.google.Chrome"]])
+    }
+
+    func testASelfTestOnItsWayKeepsItUntilItsResult() {
+        let agent = copyOpenedByHand()
+        host.holdSelfTest = true
+        var results: [Bool] = []
+        agent.runSelfTest { results.append($0) }
+        // Asked for again while it runs: answered "no" at once, and counted for nothing.
+        agent.runSelfTest { results.append($0) }
+        XCTAssertEqual(results, [false])
+        assertItStaysUntilAnswered(agent, "the window waits for the result", answered: { results.count == 2 })
+        XCTAssertEqual(results, [false, true])
+    }
+
+    func testAnAnswerThatComesTwiceDoesNotHideTheNextOperation() {
+        // A host that answers one request twice: the count of what is on its way does not go
+        // below nothing, where the next operation would bring it back to "nothing on its way".
+        let agent = copyOpenedByHand()
+        host.adminAnswers = 2
+        var replies = 0
+        agent.admin(.setEnabled(false)) { _ in replies += 1 }
+        XCTAssertEqual(replies, 2)
+        host.holdRelaunch = true
+        var done: Bool?
+        agent.relaunch(["com.google.Chrome"]) { done = $0 }
+        assertItStaysUntilAnswered(agent, "the apps would stay quit", answered: { done != nil })
+    }
+
+    // MARK: A look for the helper that failed (second review round)
+
+    /// The helper is installed and silent: this copy holds the protected app stopped itself.
+    private func holdingTheAppsItself() -> AgentService {
+        host.table = [ProcessEntry(pid: 400, ppid: 1, uid: 501, executablePath: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+                                   name: "Google Chrome", startTime: 10)]
+        let agent = service()
+        advance(agent, 6)
+        host.helperAnswers = false
+        advance(agent, 25)
+        XCTAssertTrue(agent.snapshot.agentFreezes)
+        XCTAssertEqual(agent.state.ownFreeze.records.map(\.pid), [400])
+        return agent
+    }
+
+    private var continued: [[Int32]] { host.signals.filter { !$0.stop }.map(\.pids) }
+    private let lookFailed = "whether the system helper is installed could not be read: ZoneCloak goes by what it knew"
+
+    func testALookForTheHelperThatFailedLetsNothingGo() {
+        let agent = holdingTheAppsItself()
+        // No descriptor left, an interrupted call, a disk error: the pin file is where it was.
+        host.helperLook = .unknown
+        let looks = host.helperLooks
+        let before = changes
+        advance(agent, 60)
+        XCTAssertGreaterThanOrEqual(host.helperLooks - looks, 10)
+        XCTAssertTrue(agent.helperIsInstalled, "it keeps what it knew")
+        XCTAssertEqual(agent.snapshot.helperInstalled, true)
+        XCTAssertTrue(agent.snapshot.agentFreezes)
+        XCTAssertEqual(continued, [], "the protected app stays stopped")
+        XCTAssertEqual(agent.state.ownFreeze.records.map(\.pid), [400])
+        XCTAssertEqual(host.lines.filter { $0 == lookFailed }.count, 1, "said once, not at every look: \(host.lines)")
+        XCTAssertFalse(host.lines.contains { $0.contains("not installed") })
+        XCTAssertEqual(changes, before, "nothing the window shows has changed")
+        // A look that works again, and says the same as before: nothing to do.
+        host.helperLook = nil
+        advance(agent, 10)
+        XCTAssertEqual(continued, [])
+        // Another failure is worth its line again.
+        host.helperLook = .unknown
+        advance(agent, 10)
+        XCTAssertEqual(host.lines.filter { $0 == lookFailed }.count, 2)
+        // The pin file is gone for real: now what this copy stopped goes on.
+        host.helperLook = .notInstalled
+        advance(agent, 6)
+        XCTAssertFalse(agent.helperIsInstalled)
+        XCTAssertEqual(agent.snapshot.helperInstalled, false)
+        XCTAssertEqual(continued, [[400]])
+        XCTAssertEqual(agent.state.ownFreeze.records, [])
+    }
+
+    func testAFirstLookThatFailedIsNotTakenAsNotInstalled() throws {
+        // An earlier run ended while it held the protected app stopped: its record is on disk.
+        _ = holdingTheAppsItself()
+        try leave02Behind()
+        host.userCities = [storedCity: Data([1])]
+        host.helperLook = .unknown
+        let jobLooks = host.jobLooks
+        let agent = service()
+        XCTAssertNil(agent.snapshot.helperInstalled, "not known is not \"not installed\"")
+        XCTAssertFalse(agent.snapshot.whatToDo.contains(.install))
+        XCTAssertTrue(host.lines.contains("whether the system helper is installed could not be read: not known until it can"), "\(host.lines)")
+        advance(agent, 60)
+        XCTAssertNil(agent.snapshot.helperInstalled)
+        XCTAssertEqual(continued, [], "what the earlier run stopped stays stopped")
+        XCTAssertEqual(agent.state.ownFreeze.records.map(\.pid), [400])
+        // Until it is known to be installed, nothing of the user's is changed either.
+        XCTAssertTrue(exists("config.json"))
+        XCTAssertEqual(host.userCities, [storedCity: Data([1])])
+        XCTAssertEqual(host.jobLooks, jobLooks, "and launchd's job is not looked for")
+        XCTAssertFalse(host.lines.contains { $0.contains("not installed") })
+        // The first look that works: installed, and what waited for that is done.
+        host.helperLook = nil
+        let before = changes
+        advance(agent, 6)
+        XCTAssertEqual(agent.snapshot.helperInstalled, true)
+        XCTAssertGreaterThan(changes, before)
+        XCTAssertFalse(exists("config.json"))
+        XCTAssertEqual(host.userCities, [:])
+        XCTAssertEqual(continued, [])
+    }
+
+    func testAFirstLookThatFailedAndThenFindsNoHelperSaysSoThen() {
+        _ = holdingTheAppsItself()
+        host.helperLook = .unknown
+        let agent = service()
+        advance(agent, 12)
+        XCTAssertEqual(continued, [])
+        host.helperLook = .notInstalled
+        advance(agent, 6)
+        XCTAssertEqual(agent.snapshot.helperInstalled, false)
+        XCTAssertEqual(agent.snapshot.whatToDo, [.install])
+        XCTAssertEqual(continued, [[400]], "what the earlier run stopped goes on, as at a start that finds no helper")
+        XCTAssertTrue(host.lines.contains("the system helper is not installed: nothing of 0.2 is moved and no fix is made until it is"))
+    }
+
+    // MARK: What a read of the pin file says (second review round)
+
+    func testOnlyAMissingOrUntrustedPinFileSaysNotInstalled() {
+        let pin = String(repeating: "0a", count: 20)
+        XCTAssertEqual(HelperPinRead.text(pin + "\n").installation, .installed)
+        XCTAssertEqual(HelperPinRead.text(pin + "\n").requirement, "cdhash H\"\(pin)\"")
+        // No file, no directory to hold it, a link where the file should be (never followed).
+        for code in [ENOENT, ENOTDIR, ELOOP] {
+            XCTAssertEqual(HelperPinRead.openFailed(errno: code).installation, .notInstalled, "\(code)")
+        }
+        XCTAssertEqual(HelperPinRead.untrusted.installation, .notInstalled)
+        XCTAssertEqual(HelperPinRead.text("").installation, .notInstalled)
+        XCTAssertEqual(HelperPinRead.text("not a pin").installation, .notInstalled)
+        // The look's own failures say nothing about the helper.
+        for code in [EMFILE, ENFILE, EINTR, EIO, EACCES, EPERM, ENOMEM, EAGAIN, 0, -1] {
+            XCTAssertEqual(HelperPinRead.openFailed(errno: code).installation, .unknown, "\(code)")
+        }
+        XCTAssertEqual(HelperPinRead.unreadable.installation, .unknown)
+    }
+
+    func testInstalledIsWhatTheConnectionAccepts() {
+        // One test for both (review INSTALL-3): installed exactly when there is a pin to require.
+        let reads: [HelperPinRead] = [.text(String(repeating: "f", count: 40)), .text(String(repeating: "F", count: 40) + " \n"),
+                                      .text(String(repeating: "f", count: 39)), .text(""), .untrusted, .unreadable,
+                                      .openFailed(errno: ENOENT), .openFailed(errno: EMFILE)]
+        for read in reads {
+            XCTAssertEqual(read.installation == .installed, read.requirement != nil, "\(read)")
+        }
     }
 }
