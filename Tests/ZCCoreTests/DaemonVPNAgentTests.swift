@@ -284,10 +284,13 @@ final class DaemonVPNSim {
     var snapshot: ProtectionSnapshot { agent.snapshot(at: time) }
     var reasons: [LockReason] { snapshot.reasons.flatMap(\.reasons) }
 
+    /// The read-only environment check, when the user ran it.
+    var environmentCheck = EnvironmentState.never
+
     /// What the window is given, as the macOS layer puts it together.
     func window(_ language: Language) -> WindowInput03 {
         WindowInput03(protection: snapshot, helper: agent.helper, client: agent.client, dnsFakeIP: agent.dnsFakeIP,
-                      exitEvidence: agent.exitEvidence,
+                      exitEvidence: agent.exitEvidence, environment: environmentCheck,
                       installed: [AppCandidate(bundleID: "net.mullvad.vpn", name: "Mullvad VPN", path: "/Applications/Mullvad VPN.app")],
                       zones: ExitFollowSim.catalog, version: "0.4.0", language: language, userHome: "/Users/someone", now: wall)
     }
