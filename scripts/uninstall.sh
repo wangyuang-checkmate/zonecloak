@@ -8,9 +8,11 @@
 #      person's preferences (the region format, the city keys).
 #   2. Its agent is taken out of launchd, so that nothing reports to the helper any more and the
 #      app's own fallback (it freezes the protected apps when the helper is silent) cannot start.
-#   3. Through sudo, which asks for the password once, the system helper puts back everything it
-#      changed ("dev.lumen.helper admin restore-all": the system's zone first, with the protected
-#      apps still frozen, then the fixes and the city keys, and then it lets the apps go). Only when
+#   3. Through sudo, which asks for the password once: an update that is under way is stopped (its
+#      job leaves launchd and puts back what it had changed). Then the system helper puts back
+#      everything it changed ("dev.lumen.helper admin restore-all": the system's zone first, with
+#      the protected apps still frozen, then the fixes and the city keys, and then it lets the
+#      apps go). Only when
 #      that reports success is it taken out of launchd, and are its program, its launchd job, its
 #      data, the authorization right dev.lumen.helper.manage and the app removed. If the helper
 #      cannot put everything back, nothing of it is removed and the agent is started again. A
@@ -538,6 +540,29 @@ main() {
       r_warn "--force：照样删除；那个账户的代理和它自己的改动会留下 / --force: removing it all the same; that account's agent and its own changes stay behind"
     fi
 
+    # An update that is under way is stopped before anything else: its job (the installer's own
+    # root part, run once by launchd for the helper) leaves launchd, and puts back what it had
+    # changed so far before it ends, which can take half a minute. The marker of a running update
+    # goes as well, whoever left it: while it is there, a helper that is stopped does not let the
+    # apps it froze go on, and below the helper is stopped for good. What else an update leaves
+    # (its result, the directory it was checked in) is in the helper's two directories, and goes
+    # with them.
+    if launchctl print "system/$r_label.update" >/dev/null 2>&1 </dev/null; then
+      r_tell "==> 停下正在进行的更新 / Stopping the update that is under way"
+      launchctl bootout "system/$r_label.update" >/dev/null 2>&1 </dev/null
+      r_polls=0
+      while launchctl print "system/$r_label.update" >/dev/null 2>&1 </dev/null; do
+        if [ "$r_polls" -ge 120 ]; then
+          r_left=1
+          r_warn "  launchd 还留着更新任务 / launchd still has the update's job: system/$r_label.update"
+          break
+        fi
+        r_polls=$((r_polls + 1))
+        sleep 0.5
+      done
+    fi
+    rm -f -- "$r_data/update.marker" 2>/dev/null
+
     # What the helper changed goes back first, by the helper, which recorded it.
     r_tell "==> 系统助手还原它改过的一切 / The system helper puts back everything it changed"
     if [ -f "$r_helper" ] && [ -x "$r_helper" ]; then
@@ -635,6 +660,7 @@ main() {
       fi
       tell "  从 launchd 取下 ZoneCloak 的代理 / take ZoneCloak's agent out of launchd: gui/$user_id/$agent_label" \
           "  经 sudo（询问一次密码）/ through sudo (asks for your password once):" \
+          "    停下正在进行的更新（如果有）/ stop an update that is under way, if there is one: system/$helper_label.update" \
           "    系统助手还原它改过的一切，然后解冻受保护的 App / the system helper puts back everything it changed, then lets the protected apps go: $helper_bin admin restore-all" \
           "    取下并删除系统助手 / take the system helper out of launchd and remove it: $helper_bin, $daemon_plist, $helper_data, $helper_pub" \
           "    删除授权规则 / remove the authorization right: dev.lumen.helper.manage" \

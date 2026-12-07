@@ -3535,6 +3535,73 @@ class UninstallCurrentTests(UninstallTestCase):
         self.assertEqual(run.code, 0, run.err)
         self.assertEverythingRemoved()
 
+    def leave_an_update(self, job):
+        """What an update leaves, or has in place while it runs: its result, the directory the
+        helper checked it in, the marker of a running update, and (JOB) its job in launchd."""
+        marker = os.path.join(self.mac.helper_data, "update.marker")
+        write(marker, "%s %s\n" % (NEW, "0" * 64))
+        write(os.path.join(self.mac.helper_pub, "update.result"), "zonecloak-update 1\n")
+        write(os.path.join(self.mac.helper_data, "update", "payload.zip"), "an archive\n")
+        write(os.path.join(self.mac.helper_data, "update", "unpacked", "ZoneCloak.app", "Contents", "Info.plist"), "<plist/>\n")
+        write(os.path.join(self.mac.helper_data, "log", "update.log"), "==> ...\n")
+        if job:
+            write(os.path.join(self.mac.fake, "launchd", "system", UPDATE_JOB), os.path.join(self.mac.helper_data, "update", "job.plist") + "\n")
+        # The helper says, each time it is called, whether the marker is there.
+        real = os.path.join(self.mac.base, "helper.real")
+        os.rename(self.mac.helper, real)
+        write(self.mac.helper, '#!/bin/bash\nif [ -e "%s" ]; then echo "note marker there: $*" >>"$ZC_FAKE/calls.log"; fi\nexec "%s" "$@"\n' % (marker, real))
+        os.chmod(self.mac.helper, 0o755)
+        return marker
+
+    def test_uninstall_removes_what_an_update_left(self):
+        self.leave_an_update(job=False)
+        run = self.uninstall()
+        self.assertEqual(run.code, 0, run.err)
+        self.assertEverythingRemoved()
+        self.assertEqual(self.mac.calls("launchctl bootout system/" + UPDATE_JOB), [], "no job, nothing to take out")
+        self.assertEqual(self.mac.calls("helper %s admin restore-all" % NEW), ["helper %s admin restore-all" % NEW])
+        self.assertEqual(self.mac.calls("note marker there"), [])
+
+    def test_uninstall_stops_an_update_that_is_under_way_first(self):
+        self.leave_an_update(job=True)
+        run = self.uninstall()
+        self.assertEqual(run.code, 0, run.err)
+        self.assertEverythingRemoved()
+        self.assertIsNone(self.mac.job("system", UPDATE_JOB))
+        calls = self.mac.calls()
+        order = [self.index_of(calls, prefix) for prefix in (
+            "sudo ", "launchctl bootout system/" + UPDATE_JOB, "helper %s admin restore-all" % NEW)]
+        order.append(calls.index("launchctl bootout system/" + HELPER))
+        self.assertEqual(order, sorted(order))
+        self.assertEqual(calls.count("launchctl bootout system/" + HELPER), 1)
+        # With the marker in place a helper that is stopped keeps the apps frozen: it is gone
+        # before the helper is asked for anything.
+        self.assertEqual(self.mac.calls("note marker there"), [])
+        self.assertIn("Stopping the update that is under way", run.out)
+
+    def test_update_job_that_does_not_leave_launchd_is_said(self):
+        self.leave_an_update(job=True)
+        stub = os.path.join(self.mac.root, "bin", "launchctl")
+        os.rename(stub, stub + ".real")
+        write(stub, '#!/bin/bash\nif [ "$1 $2" = "bootout system/%s" ]; then printf "launchctl %%s\\n" "$*" >>"$ZC_FAKE/calls.log"; exit 36; fi\n'
+              'exec "%s.real" "$@"\n' % (UPDATE_JOB, stub))
+        os.chmod(stub, 0o755)
+        run = self.uninstall()
+        self.assertEqual(run.code, 3)
+        self.assertIn("launchd still has the update's job: system/" + UPDATE_JOB, run.err)
+        # A minute: the update puts things back before it ends.
+        self.assertEqual(len(self.mac.calls("launchctl print system/" + UPDATE_JOB)), 122)
+        self.assertIsNone(self.mac.job("system", HELPER), "the rest goes all the same")
+
+    def test_dry_run_names_the_update_job(self):
+        self.leave_an_update(job=True)
+        before = snapshot(self.mac.root)
+        run = self.uninstall("--dry-run")
+        self.assertEqual(run.code, 0, run.err)
+        self.assertIn("stop an update that is under way, if there is one: system/" + UPDATE_JOB, run.out)
+        self.assertEqual(snapshot(self.mac.root), before)
+        self.assertIsNotNone(self.mac.job("system", UPDATE_JOB))
+
     def test_helper_that_cannot_put_everything_back_removes_nothing(self):
         run = self.uninstall(FAKE_RESTORE_ALL_EXIT="6")
         self.assertEqual(run.code, 6)
