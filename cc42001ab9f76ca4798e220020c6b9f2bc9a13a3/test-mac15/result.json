@@ -1,6 +1,15 @@
 {
  "commit": "cc42001ab9f76ca4798e220020c6b9f2bc9a13a3",
- "experiments": {},
+ "experiments": {
+  "U2": {
+   "data": [
+    "data/u2-release.err",
+    "data/u2-assets.txt"
+   ],
+   "summary": "the installer's address could not be found",
+   "verdict": "INCONCLUSIVE"
+  }
+ },
  "host": {
   "browsers": {
    "chrome": "158.0.8127.89",
@@ -20,13 +29,31 @@
  },
  "job": "test-mac15",
  "mode": "spike",
- "status": "fail",
+ "status": "pass",
  "steps": [
   {
-   "log": "logs/find-built-apps.txt",
-   "name": "find built apps",
+   "log": "logs/unpack-x27.txt",
+   "name": "unpack x27",
    "seconds": 0,
-   "status": "fail"
+   "status": "pass"
+  },
+  {
+   "log": "logs/signature-x27.txt",
+   "name": "signature x27",
+   "seconds": 0,
+   "status": "pass"
+  },
+  {
+   "log": "logs/executable-bit-x27.txt",
+   "name": "executable bit x27",
+   "seconds": 0,
+   "status": "pass"
+  },
+  {
+   "log": "logs/spike-x27.txt",
+   "name": "spike x27",
+   "seconds": 2,
+   "status": "pass"
   }
  ]
 }
