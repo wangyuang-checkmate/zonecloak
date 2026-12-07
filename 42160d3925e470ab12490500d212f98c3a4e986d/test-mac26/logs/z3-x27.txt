@@ -1,0 +1,50 @@
+[05:09:18] step: z3: prepare: mihomo, the auth harness, the fixture (x27)
+[05:09:23] step: z3: the field's Mac: Location Services on, a person's computer name, no HostName (x27)
+[05:09:25] step: z3: the released 0.3.0, with apps protected (x27)
+[05:09:30] step: z3: install (the README's pipe) (x27)
+[05:09:34] step: z3: after the update from 0.3.0 the helper protects the same apps (x27)
+[05:09:35] step: z3: every part installed as it should be (x27)
+[05:09:36] step: z3: the agent under launchd (H2-gui) (x27)
+[05:09:55] step: z3: the installed agent's item is in the menu bar (x27)
+[05:09:58] step: z3: the helper's self-test reaches the window (x27)
+[05:09:59] step: z3: the fixes: Location Services off, the model's names (x27)
+[05:10:00] step: z3: a VPN: a node and a client core with TUN (x27)
+[05:10:02] step: z3: the exit is confirmed through the node and the zone follows (x27)
+[05:10:16] step: z3: the protected apps run while the lock is clear (x27)
+[05:10:31] step: z3: the core stops: frozen within 1 s (x27)
+[05:10:32] step: z3: a protected app opened during the freeze is stopped (x27)
+[05:10:33] step: z3: the core comes back: running once confirmed (x27)
+[05:10:49] step: z3: the node changes: frozen until confirmed (x27)
+[05:10:54] step: z3: the session ends: running; it resumes: frozen (x27)
+[05:11:10] step: z3: the DNS on this Mac's loopback, fake-IP: running, the exit confirmed (x27)
+[05:12:19] step FAILED (1): z3: the DNS on this Mac's loopback, fake-IP: running, the exit confirmed (x27)
+[Done] Wi‑Fi name kept out of ipconfig
+  ipconfig does not name the Wi‑Fi network this Mac is on.
+COMMAND   PID USER   FD   TYPE             DEVICE SIZE/OFF NODE NAME
+mihomo  94970 root    5u  IPv4 0x7d7ea6d8659a09ea      0t0  UDP 127.0.0.1:53
+Python  95507 root    3u  IPv4 0x4a5c25f7e29716d6      0t0  UDP 127.0.0.2:53
+DNS configuration
+
+resolver #1
+  nameserver[0] : 127.0.0.1
+  flags    : Request A records, Request AAAA records
+  reach    : 0x00030002 (Reachable,Local Address,Directly Reachable Address)
+
+resolver #2
+  domain   : local
+  options  : mdns
+  timeout  : 5
+  flags    : Request A records
+  reach    : 0x00000000 (Not Reachable)
+  order    : 300000
+
+resolver #3
+  domain   : 254.169.in-addr.arpa
+  options  : mdns
+  timeout  : 5
+  flags    : Request A records
+[05:12:19] step: z3: the administrator's approval, measured (H1-auth) (x27)
+[05:12:29] skip: z3: the agent's own administrator path (x27) (a real click only; the helper's side is measured by the H1-auth step)
+[05:12:29] step: z3: uninstall: the zone is back, nothing is left (x27)
+[05:12:44] step: z3: uninstall put Location Services and the names back (x27)
+[05:12:44] verdict: Z3 = FAIL (see the z3 steps)
