@@ -713,12 +713,20 @@ public enum HelperUpdate {
     }
 
     /// The lock a helper on probation goes by, from the one the facts gave: a freeze is taken as
-    /// decided, a thaw is not. What was frozen stays frozen, with no reason named and no clear
-    /// period running, exactly like a helper that has just started (`LockState.fresh`); the thaw
-    /// delay begins once probation is over.
-    public static func probationLock(decided: LockState, previous: LockState) -> LockState {
-        guard previous.frozen, !decided.frozen else { return decided }
-        return LockState(frozen: true, since: previous.since)
+    /// decided, a thaw is not. What was frozen stays frozen, and no clear period runs, exactly
+    /// like a helper that has just started (`LockState.fresh`); the whole thaw delay begins once
+    /// probation is over.
+    ///
+    /// Only while the lock applies at all (`enabled`: protection is on and no session is ending).
+    /// With protection off nothing is frozen and nothing may be: a helper on probation must not
+    /// stop the apps of a user who switched the protection off, and an app that is asked to quit
+    /// at logout must be able to answer.
+    public static func probationLock(decided: LockState, previous: LockState, enabled: Bool) -> LockState {
+        guard enabled, previous.frozen else { return decided }
+        guard decided.frozen else { return LockState(frozen: true, since: previous.since) }
+        var held = decided
+        held.clearSince = nil
+        return held
     }
 
     /// What the helper does about the marker file when it looks at it (at its start and at every

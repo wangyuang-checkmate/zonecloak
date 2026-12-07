@@ -41,6 +41,9 @@ public enum AgentHelperLink {
         // every new request refused meanwhile (field review W6).
         case .admin: return 3600
         case .selfTest: return 60
+        // The helper copies and hashes up to 64 MiB, unpacks it and has codesign verify the
+        // bundle before it answers.
+        case .installUpdate: return 180
         case .status, .heartbeat, .submitExit, .sessionEnding, .sessionResumed: return 5
         }
     }

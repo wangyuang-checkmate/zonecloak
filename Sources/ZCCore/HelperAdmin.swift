@@ -27,6 +27,10 @@ public enum HelperAdminCommand: Equatable, Sendable, Codable, CustomStringConver
     case restoreAll
     /// The read-only self-test.
     case selfTest(json: Bool)
+    /// Lets every protected app that is stopped go on, and changes nothing in the record
+    /// (0.4.0): the update job's last resort when it ends with no helper left running
+    /// (`HelperUpdate.adminThaw`). With a helper running it does nothing.
+    case thaw
 
     public static let usage = """
         usage: dev.lumen.helper admin status [--json]
@@ -34,6 +38,7 @@ public enum HelperAdminCommand: Equatable, Sendable, Codable, CustomStringConver
                dev.lumen.helper admin set-enabled on|off
                dev.lumen.helper admin restore-all
                dev.lumen.helper admin self-test [--json]
+               dev.lumen.helper admin thaw
         """
 
     /// The arguments after "admin". `nil` for anything else.
@@ -58,6 +63,8 @@ public enum HelperAdminCommand: Equatable, Sendable, Codable, CustomStringConver
             }
         case "restore-all":
             return rest.isEmpty ? .restoreAll : nil
+        case "thaw":
+            return rest.isEmpty ? .thaw : nil
         default:
             return nil
         }
@@ -71,10 +78,12 @@ public enum HelperAdminCommand: Equatable, Sendable, Codable, CustomStringConver
     }
 
     /// Whether the command changes the record (and so needs the helper, or the record's lock).
+    /// `thaw` changes no record, and is here all the same: what it does depends on whether a
+    /// helper runs, and holding the record's lock is how `admin` knows that none does.
     public var changes: Bool {
         switch self {
         case .status, .selfTest: return false
-        case .setProtected, .setEnabled, .restoreAll: return true
+        case .setProtected, .setEnabled, .restoreAll, .thaw: return true
         }
     }
 
@@ -96,6 +105,7 @@ public enum HelperAdminCommand: Equatable, Sendable, Codable, CustomStringConver
             self = .setProtected(paths)
         case "setEnabled": self = .setEnabled(try container.decode(Bool.self, forKey: .enabled))
         case "restoreAll": self = .restoreAll
+        case "thaw": self = .thaw
         default: throw DecodingError.dataCorruptedError(forKey: .command, in: container, debugDescription: "unknown command")
         }
     }
@@ -117,6 +127,8 @@ public enum HelperAdminCommand: Equatable, Sendable, Codable, CustomStringConver
             try container.encode(on, forKey: .enabled)
         case .restoreAll:
             try container.encode("restoreAll", forKey: .command)
+        case .thaw:
+            try container.encode("thaw", forKey: .command)
         }
     }
 
@@ -127,6 +139,7 @@ public enum HelperAdminCommand: Equatable, Sendable, Codable, CustomStringConver
         case .setProtected(let paths): return "set protected (\(paths.count) apps)"
         case .setEnabled(let on): return on ? "enable protection" : "disable protection"
         case .restoreAll: return "restore all"
+        case .thaw: return "thaw"
         }
     }
 
