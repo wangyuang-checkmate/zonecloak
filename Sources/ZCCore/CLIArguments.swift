@@ -34,6 +34,8 @@ public enum CLIArguments {
               doctor                          ask the system helper for its read-only self-test
               show [overview|apps|zone|check|settings]
                                               open the ZoneCloak window, on that page
+              update [check|install|status]   look for a new version now, install the one that is waiting,
+                                              or say how updates stand (status when nothing is named)
               restore                         undo what ZoneCloak changed in your own settings
               autostart off                   remove the login item of ZoneCloak 0.2
               quit                            quit ZoneCloak (its LaunchAgent starts it again; protection
@@ -54,6 +56,8 @@ public enum CLIArguments {
               doctor                          请系统助手运行只读自检
               show [overview|apps|zone|check|settings]
                                               打开 ZoneCloak 的窗口，并停在指定的那一页
+              update [check|install|status]   立即检查新版本、安装已经等着的新版本，
+                                              或者说明更新的情况（不写时为 status）
               restore                         撤销 ZoneCloak 在你自己的设置里做过的改动
               autostart off                   移除 ZoneCloak 0.2 的登录项
               quit                            退出 ZoneCloak（它的登录代理会再次启动它；
@@ -175,6 +179,13 @@ public enum CLIArguments {
             default:
                 return .failure(UsageError(ruleUsage))
             }
+        case "update":
+            // One of three words, or none: nothing here can name a version, an address or a file.
+            if rest.isEmpty { return .success(Invocation(command: .update(.status))) }
+            guard rest.count == 1, let verb = UpdateVerb(rawValue: rest[0]) else {
+                return .failure(UsageError(Strings.text(.updCliUsage, language)))
+            }
+            return .success(Invocation(command: .update(verb)))
         case "enable": return noArguments(.setEnabled(true))
         case "disable": return noArguments(.setEnabled(false))
         case "autostart":

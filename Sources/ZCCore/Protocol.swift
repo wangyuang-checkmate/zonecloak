@@ -54,6 +54,10 @@ public enum CLICommand: Equatable, Sendable {
     /// For the test scripts: what the agent does when the system announces that the user's session
     /// ends (`ending`, as `willPowerOffNotification`), or that it goes on after all.
     case debugSession(ending: Bool)
+    /// Updates (0.4.0): look at the channel now, install the release that is waiting, or say how
+    /// things stand. One of three words and nothing else: no version, no address and no file can
+    /// be named, so what is fetched and installed is only ever what the agent derives itself.
+    case update(UpdateVerb)
 }
 
 public struct CLIRequest: Equatable, Sendable {
@@ -197,7 +201,7 @@ public enum CLIProtocol {
             guard enforce == "auto" || enforce == "ask" else { throw ProtocolError.invalid("enforce") }
         case .debugShowMenu(let hold):
             guard hold.isFinite, hold >= 0, hold <= 60 else { throw ProtocolError.invalid("holdSeconds") }
-        case .status, .doctor, .environment, .relaunchAll, .restore, .setEnabled, .setStartAtLogin, .quit, .version:
+        case .status, .doctor, .environment, .relaunchAll, .restore, .setEnabled, .setStartAtLogin, .quit, .version, .update:
             break
         }
     }
@@ -279,6 +283,9 @@ public enum CLIProtocol {
         case .debugSession(let ending):
             object["command"] = "debugSession"
             object["ending"] = ending
+        case .update(let verb):
+            object["command"] = "update"
+            object["verb"] = verb.rawValue
         }
         let data = try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
         guard data.count <= maxRequestBytes else { throw ProtocolError.tooLarge }
@@ -310,6 +317,7 @@ public enum CLIProtocol {
         var close: Bool?
         var control: String?
         var ending: Bool?
+        var verb: String?
     }
 
     /// Strict decoding: the size limit, a known command, exactly the fields that command has, valid
@@ -404,6 +412,10 @@ public enum CLIProtocol {
         case "debugSession":
             try only("ending")
             command = .debugSession(ending: try need(wire.ending, "ending"))
+        case "update":
+            try only("verb")
+            guard let verb = UpdateVerb(rawValue: try need(wire.verb, "verb")) else { throw ProtocolError.invalid("verb") }
+            command = .update(verb)
         default:
             throw ProtocolError.unknownCommand(wire.command)
         }

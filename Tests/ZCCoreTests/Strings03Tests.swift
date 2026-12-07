@@ -35,6 +35,12 @@ final class Strings03Tests: XCTestCase {
             .confirmManualTitle: ["zone"], .stFound: ["count"], .clRead: ["mode", "tun"], .migOwnZone: ["app"], .migRealZone: ["app"],
             .migNotInstalled: ["app"], .migOutside: ["app"], .migVPNClient: ["app"], .migListFull: ["app"], .migUnusable: ["count"],
             .menuWhy: ["kinds"], .menuMoreToDo: ["count"],
+            // Updates (0.4.0): a version, or how long ago.
+            .updUpToDate: ["when"], .updCheckFailed: ["when"], .updAvailable: ["version"], .updNeedsNewerSystem: ["version"],
+            .updDownloading: ["version"], .updDownloadFailed: ["version"], .updWaitingQuiet: ["version"], .updInstalling: ["version"],
+            .updInstalled: ["version"], .updFailedSwap: ["version"], .updCardAvailableTitle: ["version"], .updNoticeAvailable: ["version"],
+            .updNoticeFailedSwap: ["version"], .updAgoMinutes: ["count"], .updAgoHours: ["count"], .updAgoDays: ["count"],
+            .updFailedIncomplete: ["version"],
         ]
         for key in added {
             XCTAssertEqual(Strings.parameters(of: Strings.template(key, .en)), expected[key] ?? [], key.rawValue)

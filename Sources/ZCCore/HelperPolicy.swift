@@ -1163,12 +1163,16 @@ public enum HelperRequest: Equatable, Sendable, Codable, CustomStringConvertible
     /// A request that changes what is protected or what the system is made to show, with the
     /// administrator's authorisation for it.
     case admin(AdminRequest, authorization: AdminAuthorization)
+    /// Install the update the agent downloaded (0.4.0). No administrator and no password: the
+    /// helper installs only what it can prove itself (`HelperUpdate.judge`), so the request says
+    /// nothing but where the two files are, and is answered with `HelperReply.update`.
+    case installUpdate(UpdateSubmission)
 
     /// Requests that change what is protected or what the system is made to show.
     public var needsAdmin: Bool {
         switch self {
         case .admin: return true
-        case .status, .heartbeat, .submitExit, .sessionEnding, .sessionResumed, .selfTest: return false
+        case .status, .heartbeat, .submitExit, .sessionEnding, .sessionResumed, .selfTest, .installUpdate: return false
         }
     }
 
@@ -1190,6 +1194,8 @@ public enum HelperRequest: Equatable, Sendable, Codable, CustomStringConvertible
         case .admin(let request, let authorization):
             guard authorization.isWellFormed else { throw HelperMessageError.authorization }
             try request.validate(catalog: catalog, userHome: userHome)
+        case .installUpdate(let submission):
+            guard submission.isWellFormed(userHome: userHome) else { throw HelperMessageError.path }
         }
     }
 
@@ -1212,6 +1218,7 @@ public enum HelperRequest: Equatable, Sendable, Codable, CustomStringConvertible
         case .sessionResumed: return "sessionResumed"
         case .selfTest: return "selfTest"
         case .admin(let request, _): return request.name
+        case .installUpdate: return "installUpdate"
         }
     }
 
@@ -1230,6 +1237,8 @@ public enum HelperRequest: Equatable, Sendable, Codable, CustomStringConvertible
             try container.encode(ReportWire(report), forKey: "report")
         case .submitExit(let exit):
             try container.encode(exit, forKey: "exit")
+        case .installUpdate(let submission):
+            try container.encode(submission, forKey: "update")
         case .admin(let request, let authorization):
             if !authorization.externalForm.isEmpty {
                 try container.encode(authorization.externalForm.base64EncodedString(), forKey: "authorization")
@@ -1285,6 +1294,9 @@ public enum HelperRequest: Equatable, Sendable, Codable, CustomStringConvertible
         case "selfTest":
             try fields()
             self = .selfTest
+        case "installUpdate":
+            try fields("update")
+            self = .installUpdate(try container.decode(UpdateSubmission.self, forKey: "update"))
         case "setProtected":
             let authorization = try admin("apps")
             self = .admin(.setProtected(try container.decode([AppWire].self, forKey: "apps").map(\.app)), authorization: authorization)
@@ -1322,6 +1334,7 @@ public enum HelperRequest: Equatable, Sendable, Codable, CustomStringConvertible
         case .sessionResumed: return "session resumed"
         case .selfTest: return "self-test"
         case .admin(let request, _): return request.description
+        case .installUpdate: return "install update"
         }
     }
 
@@ -1337,6 +1350,10 @@ public enum HelperReply: Equatable, Sendable, Codable, CustomStringConvertible, 
     /// An administrator's authorisation is needed for this request and none valid came with it.
     case needsAdmin
     case status(HelperStatus)
+    /// The answer to `installUpdate`: accepted with the version, or refused with the class and
+    /// kind of the refusal. The one refusal that says why: what it names is a closed set, and the
+    /// agent's words to the user go by the class (`UpdateRefusalClass`).
+    case update(UpdateReply)
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: WireKey.self)
@@ -1344,6 +1361,9 @@ public enum HelperReply: Equatable, Sendable, Codable, CustomStringConvertible, 
         case .accepted: try container.encode("accepted", forKey: "reply")
         case .refused: try container.encode("refused", forKey: "reply")
         case .needsAdmin: try container.encode("needsAdmin", forKey: "reply")
+        case .update(let reply):
+            try container.encode("update", forKey: "reply")
+            try container.encode(reply, forKey: "update")
         case .status(let status):
             try container.encode("status", forKey: "reply")
             try container.encode(status, forKey: "status")
@@ -1365,6 +1385,9 @@ public enum HelperReply: Equatable, Sendable, Codable, CustomStringConvertible, 
         case "status":
             try WireKey.expect(["reply", "status"], in: container)
             self = .status(try container.decode(HelperStatus.self, forKey: "status"))
+        case "update":
+            try WireKey.expect(["reply", "update"], in: container)
+            self = .update(try container.decode(UpdateReply.self, forKey: "update"))
         default:
             throw DecodingError.dataCorruptedError(forKey: "reply", in: container, debugDescription: "unknown reply")
         }
@@ -1376,6 +1399,7 @@ public enum HelperReply: Equatable, Sendable, Codable, CustomStringConvertible, 
         case .refused: return "refused"
         case .needsAdmin: return "needs an administrator"
         case .status(let status): return "\(status)"
+        case .update(let reply): return "\(reply)"
         }
     }
 

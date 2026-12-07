@@ -688,6 +688,56 @@ public enum StringKey: String, CaseIterable, Sendable {
 
     // MARK: 0.4.0 — updates. The texts are in StringsUpdate.swift.
 
+    case updSection
+    case updAbout
+    case updModeTitle
+    case updModeAutomatic
+    case updModeNotify
+    case updModeOff
+    case updCheckNow
+    case updInstall
+    case updStatusLabel
+    case updNoRepository
+    case updNever
+    case updChecking
+    case updUpToDate
+    case updCheckFailed
+    case updAvailable
+    case updNeedsNewerSystem
+    case updDownloading
+    case updDownloadFailed
+    case updWaitingQuiet
+    case updInstalling
+    case updInstalled
+    case updFailedProvenance
+    case updFailedNotApplicable
+    case updFailedLocal
+    case updFailedSwap
+    case updFailedSwapNoCommand
+    case updNoTunnelNote
+    case updConfirmCheckTitle
+    case updConfirmInstallTitle
+    case updConfirmOffVPNText
+    case updConfirmContinue
+    case updCardAvailableTitle
+    case updCardAvailableText
+    case updCardFailedTitle
+    case updNoticeAvailable
+    case updNoticeFailedSwap
+    case updAgoNow
+    case updAgoMinutes
+    case updAgoHours
+    case updAgoDays
+    case updMsgBusy
+    case updMsgNothingToInstall
+    case updMsgRouteChanged
+    case updFailedIncomplete
+    case updFailedIncompleteNoCommand
+    case updCliNeedsWindow
+    case updCliCheckStarted
+    case updCliInstallStarted
+    case updCliUsage
+
     // (update keys go above this line)
 
     // MARK: 0.4.0 — a VPN with its own daemon (Mullvad). The texts are in StringsDaemonVPN.swift.

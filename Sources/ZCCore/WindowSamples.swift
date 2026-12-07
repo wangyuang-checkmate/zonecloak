@@ -11,6 +11,8 @@ public enum WindowSamples {
         "checkFailed", "environmentRunning", "environmentFound", "environmentClean", "manyApps", "longNames",
         "notInstalled", "helperSilent", "sessionEnding", "exitNotTaken", "notInstalledDevBuild", "notInstalledQuit",
         "confirmManualZone",
+        "updateUpToDate", "updateAvailable", "updateWaiting", "updateInstalling", "updateInstalled", "updateFailedSwap",
+        "updateRefused", "updateOffVPN",
     ]
 
     /// The page each sample is about: where the window opens it.
@@ -271,9 +273,47 @@ public enum WindowSamples {
             ui.page = .apps
             ui.message = WindowUIState.Message(text: Strings.text(.msgRefused, .en), tone: .problem)
         default:
-            return nil
+            guard let update = updateSample(name) else { return nil }
+            made.update = update.view
+            if case .installed(let version) = update.view.status { made.version = version.description }
+            ui.page = update.page
+            ui.pending = update.pending
         }
         return Sample(input: made, ui: ui)
+    }
+
+    /// The samples about updates (0.4.0): the usual Mac, with the updater in one state each. The
+    /// version offered is made up, like the archive's digest.
+    private static func updateSample(_ name: String) -> (view: UpdateView, page: WindowPage, pending: WindowAction?)? {
+        guard let version = ReleaseVersion("0.4.1") else { return nil }
+        let digest = String(repeating: "5a", count: 32)
+        func failed(_ kind: UpdateFailureKind, proven: ReleaseVersion? = nil) -> UpdateStatus {
+            .failed(UpdateState.Failure(zipSHA256: digest, kind: kind, at: now - 600, provenVersion: proven))
+        }
+        switch name {
+        case "updateUpToDate":
+            return (UpdateView(status: .upToDate(checkedAt: now - 2 * 3600)), .settings, nil)
+        case "updateAvailable":
+            // The user chose to be told: the overview offers the install.
+            return (UpdateView(mode: .notify, status: .available(version)), .overview, nil)
+        case "updateWaiting":
+            return (UpdateView(status: .waitingForQuiet(version), downloaded: true), .settings, nil)
+        case "updateInstalling":
+            return (UpdateView(status: .installing(version), canCheck: false, downloaded: true), .settings, nil)
+        case "updateInstalled":
+            return (UpdateView(status: .installed(version)), .settings, nil)
+        case "updateFailedSwap":
+            // Proven by the helper, and then not put in place: the one failure with a command.
+            return (UpdateView(status: failed(.swap(.helperNotStarted), proven: version)), .overview, nil)
+        case "updateRefused":
+            // Not the published build: said, and nothing offered.
+            return (UpdateView(status: failed(.refused(.provenance))), .overview, nil)
+        case "updateOffVPN":
+            // "Check now" without the VPN: asked first.
+            return (UpdateView(status: .checkFailed(at: now - 26 * 3600), tunnel: false), .settings, .checkForUpdates)
+        default:
+            return nil
+        }
     }
 
     /// What the environment check finds on a Mac in the state 0.2 leaves it: the VPN carries

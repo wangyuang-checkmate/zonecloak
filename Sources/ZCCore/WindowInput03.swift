@@ -136,6 +136,9 @@ public struct WindowInput03: Sendable {
     /// The user's home folder, for ~/Applications.
     public var userHome: String
     public var now: Timestamp
+    /// Updates as the updater sees them (`UpdateCoordinator.view`). Until the agent sets it: the
+    /// user's choice at its default and nothing checked yet.
+    public var update = UpdateView()
 
     public init(protection: ProtectionSnapshot, helper: HelperStatus?, client: ClientObservation? = nil, dnsFakeIP: Bool? = nil,
                 exitEvidence: ExitProposalSubmission.Evidence? = nil, agentFixes: [FixID: FixStatus] = [:],

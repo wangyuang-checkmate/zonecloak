@@ -758,6 +758,10 @@ public final class Service {
         case .debugSession:
             // 0.2's engine has no protection to hand over: nothing to drive.
             reply(failed("no session hook in this service"))
+
+        case .update:
+            // 0.2's engine has no updater.
+            reply(failed("no updater in this service"))
         }
     }
 
