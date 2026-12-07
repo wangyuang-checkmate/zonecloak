@@ -57,9 +57,13 @@ public final class ClientReader {
 /// agent seconds after a TUN stops (its routing socket sees it at once, the agent hears it with the
 /// next status): a request in between would leave by the physical interface, and the echo or
 /// geolocation service would see this network's own address (review: agent-gate-lags-tunnel).
+///
+/// What comes back is bounded here, not only where it is decoded: no more than the decoders read
+/// is taken from the network at all, and no redirect is followed (the services answer where they
+/// are asked; a redirect would send the next request, from this Mac's exit, to a host nobody chose).
 public final class ExitTransport {
     static let userAgent = "curl/8.7.1"
-    private let session: URLSession
+    private let session: CappedSession
 
     public init() {
         let configuration = URLSessionConfiguration.ephemeral
@@ -73,7 +77,7 @@ public final class ExitTransport {
         configuration.timeoutIntervalForRequest = 8
         configuration.timeoutIntervalForResource = 10
         configuration.waitsForConnectivity = false
-        session = URLSession(configuration: configuration)
+        session = CappedSession(configuration: configuration)
     }
 
     /// One GET; `completion` runs on the main queue. Not sent, and answered "no route", when the
@@ -91,20 +95,19 @@ public final class ExitTransport {
         }
     }
 
-    private static func send(_ url: URL, on session: URLSession, completion: @escaping (SyncAnswer) -> Void) {
-        session.dataTask(with: url) { data, response, error in
+    private static func send(_ url: URL, on session: CappedSession, completion: @escaping (SyncAnswer) -> Void) {
+        session.get(url, cap: Decoders.maxBodyBytes) { result in
             let answer: SyncAnswer
-            if let error = error as? URLError {
-                answer = .failure(error.code == .timedOut ? .timeout : .noRoute)
-            } else if error != nil {
-                answer = .failure(.noRoute)
-            } else if let http = response as? HTTPURLResponse, http.statusCode != 200 {
-                answer = .failure(.http(http.statusCode))
-            } else {
-                answer = .body(data ?? Data())
+            switch result {
+            case .success(let data): answer = .body(data)
+            case .failure(.timeout): answer = .failure(.timeout)
+            case .failure(.http(let status)): answer = .failure(.http(status))
+            // An answer, but not one any decoder takes: too long, or a redirect elsewhere.
+            case .failure(.tooLarge), .failure(.redirectRefused): answer = .failure(.undecodable)
+            case .failure(.unreachable), .failure(.file): answer = .failure(.noRoute)
             }
             DispatchQueue.main.async { completion(answer) }
-        }.resume()
+        }
     }
 }
 

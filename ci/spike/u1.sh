@@ -203,17 +203,24 @@ u2() {
   # The newest stable installer, from the project's own releases. The names of the assets are
   # kept: the first round found none it recognised.
   env -u GH_TOKEN -u GITHUB_TOKEN curl -fsSL --retry 3 --max-time 60 \
-    https://api.github.com/repos/mullvad/mullvadvpn-app/releases/latest >"$r2_dir/mullvad-release.json" 2>"$data/u2-release.err" || true
+    "https://api.github.com/repos/mullvad/mullvadvpn-app/releases?per_page=40" >"$r2_dir/mullvad-release.json" 2>"$data/u2-release.err" || true
   url="$(python3 - "$r2_dir/mullvad-release.json" "$data/u2-assets.txt" <<'PY'
 import json, re, sys
+# The project's "latest" release is whichever platform was released last (round 2 found an
+# Android one): the newest releases are listed, and the first stable one with a Mac installer taken.
 try:
-    release = json.load(open(sys.argv[1], encoding="utf-8"))
-    assets = [(a.get("name", ""), a.get("browser_download_url", "")) for a in release.get("assets", [])]
+    releases = json.load(open(sys.argv[1], encoding="utf-8"))
+    releases = [r for r in releases if isinstance(r, dict) and not r.get("prerelease") and not r.get("draft")]
 except Exception as error:
-    assets = []
+    releases = []
     open(sys.argv[2], "w").write("unreadable: %s\n" % type(error).__name__)
-else:
-    open(sys.argv[2], "w").write("".join(name + "\n" for name, _ in assets) or "no assets\n")
+assets = []
+with open(sys.argv[2], "a") as listing:
+    for release in releases:
+        named = [(a.get("name", ""), a.get("browser_download_url", "")) for a in release.get("assets", [])]
+        listing.write("%s: %s\n" % (release.get("tag_name"), " ".join(name for name, _ in named if name.endswith(".pkg")) or "no .pkg"))
+        if not assets and any(name.endswith(".pkg") for name, _ in named):
+            assets = named
 # The installer for every Mac first, then one for Apple silicon.
 for pattern in (r"MullvadVPN-[0-9.]+\.pkg", r"MullvadVPN-[0-9.]+[_-](arm64|aarch64|universal)\.pkg"):
     for name, address in assets:
@@ -222,14 +229,6 @@ for pattern in (r"MullvadVPN-[0-9.]+\.pkg", r"MullvadVPN-[0-9.]+[_-](arm64|aarch
             sys.exit(0)
 PY
 )"
-  if [ -z "$url" ]; then
-    # Without the API: where "latest" redirects to names the version, and the installer is named after it.
-    local tag
-    tag="$(env -u GH_TOKEN -u GITHUB_TOKEN curl -fsSI --max-time 60 -o /dev/null -w '%{redirect_url}' \
-      https://github.com/mullvad/mullvadvpn-app/releases/latest 2>>"$data/u2-release.err" | sed -n 's|.*/releases/tag/\([0-9][0-9.]*\)$|\1|p')"
-    printf 'tag from the redirect: %s\n' "${tag:-none}" >>"$data/u2-assets.txt"
-    [ -z "$tag" ] || url="https://github.com/mullvad/mullvadvpn-app/releases/download/$tag/MullvadVPN-$tag.pkg"
-  fi
   if [ -z "$url" ]; then
     verdict U2 INCONCLUSIVE "the installer's address could not be found" data/u2-release.err data/u2-assets.txt
     return 0
