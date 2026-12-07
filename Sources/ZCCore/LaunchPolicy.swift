@@ -285,7 +285,10 @@ public enum LaunchPolicy {
         public static let slowInterval = 60.0
         /// How long after a kickstart that launchd refused the job is looked at again, and how
         /// many times it is tried again in one run. The refusal may be a passing one: the
-        /// installer taking the job out of launchd between the look and the kickstart.
+        /// installer taking the job out of launchd between the look and the kickstart. It loads
+        /// the job again within seconds and then waits some twenty for this copy to leave, so
+        /// the first refusal is followed up sooner than the later ones.
+        public static let firstRetryPause = 10.0
         public static let retryPause = 60.0
         public static let retries = 3
 
@@ -351,7 +354,7 @@ public enum LaunchPolicy {
         /// launchd refused to start the job, and this agent took the state directory again.
         public mutating func refused(at mono: Double) {
             refusals += 1
-            pausedUntil = mono + JobLooks.retryPause
+            pausedUntil = mono + (refusals == 1 ? JobLooks.firstRetryPause : JobLooks.retryPause)
         }
     }
 }

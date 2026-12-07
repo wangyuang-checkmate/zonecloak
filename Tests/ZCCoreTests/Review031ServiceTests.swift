@@ -156,4 +156,28 @@ final class Review031ServiceTests: XCTestCase {
                                         || $0 == "discovering the client took 1.2 s" || $0 == "discovering the client took 1.3 s" }, "\(slow)")
         host.clientReadTakes = 0
     }
+
+    /// The agent's steps run one after the other on the main thread: one that takes long is said
+    /// in the log by its kind, with nothing of what the event carried (no address, no zone).
+    func testAStepThatTakesLongIsSaidInTheLogByItsKind() {
+        let agent = service()
+        advance(agent, 5)
+        XCTAssertFalse(host.lines.contains { $0.hasPrefix("a step took") }, "quick steps are not logged")
+        // The fake answers a read within the step that asked for it: that step takes as long.
+        host.clientReadTakes = 1.25
+        advance(agent, 6)
+        host.clientReadTakes = 0
+        let slow = host.lines.filter { $0.hasPrefix("a step took") }
+        XCTAssertFalse(slow.isEmpty)
+        XCTAssertTrue(slow.allSatisfy { $0.range(of: #"^a step took 1\.[23] s \([a-z]+\)$"#, options: .regularExpression) != nil }, "\(slow)")
+        let count = slow.count
+        advance(agent, 6)
+        XCTAssertEqual(host.lines.filter { $0.hasPrefix("a step took") }.count, count)
+        // The kind is the event's first word.
+        XCTAssertEqual(AgentService.kind(of: .tick), "tick")
+        XCTAssertEqual(AgentService.kind(of: .networkChanged), "network")
+        XCTAssertEqual(AgentService.kind(of: .dnsProbed(true, under: "0123abcd")), "dns")
+        XCTAssertEqual(AgentService.kind(of: .exitAnswer(requestID: 7, result: .failure(.timeout))), "answer")
+        XCTAssertEqual(AgentService.kind(of: .appLaunched(4242)), "app")
+    }
 }

@@ -473,10 +473,19 @@ final class LaunchPolicyTests: XCTestCase {
         // A job that runs the agent, which this agent cannot be left to yet (it owes an answer):
         // with every look for the helper until it can.
         looks = slowedDown()
-        for _ in 0..<50 {
-            looks.found(job, runsTheAgent: true, at: 160)
-            XCTAssertTrue(looks.due(at: 160))
+        XCTAssertFalse(looks.due(at: 101))
+        for look in 0..<50 {
+            // Inside the slow minute, where no look would be due otherwise.
+            looks.found(job, runsTheAgent: true, at: 100 + Double(look) * 0.01)
+            XCTAssertTrue(looks.due(at: 101))
         }
+        // And one that does not run the agent after it counts from one again.
+        for _ in 0..<(LaunchPolicy.JobLooks.eagerLooks - 1) {
+            looks.found(jobThatDoesNotRunTheAgent(), runsTheAgent: false, at: 101)
+            XCTAssertTrue(looks.due(at: 101))
+        }
+        looks.found(jobThatDoesNotRunTheAgent(), runsTheAgent: false, at: 101)
+        XCTAssertFalse(looks.due(at: 102))
     }
 
     func testTheJobsFileWrittenAnewMakesTheLooksEagerAgain() {
@@ -505,8 +514,8 @@ final class LaunchPolicyTests: XCTestCase {
         looks.note(fileStamp: 1_000)
         looks.refused(at: 100)
         looks.note(fileStamp: 2_000)
-        XCTAssertFalse(looks.due(at: 130))
-        XCTAssertTrue(looks.due(at: 160))
+        XCTAssertFalse(looks.due(at: 109))
+        XCTAssertTrue(looks.due(at: 110))
     }
 
     func testTheJobsFileIsStampedByWhenItWasWritten() throws {
@@ -526,18 +535,21 @@ final class LaunchPolicyTests: XCTestCase {
         XCTAssertEqual(LaunchPolicy.jobFileStamp(homeDirectory: home.path) ?? 0, 1_700_000_100, accuracy: 1)
     }
 
-    func testARefusedKickstartIsTriedAgainAMinuteLaterThreeTimesAtMost() {
+    func testARefusedKickstartIsTriedAgainSoonAndThenAMinuteApartThreeTimesAtMost() {
         var looks = LaunchPolicy.JobLooks()
         var time = 10.0
         for refusal in 1...LaunchPolicy.JobLooks.retries {
+            // The first refusal may be the installer between taking the job out and loading it
+            // again: followed up within the time the installer waits for this copy to leave.
+            let pause = refusal == 1 ? 10.0 : 60.0
             looks.found(job, runsTheAgent: true, at: time)
             looks.refused(at: time)
             XCTAssertFalse(looks.givenUp, "refusal \(refusal)")
-            XCTAssertFalse(looks.due(at: time + 59), "refusal \(refusal)")
+            XCTAssertFalse(looks.due(at: time + pause - 1), "refusal \(refusal)")
             // The helper found again meanwhile does not shorten the pause.
             looks.helperAppeared()
-            XCTAssertFalse(looks.due(at: time + 59), "refusal \(refusal)")
-            time += 60
+            XCTAssertFalse(looks.due(at: time + pause - 1), "refusal \(refusal)")
+            time += pause
             XCTAssertTrue(looks.due(at: time), "refusal \(refusal)")
         }
         looks.refused(at: time)
@@ -546,6 +558,7 @@ final class LaunchPolicyTests: XCTestCase {
         XCTAssertEqual(looks.refusals, 4)
         XCTAssertEqual(LaunchPolicy.JobLooks.retries, 3)
         XCTAssertEqual(LaunchPolicy.JobLooks.retryPause, 60)
+        XCTAssertEqual(LaunchPolicy.JobLooks.firstRetryPause, 10)
     }
 
     func testWhenLaunchdRefusesTheProcessTakesTheDirectoryAgainAndIsTheAgent() {

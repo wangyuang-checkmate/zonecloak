@@ -174,6 +174,8 @@ public final class AgentService {
     public private(set) var helperIsInstalled = false
     /// A read of the client that took this long is worth a line in the log.
     static let slowClientRead: Double = 1
+    /// A step of the agent's that took this long is worth one too.
+    static let slowStep: Double = 1
     /// Whether a look has told yet whether the helper is installed: before `start` the menu and
     /// the window may already ask, and "not known" is not "not installed". A look that failed
     /// (`HelperInstallation.unknown`) tells nothing: after it, this is as it was.
@@ -421,7 +423,7 @@ public final class AgentService {
         case .stays:
             jobLooks.refused(at: host.now().mono)
             host.log("launchd did not start its job: this process stays the agent, and "
-                     + (jobLooks.givenUp ? "does not ask again in this run" : "asks again in a minute"))
+                     + (jobLooks.givenUp ? "does not ask again in this run" : jobLooks.refusals == 1 ? "asks again shortly" : "asks again in a minute"))
         case .left(let asked):
             stopForGood()
             host.log("launchd's job runs the agent for this state directory now: this process leaves" + (asked ? ", and asks it for its window" : ""))
@@ -473,7 +475,19 @@ public final class AgentService {
             let actions = agent.handle(next, at: time)
             for action in actions { carryOut(action) }
             afterStep(host.now())
+            // The steps run one after the other on the main thread: one that takes long keeps
+            // every answer behind it waiting, and a new node or a drop is acted on that much
+            // later. Said in the log, with the kind of event and nothing of what it carried.
+            let took = host.now().mono - time.mono
+            if took >= AgentService.slowStep {
+                host.log("a step took \(String(format: "%.1f", took)) s (\(AgentService.kind(of: next)))")
+            }
         }
+    }
+
+    /// The first word of an event's description: what kind it was, without what it carried.
+    static func kind(of event: ProtectionAgentEvent) -> String {
+        String(String(describing: event).prefix { $0.isLetter })
     }
 
     private func carryOut(_ action: ProtectionAgentAction) {
