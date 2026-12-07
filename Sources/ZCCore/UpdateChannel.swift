@@ -113,6 +113,21 @@ public struct UpdateManifest: Equatable, Sendable, Codable, CustomStringConverti
                  minimumSystem: minimumSystem.description).encode(to: encoder)
     }
 
+    /// The manifest as the channel carries it (`stable.json`): what `zonecloak release-manifest`
+    /// prints and CI pushes to the `updates` branch. This and `parse` are the one definition of
+    /// the format; whatever this writes, `parse` reads back as the same manifest. Keys sorted, one
+    /// per line, a newline at the end: the file is read by people too, and two runs over the same
+    /// archive give the same bytes.
+    public func encoded() -> Data {
+        let wire = Wire(schema: UpdateManifest.schema, version: version.description, zip: zipName, sha256: zipSHA256, size: zipBytes,
+                        minimumSystem: minimumSystem.description)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .prettyPrinted, .withoutEscapingSlashes]
+        guard var data = try? encoder.encode(wire) else { return Data() }
+        data.append(0x0A)
+        return data
+    }
+
     /// 64 lowercase hexadecimal digits: the one way a digest is written here.
     public static func isSHA256(_ text: String) -> Bool {
         text.utf8.count == 64 && text.utf8.allSatisfy { ($0 >= 48 && $0 <= 57) || ($0 >= 97 && $0 <= 102) }
