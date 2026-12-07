@@ -152,6 +152,32 @@ def code_lines(path):
         return [(number, line.rstrip("\n")) for number, line in enumerate(handle, 1) if not line.lstrip().startswith("#")]
 
 
+def make_update_root(destination, template=TEMPLATE):
+    """The lines of ci/package.sh that cut root's part out of the installer's template for the
+    app's Contents/Resources/update-root.sh, run as they are. The rest of package.sh needs a Mac."""
+    package = read(PACKAGE)
+    start = package.index("# --- the updater's root part")
+    end = package.index("# --- end of the updater's root part", start)
+    script = "set -euo pipefail\n" + package[start:end] + '\nmake_update_root "$1" "$2"\n'
+    return subprocess.run([BASH, "-c", script, "bash", template, destination], capture_output=True, text=True, timeout=60)
+
+
+_UPDATE_ROOT = []
+
+
+def update_root_text():
+    """What package.sh puts into every app as update-root.sh (made once for the whole run)."""
+    if not _UPDATE_ROOT:
+        work = tempfile.mkdtemp(prefix="zc-update-root-")
+        try:
+            done = make_update_root(os.path.join(work, "update-root.sh"))
+            assert done.returncode == 0, done.stderr
+            _UPDATE_ROOT.append(read(os.path.join(work, "update-root.sh")))
+        finally:
+            shutil.rmtree(work)
+    return _UPDATE_ROOT[0]
+
+
 class FakeMac:
     """One throw-away machine.
 
@@ -3296,6 +3322,86 @@ class StaticTests(unittest.TestCase):
         self.assertEqual(done.returncode, 1)
         self.assertIn(b"still has a placeholder", done.stderr)
         self.assertNotIn(b"reached the end", done.stdout)
+
+
+class UpdateRootScriptTests(unittest.TestCase):
+    """update-root.sh, which an update runs as root from the new app: root_part of the installer,
+    cut out of the template by ci/package.sh. One text, not a copy."""
+
+    HEADER_LINES = 4
+
+    def setUp(self):
+        self.work = os.path.realpath(tempfile.mkdtemp(prefix="zc-update-root-"))
+        self.addCleanup(shutil.rmtree, self.work)
+        self.made = os.path.join(self.work, "update-root.sh")
+
+    def template_with(self, change):
+        path = os.path.join(self.work, "install.sh.in")
+        write(path, change(read(TEMPLATE)))
+        return path
+
+    def test_it_is_root_part_as_it_stands_in_the_template(self):
+        done = make_update_root(self.made)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        template = read(TEMPLATE)
+        begin = template.index("\n  # >>> root_part begins")
+        begin = template.index("\n", begin + 1) + 1
+        end = template.index("  # <<< root_part ends")
+        cut = template[begin:end]
+        start = template.index("  root_part() {\n")
+        function = template[start:template.index("\n  }\n", start) + len("\n  }\n")]
+        self.assertTrue(cut.endswith(function), "the cut ends where root_part ends")
+        self.assertLess(len(cut) - len(function), 200, "and holds nothing before it but shellcheck's line")
+        text = read(self.made)
+        lines = text.split("\n")
+        self.assertEqual(lines[0], "#!/bin/bash")
+        for line in lines[1:self.HEADER_LINES]:
+            self.assertTrue(line.startswith("# "), line)
+        self.assertEqual(text, "\n".join(lines[:self.HEADER_LINES]) + "\n" + cut + 'root_part "$@"\n')
+        self.assertEqual(mode_of(self.made), 0o755)
+        self.assertEqual(re.findall(r"@[A-Z][A-Z0-9_]*@", text), [])
+        parsed = subprocess.run([BASH, "-n", self.made], capture_output=True, text=True, timeout=60)
+        self.assertEqual(parsed.returncode, 0, parsed.stderr)
+
+    def test_it_is_the_same_for_every_build(self):
+        # Nothing of a build is inside root_part: cut out of a filled-in installer, it is the same.
+        filled = self.template_with(lambda text: text.replace("@VERSION@", NEW).replace("@ZIP_NAME@", ZIP_NAME)
+                                    .replace("@ZIP_SHA256@", "0" * 64).replace("@REPO@", REPO))
+        self.assertEqual(make_update_root(self.made, filled).returncode, 0)
+        self.assertEqual(read(self.made), update_root_text())
+
+    def test_a_template_it_cannot_be_cut_out_of_stops_the_packaging(self):
+        marker = "  # >>> root_part begins (ci/package.sh cuts from the next line on)\n"
+        ending = "  # <<< root_part ends (ci/package.sh cuts up to the line before this one)\n"
+        self.assertIn(marker, read(TEMPLATE))
+        self.assertIn(ending, read(TEMPLATE))
+        for name, change, says in (
+                ("no first marker", lambda text: text.replace(marker, ""), "marker lines"),
+                ("no last marker", lambda text: text.replace(ending, ""), "marker lines"),
+                ("two first markers", lambda text: text.replace(marker, marker + marker), "marker lines"),
+                ("markers around something else", lambda text: text.replace("  root_part() {\n", "  other_part() {\n"), "is not root_part"),
+                ("more after the function", lambda text: text.replace(ending, "  tell again\n" + ending), "is not root_part"),
+                ("a placeholder inside", lambda text: text.replace('    r_label=\'dev.lumen.helper\'\n', "    r_label='@LABEL@'\n", 1), "placeholder"),
+                ("a syntax error inside", lambda text: text.replace("    r_exists() {", "    r_exists() { if", 1), "")):
+            with self.subTest(name):
+                done = make_update_root(self.made, self.template_with(change))
+                self.assertEqual(done.returncode != 0, True, done.stdout)
+                self.assertIn(says, done.stderr)
+
+    def test_packaging_makes_it_before_anything_is_signed(self):
+        # The app's signature seals its resources: a file added afterwards would break the seal.
+        package = read(PACKAGE)
+        call = '\nmake_update_root scripts/install.sh.in "$app/Contents/Resources/update-root.sh"\n'
+        self.assertEqual(package.count(call), 1)
+        self.assertLess(package.index(call), package.index("\ncodesign --force"))
+        self.assertLess(package.index("\nmake_update_root() {"), package.index(call))
+
+    def test_it_passes_shellcheck(self):
+        if not shutil.which("shellcheck"):
+            self.skipTest("no shellcheck on this machine")
+        self.assertEqual(make_update_root(self.made).returncode, 0)
+        done = subprocess.run(["shellcheck", "--severity=warning", self.made], capture_output=True, text=True, timeout=120)
+        self.assertEqual(done.returncode, 0, done.stdout)
 
 
 if __name__ == "__main__":
