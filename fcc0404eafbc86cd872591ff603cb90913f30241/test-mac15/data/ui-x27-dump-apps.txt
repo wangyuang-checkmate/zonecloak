@@ -1,0 +1,29 @@
+Overview (1) | [Apps] | Time Zone | Self-check | Settings
+# Apps
+The apps ZoneCloak freezes whenever the VPN exit is not verified. Every change to this list needs an administrator's approval.
+
+## Protected apps
+! This copy of ZoneCloak is not installed, so it has no system helper: the helper keeps the protected list, sets the time zone and switches the protection. The Overview says how to install it.
+  [Open the Overview]
+
+## Add an app
+{Search installed apps}
+Google Chrome
+  [Add… —]
+Microsoft Edge
+  [Add… —]
+Firefox
+  [Add… —]
+Safari
+  [Add… —]
+Activity Monitor
+  [Add… —]
+AirPort Utility
+  [Add… —]
+App Store
+  [Add… —]
+Audio MIDI Setup
+  [Add… —]
+60 more; type a name to find them.
+[Other… —]
+  (ZoneCloak protects apps in /Applications, in your own Applications folder and Apple's own apps (Safari, Mail…). It never freezes itself, a VPN client, Finder or System Settings.)

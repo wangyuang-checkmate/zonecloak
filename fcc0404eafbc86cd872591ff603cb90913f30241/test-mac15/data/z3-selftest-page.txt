@@ -1,0 +1,27 @@
+Overview (1) | Apps | Time Zone | [Self-check] | Settings
+# Self-check
+What this Mac shows other apps, what the system helper can read here, and what cannot be hidden.
+
+## Environment Check
+A read-only check: it needs no administrator rights and sends nothing out of this Mac. It looks at what this Mac shows other apps: whether traffic goes through the VPN, IPv6 and DNS, the system zone, the city the system keeps, Location Services, the computer's name. The report holds conclusions only: no zone names, cities or addresses.
+[Check Environment]
+
+## Self-test of the system helper
+Read-only: the system helper looks at what it can read on this Mac (System Integrity Protection, the list of time zones, who answers DNS, the Preboot copy of the zone, Location Services, the automatic time zone, how ZoneCloak is signed). It changes nothing.
+[Run the Self-check]
+! To look at: 2
+[Look] System Integrity Protection
+  It is off or only partly on: what the helper may change on this Mac is not what it may change on a Mac where it is on.
+[OK] The system's list of time zones
+[OK] Who answers DNS on this Mac
+[Look] The Preboot copy of the time zone
+  The copy cannot be read, or names an earlier zone; it is listed under what cannot be hidden.
+[OK] Location Services, read by the helper
+[OK] Automatic time zone, read by the helper
+[OK] How ZoneCloak is signed
+
+## Cannot be hidden on this Mac
+What this Mac shows other apps, whatever ZoneCloak does:
+[Note] Any app can see that a system helper is installed and running (its background item and its process).
+[Note] A copy of the time zone on the startup volume (Preboot) still names an earlier zone; System Integrity Protection keeps it out of the helper's reach.
+[Note] The system log keeps the UTC offset of its earlier entries; after uninstalling, new entries carry the real offset again.
