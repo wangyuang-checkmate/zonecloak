@@ -209,4 +209,212 @@ final class LaunchPolicyTests: XCTestCase {
         XCTAssertEqual(first(.plain, facts(marked: true), jobRuns: true), .leaveToJob(askForWindow: false))
         XCTAssertEqual(first(.plain, facts(sinceLogin: 10, registered: true), jobRuns: true), .leaveToJob(askForWindow: false))
     }
+
+    // MARK: Whether the job's process runs (review INSTALL-7)
+
+    /// `launchctl print gui/<uid>/dev.lumen.agent`, as far as it matters here.
+    private func printed(state: String?, inner: String? = nil) -> String {
+        var lines = ["gui/501/dev.lumen.agent = {", "\tactive count = 1",
+                     "\tpath = /Users/someone/Library/LaunchAgents/dev.lumen.agent.plist", "\ttype = LaunchAgent"]
+        if let state = state { lines.append("\tstate = \(state)") }
+        lines += ["", "\tprogram = \(program)", "\targuments = {", "\t\t\(program)", "\t}", "",
+                  "\tdomain = gui/501 [100003]", "\tminimum runtime = 10", "\truns = 3", "\tpid = 4242"]
+        if let inner = inner { lines += ["\tendpoints = {", "\t\t\"dev.lumen.agent.x\" = {", "\t\t\tstate = \(inner)", "\t\t}", "\t}"] }
+        lines += ["\tproperties = keepalive | runatload", "}"]
+        return lines.joined(separator: "\n") + "\n"
+    }
+
+    func testAJobsListingSaysWhetherItsProcessRuns() {
+        XCTAssertTrue(LaunchPolicy.isRunning(printed: printed(state: "running")))
+        for state in ["not running", "spawn scheduled", "waiting", "exited", "running (throttled)", ""] {
+            XCTAssertFalse(LaunchPolicy.isRunning(printed: printed(state: state)), state)
+        }
+        XCTAssertFalse(LaunchPolicy.isRunning(printed: printed(state: nil)), "no state line: not known to run")
+        XCTAssertFalse(LaunchPolicy.isRunning(printed: printed(state: "not running", inner: "running")),
+                       "the job's own line counts, not one of something it holds")
+        XCTAssertTrue(LaunchPolicy.isRunning(printed: printed(state: "running", inner: "inactive")))
+        XCTAssertFalse(LaunchPolicy.isRunning(printed: ""))
+        XCTAssertFalse(LaunchPolicy.isRunning(printed: "Could not find service \"dev.lumen.agent\" in domain for port\n"))
+        XCTAssertTrue(LaunchPolicy.isRunning(printed: printed(state: "running").replacingOccurrences(of: "\n", with: "\r\n")))
+    }
+
+    func testAJobThatRunsIsNotStartedAndOneThatDoesNotIsKickstarted() {
+        let file = AgentJobFile(program: program)
+        var kickstarts = 0
+        XCTAssertFalse(AgentJob(file: file, loaded: true, switchedOff: false).running, "not known to run unless the listing said so")
+        XCTAssertFalse(AgentJob.notInstalled.running)
+        XCTAssertTrue(LaunchPolicy.jobStartsTheAgent(AgentJob(file: file, loaded: true, switchedOff: false, running: true)) {
+            kickstarts += 1
+            return false
+        })
+        XCTAssertEqual(kickstarts, 0, "launchd is asked nothing about a job that runs")
+        for taken in [true, false] {
+            kickstarts = 0
+            XCTAssertEqual(LaunchPolicy.jobStartsTheAgent(AgentJob(file: file, loaded: true, switchedOff: false, running: false)) {
+                kickstarts += 1
+                return taken
+            }, taken)
+            XCTAssertEqual(kickstarts, 1)
+        }
+    }
+
+    // MARK: An agent that launchd did not start, while it runs (review WINDOW-4)
+
+    private func running(byLaunchd: Bool = false, helper: Bool = true, jobRuns: Bool = true, holds: Bool = false, owes: Bool = false,
+                         window: Bool = false) -> LaunchPolicy.FirstStart {
+        LaunchPolicy.whileRunning(startedByLaunchd: byLaunchd, helperInstalled: helper, jobRunsTheAgent: jobRuns, holdsAppsItself: holds,
+                                  owesAnswers: owes, windowIsOpen: window)
+    }
+
+    func testAnAgentOutsideLaunchdLeavesOnceTheJobRunsTheAgent() {
+        XCTAssertEqual(running(), .leaveToJob(askForWindow: false))
+        XCTAssertEqual(running(window: true), .leaveToJob(askForWindow: true), "its open window is asked of the job's agent")
+    }
+
+    func testItNeverLeavesWhileTheJobDoesNotRunTheAgent() {
+        for window in [false, true] {
+            XCTAssertEqual(running(jobRuns: false, window: window), .runAsAgent)
+            XCTAssertEqual(running(byLaunchd: true, window: window), .runAsAgent, "launchd's own agent is the job's")
+            XCTAssertEqual(running(helper: false, window: window), .runAsAgent, "without the helper it changes nothing")
+            XCTAssertEqual(running(holds: true, window: window), .runAsAgent, "the apps it holds stopped stay held")
+            XCTAssertEqual(running(owes: true, window: window), .runAsAgent, "an answer it owes is given first")
+        }
+    }
+
+    // MARK: Leaving the agent to the job (review INSTALL-1)
+
+    private var stateHome: URL!
+    private var store: Store!
+    private var clock: Timestamp = 1_800_000_000
+
+    override func setUpWithError() throws {
+        stateHome = FileManager.default.temporaryDirectory.appendingPathComponent("zc-launch-\(UUID().uuidString)", isDirectory: true)
+        store = Store(home: stateHome)
+        try store.prepare()
+        clock = 1_800_000_000
+    }
+
+    override func tearDown() {
+        store.releaseLock()
+        try? FileManager.default.removeItem(at: stateHome)
+    }
+
+    private let wishID = "00000000-0000-0000-0000-00000000000A"
+    private var job: AgentJob { AgentJob(file: AgentJobFile(program: program), loaded: true, switchedOff: false) }
+
+    /// Leaves as process 500 does that holds the state directory; `launchd` is what the kickstart does and says.
+    private func leave(askForWindow: Bool = true, origin: Store.StartOrigin = .plain, job: AgentJob? = nil,
+                       alive: Set<Int32> = [], launchd: () -> Bool) -> LaunchPolicy.Leaving {
+        XCTAssertEqual(store.beginAppStart(origin: .plain, now: { self.clock }, pid: 500), .run)
+        return LaunchPolicy.leaveToJob(store: store, job: job ?? self.job, askForWindow: askForWindow, origin: origin, kickstart: launchd,
+                                       now: { self.clock }, makeID: { self.wishID }, pid: 500, isAlive: { alive.contains($0) },
+                                       sleep: { self.clock += $0 })
+    }
+
+    func testTheLockIsLetGoAndTheWishIsInBeforeLaunchdIsAsked() {
+        var seen: (held: Bool, locked: Bool, wish: Bool)?
+        let other = Store(home: stateHome)
+        let leaving = leave {
+            seen = (self.store.holdsLock, other.isLocked(), self.store.hasRequest(id: self.wishID))
+            return true
+        }
+        XCTAssertEqual(leaving, .left(askedForWindow: true))
+        XCTAssertEqual(seen?.held, false)
+        XCTAssertEqual(seen?.locked, false, "launchd's agent finds the state directory free the moment it is started")
+        XCTAssertEqual(seen?.wish, true)
+        XCTAssertFalse(store.holdsLock)
+        XCTAssertTrue(store.hasRequest(id: wishID), "the wish waits for the job's agent")
+        XCTAssertEqual(store.takeRequests(now: clock).requests.map(\.command), [.showWindow(page: nil)])
+    }
+
+    func testNoWindowIsAskedForUnlessWished() {
+        XCTAssertEqual(leave(askForWindow: false) { true }, .left(askedForWindow: false))
+        XCTAssertEqual(store.takeRequests(now: clock).requests.count, 0)
+        XCTAssertFalse(store.holdsLock)
+    }
+
+    func testAJobThatRunsAlreadyIsLeftToWithoutAKickstart() {
+        var kickstarts = 0
+        var running = job
+        running.running = true
+        XCTAssertEqual(leave(job: running) {
+            kickstarts += 1
+            return false
+        }, .left(askedForWindow: true))
+        XCTAssertEqual(kickstarts, 0)
+        XCTAssertFalse(store.holdsLock)
+    }
+
+    func testWhenLaunchdRefusesTheProcessTakesTheDirectoryAgainAndIsTheAgent() {
+        XCTAssertEqual(leave { false }, .stays)
+        XCTAssertTrue(store.holdsLock)
+        XCTAssertEqual(store.lockHolder()?.pid, 500)
+        XCTAssertFalse(store.hasRequest(id: wishID), "its own window comes as at any start: the wish is taken back")
+    }
+
+    func testWhenLaunchdRefusesAndAnAgentCameUpMeanwhileTheStartFindsItRunning() {
+        // launchd's agent (process 600) took the directory between the release and the refusal:
+        // this start is a second start now, and its wish is still there for that agent.
+        let other = Store(home: stateHome)
+        let leaving = leave(alive: [600]) {
+            XCTAssertEqual(other.beginAppStart(origin: .plain, now: { self.clock }, pid: 600), .run)
+            return false
+        }
+        XCTAssertEqual(leaving, .lost(.appAlreadyRuns(pid: 600), askedForWindow: true))
+        XCTAssertFalse(store.holdsLock)
+        XCTAssertTrue(store.hasRequest(id: wishID))
+        other.releaseLock()
+    }
+
+    func testWhenLaunchdRefusesAStartForACommandThatWasAnsweredMeanwhileLeaves() throws {
+        // The command line started this process for its request; another agent answered it in
+        // the moment the directory was free, and is gone again.
+        let request = CLIRequest(id: "00000000-0000-0000-0000-00000000000B", createdAt: clock, command: .status(json: false))
+        try store.submit(request)
+        let leaving = leave(askForWindow: false, origin: .commandLine) {
+            self.store.withdraw(id: request.id)
+            return false
+        }
+        XCTAssertEqual(leaving, .lost(.nothingToAnswer, askedForWindow: false))
+        XCTAssertFalse(store.holdsLock)
+    }
+
+    // MARK: The agent that took over (review INSTALL-2)
+
+    func testTheAgentThatTookTheDirectoryIsFoundByTheLocksNote() {
+        _ = leave(askForWindow: false) { true }
+        var naps = 0
+        let other = Store(home: stateHome)
+        // launchd's agent (process 600) takes the directory after three looks.
+        let found = LaunchPolicy.agentThatTookOver(store: store, from: 500, waitingUpTo: 5, isAlive: { $0 == 600 }, sleep: { _ in
+            naps += 1
+            if naps == 3 { XCTAssertEqual(other.beginAppStart(origin: .plain, now: { self.clock }, pid: 600), .run) }
+        })
+        XCTAssertEqual(found, 600)
+        XCTAssertEqual(naps, 3)
+        other.releaseLock()
+    }
+
+    func testAnAgentThatDoesNotComeInTimeIsNotWaitedForLonger() {
+        _ = leave(askForWindow: false) { true }
+        var waited = 0.0
+        // The note still names this process, which wrote it last.
+        XCTAssertEqual(store.lockHolder()?.pid, 500)
+        XCTAssertNil(LaunchPolicy.agentThatTookOver(store: store, from: 500, waitingUpTo: 5, isAlive: { _ in true }, sleep: { waited += $0 }))
+        XCTAssertEqual(waited, 5, accuracy: 0.01)
+        XCTAssertEqual(LaunchPolicy.takeOverWait, 5)
+    }
+
+    func testOnlyALiveAppCountsAsTheAgentThatTookOver() throws {
+        _ = leave(askForWindow: false) { true }
+        func found(_ note: String, alive: Bool = true) throws -> Int32? {
+            try Data(note.utf8).write(to: store.lockURL)
+            return LaunchPolicy.agentThatTookOver(store: store, from: 500, waitingUpTo: 0.3, isAlive: { _ in alive }, sleep: { _ in })
+        }
+        XCTAssertEqual(try found("app 600\n"), 600)
+        XCTAssertNil(try found("app 600\n", alive: false), "an agent that is gone again")
+        XCTAssertNil(try found("restore 600\n"), "a command line that restores is no agent")
+        XCTAssertNil(try found("app 500\n"), "this process's own note")
+        XCTAssertNil(try found("nonsense\n"))
+    }
 }

@@ -1,5 +1,4 @@
 import AppKit
-import Darwin
 import ZCCore
 import ZCMac
 
@@ -22,6 +21,10 @@ final class AppHost: AgentHost {
     var onShowWindow: ((WindowRequest, @escaping (String) -> Void) -> Void)?
     var onWindowText: ((WindowRequest) -> String)?
     var onPressControl: ((String) -> String?)?
+    var onWindowIsOpen: (() -> Bool)?
+    /// Ends the process for launchd's job (`AgentHost.leaveToJob`); the argument: the job's agent
+    /// was asked for its window.
+    var onLeaveToJob: ((Bool) -> Void)?
 
     init(log: FileLog) {
         fileLog = log
@@ -66,24 +69,22 @@ final class AppHost: AgentHost {
         helper.sendBeforeExit(request, limit: limit)
     }
 
-    /// The test the connection to the helper makes (`HelperClient.requirement`): the public pin
-    /// file, read without following a link, is a plain file of root's that nobody else can write,
-    /// and holds a pin. Only the installer makes it.
-    func helperInstalled() -> Bool {
-        let descriptor = open(AgentHelperLink.pinFile, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
-        guard descriptor >= 0 else { return false }
-        defer { close(descriptor) }
-        var info = Darwin.stat()
-        guard fstat(descriptor, &info) == 0,
-              AgentHelperLink.pinFileIsTrusted(ownerUID: info.st_uid, mode: UInt32(info.st_mode),
-                                               isRegularFile: (info.st_mode & S_IFMT) == S_IFREG),
-              info.st_size > 0, info.st_size <= 256 else { return false }
-        var buffer = [UInt8](repeating: 0, count: 256)
-        // Darwin's read: this class has a `read` of its own.
-        let count = Darwin.read(descriptor, &buffer, buffer.count)
-        guard count > 0 else { return false }
-        return AgentHelperLink.requirement(pinText: String(decoding: buffer[0..<count], as: UTF8.self)) != nil
+    /// The test the connection to the helper makes, and no copy of it (`HelperClient.isInstalled`).
+    func helperInstalled() -> Bool { HelperClient.isInstalled }
+
+    // MARK: launchd's job for the agent
+
+    func readAgentJob(completion: @escaping (AgentJob) -> Void) {
+        // Two runs of launchctl: off the main thread, answered on it.
+        DispatchQueue.global(qos: .utility).async {
+            let job = CommandLineTool.agentJob()
+            DispatchQueue.main.async { completion(job) }
+        }
     }
+
+    func kickstartAgentJob() -> Bool { CommandLineTool.kickstartAgentJob() }
+    func windowIsOpen() -> Bool { onWindowIsOpen?() ?? false }
+    func leaveToJob(askedForWindow: Bool) { onLeaveToJob?(askedForWindow) }
 
     func fetch(_ request: SyncRequest, completion: @escaping (SyncAnswer) -> Void) {
         transport.fetch(request, completion: completion)

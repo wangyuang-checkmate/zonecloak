@@ -205,6 +205,28 @@ main() {
     done
   }
 
+  # took_over APP  0 once a process is seen running from that bundle at two looks in a row, a
+  # second apart; 1 after about 20 s without that. For a copy of ZoneCloak that ran from somewhere
+  # else when the agent in place was loaded: one of 0.3.1 or later leaves the agent to launchd's
+  # job by itself within a few seconds. One look is no proof: while another copy holds the state
+  # directory, launchd starts the agent in place every ten seconds, and it leaves again at once.
+  # It counts polls, not seconds, so a test can replace sleep.
+  took_over() {
+    polls=0
+    seen=0
+    while [ "$polls" -lt 20 ]; do
+      if bundle_running "$1"; then
+        seen=$((seen + 1))
+        [ "$seen" -lt 2 ] || return 0
+      else
+        seen=0
+      fi
+      polls=$((polls + 1))
+      sleep 1
+    done
+    return 1
+  }
+
   # agent_loaded  Whether launchd has this person's agent job.
   agent_loaded() { launchctl print "gui/$user_id/$agent_label" >/dev/null 2>&1 </dev/null; }
 
@@ -332,7 +354,10 @@ main() {
   }
 
   # ===============================================================================================
-  # root_part ZIP SHA256 VERSION OWNER_UID TEST_ROOT
+  # root_part ZIP SHA256 VERSION OWNER_UID TEST_ROOT OLD_KIND
+  #
+  # OLD_KIND is what this person had before (none, legacy, current). It chooses the words of one
+  # message and nothing else.
   #
   # The part that needs an administrator. It is run as root through sudo, as the text of this
   # function handed to /bin/bash -c ("declare -f"): nothing of it is read from a file that this
@@ -349,6 +374,7 @@ main() {
     r_version="$3"
     r_uid="$4"
     r_root="$5"
+    r_old_kind="${6:-}"
     set -u
     set -o pipefail
     umask 022
@@ -808,8 +834,15 @@ main() {
         r_app_parked=''
         case "$r_move_out" in
           *'Operation not permitted'*)
-            # The version that ran is started again when this part has put everything back: it is
-            # quit before it goes to the Trash, or it runs on from there (field review INST-5).
+            # The version that ran is started again when this part has put everything back, and it
+            # runs on from the Trash (field review INST-5). A 0.3 version is launchd's: a quit from
+            # the menu bar does not last (KeepAlive starts it again at once), so that is not asked
+            # for; the next run of this script takes its job out of launchd, which stops it (review
+            # INSTALL-5). A 0.1 or 0.2 version stays quit: it is quit before it goes to the Trash.
+            if [ "$r_old_kind" = current ]; then
+              r_fail "旧版本移不开：macOS 的「App 管理」保护没有允许终端程序改动已安装的 App（不必为此给终端程序授权）。请把 $r_dest 拖进废纸篓，然后重新运行本命令；还在运行的那一份由本安装器停下" \
+                     "The installed version could not be moved aside: the App Management protection of macOS did not let the terminal app change it (there is no need to give the terminal that permission). Drag $r_dest to the Trash and run this command again; this installer stops the copy that is still running" "$r_move_out"
+            fi
             r_fail "旧版本移不开：macOS 的「App 管理」保护没有允许终端程序改动已安装的 App（不必为此给终端程序授权）。请先从菜单栏图标退出 ZoneCloak，再把 $r_dest 拖进废纸篓，然后重新运行本命令" \
                    "The installed version could not be moved aside: the App Management protection of macOS did not let the terminal app change it (there is no need to give the terminal that permission). Quit ZoneCloak from its menu-bar icon first, then drag $r_dest to the Trash and run this command again" "$r_move_out" ;;
         esac
@@ -1237,7 +1270,7 @@ main() {
   # declare -f hands the function's own text to root's shell: no file is read that a program of
   # this person could change between this check and root reading it.
   "$sudo_tool" "$root_shell" -c "$(declare -f root_part)"'; root_part "$@"' zonecloak-root \
-    "$zip" "$zip_sha256" "$version" "$user_id" "$sysroot" </dev/null
+    "$zip" "$zip_sha256" "$version" "$user_id" "$sysroot" "$old_kind" </dev/null
   root_code=$?
   case "$root_code" in
     0) ;;
@@ -1290,11 +1323,14 @@ main() {
     indented "$status_output"
     warn "如果 macOS 正在询问什么，请先回答；否则注销再登录一次。" \
          "If macOS is asking you something, answer it; otherwise log out and in again."
-  elif bundle_running "$dest"; then
+  elif bundle_running "$dest" || took_over "$dest"; then
+    # The status request goes to whichever copy holds the state directory. When that was a copy
+    # opened from the download before this script ran (0.3.1 or later), it has left the agent to
+    # the one in place by now (review WINDOW-4), and the window asked for below is that agent's.
     answered=1
   else
-    # The status request goes to whichever copy holds the state directory: one unpacked by hand
-    # somewhere and started from there answered, and the agent in place could not take over.
+    # A copy unpacked by hand somewhere and started from there answered, it did not leave, and the
+    # agent in place could not take over.
     attention=1
     warn "已安装到 ${dest}，但应答的是另一份正在运行的 ZoneCloak（不在这个位置）。" \
          "ZoneCloak was installed to $dest, but another copy of ZoneCloak is running (from somewhere else), and that one answered." \
@@ -1389,8 +1425,14 @@ main() {
   if [ "$legacy_config" -eq 1 ] && [ -f "$migration_file" ] && [ ! -L "$migration_file" ]; then
     set --
     index=0
+    # The app this installer runs in: an app sets __CFBundleIdentifier on the processes it starts
+    # (a terminal app on its shells, an editor on its built-in terminal). When that app is handed
+    # over, it is this window that stops (review INSTALL-6).
+    host_id="${__CFBundleIdentifier:-}"
+    host_app=''
     while [ "$index" -lt 32 ]; do
       path="$(plutil -extract "protectedApps.$index.bundlePath" raw -o - "$migration_file" 2>/dev/null </dev/null)" || break
+      taken=$#
       # A plain path into an Applications folder, as the helper takes it (it checks again): also
       # Apple's own app folders, among them the cryptex Safari runs from (FreezeScope.appleAppDirectories).
       case "$path" in
@@ -1399,10 +1441,21 @@ main() {
         /System/Volumes/Preboot/Cryptexes/App/System/Applications/?*.app) set -- "$@" "$path" ;;
         *) warn "跳过不在「应用程序」文件夹里的 App / skipped an app outside the Applications folders: $path" ;;
       esac
+      if [ "$#" -gt "$taken" ] && [ -n "$host_id" ] && [ -z "$host_app" ]; then
+        app_id="$(plutil -extract "protectedApps.$index.bundleID" raw -o - "$migration_file" 2>/dev/null </dev/null)" || app_id=''
+        [ "$app_id" != "$host_id" ] || host_app="${path##*/}"
+      fi
       index=$((index + 1))
     done
     if [ "$#" -gt 0 ]; then
+      # What was said so far reads like the end, and ZoneCloak's window has just opened in front of
+      # this one. Closed now, or left alone at a prompt of sudo's that nobody sees, this run never
+      # hands the list over, and no later run does (review INSTALL-4).
+      tell "还有一步：请先不要关闭这个终端窗口；sudo 可能会再问一次你的密码。" \
+           "One more step follows: keep this terminal window open. sudo may ask for your password again."
       step "把 0.2 规则里的 App 交给系统助手保护 / Handing the apps of the 0.2 rules to the system helper"
+      # Without that variable, or with an app it does not name, the bundle names of the usual
+      # terminal apps tell: one of them may be the app this runs in.
       terminals=''
       for path in "$@"; do
         tell "  $path"
@@ -1411,9 +1464,12 @@ main() {
             terminals="${terminals:+$terminals, }${path##*/}" ;;
         esac
       done
-      if [ -n "$terminals" ]; then
-        tell "  其中有终端程序（${terminals}）：系统助手保护它之后，VPN 出口核实之前这个终端窗口可能会停住。不想保护它，就在 ZoneCloak 窗口的「App」页把它移除。" \
-             "  Among them is a terminal app ($terminals): once the system helper protects it, this Terminal window may pause until the VPN exit is verified. To stop protecting it, remove it on the Apps page of ZoneCloak's window."
+      if [ -n "$host_app" ]; then
+        tell "  其中有运行本安装器的 App（${host_app}）：系统助手保护它之后，VPN 出口核实之前这个窗口可能会停住。不想保护它，就在 ZoneCloak 窗口的「App」页把它移除。" \
+             "  Among them is the app this installer runs in ($host_app): once the system helper protects it, this window may pause until the VPN exit is verified. To stop protecting it, remove it on the Apps page of ZoneCloak's window."
+      elif [ -n "$terminals" ]; then
+        tell "  其中有终端程序（${terminals}）：系统助手保护它之后，VPN 出口核实之前它的窗口可能会停住；本安装器要是在它里面运行，这个窗口也会停住。不想保护它，就在 ZoneCloak 窗口的「App」页把它移除。" \
+             "  Among them is a terminal app ($terminals): once the system helper protects it, its windows may pause until the VPN exit is verified, this one too if the installer runs in it. To stop protecting it, remove it on the Apps page of ZoneCloak's window."
       fi
       if "$sudo_tool" "$helper_bin" admin set-protected "$@" </dev/null; then
         rm -f "$migration_file" 2>/dev/null

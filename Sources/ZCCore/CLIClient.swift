@@ -24,8 +24,8 @@ public enum CLIClient {
         public var homeDirectory: String
         /// launchd's job for the agent as it stands, looked at each time the app is to be started.
         public var agentJob: () -> AgentJob
-        /// Has launchd start the job's agent now (`launchctl kickstart`; one that runs is left
-        /// alone). `false` when launchd refused.
+        /// Has launchd start the job's agent now (`launchctl kickstart`). `false` when launchd
+        /// refused. Not called for a job whose process runs already (`AgentJob.running`).
         public var kickstartJob: () -> Bool
         /// Starts the app this command line belongs to, as a new instance (when launchd's job does
         /// not run the agent, or launchd refused). `false` when that failed.
@@ -121,10 +121,13 @@ public enum CLIClient {
 
         // Who starts the app: launchd, when its job runs the agent for this state directory (an
         // instance started here would take the lock from launchd's agent: field review INST-3);
-        // this command line, as a new instance, otherwise and when launchd refuses.
+        // this command line, as a new instance, otherwise and when launchd refuses. A job whose
+        // process runs already (the agent is on its way to the lock, as right after the installer
+        // loaded the job) is started: launchd is asked nothing, and the agent is waited for.
         func start() -> Bool {
-            if LaunchPolicy.jobRunsTheAgent(environment.agentJob(), stateHome: store.home, homeDirectory: environment.homeDirectory),
-               environment.kickstartJob() {
+            let job = environment.agentJob()
+            if LaunchPolicy.jobRunsTheAgent(job, stateHome: store.home, homeDirectory: environment.homeDirectory),
+               LaunchPolicy.jobStartsTheAgent(job, kickstart: environment.kickstartJob) {
                 return true
             }
             return environment.startApp()
