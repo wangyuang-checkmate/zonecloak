@@ -735,6 +735,9 @@ public enum StringKey: String, CaseIterable, Sendable {
     case msgWorking
     // Following that resumes by itself.
     case zoneResumesBySelf
+    case appsSubFreeAdds
+    case hlOffTextFree
+    case protectionOffDetailFree
 
     // (automation keys go above this line)
 }

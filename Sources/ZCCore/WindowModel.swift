@@ -74,7 +74,7 @@ public enum WindowModel {
             sections = page.overview()
         case .apps:
             heading = page.t(.wNavApps)
-            subheading = page.t(.appsSub3)
+            subheading = page.t(.appsSubFreeAdds)
             sections = page.apps()
             if page.headline == .off { banners.append(page.offBanner(id: "banner.off", key: .appsOffBanner)) }
         case .zone:
@@ -680,7 +680,7 @@ struct Page {
         case .connecting:
             return NoteItem(id: id, tone: .busy, title: t(.hlConnectingTitle), text: t(.hlConnectingText))
         case .off:
-            return NoteItem(id: id, tone: .attention, title: t(.hlOffTitle), text: t(.hlOffText),
+            return NoteItem(id: id, tone: .attention, title: t(.hlOffTitle), text: t(.hlOffTextFree),
                             actions: [ActionItem(id: "overview.status.on", title: t(.btnTurnOn), action: .setEnabled(true),
                                                  style: .prominent, enabled: canAsk)])
         case .notInstalled:
@@ -1497,7 +1497,7 @@ struct Page {
         }
         let on = input.protection.enabled
         protection.append(.toggle(ToggleItem(id: "settings.enabled", title: t(.protectionToggle),
-                                             detail: t(on ? .protectionOnDetail : .protectionOffDetail), isOn: on, enabled: canAsk,
+                                             detail: t(on ? .protectionOnDetail : .protectionOffDetailFree), isOn: on, enabled: canAsk,
                                              turnOn: .setEnabled(true), turnOff: .setEnabled(false))))
 
         // What the agent does by itself: its own switches, no administrator.

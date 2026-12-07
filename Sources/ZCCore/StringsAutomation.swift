@@ -66,6 +66,17 @@ extension Strings {
             return ("勾选的太多了：列表最多 {count} 个应用。请取消几个。", "Too many are ticked: the list takes {count} apps at most. Untick a few.")
         case .msgWorking: return ("正在处理…", "Working…")
 
+        // What used to say "needs an administrator" for something the helper now carries out
+        // without a password (the 0.3 texts stay in their table, unused by the window).
+        case .appsSubFreeAdds:
+            return ("只要 VPN 出口没有核实，ZoneCloak 就冻结这些应用。添加应用不用输密码；移除应用或放宽它的设置需要管理员批准。",
+                    "The apps ZoneCloak freezes whenever the VPN exit is not verified. Adding an app needs no password; removing one or loosening its setting needs an administrator's approval.")
+        case .hlOffTextFree:
+            return ("无论 VPN 状态如何，受保护的应用都不会被冻结。重新开启保护不用输密码。",
+                    "The protected apps are not frozen, whatever the VPN does. Switching protection on needs no password.")
+        case .protectionOffDetailFree:
+            return ("已关闭：无论 VPN 状态如何都不冻结任何应用，时区保持原样。开启不用输密码。",
+                    "Off: nothing is frozen, whatever the VPN does, and the time zone is left as it is. Switching it on needs no password.")
         case .zoneResumesBySelf:
             return ("ZoneCloak 会在停止一小时后自己恢复跟随（短时间内反复停止时等得更久，最长 8 小时）。点“重新跟随”可以马上恢复，那需要管理员密码。",
                     "ZoneCloak follows the exit again by itself an hour after it stopped (longer when it keeps stopping, eight hours at most). Follow Again does it at once, and needs an administrator's password.")
