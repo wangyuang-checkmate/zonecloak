@@ -183,7 +183,16 @@ final class FakeAgentHost: AgentHost {
     var testHooks = false
     func testHooksEnabled() -> Bool { testHooks }
 
-    func readClientConnections(completion: @escaping ([ClientConnection], [String: ClientProxy]) -> Void) {}
+    /// How many times the client's connections were asked for.
+    var connectionReads = 0
+    func readClientConnections(completion: @escaping ([ClientConnection], [String: ClientProxy]) -> Void) { connectionReads += 1 }
+    /// For a VPN with its own daemon: the exit address its daemon stands behind, and which client was asked.
+    var daemonExit: IPAddress?
+    var daemonExitReads: [String] = []
+    func readDaemonExit(clientID: String, completion: @escaping (IPAddress?) -> Void) {
+        daemonExitReads.append(clientID)
+        completion(daemonExit)
+    }
     /// What the fake-IP probe gives: the client's fake addresses, under the DNS server on this Mac.
     var dnsReading = DNSProbe.Reading(fakeIP: true, servers: DNSProbe.digest(servers: ["127.0.0.1"]))
     func probeDNS(completion: @escaping (DNSProbe.Reading) -> Void) { completion(dnsReading) }
