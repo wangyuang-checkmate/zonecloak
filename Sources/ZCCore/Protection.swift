@@ -67,6 +67,17 @@ public enum Advice: Hashable, Sendable, CustomStringConvertible, CustomReflectab
     /// These apps keep the zone they started with (a runtime that reads it once, or apps that were
     /// running at the first switch): restart them.
     case restartApps([BundleID])
+    // For a VPN with its own daemon (`DaemonVPNProbe.adapt`), in place of what cannot be followed there.
+    /// The VPN is not connected (or its tunnel does not carry the traffic): connect it.
+    case connectDaemonVPN
+    /// These protected apps are excluded from the VPN's tunnel (split tunnelling): take them out
+    /// of that list.
+    case includeInTunnel([BundleID])
+    /// DNS is not known to go through the VPN: let the VPN use its own DNS (no custom server, no
+    /// other program answering DNS on this Mac).
+    case useDaemonVPNDNS
+    /// IPv6 leaves outside the tunnel and ZoneCloak could not turn it off: turn on IPv6 in the VPN.
+    case enableDaemonVPNIPv6
 
     /// The order they are shown in: what keeps everything frozen first, the apps to restart last.
     var rank: Int {
@@ -75,12 +86,12 @@ public enum Advice: Hashable, Sendable, CustomStringConvertible, CustomReflectab
         case .enableHelperInLoginItems: return 1
         case .enableAgentInLoginItems: return 2
         case .reinstall: return 3
-        case .connectVPN: return 4
+        case .connectVPN, .connectDaemonVPN: return 4
         case .turnOnTUN: return 5
-        case .switchClientToGlobal: return 6
+        case .switchClientToGlobal, .includeInTunnel: return 6
         case .enableFakeIP: return 7
-        case .routeDNSThroughVPN: return 8
-        case .routeIPv6ThroughVPN: return 9
+        case .routeDNSThroughVPN, .useDaemonVPNDNS: return 8
+        case .routeIPv6ThroughVPN, .enableDaemonVPNIPv6: return 9
         case .pinOneNode: return 10
         case .chooseAnotherNode: return 11
         case .exitNotTaken: return 12
@@ -110,6 +121,10 @@ public enum Advice: Hashable, Sendable, CustomStringConvertible, CustomReflectab
         case .followAgain: return "follow again"
         case .turnOffLocationServices: return "turn off Location Services"
         case .restartApps(let apps): return "restart \(apps.count) apps"
+        case .connectDaemonVPN: return "connect the VPN's daemon"
+        case .includeInTunnel(let apps): return "take \(apps.count) apps out of the split tunnel"
+        case .useDaemonVPNDNS: return "let the VPN use its own DNS"
+        case .enableDaemonVPNIPv6: return "turn on IPv6 in the VPN"
         }
     }
 
@@ -273,6 +288,9 @@ public struct ProtectionSnapshot: Equatable, Sendable, CustomStringConvertible, 
             if exit == .failed(.noAgreement) || exit == .failed(.unreachable) { add(.chooseAnotherNode) }
             if exitNotTaken { add(.exitNotTaken) }
             if exit == .stoppedFollowing || (reachable && helper?.following == .stopped) { add(.followAgain) }
+            // A VPN with its own daemon has no TUN switch, no global mode and no fake-IP: what
+            // cannot be followed there gives way to what can.
+            if let daemon = client?.daemonVPN { advice = DaemonVPNProbe.adapt(advice, for: daemon) }
         }
         let restart = Array(Set(appsToRestart)).sorted()
         if !restart.isEmpty { add(.restartApps(restart)) }

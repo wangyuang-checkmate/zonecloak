@@ -134,6 +134,9 @@ public enum ProtectionAgentEvent: Equatable, Sendable, CustomStringConvertible, 
     case manualCheck
     case exitAnswer(requestID: Int, result: SyncAnswer)
     case clientConnections([ClientConnection], proxies: [String: ClientProxy])
+    /// The answer to `.readClientConnections` for a VPN with its own daemon: the exit address
+    /// its daemon stands behind (`DaemonVPNObservation.vouchedExit`), `nil` when there is none.
+    case daemonExit(IPAddress?)
     /// The DNS probe's answer: fake-IP (`true`), real answers or none (`false`), or not known; and
     /// which DNS it is a word on (`DNSProbe.Reading.servers`: the digest of the system's DNS
     /// servers while the probe ran; `nil` when they are not known, and the helper then takes no
@@ -158,6 +161,7 @@ public enum ProtectionAgentEvent: Equatable, Sendable, CustomStringConvertible, 
         case .manualCheck: return "manual check"
         case .exitAnswer(let id, _): return "answer to request \(id)"
         case .clientConnections(let connections, _): return "client connections (\(connections.count))"
+        case .daemonExit(let address): return "the daemon's exit (\(address == nil ? "none" : "an address"))"
         case .dnsProbed(let value, _): return "dns probed (\(value.map { $0 ? "fake-IP" : "not fake-IP" } ?? "unknown"))"
         case .locationServices(let value): return "location services (\(value.map { $0 ? "on" : "off" } ?? "unknown"))"
         case .appLaunched(let pid): return "app launched (\(pid))"
@@ -480,6 +484,8 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
             stepExit(.answer(requestID: id, result: result), time, &out)
         case .clientConnections(let connections, let proxies):
             stepExit(.clientConnections(connections, proxies: proxies), time, &out)
+        case .daemonExit(let address):
+            stepExit(.daemonExit(address), time, &out)
         case .dnsProbed(let value, let under):
             dnsInFlight = false
             // A probe that began before a change of the network speaks of the DNS before it: not
@@ -590,7 +596,12 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
             case .readClientConnections:
                 out.append(.readClientConnections)
             case .propose(let proposal):
-                let evidence: ExitProposalSubmission.Evidence = proposal.evidence == .throughNode ? .throughNode : .unverified
+                let evidence: ExitProposalSubmission.Evidence
+                switch proposal.evidence {
+                case .throughNode: evidence = .throughNode
+                case .daemonExit: evidence = .daemonExit
+                case .unverified: evidence = .unverified
+                }
                 let submission = ExitProposalSubmission(ip: proposal.ip, zone: proposal.zone, evidence: evidence)
                 lastProposal = proposal
                 lastSubmission = submission

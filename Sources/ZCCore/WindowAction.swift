@@ -45,6 +45,8 @@ public enum WindowAction: Equatable, Sendable {
     case openApp(path: String)
     case openURL(String)
     case copy(String)
+    /// Ask a VPN with its own daemon to connect, by its catalogue id (`WindowEffect.connectClient`).
+    case connectClient(String)
 }
 
 public enum SearchField: String, Equatable, Sendable {
@@ -81,4 +83,9 @@ public enum WindowEffect: Equatable, Sendable {
     case openApp(path: String)
     /// Show the system's panel for choosing an app.
     case pickApp
+    /// Run the "connect" command of the catalogued VPN with this id, as the user: the command line
+    /// is `DaemonVPNCommand.invocation(.connect, …)` and nothing else, and it is not run when that
+    /// gives none. Answered with `.done` when the tool ended without an error, `.refused` otherwise.
+    /// The agent reads the client again right after.
+    case connectClient(clientID: String)
 }

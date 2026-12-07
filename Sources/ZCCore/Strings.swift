@@ -692,6 +692,61 @@ public enum StringKey: String, CaseIterable, Sendable {
 
     // MARK: 0.4.0 — a VPN with its own daemon (Mullvad). The texts are in StringsDaemonVPN.swift.
 
+    case dvConnectTitle
+    case dvConnectText
+    case dvBtnConnect
+    case dvExcludedTitle
+    case dvExcludedText
+    case dvDNSTitle
+    case dvDNSText
+    case dvIPv6Title
+    case dvIPv6Text
+    case dvNodeTitle
+    case dvNodeText
+    case dvAnotherTitle
+    case dvAnotherText
+    case dvNotTakenTitle
+    case dvNotTakenText
+    case dvRNotConnected
+    case dvRChanging
+    case dvRExcluded
+    case dvStateLabel
+    case dvStCarrying
+    case dvStOtherRoute
+    case dvStNoInterface
+    case dvStConnecting
+    case dvStDisconnecting
+    case dvStDisconnected
+    case dvStError
+    case dvStUnreadable
+    case dvDNSLabel
+    case dvDNSForwarded
+    case dvDNSNotConfirmed
+    case dvSplitLabel
+    case dvSplitNone
+    case dvSplitExcluded
+    case dvSplitUnverified
+    case dvLockdownLabel
+    case dvLockdownOn
+    case dvLockdownOff
+    case dvLockdownUnknown
+    case dvLockdownSuggestion
+    case dvEvDaemonExit
+    case dvAppExcluded
+    case dvAppsUnverified
+    case dvMsgConnectAsked
+    case dvMsgConnectFailed
+    case dvDiagTitle
+    case dvDiagDaemon
+    case dvDiagStatus
+    case dvDiagState
+    case dvDiagRoute
+    case dvDiagDNS
+    case dvDiagExit
+    case dvDiagSplit
+    case dvYes
+    case dvNo
+    case dvUnknown
     // (daemon VPN keys go above this line)
 
     // MARK: 0.4.0 — less to do by hand. The texts are in StringsAutomation.swift.
