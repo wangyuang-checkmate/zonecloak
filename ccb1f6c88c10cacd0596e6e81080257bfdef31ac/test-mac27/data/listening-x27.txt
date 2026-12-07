@@ -1,3 +1,0 @@
-18080 listening (loopback-connection)
-18081 listening (loopback-connection)
-18082 closed (loopback-connection)
