@@ -1098,12 +1098,12 @@ Notes
 # Overview
 
 !! ZoneCloak is not installed
-  This copy of ZoneCloak has no system helper (it was opened from the downloaded archive, for example), so it can neither set the time zone nor freeze apps. Run the install command below in Terminal (without sudo); the window opens by itself once it is installed.
+  This copy of ZoneCloak has no system helper (it was opened from the downloaded archive, for example), so it can neither set the time zone nor freeze apps. Run the install command below in Terminal (without sudo). Once ZoneCloak is installed, this copy quits by itself and the installed ZoneCloak opens its window.
 | curl -fsSL https://github.com/example/zonecloak/releases/download/v0.3.0/install.sh | bash
 
 ## What to do
 ! Install ZoneCloak
-  Copy the install command and run it in Terminal (without sudo: the installer asks for your password once itself). You can quit this copy afterwards.
+  Copy the install command and run it in Terminal (without sudo: the installer asks for your password once itself). There is no need to quit this copy first: once ZoneCloak is installed, it quits by itself and the installed ZoneCloak opens its window.
   [Copy the Command] [Open Terminal] [Open the Releases Page]
 
 ## VPN exit
@@ -1212,6 +1212,81 @@ Fake-IP DNS: Not known
   Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
 [Done] Wi‑Fi name kept out of ipconfig
   ipconfig does not name the Wi‑Fi network this Mac is on.
+
+=== notInstalledDevBuild · overview ===
+[Overview (1)] | Apps | Time Zone | Self-check | Settings
+# Overview
+
+!! ZoneCloak is not installed
+  This copy of ZoneCloak has no system helper (it was opened from the downloaded archive, for example), so it can neither set the time zone nor freeze apps. Install it as described below.
+
+## What to do
+! Install ZoneCloak
+  This build has no install command to show here: it is not a release, or it does not say where it was published. Run the install.sh published with this build in Terminal (without sudo: it asks for your password once itself), or install a release with the command on the releases page. Once ZoneCloak is installed, this copy quits by itself and the installed ZoneCloak opens its window.
+  [Open the Releases Page]
+
+## VPN exit
+State: Not checked: the items above come first
+[Check Now —]
+
+## VPN client
+Client: Clash Verge Rev
+Interface: Read: global mode, TUN on
+Fake-IP DNS: Yes: names are answered inside the VPN
+
+=== notInstalledQuit · settings ===
+Overview (1) | Apps | Time Zone | Self-check | [Settings]
+# Settings
+
+## Protection
+! This copy of ZoneCloak is not installed, so it has no system helper: the helper keeps the protected list, sets the time zone and switches the protection. The Overview says how to install it.
+  [Open the Overview]
+
+## About
+Version: 0.3.0
+To update ZoneCloak, run the install command from the releases page in Terminal; it asks for your password once.
+[Open the Releases Page]
+
+[Quit ZoneCloak…]
+
+? Quit ZoneCloak?
+  This copy of ZoneCloak is not installed: it sets no time zone and freezes no app, so quitting it changes nothing on this Mac. It stays closed until you open it again.
+  [Quit] [Cancel]
+
+=== confirmManualZone · zone ===
+Overview | Apps | [Time Zone] | Self-check | Settings
+# Time Zone
+ZoneCloak sets the system time zone to the zone of the VPN exit. An administrator can set it by hand instead.
+
+## Current
+Zone set by ZoneCloak: Tokyo — Asia/Tokyo · UTC+9
+Chosen by: Following the VPN exit
+
+## Set the zone by hand
+Setting the zone by hand stops following the exit: the system zone stays this zone whatever the VPN does. The protected apps still run only once a measured exit is verified. It needs an administrator.
+{Search by city or zone name, such as Tokyo or Asia/Tokyo}
+( ) Shanghai  Asia/Shanghai · UTC+8
+( ) Hong Kong  Asia/Hong_Kong · UTC+8
+( ) Taipei  Asia/Taipei · UTC+8
+( ) Tokyo  Asia/Tokyo · UTC+9
+( ) Seoul  Asia/Seoul · UTC+9
+( ) Singapore  Asia/Singapore · UTC+8
+( ) Kolkata  Asia/Kolkata · UTC+5:30
+( ) Dubai  Asia/Dubai · UTC+4
+( ) London  Europe/London · UTC
+( ) Paris  Europe/Paris · UTC+1
+( ) Berlin  Europe/Berlin · UTC+1
+( ) Moscow  Europe/Moscow · UTC+3
+( ) New York  America/New_York · UTC-5
+( ) Chicago  America/Chicago · UTC-6
+( ) Los Angeles  America/Los_Angeles · UTC-8
+( ) Sao Paulo  America/Sao_Paulo · UTC-3
+( ) Sydney  Australia/Sydney · UTC+11
+( ) Auckland  Pacific/Auckland · UTC+13
+
+? Set the time zone to Berlin by hand?
+  ZoneCloak then stops following the VPN exit: the system time zone stays this zone wherever the exit is. The protected apps still run only once a measured exit is verified, and an exit in this Mac's own zone only when the VPN client shows that the check went through a node. An administrator has to approve.
+  [Set by Hand] [Cancel]
 
 === configured · apps ===
 Overview | [Apps] | Time Zone | Self-check | Settings

@@ -361,7 +361,15 @@ extension MenuModel {
     }
 
     /// The question before the agent quits, from the menu or the app's own Quit: the same one the
-    /// window asks.
+    /// window asks in the same state (a copy that is not installed is not started again by the
+    /// system, and is not told that it is).
+    public static func quitQuestion(_ input: WindowInput03) -> (title: String, text: String, quit: String, cancel: String) {
+        let language = input.language
+        return (Strings.text(.wConfirmQuitTitle, language), Page(input: input, ui: WindowUIState()).quitQuestionText,
+                Strings.text(.menuQuit, language), Strings.text(.actionCancel, language))
+    }
+
+    /// The same question for a caller that knows the language only: as an installed copy is asked.
     public static func quitQuestion(language: Language) -> (title: String, text: String, quit: String, cancel: String) {
         (Strings.text(.wConfirmQuitTitle, language), Strings.text(.confirmQuitText3, language), Strings.text(.menuQuit, language),
          Strings.text(.actionCancel, language))
