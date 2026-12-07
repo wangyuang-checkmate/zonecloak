@@ -649,12 +649,20 @@ struct Page {
         }
     }
 
+    /// The clients the window may speak of as "the VPN client", by catalogue id, the likeliest
+    /// first: the one whose interface was read, then those that run. None when what was read is
+    /// a core of no client the agent knows (a mihomo started by hand that the system proxy points
+    /// at): what the window then says is about that core, and a client that happens to run beside
+    /// it, with its own TUN on, is not the one to name or to open.
+    var clientIDs: [String] {
+        guard let observation = input.client else { return [] }
+        guard case .read(_, _, let clientID, _) = observation.status else { return observation.running }
+        return clientID.map { [$0] + observation.running } ?? []
+    }
+
     /// The VPN client the agent recognised, by name, when it recognised one.
     var clientName: String? {
-        guard let observation = input.client else { return nil }
-        var ids = observation.running
-        if case .read(_, _, let clientID?, _) = observation.status { ids.insert(clientID, at: 0) }
-        for id in ids {
+        for id in clientIDs {
             if let known = ClientCatalog.all.first(where: { $0.id == id }) { return known.name }
         }
         return nil
@@ -662,16 +670,26 @@ struct Page {
 
     /// The installed copy of the recognised client, for the button that opens it.
     var clientApp: AppCandidate? {
-        guard let observation = input.client else { return nil }
-        var ids = observation.running
-        if case .read(_, _, let clientID?, _) = observation.status { ids.insert(clientID, at: 0) }
-        for id in ids {
+        for id in clientIDs {
             guard let known = ClientCatalog.all.first(where: { $0.id == id }) else { continue }
             let bundleIDs = Set(known.bundleIDs.map { $0.lowercased() })
             let copies = input.installed.filter { $0.bundleID.map { bundleIDs.contains($0.lowercased()) } ?? false }
             if let copy = copies.first(where: { $0.path.hasPrefix("/Applications/") }) ?? copies.first { return copy }
         }
         return nil
+    }
+
+    /// The reasons that say the route to the internet is no tunnel, or cannot be told: one of them
+    /// holds whenever it is none (`EnvironmentCheck.conditions`; a test keeps the two in agreement).
+    static let routeIsNoTunnel: Set<LockReason> = [.offline, .noTunnel, .proxyOnly, .proxyNotListening, .automaticProxy, .routeUnknown]
+
+    /// The client's TUN is off while a tunnel holds the route, as the helper's lock has it. The
+    /// agent sets a core with its TUN off aside there unless the system proxy points at it
+    /// (`ClientProbe.examine`): this is the client in proxy mode beside another VPN, and turning
+    /// that system proxy off ends the freeze as turning its TUN on does.
+    var tunOffBesideAnotherTunnel: Bool {
+        let holding = input.protection.reasons.flatMap(\.reasons)
+        return holding.contains(.clientTunOff) && Page.routeIsNoTunnel.isDisjoint(with: holding)
     }
 
     func advice(_ item: Advice) -> NoteItem {
@@ -720,7 +738,7 @@ struct Page {
         case .connectVPN:
             return note(.adConnectTitle, .adConnectText, inClient, client)
         case .turnOnTUN:
-            return note(.adTUNTitle, .adTUNText, inClient, client)
+            return note(.adTUNTitle, tunOffBesideAnotherTunnel ? .adTUNBesideText : .adTUNText, inClient, client)
         case .switchClientToGlobal:
             return note(.adGlobalTitle, .adGlobalText, inClient, client)
         case .enableFakeIP:

@@ -266,6 +266,113 @@ final class WindowPages03Tests: XCTestCase {
         XCTAssertEqual(Page(input: unknown, ui: WindowUIState()).advice(.reinstall).actions, [])
     }
 
+    /// A core nobody's app started is believed (a mihomo started by hand that the system proxy
+    /// points at) while a recognised client runs beside it with its own TUN on. The advice is about
+    /// that core: it must not name the client that runs beside it, nor offer to open it.
+    func testAdviceAboutACoreOfNoKnownClientDoesNotNameTheClientRunningBesideIt() throws {
+        let said = ClientState(mode: .rule, tunEnabled: false, globalNode: nil)
+        let helper = S.helper(frozen: true, reasons: [.clientNotGlobal, .clientTunOff, .exitUnconfirmed], exit: .unconfirmed)
+        func input(_ status: ClientObservation.Status, _ language: Language = .en) -> WindowInput03 {
+            var made = S.input(helper, client: ClientObservation(running: ["hiddify"], status: status), exit: .unconfirmed)
+            made.installed.append(AppCandidate(bundleID: "app.hiddify.com", name: "Hiddify", path: "/Applications/Hiddify.app", isRunning: true))
+            made.language = language
+            return made
+        }
+        let hiddify = WindowAction.openApp(path: "/Applications/Hiddify.app")
+        let ofTheClient: [Advice] = [.turnOnTUN, .switchClientToGlobal, .connectVPN, .enableFakeIP, .routeDNSThroughVPN, .routeIPv6ThroughVPN,
+                                     .pinOneNode, .chooseAnotherNode, .exitNotTaken]
+
+        let byHand = ClientObservation.Status.read(said, core: .mihomo, clientID: nil, source: .commandLine)
+        for advice in ofTheClient {
+            let made = Page(input: input(byHand), ui: WindowUIState()).advice(advice)
+            XCTAssertTrue(made.text.hasPrefix("Your VPN client: "), made.text)
+            XCTAssertFalse(made.text.contains("Hiddify"), made.text)
+            XCTAssertFalse(made.actions.map(\.action).contains(hiddify), "\(advice): the button would open the wrong program")
+            let chinese = Page(input: input(byHand, .zhHans), ui: WindowUIState()).advice(advice)
+            XCTAssertTrue(chinese.text.hasPrefix("VPN 客户端："), chinese.text)
+            XCTAssertFalse(chinese.text.contains("Hiddify"), chinese.text)
+        }
+        // The overview as a whole: the step is there, and the section about the client names the
+        // core by its kind, as for any core nobody's app started.
+        let overview = build(input(byHand), .overview)
+        XCTAssertTrue(try XCTUnwrap(note(overview, "overview.todo.tun")).text.hasPrefix("Your VPN client: "))
+        XCTAssertTrue(try XCTUnwrap(note(overview, "overview.todo.global")).text.hasPrefix("Your VPN client: "))
+        XCTAssertEqual(value(overview, "overview.client.name"), "mihomo")
+        XCTAssertFalse(overview.render().joined(separator: "\n").contains("Hiddify"), "nothing on the page is about Hiddify")
+
+        // An answer that is the client's own names it and opens it, as before.
+        let own = ClientObservation.Status.read(said, core: .singbox, clientID: "hiddify", source: .settingsFile)
+        XCTAssertTrue(Page(input: input(own), ui: WindowUIState()).advice(.turnOnTUN).text.hasPrefix("Hiddify: "))
+        XCTAssertEqual(Page(input: input(own), ui: WindowUIState()).advice(.turnOnTUN).actions.map(\.action), [hiddify])
+        // So does a client that runs while nothing was read: it is all there is to name.
+        for status in [ClientObservation.Status.noInterface, .locked, .conflicting] {
+            let page = Page(input: input(status), ui: WindowUIState())
+            XCTAssertTrue(page.advice(.connectVPN).text.hasPrefix("Hiddify: "), "\(status)")
+            XCTAssertEqual(page.advice(.connectVPN).actions.map(\.action), [hiddify], "\(status)")
+            XCTAssertEqual(value(build(input(status), .overview), "overview.client.name"), "Hiddify", "\(status)")
+        }
+    }
+
+    /// A client with its TUN off whose answer keeps the apps frozen while a tunnel holds the route:
+    /// it is believed because the system proxy points at it beside another VPN
+    /// (`ClientProbe.examine`). Turning that system proxy off is a way out as well, and the advice
+    /// says so; where no tunnel holds the route it is none, and the advice does not.
+    func testBesideAnotherVPNTheTUNAdviceAlsoOffersTurningTheSystemProxyOff() {
+        func advice(_ reasons: [LockReason], _ language: Language = .en) -> NoteItem {
+            var made = S.input(S.helper(frozen: true, reasons: reasons, exit: .unconfirmed), client: S.client(.rule, tun: false),
+                               exit: .unconfirmed)
+            made.language = language
+            return Page(input: made, ui: WindowUIState()).advice(.turnOnTUN)
+        }
+        let name = ["client": "Clash Verge Rev"]
+        let beside: [[LockReason]] = [[.clientTunOff], [.clientNotGlobal, .clientTunOff, .exitUnconfirmed], [.dnsOutsideTunnel, .clientTunOff],
+                                      [.ipv6OutsideTunnel, .ipv6Unknown, .dnsUnknown, .clientTunOff, .zoneMismatch]]
+        for reasons in beside {
+            XCTAssertEqual(advice(reasons).text, t(.adTUNBesideText, name), "\(reasons)")
+            XCTAssertEqual(advice(reasons, .zhHans).text, Strings.text(.adTUNBesideText, .zhHans, name), "\(reasons)")
+            XCTAssertEqual(advice(reasons).title, t(.adTUNTitle), "the step is still called by its first way out")
+            XCTAssertEqual(advice(reasons).actions.map(\.action), [.openApp(path: "/Applications/Clash Verge.app")])
+        }
+        // No tunnel holds the route (or it cannot be told): without the client's TUN nothing
+        // carries the other apps, so there is one way out. The same without a word from the client.
+        let plain: [[LockReason]] = [[.noTunnel, .clientTunOff], [.proxyOnly, .clientTunOff], [.proxyNotListening, .clientTunOff],
+                                     [.automaticProxy, .clientTunOff], [.routeUnknown, .clientTunOff], [.offline, .clientTunOff],
+                                     [.noTunnel, .dnsOutsideTunnel, .clientTunOff, .exitUnconfirmed], [.noTunnel], [.proxyOnly],
+                                     [.clientNotGlobal], []]
+        for reasons in plain {
+            XCTAssertEqual(advice(reasons).text, t(.adTUNText, name), "\(reasons)")
+            XCTAssertEqual(advice(reasons, .zhHans).text, Strings.text(.adTUNText, .zhHans, name), "\(reasons)")
+        }
+        // What the two texts say, in both languages.
+        XCTAssertTrue(t(.adTUNBesideText, name).contains("turn off the system proxy that points at it"))
+        XCTAssertTrue(t(.adTUNBesideText, name).contains("Turn on its TUN mode"))
+        XCTAssertTrue(Strings.text(.adTUNBesideText, .zhHans, name).contains("关掉指向它的系统代理"))
+        XCTAssertTrue(Strings.text(.adTUNBesideText, .zhHans, name).contains("打开它的 TUN 模式"))
+        for language in Language.allCases {
+            XCTAssertFalse(Strings.text(.adTUNText, language, name).contains(language == .en ? "system proxy" : "系统代理"))
+        }
+    }
+
+    /// The reasons that say no tunnel holds the route are the leak conditions about the route:
+    /// one of them holds exactly when the route to the internet is no tunnel.
+    func testTheReasonsThatSayNoTunnelHoldsTheRouteAreTheRoutesConditions() {
+        let paths: [EnvironmentFacts.Path] = [.tunnel, .physical, .local, .none, .unknown]
+        let proxies: [EnvironmentFacts.Proxy] = [.none, .local(listening: true), .local(listening: false), .remote, .automatic]
+        for ipv4 in paths {
+            for ipv6 in paths {
+                for proxy in proxies {
+                    for dns in [[], [.tunnel], [.physical], [.local], [.unknown]] as [[EnvironmentFacts.Path]] {
+                        let facts = EnvironmentFacts(proxy: proxy, ipv4: ipv4, ipv6: ipv6, dns: dns)
+                        let reasons = Set(EnvironmentCheck.conditions(facts).map(LockReason.init))
+                        let routed = (ipv4 == .none ? ipv6 : ipv4) == .tunnel
+                        XCTAssertEqual(reasons.isDisjoint(with: Page.routeIsNoTunnel), routed, "\(ipv4) \(ipv6) \(proxy) \(dns)")
+                    }
+                }
+            }
+        }
+        XCTAssertTrue(Page.routeIsNoTunnel.allSatisfy { $0.kind == .network })
+    }
+
     /// Each sample opens on a page that shows what the sample is about.
     func testTheLoginItemSampleOpensWhereTheLoginItemIsSpokenOf() throws {
         XCTAssertEqual(WindowSamples.page("loginNeedsApproval"), .overview)

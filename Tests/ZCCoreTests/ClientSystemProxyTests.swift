@@ -6,6 +6,10 @@ import XCTest
 /// system proxy pointed at it: the user's client in proxy mode beside another VPN, whose TUN-off
 /// answer 0.3.0 kept the apps frozen on (BRANCH-CLIENTS-1). And the evidence of an echo was asked
 /// of whichever core answered first, not of the one that was believed (BRANCH-CLIENTS-2).
+///
+/// The second round found two ways that rule still let the apps run: a core the system proxy
+/// points at was set aside when its TUN was on under another name than the route's tunnel, and
+/// two such cores with their TUN off that disagreed were believed in nothing.
 final class ClientSystemProxyTests: XCTestCase {
     // MARK: Made-up interfaces
 
@@ -200,7 +204,7 @@ final class ClientSystemProxyTests: XCTestCase {
         }
     }
 
-    func testACoreWithItsTUNOnIsJudgedByItsTunnelAsBefore() {
+    func testACoreWhoseOwnTunnelHoldsTheRouteIsReadWhateverTheSystemProxySays() {
         // The usual case: the client is the system proxy and its own tunnel holds the route.
         let own = answers([vergeSocket: mihomo(configs(mode: "global", tun: true, device: "utun5", mixed: 7897))])
         let read = ClientObservation.Status.read(ClientState(mode: .global, tunEnabled: true, tunDevice: "utun5", globalNode: "Node A"),
@@ -209,10 +213,212 @@ final class ClientSystemProxyTests: XCTestCase {
             XCTAssertEqual(ClientProbe.observe(running: [], candidates: [verge], tunInterface: "utun5", systemProxyPorts: proxyPorts,
                                                fetch: own).status, read, "\(proxyPorts)")
         }
-        // A TUN that is on under another name is not this rule's business: set aside as before.
-        let other = answers([vergeSocket: mihomo(configs(tun: true, device: "utun9", mixed: 7897))])
-        XCTAssertEqual(ClientProbe.observe(running: [], candidates: [verge], tunInterface: "utun5", systemProxyPorts: [7897],
-                                           fetch: other).status, .noInterface)
+    }
+
+    // MARK: The system proxy's core with its TUN on under another name (second round)
+
+    private let endsDirect = #"{"proxies":{"GLOBAL":{"type":"Selector","now":"DIRECT"},"Node A":{"type":"Trojan"},"DIRECT":{"type":"Direct"}}}"#
+
+    func testTheSystemProxysCoreIsKeptWhenItsTUNIsOnUnderAnotherName() {
+        // mihomo in rule mode with its TUN on utun1024 and its mixed port as the system proxy; a
+        // company's VPN came up afterwards and took the routes. Apps that follow the proxy leave
+        // by the core's rules, the rest by the company's tunnel: 0.3.0 said clientNotGlobal here.
+        let fetch = answers([vergeSocket: mihomo(configs(tun: true, mixed: 7897))])
+        let said = ClientState(mode: .rule, tunEnabled: true, tunDevice: "utun1024", globalNode: "Node A")
+        for route in otherVPNs {
+            let found = ClientProbe.examine(running: [], candidates: [verge], tunInterface: route, systemProxyPorts: [7897], fetch: fetch)
+            XCTAssertEqual(found.observation.status, .read(said, core: .mihomo, clientID: "clash-verge-rev", source: .socket), route)
+            XCTAssertEqual(found.believed, verge, route)
+            XCTAssertEqual(clientReasons(found.observation), [.clientNotGlobal], "\(route): its TUN is on, so only its mode is a reason")
+            XCTAssertFalse(ExitFollow.requestsAllowed(pathClear: true, client: found.observation), route)
+        }
+    }
+
+    func testEveryModeThatIsNotGlobalThroughANodeStandsForSuchACore() {
+        var direct = mihomo(configs(mode: "global", tun: true, mixed: 7897))
+        direct["/proxies"] = ok(endsDirect)
+        let tables = [mihomo(configs(mode: "direct", tun: true, mixed: 7897)), mihomo(configs(mode: "script", tun: true, mixed: 7897)), direct]
+        for table in tables {
+            let seen = ClientProbe.observe(running: [], candidates: [verge], tunInterface: "utun4", systemProxyPorts: [7897],
+                                           fetch: answers([vergeSocket: table]))
+            XCTAssertEqual(clientReasons(seen), [.clientNotGlobal])
+            XCTAssertFalse(ExitFollow.requestsAllowed(pathClear: true, client: seen))
+        }
+    }
+
+    func testInGlobalModeThroughANodeSuchACoreGivesNoReason() {
+        // As before the change, when it was set aside: everything that reaches it goes through a
+        // node, and whether that node and the other tunnel agree is for the exit checks to find.
+        let fetch = answers([vergeSocket: mihomo(configs(mode: "global", tun: true, mixed: 7897))])
+        let found = ClientProbe.examine(running: [], candidates: [verge], tunInterface: "utun4", systemProxyPorts: [7897], fetch: fetch)
+        XCTAssertEqual(found.observation.status,
+                       .read(ClientState(mode: .global, tunEnabled: true, tunDevice: "utun1024", globalNode: "Node A"), core: .mihomo,
+                             clientID: "clash-verge-rev", source: .socket))
+        XCTAssertEqual(clientReasons(found.observation), [])
+        XCTAssertTrue(ExitFollow.requestsAllowed(pathClear: true, client: found.observation))
+    }
+
+    func testACoreWithItsTUNOnUnderAnotherNameIsSetAsideUnlessTheSystemProxyPointsAtIt() {
+        // No system proxy, one on another port, and a core that takes no proxy connections at all:
+        // nothing reaches it, and it is the stray of field review VC-6.
+        let listening = answers([vergeSocket: mihomo(configs(tun: true, mixed: 7897))])
+        for proxyPorts in [[], [7890], [0]] as [Set<Int>] {
+            XCTAssertEqual(ClientProbe.observe(running: [], candidates: [verge], tunInterface: "utun4", systemProxyPorts: proxyPorts,
+                                               fetch: listening).status, .noInterface, "\(proxyPorts)")
+        }
+        for deaf in [configs(tun: true), configs(tun: true, redir: 7897), configs(tun: true, tproxy: 7897)] {
+            XCTAssertEqual(ClientProbe.observe(running: [], candidates: [verge], tunInterface: "utun4", systemProxyPorts: [7897],
+                                               fetch: answers([vergeSocket: mihomo(deaf)])).status, .noInterface, deaf)
+        }
+    }
+
+    func testSuchACoreDoesNotGoBeforeAnotherAnswer() {
+        let kept = mihomo(configs(tun: true, mixed: 7897))
+        // A core that names the route's tunnel goes before it, as before every answer that does not.
+        let naming = answers([clashxSocket: mihomo(configs(mode: "global", tun: true, device: "utun5", mixed: 7890)), vergeSocket: kept])
+        for candidates in [[clashx, verge], [verge, clashx]] {
+            let found = ClientProbe.examine(running: [], candidates: candidates, tunInterface: "utun5", systemProxyPorts: [7897],
+                                            fetch: naming)
+            XCTAssertEqual(found.believed, clashx)
+            XCTAssertEqual(clientReasons(found.observation), [])
+        }
+        // Beside a client that does not say its TUN it is one answer of two: they disagree, and
+        // neither is believed. Its rule mode gets no say over the other's global mode.
+        let unsaid = answers([surgePort: ["/v1/outbound": ok(#"{"mode":"proxy"}"#)], vergeSocket: kept])
+        for candidates in [[surge, verge], [verge, surge]] {
+            let found = ClientProbe.examine(running: [], candidates: candidates, tunInterface: "utun5", systemProxyPorts: [7897],
+                                            fetch: unsaid)
+            XCTAssertEqual(found.observation.status, .conflicting)
+            XCTAssertNil(found.believed)
+        }
+        // A core with its TUN off that the system proxy points at still goes before it: that one's
+        // clientTunOff holds whatever this one says.
+        let off = answers([strayPort: mihomo(configs(mode: "global", device: nil, socks: 7891)), vergeSocket: kept])
+        for candidates in [[stray, verge], [verge, stray]] {
+            let found = ClientProbe.examine(running: [], candidates: candidates, tunInterface: "utun5", systemProxyPorts: [7897, 7891],
+                                            fetch: off)
+            XCTAssertEqual(found.believed, stray)
+            XCTAssertEqual(clientReasons(found.observation), [.clientTunOff])
+        }
+    }
+
+    // MARK: Two cores with their TUN off that the system proxy points at (second round)
+
+    func testTwoProxyingCoresThatDisagreeStillKeepTheAppsFrozen() {
+        // The HTTP entries point at Clash Verge Rev's core, the SOCKS entry at a mihomo started by
+        // hand. Both have their TUN off, in different modes: 0.3.1 believed neither, which left no
+        // client reason at all.
+        let fetch = answers([vergeSocket: mihomo(configs(mode: "global", mixed: 7897)),
+                             strayPort: mihomo(configs(mode: "rule", device: nil, socks: 7891))])
+        let rule = ClientState(mode: .rule, tunEnabled: false, globalNode: "Node A")
+        for route in otherVPNs {
+            for candidates in [[verge, stray], [stray, verge]] {
+                let found = ClientProbe.examine(running: [], candidates: candidates, tunInterface: route, systemProxyPorts: [7897, 7891],
+                                                fetch: fetch)
+                // The one that is not in global mode: its answer stops the exit checks as well.
+                XCTAssertEqual(found.observation.status, .read(rule, core: .mihomo, clientID: nil, source: .commandLine), route)
+                XCTAssertEqual(found.believed, stray, route)
+                XCTAssertEqual(clientReasons(found.observation), [.clientNotGlobal, .clientTunOff], route)
+                XCTAssertFalse(ExitFollow.requestsAllowed(pathClear: true, client: found.observation), route)
+            }
+        }
+    }
+
+    func testOfProxyingCoresThatAllSendEverythingThroughANodeTheFirstIsTaken() {
+        // Both in global mode, through different nodes: clientTunOff holds whichever is taken.
+        var other = mihomo(configs(mode: "global", device: nil, socks: 7891))
+        other["/proxies"] = ok(#"{"proxies":{"GLOBAL":{"type":"Selector","now":"Node B"},"Node B":{"type":"Trojan"}}}"#)
+        let fetch = answers([vergeSocket: mihomo(configs(mode: "global", mixed: 7897)), strayPort: other])
+        for (candidates, first) in [([verge, stray], verge), ([stray, verge], stray)] {
+            let found = ClientProbe.examine(running: [], candidates: candidates, tunInterface: "utun4", systemProxyPorts: [7897, 7891],
+                                            fetch: fetch)
+            XCTAssertEqual(found.believed, first)
+            XCTAssertEqual(clientReasons(found.observation), [.clientTunOff])
+        }
+    }
+
+    func testTheProxyingCoreThatIsTakenIsNamedByItsOwnInterfacesOnly() {
+        // Clash Verge Rev's core seen twice (its socket and its port) in global mode, and a core
+        // started by hand in rule mode: the answer taken is nobody's, and is not given the name of
+        // a client that said something else.
+        let global = mihomo(configs(mode: "global", mixed: 7897))
+        let fetch = answers([vergeSocket: global, vergePort: global, strayPort: mihomo(configs(mode: "rule", device: nil, socks: 7891))])
+        let found = ClientProbe.examine(running: [], candidates: [verge, vergeByPort, stray], tunInterface: "utun4",
+                                        systemProxyPorts: [7897, 7891], fetch: fetch)
+        XCTAssertEqual(found.observation.status,
+                       .read(ClientState(mode: .rule, tunEnabled: false, globalNode: "Node A"), core: .mihomo, clientID: nil,
+                             source: .commandLine))
+        XCTAssertEqual(found.believed, stray)
+
+        // The other way round the client's own two interfaces agree, and the first of them is asked.
+        let rule = mihomo(configs(mode: "rule", mixed: 7897))
+        let swapped = answers([vergeSocket: rule, vergePort: rule, strayPort: mihomo(configs(mode: "global", device: nil, socks: 7891))])
+        let again = ClientProbe.examine(running: [], candidates: [stray, vergeByPort, verge], tunInterface: "utun4",
+                                        systemProxyPorts: [7897, 7891], fetch: swapped)
+        XCTAssertEqual(again.observation.status,
+                       .read(ClientState(mode: .rule, tunEnabled: false, tunDevice: "utun1024", globalNode: "Node A"), core: .mihomo,
+                             clientID: "clash-verge-rev", source: .settingsFile))
+        XCTAssertEqual(again.believed, vergeByPort)
+        XCTAssertEqual(clientReasons(again.observation), [.clientNotGlobal, .clientTunOff])
+    }
+
+    // MARK: What the window calls the core that was believed (second round)
+
+    func testACoreStartedByHandIsNotCalledByTheNameOfTheClientRunningBesideIt() {
+        // Hiddify's tunnel holds the route, with its TUN on; the system proxy points at a mihomo
+        // started by hand, whose TUN is off. The window said "Hiddify: turn on TUN mode".
+        let global = #"{"mode":"Global","mode-list":["Rule","Global","Direct"],"tun":null}"#
+        let onlyRule = #"{"mode":"Rule","mode-list":["Rule"],"tun":null}"#
+        let running = ClientCatalog.all.filter { $0.id == "hiddify" }
+        for hiddifys in [global, onlyRule] {
+            let fetch = answers([hiddifyPort: singbox(hiddifys), strayPort: mihomo(configs(device: nil, mixed: 7890))])
+            let seen = ClientProbe.observe(running: running, candidates: [hiddify, stray], tunInterface: "utun5", systemProxyPorts: [7890],
+                                           fetch: fetch)
+            XCTAssertEqual(seen, ClientObservation(running: ["hiddify"],
+                                                   status: .read(ClientState(mode: .rule, tunEnabled: false, globalNode: "Node A"),
+                                                                 core: .mihomo, clientID: nil, source: .commandLine)))
+            let reasons = clientReasons(seen)
+            XCTAssertEqual(reasons, [.clientNotGlobal, .clientTunOff])
+            // The window as the agent would build it from that observation and the helper's lock.
+            let helper = WindowSamples.helper(frozen: true, reasons: reasons + [.exitUnconfirmed], exit: .unconfirmed)
+            var input = WindowSamples.input(helper, client: seen, exit: .unconfirmed)
+            input.installed.append(AppCandidate(bundleID: "app.hiddify.com", name: "Hiddify", path: "/Applications/Hiddify.app", isRunning: true))
+            let page = Page(input: input, ui: WindowUIState())
+            XCTAssertNil(page.clientName)
+            XCTAssertNil(page.clientApp)
+            let yours = ["client": Strings.text(.adYourClient, .en)]
+            XCTAssertEqual(page.advice(.turnOnTUN).text, Strings.text(.adTUNBesideText, .en, yours))
+            XCTAssertEqual(page.advice(.turnOnTUN).actions, [])
+            XCTAssertEqual(page.advice(.switchClientToGlobal).text, Strings.text(.adGlobalText, .en, yours))
+        }
+    }
+
+    func testCoresThatAreNotBehindTheSystemProxyStillDisagreeAsBefore() {
+        // Without a tunnel on the route nothing is set aside and nothing goes first: two answers
+        // that disagree are believed in nothing, as before.
+        let fetch = answers([vergeSocket: mihomo(configs(mode: "global", mixed: 7897)),
+                             strayPort: mihomo(configs(mode: "rule", device: nil, socks: 7891))])
+        for route in [nil, "en0"] as [String?] {
+            let found = ClientProbe.examine(running: [], candidates: [verge, stray], tunInterface: route, systemProxyPorts: [7897, 7891],
+                                            fetch: fetch)
+            XCTAssertEqual(found.observation.status, .conflicting, String(describing: route))
+            XCTAssertNil(found.believed)
+        }
+    }
+
+    func testWhatAClientSaysAboutNodesIsReadTheSameEverywhere() {
+        // `ClientState.sendsEverythingThroughANode` is what the lock's clientNotGlobal and the
+        // gate of the exit checks say, each in its own words.
+        for mode in [ClientMode.global, .rule, .direct, .unknown] {
+            for endsDirect in [false, true] {
+                for tun in [true, false, nil] as [Bool?] {
+                    let state = ClientState(mode: mode, tunEnabled: tun, globalNode: endsDirect ? nil : "Node A", globalEndsDirect: endsDirect)
+                    let seen = ClientObservation(running: [], status: .read(state, core: .mihomo, clientID: nil, source: .socket))
+                    XCTAssertEqual(state.sendsEverythingThroughANode, !clientReasons(seen).contains(.clientNotGlobal), "\(state)")
+                    XCTAssertEqual(state.sendsEverythingThroughANode, ExitFollow.requestsAllowed(pathClear: true, client: seen), "\(state)")
+                }
+            }
+        }
     }
 
     func testARouteThatIsNoTunnelAsksNothingOfTheSystemProxy() {

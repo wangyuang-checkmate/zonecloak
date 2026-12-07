@@ -454,6 +454,7 @@ public enum StringKey: String, CaseIterable, Sendable {
     case adIPv6Text
     case adTUNTitle
     case adTUNText
+    case adTUNBesideText
     case adGlobalTitle
     case adGlobalText
     case adFakeIPTitle
@@ -1381,6 +1382,11 @@ public enum Strings {
         case .adTUNText:
             return ("{client}：打开 TUN 模式（也叫增强模式、虚拟网卡），让所有应用的流量都进入隧道。",
                     "{client}: turn on TUN mode (also called enhanced mode or virtual interface), so that the traffic of every app enters the tunnel.")
+        // For a client whose TUN is off while a tunnel holds the route: it is read because the
+        // system proxy points at it beside another VPN, and turning that proxy off sets it aside.
+        case .adTUNBesideText:
+            return ("{client}：它的 TUN 模式关着，而这台 Mac 的流量走的是另一个 VPN 的隧道，所以遵从系统代理的应用经这个客户端出去，其余的经那条隧道出去。请打开它的 TUN 模式（也叫增强模式、虚拟网卡），或者关掉指向它的系统代理（在客户端里，或在“系统设置 > 网络 > Wi‑Fi（或以太网）> 详细信息… > 代理”里），让所有流量走同一个出口。",
+                    "{client}: its TUN mode is off while another VPN's tunnel carries this Mac's traffic, so apps that follow the system proxy leave through this client and everything else through that tunnel. Turn on its TUN mode (also called enhanced mode or virtual interface), or turn off the system proxy that points at it (in the client, or in System Settings > Network > Wi‑Fi (or Ethernet) > Details… > Proxies), so that everything leaves by one exit.")
         case .adGlobalTitle: return ("把 VPN 客户端切到全局模式", "Switch the VPN client to global mode")
         case .adGlobalText:
             return ("{client}：切到全局模式并选一个节点（不要选 DIRECT），让每个连接都经过 VPN。",
