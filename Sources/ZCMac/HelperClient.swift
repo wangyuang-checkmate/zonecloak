@@ -113,27 +113,33 @@ public final class HelperClient {
         old.invalidate()
     }
 
-    /// Whether the system helper is installed, by the one test the connection itself makes
-    /// (`requirement`): there is a pin to require. What counts as installed for the agent (it
-    /// moves 0.2's files and makes its fixes only then) and what the connection accepts cannot
-    /// drift apart (review INSTALL-3).
-    public static var isInstalled: Bool { requirement() != nil }
+    /// Whether the system helper is installed, by the one read the connection itself makes
+    /// (`pin`): there is a pin to require. What counts as installed for the agent (it moves 0.2's
+    /// files and makes its fixes only then) and what the connection accepts cannot drift apart
+    /// (review INSTALL-3): both are read off the same `HelperPinRead`. A read that failed for
+    /// another reason than a missing or untrusted file says `unknown`, not "not installed": told
+    /// "not installed", the agent lets its own freeze go (second review round).
+    public static var installation: HelperInstallation { pin().installation }
 
-    /// The requirement from the public pin file, read without following a link and believed only
-    /// when the file is root's and nobody else can write it. Only the installer makes that file.
-    static func requirement() -> String? {
+    /// The requirement from the public pin file; `nil` whenever the read gave no pin.
+    static func requirement() -> String? { pin().requirement }
+
+    /// One read of the public pin file, without following a link, believed only when the file is
+    /// root's and nobody else can write it. Only the installer makes that file. Where the read
+    /// stopped is reported as it is; what that means is `HelperPinRead`'s to say.
+    static func pin() -> HelperPinRead {
         let descriptor = open(AgentHelperLink.pinFile, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
-        guard descriptor >= 0 else { return nil }
+        guard descriptor >= 0 else { return .openFailed(errno: errno) }
         defer { close(descriptor) }
         var info = Darwin.stat()
-        guard fstat(descriptor, &info) == 0,
-              AgentHelperLink.pinFileIsTrusted(ownerUID: info.st_uid, mode: UInt32(info.st_mode),
+        guard fstat(descriptor, &info) == 0 else { return .unreadable }
+        guard AgentHelperLink.pinFileIsTrusted(ownerUID: info.st_uid, mode: UInt32(info.st_mode),
                                                isRegularFile: (info.st_mode & S_IFMT) == S_IFREG),
-              info.st_size > 0, info.st_size <= 256 else { return nil }
+              info.st_size > 0, info.st_size <= 256 else { return .untrusted }
         var buffer = [UInt8](repeating: 0, count: 256)
         let count = read(descriptor, &buffer, buffer.count)
-        guard count > 0 else { return nil }
-        return AgentHelperLink.requirement(pinText: String(decoding: buffer[0..<count], as: UTF8.self))
+        guard count > 0 else { return .unreadable }
+        return .text(String(decoding: buffer[0..<count], as: UTF8.self))
     }
 }
 

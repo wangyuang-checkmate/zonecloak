@@ -157,7 +157,9 @@ public enum LaunchPolicy {
     /// at a moment when leaving would let something go: while this agent holds the protected apps
     /// stopped itself (until the job's agent is up nobody would stop one that starts, and should
     /// that agent not come, nobody would be there to let them go on), or while it owes somebody an
-    /// answer. The next look comes a few seconds later; the helper that answers again takes the
+    /// answer: the command line, or the window, which waits for the end of what it started (an
+    /// administrator's prompt would go with the process, apps quit to be opened again would stay
+    /// quit). The next look comes a few seconds later; the helper that answers again takes the
     /// apps over, and then this agent leaves.
     public static func whileRunning(startedByLaunchd: Bool, helperInstalled: Bool, jobRunsTheAgent: Bool, holdsAppsItself: Bool,
                                     owesAnswers: Bool, windowIsOpen: Bool) -> FirstStart {
@@ -168,7 +170,8 @@ public enum LaunchPolicy {
     /// Whether launchd's job has an agent running or coming: one whose process runs is left as it
     /// is, and nothing is asked of launchd (what `launchctl kickstart` says of a job that runs
     /// already is not relied on: review INSTALL-7); one that does not run is started now
-    /// (`kickstart`, `false` when launchd refused).
+    /// (`kickstart`, `false` when launchd refused). For a job read before the state directory was
+    /// taken; one read while the reader held it is not taken at its word (`leaveToJob`).
     public static func jobStartsTheAgent(_ job: AgentJob, kickstart: () -> Bool) -> Bool {
         job.running || kickstart()
     }
@@ -194,7 +197,19 @@ public enum LaunchPolicy {
     /// would find that agent still on its way out and do nothing, and launchd would bring the agent
     /// back only after its ten seconds (review INSTALL-1). Should launchd refuse, the process takes
     /// the directory again as a start takes it (`Store.beginAppStart`).
-    public static func leaveToJob(store: Store, job: AgentJob, askForWindow: Bool, origin: Store.StartOrigin, kickstart: () -> Bool,
+    ///
+    /// `heldAtTheRead`: the process held the state directory while the job was read (an agent
+    /// that runs: `AgentService.lookAtJob`; a start reads the job before it takes the directory).
+    /// Then a job seen running is not left to as it is. The process seen can only be launchd's
+    /// agent bouncing off the held directory: either it has yet to look at the lock, and takes the
+    /// directory now that it is free, or it has made up its mind and is on its way out. So it is
+    /// waited for a moment (`bounceWait`); when it has not taken the directory by then it is gone,
+    /// and launchd is asked to start the job, as for one that does not run. Left to without the
+    /// kickstart, nobody would hold the directory until launchd's next start of its own, up to ten
+    /// seconds later (second review round). The kickstart comes after the wait and not at once:
+    /// asked while the bouncing agent is still on its way out, launchd would do nothing.
+    public static func leaveToJob(store: Store, job: AgentJob, askForWindow: Bool, origin: Store.StartOrigin, heldAtTheRead: Bool = false,
+                                  kickstart: () -> Bool,
                                   now: () -> Timestamp = { Date().timeIntervalSince1970 }, makeID: () -> String = { UUID().uuidString },
                                   pid: Int32 = getpid(), isAlive: (Int32) -> Bool = Store.isAlive,
                                   sleep: (Double) -> Void = { Thread.sleep(forTimeInterval: $0) }) -> Leaving {
@@ -204,6 +219,13 @@ public enum LaunchPolicy {
             if (try? store.submit(request)) != nil { wish = request }
         }
         store.releaseLock()
+        var job = job
+        if heldAtTheRead, job.running {
+            if agentThatTookOver(store: store, from: pid, waitingUpTo: bounceWait, isAlive: isAlive, sleep: sleep) != nil {
+                return .left(askedForWindow: wish != nil)
+            }
+            job.running = false
+        }
         if jobStartsTheAgent(job, kickstart: kickstart) { return .left(askedForWindow: wish != nil) }
         let outcome = store.beginAppStart(origin: origin, now: now, pid: pid, isAlive: isAlive, sleep: sleep)
         guard outcome == .run else { return .lost(outcome, askedForWindow: wish.map { store.hasRequest(id: $0.id) } ?? false) }
@@ -229,6 +251,109 @@ public enum LaunchPolicy {
 
     /// How long a process that left the agent to launchd's job waits for that agent before it goes.
     public static let takeOverWait = 5.0
+    /// How long an agent that saw the job's process run while it held the state directory waits
+    /// for that process to take the directory, before it asks launchd to start the job
+    /// (`leaveToJob`). Such a process makes up its mind within two looks at the lock, a tenth of a
+    /// second apart (`Store.beginAppStart`), and is gone right after when it found the lock held.
+    public static let bounceWait = 2.0
+
+    /// Where the installer writes the agent's job (`AgentJobFile`).
+    public static func jobFilePath(homeDirectory: String) -> String {
+        homeDirectory + "/Library/LaunchAgents/\(HelperNames.agentLabel).plist"
+    }
+
+    /// When the job's file was last written; `nil` without one. The installer writes it anew at
+    /// every run, right before it loads the job: a cheap sign (one `stat`, no launchctl) that the
+    /// job is about to change (`JobLooks.note(fileStamp:)`).
+    public static func jobFileStamp(homeDirectory: String) -> Double? {
+        let attributes = try? FileManager.default.attributesOfItem(atPath: jobFilePath(homeDirectory: homeDirectory))
+        return (attributes?[.modificationDate] as? Date)?.timeIntervalSince1970
+    }
+
+    /// When an agent that launchd did not start asks launchd about its job (`AgentService.lookAtJob`).
+    /// Each look runs launchctl twice, and such an agent may run for days next to a job that does
+    /// not run the agent for it (switched off in Login Items, or set up for another state
+    /// directory): the looks come with every look for the helper only while something may be
+    /// about to change, and once a minute after that.
+    public struct JobLooks: Equatable, Sendable {
+        /// Looks that may find the same job that does not run the agent, one after the other,
+        /// before they slow down: a minute's worth at the pace of the looks for the helper. The
+        /// installer loads the job some seconds after the helper's pin file is there, and the copy
+        /// that waits for it should leave within one look of it.
+        public static let eagerLooks = 12
+        /// How long after such a look the next one comes, once they have slowed down.
+        public static let slowInterval = 60.0
+        /// How long after a kickstart that launchd refused the job is looked at again, and how
+        /// many times it is tried again in one run. The refusal may be a passing one: the
+        /// installer taking the job out of launchd between the look and the kickstart.
+        public static let retryPause = 60.0
+        public static let retries = 3
+
+        /// What decides whether the job runs the agent, of the last job that did not. Not whether
+        /// its process ran at that moment: launchd's agent comes and goes next to this one.
+        private struct Answer: Equatable, Sendable {
+            var file: AgentJobFile?
+            var loaded: Bool
+            var switchedOff: Bool?
+        }
+        private var lastAnswer: Answer?
+        private var sameAnswers = 0
+        /// The job's file as it was at the last look for it (`jobFileStamp`); not looked at yet.
+        private var fileStamp: Double??
+        private var slowUntil = 0.0
+        private var pausedUntil = 0.0
+        /// Kickstarts launchd refused in this run.
+        public private(set) var refusals = 0
+
+        public init() {}
+
+        /// launchd refused more often than is tried again: the job is left alone for this run.
+        public var givenUp: Bool { refusals > JobLooks.retries }
+
+        /// Whether a look is due at this awake time.
+        public func due(at mono: Double) -> Bool {
+            !givenUp && mono >= max(slowUntil, pausedUntil)
+        }
+
+        /// The system helper was found installed: the installer is at work, and its job for the
+        /// agent comes next. Looked at now, and eagerly again. A pause after a refusal stays.
+        public mutating func helperAppeared() {
+            lookEagerly()
+        }
+
+        /// The job's file as it is now. Written anew, or gone, or there for the first time: the
+        /// installer (or the uninstaller) is at work, with the helper in place all along, so no
+        /// arrival of the helper tells. Looked at now, and eagerly again: the installer waits
+        /// some twenty seconds for a copy that runs from elsewhere to leave the agent to the job.
+        public mutating func note(fileStamp stamp: Double?) {
+            if let known = fileStamp, known != stamp { lookEagerly() }
+            fileStamp = .some(stamp)
+        }
+
+        private mutating func lookEagerly() {
+            lastAnswer = nil
+            sameAnswers = 0
+            slowUntil = 0
+        }
+
+        /// A look's answer. A job that runs the agent is looked at with every look for the helper
+        /// until this agent has left (it may have to give an answer first, or to wait for the
+        /// helper to take the apps over). One that does not is looked at eagerly while the answer
+        /// is new, then once a minute for as long as it stays the same.
+        public mutating func found(_ job: AgentJob, runsTheAgent: Bool, at mono: Double) {
+            guard !runsTheAgent else { return lookEagerly() }
+            let answer = Answer(file: job.file, loaded: job.loaded, switchedOff: job.switchedOff)
+            sameAnswers = answer == lastAnswer ? sameAnswers + 1 : 1
+            lastAnswer = answer
+            slowUntil = sameAnswers >= JobLooks.eagerLooks ? mono + JobLooks.slowInterval : 0
+        }
+
+        /// launchd refused to start the job, and this agent took the state directory again.
+        public mutating func refused(at mono: Double) {
+            refusals += 1
+            pausedUntil = mono + JobLooks.retryPause
+        }
+    }
 }
 
 /// The agent's job as the installer writes it (~/Library/LaunchAgents/dev.lumen.agent.plist):
@@ -267,7 +392,8 @@ public struct AgentJob: Equatable, Sendable {
     /// not be read.
     public var switchedOff: Bool?
     /// The job's process runs: the same `launchctl print` says "state = running"
-    /// (`LaunchPolicy.isRunning`). Such a job needs no start.
+    /// (`LaunchPolicy.isRunning`). Such a job needs no start, unless whoever read it held the
+    /// state directory: the process seen is then one that leaves again (`LaunchPolicy.leaveToJob`).
     public var running: Bool
 
     public init(file: AgentJobFile?, loaded: Bool, switchedOff: Bool?, running: Bool = false) {

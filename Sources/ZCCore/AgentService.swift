@@ -32,8 +32,9 @@ public protocol AgentHost: AgentRestoreHost {
     func sendBeforeExit(_ request: HelperRequest, limit: Double) -> Bool
     /// Whether the system helper is installed: its public pin file (`AgentHelperLink.pinFile`) is
     /// there, root's, and holds a pin, the test the connection to the helper makes. A copy of the
-    /// app opened from the download, before any installer ran, finds none.
-    func helperInstalled() -> Bool
+    /// app opened from the download, before any installer ran, finds none. A look that failed for
+    /// another reason says `unknown` (`HelperPinRead.installation`), never "not installed".
+    func helperInstalled() -> HelperInstallation
     /// launchd's job for the agent as it stands (`AgentJob`: its file, `launchctl print`,
     /// `launchctl print-disabled`), read off the agent's thread. Asked by an agent that launchd
     /// did not start (`AgentService.lookAtJob`).
@@ -90,6 +91,52 @@ public protocol AgentHost: AgentRestoreHost {
     func terminate()
 }
 
+/// Whether the system helper is installed, as one look at its pin file tells.
+public enum HelperInstallation: Equatable, Sendable {
+    case installed
+    /// The pin file is not there, or it is not one to believe.
+    case notInstalled
+    /// The look itself failed (no descriptor left, an interrupted call, a disk error): it says
+    /// nothing about the helper, and the agent keeps what it knew (`AgentService.lookForHelper`).
+    case unknown
+}
+
+/// One read of the helper's public pin file, as the macOS layer made it (`HelperClient.pin`). What
+/// it means is decided here, once, for the connection to the helper (`requirement`) and for
+/// whether the helper counts as installed (`installation`), so that the two cannot drift apart
+/// (review INSTALL-3).
+public enum HelperPinRead: Equatable, Sendable {
+    /// `open` failed, with this `errno`.
+    case openFailed(errno: Int32)
+    /// The file was opened, and `fstat` or `read` failed, or gave nothing where there was something.
+    case unreadable
+    /// The file is not one to believe (`AgentHelperLink.pinFileIsTrusted`), or not of a pin's size.
+    case untrusted
+    /// What the file holds.
+    case text(String)
+
+    /// The requirement the connection sets; `nil` whenever the read gave no pin, for whatever
+    /// reason: nothing is asked of a helper that cannot be told from other code.
+    public var requirement: String? {
+        if case .text(let text) = self { return AgentHelperLink.requirement(pinText: text) }
+        return nil
+    }
+
+    /// "Not installed" only for what a Mac without the helper shows, or one whose pin file is not
+    /// the installer's: no file (also no directory to hold it, or a link where the file should
+    /// be, which is never followed), a file that fails the trust check, a text that is no pin. Any
+    /// other failure is the look's own (`EMFILE`, `EINTR`, `EIO`): the agent lets its own freeze
+    /// go when told "not installed", and one failed call must not let the protected apps run.
+    public var installation: HelperInstallation {
+        switch self {
+        case .openFailed(let code): return [ENOENT, ENOTDIR, ELOOP].contains(code) ? .notInstalled : .unknown
+        case .unreadable: return .unknown
+        case .untrusted: return .notInstalled
+        case .text: return requirement == nil ? .notInstalled : .installed
+        }
+    }
+}
+
 /// The helper's self-test as far as the agent can follow it: it asks, the helper runs its
 /// read-only checks and answers with its status.
 public enum AgentSelfTestRun: Equatable, Sendable {
@@ -118,17 +165,21 @@ public final class AgentService {
     public private(set) var selfTestVerdicts: [String: String] = [:]
     /// The protected apps to restart to show the zone the system has now.
     public private(set) var appsToRestart: [BundleID] = []
-    /// Whether the system helper is installed (`AgentHost.helperInstalled`), as last looked at: at
-    /// the start, and again with the helper's status every few seconds, for the app may be
-    /// installed while it runs. Until it is, the agent leaves the user's things alone: it neither
-    /// moves 0.2.x's files (the installer hands their list to the helper) nor makes its fixes
-    /// (field review INST-1, INST-2). For the window, to say that ZoneCloak is not installed.
+    /// Whether the system helper is installed (`AgentHost.helperInstalled`), as the last look
+    /// that told found it (one that failed changes nothing: `noteHelper`): at the start, and again
+    /// with the helper's status every few seconds, for the app may be installed while it runs.
+    /// Until it is, the agent leaves the user's things alone: it neither moves 0.2.x's files (the
+    /// installer hands their list to the helper) nor makes its fixes (field review INST-1,
+    /// INST-2). For the window, to say that ZoneCloak is not installed.
     public private(set) var helperIsInstalled = false
     /// A read of the client that took this long is worth a line in the log.
     static let slowClientRead: Double = 1
-    /// Whether `helperIsInstalled` was looked at yet: before `start` the menu and the window may
-    /// already ask, and "not known" is not "not installed".
+    /// Whether a look has told yet whether the helper is installed: before `start` the menu and
+    /// the window may already ask, and "not known" is not "not installed". A look that failed
+    /// (`HelperInstallation.unknown`) tells nothing: after it, this is as it was.
     private var lookedForHelper = false
+    /// The last look for the helper failed: said once in the log, not at every look.
+    private var helperLookFailed = false
     /// What the window and the status command say about the installation.
     private var installedAsShown: Bool? { lookedForHelper ? helperIsInstalled : nil }
     /// This agent has left the agent to launchd's job and let go of the state directory
@@ -136,9 +187,18 @@ public final class AgentService {
     public private(set) var leftToJob = false
     /// An answer about launchd's job is on its way.
     private var jobLookPending = false
-    /// launchd refused to start its job when this agent left the agent to it: not tried again in
-    /// this run.
-    private var jobRefused = false
+    /// When launchd's job is looked at again, and what launchd said to this agent's kickstarts.
+    private var jobLooks = LaunchPolicy.JobLooks()
+    /// What the window started and has no answer to yet: an administrator's request (its prompt
+    /// may be on the screen), apps that were quit to be opened again, the helper's self-test.
+    /// While there is one, this agent does not leave the agent to launchd's job (`mayLeaveToJob`):
+    /// the prompt would go with the process, or the apps would stay quit.
+    private var windowOperations = 0
+    /// Waits on the agent's thread, for the moments of the hand-over to launchd's job that wait
+    /// for another process (`LaunchPolicy.leaveToJob`). Replaced in tests.
+    var pause: (Double) -> Void = { Thread.sleep(forTimeInterval: $0) }
+    /// When the file of launchd's job was last written (`LaunchPolicy.jobFileStamp`). Replaced in tests.
+    lazy var jobFileStamp: () -> Double? = { [unowned self] in LaunchPolicy.jobFileStamp(homeDirectory: self.host.userHome) }
     /// Called when what the window and the menu show may have changed.
     public var onChange: (() -> Void)?
 
@@ -222,19 +282,49 @@ public final class AgentService {
     /// helper installed), the first step of the loop, and the first look at the inbox.
     public func start() {
         let time = host.now()
-        helperIsInstalled = host.helperInstalled()
-        // The agent's own freeze goes by it: not installed, it stops nothing in the helper's
-        // place, and what an earlier run stopped goes on now (field review LOCK-5).
-        for action in agent.note(helperInstalled: helperIsInstalled, at: time) { carryOut(action) }
-        lookedForHelper = true
         nextHelperLook = time.mono + AgentService.helperLookInterval
-        if helperIsInstalled {
-            moveFrom02IfDue(time)
-        } else {
-            host.log("the system helper is not installed: nothing of 0.2 is moved and no fix is made until it is")
-        }
+        noteHelper(host.helperInstalled(), at: time)
         step(.tick)
         pollInbox()
+    }
+
+    /// What a look for the system helper found.
+    ///
+    /// A look that failed changes nothing: the agent goes by what it knew (second review round).
+    /// Told "not installed", it lets go on what it stopped itself, so one call that failed while
+    /// the helper is silent would let the protected apps run until the next look. Before any look
+    /// has told, nothing is known: the agent is told nothing either, so it holds what an earlier
+    /// run stopped and stands in for a silent helper, and nothing of the user's is moved or fixed
+    /// until the helper is known to be there.
+    private func noteHelper(_ found: HelperInstallation, at time: AgentTime) {
+        guard found != .unknown else {
+            if !helperLookFailed {
+                host.log("whether the system helper is installed could not be read: "
+                         + (lookedForHelper ? "ZoneCloak goes by what it knew" : "not known until it can"))
+            }
+            helperLookFailed = true
+            return
+        }
+        helperLookFailed = false
+        let installed = found == .installed
+        let first = !lookedForHelper
+        guard first || installed != helperIsInstalled else { return }
+        lookedForHelper = true
+        helperIsInstalled = installed
+        // The agent's own freeze goes by it: not installed, it stops nothing in the helper's
+        // place, and what it stopped itself, or an earlier run did, goes on at once, as the window
+        // says from now on (field review LOCK-5).
+        for action in agent.note(helperInstalled: installed, at: time) { carryOut(action) }
+        if installed {
+            if !first { host.log("the system helper is installed now") }
+            // Its job for the agent comes next: looked for now, however slow the looks had become.
+            jobLooks.helperAppeared()
+            moveFrom02IfDue(time)
+            fixesDue = true
+        } else {
+            host.log(first ? "the system helper is not installed: nothing of 0.2 is moved and no fix is made until it is"
+                           : "the system helper is not installed any more: ZoneCloak makes none of its fixes")
+        }
     }
 
     /// The move from 0.2.x, when 0.2.x left its files here. Called only with the system helper
@@ -255,33 +345,27 @@ public final class AgentService {
     private func lookForHelper(_ time: AgentTime) {
         guard time.mono >= nextHelperLook else { return }
         nextHelperLook = time.mono + AgentService.helperLookInterval
-        // As often, and after what the helper's arrival makes due: whether launchd's job runs the
-        // agent by now.
-        defer { lookAtJob() }
-        let installed = host.helperInstalled()
-        guard installed != helperIsInstalled else { return }
-        helperIsInstalled = installed
-        // The agent's own freeze goes by it: found missing, what the agent stopped itself goes on
-        // at once, as the window says from now on (field review LOCK-5).
-        for action in agent.note(helperInstalled: installed, at: time) { carryOut(action) }
-        if installed {
-            host.log("the system helper is installed now")
-            moveFrom02IfDue(time)
-            fixesDue = true
-        } else {
-            host.log("the system helper is not installed any more: ZoneCloak makes none of its fixes")
-        }
-        onChange?()
+        // After what the helper's arrival makes due: whether launchd's job runs the agent by now.
+        defer { lookAtJob(time) }
+        let shown = installedAsShown
+        noteHelper(host.helperInstalled(), at: time)
+        if installedAsShown != shown { onChange?() }
     }
 
     /// An agent that launchd did not start looks whether launchd's job runs the agent for this
     /// state directory by now, and leaves the agent to it then (review WINDOW-4): the installer
     /// ran while a copy opened from the download was running, or the job was switched on again in
     /// Login Items. The job is loaded some time after the helper's pin file is there, hence a look
-    /// with every look for the helper and not only at its arrival. `LaunchPolicy.whileRunning`
-    /// decides; while the job does not run the agent nothing changes.
-    private func lookAtJob() {
+    /// with every look for the helper and not only at its arrival, until the same answer has come
+    /// for a minute; from then on once a minute (`LaunchPolicy.JobLooks`: each look runs launchctl
+    /// twice, and this agent may run for days next to a job that is switched off).
+    /// `LaunchPolicy.whileRunning` decides; while the job does not run the agent nothing changes.
+    private func lookAtJob(_ time: AgentTime) {
         guard mayLeaveToJob(jobRunsTheAgent: true, windowIsOpen: false) != .runAsAgent, !jobLookPending else { return }
+        // The installer writing the job's file anew is worth a look now, however slow the looks
+        // had become: it waits only so long for this copy to leave.
+        jobLooks.note(fileStamp: jobFileStamp())
+        guard jobLooks.due(at: time.mono) else { return }
         jobLookPending = true
         host.readAgentJob { [weak self] job in
             guard let self = self else { return }
@@ -292,27 +376,52 @@ public final class AgentService {
 
     /// What `LaunchPolicy.whileRunning` says of this agent as it stands, given what the job does.
     private func mayLeaveToJob(jobRunsTheAgent: Bool, windowIsOpen: Bool) -> LaunchPolicy.FirstStart {
-        guard !leftToJob, !jobRefused, !quitting else { return .runAsAgent }
+        guard !leftToJob, !jobLooks.givenUp, !quitting else { return .runAsAgent }
         return LaunchPolicy.whileRunning(startedByLaunchd: agent.startedByLaunchd, helperInstalled: helperIsInstalled,
                                          jobRunsTheAgent: jobRunsTheAgent,
                                          holdsAppsItself: ownRules != nil || !state.ownFreeze.records.isEmpty,
-                                         owesAnswers: !waiters.isEmpty || lookDepth > 0, windowIsOpen: windowIsOpen)
+                                         owesAnswers: owesAnswers, windowIsOpen: windowIsOpen)
+    }
+
+    /// Somebody waits for something only this process can give: the command line for an answer,
+    /// or the window for the end of what it started (`windowOperations`).
+    private var owesAnswers: Bool {
+        !waiters.isEmpty || lookDepth > 0 || windowOperations > 0
+    }
+
+    /// Something the window started is on its way, until `windowOperationEnded`.
+    private func windowOperationBegan() {
+        windowOperations += 1
+    }
+
+    /// It has its answer. Never below nothing: an answer that came twice must not make the next
+    /// operation count for none.
+    private func windowOperationEnded() {
+        windowOperations = max(0, windowOperations - 1)
     }
 
     /// Leaves the agent to launchd's job when that job runs one for this state directory: the
     /// state goes to disk for the job's agent, then the hand-over as at a start
     /// (`LaunchPolicy.leaveToJob`), and the host ends the process. Should launchd refuse, this
-    /// agent goes on as before, and does not try again in this run.
+    /// agent goes on as before and tries again after a pause, a few times in one run
+    /// (`LaunchPolicy.JobLooks`): the refusal may be of that moment, the installer taking the job
+    /// out of launchd between the look and the kickstart.
+    ///
+    /// This agent held the state directory while the job was read, so a job seen running is not
+    /// taken at its word (`heldAtTheRead`).
     private func leaveToJobIfDue(_ job: AgentJob) {
         let runs = LaunchPolicy.jobRunsTheAgent(job, stateHome: store.home, homeDirectory: host.userHome)
+        jobLooks.found(job, runsTheAgent: runs, at: host.now().mono)
         guard case .leaveToJob(let askForWindow) = mayLeaveToJob(jobRunsTheAgent: runs, windowIsOpen: host.windowIsOpen()),
               save() else { return }
-        let leaving = LaunchPolicy.leaveToJob(store: store, job: job, askForWindow: askForWindow, origin: .plain,
-                                              kickstart: { [host] in host.kickstartAgentJob() }, now: { [host] in host.now().wall })
+        let leaving = LaunchPolicy.leaveToJob(store: store, job: job, askForWindow: askForWindow, origin: .plain, heldAtTheRead: true,
+                                              kickstart: { [host] in host.kickstartAgentJob() }, now: { [host] in host.now().wall },
+                                              sleep: pause)
         switch leaving {
         case .stays:
-            jobRefused = true
-            host.log("launchd did not start its job: this process stays the agent")
+            jobLooks.refused(at: host.now().mono)
+            host.log("launchd did not start its job: this process stays the agent, and "
+                     + (jobLooks.givenUp ? "does not ask again in this run" : "asks again in a minute"))
         case .left(let asked):
             stopForGood()
             host.log("launchd's job runs the agent for this state directory now: this process leaves" + (asked ? ", and asks it for its window" : ""))
@@ -569,8 +678,10 @@ public final class AgentService {
     /// (`manualZone(nil)`) that went through is measured at once: following resumes on both sides.
     public func admin(_ request: AdminRequest, completion: @escaping (HelperReply?) -> Void) {
         host.log("asking the system helper, with an administrator: \(request)")
+        windowOperationBegan()
         host.sendAdmin(request) { [weak self] reply in
             guard let self = self else { return }
+            self.windowOperationEnded()
             if reply == .accepted, case .manualZone(nil) = request { self.step(.manualCheck) }
             // Whatever the answer: a request the helper carried out after all (an approval that
             // came late) shows at once (field review W6).
@@ -584,8 +695,10 @@ public final class AgentService {
         guard selfTest != .running else { return completion(false) }
         selfTest = .running
         onChange?()
+        windowOperationBegan()
         host.send(.selfTest) { [weak self] reply in
             guard let self = self else { return }
+            self.windowOperationEnded()
             if let reply = reply {
                 // The answer to this self-test: its verdicts, or none (a result the agent cannot read).
                 if case .status(let status) = reply { self.selfTestVerdicts = status.selfTest ?? [:] } else { self.selfTestVerdicts = [:] }
@@ -606,7 +719,9 @@ public final class AgentService {
 
     /// Quit these apps normally and open them again (no zone is handed to them).
     public func relaunch(_ apps: [BundleID], completion: @escaping (Bool) -> Void) {
+        windowOperationBegan()
         host.relaunch(apps) { [weak self] done in
+            self?.windowOperationEnded()
             self?.nextRestartCheck = 0
             self?.step(.tick)
             completion(done)
