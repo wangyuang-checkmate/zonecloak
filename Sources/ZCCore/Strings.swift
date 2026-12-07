@@ -696,6 +696,46 @@ public enum StringKey: String, CaseIterable, Sendable {
 
     // MARK: 0.4.0 — less to do by hand. The texts are in StringsAutomation.swift.
 
+    // Notifications (`NotificationPolicy`).
+    case ntfFrozenStep
+    case ntfFrozenNoStep
+    case ntfFrozenByAgentBody
+    case ntfRunningTitle
+    case ntfRunningBody
+    case ntfRestartedTitle
+    case ntfRestartedBody
+    case ntfAwaitRestartTitle
+    case ntfAwaitRestartBody
+    case ntfUpdatedTitle
+    case ntfUpdatedTitleNoVersion
+    case ntfUpdatedBody
+    case ntfUpdateFailedTitle
+    case ntfUpdateFailedBody
+    case ntfAndMore
+    // The two switches on the Settings page.
+    case autoTitle
+    case autoNotifyToggle
+    case autoNotifyOnDetail
+    case autoNotifyOffDetail
+    case autoRestartToggle
+    case autoRestartOnDetail
+    case autoRestartOffDetail
+    // Adding several apps at once, and the first suggestions.
+    case appsSuggestTitle
+    case appsSuggestAbout
+    case appsSuggestBrowser
+    case appsSuggestChat
+    case appsSuggestAssistant
+    case appsPickToggle
+    case btnProtectPicked
+    case btnAddPicked
+    case btnAddOne
+    case appsPickNone
+    case appsPickTooMany
+    case msgWorking
+    // Following that resumes by itself.
+    case zoneResumesBySelf
+
     // (automation keys go above this line)
 }
 

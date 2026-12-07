@@ -136,6 +136,13 @@ public struct WindowInput03: Sendable {
     /// The user's home folder, for ~/Applications.
     public var userHome: String
     public var now: Timestamp
+    /// The user's switches for what the agent does by itself (0.4.0; `AgentState.automation`).
+    public var automation = AutomationSettings()
+    /// When the self-test and the environment check last gave a result, on the clock of `now`;
+    /// `nil` when they have none. Opening the Check page runs each again by itself when its
+    /// result is older than `WindowModel.checkFreshFor`.
+    public var selfTestAt: Timestamp?
+    public var environmentAt: Timestamp?
 
     public init(protection: ProtectionSnapshot, helper: HelperStatus?, client: ClientObservation? = nil, dnsFakeIP: Bool? = nil,
                 exitEvidence: ExitProposalSubmission.Evidence? = nil, agentFixes: [FixID: FixStatus] = [:],
