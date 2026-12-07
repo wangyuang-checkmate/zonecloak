@@ -393,8 +393,10 @@ final class HelperFixesTests: XCTestCase {
     /// success: a written setting takes effect only when locationd reads it.
     func testALocationStepTakesEffectOnlyOnceLocationdReadsIt() {
         XCTAssertEqual(LocationdRestart.Outcome.allCases.filter(\.takesEffect), [.restarted, .notRunning])
-        XCTAssertEqual(LocationdRestart.Outcome.allCases.filter { LocationWrite.finish(restart: $0) { true } == .tookEffect },
-                       [.restarted, .notRunning])
+        for ahead in [false, true] {
+            XCTAssertEqual(LocationdRestart.Outcome.allCases.filter { LocationWrite.finish(restart: $0, fileAhead: ahead) { true } == .tookEffect },
+                           [.restarted, .notRunning])
+        }
         for outcome in LocationdRestart.Outcome.allCases {
             let text = outcome.logText
             XCTAssertFalse(text.isEmpty)
@@ -457,6 +459,7 @@ final class HelperFixesTests: XCTestCase {
         state.setWanted([])
         XCTAssertNil(state.locationWrittenAt)
         XCTAssertEqual(state.status, [:])
+        XCTAssertFalse(state.locationNeverTook, "it had no status: nothing says that it never took")
         XCTAssertFalse("\(state)".contains("ipconfig"))
     }
 }
