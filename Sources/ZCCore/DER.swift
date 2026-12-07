@@ -565,7 +565,7 @@ public enum PEM {
             guard !line.isEmpty, line.count <= 76 else { return nil }
             base64.append(contentsOf: line)
         }
-        guard body.isEmpty || body.last == UInt8(ascii: "\n") else { return nil }
+        guard !body.isEmpty, body.last == UInt8(ascii: "\n") else { return nil }
         return StrictBase64.decode(base64)
     }
 }
