@@ -23,7 +23,10 @@ import Foundation
 //   restarted, protection came back on, or a refusal was for a passing reason. At most once every
 //   thirty seconds (WP1's open Major: re-submission liveness). ExitFollow proposes every new
 //   address it locates and never the same one twice, so whenever it says confirmed, the last
-//   proposal is the exit it confirmed.
+//   proposal is the exit it confirmed. The helper answers "refused" to an exit sent again in the
+//   zone it has accepted already, and counts that exit from then on; so the window is told "the
+//   exit was not taken" only once a status the agent asked for after such an answer still says
+//   unconfirmed (`RefusalCheck`).
 // - It probes DNS for the client's fake-IP mode every minute, at once after a change of the
 //   network or a wake and once more two seconds after it, and says with each word which DNS
 //   servers it was probed under; it reads Location Services every five seconds (the helper checks
@@ -239,6 +242,43 @@ public enum AgentOwnFreeze: String, Equatable, Sendable {
     case frozen
 }
 
+/// What the agent makes of a "refused" to an exit it sent again. The answer alone says nothing:
+/// the helper never says why (`HelperVerdict.reply`), and it answers "refused" to an exit in the
+/// zone it has accepted already, which it goes on to count. That is the answer a helper gives
+/// that restarted, that heard the agent say unconfirmed across a wake, a change of the network or
+/// a session that ended and went on, or that holds an administrator's zone. Whether the exit
+/// counts is in the helper's status, and only in one it composed after it looked at the exit: one
+/// that answers a heartbeat sent after the "refused" came back (second review round, LOCK-6).
+enum RefusalCheck: Equatable, Sendable {
+    /// Nothing to find out.
+    case none
+    /// The exit sent again came back refused, and no heartbeat has gone out since.
+    case refused
+    /// The heartbeat under way went out after the "refused": the status that answers it decides.
+    case asked
+
+    /// An exit sent again came back refused.
+    mutating func noteRefused() {
+        if self == .none { self = .refused }
+    }
+
+    /// A heartbeat goes out.
+    mutating func noteHeartbeatSent() {
+        if self == .refused { self = .asked }
+    }
+
+    /// The heartbeat under way was answered, with a status or with something else, or not at all.
+    /// Returns whether that settles a refusal: the status of a heartbeat that asked for the
+    /// helper's word, which says the exit is still unconfirmed while sending it again is wanted
+    /// (`stillWanted`, by that status). An answer that is no status asks again with the next
+    /// heartbeat.
+    mutating func heartbeatSettled(status: Bool, stillWanted: Bool) -> Bool {
+        guard self == .asked else { return false }
+        self = status ? .none : .refused
+        return status && stillWanted
+    }
+}
+
 public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflectable {
     public let version: String
     /// Started by launchd as the user's LaunchAgent (`ZC_STARTED_BY=launchd`).
@@ -295,9 +335,11 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
     /// The sendings of the last submission the helper has not answered yet, in the order they
     /// went out: `true` for one sent again.
     var submitsInFlight: [Bool] = []
-    /// How often the helper answered "refused" to the last submission sent again, while sending
-    /// it again stayed wanted.
+    /// How often the helper refused the last submission sent again, while sending it again stayed
+    /// wanted: answered "refused", and said unconfirmed in a status asked for after that answer.
     var refusedResubmissions = 0
+    /// Where the helper's "refused" to the last submission sent again stands (`RefusalCheck`).
+    var refusalCheck = RefusalCheck.none
     var nextDNSProbe: Double
     var dnsInFlight = false
     var dnsOwed = false
@@ -382,9 +424,12 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
                            exitKeepsMoving: exit.keepsMoving)
     }
 
-    /// The located exit was sent again and the helper refused it: not a helper that restarted
-    /// and forgot (it takes the exit sent again), and not an exit sent again that nobody has
-    /// answered yet (field review LOCK-4, LOCK-6). Only for as long as sending it again is wanted.
+    /// The located exit was sent again and the helper refused it: it answered "refused", and a
+    /// status asked for after that answer still says unconfirmed. Not a helper that restarted and
+    /// forgot, or that heard the agent say unconfirmed for a while (it answers "refused" to the
+    /// exit sent again, since its zone is in effect already, and counts the exit from then on),
+    /// and not an exit sent again that nobody has answered yet (field review LOCK-4, LOCK-6). Only
+    /// for as long as sending it again is wanted.
     public func exitNotTaken(at time: AgentTime) -> Bool {
         refusedResubmissions >= 1 && resubmitWanted(time)
     }
@@ -551,6 +596,7 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
                 lastSubmission = submission
                 lastSubmitAt = time.mono
                 refusedResubmissions = 0
+                refusalCheck = .none
                 submitsInFlight = [false]
                 out.append(.send(.submitExit(submission)))
             case .status:
@@ -573,7 +619,10 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
         // Nothing to send again (the helper took the exit, composed something else or is silent,
         // or the exit is being measured anew): what it refused before says nothing about the next
         // time sending again is wanted, which may be after a mere restart of the helper.
-        if !resubmitWanted(time) { refusedResubmissions = 0 }
+        if !resubmitWanted(time) {
+            refusedResubmissions = 0
+            refusalCheck = .none
+        }
         guard resubmitDue(time), let submission = lastSubmission else { return }
         lastSubmitAt = time.mono
         submitsInFlight.append(true)
@@ -581,13 +630,15 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
     }
 
     /// The helper's word on a sending of an exit, or its silence. Only a sending of the last
-    /// submission counts, and only one sent again that came back refused is a refusal: the first
-    /// may have been refused for a reason that passes. Answers are matched to sendings in the
-    /// order these went out; two of the same submission are thirty seconds apart.
+    /// submission counts, and only one sent again: the first may have been refused for a reason
+    /// that passes. Its "refused" is not counted here: the helper answers so for an exit it goes
+    /// on to count as well, and only its status tells the two apart (`RefusalCheck`). Answers are
+    /// matched to sendings in the order these went out; two of the same submission are thirty
+    /// seconds apart.
     mutating func settleSubmit(_ submission: ExitProposalSubmission, refused: Bool) {
         guard submission == lastSubmission, !submitsInFlight.isEmpty else { return }
         let sentAgain = submitsInFlight.removeFirst()
-        if sentAgain, refused { refusedResubmissions += 1 }
+        if sentAgain, refused { refusalCheck.noteRefused() }
     }
 
     func resubmitDue(_ time: AgentTime) -> Bool {
@@ -677,6 +728,7 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
         }
         heartbeatInFlight = true
         heartbeatOwed = false
+        refusalCheck.noteHeartbeatSent()
         lastSentReport = current
         launched = []
         nextHeartbeat = time.mono + timing.heartbeat
@@ -696,6 +748,11 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
         case .heartbeat:
             heartbeatInFlight = false
             nextHeartbeat = time.mono + timing.heartbeat
+            // The helper's word on an exit it answered "refused" to: still unconfirmed, by a
+            // status composed after that answer, is a refusal.
+            var isStatus = false
+            if case .status = reply { isStatus = true }
+            if refusalCheck.heartbeatSettled(status: isStatus, stillWanted: resubmitWanted(time)) { refusedResubmissions += 1 }
         case .submitExit(let submission):
             settleSubmit(submission, refused: reply == .refused)
             // The helper decided on the exit: its word on it comes with the next status, at once.
@@ -709,6 +766,8 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
         if case .heartbeat = request {
             heartbeatInFlight = false
             nextHeartbeat = time.mono + timing.heartbeat
+            // Nobody said anything about the exit: the next heartbeat asks again.
+            _ = refusalCheck.heartbeatSettled(status: false, stillWanted: false)
         }
         // No answer is no refusal.
         if case .submitExit(let submission) = request { settleSubmit(submission, refused: false) }

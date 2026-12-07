@@ -13,14 +13,26 @@ final class AgentSim {
     var wall: Timestamp { AgentSim.start + mono + wallSkew }
     var wallSkew: Double = 0
 
-    // The helper.
+    // The helper. It decides as the real one does: `HelperPolicy.consider` on every submission,
+    // `LockExit.compose` on every report, from its record and from the last submission and its
+    // verdict on it. Those two it holds in memory only (`restartHelper()`). So an exit in the zone
+    // it has accepted already comes back "refused" (unchanged), and its status says confirmed
+    // afterwards: what the agent has to tell from a refusal. It has no fast thaw, no zone guard
+    // and no lock of its own: `status.lock` is what the test sets.
     var helperAnswers = true
     var status: HelperStatus
-    /// What the helper answers to a submission; `nil`: the fake composes accepted for a new zone.
-    var submissionReply: HelperReply = .accepted
-    /// Whether the fake helper composes its exit from the agent's report as a real one would
-    /// (confirmed once it accepted that zone), or leaves `status.exit` as the test set it.
+    /// The Mac's own zone, as the helper recorded it before its first change. An exit located in
+    /// it is refused for as long as nobody saw the echo go through a node, and nobody does here:
+    /// this sim never lists the client's connections.
+    var ownZone = "America/Los_Angeles"
+    /// Whether the fake helper composes its exit from the agent's report as a real one does, or
+    /// leaves `status.exit` as the test set it.
     var composesExit = true
+    /// How long the helper takes to answer a heartbeat.
+    var heartbeatLatency = 0.05
+    private(set) var helperSubmission: ExitProposalSubmission?
+    private(set) var helperVerdict: HelperVerdict?
+    private var regionChanges: [Timestamp] = []
 
     // The client: `nil` is a client nobody could read.
     var node: String? = "Tokyo 01"
@@ -42,6 +54,9 @@ final class AgentSim {
     var locationServicesOn: Bool? = false
 
     private(set) var log: [(at: Double, action: ProtectionAgentAction)] = []
+    /// What the window drew: the advice of the snapshot at every `.changed` (it is redrawn on
+    /// that word alone).
+    private(set) var drawn: [(at: Double, advice: [Advice])] = []
     private var deliveries: [(at: Double, order: Int, event: ProtectionAgentEvent)] = []
     private var count = 0
     private var wakeAt: Double?
@@ -68,10 +83,49 @@ final class AgentSim {
 
     func send(_ event: ProtectionAgentEvent) {
         let actions = agent.handle(event, at: time)
+        if actions.contains(.changed) { drawn.append((mono, agent.snapshot(at: time).whatToDo)) }
         for action in actions {
             log.append((mono, action))
             carryOut(action)
         }
+    }
+
+    // The helper's part.
+
+    /// The record the helper decides by: what its status says, and what only the record holds.
+    private func helperRecord() -> HelperRecord {
+        var record = HelperRecord()
+        record.originals.keep(\.zoneLink, "/var/db/timezone/zoneinfo/" + ownZone, at: 0)
+        record.enabled = status.enabled
+        record.following = status.following
+        record.followingSince = status.followingSince
+        record.acceptedZone = status.acceptedZone
+        record.protectedApps = status.protectedApps
+        record.regionChanges = regionChanges
+        return record
+    }
+
+    private func consider(_ submission: ExitProposalSubmission) -> HelperReply {
+        // Not while the session is ending: the real helper refuses without looking, and keeps no
+        // verdict (zonecloakd, Requests.swift).
+        guard !status.sessionEnding else { return .refused }
+        var record = helperRecord()
+        let verdict = HelperPolicy.consider(submission, record: &record, now: wall, catalog: ExitFollowSim.catalog)
+        status.acceptedZone = record.acceptedZone
+        status.following = record.following
+        status.followingSince = record.followingSince
+        regionChanges = record.regionChanges
+        helperSubmission = submission
+        helperVerdict = verdict
+        return verdict.reply
+    }
+
+    /// The helper restarts (an update, a crash, launchd): its record is on disk; the last
+    /// submission, its verdict on it and the session's ending were in memory.
+    func restartHelper() {
+        helperSubmission = nil
+        helperVerdict = nil
+        status.sessionEnding = false
     }
 
     private func schedule(_ event: ProtectionAgentEvent, after latency: Double = 0.05) {
@@ -91,17 +145,15 @@ final class AgentSim {
             switch request {
             case .heartbeat(let report):
                 if composesExit {
-                    if case .confirmed(let reported) = report.exit, let accepted = status.acceptedZone,
-                       ZoneCatalog.equivalent(reported, accepted) {
-                        status.exit = .confirmed(accepted)
-                    } else {
-                        status.exit = report.exit == .direct ? .direct : .unconfirmed
-                    }
+                    status.exit = LockExit.compose(agent: report, lastSubmission: helperSubmission, lastVerdict: helperVerdict,
+                                                   record: helperRecord(), confirmedPair: nil, lastChange: nil, now: wall)
                 }
-                schedule(.helperAnswered(request, .status(status)))
+                schedule(.helperAnswered(request, .status(status)), after: heartbeatLatency)
             case .submitExit(let submission):
-                if submissionReply == .accepted { status.acceptedZone = submission.zone }
-                schedule(.helperAnswered(request, submissionReply))
+                schedule(.helperAnswered(request, consider(submission)))
+            case .sessionEnding, .sessionResumed:
+                status.sessionEnding = request == .sessionEnding
+                schedule(.helperAnswered(request, .accepted))
             default:
                 schedule(.helperAnswered(request, .accepted))
             }
@@ -170,7 +222,10 @@ final class AgentSim {
 
     // Reading the log.
 
-    func clear() { log = [] }
+    func clear() {
+        log = []
+        drawn = []
+    }
     var actions: [ProtectionAgentAction] { log.map(\.action) }
 
     var heartbeats: [(at: Double, report: AgentReport)] {
@@ -185,6 +240,23 @@ final class AgentSim {
     var probes: [Double] { log.filter { $0.action == .probeDNS }.map(\.at) }
     var reads: [(at: Double, full: Bool)] {
         log.compactMap { if case .readClient(let full) = $0.action { return ($0.at, full) } else { return nil } }
+    }
+
+    /// The user chooses a node in another region: another exit address, located in London.
+    func chooseANodeInLondon() {
+        node = "London 01"
+        exitAddress = "198.51.100.20"
+        zone = "Europe/London"
+        country = "GB"
+    }
+
+    /// Runs until the helper's status says the exit is confirmed in `zone` (or `limit` seconds pass).
+    func runUntilTheHelperConfirms(_ zone: String, limit: Double = 600) {
+        var waited = 0.0
+        while waited < limit, status.exit != .confirmed(zone) {
+            advance(1)
+            waited += 1
+        }
     }
 
     /// Runs until the agent confirms an exit (or two minutes pass).
@@ -383,23 +455,27 @@ final class ProtectionAgentTests: XCTestCase {
     /// Submitted again and still not taken: the window has a step for it (field review W3). Taken
     /// at last, the step goes.
     func testAnExitSubmittedAgainAndStillNotTakenIsSaidSo() {
-        let sim = AgentSim()
-        sim.composesExit = false
-        sim.submissionReply = .refused
+        // The exit is in the Mac's own zone and nobody saw the echo go through a node: the helper
+        // refuses it every time.
+        let sim = AgentSim { $0.ownZone = "Asia/Tokyo" }
         sim.runUntilConfirmed()
         sim.advance(5)
         XCTAssertEqual(sim.submissions.count, 1)
+        XCTAssertEqual(sim.helperVerdict, .refuse(.homeZone))
         XCTAssertFalse(sim.agent.exitNotTaken(at: sim.time), "submitted once: the helper may not have answered yet")
         XCTAssertFalse(sim.agent.snapshot(at: sim.time).whatToDo.contains(.exitNotTaken))
         sim.advance(30)
         XCTAssertGreaterThanOrEqual(sim.submissions.count, 2)
         XCTAssertTrue(sim.agent.exitNotTaken(at: sim.time))
         XCTAssertTrue(sim.agent.snapshot(at: sim.time).whatToDo.contains(.exitNotTaken))
-        // Taken after all (another node, in another region): the step goes.
-        sim.status.exit = .confirmed("Asia/Tokyo")
-        sim.advance(15)
+        // Another node, in another region: the step goes at once, and that exit is taken.
+        sim.chooseANodeInLondon()
+        sim.advance(3)
         XCTAssertFalse(sim.agent.exitNotTaken(at: sim.time))
         XCTAssertFalse(sim.agent.snapshot(at: sim.time).whatToDo.contains(.exitNotTaken))
+        sim.runUntilTheHelperConfirms("Europe/London")
+        XCTAssertEqual(sim.status.exit, .confirmed("Europe/London"))
+        XCTAssertFalse(sim.agent.exitNotTaken(at: sim.time))
     }
 
     /// With no protected app to freeze, a silent helper does not have the window say apps are

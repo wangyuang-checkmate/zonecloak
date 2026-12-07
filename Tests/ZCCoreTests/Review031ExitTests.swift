@@ -128,6 +128,143 @@ final class Review031ExitTests: XCTestCase {
         XCTAssertEqual(sim.state.status, .confirmed(tokyo))
     }
 
+    // MARK: - Second round: two services can be asked and cannot settle the exit
+
+    /// One of the three location services rate-limits the first exit, which the other two
+    /// locate. The refusal is over once the test goes on.
+    private func oneCoolingSim() -> ExitFollowSim {
+        let sim = ExitFollowSim()
+        sim.replies["geojs"] = .failure(.http(429))
+        sim.send(.tick)
+        sim.advance(30)
+        XCTAssertEqual(sim.state.status, .confirmed(tokyo))
+        XCTAssertEqual(Set(sim.state.persisted.cooldowns.keys), ["geojs"])
+        sim.replies = [:]
+        sim.clear()
+        return sim
+    }
+
+    /// Another node: the two services that can be asked disagree about its exit. The third
+    /// refused the old exit, not this one, and settles it: it is asked, last and once.
+    func testAServiceThatCoolsDownSettlesANewExitTheOtherTwoDisagreeAbout() {
+        let sim = oneCoolingSim()
+        sim.exit = secondExit
+        sim.zones["ipwho"] = "Europe/London"
+        sim.runCheck()
+        XCTAssertEqual(sim.lookups, ["ipinfo", "ipwho", "geojs"])
+        XCTAssertEqual(sim.state.status, .confirmed(tokyo))
+        XCTAssertEqual(sim.proposals.map(\.zone), [tokyo])
+    }
+
+    /// The same when one of the two does not answer. A timeout cools nothing, so that service
+    /// counted as one that can be asked when the check began.
+    func testAServiceThatCoolsDownSettlesANewExitWhenOneOfTheOtherTwoTimesOut() {
+        let sim = oneCoolingSim()
+        sim.exit = secondExit
+        sim.replies["ipinfo"] = .silence
+        sim.runCheck()
+        XCTAssertEqual(sim.lookups, ["ipinfo", "ipwho", "geojs"])
+        XCTAssertEqual(sim.state.status, .confirmed(tokyo))
+        XCTAssertEqual(Set(sim.state.persisted.cooldowns.keys), ["geojs"], "a timeout cools nothing")
+        // Or answers with an error.
+        let failing = oneCoolingSim()
+        failing.exit = secondExit
+        failing.replies["ipwho"] = .failure(.http(500))
+        failing.runCheck()
+        XCTAssertEqual(failing.lookups, ["ipinfo", "ipwho", "geojs"])
+        XCTAssertEqual(failing.state.status, .confirmed(tokyo))
+    }
+
+    /// At the exit the service refused, the checks the agent makes by itself leave it alone
+    /// whatever the other two say; Check Now asks it again, as the window says.
+    func testCheckNowAsksAServiceThatCoolsDownWhenTheOtherTwoCannotSettleTheExit() {
+        // The other two disagree.
+        let sim = ExitFollowSim()
+        sim.replies["geojs"] = .failure(.http(429))
+        sim.zones["ipwho"] = "Europe/London"
+        sim.send(.tick)
+        sim.advance(30)
+        XCTAssertEqual(sim.lookups, ["geojs", "ipinfo", "ipwho"])
+        XCTAssertEqual(sim.state.status, .failed(.noAgreement))
+        sim.replies = [:]
+        sim.clear()
+        sim.advance(1800)
+        XCTAssertGreaterThan(sim.checkStarts.count, 5)
+        XCTAssertEqual(sim.lookups, [], "the same exit, nobody asking")
+        sim.send(.manualCheck)
+        sim.runCheck()
+        XCTAssertEqual(sim.lookups, ["ipinfo", "ipwho", "geojs"], "Check Now asks them again")
+        XCTAssertEqual(sim.state.status, .confirmed(tokyo))
+
+        // One of the other two never answers.
+        let slow = ExitFollowSim()
+        slow.replies["geojs"] = .failure(.http(429))
+        slow.replies["ipinfo"] = .silence
+        slow.send(.tick)
+        slow.advance(30)
+        XCTAssertEqual(slow.state.status, .failed(.noAgreement))
+        slow.replies["geojs"] = nil
+        slow.clear()
+        slow.runCheck()
+        slow.runCheck()
+        XCTAssertEqual(slow.checkEnds.count, 2)
+        XCTAssertFalse(slow.lookups.contains("geojs"), "refused at this exit less than an hour ago: \(slow.lookups)")
+        XCTAssertEqual(slow.state.status, .failed(.noAgreement))
+        slow.clear()
+        slow.send(.manualCheck)
+        slow.runCheck()
+        XCTAssertEqual(slow.lookups, ["ipinfo", "ipwho", "geojs"])
+        XCTAssertEqual(slow.state.status, .confirmed(tokyo))
+    }
+
+    /// Check Now at another node, with a service that cools down for a refusal nobody remembers
+    /// the exit of (an agent that started again): the user's own check asks it.
+    func testCheckNowAtANewExitAsksAServiceWhoseRefusalIsFromTheFile() {
+        var persisted = ExitFollowPersisted()
+        persisted.cooldowns = ["geojs": 1_800_000_000 + 3000]
+        let sim = ExitFollowSim(persisted: persisted)
+        sim.zones["ipwho"] = "Europe/London"
+        sim.send(.tick)
+        sim.advance(30)
+        XCTAssertEqual(sim.lookups, ["ipinfo", "ipwho"], "nobody knows which exit it refused: left alone")
+        XCTAssertEqual(sim.state.status, .failed(.noAgreement))
+        sim.clear()
+        sim.exit = secondExit
+        sim.send(.manualCheck)
+        sim.runCheck()
+        XCTAssertEqual(sim.lookups, ["ipinfo", "ipwho", "geojs"])
+        XCTAssertEqual(sim.state.status, .confirmed(tokyo))
+    }
+
+    /// A service asked again this way that refuses again has refused this exit too: it is left
+    /// alone here from then on, and after three exits everywhere.
+    func testAServiceAskedAgainThatRefusesAgainIsLeftAlone() {
+        let sim = oneCoolingSim()
+        sim.replies["geojs"] = .failure(.http(429))
+        sim.replies["ipinfo"] = .silence
+        sim.exit = secondExit
+        sim.runCheck()
+        XCTAssertEqual(sim.lookups, ["ipinfo", "ipwho", "geojs"])
+        XCTAssertEqual(sim.state.status, .failed(.noAgreement))
+        sim.clear()
+        sim.runCheck()
+        XCTAssertEqual(sim.lookups, ["ipinfo", "ipwho"], "asked once from this exit")
+        // A third exit: once more. A fourth: three exits refused within the hour.
+        sim.clear()
+        sim.exit = thirdExit
+        sim.runCheck()
+        XCTAssertEqual(sim.lookups, ["ipinfo", "ipwho", "geojs"])
+        sim.clear()
+        sim.exit = fourthExit
+        sim.runCheck()
+        XCTAssertEqual(sim.lookups, ["ipinfo", "ipwho"])
+        XCTAssertEqual(sim.state.status, .failed(.noAgreement))
+        // Nothing of all this names an exit in the file.
+        let json = String(decoding: (try? JSONEncoder().encode(sim.state.persisted)) ?? Data(), as: UTF8.self)
+        XCTAssertTrue(json.contains("geojs"))
+        for secret in ["203.0.", "198.51.", "192.0.", "Tokyo", "Asia", "London"] { XCTAssertFalse(json.contains(secret), "\(secret) in \(json)") }
+    }
+
     /// A service that refuses exit after exit refuses this Mac, whatever the exit: after three it
     /// is left alone until its hour is over (or the user asks).
     func testAServiceThatRefusesEveryExitIsLeftAloneAfterThree() {
