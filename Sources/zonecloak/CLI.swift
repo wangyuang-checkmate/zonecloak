@@ -46,23 +46,25 @@ enum CommandLineTool {
     // MARK: launchd's job for the agent
 
     /// What launchd has of the agent's job, by the installer's own tests: its file in
-    /// ~/Library/LaunchAgents, `launchctl print` (`agent_loaded`) and `launchctl print-disabled`
-    /// (`switched_off`). `LaunchPolicy.jobRunsTheAgent` decides what that means.
+    /// ~/Library/LaunchAgents, `launchctl print` (`agent_loaded`; its "state" line says whether
+    /// the job's process runs) and `launchctl print-disabled` (`switched_off`).
+    /// `LaunchPolicy.jobRunsTheAgent` decides what that means. Without the file no tool is run.
     static func agentJob() -> AgentJob {
         let label = HelperNames.agentLabel
         let path = NSHomeDirectory() + "/Library/LaunchAgents/\(label).plist"
         guard let file = FileManager.default.contents(atPath: path).flatMap(AgentJobFile.init(plist:)) else { return .notInstalled }
         let domain = "gui/\(getuid())"
-        guard SystemFacts.run("/bin/launchctl", ["print", "\(domain)/\(label)"], timeout: 10).status == 0 else {
-            return AgentJob(file: file, loaded: false, switchedOff: nil)
-        }
+        let printed = SystemFacts.run("/bin/launchctl", ["print", "\(domain)/\(label)"], timeout: 10)
+        guard printed.status == 0 else { return AgentJob(file: file, loaded: false, switchedOff: nil) }
         let listing = SystemFacts.run("/bin/launchctl", ["print-disabled", domain], timeout: 10)
         return AgentJob(file: file, loaded: true,
-                        switchedOff: listing.status == 0 ? LaunchPolicy.isSwitchedOff(listing: listing.output, label: label) : nil)
+                        switchedOff: listing.status == 0 ? LaunchPolicy.isSwitchedOff(listing: listing.output, label: label) : nil,
+                        running: LaunchPolicy.isRunning(printed: printed.output))
     }
 
     /// Has launchd start the agent's job now. Without -k: an agent of the job's that runs is left
-    /// as it is. `false` when launchd refused.
+    /// as it is. `false` when launchd refused. Asked only of a job whose process does not run
+    /// (`LaunchPolicy.jobStartsTheAgent`).
     static func kickstartAgentJob() -> Bool {
         SystemFacts.run("/bin/launchctl", ["kickstart", "gui/\(getuid())/\(HelperNames.agentLabel)"], timeout: 10).status == 0
     }

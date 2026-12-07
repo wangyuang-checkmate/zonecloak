@@ -113,8 +113,14 @@ public final class HelperClient {
         old.invalidate()
     }
 
+    /// Whether the system helper is installed, by the one test the connection itself makes
+    /// (`requirement`): there is a pin to require. What counts as installed for the agent (it
+    /// moves 0.2's files and makes its fixes only then) and what the connection accepts cannot
+    /// drift apart (review INSTALL-3).
+    public static var isInstalled: Bool { requirement() != nil }
+
     /// The requirement from the public pin file, read without following a link and believed only
-    /// when the file is root's and nobody else can write it.
+    /// when the file is root's and nobody else can write it. Only the installer makes that file.
     static func requirement() -> String? {
         let descriptor = open(AgentHelperLink.pinFile, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
         guard descriptor >= 0 else { return nil }

@@ -4,11 +4,16 @@
 #   FAKE_PGREP_EXIT   fail with this status instead
 #   FAKE_PS_PREFIX    the process list shows the path with this in front (/private on a Mac)
 # $ZC_FAKE/running.ttl, written by the app stub, lets the process stay for that many more looks.
+# With $ZC_FAKE/running.next (a bundle path) another app runs once those looks are over: a copy
+# that leaves the agent to the one in place.
 printf 'pgrep %s\n' "$*" >>"$ZC_FAKE/calls.log"
 [ -z "${FAKE_PGREP_EXIT:-}" ] || exit "$FAKE_PGREP_EXIT"
 if [ -f "$ZC_FAKE/running.ttl" ]; then
   left="$(cat "$ZC_FAKE/running.ttl")"
-  if [ "$left" -le 0 ]; then
+  if [ "$left" -le 0 ] && [ -f "$ZC_FAKE/running.next" ]; then
+    /bin/mv -f "$ZC_FAKE/running.next" "$ZC_FAKE/running"
+    /bin/rm -f "$ZC_FAKE/running.ttl"
+  elif [ "$left" -le 0 ]; then
     /bin/rm -f "$ZC_FAKE/running" "$ZC_FAKE/running.ttl"
   else
     echo $((left - 1)) >"$ZC_FAKE/running.ttl"
