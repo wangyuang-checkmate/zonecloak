@@ -1,6 +1,0 @@
-zone set to Asia/Tokyo
-rule: ZCFixture → follow (ask)
-the tool was killed with the session at: TZ=Asia/Tokyo __XPC_TZ=Asia/Tokyo
-2 change(s) undone
-The master switch is now off; run zonecloak enable to use it again.
-the session holds no zone, and the record names none
