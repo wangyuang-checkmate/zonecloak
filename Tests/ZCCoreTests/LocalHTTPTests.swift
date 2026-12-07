@@ -118,6 +118,30 @@ final class LocalHTTPTests: XCTestCase {
         return nil
     }
 
+    // MARK: who is at the other end of a socket file
+
+    func testOnlyThisUsersAndRootsProcessesAreHeardOverASocketFile() {
+        XCTAssertTrue(LocalHTTP.peerIsTrusted(owner: 501, user: 501))
+        XCTAssertTrue(LocalHTTP.peerIsTrusted(owner: 0, user: 501))
+        XCTAssertFalse(LocalHTTP.peerIsTrusted(owner: 502, user: 501), "another user's process")
+        XCTAssertFalse(LocalHTTP.peerIsTrusted(owner: nil, user: 501), "not known is not trusted")
+        XCTAssertTrue(LocalHTTP.peerIsTrusted(owner: 0, user: 0))
+    }
+
+    func testTheKernelNamesTheUserAtTheOtherEndOfASocketFile() throws {
+        // The listener is this test's own process: the answer is this user.
+        let directory = try temporaryDirectory()
+        let path = directory + "/c.sock"
+        let server = try XCTUnwrap(TestController(unixPath: path) { _ in "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok" })
+        defer { server.stop() }
+        // Heard, because the peer is this user's: a refusal here would be `.notAllowed`.
+        guard case .success = LocalHTTP.get(.unix(path: path), path: "/version", timeout: 5) else {
+            return XCTFail("this user's own listener was not heard")
+        }
+        // A descriptor that is no connected socket has no peer to name.
+        XCTAssertNil(LocalHTTP.peerOwner(-1))
+    }
+
     private func temporaryDirectory() throws -> String {
         // Socket paths are limited to about 100 bytes: keep the directory short.
         let path = "/tmp/zc-http-\(UInt32.random(in: 0...UInt32.max))"

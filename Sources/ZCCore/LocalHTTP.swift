@@ -320,7 +320,7 @@ public enum LocalHTTP {
                 }
             }
         }
-        if result == 0 { return .success(descriptor) }
+        if result == 0 { return accepted(descriptor, address) }
         let failure = errno
         if failure == EINPROGRESS || failure == EAGAIN || failure == EINTR {
             // Wait for the connection to finish, then ask how it went.
@@ -344,13 +344,50 @@ public enum LocalHTTP {
                     close(descriptor)
                     return .failure(.system(error))
                 }
-                if problem == 0 { return .success(descriptor) }
+                if problem == 0 { return accepted(descriptor, address) }
                 close(descriptor)
                 return .failure(classify(problem))
             }
         }
         close(descriptor)
         return .failure(classify(failure))
+    }
+
+    /// A connection that stands. Over a socket file one more thing is asked: who is at the other
+    /// end. Whoever may create a file where a client's socket is expected could otherwise answer
+    /// in the client's place (the file's owner is looked at when the socket is found, but that
+    /// was then, and a path can name another file by now). The kernel says which user the
+    /// listening process runs as, and only this user's own processes and root's are heard.
+    private static func accepted(_ descriptor: Int32, _ address: LocalAddress) -> Result<Int32, Failure> {
+        guard case .unix = address else { return .success(descriptor) }
+        guard peerIsTrusted(owner: peerOwner(descriptor), user: UInt32(geteuid())) else {
+            close(descriptor)
+            return .failure(.notAllowed)
+        }
+        return .success(descriptor)
+    }
+
+    /// Whether the process at the other end of a socket file may be heard: this user's own, or
+    /// root's. Not known is not trusted.
+    static func peerIsTrusted(owner: UInt32?, user: UInt32) -> Bool {
+        guard let owner = owner else { return false }
+        return owner == user || owner == 0
+    }
+
+    /// The user the process at the other end of a connected socket file runs as, from the kernel.
+    static func peerOwner(_ descriptor: Int32) -> UInt32? {
+        #if canImport(Darwin)
+        var user: uid_t = 0
+        var group: gid_t = 0
+        return getpeereid(descriptor, &user, &group) == 0 ? UInt32(user) : nil
+        #else
+        // Linux (where only the tests run): the kernel fills in pid, uid, gid, 32 bits each.
+        var credentials = [UInt32](repeating: 0, count: 3)
+        var length = socklen_t(MemoryLayout<UInt32>.size * credentials.count)
+        guard getsockopt(descriptor, SOL_SOCKET, SO_PEERCRED, &credentials, &length) == 0,
+              Int(length) == MemoryLayout<UInt32>.size * credentials.count else { return nil }
+        return credentials[1]
+        #endif
     }
 
     private static func classify(_ error: Int32) -> Failure {

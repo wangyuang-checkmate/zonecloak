@@ -61,13 +61,20 @@ public enum SystemFacts {
     /// later made to (SIGKILL): one that hangs (configd wedged under `scutil --dns`) must neither
     /// hold its caller for good nor leave a hung process behind each time it is run again (review
     /// HR-6). Its output up to then is what it gave.
+    ///
+    /// The tool does not get this process's environment: whatever started the app (a shell with
+    /// its own PATH, locale and variables, a login session someone wrote variables into) would
+    /// otherwise decide which wording the parsers are given and what else the tool picks up. It
+    /// gets the system's own folders, the C locale, and the user's home folder (`toolEnvironment`).
     public static func run(_ path: String, _ arguments: [String], timeout: Double = 30) -> (status: Int32, output: String) {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: path)
         process.arguments = arguments
+        process.environment = toolEnvironment
         let pipe = Pipe()
         process.standardOutput = pipe
         process.standardError = pipe
+        process.standardInput = FileHandle.nullDevice
         let ended = DispatchSemaphore(value: 0)
         process.terminationHandler = { _ in ended.signal() }
         do {
@@ -94,6 +101,11 @@ public enum SystemFacts {
         if process.isRunning { process.waitUntilExit() }
         return (process.terminationStatus, String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
     }
+
+    /// What a tool run by `run` is given in place of this process's environment.
+    public static let toolEnvironment: [String: String] = [
+        "PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "LANG": "C", "LC_ALL": "C", "HOME": NSHomeDirectory(),
+    ]
 
     public static func sip() -> SIPState {
         SIPState.parse(run("/usr/bin/csrutil", ["status"]).output)
