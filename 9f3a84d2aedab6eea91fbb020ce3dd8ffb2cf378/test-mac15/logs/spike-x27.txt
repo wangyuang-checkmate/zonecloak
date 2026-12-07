@@ -1,0 +1,1 @@
+[09:52:45] verdict: U2 = INCONCLUSIVE (the installer's address could not be found)
