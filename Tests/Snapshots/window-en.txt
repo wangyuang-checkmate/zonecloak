@@ -1244,7 +1244,6 @@ Overview (1) | Apps | Time Zone | Self-check | [Settings]
 
 ## About
 Version: 0.3.0
-To update ZoneCloak, run the install command from the releases page in Terminal; it asks for your password once.
 [Open the Releases Page]
 
 [Quit ZoneCloak…]
@@ -1287,6 +1286,269 @@ Setting the zone by hand stops following the exit: the system zone stays this zo
 ? Set the time zone to Berlin by hand?
   ZoneCloak then stops following the VPN exit: the system time zone stays this zone wherever the exit is. The protected apps still run only once a measured exit is verified, and an exit in this Mac's own zone only when the VPN client shows that the check went through a node. An administrator has to approve.
   [Set by Hand] [Cancel]
+
+=== updateUpToDate · settings ===
+Overview | Apps | Time Zone | Self-check | [Settings]
+# Settings
+
+## Protection
+(on) Freeze the protected apps while the VPN is not verified
+  On: the system helper freezes the protected apps whenever the VPN exit is not verified. Switching it off needs an administrator.
+
+## Region format
+Your region format follows the country of the VPN exit: number and date formats, units (°C or °F, metric or imperial) and the first day of the week change with it, and apps opened before the change may keep the old one until they restart. Your language stays as it is. Uninstalling ZoneCloak puts your own region back.
+Now: Done
+
+## Updates
+New versions come from GitHub; the request carries nothing that identifies this Mac. Before anything is installed, the system helper checks that it is exactly the build that was published, and installs nothing that is not. Installing asks for no password.
+When there is a new version: <Install it> | Tell me | Do not check
+Status: Up to date (checked 2 h ago)
+[Check Now]
+
+## About
+Version: 0.3.0
+[Open the Releases Page]
+
+## Uninstall
+Uninstalling puts back what ZoneCloak changed (the time zone, the fixes, the stored city) and removes the system helper. Run this command in Terminal; it asks for your password once.
+| curl -fsSL https://github.com/example/zonecloak/releases/download/v0.3.0/uninstall.sh | bash
+[Copy the Command]
+
+Quitting does not stop the protection: the system starts ZoneCloak again by itself within seconds. To stop the protection, switch it off above.
+[Quit ZoneCloak…]
+
+=== updateAvailable · overview ===
+[Overview] | Apps | Time Zone | Self-check | Settings
+# Overview
+
++ Protected
+  The protected apps are running, and everything ZoneCloak checks is in order: traffic goes through the VPN, and the system time zone is that of the VPN exit.
+
+Version 0.4.1 is available
+  Install downloads it and puts it in place; protected apps pause for some seconds. No password is asked.
+  [Install]
+
+## VPN exit
+Exit zone: Tokyo — Asia/Tokyo · UTC+9
+State: Confirmed and stable
+Evidence: The check went through a node of the VPN client
+[Check Now]
+
+## VPN client
+Client: Clash Verge Rev
+Interface: Read: global mode, TUN on
+Fake-IP DNS: Yes: names are answered inside the VPN
+
+## Privacy fixes
+[Done] Location Services off
+  Apps cannot ask where this Mac is (Find My cannot locate it either).
+[Done] Stored city removed
+  Apps can no longer read the city the system had kept.
+[Done] Generic computer name
+  The computer name, local host name and host name name the model, not you.
+[Waiting] IPv6 off on Wi‑Fi and Ethernet
+  Done only while Wi‑Fi or Ethernet holds a public IPv6 address from the provider and the network has IPv4; that is not the case now.
+[Done] Region format follows the exit
+  Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
+[Done] Wi‑Fi name kept out of ipconfig
+  ipconfig does not name the Wi‑Fi network this Mac is on.
+
+=== updateWaiting · settings ===
+Overview | Apps | Time Zone | Self-check | [Settings]
+# Settings
+
+## Protection
+(on) Freeze the protected apps while the VPN is not verified
+  On: the system helper freezes the protected apps whenever the VPN exit is not verified. Switching it off needs an administrator.
+
+## Region format
+Your region format follows the country of the VPN exit: number and date formats, units (°C or °F, metric or imperial) and the first day of the week change with it, and apps opened before the change may keep the old one until they restart. Your language stays as it is. Uninstalling ZoneCloak puts your own region back.
+Now: Done
+
+## Updates
+New versions come from GitHub; the request carries nothing that identifies this Mac. Before anything is installed, the system helper checks that it is exactly the build that was published, and installs nothing that is not. Installing asks for no password.
+When there is a new version: <Install it> | Tell me | Do not check
+Status: 0.4.1 is downloaded and will be installed when the Mac is not in use
+[Check Now]
+
+## About
+Version: 0.3.0
+[Open the Releases Page]
+
+## Uninstall
+Uninstalling puts back what ZoneCloak changed (the time zone, the fixes, the stored city) and removes the system helper. Run this command in Terminal; it asks for your password once.
+| curl -fsSL https://github.com/example/zonecloak/releases/download/v0.3.0/uninstall.sh | bash
+[Copy the Command]
+
+Quitting does not stop the protection: the system starts ZoneCloak again by itself within seconds. To stop the protection, switch it off above.
+[Quit ZoneCloak…]
+
+=== updateInstalling · settings ===
+Overview | Apps | Time Zone | Self-check | [Settings]
+# Settings
+
+## Protection
+(on) Freeze the protected apps while the VPN is not verified
+  On: the system helper freezes the protected apps whenever the VPN exit is not verified. Switching it off needs an administrator.
+
+## Region format
+Your region format follows the country of the VPN exit: number and date formats, units (°C or °F, metric or imperial) and the first day of the week change with it, and apps opened before the change may keep the old one until they restart. Your language stays as it is. Uninstalling ZoneCloak puts your own region back.
+Now: Done
+
+## Updates
+New versions come from GitHub; the request carries nothing that identifies this Mac. Before anything is installed, the system helper checks that it is exactly the build that was published, and installs nothing that is not. Installing asks for no password.
+When there is a new version: <Install it> | Tell me | Do not check
+… Installing 0.4.1… Protected apps pause for some seconds
+[Check Now —]
+
+## About
+Version: 0.3.0
+[Open the Releases Page]
+
+## Uninstall
+Uninstalling puts back what ZoneCloak changed (the time zone, the fixes, the stored city) and removes the system helper. Run this command in Terminal; it asks for your password once.
+| curl -fsSL https://github.com/example/zonecloak/releases/download/v0.3.0/uninstall.sh | bash
+[Copy the Command]
+
+Quitting does not stop the protection: the system starts ZoneCloak again by itself within seconds. To stop the protection, switch it off above.
+[Quit ZoneCloak…]
+
+=== updateInstalled · settings ===
+Overview | Apps | Time Zone | Self-check | [Settings]
+# Settings
+
+## Protection
+(on) Freeze the protected apps while the VPN is not verified
+  On: the system helper freezes the protected apps whenever the VPN exit is not verified. Switching it off needs an administrator.
+
+## Region format
+Your region format follows the country of the VPN exit: number and date formats, units (°C or °F, metric or imperial) and the first day of the week change with it, and apps opened before the change may keep the old one until they restart. Your language stays as it is. Uninstalling ZoneCloak puts your own region back.
+Now: Done
+
+## Updates
+New versions come from GitHub; the request carries nothing that identifies this Mac. Before anything is installed, the system helper checks that it is exactly the build that was published, and installs nothing that is not. Installing asks for no password.
+When there is a new version: <Install it> | Tell me | Do not check
+Status: Updated to 0.4.1
+[Check Now]
+
+## About
+Version: 0.4.1
+[Open the Releases Page]
+
+## Uninstall
+Uninstalling puts back what ZoneCloak changed (the time zone, the fixes, the stored city) and removes the system helper. Run this command in Terminal; it asks for your password once.
+| curl -fsSL https://github.com/example/zonecloak/releases/download/v0.4.1/uninstall.sh | bash
+[Copy the Command]
+
+Quitting does not stop the protection: the system starts ZoneCloak again by itself within seconds. To stop the protection, switch it off above.
+[Quit ZoneCloak…]
+
+=== updateFailedSwap · overview ===
+[Overview] | Apps | Time Zone | Self-check | Settings
+# Overview
+
++ Protected
+  The protected apps are running, and everything ZoneCloak checks is in order: traffic goes through the VPN, and the system time zone is that of the VPN exit.
+
+! The update was not installed
+  Version 0.4.1 could not be put in place, and the previous version is back. You can update by running this command in Terminal:
+| curl -fsSL https://github.com/example/zonecloak/releases/download/v0.4.1/install.sh | bash
+[Copy the Command]
+
+## VPN exit
+Exit zone: Tokyo — Asia/Tokyo · UTC+9
+State: Confirmed and stable
+Evidence: The check went through a node of the VPN client
+[Check Now]
+
+## VPN client
+Client: Clash Verge Rev
+Interface: Read: global mode, TUN on
+Fake-IP DNS: Yes: names are answered inside the VPN
+
+## Privacy fixes
+[Done] Location Services off
+  Apps cannot ask where this Mac is (Find My cannot locate it either).
+[Done] Stored city removed
+  Apps can no longer read the city the system had kept.
+[Done] Generic computer name
+  The computer name, local host name and host name name the model, not you.
+[Waiting] IPv6 off on Wi‑Fi and Ethernet
+  Done only while Wi‑Fi or Ethernet holds a public IPv6 address from the provider and the network has IPv4; that is not the case now.
+[Done] Region format follows the exit
+  Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
+[Done] Wi‑Fi name kept out of ipconfig
+  ipconfig does not name the Wi‑Fi network this Mac is on.
+
+=== updateRefused · overview ===
+[Overview] | Apps | Time Zone | Self-check | Settings
+# Overview
+
++ Protected
+  The protected apps are running, and everything ZoneCloak checks is in order: traffic goes through the VPN, and the system time zone is that of the VPN exit.
+
+!! The update was not installed
+  This update does not match the published build. It was not installed
+
+## VPN exit
+Exit zone: Tokyo — Asia/Tokyo · UTC+9
+State: Confirmed and stable
+Evidence: The check went through a node of the VPN client
+[Check Now]
+
+## VPN client
+Client: Clash Verge Rev
+Interface: Read: global mode, TUN on
+Fake-IP DNS: Yes: names are answered inside the VPN
+
+## Privacy fixes
+[Done] Location Services off
+  Apps cannot ask where this Mac is (Find My cannot locate it either).
+[Done] Stored city removed
+  Apps can no longer read the city the system had kept.
+[Done] Generic computer name
+  The computer name, local host name and host name name the model, not you.
+[Waiting] IPv6 off on Wi‑Fi and Ethernet
+  Done only while Wi‑Fi or Ethernet holds a public IPv6 address from the provider and the network has IPv4; that is not the case now.
+[Done] Region format follows the exit
+  Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
+[Done] Wi‑Fi name kept out of ipconfig
+  ipconfig does not name the Wi‑Fi network this Mac is on.
+
+=== updateOffVPN · settings ===
+Overview | Apps | Time Zone | Self-check | [Settings]
+# Settings
+
+## Protection
+(on) Freeze the protected apps while the VPN is not verified
+  On: the system helper freezes the protected apps whenever the VPN exit is not verified. Switching it off needs an administrator.
+
+## Region format
+Your region format follows the country of the VPN exit: number and date formats, units (°C or °F, metric or imperial) and the first day of the week change with it, and apps opened before the change may keep the old one until they restart. Your language stays as it is. Uninstalling ZoneCloak puts your own region back.
+Now: Done
+
+## Updates
+New versions come from GitHub; the request carries nothing that identifies this Mac. Before anything is installed, the system helper checks that it is exactly the build that was published, and installs nothing that is not. Installing asks for no password.
+When there is a new version: <Install it> | Tell me | Do not check
+Status: Could not check for updates (1 d ago); it will be tried again later
+The VPN is not connected: automatic checks and downloads wait until it is
+[Check Now]
+
+## About
+Version: 0.3.0
+[Open the Releases Page]
+
+## Uninstall
+Uninstalling puts back what ZoneCloak changed (the time zone, the fixes, the stored city) and removes the system helper. Run this command in Terminal; it asks for your password once.
+| curl -fsSL https://github.com/example/zonecloak/releases/download/v0.3.0/uninstall.sh | bash
+[Copy the Command]
+
+Quitting does not stop the protection: the system starts ZoneCloak again by itself within seconds. To stop the protection, switch it off above.
+[Quit ZoneCloak…]
+
+? Check without the VPN?
+  This request goes out without the VPN: GitHub sees your address.
+  [Continue] [Cancel]
 
 === configured · apps ===
 Overview | [Apps] | Time Zone | Self-check | Settings
@@ -1389,9 +1651,14 @@ Overview | Apps | Time Zone | Self-check | [Settings]
 Your region format follows the country of the VPN exit: number and date formats, units (°C or °F, metric or imperial) and the first day of the week change with it, and apps opened before the change may keep the old one until they restart. Your language stays as it is. Uninstalling ZoneCloak puts your own region back.
 Now: Done
 
+## Updates
+New versions come from GitHub; the request carries nothing that identifies this Mac. Before anything is installed, the system helper checks that it is exactly the build that was published, and installs nothing that is not. Installing asks for no password.
+When there is a new version: <Install it> | Tell me | Do not check
+Status: Not checked yet
+[Check Now]
+
 ## About
 Version: 0.3.0
-To update ZoneCloak, run the install command from the releases page in Terminal; it asks for your password once.
 [Open the Releases Page]
 
 ## Uninstall
@@ -1503,9 +1770,14 @@ Overview (1) | Apps | Time Zone | Self-check | [Settings]
 Your region format follows the country of the VPN exit: number and date formats, units (°C or °F, metric or imperial) and the first day of the week change with it, and apps opened before the change may keep the old one until they restart. Your language stays as it is. Uninstalling ZoneCloak puts your own region back.
 Now: Done
 
+## Updates
+New versions come from GitHub; the request carries nothing that identifies this Mac. Before anything is installed, the system helper checks that it is exactly the build that was published, and installs nothing that is not. Installing asks for no password.
+When there is a new version: <Install it> | Tell me | Do not check
+Status: Not checked yet
+[Check Now]
+
 ## About
 Version: 0.3.0
-To update ZoneCloak, run the install command from the releases page in Terminal; it asks for your password once.
 [Open the Releases Page]
 
 ## Uninstall

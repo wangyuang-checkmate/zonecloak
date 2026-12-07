@@ -360,8 +360,10 @@ public enum UpdatePolicy {
         case .read: scheduled = last.at + checkInterval + (jitter * 2 - 1) * checkJitter
         case .unreachable, .unreadable: scheduled = last.at + retryInterval
         }
+        // The first check of a run keeps its delay however long ago the last one was: right after
+        // a start (a login, a wake) the tunnel is often not up yet, and the start is not announced.
         let floor = last.at + minimumInterval
-        return max(facts.checkedSinceStart ? scheduled : min(scheduled, max(atStart, floor)), floor)
+        return max(facts.checkedSinceStart ? scheduled : atStart, floor)
     }
 
     /// A quiet moment: the user has not touched the Mac for two minutes, or no protected app runs
@@ -504,6 +506,8 @@ extension UpdateState {
             return nil
         case .refused(let refusal)?:
             installing = nil
+            // Nothing of a refused archive stays (the coordinator empties the folder).
+            downloadedSHA256 = nil
             return remember(Failure(zipSHA256: flight.zipSHA256, kind: .refused(refusal), at: now))
         }
     }
@@ -531,12 +535,15 @@ extension UpdateState {
 
     /// The install in flight had no result in time (`UpdateStep.expire`). When the running app is
     /// already the version the helper accepted, the swap evidently happened and only the result
-    /// is missing.
+    /// is missing. An agent that was replaced before the helper's answer reached it never learned
+    /// that version: it then goes by the version the channel named for this very archive. What it
+    /// reports as installed is in both cases the running app's own version, nobody else's word.
     public mutating func expired(installedVersion: String, now: Timestamp) -> Settled? {
         guard let flight = installing else { return nil }
         installing = nil
-        if let accepted = flight.acceptedVersion, let installed = ReleaseVersion(installedVersion), !(installed < accepted) {
-            return finishInstalled(accepted, now: now)
+        let expected = flight.acceptedVersion ?? available.flatMap { $0.zipSHA256 == flight.zipSHA256 ? $0.version : nil }
+        if let expected = expected, let installed = ReleaseVersion(installedVersion), !(installed < expected) {
+            return finishInstalled(installed, now: now)
         }
         downloadedSHA256 = nil
         let kind: UpdateFailureKind = flight.acceptedVersion == nil ? .unsettled : .noResult

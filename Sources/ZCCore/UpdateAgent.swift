@@ -90,11 +90,13 @@ public enum UpdateText {
         func t(_ key: StringKey, _ parameters: [String: String] = [:]) -> String { Strings.text(key, language, parameters) }
         switch failure.kind {
         case .swap, .noResult:
+            // Not everything is back as it was: said as it is, since this Mac may now run a mix.
+            let incomplete = failure.kind == .swap(.rollbackIncomplete)
             guard failure.kind.provenSwapFailure, let version = failure.provenVersion, version.isRelease,
                   let command = WindowModel.installCommand(repository: repository, version: version.description) else {
-                return (t(.updFailedSwapNoCommand), nil)
+                return (t(incomplete ? .updFailedIncompleteNoCommand : .updFailedSwapNoCommand), nil)
             }
-            return (t(.updFailedSwap, ["version": version.description]), command)
+            return (t(incomplete ? .updFailedIncomplete : .updFailedSwap, ["version": version.description]), command)
         case .refused(let refusal):
             switch refusal.refusalClass {
             case .provenance: return (t(.updFailedProvenance), nil)

@@ -40,6 +40,7 @@ final class Strings03Tests: XCTestCase {
             .updDownloading: ["version"], .updDownloadFailed: ["version"], .updWaitingQuiet: ["version"], .updInstalling: ["version"],
             .updInstalled: ["version"], .updFailedSwap: ["version"], .updCardAvailableTitle: ["version"], .updNoticeAvailable: ["version"],
             .updNoticeFailedSwap: ["version"], .updAgoMinutes: ["count"], .updAgoHours: ["count"], .updAgoDays: ["count"],
+            .updFailedIncomplete: ["version"],
         ]
         for key in added {
             XCTAssertEqual(Strings.parameters(of: Strings.template(key, .en)), expected[key] ?? [], key.rawValue)
