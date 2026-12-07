@@ -17,10 +17,29 @@
 #                                  launchd keeps one (H1). A job whose override says "disabled" is
 #                                  not bootstrapped (5).
 #   print-disabled system, print-disabled gui/UID  the overrides, as macOS 15 to 27 list them
-#   kickstart [-k] TARGET          recorded
+#   print gui/UID                  that user's login session; with FAKE_NOBODY_LOGGED_IN there is none
+#                                  (113), and none of its jobs either
+#   kickstart [-k] TARGET          a job that is not loaded: 113. The helper's job (system/...): its
+#                                  process starts anew, see below. An agent's job: launchd ends its
+#                                  process and starts the program its plist names, so the agent has
+#                                  a new pid and runs from the app that is in place at that moment
+#                                  ($ZC_FAKE/agent.version says which version that was; calls.log
+#                                  gets a note of what was next to the app). FAKE_AGENT_KEEPS_PID:
+#                                  nothing of that happens, the process that ran runs on.
 # A system job's process "runs" while it is loaded, unless FAKE_HELPER_DIES is set.
+# $ZC_FAKE/helper.starts counts how often the helper's process was started (a bootstrap, a
+# kickstart): the helper stub looks at its record once for each start.
+# The agent's pid is 4242, or what $ZC_FAKE/agent.pid says after a kickstart.
+# The update's job, system/dev.lumen.helper.update, is a file like the others (a test puts it
+# there, as the helper would bootstrap it). When it is booted out, launchd ends the job's process
+# there and then: the process whose number is in $ZC_FAKE/update-job.pid is killed.
 printf 'launchctl %s\n' "$*" >>"$ZC_FAKE/calls.log"
 jobs="$ZC_FAKE/launchd"
+started() {
+  count="$(cat "$ZC_FAKE/helper.starts" 2>/dev/null)"
+  echo $((${count:-0} + 1)) >"$ZC_FAKE/helper.starts"
+}
+version_in() { sed -n '/<key>ZCVersion<\/key>/{n;s/.*<string>\(.*\)<\/string>.*/\1/p;}' "$1/Contents/Info.plist" 2>/dev/null; }
 job_file() {
   case "$1" in
     system/?*) printf '%s/system/%s' "$jobs" "${1#system/}" ;;
@@ -45,12 +64,25 @@ case "${1:-}" in
     [ -z "${2:-}" ] || /bin/rm -f "$ZC_FAKE/launchctl/$2"
     ;;
   print)
+    case "${2:-}" in
+      gui/?*)
+        if [ -n "${FAKE_NOBODY_LOGGED_IN:-}" ]; then
+          echo "Bad request." >&2
+          echo "Could not find domain for user gui: ${2#gui/}" >&2
+          exit 113
+        fi
+        ;;
+    esac
+    case "${2:-}" in
+      gui/*/*) ;;
+      gui/?*) printf '%s = {\n\ttype = user gui\n\tsession = Aqua\n}\n' "$2"; exit 0 ;;
+    esac
     file="$(job_file "${2:-}")" || exit 64
     if [ ! -f "$file" ]; then echo "Could not find service \"${2##*/}\" in domain" >&2; exit 113; fi
     printf '%s = {\n\tactive count = 1\n\tpath = %s\n\tstate = running\n' "$2" "$(cat "$file")"
     case "$2" in
       system/*) [ -n "${FAKE_HELPER_DIES:-}" ] || printf '\tpid = 4243\n' ;;
-      *) [ ! -f "$ZC_FAKE/running" ] || printf '\tpid = 4242\n' ;;
+      *) [ ! -f "$ZC_FAKE/running" ] || printf '\tpid = %s\n' "$(cat "$ZC_FAKE/agent.pid" 2>/dev/null || echo 4242)" ;;
     esac
     printf '}\n'
     ;;
@@ -72,11 +104,13 @@ case "${1:-}" in
     printf '%s\n' "$3" >"$file/$label"
     if [ "$2" != system ]; then
       app="$(program_of "$3")"
-      version="$(sed -n '/<key>ZCVersion<\/key>/{n;s/.*<string>\(.*\)<\/string>.*/\1/p;}' "$app/Contents/Info.plist" 2>/dev/null)"
+      version="$(version_in "$app")"
       case " ${FAKE_WONT_START:-} " in
         *" $version "*) ;;
-        *) /bin/rm -f "$ZC_FAKE/running.ttl"; printf '%s\n' "$app" >"$ZC_FAKE/running" ;;
+        *) /bin/rm -f "$ZC_FAKE/running.ttl"; printf '%s\n' "$app" >"$ZC_FAKE/running"; printf '%s\n' "$version" >"$ZC_FAKE/agent.version" ;;
       esac
+    elif [ "$label" = dev.lumen.helper ]; then
+      started
     fi
     ;;
   bootout)
@@ -85,6 +119,13 @@ case "${1:-}" in
     /bin/rm -f "$file"
     case "$2" in
       gui/*) [ -n "${FAKE_AGENT_LINGERS:-}" ] || /bin/rm -f "$ZC_FAKE/running" "$ZC_FAKE/running.ttl" ;;
+      system/dev.lumen.helper.update)
+        if [ -f "$ZC_FAKE/update-job.pid" ]; then
+          job_pid="$(cat "$ZC_FAKE/update-job.pid")"
+          /bin/rm -f "$ZC_FAKE/update-job.pid"
+          kill -KILL "$job_pid" 2>/dev/null
+        fi
+        ;;
     esac
     ;;
   enable|disable)
@@ -106,6 +147,26 @@ case "${1:-}" in
     printf '}\n'
     ;;
   kickstart)
+    target="${!#}"
+    file="$(job_file "$target")" || exit 64
+    if [ ! -f "$file" ] || { [ -n "${FAKE_NOBODY_LOGGED_IN:-}" ] && [ "${target#gui/}" != "$target" ]; }; then
+      echo "Could not find service \"${target##*/}\" in domain" >&2
+      exit 113
+    fi
+    case "$target" in
+      system/dev.lumen.helper) started ;;
+      gui/*)
+        app="$(program_of "$(cat "$file")")"
+        printf 'note kickstart-siblings %s\n' "$(cd "${app%/*}" 2>/dev/null && echo ./*)" >>"$ZC_FAKE/calls.log"
+        if [ -z "${FAKE_AGENT_KEEPS_PID:-}" ]; then
+          pid="$(cat "$ZC_FAKE/agent.pid" 2>/dev/null || echo 4242)"
+          echo $((pid + 1)) >"$ZC_FAKE/agent.pid"
+          /bin/rm -f "$ZC_FAKE/running.ttl"
+          printf '%s\n' "$app" >"$ZC_FAKE/running"
+          version_in "$app" >"$ZC_FAKE/agent.version"
+        fi
+        ;;
+    esac
     ;;
   *)
     echo "launchctl stub: unexpected arguments: $*" >&2

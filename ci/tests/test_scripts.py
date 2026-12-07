@@ -36,6 +36,7 @@ BUNDLE_ID = "app.zonecloak.ZoneCloak"
 HELPER = "dev.lumen.helper"
 AGENT = "dev.lumen.agent"
 RIGHT = "dev.lumen.helper.manage"
+UPDATE_JOB = "dev.lumen.helper.update"
 OLD = "0.0.9"
 NEW = "0.1.0"
 REPO = "example/zonecloak"
@@ -152,6 +153,32 @@ def code_lines(path):
         return [(number, line.rstrip("\n")) for number, line in enumerate(handle, 1) if not line.lstrip().startswith("#")]
 
 
+def make_update_root(destination, template=TEMPLATE):
+    """The lines of ci/package.sh that cut root's part out of the installer's template for the
+    app's Contents/Resources/update-root.sh, run as they are. The rest of package.sh needs a Mac."""
+    package = read(PACKAGE)
+    start = package.index("# --- the updater's root part")
+    end = package.index("# --- end of the updater's root part", start)
+    script = "set -euo pipefail\n" + package[start:end] + '\nmake_update_root "$1" "$2"\n'
+    return subprocess.run([BASH, "-c", script, "bash", template, destination], capture_output=True, text=True, timeout=60)
+
+
+_UPDATE_ROOT = []
+
+
+def update_root_text():
+    """What package.sh puts into every app as update-root.sh (made once for the whole run)."""
+    if not _UPDATE_ROOT:
+        work = tempfile.mkdtemp(prefix="zc-update-root-")
+        try:
+            done = make_update_root(os.path.join(work, "update-root.sh"))
+            assert done.returncode == 0, done.stderr
+            _UPDATE_ROOT.append(read(os.path.join(work, "update-root.sh")))
+        finally:
+            shutil.rmtree(work)
+    return _UPDATE_ROOT[0]
+
+
 class FakeMac:
     """One throw-away machine.
 
@@ -232,6 +259,10 @@ class FakeMac:
             helper = os.path.join(app, "Contents", "Library", "Helpers", HELPER)
             write(helper, read(os.path.join(FAKE_MAC, "app", HELPER)).replace("@VERSION@", version))
             os.chmod(helper, 0o755)
+            # What an update runs as root, made the way ci/package.sh makes it.
+            script = os.path.join(app, "Contents", "Resources", "update-root.sh")
+            write(script, update_root_text())
+            os.chmod(script, 0o755)
         return app
 
     def make_release(self, version=NEW, identifier=BUNDLE_ID, name=ZIP_NAME, with_app=True, with_helper=True):
@@ -363,6 +394,41 @@ class FakeMac:
         os.remove(installer)
         os.remove(os.path.join(self.fake, "calls.log"))
         return os.path.join(self.applications, "ZoneCloak.app")
+
+    def stage_update(self, version=NEW):
+        """What the system helper has done by the time it starts an update: the archive it checked
+        is in a directory of its own (below its data, root's alone), unpacked next to it, and the
+        marker of a running update is written. Returns the new build's update-root.sh in there,
+        the archive and its SHA-256."""
+        archive, sha = self.make_release(version=version, name="ZoneCloak-%s-test.zip" % version)
+        stage = os.path.join(self.helper_data, "update")
+        os.makedirs(os.path.join(stage, "unpacked"))
+        payload = os.path.join(stage, "payload.zip")
+        shutil.copy(archive, payload)
+        subprocess.run(["tar", "-xf", payload, "-C", os.path.join(stage, "unpacked")], check=True)
+        write(os.path.join(self.helper_data, "update.marker"), "%s %s\n" % (version, sha))
+        return os.path.join(stage, "unpacked", "ZoneCloak.app", "Contents", "Resources", "update-root.sh"), payload, sha
+
+    def start_update(self, script, *arguments, job=True, **changes):
+        """Starts update-root.sh the way launchd does for the helper: with /bin/bash, as a process
+        of its own that has nothing of a person's environment, and (JOB) as the job
+        system/dev.lumen.helper.update, whose process the launchctl stub ends when the job is
+        taken out of launchd. Returns the process."""
+        env = {"HOME": self.home, "ZC_FAKE": self.fake, "PATH": "/nonexistent"}
+        if "LC_ALL" in self.env:
+            env["LC_ALL"] = self.env["LC_ALL"]
+        env.update(changes)
+        if job:
+            write(os.path.join(self.fake, "launchd", "system", UPDATE_JOB), os.path.join(self.helper_data, "update", "job.plist") + "\n")
+        os.makedirs(self.fake, exist_ok=True)
+        wrapper = 'echo $$ >"$ZC_FAKE/update-job.pid"; exec "$0" "$@"' if job else 'exec "$0" "$@"'
+        return subprocess.Popen([BASH, "-c", wrapper, BASH, script] + list(arguments), stdin=subprocess.DEVNULL,
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env, start_new_session=True)
+
+    def run_update(self, script, *arguments, job=True, **changes):
+        process = self.start_update(script, *arguments, job=job, **changes)
+        out, err = process.communicate(timeout=120)
+        return Run(process.returncode, out.decode("utf-8"), err.decode("utf-8"))
 
     # -- running and looking -------------------------------------------------------------------
 
@@ -859,6 +925,41 @@ class RefusalTests(InstallTestCase):
                 self.assertEqual(run.code, 1)
                 self.assertIn("it carries the entitlement " + entitlement, run.err)
                 self.assertNothingInstalled()
+
+    def test_app_with_an_entitlement_that_is_not_on_the_list_installs_nothing(self):
+        # A list of what is allowed: one this script has never heard of is refused like the rest.
+        for entitlement in ("com.apple.security.network.client", "keychain-access-groups"):
+            with self.subTest(entitlement=entitlement):
+                run = self.install(FAKE_ENTITLEMENT=entitlement, FAKE_ENTITLEMENT_MATCH="unpacked/ZoneCloak.app")
+                self.assertEqual(run.code, 1)
+                self.assertIn("The app is not signed with the hardened runtime and nothing else; nothing was installed", run.err)
+                self.assertIn("it carries the entitlement " + entitlement, run.err)
+                self.assertNothingInstalled()
+
+    def test_helper_with_any_entitlement_installs_nothing(self):
+        # Not even the one the app may carry.
+        run = self.install(FAKE_ENTITLEMENT="com.apple.security.automation.apple-events", FAKE_ENTITLEMENT_MATCH="Helpers/" + HELPER)
+        self.assertEqual(run.code, 1)
+        self.assertIn("The system helper is not signed with the hardened runtime and nothing else", run.err)
+        self.assertIn("it carries the entitlement com.apple.security.automation.apple-events", run.err)
+        self.assertNothingInstalled()
+
+    def test_entitlements_that_cannot_be_read_install_nothing(self):
+        run = self.install(FAKE_ENTITLEMENTS_UNREADABLE="1")
+        self.assertEqual(run.code, 1)
+        self.assertIn("its entitlements cannot be read", run.err)
+        self.assertNothingInstalled()
+
+    def test_app_installs_however_codesign_prints_its_entitlement_and_without_any(self):
+        for changes in ({"FAKE_ENTITLEMENT_FORMAT": "xml"}, {"FAKE_ENTITLEMENT_FORMAT": "xml-line"},
+                        {"FAKE_ENTITLEMENT_FORMAT": "blob"}, {"FAKE_NO_ENTITLEMENTS": "1"}):
+            with self.subTest(changes=changes):
+                mac = FakeMac()
+                self.addCleanup(mac.destroy)
+                _, sha = mac.make_release()
+                run = mac.run(mac.make_installer(sha), piped=True, **changes)
+                self.assertEqual(run.code, 0, run.err)
+                self.assertEqual(version_of(os.path.join(mac.applications, "ZoneCloak.app")), NEW)
 
     def test_helper_without_the_hardened_runtime_installs_nothing(self):
         run = self.install(FAKE_CODESIGN_PLAIN_MATCH="Helpers/" + HELPER)
@@ -1901,6 +2002,603 @@ class CurrentUpdateTests(InstallTestCase):
 # install.sh: a copy of the app that was opened before any installer ran (field review INST-1)
 # ---------------------------------------------------------------------------------------------
 
+# ---------------------------------------------------------------------------------------------
+# update-root.sh: the same root part, started by the helper through launchd, with nobody there
+# ---------------------------------------------------------------------------------------------
+
+UPDATE_RESULT = re.compile(
+    r"\Azonecloak-update 1\n"
+    r"version=([0-9]+(?:\.[0-9]+)*(?:-[A-Za-z0-9.]+)?|)\n"
+    r"sha256=([0-9a-f]{64}|)\n"
+    r"outcome=(installed|rolled-back|failed)\n"
+    r"reason=(none|check|helper-files|app-management|app-swap|helper-start|agent-restart|interrupted)\n"
+    r"time=([0-9]+)\n\Z")
+UPDATE_LEAVES = tuple(os.path.join("Application Support", name) for name in (
+    os.path.join(HELPER, "update"), os.path.join(HELPER + ".pub", "update.result")))
+
+
+class UpdateModeTestCase(ScriptTestCase):
+    """A 0.3 installation of OLD with its agent running, and an update to NEW prepared the way the
+    helper prepares one. update() runs the new build's update-root.sh as launchd would."""
+
+    def setUp(self):
+        super().setUp()
+        self.app = self.mac.install_current(OLD)
+        self.mac.make_state()
+        self.record = os.path.join(self.mac.helper_data, "record.json")
+        write(self.record, '{"schemaVersion":2}\n')
+        self.before = snapshot(self.mac.applications), self.system()
+        self.old_helper = read(self.mac.helper)
+        self.script, self.payload, self.sha = self.mac.stage_update(NEW)
+        self.marker = os.path.join(self.mac.helper_data, "update.marker")
+        self.result_file = os.path.join(self.mac.helper_pub, "update.result")
+        self.assertEqual(read(self.script), update_root_text())
+
+    def system(self):
+        """The helper's files, without what an update brings with it and leaves behind for the
+        helper (its stage with the marker next to it, and its result)."""
+        return {name: entry for name, entry in snapshot(self.mac.library).items() if not name.startswith(UPDATE_LEAVES)}
+
+    def arguments(self, **changes):
+        values = {"zip": self.payload, "sha": self.sha, "version": NEW, "uid": "501", "root": self.mac.root,
+                  "old": "current", "mode": "update"}
+        values.update(changes)
+        return [values[name] for name in ("zip", "sha", "version", "uid", "root", "old", "mode")]
+
+    def update(self, job=True, arguments=None, **changes):
+        run = self.mac.run_update(self.script, *(arguments or self.arguments()), job=job, **changes)
+        self.assertNotIn("\x1b", run.out + run.err)
+        return run
+
+    def result(self):
+        self.assertTrue(os.path.isfile(self.result_file), "no result was written")
+        found = UPDATE_RESULT.match(read(self.result_file))
+        self.assertIsNotNone(found, "not a result:\n" + read(self.result_file))
+        return dict(zip(("version", "sha256", "outcome", "reason", "time"), found.groups()))
+
+    def assertFinished(self, run, outcome, reason, job=True, version=NEW, sha=None):
+        """What every way out of an update leaves: the result, no marker, the job out of launchd
+        (which ends the process: nothing runs after that), and nothing of root's own temporary
+        files."""
+        result = self.result()
+        self.assertEqual((result["outcome"], result["reason"]), (outcome, reason), run.err)
+        self.assertEqual((result["version"], result["sha256"]), (version, self.sha if sha is None else sha))
+        self.assertLess(abs(time.time() - int(result["time"])), 600)
+        self.assertEqual(mode_of(self.result_file), 0o644)
+        self.assertEqual(sorted(os.listdir(self.mac.helper_pub)), ["helper.pin", "update.result"])
+        self.assertFalse(os.path.lexists(self.marker), "the marker of a running update was left")
+        self.assertIsNone(self.mac.job("system", UPDATE_JOB))
+        self.assertEqual(self.mac.calls()[-1], "launchctl bootout system/" + UPDATE_JOB)
+        self.assertEqual(os.listdir(self.mac.root_tmp), [])
+        if job:
+            self.assertEqual(run.code, -signal.SIGKILL, "launchd ends the job when it is booted out")
+        # Nobody is at a terminal: nothing that tells a person what to type or to drag.
+        for advice in ("Trash", "curl", "uninstall", "Drag", "run this command"):
+            self.assertNotIn(advice, run.out + run.err)
+
+    def assertOldInstallation(self, record='{"schemaVersion":2}\n'):
+        self.assertEqual(snapshot(self.mac.applications), self.before[0])
+        self.assertEqual(self.system(), self.before[1])
+        self.assertEqual(read(self.record), record)
+        self.assertEqual(self.mac.job("system", HELPER), self.mac.daemon_plist)
+        self.assertEqual(self.mac.job("gui", AGENT), self.mac.agent_plist)
+        self.assertIsNotNone(self.mac.right())
+
+    def assertNewInstallation(self):
+        self.assertEqual(os.listdir(self.mac.applications), ["ZoneCloak.app"])
+        self.assertEqual(version_of(self.app), NEW)
+        self.assertEqual(read(self.mac.helper), read(os.path.join(self.app, "Contents", "Library", "Helpers", HELPER)))
+        self.assertNotEqual(read(self.mac.helper), self.old_helper)
+        self.assertEqual(read(os.path.join(self.mac.helper_data, "pin")), code_hash(self.app) + "\n")
+        self.assertEqual(read(os.path.join(self.mac.helper_data, "owner")), "501\n")
+        self.assertEqual(read(os.path.join(self.mac.helper_pub, "helper.pin")), code_hash(self.mac.helper) + "\n")
+        self.assertEqual(self.mac.job("system", HELPER), self.mac.daemon_plist)
+        self.assertEqual(os.listdir(os.path.dirname(self.mac.helper)), [HELPER])
+        self.assertEqual(os.listdir(os.path.dirname(self.mac.daemon_plist)), [HELPER + ".plist"])
+
+    def agent(self):
+        """The version the agent's process was started from, and its process number."""
+        pid = os.path.join(self.mac.fake, "agent.pid")
+        return read(os.path.join(self.mac.fake, "agent.version")).strip(), read(pid).strip() if os.path.exists(pid) else "4242"
+
+    def changes(self):
+        """The recorded calls that change something: anything but root's own temporary directory,
+        the result, and the update's own job leaving launchd."""
+        found = []
+        for call in self.mac.calls():
+            if "/private/var/tmp/zonecloak-install." in call.split(" -> ")[-1] or "update.result" in call:
+                continue
+            if call.startswith(("chown ", "mv ", "security authorizationdb write", "security authorizationdb remove",
+                                "launchctl bootstrap", "launchctl kickstart", "launchctl enable", "launchctl disable")):
+                found.append(call)
+            elif call == "launchctl bootout system/" + HELPER or call.startswith("launchctl bootout gui/"):
+                found.append(call)
+        return found
+
+
+class UpdateModeTests(UpdateModeTestCase):
+    def test_update_replaces_helper_and_app_and_starts_the_agent_again(self):
+        # SUDO_UID says nothing here: nobody ran sudo, and the owner is the one root recorded.
+        run = self.update(SUDO_UID="999", SUDO_USER="somebody")
+        self.assertFinished(run, "installed", "none")
+        self.assertNewInstallation()
+        self.assertEqual(read(self.record), '{"schemaVersion":2}\n', "what the helper recorded is the helper's")
+        self.assertEqual(self.agent(), (NEW, "4243"), "the agent is a new process, from the new app")
+        self.assertEqual(self.mac.job("gui", AGENT), self.mac.agent_plist)
+        calls = self.mac.calls()
+        order = [self.index_of(calls, prefix) for prefix in (
+            "launchctl bootout system/" + HELPER, "launchctl bootstrap system ", "helper %s admin status --json" % NEW,
+            "launchctl print gui/501", "launchctl kickstart -k gui/501/" + AGENT, "launchctl bootout system/" + UPDATE_JOB)]
+        self.assertEqual(order, sorted(order))
+        self.assertEqual(self.mac.calls("launchctl kickstart"), ["launchctl kickstart -k gui/501/" + AGENT])
+        self.assertEqual(self.mac.calls("sudo"), [])
+        self.assertEqual(self.mac.calls("pgrep"), [], "the process list would show the old agent and call it new")
+        self.assertEqual(self.mac.calls("helper %s admin thaw" % NEW) + self.mac.calls("helper %s admin thaw" % OLD), [])
+        self.assertEqual(self.mac.calls("helper %s admin restore-all" % NEW) + self.mac.calls("helper %s admin restore-all" % OLD), [])
+
+    def test_parked_old_app_goes_only_after_the_agent_started_again(self):
+        # Until then the agent runs from it, and a failure moves it back.
+        run = self.update()
+        self.assertFinished(run, "installed", "none")
+        notes = self.mac.calls("note kickstart-siblings ")
+        self.assertEqual(len(notes), 1)
+        self.assertRegex(notes[0], r"^note kickstart-siblings \./ZoneCloak\.app \./ZoneCloak\.app\.old-[0-9]+$")
+        self.assertEqual(os.listdir(self.mac.applications), ["ZoneCloak.app"])
+
+    def test_it_exits_by_itself_when_it_is_not_launchds_job(self):
+        # Started by hand (or by a test on a Mac): taking a job out of launchd that is not there
+        # fails, and the script ends with its own status.
+        run = self.update(job=False)
+        self.assertEqual(run.code, 0, run.err)
+        self.assertFinished(run, "installed", "none", job=False)
+        self.assertNewInstallation()
+
+    def test_the_record_is_kept_before_the_old_helper_stops(self):
+        # Seen from the first thing the new helper is asked: root's stage holds the old record.
+        probe = os.path.join(self.mac.base, "kept")
+        stub = os.path.join(self.mac.root, "bin", "launchctl")
+        real = stub + ".real"
+        os.rename(stub, real)
+        write(stub, '#!/bin/bash\nif [ "$1 $2" = "bootout system/%s" ]; then cat "%s"/zonecloak-install.*/saved-record.json >"%s" 2>/dev/null; fi\n'
+              'exec "%s" "$@"\n' % (HELPER, self.mac.root_tmp, probe, real))
+        os.chmod(stub, 0o755)
+        run = self.update()
+        self.assertFinished(run, "installed", "none")
+        self.assertEqual(read(probe), '{"schemaVersion":2}\n')
+
+    def test_nobody_logged_in_installs_and_starts_no_agent(self):
+        run = self.update(FAKE_NOBODY_LOGGED_IN="1")
+        self.assertFinished(run, "installed", "none")
+        self.assertNewInstallation()
+        self.assertEqual(self.mac.calls("launchctl kickstart"), [])
+        self.assertEqual(self.mac.calls("launchctl print gui/"), ["launchctl print gui/501"])
+        self.assertIn("nobody is logged in", run.out)
+
+    def test_no_agent_in_launchd_installs_and_starts_none(self):
+        os.remove(os.path.join(self.mac.fake, "launchd", "gui", AGENT))
+        run = self.update()
+        self.assertFinished(run, "installed", "none")
+        self.assertNewInstallation()
+        self.assertEqual(self.mac.calls("launchctl kickstart"), [])
+        self.assertEqual(self.mac.calls("launchctl print gui/"), ["launchctl print gui/501", "launchctl print gui/501/" + AGENT])
+        self.assertIsNone(self.mac.job("gui", AGENT))
+
+    def test_agent_without_a_process_counts_as_started_once_it_has_one(self):
+        # launchd has the job, but its process is gone for the moment: any process is a new one.
+        os.remove(os.path.join(self.mac.fake, "running"))
+        run = self.update()
+        self.assertFinished(run, "installed", "none")
+        self.assertEqual(self.agent()[0], NEW)
+
+    # -- refused before anything is touched -------------------------------------------------------
+
+    def refused(self, run, outcome="rolled-back", **expected):
+        self.assertFinished(run, outcome, "check", **expected)
+        self.assertEqual(self.changes(), [], "refused, and yet something was changed")
+        self.assertEqual(snapshot(self.mac.applications), self.before[0])
+        self.assertEqual(self.system(), self.before[1])
+        self.assertEqual(self.agent(), (OLD, "4242"))
+
+    def test_another_owner_than_the_recorded_one_is_refused(self):
+        run = self.update(arguments=self.arguments(uid="502"))
+        self.refused(run)
+        self.assertIn("This update is not for the account the system helper serves", run.err)
+        self.assertEqual(self.mac.calls("ditto"), [], "not even unpacked")
+
+    def test_owner_record_that_is_missing_or_no_file_is_refused(self):
+        owner = os.path.join(self.mac.helper_data, "owner")
+        os.remove(owner)
+        self.before = snapshot(self.mac.applications), self.system()
+        run = self.update()
+        self.refused(run)
+        self.assertIn("This update is not for the account the system helper serves", run.err)
+
+    def test_owner_record_that_is_a_link_is_refused(self):
+        owner = os.path.join(self.mac.helper_data, "owner")
+        os.rename(owner, owner + ".real")
+        os.symlink(owner + ".real", owner)
+        self.before = snapshot(self.mac.applications), self.system()
+        self.refused(self.update())
+
+    def test_root_and_what_is_no_user_are_no_owner(self):
+        for uid in ("0", "", "501x", "-1"):
+            with self.subTest(uid=uid):
+                write(self.marker, "again\n")
+                write(os.path.join(self.mac.helper_data, "owner"), uid + "\n")
+                self.before = snapshot(self.mac.applications), self.system()
+                self.refused(self.update(arguments=self.arguments(uid=uid)))
+
+    def test_helper_that_is_not_in_launchd_is_no_installation_to_update(self):
+        os.remove(os.path.join(self.mac.fake, "launchd", "system", HELPER))
+        run = self.update()
+        # Nothing was changed, but no helper answers: that is not "as it was and running".
+        self.assertFinished(run, "failed", "check")
+        self.assertEqual(self.changes(), [])
+        self.assertEqual(self.system(), self.before[1])
+        self.assertIn("there is no installation to update", run.err)
+        self.assertEqual(self.mac.calls("helper %s admin thaw" % OLD), ["helper %s admin thaw" % OLD])
+
+    def test_missing_app_is_no_installation_to_update(self):
+        shutil.rmtree(self.app)
+        self.before = snapshot(self.mac.applications), self.system()
+        run = self.update()
+        self.refused(run)
+        self.assertIn("there is no installation to update", run.err)
+        self.assertEqual(os.listdir(self.mac.applications), [])
+
+    def test_app_that_is_not_zonecloak_is_left_alone(self):
+        for identifier in ("com.example.other", ""):
+            with self.subTest(identifier=identifier):
+                write(self.marker, "again\n")
+                write(os.path.join(self.app, "Contents", "Info.plist"), INFO_PLIST.format(identifier=identifier, version=OLD))
+                self.before = snapshot(self.mac.applications), self.system()
+                run = self.update()
+                self.refused(run)
+                self.assertIn("is not ZoneCloak; it was left alone", run.err)
+
+    def test_missing_helper_program_or_job_file_is_no_installation_to_update(self):
+        for path in (self.mac.helper, self.mac.daemon_plist):
+            with self.subTest(path=os.path.basename(path)):
+                write(self.marker, "again\n")
+                os.rename(path, path + ".away")
+                self.before = snapshot(self.mac.applications), self.system()
+                run = self.update()
+                self.assertFinished(run, "failed" if path == self.mac.helper else "rolled-back", "check")
+                self.assertEqual(self.changes(), [])
+                self.assertEqual(self.system(), self.before[1])
+                os.rename(path + ".away", path)
+
+    def test_mac_without_zonecloak_gets_nothing(self):
+        mac = FakeMac()
+        self.addCleanup(mac.destroy)
+        archive, sha = mac.make_release()
+        script = os.path.join(mac.base, "update-root.sh")
+        write(script, update_root_text())
+        run = mac.run_update(script, archive, sha, NEW, "501", mac.root, "current", "update")
+        self.assertEqual(run.code, -signal.SIGKILL)
+        self.assertEqual(mac.system_parts(), [], "not even a directory for the result")
+        self.assertEqual(os.listdir(mac.applications), [])
+        self.assertEqual(os.listdir(mac.root_tmp), [])
+        self.assertEqual(mac.calls()[-1], "launchctl bootout system/" + UPDATE_JOB)
+
+    def test_archive_with_another_checksum_is_refused(self):
+        with open(self.payload, "ab") as handle:
+            handle.write(b"\0" * 512)
+        run = self.update()
+        self.refused(run)
+        self.assertIn("The checksum of root's copy does not match", run.err)
+
+    def test_missing_archive_is_refused(self):
+        os.remove(self.payload)
+        self.before = snapshot(self.mac.applications), self.system()
+        self.refused(self.update())
+
+    def test_signature_that_does_not_verify_is_refused(self):
+        run = self.update(FAKE_CODESIGN_FAIL_MATCH="/private/var/tmp/")
+        self.refused(run)
+        self.assertIn("The code signature did not verify", run.err)
+
+    def test_entitlement_that_is_not_allowed_is_refused(self):
+        for entitlement, match in (("com.apple.security.cs.disable-library-validation", "unpacked/ZoneCloak.app"),
+                                   ("com.apple.security.network.client", "unpacked/ZoneCloak.app"),
+                                   ("com.apple.security.automation.apple-events", "Helpers/" + HELPER)):
+            with self.subTest(entitlement=entitlement, match=match):
+                write(self.marker, "again\n")
+                run = self.update(FAKE_ENTITLEMENT=entitlement, FAKE_ENTITLEMENT_MATCH=match)
+                self.refused(run)
+                self.assertIn("it carries the entitlement " + entitlement, run.err)
+
+    def test_what_is_no_checksum_or_no_version_is_written_nowhere(self):
+        long_version = "1." * 16 + "1"
+        self.assertEqual(len(long_version), 33)
+        cases = [({"sha": "A" * 64}, NEW, ""), ({"sha": self.sha[:63]}, NEW, ""), ({"sha": self.sha + "0"}, NEW, ""),
+                 ({"sha": self.sha[:60] + "\nx=y"}, NEW, ""), ({"sha": ""}, NEW, "")]
+        cases += [({"version": version}, "", self.sha) for version in (
+            "", "v1.0", "1.0\noutcome=installed", "1.0 ", "1..0", ".1", "1.", "1.0-", "1.0-rc_1", "1.0+build", "1.0-a-b", "-dev",
+            "1.0/../x", "$(id)", long_version)]
+        for changes, version, sha in cases:
+            with self.subTest(changes=changes):
+                write(self.marker, "again\n")
+                run = self.update(arguments=self.arguments(**changes))
+                self.refused(run, version=version, sha=sha)
+                self.assertEqual(self.mac.calls("ditto"), [])
+
+    def test_versions_a_release_can_have_are_taken(self):
+        # Seen in the result of a run that stops at the checksum, which comes after.
+        for version in ("0.4.0", "1", "10.20.30", "0.4.1-dev", "1.2.3-rc.1", "1." * 15 + "12"):
+            with self.subTest(version=version):
+                write(self.marker, "again\n")
+                run = self.update(arguments=self.arguments(version=version, sha="0" * 64))
+                self.refused(run, version=version, sha="0" * 64)
+
+    def test_mode_that_is_neither_is_refused_at_once(self):
+        run = self.update(arguments=self.arguments(mode="upgrade"))
+        self.assertEqual(run.code, 1)
+        self.assertIn("not a mode of this part: upgrade", run.err)
+        self.assertEqual(self.mac.calls(), [])
+        self.assertFalse(os.path.exists(self.result_file))
+        self.assertTrue(os.path.exists(self.marker))
+
+    def test_install_mode_from_this_file_still_wants_sudo(self):
+        # The same text as in install.sh: without MODE it is the installer's root part, which
+        # runs through sudo only. Nothing is touched, and nothing of an update happens.
+        for arguments in (self.arguments()[:6], self.arguments(mode="install"), self.arguments(mode="")):
+            with self.subTest(arguments=arguments[6:]):
+                run = self.update(arguments=arguments)
+                self.assertEqual(run.code, 1)
+                self.assertIn("this part runs through sudo only", run.err)
+                self.assertEqual(self.mac.calls(), [])
+                self.assertFalse(os.path.exists(self.result_file))
+
+    # -- failures after something was changed: everything goes back -------------------------------
+
+    def test_helper_program_that_cannot_be_replaced_leaves_the_old_installation(self):
+        run = self.update(FAKE_MV_FAIL_FROM="PrivilegedHelperTools/" + HELPER, FAKE_MV_FAIL_TO=".old-", FAKE_MV_FAIL_TEXT="Read-only file system")
+        self.assertFinished(run, "rolled-back", "helper-files")
+        self.assertOldInstallation()
+        self.assertNotIn("launchctl bootout system/" + HELPER, self.mac.calls(), "the old helper was never stopped")
+        self.assertEqual(self.agent(), (OLD, "4242"))
+
+    def test_right_that_cannot_be_written_leaves_the_old_installation(self):
+        run = self.update(FAKE_SECURITY_WRITE_EXIT="1")
+        self.assertFinished(run, "rolled-back", "helper-files")
+        self.assertOldInstallation()
+
+    def test_app_management_protection_is_named_and_the_old_version_runs_on(self):
+        run = self.update(FAKE_MV_FAIL_FROM=self.app, FAKE_MV_FAIL_TO="ZoneCloak.app.old-")
+        self.assertFinished(run, "rolled-back", "app-management")
+        self.assertOldInstallation()
+        self.assertNotIn("launchctl bootout system/" + HELPER, self.mac.calls(), "the old helper was never stopped")
+        self.assertEqual(self.mac.calls("launchctl kickstart"), [])
+        self.assertEqual(self.agent(), (OLD, "4242"))
+        self.assertIn("The installed version could not be moved aside: the App Management protection of macOS did not allow it", run.err)
+        self.assertIn("Operation not permitted", run.err)
+
+    def test_app_that_cannot_be_moved_for_another_reason(self):
+        run = self.update(FAKE_MV_FAIL_FROM=self.app, FAKE_MV_FAIL_TO="ZoneCloak.app.old-", FAKE_MV_FAIL_TEXT="Read-only file system")
+        self.assertFinished(run, "rolled-back", "app-swap")
+        self.assertOldInstallation()
+
+    def test_placed_app_that_is_not_what_was_checked_goes_again(self):
+        run = self.update(FAKE_CDHASH_OTHER_MATCH="/Applications/ZoneCloak.app")
+        self.assertFinished(run, "rolled-back", "app-swap")
+        self.assertOldInstallation()
+
+    def test_new_helper_that_does_not_answer_brings_the_old_one_back(self):
+        run = self.update(FAKE_HELPER_SILENT=NEW)
+        self.assertFinished(run, "rolled-back", "helper-start")
+        self.assertOldInstallation()
+        self.assertEqual(len(self.mac.calls("helper %s admin status --json" % NEW)), 30)
+        # The old helper is asked whether it is back, and it is: nothing more is done to it.
+        self.assertEqual(len(self.mac.calls("helper %s admin status --json" % OLD)), 1)
+        self.assertEqual(self.mac.calls("launchctl kickstart"), [])
+        self.assertEqual(self.mac.calls("helper %s admin thaw" % OLD), [])
+        # An earlier helper's record is its own: no new helper is asked to put anything back.
+        self.assertEqual(self.mac.calls("helper %s admin restore-all" % NEW), [])
+        self.assertEqual(self.agent(), (OLD, "4242"))
+
+    def test_launchd_that_refuses_the_new_helper_brings_the_old_one_back(self):
+        # Refused five times, and the sixth bootstrap is the old helper's.
+        stub = os.path.join(self.mac.root, "bin", "launchctl")
+        os.rename(stub, stub + ".real")
+        write(stub, '#!/bin/bash\nif [ "$1 $2" = "bootstrap system" ] && [ "$(grep -c "^refused" "$ZC_FAKE/refusals" 2>/dev/null)" != 5 ]; then\n'
+              '  echo refused >>"$ZC_FAKE/refusals"; printf "launchctl %%s\\n" "$*" >>"$ZC_FAKE/calls.log"; echo "Bootstrap failed: 5" >&2; exit 5\nfi\n'
+              'exec "%s.real" "$@"\n' % stub)
+        os.chmod(stub, 0o755)
+        run = self.update()
+        self.assertFinished(run, "rolled-back", "helper-start")
+        self.assertOldInstallation()
+
+    def test_old_helper_that_refuses_a_rewritten_record_gets_its_own_back(self):
+        # The new helper wrote the record anew before it turned out not to answer; the old helper
+        # cannot read that. It gets the record back that was kept before it stopped, and is
+        # started once more.
+        run = self.update(FAKE_HELPER_SILENT=NEW, FAKE_HELPER_REWRITES_RECORD=NEW, FAKE_HELPER_REFUSES_RECORD=OLD)
+        self.assertFinished(run, "rolled-back", "helper-start")
+        self.assertOldInstallation()
+        calls = self.mac.calls()
+        self.assertEqual(self.mac.calls("launchctl kickstart"), ["launchctl kickstart -k system/" + HELPER])
+        # Asked for 15 seconds first; the record goes back only when that brought no answer.
+        asked = [position for position, call in enumerate(calls) if call == "helper %s admin status --json" % OLD]
+        kick = calls.index("launchctl kickstart -k system/" + HELPER)
+        self.assertEqual(len([position for position in asked if position < kick]), 15)
+        self.assertEqual(len([position for position in asked if position > kick]), 1)
+        self.assertEqual(self.mac.calls("helper %s admin thaw" % OLD), [])
+        self.assertEqual([name for name in os.listdir(self.mac.helper_data) if name.startswith(".record")], [])
+
+    def test_record_that_the_old_helper_reads_is_not_put_back(self):
+        # The new helper's record stays when the old helper answers with it.
+        run = self.update(FAKE_HELPER_SILENT=NEW, FAKE_HELPER_REWRITES_RECORD=NEW)
+        self.assertFinished(run, "rolled-back", "helper-start")
+        self.assertEqual(read(self.record), '{"schemaVersion":99}\n')
+        self.assertEqual(self.mac.calls("launchctl kickstart"), [])
+
+    def test_no_helper_answering_at_the_end_lets_the_frozen_apps_go(self):
+        run = self.update(FAKE_HELPER_SILENT="%s %s" % (OLD, NEW))
+        self.assertFinished(run, "failed", "helper-start")
+        # The files are back all the same, and the old helper is in launchd.
+        self.assertOldInstallation()
+        self.assertEqual(self.mac.calls("helper %s admin thaw" % OLD), ["helper %s admin thaw" % OLD])
+        self.assertTrue(os.path.exists(os.path.join(self.mac.fake, "helper-thawed")))
+        calls = self.mac.calls()
+        self.assertLess(calls.index("launchctl kickstart -k system/" + HELPER), calls.index("helper %s admin thaw" % OLD))
+        self.assertEqual(len(self.mac.calls("helper %s admin status --json" % OLD)), 30, "15 seconds, its record back, 15 more")
+
+    def test_helper_from_before_thaw_existed_changes_nothing_about_the_end(self):
+        run = self.update(FAKE_HELPER_SILENT="%s %s" % (OLD, NEW), FAKE_HELPER_NO_THAW=OLD)
+        self.assertFinished(run, "failed", "helper-start")
+        self.assertEqual(self.mac.calls("helper %s admin thaw" % OLD), ["helper %s admin thaw" % OLD])
+        self.assertFalse(os.path.exists(os.path.join(self.mac.fake, "helper-thawed")))
+
+    def test_old_helper_that_cannot_be_started_again_is_a_failure_and_the_apps_go_on(self):
+        # The new helper does not answer, and then launchd takes no job at all any more.
+        stub = os.path.join(self.mac.root, "bin", "launchctl")
+        os.rename(stub, stub + ".real")
+        write(stub, '#!/bin/bash\nif [ "$1 $2" = "bootstrap system" ] && [ -e "$ZC_FAKE/one-bootstrap" ]; then\n'
+              '  printf "launchctl %%s\\n" "$*" >>"$ZC_FAKE/calls.log"; echo "Bootstrap failed: 5" >&2; exit 5\nfi\n'
+              '[ "$1 $2" != "bootstrap system" ] || : >"$ZC_FAKE/one-bootstrap"\nexec "%s.real" "$@"\n' % stub)
+        os.chmod(stub, 0o755)
+        run = self.update(FAKE_HELPER_SILENT=NEW)
+        self.assertFinished(run, "failed", "helper-start")
+        self.assertIsNone(self.mac.job("system", HELPER))
+        self.assertEqual(self.mac.calls("helper %s admin thaw" % OLD), ["helper %s admin thaw" % OLD])
+        self.assertEqual(snapshot(self.mac.applications), self.before[0])
+
+    def test_old_app_that_cannot_be_moved_back_is_a_failure(self):
+        run = self.update(FAKE_HELPER_SILENT=NEW, FAKE_MV_FAIL_FROM=".old-", FAKE_MV_FAIL_TO=self.app)
+        self.assertFinished(run, "failed", "helper-start")
+        self.assertEqual(sorted(name.split("-")[0] for name in os.listdir(self.mac.applications)), ["ZoneCloak.app.old"])
+
+    def test_agent_that_does_not_come_back_as_a_new_process_puts_everything_back(self):
+        run = self.update(FAKE_AGENT_KEEPS_PID="1")
+        self.assertFinished(run, "rolled-back", "agent-restart")
+        self.assertOldInstallation()
+        self.assertEqual(self.agent(), (OLD, "4242"))
+        self.assertIn("ZoneCloak's agent did not come back as a new process within 20 seconds", run.err)
+        calls = self.mac.calls()
+        kick = calls.index("launchctl kickstart -k gui/501/" + AGENT)
+        # 20 seconds of looking at the job's process, by launchd's word and nothing else.
+        looks = [call for call in calls[kick:] if call == "launchctl print gui/501/" + AGENT]
+        self.assertEqual(len(looks), 21)
+        self.assertEqual(self.mac.calls("pgrep"), [])
+        # With the old app and the old helper back, the agent is told to start once more: what
+        # runs then is the app in place.
+        self.assertEqual(self.mac.calls("launchctl kickstart"), ["launchctl kickstart -k gui/501/" + AGENT] * 2)
+        self.assertLess(self.index_of(calls[kick + 1:], "launchctl bootstrap system "), calls[kick + 1:].index("launchctl kickstart -k gui/501/" + AGENT))
+        notes = self.mac.calls("note kickstart-siblings ")
+        self.assertEqual(notes[1], "note kickstart-siblings ./ZoneCloak.app", "the old app is back by then")
+
+    def test_agent_started_again_after_a_put_back_runs_the_old_app(self):
+        # The first kickstart got lost (no new process within 20 s); the one after the put-back
+        # is what launchd acts on.
+        stub = os.path.join(self.mac.root, "bin", "launchctl")
+        os.rename(stub, stub + ".real")
+        write(stub, '#!/bin/bash\nif [ "$1" = kickstart ] && [ ! -e "$ZC_FAKE/one-kick" ]; then\n'
+              '  : >"$ZC_FAKE/one-kick"; printf "launchctl %%s\\n" "$*" >>"$ZC_FAKE/calls.log"; exit 0\nfi\nexec "%s.real" "$@"\n' % stub)
+        os.chmod(stub, 0o755)
+        run = self.update()
+        self.assertFinished(run, "rolled-back", "agent-restart")
+        self.assertOldInstallation()
+        self.assertEqual(self.agent(), (OLD, "4243"))
+
+    # -- interrupted ------------------------------------------------------------------------------
+
+    def interrupted(self, signal_number):
+        process = self.mac.start_update(self.script, *self.arguments(), FAKE_HELPER_BLOCK="1")
+        blocked = os.path.join(self.mac.fake, "blocked")
+        deadline = time.time() + 60
+        while not os.path.exists(blocked) and process.poll() is None and time.time() < deadline:
+            time.sleep(0.02)
+        self.assertTrue(os.path.exists(blocked), "the update never got to waiting for the new helper")
+        self.assertEqual(version_of(self.app), NEW)               # the swap has happened
+        os.killpg(process.pid, signal_number)
+        write(os.path.join(self.mac.fake, "release"), "")         # whoever is asked next answers
+        out, err = process.communicate(timeout=120)
+        return Run(process.returncode, out.decode("utf-8"), err.decode("utf-8"))
+
+    def test_terminated_while_it_waits_for_the_new_helper_puts_everything_back(self):
+        for signal_number in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+            with self.subTest(signal=signal_number):
+                for name in ("blocked", "release"):
+                    if os.path.exists(os.path.join(self.mac.fake, name)):
+                        os.remove(os.path.join(self.mac.fake, name))
+                write(self.marker, "again\n")
+                run = self.interrupted(signal_number)
+                self.assertFinished(run, "rolled-back", "interrupted")
+                self.assertOldInstallation()
+                self.assertEqual(self.agent(), (OLD, "4242"))
+
+    def test_status_after_an_interruption_when_it_is_not_launchds_job(self):
+        process = self.mac.start_update(self.script, *self.arguments(), job=False, FAKE_HELPER_BLOCK="1")
+        blocked = os.path.join(self.mac.fake, "blocked")
+        deadline = time.time() + 60
+        while not os.path.exists(blocked) and process.poll() is None and time.time() < deadline:
+            time.sleep(0.02)
+        os.killpg(process.pid, signal.SIGTERM)
+        write(os.path.join(self.mac.fake, "release"), "")
+        process.communicate(timeout=120)
+        self.assertEqual(process.returncode, 143)
+        self.assertEqual(self.result()["reason"], "interrupted")
+
+    def test_exit_status_of_a_failure_when_it_is_not_launchds_job(self):
+        run = self.update(job=False, FAKE_HELPER_SILENT=NEW)
+        self.assertEqual(run.code, 1)
+        self.assertFinished(run, "rolled-back", "helper-start", job=False)
+
+
+class UpdateModeStaticTests(unittest.TestCase):
+    def body(self):
+        text = read(TEMPLATE)
+        start = text.index("\n  root_part() {\n")
+        return text[start:text.index("\n  }\n", start)]
+
+    def test_an_update_runs_as_root_only(self):
+        # Not run here: outside a test root this is the real system. The line is there, before
+        # the first thing an update does.
+        body = self.body()
+        check = '      if [ -z "$r_root" ] && [ "$EUID" -ne 0 ]; then\n        r_fail "更新只能由 root 运行" "an update runs as root only"\n      fi\n'
+        self.assertEqual(body.count(check), 1)
+        update = body.index('    elif [ "$r_mode" = update ]; then\n')
+        self.assertLess(update, body.index(check))
+        self.assertLess(body.index(check), body.index("      r_guard\n", update))
+        self.assertNotIn("EUID=", body)
+
+    def test_a_dash_stands_for_no_test_root(self):
+        # For launchd's list of arguments, where an empty one may not arrive as one. Not run
+        # here either: without a test root this is the real system. A dash can never be a test
+        # root (that is an absolute path), and it is taken for "none" before the root is used.
+        body = self.body()
+        line = "    [ \"$r_root\" != - ] || r_root=''\n"
+        self.assertEqual(body.count(line), 1)
+        self.assertLess(body.index('    r_root="$5"\n'), body.index(line))
+        self.assertEqual(body.index("$r_root"), body.index(line) + line.index("$r_root"), "nothing looks at the root before that")
+        self.assertIn("OWNER_UID - current update", update_root_text().split("root_part() {")[0])
+
+    def test_an_update_never_looks_at_what_sudo_left(self):
+        body = self.body()
+        lines = [line.strip() for line in body.splitlines() if "SUDO_" in line and not line.strip().startswith("#")]
+        self.assertEqual(len(lines), 2)
+        install = body.index('    if [ "$r_mode" = install ]; then\n')
+        self.assertLess(install, body.index("SUDO_UID"))
+        self.assertIn('    if [ "$r_mode" = install ]; then\n      [ "$SUDO_UID" = "$r_uid" ] || r_fail', body)
+
+    def test_taking_the_job_out_of_launchd_is_the_last_thing_it_does(self):
+        body = self.body()
+        start = body.index("    r_finish_update() {\n")
+        function = body[start:body.index("\n    }\n", start)]
+        self.assertTrue(function.rstrip().endswith('launchctl bootout "system/$r_job" >/dev/null 2>&1 </dev/null'), function[-200:])
+        start = body.index("    r_on_exit() {\n")
+        handler = body[start:body.index("\n    }\n", start)]
+        self.assertTrue(handler.rstrip().endswith('[ "$r_mode" != update ] || r_finish_update\n      exit "$r_code"'), handler[-200:])
+        self.assertEqual(body.count("r_finish_update"), 3, "defined, described and called from the one place every way out passes")
+
+    def test_result_is_written_in_one_step_where_everybody_can_read_it(self):
+        body = self.body()
+        self.assertIn('r_write "$r_pub/update.result" 644 "$r_result"', body)
+        self.assertIn("r_job=\"$r_label.update\"", body)
+        self.assertIn('rm -f -- "$r_data/update.marker"', body)
+
+
 class StrayCopyTests(InstallTestCase):
     """The release zip was opened before the installer ran. A 0.3.0 copy that ran from there took
     0.2's configuration and left the list it made of it in the state directory."""
@@ -2848,6 +3546,73 @@ class UninstallCurrentTests(UninstallTestCase):
         self.assertEqual(run.code, 0, run.err)
         self.assertEverythingRemoved()
 
+    def leave_an_update(self, job):
+        """What an update leaves, or has in place while it runs: its result, the directory the
+        helper checked it in, the marker of a running update, and (JOB) its job in launchd."""
+        marker = os.path.join(self.mac.helper_data, "update.marker")
+        write(marker, "%s %s\n" % (NEW, "0" * 64))
+        write(os.path.join(self.mac.helper_pub, "update.result"), "zonecloak-update 1\n")
+        write(os.path.join(self.mac.helper_data, "update", "payload.zip"), "an archive\n")
+        write(os.path.join(self.mac.helper_data, "update", "unpacked", "ZoneCloak.app", "Contents", "Info.plist"), "<plist/>\n")
+        write(os.path.join(self.mac.helper_data, "log", "update.log"), "==> ...\n")
+        if job:
+            write(os.path.join(self.mac.fake, "launchd", "system", UPDATE_JOB), os.path.join(self.mac.helper_data, "update", "job.plist") + "\n")
+        # The helper says, each time it is called, whether the marker is there.
+        real = os.path.join(self.mac.base, "helper.real")
+        os.rename(self.mac.helper, real)
+        write(self.mac.helper, '#!/bin/bash\nif [ -e "%s" ]; then echo "note marker there: $*" >>"$ZC_FAKE/calls.log"; fi\nexec "%s" "$@"\n' % (marker, real))
+        os.chmod(self.mac.helper, 0o755)
+        return marker
+
+    def test_uninstall_removes_what_an_update_left(self):
+        self.leave_an_update(job=False)
+        run = self.uninstall()
+        self.assertEqual(run.code, 0, run.err)
+        self.assertEverythingRemoved()
+        self.assertEqual(self.mac.calls("launchctl bootout system/" + UPDATE_JOB), [], "no job, nothing to take out")
+        self.assertEqual(self.mac.calls("helper %s admin restore-all" % NEW), ["helper %s admin restore-all" % NEW])
+        self.assertEqual(self.mac.calls("note marker there"), [])
+
+    def test_uninstall_stops_an_update_that_is_under_way_first(self):
+        self.leave_an_update(job=True)
+        run = self.uninstall()
+        self.assertEqual(run.code, 0, run.err)
+        self.assertEverythingRemoved()
+        self.assertIsNone(self.mac.job("system", UPDATE_JOB))
+        calls = self.mac.calls()
+        order = [self.index_of(calls, prefix) for prefix in (
+            "sudo ", "launchctl bootout system/" + UPDATE_JOB, "helper %s admin restore-all" % NEW)]
+        order.append(calls.index("launchctl bootout system/" + HELPER))
+        self.assertEqual(order, sorted(order))
+        self.assertEqual(calls.count("launchctl bootout system/" + HELPER), 1)
+        # With the marker in place a helper that is stopped keeps the apps frozen: it is gone
+        # before the helper is asked for anything.
+        self.assertEqual(self.mac.calls("note marker there"), [])
+        self.assertIn("Stopping the update that is under way", run.out)
+
+    def test_update_job_that_does_not_leave_launchd_is_said(self):
+        self.leave_an_update(job=True)
+        stub = os.path.join(self.mac.root, "bin", "launchctl")
+        os.rename(stub, stub + ".real")
+        write(stub, '#!/bin/bash\nif [ "$1 $2" = "bootout system/%s" ]; then printf "launchctl %%s\\n" "$*" >>"$ZC_FAKE/calls.log"; exit 36; fi\n'
+              'exec "%s.real" "$@"\n' % (UPDATE_JOB, stub))
+        os.chmod(stub, 0o755)
+        run = self.uninstall()
+        self.assertEqual(run.code, 3)
+        self.assertIn("launchd still has the update's job: system/" + UPDATE_JOB, run.err)
+        # A minute: the update puts things back before it ends.
+        self.assertEqual(len(self.mac.calls("launchctl print system/" + UPDATE_JOB)), 122)
+        self.assertIsNone(self.mac.job("system", HELPER), "the rest goes all the same")
+
+    def test_dry_run_names_the_update_job(self):
+        self.leave_an_update(job=True)
+        before = snapshot(self.mac.root)
+        run = self.uninstall("--dry-run")
+        self.assertEqual(run.code, 0, run.err)
+        self.assertIn("stop an update that is under way, if there is one: system/" + UPDATE_JOB, run.out)
+        self.assertEqual(snapshot(self.mac.root), before)
+        self.assertIsNotNone(self.mac.job("system", UPDATE_JOB))
+
     def test_helper_that_cannot_put_everything_back_removes_nothing(self):
         run = self.uninstall(FAKE_RESTORE_ALL_EXIT="6")
         self.assertEqual(run.code, 6)
@@ -3261,14 +4026,16 @@ class StaticTests(unittest.TestCase):
         self.addCleanup(mac.destroy)
         app = mac.make_app(mac.base, NEW)
         helper = os.path.join(app, "Contents", "Library", "Helpers", HELPER)
-        script = package[start:end] + '\nhardened "$1" && cdhash_of "$1"\n'
+        script = package[start:end] + '\nhardened "$@" && cdhash_of "$1"\n'
         env = dict(mac.env, PATH=os.path.join(mac.root, "bin") + ":" + SYSTEM_PATH)
         for target, changes, expected in (
                 (app, {}, code_hash(app)), (helper, {}, code_hash(helper)),
                 (app, {"FAKE_CODESIGN_PLAIN_MATCH": "ZoneCloak.app"}, "without runtime"),
                 (helper, {"FAKE_ENTITLEMENT": "com.apple.security.get-task-allow"}, "carries the entitlement com.apple.security.get-task-allow")):
             with self.subTest(target=os.path.basename(target), changes=changes):
-                done = subprocess.run([BASH, "-c", script, "bash", target], capture_output=True, text=True, timeout=60,
+                # As package.sh calls it: the app may carry the one entitlement it is signed with.
+                allowed = [APPLE_EVENTS] if target == app else []
+                done = subprocess.run([BASH, "-c", script, "bash", target] + allowed, capture_output=True, text=True, timeout=60,
                                       env=dict(env, **changes))
                 if expected.isalnum():
                     self.assertEqual(done.returncode, 0, done.stderr)
@@ -3296,6 +4063,178 @@ class StaticTests(unittest.TestCase):
         self.assertEqual(done.returncode, 1)
         self.assertIn(b"still has a placeholder", done.stderr)
         self.assertNotIn(b"reached the end", done.stdout)
+
+
+APPLE_EVENTS = "com.apple.security.automation.apple-events"
+FORMERLY_DENIED = ("com.apple.security.cs.allow-dyld-environment-variables", "com.apple.security.cs.disable-library-validation",
+                   "com.apple.security.get-task-allow", "com.apple.security.cs.allow-unsigned-executable-memory")
+ENTITLEMENT_FORMATS = ("dict", "xml", "xml-line", "blob")
+
+
+class EntitlementTests(unittest.TestCase):
+    """What a signature may carry is a list of what is allowed (for the app the one entitlement it
+    is signed with, for the helper nothing), in the installer's root part and in ci/package.sh
+    alike, whichever way codesign prints it."""
+
+    def setUp(self):
+        self.mac = FakeMac()
+        self.addCleanup(self.mac.destroy)
+        self.app = self.mac.make_app(self.mac.base, NEW)
+        self.helper = os.path.join(self.app, "Contents", "Library", "Helpers", HELPER)
+        package = read(PACKAGE)
+        start = package.index("# --- signing facts")
+        packaged = package[start:package.index("# --- end of the signing facts", start)] + '\nhardened "$@"\n'
+        installed = ('eval "$(sed -n \'/^    r_hardened() {$/,/^    }$/p\' "$ZC_TEMPLATE")"\n'
+                     'r_hardened "$@" && exit 0\nprintf "%s\\n" "$r_why" >&2\nexit 1\n')
+        self.checks = {"install.sh": installed, "package.sh": packaged}
+
+    def check(self, script, target, allowed, **changes):
+        env = dict(self.mac.env, PATH=os.path.join(self.mac.root, "bin") + ":" + SYSTEM_PATH, ZC_TEMPLATE=TEMPLATE, **changes)
+        done = subprocess.run([BASH, "-c", script, "bash", target] + list(allowed), capture_output=True, env=env, timeout=60)
+        return Run(done.returncode, done.stdout.decode("utf-8", "replace"), done.stderr.decode("utf-8", "replace"))
+
+    def test_only_what_is_on_the_list_passes(self):
+        app, helper = self.app, self.helper
+        cases = [
+            # target, what the signature carries besides its own, the list, the key that is refused
+            ("the app as it is built", app, "", [APPLE_EVENTS], None),
+            ("the helper as it is built", helper, "", [], None),
+            ("the app's entitlement on the helper", helper, APPLE_EVENTS, [], APPLE_EVENTS),
+            ("the app's entitlement without a list", app, "", [], APPLE_EVENTS),
+            ("one more of Apple's that looks harmless", app, "com.apple.security.network.client", [APPLE_EVENTS], "com.apple.security.network.client"),
+            ("one that is not Apple's", app, "keychain-access-groups", [APPLE_EVENTS], "keychain-access-groups"),
+            ("the old name of get-task-allow", helper, "get-task-allow", [], "get-task-allow"),
+            ("a longer name that starts like the allowed one", app, APPLE_EVENTS + ".more", [APPLE_EVENTS], APPLE_EVENTS + ".more"),
+            ("a shorter one", helper, "com.apple.security.automation", [APPLE_EVENTS], "com.apple.security.automation"),
+        ] + [("formerly on the list of the refused", target, key, allowed, key)
+             for key in FORMERLY_DENIED for target, allowed in ((app, [APPLE_EVENTS]), (helper, []))]
+        for name, script in sorted(self.checks.items()):
+            for layout in ENTITLEMENT_FORMATS:
+                for what, target, carried, allowed, refused in cases:
+                    with self.subTest(script=name, layout=layout, what=what, carried=carried, target=os.path.basename(target)):
+                        run = self.check(script, target, allowed, FAKE_ENTITLEMENT=carried, FAKE_ENTITLEMENT_FORMAT=layout)
+                        if refused is None:
+                            self.assertEqual(run.code, 0, run.err)
+                        else:
+                            self.assertEqual(run.code, 1, run.err)
+                            self.assertIn("it carries the entitlement %s\n" % refused, run.err)
+
+    def test_a_signature_without_entitlements_passes(self):
+        for name, script in sorted(self.checks.items()):
+            for target, allowed in ((self.app, [APPLE_EVENTS]), (self.app, []), (self.helper, [])):
+                with self.subTest(script=name, target=os.path.basename(target), allowed=allowed):
+                    self.assertEqual(self.check(script, target, allowed, FAKE_NO_ENTITLEMENTS="1").code, 0)
+
+    def test_entitlements_that_cannot_be_read_do_not_pass(self):
+        for name, script in sorted(self.checks.items()):
+            with self.subTest(script=name):
+                run = self.check(script, self.app, [APPLE_EVENTS], FAKE_ENTITLEMENTS_UNREADABLE="1")
+                self.assertEqual(run.code, 1)
+                self.assertIn("its entitlements cannot be read", run.err)
+
+    def test_the_path_of_the_code_is_not_taken_for_an_entitlement(self):
+        # codesign names the executable on its first line; a directory may be called anything.
+        folder = os.path.join(self.mac.base, "com.apple.security.get-task-allow")
+        app = self.mac.make_app(folder, NEW)
+        for name, script in sorted(self.checks.items()):
+            with self.subTest(script=name):
+                self.assertEqual(self.check(script, app, [APPLE_EVENTS]).code, 0)
+
+    def test_both_scripts_allow_what_the_build_signs_with_and_read_it_the_same_way(self):
+        with open(os.path.join(ROOT, "packaging", "ZoneCloak.entitlements"), "rb") as handle:
+            self.assertEqual(sorted(plistlib.load(handle)), [APPLE_EVENTS], "the app is signed with what the scripts allow")
+        package, template = read(PACKAGE), read(TEMPLATE)
+        self.assertIn('\nhardened "$app" %s\nhardened "$helper"\n' % APPLE_EVENTS, package)
+        self.assertEqual(re.findall(r"^ *r_hardened \"\$\w+\"[^|\n]*", template, re.M),
+                         ['    r_hardened "$r_app" %s ' % APPLE_EVENTS, '    r_hardened "$r_staged_helper" '])
+        # The helper's entitlements are none: the signing line gives it none.
+        self.assertIn('--options runtime --identifier dev.lumen.helper "$helper"', package)
+        programs = [re.search(r"LC_ALL=C awk -v allowed=\" \$\* \" '(.*?)'", text, re.S) for text in (package, template)]
+        self.assertTrue(all(programs))
+        lines = [[line.strip() for line in program.group(1).splitlines()] for program in programs]
+        self.assertEqual(lines[0], lines[1], "one way of reading what codesign prints")
+        for key in FORMERLY_DENIED:
+            self.assertNotIn(key, package + template, "a list of what is allowed needs no list of what is not")
+
+
+class UpdateRootScriptTests(unittest.TestCase):
+    """update-root.sh, which an update runs as root from the new app: root_part of the installer,
+    cut out of the template by ci/package.sh. One text, not a copy."""
+
+    HEADER_LINES = 4
+
+    def setUp(self):
+        self.work = os.path.realpath(tempfile.mkdtemp(prefix="zc-update-root-"))
+        self.addCleanup(shutil.rmtree, self.work)
+        self.made = os.path.join(self.work, "update-root.sh")
+
+    def template_with(self, change):
+        path = os.path.join(self.work, "install.sh.in")
+        write(path, change(read(TEMPLATE)))
+        return path
+
+    def test_it_is_root_part_as_it_stands_in_the_template(self):
+        done = make_update_root(self.made)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        template = read(TEMPLATE)
+        begin = template.index("\n  # >>> root_part begins")
+        begin = template.index("\n", begin + 1) + 1
+        end = template.index("  # <<< root_part ends")
+        cut = template[begin:end]
+        start = template.index("  root_part() {\n")
+        function = template[start:template.index("\n  }\n", start) + len("\n  }\n")]
+        self.assertTrue(cut.endswith(function), "the cut ends where root_part ends")
+        self.assertLess(len(cut) - len(function), 200, "and holds nothing before it but shellcheck's line")
+        text = read(self.made)
+        lines = text.split("\n")
+        self.assertEqual(lines[0], "#!/bin/bash")
+        for line in lines[1:self.HEADER_LINES]:
+            self.assertTrue(line.startswith("# "), line)
+        self.assertEqual(text, "\n".join(lines[:self.HEADER_LINES]) + "\n" + cut + 'root_part "$@"\n')
+        self.assertEqual(mode_of(self.made), 0o755)
+        self.assertEqual(re.findall(r"@[A-Z][A-Z0-9_]*@", text), [])
+        parsed = subprocess.run([BASH, "-n", self.made], capture_output=True, text=True, timeout=60)
+        self.assertEqual(parsed.returncode, 0, parsed.stderr)
+
+    def test_it_is_the_same_for_every_build(self):
+        # Nothing of a build is inside root_part: cut out of a filled-in installer, it is the same.
+        filled = self.template_with(lambda text: text.replace("@VERSION@", NEW).replace("@ZIP_NAME@", ZIP_NAME)
+                                    .replace("@ZIP_SHA256@", "0" * 64).replace("@REPO@", REPO))
+        self.assertEqual(make_update_root(self.made, filled).returncode, 0)
+        self.assertEqual(read(self.made), update_root_text())
+
+    def test_a_template_it_cannot_be_cut_out_of_stops_the_packaging(self):
+        marker = "  # >>> root_part begins (ci/package.sh cuts from the next line on)\n"
+        ending = "  # <<< root_part ends (ci/package.sh cuts up to the line before this one)\n"
+        self.assertIn(marker, read(TEMPLATE))
+        self.assertIn(ending, read(TEMPLATE))
+        for name, change, says in (
+                ("no first marker", lambda text: text.replace(marker, ""), "marker lines"),
+                ("no last marker", lambda text: text.replace(ending, ""), "marker lines"),
+                ("two first markers", lambda text: text.replace(marker, marker + marker), "marker lines"),
+                ("markers around something else", lambda text: text.replace("  root_part() {\n", "  other_part() {\n"), "is not root_part"),
+                ("more after the function", lambda text: text.replace(ending, "  tell again\n" + ending), "is not root_part"),
+                ("a placeholder inside", lambda text: text.replace('    r_label=\'dev.lumen.helper\'\n', "    r_label='@LABEL@'\n", 1), "placeholder"),
+                ("a syntax error inside", lambda text: text.replace("    r_exists() {", "    r_exists() { if", 1), "")):
+            with self.subTest(name):
+                done = make_update_root(self.made, self.template_with(change))
+                self.assertEqual(done.returncode != 0, True, done.stdout)
+                self.assertIn(says, done.stderr)
+
+    def test_packaging_makes_it_before_anything_is_signed(self):
+        # The app's signature seals its resources: a file added afterwards would break the seal.
+        package = read(PACKAGE)
+        call = '\nmake_update_root scripts/install.sh.in "$app/Contents/Resources/update-root.sh"\n'
+        self.assertEqual(package.count(call), 1)
+        self.assertLess(package.index(call), package.index("\ncodesign --force"))
+        self.assertLess(package.index("\nmake_update_root() {"), package.index(call))
+
+    def test_it_passes_shellcheck(self):
+        if not shutil.which("shellcheck"):
+            self.skipTest("no shellcheck on this machine")
+        self.assertEqual(make_update_root(self.made).returncode, 0)
+        done = subprocess.run(["shellcheck", "--severity=warning", self.made], capture_output=True, text=True, timeout=120)
+        self.assertEqual(done.returncode, 0, done.stdout)
 
 
 if __name__ == "__main__":
