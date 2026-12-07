@@ -1441,11 +1441,25 @@ class Z3LibTests(unittest.TestCase):
                         continue
             self.assertIsNotNone(reply)
             self.assertEqual(reply[-4:], bytes([203, 0, 113, 9]))
+            # What the script asks it with.
+            self.assertEqual(self.z3.dns_ask("127.0.0.1", "z3probe.invalid", timeout=2, port=port), ["203.0.113.9"])
         finally:
             open(stop, "w").close()
             server.join(5)
         self.assertFalse(server.is_alive(), "it stops once the file is there")
         self.assertGreaterEqual(served[0], 1)
+
+    def test_asking_a_dns_server_reads_only_a_reply_to_its_own_question(self):
+        query = self.dns_query("a.b")
+        reply = self.z3.dns_reply(query, "198.18.0.7")
+        self.assertEqual(self.z3.dns_addresses(reply, b"\xab\xcd"), ["198.18.0.7"])
+        self.assertIsNone(self.z3.dns_addresses(reply, b"\x00\x01"), "another question's id")
+        self.assertIsNone(self.z3.dns_addresses(query, b"\xab\xcd"), "the question itself")
+        self.assertEqual(self.z3.dns_addresses(self.z3.dns_reply(self.dns_query("a.b", kind=28), "198.18.0.7"), b"\xab\xcd"), [])
+        for cut in range(12, len(reply)):
+            self.assertIn(self.z3.dns_addresses(reply[:cut], b"\xab\xcd"), (None, []), cut)
+        # Nobody listens: no answer, in time.
+        self.assertIsNone(self.z3.dns_ask("127.0.0.1", "a.b", timeout=0.3, port=1))
 
     def test_summary_gathers_every_measurement_and_fact(self):
         data = tempfile.mkdtemp(prefix="zc-z3-")
