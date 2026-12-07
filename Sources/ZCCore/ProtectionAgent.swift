@@ -34,7 +34,12 @@ import Foundation
 //   go on, or, when the helper's lock holds too, leaves them stopped for the helper, which
 //   continues them itself (a SIGCONT from the agent would let them run for the moment until the
 //   helper stopped them again). While the user's session is ending it freezes nothing: a stopped
-//   app cannot answer the request to quit (review: logout-with-frozen-apps).
+//   app cannot answer the request to quit (review: logout-with-frozen-apps). Nor does a copy that
+//   is not installed: it has no helper to stand in for, and its window says that it freezes
+//   nothing (field review LOCK-5).
+// - It says `.changed` whenever what the window and the menu show differs from what they showed
+//   when it last said so, also when only time made the difference (the helper's silence reaching
+//   the limit): an open window is redrawn on that word alone (field review LOCK-2, WINDOW-3).
 //
 // A pure state machine like ExitFollow: events in, actions out, both clocks handed in. The glue
 // (the app) carries the actions out and reports their outcomes as events. Nothing here prints a
@@ -266,6 +271,9 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
     /// When the user's session was said to be ending (awake time); `nil` while it goes on.
     var sessionEndingSince: Double?
     public private(set) var ownFreeze: AgentOwnFreeze
+    /// Whether this copy is installed with its system helper, as the glue last found it
+    /// (`note(helperInstalled:at:)`); `nil` until it looked.
+    public private(set) var helperInstalled: Bool?
 
     // Bookkeeping, by awake time.
     let startedAt: Double
@@ -283,8 +291,12 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
     var lastSentReport: AgentReport?
     var launched: [Int32] = []
     var lastSubmitAt: Double?
-    /// How often the last submission was sent again because the helper still said unconfirmed.
-    var resubmissions = 0
+    /// The sendings of the last submission the helper has not answered yet, in the order they
+    /// went out: `true` for one sent again.
+    var submitsInFlight: [Bool] = []
+    /// How often the helper answered "refused" to the last submission sent again, while sending
+    /// it again stayed wanted.
+    var refusedResubmissions = 0
     var nextDNSProbe: Double
     var dnsInFlight = false
     var dnsOwed = false
@@ -300,6 +312,8 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
     var exitClient: ClientObservation?
     /// The apps the agent's own freeze was last told to stop.
     var frozenApps: [ProtectedApp] = []
+    /// What the window showed when `.changed` was last said (at the start: what it shows first).
+    var lastShown: Shown?
 
     /// - Parameters:
     ///   - version: as the bundle states it; anything that is not a plain version is reported as "0.0.0".
@@ -325,6 +339,7 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
         // or are left to it) or its silence reaches the limit (then the freeze is taken up again,
         // newcomers included: `frozenApps` starts empty so that it is asked for anew).
         ownFreeze = ownFrozen ? .frozen : .none
+        lastShown = shown(at: time)
     }
 
     /// The longest a session counts as ending: a logout that was cancelled says nothing, and the
@@ -356,17 +371,21 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
         helper != nil && helperSilentFor(at: time) < ProtectionSnapshot.helperSilenceLimit
     }
 
+    /// - Parameter helperInstalled: whether this copy is installed, when the caller knows better
+    ///   than the agent was told (`note(helperInstalled:at:)`); `nil` for the agent's own word.
     public func snapshot(at time: AgentTime, appsToRestart: [BundleID] = [], helperInstalled: Bool? = nil) -> ProtectionSnapshot {
         ProtectionSnapshot(helper: helper, client: client, exit: exit.status, dnsFakeIP: dnsFakeIP, helperSilentFor: helperSilentFor(at: time),
                            agentIsLoginItem: startedByLaunchd, appsToRestart: appsToRestart, enabledBefore: persisted.enabled,
-                           agentHoldsApps: ownFreeze == .frozen || !fallbackApps.isEmpty, helperInstalled: helperInstalled,
-                           exitNotTaken: exitNotTaken(at: time))
+                           agentHoldsApps: ownFreeze == .frozen || !fallbackApps.isEmpty,
+                           helperInstalled: helperInstalled ?? self.helperInstalled, exitNotTaken: exitNotTaken(at: time),
+                           exitKeepsMoving: exit.keepsMoving)
     }
 
-    /// The located exit was sent again and the helper still did not take it: not a helper that
-    /// restarted and forgot (one resubmission settles that), but a refusal (field review LOCK-4).
+    /// The located exit was sent again and the helper refused it: not a helper that restarted
+    /// and forgot (it takes the exit sent again), and not an exit sent again that nobody has
+    /// answered yet (field review LOCK-4, LOCK-6). Only for as long as sending it again is wanted.
     public func exitNotTaken(at time: AgentTime) -> Bool {
-        resubmissions >= 1 && resubmitWanted(time)
+        refusedResubmissions >= 1 && resubmitWanted(time)
     }
 
     /// What ExitFollow's echo said about the exit the agent confirmed last.
@@ -388,7 +407,6 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
 
     public mutating func handle(_ event: ProtectionAgentEvent, at time: AgentTime) -> [ProtectionAgentAction] {
         var out: [ProtectionAgentAction] = []
-        let shownBefore = shown(at: time)
         let persistedBefore = persisted
 
         switch event {
@@ -459,8 +477,26 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
         decideOwnFreeze(time, &out)
 
         if persisted != persistedBefore { out.insert(.persist, at: 0) }
-        if shown(at: time) != shownBefore { out.append(.changed) }
+        // Against what was shown when this was last said, not against the start of this step:
+        // what only the passing of time changed (the helper's silence reaching the limit) changed
+        // between two steps, and the window has to hear of that too.
+        let shownNow = shown(at: time)
+        if shownNow != lastShown {
+            lastShown = shownNow
+            out.append(.changed)
+        }
         out.append(.wake(atMono: nextWake(time)))
+        return out
+    }
+
+    /// Whether the system helper is installed, as the glue found it: at its start, before the
+    /// first step, and whenever that changed. Returns what follows for the agent's own freeze at
+    /// once, for the glue to carry out: found missing, what the agent stopped goes on now and not
+    /// at the next step, since the window says from this moment that nothing is frozen.
+    public mutating func note(helperInstalled installed: Bool, at time: AgentTime) -> [ProtectionAgentAction] {
+        helperInstalled = installed
+        var out: [ProtectionAgentAction] = []
+        decideOwnFreeze(time, &out)
         return out
     }
 
@@ -513,7 +549,8 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
                 lastProposal = proposal
                 lastSubmission = submission
                 lastSubmitAt = time.mono
-                resubmissions = 0
+                refusedResubmissions = 0
+                submitsInFlight = [false]
                 out.append(.send(.submitExit(submission)))
             case .status:
                 break
@@ -532,10 +569,24 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
     /// submission: the helper has not heard of this exit, or not since it restarted. Sent again,
     /// at most once every `resubmitGap` seconds.
     mutating func resubmitIfDue(_ time: AgentTime, _ out: inout [ProtectionAgentAction]) {
+        // Nothing to send again (the helper took the exit, composed something else or is silent,
+        // or the exit is being measured anew): what it refused before says nothing about the next
+        // time sending again is wanted, which may be after a mere restart of the helper.
+        if !resubmitWanted(time) { refusedResubmissions = 0 }
         guard resubmitDue(time), let submission = lastSubmission else { return }
         lastSubmitAt = time.mono
-        resubmissions += 1
+        submitsInFlight.append(true)
         out.append(.send(.submitExit(submission)))
+    }
+
+    /// The helper's word on a sending of an exit, or its silence. Only a sending of the last
+    /// submission counts, and only one sent again that came back refused is a refusal: the first
+    /// may have been refused for a reason that passes. Answers are matched to sendings in the
+    /// order these went out; two of the same submission are thirty seconds apart.
+    mutating func settleSubmit(_ submission: ExitProposalSubmission, refused: Bool) {
+        guard submission == lastSubmission, !submitsInFlight.isEmpty else { return }
+        let sentAgain = submitsInFlight.removeFirst()
+        if sentAgain, refused { refusedResubmissions += 1 }
     }
 
     func resubmitDue(_ time: AgentTime) -> Bool {
@@ -644,7 +695,8 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
         case .heartbeat:
             heartbeatInFlight = false
             nextHeartbeat = time.mono + timing.heartbeat
-        case .submitExit:
+        case .submitExit(let submission):
+            settleSubmit(submission, refused: reply == .refused)
             // The helper decided on the exit: its word on it comes with the next status, at once.
             heartbeatOwed = true
         case .status, .sessionEnding, .sessionResumed, .selfTest, .admin:
@@ -657,6 +709,8 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
             heartbeatInFlight = false
             nextHeartbeat = time.mono + timing.heartbeat
         }
+        // No answer is no refusal.
+        if case .submitExit(let submission) = request { settleSubmit(submission, refused: false) }
     }
 
     // MARK: The agent's own freeze
@@ -667,7 +721,13 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
     mutating func decideOwnFreeze(_ time: AgentTime, _ out: inout [ProtectionAgentAction]) {
         let silent = !(helperSilentFor(at: time) < ProtectionSnapshot.helperSilenceLimit)
         let enabled = helper?.enabled ?? persisted.enabled ?? true
-        if sessionEnding(at: time) || !enabled {
+        // A copy that is not installed has no helper to stand in for, and none that will come
+        // back and take the apps over: it freezes nothing, whatever list an earlier installation
+        // left, and lets go on what it stopped once the helper is found missing. Its window says
+        // "not installed: this copy can neither set the time zone nor freeze apps", and a freeze
+        // nothing on screen admits to is one the user cannot get out of (field review LOCK-5).
+        // Not known yet (`nil`) is not "not installed".
+        if sessionEnding(at: time) || !enabled || helperInstalled == false {
             if ownFreeze == .frozen { out.append(.thawOwn) }
             ownFreeze = .none
             frozenApps = []
@@ -699,11 +759,11 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
         if !dnsInFlight { times.append(nextDNSProbe) }
         if !locationInFlight { times.append(nextLocationRead) }
         if let wall = exitWake { times.append(time.mono + max(0, wall - time.wall)) }
-        // The moment the helper's silence reaches the limit: the agent's own freeze starts on time.
-        if ownFreeze == .none, !sessionEnding(at: time) {
-            let reaches = (lastAnswer ?? startedAt) + ProtectionSnapshot.helperSilenceLimit
-            if reaches > time.mono { times.append(reaches) }
-        }
+        // The moment the helper's silence reaches the limit: the agent's own freeze starts on
+        // time, and the window, which says something else from that moment whether or not
+        // anything is frozen, is told on time.
+        let reaches = (lastAnswer ?? startedAt) + ProtectionSnapshot.helperSilenceLimit
+        if reaches > time.mono { times.append(reaches) }
         // The end of a session's ending that nobody called off.
         if let since = sessionEndingSince, sessionEnding(at: time) { times.append(since + ProtectionAgent.sessionEndingLimit) }
         if resubmitWanted(time), let last = lastSubmitAt { times.append(last + timing.resubmitGap) }
@@ -711,20 +771,30 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
         return max(next, time.mono)
     }
 
-    /// What the window shows, to tell whether a step changed it.
-    struct Shown: Equatable {
+    /// What the window shows, to tell whether it changed: everything `snapshot(at:)` is made of
+    /// that can change while the agent runs.
+    struct Shown: Equatable, Sendable {
         var helper: HelperStatus?
         var reachable: Bool
+        /// The helper's silence has reached the limit. Not the same as "not reachable": a helper
+        /// that never answered is not reachable from the start, and the window says "waiting"
+        /// until the limit and "does not answer" from it.
+        var longSilent: Bool
         var exit: ExitFollowStatus
+        var exitKeepsMoving: Bool
+        var exitNotTaken: Bool
         var client: ClientObservation?
         var dnsFakeIP: Bool?
         var ownFreeze: AgentOwnFreeze
         var evidence: ExitProposalSubmission.Evidence?
+        var helperInstalled: Bool?
     }
 
     func shown(at time: AgentTime) -> Shown {
-        Shown(helper: helper, reachable: helperReachable(at: time), exit: exit.status, client: client, dnsFakeIP: dnsFakeIP,
-              ownFreeze: ownFreeze, evidence: exitEvidence)
+        Shown(helper: helper, reachable: helperReachable(at: time),
+              longSilent: !(helperSilentFor(at: time) < ProtectionSnapshot.helperSilenceLimit), exit: exit.status,
+              exitKeepsMoving: exit.keepsMoving, exitNotTaken: exitNotTaken(at: time), client: client, dnsFakeIP: dnsFakeIP,
+              ownFreeze: ownFreeze, evidence: exitEvidence, helperInstalled: helperInstalled)
     }
 
     public var description: String {

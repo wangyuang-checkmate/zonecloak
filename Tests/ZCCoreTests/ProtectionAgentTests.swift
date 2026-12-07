@@ -30,6 +30,10 @@ final class AgentSim {
 
     // The network.
     var exitAddress = "203.0.113.7"
+    /// When not empty: what each echo sees, one after the other and round again (a group that
+    /// spreads its connections over several nodes), in place of `exitAddress`.
+    var exitAddresses: [String] = []
+    private var echoes = 0
     var zone = "Asia/Tokyo"
     var country = "JP"
     var dnsAnswer: Bool? = true
@@ -127,7 +131,9 @@ final class AgentSim {
         guard let endpoint = SyncEndpoint.defaults.first(where: { $0.id == request.endpoint }) else { return .failure(.noRoute) }
         switch endpoint.decoder.role {
         case .echo:
-            return .body(Data(ExitFollowSim.echoBody(endpoint.decoder, exitAddress).utf8))
+            echoes += 1
+            let seen = exitAddresses.isEmpty ? exitAddress : exitAddresses[(echoes - 1) % exitAddresses.count]
+            return .body(Data(ExitFollowSim.echoBody(endpoint.decoder, seen).utf8))
         case .zone:
             return .body(Data(ExitFollowSim.zoneBody(endpoint.decoder, about: ExitFollowSim.subject(of: request, endpoint), zone: zone,
                                                      asn: 64510, country: country).utf8))
