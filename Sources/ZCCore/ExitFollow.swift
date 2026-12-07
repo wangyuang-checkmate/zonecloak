@@ -179,6 +179,10 @@ public enum ExitFollowEvent: Equatable, Sendable {
     case answer(requestID: Int, result: SyncAnswer)
     /// The client's connections and proxies, read in answer to `.readClientConnections`.
     case clientConnections([ClientConnection], proxies: [String: ClientProxy])
+    /// The answer to `.readClientConnections` of a VPN with its own daemon, which has no such
+    /// list: the exit address its daemon reports as its own while its tunnel carries the route
+    /// (`DaemonVPNObservation.vouchedExit`), `nil` when it reports none.
+    case daemonExit(IPAddress?)
 }
 
 /// A located exit, for the helper to accept or refuse. Only the helper can tell whether the
@@ -190,6 +194,8 @@ public struct ExitProposal: Equatable, Sendable {
         case throughNode
         /// Nobody could tell: no control interface was read, or it did not list the connection.
         case unverified
+        /// The daemon of a VPN with its own daemon reported this very address as its exit.
+        case daemonExit
     }
 
     public var ip: IPAddress
@@ -300,6 +306,8 @@ public struct ExitFollowState: Equatable, Sendable {
     var followed: ZoneID?
     /// The address of the last proposal.
     var proposed: IPAddress?
+    /// That proposal carried the word of the VPN's own daemon on the address (`.daemonExit`).
+    var proposedWithDaemonExit = false
     /// When the followed zone changed, within the last `regionChangeWindow`.
     var regionChanges: [Timestamp] = []
     /// An address the services could not agree on.
@@ -376,6 +384,8 @@ public struct ExitFollowState: Equatable, Sendable {
         case throughNode
         case direct
         case notListed
+        /// The daemon of a VPN with its own daemon reported the echoed address as its exit.
+        case daemonExit
     }
 
     struct Vote: Equatable, Sendable {
@@ -712,6 +722,19 @@ private struct ExitFollowStepper {
                 // Late, but still before the address is told to anyone else, or before a proposal.
                 conclude(.direct)
             }
+
+        case .daemonExit(let reported):
+            // About this check's echo, as above. The daemon's address equal to the echoed one is
+            // the evidence; another address, or none, is no evidence at all: never "direct" (the
+            // daemon measures now and then, and its word can be a moment old), and it undoes no
+            // sighting.
+            guard let check = s.check, let address = check.address else { break }
+            if let reported = reported, reported == address {
+                s.check?.sighting = .daemonExit
+            } else if check.sighting == nil {
+                s.check?.sighting = .notListed
+            }
+            if check.phase == .evidence { afterEvidence() }
         }
     }
 
@@ -1041,9 +1064,20 @@ private struct ExitFollowStepper {
             }
         }
         s.followed = zone
-        if s.proposed != address {
+        let evidence: ExitProposal.Evidence
+        switch s.check?.sighting {
+        case .throughNode?: evidence = .throughNode
+        case .daemonExit?: evidence = .daemonExit
+        case .direct?, .notListed?, nil: evidence = .unverified
+        }
+        // An address is proposed once. One proposed before the daemon's own word on it was in is
+        // proposed once more with that word: the helper refuses an exit in the Mac's own zone
+        // without it, the daemon's word can be a moment late, and the same server gives the same
+        // address at every check, so nothing else would ever tell the helper.
+        let daemonWordIsNew = evidence == .daemonExit && !s.proposedWithDaemonExit
+        if s.proposed != address || daemonWordIsNew {
             s.proposed = address
-            let evidence: ExitProposal.Evidence = s.check?.sighting == .throughNode ? .throughNode : .unverified
+            s.proposedWithDaemonExit = evidence == .daemonExit
             out.append(.propose(ExitProposal(ip: address, zone: zone, asn: asn, country: country, evidence: evidence)))
         }
         conclude(.confirmed(zone))
@@ -1190,6 +1224,7 @@ extension ExitFollowEvent: CustomStringConvertible, CustomReflectable {
         case .answer(let id, .body(let body)): return "answer to request \(id) (\(body.count) bytes)"
         case .answer(let id, .failure(let failure)): return "answer to request \(id) (\(failure.label))"
         case .clientConnections(let connections, _): return "client connections (\(connections.count))"
+        case .daemonExit(let address): return "the daemon's exit (\(address == nil ? "none" : "an address"))"
         }
     }
 

@@ -43,7 +43,8 @@ final class Strings03Tests: XCTestCase {
             .updFailedIncomplete: ["version"],
         ]
         for key in added {
-            XCTAssertEqual(Strings.parameters(of: Strings.template(key, .en)), expected[key] ?? [], key.rawValue)
+            XCTAssertEqual(Strings.parameters(of: Strings.template(key, .en)), expected[key] ?? DaemonVPNWindowTests.placeholders[key] ?? [],
+                           key.rawValue)
         }
         // The titles of the advice stand alone in the menu, where nothing names the client.
         for key in [StringKey.adHelperTitle, .adAgentTitle, .adReinstallTitle, .adTUNTitle, .adGlobalTitle, .adFakeIPTitle, .adNodeTitle,
