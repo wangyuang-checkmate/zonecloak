@@ -43,7 +43,8 @@ public enum Advice: Hashable, Sendable, CustomStringConvertible, CustomReflectab
     /// IPv6 traffic leaves outside the tunnel and ZoneCloak could not turn IPv6 off on this
     /// network: turn on IPv6 in the client's TUN settings.
     case routeIPv6ThroughVPN
-    /// The exit flips between regions: pin one node rather than a group that picks by latency.
+    /// The exit flips between regions, or its address is another one every time it is looked at:
+    /// pin one node rather than a group that picks by latency or spreads the load.
     case pinOneNode
     /// The exit could not be located: the location services did not agree on its zone (the
     /// address is not looked up again for an hour) or did not answer through this node. Choose
@@ -148,8 +149,9 @@ public struct ProtectionSnapshot: Equatable, Sendable, CustomStringConvertible, 
     public let enabled: Bool
     /// The protected apps are stopped: by the helper's lock, or by the agent while the helper is gone.
     public let frozen: Bool
-    /// The helper answers, protection is on and its lock lets the apps run: they run under a
-    /// verified disguise.
+    /// The helper answers, protection is on, its lock lets the apps run and the session is not
+    /// ending: they run under a verified disguise. While the session ends the lock is suspended:
+    /// it lets the apps run and has verified nothing (field review LOCK-7).
     public let isProtected: Bool
     /// Why the helper's lock holds, kind by kind in the order of `LockReasonKind`. Empty while
     /// frozen only during the thaw delay, and while the helper does not answer.
@@ -185,11 +187,12 @@ public struct ProtectionSnapshot: Equatable, Sendable, CustomStringConvertible, 
     ///   - agentHoldsApps: whether the agent holds apps it would freeze itself (the helper's last
     ///     list or the one it kept, or a freeze of its own under way).
     ///   - helperInstalled: whether this copy is installed with its system helper; `nil` when not known.
-    ///   - exitNotTaken: the agent's located exit was submitted again and the helper still did
-    ///     not take it.
+    ///   - exitNotTaken: the agent's located exit was submitted again and the helper refused it.
+    ///   - exitKeepsMoving: check after check ended with the exit's address changing while it was
+    ///     looked at (`ExitFollowState.keepsMoving`): not a passing thing any more.
     public init(helper: HelperStatus?, client: ClientObservation?, exit: ExitFollowStatus, dnsFakeIP: Bool?, helperSilentFor: Double?,
                 agentIsLoginItem: Bool? = nil, appsToRestart: [BundleID] = [], enabledBefore: Bool? = nil, agentHoldsApps: Bool = true,
-                helperInstalled: Bool? = nil, exitNotTaken: Bool = false) {
+                helperInstalled: Bool? = nil, exitNotTaken: Bool = false, exitKeepsMoving: Bool = false) {
         // A silence that is no number is taken for a long one.
         let longSilent = helperSilentFor.map { !($0 < ProtectionSnapshot.helperSilenceLimit) } ?? (helper == nil)
         let reachable = helper != nil && !longSilent
@@ -199,11 +202,12 @@ public struct ProtectionSnapshot: Equatable, Sendable, CustomStringConvertible, 
         helperLongSilent = longSilent
         self.helperInstalled = helperInstalled
         self.enabled = enabled
-        // A copy that was never installed holds nothing; it says so, and freezes nothing.
+        // A copy that is not installed holds nothing; it says so, and freezes nothing (the agent's
+        // own freeze goes by the same word: `ProtectionAgent.decideOwnFreeze`).
         agentFreezes = longSilent && enabled && agentHoldsApps && !notInstalled
         frozen = reachable ? helper?.lock.frozen == true : agentFreezes
-        isProtected = reachable && enabled && !frozen
         sessionEnding = reachable && helper?.sessionEnding == true
+        isProtected = reachable && enabled && !frozen && !sessionEnding
         let lockReasons = reachable ? helper?.lock.reasons ?? [] : []
         pathClear = reachable && enabled && !sessionEnding && !lockReasons.contains { $0.kind == .network }
         reasons = LockReasonKind.allCases.compactMap { kind in
@@ -262,7 +266,10 @@ public struct ProtectionSnapshot: Equatable, Sendable, CustomStringConvertible, 
                 if state.mode != .global || state.globalEndsDirect { add(.switchClientToGlobal) }
                 if state.tunEnabled == false { add(.turnOnTUN) }
             }
-            if exit == .unstable { add(.pinOneNode) }
+            // One check that saw the exit move is settled by the next. Check after check, it is a
+            // group that sends each connection through another node: nothing ever locates such an
+            // exit, and choosing one node is the step (field review LOCK-4).
+            if exit == .unstable || (exitKeepsMoving && exit == .failed(.exitMoved)) { add(.pinOneNode) }
             if exit == .failed(.noAgreement) || exit == .failed(.unreachable) { add(.chooseAnotherNode) }
             if exitNotTaken { add(.exitNotTaken) }
             if exit == .stoppedFollowing || (reachable && helper?.following == .stopped) { add(.followAgain) }

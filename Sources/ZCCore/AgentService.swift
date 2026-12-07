@@ -199,6 +199,9 @@ public final class AgentService {
     public func start() {
         let time = host.now()
         helperIsInstalled = host.helperInstalled()
+        // The agent's own freeze goes by it: not installed, it stops nothing in the helper's
+        // place, and what an earlier run stopped goes on now (field review LOCK-5).
+        for action in agent.note(helperInstalled: helperIsInstalled, at: time) { carryOut(action) }
         lookedForHelper = true
         nextHelperLook = time.mono + AgentService.helperLookInterval
         if helperIsInstalled {
@@ -231,6 +234,9 @@ public final class AgentService {
         let installed = host.helperInstalled()
         guard installed != helperIsInstalled else { return }
         helperIsInstalled = installed
+        // The agent's own freeze goes by it: found missing, what the agent stopped itself goes on
+        // at once, as the window says from now on (field review LOCK-5).
+        for action in agent.note(helperInstalled: installed, at: time) { carryOut(action) }
         if installed {
             host.log("the system helper is installed now")
             moveFrom02IfDue(time)

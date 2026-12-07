@@ -252,7 +252,11 @@ final class ProtectionTests: XCTestCase {
         // node): another node. A zone set by hand would not thaw anything (field review LOCK-3).
         XCTAssertEqual(snapshot(helper(), exit: .failed(.noAgreement)).whatToDo, [.chooseAnotherNode])
         XCTAssertEqual(snapshot(helper(), exit: .failed(.unreachable)).whatToDo, [.chooseAnotherNode])
+        // Moved during one check: the next check settles it. Check after check, it is a group that
+        // spreads its connections over several nodes: one node is the step (field review LOCK-4).
         XCTAssertEqual(snapshot(helper(), exit: .failed(.exitMoved)).whatToDo, [], "the next check settles it")
+        XCTAssertEqual(ProtectionSnapshot(helper: helper(), client: read(), exit: .failed(.exitMoved), dnsFakeIP: true, helperSilentFor: nil,
+                                          agentIsLoginItem: true, exitKeepsMoving: true).whatToDo, [.pinOneNode])
         XCTAssertEqual(snapshot(helper(), exit: .stoppedFollowing).whatToDo, [.followAgain])
         XCTAssertEqual(snapshot(helper(following: .stopped)).whatToDo, [.followAgain])
         XCTAssertEqual(snapshot(helper(), loginItem: false).whatToDo, [.enableAgentInLoginItems])
