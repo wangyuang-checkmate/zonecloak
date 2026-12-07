@@ -354,10 +354,10 @@ main() {
   }
 
   # ===============================================================================================
-  # root_part ZIP SHA256 VERSION OWNER_UID TEST_ROOT OLD_KIND
+  # root_part ZIP SHA256 VERSION OWNER_UID TEST_ROOT OLD_KIND [MODE]
   #
   # OLD_KIND is what this person had before (none, legacy, current). It chooses the words of one
-  # message and nothing else.
+  # message and nothing else. MODE is "install" (also when it is not given) or "update".
   #
   # The part that needs an administrator. It is run as root through sudo, as the text of this
   # function handed to /bin/bash -c ("declare -f"): nothing of it is read from a file that this
@@ -366,7 +366,37 @@ main() {
   # interrupted, it puts back what it changed (the helper of an earlier 0.3 version is started
   # again) before it exits; it exits 0 when everything is in place and the helper answers, 3 when
   # that is so but a parked old copy could not be removed.
+  #
+  # MODE "update" is the same work done without a person: the system helper has checked where a
+  # newer build comes from and cannot replace itself, so it has launchd run this function once, as
+  # root, from the new build's own copy of it (the app's Contents/Resources/update-root.sh, which
+  # ci/package.sh cuts out of this file between the two marker lines below: one text, not two).
+  # What differs:
+  #   - There is no sudo. It runs as root, and OWNER_UID has to be the owner root recorded.
+  #   - It only replaces an installation that is there: the helper in launchd, ZoneCloak in
+  #     /Applications.
+  #   - The helper's record is kept before the old helper stops, and given back to the old helper
+  #     if that one does not answer after things were put back (a new helper may have rewritten it).
+  #   - Once the new helper answers, the owner's agent is started again, so that it runs the new
+  #     code; an agent that does not come back as a new process counts as a failure.
+  #   - Nobody reads what it prints, so on every way out it writes what became of the update to
+  #     <the helper's public directory>/update.result:
+  #         zonecloak-update 1
+  #         version=<VERSION>
+  #         sha256=<SHA256>
+  #         outcome=installed | rolled-back | failed
+  #         reason=none | check | helper-files | app-management | app-swap | helper-start |
+  #                agent-restart | interrupted
+  #         time=<seconds since 1970>
+  #     (rolled-back: everything is as it was and the helper that ran before answers; failed: not
+  #     everything could be put back, or no helper answers. version= and sha256= are empty when
+  #     what was handed over is not a version or a checksum.) Then it removes the helper's marker
+  #     of a running update (<the helper's data>/update.marker) and, as the very last thing, takes
+  #     its own job (dev.lumen.helper.update) out of launchd, which ends this process.
+  #   - If no helper answers at the end, it has the installed one let every frozen app go on
+  #     ("admin thaw"): no app stays stopped with nothing left to start it again.
   # ===============================================================================================
+  # >>> root_part begins (ci/package.sh cuts from the next line on)
   # shellcheck disable=SC2329  # r_on_exit runs from the EXIT trap, and what it calls with it
   root_part() {
     r_zip="$1"
@@ -375,6 +405,7 @@ main() {
     r_uid="$4"
     r_root="$5"
     r_old_kind="${6:-}"
+    r_mode="${7:-install}"
     set -u
     set -o pipefail
     umask 022
@@ -918,6 +949,7 @@ main() {
     [ "$r_left" -eq 0 ] || exit 3
     exit 0
   }
+  # <<< root_part ends (ci/package.sh cuts up to the line before this one)
 
   # --- options -----------------------------------------------------------------------------------
   dry_run=0

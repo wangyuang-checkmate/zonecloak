@@ -12,6 +12,11 @@
 #                                                              never run from the bundle
 #   ZoneCloak.app/Contents/Resources/verify.html
 #   ZoneCloak.app/Contents/Resources/ZoneCloak.icns
+#   ZoneCloak.app/Contents/Resources/update-root.sh            root's part of the installer, for an
+#                                                              update: the helper has launchd run the
+#                                                              new build's own copy of it. Made here
+#                                                              before anything is signed, so that the
+#                                                              app's signature seals it
 #   ZoneCloak.app/Contents/Helpers/ZCProbe.app            the canary and experiment driver
 #   ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app   the same binary under the App Sandbox
 #
@@ -47,9 +52,45 @@ fill() { # fill TEMPLATE DESTINATION [extra sed expression]
   plutil -lint "$2"
 }
 
+# --- the updater's root part (also run by ci/tests/test_scripts.py) ----------------------------
+# make_update_root TEMPLATE DESTINATION  Writes the script an update runs as root: the text of
+# root_part cut out of the installer's template between its two marker lines, as it stands there,
+# and one line that calls it. The installer and the updater are one text: a fix to one is a fix to
+# the other, and nothing here can drift. It carries nothing of a particular build (no placeholder
+# is inside root_part), so the same bytes go into every app made from this source.
+make_update_root() {
+  local body nl=$'\n'
+  if [ "$(grep -c '^  # >>> root_part begins' "$1")" != 1 ] || [ "$(grep -c '^  # <<< root_part ends' "$1")" != 1 ]; then
+    echo "$1: the two marker lines around root_part are not there exactly once each" >&2
+    return 1
+  fi
+  body="$(sed -n '/^  # >>> root_part begins/,/^  # <<< root_part ends/p' "$1" | sed -e '1d' -e '$d')"
+  case "$nl$body" in
+    *"$nl  root_part() {$nl"*"$nl  }") ;;
+    *) echo "$1: what is between the marker lines is not root_part" >&2; return 1 ;;
+  esac
+  {
+    printf '%s\n' '#!/bin/bash' \
+      '# ZoneCloak: what an update does as root. launchd runs it once, started by the system helper,' \
+      '# with ZIP SHA256 VERSION OWNER_UID "" current update. It is root_part of install.sh, cut out' \
+      '# of scripts/install.sh.in by ci/package.sh as it stands there; see that file for what it does.'
+    printf '%s\n' "$body"
+    printf '%s\n' 'root_part "$@"'
+  } >"$2"
+  if grep -q '@[A-Z][A-Z0-9_]*@' "$2"; then
+    echo "$2 has a placeholder: root_part must not depend on the build" >&2
+    return 1
+  fi
+  chmod 755 "$2"
+  # Parsed by the bash that will run it: /bin/bash on a Mac is bash 3.2.
+  /bin/bash -n "$2"
+}
+# --- end of the updater's root part --------------------------------------------------------------
+
 cp "$bin/zonecloak" "$app/Contents/MacOS/zonecloak"
 cp "$bin/zonecloakd" "$helper"
 cp Resources/verify.html "$app/Contents/Resources/verify.html"
+make_update_root scripts/install.sh.in "$app/Contents/Resources/update-root.sh"
 fill packaging/Info.plist.in "$app/Contents/Info.plist"
 
 # The icon is drawn by the app's own code (no picture is kept in the repository) and put
