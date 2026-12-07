@@ -45,8 +45,11 @@ final class WindowContent03Tests: XCTestCase {
             let unfilled = all.split(separator: "\n").filter { $0.contains("{") && !$0.hasPrefix("{") }
             XCTAssertEqual(unfilled, [], place)
             // The commands the window gives, as text to copy: the uninstaller on the settings page, and
-            // the installer on the Overview of a copy that was never installed (field review INST-1).
-            let installer = page == .overview && WindowSamples.sample(name).map { ProtectionHeadline($0.input) } == .notInstalled
+            // the installer on the Overview of a copy that was never installed (field review INST-1),
+            // when the build is a release that has one.
+            let input = WindowSamples.sample(name)?.input
+            let installer = page == .overview && input.map { ProtectionHeadline($0) } == .notInstalled
+                && input.flatMap { WindowModel.installCommand(repository: $0.repository, version: $0.version) } != nil
             if page != .settings && !installer { XCTAssertFalse(all.contains("curl "), "\(place): \(all)") }
             if installer { XCTAssertTrue(all.contains("/install.sh | bash"), place) }
             XCTAssertFalse(all.contains(" --"), place)

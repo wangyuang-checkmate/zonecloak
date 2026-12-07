@@ -391,6 +391,7 @@ public enum StringKey: String, CaseIterable, Sendable {
     case hlAgentText
     case hlNotInstalledTitle
     case hlNotInstalledText
+    case hlNotInstalledTextNoCommand
     case hlHelperSilentTitle
     case hlHelperSilentText
     case hlSessionEndingTitle
@@ -461,6 +462,7 @@ public enum StringKey: String, CaseIterable, Sendable {
     case adNodeText
     case adInstallTitle
     case adInstallText
+    case adInstallTextNoCommand
     case adNotTakenTitle
     case adNotTakenText
     case adZoneGuardTitle
@@ -484,6 +486,7 @@ public enum StringKey: String, CaseIterable, Sendable {
     case btnAddApp
     case btnCopyCommand
     case btnOpenTerminal
+    case btnOpenOverview
     case btnGotIt
     case btnTurnOn
     case btnSwitchOff
@@ -608,6 +611,8 @@ public enum StringKey: String, CaseIterable, Sendable {
     case appsOffBanner
     case appsCannotProtect
     case appsAlreadyProtected
+    case appsOtherCopyProtected
+    case pageNotInstalled
     case zoneSub3
     case zoneAcceptedLabel
     case zoneNoneYet
@@ -640,6 +645,7 @@ public enum StringKey: String, CaseIterable, Sendable {
     case confirmManualTitle
     case confirmManualText
     case confirmQuitText3
+    case confirmQuitNotInstalled
     case msgWaitingAdmin
     case msgNotAuthorized
     case msgRefused
@@ -1267,8 +1273,11 @@ public enum Strings {
                     "The system helper has not answered for a while, so ZoneCloak has paused the protected apps itself. They go on once the helper answers again and everything is in order. To let them go on now: allow the system helper again in Login Items, or run the uninstall command from the Settings page.")
         case .hlNotInstalledTitle: return ("ZoneCloak 还没有安装", "ZoneCloak is not installed")
         case .hlNotInstalledText:
-            return ("这一份 ZoneCloak 没有系统助手（例如是从下载的压缩包直接打开的），所以它不能改时区，也不能冻结应用。请在“终端”里运行下面的安装命令（不要加 sudo）；装好之后窗口会自己打开。",
-                    "This copy of ZoneCloak has no system helper (it was opened from the downloaded archive, for example), so it can neither set the time zone nor freeze apps. Run the install command below in Terminal (without sudo); the window opens by itself once it is installed.")
+            return ("这一份 ZoneCloak 没有系统助手（例如是从下载的压缩包直接打开的），所以它不能改时区，也不能冻结应用。请在“终端”里运行下面的安装命令（不要加 sudo）。装好之后，这一份会自己退出，装好的 ZoneCloak 会打开它的窗口。",
+                    "This copy of ZoneCloak has no system helper (it was opened from the downloaded archive, for example), so it can neither set the time zone nor freeze apps. Run the install command below in Terminal (without sudo). Once ZoneCloak is installed, this copy quits by itself and the installed ZoneCloak opens its window.")
+        case .hlNotInstalledTextNoCommand:
+            return ("这一份 ZoneCloak 没有系统助手（例如是从下载的压缩包直接打开的），所以它不能改时区，也不能冻结应用。请按下面说的安装。",
+                    "This copy of ZoneCloak has no system helper (it was opened from the downloaded archive, for example), so it can neither set the time zone nor freeze apps. Install it as described below.")
         case .hlHelperSilentTitle: return ("系统助手没有应答", "The system helper does not answer")
         case .hlHelperSilentText:
             return ("在它重新应答之前，时区不会跟随出口，保护也无法开关。请按下面说的在“登录项”里允许它。",
@@ -1386,8 +1395,11 @@ public enum Strings {
                     "{client}: the exit keeps changing between regions. Choose one node rather than a group that picks by speed or load.")
         case .adInstallTitle: return ("安装 ZoneCloak", "Install ZoneCloak")
         case .adInstallText:
-            return ("拷贝安装命令，粘贴到“终端”里运行（不要加 sudo，安装器会自己询问一次密码）。已经打开的这一份可以随后退出。",
-                    "Copy the install command and run it in Terminal (without sudo: the installer asks for your password once itself). You can quit this copy afterwards.")
+            return ("拷贝安装命令，粘贴到“终端”里运行（不要加 sudo，安装器会自己询问一次密码）。不用先退出这一份：装好之后它会自己退出，装好的 ZoneCloak 会打开它的窗口。",
+                    "Copy the install command and run it in Terminal (without sudo: the installer asks for your password once itself). There is no need to quit this copy first: once ZoneCloak is installed, it quits by itself and the installed ZoneCloak opens its window.")
+        case .adInstallTextNoCommand:
+            return ("这个版本在这里没有可显示的安装命令：它不是正式发布的版本，或者没有注明发布位置。请在“终端”里运行随这个版本一起发布的 install.sh（不要加 sudo，它会自己询问一次密码），或者用发布页上给出的命令安装一个正式版本。装好之后，这一份会自己退出，装好的 ZoneCloak 会打开它的窗口。",
+                    "This build has no install command to show here: it is not a release, or it does not say where it was published. Run the install.sh published with this build in Terminal (without sudo: it asks for your password once itself), or install a release with the command on the releases page. Once ZoneCloak is installed, this copy quits by itself and the installed ZoneCloak opens its window.")
         case .adNotTakenTitle: return ("换一个其他地区的节点", "Choose a node in another region")
         case .adNotTakenText:
             return ("{client}：系统助手两次都没有接受测得的出口。最常见的原因：出口在这台 Mac 原来的时区里，又看不出检测经过了节点，助手无法把它和本地网络区分开。请换一个其他地区的节点；能读到客户端的连接列表时，同一时区的出口也能核实。",
@@ -1423,6 +1435,7 @@ public enum Strings {
         case .btnAddApp: return ("添加…", "Add…")
         case .btnCopyCommand: return ("拷贝命令", "Copy the Command")
         case .btnOpenTerminal: return ("打开“终端”", "Open Terminal")
+        case .btnOpenOverview: return ("打开“概览”", "Open the Overview")
         case .btnGotIt: return ("知道了", "Got It")
         case .btnTurnOn: return ("开启…", "Turn On…")
         case .btnSwitchOff: return ("关闭保护", "Switch Off")
@@ -1602,6 +1615,14 @@ public enum Strings {
                     "ZoneCloak protects apps in /Applications, in your own Applications folder and Apple's own apps (Safari, Mail…). It never freezes itself, a VPN client, Finder or System Settings.")
         case .appsOffBanner: return ("保护已关闭：无论 VPN 状态如何，这些应用都不会被冻结。", "Protection is off: these apps are not frozen, whatever the VPN does.")
         case .appsAlreadyProtected: return ("{app} 已经在受保护的列表里。", "{app} is protected already.")
+        case .appsOtherCopyProtected:
+            return ("受保护的是 {app} 的另一份：{path}。你选的这一份没有受到保护，而列表里每个应用只能有一份。要改为保护这一份，请先把 {app} 从列表里移除，再重新选择这一份。",
+                    "A different copy of {app} is the protected one: {path}. The copy you chose is not protected, and only one copy of an app can be on the list. To protect this copy instead, remove {app} from the list first and then choose this copy again.")
+        case .pageNotInstalled:
+            // One text for Apps, Time Zone, the self-check and Settings: what is missing on each
+            // of them is the helper's to do.
+            return ("这一份 ZoneCloak 还没有安装，所以没有系统助手：受保护的列表、时区和保护的开关都由系统助手负责。安装方法见“概览”页。",
+                    "This copy of ZoneCloak is not installed, so it has no system helper: the helper keeps the protected list, sets the time zone and switches the protection. The Overview says how to install it.")
         case .appsCannotProtect:
             return ("{app} 不能加入保护：只有“应用程序”文件夹里的应用和 Apple 自带的应用可以，而且 VPN 客户端、访达、系统设置和 ZoneCloak 自己都不行。",
                     "{app} cannot be protected: only apps in an Applications folder and Apple's own apps can be, and never a VPN client, Finder, System Settings or ZoneCloak itself.")
@@ -1664,11 +1685,17 @@ public enum Strings {
                     "The protected apps then run whatever the VPN does: if it drops, they reach the internet directly, with your real address. An administrator has to approve.")
         case .confirmManualTitle: return ("手动把时区设为 {zone}？", "Set the time zone to {zone} by hand?")
         case .confirmManualText:
-            return ("之后 ZoneCloak 不再跟随 VPN 出口：无论出口在哪里，所有应用看到的都是这个时区，冻结判断也把它当作已确认。需要管理员批准。",
-                    "ZoneCloak then stops following the VPN exit: every app sees this zone wherever the exit is, and the lock takes it as confirmed. An administrator has to approve.")
+            // What the lock does, as the Zone page says it: a zone set by hand is the system zone
+            // and nothing more. The apps run on a measured exit only (`LockExit`), and the helper
+            // refuses an unverified exit in the Mac's own zone before it looks at the manual zone.
+            return ("之后 ZoneCloak 不再跟随 VPN 出口：无论出口在哪里，系统时区都是这个时区。受保护的应用仍然只在测得的出口核实后运行；出口在这台 Mac 原来的时区里时，还要客户端表明检测经过了节点。需要管理员批准。",
+                    "ZoneCloak then stops following the VPN exit: the system time zone stays this zone wherever the exit is. The protected apps still run only once a measured exit is verified, and an exit in this Mac's own zone only when the VPN client shows that the check went through a node. An administrator has to approve.")
         case .confirmQuitText3:
             return ("系统几秒内会自动重新启动 ZoneCloak：只要装着，它就一直运行。在它回来之前，受保护的应用可能会被冻结。要停止保护，请在“设置”里关闭（需要管理员批准）。",
                     "The system starts ZoneCloak again by itself within seconds: it keeps running as long as it is installed. Until it is back, the protected apps may freeze. To stop the protection, switch it off in Settings (it needs an administrator).")
+        case .confirmQuitNotInstalled:
+            return ("这一份 ZoneCloak 还没有安装：它不改时区，也不冻结应用，所以退出它不会改变这台 Mac 上的任何东西。之后要再用，需要你自己重新打开它。",
+                    "This copy of ZoneCloak is not installed: it sets no time zone and freezes no app, so quitting it changes nothing on this Mac. It stays closed until you open it again.")
 
         case .msgWaitingAdmin: return ("正在等待管理员批准…", "Waiting for an administrator to approve…")
         case .msgNotAuthorized: return ("没有做任何更改：没有管理员批准。", "Nothing was changed: no administrator approved it.")

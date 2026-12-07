@@ -251,3 +251,26 @@ Why: VPN exit
 Open ZoneCloak…
 ---
 Quit ZoneCloak…
+
+=== notInstalledDevBuild ===
+ZoneCloak: not installed
+⚠ Install ZoneCloak
+---
+Open ZoneCloak…
+---
+Quit ZoneCloak…
+
+=== notInstalledQuit ===
+ZoneCloak: not installed
+⚠ Install ZoneCloak
+---
+Open ZoneCloak…
+---
+Quit ZoneCloak…
+
+=== confirmManualZone ===
+ZoneCloak: protected
+---
+Open ZoneCloak…
+---
+Quit ZoneCloak…

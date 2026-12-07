@@ -251,3 +251,26 @@ ZoneCloak：受保护的应用已冻结
 打开 ZoneCloak…
 ---
 退出 ZoneCloak…
+
+=== notInstalledDevBuild ===
+ZoneCloak：还没有安装
+⚠ 安装 ZoneCloak
+---
+打开 ZoneCloak…
+---
+退出 ZoneCloak…
+
+=== notInstalledQuit ===
+ZoneCloak：还没有安装
+⚠ 安装 ZoneCloak
+---
+打开 ZoneCloak…
+---
+退出 ZoneCloak…
+
+=== confirmManualZone ===
+ZoneCloak：已受保护
+---
+打开 ZoneCloak…
+---
+退出 ZoneCloak…
