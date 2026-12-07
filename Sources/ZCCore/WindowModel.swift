@@ -343,8 +343,11 @@ public enum WindowModel {
         case .copyEnvironmentReport:
             guard case .finished(let facts) = input.environment else { return [] }
             ui.message = WindowUIState.Message(text: t(.wReportCopied), tone: .good)
-            let lines = EnvironmentCheck.assess(facts, target: environmentTarget(input), language: input.language)
-            return [.copyTransient(EnvironmentCheck.render(lines, version: input.version, os: facts.os, language: input.language))]
+            // A VPN with its own daemon has the findings in its words, and a block of its own (`WindowDaemonVPN.swift`).
+            let page = Page(input: input, ui: ui)
+            let lines = page.daemonEnvironment(EnvironmentCheck.assess(facts, target: environmentTarget(input), language: input.language))
+            return [.copyTransient(page.daemonReport(EnvironmentCheck.render(lines, version: input.version, os: facts.os,
+                                                                             language: input.language)))]
         case .dismissMigrationNotes:
             return [.dismissMigrationNotes]
         case .quit:
@@ -1186,7 +1189,7 @@ struct Page {
             return environmentSections() + [WindowSection(id: "check.selftest", title: t(.stTitle),
                                                           rows: [.note(notInstalledNote(id: "check.selftest.unavailable"))])]
         }
-        return environmentSections() + [selfTest(), cannotHide()]
+        return environmentSections() + [selfTest()] + [daemonDiagnosticsSection()].compactMap { $0 } + [cannotHide()]
     }
 
     /// The environment check (0.2.1): conclusions only, worked out here from the facts in memory,
@@ -1205,7 +1208,7 @@ struct Page {
         case .failed(let reason):
             rows.append(.note(NoteItem(id: "check.env.summary", tone: .problem, text: t(.wEnvUnavailable, ["reason": reason]))))
         case .finished(let facts):
-            let lines = EnvironmentCheck.assess(facts, target: WindowModel.environmentTarget(input), language: language)
+            let lines = daemonEnvironment(EnvironmentCheck.assess(facts, target: WindowModel.environmentTarget(input), language: language))
             let problems = lines.filter { $0.verdict == .problem }.count
             let attention = lines.filter { $0.verdict == .attention }.count
             rows.append(.note(NoteItem(id: "check.env.summary", tone: problems > 0 ? .problem : (attention > 0 ? .attention : .good),

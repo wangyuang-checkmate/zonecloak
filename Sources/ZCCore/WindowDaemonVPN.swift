@@ -131,6 +131,67 @@ extension Page {
     }
 }
 
+// MARK: - The check page and the report
+
+extension Page {
+    /// Whether DNS is the daemon's, as far as the helper's lock says: it is the one that sees who
+    /// holds port 53 (`DaemonVPNPolicy`), and its lock names a DNS reason or none. `nil` while the
+    /// helper has no word on it: it does not answer, protection is off, or the daemon's tunnel
+    /// does not carry the traffic.
+    var daemonDNSOwned: Bool? {
+        guard let daemon = daemonVPN, input.protection.helperReachable, input.protection.enabled, daemon.carriesTraffic else { return nil }
+        let holding = input.protection.reasons.flatMap(\.reasons)
+        return !(holding.contains(.dnsUnknown) || holding.contains(.dnsOutsideTunnel))
+    }
+
+    /// The block of the self-test page and of the copied report, when the client is of this kind.
+    var daemonDiagnostics: DaemonVPNDiagnostics? {
+        daemonVPN.map { DaemonVPNDiagnostics($0, dnsOwnedByDaemon: daemonDNSOwned, exitEvidence: input.exitEvidence) }
+    }
+
+    /// The block as a section of the check page: the heading names the kind, the rest are words.
+    func daemonDiagnosticsSection() -> WindowSection? {
+        guard let lines = daemonDiagnostics?.lines(language: language) else { return nil }
+        return WindowSection(id: "check.daemonvpn", title: t(.dvDiagSection), rows: [
+            .text(TextItem(id: "check.daemonvpn.lines", text: lines.joined(separator: "\n"))),
+        ])
+    }
+
+    /// The environment check's conclusions, for a client of this kind. The check of 0.2.1 words
+    /// its advice for the Clash-type clients (turn on TUN, global mode, fake-IP, a DNS server
+    /// entered by hand); here the same findings point to what this client has. A DNS server on
+    /// this Mac that the helper found to be the daemon's is in order, and says so.
+    func daemonEnvironment(_ lines: [EnvironmentLine]) -> [EnvironmentLine] {
+        guard daemonVPN != nil else { return lines }
+        let client = ["client": daemonVPNName]
+        return lines.map { line in
+            var line = line
+            switch line.id {
+            case "vpn":
+                if line.text == t(.envVPNTunnel) { line.text = t(.dvEnvTunnel) }
+                if line.advice == t(.envAdviceUseTUN) { line.advice = t(.dvEnvConnect, client) }
+            case "dns":
+                if line.advice == t(.envAdviceUseTUN) {
+                    line.advice = t(.dvEnvConnect, client)
+                } else if line.text == t(.envDNSLocal), daemonDNSOwned == true {
+                    line = EnvironmentLine(id: line.id, verdict: .good, text: t(.dvEnvDNSOwned, client))
+                } else if line.advice == t(.envAdviceDNSLocal) || line.advice == t(.envAdviceDNS) {
+                    line.advice = t(.dvEnvDNS, client)
+                }
+            default:
+                break
+            }
+            return line
+        }
+    }
+
+    /// What "copy report" adds for a client of this kind: the block, after an empty line.
+    func daemonReport(_ report: String) -> String {
+        guard let lines = daemonDiagnostics?.lines(language: language) else { return report }
+        return report + "\n\n" + lines.joined(separator: "\n")
+    }
+}
+
 extension WindowAction {
     /// Whether the action has a program outside ZoneCloak do something: the VPN's own tool is run
     /// to connect. The macOS layer takes such an action from a click in the window only, never

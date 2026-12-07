@@ -97,6 +97,18 @@ extension Strings {
         case .dvYes: return ("是", "yes")
         case .dvNo: return ("否", "no")
         case .dvUnknown: return ("未知", "unknown")
+        case .dvDiagSection: return ("VPN 客户端", "VPN client")
+
+        // The environment check, where its own words are those of another kind of client
+        case .dvEnvTunnel: return ("VPN：去往互联网的流量走隧道网卡。", "VPN: traffic to the internet goes through a tunnel interface.")
+        case .dvEnvConnect:
+            return ("在 {client} 里连接 VPN，让所有应用的流量都进入隧道。", "Connect the VPN in {client}, so that every app's traffic enters the tunnel.")
+        case .dvEnvDNS:
+            return ("在 {client} 的设置里关掉“使用自定义 DNS 服务器”，并退出这台 Mac 上其他接管 DNS 的程序，让 DNS 由 {client} 转发进隧道。",
+                    "In {client}'s settings, turn off “Use custom DNS server”, and quit other programs on this Mac that take over DNS, so that {client} forwards DNS into the tunnel.")
+        case .dvEnvDNSOwned:
+            return ("DNS：系统的 DNS 查询由 {client} 在这台 Mac 上回答，并转发进它的隧道。",
+                    "DNS: the system's DNS queries are answered on this Mac by {client}, which forwards them into its tunnel.")
         default: return automation(key)
         }
     }

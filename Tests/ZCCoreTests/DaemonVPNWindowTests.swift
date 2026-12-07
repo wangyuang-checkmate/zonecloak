@@ -264,6 +264,126 @@ final class DaemonVPNWindowTests: XCTestCase {
         }
     }
 
+    // MARK: The texts
+
+    /// What the texts of this kind take filled in: the client's name from the catalogue, names of
+    /// protected apps, and yes/no/unknown in the diagnostics. `Strings03Tests` holds every key of
+    /// the window to its list, and these to this one.
+    static let placeholders: [StringKey: Set<String>] = [
+        .dvConnectTitle: ["client"], .dvConnectText: ["client"], .dvExcludedTitle: ["apps", "client"],
+        .dvExcludedText: ["apps", "client"], .dvDNSTitle: ["client"], .dvDNSText: ["client"], .dvIPv6Title: ["client"],
+        .dvIPv6Text: ["client"], .dvNodeTitle: ["client"], .dvNodeText: ["client"], .dvAnotherTitle: ["client"],
+        .dvAnotherText: ["client"], .dvNotTakenTitle: ["client"], .dvNotTakenText: ["client"], .dvRNotConnected: ["client"],
+        .dvRChanging: ["client"], .dvRExcluded: ["client"], .dvDNSForwarded: ["client"], .dvSplitExcluded: ["apps"],
+        .dvLockdownSuggestion: ["client"], .dvAppExcluded: ["client"], .dvAppsUnverified: ["client"], .dvDiagTitle: ["client"],
+        .dvDiagDaemon: ["value"], .dvDiagStatus: ["value"], .dvDiagState: ["value"], .dvDiagRoute: ["value"], .dvDiagDNS: ["value"],
+        .dvDiagExit: ["value"], .dvDiagSplit: ["value"], .dvEnvConnect: ["client"], .dvEnvDNS: ["client"], .dvEnvDNSOwned: ["client"],
+    ]
+
+    func testEveryTextIsThereInBothLanguagesAndNamesNoCommand() {
+        let keys = StringKey.allCases.filter { $0.rawValue.hasPrefix("dv") }
+        XCTAssertEqual(keys.count, 60)
+        for key in keys {
+            let zh = Strings.template(key, .zhHans)
+            let en = Strings.template(key, .en)
+            XCTAssertFalse(zh.isEmpty || en.isEmpty, key.rawValue)
+            XCTAssertNotEqual(zh, key.rawValue, "no text for \(key.rawValue)")
+            XCTAssertEqual(Strings.parameters(of: zh), Strings.parameters(of: en), key.rawValue)
+            XCTAssertEqual(Strings.parameters(of: en), DaemonVPNWindowTests.placeholders[key] ?? [], key.rawValue)
+            // The window names no command line, no path and no client by a fixed name: the name is filled in.
+            for text in [zh, en] {
+                for word in ["mullvad", "Mullvad", "sudo", "$", "`", "/Applications", "status -j", "split-tunnel", "lockdown-mode"] {
+                    XCTAssertFalse(text.contains(word), "\(key.rawValue): \(word)")
+                }
+            }
+        }
+    }
+
+    // MARK: The check page and the copied report
+
+    /// What the read-only environment check finds on this Mac: the route in a tunnel (or not), and
+    /// the system's DNS on this Mac.
+    private func checked(_ mac: DaemonVPNSim, route: EnvironmentFacts.Path = .tunnel, dns: [EnvironmentFacts.Path] = [.local]) {
+        mac.environmentCheck = .finished(EnvironmentFacts(os: "macOS", automaticZone: false, automaticZoneConfirmed: true, ipv4: route,
+                                                          ipv6: .none, dns: dns))
+    }
+
+    private func checkLines(_ mac: DaemonVPNSim, _ language: Language) -> [String] {
+        build(mac, language, page: .check).render()
+    }
+
+    func testTheEnvironmentCheckSpeaksOfThisClientsSettings() {
+        // Connected, the daemon behind port 53: the DNS on this Mac is in order, and said to be.
+        let mac = sim()
+        checked(mac)
+        var zh = checkLines(mac, .zhHans)
+        var en = checkLines(mac, .en)
+        XCTAssertTrue(zh.contains { $0.hasSuffix("VPN：去往互联网的流量走隧道网卡。") }, "\(zh)")
+        XCTAssertTrue(zh.contains { $0.hasSuffix("DNS：系统的 DNS 查询由 Mullvad VPN 在这台 Mac 上回答，并转发进它的隧道。") })
+        XCTAssertTrue(en.contains { $0.hasSuffix("DNS: the system's DNS queries are answered on this Mac by Mullvad VPN, which forwards them into its tunnel.") })
+        XCTAssertFalse(en.contains { $0.contains("→") && $0.contains("DNS") }, "nothing to do about DNS")
+
+        // Another program behind port 53: the finding stands, with a step this client has.
+        let foreign = sim { $0.listeners.append(ResolverListener(pid: 77, uid: 501, address: "0.0.0.0", udp: true, isClientCode: false)) }
+        checked(foreign)
+        zh = checkLines(foreign, .zhHans)
+        XCTAssertTrue(zh.contains("  → 在 Mullvad VPN 的设置里关掉“使用自定义 DNS 服务器”，并退出这台 Mac 上其他接管 DNS 的程序，让 DNS 由 Mullvad VPN 转发进隧道。"), "\(zh)")
+
+        // Not connected: connect, in the client.
+        let down = sim { $0.disconnect() }
+        checked(down, route: .physical, dns: [.physical])
+        zh = checkLines(down, .zhHans)
+        en = checkLines(down, .en)
+        XCTAssertEqual(zh.filter { $0 == "  → 在 Mullvad VPN 里连接 VPN，让所有应用的流量都进入隧道。" }.count, 2, "\(zh)")
+        XCTAssertEqual(en.filter { $0 == "  → Connect the VPN in Mullvad VPN, so that every app's traffic enters the tunnel." }.count, 2)
+
+        // In none of them: a TUN switch, a global mode, fake-IP.
+        for mac in [mac, foreign, down] {
+            for language in [Language.zhHans, .en] {
+                let lines = checkLines(mac, language)
+                for word in ["TUN", "fake-ip", "fake-IP", "全局模式", "global mode"] {
+                    XCTAssertFalse(lines.contains { $0.contains(word) }, "\(language): \(word)")
+                }
+            }
+        }
+        // A Clash-type client reads what it read: the words are this kind's only.
+        var input = mac.window(.en)
+        input.client = ClientObservation(running: ["clash-verge-rev"],
+                                         status: .read(ClientState(mode: .global, tunEnabled: true, globalNode: "a"), core: .mihomo,
+                                                       clientID: "clash-verge-rev", source: .socket))
+        var ui = WindowUIState()
+        ui.page = .check
+        let other = WindowModel.build(input, ui: ui).render()
+        XCTAssertTrue(other.contains { $0.contains("use global mode when protection matters") })
+        XCTAssertTrue(other.contains { $0.contains("Use fake-IP mode in the client") })
+        XCTAssertFalse(other.contains { $0.contains("VPN with its own daemon") })
+    }
+
+    func testTheCheckPageAndTheCopiedReportCarryTheBlock() {
+        let mac = sim()
+        checked(mac)
+        let block = ["VPN with its own daemon: Mullvad VPN", "Daemon running: yes", "Status readable: yes", "State: connected",
+                     "Tunnel interface is the default route's: yes", "DNS answered by the daemon: yes", "Exit address matches: yes",
+                     "Split-tunnel list readable: yes"]
+        XCTAssertEqual(section(build(mac, .en, page: .check), "check.daemonvpn"), block.map { "| " + $0 })
+        XCTAssertEqual(section(build(mac, .zhHans, page: .check), "check.daemonvpn").first, "| 自带守护进程的 VPN：Mullvad VPN")
+
+        var ui = WindowUIState()
+        ui.page = .check
+        let effects = WindowModel.reduce(&ui, .copyEnvironmentReport, input: mac.window(.en))
+        guard case .copyTransient(let report)? = effects.first else { return XCTFail("nothing copied") }
+        let lines = report.components(separatedBy: "\n")
+        XCTAssertEqual(Array(lines.suffix(block.count + 1)), [""] + block)
+        XCTAssertTrue(lines.contains { $0.contains("answered on this Mac by Mullvad VPN") })
+        for secret in ["203.0.113", "198.51.100", "xx-yyy", "utun", "Safari", "Tokyo"] { XCTAssertFalse(report.contains(secret), secret) }
+
+        // The helper's word on DNS is its lock's: a DNS reason is a no, no word is "unknown".
+        let foreign = sim { $0.listeners.append(ResolverListener(pid: 77, uid: 501, address: "0.0.0.0", udp: true, isClientCode: false)) }
+        XCTAssertTrue(section(build(foreign, .en, page: .check), "check.daemonvpn").contains("| DNS answered by the daemon: no"))
+        let down = sim { $0.disconnect() }
+        XCTAssertTrue(section(build(down, .en, page: .check), "check.daemonvpn").contains("| DNS answered by the daemon: unknown"))
+    }
+
     // MARK: Diagnostics
 
     func testTheDiagnosticsBlockIsWordsOnly() {

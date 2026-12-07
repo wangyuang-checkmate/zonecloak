@@ -747,6 +747,11 @@ public enum StringKey: String, CaseIterable, Sendable {
     case dvYes
     case dvNo
     case dvUnknown
+    case dvEnvTunnel
+    case dvEnvConnect
+    case dvEnvDNS
+    case dvEnvDNSOwned
+    case dvDiagSection
     // (daemon VPN keys go above this line)
 
     // MARK: 0.4.0 — less to do by hand. The texts are in StringsAutomation.swift.
