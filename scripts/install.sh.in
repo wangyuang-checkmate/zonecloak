@@ -758,7 +758,6 @@ main() {
         if r_load; then
           r_warn "原来的系统助手又在运行了 / The system helper that ran before is running again."
         else
-          r_back=0
           r_warn "原来的系统助手没能重新启动 / The system helper that ran before could not be started again:" "$r_load_output"
         fi
       fi
