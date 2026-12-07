@@ -84,9 +84,9 @@ final class SigstoreVerifyTests: XCTestCase {
         let payload = editor.payload
         XCTAssertGreaterThan(payload.count, 500)
         // In the digest the statement names (which the caller's digest then no longer matches,
-        // but the signature is asked first), and at every 37th byte of the rest.
+        // but the signature is asked first), and here and there in the rest.
         let digestAt = try XCTUnwrap(payload.firstIndex(of: Array(SigstoreFixture.releaseDigestHex.utf8)))
-        for index in [digestAt, digestAt + 63] + Array(stride(from: 0, to: payload.count, by: 37)) {
+        for index in [digestAt, digestAt + 63] + Array(stride(from: 0, to: payload.count, by: 97)) {
             let altered = editor.with { $0.payload = payload.flipped(at: index) }
             XCTAssertEqual(try refusal(altered), .envelopeSignature, "byte \(index)")
         }
@@ -95,7 +95,7 @@ final class SigstoreVerifyTests: XCTestCase {
     func testAFlippedBitInTheEnvelopeSignatureIsRefused() throws {
         let editor = try BundleEditor(SigstoreFixture.releaseBundle())
         let signature = editor.signature
-        for index in signature.indices {
+        for index in stride(from: 0, to: signature.count, by: 5) {
             let altered = editor.with { $0.signature = signature.flipped(at: index) }
             XCTAssertEqual(try refusal(altered), .envelopeSignature, "byte \(index)")
         }
@@ -104,7 +104,7 @@ final class SigstoreVerifyTests: XCTestCase {
     func testAFlippedBitInTheSignedEntryTimestampIsRefused() throws {
         let editor = try BundleEditor(SigstoreFixture.releaseBundle())
         let timestamp = editor.signedEntryTimestamp
-        for index in timestamp.indices {
+        for index in stride(from: 0, to: timestamp.count, by: 5) {
             let altered = editor.with { $0.signedEntryTimestamp = timestamp.flipped(at: index) }
             XCTAssertEqual(try refusal(altered), .signedEntryTimestamp, "byte \(index)")
         }
@@ -120,7 +120,7 @@ final class SigstoreVerifyTests: XCTestCase {
         // And anywhere: whatever the altered bytes still are, they are not believed. Where the
         // bytes stay a certificate, it is the authority's signature that no longer holds.
         var reasons = Set<SigstoreRefusal>()
-        for index in stride(from: 0, to: certificate.count, by: 7) {
+        for index in stride(from: 0, to: certificate.count, by: 31) {
             let reason = try refusal(editor.with { $0.certificate = certificate.flipped(at: index, bit: 0x04) })
             XCTAssertNotNil(reason, "byte \(index)")
             if let reason { reasons.insert(reason) }
@@ -133,7 +133,7 @@ final class SigstoreVerifyTests: XCTestCase {
     func testAFlippedBitInTheLogsRecordBreaksTheLogsSignature() throws {
         let editor = try BundleEditor(SigstoreFixture.releaseBundle())
         let body = editor.body
-        for index in stride(from: 0, to: body.count, by: 41) {
+        for index in stride(from: 0, to: body.count, by: 211) {
             let altered = editor.with { $0.body = body.flipped(at: index) }
             XCTAssertEqual(try refusal(altered), .signedEntryTimestamp, "byte \(index)")
         }

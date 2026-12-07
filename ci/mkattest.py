@@ -273,26 +273,32 @@ def sign_bundle(args):
         leaf_spki = public_key(leaf_key)
 
         def raw(number, text):
-            return extension(FULCIO + str(number), text.encode())
+            return [extension(FULCIO + str(number), text.encode())]
 
         def wrapped(number, text):
-            return extension(FULCIO + str(number), utf8(text))
+            if number in args.omit:
+                return []
+            one = extension(FULCIO + str(number), text.encode() if number in args.unwrapped else utf8(text))
+            return [one, one] if number in args.duplicate else [one]
 
+        basic = [extension("2.5.29.19", seq(tlv(0x01, b"\xff")), critical=True)] if args.leaf_is_ca else []
         # The order and the content of what Fulcio issues to a GitHub workflow run, less the
         # certificate-transparency timestamp (nothing here could sign one).
         leaf = certificate(INTERMEDIATE_NAME, seq(), leaf_spki, not_before, not_after, [
             extension("2.5.29.15", tlv(0x03, b"\x07\x80"), critical=True),  # digitalSignature
-            extension("2.5.29.37", seq(oid("1.3.6.1.5.5.7.3.3"))),  # code signing
+            extension("2.5.29.37", seq(oid(args.leaf_usage))),  # code signing
+            *basic,
             extension("2.5.29.35", seq(tlv(0x80, key_id(issuer_spki)))),
-            extension("2.5.29.17", seq(tlv(0x86, san.encode())), critical=True),
-            raw(1, args.issuer), raw(2, args.trigger), raw(3, args.commit), raw(4, "ci"),
-            raw(5, repo[len("https://github.com/"):] if repo.startswith("https://github.com/") else repo),
-            raw(6, args.ref),
-            wrapped(8, args.issuer), wrapped(9, signer_uri), wrapped(10, args.commit),
-            wrapped(11, args.runner), wrapped(12, repo), wrapped(13, args.commit),
-            wrapped(14, args.ref), wrapped(15, repository_id), wrapped(16, owner_uri),
-            wrapped(17, owner_id), wrapped(18, build_config_uri), wrapped(19, args.commit),
-            wrapped(20, args.trigger), wrapped(21, run_uri), wrapped(22, "public"),
+            extension("2.5.29.17", seq(tlv(0x86, san.encode()), *[tlv(0x86, extra.encode()) for extra in args.extra_san]),
+                      critical=not args.san_not_critical),
+            *raw(1, args.issuer), *raw(2, args.trigger), *raw(3, args.commit), *raw(4, "ci"),
+            *raw(5, repo[len("https://github.com/"):] if repo.startswith("https://github.com/") else repo),
+            *raw(6, args.ref),
+            *wrapped(8, args.issuer), *wrapped(9, signer_uri), *wrapped(10, args.commit),
+            *wrapped(11, args.runner), *wrapped(12, repo), *wrapped(13, args.commit),
+            *wrapped(14, args.ref), *wrapped(15, repository_id), *wrapped(16, owner_uri),
+            *wrapped(17, owner_id), *wrapped(18, build_config_uri), *wrapped(19, args.commit),
+            *wrapped(20, args.trigger), *wrapped(21, run_uri), *wrapped(22, "public"),
         ], issuer_key)
 
         statement = {
@@ -404,6 +410,18 @@ def main():
     p.add_argument("--statement-type", default="https://in-toto.io/Statement/v1")
     p.add_argument("--payload-type", default="application/vnd.in-toto+json")
     p.add_argument("--media-type", default=MEDIA_TYPE)
+    p.add_argument("--omit", type=int, action="append", default=[], metavar="N",
+                   help="leave Fulcio's extension 1.3.6.1.4.1.57264.1.N (8 to 22) out of the certificate")
+    p.add_argument("--duplicate", type=int, action="append", default=[], metavar="N",
+                   help="state that extension twice")
+    p.add_argument("--unwrapped", type=int, action="append", default=[], metavar="N",
+                   help="write that extension's value as bare text, as the old extensions 1 to 6 are")
+    p.add_argument("--leaf-is-ca", action="store_true", help="mark the signing certificate as a CA")
+    p.add_argument("--leaf-usage", default="1.3.6.1.5.5.7.3.3", metavar="OID",
+                   help="the certificate's extended key usage (default: code signing)")
+    p.add_argument("--san-not-critical", action="store_true")
+    p.add_argument("--extra-san", action="append", default=[], metavar="URI",
+                   help="a further URI in the subject alternative name")
     p.add_argument("--sign-with-other-key", action="store_true",
                    help="sign the envelope with a key that is not the certificate's")
     p.add_argument("--body-for-other-envelope", action="store_true",
