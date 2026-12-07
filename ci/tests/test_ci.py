@@ -6,9 +6,11 @@ throw-away copy of the tree, with stub commands in front of PATH (no network, no
 They grew out of a review of the release path; the Linux job runs them.
 Run with: python3 ci/tests/test_ci.py"""
 
+import base64
 import hashlib
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -200,6 +202,15 @@ class Tree:
         shutil.copy(os.path.join(ROOT, "scripts", "uninstall.sh"), os.path.join(folder, "uninstall.sh"))
         write(os.path.join(folder, "build-%s.json" % builder), "{}\n")
         return folder, name, digest
+
+
+def bundle_about(digest, name="ZoneCloak.zip"):
+    """A Sigstore bundle as far as the release script looks into one: an envelope whose statement
+    names the archive's digest. (Whether it PROVES anything is the app's verifier's business.)"""
+    statement = {"_type": "https://in-toto.io/Statement/v1", "subject": [{"name": name, "digest": {"sha256": digest}}]}
+    return {"mediaType": "application/vnd.dev.sigstore.bundle.v0.3+json",
+            "dsseEnvelope": {"payloadType": "application/vnd.in-toto+json",
+                             "payload": base64.b64encode(json.dumps(statement).encode()).decode()}}
 
 
 class TreeTestCase(unittest.TestCase):
@@ -633,18 +644,73 @@ class ReleaseTests(TreeTestCase):
                     os.path.join(self.tree.root, "docs", "release-notes", "0.1.1.md"))
         self.assertEqual(self.prepare(ZC_PUBLISH="probe").returncode, 0)
 
+    def provenance(self, digest, text=None):
+        """What the attestation step leaves: the path the release step is handed."""
+        path = os.path.join(self.tree.base, "attestation.json")
+        write(path, json.dumps(bundle_about(digest)) if text is None else text)
+        return path
+
+    def release(self, **changes):
+        return self.tree.run("ci/run.sh", "release", ZC_PUBLISH="release", **changes)
+
     def test_release_is_created_once_with_every_asset(self):
-        _, name, _ = self.tree.make_artifact()
+        _, name, digest = self.tree.make_artifact()
         self.assertEqual(self.prepare(ZC_PUBLISH="release").returncode, 0)
-        done = self.tree.run("ci/run.sh", "release", ZC_PUBLISH="release")
+        done = self.release(ZC_PROVENANCE=self.provenance(digest))
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(self.tree.calls("gh "), [
             "gh api repos/example/zonecloak/git/ref/tags/v0.1.0",          # is the tag free?
             "gh release create v0.1.0 --prerelease --target %s --title ZoneCloak 0.1.0 --notes-file dist/release-notes.md "
-            "dist/release/SHA256SUMS dist/release/%s dist/release/install.sh dist/release/uninstall.sh"
-            % (self.tree.env["GITHUB_SHA"], name)])
+            "dist/release/SHA256SUMS dist/release/%s dist/release/%s.sigstore.json dist/release/install.sh dist/release/uninstall.sh"
+            % (self.tree.env["GITHUB_SHA"], name, name)])
         # What the job that installs the release afterwards goes by.
         self.assertEqual(self.tree.outputs().get("created"), "true")
+
+    def test_provenance_goes_out_next_to_the_archive_and_is_in_the_checksums(self):
+        # An installed copy fetches <archive> and <archive>.sigstore.json, and nothing else.
+        _, name, digest = self.tree.make_artifact()
+        self.prepare(ZC_PUBLISH="release")
+        self.assertEqual(self.release(ZC_PROVENANCE=self.provenance(digest)).returncode, 0)
+        release = os.path.join(self.tree.root, "dist", "release")
+        bundle = json.loads(read(os.path.join(release, name + ".sigstore.json")))
+        self.assertEqual(bundle, bundle_about(digest))
+        sums = dict(reversed(line.split()) for line in read(os.path.join(release, "SHA256SUMS")).splitlines())
+        self.assertEqual(sorted(sums), [name, name + ".sigstore.json", "install.sh", "uninstall.sh"])
+        with open(os.path.join(release, name + ".sigstore.json"), "rb") as handle:
+            self.assertEqual(sums[name + ".sigstore.json"], hashlib.sha256(handle.read()).hexdigest())
+        self.assertEqual(sums[name], digest)
+
+    def test_bundle_written_one_per_line_is_taken_too(self):
+        _, name, digest = self.tree.make_artifact()
+        self.prepare(ZC_PUBLISH="release")
+        done = self.release(ZC_PROVENANCE=self.provenance(digest, json.dumps(bundle_about(digest)) + "\n"))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertTrue(os.path.exists(os.path.join(self.tree.root, "dist", "release", name + ".sigstore.json")))
+
+    def test_no_release_without_the_provenance_of_its_archive(self):
+        # Such a release could never be installed by an update: it is not made.
+        _, name, digest = self.tree.make_artifact()
+        self.prepare(ZC_PUBLISH="release")
+        other = bundle_about("0" * 64)
+        not_a_bundle = dict(bundle_about(digest), mediaType="application/json")
+        no_envelope = {"mediaType": bundle_about(digest)["mediaType"]}
+        two = json.dumps(bundle_about(digest)) + "\n" + json.dumps(bundle_about(digest)) + "\n"
+        cases = {
+            "nothing handed over": {},
+            "a path with nothing there": {"ZC_PROVENANCE": os.path.join(self.tree.base, "none.json")},
+            "about another archive": {"ZC_PROVENANCE": self.provenance(digest, json.dumps(other))},
+            "not a Sigstore bundle": {"ZC_PROVENANCE": self.provenance(digest, json.dumps(not_a_bundle))},
+            "no envelope": {"ZC_PROVENANCE": self.provenance(digest, json.dumps(no_envelope))},
+            "two bundles": {"ZC_PROVENANCE": self.provenance(digest, two)},
+            "not JSON": {"ZC_PROVENANCE": self.provenance(digest, "<html>")},
+            "empty": {"ZC_PROVENANCE": self.provenance(digest, "")},
+        }
+        for case, changes in cases.items():
+            with self.subTest(case=case):
+                done = self.release(**changes)
+                self.assertEqual(done.returncode, 1, case)
+                self.assertEqual([call for call in self.tree.calls("gh ") if call.startswith("gh release")], [], case)
+                self.assertFalse(os.path.exists(os.path.join(self.tree.root, "dist", "release", name + ".sigstore.json")), case)
 
     def test_tag_left_by_a_deleted_release_stops_the_release(self):
         # The new release would point at the old commit while its assets come from this one.
@@ -665,9 +731,9 @@ class ReleaseTests(TreeTestCase):
         self.assertIn("cannot tell whether the tag v0.1.0 exists", read(os.path.join(self.tree.results, "logs", "the-tag-v0.1.0-does-not-exist-yet.txt")))
 
     def test_failed_create_fails_the_job_and_touches_nothing_else(self):
-        self.tree.make_artifact()
+        _, _, digest = self.tree.make_artifact()
         self.prepare(ZC_PUBLISH="release")
-        done = self.tree.run("ci/run.sh", "release", ZC_PUBLISH="release", GH_CREATE_EXIT="1")
+        done = self.release(ZC_PROVENANCE=self.provenance(digest), GH_CREATE_EXIT="1")
         self.assertEqual(done.returncode, 1)
         self.assertEqual(len(self.tree.calls("gh release")), 1)          # no edit, no delete, no upload after it
         self.assertNotIn("created", self.tree.outputs() if os.path.exists(self.tree.env["GITHUB_OUTPUT"]) else {})
@@ -755,15 +821,134 @@ class PublishedTests(TreeTestCase):
     def test_download_carries_no_token_and_names_the_released_version(self):
         self.published(GH_TOKEN="secret", GITHUB_TOKEN="secret")
         calls = self.tree.calls("curl ")
-        self.assertTrue(calls[0].endswith(" https://github.com/example/zonecloak/releases/download/v0.1.0/install.sh"), calls)
-        self.assertTrue(calls[1].endswith(" https://github.com/example/zonecloak/releases/download/v0.1.0/uninstall.sh"), calls)
+        base = " https://github.com/example/zonecloak/releases/download/v0.1.0/"
+        self.assertTrue(calls[0].endswith(base + "install.sh"), calls)
+        self.assertTrue(calls[-1].endswith(base + "uninstall.sh"), calls)
+        # In between: what an update would fetch, from the same release.
+        self.assertTrue(all(base in call for call in calls), calls)
 
     def test_published_check_downloads_without_retries(self):
         # curl --retry writes a second attempt into the pipe after what the first one already
         # wrote, and the README's command has no retries either.
         self.published()
-        for call in self.tree.calls("curl "):
+        piped = [call for call in self.tree.calls("curl ") if " -o " not in call]
+        self.assertEqual(len(piped), 2, piped)
+        for call in piped:
             self.assertNotIn("--retry", call)
+
+    # --- what an update rests on, checked with the release itself ---
+
+    def serve_release(self, version="0.1.0", sums=None):
+        """The release's archive, its provenance and the checksums, as the public address serves them."""
+        name = "ZoneCloak-%s-x27.zip" % version
+        served = os.path.join(self.tree.state, "served")
+        with open(os.path.join(served, name), "wb") as handle:
+            handle.write(b"the released archive\n")
+        with open(os.path.join(served, name), "rb") as handle:
+            digest = hashlib.sha256(handle.read()).hexdigest()
+        write(os.path.join(served, name + ".sigstore.json"), json.dumps(bundle_about(digest)))
+        with open(os.path.join(served, name + ".sigstore.json"), "rb") as handle:
+            bundle_digest = hashlib.sha256(handle.read()).hexdigest()
+        write(os.path.join(served, "SHA256SUMS"), sums if sums is not None else
+              "%s  %s\n%s  %s.sigstore.json\n%s  install.sh\n" % (digest, name, bundle_digest, name, "0" * 64))
+        return name, digest
+
+    def installed_cli(self, verify_exit=0, manifest=None):
+        """The installed app's command line, as far as the published check asks it."""
+        path = os.path.join(self.tree.base, "installed", "zonecloak")
+        write(path, """#!/bin/bash
+printf 'zonecloak %%s\\n' "$*" >>"$STUB_STATE/calls.log"
+case "$1" in
+  version) echo 0.1.0 ;;
+  verify-update) exit %d ;;
+  release-manifest) cat "$STUB_STATE/manifest.json" ;;
+esac
+""" % verify_exit, 0o755)
+        if manifest is not None:
+            write(os.path.join(self.tree.state, "manifest.json"), manifest)
+        return path
+
+    def manifest_for(self, name, digest, version="0.1.0"):
+        size = os.path.getsize(os.path.join(self.tree.state, "served", name))
+        return json.dumps({"schema": 1, "version": version, "zip": name, "sha256": digest, "size": size, "minimumSystem": "15.0"})
+
+    FETCH = "the released archive and its provenance, from the public address"
+    PROOF = "the installed app proves the archive's provenance by itself"
+    ENTRY = "the update channel's entry for v0.1.0"
+
+    def test_installed_app_is_asked_to_prove_the_released_archive(self):
+        name, digest = self.serve_release()
+        cli = self.installed_cli(manifest=self.manifest_for(name, digest))
+        done, steps = self.published(ZC_PUBLISHED_CLI=cli, GH_TOKEN="secret", GITHUB_TOKEN="secret")
+        self.assertEqual((steps[self.FETCH], steps[self.PROOF], steps[self.ENTRY]), ("pass", "pass", "pass"), done.stderr)
+        self.assertIn("zonecloak verify-update dist/channel/%s dist/channel/%s.sigstore.json" % (name, name), self.tree.calls("zonecloak "))
+        self.assertIn("zonecloak release-manifest dist/channel/%s" % name, self.tree.calls("zonecloak "))
+        # The archive is proven while the app is still installed: before the uninstaller runs.
+        calls = self.tree.calls()
+        self.assertLess(calls.index("zonecloak release-manifest dist/channel/%s" % name),
+                        [i for i, call in enumerate(calls) if call.endswith("/uninstall.sh")][0])
+
+    def test_channel_entry_is_not_left_by_a_check_that_failed(self):
+        # The rest of the check cannot pass here (nothing is installed): the entry must be gone,
+        # so that the step after it has nothing to publish.
+        name, digest = self.serve_release()
+        done, steps = self.published(ZC_PUBLISHED_CLI=self.installed_cli(manifest=self.manifest_for(name, digest)))
+        self.assertEqual(steps[self.ENTRY], "pass")
+        self.assertEqual(done.returncode, 1)
+        self.assertFalse(os.path.exists(os.path.join(self.tree.root, "dist", "channel", "stable.json")))
+        channel = self.tree.run("ci/run.sh", "channel")
+        self.assertEqual(channel.returncode, 1)
+
+    def test_archive_that_the_installed_app_cannot_prove_fails_the_check(self):
+        name, digest = self.serve_release()
+        done, steps = self.published(ZC_PUBLISHED_CLI=self.installed_cli(verify_exit=1, manifest=self.manifest_for(name, digest)))
+        self.assertEqual(steps[self.PROOF], "fail")
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual(self.tree.verdicts(), {"published": "FAIL"})
+
+    def test_archive_or_provenance_that_differs_from_the_checksums_fails_the_check(self):
+        name, digest = self.serve_release()
+        for changed in (name, name + ".sigstore.json"):
+            with self.subTest(changed=changed):
+                served = os.path.join(self.tree.state, "served", changed)
+                with open(served, "rb") as handle:
+                    kept = handle.read()
+                with open(served, "ab") as handle:
+                    handle.write(b" ")
+                done, steps = self.published(ZC_PUBLISHED_CLI=self.installed_cli(manifest=self.manifest_for(name, digest)))
+                self.assertEqual(steps[self.FETCH], "fail")
+                with open(served, "wb") as handle:
+                    handle.write(kept)
+                shutil.rmtree(self.tree.results)
+
+    def test_checksums_that_name_no_archive_of_this_version_fail_the_check(self):
+        for sums in ("", "%s  ZoneCloak-0.0.9-x27.zip\n" % ("0" * 64), "%s  ../ZoneCloak-0.1.0-x27.zip\n" % ("0" * 64),
+                     "%s  ZoneCloak-0.1.0-x27.zip.sigstore.json\n" % ("0" * 64)):
+            with self.subTest(sums=sums):
+                self.serve_release(sums=sums)
+                done, steps = self.published(ZC_PUBLISHED_CLI=self.installed_cli())
+                self.assertEqual(steps[self.FETCH], "fail")
+                shutil.rmtree(self.tree.results)
+
+    def test_channel_entry_must_be_about_this_archive(self):
+        name, digest = self.serve_release()
+        good = json.loads(self.manifest_for(name, digest))
+        wrong = {
+            "another version": dict(good, version="0.1.1"),
+            "another digest": dict(good, sha256="0" * 64),
+            "another name": dict(good, zip="ZoneCloak-0.1.0-other.zip"),
+            "another size": dict(good, size=good["size"] + 1000),          # the right digits inside a larger number
+            "the size as text": dict(good, size=str(good["size"])),
+            "a list, not an entry": [good],
+            "larger than is read": dict(good, padding="x" * 17000),
+        }
+        for case, entry in wrong.items():
+            with self.subTest(case=case):
+                done, steps = self.published(ZC_PUBLISHED_CLI=self.installed_cli(manifest=json.dumps(entry)))
+                self.assertEqual(steps[self.ENTRY], "fail", case)
+                shutil.rmtree(self.tree.results)
+        done, steps = self.published(ZC_PUBLISHED_CLI=self.installed_cli(manifest="not json"))
+        self.assertEqual(steps[self.ENTRY], "fail")
 
     def test_download_that_arrives_with_its_first_part_twice_runs_nothing(self):
         # What a retried download would hand the shell. The scripts are one function called on
@@ -841,7 +1026,177 @@ class ReportTests(TreeTestCase):
         workflow = read(os.path.join(ROOT, ".github", "workflows", "ci.yml"))
         release_job = workflow[workflow.index("\n  release:"):workflow.index("\n  published:")]
         attest = release_job[:release_job.index("uses: actions/attest@")]
-        self.assertTrue(attest.rstrip().endswith("- if: ${{ needs.plan.outputs.publish == 'release' }}"), attest[-200:])
+        self.assertTrue(attest.rstrip().endswith("- if: ${{ needs.plan.outputs.publish == 'release' }}\n        id: attest"), attest[-200:])
+        # ... and what it leaves is handed to the step that creates the release.
+        self.assertIn("ZC_PROVENANCE: ${{ steps.attest.outputs.bundle-path }}\n        run: ci/run.sh release\n", release_job)
+
+
+# ---------------------------------------------------------------------------------------------
+# the workflow: who may sign, whose code runs
+# ---------------------------------------------------------------------------------------------
+
+class WorkflowTests(unittest.TestCase):
+    def setUp(self):
+        self.workflow = read(os.path.join(ROOT, ".github", "workflows", "ci.yml"))
+        self.jobs = {}
+        body = self.workflow[self.workflow.index("\njobs:\n") + len("\njobs:\n"):]
+        starts = [(match.start(), match.group(1)) for match in re.finditer(r"^  ([a-z]+):\n", body, re.M)]
+        for index, (start, name) in enumerate(starts):
+            end = starts[index + 1][0] if index + 1 < len(starts) else len(body)
+            self.jobs[name] = body[start:end]
+
+    def test_every_action_is_pinned_to_a_commit(self):
+        # A tag can be moved to other code; a commit cannot. The tag stays next to it, for people.
+        uses = re.findall(r"^\s*(?:- )?uses: (.+)$", self.workflow, re.M)
+        self.assertGreaterEqual(len(uses), 5)
+        for use in uses:
+            self.assertRegex(use, r"^actions/[a-z-]+@[0-9a-f]{40} # v[0-9]+$")
+
+    def test_only_the_release_job_can_ask_for_the_workflows_identity(self):
+        # The provenance an installed copy trusts is "signed by this workflow on main": a job that
+        # runs tests, or a downloaded installer, must not be able to get that signature.
+        top = self.workflow[:self.workflow.index("\njobs:\n")]
+        self.assertIn("\npermissions:\n  contents: write\n", top)
+        self.assertNotIn("id-token", top)
+        self.assertNotIn("attestations", top)
+        self.assertEqual(sorted(self.jobs), ["build", "linux", "plan", "published", "release", "test"])
+        for name, job in self.jobs.items():
+            if name == "release":
+                self.assertIn("    permissions:\n      contents: write", job)
+                self.assertIn("      id-token: write", job)
+                self.assertIn("      attestations: write\n", job)
+            else:
+                self.assertNotIn("permissions:", job, name)
+                self.assertNotIn("id-token", job, name)
+
+    def test_the_release_job_runs_nothing_but_the_repositorys_own_scripts(self):
+        # The job that can sign: no build, no test, nothing downloaded is run in it.
+        runs = re.findall(r"^\s*(?:- )?run: (.+)$", self.jobs["release"], re.M)
+        self.assertEqual(runs, ["ci/run.sh release-prepare", "ci/run.sh release", "ci/report.sh"])
+        self.assertNotIn("run: |", self.jobs["release"])
+
+    def test_channel_is_written_after_the_published_check_and_only_that_step_has_the_token(self):
+        job = self.jobs["published"]
+        check, channel = job.index("- run: ci/run.sh published\n"), job.index("run: ci/run.sh channel\n")
+        self.assertLess(check, channel)
+        # The step that runs the released installer has no credential.
+        self.assertNotIn("GH_TOKEN", job[:check])
+        between = job[check:channel]
+        self.assertEqual(between.count("GH_TOKEN"), 1)
+        # No "if: always()" on it: a check that failed publishes nothing.
+        self.assertNotIn("if:", between)
+
+    def test_the_channels_branch_starts_no_run(self):
+        head = self.workflow[:self.workflow.index("\njobs:\n")]
+        self.assertIn("    branches-ignore:\n      - ci-results\n      - updates\n", head)
+
+
+# ---------------------------------------------------------------------------------------------
+# channel: how installed copies hear of a release
+# ---------------------------------------------------------------------------------------------
+
+class ChannelTests(TreeTestCase):
+    def setUp(self):
+        super().setUp()
+        self.remote = os.path.join(self.tree.base, "channel.git")
+        subprocess.run(["git", "init", "-q", "--bare", self.remote], check=True)
+        write(os.path.join(self.tree.bin, "sleep"), "#!/bin/bash\nexit 0\n", 0o755)
+
+    def entry(self, version):
+        return json.dumps({"schema": 1, "version": version, "zip": "ZoneCloak-%s-x27.zip" % version,
+                           "sha256": "ab" * 32, "size": 1234}) + "\n"
+
+    def channel(self, version, served=True, **changes):
+        self.tree.set_version(version)
+        text = self.entry(version)
+        write(os.path.join(self.tree.root, "dist", "channel", "stable.json"), text)
+        if served is True:
+            write(os.path.join(self.tree.state, "served", "stable.json"), text)
+        elif served:
+            write(os.path.join(self.tree.state, "served", "stable.json"), served)
+        return self.tree.run("ci/run.sh", "channel", ZC_CHANNEL_REMOTE=self.remote, **changes)
+
+    def on_the_branch(self):
+        shown = subprocess.run(["git", "--git-dir", self.remote, "show", "updates:stable.json"], capture_output=True, text=True)
+        return shown.stdout if shown.returncode == 0 else None
+
+    def commits(self):
+        log = subprocess.run(["git", "--git-dir", self.remote, "log", "--format=%s", "updates"], capture_output=True, text=True)
+        return log.stdout.split("\n")[:-1]
+
+    def test_first_release_starts_the_branch_with_one_file(self):
+        done = self.channel("0.4.0")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(self.on_the_branch(), self.entry("0.4.0"))
+        listing = subprocess.run(["git", "--git-dir", self.remote, "ls-tree", "-r", "--name-only", "updates"],
+                                 capture_output=True, text=True).stdout.split()
+        self.assertEqual(listing, ["stable.json"])
+        self.assertEqual(self.tree.verdicts(), {"channel": "PASS"})
+
+    def test_a_later_release_takes_its_place(self):
+        self.assertEqual(self.channel("0.4.0").returncode, 0)
+        self.assertEqual(self.channel("0.4.1").returncode, 0)
+        self.assertEqual(self.channel("0.10.0").returncode, 0)          # by numbers, not as text
+        self.assertEqual(self.on_the_branch(), self.entry("0.10.0"))
+        self.assertEqual(self.commits(), ["stable: 0.10.0", "stable: 0.4.1", "stable: 0.4.0"])
+
+    def test_the_channel_never_moves_back(self):
+        self.assertEqual(self.channel("0.10.0").returncode, 0)
+        done = self.channel("0.9.9", served=False)
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual(self.on_the_branch(), self.entry("0.10.0"))
+        log = read(os.path.join(self.tree.results, "logs", "installed-copies-hear-of-v0.9.9.txt"))
+        self.assertIn("does not move back", log)
+        # Said once: it is not something to try again.
+        self.assertEqual(log.count("does not move back"), 1)
+
+    def test_a_version_that_is_not_a_release_is_never_announced(self):
+        for version in ("0.4.1-dev", "0.4", "v0.4.0", "0.4.0.1"):
+            with self.subTest(version=version):
+                self.assertEqual(self.channel(version, served=False).returncode, 1)
+                self.assertIsNone(self.on_the_branch())
+
+    def test_running_the_step_again_changes_nothing(self):
+        self.assertEqual(self.channel("0.4.0").returncode, 0)
+        self.assertEqual(self.channel("0.4.0").returncode, 0)
+        self.assertEqual(self.commits(), ["stable: 0.4.0"])
+
+    def test_nothing_is_announced_without_the_entry_the_published_check_left(self):
+        self.tree.set_version("0.4.0")
+        done = self.tree.run("ci/run.sh", "channel", ZC_CHANNEL_REMOTE=self.remote)
+        self.assertEqual(done.returncode, 1)
+        self.assertIsNone(self.on_the_branch())
+        write(os.path.join(self.tree.root, "dist", "channel", "stable.json"), "")
+        self.assertEqual(self.tree.run("ci/run.sh", "channel", ZC_CHANNEL_REMOTE=self.remote).returncode, 1)
+        self.assertIsNone(self.on_the_branch())
+
+    def test_a_channel_that_does_not_read_back_fails_the_job(self):
+        # Written, but what an installed copy would read is something else (or nothing).
+        for served in (False, self.entry("0.3.9"), self.entry("0.4.0").replace("ab", "cd")):
+            with self.subTest(served=served):
+                shutil.rmtree(os.path.join(self.tree.state, "served"))
+                os.makedirs(os.path.join(self.tree.state, "served"))
+                done = self.channel("0.4.0", served=served)
+                self.assertEqual(done.returncode, 1)
+                self.assertEqual(self.tree.verdicts(), {"channel": "FAIL"})
+                shutil.rmtree(self.tree.results)
+
+    def test_the_channel_is_read_back_without_the_token(self):
+        self.assertEqual(self.channel("0.4.0", GH_TOKEN="secret-token", GITHUB_TOKEN="secret-token").returncode, 0)
+        calls = self.tree.calls("curl ")
+        self.assertTrue(calls and calls[-1].endswith(" https://raw.githubusercontent.com/example/zonecloak/updates/stable.json"), calls)
+
+    def test_a_remote_over_https_needs_the_token_and_never_shows_it(self):
+        self.tree.set_version("0.4.0")
+        write(os.path.join(self.tree.root, "dist", "channel", "stable.json"), self.entry("0.4.0"))
+        done = self.tree.run("ci/run.sh", "channel")
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("no GH_TOKEN", read(os.path.join(self.tree.results, "logs", "installed-copies-hear-of-v0.4.0.txt")))
+        text = read(os.path.join(ROOT, "ci", "run.sh"))
+        push = text[text.index("channel_push() {"):text.index("# channel_read_back VERSION")]
+        self.assertIn("http.extraheader=AUTHORIZATION: basic", push)
+        self.assertNotIn("@github.com", push)
+        self.assertNotIn("set -x", push)
 
 
 # ---------------------------------------------------------------------------------------------
