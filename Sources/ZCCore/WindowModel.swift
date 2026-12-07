@@ -32,6 +32,14 @@ public struct WindowUIState: Equatable, Sendable {
     /// second one starts before it is answered: it would be built from a protected list that the
     /// first may be about to change.
     public var awaitingAdministrator = false
+    /// The request that is out is one the helper is expected to carry out without an administrator
+    /// (`WindowModel.expectsNoPassword`): the window says "working", not "waiting for an administrator".
+    public var awaitingWithoutPassword = false
+    /// The apps ticked on the Apps page, in the order they were ticked (0.4.0).
+    public var picked: [AppPick] = []
+    /// The suggested apps the user unticked, by bundle identifier in lower case: a suggestion is
+    /// ticked until it is unticked.
+    public var unpicked: Set<String> = []
     public var message: Message?
 
     public struct Message: Equatable, Sendable {
@@ -66,7 +74,7 @@ public enum WindowModel {
             sections = page.overview()
         case .apps:
             heading = page.t(.wNavApps)
-            subheading = page.t(.appsSub3)
+            subheading = page.t(.appsSubFreeAdds)
             sections = page.apps()
             if page.headline == .off { banners.append(page.offBanner(id: "banner.off", key: .appsOffBanner)) }
         case .zone:
@@ -82,7 +90,8 @@ public enum WindowModel {
             sections = page.settings()
         }
         // A request that waits for an administrator says so, whatever else was said last.
-        let shown = ui.awaitingAdministrator ? WindowUIState.Message(text: page.t(.msgWaitingAdmin), tone: .busy) : ui.message
+        let waiting: StringKey = ui.awaitingWithoutPassword ? .msgWorking : .msgWaitingAdmin
+        let shown = ui.awaitingAdministrator ? WindowUIState.Message(text: page.t(waiting), tone: .busy) : ui.message
         let message = shown.map {
             MessageItem(text: $0.text, tone: $0.tone,
                         dismiss: ActionItem(id: "message.dismiss", title: page.t(.buttonOK), action: .dismissMessage,
@@ -189,7 +198,7 @@ public enum WindowModel {
     /// counts as the action it answers.
     public static func needsAdministrator(_ action: WindowAction, pending: WindowAction? = nil) -> Bool {
         switch action {
-        case .setEnabled, .protect, .unprotect, .setFreezeChildren, .setManualZone, .followExit, .applyFix:
+        case .setEnabled, .protect, .unprotect, .setFreezeChildren, .setManualZone, .followExit, .applyFix, .protectPicked:
             return true
         case .confirm:
             return pending.map { needsAdministrator($0) } ?? false
@@ -242,6 +251,7 @@ public enum WindowModel {
                 return []
             }
             ui.awaitingAdministrator = true
+            ui.awaitingWithoutPassword = expectsNoPassword(request, input: input)
             ui.message = nil
             return [.adminRequest(request)]
         }
@@ -252,8 +262,11 @@ public enum WindowModel {
         case .confirm, .dismissConfirmation:
             return []
         case .go(let page):
+            let before = ui.page
             ui.page = page
-            return []
+            // Coming to a page, not staying on it: its checks run by themselves when what they
+            // last found is old (0.4.0).
+            return page == before ? [] : pageOpened(page, input: input)
         case .setQuery(let field, let text):
             switch field {
             case .zone: ui.zoneQuery = text
@@ -318,6 +331,48 @@ public enum WindowModel {
             let wanted = Page.helperFixes.filter { $0 == fix || input.protection.fixes[$0].map(kept.contains) == true }
             return admin(.applyFixes(wanted))
 
+        case .pick(let app, let path, let on):
+            let key = app.lowercased()
+            let suggested = suggestions(input).contains { $0.bundleID?.lowercased() == key }
+            if on {
+                ui.unpicked.remove(key)
+                guard !suggested, !ui.picked.contains(where: { $0.bundleID.lowercased() == key }) else { return [] }
+                guard protectable(bundleID: app, path: path, userHome: input.userHome), !isListed(app) else {
+                    ui.message = WindowUIState.Message(text: t(.appsCannotProtect, ["app": Page.appName(app, path: path, input: input)]),
+                                                       tone: .problem)
+                    return []
+                }
+                ui.picked.append(AppPick(bundleID: app, path: path))
+            } else {
+                ui.picked.removeAll { $0.bundleID.lowercased() == key }
+                if suggested { ui.unpicked.insert(key) }
+            }
+            return []
+        case .protectPicked:
+            // Every ticked app in ONE request: the helper resolves the new ones together, and no
+            // second request is built from a list the first is about to change.
+            let picks = selection(input, ui: ui)
+            guard !picks.isEmpty else {
+                ui.message = WindowUIState.Message(text: t(.appsPickNone), tone: .attention)
+                return []
+            }
+            guard protected.count + picks.count <= HelperChannel.maxProtectedApps else {
+                ui.message = WindowUIState.Message(text: t(.appsPickTooMany, ["count": String(HelperChannel.maxProtectedApps)]),
+                                                   tone: .problem)
+                return []
+            }
+            let effects = admin(.setProtected(asSent(protected) + picks.map { ProtectedApp(bundleID: $0.bundleID, bundlePath: $0.path) }))
+            if !effects.isEmpty { ui.appQuery = "" }
+            return effects
+        case .setNotifications(let on):
+            var settings = input.automation
+            settings.notifications = on
+            return settings == input.automation ? [] : [.setAutomation(settings)]
+        case .setAutoRestart(let on):
+            var settings = input.automation
+            settings.restartApps = on
+            return settings == input.automation ? [] : [.setAutomation(settings)]
+
         case .checkExitNow:
             return [.checkExit]
         case .restartApps(let apps):
@@ -374,10 +429,14 @@ public enum WindowModel {
         switch effect {
         case .adminRequest(let request):
             ui.awaitingAdministrator = false
+            ui.awaitingWithoutPassword = false
             switch answer {
             case .done:
                 switch request {
-                case .setProtected: say(.msgProtectedChanged, .good)
+                case .setProtected:
+                    // What was ticked is on the list now (or the list changed under it).
+                    ui.picked = []
+                    say(.msgProtectedChanged, .good)
                 case .setEnabled(let on): say(on ? .msgProtectionOn : .msgProtectionOff, .good)
                 case .manualZone(let zone): say(zone == nil ? .msgFollowing : .msgManualSet, .good)
                 case .applyFixes: say(.msgFixApplied, .good)
@@ -415,8 +474,78 @@ public enum WindowModel {
             default:
                 if case .text(let code, let output) = answer { show(&ui, code, output) }
             }
-        case .copy, .copyTransient, .openURL, .openSettings, .openApp, .pickApp:
+        case .copy, .copyTransient, .openURL, .openSettings, .openApp, .pickApp, .setAutomation:
             return
+        }
+    }
+
+    // MARK: Less to do by hand (0.4.0)
+
+    /// How long a result of the self-test or of the environment check counts as fresh: opening
+    /// the Check page within this time of it runs nothing.
+    public static let checkFreshFor: Double = 600
+
+    /// What happens by itself when a page comes to the front: on the Check page, the helper's
+    /// self-test and the environment check, each unless it runs or has a result younger than
+    /// `checkFreshFor`. Both only read. `reduce` returns this for `.go`; the app calls it itself
+    /// when it shows the window on a page without a click (`zonecloak show check`).
+    public static func pageOpened(_ page: WindowPage, input: WindowInput03) -> [WindowEffect] {
+        guard page == .check else { return [] }
+        func fresh(_ at: Timestamp?) -> Bool {
+            guard let at = at, at.isFinite, input.now.isFinite, at <= input.now else { return false }
+            return input.now - at < checkFreshFor
+        }
+        var effects: [WindowEffect] = []
+        var hasSelfTest = false
+        if case .finished = input.selfTest { hasSelfTest = true }
+        if input.helperAnswers, input.selfTest != .running, !(hasSelfTest && fresh(input.selfTestAt)) { effects.append(.runSelfTest) }
+        var hasEnvironment = false
+        if case .finished = input.environment { hasEnvironment = true }
+        if input.environment != .running, !(hasEnvironment && fresh(input.environmentAt)) {
+            effects.append(.service(.environment(json: false)))
+        }
+        return effects
+    }
+
+    /// The apps suggested for protection: only while the helper has said that nothing is
+    /// protected yet (`AppCatalog.suggested`).
+    static func suggestions(_ input: WindowInput03) -> [AppCandidate] {
+        guard let helper = input.helper, helper.protectedApps.isEmpty, input.protection.helperInstalled != false else { return [] }
+        return AppCatalog.suggested(input.installed, userHome: input.userHome)
+    }
+
+    /// The apps that are ticked now, in the order the request names them: the suggestions that
+    /// were not unticked, then what the user ticked. Never one that is on the list already, or
+    /// that the helper would refuse.
+    public static func selection(_ input: WindowInput03, ui: WindowUIState) -> [AppPick] {
+        let listed = Set(input.protectedApps.map { $0.bundleID.lowercased() })
+        var seen: Set<String> = []
+        var picks: [AppPick] = []
+        for app in suggestions(input) {
+            guard let bundleID = app.bundleID, !ui.unpicked.contains(bundleID.lowercased()) else { continue }
+            if seen.insert(bundleID.lowercased()).inserted { picks.append(AppPick(bundleID: bundleID, path: app.path)) }
+        }
+        for pick in ui.picked where !listed.contains(pick.bundleID.lowercased())
+            && protectable(bundleID: pick.bundleID, path: pick.path, userHome: input.userHome) {
+            if seen.insert(pick.bundleID.lowercased()).inserted { picks.append(pick) }
+        }
+        return picks
+    }
+
+    /// Whether the helper is expected to carry the request out without an administrator
+    /// (`HelperPolicy.classify`, from what the window knows of the helper's record). For what the
+    /// window says while it waits, nothing else: the helper decides, on its own record.
+    static func expectsNoPassword(_ request: AdminRequest, input: WindowInput03) -> Bool {
+        switch request {
+        case .setProtected(let apps):
+            return HelperPolicy.mergeProtected(recorded: input.protectedApps, requested: apps).addsOnly
+        case .setEnabled(let on):
+            return on
+        case .applyFixes(let fixes):
+            let chosen = Page.helperFixes.filter { input.protection.fixes[$0].map { $0 != .notWanted } == true }
+            return Set(fixes) == Set(chosen)
+        case .manualZone, .restoreAll:
+            return false
         }
     }
 
@@ -551,7 +680,7 @@ struct Page {
         case .connecting:
             return NoteItem(id: id, tone: .busy, title: t(.hlConnectingTitle), text: t(.hlConnectingText))
         case .off:
-            return NoteItem(id: id, tone: .attention, title: t(.hlOffTitle), text: t(.hlOffText),
+            return NoteItem(id: id, tone: .attention, title: t(.hlOffTitle), text: t(.hlOffTextFree),
                             actions: [ActionItem(id: "overview.status.on", title: t(.btnTurnOn), action: .setEnabled(true),
                                                  style: .prominent, enabled: canAsk)])
         case .notInstalled:
@@ -1070,30 +1199,85 @@ struct Page {
             return !listed.contains { $0.lowercased() == bundleID.lowercased() }
                 && WindowModel.protectable(bundleID: bundleID, path: app.path, userHome: input.userHome)
         }
-        let matching = AppCatalog.filter(offered, query: ui.appQuery)
+        // Several at once (0.4.0): every app offered has a tick, and one button sends all that are
+        // ticked in one request. While nothing is protected yet the browsers, chat and AI apps
+        // installed here are listed first, ticked already.
+        let selection = WindowModel.selection(input, ui: ui)
+        let ticked = Set(selection.map { $0.bundleID.lowercased() })
+        let room = protected.count + selection.count <= HelperChannel.maxProtectedApps
+        func tick(_ base: String, _ bundleID: BundleID, _ path: String) -> ToggleItem {
+            ToggleItem(id: base + ".pick", title: t(.appsPickToggle), isOn: ticked.contains(bundleID.lowercased()), enabled: canAdd,
+                       turnOn: .pick(bundleID, path: path, true), turnOff: .pick(bundleID, path: path, false))
+        }
+        let suggestions = WindowModel.suggestions(input)
+        let suggestedIDs = Set(suggestions.compactMap { $0.bundleID?.lowercased() })
+        var suggest: [WindowRow] = []
+        if !suggestions.isEmpty {
+            suggest.append(.note(NoteItem(id: "apps.suggest.about", text: t(.appsSuggestAbout))))
+            for app in suggestions {
+                guard let bundleID = app.bundleID else { continue }
+                let kind: StringKey
+                switch AppCatalog.suggestedKind(bundleID) {
+                case .browser?: kind = .appsSuggestBrowser
+                case .chat?: kind = .appsSuggestChat
+                case .assistant?, nil: kind = .appsSuggestAssistant
+                }
+                let base = "apps.suggest.\(bundleID)"
+                suggest.append(.app(AppItem(id: base, bundleID: bundleID, name: app.name, path: app.path, status: t(kind), tone: .neutral,
+                                            toggles: [tick(base, bundleID, app.path)])))
+            }
+            if !room {
+                suggest.append(.note(NoteItem(id: "apps.suggest.full", tone: .attention,
+                                              text: t(.appsPickTooMany, ["count": String(HelperChannel.maxProtectedApps)]))))
+            }
+            suggest.append(.actions(id: "apps.suggest.buttons", [
+                ActionItem(id: "apps.suggest.protect", title: t(.btnProtectPicked, ["count": String(selection.count)]), action: .protectPicked,
+                           style: .prominent, enabled: canAdd && !selection.isEmpty && room),
+            ]))
+        }
+
+        // What is ticked stays in sight, whatever is typed; a suggestion is shown above only.
+        let others = offered.filter { !suggestedIDs.contains($0.bundleID?.lowercased() ?? "") }
+        let matching = AppCatalog.filter(others, query: ui.appQuery)
+        let pickedFirst = others.filter { ticked.contains($0.bundleID?.lowercased() ?? "") }
+        let unticked = matching.filter { !ticked.contains($0.bundleID?.lowercased() ?? "") }
         var add: [WindowRow] = [.search(SearchItem(id: "apps.search", field: .app, placeholder: t(.wAppSearch), text: ui.appQuery))]
         if full {
             add.append(.note(NoteItem(id: "apps.full", tone: .attention, text: t(.appsFull, ["count": String(HelperChannel.maxProtectedApps)]))))
         }
-        for app in matching.prefix(WindowModel.candidateLimit) {
+        for app in pickedFirst + unticked.prefix(WindowModel.candidateLimit) {
             guard let bundleID = app.bundleID else { continue }
-            add.append(.app(AppItem(id: "apps.add.\(bundleID)", bundleID: bundleID, name: app.name, path: app.path,
-                                    status: app.isRunning ? t(.wRunning) : "", tone: .neutral,
-                                    actions: [ActionItem(id: "apps.add.\(bundleID).add", title: t(.btnAddApp),
+            let base = "apps.add.\(bundleID)"
+            add.append(.app(AppItem(id: base, bundleID: bundleID, name: app.name, path: app.path,
+                                    status: app.isRunning ? t(.wRunning) : "", tone: .neutral, toggles: [tick(base, bundleID, app.path)],
+                                    actions: [ActionItem(id: base + ".add", title: t(.btnAddOne),
                                                          action: .protect(bundleID, path: app.path), enabled: canAdd)])))
         }
         if matching.isEmpty, !ui.appQuery.trimmingCharacters(in: .whitespaces).isEmpty {
             add.append(.note(NoteItem(id: "apps.add.none", text: t(.wNoAppMatch))))
-        } else if matching.count > WindowModel.candidateLimit {
-            add.append(.note(NoteItem(id: "apps.add.more", text: t(.wMoreApps, ["count": String(matching.count - WindowModel.candidateLimit)]))))
+        } else if unticked.count > WindowModel.candidateLimit {
+            add.append(.note(NoteItem(id: "apps.add.more", text: t(.wMoreApps, ["count": String(unticked.count - WindowModel.candidateLimit)]))))
         }
-        add.append(.actions(id: "apps.add.buttons", [ActionItem(id: "apps.other", title: t(.wOtherApp), action: .pickOtherApp, enabled: canAdd)]))
-        return [
+        var buttons: [ActionItem] = []
+        // With suggestions showing, their button sends everything that is ticked.
+        if suggestions.isEmpty, !selection.isEmpty {
+            if !room {
+                add.append(.note(NoteItem(id: "apps.add.toomany", tone: .attention,
+                                          text: t(.appsPickTooMany, ["count": String(HelperChannel.maxProtectedApps)]))))
+            }
+            buttons.append(ActionItem(id: "apps.add.picked", title: t(.btnAddPicked, ["count": String(selection.count)]), action: .protectPicked,
+                                      style: .prominent, enabled: canAdd && room))
+        }
+        buttons.append(ActionItem(id: "apps.other", title: t(.wOtherApp), action: .pickOtherApp, enabled: canAdd))
+        add.append(.actions(id: "apps.add.buttons", buttons))
+        var sections = [
             // What the switch of every app means, said once.
             WindowSection(id: "apps.protected", title: t(.appsProtectedTitle), rows: rows,
                           footnote: protected.isEmpty ? nil : t(.appsFreezeChildrenDetail)),
-            WindowSection(id: "apps.add", title: t(.wAddSection), rows: add, footnote: t(.appsFootnote3)),
         ]
+        if !suggest.isEmpty { sections.append(WindowSection(id: "apps.suggest", title: t(.appsSuggestTitle), rows: suggest)) }
+        sections.append(WindowSection(id: "apps.add", title: t(.wAddSection), rows: add, footnote: t(.appsFootnote3)))
+        return sections
     }
 
     // MARK: Zone
@@ -1119,6 +1303,8 @@ struct Page {
             case .manual: how = .zoneManual
             }
             current.append(.value(ValueItem(id: "zone.how", label: t(.zoneHowLabel), value: t(how))))
+            // Since 0.4.0 the helper follows again by itself; the button is the quick way.
+            if helper.following == .stopped { current.append(.note(NoteItem(id: "zone.resumes", text: t(.zoneResumesBySelf)))) }
             if helper.following != .following {
                 current.append(.actions(id: "zone.current.buttons", [
                     ActionItem(id: "zone.follow", title: t(.btnFollowAgain), action: .followExit, style: .prominent, enabled: canAsk),
@@ -1311,8 +1497,19 @@ struct Page {
         }
         let on = input.protection.enabled
         protection.append(.toggle(ToggleItem(id: "settings.enabled", title: t(.protectionToggle),
-                                             detail: t(on ? .protectionOnDetail : .protectionOffDetail), isOn: on, enabled: canAsk,
+                                             detail: t(on ? .protectionOnDetail : .protectionOffDetailFree), isOn: on, enabled: canAsk,
                                              turnOn: .setEnabled(true), turnOff: .setEnabled(false))))
+
+        // What the agent does by itself: its own switches, no administrator.
+        let settings = input.automation
+        let automation: [WindowRow] = [
+            .toggle(ToggleItem(id: "settings.notify", title: t(.autoNotifyToggle),
+                               detail: t(settings.notifications ? .autoNotifyOnDetail : .autoNotifyOffDetail), isOn: settings.notifications,
+                               turnOn: .setNotifications(true), turnOff: .setNotifications(false))),
+            .toggle(ToggleItem(id: "settings.autorestart", title: t(.autoRestartToggle),
+                               detail: t(settings.restartApps ? .autoRestartOnDetail : .autoRestartOffDetail), isOn: settings.restartApps,
+                               turnOn: .setAutoRestart(true), turnOff: .setAutoRestart(false))),
+        ]
 
         var region: [WindowRow] = [.note(NoteItem(id: "settings.region.about", text: t(.regionNote)))]
         if let status = input.fixes[.regionFollowsExit] {
@@ -1332,6 +1529,7 @@ struct Page {
 
         return [
             WindowSection(id: "settings.protection", title: t(.protectionTitle), rows: protection),
+            WindowSection(id: "settings.automation", title: t(.autoTitle), rows: automation),
             WindowSection(id: "settings.region", title: t(.regionTitle), rows: region),
             WindowSection(id: "settings.about", title: t(.wAbout), rows: about),
             WindowSection(id: "settings.uninstall", title: t(.uninstallTitle), rows: uninstall),
