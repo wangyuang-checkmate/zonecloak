@@ -402,8 +402,9 @@ public struct WindowContent: Equatable, Sendable {
         func button(_ item: ActionItem) -> String { item.enabled ? "[\(item.title)]" : "[\(item.title) —]" }
         func buttons(_ items: [ActionItem]) -> String { items.map(button).joined(separator: " ") }
         func choice(_ item: ChoiceItem) -> String {
-            let current = item.options.first { $0.id == item.selected }?.title ?? "?"
-            return "\(item.title): <\(current)>"
+            // Every option is named (each can be pressed); the one in force stands in brackets.
+            let options = item.options.map { $0.id == item.selected ? "<\($0.title)>" : $0.title }
+            return "\(item.title): " + options.joined(separator: " | ") + (item.enabled ? "" : " —")
         }
         func toggle(_ item: ToggleItem) -> String {
             "(\(item.isOn ? "on" : "off")) \(item.title)" + (item.enabled ? "" : " —")
