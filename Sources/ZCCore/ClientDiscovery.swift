@@ -18,7 +18,8 @@ import Foundation
 // and ports only for clients that are running. A core found this way may not be the one that
 // carries the traffic (one started by hand, one an old client left running): while traffic
 // leaves by a tunnel, an answer whose TUN is off or is another tunnel is set aside when the
-// answers are put together, unless the system proxy points at that core (`ClientProbe.examine`).
+// answers are put together, unless the system proxy points at that core; one whose TUN is
+// another tunnel then counts only when no answer may carry the tunnel (`ClientProbe.examine`).
 //
 // Trust: a socket counts only when this user or root owns it. Sockets in /tmp can be created by
 // any user, but only root and this user can create one owned by root or this user. A controller

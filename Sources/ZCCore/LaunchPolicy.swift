@@ -286,8 +286,11 @@ public enum LaunchPolicy {
         /// How long after a kickstart that launchd refused the job is looked at again, and how
         /// many times it is tried again in one run. The refusal may be a passing one: the
         /// installer taking the job out of launchd between the look and the kickstart. It loads
-        /// the job again within seconds and then waits some twenty for this copy to leave, so
-        /// the first refusal is followed up sooner than the later ones.
+        /// the job again after its administrator's part (seconds to minutes) and then waits some
+        /// twenty seconds for this copy to leave. The first refusal of a run is followed up after
+        /// ten seconds, so that a job loaded again by then is taken at the next look; a job still
+        /// out of launchd is asked nothing and counts no refusal. Later refusals of the same run
+        /// are followed up a minute on.
         public static let firstRetryPause = 10.0
         public static let retryPause = 60.0
         public static let retries = 3

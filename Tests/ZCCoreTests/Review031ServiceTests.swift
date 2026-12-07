@@ -28,9 +28,9 @@ final class Review031ServiceTests: XCTestCase {
         super.tearDown()
     }
 
-    private func service() -> AgentService {
+    private func service(byLaunchd: Bool = true) -> AgentService {
         let service = AgentService(store: store, host: host, catalog: ExitFollowSim.catalog, version: "0.3.1", language: .en,
-                                   startedByLaunchd: true, seed: 3)
+                                   startedByLaunchd: byLaunchd, seed: 3)
         service.onChange = { [unowned self] in self.changes += 1 }
         service.start()
         return service
@@ -179,5 +179,27 @@ final class Review031ServiceTests: XCTestCase {
         XCTAssertEqual(AgentService.kind(of: .dnsProbed(true, under: "0123abcd")), "dns")
         XCTAssertEqual(AgentService.kind(of: .exitAnswer(requestID: 7, result: .failure(.timeout))), "answer")
         XCTAssertEqual(AgentService.kind(of: .appLaunched(4242)), "app")
+    }
+
+    /// What follows the machine's own step is measured too: on a Mac that is the part of a step
+    /// that reads files (the helper's pin, the job's file, the agent's own pass). A copy launchd
+    /// did not start looks at the job's file there.
+    func testAStepIsMeasuredToItsEndWithWhatFollowsTheMachine() {
+        host.helperIsInstalled = true
+        let agent = service(byLaunchd: false)
+        var slowLook = 0.0
+        agent.jobFileStamp = { [unowned self] in
+            self.host.mono += slowLook
+            return 1
+        }
+        advance(agent, 5)
+        XCTAssertFalse(host.lines.contains { $0.hasPrefix("a step took") })
+        // Past the next look for the helper, without waking the agent: the event's own step makes it.
+        host.mono += 6
+        let before = host.lines.count
+        slowLook = 1.5
+        agent.notice(.networkChanged)
+        slowLook = 0
+        XCTAssertEqual(host.lines[before...].filter { $0.hasPrefix("a step took") }, ["a step took 1.5 s (network)"])
     }
 }
