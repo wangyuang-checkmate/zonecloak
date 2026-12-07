@@ -85,7 +85,9 @@ client_sock="/tmp/clashx_meta_z3$((RANDOM % 90000 + 10000)).sock"
 admin_user=zcz3admin
 freeze_limit="${ZC_Z3_FREEZE_LIMIT:-1}"
 # How long the apps may run after the system DNS became a server on this Mac that answers for real.
-real_dns_limit="${ZC_Z3_REAL_DNS_LIMIT:-10}"
+# The agent asks such a server at once and the helper holds within a fraction of a second; a limit
+# near the probe period (60 s) would let a hold that came by the periodic probe pass now and then.
+real_dns_limit="${ZC_Z3_REAL_DNS_LIMIT:-5}"
 budget="${ZC_Z3_BUDGET:-1500}"
 started_at=$(date +%s)
 pristine_link="$(readlink /etc/localtime)"
@@ -424,7 +426,8 @@ ls_set() {
 
 # ls_effect  Location Services as a process of this user sees them (ci/z3ls.m): 1 or 0. The file
 # ls_value reads says what was written; this says what locationd took up.
-ls_effect() { "$work/z3ls" 2>/dev/null || echo unknown; }
+# A fresh process each time, and bounded: the call waits for locationd.
+ls_effect() { bounded 10 "$work/z3ls" 2>/dev/null || echo unknown; }
 
 # wait_ls_effect WANT SECONDS  Until ls_effect says WANT.
 wait_ls_effect() {
@@ -643,6 +646,14 @@ z3_released() {
     # 0.3: the list is the helper's, changed by an administrator.
     *) sudo -n "$helper" admin set-protected /Applications/Safari.app "$fixture" || { echo "the released helper did not take the list"; return 1; } ;;
   esac
+  # What the released version left of the field's settings (its fixes run right after its helper
+  # starts): z3_fixes is a check of this build's helper only while they are as z3_field made them.
+  sleep 5
+  z3_fact released "locationServices=$(ls_value)" "locationServicesInEffect=$(ls_effect)" "computerName=$(name_value ComputerName)" \
+    "localHostName=$(name_value LocalHostName)" "hostName=$(name_value HostName)"
+  if [ -n "$field_set" ] && { [ "$(ls_value)" != 1 ] || [ "$(name_value ComputerName)" != "$field_computer" ]; }; then
+    echo "note: $released changed the field's settings itself (Location Services read $(ls_value), the computer name '$(name_value ComputerName)'): the fixes check below then starts from its work"
+  fi
 }
 
 z3_install() {
