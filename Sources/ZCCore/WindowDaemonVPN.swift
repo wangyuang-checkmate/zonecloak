@@ -131,6 +131,16 @@ extension Page {
     }
 }
 
+extension WindowAction {
+    /// Whether the action has a program outside ZoneCloak do something: the VPN's own tool is run
+    /// to connect. The macOS layer takes such an action from a click in the window only, never
+    /// from `debug press` or any other word of the command line.
+    public var runsClientCommand: Bool {
+        if case .connectClient = self { return true }
+        return false
+    }
+}
+
 extension AgentHost {
     /// A host that knows no VPN with its own daemon hands back nothing: the exit check goes on
     /// without that evidence after its wait.

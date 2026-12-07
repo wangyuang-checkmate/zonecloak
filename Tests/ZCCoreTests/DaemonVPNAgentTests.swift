@@ -777,3 +777,75 @@ final class DaemonVPNAgentTests: XCTestCase {
         XCTAssertEqual(evidence(reported: "10.64.0.1"), .unverified, "a private address is not an exit")
     }
 }
+
+/// `AgentService` with a VPN that has its own daemon: whose word is asked for as evidence.
+final class DaemonVPNServiceTests: XCTestCase {
+    private var home: URL!
+    private var store: Store!
+    private var host: FakeAgentHost!
+
+    override func setUp() {
+        super.setUp()
+        home = FileManager.default.temporaryDirectory.appendingPathComponent("zc-daemon-vpn-\(UUID().uuidString)", isDirectory: true)
+        store = Store(home: home)
+        XCTAssertNoThrow(try store.prepare())
+        XCTAssertTrue(store.acquireLock())
+        host = FakeAgentHost()
+        host.store = store
+    }
+
+    override func tearDown() {
+        store.releaseLock()
+        try? FileManager.default.removeItem(at: home)
+        super.tearDown()
+    }
+
+    private func run(_ seconds: Double) {
+        let service = AgentService(store: store, host: host, catalog: ExitFollowSim.catalog, version: "0.4.0", language: .en,
+                                   startedByLaunchd: true, seed: 3)
+        service.start()
+        let end = host.mono + seconds
+        var rounds = 0
+        while host.mono < end {
+            rounds += 1
+            precondition(rounds < 100_000)
+            host.mono = min(end, max(host.wakeAt ?? end, host.mono))
+            if let wake = host.wakeAt, wake <= host.mono {
+                host.wakeAt = nil
+                service.wake()
+            } else if host.mono >= end {
+                break
+            }
+        }
+    }
+
+    private var submitted: [ExitProposalSubmission] {
+        host.sent.compactMap { if case .submitExit(let submission) = $0 { return submission } else { return nil } }
+    }
+
+    func testTheDaemonIsAskedForItsExitInPlaceOfAListOfConnections() {
+        host.observation = DaemonVPNSim().observation
+        host.exitAddress = "203.0.113.9"
+        host.daemonExit = IPAddress("203.0.113.9")
+        run(60)
+        XCTAssertFalse(host.daemonExitReads.isEmpty)
+        XCTAssertEqual(Set(host.daemonExitReads), ["mullvad"])
+        XCTAssertEqual(host.connectionReads, 0, "this kind lists no connections")
+        XCTAssertEqual(submitted.first?.evidence, .daemonExit)
+    }
+
+    func testAnotherAddressFromTheDaemonIsNoEvidence() {
+        host.observation = DaemonVPNSim().observation
+        host.exitAddress = "203.0.113.9"
+        host.daemonExit = IPAddress("203.0.113.77")
+        run(60)
+        XCTAssertFalse(host.daemonExitReads.isEmpty)
+        XCTAssertEqual(submitted.first?.evidence, .unverified)
+    }
+
+    func testAClashTypeClientIsAskedForItsConnectionsAsBefore() {
+        run(60)
+        XCTAssertGreaterThan(host.connectionReads, 0)
+        XCTAssertEqual(host.daemonExitReads, [])
+    }
+}
