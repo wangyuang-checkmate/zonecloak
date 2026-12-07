@@ -1,0 +1,10 @@
+drwxr-xr-x   3 root  wheel        96 Dec  7 10:30 /Applications/Mullvad VPN.app
+drwxr-xr-x   9 root  wheel       288 Nov 14 08:36 /Applications/Mullvad VPN.app/Contents
+drwxr-xr-x   3 root  wheel        96 Nov 14 08:35 /Applications/Mullvad VPN.app/Contents/MacOS
+drwxr-xr-x  70 root  wheel      2240 Nov 14 08:35 /Applications/Mullvad VPN.app/Contents/Resources
+-rwxr-xr-x   1 root  wheel   9954720 Nov 14 08:35 /Applications/Mullvad VPN.app/Contents/Resources/mullvad
+-rwxr-xr-x   1 root  wheel  32591984 Nov 14 08:35 /Applications/Mullvad VPN.app/Contents/Resources/mullvad-daemon
+-rw-r--r--   1 root  wheel      1139 Dec  7 10:30 /Library/LaunchDaemons/net.mullvad.daemon.plist
+lrwxr-xr-x   1 root  admin        56 Dec  7 10:30 /usr/local/bin/mullvad -> /Applications/Mullvad VPN.app/Contents/Resources/mullvad
+--- sockets
+srwxrw-rw-  1 root  daemon  0 Dec  7 10:30 /var/run/mullvad-vpn
