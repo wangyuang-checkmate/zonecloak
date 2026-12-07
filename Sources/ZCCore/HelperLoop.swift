@@ -202,6 +202,9 @@ public struct HelperLoopInput: Sendable {
     public var lastChange: Timestamp?
     /// The zone the helper last wrote, or found in place, since it started.
     public var writtenZone: ZoneID?
+    /// This helper started under a fresh update marker and the swap is not confirmed yet
+    /// (`HelperUpdate.onProbation`): what is frozen stays frozen and no zone is written.
+    public var updateProbation = false
     public var now: Timestamp
     /// The monotonic clock, which runs through sleep: the age of the agent's report.
     public var mono: Double
@@ -300,11 +303,13 @@ public enum HelperLoop {
                                 locationServices: input.report?.locationServicesEnabled ?? input.locationServicesFile,
                                 agentHeartbeatAge: age, agentRegistered: input.agentRegistered, power: lockPower,
                                 transition: input.transition, enabled: record.enabled && !sessionEnding, now: input.now)
-        let lock = LockPolicy.decide(inputs, previous: input.previous, limits: input.limits)
+        let decided = LockPolicy.decide(inputs, previous: input.previous, limits: input.limits)
+        let lock = input.updateProbation ? HelperUpdate.probationLock(decided: decided, previous: input.previous, enabled: inputs.enabled) : decided
         let zone = zoneAction(record: record, linkText: input.linkText, writtenZone: input.writtenZone, transition: input.transition,
                               sessionEnding: sessionEnding, now: input.now)
         return HelperLoopOutcome(exit: composed.exit, basis: composed.basis, pair: composed.pair, inputs: inputs, lock: lock,
-                                 power: power, guardDecision: zone.guardDecision, zoneAction: zone.action)
+                                 power: power, guardDecision: zone.guardDecision,
+                                 zoneAction: input.updateProbation ? nil : zone.action)
     }
 
     /// The DNS server on this Mac answers for the VPN client. What settles it is the agent's probe:
