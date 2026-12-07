@@ -155,9 +155,20 @@ final class SigstoreGeneratorTests: XCTestCase {
         // Bare text where a UTF8String belongs is not a value.
         XCTAssertEqual(try refusal(["--unwrapped", "15"]), .identityMissing)
         XCTAssertEqual(try refusal(["--unwrapped", "20"]), .identityMissing)
-        // A commit that is not one.
+        // A commit that is not one: a name, capitals, a short or an over-long run of digits.
         XCTAssertEqual(try refusal(["--commit", "main"]), .identityMissing)
         XCTAssertEqual(try refusal(["--commit", String(repeating: "AB", count: 20)]), .identityMissing)
+        XCTAssertEqual(try refusal(["--commit", "0123abc"]), .identityMissing)
+        XCTAssertEqual(try refusal(["--commit", String(repeating: "ab", count: 21)]), .identityMissing)
+        XCTAssertNil(try refusal(["--commit", String(repeating: "ab", count: 32)]), "a SHA-256 repository's commit")
+        // A value that is empty, has a space or a byte beyond ASCII in it, or is longer than any
+        // real one is no value: said so, rather than left to fail some comparison further on.
+        XCTAssertEqual(try refusal(["--trigger", ""]), .identityMissing)
+        XCTAssertEqual(try refusal(["--runner", "self hosted"]), .identityMissing)
+        XCTAssertEqual(try refusal(["--runner", "self-hosted\n"]), .identityMissing)
+        XCTAssertEqual(try refusal(["--runner", "self-hostéd"]), .identityMissing)
+        XCTAssertEqual(try refusal(["--runner", String(repeating: "x", count: 513)]), .identityMissing)
+        XCTAssertEqual(try refusal(["--runner", String(repeating: "x", count: 512)]), .runnerEnvironment)
     }
 
     func testEachWrongStatementAboutTheFileIsRefused() throws {
