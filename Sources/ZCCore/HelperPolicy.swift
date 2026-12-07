@@ -177,6 +177,10 @@ public struct ExitProposalSubmission: Equatable, Sendable, Codable, CustomString
         case unverified
         /// It listed the connection as going out directly.
         case direct
+        /// A VPN with its own daemon has no list of connections: its daemon reported, as its own
+        /// exit, the very address the echo saw. Counts as through a node only while the helper
+        /// sees that daemon and a tunnel on the route itself (`DaemonVPNPolicy.vouchesForExit`).
+        case daemonExit
     }
 
     public var ip: IPAddress
@@ -681,8 +685,11 @@ public enum HelperPolicy {
 
     /// Takes or refuses one submission; the rules and their order are at the top of this file.
     /// `record` changes only when a zone is accepted, or when following stops.
+    ///
+    /// `daemonVouches` is the helper's own word on a VPN with its own daemon
+    /// (`DaemonVPNPolicy.vouchesForExit`): without it, evidence `.daemonExit` shows nothing.
     public static func consider(_ proposal: ExitProposalSubmission, record: inout HelperRecord, now: Timestamp,
-                                catalog: ZoneCatalog) -> HelperVerdict {
+                                catalog: ZoneCatalog, daemonVouches: Bool = false) -> HelperVerdict {
         guard record.enabled else { return .refuse(.disabled) }
         guard isInternetAddress(proposal.ip) else { return .refuse(.invalidAddress) }
         if record.home?.matches(ip: proposal.ip) == true { return .refuse(.homeNetwork) }
@@ -694,7 +701,8 @@ public enum HelperPolicy {
         // client listed the echo as going through a node, or the fingerprint knows home addresses
         // of the address's family and (rule 3) this one is none of them. (Every exit the agent
         // measures is IPv4; an IPv4 fingerprint says nothing about an IPv6 address.)
-        if let own = record.originals.zone, ZoneCatalog.equivalent(own, zone), proposal.evidence != .throughNode,
+        let throughNode = proposal.evidence == .throughNode || (proposal.evidence == .daemonExit && daemonVouches)
+        if let own = record.originals.zone, ZoneCatalog.equivalent(own, zone), !throughNode,
            record.home?.knows(proposal.ip.family) != true {
             return .refuse(.homeZone)
         }
