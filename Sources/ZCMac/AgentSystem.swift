@@ -12,8 +12,8 @@ import ZCCore
 
 // MARK: - The VPN client, read every two seconds
 
-/// Reads the client: a full discovery (`ClientFacts.observe`), or only the interfaces the last
-/// discovery found (a few local GETs). Blocking; use from one serial queue.
+/// Reads the client: a full discovery (`ClientFacts.discover`), or only the interfaces the last
+/// discovery found (`ClientFacts.examine`: a few local GETs). Blocking; use from one serial queue.
 public final class ClientReader {
     private var candidates: [ClientCandidate] = []
     private var running: [KnownClient] = []

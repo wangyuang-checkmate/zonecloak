@@ -32,7 +32,8 @@ public struct ClientObservation: Equatable, Sendable {
         /// Read from a control interface: which client (when known), how it was found, and what
         /// it says.
         case read(ClientState, core: ClientCore, clientID: String?, source: DiscoverySource)
-        /// Several answered and disagree: none of them is believed.
+        /// Several answered and disagree: none of them is believed. (Cores with their TUN off
+        /// that the system proxy points at beside a tunnel never end here: `ClientProbe.examine`.)
         case conflicting
     }
 
@@ -121,8 +122,15 @@ public enum ClientProbe {
     ///   the system proxy leave through its node, and so does the exit check; everything else
     ///   leaves by the tunnel. What it says goes before every other answer: its TUN being off
     ///   keeps the protected apps frozen, and turning its TUN on or the system proxy off ends that.
-    /// - Otherwise only answers from a core that may carry the tunnel's traffic count
-    ///   (`mayCarry`), and one that names the tunnel goes before one that does not say.
+    ///   Of several such cores that disagree (the HTTP entry at one, the SOCKS entry at another)
+    ///   one is still taken, since the TUN of each is off: one that does not send everything
+    ///   through a node before one that does, then the one tried first.
+    /// - Otherwise only answers from a core that may carry the tunnel's traffic (`mayCarry`) or
+    ///   that the system proxy points at count, and one that names the tunnel goes before one
+    ///   that does not. A core the system proxy points at whose TUN is on under another name
+    ///   (another VPN took the routes afterwards) still takes the connections of the apps that
+    ///   follow the proxy: its mode stands when it is the only answer. It goes before no other
+    ///   answer: it carries no clientTunOff, the one reason that holds whatever the others say.
     /// When none is left, nothing was read.
     public static func examine(running: [KnownClient], candidates: [ClientCandidate], tunInterface: String? = nil,
                                systemProxyPorts: Set<Int> = [], fetch: Fetch) -> ClientExamination {
@@ -137,18 +145,24 @@ public enum ClientProbe {
             }
         }
         if let tunnel = tunInterface, EnvironmentParse.path(ofInterface: tunnel) == .tunnel {
-            let proxying = answers.filter { $0.state.tunEnabled == false && !$0.proxyPorts.isDisjoint(with: systemProxyPorts) }
-            if !proxying.isEmpty {
-                answers = proxying
+            // Whether the system proxy points at the core that listens on these ports: whatever
+            // its TUN, the apps that follow the proxy send their connections there.
+            func proxied(_ ports: Set<Int>) -> Bool { !ports.isDisjoint(with: systemProxyPorts) }
+            let proxying = answers.filter { $0.state.tunEnabled == false && proxied($0.proxyPorts) }
+            if let taken = proxying.first(where: { !$0.state.sendsEverythingThroughANode }) ?? proxying.first {
+                // Believing none of them because they disagree would leave no client reason at
+                // all, although clientTunOff is true of each. The one taken is the first that
+                // says this state, so it is also the interface that is believed.
+                answers = proxying.filter { $0.state == taken.state }
             } else {
                 // Every trusted socket is tried and every core of this user asked, so a core the
                 // user started by hand or one an old client left running answers too. Believed
                 // while another client's tunnel carries the traffic, its rule mode and TUN off
-                // would keep the apps frozen for good (field review VC-6): with its TUN off and
-                // no system proxy pointing at it, nothing reaches it. A default route that is not
-                // a tunnel sets nothing aside: a client with its TUN off may be carrying traffic
-                // through the system proxy.
-                answers = answers.filter { mayCarry($0.state, through: tunnel) }
+                // would keep the apps frozen for good (field review VC-6): with its TUN off, or
+                // on under another name, and no system proxy pointing at it, nothing reaches it.
+                // A default route that is not a tunnel sets nothing aside: a client with its TUN
+                // off may be carrying traffic through the system proxy.
+                answers = answers.filter { mayCarry($0.state, through: tunnel) || proxied($0.proxyPorts) }
                 let naming = answers.filter { $0.state.tunDevice == tunnel }
                 if !naming.isEmpty { answers = naming }
             }
@@ -168,7 +182,9 @@ public enum ClientProbe {
     /// Whether a client that says `state` may be the one whose tunnel carries traffic that leaves
     /// by `tunnel`: not with its TUN off (even when it names that tunnel: mihomo repeats its
     /// settings while its TUN is not running), nor with a TUN of another name. One that does not
-    /// say may be: sing-box never does, and Surge's answer has no TUN in it.
+    /// say may be: sing-box never does, and Surge's answer has no TUN in it. A core that carries
+    /// none of the tunnel's traffic still speaks for the apps that follow the system proxy when
+    /// that points at it (`examine`).
     static func mayCarry(_ state: ClientState, through tunnel: String) -> Bool {
         if state.tunEnabled == false { return false }
         if let device = state.tunDevice, device != tunnel { return false }
