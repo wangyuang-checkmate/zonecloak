@@ -36,11 +36,15 @@ extension Helper {
         factsQueue.async { [self] in
             let facts = EnvironmentProbe.collect()
             let environment = HelperEnvironment(facts: facts)
-            let resolver = ClientIdentity.resolverOwnerIsClient(resolvers: Helper.dnsServers(), listeners: ResolverSockets.listeners())
+            // The servers this reading is about: the agent's fake-IP word counts only while it was
+            // probed under these (`HelperLoop.probedFakeIP`).
+            let servers = Helper.dnsServers()
+            let resolver = ClientIdentity.resolverOwnerIsClient(resolvers: servers, listeners: ResolverSockets.listeners())
             let location = Helper.locationServicesFromFile()
             core.async {
                 guard generation == self.factsGeneration else { return }
                 self.environment = (environment, self.clock.now())
+                self.readDNSServers = servers
                 self.resolverOwnerIsClient = resolver
                 self.locationServicesFile = location
                 self.factsRunning = false
@@ -58,7 +62,10 @@ extension Helper {
         }
     }
 
-    /// The system's DNS servers (`State:/Network/Global/DNS`, as EnvironmentProbe reads them).
+    /// The system's DNS servers (`State:/Network/Global/DNS`, as EnvironmentProbe reads them). The
+    /// agent reads the same key around its fake-IP probe (`AgentReads.probeDNS`) and the two lists
+    /// are compared by their digest: both must read this key, in this form, and give an empty list
+    /// when there is none.
     static func dnsServers() -> [String] {
         guard let store = SCDynamicStoreCreate(nil, HelperNames.label as CFString, nil, nil),
               let value = SCDynamicStoreCopyValue(store, "State:/Network/Global/DNS" as CFString) as? [String: Any],

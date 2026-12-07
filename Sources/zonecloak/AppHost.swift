@@ -98,7 +98,7 @@ final class AppHost: AgentHost {
         }
     }
 
-    func probeDNS(completion: @escaping (Bool?) -> Void) { AgentReads.probeDNS(completion: completion) }
+    func probeDNS(completion: @escaping (DNSProbe.Reading) -> Void) { AgentReads.probeDNS(completion: completion) }
     func readLocationServices(completion: @escaping (Bool?) -> Void) { AgentReads.locationServices(completion: completion) }
 
     // MARK: The own freeze

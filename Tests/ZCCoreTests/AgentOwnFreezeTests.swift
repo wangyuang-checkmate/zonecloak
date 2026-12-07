@@ -217,14 +217,74 @@ final class AgentOwnFreezeTests: XCTestCase {
         host.helperAnswers = true
         advance(agent, 10)
         XCTAssertEqual(continued, [], "no SIGCONT to a process the agent did not stop")
-        // The process at 400 is known to be another: its record goes. The kernel tells the agent nothing
-        // about root's 401, which might still be the process stopped: its record stays for the next run.
-        XCTAssertEqual(onDisk.map(\.pid), [401])
-        // Once that pid is free again, the record is known to be done.
-        host.table.removeAll { $0.pid == 401 }
-        let next = service()
+        // The process at 400 is known to be another: its record goes. So does 401's: the kernel refuses
+        // (EPERM) to tell the agent about another user's process only, and a process the agent stopped
+        // runs as the agent's user and cannot change that while stopped (review BRANCH-RUNTIME-1).
+        XCTAssertTrue(onDisk.isEmpty, "a record of a pid another user's process holds would be tried at every run")
+        XCTAssertFalse(host.lines.contains { $0.contains("could not be looked at") }, "\(host.lines)")
+        XCTAssertFalse(agent.snapshot.agentFreezes)
+        // The next run does not start with the freeze held for a process that is not the agent's.
+        let next = AgentService(store: store, host: host, catalog: ExitFollowSim.catalog, version: "0.3.0", language: .en,
+                                startedByLaunchd: true, seed: 3)
+        XCTAssertEqual(next.agent.ownFreeze, AgentOwnFreeze.none)
+        next.start()
         advance(next, 10)
         XCTAssertEqual(continued, [])
         XCTAssertTrue(onDisk.isEmpty)
+    }
+
+    /// The kernel refuses the SIGCONT itself (EPERM) although the look showed the recorded process of
+    /// the agent's own user: it would have refused the SIGSTOP from the same credentials too (SIGCONT
+    /// is the signal the kernel lets through more easily, never less), so the agent does not hold that
+    /// process stopped, and its record is not kept to be tried at every run (review BRANCH-RUNTIME-1).
+    func testAProcessWhoseSIGCONTTheKernelRefusesIsNotKeptOnRecord() {
+        host.table = [chrome(400), chrome(401, start: 11)]
+        let agent = frozenAgent()
+        XCTAssertEqual(stoppedBySignal, [400, 401])
+        host.continueRefusals = [401: EPERM]
+        host.helperAnswers = true
+        advance(agent, 10)
+        XCTAssertEqual(continued, [400])
+        XCTAssertTrue(onDisk.isEmpty, "nothing is left on record")
+        XCTAssertTrue(host.lines.contains("ZoneCloak let 1 processes it had stopped itself go on"), "\(host.lines)")
+        XCTAssertEqual(AgentService(store: store, host: host, catalog: ExitFollowSim.catalog, version: "0.3.0", language: .en,
+                                    startedByLaunchd: true, seed: 3).agent.ownFreeze, AgentOwnFreeze.none)
+    }
+
+    /// Any other failure of the SIGCONT says nothing about the process: its record stays for the next run.
+    func testAProcessWhoseSIGCONTFailedForAnotherReasonStaysOnRecord() {
+        host.table = [chrome(400), chrome(401, start: 11)]
+        let agent = frozenAgent()
+        host.continueRefusals = [401: EINVAL]
+        host.helperAnswers = true
+        advance(agent, 10)
+        XCTAssertEqual(continued, [400])
+        XCTAssertEqual(onDisk.map(\.pid), [401])
+        XCTAssertTrue(host.lines.contains { $0.contains("let 1 processes") && $0.contains("1 could not be looked at") }, "\(host.lines)")
+    }
+
+    // MARK: - The log line of a pass without a table
+
+    /// "The process table could not be read" is said once per own freeze, and an own freeze that ends
+    /// by leaving the processes to the helper is over like one that ends in a thaw: the next one,
+    /// again without a table, says it again (review BRANCH-RUNTIME-2). Without the line the log reads
+    /// "ZoneCloak freezes the protected apps itself" and shows no sign that nothing was stopped.
+    func testAnOwnFreezeLeftToTheHelperStartsTheNextOneWithAFreshLogLine() {
+        host.table = [chrome(400)]
+        host.tableRead = .unreadable
+        let agent = frozenAgent()
+        let missing = { self.host.lines.filter { $0.contains("process table could not be read") }.count }
+        XCTAssertEqual(missing(), 1)
+        // The helper answers again, and its lock holds: the agent leaves the processes to it.
+        host.status.lock = LockState(frozen: true, reasons: [.exitUnconfirmed], since: 0)
+        host.helperAnswers = true
+        advance(agent, 10)
+        XCTAssertTrue(host.lines.contains("the system helper answers again and holds the protected apps"), "\(host.lines)")
+        // Silent again, the table still unreadable: the second own freeze says so too.
+        host.helperAnswers = false
+        advance(agent, 25)
+        XCTAssertTrue(agent.snapshot.agentFreezes)
+        XCTAssertEqual(host.lines.filter { $0.contains("freezes the protected apps itself") }.count, 2)
+        XCTAssertEqual(missing(), 2, "each own freeze that stops nothing says so: \(host.lines)")
     }
 }

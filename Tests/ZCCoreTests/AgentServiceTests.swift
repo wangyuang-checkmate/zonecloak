@@ -36,6 +36,8 @@ final class FakeAgentHost: AgentHost {
     var tableReads = 0
     /// Pids the kernel tells the agent nothing about at a thaw.
     var unreadablePids: Set<Int32> = []
+    /// Pids whose SIGCONT the kernel refuses, with the errno it gives.
+    var continueRefusals: [Int32: Int32] = [:]
     var signals: [(pids: [Int32], stop: Bool)] = []
     /// What agent.json held each time a SIGSTOP went out, and each time a SIGCONT did.
     var recordsAtStop: [[FrozenRecord]] = []
@@ -121,7 +123,9 @@ final class FakeAgentHost: AgentHost {
     func testHooksEnabled() -> Bool { testHooks }
 
     func readClientConnections(completion: @escaping ([ClientConnection], [String: ClientProxy]) -> Void) {}
-    func probeDNS(completion: @escaping (Bool?) -> Void) { completion(true) }
+    /// What the fake-IP probe gives: the client's fake addresses, under the DNS server on this Mac.
+    var dnsReading = DNSProbe.Reading(fakeIP: true, servers: DNSProbe.digest(servers: ["127.0.0.1"]))
+    func probeDNS(completion: @escaping (DNSProbe.Reading) -> Void) { completion(dnsReading) }
     func readLocationServices(completion: @escaping (Bool?) -> Void) { completion(false) }
 
     func ownProcesses() -> (table: [ProcessEntry], stopped: Set<Int32>)? {
@@ -148,11 +152,16 @@ final class FakeAgentHost: AgentHost {
     func continueOwn(_ record: FrozenRecord) -> AgentFreezer.ThawResult {
         AgentFreezer.continueRecord(record, ownUID: userID, look: { pid in
             if self.unreadablePids.contains(pid) { return .unreadable }
-            // The process holding the pid now is the one that started last.
-            guard let entry = self.table.filter({ $0.pid == pid }).max(by: { $0.startTime < $1.startTime }) else { return .gone }
-            // The kernel tells a user about that user's own processes only.
-            return entry.uid == self.userID ? .running(start: entry.startTime, uid: entry.uid) : .unreadable
+            // The process holding the pid now is the one that started last. None: "no such process",
+            // through the mapping the macOS layer goes through (`AgentProcesses.lookAt`).
+            guard let entry = self.table.filter({ $0.pid == pid }).max(by: { $0.startTime < $1.startTime }) else {
+                return AgentFreezer.Look.failed(errno: ESRCH)
+            }
+            // The kernel tells a user about that user's own processes only: EPERM for anyone else's.
+            return entry.uid == self.userID ? .running(start: entry.startTime, uid: entry.uid) : AgentFreezer.Look.failed(errno: EPERM)
         }, send: { pid in
+            // What kill() says: its errno for a pid the test makes it refuse, and nothing is signalled.
+            if let refusal = self.continueRefusals[pid] { return refusal }
             self.signals.append(([pid], false))
             self.stopped.remove(pid)
             self.recordsAtContinue.append(self.store?.loadAgentState(now: self.wall).ownFreeze.records ?? [])

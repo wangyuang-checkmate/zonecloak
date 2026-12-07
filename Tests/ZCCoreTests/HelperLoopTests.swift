@@ -21,18 +21,24 @@ final class HelperLoopTests: XCTestCase {
         HelperEnvironment(conditions: [], dnsPaths: [.tunnel], automaticZone: false, uplinkHasIPv4: true, globalIPv6OutsideTunnel: false)
     }
 
+    /// The system's DNS servers in these tests, as the agent's probe ran under them and as the
+    /// helper reads them, unless a test says otherwise.
+    private let servers = ["127.0.0.1"]
+
     private func report(_ exit: ExitState = .confirmed("Asia/Tokyo"), epoch: Int = 7, mode: ClientMode = .global, tun: Bool? = true,
-                        fakeIP: Bool? = true, location: Bool? = false) -> AgentReport {
+                        fakeIP: Bool? = true, probedUnder: [String]?? = .none, location: Bool? = false) -> AgentReport {
         AgentReport(version: "0.3.0", exit: exit,
                     client: ClientSummary(status: .read, mode: mode, tunEnabled: tun, nodeEpoch: epoch),
-                    dnsFakeIP: fakeIP, locationServicesEnabled: location)
+                    dnsFakeIP: fakeIP, locationServicesEnabled: location,
+                    dnsServersDigest: fakeIP == nil ? nil : (probedUnder ?? servers).map { DNSProbe.digest(servers: $0) })
     }
 
     /// A Mac where everything is in order: the exit confirmed and accepted, the link holding it.
     private func input(report: AgentReport? = nil, reportAt: Double? = 100, mono: Double = 101, previous: LockState? = nil,
                        environment: HelperEnvironment?? = .none, link: String? = nil, power: HelperPower = .awake,
                        session: HelperSessionState = HelperSessionState(), transition: Bool = false, written: ZoneID? = "Asia/Tokyo",
-                       record: HelperRecord? = nil, resolver: Bool? = nil, locationFile: Bool? = nil, now: Timestamp? = nil) -> HelperLoopInput {
+                       record: HelperRecord? = nil, resolver: Bool? = nil, dnsServers: [String]?? = .none, locationFile: Bool? = nil,
+                       lastChange: Timestamp? = nil, now: Timestamp? = nil) -> HelperLoopInput {
         let report = report ?? self.report()
         var guardState = NodeEpochGuard()
         guardState.observe(report)
@@ -40,7 +46,8 @@ final class HelperLoopTests: XCTestCase {
                                report: report, reportAt: reportAt, nodeGuard: guardState, lastSubmission: submission,
                                lastVerdict: .accept(tokyo), environment: environment ?? clear, resolverOwnerIsClient: resolver,
                                linkText: link ?? tokyoLink, locationServicesFile: locationFile, agentRegistered: true, power: power,
-                               transition: transition, session: session, lastChange: nil, writtenZone: written, now: now ?? t0, mono: mono)
+                               transition: transition, session: session, lastChange: lastChange, writtenZone: written, now: now ?? t0,
+                               mono: mono, dnsServers: dnsServers ?? servers)
     }
 
     func testAConfirmedAcceptedExitWithTheZoneInPlaceIsNotFrozen() {
@@ -186,6 +193,67 @@ final class HelperLoopTests: XCTestCase {
         let mixed = HelperEnvironment(conditions: [.dnsUnknown, .dnsOutsideTunnel], dnsPaths: [.local, .physical], automaticZone: false,
                                       uplinkHasIPv4: true, globalIPv6OutsideTunnel: false)
         XCTAssertTrue(HelperLoop.decide(input(environment: mixed, resolver: true)).lock.frozen)
+    }
+
+    private var localDNS: HelperEnvironment {
+        HelperEnvironment(conditions: [.dnsUnknown], dnsPaths: [.local], automaticZone: false, uplinkHasIPv4: true,
+                          globalIPv6OutsideTunnel: false)
+    }
+
+    /// The agent's last report can be from before a change of the network the helper has already
+    /// read (review LOCK-1): the system DNS was the tunnel's, answered with fake addresses, and is a
+    /// plain forwarder on this Mac now. That word is one on the DNS before the change. It must not
+    /// make the new server the client's, least of all against root's own "not the client's code".
+    func testAFakeIPWordProbedUnderOtherDNSServersIsNoWordOnTheServersNow() {
+        let before = report(probedUnder: ["198.18.0.2"])
+        for owner in [false, nil, true] as [Bool?] {
+            let outcome = HelperLoop.decide(input(report: before, reportAt: 100, mono: 103, environment: localDNS, resolver: owner,
+                                                  dnsServers: ["127.0.0.1"], lastChange: t0 - 1))
+            XCTAssertTrue(outcome.lock.frozen, "owner \(String(describing: owner)): frozen until the agent has probed the DNS in effect")
+            XCTAssertTrue(outcome.lock.reasons.contains(.dnsUnknown))
+            XCTAssertNotEqual(outcome.inputs.localResolverIsClient, true)
+        }
+        // Root's "not the client's code" is a no again once the fake-IP word is not about this DNS.
+        XCTAssertEqual(HelperLoop.decide(input(report: before, environment: localDNS, resolver: false)).inputs.localResolverIsClient, false)
+        // The agent probed the DNS in effect now: its word counts, whoever listens on port 53.
+        let after = report(probedUnder: ["127.0.0.1"])
+        for owner in [false, nil, true] as [Bool?] {
+            XCTAssertFalse(HelperLoop.decide(input(report: after, environment: localDNS, resolver: owner, dnsServers: ["127.0.0.1"])).lock.frozen)
+        }
+        // And a "not fake-IP" probed under the servers now is a no.
+        XCTAssertEqual(HelperLoop.decide(input(report: report(fakeIP: false), environment: localDNS, resolver: true)).inputs.localResolverIsClient,
+                       false)
+    }
+
+    func testTheFakeIPWordCountsOnlyWithTheServersItWasProbedUnder() {
+        let word = report(probedUnder: ["127.0.0.1", "198.18.0.2"])
+        XCTAssertEqual(HelperLoop.probedFakeIP(report: word, dnsServers: ["127.0.0.1", "198.18.0.2"]), true)
+        // Other servers, fewer, more, or the same in another order (the order they are asked in).
+        for now in [["127.0.0.1"], ["198.18.0.2", "127.0.0.1"], ["127.0.0.1", "198.18.0.2", "192.0.2.53"], ["127.0.0.2", "198.18.0.2"], []] {
+            XCTAssertNil(HelperLoop.probedFakeIP(report: word, dnsServers: now), "\(now.count) servers")
+        }
+        // The helper has not read the servers yet: no word.
+        XCTAssertNil(HelperLoop.probedFakeIP(report: word, dnsServers: nil))
+        XCTAssertTrue(HelperLoop.decide(input(environment: localDNS, resolver: true, dnsServers: .some(nil))).lock.frozen)
+        // A report that does not say what it was probed under (an agent from before 0.3.1): no word.
+        let old = report(probedUnder: .some(nil))
+        XCTAssertNil(old.dnsServersDigest)
+        XCTAssertNil(HelperLoop.probedFakeIP(report: old, dnsServers: ["127.0.0.1"]))
+        XCTAssertTrue(HelperLoop.decide(input(report: old, environment: localDNS, resolver: true)).lock.frozen)
+        // A "not fake-IP" from other servers is no word either; no probe, no report: none.
+        XCTAssertNil(HelperLoop.probedFakeIP(report: report(fakeIP: false, probedUnder: ["198.18.0.2"]), dnsServers: ["127.0.0.1"]))
+        XCTAssertEqual(HelperLoop.probedFakeIP(report: report(fakeIP: false), dnsServers: servers), false)
+        XCTAssertNil(HelperLoop.probedFakeIP(report: report(fakeIP: nil), dnsServers: servers))
+        XCTAssertNil(HelperLoop.probedFakeIP(report: nil, dnsServers: servers))
+        // No DNS server at all is a list like any other.
+        XCTAssertEqual(HelperLoop.probedFakeIP(report: report(probedUnder: []), dnsServers: []), true)
+    }
+
+    /// Where DNS does not go to a server on this Mac, the word is not asked for: a report probed
+    /// under other servers freezes nothing by itself.
+    func testAStaleFakeIPWordFreezesNothingWhereDNSGoesThroughTheTunnel() {
+        let outcome = HelperLoop.decide(input(report: report(probedUnder: ["192.0.2.53"]), dnsServers: ["198.18.0.2"]))
+        XCTAssertFalse(outcome.lock.frozen)
     }
 
     func testLocationServicesAreTakenFromTheAgentsReadingFirst() {

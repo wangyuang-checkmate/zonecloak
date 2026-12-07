@@ -33,6 +33,8 @@ final class AgentSim {
     var zone = "Asia/Tokyo"
     var country = "JP"
     var dnsAnswer: Bool? = true
+    /// The system's DNS servers while a probe runs; `nil`: the probe cannot tell.
+    var dnsServers: [String]? = ["198.18.0.2"]
     var locationServicesOn: Bool? = false
 
     private(set) var log: [(at: Double, action: ProtectionAgentAction)] = []
@@ -104,7 +106,7 @@ final class AgentSim {
         case .readClientConnections:
             break
         case .probeDNS:
-            schedule(.dnsProbed(dnsAnswer), after: 0.01)
+            schedule(.dnsProbed(dnsAnswer, under: dnsServers.map { DNSProbe.digest(servers: $0) }), after: 0.01)
         case .readLocationServices:
             schedule(.locationServices(locationServicesOn), after: 0.01)
         case .wake(let at):
@@ -545,6 +547,129 @@ final class ProtectionAgentTests: XCTestCase {
         XCTAssertNil(sim.agent.dnsFakeIP)
         sim.advance(1)
         XCTAssertEqual(sim.agent.dnsFakeIP, true)
+    }
+
+    /// Right after a change of the network or a wake the system's resolver can still answer from the
+    /// configuration before it. The agent probes at once, and once more two seconds after the change:
+    /// a word of the first probe that was the old DNS's is put right then, not a minute later
+    /// (review LOCK-1).
+    func testTheDNSIsProbedOnceMoreTwoSecondsAfterAChange() {
+        // Before the helper's thaw delay is over: a lock the change set is not lifted on the first word alone.
+        XCTAssertEqual(ProtectionAgentTiming().dnsSettle, 2)
+        XCTAssertLessThan(ProtectionAgentTiming().dnsSettle, LockLimits.defaultThawAfter)
+        for event in [ProtectionAgentEvent.networkChanged, .woke] {
+            let sim = AgentSim()
+            sim.advance(5)
+            XCTAssertEqual(sim.agent.dnsFakeIP, true)
+            sim.clear()
+            // The resolver answers the first probe as before the change.
+            sim.send(event)
+            sim.advance(1)
+            XCTAssertEqual(sim.probes.count, 1, "\(event)")
+            XCTAssertEqual(sim.agent.dnsFakeIP, true)
+            sim.dnsAnswer = false
+            sim.advance(1.5)
+            XCTAssertEqual(sim.probes.count, 2, "\(event): probed once more")
+            XCTAssertEqual(sim.probes.last ?? -1, 7, accuracy: 0.02, "\(event): two seconds after the change")
+            XCTAssertEqual(sim.agent.dnsFakeIP, false)
+            XCTAssertEqual(sim.heartbeats.last?.report.dnsFakeIP, false, "\(event): and the helper hears it at once")
+            // Then every minute again.
+            sim.advance(125)
+            XCTAssertEqual(sim.probes.count, 4, "\(event)")
+        }
+    }
+
+    /// Each word goes to the helper with the DNS servers it was probed under (review LOCK-1): the
+    /// helper may read a change of the network before the agent's report about it comes, and takes
+    /// the word only for the servers it reads itself.
+    func testTheReportSaysWhichDNSServersItsWordWasProbedUnder() {
+        let sim = AgentSim()
+        sim.advance(5)
+        let tunnel = DNSProbe.digest(servers: ["198.18.0.2"])
+        XCTAssertEqual(sim.agent.dnsProbedUnder, tunnel)
+        XCTAssertEqual(sim.heartbeats.last?.report.dnsFakeIP, true)
+        XCTAssertEqual(sim.heartbeats.last?.report.dnsServersDigest, tunnel)
+        XCTAssertEqual(HelperLoop.probedFakeIP(report: sim.heartbeats.last?.report, dnsServers: ["198.18.0.2"]), true)
+        // The system DNS becomes a server on this Mac that answers with fake addresses too. The word
+        // is the same; that it is one on the new servers is news for the helper, sent at once.
+        sim.dnsServers = ["127.0.0.1"]
+        sim.clear()
+        sim.send(.networkChanged)
+        XCTAssertNil(sim.agent.dnsProbedUnder, "forgotten with the word")
+        XCTAssertNil(sim.heartbeats.last?.report.dnsFakeIP)
+        XCTAssertNil(sim.heartbeats.last?.report.dnsServersDigest)
+        sim.advance(0.5)
+        let local = DNSProbe.digest(servers: ["127.0.0.1"])
+        XCTAssertEqual(sim.heartbeats.last?.report.dnsFakeIP, true)
+        XCTAssertEqual(sim.heartbeats.last?.report.dnsServersDigest, local)
+        XCTAssertFalse(sim.heartbeats.contains { $0.report.dnsServersDigest == tunnel }, "no report after the change names the servers before it")
+        XCTAssertEqual(HelperLoop.probedFakeIP(report: sim.heartbeats.last?.report, dnsServers: ["127.0.0.1"]), true)
+        XCTAssertNil(HelperLoop.probedFakeIP(report: sim.heartbeats.last?.report, dnsServers: ["198.18.0.2"]))
+        // The servers change with no notice of it reaching the agent: the next probe's word is one
+        // on the new servers, and the helper hears that at once though the word is the same.
+        sim.advance(30)
+        sim.dnsServers = ["127.0.0.1", "192.0.2.53"]
+        sim.clear()
+        sim.advance(60)
+        guard let first = sim.probes.first else { return XCTFail("no probe in a minute") }
+        let told = sim.heartbeats.first { $0.report.dnsServersDigest == DNSProbe.digest(servers: ["127.0.0.1", "192.0.2.53"]) }
+        XCTAssertEqual(told?.at ?? -1, first + 0.01, accuracy: 0.001, "sent with the probe's answer, not with the next heartbeat")
+    }
+
+    /// A probe that cannot tell which servers it ran under still gives the window its word; the
+    /// report carries no servers with it, and the helper takes no word from it.
+    func testAWordWithoutItsServersIsNoWordForTheHelper() {
+        let sim = AgentSim { $0.dnsServers = nil }
+        sim.advance(5)
+        XCTAssertEqual(sim.agent.dnsFakeIP, true)
+        XCTAssertNil(sim.agent.dnsProbedUnder)
+        XCTAssertEqual(sim.heartbeats.last?.report.dnsFakeIP, true)
+        XCTAssertNil(sim.heartbeats.last?.report.dnsServersDigest)
+        XCTAssertNil(HelperLoop.probedFakeIP(report: sim.heartbeats.last?.report, dnsServers: []))
+        // A probe that did not complete leaves neither a word nor servers.
+        sim.dnsServers = ["127.0.0.1"]
+        sim.dnsAnswer = nil
+        sim.send(.networkChanged)
+        sim.advance(5)
+        XCTAssertNil(sim.agent.dnsFakeIP)
+        XCTAssertNil(sim.agent.dnsProbedUnder)
+        XCTAssertNil(sim.heartbeats.last?.report.dnsServersDigest)
+    }
+
+    /// The answer of a probe that began before a change is not taken, and neither are its servers.
+    func testAProbeBegunBeforeAChangeLeavesNeitherWordNorServers() {
+        let sim = AgentSim()
+        // The first probe was answered at 0.01, the second begins a minute later and takes 0.01 too.
+        sim.advance(60.012)
+        XCTAssertEqual(sim.probes.count, 2, "the second probe is under way")
+        sim.dnsAnswer = false
+        sim.dnsServers = ["127.0.0.1"]
+        sim.clear()
+        sim.send(.networkChanged)
+        XCTAssertTrue(sim.probes.isEmpty, "owed, not sent beside the one under way")
+        sim.advance(0.01)
+        XCTAssertNil(sim.agent.dnsFakeIP)
+        XCTAssertNil(sim.agent.dnsProbedUnder)
+        XCTAssertEqual(sim.probes.count, 1, "the probe owed went out with the answer of the one before")
+        sim.advance(1)
+        XCTAssertEqual(sim.agent.dnsFakeIP, false)
+        XCTAssertEqual(sim.agent.dnsProbedUnder, DNSProbe.digest(servers: ["127.0.0.1"]))
+        sim.advance(2)
+        XCTAssertEqual(sim.probes.count, 2, "and the change is still probed once more when it has settled")
+    }
+
+    /// A change that follows another within the two seconds moves the second probe on: it is made
+    /// two seconds after the last change, once.
+    func testTheSecondProbeFollowsTheLastOfSeveralChanges() {
+        let sim = AgentSim()
+        sim.advance(5)
+        sim.clear()
+        sim.send(.networkChanged)
+        sim.advance(1.5)
+        sim.send(.networkChanged)
+        sim.advance(10)
+        XCTAssertEqual(sim.probes.count, 3, "at once after each change, and once two seconds after the last")
+        XCTAssertEqual(sim.probes.last ?? -1, 8.5, accuracy: 0.02)
     }
 
     func testLocationServicesAreReadAndReported() {
