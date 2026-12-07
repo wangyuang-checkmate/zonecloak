@@ -24,13 +24,40 @@ public enum ClientFacts {
     /// Finds and asks the client's control interface. Blocks for a few seconds at most: never
     /// call it on the main thread.
     public static func observe(timeout: Double = 1.5) -> (facts: DiscoveryFacts, candidates: [ClientCandidate], observation: ClientObservation) {
+        let found = discover(timeout: timeout)
+        return (found.facts, found.candidates, found.examination.observation)
+    }
+
+    /// `observe`, with the interface whose answer was believed. Blocking in the same way.
+    public static func discover(timeout: Double = 1.5) -> (facts: DiscoveryFacts, candidates: [ClientCandidate], examination: ClientExamination) {
         let facts = gather()
         let candidates = ClientDiscovery.candidates(facts)
-        let observation = ClientProbe.observe(
-            running: ClientDiscovery.recognised(facts), candidates: candidates,
-            tunInterface: EnvironmentProbe.internetInterface().flatMap { EnvironmentParse.path(ofInterface: $0) == .tunnel ? $0 : nil },
+        return (facts, candidates, examine(running: ClientDiscovery.recognised(facts), candidates: candidates, timeout: timeout))
+    }
+
+    /// Asks the interfaces a discovery found, with what decides which core speaks for this Mac's
+    /// traffic (`ClientProbe.examine`): the interface the route to the internet leaves by, and
+    /// while that is a tunnel the ports on this Mac the system proxy points at. Blocking.
+    public static func examine(running: [KnownClient], candidates: [ClientCandidate], timeout: Double = 1.5) -> ClientExamination {
+        let tunnel = EnvironmentProbe.internetInterface().flatMap { EnvironmentParse.path(ofInterface: $0) == .tunnel ? $0 : nil }
+        return ClientProbe.examine(
+            running: running, candidates: candidates, tunInterface: tunnel,
+            systemProxyPorts: tunnel == nil ? [] : systemProxyPorts(timeout: timeout),
             fetch: { address, path, headers in LocalHTTP.get(address, path: path, headers: headers, timeout: timeout) })
-        return (facts, candidates, observation)
+    }
+
+    /// The ports on this Mac the system proxy points at (`ClientProbe.systemProxyPorts`). An
+    /// auto-configuration script is read only when it is served on this Mac: one GET to a
+    /// loopback address, as for a control interface.
+    static func systemProxyPorts(timeout: Double) -> Set<Int> {
+        guard let settings = EnvironmentProbe.proxySettings() else { return [] }
+        var script: String?
+        if let place = settings.scriptURL.flatMap({ ClientProbe.localScript(url: $0) }),
+           case .success(let answer) = LocalHTTP.get(place.address, path: place.path, timeout: timeout, limit: fileLimit),
+           answer.status == 200 {
+            script = String(decoding: answer.body, as: UTF8.self)
+        }
+        return ClientProbe.systemProxyPorts(entries: settings.entries, script: script)
     }
 
     static func homeDirectory() -> String {
