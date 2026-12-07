@@ -34,6 +34,18 @@ public protocol AgentHost: AgentRestoreHost {
     /// there, root's, and holds a pin, the test the connection to the helper makes. A copy of the
     /// app opened from the download, before any installer ran, finds none.
     func helperInstalled() -> Bool
+    /// launchd's job for the agent as it stands (`AgentJob`: its file, `launchctl print`,
+    /// `launchctl print-disabled`), read off the agent's thread. Asked by an agent that launchd
+    /// did not start (`AgentService.lookAtJob`).
+    func readAgentJob(completion: @escaping (AgentJob) -> Void)
+    /// Has launchd start its job's agent now (`launchctl kickstart`). `false` when launchd refused.
+    func kickstartAgentJob() -> Bool
+    /// Whether the agent's window is on the screen.
+    func windowIsOpen() -> Bool
+    /// Ends this process, which has left the agent to launchd's job and holds the state directory
+    /// no longer: nothing is saved and nothing is answered any more. With `askedForWindow` the
+    /// job's agent is brought to the front first, once it is there. It does not come back on a Mac.
+    func leaveToJob(askedForWindow: Bool)
     func fetch(_ request: SyncRequest, completion: @escaping (SyncAnswer) -> Void)
     func readClientConnections(completion: @escaping ([ClientConnection], [String: ClientProxy]) -> Void)
     /// The fake-IP probe: one lookup of a fresh random name through the system resolver, with the
@@ -117,6 +129,14 @@ public final class AgentService {
     private var lookedForHelper = false
     /// What the window and the status command say about the installation.
     private var installedAsShown: Bool? { lookedForHelper ? helperIsInstalled : nil }
+    /// This agent has left the agent to launchd's job and let go of the state directory
+    /// (`lookAtJob`): the process ends, and nothing is read, written or answered any more.
+    public private(set) var leftToJob = false
+    /// An answer about launchd's job is on its way.
+    private var jobLookPending = false
+    /// launchd refused to start its job when this agent left the agent to it: not tried again in
+    /// this run.
+    private var jobRefused = false
     /// Called when what the window and the menu show may have changed.
     public var onChange: (() -> Void)?
 
@@ -233,6 +253,9 @@ public final class AgentService {
     private func lookForHelper(_ time: AgentTime) {
         guard time.mono >= nextHelperLook else { return }
         nextHelperLook = time.mono + AgentService.helperLookInterval
+        // As often, and after what the helper's arrival makes due: whether launchd's job runs the
+        // agent by now.
+        defer { lookAtJob() }
         let installed = host.helperInstalled()
         guard installed != helperIsInstalled else { return }
         helperIsInstalled = installed
@@ -247,6 +270,64 @@ public final class AgentService {
             host.log("the system helper is not installed any more: ZoneCloak makes none of its fixes")
         }
         onChange?()
+    }
+
+    /// An agent that launchd did not start looks whether launchd's job runs the agent for this
+    /// state directory by now, and leaves the agent to it then (review WINDOW-4): the installer
+    /// ran while a copy opened from the download was running, or the job was switched on again in
+    /// Login Items. The job is loaded some time after the helper's pin file is there, hence a look
+    /// with every look for the helper and not only at its arrival. `LaunchPolicy.whileRunning`
+    /// decides; while the job does not run the agent nothing changes.
+    private func lookAtJob() {
+        guard mayLeaveToJob(jobRunsTheAgent: true, windowIsOpen: false) != .runAsAgent, !jobLookPending else { return }
+        jobLookPending = true
+        host.readAgentJob { [weak self] job in
+            guard let self = self else { return }
+            self.jobLookPending = false
+            self.leaveToJobIfDue(job)
+        }
+    }
+
+    /// What `LaunchPolicy.whileRunning` says of this agent as it stands, given what the job does.
+    private func mayLeaveToJob(jobRunsTheAgent: Bool, windowIsOpen: Bool) -> LaunchPolicy.FirstStart {
+        guard !leftToJob, !jobRefused, !quitting else { return .runAsAgent }
+        return LaunchPolicy.whileRunning(startedByLaunchd: agent.startedByLaunchd, helperInstalled: helperIsInstalled,
+                                         jobRunsTheAgent: jobRunsTheAgent,
+                                         holdsAppsItself: ownRules != nil || !state.ownFreeze.records.isEmpty,
+                                         owesAnswers: !waiters.isEmpty || lookDepth > 0, windowIsOpen: windowIsOpen)
+    }
+
+    /// Leaves the agent to launchd's job when that job runs one for this state directory: the
+    /// state goes to disk for the job's agent, then the hand-over as at a start
+    /// (`LaunchPolicy.leaveToJob`), and the host ends the process. Should launchd refuse, this
+    /// agent goes on as before, and does not try again in this run.
+    private func leaveToJobIfDue(_ job: AgentJob) {
+        let runs = LaunchPolicy.jobRunsTheAgent(job, stateHome: store.home, homeDirectory: host.userHome)
+        guard case .leaveToJob(let askForWindow) = mayLeaveToJob(jobRunsTheAgent: runs, windowIsOpen: host.windowIsOpen()),
+              save() else { return }
+        let leaving = LaunchPolicy.leaveToJob(store: store, job: job, askForWindow: askForWindow, origin: .plain,
+                                              kickstart: { [host] in host.kickstartAgentJob() }, now: { [host] in host.now().wall })
+        switch leaving {
+        case .stays:
+            jobRefused = true
+            host.log("launchd did not start its job: this process stays the agent")
+        case .left(let asked):
+            stopForGood()
+            host.log("launchd's job runs the agent for this state directory now: this process leaves" + (asked ? ", and asks it for its window" : ""))
+            host.leaveToJob(askedForWindow: asked)
+        case .lost(_, let asked):
+            stopForGood()
+            host.log("launchd did not start its job, and the state directory went to another agent: this process leaves")
+            host.leaveToJob(askedForWindow: asked)
+        }
+    }
+
+    /// After the state directory was let go for good: nothing is stepped, read from the inbox,
+    /// fixed or saved any more, whatever still runs before the host has ended the process.
+    private func stopForGood() {
+        leftToJob = true
+        fixesSuspended = true
+        queued.removeAll()
     }
 
     // MARK: The loop
@@ -269,11 +350,13 @@ public final class AgentService {
     }
 
     func step(_ event: ProtectionAgentEvent) {
+        // Left to launchd's job: the state directory is another agent's.
+        guard !leftToJob else { return }
         queued.append(event)
         guard !stepping else { return }
         stepping = true
         defer { stepping = false }
-        while !queued.isEmpty {
+        while !queued.isEmpty, !leftToJob {
             let next = queued.removeFirst()
             let time = host.now()
             let actions = agent.handle(next, at: time)
@@ -547,6 +630,8 @@ public final class AgentService {
 
     /// Takes every request waiting in the inbox and answers it, or starts answering it.
     public func pollInbox() {
+        // Left to launchd's job: what waits in the inbox is for its agent.
+        guard !leftToJob else { return }
         lookDepth += 1
         defer {
             lookDepth -= 1
@@ -764,6 +849,8 @@ public final class AgentService {
 
     @discardableResult
     private func save() -> Bool {
+        // Left to launchd's job: its agent writes the state now.
+        guard !leftToJob else { return false }
         do {
             try store.saveAgentState(state)
             return true

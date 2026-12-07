@@ -529,11 +529,12 @@ class FreshInstallTests(InstallTestCase):
             self.assertTrue(found, wanted)
             self.assertLess(found[0], change, wanted)
         # Root runs the system's bash through the system's sudo, once, and gives it what it needs as
-        # arguments: the download, its checksum, the version and the person.
+        # arguments: the download, its checksum, the version, the person, and what was installed
+        # before (nothing here), which chooses the words of one message.
         sudo = self.mac.calls("sudo ")
         self.assertEqual(len(sudo), 1)
         self.assertRegex(sudo[0], r"^sudo \S*bash -c <script> zonecloak-root ")
-        self.assertTrue(sudo[0].endswith(" zonecloak-root %s %s %s 501 %s" % (
+        self.assertTrue(sudo[0].endswith(" zonecloak-root %s %s %s 501 %s none" % (
             downloads[0].split(" -o ")[1].split(" ")[0], self.sha, NEW, self.mac.root)), sudo[0])
         # The helper answered before the agent was started; the agent answered before the window was asked for.
         self.assertLess(self.index_of(calls, "helper %s admin status --json" % NEW), self.index_of(calls, "launchctl bootstrap gui/501 "))
@@ -1212,8 +1213,10 @@ class LegacyUpdateTests(LegacyUpdateTestCase):
 
     # -- what 0.2 protected, and what it left -----------------------------------------------
 
-    def migrated(self, *paths):
-        apps = [{"bundleID": "app.example.n%d" % number, "bundlePath": path} for number, path in enumerate(paths)]
+    def migrated(self, *paths, identifiers=None):
+        """The list the new agent makes of 0.2's rules. IDENTIFIERS maps a path to its bundle identifier."""
+        apps = [{"bundleID": (identifiers or {}).get(path, "app.example.n%d" % number), "bundlePath": path}
+                for number, path in enumerate(paths)]
         write(os.path.join(self.mac.state_dir, "migrated-protected.json"),
               json.dumps({"schemaVersion": 1, "protectedApps": apps}).replace("/", "\\/") + "\n")
         self.state_before = snapshot(self.mac.state_dir)
@@ -1308,10 +1311,104 @@ class LegacyUpdateTests(LegacyUpdateTestCase):
         for said in ("Installed ZoneCloak %s" % NEW, "Opening its window", "The ZoneCloak window is open.", "Command-line tool"):
             self.assertLess(run.out.index(said), run.out.index("Handing the apps of the 0.2 rules to the system helper"), said)
         self.assertNotIn("terminal app", run.out)
+        self.assertNotIn("this installer runs in", run.out)
+
+    ONE_MORE_STEP = ("还有一步：请先不要关闭这个终端窗口；sudo 可能会再问一次你的密码。\n"
+                     "One more step follows: keep this terminal window open. sudo may ask for your password again.\n")
+
+    def test_one_more_step_is_announced_before_the_list_is_handed_over(self):
+        # The window has just opened in front of the terminal, and what was said so far reads like
+        # the end. sudo may ask for the password again (its credentials may have expired): closed
+        # here, the list is never handed over (review INSTALL-4).
+        self.migrated("/Applications/Safari.app")
+        run = self.install()
+        self.assertEqual(run.code, 0, run.err)
+        self.assertEqual(run.out.count(self.ONE_MORE_STEP), 1, run.out)
+        said = run.out.index(self.ONE_MORE_STEP)
+        self.assertLess(run.out.index("Command-line tool"), said, "after what reads like the end")
+        self.assertLess(said, run.out.index("Handing the apps of the 0.2 rules to the system helper"))
+        # Asked of nobody: sudo is run for the two things it is needed for, and no third time.
+        self.assertEqual(len(self.mac.calls("sudo ")), 2)
+
+    def test_one_more_step_is_out_before_sudo_asks(self):
+        self.migrated("/Applications/Safari.app")
+        env = self.mac.environment({"FAKE_MIGRATES": NEW, "FAKE_SUDO_INTERRUPT": "prompt", "FAKE_SUDO_INTERRUPT_CALL": "2"})
+        with open(self.installer, "rb") as handle:
+            process = subprocess.Popen([BASH, "-s"], stdin=handle, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                       env=env, start_new_session=True)
+            out, err = process.communicate(timeout=120)
+        self.assertEqual(process.returncode, 130, err.decode("utf-8"))
+        self.assertIn(self.ONE_MORE_STEP, out.decode("utf-8"))
+
+    def test_no_further_step_is_announced_when_nothing_is_handed_over(self):
+        # 0.2 had no rules (the list is empty), or every app on it is outside the Applications folders.
+        run = self.install()
+        self.assertEqual(run.code, 0, run.err)
+        self.assertNotIn("One more step", run.out)
+        self.assertNotIn("还有一步", run.out)
+        self.assertEqual(len(self.mac.calls("sudo ")), 1, "the root part, and no hand-over")
+
+    def test_no_further_step_is_announced_when_every_app_on_the_list_is_skipped(self):
+        self.migrated("/opt/Elsewhere.app")
+        run = self.install()
+        self.assertEqual(run.code, 0, run.err)
+        self.assertNotIn("One more step", run.out)
+        self.assertEqual(len(self.mac.calls("sudo ")), 1)
+
+    TERMINAL = "/System/Applications/Utilities/Terminal.app"
+    ITERM = "/Applications/iTerm.app"
+    IDENTIFIERS = {TERMINAL: "com.apple.Terminal", ITERM: "com.googlecode.iterm2",
+                   "/Applications/Visual Studio Code.app": "com.microsoft.VSCode", "/opt/Elsewhere.app": "com.example.elsewhere"}
 
     def terminal_apps(self):
-        self.migrated("/System/Applications/Utilities/Terminal.app", "/Applications/Safari.app", "/Applications/iTerm.app")
-        return ["/System/Applications/Utilities/Terminal.app", "/Applications/Safari.app", "/Applications/iTerm.app"]
+        self.migrated(self.TERMINAL, "/Applications/Safari.app", self.ITERM, identifiers=self.IDENTIFIERS)
+        return [self.TERMINAL, "/Applications/Safari.app", self.ITERM]
+
+    def hosted_notice(self, name):
+        return ("  其中有运行本安装器的 App（%s）：系统助手保护它之后，VPN 出口核实之前这个窗口可能会停住。"
+                "不想保护它，就在 ZoneCloak 窗口的「App」页把它移除。\n"
+                "  Among them is the app this installer runs in (%s): once the system helper protects it, this window may pause "
+                "until the VPN exit is verified. To stop protecting it, remove it on the Apps page of ZoneCloak's window.\n" % (name, name))
+
+    def test_the_app_the_installer_runs_in_is_known_by_its_identifier(self):
+        # An app sets __CFBundleIdentifier on the processes it starts: the one that hosts this
+        # installer is the one whose window stops (review INSTALL-6).
+        paths = self.terminal_apps()
+        run = self.install(__CFBundleIdentifier="com.googlecode.iterm2")
+        self.assertEqual(run.code, 0, run.err)
+        self.assertEqual(self.mac.protected(), paths)
+        self.assertIn(self.hosted_notice("iTerm.app"), run.out)
+        self.assertNotIn("Terminal window", run.out, "it does not run in Terminal")
+        self.assertEqual(run.out.count("Among them"), 1, "one notice: the one about this window")
+        self.assertLess(run.out.index("  /Applications/iTerm.app\n"), run.out.index("其中有运行本安装器的 App"), "after the list it is about")
+        self.assertLess(run.out.index("其中有运行本安装器的 App"), run.out.index("Among them is the app"), "Chinese first")
+
+    def test_an_app_that_hosts_the_installer_need_not_be_a_terminal(self):
+        # An editor's built-in terminal: no name on any list of terminal apps says so.
+        editor = "/Applications/Visual Studio Code.app"
+        self.migrated("/Applications/Safari.app", editor, identifiers=self.IDENTIFIERS)
+        run = self.install(__CFBundleIdentifier="com.microsoft.VSCode")
+        self.assertEqual(run.code, 0, run.err)
+        self.assertIn(self.hosted_notice("Visual Studio Code.app"), run.out)
+        self.assertNotIn("terminal app", run.out)
+
+    def test_the_hosting_app_counts_only_when_it_is_handed_over(self):
+        # On the list, but outside the Applications folders: it is skipped, and nothing stops it.
+        self.migrated("/Applications/Safari.app", "/opt/Elsewhere.app", identifiers=self.IDENTIFIERS)
+        run = self.install(__CFBundleIdentifier="com.example.elsewhere")
+        self.assertEqual(run.code, 0, run.err)
+        self.assertEqual(self.mac.protected(), ["/Applications/Safari.app"])
+        self.assertNotIn("this installer runs in", run.out)
+        self.assertNotIn("Among them", run.out)
+
+    def test_a_terminal_app_the_installer_does_not_run_in_is_not_called_this_window(self):
+        # Run from Terminal, with another terminal app on the list: its windows may stop, not this one.
+        self.migrated(self.ITERM, identifiers=self.IDENTIFIERS)
+        run = self.install(__CFBundleIdentifier="com.apple.Terminal")
+        self.assertEqual(run.code, 0, run.err)
+        self.assertIn("Among them is a terminal app (iTerm.app): once the system helper protects it, its windows may pause", run.out)
+        self.assertNotIn("this Terminal window", run.out)
+        self.assertNotIn("this installer runs in (", run.out)
 
     def test_a_terminal_app_on_the_list_is_announced_before_it_is_handed_over(self):
         # Once the helper protects Terminal, the window this installer runs in may stop until the
@@ -1325,12 +1422,15 @@ class LegacyUpdateTests(LegacyUpdateTestCase):
         out = out.decode("utf-8")
         self.assertEqual(process.returncode, 130, err.decode("utf-8"))
         self.assertIsNone(self.mac.protected())
-        notice = ("  Among them is a terminal app (Terminal.app, iTerm.app): once the system helper protects it, this Terminal "
-                  "window may pause until the VPN exit is verified. To stop protecting it, remove it on the Apps page of "
-                  "ZoneCloak's window.")
+        # Which app this installer runs in is not known here (nothing set __CFBundleIdentifier): the
+        # names tell, and the notice does not claim that this window is one of Terminal's.
+        notice = ("  Among them is a terminal app (Terminal.app, iTerm.app): once the system helper protects it, its windows may "
+                  "pause until the VPN exit is verified, this one too if the installer runs in it. To stop protecting it, remove "
+                  "it on the Apps page of ZoneCloak's window.")
         self.assertIn(notice + "\n", out)
-        self.assertIn("  其中有终端程序（Terminal.app, iTerm.app）：系统助手保护它之后，VPN 出口核实之前这个终端窗口可能会停住。"
-                      "不想保护它，就在 ZoneCloak 窗口的「App」页把它移除。\n", out)
+        self.assertIn("  其中有终端程序（Terminal.app, iTerm.app）：系统助手保护它之后，VPN 出口核实之前它的窗口可能会停住；"
+                      "本安装器要是在它里面运行，这个窗口也会停住。不想保护它，就在 ZoneCloak 窗口的「App」页把它移除。\n", out)
+        self.assertNotIn("this Terminal window", out)
         self.assertLess(out.index("其中有终端程序"), out.index("Among them is a terminal app"), "Chinese first")
         self.assertLess(out.index("Installed ZoneCloak %s" % NEW), out.index("其中有终端程序"))
         self.assertLess(out.index("  /Applications/iTerm.app\n"), out.index("其中有终端程序"), "after the list it is about")
@@ -1607,6 +1707,49 @@ class DoubtfulCopyTests(InstallTestCase):
         self.assertNotIn("window is open", run.out)
         self.assertEqual([call for call in self.mac.calls() if call.endswith(" show")], [])
         self.assertIn("another copy of ZoneCloak is running", run.err)
+        self.assertEqual(len(self.mac.calls("pgrep -f")), 21, "the agent in place was given some twenty seconds to take over")
+
+    def test_copy_from_the_download_that_hands_over_is_waited_for(self):
+        # The archive was opened before the installer ran, and that copy (0.3.1 or later) still
+        # runs: it answers the first "status", and leaves the agent to launchd's job by itself a
+        # few seconds after the job is loaded (review WINDOW-4). The installer waits for that, and
+        # then the window it asks for is the installed agent's.
+        stray = self.mac.make_app(os.path.join(self.mac.home, "Downloads"), NEW)
+        self.mac.set_running(stray)
+        self.mac.make_state()
+        # Three more looks find the copy from the download; then the agent in place has taken over.
+        write(os.path.join(self.mac.fake, "running.ttl"), "3\n")
+        write(os.path.join(self.mac.fake, "running.next"), self.app + "\n")
+        run = self.install(FAKE_WONT_START=NEW, FAKE_MIGRATES=NEW)
+        self.assertEqual(run.code, 0, run.err)
+        self.assertEqual(self.mac.running(), self.app)
+        self.assertNotIn("another copy of ZoneCloak is running", run.err)
+        self.assertIn("The ZoneCloak window is open.", run.out)
+        calls = self.mac.calls()
+        self.assertEqual([call for call in calls if call.endswith(" show")], ["zonecloak %s show" % NEW])
+        # Seen running from its place at two looks in a row, a second apart: launchd's agent that
+        # only came up to find the state directory held is gone again within a moment.
+        asked = calls[self.index_of(calls, "zonecloak %s status" % NEW):calls.index("zonecloak %s show" % NEW)]
+        looks = [call for call in asked if call.startswith(("pgrep -f", "sleep 1"))]
+        self.assertEqual([call.split(" ")[0] for call in looks], ["pgrep"] + ["pgrep", "sleep"] * 3 + ["pgrep"])
+
+    def test_agent_in_place_seen_only_for_a_moment_has_not_taken_over(self):
+        # launchd starts the agent in place every ten seconds while another copy holds the state
+        # directory; it leaves again at once. One look that happens to find it proves nothing.
+        stray = self.mac.make_app(os.path.join(self.mac.home, "Downloads"), OLD, with_helper=False)
+        self.mac.set_running(stray)
+        self.mac.make_state()
+        flicker = os.path.join(self.mac.root, "bin", "pgrep")
+        os.rename(flicker, flicker + ".steady")
+        write(flicker, '#!/bin/bash\n# The agent in place is there at every fifth look, and only then.\n'
+                       'count="$(cat "$ZC_FAKE/looks" 2>/dev/null || echo 0)"\necho $((count + 1)) >"$ZC_FAKE/looks"\n'
+                       'printf \'pgrep %s\\n\' "$*" >>"$ZC_FAKE/calls.log"\n'
+                       'if [ $((count % 5)) -eq 4 ]; then echo 4243; exit 0; fi\nexit 1\n')
+        os.chmod(flicker, 0o755)
+        run = self.install(FAKE_WONT_START=NEW)
+        self.assertEqual(run.code, 3)
+        self.assertIn("another copy of ZoneCloak is running", run.err)
+        self.assertEqual([call for call in self.mac.calls() if call.endswith(" show")], [])
 
     def test_copy_that_is_not_running_and_cannot_be_run_is_replaced(self):
         app = self.mac.make_app(self.mac.applications, OLD, with_helper=False)
@@ -1721,18 +1864,37 @@ class CurrentUpdateTests(InstallTestCase):
         self.assertNotIn("0.2 rules", run.err)
         self.assertFalse(os.path.lexists(migration))
 
-    def test_operation_not_permitted_says_to_quit_the_version_that_runs_again_first(self):
-        # launchd runs the earlier version again once everything is put back: it is quit before
-        # it goes to the Trash, or it runs on from there (field review INST-5). (The helper's own
-        # parked copy is moved aside first, under another name.)
+    def test_operation_not_permitted_does_not_ask_for_a_quit_that_launchd_undoes(self):
+        # launchd runs the earlier version again once everything is put back, and starts it again
+        # right after a quit from the menu bar (KeepAlive): "quit it first" would promise what does
+        # not hold. It runs on from the Trash, and the next run takes its job out of launchd, which
+        # stops it (review INSTALL-5; field review INST-5). (The helper's own parked copy is moved
+        # aside first, under another name.)
         run = self.install(FAKE_MV_FAIL_TO="ZoneCloak.app.old-")
         self.assertEqual(run.code, 1)
         self.assertEqual(snapshot(self.mac.applications), self.before)
         self.assertEqual(self.mac.job("gui", AGENT), self.mac.agent_plist)
         self.assertIn("ZoneCloak is running again.", run.err)
-        self.assertIn("Quit ZoneCloak from its menu-bar icon first, then drag %s to the Trash and run this command again" % self.app,
+        self.assertIn("App Management", run.err)
+        self.assertIn("「App 管理」", run.err)
+        self.assertIn("Drag %s to the Trash and run this command again; this installer stops the copy that is still running" % self.app,
                       run.err)
-        self.assertIn("请先从菜单栏图标退出 ZoneCloak，再把 %s 拖进废纸篓，然后重新运行本命令" % self.app, run.err)
+        self.assertIn("请把 %s 拖进废纸篓，然后重新运行本命令；还在运行的那一份由本安装器停下" % self.app, run.err)
+        self.assertNotIn("menu-bar", run.err)
+        self.assertNotIn("菜单栏", run.err)
+        self.assertIn("there is no need to give the terminal that permission", run.err)
+        self.assertNotRegex(run.err, r"(?i)\b(grant|allow|enable|turn on)\b[^.]*\bterminal\b")
+
+    def test_the_run_after_the_app_went_to_the_trash_stops_the_copy_that_still_runs(self):
+        # What the message above promises: the app was dragged to the Trash while launchd's agent
+        # ran from it; this run takes the agent's job out of launchd before anything else.
+        shutil.rmtree(self.app)
+        run = self.install()
+        self.assertEqual(run.code, 0, run.err)
+        calls = self.mac.calls()
+        self.assertLess(self.index_of(calls, "launchctl bootout gui/501/" + AGENT), self.index_of(calls, "sudo "))
+        self.assertEqual(self.mac.running(), self.app, "the new version's agent, started by launchd")
+        self.assertEqual(version_of(self.app), NEW)
 
 
 # ---------------------------------------------------------------------------------------------
