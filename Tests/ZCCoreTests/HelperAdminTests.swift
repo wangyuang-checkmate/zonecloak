@@ -185,26 +185,72 @@ final class HelperAdminTests: XCTestCase {
                                      resolvedBundlePath: "/Applications/Firefox.app",
                                      resolvedExecutable: "/Applications/Firefox.app/Contents/MacOS/firefox")]
         let failing: (ProtectedApp) -> Result<ProtectedApp, ProtectedAppResolution.Failure> = { app in
-            app.bundleID == "com.apple.Safari" ? .success(app) : .failure(.identifier)
+            app.bundleID == "com.apple.Safari" ? .success(app) : .failure(.unreadable)
         }
         // Never on record.
         let new = ProtectedApp(bundleID: "com.example.Evil", bundlePath: "/Applications/Evil.app")
-        XCTAssertEqual(ProtectedAppResolution.resolveAll([safari, new], recorded: recorded, resolve: failing).map(\.count), .failure(.identifier))
+        XCTAssertEqual(ProtectedAppResolution.resolveAll([safari, new], recorded: recorded, resolve: failing).map(\.count), .failure(.unreadable))
         // On record under another path, or another identifier: changed, so resolved as new.
         let moved = ProtectedApp(bundleID: "org.mozilla.firefox", bundlePath: "/Applications/Firefox Old.app")
-        XCTAssertEqual(ProtectedAppResolution.resolveAll([moved], recorded: recorded, resolve: failing).map(\.count), .failure(.identifier))
+        XCTAssertEqual(ProtectedAppResolution.resolveAll([moved], recorded: recorded, resolve: failing).map(\.count), .failure(.unreadable))
         let renamed = ProtectedApp(bundleID: "org.mozilla.firefox.beta", bundlePath: "/Applications/Firefox.app")
-        XCTAssertEqual(ProtectedAppResolution.resolveAll([renamed], recorded: recorded, resolve: failing).map(\.count), .failure(.identifier))
+        XCTAssertEqual(ProtectedAppResolution.resolveAll([renamed], recorded: recorded, resolve: failing).map(\.count), .failure(.unreadable))
         let otherCase = ProtectedApp(bundleID: "ORG.MOZILLA.FIREFOX", bundlePath: "/Applications/Firefox.app")
-        XCTAssertEqual(ProtectedAppResolution.resolveAll([otherCase], recorded: recorded, resolve: failing).map(\.count), .failure(.identifier))
+        XCTAssertEqual(ProtectedAppResolution.resolveAll([otherCase], recorded: recorded, resolve: failing).map(\.count), .failure(.unreadable))
         // Nothing on record: as before.
         let same = ProtectedApp(bundleID: "org.mozilla.firefox", bundlePath: "/Applications/Firefox.app")
-        XCTAssertEqual(ProtectedAppResolution.resolveAll([same], resolve: failing).map(\.count), .failure(.identifier))
+        XCTAssertEqual(ProtectedAppResolution.resolveAll([same], resolve: failing).map(\.count), .failure(.unreadable))
         XCTAssertEqual(ProtectedAppResolution.resolveAll([same], recorded: recorded, resolve: failing).map(\.count), .success(1))
         // The list's own rules hold whatever is on record: duplicates and too many are refused.
         XCTAssertEqual(ProtectedAppResolution.resolveAll([same, same], recorded: recorded, resolve: failing).map(\.count), .failure(.notProtectable))
         let many = (0...HelperChannel.maxProtectedApps).map { ProtectedApp(bundleID: "com.example.a\($0)", bundlePath: "/Applications/A\($0).app") }
         XCTAssertEqual(ProtectedAppResolution.resolveAll(many, recorded: many, resolve: failing).map(\.count), .failure(.notProtectable))
+    }
+
+    /// Review BRANCH-HELPER-4: an entry on record was kept whatever its resolution failed with, so
+    /// another app put where a protected one was went on being frozen under the old one's name.
+    /// Only a bundle that is gone keeps what was resolved; every other failure refuses the list.
+    func testAnEntryOnRecordIsKeptOnlyWhenItsBundleIsGone() {
+        let recorded = [ProtectedApp(bundleID: "org.mozilla.firefox", bundlePath: "/Applications/Firefox.app",
+                                     resolvedBundlePath: "/Applications/Firefox.app",
+                                     resolvedExecutable: "/Applications/Firefox.app/Contents/MacOS/firefox")]
+        let same = ProtectedApp(bundleID: "org.mozilla.firefox", bundlePath: "/Applications/Firefox.app")
+        for failure in ProtectedAppResolution.Failure.allCases {
+            let result = ProtectedAppResolution.resolveAll([safari, same], recorded: recorded) { app in
+                app.bundleID == "com.apple.Safari" ? .success(app) : .failure(failure)
+            }
+            if failure == .unreadable {
+                XCTAssertEqual(try? result.get(), [safari, recorded[0]], "gone: as it was protected")
+            } else {
+                XCTAssertEqual(result.map(\.count), .failure(failure), failure.rawValue)
+            }
+        }
+        // As `resolve` itself says it for a bundle on record that is still there.
+        let notes = ProtectedApp(bundleID: "com.apple.Notes", bundlePath: "/System/Applications/Notes.app",
+                                 resolvedBundlePath: "/System/Applications/Notes.app",
+                                 resolvedExecutable: "/System/Applications/Notes.app/Contents/MacOS/Notes")
+        func resolved(_ app: ProtectedApp, identifier: String?, bundle: String?, executable: String?,
+                      rootOwned: Bool = true) -> Result<[ProtectedApp], ProtectedAppResolution.Failure> {
+            ProtectedAppResolution.resolveAll([app], recorded: recorded + [notes]) {
+                ProtectedAppResolution.resolve($0, realBundle: bundle, realExecutable: executable, resolvedIdentifier: identifier,
+                                               rootOwned: rootOwned, userHome: "/Users/anna")
+            }
+        }
+        let firefox = "/Applications/Firefox.app"
+        XCTAssertEqual(try? resolved(same, identifier: "org.mozilla.firefox", bundle: firefox, executable: firefox + "/Contents/MacOS/firefox").get(),
+                       recorded, "still there: resolved as now")
+        XCTAssertEqual(resolved(same, identifier: "com.example.Other", bundle: firefox, executable: firefox + "/Contents/MacOS/other").map(\.count),
+                       .failure(.identifier), "another app lies at that path now")
+        XCTAssertEqual(resolved(same, identifier: "org.mozilla.firefox", bundle: "/private/tmp/Firefox.app",
+                                executable: "/private/tmp/Firefox.app/Contents/MacOS/firefox").map(\.count), .failure(.path),
+                       "the path leads out of the folders an app may lie in now")
+        let asked = ProtectedApp(bundleID: notes.bundleID, bundlePath: notes.bundlePath)
+        XCTAssertEqual(resolved(asked, identifier: "com.apple.Notes", bundle: notes.bundlePath,
+                                executable: notes.bundlePath + "/Contents/MacOS/Notes", rootOwned: false).map(\.count),
+                       .failure(.notRootOwned), "a copy in Apple's folders that is no longer root's")
+        XCTAssertEqual(try? resolved(same, identifier: nil, bundle: nil, executable: nil).get(), recorded, "deleted")
+        XCTAssertEqual(try? resolved(same, identifier: "org.mozilla.firefox", bundle: firefox, executable: nil).get(), recorded,
+                       "its executable is gone")
     }
 
     // MARK: The self-test and the log
