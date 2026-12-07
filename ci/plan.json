@@ -1,8 +1,6 @@
 {
   "mode": "spike",
   "experiments": [
-    "U3",
-    "U1",
     "U2"
   ],
   "release_probe": false,

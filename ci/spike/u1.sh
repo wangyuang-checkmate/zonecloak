@@ -200,20 +200,38 @@ u2_run() {
 u2() {
   r2_prepare
   local pkg="$r2_dir/mullvad.pkg" url=""
-  # The newest stable installer, from the project's own releases.
-  url="$(env -u GH_TOKEN -u GITHUB_TOKEN curl -fsSL --retry 3 --max-time 60 \
-    https://api.github.com/repos/mullvad/mullvadvpn-app/releases/latest 2>"$data/u2-release.err" | python3 -c '
+  # The newest stable installer, from the project's own releases. The names of the assets are
+  # kept: the first round found none it recognised.
+  env -u GH_TOKEN -u GITHUB_TOKEN curl -fsSL --retry 3 --max-time 60 \
+    https://api.github.com/repos/mullvad/mullvadvpn-app/releases/latest >"$r2_dir/mullvad-release.json" 2>"$data/u2-release.err" || true
+  url="$(python3 - "$r2_dir/mullvad-release.json" "$data/u2-assets.txt" <<'PY'
 import json, re, sys
 try:
-    release = json.load(sys.stdin)
-except Exception:
-    sys.exit(0)
-for asset in release.get("assets", []):
-    if re.fullmatch(r"MullvadVPN-[0-9.]+\.pkg", asset.get("name", "")):
-        print(asset["browser_download_url"]); break
-')"
+    release = json.load(open(sys.argv[1], encoding="utf-8"))
+    assets = [(a.get("name", ""), a.get("browser_download_url", "")) for a in release.get("assets", [])]
+except Exception as error:
+    assets = []
+    open(sys.argv[2], "w").write("unreadable: %s\n" % type(error).__name__)
+else:
+    open(sys.argv[2], "w").write("".join(name + "\n" for name, _ in assets) or "no assets\n")
+# The installer for every Mac first, then one for Apple silicon.
+for pattern in (r"MullvadVPN-[0-9.]+\.pkg", r"MullvadVPN-[0-9.]+[_-](arm64|aarch64|universal)\.pkg"):
+    for name, address in assets:
+        if re.fullmatch(pattern, name) and address.startswith("https://github.com/mullvad/mullvadvpn-app/releases/download/"):
+            print(address)
+            sys.exit(0)
+PY
+)"
   if [ -z "$url" ]; then
-    verdict U2 INCONCLUSIVE "the installer's address could not be found" data/u2-release.err
+    # Without the API: where "latest" redirects to names the version, and the installer is named after it.
+    local tag
+    tag="$(env -u GH_TOKEN -u GITHUB_TOKEN curl -fsSI --max-time 60 -o /dev/null -w '%{redirect_url}' \
+      https://github.com/mullvad/mullvadvpn-app/releases/latest 2>>"$data/u2-release.err" | sed -n 's|.*/releases/tag/\([0-9][0-9.]*\)$|\1|p')"
+    printf 'tag from the redirect: %s\n' "${tag:-none}" >>"$data/u2-assets.txt"
+    [ -z "$tag" ] || url="https://github.com/mullvad/mullvadvpn-app/releases/download/$tag/MullvadVPN-$tag.pkg"
+  fi
+  if [ -z "$url" ]; then
+    verdict U2 INCONCLUSIVE "the installer's address could not be found" data/u2-release.err data/u2-assets.txt
     return 0
   fi
   printf '%s\n' "${url##*/}" >"$data/u2-installer-name.txt"

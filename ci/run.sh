@@ -302,6 +302,44 @@ tag_is_free() {
   return 1
 }
 
+# provenance_into_release  The attestation step's bundle becomes a release asset next to the
+# archive it is about (<archive>.sigstore.json), and the checksums list it. An installed copy
+# fetches the two together and installs nothing whose provenance it cannot check by itself, so a
+# release without this file could never be installed by an update: no bundle, no release.
+# shellcheck disable=SC2329  # run by name, through step
+provenance_into_release() {
+  local zip source="${ZC_PROVENANCE:-}"
+  zip="$(cd dist/release && ls ZoneCloak-*.zip)" || return 1
+  if [ -z "$source" ] || [ ! -f "$source" ]; then
+    echo "the attestation step left no bundle (ZC_PROVENANCE is '${source}')"
+    return 1
+  fi
+  python3 - "$source" "dist/release/$zip" "dist/release/$zip.sigstore.json" <<'PY' || return 1
+import base64, hashlib, json, sys
+source, archive, out = sys.argv[1:4]
+text = open(source, encoding="utf-8").read()
+# One bundle as a JSON document, or one per line: both are taken, and exactly one must be there.
+try:
+    found = [json.loads(text)]
+except ValueError:
+    found = [json.loads(line) for line in text.splitlines() if line.strip()]
+bundles = [b for b in found if isinstance(b, dict)
+           and str(b.get("mediaType", "")).startswith("application/vnd.dev.sigstore.bundle")
+           and isinstance(b.get("dsseEnvelope"), dict)]
+if len(bundles) != 1:
+    sys.exit("expected one Sigstore bundle with a DSSE envelope, found %d" % len(bundles))
+digest = hashlib.sha256(open(archive, "rb").read()).hexdigest()
+statement = json.loads(base64.b64decode(bundles[0]["dsseEnvelope"]["payload"]))
+subjects = [s.get("digest", {}).get("sha256") for s in statement.get("subject", [])]
+if digest not in subjects:
+    sys.exit("the bundle is not about this archive (%s)" % digest)
+with open(out, "w", encoding="utf-8") as handle:
+    json.dump(bundles[0], handle, separators=(",", ":"))
+print("%s: provenance of %s" % (out, digest))
+PY
+  ( cd dist/release && rm -f SHA256SUMS && shasum -a 256 -- * >SHA256SUMS && cat SHA256SUMS )
+}
+
 cmd_release() {
   local version publish tag
   version="$(tr -d '[:space:]' <VERSION)"
@@ -325,6 +363,7 @@ cmd_release() {
       local flags=()
       case "$version" in 0.*) flags+=(--prerelease) ;; esac
       step "the tag v$version does not exist yet" tag_is_free "$version" || return 1
+      step "the provenance of the archive goes out with it" provenance_into_release || return 1
       step "create release v$version" gh release create "v$version" ${flags[@]+"${flags[@]}"} --target "$GITHUB_SHA" \
         --title "ZoneCloak $version" --notes-file dist/release-notes.md dist/release/* || return 1
       # For the job that installs the release from its public address: it depends on this, and
@@ -380,6 +419,13 @@ published_helper() {
 }
 
 # shellcheck disable=SC2329
+published_proof() {
+  local zip
+  zip="$(cat dist/channel/archive-name)" || return 1
+  "$1" verify-update "dist/channel/$zip" "dist/channel/$zip.sigstore.json"
+}
+
+# shellcheck disable=SC2329
 published_version_is() { [ "$("$1" version)" = "$2" ]; }
 
 # Nothing of ZoneCloak: the app, its state, its agent, and every part of the system helper.
@@ -395,25 +441,193 @@ published_nothing_left() {
   [ "$left" -eq 0 ]
 }
 
+# published_fetch BASE VERSION  The released archive and its provenance, as an installed copy
+# would fetch them: without credentials, the archive checked against the release's own checksums.
+# shellcheck disable=SC2329
+published_fetch() {
+  local zip
+  rm -rf dist/channel && mkdir -p dist/channel
+  env -u GH_TOKEN -u GITHUB_TOKEN curl -fsSL --retry 3 -o dist/channel/SHA256SUMS "$1/SHA256SUMS" || return 1
+  zip="$(awk -v version="$2" '$2 ~ ("^ZoneCloak-" version "-[a-z0-9]+\\.zip$") { print $2 }' dist/channel/SHA256SUMS)"
+  case "$zip" in
+    ''|*[!A-Za-z0-9._-]*) echo "the checksums name no archive of $2"; return 1 ;;
+  esac
+  env -u GH_TOKEN -u GITHUB_TOKEN curl -fsSL --retry 3 -o "dist/channel/$zip" "$1/$zip" || return 1
+  env -u GH_TOKEN -u GITHUB_TOKEN curl -fsSL --retry 3 -o "dist/channel/$zip.sigstore.json" "$1/$zip.sigstore.json" || return 1
+  # Both lines: the archive's and its provenance's.
+  ( cd dist/channel && grep -F -- " $zip" SHA256SUMS | shasum -a 256 -c - ) || return 1
+  printf '%s\n' "$zip" >dist/channel/archive-name
+}
+
+# published_manifest APP VERSION  What installed copies will be told: written by the released
+# app itself (one definition of the format), and checked here to be about this archive.
+# shellcheck disable=SC2329
+published_manifest() {
+  local zip
+  zip="$(cat dist/channel/archive-name)" || return 1
+  "$1" release-manifest "dist/channel/$zip" >dist/channel/stable.json || return 1
+  python3 - dist/channel/stable.json "dist/channel/$zip" "$2" <<'PY'
+import hashlib, json, os, sys
+manifest, archive, version = sys.argv[1:4]
+text = open(manifest, encoding="utf-8").read()
+entry = json.loads(text)
+digest = hashlib.sha256(open(archive, "rb").read()).hexdigest()
+# The format is the app's; whatever it calls them, these four values must be in it, as values.
+def values(node):
+    if isinstance(node, dict):
+        for child in node.values(): yield from values(child)
+    elif isinstance(node, list):
+        for child in node: yield from values(child)
+    elif not isinstance(node, bool):
+        yield node
+found = list(values(entry)) if isinstance(entry, dict) else []
+problems = []
+if not isinstance(entry, dict) or entry.get("version") != version:
+    problems.append("version is not %s" % version)
+if digest not in found: problems.append("the archive's SHA-256 is not in it")
+if os.path.basename(archive) not in found: problems.append("the archive's name is not in it")
+if os.path.getsize(archive) not in found: problems.append("the archive's size is not in it")
+if len(text) > 16384: problems.append("larger than an installed copy reads")
+print(text)
+sys.exit("; ".join(problems) if problems else 0)
+PY
+}
+
 cmd_published() {
   record_host
   local version base zc ok=1
   version="$(tr -d '[:space:]' <VERSION)"
   base="https://github.com/${GITHUB_REPOSITORY:?}/releases/download/v$version"
-  zc="/Applications/ZoneCloak.app/Contents/MacOS/zonecloak"
+  # (ZC_PUBLISHED_CLI: for the tests of this script, which have no /Applications to install into.)
+  zc="${ZC_PUBLISHED_CLI:-/Applications/ZoneCloak.app/Contents/MacOS/zonecloak}"
   step "install from the public address" published_install "$base" || ok=0
   step "the installed version is $version" published_version_is "$zc" "$version" || ok=0
   step "the app answers" "$zc" status || ok=0
   step "the window is open after the installation" published_window "$zc" || ok=0
   step "the system helper answers" published_helper || ok=0
+  # What an update rests on, with the real thing: the archive and its provenance from the public
+  # address, proven by the installed app with the trust it carries (no network, no other tool).
+  step "the released archive and its provenance, from the public address" published_fetch "$base" "$version" || ok=0
+  step "the installed app proves the archive's provenance by itself" published_proof "$zc" || ok=0
+  step "the update channel's entry for v$version" published_manifest "$zc" "$version" || ok=0
   step "uninstall with the released uninstaller" published_uninstall "$base" || ok=0
   step "nothing installed is left" published_nothing_left || ok=0
+  # The channel is written by the next step, and only from what passed here.
+  [ "$ok" -eq 1 ] || rm -f dist/channel/stable.json
   if [ "$ok" -eq 1 ]; then
-    verdict published PASS "v$version installs from its public address the way the README says, opens its window, its system helper answers, and it uninstalls without leftovers"
+    verdict published PASS "v$version installs from its public address the way the README says, opens its window, its system helper answers, its provenance is proven by the installed app, and it uninstalls without leftovers"
   else
     verdict published FAIL "see the steps"
   fi
   [ "$ok" -eq 1 ]
+}
+
+# --- channel ----------------------------------------------------------------------------------
+# The update channel: one file, stable.json, on the branch "updates". Installed copies read it
+# to learn that a release exists; they trust nothing in it (what they install is decided by the
+# archive's provenance), so the worst a wrong entry does is a download that is then refused.
+# Written after the "published" check passed, from the entry the released app wrote there.
+
+# channel_version FILE  The version an entry names, or nothing.
+# shellcheck disable=SC2329  # called from channel_push, which runs by name
+channel_version() {
+  python3 -c 'import json,sys
+try: print(json.load(open(sys.argv[1], encoding="utf-8")).get("version", ""))
+except Exception: pass' "$1"
+}
+
+# version_not_older NEW OLD  x.y.z by numbers. The channel never moves back.
+# shellcheck disable=SC2329  # called from channel_push, which runs by name
+version_not_older() {
+  python3 -c 'import re,sys
+def key(v):
+    m = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", v)
+    return tuple(int(p) for p in m.groups()) if m else None
+new, old = key(sys.argv[1]), key(sys.argv[2])
+sys.exit(0 if new is not None and (old is None or new >= old) else 1)' "$1" "$2"
+}
+
+# shellcheck disable=SC2329  # run by name, through step
+channel_push() {
+  local version="$1" branch="${ZC_CHANNEL_BRANCH:-updates}"
+  local remote="${ZC_CHANNEL_REMOTE:-https://github.com/${GITHUB_REPOSITORY:-}.git}"
+  local auth=() basic work attempt=0 was
+  case "$remote" in
+    https://*)
+      [ -n "${GH_TOKEN:-}" ] || { echo "no GH_TOKEN: the channel cannot be written"; return 1; }
+      # In a request header, not in the remote's URL: it cannot end up in git's output.
+      basic=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')
+      auth=(-c "http.extraheader=AUTHORIZATION: basic $basic")
+      ;;
+  esac
+  work="$(mktemp -d)" || return 1
+  while [ "$attempt" -lt 6 ]; do
+    attempt=$((attempt + 1))
+    rm -rf "$work/repo"
+    git init -q "$work/repo"
+    if (
+      cd "$work/repo" || exit 1
+      git remote add origin "$remote"
+      if git ${auth[@]+"${auth[@]}"} fetch -q --depth 1 origin "$branch" 2>/dev/null; then
+        git checkout -q -B "$branch" FETCH_HEAD
+      else
+        git checkout -q --orphan "$branch"
+      fi
+      was="$(channel_version stable.json)"
+      if ! version_not_older "$version" "$was"; then
+        echo "the channel names $was already: it does not move back to $version"
+        exit 3
+      fi
+      cp "$ZC_ROOT/dist/channel/stable.json" stable.json
+      git add stable.json
+      # Already what the channel says (a job run again): nothing to write.
+      [ -z "$was" ] || ! git diff --cached --quiet || exit 0
+      git -c user.name="zonecloak-ci" -c user.email="zonecloak-ci@users.noreply.github.com" \
+        commit -q -m "stable: $version" || exit 1
+      git ${auth[@]+"${auth[@]}"} push -q origin "HEAD:refs/heads/$branch"
+    ); then
+      rm -rf "$work"
+      return 0
+    elif [ "$?" -eq 3 ]; then
+      rm -rf "$work"
+      return 1
+    fi
+    sleep $((1 + RANDOM % 8))
+  done
+  rm -rf "$work"
+  echo "the channel could not be written after $attempt attempts"
+  return 1
+}
+
+# channel_read_back VERSION  As an installed copy reads it: without credentials. The raw address
+# is served from a cache that may lag a few minutes behind, so it is asked for a while.
+# shellcheck disable=SC2329
+channel_read_back() {
+  local url="${ZC_CHANNEL_URL:-https://raw.githubusercontent.com/${GITHUB_REPOSITORY:?}/updates/stable.json}" tries=0
+  while [ "$tries" -lt 30 ]; do
+    if env -u GH_TOKEN -u GITHUB_TOKEN curl -fsSL -o dist/channel/read-back.json "$url" 2>/dev/null \
+      && [ "$(channel_version dist/channel/read-back.json)" = "$1" ]; then
+      cmp dist/channel/stable.json dist/channel/read-back.json
+      return
+    fi
+    tries=$((tries + 1))
+    sleep 20
+  done
+  echo "the channel did not show $1 at $url within ten minutes"
+  return 1
+}
+
+cmd_channel() {
+  local version
+  version="$(tr -d '[:space:]' <VERSION)"
+  step "the published check left the channel's entry" test -s dist/channel/stable.json || return 1
+  step "installed copies hear of v$version" channel_push "$version" || return 1
+  if step "the channel can be read without credentials" channel_read_back "$version"; then
+    verdict channel PASS "installed copies are told of v$version"
+  else
+    verdict channel FAIL "the channel was written, but could not be read back"
+    return 1
+  fi
 }
 
 case "${1:-}" in
@@ -424,7 +638,8 @@ case "${1:-}" in
   release-prepare) cmd_release_prepare ;;
   release) cmd_release ;;
   published) cmd_published ;;
-  *) echo "usage: ci/run.sh <plan|linux|build|test|release-prepare|release|published>" >&2; exit 2 ;;
+  channel) cmd_channel ;;
+  *) echo "usage: ci/run.sh <plan|linux|build|test|release-prepare|release|published|channel>" >&2; exit 2 ;;
 esac
 status=$?
 [ "$ZC_FAILED" -ne 0 ] && status=1

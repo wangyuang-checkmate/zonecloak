@@ -6,11 +6,13 @@ on:
   push:
     branches-ignore:
       - ci-results
+      - updates
 
+# Every job publishes its results to the ci-results branch. Signing a build's provenance is the
+# release job's alone (its own permissions, below): no other job can ask for the workflow's
+# identity token. Every action is pinned to a commit, with its tag next to it.
 permissions:
-  contents: write       # push results to the ci-results branch, create releases
-  id-token: write       # build provenance attestation
-  attestations: write
+  contents: write
 
 jobs:
   plan:
@@ -24,7 +26,7 @@ jobs:
       systems: ${{ steps.plan.outputs.systems }}
       published_on: ${{ steps.plan.outputs.published_on }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - id: plan
@@ -40,7 +42,7 @@ jobs:
       ZC_JOB: linux
       ZC_MODE: ${{ needs.plan.outputs.mode }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - run: ci/run.sh linux
@@ -66,11 +68,11 @@ jobs:
       ZC_BUILDER: ${{ matrix.builder.id }}
       ZC_XCODE: ${{ matrix.builder.xcode }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - run: ci/run.sh build
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: app-${{ matrix.builder.id }}
           path: dist/out/
@@ -99,10 +101,10 @@ jobs:
       ZC_MODE: ${{ needs.plan.outputs.mode }}
       ZC_SELFTEST_FAIL: ${{ matrix.system.selftest_fail }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           pattern: app-*
           path: dist/in
@@ -122,6 +124,10 @@ jobs:
               needs.build.result == 'success' && needs.test.result == 'success' ) ) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    permissions:
+      contents: write       # create the release
+      id-token: write       # the workflow's identity, for the provenance of the released archive
+      attestations: write
     outputs:
       created: ${{ steps.release.outputs.created }}
     env:
@@ -129,10 +135,10 @@ jobs:
       ZC_MODE: ${{ needs.plan.outputs.mode }}
       ZC_PUBLISH: ${{ needs.plan.outputs.publish }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           pattern: app-*
           path: dist/in
@@ -141,12 +147,16 @@ jobs:
       # throw-away build has no business there. (Inputs checked against the action's own
       # action.yml and README at this tag: with nothing but subject-path it attests build provenance.)
       - if: ${{ needs.plan.outputs.publish == 'release' }}
-        uses: actions/attest@v4
+        id: attest
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
         with:
           subject-path: dist/release/*.zip
+      # The provenance goes out with the release, next to the archive it is about: an installed
+      # copy updates itself only to an archive whose provenance it can check by itself.
       - id: release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ZC_PROVENANCE: ${{ steps.attest.outputs.bundle-path }}
         run: ci/run.sh release
       - if: always()
         env:
@@ -164,10 +174,17 @@ jobs:
       ZC_JOB: published
       ZC_MODE: ${{ needs.plan.outputs.mode }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - run: ci/run.sh published
+      # Only now, and only when everything above passed, do installed copies hear of this
+      # release: the update channel is one small file on the branch "updates". The step before
+      # ran the released installer without any credential; this one has the token and runs
+      # nothing that was downloaded.
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: ci/run.sh channel
       - if: always()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
