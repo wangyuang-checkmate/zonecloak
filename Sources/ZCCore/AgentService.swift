@@ -36,7 +36,9 @@ public protocol AgentHost: AgentRestoreHost {
     func helperInstalled() -> Bool
     func fetch(_ request: SyncRequest, completion: @escaping (SyncAnswer) -> Void)
     func readClientConnections(completion: @escaping ([ClientConnection], [String: ClientProxy]) -> Void)
-    func probeDNS(completion: @escaping (Bool?) -> Void)
+    /// The fake-IP probe: one lookup of a fresh random name through the system resolver, with the
+    /// system's DNS servers read right before it and right after it (`DNSProbe.reading`).
+    func probeDNS(completion: @escaping (DNSProbe.Reading) -> Void)
     func readLocationServices(completion: @escaping (Bool?) -> Void)
 
     // The agent's own freeze, over its own user's processes only.
@@ -291,7 +293,7 @@ public final class AgentService {
                 self?.step(.clientConnections(connections, proxies: proxies))
             }
         case .probeDNS:
-            host.probeDNS { [weak self] value in self?.step(.dnsProbed(value)) }
+            host.probeDNS { [weak self] reading in self?.step(.dnsProbed(reading.fakeIP, under: reading.servers)) }
         case .readLocationServices:
             host.readLocationServices { [weak self] value in self?.step(.locationServices(value)) }
         case .persist:
@@ -307,8 +309,7 @@ public final class AgentService {
         case .thawOwn:
             thawOwn()
         case .releaseOwn:
-            ownRules = nil
-            nextOwnPass = nil
+            endOwnPasses()
             state.ownFreeze.release()
             save()
             host.log("the system helper answers again and holds the protected apps")
@@ -376,6 +377,16 @@ public final class AgentService {
         if !stop.isEmpty { host.stopOwn(stop) }
     }
 
+    /// An own freeze is over, by a thaw or by leaving the processes to the helper: no pass is made
+    /// any more, and the next own freeze starts afresh. That includes the log's "the process table
+    /// could not be read", said once per own freeze: left set by a freeze that ended with the
+    /// helper taking over, the next one would stop nothing and not say so (review BRANCH-RUNTIME-2).
+    private func endOwnPasses() {
+        ownRules = nil
+        nextOwnPass = nil
+        ownTableMissing = false
+    }
+
     /// Lets go on what the agent stopped itself. No table is read: the host looks at each recorded
     /// pid at the moment of its SIGCONT (`AgentFreezer.continueRecord`), so a table that could not
     /// be read cannot make the thaw continue nothing and forget every record (review RT-1). A record
@@ -383,9 +394,7 @@ public final class AgentService {
     /// looked at stays on disk for the next run, which starts with the freeze held and lets it go
     /// on, or leaves it to the helper, once the helper answers.
     private func thawOwn() {
-        ownRules = nil
-        nextOwnPass = nil
-        ownTableMissing = false
+        endOwnPasses()
         guard !state.ownFreeze.records.isEmpty else { return }
         var freezer = state.ownFreeze
         let done = freezer.thaw { host.continueOwn($0) }

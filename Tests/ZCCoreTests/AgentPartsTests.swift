@@ -41,6 +41,51 @@ final class AgentPartsTests: XCTestCase {
         XCTAssertFalse(DNSProbe.isFakeIP("2001:db8::1"))
     }
 
+    /// A probe's word is one on the DNS servers the system had before the lookup and still had
+    /// after it (review LOCK-1). Servers that changed while it ran leave no word.
+    func testAProbesWordIsOneOnTheServersItRanUnder() {
+        let tunnel = ["198.18.0.2"]
+        let fake = DNSProbe.reading(.addresses(["198.18.0.7"]), serversBefore: tunnel, serversAfter: tunnel)
+        XCTAssertEqual(fake, DNSProbe.Reading(fakeIP: true, servers: DNSProbe.digest(servers: tunnel)))
+        XCTAssertEqual(DNSProbe.reading(.notFound, serversBefore: tunnel, serversAfter: tunnel),
+                       DNSProbe.Reading(fakeIP: false, servers: DNSProbe.digest(servers: tunnel)))
+        // The servers changed while the lookup ran: the answer may be either DNS's.
+        XCTAssertEqual(DNSProbe.reading(.addresses(["198.18.0.7"]), serversBefore: tunnel, serversAfter: ["127.0.0.1"]), .unknown)
+        XCTAssertEqual(DNSProbe.reading(.notFound, serversBefore: ["127.0.0.1"], serversAfter: []), .unknown)
+        XCTAssertEqual(DNSProbe.reading(.addresses(["198.18.0.7"]), serversBefore: ["192.0.2.1", "192.0.2.2"],
+                                        serversAfter: ["192.0.2.2", "192.0.2.1"]), .unknown)
+        // A lookup that did not complete: no word, and no servers to go with it.
+        XCTAssertEqual(DNSProbe.reading(.failed, serversBefore: tunnel, serversAfter: tunnel), .unknown)
+        XCTAssertNil(DNSProbe.Reading(fakeIP: nil, servers: DNSProbe.digest(servers: tunnel)).servers)
+        XCTAssertNil(DNSProbe.Reading.unknown.fakeIP)
+        // No DNS server at all is a list like any other.
+        XCTAssertEqual(DNSProbe.reading(.notFound, serversBefore: [], serversAfter: []).servers, DNSProbe.digest(servers: []))
+        // Nothing of the servers shows in a description.
+        XCTAssertFalse("\(fake)".contains("198"))
+        XCTAssertEqual("\(fake)", "dns probe (fake-IP)")
+    }
+
+    func testTheDigestOfTheDNSServersTellsListsApartAndNamesNoAddress() {
+        let lists: [[String]] = [[], [""], ["127.0.0.1"], ["127.0.0.1", "198.18.0.2"], ["198.18.0.2", "127.0.0.1"], ["127.0.0.1198.18.0.2"],
+                                 ["127.0.0.1", ""], ["", "127.0.0.1"], ["fe80::1"], ["127.0.0.1", "127.0.0.1"]]
+        let digests = lists.map { DNSProbe.digest(servers: $0) }
+        XCTAssertEqual(Set(digests).count, lists.count, "every list its own digest, the order included")
+        XCTAssertEqual(DNSProbe.digest(servers: ["127.0.0.1"]), DNSProbe.digest(servers: ["127.0.0.1"]))
+        for digest in digests {
+            XCTAssertTrue(DNSProbe.isDigest(digest), digest)
+            XCTAssertFalse(digest.contains("127.0.0.1"))
+        }
+        // The same on every platform and in every run: agent and helper are two programs.
+        XCTAssertEqual(DNSProbe.digest(servers: ["127.0.0.1"]), SHA256.hex(Array("dns\u{0}1\u{0}127.0.0.1".utf8)))
+        XCTAssertEqual(DNSProbe.digest(servers: []), SHA256.hex(Array("dns\u{0}0".utf8)))
+        for text in ["", "abc", String(repeating: "g", count: 64), String(repeating: "A", count: 64), String(repeating: "a", count: 63),
+                     String(repeating: "a", count: 65), String(repeating: "a", count: 63) + "\n", String(repeating: "ａ", count: 64),
+                     "127.0.0.1"] {
+            XCTAssertFalse(DNSProbe.isDigest(text), text)
+        }
+        XCTAssertTrue(DNSProbe.isDigest(String(repeating: "0123456789abcdef", count: 4)))
+    }
+
     // MARK: - Runtimes that keep the zone they started with
 
     func testTheRuntimeIsReadFromTheBundle() {
@@ -187,9 +232,13 @@ final class AgentPartsTests: XCTestCase {
         // Nothing known: nothing is sent, and the record is kept.
         XCTAssertEqual(thaw(.unreadable), .unreadable)
         XCTAssertEqual(sent, [])
-        // The signal itself: the process exited in between, or the kernel refused for another reason.
+        // The signal itself: the process exited in between; or the kernel refused it (EPERM), as it
+        // would have refused the SIGSTOP from the same credentials, so the agent does not hold that
+        // process stopped (review BRANCH-RUNTIME-1). Any other failure leaves it not known.
         XCTAssertEqual(thaw(.running(start: 1_800_000_000.25, uid: 501), refused: ESRCH), .notThere)
-        XCTAssertEqual(thaw(.running(start: 1_800_000_000.25, uid: 501), refused: EPERM), .unreadable)
+        XCTAssertEqual(thaw(.running(start: 1_800_000_000.25, uid: 501), refused: EPERM), .notThere)
+        XCTAssertEqual(thaw(.running(start: 1_800_000_000.25, uid: 501), refused: EINVAL), .unreadable)
+        XCTAssertEqual(thaw(.running(start: 1_800_000_000.25, uid: 501), refused: 0), .unreadable)
     }
 
     /// A record no signal may reach is never asked about, never signalled, and not kept: kill reads
@@ -290,29 +339,45 @@ final class AgentPartsTests: XCTestCase {
         XCTAssertGreaterThan(AgentFreezer.listRoom(estimate: 500, attempt: 1_000), 500)
     }
 
-    /// The macOS layer reads the list in this shape (`AgentProcesses.table`), with Darwin's sysctl:
-    /// here against a stand-in with the same signature, whose list grows by a burst of forks between
-    /// the size and the list, and answers ENOMEM with a cut-short list when it does not fit.
+    /// The macOS layer reads the list with `AgentFreezer.readList` and Darwin's sysctl
+    /// (`AgentProcesses.table`): here the same function against a stand-in with sysctl's signature,
+    /// whose list grows by a burst of forks between the size and the list, and which answers ENOMEM
+    /// with a cut-short list when it does not fit (review BRANCH-RUNTIME-3: what is tested is the
+    /// code that ships, not a copy of it).
     func testTheListAsTheMacOSLayerReadsIt() {
-        struct Info { var pid: Int32 = 0 }
+        struct Info { var pid: Int32 = 0; var other: Int64 = 7 }
         var processes = (1...300).map { Info(pid: Int32($0)) }
         var forks = 2
         var burst = 1_000
         var calls = 0
+        /// What the stand-in fails the list with when it is not `nil`, and whether the size fails.
+        var listError: Int32?
+        var sizeFails = false
+        var sizeGiven: Int?
         func sysctl(_ name: UnsafeMutablePointer<Int32>!, _ count: UInt32, _ old: UnsafeMutableRawPointer!, _ oldSize: UnsafeMutablePointer<Int>!,
                     _ new: UnsafeMutableRawPointer!, _ newSize: Int) -> Int32 {
             calls += 1
             XCTAssertEqual(count, 3)
-            XCTAssertEqual(name[2], 0)
+            XCTAssertEqual([name[0], name[1], name[2]], [1, 14, 0])
+            XCTAssertNil(new)
+            XCTAssertEqual(newSize, 0)
             let entrySize = MemoryLayout<Info>.stride
             guard let old = old else {
-                oldSize.pointee = (processes.count + 5) * entrySize
+                if sizeFails {
+                    errno = EPERM
+                    return -1
+                }
+                oldSize.pointee = sizeGiven ?? (processes.count + 5) * entrySize
                 // A burst of forks before the list is asked for.
                 if forks > 0 {
                     forks -= 1
                     processes += (0..<burst).map { Info(pid: Int32(10_000 + processes.count + $0)) }
                 }
                 return 0
+            }
+            if let error = listError {
+                errno = error
+                return -1
             }
             let fits = min(processes.count, oldSize.pointee / entrySize)
             let buffer = old.bindMemory(to: Info.self, capacity: fits)
@@ -324,35 +389,53 @@ final class AgentPartsTests: XCTestCase {
             }
             return 0
         }
-        var mib: [Int32] = [1, 14, 0]
-        let entrySize = MemoryLayout<Info>.stride
-        let listed = AgentFreezer.list { (attempt: Int) -> AgentFreezer.ListAttempt<Info> in
-            var size = 0
-            guard sysctl(&mib, UInt32(mib.count), nil, &size, nil, 0) == 0, size > 0 else { return .failed }
-            let room = AgentFreezer.listRoom(estimate: size / entrySize, attempt: attempt)
-            var list = [Info](repeating: Info(), count: room)
-            size = room * entrySize
-            guard sysctl(&mib, UInt32(mib.count), &list, &size, nil, 0) == 0 else { return errno == ENOMEM ? .grew : .failed }
-            return .listed(Array(list.prefix(min(room, size / entrySize))))
+        /// The call the macOS layer makes, with the stand-in in Darwin's place.
+        func read() -> [Info]? {
+            AgentFreezer.readList(name: [1, 14, 0], filler: Info(pid: -1, other: -1), sysctl: { sysctl($0, $1, $2, $3, $4, $5) })
         }
+        let listed = read()
         XCTAssertEqual(calls, 6, "two tries cut short by forks, then the whole list")
-        XCTAssertEqual(listed?.count, processes.count)
+        XCTAssertEqual(listed?.count, processes.count, "the entries the kernel wrote, none of the room left over")
         XCTAssertEqual(listed?.map(\.pid), processes.map(\.pid))
+        XCTAssertEqual(listed?.allSatisfy { $0.other == 7 }, true)
         // Bursts larger than the room at every try: no list at all, never the part that fit.
         forks = 10
         burst = 5_000
         calls = 0
-        let none = AgentFreezer.list { (attempt: Int) -> AgentFreezer.ListAttempt<Info> in
-            var size = 0
-            guard sysctl(&mib, UInt32(mib.count), nil, &size, nil, 0) == 0, size > 0 else { return .failed }
-            let room = AgentFreezer.listRoom(estimate: size / entrySize, attempt: attempt)
-            var list = [Info](repeating: Info(), count: room)
-            size = room * entrySize
-            guard sysctl(&mib, UInt32(mib.count), &list, &size, nil, 0) == 0 else { return errno == ENOMEM ? .grew : .failed }
-            return .listed(Array(list.prefix(min(room, size / entrySize))))
-        }
-        XCTAssertNil(none)
+        XCTAssertNil(read())
         XCTAssertEqual(calls, 2 * AgentFreezer.listAttempts)
+        // The list fails for another reason than its size: no list, and no other try.
+        forks = 0
+        calls = 0
+        listError = EPERM
+        XCTAssertNil(read())
+        XCTAssertEqual(calls, 2)
+        listError = nil
+        // The size cannot be had, or is nothing: no list, and the list itself is not asked for.
+        calls = 0
+        sizeFails = true
+        XCTAssertNil(read())
+        XCTAssertEqual(calls, 1)
+        sizeFails = false
+        calls = 0
+        sizeGiven = 0
+        XCTAssertNil(read())
+        XCTAssertEqual(calls, 1)
+        sizeGiven = nil
+        // A kernel that lists no process at all gives no list, not an empty one.
+        let all = processes
+        processes = []
+        sizeGiven = 5 * MemoryLayout<Info>.stride
+        XCTAssertNil(read())
+        processes = all
+        sizeGiven = nil
+        // Nothing asked for: nothing listed.
+        calls = 0
+        XCTAssertNil(AgentFreezer.readList(name: [], filler: Info(), sysctl: { sysctl($0, $1, $2, $3, $4, $5) }))
+        XCTAssertEqual(calls, 0)
+        // And with everything in order again, the whole list at the first try.
+        XCTAssertEqual(read()?.count, processes.count)
+        XCTAssertEqual(calls, 2)
     }
 
     // MARK: - The agent's fixes

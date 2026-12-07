@@ -115,15 +115,21 @@ public final class ExitTransport {
 
 public enum AgentReads {
     /// The fake-IP probe (`DNSProbe`): a fresh random name resolved for IPv4 through the system
-    /// resolver, given `limit` seconds. `completion` runs once, on the main queue.
-    public static func probeDNS(limit: Double = 5, completion: @escaping (Bool?) -> Void) {
+    /// resolver, given `limit` seconds. `completion` runs once, on the main queue. The system's DNS
+    /// servers are read right before the lookup and right after it (State:/Network/Global/DNS,
+    /// the key the helper reads in `Helper.dnsServers`): the word is one on those servers, and no
+    /// word at all when they changed in between (`DNSProbe.reading`, review LOCK-1).
+    public static func probeDNS(limit: Double = 5, completion: @escaping (DNSProbe.Reading) -> Void) {
         let random = (0..<DNSProbe.randomBytes).map { _ in UInt8.random(in: 0...255) }
-        guard let name = DNSProbe.name(random: random) else { return DispatchQueue.main.async { completion(nil) } }
+        guard let name = DNSProbe.name(random: random) else { return DispatchQueue.main.async { completion(DNSProbe.Reading.unknown) } }
         let gate = Gate(completion)
         DispatchQueue.global(qos: .utility).async {
-            gate.call(DNSProbe.fakeIP(AgentReads.lookup(name)))
+            let before = EnvironmentProbe.dnsServers()
+            let outcome = AgentReads.lookup(name)
+            let after = EnvironmentProbe.dnsServers()
+            gate.call(DNSProbe.reading(outcome, serversBefore: before, serversAfter: after))
         }
-        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + limit) { gate.call(nil) }
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + limit) { gate.call(DNSProbe.Reading.unknown) }
     }
 
     static func lookup(_ name: String) -> DNSProbe.Outcome {
@@ -157,11 +163,11 @@ public enum AgentReads {
 
     private final class Gate: @unchecked Sendable {
         private let lock = NSLock()
-        private var completion: ((Bool?) -> Void)?
+        private var completion: ((DNSProbe.Reading) -> Void)?
 
-        init(_ completion: @escaping (Bool?) -> Void) { self.completion = completion }
+        init(_ completion: @escaping (DNSProbe.Reading) -> Void) { self.completion = completion }
 
-        func call(_ value: Bool?) {
+        func call(_ value: DNSProbe.Reading) {
             lock.lock()
             let run = completion
             completion = nil
@@ -231,22 +237,16 @@ public enum AgentProcesses {
     /// executable's path and coalition read for its own user's processes only, and the pids the
     /// kernel shows stopped or exited. When more processes appeared between the size and the list
     /// than the room left for them (ENOMEM, a burst of forks), it asks again with more room, as the
-    /// helper's `ProcessTable.list` does (`AgentFreezer.list`); `nil` when it still has no list.
+    /// helper's `ProcessTable.list` does; `nil` when it still has no list. The reading itself is
+    /// `AgentFreezer.readList`, which the tests run against a stand-in for sysctl: only Darwin's
+    /// `sysctl` and the entry's layout are handed in here (review BRANCH-RUNTIME-3).
     /// Never an empty table: the own freeze would read it as "every process it stopped is gone"
     /// and forget them (review RT-1).
     public static func table() -> (table: [ProcessEntry], stopped: Set<Int32>)? {
-        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_ALL]
-        let entrySize = MemoryLayout<kinfo_proc>.stride
-        let listed = AgentFreezer.list { (attempt: Int) -> AgentFreezer.ListAttempt<kinfo_proc> in
-            var size = 0
-            guard sysctl(&mib, UInt32(mib.count), nil, &size, nil, 0) == 0, size > 0 else { return .failed }
-            let room = AgentFreezer.listRoom(estimate: size / entrySize, attempt: attempt)
-            var list = [kinfo_proc](repeating: kinfo_proc(), count: room)
-            size = room * entrySize
-            // A list that does not fit comes back cut short, with ENOMEM: it is never used.
-            guard sysctl(&mib, UInt32(mib.count), &list, &size, nil, 0) == 0 else { return errno == ENOMEM ? .grew : .failed }
-            return .listed(Array(list.prefix(min(room, size / entrySize))))
-        }
+        let listed = AgentFreezer.readList(name: [CTL_KERN, KERN_PROC, KERN_PROC_ALL], filler: kinfo_proc(),
+                                           sysctl: { name, nameLength, old, oldSize, new, newSize in
+                                               Darwin.sysctl(name, nameLength, old, oldSize, new, newSize)
+                                           })
         guard let list = listed else { return nil }
         let own = getuid()
         var entries: [ProcessEntry] = []

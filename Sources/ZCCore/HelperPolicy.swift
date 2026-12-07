@@ -298,6 +298,11 @@ public struct AgentReport: Equatable, Sendable, CustomStringConvertible, CustomR
     /// Whether the agent's probe found DNS answered in the client's fake-IP range (spec v2 §2.5);
     /// `nil` when it has not probed.
     public var dnsFakeIP: Bool?
+    /// Which DNS `dnsFakeIP` is a word on: `DNSProbe.digest` of the system's DNS servers while that
+    /// probe ran (review LOCK-1). The helper takes the word only while the servers it reads itself
+    /// give the same digest (`HelperLoop.probedFakeIP`). `nil` when the agent does not know them,
+    /// and in the report of an agent from before the field existed: the word is then not taken.
+    public var dnsServersDigest: String?
     /// Processes the agent saw start since its last report: hints only, which the helper checks
     /// against the process table before it acts on any of them.
     public var launchedPids: [Int32]
@@ -306,22 +311,24 @@ public struct AgentReport: Equatable, Sendable, CustomStringConvertible, CustomR
     public var locationServicesEnabled: Bool?
 
     public init(version: String, exit: ExitState, client: ClientSummary? = nil, dnsFakeIP: Bool? = nil, launchedPids: [Int32] = [],
-                locationServicesEnabled: Bool? = nil) {
+                locationServicesEnabled: Bool? = nil, dnsServersDigest: String? = nil) {
         self.version = version
         self.exit = exit
         self.client = client
         self.dnsFakeIP = dnsFakeIP
+        self.dnsServersDigest = dnsServersDigest
         self.launchedPids = launchedPids
         self.locationServicesEnabled = locationServicesEnabled
     }
 
     /// Every field: a plain version, a zone this Mac has for a confirmed exit, a client summary
-    /// that does not contradict itself, and at most `HelperChannel.maxLaunchedPids` processes,
-    /// each above launchd and each once.
+    /// that does not contradict itself, a digest of the form one has, and at most
+    /// `HelperChannel.maxLaunchedPids` processes, each above launchd and each once.
     public func validate(catalog: ZoneCatalog) throws {
         guard HelperRequest.isVersion(version) else { throw HelperMessageError.version }
         if case .confirmed(let zone) = exit, catalog.canonicalize(zone) == nil { throw HelperMessageError.zone }
         if let client = client, !client.isConsistent { throw HelperMessageError.client }
+        if let digest = dnsServersDigest, !DNSProbe.isDigest(digest) { throw HelperMessageError.malformed }
         guard launchedPids.count <= HelperChannel.maxLaunchedPids, launchedPids.allSatisfy({ $0 > 1 }) else {
             throw HelperMessageError.pids
         }
@@ -1639,14 +1646,17 @@ private struct ReportWire: Codable {
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: WireKey.self)
-        try WireKey.expect(["version", "exit", "launchedPids"], optional: ["client", "dnsFakeIP", "locationServicesEnabled"],
-                           in: container)
+        // "dnsServersDigest" came with 0.3.1: a report without it is an older agent's, and its DNS
+        // word is one about servers not known.
+        try WireKey.expect(["version", "exit", "launchedPids"],
+                           optional: ["client", "dnsFakeIP", "dnsServersDigest", "locationServicesEnabled"], in: container)
         report = AgentReport(version: try container.decode(String.self, forKey: "version"),
                              exit: try container.decode(ExitWire.self, forKey: "exit").state,
                              client: try container.decodeIfPresent(ClientWire.self, forKey: "client")?.summary,
                              dnsFakeIP: try container.decodeIfPresent(Bool.self, forKey: "dnsFakeIP"),
                              launchedPids: try container.decode([Int32].self, forKey: "launchedPids"),
-                             locationServicesEnabled: try container.decodeIfPresent(Bool.self, forKey: "locationServicesEnabled"))
+                             locationServicesEnabled: try container.decodeIfPresent(Bool.self, forKey: "locationServicesEnabled"),
+                             dnsServersDigest: try container.decodeIfPresent(String.self, forKey: "dnsServersDigest"))
     }
 
     func encode(to encoder: Encoder) throws {
@@ -1655,6 +1665,7 @@ private struct ReportWire: Codable {
         try container.encode(ExitWire(report.exit), forKey: "exit")
         try container.encodeIfPresent(report.client.map(ClientWire.init), forKey: "client")
         try container.encodeIfPresent(report.dnsFakeIP, forKey: "dnsFakeIP")
+        try container.encodeIfPresent(report.dnsServersDigest, forKey: "dnsServersDigest")
         try container.encode(report.launchedPids, forKey: "launchedPids")
         try container.encodeIfPresent(report.locationServicesEnabled, forKey: "locationServicesEnabled")
     }
