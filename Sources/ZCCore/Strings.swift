@@ -685,6 +685,18 @@ public enum StringKey: String, CaseIterable, Sendable {
     case menuWhy
     case menuMarkFrozen
     case menuMoreToDo
+
+    // MARK: 0.4.0 — updates. The texts are in StringsUpdate.swift.
+
+    // (update keys go above this line)
+
+    // MARK: 0.4.0 — a VPN with its own daemon (Mullvad). The texts are in StringsDaemonVPN.swift.
+
+    // (daemon VPN keys go above this line)
+
+    // MARK: 0.4.0 — less to do by hand. The texts are in StringsAutomation.swift.
+
+    // (automation keys go above this line)
 }
 
 public enum Strings {
@@ -1761,7 +1773,7 @@ public enum Strings {
         case .menuWhy: return ("原因：{kinds}", "Why: {kinds}")
         case .menuMarkFrozen: return ("已冻结", "Frozen")
         case .menuMoreToDo: return ("窗口里还有 {count} 项", "{count} more in the window")
-        default: return (key.rawValue, key.rawValue)
+        default: return updates(key)
         }
     }
 }
