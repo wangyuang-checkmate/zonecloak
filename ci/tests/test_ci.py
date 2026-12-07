@@ -998,6 +998,16 @@ facts() {
   printf '{"visible": %s, "policy": "%s", "page": "%s", "window": 12, "active": true, "frontmost": "x", "dark": %s, "pictures": %s}\n' \
     "$visible" "$policy" "$(page)" "$1" "$pictures"
 }
+# What Apps, Time Zone and Settings say of a copy that was never installed, as ci/ui.sh runs it;
+# before 0.3.1 they waited for a helper that does not exist (kept behind a switch for the tests).
+not_installed() {
+  if [ -n "${FAKE_UI_WAITS_FOR_HELPER:-}" ]; then
+    echo "! The system helper has not answered yet: $1"
+  else
+    echo "! This copy of ZoneCloak is not installed, so it has no system helper: the helper keeps the protected list, sets the time zone and switches the protection. The Overview says how to install it."
+    echo "  [Open the Overview]"
+  fi
+}
 case "$1 ${2:-}" in
   "quit "*) rm -f "$state/running" "$state/open" "$state/question"; exit 0 ;;
   "status "*) echo "enabled"; exit 0 ;;
@@ -1047,11 +1057,19 @@ case "$1 ${2:-}" in
     echo "Overview | Apps | Time Zone | Self-check | Settings"
     case "$(page)-$(cat "$state/lang" 2>/dev/null || echo en)" in
       overview-en) echo "# Overview"; echo "!! ZoneCloak is not installed"
-                   echo "  This copy of ZoneCloak has no system helper (it was opened from the downloaded archive, for example)." ;;
+                   echo "  This copy of ZoneCloak has no system helper (it was opened from the downloaded archive, for example)."
+                   # A release shows the command that installs it; any other build has none to show.
+                   version="$(tr -d '[:space:]' <VERSION 2>/dev/null)"
+                   case "$version" in
+                     *-*|'') [ -n "${FAKE_UI_POINTS_AT_NO_COMMAND:-}" ] && echo "  Run the install command below in Terminal (without sudo)." ;;
+                     *) echo "  Run the install command below in Terminal (without sudo)."
+                        echo "| curl -fsSL https://github.com/example/zonecloak/releases/download/v$version/install.sh | bash" ;;
+                   esac ;;
       overview-zh) echo "# 概览" ;;
-      apps-en)     echo "# Apps"; echo "! The system helper has not answered yet: it keeps the protected list." ;;
+      apps-en)     echo "# Apps"; not_installed "it keeps the protected list." ;;
       apps-zh)     echo "# 应用" ;;
-      zone-en)     echo "# Time Zone" ;; zone-zh)     echo "# 时区" ;;
+      zone-en)     echo "# Time Zone"; not_installed "it sets the time zone." ;;
+      zone-zh)     echo "# 时区" ;;
       check-en)    echo "# Self-check"
                    if [ -f "$state/environment" ]; then
                      echo "[OK] VPN: there is none."
@@ -1059,7 +1077,13 @@ case "$1 ${2:-}" in
                    fi
                    [ -f "$state/copied" ] && echo "The report is on the clipboard. It is cleared after 60 seconds, so paste it soon." ;;
       check-zh)    echo "# 自检" ;;
-      settings-en) echo "# Settings" ;;  settings-zh) echo "# 设置" ;;
+      settings-en) echo "# Settings"; not_installed "protection cannot be switched until it does."
+                   if [ -n "${FAKE_UI_SETTINGS_AS_INSTALLED:-}" ]; then
+                     echo "(on) Freeze the protected apps while the VPN is not verified —"
+                     echo "  On: the system helper freezes the protected apps whenever the VPN exit is not verified."
+                     echo "Quitting does not stop the protection: the system starts ZoneCloak again by itself within seconds."
+                   fi ;;
+      settings-zh) echo "# 设置" ;;
     esac
     [ -f "$state/quitting" ] && echo "? Quit ZoneCloak?"
     exit 0 ;;
@@ -1245,6 +1269,41 @@ class WindowChecksTests(TreeTestCase):
         self.assertEqual(steps["ui: scene, the window without the system helper (local)"], "fail")
         log = read(os.path.join(self.tree.results, "logs", "ui-scene-the-window-without-the-system-helper-local.txt"))
         self.assertIn("adding an app could be pressed without the system helper", log)
+
+    def test_a_copy_that_is_not_installed_waiting_for_its_helper_fails_the_scene(self):
+        # Review WINDOW-5: the scene used to require "The system helper has not answered yet" of
+        # a copy that has no helper at all, which locked the misleading text in.
+        done, steps = self.ui(parts=["scenes"], FAKE_UI_WAITS_FOR_HELPER="1")
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual(steps["ui: scene, the window without the system helper (local)"], "fail")
+        log = read(os.path.join(self.tree.results, "logs", "ui-scene-the-window-without-the-system-helper-local.txt"))
+        self.assertIn("the page does not show: This copy of ZoneCloak is not installed", log)
+
+    def test_settings_of_a_copy_that_is_not_installed_showing_an_installed_ones_fail_the_scene(self):
+        # No helper freezes anything and no launchd job starts the app again: saying so is wrong.
+        done, steps = self.ui(parts=["scenes"], FAKE_UI_SETTINGS_AS_INSTALLED="1")
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual(steps["ui: scene, the window without the system helper (local)"], "fail")
+        log = read(os.path.join(self.tree.results, "logs", "ui-scene-the-window-without-the-system-helper-local.txt"))
+        self.assertIn("show what only an installed copy has", log)
+
+    def test_a_release_that_is_not_installed_shows_its_install_command(self):
+        # The day VERSION loses its -dev, the Overview has to show the command of that release.
+        self.tree.set_version("0.3.1")
+        done, steps = self.ui(parts=["scenes"])
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(steps["ui: scene, the window without the system helper (local)"], "pass")
+
+    def test_a_build_without_an_install_command_pointing_at_one_fails_the_scene(self):
+        # Review WINDOW-6: a -dev build is no release, and the window has no command for it.
+        self.tree.set_version("0.3.1-dev")
+        done, steps = self.ui(parts=["scenes"])
+        self.assertEqual(steps["ui: scene, the window without the system helper (local)"], "pass")
+        done, steps = self.ui(parts=["scenes"], FAKE_UI_POINTS_AT_NO_COMMAND="1")
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual(steps["ui: scene, the window without the system helper (local)"], "fail")
+        log = read(os.path.join(self.tree.results, "logs", "ui-scene-the-window-without-the-system-helper-local.txt"))
+        self.assertIn("a build without an install command speaks of one", log)
 
     def test_all_three_parts_run_when_the_plan_names_none(self):
         text = read(os.path.join(self.tree.root, "ci", "ui.sh"))

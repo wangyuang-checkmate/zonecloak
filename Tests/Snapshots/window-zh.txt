@@ -1098,12 +1098,12 @@ Notes
 # 概览
 
 !! ZoneCloak 还没有安装
-  这一份 ZoneCloak 没有系统助手（例如是从下载的压缩包直接打开的），所以它不能改时区，也不能冻结应用。请在“终端”里运行下面的安装命令（不要加 sudo）；装好之后窗口会自己打开。
+  这一份 ZoneCloak 没有系统助手（例如是从下载的压缩包直接打开的），所以它不能改时区，也不能冻结应用。请在“终端”里运行下面的安装命令（不要加 sudo）。装好之后，这一份会自己退出，装好的 ZoneCloak 会打开它的窗口。
 | curl -fsSL https://github.com/example/zonecloak/releases/download/v0.3.0/install.sh | bash
 
 ## 需要你处理的事
 ! 安装 ZoneCloak
-  拷贝安装命令，粘贴到“终端”里运行（不要加 sudo，安装器会自己询问一次密码）。已经打开的这一份可以随后退出。
+  拷贝安装命令，粘贴到“终端”里运行（不要加 sudo，安装器会自己询问一次密码）。不用先退出这一份：装好之后它会自己退出，装好的 ZoneCloak 会打开它的窗口。
   [拷贝命令] [打开“终端”] [打开发布页]
 
 ## VPN 出口
@@ -1212,6 +1212,81 @@ Notes
   数字和日期格式、单位、每周第一天都按出口所在国家；语言保持不变。
 [已完成] ipconfig 不显示 Wi‑Fi 名称
   ipconfig 不会说出这台 Mac 所连 Wi‑Fi 的名称。
+
+=== notInstalledDevBuild · overview ===
+[概览 (1)] | 应用 | 时区 | 自检 | 设置
+# 概览
+
+!! ZoneCloak 还没有安装
+  这一份 ZoneCloak 没有系统助手（例如是从下载的压缩包直接打开的），所以它不能改时区，也不能冻结应用。请按下面说的安装。
+
+## 需要你处理的事
+! 安装 ZoneCloak
+  这个版本在这里没有可显示的安装命令：它不是正式发布的版本，或者没有注明发布位置。请在“终端”里运行随这个版本一起发布的 install.sh（不要加 sudo，它会自己询问一次密码），或者用发布页上给出的命令安装一个正式版本。装好之后，这一份会自己退出，装好的 ZoneCloak 会打开它的窗口。
+  [打开发布页]
+
+## VPN 出口
+状态: 尚未检查：先处理上面列出的问题
+[立即检查 —]
+
+## VPN 客户端
+客户端: Clash Verge Rev
+控制接口: 已读取：全局模式，TUN 开
+假 IP DNS: 是：域名在 VPN 内部应答
+
+=== notInstalledQuit · settings ===
+概览 (1) | 应用 | 时区 | 自检 | [设置]
+# 设置
+
+## 保护
+! 这一份 ZoneCloak 还没有安装，所以没有系统助手：受保护的列表、时区和保护的开关都由系统助手负责。安装方法见“概览”页。
+  [打开“概览”]
+
+## 关于
+版本: 0.3.0
+更新 ZoneCloak：在“终端”里运行发布页上的安装命令，它会请你输入一次密码。
+[打开发布页]
+
+[退出 ZoneCloak…]
+
+? 退出 ZoneCloak？
+  这一份 ZoneCloak 还没有安装：它不改时区，也不冻结应用，所以退出它不会改变这台 Mac 上的任何东西。之后要再用，需要你自己重新打开它。
+  [退出] [取消]
+
+=== confirmManualZone · zone ===
+概览 | 应用 | [时区] | 自检 | 设置
+# 时区
+ZoneCloak 把系统时区设成 VPN 出口所在的时区。管理员也可以改为手动设定。
+
+## 当前
+ZoneCloak 设定的时区: 东京 — Asia/Tokyo · UTC+9
+确定方式: 跟随 VPN 出口
+
+## 手动设定时区
+手动设定时区后就不再跟随出口：无论 VPN 状态如何，系统时区都是这个时区。受保护的应用仍然只在测得的出口核实后运行。这需要管理员批准。
+{按城市或时区名搜索，如 东京、Tokyo、Asia/Tokyo}
+( ) 上海  Asia/Shanghai · UTC+8
+( ) 香港  Asia/Hong_Kong · UTC+8
+( ) 台北  Asia/Taipei · UTC+8
+( ) 东京  Asia/Tokyo · UTC+9
+( ) 首尔  Asia/Seoul · UTC+9
+( ) 新加坡  Asia/Singapore · UTC+8
+( ) 加尔各答  Asia/Kolkata · UTC+5:30
+( ) 迪拜  Asia/Dubai · UTC+4
+( ) 伦敦  Europe/London · UTC
+( ) 巴黎  Europe/Paris · UTC+1
+( ) 柏林  Europe/Berlin · UTC+1
+( ) 莫斯科  Europe/Moscow · UTC+3
+( ) 纽约  America/New_York · UTC-5
+( ) 芝加哥  America/Chicago · UTC-6
+( ) 洛杉矶  America/Los_Angeles · UTC-8
+( ) 圣保罗  America/Sao_Paulo · UTC-3
+( ) 悉尼  Australia/Sydney · UTC+11
+( ) 奥克兰  Pacific/Auckland · UTC+13
+
+? 手动把时区设为 柏林？
+  之后 ZoneCloak 不再跟随 VPN 出口：无论出口在哪里，系统时区都是这个时区。受保护的应用仍然只在测得的出口核实后运行；出口在这台 Mac 原来的时区里时，还要客户端表明检测经过了节点。需要管理员批准。
+  [手动设定] [取消]
 
 === configured · apps ===
 概览 | [应用] | 时区 | 自检 | 设置

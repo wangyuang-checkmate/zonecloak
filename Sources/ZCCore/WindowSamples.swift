@@ -9,7 +9,8 @@ public enum WindowSamples {
         "unstable", "stoppedFollowing", "manualZone", "direct", "notAccepted", "locationServices", "clientLocked",
         "loginNeedsApproval", "fixes", "migrated", "waitingForAdmin", "zoneSearch", "checkRunning", "checkPassed",
         "checkFailed", "environmentRunning", "environmentFound", "environmentClean", "manyApps", "longNames",
-        "notInstalled", "helperSilent", "sessionEnding", "exitNotTaken",
+        "notInstalled", "helperSilent", "sessionEnding", "exitNotTaken", "notInstalledDevBuild", "notInstalledQuit",
+        "confirmManualZone",
     ]
 
     /// The page each sample is about: where the window opens it.
@@ -150,6 +151,16 @@ public enum WindowSamples {
         case "notInstalled":
             // Opened from a download, never installed: no system helper, nothing to freeze (field review INST-1).
             made = input(nil, exit: .unconfirmed, silent: 60, evidence: nil, agentFixes: [:], installed: false, holdsApps: false)
+        case "notInstalledDevBuild":
+            // The same from a build that is no release: there is no install command to show.
+            made = input(nil, exit: .unconfirmed, silent: 60, evidence: nil, agentFixes: [:], installed: false, holdsApps: false)
+            made.version = "0.3.1-dev"
+        case "notInstalledQuit":
+            // What another page of such a copy says, and what it asks before it quits: nothing waits
+            // for a helper that does not exist, and no launchd job starts this copy again.
+            made = input(nil, exit: .unconfirmed, silent: 60, evidence: nil, agentFixes: [:], installed: false, holdsApps: false)
+            ui.page = .settings
+            ui.pending = .quit
         case "helperSilent":
             // The helper stopped answering, and the agent holds no list of apps to freeze in its place.
             made = input(nil, exit: .unconfirmed, silent: 60, evidence: nil, holdsApps: false)
@@ -169,6 +180,10 @@ public enum WindowSamples {
         case "confirm":
             made = input(helper(apps: usualApps + [app(slack, "/Applications/Slack.app")]), restart: [chrome, slack])
             ui.pending = .restartApps([chrome])
+        case "confirmManualZone":
+            // The question before an administrator sets the zone by hand.
+            ui.page = .zone
+            ui.pending = .setManualZone("Europe/Berlin")
         case "unstable":
             made = input(helper(frozen: true, reasons: [.exitUnstable], exit: .unstable), exit: .unstable)
         case "stoppedFollowing":
