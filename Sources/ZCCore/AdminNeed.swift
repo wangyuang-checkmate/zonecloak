@@ -337,3 +337,38 @@ extension ProtectedAppResolution {
         return .success(out)
     }
 }
+
+extension AdminAdmission {
+    /// What is answered at once, with nothing done: "needs an administrator" for a request that
+    /// needs one and came without. `nil` while the request goes on (to authd, or to its commit):
+    /// its answer is how that went.
+    public var reply: HelperReply? {
+        switch self {
+        case .needsAuthorization: return .needsAdmin
+        case .free, .askAuthd: return nil
+        }
+    }
+}
+
+/// How the agent sends an administrative request (0.4.0): without an authorisation where the
+/// request may go free, and with one (the system's dialog) only once the helper said it needs an
+/// administrator. So the dialog shows exactly when the helper's own decision asks for it; the
+/// agent decides nothing, and a wrong guess here costs a round trip, never a check.
+public enum AdminSend: String, CaseIterable, Sendable {
+    /// `HelperRequest.admin(request, authorization: .absent)`.
+    case bare
+    /// With an authorisation the agent made for this request (the helper has authd check it).
+    case authorized
+
+    /// The first attempt.
+    public static func first(for request: AdminRequest) -> AdminSend {
+        request.canBeFree ? .bare : .authorized
+    }
+
+    /// What follows the helper's reply to an attempt: one more attempt, with an authorisation,
+    /// after "needs an administrator" to a bare one; otherwise `nil`, and the reply is the answer
+    /// (a dialog that was cancelled is not shown again).
+    public static func next(after reply: HelperReply?, to sent: AdminSend) -> AdminSend? {
+        sent == .bare && reply == .needsAdmin ? .authorized : nil
+    }
+}
