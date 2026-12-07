@@ -1,0 +1,23 @@
+2026-12-07T07:10:25Z process 6348, started for a command, leaves after 0.1 s: the agent is already running as process 6338
+2026-12-07T07:10:25Z started by launchd, version 0.3.0, process 6338, waited 0.0 s for the state directory
+2026-12-07T07:10:25Z the exit check: unconfirmed
+2026-12-07T07:10:25Z window at start: no (started by launchd as the agent)
+2026-12-07T07:10:36Z started by launchd, version 0.3.1-dev, process 6929, waited 0.0 s for the state directory
+2026-12-07T07:10:36Z the exit check: unconfirmed
+2026-12-07T07:10:36Z window at start: no (started by launchd as the agent)
+2026-12-07T07:10:46Z started by launchd, version 0.3.1-dev, process 7207, waited 0.0 s for the state directory
+2026-12-07T07:10:46Z the exit check: unconfirmed
+2026-12-07T07:10:47Z window at start: no (started by launchd as the agent)
+2026-12-07T07:10:52Z quitting
+2026-12-07T07:10:57Z started by launchd, version 0.3.1-dev, process 7661, waited 0.0 s for the state directory
+2026-12-07T07:10:57Z the exit check: unconfirmed
+2026-12-07T07:10:57Z window at start: no (started by launchd as the agent)
+2026-12-07T07:11:17Z the exit check: confirmed
+2026-12-07T07:11:23Z reading the client took 1.2 s
+2026-12-07T07:11:34Z the exit check: unconfirmed
+2026-12-07T07:11:48Z the exit check: confirmed
+2026-12-07T07:11:54Z the exit check: unconfirmed
+2026-12-07T07:11:54Z the exit check: confirmed
+2026-12-07T07:11:58Z the exit check: unconfirmed
+2026-12-07T07:12:10Z the exit check: confirmed
+2026-12-07T07:12:15Z the exit check: unconfirmed
