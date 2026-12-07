@@ -203,9 +203,9 @@ public enum DER {
     }
 
     /// The moment a UTCTime or GeneralizedTime names, in seconds since 1970. Only the forms
-    /// RFC 5280 allows in a certificate: `YYMMDDHHMMSSZ` (years 1950 to 2049) and
-    /// `YYYYMMDDHHMMSSZ`, both to the second and in UTC. A local offset, a missing seconds field,
-    /// fractions and impossible dates are refused.
+    /// RFC 5280 allows in a certificate: `YYMMDDHHMMSSZ` for the years 1950 to 2049 and
+    /// `YYYYMMDDHHMMSSZ` from 2050 on (a date has one encoding, not two), both to the second and
+    /// in UTC. A local offset, a missing seconds field, fractions and impossible dates are refused.
     public static func time(tag: UInt8, _ content: ArraySlice<UInt8>) -> Int64? {
         let text = Array(content)
         let yearDigits: Int
@@ -231,7 +231,7 @@ public enum DER {
         let month = fields[1], day = fields[2], hour = fields[3], minute = fields[4], second = fields[5]
         let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
         let lengths = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
-        guard year >= 1950, month >= 1, month <= 12, day >= 1, day <= lengths[month - 1],
+        guard year >= (yearDigits == 2 ? 1950 : 2050), month >= 1, month <= 12, day >= 1, day <= lengths[month - 1],
               hour <= 23, minute <= 59, second <= 59 else { return nil }
         // Days since 1970-01-01 in the proleptic Gregorian calendar, with the year taken to begin
         // in March so that the leap day is its last day.

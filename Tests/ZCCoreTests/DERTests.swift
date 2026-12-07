@@ -235,7 +235,9 @@ final class DERTests: XCTestCase {
         XCTAssertEqual(utc("491231235959Z"), 2_524_607_999)
         XCTAssertEqual(utc("500101000000Z"), -631_152_000, "50 is 1950")
         XCTAssertEqual(general("20500101000000Z"), 2_524_608_000)
-        XCTAssertEqual(general("20261207080409Z"), 1_796_630_649)
+        // One date, one encoding: RFC 5280 has dates before 2050 written as UTCTime, and only so.
+        XCTAssertNil(general("20261207080409Z"))
+        XCTAssertNil(general("20491231235959Z"))
         XCTAssertEqual(general("99991231235959Z"), 253_402_300_799)
         for bad in ["2612070804Z", "261207080409", "261207080409+0000", "2612070804090", "261307080409Z", "261200080409Z",
                     "261232080409Z", "270229000000Z", "261207240000Z", "261207086009Z", "261207080460Z", "26120708040 Z",
