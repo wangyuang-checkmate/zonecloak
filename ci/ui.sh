@@ -385,25 +385,32 @@ s_gallery() {
 # goes through the protection itself). What the window can do without the helper is used here
 # through its own controls, and judged by what the app then says and does.
 
-# Without the system helper: every page says that it has not answered, nothing that needs it can
-# be used, and the window goes on working. A copy that was never installed says so on the Overview,
-# with no frozen apps and no Login Items to allow (field review INST-1).
+# Without the system helper: nothing that needs it can be used, and the window goes on working.
+# A copy that was never installed says so on the Overview, with no frozen apps and no Login Items
+# to allow (field review INST-1), and on every other page: none of them waits for a helper that
+# does not exist, and Settings shows nothing that only an installed copy has (review WINDOW-5).
 s_scene_without_helper() {
-  local said
+  local said page="$data/ui-$id-page.txt"
+  local not_installed="This copy of ZoneCloak is not installed"
   fresh_home || return 1
   window scene-start --page overview --lang en >/dev/null || return 1
   page_line 'system helper' 20 || return 1
   page_has "ZoneCloak is not installed" 10 || return 1
-  if grep -q -e "Login Items" -e "are frozen" "$data/ui-$id-page.txt"; then
-    echo "a copy that was never installed speaks of Login Items or frozen apps:"; cat "$data/ui-$id-page.txt"; return 1
+  if grep -q -e "Login Items" -e "are frozen" "$page"; then
+    echo "a copy that was never installed speaks of Login Items or frozen apps:"; cat "$page"; return 1
   fi
-  # A released version shows the command that installs it; a -dev build has no release to name.
+  # A released version shows the command that installs it. A -dev build has no release to name,
+  # and then no text points at a command the page does not show (review WINDOW-6).
   case "$(tr -d '[:space:]' <VERSION)" in
-    *-*) ;;
+    *-*)
+      if grep -q -e "command below" -e "Copy the install command" -e "| curl" "$page"; then
+        echo "a build without an install command speaks of one:"; cat "$page"; return 1
+      fi ;;
     *) page_has "/install.sh | bash" || return 1 ;;
   esac
   press nav.apps || return 1
-  page_has "The system helper has not answered yet: it keeps the protected list." 10 || return 1
+  page_has "$not_installed" 10 || return 1
+  s_not_waiting_for_a_helper || return 1
   # The list of protected apps is the helper's: adding one cannot even be asked for.
   if said="$(cli debug press apps.other 2>&1)"; then
     echo "adding an app could be pressed without the system helper"; return 1
@@ -415,12 +422,29 @@ s_scene_without_helper() {
   window scene-apps >/dev/null || return 1
   press nav.zone || return 1
   page_has "# Time Zone" || return 1
+  page_has "$not_installed" || return 1
+  s_not_waiting_for_a_helper || return 1
   press nav.settings || return 1
   page_has "# Settings" || return 1
+  page_has "$not_installed" || return 1
+  s_not_waiting_for_a_helper || return 1
+  # No helper that freezes, nothing to uninstall, no launchd job that starts the app again.
+  if grep -q -e "freezes the protected apps" -e "uninstall.sh" -e "uninstall command" -e "Uninstalling puts back" -e "starts ZoneCloak again" "$page"; then
+    echo "the Settings of a copy that was never installed show what only an installed copy has:"; cat "$page"; return 1
+  fi
+  # The helper alone switches the protection: without one the switch is not there to press.
   if said="$(cli debug press settings.enabled 2>&1)"; then
     echo "the protection could be switched without the system helper"; return 1
   fi
   window scene-settings >/dev/null
+}
+
+# For s_scene_without_helper: the page just read does not tell a copy that was never installed
+# to wait for the answer of a helper it does not have.
+s_not_waiting_for_a_helper() {
+  if grep -q -e "has not answered yet" -e "does not answer" "$data/ui-$id-page.txt"; then
+    echo "a copy that was never installed waits for a system helper that does not exist:"; cat "$data/ui-$id-page.txt"; return 1
+  fi
 }
 
 # The environment check from its page, and its report on the clipboard. On a runner there is

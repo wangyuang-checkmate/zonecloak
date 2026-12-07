@@ -143,6 +143,24 @@ public enum WindowModel {
             && HelperPolicy.isApplicationPath(path, userHome: userHome)
     }
 
+    /// Whether a path names the copy of an app that is on the list: the bundle as it was
+    /// protected, or as the helper resolved it. The freeze goes by exactly these two
+    /// (`FreezeScope`), and tells no upper case from lower: another copy of the same app, with
+    /// the same identifier, is never stopped. Paths are compared as written, without their "."
+    /// and empty parts; nothing is looked up on disk.
+    static func isListedCopy(_ path: String, of app: ProtectedApp) -> Bool {
+        func plain(_ path: String) -> String? {
+            guard path.hasPrefix("/") else { return nil }
+            var parts: [Substring] = []
+            for part in path.split(separator: "/") where part != "." {
+                if part == ".." { _ = parts.popLast() } else { parts.append(part) }
+            }
+            return "/" + parts.joined(separator: "/").lowercased()
+        }
+        guard let picked = plain(path) else { return false }
+        return [app.bundlePath, app.resolvedBundlePath].contains { $0.flatMap(plain) == picked }
+    }
+
     /// A zone as part of a control's identifier.
     static func zoneKey(_ zone: ZoneID) -> String {
         zone.replacingOccurrences(of: "/", with: ":").replacingOccurrences(of: "+", with: "_p_")
@@ -249,16 +267,28 @@ public enum WindowModel {
         case .setEnabled(let on):
             return admin(.setEnabled(on))
         case .protect(let app, let path):
-            if isListed(app) {
-                // Picked again through "Other…": it is protected already (field review W7).
-                ui.message = WindowUIState.Message(text: t(.appsAlreadyProtected, ["app": Page.appName(app, path: path, input: input)]),
-                                                   tone: .attention)
+            let name = Page.appName(app, path: path, input: input)
+            // The helper's rule on the place comes first: a copy in Downloads or on a disk image
+            // cannot be protected, whether its identifier is on the list or not.
+            guard protectable(bundleID: app, path: path, userHome: input.userHome) else {
+                ui.message = WindowUIState.Message(text: t(.appsCannotProtect, ["app": name]), tone: .problem)
                 return []
             }
-            guard protected.count < HelperChannel.maxProtectedApps,
-                  protectable(bundleID: app, path: path, userHome: input.userHome) else {
-                ui.message = WindowUIState.Message(text: t(.appsCannotProtect, ["app": Page.appName(app, path: path, input: input)]),
-                                                   tone: .problem)
+            if let listed = protected.first(where: { $0.bundleID.lowercased() == app.lowercased() }) {
+                if isListedCopy(path, of: listed) {
+                    // Picked again through "Other…": it is protected already (field review W7).
+                    ui.message = WindowUIState.Message(text: t(.appsAlreadyProtected, ["app": name]), tone: .attention)
+                } else {
+                    // Another copy of a listed app: the freeze goes by the listed copy's paths and
+                    // the helper takes one entry per identifier, so this one is never stopped.
+                    // Calling it protected would be a false word on safety (review WINDOW-1).
+                    ui.message = WindowUIState.Message(text: t(.appsOtherCopyProtected, ["app": name, "path": listed.bundlePath]),
+                                                       tone: .problem)
+                }
+                return []
+            }
+            guard protected.count < HelperChannel.maxProtectedApps else {
+                ui.message = WindowUIState.Message(text: t(.appsCannotProtect, ["app": name]), tone: .problem)
                 return []
             }
             let effects = admin(.setProtected(asSent(protected) + [ProtectedApp(bundleID: app, bundlePath: path)]))
@@ -415,6 +445,13 @@ struct Page {
     var headline: ProtectionHeadline { ProtectionHeadline(input) }
     /// A request to the helper can be made now.
     var canAsk: Bool { input.helperAnswers && !ui.awaitingAdministrator }
+    /// This copy was never installed: there is no system helper, no launchd job, and nothing it
+    /// changed on this Mac. No page then waits for a helper to answer or offers what only an
+    /// installed copy has (review WINDOW-5). Not while a helper still answers (its pin file went
+    /// while it ran): the switch and the uninstall command stay as long as there is one to ask.
+    var notInstalled: Bool { headline == .notInstalled && !input.helperAnswers }
+    /// The install command of this build, when it is a release that says where it was published.
+    var installCommand: String? { WindowModel.installCommand(repository: input.repository, version: input.version) }
 
     func t(_ key: StringKey, _ parameters: [String: String] = [:]) -> String {
         Strings.text(key, language, parameters)
@@ -468,6 +505,13 @@ struct Page {
         ]
     }
 
+    /// What every page but the Overview says of a copy that is not installed, once: that it is
+    /// not, and where the way to install it is.
+    func notInstalledNote(id: String) -> NoteItem {
+        NoteItem(id: id, tone: .attention, text: t(.pageNotInstalled),
+                 actions: [ActionItem(id: id + ".overview", title: t(.btnOpenOverview), action: .go(.overview))])
+    }
+
     /// "Protection is off", with the administrator's way to switch it on.
     func offBanner(id: String, key: StringKey) -> NoteItem {
         NoteItem(id: id, tone: .attention, text: t(key),
@@ -480,7 +524,7 @@ struct Page {
         // How the protection stands comes first; what changed with the move from 0.2 right after it,
         // until it has been read.
         var statusRows: [WindowRow] = [.note(status())]
-        if headline == .notInstalled, let command = WindowModel.installCommand(repository: input.repository, version: input.version) {
+        if headline == .notInstalled, let command = installCommand {
             statusRows.append(.text(TextItem(id: "overview.status.command", text: command)))
         }
         var sections = [WindowSection(id: "overview.status", rows: statusRows)]
@@ -512,7 +556,10 @@ struct Page {
                                                  style: .prominent, enabled: canAsk)])
         case .notInstalled:
             // The command follows as a row of its own; the buttons are those of the advice below.
-            return NoteItem(id: id, tone: .problem, title: t(.hlNotInstalledTitle), text: t(.hlNotInstalledText))
+            // A build that has no command to show (a -dev build, or no repository) does not speak
+            // of one (review WINDOW-6).
+            return NoteItem(id: id, tone: .problem, title: t(.hlNotInstalledTitle),
+                            text: t(installCommand == nil ? .hlNotInstalledTextNoCommand : .hlNotInstalledText))
         case .helperSilent:
             return NoteItem(id: id, tone: .problem, title: t(.hlHelperSilentTitle), text: t(.hlHelperSilentText))
         case .sessionEnding:
@@ -642,7 +689,7 @@ struct Page {
         switch item {
         case .install:
             var actions: [ActionItem] = []
-            if let command = WindowModel.installCommand(repository: input.repository, version: input.version) {
+            if let command = installCommand {
                 actions.append(ActionItem(id: base + ".copy", title: t(.btnCopyCommand), action: .copy(command), style: .prominent))
                 // Where the command is pasted: one click instead of looking for it in Utilities.
                 actions.append(ActionItem(id: base + ".terminal", title: t(.btnOpenTerminal), action: .openApp(path: WindowModel.terminalPath)))
@@ -650,7 +697,8 @@ struct Page {
             if let address = WindowModel.releasesAddress(repository: input.repository) {
                 actions.append(ActionItem(id: base + ".releases", title: t(.wOpenReleases), action: .openURL(address)))
             }
-            return note(.adInstallTitle, .adInstallText, actions)
+            // Without a command there is nothing to copy: the text says what to run instead.
+            return note(.adInstallTitle, installCommand == nil ? .adInstallTextNoCommand : .adInstallText, actions)
         case .exitNotTaken:
             // After another node was chosen: a client nobody can read does not tell the agent, and
             // Check Now saves waiting for the next check.
@@ -969,7 +1017,9 @@ struct Page {
         for case .restartApps(let apps) in input.protection.whatToDo { restart.formUnion(apps.map { $0.lowercased() }) }
         let stopped = headline.appsStopped
         var rows: [WindowRow] = []
-        if input.helper == nil {
+        if notInstalled {
+            rows.append(.note(notInstalledNote(id: "apps.unavailable")))
+        } else if input.helper == nil {
             rows.append(.note(NoteItem(id: "apps.unavailable", tone: .attention, text: t(.appsNotYet))))
         } else if !input.helperAnswers {
             rows.append(.note(NoteItem(id: "apps.unavailable", tone: .attention, text: t(.appsUnavailable))))
@@ -990,7 +1040,7 @@ struct Page {
                                      status: restarting ? t(.appsRestartStatus) : "", tone: restarting ? .attention : .neutral,
                                      toggles: [children], actions: actions)))
         }
-        if protected.isEmpty && input.helper != nil {
+        if protected.isEmpty && input.helper != nil && !notInstalled {
             rows.append(.note(NoteItem(id: "apps.none", text: t(.appsNone3))))
         }
 
@@ -1034,7 +1084,9 @@ struct Page {
         let helper = input.helper
         let accepted = helper?.acceptedZone
         var current: [WindowRow] = []
-        if helper == nil {
+        if notInstalled {
+            current.append(.note(notInstalledNote(id: "zone.unavailable")))
+        } else if helper == nil {
             current.append(.note(NoteItem(id: "zone.unavailable", tone: .attention, text: t(.zoneUnknown))))
         } else if !input.helperAnswers {
             current.append(.note(NoteItem(id: "zone.unavailable", tone: .attention, text: t(.zoneUnavailable))))
@@ -1088,7 +1140,13 @@ struct Page {
     // MARK: Check
 
     func check() -> [WindowSection] {
-        environmentSections() + [selfTest(), cannotHide()]
+        // The environment check needs no helper. A copy that is not installed has no helper to
+        // test, and changed nothing on this Mac that could not be hidden.
+        if notInstalled {
+            return environmentSections() + [WindowSection(id: "check.selftest", title: t(.stTitle),
+                                                          rows: [.note(notInstalledNote(id: "check.selftest.unavailable"))])]
+        }
+        return environmentSections() + [selfTest(), cannotHide()]
     }
 
     /// The environment check (0.2.1): conclusions only, worked out here from the facts in memory,
@@ -1207,6 +1265,27 @@ struct Page {
     // MARK: Settings
 
     func settings() -> [WindowSection] {
+        var about: [WindowRow] = [
+            .value(ValueItem(id: "settings.version", label: t(.wVersion), value: input.version)),
+            .note(NoteItem(id: "settings.update", text: t(.updateText3))),
+        ]
+        if let address = WindowModel.releasesAddress(repository: input.repository) {
+            about.append(.actions(id: "settings.about.buttons", [
+                ActionItem(id: "settings.releases", title: t(.wOpenReleases), action: .openURL(address)),
+            ]))
+        }
+        let quit: WindowRow = .actions(id: "settings.quit.buttons", [ActionItem(id: "settings.quit", title: t(.wQuitButton), action: .quit)])
+        // Not installed: no switch (there is no protection it could show as on), no region that
+        // follows the exit (the agent makes none of its fixes), nothing to uninstall, and no word
+        // on the system starting ZoneCloak again (no launchd job does).
+        if notInstalled {
+            return [
+                WindowSection(id: "settings.protection", title: t(.protectionTitle), rows: [.note(notInstalledNote(id: "settings.unavailable"))]),
+                WindowSection(id: "settings.about", title: t(.wAbout), rows: about),
+                WindowSection(id: "settings.quit", rows: [quit]),
+            ]
+        }
+
         var protection: [WindowRow] = []
         if !input.helperAnswers {
             protection.append(.note(NoteItem(id: "settings.unavailable", tone: .attention,
@@ -1220,16 +1299,6 @@ struct Page {
         var region: [WindowRow] = [.note(NoteItem(id: "settings.region.about", text: t(.regionNote)))]
         if let status = input.fixes[.regionFollowsExit] {
             region.append(.value(ValueItem(id: "settings.region.now", label: t(.regionNowLabel), value: t(Page.fixStatusKey(status)))))
-        }
-
-        var about: [WindowRow] = [
-            .value(ValueItem(id: "settings.version", label: t(.wVersion), value: input.version)),
-            .note(NoteItem(id: "settings.update", text: t(.updateText3))),
-        ]
-        if let address = WindowModel.releasesAddress(repository: input.repository) {
-            about.append(.actions(id: "settings.about.buttons", [
-                ActionItem(id: "settings.releases", title: t(.wOpenReleases), action: .openURL(address)),
-            ]))
         }
 
         var uninstall: [WindowRow] = []
@@ -1248,14 +1317,16 @@ struct Page {
             WindowSection(id: "settings.region", title: t(.regionTitle), rows: region),
             WindowSection(id: "settings.about", title: t(.wAbout), rows: about),
             WindowSection(id: "settings.uninstall", title: t(.uninstallTitle), rows: uninstall),
-            WindowSection(id: "settings.quit", rows: [
-                .note(NoteItem(id: "settings.quit.about", text: t(.quitAbout))),
-                .actions(id: "settings.quit.buttons", [ActionItem(id: "settings.quit", title: t(.wQuitButton), action: .quit)]),
-            ]),
+            WindowSection(id: "settings.quit", rows: [.note(NoteItem(id: "settings.quit.about", text: t(.quitAbout))), quit]),
         ]
     }
 
     // MARK: Questions
+
+    /// What is said before the agent quits. Installed, the system starts it again within
+    /// seconds and only the switch stops the protection. A copy that is not installed has no
+    /// launchd job to start it again and freezes nothing: it is told as it is.
+    var quitQuestionText: String { t(notInstalled ? .confirmQuitNotInstalled : .confirmQuitText3) }
 
     func confirmation(for action: WindowAction) -> ConfirmationItem? {
         let cancel = ActionItem(id: "confirm.cancel", title: t(.actionCancel), action: .dismissConfirmation)
@@ -1273,7 +1344,7 @@ struct Page {
             let label = input.zones.canonicalize(zone).map { ZoneCatalog.label(for: $0, language: language) } ?? zone
             return ask(t(.confirmManualTitle, ["zone": label]), t(.confirmManualText), t(.btnSetByHand))
         case .quit:
-            return ask(t(.wConfirmQuitTitle), t(.confirmQuitText3), t(.menuQuit), destructive: true)
+            return ask(t(.wConfirmQuitTitle), quitQuestionText, t(.menuQuit), destructive: true)
         default:
             return nil
         }
