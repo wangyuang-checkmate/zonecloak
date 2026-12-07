@@ -69,8 +69,8 @@ final class AppHost: AgentHost {
         helper.sendBeforeExit(request, limit: limit)
     }
 
-    /// The test the connection to the helper makes, and no copy of it (`HelperClient.isInstalled`).
-    func helperInstalled() -> Bool { HelperClient.isInstalled }
+    /// The read the connection to the helper makes, and no copy of it (`HelperClient.installation`).
+    func helperInstalled() -> HelperInstallation { HelperClient.installation }
 
     // MARK: launchd's job for the agent
 
