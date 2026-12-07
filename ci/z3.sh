@@ -84,6 +84,8 @@ node_port=17891
 client_sock="/tmp/clashx_meta_z3$((RANDOM % 90000 + 10000)).sock"
 admin_user=zcz3admin
 freeze_limit="${ZC_Z3_FREEZE_LIMIT:-1}"
+# How long the apps may run after the system DNS became a server on this Mac that answers for real.
+real_dns_limit="${ZC_Z3_REAL_DNS_LIMIT:-10}"
 budget="${ZC_Z3_BUDGET:-1500}"
 started_at=$(date +%s)
 pristine_link="$(readlink /etc/localtime)"
@@ -420,6 +422,19 @@ ls_set() {
   sleep 1
 }
 
+# ls_effect  Location Services as a process of this user sees them (ci/z3ls.m): 1 or 0. The file
+# ls_value reads says what was written; this says what locationd took up.
+ls_effect() { "$work/z3ls" 2>/dev/null || echo unknown; }
+
+# wait_ls_effect WANT SECONDS  Until ls_effect says WANT.
+wait_ls_effect() {
+  local deadline=$((SECONDS + $2))
+  until [ "$(ls_effect)" = "$1" ]; do
+    [ "$SECONDS" -lt "$deadline" ] || return 1
+    sleep 1
+  done
+}
+
 # name_value NAME  ComputerName, LocalHostName or HostName; empty when it is not set (scutil says so
 # on stderr and exits 1).
 name_value() { scutil --get "$1" 2>/dev/null; }
@@ -439,6 +454,8 @@ z3_prepare() {
   [ "$got" = "$mihomo_sha256" ] || { echo "the downloaded mihomo is not the file recorded: $got"; return 1; }
   gunzip -c "$work/$mihomo_asset" >"$work/bin/mihomo" && chmod 755 "$work/bin/mihomo" || return 1
   xcrun clang -O1 -Wall -mmacosx-version-min=15.0 -framework Security -o "$work/z3auth" ci/z3auth.c || { echo "z3auth did not build"; return 1; }
+  xcrun clang -O1 -Wall -fobjc-arc -mmacosx-version-min=15.0 -framework Foundation -framework CoreLocation -o "$work/z3ls" ci/z3ls.m \
+    || { echo "z3ls did not build"; return 1; }
   printf '<!doctype html><title>z3</title><p>z3</p><script>new Worker(URL.createObjectURL(new Blob(["setInterval(()=>{},1000)"])));</script>\n' \
     >"$work/page.html"
   mkdir -p "$HOME/Applications"
@@ -474,7 +491,8 @@ z3_field() {
     tries=$((tries + 1))
   done
   [ "$(name_value ComputerName)" = "$field_computer" ] || { echo "the computer name reads '$(name_value ComputerName)'"; return 1; }
-  z3_fact field "locationServices=$(ls_value)" "computerName=$(name_value ComputerName)" "localHostName=$(name_value LocalHostName)" \
+  wait_ls_effect 1 20 || { echo "Location Services are on in the file and not in effect: $(ls_effect)"; return 1; }
+  z3_fact field "locationServicesInEffect=$(ls_effect)" "locationServices=$(ls_value)" "computerName=$(name_value ComputerName)" "localHostName=$(name_value LocalHostName)" \
     "hostName=$field_host"
 }
 
@@ -488,14 +506,17 @@ z3_fixes() {
     "not ({'locationServicesOn', 'locationServicesUnreadable', 'automaticZoneOn', 'automaticZoneUnreadable'} & set(s.get('lock', {}).get('reasons', [])))" \
     || { echo "the lock still names Location Services or the automatic zone: see data/z3-status-fixes.json"; bad=1; }
   [ "$(ls_value)" = 0 ] || { echo "Location Services read $(ls_value), not off"; bad=1; }
+  # Off in effect, not only in the file: locationd took the helper's write up.
+  wait_ls_effect 0 20 || { echo "Location Services are off in the file and still on in effect: $(ls_effect)"; bad=1; }
   computer="$(name_value ComputerName)"
   local_name="$(name_value LocalHostName)"
   case "$computer $local_name" in
     *Jane* | *Appleseed*) echo "a name still names the person: '$computer', '$local_name'"; bad=1 ;;
   esac
-  z3_fact fixes "locationServices=$(ls_value)" "computerName=$computer" "localHostName=$local_name" "hostName=$(name_value HostName)"
+  z3_fact fixes "locationServicesInEffect=$(ls_effect)" "locationServices=$(ls_value)" "computerName=$computer" "localHostName=$local_name" "hostName=$(name_value HostName)"
   # The installed copy is no copy "not installed".
   "$zc" debug dump --page overview --lang en >"$data/z3-agent-overview-fixes.txt" 2>&1
+  grep -q '^# Overview$' "$data/z3-agent-overview-fixes.txt" || { echo "the agent gave no Overview page:"; cat "$data/z3-agent-overview-fixes.txt"; bad=1; }
   if grep -q "ZoneCloak is not installed" "$data/z3-agent-overview-fixes.txt"; then echo "the installed window says it is not installed"; bad=1; fi
   [ "$bad" -eq 0 ]
 }
@@ -510,7 +531,7 @@ start_real_dns() {
   sudo -n "$(command -v python3)" "$ZC_ROOT/ci/z3lib.py" dns-answer --address 127.0.0.2 --answer 203.0.113.9 \
     --stop "$work/dns.stop" --timeout 900 --out "$data/z3-real-dns.json" >/dev/null 2>"$data/z3-real-dns.err" &
   local tries=0
-  until [ "$(dig +short +time=1 +tries=1 @127.0.0.2 z3probe.invalid A 2>/dev/null)" = 203.0.113.9 ]; do
+  until [ "$(python3 "$ZC_ROOT/ci/z3lib.py" dns-ask --address 127.0.0.2 --name z3probe.invalid --timeout 1 2>/dev/null)" = 203.0.113.9 ]; do
     [ "$tries" -lt 30 ] || { echo "the DNS server on 127.0.0.2 does not answer"; cat "$data/z3-real-dns.err" 2>/dev/null; return 1; }
     sleep 0.5
     tries=$((tries + 1))
@@ -541,8 +562,18 @@ z3_loopback_dns() {
   sudo -n lsof -nP -iUDP:53 >"$data/z3-dns-listeners.txt" 2>&1
   sudo -n networksetup -setdnsservers "$dns_service" 127.0.0.2 || { stop_real_dns; return 1; }
   z3_fact dns "service=$dns_service" "now=127.0.0.2 (real answers)"
-  wait_status "'dnsUnknown' in s.get('lock', {}).get('reasons', []) and s.get('lock', {}).get('frozen')" 60 real-dns \
+  # Longer than the agent's probe period (60 s), and judged by the time it took: held only at the
+  # next periodic probe means that the probe after the change spoke of the DNS of before (the
+  # system resolver takes a moment to take a change up), and the apps ran on this server meanwhile.
+  local began=$SECONDS took
+  wait_status "'dnsUnknown' in s.get('lock', {}).get('reasons', []) and s.get('lock', {}).get('frozen')" 90 real-dns \
     || { echo "a DNS server on this Mac that answers for real did not hold the apps"; outcome=1; }
+  took=$((SECONDS - began))
+  z3_fact realDNS "heldAfter:=$took"
+  if [ "$outcome" -eq 0 ] && [ "$took" -gt "$real_dns_limit" ]; then
+    echo "the apps were held only after $took s (the limit is $real_dns_limit s): until then they ran with a DNS server that answers for real"
+    outcome=1
+  fi
   [ "$outcome" -ne 0 ] || wait_protected stopped 30 real-dns || outcome=1
   # The probe's answer comes a moment after the change: until then the window gives the general step.
   while [ "$tries" -lt 30 ]; do
@@ -552,6 +583,12 @@ z3_loopback_dns() {
     tries=$((tries + 1))
   done
   [ -n "$advice" ] || { echo "the window does not ask for fake-IP DNS:"; cat "$data/z3-agent-overview-real-dns.txt"; outcome=1; }
+  # Still held once the advice is there: no later word of the agent let them go.
+  if ! { helper_status "$data/z3-status-real-dns-held.json" \
+         && status_says "$data/z3-status-real-dns-held.json" "'dnsUnknown' in s.get('lock', {}).get('reasons', []) and s.get('lock', {}).get('frozen')"; }; then
+    echo "the apps did not stay held on the DNS server that answers for real"
+    outcome=1
+  fi
   sudo -n networksetup -setdnsservers "$dns_service" 127.0.0.1 || outcome=1
   z3_fact dns "service=$dns_service" "now=127.0.0.1 (the client core, fake-IP)"
   wait_status "'dnsUnknown' not in s.get('lock', {}).get('reasons', []) and not s.get('lock', {}).get('frozen') \
@@ -573,10 +610,11 @@ and s.get('exit', {}).get('state') == 'confirmed'" 180 loopback-dns || outcome=1
 z3_field_back() {
   local bad=0
   [ "$(ls_value)" = 1 ] || { echo "Location Services read $(ls_value) after uninstalling, not on as before"; bad=1; }
+  wait_ls_effect 1 20 || { echo "Location Services are back in the file and not in effect: $(ls_effect)"; bad=1; }
   [ "$(name_value ComputerName)" = "$field_computer" ] || { echo "the computer name reads '$(name_value ComputerName)', not as before"; bad=1; }
   [ "$(name_value LocalHostName)" = "$field_local" ] || { echo "the local host name reads '$(name_value LocalHostName)', not as before"; bad=1; }
   [ "$(name_value HostName)" = "$field_host" ] || { echo "HostName reads '$(name_value HostName)', was '$field_host'"; bad=1; }
-  z3_fact fieldBack "locationServices=$(ls_value)" "computerName=$(name_value ComputerName)" "hostName=$(name_value HostName)"
+  z3_fact fieldBack "locationServicesInEffect=$(ls_effect)" "locationServices=$(ls_value)" "computerName=$(name_value ComputerName)" "hostName=$(name_value HostName)"
   [ "$bad" -eq 0 ]
 }
 
