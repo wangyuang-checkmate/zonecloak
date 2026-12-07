@@ -1,0 +1,120 @@
+2026-12-07T07:58:42.061Z start (daemon): pin present, owner present, 0 protected apps, 0 processes left frozen, protection on
+2026-12-07T07:58:42.066Z listening
+2026-12-07T07:58:42.068Z start: decision: frozen (routeUnknown, ipv6Unknown, dnsUnknown, exitUnconfirmed, zoneMismatch, automaticZoneUnreadable, locationServicesUnreadable, agentSilent), exit unconfirmed (noReport), guard ok
+2026-12-07T07:58:42.104Z decision: frozen (noTunnel, dnsOutsideTunnel, exitUnconfirmed, zoneMismatch, locationServicesUnreadable, agentSilent), exit unconfirmed (noReport), guard ok
+2026-12-07T07:58:42.104Z fixes: the helper started
+2026-12-07T07:58:42.109Z systemsetup lists 443 zones
+2026-12-07T07:58:42.213Z self-test: SIP disabled, 443 listed zones, resolver is the client unknown, Preboot stale, Location Services yes, automatic zone no, agent sound yes
+2026-12-07T07:58:42.894Z fix ipconfigVerboseOff: applied
+2026-12-07T07:58:42.894Z fix locationServicesOff: cannotOnThisMac
+2026-12-07T07:58:42.895Z fix genericComputerName: cannotOnThisMac
+2026-12-07T07:58:42.895Z fix cityKeysRemoved: applied
+2026-12-07T07:58:43.080Z admin: status
+2026-12-07T07:58:43.528Z decision: frozen (noTunnel, dnsOutsideTunnel, exitUnconfirmed, zoneMismatch, locationServicesUnreadable), exit unconfirmed (agent), guard ok
+2026-12-07T07:58:43.545Z decision: frozen (noTunnel, dnsOutsideTunnel, exitUnconfirmed, zoneMismatch, locationServicesOn), exit unconfirmed (agent), guard ok
+2026-12-07T07:58:44.118Z admin: set protected (2 apps)
+2026-12-07T07:58:44.120Z the protected list now holds 2 apps
+2026-12-07T07:58:44.120Z the protected list changed: decision: frozen (noTunnel, dnsOutsideTunnel, exitUnconfirmed, zoneMismatch, locationServicesOn), exit unconfirmed (agent), guard ok
+2026-12-07T07:58:44.159Z froze 1 processes (1 apps)
+2026-12-07T07:58:51.074Z thawed 1 processes: the helper stops
+2026-12-07T07:58:51.076Z stop
+2026-12-07T07:58:51.119Z start (daemon): pin present, owner present, 2 protected apps, 0 processes left frozen, protection on
+2026-12-07T07:58:51.121Z listening
+2026-12-07T07:58:51.124Z start: decision: frozen (routeUnknown, ipv6Unknown, dnsUnknown, exitUnconfirmed, zoneMismatch, automaticZoneUnreadable, locationServicesUnreadable, agentSilent), exit unconfirmed (noReport), guard ok
+2026-12-07T07:58:51.143Z froze 1 processes (1 apps)
+2026-12-07T07:58:51.177Z decision: frozen (noTunnel, dnsOutsideTunnel, exitUnconfirmed, zoneMismatch, locationServicesOn, agentSilent), exit unconfirmed (noReport), guard ok
+2026-12-07T07:58:51.185Z fixes: the helper started
+2026-12-07T07:58:51.186Z systemsetup lists 443 zones
+2026-12-07T07:58:51.279Z self-test: SIP disabled, 443 listed zones, resolver is the client unknown, Preboot stale, Location Services yes, automatic zone no, agent sound yes
+2026-12-07T07:58:51.874Z Location Services: the write took; locationd was restarted; the write stands
+2026-12-07T07:58:52.090Z fix locationServicesOff: pending
+2026-12-07T07:58:52.090Z fix genericComputerName: applied
+2026-12-07T07:58:52.147Z admin: status
+2026-12-07T07:58:52.577Z decision: frozen (noTunnel, dnsOutsideTunnel, exitUnconfirmed, zoneMismatch, locationServicesOn), exit unconfirmed (agent), guard ok
+2026-12-07T07:58:52.624Z fix locationServicesOff: applied
+2026-12-07T07:58:52.624Z decision: frozen (noTunnel, dnsOutsideTunnel, exitUnconfirmed, zoneMismatch), exit unconfirmed (agent), guard ok
+2026-12-07T07:58:53.174Z admin: status
+2026-12-07T07:58:55.186Z admin: status
+2026-12-07T07:59:17.165Z admin: status
+2026-12-07T07:59:19.044Z decision: frozen (dnsOutsideTunnel, exitUnconfirmed, zoneMismatch), exit unconfirmed (agent), guard ok
+2026-12-07T07:59:19.417Z the network changed: decision: frozen (dnsOutsideTunnel, exitUnconfirmed, zoneMismatch), exit unconfirmed (agent), guard ok
+2026-12-07T07:59:19.456Z decision: frozen (exitUnconfirmed, zoneMismatch), exit unconfirmed (agent), guard ok
+2026-12-07T07:59:20.156Z admin: status
+2026-12-07T07:59:22.166Z admin: status
+2026-12-07T07:59:24.152Z admin: status
+2026-12-07T07:59:26.177Z admin: status
+2026-12-07T07:59:28.200Z admin: status
+2026-12-07T07:59:30.187Z admin: status
+2026-12-07T07:59:32.136Z admin: status
+2026-12-07T07:59:32.176Z an exit was submitted: accepted a new zone
+2026-12-07T07:59:32.177Z submission: decision: frozen (exitUnconfirmed, zoneMismatch), exit unconfirmed (agent), guard ok, write the accepted zone
+2026-12-07T07:59:32.184Z the zone is written: decision: frozen (exitUnconfirmed, zoneChanging), exit unconfirmed (agent), guard ok
+2026-12-07T07:59:32.192Z decision: frozen (zoneChanging), exit confirmed (verdict), guard ok
+2026-12-07T07:59:32.297Z the zone was written (systemsetup)
+2026-12-07T07:59:32.298Z the zone write ended: decision: frozen (), exit confirmed (verdict), guard ok
+2026-12-07T07:59:32.313Z fixes: a check of the stored cities
+2026-12-07T07:59:32.324Z the zone link changed: decision: frozen (), exit confirmed (verdict), guard ok
+2026-12-07T07:59:34.151Z admin: status
+2026-12-07T07:59:35.139Z admin: status
+2026-12-07T07:59:35.307Z decision: not frozen, exit confirmed (verdict), guard ok
+2026-12-07T07:59:35.308Z thawed 1 processes: the lock lifted
+2026-12-07T07:59:45.592Z decision: frozen (noTunnel, dnsOutsideTunnel), exit confirmed (verdict), guard ok
+2026-12-07T07:59:45.612Z froze 12 processes (2 apps)
+2026-12-07T07:59:45.661Z decision: frozen (noTunnel, dnsOutsideTunnel, exitUnconfirmed), exit unconfirmed (agent), guard ok
+2026-12-07T07:59:47.477Z froze 1 processes (2 apps)
+2026-12-07T07:59:47.659Z decision: frozen (noTunnel, dnsOutsideTunnel, clientNotGlobal, exitUnconfirmed), exit unconfirmed (agent), guard ok
+2026-12-07T07:59:47.763Z decision: frozen (clientNotGlobal, exitUnconfirmed), exit unconfirmed (agent), guard ok
+2026-12-07T07:59:49.663Z decision: frozen (exitUnconfirmed), exit unconfirmed (agent), guard ok
+2026-12-07T07:59:51.198Z fixes: a check of the stored cities
+2026-12-07T07:59:59.765Z decision: frozen (), exit confirmed (verdict), guard ok
+2026-12-07T08:00:02.774Z decision: not frozen, exit confirmed (verdict), guard ok
+2026-12-07T08:00:02.926Z thawed 12 processes: the lock lifted
+2026-12-07T08:00:04.145Z admin: status
+2026-12-07T08:00:05.741Z decision: frozen (exitUnconfirmed), exit unconfirmed (agent), guard ok
+2026-12-07T08:00:05.771Z froze 12 processes (2 apps)
+2026-12-07T08:00:05.806Z an exit was submitted: unchanged
+2026-12-07T08:00:05.806Z submission: decision: frozen (exitUnconfirmed), exit unconfirmed (agent), guard ok
+2026-12-07T08:00:05.819Z decision: frozen (), exit confirmed (verdict), guard ok
+2026-12-07T08:00:08.830Z decision: not frozen, exit confirmed (verdict), guard ok
+2026-12-07T08:00:08.836Z thawed 12 processes: the lock lifted
+2026-12-07T08:00:09.206Z decision: frozen (noTunnel, dnsOutsideTunnel), exit confirmed (verdict), guard ok
+2026-12-07T08:00:09.214Z froze 12 processes (2 apps)
+2026-12-07T08:00:09.758Z decision: frozen (noTunnel, dnsOutsideTunnel, exitUnconfirmed), exit unconfirmed (agent), guard ok
+2026-12-07T08:00:09.855Z the session is ending: decision: not frozen, exit unconfirmed (agent), guard ok
+2026-12-07T08:00:09.856Z thawed 12 processes: the lock lifted
+2026-12-07T08:00:10.302Z the session goes on: decision: frozen (noTunnel, dnsOutsideTunnel, exitUnconfirmed), exit unconfirmed (agent), guard ok
+2026-12-07T08:00:10.310Z froze 12 processes (2 apps)
+2026-12-07T08:00:10.864Z decision: frozen (exitUnconfirmed), exit unconfirmed (agent), guard ok
+2026-12-07T08:00:24.418Z an exit was submitted: unchanged
+2026-12-07T08:00:24.418Z submission: decision: frozen (exitUnconfirmed), exit unconfirmed (agent), guard ok
+2026-12-07T08:00:24.427Z decision: frozen (), exit confirmed (verdict), guard ok
+2026-12-07T08:00:27.437Z decision: not frozen, exit confirmed (verdict), guard ok
+2026-12-07T08:00:27.455Z thawed 12 processes: the lock lifted
+2026-12-07T08:00:29.391Z the network changed: decision: not frozen, exit confirmed (verdict), guard ok
+2026-12-07T08:00:29.394Z decision: not frozen, exit confirmed (fastThaw), guard ok
+2026-12-07T08:00:29.418Z decision: frozen (dnsUnknown), exit confirmed (fastThaw), guard ok
+2026-12-07T08:00:29.438Z froze 12 processes (2 apps)
+2026-12-07T08:00:30.155Z admin: status
+2026-12-07T08:00:35.184Z admin: status
+2026-12-07T08:00:35.385Z the network changed: decision: frozen (dnsUnknown), exit confirmed (fastThaw), guard ok
+2026-12-07T08:00:35.426Z decision: frozen (), exit confirmed (fastThaw), guard ok
+2026-12-07T08:00:36.181Z admin: status
+2026-12-07T08:00:38.159Z admin: status
+2026-12-07T08:00:38.437Z decision: not frozen, exit confirmed (fastThaw), guard ok
+2026-12-07T08:00:38.446Z thawed 12 processes: the lock lifted
+2026-12-07T08:00:40.143Z admin: status
+2026-12-07T08:00:40.804Z the network changed: decision: not frozen, exit confirmed (fastThaw), guard ok
+2026-12-07T08:00:40.806Z decision: frozen (dnsUnknown), exit confirmed (fastThaw), guard ok
+2026-12-07T08:00:40.816Z froze 12 processes (2 apps)
+2026-12-07T08:00:40.851Z decision: frozen (), exit confirmed (fastThaw), guard ok
+2026-12-07T08:00:43.862Z decision: not frozen, exit confirmed (fastThaw), guard ok
+2026-12-07T08:00:43.871Z thawed 12 processes: the lock lifted
+2026-12-07T08:00:50.899Z decision: not frozen, exit confirmed (verdict), guard ok
+2026-12-07T08:00:51.157Z fixes: a check of the stored cities
+2026-12-07T08:00:52.141Z admin: restore all
+2026-12-07T08:00:52.163Z froze 12 processes (2 apps)
+2026-12-07T08:00:52.645Z Location Services: the write took; locationd was restarted; the write stands
+2026-12-07T08:00:53.139Z decision: frozen (zoneChanging), exit confirmed (verdict), guard ok
+2026-12-07T08:00:55.983Z restored: zone link back (link), fixes back; protection off
+2026-12-07T08:00:55.983Z restored: decision: not frozen, exit unconfirmed (verdict), guard ok
+2026-12-07T08:00:55.997Z thawed 12 processes: the lock lifted
