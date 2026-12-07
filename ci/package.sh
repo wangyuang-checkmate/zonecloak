@@ -72,7 +72,7 @@ make_update_root() {
   {
     printf '%s\n' '#!/bin/bash' \
       '# ZoneCloak: what an update does as root. launchd runs it once, started by the system helper,' \
-      '# with ZIP SHA256 VERSION OWNER_UID "" current update. It is root_part of install.sh, cut out' \
+      '# with ZIP SHA256 VERSION OWNER_UID - current update. It is root_part of install.sh, cut out' \
       '# of scripts/install.sh.in by ci/package.sh as it stands there; see that file for what it does.'
     printf '%s\n' "$body"
     printf '%s\n' 'root_part "$@"'
