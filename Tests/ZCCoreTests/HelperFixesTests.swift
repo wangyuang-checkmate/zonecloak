@@ -293,17 +293,25 @@ final class HelperFixesTests: XCTestCase {
         XCTAssertEqual(steps, [])
         let found = HelperFixes.status(of: .locationServicesOff, remaining: [], blockers: [], carriedOut: [])
         XCTAssertEqual(found, .applied)
-        XCTAssertEqual(HelperFixes.locationAfterRun(found, before: .cannotOnThisMac, wrote: false), .cannotOnThisMac)
-        XCTAssertEqual(HelperFixes.locationAfterRun(found, before: .pending, wrote: false), .pending, "a check under way goes on")
+        func after(_ found: FixStatus, before: FixStatus?, did: LocationAttempt = .nothing) -> FixStatus {
+            let verdict = HelperFixes.locationAfterRun(found, before: before, did: did)
+            XCTAssertEqual(verdict.written, verdict.status == .pending && did != .nothing, "only a run that did something starts the agent's check")
+            return verdict.status
+        }
+        XCTAssertEqual(after(found, before: .cannotOnThisMac), .cannotOnThisMac)
+        XCTAssertEqual(after(found, before: .pending), .pending, "a check under way goes on")
         // Then the agent's reading decides: off is applied, on leaves it as it is.
         XCTAssertEqual(HelperFixes.locationCheck(current: .cannotOnThisMac, writtenAt: nil, agentReading: false, now: t0), .applied)
         XCTAssertNil(HelperFixes.locationCheck(current: .cannotOnThisMac, writtenAt: nil, agentReading: true, now: t0))
         // Applied before, or never tried: as found. A write of this run goes to the agent's check.
-        XCTAssertEqual(HelperFixes.locationAfterRun(found, before: .applied, wrote: false), .applied)
-        XCTAssertEqual(HelperFixes.locationAfterRun(found, before: nil, wrote: false), .applied)
-        XCTAssertEqual(HelperFixes.locationAfterRun(.pending, before: .cannotOnThisMac, wrote: true), .pending)
-        XCTAssertEqual(HelperFixes.locationAfterRun(.cannotOnThisMac, before: .applied, wrote: false), .cannotOnThisMac)
-        XCTAssertEqual(HelperFixes.locationAfterRun(.applied, before: .cannotOnThisMac, wrote: true), .applied)
+        XCTAssertEqual(after(found, before: .applied), .applied)
+        XCTAssertEqual(after(found, before: nil), .applied)
+        XCTAssertEqual(after(.pending, before: .cannotOnThisMac, did: .wrote(.tookEffect)), .pending)
+        XCTAssertEqual(after(.cannotOnThisMac, before: .applied), .cannotOnThisMac)
+        // A write of this run is never applied by the file's word (review BRANCH-HELPER-1): made, the
+        // agent decides; not made, it is impossible, though the file read again says off.
+        XCTAssertEqual(after(.applied, before: .cannotOnThisMac, did: .wrote(.tookEffect)), .pending)
+        XCTAssertEqual(after(.applied, before: nil, did: .wrote(.notUndone)), .cannotOnThisMac)
     }
 
     /// The self-test's verdict on Location Services says what the fix can work with.
@@ -349,15 +357,14 @@ final class HelperFixesTests: XCTestCase {
     }
 
     /// `launchctl print` is no API (launchctl(1)); where it cannot be read, the process table says
-    /// whether locationd runs, and only its own program run by its own account counts.
+    /// whether locationd runs, and only its own program run by its own account counts. (What might
+    /// be locationd and cannot be told: HelperLocationRestartTests.)
     func testWithoutLaunchdsWordTheProcessTableNamesLocationd() {
         let locationd = LocationdRestart.Seen(pid: 389, uid: locationdUID, path: "/usr/libexec/locationd")
-        let others = [LocationdRestart.Seen(pid: 77, uid: 0, path: "/usr/libexec/locationd"),
-                      LocationdRestart.Seen(pid: 501, uid: 501, path: "/Users/anna/locationd"),
-                      LocationdRestart.Seen(pid: 90, uid: locationdUID, path: "/usr/libexec/locationd-helper"),
-                      LocationdRestart.Seen(pid: 91, uid: locationdUID, path: nil)]
+        let others = [LocationdRestart.Seen(pid: 501, uid: 501, path: "/Users/anna/locationd"),
+                      LocationdRestart.Seen(pid: 91, uid: locationdUID, path: nil, zombie: true)]
         XCTAssertEqual(LocationdRestart.service(inTable: others + [locationd], accountUID: locationdUID), .running(pid: 389))
-        XCTAssertEqual(LocationdRestart.service(inTable: others, accountUID: locationdUID), .notRunning, "a zombie has no path")
+        XCTAssertEqual(LocationdRestart.service(inTable: others, accountUID: locationdUID), .notRunning, "a zombie runs nothing")
         XCTAssertEqual(LocationdRestart.service(inTable: [], accountUID: locationdUID), .notRunning)
         // Two cannot be told apart; nor can anything without locationd's account.
         let twin = LocationdRestart.Seen(pid: 390, uid: locationdUID, path: "/usr/libexec/locationd")
@@ -383,9 +390,11 @@ final class HelperFixesTests: XCTestCase {
     }
 
     /// Since macOS 14.4 kickstart -k of locationd is refused, and the helper took the write alone for
-    /// success: a Location Services step counts as carried out only when locationd reads it.
+    /// success: a written setting takes effect only when locationd reads it.
     func testALocationStepTakesEffectOnlyOnceLocationdReadsIt() {
         XCTAssertEqual(LocationdRestart.Outcome.allCases.filter(\.takesEffect), [.restarted, .notRunning])
+        XCTAssertEqual(LocationdRestart.Outcome.allCases.filter { LocationWrite.finish(restart: $0) { true } == .tookEffect },
+                       [.restarted, .notRunning])
         for outcome in LocationdRestart.Outcome.allCases {
             let text = outcome.logText
             XCTAssertFalse(text.isEmpty)

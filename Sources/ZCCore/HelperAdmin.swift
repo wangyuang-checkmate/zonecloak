@@ -248,11 +248,19 @@ public enum ProtectedAppResolution {
     ///
     /// The window sends the whole list with every change, so every entry is resolved again each
     /// time. An entry the record already holds as it is (the same identifier and the same bundle
-    /// path, `recorded`) whose resolution fails now keeps what was resolved when it was protected:
-    /// otherwise one protected app deleted since made every later change of the list fail,
-    /// adding, removing and switching alike (field review W2). Kept, it is exactly what the record
-    /// held and the helper froze by until now; the request's own choice for the programs it starts
-    /// applies. A new or changed entry is resolved as ever, and one that fails refuses the list.
+    /// path, `recorded`) whose bundle or executable is gone now (`Failure.unreadable`) keeps what
+    /// was resolved when it was protected: otherwise one protected app deleted since made every
+    /// later change of the list fail, adding, removing and switching alike (field review W2).
+    /// Kept, it is exactly what the record held and the helper froze by until now; the request's
+    /// own choice for the programs it starts applies. A new or changed entry is resolved as ever,
+    /// and one that fails refuses the list.
+    ///
+    /// Only "gone" is forgiven. A bundle that is there and fails one of `resolve`'s checks
+    /// (another app's identifier at that path, a real path no app may have, a copy in Apple's
+    /// folders that is no longer root's) refuses the list although it is on record: those checks
+    /// are what keeps the helper from freezing one program under another app's name, and they
+    /// hold for every entry at every change (review BRANCH-HELPER-4). Such a list goes through
+    /// again once the entry is taken off it.
     public static func resolveAll(_ apps: [ProtectedApp], recorded: [ProtectedApp] = [],
                                   resolve one: (ProtectedApp) -> Result<ProtectedApp, Failure>) -> Result<[ProtectedApp], Failure> {
         guard apps.count <= HelperChannel.maxProtectedApps else { return .failure(.notProtectable) }
@@ -267,7 +275,8 @@ public enum ProtectedAppResolution {
             case .success(let resolved):
                 out.append(resolved)
             case .failure(let failure):
-                guard var kept = recorded.first(where: { $0.bundleID == app.bundleID && $0.bundlePath == app.bundlePath }) else {
+                guard failure == .unreadable,
+                      var kept = recorded.first(where: { $0.bundleID == app.bundleID && $0.bundlePath == app.bundlePath }) else {
                     return .failure(failure)
                 }
                 kept.includeForeignChildren = app.includeForeignChildren
