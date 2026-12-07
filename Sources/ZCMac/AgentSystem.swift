@@ -17,36 +17,33 @@ import ZCCore
 public final class ClientReader {
     private var candidates: [ClientCandidate] = []
     private var running: [KnownClient] = []
+    /// The interface the last read believed; `nil` when it read nothing.
+    private var believed: ClientCandidate?
 
     public init() {}
 
     public func read(full: Bool) -> ClientObservation {
+        let examination: ClientExamination
         if full || candidates.isEmpty {
-            let (facts, found, observation) = ClientFacts.observe()
-            candidates = found
-            running = ClientDiscovery.recognised(facts)
-            return observation
+            let found = ClientFacts.discover()
+            candidates = found.candidates
+            running = ClientDiscovery.recognised(found.facts)
+            examination = found.examination
+        } else {
+            examination = ClientFacts.examine(running: running, candidates: candidates)
         }
-        return ClientProbe.observe(
-            running: running, candidates: candidates,
-            tunInterface: EnvironmentProbe.internetInterface().flatMap { EnvironmentParse.path(ofInterface: $0) == .tunnel ? $0 : nil },
-            fetch: { address, path, headers in LocalHTTP.get(address, path: path, headers: headers, timeout: 1.5) })
+        believed = examination.believed
+        return examination.observation
     }
 
-    /// The client's connections and proxies, for the evidence of an echo: from the interface that
-    /// answered last. `nil` when none answers.
+    /// The client's connections and proxies, for the evidence of an echo: from the interface the
+    /// last read believed and no other (`ClientProbe.connections`). `nil` when it read nothing,
+    /// when the client has no such list, and when the interface does not answer.
     public func connections() -> ([ClientConnection], [String: ClientProxy])? {
-        for candidate in candidates where candidate.endpoint.dialect == .clash {
-            let endpoint = candidate.endpoint
-            guard case .success(let list) = LocalHTTP.get(endpoint.address, path: ClientAPI.Path.connections.rawValue,
-                                                          headers: endpoint.headers, timeout: 1.5),
-                  list.status == 200, let connections = ClientAPI.decodeConnections(list.body),
-                  case .success(let table) = LocalHTTP.get(endpoint.address, path: ClientAPI.Path.proxies.rawValue,
-                                                           headers: endpoint.headers, timeout: 1.5),
-                  table.status == 200, let proxies = ClientAPI.decodeProxies(table.body) else { continue }
-            return (connections, proxies)
-        }
-        return nil
+        let found = ClientProbe.connections(of: believed, fetch: { address, path, headers in
+            LocalHTTP.get(address, path: path, headers: headers, timeout: 1.5)
+        })
+        return found.map { ($0.connections, $0.proxies) }
     }
 }
 
