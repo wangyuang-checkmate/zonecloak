@@ -132,6 +132,12 @@ public struct ClientState: Equatable, Sendable {
         self.globalNode = globalNode
         self.globalEndsDirect = globalEndsDirect
     }
+
+    /// Whether the client says that every connection it takes goes through a node: global mode,
+    /// with GLOBAL not ending at DIRECT. In every other mode some connections, or all, may leave
+    /// directly: what the lock calls clientNotGlobal, and what stops the exit checks
+    /// (`ExitFollow.requestsAllowed`).
+    public var sendsEverythingThroughANode: Bool { mode == .global && !globalEndsDirect }
 }
 
 public enum ClientAPI {
