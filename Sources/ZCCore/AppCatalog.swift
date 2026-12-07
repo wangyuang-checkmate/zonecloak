@@ -72,6 +72,48 @@ public enum AppCatalog {
         return a.path < b.path
     }
 
+    // MARK: Suggestions (0.4.0)
+
+    /// What kind of app a suggestion is, for the word next to its name.
+    public enum SuggestedKind: String, CaseIterable, Sendable {
+        case browser
+        case chat
+        case assistant
+    }
+
+    /// The apps suggested for protection when nothing is protected yet, by bundle identifier: the
+    /// programs that say where this Mac is to the sites and services people use most. Browsers
+    /// first, then chat, then AI desktop apps; within a kind, in this order. Identifiers only: the
+    /// name shown is the installed app's own.
+    static let suggestions: [(kind: SuggestedKind, bundleIDs: [BundleID])] = [
+        (.browser, ["com.apple.Safari", "com.google.Chrome", "com.microsoft.edgemac", "org.mozilla.firefox",
+                    "company.thebrowser.Browser", "com.brave.Browser"]),
+        (.chat, ["com.tencent.xinWeChat", "com.tencent.qq", "ru.keepcoder.Telegram", "org.telegram.desktop", "net.whatsapp.WhatsApp",
+                 "com.hnc.Discord", "com.tinyspeck.slackmacgap", "org.whispersystems.signal-desktop", "jp.naver.line.mac"]),
+        (.assistant, ["com.openai.chat", "ai.perplexity.mac"]),
+    ]
+
+    /// The kind an app is suggested as; `nil` for an app that is not suggested.
+    public static func suggestedKind(_ bundleID: BundleID) -> SuggestedKind? {
+        let wanted = bundleID.lowercased()
+        return suggestions.first { $0.bundleIDs.contains { $0.lowercased() == wanted } }?.kind
+    }
+
+    /// The suggested apps that are installed here and that the helper would take
+    /// (`WindowModel.protectable`: never ZoneCloak, a VPN client or an app that runs the session,
+    /// and only from a folder apps are protected in), each once, in the order of `suggestions`, and
+    /// no more than the list holds.
+    public static func suggested(_ found: [AppCandidate], userHome: String) -> [AppCandidate] {
+        let order = suggestions.flatMap(\.bundleIDs).map { $0.lowercased() }
+        var byID: [String: AppCandidate] = [:]
+        for app in catalogue(found, rules: []) {
+            guard let bundleID = app.bundleID, order.contains(bundleID.lowercased()), byID[bundleID.lowercased()] == nil,
+                  WindowModel.protectable(bundleID: bundleID, path: app.path, userHome: userHome) else { continue }
+            byID[bundleID.lowercased()] = app
+        }
+        return Array(order.compactMap { byID[$0] }.prefix(HelperChannel.maxProtectedApps))
+    }
+
     /// The apps whose name or identifier contains what was typed; all of them when nothing was.
     public static func filter(_ apps: [AppCandidate], query: String) -> [AppCandidate] {
         let needle = ZoneCatalog.fold(query)
