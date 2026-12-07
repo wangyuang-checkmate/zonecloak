@@ -354,10 +354,10 @@ main() {
   }
 
   # ===============================================================================================
-  # root_part ZIP SHA256 VERSION OWNER_UID TEST_ROOT OLD_KIND
+  # root_part ZIP SHA256 VERSION OWNER_UID TEST_ROOT OLD_KIND [MODE]
   #
   # OLD_KIND is what this person had before (none, legacy, current). It chooses the words of one
-  # message and nothing else.
+  # message and nothing else. MODE is "install" (also when it is not given) or "update".
   #
   # The part that needs an administrator. It is run as root through sudo, as the text of this
   # function handed to /bin/bash -c ("declare -f"): nothing of it is read from a file that this
@@ -366,7 +366,38 @@ main() {
   # interrupted, it puts back what it changed (the helper of an earlier 0.3 version is started
   # again) before it exits; it exits 0 when everything is in place and the helper answers, 3 when
   # that is so but a parked old copy could not be removed.
+  #
+  # MODE "update" is the same work done without a person: the system helper has checked where a
+  # newer build comes from and cannot replace itself, so it has launchd run this function once, as
+  # root, from the new build's own copy of it (the app's Contents/Resources/update-root.sh, which
+  # ci/package.sh cuts out of this file between the two marker lines below: one text, not two),
+  # as: /bin/bash update-root.sh ZIP SHA256 VERSION OWNER_UID - current update
+  # What differs:
+  #   - There is no sudo. It runs as root, and OWNER_UID has to be the owner root recorded.
+  #   - It only replaces an installation that is there: the helper in launchd, ZoneCloak in
+  #     /Applications.
+  #   - The helper's record is kept before the old helper stops, and given back to the old helper
+  #     if that one does not answer after things were put back (a new helper may have rewritten it).
+  #   - Once the new helper answers, the owner's agent is started again, so that it runs the new
+  #     code; an agent that does not come back as a new process counts as a failure.
+  #   - Nobody reads what it prints, so on every way out it writes what became of the update to
+  #     <the helper's public directory>/update.result:
+  #         zonecloak-update 1
+  #         version=<VERSION>
+  #         sha256=<SHA256>
+  #         outcome=installed | rolled-back | failed
+  #         reason=none | check | helper-files | app-management | app-swap | helper-start |
+  #                agent-restart | interrupted
+  #         time=<seconds since 1970>
+  #     (rolled-back: everything is as it was and the helper that ran before answers; failed: not
+  #     everything could be put back, or no helper answers. version= and sha256= are empty when
+  #     what was handed over is not a version or a checksum.) Then it removes the helper's marker
+  #     of a running update (<the helper's data>/update.marker) and, as the very last thing, takes
+  #     its own job (dev.lumen.helper.update) out of launchd, which ends this process.
+  #   - If no helper answers at the end, it has the installed one let every frozen app go on
+  #     ("admin thaw"): no app stays stopped with nothing left to start it again.
   # ===============================================================================================
+  # >>> root_part begins (ci/package.sh cuts from the next line on)
   # shellcheck disable=SC2329  # r_on_exit runs from the EXIT trap, and what it calls with it
   root_part() {
     r_zip="$1"
@@ -375,6 +406,10 @@ main() {
     r_uid="$4"
     r_root="$5"
     r_old_kind="${6:-}"
+    r_mode="${7:-install}"
+    # "-" says "no test root" like an empty argument does: a launchd job's list of arguments
+    # is not relied on to hand an empty one through, and the arguments after it must not move up.
+    [ "$r_root" != - ] || r_root=''
     set -u
     set -o pipefail
     umask 022
@@ -406,6 +441,8 @@ main() {
 
     r_label='dev.lumen.helper'
     r_right='dev.lumen.helper.manage'
+    r_agent='dev.lumen.agent'       # the owner's agent job, which an update starts again
+    r_job="$r_label.update"         # the job launchd runs an update as
     r_tools="$r_root/Library/PrivilegedHelperTools"
     r_daemons="$r_root/Library/LaunchDaemons"
     r_support="$r_root/Library/Application Support"
@@ -428,6 +465,15 @@ main() {
     r_app_new=''        # the new copy next to the destination, until it is moved into place
     r_wrote_pins=0      # pin, owner or helper.pin were written; their old values are in the stage
     r_restored=1        # what a new helper changed is back as it was (or it changed nothing)
+    r_armed=0           # from here on a way out that is not "done" puts things back
+    r_back=1            # ...and everything it put back did go back
+    # What only an update looks at.
+    r_reason=check      # how far it got: what the result gives as the reason of a failure
+    r_signal=0          # it was interrupted
+    r_answered=0        # after a failure: the helper that ran before answers again
+    r_kicked=0          # the owner's agent was told to start again
+    r_result_version='' # the version and the checksum as the result names them: empty until they
+    r_result_sha=''     # have been found to be a version and a checksum
 
     # r_remove PATH  rm -rf of a path this part made or parked, and of nothing that is not an
     # absolute path below some directory.
@@ -446,7 +492,9 @@ main() {
     r_pid() { launchctl print "system/$r_label" 2>/dev/null </dev/null | awk '$1 == "pid" && $2 == "=" { print $3; exit }'; }
 
     # r_unload  Takes the helper's job out of launchd and waits until it is gone. Its process
-    # gets SIGTERM from launchd and thaws whatever it had frozen before it exits.
+    # gets SIGTERM from launchd and thaws whatever it had frozen before it exits (not during an
+    # update: the helper's own marker of a running update tells it to leave them frozen, for the
+    # helper that takes over).
     r_unload() {
       launchctl bootout "system/$r_label" >/dev/null 2>&1 </dev/null
       r_polls=0
@@ -486,6 +534,79 @@ main() {
       done
     }
 
+    # r_answers LIMIT  0 once the helper in launchd answers for itself, 1 after LIMIT tries or
+    # seconds without that. Its own answer: "admin" carries a request out itself when no helper
+    # holds the record, and says so ("running":false), so a helper that died at its start would
+    # pass otherwise (review INST-2). One try may itself wait a while for a helper that holds the
+    # record, hence a count and a clock.
+    r_answers() {
+      r_tries=0
+      r_began=$SECONDS
+      while :; do
+        if [ -n "$(r_pid)" ]; then
+          r_status="$("$r_helper" admin status --json 2>/dev/null </dev/null)" || r_status=''
+          case "$r_status" in
+            '{"running":true,'*) return 0 ;;
+          esac
+        fi
+        r_tries=$((r_tries + 1))
+        if [ "$r_tries" -ge "$1" ] || [ $((SECONDS - r_began)) -ge "$1" ]; then return 1; fi
+        sleep 1
+      done
+    }
+
+    # r_version_ok TEXT  A version as a release names itself: digits and dots, then perhaps a dash
+    # and letters, digits and dots; 32 characters at most. An update writes the version it was
+    # handed into a file other programs read, and writes nothing there that is not one.
+    r_version_ok() {
+      [ "${#1}" -le 32 ] || return 1
+      r_numbers="${1%%-*}"
+      case "$r_numbers" in
+        ''|*[!0-9.]*|.*|*.|*..*) return 1 ;;
+      esac
+      case "$1" in
+        *-*)
+          r_tail="${1#*-}"
+          case "$r_tail" in
+            ''|*[!A-Za-z0-9.]*) return 1 ;;
+          esac
+          ;;
+      esac
+      return 0
+    }
+
+    # r_agent_pid  The process of the owner's agent, as launchd reports it; nothing when the job
+    # has no process (or is not there).
+    r_agent_pid() { launchctl print "gui/$r_uid/$r_agent" 2>/dev/null </dev/null | awk '$1 == "pid" && $2 == "=" { print $3; exit }'; }
+
+    # r_restart_agent  (update) The owner's agent runs the old code, from the copy of the app that
+    # was moved aside, and the new helper answers only the new app: launchd ends it and starts it
+    # from the app in place. With nobody logged in, or no agent in that session, there is nothing
+    # to start again: the agent starts from the new app at the next login. 1 when the job is there
+    # and 20 seconds later still has no process other than the one it had. The process number is
+    # launchd's own word; a look at the process list would find the old process and call it new.
+    r_restart_agent() {
+      if ! launchctl print "gui/$r_uid" >/dev/null 2>&1 </dev/null; then
+        r_tell "    没有人登录，代理会在下次登录时启动 / nobody is logged in: the agent starts at the next login"
+        return 0
+      fi
+      if ! launchctl print "gui/$r_uid/$r_agent" >/dev/null 2>&1 </dev/null; then
+        r_tell "    launchd 里没有代理，不必重新启动 / no agent in launchd: nothing to start again"
+        return 0
+      fi
+      r_agent_was="$(r_agent_pid)"
+      r_kicked=1
+      launchctl kickstart -k "gui/$r_uid/$r_agent" >/dev/null 2>&1 </dev/null
+      r_polls=0
+      while :; do
+        r_agent_now="$(r_agent_pid)"
+        if [ -n "$r_agent_now" ] && [ "$r_agent_now" != "$r_agent_was" ]; then return 0; fi
+        [ "$r_polls" -lt 20 ] || return 1
+        r_polls=$((r_polls + 1))
+        sleep 1
+      done
+    }
+
     # r_cdhash PATH  The code directory hash codesign reports: 40 lowercase hexadecimal digits.
     r_cdhash() {
       r_info="$(codesign -dvvv "$1" 2>&1 </dev/null)" || return 1
@@ -495,9 +616,15 @@ main() {
       printf '%s' "$r_hash"
     }
 
-    # r_hardened PATH  The code directory says "runtime" (hardened runtime), and the signature
-    # carries none of the entitlements that would let other code into the process: then the
-    # code hash the helper pins also stands for "nothing else runs in there".
+    # r_hardened PATH [ENTITLEMENT...]  The code directory says "runtime" (hardened runtime), and
+    # the signature carries no entitlement but the ones named: then the code hash the helper pins
+    # also stands for "nothing else runs in there". A list of what is allowed, not of what is known
+    # to let other code into the process: an exception a later system adds is refused without this
+    # script having heard of it. Every key counts, and so does anything that reads like one of
+    # Apple's (com.apple. and what follows) wherever it stands in what codesign prints: macOS 12
+    # and later print "[Key] name" lines, --xml and earlier systems a property list (over several
+    # lines, on one line, or after some bytes of binary), and what this cannot read as keys must
+    # not pass for "no entitlements".
     r_hardened() {
       r_why=''
       r_info="$(codesign -dvvv "$1" 2>&1 </dev/null)" || { r_why="codesign cannot read its signature"; return 1; }
@@ -507,12 +634,21 @@ main() {
         *) r_why="the code directory flags are ($r_flags), without runtime"; return 1 ;;
       esac
       r_entitlements="$(codesign -d --entitlements - "$1" 2>&1 </dev/null)" || { r_why="its entitlements cannot be read"; return 1; }
-      for r_key in com.apple.security.cs.allow-dyld-environment-variables com.apple.security.cs.disable-library-validation \
-                   com.apple.security.get-task-allow com.apple.security.cs.allow-unsigned-executable-memory; do
-        case "$r_entitlements" in
-          *"$r_key"*) r_why="it carries the entitlement $r_key"; return 1 ;;
-        esac
-      done
+      shift
+      r_key="$(printf '%s\n' "$r_entitlements" | LC_ALL=C awk -v allowed=" $* " '
+        function seen(key) {
+          if (extra == "" && key != "" && (index(key, " ") > 0 || index(allowed, " " key " ") == 0)) extra = key
+        }
+        /^Executable=/ { next }
+        {
+          rest = $0
+          while (match(rest, /com\.apple\.[A-Za-z0-9._-]*/)) { seen(substr(rest, RSTART, RLENGTH)); rest = substr(rest, RSTART + RLENGTH) }
+          rest = $0
+          while (match(rest, /<key>[^<]*<\/key>/)) { seen(substr(rest, RSTART + 5, RLENGTH - 11)); rest = substr(rest, RSTART + RLENGTH) }
+          if ($1 == "[Key]") { rest = $0; sub(/^[ \t]*\[Key\][ \t]*/, "", rest); seen(rest) }
+        }
+        END { if (extra != "") print extra }')" || { r_why="its entitlements cannot be read"; return 1; }
+      [ -z "$r_key" ] || { r_why="it carries the entitlement $r_key"; return 1; }
       return 0
     }
 
@@ -578,30 +714,32 @@ main() {
       fi
       [ -z "$r_app_new" ] || r_remove "$r_app_new"
       if [ "$r_app_placed" -eq 1 ]; then
-        r_remove "$r_dest" || r_warn "没能移走新版本 / the new version could not be taken away: $r_dest"
+        r_remove "$r_dest" || { r_back=0; r_warn "没能移走新版本 / the new version could not be taken away: $r_dest"; }
       fi
       if [ -n "$r_app_parked" ] && r_exists "$r_app_parked"; then
         if r_exists "$r_dest"; then
+          r_back=0
           r_warn "旧版本在 / the old version is at: $r_app_parked"
         elif ! mv -- "$r_app_parked" "$r_dest" 2>/dev/null; then
+          r_back=0
           r_warn "没能把旧版本放回原处 / the old version could not be moved back; it is at: $r_app_parked"
         fi
       fi
       # Not put back: the helper's program and its record stay (out of launchd), for the uninstaller.
       if [ "$r_helper_placed" -eq 1 ]; then
         if [ -n "$r_helper_parked" ]; then
-          mv -f -- "$r_helper_parked" "$r_helper" 2>/dev/null
+          mv -f -- "$r_helper_parked" "$r_helper" 2>/dev/null || r_back=0
         elif [ "$r_restored" -eq 1 ]; then
           rm -f -- "$r_helper" 2>/dev/null
         fi
       fi
       if [ "$r_plist_placed" -eq 1 ]; then
-        if [ -n "$r_plist_parked" ]; then mv -f -- "$r_plist_parked" "$r_plist" 2>/dev/null; else rm -f -- "$r_plist" 2>/dev/null; fi
+        if [ -n "$r_plist_parked" ]; then mv -f -- "$r_plist_parked" "$r_plist" 2>/dev/null || r_back=0; else rm -f -- "$r_plist" 2>/dev/null; fi
       fi
       if [ "$r_wrote_pins" -eq 1 ]; then
-        r_put_saved pin "$r_data/pin"
-        r_put_saved owner "$r_data/owner"
-        r_put_saved helper.pin "$r_pub/helper.pin"
+        r_put_saved pin "$r_data/pin" || r_back=0
+        r_put_saved owner "$r_data/owner" || r_back=0
+        r_put_saved helper.pin "$r_pub/helper.pin" || r_back=0
       fi
       if [ "$r_restored" -eq 1 ]; then
         [ "$r_made_data" -eq 0 ] || r_remove "$r_data"
@@ -625,55 +763,176 @@ main() {
       fi
     }
 
+    # r_revive  (update) After an update that did not complete, with things put back: the helper
+    # that ran before has to answer again, as nobody is there to see that it does not. A new
+    # helper that ran for a moment may have written the record anew in a way the old one does not
+    # read: the old one then gets the record back that was kept before it stopped, and is started
+    # once more. The owner's agent, if it was told to start again, is told once more, so that
+    # what runs is the app that is in place now. And should no helper answer after all that, the
+    # one installed lets every frozen app go on ("admin thaw" changes nothing in the record; a
+    # helper that does not know the command fails, which changes nothing either): no app stays
+    # stopped with nothing left to start it again.
+    r_revive() {
+      r_answered=0
+      if r_loaded; then
+        if r_answers 15; then
+          r_answered=1
+        elif [ -n "$r_stage" ] && [ -f "$r_stage/saved-record.json" ]; then
+          r_warn "原来的系统助手没有应答，把它自己的记录放回去再启动一次 / The system helper that ran before does not answer: giving it its own record back and starting it once more"
+          rm -f -- "$r_data/.record.json.new-$$" 2>/dev/null
+          if cp -p -- "$r_stage/saved-record.json" "$r_data/.record.json.new-$$" 2>/dev/null \
+            && mv -f -- "$r_data/.record.json.new-$$" "$r_data/record.json" 2>/dev/null; then
+            launchctl kickstart -k "system/$r_label" >/dev/null 2>&1 </dev/null
+            if r_answers 15; then r_answered=1; fi
+          fi
+          rm -f -- "$r_data/.record.json.new-$$" 2>/dev/null
+        fi
+      fi
+      if [ "$r_kicked" -eq 1 ]; then
+        launchctl kickstart -k "gui/$r_uid/$r_agent" >/dev/null 2>&1 </dev/null
+      fi
+      if [ "$r_answered" -eq 0 ]; then
+        r_warn "没有系统助手应答，让被暂停的 App 继续运行 / No system helper answers: letting the frozen apps go on"
+        if [ -f "$r_helper" ] && [ -x "$r_helper" ]; then
+          "$r_helper" admin thaw >/dev/null 2>&1 </dev/null
+        fi
+      fi
+    }
+
+    # r_finish_update  (update) The last three things on every way out: the result, for the helper
+    # and the app to read (one file, replaced in one step); the helper's marker of a running
+    # update goes, which ends the update for whichever helper runs; and this job leaves launchd,
+    # which ends this process there and then. Nothing may follow that line.
+    r_finish_update() {
+      if [ "$r_done" -eq 1 ]; then
+        r_outcome=installed
+        r_reason=none
+      else
+        r_outcome=failed
+        if [ "$r_back" -eq 1 ] && [ "$r_answered" -eq 1 ]; then r_outcome=rolled-back; fi
+        [ "$r_signal" -eq 0 ] || r_reason=interrupted
+      fi
+      r_time="$(date +%s 2>/dev/null </dev/null)" || r_time=0
+      case "$r_time" in
+        ''|*[!0-9]*) r_time=0 ;;
+      esac
+      r_tell "更新的结果 / the update's result: $r_outcome ($r_reason)"
+      if [ -d "$r_pub" ] && [ ! -L "$r_pub" ]; then
+        r_result="$(printf '%s\n' 'zonecloak-update 1' "version=$r_result_version" "sha256=$r_result_sha" \
+          "outcome=$r_outcome" "reason=$r_reason" "time=$r_time")"
+        r_write "$r_pub/update.result" 644 "$r_result" || r_warn "没能写下更新的结果 / the update's result could not be written"
+      fi
+      rm -f -- "$r_data/update.marker" 2>/dev/null
+      launchctl bootout "system/$r_job" >/dev/null 2>&1 </dev/null
+    }
+
     r_on_exit() {
       r_code=$?
       set +u
       trap - EXIT
       trap '' HUP INT TERM
-      if [ "$r_done" -ne 1 ]; then
+      if [ "$r_done" -ne 1 ] && [ "$r_armed" -eq 1 ]; then
         r_put_back
         [ "$r_code" -ne 0 ] || r_code=1
         # The helper's fixes are still in place: the installer says how to put them back.
         [ "$r_restored" -eq 1 ] || r_code=5
       fi
+      if [ "$r_mode" = update ] && [ "$r_done" -ne 1 ]; then
+        r_revive
+        [ "$r_code" -ne 0 ] || r_code=1
+      fi
       [ -z "$r_stage" ] || r_remove "$r_stage"
+      [ "$r_mode" != update ] || r_finish_update
       exit "$r_code"
+    }
+
+    # r_guard  From here on r_on_exit runs on every way out, an interruption included.
+    r_guard() {
+      trap r_on_exit EXIT
+      trap 'r_signal=1; exit 129' HUP
+      trap 'r_signal=1; exit 130' INT
+      trap 'r_signal=1; exit 143' TERM
     }
 
     # --- who this is for ---------------------------------------------------------------------------
     # sudo says who asked for it. That person is the one the helper serves and whose apps it
     # freezes (one owner, recorded by root: review uid-gate-console-user); root is nobody's owner.
-    case "${SUDO_UID:-}" in
-      ''|*[!0-9]*) r_fail "不是经 sudo 运行的" "this part runs through sudo only" ;;
-    esac
+    if [ "$r_mode" = install ]; then
+      case "${SUDO_UID:-}" in
+        ''|*[!0-9]*) r_fail "不是经 sudo 运行的" "this part runs through sudo only" ;;
+      esac
+    elif [ "$r_mode" = update ]; then
+      # No sudo and nobody who asked: launchd runs the job the helper made, as root. Whatever
+      # sudo may have left in the environment says nothing here; the owner is the one root
+      # recorded, see below. (In a test nobody is root, as everywhere in this part.)
+      if [ -z "$r_root" ] && [ "$EUID" -ne 0 ]; then
+        r_fail "更新只能由 root 运行" "an update runs as root only"
+      fi
+      # From this line on, every way out writes the result, takes the helper's marker away and
+      # takes the job out of launchd. What the result names is looked at before anything else,
+      # so that it names the update whatever else is wrong with what was handed over.
+      r_guard
+      if [ "${#r_sha}" -eq 64 ]; then
+        case "$r_sha" in
+          *[!0-9a-f]*) ;;
+          *) r_result_sha="$r_sha" ;;
+        esac
+      fi
+      r_version_ok "$r_version" || r_fail "版本号格式不对" "not a version"
+      r_result_version="$r_version"
+    else
+      r_fail "不认识的运行方式" "not a mode of this part: $r_mode"
+    fi
     case "$r_uid" in
       ''|0|*[!0-9]*) r_fail "安装者的用户号不对" "not a usable user id: $r_uid" ;;
     esac
-    [ "$SUDO_UID" = "$r_uid" ] || r_fail "sudo 报告的用户（${SUDO_UID}）不是运行安装程序的用户" "sudo reports another user ($SUDO_UID) than the one running the installer ($r_uid)"
+    if [ "$r_mode" = install ]; then
+      [ "$SUDO_UID" = "$r_uid" ] || r_fail "sudo 报告的用户（${SUDO_UID}）不是运行安装程序的用户" "sudo reports another user ($SUDO_UID) than the one running the installer ($r_uid)"
+    fi
     [ "${#r_sha}" -eq 64 ] || r_fail "校验和格式不对" "not a SHA-256: $r_sha"
     case "$r_sha" in *[!0-9a-f]*) r_fail "校验和格式不对" "not a SHA-256: $r_sha" ;; esac
 
     missing=''
-    for tool in awk chmod chown codesign cp ditto find head launchctl mkdir mktemp mv plutil rm rmdir security sed shasum sleep; do
+    for tool in awk chmod chown codesign cp date ditto find head launchctl mkdir mktemp mv plutil rm rmdir security sed shasum sleep; do
       command -v "$tool" >/dev/null 2>&1 || missing="$missing $tool"
     done
     [ -x "$r_plistbuddy" ] || missing="$missing PlistBuddy"
     [ -z "$missing" ] || r_fail "缺少命令：$missing" "Missing commands:$missing"
 
-    # An earlier installation for somebody else stays theirs: its record (what it protects, the
-    # zone it found) belongs to that person, and replacing its owner would hand it over.
-    if [ -f "$r_data/owner" ] && [ ! -L "$r_data/owner" ]; then
-      r_was_owner="$(head -n 1 "$r_data/owner" 2>/dev/null)" || r_was_owner=''
-      if [ -n "$r_was_owner" ] && [ "$r_was_owner" != "$r_uid" ]; then
-        r_fail "这台 Mac 上的 ZoneCloak 系统助手属于另一个账户（用户号 ${r_was_owner}），没有改动。请先在那个账户里卸载它" \
-               "ZoneCloak's system helper on this Mac belongs to another account (user id $r_was_owner); nothing was changed. Uninstall it in that account first"
+    if [ "$r_mode" = install ]; then
+      # An earlier installation for somebody else stays theirs: its record (what it protects, the
+      # zone it found) belongs to that person, and replacing its owner would hand it over.
+      if [ -f "$r_data/owner" ] && [ ! -L "$r_data/owner" ]; then
+        r_was_owner="$(head -n 1 "$r_data/owner" 2>/dev/null)" || r_was_owner=''
+        if [ -n "$r_was_owner" ] && [ "$r_was_owner" != "$r_uid" ]; then
+          r_fail "这台 Mac 上的 ZoneCloak 系统助手属于另一个账户（用户号 ${r_was_owner}），没有改动。请先在那个账户里卸载它" \
+                 "ZoneCloak's system helper on this Mac belongs to another account (user id $r_was_owner); nothing was changed. Uninstall it in that account first"
+        fi
       fi
+    else
+      # An update is for the owner root recorded and for nobody else: the record has to be there
+      # and to name the user this was started for. It replaces an installation and never makes
+      # one: the helper in launchd with its program and its job, and ZoneCloak in /Applications.
+      r_was_owner=''
+      if [ -f "$r_data/owner" ] && [ ! -L "$r_data/owner" ]; then
+        r_was_owner="$(head -n 1 "$r_data/owner" 2>/dev/null)" || r_was_owner=''
+      fi
+      [ -n "$r_was_owner" ] && [ "$r_was_owner" = "$r_uid" ] \
+        || r_fail "这次更新不是为系统助手登记的那个账户做的，没有改动" "This update is not for the account the system helper serves; nothing was changed"
+      r_loaded || r_fail "系统助手不在 launchd 里：没有可以更新的安装，没有改动" "The system helper is not in launchd: there is no installation to update; nothing was changed"
+      if [ ! -f "$r_helper" ] || [ -L "$r_helper" ] || [ ! -f "$r_plist" ] || [ -L "$r_plist" ]; then
+        r_fail "系统助手的程序或 launchd 配置不在：没有可以更新的安装，没有改动" "The system helper's program or its launchd job is missing: there is no installation to update; nothing was changed"
+      fi
+      if [ ! -d "$r_dest" ] || [ -L "$r_dest" ]; then
+        r_fail "$r_dest 不在：没有可以更新的安装，没有改动" "$r_dest is not there: there is no installation to update; nothing was changed"
+      fi
+      r_id="$("$r_plistbuddy" -c 'Print :CFBundleIdentifier' "$r_dest/Contents/Info.plist" 2>/dev/null </dev/null)" || r_id=''
+      [ "$r_id" = app.zonecloak.ZoneCloak ] \
+        || r_fail "$r_dest 不是 ZoneCloak，没有动它" "$r_dest is not ZoneCloak; it was left alone"
     fi
 
-    trap r_on_exit EXIT
-    trap 'exit 129' HUP
-    trap 'exit 130' INT
-    trap 'exit 143' TERM
+    r_armed=1
+    r_guard
 
     # --- root's own copy of the archive, checked there ------------------------------------------
     r_tell "==> 在只有 root 能写的目录里核对下载的文件 / Checking the download again, in a directory only root can write"
@@ -707,7 +966,7 @@ main() {
     r_id="$("$r_plistbuddy" -c 'Print :CFBundleIdentifier' "$r_app/Contents/Info.plist" 2>/dev/null </dev/null)" || r_id=''
     [ "$r_id" = app.zonecloak.ZoneCloak ] \
       || r_fail "包标识不符（${r_id:-?}），没有安装任何东西" "Unexpected bundle identifier (${r_id:-?}); nothing was installed"
-    r_hardened "$r_app" || r_fail "App 没有按加固运行时签名，没有安装任何东西" "The app is not signed with the hardened runtime and nothing else; nothing was installed" "$r_why"
+    r_hardened "$r_app" com.apple.security.automation.apple-events || r_fail "App 没有按加固运行时签名，没有安装任何东西" "The app is not signed with the hardened runtime and nothing else; nothing was installed" "$r_why"
     r_hardened "$r_staged_helper" || r_fail "系统助手没有按加固运行时签名，没有安装任何东西" "The system helper is not signed with the hardened runtime and nothing else; nothing was installed" "$r_why"
     r_app_pin="$(r_cdhash "$r_app")" || r_fail "读不出 App 的代码散列，没有安装任何东西" "Cannot read the app's code hash; nothing was installed"
     r_helper_pin="$(r_cdhash "$r_staged_helper")" || r_fail "读不出系统助手的代码散列，没有安装任何东西" "Cannot read the system helper's code hash; nothing was installed"
@@ -725,6 +984,7 @@ main() {
 
     # --- the helper's files ----------------------------------------------------------------------
     r_tell "==> 安装系统助手 / Installing the system helper"
+    r_reason=helper-files
     r_loaded && r_was_loaded=1
     # Other software keeps its helpers there too: made when it is missing, otherwise left as it is.
     if [ ! -d "$r_tools" ] || [ -L "$r_tools" ]; then
@@ -819,6 +1079,7 @@ main() {
 
     # --- the app, by renames, owned by root -----------------------------------------------------
     r_tell "==> 放置 App（归 root 所有） / Putting the app in place, owned by root: $r_dest"
+    r_reason=app-swap
     r_suffix="$$"
     while r_exists "$r_dest.new-$r_suffix" || r_exists "$r_dest.old-$r_suffix"; do r_suffix="$r_suffix-"; done
     r_new="$r_dest.new-$r_suffix"
@@ -834,6 +1095,12 @@ main() {
         r_app_parked=''
         case "$r_move_out" in
           *'Operation not permitted'*)
+            # An update has nobody at a terminal to tell what to drag where: its result names
+            # the reason, and the app says the rest in its own window.
+            r_reason=app-management
+            if [ "$r_mode" = update ]; then
+              r_fail "旧版本移不开：macOS 的「App 管理」保护不允许" "The installed version could not be moved aside: the App Management protection of macOS did not allow it" "$r_move_out"
+            fi
             # The version that ran is started again when this part has put everything back, and it
             # runs on from the Trash (field review INST-5). A 0.3 version is launchd's: a quit from
             # the menu bar does not last (KeepAlive starts it again at once), so that is not asked
@@ -870,31 +1137,27 @@ main() {
 
     # --- the helper runs, and answers ------------------------------------------------------------
     r_tell "==> 启动系统助手 / Starting the system helper"
+    r_reason=helper-start
     if [ "$r_was_loaded" -eq 1 ]; then
+      if [ "$r_mode" = update ]; then
+        # The record as the helper that still runs wrote it, kept for that helper: see r_revive.
+        r_save record.json "$r_data/record.json" || r_fail "无法保存系统助手的记录" "Could not keep the system helper's record"
+      fi
       r_booted_out=1
       r_unload || r_fail "原来的系统助手没有停下" "The system helper that ran before did not stop"
     fi
     r_started=1
     r_load || r_fail "launchd 没有接受系统助手" "launchd did not take the system helper" "$r_load_output"
-    # Its own answer: "admin" carries a request out itself when no helper holds the record, and
-    # says so ("running":false), so a helper that died at its start would pass otherwise (review
-    # INST-2). One try may itself wait a while for a helper that holds the record, hence a count
-    # and a clock.
-    r_tries=0
-    r_began=$SECONDS
-    while :; do
-      if [ -n "$(r_pid)" ]; then
-        r_status="$("$r_helper" admin status --json 2>/dev/null </dev/null)" || r_status=''
-        case "$r_status" in
-          '{"running":true,'*) break ;;
-        esac
-      fi
-      r_tries=$((r_tries + 1))
-      if [ "$r_tries" -ge 30 ] || [ $((SECONDS - r_began)) -ge 30 ]; then
-        r_fail "系统助手 30 秒内没有应答" "The system helper did not answer within 30 seconds"
-      fi
-      sleep 1
-    done
+    r_answers 30 || r_fail "系统助手 30 秒内没有应答" "The system helper did not answer within 30 seconds"
+
+    # --- an update: the owner's agent runs the new code -----------------------------------------
+    # Before anything parked goes: the agent that still runs does so from the old copy of the
+    # app, and if it does not come back, that copy and the old helper are what is put back.
+    if [ "$r_mode" = update ]; then
+      r_tell "==> 重新启动 ZoneCloak 的代理 / Starting ZoneCloak's agent again"
+      r_reason=agent-restart
+      r_restart_agent || r_fail "ZoneCloak 的代理 20 秒内没有换成新的进程" "ZoneCloak's agent did not come back as a new process within 20 seconds"
+    fi
 
     # --- done: what was parked can go ------------------------------------------------------------
     r_done=1
@@ -918,6 +1181,7 @@ main() {
     [ "$r_left" -eq 0 ] || exit 3
     exit 0
   }
+  # <<< root_part ends (ci/package.sh cuts up to the line before this one)
 
   # --- options -----------------------------------------------------------------------------------
   dry_run=0

@@ -12,6 +12,11 @@
 #                                                              never run from the bundle
 #   ZoneCloak.app/Contents/Resources/verify.html
 #   ZoneCloak.app/Contents/Resources/ZoneCloak.icns
+#   ZoneCloak.app/Contents/Resources/update-root.sh            root's part of the installer, for an
+#                                                              update: the helper has launchd run the
+#                                                              new build's own copy of it. Made here
+#                                                              before anything is signed, so that the
+#                                                              app's signature seals it
 #   ZoneCloak.app/Contents/Helpers/ZCProbe.app            the canary and experiment driver
 #   ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app   the same binary under the App Sandbox
 #
@@ -47,9 +52,45 @@ fill() { # fill TEMPLATE DESTINATION [extra sed expression]
   plutil -lint "$2"
 }
 
+# --- the updater's root part (also run by ci/tests/test_scripts.py) ----------------------------
+# make_update_root TEMPLATE DESTINATION  Writes the script an update runs as root: the text of
+# root_part cut out of the installer's template between its two marker lines, as it stands there,
+# and one line that calls it. The installer and the updater are one text: a fix to one is a fix to
+# the other, and nothing here can drift. It carries nothing of a particular build (no placeholder
+# is inside root_part), so the same bytes go into every app made from this source.
+make_update_root() {
+  local body nl=$'\n'
+  if [ "$(grep -c '^  # >>> root_part begins' "$1")" != 1 ] || [ "$(grep -c '^  # <<< root_part ends' "$1")" != 1 ]; then
+    echo "$1: the two marker lines around root_part are not there exactly once each" >&2
+    return 1
+  fi
+  body="$(sed -n '/^  # >>> root_part begins/,/^  # <<< root_part ends/p' "$1" | sed -e '1d' -e '$d')"
+  case "$nl$body" in
+    *"$nl  root_part() {$nl"*"$nl  }") ;;
+    *) echo "$1: what is between the marker lines is not root_part" >&2; return 1 ;;
+  esac
+  {
+    printf '%s\n' '#!/bin/bash' \
+      '# ZoneCloak: what an update does as root. launchd runs it once, started by the system helper,' \
+      '# with ZIP SHA256 VERSION OWNER_UID - current update. It is root_part of install.sh, cut out' \
+      '# of scripts/install.sh.in by ci/package.sh as it stands there; see that file for what it does.'
+    printf '%s\n' "$body"
+    printf '%s\n' 'root_part "$@"'
+  } >"$2"
+  if grep -q '@[A-Z][A-Z0-9_]*@' "$2"; then
+    echo "$2 has a placeholder: root_part must not depend on the build" >&2
+    return 1
+  fi
+  chmod 755 "$2"
+  # Parsed by the bash that will run it: /bin/bash on a Mac is bash 3.2.
+  /bin/bash -n "$2"
+}
+# --- end of the updater's root part --------------------------------------------------------------
+
 cp "$bin/zonecloak" "$app/Contents/MacOS/zonecloak"
 cp "$bin/zonecloakd" "$helper"
 cp Resources/verify.html "$app/Contents/Resources/verify.html"
+make_update_root scripts/install.sh.in "$app/Contents/Resources/update-root.sh"
 fill packaging/Info.plist.in "$app/Contents/Info.plist"
 
 # The icon is drawn by the app's own code (no picture is kept in the repository) and put
@@ -87,22 +128,32 @@ cdhash_of() {
   [ "${#hash}" -eq 40 ] || return 1
   printf '%s\n' "$hash"
 }
-# hardened PATH  The code directory says "runtime" and the signature carries none of the
-# entitlements that let other code into the process.
+# hardened PATH [ENTITLEMENT...]  The code directory says "runtime" and the signature carries no
+# entitlement but the ones named: a list of what is allowed, read the way the installer's root
+# part reads it (r_hardened in scripts/install.sh.in says why, and a test keeps the two alike).
 hardened() {
-  local flags entitlements key
-  flags="$(codesign -dvvv "$1" 2>&1 | sed -n 's/^CodeDirectory .*flags=0x[0-9a-fA-F]*(\([^)]*\)).*/\1/p' | head -n 1)"
+  local flags entitlements key path="$1"
+  shift
+  flags="$(codesign -dvvv "$path" 2>&1 | sed -n 's/^CodeDirectory .*flags=0x[0-9a-fA-F]*(\([^)]*\)).*/\1/p' | head -n 1)"
   case ",$flags," in
     *,runtime,*) ;;
-    *) echo "$1: the code directory flags are ($flags), without runtime" >&2; return 1 ;;
+    *) echo "$path: the code directory flags are ($flags), without runtime" >&2; return 1 ;;
   esac
-  entitlements="$(codesign -d --entitlements - "$1" 2>&1)" || { echo "$1: its entitlements cannot be read" >&2; return 1; }
-  for key in com.apple.security.cs.allow-dyld-environment-variables com.apple.security.cs.disable-library-validation \
-             com.apple.security.get-task-allow com.apple.security.cs.allow-unsigned-executable-memory; do
-    case "$entitlements" in
-      *"$key"*) echo "$1: it carries the entitlement $key" >&2; return 1 ;;
-    esac
-  done
+  entitlements="$(codesign -d --entitlements - "$path" 2>&1)" || { echo "$path: its entitlements cannot be read" >&2; return 1; }
+  key="$(printf '%s\n' "$entitlements" | LC_ALL=C awk -v allowed=" $* " '
+    function seen(key) {
+      if (extra == "" && key != "" && (index(key, " ") > 0 || index(allowed, " " key " ") == 0)) extra = key
+    }
+    /^Executable=/ { next }
+    {
+      rest = $0
+      while (match(rest, /com\.apple\.[A-Za-z0-9._-]*/)) { seen(substr(rest, RSTART, RLENGTH)); rest = substr(rest, RSTART + RLENGTH) }
+      rest = $0
+      while (match(rest, /<key>[^<]*<\/key>/)) { seen(substr(rest, RSTART + 5, RLENGTH - 11)); rest = substr(rest, RSTART + RLENGTH) }
+      if ($1 == "[Key]") { rest = $0; sub(/^[ \t]*\[Key\][ \t]*/, "", rest); seen(rest) }
+    }
+    END { if (extra != "") print extra }')" || { echo "$path: its entitlements cannot be read" >&2; return 1; }
+  [ -z "$key" ] || { echo "$path: it carries the entitlement $key" >&2; return 1; }
 }
 # --- end of the signing facts ---------------------------------------------------------------
 
@@ -116,7 +167,7 @@ codesign --force --sign - --timestamp=none --entitlements packaging/ZCProbe-sand
 codesign --force --sign - --timestamp=none --options runtime --entitlements packaging/ZoneCloak.entitlements "$app"
 codesign --verify --deep --strict --verbose=2 "$app"
 codesign --verify --strict --verbose=2 "$helper"
-hardened "$app"
+hardened "$app" com.apple.security.automation.apple-events
 hardened "$helper"
 app_cdhash="$(cdhash_of "$app")"
 helper_cdhash="$(cdhash_of "$helper")"
