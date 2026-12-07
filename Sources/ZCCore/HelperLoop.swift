@@ -19,9 +19,11 @@ import Foundation
 //   agent's silence does not count, for three minutes at most, until the session resumes or the
 //   console user changes: a stopped app cannot answer the request to quit, and would stall the
 //   logout or lose its work.
-// - The client's DNS server on this Mac counts as the client's (`localResolverIsClient`) only when
-//   root saw the client's code behind every socket that can receive the queries and the agent's
-//   probe saw fake-IP answers (spec v2 §2.5).
+// - The DNS server on this Mac counts as the client's (`localResolverIsClient`) when the agent's
+//   probe saw fake-IP answers (spec v2 §2.5), and only a probe made under the DNS servers the
+//   helper reads now: the agent's last report can be from before a change of the network that the
+//   helper has already read, and a word on the DNS before the change says nothing about the DNS
+//   after it (`probedFakeIP`, review LOCK-1).
 // - Location Services: the agent's reading (CLLocationManager, the effect a fix aims at) when its
 //   report has one, else the helper's own read of locationd's preferences.
 // - The zone: the helper writes the accepted zone when the link does not hold it. Its own change
@@ -182,6 +184,10 @@ public struct HelperLoopInput: Sendable {
     /// Root saw the client's code behind the DNS server on this Mac (`ClientIdentity`); `nil`
     /// when there is no such server or it was not looked at.
     public var resolverOwnerIsClient: Bool?
+    /// The system's DNS servers (State:/Network/Global/DNS, ServerAddresses) as the helper read
+    /// them with the environment; `nil` before the first reading. The agent's fake-IP word counts
+    /// only when it was probed under these (`HelperLoop.probedFakeIP`). Addresses: never printed.
+    public var dnsServers: [String]?
     /// The text of /etc/localtime; `nil` when it could not be read.
     public var linkText: String?
     /// Location Services as the helper read locationd's preferences; `nil` when it could not.
@@ -205,7 +211,7 @@ public struct HelperLoopInput: Sendable {
                 lastSubmission: ExitProposalSubmission?, lastVerdict: HelperVerdict?, environment: HelperEnvironment?,
                 resolverOwnerIsClient: Bool?, linkText: String?, locationServicesFile: Bool?, agentRegistered: Bool,
                 power: HelperPower, transition: Bool, session: HelperSessionState, lastChange: Timestamp?, writtenZone: ZoneID?,
-                now: Timestamp, mono: Double, limits: LockLimits = LockLimits()) {
+                now: Timestamp, mono: Double, limits: LockLimits = LockLimits(), dnsServers: [String]? = nil) {
         self.record = record
         self.previous = previous
         self.report = report
@@ -215,6 +221,7 @@ public struct HelperLoopInput: Sendable {
         self.lastVerdict = lastVerdict
         self.environment = environment
         self.resolverOwnerIsClient = resolverOwnerIsClient
+        self.dnsServers = dnsServers
         self.linkText = linkText
         self.locationServicesFile = locationServicesFile
         self.agentRegistered = agentRegistered
@@ -284,7 +291,9 @@ public enum HelperLoop {
         let sessionEnding = input.session.isEnding(at: input.mono)
         let age = input.reportAt.map { input.mono - $0 }
         let inputs = LockInputs(conditions: environment.conditions, dnsPaths: environment.dnsPaths,
-                                localResolverIsClient: resolverIsClient(owner: input.resolverOwnerIsClient, fakeIP: input.report?.dnsFakeIP),
+                                localResolverIsClient: resolverIsClient(owner: input.resolverOwnerIsClient,
+                                                                        fakeIP: probedFakeIP(report: input.report,
+                                                                                             dnsServers: input.dnsServers)),
                                 client: input.report?.client.map(ClientObservation.init(summary:)), exit: composed.exit,
                                 systemZone: ZoneLinkText.zone(of: input.linkText), acceptedZone: record.acceptedZone,
                                 automaticZone: environment.automaticZone,
@@ -306,10 +315,27 @@ public enum HelperLoop {
     /// clients, ClashX Meta's among them, and every forwarder in front of a client, frozen for
     /// good). A real answer is a no: that resolver looks names up itself, and where it sends them
     /// cannot be told. Without a probe yet: a no only when the program behind port 53 is known
-    /// not to be the client's code; otherwise not known.
+    /// not to be the client's code; otherwise not known. `fakeIP` is the agent's word as far as it
+    /// is one on the DNS in effect now (`probedFakeIP`).
     public static func resolverIsClient(owner: Bool?, fakeIP: Bool?) -> Bool? {
         if let fakeIP = fakeIP { return fakeIP }
         return owner == false ? false : nil
+    }
+
+    /// The agent's fake-IP word, as far as it is a word on the DNS the helper reads now (review
+    /// LOCK-1). The agent's last report can be older than a change of the network the helper has
+    /// already read: the system DNS was the tunnel's, answered with fake addresses, and is a
+    /// forwarder on this Mac now. The agent forgets its probe when it hears of the change, but the
+    /// helper may decide before that report comes, and `resolverIsClient` lets a fake-IP word
+    /// outweigh root's own "not the client's code". So the word counts only when the report says
+    /// which DNS servers it was probed under (`AgentReport.dnsServersDigest`) and they are the ones
+    /// the helper read (`DNSProbe.digest`). Otherwise there is no word: not known, and frozen until
+    /// the agent has probed the DNS in effect, which it does at once after a change and every
+    /// minute. A report without the digest (an agent from before 0.3.1) has no word either.
+    public static func probedFakeIP(report: AgentReport?, dnsServers: [String]?) -> Bool? {
+        guard let report = report, let word = report.dnsFakeIP, let probedUnder = report.dnsServersDigest,
+              let servers = dnsServers, probedUnder == DNSProbe.digest(servers: servers) else { return nil }
+        return word
     }
 
     /// What to do about the zone link now (see the top of this file).

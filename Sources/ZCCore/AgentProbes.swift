@@ -60,6 +60,56 @@ public enum DNSProbe {
         guard let address = IPAddress(text), address.family == .ipv4 else { return false }
         return address.bytes[0] == 198 && address.bytes[1] & 0xFE == 18
     }
+
+    // MARK: Which DNS a probe speaks of
+
+    /// What one probe gave: its word, and which DNS it is a word on. A word says nothing about any
+    /// other DNS than the one that gave it (review LOCK-1): the helper takes it only while the
+    /// system's DNS servers are the ones it was probed under (`HelperLoop.probedFakeIP`).
+    public struct Reading: Equatable, Sendable, CustomStringConvertible {
+        /// `DNSProbe.fakeIP` of the lookup; `nil` when it did not complete, or when the DNS servers
+        /// changed while it ran.
+        public var fakeIP: Bool?
+        /// `DNSProbe.digest` of the system's DNS servers as they were before the lookup and still
+        /// were after it; `nil` without a word.
+        public var servers: String?
+
+        public init(fakeIP: Bool?, servers: String?) {
+            self.fakeIP = fakeIP
+            self.servers = fakeIP == nil ? nil : servers
+        }
+
+        /// No word: the lookup did not complete, or was given up.
+        public static let unknown = Reading(fakeIP: nil, servers: nil)
+
+        public var description: String {
+            "dns probe (" + (fakeIP.map { $0 ? "fake-IP" : "not fake-IP" } ?? "unknown") + ")"
+        }
+    }
+
+    /// A probe's reading, from the lookup's outcome and the system's DNS servers
+    /// (State:/Network/Global/DNS, ServerAddresses) read right before the lookup and right after
+    /// it. Servers that changed in between leave no word: the answer may be either DNS's.
+    public static func reading(_ outcome: Outcome, serversBefore: [String], serversAfter: [String]) -> Reading {
+        guard serversBefore == serversAfter else { return .unknown }
+        return Reading(fakeIP: fakeIP(outcome), servers: digest(servers: serversBefore))
+    }
+
+    /// The system's DNS servers as agent and helper compare them: a SHA-256 over the list in the
+    /// system's order (the order is the order they are asked in). A digest and not the list: all
+    /// the helper needs is to tell "the same servers as I read" from "others", and the addresses of
+    /// the network's DNS servers name the network the Mac is on, which no message between agent and
+    /// helper carries. Never printed.
+    public static func digest(servers: [String]) -> String {
+        var bytes = Array("dns\u{0}\(servers.count)".utf8)
+        for server in servers { bytes += [0] + Array(server.utf8) }
+        return SHA256.hex(bytes)
+    }
+
+    /// The form `digest(servers:)` has: 64 lowercase hexadecimal digits.
+    public static func isDigest(_ text: String) -> Bool {
+        text.utf8.count == 64 && text.utf8.allSatisfy { ($0 >= 48 && $0 <= 57) || ($0 >= 97 && $0 <= 102) }
+    }
 }
 
 // MARK: - Apps that keep the zone they started with
@@ -262,7 +312,8 @@ extension AgentFreezer {
         /// SIGCONT went to the process the agent stopped.
         case continued
         /// Nothing of it is left to continue: no process holds the pid, another one does (another
-        /// start time), it runs as another user now, or the record names a pid no signal may reach.
+        /// start time), it runs as another user now, the kernel will not let the agent signal it (so
+        /// the agent never stopped it), or the record names a pid no signal may reach.
         case notThere
         /// Its pid could not be looked at, or the signal failed for another reason: the record is
         /// kept, and tried again at the next thaw (the agent's next run, at the latest).
@@ -291,8 +342,13 @@ extension AgentFreezer {
                 return .notThere
             }
             guard let refused = send(record.pid) else { return .continued }
-            // It exited between the look and the signal; any other refusal leaves it not known.
-            return refused == ESRCH ? .notThere : .unreadable
+            // It exited between the look and the signal (ESRCH). Or the kernel will not let the agent
+            // signal it (EPERM): SIGCONT is the signal it lets through more easily than any other,
+            // never less, and a stopped process cannot change whom it runs as, so the SIGSTOP from
+            // the same agent was refused too, and the agent does not hold this process stopped.
+            // Kept, such a record would be tried, and reported as held, at every run for as long as
+            // the process lives. Any other failure leaves it not known.
+            return refused == ESRCH || refused == EPERM ? .notThere : .unreadable
         }
     }
 
@@ -328,5 +384,34 @@ extension AgentFreezer {
             }
         }
         return nil
+    }
+
+    /// `sysctl(3)` as Swift imports it: the name and its length, the buffer for the old value and
+    /// its size in bytes (in: the room; out: what was written), no new value. 0, or -1 with `errno`.
+    public typealias Sysctl = (_ name: UnsafeMutablePointer<Int32>?, _ nameLength: UInt32, _ old: UnsafeMutableRawPointer?,
+                               _ oldSize: UnsafeMutablePointer<Int>?, _ new: UnsafeMutableRawPointer?, _ newSize: Int) -> Int32
+
+    /// The kernel's process list (`name`: CTL_KERN, KERN_PROC, KERN_PROC_ALL) read through `sysctl`,
+    /// as entries of the layout of `filler` (kinfo_proc; a plain C struct). The one place the list is
+    /// read: the macOS layer hands in Darwin's `sysctl`, the tests a stand-in, so what is tested is
+    /// what ships (review BRANCH-RUNTIME-3). Each try asks for the size, makes room for that and
+    /// more (`listRoom`), and asks for the list; a list that does not fit comes back cut short with
+    /// ENOMEM and is never used: the next try has more room (`list`). `nil` when no try gave a list,
+    /// or the list holds no process.
+    public static func readList<Entry>(name: [Int32], filler: Entry, sysctl: Sysctl) -> [Entry]? {
+        var name = name
+        let entrySize = MemoryLayout<Entry>.stride
+        guard entrySize > 0, !name.isEmpty else { return nil }
+        return list { (attempt: Int) -> ListAttempt<Entry> in
+            var size = 0
+            guard sysctl(&name, UInt32(name.count), nil, &size, nil, 0) == 0, size > 0 else { return .failed }
+            let room = listRoom(estimate: size / entrySize, attempt: attempt)
+            var entries = [Entry](repeating: filler, count: room)
+            size = room * entrySize
+            let status = entries.withUnsafeMutableBytes { sysctl(&name, UInt32(name.count), $0.baseAddress, &size, nil, 0) }
+            // Read `errno` before anything else can set it.
+            guard status == 0 else { return errno == ENOMEM ? .grew : .failed }
+            return .listed(Array(entries.prefix(min(room, max(0, size) / entrySize))))
+        }
     }
 }

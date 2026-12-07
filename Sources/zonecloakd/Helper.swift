@@ -65,6 +65,9 @@ final class Helper {
     var lastVerdict: HelperVerdict?
     var environment: (value: HelperEnvironment, at: Double)?
     var resolverOwnerIsClient: Bool?
+    /// The system's DNS servers as the last reading of the environment found them (`refreshFacts`);
+    /// `nil` before the first one. Addresses: compared with the agent's probe, never logged.
+    var readDNSServers: [String]?
     var locationServicesFile: Bool?
     var linkText: String?
     var power: HelperPower = .awake
@@ -337,7 +340,7 @@ final class Helper {
                                resolverOwnerIsClient: resolverOwnerIsClient, linkText: linkText,
                                locationServicesFile: locationServicesFile, agentRegistered: pin != nil, power: power,
                                transition: transition, session: session, lastChange: lastChange, writtenZone: writtenZone,
-                               now: now, mono: mono)
+                               now: now, mono: mono, dnsServers: readDNSServers)
     }
 
     /// The end of the thaw delay, to the moment.

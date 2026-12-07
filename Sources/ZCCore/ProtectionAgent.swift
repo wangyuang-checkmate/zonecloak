@@ -24,9 +24,10 @@ import Foundation
 //   thirty seconds (WP1's open Major: re-submission liveness). ExitFollow proposes every new
 //   address it locates and never the same one twice, so whenever it says confirmed, the last
 //   proposal is the exit it confirmed.
-// - It probes DNS for the client's fake-IP mode every minute and at once after a change of the
-//   network, and reads Location Services every five seconds (the helper checks its own fix by
-//   their effect, spec v2 §1).
+// - It probes DNS for the client's fake-IP mode every minute, at once after a change of the
+//   network or a wake and once more two seconds after it, and says with each word which DNS
+//   servers it was probed under; it reads Location Services every five seconds (the helper checks
+//   its own fix by their effect, spec v2 §1).
 // - When the helper has not answered for `ProtectionSnapshot.helperSilenceLimit` seconds of awake
 //   time, it freezes the protected apps itself (spec v2 §4; review: escape-paths): only its own
 //   user's processes, the list the helper gave last. When the helper answers again, it lets them
@@ -68,6 +69,12 @@ public struct ProtectionAgentTiming: Equatable, Sendable {
     public var discoveryWhileUnread: Double = 10
     public var heartbeat: Double = 5
     public var dnsProbe: Double = 60
+    /// After a change of the network or a wake, DNS is probed at once and once more this long after
+    /// the change: right after it the system's resolver can still answer from the configuration
+    /// before it, and that answer would otherwise stand for a minute (review LOCK-1). Shorter than
+    /// the helper's thaw delay (`LockLimits.defaultThawAfter`), so that a lock the change set is
+    /// not lifted on the first probe's word alone.
+    public var dnsSettle: Double = 2
     public var locationRead: Double = 5
     /// The least time between two submissions of the same exit.
     public var resubmitGap: Double = 30
@@ -118,8 +125,11 @@ public enum ProtectionAgentEvent: Equatable, Sendable, CustomStringConvertible, 
     case manualCheck
     case exitAnswer(requestID: Int, result: SyncAnswer)
     case clientConnections([ClientConnection], proxies: [String: ClientProxy])
-    /// The DNS probe's answer: fake-IP (`true`), real answers or none (`false`), or not known.
-    case dnsProbed(Bool?)
+    /// The DNS probe's answer: fake-IP (`true`), real answers or none (`false`), or not known; and
+    /// which DNS it is a word on (`DNSProbe.Reading.servers`: the digest of the system's DNS
+    /// servers while the probe ran; `nil` when they are not known, and the helper then takes no
+    /// word from it).
+    case dnsProbed(Bool?, under: String? = nil)
     case locationServices(Bool?)
     /// An app started (the workspace's launch notice): a hint for the helper.
     case appLaunched(Int32)
@@ -139,7 +149,7 @@ public enum ProtectionAgentEvent: Equatable, Sendable, CustomStringConvertible, 
         case .manualCheck: return "manual check"
         case .exitAnswer(let id, _): return "answer to request \(id)"
         case .clientConnections(let connections, _): return "client connections (\(connections.count))"
-        case .dnsProbed(let value): return "dns probed (\(value.map { $0 ? "fake-IP" : "not fake-IP" } ?? "unknown"))"
+        case .dnsProbed(let value, _): return "dns probed (\(value.map { $0 ? "fake-IP" : "not fake-IP" } ?? "unknown"))"
         case .locationServices(let value): return "location services (\(value.map { $0 ? "on" : "off" } ?? "unknown"))"
         case .appLaunched(let pid): return "app launched (\(pid))"
         case .sessionEnding: return "session ending"
@@ -243,6 +253,11 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
     /// DNS server on this Mac for the client's on this word alone (`HelperLoop.resolverIsClient`), so
     /// a word about the DNS before a change must not be carried across it.
     public private(set) var dnsFakeIP: Bool?
+    /// Which DNS `dnsFakeIP` is a word on (`DNSProbe.digest` of the system's DNS servers while the
+    /// probe ran), sent with it: the helper may hear of a change before the agent does, and takes
+    /// the word only for the servers it reads itself (`HelperLoop.probedFakeIP`). `nil` without a
+    /// word, or when the servers are not known.
+    public private(set) var dnsProbedUnder: String?
     public private(set) var locationServices: Bool?
     /// The exit the agent last submitted, and the proposal it came from (which also has the
     /// country, for the region format). In memory only.
@@ -273,6 +288,9 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
     var nextDNSProbe: Double
     var dnsInFlight = false
     var dnsOwed = false
+    /// The network changed or the Mac woke, and no probe has begun `timing.dnsSettle` or longer
+    /// after it yet: one is due at this awake time.
+    var dnsSettleAt: Double?
     var nextLocationRead: Double
     var locationInFlight = false
     /// ExitFollow's wake-up, by the wall clock; `nil` when it needs none.
@@ -398,13 +416,18 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
             stepExit(.answer(requestID: id, result: result), time, &out)
         case .clientConnections(let connections, let proxies):
             stepExit(.clientConnections(connections, proxies: proxies), time, &out)
-        case .dnsProbed(let value):
+        case .dnsProbed(let value, let under):
             dnsInFlight = false
             // A probe that began before a change of the network speaks of the DNS before it: not
             // taken, and the one owed goes out at once.
-            if !dnsOwed { dnsFakeIP = value }
+            if !dnsOwed {
+                dnsFakeIP = value
+                dnsProbedUnder = value == nil ? nil : under
+            }
             nextDNSProbe = dnsOwed ? time.mono : time.mono + timing.dnsProbe
             dnsOwed = false
+            // The probe that settles a change is still to come: no later than its time.
+            if let settle = dnsSettleAt { nextDNSProbe = min(nextDNSProbe, settle) }
         case .locationServices(let value):
             locationInFlight = false
             locationServices = value
@@ -549,15 +572,20 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
     }
 
     /// The network changed or the Mac woke: the DNS may be another one, and what was probed before
-    /// is no word on it (fail closed until probed again).
+    /// is no word on it (fail closed until probed again). Probed at once, and once more when the
+    /// change has settled (`timing.dnsSettle`): the first answer can still be the old DNS's.
     mutating func forgetDNSProbe(_ time: AgentTime) {
         dnsFakeIP = nil
+        dnsProbedUnder = nil
+        dnsSettleAt = time.mono + timing.dnsSettle
         probeDNSSoon(time)
     }
 
     mutating func probeDNSIfDue(_ time: AgentTime, _ out: inout [ProtectionAgentAction]) {
         guard !dnsInFlight, time.mono >= nextDNSProbe else { return }
         dnsInFlight = true
+        // A probe that begins once the change has settled is the one that settles it.
+        if let settle = dnsSettleAt, !(time.mono < settle) { dnsSettleAt = nil }
         out.append(.probeDNS)
     }
 
@@ -572,14 +600,17 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
     /// The report as it would be sent now.
     public func report() -> AgentReport {
         AgentReport(version: version, exit: exit.exitState, client: client.map { ClientSummary($0, nodeEpoch: nodeEpoch) },
-                    dnsFakeIP: dnsFakeIP, launchedPids: launched, locationServicesEnabled: locationServices)
+                    dnsFakeIP: dnsFakeIP, launchedPids: launched, locationServicesEnabled: locationServices,
+                    dnsServersDigest: dnsFakeIP == nil ? nil : dnsProbedUnder)
     }
 
     /// Whether two reports differ in anything the helper decides by (the launched processes aside).
+    /// The DNS servers a word was probed under are among it: the same word about other servers is
+    /// the word the helper waits for after a change.
     static func differs(_ a: AgentReport, _ b: AgentReport?) -> Bool {
         guard let b = b else { return true }
         return a.version != b.version || a.exit != b.exit || a.client != b.client || a.dnsFakeIP != b.dnsFakeIP
-            || a.locationServicesEnabled != b.locationServicesEnabled
+            || a.dnsServersDigest != b.dnsServersDigest || a.locationServicesEnabled != b.locationServicesEnabled
     }
 
     mutating func heartbeatIfDue(_ time: AgentTime, _ out: inout [ProtectionAgentAction]) {
