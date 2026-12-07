@@ -574,16 +574,19 @@ public struct HelperRecord: Equatable, Codable, Sendable, CustomStringConvertibl
     /// The client's node and the accepted zone the agent last confirmed the exit with, and when it
     /// first did (`LockExit`): what the fast thaw after a wake or a change of the network goes by.
     public var confirmedPair: ConfirmedPair?
+    /// When following last resumed by itself after it had stopped, and how long it had waited
+    /// (`HelperPolicy.resumeIfDue`, 0.4.0): a stop soon after waits longer. `nil` until it has.
+    public var followResume: FollowResume?
 
     public init() {}
 
-    /// Following stopped after too many region changes; only an administrator resets it
-    /// (`HelperPolicy.manual(nil, ...)`).
+    /// Following stopped after too many region changes; an administrator resets it
+    /// (`HelperPolicy.manual(nil, ...)`), or it resumes by itself (`HelperPolicy.resumeIfDue`).
     public var stoppedFollowing: Bool { following == .stopped }
 
     private enum CodingKeys: String, CodingKey {
         case schemaVersion, originals, home, protectedApps, enabled, acceptedZone, following, followingSince, regionChanges
-        case ownerUID, prebootOriginal, zoneGuardRewrites, frozen, confirmedPair
+        case ownerUID, prebootOriginal, zoneGuardRewrites, frozen, confirmedPair, followResume
     }
 
     // Fields a file lacks get their defaults. A file from a newer helper is refused rather than
@@ -603,10 +606,15 @@ public struct HelperRecord: Equatable, Codable, Sendable, CustomStringConvertibl
         acceptedZone = try container.decodeIfPresent(ZoneID.self, forKey: .acceptedZone)
         // A state that cannot be read is taken as stopped: following resumes only when an
         // administrator says so, never by accident.
+        var followingUnreadable = false
         if container.contains(.following) {
-            following = (try? container.decode(Following.self, forKey: .following)) ?? .stopped
+            let read = try? container.decode(Following.self, forKey: .following)
+            followingUnreadable = read == nil
+            following = read ?? .stopped
         }
         followingSince = try container.decodeIfPresent(Timestamp.self, forKey: .followingSince)
+        // Such a stop has no time it began: nothing resumes it by itself (`HelperPolicy.resumeIfDue`).
+        if followingUnreadable { followingSince = nil }
         regionChanges = (try container.decodeIfPresent([Timestamp].self, forKey: .regionChanges) ?? []).filter(\.isFinite)
         // What a record of schema 1 lacks reads as nothing recorded.
         ownerUID = try container.decodeIfPresent(UInt32.self, forKey: .ownerUID)
@@ -616,6 +624,7 @@ public struct HelperRecord: Equatable, Codable, Sendable, CustomStringConvertibl
         // A pair that cannot be read is no pair: without one the exit waits for the agent to
         // confirm it, which is the cautious way, and the rest of the record is still read.
         confirmedPair = (try? container.decodeIfPresent(ConfirmedPair.self, forKey: .confirmedPair)) ?? nil
+        followResume = (try? container.decodeIfPresent(FollowResume.self, forKey: .followResume)) ?? nil
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -634,6 +643,7 @@ public struct HelperRecord: Equatable, Codable, Sendable, CustomStringConvertibl
         try container.encode(zoneGuardRewrites, forKey: .zoneGuardRewrites)
         try container.encode(frozen, forKey: .frozen)
         try container.encodeIfPresent(confirmedPair, forKey: .confirmedPair)
+        try container.encodeIfPresent(followResume, forKey: .followResume)
     }
 
     /// The record from its file. Throws `HelperRecordError.newerSchema` for a newer helper's file:
@@ -1188,7 +1198,13 @@ public enum HelperRequest: Equatable, Sendable, Codable, CustomStringConvertible
             guard HelperPolicy.isInternetAddress(exit.ip) else { throw HelperMessageError.address }
             guard catalog.canonicalize(exit.zone) != nil else { throw HelperMessageError.zone }
         case .admin(let request, let authorization):
-            guard authorization.isWellFormed else { throw HelperMessageError.authorization }
+            // Since 0.4.0 a request that can only add protection may come with no authorisation at
+            // all: whether it needs one is the helper's to decide, on its record
+            // (`HelperPolicy.admit`, which answers `needsAdmin` where it does). One that can never go
+            // without (`AdminRequest.canBeFree`) is still stopped here, before its fields are read.
+            guard authorization.isWellFormed || (authorization.isAbsent && request.canBeFree) else {
+                throw HelperMessageError.authorization
+            }
             try request.validate(catalog: catalog, userHome: userHome)
         }
     }
