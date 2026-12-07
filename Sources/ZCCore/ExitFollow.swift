@@ -932,9 +932,11 @@ private struct ExitFollowStepper {
         weigh()
     }
 
-    /// Looks at the answers so far. Decides as soon as two agree, asks one more service whenever
-    /// those still to come could no longer make a pair, and gives up when none is left. Two are
-    /// asked at first: the fewest that can decide, and the fewest third parties told the address.
+    /// Looks at the answers so far. Decides as soon as two agree, and asks one more service
+    /// whenever those still to come could no longer make a pair, as long as the services left
+    /// could still complete one; it gives up otherwise, also with a service left that could not.
+    /// Two are asked at first: the fewest that can decide, and the fewest third parties told the
+    /// address.
     /// A service that is cooling down comes last, and only if it may be asked at all (`mayLift`).
     private mutating func weigh() {
         guard let check = s.check, check.phase == .locate, let address = check.address else { return }

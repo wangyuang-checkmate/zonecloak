@@ -202,11 +202,18 @@ public enum EnvironmentProbe {
         }
     }
 
-    /// The interface traffic to the internet over IPv4 would leave by ("utun4", "en0"), `nil`
-    /// when there is no such route or it cannot be told.
+    /// The interface traffic to the internet would leave by ("utun4", "en0"): the one for IPv4,
+    /// and the one for IPv6 when there is no IPv4 route at all (the helper counts such a Mac as
+    /// routed by its IPv6 route alone). `nil` when there is no route or it cannot be told.
     public static func internetInterface() -> String? {
-        guard case .interface(let name) = routeInterface(to: internetIPv4, port: 443, interfaces: InterfaceAddresses.read()) else { return nil }
-        return name
+        let interfaces = InterfaceAddresses.read()
+        switch routeInterface(to: internetIPv4, port: 443, interfaces: interfaces) {
+        case .interface(let name): return name
+        case .unknown: return nil
+        case .noRoute:
+            guard case .interface(let name) = routeInterface(to: internetIPv6, port: 443, interfaces: interfaces) else { return nil }
+            return name
+        }
     }
 
     /// Whether traffic of `family` to the internet leaves by a tunnel right now: the route the

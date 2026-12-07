@@ -198,7 +198,8 @@ public enum ClientProbe {
     /// settings while its TUN is not running), nor with a TUN of another name. One that does not
     /// say may be: sing-box never does, and Surge's answer has no TUN in it. A core that carries
     /// none of the tunnel's traffic still speaks for the apps that follow the system proxy when
-    /// that points at it (`examine`).
+    /// that points at it: always with its TUN off, and with a TUN of another name only when no
+    /// answer may carry the tunnel (`examine`).
     static func mayCarry(_ state: ClientState, through tunnel: String) -> Bool {
         if state.tunEnabled == false { return false }
         if let device = state.tunDevice, device != tunnel { return false }
