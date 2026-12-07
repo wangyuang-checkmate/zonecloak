@@ -526,9 +526,15 @@ main() {
       printf '%s' "$r_hash"
     }
 
-    # r_hardened PATH  The code directory says "runtime" (hardened runtime), and the signature
-    # carries none of the entitlements that would let other code into the process: then the
-    # code hash the helper pins also stands for "nothing else runs in there".
+    # r_hardened PATH [ENTITLEMENT...]  The code directory says "runtime" (hardened runtime), and
+    # the signature carries no entitlement but the ones named: then the code hash the helper pins
+    # also stands for "nothing else runs in there". A list of what is allowed, not of what is known
+    # to let other code into the process: an exception a later system adds is refused without this
+    # script having heard of it. Every key counts, and so does anything that reads like one of
+    # Apple's (com.apple. and what follows) wherever it stands in what codesign prints: macOS 12
+    # and later print "[Key] name" lines, --xml and earlier systems a property list (over several
+    # lines, on one line, or after some bytes of binary), and what this cannot read as keys must
+    # not pass for "no entitlements".
     r_hardened() {
       r_why=''
       r_info="$(codesign -dvvv "$1" 2>&1 </dev/null)" || { r_why="codesign cannot read its signature"; return 1; }
@@ -538,12 +544,21 @@ main() {
         *) r_why="the code directory flags are ($r_flags), without runtime"; return 1 ;;
       esac
       r_entitlements="$(codesign -d --entitlements - "$1" 2>&1 </dev/null)" || { r_why="its entitlements cannot be read"; return 1; }
-      for r_key in com.apple.security.cs.allow-dyld-environment-variables com.apple.security.cs.disable-library-validation \
-                   com.apple.security.get-task-allow com.apple.security.cs.allow-unsigned-executable-memory; do
-        case "$r_entitlements" in
-          *"$r_key"*) r_why="it carries the entitlement $r_key"; return 1 ;;
-        esac
-      done
+      shift
+      r_key="$(printf '%s\n' "$r_entitlements" | LC_ALL=C awk -v allowed=" $* " '
+        function seen(key) {
+          if (extra == "" && key != "" && (index(key, " ") > 0 || index(allowed, " " key " ") == 0)) extra = key
+        }
+        /^Executable=/ { next }
+        {
+          rest = $0
+          while (match(rest, /com\.apple\.[A-Za-z0-9._-]*/)) { seen(substr(rest, RSTART, RLENGTH)); rest = substr(rest, RSTART + RLENGTH) }
+          rest = $0
+          while (match(rest, /<key>[^<]*<\/key>/)) { seen(substr(rest, RSTART + 5, RLENGTH - 11)); rest = substr(rest, RSTART + RLENGTH) }
+          if ($1 == "[Key]") { rest = $0; sub(/^[ \t]*\[Key\][ \t]*/, "", rest); seen(rest) }
+        }
+        END { if (extra != "") print extra }')" || { r_why="its entitlements cannot be read"; return 1; }
+      [ -z "$r_key" ] || { r_why="it carries the entitlement $r_key"; return 1; }
       return 0
     }
 
@@ -738,7 +753,7 @@ main() {
     r_id="$("$r_plistbuddy" -c 'Print :CFBundleIdentifier' "$r_app/Contents/Info.plist" 2>/dev/null </dev/null)" || r_id=''
     [ "$r_id" = app.zonecloak.ZoneCloak ] \
       || r_fail "包标识不符（${r_id:-?}），没有安装任何东西" "Unexpected bundle identifier (${r_id:-?}); nothing was installed"
-    r_hardened "$r_app" || r_fail "App 没有按加固运行时签名，没有安装任何东西" "The app is not signed with the hardened runtime and nothing else; nothing was installed" "$r_why"
+    r_hardened "$r_app" com.apple.security.automation.apple-events || r_fail "App 没有按加固运行时签名，没有安装任何东西" "The app is not signed with the hardened runtime and nothing else; nothing was installed" "$r_why"
     r_hardened "$r_staged_helper" || r_fail "系统助手没有按加固运行时签名，没有安装任何东西" "The system helper is not signed with the hardened runtime and nothing else; nothing was installed" "$r_why"
     r_app_pin="$(r_cdhash "$r_app")" || r_fail "读不出 App 的代码散列，没有安装任何东西" "Cannot read the app's code hash; nothing was installed"
     r_helper_pin="$(r_cdhash "$r_staged_helper")" || r_fail "读不出系统助手的代码散列，没有安装任何东西" "Cannot read the system helper's code hash; nothing was installed"

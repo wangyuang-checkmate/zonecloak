@@ -5,10 +5,18 @@
 #   FAKE_CODESIGN_EXIT           every check fails with this status
 #   FAKE_CODESIGN_FAIL_MATCH     a check fails when the path contains this text
 #   FAKE_CODESIGN_PLAIN_MATCH    a path containing this text was signed without the hardened runtime
-#   FAKE_ENTITLEMENT             an entitlement every signature of a path that contains
-#   FAKE_ENTITLEMENT_MATCH       this text (default: every path) carries
 #   FAKE_CDHASH_OTHER_MATCH      a path containing this text reports another code hash
 #   FAKE_CODESIGN_UNREADABLE     -dvvv fails
+# Entitlements: a bundle carries the one ZoneCloak.app is signed with (it may send Apple Events), a
+# file by itself (the system helper) none, as the build makes them.
+#   FAKE_NO_ENTITLEMENTS         no signature carries any
+#   FAKE_ENTITLEMENT             more entitlements (keys, separated by spaces) that every signature
+#   FAKE_ENTITLEMENT_MATCH       of a path containing this text (default: every path) carries
+#   FAKE_ENTITLEMENT_FORMAT      how they are printed: "dict" as macOS 12 and later do (the default),
+#                                "xml" a property list over several lines, "xml-line" the same on
+#                                one line (--xml), "blob" that line after the eight bytes of binary
+#                                which earlier systems put in front of it
+#   FAKE_ENTITLEMENTS_UNREADABLE -d --entitlements fails
 printf 'codesign %s\n' "$*" >>"$ZC_FAKE/calls.log"
 path="${!#}"
 matches() { [ -n "${1:-}" ] && case "$path" in *"$1"*) true ;; *) false ;; esac; }
@@ -51,10 +59,37 @@ case "$1" in
     ;;
   -d)
     [ "$#" -eq 4 ] && [ "$2" = --entitlements ] && [ "$3" = - ] || { echo "codesign stub: unexpected arguments: $*" >&2; exit 64; }
+    [ -z "${FAKE_ENTITLEMENTS_UNREADABLE:-}" ] || { echo "$path: code object is not signed at all" >&2; exit 1; }
     echo "Executable=$executable" >&2
-    if [ -n "${FAKE_ENTITLEMENT:-}" ] && { [ -z "${FAKE_ENTITLEMENT_MATCH:-}" ] || matches "$FAKE_ENTITLEMENT_MATCH"; }; then
-      printf '[Dict]\n\t[Key] %s\n\t[Value]\n\t\t[Bool] true\n' "$FAKE_ENTITLEMENT"
+    keys=''
+    if [ -z "${FAKE_NO_ENTITLEMENTS:-}" ]; then
+      [ ! -d "$path" ] || keys='com.apple.security.automation.apple-events'
+      if [ -n "${FAKE_ENTITLEMENT:-}" ] && { [ -z "${FAKE_ENTITLEMENT_MATCH:-}" ] || matches "$FAKE_ENTITLEMENT_MATCH"; }; then
+        keys="$keys $FAKE_ENTITLEMENT"
+      fi
     fi
+    # shellcheck disable=SC2086  # one word for each key
+    set -- $keys
+    [ "$#" -gt 0 ] || exit 0
+    format="${FAKE_ENTITLEMENT_FORMAT:-dict}"
+    case "$format" in
+      dict)
+        printf '[Dict]\n'
+        for key in "$@"; do printf '\t[Key] %s\n\t[Value]\n\t\t[Bool] true\n' "$key"; done
+        ;;
+      xml)
+        printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' '<plist version="1.0">' '<dict>'
+        for key in "$@"; do printf '\t<key>%s</key>\n\t<true/>\n' "$key"; done
+        printf '%s\n' '</dict>' '</plist>'
+        ;;
+      xml-line|blob)
+        [ "$format" != blob ] || printf '\372\336\161\161\000\000\001\036'
+        printf '%s' '<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "https://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict>'
+        for key in "$@"; do printf '<key>%s</key><true/>' "$key"; done
+        printf '</dict></plist>\n'
+        ;;
+      *) echo "codesign stub: unexpected FAKE_ENTITLEMENT_FORMAT: $format" >&2; exit 64 ;;
+    esac
     ;;
   *)
     echo "codesign stub: unexpected arguments: $*" >&2

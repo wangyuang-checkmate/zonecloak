@@ -886,6 +886,41 @@ class RefusalTests(InstallTestCase):
                 self.assertIn("it carries the entitlement " + entitlement, run.err)
                 self.assertNothingInstalled()
 
+    def test_app_with_an_entitlement_that_is_not_on_the_list_installs_nothing(self):
+        # A list of what is allowed: one this script has never heard of is refused like the rest.
+        for entitlement in ("com.apple.security.network.client", "keychain-access-groups"):
+            with self.subTest(entitlement=entitlement):
+                run = self.install(FAKE_ENTITLEMENT=entitlement, FAKE_ENTITLEMENT_MATCH="unpacked/ZoneCloak.app")
+                self.assertEqual(run.code, 1)
+                self.assertIn("The app is not signed with the hardened runtime and nothing else; nothing was installed", run.err)
+                self.assertIn("it carries the entitlement " + entitlement, run.err)
+                self.assertNothingInstalled()
+
+    def test_helper_with_any_entitlement_installs_nothing(self):
+        # Not even the one the app may carry.
+        run = self.install(FAKE_ENTITLEMENT="com.apple.security.automation.apple-events", FAKE_ENTITLEMENT_MATCH="Helpers/" + HELPER)
+        self.assertEqual(run.code, 1)
+        self.assertIn("The system helper is not signed with the hardened runtime and nothing else", run.err)
+        self.assertIn("it carries the entitlement com.apple.security.automation.apple-events", run.err)
+        self.assertNothingInstalled()
+
+    def test_entitlements_that_cannot_be_read_install_nothing(self):
+        run = self.install(FAKE_ENTITLEMENTS_UNREADABLE="1")
+        self.assertEqual(run.code, 1)
+        self.assertIn("its entitlements cannot be read", run.err)
+        self.assertNothingInstalled()
+
+    def test_app_installs_however_codesign_prints_its_entitlement_and_without_any(self):
+        for changes in ({"FAKE_ENTITLEMENT_FORMAT": "xml"}, {"FAKE_ENTITLEMENT_FORMAT": "xml-line"},
+                        {"FAKE_ENTITLEMENT_FORMAT": "blob"}, {"FAKE_NO_ENTITLEMENTS": "1"}):
+            with self.subTest(changes=changes):
+                mac = FakeMac()
+                self.addCleanup(mac.destroy)
+                _, sha = mac.make_release()
+                run = mac.run(mac.make_installer(sha), piped=True, **changes)
+                self.assertEqual(run.code, 0, run.err)
+                self.assertEqual(version_of(os.path.join(mac.applications, "ZoneCloak.app")), NEW)
+
     def test_helper_without_the_hardened_runtime_installs_nothing(self):
         run = self.install(FAKE_CODESIGN_PLAIN_MATCH="Helpers/" + HELPER)
         self.assertEqual(run.code, 1)
@@ -3287,14 +3322,16 @@ class StaticTests(unittest.TestCase):
         self.addCleanup(mac.destroy)
         app = mac.make_app(mac.base, NEW)
         helper = os.path.join(app, "Contents", "Library", "Helpers", HELPER)
-        script = package[start:end] + '\nhardened "$1" && cdhash_of "$1"\n'
+        script = package[start:end] + '\nhardened "$@" && cdhash_of "$1"\n'
         env = dict(mac.env, PATH=os.path.join(mac.root, "bin") + ":" + SYSTEM_PATH)
         for target, changes, expected in (
                 (app, {}, code_hash(app)), (helper, {}, code_hash(helper)),
                 (app, {"FAKE_CODESIGN_PLAIN_MATCH": "ZoneCloak.app"}, "without runtime"),
                 (helper, {"FAKE_ENTITLEMENT": "com.apple.security.get-task-allow"}, "carries the entitlement com.apple.security.get-task-allow")):
             with self.subTest(target=os.path.basename(target), changes=changes):
-                done = subprocess.run([BASH, "-c", script, "bash", target], capture_output=True, text=True, timeout=60,
+                # As package.sh calls it: the app may carry the one entitlement it is signed with.
+                allowed = [APPLE_EVENTS] if target == app else []
+                done = subprocess.run([BASH, "-c", script, "bash", target] + allowed, capture_output=True, text=True, timeout=60,
                                       env=dict(env, **changes))
                 if expected.isalnum():
                     self.assertEqual(done.returncode, 0, done.stderr)
@@ -3322,6 +3359,98 @@ class StaticTests(unittest.TestCase):
         self.assertEqual(done.returncode, 1)
         self.assertIn(b"still has a placeholder", done.stderr)
         self.assertNotIn(b"reached the end", done.stdout)
+
+
+APPLE_EVENTS = "com.apple.security.automation.apple-events"
+FORMERLY_DENIED = ("com.apple.security.cs.allow-dyld-environment-variables", "com.apple.security.cs.disable-library-validation",
+                   "com.apple.security.get-task-allow", "com.apple.security.cs.allow-unsigned-executable-memory")
+ENTITLEMENT_FORMATS = ("dict", "xml", "xml-line", "blob")
+
+
+class EntitlementTests(unittest.TestCase):
+    """What a signature may carry is a list of what is allowed (for the app the one entitlement it
+    is signed with, for the helper nothing), in the installer's root part and in ci/package.sh
+    alike, whichever way codesign prints it."""
+
+    def setUp(self):
+        self.mac = FakeMac()
+        self.addCleanup(self.mac.destroy)
+        self.app = self.mac.make_app(self.mac.base, NEW)
+        self.helper = os.path.join(self.app, "Contents", "Library", "Helpers", HELPER)
+        package = read(PACKAGE)
+        start = package.index("# --- signing facts")
+        packaged = package[start:package.index("# --- end of the signing facts", start)] + '\nhardened "$@"\n'
+        installed = ('eval "$(sed -n \'/^    r_hardened() {$/,/^    }$/p\' "$ZC_TEMPLATE")"\n'
+                     'r_hardened "$@" && exit 0\nprintf "%s\\n" "$r_why" >&2\nexit 1\n')
+        self.checks = {"install.sh": installed, "package.sh": packaged}
+
+    def check(self, script, target, allowed, **changes):
+        env = dict(self.mac.env, PATH=os.path.join(self.mac.root, "bin") + ":" + SYSTEM_PATH, ZC_TEMPLATE=TEMPLATE, **changes)
+        done = subprocess.run([BASH, "-c", script, "bash", target] + list(allowed), capture_output=True, env=env, timeout=60)
+        return Run(done.returncode, done.stdout.decode("utf-8", "replace"), done.stderr.decode("utf-8", "replace"))
+
+    def test_only_what_is_on_the_list_passes(self):
+        app, helper = self.app, self.helper
+        cases = [
+            # target, what the signature carries besides its own, the list, the key that is refused
+            ("the app as it is built", app, "", [APPLE_EVENTS], None),
+            ("the helper as it is built", helper, "", [], None),
+            ("the app's entitlement on the helper", helper, APPLE_EVENTS, [], APPLE_EVENTS),
+            ("the app's entitlement without a list", app, "", [], APPLE_EVENTS),
+            ("one more of Apple's that looks harmless", app, "com.apple.security.network.client", [APPLE_EVENTS], "com.apple.security.network.client"),
+            ("one that is not Apple's", app, "keychain-access-groups", [APPLE_EVENTS], "keychain-access-groups"),
+            ("the old name of get-task-allow", helper, "get-task-allow", [], "get-task-allow"),
+            ("a longer name that starts like the allowed one", app, APPLE_EVENTS + ".more", [APPLE_EVENTS], APPLE_EVENTS + ".more"),
+            ("a shorter one", helper, "com.apple.security.automation", [APPLE_EVENTS], "com.apple.security.automation"),
+        ] + [("formerly on the list of the refused", target, key, allowed, key)
+             for key in FORMERLY_DENIED for target, allowed in ((app, [APPLE_EVENTS]), (helper, []))]
+        for name, script in sorted(self.checks.items()):
+            for layout in ENTITLEMENT_FORMATS:
+                for what, target, carried, allowed, refused in cases:
+                    with self.subTest(script=name, layout=layout, what=what, carried=carried, target=os.path.basename(target)):
+                        run = self.check(script, target, allowed, FAKE_ENTITLEMENT=carried, FAKE_ENTITLEMENT_FORMAT=layout)
+                        if refused is None:
+                            self.assertEqual(run.code, 0, run.err)
+                        else:
+                            self.assertEqual(run.code, 1, run.err)
+                            self.assertIn("it carries the entitlement %s\n" % refused, run.err)
+
+    def test_a_signature_without_entitlements_passes(self):
+        for name, script in sorted(self.checks.items()):
+            for target, allowed in ((self.app, [APPLE_EVENTS]), (self.app, []), (self.helper, [])):
+                with self.subTest(script=name, target=os.path.basename(target), allowed=allowed):
+                    self.assertEqual(self.check(script, target, allowed, FAKE_NO_ENTITLEMENTS="1").code, 0)
+
+    def test_entitlements_that_cannot_be_read_do_not_pass(self):
+        for name, script in sorted(self.checks.items()):
+            with self.subTest(script=name):
+                run = self.check(script, self.app, [APPLE_EVENTS], FAKE_ENTITLEMENTS_UNREADABLE="1")
+                self.assertEqual(run.code, 1)
+                self.assertIn("its entitlements cannot be read", run.err)
+
+    def test_the_path_of_the_code_is_not_taken_for_an_entitlement(self):
+        # codesign names the executable on its first line; a directory may be called anything.
+        folder = os.path.join(self.mac.base, "com.apple.security.get-task-allow")
+        app = self.mac.make_app(folder, NEW)
+        for name, script in sorted(self.checks.items()):
+            with self.subTest(script=name):
+                self.assertEqual(self.check(script, app, [APPLE_EVENTS]).code, 0)
+
+    def test_both_scripts_allow_what_the_build_signs_with_and_read_it_the_same_way(self):
+        with open(os.path.join(ROOT, "packaging", "ZoneCloak.entitlements"), "rb") as handle:
+            self.assertEqual(sorted(plistlib.load(handle)), [APPLE_EVENTS], "the app is signed with what the scripts allow")
+        package, template = read(PACKAGE), read(TEMPLATE)
+        self.assertIn('\nhardened "$app" %s\nhardened "$helper"\n' % APPLE_EVENTS, package)
+        self.assertEqual(re.findall(r"^ *r_hardened \"\$\w+\"[^|\n]*", template, re.M),
+                         ['    r_hardened "$r_app" %s ' % APPLE_EVENTS, '    r_hardened "$r_staged_helper" '])
+        # The helper's entitlements are none: the signing line gives it none.
+        self.assertIn('--options runtime --identifier dev.lumen.helper "$helper"', package)
+        programs = [re.search(r"LC_ALL=C awk -v allowed=\" \$\* \" '(.*?)'", text, re.S) for text in (package, template)]
+        self.assertTrue(all(programs))
+        lines = [[line.strip() for line in program.group(1).splitlines()] for program in programs]
+        self.assertEqual(lines[0], lines[1], "one way of reading what codesign prints")
+        for key in FORMERLY_DENIED:
+            self.assertNotIn(key, package + template, "a list of what is allowed needs no list of what is not")
 
 
 class UpdateRootScriptTests(unittest.TestCase):

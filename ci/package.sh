@@ -128,22 +128,32 @@ cdhash_of() {
   [ "${#hash}" -eq 40 ] || return 1
   printf '%s\n' "$hash"
 }
-# hardened PATH  The code directory says "runtime" and the signature carries none of the
-# entitlements that let other code into the process.
+# hardened PATH [ENTITLEMENT...]  The code directory says "runtime" and the signature carries no
+# entitlement but the ones named: a list of what is allowed, read the way the installer's root
+# part reads it (r_hardened in scripts/install.sh.in says why, and a test keeps the two alike).
 hardened() {
-  local flags entitlements key
-  flags="$(codesign -dvvv "$1" 2>&1 | sed -n 's/^CodeDirectory .*flags=0x[0-9a-fA-F]*(\([^)]*\)).*/\1/p' | head -n 1)"
+  local flags entitlements key path="$1"
+  shift
+  flags="$(codesign -dvvv "$path" 2>&1 | sed -n 's/^CodeDirectory .*flags=0x[0-9a-fA-F]*(\([^)]*\)).*/\1/p' | head -n 1)"
   case ",$flags," in
     *,runtime,*) ;;
-    *) echo "$1: the code directory flags are ($flags), without runtime" >&2; return 1 ;;
+    *) echo "$path: the code directory flags are ($flags), without runtime" >&2; return 1 ;;
   esac
-  entitlements="$(codesign -d --entitlements - "$1" 2>&1)" || { echo "$1: its entitlements cannot be read" >&2; return 1; }
-  for key in com.apple.security.cs.allow-dyld-environment-variables com.apple.security.cs.disable-library-validation \
-             com.apple.security.get-task-allow com.apple.security.cs.allow-unsigned-executable-memory; do
-    case "$entitlements" in
-      *"$key"*) echo "$1: it carries the entitlement $key" >&2; return 1 ;;
-    esac
-  done
+  entitlements="$(codesign -d --entitlements - "$path" 2>&1)" || { echo "$path: its entitlements cannot be read" >&2; return 1; }
+  key="$(printf '%s\n' "$entitlements" | LC_ALL=C awk -v allowed=" $* " '
+    function seen(key) {
+      if (extra == "" && key != "" && (index(key, " ") > 0 || index(allowed, " " key " ") == 0)) extra = key
+    }
+    /^Executable=/ { next }
+    {
+      rest = $0
+      while (match(rest, /com\.apple\.[A-Za-z0-9._-]*/)) { seen(substr(rest, RSTART, RLENGTH)); rest = substr(rest, RSTART + RLENGTH) }
+      rest = $0
+      while (match(rest, /<key>[^<]*<\/key>/)) { seen(substr(rest, RSTART + 5, RLENGTH - 11)); rest = substr(rest, RSTART + RLENGTH) }
+      if ($1 == "[Key]") { rest = $0; sub(/^[ \t]*\[Key\][ \t]*/, "", rest); seen(rest) }
+    }
+    END { if (extra != "") print extra }')" || { echo "$path: its entitlements cannot be read" >&2; return 1; }
+  [ -z "$key" ] || { echo "$path: it carries the entitlement $key" >&2; return 1; }
 }
 # --- end of the signing facts ---------------------------------------------------------------
 
@@ -157,7 +167,7 @@ codesign --force --sign - --timestamp=none --entitlements packaging/ZCProbe-sand
 codesign --force --sign - --timestamp=none --options runtime --entitlements packaging/ZoneCloak.entitlements "$app"
 codesign --verify --deep --strict --verbose=2 "$app"
 codesign --verify --strict --verbose=2 "$helper"
-hardened "$app"
+hardened "$app" com.apple.security.automation.apple-events
 hardened "$helper"
 app_cdhash="$(cdhash_of "$app")"
 helper_cdhash="$(cdhash_of "$helper")"
