@@ -2,10 +2,72 @@ import Foundation
 
 // The texts of updates (0.4.0). One more table of `Strings`, in a file of its own: the keys are
 // in `StringKey`, and the test that keeps both languages in step covers them like every other.
+//
+// One rule holds for every text here that speaks of a failure: only `updFailedSwap` is followed
+// by a command (`UpdateText.failure` decides, from the kind of the failure alone). No other text
+// names a command, a page or an address: after a refusal on provenance, whoever replaced the
+// download must not be the one who tells the user what to run next.
 
 extension Strings {
+    // swiftlint:disable:next cyclomatic_complexity function_body_length
     static func updates(_ key: StringKey) -> (zh: String, en: String) {
         switch key {
+        case .updSection: return ("更新", "Updates")
+        case .updAbout:
+            return ("新版本从 GitHub 获取，请求里不带任何能认出这台 Mac 的信息。安装之前，系统助手会核对它确实是公开发布的那一份构建；核对不过就不安装。安装不需要输入密码。",
+                    "New versions come from GitHub; the request carries nothing that identifies this Mac. Before anything is installed, the system helper checks that it is exactly the build that was published, and installs nothing that is not. Installing asks for no password.")
+        case .updModeTitle: return ("有新版本时", "When there is a new version")
+        case .updModeAutomatic: return ("自动安装", "Install it")
+        case .updModeNotify: return ("通知我", "Tell me")
+        case .updModeOff: return ("不检查", "Do not check")
+        case .updCheckNow: return ("立即检查", "Check Now")
+        case .updInstall: return ("安装", "Install")
+        case .updStatusLabel: return ("状态", "Status")
+        case .updNoRepository: return ("这个版本没有注明发布位置，无法检查更新", "This build does not say where it was published, so it cannot check for updates")
+        case .updNever: return ("还没有检查过", "Not checked yet")
+        case .updChecking: return ("正在检查…", "Checking…")
+        case .updUpToDate: return ("已是最新版本（{when}检查）", "Up to date (checked {when})")
+        case .updCheckFailed: return ("没能检查更新（{when}），稍后会再试", "Could not check for updates ({when}); it will be tried again later")
+        case .updAvailable: return ("有新版本 {version}", "Version {version} is available")
+        case .updNeedsNewerSystem: return ("新版本 {version} 需要更新的 macOS，这台 Mac 装不了", "Version {version} needs a newer macOS than this Mac has")
+        case .updDownloading: return ("正在下载 {version}…", "Downloading {version}…")
+        case .updDownloadFailed: return ("没能下载 {version}，稍后会再试", "Could not download {version}; it will be tried again later")
+        case .updWaitingQuiet: return ("{version} 已下载，等你暂时不用电脑时安装", "{version} is downloaded and will be installed when the Mac is not in use")
+        case .updInstalling: return ("正在安装 {version}…受保护的应用会暂停十几秒", "Installing {version}… Protected apps pause for some seconds")
+        case .updInstalled: return ("已更新到 {version}", "Updated to {version}")
+        case .updFailedProvenance: return ("这个更新与已发布的构建不符，没有安装", "This update does not match the published build. It was not installed")
+        case .updFailedNotApplicable:
+            return ("这个更新不比现在安装的版本新，或者不是正式版，没有安装", "This update is not newer than the installed version, or is not a release. It was not installed")
+        case .updFailedLocal: return ("这台 Mac 上出了问题，更新没有安装；现在的版本没有变化", "Something went wrong on this Mac and the update was not installed. The installed version is unchanged")
+        case .updFailedSwap:
+            return ("没能装上 {version}，已退回原来的版本。可以在“终端”里运行下面这条命令来更新：",
+                    "Version {version} could not be put in place, and the previous version is back. You can update by running this command in Terminal:")
+        case .updFailedSwapNoCommand: return ("没能装上新版本，已退回原来的版本", "The new version could not be put in place, and the previous version is back")
+        case .updNoTunnelNote: return ("现在没有连 VPN：自动检查和下载会等连上以后再进行", "The VPN is not connected: automatic checks and downloads wait until it is")
+        case .updConfirmCheckTitle: return ("不经过 VPN 检查更新？", "Check without the VPN?")
+        case .updConfirmInstallTitle: return ("不经过 VPN 下载更新？", "Download without the VPN?")
+        case .updConfirmOffVPNText: return ("这次请求不会经过 VPN，GitHub 会看到你真实的网络地址。", "This request goes out without the VPN: GitHub sees your address.")
+        case .updConfirmContinue: return ("继续", "Continue")
+        case .updCardAvailableTitle: return ("有新版本 {version}", "Version {version} is available")
+        case .updCardAvailableText:
+            return ("点“安装”后会下载并装上，受保护的应用会暂停十几秒。不需要输入密码。", "Install downloads it and puts it in place; protected apps pause for some seconds. No password is asked.")
+        case .updCardFailedTitle: return ("更新没有装上", "The update was not installed")
+        case .updNoticeAvailable: return ("ZoneCloak {version} 可以安装了。打开 ZoneCloak 的窗口，点“安装”。", "ZoneCloak {version} is available. Open the ZoneCloak window and click Install.")
+        case .updNoticeFailedSwap: return ("没能装上 {version}，已退回原来的版本。打开 ZoneCloak 的窗口查看。", "Version {version} could not be put in place, and the previous version is back. Open the ZoneCloak window for more.")
+        case .updAgoNow: return ("刚刚", "just now")
+        case .updAgoMinutes: return ("{count} 分钟前", "{count} min ago")
+        case .updAgoHours: return ("{count} 小时前", "{count} h ago")
+        case .updAgoDays: return ("{count} 天前", "{count} d ago")
+        case .updMsgBusy: return ("正在进行中，请稍等", "Already under way; one moment")
+        case .updMsgNothingToInstall: return ("没有可以安装的新版本", "There is no new version to install")
+        case .updMsgRouteChanged:
+            return ("VPN 刚刚断开了，这次没有发出请求。要继续，请再点一次。", "The VPN has just disconnected, so nothing was sent. Click again to go on.")
+        case .updCliNeedsWindow:
+            return ("现在没有连 VPN，这次请求不会经过 VPN。请在 ZoneCloak 窗口的“设置”页里操作并确认。",
+                    "The VPN is not connected, so this request would go out without it. Use the Settings page of the ZoneCloak window and confirm there.")
+        case .updCliCheckStarted: return ("已开始检查更新", "Checking for updates")
+        case .updCliInstallStarted: return ("已开始安装更新", "Installing the update")
+        case .updCliUsage: return ("用法：zonecloak update [check|install|status]", "usage: zonecloak update [check|install|status]")
         default: return daemonVPN(key)
         }
     }

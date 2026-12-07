@@ -266,10 +266,10 @@ final class WindowReview031Tests: XCTestCase {
             XCTAssertTrue(all.contains(input.version))
             XCTAssertNotNil(made.control("settings.releases"))
         }
-        // Installed, the page is as it was.
+        // Installed, the page is as it was (with the updates of 0.4.0, which only an installed copy has).
         let installed = build(sample("configured"), .settings)
         XCTAssertEqual(installed.sections.map(\.id),
-                       ["settings.protection", "settings.region", "settings.about", "settings.uninstall", "settings.quit"])
+                       ["settings.protection", "settings.region", "settings.update", "settings.about", "settings.uninstall", "settings.quit"])
         XCTAssertNotNil(installed.control("settings.enabled"))
         XCTAssertEqual(note(installed, "settings.quit.about")?.text, Strings.text(.quitAbout, .en))
     }

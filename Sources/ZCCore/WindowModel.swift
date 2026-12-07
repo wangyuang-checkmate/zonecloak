@@ -220,7 +220,7 @@ public enum WindowModel {
         default:
             // While a question is open nothing else is taken.
             guard ui.pending == nil else { return [] }
-            if needsConfirmation(action) {
+            if needsConfirmation(action) || updateGoesOffVPN(action, input: input) {
                 ui.pending = action
                 return []
             }
@@ -350,6 +350,16 @@ public enum WindowModel {
         case .quit:
             ui.message = WindowUIState.Message(text: t(.wQuitting), tone: .busy)
             return [.service(.quit(handover: false))]
+        case .setUpdateMode(let mode):
+            guard mode != input.update.mode else { return [] }
+            return [.setUpdateMode(mode)]
+        case .checkForUpdates:
+            guard input.update.canCheck else { return [] }
+            // Reached without a question only while the request goes through the VPN.
+            return [.update(.check, offTunnelConfirmed: updateGoesOffVPN(action, input: input))]
+        case .installUpdate:
+            guard input.update.canInstall else { return [] }
+            return [.update(.install, offTunnelConfirmed: updateGoesOffVPN(action, input: input))]
 
         case .pickOtherApp:
             return [.pickApp]
@@ -415,7 +425,10 @@ public enum WindowModel {
             default:
                 if case .text(let code, let output) = answer { show(&ui, code, output) }
             }
-        case .copy, .copyTransient, .openURL, .openSettings, .openApp, .pickApp:
+        case .update:
+            // Started says nothing: the status line of the section shows what is under way.
+            if case .text(let code, let output) = answer { show(&ui, code, output) }
+        case .copy, .copyTransient, .openURL, .openSettings, .openApp, .pickApp, .setUpdateMode:
             return
         }
     }
@@ -529,6 +542,7 @@ struct Page {
         }
         var sections = [WindowSection(id: "overview.status", rows: statusRows)]
         if !input.migrationNotes.isEmpty { sections.append(migration()) }
+        if let card = updateCard() { sections.append(card) }
         if input.protection.helperReachable && input.protection.enabled && !input.protection.reasons.isEmpty {
             sections.append(WindowSection(id: "overview.reasons", title: t(.reasonsTitle), rows: input.protection.reasons.map { group in
                 .note(NoteItem(id: "overview.reasons.\(group.kind.rawValue)", tone: .attention, title: t(Page.kindKey(group.kind)),
@@ -1285,9 +1299,9 @@ struct Page {
     func settings() -> [WindowSection] {
         var about: [WindowRow] = [
             .value(ValueItem(id: "settings.version", label: t(.wVersion), value: input.version)),
-            .note(NoteItem(id: "settings.update", text: t(.updateText3))),
         ]
-        if let address = WindowModel.releasesAddress(repository: input.repository) {
+        // No way to the downloads while an update was refused as not the published build (`updateSection`).
+        if !updateRefusedOnProvenance, let address = WindowModel.releasesAddress(repository: input.repository) {
             about.append(.actions(id: "settings.about.buttons", [
                 ActionItem(id: "settings.releases", title: t(.wOpenReleases), action: .openURL(address)),
             ]))
@@ -1333,6 +1347,7 @@ struct Page {
         return [
             WindowSection(id: "settings.protection", title: t(.protectionTitle), rows: protection),
             WindowSection(id: "settings.region", title: t(.regionTitle), rows: region),
+            updateSection(),
             WindowSection(id: "settings.about", title: t(.wAbout), rows: about),
             WindowSection(id: "settings.uninstall", title: t(.uninstallTitle), rows: uninstall),
             WindowSection(id: "settings.quit", rows: [.note(NoteItem(id: "settings.quit.about", text: t(.quitAbout))), quit]),
@@ -1363,6 +1378,10 @@ struct Page {
             return ask(t(.confirmManualTitle, ["zone": label]), t(.confirmManualText), t(.btnSetByHand))
         case .quit:
             return ask(t(.wConfirmQuitTitle), quitQuestionText, t(.menuQuit), destructive: true)
+        case .checkForUpdates:
+            return ask(t(.updConfirmCheckTitle), t(.updConfirmOffVPNText), t(.updConfirmContinue))
+        case .installUpdate:
+            return ask(t(.updConfirmInstallTitle), t(.updConfirmOffVPNText), t(.updConfirmContinue))
         default:
             return nil
         }
