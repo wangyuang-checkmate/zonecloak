@@ -204,7 +204,8 @@ u2() {
   # kept: the first round found none it recognised.
   env -u GH_TOKEN -u GITHUB_TOKEN curl -fsSL --retry 3 --max-time 60 \
     "https://api.github.com/repos/mullvad/mullvadvpn-app/releases?per_page=40" >"$r2_dir/mullvad-release.json" 2>"$data/u2-release.err" || true
-  url="$(python3 - "$r2_dir/mullvad-release.json" "$data/u2-assets.txt" <<'PY'
+  # (Not inside $(...): bash 3.2 trips over an apostrophe in a here-document there.)
+  python3 - "$r2_dir/mullvad-release.json" "$data/u2-assets.txt" >"$r2_dir/mullvad-url.txt" <<'PY'
 import json, re, sys
 # The project's "latest" release is whichever platform was released last (round 2 found an
 # Android one): the newest releases are listed, and the first stable one with a Mac installer taken.
@@ -228,7 +229,7 @@ for pattern in (r"MullvadVPN-[0-9.]+\.pkg", r"MullvadVPN-[0-9.]+[_-](arm64|aarch
             print(address)
             sys.exit(0)
 PY
-)"
+  url="$(head -n 1 "$r2_dir/mullvad-url.txt")"
   if [ -z "$url" ]; then
     verdict U2 INCONCLUSIVE "the installer's address could not be found" data/u2-release.err data/u2-assets.txt
     return 0
