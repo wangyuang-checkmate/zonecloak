@@ -200,7 +200,7 @@ Fake-IP DNS: Yes: names are answered inside the VPN
 # Overview
 
 ! Protection is off
-  The protected apps are not frozen, whatever the VPN does. Switching protection on needs an administrator.
+  The protected apps are not frozen, whatever the VPN does. Switching protection on needs no password.
   [Turn On…]
 
 ## VPN exit
@@ -694,7 +694,7 @@ Fake-IP DNS: Yes: names are answered inside the VPN
 === waitingForAdmin · apps ===
 Overview | [Apps] | Time Zone | Self-check | Settings
 # Apps
-The apps ZoneCloak freezes whenever the VPN exit is not verified. Every change to this list needs an administrator's approval.
+The apps ZoneCloak freezes whenever the VPN exit is not verified. Adding an app needs no password; removing one or loosening its setting needs an administrator's approval.
 
 ## Protected apps
 Firefox
@@ -714,19 +714,26 @@ Terminal
 ## Add an app
 {Search installed apps}
 Microsoft Edge
-  [Add… —]
+  (off) Select —
+  [Add —]
 Slack: running
-  [Add… —]
+  (off) Select —
+  [Add —]
 ChatGPT
-  [Add… —]
+  (off) Select —
+  [Add —]
 Mail
-  [Add… —]
+  (off) Select —
+  [Add —]
 Microsoft Word
-  [Add… —]
+  (off) Select —
+  [Add —]
 Notes
-  [Add… —]
+  (off) Select —
+  [Add —]
 微信
-  [Add… —]
+  (off) Select —
+  [Add —]
 [Other… —]
   (ZoneCloak protects apps in /Applications, in your own Applications folder and Apple's own apps (Safari, Mail…). It never freezes itself, a VPN client, Finder or System Settings.)
 
@@ -925,7 +932,7 @@ What this Mac shows other apps, whatever ZoneCloak does:
 === manyApps · apps ===
 Overview (1) | [Apps] | Time Zone | Self-check | Settings
 # Apps
-The apps ZoneCloak freezes whenever the VPN exit is not verified. Every change to this list needs an administrator's approval.
+The apps ZoneCloak freezes whenever the VPN exit is not verified. Adding an app needs no password; removing one or loosening its setting needs an administrator's approval.
 
 ## Protected apps
 Example App 1
@@ -1030,21 +1037,29 @@ Example App 32
 {Search installed apps}
 ! The list is full: the system helper takes 32 apps at most.
 Google Chrome: running
-  [Add… —]
+  (off) Select —
+  [Add —]
 Microsoft Edge
-  [Add… —]
+  (off) Select —
+  [Add —]
 Firefox
-  [Add… —]
+  (off) Select —
+  [Add —]
 Safari: running
-  [Add… —]
+  (off) Select —
+  [Add —]
 Slack: running
-  [Add… —]
+  (off) Select —
+  [Add —]
 ChatGPT
-  [Add… —]
+  (off) Select —
+  [Add —]
 Mail
-  [Add… —]
+  (off) Select —
+  [Add —]
 Microsoft Word
-  [Add… —]
+  (off) Select —
+  [Add —]
 3 more; type a name to find them.
 [Other… —]
   (ZoneCloak protects apps in /Applications, in your own Applications folder and Apple's own apps (Safari, Mail…). It never freezes itself, a VPN client, Finder or System Settings.)
@@ -1052,7 +1067,7 @@ Microsoft Word
 === longNames · apps ===
 Overview (1) | [Apps] | Time Zone | Self-check | Settings
 # Apps
-The apps ZoneCloak freezes whenever the VPN exit is not verified. Every change to this list needs an administrator's approval.
+The apps ZoneCloak freezes whenever the VPN exit is not verified. Adding an app needs no password; removing one or loosening its setting needs an administrator's approval.
 
 ## Protected apps
 Example Remote Desktop Connection Manager (Internal Preview Build): restart it to pick up the zone
@@ -1075,19 +1090,26 @@ Terminal
 ## Add an app
 {Search installed apps}
 Microsoft Edge
-  [Add…]
+  (off) Select
+  [Add]
 Slack: running
-  [Add…]
+  (off) Select
+  [Add]
 ChatGPT
-  [Add…]
+  (off) Select
+  [Add]
 Mail
-  [Add…]
+  (off) Select
+  [Add]
 Microsoft Word
-  [Add…]
+  (off) Select
+  [Add]
 Notes
-  [Add…]
+  (off) Select
+  [Add]
 微信
-  [Add…]
+  (off) Select
+  [Add]
 [Other…]
   (ZoneCloak protects apps in /Applications, in your own Applications folder and Apple's own apps (Safari, Mail…). It never freezes itself, a VPN client, Finder or System Settings.)
 
@@ -1288,10 +1310,163 @@ Setting the zone by hand stops following the exit: the system zone stays this zo
   ZoneCloak then stops following the VPN exit: the system time zone stays this zone wherever the exit is. The protected apps still run only once a measured exit is verified, and an exit in this Mac's own zone only when the VPN client shows that the check went through a node. An administrator has to approve.
   [Set by Hand] [Cancel]
 
+=== suggestions · apps ===
+Overview | [Apps] | Time Zone | Self-check | Settings
+# Apps
+The apps ZoneCloak freezes whenever the VPN exit is not verified. Adding an app needs no password; removing one or loosening its setting needs an administrator's approval.
+
+## Protected apps
+No app is protected yet. Add the browsers and other apps that must not show where you are.
+
+## Suggested apps to protect
+These are the browsers, chat and AI apps installed on this Mac, ticked for you. Untick what you do not want, then click the button once.
+Safari: browser
+  (on) Select
+Google Chrome: browser
+  (on) Select
+Microsoft Edge: browser
+  (on) Select
+Firefox: browser
+  (on) Select
+微信: chat
+  (on) Select
+Slack: chat
+  (off) Select
+ChatGPT: AI app
+  (on) Select
+[Protect these 6 apps]
+
+## Add an app
+{Search installed apps}
+Mail
+  (off) Select
+  [Add]
+Microsoft Word
+  (off) Select
+  [Add]
+Notes
+  (off) Select
+  [Add]
+Terminal
+  (off) Select
+  [Add]
+[Other…]
+  (ZoneCloak protects apps in /Applications, in your own Applications folder and Apple's own apps (Safari, Mail…). It never freezes itself, a VPN client, Finder or System Settings.)
+
+=== multiSelect · apps ===
+Overview | [Apps] | Time Zone | Self-check | Settings
+# Apps
+The apps ZoneCloak freezes whenever the VPN exit is not verified. Adding an app needs no password; removing one or loosening its setting needs an administrator's approval.
+
+## Protected apps
+Firefox
+  (off) Also freeze programs it starts
+  [Remove…]
+Google Chrome
+  (off) Also freeze programs it starts
+  [Remove…]
+Safari
+  (off) Also freeze programs it starts
+  [Remove…]
+Terminal
+  (on) Also freeze programs it starts
+  [Remove…]
+  (With it on, programs the app starts whose belonging cannot be read are frozen too. Without it, the programs it starts are usually frozen anyway, as they belong to the app; the system's own programs (a shell, ssh and the like) are never frozen.)
+
+## Add an app
+{Search installed apps}
+Microsoft Word
+  (on) Select
+  [Add]
+微信
+  (on) Select
+  [Add]
+Microsoft Edge
+  (off) Select
+  [Add]
+Slack: running
+  (off) Select
+  [Add]
+ChatGPT
+  (off) Select
+  [Add]
+Mail
+  (off) Select
+  [Add]
+Notes
+  (off) Select
+  [Add]
+[Add 2 apps] [Other…]
+  (ZoneCloak protects apps in /Applications, in your own Applications folder and Apple's own apps (Safari, Mail…). It never freezes itself, a VPN client, Finder or System Settings.)
+
+=== automationOff · settings ===
+Overview | Apps | Time Zone | Self-check | [Settings]
+# Settings
+
+## Protection
+(on) Freeze the protected apps while the VPN is not verified
+  On: the system helper freezes the protected apps whenever the VPN exit is not verified. Switching it off needs an administrator.
+
+## Done for you
+(off) Notifications
+  Off: nothing tells you when the apps are frozen; only this window and the menu bar icon show it.
+(off) Restart apps that need it after the time zone changes
+  Off: apps that need a restart are shown as such, and you restart them.
+
+## Region format
+Your region format follows the country of the VPN exit: number and date formats, units (°C or °F, metric or imperial) and the first day of the week change with it, and apps opened before the change may keep the old one until they restart. Your language stays as it is. Uninstalling ZoneCloak puts your own region back.
+Now: Done
+
+## About
+Version: 0.3.0
+To update ZoneCloak, run the install command from the releases page in Terminal; it asks for your password once.
+[Open the Releases Page]
+
+## Uninstall
+Uninstalling puts back what ZoneCloak changed (the time zone, the fixes, the stored city) and removes the system helper. Run this command in Terminal; it asks for your password once.
+| curl -fsSL https://github.com/example/zonecloak/releases/download/v0.3.0/uninstall.sh | bash
+[Copy the Command]
+
+Quitting does not stop the protection: the system starts ZoneCloak again by itself within seconds. To stop the protection, switch it off above.
+[Quit ZoneCloak…]
+
+=== stoppedFollowingZone · zone ===
+Overview (1) | Apps | [Time Zone] | Self-check | Settings
+# Time Zone
+ZoneCloak sets the system time zone to the zone of the VPN exit. An administrator can set it by hand instead.
+
+## Current
+Zone set by ZoneCloak: Tokyo — Asia/Tokyo · UTC+9
+Chosen by: Following stopped: the exit's region changed too often within an hour
+ZoneCloak follows the exit again by itself an hour after it stopped (longer when it keeps stopping, eight hours at most). Follow Again does it at once, and needs an administrator's password.
+[Follow the Exit Again…]
+
+## Set the zone by hand
+Setting the zone by hand stops following the exit: the system zone stays this zone whatever the VPN does. The protected apps still run only once a measured exit is verified. It needs an administrator.
+{Search by city or zone name, such as Tokyo or Asia/Tokyo}
+( ) Shanghai  Asia/Shanghai · UTC+8
+( ) Hong Kong  Asia/Hong_Kong · UTC+8
+( ) Taipei  Asia/Taipei · UTC+8
+( ) Tokyo  Asia/Tokyo · UTC+9
+( ) Seoul  Asia/Seoul · UTC+9
+( ) Singapore  Asia/Singapore · UTC+8
+( ) Kolkata  Asia/Kolkata · UTC+5:30
+( ) Dubai  Asia/Dubai · UTC+4
+( ) London  Europe/London · UTC
+( ) Paris  Europe/Paris · UTC+1
+( ) Berlin  Europe/Berlin · UTC+1
+( ) Moscow  Europe/Moscow · UTC+3
+( ) New York  America/New_York · UTC-5
+( ) Chicago  America/Chicago · UTC-6
+( ) Los Angeles  America/Los_Angeles · UTC-8
+( ) Sao Paulo  America/Sao_Paulo · UTC-3
+( ) Sydney  Australia/Sydney · UTC+11
+( ) Auckland  Pacific/Auckland · UTC+13
+
 === configured · apps ===
 Overview | [Apps] | Time Zone | Self-check | Settings
 # Apps
-The apps ZoneCloak freezes whenever the VPN exit is not verified. Every change to this list needs an administrator's approval.
+The apps ZoneCloak freezes whenever the VPN exit is not verified. Adding an app needs no password; removing one or loosening its setting needs an administrator's approval.
 
 ## Protected apps
 Firefox
@@ -1311,19 +1486,26 @@ Terminal
 ## Add an app
 {Search installed apps}
 Microsoft Edge
-  [Add…]
+  (off) Select
+  [Add]
 Slack: running
-  [Add…]
+  (off) Select
+  [Add]
 ChatGPT
-  [Add…]
+  (off) Select
+  [Add]
 Mail
-  [Add…]
+  (off) Select
+  [Add]
 Microsoft Word
-  [Add…]
+  (off) Select
+  [Add]
 Notes
-  [Add…]
+  (off) Select
+  [Add]
 微信
-  [Add…]
+  (off) Select
+  [Add]
 [Other…]
   (ZoneCloak protects apps in /Applications, in your own Applications folder and Apple's own apps (Safari, Mail…). It never freezes itself, a VPN client, Finder or System Settings.)
 
@@ -1385,6 +1567,12 @@ Overview | Apps | Time Zone | Self-check | [Settings]
 (on) Freeze the protected apps while the VPN is not verified
   On: the system helper freezes the protected apps whenever the VPN exit is not verified. Switching it off needs an administrator.
 
+## Done for you
+(on) Notifications
+  You are told when the apps are frozen, run again, need a restart or were restarted, and how an update went. Not while this window is in front.
+(on) Restart apps that need it after the time zone changes
+  Some apps read the time zone only once, when they start. After it changes, ZoneCloak quits them normally and opens them again while they are not in front (never by force, and not while one shows unsaved work). An app you are using is shown as needing a restart.
+
 ## Region format
 Your region format follows the country of the VPN exit: number and date formats, units (°C or °F, metric or imperial) and the first day of the week change with it, and apps opened before the change may keep the old one until they restart. Your language stays as it is. Uninstalling ZoneCloak puts your own region back.
 Now: Done
@@ -1405,7 +1593,7 @@ Quitting does not stop the protection: the system starts ZoneCloak again by itse
 === frozen · apps ===
 Overview (1) | [Apps] | Time Zone | Self-check | Settings
 # Apps
-The apps ZoneCloak freezes whenever the VPN exit is not verified. Every change to this list needs an administrator's approval.
+The apps ZoneCloak freezes whenever the VPN exit is not verified. Adding an app needs no password; removing one or loosening its setting needs an administrator's approval.
 
 ## Protected apps
 Firefox
@@ -1425,19 +1613,26 @@ Terminal
 ## Add an app
 {Search installed apps}
 Microsoft Edge
-  [Add…]
+  (off) Select
+  [Add]
 Slack: running
-  [Add…]
+  (off) Select
+  [Add]
 ChatGPT
-  [Add…]
+  (off) Select
+  [Add]
 Mail
-  [Add…]
+  (off) Select
+  [Add]
 Microsoft Word
-  [Add…]
+  (off) Select
+  [Add]
 Notes
-  [Add…]
+  (off) Select
+  [Add]
 微信
-  [Add…]
+  (off) Select
+  [Add]
 [Other…]
   (ZoneCloak protects apps in /Applications, in your own Applications folder and Apple's own apps (Safari, Mail…). It never freezes itself, a VPN client, Finder or System Settings.)
 
@@ -1498,6 +1693,12 @@ Overview (1) | Apps | Time Zone | Self-check | [Settings]
 ## Protection
 (on) Freeze the protected apps while the VPN is not verified
   On: the system helper freezes the protected apps whenever the VPN exit is not verified. Switching it off needs an administrator.
+
+## Done for you
+(on) Notifications
+  You are told when the apps are frozen, run again, need a restart or were restarted, and how an update went. Not while this window is in front.
+(on) Restart apps that need it after the time zone changes
+  Some apps read the time zone only once, when they start. After it changes, ZoneCloak quits them normally and opens them again while they are not in front (never by force, and not while one shows unsaved work). An app you are using is shown as needing a restart.
 
 ## Region format
 Your region format follows the country of the VPN exit: number and date formats, units (°C or °F, metric or imperial) and the first day of the week change with it, and apps opened before the change may keep the old one until they restart. Your language stays as it is. Uninstalling ZoneCloak puts your own region back.
