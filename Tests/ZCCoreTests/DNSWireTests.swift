@@ -94,6 +94,48 @@ final class DNSWireTests: XCTestCase {
         XCTAssertNil(DNSWire.fakeIP(perServer: []))
     }
 
+    /// A DNS server on this Mac is asked itself, never through the system resolver (which answers
+    /// from the servers of before right after a change); without one, the resolver is asked.
+    func testTheProbeAsksTheDNSServersOnThisMacThemselves() {
+        var asked: [String] = []
+        var lookedUp = 0
+        func word(_ servers: [String], _ answers: [String: DNSProbe.Outcome], resolver: DNSProbe.Outcome = .addresses(["198.18.0.3"])) -> Bool? {
+            asked = []
+            lookedUp = 0
+            return DNSProbe.word(servers: servers, lookup: { lookedUp += 1; return resolver },
+                                 ask: { asked.append($0); return answers[$0] ?? .failed })
+        }
+        let fake = DNSProbe.Outcome.addresses(["198.18.0.9"])
+        let real = DNSProbe.Outcome.addresses(["203.0.113.9"])
+        // The resolver would still say fake-IP (the servers of before): the server itself says no.
+        XCTAssertEqual(word(["127.0.0.2"], ["127.0.0.2": real]), false)
+        XCTAssertEqual(asked, ["127.0.0.2"])
+        XCTAssertEqual(lookedUp, 0)
+        XCTAssertEqual(word(["127.0.0.1"], ["127.0.0.1": fake]), true)
+        XCTAssertEqual(word(["127.0.0.1"], ["127.0.0.1": .notFound]), false)
+        XCTAssertNil(word(["127.0.0.1"], [:]), "no answer: not known")
+        // Each of several, and all of them fake.
+        XCTAssertEqual(word(["127.0.0.1", "::1"], ["127.0.0.1": fake, "::1": fake]), true)
+        XCTAssertEqual(asked, ["127.0.0.1", "::1"])
+        XCTAssertEqual(word(["127.0.0.1", "::1"], ["127.0.0.1": fake, "::1": real]), false)
+        XCTAssertNil(word(["127.0.0.1", "::1"], ["127.0.0.1": fake]))
+        // Others beside it are judged by their route: only the one on this Mac is asked.
+        XCTAssertEqual(word(["192.168.1.1", "127.0.0.1"], ["127.0.0.1": fake]), true)
+        XCTAssertEqual(asked, ["127.0.0.1"])
+        XCTAssertEqual(lookedUp, 0)
+        // None on this Mac: the system resolver, as before.
+        XCTAssertEqual(word(["198.18.0.2"], [:]), true)
+        XCTAssertEqual(asked, [])
+        XCTAssertEqual(lookedUp, 1)
+        XCTAssertEqual(word([], [:], resolver: .notFound), false)
+        XCTAssertNil(word(["8.8.8.8"], [:], resolver: .failed))
+        // The reading binds the word to the servers it was asked under.
+        let reading = DNSProbe.reading(word: false, serversBefore: ["127.0.0.2"], serversAfter: ["127.0.0.2"])
+        XCTAssertEqual(reading.fakeIP, false)
+        XCTAssertEqual(reading.servers, DNSProbe.digest(servers: ["127.0.0.2"]))
+        XCTAssertEqual(DNSProbe.reading(word: true, serversBefore: ["127.0.0.2"], serversAfter: ["127.0.0.1"]), .unknown)
+    }
+
     func testOnlyTheDNSServersOnThisMacAreAskedDirectly() {
         XCTAssertEqual(DNSWire.loopbackServers(["127.0.0.1"]), ["127.0.0.1"])
         XCTAssertEqual(DNSWire.loopbackServers(["198.18.0.2", "127.0.0.2", "::1", "127.0.0.2", "192.168.1.1", "::1%lo0"]), ["127.0.0.2", "::1"])
