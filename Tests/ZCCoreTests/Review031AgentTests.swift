@@ -33,20 +33,24 @@ final class Review031AgentTests: XCTestCase {
     /// The located exit, refused again: "choose a node in another region" is the way out, and an
     /// open window has to be told when it appears and when it goes.
     func testTheWindowIsToldWhenTheExitNotTakenStepAppearsAndWhenItGoes() {
-        let sim = AgentSim()
-        sim.composesExit = false
-        sim.submissionReply = .refused
+        let sim = AgentSim { $0.ownZone = "Asia/Tokyo" }
         sim.runUntilConfirmed()
         sim.advance(5)
         XCTAssertFalse(sim.agent.snapshot(at: sim.time).whatToDo.contains(.exitNotTaken))
         XCTAssertTrue(run(sim, until: .exitNotTaken, limit: 60), "the step appears once the exit sent again was refused")
         XCTAssertTrue(sim.actions.contains(.changed), "the step appeared and nothing told the window: an open Overview keeps showing none")
-        // The helper takes the exit after all: the step goes, and the window is told again.
+        XCTAssertEqual(sim.drawn.last?.advice.contains(.exitNotTaken), true, "the window was redrawn with the step")
+        // A node in another region is chosen: the step goes, and the window is told again.
         sim.clear()
-        sim.status.exit = .confirmed("Asia/Tokyo")
-        sim.advance(6)
+        sim.chooseANodeInLondon()
+        sim.advance(3)
         XCTAssertFalse(sim.agent.snapshot(at: sim.time).whatToDo.contains(.exitNotTaken))
         XCTAssertTrue(sim.actions.contains(.changed))
+        XCTAssertEqual(sim.drawn.last?.advice.contains(.exitNotTaken), false)
+        // And the helper takes that exit.
+        sim.runUntilTheHelperConfirms("Europe/London")
+        XCTAssertEqual(sim.status.exit, .confirmed("Europe/London"))
+        XCTAssertFalse(sim.drawn.contains { $0.advice.contains(.exitNotTaken) })
     }
 
     /// A helper that never answers, and nothing to freeze: at the limit the window turns from
@@ -95,32 +99,95 @@ final class Review031AgentTests: XCTestCase {
 
     // MARK: - LOCK-6: only a refusal is a refusal
 
+    /// Watches the agent for `seconds`, a hundredth at a time: for how many of them the step
+    /// showed, in the agent's own word or in the snapshot's advice.
+    private func hundredthsWithTheStep(_ sim: AgentSim, seconds: Double) -> Int {
+        var said = 0
+        for _ in 0..<Int(seconds * 100) {
+            sim.advance(0.01)
+            if sim.agent.exitNotTaken(at: sim.time) || sim.agent.snapshot(at: sim.time).whatToDo.contains(.exitNotTaken) { said += 1 }
+        }
+        return said
+    }
+
     /// A helper that restarted has merely forgotten the exit: sending it again settles that, and
-    /// nothing was refused. "Choose a node in another region" must not show meanwhile.
+    /// nothing was refused. "Choose a node in another region" must not show meanwhile. The helper
+    /// answers "refused" all the same: its record still holds the accepted zone, the exit sent
+    /// again changes nothing, and it never tells the agent why (`HelperVerdict.reply`). Only its
+    /// next status says that the exit counts (second review round).
     func testAHelperThatRestartedIsNotTakenForOneThatRefuses() {
         let sim = AgentSim()
         sim.runUntilConfirmed()
         sim.advance(60)
         XCTAssertEqual(sim.status.exit, .confirmed("Asia/Tokyo"))
-        // It restarts and says unconfirmed until it hears of the exit again, which it then takes.
-        sim.composesExit = false
-        sim.status.exit = .unconfirmed
+        sim.restartHelper()
         sim.clear()
-        var said = 0
-        for _ in 0..<600 {
-            sim.advance(0.01)
-            if sim.agent.exitNotTaken(at: sim.time) || sim.agent.snapshot(at: sim.time).whatToDo.contains(.exitNotTaken) { said += 1 }
-            if sim.submissions.count == 1 { sim.composesExit = true }
-        }
+        let said = hundredthsWithTheStep(sim, seconds: 8)
         XCTAssertEqual(sim.submissions.count, 1, "sent again once")
+        XCTAssertEqual(sim.helperVerdict, .refuse(.unchanged), "answered as the real helper answers for the zone in effect")
         XCTAssertEqual(said, 0, "the step showed for \(said) hundredths of a second after a mere restart")
+        XCTAssertFalse(sim.drawn.contains { $0.advice.contains(.exitNotTaken) }, "the window was drawn with the step")
+        XCTAssertEqual(sim.status.exit, .confirmed("Asia/Tokyo"), "and the helper counts the exit again")
+        XCTAssertTrue(sim.agent.snapshot(at: sim.time).isProtected)
     }
 
-    /// The exit sent again is "not taken" from the helper's refusal on, not from the sending.
-    func testAnExitSentAgainIsNotTakenOnlyOnceTheHelperRefusedIt() {
-        let sim = AgentSim()
-        sim.composesExit = false
-        sim.submissionReply = .refused
+    /// The same after a session that ended and went on, a wake and a change of the network. The
+    /// agent says unconfirmed through each, so the helper does; the moment the agent has measured
+    /// the exit again, the helper's last status still says unconfirmed and the exit goes out
+    /// again, to a helper that has counted it all along and answers "refused" (unchanged). And
+    /// under an administrator's zone, where the helper refuses every exit ("manual zone") and
+    /// counts it all the same. No window is drawn with the step, at any moment.
+    func testNoStepIsDrawnAfterARestartAResumedSessionOrUnderAManualZone() {
+        var said = 0
+        for event in [ProtectionAgentEvent.sessionEnding, .woke, .networkChanged] {
+            let sim = AgentSim()
+            sim.runUntilConfirmed()
+            sim.advance(60)
+            sim.send(event)
+            XCTAssertEqual(sim.agent.exit.status, .unconfirmed, "\(event): nothing is vouched for")
+            if event == .sessionEnding {
+                sim.advance(20)
+                XCTAssertTrue(sim.status.sessionEnding)
+                sim.clear()
+                sim.send(.sessionResumed)
+            } else {
+                sim.clear()
+            }
+            said = hundredthsWithTheStep(sim, seconds: 45)
+            XCTAssertEqual(sim.agent.exit.status, .confirmed("Asia/Tokyo"), "\(event): measured again")
+            XCTAssertEqual(sim.submissions.count, 1, "\(event): sent again once")
+            XCTAssertEqual(sim.helperVerdict, .refuse(.unchanged), "\(event)")
+            XCTAssertEqual(said, 0, "\(event): the step showed for \(said) hundredths of a second")
+            XCTAssertFalse(sim.drawn.contains { $0.advice.contains(.exitNotTaken) }, "\(event): the window was drawn with the step")
+            XCTAssertEqual(sim.status.exit, .confirmed("Asia/Tokyo"), "\(event)")
+        }
+
+        // An administrator's zone, which is not the exit's.
+        let manual = AgentSim { sim in
+            sim.status.following = .manual
+            sim.status.acceptedZone = "Europe/Paris"
+        }
+        manual.runUntilConfirmed()
+        manual.advance(60)
+        XCTAssertEqual(manual.helperVerdict, .refuse(.manualZone))
+        XCTAssertEqual(manual.status.exit, .confirmed("Asia/Tokyo"), "under a manual zone the located exit counts")
+        XCTAssertFalse(manual.drawn.contains { $0.advice.contains(.exitNotTaken) })
+        manual.restartHelper()
+        manual.clear()
+        said = hundredthsWithTheStep(manual, seconds: 8)
+        XCTAssertEqual(manual.submissions.count, 1)
+        XCTAssertEqual(manual.helperVerdict, .refuse(.manualZone))
+        XCTAssertEqual(said, 0, "a manual zone: the step showed for \(said) hundredths of a second")
+        XCTAssertFalse(manual.drawn.contains { $0.advice.contains(.exitNotTaken) })
+        XCTAssertEqual(manual.status.exit, .confirmed("Asia/Tokyo"))
+        XCTAssertEqual(manual.status.acceptedZone, "Europe/Paris")
+    }
+
+    /// The helper's "refused" to the exit sent again says nothing by itself: it gives that answer
+    /// for an exit it counts too. The exit is "not taken" once a status the agent asked for after
+    /// that answer still says unconfirmed.
+    func testAnExitSentAgainIsNotTakenOnlyOnceAStatusSaysSo() {
+        let sim = AgentSim { $0.ownZone = "Asia/Tokyo" }
         sim.runUntilConfirmed()
         sim.advance(1)
         sim.clear()
@@ -131,15 +198,104 @@ final class Review031AgentTests: XCTestCase {
         sim.advance(max(0, sentAgain + 0.03 - sim.mono))
         XCTAssertFalse(sim.agent.exitNotTaken(at: sim.time), "sent, not answered yet")
         sim.advance(0.04)
-        XCTAssertTrue(sim.agent.exitNotTaken(at: sim.time), "refused")
+        XCTAssertEqual(sim.helperVerdict, .refuse(.homeZone))
+        XCTAssertFalse(sim.agent.exitNotTaken(at: sim.time), "answered refused, as an exit that counts is answered too")
+        XCTAssertEqual(sim.heartbeats.last?.at ?? -1, sentAgain + 0.05, accuracy: 0.001, "the agent asks for the helper's word at once")
+        XCTAssertFalse(sim.drawn.contains { $0.advice.contains(.exitNotTaken) })
+        // The status that answers that heartbeat: still unconfirmed.
+        sim.advance(0.05)
+        XCTAssertTrue(sim.agent.exitNotTaken(at: sim.time), "refused, and the helper's status says so")
         XCTAssertTrue(sim.agent.snapshot(at: sim.time).whatToDo.contains(.exitNotTaken))
+        XCTAssertEqual(sim.drawn.last?.advice.contains(.exitNotTaken), true, "the window is told")
+        XCTAssertEqual(sim.drawn.last?.at ?? -1, sentAgain + 0.1, accuracy: 0.001)
+    }
+
+    /// A status the agent asked for before the helper answered "refused" may be from before the
+    /// helper looked at the exit: it does not count, whatever it says. Here a restarted helper is
+    /// slow to answer heartbeats, and one is under way when the exit goes out again.
+    func testAStatusAskedForBeforeTheRefusalDoesNotCount() {
+        let sim = AgentSim()
+        sim.runUntilConfirmed()
+        guard let first = sim.submissions.first?.at else { return XCTFail("nothing submitted") }
+        sim.advance(1)
+        sim.heartbeatLatency = 3
+        sim.restartHelper()
+        sim.clear()
+        var said = 0
+        // The exit goes out again thirty seconds after it first did.
+        for _ in 0..<4000 where sim.submissions.isEmpty {
+            sim.advance(0.01)
+            if sim.agent.exitNotTaken(at: sim.time) { said += 1 }
+        }
+        guard let again = sim.submissions.first?.at else { return XCTFail("not sent again") }
+        XCTAssertEqual(again, first + 30, accuracy: 0.02)
+        guard let under = sim.heartbeats.last(where: { $0.at < again }) else { return XCTFail("no heartbeat before the exit was sent again") }
+        XCTAssertGreaterThan(under.at + sim.heartbeatLatency, again + 0.06,
+                             "the test needs a heartbeat under way when the helper answers the exit: retime it")
+        // Its status, composed before the helper heard of the exit again, says unconfirmed and
+        // arrives after the "refused".
+        said += hundredthsWithTheStep(sim, seconds: 12)
+        XCTAssertEqual(said, 0, "a status from before the helper's answer was taken for its word on the exit")
+        XCTAssertFalse(sim.drawn.contains { $0.advice.contains(.exitNotTaken) })
+        XCTAssertEqual(sim.submissions.count, 1)
+        XCTAssertEqual(sim.status.exit, .confirmed("Asia/Tokyo"))
+    }
+
+    /// The heartbeat that asks for the helper's word gets no answer: the next one that is
+    /// answered decides.
+    func testAHeartbeatThatFailsAfterTheRefusalIsAskedAgain() {
+        let sim = AgentSim { $0.ownZone = "Asia/Tokyo" }
+        sim.runUntilConfirmed()
+        sim.advance(1)
+        sim.clear()
+        for _ in 0..<4000 where sim.submissions.isEmpty { sim.advance(0.01) }
+        guard let sentAgain = sim.submissions.first?.at else { return XCTFail("not sent again") }
+        // The "refused" is on its way; the heartbeat that follows it is lost.
+        sim.advance(max(0, sentAgain + 0.03 - sim.mono))
+        sim.helperAnswers = false
+        sim.advance(3.5)
+        XCTAssertTrue(sim.agent.helperReachable(at: sim.time))
+        XCTAssertFalse(sim.agent.exitNotTaken(at: sim.time), "nobody said the exit is still unconfirmed")
+        sim.helperAnswers = true
+        sim.advance(6)
+        XCTAssertTrue(sim.agent.exitNotTaken(at: sim.time))
+        XCTAssertEqual(sim.drawn.last?.advice.contains(.exitNotTaken), true)
+    }
+
+    /// The rule on its own: a "refused" counts once a status says so that answers a heartbeat
+    /// sent after it, and for nothing else.
+    func testARefusedAnswerCountsOnlyByAStatusAskedForAfterIt() {
+        var check = RefusalCheck.none
+        // Nothing refused: no heartbeat settles anything.
+        check.noteHeartbeatSent()
+        XCTAssertFalse(check.heartbeatSettled(status: true, stillWanted: true))
+        XCTAssertEqual(check, .none)
+        // Refused while a heartbeat is under way: that one's status does not count.
+        check.noteRefused()
+        XCTAssertEqual(check, .refused)
+        XCTAssertFalse(check.heartbeatSettled(status: true, stillWanted: true))
+        XCTAssertEqual(check, .refused)
+        // The next heartbeat asks. Lost, or answered with something that is no status: asked again.
+        check.noteHeartbeatSent()
+        XCTAssertEqual(check, .asked)
+        XCTAssertFalse(check.heartbeatSettled(status: false, stillWanted: true))
+        XCTAssertEqual(check, .refused)
+        check.noteHeartbeatSent()
+        // A second "refused" meanwhile changes nothing about the heartbeat under way.
+        check.noteRefused()
+        XCTAssertEqual(check, .asked)
+        XCTAssertTrue(check.heartbeatSettled(status: true, stillWanted: true), "still unconfirmed: refused")
+        XCTAssertEqual(check, .none)
+        // The helper counts the exit after all: nothing was refused.
+        check.noteRefused()
+        check.noteHeartbeatSent()
+        XCTAssertFalse(check.heartbeatSettled(status: true, stillWanted: false))
+        XCTAssertEqual(check, .none)
     }
 
     /// An exit sent again that the helper did not answer at all was not refused.
     func testAnExitSentAgainThatNobodyAnsweredIsNotARefusal() {
-        let sim = AgentSim()
-        sim.composesExit = false
-        sim.submissionReply = .refused
+        let sim = AgentSim { $0.ownZone = "Asia/Tokyo" }
         sim.runUntilConfirmed()
         guard let first = sim.submissions.first?.at else { return XCTFail("nothing submitted") }
         sim.advance(first + 29 - sim.mono)
@@ -159,27 +315,40 @@ final class Review031AgentTests: XCTestCase {
     /// A refusal counts for as long as sending again is wanted. Once the helper took an exit, an
     /// old refusal says nothing about the next time it asks.
     func testRefusalsAreForgottenOnceTheHelperTookTheExit() {
-        let sim = AgentSim()
-        sim.composesExit = false
-        sim.submissionReply = .refused
+        let sim = AgentSim { $0.ownZone = "Asia/Tokyo" }
         sim.runUntilConfirmed()
         sim.advance(40)
         XCTAssertTrue(sim.agent.exitNotTaken(at: sim.time))
-        // Taken after all (the client could be read: the check was seen to go through a node).
-        sim.submissionReply = .accepted
-        sim.status.exit = .confirmed("Asia/Tokyo")
+        // A node in another region: that exit is taken.
+        sim.chooseANodeInLondon()
+        sim.runUntilTheHelperConfirms("Europe/London")
+        XCTAssertEqual(sim.status.exit, .confirmed("Europe/London"))
         sim.advance(60)
         XCTAssertFalse(sim.agent.exitNotTaken(at: sim.time))
-        // Later the helper restarts and is sent the exit again, which it takes.
-        sim.status.exit = .unconfirmed
+        // Later the helper restarts and is sent the exit again, which it counts again.
+        sim.restartHelper()
         sim.clear()
-        var said = 0
-        for _ in 0..<600 {
-            sim.advance(0.01)
-            if sim.agent.exitNotTaken(at: sim.time) { said += 1 }
-            if sim.submissions.count == 1 { sim.status.exit = .confirmed("Asia/Tokyo") }
-        }
+        let said = hundredthsWithTheStep(sim, seconds: 8)
+        XCTAssertEqual(sim.submissions.count, 1)
+        XCTAssertEqual(sim.helperVerdict, .refuse(.unchanged))
         XCTAssertEqual(said, 0)
+        XCTAssertEqual(sim.status.exit, .confirmed("Europe/London"))
+    }
+
+    // MARK: - Second round: the install step reaches the window
+
+    /// The agent is told the helper is not installed before its first step. Nothing else differs
+    /// from what the window showed first, so `.changed` hangs on that one word being among what
+    /// the agent compares (`Shown.helperInstalled`).
+    func testTheWindowIsToldThatTheHelperIsNotInstalled() {
+        let sim = AgentSim(apps: []) { sim in
+            sim.helperAnswers = false
+            XCTAssertEqual(sim.agent.note(helperInstalled: false, at: sim.time), [])
+        }
+        // One step: the first tick.
+        XCTAssertEqual(sim.agent.snapshot(at: sim.time).whatToDo, [.install])
+        XCTAssertTrue(sim.actions.contains(.changed), "the install step is there and nothing told the window")
+        XCTAssertEqual(sim.drawn.map(\.advice), [[.install]])
     }
 
     // MARK: - LOCK-4: an exit that keeps moving
