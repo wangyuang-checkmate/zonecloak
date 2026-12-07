@@ -1,6 +1,10 @@
 {
-  "mode": "full",
-  "experiments": [],
+  "mode": "spike",
+  "experiments": [
+    "U3",
+    "U1",
+    "U2"
+  ],
   "release_probe": false,
   "builders": [
     {
@@ -31,5 +35,6 @@
   "update_from": {
     "version": "0.3.0",
     "install_sha256": "a72ae485857286d937e775d33bc75f88b765277a4f8b15007d7f7932ba28c645"
-  }
+  },
+  "spike_budget": 1500
 }
