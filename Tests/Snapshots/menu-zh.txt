@@ -274,3 +274,59 @@ ZoneCloak：已受保护
 打开 ZoneCloak…
 ---
 退出 ZoneCloak…
+
+=== updateUpToDate ===
+ZoneCloak：已受保护
+---
+打开 ZoneCloak…
+---
+退出 ZoneCloak…
+
+=== updateAvailable ===
+ZoneCloak：已受保护
+---
+打开 ZoneCloak…
+---
+退出 ZoneCloak…
+
+=== updateWaiting ===
+ZoneCloak：已受保护
+---
+打开 ZoneCloak…
+---
+退出 ZoneCloak…
+
+=== updateInstalling ===
+ZoneCloak：已受保护
+---
+打开 ZoneCloak…
+---
+退出 ZoneCloak…
+
+=== updateInstalled ===
+ZoneCloak：已受保护
+---
+打开 ZoneCloak…
+---
+退出 ZoneCloak…
+
+=== updateFailedSwap ===
+ZoneCloak：已受保护
+---
+打开 ZoneCloak…
+---
+退出 ZoneCloak…
+
+=== updateRefused ===
+ZoneCloak：已受保护
+---
+打开 ZoneCloak…
+---
+退出 ZoneCloak…
+
+=== updateOffVPN ===
+ZoneCloak：已受保护
+---
+打开 ZoneCloak…
+---
+退出 ZoneCloak…

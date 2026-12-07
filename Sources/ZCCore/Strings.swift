@@ -731,6 +731,8 @@ public enum StringKey: String, CaseIterable, Sendable {
     case updMsgBusy
     case updMsgNothingToInstall
     case updMsgRouteChanged
+    case updFailedIncomplete
+    case updFailedIncompleteNoCommand
     case updCliNeedsWindow
     case updCliCheckStarted
     case updCliInstallStarted

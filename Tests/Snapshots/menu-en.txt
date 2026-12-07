@@ -274,3 +274,59 @@ ZoneCloak: protected
 Open ZoneCloak…
 ---
 Quit ZoneCloak…
+
+=== updateUpToDate ===
+ZoneCloak: protected
+---
+Open ZoneCloak…
+---
+Quit ZoneCloak…
+
+=== updateAvailable ===
+ZoneCloak: protected
+---
+Open ZoneCloak…
+---
+Quit ZoneCloak…
+
+=== updateWaiting ===
+ZoneCloak: protected
+---
+Open ZoneCloak…
+---
+Quit ZoneCloak…
+
+=== updateInstalling ===
+ZoneCloak: protected
+---
+Open ZoneCloak…
+---
+Quit ZoneCloak…
+
+=== updateInstalled ===
+ZoneCloak: protected
+---
+Open ZoneCloak…
+---
+Quit ZoneCloak…
+
+=== updateFailedSwap ===
+ZoneCloak: protected
+---
+Open ZoneCloak…
+---
+Quit ZoneCloak…
+
+=== updateRefused ===
+ZoneCloak: protected
+---
+Open ZoneCloak…
+---
+Quit ZoneCloak…
+
+=== updateOffVPN ===
+ZoneCloak: protected
+---
+Open ZoneCloak…
+---
+Quit ZoneCloak…

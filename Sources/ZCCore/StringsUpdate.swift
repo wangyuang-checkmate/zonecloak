@@ -60,6 +60,12 @@ extension Strings {
         case .updAgoDays: return ("{count} 天前", "{count} d ago")
         case .updMsgBusy: return ("正在进行中，请稍等", "Already under way; one moment")
         case .updMsgNothingToInstall: return ("没有可以安装的新版本", "There is no new version to install")
+        case .updFailedIncomplete:
+            return ("没能装上 {version}，原来的版本也没能完全恢复。请在“终端”里运行下面这条命令重新安装：",
+                    "Version {version} could not be put in place, and the previous version could not be fully restored. Install again by running this command in Terminal:")
+        case .updFailedIncompleteNoCommand:
+            return ("没能装上新版本，原来的版本也没能完全恢复。请重新安装 ZoneCloak。",
+                    "The new version could not be put in place, and the previous version could not be fully restored. Please install ZoneCloak again.")
         case .updMsgRouteChanged:
             return ("VPN 刚刚断开了，这次没有发出请求。要继续，请再点一次。", "The VPN has just disconnected, so nothing was sent. Click again to go on.")
         case .updCliNeedsWindow:
