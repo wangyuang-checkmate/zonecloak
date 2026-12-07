@@ -1,0 +1,1 @@
+root              1723     1 /Applications/Mullvad VPN.app/Contents/Resources/mullvad-daemon -vv

@@ -1,0 +1,10 @@
+	path = /Library/LaunchDaemons/net.mullvad.daemon.plist
+	type = LaunchDaemon
+	state = running
+	program = /Applications/Mullvad VPN.app/Contents/Resources/mullvad-daemon
+	domain = system
+	pid = 1723
+		type = resource
+		state = active
+		type = jetsam
+		state = active

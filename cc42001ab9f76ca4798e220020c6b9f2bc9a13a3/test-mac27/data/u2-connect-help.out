@@ -1,0 +1,8 @@
+Connect to a VPN relay
+
+Usage: mullvad connect [OPTIONS]
+
+Options:
+  -w, --wait     Wait until connected before exiting
+  -h, --help     Print help
+  -V, --version  Print version

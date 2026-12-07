@@ -1,0 +1,6 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-07 10:31:36.809 Df zonecloak[2288:2a11] [com.apple.xpc:connection] [0x105347bd0] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.launchservicesd
+2026-12-07 10:31:36.817 A  zonecloak[2288:2a11] (libsystem_info.dylib) Retrieve User by ID
+2026-12-07 10:31:36.818 A  zonecloak[2288:2a11] (libsystem_info.dylib) Membership API: translate identifier
+2026-12-07 10:31:36.835 Df zonecloak[2288:2a11] [com.apple.xpc:connection] [0x105351690] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-07 10:31:36.835 Df zonecloak[2288:2a13] [com.apple.xpc:connection] [0x76670a0000] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent

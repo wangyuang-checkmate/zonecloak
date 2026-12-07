@@ -1,0 +1,5 @@
+error: unrecognized subcommand 'list'
+
+Usage: mullvad split-tunnel <COMMAND>
+
+For more information, try '--help'.

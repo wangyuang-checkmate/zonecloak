@@ -1,6 +1,18 @@
 {
  "commit": "cc42001ab9f76ca4798e220020c6b9f2bc9a13a3",
- "experiments": {},
+ "experiments": {
+  "U2": {
+   "data": [
+    "data/u2-status-json.out",
+    "data/u2-files.txt",
+    "data/u2-processes.txt",
+    "data/u2-port53.txt",
+    "data/u2-split-tunnel-list.out"
+   ],
+   "summary": "Mullvad installed with no account: its files, daemon, port 53 and command-line output are recorded (never connected: that needs an account)",
+   "verdict": "PASS"
+  }
+ },
  "host": {
   "browsers": {
    "chrome": "158.0.8127.37",
@@ -20,13 +32,31 @@
  },
  "job": "test-mac27",
  "mode": "spike",
- "status": "fail",
+ "status": "pass",
  "steps": [
   {
-   "log": "logs/find-built-apps.txt",
-   "name": "find built apps",
+   "log": "logs/unpack-x27.txt",
+   "name": "unpack x27",
    "seconds": 0,
-   "status": "fail"
+   "status": "pass"
+  },
+  {
+   "log": "logs/signature-x27.txt",
+   "name": "signature x27",
+   "seconds": 0,
+   "status": "pass"
+  },
+  {
+   "log": "logs/executable-bit-x27.txt",
+   "name": "executable bit x27",
+   "seconds": 0,
+   "status": "pass"
+  },
+  {
+   "log": "logs/spike-x27.txt",
+   "name": "spike x27",
+   "seconds": 60,
+   "status": "pass"
   }
  ]
 }
