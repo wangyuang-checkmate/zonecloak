@@ -175,6 +175,38 @@ final class Review031ExitTests: XCTestCase {
         XCTAssertEqual(failing.state.status, .confirmed(tokyo))
     }
 
+    /// Nobody is told the exit's address for nothing: when the two services that could be asked
+    /// both stay silent, one more answer could not make a pair, and no third service is asked as
+    /// the check gives up (their timeouts are worked through one at a time).
+    func testNoFurtherServiceIsAskedOnceAPairIsOutOfReach() {
+        // The third one is cooling down.
+        let sim = oneCoolingSim()
+        sim.exit = secondExit
+        sim.replies["ipinfo"] = .silence
+        sim.replies["ipwho"] = .silence
+        sim.runCheck()
+        XCTAssertEqual(sim.lookups, ["ipinfo", "ipwho"])
+        XCTAssertEqual(sim.state.status, .failed(.noAgreement))
+        sim.clear()
+        sim.runCheck()
+        XCTAssertEqual(sim.lookups, ["ipinfo", "ipwho"], "nor at the next check")
+        // The third one could be asked.
+        let plain = ExitFollowSim()
+        plain.replies["geojs"] = .silence
+        plain.replies["ipinfo"] = .silence
+        plain.send(.tick)
+        plain.advance(30)
+        XCTAssertEqual(plain.lookups, ["geojs", "ipinfo"])
+        XCTAssertEqual(plain.state.status, .failed(.noAgreement))
+        // One answer and one silence: a pair is still in reach, and the third is asked.
+        let half = ExitFollowSim()
+        half.replies["ipinfo"] = .silence
+        half.send(.tick)
+        half.advance(30)
+        XCTAssertEqual(half.lookups, ["geojs", "ipinfo", "ipwho"])
+        XCTAssertEqual(half.state.status, .confirmed(tokyo))
+    }
+
     /// At the exit the service refused, the checks the agent makes by itself leave it alone
     /// whatever the other two say; Check Now asks it again, as the window says.
     func testCheckNowAsksAServiceThatCoolsDownWhenTheOtherTwoCannotSettleTheExit() {
