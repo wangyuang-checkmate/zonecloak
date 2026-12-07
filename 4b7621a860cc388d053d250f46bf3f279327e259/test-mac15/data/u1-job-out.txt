@@ -1,0 +1,11 @@
+id: 0 ppid: 1
+kickstart:
+kickstart-status=0
+swap:
+aside-status=0
+place-status=0
+new-in-place=yes
+undo-status=0
+back-status=0
+old-back=yes
+done
