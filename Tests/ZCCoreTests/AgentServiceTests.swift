@@ -85,6 +85,9 @@ final class FakeAgentHost: AgentHost {
                 status.exit = .unconfirmed
             }
             completion(.status(status))
+        case .selfTest where holdSelfTest:
+            let reply = HelperReply.status(status)
+            held.append { completion(reply) }
         case .status, .selfTest:
             completion(.status(status))
         case .submitExit(let submission):
@@ -95,9 +98,28 @@ final class FakeAgentHost: AgentHost {
         }
     }
 
+    /// Answers the fake Mac keeps back until the test gives them (`answerHeld`): an
+    /// administrator's request whose prompt is on the screen, the helper's self-test, apps that
+    /// were quit and are not open again yet.
+    var holdAdmin = false
+    var holdSelfTest = false
+    var holdRelaunch = false
+    private(set) var held: [() -> Void] = []
+    /// Gives every answer kept back, in the order they were asked for.
+    func answerHeld() {
+        let answers = held
+        held = []
+        for answer in answers { answer() }
+    }
+
+    /// How many times an administrator's request is answered: twice for a host that is wrong.
+    var adminAnswers = 1
     func sendAdmin(_ request: AdminRequest, completion: @escaping (HelperReply?) -> Void) {
         adminSent.append(request)
-        completion(adminReply)
+        let reply = adminReply
+        let times = adminAnswers
+        let answer = { for _ in 0..<times { completion(reply) } }
+        if holdAdmin { held.append(answer) } else { answer() }
     }
 
     /// Requests sent and waited for just before the process ends.
@@ -109,7 +131,14 @@ final class FakeAgentHost: AgentHost {
 
     /// The installer put the system helper in place (its pin file is there and root's).
     var helperIsInstalled = true
-    func helperInstalled() -> Bool { helperIsInstalled }
+    /// What a look at the pin file gives when it is not simply `helperIsInstalled`: a look that
+    /// failed, say (`.unknown`).
+    var helperLook: HelperInstallation?
+    var helperLooks = 0
+    func helperInstalled() -> HelperInstallation {
+        helperLooks += 1
+        return helperLook ?? (helperIsInstalled ? .installed : .notInstalled)
+    }
 
     // launchd's job for the agent (review WINDOW-4).
     var agentJob = AgentJob.notInstalled
@@ -221,7 +250,7 @@ final class FakeAgentHost: AgentHost {
     func runningInstances(of apps: [ProtectedApp]) -> [RunningInstance] { instances }
     func relaunch(_ apps: [BundleID], completion: @escaping (Bool) -> Void) {
         relaunched.append(apps)
-        completion(true)
+        if holdRelaunch { held.append { completion(true) } } else { completion(true) }
     }
 
     func read(_ target: OwnedTarget) -> PlistValue? { outside[target] }
