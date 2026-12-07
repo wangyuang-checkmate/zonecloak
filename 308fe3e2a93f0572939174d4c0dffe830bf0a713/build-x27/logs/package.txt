@@ -1,0 +1,35 @@
+dist/stage/ZoneCloak.app/Contents/Info.plist: OK
+dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbe.app/Contents/Info.plist: OK
+dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app/Contents/Info.plist: OK
+dist/stage/ZoneCloak.app/Contents/Library/Helpers/dev.lumen.helper: replacing existing signature
+dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbe.app: replacing existing signature
+dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app: replacing existing signature
+dist/stage/ZoneCloak.app: replacing existing signature
+--prepared:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app
+--validated:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app
+--prepared:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbe.app
+--validated:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbe.app
+dist/stage/ZoneCloak.app: valid on disk
+dist/stage/ZoneCloak.app: satisfies its Designated Requirement
+dist/stage/ZoneCloak.app/Contents/Library/Helpers/dev.lumen.helper: valid on disk
+dist/stage/ZoneCloak.app/Contents/Library/Helpers/dev.lumen.helper: satisfies its Designated Requirement
+{
+ "builder": "x27",
+ "cdhash": {
+  "app": "ec671d51c41a162085084c37d66bf4492558a678",
+  "helper": "e22e1e82dcaa57d0c400be988833d24ee67f2383"
+ },
+ "sdk": "27.2",
+ "sha256": "9bd2549c6c6975b50dc63784c636fd961dfc840d6828cea58aced3b19b2c280d",
+ "swift": "Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)",
+ "version": "0.3.1",
+ "xcode": "Xcode 27.2 Build version 27B52",
+ "zip": "ZoneCloak-0.3.1-x27.zip"
+}
+total 20176
+drwxr-xr-x  6 runner  staff      192 Dec  7 07:49 .
+drwxr-xr-x  4 runner  staff      128 Dec  7 07:49 ..
+-rw-r--r--  1 runner  staff      419 Dec  7 07:49 build-x27.json
+-rw-r--r--  1 runner  staff    82261 Dec  7 07:49 install.sh
+-rwxr-xr-x  1 runner  staff    53080 Dec  7 07:49 uninstall.sh
+-rw-r--r--  1 runner  staff  9972458 Dec  7 07:49 ZoneCloak-0.3.1-x27.zip
