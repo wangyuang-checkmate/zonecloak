@@ -76,9 +76,10 @@ public struct ProtectionAgentTiming: Equatable, Sendable {
     public var dnsProbe: Double = 60
     /// After a change of the network or a wake, DNS is probed at once and once more this long after
     /// the change: right after it the system's resolver can still answer from the configuration
-    /// before it, and that answer would otherwise stand for a minute (review LOCK-1). Shorter than
-    /// the helper's thaw delay (`LockLimits.defaultThawAfter`), so that a lock the change set is
-    /// not lifted on the first probe's word alone.
+    /// before it, and that answer would otherwise stand for a minute (review LOCK-1). That concerns
+    /// the word asked through the resolver only, which decides nothing about the lock: a DNS server
+    /// on this Mac, whose word the helper goes by, is asked itself and answers for itself at once
+    /// (`DNSProbe.word`).
     public var dnsSettle: Double = 2
     public var locationRead: Double = 5
     /// The least time between two submissions of the same exit.

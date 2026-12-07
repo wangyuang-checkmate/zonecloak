@@ -320,7 +320,7 @@ Fake-IP DNS: Yes: names are answered inside the VPN
 
 ## What to do
 ! Choose one node in the VPN client
-  Clash Verge Rev: the exit keeps changing between regions. Choose one node rather than a group that picks by speed or load.
+  Clash Verge Rev: the exit keeps changing: between regions, or its address at every check. Choose one node rather than a group that picks by speed or spreads the load.
   [Open Clash Verge]
 
 ## VPN exit

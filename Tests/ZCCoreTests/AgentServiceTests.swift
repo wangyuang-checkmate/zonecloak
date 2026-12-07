@@ -67,7 +67,12 @@ final class FakeAgentHost: AgentHost {
     func scheduleWake(atMono: Double) { wakeAt = atMono }
     func log(_ line: String) { lines.append(line) }
 
-    func readClient(full: Bool, completion: @escaping (ClientObservation) -> Void) { completion(observation) }
+    /// How long a read of the client takes on this fake Mac.
+    var clientReadTakes: Double = 0
+    func readClient(full: Bool, completion: @escaping (ClientObservation) -> Void) {
+        mono += clientReadTakes
+        completion(observation)
+    }
 
     func send(_ request: HelperRequest, completion: @escaping (HelperReply?) -> Void) {
         sent.append(request)

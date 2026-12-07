@@ -1391,8 +1391,8 @@ public enum Strings {
                     "{client}: the program answering DNS on this Mac gives real addresses, so it looks names up itself, and the lookups may leave outside the VPN. Set the client's DNS to fake-IP mode, or set the DNS in System Settings > Network to a public server entered by hand, which the client's TUN takes into the tunnel.")
         case .adNodeTitle: return ("在 VPN 客户端里固定一个节点", "Choose one node in the VPN client")
         case .adNodeText:
-            return ("{client}：出口在不同地区之间来回变化。请固定选一个节点，不要用按速度或负载自动选择的节点组。",
-                    "{client}: the exit keeps changing between regions. Choose one node rather than a group that picks by speed or load.")
+            return ("{client}：出口一直在变：在不同地区之间来回变化，或者每次检测时地址都不一样。请固定选一个节点，不要用按速度选择或分摊负载的节点组。",
+                    "{client}: the exit keeps changing: between regions, or its address at every check. Choose one node rather than a group that picks by speed or spreads the load.")
         case .adInstallTitle: return ("安装 ZoneCloak", "Install ZoneCloak")
         case .adInstallText:
             return ("拷贝安装命令，粘贴到“终端”里运行（不要加 sudo，安装器会自己询问一次密码）。不用先退出这一份：装好之后它会自己退出，装好的 ZoneCloak 会打开它的窗口。",
@@ -1410,8 +1410,8 @@ public enum Strings {
                     "Something keeps setting the system time zone back, so ZoneCloak waits before setting it again, at most ten minutes. Turn off “Set time zone automatically” in System Settings > General > Date & Time (and turn off Location Services), and do not change the zone by hand.")
         case .adAnotherTitle: return ("换一个节点", "Choose another node")
         case .adAnotherText:
-            return ("{client}：这个出口没能定位：几个定位服务对它在哪个时区说法不一（一小时内不再为它查询），或者经这个节点联系不上它们。请换一个节点；“立即检查”会再问一次。手动设定时区不能让受保护的应用继续：它们只在测得的出口核实后运行。",
-                    "{client}: this exit could not be located: the location services did not agree on its zone (it is not looked up again for an hour), or could not be reached through this node. Choose another node; Check Now asks them again. Setting the zone by hand does not let the protected apps run: they run only once a measured exit is verified.")
+            return ("{client}：这个出口没能定位：几个定位服务对它在哪个时区说法不一（一小时内不再为它查询，除非你点“立即检查”），或者经这个节点联系不上它们。请换一个节点；“立即检查”会再问一次。手动设定时区不能让受保护的应用继续：它们只在测得的出口核实后运行。",
+                    "{client}: this exit could not be located: the location services did not agree on its zone (it is not looked up again for an hour unless you press Check Now), or could not be reached through this node. Choose another node; Check Now asks them again. Setting the zone by hand does not let the protected apps run: they run only once a measured exit is verified.")
         case .adFollowTitle: return ("让 ZoneCloak 重新跟随出口", "Let ZoneCloak follow the exit again")
         case .adFollowText:
             return ("一小时内出口所在地区变化了不止一次，跟随已停止。管理员可以让 ZoneCloak 重新跟随出口。",
