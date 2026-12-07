@@ -17,6 +17,9 @@ import ZCCore
 /// stands and whether its original may be forgotten, never the file read again; a write locationd
 /// was not seen to take up is finished by a restart alone, at the start, at an administrator's
 /// word, and at the next restore (`HelperFixes.restartsLocationdAlone`, `restoreRestartsLocationd`).
+/// A write over a file that was ahead of locationd (it held a write of the helper's that locationd
+/// never read) is never undone: the value it replaces is not what locationd holds
+/// (`LocationWrite.fileAhead`).
 ///
 /// Runs on the fixes queue; the record and the fixes' state are touched on the core queue only
 /// (`core.sync` from here; the core queue never waits for this one).
@@ -66,16 +69,20 @@ extension Helper {
                 if HelperFixes.keepOriginals(of: steps, facts: facts, in: &record.originals, at: now) { saveRecord() }
                 return HelperFixes.originalsKept(for: steps, in: record.originals)
             }
+            // An original for Location Services on record: "off" in the file is the helper's own
+            // write, whatever became of the fix's status since.
+            let locationOnRecord: Bool = core.sync { self.record.originals.locationServices != nil }
             var carried: [FixStep] = []
             var location = LocationAttempt.nothing
             for step in doable {
-                if carryOut(step, location: &location) { carried.append(step) }
+                if carryOut(step, restoring: false, location: &location) { carried.append(step) }
             }
             // Off in locationd's file already, and never seen to go off: an earlier write that
             // locationd did not take up (0.3.0's, or one whose restart did not work). No step is
             // planned for it, so only the restart is left to do (review BRANCH-HELPER-2).
             if HelperFixes.restartsLocationdAlone(scope: scope, tried: apply, steps: steps, status: previous[.locationServicesOff],
-                                                  agentReading: agentLocation, file: Helper.locationServicesFromFile()) {
+                                                  originalOnRecord: locationOnRecord, agentReading: agentLocation,
+                                                  file: Helper.locationServicesFromFile()) {
                 let outcome = FixReading.restartLocationd()
                 log.write("Location Services read off in locationd's preferences and were not seen to go off; " + outcome.logText)
                 location = .restartedAlone(outcome)
@@ -142,6 +149,7 @@ extension Helper {
     /// Location Services are back only once locationd has read the original: written back without
     /// a restart seen to work, they keep their original on record and a mark that the restart is
     /// owed (`HelperFixState.locationRestartOwed`), and the next pass restarts locationd alone.
+    /// What the pass did about them is the state's to take in (`HelperFixState.tookBack`).
     private func takeBack(_ fixes: Set<FixID>, current: inout FixFacts) -> [FixTarget] {
         let record = core.sync { HelperFixes.fixRecord(originals: self.record.originals, current: current) }
         let owed = core.sync { self.fixState.locationRestartOwed }
@@ -149,7 +157,7 @@ extension Helper {
         var done: [FixTarget] = []
         var location = LocationAttempt.nothing
         for step in restore.steps {
-            if carryOut(step, location: &location) { done.append(step.target) }
+            if carryOut(step, restoring: true, location: &location) { done.append(step.target) }
         }
         if HelperFixes.restoreRestartsLocationd(owed: owed, record: record, current: current, fixes: fixes) {
             let outcome = FixReading.restartLocationd()
@@ -161,15 +169,12 @@ extension Helper {
         // Forget only what reads as its original now (put back here, or back before): a setting
         // that still holds the helper's value keeps its original on record, to be tried again. So
         // do Location Services while their restart is owed.
-        let stillOwed = HelperFixes.restartOwed(afterRestore: location, before: owed)
+        let stillOwed: Bool = core.sync {
+            if self.fixState.tookBack(location) { self.saveFixes() }
+            return self.fixState.locationRestartOwed
+        }
         let back = HelperFixes.settled(record: record, current: current, fixes: fixes, locationRestartOwed: stillOwed)
         if !restore.conflicts.isEmpty { log.write("\(restore.conflicts.count) settings were changed by somebody since: left as they are") }
-        if stillOwed != owed {
-            core.sync {
-                self.fixState.locationRestartOwed = stillOwed
-                saveFixes()
-            }
-        }
         if !back.isEmpty {
             core.sync {
                 HelperFixes.forget(back, remaining: record, in: &self.record.originals)
@@ -181,11 +186,18 @@ extension Helper {
 
     /// Carries one step out; `true` when it was made. A Location Services step is more than made or
     /// not (`LocationWrite.Result`): what it came to is left in `location`, for the pass to judge by.
+    /// `restoring` says which pass asks, the fix or its restore: the two tell by different signs
+    /// whether locationd's file is ahead of locationd, which is when a write is never undone
+    /// (`LocationWrite.fileAhead`). The signs are read here, as they stand when the step is made.
     /// On the fixes queue.
-    private func carryOut(_ step: FixStep, location: inout LocationAttempt) -> Bool {
+    private func carryOut(_ step: FixStep, restoring: Bool, location: inout LocationAttempt) -> Bool {
         guard let command = HelperFixes.command(for: step) else { return false }
         guard case .locationServices(let on) = command else { return FixReading.execute(command, log: log) }
-        let result = FixReading.setLocationServices(on, log: log)
+        let ahead: Bool = core.sync {
+            LocationWrite.fileAhead(restoring: restoring, writing: on, restartOwed: self.fixState.locationRestartOwed,
+                                    neverTook: self.fixState.locationNeverTook, agentReading: self.report?.locationServicesEnabled)
+        }
+        let result = FixReading.setLocationServices(on, fileAhead: ahead, log: log)
         location = .wrote(result)
         return result.made
     }
@@ -320,7 +332,9 @@ enum FixReading {
         case .run(let path, let arguments):
             return Runner.run(path, arguments, timeout: 30).succeeded
         case .locationServices(let on):
-            return setLocationServices(on, log: log).made
+            // The passes go through `Helper.carryOut`, which knows whether the file is ahead of
+            // locationd; asked here, nothing says so, and the write is undone where nothing stops.
+            return setLocationServices(on, fileAhead: false, log: log).made
         case .cityKey(let name, let value):
             var plist: CFPropertyList?
             if let data = value {
@@ -337,15 +351,18 @@ enum FixReading {
     /// `LocationWrite.finish`'s to say: where nothing could be stopped, locationd runs on with the
     /// old setting, and the write is undone so that the file says what locationd holds (the two
     /// values of a step are the two states of the switch, so the old one is the other one).
+    /// Not so where the file was ahead of locationd before the write (`fileAhead`, as
+    /// `LocationWrite.fileAhead` says): the value written is then the one locationd holds, and the
+    /// write stands, with a restart still owed.
     /// Logged in words only. For the fix, the agent's reading within ten seconds then says whether
     /// it took effect.
-    static func setLocationServices(_ on: Bool, log: HelperLog) -> LocationWrite.Result {
+    static func setLocationServices(_ on: Bool, fileAhead: Bool, log: HelperLog) -> LocationWrite.Result {
         guard writeLocationPreference(on) else {
             log.write("Location Services: " + LocationWrite.Result.notWritten.logText)
             return .notWritten
         }
         let restart = restartLocationd()
-        let result = LocationWrite.finish(restart: restart) { writeLocationPreference(!on) }
+        let result = LocationWrite.finish(restart: restart, fileAhead: fileAhead) { writeLocationPreference(!on) }
         log.write("Location Services: the write took; " + restart.logText + "; " + result.logText)
         return result
     }
@@ -399,17 +416,20 @@ enum FixReading {
         let result = Runner.run("/bin/launchctl", ["print", LocationdRestart.target], timeout: 10)
         let service: LaunchctlParse.Service = result.timedOut ? .unknown : LaunchctlParse.service(status: result.status, output: result.output)
         guard service == .unknown else { return (service, LaunchctlParse.program(result.output)) }
-        // Every process whose kernel name is locationd's, with its path and whether it still runs
-        // a program: one that cannot be told to be locationd or not makes the answer "unknown",
-        // never "not running" (`LocationdRestart.service(inTable:)`).
+        // Every process whose kernel name is locationd's, with its path: one that cannot be told
+        // to be locationd or not makes the answer "unknown", never "not running"
+        // (`LocationdRestart.service(inTable:)`).
         guard let table = ProcessTable.list() else { return (.unknown, nil) }
         var seen: [LocationdRestart.Seen] = []
         for process in table where process.name == "locationd" {
-            // The path first: a process gone since the list was read then has neither, and is
-            // left out; one still there without a readable path is kept, as doubtful.
+            // The path first: a process gone since the list was read then has neither a path nor
+            // a run state, and is left out; one still there without a readable path is kept, as
+            // doubtful. A zombie reads as gone too and is left out, which is right, as it runs
+            // nothing: `runState` asks proc_pidinfo without its zombie lookup (argument 0), and
+            // the kernel then answers "no such process" for one.
             let path = ProcessTable.path(process.pid)
-            guard let state = ProcessTable.runState(process.pid) else { continue }
-            seen.append(LocationdRestart.Seen(pid: process.pid, uid: process.uid, path: path, zombie: state.status == ProcessTable.zombie))
+            guard ProcessTable.runState(process.pid) != nil else { continue }
+            seen.append(LocationdRestart.Seen(pid: process.pid, uid: process.uid, path: path))
         }
         return (LocationdRestart.service(inTable: seen, accountUID: account), nil)
     }
