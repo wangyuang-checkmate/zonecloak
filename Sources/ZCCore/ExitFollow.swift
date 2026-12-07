@@ -30,6 +30,11 @@ import Foundation
 //   follow    The zone is followed and the exit proposed to the helper, unless the zone has just
 //             flipped (unstable) or has changed too often (stopped following).
 //
+// A service that answered 403 or 429 is left alone for an hour. A check that cannot finish without
+// such a service asks it once more in two cases: the user asked for the check (Check Now), or the
+// exit is another one than those the service refused (the user chose another node). The window
+// tells the user to do just that, so it has to work (field review LOCK-3).
+//
 // The address of an exit exists only in this machine's memory and in the requests and proposals
 // it hands out. `IPAddress` cannot be encoded, and nothing here prints an address, a zone, a
 // country, a network number or a node name: an exit that turns out to be this Mac's own network
@@ -296,6 +301,13 @@ public struct ExitFollowState: Equatable, Sendable {
     var regionChanges: [Timestamp] = []
     /// An address the services could not agree on.
     var undecided: Undecided?
+    /// For each geolocation service that is cooling down, the exits it refused: it was the exit
+    /// that asked, so the refusal may be about that exit and not about this Mac. Empty for a
+    /// cool-down read from disk (nobody knows the exit any more) and for an echo service (it
+    /// refused before any address was known). In memory only, like every address.
+    var refusedExits: [String: [IPAddress]] = [:]
+    /// How many checks in a row ended with the exit's address changing while it was looked at.
+    var movedInARow = 0
     /// A network change, a wake or the path becoming clear waits for the network until then.
     var settleUntil: Timestamp?
     var manualPending = false
@@ -334,6 +346,11 @@ public struct ExitFollowState: Equatable, Sendable {
         var recheckAt: Timestamp?
         /// Usable geolocation answers, in the order they arrived.
         var votes: [Vote] = []
+        /// The user asked for this check: where it cannot finish without a service that is
+        /// cooling down, that service is asked once more.
+        var manual = false
+        /// Geolocation services this check asks although they are cooling down.
+        var lifted: Set<String> = []
     }
 
     enum Purpose: Equatable, Sendable {
@@ -388,6 +405,12 @@ public struct ExitFollowState: Equatable, Sendable {
     public var isChecking: Bool { check != nil }
 
     public var exitState: ExitState { status.exitState }
+
+    /// Check after check ended with the exit's address changing while it was looked at: not an
+    /// exit that happened to move once (the next check settles that), but one that is another
+    /// address at every connection, as under a group that spreads the load over its nodes. No
+    /// check will ever locate it (field review LOCK-4).
+    public var keepsMoving: Bool { status == .failed(.exitMoved) && movedInARow >= ExitFollow.movesInARowThatLast }
 }
 
 // MARK: - The machine
@@ -399,6 +422,14 @@ public enum ExitFollow {
 
     /// A check considers at most this many configured endpoints; a longer list is cut off.
     static let maxEndpoints = 32
+
+    /// From this many checks in a row that saw the exit move, the exit keeps moving
+    /// (`ExitFollowState.keepsMoving`).
+    public static let movesInARowThatLast = 2
+
+    /// A geolocation service that has refused this many exits within one cool-down refuses this
+    /// Mac, whatever the exit: no further exit has it asked again before the cool-down ends.
+    static let refusedExitsAllowed = 3
 
     /// Advances the machine by one event and returns what the caller has to do, in order. When the
     /// persisted part changed, `.persist` comes first; a changed status comes as `.status`, after
@@ -640,8 +671,13 @@ private struct ExitFollowStepper {
 
         case .manualCheck:
             resumeFollowing()
-            // A check under way is the answer; while requests are stopped there is none to give.
-            if s.check == nil, s.gateOpen { s.manualPending = true }
+            // A check under way is the answer, and the user's own from here on; while requests
+            // are stopped there is none to give.
+            if s.check != nil {
+                s.check?.manual = true
+            } else if s.gateOpen {
+                s.manualPending = true
+            }
 
         case .answer(let requestID, let result):
             // Not waited for: an abandoned check, a request that already timed out, a repeat.
@@ -683,6 +719,8 @@ private struct ExitFollowStepper {
 
     /// The status after something that leaves the exit unknown. Stopped following stays.
     private mutating func unconfirm() {
+        // Another network or another node: how the exit moved before says nothing about this one.
+        s.movedInARow = 0
         guard !s.persisted.stoppedFollowing else { return }
         s.status = .unconfirmed
     }
@@ -703,6 +741,25 @@ private struct ExitFollowStepper {
     private func available(_ slot: Slot) -> Bool {
         guard let until = s.persisted.cooldowns[slot.endpoint.id] else { return true }
         return now >= until
+    }
+
+    /// The echo endpoint to ask next in this check: the first that has not failed in it and is
+    /// not cooling down. The user's own check asks one that is cooling down rather than give up,
+    /// each at most once: it fails in this check when it refuses again.
+    private func nextEcho(_ check: State.Check) -> Slot? {
+        let untried = echoes.filter { !check.failed.contains($0.endpoint.id) }
+        return untried.first(where: available) ?? (check.manual ? untried.first : nil)
+    }
+
+    /// Whether a geolocation service that is cooling down may be asked about `address` all the
+    /// same, by a check that cannot locate the exit without it. The user's own check may ask any.
+    /// Otherwise only a service that refused other exits than this one, and no more than a few:
+    /// asking again from the exit it refused only makes a rate limit worse, and a service that
+    /// refuses exit after exit refuses this Mac.
+    private func mayLift(_ slot: Slot, for address: IPAddress, manual: Bool) -> Bool {
+        if manual { return true }
+        guard let refused = s.refusedExits[slot.endpoint.id], !refused.isEmpty else { return false }
+        return !refused.contains(address) && refused.count < ExitFollow.refusedExitsAllowed
     }
 
     private mutating func send(_ slot: Slot, _ purpose: State.Purpose, about address: IPAddress? = nil) {
@@ -727,6 +784,14 @@ private struct ExitFollowStepper {
             // The service refuses this client or is rate-limiting it: asking again only makes that
             // worse. A timeout cools nothing: the same endpoint may well answer the next check.
             s.persisted.cooldowns[flight.endpoint] = now + cooldown
+            // Which exit a geolocation service refused is kept in memory, never on disk.
+            if flight.purpose == .locate, let address = s.check?.address {
+                var refused = s.refusedExits[flight.endpoint] ?? []
+                if !refused.contains(address) { refused.append(address) }
+                s.refusedExits[flight.endpoint] = refused
+            } else {
+                s.refusedExits[flight.endpoint] = nil
+            }
         }
         switch flight.purpose {
         case .echo:
@@ -773,7 +838,7 @@ private struct ExitFollowStepper {
 
     private mutating func askEcho() {
         guard let check = s.check else { return }
-        guard let next = echoes.first(where: { available($0) && !check.failed.contains($0.endpoint.id) }) else {
+        guard let next = nextEcho(check) else {
             conclude(.failed(.unreachable))
             return
         }
@@ -834,7 +899,7 @@ private struct ExitFollowStepper {
         // The first endpoint that has not failed in this check is the one that gave the address:
         // the same route as a moment ago. Should it fail now, the next one, since in global mode
         // every host is reached through the same node.
-        guard let next = echoes.first(where: { available($0) && !check.failed.contains($0.endpoint.id) }) else {
+        guard let next = nextEcho(check) else {
             conclude(.failed(.unreachable))
             return
         }
@@ -845,8 +910,18 @@ private struct ExitFollowStepper {
     // MARK: Locating
 
     private mutating func locate() {
+        guard let check = s.check, let address = check.address else { return }
         // Before anyone is told the address: can two services be asked at all?
-        guard locators.filter(available).count >= 2 else {
+        var ready = locators.filter(available).count
+        if ready < 2 {
+            // Not without a service that is cooling down. While two others can be asked, such a
+            // service is left alone whatever the exit and whoever asks; a check that cannot
+            // locate the exit otherwise asks those it may (`mayLift`), once.
+            let lifted = locators.filter { !available($0) && mayLift($0, for: address, manual: check.manual) }.map(\.endpoint.id)
+            s.check?.lifted = Set(lifted)
+            ready += lifted.count
+        }
+        guard ready >= 2 else {
             conclude(.failed(.noAgreement))
             return
         }
@@ -871,7 +946,10 @@ private struct ExitFollowStepper {
         // A pair needs an answer still to come, and two answers in all.
         while !(pending >= 1 && check.votes.count + pending >= 2) {
             let asked = s.check?.asked ?? []
-            guard let next = locators.first(where: { available($0) && !asked.contains($0.endpoint.id) }) else {
+            let lifted = s.check?.lifted ?? []
+            guard let next = locators.first(where: {
+                (available($0) || lifted.contains($0.endpoint.id)) && !asked.contains($0.endpoint.id)
+            }) else {
                 notLocated()
                 return
             }
@@ -952,6 +1030,8 @@ private struct ExitFollowStepper {
         guard s.check != nil else { return }
         s.check = nil
         s.status = status
+        // Counted to the number that matters and no further.
+        s.movedInARow = status == .failed(.exitMoved) ? min(s.movedInARow + 1, ExitFollow.movesInARowThatLast) : 0
         s.lastCheckEnded = now
         s.checksDone += 1
         let wait: Double
@@ -1008,11 +1088,13 @@ private struct ExitFollowStepper {
         guard s.check == nil, let due = nextCheck(), now >= due else { return }
         // This check serves every reason there was for one. A settle delay that has not passed
         // stays: the check it stands for is still to come.
+        let manual = s.manualPending
         s.manualPending = false
         s.nodePending = false
         if let until = s.settleUntil, now >= until { s.settleUntil = nil }
         s.persisted.cooldowns = s.persisted.cooldowns.filter { now < $0.value }
-        s.check = State.Check()
+        s.refusedExits = s.refusedExits.filter { s.persisted.cooldowns[$0.key] != nil }
+        s.check = State.Check(manual: manual)
         askEcho()
     }
 
