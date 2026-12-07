@@ -1,0 +1,20 @@
+{
+ "agentPidAfter": "1627",
+ "agentPidBefore": "1444",
+ "backgroundItemLinesAfter": "0",
+ "backgroundItemLinesBefore": "0",
+ "bootstrapStatus": 0,
+ "identity": "id: 0 ppid: 1",
+ "jobRan": true,
+ "kickstartStatus": "0",
+ "ranPastItsOwnBootout": false,
+ "stillLoadedAfterSelfBootout": false,
+ "swap": {
+  "aside-status": "0",
+  "back-status": "0",
+  "new-in-place": "yes",
+  "old-back": "yes",
+  "place-status": "0",
+  "undo-status": "0"
+ }
+}
