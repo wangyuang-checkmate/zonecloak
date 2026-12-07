@@ -33,7 +33,10 @@ import Foundation
 // A service that answered 403 or 429 is left alone for an hour. A check that cannot finish without
 // such a service asks it once more in two cases: the user asked for the check (Check Now), or the
 // exit is another one than those the service refused (the user chose another node). The window
-// tells the user to do just that, so it has to work (field review LOCK-3).
+// tells the user to do just that, so it has to work (field review LOCK-3). "Cannot finish" is
+// found out as the check goes, not only when it begins: fewer than two services that can be
+// asked, or two that were asked and did not settle the exit, because they disagree or one of them
+// gave no answer (second review round).
 //
 // The address of an exit exists only in this machine's memory and in the requests and proposals
 // it hands out. `IPAddress` cannot be encoded, and nothing here prints an address, a zone, a
@@ -914,9 +917,9 @@ private struct ExitFollowStepper {
         // Before anyone is told the address: can two services be asked at all?
         var ready = locators.filter(available).count
         if ready < 2 {
-            // Not without a service that is cooling down. While two others can be asked, such a
-            // service is left alone whatever the exit and whoever asks; a check that cannot
-            // locate the exit otherwise asks those it may (`mayLift`), once.
+            // Not without a service that is cooling down: the check asks those it may (`mayLift`),
+            // once. While two others can be asked, such a service is left alone at first, whatever
+            // the exit and whoever asks; `weigh` turns to it when those two did not settle the exit.
             let lifted = locators.filter { !available($0) && mayLift($0, for: address, manual: check.manual) }.map(\.endpoint.id)
             s.check?.lifted = Set(lifted)
             ready += lifted.count
@@ -932,6 +935,7 @@ private struct ExitFollowStepper {
     /// Looks at the answers so far. Decides as soon as two agree, asks one more service whenever
     /// those still to come could no longer make a pair, and gives up when none is left. Two are
     /// asked at first: the fewest that can decide, and the fewest third parties told the address.
+    /// A service that is cooling down comes last, and only if it may be asked at all (`mayLift`).
     private mutating func weigh() {
         guard let check = s.check, check.phase == .locate, let address = check.address else { return }
         if let pair = ExitFollowStepper.agreement(check.votes) {
@@ -947,13 +951,22 @@ private struct ExitFollowStepper {
         while !(pending >= 1 && check.votes.count + pending >= 2) {
             let asked = s.check?.asked ?? []
             let lifted = s.check?.lifted ?? []
-            guard let next = locators.first(where: {
-                (available($0) || lifted.contains($0.endpoint.id)) && !asked.contains($0.endpoint.id)
-            }) else {
+            let manual = s.check?.manual ?? false
+            let unasked = locators.filter { !asked.contains($0.endpoint.id) }
+            if let next = unasked.first(where: { available($0) || lifted.contains($0.endpoint.id) }) {
+                send(next, .locate, about: address)
+            } else if let cooling = unasked.first(where: { !available($0) && mayLift($0, for: address, manual: manual) }) {
+                // The services that could be asked did not settle the exit: they disagree, or one
+                // of them did not answer (a timeout cools nothing, so it counted when the check
+                // began). Before giving up, a service that is cooling down is asked on the same
+                // terms as at the start (`mayLift`), once in this check. Only now: while the
+                // others could still make a pair it was left alone.
+                s.check?.lifted.insert(cooling.endpoint.id)
+                send(cooling, .locate, about: address)
+            } else {
                 notLocated()
                 return
             }
-            send(next, .locate, about: address)
             pending += 1
         }
     }
