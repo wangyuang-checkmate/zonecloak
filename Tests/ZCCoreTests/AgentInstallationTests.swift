@@ -429,22 +429,29 @@ final class AgentInstallationTests: XCTestCase {
         XCTAssertTrue(store.holdsLock, "it took the state directory again")
         XCTAssertEqual(waiting(), [], "the wish for a window that is open here is taken back")
         XCTAssertEqual(host.leftToJob.count, 0)
+        let shortly = "launchd did not start its job: this process stays the agent, and asks again shortly"
         let again = "launchd did not start its job: this process stays the agent, and asks again in a minute"
-        XCTAssertTrue(host.lines.contains(again), "\(host.lines)")
-        // It goes on as the agent, and leaves launchd alone for a minute.
+        XCTAssertTrue(host.lines.contains(shortly), "\(host.lines)")
+        // It goes on as the agent, and leaves launchd alone for some seconds: the refusal may be
+        // the installer's, which waits some twenty for this copy to leave.
         let sent = host.sent.count
         let looks = host.jobLooks
-        advance(agent, 50)
+        advance(agent, 8)
         XCTAssertGreaterThan(host.sent.count, sent)
         XCTAssertEqual(host.kickstarts, 1)
         XCTAssertEqual(host.jobLooks, looks)
-        // Then it asks again, once a minute, three times at most in this run.
-        advance(agent, 15)
+        advance(agent, 7)
         XCTAssertEqual(host.kickstarts, 2)
         XCTAssertEqual(host.jobLooks, looks + 1)
-        advance(agent, 130)
+        // Refused again: once a minute from here, three times at most in this run.
+        advance(agent, 50)
+        XCTAssertEqual(host.kickstarts, 2)
+        advance(agent, 15)
+        XCTAssertEqual(host.kickstarts, 3)
+        advance(agent, 70)
         XCTAssertEqual(host.kickstarts, 4)
-        XCTAssertEqual(host.lines.filter { $0 == again }.count, 3)
+        XCTAssertEqual(host.lines.filter { $0 == shortly }.count, 1)
+        XCTAssertEqual(host.lines.filter { $0 == again }.count, 2)
         XCTAssertTrue(host.lines.contains("launchd did not start its job: this process stays the agent, and does not ask again in this run"),
                       "\(host.lines)")
         let after = host.jobLooks
@@ -467,10 +474,11 @@ final class AgentInstallationTests: XCTestCase {
         XCTAssertEqual(host.kickstarts, 1)
         XCTAssertFalse(agent.leftToJob)
         host.launchdRefuses = false
-        advance(agent, 50)
+        advance(agent, 8)
         XCTAssertFalse(agent.leftToJob, "not before the pause is over")
-        advance(agent, 15)
-        XCTAssertTrue(agent.leftToJob, "the next try, a minute later")
+        // Within the twenty seconds the installer waits for a copy from elsewhere to leave.
+        advance(agent, 7)
+        XCTAssertTrue(agent.leftToJob, "the next try, some seconds later")
         XCTAssertEqual(host.kickstarts, 2)
         XCTAssertFalse(store.holdsLock)
         XCTAssertEqual(host.leftToJob.first?.askedForWindow, true)

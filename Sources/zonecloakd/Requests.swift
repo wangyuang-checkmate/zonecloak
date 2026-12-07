@@ -182,7 +182,7 @@ extension Helper {
             core.async {
                 switch result {
                 case .success(let resolved):
-                    if kept > 0 { self.log.write("protected apps that cannot be resolved now, kept as they were protected: \(kept)") }
+                    if kept > 0 { self.log.write("protected apps that are gone from their place, kept as they were protected: \(kept)") }
                     completion(resolved)
                 case .failure(let failure):
                     self.log.write("the protected list was refused: \(failure.rawValue)")

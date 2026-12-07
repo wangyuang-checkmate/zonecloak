@@ -282,14 +282,37 @@ final class ClientSystemProxyTests: XCTestCase {
             XCTAssertEqual(found.believed, clashx)
             XCTAssertEqual(clientReasons(found.observation), [])
         }
-        // Beside a client that does not say its TUN it is one answer of two: they disagree, and
-        // neither is believed. Its rule mode gets no say over the other's global mode.
-        let unsaid = answers([surgePort: ["/v1/outbound": ok(#"{"mode":"proxy"}"#)], vergeSocket: kept])
+        // Beside a client that does not say its TUN (Surge, sing-box) the one that may carry the
+        // tunnel is read, in whatever mode: the kept core has no say, and does not turn the two
+        // into answers that disagree (which would leave no client reason at all).
+        let surgeGlobal = answers([surgePort: ["/v1/outbound": ok(#"{"mode":"proxy"}"#)], vergeSocket: kept])
+        let surgeRule = answers([surgePort: ["/v1/outbound": ok(#"{"mode":"rule"}"#)], vergeSocket: kept])
+        let keptGlobal = answers([surgePort: ["/v1/outbound": ok(#"{"mode":"rule"}"#)],
+                                  vergeSocket: mihomo(configs(mode: "global", tun: true, mixed: 7897))])
         for candidates in [[surge, verge], [verge, surge]] {
-            let found = ClientProbe.examine(running: [], candidates: candidates, tunInterface: "utun5", systemProxyPorts: [7897],
-                                            fetch: unsaid)
-            XCTAssertEqual(found.observation.status, .conflicting)
-            XCTAssertNil(found.believed)
+            var found = ClientProbe.examine(running: [], candidates: candidates, tunInterface: "utun5", systemProxyPorts: [7897],
+                                            fetch: surgeGlobal)
+            XCTAssertEqual(found.believed, surge)
+            XCTAssertEqual(clientReasons(found.observation), [])
+            found = ClientProbe.examine(running: [], candidates: candidates, tunInterface: "utun5", systemProxyPorts: [7897],
+                                        fetch: surgeRule)
+            XCTAssertEqual(found.believed, surge)
+            XCTAssertEqual(clientReasons(found.observation), [.clientNotGlobal], "the carrier's rule mode still holds the apps")
+            found = ClientProbe.examine(running: [], candidates: candidates, tunInterface: "utun5", systemProxyPorts: [7897],
+                                        fetch: keptGlobal)
+            XCTAssertEqual(found.believed, surge)
+            XCTAssertEqual(clientReasons(found.observation), [.clientNotGlobal], "whatever the kept core's mode")
+        }
+        // Two kept cores that disagree (the HTTP entries at one, the SOCKS entry at another, each
+        // with its TUN on under a name that is not the route's): one is taken, the one in rule
+        // mode first, as for two with their TUN off.
+        let two = answers([vergeSocket: mihomo(configs(mode: "global", tun: true, mixed: 7897)),
+                           strayPort: mihomo(configs(mode: "rule", tun: true, device: "utun1024", socks: 7891))])
+        for candidates in [[stray, verge], [verge, stray]] {
+            let found = ClientProbe.examine(running: [], candidates: candidates, tunInterface: "utun5", systemProxyPorts: [7897, 7891],
+                                            fetch: two)
+            XCTAssertEqual(found.believed, stray)
+            XCTAssertEqual(clientReasons(found.observation), [.clientNotGlobal])
         }
         // A core with its TUN off that the system proxy points at still goes before it: that one's
         // clientTunOff holds whatever this one says.

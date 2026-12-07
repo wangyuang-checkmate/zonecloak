@@ -125,12 +125,13 @@ public enum ClientProbe {
     ///   Of several such cores that disagree (the HTTP entry at one, the SOCKS entry at another)
     ///   one is still taken, since the TUN of each is off: one that does not send everything
     ///   through a node before one that does, then the one tried first.
-    /// - Otherwise only answers from a core that may carry the tunnel's traffic (`mayCarry`) or
-    ///   that the system proxy points at count, and one that names the tunnel goes before one
-    ///   that does not. A core the system proxy points at whose TUN is on under another name
-    ///   (another VPN took the routes afterwards) still takes the connections of the apps that
-    ///   follow the proxy: its mode stands when it is the only answer. It goes before no other
-    ///   answer: it carries no clientTunOff, the one reason that holds whatever the others say.
+    /// - Otherwise only answers from a core that may carry the tunnel's traffic (`mayCarry`)
+    ///   count, and one that names the tunnel goes before one that does not.
+    /// - With no such answer, a core the system proxy points at whose TUN is on under another
+    ///   name (another VPN took the routes afterwards) still takes the connections of the apps
+    ///   that follow the proxy: its mode stands. It goes before no answer that may carry the
+    ///   tunnel and does not count beside one: it carries no clientTunOff, the one reason that
+    ///   holds whatever the others say. Of several that disagree one is taken as above.
     /// When none is left, nothing was read.
     public static func examine(running: [KnownClient], candidates: [ClientCandidate], tunInterface: String? = nil,
                                systemProxyPorts: Set<Int> = [], fetch: Fetch) -> ClientExamination {
@@ -162,9 +163,22 @@ public enum ClientProbe {
                 // on under another name, and no system proxy pointing at it, nothing reaches it.
                 // A default route that is not a tunnel sets nothing aside: a client with its TUN
                 // off may be carrying traffic through the system proxy.
-                answers = answers.filter { mayCarry($0.state, through: tunnel) || proxied($0.proxyPorts) }
-                let naming = answers.filter { $0.state.tunDevice == tunnel }
-                if !naming.isEmpty { answers = naming }
+                let carrying = answers.filter { mayCarry($0.state, through: tunnel) }
+                if !carrying.isEmpty {
+                    answers = carrying
+                    let naming = answers.filter { $0.state.tunDevice == tunnel }
+                    if !naming.isEmpty { answers = naming }
+                } else {
+                    // Nobody may carry the tunnel's traffic. A core the system proxy points at
+                    // with its TUN on under another name stands then, and only then: beside an
+                    // answer that may carry the tunnel it would differ from it in every case
+                    // (its TUN is on, a Surge or a sing-box does not say), and two answers that
+                    // disagree are no client reason at all. Several such cores that disagree are
+                    // settled as the TUN-off ones above.
+                    let kept = answers.filter { proxied($0.proxyPorts) }
+                    let taken = kept.first(where: { !$0.state.sendsEverythingThroughANode }) ?? kept.first
+                    answers = kept.filter { $0.state == taken?.state }
+                }
             }
         }
         let ids = running.map(\.id)

@@ -63,8 +63,9 @@ enum CommandLineTool {
     }
 
     /// Has launchd start the agent's job now. Without -k: an agent of the job's that runs is left
-    /// as it is. `false` when launchd refused. Asked only of a job whose process does not run
-    /// (`LaunchPolicy.jobStartsTheAgent`).
+    /// as it is. `false` when launchd refused. Asked of a job whose process does not run
+    /// (`LaunchPolicy.jobStartsTheAgent`), and of one seen running from the directory this copy
+    /// held that did not take it within `LaunchPolicy.bounceWait` (that process was on its way out).
     static func kickstartAgentJob() -> Bool {
         SystemFacts.run("/bin/launchctl", ["kickstart", "gui/\(getuid())/\(HelperNames.agentLabel)"], timeout: 10).status == 0
     }
