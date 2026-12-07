@@ -140,4 +140,20 @@ final class Review031ServiceTests: XCTestCase {
         XCTAssertEqual(stoppedBySignal, [])
         XCTAssertEqual(second.snapshot.whatToDo, [.install])
     }
+
+    /// A read of the client that takes long delays the next one (they go one at a time), and with
+    /// it the moment a new node is seen: the log says how long it took, and nothing of what it read.
+    func testAReadOfTheClientThatTakesLongIsSaidInTheLog() {
+        let agent = service()
+        advance(agent, 5)
+        XCTAssertFalse(host.lines.contains { $0.contains("the client took") }, "quick reads are not logged")
+        // Shorter than the pause between reads: the fake answers within the step that asked.
+        host.clientReadTakes = 1.25
+        advance(agent, 6)
+        let slow = host.lines.filter { $0.contains("the client took") }
+        XCTAssertFalse(slow.isEmpty)
+        XCTAssertTrue(slow.allSatisfy { $0 == "reading the client took 1.2 s" || $0 == "reading the client took 1.3 s"
+                                        || $0 == "discovering the client took 1.2 s" || $0 == "discovering the client took 1.3 s" }, "\(slow)")
+        host.clientReadTakes = 0
+    }
 }

@@ -119,7 +119,8 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     }
 
     private func confirmQuit() -> Bool {
-        let question = MenuModel.quitQuestion(language: state().language)
+        // As the window asks it: a copy that is not installed is not said to start again.
+        let question = MenuModel.quitQuestion(state())
         let alert = NSAlert()
         alert.messageText = question.title
         alert.informativeText = question.text

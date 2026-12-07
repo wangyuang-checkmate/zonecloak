@@ -891,7 +891,12 @@ z3_thaw() {
 z3_node() {
   # Not held to the drop's limit: the agent sees a new node at its next read of the client (every
   # 2 s) and tells the helper at once. Recorded in data/z3-node-freeze.json.
-  timed_stop node-freeze 5 select_node "Z3 Node B" || { echo "a new node did not freeze the protected apps"; return 1; }
+  if ! timed_stop node-freeze 5 select_node "Z3 Node B"; then
+    echo "a new node did not freeze the protected apps"
+    # What the agent was doing: a slow read of the client is in its log.
+    tail -n 15 "$state"/logs/*.log 2>/dev/null
+    return 1
+  fi
   wait_protected running 240 node-thaw || { echo "the apps did not run again once the new node was confirmed"; return 1; }
 }
 

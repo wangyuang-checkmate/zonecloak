@@ -124,6 +124,8 @@ public final class AgentService {
     /// moves 0.2.x's files (the installer hands their list to the helper) nor makes its fixes
     /// (field review INST-1, INST-2). For the window, to say that ZoneCloak is not installed.
     public private(set) var helperIsInstalled = false
+    /// A read of the client that took this long is worth a line in the log.
+    static let slowClientRead: Double = 1
     /// Whether `helperIsInstalled` was looked at yet: before `start` the menu and the window may
     /// already ask, and "not known" is not "not installed".
     private var lookedForHelper = false
@@ -368,7 +370,17 @@ public final class AgentService {
     private func carryOut(_ action: ProtectionAgentAction) {
         switch action {
         case .readClient(let full):
-            host.readClient(full: full) { [weak self] observation in self?.step(.clientRead(observation, full: full)) }
+            // A read that takes long keeps the next one waiting (one at a time), and a new node is
+            // seen that much later: said in the log, with nothing of what was read.
+            let began = host.now().mono
+            host.readClient(full: full) { [weak self] observation in
+                guard let self = self else { return }
+                let took = self.host.now().mono - began
+                if took >= AgentService.slowClientRead {
+                    self.host.log("\(full ? "discovering" : "reading") the client took \(String(format: "%.1f", took)) s")
+                }
+                self.step(.clientRead(observation, full: full))
+            }
         case .send(let request):
             host.send(request) { [weak self] reply in
                 // A status that carries self-test verdicts has the helper's latest ones.
