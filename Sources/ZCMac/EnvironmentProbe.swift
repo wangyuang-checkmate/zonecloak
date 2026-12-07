@@ -109,7 +109,18 @@ public enum EnvironmentProbe {
 
     /// The system proxy, and whether something listens where it points.
     static func proxy() -> EnvironmentFacts.Proxy {
-        guard let settings = CFNetworkCopySystemProxySettings()?.takeRetainedValue() as? [String: Any] else { return .none }
+        guard let settings = proxySettings() else { return .none }
+        // Whether anything listens is only looked at when there is a proxy on this Mac.
+        let local = !settings.automatic && settings.entries.contains { EnvironmentParse.isLoopback($0.host) }
+        let check = local ? listeningCheck().check : { _ in false }
+        return EnvironmentParse.proxy(entries: settings.entries, automatic: settings.automatic, isListening: check)
+    }
+
+    /// The system proxy as the settings have it: the entries that are on (web, secure web,
+    /// SOCKS), whether auto-configuration (a script or discovery) is on, and the address of the
+    /// script when one is on. Reading it touches nothing. `nil` when the system hands nothing over.
+    static func proxySettings() -> (entries: [EnvironmentParse.ProxyEntry], automatic: Bool, scriptURL: String?)? {
+        guard let settings = CFNetworkCopySystemProxySettings()?.takeRetainedValue() as? [String: Any] else { return nil }
         func on(_ key: CFString) -> Bool { ((settings[key as String] as? NSNumber)?.intValue ?? 0) != 0 }
         func entry(_ enable: CFString, _ host: CFString, _ port: CFString) -> EnvironmentParse.ProxyEntry? {
             guard on(enable), let name = settings[host as String] as? String else { return nil }
@@ -120,11 +131,10 @@ public enum EnvironmentProbe {
             entry(kCFNetworkProxiesHTTPSEnable, kCFNetworkProxiesHTTPSProxy, kCFNetworkProxiesHTTPSPort),
             entry(kCFNetworkProxiesSOCKSEnable, kCFNetworkProxiesSOCKSProxy, kCFNetworkProxiesSOCKSPort),
         ].compactMap { $0 }
+        let script = on(kCFNetworkProxiesProxyAutoConfigEnable)
+            ? settings[kCFNetworkProxiesProxyAutoConfigURLString as String] as? String : nil
         let automatic = on(kCFNetworkProxiesProxyAutoConfigEnable) || on(kCFNetworkProxiesProxyAutoDiscoveryEnable)
-        // Whether anything listens is only looked at when there is a proxy on this Mac.
-        let local = !automatic && entries.contains { EnvironmentParse.isLoopback($0.host) }
-        let check = local ? listeningCheck().check : { _ in false }
-        return EnvironmentParse.proxy(entries: entries, automatic: automatic, isListening: check)
+        return (entries, automatic, script)
     }
 
     /// How to tell whether something on this Mac accepts connections at an entry's address. The

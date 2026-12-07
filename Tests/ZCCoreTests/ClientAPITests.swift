@@ -103,6 +103,46 @@ final class ClientAPITests: XCTestCase {
         }
     }
 
+    /// The list holds the default label too (sing-box `clashmode.NewManager`), so "Global" in it
+    /// does not prove a rule uses it. The known limit, pinned: a sing-box set to
+    /// `default_mode: "Global"` without `clash_mode` rules is read as global mode, which costs
+    /// the lock nothing: no client reason either way.
+    func testASingBoxWhoseDefaultLabelIsGlobalIsReadAsGlobalMode() throws {
+        let configs = Data(#"{"mode":"Global","mode-list":["Global"],"tun":null}"#.utf8)
+        XCTAssertTrue(ClientAPI.modeDecidesRouting(core: .singbox, configs: configs))
+        let state = try XCTUnwrap(ClientAPI.state(configs: configs, proxies: nil, core: .singbox))
+        XCTAssertEqual(state, ClientState(mode: .global, tunEnabled: nil, globalNode: nil))
+        let read = ClientObservation(running: [], status: .read(state, core: .singbox, clientID: nil, source: .commandLine))
+        func clientReasons(_ client: ClientObservation) -> [LockReason] {
+            let inputs = LockInputs(conditions: [], dnsPaths: [.tunnel], localResolverIsClient: nil, client: client,
+                                    exit: .unconfirmed, systemZone: nil, acceptedZone: nil, automaticZone: false,
+                                    locationServices: false, agentHeartbeatAge: 1, agentRegistered: true, power: .awake,
+                                    transition: false, enabled: true, now: 1_000_000)
+            return LockPolicy.reasons(inputs, limits: LockLimits()).filter { $0.kind == .client }
+        }
+        XCTAssertEqual(clientReasons(read), [])
+        XCTAssertEqual(clientReasons(ClientObservation(running: [], status: .noInterface)), [], "as when it is not understood")
+        XCTAssertEqual(ExitFollow.requestsAllowed(pathClear: true, client: read),
+                       ExitFollow.requestsAllowed(pathClear: true, client: ClientObservation(running: [], status: .noInterface)))
+    }
+
+    /// The ports a system proxy entry can point at, for telling the client in proxy mode from a
+    /// core nothing reaches (`ClientProbe.examine`).
+    func testThePortsACoreProxiesOnAreReadFromConfigs() {
+        func ports(_ json: String) -> Set<Int> { ClientAPI.decodeProxyPorts(Data(json.utf8)) }
+        // mihomo 1.19.34 (`config.General`): the ports its listeners are bound to, 0 for none.
+        XCTAssertEqual(ports(#"{"port":0,"socks-port":0,"redir-port":0,"tproxy-port":0,"mixed-port":7897,"mode":"rule"}"#), [7897])
+        XCTAssertEqual(ports(#"{"port":7890,"socks-port":7891,"redir-port":7892,"tproxy-port":7893,"mixed-port":0}"#), [7890, 7891],
+                       "the transparent ports take no system proxy's connections")
+        XCTAssertEqual(ports(#"{"port":7890,"socks-port":7890,"mixed-port":7890}"#), [7890])
+        // sing-box always sends 0.
+        XCTAssertEqual(ports(#"{"port":0,"socks-port":0,"redir-port":0,"tproxy-port":0,"mixed-port":0,"mode":"Rule","tun":null}"#), [])
+        for unread in [#"{"mode":"rule"}"#, #"{"mixed-port":"7897"}"#, #"{"mixed-port":7897.5}"#, #"{"mixed-port":null}"#,
+                       #"{"mixed-port":70000}"#, #"{"mixed-port":-1}"#, #"{"mixed-port":[7897]}"#, "[]", "x"] {
+            XCTAssertEqual(ports(unread), [], unread)
+        }
+    }
+
     func testTheModeAndTUNAreReadFromConfigs() throws {
         let global = Data(#"{"port": 0, "mixed-port": 7890, "mode": "global", "tun": {"enable": true, "stack": "system"}}"#.utf8)
         let read = try XCTUnwrap(ClientAPI.decodeConfigs(global))

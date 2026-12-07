@@ -13,8 +13,8 @@ import Foundation
 //   docs/api/index.en.md; sing-box experimental/clashapi, read at v1.14.6]. A Unix socket
 //   (`external-controller-unix`) needs no secret [source: mihomo hub/route/server.go, v1.19.34].
 //   sing-box answers /configs with `tun: null` and its mode in capitals ("Rule", "Global"). Its
-//   mode is a label its own rules compare with, and `mode-list` lists the labels they use
-//   (`ClientAPI.modeDecidesRouting`).
+//   mode is a label its own rules compare with, and `mode-list` lists the default label and the
+//   labels they use (`ClientAPI.modeDecidesRouting`).
 // - Surge's HTTP API: `X-Key: <key>`, GET /v1/outbound → {"mode": "direct" | "proxy" | "rule"}
 //   [secondary sources only; 需核实].
 //
@@ -167,6 +167,18 @@ public enum ClientAPI {
         return (mode(root["mode"]), tun?["enable"] as? Bool, device)
     }
 
+    /// GET /configs: the ports on which the core takes connections to proxy, the ones a system
+    /// proxy entry can point at: `port` (HTTP), `socks-port` and `mixed-port` (both). mihomo
+    /// reports the ports its listeners are bound to at that moment and 0 for a listener it does
+    /// not have [source: mihomo hub/executor/executor.go `GetGeneral` and listener/listener.go
+    /// `GetPorts`, read at v1.19.34]; sing-box always sends 0 [source: sing-box
+    /// experimental/clashapi/configs.go, read at v1.14.6]. The ports of mihomo's `listeners:`
+    /// section are not in the answer.
+    public static func decodeProxyPorts(_ data: Data) -> Set<Int> {
+        guard let root = object(data) else { return [] }
+        return Set(["port", "socks-port", "mixed-port"].compactMap { root[$0] as? Int }.filter { (1...65_535).contains($0) })
+    }
+
     private static func mode(_ value: Any?) -> ClientMode {
         switch (value as? String)?.lowercased() {
         case "global"?: return .global
@@ -186,13 +198,20 @@ public enum ClientAPI {
     /// Whether the mode a core reports decides where its traffic goes. mihomo's modes, like the
     /// other cores', are built in: global mode sends every connection through the selected node.
     /// sing-box's mode is only a label that its own `clash_mode` rules compare with, ignoring
-    /// case: it is "Rule" when the settings name no other, and `mode-list` holds the labels the
-    /// rules use and nothing else [source: sing-box experimental/clashmode/manager.go and
-    /// mode_list.go, read at v1.14.6]. Without a "global" label among them there is no global
-    /// mode to switch to, and "Rule" says nothing about routing: read as rule mode, it would keep
-    /// the protected apps frozen for good and advise a switch the client does not have (Hiddify
-    /// writes no such rules: field review VC-4). A sing-box that does not list its modes cannot
-    /// show that it has one either.
+    /// case. `mode-list` holds the labels its route and DNS rules use and, before them, the
+    /// default label when no rule uses it: `clash_api.default_mode`, or "Rule" when the settings
+    /// name none [source: sing-box experimental/clashmode/mode_list.go `CalculateModeList` and
+    /// manager.go `NewManager`, read at v1.14.6]. Without a "global" label in the list there is no
+    /// global mode to switch to, and "Rule" says nothing about routing: read as rule mode, it
+    /// would keep the protected apps frozen for good and advise a switch the client does not have
+    /// (Hiddify writes no such rules, and its ["Rule"] is that default alone: field review VC-4).
+    /// A sing-box that does not list its modes cannot show that it has one either.
+    ///
+    /// A known limit: "Global" in the list does not prove that a rule uses it. A sing-box set to
+    /// `default_mode: "Global"` with no `clash_mode` rules lists it too, and is read as global
+    /// mode although the label routes nothing there. The lock loses nothing by it: global mode
+    /// adds no reason, as an answer that is not understood adds none, and the path and the exit
+    /// are judged on their own either way.
     public static func modeDecidesRouting(core: ClientCore, configs: Data) -> Bool {
         guard core == .singbox else { return true }
         return decodeModeList(configs)?.contains { $0.lowercased() == "global" } ?? false

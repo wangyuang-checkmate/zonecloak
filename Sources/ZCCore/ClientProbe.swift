@@ -25,7 +25,7 @@ public struct ClientObservation: Equatable, Sendable {
     public enum Status: Equatable, Sendable {
         /// No control interface was found that speaks for this Mac's traffic: none of the running
         /// clients has one, it is off, its mode decides nothing, or the only cores that answered
-        /// do not carry the traffic (`ClientProbe.observe`).
+        /// do not carry the traffic (`ClientProbe.examine`).
         case noInterface
         /// One was found but it wants a secret that could not be read.
         case locked
@@ -42,12 +42,31 @@ public struct ClientObservation: Equatable, Sendable {
     }
 }
 
+/// What `ClientProbe.examine` found.
+public struct ClientExamination: Equatable, Sendable {
+    public var observation: ClientObservation
+    /// The interface the observation was read from: of those whose answers were believed, the
+    /// one tried first. `nil` unless something was read.
+    public var believed: ClientCandidate?
+
+    public init(observation: ClientObservation, believed: ClientCandidate?) {
+        self.observation = observation
+        self.believed = believed
+    }
+}
+
 public enum ClientProbe {
     public typealias Fetch = (_ address: LocalAddress, _ path: String, _ headers: [String: String])
         -> Result<LocalHTTP.Response, LocalHTTP.Failure>
 
     /// Reads one control interface: who answers, then mode and TUN, then the node.
     public static func read(_ endpoint: ClientEndpoint, fetch: Fetch) -> ClientReading {
+        ask(endpoint, fetch: fetch).reading
+    }
+
+    /// `read`, and with an answer the ports on which the core takes connections to proxy
+    /// (`ClientAPI.decodeProxyPorts`; none for Surge, whose answer has no TUN to be off either).
+    static func ask(_ endpoint: ClientEndpoint, fetch: Fetch) -> (reading: ClientReading, proxyPorts: Set<Int>) {
         func get(_ path: ClientAPI.Path) -> Result<LocalHTTP.Response, LocalHTTP.Failure> {
             fetch(endpoint.address, path.rawValue, endpoint.headers)
         }
@@ -56,70 +75,94 @@ public enum ClientProbe {
         switch endpoint.dialect {
         case .surge:
             switch get(.surgeOutbound) {
-            case .failure: return .unreachable
+            case .failure: return (.unreachable, [])
             case .success(let response):
-                if refused(response) { return .locked }
-                guard response.status == 200, let mode = ClientAPI.decodeSurgeOutbound(response.body) else { return .notUnderstood }
-                return .answered(ClientState(mode: mode, tunEnabled: nil, globalNode: nil), core: .surge)
+                if refused(response) { return (.locked, []) }
+                guard response.status == 200, let mode = ClientAPI.decodeSurgeOutbound(response.body) else { return (.notUnderstood, []) }
+                return (.answered(ClientState(mode: mode, tunEnabled: nil, globalNode: nil), core: .surge), [])
             }
         case .clash:
             let core: ClientCore
             switch get(.version) {
-            case .failure: return .unreachable
+            case .failure: return (.unreachable, [])
             case .success(let response):
-                if refused(response) { return .locked }
-                guard response.status == 200, let found = ClientAPI.decodeVersion(response.body) else { return .notUnderstood }
+                if refused(response) { return (.locked, []) }
+                guard response.status == 200, let found = ClientAPI.decodeVersion(response.body) else { return (.notUnderstood, []) }
                 core = found
             }
-            guard case .success(let configs) = get(.configs), configs.status == 200 else { return .notUnderstood }
+            guard case .success(let configs) = get(.configs), configs.status == 200 else { return (.notUnderstood, []) }
             // A sing-box without a global mode reports a label that routes nothing: it adds no
             // reason, and the path and the exit are judged on their own, as for a client without
             // an interface.
-            guard ClientAPI.modeDecidesRouting(core: core, configs: configs.body) else { return .notUnderstood }
+            guard ClientAPI.modeDecidesRouting(core: core, configs: configs.body) else { return (.notUnderstood, []) }
             var proxies: Data?
             if case .success(let answer) = get(.proxies), answer.status == 200 { proxies = answer.body }
-            guard let state = ClientAPI.state(configs: configs.body, proxies: proxies, core: core) else { return .notUnderstood }
-            return .answered(state, core: core)
+            guard let state = ClientAPI.state(configs: configs.body, proxies: proxies, core: core) else { return (.notUnderstood, []) }
+            return (.answered(state, core: core), ClientAPI.decodeProxyPorts(configs.body))
         }
+    }
+
+    /// `examine`, for callers that want the observation alone.
+    public static func observe(running: [KnownClient], candidates: [ClientCandidate], tunInterface: String? = nil,
+                               systemProxyPorts: Set<Int> = [], fetch: Fetch) -> ClientObservation {
+        examine(running: running, candidates: candidates, tunInterface: tunInterface, systemProxyPorts: systemProxyPorts,
+                fetch: fetch).observation
     }
 
     /// Tries every candidate and puts the answers together. Interfaces that answered with the
     /// same mode, TUN state and node count as one client seen twice (its socket and its port);
-    /// answers that disagree are not believed. `tunInterface` is the interface the default
-    /// route leaves by, given when it is known: when it is a tunnel, only answers from a core
-    /// that may carry the traffic count (`mayCarry`), and one that names the tunnel goes before
-    /// one that does not say. When none is left, nothing was read.
-    public static func observe(running: [KnownClient], candidates: [ClientCandidate], tunInterface: String? = nil,
-                               fetch: Fetch) -> ClientObservation {
-        var answers: [(state: ClientState, core: ClientCore, candidate: ClientCandidate)] = []
+    /// answers that disagree are not believed.
+    ///
+    /// `tunInterface` is the interface the default route leaves by, given when it is known, and
+    /// `systemProxyPorts` the ports on this Mac the system proxy points at
+    /// (`systemProxyPorts(entries:script:)`). While the route is a tunnel:
+    /// - A core with its TUN off that the system proxy points at is the client in proxy mode
+    ///   beside another VPN (the built-in IKEv2, WireGuard, a company's tunnel). Apps that follow
+    ///   the system proxy leave through its node, and so does the exit check; everything else
+    ///   leaves by the tunnel. What it says goes before every other answer: its TUN being off
+    ///   keeps the protected apps frozen, and turning its TUN on or the system proxy off ends that.
+    /// - Otherwise only answers from a core that may carry the tunnel's traffic count
+    ///   (`mayCarry`), and one that names the tunnel goes before one that does not say.
+    /// When none is left, nothing was read.
+    public static func examine(running: [KnownClient], candidates: [ClientCandidate], tunInterface: String? = nil,
+                               systemProxyPorts: Set<Int> = [], fetch: Fetch) -> ClientExamination {
+        var answers: [(state: ClientState, core: ClientCore, candidate: ClientCandidate, proxyPorts: Set<Int>)] = []
         var locked = false
         for candidate in candidates {
-            switch read(candidate.endpoint, fetch: fetch) {
-            case .answered(let state, let core): answers.append((state, core, candidate))
+            let answer = ask(candidate.endpoint, fetch: fetch)
+            switch answer.reading {
+            case .answered(let state, let core): answers.append((state, core, candidate, answer.proxyPorts))
             case .locked: locked = true
             case .notUnderstood, .unreachable: continue
             }
         }
-        // Every trusted socket is tried and every core of this user asked, so a core the user
-        // started by hand or one an old client left running answers too. Believed while another
-        // client's tunnel carries the traffic, its rule mode and TUN off would keep the apps
-        // frozen for good (field review VC-6). A default route that is not a tunnel sets nothing
-        // aside: a client with its TUN off may be carrying traffic through the system proxy.
         if let tunnel = tunInterface, EnvironmentParse.path(ofInterface: tunnel) == .tunnel {
-            answers = answers.filter { mayCarry($0.state, through: tunnel) }
-            let naming = answers.filter { $0.state.tunDevice == tunnel }
-            if !naming.isEmpty { answers = naming }
+            let proxying = answers.filter { $0.state.tunEnabled == false && !$0.proxyPorts.isDisjoint(with: systemProxyPorts) }
+            if !proxying.isEmpty {
+                answers = proxying
+            } else {
+                // Every trusted socket is tried and every core of this user asked, so a core the
+                // user started by hand or one an old client left running answers too. Believed
+                // while another client's tunnel carries the traffic, its rule mode and TUN off
+                // would keep the apps frozen for good (field review VC-6): with its TUN off and
+                // no system proxy pointing at it, nothing reaches it. A default route that is not
+                // a tunnel sets nothing aside: a client with its TUN off may be carrying traffic
+                // through the system proxy.
+                answers = answers.filter { mayCarry($0.state, through: tunnel) }
+                let naming = answers.filter { $0.state.tunDevice == tunnel }
+                if !naming.isEmpty { answers = naming }
+            }
         }
         let ids = running.map(\.id)
         guard let first = answers.first else {
-            return ClientObservation(running: ids, status: locked ? .locked : .noInterface)
+            return ClientExamination(observation: ClientObservation(running: ids, status: locked ? .locked : .noInterface), believed: nil)
         }
         guard answers.allSatisfy({ $0.state == first.state }) else {
-            return ClientObservation(running: ids, status: .conflicting)
+            return ClientExamination(observation: ClientObservation(running: ids, status: .conflicting), believed: nil)
         }
         let owner = answers.compactMap(\.candidate.clientID).first
-        return ClientObservation(running: ids, status: .read(first.state, core: first.core, clientID: owner,
-                                                             source: first.candidate.source))
+        let status = ClientObservation.Status.read(first.state, core: first.core, clientID: owner, source: first.candidate.source)
+        return ClientExamination(observation: ClientObservation(running: ids, status: status), believed: first.candidate)
     }
 
     /// Whether a client that says `state` may be the one whose tunnel carries traffic that leaves
@@ -130,5 +173,71 @@ public enum ClientProbe {
         if state.tunEnabled == false { return false }
         if let device = state.tunDevice, device != tunnel { return false }
         return true
+    }
+
+    // MARK: The evidence of an echo
+
+    /// The connections and proxies of the interface that was believed (`ClientExamination.believed`),
+    /// for the evidence of an echo. No other interface is asked: a core that was set aside does
+    /// not list the echo, or lists it with a verdict of its own, and neither says where the
+    /// client that was read sent it. `nil` when nothing was read, when the client is Surge (its
+    /// interface has no such list), and when the interface does not answer.
+    public static func connections(of believed: ClientCandidate?, fetch: Fetch)
+        -> (connections: [ClientConnection], proxies: [String: ClientProxy])? {
+        guard let endpoint = believed?.endpoint, endpoint.dialect == .clash else { return nil }
+        func get(_ path: ClientAPI.Path) -> Data? {
+            guard case .success(let answer) = fetch(endpoint.address, path.rawValue, endpoint.headers), answer.status == 200 else { return nil }
+            return answer.body
+        }
+        guard let connections = get(.connections).flatMap(ClientAPI.decodeConnections),
+              let proxies = get(.proxies).flatMap(ClientAPI.decodeProxies) else { return nil }
+        return (connections, proxies)
+    }
+
+    // MARK: The system proxy
+
+    /// The ports on this Mac the system proxy sends connections to: those of its entries that
+    /// name a loopback address, and those an auto-configuration script names (`script` is its
+    /// text, when it is served on this Mac and could be read: `localScript`). An entry on
+    /// another machine is no core of this Mac's.
+    public static func systemProxyPorts(entries: [EnvironmentParse.ProxyEntry], script: String? = nil) -> Set<Int> {
+        var ports = Set(entries.filter { EnvironmentParse.isLoopback($0.host.trimmingCharacters(in: .whitespaces)) }.map(\.port))
+        if let script = script { ports.formUnion(scriptPorts(script)) }
+        return ports.filter { (1...65_535).contains($0) }
+    }
+
+    /// Where an auto-configuration script is served, when that is on this Mac: plain HTTP on a
+    /// loopback address with a port ("http://127.0.0.1:33331/commands/pac", as Clash Verge Rev
+    /// sets it). `nil` for a script anywhere else: it is never fetched, and a script from the
+    /// network is taken to name the network's proxies.
+    public static func localScript(url: String) -> (address: LocalAddress, path: String)? {
+        let text = url.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text.lowercased().hasPrefix("http://") else { return nil }
+        let rest = text.dropFirst("http://".count)
+        let slash = rest.firstIndex(of: "/") ?? rest.endIndex
+        guard let address = LocalAddress(controller: String(rest[..<slash])) else { return nil }
+        var path = String(rest[slash...])
+        if let fragment = path.firstIndex(of: "#") { path = String(path[..<fragment]) }
+        if path.isEmpty { path = "/" }
+        // The path goes into the request line as it is.
+        guard path.unicodeScalars.allSatisfy({ $0.value > 0x20 && $0.value < 0x7F }) else { return nil }
+        return (address, path)
+    }
+
+    /// The loopback ports an auto-configuration script names as proxies: every "PROXY host:port"
+    /// (or SOCKS, SOCKS4, SOCKS5, HTTP, HTTPS) written out in its text, whichever branch of the
+    /// script returns it. That may be more than the script uses at one moment, which errs on the
+    /// side of keeping a core that may be the proxy. A script that puts an address together from
+    /// parts is not understood.
+    static func scriptPorts(_ script: String) -> Set<Int> {
+        let kinds: Set<String> = ["PROXY", "SOCKS", "SOCKS4", "SOCKS5", "HTTP", "HTTPS"]
+        var ports: Set<Int> = []
+        for piece in script.split(whereSeparator: { $0 == ";" || $0 == "\"" || $0 == "'" || $0 == "`" || $0.isNewline }) {
+            let words = piece.split(whereSeparator: { $0 == " " || $0 == "\t" })
+            guard words.count == 2, kinds.contains(words[0].uppercased()),
+                  case .tcp(_, let port)? = LocalAddress(controller: String(words[1])) else { continue }
+            ports.insert(port)
+        }
+        return ports
     }
 }
