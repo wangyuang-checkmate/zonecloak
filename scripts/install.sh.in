@@ -370,7 +370,8 @@ main() {
   # MODE "update" is the same work done without a person: the system helper has checked where a
   # newer build comes from and cannot replace itself, so it has launchd run this function once, as
   # root, from the new build's own copy of it (the app's Contents/Resources/update-root.sh, which
-  # ci/package.sh cuts out of this file between the two marker lines below: one text, not two).
+  # ci/package.sh cuts out of this file between the two marker lines below: one text, not two),
+  # as: /bin/bash update-root.sh ZIP SHA256 VERSION OWNER_UID - current update
   # What differs:
   #   - There is no sudo. It runs as root, and OWNER_UID has to be the owner root recorded.
   #   - It only replaces an installation that is there: the helper in launchd, ZoneCloak in
@@ -406,6 +407,9 @@ main() {
     r_root="$5"
     r_old_kind="${6:-}"
     r_mode="${7:-install}"
+    # "-" says "no test root" like an empty argument does: a launchd job's list of arguments
+    # is not relied on to hand an empty one through, and the arguments after it must not move up.
+    [ "$r_root" != - ] || r_root=''
     set -u
     set -o pipefail
     umask 022
@@ -488,7 +492,9 @@ main() {
     r_pid() { launchctl print "system/$r_label" 2>/dev/null </dev/null | awk '$1 == "pid" && $2 == "=" { print $3; exit }'; }
 
     # r_unload  Takes the helper's job out of launchd and waits until it is gone. Its process
-    # gets SIGTERM from launchd and thaws whatever it had frozen before it exits.
+    # gets SIGTERM from launchd and thaws whatever it had frozen before it exits (not during an
+    # update: the helper's own marker of a running update tells it to leave them frozen, for the
+    # helper that takes over).
     r_unload() {
       launchctl bootout "system/$r_label" >/dev/null 2>&1 </dev/null
       r_polls=0

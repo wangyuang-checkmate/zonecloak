@@ -2563,6 +2563,17 @@ class UpdateModeStaticTests(unittest.TestCase):
         self.assertLess(body.index(check), body.index("      r_guard\n", update))
         self.assertNotIn("EUID=", body)
 
+    def test_a_dash_stands_for_no_test_root(self):
+        # For launchd's list of arguments, where an empty one may not arrive as one. Not run
+        # here either: without a test root this is the real system. A dash can never be a test
+        # root (that is an absolute path), and it is taken for "none" before the root is used.
+        body = self.body()
+        line = "    [ \"$r_root\" != - ] || r_root=''\n"
+        self.assertEqual(body.count(line), 1)
+        self.assertLess(body.index('    r_root="$5"\n'), body.index(line))
+        self.assertEqual(body.index("$r_root"), body.index(line) + line.index("$r_root"), "nothing looks at the root before that")
+        self.assertIn("OWNER_UID - current update", update_root_text().split("root_part() {")[0])
+
     def test_an_update_never_looks_at_what_sudo_left(self):
         body = self.body()
         lines = [line.strip() for line in body.splitlines() if "SUDO_" in line and not line.strip().startswith("#")]
