@@ -10,7 +10,7 @@ import Foundation
 /// the cap; a redirect is followed only to an address the caller's rule allows, and only over
 /// HTTPS; anything but a plain 200 is a failure.
 public final class CappedSession: NSObject, URLSessionDataDelegate, @unchecked Sendable {
-    public enum Failure: Equatable, Sendable {
+    public enum Failure: Error, Equatable, Sendable {
         case timeout
         /// Not delivered: no network, no route, no such host, a TLS failure, a cancelled transfer.
         case unreachable
