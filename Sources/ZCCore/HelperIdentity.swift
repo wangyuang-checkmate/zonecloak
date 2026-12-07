@@ -47,13 +47,16 @@ public struct ResolverListener: Equatable, Sendable {
     public var udp: Bool
     /// The program is the client's (`ClientIdentity.isClientCode`).
     public var isClientCode: Bool
+    /// The program is the daemon of a VPN with its own daemon (`ClientIdentity.isDaemonVPNCode`).
+    public var isDaemonVPN: Bool
 
-    public init(pid: Int32, uid: UInt32, address: String, udp: Bool, isClientCode: Bool) {
+    public init(pid: Int32, uid: UInt32, address: String, udp: Bool, isClientCode: Bool, isDaemonVPN: Bool = false) {
         self.pid = pid
         self.uid = uid
         self.address = address
         self.udp = udp
         self.isClientCode = isClientCode
+        self.isDaemonVPN = isDaemonVPN
     }
 }
 
