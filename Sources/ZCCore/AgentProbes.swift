@@ -91,8 +91,26 @@ public enum DNSProbe {
     /// (State:/Network/Global/DNS, ServerAddresses) read right before the lookup and right after
     /// it. Servers that changed in between leave no word: the answer may be either DNS's.
     public static func reading(_ outcome: Outcome, serversBefore: [String], serversAfter: [String]) -> Reading {
+        reading(word: fakeIP(outcome), serversBefore: serversBefore, serversAfter: serversAfter)
+    }
+
+    /// The same from a probe's word (`word(servers:lookup:ask:)`).
+    public static func reading(word: Bool?, serversBefore: [String], serversAfter: [String]) -> Reading {
         guard serversBefore == serversAfter else { return .unknown }
-        return Reading(fakeIP: fakeIP(outcome), servers: digest(servers: serversBefore))
+        return Reading(fakeIP: word, servers: digest(servers: serversBefore))
+    }
+
+    /// The probe's word under these DNS servers. DNS servers on this Mac (loopback addresses) are
+    /// asked themselves (`ask`, one question each, `DNSWire`): the system resolver answers from the
+    /// servers of before for a moment after a change, and a word it gave then would be taken for
+    /// one on the new server (measured in z3: the apps ran for a minute on a server that answers
+    /// for real). Every one of them has to give a fake address. With none on this Mac the name is
+    /// looked up through the system resolver (`lookup`): that word decides nothing about the lock,
+    /// it only tells the window whether the client's DNS is in fake-IP mode.
+    public static func word(servers: [String], lookup: () -> Outcome, ask: (String) -> Outcome) -> Bool? {
+        let local = DNSWire.loopbackServers(servers)
+        guard !local.isEmpty else { return fakeIP(lookup()) }
+        return DNSWire.fakeIP(perServer: local.map { fakeIP(ask($0)) })
     }
 
     /// The system's DNS servers as agent and helper compare them: a SHA-256 over the list in the

@@ -125,11 +125,42 @@ public enum AgentReads {
         let gate = Gate(completion)
         DispatchQueue.global(qos: .utility).async {
             let before = EnvironmentProbe.dnsServers()
-            let outcome = AgentReads.lookup(name)
+            // A DNS server on this Mac is asked itself, not through the system resolver, which
+            // answers from the servers of before for a moment after a change (`DNSProbe.word`).
+            let word = DNSProbe.word(servers: before, lookup: { AgentReads.lookup(name) },
+                                     ask: { AgentReads.ask(server: $0, name: name) })
             let after = EnvironmentProbe.dnsServers()
-            gate.call(DNSProbe.reading(outcome, serversBefore: before, serversAfter: after))
+            gate.call(DNSProbe.reading(word: word, serversBefore: before, serversAfter: after))
         }
         DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + limit) { gate.call(DNSProbe.Reading.unknown) }
+    }
+
+    /// One question for the IPv4 addresses of `name`, sent over UDP straight to the DNS server at
+    /// `server` (a loopback address, numeric: nothing is looked up to reach it, and nothing leaves
+    /// this Mac), with two seconds for its answer. The bytes are `DNSWire`'s. No answer, a refusal
+    /// (nobody listens there) or anything that is no reply to this question: failed.
+    static func ask(server: String, name: String) -> DNSProbe.Outcome {
+        let id = UInt16.random(in: 0...UInt16.max)
+        guard let query = DNSWire.query(name: name, id: id) else { return .failed }
+        var hints = addrinfo()
+        hints.ai_flags = AI_NUMERICHOST | AI_NUMERICSERV
+        hints.ai_family = AF_UNSPEC
+        hints.ai_socktype = SOCK_DGRAM
+        hints.ai_protocol = IPPROTO_UDP
+        var found: UnsafeMutablePointer<addrinfo>?
+        guard getaddrinfo(server, "53", &hints, &found) == 0, let info = found else { return .failed }
+        defer { freeaddrinfo(found) }
+        let socket = Darwin.socket(info.pointee.ai_family, SOCK_DGRAM, IPPROTO_UDP)
+        guard socket >= 0 else { return .failed }
+        defer { close(socket) }
+        var wait = timeval(tv_sec: 2, tv_usec: 0)
+        guard setsockopt(socket, SOL_SOCKET, SO_RCVTIMEO, &wait, socklen_t(MemoryLayout<timeval>.size)) == 0,
+              connect(socket, info.pointee.ai_addr, info.pointee.ai_addrlen) == 0,
+              send(socket, query, query.count, 0) == query.count else { return .failed }
+        var buffer = [UInt8](repeating: 0, count: 1500)
+        let count = recv(socket, &buffer, buffer.count, 0)
+        guard count > 0 else { return .failed }
+        return DNSWire.outcome(reply: Array(buffer[0..<count]), id: id)
     }
 
     static func lookup(_ name: String) -> DNSProbe.Outcome {
