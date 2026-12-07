@@ -1,0 +1,3 @@
+/Users/runner/work/zonecloak/zonecloak/ci/spike/u1.sh: line 317: unexpected EOF while looking for matching `''
+/Users/runner/work/zonecloak/zonecloak/ci/spike/u1.sh: line 325: syntax error: unexpected end of file
+ci/spike.sh: line 1122: u2: command not found
