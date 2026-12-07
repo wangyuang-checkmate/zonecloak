@@ -10,11 +10,27 @@
 #   admin set-protected PATH... keeps the list in $ZC_FAKE/helper-protected; FAKE_SET_PROTECTED_EXIT
 #   admin restore-all           FAKE_RESTORE_ALL_EXIT and FAKE_RESTORE_ALL_OUTPUT; $ZC_FAKE/helper-restored
 #                               says that it ran
+#   admin thaw                  lets every frozen app go on: $ZC_FAKE/helper-thawed says that it ran.
+#                               A version in FAKE_HELPER_NO_THAW is one from before the command
+#                               (usage, 2).
+# The record (record.json in the helper's data directory, next to where the helper is installed):
+#   FAKE_HELPER_REWRITES_RECORD a version listed here writes the record anew in a format of its
+#                               own, whenever it is asked for its status while launchd has its job
+#   FAKE_HELPER_REFUSES_RECORD  a version listed here cannot read that format: a process of it that
+#                               found such a record when it started does not answer. It reads the
+#                               record once for each start (the launchctl stub counts the starts),
+#                               so only a new start with another record makes it answer.
 helper_version='@VERSION@'
 printf 'helper %s %s\n' "$helper_version" "$*" >>"$ZC_FAKE/calls.log"
 case " ${FAKE_HELPER_BROKEN:-} " in
   *" $helper_version "*) echo "dev.lumen.helper: bad CPU type in executable" >&2; exit 126 ;;
 esac
+listed() {
+  case " $1 " in
+    *" $helper_version "*) return 0 ;;
+  esac
+  return 1
+}
 case "$*" in
   "admin status --json")
     if [ -n "${FAKE_HELPER_BLOCK:-}" ]; then
@@ -25,6 +41,17 @@ case "$*" in
       trap 'exit 143' TERM
       while [ ! -e "$ZC_FAKE/release" ]; do /bin/sleep 0.05; done
       trap - INT TERM
+    fi
+    record="$(dirname "$0")/../Application Support/dev.lumen.helper/record.json"
+    if listed "${FAKE_HELPER_REWRITES_RECORD:-}" && [ -f "$ZC_FAKE/launchd/system/dev.lumen.helper" ]; then
+      printf '{"schemaVersion":99}\n' >"$record"
+    fi
+    if listed "${FAKE_HELPER_REFUSES_RECORD:-}"; then
+      verdict="$ZC_FAKE/helper-verdict.$(cat "$ZC_FAKE/helper.starts" 2>/dev/null)"
+      if [ ! -f "$verdict" ]; then
+        if grep -q '"schemaVersion":99' "$record" 2>/dev/null; then echo refused >"$verdict"; else echo read >"$verdict"; fi
+      fi
+      if [ "$(cat "$verdict")" = refused ]; then echo "the helper does not answer" >&2; exit 1; fi
     fi
     case " ${FAKE_HELPER_SILENT:-} " in
       *" $helper_version "*) echo "the helper does not answer" >&2; exit 1 ;;
@@ -51,6 +78,14 @@ case "$*" in
       echo "${FAKE_RESTORE_ALL_OUTPUT:-could not restore: the computer name was changed since}" >&2
     fi
     exit "$code"
+    ;;
+  "admin thaw")
+    if listed "${FAKE_HELPER_NO_THAW:-}"; then
+      echo "usage: dev.lumen.helper admin <command>" >&2
+      exit 2
+    fi
+    : >"$ZC_FAKE/helper-thawed"
+    echo "thawed"
     ;;
   *)
     echo "usage: dev.lumen.helper admin <command>" >&2
