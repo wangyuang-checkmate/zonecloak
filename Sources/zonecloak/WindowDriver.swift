@@ -16,7 +16,8 @@ import ZCMac
 /// What the app gives it: `state`, the agent's state as `WindowInput03` (the window adds the apps
 /// it found on this Mac and where the build came from when the app leaves them out), and
 /// `perform`, which carries out an effect that is the agent's (`.adminRequest`, `.runSelfTest`,
-/// `.checkExit`, `.relaunch`, `.dismissMigrationNotes`, `.service`) and answers it exactly once.
+/// `.checkExit`, `.relaunch`, `.dismissMigrationNotes`, `.service`, and since 0.4.0 `.setAutomation`,
+/// `.setUpdateMode`, `.update`, `.connectClient`) and answers it exactly once.
 @MainActor
 final class WindowDriver {
     /// The agent's state, as the window shows it.
@@ -125,6 +126,12 @@ final class WindowDriver {
         }
         if let page = request.page { ui.page = page }
         prepareToShow()
+        // Shown on a page without a click: what opening that page does by itself (the Check page
+        // runs the self-test and the environment check when their results are stale). Never for
+        // a made-up state, which has no agent behind it.
+        if sample == nil {
+            for effect in WindowModel.pageOpened(ui.page, input: input) { carryOut(effect) }
+        }
     }
 
     /// The text of a page: the one that is showing, or the one a test names.
@@ -149,6 +156,11 @@ final class WindowDriver {
         // by a real click only, so that nothing but the user brings up the administrator's dialog.
         guard !WindowModel.needsAdministrator(control.action, pending: ui.pending) else {
             return "control '\(id)' needs an administrator: only a click in the window can use it"
+        }
+        // The same for what runs the VPN's own tool, and for the "yes" to an update that would go
+        // out without the VPN (`WindowModel.needsRealClick`).
+        guard !WindowModel.needsRealClick(control.action, pending: ui.pending) else {
+            return "control '\(id)' needs a real click: only a click in the window can use it"
         }
         clicked(control.action)
         return nil
@@ -205,7 +217,8 @@ final class WindowDriver {
             NSWorkspace.shared.open(URL(fileURLWithPath: path, isDirectory: true))
         case .pickApp:
             pickApp()
-        case .adminRequest, .runSelfTest, .checkExit, .relaunch, .dismissMigrationNotes, .service:
+        case .adminRequest, .runSelfTest, .checkExit, .relaunch, .dismissMigrationNotes, .service, .setAutomation, .setUpdateMode,
+             .update, .connectClient:
             guard sample == nil else {
                 // A made-up state has no agent behind it.
                 ui.awaitingAdministrator = false

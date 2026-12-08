@@ -32,11 +32,54 @@ enum AdminCLI {
             print(json ? result.json() : "\(result)")
             return 0
         }
+        if command == .thaw { return thaw() }
         if let descriptor = RootFiles.lockRecord(wait: 0) {
             defer { close(descriptor) }
             return offline(command)
         }
         return throughHelper(command)
+    }
+
+    /// `admin thaw` (0.4.0, `HelperUpdate.adminThaw`): the update job's last step. With a helper
+    /// running (it holds the record's lock) nothing is done: whether the apps run is its decision.
+    /// With none, every process on record as stopped goes on, each only while it still holds its
+    /// recorded start time and runs as the owner on record (`ProcessTable.signal`); the record is
+    /// read, never written, and no helper is started here. 0 when none of them is still stopped.
+    private static func thaw() -> Int32 {
+        let descriptor = RootFiles.lockRecord(wait: 0)
+        defer { if let descriptor = descriptor { close(descriptor) } }
+        switch HelperUpdate.adminThaw(helperRunning: descriptor == nil) {
+        case .leaveToHelper:
+            print("a helper is running: whether the apps run is its decision; nothing done")
+            return 0
+        case .thawAll:
+            break
+        }
+        let log = HelperLog()
+        guard let data = RootFiles.read(HelperNames.recordFile) else {
+            print("no record: nothing on record as stopped")
+            return 0
+        }
+        guard let record = try? HelperRecord.decode(data) else {
+            log.write("admin thaw: the record cannot be read; nothing done")
+            print("the record cannot be read: nothing done")
+            return 1
+        }
+        let owner = record.ownerUID ?? 0
+        var continued = Set<Int32>()
+        var stillStopped = 0
+        for target in record.frozen where !continued.contains(target.pid) {
+            if ProcessTable.signal(SIGCONT, pid: target.pid, start: target.startTime, owner: owner) { continued.insert(target.pid) }
+        }
+        // A continued process runs again when its threads next run: a moment.
+        if !continued.isEmpty { usleep(50_000) }
+        for target in record.frozen {
+            guard let state = ProcessTable.runState(target.pid), state.start == target.startTime else { continue }
+            if state.status == ProcessTable.stopped { stillStopped += 1 }
+        }
+        log.write("admin thaw: continued \(continued.count) processes, \(stillStopped) still stopped")
+        print("continued \(continued.count) processes" + (stillStopped > 0 ? ", \(stillStopped) still stopped" : ""))
+        return stillStopped == 0 ? 0 : 1
     }
 
     /// No helper runs: the request is carried out here, under the record's lock.
@@ -166,6 +209,10 @@ extension Helper {
             perform(.setEnabled(on)) { ok in completion(ok, on ? "protection on" : "protection off") }
         case .restoreAll:
             restoreAll { ok, line in completion(ok, line) }
+        case .thaw:
+            // `AdminCLI.thaw` handles it without a helper; a running helper never lets the apps go
+            // on behind its own lock (`HelperUpdate.adminThaw`).
+            completion(true, "a helper is running: whether the apps run is its decision; nothing done")
         }
     }
 

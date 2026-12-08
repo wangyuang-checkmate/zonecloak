@@ -114,6 +114,31 @@ final class Helper {
     /// The exit the last decision went by (`LockExit`), for the status.
     var composedExit: ExitState = .unconfirmed
 
+    // MARK: Updates (0.4.0, `Updater.swift`)
+
+    /// The examination of a submitted update and the update job's start: blocking file work.
+    let updateQueue = DispatchQueue(label: "dev.lumen.helper.update")
+    /// A submission is being examined or its job started: a second one is refused.
+    var updateBusy = false
+    /// The marker this helper found when it started, while it stands for an update under way.
+    var startedUnderMarker: UpdateMarker?
+    /// `HelperUpdate.onProbation`, as `settleUpdate` last found it.
+    var updateProbation = false
+    /// The trust the provenance is checked with: the published one, or the test trust root.
+    var updateTrust = SigstoreTrust.production
+    var testTrustInUse = false
+    /// The stages of updates that are over have been removed (once per update).
+    var stagesClean = false
+
+    // MARK: Location Services read on again (0.4.0)
+
+    var locationRetry = LocationRetry()
+
+    // MARK: A VPN client's system daemon (0.4.0, `Facts.swift`)
+
+    /// What the last reading of the environment found about the processes that answer DNS.
+    var daemonVPN: DaemonVPNHelperFacts?
+
     init(mode: Mode) {
         self.mode = mode
     }
@@ -152,6 +177,7 @@ final class Helper {
         } else {
             log.write("not listening: no pin or no owner on record")
         }
+        startUpdates()
         events = SystemEvents(helper: self)
         events?.start()
         startTimers()
@@ -260,10 +286,38 @@ final class Helper {
     /// without any event).
     func tick() {
         linkText = RootFiles.linkText("/private/etc/localtime")
+        settleUpdate()
+        resumeFollowingIfDue()
         if lock.frozen { recheckFrozen() }
         checkLocationFix()
         reconcile(nil)
         serveAdminRequests()
+    }
+
+    /// Following the exit stopped after too many changes: it resumes by itself once it has been
+    /// stopped for long enough (`HelperPolicy.resumeIfDue`, 0.4.0).
+    func resumeFollowingIfDue() {
+        guard mode == .daemon else { return }
+        switch HelperPolicy.resumeIfDue(record: &record, lastSubmission: &lastSubmission, lastVerdict: &lastVerdict, now: now) {
+        case .nothing:
+            break
+        case .waiting(_, let restamped):
+            if restamped { saveRecord() }
+        case .resumed:
+            saveRecord()
+            log.write("following the exit resumed by itself")
+        }
+    }
+
+    /// Location Services read on by the agent while their fix is chosen: that fix again, as often
+    /// as `LocationRetry` allows.
+    func retryLocationIfDue() {
+        guard mode == .daemon, !updateProbation else { return }
+        let due = locationRetry.due(wanted: fixState.isWanted(.locationServicesOff), status: fixState.status[.locationServicesOff],
+                                    agentReading: report?.locationServicesEnabled, busy: fixesRunning, now: now)
+        guard due else { return }
+        log.write("Location Services read on while their fix is chosen: trying it again (\(locationRetry))")
+        runFixes(reason: "Location Services read on again", scope: .location)
     }
 
     // MARK: The decision
@@ -334,13 +388,19 @@ final class Helper {
     /// Everything a decision goes by, as the helper knows it now. The environment reading counts
     /// only while it is recent.
     func loopInput(mono: Double) -> HelperLoopInput {
-        let environment = self.environment.flatMap { mono - $0.at <= HelperLoop.environmentMaxAge ? $0.value : nil }
-        return HelperLoopInput(record: record, previous: lock, report: report, reportAt: reportAt, nodeGuard: nodeGuard,
-                               lastSubmission: lastSubmission, lastVerdict: lastVerdict, environment: environment,
-                               resolverOwnerIsClient: resolverOwnerIsClient, linkText: linkText,
-                               locationServicesFile: locationServicesFile, agentRegistered: pin != nil, power: power,
-                               transition: transition, session: session, lastChange: lastChange, writtenZone: writtenZone,
-                               now: now, mono: mono, dnsServers: readDNSServers)
+        var input = HelperLoopInput(record: record, previous: lock, report: report, reportAt: reportAt, nodeGuard: nodeGuard,
+                                    lastSubmission: lastSubmission, lastVerdict: lastVerdict, environment: recentEnvironment(mono: mono),
+                                    resolverOwnerIsClient: resolverOwnerIsClient, linkText: linkText,
+                                    locationServicesFile: locationServicesFile, agentRegistered: pin != nil, power: power,
+                                    transition: transition, session: session, lastChange: lastChange, writtenZone: writtenZone,
+                                    now: now, mono: mono, dnsServers: readDNSServers, daemonVPN: daemonVPN)
+        input.updateProbation = updateProbation
+        return input
+    }
+
+    /// The environment reading, while it is recent enough to go by.
+    func recentEnvironment(mono: Double) -> HelperEnvironment? {
+        environment.flatMap { mono - $0.at <= HelperLoop.environmentMaxAge ? $0.value : nil }
     }
 
     /// The end of the thaw delay, to the moment.
@@ -371,7 +431,8 @@ final class Helper {
         if fixState.status[.locationServicesOff] == .cannotOnThisMac { hidden.append(.locationServicesStillOn) }
         if webContentNotFrozen { hidden.append(.webContentNotFrozen) }
         return HelperStatus(record: record, lock: lock, exit: composedExit, fixes: fixState.report, cannotHide: hidden,
-                            selfTest: selfTest?.verdicts, sessionEnding: session.isEnding(at: clock.now()), zoneGuardAlarm: guardAlarm)
+                            selfTest: selfTest?.verdicts, sessionEnding: session.isEnding(at: clock.now()), zoneGuardAlarm: guardAlarm,
+                            testTrust: testTrustInUse)
     }
 
     // MARK: Stop
@@ -379,9 +440,17 @@ final class Helper {
     /// launchd's SIGTERM (bootout, a shutdown, KeepAlive's restart): every app the helper stopped
     /// goes on, the record is saved, and the helper ends. A helper switched off must not leave apps
     /// stopped. Nothing is restored here: that is `restore-all`, never a stop.
+    ///
+    /// Except while an update is under way (`HelperUpdate.thawsOnStop`): the job stops this helper
+    /// so that the new one takes its place, and the new one carries on with the processes on
+    /// record. Should none start, the job's last step (`admin thaw`) lets them go on.
     func stop() {
         dispatchPrecondition(condition: .onQueue(core))
-        thawAll(reason: "the helper stops")
+        if mode == .daemon, !HelperUpdate.thawsOnStop(marker: Helper.readUpdateMarker(), now: now) {
+            log.write("stopped while an update is under way: the frozen processes stay on record for the new helper")
+        } else {
+            thawAll(reason: "the helper stops")
+        }
         saveRecord()
         saveFixes()
         log.write("stop")

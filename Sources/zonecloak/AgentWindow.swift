@@ -22,11 +22,18 @@ final class AgentWindow {
     /// repository are the window's to fill in.
     func state() -> WindowInput03 {
         let loop = agent.agent
-        return WindowInput03(protection: agent.snapshot, helper: loop.helper, client: loop.client, dnsFakeIP: loop.dnsFakeIP,
-                             exitEvidence: loop.exitEvidence, agentFixes: agent.state.fixes.status, environment: agent.environment,
-                             selfTest: AgentWindow.selfTest(agent.selfTest, verdicts: agent.selfTestVerdicts),
-                             migrationNotes: agent.state.migrationNotes, zones: zones, version: agent.version, language: agent.language,
-                             userHome: NSHomeDirectory(), now: Date().timeIntervalSince1970)
+        var input = WindowInput03(protection: agent.snapshot, helper: loop.helper, client: loop.client, dnsFakeIP: loop.dnsFakeIP,
+                                  exitEvidence: loop.exitEvidence, agentFixes: agent.state.fixes.status, environment: agent.environment,
+                                  selfTest: AgentWindow.selfTest(agent.selfTest, verdicts: agent.selfTestVerdicts),
+                                  migrationNotes: agent.state.migrationNotes, zones: zones, version: agent.version, language: agent.language,
+                                  userHome: NSHomeDirectory(), now: Date().timeIntervalSince1970)
+        // 0.4.0: the updater as it stands, the user's switches, and how old the two checks are
+        // (on the clock of `now`), so that opening the Check page runs only what is stale.
+        input.update = agent.updates?.view() ?? UpdateView()
+        input.automation = agent.state.automation
+        input.selfTestAt = agent.selfTestAt
+        input.environmentAt = agent.environmentAt
+        return input
     }
 
     /// The self-test as the window shows it. The helper's verdicts come in its answer to the
@@ -56,7 +63,8 @@ final class AgentWindow {
             agent.admin(request) { helperReply in
                 switch helperReply {
                 case .accepted?, .status?: reply(.done)
-                case .refused?: reply(.refused)
+                // An update's answer is no answer to this request.
+                case .refused?, .update?: reply(.refused)
                 case .needsAdmin?: reply(.notAuthorized)
                 case nil: reply(.unreachable)
                 }
@@ -73,6 +81,29 @@ final class AgentWindow {
             answer(.done)
         case .service(let command):
             agent.perform(command) { code, output in reply(.text(exitCode: code, output: output)) }
+        case .setAutomation(let settings):
+            agent.setAutomation(settings)
+            answer(.done)
+        case .setUpdateMode(let mode):
+            agent.updates?.setMode(mode)
+            answer(.done)
+        case .update(let verb, let offTunnelConfirmed):
+            guard let updates = agent.updates else { return answer(WindowModel.updateAnswer(.noChannel, language: agent.language)) }
+            answer(WindowModel.updateAnswer(updates.request(verb, offTunnelConfirmed: offTunnelConfirmed), language: agent.language))
+        case .connectClient(let clientID):
+            // The VPN's own tool, its fixed "connect" and nothing else (`DaemonVPNRunner.connect`),
+            // off the main thread. The client is read again at the loop's next read (every few
+            // seconds), and the tunnel coming up is a change of the network the agent hears of.
+            let agent = self.agent
+            DispatchQueue.global(qos: .userInitiated).async {
+                let done = DaemonVPNRunner.connect(clientID: clientID)
+                DispatchQueue.main.async {
+                    MainActor.assumeIsolated {
+                        agent.wake()
+                        answer(done ? .done : .refused)
+                    }
+                }
+            }
         case .copy, .copyTransient, .openURL, .openSettings, .openApp, .pickApp:
             // The window's own: it never hands these on.
             answer(.done)

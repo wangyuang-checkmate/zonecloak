@@ -41,7 +41,7 @@ extension Helper {
         guard owner != 0, !record.protectedApps.isEmpty || !record.frozen.isEmpty else { return }
         // Without the process table nothing is planned, and no record is dropped: the next pass
         // (the 200 ms watcher, the recheck every second, the next decision) tries again.
-        guard let first = table.read() else {
+        guard let first = table.read().map(forFreeze) else {
             log.write("the process table could not be read: this pass stopped nothing")
             return
         }
@@ -53,10 +53,25 @@ extension Helper {
         }
         // A stop takes effect when the process's threads next run: a moment, not at once.
         usleep(20_000)
-        guard let second = table.read() else { return }
+        guard let second = table.read().map(forFreeze) else { return }
         let plan = FreezeScope.replan(FreezePlan(records: record.frozen, rules: rules), after: second)
         if plan.records.contains(where: { !ProcessTable.isHeld($0.pid, start: $0.startTime) }) { stopPass(plan, table: second) }
         noteWebContent(second)
+    }
+
+    /// The table as the freeze counts its users (0.4.0): a process whose program lies in a protected
+    /// app in the owner's ~/Applications and whose real user is not its effective one counts as
+    /// root's, and FreezeScope never stops it (`UserCopy.freezeUID`). Nothing changes without such
+    /// an app.
+    private func forFreeze(_ entries: [ProcessEntry]) -> [ProcessEntry] {
+        let copies = UserCopy.userCopies(record.protectedApps, userHome: ownerHome)
+        guard !copies.isEmpty else { return entries }
+        let real = table.realUIDs
+        return entries.map { entry in
+            var counted = entry
+            counted.uid = UserCopy.freezeUID(effective: entry.uid, real: real[entry.pid], executablePath: entry.executablePath, userCopies: copies)
+            return counted
+        }
     }
 
     /// Records the plan's processes (and forgets recorded ones that are gone), saves, then stops

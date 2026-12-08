@@ -45,7 +45,10 @@ extension Helper {
                     send(.refused, reply)
                     return
                 }
-                let verdict = HelperPolicy.consider(submission, record: &record, now: now, catalog: catalog)
+                // An exit the agent says a VPN's own daemon measured counts only on what root sees
+                // itself: that daemon running, and the route in a tunnel (0.4.0).
+                let vouches = DaemonVPNPolicy.vouchesForExit(daemonVPN, environment: recentEnvironment(mono: clock.now()))
+                let verdict = HelperPolicy.consider(submission, record: &record, now: now, catalog: catalog, daemonVouches: vouches)
                 lastSubmission = submission
                 lastVerdict = verdict
                 saveRecord()
@@ -63,29 +66,129 @@ extension Helper {
             case .selfTest:
                 runSelfTest { self.send(.status(self.status()), reply) }
             case .admin(let adminRequest, let authorization):
-                guard !authorizing else {
-                    send(.refused, reply)
-                    return
-                }
-                authorizing = true
-                log.write("an administrative request: \(adminRequest)")
-                Authorizer.queue.async {
-                    let granted = Authorizer.check(authorization, for: adminRequest)
-                    self.core.async {
+                admin(adminRequest, authorization: authorization, reply: reply)
+            case .installUpdate(let submission):
+                installUpdate(submission, reply: reply)
+            }
+        }
+    }
+
+    /// An administrative request (0.4.0, `HelperPolicy.admit`): the helper decides first whether it
+    /// needs an administrator at all. One that can only add protection is carried out without authd
+    /// (`HelperPolicy.commit`); one that needs an administrator and came without an authorisation
+    /// is answered "needs an administrator" with nothing done; the rest goes to authd as before.
+    /// One request at a time (`authorizing`), from here until its change is in the record and its
+    /// reply is on the way: two password-free changes built from the same list must not lose one.
+    private func admin(_ request: AdminRequest, authorization: AdminAuthorization, reply: @escaping (Data) -> Void) {
+        dispatchPrecondition(condition: .onQueue(core))
+        guard !authorizing else {
+            send(.refused, reply)
+            return
+        }
+        let admission = HelperPolicy.admit(request, authorization: authorization, record: record, wantedFixes: fixState.wanted)
+        switch admission {
+        case .needsAuthorization:
+            log.write("an administrative request that needs an administrator came without an authorisation: \(request)")
+            send(admission.reply ?? .needsAdmin, reply)
+        case .free(let ticket):
+            authorizing = true
+            log.write("an administrative request that needs no administrator: \(request)")
+            performFree(ticket, again: false) { answer in
+                self.authorizing = false
+                self.send(answer, reply)
+            }
+        case .askAuthd:
+            authorizing = true
+            log.write("an administrative request: \(request)")
+            Authorizer.queue.async {
+                let granted = Authorizer.check(authorization, for: request)
+                self.core.async {
+                    guard granted else {
                         self.authorizing = false
-                        guard granted else {
-                            self.log.write("the administrator's authorisation was not given")
-                            self.send(.needsAdmin, reply)
-                            return
-                        }
-                        self.perform(adminRequest) { ok in self.send(ok ? .accepted : .refused, reply) }
+                        self.log.write("the administrator's authorisation was not given")
+                        self.send(.needsAdmin, reply)
+                        return
+                    }
+                    self.perform(request) { ok in
+                        self.authorizing = false
+                        self.send(ok ? .accepted : .refused, reply)
                     }
                 }
             }
         }
     }
 
-    private func send(_ message: HelperReply, _ reply: (Data) -> Void) {
+    /// Carries out a password-free request: the new apps resolved off the core queue (and only
+    /// those: `ProtectedAppResolution.resolveAdded`), then `HelperPolicy.commit` against the record
+    /// as it is then. A record that changed meanwhile is admitted once more, as it is now; what is
+    /// then an administrator's is answered so. Never touched here: the zone guard's count, the
+    /// manual zone, following, the originals.
+    private func performFree(_ ticket: AdminTicket, again: Bool, completion: @escaping (HelperReply) -> Void) {
+        dispatchPrecondition(condition: .onQueue(core))
+        guard case .setProtected = ticket.request else {
+            commitFree(ticket, resolvedAdded: [], again: again, completion: completion)
+            return
+        }
+        let home = ownerHome
+        let owner = self.owner
+        fixesQueue.async { [self] in
+            let resolved = ProtectedAppResolution.resolveAdded(ticket) { app in Helper.resolve(app, userHome: home, owner: owner) }
+            core.async {
+                switch resolved {
+                case .success(let added):
+                    self.commitFree(ticket, resolvedAdded: added, again: again, completion: completion)
+                case .failure(let failure):
+                    self.log.write("the protected list was refused: \(failure.rawValue)")
+                    completion(.refused)
+                }
+            }
+        }
+    }
+
+    private func commitFree(_ ticket: AdminTicket, resolvedAdded: [ProtectedApp], again: Bool, completion: @escaping (HelperReply) -> Void) {
+        dispatchPrecondition(condition: .onQueue(core))
+        switch HelperPolicy.commit(ticket, resolvedAdded: resolvedAdded, record: &record, wantedFixes: fixState.wanted) {
+        case .committed(let changed):
+            switch ticket.request {
+            case .setProtected:
+                if changed {
+                    saveRecord()
+                    log.write("the protected list now holds \(record.protectedApps.count) apps (added without an administrator)")
+                    reconcile("the protected list grew")
+                }
+                completion(.accepted)
+            case .setEnabled:
+                if changed {
+                    saveRecord()
+                    log.write("protection was turned on")
+                    reconcile("protection was switched")
+                }
+                completion(.accepted)
+            case .applyFixes:
+                runFixes(reason: "the fixes chosen were asked for again", scope: .admin) { completion(.accepted) }
+            case .manualZone, .restoreAll:
+                completion(.refused)
+            }
+        case .stale:
+            guard !again else {
+                log.write("the record changed twice while a request was carried out: refused")
+                completion(.refused)
+                return
+            }
+            switch HelperPolicy.admit(ticket.request, authorization: .absent, record: record, wantedFixes: fixState.wanted) {
+            case .free(let fresh):
+                performFree(fresh, again: true, completion: completion)
+            case .askAuthd, .needsAuthorization:
+                log.write("the record changed meanwhile; the request now needs an administrator")
+                completion(.needsAdmin)
+            }
+        case .refused:
+            log.write("an administrative request was refused at its commit")
+            completion(.refused)
+        }
+    }
+
+    func send(_ message: HelperReply, _ reply: (Data) -> Void) {
         reply((try? HelperChannel.encode(message)) ?? Data(#"{"reply":"refused"}"#.utf8))
     }
 
@@ -100,6 +203,7 @@ extension Helper {
         nodeGuard.observe(agentReport)
         if !agentReport.launchedPids.isEmpty && lock.frozen { freeze() }
         checkLocationFix()
+        retryLocationIfDue()
         if ZoneGuard.causeGone(before: before, after: agentReport.locationServicesEnabled), !record.zoneGuardRewrites.isEmpty {
             record.zoneGuardRewrites = []
             saveRecord()
@@ -169,12 +273,13 @@ extension Helper {
     /// app gone must not make every later change fail (field review W2).
     private func resolveProtected(_ apps: [ProtectedApp], completion: @escaping ([ProtectedApp]?) -> Void) {
         let home = ownerHome
+        let owner = self.owner
         let recorded = record.protectedApps
         fixesQueue.async { [self] in
             // Counted as they are tried; a list that is put in place kept every one of them as it was.
             var unresolved = 0
             let result = ProtectedAppResolution.resolveAll(apps, recorded: recorded) { app in
-                let resolution = Helper.resolve(app, userHome: home)
+                let resolution = Helper.resolve(app, userHome: home, owner: owner)
                 if case .failure = resolution { unresolved += 1 }
                 return resolution
             }
@@ -193,16 +298,19 @@ extension Helper {
     }
 
     /// One app: the bundle's real path, its executable's real path, the identifier its Info.plist
-    /// says, and whether both are root's.
-    static func resolve(_ app: ProtectedApp, userHome: String) -> Result<ProtectedApp, ProtectedAppResolution.Failure> {
+    /// says, and whether both are root's. An app in the owner's ~/Applications is protected only
+    /// when nobody but the owner and root can change it, from its bundle down to its executable,
+    /// with no link on the way (`ProtectedAppResolution.checkUserCopy`, 0.4.0).
+    static func resolve(_ app: ProtectedApp, userHome: String, owner: uid_t) -> Result<ProtectedApp, ProtectedAppResolution.Failure> {
         let bundle = RootFiles.realPath(app.bundlePath)
         let info: (identifier: String?, executable: String?) = bundle.map(RootFiles.bundleInfo) ?? (identifier: nil, executable: nil)
         let executable = bundle.flatMap { bundle in
             info.executable.flatMap { RootFiles.realPath(BundleInfo.executablePath(bundle: bundle, name: $0)) }
         }
         let rootOwned = [bundle, executable].allSatisfy { path in path.flatMap(RootFiles.ownership)?.uid == 0 }
-        return ProtectedAppResolution.resolve(app, realBundle: bundle, realExecutable: executable, resolvedIdentifier: info.identifier,
-                                              rootOwned: rootOwned, userHome: userHome)
+        let resolution = ProtectedAppResolution.resolve(app, realBundle: bundle, realExecutable: executable, resolvedIdentifier: info.identifier,
+                                                        rootOwned: rootOwned, userHome: userHome)
+        return ProtectedAppResolution.checkUserCopy(resolution, userHome: userHome, ownerUID: owner, stat: RootFiles.ownership)
     }
 
     // MARK: Restore
