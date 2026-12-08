@@ -169,5 +169,12 @@ final class WindowContent03Tests: XCTestCase {
                      "never freezes macOS's own programs"] {
             XCTAssertTrue(detail.contains(part), part)
         }
+        // A program an app starts shares its coalition and is frozen with the switch off
+        // (`FreezeScope`): the text puts the terminal's tools under "Off", not as what "On" adds.
+        let onPart = try XCTUnwrap(detail.range(of: "On:")).lowerBound
+        XCTAssertLessThan(try XCTUnwrap(detail.range(of: "tools run in a terminal")).lowerBound, onPart)
+        XCTAssertTrue(detail.contains("where macOS does not say which app they belong to"))
+        let zh = Strings.text(.appsFreezeChildrenDetail, .zhHans)
+        XCTAssertLessThan(try XCTUnwrap(zh.range(of: "终端")).lowerBound, try XCTUnwrap(zh.range(of: "开：")).lowerBound)
     }
 }

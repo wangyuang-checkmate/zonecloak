@@ -47,15 +47,17 @@ extension Strings {
         case .updConfirmCheckTitle: return ("不经过 VPN 检查更新？", "Check without the VPN?")
         case .updConfirmInstallTitle: return ("不经过 VPN 下载更新？", "Download without the VPN?")
         case .updConfirmOffVPNText: return ("这次请求不会经过 VPN，GitHub 会看到你真实的网络地址。", "This request goes out without the VPN: GitHub sees your address.")
+        // Said for DNS outside the tunnel and for DNS that cannot be told (`UpdateDNSGate`: no
+        // resolver read, no word from the helper): "cannot confirm" is true of both.
         case .updConfirmDNSOffVPNText:
-            return ("VPN 已连接，但这台 Mac 的 DNS 不经过 VPN：你所在网络的 DNS 会看到这台 Mac 在访问 GitHub。",
-                    "The VPN is connected, but this Mac's DNS is answered outside it: the DNS of your network sees that this Mac contacts GitHub.")
+            return ("VPN 已连接，但无法确认这台 Mac 的 DNS 经过 VPN：你所在网络的 DNS 可能会看到这台 Mac 在访问 GitHub。",
+                    "The VPN is connected, but ZoneCloak cannot confirm that this Mac's DNS goes through it: the DNS of your network may see that this Mac contacts GitHub.")
         case .updNoDNSTunnelNote:
-            return ("这台 Mac 的 DNS 不经过 VPN：自动检查和下载会等 DNS 也经过 VPN 以后再进行",
-                    "This Mac's DNS is answered outside the VPN: automatic checks and downloads wait until DNS goes through it too")
+            return ("无法确认这台 Mac 的 DNS 经过 VPN：自动检查和下载会等确认以后再进行",
+                    "ZoneCloak cannot confirm that this Mac's DNS goes through the VPN: automatic checks and downloads wait until it can")
         case .updCliNeedsWindowDNS:
-            return ("这台 Mac 的 DNS 不经过 VPN，这次请求要查的地址会被你所在网络的 DNS 看到。请在 ZoneCloak 窗口的“设置”页里操作并确认。",
-                    "This Mac's DNS is answered outside the VPN, so the DNS of your network would see this request's lookup. Use the Settings page of the ZoneCloak window and confirm there.")
+            return ("无法确认这台 Mac 的 DNS 经过 VPN，这次请求要查的地址可能会被你所在网络的 DNS 看到。请在 ZoneCloak 窗口的“设置”页里操作并确认。",
+                    "ZoneCloak cannot confirm that this Mac's DNS goes through the VPN, so the DNS of your network may see this request's lookup. Use the Settings page of the ZoneCloak window and confirm there.")
         case .updConfirmContinue: return ("继续", "Continue")
         case .updCardAvailableTitle: return ("有新版本 {version}", "Version {version} is available")
         case .updCardAvailableText:

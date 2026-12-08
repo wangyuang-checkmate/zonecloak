@@ -1806,11 +1806,12 @@ public enum Strings {
         case .appsFreezeChildren: return ("一并冻结它启动的程序", "Also freeze programs it starts")
         case .appsFreezeChildrenDetail:
             // As `FreezeScope` decides: off, the app's own processes, the members of its coalition
-            // and the children whose executable cannot be read; on, every child whatever it runs;
-            // a program under /usr, /bin or /sbin (a shell, ssh) is never stopped, and the switch
-            // adds no program of the system at all.
-            return ("关：冻结这个应用本身、系统算作它一部分的进程，以及它启动的、认不出来路的程序。开：它启动的程序全都冻结，例如在终端里运行的工具。这个开关从不冻结系统自带的程序（如 shell、ssh）。",
-                    "Off: the app, the processes macOS counts as part of it, and any program it starts that ZoneCloak cannot identify are frozen. On: every program it starts is frozen too, such as tools run in a terminal. The switch never freezes macOS's own programs, such as a shell or ssh.")
+            // (programs the app starts share it, a terminal's tools included) and the children
+            // whose executable cannot be read; on, also every child outside a known coalition,
+            // whatever it runs; a program under /usr, /bin or /sbin (a shell, ssh) is never
+            // stopped, and the switch adds no program of the system at all.
+            return ("关：冻结这个应用本身和系统算作它一部分的进程（通常已包括它启动的程序，例如在终端里运行的工具），以及它启动的、认不出来路的程序。开：系统没说明归属的、它启动的程序也一并冻结。这个开关从不冻结系统自带的程序（如 shell、ssh）。",
+                    "Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.")
         case .appsSwitchOffNeedsAdmin: return ("关掉开关需要管理员批准。", "Turning a switch off needs an administrator's approval.")
         case .appsRestartStatus: return ("重启后才会用上新时区", "restart it to pick up the zone")
         case .appsFull: return ("列表已满：系统助手最多接受 {count} 个应用。", "The list is full: the system helper takes {count} apps at most.")
@@ -1864,8 +1865,8 @@ public enum Strings {
         case .settingsUnavailable: return ("系统助手没有应答；在它重新应答之前无法开关保护。", "The system helper does not answer; protection cannot be switched until it answers again.")
         case .regionTitle: return ("地区格式", "Region format")
         case .regionNote:
-            return ("地区格式跟随 VPN 出口所在的国家：数字和日期格式、单位（摄氏或华氏、公制或英制）、每周的第一天，以及首选语言后面标的地区（如“英语（中国）”）都会随之改变；改变之前打开的应用可能要重启后才会换过来。语言本身保持不变。卸载 ZoneCloak 会恢复你原来的设置。",
-                    "Your region format follows the country of the VPN exit: number and date formats, units (°C or °F, metric or imperial), the first day of the week and the region your preferred languages name (as in \"English (China)\") change with it, and apps opened before the change may keep the old one until they restart. Your languages themselves stay as they are. Uninstalling ZoneCloak puts your own settings back.")
+            return ("地区格式跟随 VPN 出口所在的国家：数字和日期格式、单位（摄氏或华氏、公制或英制）、每周的第一天，以及首选语言后面标的地区（如“英语（中国）”）都会随之改变；改变之前打开的应用可能要重启后才会换过来。语言本身保持不变，但有地区之分的语言（如英式英语、葡萄牙的葡萄牙语）在应用里可能显示成另一种。卸载 ZoneCloak 会恢复你原来的设置。",
+                    "Your region format follows the country of the VPN exit: number and date formats, units (°C or °F, metric or imperial), the first day of the week and the region your preferred languages name (as in \"English (China)\") change with it, and apps opened before the change may keep the old one until they restart. Your languages themselves stay as they are, though for a language with regional variants (British English, the Portuguese of Portugal) apps may show another variant. Uninstalling ZoneCloak puts your own settings back.")
         case .regionNowLabel: return ("现在", "Now")
         case .updateText3:
             return ("更新 ZoneCloak：在“终端”里运行发布页上的安装命令，它会请你输入一次密码。",

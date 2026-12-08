@@ -13,7 +13,7 @@ public enum WindowSamples {
         "confirmManualZone",
         "updateUpToDate", "updateAvailable", "updateWaiting", "updateInstalling", "updateInstalled", "updateFailedSwap",
         "updateRefused", "updateOffVPN", "updateDNSOffVPN",
-        "suggestions", "multiSelect", "automationOff", "stoppedFollowingZone",
+        "suggestions", "multiSelect", "automationOff", "stoppedFollowingZone", "ipv6NotNeeded",
     ]
 
     /// The page each sample is about: where the window opens it.
@@ -275,6 +275,11 @@ public enum WindowSamples {
         case "environmentClean":
             made.environment = .finished(environmentClean)
             ui.page = .check
+        case "ipv6NotNeeded":
+            // A minute after an environment check that found IPv4 and no public IPv6 address of the
+            // Mac's own: the IPv6 line has nothing to wait for (0.4.1).
+            made.environment = .finished(environmentClean)
+            made.environmentAt = now - 60
         case "manyApps":
             // A full list: as many apps as the helper takes.
             var apps: [ProtectedApp] = []

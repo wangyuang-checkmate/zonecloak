@@ -307,16 +307,18 @@ extension UpdateFacts {
 /// Whether the system's DNS is answered through the tunnel, for the updater (0.4.1, U15.1 E): the
 /// environment check's classification of each server of the default resolver
 /// (`EnvironmentParse.dnsPath`), which the macOS layer reads (`scutil --dns`, resolver #1, and the
-/// interface it is bound to). Every server reached through a tunnel and the resolver bound to no
-/// other interface: through. A server on this Mac (a client's DNS, a forwarder) counts only on the
-/// helper's word: it answers, protection is on, the session is not ending, and its lock names
-/// neither `.dnsUnknown` nor `.dnsOutsideTunnel` (the lock lists every reason that holds while it
-/// is on, and none while it is off). Anything else, and anything not known: not through.
+/// interface it is bound to). Every server reached through a tunnel: through. For a server
+/// elsewhere the interface the resolver is bound to decides, when it is bound, else the route
+/// (`dnsPath`). A server on this Mac (a client's DNS, a forwarder) is `.local` whatever interface
+/// the resolver is bound to, as the lock and the environment check take it (the 0.3.1 field fix:
+/// a query to 127.0.0.0/8 or ::1 never leaves the Mac), and counts only on the helper's word: it
+/// answers, protection is on, the session is not ending, and its lock names neither `.dnsUnknown`
+/// nor `.dnsOutsideTunnel` (the lock lists every reason that holds while it is on, and none while
+/// it is off). Anything else, and anything not known: not through.
 public enum UpdateDNSGate {
     public static func throughTunnel(servers: [String], bound: EnvironmentFacts.Path?, route: (String) -> EnvironmentFacts.Path,
                                      helper: HelperStatus?, helperReachable: Bool) -> Bool {
         guard !servers.isEmpty else { return false }
-        if let bound = bound, bound != .tunnel { return false }
         let localVouched: Bool = {
             guard helperReachable, let helper = helper, helper.enabled, !helper.sessionEnding else { return false }
             return !helper.lock.reasons.contains(.dnsUnknown) && !helper.lock.reasons.contains(.dnsOutsideTunnel)
