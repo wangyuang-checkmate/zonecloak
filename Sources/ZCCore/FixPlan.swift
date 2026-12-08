@@ -544,9 +544,11 @@ public enum FixPlan {
                 if !isNumbered(names.localHostName, local, open: "-", close: "") {
                     change(fix, .localHostName, from: .text(names.localHostName), to: .text(local))
                 }
-                // A host name nobody set is not set now either: the system then answers with the
-                // local host name, which is generic already.
-                if let host = names.hostName { change(fix, .hostName, from: .text(host), to: .text(local)) }
+                // A host name nobody set is set too (0.4.1): without one the kernel's host name
+                // comes from DHCP or the provider's reverse lookup of the address, which can name
+                // the place. Its original is "none" (`.absent`), and the restore removes it again
+                // (`scutil --set HostName ""`) unless somebody set one since.
+                change(fix, .hostName, from: names.hostName.map(FixValue.text) ?? .absent, to: .text(local))
 
             case .regionFollowsExit:
                 guard let country = countryCode(exitCountry) else { block(fix, .noExitCountry); continue }
