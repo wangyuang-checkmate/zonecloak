@@ -156,12 +156,15 @@ public struct AgentFixState: Equatable, Codable, Sendable, CustomStringConvertib
     private static let knownKeys = Set(CodingKeys.allCases.map(\.rawValue))
 
     /// Afresh for this version's fixes (all of them taken back), with what a later version wrote
-    /// kept as it was: its entries in the record, its statuses, its fields.
+    /// kept as it was: its entries in the record, its statuses, its fields, and the country of a
+    /// setting it holds (`FixRecord.laterTargets`).
     public var afreshKeepingLaterVersions: AgentFixState {
         var out = AgentFixState()
         out.record = record.withoutKnownEntries
         out.languages = languages.withoutKnownEntries
         out.languagesUnknownFields = languagesUnknownFields
+        if record.isLaterVersions(.regionFormat) { out.regionCountry = regionCountry }
+        if languages.isLaterVersions(.preferredLanguages) { out.languagesCountry = languagesCountry }
         out.unknownStatus = unknownStatus
         out.unknownFields = unknownFields
         return out
@@ -228,8 +231,9 @@ public enum AgentFixes {
         let country = FixPlan.countryCode(exitCountry)
         let regionSteps = steps.filter { $0.fix == .regionFollowsExit }
         // The preferred languages: set for this country once read and not refused; tried again at
-        // the next check otherwise.
-        if let country = country, facts.preferredLanguages != nil,
+        // the next check otherwise. A setting a later version holds (`FixRecord.laterTargets`) keeps
+        // the country that version set it for: this one changed nothing.
+        if let country = country, facts.preferredLanguages != nil, !state.languages.isLaterVersions(.preferredLanguages),
            !steps.contains(where: { $0.target == .preferredLanguages && failed.contains($0) }) {
             next.languagesCountry = country
         }
@@ -239,7 +243,7 @@ public enum AgentFixes {
         } else if regionSteps.contains(where: failed.contains) {
             next.status[.regionFollowsExit] = .cannotOnThisMac
         } else if let country = country {
-            if country != state.regionCountry { next.regionCountry = country }
+            if country != state.regionCountry, !state.record.isLaterVersions(.regionFormat) { next.regionCountry = country }
             next.status[.regionFollowsExit] = .applied
         } else if next.status[.regionFollowsExit] == nil {
             // No confirmed exit yet: the format waits for its country.

@@ -265,11 +265,29 @@ final class SecurityFix041Tests: XCTestCase {
         let steps = AgentFixes.plan(facts: facts(languages: ["en-DE"]), state: state.fixes, exitCountry: "JP")
         XCTAssertEqual(steps.map(\.target), [.regionFormat])
         state.fixes.recordBeforeWrite(steps, at: 800)
+        state.fixes = AgentFixes.settle(state.fixes, steps: steps, applied: steps, facts: facts(languages: ["en-DE"]), exitCountry: "JP")
+        XCTAssertEqual(state.fixes.languagesCountry, "DE", "the country the later version set them for stays its own")
         XCTAssertTrue(AgentFixes.restore(state.fixes, facts: facts(region: "zh-Hans_JP", languages: ["en-DE"])).steps
                         .allSatisfy { $0.target != .preferredLanguages })
         try store.saveAgentState(state)
-        let entries = try XCTUnwrap((try object(store.agentLanguagesURL)["record"] as? [String: Any])?["entries"] as? [[String: Any]])
+        let written = try object(store.agentLanguagesURL)
+        let entries = try XCTUnwrap((written["record"] as? [String: Any])?["entries"] as? [[String: Any]])
         XCTAssertEqual(entries.count, 1, "the later version's entry, and no second one")
+        XCTAssertEqual(written["country"] as? String, "DE")
+        // A restore that took everything of this version's back keeps them as they are.
+        XCTAssertEqual(state.fixes.afreshKeepingLaterVersions.languagesFile, state.fixes.languagesFile)
+    }
+
+    func testTheCountryOfARegionFormatALaterVersionHoldsStaysItsOwn() throws {
+        var state = AgentFixState()
+        state.record = try JSONDecoder().decode(FixRecord.self, from: Data(laterRegionEntry.utf8))
+        state.regionCountry = "DE"
+        let now = facts(region: "zh_DE", languages: nil)
+        let steps = AgentFixes.plan(facts: now, state: state, exitCountry: "JP")
+        state = AgentFixes.settle(state, steps: steps, applied: steps, facts: now, exitCountry: "JP")
+        XCTAssertEqual(state.regionCountry, "DE")
+        XCTAssertEqual(state.afreshKeepingLaterVersions.regionCountry, "DE")
+        XCTAssertNil(AgentFixState().afreshKeepingLaterVersions.regionCountry)
     }
 
     func testFieldsALaterVersionAddedToAKnownEntryStayWhenTheEntryIsRecordedAgain() throws {
