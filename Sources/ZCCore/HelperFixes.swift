@@ -461,6 +461,10 @@ public enum HelperFixes {
                 recorded = originals.keep(\.localHostName, name, at: now) || recorded
             case (.hostName, .text(let name)):
                 recorded = originals.keep(\.hostName, name, at: now) || recorded
+            case (.hostName, .absent):
+                // There was none: an entry without a value (0.4.1). A 0.4.0 helper reads it as
+                // recorded with nothing to put back, and leaves the host name as it is.
+                recorded = originals.keep(\.hostName, String?.none, at: now) || recorded
             case (.ipconfigVerbose, .flag(let on)):
                 recorded = originals.keep(\.ipconfigVerbose, on, at: now) || recorded
             default:
@@ -482,7 +486,7 @@ public enum HelperFixes {
             case .localHostName: return originals.localHostName != nil
             case .hostName: return originals.hostName != nil
             case .ipconfigVerbose: return originals.ipconfigVerbose != nil
-            case .automaticZone, .regionFormat: return false
+            case .automaticZone, .regionFormat, .preferredLanguages: return false
             }
         }
     }
@@ -528,8 +532,9 @@ public enum HelperFixes {
             add(.genericComputerName, .localHostName, original: .text(name),
                 ours: ours(current.names?.localHostName, local, open: "-", close: ""), at: entry.at)
         }
-        if let entry = originals.hostName, let name = entry.value {
-            add(.genericComputerName, .hostName, original: .text(name), ours: .text(local), at: entry.at)
+        if let entry = originals.hostName {
+            // No value: there was no host name, and restoring removes the helper's.
+            add(.genericComputerName, .hostName, original: entry.value.map(FixValue.text) ?? .absent, ours: .text(local), at: entry.at)
         }
         if let entry = originals.ipconfigVerbose, let on = entry.value {
             add(.ipconfigVerboseOff, .ipconfigVerbose, original: .flag(on), ours: .flag(false), at: entry.at)
@@ -566,7 +571,7 @@ public enum HelperFixes {
             case .localHostName: originals.forget(\.localHostName)
             case .hostName: originals.forget(\.hostName)
             case .ipconfigVerbose: originals.forget(\.ipconfigVerbose)
-            case .cityKey, .automaticZone, .regionFormat: continue
+            case .cityKey, .automaticZone, .regionFormat, .preferredLanguages: continue
             }
         }
         let citiesLeft = remaining.entries.contains { entry in
@@ -618,6 +623,12 @@ public enum HelperFixes {
             return .run(path: "/usr/sbin/scutil", arguments: ["--set", "LocalHostName", name])
         case (.hostName, .text(let name)):
             return .run(path: "/usr/sbin/scutil", arguments: ["--set", "HostName", name])
+        case (.hostName, .absent):
+            // An empty name removes the host name (configd's scutil: `set_HostName` passes no name
+            // to `SCPreferencesSetHostName` for an empty argument); `scutil --get HostName` then
+            // says "not set" (`ScutilParse.name`), which reads as the original.
+            // [unverified: the empty argument's effect is to be confirmed on CI]
+            return .run(path: "/usr/sbin/scutil", arguments: ["--set", "HostName", ""])
         case (.ipconfigVerbose, .flag(let on)):
             return .run(path: "/usr/sbin/ipconfig", arguments: ["setverbose", on ? "1" : "0"])
         default:

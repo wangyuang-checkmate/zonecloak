@@ -57,8 +57,10 @@ public protocol AgentHost: AgentRestoreHost {
     /// and hand back the exit address its daemon stands behind (`DaemonVPNObservation.vouchedExit`
     /// of `DaemonVPNProbe.observe`), `nil` when there is none. A host that does not, never answers.
     func readDaemonExit(clientID: String, completion: @escaping (IPAddress?) -> Void)
-    /// The fake-IP probe: one lookup of a fresh random name through the system resolver, with the
-    /// system's DNS servers read right before it and right after it (`DNSProbe.reading`).
+    /// The fake-IP probe: one question for a fresh random name to each of the system's DNS servers
+    /// on this Mac, or, with none there, to each only while every one is reached through a tunnel
+    /// (`DNSProbe.word`), never through the system resolver; with the system's DNS servers read
+    /// right before it and right after it (`DNSProbe.reading`).
     func probeDNS(completion: @escaping (DNSProbe.Reading) -> Void)
     func readLocationServices(completion: @escaping (Bool?) -> Void)
 
@@ -741,7 +743,7 @@ public final class AgentService {
         if !steps.isEmpty {
             // Record before write: the originals are on disk before anything is changed (not a
             // stored city's, which names the home: AgentFixes.keepsOriginal).
-            state.fixes.record.record(steps.filter(AgentFixes.keepsOriginal), at: time.wall)
+            state.fixes.recordBeforeWrite(steps, at: time.wall)
             guard save() else { return }
             applied = steps.filter { host.applyAgentFix($0) }
             host.log("own fixes: \(applied.count) of \(steps.count) changes made")
@@ -1140,8 +1142,8 @@ public final class AgentService {
             lines.append(Strings.text(.cliRestoreConflict, language, ["target": "\(conflict.target)"]))
             clean = false
         }
-        state.fixes.record.forget(forget)
-        if state.fixes.record.entries.isEmpty { state.fixes = state.fixes.afreshKeepingLaterVersions }
+        state.fixes.forget(forget)
+        if state.fixes.nothingOnRecord { state.fixes = state.fixes.afreshKeepingLaterVersions }
         if (try? store.saveAgentState(state)) == nil { clean = false }
 
         // What 0.2.x left.

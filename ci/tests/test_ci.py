@@ -3174,7 +3174,7 @@ class UpdateAndMullvadScriptTests(unittest.TestCase):
         # The decoy has the stand-in's name too, so that a request there would be seen.
         self.assertIn("codeload.github.com", re.search(r'(?m)^upd_names="([^"]*)"', self.update).group(1))
         swap = self.body(self.update, "z3_update_swap")
-        self.assertLess(swap.index("upd_run swap"), swap.index("upd_redirected swap \"$name\" release-assets.githubusercontent.com"))
+        self.assertLess(swap.index("upd_wait swap"), swap.index("upd_redirected swap \"$name\" release-assets.githubusercontent.com"))
         rollback = self.body(self.update, "z3_update_rollback")
         self.assertIn("--redirect objects.githubusercontent.com", rollback)
         self.assertIn('upd_redirected rollback "$name" objects.githubusercontent.com', rollback)
@@ -3215,12 +3215,42 @@ class UpdateAndMullvadScriptTests(unittest.TestCase):
 
     def test_the_swap_starts_frozen_and_is_judged_frozen_throughout(self):
         swap = self.body(self.update, "z3_update_swap")
-        self.assertLess(swap.index("start_real_dns"), swap.index("upd_run swap"))
-        self.assertLess(swap.index("z3040.py\" timeline"), swap.index("upd_run swap"))
+        # Checked and downloaded through the VPN (0.4.1's DNS gate asks for that without a click in
+        # the window); held while the archive is half sent; frozen by the DNS that answers for real;
+        # only then the rest of the archive.
+        self.assertIn('--stall "$name" --reached "$upd/swap.reached" --go "$upd/swap.go" --seconds 25', swap)
+        check = swap.index('said="$("$zc" update check 2>&1)"')
+        reached = swap.index('until [ -e "$upd/swap.reached" ]')
+        switch = swap.index('networksetup -setdnsservers "$dns_service" 127.0.0.2')
+        frozen = swap.index("'dnsUnknown' in s.get('lock', {}).get('reasons', [])")
+        go = swap.rindex('touch "$upd/swap.go"')
+        self.assertLess(swap.index("start_real_dns"), switch)
+        self.assertLess(check, reached)
+        self.assertLess(reached, switch)
+        self.assertLess(switch, frozen)
+        self.assertLess(frozen, swap.index("z3040.py\" timeline"))
+        self.assertLess(swap.index("z3040.py\" timeline"), go)
+        self.assertLess(go, swap.index("upd_wait swap"))
         self.assertIn("timeline-judge", swap)
         self.assertIn("--frozen-throughout", swap)
         for needle in ("outcome=installed", "update.marker", "$label.update", "sfltool dumpbtm", "upd_protected_ids", "wait_agent"):
             self.assertIn(needle, swap)
+
+    def test_with_dns_outside_the_vpn_a_plain_check_is_refused_and_the_status_names_the_wait(self):
+        swap = self.body(self.update, "z3_update_swap")
+        gate = swap[swap.index("before_manifest="):swap.index("upd_swapped=1")]
+        self.assertLess(swap.index("upd_wait swap"), swap.index("before_manifest="))
+        self.assertLess(swap.index("before_manifest="), swap.index('networksetup -setdnsservers "$dns_service" 198.18.0.2'))
+        for needle in ('[ "$gate_exit" -eq 4 ]', "cannot confirm that this Mac's DNS goes through the VPN",
+                       '"$zc" update status', "automatic checks and downloads wait until it can",
+                       '[ "$(upd_requests stable.json)" -eq "$before_manifest" ]'):
+            self.assertIn(needle, gate)
+        # The words looked for are the agent's own (StringsUpdate.swift, English).
+        strings = open(os.path.join(ROOT, "Sources", "ZCCore", "StringsUpdate.swift"), encoding="utf-8").read()
+        for words in ("cannot confirm that this Mac's DNS goes through the VPN", "automatic checks and downloads wait until it can"):
+            self.assertIn(words, strings)
+        self.assertIn("public static let refused: Int32 = 4",
+                      open(os.path.join(ROOT, "Sources", "ZCCore", "Protocol.swift"), encoding="utf-8").read())
 
     def test_no_command_after_a_refusal_on_provenance_and_the_command_after_a_rollback(self):
         tampered = self.body(self.update, "z3_update_tampered")

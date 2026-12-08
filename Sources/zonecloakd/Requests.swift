@@ -389,6 +389,7 @@ extension Helper {
             case .cityKey: kind = "the stored city"
             case .automaticZone: kind = "automatic time zone"
             case .regionFormat: kind = "the region format"
+            case .preferredLanguages: kind = "the preferred languages"
             }
             if !kinds.contains(kind) { kinds.append(kind) }
         }

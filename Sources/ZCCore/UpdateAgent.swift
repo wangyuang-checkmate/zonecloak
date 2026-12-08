@@ -47,18 +47,33 @@ public struct UpdateView: Equatable, Sendable {
     public var status: UpdateStatus
     /// The default route goes through a tunnel: what the user asks for goes out through the VPN.
     public var tunnel: Bool
+    /// The system's DNS is answered through the tunnel too (`UpdateFacts.dnsThroughTunnel`).
+    public var dnsThroughTunnel: Bool
     /// "Check now" can be pressed: there is a channel and nothing is under way.
     public var canCheck: Bool
     /// The newer release is here already: installing it asks nothing of the network.
     public var downloaded: Bool
 
-    public init(mode: UpdateMode = .automatic, status: UpdateStatus = .neverChecked, tunnel: Bool = true, canCheck: Bool = true,
-                downloaded: Bool = false) {
+    public init(mode: UpdateMode = .automatic, status: UpdateStatus = .neverChecked, tunnel: Bool = true, dnsThroughTunnel: Bool = true,
+                canCheck: Bool = true, downloaded: Bool = false) {
         self.mode = mode
         self.status = status
         self.tunnel = tunnel
+        self.dnsThroughTunnel = dnsThroughTunnel
         self.canCheck = canCheck
         self.downloaded = downloaded
+    }
+
+    /// A request leaves through the VPN as a whole: its route and the lookup of the host's name.
+    public var throughVPN: Bool { tunnel && dnsThroughTunnel }
+
+    /// What automatic checks and downloads wait for, when they wait: the route first, then DNS.
+    /// `nil` when nothing is waited for (or nothing happens by itself: the mode is off).
+    public var waitNote: StringKey? {
+        guard mode != .off else { return nil }
+        if !tunnel { return .updNoTunnelNote }
+        if !dnsThroughTunnel { return .updNoDNSTunnelNote }
+        return nil
     }
 
     /// "Install" is offered.
@@ -289,6 +304,9 @@ public struct UpdateSystemFacts: Equatable, Sendable {
     /// The default route goes through a tunnel interface (utun, ipsec, ppp), by the routing
     /// table of this Mac alone: nothing is asked of the network for it.
     public var tunnelIsDefaultRoute: Bool
+    /// The system's DNS is answered through the tunnel too (`UpdateFacts.dnsThroughTunnel`);
+    /// `false` when not known.
+    public var dnsThroughTunnel: Bool
     /// Seconds since the last keyboard or pointer input in this session; `nil` when not known.
     public var secondsSinceInput: Double?
     /// A protected app is running.
@@ -296,12 +314,13 @@ public struct UpdateSystemFacts: Equatable, Sendable {
     /// The session is ending (the agent saw `willPowerOffNotification`).
     public var sessionEnding: Bool
 
-    public init(now: Timestamp, installedVersion: String, systemVersion: String?, tunnelIsDefaultRoute: Bool, secondsSinceInput: Double?,
-                protectedAppRunning: Bool, sessionEnding: Bool) {
+    public init(now: Timestamp, installedVersion: String, systemVersion: String?, tunnelIsDefaultRoute: Bool, dnsThroughTunnel: Bool = false,
+                secondsSinceInput: Double?, protectedAppRunning: Bool, sessionEnding: Bool) {
         self.now = now
         self.installedVersion = installedVersion
         self.systemVersion = systemVersion
         self.tunnelIsDefaultRoute = tunnelIsDefaultRoute
+        self.dnsThroughTunnel = dnsThroughTunnel
         self.secondsSinceInput = secondsSinceInput
         self.protectedAppRunning = protectedAppRunning
         self.sessionEnding = sessionEnding
@@ -376,7 +395,8 @@ public final class UpdateCoordinator {
     private func facts(_ system: UpdateSystemFacts) -> UpdateFacts {
         UpdateFacts(now: system.now, startedAt: startedAt, jitter: jitter, checkedSinceStart: checkedSinceStart,
                     installedVersion: system.installedVersion, systemVersion: system.systemVersion,
-                    tunnelIsDefaultRoute: system.tunnelIsDefaultRoute, secondsSinceInput: system.secondsSinceInput,
+                    tunnelIsDefaultRoute: system.tunnelIsDefaultRoute, dnsThroughTunnel: system.dnsThroughTunnel,
+                    secondsSinceInput: system.secondsSinceInput,
                     protectedAppRunning: system.protectedAppRunning, sessionEnding: system.sessionEnding, request: wanted)
     }
 
@@ -395,6 +415,7 @@ public final class UpdateCoordinator {
                                          hasChannel: repository != nil)
         let here = kept.state.available.map { $0.zipSHA256 == kept.state.downloadedSHA256 } ?? false
         return UpdateView(mode: kept.settings.mode, status: status, tunnel: system.tunnelIsDefaultRoute,
+                          dnsThroughTunnel: system.dnsThroughTunnel,
                           canCheck: repository != nil && activity == .idle && kept.state.installing == nil, downloaded: here)
     }
 
@@ -539,12 +560,13 @@ public final class UpdateCoordinator {
                 if case .failure(let error) = answer { return done(.failure(error)) }
                 return done(.failure(.file))
             }
-            // The route may have changed while the bundle came: the archive goes the way the
-            // first request was allowed to go, or not at all. Off the tunnel only on the user's yes
-            // for this very request.
+            // The route or the DNS may have changed while the bundle came: the archive goes the
+            // way the first request was allowed to go, or not at all. Off the tunnel only on the
+            // user's yes for this very request.
             let confirmed: Bool
             if case .install(offTunnelConfirmed: true)? = self.wanted { confirmed = true } else { confirmed = false }
-            guard self.host.updateFacts().tunnelIsDefaultRoute || confirmed else { return done(.failure(.network)) }
+            let now = self.host.updateFacts()
+            guard (now.tunnelIsDefaultRoute && now.dnsThroughTunnel) || confirmed else { return done(.failure(.network)) }
             self.fetcher.fetch(zip) { [weak self] answer in
                 guard self != nil else { return }
                 done(answer)
@@ -604,10 +626,15 @@ extension UpdateCoordinator {
             case .install: return (CLIExit.ok, t(.updCliInstallStarted))
             case .status:
                 let view = coordinator.view()
-                return (CLIExit.ok, UpdateText.status(view, now: coordinator.now, repository: coordinator.repository?.name,
-                                                              language: language))
+                let line = UpdateText.status(view, now: coordinator.now, repository: coordinator.repository?.name, language: language)
+                // What automatic checks wait for, on the same line (`CI: update status` names the DNS wait).
+                guard let wait = view.waitNote else { return (CLIExit.ok, line) }
+                return (CLIExit.ok, line + (language == .zhHans ? "；" : "; ") + t(wait))
             }
-        case .needsConfirmation: return (CLIExit.refused, t(.updCliNeedsWindow))
+        case .needsConfirmation:
+            // Said by what is missing: the route first, then DNS.
+            let facts = coordinator.host.updateFacts()
+            return (CLIExit.refused, t(facts.tunnelIsDefaultRoute && !facts.dnsThroughTunnel ? .updCliNeedsWindowDNS : .updCliNeedsWindow))
         case .busy: return (CLIExit.refused, t(.updMsgBusy))
         case .nothingToInstall: return (CLIExit.error, t(.updMsgNothingToInstall))
         case .noChannel: return (CLIExit.error, t(.updNoRepository))
@@ -623,8 +650,8 @@ extension WindowModel {
     /// first then. Installing what is here already asks nothing of the network.
     static func updateGoesOffVPN(_ action: WindowAction, input: WindowInput03) -> Bool {
         switch action {
-        case .checkForUpdates: return input.update.canCheck && !input.update.tunnel
-        case .installUpdate: return input.update.canInstall && !input.update.tunnel && !input.update.downloaded
+        case .checkForUpdates: return input.update.canCheck && !input.update.throughVPN
+        case .installUpdate: return input.update.canInstall && !input.update.throughVPN && !input.update.downloaded
         default: return false
         }
     }

@@ -320,6 +320,35 @@ final class WindowAutomationTests: XCTestCase {
 
     // MARK: - The checks that run by themselves
 
+    func testTheOverviewRunsTheEnvironmentCheckOnlyWhileIPv6WaitsWithoutAReason() {
+        let environment: WindowEffect = .service(.environment(json: false))
+        var input = sample("ipv6NotNeeded").input
+        input.environment = .never
+        input.environmentAt = nil
+        XCTAssertEqual(input.fixes[.ipv6OffOnPhysical], .pending)
+        XCTAssertEqual(WindowModel.pageOpened(.overview, input: input), [environment], "IPv6 waits, no check yet")
+        var ui = WindowUIState()
+        ui.page = .apps
+        XCTAssertEqual(WindowModel.reduce(&ui, .go(.overview), input: input), [environment], "going to the overview")
+
+        let fresh = sample("ipv6NotNeeded").input
+        XCTAssertEqual(WindowModel.pageOpened(.overview, input: fresh), [], "a fresh check says enough")
+        var stale = fresh
+        stale.environmentAt = fresh.now - WindowModel.checkFreshFor - 1
+        XCTAssertEqual(WindowModel.pageOpened(.overview, input: stale), [environment], "an old check is asked again")
+        var running = input
+        running.environment = .running
+        XCTAssertEqual(WindowModel.pageOpened(.overview, input: running), [], "one at a time")
+        for name in S.names {
+            guard let other = S.sample(name)?.input, other.fixes[.ipv6OffOnPhysical] != .pending else { continue }
+            XCTAssertEqual(WindowModel.pageOpened(.overview, input: other), [], "nothing waits: \(name)")
+        }
+        for name in S.names {
+            guard let other = S.sample(name)?.input, !(other.protection.enabled && other.protection.helperReachable) else { continue }
+            XCTAssertEqual(WindowModel.pageOpened(.overview, input: other), [], "protection off, or no helper: \(name)")
+        }
+    }
+
     func testOpeningTheCheckPageRunsWhatHasNoFreshResult() {
         let environment: WindowEffect = .service(.environment(json: false))
         var input = sample("configured").input
@@ -328,7 +357,7 @@ final class WindowAutomationTests: XCTestCase {
         XCTAssertEqual(WindowModel.reduce(&ui, .go(.check), input: input), [], "staying on the page runs nothing")
         XCTAssertEqual(WindowModel.reduce(&ui, .go(.apps), input: input), [])
         XCTAssertEqual(WindowModel.pageOpened(.check, input: input), [.runSelfTest, environment], "shown on the page without a click")
-        for page in WindowPage.allCases where page != .check { XCTAssertEqual(WindowModel.pageOpened(page, input: input), [], page.rawValue) }
+        for page in WindowPage.allCases where page != .check && page != .overview { XCTAssertEqual(WindowModel.pageOpened(page, input: input), [], page.rawValue) }
 
         let facts = try? XCTUnwrap(S.sample("environmentFound")?.input.environment)
         input.selfTest = .finished(S.passedSelfTest)

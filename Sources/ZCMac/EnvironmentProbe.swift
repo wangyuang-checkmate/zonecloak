@@ -247,6 +247,30 @@ public enum EnvironmentProbe {
         return routed
     }
 
+    /// Whether a question sent to the DNS server at `server` (numeric) would leave by a tunnel
+    /// interface right now: the route the kernel picks for it, as the environment check classifies
+    /// it (`route(to:port:interfaces:)`, nothing is sent). No route, a route that cannot be read,
+    /// a physical, loopback or unknown interface: `false`. For the fake-IP probe (`AgentReads.probeDNS`).
+    public static func dnsServerIsInTunnel(_ server: String) -> Bool {
+        route(to: server, port: 53, interfaces: InterfaceAddresses.read()) == .tunnel
+    }
+
+    /// Whether the system's DNS is answered through the tunnel, for the updater (0.4.1): the
+    /// default resolver as `collect()` reads it (`scutil --dns`, resolver #1: its servers and the
+    /// interface it is bound to), each server classified as the environment check does, judged by
+    /// `UpdateDNSGate` with the helper's word on a server on this Mac. `scutil` that fails gives
+    /// "not through": without it a binding to Wi-Fi could not be seen. Blocking (it runs `scutil`).
+    public static func dnsGoesThroughTunnel(helper: HelperStatus?, helperReachable: Bool) -> Bool {
+        let scutil = SystemFacts.run("/usr/sbin/scutil", ["--dns"], timeout: 5)
+        guard scutil.status == 0 else { return false }
+        let interfaces = InterfaceAddresses.read()
+        let resolver = EnvironmentParse.defaultResolver(scutilDNS: scutil.output)
+        let servers = resolver.map { $0.servers } ?? dnsServers()
+        let bound = resolver?.boundInterface.map { EnvironmentParse.path(ofInterface: $0) }
+        return UpdateDNSGate.throughTunnel(servers: servers, bound: bound, route: { route(to: $0, port: 53, interfaces: interfaces) },
+                                           helper: helper, helperReachable: helperReachable)
+    }
+
     enum RouteAnswer: Equatable {
         case noRoute
         case unknown
