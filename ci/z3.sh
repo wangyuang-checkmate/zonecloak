@@ -17,8 +17,18 @@
 #                gets rules for Safari and the fixture and its login item (they must reach the helper
 #                as the protected list, and the old login item must be off)
 #   parts        every file, owner, mode, pin, the right, both launchd jobs
+#   self update  the released version (update_from, 0.4.0 or later) updates itself to this build with
+#                its own updater, under the throw-away trust (ci/z3self.sh)
 #   agent        H2-gui: one instance, under launchd; back after kill -9 and after "quit"; a second
-#                start (open) leaves one instance and shows the window
+#                start (open) leaves one instance and shows the window; no Login Items advice
+#   login item   the agent's job switched off and booted out, ZoneCloak opened by hand: the window
+#                asks for Login Items; the job switched on again only (not loaded): within 120 s
+#                launchd's job runs the agent and the advice is gone
+#   no probe     the system DNS set to a server outside any tunnel: none of the agent's DNS probes
+#                (their name's shape) goes there (tcpdump on the physical interface; a query of
+#                our own is the positive control)
+#   languages    the preferred languages' regions follow the exit (WebKit's navigator.languages in
+#                ZoneCloak's probe too), and the uninstaller puts them back
 #   selftest     the helper's read-only self-test, asked for with doctor: its verdicts on the
 #                Self-check page, one line per check
 #   follow       the agent confirms the exit through the client, the helper accepts it and moves the
@@ -126,6 +136,9 @@ PY
 
 # The Mac's own settings as the runner had them (z3_field), put back on every exit.
 field_set=""
+# The field's preferred languages: two regions an exit on a runner will not have.
+field_languages="en-NZ,de-AT"
+pristine_languages=""
 pristine_ls="" pristine_computer="" pristine_local="" pristine_host=""
 # As the field report had them: a computer name that names a person (made up), no HostName.
 field_computer="Jane Appleseed's MacBook Pro"
@@ -456,6 +469,54 @@ name_value() { scutil --get "$1" 2>/dev/null; }
 # name_set NAME VALUE  An empty VALUE takes the name away (scutil --set with an empty name).
 name_set() { sudo -n scutil --set "$1" "$2"; }
 
+# languages_value  The user's preferred languages (AppleLanguages in the global domain), joined by
+# commas; "absent" when there is none.
+languages_value() {
+  defaults export -g - 2>/dev/null | python3 -c 'import plistlib, sys
+try:
+    value = plistlib.loads(sys.stdin.buffer.read()).get("AppleLanguages")
+except Exception:
+    value = None
+print(",".join(value) if isinstance(value, list) and value else "absent")'
+}
+# languages_set LIST  Sets them (LIST as languages_value prints it; "absent" deletes the key).
+languages_set() {
+  local list="$1" tags
+  if [ "$list" = absent ]; then defaults delete -g AppleLanguages 2>/dev/null; return 0; fi
+  # shellcheck disable=SC2206  # split on the commas, as written
+  IFS=, tags=($list)
+  defaults write -g AppleLanguages -array "${tags[@]}"
+}
+# language_regions LIST  The region subtags of LIST's tags (two letters or three digits), one per
+# tag that has one, joined by commas.
+language_regions() {
+  python3 -c 'import re, sys
+out = []
+for tag in sys.argv[1].split(","):
+    for part in tag.split("-")[1:]:
+        if re.fullmatch(r"[A-Za-z]{2}|[0-9]{3}", part):
+            out.append(part.upper())
+            break
+print(",".join(out))' "$1"
+}
+# web_languages NAME  navigator.languages as WebKit gives them to a page in a fresh copy of ZoneCloak's
+# probe (a WKWebView, its WebContent process an XPC service), joined by commas; kept in the facts.
+web_languages() {
+  local out="$work/web-languages-$1.json" got
+  rm -f "$out"
+  open -n -g -W "$installed/Contents/Helpers/ZCProbe.app" --args report --out "$out" >/dev/null 2>&1 \
+    || open -n -g -W "$app/Contents/Helpers/ZCProbe.app" --args report --out "$out" >/dev/null 2>&1
+  got="$(python3 -c 'import json, sys
+try:
+    r = json.load(open(sys.argv[1]))
+except Exception:
+    print("unreadable"); sys.exit()
+w = r.get("webkit") or {}
+print(",".join(w.get("languages") or []) or ("error: " + str(w.get("error")) if w.get("error") else "none"))' "$out")"
+  z3_fact webLanguages "name=$1" "languages=$got" "system=$(languages_value)"
+  echo "$got"
+}
+
 # --- the checks --------------------------------------------------------------------------------------
 
 z3_prepare() {
@@ -491,6 +552,10 @@ z3_field() {
   z3_fact pristine "locationServices=$pristine_ls" "computerName=$pristine_computer" "localHostName=$pristine_local" \
     "hostName=$pristine_host" "automaticZone=$(sudo -n defaults read /Library/Preferences/com.apple.timezone.auto Active 2>&1 | head -n 1)"
   ls_set 1 || { echo "Location Services could not be switched on"; return 1; }
+  pristine_languages="$(languages_value)"
+  languages_set "$field_languages" || { echo "the preferred languages could not be set"; return 1; }
+  [ "$(languages_value)" = "$field_languages" ] || { echo "the preferred languages read $(languages_value)"; return 1; }
+  web_languages field >/dev/null
   if ! { name_set ComputerName "$field_computer" && name_set LocalHostName "$field_local"; }; then
     echo "the names could not be set"
     return 1
@@ -526,6 +591,12 @@ z3_fixes() {
   local_name="$(name_value LocalHostName)"
   case "$computer $local_name" in
     *Jane* | *Appleseed*) echo "a name still names the person: '$computer', '$local_name'"; bad=1 ;;
+  esac
+  # 0.4.1: a HostName that was not set is set to the model's name too (else the kernel's host name
+  # comes from DHCP or the provider's reverse lookup of the address).
+  case "$(name_value HostName)" in
+    "") echo "HostName is still not set"; bad=1 ;;
+    *Jane* | *Appleseed*) echo "HostName names the person: '$(name_value HostName)'"; bad=1 ;;
   esac
   z3_fact fixes "locationServicesInEffect=$(ls_effect)" "locationServices=$(ls_value)" "computerName=$computer" "localHostName=$local_name" "hostName=$(name_value HostName)"
   # The installed copy is no copy "not installed".
@@ -628,7 +699,8 @@ z3_field_back() {
   [ "$(name_value ComputerName)" = "$field_computer" ] || { echo "the computer name reads '$(name_value ComputerName)', not as before"; bad=1; }
   [ "$(name_value LocalHostName)" = "$field_local" ] || { echo "the local host name reads '$(name_value LocalHostName)', not as before"; bad=1; }
   [ "$(name_value HostName)" = "$field_host" ] || { echo "HostName reads '$(name_value HostName)', was '$field_host'"; bad=1; }
-  z3_fact fieldBack "locationServicesInEffect=$(ls_effect)" "locationServices=$(ls_value)" "computerName=$(name_value ComputerName)" "hostName=$(name_value HostName)"
+  [ "$(languages_value)" = "$field_languages" ] || { echo "the preferred languages read $(languages_value), not $field_languages as before"; bad=1; }
+  z3_fact fieldBack "languages=$(languages_value)"  "locationServicesInEffect=$(ls_effect)" "locationServices=$(ls_value)" "computerName=$(name_value ComputerName)" "hostName=$(name_value HostName)"
   [ "$bad" -eq 0 ]
 }
 
@@ -782,6 +854,124 @@ z3_agent() {
   first="$next"
   next="$(wait_agent "$first" 30)" || { echo "launchd did not bring the agent back within 30 s after quit"; return 1; }
   z3_fact agentAfterQuit "seconds:=$((SECONDS - began))"
+  # The agent is launchd's job's: the window gives no Login Items advice (0.4.0 gave one whenever
+  # the process had not been started by launchd, and never took it back).
+  no_agent_advice installed || bad=1
+  [ "$bad" -eq 0 ]
+}
+
+# agent_job_pid  The pid launchd's job runs, or nothing.
+agent_job_pid() { launchctl print "gui/$uid/$agent" 2>/dev/null | awk '$1 == "pid" && $2 == "=" { print $3; exit }'; }
+
+# The Login Items switch, as far as a script can play it: the job switched off and booted out,
+# ZoneCloak opened by hand (it runs as the agent itself and asks for Login Items); then the job
+# switched on again, and nothing else: no bootstrap, no login. The agent must find the job and
+# hand over to it within 120 s (it looks at a job that stays the same once a minute), and the
+# advice must go.
+login_item_put_back() {
+  launchctl enable "gui/$uid/$agent" 2>/dev/null
+  [ -n "$(agent_job_pid)" ] && return 0
+  launchctl bootstrap "gui/$uid" "$agent_plist" 2>/dev/null
+  wait_agent none 30 >/dev/null
+}
+z3_login_item_again() {
+  local bad=0 by_hand job began said
+  launchctl disable "gui/$uid/$agent" || { echo "the job could not be switched off"; return 1; }
+  launchctl bootout "gui/$uid/$agent" 2>/dev/null
+  local tries=0
+  while [ -n "$(agent_pids)" ]; do
+    [ "$tries" -lt 40 ] || { echo "the agent did not end with its job: $(agent_pids)"; login_item_put_back; return 1; }
+    sleep 0.5
+    tries=$((tries + 1))
+  done
+  open -g -a "$installed" || { echo "ZoneCloak could not be opened by hand"; login_item_put_back; return 1; }
+  by_hand="$(wait_agent none 30)" || { echo "no agent after opening ZoneCloak by hand: $(agent_pids)"; login_item_put_back; return 1; }
+  # It says so: the job is switched off.
+  local deadline=$((SECONDS + 60))
+  until "$zc" debug dump --page overview --lang en >"$data/z3-overview-job-off.txt" 2>&1 \
+        && grep -q 'Allow ZoneCloak in Login Items' "$data/z3-overview-job-off.txt"; do
+    [ "$SECONDS" -lt "$deadline" ] || { echo "with the job switched off, the window does not ask for Login Items:"; grep -n -E '^# |^\[' "$data/z3-overview-job-off.txt" | head -n 20; bad=1; break; }
+    sleep 2
+  done
+  # Switched on again, as the switch in System Settings does it (enabled; not loaded until the
+  # next login).
+  began=$SECONDS
+  launchctl enable "gui/$uid/$agent" || { echo "the job could not be switched on"; login_item_put_back; return 1; }
+  deadline=$((SECONDS + 120))
+  job=""
+  while [ "$SECONDS" -lt "$deadline" ]; do
+    job="$(agent_job_pid)"
+    if [ -n "$job" ] && [ "$(agent_pids)" = "$job" ]; then break; fi
+    job=""
+    sleep 1
+  done
+  if [ -z "$job" ]; then
+    echo "within 120 s of the job being switched on again, launchd's job does not run the agent (job: '$(agent_job_pid)', agents: $(agent_pids), by hand: $by_hand)"
+    cat "$state"/logs/*.log 2>/dev/null | grep -i -E "launchd|job|standing" | tail -n 20
+    bad=1
+    login_item_put_back
+  fi
+  z3_fact loginItemAgain "seconds:=$((SECONDS - began))" "jobPid=$(agent_job_pid)" "byHand=$by_hand"
+  no_agent_advice job-on-again || bad=1
+  said="$("$zc" status 2>&1)" || { echo "the agent does not answer after the hand-over: $said"; bad=1; }
+  [ "$bad" -eq 0 ]
+}
+
+# None of the agent's DNS probes leaves outside a tunnel. The system's DNS is set to a server that
+# only the physical interface reaches (a documentation address: nothing answers there, and nothing
+# needs to), the network change makes the agent probe at once, and the periodic probe (every 60 s)
+# comes within the 75 s watched. Only the names' shape is looked at, and nothing of the capture is
+# kept: it holds this runner's address.
+z3_no_probe_outside() {
+  local bad=0 service interface before capture="$work/dns-capture.txt" probes control pid
+  service="$(primary_service)"
+  interface="$(physical_interface)"
+  [ -n "$service" ] && [ -n "$interface" ] || { echo "no network service or interface (${service:-?}, ${interface:-?})"; return 1; }
+  before="$(networksetup -getdnsservers "$service" 2>/dev/null | tr '\n' ' ')"
+  : >"$capture"
+  sudo -n tcpdump -i "$interface" -n -l -s 512 udp port 53 and host 198.51.100.53 >"$capture" 2>/dev/null &
+  pid=$!
+  sleep 2
+  sudo -n networksetup -setdnsservers "$service" 198.51.100.53 || { sudo -n kill "$pid" 2>/dev/null; echo "the DNS could not be set"; return 1; }
+  sleep 75
+  # The positive control: a query of our own to that server is seen.
+  bounded 5 dig +tries=1 +time=2 @198.51.100.53 zc-z3-control.example. A >/dev/null 2>&1
+  sleep 2
+  sudo -n kill "$pid" 2>/dev/null
+  wait "$pid" 2>/dev/null
+  case "$before" in
+    *"aren't any"* | "") sudo -n networksetup -setdnsservers "$service" Empty ;;
+    *) # shellcheck disable=SC2086
+       sudo -n networksetup -setdnsservers "$service" $before ;;
+  esac
+  probes="$(LC_ALL=C grep -c -E '[0-9abcdef]{16}\.[0-9abcdef]{8}\.[abcdefghijklmnopqrstuvwxyz]{10}\.' "$capture" || true)"
+  control="$(LC_ALL=C grep -c -F 'zc-z3-control.example' "$capture" || true)"
+  rm -f "$capture"
+  z3_fact noProbeOutside "probes:=${probes:-0}" "control:=${control:-0}"
+  [ "${control:-0}" -gt 0 ] || { echo "not checkable: the capture did not see our own query (tcpdump on $interface)"; bad=1; }
+  [ "${probes:-0}" -eq 0 ] || { echo "${probes} of the agent's DNS probes went to a server outside any tunnel"; bad=1; }
+  [ "$bad" -eq 0 ]
+}
+
+# The preferred languages' regions follow the exit, as the region format does (the agent's fix),
+# and WebKit gives a page the new ones.
+z3_languages() {
+  local bad=0 locale="" region="" regions="" web met="" deadline=$((SECONDS + 120))
+  while [ "$SECONDS" -lt "$deadline" ]; do
+    locale="$(defaults read -g AppleLocale 2>/dev/null)"
+    region="${locale##*_}"
+    region="${region%%@*}"
+    regions="$(language_regions "$(languages_value)")"
+    if [ -n "$region" ] && [ "$regions" = "$region,$region" ]; then met=1; break; fi
+    sleep 2
+  done
+  [ -n "$met" ] || { echo "the preferred languages' regions ($regions, from $(languages_value)) do not follow the region format's ($region, $locale)"; bad=1; }
+  web="$(web_languages followed)"
+  case "$web" in
+    *-"$region"*) ;;
+    *) echo "WebKit gives a page $web, not languages of the region $region"; bad=1 ;;
+  esac
+  z3_fact languages "locale=$locale" "languages=$(languages_value)" "web=$web"
   [ "$bad" -eq 0 ]
 }
 
@@ -1052,6 +1242,9 @@ z3_uninstall() {
 . "$ZC_ROOT/ci/z3update.sh"
 # shellcheck source=ci/z3mullvad.sh
 . "$ZC_ROOT/ci/z3mullvad.sh"
+# The released version's own updater, to this build: ci/z3self.sh.
+# shellcheck source=ci/z3self.sh
+. "$ZC_ROOT/ci/z3self.sh"
 
 # --- cleanup, on every exit --------------------------------------------------------------------------
 
@@ -1091,6 +1284,7 @@ clean_up() {
     [ -z "$pristine_computer" ] || [ "$(name_value ComputerName)" = "$pristine_computer" ] || name_set ComputerName "$pristine_computer"
     [ -z "$pristine_local" ] || [ "$(name_value LocalHostName)" = "$pristine_local" ] || name_set LocalHostName "$pristine_local"
     [ "$(name_value HostName)" = "$pristine_host" ] || name_set HostName "$pristine_host"
+    [ -z "$pristine_languages" ] || [ "$(languages_value)" = "$pristine_languages" ] || languages_set "$pristine_languages"
   fi
   # The link the runner had, whatever moved it and whether or not the helper put it back.
   if [ "$(readlink /etc/localtime)" != "$pristine_link" ]; then
@@ -1127,15 +1321,19 @@ else
   step "z3: the released version with rules ($id)" not_run "ci/plan.json names no update_from"
   failed=1
 fi
+[ -z "$released" ] || check "the released $released updates itself to this build" z3_self_update
 check "install (the README's pipe)" z3_install
 [ -z "$released" ] || check "after the update from $released the helper protects the same apps" z3_migrated
 check "every part installed as it should be" z3_parts
 check "the agent under launchd (H2-gui)" z3_agent
+check "the job switched off, then on again: the agent hands over, the advice goes" z3_login_item_again
 check "the installed agent's item is in the menu bar" z3_menubar
 check "the helper's self-test reaches the window" z3_selftest
 check "the fixes: Location Services off, the model's names" z3_fixes
+check "no DNS probe goes to a server outside the tunnel" z3_no_probe_outside
 check "a VPN: a node and a client core with TUN" z3_vpn
 check "the exit is confirmed through the node and the zone follows" z3_follow
+check "the preferred languages' regions follow the exit" z3_languages
 check "the protected apps run while the lock is clear" z3_running
 check "the core stops: frozen within ${freeze_limit} s" z3_freeze
 check "a protected app opened during the freeze is stopped" z3_reopen
