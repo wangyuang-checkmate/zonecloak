@@ -298,7 +298,8 @@ PY
 
   # Take it away again (the vendor's own script; it asks before it acts).
   if [ -f "$U2_APP/Contents/Resources/uninstall.sh" ]; then
-    yes | r2_bounded 120 sudo -n /bin/bash "$U2_APP/Contents/Resources/uninstall.sh" >"$data/u2-uninstall.txt" 2>&1 || true
+    # --yes: a command run in the background reads /dev/null, so piped answers never reach it.
+    r2_bounded 120 sudo -n /bin/bash "$U2_APP/Contents/Resources/uninstall.sh" --yes >"$data/u2-uninstall.txt" 2>&1 || true
   fi
 
   # mullvad-status exits 0 only when it read a state (the second code in data/u2-status-json.status).
