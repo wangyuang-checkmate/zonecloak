@@ -23,8 +23,8 @@ Fake-IP DNS: Yes: names are answered inside the VPN
   Apps can no longer read the city the system had kept.
 [Done] Generic computer name
   The computer name, local host name and host name name the model, not you.
-[Waiting] IPv6 off on Wi‑Fi and Ethernet
-  Done only while Wi‑Fi or Ethernet holds a public IPv6 address from the provider and the network has IPv4; that is not the case now.
+[Not needed now] IPv6 off on Wi‑Fi and Ethernet
+  This network gives the Mac no public IPv6 address of its own, so nothing can leave around the VPN that way. ZoneCloak turns IPv6 off as soon as one appears.
 [Done] Region format follows the exit
   Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
 [Done] Wi‑Fi name kept out of ipconfig
@@ -100,8 +100,8 @@ Fake-IP DNS: No: names are answered with real addresses
   Apps can no longer read the city the system had kept.
 [Done] Generic computer name
   The computer name, local host name and host name name the model, not you.
-[Waiting] IPv6 off on Wi‑Fi and Ethernet
-  Done only while Wi‑Fi or Ethernet holds a public IPv6 address from the provider and the network has IPv4; that is not the case now.
+[Not needed now] IPv6 off on Wi‑Fi and Ethernet
+  This network gives the Mac no public IPv6 address of its own, so nothing can leave around the VPN that way. ZoneCloak turns IPv6 off as soon as one appears.
 [Done] Region format follows the exit
   Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
 [Done] Wi‑Fi name kept out of ipconfig
@@ -132,8 +132,8 @@ Fake-IP DNS: Yes: names are answered inside the VPN
   Apps can no longer read the city the system had kept.
 [Done] Generic computer name
   The computer name, local host name and host name name the model, not you.
-[Waiting] IPv6 off on Wi‑Fi and Ethernet
-  Done only while Wi‑Fi or Ethernet holds a public IPv6 address from the provider and the network has IPv4; that is not the case now.
+[Not needed now] IPv6 off on Wi‑Fi and Ethernet
+  This network gives the Mac no public IPv6 address of its own, so nothing can leave around the VPN that way. ZoneCloak turns IPv6 off as soon as one appears.
 [Done] Region format follows the exit
   Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
 [Done] Wi‑Fi name kept out of ipconfig
@@ -258,8 +258,8 @@ Fake-IP DNS: Yes: names are answered inside the VPN
   Apps can no longer read the city the system had kept.
 [Done] Generic computer name
   The computer name, local host name and host name name the model, not you.
-[Waiting] IPv6 off on Wi‑Fi and Ethernet
-  Done only while Wi‑Fi or Ethernet holds a public IPv6 address from the provider and the network has IPv4; that is not the case now.
+[Not needed now] IPv6 off on Wi‑Fi and Ethernet
+  This network gives the Mac no public IPv6 address of its own, so nothing can leave around the VPN that way. ZoneCloak turns IPv6 off as soon as one appears.
 [Done] Region format follows the exit
   Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
 [Done] Wi‑Fi name kept out of ipconfig
@@ -295,8 +295,8 @@ Fake-IP DNS: Yes: names are answered inside the VPN
   Apps can no longer read the city the system had kept.
 [Done] Generic computer name
   The computer name, local host name and host name name the model, not you.
-[Waiting] IPv6 off on Wi‑Fi and Ethernet
-  Done only while Wi‑Fi or Ethernet holds a public IPv6 address from the provider and the network has IPv4; that is not the case now.
+[Not needed now] IPv6 off on Wi‑Fi and Ethernet
+  This network gives the Mac no public IPv6 address of its own, so nothing can leave around the VPN that way. ZoneCloak turns IPv6 off as soon as one appears.
 [Done] Region format follows the exit
   Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
 [Done] Wi‑Fi name kept out of ipconfig
@@ -339,8 +339,8 @@ Fake-IP DNS: Yes: names are answered inside the VPN
   Apps can no longer read the city the system had kept.
 [Done] Generic computer name
   The computer name, local host name and host name name the model, not you.
-[Waiting] IPv6 off on Wi‑Fi and Ethernet
-  Done only while Wi‑Fi or Ethernet holds a public IPv6 address from the provider and the network has IPv4; that is not the case now.
+[Not needed now] IPv6 off on Wi‑Fi and Ethernet
+  This network gives the Mac no public IPv6 address of its own, so nothing can leave around the VPN that way. ZoneCloak turns IPv6 off as soon as one appears.
 [Done] Region format follows the exit
   Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
 [Done] Wi‑Fi name kept out of ipconfig
@@ -379,8 +379,8 @@ Fake-IP DNS: Yes: names are answered inside the VPN
   Apps can no longer read the city the system had kept.
 [Done] Generic computer name
   The computer name, local host name and host name name the model, not you.
-[Waiting] IPv6 off on Wi‑Fi and Ethernet
-  Done only while Wi‑Fi or Ethernet holds a public IPv6 address from the provider and the network has IPv4; that is not the case now.
+[Not needed now] IPv6 off on Wi‑Fi and Ethernet
+  This network gives the Mac no public IPv6 address of its own, so nothing can leave around the VPN that way. ZoneCloak turns IPv6 off as soon as one appears.
 [Done] Region format follows the exit
   Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
 [Done] Wi‑Fi name kept out of ipconfig
@@ -452,8 +452,8 @@ Fake-IP DNS: Not known
   Apps can no longer read the city the system had kept.
 [Done] Generic computer name
   The computer name, local host name and host name name the model, not you.
-[Waiting] IPv6 off on Wi‑Fi and Ethernet
-  Done only while Wi‑Fi or Ethernet holds a public IPv6 address from the provider and the network has IPv4; that is not the case now.
+[Not needed now] IPv6 off on Wi‑Fi and Ethernet
+  This network gives the Mac no public IPv6 address of its own, so nothing can leave around the VPN that way. ZoneCloak turns IPv6 off as soon as one appears.
 [Done] Region format follows the exit
   Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
 [Done] Wi‑Fi name kept out of ipconfig
@@ -488,8 +488,8 @@ Fake-IP DNS: Yes: names are answered inside the VPN
   Apps can no longer read the city the system had kept.
 [Done] Generic computer name
   The computer name, local host name and host name name the model, not you.
-[Waiting] IPv6 off on Wi‑Fi and Ethernet
-  Done only while Wi‑Fi or Ethernet holds a public IPv6 address from the provider and the network has IPv4; that is not the case now.
+[Not needed now] IPv6 off on Wi‑Fi and Ethernet
+  This network gives the Mac no public IPv6 address of its own, so nothing can leave around the VPN that way. ZoneCloak turns IPv6 off as soon as one appears.
 [Done] Region format follows the exit
   Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
 [Done] Wi‑Fi name kept out of ipconfig
@@ -530,8 +530,8 @@ Fake-IP DNS: Yes: names are answered inside the VPN
   Apps can no longer read the city the system had kept.
 [Done] Generic computer name
   The computer name, local host name and host name name the model, not you.
-[Waiting] IPv6 off on Wi‑Fi and Ethernet
-  Done only while Wi‑Fi or Ethernet holds a public IPv6 address from the provider and the network has IPv4; that is not the case now.
+[Not needed now] IPv6 off on Wi‑Fi and Ethernet
+  This network gives the Mac no public IPv6 address of its own, so nothing can leave around the VPN that way. ZoneCloak turns IPv6 off as soon as one appears.
 [Done] Region format follows the exit
   Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
 [Done] Wi‑Fi name kept out of ipconfig
@@ -572,8 +572,8 @@ Fake-IP DNS: Not known
   Apps can no longer read the city the system had kept.
 [Done] Generic computer name
   The computer name, local host name and host name name the model, not you.
-[Waiting] IPv6 off on Wi‑Fi and Ethernet
-  Done only while Wi‑Fi or Ethernet holds a public IPv6 address from the provider and the network has IPv4; that is not the case now.
+[Not needed now] IPv6 off on Wi‑Fi and Ethernet
+  This network gives the Mac no public IPv6 address of its own, so nothing can leave around the VPN that way. ZoneCloak turns IPv6 off as soon as one appears.
 [Done] Region format follows the exit
   Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
 [Done] Wi‑Fi name kept out of ipconfig
@@ -609,8 +609,8 @@ Fake-IP DNS: Yes: names are answered inside the VPN
   Apps can no longer read the city the system had kept.
 [Done] Generic computer name
   The computer name, local host name and host name name the model, not you.
-[Waiting] IPv6 off on Wi‑Fi and Ethernet
-  Done only while Wi‑Fi or Ethernet holds a public IPv6 address from the provider and the network has IPv4; that is not the case now.
+[Not needed now] IPv6 off on Wi‑Fi and Ethernet
+  This network gives the Mac no public IPv6 address of its own, so nothing can leave around the VPN that way. ZoneCloak turns IPv6 off as soon as one appears.
 [Done] Region format follows the exit
   Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
 [Done] Wi‑Fi name kept out of ipconfig
@@ -684,8 +684,8 @@ Fake-IP DNS: Yes: names are answered inside the VPN
   Apps can no longer read the city the system had kept.
 [Done] Generic computer name
   The computer name, local host name and host name name the model, not you.
-[Waiting] IPv6 off on Wi‑Fi and Ethernet
-  Done only while Wi‑Fi or Ethernet holds a public IPv6 address from the provider and the network has IPv4; that is not the case now.
+[Not needed now] IPv6 off on Wi‑Fi and Ethernet
+  This network gives the Mac no public IPv6 address of its own, so nothing can leave around the VPN that way. ZoneCloak turns IPv6 off as soon as one appears.
 [Done] Region format follows the exit
   Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
 [Done] Wi‑Fi name kept out of ipconfig
@@ -699,17 +699,21 @@ The apps ZoneCloak freezes whenever the VPN exit is not verified. Adding an app 
 ## Protected apps
 Firefox
   (off) Also freeze programs it starts —
+    Off: the app, the processes macOS counts as part of it, and any program it starts that ZoneCloak cannot identify are frozen. On: every program it starts is frozen too, such as tools run in a terminal. The switch never freezes macOS's own programs, such as a shell or ssh.
   [Remove… —]
 Google Chrome
   (off) Also freeze programs it starts —
+    Off: the app, the processes macOS counts as part of it, and any program it starts that ZoneCloak cannot identify are frozen. On: every program it starts is frozen too, such as tools run in a terminal. The switch never freezes macOS's own programs, such as a shell or ssh.
   [Remove… —]
 Safari
   (off) Also freeze programs it starts —
+    Off: the app, the processes macOS counts as part of it, and any program it starts that ZoneCloak cannot identify are frozen. On: every program it starts is frozen too, such as tools run in a terminal. The switch never freezes macOS's own programs, such as a shell or ssh.
   [Remove… —]
 Terminal
   (on) Also freeze programs it starts —
+    Off: the app, the processes macOS counts as part of it, and any program it starts that ZoneCloak cannot identify are frozen. On: every program it starts is frozen too, such as tools run in a terminal. The switch never freezes macOS's own programs, such as a shell or ssh.
   [Remove… —]
-  (With it on, programs the app starts whose belonging cannot be read are frozen too. Without it, the programs it starts are usually frozen anyway, as they belong to the app; the system's own programs (a shell, ssh and the like) are never frozen.)
+  (Turning a switch off needs an administrator's approval.)
 
 ## Add an app
 {Search installed apps}
@@ -937,101 +941,133 @@ The apps ZoneCloak freezes whenever the VPN exit is not verified. Adding an app 
 ## Protected apps
 Example App 1
   (on) Also freeze programs it starts
+    Off: the app, the processes macOS counts as part of it, and any program it starts that ZoneCloak cannot identify are frozen. On: every program it starts is frozen too, such as tools run in a terminal. The switch never freezes macOS's own programs, such as a shell or ssh.
   [Remove…]
 Example App 2
   (off) Also freeze programs it starts
+    Off: the app, the processes macOS counts as part of it, and any program it starts that ZoneCloak cannot identify are frozen. On: every program it starts is frozen too, such as tools run in a terminal. The switch never freezes macOS's own programs, such as a shell or ssh.
   [Remove…]
 Example App 3
   (off) Also freeze programs it starts
+    Off: the app, the processes macOS counts as part of it, and any program it starts that ZoneCloak cannot identify are frozen. On: every program it starts is frozen too, such as tools run in a terminal. The switch never freezes macOS's own programs, such as a shell or ssh.
   [Remove…]
 Example App 4: restart it to pick up the zone
   (off) Also freeze programs it starts
+    Off: the app, the processes macOS counts as part of it, and any program it starts that ZoneCloak cannot identify are frozen. On: every program it starts is frozen too, such as tools run in a terminal. The switch never freezes macOS's own programs, such as a shell or ssh.
   [Restart…] [Remove…]
 Example App 5
   (off) Also freeze programs it starts
+    Off: the app, the processes macOS counts as part of it, and any program it starts that ZoneCloak cannot identify are frozen. On: every program it starts is frozen too, such as tools run in a terminal. The switch never freezes macOS's own programs, such as a shell or ssh.
   [Remove…]
 Example App 6
   (on) Also freeze programs it starts
+    Off: the app, the processes macOS counts as part of it, and any program it starts that ZoneCloak cannot identify are frozen. On: every program it starts is frozen too, such as tools run in a terminal. The switch never freezes macOS's own programs, such as a shell or ssh.
   [Remove…]
 Example App 7
   (off) Also freeze programs it starts
+    Off: the app, the processes macOS counts as part of it, and any program it starts that ZoneCloak cannot identify are frozen. On: every program it starts is frozen too, such as tools run in a terminal. The switch never freezes macOS's own programs, such as a shell or ssh.
   [Remove…]
 Example App 8
   (off) Also freeze programs it starts
+    Off: the app, the processes macOS counts as part of it, and any program it starts that ZoneCloak cannot identify are frozen. On: every program it starts is frozen too, such as tools run in a terminal. The switch never freezes macOS's own programs, such as a shell or ssh.
   [Remove…]
 Example App 9
   (off) Also freeze programs it starts
+    Off: the app, the processes macOS counts as part of it, and any program it starts that ZoneCloak cannot identify are frozen. On: every program it starts is frozen too, such as tools run in a terminal. The switch never freezes macOS's own programs, such as a shell or ssh.
   [Remove…]
 Example App 10
   (off) Also freeze programs it starts
+    Off: the app, the processes macOS counts as part of it, and any program it starts that ZoneCloak cannot identify are frozen. On: every program it starts is frozen too, such as tools run in a terminal. The switch never freezes macOS's own programs, such as a shell or ssh.
   [Remove…]
 Example App 11
   (on) Also freeze programs it starts
+    Off: the app, the processes macOS counts as part of it, and any program it starts that ZoneCloak cannot identify are frozen. On: every program it starts is frozen too, such as tools run in a terminal. The switch never freezes macOS's own programs, such as a shell or ssh.
   [Remove…]
 Example App 12
   (off) Also freeze programs it starts
+    Off: the app, the processes macOS counts as part of it, and any program it starts that ZoneCloak cannot identify are frozen. On: every program it starts is frozen too, such as tools run in a terminal. The switch never freezes macOS's own programs, such as a shell or ssh.
   [Remove…]
 Example App 13
   (off) Also freeze programs it starts
+    Off: the app, the processes macOS counts as part of it, and any program it starts that ZoneCloak cannot identify are frozen. On: every program it starts is frozen too, such as tools run in a terminal. The switch never freezes macOS's own programs, such as a shell or ssh.
   [Remove…]
 Example App 14
   (off) Also freeze programs it starts
+    Off: the app, the processes macOS counts as part of it, and any program it starts that ZoneCloak cannot identify are frozen. On: every program it starts is frozen too, such as tools run in a terminal. The switch never freezes macOS's own programs, such as a shell or ssh.
   [Remove…]
 Example App 15
   (off) Also freeze programs it starts
+    Off: the app, the processes macOS counts as part of it, and any program it starts that ZoneCloak cannot identify are frozen. On: every program it starts is frozen too, such as tools run in a terminal. The switch never freezes macOS's own programs, such as a shell or ssh.
   [Remove…]
 Example App 16
   (on) Also freeze programs it starts
+    Off: the app, the processes macOS counts as part of it, and any program it starts that ZoneCloak cannot identify are frozen. On: every program it starts is frozen too, such as tools run in a terminal. The switch never freezes macOS's own programs, such as a shell or ssh.
   [Remove…]
 Example App 17
   (off) Also freeze programs it starts
+    Off: the app, the processes macOS counts as part of it, and any program it starts that ZoneCloak cannot identify are frozen. On: every program it starts is frozen too, such as tools run in a terminal. The switch never freezes macOS's own programs, such as a shell or ssh.
   [Remove…]
 Example App 18
   (off) Also freeze programs it starts
+    Off: the app, the processes macOS counts as part of it, and any program it starts that ZoneCloak cannot identify are frozen. On: every program it starts is frozen too, such as tools run in a terminal. The switch never freezes macOS's own programs, such as a shell or ssh.
   [Remove…]
 Example App 19
   (off) Also freeze programs it starts
+    Off: the app, the processes macOS counts as part of it, and any program it starts that ZoneCloak cannot identify are frozen. On: every program it starts is frozen too, such as tools run in a terminal. The switch never freezes macOS's own programs, such as a shell or ssh.
   [Remove…]
 Example App 20
   (off) Also freeze programs it starts
+    Off: the app, the processes macOS counts as part of it, and any program it starts that ZoneCloak cannot identify are frozen. On: every program it starts is frozen too, such as tools run in a terminal. The switch never freezes macOS's own programs, such as a shell or ssh.
   [Remove…]
 Example App 21
   (on) Also freeze programs it starts
+    Off: the app, the processes macOS counts as part of it, and any program it starts that ZoneCloak cannot identify are frozen. On: every program it starts is frozen too, such as tools run in a terminal. The switch never freezes macOS's own programs, such as a shell or ssh.
   [Remove…]
 Example App 22
   (off) Also freeze programs it starts
+    Off: the app, the processes macOS counts as part of it, and any program it starts that ZoneCloak cannot identify are frozen. On: every program it starts is frozen too, such as tools run in a terminal. The switch never freezes macOS's own programs, such as a shell or ssh.
   [Remove…]
 Example App 23
   (off) Also freeze programs it starts
+    Off: the app, the processes macOS counts as part of it, and any program it starts that ZoneCloak cannot identify are frozen. On: every program it starts is frozen too, such as tools run in a terminal. The switch never freezes macOS's own programs, such as a shell or ssh.
   [Remove…]
 Example App 24
   (off) Also freeze programs it starts
+    Off: the app, the processes macOS counts as part of it, and any program it starts that ZoneCloak cannot identify are frozen. On: every program it starts is frozen too, such as tools run in a terminal. The switch never freezes macOS's own programs, such as a shell or ssh.
   [Remove…]
 Example App 25
   (off) Also freeze programs it starts
+    Off: the app, the processes macOS counts as part of it, and any program it starts that ZoneCloak cannot identify are frozen. On: every program it starts is frozen too, such as tools run in a terminal. The switch never freezes macOS's own programs, such as a shell or ssh.
   [Remove…]
 Example App 26
   (on) Also freeze programs it starts
+    Off: the app, the processes macOS counts as part of it, and any program it starts that ZoneCloak cannot identify are frozen. On: every program it starts is frozen too, such as tools run in a terminal. The switch never freezes macOS's own programs, such as a shell or ssh.
   [Remove…]
 Example App 27
   (off) Also freeze programs it starts
+    Off: the app, the processes macOS counts as part of it, and any program it starts that ZoneCloak cannot identify are frozen. On: every program it starts is frozen too, such as tools run in a terminal. The switch never freezes macOS's own programs, such as a shell or ssh.
   [Remove…]
 Example App 28
   (off) Also freeze programs it starts
+    Off: the app, the processes macOS counts as part of it, and any program it starts that ZoneCloak cannot identify are frozen. On: every program it starts is frozen too, such as tools run in a terminal. The switch never freezes macOS's own programs, such as a shell or ssh.
   [Remove…]
 Example App 29
   (off) Also freeze programs it starts
+    Off: the app, the processes macOS counts as part of it, and any program it starts that ZoneCloak cannot identify are frozen. On: every program it starts is frozen too, such as tools run in a terminal. The switch never freezes macOS's own programs, such as a shell or ssh.
   [Remove…]
 Example App 30
   (off) Also freeze programs it starts
+    Off: the app, the processes macOS counts as part of it, and any program it starts that ZoneCloak cannot identify are frozen. On: every program it starts is frozen too, such as tools run in a terminal. The switch never freezes macOS's own programs, such as a shell or ssh.
   [Remove…]
 Example App 31
   (on) Also freeze programs it starts
+    Off: the app, the processes macOS counts as part of it, and any program it starts that ZoneCloak cannot identify are frozen. On: every program it starts is frozen too, such as tools run in a terminal. The switch never freezes macOS's own programs, such as a shell or ssh.
   [Remove…]
 Example App 32
   (off) Also freeze programs it starts
+    Off: the app, the processes macOS counts as part of it, and any program it starts that ZoneCloak cannot identify are frozen. On: every program it starts is frozen too, such as tools run in a terminal. The switch never freezes macOS's own programs, such as a shell or ssh.
   [Remove…]
-  (With it on, programs the app starts whose belonging cannot be read are frozen too. Without it, the programs it starts are usually frozen anyway, as they belong to the app; the system's own programs (a shell, ssh and the like) are never frozen.)
+  (Turning a switch off needs an administrator's approval.)
 
 ## Add an app
 {Search installed apps}
@@ -1072,20 +1108,25 @@ The apps ZoneCloak freezes whenever the VPN exit is not verified. Adding an app 
 ## Protected apps
 Example Remote Desktop Connection Manager (Internal Preview Build): restart it to pick up the zone
   (on) Also freeze programs it starts
+    Off: the app, the processes macOS counts as part of it, and any program it starts that ZoneCloak cannot identify are frozen. On: every program it starts is frozen too, such as tools run in a terminal. The switch never freezes macOS's own programs, such as a shell or ssh.
   [Restart…] [Remove…]
 Firefox
   (off) Also freeze programs it starts
+    Off: the app, the processes macOS counts as part of it, and any program it starts that ZoneCloak cannot identify are frozen. On: every program it starts is frozen too, such as tools run in a terminal. The switch never freezes macOS's own programs, such as a shell or ssh.
   [Remove…]
 Google Chrome
   (off) Also freeze programs it starts
+    Off: the app, the processes macOS counts as part of it, and any program it starts that ZoneCloak cannot identify are frozen. On: every program it starts is frozen too, such as tools run in a terminal. The switch never freezes macOS's own programs, such as a shell or ssh.
   [Remove…]
 Safari
   (off) Also freeze programs it starts
+    Off: the app, the processes macOS counts as part of it, and any program it starts that ZoneCloak cannot identify are frozen. On: every program it starts is frozen too, such as tools run in a terminal. The switch never freezes macOS's own programs, such as a shell or ssh.
   [Remove…]
 Terminal
   (on) Also freeze programs it starts
+    Off: the app, the processes macOS counts as part of it, and any program it starts that ZoneCloak cannot identify are frozen. On: every program it starts is frozen too, such as tools run in a terminal. The switch never freezes macOS's own programs, such as a shell or ssh.
   [Remove…]
-  (With it on, programs the app starts whose belonging cannot be read are frozen too. Without it, the programs it starts are usually frozen anyway, as they belong to the app; the system's own programs (a shell, ssh and the like) are never frozen.)
+  (Turning a switch off needs an administrator's approval.)
 
 ## Add an app
 {Search installed apps}
@@ -1187,8 +1228,8 @@ Fake-IP DNS: Yes: names are answered inside the VPN
   Apps can no longer read the city the system had kept.
 [Done] Generic computer name
   The computer name, local host name and host name name the model, not you.
-[Waiting] IPv6 off on Wi‑Fi and Ethernet
-  Done only while Wi‑Fi or Ethernet holds a public IPv6 address from the provider and the network has IPv4; that is not the case now.
+[Not needed now] IPv6 off on Wi‑Fi and Ethernet
+  This network gives the Mac no public IPv6 address of its own, so nothing can leave around the VPN that way. ZoneCloak turns IPv6 off as soon as one appears.
 [Done] Region format follows the exit
   Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
 [Done] Wi‑Fi name kept out of ipconfig
@@ -1228,8 +1269,8 @@ Fake-IP DNS: Not known
   Apps can no longer read the city the system had kept.
 [Done] Generic computer name
   The computer name, local host name and host name name the model, not you.
-[Waiting] IPv6 off on Wi‑Fi and Ethernet
-  Done only while Wi‑Fi or Ethernet holds a public IPv6 address from the provider and the network has IPv4; that is not the case now.
+[Not needed now] IPv6 off on Wi‑Fi and Ethernet
+  This network gives the Mac no public IPv6 address of its own, so nothing can leave around the VPN that way. ZoneCloak turns IPv6 off as soon as one appears.
 [Done] Region format follows the exit
   Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
 [Done] Wi‑Fi name kept out of ipconfig
@@ -1374,8 +1415,8 @@ Fake-IP DNS: Yes: names are answered inside the VPN
   Apps can no longer read the city the system had kept.
 [Done] Generic computer name
   The computer name, local host name and host name name the model, not you.
-[Waiting] IPv6 off on Wi‑Fi and Ethernet
-  Done only while Wi‑Fi or Ethernet holds a public IPv6 address from the provider and the network has IPv4; that is not the case now.
+[Not needed now] IPv6 off on Wi‑Fi and Ethernet
+  This network gives the Mac no public IPv6 address of its own, so nothing can leave around the VPN that way. ZoneCloak turns IPv6 off as soon as one appears.
 [Done] Region format follows the exit
   Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
 [Done] Wi‑Fi name kept out of ipconfig
@@ -1519,8 +1560,8 @@ Fake-IP DNS: Yes: names are answered inside the VPN
   Apps can no longer read the city the system had kept.
 [Done] Generic computer name
   The computer name, local host name and host name name the model, not you.
-[Waiting] IPv6 off on Wi‑Fi and Ethernet
-  Done only while Wi‑Fi or Ethernet holds a public IPv6 address from the provider and the network has IPv4; that is not the case now.
+[Not needed now] IPv6 off on Wi‑Fi and Ethernet
+  This network gives the Mac no public IPv6 address of its own, so nothing can leave around the VPN that way. ZoneCloak turns IPv6 off as soon as one appears.
 [Done] Region format follows the exit
   Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
 [Done] Wi‑Fi name kept out of ipconfig
@@ -1554,8 +1595,8 @@ Fake-IP DNS: Yes: names are answered inside the VPN
   Apps can no longer read the city the system had kept.
 [Done] Generic computer name
   The computer name, local host name and host name name the model, not you.
-[Waiting] IPv6 off on Wi‑Fi and Ethernet
-  Done only while Wi‑Fi or Ethernet holds a public IPv6 address from the provider and the network has IPv4; that is not the case now.
+[Not needed now] IPv6 off on Wi‑Fi and Ethernet
+  This network gives the Mac no public IPv6 address of its own, so nothing can leave around the VPN that way. ZoneCloak turns IPv6 off as soon as one appears.
 [Done] Region format follows the exit
   Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
 [Done] Wi‑Fi name kept out of ipconfig
@@ -1653,17 +1694,21 @@ The apps ZoneCloak freezes whenever the VPN exit is not verified. Adding an app 
 ## Protected apps
 Firefox
   (off) Also freeze programs it starts
+    Off: the app, the processes macOS counts as part of it, and any program it starts that ZoneCloak cannot identify are frozen. On: every program it starts is frozen too, such as tools run in a terminal. The switch never freezes macOS's own programs, such as a shell or ssh.
   [Remove…]
 Google Chrome
   (off) Also freeze programs it starts
+    Off: the app, the processes macOS counts as part of it, and any program it starts that ZoneCloak cannot identify are frozen. On: every program it starts is frozen too, such as tools run in a terminal. The switch never freezes macOS's own programs, such as a shell or ssh.
   [Remove…]
 Safari
   (off) Also freeze programs it starts
+    Off: the app, the processes macOS counts as part of it, and any program it starts that ZoneCloak cannot identify are frozen. On: every program it starts is frozen too, such as tools run in a terminal. The switch never freezes macOS's own programs, such as a shell or ssh.
   [Remove…]
 Terminal
   (on) Also freeze programs it starts
+    Off: the app, the processes macOS counts as part of it, and any program it starts that ZoneCloak cannot identify are frozen. On: every program it starts is frozen too, such as tools run in a terminal. The switch never freezes macOS's own programs, such as a shell or ssh.
   [Remove…]
-  (With it on, programs the app starts whose belonging cannot be read are frozen too. Without it, the programs it starts are usually frozen anyway, as they belong to the app; the system's own programs (a shell, ssh and the like) are never frozen.)
+  (Turning a switch off needs an administrator's approval.)
 
 ## Add an app
 {Search installed apps}
@@ -1768,17 +1813,21 @@ The apps ZoneCloak freezes whenever the VPN exit is not verified. Adding an app 
 ## Protected apps
 Firefox
   (off) Also freeze programs it starts
+    Off: the app, the processes macOS counts as part of it, and any program it starts that ZoneCloak cannot identify are frozen. On: every program it starts is frozen too, such as tools run in a terminal. The switch never freezes macOS's own programs, such as a shell or ssh.
   [Remove…]
 Google Chrome
   (off) Also freeze programs it starts
+    Off: the app, the processes macOS counts as part of it, and any program it starts that ZoneCloak cannot identify are frozen. On: every program it starts is frozen too, such as tools run in a terminal. The switch never freezes macOS's own programs, such as a shell or ssh.
   [Remove…]
 Safari
   (off) Also freeze programs it starts
+    Off: the app, the processes macOS counts as part of it, and any program it starts that ZoneCloak cannot identify are frozen. On: every program it starts is frozen too, such as tools run in a terminal. The switch never freezes macOS's own programs, such as a shell or ssh.
   [Remove…]
 Terminal
   (on) Also freeze programs it starts
+    Off: the app, the processes macOS counts as part of it, and any program it starts that ZoneCloak cannot identify are frozen. On: every program it starts is frozen too, such as tools run in a terminal. The switch never freezes macOS's own programs, such as a shell or ssh.
   [Remove…]
-  (With it on, programs the app starts whose belonging cannot be read are frozen too. Without it, the programs it starts are usually frozen anyway, as they belong to the app; the system's own programs (a shell, ssh and the like) are never frozen.)
+  (Turning a switch off needs an administrator's approval.)
 
 ## Add an app
 {Search installed apps}
@@ -1900,17 +1949,21 @@ The apps ZoneCloak freezes whenever the VPN exit is not verified. Adding an app 
 ## Protected apps
 Firefox
   (off) Also freeze programs it starts
+    Off: the app, the processes macOS counts as part of it, and any program it starts that ZoneCloak cannot identify are frozen. On: every program it starts is frozen too, such as tools run in a terminal. The switch never freezes macOS's own programs, such as a shell or ssh.
   [Remove…]
 Google Chrome
   (off) Also freeze programs it starts
+    Off: the app, the processes macOS counts as part of it, and any program it starts that ZoneCloak cannot identify are frozen. On: every program it starts is frozen too, such as tools run in a terminal. The switch never freezes macOS's own programs, such as a shell or ssh.
   [Remove…]
 Safari
   (off) Also freeze programs it starts
+    Off: the app, the processes macOS counts as part of it, and any program it starts that ZoneCloak cannot identify are frozen. On: every program it starts is frozen too, such as tools run in a terminal. The switch never freezes macOS's own programs, such as a shell or ssh.
   [Remove…]
 Terminal
   (on) Also freeze programs it starts
+    Off: the app, the processes macOS counts as part of it, and any program it starts that ZoneCloak cannot identify are frozen. On: every program it starts is frozen too, such as tools run in a terminal. The switch never freezes macOS's own programs, such as a shell or ssh.
   [Remove…]
-  (With it on, programs the app starts whose belonging cannot be read are frozen too. Without it, the programs it starts are usually frozen anyway, as they belong to the app; the system's own programs (a shell, ssh and the like) are never frozen.)
+  (Turning a switch off needs an administrator's approval.)
 
 ## Add an app
 {Search installed apps}

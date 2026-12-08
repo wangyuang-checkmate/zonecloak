@@ -1128,6 +1128,17 @@ struct Page {
         }
     }
 
+    /// IPv6 that waits has nothing to wait for: the helper answers, protection is on, and its lock
+    /// names no IPv6 going around the tunnel nor one it cannot tell. The helper keeps the fix
+    /// `pending` while no physical interface holds a public IPv6 address (`FixPlan.ipv6Decision`);
+    /// an IPv6-only network, where it truly cannot be done, keeps a reason and stays "Waiting".
+    var ipv6NotNeeded: Bool {
+        let protection = input.protection
+        guard protection.helperReachable && protection.enabled else { return false }
+        let holding = protection.reasons.flatMap(\.reasons)
+        return !holding.contains(.ipv6OutsideTunnel) && !holding.contains(.ipv6Unknown)
+    }
+
     func fixLines() -> [WindowRow] {
         let fixes = input.fixes
         return Page.fixOrder.compactMap { fix -> WindowRow? in
@@ -1141,6 +1152,9 @@ struct Page {
             switch status {
             case .applied:
                 (mark, detail) = (.done, t(Page.fixDoneKey(fix)))
+            case .pending where fix == .ipv6OffOnPhysical && ipv6NotNeeded:
+                // Nothing to turn off: a green check, not a grey circle that reads as work left.
+                (mark, detail) = (.done, t(.fnIPv6NotNeeded))
             case .pending:
                 (mark, detail) = (.todo, t(Page.fixPendingKey(fix)))
             case .cannotOnThisMac:
@@ -1157,7 +1171,8 @@ struct Page {
                     action = ActionItem(id: id + ".apply", title: t(.btnApplyFix), action: .applyFix(fix), enabled: canAsk)
                 }
             }
-            return .check(CheckLine(id: id, mark: mark, markText: t(Page.fixStatusKey(status)), text: t(Page.fixTitleKey(fix)),
+            let word = status == .pending && fix == .ipv6OffOnPhysical && ipv6NotNeeded ? StringKey.fsNotNeeded : Page.fixStatusKey(status)
+            return .check(CheckLine(id: id, mark: mark, markText: t(word), text: t(Page.fixTitleKey(fix)),
                                     detail: detail, action: action))
         }
     }
@@ -1222,7 +1237,8 @@ struct Page {
                                           enabled: !stopped))
             }
             actions.append(ActionItem(id: base + ".remove", title: t(.btnRemoveApp), action: .unprotect(app.bundleID), enabled: canAsk))
-            let children = ToggleItem(id: base + ".children", title: t(.appsFreezeChildren), isOn: app.includeForeignChildren, enabled: canAsk,
+            let children = ToggleItem(id: base + ".children", title: t(.appsFreezeChildren), detail: t(.appsFreezeChildrenDetail),
+                                      isOn: app.includeForeignChildren, enabled: canAsk,
                                       turnOn: .setFreezeChildren(app.bundleID, true), turnOff: .setFreezeChildren(app.bundleID, false))
             // Excluded from the VPN's tunnel (split tunnelling) goes before "restart it".
             let excluded = daemonAppStatus(app.bundleID)
@@ -1315,9 +1331,11 @@ struct Page {
         buttons.append(ActionItem(id: "apps.other", title: t(.wOtherApp), action: .pickOtherApp, enabled: canAdd))
         add.append(.actions(id: "apps.add.buttons", buttons))
         var sections = [
-            // What the switch of every app means, said once.
+            // Each switch says what it means right below it; what turning one off takes, once.
+            // Switching one on needs no administrator, switching it off does (`mergeProtected`:
+            // `.relaxed` is a weakening).
             WindowSection(id: "apps.protected", title: t(.appsProtectedTitle), rows: rows,
-                          footnote: protected.isEmpty ? nil : t(.appsFreezeChildrenDetail)),
+                          footnote: protected.isEmpty ? nil : t(.appsSwitchOffNeedsAdmin)),
         ]
         if !suggest.isEmpty { sections.append(WindowSection(id: "apps.suggest", title: t(.appsSuggestTitle), rows: suggest)) }
         sections.append(WindowSection(id: "apps.add", title: t(.wAddSection), rows: add, footnote: t(.appsFootnote3)))
