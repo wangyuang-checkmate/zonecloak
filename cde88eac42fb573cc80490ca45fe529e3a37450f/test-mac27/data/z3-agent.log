@@ -1,0 +1,67 @@
+2026-12-08T22:19:33Z started by launchd, version 0.4.0, process 69251, waited 0.0 s for the state directory
+2026-12-08T22:19:33Z the exit check: unconfirmed
+2026-12-08T22:19:33Z window at start: no (started by launchd as the agent)
+2026-12-08T22:20:07Z the exit check: confirmed
+2026-12-08T22:20:20Z handing an update to the system helper
+2026-12-08T22:20:25Z started by launchd, version 0.4.1, process 71156, waited 0.0 s for the state directory
+2026-12-08T22:20:25Z the exit check: unconfirmed
+2026-12-08T22:20:25Z window at start: no (started by launchd as the agent)
+2026-12-08T22:20:25Z notifications: not allowed; the menu-bar icon and the window say what they would
+2026-12-08T22:20:32Z started by launchd, version 0.4.1, process 71903, waited 0.0 s for the state directory
+2026-12-08T22:20:32Z the exit check: unconfirmed
+2026-12-08T22:20:32Z window at start: no (started by launchd as the agent)
+2026-12-08T22:20:42Z started by launchd, version 0.4.1, process 72492, waited 0.0 s for the state directory
+2026-12-08T22:20:42Z the exit check: unconfirmed
+2026-12-08T22:20:42Z window at start: no (started by launchd as the agent)
+2026-12-08T22:20:47Z quitting
+2026-12-08T22:20:53Z started by launchd, version 0.4.1, process 72968, waited 0.0 s for the state directory
+2026-12-08T22:20:53Z the exit check: unconfirmed
+2026-12-08T22:20:53Z window at start: no (started by launchd as the agent)
+2026-12-08T22:20:54Z started, version 0.4.1, process 73000, waited 0.0 s for the state directory
+2026-12-08T22:20:54Z the exit check: unconfirmed
+2026-12-08T22:20:54Z window at start: yes (opened by a person)
+2026-12-08T22:20:54Z process 73013, started for a command, leaves after 0.1 s: the agent is already running as process 73000
+2026-12-08T22:20:54Z launchd's job for the agent: switchedOff
+2026-12-08T22:20:59Z launchd's job for the agent: handingOver
+2026-12-08T22:21:04Z notifications: not allowed; the menu-bar icon and the window say what they would
+2026-12-08T22:21:39Z launchd's job was switched on but not loaded, and is loaded now: this process leaves, and asks it for its window
+2026-12-08T22:21:39Z started by launchd, version 0.4.1, process 74777, waited 0.0 s for the state directory
+2026-12-08T22:21:39Z the exit check: unconfirmed
+2026-12-08T22:21:40Z window at start: no (started by launchd as the agent)
+2026-12-08T22:21:50Z notifications: not allowed; the menu-bar icon and the window say what they would
+2026-12-08T22:23:22Z the exit check: confirmed
+2026-12-08T22:23:22Z own fixes: 1 of 1 changes made
+2026-12-08T22:23:30Z reading the client took 1.6 s
+2026-12-08T22:23:40Z the exit check: unconfirmed
+2026-12-08T22:23:52Z the exit check: confirmed
+2026-12-08T22:23:58Z the exit check: unconfirmed
+2026-12-08T22:23:58Z the exit check: confirmed
+2026-12-08T22:24:02Z the exit check: unconfirmed
+2026-12-08T22:24:15Z the exit check: confirmed
+2026-12-08T22:24:20Z the exit check: unconfirmed
+2026-12-08T22:24:38Z the exit check: confirmed
+2026-12-08T22:24:53Z handing an update to the system helper
+2026-12-08T22:24:55Z handing an update to the system helper
+2026-12-08T22:24:57Z handing an update to the system helper
+2026-12-08T22:25:01Z handing an update to the system helper
+2026-12-08T22:25:04Z handing an update to the system helper
+2026-12-08T22:25:06Z handing an update to the system helper
+2026-12-08T22:25:09Z handing an update to the system helper
+2026-12-08T22:25:11Z handing an update to the system helper
+2026-12-08T22:25:16Z handing an update to the system helper
+2026-12-08T22:25:20Z handing an update to the system helper
+2026-12-08T22:25:25Z handing an update to the system helper
+2026-12-08T22:25:32Z the exit check: unconfirmed
+2026-12-08T22:25:34Z handing an update to the system helper
+2026-12-08T22:25:37Z started by launchd, version 9.0.0, process 85792, waited 0.0 s for the state directory
+2026-12-08T22:25:37Z the exit check: unconfirmed
+2026-12-08T22:25:37Z window at start: no (started by launchd as the agent)
+2026-12-08T22:25:37Z notifications: not allowed; the menu-bar icon and the window say what they would
+2026-12-08T22:26:12Z the exit check: confirmed
+2026-12-08T22:26:51Z handing an update to the system helper
+2026-12-08T22:27:07Z the system helper does not answer: ZoneCloak freezes the protected apps itself
+2026-12-08T22:27:07Z the exit check: unconfirmed
+2026-12-08T22:27:27Z the system helper answers again and holds the protected apps
+2026-12-08T22:27:37Z the exit check: confirmed
+2026-12-08T22:28:41Z the exit check: unconfirmed
+2026-12-08T22:29:28Z the exit check: confirmed

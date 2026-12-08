@@ -1,0 +1,23 @@
+{
+  "advice" : [
+    "install"
+  ],
+  "cannotHide" : [
+    "unifiedLogOffsets"
+  ],
+  "client" : "none",
+  "enabled" : true,
+  "exit" : "unconfirmed",
+  "frozen" : false,
+  "frozenByAgent" : false,
+  "helperInstalled" : false,
+  "helperReachable" : false,
+  "isProtected" : false,
+  "protectedApps" : 0,
+  "reasons" : [
+
+  ],
+  "restartRecommended" : 0,
+  "sessionEnding" : false,
+  "version" : "0.4.1"
+}
