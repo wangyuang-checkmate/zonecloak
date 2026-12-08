@@ -940,6 +940,8 @@ main() {
     r_stage="$(mktemp -d "$r_root/private/var/tmp/zonecloak-install.XXXXXX" 2>/dev/null)" || r_stage=''
     [ -n "$r_stage" ] && [ -d "$r_stage" ] || { r_stage=''; r_fail "无法创建临时目录" "Could not create a temporary directory"; }
     { chown root:wheel "$r_stage" && chmod 700 "$r_stage"; } || r_fail "无法保护临时目录" "Could not protect the temporary directory"
+    # Whose it is: a later run leaves the directory of a run that still goes on alone.
+    printf '%s\n' "$$" >"$r_stage/pid" 2>/dev/null || r_fail "无法写入临时目录" "Could not write to the temporary directory"
     [ -f "$r_zip" ] || r_fail "找不到下载的文件" "The download is missing: $r_zip"
     cp -- "$r_zip" "$r_stage/payload.zip" 2>/dev/null || r_fail "无法复制下载的文件" "Could not copy the download"
     r_line="$(shasum -a 256 "$r_stage/payload.zip" 2>/dev/null </dev/null)" || r_line=''
@@ -1162,20 +1164,75 @@ main() {
     # --- done: what was parked can go ------------------------------------------------------------
     r_done=1
     r_left=0
+    # r_not_deleted PATH WHAT  A copy that stays is named once. At a terminal the person is told
+    # what to do with it; an update has nobody there (its output goes to root's log), and says
+    # only what stays: the app tells the rest in its own window.
+    r_not_deleted() {
+      r_left=1
+      if [ "$r_mode" = update ]; then
+        r_warn "没能删除${2} / An old copy could not be deleted: $1"
+      else
+        r_warn "没能删除${2}，请把它拖进废纸篓 / An old copy could not be deleted; drag it to the Trash: $1"
+      fi
+    }
+    # r_clear_parked PREFIX  Files named PREFIX and a process number: what a run of this part that
+    # ended without a word (killed, the power) left next to the helper's program or its job file.
+    # Files only, and only these names: other software keeps its helpers and jobs in the same two
+    # directories, under names of its own.
+    r_clear_parked() {
+      for r_copy in "$1"*; do
+        if [ ! -f "$r_copy" ] || [ -L "$r_copy" ]; then continue; fi
+        r_suffix="${r_copy#"$1"}"
+        case "$r_suffix" in
+          ''|*[!0-9]*) continue ;;
+        esac
+        rm -f -- "$r_copy" 2>/dev/null
+      done
+    }
     if [ -n "$r_app_parked" ]; then
-      r_remove "$r_app_parked" || { r_left=1; r_warn "没能删除旧版本，请把它拖进废纸篓 / An old copy could not be deleted; drag it to the Trash: $r_app_parked"; }
+      r_remove "$r_app_parked" || r_not_deleted "$r_app_parked" 旧版本
     fi
     [ -z "$r_helper_parked" ] || rm -f -- "$r_helper_parked" 2>/dev/null
     [ -z "$r_plist_parked" ] || rm -f -- "$r_plist_parked" 2>/dev/null
+    r_clear_parked "$r_tools/.$r_label.old-"
+    r_clear_parked "$r_tools/.$r_label.new-"
+    r_clear_parked "$r_daemons/.$r_label.plist.old-"
+    r_clear_parked "$r_daemons/.$r_label.plist.new-"
     # And what an interrupted run left, under the names this part gives (a process number,
-    # dashes after it): a copy somebody keeps under a name of their own choosing is theirs.
+    # dashes after it): a copy somebody keeps under a name of their own choosing is theirs. The
+    # copy this run parked was named above already.
     for r_copy in "$r_dest".old-* "$r_dest".new-*; do
+      [ "$r_copy" != "$r_app_parked" ] || continue
       r_exists "$r_copy" || continue
       r_suffix="${r_copy#"$r_dest".???-}"
       case "$r_suffix" in
         ''|*[!0-9-]*|-*) continue ;;
       esac
-      r_remove "$r_copy" || { r_left=1; r_warn "没能删除旧的副本，请把它拖进废纸篓 / An old copy could not be deleted; drag it to the Trash: $r_copy"; }
+      r_remove "$r_copy" || r_not_deleted "$r_copy" 旧的副本
+    done
+    # Root's own temporary directory of such a run: a directory of root's (mktemp's six letters
+    # and digits after the name), not a link, and not of a run that still goes on (its process
+    # number is in it). One without that number is of a run that did not get that far.
+    for r_copy in "$r_root/private/var/tmp"/zonecloak-install.*; do
+      [ "$r_copy" != "$r_stage" ] || continue
+      if [ ! -d "$r_copy" ] || [ -L "$r_copy" ] || [ ! -O "$r_copy" ]; then continue; fi
+      r_suffix="${r_copy##*/zonecloak-install.}"
+      case "$r_suffix" in
+        ??????) ;;
+        *) continue ;;
+      esac
+      case "$r_suffix" in
+        *[!A-Za-z0-9]*) continue ;;
+      esac
+      r_other=''
+      if [ -f "$r_copy/pid" ] && [ ! -L "$r_copy/pid" ]; then
+        r_other="$(head -n 1 "$r_copy/pid" 2>/dev/null)" || r_other=''
+      fi
+      case "$r_other" in
+        ''|*[!0-9]*) ;;
+        *) if kill -0 "$r_other" 2>/dev/null; then continue; fi ;;
+      esac
+      r_remove "$r_copy"
     done
     r_tell "    系统助手在运行，App 的代码散列已登记 / The system helper runs and knows the app by its code hash (${r_version})"
     [ "$r_left" -eq 0 ] || exit 3
