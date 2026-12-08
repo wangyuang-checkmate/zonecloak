@@ -107,7 +107,9 @@ public final class UpdateTransport: UpdateFetching {
         configuration.urlCache = nil
         configuration.urlCredentialStorage = nil
         configuration.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
-        configuration.httpAdditionalHeaders = ["User-Agent": UpdateTransportRules.userAgent, "Accept": "*/*"]
+        // A fixed language: CFNetwork would otherwise add the user's preferred languages. [unverified on CI:
+        // the headers actually sent.]
+        configuration.httpAdditionalHeaders = ["User-Agent": UpdateTransportRules.userAgent, "Accept": "*/*", "Accept-Language": "en"]
         configuration.timeoutIntervalForRequest = 30
         configuration.timeoutIntervalForResource = 600
         configuration.waitsForConnectivity = false

@@ -323,12 +323,24 @@ final class HelperUpdateTests: XCTestCase {
 
     func testTheInstalledVersionIsBelievedOnlyFromRootsOwnFile() {
         let data = plist(["ZCVersion": "0.4.0"])
-        XCTAssertEqual(HelperUpdate.installedVersion(info: data, ownerUID: 0, mode: 0o644, isRegularFile: true), "0.4.0")
-        XCTAssertNil(HelperUpdate.installedVersion(info: data, ownerUID: 501, mode: 0o644, isRegularFile: true))
-        XCTAssertNil(HelperUpdate.installedVersion(info: data, ownerUID: 0, mode: 0o664, isRegularFile: true))
-        XCTAssertNil(HelperUpdate.installedVersion(info: data, ownerUID: 0, mode: 0o646, isRegularFile: true))
-        XCTAssertNil(HelperUpdate.installedVersion(info: data, ownerUID: 0, mode: 0o644, isRegularFile: false))
-        XCTAssertNil(HelperUpdate.installedVersion(info: nil, ownerUID: 0, mode: 0o644, isRegularFile: true))
+        let rootFolders: [(ownerUID: UInt32, mode: UInt32, isFolder: Bool)] = [(0, 0o755, true), (0, 0o755, true)]
+        XCTAssertEqual(HelperUpdate.installedVersion(info: data, ownerUID: 0, mode: 0o644, isRegularFile: true, linkCount: 1, folders: rootFolders), "0.4.0")
+        XCTAssertNil(HelperUpdate.installedVersion(info: data, ownerUID: 501, mode: 0o644, isRegularFile: true, linkCount: 1, folders: rootFolders))
+        XCTAssertNil(HelperUpdate.installedVersion(info: data, ownerUID: 0, mode: 0o664, isRegularFile: true, linkCount: 1, folders: rootFolders))
+        XCTAssertNil(HelperUpdate.installedVersion(info: data, ownerUID: 0, mode: 0o646, isRegularFile: true, linkCount: 1, folders: rootFolders))
+        XCTAssertNil(HelperUpdate.installedVersion(info: data, ownerUID: 0, mode: 0o644, isRegularFile: false, linkCount: 1, folders: rootFolders))
+        XCTAssertNil(HelperUpdate.installedVersion(info: nil, ownerUID: 0, mode: 0o644, isRegularFile: true, linkCount: 1, folders: rootFolders))
+        // A second name of the file (a hard link kept from an older version) does not stand for the installation.
+        XCTAssertNil(HelperUpdate.installedVersion(info: data, ownerUID: 0, mode: 0o644, isRegularFile: true, linkCount: 2, folders: rootFolders))
+        // Nor does a folder of the owner's, a writable one, a link in place of a folder, or a missing one.
+        XCTAssertNil(HelperUpdate.installedVersion(info: data, ownerUID: 0, mode: 0o644, isRegularFile: true, linkCount: 1,
+                                                   folders: [(501, 0o755, true), (0, 0o755, true)]))
+        XCTAssertNil(HelperUpdate.installedVersion(info: data, ownerUID: 0, mode: 0o644, isRegularFile: true, linkCount: 1,
+                                                   folders: [(0, 0o775, true), (0, 0o755, true)]))
+        XCTAssertNil(HelperUpdate.installedVersion(info: data, ownerUID: 0, mode: 0o644, isRegularFile: true, linkCount: 1,
+                                                   folders: [(0, 0o755, true), (0, 0o755, false)]))
+        XCTAssertNil(HelperUpdate.installedVersion(info: data, ownerUID: 0, mode: 0o644, isRegularFile: true, linkCount: 1,
+                                                   folders: [(0, 0o755, true)]))
     }
 
     func testEntitlementKeysAndTheSigningIdentifierAreRead() {

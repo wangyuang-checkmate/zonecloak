@@ -50,7 +50,9 @@ extension Helper {
     private func decideUpdate(_ examined: UpdateExamination, owner: uid_t, reply: @escaping (Data) -> Void) {
         dispatchPrecondition(condition: .onQueue(core))
         var facts = examined.facts
-        facts.updateInFlight = HelperUpdate.isFresh(Helper.readUpdateMarker(), now: now)
+        // A job launchd still runs counts as in flight however old its marker: a second job would
+        // take its marker, result and stage from under it.
+        facts.updateInFlight = HelperUpdate.isFresh(Helper.readUpdateMarker(), now: now) || Helper.updateJobRuns()
         var decision = HelperUpdate.judge(facts)
         var started: (marker: UpdateMarker, job: Data)?
         if case .accept(let version, let digest) = decision {
@@ -70,6 +72,9 @@ extension Helper {
         // The agent hears first: once the job runs, this helper and the agent are replaced.
         send(.update(UpdateReply(decision)), reply)
         updateQueue.async { [self] in
+            // A job of an earlier attempt that ended without taking itself out of launchd (it does
+            // so last) would make the bootstrap fail: it is not running (`updateInFlight`), so out.
+            _ = Runner.run("/bin/launchctl", ["bootout", "system/" + HelperUpdate.jobLabel], timeout: 10)
             let bootstrap = Runner.run("/bin/launchctl", ["bootstrap", "system", HelperUpdate.jobFile], timeout: 30)
             core.async {
                 self.updateBusy = false
@@ -172,7 +177,7 @@ extension Helper {
     }
 
     /// Whether launchd runs the one-off update job now. Asked only for a marker that is no
-    /// longer fresh, so seldom. `launchctl print` names a running service's state and pid. [需核实
+    /// longer fresh, so seldom. `launchctl print` names a running service's state and pid. [unverified
     /// on CI: the output's wording on macOS 15, 26 and 27.] Anything else, a failure or a timeout
     /// included, reads as not running: the marker then goes as before.
     static func updateJobRuns() -> Bool {
@@ -454,8 +459,21 @@ enum UpdateFiles {
     /// (`HelperUpdate.installedVersion`); `nil` otherwise.
     static func installedVersion() -> String? {
         guard let read = readOpened(HelperUpdate.installedInfo, maxBytes: BundleInfo.maxInfoBytes) else { return nil }
+        // The app and its Contents as lstat sees them: a link is a link, never what it names.
+        let contents = (HelperUpdate.installedInfo as NSString).deletingLastPathComponent
+        let app = (contents as NSString).deletingLastPathComponent
+        var folders: [(ownerUID: UInt32, mode: UInt32, isFolder: Bool)] = []
+        for path in [app, contents] {
+            var info = Darwin.stat()
+            guard lstat(path, &info) == 0 else { return nil }
+            folders.append((info.st_uid, UInt32(info.st_mode), (info.st_mode & S_IFMT) == S_IFDIR))
+        }
+        // Read again after the folders: Info.plist must still be the file that was read.
+        var again = Darwin.stat()
+        guard lstat(HelperUpdate.installedInfo, &again) == 0, again.st_ino == read.info.st_ino, again.st_dev == read.info.st_dev else { return nil }
         return HelperUpdate.installedVersion(info: read.data, ownerUID: read.info.st_uid, mode: UInt32(read.info.st_mode),
-                                             isRegularFile: (read.info.st_mode & S_IFMT) == S_IFREG)
+                                             isRegularFile: (read.info.st_mode & S_IFMT) == S_IFREG,
+                                             linkCount: UInt64(read.info.st_nlink), folders: folders)
     }
 
     /// A file opened without following a final link, with what `fstat` said of it; its bytes when

@@ -228,6 +228,25 @@ public enum EnvironmentProbe {
         return EnvironmentParse.path(ofInterface: name) == .tunnel
     }
 
+    /// Whether every way to the internet leaves by a tunnel: each family that has a route at all
+    /// (IPv4 and IPv6) takes a tunnel interface, and at least one family has a route. A family
+    /// whose route cannot be read counts against. For requests that must not leave outside the VPN
+    /// whatever family the system picks for them (Happy Eyeballs prefers IPv6).
+    public static func internetGoesOnlyThroughTunnel() -> Bool {
+        let interfaces = InterfaceAddresses.read()
+        var routed = false
+        for address in [internetIPv4, internetIPv6] {
+            switch routeInterface(to: address, port: 443, interfaces: interfaces) {
+            case .noRoute: continue
+            case .unknown: return false
+            case .interface(let name):
+                guard let name = name, EnvironmentParse.path(ofInterface: name) == .tunnel else { return false }
+                routed = true
+            }
+        }
+        return routed
+    }
+
     enum RouteAnswer: Equatable {
         case noRoute
         case unknown
