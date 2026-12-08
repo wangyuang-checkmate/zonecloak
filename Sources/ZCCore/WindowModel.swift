@@ -1607,6 +1607,12 @@ struct Page {
     /// launchd job to start it again and freezes nothing: it is told as it is.
     var quitQuestionText: String { t(notInstalled ? .confirmQuitNotInstalled : .confirmQuitText3) }
 
+    /// Why a request of the updater would leave outside the VPN: no route through it, or (the
+    /// route being the tunnel's) DNS answered outside it.
+    var updateOffVPNText: StringKey {
+        input.update.tunnel && !input.update.dnsThroughTunnel ? .updConfirmDNSOffVPNText : .updConfirmOffVPNText
+    }
+
     func confirmation(for action: WindowAction) -> ConfirmationItem? {
         let cancel = ActionItem(id: "confirm.cancel", title: t(.actionCancel), action: .dismissConfirmation)
         func ask(_ title: String, _ text: String, _ confirm: String, destructive: Bool = false) -> ConfirmationItem {
@@ -1625,9 +1631,9 @@ struct Page {
         case .quit:
             return ask(t(.wConfirmQuitTitle), quitQuestionText, t(.menuQuit), destructive: true)
         case .checkForUpdates:
-            return ask(t(.updConfirmCheckTitle), t(.updConfirmOffVPNText), t(.updConfirmContinue))
+            return ask(t(.updConfirmCheckTitle), t(updateOffVPNText), t(.updConfirmContinue))
         case .installUpdate:
-            return ask(t(.updConfirmInstallTitle), t(.updConfirmOffVPNText), t(.updConfirmContinue))
+            return ask(t(.updConfirmInstallTitle), t(updateOffVPNText), t(.updConfirmContinue))
         default:
             return nil
         }

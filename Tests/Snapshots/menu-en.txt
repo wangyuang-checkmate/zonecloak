@@ -331,6 +331,13 @@ Open ZoneCloak…
 ---
 Quit ZoneCloak…
 
+=== updateDNSOffVPN ===
+ZoneCloak: protected
+---
+Open ZoneCloak…
+---
+Quit ZoneCloak…
+
 === suggestions ===
 ZoneCloak: no app protected yet
 ---

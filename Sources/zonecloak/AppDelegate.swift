@@ -246,6 +246,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         updateHost.sessionEnding = { [weak self] in
             MainActor.assumeIsolated { () -> Bool in self?.sessionIsEnding ?? false }
         }
+        // The helper's word on a DNS server on this Mac, for the updater's DNS gate (0.4.1).
+        updateHost.helperWord = { [weak self] in
+            MainActor.assumeIsolated { () -> (status: HelperStatus?, reachable: Bool) in
+                guard let self = self, let service = self.agent else { return (nil, false) }
+                let agent = service.agent
+                return (agent.helper, agent.helperReachable(at: self.host.now()))
+            }
+        }
         updateHost.onChange = { [weak self] in
             MainActor.assumeIsolated {
                 guard let self = self else { return }
@@ -270,6 +278,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// The updater looks again: something it decides by (the network, a protected app, the
     /// session, a result of the helper's) may have changed.
     private func wakeUpdates() {
+        // The network may have changed (a wake, a change of routes or DNS): DNS is read again.
+        updateHost?.networkChanged()
         updates?.wake()
     }
 

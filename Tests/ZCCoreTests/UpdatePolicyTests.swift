@@ -13,11 +13,11 @@ final class UpdatePolicyTests: XCTestCase {
     }
 
     static func facts(now: Timestamp = now, startedAt: Timestamp = now - 86_400, jitter: Double = 0.5, checked: Bool = true,
-                      installed: String = "0.4.0", system: String? = "15.5", tunnel: Bool = true, idle: Double? = 5,
+                      installed: String = "0.4.0", system: String? = "15.5", tunnel: Bool = true, dns: Bool = true, idle: Double? = 5,
                       appRunning: Bool = true, ending: Bool = false, request: UpdateRequest? = nil) -> UpdateFacts {
         UpdateFacts(now: now, startedAt: startedAt, jitter: jitter, checkedSinceStart: checked, installedVersion: installed,
-                    systemVersion: system, tunnelIsDefaultRoute: tunnel, secondsSinceInput: idle, protectedAppRunning: appRunning,
-                    sessionEnding: ending, request: request)
+                    systemVersion: system, tunnelIsDefaultRoute: tunnel, dnsThroughTunnel: dns, secondsSinceInput: idle,
+                    protectedAppRunning: appRunning, sessionEnding: ending, request: request)
     }
 
     /// Checked a moment ago (no check is due), and the channel named this manifest.
@@ -34,6 +34,90 @@ final class UpdatePolicyTests: XCTestCase {
     }
 
     private typealias Me = UpdatePolicyTests
+
+    // MARK: DNS through the tunnel (0.4.1)
+
+    /// The route goes into the tunnel, but the system's DNS is bound to Wi-Fi: the name of the
+    /// update host would be looked up by the network's DNS, outside the VPN, once a day.
+    func testNothingGoesOutByItselfWhileDNSIsAnsweredOutsideTheVPN() {
+        let start = Me.now - 86_400
+        for mode in [UpdateMode.automatic, .notify] {
+            // The check that is due is not made, and nothing is scheduled: a change wakes the updater.
+            let due = Me.facts(now: start + 5000, startedAt: start, checked: false, dns: false)
+            XCTAssertEqual(next(mode, UpdateState(), due), .idle(until: nil), "\(mode)")
+            XCTAssertEqual(next(mode, UpdateState(), Me.facts(now: start + 5000, startedAt: start, checked: false, dns: true)), .check,
+                           "\(mode): both through the tunnel")
+            XCTAssertEqual(next(mode, UpdateState(), Me.facts(now: start + 5000, startedAt: start, checked: false, tunnel: false, dns: true)),
+                           .idle(until: nil), "\(mode): the route alone is not enough either way")
+        }
+        // No download by itself either; what is here already is installed (it asks nothing of the network).
+        XCTAssertEqual(next(.automatic, Me.state(), Me.facts(dns: false)), .idle(until: nil))
+        XCTAssertEqual(next(.automatic, Me.state(downloaded: true), Me.facts(dns: false, idle: 900)), .install(Me.manifest()))
+    }
+
+    func testWhatTheUserAsksForWhileDNSIsOutsideTheVPNIsAskedFirst() {
+        for mode in UpdateMode.allCases {
+            let outside = Me.facts(dns: false, request: .check(offTunnelConfirmed: false))
+            XCTAssertEqual(next(mode, Me.state(), outside), .ask(.check(offTunnelConfirmed: true)), "\(mode)")
+            XCTAssertEqual(next(mode, Me.state(), Me.facts(dns: false, request: .check(offTunnelConfirmed: true))), .check, "\(mode)")
+            XCTAssertEqual(next(mode, Me.state(), Me.facts(dns: false, request: .install(offTunnelConfirmed: false))),
+                           .ask(.install(offTunnelConfirmed: true)), "\(mode)")
+            XCTAssertEqual(next(mode, Me.state(), Me.facts(dns: false, request: .install(offTunnelConfirmed: true))),
+                           .download(Me.manifest()), "\(mode)")
+            XCTAssertEqual(next(mode, Me.state(), Me.facts(request: .check(offTunnelConfirmed: false))), .check, "\(mode): both fine")
+        }
+    }
+
+    func testDNSThatIsNotKnownToGoThroughTheTunnelCountsAsOutside() {
+        let facts = UpdateFacts(now: Me.now, startedAt: Me.now - 86_400, jitter: 0.5, checkedSinceStart: true, installedVersion: "0.4.0",
+                                systemVersion: "15.5", tunnelIsDefaultRoute: true, secondsSinceInput: 5, protectedAppRunning: true,
+                                sessionEnding: false)
+        XCTAssertFalse(facts.dnsThroughTunnel)
+        XCTAssertFalse(facts.throughVPN)
+        let system = UpdateSystemFacts(now: Me.now, installedVersion: "0.4.0", systemVersion: "15.5", tunnelIsDefaultRoute: true,
+                                       secondsSinceInput: 5, protectedAppRunning: true, sessionEnding: false)
+        XCTAssertFalse(system.dnsThroughTunnel)
+    }
+
+    /// The macOS layer's reading of "DNS goes through the tunnel", from the environment check's
+    /// per-server classification and the helper's word on a server on this Mac.
+    func testDNSCountsAsThroughTheTunnelOnlyWhenEveryServerIsAndNothingBindsItOutside() {
+        func helper(enabled: Bool = true, reasons: [LockReason] = [], ending: Bool = false) -> HelperStatus {
+            var record = HelperRecord()
+            record.enabled = enabled
+            return HelperStatus(record: record, lock: LockState(frozen: !reasons.isEmpty, reasons: reasons, since: 0),
+                                exit: .unconfirmed, fixes: [:], cannotHide: [], sessionEnding: ending)
+        }
+        func gate(_ servers: [String], bound: EnvironmentFacts.Path? = nil, routes: [String: EnvironmentFacts.Path],
+                  helper status: HelperStatus? = helper(), reachable: Bool = true) -> Bool {
+            UpdateDNSGate.throughTunnel(servers: servers, bound: bound, route: { routes[$0] ?? .unknown },
+                                        helper: status, helperReachable: reachable)
+        }
+        // Every server through the tunnel, nothing bound.
+        XCTAssertTrue(gate(["198.18.0.2"], routes: ["198.18.0.2": .tunnel]))
+        XCTAssertTrue(gate(["198.18.0.2", "203.0.113.53"], routes: ["198.18.0.2": .tunnel, "203.0.113.53": .tunnel]))
+        // The resolver bound to Wi-Fi: its queries leave there, whatever the routes say.
+        XCTAssertFalse(gate(["198.18.0.2"], bound: .physical, routes: ["198.18.0.2": .tunnel]))
+        XCTAssertFalse(gate(["198.18.0.2"], bound: .unknown, routes: ["198.18.0.2": .tunnel]))
+        XCTAssertTrue(gate(["198.18.0.2"], bound: .tunnel, routes: ["198.18.0.2": .physical]), "bound to the tunnel")
+        // One server outside, or one whose route is not known: not through the tunnel.
+        XCTAssertFalse(gate(["198.18.0.2", "192.0.2.53"], routes: ["198.18.0.2": .tunnel, "192.0.2.53": .physical]))
+        XCTAssertFalse(gate(["2001:db8::53"], routes: [:]))
+        XCTAssertFalse(gate(["192.0.2.53"], routes: ["192.0.2.53": .none]))
+        // No servers: nothing is known.
+        XCTAssertFalse(gate([], routes: [:]))
+        // A server on this Mac counts only on the helper's word that DNS is not outside the tunnel.
+        XCTAssertTrue(gate(["127.0.0.1"], routes: [:]))
+        XCTAssertTrue(gate(["127.0.0.1", "198.18.0.2"], routes: ["198.18.0.2": .tunnel]))
+        XCTAssertFalse(gate(["127.0.0.1"], routes: [:], helper: helper(reasons: [.dnsUnknown])))
+        XCTAssertFalse(gate(["127.0.0.1"], routes: [:], helper: helper(reasons: [.dnsOutsideTunnel, .noTunnel])))
+        XCTAssertTrue(gate(["127.0.0.1"], routes: [:], helper: helper(reasons: [.exitUnconfirmed])), "another reason says nothing of DNS")
+        XCTAssertFalse(gate(["127.0.0.1"], routes: [:], helper: nil), "no word from the helper")
+        XCTAssertFalse(gate(["127.0.0.1"], routes: [:], reachable: false), "the helper is silent")
+        XCTAssertFalse(gate(["127.0.0.1"], routes: [:], helper: helper(enabled: false)), "protection off: the lock names no reason")
+        XCTAssertFalse(gate(["127.0.0.1"], routes: [:], helper: helper(ending: true)), "a session that ends: the lock names no reason")
+        XCTAssertFalse(gate(["127.0.0.1"], bound: .physical, routes: [:]))
+    }
 
     // MARK: The schedule
 

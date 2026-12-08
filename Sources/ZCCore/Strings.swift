@@ -721,6 +721,9 @@ public enum StringKey: String, CaseIterable, Sendable {
     case updConfirmCheckTitle
     case updConfirmInstallTitle
     case updConfirmOffVPNText
+    case updConfirmDNSOffVPNText
+    case updNoDNSTunnelNote
+    case updCliNeedsWindowDNS
     case updConfirmContinue
     case updCardAvailableTitle
     case updCardAvailableText

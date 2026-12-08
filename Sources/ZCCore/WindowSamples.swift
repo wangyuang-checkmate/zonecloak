@@ -12,7 +12,7 @@ public enum WindowSamples {
         "notInstalled", "helperSilent", "sessionEnding", "exitNotTaken", "notInstalledDevBuild", "notInstalledQuit",
         "confirmManualZone",
         "updateUpToDate", "updateAvailable", "updateWaiting", "updateInstalling", "updateInstalled", "updateFailedSwap",
-        "updateRefused", "updateOffVPN",
+        "updateRefused", "updateOffVPN", "updateDNSOffVPN",
         "suggestions", "multiSelect", "automationOff", "stoppedFollowingZone",
     ]
 
@@ -335,6 +335,11 @@ public enum WindowSamples {
         case "updateOffVPN":
             // "Check now" without the VPN: asked first.
             return (UpdateView(status: .checkFailed(at: now - 26 * 3600), tunnel: false), .settings, .checkForUpdates)
+        case "updateDNSOffVPN":
+            // The route is the tunnel's, DNS is answered outside it (0.4.1): the section says what
+            // automatic checks wait for, and "Check now" is asked first.
+            return (UpdateView(status: .upToDate(checkedAt: now - 30 * 3600), tunnel: true, dnsThroughTunnel: false), .settings,
+                    .checkForUpdates)
         default:
             return nil
         }
