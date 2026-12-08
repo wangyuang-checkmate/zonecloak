@@ -13,6 +13,7 @@ public enum WindowSamples {
         "confirmManualZone",
         "updateUpToDate", "updateAvailable", "updateWaiting", "updateInstalling", "updateInstalled", "updateFailedSwap",
         "updateRefused", "updateOffVPN",
+        "suggestions", "multiSelect", "automationOff", "stoppedFollowingZone",
     ]
 
     /// The page each sample is about: where the window opens it.
@@ -182,6 +183,29 @@ public enum WindowSamples {
         case "confirm":
             made = input(helper(apps: usualApps + [app(slack, "/Applications/Slack.app")]), restart: [chrome, slack])
             ui.pending = .restartApps([chrome])
+        case "suggestions":
+            // Just installed, on the Apps page: the browsers, chat and AI apps found here are
+            // ticked already (one unticked by the user), and one button protects them.
+            made = input(helper(accepted: nil, apps: [], frozen: true, reasons: [.exitUnconfirmed], exit: .unconfirmed,
+                                fixes: [.locationServicesOff: .pending, .cityKeysRemoved: .pending, .genericComputerName: .notWanted,
+                                        .ipconfigVerboseOff: .applied]),
+                         exit: .unconfirmed, evidence: nil, agentFixes: [.regionFollowsExit: .pending])
+            ui.page = .apps
+            ui.unpicked = [slack.lowercased()]
+        case "multiSelect":
+            // Two more apps ticked on the Apps page: one request adds both.
+            ui.page = .apps
+            ui.picked = [AppPick(bundleID: word, path: "/Applications/Microsoft Word.app"),
+                         AppPick(bundleID: "com.tencent.xinWeChat", path: "/Applications/WeChat.app")]
+        case "automationOff":
+            // Both switches of what ZoneCloak does by itself, turned off.
+            made.automation = AutomationSettings(notifications: false, restartApps: false)
+            ui.page = .settings
+        case "stoppedFollowingZone":
+            // Following stopped: the Zone page says that it resumes by itself.
+            made = input(helper(following: .stopped, frozen: true, reasons: [.exitStoppedFollowing], exit: .stoppedFollowing),
+                         exit: .stoppedFollowing)
+            ui.page = .zone
         case "confirmManualZone":
             // The question before an administrator sets the zone by hand.
             ui.page = .zone

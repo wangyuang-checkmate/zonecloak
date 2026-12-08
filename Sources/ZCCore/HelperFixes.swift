@@ -34,7 +34,8 @@ import Foundation
 //   and the restart it is still owed is made later, as above.
 // - Nothing is tried in a loop: a fix that did not take is tried again when an administrator asks
 //   for the fixes again, and once at every start of the helper (`tryable`): it may have failed only
-//   because its setting could not be read then.
+//   because its setting could not be read then. Since 0.4.0 Location Services that the agent reads
+//   on are also tried again by themselves, a bounded number of times (`LocationRetry`).
 //
 // Nothing here prints a value: names, cities and services are the user's.
 
@@ -179,6 +180,9 @@ public enum HelperFixScope: String, Equatable, Sendable, CaseIterable {
     case cities
     /// The network changed what IPv6 should be (`FixPlan.ipv6Decision`).
     case ipv6
+    /// The agent reads Location Services on while their fix is chosen (0.4.0, `LocationRetry`):
+    /// that fix alone, also where it was found impossible before; `LocationRetry` bounds how often.
+    case location
 }
 
 /// One write of Location Services by the helper, for the fix or for taking it back: what the write
@@ -385,6 +389,7 @@ public enum HelperFixes {
         case .admin, .start: return mine
         case .cities: return possible.intersection([.cityKeysRemoved])
         case .ipv6: return possible.intersection([.ipv6OffOnPhysical])
+        case .location: return mine.intersection([.locationServicesOff])
         }
     }
 
@@ -393,7 +398,7 @@ public enum HelperFixes {
     public static func takesBackUnwanted(_ scope: HelperFixScope) -> Bool {
         switch scope {
         case .admin, .start: return true
-        case .cities, .ipv6: return false
+        case .cities, .ipv6, .location: return false
         }
     }
 
@@ -664,7 +669,7 @@ public enum HelperFixes {
     /// read only when everything else says a restart is owed.
     public static func restartsLocationdAlone(scope: HelperFixScope, tried: Set<FixID>, steps: [FixStep], status: FixStatus?,
                                               originalOnRecord: Bool, agentReading: Bool?, file: @autoclosure () -> Bool?) -> Bool {
-        guard scope == .admin || scope == .start, tried.contains(.locationServicesOff),
+        guard scope == .admin || scope == .start || scope == .location, tried.contains(.locationServicesOff),
               !steps.contains(where: { $0.target == .locationServices }), agentReading != false,
               status == .pending || status == .cannotOnThisMac || (status == nil && originalOnRecord) || agentReading == true else {
             return false

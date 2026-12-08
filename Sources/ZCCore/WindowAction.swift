@@ -25,8 +25,17 @@ public enum WindowAction: Equatable, Sendable {
     /// Follow the exit again: clears a zone set by hand, and "following stopped".
     case followExit
     case applyFix(FixID)
+    /// Put every ticked app (`WindowModel.selection`) on the protected list, in one request.
+    case protectPicked
+
+    // What stays in the window
+    /// Tick or untick an app that is offered for protection. Nothing is sent: `protectPicked` sends.
+    case pick(BundleID, path: String, Bool)
 
     // What the agent does
+    /// The two switches of what the agent does by itself (`AutomationSettings`).
+    case setNotifications(Bool)
+    case setAutoRestart(Bool)
     /// Measure the exit now.
     case checkExitNow
     /// Quit these apps normally and open them again, so that they read the zone anew.
@@ -54,6 +63,17 @@ public enum WindowAction: Equatable, Sendable {
     case connectClient(String)
 }
 
+/// An app ticked for protection: what the request will name.
+public struct AppPick: Equatable, Sendable {
+    public var bundleID: BundleID
+    public var path: String
+
+    public init(bundleID: BundleID, path: String) {
+        self.bundleID = bundleID
+        self.path = path
+    }
+}
+
 public enum SearchField: String, Equatable, Sendable {
     case zone
     case app
@@ -61,15 +81,20 @@ public enum SearchField: String, Equatable, Sendable {
 
 /// What the app has to do outside the window model for an action.
 public enum WindowEffect: Equatable, Sendable {
-    /// A request to the system helper that needs an administrator: the agent makes an empty
-    /// authorization, sends its external form with the request (`HelperRequest.admin`) and keeps it
-    /// until the helper answers; the helper shows the dialog. Answered with `.done`, `.refused`,
+    /// A request to the system helper that changes what is protected or what the system is made
+    /// to show. Since 0.4.0 the agent sends it as `AdminSend` says: without an authorisation where
+    /// it may go free (an app added, protection switched on, the chosen fixes again), and with one
+    /// (an empty authorization's external form, kept until the helper answers; the helper shows
+    /// the dialog) once the helper said it needs an administrator. Answered with `.done`, `.refused`,
     /// `.notAuthorized` or `.unreachable`. After `.manualZone(nil)` that is done, the agent
     /// measures the exit at once (ExitFollow `.manualCheck`): following resumes on both sides.
     case adminRequest(AdminRequest)
     /// The helper's read-only self-test (`HelperRequest.selfTest`); its result comes back in
     /// `WindowInput03.selfTest`.
     case runSelfTest
+    /// The agent keeps these switches (`AgentState.automation`) and goes by them from now on.
+    /// Nothing of the helper's: no administrator, and no answer to show.
+    case setAutomation(AutomationSettings)
     /// The agent measures the exit now (ExitFollow `.manualCheck`). Sent only while following.
     case checkExit
     /// Quit these apps normally and open them again (no zone is handed to them: the system zone is

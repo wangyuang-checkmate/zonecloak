@@ -33,11 +33,16 @@ public struct AgentState: Equatable, Codable, Sendable, CustomStringConvertible,
     public var acceptedZoneDigest: String?
     /// The processes the agent stopped itself while the helper was silent.
     public var ownFreeze = AgentFreezer()
+    /// The user's switches for what the agent does by itself, and which zone change each app was
+    /// last restarted for (0.4.0, `AutomationSettings`, `RestartMemory`).
+    public var automation = AutomationSettings()
+    public var restarts = RestartMemory()
 
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
         case schemaVersion, protection, fixes, migrationNotes, zoneChangedAt, firstSwitchAt, acceptedZoneDigest, ownFreeze
+        case automation, restarts
     }
 
     // Any part that cannot be read starts afresh: the file is the user's to write, and nothing in
@@ -51,6 +56,8 @@ public struct AgentState: Equatable, Codable, Sendable, CustomStringConvertible,
         firstSwitchAt = (try? container.decodeIfPresent(Timestamp.self, forKey: .firstSwitchAt)) ?? nil
         acceptedZoneDigest = (try? container.decodeIfPresent(String.self, forKey: .acceptedZoneDigest)) ?? nil
         ownFreeze = (try? container.decodeIfPresent(AgentFreezer.self, forKey: .ownFreeze)) ?? AgentFreezer()
+        automation = (try? container.decodeIfPresent(AutomationSettings.self, forKey: .automation)) ?? AutomationSettings()
+        restarts = (try? container.decodeIfPresent(RestartMemory.self, forKey: .restarts)) ?? RestartMemory()
     }
 
     /// The digest the agent keeps of an accepted zone: of its canonical name, so that the same zone
