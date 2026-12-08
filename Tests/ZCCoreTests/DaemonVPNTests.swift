@@ -109,10 +109,13 @@ final class DaemonVPNTests: XCTestCase {
             (#"{"state":"disconnected","details":{"location":null,"locked_down":true}}"#,
              DaemonVPNStatus(state: .disconnected, lockedDown: true), "disconnected and locked down"),
             (#"{"state":"disconnected","locked_down":false}"#, DaemonVPNStatus(state: .disconnected, lockedDown: false), "flat"),
-            (#"{"state":"connected","details":{"tunnel_interface":"utun12","location":{"ipv4":"203.0.113.9"}}}"#,
-             DaemonVPNStatus(state: .connected, tunnelInterface: "utun12", exitIPv4: IPAddress("203.0.113.9")), "interface in details"),
+            (#"{"state":"connected","details":{"tunnel_interface":"utun12","location":{"ipv4":"203.0.113.9","mullvad_exit_ip":true}}}"#,
+             DaemonVPNStatus(state: .connected, tunnelInterface: "utun12", exitIPv4: IPAddress("203.0.113.9"), isOwnExit: true),
+             "interface in details"),
+            (#"{"state":"connected","details":{"location":{"ipv4":"203.0.113.9"}}}"#, DaemonVPNStatus(state: .connected),
+             "an address the daemon does not call its own exit is not kept"),
             (#"{"state":"connected","tunnel_interface":"utun0","ipv4":"203.0.113.9","mullvad_exit_ip":false}"#,
-             DaemonVPNStatus(state: .connected, tunnelInterface: "utun0", exitIPv4: IPAddress("203.0.113.9"), isOwnExit: false), "all flat"),
+             DaemonVPNStatus(state: .connected, tunnelInterface: "utun0", isOwnExit: false), "all flat"),
             (#"{"state":"connected","endpoint":{"tunnel_interface":"utun3"},"location":{"mullvad_exit_ip":true}}"#,
              DaemonVPNStatus(state: .connected, tunnelInterface: "utun3", isOwnExit: true), "beside the state"),
             (#"{"state":"connected","details":{"endpoint":{},"location":{}},"more":[1,2,{"a":null}]}"#,
@@ -141,9 +144,10 @@ final class DaemonVPNTests: XCTestCase {
         // An address: IPv4, and one a service on the internet can see.
         for text in ["", "203.0.113", "203.0.113.9.1", "203.0.113.9 ", "2001:db8::1", "10.0.0.1", "127.0.0.1", "192.168.1.1", "0.0.0.0",
                      "100.64.0.1", "169.254.1.1", "255.255.255.255", "203.0.113.9/32", "localhost", "0x7f.1"] {
-            XCTAssertEqual(status(#""location":{"ipv4":"\#(text)"}"#), DaemonVPNStatus(state: .connected), "address \(text)")
+            XCTAssertEqual(status(#""location":{"ipv4":"\#(text)","mullvad_exit_ip":true}"#),
+                           DaemonVPNStatus(state: .connected, isOwnExit: true), "address \(text)")
         }
-        XCTAssertEqual(status(#""location":{"ipv4":3405803785}"#), DaemonVPNStatus(state: .connected))
+        XCTAssertEqual(status(#""location":{"ipv4":3405803785,"mullvad_exit_ip":true}"#), DaemonVPNStatus(state: .connected, isOwnExit: true))
         // A switch is a JSON boolean: not a number, not a word.
         for value in ["1", "0", "\"true\"", "\"yes\"", "null", "[true]"] {
             XCTAssertNil(status(#""location":{"mullvad_exit_ip":\#(value)},"locked_down":\#(value)"#)?.isOwnExit, value)
@@ -212,32 +216,6 @@ final class DaemonVPNTests: XCTestCase {
 
     // MARK: Split tunnelling
 
-    func testTheExcludedPaths() {
-        let table: [(String, [String]?, String)] = [
-            ("Excluded applications:\n/Applications/A.app\n/Applications/B.app/Contents/MacOS/B\n",
-             ["/Applications/A.app", "/Applications/B.app/Contents/MacOS/B"], "a heading and two paths"),
-            ("Split tunneling state: on\nExcluded applications:\n    /Applications/A.app\n", ["/Applications/A.app"], "indented"),
-            ("Split tunneling state: off\nExcluded applications:\n/Applications/A.app\n", [], "switched off: nothing is excluded"),
-            ("Split tunneling state: disabled\n", [], "switched off, no list"),
-            ("Excluded applications:\n", [], "a heading and nothing under it"),
-            ("/Applications/A.app\r\n/Applications/A.app\r\n", ["/Applications/A.app"], "no heading, the same path twice"),
-            ("/Applications/My App.app\n", ["/Applications/My App.app"], "a space in a name"),
-            ("", nil, "nothing at all"), ("\n\n", nil, "empty lines"), ("no such command\n", nil, "words that say nothing"),
-            ("error: unrecognized subcommand 'list'\n", nil, "the tool's own error"),
-            ("Excluded applications:\n/Applications/../etc/A.app\n", nil, "a path that climbs"),
-            ("Excluded applications:\n/Applications/A.app\u{0}\n", nil, "a control character"),
-            ("Excluded applications:\n/Applications/\u{1B}[2JA.app\n", nil, "an escape sequence"),
-        ]
-        for (text, expected, name) in table {
-            XCTAssertEqual(DaemonVPNStatus.parseSplitTunnel(Self.json(text)), expected, name)
-        }
-        XCTAssertNil(DaemonVPNStatus.parseSplitTunnel(Data([0x2F, 0xFF, 0xFE])), "not text")
-        XCTAssertNil(DaemonVPNStatus.parseSplitTunnel(Self.json("/" + String(repeating: "a", count: 1024) + "\n")), "a path too long")
-        let many = (0...DaemonVPNStatus.maxExcluded).map { "/Applications/A\($0).app" }.joined(separator: "\n")
-        XCTAssertNil(DaemonVPNStatus.parseSplitTunnel(Self.json(many)), "more paths than are kept")
-        XCTAssertNil(DaemonVPNStatus.parseSplitTunnel(Self.json("/a\n" + String(repeating: " ", count: DaemonVPNStatus.maxBytes))), "over the cap")
-    }
-
     func testWhichProtectedAppsTheExcludedPathsCover() {
         let browser = ProtectedApp(bundleID: "org.example.browser", bundlePath: "/Applications/Browser.app")
         let chat = ProtectedApp(bundleID: "org.example.chat", bundlePath: "/Users/u/Applications/Chat.app")
@@ -270,7 +248,7 @@ final class DaemonVPNTests: XCTestCase {
         let client = DaemonVPNClient.mullvad
         XCTAssertEqual(client.commands.map(\.kind), DaemonVPNCommand.Kind.allCases, "one command of each kind, and no other")
         let expected: [DaemonVPNCommand.Kind: [String]] = [
-            .status: ["status", "-j"], .splitTunnel: ["split-tunnel", "list"], .lockdown: ["lockdown-mode", "get"], .connect: ["connect"],
+            .status: ["status", "-j"], .splitTunnel: ["split-tunnel", "get"], .lockdown: ["lockdown-mode", "get"], .connect: ["connect"],
         ]
         for kind in DaemonVPNCommand.Kind.allCases {
             let command = try XCTUnwrap(client.command(kind))

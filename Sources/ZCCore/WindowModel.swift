@@ -802,6 +802,7 @@ struct Page {
         case .includeInTunnel: return "split"
         case .useDaemonVPNDNS: return "daemondns"
         case .enableDaemonVPNIPv6: return "daemonipv6"
+        case .openDaemonVPN: return "daemonopen"
         }
     }
 
@@ -927,7 +928,7 @@ struct Page {
                 ActionItem(id: base + ".restart", title: t(.btnRestartApps), action: .restartApps(apps), style: .prominent,
                            enabled: !headline.appsStopped),
             ], ["apps": names])
-        case .connectDaemonVPN, .includeInTunnel, .useDaemonVPNDNS, .enableDaemonVPNIPv6:
+        case .connectDaemonVPN, .includeInTunnel, .useDaemonVPNDNS, .enableDaemonVPNIPv6, .openDaemonVPN:
             // Worded above; this is only reached if that changes.
             return note(.adConnectTitle, .adConnectText, inClient, client)
         }
