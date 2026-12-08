@@ -247,6 +247,14 @@ public enum EnvironmentProbe {
         return routed
     }
 
+    /// Whether a question sent to the DNS server at `server` (numeric) would leave by a tunnel
+    /// interface right now: the route the kernel picks for it, as the environment check classifies
+    /// it (`route(to:port:interfaces:)`, nothing is sent). No route, a route that cannot be read,
+    /// a physical, loopback or unknown interface: `false`. For the fake-IP probe (`AgentReads.probeDNS`).
+    public static func dnsServerIsInTunnel(_ server: String) -> Bool {
+        route(to: server, port: 53, interfaces: InterfaceAddresses.read()) == .tunnel
+    }
+
     enum RouteAnswer: Equatable {
         case noRoute
         case unknown

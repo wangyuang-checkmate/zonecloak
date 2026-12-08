@@ -9,7 +9,8 @@ import Foundation
 /// v2 §2.5, review: dns-mode-unchecked). The helper can see who listens for DNS on this Mac, not
 /// where that program sends the lookups. A fresh random name under a random top-level label (none
 /// that exists: it never resolves on the internet, and only the root servers would be asked) is
-/// looked up through the system resolver: a client in fake-IP mode answers it at once with an
+/// asked of the DNS servers themselves, only those on this Mac or reached through the tunnel
+/// (`word`): a client in fake-IP mode answers it at once with an
 /// address of its fake range and sends nothing anywhere; a client that resolves for real sends it
 /// to a server, which knows no such name. Not `.example` or any other special-use name: the
 /// "private" lists many clients keep out of fake-IP hold those, and such a client answers them for
@@ -94,23 +95,44 @@ public enum DNSProbe {
         reading(word: fakeIP(outcome), serversBefore: serversBefore, serversAfter: serversAfter)
     }
 
-    /// The same from a probe's word (`word(servers:lookup:ask:)`).
+    /// The same from a probe's word (`word(servers:routeIsTunnel:ask:)`).
     public static func reading(word: Bool?, serversBefore: [String], serversAfter: [String]) -> Reading {
         guard serversBefore == serversAfter else { return .unknown }
         return Reading(fakeIP: word, servers: digest(servers: serversBefore))
     }
 
-    /// The probe's word under these DNS servers. DNS servers on this Mac (loopback addresses) are
-    /// asked themselves (`ask`, one question each, `DNSWire`): the system resolver answers from the
-    /// servers of before for a moment after a change, and a word it gave then would be taken for
-    /// one on the new server (measured in z3: the apps ran for a minute on a server that answers
-    /// for real). Every one of them has to give a fake address. With none on this Mac the name is
-    /// looked up through the system resolver (`lookup`): that word decides nothing about the lock,
-    /// it only tells the window whether the client's DNS is in fake-IP mode.
-    public static func word(servers: [String], lookup: () -> Outcome, ask: (String) -> Outcome) -> Bool? {
+    /// The probe's word under these DNS servers. Nothing is ever looked up through the system
+    /// resolver: it sends the name wherever the system's DNS goes, and a name of this shape seen
+    /// by the network's DNS outside the VPN tells it that the Mac runs ZoneCloak, exactly while it
+    /// is not protected (U15.1 D).
+    ///
+    /// - DNS servers on this Mac (loopback addresses) are asked themselves (`ask`, one question
+    ///   each, `DNSWire`): the system resolver answers from the servers of before for a moment after
+    ///   a change, and a word it gave then would be taken for one on the new server (measured in
+    ///   z3: the apps ran for a minute on a server that answers for real). Every one of them has to
+    ///   give a fake address. Servers beside them are not asked.
+    /// - With none on this Mac, the servers are asked themselves only when the route to every one
+    ///   of them goes into a tunnel (`routeIsTunnel`, looked at for all of them first and again
+    ///   right before each question); otherwise there is no probe and no word (`nil`).
+    ///
+    /// The lock goes by the word only where a server on this Mac answers (`LockPolicy.reasons`:
+    /// `resolverIsTheClient` needs a `.local` DNS path, and the helper's `.local` is the same
+    /// loopback test). Every other word only tells the window whether the client's DNS is in
+    /// fake-IP mode and picks one of two advices (`ProtectionSnapshot`: `.enableFakeIP` or
+    /// `.routeDNSThroughVPN`); no word there freezes nothing and thaws nothing.
+    public static func word(servers: [String], routeIsTunnel: (String) -> Bool, ask: (String) -> Outcome) -> Bool? {
         let local = DNSWire.loopbackServers(servers)
-        guard !local.isEmpty else { return fakeIP(lookup()) }
-        return DNSWire.fakeIP(perServer: local.map { fakeIP(ask($0)) })
+        if !local.isEmpty { return DNSWire.fakeIP(perServer: local.map { fakeIP(ask($0)) }) }
+        var seen: Set<String> = []
+        let remote = servers.filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
+        guard !remote.isEmpty, remote.allSatisfy(routeIsTunnel) else { return nil }
+        var words: [Bool?] = []
+        for server in remote {
+            // The route can change while the probe runs: never send once it leaves the tunnel.
+            guard routeIsTunnel(server) else { return nil }
+            words.append(fakeIP(ask(server)))
+        }
+        return DNSWire.fakeIP(perServer: words)
     }
 
     /// The system's DNS servers as agent and helper compare them: a SHA-256 over the list in the

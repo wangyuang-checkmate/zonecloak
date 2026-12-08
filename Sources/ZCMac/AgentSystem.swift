@@ -128,20 +128,22 @@ public final class ExitTransport {
 // MARK: - DNS and Location Services
 
 public enum AgentReads {
-    /// The fake-IP probe (`DNSProbe`): a fresh random name resolved for IPv4 through the system
-    /// resolver, given `limit` seconds. `completion` runs once, on the main queue. The system's DNS
-    /// servers are read right before the lookup and right after it (State:/Network/Global/DNS,
-    /// the key the helper reads in `Helper.dnsServers`): the word is one on those servers, and no
-    /// word at all when they changed in between (`DNSProbe.reading`, review LOCK-1).
+    /// The fake-IP probe (`DNSProbe`): a fresh random name asked for IPv4 of the system's DNS
+    /// servers themselves, given `limit` seconds, and never through the system resolver (U15.1 D):
+    /// a server on this Mac is asked whatever else is listed; any other only while the route to
+    /// every one of them takes a tunnel interface, looked at right before each question
+    /// (`EnvironmentProbe.dnsServerIsInTunnel`). Otherwise nothing is sent and the probe has no
+    /// word. `completion` runs once, on the main queue. The system's DNS servers are read right
+    /// before the probe and right after it (State:/Network/Global/DNS, the key the helper reads in
+    /// `Helper.dnsServers`): the word is one on those servers, and no word at all when they changed
+    /// in between (`DNSProbe.reading`, review LOCK-1).
     public static func probeDNS(limit: Double = 5, completion: @escaping (DNSProbe.Reading) -> Void) {
         let random = (0..<DNSProbe.randomBytes).map { _ in UInt8.random(in: 0...255) }
         guard let name = DNSProbe.name(random: random) else { return DispatchQueue.main.async { completion(DNSProbe.Reading.unknown) } }
         let gate = Gate(completion)
         DispatchQueue.global(qos: .utility).async {
             let before = EnvironmentProbe.dnsServers()
-            // A DNS server on this Mac is asked itself, not through the system resolver, which
-            // answers from the servers of before for a moment after a change (`DNSProbe.word`).
-            let word = DNSProbe.word(servers: before, lookup: { AgentReads.lookup(name) },
+            let word = DNSProbe.word(servers: before, routeIsTunnel: { EnvironmentProbe.dnsServerIsInTunnel($0) },
                                      ask: { AgentReads.ask(server: $0, name: name) })
             let after = EnvironmentProbe.dnsServers()
             gate.call(DNSProbe.reading(word: word, serversBefore: before, serversAfter: after))
@@ -150,8 +152,8 @@ public enum AgentReads {
     }
 
     /// One question for the IPv4 addresses of `name`, sent over UDP straight to the DNS server at
-    /// `server` (a loopback address, numeric: nothing is looked up to reach it, and nothing leaves
-    /// this Mac), with two seconds for its answer. The bytes are `DNSWire`'s. No answer, a refusal
+    /// `server` (numeric: nothing is looked up to reach it; a loopback address, or one whose route
+    /// was just seen to take a tunnel, `DNSProbe.word`), with two seconds for its answer. The bytes are `DNSWire`'s. No answer, a refusal
     /// (nobody listens there) or anything that is no reply to this question: failed.
     static func ask(server: String, name: String) -> DNSProbe.Outcome {
         let id = UInt16.random(in: 0...UInt16.max)
@@ -175,27 +177,6 @@ public enum AgentReads {
         let count = recv(socket, &buffer, buffer.count, 0)
         guard count > 0 else { return .failed }
         return DNSWire.outcome(reply: Array(buffer[0..<count]), id: id)
-    }
-
-    static func lookup(_ name: String) -> DNSProbe.Outcome {
-        var hints = addrinfo()
-        hints.ai_family = AF_INET
-        hints.ai_socktype = SOCK_STREAM
-        var found: UnsafeMutablePointer<addrinfo>?
-        let status = getaddrinfo(name, nil, &hints, &found)
-        guard status == 0 else { return status == EAI_NONAME ? .notFound : .failed }
-        defer { freeaddrinfo(found) }
-        var addresses: [String] = []
-        var cursor = found
-        while let entry = cursor {
-            defer { cursor = entry.pointee.ai_next }
-            guard let address = entry.pointee.ai_addr, entry.pointee.ai_family == AF_INET else { continue }
-            var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
-            if getnameinfo(address, entry.pointee.ai_addrlen, &host, socklen_t(host.count), nil, 0, NI_NUMERICHOST) == 0 {
-                addresses.append(String(cString: host))
-            }
-        }
-        return .addresses(addresses)
     }
 
     /// Location Services as the user's session sees them: the effect the helper's fix is checked by.
