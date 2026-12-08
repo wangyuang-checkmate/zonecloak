@@ -28,7 +28,7 @@
   ],
   "sdk_grep": [],
   "update_from": {
-    "version": "0.3.0",
-    "install_sha256": "a72ae485857286d937e775d33bc75f88b765277a4f8b15007d7f7932ba28c645"
+    "version": "0.4.0",
+    "install_sha256": "b634877f3579c3eea321764b2e5dc6ffb89257078a42c293d2e0e42295986450"
   }
 }

@@ -11,6 +11,9 @@
 #   ZoneCloak-9.1.0-dev-<b>.zip    not a release
 #   ZoneCloak-9.0.1-<b>.zip        a release whose helper cannot start (/usr/bin/false, packaged
 #                                  and signed as the helper: every check of the bundle passes)
+#   ZoneCloak-<self>-<b>.zip       this build as the release it is to become (VERSION without
+#                                  "-dev"): what a released version (ci/plan.json "update_from")
+#                                  installs with its own updater before the installer runs (z3)
 #   <zip>.sigstore.json            each one signed under a throw-away trust (ci/mkattest.py)
 #   trust.json                     that trust, in the helper's test-trust format
 #   wrong-subject.sigstore.json    a valid bundle, about the 8.9.9 archive (served with other-bytes.zip
@@ -43,6 +46,9 @@
 cd "$ZC_ROOT" || exit 1
 
 builder="${1:-local}"
+# This build under the release's version: "0.4.1-dev" is made as 0.4.1.
+self_version="$(tr -d '[:space:]' <VERSION)"
+self_version="${self_version%-dev}"
 out=dist/e2e
 work=dist/e2e-work
 rm -rf "$out" "$work"
@@ -54,11 +60,11 @@ trap e2e_clean_up EXIT
 
 # e2e_status STATUS [OPENSSL]  Writes e2e.json: the status, the openssl, and each archive's facts.
 e2e_status() {
-  python3 - "$out" "$builder" "$1" "${2:-}" <<'PY'
+  python3 - "$out" "$builder" "$1" "${2:-}" "$self_version" <<'PY'
 import glob, hashlib, json, os, subprocess, sys
-out, builder, status, openssl = sys.argv[1:5]
+out, builder, status, openssl, self_version = sys.argv[1:6]
 archives = {}
-for version in ("9.0.0", "8.9.9", "9.1.0-dev", "9.0.1"):
+for version in ("9.0.0", "8.9.9", "9.1.0-dev", "9.0.1", self_version):
     name = "ZoneCloak-%s-%s.zip" % (version, builder)
     path = os.path.join(out, name)
     if not os.path.isfile(path):
@@ -79,6 +85,7 @@ if openssl:
     except Exception as error:
         version = "unavailable: %s" % type(error).__name__
 facts = {"schema": 1, "builder": builder, "status": status, "openssl": openssl, "opensslVersion": version,
+         "self": self_version,
          "archives": archives,
          "bundles": sorted(os.path.basename(p) for p in glob.glob(os.path.join(out, "*.sigstore.json")))}
 json.dump(facts, open(os.path.join(out, "e2e.json"), "w"), indent=1, sort_keys=True)
@@ -87,7 +94,7 @@ PY
 }
 
 # --- the archives ------------------------------------------------------------------------------------
-for version in 9.0.0 8.9.9 9.1.0-dev 9.0.1; do
+for version in 9.0.0 8.9.9 9.1.0-dev 9.0.1 "$self_version"; do
   helper=""
   [ "$version" = 9.0.1 ] && helper=/usr/bin/false
   log "packaging $version"
@@ -149,7 +156,7 @@ sign() { # sign ARCHIVE OUT [mkattest knobs...]
   ZC_OPENSSL="$used" python3 ci/mkattest.py sign "$keys" "$archive" --out "$bundle" "$@" >/dev/null || { echo "could not sign $bundle"; return 1; }
 }
 ok=1
-for version in 8.9.9 9.1.0-dev 9.0.1; do
+for version in 8.9.9 9.1.0-dev 9.0.1 "$self_version"; do
   sign "$(zip_of "$version")" "$(zip_of "$version").sigstore.json" || ok=0
 done
 sign "$(zip_of 8.9.9)" "$out/wrong-subject.sigstore.json" || ok=0

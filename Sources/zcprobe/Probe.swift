@@ -42,7 +42,8 @@ final class WebProbe: NSObject, WKNavigationDelegate {
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         let script = """
         JSON.stringify({zone: Intl.DateTimeFormat().resolvedOptions().timeZone, \
-        offsetMinutes: new Date().getTimezoneOffset(), date: String(new Date())})
+        offsetMinutes: new Date().getTimezoneOffset(), date: String(new Date()), \
+        languages: Array.from(navigator.languages || []).slice(0, 8)})
         """
         webView.evaluateJavaScript(script) { [weak self] value, error in
             if let text = value as? String, let data = text.data(using: .utf8),

@@ -1946,7 +1946,7 @@ class Z3LibTests(unittest.TestCase):
 
 
 # z3.sh and what it sources (the update and Mullvad), and the scripts the Mac runs next to it.
-Z3_FILES = ("z3.sh", "z3update.sh", "z3mullvad.sh", "realchain.sh", "e2e-builds.sh")
+Z3_FILES = ("z3.sh", "z3update.sh", "z3mullvad.sh", "z3self.sh", "realchain.sh", "e2e-builds.sh")
 
 
 class Z3ScriptTests(TreeTestCase):
@@ -2014,7 +2014,7 @@ class Z3ScriptTests(TreeTestCase):
                        'pkill -f "$work/bin/mihomo"', 'launchctl bootout "gui/$uid/$agent"'):
             self.assertIn(needle, cleanup)
         # Every check this script and the files it sources define is run, as a recorded step.
-        sourced = "".join(read(os.path.join(ROOT, "ci", name)) for name in ("z3update.sh", "z3mullvad.sh"))
+        sourced = "".join(read(os.path.join(ROOT, "ci", name)) for name in ("z3update.sh", "z3mullvad.sh", "z3self.sh"))
         defined = set(re.findall(r"(?m)^(z3_\w+)\(\) \{", text + sourced))
         run = set(re.findall(r'(?m)^\s*(?:\[ [^]]*\] \|\| )?check "[^"]+" (z3_\w+)', text))
         self.assertEqual(defined - {"z3_fact"}, run)
@@ -2609,7 +2609,12 @@ class E2EBuildsTests(PackageTreeTestCase):
         self.assertEqual(facts["status"], "ok")
         self.assertEqual(facts["builder"], "x27")
         e2e = lambda *parts: self.path("dist", "e2e", *parts)
-        self.assertEqual(sorted(facts["archives"]), ["8.9.9", "9.0.0", "9.0.1", "9.1.0-dev"])
+        # And this build as the release it is to become, for the released updater (z3_self_update).
+        own = read(os.path.join(ROOT, "VERSION")).strip()
+        own = own[:-len("-dev")] if own.endswith("-dev") else own
+        self.assertEqual(facts["self"], own)
+        self.assertEqual(sorted(facts["archives"]), sorted(["8.9.9", "9.0.0", "9.0.1", "9.1.0-dev", own]))
+        self.assertTrue(facts["archives"][own]["bundle"])
         digests = {}
         for version, record in facts["archives"].items():
             data = blob(e2e(record["zip"]))
@@ -2641,7 +2646,7 @@ class E2EBuildsTests(PackageTreeTestCase):
         # Every refusal has bytes of its own: the agent remembers a refused archive by its digest.
         served = [hashlib.sha256(blob(e2e(name))).hexdigest()
                   for name in ("tampered.zip", "other-bytes.zip", "sig-other-key.zip", "sig-other-payload.zip", "sig-forged-cert.zip")]
-        self.assertEqual(len(set(served + list(digests.values()))), 9)
+        self.assertEqual(len(set(served + list(digests.values()))), 5 + len(digests))
         self.assertTrue(os.path.isfile(e2e("trust.json")))
         # The trust's private keys never leave the job's temporary folder.
         for name in os.listdir(e2e()):
