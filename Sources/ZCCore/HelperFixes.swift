@@ -465,7 +465,7 @@ public enum HelperFixes {
             case .localHostName: return originals.localHostName != nil
             case .hostName: return originals.hostName != nil
             case .ipconfigVerbose: return originals.ipconfigVerbose != nil
-            case .automaticZone, .regionFormat: return false
+            case .automaticZone, .regionFormat, .preferredLanguages: return false
             }
         }
     }
@@ -550,7 +550,7 @@ public enum HelperFixes {
             case .localHostName: originals.forget(\.localHostName)
             case .hostName: originals.forget(\.hostName)
             case .ipconfigVerbose: originals.forget(\.ipconfigVerbose)
-            case .cityKey, .automaticZone, .regionFormat: continue
+            case .cityKey, .automaticZone, .regionFormat, .preferredLanguages: continue
             }
         }
         let citiesLeft = remaining.entries.contains { entry in

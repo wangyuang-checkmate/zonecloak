@@ -1709,8 +1709,8 @@ public enum Strings {
                     "Off on physical interfaces while they would carry your provider's address; it comes back at once on a network without IPv4.")
         case .fdName: return ("电脑名称、本地主机名和主机名都只写型号，不带你的名字。", "The computer name, local host name and host name name the model, not you.")
         case .fdRegion:
-            return ("数字和日期格式、单位、每周第一天都按出口所在国家；语言保持不变。",
-                    "Number and date formats, units and the first day of the week are those of the exit's country; your language stays.")
+            return ("数字和日期格式、单位、每周第一天，以及首选语言所标的地区，都按出口所在国家；语言保持不变。",
+                    "Number and date formats, units, the first day of the week and the region your preferred languages name are those of the exit's country; your language stays.")
         case .fdIpconfig: return ("ipconfig 不会说出这台 Mac 所连 Wi‑Fi 的名称。", "ipconfig does not name the Wi‑Fi network this Mac is on.")
         case .fpPending: return ("已要求执行，还没有完成。", "Asked for, and not done yet.")
         case .fpIPv6:
@@ -1864,8 +1864,8 @@ public enum Strings {
         case .settingsUnavailable: return ("系统助手没有应答；在它重新应答之前无法开关保护。", "The system helper does not answer; protection cannot be switched until it answers again.")
         case .regionTitle: return ("地区格式", "Region format")
         case .regionNote:
-            return ("地区格式跟随 VPN 出口所在的国家：数字和日期格式、单位（摄氏或华氏、公制或英制）和每周的第一天都会随之改变；改变之前打开的应用可能要重启后才会换过来。语言保持不变。卸载 ZoneCloak 会恢复你原来的地区。",
-                    "Your region format follows the country of the VPN exit: number and date formats, units (°C or °F, metric or imperial) and the first day of the week change with it, and apps opened before the change may keep the old one until they restart. Your language stays as it is. Uninstalling ZoneCloak puts your own region back.")
+            return ("地区格式跟随 VPN 出口所在的国家：数字和日期格式、单位（摄氏或华氏、公制或英制）、每周的第一天，以及首选语言后面标的地区（如“英语（中国）”）都会随之改变；改变之前打开的应用可能要重启后才会换过来。语言本身保持不变。卸载 ZoneCloak 会恢复你原来的设置。",
+                    "Your region format follows the country of the VPN exit: number and date formats, units (°C or °F, metric or imperial), the first day of the week and the region your preferred languages name (as in \"English (China)\") change with it, and apps opened before the change may keep the old one until they restart. Your languages themselves stay as they are. Uninstalling ZoneCloak puts your own settings back.")
         case .regionNowLabel: return ("现在", "Now")
         case .updateText3:
             return ("更新 ZoneCloak：在“终端”里运行发布页上的安装命令，它会请你输入一次密码。",

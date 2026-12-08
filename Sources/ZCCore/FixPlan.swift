@@ -153,10 +153,15 @@ public struct FixFacts: Equatable, Sendable, CustomStringConvertible, CustomRefl
     /// The region format: the locale identifier of the user's global preferences ("zh_CN").
     public var regionFormat: String?
     public var ipconfigVerbose: Bool?
+    /// The user's preferred languages (`AppleLanguages` of the user's global preferences), in
+    /// order: BCP 47 tags whose region ("en-CN") names the home country too (0.4.1). `nil` when
+    /// not read, or not set: an array the system has not written is not made up.
+    public var preferredLanguages: [String]?
 
     public init(locationServices: Bool? = nil, automaticZone: Bool? = nil, cityKeys: [CityKey: Data]? = nil,
                 networkServices: [NetworkService]? = nil, uplinkHasIPv4: Bool, names: Names? = nil,
-                modelFamily: String? = nil, regionFormat: String? = nil, ipconfigVerbose: Bool? = nil) {
+                modelFamily: String? = nil, regionFormat: String? = nil, ipconfigVerbose: Bool? = nil,
+                preferredLanguages: [String]? = nil) {
         self.locationServices = locationServices
         self.automaticZone = automaticZone
         self.cityKeys = cityKeys
@@ -166,6 +171,7 @@ public struct FixFacts: Equatable, Sendable, CustomStringConvertible, CustomRefl
         self.modelFamily = modelFamily
         self.regionFormat = regionFormat
         self.ipconfigVerbose = ipconfigVerbose
+        self.preferredLanguages = preferredLanguages
     }
 
     /// What one setting holds now, `nil` when that is not known (not read, or a network service
@@ -180,6 +186,7 @@ public struct FixFacts: Equatable, Sendable, CustomStringConvertible, CustomRefl
         case .localHostName: return names.map { .text($0.localHostName) }
         case .hostName: return names.map { $0.hostName.map(FixValue.text) ?? .absent }
         case .regionFormat: return regionFormat.map(FixValue.text)
+        case .preferredLanguages: return preferredLanguages.map(FixValue.list)
         case .ipconfigVerbose: return ipconfigVerbose.map(FixValue.flag)
         }
     }
@@ -191,7 +198,7 @@ public struct FixFacts: Equatable, Sendable, CustomStringConvertible, CustomRefl
         return "fix facts: Location Services \(flag(locationServices)), automatic zone \(flag(automaticZone)), "
             + "stored cities \(cities), network services \(services), IPv4 \(uplinkHasIPv4 ? "yes" : "no"), "
             + "names \(names == nil ? "unreadable" : "read"), region format \(regionFormat == nil ? "unreadable" : "read"), "
-            + "ipconfig verbose \(flag(ipconfigVerbose))"
+            + "ipconfig verbose \(flag(ipconfigVerbose)), preferred languages \(preferredLanguages.map { "\($0.count)" } ?? "unread")"
     }
 
     public var customMirror: Mirror { Mirror(self, children: []) }
@@ -207,6 +214,9 @@ public enum FixTarget: Hashable, Codable, Sendable, CustomStringConvertible, Cus
     case localHostName
     case hostName
     case regionFormat
+    /// The user's preferred languages (0.4.1): the agent's, kept on record apart from the others
+    /// (`AgentFixState.languages`), so that a record an older build reads never holds it.
+    case preferredLanguages
     case ipconfigVerbose
 
     /// A network service is not named: its name is the user's and may name a person.
@@ -220,6 +230,7 @@ public enum FixTarget: Hashable, Codable, Sendable, CustomStringConvertible, Cus
         case .localHostName: return "local host name"
         case .hostName: return "host name"
         case .regionFormat: return "region format"
+        case .preferredLanguages: return "preferred languages"
         case .ipconfigVerbose: return "ipconfig verbose mode"
         }
     }
@@ -238,6 +249,7 @@ public enum FixTarget: Hashable, Codable, Sendable, CustomStringConvertible, Cus
         case .localHostName: return "4/1"
         case .hostName: return "4/2"
         case .regionFormat: return "5"
+        case .preferredLanguages: return "5/1"
         case .ipconfigVerbose: return "6"
         }
     }
@@ -252,6 +264,8 @@ public enum FixValue: Equatable, Codable, Sendable, CustomStringConvertible, Cus
     /// A value as the macOS layer read it, to be written back as it was (a stored city).
     case blob(Data)
     case ipv6(FixFacts.IPv6Mode)
+    /// A list of words in order (the preferred languages).
+    case list([String])
 
     /// Switches are said; names, regions and cities never are.
     public var description: String {
@@ -261,6 +275,7 @@ public enum FixValue: Equatable, Codable, Sendable, CustomStringConvertible, Cus
         case .text: return "<text>"
         case .blob(let data): return "<\(data.count) bytes>"
         case .ipv6(let mode): return "IPv6 \(mode)"
+        case .list(let words): return "<\(words.count) entries>"
         }
     }
 
@@ -552,11 +567,17 @@ public enum FixPlan {
 
             case .regionFollowsExit:
                 guard let country = countryCode(exitCountry) else { block(fix, .noExitCountry); continue }
-                guard let found = current.regionFormat, let format = regionFormat(keeping: found, country: country) else {
+                if let found = current.regionFormat, let format = regionFormat(keeping: found, country: country) {
+                    change(fix, .regionFormat, from: .text(found), to: .text(format))
+                } else {
                     block(fix, .unreadable)
-                    continue
                 }
-                change(fix, .regionFormat, from: .text(found), to: .text(format))
+                // The preferred languages' regions follow too (0.4.1), on their own: a region
+                // format that cannot be read does not keep them, and languages that cannot be read
+                // keep nothing back (they stay as they are).
+                if let languages = current.preferredLanguages {
+                    change(fix, .preferredLanguages, from: .list(languages), to: .list(preferredLanguages(languages, country: country)))
+                }
 
             case .ipconfigVerboseOff:
                 guard let on = current.ipconfigVerbose else { block(fix, .unreadable); continue }
@@ -649,6 +670,74 @@ public enum FixPlan {
         }
         return kept + "_" + country
     }
+
+    // MARK: The preferred languages
+
+    /// The preferred languages with the exit's country as the region of each (0.4.1): language,
+    /// script and variants kept ("zh-Hans-CN" becomes "zh-Hans-JP", "es-419" "es-JP"); an entry
+    /// with no region gets none ("en" stays "en"); extensions and private use go, since one can name
+    /// the home region on its own ("en-u-rg-cnzzzz"), as the region format's "@" keywords can. An
+    /// entry that does not read as a plain BCP 47 tag stays as it is. Entries that come out the
+    /// same are kept once, in the first place. Without a country, the list as it is.
+    public static func preferredLanguages(_ languages: [String], country: String) -> [String] {
+        guard let country = countryCode(country) else { return languages }
+        var out: [String] = []
+        var seen: Set<String> = []
+        for entry in languages {
+            let next = languageTag(entry, country: country) ?? entry
+            if seen.insert(next.lowercased()).inserted { out.append(next) }
+        }
+        return out
+    }
+
+    /// One entry with `country` as its region; `nil` when it does not parse, or holds nothing to
+    /// change (no region and no extension).
+    static func languageTag(_ entry: String, country: String) -> String? {
+        let scalars = entry.unicodeScalars
+        guard (2...64).contains(scalars.count) else { return nil }
+        let subtags = entry.split(separator: "-", omittingEmptySubsequences: false).map(String.init)
+        guard subtags.allSatisfy({ (1...8).contains($0.unicodeScalars.count) && $0.unicodeScalars.allSatisfy(isASCIIAlphanumeric) }) else {
+            return nil
+        }
+        func letters(_ s: String) -> Bool { s.unicodeScalars.allSatisfy(isASCIILetter) }
+        func digits(_ s: String) -> Bool { s.unicodeScalars.allSatisfy(isASCIIDigit) }
+        let language = subtags[0]
+        guard (2...3).contains(language.count), letters(language) else { return nil }
+        var kept = [language]
+        var index = 1
+        if index < subtags.count, subtags[index].count == 4, letters(subtags[index]) {
+            kept.append(subtags[index])
+            index += 1
+        }
+        var hasRegion = false
+        if index < subtags.count {
+            let region = subtags[index]
+            if (region.count == 2 && letters(region)) || (region.count == 3 && digits(region)) {
+                kept.append(country)
+                hasRegion = true
+                index += 1
+            }
+        }
+        // Variants: 5 to 8 letters or digits, or 4 that begin with a digit.
+        while index < subtags.count, subtags[index].count > 1 {
+            let variant = subtags[index]
+            guard (5...8).contains(variant.count) || (variant.count == 4 && variant.unicodeScalars.first.map(isASCIIDigit) == true) else {
+                return nil
+            }
+            kept.append(variant)
+            index += 1
+        }
+        // What is left starts with a singleton (an extension, or "x" for private use), which
+        // needs something after it.
+        let extended = index < subtags.count
+        if extended, index + 1 >= subtags.count { return nil }
+        guard hasRegion || extended else { return nil }
+        return kept.joined(separator: "-")
+    }
+
+    private static func isASCIIDigit(_ s: Unicode.Scalar) -> Bool { s.value >= 48 && s.value <= 57 }
+
+    private static func isASCIIAlphanumeric(_ s: Unicode.Scalar) -> Bool { isASCIILetter(s) || isASCIIDigit(s) }
 
     private static func isASCIILetter(_ s: Unicode.Scalar) -> Bool {
         (s.value >= 65 && s.value <= 90) || (s.value >= 97 && s.value <= 122)

@@ -26,7 +26,7 @@ Fake-IP DNS: Yes: names are answered inside the VPN
 [Not needed now] IPv6 off on Wi‑Fi and Ethernet
   This network gives the Mac no public IPv6 address of its own, so nothing can leave around the VPN that way. ZoneCloak turns IPv6 off as soon as one appears.
 [Done] Region format follows the exit
-  Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
+  Number and date formats, units, the first day of the week and the region your preferred languages name are those of the exit's country; your language stays.
 [Done] Wi‑Fi name kept out of ipconfig
   ipconfig does not name the Wi‑Fi network this Mac is on.
 
@@ -103,7 +103,7 @@ Fake-IP DNS: No: names are answered with real addresses
 [Not needed now] IPv6 off on Wi‑Fi and Ethernet
   This network gives the Mac no public IPv6 address of its own, so nothing can leave around the VPN that way. ZoneCloak turns IPv6 off as soon as one appears.
 [Done] Region format follows the exit
-  Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
+  Number and date formats, units, the first day of the week and the region your preferred languages name are those of the exit's country; your language stays.
 [Done] Wi‑Fi name kept out of ipconfig
   ipconfig does not name the Wi‑Fi network this Mac is on.
 
@@ -135,7 +135,7 @@ Fake-IP DNS: Yes: names are answered inside the VPN
 [Not needed now] IPv6 off on Wi‑Fi and Ethernet
   This network gives the Mac no public IPv6 address of its own, so nothing can leave around the VPN that way. ZoneCloak turns IPv6 off as soon as one appears.
 [Done] Region format follows the exit
-  Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
+  Number and date formats, units, the first day of the week and the region your preferred languages name are those of the exit's country; your language stays.
 [Done] Wi‑Fi name kept out of ipconfig
   ipconfig does not name the Wi‑Fi network this Mac is on.
 
@@ -171,7 +171,7 @@ Fake-IP DNS: Yes: names are answered inside the VPN
 [Waiting] IPv6 off on Wi‑Fi and Ethernet
   Done only while Wi‑Fi or Ethernet holds a public IPv6 address from the provider and the network has IPv4; that is not the case now.
 [Done] Region format follows the exit
-  Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
+  Number and date formats, units, the first day of the week and the region your preferred languages name are those of the exit's country; your language stays.
 [Done] Wi‑Fi name kept out of ipconfig
   ipconfig does not name the Wi‑Fi network this Mac is on.
 
@@ -193,7 +193,7 @@ Fake-IP DNS: Yes: names are answered inside the VPN
 
 ## Privacy fixes
 [Done] Region format follows the exit
-  Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
+  Number and date formats, units, the first day of the week and the region your preferred languages name are those of the exit's country; your language stays.
 
 === off · overview ===
 [Overview] | Apps | Time Zone | Self-check | Settings
@@ -224,7 +224,7 @@ Fake-IP DNS: Yes: names are answered inside the VPN
 [Waiting] IPv6 off on Wi‑Fi and Ethernet
   Done only while Wi‑Fi or Ethernet holds a public IPv6 address from the provider and the network has IPv4; that is not the case now.
 [Done] Region format follows the exit
-  Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
+  Number and date formats, units, the first day of the week and the region your preferred languages name are those of the exit's country; your language stays.
 [Done] Wi‑Fi name kept out of ipconfig
   ipconfig does not name the Wi‑Fi network this Mac is on.
 
@@ -261,7 +261,7 @@ Fake-IP DNS: Yes: names are answered inside the VPN
 [Not needed now] IPv6 off on Wi‑Fi and Ethernet
   This network gives the Mac no public IPv6 address of its own, so nothing can leave around the VPN that way. ZoneCloak turns IPv6 off as soon as one appears.
 [Done] Region format follows the exit
-  Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
+  Number and date formats, units, the first day of the week and the region your preferred languages name are those of the exit's country; your language stays.
 [Done] Wi‑Fi name kept out of ipconfig
   ipconfig does not name the Wi‑Fi network this Mac is on.
 
@@ -298,7 +298,7 @@ Fake-IP DNS: Yes: names are answered inside the VPN
 [Not needed now] IPv6 off on Wi‑Fi and Ethernet
   This network gives the Mac no public IPv6 address of its own, so nothing can leave around the VPN that way. ZoneCloak turns IPv6 off as soon as one appears.
 [Done] Region format follows the exit
-  Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
+  Number and date formats, units, the first day of the week and the region your preferred languages name are those of the exit's country; your language stays.
 [Done] Wi‑Fi name kept out of ipconfig
   ipconfig does not name the Wi‑Fi network this Mac is on.
 
@@ -342,7 +342,7 @@ Fake-IP DNS: Yes: names are answered inside the VPN
 [Not needed now] IPv6 off on Wi‑Fi and Ethernet
   This network gives the Mac no public IPv6 address of its own, so nothing can leave around the VPN that way. ZoneCloak turns IPv6 off as soon as one appears.
 [Done] Region format follows the exit
-  Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
+  Number and date formats, units, the first day of the week and the region your preferred languages name are those of the exit's country; your language stays.
 [Done] Wi‑Fi name kept out of ipconfig
   ipconfig does not name the Wi‑Fi network this Mac is on.
 
@@ -382,7 +382,7 @@ Fake-IP DNS: Yes: names are answered inside the VPN
 [Not needed now] IPv6 off on Wi‑Fi and Ethernet
   This network gives the Mac no public IPv6 address of its own, so nothing can leave around the VPN that way. ZoneCloak turns IPv6 off as soon as one appears.
 [Done] Region format follows the exit
-  Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
+  Number and date formats, units, the first day of the week and the region your preferred languages name are those of the exit's country; your language stays.
 [Done] Wi‑Fi name kept out of ipconfig
   ipconfig does not name the Wi‑Fi network this Mac is on.
 
@@ -455,7 +455,7 @@ Fake-IP DNS: Not known
 [Not needed now] IPv6 off on Wi‑Fi and Ethernet
   This network gives the Mac no public IPv6 address of its own, so nothing can leave around the VPN that way. ZoneCloak turns IPv6 off as soon as one appears.
 [Done] Region format follows the exit
-  Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
+  Number and date formats, units, the first day of the week and the region your preferred languages name are those of the exit's country; your language stays.
 [Done] Wi‑Fi name kept out of ipconfig
   ipconfig does not name the Wi‑Fi network this Mac is on.
 
@@ -491,7 +491,7 @@ Fake-IP DNS: Yes: names are answered inside the VPN
 [Not needed now] IPv6 off on Wi‑Fi and Ethernet
   This network gives the Mac no public IPv6 address of its own, so nothing can leave around the VPN that way. ZoneCloak turns IPv6 off as soon as one appears.
 [Done] Region format follows the exit
-  Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
+  Number and date formats, units, the first day of the week and the region your preferred languages name are those of the exit's country; your language stays.
 [Done] Wi‑Fi name kept out of ipconfig
   ipconfig does not name the Wi‑Fi network this Mac is on.
 
@@ -533,7 +533,7 @@ Fake-IP DNS: Yes: names are answered inside the VPN
 [Not needed now] IPv6 off on Wi‑Fi and Ethernet
   This network gives the Mac no public IPv6 address of its own, so nothing can leave around the VPN that way. ZoneCloak turns IPv6 off as soon as one appears.
 [Done] Region format follows the exit
-  Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
+  Number and date formats, units, the first day of the week and the region your preferred languages name are those of the exit's country; your language stays.
 [Done] Wi‑Fi name kept out of ipconfig
   ipconfig does not name the Wi‑Fi network this Mac is on.
 
@@ -575,7 +575,7 @@ Fake-IP DNS: Not known
 [Not needed now] IPv6 off on Wi‑Fi and Ethernet
   This network gives the Mac no public IPv6 address of its own, so nothing can leave around the VPN that way. ZoneCloak turns IPv6 off as soon as one appears.
 [Done] Region format follows the exit
-  Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
+  Number and date formats, units, the first day of the week and the region your preferred languages name are those of the exit's country; your language stays.
 [Done] Wi‑Fi name kept out of ipconfig
   ipconfig does not name the Wi‑Fi network this Mac is on.
 
@@ -612,7 +612,7 @@ Fake-IP DNS: Yes: names are answered inside the VPN
 [Not needed now] IPv6 off on Wi‑Fi and Ethernet
   This network gives the Mac no public IPv6 address of its own, so nothing can leave around the VPN that way. ZoneCloak turns IPv6 off as soon as one appears.
 [Done] Region format follows the exit
-  Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
+  Number and date formats, units, the first day of the week and the region your preferred languages name are those of the exit's country; your language stays.
 [Done] Wi‑Fi name kept out of ipconfig
   ipconfig does not name the Wi‑Fi network this Mac is on.
 
@@ -687,7 +687,7 @@ Fake-IP DNS: Yes: names are answered inside the VPN
 [Not needed now] IPv6 off on Wi‑Fi and Ethernet
   This network gives the Mac no public IPv6 address of its own, so nothing can leave around the VPN that way. ZoneCloak turns IPv6 off as soon as one appears.
 [Done] Region format follows the exit
-  Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
+  Number and date formats, units, the first day of the week and the region your preferred languages name are those of the exit's country; your language stays.
 [Done] Wi‑Fi name kept out of ipconfig
   ipconfig does not name the Wi‑Fi network this Mac is on.
 
@@ -1201,7 +1201,7 @@ Fake-IP DNS: Yes: names are answered inside the VPN
 
 ## Privacy fixes
 [Done] Region format follows the exit
-  Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
+  Number and date formats, units, the first day of the week and the region your preferred languages name are those of the exit's country; your language stays.
 
 === sessionEnding · overview ===
 [Overview] | Apps | Time Zone | Self-check | Settings
@@ -1231,7 +1231,7 @@ Fake-IP DNS: Yes: names are answered inside the VPN
 [Not needed now] IPv6 off on Wi‑Fi and Ethernet
   This network gives the Mac no public IPv6 address of its own, so nothing can leave around the VPN that way. ZoneCloak turns IPv6 off as soon as one appears.
 [Done] Region format follows the exit
-  Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
+  Number and date formats, units, the first day of the week and the region your preferred languages name are those of the exit's country; your language stays.
 [Done] Wi‑Fi name kept out of ipconfig
   ipconfig does not name the Wi‑Fi network this Mac is on.
 
@@ -1272,7 +1272,7 @@ Fake-IP DNS: Not known
 [Not needed now] IPv6 off on Wi‑Fi and Ethernet
   This network gives the Mac no public IPv6 address of its own, so nothing can leave around the VPN that way. ZoneCloak turns IPv6 off as soon as one appears.
 [Done] Region format follows the exit
-  Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
+  Number and date formats, units, the first day of the week and the region your preferred languages name are those of the exit's country; your language stays.
 [Done] Wi‑Fi name kept out of ipconfig
   ipconfig does not name the Wi‑Fi network this Mac is on.
 
@@ -1365,7 +1365,7 @@ Overview | Apps | Time Zone | Self-check | [Settings]
   Some apps read the time zone only once, when they start. After it changes, ZoneCloak quits them normally and opens them again while they are not in front (never by force, and not while one shows unsaved work). An app you are using is shown as needing a restart.
 
 ## Region format
-Your region format follows the country of the VPN exit: number and date formats, units (°C or °F, metric or imperial) and the first day of the week change with it, and apps opened before the change may keep the old one until they restart. Your language stays as it is. Uninstalling ZoneCloak puts your own region back.
+Your region format follows the country of the VPN exit: number and date formats, units (°C or °F, metric or imperial), the first day of the week and the region your preferred languages name (as in "English (China)") change with it, and apps opened before the change may keep the old one until they restart. Your languages themselves stay as they are. Uninstalling ZoneCloak puts your own settings back.
 Now: Done
 
 ## Updates
@@ -1418,7 +1418,7 @@ Fake-IP DNS: Yes: names are answered inside the VPN
 [Not needed now] IPv6 off on Wi‑Fi and Ethernet
   This network gives the Mac no public IPv6 address of its own, so nothing can leave around the VPN that way. ZoneCloak turns IPv6 off as soon as one appears.
 [Done] Region format follows the exit
-  Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
+  Number and date formats, units, the first day of the week and the region your preferred languages name are those of the exit's country; your language stays.
 [Done] Wi‑Fi name kept out of ipconfig
   ipconfig does not name the Wi‑Fi network this Mac is on.
 
@@ -1437,7 +1437,7 @@ Overview | Apps | Time Zone | Self-check | [Settings]
   Some apps read the time zone only once, when they start. After it changes, ZoneCloak quits them normally and opens them again while they are not in front (never by force, and not while one shows unsaved work). An app you are using is shown as needing a restart.
 
 ## Region format
-Your region format follows the country of the VPN exit: number and date formats, units (°C or °F, metric or imperial) and the first day of the week change with it, and apps opened before the change may keep the old one until they restart. Your language stays as it is. Uninstalling ZoneCloak puts your own region back.
+Your region format follows the country of the VPN exit: number and date formats, units (°C or °F, metric or imperial), the first day of the week and the region your preferred languages name (as in "English (China)") change with it, and apps opened before the change may keep the old one until they restart. Your languages themselves stay as they are. Uninstalling ZoneCloak puts your own settings back.
 Now: Done
 
 ## Updates
@@ -1473,7 +1473,7 @@ Overview | Apps | Time Zone | Self-check | [Settings]
   Some apps read the time zone only once, when they start. After it changes, ZoneCloak quits them normally and opens them again while they are not in front (never by force, and not while one shows unsaved work). An app you are using is shown as needing a restart.
 
 ## Region format
-Your region format follows the country of the VPN exit: number and date formats, units (°C or °F, metric or imperial) and the first day of the week change with it, and apps opened before the change may keep the old one until they restart. Your language stays as it is. Uninstalling ZoneCloak puts your own region back.
+Your region format follows the country of the VPN exit: number and date formats, units (°C or °F, metric or imperial), the first day of the week and the region your preferred languages name (as in "English (China)") change with it, and apps opened before the change may keep the old one until they restart. Your languages themselves stay as they are. Uninstalling ZoneCloak puts your own settings back.
 Now: Done
 
 ## Updates
@@ -1509,7 +1509,7 @@ Overview | Apps | Time Zone | Self-check | [Settings]
   Some apps read the time zone only once, when they start. After it changes, ZoneCloak quits them normally and opens them again while they are not in front (never by force, and not while one shows unsaved work). An app you are using is shown as needing a restart.
 
 ## Region format
-Your region format follows the country of the VPN exit: number and date formats, units (°C or °F, metric or imperial) and the first day of the week change with it, and apps opened before the change may keep the old one until they restart. Your language stays as it is. Uninstalling ZoneCloak puts your own region back.
+Your region format follows the country of the VPN exit: number and date formats, units (°C or °F, metric or imperial), the first day of the week and the region your preferred languages name (as in "English (China)") change with it, and apps opened before the change may keep the old one until they restart. Your languages themselves stay as they are. Uninstalling ZoneCloak puts your own settings back.
 Now: Done
 
 ## Updates
@@ -1563,7 +1563,7 @@ Fake-IP DNS: Yes: names are answered inside the VPN
 [Not needed now] IPv6 off on Wi‑Fi and Ethernet
   This network gives the Mac no public IPv6 address of its own, so nothing can leave around the VPN that way. ZoneCloak turns IPv6 off as soon as one appears.
 [Done] Region format follows the exit
-  Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
+  Number and date formats, units, the first day of the week and the region your preferred languages name are those of the exit's country; your language stays.
 [Done] Wi‑Fi name kept out of ipconfig
   ipconfig does not name the Wi‑Fi network this Mac is on.
 
@@ -1598,7 +1598,7 @@ Fake-IP DNS: Yes: names are answered inside the VPN
 [Not needed now] IPv6 off on Wi‑Fi and Ethernet
   This network gives the Mac no public IPv6 address of its own, so nothing can leave around the VPN that way. ZoneCloak turns IPv6 off as soon as one appears.
 [Done] Region format follows the exit
-  Number and date formats, units and the first day of the week are those of the exit's country; your language stays.
+  Number and date formats, units, the first day of the week and the region your preferred languages name are those of the exit's country; your language stays.
 [Done] Wi‑Fi name kept out of ipconfig
   ipconfig does not name the Wi‑Fi network this Mac is on.
 
@@ -1617,7 +1617,7 @@ Overview | Apps | Time Zone | Self-check | [Settings]
   Some apps read the time zone only once, when they start. After it changes, ZoneCloak quits them normally and opens them again while they are not in front (never by force, and not while one shows unsaved work). An app you are using is shown as needing a restart.
 
 ## Region format
-Your region format follows the country of the VPN exit: number and date formats, units (°C or °F, metric or imperial) and the first day of the week change with it, and apps opened before the change may keep the old one until they restart. Your language stays as it is. Uninstalling ZoneCloak puts your own region back.
+Your region format follows the country of the VPN exit: number and date formats, units (°C or °F, metric or imperial), the first day of the week and the region your preferred languages name (as in "English (China)") change with it, and apps opened before the change may keep the old one until they restart. Your languages themselves stay as they are. Uninstalling ZoneCloak puts your own settings back.
 Now: Done
 
 ## Updates
@@ -1658,7 +1658,7 @@ Overview | Apps | Time Zone | Self-check | [Settings]
   Some apps read the time zone only once, when they start. After it changes, ZoneCloak quits them normally and opens them again while they are not in front (never by force, and not while one shows unsaved work). An app you are using is shown as needing a restart.
 
 ## Region format
-Your region format follows the country of the VPN exit: number and date formats, units (°C or °F, metric or imperial) and the first day of the week change with it, and apps opened before the change may keep the old one until they restart. Your language stays as it is. Uninstalling ZoneCloak puts your own region back.
+Your region format follows the country of the VPN exit: number and date formats, units (°C or °F, metric or imperial), the first day of the week and the region your preferred languages name (as in "English (China)") change with it, and apps opened before the change may keep the old one until they restart. Your languages themselves stay as they are. Uninstalling ZoneCloak puts your own settings back.
 Now: Done
 
 ## Updates
@@ -1792,7 +1792,7 @@ Overview | Apps | Time Zone | Self-check | [Settings]
   Off: apps that need a restart are shown as such, and you restart them.
 
 ## Region format
-Your region format follows the country of the VPN exit: number and date formats, units (°C or °F, metric or imperial) and the first day of the week change with it, and apps opened before the change may keep the old one until they restart. Your language stays as it is. Uninstalling ZoneCloak puts your own region back.
+Your region format follows the country of the VPN exit: number and date formats, units (°C or °F, metric or imperial), the first day of the week and the region your preferred languages name (as in "English (China)") change with it, and apps opened before the change may keep the old one until they restart. Your languages themselves stay as they are. Uninstalling ZoneCloak puts your own settings back.
 Now: Done
 
 ## Updates
@@ -1961,7 +1961,7 @@ Overview | Apps | Time Zone | Self-check | [Settings]
   Some apps read the time zone only once, when they start. After it changes, ZoneCloak quits them normally and opens them again while they are not in front (never by force, and not while one shows unsaved work). An app you are using is shown as needing a restart.
 
 ## Region format
-Your region format follows the country of the VPN exit: number and date formats, units (°C or °F, metric or imperial) and the first day of the week change with it, and apps opened before the change may keep the old one until they restart. Your language stays as it is. Uninstalling ZoneCloak puts your own region back.
+Your region format follows the country of the VPN exit: number and date formats, units (°C or °F, metric or imperial), the first day of the week and the region your preferred languages name (as in "English (China)") change with it, and apps opened before the change may keep the old one until they restart. Your languages themselves stay as they are. Uninstalling ZoneCloak puts your own settings back.
 Now: Done
 
 ## Updates
@@ -2097,7 +2097,7 @@ Overview (1) | Apps | Time Zone | Self-check | [Settings]
   Some apps read the time zone only once, when they start. After it changes, ZoneCloak quits them normally and opens them again while they are not in front (never by force, and not while one shows unsaved work). An app you are using is shown as needing a restart.
 
 ## Region format
-Your region format follows the country of the VPN exit: number and date formats, units (°C or °F, metric or imperial) and the first day of the week change with it, and apps opened before the change may keep the old one until they restart. Your language stays as it is. Uninstalling ZoneCloak puts your own region back.
+Your region format follows the country of the VPN exit: number and date formats, units (°C or °F, metric or imperial), the first day of the week and the region your preferred languages name (as in "English (China)") change with it, and apps opened before the change may keep the old one until they restart. Your languages themselves stay as they are. Uninstalling ZoneCloak puts your own settings back.
 Now: Done
 
 ## Updates

@@ -10,13 +10,21 @@ import Foundation
 //   first day of the week; the window says so). Only for an exit the helper composed as
 //   confirmed in the agent's own measured zone (`ProtectionAgent.confirmedExitCountry`): the
 //   country of an exit the helper refused may be the real one.
+// - The preferred languages (`AppleLanguages`, same domain) follow with it (0.4.1): the region of
+//   each entry takes the exit's country ("en-CN" becomes "en-JP"), language and script kept, an
+//   entry without a region left without one (`FixPlan.preferredLanguages`). Set once per country
+//   too, apart from the format (`languagesCountry`), so that an agent updated from 0.4.0, whose
+//   format is already set, sets them for the country it has.
 // - The stored "selected city" entries of the user's own global domain are removed (the helper
 //   removes those of every user's domain); looked at again after each change of the zone and
 //   every few minutes, since the system writes them back when the zone changes by hand.
 //
 // The region format's original is recorded before the first change (`FixRecord`, record before
 // write) in the agent's state directory, which only the user can read: it is the user's own
-// setting. Taking it back is three-way (`FixPlan.restore`): a format the user changed since stays
+// setting. The languages' original is recorded the same way, under a key of its own
+// (`AgentFixState.languages`): an agent of 0.4.0 that reads this state again drops all of
+// `record` over a target it does not know, the region format's original with it, and ignores a key
+// it does not know. Taking it back is three-way (`FixPlan.restore`): a format the user changed since stays
 // theirs. The uninstaller's `restore` does it. The stored cities are removed without their
 // originals: they name the home (its zone, its city, its coordinates), and every unsandboxed app of
 // the user can read the state directory (review agent-json-keeps-real-city). macOS writes them
@@ -34,15 +42,41 @@ public struct AgentFixState: Equatable, Codable, Sendable, CustomStringConvertib
     public var regionCountry: String?
     /// Where each of the agent's fixes stands.
     public var status: [FixID: FixStatus] = [:]
+    /// What the agent changed of the preferred languages and what was there before (0.4.1):
+    /// apart from `record`, see the top.
+    public var languages = FixRecord()
+    /// The exit country the preferred languages were last set for; `nil` before the first.
+    public var languagesCountry: String?
 
     public init() {}
+
+    /// Call with the steps of a plan BEFORE carrying them out: each original goes where it is
+    /// kept (not a stored city's, `AgentFixes.keepsOriginal`).
+    public mutating func recordBeforeWrite(_ steps: [FixStep], at now: Timestamp) {
+        let kept = steps.filter(AgentFixes.keepsOriginal)
+        record.record(kept.filter { $0.target != .preferredLanguages }, at: now)
+        languages.record(kept.filter { $0.target == .preferredLanguages }, at: now)
+    }
+
+    /// Call with `FixRestore.forget` once the restore's steps have succeeded.
+    public mutating func forget(_ targets: [FixTarget]) {
+        record.forget(targets)
+        languages.forget(targets)
+    }
+
+    /// Nothing the agent changed is left on record.
+    public var nothingOnRecord: Bool { record.entries.isEmpty && languages.entries.isEmpty }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         record = (try? container.decodeIfPresent(FixRecord.self, forKey: .record)) ?? FixRecord()
         // A stored city's original from an earlier build is dropped: it is written no more.
         record.entries.removeAll { if case .cityKey = $0.target { return true } else { return false } }
+        record.entries.removeAll { $0.target == .preferredLanguages }
         regionCountry = (try? container.decodeIfPresent(String.self, forKey: .regionCountry)).flatMap { FixPlan.countryCode($0) }
+        languages = (try? container.decodeIfPresent(FixRecord.self, forKey: .languages)) ?? FixRecord()
+        languages.entries.removeAll { $0.target != .preferredLanguages }
+        languagesCountry = (try? container.decodeIfPresent(String.self, forKey: .languagesCountry)).flatMap { FixPlan.countryCode($0) }
         var statuses: [FixID: FixStatus] = [:]
         if let names = try? container.decodeIfPresent([String: String].self, forKey: .status) {
             for (name, value) in names {
@@ -58,14 +92,17 @@ public struct AgentFixState: Equatable, Codable, Sendable, CustomStringConvertib
         try container.encode(record, forKey: .record)
         try container.encodeIfPresent(regionCountry, forKey: .regionCountry)
         try container.encode(Dictionary(uniqueKeysWithValues: status.map { ($0.key.rawValue, $0.value.rawValue) }), forKey: .status)
+        if !languages.entries.isEmpty { try container.encode(languages, forKey: .languages) }
+        try container.encodeIfPresent(languagesCountry, forKey: .languagesCountry)
     }
 
     private enum CodingKeys: String, CodingKey {
-        case record, regionCountry, status
+        case record, regionCountry, status, languages, languagesCountry
     }
 
     public var description: String {
-        "agent fixes: \(record.entries.count) setting(s) changed, region " + (regionCountry == nil ? "never set" : "set")
+        "agent fixes: \(record.entries.count + languages.entries.count) setting(s) changed, region "
+            + (regionCountry == nil ? "never set" : "set") + ", languages " + (languagesCountry == nil ? "never set" : "set")
     }
 
     public var customMirror: Mirror { Mirror(self, children: []) }
@@ -76,12 +113,20 @@ public enum AgentFixes {
     public static let fixes: [FixID] = [.regionFollowsExit, .cityKeysRemoved]
 
     /// The steps to take now. The region format is planned only for a country other than the one
-    /// it was last set for; the user's stored cities whenever they are there. Only entries of the
-    /// user's own domain are ever planned: the other domain is root's.
+    /// it was last set for, and the preferred languages the same way, each on its own; the user's
+    /// stored cities whenever they are there. Only entries of the user's own domain are ever
+    /// planned: the other domain is root's.
     public static func plan(facts: FixFacts, state: AgentFixState, exitCountry: String?) -> [FixStep] {
         var wanted: Set<FixID> = [.cityKeysRemoved]
-        if let country = FixPlan.countryCode(exitCountry), country != state.regionCountry { wanted.insert(.regionFollowsExit) }
-        return FixPlan.plan(current: userOnly(facts), wanted: wanted, exitCountry: exitCountry).filter(isUsers)
+        let country = FixPlan.countryCode(exitCountry)
+        if let country = country, country != state.regionCountry || country != state.languagesCountry { wanted.insert(.regionFollowsExit) }
+        return FixPlan.plan(current: userOnly(facts), wanted: wanted, exitCountry: exitCountry).filter(isUsers).filter { step in
+            switch step.target {
+            case .regionFormat: return country != state.regionCountry
+            case .preferredLanguages: return country != state.languagesCountry
+            default: return true
+            }
+        }
     }
 
     /// Whether the original a step replaces is recorded: not a stored city's (see the top).
@@ -101,6 +146,12 @@ public enum AgentFixes {
         // The region format.
         let country = FixPlan.countryCode(exitCountry)
         let regionSteps = steps.filter { $0.fix == .regionFollowsExit }
+        // The preferred languages: set for this country once read and not refused; tried again at
+        // the next check otherwise.
+        if let country = country, facts.preferredLanguages != nil,
+           !steps.contains(where: { $0.target == .preferredLanguages && failed.contains($0) }) {
+            next.languagesCountry = country
+        }
         if FixPlan.blockers(current: userOnly(facts), wanted: [.regionFollowsExit], exitCountry: exitCountry).contains(where: { $0.reason == .unreadable }),
            country != nil, country != state.regionCountry {
             next.status[.regionFollowsExit] = .cannotOnThisMac
@@ -125,9 +176,15 @@ public enum AgentFixes {
     }
 
     /// Taking the agent's fixes back (the uninstaller's `restore`): three-way, the user's own
-    /// changes since stay.
+    /// changes since stay. The preferred languages with the rest.
     public static func restore(_ state: AgentFixState, facts: FixFacts) -> FixRestore {
-        FixPlan.restore(record: state.record, current: userOnly(facts))
+        var out = FixPlan.restore(record: state.record, current: userOnly(facts))
+        let languages = FixPlan.restore(record: state.languages, current: facts)
+        out.steps += languages.steps
+        out.forget += languages.forget
+        out.conflicts += languages.conflicts
+        out.unreadable += languages.unreadable
+        return out
     }
 
     /// The facts with the stored cities of the user's own domain only.
@@ -139,7 +196,7 @@ public enum AgentFixes {
 
     static func isUsers(_ step: FixStep) -> Bool {
         switch step.target {
-        case .regionFormat: return step.fix == .regionFollowsExit
+        case .regionFormat, .preferredLanguages: return step.fix == .regionFollowsExit
         case .cityKey(let key): return key.scope == .currentUser && step.fix == .cityKeysRemoved
         default: return false
         }

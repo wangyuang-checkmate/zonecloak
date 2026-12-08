@@ -46,6 +46,7 @@ final class FakeAgentHost: AgentHost {
 
     // Preferences.
     var region: String? = "zh-Hans_CN"
+    var languages: [String]?
     var userCities: [String: Data] = [:]
     var failWrites = false
 
@@ -242,13 +243,14 @@ final class FakeAgentHost: AgentHost {
     func readAgentFixFacts() -> FixFacts {
         var keys: [FixFacts.CityKey: Data] = [:]
         for (name, value) in userCities { keys[FixFacts.CityKey(scope: .currentUser, name: name)] = value }
-        return FixFacts(cityKeys: keys, uplinkHasIPv4: true, regionFormat: region)
+        return FixFacts(cityKeys: keys, uplinkHasIPv4: true, regionFormat: region, preferredLanguages: languages)
     }
 
     func applyAgentFix(_ step: FixStep) -> Bool {
         guard !failWrites else { return false }
         switch (step.target, step.value) {
         case (.regionFormat, .text(let value)): region = value
+        case (.preferredLanguages, .list(let value)): languages = value
         case (.cityKey(let key), .absent): userCities[key.name] = nil
         case (.cityKey(let key), .blob(let data)): userCities[key.name] = data
         default: return false
@@ -465,6 +467,37 @@ final class AgentServiceTests: XCTestCase {
         XCTAssertTrue(agent.fixesSuspended)
         advance(agent, 1_300)
         XCTAssertEqual(host.region, "zh-Hans_CN", "the uninstaller boots the agent out next")
+    }
+
+    func testThePreferredLanguagesFollowTheExitAndTheUninstallersRestorePutsThemBack() {
+        host.languages = ["zh-Hans-CN", "en-CN", "en"]
+        let agent = service()
+        advance(agent, 60)
+        XCTAssertEqual(host.region, "zh-Hans_JP")
+        XCTAssertEqual(host.languages, ["zh-Hans-JP", "en-JP", "en"])
+        XCTAssertEqual(agent.state.fixes.record.entries.map(\.target), [.regionFormat])
+        XCTAssertEqual(agent.state.fixes.languages.entry(for: .preferredLanguages)?.original, .list(["zh-Hans-CN", "en-CN", "en"]))
+        XCTAssertEqual(store.loadAgentState(now: host.wall).fixes.languages, agent.state.fixes.languages, "on disk before the write")
+        XCTAssertEqual(agent.state.fixes.status[.regionFollowsExit], .applied)
+        // The uninstaller's restore: both back.
+        XCTAssertEqual(ask(agent, .restore)?.exitCode, CLIExit.ok)
+        XCTAssertEqual(host.region, "zh-Hans_CN")
+        XCTAssertEqual(host.languages, ["zh-Hans-CN", "en-CN", "en"])
+        XCTAssertTrue(store.loadAgentState(now: host.wall).fixes.nothingOnRecord)
+    }
+
+    func testPreferredLanguagesTheUserChangedSinceStayAndTheRestoreSaysSo() {
+        host.languages = ["en-CN"]
+        let agent = service()
+        advance(agent, 60)
+        XCTAssertEqual(host.languages, ["en-JP"])
+        host.languages = ["fr-FR", "en-JP"]
+        let answer = ask(agent, .restore)
+        XCTAssertEqual(answer?.exitCode, CLIExit.conflicts)
+        XCTAssertEqual(host.languages, ["fr-FR", "en-JP"])
+        XCTAssertEqual(host.region, "zh-Hans_CN", "the region format comes back all the same")
+        XCTAssertEqual(store.loadAgentState(now: host.wall).fixes.languages.entries.map(\.target), [.preferredLanguages],
+                       "kept on record")
     }
 
     // MARK: - The loop, end to end
