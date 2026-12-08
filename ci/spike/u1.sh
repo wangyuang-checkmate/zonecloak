@@ -271,13 +271,11 @@ PY
   ps -axo user,pid,ppid,command | grep -i "[m]ullvad" >"$data/u2-processes.txt" 2>&1 || true
   sudo -n /bin/launchctl print system/net.mullvad.daemon 2>&1 | grep -E '^\s*(state|program|pid|path|type|domain) =' >"$data/u2-daemon.txt" || true
   sudo -n /bin/cat /Library/LaunchDaemons/net.mullvad.daemon.plist >"$data/u2-daemon-plist.txt" 2>&1 || true
-  sudo -n /usr/sbin/lsof -nP -iUDP:53 -iTCP:53 >"$data/u2-port53.txt" 2>&1 || true
-  /usr/sbin/scutil --dns >"$data/u2-scutil-dns.txt" 2>&1 || true
+  # Who holds port 53, by process name only: lsof and scutil name the runner's own addresses.
+  sudo -n /usr/sbin/lsof -nP -iUDP:53 -iTCP:53 2>/dev/null | awk 'NR > 1 { print $1 }' | sort | uniq -c >"$data/u2-port53.txt" || true
 
   u2_run version 20 "$U2_CLI" version
-  u2_run status 20 "$U2_CLI" status
   u2_status_json status-json
-  u2_run status-verbose 20 "$U2_CLI" status -v
   u2_run split-tunnel-help 20 "$U2_CLI" split-tunnel --help
   u2_run split-tunnel-list 20 "$U2_CLI" split-tunnel list
   u2_run split-tunnel-get 20 "$U2_CLI" split-tunnel get
@@ -290,8 +288,7 @@ PY
   u2_run connect 20 "$U2_CLI" connect
   sleep 4
   u2_status_json status-json-after-connect
-  sudo -n /usr/sbin/lsof -nP -iUDP:53 -iTCP:53 >"$data/u2-port53-after-connect.txt" 2>&1 || true
-  /usr/sbin/scutil --dns >"$data/u2-scutil-dns-after-connect.txt" 2>&1 || true
+  sudo -n /usr/sbin/lsof -nP -iUDP:53 -iTCP:53 2>/dev/null | awk 'NR > 1 { print $1 }' | sort | uniq -c >"$data/u2-port53-after-connect.txt" || true
   r2_bounded 30 sudo -n "$app/Contents/MacOS/zonecloak" probe-listening >"$data/u2-zc-listening.txt" 2>&1 || true
   r2_bounded 30 "$app/Contents/MacOS/zonecloak" probe-resolver >"$data/u2-zc-resolver.txt" 2>&1 || true
   r2_bounded 30 "$app/Contents/MacOS/zonecloak" probe-client >"$data/u2-zc-client.txt" 2>&1 || true
@@ -303,7 +300,6 @@ PY
   if [ -f "$U2_APP/Contents/Resources/uninstall.sh" ]; then
     yes | r2_bounded 120 sudo -n /bin/bash "$U2_APP/Contents/Resources/uninstall.sh" >"$data/u2-uninstall.txt" 2>&1 || true
   fi
-  /usr/sbin/scutil --dns >"$data/u2-scutil-dns-after-uninstall.txt" 2>&1 || true
 
   # mullvad-status exits 0 only when it read a state (the second code in data/u2-status-json.status).
   if [ "$(awk '{ print $2 }' "$data/u2-status-json.status" 2>/dev/null)" = 0 ]; then
