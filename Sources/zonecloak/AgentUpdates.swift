@@ -45,11 +45,11 @@ final class AgentUpdateHost: UpdateHost {
                                  sessionEnding: sessionEnding())
     }
 
-    /// The interface the route to the internet leaves by is a tunnel: the routing table of this
-    /// Mac alone (a connected UDP socket that sends nothing, `EnvironmentProbe.internetInterface`).
+    /// Every route to the internet, IPv4 and IPv6 alike, leaves by a tunnel: the routing table of
+    /// this Mac alone (connected UDP sockets that send nothing). A VPN that carries IPv4 only while
+    /// the Mac has its own IPv6 route does not count: the update hosts answer over IPv6 too.
     static func tunnelIsDefaultRoute() -> Bool {
-        guard let name = EnvironmentProbe.internetInterface() else { return false }
-        return EnvironmentParse.path(ofInterface: name) == .tunnel
+        EnvironmentProbe.internetGoesOnlyThroughTunnel()
     }
 
     /// Seconds since the last keyboard, pointer or scroll input in this session: the shortest of

@@ -926,6 +926,21 @@ main() {
       if [ ! -d "$r_dest" ] || [ -L "$r_dest" ]; then
         r_fail "$r_dest 不在：没有可以更新的安装，没有改动" "$r_dest is not there: there is no installation to update; nothing was changed"
       fi
+      # What stands there must be root's own, with no link on the way: a folder put together by
+      # the owner around a second name of an older Info.plist (or a Contents that links to an
+      # older copy) must not pass for the installation the helper judged the update against.
+      if [ -L "$r_dest/Contents" ] || [ ! -d "$r_dest/Contents" ] \
+         || [ -L "$r_dest/Contents/Info.plist" ] || [ ! -f "$r_dest/Contents/Info.plist" ]; then
+        r_fail "$r_dest 的结构不对，没有动它" "$r_dest is not laid out as an installation; it was left alone"
+      fi
+      if [ -z "$r_root" ]; then
+        r_odd="$(find "$r_dest" "$r_dest/Contents" "$r_dest/Contents/Info.plist" -prune \( ! -user root -o -perm -0020 -o -perm -0002 \) -print 2>&1)"
+      else
+        r_odd="$(find "$r_dest" "$r_dest/Contents" "$r_dest/Contents/Info.plist" -prune \( -perm -0020 -o -perm -0002 \) -print 2>&1)"
+      fi
+      [ -z "$r_odd" ] || r_fail "$r_dest 不全归 root 所有，没有动它" "$r_dest is not root's alone; it was left alone" "$r_odd"
+      r_links="$(find "$r_dest/Contents/Info.plist" -prune -links 1 -print 2>/dev/null)"
+      [ -n "$r_links" ] || r_fail "$r_dest 的 Info.plist 另有别的名字，没有动它" "$r_dest's Info.plist has another name too; it was left alone"
       r_id="$("$r_plistbuddy" -c 'Print :CFBundleIdentifier' "$r_dest/Contents/Info.plist" 2>/dev/null </dev/null)" || r_id=''
       [ "$r_id" = app.zonecloak.ZoneCloak ] \
         || r_fail "$r_dest 不是 ZoneCloak，没有动它" "$r_dest is not ZoneCloak; it was left alone"

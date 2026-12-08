@@ -686,8 +686,14 @@ public enum HelperUpdate {
     /// The installed version, from the installed app's Info.plist as the helper's `fstat` found
     /// it: believed only from a plain file of root's that nobody else can write. `nil` otherwise,
     /// and the judge then refuses: without it "newer" cannot be told.
-    public static func installedVersion(info data: Data?, ownerUID: UInt32, mode: UInt32, isRegularFile: Bool) -> String? {
-        guard isRegularFile, ownerUID == 0, mode & 0o022 == 0 else { return nil }
+    /// `linkCount` is the file's own; `folders` are what `lstat` says of the app and its Contents
+    /// (owner, mode, whether a folder and no link). Root's alone and one name only: a folder the
+    /// owner put together around a second name of an older Info.plist (a hard link), or a Contents
+    /// that links to an older copy, must not pass for the installation (no downgrade through a decoy).
+    public static func installedVersion(info data: Data?, ownerUID: UInt32, mode: UInt32, isRegularFile: Bool, linkCount: UInt64,
+                                        folders: [(ownerUID: UInt32, mode: UInt32, isFolder: Bool)]) -> String? {
+        guard isRegularFile, ownerUID == 0, mode & 0o022 == 0, linkCount == 1, folders.count == 2,
+              folders.allSatisfy({ $0.isFolder && $0.ownerUID == 0 && $0.mode & 0o022 == 0 }) else { return nil }
         return info(data).version
     }
 

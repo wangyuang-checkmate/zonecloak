@@ -86,7 +86,8 @@ public final class ExitTransport {
         configuration.urlCache = nil
         configuration.urlCredentialStorage = nil
         configuration.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
-        configuration.httpAdditionalHeaders = ["User-Agent": ExitTransport.userAgent, "Accept": "*/*"]
+        // A fixed language: CFNetwork would otherwise add the user's preferred languages.
+        configuration.httpAdditionalHeaders = ["User-Agent": ExitTransport.userAgent, "Accept": "*/*", "Accept-Language": "en"]
         configuration.timeoutIntervalForRequest = 8
         configuration.timeoutIntervalForResource = 10
         configuration.waitsForConnectivity = false

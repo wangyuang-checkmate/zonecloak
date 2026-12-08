@@ -539,6 +539,12 @@ public final class UpdateCoordinator {
                 if case .failure(let error) = answer { return done(.failure(error)) }
                 return done(.failure(.file))
             }
+            // The route may have changed while the bundle came: the archive goes the way the
+            // first request was allowed to go, or not at all. Off the tunnel only on the user's yes
+            // for this very request.
+            let confirmed: Bool
+            if case .install(offTunnelConfirmed: true)? = self.wanted { confirmed = true } else { confirmed = false }
+            guard self.host.updateFacts().tunnelIsDefaultRoute || confirmed else { return done(.failure(.network)) }
             self.fetcher.fetch(zip) { [weak self] answer in
                 guard self != nil else { return }
                 done(answer)
