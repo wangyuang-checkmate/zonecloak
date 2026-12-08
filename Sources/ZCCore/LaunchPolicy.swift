@@ -318,7 +318,12 @@ public enum LaunchPolicy {
         /// seen so before this agent loads it (`launchctl bootstrap`). The installer and the
         /// uninstaller take the job out of launchd and put it back themselves, within seconds of
         /// writing its file or switching it on; loaded by this agent in that moment, their own
-        /// bootstrap would fail. Counted afresh whenever the job's file is written anew.
+        /// bootstrap would fail. Counted afresh whenever the job's file is written anew. Not waited
+        /// for when the user switched the job on (seen switched off, then on and not loaded) and
+        /// its file was written longer than this ago: then no installer is at work (it writes the
+        /// file before it switches the job on and loads it), and the plan's check of a switch
+        /// turned on again (z3_login_item_again) wants the job running within 90 seconds, of which
+        /// a slowed-down look may take 60 (review 0.4.1, finding 3).
         public static let loadSettle = 40.0
 
         /// What decides whether the job runs the agent, of the last job looked at. Not whether
@@ -335,6 +340,9 @@ public enum LaunchPolicy {
         private var sameAnswers = 0
         /// The job's file as it was at the last look for it (`jobFileStamp`); not looked at yet.
         private var fileStamp: Double??
+        /// The job's file was written at least `loadSettle` before the last look for it (by the
+        /// wall clock): no installer is at work on it.
+        private var fileIsOld = false
         private var slowUntil = 0.0
         /// No start is asked of launchd before this awake time (the pause after a refusal).
         private var startPausedUntil = 0.0
@@ -343,6 +351,14 @@ public enum LaunchPolicy {
         /// Since when the job has been seen switched on and not loaded, one this agent could leave
         /// the agent to: when `loadSettle` began.
         private var notLoadedSince: Double?
+        /// One look when `loadSettle` ends, for when the looks have slowed down by then; once, not
+        /// at every look from then on (review 0.4.1, finding 2: a job launchd keeps refusing to
+        /// load, or one next to an agent that holds its own apps, was looked at every 5 seconds).
+        private var settleLookAt: Double?
+        /// launchd refused this agent's last start, and the refusals were forgotten for a look now
+        /// (`lookNow`) that has not come yet: until launchd answers again, the job still stands
+        /// refused (review 0.4.1, finding 4: the window coming to the front said "handing over").
+        private var refusalUnanswered = false
         /// Starts launchd refused since the job's answer last changed. Never a reason to stop asking.
         public private(set) var refusals = 0
 
@@ -352,8 +368,15 @@ public enum LaunchPolicy {
         public func due(at mono: Double) -> Bool {
             if mono >= slowUntil { return true }
             if let retry = retryAt, mono >= retry { return true }
-            if let since = notLoadedSince, mono >= since + JobLooks.loadSettle { return true }
+            if let settled = settleLookAt, mono >= settled { return true }
             return false
+        }
+
+        /// Whether launchd refused this agent's last start of the job, and the job's answer has not
+        /// changed since: what the job's standing says (`JobStanding.refused`). A look made now
+        /// (`lookNow`) asks launchd at once, and the job stands refused until it has answered.
+        public var standsRefused: Bool {
+            refusals > 0 || refusalUnanswered
         }
 
         /// Whether launchd may be asked to start the job at this awake time: not within the pause
@@ -387,6 +410,7 @@ public enum LaunchPolicy {
         /// The window was opened, or the user asked to check again: looked at now, and launchd may
         /// be asked at once, whatever it refused before.
         public mutating func lookNow() {
+            if refusals > 0 { refusalUnanswered = true }
             lookEagerly()
             forgetRefusals()
         }
@@ -397,13 +421,18 @@ public enum LaunchPolicy {
         /// some twenty seconds for a copy that runs from elsewhere to leave the agent to the job.
         /// What launchd refused was refused of another file; and a job not loaded is given its
         /// `loadSettle` again, for the installer to load it itself.
-        public mutating func note(fileStamp stamp: Double?) {
+        /// `wall`: the wall-clock time now, which tells how long ago the file was written; without
+        /// it the file is never taken for old.
+        public mutating func note(fileStamp stamp: Double?, wall: Double? = nil) {
             if let known = fileStamp, known != stamp {
                 lookEagerly()
                 forgetRefusals()
+                refusalUnanswered = false
                 notLoadedSince = nil
+                settleLookAt = nil
             }
             fileStamp = .some(stamp)
+            if let stamp = stamp, let wall = wall { fileIsOld = wall - stamp >= JobLooks.loadSettle } else { fileIsOld = false }
         }
 
         private mutating func lookEagerly() {
@@ -429,13 +458,24 @@ public enum LaunchPolicy {
         public mutating func found(_ job: AgentJob, canTakeOver: Bool, waiting: Bool, at mono: Double) {
             let answer = Answer(file: job.file, loaded: job.loaded, switchedOff: job.switchedOff)
             let changed = previousAnswer != nil && answer != previousAnswer
+            // The user switched the job on (Login Items), the same file all along.
+            let switchedOn = previousAnswer?.switchedOff == true && previousAnswer?.file == answer.file && answer.switchedOff == false
             previousAnswer = answer
+            refusalUnanswered = false
             if changed { forgetRefusals() }
             if let retry = retryAt, mono >= retry { retryAt = nil }
+            if let settled = settleLookAt, mono >= settled { settleLookAt = nil }
             if canTakeOver, !job.loaded {
-                if changed || notLoadedSince == nil { notLoadedSince = mono }
+                if switchedOn, fileIsOld {
+                    notLoadedSince = mono - JobLooks.loadSettle
+                    settleLookAt = nil
+                } else if changed || notLoadedSince == nil {
+                    notLoadedSince = mono
+                    settleLookAt = mono + JobLooks.loadSettle
+                }
             } else {
                 notLoadedSince = nil
+                settleLookAt = nil
             }
             if canTakeOver, !waiting, refusals == 0 { return lookEagerly() }
             sameAnswers = answer == lastAnswer ? sameAnswers + 1 : 1

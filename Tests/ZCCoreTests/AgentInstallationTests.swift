@@ -1026,3 +1026,93 @@ final class AgentInstallationTests: XCTestCase {
         }
     }
 }
+
+// MARK: Adversarial review of 0.4.1 A (launchd's job as measured)
+
+extension AgentInstallationTests {
+    /// A job switched on that launchd keeps refusing to load: the tries pause 60 s, 5 min, 15 min,
+    /// and the looks in between come at the slow pace (once a minute), as next to a job switched
+    /// off. Each look runs launchctl twice, and this copy may run like this for days.
+    func testAJobLaunchdKeepsRefusingToLoadIsLookedAtAboutOnceAMinuteBetweenTries() {
+        host.agentJob = notLoadedJob()
+        host.launchdRefusesToLoad = true
+        let agent = service()
+        advance(agent, 45)
+        XCTAssertEqual(host.bootstraps, 1)
+        advance(agent, 120)
+        let looks = host.jobLooks
+        let tries = host.bootstraps
+        advance(agent, 1_200)
+        let triesSince = host.bootstraps - tries
+        XCTAssertLessThanOrEqual(triesSince, 3, "60 s, 5 min, 15 min")
+        XCTAssertLessThanOrEqual(host.jobLooks - looks, 20 + 2 * triesSince + 2,
+                                 "20 minutes: about once a minute, plus a look at the end of each pause")
+        XCTAssertFalse(agent.leftToJob)
+    }
+
+    /// Holding the apps it stopped itself (the helper silent), next to a job switched on that
+    /// launchd has not loaded: it may not leave, possibly for hours, and the answer does not
+    /// change. The looks slow down to once a minute, as for a loaded job in the same case.
+    func testWhileItHoldsTheAppsNextToAJobNotLoadedItLooksAboutOnceAMinute() {
+        host.table = [ProcessEntry(pid: 400, ppid: 1, uid: 501, executablePath: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+                                   name: "Google Chrome", startTime: 10)]
+        host.windowOpen = true
+        let agent = service()
+        advance(agent, 6)
+        host.helperAnswers = false
+        advance(agent, 25)
+        XCTAssertTrue(agent.snapshot.agentFreezes)
+        host.agentJob = notLoadedJob()
+        advance(agent, 120)
+        XCTAssertEqual(agent.jobStanding, .handingOver)
+        let looks = host.jobLooks
+        advance(agent, 600)
+        XCTAssertLessThanOrEqual(host.jobLooks - looks, 11, "once a minute while the answer stays the same")
+        XCTAssertEqual(host.bootstraps, 0)
+        XCTAssertFalse(agent.leftToJob)
+    }
+
+    /// The plan's check (U15.2 step 3, z3_login_item_again): switched on again in Login Items
+    /// without launchd loading it, the lock goes to launchd's agent within 90 seconds. The job's
+    /// file was written long ago (no installer at work), and this copy has run next to the job
+    /// switched off for a while, so its looks have slowed down.
+    func testAJobSwitchedOnAgainLongAfterItsFileWasWrittenIsLoadedWithin90Seconds() {
+        var off = notLoadedJob(switchedOff: true)
+        off.loaded = false
+        host.agentJob = off
+        jobFileWritten = 1_000
+        let agent = service()
+        advance(agent, 300)
+        // Right after a look (the unlucky moment).
+        let looks = host.jobLooks
+        var waited = 0.0
+        while host.jobLooks == looks, waited < 120 {
+            advance(agent, 1)
+            waited += 1
+        }
+        host.agentJob = notLoadedJob()
+        advance(agent, 90)
+        XCTAssertEqual(host.bootstraps, 1, "loaded within 90 s of the switch")
+        XCTAssertTrue(agent.leftToJob)
+    }
+
+    /// The window coming to the front after launchd refused: nothing changed, so the window keeps
+    /// saying the job does not run while the job is asked again; it does not drop the advice
+    /// (and log a hand-over) only to show it again a moment later.
+    func testTheWindowComingToTheFrontAfterARefusalDoesNotClaimAHandOver() {
+        let agent = copyFromTheDownload()
+        installHelper()
+        host.agentJob = launchdsJob()
+        host.launchdRefuses = true
+        advance(agent, 6 + 15 + 60)
+        XCTAssertEqual(agent.jobStanding, .refused)
+        var standings: [LaunchPolicy.JobStanding] = []
+        agent.onChange = { standings.append(agent.jobStanding) }
+        let lines = host.lines.count
+        agent.windowShown()
+        advance(agent, 6)
+        XCTAssertFalse(standings.contains(.handingOver), "\(standings)")
+        XCTAssertFalse(host.lines[lines...].contains("launchd's job for the agent: handingOver"), "\(host.lines[lines...])")
+        XCTAssertEqual(agent.jobStanding, .refused)
+    }
+}
