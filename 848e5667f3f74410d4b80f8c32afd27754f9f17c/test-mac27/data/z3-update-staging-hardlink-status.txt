@@ -1,0 +1,2 @@
+226	Installing 9.0.0… Protected apps pause for some seconds
+229	Something went wrong on this Mac and the update was not installed. The installed version is unchanged

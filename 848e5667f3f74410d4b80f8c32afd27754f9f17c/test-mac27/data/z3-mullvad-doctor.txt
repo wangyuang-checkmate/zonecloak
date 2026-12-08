@@ -1,0 +1,1 @@
+The system helper answered and ran its read-only self-test; see the Self-check page of the window: zonecloak show check

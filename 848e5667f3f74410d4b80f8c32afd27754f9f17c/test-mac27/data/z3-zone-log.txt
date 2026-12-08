@@ -1,0 +1,372 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-08 14:11:15.267 Df timed[137:238af] [com.apple.timed:data] TDTF, Filter Not Available for timeAtRtc
+2026-12-08 14:12:29.853 Df timed[137:238af] [com.apple.xpc:connection] [0x7a2cc50a00] invalidated because the client process (pid 141) either cancelled the connection or exited
+2026-12-08 14:12:30.221 A  writeconfig[257:7568] (Security) SecKeyVerifySignature
+2026-12-08 14:12:30.221 A  writeconfig[257:7568] (Security) SecTrustEvaluateIfNecessary
+2026-12-08 14:12:30.226 Df writeconfig[257:7568] [com.apple.xpc:connection] [0x7ab5080000] activating connection: mach=false listener=false peer=true name=com.apple.systemadministration.writeconfig.peer[78970].0x7ab5080000
+2026-12-08 14:12:30.232 Df writeconfig[257:7568] ### Error:-60005 File:/AppleInternal/Library/BuildRoots/4~CV23ugBcSuPoqTCv2d4ySbycsdbOG37Qm_PyGCo/Library/Caches/com.apple.xbs/TemporaryDirectory.ALqQnw/Sources/Admin/writeconfig/WriteConfigDispatch.m Line:376
+2026-12-08 14:12:30.245 Df writeconfig[257:51e26] [com.apple.xpc:connection] [0x7ab5080000] invalidated because the client process (pid 78970) either cancelled the connection or exited
+2026-12-08 14:12:30.247 Df timed[137:238af] [com.apple.xpc:connection] [0x7a2cc50a00] activating connection: mach=false listener=false peer=true name=com.apple.timed.xpc.peer[78970].0x7a2cc50a00
+2026-12-08 14:12:30.248 Df timed[137:238af] [com.apple.timed:data] cmd,SYNC,rtc_s,1796739150.302412033,unc_s,0.000500000,mach,31705073564
+2026-12-08 14:12:30.248 Df timed[137:238af] [com.apple.timed:text] Received source unavailable from "Location"
+2026-12-08 14:12:30.248 Df timed[137:238af] [com.apple.timed:data] cmd,unavailable,src,Location,rtc_s,1796739150.799045086
+2026-12-08 14:12:30.249 Df timed[137:238af] [com.apple.timed:text] <TMTimeZoneManager: 0x7a2d024690 {
+          Location 0 --,
+    MobileLockdown 0 --,
+} = (null)>
+2026-12-08 14:12:30.249 Df timed[137:238af] [com.apple.timed:data] TZ,setSourceUnavailable,src,Location
+2026-12-08 14:12:30.477 Df timed[137:238af] [com.apple.timed:text] Received source unavailable from "Location"
+2026-12-08 14:12:30.477 Df timed[137:238af] [com.apple.timed:data] cmd,unavailable,src,Location,rtc_s,1796739151.029181957
+2026-12-08 14:12:30.477 Df timed[137:238af] [com.apple.timed:text] <TMTimeZoneManager: 0x7a2d024690 {
+          Location 0 --,
+    MobileLockdown 0 --,
+} = (null)>
+2026-12-08 14:12:30.477 Df timed[137:238af] [com.apple.timed:data] TZ,setSourceUnavailable,src,Location
+2026-12-08 14:12:30.775 Df timed[137:238af] [com.apple.timed:text] Received source available from "Location"
+2026-12-08 14:12:30.775 Df timed[137:238af] [com.apple.timed:data] cmd,available,src,Location,rtc_s,1796739151.328546047
+2026-12-08 14:12:30.776 Df timed[137:238af] [com.apple.timed:text] <TMTimeZoneManager: 0x7a2d024690 {
+          Location 0 --,
+    MobileLockdown 0 --,
+} = (null)>
+2026-12-08 14:12:30.776 Df timed[137:238af] [com.apple.timed:data] TZ,setSourceAvailable,src,Location
+2026-12-08 14:12:30.776 Df timed[137:238af] [com.apple.timed:text] <TMTimeZoneManager: 0x7a2d024690 {
+          Location 1 --,
+    MobileLockdown 0 --,
+} = (null)>
+2026-12-08 14:12:30.776 Df timed[137:238af] [com.apple.timed:data] TZ,fetch,src,Location
+2026-12-08 14:12:30.778 Df timed[137:238af] [com.apple.timed:text] Received source available from "Location"
+2026-12-08 14:12:30.778 Df timed[137:238af] [com.apple.timed:data] cmd,available,src,Location,rtc_s,1796739151.332315922
+2026-12-08 14:12:30.778 Df timed[137:238af] [com.apple.timed:text] <TMTimeZoneManager: 0x7a2d024690 {
+          Location 1 --,
+    MobileLockdown 0 --,
+} = (null)>
+2026-12-08 14:12:30.778 Df timed[137:238af] [com.apple.timed:data] TZ,setSourceAvailable,src,Location
+2026-12-08 14:12:37.254 A  writeconfig[257:7568] (Security) SecKeyVerifySignature
+2026-12-08 14:12:37.255 A  writeconfig[257:7568] (Security) SecTrustEvaluateIfNecessary
+2026-12-08 14:12:37.257 Df writeconfig[257:7568] [com.apple.xpc:connection] [0x7ab5080000] activating connection: mach=false listener=false peer=true name=com.apple.systemadministration.writeconfig.peer[79482].0x7ab5080000
+2026-12-08 14:12:37.258 A  writeconfig[257:7568] (Security) SecKeyVerifySignature
+2026-12-08 14:12:37.258 A  writeconfig[257:7568] (Security) SecTrustEvaluateIfNecessary
+2026-12-08 14:12:37.262 Df writeconfig[257:7568] [com.apple.xpc:connection] [0x7ab5080140] activating connection: mach=false listener=false peer=true name=com.apple.systemadministration.writeconfig.peer[79484].0x7ab5080140
+2026-12-08 14:12:37.266 Df writeconfig[257:522cc] [com.apple.xpc:connection] [0x7ab5080000] invalidated because the client process (pid 79482) either cancelled the connection or exited
+2026-12-08 14:12:37.329 Df writeconfig[257:51e29] [com.apple.xpc:connection] [0x7ab5080140] invalidated because the client process (pid 79484) either cancelled the connection or exited
+2026-12-08 14:12:46.930 Df timed[137:238af] [com.apple.timed:data] TDTF, Filter Not Available for timeAtRtc
+2026-12-08 14:12:49.860 A  writeconfig[257:7568] (Security) SecKeyVerifySignature
+2026-12-08 14:12:49.860 A  writeconfig[257:7568] (Security) SecTrustEvaluateIfNecessary
+2026-12-08 14:12:49.862 Df writeconfig[257:7568] [com.apple.xpc:connection] [0x7ab5080000] activating connection: mach=false listener=false peer=true name=com.apple.systemadministration.writeconfig.peer[80144].0x7ab5080000
+2026-12-08 14:12:49.959 Df writeconfig[257:52910] [com.apple.xpc:connection] [0x7ab5080000] invalidated because the client process (pid 80144) either cancelled the connection or exited
+2026-12-08 14:12:49.961 A  writeconfig[257:7568] (Security) SecKeyVerifySignature
+2026-12-08 14:12:49.961 A  writeconfig[257:7568] (Security) SecTrustEvaluateIfNecessary
+2026-12-08 14:12:49.964 Df writeconfig[257:7568] [com.apple.xpc:connection] [0x7ab5080140] activating connection: mach=false listener=false peer=true name=com.apple.systemadministration.writeconfig.peer[80148].0x7ab5080140
+2026-12-08 14:12:49.983 Df writeconfig[257:7568] [com.apple.xpc:connection] [0x7ab5080140] invalidated because the client process (pid 80148) either cancelled the connection or exited
+2026-12-08 14:12:50.868 Df timed[137:238af] [com.apple.xpc:connection] [0x7a2cc50a00] invalidated because the client process (pid 78970) either cancelled the connection or exited
+2026-12-08 14:12:51.080 A  writeconfig[257:52910] (Security) SecKeyVerifySignature
+2026-12-08 14:12:51.080 A  writeconfig[257:52910] (Security) SecTrustEvaluateIfNecessary
+2026-12-08 14:12:51.083 Df writeconfig[257:52910] [com.apple.xpc:connection] [0x7ab5080000] activating connection: mach=false listener=false peer=true name=com.apple.systemadministration.writeconfig.peer[80176].0x7ab5080000
+2026-12-08 14:12:51.092 Df writeconfig[257:52910] ### Error:-60005 File:/AppleInternal/Library/BuildRoots/4~CV23ugBcSuPoqTCv2d4ySbycsdbOG37Qm_PyGCo/Library/Caches/com.apple.xbs/TemporaryDirectory.ALqQnw/Sources/Admin/writeconfig/WriteConfigDispatch.m Line:376
+2026-12-08 14:12:51.110 Df timed[137:238af] [com.apple.xpc:connection] [0x7a2cc50a00] activating connection: mach=false listener=false peer=true name=com.apple.timed.xpc.peer[80176].0x7a2cc50a00
+2026-12-08 14:12:51.110 Df timed[137:238af] [com.apple.timed:data] cmd,SYNC,rtc_s,1796739171.164890051,unc_s,0.000500000,mach,32205773246
+2026-12-08 14:12:51.111 Df timed[137:238af] [com.apple.timed:text] Received source unavailable from "Location"
+2026-12-08 14:12:51.111 Df timed[137:238af] [com.apple.timed:data] cmd,unavailable,src,Location,rtc_s,1796739171.662425995
+2026-12-08 14:12:51.111 Df timed[137:238af] [com.apple.timed:text] <TMTimeZoneManager: 0x7a2d024690 {
+          Location 1 --,
+    MobileLockdown 0 --,
+} = (null)>
+2026-12-08 14:12:51.111 Df timed[137:238af] [com.apple.timed:data] TZ,setSourceUnavailable,src,Location
+2026-12-08 14:12:51.111 Df timed[137:238af] [com.apple.timed:data] TZ,starved
+2026-12-08 14:12:51.111 Df writeconfig[257:52910] [com.apple.xpc:connection] [0x7ab5080000] invalidated because the client process (pid 80176) either cancelled the connection or exited
+2026-12-08 14:12:51.260 Df timed[137:238af] [com.apple.timed:text] Received source unavailable from "Location"
+2026-12-08 14:12:51.260 Df timed[137:238af] [com.apple.timed:data] cmd,unavailable,src,Location,rtc_s,1796739171.813755989
+2026-12-08 14:12:51.260 Df timed[137:238af] [com.apple.timed:text] <TMTimeZoneManager: 0x7a2d024690 {
+          Location 0 --,
+    MobileLockdown 0 --,
+} = (null)>
+2026-12-08 14:12:51.260 Df timed[137:238af] [com.apple.timed:data] TZ,setSourceUnavailable,src,Location
+2026-12-08 14:12:51.571 Df timed[137:238af] [com.apple.timed:text] Received source unavailable from "Location"
+2026-12-08 14:12:51.571 Df timed[137:238af] [com.apple.timed:data] cmd,unavailable,src,Location,rtc_s,1796739172.125293970
+2026-12-08 14:12:51.571 Df timed[137:238af] [com.apple.timed:text] <TMTimeZoneManager: 0x7a2d024690 {
+          Location 0 --,
+    MobileLockdown 0 --,
+} = (null)>
+2026-12-08 14:12:51.571 Df timed[137:238af] [com.apple.timed:data] TZ,setSourceUnavailable,src,Location
+2026-12-08 14:13:21.700 Df timed[137:529b5] [com.apple.network:] -[NWConcrete_nw_resolver initWithEndpoint:parameters:path:log_str:] [R4] created for Hostname#b95d573e:0 using: generic, attribution: developer
+2026-12-08 14:13:21.700 Df timed[137:529b5] [com.apple.network:] nw_resolver_set_update_handler_block_invoke [R4] started
+2026-12-08 14:13:21.738 Df timed[137:53553] [com.apple.network:path] nw_path_libinfo_path_check [83A82044-EB56-44CD-9E60-4730DB34D933 Hostname#b471e522:123 tcp, legacy-socket, attribution: developer]
+	libinfo check path: <private>
+2026-12-08 14:13:23.751 E  timed[137:53553] [com.apple.timed:text] errno is 0 Undefined error: 0
+2026-12-08 14:13:23.751 Df timed[137:53553] [com.apple.timed:data] cmd,ntpPacket,result,6,t1,83aa83dc.89fa6def,t2,0.0,t3,0.0,t4,57e0d298.f3cb80ca,leap,00,delay,00.00,dispersion,00.00,
+2026-12-08 14:13:23.751 Df timed[137:53553] [com.apple.timed:data] cmd,fetchTime,num,0,result,6,mach,32989153613,tv_sec,-2208988800,tv_usec,0,delay,-734638403.586654,dispersion,0.000000,more,1,ip,198.18.0.5,port,123,slept,0,use_service_port,0
+2026-12-08 14:13:23.751 Df timed[137:53553] [com.apple.timed:text] NTP failed 4 times, switching off of high source port.
+2026-12-08 14:13:23.756 Df timed[137:53553] [com.apple.network:path] nw_path_libinfo_path_check [9C32113B-C5BA-4A4B-ADDA-0042EA7FD7BC Hostname#b471e522:123 tcp, legacy-socket, attribution: developer]
+	libinfo check path: <private>
+2026-12-08 14:13:25.759 E  timed[137:53553] [com.apple.timed:text] errno is 0 Undefined error: 0
+2026-12-08 14:13:25.760 Df timed[137:53553] [com.apple.timed:data] cmd,ntpPacket,result,6,t1,83aa83de.8e0a9a67,t2,0.0,t3,0.0,t4,7b660e26.e1303980,leap,00,delay,00.00,dispersion,00.00,
+2026-12-08 14:13:25.760 Df timed[137:53553] [com.apple.timed:data] cmd,fetchTime,num,1,result,6,mach,33037348786,tv_sec,-2208988800,tv_usec,0,delay,-138704311.675207,dispersion,0.000000,more,1,ip,198.18.0.5,port,123,slept,0,use_service_port,0
+2026-12-08 14:13:25.763 Df timed[137:53553] [com.apple.network:path] nw_path_libinfo_path_check [F6646323-3817-4706-A488-F8742956C4B0 Hostname#b471e522:123 tcp, legacy-socket, attribution: developer]
+	libinfo check path: <private>
+2026-12-08 14:13:27.779 E  timed[137:53553] [com.apple.timed:text] errno is 0 Undefined error: 0
+2026-12-08 14:13:27.780 Df timed[137:53553] [com.apple.timed:data] cmd,ntpPacket,result,6,t1,83aa83e0.90aafff3,t2,0.0,t3,0.0,t4,4b987fbd.8f847dab,leap,00,delay,00.00,dispersion,00.00,
+2026-12-08 14:13:27.780 Df timed[137:53553] [com.apple.timed:data] cmd,fetchTime,num,2,result,6,mach,33085830318,tv_sec,-2208988800,tv_usec,0,delay,-940704803.004494,dispersion,0.000000,more,1,ip,198.18.0.5,port,123,slept,0,use_service_port,0
+2026-12-08 14:13:27.780 Df timed[137:53553] [com.apple.timed:text] Done bursting
+2026-12-08 14:13:27.780 Df timed[137:529b5] [com.apple.timed:data] cmd,checkActiveTimeSourceRequired,rtc_s,1796739208.334309,bb_want_unc_s,inf,want_unc_s,0.050000,bb_want_rtc_s,-inf,want_rtc_s,-inf
+2026-12-08 14:13:27.780 Df timed[137:529b5] [com.apple.timed:text] Want active time in 0.00min. Remaining retry interval: 4.899155min.
+2026-12-08 14:13:27.780 Df timed[137:529b5] [com.apple.timed:text] Unscheduling wanted job
+2026-12-08 14:13:27.780 Df timed[137:529b5] [com.apple.timed:text] Scheduling wanted job to fire in 293.949303 seconds
+2026-12-08 14:13:34.581 A  writeconfig[257:52b06] (Security) SecKeyVerifySignature
+2026-12-08 14:13:34.581 A  writeconfig[257:52b06] (Security) SecTrustEvaluateIfNecessary
+2026-12-08 14:13:34.584 Df writeconfig[257:52b06] [com.apple.xpc:connection] [0x7ab5080000] activating connection: mach=false listener=false peer=true name=com.apple.systemadministration.writeconfig.peer[81850].0x7ab5080000
+2026-12-08 14:13:34.600 Df writeconfig[257:53946] [com.apple.xpc:connection] [0x7ab5080140] activating connection: mach=true listener=false peer=false name=com.apple.tzlink
+2026-12-08 14:13:34.605 Df systemsetup[81850:53944] (SystemAdministration) ### Error:-99 File:/AppleInternal/Library/BuildRoots/4~CV23ugBcSuPoqTCv2d4ySbycsdbOG37Qm_PyGCo/Library/Caches/com.apple.xbs/TemporaryDirectory.ALqQnw/Sources/Admin/InternetServices.m Line:395
+2026-12-08 14:13:34.612 Df writeconfig[257:52b06] [com.apple.xpc:connection] [0x7ab5080000] invalidated because the client process (pid 81850) either cancelled the connection or exited
+2026-12-08 14:13:34.612 Df systemsetup[81850:53943] [com.apple.xpc:connection] [0x100c166f0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-08 14:13:34.623 A  tzlinkd[81851:53949] (libsystem_info.dylib) Retrieve User by ID
+2026-12-08 14:13:34.648 Df tzlinkd[81851:53949] [com.apple.libcoreservices:] _dirhelper_update_tmpdir: old=(null), new=<private>
+2026-12-08 14:13:34.689 Df tzlinkd[81851:53949] [com.apple.xpc:connection] [0x102f0f660] activating connection: mach=true listener=true peer=false name=com.apple.tzlink
+2026-12-08 14:13:34.689 Df tzlinkd[81851:5394b] [com.apple.xpc:connection] [0x102f102b0] activating connection: mach=false listener=false peer=true name=com.apple.tzlink.peer[257].0x102f102b0
+2026-12-08 06:13:35.157 Df tzlinkd[81851:5394b] (libcopyfile.dylib) fchmodx_np on destination readonly fd: Operation not permitted
+2026-12-08 06:13:35.157 E  tzlinkd[81851:5394b] Could not copy file: <private> to: <private>
+2026-12-08 06:13:35.157 E  tzlinkd[81851:5394b] Error while updating zoneinfo file
+2026-12-08 06:13:35.157 E  tzlinkd[81851:5394b] Could not update preboot volume
+2026-12-08 06:13:36.158 Df writeconfig[257:53946] [com.apple.xpc:connection] [0x7ab5080140] invalidated after the last release of the connection object
+2026-12-08 06:13:36.305 Df tzlinkd[81851:5394b] [com.apple.xpc:connection] [0x102f102b0] invalidated because the client process (pid 257) either cancelled the connection or exited
+2026-12-08 06:13:36.372 Df writeconfig[257:53946] [com.apple.xpc:connection] [0x7ab5080000] activating connection: mach=true listener=false peer=false name=com.apple.distributed_notifications@1v3
+2026-12-08 06:13:42.290 Df timed[137:529b5] [com.apple.timed:data] TDTF, Filter Not Available for timeAtRtc
+2026-12-08 06:14:22.759 Df timed[137:529b5] [com.apple.timed:data] TDTF, Filter Not Available for timeAtRtc
+2026-12-08 06:14:48.064 Df timed[137:529b5] [com.apple.network:] -[NWConcrete_nw_resolver initWithEndpoint:parameters:path:log_str:] [R5] created for Hostname#b95d573e:0 using: generic, attribution: developer
+2026-12-08 06:14:48.064 Df timed[137:529b5] [com.apple.network:] nw_resolver_set_update_handler_block_invoke [R5] started
+2026-12-08 06:14:54.193 Df timed[137:56a0a] [com.apple.network:] -[NWConcrete_nw_resolver initWithEndpoint:parameters:path:log_str:] [R6] created for Hostname#b95d573e:0 using: generic, attribution: developer
+2026-12-08 06:14:54.193 Df timed[137:56a0a] [com.apple.network:] nw_resolver_set_update_handler_block_invoke [R6] started
+2026-12-08 06:15:00.076 Df timed[137:56a0b] [com.apple.network:] -[NWConcrete_nw_resolver initWithEndpoint:parameters:path:log_str:] [R7] created for Hostname#b95d573e:0 using: generic, attribution: developer
+2026-12-08 06:15:00.076 Df timed[137:56a0b] [com.apple.network:] nw_resolver_set_update_handler_block_invoke [R7] started
+2026-12-08 06:15:20.590 A  writeconfig[257:52b06] (Security) SecKeyVerifySignature
+2026-12-08 06:15:20.590 A  writeconfig[257:52b06] (Security) SecTrustEvaluateIfNecessary
+2026-12-08 06:15:20.594 Df writeconfig[257:52b06] [com.apple.xpc:connection] [0x7ab5080140] activating connection: mach=false listener=false peer=true name=com.apple.systemadministration.writeconfig.peer[86219].0x7ab5080140
+2026-12-08 06:15:20.607 Df writeconfig[257:52b06] [com.apple.xpc:connection] [0x7ab5080140] invalidated because the client process (pid 86219) either cancelled the connection or exited
+2026-12-08 06:15:20.676 A  writeconfig[257:53948] (Security) SecKeyVerifySignature
+2026-12-08 06:15:20.676 A  writeconfig[257:53948] (Security) SecTrustEvaluateIfNecessary
+2026-12-08 06:15:20.680 Df writeconfig[257:53948] [com.apple.xpc:connection] [0x7ab5080140] activating connection: mach=false listener=false peer=true name=com.apple.systemadministration.writeconfig.peer[86222].0x7ab5080140
+2026-12-08 06:15:20.692 Df writeconfig[257:52b06] [com.apple.xpc:connection] [0x7ab5080140] invalidated because the client process (pid 86222) either cancelled the connection or exited
+2026-12-08 06:16:03.027 Df timed[137:56e0c] [com.apple.timed:data] TDTF, Filter Not Available for timeAtRtc
+2026-12-08 06:16:20.727 Df timed[137:56e1b] [com.apple.network:] -[NWConcrete_nw_resolver initWithEndpoint:parameters:path:log_str:] [R8] created for Hostname#b95d573e:0 using: generic, attribution: developer
+2026-12-08 06:16:20.727 Df timed[137:56e1b] [com.apple.network:] nw_resolver_set_update_handler_block_invoke [R8] started
+2026-12-08 06:16:26.172 A  writeconfig[257:53948] (Security) SecKeyVerifySignature
+2026-12-08 06:16:26.172 A  writeconfig[257:53948] (Security) SecTrustEvaluateIfNecessary
+2026-12-08 06:16:26.181 Df writeconfig[257:53948] [com.apple.xpc:connection] [0x7ab5080140] activating connection: mach=false listener=false peer=true name=com.apple.systemadministration.writeconfig.peer[90014].0x7ab5080140
+2026-12-08 06:16:26.211 Df writeconfig[257:59954] [com.apple.xpc:connection] [0x7ab5080140] invalidated because the client process (pid 90014) either cancelled the connection or exited
+2026-12-08 06:16:26.213 A  writeconfig[257:53948] (Security) SecKeyVerifySignature
+2026-12-08 06:16:26.214 A  writeconfig[257:53948] (Security) SecTrustEvaluateIfNecessary
+2026-12-08 06:16:26.217 Df writeconfig[257:53948] [com.apple.xpc:connection] [0x7ab5080280] activating connection: mach=false listener=false peer=true name=com.apple.systemadministration.writeconfig.peer[90017].0x7ab5080280
+2026-12-08 06:16:26.231 Df writeconfig[257:59954] [com.apple.xpc:connection] [0x7ab5080280] invalidated because the client process (pid 90017) either cancelled the connection or exited
+2026-12-08 06:16:34.696 Df timed[137:59626] [com.apple.network:] -[NWConcrete_nw_resolver initWithEndpoint:parameters:path:log_str:] [R9] created for Hostname#b95d573e:0 using: generic, attribution: developer
+2026-12-08 06:16:34.696 Df timed[137:59626] [com.apple.network:] nw_resolver_set_update_handler_block_invoke [R9] started
+2026-12-08 06:17:47.561 Df timed[137:59eb2] [com.apple.timed:data] TDTF, Filter Not Available for timeAtRtc
+2026-12-08 06:18:02.844 A  writeconfig[257:53948] (Security) SecKeyVerifySignature
+2026-12-08 06:18:02.845 A  writeconfig[257:53948] (Security) SecTrustEvaluateIfNecessary
+2026-12-08 06:18:02.846 Df writeconfig[257:53948] [com.apple.xpc:connection] [0x7ab5080280] activating connection: mach=false listener=false peer=true name=com.apple.systemadministration.writeconfig.peer[94563].0x7ab5080280
+2026-12-08 06:18:02.854 Df writeconfig[257:53948] [com.apple.xpc:connection] [0x7ab5080280] invalidated because the client process (pid 94563) either cancelled the connection or exited
+2026-12-08 06:18:02.902 A  writeconfig[257:5c1cc] (Security) SecKeyVerifySignature
+2026-12-08 06:18:02.902 A  writeconfig[257:5c1cc] (Security) SecTrustEvaluateIfNecessary
+2026-12-08 06:18:02.903 Df writeconfig[257:5c1cc] [com.apple.xpc:connection] [0x7ab5080280] activating connection: mach=false listener=false peer=true name=com.apple.systemadministration.writeconfig.peer[94573].0x7ab5080280
+2026-12-08 06:18:02.909 Df writeconfig[257:5c1cc] [com.apple.xpc:connection] [0x7ab5080280] invalidated because the client process (pid 94573) either cancelled the connection or exited
+2026-12-08 06:19:13.557 A  writeconfig[257:53948] (Security) SecKeyVerifySignature
+2026-12-08 06:19:13.557 A  writeconfig[257:53948] (Security) SecTrustEvaluateIfNecessary
+2026-12-08 06:19:13.559 Df writeconfig[257:53948] [com.apple.xpc:connection] [0x7ab5080280] activating connection: mach=false listener=false peer=true name=com.apple.systemadministration.writeconfig.peer[97344].0x7ab5080280
+2026-12-08 06:19:13.566 Df writeconfig[257:53948] [com.apple.xpc:connection] [0x7ab5080280] invalidated because the client process (pid 97344) either cancelled the connection or exited
+2026-12-08 06:19:13.629 A  writeconfig[257:5da90] (Security) SecKeyVerifySignature
+2026-12-08 06:19:13.629 A  writeconfig[257:5da90] (Security) SecTrustEvaluateIfNecessary
+2026-12-08 06:19:13.630 Df writeconfig[257:5da90] [com.apple.xpc:connection] [0x7ab5080280] activating connection: mach=false listener=false peer=true name=com.apple.systemadministration.writeconfig.peer[97346].0x7ab5080280
+2026-12-08 06:19:13.634 Df writeconfig[257:5da90] [com.apple.xpc:connection] [0x7ab5080280] invalidated because the client process (pid 97346) either cancelled the connection or exited
+2026-12-08 06:19:21.730 Df timed[137:59eb5] [com.apple.network:path] nw_path_libinfo_path_check [0559BB13-4C71-43DA-868E-DEFA72C26AA8 Hostname#b471e522:123 tcp, legacy-socket, attribution: developer]
+	libinfo check path: <private>
+2026-12-08 06:19:23.746 E  timed[137:59eb5] [com.apple.timed:text] errno is 0 Undefined error: 0
+2026-12-08 06:19:23.746 Df timed[137:59eb5] [com.apple.timed:data] cmd,ntpPacket,result,6,t1,83aa8544.89293343,t2,0.0,t3,0.0,t4,9673fd97.32461c52,leap,00,delay,00.00,dispersion,00.00,
+2026-12-08 06:19:23.746 Df timed[137:59eb5] [com.apple.timed:data] cmd,fetchTime,num,0,result,6,mach,41629021332,tv_sec,-2208988800,tv_usec,0,delay,315193426.660597,dispersion,0.000000,more,1,ip,198.18.0.13,port,123,slept,0,use_service_port,1
+2026-12-08 06:19:23.746 Df timed[137:59eb5] [com.apple.network:path] nw_path_libinfo_path_check [A6B03A7D-11F1-4EF8-88BE-95D189450023 Hostname#b471e522:123 tcp, legacy-socket, attribution: developer]
+	libinfo check path: <private>
+2026-12-08 06:19:25.750 E  timed[137:59eb5] [com.apple.timed:text] errno is 0 Undefined error: 0
+2026-12-08 06:19:25.750 Df timed[137:59eb5] [com.apple.timed:data] cmd,ntpPacket,result,6,t1,83aa8546.8b3a8f21,t2,0.0,t3,0.0,t4,f3707830.927336e9,leap,00,delay,00.00,dispersion,00.00,
+2026-12-08 06:19:25.750 Df timed[137:59eb5] [com.apple.timed:data] cmd,fetchTime,num,1,result,6,mach,41677122411,tv_sec,-2208988800,tv_usec,0,delay,1875243754.028208,dispersion,0.000000,more,1,ip,198.18.0.13,port,123,slept,0,use_service_port,1
+2026-12-08 06:19:25.750 Df timed[137:59eb5] [com.apple.timed:text] NTP failed 4 times, switching off of low source port.
+2026-12-08 06:19:25.762 Df timed[137:59eb5] [com.apple.network:path] nw_path_libinfo_path_check [6DF8D933-2A79-4922-B9DE-A0690F1641D9 Hostname#b471e522:123 tcp, legacy-socket, attribution: developer]
+	libinfo check path: <private>
+2026-12-08 06:19:27.773 E  timed[137:59eb5] [com.apple.timed:text] errno is 0 Undefined error: 0
+2026-12-08 06:19:27.773 Df timed[137:59eb5] [com.apple.timed:data] cmd,ntpPacket,result,6,t1,83aa8548.8ffc5cdd,t2,0.0,t3,0.0,t4,c401f61d.1fec6ffe,leap,00,delay,00.00,dispersion,00.00,
+2026-12-08 06:19:27.773 Df timed[137:59eb5] [com.apple.timed:data] cmd,fetchTime,num,2,result,6,mach,41725685883,tv_sec,-2208988800,tv_usec,0,delay,1079472340.562257,dispersion,0.000000,more,1,ip,198.18.0.13,port,123,slept,0,use_service_port,1
+2026-12-08 06:19:27.774 Df timed[137:59eb5] [com.apple.timed:text] Done bursting
+2026-12-08 06:19:27.774 Df timed[137:5de6a] [com.apple.timed:data] cmd,checkActiveTimeSourceRequired,rtc_s,1796739568.328250,bb_want_unc_s,inf,want_unc_s,0.050000,bb_want_rtc_s,-inf,want_rtc_s,-inf
+2026-12-08 06:19:27.787 Df timed[137:5de6a] [com.apple.timed:text] Want active time in -0.00min. Remaining retry interval: 4.899002min.
+2026-12-08 06:19:27.787 Df timed[137:5de6a] [com.apple.timed:text] Unscheduling wanted job
+2026-12-08 06:19:27.787 Df timed[137:5de6a] [com.apple.timed:text] Scheduling wanted job to fire in 293.940098 seconds
+2026-12-08 06:19:36.298 Df timed[137:59eb5] [com.apple.timed:data] TDTF, Filter Not Available for timeAtRtc
+2026-12-08 06:19:46.487 Df timed[137:59eb5] [com.apple.network:] -[NWConcrete_nw_resolver initWithEndpoint:parameters:path:log_str:] [R10] created for Hostname#b95d573e:0 using: generic, attribution: developer
+2026-12-08 06:19:46.487 Df timed[137:59eb5] [com.apple.network:] nw_resolver_set_update_handler_block_invoke [R10] started
+2026-12-08 06:20:01.219 Df timed[137:5ee62] [com.apple.network:] -[NWConcrete_nw_resolver initWithEndpoint:parameters:path:log_str:] [R11] created for Hostname#b95d573e:0 using: generic, attribution: developer
+2026-12-08 06:20:01.221 Df timed[137:5e833] [com.apple.network:] nw_resolver_set_update_handler_block_invoke [R11] started
+2026-12-08 06:20:01.225 Df timed[137:5ee62] [com.apple.network:path] nw_path_libinfo_path_check [8ECCB9AD-01CD-4B79-BFE6-A1F64574DF06 Hostname#b471e522:123 tcp, legacy-socket, attribution: developer]
+	libinfo check path: <private>
+2026-12-08 06:20:01.226 E  timed[137:5ee62] [com.apple.timed:text] errno is 0 Undefined error: 0
+2026-12-08 06:20:01.226 Df timed[137:5ee62] [com.apple.timed:data] cmd,ntpPacket,result,1,t1,accc3e9.a5be418e,t2,0.0,t3,0.0,t4,accc3e9.a5be418e,leap,00,delay,00.00,dispersion,00.00,
+2026-12-08 06:20:01.226 Df timed[137:5ee62] [com.apple.timed:data] cmd,fetchTime,num,0,result,1,mach,42528553422,tv_sec,-2208988800,tv_usec,0,delay,0.000000,dispersion,0.000000,more,1,ip,,port,123,slept,0,use_service_port,0
+2026-12-08 06:20:01.226 Df timed[137:5ee62] [com.apple.network:path] nw_path_libinfo_path_check [2B29EFB7-CFC6-48B6-A5A4-9B46FA1B03B4 Hostname#b471e522:123 tcp, legacy-socket, attribution: developer]
+	libinfo check path: <private>
+2026-12-08 06:20:01.227 E  timed[137:5ee62] [com.apple.timed:text] errno is 0 Undefined error: 0
+2026-12-08 06:20:01.227 Df timed[137:5ee62] [com.apple.timed:data] cmd,ntpPacket,result,1,t1,912b4b0.19dcab44,t2,0.0,t3,0.0,t4,912b4b0.19dcab44,leap,00,delay,00.00,dispersion,00.00,
+2026-12-08 06:20:01.227 Df timed[137:5ee62] [com.apple.timed:data] cmd,fetchTime,num,1,result,1,mach,42528568020,tv_sec,-2208988800,tv_usec,0,delay,0.000000,dispersion,0.000000,more,1,ip,,port,123,slept,0,use_service_port,0
+2026-12-08 06:20:01.227 Df timed[137:5ee62] [com.apple.network:path] nw_path_libinfo_path_check [ED48377A-24AF-4692-B4F6-7752CD0179D0 Hostname#b471e522:123 tcp, legacy-socket, attribution: developer]
+	libinfo check path: <private>
+2026-12-08 06:20:01.227 E  timed[137:5ee62] [com.apple.timed:text] errno is 0 Undefined error: 0
+2026-12-08 06:20:01.227 Df timed[137:5ee62] [com.apple.timed:data] cmd,ntpPacket,result,1,t1,8a281166.f50a5862,t2,0.0,t3,0.0,t4,8a281166.f50a5862,leap,00,delay,00.00,dispersion,00.00,
+2026-12-08 06:20:01.227 Df timed[137:5ee62] [com.apple.timed:data] cmd,fetchTime,num,2,result,1,mach,42528582247,tv_sec,-2208988800,tv_usec,0,delay,0.000000,dispersion,0.000000,more,1,ip,,port,123,slept,0,use_service_port,0
+2026-12-08 06:20:01.227 Df timed[137:5ee62] [com.apple.timed:text] Done bursting
+2026-12-08 06:20:01.228 Df timed[137:5e833] [com.apple.timed:data] cmd,checkActiveTimeSourceRequired,rtc_s,1796739601.782082,bb_want_unc_s,inf,want_unc_s,0.050000,bb_want_rtc_s,-inf,want_rtc_s,-inf
+2026-12-08 06:20:01.228 Df timed[137:5e833] [com.apple.timed:text] Want active time in 0.00min. Remaining retry interval: 4.999857min.
+2026-12-08 06:20:01.228 Df timed[137:5e833] [com.apple.timed:text] Unscheduling wanted job
+2026-12-08 06:20:01.228 Df timed[137:5e833] [com.apple.timed:text] Scheduling wanted job to fire in 299.991435 seconds
+2026-12-08 06:20:02.933 Df timed[137:5e833] [com.apple.network:] -[NWConcrete_nw_resolver initWithEndpoint:parameters:path:log_str:] [R12] created for Hostname#b95d573e:0 using: generic, attribution: developer
+2026-12-08 06:20:02.933 Df timed[137:5ee64] [com.apple.network:] nw_resolver_set_update_handler_block_invoke [R12] started
+2026-12-08 06:20:02.934 Df timed[137:5e833] [com.apple.network:path] nw_path_libinfo_path_check [06B27221-0E05-4F4F-824E-850B2A0B954F Hostname#b471e522:123 tcp, legacy-socket, attribution: developer]
+	libinfo check path: <private>
+2026-12-08 06:20:03.090 E  timed[137:5e833] [com.apple.timed:text] errno is 0 Undefined error: 0
+2026-12-08 06:20:03.090 Df timed[137:5e833] [com.apple.timed:data] cmd,ntpPacket,result,1,t1,3a19d6a.aa4f4103,t2,0.0,t3,0.0,t4,3a19d6a.aa4f4103,leap,00,delay,00.00,dispersion,00.00,
+2026-12-08 06:20:03.090 Df timed[137:5e833] [com.apple.timed:data] cmd,fetchTime,num,0,result,1,mach,42573281805,tv_sec,-2208988800,tv_usec,0,delay,0.000000,dispersion,0.000000,more,1,ip,,port,123,slept,0,use_service_port,0
+2026-12-08 06:20:03.090 Df timed[137:5e833] [com.apple.network:path] nw_path_libinfo_path_check [F2B382F9-81DE-4BE6-9DA0-34BAAA934447 Hostname#b471e522:123 tcp, legacy-socket, attribution: developer]
+	libinfo check path: <private>
+2026-12-08 06:20:03.091 E  timed[137:5e833] [com.apple.timed:text] errno is 0 Undefined error: 0
+2026-12-08 06:20:03.091 Df timed[137:5e833] [com.apple.timed:data] cmd,ntpPacket,result,1,t1,4e3bcdfa.98e9365e,t2,0.0,t3,0.0,t4,4e3bcdfa.98e9365e,leap,00,delay,00.00,dispersion,00.00,
+2026-12-08 06:20:03.091 Df timed[137:5e833] [com.apple.timed:data] cmd,fetchTime,num,1,result,1,mach,42573303081,tv_sec,-2208988800,tv_usec,0,delay,0.000000,dispersion,0.000000,more,1,ip,,port,123,slept,0,use_service_port,0
+2026-12-08 06:20:03.091 Df timed[137:5e833] [com.apple.network:path] nw_path_libinfo_path_check [864AE774-B65D-4F60-81EC-328C7140206E Hostname#b471e522:123 tcp, legacy-socket, attribution: developer]
+	libinfo check path: <private>
+2026-12-08 06:20:03.092 E  timed[137:5e833] [com.apple.timed:text] errno is 0 Undefined error: 0
+2026-12-08 06:20:03.092 Df timed[137:5e833] [com.apple.timed:data] cmd,ntpPacket,result,1,t1,fe82beb2.46a976fb,t2,0.0,t3,0.0,t4,fe82beb2.46a976fb,leap,00,delay,00.00,dispersion,00.00,
+2026-12-08 06:20:03.092 Df timed[137:5e833] [com.apple.timed:data] cmd,fetchTime,num,2,result,1,mach,42573320095,tv_sec,-2208988800,tv_usec,0,delay,0.000000,dispersion,0.000000,more,1,ip,,port,123,slept,0,use_service_port,0
+2026-12-08 06:20:03.092 Df timed[137:5e833] [com.apple.timed:text] Done bursting
+2026-12-08 06:20:03.092 Df timed[137:5ee64] [com.apple.timed:data] cmd,checkActiveTimeSourceRequired,rtc_s,1796739603.646088,bb_want_unc_s,inf,want_unc_s,0.050000,bb_want_rtc_s,-inf,want_rtc_s,-inf
+2026-12-08 06:20:03.092 Df timed[137:5ee64] [com.apple.timed:text] Want active time in 0.00min. Remaining retry interval: 4.997357min.
+2026-12-08 06:20:03.092 Df timed[137:5ee64] [com.apple.timed:text] Unscheduling wanted job
+2026-12-08 06:20:03.092 Df timed[137:5ee64] [com.apple.timed:text] Scheduling wanted job to fire in 299.841432 seconds
+2026-12-08 06:20:03.173 Df timed[137:5ee62] [com.apple.network:] -[NWConcrete_nw_resolver initWithEndpoint:parameters:path:log_str:] [R13] created for Hostname#b95d573e:0 using: generic, attribution: developer
+2026-12-08 06:20:03.173 Df timed[137:5ee64] [com.apple.network:] nw_resolver_set_update_handler_block_invoke [R13] started
+2026-12-08 06:20:03.174 Df timed[137:5ee62] [com.apple.network:path] nw_path_libinfo_path_check [6523E116-0E6F-4EFF-B0C0-3EDF12C4490C Hostname#b471e522:123 tcp, legacy-socket, attribution: developer]
+	libinfo check path: <private>
+2026-12-08 06:20:03.175 E  timed[137:5ee62] [com.apple.timed:text] errno is 0 Undefined error: 0
+2026-12-08 06:20:03.175 Df timed[137:5ee62] [com.apple.timed:data] cmd,ntpPacket,result,1,t1,adf47d36.22ac6676,t2,0.0,t3,0.0,t4,adf47d36.22ac6676,leap,00,delay,00.00,dispersion,00.00,
+2026-12-08 06:20:03.175 Df timed[137:5ee62] [com.apple.timed:data] cmd,fetchTime,num,0,result,1,mach,42575322661,tv_sec,-2208988800,tv_usec,0,delay,0.000000,dispersion,0.000000,more,1,ip,,port,123,slept,0,use_service_port,0
+2026-12-08 06:20:03.175 Df timed[137:5ee62] [com.apple.network:path] nw_path_libinfo_path_check [B746B328-E8FC-4774-BAB0-B8BA72ED431B Hostname#b471e522:123 tcp, legacy-socket, attribution: developer]
+	libinfo check path: <private>
+2026-12-08 06:20:03.176 E  timed[137:5ee62] [com.apple.timed:text] errno is 0 Undefined error: 0
+2026-12-08 06:20:03.176 Df timed[137:5ee62] [com.apple.timed:data] cmd,ntpPacket,result,1,t1,8bdb9fa1.185d9da6,t2,0.0,t3,0.0,t4,8bdb9fa1.185d9da6,leap,00,delay,00.00,dispersion,00.00,
+2026-12-08 06:20:03.176 Df timed[137:5ee62] [com.apple.timed:data] cmd,fetchTime,num,1,result,1,mach,42575351137,tv_sec,-2208988800,tv_usec,0,delay,0.000000,dispersion,0.000000,more,1,ip,,port,123,slept,0,use_service_port,0
+2026-12-08 06:20:03.176 Df timed[137:5ee62] [com.apple.network:path] nw_path_libinfo_path_check [D034DC7F-E6E8-485F-BA40-C05FFB5D1738 Hostname#b471e522:123 tcp, legacy-socket, attribution: developer]
+	libinfo check path: <private>
+2026-12-08 06:20:03.178 E  timed[137:5ee62] [com.apple.timed:text] errno is 0 Undefined error: 0
+2026-12-08 06:20:03.178 Df timed[137:5ee62] [com.apple.timed:data] cmd,ntpPacket,result,1,t1,492c9bc.8f530b20,t2,0.0,t3,0.0,t4,492c9bc.8f530b20,leap,00,delay,00.00,dispersion,00.00,
+2026-12-08 06:20:03.178 Df timed[137:5ee62] [com.apple.timed:data] cmd,fetchTime,num,2,result,1,mach,42575386110,tv_sec,-2208988800,tv_usec,0,delay,0.000000,dispersion,0.000000,more,1,ip,,port,123,slept,0,use_service_port,0
+2026-12-08 06:20:03.178 Df timed[137:5ee62] [com.apple.timed:text] Done bursting
+2026-12-08 06:20:03.178 Df timed[137:5e833] [com.apple.timed:data] cmd,checkActiveTimeSourceRequired,rtc_s,1796739603.732301,bb_want_unc_s,inf,want_unc_s,0.050000,bb_want_rtc_s,-inf,want_rtc_s,-inf
+2026-12-08 06:20:03.178 Df timed[137:5e833] [com.apple.timed:text] Want active time in 0.00min. Remaining retry interval: 4.999910min.
+2026-12-08 06:20:03.178 Df timed[137:5e833] [com.apple.timed:text] Unscheduling wanted job
+2026-12-08 06:20:03.178 Df timed[137:5e833] [com.apple.timed:text] Scheduling wanted job to fire in 299.994607 seconds
+2026-12-08 06:20:07.324 Df timed[137:5ee64] [com.apple.network:] -[NWConcrete_nw_resolver initWithEndpoint:parameters:path:log_str:] [R14] created for Hostname#b95d573e:0 using: generic, attribution: developer
+2026-12-08 06:20:07.325 Df timed[137:5e833] [com.apple.network:] nw_resolver_set_update_handler_block_invoke [R14] started
+2026-12-08 06:20:07.327 Df timed[137:5ee64] [com.apple.network:path] nw_path_libinfo_path_check [6B4313C9-395D-4EAF-A05A-88D14465A6F0 Hostname#b471e522:123 tcp, legacy-socket, attribution: developer]
+	libinfo check path: <private>
+2026-12-08 06:20:14.308 E  timed[137:5ee64] [com.apple.timed:text] errno is 0 Undefined error: 0
+2026-12-08 06:20:14.308 Df timed[137:5ee64] [com.apple.timed:data] cmd,ntpPacket,result,6,t1,83aa8577.192d4641,t2,0.0,t3,0.0,t4,b7eae513.59213bb7,leap,00,delay,00.00,dispersion,00.00,
+2026-12-08 06:20:14.308 Df timed[137:5ee64] [com.apple.timed:data] cmd,fetchTime,num,0,result,6,mach,42842506574,tv_sec,-2208988800,tv_usec,0,delay,876634012.249816,dispersion,0.000000,more,1,ip,198.18.0.6,port,123,slept,0,use_service_port,0
+2026-12-08 06:20:14.309 Df timed[137:5ee64] [com.apple.network:path] nw_path_libinfo_path_check [24C052B9-33D1-4B91-A866-D2D52A2518E9 Hostname#b471e522:123 tcp, legacy-socket, attribution: developer]
+	libinfo check path: <private>
+2026-12-08 06:20:16.320 E  timed[137:5ee64] [com.apple.timed:text] errno is 0 Undefined error: 0
+2026-12-08 06:20:16.320 Df timed[137:5ee64] [com.apple.timed:data] cmd,ntpPacket,result,6,t1,83aa8579.1b4db37c,t2,0.0,t3,0.0,t4,9be99646.8a7a1e0e,leap,00,delay,00.00,dispersion,00.00,
+2026-12-08 06:20:16.320 Df timed[137:5ee64] [com.apple.timed:data] cmd,fetchTime,num,1,result,6,mach,42890809175,tv_sec,-2208988800,tv_usec,0,delay,406786253.434272,dispersion,0.000000,more,1,ip,198.18.0.6,port,123,slept,0,use_service_port,0
+2026-12-08 06:20:16.321 Df timed[137:5ee64] [com.apple.network:path] nw_path_libinfo_path_check [BCD3B421-8088-4C93-87EA-43D470EDADCF Hostname#b471e522:123 tcp, legacy-socket, attribution: developer]
+	libinfo check path: <private>
+2026-12-08 06:20:18.326 E  timed[137:5ee64] [com.apple.timed:text] errno is 0 Undefined error: 0
+2026-12-08 06:20:18.326 Df timed[137:5ee64] [com.apple.timed:data] cmd,ntpPacket,result,6,t1,83aa857b.1ea03ae2,t2,0.0,t3,0.0,t4,8eb7fb97.d8ac381d,leap,00,delay,00.00,dispersion,00.00,
+2026-12-08 06:20:18.326 Df timed[137:5ee64] [com.apple.timed:data] cmd,fetchTime,num,2,result,6,mach,42938937567,tv_sec,-2208988800,tv_usec,0,delay,185431580.726745,dispersion,0.000000,more,1,ip,198.18.0.6,port,123,slept,0,use_service_port,0
+2026-12-08 06:20:18.326 Df timed[137:5ee64] [com.apple.timed:text] NTP failed 4 times, switching off of high source port.
+2026-12-08 06:20:18.330 Df timed[137:5ee64] [com.apple.timed:text] Done bursting
+2026-12-08 06:20:18.330 Df timed[137:5e833] [com.apple.timed:data] cmd,checkActiveTimeSourceRequired,rtc_s,1796739618.884474,bb_want_unc_s,inf,want_unc_s,0.050000,bb_want_rtc_s,-inf,want_rtc_s,-inf
+2026-12-08 06:20:18.330 Df timed[137:5e833] [com.apple.timed:text] Want active time in 0.00min. Remaining retry interval: 4.816580min.
+2026-12-08 06:20:18.330 Df timed[137:5e833] [com.apple.timed:text] Unscheduling wanted job
+2026-12-08 06:20:18.330 Df timed[137:5e833] [com.apple.timed:text] Scheduling wanted job to fire in 288.994830 seconds
+2026-12-08 06:20:18.333 Df timed[137:5ee64] [com.apple.network:path] nw_path_libinfo_path_check [E8E12C7A-C371-418C-A2CA-EE91913371C9 Hostname#b471e522:123 tcp, legacy-socket, attribution: developer]
+	libinfo check path: <private>
+2026-12-08 06:20:20.346 E  timed[137:5ee64] [com.apple.timed:text] errno is 0 Undefined error: 0
+2026-12-08 06:20:20.346 Df timed[137:5ee64] [com.apple.timed:data] cmd,ntpPacket,result,6,t1,83aa857d.21dd3c5f,t2,0.0,t3,0.0,t4,207b428d.68b2c37a,leap,00,delay,00.00,dispersion,00.00,
+2026-12-08 06:20:20.346 Df timed[137:5ee64] [com.apple.timed:data] cmd,fetchTime,num,0,result,6,mach,42987416909,tv_sec,-2208988800,tv_usec,0,delay,-1664041711.723304,dispersion,0.000000,more,1,ip,198.18.0.6,port,123,slept,0,use_service_port,1
+2026-12-08 06:20:20.346 Df timed[137:5ee64] [com.apple.network:path] nw_path_libinfo_path_check [356A9FE3-7C0C-48EA-8738-48B42CEB4160 Hostname#b471e522:123 tcp, legacy-socket, attribution: developer]
+	libinfo check path: <private>
+2026-12-08 06:20:22.350 E  timed[137:5ee64] [com.apple.timed:text] errno is 0 Undefined error: 0
+2026-12-08 06:20:22.350 Df timed[137:5ee64] [com.apple.timed:data] cmd,ntpPacket,result,6,t1,83aa857f.24c5e000,t2,0.0,t3,0.0,t4,9f511a97.562b251b,leap,00,delay,00.00,dispersion,00.00,
+2026-12-08 06:20:22.350 Df timed[137:5ee64] [com.apple.timed:data] cmd,fetchTime,num,1,result,6,mach,43035511314,tv_sec,-2208988800,tv_usec,0,delay,463901976.192952,dispersion,0.000000,more,1,ip,198.18.0.6,port,123,slept,0,use_service_port,1
+2026-12-08 06:20:22.350 Df timed[137:5ee64] [com.apple.network:path] nw_path_libinfo_path_check [99141C47-5B89-44D9-8D62-DE0256E83D0C Hostname#b471e522:123 tcp, legacy-socket, attribution: developer]
+	libinfo check path: <private>
+2026-12-08 06:20:24.369 E  timed[137:5ee64] [com.apple.timed:text] errno is 0 Undefined error: 0
+2026-12-08 06:20:24.370 Df timed[137:5ee64] [com.apple.timed:data] cmd,ntpPacket,result,6,t1,83aa8581.26181d4f,t2,0.0,t3,0.0,t4,c3c8eb35.2c4bf324,leap,00,delay,00.00,dispersion,00.00,
+2026-12-08 06:20:24.370 Df timed[137:5ee64] [com.apple.timed:data] cmd,fetchTime,num,2,result,6,mach,43083988262,tv_sec,-2208988800,tv_usec,0,delay,1075733940.024228,dispersion,0.000000,more,1,ip,198.18.0.6,port,123,slept,0,use_service_port,1
+2026-12-08 06:20:24.370 Df timed[137:5ee64] [com.apple.timed:text] Done bursting
+2026-12-08 06:20:24.370 Df timed[137:5f5a6] [com.apple.timed:data] cmd,checkActiveTimeSourceRequired,rtc_s,1796739624.924385,bb_want_unc_s,inf,want_unc_s,0.050000,bb_want_rtc_s,-inf,want_rtc_s,-inf
+2026-12-08 06:20:24.371 Df timed[137:5f5a6] [com.apple.timed:text] Want active time in 0.00min. Remaining retry interval: 4.899356min.
+2026-12-08 06:20:24.371 Df timed[137:5f5a6] [com.apple.timed:text] Unscheduling wanted job
+2026-12-08 06:20:24.371 Df timed[137:5f5a6] [com.apple.timed:text] Scheduling wanted job to fire in 293.961359 seconds
+2026-12-08 06:20:27.466 A  writeconfig[257:53948] (Security) SecKeyVerifySignature
+2026-12-08 06:20:27.466 A  writeconfig[257:53948] (Security) SecTrustEvaluateIfNecessary
+2026-12-08 06:20:27.469 Df writeconfig[257:53948] [com.apple.xpc:connection] [0x7ab5080280] activating connection: mach=false listener=false peer=true name=com.apple.systemadministration.writeconfig.peer[1196].0x7ab5080280
+2026-12-08 06:20:28.847 Df writeconfig[257:53948] ### suspendPerUserLaunchd:502 suspend:1 failed
+2026-12-08 06:20:29.830 Df writeconfig[257:5f967] ### suspendPerUserLaunchd:502 suspend:0 failed
+2026-12-08 06:20:30.288 A  writeconfig[257:53948] (SharedFileList) #SFLAPI LSSharedFileListCreate
+2026-12-08 06:20:30.290 A  writeconfig[257:5f967] (CFOpenDirectory) Open a given node
+2026-12-08 06:20:30.292 Df writeconfig[257:5f967] [com.apple.xpc:connection] [0x7ab5080140] activating connection: mach=true listener=false peer=false name=com.apple.system.opendirectoryd.api
+2026-12-08 06:20:30.293 A  writeconfig[257:5f967] (CFOpenDirectory) Querying records from directories
+2026-12-08 06:20:30.302 A  writeconfig[257:53948] (libsystem_info.dylib) Retrieve User by ID
+2026-12-08 06:20:30.302 A  writeconfig[257:53948] (CoreServicesInternal) CFURLCreateBookmarkData
+2026-12-08 06:20:30.303 A  writeconfig[257:53948] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-08 06:20:30.304 Df writeconfig[257:53948] [com.apple.xpc:connection] [0x7ab50803c0] activating connection: mach=true listener=false peer=false name=com.apple.lsd.mapdb
+2026-12-08 06:20:30.308 Df writeconfig[257:53948] [com.apple.xpc:connection] [0x7ab5080500] activating connection: mach=false listener=false peer=false name=com.apple.coreservices.SharePointManagementService
+2026-12-08 06:20:30.394 A  writeconfig[257:5f9be] (CFOpenDirectory) Querying records from directories
+2026-12-08 06:20:30.403 A  writeconfig[257:53948] (libsystem_info.dylib) Retrieve User by Name
+2026-12-08 06:20:30.404 A  writeconfig[257:53948] (libsystem_info.dylib) Retrieve Group by Name
+2026-12-08 06:20:30.405 Df writeconfig[257:53948] [com.apple.xpc:connection] [0x7ab5080640] activating connection: mach=true listener=false peer=false name=com.apple.metadata.mds
+2026-12-08 06:20:30.481 Df writeconfig[257:5f9be] [com.apple.xpc:connection] [0x7ab5080780] activating connection: mach=true listener=false peer=false name=com.apple.storagekitd.dm
+2026-12-08 06:20:30.496 Df writeconfig[257:5f967] [com.apple.xpc:connection] [0x7ab5080280] invalidated because the client process (pid 1196) either cancelled the connection or exited
+2026-12-08 06:20:30.577 Df writeconfig[257:5f9be] [com.apple.xpc:connection] [0x7ab5080780] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-08 06:20:37.839 Df timed[137:5ee64] [com.apple.xpc:connection] [0x7a2cc50a00] invalidated because the client process (pid 80176) either cancelled the connection or exited
+2026-12-08 06:20:38.031 A  writeconfig[257:53948] (Security) SecKeyVerifySignature
+2026-12-08 06:20:38.031 A  writeconfig[257:53948] (Security) SecTrustEvaluateIfNecessary
+2026-12-08 06:20:38.033 Df writeconfig[257:53948] [com.apple.xpc:connection] [0x7ab5080780] activating connection: mach=false listener=false peer=true name=com.apple.systemadministration.writeconfig.peer[1777].0x7ab5080780
+2026-12-08 06:20:38.036 Df timed[137:5ee64] [com.apple.xpc:connection] [0x7a2cc50a00] activating connection: mach=false listener=false peer=true name=com.apple.timed.xpc.peer[1777].0x7a2cc50a00
+2026-12-08 06:20:38.036 Df timed[137:5ee64] [com.apple.timed:data] cmd,SYNC,rtc_s,1796739638.090734959,unc_s,0.000500000,mach,43411993343
+2026-12-08 06:20:38.036 Df timed[137:5ee64] [com.apple.timed:text] Received source unavailable from "Location"
+2026-12-08 06:20:38.036 Df timed[137:5ee64] [com.apple.timed:data] cmd,unavailable,src,Location,rtc_s,1796739638.589533091
+2026-12-08 06:20:38.036 Df timed[137:5ee64] [com.apple.timed:text] <TMTimeZoneManager: 0x7a2d024690 {
+          Location 0 --,
+    MobileLockdown 0 --,
+} = (null)>
+2026-12-08 06:20:38.036 Df timed[137:5ee64] [com.apple.timed:data] TZ,setSourceUnavailable,src,Location
+2026-12-08 06:20:38.038 Df writeconfig[257:53948] ### Error:-60005 File:/AppleInternal/Library/BuildRoots/4~CV23ugBcSuPoqTCv2d4ySbycsdbOG37Qm_PyGCo/Library/Caches/com.apple.xbs/TemporaryDirectory.ALqQnw/Sources/Admin/writeconfig/WriteConfigDispatch.m Line:376
+2026-12-08 06:20:38.051 Df writeconfig[257:5f9d2] [com.apple.xpc:connection] [0x7ab5080780] invalidated because the client process (pid 1777) either cancelled the connection or exited
+2026-12-08 06:20:38.340 Df timed[137:5ee64] [com.apple.timed:text] Received source unavailable from "Location"
+2026-12-08 06:20:38.341 Df timed[137:5ee64] [com.apple.timed:data] cmd,unavailable,src,Location,rtc_s,1796739638.892858028
+2026-12-08 06:20:38.341 Df timed[137:5ee64] [com.apple.timed:text] <TMTimeZoneManager: 0x7a2d024690 {
+          Location 0 --,
+    MobileLockdown 0 --,
+} = (null)>
+2026-12-08 06:20:38.341 Df timed[137:5ee64] [com.apple.timed:data] TZ,setSourceUnavailable,src,Location
+2026-12-08 06:20:38.538 Df timed[137:5ee64] [com.apple.timed:text] Received source available from "Location"
+2026-12-08 06:20:38.538 Df timed[137:5ee64] [com.apple.timed:data] cmd,available,src,Location,rtc_s,1796739639.091679096
+2026-12-08 06:20:38.538 Df timed[137:5ee64] [com.apple.timed:text] <TMTimeZoneManager: 0x7a2d024690 {
+          Location 0 --,
+    MobileLockdown 0 --,
+} = (null)>
+2026-12-08 06:20:38.538 Df timed[137:5ee64] [com.apple.timed:data] TZ,setSourceAvailable,src,Location
+2026-12-08 06:20:38.538 Df timed[137:5ee64] [com.apple.timed:text] <TMTimeZoneManager: 0x7a2d024690 {
+          Location 1 --,
+    MobileLockdown 0 --,
+} = (null)>
+2026-12-08 06:20:38.538 Df timed[137:5ee64] [com.apple.timed:data] TZ,fetch,src,Location
+2026-12-08 06:20:38.539 Df timed[137:5ee64] [com.apple.timed:text] Received source available from "Location"
+2026-12-08 06:20:38.539 Df timed[137:5ee64] [com.apple.timed:data] cmd,available,src,Location,rtc_s,1796739639.093327045
+2026-12-08 06:20:38.539 Df timed[137:5ee64] [com.apple.timed:text] <TMTimeZoneManager: 0x7a2d024690 {
+          Location 1 --,
+    MobileLockdown 0 --,
+} = (null)>
+2026-12-08 06:20:38.539 Df timed[137:5ee64] [com.apple.timed:data] TZ,setSourceAvailable,src,Location
