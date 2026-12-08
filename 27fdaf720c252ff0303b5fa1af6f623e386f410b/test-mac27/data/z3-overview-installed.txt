@@ -1,0 +1,18 @@
+[Overview] | Apps | Time Zone | Self-check | Settings
+# Overview
+
+… Waiting for the system helper
+  ZoneCloak has just started; the system helper has not answered yet.
+
+## VPN exit
+State: Not checked: the items above come first
+[Check Now —]
+
+## VPN client
+Client: None recognised
+Interface: Not read yet
+Fake-IP DNS: Not known
+
+## Privacy fixes
+[Waiting] Region format follows the exit
+  Done once the exit's country is known.

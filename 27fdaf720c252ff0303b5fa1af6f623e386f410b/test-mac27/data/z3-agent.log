@@ -1,0 +1,37 @@
+2026-12-08T19:30:35Z started by launchd, version 0.4.0, process 71665, waited 0.0 s for the state directory
+2026-12-08T19:30:35Z the exit check: unconfirmed
+2026-12-08T19:30:35Z window at start: no (started by launchd as the agent)
+2026-12-08T19:31:00Z started by launchd, version 0.4.1-dev, process 72813, waited 0.0 s for the state directory
+2026-12-08T19:31:00Z the exit check: unconfirmed
+2026-12-08T19:31:00Z window at start: no (started by launchd as the agent)
+2026-12-08T19:31:11Z started by launchd, version 0.4.1-dev, process 73419, waited 0.0 s for the state directory
+2026-12-08T19:31:11Z the exit check: unconfirmed
+2026-12-08T19:31:11Z window at start: no (started by launchd as the agent)
+2026-12-08T19:31:17Z quitting
+2026-12-08T19:31:21Z started by launchd, version 0.4.1-dev, process 73883, waited 0.0 s for the state directory
+2026-12-08T19:31:21Z the exit check: unconfirmed
+2026-12-08T19:31:21Z window at start: no (started by launchd as the agent)
+2026-12-08T19:31:21Z started, version 0.4.1-dev, process 73913, waited 0.0 s for the state directory
+2026-12-08T19:31:21Z the exit check: unconfirmed
+2026-12-08T19:31:21Z window at start: yes (opened by a person)
+2026-12-08T19:31:22Z process 73926, started for a command, leaves after 0.1 s: the agent is already running as process 73913
+2026-12-08T19:31:22Z launchd's job for the agent: switchedOff
+2026-12-08T19:31:27Z launchd's job for the agent: handingOver
+2026-12-08T19:31:32Z notifications: not allowed; the menu-bar icon and the window say what they would
+2026-12-08T19:32:07Z launchd's job was switched on but not loaded, and is loaded now: this process leaves, and asks it for its window
+2026-12-08T19:32:07Z started by launchd, version 0.4.1-dev, process 75741, waited 0.0 s for the state directory
+2026-12-08T19:32:07Z the exit check: unconfirmed
+2026-12-08T19:32:07Z window at start: no (started by launchd as the agent)
+2026-12-08T19:32:17Z notifications: not allowed; the menu-bar icon and the window say what they would
+2026-12-08T19:33:53Z the exit check: confirmed
+2026-12-08T19:33:53Z own fixes: 1 of 1 changes made
+2026-12-08T19:34:12Z the exit check: unconfirmed
+2026-12-08T19:34:24Z the exit check: confirmed
+2026-12-08T19:34:30Z the exit check: unconfirmed
+2026-12-08T19:34:30Z the exit check: confirmed
+2026-12-08T19:34:34Z the exit check: unconfirmed
+2026-12-08T19:34:46Z the exit check: confirmed
+2026-12-08T19:34:51Z the exit check: unconfirmed
+2026-12-08T19:35:09Z the exit check: confirmed
+2026-12-08T19:35:12Z the exit check: unconfirmed
+2026-12-08T19:36:07Z the exit check: confirmed
