@@ -21,11 +21,14 @@ import Foundation
 //
 // The region format's original is recorded before the first change (`FixRecord`, record before
 // write) in the agent's state directory, which only the user can read: it is the user's own
-// setting. The languages' original is recorded the same way, under a key of its own
-// (`AgentFixState.languages`): an agent of 0.4.0 that reads this state again drops all of
-// `record` over a target it does not know, the region format's original with it, and ignores a key
-// it does not know. Taking it back is three-way (`FixPlan.restore`): a format the user changed since stays
-// theirs. The uninstaller's `restore` does it. The stored cities are removed without their
+// setting. The languages' original is recorded the same way, in a file of its own
+// (`<home>/languages.json`, `AgentLanguagesFile`; security review 0.4.1): an agent of 0.4.0 reads
+// agent.json with its own keys and writes back only those, so whatever 0.4.1 kept there for the
+// languages would be gone after one run of 0.4.0 (an update rolled back, the 0.4.0 install command
+// run by hand), and in `record` it would cost the region format's original too (0.4.0 drops all of
+// `record` over a target it does not know). No 0.4.0 code reads or writes languages.json. Taking
+// them back is three-way (`FixPlan.restore`): a format the user changed since stays theirs. The
+// uninstaller's `restore` does it. The stored cities are removed without their
 // originals: they name the home (its zone, its city, its coordinates), and every unsandboxed app of
 // the user can read the state directory (review agent-json-keeps-real-city). macOS writes them
 // again the next time the zone is set in System Settings; the helper keeps the originals of the
@@ -42,11 +45,14 @@ public struct AgentFixState: Equatable, Codable, Sendable, CustomStringConvertib
     public var regionCountry: String?
     /// Where each of the agent's fixes stands.
     public var status: [FixID: FixStatus] = [:]
-    /// What the agent changed of the preferred languages and what was there before (0.4.1):
-    /// apart from `record`, see the top.
+    /// What the agent changed of the preferred languages and what was there before (0.4.1): kept
+    /// in languages.json, never in agent.json (see the top, `AgentLanguagesFile`).
     public var languages = FixRecord()
-    /// The exit country the preferred languages were last set for; `nil` before the first.
+    /// The exit country the preferred languages were last set for; `nil` before the first. Kept
+    /// with `languages`.
     public var languagesCountry: String?
+    /// Fields of languages.json a later version wrote, exactly as read.
+    public private(set) var languagesUnknownFields: [String: JSONValue] = [:]
     /// What a later version wrote that this one does not know (0.4.1, U15.1 H), exactly as read
     /// and written back unchanged: the statuses of fixes that are not this version's agent fixes,
     /// and fields of its own. Never interpreted. Its entries in the records are `FixRecord`'s.
@@ -57,10 +63,24 @@ public struct AgentFixState: Equatable, Codable, Sendable, CustomStringConvertib
 
     /// Call with the steps of a plan BEFORE carrying them out: each original goes where it is
     /// kept (not a stored city's, `AgentFixes.keepsOriginal`).
+    ///
+    /// The preferred languages as the user changed them since the agent's last write (a language
+    /// added, say) are rebased first (security review 0.4.1): the original on record becomes the
+    /// list now with each entry the agent wrote mapped back to the entries it came from, the
+    /// user's own entries as they are (`FixPlan.languagesRebased`). Otherwise the restore, finding
+    /// the agent's new list, would put back the list of before the first change, and what the user
+    /// added in between would be gone.
     public mutating func recordBeforeWrite(_ steps: [FixStep], at now: Timestamp) {
         let kept = steps.filter(AgentFixes.keepsOriginal)
         record.record(kept.filter { $0.target != .preferredLanguages }, at: now)
-        languages.record(kept.filter { $0.target == .preferredLanguages }, at: now)
+        for step in kept where step.target == .preferredLanguages {
+            if let existing = languages.entry(for: .preferredLanguages), step.original != existing.ours,
+               case .list(let found) = step.original, case .list(let before) = existing.original {
+                let rebased = FixPlan.languagesRebased(found, original: before, previousCountry: languagesCountry)
+                languages.rebase(.preferredLanguages, original: .list(rebased), at: now)
+            }
+            languages.record([step], at: now)
+        }
     }
 
     /// Call with `FixRestore.forget` once the restore's steps have succeeded.
@@ -79,7 +99,9 @@ public struct AgentFixState: Equatable, Codable, Sendable, CustomStringConvertib
         record.entries.removeAll { if case .cityKey = $0.target { return true } else { return false } }
         record.entries.removeAll { $0.target == .preferredLanguages }
         regionCountry = (try? container.decodeIfPresent(String.self, forKey: .regionCountry)).flatMap { FixPlan.countryCode($0) }
-        languages = (try? container.decodeIfPresent(FixRecord.self, forKey: .languages)) ?? FixRecord()
+        // Where a development build of 0.4.1 kept the languages: read, never written back here
+        // (`encode`). `Store.loadAgentState` takes them only while there is no languages.json.
+        languages = (try?container.decodeIfPresent(FixRecord.self, forKey: .languages)) ?? FixRecord()
         languages.entries.removeAll { $0.target != .preferredLanguages }
         languagesCountry = (try? container.decodeIfPresent(String.self, forKey: .languagesCountry)).flatMap { FixPlan.countryCode($0) }
         var statuses: [FixID: FixStatus] = [:]
@@ -99,6 +121,8 @@ public struct AgentFixState: Equatable, Codable, Sendable, CustomStringConvertib
         unknownFields = UnknownKeys.read(from: decoder, known: AgentFixState.knownKeys)
     }
 
+    // As 0.4.0 wrote it, then what a later version wrote. The languages are not written here:
+    // they go to languages.json (`Store.saveAgentState`).
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(record, forKey: .record)
@@ -106,13 +130,27 @@ public struct AgentFixState: Equatable, Codable, Sendable, CustomStringConvertib
         var statuses = unknownStatus
         for (fix, state) in status { statuses[fix.rawValue] = .string(state.rawValue) }
         try container.encode(statuses, forKey: .status)
-        if !languages.entries.isEmpty || !languages.unknownEntries.isEmpty { try container.encode(languages, forKey: .languages) }
-        try container.encodeIfPresent(languagesCountry, forKey: .languagesCountry)
         try UnknownKeys.write(unknownFields, to: encoder, known: AgentFixState.knownKeys)
     }
 
+    /// `languages` and `languagesCountry` are known so that they are never kept as a later
+    /// version's fields: a development build of 0.4.1 wrote them there, and they are not written
+    /// back.
     private enum CodingKeys: String, CodingKey, CaseIterable {
         case record, regionCountry, status, languages, languagesCountry
+    }
+
+    /// What languages.json holds.
+    public var languagesFile: AgentLanguagesFile {
+        AgentLanguagesFile(record: languages, country: languagesCountry, unknownFields: languagesUnknownFields)
+    }
+
+    /// Takes what languages.json holds, in place of anything read from agent.json.
+    public mutating func adopt(_ file: AgentLanguagesFile) {
+        languages = file.record
+        languages.entries.removeAll { $0.target != .preferredLanguages }
+        languagesCountry = file.country
+        languagesUnknownFields = file.unknownFields
     }
 
     private static let knownKeys = Set(CodingKeys.allCases.map(\.rawValue))
@@ -123,6 +161,7 @@ public struct AgentFixState: Equatable, Codable, Sendable, CustomStringConvertib
         var out = AgentFixState()
         out.record = record.withoutKnownEntries
         out.languages = languages.withoutKnownEntries
+        out.languagesUnknownFields = languagesUnknownFields
         out.unknownStatus = unknownStatus
         out.unknownFields = unknownFields
         return out
@@ -144,14 +183,28 @@ public enum AgentFixes {
     /// it was last set for, and the preferred languages the same way, each on its own; the user's
     /// stored cities whenever they are there. Only entries of the user's own domain are ever
     /// planned: the other domain is root's.
+    ///
+    /// A setting a later version holds in the record (`FixRecord.laterTargets`) is never planned:
+    /// its original is in an entry this version cannot read. And the preferred languages are not
+    /// planned when nothing is on record for them and every region in the list is the exit's
+    /// country already (security review 0.4.1, defence in depth): such a list may be one the agent
+    /// wrote itself whose record is gone, which is no original to keep, and nothing would change
+    /// but the spelling (`FixPlan.languagesAlreadyFor`).
     public static func plan(facts: FixFacts, state: AgentFixState, exitCountry: String?) -> [FixStep] {
         var wanted: Set<FixID> = [.cityKeysRemoved]
         let country = FixPlan.countryCode(exitCountry)
         if let country = country, country != state.regionCountry || country != state.languagesCountry { wanted.insert(.regionFollowsExit) }
         return FixPlan.plan(current: userOnly(facts), wanted: wanted, exitCountry: exitCountry).filter(isUsers).filter { step in
+            if state.record.isLaterVersions(step.target) || state.languages.isLaterVersions(step.target) { return false }
             switch step.target {
             case .regionFormat: return country != state.regionCountry
-            case .preferredLanguages: return country != state.languagesCountry
+            case .preferredLanguages:
+                guard let country = country, country != state.languagesCountry else { return false }
+                if state.languages.entry(for: .preferredLanguages) == nil, case .list(let found) = step.original,
+                   FixPlan.languagesAlreadyFor(found, country: country) {
+                    return false
+                }
+                return true
             default: return true
             }
         }

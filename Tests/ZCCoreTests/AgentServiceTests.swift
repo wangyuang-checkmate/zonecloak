@@ -490,12 +490,16 @@ final class AgentServiceTests: XCTestCase {
         XCTAssertEqual(agent.state.fixes.record.entries.map(\.target), [.regionFormat])
         XCTAssertEqual(agent.state.fixes.languages.entry(for: .preferredLanguages)?.original, .list(["zh-Hans-CN", "en-CN", "en"]))
         XCTAssertEqual(store.loadAgentState(now: host.wall).fixes.languages, agent.state.fixes.languages, "on disk before the write")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: store.agentLanguagesURL.path), "in a file of their own")
+        XCTAssertFalse((try? String(contentsOf: store.agentStateURL, encoding: .utf8))?.contains("preferredLanguages") ?? true,
+                       "nothing of them in agent.json, which a 0.4.0 agent rewrites")
         XCTAssertEqual(agent.state.fixes.status[.regionFollowsExit], .applied)
         // The uninstaller's restore: both back.
         XCTAssertEqual(ask(agent, .restore)?.exitCode, CLIExit.ok)
         XCTAssertEqual(host.region, "zh-Hans_CN")
         XCTAssertEqual(host.languages, ["zh-Hans-CN", "en-CN", "en"])
         XCTAssertTrue(store.loadAgentState(now: host.wall).fixes.nothingOnRecord)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: store.agentLanguagesURL.path), "back as they were: the file goes")
     }
 
     func testPreferredLanguagesTheUserChangedSinceStayAndTheRestoreSaysSo() {

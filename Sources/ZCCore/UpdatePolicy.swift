@@ -314,13 +314,15 @@ extension UpdateFacts {
 /// a query to 127.0.0.0/8 or ::1 never leaves the Mac), and counts only on the helper's word: it
 /// answers, protection is on, the session is not ending, and its lock names neither `.dnsUnknown`
 /// nor `.dnsOutsideTunnel` (the lock lists every reason that holds while it is on, and none while
-/// it is off). Anything else, and anything not known: not through.
+/// it is off), and it has decided at all: a helper that has just started holds `LockState.fresh`,
+/// frozen with no reason and no clear period, for it has checked nothing yet (`LockState.undecided`;
+/// security review 0.4.1). Anything else, and anything not known: not through.
 public enum UpdateDNSGate {
     public static func throughTunnel(servers: [String], bound: EnvironmentFacts.Path?, route: (String) -> EnvironmentFacts.Path,
                                      helper: HelperStatus?, helperReachable: Bool) -> Bool {
         guard !servers.isEmpty else { return false }
         let localVouched: Bool = {
-            guard helperReachable, let helper = helper, helper.enabled, !helper.sessionEnding else { return false }
+            guard helperReachable, let helper = helper, helper.enabled, !helper.sessionEnding, !helper.lock.undecided else { return false }
             return !helper.lock.reasons.contains(.dnsUnknown) && !helper.lock.reasons.contains(.dnsOutsideTunnel)
         }()
         return servers.allSatisfy { server in

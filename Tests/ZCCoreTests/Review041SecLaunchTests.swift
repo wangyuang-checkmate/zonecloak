@@ -62,12 +62,25 @@ final class Review041SecLaunchTests: XCTestCase {
     }
 
     /// One run of a 0.4.0 agent over agent.json's fixes: read, then written back (it saves its
-    /// state at every step).
+    /// state at every step). Through the state directory as 0.4.1 writes it (adapted with the fix,
+    /// which keeps the languages in a file of their own that 0.4.0 neither reads nor writes): 0.4.1
+    /// saves, 0.4.0 rewrites agent.json's `fixes` with its own codec, 0.4.1 loads again.
     private func throughAgent040(_ state: AgentFixState) throws -> AgentFixState {
-        let written041 = try JSONEncoder().encode(state)
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("zc-sec040-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let store = Store(home: home)
+        try store.prepare()
+        var whole = AgentState()
+        whole.fixes = state
+        try store.saveAgentState(whole)
+        let file = try XCTUnwrap(try JSONSerialization.jsonObject(with: try Data(contentsOf: store.agentStateURL)) as? [String: Any])
+        let written041 = try JSONSerialization.data(withJSONObject: file["fixes"] ?? [:])
         let read040 = try JSONDecoder().decode(AgentFixState040.self, from: written041)
         let written040 = try JSONEncoder().encode(read040)
-        return try JSONDecoder().decode(AgentFixState.self, from: written040)
+        var rewritten = file
+        rewritten["fixes"] = try JSONSerialization.jsonObject(with: written040)
+        try JSONSerialization.data(withJSONObject: rewritten).write(to: store.agentStateURL)
+        return store.loadAgentState(now: 300).fixes
     }
 
     // MARK: - Finding: the preferred languages' original does not survive a 0.4.0 agent
