@@ -20,7 +20,7 @@ Every job ends with `ci/report.sh`, which pushes that job's results to the `ci-r
 
 | Key | Meaning |
 |---|---|
-| `mode` | `smoke` (default for ordinary pushes), `ui` (the main window only), `z3` (0.3 end to end only, `ci/z3.sh`), `full` (release candidate: smoke, the window, the installer tests on the system bash, and z3), `spike` (experiments) |
+| `mode` | `smoke` (default for ordinary pushes), `ui` (the main window only), `z3` (0.3 end to end only, `ci/z3.sh`), `full` (release candidate: smoke, the window, the installer tests on the system bash, the real Sigstore chain, and z3), `spike` (experiments) |
 | `builders` | list of `{id, runner, xcode, timeout}`; `xcode` is an Xcode app path, empty for the image default |
 | `systems` | list of `{id, runner, timeout}`: where the built app is tested |
 | `experiments` | experiment ids to run in `spike` mode, for example `["S0", "S1a"]` |
@@ -55,10 +55,43 @@ with its data in `data/z3-*.json` and `data/z3-facts.jsonl`; `data/z3-summary.js
 | session | `zonecloak debug session-ending`: running; `session-resumed`: frozen again |
 | auth (H1-auth) | for a throw-away admin, measured with `ci/z3auth.c`: denied without approval, granted with the password in the environment (ExtendRights, InteractionAllowed, DestroyRights), not kept, a wrong password refused |
 | admin | the agent's own path through `z3_admin_control`, approved with the helper's `ci-auth` file |
-| uninstall | the original zone link is back and nothing of ZoneCloak is left: files, right, jobs, processes, launchd overrides |
+| update (`ci/z3update.sh`) | see below |
+| Mullvad (`ci/z3mullvad.sh`) | Mullvad (`ZC_MULLVAD_VERSION`, default 2026.6) from the vendor's installer, its signature checked first; the daemon root's, in a root-owned app; recognised while disconnected (frozen, "Connect Mullvad VPN", the self-test's block), its DNS not counted as through the VPN while disconnected (the system's DNS pointed at the daemon's own listener) or in its error state (`mullvad connect` with no account: "blocking the network"); the vendor's uninstaller, then the run's own VPN again. Its status is stored only through `z3040.py mullvad-status`, which replaces the Mac's own address and place |
+| uninstall | the original zone link is back and nothing of ZoneCloak is left: files, right, jobs (the update job too), processes, launchd overrides |
 
 Whatever the run changed is taken away on every exit: the cores, the zone link, the helper, the
-throw-away user.
+throw-away user, the hosts file and the throw-away authority of the update, Mullvad.
+
+### The update of 0.4.0 (`ci/z3update.sh`, `ci/e2e-builds.sh`, `ci/z3040.py`)
+
+The build job packages its own binaries again under other versions (`ci/package.sh` with
+`ZC_PACKAGE_VERSION`, `ZC_PACKAGE_OUT`, `ZC_PACKAGE_HELPER`; never into `dist/out`) and signs them
+under a throw-away Sigstore trust (`ci/mkattest.py`, whose keys stay in the job's temporary folder):
+the artifact `e2e-<builder>`, which the release job never downloads (it takes `app-*`). On the test
+Mac, root puts that trust into the helper's folder as its test trust (`test-trust.json`, 0600), the
+four GitHub hosts point at a stand-in on the loopback (`/etc/hosts`; `z3040.py serve` with a
+certificate of a throw-away authority trusted for the scenario only), and the installed agent is
+driven with `zonecloak update check | install | status`:
+
+| Case | Holds when |
+|---|---|
+| tampered | one byte more than 9.0.0, under its name and with its bundle: the helper refuses (`provenance: provenance`), the agent says the update does not match the published build, the window offers no command, nothing changed or left |
+| another artifact | bytes of their own under 9.0.0's name, with the valid bundle of the 8.9.9 archive: refused the same way |
+| lying names | 8.9.9 attested and served as 9.0.5, 9.1.0-dev as 9.1.0: proven, then refused (`provenance: subjectMismatch`) |
+| swap | 9.0.0 while the apps are held (a DNS server on this Mac that answers for real): installed, new helper and agent, the pin and the protected list, `update.result` installed and read by the agent ("Updated to 9.0.0"), no job, marker, stage or background item, and a timeline of the process table (`data/z3-update-timeline.jsonl`) in which the fixture never runs |
+| not applicable | 8.9.9 and 9.1.0-dev, honestly named: "Up to date", never downloaded, never handed to the helper |
+| rollback | 9.0.1, whose helper is `/usr/bin/false`: `update.result` rolled-back (helper-start), 9.0.0 answers again, and the window shows the install command (the positive control of "no command") |
+| done | the test trust removed and no longer in the helper's status; the stand-in, the hosts and the authority gone |
+
+The agent remembers a refused archive by its SHA-256 for seven days, so every refusal uses bytes of
+its own, and neither 9.0.0's nor 9.0.1's archive is refused before it is installed.
+
+## The real chain (`ci/realchain.sh`)
+
+In the `full` and `z3` modes, on every system: the built app's hidden `zonecloak verify-update`
+(production trust only) on the published 0.3.1 archive, downloaded without a token, and the bundle
+of its GitHub attestation (`Tests/ZCCoreTests/Fixtures/release-0.3.1.sigstore.json`): verified with
+its checksum; the archive with one byte more, or under another release's name, refused.
 
 ## Results layout (`ci-results` branch)
 
