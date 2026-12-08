@@ -566,3 +566,34 @@ DNS：
 - 启动被 launchd 拒绝之后 10 秒的跟进只对本次运行里的第一次拒绝生效；同一次运行里隔了很久的第二次拒绝要等一分钟，安装器那时可能先报“另一份 ZoneCloak 在运行”，而那一份四十来秒后会自己退出。要连续两次撞上“看一眼”与“启动”之间不到几秒的空当才会出现。
 - 完全没有 IPv4 路由、只有 IPv6 路由的 Mac 上，代理现在按 IPv6 路由的网卡判断隧道（系统助手本来就把这种 Mac 算作有路由）；CI 的 Mac 没有 IPv6，这条路径只编译过、没有运行过。
 
+
+## 11. 0.4.0 的规则
+
+### 自动更新
+
+- **渠道**：`published` 检查通过后，发布流程把 `stable.json`（版本、压缩包地址、SHA-256、大小、来源证明的地址、最低系统）推到 `updates` 分支；代理读 `https://raw.githubusercontent.com/<仓库>/updates/stable.json`。清单只用来发现新版，不被信任；写入之前，装好的 0.4.0 先用内置校验器核对这次发布的证明，通不过就不写。渠道不后退（版本不比已有的新就不推）。
+- **谁联网**：只有代理。临时会话、固定 UA、`Accept-Language: en`、只走 https、只认 GitHub 的几个主机（每次重定向都重新核对，含 `release-assets.githubusercontent.com`），流式字节上限。自动检查每天一次（最多一小时随机偏移）加启动时一次；自动检查和下载在发出请求前确认去往互联网的 IPv4 和 IPv6 路由都走隧道网卡（`internetGoesOnlyThroughTunnel`：没有路由的一族跳过，读不出的一族算“不走”）。手动检查、手动安装在不走隧道时先问；问过之后的下载不再看路由。闸门故意不依赖“出口已核实”：0.3.0 那种永远核实不了的缺陷不该挡住它自己的修复。
+- **谁验证**（root，不联网）：`installUpdate` 逐级不跟随链接打开代理提交的两个文件（`openat` + `O_NOFOLLOW`），要求属主是代理的用户、只有一个名字、大小在上限内，边拷进 root 0700 的暂存目录边算 SHA-256，之后只用这份拷贝。来源证明的全部逻辑在 `ZCCore`（DER、Sigstore 包 v0.3、内置的 Fulcio 根与中间证书、Rekor 公钥）：证书链在日志时间有效、信封签名、Rekor 时间戳与日志条目绑定这份信封、声明里的 SHA-256 等于压缩包的、`subjectName` 等于期望的压缩包名；身份 = 本仓库 `.github/workflows/ci.yml@refs/heads/main`、`push` 触发、GitHub 托管的 runner。密码学只有一个原语（ECDSA 验证），macOS 上是 CryptoKit。然后解包、`codesign --verify --strict --deep`、bundle ID、加固运行时与权限白名单。新版本取自包内，当前版本取自 `/Applications/ZoneCloak.app/Contents/Info.plist`：App、`Contents`、`Info.plist` 都要归 root、组和其他人不可写、不是链接，`Info.plist` 只有一个名字（否则管理员账户里的程序可以把 App 挪开、换上写着旧版本号的假包，骗系统助手装一个更旧的已发布版本）。必须是正式版且严格更新。
+- **替换**：系统助手先写标记（`<数据目录>/update.marker`），再从 launchd 目录之外的 plist 起一次性 root 任务 `dev.lumen.helper.update`（起之前先 `bootout` 一次同名的残留任务），任务运行**新包里**的 `update-root.sh`：它由打包脚本从 `install.sh.in` 的 root 段原样切出（测试断言逐字节一致），`update` 模式核对 `owner` 文件而不是 `SUDO_UID`。顺序：换系统助手、登记、换 App → 停旧系统助手（标记在，所以它退出时不解冻）→ 起新系统助手并确认存活 → 重启代理（以 launchd 报告的 pid 变了为准）→ 写结果文件（6 行：`zonecloak-update 1`、`version=`、`sha256=`、`outcome=installed|rolled-back|failed`、`reason=`、`time=`）、清标记 → 最后一步把自己移出 launchd（移出时脚本即被终止）。标记在的时候新系统助手处于试用期：不做修复、不写时区。
+- **标记的结算**（`HelperUpdate.settle`）：有结果文件就按结果；没有结果、任务还在运行（`launchctl print` 说 `state = running`）且标记不到一小时，就继续等；其余按“中断”结算并补写结果。起任务时等不到 launchd 确认，标记保留（宁可多等，不让新旧系统助手同时管冻结）。任务退出时若没有任何系统助手在运行，就调用 `admin thaw`，不会把应用永远停住。
+- **失败**：按压缩包的 SHA-256 记失败（不按清单里的版本号，免得假清单把真版本拉黑），七天内不再试。只有“来源已证明、本机替换失败”才提示终端命令；来源没过时不给任何命令，否则换掉发布资产的人可以先让校验失败、再诱导用户运行他控制的 `install.sh`。
+- **测试信任根**：只从 `<数据目录>/test-trust.json`（root 0600）读；存在时状态里亮红字。CI 用它给同一份构建的高版本包出证明；正式信任只在内置校验器里。
+
+### Mullvad
+
+- 目录：`net.mullvad.vpn`，守护进程 `mullvad-daemon`。读状态：只运行 root 拥有的 `/Applications/Mullvad VPN.app/Contents/Resources/mullvad`（每次运行前逐级重新核对），钉死的参数、空环境、超时与输出上限；`status -j` 之前可能有一行 `Warning: …`，取第一行以 `{` 开头的。分流用 `split-tunnel get`（`list` 不存在，CI 实测退出 2）。
+- 断开态的 `location.ipv4` 是本机真实地址：只在 `state == connected` 且 `mullvad_exit_ip == true` 时作出口证据，任何地方都不记录、不显示。
+- DNS：回答 53 端口的全部是 root 拥有的、目录内这类客户端的守护进程，并且默认路由走隧道，才算经 VPN。Mullvad 在未连接和阻断状态也占着 `127.x.y.z:53`、系统解析器也指向它，所以“默认路由走隧道”这一条不能省（测试钉住）。只对“自己把查询转进隧道”的客户端类型放开；Clash 类仍要假 IP。
+- `error` 态（未登录、阻断全部流量）有专门的建议。
+
+### 少动手
+
+- 管理员请求由系统助手在服务端分类（`HelperPolicy.admit`/`commit`）：受保护集合只增不减且选项不放松、打开保护、原样重试同一组修复 → 不经 authd；其余照旧每次问。请求串行到提交完成为止；已登记的条目原样保留、只解析新增的。
+- `resumeIfDue`：停止跟随满一小时自动恢复，一天内再次停止时等待加倍，最长八小时。`LocationRetry`：代理报告定位服务开着时，系统助手重试那项修复。
+- 通知与自动重启：由窗口的标题状态变化驱动、去抖；需要重启的受保护应用离开最前面 60 秒后正常退出并重开，冻结中排队。都可在“设置”里关。
+
+### 实测（0.4.0 的 CI）
+
+- 探路（run 47787290958，三系统）：从 launchd 目录之外的 plist 加载的一次性 root 任务能运行、不产生后台项记录、能把自己移出 launchd（移出即被终止）；root 任务能重启用户会话里的代理；root 任务能把 `/Applications` 里的 App 挪开、换入、再放回（runner 关着 SIP，只是上界）；发布资产重定向到 `release-assets.githubusercontent.com`。
+- macOS 自带的 bash 3.2 在 UTF-8 语言环境下，`case` 模式里的 `[a-f]` 按排序规则也匹配大写字母（脚本测试在三个系统上都因此失败过）：脚本里的字符集一律逐个写出，静态测试禁止字母区间。
+- 第一轮完整矩阵：macOS 27 上更新全流程与反例全部通过；macOS 15、26 上本机 `/etc/hosts` 的改动 10 秒内没被 mDNSResponder 采用（DNS 指向 mihomo 的假 IP）→ 等到 60 秒、30 秒时重启 mDNSResponder；macOS 27 上 `security remove-trusted-cert` 等授权对话一直挂到任务超时 → 先开放 trust-settings 权限，每个钥匙串命令都加时限；三个系统上 curl 对已发布压缩包的地址报 `(3) URL rejected`（原因未明）→ 保留 curl 的诊断，改用 Python 的客户端下载。
