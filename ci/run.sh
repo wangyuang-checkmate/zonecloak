@@ -112,6 +112,29 @@ cmd_build() {
   sdk_grep
   step "swift build" swift build -c release --arch arm64 || return 1
   step "package" ci/package.sh "${ZC_BUILDER:-local}" || return 1
+  # The archives of the end-to-end update (ci/z3update.sh), for the modes that run z3: the same
+  # binaries under other versions, into dist/e2e (never dist/out, which is the release's). One that
+  # could not be made is a failed step of its own and z3 records the update as not run; it does not
+  # fail the build, whose own archive is made and goes to the tests either way.
+  case "${ZC_MODE:-smoke}" in
+    full | z3)
+      local failed_before="$ZC_FAILED"
+      step "archives for the update scenario" ci/e2e-builds.sh "${ZC_BUILDER:-local}" || ZC_FAILED="$failed_before" ;;
+  esac
+}
+
+# e2e_for ID  The folder of builder ID's e2e artifact, when this job has it: one directory per
+# artifact when several were downloaded, the files directly in dist/e2e-in when there was one.
+e2e_for() {
+  local candidate
+  for candidate in "dist/e2e-in/e2e-$1" dist/e2e-in; do
+    [ -f "$candidate/e2e.json" ] || continue
+    if [ "$(python3 ci/z3040.py fact --file "$candidate/e2e.json" --key builder 2>/dev/null)" = "$1" ]; then
+      (cd "$candidate" && pwd)
+      return 0
+    fi
+  done
+  return 0
 }
 
 # Looks declarations up in the SDK the build uses, for a developer who has no Mac: every regular
@@ -169,7 +192,7 @@ cmd_test() {
   fi
   record_host
   local mode="${ZC_MODE:-smoke}"
-  local found=0 zip id app
+  local found=0 zip id app e2e
   ls -laR dist/in >"$ZC_RESULTS/logs/artifacts.txt" 2>&1 || true
   # One directory per artifact when several were downloaded, files directly in dist/in when there
   # was only one. The builder id is the last part of the file name either way.
@@ -182,12 +205,14 @@ cmd_test() {
     step "unpack $id" ditto -x -k "$zip" "dist/apps/$id" || continue
     step "signature $id" codesign --verify --deep --strict --verbose=2 "$app" || continue
     step "executable bit $id" test -x "$app/Contents/MacOS/zonecloak" || continue
+    e2e="$(e2e_for "$id")"
     case "$mode" in
       spike) ZC_APP="$app" ZC_BUILD_ID="$id" step "spike $id" ci/spike.sh ;;
       # The window only: what a change to the window needs, in a few minutes.
       ui)    ZC_APP="$app" ZC_BUILD_ID="$id" step "ui $id" ci/ui.sh ;;
       # 0.3 end to end only: the installer, the helper, a VPN, the lock, the uninstaller.
-      z3)    ZC_APP="$app" ZC_DIST="$(cd "$(dirname "$zip")" && pwd)" ZC_BUILD_ID="$id" step "z3 $id" ci/z3.sh ;;
+      z3)    ZC_APP="$app" ZC_BUILD_ID="$id" step "real chain $id" ci/realchain.sh
+             ZC_APP="$app" ZC_DIST="$(cd "$(dirname "$zip")" && pwd)" ZC_E2E="$e2e" ZC_BUILD_ID="$id" step "z3 $id" ci/z3.sh ;;
       full)  ZC_APP="$app" ZC_BUILD_ID="$id" step "smoke $id" ci/smoke.sh
              # Measured: 133-145 s on the three systems. Here it is one part of a job that has
              # half an hour for everything and publishes nothing when it runs out of it.
@@ -196,10 +221,13 @@ cmd_test() {
              # locale of its terminal and in the plain one: bash 3.2 reads scripts differently in the two.
              ZC_TEST_BASH=/bin/bash ZC_TEST_LOCALE=en_US.UTF-8 step "installer tests, system bash, UTF-8 ($id)" python3 ci/tests/test_scripts.py
              ZC_TEST_BASH=/bin/bash ZC_TEST_LOCALE=C step "installer tests, system bash, C locale ($id)" python3 ci/tests/test_scripts.py
+             # The app's own Sigstore verifier on the published 0.3.1 archive and its attestation.
+             ZC_APP="$app" ZC_BUILD_ID="$id" step "real chain $id" ci/realchain.sh
              # Last: it installs into /Applications, with the system helper, and takes it all away
              # again. It replaces 0.2's e2e.sh (the engine that gave apps a TZ is gone in 0.3) and
-             # s11.sh (the installer of the app alone, which 0.3's installer replaced).
-             ZC_APP="$app" ZC_DIST="$(cd "$(dirname "$zip")" && pwd)" ZC_BUILD_ID="$id" step "z3 $id" ci/z3.sh ;;
+             # s11.sh (the installer of the app alone, which 0.3's installer replaced). With the
+             # build's e2e artifact it also updates the installed copy (ci/z3update.sh).
+             ZC_APP="$app" ZC_DIST="$(cd "$(dirname "$zip")" && pwd)" ZC_E2E="$e2e" ZC_BUILD_ID="$id" step "z3 $id" ci/z3.sh ;;
       *)     ZC_APP="$app" ZC_BUILD_ID="$id" step "smoke $id" ci/smoke.sh ;;
     esac
   done
