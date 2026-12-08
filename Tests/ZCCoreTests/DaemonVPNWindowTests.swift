@@ -22,7 +22,7 @@ final class DaemonVPNWindowTests: XCTestCase {
         return Array(WindowContent(page: content.page, navigation: [], heading: "", sections: [found]).render().dropFirst(4))
     }
 
-    private let excludedList = "Excluded applications:\n/Applications/Safari.app\n"
+    private let excludedList = "Split tunneling state: on\nExcluded applications:\n/Applications/Safari.app\n"
 
     // MARK: The client's section
 
@@ -62,8 +62,8 @@ final class DaemonVPNWindowTests: XCTestCase {
              ["客户端: Mullvad VPN", "状态: 未连接", "分流: 没有受保护的应用被排除", "锁定模式: 未打开"],
              ["Client: Mullvad VPN", "State: Not connected", "Split tunnelling: No protected app is excluded", "Lockdown mode: Off"]),
             ("error", { $0.disconnect(to: "error") },
-             ["客户端: Mullvad VPN", "状态: 出错：隧道没能建立", "分流: 没有受保护的应用被排除", "锁定模式: 未打开"],
-             ["Client: Mullvad VPN", "State: Error: the tunnel could not be set up", "Split tunnelling: No protected app is excluded",
+             ["客户端: Mullvad VPN", "状态: 出错：隧道没能建立，正在拦截网络流量", "分流: 没有受保护的应用被排除", "锁定模式: 未打开"],
+             ["Client: Mullvad VPN", "State: Error: no tunnel, and it is blocking network traffic", "Split tunnelling: No protected app is excluded",
               "Lockdown mode: Off"]),
             ("nothing readable", { $0.state = nil; $0.splitTunnel = nil; $0.lockdown = nil },
              ["客户端: Mullvad VPN", "状态: 读不到状态", "分流: 未验证：读不到排除名单", "锁定模式: 未知"],
@@ -113,7 +113,8 @@ final class DaemonVPNWindowTests: XCTestCase {
     }
 
     func testOnItsWayTheWindowAsksForAMomentAndNothingElse() {
-        let mac = sim { $0.disconnect(to: "connecting") }
+        // For half a minute (`DaemonVPNRealOutputTests` has what comes after it).
+        let mac = sim(25) { $0.disconnect(to: "connecting") }
         XCTAssertEqual(section(build(mac, .zhHans), "overview.todo"), [])
         XCTAssertTrue(build(mac, .zhHans).render().contains("  Mullvad VPN 正在连接或断开，请稍等。"))
         XCTAssertTrue(build(mac, .en).render().contains("  Mullvad VPN is connecting or disconnecting: one moment."))
@@ -278,11 +279,13 @@ final class DaemonVPNWindowTests: XCTestCase {
         .dvLockdownSuggestion: ["client"], .dvAppExcluded: ["client"], .dvAppsUnverified: ["client"], .dvDiagTitle: ["client"],
         .dvDiagDaemon: ["value"], .dvDiagStatus: ["value"], .dvDiagState: ["value"], .dvDiagRoute: ["value"], .dvDiagDNS: ["value"],
         .dvDiagExit: ["value"], .dvDiagSplit: ["value"], .dvEnvConnect: ["client"], .dvEnvDNS: ["client"], .dvEnvDNSOwned: ["client"],
+        .dvOpenTitle: ["client"], .dvBlockingTitle: ["client"], .dvBlockingText: ["client"], .dvStuckTitle: ["client"],
+        .dvStuckText: ["client"], .dvRBlocking: ["client"], .dvRStuck: ["client"],
     ]
 
     func testEveryTextIsThereInBothLanguagesAndNamesNoCommand() {
         let keys = StringKey.allCases.filter { $0.rawValue.hasPrefix("dv") }
-        XCTAssertEqual(keys.count, 60)
+        XCTAssertEqual(keys.count, 67)
         for key in keys {
             let zh = Strings.template(key, .zhHans)
             let en = Strings.template(key, .en)
@@ -410,7 +413,7 @@ final class DaemonVPNWindowTests: XCTestCase {
             .suffix(3), ["DNS 由守护进程回答：否", "出口地址一致：否", "分流名单可读：否"])
         // Whatever was read: no address, no interface, no server, no app, no path.
         for state in ["connected", "disconnected", "error"] {
-            let any = sim { $0.state = state; $0.splitTunnel = "Excluded applications:\n/Applications/Safari.app\n" }
+            let any = sim { $0.state = state; $0.splitTunnel = "Split tunneling state: on\nExcluded applications:\n/Applications/Safari.app\n" }
             for language in [Language.zhHans, .en] {
                 let text = DaemonVPNDiagnostics(any.daemon, dnsOwnedByDaemon: true, exitEvidence: any.agent.exitEvidence)
                     .lines(language: language).joined(separator: "\n")

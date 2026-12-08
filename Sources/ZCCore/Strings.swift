@@ -802,6 +802,13 @@ public enum StringKey: String, CaseIterable, Sendable {
     case dvEnvDNS
     case dvEnvDNSOwned
     case dvDiagSection
+    case dvOpenTitle
+    case dvBlockingTitle
+    case dvBlockingText
+    case dvStuckTitle
+    case dvStuckText
+    case dvRBlocking
+    case dvRStuck
     // (daemon VPN keys go above this line)
 
     // MARK: 0.4.0 — less to do by hand. The texts are in StringsAutomation.swift.

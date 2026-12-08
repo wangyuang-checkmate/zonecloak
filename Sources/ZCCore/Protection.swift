@@ -78,6 +78,9 @@ public enum Advice: Hashable, Sendable, CustomStringConvertible, CustomReflectab
     case useDaemonVPNDNS
     /// IPv6 leaves outside the tunnel and ZoneCloak could not turn it off: turn on IPv6 in the VPN.
     case enableDaemonVPNIPv6
+    /// The VPN blocks all traffic (its error state: not logged in, no server), or has been on its
+    /// way from one state to another for too long: open it, where it says what is wrong.
+    case openDaemonVPN
 
     /// The order they are shown in: what keeps everything frozen first, the apps to restart last.
     var rank: Int {
@@ -86,7 +89,7 @@ public enum Advice: Hashable, Sendable, CustomStringConvertible, CustomReflectab
         case .enableHelperInLoginItems: return 1
         case .enableAgentInLoginItems: return 2
         case .reinstall: return 3
-        case .connectVPN, .connectDaemonVPN: return 4
+        case .connectVPN, .connectDaemonVPN, .openDaemonVPN: return 4
         case .turnOnTUN: return 5
         case .switchClientToGlobal, .includeInTunnel: return 6
         case .enableFakeIP: return 7
@@ -125,6 +128,7 @@ public enum Advice: Hashable, Sendable, CustomStringConvertible, CustomReflectab
         case .includeInTunnel(let apps): return "take \(apps.count) apps out of the split tunnel"
         case .useDaemonVPNDNS: return "let the VPN use its own DNS"
         case .enableDaemonVPNIPv6: return "turn on IPv6 in the VPN"
+        case .openDaemonVPN: return "open the VPN: it blocks the network or does not arrive"
         }
     }
 

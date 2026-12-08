@@ -10,7 +10,9 @@ import Foundation
 //   belongs to root's daemon, running from the catalogued bundle where only root can have
 //   installed it (`ClientIdentity.resolverOwnerIsDaemonVPN`); and
 // - the default route goes through a tunnel: a daemon that is not connected forwards nothing
-//   into a tunnel, whoever owns port 53.
+//   into a tunnel, whoever owns port 53 (it keeps answering on its loopback address while
+//   disconnected and while it blocks all traffic, measured); and
+// - the agent, when it read the daemon's state, does not report its tunnel down.
 // Then DNS counts as going through the VPN, without the probe. Nothing changes for any other
 // client: without such a daemon behind port 53 the rule of 0.3.1 decides as before
 // (`HelperLoop.resolverIsClient`).
@@ -65,10 +67,19 @@ public enum DaemonVPNPolicy {
         conditions.isDisjoint(with: routeIsNoTunnel)
     }
 
-    /// The DNS rule (see the top of this file).
-    public static func dnsGoesThroughDaemon(_ facts: DaemonVPNHelperFacts?, conditions: Set<LeakCondition>) -> Bool {
+    /// The DNS rule (see the top of this file). The daemon holds its port 53 on this Mac also while
+    /// disconnected, and in the error state the system resolver points at it while it blocks
+    /// everything (measured): who answers says nothing about the tunnel being up. So the rule wants
+    /// root's daemon running, the default route in a tunnel, and, when the agent read the client
+    /// (`client`, from its last report), no word from it that the tunnel is down: `tunEnabled ==
+    /// false` is what the agent reports for this kind in every state but connected
+    /// (`DaemonVPNProbe.status`). The agent's word can only take the rule back, never make it pass:
+    /// the route the helper reads may be another VPN's tunnel.
+    public static func dnsGoesThroughDaemon(_ facts: DaemonVPNHelperFacts?, conditions: Set<LeakCondition>,
+                                            client: ClientSummary? = nil) -> Bool {
         guard let facts = facts else { return false }
-        return facts.resolverOwnerIsDaemon == true && tunnelCarriesRoute(conditions)
+        if let client = client, client.status == .read, client.tunEnabled == false { return false }
+        return facts.daemonRuns && facts.resolverOwnerIsDaemon == true && tunnelCarriesRoute(conditions)
     }
 
     /// Whether the helper's own facts stand behind an exit the agent says the daemon reported
