@@ -1,0 +1,8 @@
+No app is protected yet.
+system helper: answers
+why: noTunnel, dnsOutsideTunnel, exitUnconfirmed, zoneMismatch
+exit: not confirmed
+VPN client: no control interface found
+DNS: not answered with fake IPs
+protected apps: 0
+to do: turn on TUN
