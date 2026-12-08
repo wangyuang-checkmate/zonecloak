@@ -73,13 +73,26 @@ final class Review041SecPrivacyTests: XCTestCase {
         state = AgentFixes.settle(state, steps: steps, applied: steps, facts: facts(languages: home), exitCountry: "JP")
         XCTAssertEqual(state.languages.entry(for: .preferredLanguages)?.original, .list(home))
 
+        // 0.4.1 saves its state (adapted with the fix: through the state directory, where the
+        // languages are kept in a file of their own that 0.4.0 neither reads nor writes).
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("zc-secpriv-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = Store(home: directory)
+        try store.prepare()
+        var whole = AgentState()
+        whole.fixes = state
+        try store.saveAgentState(whole)
+
         // The 0.4.0 agent reads the state and saves it again.
-        let written = try JSONEncoder().encode(state)
+        var file = try XCTUnwrap(try JSONSerialization.jsonObject(with: try Data(contentsOf: store.agentStateURL)) as? [String: Any])
+        let written = try JSONSerialization.data(withJSONObject: file["fixes"] ?? [:])
         let old = try JSONDecoder().decode(AgentFixState040.self, from: written)
         let savedByOld = try JSONEncoder().encode(old)
+        file["fixes"] = try JSONSerialization.jsonObject(with: savedByOld)
+        try JSONSerialization.data(withJSONObject: file).write(to: store.agentStateURL)
 
         // 0.4.1 again (the next update), or its restore.
-        let again = try JSONDecoder().decode(AgentFixState.self, from: savedByOld)
+        let again = store.loadAgentState(now: 300).fixes
         let back = AgentFixes.restore(again, facts: facts(region: "zh-Hans_JP", languages: ["zh-Hans-JP", "en-JP"]))
         XCTAssertTrue(back.steps.contains { $0.target == .preferredLanguages && $0.value == .list(home) },
                       "the user's own languages are no longer on record anywhere: nothing puts them back")

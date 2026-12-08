@@ -265,6 +265,11 @@ public struct LockState: Equatable, Codable, Sendable {
         LockState(frozen: true, since: now)
     }
 
+    /// Nothing is decided yet: the state `fresh` gives, frozen with no reason and no clear period.
+    /// Once the helper has looked, a frozen lock either names a reason or runs the clear period,
+    /// so an empty list of reasons here says nothing about the facts.
+    public var undecided: Bool { frozen && reasons.isEmpty && clearSince == nil }
+
     private enum CodingKeys: String, CodingKey {
         case frozen, reasons, since, clearSince
     }
