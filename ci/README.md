@@ -69,9 +69,12 @@ The build job packages its own binaries again under other versions (`ci/package.
 under a throw-away Sigstore trust (`ci/mkattest.py`, whose keys stay in the job's temporary folder):
 the artifact `e2e-<builder>`, which the release job never downloads (it takes `app-*`). On the test
 Mac, root puts that trust into the helper's folder as its test trust (`test-trust.json`, 0600), the
-four GitHub hosts point at a stand-in on the loopback (`/etc/hosts`; `z3040.py serve` with a
-certificate of a throw-away authority trusted for the scenario only), and the installed agent is
-driven with `zonecloak update check | install | status`:
+four GitHub hosts and the decoy `codeload.github.com` point at a stand-in on the loopback
+(`/etc/hosts`; `z3040.py serve` with a certificate of a throw-away authority trusted for the
+scenario only), and the installed agent is driven with `zonecloak update check | install | status`.
+As GitHub does, the stand-in's github.com answers a release download with 302 to a store (a signed
+query; `release-assets.githubusercontent.com`, or `z3040.py routes --redirect HOST`) and never sends
+the file itself:
 
 | Case | Holds when |
 |---|---|
@@ -80,9 +83,10 @@ driven with `zonecloak update check | install | status`:
 | lying names | 8.9.9 attested and served as 9.0.5, 9.1.0-dev as 9.1.0: proven, then refused (`provenance: subjectMismatch`) |
 | broken signature | three whole 9.0.0 archives (a zip comment of their own) whose bundles are right in all but one signature (`mkattest.py sign --sign-with-other-key`, `--sign-other-payload`, `--forge-certificate-signature`): refused, and the helper's log names that signature (`the provenance check refused (envelopeSignature)`, `(chainSignature)`). A signature check that said yes to everything would install them |
 | staging | the stand-in holds the archive half sent (`z3040.py routes --stall`) while the agent's updates folder is changed under it: the bundle's name a link to a file of root's, the bundle made root's, a second name (hard link) for the archive, the updates folder replaced by a link. The agent hands both over; the helper refuses (`local: unreadable`) before any provenance check (for the folder with its own log line), and no stage, marker or job is left |
-| swap | 9.0.0 while the apps are held (a DNS server on this Mac that answers for real): installed, new helper and agent, the pin and the protected list, `update.result` installed and read by the agent ("Updated to 9.0.0"), no job, marker, stage or background item, and a timeline of the process table (`data/z3-update-timeline.jsonl`) in which the fixture never runs |
+| swap | 9.0.0 while the apps are held (a DNS server on this Mac that answers for real), fetched by the 302 from github.com from `release-assets.githubusercontent.com`: installed, new helper and agent, the pin and the protected list, `update.result` installed and read by the agent ("Updated to 9.0.0"), no job, marker, stage or background item, and a timeline of the process table (`data/z3-update-timeline.jsonl`) in which the fixture never runs |
 | not applicable | 8.9.9 and 9.1.0-dev, honestly named: "Up to date", never downloaded, never handed to the helper |
-| rollback | 9.0.1, whose helper is `/usr/bin/false`: `update.result` rolled-back (helper-start), 9.0.0 answers again, and the window shows the install command (the positive control of "no command") |
+| rollback | 9.0.1, whose helper is `/usr/bin/false`, redirected to `objects.githubusercontent.com`: `update.result` rolled-back (helper-start), 9.0.0 answers again, and the window shows the install command (the positive control of "no command") |
+| redirect refused | 9.0.2 (bytes of its own), github.com's 302 pointing at `codeload.github.com` (GitHub's, not on the updater's list): not followed (no request reaches the decoy), neither file sent, nothing handed to the helper, "Could not download 9.0.2", nothing changed. Last before done: the agent waits an hour after a failed download |
 | done | the test trust removed and no longer in the helper's status; the stand-in, the hosts and the authority gone |
 
 The agent remembers a refused archive by its SHA-256 for seven days, so every refusal uses bytes of

@@ -13,6 +13,9 @@
 #
 #   prepare        the archives, the authority, the hosts, the stand-in, the test trust (the helper
 #                  is restarted to read it and says "testTrust" in its status)
+# As GitHub does, the stand-in's github.com never sends a release asset itself: it answers 302 to a
+# store (release-assets.githubusercontent.com; objects.githubusercontent.com for the rollback), and
+# the swap and the rollback check that the archive came that way.
 #   refusals       a tampered archive (one byte more); the bundle of another artifact; an older
 #                  archive attested under a newer name (a downgrade by name); a development build
 #                  attested under a release's name: the helper refuses each (its log says why), the
@@ -30,7 +33,7 @@
 #                  replaced by a link. The helper refuses each before it reads anything of it
 #                  (local: unreadable, never a provenance check; for the folder, its own log line),
 #                  and no stage, marker or job is left.
-#   swap         9.0.0 while the apps are frozen (a DNS server on this Mac that answers for real,
+#   swap           9.0.0 while the apps are frozen (a DNS server on this Mac that answers for real,
 #                  as z3_loopback_dns): check, download, the helper's verification, the swap, the
 #                  new helper and agent answer, the protected list and the pin are the new ones,
 #                  update.result says installed and the agent read it ("Updated to 9.0.0"), no job,
@@ -42,6 +45,9 @@
 #                  rolled-back, helper-start), the old helper answers, and the window shows the
 #                  Terminal command for this proven swap failure (the positive control of the
 #                  refusals' "no command")
+#   redirect refused  github.com's 302 for 9.0.2 goes to codeload.github.com (GitHub's, not on the
+#                  updater's list): not followed, nothing asked there, nothing downloaded or handed
+#                  to the helper, "Could not download 9.0.2", nothing changed
 #   done           the test trust removed (the restarted helper no longer says testTrust), the
 #                  stand-in, the hosts and the authority taken away
 #
@@ -50,7 +56,9 @@
 
 e2e="${ZC_E2E:-}"
 upd="$work/update"
-upd_names="github.com raw.githubusercontent.com objects.githubusercontent.com release-assets.githubusercontent.com"
+# GitHub's four hosts of the updater's list, and the decoy (z3040.py: GitHub's, not on the list), so
+# that a redirect there which the agent wrongly followed would reach the stand-in and be seen.
+upd_names="github.com raw.githubusercontent.com objects.githubusercontent.com release-assets.githubusercontent.com codeload.github.com"
 upd_authority="ZoneCloak CI throw-away authority"
 upd_ready=""         # the stand-in, the hosts, the authority and the test trust are in place
 upd_hosts_set=""
@@ -65,9 +73,41 @@ upd_fact() { python3 ci/z3040.py fact --file "$e2e/e2e.json" --key "$1"; }
 upd_zip() { printf '%s/ZoneCloak-%s-%s.zip' "$e2e" "$1" "$(upd_fact builder)"; }
 upd_name() { printf 'ZoneCloak-%s-%s.zip' "$1" "$(upd_fact builder)"; }
 
-# upd_requests NAME  How many times the stand-in sent NAME (the last part of a path) whole.
-upd_requests() {
-  cat "$upd/server.log" 2>/dev/null | grep -c -F "/$1\", \"status\": 200" || true
+# upd_answers NAME HOST STATUS  How many requests for NAME (the last part of a path; a redirect's
+# query is not part of it) the stand-in answered from HOST with STATUS; an empty NAME, HOST or STATUS
+# counts any.
+upd_answers() {
+  python3 - "$upd/server.log" "$@" <<'PY'
+import json, sys
+log, name, host, status = sys.argv[1:5]
+count = 0
+try:
+    lines = open(log, encoding="utf-8").read().splitlines()
+except OSError:
+    lines = []
+for line in lines:
+    try:
+        entry = json.loads(line)
+    except ValueError:
+        continue
+    if name in ("", entry.get("file")) and host in ("", entry.get("host")) and status in ("", str(entry.get("status"))):
+        count += 1
+print(count)
+PY
+}
+
+# upd_requests NAME  How many times the stand-in sent NAME whole (from whichever host).
+upd_requests() { upd_answers "$1" "" 200; }
+
+# upd_redirected CASE NAME STORE BEFORE_302 BEFORE_STORE  NAME was asked at github.com, which
+# answered 302 (as GitHub does for a release asset), and the agent followed it to STORE, which sent
+# it whole; github.com never sent it itself.
+upd_redirected() {
+  local bad=0
+  [ "$(upd_answers "$2" github.com 302)" -gt "$4" ] || { echo "$1: $2 was not asked at github.com (no 302 there)"; bad=1; }
+  [ "$(upd_answers "$2" "$3" 200)" -gt "$5" ] || { echo "$1: $2 did not come from $3 after the redirect"; bad=1; }
+  [ "$(upd_answers "$2" github.com 200)" -eq 0 ] || { echo "$1: github.com sent $2 itself"; bad=1; }
+  [ "$bad" -eq 0 ]
 }
 
 # upd_helper_said TEXT  How many lines of the helper's log hold TEXT.
@@ -508,7 +548,7 @@ z3_update_staging() {
 }
 
 z3_update_swap() {
-  local bad=0 name want_app want_helper before_helper_pid before_agent protected_before tries=0 result
+  local bad=0 name want_app want_helper before_helper_pid before_agent protected_before tries=0 result before_302 before_store
   [ -n "$upd_ready" ] || { not_run "the update scenario was not prepared"; return 1; }
   [ -n "$dns_service" ] || { echo "the DNS was not set by the VPN step"; return 1; }
   name="$(upd_name 9.0.0)"
@@ -527,8 +567,12 @@ z3_update_swap() {
   sudo -n "$(command -v python3)" "$ZC_ROOT/ci/z3040.py" timeline --out "$upd/timeline.jsonl" --stop "$upd/timeline.stop" \
     --fixture "$fixture_exe" --timeout 900 >/dev/null 2>&1 &
   upd_timeline_started=1
+  before_302="$(upd_answers "$name" github.com 302)"
+  before_store="$(upd_answers "$name" release-assets.githubusercontent.com 200)"
   upd_serve "$(upd_zip 9.0.0)" "$name" 9.0.0 "$(upd_zip 9.0.0).sigstore.json" || bad=1
   upd_run swap "$name" '^Updated to 9\.0\.0' 600 || bad=1
+  # As from GitHub: the release's address answered 302, and the archive came from the store.
+  upd_redirected swap "$name" release-assets.githubusercontent.com "$before_302" "$before_store" || bad=1
   touch "$upd/timeline.stop"
   upd_timeline_started=""
   sleep 1
@@ -597,14 +641,18 @@ z3_update_not_applicable() {
 }
 
 z3_update_rollback() {
-  local bad=0 name want_app want_helper result command_at
+  local bad=0 name want_app want_helper result command_at before_302 before_store
   [ -n "$upd_ready" ] || { not_run "the update scenario was not prepared"; return 1; }
   [ -n "$upd_swapped" ] || { not_run "9.0.0 was not installed (see the swap)"; return 1; }
   name="$(upd_name 9.0.1)"
   want_app="$(upd_fact archives/9.0.0/cdhash/app)"
   want_helper="$(upd_fact archives/9.0.0/cdhash/helper)"
-  upd_serve "$(upd_zip 9.0.1)" "$name" 9.0.1 "$(upd_zip 9.0.1).sigstore.json" || return 1
+  before_302="$(upd_answers "$name" github.com 302)"
+  before_store="$(upd_answers "$name" objects.githubusercontent.com 200)"
+  # Redirected to GitHub's other store this time: both are on the updater's list.
+  upd_serve "$(upd_zip 9.0.1)" "$name" 9.0.1 "$(upd_zip 9.0.1).sigstore.json" --redirect objects.githubusercontent.com || return 1
   upd_run rollback "$name" 'could not be put in place, and the previous version is back' 600 || bad=1
+  upd_redirected rollback "$name" objects.githubusercontent.com "$before_302" "$before_store" || bad=1
   result="$(cat "$helper_pub/update.result" 2>/dev/null)"
   printf '%s\n' "$result" >"$data/z3-update-result-rollback.txt"
   printf '%s\n' "$result" | grep -qx 'outcome=rolled-back' || { echo "update.result does not say rolled-back: $result"; bad=1; }
@@ -628,6 +676,33 @@ z3_update_rollback() {
     sudo -n cat "$helper_data/update/update.log" >"$data/z3-update-job-rollback.log" 2>&1
     tail -n 40 "$data/z3-update-job-rollback.log"
   fi
+  [ "$bad" -eq 0 ]
+}
+
+# A release download whose redirect goes to a host that is not on the updater's list (the decoy:
+# codeload.github.com, GitHub's own): not followed. Nothing is asked there, nothing downloaded or
+# handed to the helper, and the agent says it could not download. Bytes of its own, under a name of
+# its own (9.0.2), after everything else: the agent waits an hour after a failed download.
+z3_update_redirect_refused() {
+  local bad=0 name zip before_version before_helper before_302 before_decoy before_submitted
+  [ -n "$upd_ready" ] || { not_run "the update scenario was not prepared"; return 1; }
+  name="$(upd_name 9.0.2)"
+  zip="$upd/redirect.zip"
+  cp "$(upd_zip 9.0.0)" "$zip" && printf 'redirect' >>"$zip" || return 1
+  before_version="$("$zc" version 2>&1)"
+  before_helper="$(cdhash_as_root "$helper")"
+  before_302="$(upd_answers "" github.com 302)"
+  before_decoy="$(upd_answers "" codeload.github.com "")"
+  before_submitted="$(upd_helper_said "an update was submitted")"
+  upd_serve "$zip" "$name" 9.0.2 "$(upd_zip 9.0.0).sigstore.json" --redirect codeload.github.com || return 1
+  upd_run redirect-refused stable.json '^Could not download 9\.0\.2' 180 || bad=1
+  [ "$(upd_answers "" github.com 302)" -gt "$before_302" ] || { echo "redirect-refused: nothing was asked at github.com (no 302 to refuse)"; bad=1; }
+  [ "$(upd_answers "" codeload.github.com "")" -eq "$before_decoy" ] \
+    || { echo "redirect-refused: the agent followed the redirect to codeload.github.com, which is not on its list"; bad=1; }
+  [ "$(upd_requests "$name")" -eq 0 ] && [ "$(upd_requests "$name.sigstore.json")" -eq 0 ] \
+    || { echo "redirect-refused: 9.0.2 or its bundle was sent"; bad=1; }
+  [ "$(upd_helper_said "an update was submitted")" -eq "$before_submitted" ] || { echo "redirect-refused: 9.0.2 reached the helper"; bad=1; }
+  upd_unchanged redirect-refused "$before_version" "$before_helper" || bad=1
   [ "$bad" -eq 0 ]
 }
 
