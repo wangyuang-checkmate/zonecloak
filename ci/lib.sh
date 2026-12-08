@@ -170,6 +170,17 @@ only_on_a_throwaway_machine() {
 # release, what was not run has not passed.
 not_run() { echo "not run: $1"; return 1; }
 
+# openssl_candidates  The openssl programs to try for test certificates, best first, one per line:
+# the one $ZC_OPENSSL names, Homebrew's OpenSSL 3, then the system's (LibreSSL on a Mac). Which one
+# worked is recorded by whoever uses it.
+openssl_candidates() {
+  local path
+  for path in "${ZC_OPENSSL:-}" /opt/homebrew/opt/openssl@3/bin/openssl /usr/local/opt/openssl@3/bin/openssl /usr/bin/openssl; do
+    [ -n "$path" ] && [ -x "$path" ] && printf '%s\n' "$path"
+  done
+  return 0
+}
+
 # finish_result  Folds the collected pieces into result.json. Call once, at the end of the job.
 finish_result() {
   ZC_FINAL_FAILED="$ZC_FAILED" python3 - "$ZC_RESULTS" <<'PY'
