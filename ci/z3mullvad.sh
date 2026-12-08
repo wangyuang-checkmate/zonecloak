@@ -133,11 +133,9 @@ mullvad_clean_up() {
 z3_mullvad_install() {
   local url="" found owner
   mkdir -p "$mv_dir" || return 1
-  # The run's VPN goes first: one VPN at a time, as on a person's Mac. Its control socket goes
-  # with it, so that nothing points the agent at a client that is not there.
-  stop_client
-  sudo -n rm -f "$client_sock"
-  mv_client_stopped=1
+  # The installer is fetched while the run's VPN still carries the Mac's DNS: once its core is
+  # stopped, nothing answers the DNS server the system was pointed at (measured: "Could not
+  # resolve host" on all three runners when the download came after stop_client).
   url="$(python3 ci/mullvadpkg.py direct --version "$mv_version")" || return 1
   if ! env -u GH_TOKEN -u GITHUB_TOKEN curl -fsSL --retry 3 --max-time 300 -o "$mv_dir/mullvad.pkg" "$url" 2>"$data/z3-mullvad-download.err"; then
     env -u GH_TOKEN -u GITHUB_TOKEN curl -fsSL --retry 3 --max-time 60 \
@@ -151,6 +149,11 @@ z3_mullvad_install() {
   pkgutil --check-signature "$mv_dir/mullvad.pkg" >"$data/z3-mullvad-pkg-signature.txt" 2>&1
   grep -q "Developer ID Installer: Mullvad VPN AB" "$data/z3-mullvad-pkg-signature.txt" \
     || { echo "the installer is not signed by the vendor: not installed"; cat "$data/z3-mullvad-pkg-signature.txt"; return 1; }
+  # Then the run's VPN goes: one VPN at a time, as on a person's Mac. Its control socket goes
+  # with it, so that nothing points the agent at a client that is not there.
+  stop_client
+  sudo -n rm -f "$client_sock"
+  mv_client_stopped=1
   mv_installed=1
   bounded 300 sudo -n /usr/sbin/installer -pkg "$mv_dir/mullvad.pkg" -target / >"$data/z3-mullvad-install.txt" 2>&1 \
     || { echo "the installer failed:"; tail -n 20 "$data/z3-mullvad-install.txt"; return 1; }

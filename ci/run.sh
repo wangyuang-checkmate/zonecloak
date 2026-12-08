@@ -669,6 +669,6 @@ case "${1:-}" in
   channel) cmd_channel ;;
   *) echo "usage: ci/run.sh <plan|linux|build|test|release-prepare|release|published|channel>" >&2; exit 2 ;;
 esac
-status=$?
-[ "$ZC_FAILED" -ne 0 ] && status=1
-exit "$status"
+exit_status=$?
+[ "$ZC_FAILED" -ne 0 ] && exit_status=1
+exit "$exit_status"

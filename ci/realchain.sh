@@ -26,7 +26,9 @@ cd "$ZC_ROOT" || exit 1
 app="${ZC_APP:?ZC_APP is not set}"
 id="${ZC_BUILD_ID:-local}"
 zc="$app/Contents/MacOS/zonecloak"
-name="ZoneCloak-0.3.1-x27.zip"
+# Not "name": ci/lib.sh's step() has a local of that name, and bash's dynamic scope hands it to
+# every function step() runs (measured: the download address ended in the step's title).
+archive="ZoneCloak-0.3.1-x27.zip"
 sha256="9bd2549c6c6975b50dc63784c636fd961dfc840d6828cea58aced3b19b2c280d"
 bundle="$ZC_ROOT/Tests/ZCCoreTests/Fixtures/release-0.3.1.sigstore.json"
 data="$ZC_RESULTS/data"
@@ -50,36 +52,30 @@ realchain_genuine() {
   local found url
   [ -n "${GITHUB_REPOSITORY:-}" ] || { echo "not run: the repository is not known here (GITHUB_REPOSITORY)"; return 1; }
   [ -f "$bundle" ] || { echo "the fixture $bundle is missing"; return 1; }
-  url="https://github.com/$GITHUB_REPOSITORY/releases/download/v0.3.1/$name"
-  # Measured: curl said "(3) URL rejected: Malformed input to a URL function" for this address on
-  # all three runners (cause unknown; the same command works elsewhere). So: one plain try with
-  # curl, its version and its verbose trace (no token is sent: none is in its environment) kept
-  # for the next look, then Python's own client, which follows the redirect to the asset host.
-  if ! env -u GH_TOKEN -u GITHUB_TOKEN curl -fsSL --max-time 300 -o "$work/genuine/$name" "$url"; then
+  url="https://github.com/$GITHUB_REPOSITORY/releases/download/v0.3.1/$archive"
+  if ! env -u GH_TOKEN -u GITHUB_TOKEN curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 --max-time 300 \
+       -o "$work/genuine/$archive" "$url"; then
+    # curl's version and trace (no token: none is in its environment), addresses taken out.
     { curl --version; printf 'url: %s\n' "$url"
       env -u GH_TOKEN -u GITHUB_TOKEN curl -sS -v -L --max-time 60 -o /dev/null "$url"; } 2>&1 \
       | sed -E 's/[0-9]{1,3}(\.[0-9]{1,3}){3}/<address>/g; s/[0-9a-fA-F]{0,4}(:[0-9a-fA-F]{0,4}){3,7}/<address>/g' \
       >"$data/realchain-curl-$id.txt"
-    echo "curl could not download it (see data/realchain-curl-$id.txt); trying Python's client"
-    env -u GH_TOKEN -u GITHUB_TOKEN python3 -I -c '
-import shutil, sys, urllib.request
-with urllib.request.urlopen(sys.argv[1], timeout=300) as answer, open(sys.argv[2], "wb") as out:
-    shutil.copyfileobj(answer, out, 1 << 16)
-' "$url" "$work/genuine/$name" || { echo "the published archive could not be downloaded"; return 1; }
+    echo "the published archive could not be downloaded (see data/realchain-curl-$id.txt)"
+    return 1
   fi
-  found="$(shasum -a 256 "$work/genuine/$name" | cut -d' ' -f1)"
+  found="$(shasum -a 256 "$work/genuine/$archive" | cut -d' ' -f1)"
   [ "$found" = "$sha256" ] || { echo "the downloaded archive is not the published one: $found"; return 1; }
-  verify genuine "$work/genuine" "$name" 0 || return 1
-  "$zc" verify-update "$work/genuine/$name" "$bundle" 2>&1 | grep -qx "verified: $sha256" \
+  verify genuine "$work/genuine" "$archive" 0 || return 1
+  "$zc" verify-update "$work/genuine/$archive" "$bundle" 2>&1 | grep -qx "verified: $sha256" \
     || { echo "the verifier did not name the archive's checksum"; return 1; }
 }
 
 realchain_refusals() {
   local bad=0
-  [ -f "$work/genuine/$name" ] || { echo "not run: no genuine archive (see the step before)"; return 1; }
-  cp "$work/genuine/$name" "$work/byte/$name" && printf 'x' >>"$work/byte/$name" || return 1
-  cp "$work/genuine/$name" "$work/renamed/ZoneCloak-0.3.2-x27.zip" || return 1
-  verify one-byte "$work/byte" "$name" 1 || bad=1
+  [ -f "$work/genuine/$archive" ] || { echo "not run: no genuine archive (see the step before)"; return 1; }
+  cp "$work/genuine/$archive" "$work/byte/$archive" && printf 'x' >>"$work/byte/$archive" || return 1
+  cp "$work/genuine/$archive" "$work/renamed/ZoneCloak-0.3.2-x27.zip" || return 1
+  verify one-byte "$work/byte" "$archive" 1 || bad=1
   verify renamed "$work/renamed" "ZoneCloak-0.3.2-x27.zip" 1 || bad=1
   [ "$bad" -eq 0 ]
 }
@@ -88,7 +84,7 @@ realchain_refusals() {
 # refused for that signature.
 realchain_signatures() {
   local bad=0 change reason candidate made
-  [ -f "$work/genuine/$name" ] || { echo "not run: no genuine archive (see the step before)"; return 1; }
+  [ -f "$work/genuine/$archive" ] || { echo "not run: no genuine archive (see the step before)"; return 1; }
   for change in envelope-key envelope-payload certificate-signature; do
     made=""
     # Signing again (envelope-key) asks for openssl: the first one that can.
@@ -101,7 +97,7 @@ realchain_signatures() {
     done
     [ -n "$made" ] || { echo "not run: the bundle could not be altered ($change):"; cat "$work/altered/$change.txt" 2>/dev/null; bad=1; continue; }
     case "$change" in certificate-signature) reason=chainSignature ;; *) reason=envelopeSignature ;; esac
-    verify "signature-$change" "$work/genuine" "$name" 1 "$work/altered/$change.sigstore.json" "refused: $reason" || bad=1
+    verify "signature-$change" "$work/genuine" "$archive" 1 "$work/altered/$change.sigstore.json" "refused: $reason" || bad=1
   done
   [ "$bad" -eq 0 ]
 }
