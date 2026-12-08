@@ -20,7 +20,15 @@ import Foundation
 // administrator's request (`AdminRequest.manualZone(nil)`), and works at once as it always did.
 //
 // The helper calls `HelperPolicy.resumeIfDue` on its timer (every pass of its loop is enough) and
-// saves the record when the answer says it changed.
+// saves the record when the answer says it changed. It calls the form that takes its last
+// submission and the verdict on it: a resume forgets both, as an administrator's "follow again"
+// does. Kept, the verdict that stopped following would go on composing the exit as "stopped
+// following" (`LockExit`), and the agent sends its exit again only while the helper says
+// "unconfirmed": the apps would stay frozen with following resumed on record.
+//
+// The agent's own following stops too, and usually first (`ExitFollow` counts the same changes
+// before it proposes anything): it resumes by itself by the same table (`resumeWait`), kept in
+// `ExitFollowPersisted`.
 
 /// The last time following resumed by itself, as the record keeps it.
 public struct FollowResume: Equatable, Codable, Sendable {
@@ -95,5 +103,18 @@ extension HelperPolicy {
         record.regionChanges = []
         record.followResume = FollowResume(at: now, waited: wait)
         return .resumed
+    }
+
+    /// The same, for the helper: a resume also forgets the last submission and the verdict on it
+    /// (the one that stopped following), so that the exit is composed as unconfirmed and the agent
+    /// sends it again to be judged afresh. Nothing is forgotten while it waits.
+    public static func resumeIfDue(record: inout HelperRecord, lastSubmission: inout ExitProposalSubmission?,
+                                   lastVerdict: inout HelperVerdict?, now: Timestamp) -> FollowResumeCheck {
+        let check = resumeIfDue(record: &record, now: now)
+        if check == .resumed {
+            lastSubmission = nil
+            lastVerdict = nil
+        }
+        return check
     }
 }

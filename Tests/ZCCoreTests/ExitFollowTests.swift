@@ -1134,12 +1134,14 @@ final class ExitFollowTests: XCTestCase {
         XCTAssertTrue(sim.state.persisted.stoppedFollowing)
         XCTAssertGreaterThan(sim.persistCount, 0)
 
-        // Nothing is asked any more, whatever happens, until the user asks for a check.
+        // Nothing is asked any more, whatever happens, until the user asks for a check; or, since
+        // 0.4.0, until the hour is over after which following resumes by itself
+        // (FollowResumeAgentTests).
         sim.clear()
         sim.send(.networkChanged)
-        sim.advance(3 * 3600)
+        sim.advance(1500)
         sim.send(.woke)
-        sim.advance(3 * 3600)
+        sim.advance(1500)
         XCTAssertTrue(sim.sent.isEmpty)
         XCTAssertEqual(sim.state.status, .stoppedFollowing)
         XCTAssertTrue(sim.statuses.isEmpty)

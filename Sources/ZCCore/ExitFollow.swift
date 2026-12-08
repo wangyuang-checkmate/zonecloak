@@ -276,9 +276,17 @@ public enum ExitFollowAction: Equatable, Sendable {
 public struct ExitFollowPersisted: Equatable, Codable, Sendable {
     /// Endpoints that answered 403 or 429: id -> the time until which they are skipped.
     public var cooldowns: [String: Timestamp] = [:]
-    /// Following stopped after too many region changes. Only a manual check resumes it; a restart
-    /// of the agent must not.
+    /// Following stopped after too many region changes. A manual check resumes it, and since
+    /// 0.4.0 the machine does by itself once the stop is old enough (`stoppedAt`); a restart of
+    /// the agent must not.
     public var stoppedFollowing = false
+    /// When following stopped (0.4.0), on the clock of `ExitFollowInput.now`. `nil` while it has
+    /// not, and for a stop written by 0.3.x, which is stamped at the first step: its wait starts
+    /// then.
+    public var stoppedAt: Timestamp?
+    /// The last time following resumed by itself, and how long it had waited: a stop soon after
+    /// waits longer, by the helper's own table (`HelperPolicy.resumeWait`).
+    public var lastResume: FollowResume?
 
     public init() {}
 
@@ -286,6 +294,9 @@ public struct ExitFollowPersisted: Equatable, Codable, Sendable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         cooldowns = try container.decodeIfPresent([String: Timestamp].self, forKey: .cooldowns) ?? [:]
         stoppedFollowing = try container.decodeIfPresent(Bool.self, forKey: .stoppedFollowing) ?? false
+        // What cannot be read is not on record: the stop is stamped anew, and the wait is the first one.
+        stoppedAt = ((try? container.decodeIfPresent(Timestamp.self, forKey: .stoppedAt)) ?? nil).flatMap { $0.isFinite ? $0 : nil }
+        lastResume = (try? container.decodeIfPresent(FollowResume.self, forKey: .lastResume)) ?? nil
     }
 }
 
@@ -597,6 +608,7 @@ private struct ExitFollowStepper {
         let statusBefore = s.status
 
         clampToClock()
+        resumeIfDue()
         updateGate()
         handle(event)
         expireRequests()
@@ -637,6 +649,36 @@ private struct ExitFollowStepper {
             let latestRecheck = now + recheckDelay
             if let at = check.recheckAt, at > latestRecheck { s.check?.recheckAt = latestRecheck }
         }
+    }
+
+    /// Following that stopped resumes by itself (0.4.0), as the helper's does and by the same
+    /// table (`HelperPolicy.resumeWait`): an hour after the stop, twice the last wait for a stop
+    /// within a day of such a resume, eight hours at most. It has to happen here too, and first:
+    /// this machine counts the region changes as strictly as the helper and before it, so it is
+    /// the one that stops, and the helper, which is then proposed nothing, never does. The pardon
+    /// is the manual check's: the changes that stopped it no longer count, the exit is unconfirmed,
+    /// and the next check follows the exit as it is now. What the helper makes of that proposal is
+    /// still the helper's to say, by its own count.
+    ///
+    /// The clock is not trusted to run forward: a stop "after now" is waited for from its own
+    /// time, unless it lies further ahead than a whole wait; then the wait starts again from now.
+    private mutating func resumeIfDue() {
+        guard s.persisted.stoppedFollowing, now.isFinite else { return }
+        guard let since = s.persisted.stoppedAt, since.isFinite else {
+            s.persisted.stoppedAt = now
+            return
+        }
+        let wait = HelperPolicy.resumeWait(stoppedAt: since, last: s.persisted.lastResume)
+        if since - now > wait {
+            s.persisted.stoppedAt = now
+            return
+        }
+        guard now - since >= wait else { return }
+        s.persisted.stoppedFollowing = false
+        s.persisted.stoppedAt = nil
+        s.persisted.lastResume = FollowResume(at: now, waited: wait)
+        s.regionChanges = []
+        s.status = .unconfirmed
     }
 
     private mutating func updateGate() {
@@ -758,6 +800,7 @@ private struct ExitFollowStepper {
         s.undecided = nil
         guard s.persisted.stoppedFollowing else { return }
         s.persisted.stoppedFollowing = false
+        s.persisted.stoppedAt = nil
         s.regionChanges = []
         s.status = .unconfirmed
     }
@@ -1057,8 +1100,10 @@ private struct ExitFollowStepper {
             if s.regionChanges.count > ExitFollow.regionChangesAllowed {
                 // An exit that keeps changing region would have the system zone say more than it
                 // hides: each change is seen by every running app and recorded where any app can
-                // read it. The user decides when to follow again.
+                // read it. The user decides when to follow again; left alone, the machine
+                // does after an hour, and ever more slowly (`resumeIfDue`).
                 s.persisted.stoppedFollowing = true
+                s.persisted.stoppedAt = now
                 conclude(.stoppedFollowing)
                 return
             }
@@ -1165,6 +1210,10 @@ private struct ExitFollowStepper {
             if check.phase == .recheckWait, let at = check.recheckAt { times.append(at) }
         } else if let next = nextCheck() {
             times.append(next)
+        }
+        // Stopped: nothing is asked, and the one thing to wake for is the resume.
+        if s.persisted.stoppedFollowing, let since = s.persisted.stoppedAt {
+            times.append(since + HelperPolicy.resumeWait(stoppedAt: since, last: s.persisted.lastResume))
         }
         // Everything that was due has been dealt with above, so this lies ahead. Should it not,
         // an immediate wake-up is still better than none.
