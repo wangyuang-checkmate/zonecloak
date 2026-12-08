@@ -25,6 +25,9 @@ final class AppHost: AgentHost {
     /// Ends the process for launchd's job (`AgentHost.leaveToJob`); the argument: the job's agent
     /// was asked for its window.
     var onLeaveToJob: ((Bool) -> Void)?
+    /// The protected apps as the helper last listed them: what a VPN's split-tunnel list is held
+    /// against (`ClientReader.read`).
+    var protectedApps: (() -> [ProtectedApp])?
 
     init(log: FileLog) {
         fileLog = log
@@ -51,9 +54,21 @@ final class AppHost: AgentHost {
 
     func readClient(full: Bool, completion: @escaping (ClientObservation) -> Void) {
         let reader = self.reader
+        let protected = protectedApps?() ?? []
         clientQueue.async {
-            let observation = reader.read(full: full)
+            let observation = reader.read(full: full, protectedApps: protected)
             DispatchQueue.main.async { completion(observation) }
+        }
+    }
+
+    /// A VPN with its own daemon: its status read again for the exit its daemon stands behind.
+    /// Answered once, on the main queue, also with nothing.
+    func readDaemonExit(clientID: String, completion: @escaping (IPAddress?) -> Void) {
+        let reader = self.reader
+        let protected = protectedApps?() ?? []
+        clientQueue.async {
+            let address = reader.daemonExit(clientID: clientID, protectedApps: protected)
+            DispatchQueue.main.async { completion(address) }
         }
     }
 

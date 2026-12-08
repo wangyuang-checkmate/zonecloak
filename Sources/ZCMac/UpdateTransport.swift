@@ -70,8 +70,15 @@ public enum UpdateDownloads {
         var hasher = CryptoKit.SHA256()
         var total = 0
         while true {
-            guard let chunk = try? handle.read(upToCount: 1 << 20) else { return nil }
-            if chunk.isEmpty { break }
+            // The end of the file reads as empty data or as none ([unverified] which); a failed
+            // read throws.
+            let read: Data?
+            do {
+                read = try handle.read(upToCount: 1 << 20)
+            } catch {
+                return nil
+            }
+            guard let chunk = read, !chunk.isEmpty else { break }
             total += chunk.count
             guard total <= cap else { return nil }
             hasher.update(data: chunk)

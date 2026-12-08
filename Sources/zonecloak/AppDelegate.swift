@@ -24,6 +24,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusMenu: StatusMenu!
     private var windowDriver: WindowDriver!
     private var mainWindow: MainWindowController!
+    /// 0.4.0: the user's notifications, the updater (its host is held here: the coordinator holds
+    /// it unowned) and what the agent does by itself.
+    private var notifier: Notifier!
+    private var updateHost: AgentUpdateHost!
+    private var updates: UpdateCoordinator?
+    private var automation: AgentAutomation!
+    /// The helper's public folder, where the result of an installed update appears; `nil` while
+    /// that folder is not there (looked for again by the sweep).
+    private var resultWatcher: DirectoryWatcher?
     private let zones = ZoneCatalog(names: TimeZone.knownTimeZoneIdentifiers)
     /// A file that is there while a window is being brought up. Found at a start, it says that
     /// the process ended in the middle of that, and the window is then not opened unasked.
@@ -137,8 +146,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         mainWindow = MainWindowController(model: windowDriver.model, home: store.home, log: { fileLog.write($0) })
         windowDriver.window = { [weak self] in self?.mainWindow.nsWindow }
         // Coming back to the window after a while: what it shows may be stale.
-        mainWindow.onFocus = { [weak self] in self?.windowDriver.prepareToShow() }
-        mainWindow.onClose = { [weak self] in self?.windowDriver.windowClosed() }
+        // The window in front or gone: what may be notified changes with it (`NotificationPolicy`).
+        mainWindow.onFocus = { [weak self] in
+            self?.windowDriver.prepareToShow()
+            self?.automation?.changed()
+        }
+        mainWindow.onClose = { [weak self] in
+            self?.windowDriver.windowClosed()
+            self?.automation?.changed()
+        }
         statusMenu = StatusMenu(state: { bridge.state() })
         statusMenu.onOpenWindow = { [weak self] in self?.showWindow(WindowRequest(), completion: { _ in }) }
         statusMenu.onQuit = { [weak self] in self?.agent.beginQuit(handover: false) {} }
@@ -173,11 +189,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self.endForJob(askedForWindow: askedForWindow)
             }
         }
+        setUpAutomation(bridge: bridge)
         agent.onChange = { [weak self] in
             MainActor.assumeIsolated {
                 guard let self = self else { return }
                 self.statusMenu.refresh()
                 if self.mainWindow.isVisible { self.windowDriver.refresh() }
+                self.automation.changed()
             }
         }
         MainMenu.install(language: agent.language, target: self, quit: #selector(quitFromMenu(_:)))
@@ -190,11 +208,77 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         try? FileManager.default.removeItem(at: windowMark)
         agent.start()
         statusMenu.refresh()
+        // The updater's first look (it decides itself whether a check is due), and the agent's
+        // own plans for what it may tell and restart.
+        wakeUpdates()
+        automation.changed()
 
         let decision = LaunchPolicy.windowAtLaunch(facts, loginGrace: grace)
         let show = !byLaunchd && decision.show
         log.write("window at start: \(show ? "yes" : "no") (\(byLaunchd ? "started by launchd as the agent" : decision.why))")
         if show { showWindow(WindowRequest(), completion: { _ in }) }
+    }
+
+    /// 0.4.0: notifications, the updater and the agent's own restarts, wired to the agent. The
+    /// updater has a channel only in a packaged app that states its repository.
+    private func setUpAutomation(bridge: AgentWindow) {
+        let fileLog: FileLog = log
+        let write: (String) -> Void = { fileLog.write($0) }
+        notifier = Notifier(log: write)
+        let appHost: AppHost = host
+        updateHost = AgentUpdateHost(store: store, userHome: NSHomeDirectory(), send: { [weak appHost] request, completion in
+            guard let appHost = appHost else { return completion(nil) }
+            appHost.send(request, completion: completion)
+        }, log: write)
+        automation = AgentAutomation(agent: agent, state: { bridge.state() }, windowFrontmost: { [weak self] in
+            guard let self = self else { return false }
+            return NSApplication.shared.isActive && self.mainWindow.isVisible
+        }, notifier: notifier, log: write)
+        // The protected apps as the helper last reported them, else as kept.
+        let protectedApps: () -> [ProtectedApp] = { [weak self] in
+            MainActor.assumeIsolated { () -> [ProtectedApp] in
+                guard let agent = self?.agent?.agent else { return [] }
+                return agent.helper?.protectedApps ?? agent.persisted.protectedApps
+            }
+        }
+        host.protectedApps = protectedApps
+        updateHost.protectedApps = protectedApps
+        updateHost.sessionEnding = { [weak self] in
+            MainActor.assumeIsolated { () -> Bool in self?.sessionIsEnding ?? false }
+        }
+        updateHost.onChange = { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self = self else { return }
+                self.statusMenu.refresh()
+                if self.mainWindow.isVisible { self.windowDriver.refresh() }
+            }
+        }
+        updateHost.onNotice = { [weak self] notice in
+            MainActor.assumeIsolated { self?.automation.updateNotice(notice, repository: CommandLineTool.repository) }
+        }
+        updateHost.onWake = { [weak self] in
+            MainActor.assumeIsolated { self?.updates?.wake() }
+        }
+        let coordinator = UpdateCoordinator(host: updateHost, fetcher: UpdateTransport(userHome: NSHomeDirectory()),
+                                            repository: CommandLineTool.repository, userHome: NSHomeDirectory(),
+                                            kept: store.loadUpdate(), startedAt: Date().timeIntervalSince1970,
+                                            jitter: Double.random(in: 0..<1))
+        updates = coordinator
+        agent.updates = coordinator
+    }
+
+    /// The updater looks again: something it decides by (the network, a protected app, the
+    /// session, a result of the helper's) may have changed.
+    private func wakeUpdates() {
+        updates?.wake()
+    }
+
+    /// Watches the helper's public folder for the result of an installed update, once it is there.
+    private func watchResults() {
+        guard resultWatcher == nil else { return }
+        resultWatcher = DirectoryWatcher(directory: URL(fileURLWithPath: HelperNames.publicDirectory)) { [weak self] in
+            MainActor.assumeIsolated { self?.wakeUpdates() }
+        }
     }
 
     /// Ends this process, which has left the agent to launchd's job and let go of the state
@@ -286,7 +370,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             MainActor.assumeIsolated {
                 guard let pid = pid else { return }
                 self?.agent.notice(.appLaunched(pid))
+                // A protected app that runs holds an update back.
+                self?.wakeUpdates()
             }
+        })
+        observers.append(workspace.addObserver(forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.wakeUpdates() }
         })
         // A logout, restart or shut down was asked for: nothing is frozen while the session ends
         // (a stopped app cannot answer the request to quit).
@@ -294,6 +383,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             MainActor.assumeIsolated {
                 self?.logoutAnnouncedAt = Date()
                 self?.agent.notice(.sessionEnding)
+                self?.wakeUpdates()
             }
         })
         // The user came back to this session (fast user switching): it goes on.
@@ -304,11 +394,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         })
         observers.append(workspace.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.agent.notice(.woke) }
+            MainActor.assumeIsolated {
+                self?.agent.notice(.woke)
+                self?.wakeUpdates()
+            }
         })
         network = NetworkWatch { [weak self] in
-            MainActor.assumeIsolated { self?.agent.notice(.networkChanged) }
+            MainActor.assumeIsolated {
+                self?.agent.notice(.networkChanged)
+                // Whether the tunnel is the default route decides whether the updater may fetch.
+                self?.wakeUpdates()
+            }
         }
+        watchResults()
         watcher = DirectoryWatcher(directory: store.inboxURL) { [weak self] in
             MainActor.assumeIsolated { self?.agent.pollInbox() }
         }
@@ -318,6 +416,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         RunLoop.main.add(sweeper, forMode: .common)
         timers.append(sweeper)
+        // The updater now and then, in case a change went unnoticed (the user's input that went
+        // quiet, a result whose folder appeared after the start).
+        let updateSweep = Timer(timeInterval: 300, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.watchResults()
+                self?.wakeUpdates()
+            }
+        }
+        RunLoop.main.add(updateSweep, forMode: .common)
+        timers.append(updateSweep)
         // launchctl bootout, a shutdown: what the agent stopped itself goes on before it ends, and
         // when the session is ending the helper hears so before this process goes.
         for number in [SIGTERM, SIGHUP] {
