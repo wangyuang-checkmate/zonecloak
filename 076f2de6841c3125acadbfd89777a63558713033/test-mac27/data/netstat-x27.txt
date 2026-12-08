@@ -1,0 +1,27 @@
+--- netstat -an -p tcp (as this user)
+exit: 0
+--- netstat -an (as this user)
+Active Multipath Internet connections
+Proto/ID  Flags      Local Address          Foreign Address        (state)    
+Active LOCAL (UNIX) domain sockets
+Address          Type   Recv-Q Send-Q            Inode             Conn             Refs          Nextref Addr
+8d5ed5c5f9abc158 stream      0      0                0 83c66b5cb54ada6f                0                0 /var/run/mDNSResponder
+83c66b5cb54ada6f stream      0      0                0 8d5ed5c5f9abc158                0                0
+9ceabdad6e1bded4 stream      0      0                0 2f65ef8fd5df6589                0                0 /var/run/mDNSResponder
+2f65ef8fd5df6589 stream      0      0                0 9ceabdad6e1bded4                0                0
+exit: 0
+--- netstat -an -p tcp (as root)
+Active Internet connections (including servers)
+Proto Recv-Q Send-Q  Local Address          Foreign Address        (state)    
+tcp4       0      0  127.0.0.1.18081        127.0.0.1.49173        CLOSE_WAIT 
+tcp4       0      0  127.0.0.1.49173        127.0.0.1.18081        FIN_WAIT_2 
+tcp4       0      0  127.0.0.1.18080        127.0.0.1.49172        CLOSE_WAIT 
+tcp4       0      0  127.0.0.1.49172        127.0.0.1.18080        FIN_WAIT_2 
+tcp4       0      0  127.0.0.1.18081        *.*                    LISTEN     
+tcp4       0      0  127.0.0.1.18080        *.*                    LISTEN     
+exit: 0
+--- the binary
+-r-xr-xr-x  1 root  wheel  712144 Sep 24 07:10 /usr/sbin/netstat
+--- lsof (as this user)
+COMMAND  PID   USER   FD   TYPE             DEVICE SIZE/OFF NODE NAME
+Python  1666 runner    3u  IPv4 0x8d7fb2d99f74c9cd      0t0  TCP 127.0.0.1:18080 (LISTEN)
