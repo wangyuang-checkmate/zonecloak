@@ -24,7 +24,13 @@
 #                  another payload, a certificate the intermediate did not sign): refused, and the
 #                  helper's log names that signature (envelopeSignature, chainSignature). A signature
 #                  check that said yes to everything would install them.
-#   swap          9.0.0 while the apps are frozen (a DNS server on this Mac that answers for real,
+#   staging        what the agent hands over is changed while the stand-in holds the archive half
+#                  sent (z3040.py's stall): the bundle's name a link to a file of root's, the bundle
+#                  made root's, a second name (hard link) for the archive, the updates folder
+#                  replaced by a link. The helper refuses each before it reads anything of it
+#                  (local: unreadable, never a provenance check; for the folder, its own log line),
+#                  and no stage, marker or job is left.
+#   swap         9.0.0 while the apps are frozen (a DNS server on this Mac that answers for real,
 #                  as z3_loopback_dns): check, download, the helper's verification, the swap, the
 #                  new helper and agent answer, the protected list and the pin are the new ones,
 #                  update.result says installed and the agent read it ("Updated to 9.0.0"), no job,
@@ -79,12 +85,15 @@ s = s.get("status", s) if isinstance(s, dict) else {}
 print(",".join(sorted(app.get("bundleID", "") for app in s.get("protectedApps", []))))' "$work/upd-ids.json"
 }
 
-# upd_serve ZIP SERVED VERSION BUNDLE  What the stand-in serves from now on: the channel's
-# manifest for ZIP under the name SERVED and VERSION, ZIP itself and BUNDLE as its provenance.
+# upd_serve ZIP SERVED VERSION BUNDLE [ROUTES OPTIONS...]  What the stand-in serves from now on: the
+# channel's manifest for ZIP under the name SERVED and VERSION, ZIP itself and BUNDLE as its
+# provenance (the options of `z3040.py routes`: a stall).
 upd_serve() {
-  python3 ci/z3040.py manifest --zip "$1" --name "$2" --version "$3" --out "$upd/stable.json" || return 1
-  python3 ci/z3040.py routes "$upd/routes.json" "stable.json=$upd/stable.json" "$2=$1" "$2.sigstore.json=$4" || return 1
-  z3_fact updateServed "name=$2" "version=$3" "zip=${1##*/}" "bundle=${4##*/}"
+  local zip="$1" served="$2" version="$3" bundle="$4"
+  shift 4
+  python3 ci/z3040.py manifest --zip "$zip" --name "$served" --version "$version" --out "$upd/stable.json" || return 1
+  python3 ci/z3040.py routes "$upd/routes.json" "$@" "stable.json=$upd/stable.json" "$served=$zip" "$served.sigstore.json=$bundle" || return 1
+  z3_fact updateServed "name=$served" "version=$version" "zip=${zip##*/}" "bundle=${bundle##*/}"
 }
 
 # upd_run CASE GATE WANT SECONDS  Asks the agent to check (and to install once something is
@@ -276,6 +285,8 @@ upd_restart_helper() {
 # runner (the helper's folder with the test trust goes with the helper there).
 update_clean_up() {
   [ -z "$upd_timeline_started" ] || { touch "$upd/timeline.stop" 2>/dev/null; upd_timeline_started=""; }
+  [ ! -d "$upd" ] || touch "$upd/stall.go" 2>/dev/null
+  upd_staging_undo folder "$HOME/Library/Application Support/ZoneCloak/updates" ""
   upd_stop_server
   upd_restore_hosts
   upd_restore_rule
@@ -364,6 +375,135 @@ z3_update_signatures() {
   upd_refused sig-other-key "$e2e/sig-other-key.zip" "$served" 9.0.0 "$e2e/sig-other-key.sigstore.json" "provenance: provenance" envelopeSignature || bad=1
   upd_refused sig-other-payload "$e2e/sig-other-payload.zip" "$served" 9.0.0 "$e2e/sig-other-payload.sigstore.json" "provenance: provenance" envelopeSignature || bad=1
   upd_refused sig-forged-cert "$e2e/sig-forged-cert.zip" "$served" 9.0.0 "$e2e/sig-forged-cert.sigstore.json" "provenance: provenance" chainSignature || bad=1
+  [ "$bad" -eq 0 ]
+}
+
+# upd_staging_change CASE DIR ZIPNAME BUNDLENAME  What is done to the agent's updates folder DIR while
+# the stand-in holds the archive half sent: the bundle is whole in the folder by then, and the
+# agent writes the rest of the archive through the descriptor it holds. It hands both to the
+# helper as soon as the archive is complete and is what the manifest says (it checks the archive
+# without following a link, as a file of its own; the bundle it does not look at again).
+upd_staging_change() {
+  local cname="$1" dir="$2" zn="$3" bn="$4"
+  case "$cname" in
+    link)
+      # The bundle's name is a link to a file of root's (a copy of the genuine bundle).
+      sudo -n install -o root -g wheel -m 644 "$dir/$bn" "$upd/root-bundle.json" || return 1
+      rm -f "$dir/$bn" && ln -s "$upd/root-bundle.json" "$dir/$bn" ;;
+    owner)
+      sudo -n chown root:wheel "$dir/$bn" ;;
+    hardlink)
+      # A second name for the archive: somebody else could change it through that one.
+      ln "$dir/$zn" "$dir/zc-ci-second-name" ;;
+    folder)
+      # The updates folder itself replaced by a link to a folder with the same files.
+      mv "$dir" "$dir.zc-ci" && ln -s "$dir.zc-ci" "$dir" ;;
+    *) return 1 ;;
+  esac
+}
+
+# upd_staging_undo CASE DIR BUNDLENAME  Whatever upd_staging_change left (the agent empties a real
+# updates folder after a refusal; never one behind a link).
+upd_staging_undo() {
+  local cname="$1" dir="$2" bn="$3"
+  case "$cname" in
+    link) rm -f "$dir/$bn"; sudo -n rm -f "$upd/root-bundle.json" ;;
+    owner) sudo -n rm -f "$dir/$bn" ;;
+    hardlink) rm -f "$dir/zc-ci-second-name" ;;
+    folder) if [ -L "$dir" ]; then rm -f "$dir"; rm -rf "$dir.zc-ci"; fi ;;
+  esac
+  return 0
+}
+
+# upd_staged_refusal CASE  One submission the helper must refuse while staging (`local: unreadable`),
+# before anything of it is copied, hashed or verified: the agent downloads bytes of their own
+# (it remembers a refused archive) and the folder is changed under it while the archive is half
+# sent (upd_staging_change).
+upd_staged_refusal() {
+  local cname="$1" bad=0 dir served zip status deadline last_install=-100 changed="" \
+        before_version before_helper before_submitted before_refused before_folder before_provenance
+  dir="$HOME/Library/Application Support/ZoneCloak/updates"
+  served="$(upd_name 9.0.0)"
+  zip="$upd/staging-$cname.zip"
+  cp "$(upd_zip 9.0.0)" "$zip" && printf 'staging %s' "$cname" >>"$zip" || return 1
+  before_version="$("$zc" version 2>&1)"
+  before_helper="$(cdhash_as_root "$helper")"
+  before_submitted="$(upd_helper_said "an update was submitted")"
+  before_refused="$(upd_helper_said "update refused (local: unreadable)")"
+  before_folder="$(upd_helper_said "the updates folder cannot be opened as the owner's without a link")"
+  before_provenance="$(upd_helper_said "the provenance check refused")"
+  rm -f "$upd/stall.reached" "$upd/stall.go"
+  upd_serve "$zip" "$served" 9.0.0 "$(upd_zip 9.0.0).sigstore.json" \
+    --stall "$served" --reached "$upd/stall.reached" --go "$upd/stall.go" --seconds 120 || return 1
+  : >"$data/z3-update-staging-$cname-status.txt"
+  status="$("$zc" update check 2>&1)" || { echo "$cname: zonecloak update check: $status"; touch "$upd/stall.go"; return 1; }
+  # Until the stand-in holds the archive half sent; then the change, then the rest of it.
+  deadline=$((SECONDS + 120))
+  until [ -e "$upd/stall.reached" ]; do
+    if [ "$SECONDS" -ge "$deadline" ]; then echo "$cname: the archive was not asked for within 120 s"; bad=1; break; fi
+    status="$("$zc" update status 2>&1)"
+    case "$status" in
+      "Version "*" is available"*)
+        if [ $((SECONDS - last_install)) -ge 15 ]; then "$zc" update install >/dev/null 2>&1; last_install=$SECONDS; fi ;;
+    esac
+    sleep 0.5
+  done
+  if [ "$bad" -eq 0 ]; then
+    if upd_staging_change "$cname" "$dir" "$served" "$served.sigstore.json"; then
+      changed=1
+    else
+      echo "$cname: the updates folder could not be changed"; bad=1
+    fi
+  fi
+  touch "$upd/stall.go"
+  z3_fact updateStaging "case=$cname" "changed:=$([ -n "$changed" ] && echo true || echo false)"
+  # The helper's refusal, and the agent's word on it.
+  deadline=$((SECONDS + 180))
+  while [ -n "$changed" ]; do
+    status="$("$zc" update status 2>&1)"
+    printf '%s\t%s\n' "$SECONDS" "$status" >>"$data/z3-update-staging-$cname-status.txt"
+    if [ "$(upd_helper_said "update refused (local: unreadable)")" -gt "$before_refused" ] \
+       && printf '%s\n' "$status" | grep -q -F "Something went wrong on this Mac"; then
+      break
+    fi
+    case "$status" in
+      *" is downloaded and will be installed"*)
+        if [ $((SECONDS - last_install)) -ge 15 ]; then "$zc" update install >/dev/null 2>&1; last_install=$SECONDS; fi ;;
+    esac
+    if [ "$SECONDS" -ge "$deadline" ]; then
+      echo "$cname: no refusal while staging within 180 s (last status: $status)"; bad=1; break
+    fi
+    sleep 2
+  done
+  upd_staging_undo "$cname" "$dir" "$served.sigstore.json"
+  [ -n "$changed" ] || return 1
+  # It reached the helper, which refused it before anything of it was read; for the folder, at the
+  # folder.
+  [ "$(upd_helper_said "an update was submitted")" -gt "$before_submitted" ] || { echo "$cname: nothing was handed to the helper"; bad=1; }
+  [ "$(upd_helper_said "update refused (local: unreadable)")" -gt "$before_refused" ] \
+    || { echo "$cname: the helper's log has no new line 'update refused (local: unreadable)'"; bad=1; }
+  [ "$(upd_helper_said "the provenance check refused")" -eq "$before_provenance" ] \
+    || { echo "$cname: the helper read the submission as far as its provenance: it took what it must not open"; bad=1; }
+  if [ "$cname" = folder ]; then
+    [ "$(upd_helper_said "the updates folder cannot be opened as the owner's without a link")" -gt "$before_folder" ] \
+      || { echo "$cname: the helper did not refuse the updates folder behind a link"; bad=1; }
+  else
+    [ "$(upd_helper_said "the updates folder cannot be opened as the owner's without a link")" -eq "$before_folder" ] \
+      || { echo "$cname: the helper refused the updates folder, not the file"; bad=1; }
+  fi
+  upd_unchanged "staging-$cname" "$before_version" "$before_helper" || bad=1
+  [ "$bad" -eq 0 ]
+}
+
+# Submitted files the helper must not take, whatever the agent handed over: a link in place of the
+# bundle (to a file of root's), a bundle of root's, an archive with a second name (hard link), the
+# updates folder replaced by a link.
+z3_update_staging() {
+  local bad=0 cname
+  [ -n "$upd_ready" ] || { not_run "the update scenario was not prepared"; return 1; }
+  for cname in link owner hardlink folder; do
+    upd_staged_refusal "$cname" || bad=1
+  done
   [ "$bad" -eq 0 ]
 }
 

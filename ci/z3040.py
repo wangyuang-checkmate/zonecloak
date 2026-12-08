@@ -21,8 +21,9 @@ ci/z3mullvad.sh). Python's standard library and an openssl command, nothing else
   z3040.py timeline-judge FILE [--frozen-throughout]
       Fails when the fixture ran while no helper was alive (or, with --frozen-throughout, ran at
       all); prints what the timeline shows.
-  z3040.py routes OUT NAME=FILE...
-      Writes the stand-in's routes file (atomically: the server reads it at every request).
+  z3040.py routes OUT [--stall NAME --reached FILE --go FILE [--seconds N]] NAME=FILE...
+      Writes the stand-in's routes file (atomically: the server reads it at every request), with
+      the stall of one file when asked.
   z3040.py fact --file JSON --key A/B/C
       One value of a JSON file (e2e.json), printed as text; exit 1 when it is not there.
   z3040.py mullvad-status --out FILE  < stdout of `mullvad status -j`
@@ -318,16 +319,27 @@ def mullvad_status(raw):
 
 # ---- small things for the shell ------------------------------------------------------------------------
 
-def write_routes(out, pairs):
+def write_routes(out, pairs, options=None):
+    options = options or {}
     files = {}
     for pair in pairs:
         name, sep, path = pair.partition("=")
         if not sep or not name or "/" in name:
             return False
         files[name] = os.path.abspath(path)
+    routes = {"files": files}
+    if "stall" in options:
+        if "/" in options["stall"] or not options.get("reached") or not options.get("go"):
+            return False
+        try:
+            seconds = float(options.get("seconds", "60"))
+        except ValueError:
+            return False
+        routes["stall"] = {"name": options["stall"], "reached": os.path.abspath(options["reached"]),
+                           "go": os.path.abspath(options["go"]), "seconds": seconds}
     temporary = out + ".new"
     with open(temporary, "w", encoding="utf-8") as handle:
-        json.dump({"files": files}, handle, indent=1, sort_keys=True)
+        json.dump(routes, handle, indent=1, sort_keys=True)
     os.replace(temporary, out)
     return True
 
@@ -392,7 +404,7 @@ def main(argv):
         print(json.dumps(verdict, sort_keys=True))
         return 0 if verdict["ok"] else 1
     if command == "routes" and len(positional) >= 1:
-        return 0 if write_routes(positional[0], positional[1:]) else 2
+        return 0 if write_routes(positional[0], positional[1:], options) else 2
     if command == "fact" and {"file", "key"} <= set(options):
         value = fact(options["file"], options["key"])
         if value is None:
