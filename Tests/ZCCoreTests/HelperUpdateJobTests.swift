@@ -42,6 +42,28 @@ final class HelperUpdateJobTests: XCTestCase {
         XCTAssertFalse(HelperUpdate.unpackedIsOneApp(["zonecloak.app"]))
     }
 
+    func testASubmittedFileMustBeTheOwnersOwnAndItsOnlyName() {
+        XCTAssertEqual(HelperUpdate.submittedShape(isRegularFile: true, bytes: 1200, fileOwner: 501, linkCount: 1, owner: 501),
+                       UpdateFileShape(isRegularFile: true, bytes: 1200))
+        XCTAssertNil(HelperUpdate.submittedShape(isRegularFile: true, bytes: 1200, fileOwner: 0, linkCount: 1, owner: 501), "root's")
+        XCTAssertNil(HelperUpdate.submittedShape(isRegularFile: true, bytes: 1200, fileOwner: 502, linkCount: 1, owner: 501))
+        XCTAssertNil(HelperUpdate.submittedShape(isRegularFile: true, bytes: 1200, fileOwner: 501, linkCount: 2, owner: 501), "two links")
+        XCTAssertNil(HelperUpdate.submittedShape(isRegularFile: true, bytes: 1200, fileOwner: 0, linkCount: 1, owner: 0))
+        XCTAssertEqual(HelperUpdate.submittedShape(isRegularFile: false, bytes: 96, fileOwner: 501, linkCount: 3, owner: 501),
+                       UpdateFileShape(isRegularFile: false, bytes: 96))
+        XCTAssertEqual(HelperUpdate.submittedShape(isRegularFile: true, bytes: -1, fileOwner: 501, linkCount: 1, owner: 501)?.bytes, 0)
+        // And then the portable rule on the shape.
+        let shape = HelperUpdate.submittedShape(isRegularFile: true, bytes: 1200, fileOwner: 502, linkCount: 1, owner: 501)
+        XCTAssertEqual(HelperUpdate.stagingFailure(zip: shape, bundle: UpdateFileShape(isRegularFile: true, bytes: 900)), .unreadable)
+    }
+
+    func testTheUpdatesFolderIsOpenedOneFolderAtATimeFromTheHome() {
+        XCTAssertEqual(HelperUpdate.updatesFolderParts(userHome: home), ["Library", "Application Support", "ZoneCloak", "updates"])
+        XCTAssertNil(HelperUpdate.updatesFolderParts(userHome: "/"))
+        XCTAssertNil(HelperUpdate.updatesFolderParts(userHome: "/Users/../sample"))
+        XCTAssertNil(HelperUpdate.updatesFolderParts(userHome: "Users/sample"))
+    }
+
     // MARK: The test trust
 
     func testTheTestTrustIsReadOnlyFromAFileOfRootsAlone() {
