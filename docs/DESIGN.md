@@ -599,3 +599,29 @@ DNS：
 - 第一轮完整矩阵：macOS 27 上更新全流程与反例全部通过；macOS 15、26 上本机 `/etc/hosts` 的改动 10 秒内没被 mDNSResponder 采用（DNS 指向 mihomo 的假 IP）→ 等到 60 秒、30 秒时重启 mDNSResponder；macOS 27 上 `security remove-trusted-cert` 等授权对话一直挂到任务超时 → 先开放 trust-settings 权限，每个钥匙串命令都加时限；三个系统上 curl 对已发布压缩包的地址报 `(3) URL rejected`：留下的诊断显示地址末尾成了步骤的标题——`ci/lib.sh` 的 `step()` 有个局部变量 `name`，bash 的作用域是动态的，它运行的函数读到的是这个局部变量而不是脚本的同名全局变量 → 改名，并加静态测试：CI 脚本的全局变量不得与 `step()`、`check()` 的局部变量同名。
 - 第二轮完整矩阵：更新全流程、反例、回滚在三个系统上全部通过。Mullvad 的安装包在停掉本次运行的 VPN 之后才下载，系统 DNS 指向的隧道已经没人回答（`Could not resolve host`）→ 先下载、验签，再停 VPN。
 - 第三轮完整矩阵（`848e566`）：三个系统各 85 步，84 步通过，1 步按设计跳过（管理员对话框只能真实点击才弹出；系统助手一侧的批准另由 H1-auth 一步实测）。Mullvad 2026.6：刚装好、没有账号时状态是 `disconnected`；没有账号时 `mullvad connect` 进入 `error`（阻断全部流量），`disconnect` 回到 `disconnected`；官方卸载脚本删除前会先询问，在后台运行时读不到标准输入，要用它自己的 `--yes`。
+
+## 12. 0.4.1 的规则
+
+### 登录项提醒按开机任务的实测状态
+
+- 0.4.0 的提醒只看“当前进程是不是 launchd 的任务拉起的”（启动时定死），launchd 拒绝 4 次后永久不再看，开关重新打开、而 launchd 要到下次登录才加载的任务没有人去加载：打开开关之后提醒一直挂着。
+- `LaunchPolicy.JobStanding`：`isTheJob` / `handingOver` / `switchedOff` / `notLoaded` / `refused` / `noJobFile` / `unknown`，由纯函数 `jobStanding` 依次判定：launchd 拉起的 → isTheJob；还没看过 → unknown；任务文件无效或程序不可执行 → noJobFile；别的状态目录的任务 → unknown；开关读不出 → unknown，关 → switchedOff；被拒 → refused；已加载、或本进程可交接、或在等自己 → handingOver；其余 → notLoaded。
+- “看”和“走”分开：代理一直看（手里有自己冻结的应用、欠着答复时也看；系统助手没装时不看；launchd 拉起的那一份不看）；交接只走 `whileRunning`，安全条件不变。
+- `jobStartsTheAgent`：在运行 → 是；已加载 → `kickstart`；任务文件在、开关**明确是开**（`switchedOff == false`）→ `launchctl bootstrap gui/<uid> <plist>`；其余不动。从不 `launchctl enable`。`CLI.agentJob` 在 `print` 失败时也读 `print-disabled`，这样才分得清“开着没加载”和“关着”。
+- 节奏（`JobLooks`）：不再永久放弃；每次被拒后等 10 s、60 s、300 s，之后每次 900 s；launchd 的回答变了、任务文件的时间戳变了、窗口出现或点“再检查一次”（`lookNow`）时忘掉退避。新写的任务文件先等 40 s（`loadSettle`：安装器的 `load_agent` 自己 `enable` + `bootstrap` 并重试，卸载器 `bootout` 后等 30 s，期间去加载会撞上它们），这期间算 handingOver、不提醒；同一个文件先看到关、后看到开（用户在“登录项”里打开），且文件写于 40 s 之前，不再等。等满 40 s 那一刻只看一次，之后回到慢节奏（每分钟），不会每 5 s 运行两次 `launchctl`。
+- 提醒：switchedOff → “在登录项中允许 ZoneCloak”；notLoaded、refused → “让 ZoneCloak 的后台任务重新运行”（打开登录项、再检查一次）；noJobFile → 安装命令；其余不提醒。窗口被拉到前面后，被拒的状态保持到 launchd 回答这次重看为止（不会闪成“交接中”）。状态变化记一行日志，只记名字。
+
+### 隐私
+
+- **DNS 探测不出隧道**：去掉经系统解析器（`getaddrinfo`）的那条路。回环地址上的服务器照旧直接用 UDP 问；别的服务器只在每一台此刻的路由都走隧道网卡时才问（`EnvironmentProbe.dnsServerIsInTunnel`，发之前现看），否则这次没有读数。锁只用回环服务器的读数（`LockPolicy.resolverIsTheClient`），所以冻结判断不变。
+- **更新闸门要求 DNS 也走隧道**：`UpdateSystemFacts.dnsThroughTunnel`，由 `UpdateDNSGate` 判定：每个服务器按环境检查的 `EnvironmentParse.dnsPath` 分类；回环服务器算 `.local`，只在系统助手在线、开着且锁里没有 `dnsUnknown`/`dnsOutsideTunnel` 时算数（不论解析器被绑到哪块网卡：0.3.1 的现场教训）；其余服务器看绑定和路由。自动检查和下载需要路由和 DNS 都走隧道；手动检查不满足时先问。`scutil --dns` 的读数在代理里留 5 s，网络变化或唤醒时作废。
+- **HostName**：原来没有设时，挂在“通用电脑名称”下一并设成通用的本地名；原值记成“没有值的条目”（仍是 `HelperOriginals.hostName`，不升记录的 schema：0.4.0 的系统助手读得懂，把它当成“记过、没东西可放回”）。还原用 `scutil --set HostName ""`（configd 的 scutil 对空参数不传名字给 `SCPreferencesSetHostName`），之后 `scutil --get HostName` 应说 “not set” [由 CI 核实]。你后来自己改的，三方比对后不动。
+- **首选语言**：挂在“地区格式跟随出口”下，只改每一项的地区子标签，语言、书写系统和其余部分保留；没有地区的项不加。地区隐含另一种书写系统时把原来的写明（取自 CLDR 的 likely subtags：zh 的 HK/MO/TW 是 Hant，pa 的 PK 是 Arab，sr 的 ME 是 Latn，uz 的 AF 是 Arab）。按国家只写一次（`languagesCountry`）；原值记在代理状态文件里单独的键 `languages` 下：0.4.0 的代理读到 `record` 里不认识的目标时会把整份 `record` 丢掉（连地区格式的原值一起），对不认识的键则忽略。还原三方比对。
+- **IPv6 一行**：系统助手对“没有公网 IPv6”和“只有 IPv6 的网络”都报 `pending`，线上不加字段（0.4.0 的代理解码是严格的）。所以“现在不需要”还要一份 10 分钟内的环境检查：网络有 IPv4、物理网卡上没有公网 IPv6。概览打开时，这一项在等、锁里没有 IPv6 的原因、又没有新的检查结果，就自己跑一次环境检查（只读本机的路由与网卡，不发包）。
+- **“一并冻结它启动的程序”**：说明写在每个开关下面，按 `FreezeScope` 的实际规则；列表底部只留“关掉开关需要管理员批准”。
+
+### 前向兼容（H）
+
+- `HelperOriginals`、`HelperFixState`、代理的 `AgentState`（及 `protection`、`automation`）、`AgentFixState`、`FixRecord`：读到不认识的键、修复名、状态或记录条目时原样保留、原样写回，从不解释、不执行、不还原（`UnknownKeys`、`JSONValue`）。0.4.0 形状的文件读写后逐字节不变（测试钉住）。这样 0.4.2 加了修复以后，即使回退到 0.4.1，原值也不丢。
+
+### 实测（0.4.1 的 CI，待填）
