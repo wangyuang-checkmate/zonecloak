@@ -19,7 +19,12 @@
 #                  agent says that the update does not match the published build, the window offers
 #                  no Terminal command, and nothing changed. Each uses bytes of its own: the agent
 #                  remembers a refused archive by its SHA-256 for seven days.
-#   swap           9.0.0 while the apps are frozen (a DNS server on this Mac that answers for real,
+#   signatures     three whole archives whose bundles are right in everything but ONE signature
+#                  (ci/mkattest.py: the envelope signed by another key, the certificate's key over
+#                  another payload, a certificate the intermediate did not sign): refused, and the
+#                  helper's log names that signature (envelopeSignature, chainSignature). A signature
+#                  check that said yes to everything would install them.
+#   swap          9.0.0 while the apps are frozen (a DNS server on this Mac that answers for real,
 #                  as z3_loopback_dns): check, download, the helper's verification, the swap, the
 #                  new helper and agent answer, the protected list and the pin are the new ones,
 #                  update.result says installed and the agent read it ("Updated to 9.0.0"), no job,
@@ -143,17 +148,23 @@ upd_window() {
   cat "$data/z3-update-$1-settings.txt" "$data/z3-update-$1-overview.txt" >"$work/upd-window.txt"
 }
 
-# upd_refused CASE ZIP SERVED VERSION BUNDLE REFUSAL  One archive the helper must refuse on its
-# provenance (REFUSAL as its log says it: "provenance: subjectMismatch").
+# upd_refused CASE ZIP SERVED VERSION BUNDLE REFUSAL [WHY]  One archive the helper must refuse on its
+# provenance (REFUSAL as its log says it: "provenance: subjectMismatch"); with WHY, the verifier's
+# own reason, as the helper's log names it ("the provenance check refused (envelopeSignature)").
 upd_refused() {
-  local cname="$1" zip="$2" served="$3" version="$4" bundle="$5" refusal="$6" bad=0 before_version before_helper said_before
+  local cname="$1" zip="$2" served="$3" version="$4" bundle="$5" refusal="$6" why="${7:-}" bad=0 before_version before_helper said_before why_before=0
   before_version="$("$zc" version 2>&1)"
   before_helper="$(cdhash_as_root "$helper")"
   said_before="$(upd_helper_said "update refused ($refusal)")"
+  [ -z "$why" ] || why_before="$(upd_helper_said "the provenance check refused ($why)")"
   upd_serve "$zip" "$served" "$version" "$bundle" || return 1
   upd_run "$cname" "$served" 'does not match the published build' 300 || bad=1
   [ "$(upd_helper_said "update refused ($refusal)")" -gt "$said_before" ] \
     || { echo "$cname: the helper's log has no new line 'update refused ($refusal)'"; bad=1; }
+  if [ -n "$why" ] && [ "$(upd_helper_said "the provenance check refused ($why)")" -le "$why_before" ]; then
+    echo "$cname: the helper's log has no new line 'the provenance check refused ($why)': refused for another reason, or not by the signature check"
+    bad=1
+  fi
   upd_unchanged "$cname" "$before_version" "$before_helper" || bad=1
   [ "$bad" -eq 0 ]
 }
@@ -283,7 +294,9 @@ z3_update_prepare() {
   for version in 9.0.0 8.9.9 9.1.0-dev 9.0.1; do
     [ -f "$(upd_zip "$version")" ] && [ -f "$(upd_zip "$version").sigstore.json" ] || { echo "not run: $(upd_name "$version") or its bundle is missing"; return 1; }
   done
-  for candidate in trust.json tampered.zip other-bytes.zip wrong-subject.sigstore.json older-as-newer.sigstore.json dev-as-release.sigstore.json; do
+  for candidate in trust.json tampered.zip other-bytes.zip wrong-subject.sigstore.json older-as-newer.sigstore.json dev-as-release.sigstore.json \
+                   sig-other-key.zip sig-other-key.sigstore.json sig-other-payload.zip sig-other-payload.sigstore.json \
+                   sig-forged-cert.zip sig-forged-cert.sigstore.json; do
     [ -f "$e2e/$candidate" ] || { echo "not run: $candidate is missing"; return 1; }
   done
   mkdir -p "$upd" || return 1
@@ -338,6 +351,19 @@ z3_update_lying_names() {
   upd_refused older-as-newer "$(upd_zip 8.9.9)" "$(upd_name 9.0.5)" 9.0.5 "$e2e/older-as-newer.sigstore.json" "provenance: subjectMismatch" || bad=1
   # 9.1.0-dev's bytes, attested and served as the release 9.1.0.
   upd_refused dev-as-release "$(upd_zip 9.1.0-dev)" "$(upd_name 9.1.0)" 9.1.0 "$e2e/dev-as-release.sigstore.json" "provenance: subjectMismatch" || bad=1
+  [ "$bad" -eq 0 ]
+}
+
+# One signature broken, everything else right: the archive is whole, its digest and 9.0.0's name
+# are what the bundle states, the identity is the trust's. Only the signature check can refuse
+# these, and the helper's log must name the signature it found broken.
+z3_update_signatures() {
+  local bad=0 served
+  [ -n "$upd_ready" ] || { not_run "the update scenario was not prepared"; return 1; }
+  served="$(upd_name 9.0.0)"
+  upd_refused sig-other-key "$e2e/sig-other-key.zip" "$served" 9.0.0 "$e2e/sig-other-key.sigstore.json" "provenance: provenance" envelopeSignature || bad=1
+  upd_refused sig-other-payload "$e2e/sig-other-payload.zip" "$served" 9.0.0 "$e2e/sig-other-payload.sigstore.json" "provenance: provenance" envelopeSignature || bad=1
+  upd_refused sig-forged-cert "$e2e/sig-forged-cert.zip" "$served" 9.0.0 "$e2e/sig-forged-cert.sigstore.json" "provenance: provenance" chainSignature || bad=1
   [ "$bad" -eq 0 ]
 }
 

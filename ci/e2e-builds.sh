@@ -19,6 +19,14 @@
 #   dev-as-release.sigstore.json   9.1.0-dev's bytes, attested under the name ZoneCloak-9.1.0-<b>.zip
 #   tampered.zip                   the 9.0.0 archive with one byte appended
 #   other-bytes.zip                the 9.0.0 archive with two other bytes appended
+#   sig-<case>.zip                 the 9.0.0 archive with a zip comment of its own (bytes of its own, and
+#                                  still a whole archive), and
+#   sig-<case>.sigstore.json       its bundle under 9.0.0's name with ONE signature broken and all else
+#                                  right (digest, name, version, identity): other-key (the envelope
+#                                  signed by a key that is not the certificate's), other-payload (the
+#                                  certificate's key signed another statement than the envelope
+#                                  carries), forged-cert (the certificate not signed by the
+#                                  intermediate). Only the signature check can refuse them.
 #
 # Bytes, not names, are what the agent remembers of a refused archive (seven days, by its SHA-256):
 # every refusal of the scenario uses bytes of its own, and none of them is 9.0.0's or 9.0.1's,
@@ -98,6 +106,24 @@ cp "$(zip_of 9.0.0)" "$out/tampered.zip" && printf 'x' >>"$out/tampered.zip" || 
 # Bytes of their own for the bundle of another artifact.
 cp "$(zip_of 9.0.0)" "$out/other-bytes.zip" && printf 'zc' >>"$out/other-bytes.zip" || exit 1
 
+# zip_variant SOURCE OUT COMMENT  The archive with COMMENT as its zip comment: other bytes, and
+# still an archive any unzip reads as the same files (the comment is the last field of the end
+# record, after which nothing follows).
+zip_variant() {
+  python3 - "$@" <<'PY'
+import struct, sys
+source, out, comment = sys.argv[1], sys.argv[2], sys.argv[3].encode()
+data = open(source, "rb").read()
+end = data.rfind(b"PK\x05\x06")
+if end < 0 or len(data) - end - 22 != struct.unpack("<H", data[end + 20:end + 22])[0]:
+    sys.exit("%s: no end record that ends the archive" % source)
+open(out, "wb").write(data[:end + 20] + struct.pack("<H", len(comment)) + comment)
+PY
+}
+for sig_case in other-key other-payload forged-cert; do
+  zip_variant "$(zip_of 9.0.0)" "$out/sig-$sig_case.zip" "zonecloak-ci $sig_case" || exit 1
+done
+
 # --- the throw-away trust and the bundles -------------------------------------------------------------
 # The first openssl that can make the trust and sign with it is used for everything.
 used=""
@@ -129,6 +155,9 @@ done
 sign "$(zip_of 8.9.9)" "$out/wrong-subject.sigstore.json" || ok=0
 sign "$(zip_of 8.9.9)" "$out/older-as-newer.sigstore.json" --subject-name "ZoneCloak-9.0.5-$builder.zip" || ok=0
 sign "$(zip_of 9.1.0-dev)" "$out/dev-as-release.sigstore.json" --subject-name "ZoneCloak-9.1.0-$builder.zip" || ok=0
+sign "$out/sig-other-key.zip" "$out/sig-other-key.sigstore.json" --subject-name "ZoneCloak-9.0.0-$builder.zip" --sign-with-other-key || ok=0
+sign "$out/sig-other-payload.zip" "$out/sig-other-payload.sigstore.json" --subject-name "ZoneCloak-9.0.0-$builder.zip" --sign-other-payload || ok=0
+sign "$out/sig-forged-cert.zip" "$out/sig-forged-cert.sigstore.json" --subject-name "ZoneCloak-9.0.0-$builder.zip" --forge-certificate-signature || ok=0
 if [ "$ok" -ne 1 ]; then
   e2e_status "not run: the bundles could not all be signed" "$used"
   exit 1
