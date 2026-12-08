@@ -598,3 +598,4 @@ DNS：
 - macOS 自带的 bash 3.2 在 UTF-8 语言环境下，`case` 模式里的 `[a-f]` 按排序规则也匹配大写字母（脚本测试在三个系统上都因此失败过）：脚本里的字符集一律逐个写出，静态测试禁止字母区间。
 - 第一轮完整矩阵：macOS 27 上更新全流程与反例全部通过；macOS 15、26 上本机 `/etc/hosts` 的改动 10 秒内没被 mDNSResponder 采用（DNS 指向 mihomo 的假 IP）→ 等到 60 秒、30 秒时重启 mDNSResponder；macOS 27 上 `security remove-trusted-cert` 等授权对话一直挂到任务超时 → 先开放 trust-settings 权限，每个钥匙串命令都加时限；三个系统上 curl 对已发布压缩包的地址报 `(3) URL rejected`：留下的诊断显示地址末尾成了步骤的标题——`ci/lib.sh` 的 `step()` 有个局部变量 `name`，bash 的作用域是动态的，它运行的函数读到的是这个局部变量而不是脚本的同名全局变量 → 改名，并加静态测试：CI 脚本的全局变量不得与 `step()`、`check()` 的局部变量同名。
 - 第二轮完整矩阵：更新全流程、反例、回滚在三个系统上全部通过。Mullvad 的安装包在停掉本次运行的 VPN 之后才下载，系统 DNS 指向的隧道已经没人回答（`Could not resolve host`）→ 先下载、验签，再停 VPN。
+- 第三轮完整矩阵（`848e566`）：三个系统各 85 步，84 步通过，1 步按设计跳过（管理员对话框只能真实点击才弹出；系统助手一侧的批准另由 H1-auth 一步实测）。Mullvad 2026.6：刚装好、没有账号时状态是 `disconnected`；没有账号时 `mullvad connect` 进入 `error`（阻断全部流量），`disconnect` 回到 `disconnected`；官方卸载脚本删除前会先询问，在后台运行时读不到标准输入，要用它自己的 `--yes`。
