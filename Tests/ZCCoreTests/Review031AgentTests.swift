@@ -382,7 +382,7 @@ final class Review031AgentTests: XCTestCase {
         let frozen = HelperStatus(record: record, lock: LockState(frozen: true, reasons: [.exitUnconfirmed], since: 0), exit: .unconfirmed,
                                   fixes: [:], cannotHide: [])
         func advice(_ exit: ExitFollowStatus, keepsMoving: Bool) -> [Advice] {
-            ProtectionSnapshot(helper: frozen, client: nil, exit: exit, dnsFakeIP: true, helperSilentFor: 0, agentIsLoginItem: true,
+            ProtectionSnapshot(helper: frozen, client: nil, exit: exit, dnsFakeIP: true, helperSilentFor: 0, agentJob: .isTheJob,
                                exitKeepsMoving: keepsMoving).whatToDo
         }
         XCTAssertEqual(advice(.failed(.exitMoved), keepsMoving: false), [], "once: the next check settles it")
@@ -394,7 +394,7 @@ final class Review031AgentTests: XCTestCase {
         record.enabled = false
         let off = HelperStatus(record: record, lock: LockState(frozen: false, since: 0), exit: .unconfirmed, fixes: [:], cannotHide: [])
         XCTAssertEqual(ProtectionSnapshot(helper: off, client: nil, exit: .failed(.exitMoved), dnsFakeIP: true, helperSilentFor: 0,
-                                          agentIsLoginItem: true, exitKeepsMoving: true).whatToDo, [])
+                                          agentJob: .isTheJob, exitKeepsMoving: true).whatToDo, [])
     }
 
     // MARK: - LOCK-5, WINDOW-7: a copy that is not installed freezes nothing

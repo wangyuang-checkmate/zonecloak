@@ -108,8 +108,17 @@ public enum LaunchPolicy {
     /// before.
     public static func jobRunsTheAgent(_ job: AgentJob, stateHome: URL, homeDirectory: String,
                                        isExecutable: (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }) -> Bool {
-        guard job.loaded, job.switchedOff == false, let file = job.file, isExecutable(file.program) else { return false }
-        return samePath(Store.defaultHome(environment: file.environment, homeDirectory: homeDirectory), stateHome)
+        job.loaded && jobCanRunTheAgent(job, stateHome: stateHome, homeDirectory: homeDirectory, isExecutable: isExecutable)
+    }
+
+    /// The same, loaded or not (0.4.1): the job's file is there and the agent's, its program is
+    /// there, it hands its agent this state directory, and launchd's listing says plainly that it
+    /// is switched on. A job switched on in Login Items that launchd has not loaded (it loads it
+    /// at the next login) is such a job: an agent that runs loads it (`jobStartsTheAgent`). One
+    /// whose switch cannot be read is not.
+    public static func jobCanRunTheAgent(_ job: AgentJob, stateHome: URL, homeDirectory: String,
+                                         isExecutable: (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }) -> Bool {
+        JobReading(job, stateHome: stateHome, homeDirectory: homeDirectory, isExecutable: isExecutable).canRunTheAgent
     }
 
     /// Two directories by their paths, whatever slashes end them.
@@ -172,8 +181,17 @@ public enum LaunchPolicy {
     /// already is not relied on: review INSTALL-7); one that does not run is started now
     /// (`kickstart`, `false` when launchd refused). For a job read before the state directory was
     /// taken; one read while the reader held it is not taken at its word (`leaveToJob`).
-    public static func jobStartsTheAgent(_ job: AgentJob, kickstart: () -> Bool) -> Bool {
-        job.running || kickstart()
+    ///
+    /// 0.4.1: a job launchd has not loaded, whose switch reads plainly as on, is loaded
+    /// (`launchctl bootstrap`; `false` when launchd refused), and launchd starts its agent then
+    /// (RunAtLoad). Nothing else is ever asked: a job switched off, or whose switch cannot be read,
+    /// is left as it is, and nothing here ever switches a job on (`launchctl enable`): that is the
+    /// user's choice in Login Items.
+    public static func jobStartsTheAgent(_ job: AgentJob, kickstart: () -> Bool, bootstrap: () -> Bool) -> Bool {
+        if job.running { return true }
+        if job.loaded { return kickstart() }
+        if job.file != nil, job.switchedOff == false { return bootstrap() }
+        return false
     }
 
     /// How leaving the agent to launchd's job ended (`leaveToJob`).
@@ -209,7 +227,7 @@ public enum LaunchPolicy {
     /// seconds later (second review round). The kickstart comes after the wait and not at once:
     /// asked while the bouncing agent is still on its way out, launchd would do nothing.
     public static func leaveToJob(store: Store, job: AgentJob, askForWindow: Bool, origin: Store.StartOrigin, heldAtTheRead: Bool = false,
-                                  kickstart: () -> Bool,
+                                  kickstart: () -> Bool, bootstrap: () -> Bool,
                                   now: () -> Timestamp = { Date().timeIntervalSince1970 }, makeID: () -> String = { UUID().uuidString },
                                   pid: Int32 = getpid(), isAlive: (Int32) -> Bool = Store.isAlive,
                                   sleep: (Double) -> Void = { Thread.sleep(forTimeInterval: $0) }) -> Leaving {
@@ -226,7 +244,7 @@ public enum LaunchPolicy {
             }
             job.running = false
         }
-        if jobStartsTheAgent(job, kickstart: kickstart) { return .left(askedForWindow: wish != nil) }
+        if jobStartsTheAgent(job, kickstart: kickstart, bootstrap: bootstrap) { return .left(askedForWindow: wish != nil) }
         let outcome = store.beginAppStart(origin: origin, now: now, pid: pid, isAlive: isAlive, sleep: sleep)
         guard outcome == .run else { return .lost(outcome, askedForWindow: wish.map { store.hasRequest(id: $0.id) } ?? false) }
         if let wish = wish { store.withdraw(id: wish.id) }
@@ -275,6 +293,14 @@ public enum LaunchPolicy {
     /// not run the agent for it (switched off in Login Items, or set up for another state
     /// directory): the looks come with every look for the helper only while something may be
     /// about to change, and once a minute after that.
+    ///
+    /// 0.4.1 (U15.1 A): looking and leaving are apart. The looks go on for as long as the agent
+    /// runs, also while it may not leave (it holds the apps it stopped itself, or owes an answer),
+    /// so that what the window says of the job is current (`JobStanding`). What waits after a
+    /// refusal is asking launchd to start the job (`mayStart`), longer each time (`retryPauses`)
+    /// and never for good: launchd's answer may change with the next login, an installer run, a
+    /// switch in Login Items. Whatever may have changed it (another answer from launchd, the job's
+    /// file written anew, the window opened, the user's "Check Again") starts the count afresh.
     public struct JobLooks: Equatable, Sendable {
         /// Looks that may find the same job that does not run the agent, one after the other,
         /// before they slow down: a minute's worth at the pace of the looks for the helper. The
@@ -283,19 +309,19 @@ public enum LaunchPolicy {
         public static let eagerLooks = 12
         /// How long after such a look the next one comes, once they have slowed down.
         public static let slowInterval = 60.0
-        /// How long after a kickstart that launchd refused the job is looked at again, and how
-        /// many times it is tried again in one run. The refusal may be a passing one: the
-        /// installer taking the job out of launchd between the look and the kickstart. It loads
-        /// the job again after its administrator's part (seconds to minutes) and then waits some
-        /// twenty seconds for this copy to leave. The first refusal of a run is followed up after
-        /// ten seconds, so that a job loaded again by then is taken at the next look; a job still
-        /// out of launchd is asked nothing and counts no refusal. Later refusals of the same run
-        /// are followed up a minute on.
-        public static let firstRetryPause = 10.0
-        public static let retryPause = 60.0
-        public static let retries = 3
+        /// How long after a start of the job that launchd refused it is asked again: after the
+        /// first refusal soon (the installer may have taken the job out of launchd between the look
+        /// and the kickstart, and once it has loaded it again it waits some twenty seconds for this
+        /// copy to leave), then a minute on, five minutes on, and every fifteen minutes from then on.
+        public static let retryPauses: [Double] = [10, 60, 300, 900]
+        /// How long a job that launchd has not loaded, and whose switch reads as on, has to be
+        /// seen so before this agent loads it (`launchctl bootstrap`). The installer and the
+        /// uninstaller take the job out of launchd and put it back themselves, within seconds of
+        /// writing its file or switching it on; loaded by this agent in that moment, their own
+        /// bootstrap would fail. Counted afresh whenever the job's file is written anew.
+        public static let loadSettle = 40.0
 
-        /// What decides whether the job runs the agent, of the last job that did not. Not whether
+        /// What decides whether the job runs the agent, of the last job looked at. Not whether
         /// its process ran at that moment: launchd's agent comes and goes next to this one.
         private struct Answer: Equatable, Sendable {
             var file: AgentJobFile?
@@ -303,22 +329,47 @@ public enum LaunchPolicy {
             var switchedOff: Bool?
         }
         private var lastAnswer: Answer?
+        /// The answer of the last look, kept when the looks are made eager (unlike `lastAnswer`):
+        /// what tells another answer, which forgets the refusals.
+        private var previousAnswer: Answer?
         private var sameAnswers = 0
         /// The job's file as it was at the last look for it (`jobFileStamp`); not looked at yet.
         private var fileStamp: Double??
         private var slowUntil = 0.0
-        private var pausedUntil = 0.0
-        /// Kickstarts launchd refused in this run.
+        /// No start is asked of launchd before this awake time (the pause after a refusal).
+        private var startPausedUntil = 0.0
+        /// A look at the end of that pause, for when the looks have slowed down by then.
+        private var retryAt: Double?
+        /// Since when the job has been seen switched on and not loaded, one this agent could leave
+        /// the agent to: when `loadSettle` began.
+        private var notLoadedSince: Double?
+        /// Starts launchd refused since the job's answer last changed. Never a reason to stop asking.
         public private(set) var refusals = 0
 
         public init() {}
 
-        /// launchd refused more often than is tried again: the job is left alone for this run.
-        public var givenUp: Bool { refusals > JobLooks.retries }
-
         /// Whether a look is due at this awake time.
         public func due(at mono: Double) -> Bool {
-            !givenUp && mono >= max(slowUntil, pausedUntil)
+            if mono >= slowUntil { return true }
+            if let retry = retryAt, mono >= retry { return true }
+            if let since = notLoadedSince, mono >= since + JobLooks.loadSettle { return true }
+            return false
+        }
+
+        /// Whether launchd may be asked to start the job at this awake time: not within the pause
+        /// after a refusal.
+        public func mayStart(at mono: Double) -> Bool {
+            mono >= startPausedUntil
+        }
+
+        /// Whether a job seen switched on and not loaded has been seen so for `loadSettle`.
+        public func loadSettled(at mono: Double) -> Bool {
+            notLoadedSince.map { mono >= $0 + JobLooks.loadSettle } ?? false
+        }
+
+        /// How long this agent waits before it asks launchd again, after the refusals so far.
+        public var currentPause: Double? {
+            refusals == 0 ? nil : JobLooks.retryPauses[min(refusals, JobLooks.retryPauses.count) - 1]
         }
 
         /// The system helper was found installed: the installer is at work, and its job for the
@@ -327,12 +378,31 @@ public enum LaunchPolicy {
             lookEagerly()
         }
 
+        /// What kept this agent from leaving is over (the apps it held, an answer it owed): the job
+        /// is looked at now rather than at the slow pace. A pause after a refusal stays.
+        public mutating func freeToLeave() {
+            lookEagerly()
+        }
+
+        /// The window was opened, or the user asked to check again: looked at now, and launchd may
+        /// be asked at once, whatever it refused before.
+        public mutating func lookNow() {
+            lookEagerly()
+            forgetRefusals()
+        }
+
         /// The job's file as it is now. Written anew, or gone, or there for the first time: the
         /// installer (or the uninstaller) is at work, with the helper in place all along, so no
         /// arrival of the helper tells. Looked at now, and eagerly again: the installer waits
         /// some twenty seconds for a copy that runs from elsewhere to leave the agent to the job.
+        /// What launchd refused was refused of another file; and a job not loaded is given its
+        /// `loadSettle` again, for the installer to load it itself.
         public mutating func note(fileStamp stamp: Double?) {
-            if let known = fileStamp, known != stamp { lookEagerly() }
+            if let known = fileStamp, known != stamp {
+                lookEagerly()
+                forgetRefusals()
+                notLoadedSince = nil
+            }
             fileStamp = .some(stamp)
         }
 
@@ -342,23 +412,137 @@ public enum LaunchPolicy {
             slowUntil = 0
         }
 
-        /// A look's answer. A job that runs the agent is looked at with every look for the helper
-        /// until this agent has left (it may have to give an answer first, or to wait for the
-        /// helper to take the apps over). One that does not is looked at eagerly while the answer
-        /// is new, then once a minute for as long as it stays the same.
-        public mutating func found(_ job: AgentJob, runsTheAgent: Bool, at mono: Double) {
-            guard !runsTheAgent else { return lookEagerly() }
+        private mutating func forgetRefusals() {
+            refusals = 0
+            startPausedUntil = 0
+            retryAt = nil
+        }
+
+        /// A look's answer. `canTakeOver`: the job runs the agent for this state directory, or can
+        /// once loaded (`jobCanRunTheAgent`). `waiting`: this agent may not leave yet (it holds the
+        /// apps it stopped itself, or owes an answer). A job that can take over from an agent free
+        /// to leave is looked at with every look for the helper until this agent has left, unless
+        /// launchd refused it: then the pause after the refusal decides when it is asked again. Any
+        /// other job is looked at eagerly while its answer is new, then once a minute for as long
+        /// as it stays the same. Another answer than the last one (loaded, switched on or off,
+        /// another file) forgets what launchd refused.
+        public mutating func found(_ job: AgentJob, canTakeOver: Bool, waiting: Bool, at mono: Double) {
             let answer = Answer(file: job.file, loaded: job.loaded, switchedOff: job.switchedOff)
+            let changed = previousAnswer != nil && answer != previousAnswer
+            previousAnswer = answer
+            if changed { forgetRefusals() }
+            if let retry = retryAt, mono >= retry { retryAt = nil }
+            if canTakeOver, !job.loaded {
+                if changed || notLoadedSince == nil { notLoadedSince = mono }
+            } else {
+                notLoadedSince = nil
+            }
+            if canTakeOver, !waiting, refusals == 0 { return lookEagerly() }
             sameAnswers = answer == lastAnswer ? sameAnswers + 1 : 1
             lastAnswer = answer
             slowUntil = sameAnswers >= JobLooks.eagerLooks ? mono + JobLooks.slowInterval : 0
         }
 
-        /// launchd refused to start the job, and this agent took the state directory again.
+        /// launchd refused to start (or load) the job, and this agent took the state directory again.
         public mutating func refused(at mono: Double) {
             refusals += 1
-            pausedUntil = mono + (refusals == 1 ? JobLooks.firstRetryPause : JobLooks.retryPause)
+            startPausedUntil = mono + (currentPause ?? 0)
+            retryAt = startPausedUntil
         }
+    }
+
+    // MARK: Where the job stands (0.4.1, U15.1 A)
+
+    /// Where launchd's job for the agent stands, as this process last measured it: what the
+    /// window says about it (`ProtectionSnapshot`, `Advice`), and what the log says when it
+    /// changes. Measured, not assumed: up to 0.4.0 the window went by how this process was
+    /// started, fixed at its start, and kept asking for a login item that had been switched on.
+    public enum JobStanding: String, Equatable, Sendable, CaseIterable {
+        /// This process is launchd's agent.
+        case isTheJob
+        /// The job runs the agent for this state directory, or can once loaded, and this process
+        /// leaves it the agent: now, or once nothing holds it here (the apps it stopped itself, an
+        /// answer it owes), or once a job not loaded has been seen so for `JobLooks.loadSettle`.
+        case handingOver
+        /// launchd's listing says the job is switched off ("Allow in the Background" off in Login
+        /// Items): the user's choice, which this process never changes.
+        case switchedOff
+        /// Switched on, and launchd has not loaded it, and this process does not load it.
+        case notLoaded
+        /// launchd refused to start or load it when this process asked, and nothing has changed
+        /// since (it is asked again after a pause).
+        case refused
+        /// There is no job file, or not the agent's, or its program is not there: the installation
+        /// is incomplete.
+        case noJobFile
+        /// Not known: not looked at yet, the switch could not be read, or the job is set up for
+        /// another state directory. Nothing is said about it.
+        case unknown
+    }
+
+    /// One look at the job, reduced to what its standing goes by.
+    public struct JobReading: Equatable, Sendable {
+        /// The job file is there and is the agent's (`AgentJobFile`).
+        public var fileValid: Bool
+        /// Its program is there to run.
+        public var programExecutable: Bool
+        /// It hands its agent this process's state directory.
+        public var sameStateDirectory: Bool
+        public var loaded: Bool
+        /// `nil` when launchd's listing could not be read: never taken for on, nor for off.
+        public var switchedOff: Bool?
+        public var running: Bool
+
+        public init(fileValid: Bool, programExecutable: Bool, sameStateDirectory: Bool, loaded: Bool, switchedOff: Bool?,
+                    running: Bool = false) {
+            self.fileValid = fileValid
+            self.programExecutable = programExecutable
+            self.sameStateDirectory = sameStateDirectory
+            self.loaded = loaded
+            self.switchedOff = switchedOff
+            self.running = running
+        }
+
+        public init(_ job: AgentJob, stateHome: URL, homeDirectory: String,
+                    isExecutable: (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }) {
+            fileValid = job.file != nil
+            programExecutable = job.file.map { isExecutable($0.program) } ?? false
+            sameStateDirectory = job.file.map {
+                LaunchPolicy.samePath(Store.defaultHome(environment: $0.environment, homeDirectory: homeDirectory), stateHome)
+            } ?? false
+            loaded = job.loaded
+            switchedOff = job.switchedOff
+            running = job.running
+        }
+
+        /// Whether the job runs the agent for this state directory, or can once loaded.
+        public var canRunTheAgent: Bool {
+            fileValid && programExecutable && sameStateDirectory && switchedOff == false
+        }
+    }
+
+    /// Where the job stands for a process, from its last look at the job (`nil`: none yet).
+    /// - Parameters:
+    ///   - waitsForItself: this process may not leave yet: it holds the apps it stopped itself, or
+    ///     owes an answer.
+    ///   - mayHandOver: this process leaves the agent to a job that can take over, once nothing
+    ///     holds it here (the system helper is installed, and it is not on its way out).
+    ///   - refused: launchd refused this process's last start of the job, and the job's answer has
+    ///     not changed since.
+    public static func jobStanding(startedByLaunchd: Bool, reading: JobReading?, waitsForItself: Bool, mayHandOver: Bool,
+                                   refused: Bool) -> JobStanding {
+        if startedByLaunchd { return .isTheJob }
+        guard let reading = reading else { return .unknown }
+        guard reading.fileValid, reading.programExecutable else { return .noJobFile }
+        guard reading.sameStateDirectory else { return .unknown }
+        switch reading.switchedOff {
+        case nil: return .unknown
+        case true?: return .switchedOff
+        case false?: break
+        }
+        if refused { return .refused }
+        if reading.loaded || mayHandOver || waitsForItself { return .handingOver }
+        return .notLoaded
     }
 }
 

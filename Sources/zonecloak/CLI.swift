@@ -55,17 +55,19 @@ enum CommandLineTool {
     /// ~/Library/LaunchAgents, `launchctl print` (`agent_loaded`; its "state" line says whether
     /// the job's process runs) and `launchctl print-disabled` (`switched_off`).
     /// `LaunchPolicy.jobRunsTheAgent` decides what that means. Without the file no tool is run.
+    /// 0.4.1: the listing is read also when launchd does not have the job, so that a job switched
+    /// on in Login Items that launchd has not loaded can be told from one switched off
+    /// (`LaunchPolicy.JobStanding`). A listing that cannot be read is `nil`: neither on nor off.
     static func agentJob() -> AgentJob {
         let label = HelperNames.agentLabel
-        let path = NSHomeDirectory() + "/Library/LaunchAgents/\(label).plist"
+        let path = LaunchPolicy.jobFilePath(homeDirectory: NSHomeDirectory())
         guard let file = FileManager.default.contents(atPath: path).flatMap(AgentJobFile.init(plist:)) else { return .notInstalled }
         let domain = "gui/\(getuid())"
         let printed = SystemFacts.run("/bin/launchctl", ["print", "\(domain)/\(label)"], timeout: 10)
-        guard printed.status == 0 else { return AgentJob(file: file, loaded: false, switchedOff: nil) }
         let listing = SystemFacts.run("/bin/launchctl", ["print-disabled", domain], timeout: 10)
-        return AgentJob(file: file, loaded: true,
-                        switchedOff: listing.status == 0 ? LaunchPolicy.isSwitchedOff(listing: listing.output, label: label) : nil,
-                        running: LaunchPolicy.isRunning(printed: printed.output))
+        let switchedOff = listing.status == 0 ? LaunchPolicy.isSwitchedOff(listing: listing.output, label: label) : nil
+        guard printed.status == 0 else { return AgentJob(file: file, loaded: false, switchedOff: switchedOff) }
+        return AgentJob(file: file, loaded: true, switchedOff: switchedOff, running: LaunchPolicy.isRunning(printed: printed.output))
     }
 
     /// Has launchd start the agent's job now. Without -k: an agent of the job's that runs is left
@@ -74,6 +76,16 @@ enum CommandLineTool {
     /// held that did not take it within `LaunchPolicy.bounceWait` (that process was on its way out).
     static func kickstartAgentJob() -> Bool {
         SystemFacts.run("/bin/launchctl", ["kickstart", "gui/\(getuid())/\(HelperNames.agentLabel)"], timeout: 10).status == 0
+    }
+
+    /// Has launchd load the agent's job from its file in ~/Library/LaunchAgents, as the installer
+    /// does (`load_agent`), and so start its agent (RunAtLoad). Asked only of a job whose file is
+    /// the agent's, that launchd does not have, and whose switch reads plainly as on
+    /// (`LaunchPolicy.jobStartsTheAgent`): never `launchctl enable`, which is the user's switch.
+    /// `false` when launchd refused, or did not answer within ten seconds.
+    static func bootstrapAgentJob() -> Bool {
+        let path = LaunchPolicy.jobFilePath(homeDirectory: NSHomeDirectory())
+        return SystemFacts.run("/bin/launchctl", ["bootstrap", "gui/\(getuid())", path], timeout: 10).status == 0
     }
 
     static func run(arguments: [String]) -> Never {
@@ -95,6 +107,7 @@ enum CommandLineTool {
             homeDirectory: NSHomeDirectory(),
             agentJob: { agentJob() },
             kickstartJob: { kickstartAgentJob() },
+            bootstrapJob: { bootstrapAgentJob() },
             startApp: { startApp(environment) },
             restoreOffline: { store in
                 // The agent's own fixes and what 0.2.x left, with no agent running (the uninstaller).

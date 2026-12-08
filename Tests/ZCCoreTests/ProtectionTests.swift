@@ -23,10 +23,10 @@ final class ProtectionTests: XCTestCase {
     }
 
     private func snapshot(_ status: HelperStatus?, client: ClientObservation? = nil, exit: ExitFollowStatus = .confirmed("Asia/Tokyo"),
-                          dnsFakeIP: Bool? = true, silent: Double? = nil, loginItem: Bool? = true,
+                          dnsFakeIP: Bool? = true, silent: Double? = nil, job: LaunchPolicy.JobStanding? = .isTheJob,
                           restart: [BundleID] = []) -> ProtectionSnapshot {
         ProtectionSnapshot(helper: status, client: client ?? read(), exit: exit, dnsFakeIP: dnsFakeIP, helperSilentFor: silent,
-                           agentIsLoginItem: loginItem, appsToRestart: restart)
+                           agentJob: job, appsToRestart: restart)
     }
 
     // MARK: - Protected, frozen, off
@@ -103,7 +103,7 @@ final class ProtectionTests: XCTestCase {
     /// says so and freezes nothing; installing is the one thing to do (field review INST-1).
     func testACopyThatWasNeverInstalledSaysSoAndFreezesNothing() {
         let view = ProtectionSnapshot(helper: nil, client: read(), exit: .unconfirmed, dnsFakeIP: nil, helperSilentFor: 60,
-                                      agentIsLoginItem: false, helperInstalled: false)
+                                      agentJob: .switchedOff, helperInstalled: false)
         XCTAssertEqual(view.helperInstalled, false)
         XCTAssertFalse(view.agentFreezes)
         XCTAssertFalse(view.frozen)
@@ -256,11 +256,11 @@ final class ProtectionTests: XCTestCase {
         // spreads its connections over several nodes: one node is the step (field review LOCK-4).
         XCTAssertEqual(snapshot(helper(), exit: .failed(.exitMoved)).whatToDo, [], "the next check settles it")
         XCTAssertEqual(ProtectionSnapshot(helper: helper(), client: read(), exit: .failed(.exitMoved), dnsFakeIP: true, helperSilentFor: nil,
-                                          agentIsLoginItem: true, exitKeepsMoving: true).whatToDo, [.pinOneNode])
+                                          agentJob: .isTheJob, exitKeepsMoving: true).whatToDo, [.pinOneNode])
         XCTAssertEqual(snapshot(helper(), exit: .stoppedFollowing).whatToDo, [.followAgain])
         XCTAssertEqual(snapshot(helper(following: .stopped)).whatToDo, [.followAgain])
-        XCTAssertEqual(snapshot(helper(), loginItem: false).whatToDo, [.enableAgentInLoginItems])
-        XCTAssertEqual(snapshot(helper(), loginItem: nil).whatToDo, [])
+        XCTAssertEqual(snapshot(helper(), job: .switchedOff).whatToDo, [.enableAgentInLoginItems])
+        XCTAssertEqual(snapshot(helper(), job: nil).whatToDo, [])
         // While the helper is gone too.
         XCTAssertEqual(snapshot(nil, client: read(.rule, tun: false), silent: 40).whatToDo,
                        [.enableHelperInLoginItems, .turnOnTUN, .switchClientToGlobal])
@@ -269,11 +269,49 @@ final class ProtectionTests: XCTestCase {
     func testTheAdviceComesMostPressingFirstAndEachOnce() {
         let view = snapshot(helper(frozen: true, reasons: [.noTunnel, .dnsUnknown, .clientNotGlobal, .clientTunOff, .exitUnstable,
                                                           .locationServicesOn, .automaticZoneOn, .agentSilent, .agentNotRegistered]),
-                            client: read(.rule, tun: false), exit: .unstable, dnsFakeIP: false, loginItem: false,
+                            client: read(.rule, tun: false), exit: .unstable, dnsFakeIP: false, job: .switchedOff,
                             restart: ["org.mozilla.firefox", "com.tinyspeck.slackmacgap", "org.mozilla.firefox"])
         // DNS on this Mac waits for the tunnel, as DNS outside it does.
         XCTAssertEqual(view.whatToDo, [.enableAgentInLoginItems, .reinstall, .turnOnTUN, .switchClientToGlobal, .pinOneNode,
                                        .turnOffLocationServices, .restartApps(["com.tinyspeck.slackmacgap", "org.mozilla.firefox"])])
+    }
+
+    func testTheAdviceAboutLaunchdsJobGoesByWhereItWasMeasuredToStand() {
+        // 0.4.1 (U15.1 A): up to 0.4.0 it went by how the agent was started, and asked for the
+        // switch in Login Items of a job that was switched on.
+        let expected: [LaunchPolicy.JobStanding: [Advice]] = [
+            .isTheJob: [], .handingOver: [], .unknown: [],
+            .switchedOff: [.enableAgentInLoginItems],
+            .notLoaded: [.agentJobNotRunning], .refused: [.agentJobNotRunning],
+            .noJobFile: [.restoreAgentJob],
+        ]
+        XCTAssertEqual(Set(expected.keys), Set(LaunchPolicy.JobStanding.allCases), "every standing has its advice")
+        for (standing, advice) in expected {
+            XCTAssertEqual(snapshot(helper(), job: standing).whatToDo, advice, "\(standing)")
+        }
+        XCTAssertEqual(snapshot(helper(), job: nil).whatToDo, [], "not looked at: nothing said")
+        // Not installed: installing is the one thing to do, whatever the job.
+        for standing in LaunchPolicy.JobStanding.allCases {
+            XCTAssertEqual(ProtectionSnapshot(helper: nil, client: read(), exit: .confirmed("Asia/Tokyo"), dnsFakeIP: true, helperSilentFor: nil,
+                                              agentJob: standing, helperInstalled: false).whatToDo, [.install], "\(standing)")
+        }
+    }
+
+    func testTheHelperSayingTheAgentIsSilentStillAsksForTheSwitchInLoginItems() {
+        for standing in [nil] + LaunchPolicy.JobStanding.allCases.map(Optional.some) {
+            let view = snapshot(helper(frozen: true, reasons: [.agentSilent]), job: standing)
+            XCTAssertTrue(view.whatToDo.contains(.enableAgentInLoginItems), "\(String(describing: standing))")
+            XCTAssertEqual(view.whatToDo.filter { $0 == .enableAgentInLoginItems }.count, 1)
+        }
+    }
+
+    func testTheJobsOwnAdviceComesRightAfterTheSwitchAndBeforeAReinstall() {
+        let reasons: [LockReason] = [.agentSilent, .agentNotRegistered, .clientTunOff]
+        XCTAssertEqual(snapshot(helper(frozen: true, reasons: reasons), job: .refused).whatToDo,
+                       [.enableAgentInLoginItems, .agentJobNotRunning, .reinstall, .turnOnTUN])
+        XCTAssertEqual(snapshot(helper(frozen: true, reasons: reasons), job: .noJobFile).whatToDo,
+                       [.enableAgentInLoginItems, .restoreAgentJob, .reinstall, .turnOnTUN])
+        XCTAssertEqual(snapshot(nil, silent: 40, job: .notLoaded).whatToDo, [.enableHelperInLoginItems, .agentJobNotRunning])
     }
 
     func testAppsToRestartAreListedEvenWhileEverythingIsFine() {

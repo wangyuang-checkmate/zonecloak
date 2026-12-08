@@ -360,3 +360,26 @@ Why: VPN exit
 Open ZoneCloak…
 ---
 Quit ZoneCloak…
+
+=== agentJobOff ===
+ZoneCloak: protected
+⚠ Allow ZoneCloak in Login Items
+---
+Open ZoneCloak…
+---
+Quit ZoneCloak…
+
+=== agentJobNotLoaded ===
+ZoneCloak: protected
+⚠ Get ZoneCloak's background job running again
+---
+Open ZoneCloak…
+---
+Quit ZoneCloak…
+
+=== agentJobHandingOver ===
+ZoneCloak: protected
+---
+Open ZoneCloak…
+---
+Quit ZoneCloak…
