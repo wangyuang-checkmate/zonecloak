@@ -8,6 +8,12 @@ enum CommandLineTool {
         Bundle.main.object(forInfoDictionaryKey: "ZCVersion") as? String ?? "0.0.0"
     }
 
+    /// The release channel's repository ("owner/name") the packaged app states; `nil` in a
+    /// development build, which then has no update channel.
+    static var repository: String? {
+        Bundle.main.object(forInfoDictionaryKey: "ZCRepository") as? String
+    }
+
     /// Chinese when the user's first language is Chinese, English otherwise; ZC_LANG overrides (tests).
     static func language(_ environment: [String: String]) -> Language {
         switch environment["ZC_LANG"] {
@@ -71,6 +77,14 @@ enum CommandLineTool {
     }
 
     static func run(arguments: [String]) -> Never {
+        // The release workflow's two hidden commands, before the ordinary command line reads the
+        // arguments: they are carried out here and never sent to the app.
+        if let maintenance = UpdateMaintenanceCommand.parse(arguments) {
+            switch maintenance {
+            case .success(let command): MaintenanceTool.run(command)
+            case .failure(let error): MaintenanceTool.usage(error)
+            }
+        }
         let environment = ProcessInfo.processInfo.environment
         let chosen = language(environment)
         let store = Store(home: Store.defaultHome(environment: environment, homeDirectory: NSHomeDirectory()))
