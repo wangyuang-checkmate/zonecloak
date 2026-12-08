@@ -230,6 +230,9 @@ public enum ProtectedAppResolution {
         case identifier
         /// A copy in Apple's folders that is not root's.
         case notRootOwned
+        /// A copy in the owner's ~/Applications that somebody else could change, or with a link
+        /// below its bundle folder (`ProtectedAppResolution.checkUserCopy`).
+        case userCopyUnsafe
     }
 
     /// The app as the helper protects it, with the paths resolved; or why not.

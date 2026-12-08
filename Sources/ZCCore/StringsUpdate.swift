@@ -99,6 +99,8 @@ extension Strings {
                     "Version {version} could not be put in place, and it is not certain that the previous version was fully restored. Open the ZoneCloak window for more.")
         case .updCheckFailedNoRetry: return ("没能检查更新（{when}）", "Could not check for updates ({when})")
         case .updDownloadFailedManual: return ("没能下载 {version}。要重新下载，请点“安装”", "Could not download {version}. To download it again, click Install")
+        case .updTestTrust:
+            return ("测试信任根已启用：这台 Mac 只应是测试机", "A test trust root is in use: this Mac should only be a test machine")
         default: return daemonVPN(key)
         }
     }

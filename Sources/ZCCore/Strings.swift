@@ -748,6 +748,7 @@ public enum StringKey: String, CaseIterable, Sendable {
     case updNoticeFailedNotBack
     case updCheckFailedNoRetry
     case updDownloadFailedManual
+    case updTestTrust
     // (update keys go above this line)
 
     // MARK: 0.4.0 — a VPN with its own daemon (Mullvad). The texts are in StringsDaemonVPN.swift.

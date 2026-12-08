@@ -617,9 +617,10 @@ public struct UpdateResult: Equatable, Sendable, CustomStringConvertible {
 
 public enum HelperUpdate {
     /// Root's files of an update. The marker and the stage are in the helper's own folder (0700);
-    /// the result is in its public one, where the agent reads it.
+    /// the result is in its public one, where the agent reads it. `stageDirectory` holds every
+    /// stage (`HelperUpdate.stageTemplate`), the one-shot job's definition and its log.
     public static let markerFile = HelperNames.dataDirectory + "/update.marker"
-    public static let stageDirectory = HelperNames.dataDirectory + "/update-stage"
+    public static let stageDirectory = HelperNames.dataDirectory + "/update"
     public static let resultFile = HelperNames.publicDirectory + "/update.result"
     /// The label of the one-shot job that does the swap.
     public static let jobLabel = "dev.lumen.helper.update"
