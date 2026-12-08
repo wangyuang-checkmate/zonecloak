@@ -82,7 +82,8 @@ enum MaintenanceTool {
         while true {
             // The end of the file reads as empty data or as none ([unverified] which); a failed
             // read throws.
-            guard let read = try? handle.read(upToCount: 64 * 1024) else { return nil }
+            let read: Data?
+            do { read = try handle.read(upToCount: 64 * 1024) } catch { return nil }
             guard let chunk = read, !chunk.isEmpty else { return data }
             data.append(chunk)
             guard data.count <= cap else { return nil }
