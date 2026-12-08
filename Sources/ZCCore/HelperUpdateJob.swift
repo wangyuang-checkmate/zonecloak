@@ -62,6 +62,29 @@ extension HelperUpdate {
         isRegularFile && ownerUID == 0 && mode & 0o7777 == 0o600 && bytes > 0 && bytes <= SigstoreTrust.maxFileBytes
     }
 
+    /// One submitted file as `fstat` of the descriptor the helper opened without following a link
+    /// found it, held to the helper's rule beyond `stagingFailure`'s: the owner's own file, and its
+    /// only name. `nil` (`UpdateStagingFailure.unreadable`) for a file of another user (root's
+    /// included) or a regular file with a second hard link, which somebody else could have put
+    /// there or could still change through another path.
+    public static func submittedShape(isRegularFile: Bool, bytes: Int64, fileOwner: UInt32, linkCount: Int, owner: UInt32) -> UpdateFileShape? {
+        guard owner != 0, fileOwner == owner else { return nil }
+        if isRegularFile && linkCount != 1 { return nil }
+        return UpdateFileShape(isRegularFile: isRegularFile, bytes: bytes < 0 ? 0 : Int(clamping: bytes))
+    }
+
+    /// The folders from the owner's home down to the updates folder, each one name: what the helper
+    /// opens one after the other, never through a link. `nil` when the home is not one a path is
+    /// worked out from.
+    public static func updatesFolderParts(userHome: String) -> [String]? {
+        guard UpdateSubmission.isHome(userHome) else { return nil }
+        let folder = UpdatePaths.directory(userHome: userHome)
+        let below = String(folder.utf8.dropFirst(userHome.utf8.count + 1)) ?? ""
+        let parts = below.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+        guard !parts.isEmpty, parts.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." }) else { return nil }
+        return parts
+    }
+
     /// What the one-shot job runs: the NEW bundle's own script with the arguments the script's
     /// update mode takes (`scripts/install.sh.in`, root_part): the archive, its SHA-256, the
     /// version, the owner, "-" for "no test root" (launchd is not relied on to pass an empty
