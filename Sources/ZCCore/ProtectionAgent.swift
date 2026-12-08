@@ -102,6 +102,9 @@ public struct ProtectionAgentPersisted: Equatable, Codable, Sendable {
     /// "off" holds for the agent's own freeze after a restart of the agent too, while the helper
     /// does not answer (review: protection-off-forgotten-on-restart).
     public var enabled: Bool?
+    /// Fields a later version wrote that this one does not know (0.4.1, U15.1 H), exactly as read:
+    /// written back unchanged, never interpreted.
+    public private(set) var unknownFields: [String: JSONValue] = [:]
 
     public init(exitFollow: ExitFollowPersisted = ExitFollowPersisted(), protectedApps: [ProtectedApp] = [], enabled: Bool? = nil) {
         self.exitFollow = exitFollow
@@ -109,12 +112,28 @@ public struct ProtectionAgentPersisted: Equatable, Codable, Sendable {
         self.enabled = enabled
     }
 
+    private enum CodingKeys: String, CodingKey, CaseIterable {
+        case exitFollow, protectedApps, enabled
+    }
+
+    private static let knownKeys = Set(CodingKeys.allCases.map(\.rawValue))
+
     // A file from before a field existed lacks it.
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         exitFollow = (try? container.decodeIfPresent(ExitFollowPersisted.self, forKey: .exitFollow)) ?? ExitFollowPersisted()
         protectedApps = (try? container.decodeIfPresent([ProtectedApp].self, forKey: .protectedApps)) ?? []
         enabled = (try? container.decodeIfPresent(Bool.self, forKey: .enabled)) ?? nil
+        unknownFields = UnknownKeys.read(from: decoder, known: ProtectionAgentPersisted.knownKeys)
+    }
+
+    // As the synthesized form wrote it up to 0.4.0, then what a later version wrote.
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(exitFollow, forKey: .exitFollow)
+        try container.encode(protectedApps, forKey: .protectedApps)
+        try container.encodeIfPresent(enabled, forKey: .enabled)
+        try UnknownKeys.write(unknownFields, to: encoder, known: ProtectionAgentPersisted.knownKeys)
     }
 }
 

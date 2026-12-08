@@ -38,21 +38,35 @@ public struct AutomationSettings: Equatable, Codable, Sendable {
     public var notifications = true
     /// Restart the apps that need it after the zone changes (`RestartPolicy`).
     public var restartApps = true
+    /// Switches a later version wrote that this one does not know (0.4.1, U15.1 H), exactly as
+    /// read: written back unchanged, never interpreted.
+    public internal(set) var unknownFields: [String: JSONValue] = [:]
 
     public init(notifications: Bool = true, restartApps: Bool = true) {
         self.notifications = notifications
         self.restartApps = restartApps
     }
 
-    private enum CodingKeys: String, CodingKey {
+    private enum CodingKeys: String, CodingKey, CaseIterable {
         case notifications, restartApps
     }
+
+    private static let knownKeys = Set(CodingKeys.allCases.map(\.rawValue))
 
     // A value that cannot be read is the default: the file is the user's to write.
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         notifications = (try? container.decodeIfPresent(Bool.self, forKey: .notifications)) ?? true
         restartApps = (try? container.decodeIfPresent(Bool.self, forKey: .restartApps)) ?? true
+        unknownFields = UnknownKeys.read(from: decoder, known: AutomationSettings.knownKeys)
+    }
+
+    // As the synthesized form wrote it up to 0.4.0, then what a later version wrote.
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(notifications, forKey: .notifications)
+        try container.encode(restartApps, forKey: .restartApps)
+        try UnknownKeys.write(unknownFields, to: encoder, known: AutomationSettings.knownKeys)
     }
 }
 

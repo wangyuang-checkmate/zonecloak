@@ -343,8 +343,65 @@ public struct FixRecordEntry: Equatable, Codable, Sendable, CustomStringConverti
 public struct FixRecord: Equatable, Codable, Sendable, CustomStringConvertible, CustomReflectable {
     /// In the order of the fixes.
     public var entries: [FixRecordEntry] = []
+    /// Entries this version cannot read, exactly as read, in the order read (0.4.1, U15.1 H): a
+    /// later version's fix, or a target or value it added. Written back after `entries`, unchanged;
+    /// never planned, never taken back, never counted as this version's. Should the Mac go back to
+    /// the later version, it finds its originals where it left them, and an entry this version
+    /// does not know never costs it the ones it does (the region format's).
+    public private(set) var unknownEntries: [JSONValue] = []
+    /// Fields of the record a later version wrote, exactly as read.
+    public private(set) var unknownFields: [String: JSONValue] = [:]
 
     public init() {}
+
+    private enum CodingKeys: String, CodingKey, CaseIterable {
+        case entries
+    }
+
+    private static let knownKeys = Set(CodingKeys.allCases.map(\.rawValue))
+
+    /// One entry as read: this version's, or one it cannot read.
+    private enum ReadEntry: Decodable {
+        case known(FixRecordEntry)
+        case unknown(JSONValue)
+
+        init(from decoder: Decoder) throws {
+            if let entry = try? FixRecordEntry(from: decoder) {
+                self = .known(entry)
+            } else {
+                self = .unknown(try JSONValue(from: decoder))
+            }
+        }
+    }
+
+    // Each entry is read on its own: one this version cannot read is kept as it was and never
+    // makes the others unreadable.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        for item in try container.decodeIfPresent([ReadEntry].self, forKey: .entries) ?? [] {
+            switch item {
+            case .known(let entry): entries.append(entry)
+            case .unknown(let value): unknownEntries.append(value)
+            }
+        }
+        unknownFields = UnknownKeys.read(from: decoder, known: FixRecord.knownKeys)
+    }
+
+    // As the synthesized form wrote it up to 0.4.0, then what a later version recorded.
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        var list = container.nestedUnkeyedContainer(forKey: .entries)
+        for entry in entries { try list.encode(entry) }
+        for value in unknownEntries { try list.encode(value) }
+        try UnknownKeys.write(unknownFields, to: encoder, known: FixRecord.knownKeys)
+    }
+
+    /// The same record with none of this version's entries: what a later version wrote stays.
+    public var withoutKnownEntries: FixRecord {
+        var out = self
+        out.entries = []
+        return out
+    }
 
     public func entry(for target: FixTarget) -> FixRecordEntry? {
         entries.first { $0.target == target }
@@ -381,6 +438,8 @@ public struct FixRecord: Equatable, Codable, Sendable, CustomStringConvertible, 
 
     public var description: String {
         "fix record: \(entries.count) setting(s)" + (entries.isEmpty ? "" : " (" + entries.map(\.fix.rawValue).joined(separator: ", ") + ")")
+            // Counted, never named: they are a later version's.
+            + (unknownEntries.isEmpty ? "" : ", \(unknownEntries.count) of a later version")
     }
 
     public var customMirror: Mirror { Mirror(self, children: []) }
