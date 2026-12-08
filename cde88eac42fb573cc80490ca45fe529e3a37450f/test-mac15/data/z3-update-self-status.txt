@@ -1,0 +1,2 @@
+22	Installing 0.4.1… Protected apps pause for some seconds
+24	Updated to 0.4.1
