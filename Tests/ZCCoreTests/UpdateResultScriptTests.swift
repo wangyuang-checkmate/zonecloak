@@ -38,6 +38,14 @@ final class UpdateResultScriptTests: XCTestCase {
         return regex.firstMatch(in: text, options: [.anchored], range: whole)?.range == whole
     }
 
+    /// The script's own test holds what the script really writes to this very pattern.
+    func testTheScriptsTestHoldsItsResultToThisPattern() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let tests = try String(contentsOf: root.appendingPathComponent("ci/tests/test_scripts.py"), encoding: .utf8)
+        XCTAssertTrue(tests.contains("SWIFT_UPDATE_RESULT = re.compile(\n    r\"" + UpdateResultScriptTests.swiftAccepts + "\")"))
+        XCTAssertTrue(tests.contains("SWIFT_UPDATE_RESULT.fullmatch("))
+    }
+
     /// The script writes these lines and no others; a change there must be made here too.
     func testTheScriptWritesTheResultAsThisVersionReadsIt() throws {
         let script = try UpdateResultScriptTests.script
