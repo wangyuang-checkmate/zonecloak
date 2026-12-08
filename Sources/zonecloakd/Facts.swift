@@ -39,13 +39,19 @@ extension Helper {
             // The servers this reading is about: the agent's fake-IP word counts only while it was
             // probed under these (`HelperLoop.probedFakeIP`).
             let servers = Helper.dnsServers()
-            let resolver = ClientIdentity.resolverOwnerIsClient(resolvers: servers, listeners: ResolverSockets.listeners())
+            let listeners = ResolverSockets.listeners()
+            let resolver = ClientIdentity.resolverOwnerIsClient(resolvers: servers, listeners: listeners)
+            // A VPN with its own daemon (0.4.0): root's daemon, from where only root can have
+            // installed it, and whether it alone takes the queries (`DaemonVPNHelperFacts`).
+            let daemonVPN = DaemonVPNHelperFacts(table: DaemonCandidates.rootProcesses(), resolvers: servers, listeners: listeners,
+                                                 stat: RootFiles.ownership)
             let location = Helper.locationServicesFromFile()
             core.async {
                 guard generation == self.factsGeneration else { return }
                 self.environment = (environment, self.clock.now())
                 self.readDNSServers = servers
                 self.resolverOwnerIsClient = resolver
+                self.daemonVPN = daemonVPN
                 self.locationServicesFile = location
                 self.factsRunning = false
                 self.reconcile(nil)
@@ -115,6 +121,23 @@ extension Helper {
     }
 }
 
+/// The processes that could be a catalogued VPN's daemon, for `DaemonVPNHelperFacts` (0.4.0):
+/// root's (real and effective user), whose kernel name is the start of a catalogued daemon's file
+/// name (MAXCOMLEN), with the path of their program. Only those paths are read: the table holds
+/// hundreds of root processes, and one sysctl gives the names.
+enum DaemonCandidates {
+    static func rootProcesses() -> [ProcessEntry] {
+        let names = ClientCatalog.daemonVPNs.compactMap { $0.daemon.map { ($0.daemonPath as NSString).lastPathComponent } }
+        guard !names.isEmpty, let raw = ProcessTable.list() else { return [] }
+        return raw.compactMap { process in
+            guard process.uid == 0, process.realUID == 0, !process.name.isEmpty,
+                  names.contains(where: { $0.hasPrefix(process.name) }) else { return nil }
+            return ProcessEntry(pid: process.pid, ppid: process.ppid, uid: process.uid, executablePath: ProcessTable.path(process.pid),
+                                name: process.name, startTime: process.start, coalition: nil)
+        }
+    }
+}
+
 /// The sockets bound on port 53 of this Mac, with their process's owner and whether its program is
 /// the VPN client's (`ClientIdentity.isClientCode`). Read with libproc as SocketOwners does
 /// (`proc_listallpids`, `PROC_PIDLISTFDS`, `PROC_PIDFDSOCKETINFO`; xnu bsd/sys/proc_info.h); as root
@@ -128,8 +151,12 @@ enum ResolverSockets {
             let path = ProcessTable.path(pid)
             let client = ClientIdentity.isClientCode(executable: path, bundleID: { RootFiles.bundleInfo($0).identifier },
                                                      stat: RootFiles.ownership)
+            // A VPN's own daemon (0.4.0): the catalogued program, installed where only root can
+            // have put it, run by root as both its real and its effective user.
+            let daemon = state.uid == 0 && state.realUID == 0 && ClientIdentity.isDaemonVPNCode(executable: path, stat: RootFiles.ownership)
             for socket in bound {
-                found.append(ResolverListener(pid: pid, uid: state.uid, address: socket.address, udp: socket.udp, isClientCode: client))
+                found.append(ResolverListener(pid: pid, uid: state.uid, address: socket.address, udp: socket.udp, isClientCode: client,
+                                              isDaemonVPN: daemon))
             }
         }
         return found
