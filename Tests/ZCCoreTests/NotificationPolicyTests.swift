@@ -310,7 +310,7 @@ final class NotificationPolicyTests: XCTestCase {
     /// for every sample of the window: no zone, no city, no node and no address.
     func testNoNotificationNamesAZoneACityANodeOrAnAddress() {
         var texts: [String] = []
-        let advices: [Advice] = [.install, .enableHelperInLoginItems, .enableAgentInLoginItems, .reinstall, .connectVPN, .turnOnTUN,
+        let advices: [Advice] = [.install, .enableHelperInLoginItems, .enableAgentInLoginItems, .agentJobNotRunning, .restoreAgentJob, .reinstall, .connectVPN, .turnOnTUN,
                                  .switchClientToGlobal, .enableFakeIP, .routeDNSThroughVPN, .routeIPv6ThroughVPN, .pinOneNode,
                                  .chooseAnotherNode, .exitNotTaken, .stopZoneChanges, .followAgain, .turnOffLocationServices,
                                  .restartApps(["com.example.app"])]

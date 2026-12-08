@@ -47,7 +47,7 @@ final class MenuModel03Tests: XCTestCase {
     func testAtMostThreeThingsToDoAndTheRestInTheWindow() {
         // Login items for the agent, TUN, global, fake-IP and Location Services, all at once.
         let helper = S.helper(frozen: true, reasons: [.noTunnel, .dnsUnknown, .clientNotGlobal, .locationServicesOn])
-        var many = S.input(helper, client: S.client(.rule, tun: false), dnsFakeIP: nil, loginItem: false)
+        var many = S.input(helper, client: S.client(.rule, tun: false), dnsFakeIP: nil, job: .switchedOff)
         many.language = .en
         XCTAssertGreaterThan(many.protection.whatToDo.count, 3)
         let lines = MenuModel.render(MenuModel.build(many))

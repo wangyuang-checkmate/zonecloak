@@ -253,6 +253,9 @@ final class WindowActions03Tests: XCTestCase {
         XCTAssertEqual(click(.runSelfTest, in: "connecting").effects, [], "it asks the helper")
         XCTAssertEqual(click(.dismissMigrationNotes, in: "migrated").effects, [.dismissMigrationNotes])
         XCTAssertEqual(click(.openSettings(.loginItems)).effects, [.openSettings(.loginItems)])
+        // "Check Again" on launchd's job (0.4.1): the agent looks at it now.
+        XCTAssertEqual(click(.checkAgentJob).effects, [.checkAgentJob])
+        XCTAssertEqual(click(.checkAgentJob, in: "checkRunning").effects, [.checkAgentJob], "nothing of the helper's to wait for")
         XCTAssertEqual(click(.openSettings(.locationServices)).effects, [.openSettings(.locationServices)])
         XCTAssertEqual(click(.openApp(path: "/Applications/Clash Verge.app")).effects, [.openApp(path: "/Applications/Clash Verge.app")])
         XCTAssertEqual(click(.openURL("https://example.com/")).effects, [.openURL("https://example.com/")])

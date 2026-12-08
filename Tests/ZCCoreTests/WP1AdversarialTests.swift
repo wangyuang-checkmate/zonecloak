@@ -219,7 +219,7 @@ final class WP1AdversarialTests: XCTestCase {
 
     private func snapshot(_ helper: HelperStatus?, silent: Double?) -> ProtectionSnapshot {
         ProtectionSnapshot(helper: helper, client: nil, exit: .confirmed("Asia/Tokyo"), dnsFakeIP: true, helperSilentFor: silent,
-                           agentIsLoginItem: true)
+                           agentJob: .isTheJob)
     }
 
     func testTheHelperIsTakenForGoneFromFifteenSecondsOfSilenceOn() {

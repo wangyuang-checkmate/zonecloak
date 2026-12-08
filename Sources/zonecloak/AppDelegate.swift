@@ -96,7 +96,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                                                             jobRunsTheAgent: jobRuns, loginGrace: grace) {
                 // The wish for the window, the lock let go, then launchd: `LaunchPolicy.leaveToJob`.
                 switch LaunchPolicy.leaveToJob(store: store, job: job, askForWindow: askForWindow, origin: origin,
-                                               kickstart: { CommandLineTool.kickstartAgentJob() }) {
+                                               kickstart: { CommandLineTool.kickstartAgentJob() },
+                                               bootstrap: { CommandLineTool.bootstrapAgentJob() }) {
                 case .left(let asked):
                     var leaves = "process \(getpid()), \(how), leaves after \(waited) s: launchd's job runs the agent"
                     if askForWindow { leaves += asked ? "; asked it for its window" : "; could not ask it for its window" }
@@ -150,6 +151,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         mainWindow.onFocus = { [weak self] in
             self?.windowDriver.prepareToShow()
             self?.automation?.changed()
+            // 0.4.1: what the window says of launchd's job is measured again now.
+            self?.agent?.windowShown()
         }
         mainWindow.onClose = { [weak self] in
             self?.windowDriver.windowClosed()
@@ -326,6 +329,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             mainWindow.close()
         } else {
             windowDriver.apply(request)
+            // 0.4.1: what the window says of launchd's job is measured again now (also when the
+            // window does not become the key window, as in a start in the background).
+            agent?.windowShown()
             // Gone again two seconds after the window is up; see `windowMark`.
             _ = FileManager.default.createFile(atPath: windowMark.path, contents: nil, attributes: [.posixPermissions: 0o600])
             mainWindow.show(dark: request.wantsFacts ? request.dark : nil)

@@ -102,6 +102,9 @@ public struct ProtectionAgentPersisted: Equatable, Codable, Sendable {
     /// "off" holds for the agent's own freeze after a restart of the agent too, while the helper
     /// does not answer (review: protection-off-forgotten-on-restart).
     public var enabled: Bool?
+    /// Fields a later version wrote that this one does not know (0.4.1, U15.1 H), exactly as read:
+    /// written back unchanged, never interpreted.
+    public private(set) var unknownFields: [String: JSONValue] = [:]
 
     public init(exitFollow: ExitFollowPersisted = ExitFollowPersisted(), protectedApps: [ProtectedApp] = [], enabled: Bool? = nil) {
         self.exitFollow = exitFollow
@@ -109,12 +112,28 @@ public struct ProtectionAgentPersisted: Equatable, Codable, Sendable {
         self.enabled = enabled
     }
 
+    private enum CodingKeys: String, CodingKey, CaseIterable {
+        case exitFollow, protectedApps, enabled
+    }
+
+    private static let knownKeys = Set(CodingKeys.allCases.map(\.rawValue))
+
     // A file from before a field existed lacks it.
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         exitFollow = (try? container.decodeIfPresent(ExitFollowPersisted.self, forKey: .exitFollow)) ?? ExitFollowPersisted()
         protectedApps = (try? container.decodeIfPresent([ProtectedApp].self, forKey: .protectedApps)) ?? []
         enabled = (try? container.decodeIfPresent(Bool.self, forKey: .enabled)) ?? nil
+        unknownFields = UnknownKeys.read(from: decoder, known: ProtectionAgentPersisted.knownKeys)
+    }
+
+    // As the synthesized form wrote it up to 0.4.0, then what a later version wrote.
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(exitFollow, forKey: .exitFollow)
+        try container.encode(protectedApps, forKey: .protectedApps)
+        try container.encodeIfPresent(enabled, forKey: .enabled)
+        try UnknownKeys.write(unknownFields, to: encoder, known: ProtectionAgentPersisted.knownKeys)
     }
 }
 
@@ -287,6 +306,10 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
     public let version: String
     /// Started by launchd as the user's LaunchAgent (`ZC_STARTED_BY=launchd`).
     public let startedByLaunchd: Bool
+    /// Where launchd's job for the agent stands, as the glue last measured it (0.4.1, U15.1 A:
+    /// `note(jobStanding:)`): what the window says about Login Items goes by it. launchd's own
+    /// agent is the job from its start; any other is not known until its first look at the job.
+    public private(set) var jobStanding: LaunchPolicy.JobStanding
     public let timing: ProtectionAgentTiming
     let exitConfig: ExitFollowConfig
     let catalog: ZoneCatalog
@@ -371,6 +394,7 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
                 ownFrozen: Bool = false) {
         self.version = HelperRequest.isVersion(version) ? version : "0.0.0"
         self.startedByLaunchd = startedByLaunchd
+        jobStanding = startedByLaunchd ? .isTheJob : .unknown
         self.timing = timing
         self.exitConfig = exitConfig
         self.catalog = catalog
@@ -422,7 +446,7 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
     ///   than the agent was told (`note(helperInstalled:at:)`); `nil` for the agent's own word.
     public func snapshot(at time: AgentTime, appsToRestart: [BundleID] = [], helperInstalled: Bool? = nil) -> ProtectionSnapshot {
         ProtectionSnapshot(helper: helper, client: client, exit: exit.status, dnsFakeIP: dnsFakeIP, helperSilentFor: helperSilentFor(at: time),
-                           agentIsLoginItem: startedByLaunchd, appsToRestart: appsToRestart, enabledBefore: persisted.enabled,
+                           agentJob: jobStanding, appsToRestart: appsToRestart, enabledBefore: persisted.enabled,
                            agentHoldsApps: ownFreeze == .frozen || !fallbackApps.isEmpty,
                            helperInstalled: helperInstalled ?? self.helperInstalled, exitNotTaken: exitNotTaken(at: time),
                            exitKeepsMoving: exit.keepsMoving)
@@ -540,6 +564,17 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
         }
         out.append(.wake(atMono: nextWake(time)))
         return out
+    }
+
+    /// Where launchd's job stands, as the glue measured it (`AgentService.lookAtJob`). Returns
+    /// whether that is news: the glue then tells the window and the log. launchd's own agent is
+    /// the job whatever is said.
+    public mutating func note(jobStanding standing: LaunchPolicy.JobStanding) -> Bool {
+        let now = startedByLaunchd ? LaunchPolicy.JobStanding.isTheJob : standing
+        guard now != jobStanding else { return false }
+        jobStanding = now
+        lastShown?.jobStanding = now
+        return true
     }
 
     /// Whether the system helper is installed, as the glue found it: at its start, before the
@@ -860,13 +895,14 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
         var ownFreeze: AgentOwnFreeze
         var evidence: ExitProposalSubmission.Evidence?
         var helperInstalled: Bool?
+        var jobStanding: LaunchPolicy.JobStanding
     }
 
     func shown(at time: AgentTime) -> Shown {
         Shown(helper: helper, reachable: helperReachable(at: time),
               longSilent: !(helperSilentFor(at: time) < ProtectionSnapshot.helperSilenceLimit), exit: exit.status,
               exitKeepsMoving: exit.keepsMoving, exitNotTaken: exitNotTaken(at: time), client: client, dnsFakeIP: dnsFakeIP,
-              ownFreeze: ownFreeze, evidence: exitEvidence, helperInstalled: helperInstalled)
+              ownFreeze: ownFreeze, evidence: exitEvidence, helperInstalled: helperInstalled, jobStanding: jobStanding)
     }
 
     public var description: String {

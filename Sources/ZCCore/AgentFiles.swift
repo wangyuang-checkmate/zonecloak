@@ -37,18 +37,24 @@ public struct AgentState: Equatable, Codable, Sendable, CustomStringConvertible,
     /// last restarted for (0.4.0, `AutomationSettings`, `RestartMemory`).
     public var automation = AutomationSettings()
     public var restarts = RestartMemory()
+    /// Parts a later version wrote that this one does not know (0.4.1, U15.1 H), exactly as read:
+    /// written back unchanged and never interpreted, so that a rollback loses none of them.
+    public var unknownParts: [String: JSONValue] = [:]
 
     public init() {}
 
-    private enum CodingKeys: String, CodingKey {
+    private enum CodingKeys: String, CodingKey, CaseIterable {
         case schemaVersion, protection, fixes, migrationNotes, zoneChangedAt, firstSwitchAt, acceptedZoneDigest, ownFreeze
         case automation, restarts
     }
+
+    private static let knownKeys = Set(CodingKeys.allCases.map(\.rawValue))
 
     // Any part that cannot be read starts afresh: the file is the user's to write, and nothing in
     // it may stop the agent from running.
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
+        unknownParts = UnknownKeys.read(from: decoder, known: AgentState.knownKeys)
         protection = (try? container.decodeIfPresent(ProtectionAgentPersisted.self, forKey: .protection)) ?? ProtectionAgentPersisted()
         fixes = (try? container.decodeIfPresent(AgentFixState.self, forKey: .fixes)) ?? AgentFixState()
         migrationNotes = (try? container.decodeIfPresent([MigrationNote].self, forKey: .migrationNotes)) ?? []
@@ -58,6 +64,22 @@ public struct AgentState: Equatable, Codable, Sendable, CustomStringConvertible,
         ownFreeze = (try? container.decodeIfPresent(AgentFreezer.self, forKey: .ownFreeze)) ?? AgentFreezer()
         automation = (try? container.decodeIfPresent(AutomationSettings.self, forKey: .automation)) ?? AutomationSettings()
         restarts = (try? container.decodeIfPresent(RestartMemory.self, forKey: .restarts)) ?? RestartMemory()
+    }
+
+    // As the synthesized form wrote it up to 0.4.0, and then what a later version wrote.
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(schemaVersion, forKey: .schemaVersion)
+        try container.encode(protection, forKey: .protection)
+        try container.encode(fixes, forKey: .fixes)
+        try container.encode(migrationNotes, forKey: .migrationNotes)
+        try container.encodeIfPresent(zoneChangedAt, forKey: .zoneChangedAt)
+        try container.encodeIfPresent(firstSwitchAt, forKey: .firstSwitchAt)
+        try container.encodeIfPresent(acceptedZoneDigest, forKey: .acceptedZoneDigest)
+        try container.encode(ownFreeze, forKey: .ownFreeze)
+        try container.encode(automation, forKey: .automation)
+        try container.encode(restarts, forKey: .restarts)
+        try UnknownKeys.write(unknownParts, to: encoder, known: AgentState.knownKeys)
     }
 
     /// The digest the agent keeps of an accepted zone: of its canonical name, so that the same zone

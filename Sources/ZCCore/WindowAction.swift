@@ -38,6 +38,9 @@ public enum WindowAction: Equatable, Sendable {
     case setAutoRestart(Bool)
     /// Measure the exit now.
     case checkExitNow
+    /// Look at launchd's job for the agent again now ("Check Again", 0.4.1): what the window says
+    /// of it is measured anew, and launchd may be asked at once whatever it refused before.
+    case checkAgentJob
     /// Quit these apps normally and open them again, so that they read the zone anew.
     case restartApps([BundleID])
     case runSelfTest
@@ -97,6 +100,9 @@ public enum WindowEffect: Equatable, Sendable {
     case setAutomation(AutomationSettings)
     /// The agent measures the exit now (ExitFollow `.manualCheck`). Sent only while following.
     case checkExit
+    /// The agent looks at launchd's job for it again now (`AgentService.checkAgentJobAgain`).
+    /// Answered with `.done`.
+    case checkAgentJob
     /// Quit these apps normally and open them again (no zone is handed to them: the system zone is
     /// what they read).
     case relaunch([BundleID])

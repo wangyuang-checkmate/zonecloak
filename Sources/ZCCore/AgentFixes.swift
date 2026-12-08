@@ -34,6 +34,11 @@ public struct AgentFixState: Equatable, Codable, Sendable, CustomStringConvertib
     public var regionCountry: String?
     /// Where each of the agent's fixes stands.
     public var status: [FixID: FixStatus] = [:]
+    /// What a later version wrote that this one does not know (0.4.1, U15.1 H), exactly as read
+    /// and written back unchanged: the statuses of fixes that are not this version's agent fixes,
+    /// and fields of its own. Never interpreted. Its entries in the record are `FixRecord`'s.
+    public private(set) var unknownStatus: [String: JSONValue] = [:]
+    public private(set) var unknownFields: [String: JSONValue] = [:]
 
     public init() {}
 
@@ -44,24 +49,46 @@ public struct AgentFixState: Equatable, Codable, Sendable, CustomStringConvertib
         record.entries.removeAll { if case .cityKey = $0.target { return true } else { return false } }
         regionCountry = (try? container.decodeIfPresent(String.self, forKey: .regionCountry)).flatMap { FixPlan.countryCode($0) }
         var statuses: [FixID: FixStatus] = [:]
-        if let names = try? container.decodeIfPresent([String: String].self, forKey: .status) {
+        if let names = try? container.decodeIfPresent([String: JSONValue].self, forKey: .status) {
             for (name, value) in names {
-                guard let fix = FixID(rawValue: name), AgentFixes.fixes.contains(fix), let state = FixStatus(rawValue: value) else { continue }
+                guard let fix = FixID(rawValue: name), AgentFixes.fixes.contains(fix) else {
+                    unknownStatus[name] = value
+                    continue
+                }
+                // A status of this version's fix that it cannot read is left out (the fix then
+                // reads as not yet tried), as before.
+                guard case .string(let text) = value, let state = FixStatus(rawValue: text) else { continue }
                 statuses[fix] = state
             }
         }
         status = statuses
+        unknownFields = UnknownKeys.read(from: decoder, known: AgentFixState.knownKeys)
     }
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(record, forKey: .record)
         try container.encodeIfPresent(regionCountry, forKey: .regionCountry)
-        try container.encode(Dictionary(uniqueKeysWithValues: status.map { ($0.key.rawValue, $0.value.rawValue) }), forKey: .status)
+        var statuses = unknownStatus
+        for (fix, state) in status { statuses[fix.rawValue] = .string(state.rawValue) }
+        try container.encode(statuses, forKey: .status)
+        try UnknownKeys.write(unknownFields, to: encoder, known: AgentFixState.knownKeys)
     }
 
-    private enum CodingKeys: String, CodingKey {
+    private enum CodingKeys: String, CodingKey, CaseIterable {
         case record, regionCountry, status
+    }
+
+    private static let knownKeys = Set(CodingKeys.allCases.map(\.rawValue))
+
+    /// Afresh for this version's fixes (all of them taken back), with what a later version wrote
+    /// kept as it was: its entries in the record, its statuses, its fields.
+    public var afreshKeepingLaterVersions: AgentFixState {
+        var out = AgentFixState()
+        out.record = record.withoutKnownEntries
+        out.unknownStatus = unknownStatus
+        out.unknownFields = unknownFields
+        return out
     }
 
     public var description: String {
