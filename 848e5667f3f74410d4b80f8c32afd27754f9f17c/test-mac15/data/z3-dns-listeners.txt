@@ -1,0 +1,3 @@
+COMMAND   PID USER   FD   TYPE             DEVICE SIZE/OFF NODE NAME
+mihomo  60803 root    5u  IPv4 0x822805862bc4619d      0t0  UDP 127.0.0.1:53
+Python  61434 root    3u  IPv4 0xca910a980c66329c      0t0  UDP 127.0.0.2:53
