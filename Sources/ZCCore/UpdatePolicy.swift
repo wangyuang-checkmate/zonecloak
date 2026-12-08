@@ -268,6 +268,11 @@ public struct UpdateFacts: Equatable, Sendable {
     public var systemVersion: String?
     /// The default route goes through a tunnel interface.
     public var tunnelIsDefaultRoute: Bool
+    /// The system's DNS is answered through the tunnel too (0.4.1): every server of its default
+    /// resolver is reached through a tunnel and the resolver is bound to no physical interface.
+    /// `false` when it is not known: the name of the update host would otherwise be looked up by
+    /// the network's DNS, outside the VPN.
+    public var dnsThroughTunnel: Bool
     /// Seconds since the last keyboard or pointer input; `nil` when not known.
     public var secondsSinceInput: Double?
     public var protectedAppRunning: Bool
@@ -275,7 +280,8 @@ public struct UpdateFacts: Equatable, Sendable {
     public var request: UpdateRequest?
 
     public init(now: Timestamp, startedAt: Timestamp, jitter: Double, checkedSinceStart: Bool, installedVersion: String,
-                systemVersion: String?, tunnelIsDefaultRoute: Bool, secondsSinceInput: Double?, protectedAppRunning: Bool,
+                systemVersion: String?, tunnelIsDefaultRoute: Bool, dnsThroughTunnel: Bool = false, secondsSinceInput: Double?,
+                protectedAppRunning: Bool,
                 sessionEnding: Bool, request: UpdateRequest? = nil) {
         self.now = now
         self.startedAt = startedAt
@@ -284,10 +290,44 @@ public struct UpdateFacts: Equatable, Sendable {
         self.installedVersion = installedVersion
         self.systemVersion = systemVersion
         self.tunnelIsDefaultRoute = tunnelIsDefaultRoute
+        self.dnsThroughTunnel = dnsThroughTunnel
         self.secondsSinceInput = secondsSinceInput
         self.protectedAppRunning = protectedAppRunning
         self.sessionEnding = sessionEnding
         self.request = request
+    }
+}
+
+extension UpdateFacts {
+    /// A request leaves through the VPN as a whole: its route, and the lookup of the host's name
+    /// before it. Nothing goes out by itself otherwise, and what the user asks for is asked first.
+    public var throughVPN: Bool { tunnelIsDefaultRoute && dnsThroughTunnel }
+}
+
+/// Whether the system's DNS is answered through the tunnel, for the updater (0.4.1, U15.1 E): the
+/// environment check's classification of each server of the default resolver
+/// (`EnvironmentParse.dnsPath`), which the macOS layer reads (`scutil --dns`, resolver #1, and the
+/// interface it is bound to). Every server reached through a tunnel and the resolver bound to no
+/// other interface: through. A server on this Mac (a client's DNS, a forwarder) counts only on the
+/// helper's word: it answers, protection is on, the session is not ending, and its lock names
+/// neither `.dnsUnknown` nor `.dnsOutsideTunnel` (the lock lists every reason that holds while it
+/// is on, and none while it is off). Anything else, and anything not known: not through.
+public enum UpdateDNSGate {
+    public static func throughTunnel(servers: [String], bound: EnvironmentFacts.Path?, route: (String) -> EnvironmentFacts.Path,
+                                     helper: HelperStatus?, helperReachable: Bool) -> Bool {
+        guard !servers.isEmpty else { return false }
+        if let bound = bound, bound != .tunnel { return false }
+        let localVouched: Bool = {
+            guard helperReachable, let helper = helper, helper.enabled, !helper.sessionEnding else { return false }
+            return !helper.lock.reasons.contains(.dnsUnknown) && !helper.lock.reasons.contains(.dnsOutsideTunnel)
+        }()
+        return servers.allSatisfy { server in
+            switch EnvironmentParse.dnsPath(server: server, boundInterface: bound, route: { route(server) }) {
+            case .tunnel: return true
+            case .local: return localVouched
+            case .physical, .none, .unknown: return false
+            }
+        }
     }
 }
 
@@ -400,7 +440,7 @@ public enum UpdatePolicy {
         // What the user asked for by hand.
         switch facts.request {
         case .check(let confirmed)?:
-            if !facts.tunnelIsDefaultRoute && !confirmed { return .ask(.check(offTunnelConfirmed: true)) }
+            if !facts.throughVPN && !confirmed { return .ask(.check(offTunnelConfirmed: true)) }
             return .check
         case .install(let confirmed)?:
             guard let manifest = applicable else { return .idle(until: nil) }
@@ -408,7 +448,7 @@ public enum UpdatePolicy {
                 // The user's word is the quiet moment. Only a session that ends is waited out.
                 return facts.sessionEnding ? .waitForQuiet(manifest, until: nil) : .install(manifest)
             }
-            if !facts.tunnelIsDefaultRoute && !confirmed { return .ask(.install(offTunnelConfirmed: true)) }
+            if !facts.throughVPN && !confirmed { return .ask(.install(offTunnelConfirmed: true)) }
             return .download(manifest)
         case nil:
             break
@@ -419,8 +459,8 @@ public enum UpdatePolicy {
         // The schedule first: a look at the channel is small, and may name a newer version than
         // the one that waits here.
         let due = nextCheck(state: state, facts: facts)
-        if facts.now >= due && facts.tunnelIsDefaultRoute { return .check }
-        let wake: Timestamp? = facts.tunnelIsDefaultRoute ? due : nil
+        if facts.now >= due && facts.throughVPN { return .check }
+        let wake: Timestamp? = facts.throughVPN ? due : nil
 
         guard let manifest = applicable else { return .idle(until: wake) }
         switch settings.mode {
@@ -436,7 +476,7 @@ public enum UpdatePolicy {
                 return .idle(until: min(retry, wake ?? retry))
             }
             if !downloaded {
-                guard facts.tunnelIsDefaultRoute else { return .idle(until: nil) }
+                guard facts.throughVPN else { return .idle(until: nil) }
                 return .download(manifest)
             }
             if facts.sessionEnding { return .waitForQuiet(manifest, until: nil) }

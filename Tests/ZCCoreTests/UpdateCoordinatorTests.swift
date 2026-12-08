@@ -41,7 +41,7 @@ final class FakeUpdateHost: UpdateHost {
 
     init(now: Timestamp) {
         facts = UpdateSystemFacts(now: now, installedVersion: "0.4.0", systemVersion: "15.5", tunnelIsDefaultRoute: true,
-                                  secondsSinceInput: 5, protectedAppRunning: true, sessionEnding: false)
+                                  dnsThroughTunnel: true, secondsSinceInput: 5, protectedAppRunning: true, sessionEnding: false)
     }
 
     func updateFacts() -> UpdateSystemFacts { facts }
@@ -191,6 +191,58 @@ final class UpdateCoordinatorTests: XCTestCase {
         host.facts.tunnelIsDefaultRoute = true
         updater.wake()
         XCTAssertEqual(fetcher.requests.first?.url, manifestURL)
+    }
+
+    func testNothingIsFetchedByItselfWhileDNSIsBoundOutsideTheTunnel() {
+        publish()
+        host.facts.dnsThroughTunnel = false
+        let updater = coordinator()
+        for seconds in [0.0, 60, 600, 86_400, 2_592_000] {
+            after(seconds)
+            updater.wake()
+        }
+        XCTAssertTrue(fetcher.requests.isEmpty)
+        XCTAssertTrue(updater.view().tunnel, "the route is the tunnel's")
+        XCTAssertFalse(updater.view().dnsThroughTunnel)
+        XCTAssertFalse(updater.view().throughVPN)
+        // By hand: asked first.
+        XCTAssertEqual(updater.request(.check, offTunnelConfirmed: false), .needsConfirmation)
+        XCTAssertTrue(fetcher.requests.isEmpty)
+        // DNS goes through the tunnel again: the check that was due is made.
+        host.facts.dnsThroughTunnel = true
+        updater.wake()
+        XCTAssertEqual(fetcher.requests.first?.url, manifestURL)
+    }
+
+    func testTheCommandLineSaysTheUpdaterWaitsForDNSThroughTheVPN() {
+        publish()
+        for language in Language.allCases {
+            setUp()
+            publish()
+            let updater = coordinator(.automatic)
+            host.facts.dnsThroughTunnel = false
+            var told = UpdateCoordinator.command(.status, of: updater, language: language)
+            XCTAssertEqual(told.exitCode, CLIExit.ok)
+            XCTAssertTrue(told.output.contains(Strings.text(.updNever, language)))
+            XCTAssertTrue(told.output.contains(Strings.text(.updNoDNSTunnelNote, language)), told.output)
+            XCTAssertFalse(told.output.contains("\n"), "one line")
+            told = UpdateCoordinator.command(.check, of: updater, language: language)
+            XCTAssertEqual(told.exitCode, CLIExit.refused)
+            XCTAssertEqual(told.output, Strings.text(.updCliNeedsWindowDNS, language))
+            XCTAssertTrue(fetcher.requests.isEmpty)
+            // Without the route the route is named, as before.
+            host.facts.tunnelIsDefaultRoute = false
+            told = UpdateCoordinator.command(.status, of: updater, language: language)
+            XCTAssertTrue(told.output.contains(Strings.text(.updNoTunnelNote, language)))
+            XCTAssertFalse(told.output.contains(Strings.text(.updNoDNSTunnelNote, language)))
+            // Through the VPN, and with the mode off, nothing is waited for.
+            host.facts.tunnelIsDefaultRoute = true
+            host.facts.dnsThroughTunnel = true
+            XCTAssertEqual(UpdateCoordinator.command(.status, of: updater, language: language).output, Strings.text(.updNever, language))
+            host.facts.dnsThroughTunnel = false
+            let off = coordinator(.off)
+            XCTAssertEqual(UpdateCoordinator.command(.status, of: off, language: language).output, Strings.text(.updNever, language))
+        }
     }
 
     func testWhatTheUserAsksForWithoutTheVPNNeedsTheirYes() {

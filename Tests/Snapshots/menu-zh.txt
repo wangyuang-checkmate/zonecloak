@@ -331,6 +331,13 @@ ZoneCloak：已受保护
 ---
 退出 ZoneCloak…
 
+=== updateDNSOffVPN ===
+ZoneCloak：已受保护
+---
+打开 ZoneCloak…
+---
+退出 ZoneCloak…
+
 === suggestions ===
 ZoneCloak：还没有受保护的应用
 ---

@@ -301,6 +301,43 @@ final class WindowUpdateTests: XCTestCase {
         }
     }
 
+    func testWithDNSOutsideTheVPNTheSectionSaysWhatItWaitsFor() throws {
+        for language in Language.allCases {
+            let note = Strings.text(.updNoDNSTunnelNote, language)
+            let outside = try XCTUnwrap(shown(build(input(UpdateView(tunnel: true, dnsThroughTunnel: false), language), .settings),
+                                              section: "settings.update"))
+            XCTAssertTrue(outside.text.contains(note))
+            XCTAssertFalse(outside.text.contains(Strings.text(.updNoTunnelNote, language)))
+            // No route: the route is what it waits for first.
+            let neither = try XCTUnwrap(shown(build(input(UpdateView(tunnel: false, dnsThroughTunnel: false), language), .settings),
+                                              section: "settings.update"))
+            XCTAssertTrue(neither.text.contains(Strings.text(.updNoTunnelNote, language)))
+            XCTAssertFalse(neither.text.contains(note))
+            let off = try XCTUnwrap(shown(build(input(UpdateView(mode: .off, tunnel: true, dnsThroughTunnel: false), language), .settings),
+                                          section: "settings.update"))
+            XCTAssertFalse(off.text.contains(note), "nothing happens by itself anyway")
+        }
+    }
+
+    func testCheckNowWithDNSOutsideTheVPNIsAskedFirstAndSaysWhy() throws {
+        for language in Language.allCases {
+            let outside = input(UpdateView(tunnel: true, dnsThroughTunnel: false), language)
+            var ui = WindowUIState()
+            ui.page = .settings
+            XCTAssertEqual(WindowModel.reduce(&ui, .checkForUpdates, input: outside), [], "nothing leaves before the answer")
+            let question = try XCTUnwrap(WindowModel.build(outside, ui: ui).confirmation)
+            XCTAssertEqual(question.text, Strings.text(.updConfirmDNSOffVPNText, language))
+            XCTAssertEqual(WindowModel.reduce(&ui, .confirm, input: outside), [.update(.check, offTunnelConfirmed: true)])
+            // The download is asked about the same way.
+            let available = input(UpdateView(mode: .notify, status: .available(WindowUpdateTests.version), tunnel: true,
+                                             dnsThroughTunnel: false), language)
+            var install = WindowUIState()
+            XCTAssertEqual(WindowModel.reduce(&install, .installUpdate, input: available), [])
+            XCTAssertEqual(try XCTUnwrap(WindowModel.build(available, ui: install).confirmation).text,
+                           Strings.text(.updConfirmDNSOffVPNText, language))
+        }
+    }
+
     // MARK: The card
 
     func testTheOverviewHasACardOnlyForWhatTheUserIsToDecideOrKnow() throws {

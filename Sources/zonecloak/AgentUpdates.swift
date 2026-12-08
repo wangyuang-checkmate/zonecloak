@@ -19,6 +19,14 @@ final class AgentUpdateHost: UpdateHost {
     var protectedApps: () -> [ProtectedApp] = { [] }
     /// The session is ending (a logout or shut down was announced).
     var sessionEnding: () -> Bool = { false }
+    /// The helper's last status and whether it answers now: its word on a DNS server on this Mac
+    /// (`UpdateDNSGate`).
+    var helperWord: () -> (status: HelperStatus?, reachable: Bool) = { (nil, false) }
+    /// The last reading of "DNS goes through the tunnel" and when it was made (awake time). It
+    /// runs `scutil --dns`, so it is kept for a few seconds rather than read at every look of the
+    /// window; a change of the network forgets it (`networkChanged`).
+    private var dnsReading: (through: Bool, at: Double)?
+    static let dnsReadingLife: Double = 5
     /// What the window shows has changed.
     var onChange: (() -> Void)?
     /// A notice to tell the user.
@@ -41,6 +49,7 @@ final class AgentUpdateHost: UpdateHost {
         let running = protected.contains { !NSRunningApplication.runningApplications(withBundleIdentifier: $0.bundleID).isEmpty }
         return UpdateSystemFacts(now: Date().timeIntervalSince1970, installedVersion: CommandLineTool.version,
                                  systemVersion: SystemFacts.osVersionText(), tunnelIsDefaultRoute: AgentUpdateHost.tunnelIsDefaultRoute(),
+                                 dnsThroughTunnel: dnsThroughTunnel(),
                                  secondsSinceInput: AgentUpdateHost.secondsSinceInput(), protectedAppRunning: running,
                                  sessionEnding: sessionEnding())
     }
@@ -50,6 +59,25 @@ final class AgentUpdateHost: UpdateHost {
     /// the Mac has its own IPv6 route does not count: the update hosts answer over IPv6 too.
     static func tunnelIsDefaultRoute() -> Bool {
         EnvironmentProbe.internetGoesOnlyThroughTunnel()
+    }
+
+    /// The system's DNS is answered through the tunnel (0.4.1, U15.1 E): the environment check's
+    /// reading of the default resolver, judged by `UpdateDNSGate`. Kept for `dnsReadingLife`
+    /// seconds; a reading that cannot be made counts as "not through".
+    // [unverified: scutil --dns runs on the main thread here at most once every few seconds; its
+    // cost was not measured on a Mac]
+    func dnsThroughTunnel() -> Bool {
+        let now = ProcessInfo.processInfo.systemUptime
+        if let reading = dnsReading, now >= reading.at, now - reading.at < AgentUpdateHost.dnsReadingLife { return reading.through }
+        let helper = helperWord()
+        let through = EnvironmentProbe.dnsGoesThroughTunnel(helper: helper.status, helperReachable: helper.reachable)
+        dnsReading = (through, now)
+        return through
+    }
+
+    /// The network changed or the Mac woke: the DNS may be another one.
+    func networkChanged() {
+        dnsReading = nil
     }
 
     /// Seconds since the last keyboard, pointer or scroll input in this session: the shortest of
