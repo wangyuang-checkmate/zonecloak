@@ -47,12 +47,26 @@ verify() {
 }
 
 realchain_genuine() {
-  local found
+  local found url
   [ -n "${GITHUB_REPOSITORY:-}" ] || { echo "not run: the repository is not known here (GITHUB_REPOSITORY)"; return 1; }
   [ -f "$bundle" ] || { echo "the fixture $bundle is missing"; return 1; }
-  env -u GH_TOKEN -u GITHUB_TOKEN curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 --max-time 300 \
-    -o "$work/genuine/$name" "https://github.com/$GITHUB_REPOSITORY/releases/download/v0.3.1/$name" \
-    || { echo "the published archive could not be downloaded"; return 1; }
+  url="https://github.com/$GITHUB_REPOSITORY/releases/download/v0.3.1/$name"
+  # Measured: curl said "(3) URL rejected: Malformed input to a URL function" for this address on
+  # all three runners (cause unknown; the same command works elsewhere). So: one plain try with
+  # curl, its version and its verbose trace (no token is sent: none is in its environment) kept
+  # for the next look, then Python's own client, which follows the redirect to the asset host.
+  if ! env -u GH_TOKEN -u GITHUB_TOKEN curl -fsSL --max-time 300 -o "$work/genuine/$name" "$url"; then
+    { curl --version; printf 'url: %s\n' "$url"
+      env -u GH_TOKEN -u GITHUB_TOKEN curl -sS -v -L --max-time 60 -o /dev/null "$url"; } 2>&1 \
+      | sed -E 's/[0-9]{1,3}(\.[0-9]{1,3}){3}/<address>/g; s/[0-9a-fA-F]{0,4}(:[0-9a-fA-F]{0,4}){3,7}/<address>/g' \
+      >"$data/realchain-curl-$id.txt"
+    echo "curl could not download it (see data/realchain-curl-$id.txt); trying Python's client"
+    env -u GH_TOKEN -u GITHUB_TOKEN python3 -I -c '
+import shutil, sys, urllib.request
+with urllib.request.urlopen(sys.argv[1], timeout=300) as answer, open(sys.argv[2], "wb") as out:
+    shutil.copyfileobj(answer, out, 1 << 16)
+' "$url" "$work/genuine/$name" || { echo "the published archive could not be downloaded"; return 1; }
+  fi
   found="$(shasum -a 256 "$work/genuine/$name" | cut -d' ' -f1)"
   [ "$found" = "$sha256" ] || { echo "the downloaded archive is not the published one: $found"; return 1; }
   verify genuine "$work/genuine" "$name" 0 || return 1

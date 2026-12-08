@@ -168,7 +168,8 @@ bounded() {
   pid=$!
   while kill -0 "$pid" 2>/dev/null; do
     if [ "$waited" -ge "$((limit * 5))" ]; then
-      kill "$pid" 2>/dev/null
+      # A command run through sudo is root's: only root can stop it.
+      kill "$pid" 2>/dev/null || sudo -n kill "$pid" 2>/dev/null
       return 124
     fi
     sleep 0.2

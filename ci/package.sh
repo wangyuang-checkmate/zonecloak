@@ -151,7 +151,7 @@ cdhash_of() {
   local hash
   hash="$(codesign -dvvv "$1" 2>&1 | sed -n 's/^CDHash=//p' | head -n 1)"
   case "$hash" in
-    *[!0-9a-f]* | "") return 1 ;;
+    *[!0123456789abcdef]* | "") return 1 ;;
   esac
   [ "${#hash}" -eq 40 ] || return 1
   printf '%s\n' "$hash"
