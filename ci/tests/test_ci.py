@@ -1987,6 +1987,19 @@ class Z3ScriptTests(TreeTestCase):
                 if match:
                     self.assertNotIn(match.group(1), shadowed, "%s:%d: %s" % (os.path.basename(path), number, line.strip()))
 
+    def test_no_ci_script_changes_ifs_for_the_rest_of_the_run(self):
+        # `IFS=, list=($x)` is two assignments, not a prefix: IFS stays a comma for every later
+        # word split (0.4.1's first run: the openssl candidates came out as one word).
+        pattern = re.compile(r"^\s*(?:export\s+)?IFS=\S*\s*(?:$|;|[A-Za-z_][A-Za-z0-9_]*=)")
+        names = sorted(set(Z3_FILES) | {"lib.sh", "run.sh", "ui.sh", "e2e.sh", "s11.sh"})
+        for name in names:
+            path = os.path.join(ROOT, "ci", name)
+            if not os.path.exists(path):
+                continue
+            with open(path, encoding="utf-8") as handle:
+                for number, line in enumerate(handle, 1):
+                    self.assertIsNone(pattern.search(line), "%s:%d: %s" % (name, number, line.strip()))
+
     def test_every_loop_of_z3_has_a_bound(self):
         # A runner that never answers must not take the job's half hour: every loop counts or
         # watches a deadline, in its condition or in its first lines.
