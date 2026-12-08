@@ -22,7 +22,7 @@ final class PreferredLanguagesScriptTests: XCTestCase {
 
     /// The script the table gives `language` in `region`.
     private static func table(_ language: String, _ region: String) -> String? {
-        FixPlan.regionScripts[language].map { $0.elsewhere[region] ?? $0.usual }
+        FixPlan.scripts(of: language).map { $0.elsewhere[region] ?? $0.usual }
     }
 
     func testTheOracleIsThere() {
@@ -61,12 +61,68 @@ final class PreferredLanguagesScriptTests: XCTestCase {
         XCTAssertEqual(missing, [], "languages whose script follows the region, missing from FixPlan.regionScripts")
     }
 
+    /// Every two- and three-letter code ICU reads (security review 0.4.1): ISO 639-2 codes ICU takes
+    /// for a two-letter language ("zho" for "zh") and languages missing from ICU's list of ISO 639
+    /// ("unr", Mundari) included. Swept over every region, on every core (about 15 s).
+    func testNoLanguageCodeWhoseScriptFollowsTheRegionIsMissingFromTheTable() {
+        let letters = (97...122).map { String(UnicodeScalar(UInt8($0))) }
+        var codes: [String] = []
+        for a in letters {
+            for b in letters {
+                codes.append(a + b)
+                codes += letters.map { a + b + $0 }
+            }
+        }
+        let regions = Self.regions
+        let lock = NSLock()
+        var missing: [String] = []
+        var wrong: [String] = []
+        DispatchQueue.concurrentPerform(iterations: codes.count) { index in
+            let code = codes[index]
+            guard code != "und" else { return }
+            let usual = Self.oracle(code)
+            if let scripts = FixPlan.scripts(of: code) {
+                // In the table: the table's script in every region.
+                let off = regions.filter { (scripts.elsewhere[$0] ?? scripts.usual) != Self.oracle(code + "-" + $0) }
+                if !off.isEmpty || usual != scripts.usual { lock.withLock { wrong.append("\(code): \(off)") } }
+            } else if let region = regions.first(where: { Self.oracle(code + "-" + $0) != usual }) {
+                lock.withLock { missing.append("\(code)-\(region)") }
+            }
+        }
+        XCTAssertEqual(missing.sorted(), [], "codes whose script follows the region, missing from FixPlan.regionScripts")
+        // The bibliographic codes are in the table for readers that take them as their language;
+        // this ICU does not (see `FixPlan.languageSynonyms`).
+        XCTAssertEqual(wrong.filter { !Self.bibliographic.contains(String($0.prefix(3))) }.sorted(), [],
+                       "codes the table gives another script than ICU")
+    }
+
+    /// The bibliographic codes in `FixPlan.languageSynonyms`, which this ICU does not read as their language.
+    private static let bibliographic: Set<String> = ["chi", "may", "scc"]
+
+    func testTheISO6392CodesOfTheTablesLanguagesKeepTheirScript() {
+        XCTAssertEqual(FixPlan.preferredLanguages(["zho-CN"], country: "GB"), ["zho-Hans-GB"])
+        XCTAssertEqual(FixPlan.preferredLanguages(["ZHO-tw"], country: "JP"), ["ZHO-Hant-JP"])
+        XCTAssertEqual(FixPlan.preferredLanguages(["srp-RS"], country: "ME"), ["srp-Cyrl-ME"])
+        XCTAssertEqual(FixPlan.preferredLanguages(["unr-IN"], country: "NP"), ["unr-Beng-NP"])
+        XCTAssertEqual(FixPlan.preferredLanguages(["chi-CN"], country: "GB"), ["chi-Hans-GB"], "the bibliographic code too")
+        XCTAssertEqual(FixPlan.preferredLanguages(["zho-CN"], country: "JP"), ["zho-JP"], "no script where none is needed")
+        for (code, language) in FixPlan.languageSynonyms {
+            XCTAssertEqual(code.count, 3, code)
+            XCTAssertNotNil(FixPlan.regionScripts[language], "\(code): \(language) is in the table")
+            if !Self.bibliographic.contains(code) {
+                XCTAssertEqual(Locale.Language(identifier: code).maximalIdentifier.split(separator: "-").first.map(String.init), language,
+                               "ICU reads \(code) as \(language)")
+            }
+        }
+    }
+
     /// End to end: an entry without a script, from every region to every exit country, keeps the
     /// script ICU reads in it.
     func testAnEntryWithoutAScriptKeepsItsScriptForEveryExitCountry() {
-        for language in FixPlan.regionScripts.keys.sorted() {
+        let codes = FixPlan.regionScripts.keys.sorted() + FixPlan.languageSynonyms.keys.filter { !Self.bibliographic.contains($0) }.sorted()
+        for language in codes {
             // Every region where the script differs, and two where it is the usual one.
-            let special = Set(FixPlan.regionScripts[language]?.elsewhere.keys.map { $0 } ?? [])
+            let special = Set(FixPlan.scripts(of: language)?.elsewhere.keys.map { $0 } ?? [])
             let froms = Array(special) + Self.regions.filter { !special.contains($0) }.prefix(2)
             for from in froms {
                 let entry = language + "-" + from

@@ -888,12 +888,29 @@ public enum FixPlan {
             if seen.insert(entry.lowercased()).inserted { out.append(entry) }
         }
         for entry in languages {
+            // Compared with each script written out: the agent writes each list from the one before
+            // it, so a script an earlier exit wrote out stays ("zh-CN" for Britain is "zh-Hans-GB",
+            // and from that, for Japan, "zh-Hans-JP", where `languageTag` of "zh-CN" gives "zh-JP").
+            let written = scriptWrittenOut(entry)
             let sources = previous.map { country in
-                original.filter { (languageTag($0, country: country) ?? $0).lowercased() == entry.lowercased() }
+                original.filter { scriptWrittenOut(languageTag($0, country: country) ?? $0) == written }
             } ?? []
             if sources.isEmpty { keep(entry) } else { sources.forEach(keep) }
         }
         return out
+    }
+
+    /// `tag` lowercased, with the script its region implies written out when it names none and its
+    /// language's script follows the region ("zh-JP" reads "zh-hans-jp", "zh-GB" "zh-hant-gb"), for
+    /// comparing two tags that are read the same; any other tag lowercased as it is.
+    static func scriptWrittenOut(_ tag: String) -> String {
+        var subtags = tag.lowercased().split(separator: "-", omittingEmptySubsequences: false).map(String.init)
+        guard subtags.count >= 2, let scripts = scripts(of: subtags[0]) else { return subtags.joined(separator: "-") }
+        let region = subtags[1]
+        let isRegion = (region.count == 2 && region.unicodeScalars.allSatisfy(isASCIILetter))
+            || (region.count == 3 && region.unicodeScalars.allSatisfy(isASCIIDigit))
+        if isRegion { subtags.insert((scripts.elsewhere[region.uppercased()] ?? scripts.usual).lowercased(), at: 1) }
+        return subtags.joined(separator: "-")
     }
 
     /// Languages whose script, in a tag that names none, follows the region (CLDR's likely
@@ -906,7 +923,8 @@ public enum FixPlan {
     /// it does, as ICU's likely subtags give them (derived with ICU on Linux, over all ISO 639
     /// languages it knows and all ISO 3166 regions; `PreferredLanguagesScriptTests` sweeps every
     /// pair against ICU, so a language or a region left out fails there). "und" (no language) is
-    /// left out. Punjabi in Pakistan is written "Arab": newer CLDR gives "Aran" (Arabic in its
+    /// left out; the ISO 639-2 codes ICU takes for these languages are in `languageSynonyms`.
+    /// Punjabi in Pakistan is written "Arab": newer CLDR gives "Aran" (Arabic in its
     /// Nastaliq form, ISO 15924), a form of the same script, whose locale data is "pa_Arab"
     /// [unverified: which of the two macOS's CLDR gives].
     static let regionScripts: [String: (usual: String, elsewhere: [String: String])] = [
@@ -923,16 +941,36 @@ public enum FixPlan {
         "sr": ("Cyrl", ["ME": "Latn", "RO": "Latn", "RU": "Latn", "TR": "Latn"]),
         "tg": ("Cyrl", ["PK": "Arab"]),
         "ug": ("Arab", ["KZ": "Cyrl", "MN": "Cyrl"]),
+        "unr": ("Beng", ["NP": "Deva"]),
         "uz": ("Latn", ["AF": "Arab", "CN": "Cyrl"]),
         "yue": ("Hant", ["CN": "Hans"]),
         "zh": ("Hans", ["AU": "Hant", "BN": "Hant", "GB": "Hant", "GF": "Hant", "HK": "Hant", "ID": "Hant", "MO": "Hant",
                         "PA": "Hant", "PF": "Hant", "PH": "Hant", "SR": "Hant", "TH": "Hant", "TW": "Hant", "VN": "Hant"]),
     ]
 
+    /// Three-letter codes (ISO 639-2) of the languages in `regionScripts`, which ICU reads as the
+    /// two-letter ones (security review 0.4.1): "zho-CN" is "zh-CN". Found by sweeping every two-
+    /// and three-letter code against every ISO 3166 region with ICU on Linux
+    /// (`PreferredLanguagesScriptTests`). Also the bibliographic codes CLDR lists as aliases of
+    /// these languages ("chi", "may", "scc"), which this ICU does not take as them but another
+    /// reader may [unverified: whether macOS's CLDR reads them so]: writing out their script where
+    /// the region would imply another changes nothing for a reader that does not know them.
+    static let languageSynonyms: [String: String] = [
+        "aze": "az", "hau": "ha", "kaz": "kk", "kir": "ky", "kur": "ku", "mon": "mn", "msa": "ms", "pan": "pa",
+        "snd": "sd", "srp": "sr", "tgk": "tg", "uig": "ug", "uzb": "uz", "zho": "zh",
+        "chi": "zh", "may": "ms", "scc": "sr",
+    ]
+
+    /// The scripts of `language` (any case) by region, through its two-letter code where it has one.
+    static func scripts(of language: String) -> (usual: String, elsewhere: [String: String])? {
+        let code = language.lowercased()
+        return regionScripts[languageSynonyms[code] ?? code]
+    }
+
     /// The script `language` without one has in region `from`, when in region `to` it would have
     /// another; `nil` when they are the same or the language's script does not follow the region.
     static func impliedScript(language: String, from: String, to: String) -> String? {
-        guard let scripts = regionScripts[language.lowercased()] else { return nil }
+        guard let scripts = scripts(of: language) else { return nil }
         let before = scripts.elsewhere[from.uppercased()] ?? scripts.usual
         let after = scripts.elsewhere[to.uppercased()] ?? scripts.usual
         return before == after ? nil : before
