@@ -1,3 +1,0 @@
-Connecting to the system helper…
-system helper: no answer for 8 s
-exit: not confirmed
