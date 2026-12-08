@@ -1,0 +1,29 @@
+................................................................................................................s....................................................................................................................................................................................F....s.
+======================================================================
+FAIL: test_what_is_no_checksum_or_no_version_is_written_nowhere (__main__.UpdateModeTests.test_what_is_no_checksum_or_no_version_is_written_nowhere) (changes={'sha': 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/runner/work/zonecloak/zonecloak/ci/tests/test_scripts.py", line 2408, in test_what_is_no_checksum_or_no_version_is_written_nowhere
+    self.refused(run, version=version, sha=sha)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/runner/work/zonecloak/zonecloak/ci/tests/test_scripts.py", line 2281, in refused
+    self.assertFinished(run, outcome, "check", **expected)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/runner/work/zonecloak/zonecloak/ci/tests/test_scripts.py", line 2073, in assertFinished
+    result = self.result()
+  File "/Users/runner/work/zonecloak/zonecloak/ci/tests/test_scripts.py", line 2063, in result
+    self.assertIsNotNone(found, "not a result:\n" + read(self.result_file))
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: unexpectedly None : not a result:
+zonecloak-update 1
+version=0.1.0
+sha256=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+outcome=rolled-back
+reason=check
+time=1796726925
+
+
+----------------------------------------------------------------------
+Ran 300 tests in 316.161s
+
+FAILED (failures=1, skipped=2)
