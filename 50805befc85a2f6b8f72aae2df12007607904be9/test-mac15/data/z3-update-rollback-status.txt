@@ -1,0 +1,16 @@
+242	Installing 9.0.1… Protected apps pause for some seconds
+245	Installing 9.0.1… Protected apps pause for some seconds
+247	Installing 9.0.1… Protected apps pause for some seconds
+249	Installing 9.0.1… Protected apps pause for some seconds
+252	Installing 9.0.1… Protected apps pause for some seconds
+254	Installing 9.0.1… Protected apps pause for some seconds
+256	Installing 9.0.1… Protected apps pause for some seconds
+259	Installing 9.0.1… Protected apps pause for some seconds
+261	Installing 9.0.1… Protected apps pause for some seconds
+263	Installing 9.0.1… Protected apps pause for some seconds
+265	Installing 9.0.1… Protected apps pause for some seconds
+267	Installing 9.0.1… Protected apps pause for some seconds
+270	Installing 9.0.1… Protected apps pause for some seconds
+272	Installing 9.0.1… Protected apps pause for some seconds
+274	Installing 9.0.1… Protected apps pause for some seconds
+277	Version 9.0.1 could not be put in place, and the previous version is back. Open the ZoneCloak window for more.
