@@ -548,7 +548,7 @@ z3_update_staging() {
 }
 
 z3_update_swap() {
-  local bad=0 name want_app want_helper before_helper_pid before_agent protected_before tries=0 result before_302 before_store
+  local bad=0 name want_app want_helper before_helper_pid before_agent protected_before tries=0 result before_302 before_store btm_exit btm_entries
   [ -n "$upd_ready" ] || { not_run "the update scenario was not prepared"; return 1; }
   [ -n "$dns_service" ] || { echo "the DNS was not set by the VPN step"; return 1; }
   name="$(upd_name 9.0.0)"
@@ -599,7 +599,19 @@ z3_update_swap() {
     sleep 1
     tries=$((tries + 1))
   done
-  if sudo -n sfltool dumpbtm 2>/dev/null | grep -q -F "$label.update"; then echo "the update job left a background item record"; bad=1; fi
+  # The background items' records, read whole first: sfltool exited 0 and listed entries (the
+  # runner's own are there), or whether the job left one is not known, and the step says so. The
+  # records name this Mac's user and paths: they stay in the work folder, only counts are kept.
+  sudo -n sfltool dumpbtm >"$work/upd-btm.txt" 2>&1
+  btm_exit=$?
+  btm_entries="$(grep -c -E '^[[:space:]]*#[0-9]+:' "$work/upd-btm.txt" || true)"
+  z3_fact updateBackgroundItems "exit:=$btm_exit" "entries:=${btm_entries:-0}"
+  if [ "$btm_exit" -ne 0 ] || [ "${btm_entries:-0}" -eq 0 ]; then
+    echo "not checkable: sfltool dumpbtm exited $btm_exit and listed ${btm_entries:-0} entries, so whether the update job left a background item record is not known"
+    bad=1
+  elif grep -q -F "$label.update" "$work/upd-btm.txt"; then
+    echo "the update job left a background item record"; bad=1
+  fi
   # Still held: the DNS answers for real, whatever was swapped.
   if ! { helper_status "$data/z3-status-update-held.json" \
          && status_says "$data/z3-status-update-held.json" "s.get('lock', {}).get('frozen')"; }; then
