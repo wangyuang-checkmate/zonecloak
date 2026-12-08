@@ -430,12 +430,16 @@ public struct UpdateMarker: Equatable, Sendable, CustomStringConvertible {
 
 // MARK: - The result
 
-/// What went wrong with a swap, as a word the update script can write.
+/// What went wrong with a swap. The update script names it with a word of its own (the `reason=`
+/// line of the result, `UpdateResult`); `resultWord` is that word.
 public enum UpdateFailureWord: String, Equatable, Sendable, Codable, CaseIterable {
     /// Nothing was changed: the stage, the owner or a tool was not as the script needs it.
     case notPrepared
     /// The app could not be put in place.
     case appNotReplaced
+    /// macOS's "App Management" protection did not let the job replace the app: the version
+    /// that ran before keeps running.
+    case appManagement
     /// The helper's program or its launchd job could not be put in place.
     case helperNotReplaced
     /// The new helper did not start, or did not stay up.
@@ -451,90 +455,146 @@ public enum UpdateFailureWord: String, Equatable, Sendable, Codable, CaseIterabl
     case timedOut
     /// A word this version does not know (a newer script's).
     case other
+
+    /// The words of the result file, each with what it means. The update script
+    /// (`scripts/install.sh.in`, its update part) defines the file and writes the first seven;
+    /// "timed-out" is written only by the helper, for a job that died without a result
+    /// (`HelperUpdate.settle`), and "rollback-incomplete" by nobody today (the script says "not
+    /// everything is back" by its outcome `failed`). Both are read all the same.
+    static let resultWords: [(word: String, failure: UpdateFailureWord)] = [
+        ("check", .notPrepared),
+        ("helper-files", .helperNotReplaced),
+        ("app-management", .appManagement),
+        ("app-swap", .appNotReplaced),
+        ("helper-start", .helperNotStarted),
+        ("agent-restart", .agentNotStarted),
+        ("interrupted", .interrupted),
+        ("timed-out", .timedOut),
+        ("rollback-incomplete", .rollbackIncomplete),
+    ]
+
+    /// The word for it on the `reason=` line. `other` is written as "other", which reads back as
+    /// `other` because no entry has it.
+    public var resultWord: String {
+        UpdateFailureWord.resultWords.first { $0.failure == self }?.word ?? "other"
+    }
+
+    /// What a `reason=` word means. A word this version does not know is `other`: the script that
+    /// writes the result belongs to the NEW version, and the agent reading it after a rollback is
+    /// the old one.
+    public init(resultWord: String) {
+        self = UpdateFailureWord.resultWords.first { $0.word == resultWord }?.failure ?? .other
+    }
 }
 
 /// How an accepted update ended: written by root (the update job, or the helper for a job that
 /// died) into the helper's public folder, read by the agent.
 public struct UpdateResult: Equatable, Sendable, CustomStringConvertible {
-    public static let schema = 1
-
     public enum Outcome: Equatable, Sendable {
         /// The new version runs.
         case installed
-        /// The swap failed and the version from before runs again.
+        /// The swap failed, everything is back as it was and the helper that ran before answers
+        /// again: the version from before runs.
         case rolledBack(UpdateFailureWord)
-        /// The swap failed otherwise (nothing was changed, or not everything is back).
+        /// The swap failed, and not everything could be put back or no helper answers (or the job
+        /// died: the helper's `timedOut`). Nothing is known to be as it was.
         case failed(UpdateFailureWord)
     }
 
     public let version: ReleaseVersion
     public let zipSHA256: String
     public let outcome: Outcome
+    /// When it was written, in whole seconds since 1970 (the script writes `date +%s`).
     public let at: Timestamp
 
+    /// The latest time a result may carry: twelve digits, as the file allows.
+    static let latest: Timestamp = 999_999_999_999
+
+    /// `at` is kept in whole seconds, as the file holds it: a fraction is cut off.
     public init?(version: ReleaseVersion, zipSHA256: String, outcome: Outcome, at: Timestamp) {
-        guard version.isRelease, UpdateManifest.isSHA256(zipSHA256), at.isFinite, at >= 0 else { return nil }
+        guard version.isRelease, UpdateManifest.isSHA256(zipSHA256), at.isFinite, at >= 0, at <= UpdateResult.latest else { return nil }
         self.version = version
         self.zipSHA256 = zipSHA256
         self.outcome = outcome
-        self.at = at
+        self.at = at.rounded(.down)
     }
 
-    private struct Wire: Codable {
-        var schema: Int
-        var version: String
-        var sha256: String
-        var outcome: String
-        var kind: String?
-        var at: Double
-    }
+    /// The first line, which names the file and its form.
+    static let header = "zonecloak-update 1"
 
-    /// The result a file holds:
+    /// The result a file holds. The update script defines the file, and this reads exactly what
+    /// its `printf` writes: six lines, each ended by a line feed, and nothing after the last.
     ///
-    ///     {"schema":1,"version":"0.4.1","sha256":"<64 hex>","outcome":"rolledBack","kind":"helperNotStarted","at":1800000000}
+    ///     zonecloak-update 1
+    ///     version=0.4.1
+    ///     sha256=<64 lowercase hex digits>
+    ///     outcome=installed | rolled-back | failed
+    ///     reason=none | check | helper-files | app-management | app-swap | helper-start | agent-restart | interrupted
+    ///     time=<seconds since 1970>
     ///
-    /// `outcome` is "installed", "rolledBack" or "failed"; the latter two say a `kind`. Strict in
-    /// everything the agent acts on (the size, the schema, the version, the digest, the outcome,
-    /// the time). Lenient in two things, because the script that writes it belongs to the NEW
-    /// version and the agent reading it after a rollback is the old one: keys this version does not
-    /// know are passed over, and a kind it does not know reads as `other`.
+    /// Strict in everything the agent acts on: the size, the order of the lines, the line feeds,
+    /// a release version and a digest (the script leaves both empty when what it was handed is
+    /// neither: no result this version could settle anything with), the outcome, the time (digits
+    /// only, no zero in front). `installed` goes with `none`, and `none` only with it. Lenient in
+    /// one thing, because the script belongs to the NEW version and the agent reading it after a
+    /// rollback is the old one: a reason this version does not know reads as `other`, as long as
+    /// it is one plain word (`isWord`).
     public static func parse(_ data: Data) -> UpdateResult? {
-        guard data.count <= UpdateLimits.resultBytes, let wire = try? JSONDecoder().decode(Wire.self, from: data),
-              wire.schema == schema, let version = ReleaseVersion(wire.version) else { return nil }
+        guard !data.isEmpty, data.count <= UpdateLimits.resultBytes, data.last == 0x0A,
+              data.allSatisfy({ $0 == 0x0A || ($0 >= 0x20 && $0 < 0x7F) }) else { return nil }
+        let lines = String(decoding: data.dropLast(), as: UTF8.self).split(separator: "\n", omittingEmptySubsequences: false)
+        guard lines.count == 6, lines[0] == header,
+              let versionText = value(lines[1], "version"), let version = ReleaseVersion(versionText),
+              let digest = value(lines[2], "sha256"),
+              let outcomeText = value(lines[3], "outcome"),
+              let reason = value(lines[4], "reason"), isWord(reason),
+              let timeText = value(lines[5], "time"), let time = seconds(timeText) else { return nil }
         let outcome: Outcome
-        switch wire.outcome {
-        case "installed":
-            outcome = .installed
-        case "rolledBack", "failed":
-            guard let text = wire.kind, isWord(text) else { return nil }
-            let word = UpdateFailureWord(rawValue: text) ?? .other
-            outcome = wire.outcome == "failed" ? .failed(word) : .rolledBack(word)
-        default:
-            return nil
+        switch (outcomeText, reason) {
+        case ("installed", "none"): outcome = .installed
+        case ("installed", _), (_, "none"): return nil
+        case ("rolled-back", _): outcome = .rolledBack(UpdateFailureWord(resultWord: reason))
+        case ("failed", _): outcome = .failed(UpdateFailureWord(resultWord: reason))
+        default: return nil
         }
-        return UpdateResult(version: version, zipSHA256: wire.sha256, outcome: outcome, at: wire.at)
+        return UpdateResult(version: version, zipSHA256: digest, outcome: outcome, at: time)
     }
 
-    /// A word as the script writes one: letters only, and not long.
+    /// What follows `name=` on a line of that name.
+    private static func value(_ line: Substring, _ name: String) -> String? {
+        let prefix = name + "="
+        guard line.hasPrefix(prefix) else { return nil }
+        return String(line.dropFirst(prefix.count))
+    }
+
+    /// Seconds as the file writes them: digits only, at most twelve, no zero in front of another.
+    private static func seconds(_ text: String) -> Timestamp? {
+        let bytes = Array(text.utf8)
+        guard !bytes.isEmpty, bytes.count <= 12, bytes.allSatisfy({ $0 >= 48 && $0 <= 57 }), bytes.count == 1 || bytes[0] != 48,
+              let value = Int64(text) else { return nil }
+        return Timestamp(value)
+    }
+
+    /// A reason as the script writes one: a lowercase letter, then lowercase letters and dashes,
+    /// at most 40 in all.
     static func isWord(_ text: String) -> Bool {
-        !text.isEmpty && text.utf8.count <= 40 && text.utf8.allSatisfy { ($0 >= 65 && $0 <= 90) || ($0 >= 97 && $0 <= 122) }
+        let bytes = Array(text.utf8)
+        guard let first = bytes.first, first >= 97, first <= 122, bytes.count <= 40 else { return false }
+        return bytes.allSatisfy { ($0 >= 97 && $0 <= 122) || $0 == 45 }
     }
 
-    /// One line of JSON, as the script writes it.
+    /// The file's text, exactly as the script writes it (the helper writes one for a job that died).
     public func encoded() -> Data {
-        var wire = Wire(schema: UpdateResult.schema, version: version.description, sha256: zipSHA256, outcome: "installed", kind: nil, at: at)
+        let outcomeText: String
+        let reason: String
         switch outcome {
-        case .installed: break
-        case .rolledBack(let word):
-            wire.outcome = "rolledBack"
-            wire.kind = word.rawValue
-        case .failed(let word):
-            wire.outcome = "failed"
-            wire.kind = word.rawValue
+        case .installed: (outcomeText, reason) = ("installed", "none")
+        case .rolledBack(let word): (outcomeText, reason) = ("rolled-back", word.resultWord)
+        case .failed(let word): (outcomeText, reason) = ("failed", word.resultWord)
         }
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys]
-        return (try? encoder.encode(wire)) ?? Data()
+        let lines = [UpdateResult.header, "version=\(version)", "sha256=\(zipSHA256)", "outcome=\(outcomeText)", "reason=\(reason)",
+                     "time=\(Int64(at))"]
+        return Data((lines.joined(separator: "\n") + "\n").utf8)
     }
 
     /// Whether the result file may be believed, by what the agent's `fstat` of the opened file
@@ -751,8 +811,17 @@ public enum HelperUpdate {
         guard let marker = marker else { return .clear(writing: nil) }
         if isFresh(marker, now: now) { return .wait }
         // The job wrote its result and died before it removed the marker: its word stands.
-        if let result = result, result.zipSHA256 == marker.zipSHA256 { return .clear(writing: nil) }
+        if let result = result, isResult(result, of: marker) { return .clear(writing: nil) }
         return .clear(writing: UpdateResult(version: marker.version, zipSHA256: marker.zipSHA256, outcome: .failed(.timedOut), at: now))
+    }
+
+    /// Whether a result is the word of the job this marker stands for: about the same archive, and
+    /// written at or after the second the marker was. The result file stays until the next job
+    /// writes another, and an archive that failed is tried again after some days: the result of
+    /// the EARLIER attempt at the same archive then lies there while this one runs, and must not
+    /// pass for its word. The job writes whole seconds, so the marker's second counts.
+    public static func isResult(_ result: UpdateResult, of marker: UpdateMarker) -> Bool {
+        result.zipSHA256 == marker.zipSHA256 && result.at >= marker.startedAt.rounded(.down)
     }
 
     /// Whether a job that rolls back puts the saved record in place of the one it finds: only when

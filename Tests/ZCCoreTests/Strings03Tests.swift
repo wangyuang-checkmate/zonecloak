@@ -40,7 +40,9 @@ final class Strings03Tests: XCTestCase {
             .updDownloading: ["version"], .updDownloadFailed: ["version"], .updWaitingQuiet: ["version"], .updInstalling: ["version"],
             .updInstalled: ["version"], .updFailedSwap: ["version"], .updCardAvailableTitle: ["version"], .updNoticeAvailable: ["version"],
             .updNoticeFailedSwap: ["version"], .updAgoMinutes: ["count"], .updAgoHours: ["count"], .updAgoDays: ["count"],
-            .updFailedIncomplete: ["version"],
+            .updFailedIncomplete: ["version"], .updFailedAppManagement: ["version"], .updFailedNotBack: ["version"],
+            .updNoticeFailedAppManagement: ["version"], .updNoticeFailedIncomplete: ["version"], .updNoticeFailedNotBack: ["version"],
+            .updCheckFailedNoRetry: ["when"], .updDownloadFailedManual: ["version"],
             // 0.4.0, less to do by hand: a reason and a step of the window's own texts, app names, a count, a release version.
             .ntfFrozenStep: ["reason", "step"], .ntfFrozenNoStep: ["reason"], .ntfRestartedTitle: ["apps"], .ntfAwaitRestartTitle: ["apps"],
             .ntfUpdatedTitle: ["version"], .ntfAndMore: ["names", "more"], .btnProtectPicked: ["count"], .btnAddPicked: ["count"],

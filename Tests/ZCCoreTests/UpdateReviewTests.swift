@@ -118,7 +118,8 @@ final class UpdateReviewTests: XCTestCase {
         // An install that never gets its own result ends as one without a result, as ever.
         state = flying(since: P.now)
         XCTAssertNil(state.settled(result(.rolledBack(.interrupted), at: P.now - 9000), now: P.now + 30))
-        XCTAssertEqual(UpdatePolicy.next(settings: UpdateSettings(), state: state, facts: P.facts(now: P.now + 600)), .expire(state.installing!))
+        guard let flight = state.installing else { return XCTFail("an earlier attempt's result settled this one") }
+        XCTAssertEqual(UpdatePolicy.next(settings: UpdateSettings(), state: state, facts: P.facts(now: P.now + 600)), .expire(flight))
     }
 
     /// The helper's side of the same: a marker that went stale beside the result of an EARLIER

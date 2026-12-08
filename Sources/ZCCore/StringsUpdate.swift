@@ -74,6 +74,31 @@ extension Strings {
         case .updCliCheckStarted: return ("已开始检查更新", "Checking for updates")
         case .updCliInstallStarted: return ("已开始安装更新", "Installing the update")
         case .updCliUsage: return ("用法：zonecloak update [check|install|status]", "usage: zonecloak update [check|install|status]")
+        case .updFailedSystemTooOld:
+            return ("这个更新需要更新版本的 macOS，这台 Mac 装不了，没有安装", "This update needs a newer version of macOS than this Mac has. It was not installed")
+        case .updFailedAppManagement:
+            return ("macOS 的“App 管理”不允许替换 ZoneCloak，没能装上 {version}，已退回原来的版本，它会继续运行。可以在“终端”里运行下面这条命令来更新：",
+                    "macOS \"App Management\" did not allow ZoneCloak to be replaced, so version {version} was not put in place, and the previous version is back and keeps running. You can update by running this command in Terminal:")
+        case .updFailedAppManagementNoCommand:
+            return ("macOS 的“App 管理”不允许替换 ZoneCloak，没能装上新版本，已退回原来的版本，它会继续运行",
+                    "macOS \"App Management\" did not allow ZoneCloak to be replaced, so the new version was not put in place, and the previous version is back and keeps running")
+        case .updFailedNotBack:
+            return ("没能装上 {version}，也不能确定原来的版本已完全恢复。请在“终端”里运行下面这条命令重新安装：",
+                    "Version {version} could not be put in place, and it is not certain that the previous version was fully restored. Install again by running this command in Terminal:")
+        case .updFailedNotBackNoCommand:
+            return ("没能装上新版本，也不能确定原来的版本已完全恢复。请重新安装 ZoneCloak。",
+                    "The new version could not be put in place, and it is not certain that the previous version was fully restored. Please install ZoneCloak again.")
+        case .updNoticeFailedAppManagement:
+            return ("macOS 的“App 管理”不允许替换 ZoneCloak，没能装上 {version}，已退回原来的版本。打开 ZoneCloak 的窗口查看。",
+                    "macOS \"App Management\" did not allow ZoneCloak to be replaced: version {version} was not put in place, and the previous version is back. Open the ZoneCloak window for more.")
+        case .updNoticeFailedIncomplete:
+            return ("没能装上 {version}，原来的版本也没能完全恢复。打开 ZoneCloak 的窗口查看。",
+                    "Version {version} could not be put in place, and the previous version could not be fully restored. Open the ZoneCloak window for more.")
+        case .updNoticeFailedNotBack:
+            return ("没能装上 {version}，也不能确定原来的版本已完全恢复。打开 ZoneCloak 的窗口查看。",
+                    "Version {version} could not be put in place, and it is not certain that the previous version was fully restored. Open the ZoneCloak window for more.")
+        case .updCheckFailedNoRetry: return ("没能检查更新（{when}）", "Could not check for updates ({when})")
+        case .updDownloadFailedManual: return ("没能下载 {version}。要重新下载，请点“安装”", "Could not download {version}. To download it again, click Install")
         default: return daemonVPN(key)
         }
     }

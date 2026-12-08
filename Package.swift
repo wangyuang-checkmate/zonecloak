@@ -11,7 +11,8 @@ var products: [Product] = [
 
 var targets: [Target] = [
     .target(name: "ZCCore", path: "Sources/ZCCore"),
-    .testTarget(name: "ZCCoreTests", dependencies: ["ZCCore"], path: "Tests/ZCCoreTests"),
+    // The fixtures are read by path (`SigstoreFixture.directory`), not as bundled resources.
+    .testTarget(name: "ZCCoreTests", dependencies: ["ZCCore"], path: "Tests/ZCCoreTests", exclude: ["Fixtures"]),
 ]
 
 #if os(macOS)
