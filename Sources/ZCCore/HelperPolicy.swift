@@ -448,12 +448,24 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
     /// The region format (the locale identifier, such as "zh_CN").
     public var regionFormat: Entry<String>?
     public var ipconfigVerbose: Entry<Bool>?
+    /// Items a later version recorded that this one does not know (0.4.1, U15.1 H), exactly as
+    /// read: written back unchanged, never interpreted, never put back by this version. Should the
+    /// Mac go back to the later version, it finds its originals where it left them.
+    public var unknownItems: [String: JSONValue] = [:]
 
     public init() {}
+
+    private enum CodingKeys: String, CodingKey, CaseIterable {
+        case zoneLink, automaticZone, cityKeys, locationServices, ipv6Modes, computerName, localHostName, hostName, regionFormat
+        case ipconfigVerbose
+    }
+
+    private static let knownKeys = Set(CodingKeys.allCases.map(\.rawValue))
 
     // A record from before a field existed lacks it: the field is "not recorded", never an error.
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
+        unknownItems = UnknownKeys.read(from: decoder, known: HelperOriginals.knownKeys)
         zoneLink = try container.decodeIfPresent(Entry<String>.self, forKey: .zoneLink)
         automaticZone = try container.decodeIfPresent(Entry<Bool>.self, forKey: .automaticZone)
         cityKeys = try container.decodeIfPresent(Entry<Data>.self, forKey: .cityKeys)
@@ -464,6 +476,22 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
         hostName = try container.decodeIfPresent(Entry<String>.self, forKey: .hostName)
         regionFormat = try container.decodeIfPresent(Entry<String>.self, forKey: .regionFormat)
         ipconfigVerbose = try container.decodeIfPresent(Entry<Bool>.self, forKey: .ipconfigVerbose)
+    }
+
+    // As the synthesized form wrote it up to 0.4.0, and then what a later version recorded.
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encodeIfPresent(zoneLink, forKey: .zoneLink)
+        try container.encodeIfPresent(automaticZone, forKey: .automaticZone)
+        try container.encodeIfPresent(cityKeys, forKey: .cityKeys)
+        try container.encodeIfPresent(locationServices, forKey: .locationServices)
+        try container.encode(ipv6Modes, forKey: .ipv6Modes)
+        try container.encodeIfPresent(computerName, forKey: .computerName)
+        try container.encodeIfPresent(localHostName, forKey: .localHostName)
+        try container.encodeIfPresent(hostName, forKey: .hostName)
+        try container.encodeIfPresent(regionFormat, forKey: .regionFormat)
+        try container.encodeIfPresent(ipconfigVerbose, forKey: .ipconfigVerbose)
+        try UnknownKeys.write(unknownItems, to: encoder, known: HelperOriginals.knownKeys)
     }
 
     /// Records `value` as the original of an item unless one is recorded already. Returns
@@ -515,6 +543,8 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
         if hostName != nil { items.append("hostName") }
         if regionFormat != nil { items.append("regionFormat") }
         if ipconfigVerbose != nil { items.append("ipconfigVerbose") }
+        // Counted, never named or shown: they are a later version's.
+        if !unknownItems.isEmpty { items.append("unknown(\(unknownItems.count))") }
         return items
     }
 
