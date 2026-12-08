@@ -355,8 +355,11 @@ upd_restart_helper() {
   sudo -n launchctl kickstart -k "system/$label" >/dev/null 2>&1 || { echo "the helper could not be restarted"; return 1; }
 }
 
-# update_clean_up  Called by z3.sh's clean_up, on every exit: nothing of the scenario stays on the
-# runner (the helper's folder with the test trust goes with the helper there).
+# update_clean_up [keep-authority]  Called by z3.sh's clean_up, on every exit: nothing of the
+# scenario stays on the runner (the helper's folder with the test trust goes with the helper there).
+# keep-authority (the self-update, before the update scenario): the throw-away authority stays
+# trusted for the scenario to use. Trusting a second one in the same run waits for an
+# administrator's approval nobody gives (CI, 0.4.1: both tries timed out on macOS 15 and 27).
 update_clean_up() {
   [ -z "$upd_timeline_started" ] || { touch "$upd/timeline.stop" 2>/dev/null; upd_timeline_started=""; }
   [ ! -d "$upd" ] || touch "$upd/stall.go" "$upd/swap.go" 2>/dev/null
@@ -364,7 +367,7 @@ update_clean_up() {
   upd_stop_server
   upd_restore_hosts
   upd_restore_rule
-  upd_remove_authority
+  [ "${1:-}" = keep-authority ] || upd_remove_authority
   if [ -n "$upd_trust_put" ]; then sudo -n rm -f "$helper_data/test-trust.json"; upd_trust_put=""; fi
   return 0
 }
@@ -385,15 +388,20 @@ z3_update_prepare() {
     [ -f "$e2e/$candidate" ] || { echo "not run: $candidate is missing"; return 1; }
   done
   mkdir -p "$upd" || return 1
-  for candidate in $(openssl_candidates); do
-    if python3 ci/z3040.py certs --dir "$upd/tls" --openssl "$candidate" >"$data/z3-update-certs.txt" 2>&1; then
-      certs="$candidate"
-      break
-    fi
-  done
-  [ -n "$certs" ] || { echo "no openssl could make the throw-away authority:"; cat "$data/z3-update-certs.txt"; return 1; }
-  z3_fact updateCerts "openssl=$certs"
-  upd_trust_authority || return 1
+  if [ -n "$upd_ca_trusted" ] && [ -f "$upd/tls/ca.pem" ] && [ -f "$upd/tls/leaf.pem" ]; then
+    # The self-update's authority, still trusted (update_clean_up keep-authority).
+    z3_fact updateCerts "reused=the self-update's authority"
+  else
+    for candidate in $(openssl_candidates); do
+      if python3 ci/z3040.py certs --dir "$upd/tls" --openssl "$candidate" >"$data/z3-update-certs.txt" 2>&1; then
+        certs="$candidate"
+        break
+      fi
+    done
+    [ -n "$certs" ] || { echo "no openssl could make the throw-away authority:"; cat "$data/z3-update-certs.txt"; return 1; }
+    z3_fact updateCerts "openssl=$certs"
+    upd_trust_authority || return 1
+  fi
   upd_point_hosts || return 1
   upd_start_server || return 1
   sudo -n install -o root -g wheel -m 600 "$e2e/trust.json" "$helper_data/test-trust.json" || return 1

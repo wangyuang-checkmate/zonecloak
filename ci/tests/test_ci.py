@@ -1987,6 +1987,25 @@ class Z3ScriptTests(TreeTestCase):
                 if match:
                     self.assertNotIn(match.group(1), shadowed, "%s:%d: %s" % (os.path.basename(path), number, line.strip()))
 
+    def test_one_throw_away_authority_is_trusted_per_run(self):
+        # A second `security add-trusted-cert` in the same run waits for an approval nobody
+        # gives (0.4.1's second run): the self-update keeps its authority, the update scenario
+        # takes it over, and only the clean-up at the end removes it.
+        with open(os.path.join(ROOT, "ci", "z3self.sh"), encoding="utf-8") as handle:
+            own = handle.read()
+        with open(os.path.join(ROOT, "ci", "z3update.sh"), encoding="utf-8") as handle:
+            update = handle.read()
+        down = own[own.index("self_down() {"):]
+        down = down[:down.index("\n}\n")]
+        self.assertIn("update_clean_up keep-authority", down)
+        self.assertNotIn('rm -rf "$upd"', down)
+        prepare = update[update.index("z3_update_prepare() {"):]
+        prepare = prepare[:prepare.index("\n}\n")]
+        self.assertLess(prepare.index('[ -n "$upd_ca_trusted" ]'), prepare.index("upd_trust_authority"))
+        clean = update[update.index("update_clean_up() {"):]
+        clean = clean[:clean.index("\n}\n")]
+        self.assertIn('[ "${1:-}" = keep-authority ] || upd_remove_authority', clean)
+
     def test_no_ci_script_changes_ifs_for_the_rest_of_the_run(self):
         # `IFS=, list=($x)` is two assignments, not a prefix: IFS stays a comma for every later
         # word split (0.4.1's first run: the openssl candidates came out as one word).
