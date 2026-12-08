@@ -169,7 +169,7 @@ final class HelperParseTests: XCTestCase {
         let facts = FixFacts(uplinkHasIPv4: true, names: names, modelFamily: "MacBook Pro")
         XCTAssertEqual(FixPlan.blockers(current: facts, wanted: [.genericComputerName], exitCountry: nil), [])
         let steps = FixPlan.plan(current: facts, wanted: [.genericComputerName], exitCountry: nil)
-        XCTAssertEqual(steps.map(\.target), [.computerName, .localHostName], "no host name is set where there was none")
+        XCTAssertEqual(steps.map(\.target), [.computerName, .localHostName, .hostName], "a host name is set where there was none")
         XCTAssertEqual(HelperFixes.status(of: .genericComputerName, remaining: [], blockers: [], carriedOut: steps), .applied)
 
         // A host name that is set is taken along; one that cannot be read leaves the names unread.

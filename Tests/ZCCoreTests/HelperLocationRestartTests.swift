@@ -22,7 +22,7 @@ final class HelperLocationRestartTests: XCTestCase {
 
     private func named(_ facts: FixFacts, generic: Bool) -> FixFacts {
         var out = facts
-        out.names = generic ? FixFacts.Names(computerName: "MacBook Pro", localHostName: "MacBook-Pro", hostName: nil) : mac.names
+        out.names = generic ? FixFacts.Names(computerName: "MacBook Pro", localHostName: "MacBook-Pro", hostName: "MacBook-Pro") : mac.names
         return out
     }
 
@@ -304,15 +304,15 @@ final class HelperLocationRestartTests: XCTestCase {
         // What is settled and what is not back, with and without the mark.
         XCTAssertTrue(HelperFixes.settled(record: record, current: back).contains(.locationServices))
         XCTAssertFalse(HelperFixes.settled(record: record, current: back, locationRestartOwed: true).contains(.locationServices))
-        XCTAssertEqual(HelperFixes.notBack(record: record, current: back, locationRestartOwed: false), [.computerName, .localHostName])
+        XCTAssertEqual(HelperFixes.notBack(record: record, current: back, locationRestartOwed: false), [.computerName, .localHostName, .hostName])
         XCTAssertEqual(HelperFixes.notBack(record: record, current: back, locationRestartOwed: true),
-                       [.locationServices, .computerName, .localHostName])
+                       [.locationServices, .computerName, .localHostName, .hostName])
         XCTAssertEqual(HelperFixes.notBack(record: record, current: fixed, locationRestartOwed: true),
-                       [.locationServices, .computerName, .localHostName], "named once")
+                       [.locationServices, .computerName, .localHostName, .hostName], "named once")
         XCTAssertEqual(HelperFixes.notBack(record: record, current: unread, locationRestartOwed: true),
-                       [.computerName, .localHostName, .locationServices], "unreadable is not back either")
+                       [.computerName, .localHostName, .hostName, .locationServices], "unreadable is not back either")
         XCTAssertEqual(HelperFixes.notBack(record: record, current: back, fixes: [.genericComputerName], locationRestartOwed: true),
-                       [.computerName, .localHostName], "only what was asked to go back")
+                       [.computerName, .localHostName, .hostName], "only what was asked to go back")
     }
 
     func testTheMarkThatARestartIsOwedOutlivesWhatIsWantedAndTheHelper() throws {

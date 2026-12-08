@@ -15,15 +15,18 @@ final class FixPlanAdversarialTests: XCTestCase {
         // network has it already ("MacBook Pro (2)", "MacBook-Pro-2"). Setting it back would only
         // make the system number it again, at every check of the fixes, while the numbered name
         // gives away no more than the plain one.
-        XCTAssertEqual(FixPlan.plan(current: named("MacBook Pro (2)", "MacBook-Pro-2"), wanted: [.genericComputerName], exitCountry: nil), [])
-        XCTAssertEqual(FixPlan.plan(current: named("MacBook Pro (12)", "MacBook-Pro"), wanted: [.genericComputerName], exitCountry: nil), [])
+        let host = "MacBook-Pro"
+        XCTAssertEqual(FixPlan.plan(current: named("MacBook Pro (2)", "MacBook-Pro-2", host: host), wanted: [.genericComputerName],
+                                    exitCountry: nil), [])
+        XCTAssertEqual(FixPlan.plan(current: named("MacBook Pro (12)", "MacBook-Pro", host: host), wanted: [.genericComputerName],
+                                    exitCountry: nil), [])
         XCTAssertEqual(FixPlan.blockers(current: named("MacBook Pro (2)", "MacBook-Pro-2"), wanted: [.genericComputerName], exitCountry: nil), [])
         // Only the system's own numbering of the generic name counts: anything else is renamed.
         for (computer, local) in [("MacBook Pro (Anna)", "MacBook-Pro-Anna"), ("MacBook Pro (02)", "MacBook-Pro-02"),
                                   ("MacBook Pro 2", "MacBook-Pro2"), ("MacBook Pro ()", "MacBook-Pro-"), ("Anna (2)", "Anna-2"),
                                   ("MacBook Air (2)", "MacBook-Air-2")] {
-            XCTAssertEqual(FixPlan.plan(current: named(computer, local), wanted: [.genericComputerName], exitCountry: nil).map(\.target),
-                           [.computerName, .localHostName], computer)
+            XCTAssertEqual(FixPlan.plan(current: named(computer, local, host: host), wanted: [.genericComputerName], exitCountry: nil)
+                            .map(\.target), [.computerName, .localHostName], computer)
         }
         // A host name is not numbered by the system: it is set to the plain local host name.
         XCTAssertEqual(FixPlan.plan(current: named("MacBook Pro (2)", "MacBook-Pro-2", host: "annas-mbp"), wanted: [.genericComputerName],
@@ -34,17 +37,18 @@ final class FixPlanAdversarialTests: XCTestCase {
     func testRestoreLeavesANameTheSystemNumberedSinceAndReportsIt() {
         // Restore puts back only what still holds exactly the helper's value: a name numbered
         // since is reported, never overwritten (it is generic either way).
-        let before = named("Anna's MacBook Pro", "Annas-MacBook-Pro")
+        let before = named("Anna's MacBook Pro", "Annas-MacBook-Pro", host: "annas-mbp")
         let steps = FixPlan.plan(current: before, wanted: [.genericComputerName], exitCountry: nil)
         var record = FixRecord()
         record.record(steps, at: 100)
         var now = before.after(steps)
-        now.names = .init(computerName: "MacBook Pro (2)", localHostName: "MacBook-Pro-2", hostName: nil)
+        now.names = .init(computerName: "MacBook Pro (2)", localHostName: "MacBook-Pro-2", hostName: "MacBook-Pro")
         XCTAssertEqual(FixPlan.plan(current: now, wanted: [.genericComputerName], exitCountry: nil), [])
         let restore = FixPlan.restore(record: record, current: now)
-        XCTAssertEqual(restore.steps, [])
+        XCTAssertEqual(restore.steps, [FixStep(fix: .genericComputerName, target: .hostName, original: .text("MacBook-Pro"),
+                                               value: .text("annas-mbp"))], "the host name is never numbered: it is the helper's")
         XCTAssertEqual(restore.conflicts.map(\.target), [.computerName, .localHostName])
-        XCTAssertEqual(restore.forget, [])
+        XCTAssertEqual(restore.forget, [.hostName])
     }
 
     // MARK: - Unknown and boundary inputs

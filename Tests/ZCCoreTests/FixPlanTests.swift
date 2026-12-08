@@ -133,10 +133,13 @@ final class FixPlanTests: XCTestCase {
         XCTAssertEqual(FixPlan.localHostName(from: String(repeating: "a", count: 80)).count, 63)
     }
 
-    func testTheComputerIsRenamedGenericallyAndAnUnsetHostNameStaysUnset() {
+    func testTheComputerIsRenamedGenericallyAndAnUnsetHostNameIsSetToTheGenericName() {
+        // Without a host name the kernel's comes from DHCP or a reverse lookup (0.4.1): it is set,
+        // and "there was none" is its original.
         XCTAssertEqual(FixPlan.plan(current: leaky(), wanted: [.genericComputerName], exitCountry: "JP"), [
             FixStep(fix: .genericComputerName, target: .computerName, original: .text("Anna's MacBook Pro"), value: .text("MacBook Pro")),
             FixStep(fix: .genericComputerName, target: .localHostName, original: .text("Annas-MacBook-Pro"), value: .text("MacBook-Pro")),
+            FixStep(fix: .genericComputerName, target: .hostName, original: .absent, value: .text("MacBook-Pro")),
         ])
     }
 
@@ -187,7 +190,7 @@ final class FixPlanTests: XCTestCase {
         let steps = FixPlan.plan(current: leaky(), wanted: all, exitCountry: "JP")
         XCTAssertEqual(steps.map(\.fix), [
             .locationServicesOff, .cityKeysRemoved, .cityKeysRemoved, .ipv6OffOnPhysical, .ipv6OffOnPhysical,
-            .genericComputerName, .genericComputerName, .regionFollowsExit, .ipconfigVerboseOff,
+            .genericComputerName, .genericComputerName, .genericComputerName, .regionFollowsExit, .ipconfigVerboseOff,
         ])
     }
 
@@ -229,7 +232,7 @@ final class FixPlanTests: XCTestCase {
                                                        ours: .text("MacBook Pro"), found: .text("Bob's Mac"))])
         XCTAssertFalse(restore.steps.contains { $0.target == .computerName })
         XCTAssertFalse(restore.forget.contains(.computerName))
-        XCTAssertEqual(Set(restore.steps.map(\.target)), [.locationServices, .localHostName])
+        XCTAssertEqual(Set(restore.steps.map(\.target)), [.locationServices, .localHostName, .hostName])
         XCTAssertFalse(restore.isClean)
         XCTAssertEqual(now.after(restore.steps).names?.computerName, "Bob's Mac")
     }
@@ -340,8 +343,9 @@ final class FixPlanTests: XCTestCase {
         record.record(FixPlan.plan(current: leaky(), wanted: all, exitCountry: "JP"), at: 100)
         let decoded = try StateCoding.decode(FixRecord.self, from: try StateCoding.encode(record))
         XCTAssertEqual(decoded, record)
-        // Every planned setting but the automatic zone, which is not planned any more.
-        XCTAssertEqual(decoded.entries.count, 9)
+        // Every planned setting but the automatic zone, which is not planned any more (the host
+        // name, unset before, among them since 0.4.1).
+        XCTAssertEqual(decoded.entries.count, 10)
     }
 
     // MARK: - Privacy
