@@ -330,3 +330,33 @@ ZoneCloak: protected
 Open ZoneCloak…
 ---
 Quit ZoneCloak…
+
+=== suggestions ===
+ZoneCloak: no app protected yet
+---
+Open ZoneCloak…
+---
+Quit ZoneCloak…
+
+=== multiSelect ===
+ZoneCloak: protected
+---
+Open ZoneCloak…
+---
+Quit ZoneCloak…
+
+=== automationOff ===
+ZoneCloak: protected
+---
+Open ZoneCloak…
+---
+Quit ZoneCloak…
+
+=== stoppedFollowingZone ===
+ZoneCloak: protected apps frozen
+Why: VPN exit
+⚠ Let ZoneCloak follow the exit again
+---
+Open ZoneCloak…
+---
+Quit ZoneCloak…

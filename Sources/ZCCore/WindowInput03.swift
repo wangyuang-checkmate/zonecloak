@@ -139,6 +139,13 @@ public struct WindowInput03: Sendable {
     /// Updates as the updater sees them (`UpdateCoordinator.view`). Until the agent sets it: the
     /// user's choice at its default and nothing checked yet.
     public var update = UpdateView()
+    /// The user's switches for what the agent does by itself (0.4.0; `AgentState.automation`).
+    public var automation = AutomationSettings()
+    /// When the self-test and the environment check last gave a result, on the clock of `now`;
+    /// `nil` when they have none. Opening the Check page runs each again by itself when its
+    /// result is older than `WindowModel.checkFreshFor`.
+    public var selfTestAt: Timestamp?
+    public var environmentAt: Timestamp?
 
     public init(protection: ProtectionSnapshot, helper: HelperStatus?, client: ClientObservation? = nil, dnsFakeIP: Bool? = nil,
                 exitEvidence: ExitProposalSubmission.Evidence? = nil, agentFixes: [FixID: FixStatus] = [:],

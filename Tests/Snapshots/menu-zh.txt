@@ -330,3 +330,33 @@ ZoneCloak：已受保护
 打开 ZoneCloak…
 ---
 退出 ZoneCloak…
+
+=== suggestions ===
+ZoneCloak：还没有受保护的应用
+---
+打开 ZoneCloak…
+---
+退出 ZoneCloak…
+
+=== multiSelect ===
+ZoneCloak：已受保护
+---
+打开 ZoneCloak…
+---
+退出 ZoneCloak…
+
+=== automationOff ===
+ZoneCloak：已受保护
+---
+打开 ZoneCloak…
+---
+退出 ZoneCloak…
+
+=== stoppedFollowingZone ===
+ZoneCloak：受保护的应用已冻结
+原因：VPN 出口
+⚠ 让 ZoneCloak 重新跟随出口
+---
+打开 ZoneCloak…
+---
+退出 ZoneCloak…

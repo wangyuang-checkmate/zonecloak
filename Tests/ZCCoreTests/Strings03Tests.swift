@@ -41,6 +41,10 @@ final class Strings03Tests: XCTestCase {
             .updInstalled: ["version"], .updFailedSwap: ["version"], .updCardAvailableTitle: ["version"], .updNoticeAvailable: ["version"],
             .updNoticeFailedSwap: ["version"], .updAgoMinutes: ["count"], .updAgoHours: ["count"], .updAgoDays: ["count"],
             .updFailedIncomplete: ["version"],
+            // 0.4.0, less to do by hand: a reason and a step of the window's own texts, app names, a count, a release version.
+            .ntfFrozenStep: ["reason", "step"], .ntfFrozenNoStep: ["reason"], .ntfRestartedTitle: ["apps"], .ntfAwaitRestartTitle: ["apps"],
+            .ntfUpdatedTitle: ["version"], .ntfAndMore: ["names", "more"], .btnProtectPicked: ["count"], .btnAddPicked: ["count"],
+            .appsPickTooMany: ["count"],
         ]
         for key in added {
             XCTAssertEqual(Strings.parameters(of: Strings.template(key, .en)), expected[key] ?? DaemonVPNWindowTests.placeholders[key] ?? [],

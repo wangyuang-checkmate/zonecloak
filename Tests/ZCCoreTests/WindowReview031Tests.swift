@@ -256,7 +256,7 @@ final class WindowReview031Tests: XCTestCase {
             XCTAssertEqual(made.control("settings.quit")?.action, .quit)
             XCTAssertNil(note(made, "settings.quit.about"))
             let all = text(made)
-            for absent in [Strings.text(.protectionOnDetail, language), Strings.text(.protectionOffDetail, language),
+            for absent in [Strings.text(.protectionOnDetail, language), Strings.text(.protectionOffDetail, language), Strings.text(.protectionOffDetailFree, language),
                            Strings.text(.protectionToggle, language), Strings.text(.quitAbout, language),
                            Strings.text(.uninstallText, language), Strings.text(.uninstallElsewhere, language),
                            Strings.text(.regionNote, language), "curl ", "uninstall.sh", "starts ZoneCloak again", "重新启动"] {
@@ -269,7 +269,7 @@ final class WindowReview031Tests: XCTestCase {
         // Installed, the page is as it was (with the updates of 0.4.0, which only an installed copy has).
         let installed = build(sample("configured"), .settings)
         XCTAssertEqual(installed.sections.map(\.id),
-                       ["settings.protection", "settings.region", "settings.update", "settings.about", "settings.uninstall", "settings.quit"])
+                       ["settings.protection", "settings.automation", "settings.region", "settings.update", "settings.about", "settings.uninstall", "settings.quit"])
         XCTAssertNotNil(installed.control("settings.enabled"))
         XCTAssertEqual(note(installed, "settings.quit.about")?.text, Strings.text(.quitAbout, .en))
     }

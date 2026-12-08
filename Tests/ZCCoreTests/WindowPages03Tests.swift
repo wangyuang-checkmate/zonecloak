@@ -816,7 +816,7 @@ final class WindowPages03Tests: XCTestCase {
         XCTAssertEqual(off.control("settings.enabled")?.action, .setEnabled(true))
         var detail: String?
         for case .toggle(let item) in off.sections.flatMap(\.rows) where item.id == "settings.enabled" { detail = item.detail }
-        XCTAssertEqual(detail, t(.protectionOffDetail))
+        XCTAssertEqual(detail, t(.protectionOffDetailFree))
     }
 
     func testTheRegionFormatNoteSaysWhatChangesAndHowItStands() {
