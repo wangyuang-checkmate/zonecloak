@@ -139,6 +139,7 @@ field_set=""
 # The field's preferred languages: two regions an exit on a runner will not have.
 field_languages="en-NZ,de-AT"
 pristine_languages=""
+agent_override_made=""
 pristine_ls="" pristine_computer="" pristine_local="" pristine_host=""
 # As the field report had them: a computer name that names a person (made up), no HostName.
 field_computer="Jane Appleseed's MacBook Pro"
@@ -481,10 +482,10 @@ print(",".join(value) if isinstance(value, list) and value else "absent")'
 }
 # languages_set LIST  Sets them (LIST as languages_value prints it; "absent" deletes the key).
 languages_set() {
-  local list="$1" tags
+  local list="$1" tags IFS=,
   if [ "$list" = absent ]; then defaults delete -g AppleLanguages 2>/dev/null; return 0; fi
-  # shellcheck disable=SC2206  # split on the commas, as written
-  IFS=, tags=($list)
+  # shellcheck disable=SC2206  # split on the commas, as written (IFS is this function's own)
+  tags=($list)
   defaults write -g AppleLanguages -array "${tags[@]}"
 }
 # language_regions LIST  The region subtags of LIST's tags (two letters or three digits), one per
@@ -877,6 +878,8 @@ login_item_put_back() {
 z3_login_item_again() {
   local bad=0 by_hand job began said
   launchctl disable "gui/$uid/$agent" || { echo "the job could not be switched off"; return 1; }
+  # launchd keeps the override this writes for good; the uninstall step allows only "enabled".
+  agent_override_made=1
   launchctl bootout "gui/$uid/$agent" 2>/dev/null
   local tries=0
   while [ -n "$(agent_pids)" ]; do
@@ -1230,7 +1233,16 @@ z3_uninstall() {
   if launchctl print "gui/$uid/$agent" >/dev/null 2>&1; then echo "left: the agent's job"; bad=1; fi
   # launchd keeps an override once one was written, and nothing takes it away (H1): none may be.
   { sudo -n launchctl print-disabled system; launchctl print-disabled "gui/$uid"; } >"$data/z3-overrides-after.txt" 2>&1
-  if grep -F -e "\"$label\"" -e "\"$agent\"" "$data/z3-overrides-after.txt"; then echo "left: an override in launchd"; bad=1; fi
+  if grep -F -e "\"$label\"" "$data/z3-overrides-after.txt"; then echo "left: an override in launchd"; bad=1; fi
+  # The Login Items step switched the agent's job off and on as a person would: launchd keeps that
+  # override ("enabled", the default) and offers no way to take it away. Any other is left over.
+  if grep -F "\"$agent\"" "$data/z3-overrides-after.txt"; then
+    if [ -n "$agent_override_made" ] && ! grep -F "\"$agent\"" "$data/z3-overrides-after.txt" | grep -v -q -F '=> enabled'; then
+      z3_fact uninstall "agentOverride=enabled, written by the Login Items step"
+    else
+      echo "left: an override in launchd"; bad=1
+    fi
+  fi
   if pgrep -f "ZoneCloak.app/Contents/" >/dev/null 2>&1; then echo "left: a process from ZoneCloak.app"; bad=1; fi
   # Nothing protected stays stopped.
   wait_protected running 15 after-uninstall || { echo "a protected app stayed stopped"; bad=1; }
