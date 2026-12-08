@@ -1,0 +1,3 @@
+/Users/runner/work/zonecloak/zonecloak/ci/z3update.sh: line 234: 69204 Terminated: 15          "$@"
+/Users/runner/work/zonecloak/zonecloak/ci/z3update.sh: line 258: 72044 Terminated: 15          "$@"
+the throw-away authority could not be trusted:

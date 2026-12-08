@@ -1,0 +1,44 @@
+2026-12-08T20:47:06Z started by launchd, version 0.4.0, process 58923, waited 0.0 s for the state directory
+2026-12-08T20:47:06Z the exit check: unconfirmed
+2026-12-08T20:47:06Z window at start: no (started by launchd as the agent)
+2026-12-08T20:47:19Z handing an update to the system helper
+2026-12-08T20:47:22Z started by launchd, version 0.4.1, process 59603, waited 0.0 s for the state directory
+2026-12-08T20:47:22Z the exit check: unconfirmed
+2026-12-08T20:47:22Z window at start: no (started by launchd as the agent)
+2026-12-08T20:47:22Z notifications: not allowed; the menu-bar icon and the window say what they would
+2026-12-08T20:47:35Z the exit check: confirmed
+2026-12-08T20:47:35Z own fixes: 1 of 1 changes made
+2026-12-08T20:48:13Z the exit check: unconfirmed
+2026-12-08T20:48:16Z started by launchd, version 0.4.1, process 61632, waited 0.0 s for the state directory
+2026-12-08T20:48:16Z the exit check: unconfirmed
+2026-12-08T20:48:16Z window at start: no (started by launchd as the agent)
+2026-12-08T20:48:27Z started by launchd, version 0.4.1, process 62112, waited 0.0 s for the state directory
+2026-12-08T20:48:27Z the exit check: unconfirmed
+2026-12-08T20:48:27Z window at start: no (started by launchd as the agent)
+2026-12-08T20:48:32Z quitting
+2026-12-08T20:48:38Z started by launchd, version 0.4.1, process 62438, waited 0.0 s for the state directory
+2026-12-08T20:48:38Z the exit check: unconfirmed
+2026-12-08T20:48:38Z window at start: no (started by launchd as the agent)
+2026-12-08T20:48:38Z started, version 0.4.1, process 62467, waited 0.0 s for the state directory
+2026-12-08T20:48:38Z the exit check: unconfirmed
+2026-12-08T20:48:38Z window at start: yes (opened by a person)
+2026-12-08T20:48:38Z process 62479, started for a command, leaves after 0.1 s: the agent is already running as process 62467
+2026-12-08T20:48:38Z launchd's job for the agent: switchedOff
+2026-12-08T20:48:43Z launchd's job for the agent: handingOver
+2026-12-08T20:48:48Z notifications: not allowed; the menu-bar icon and the window say what they would
+2026-12-08T20:49:23Z launchd's job was switched on but not loaded, and is loaded now: this process leaves, and asks it for its window
+2026-12-08T20:49:24Z started by launchd, version 0.4.1, process 63790, waited 0.0 s for the state directory
+2026-12-08T20:49:24Z the exit check: unconfirmed
+2026-12-08T20:49:24Z window at start: no (started by launchd as the agent)
+2026-12-08T20:49:34Z notifications: not allowed; the menu-bar icon and the window say what they would
+2026-12-08T20:51:09Z the exit check: confirmed
+2026-12-08T20:51:24Z the exit check: unconfirmed
+2026-12-08T20:51:37Z the exit check: confirmed
+2026-12-08T20:51:43Z the exit check: unconfirmed
+2026-12-08T20:51:43Z the exit check: confirmed
+2026-12-08T20:51:47Z the exit check: unconfirmed
+2026-12-08T20:51:59Z the exit check: confirmed
+2026-12-08T20:52:04Z the exit check: unconfirmed
+2026-12-08T20:52:21Z the exit check: confirmed
+2026-12-08T20:55:17Z the exit check: unconfirmed
+2026-12-08T20:56:06Z the exit check: confirmed
