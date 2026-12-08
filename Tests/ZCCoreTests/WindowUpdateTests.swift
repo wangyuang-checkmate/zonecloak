@@ -46,7 +46,8 @@ final class WindowUpdateTests: XCTestCase {
     }
 
     private var everyFailure: [UpdateFailureKind] {
-        UpdateRefusal.allCases.map { .refused($0) } + UpdateFailureWord.allCases.map { .swap($0) } + [.noResult, .unsettled]
+        UpdateRefusal.allCases.map { .refused($0) } + UpdateFailureWord.allCases.map { .swap($0) } + UpdateFailureWord.allCases.map { .swapNotBack($0) }
+            + [.noResult, .unsettled]
     }
 
     // MARK: The one rule
@@ -161,12 +162,15 @@ final class WindowUpdateTests: XCTestCase {
             for refusal in UpdateRefusal.allCases {
                 let failure = UpdateState.Failure(zipSHA256: WindowUpdateTests.digest, kind: .refused(refusal), at: 0)
                 let told = UpdateText.failure(failure, repository: "example/zonecloak", language: language)
-                let expected: StringKey
+                var expected: StringKey
                 switch refusal.refusalClass {
                 case .provenance: expected = .updFailedProvenance
                 case .notApplicable: expected = .updFailedNotApplicable
                 case .local: expected = .updFailedLocal
                 }
+                // A build for a newer macOS is said as just that (`UpdateReviewTests`): the class's
+                // sentence names the other two reasons only.
+                if refusal == .systemTooOld { expected = .updFailedSystemTooOld }
                 XCTAssertEqual(told.text, Strings.text(expected, language), "\(refusal)")
                 XCTAssertNil(told.command, "\(refusal)")
                 XCTAssertFalse(told.text.contains(refusal.rawValue), "the helper's word for it is not shown")

@@ -89,15 +89,16 @@ public enum UpdateText {
     public static func failure(_ failure: UpdateState.Failure, repository: String?, language: Language) -> (text: String, command: String?) {
         func t(_ key: StringKey, _ parameters: [String: String] = [:]) -> String { Strings.text(key, language, parameters) }
         switch failure.kind {
-        case .swap, .noResult:
-            // Not everything is back as it was: said as it is, since this Mac may now run a mix.
-            let incomplete = failure.kind == .swap(.rollbackIncomplete)
-            guard failure.kind.provenSwapFailure, let version = failure.provenVersion, version.isRelease,
+        case .swap, .swapNotBack, .noResult:
+            let told = SwapTold(failure.kind)
+            guard let version = provenCommandVersion(failure),
                   let command = WindowModel.installCommand(repository: repository, version: version.description) else {
-                return (t(incomplete ? .updFailedIncompleteNoCommand : .updFailedSwapNoCommand), nil)
+                return (t(told.withoutCommand), nil)
             }
-            return (t(incomplete ? .updFailedIncomplete : .updFailedSwap, ["version": version.description]), command)
+            return (t(told.withCommand, ["version": version.description]), command)
         case .refused(let refusal):
+            // A build for a newer macOS is refused as "not for this Mac now", and said as just that.
+            if refusal == .systemTooOld { return (t(.updFailedSystemTooOld), nil) }
             switch refusal.refusalClass {
             case .provenance: return (t(.updFailedProvenance), nil)
             case .notApplicable: return (t(.updFailedNotApplicable), nil)
@@ -106,6 +107,76 @@ public enum UpdateText {
         case .unsettled:
             return (t(.updFailedLocal), nil)
         }
+    }
+
+    /// The version a command may be made from: the one the helper proved, for a failure after
+    /// which a command may follow at all.
+    private static func provenCommandVersion(_ failure: UpdateState.Failure) -> ReleaseVersion? {
+        guard failure.kind.provenSwapFailure, let version = failure.provenVersion, version.isRelease else { return nil }
+        return version
+    }
+
+    /// What is said of a proven update that could not be put in place. Only a result that says
+    /// the job rolled back knows that the previous version is back; a job that said it failed
+    /// otherwise, a job that died and an install that never had a result at all are not said to
+    /// have put anything back.
+    private enum SwapTold {
+        /// Rolled back: the version from before runs.
+        case back
+        /// Rolled back, because macOS's App Management did not let the app be replaced.
+        case appManagement
+        /// Not everything is back as it was: said as it is, since this Mac may now run a mix.
+        case incomplete
+        /// The job failed otherwise, died, or left no result: nothing is known to be back.
+        case notBack
+
+        init(_ kind: UpdateFailureKind) {
+            switch kind {
+            case .swap(.rollbackIncomplete), .swapNotBack(.rollbackIncomplete): self = .incomplete
+            case .swap(.appManagement): self = .appManagement
+            case .swap: self = .back
+            default: self = .notBack
+            }
+        }
+
+        /// The window's sentence, which leads to the command shown under it.
+        var withCommand: StringKey {
+            switch self {
+            case .back: return .updFailedSwap
+            case .appManagement: return .updFailedAppManagement
+            case .incomplete: return .updFailedIncomplete
+            case .notBack: return .updFailedNotBack
+            }
+        }
+
+        /// The sentence where no command can be given (the build does not say where it was published).
+        var withoutCommand: StringKey {
+            switch self {
+            case .back: return .updFailedSwapNoCommand
+            case .appManagement: return .updFailedAppManagementNoCommand
+            case .incomplete: return .updFailedIncompleteNoCommand
+            case .notBack: return .updFailedNotBackNoCommand
+            }
+        }
+
+        /// The sentence that stands alone (a notification, the command line's status line): the
+        /// version, and where the rest is. The command itself is the window's alone.
+        var elsewhere: StringKey {
+            switch self {
+            case .back: return .updNoticeFailedSwap
+            case .appManagement: return .updNoticeFailedAppManagement
+            case .incomplete: return .updNoticeFailedIncomplete
+            case .notBack: return .updNoticeFailedNotBack
+            }
+        }
+    }
+
+    /// A failure said in one sentence that stands alone: no command, and nothing that announces
+    /// one. Where the window would show the command, it says that the window has the rest.
+    static func failureElsewhere(_ failure: UpdateState.Failure, repository: String?, language: Language) -> String {
+        let told = UpdateText.failure(failure, repository: repository, language: language)
+        guard told.command != nil, let version = provenCommandVersion(failure) else { return told.text }
+        return Strings.text(SwapTold(failure.kind).elsewhere, language, ["version": version.description])
     }
 
     /// How long ago, in whole minutes, hours or days. No clock time: the line is copied into
@@ -118,7 +189,26 @@ public enum UpdateText {
         return Strings.text(.updAgoDays, language, ["count": String(Int(min(seconds / 86_400, 9999)))])
     }
 
-    /// The status line. For a failure it is the failure's text without its command.
+    /// The status line as the window and the command line say it: a second try is promised only
+    /// where one is made by itself. A check is made again by itself in every mode but `off`; a
+    /// download only in `automatic` (elsewhere the user started it, and the line says how to start
+    /// it again).
+    public static func status(_ view: UpdateView, now: Timestamp, repository: String?, language: Language) -> String {
+        func t(_ key: StringKey, _ parameters: [String: String]) -> String { Strings.text(key, language, parameters) }
+        switch view.status {
+        case .checkFailed(let at) where view.mode == .off:
+            return t(.updCheckFailedNoRetry, ["when": ago(at, now: now, language: language)])
+        case .downloadFailed(let version) where view.mode != .automatic:
+            return t(.updDownloadFailedManual, ["version": version.description])
+        default:
+            return status(view.status, now: now, repository: repository, language: language)
+        }
+    }
+
+    /// The status line, a failed check or download said as in the `automatic` mode (the overload
+    /// that takes the whole `UpdateView` says them for its mode). For a failure it is one sentence
+    /// that stands alone: never the command, and never the window's lead-in to it
+    /// (`failureElsewhere`).
     public static func status(_ status: UpdateStatus, now: Timestamp, repository: String?, language: Language) -> String {
         func t(_ key: StringKey, _ parameters: [String: String] = [:]) -> String { Strings.text(key, language, parameters) }
         switch status {
@@ -134,7 +224,7 @@ public enum UpdateText {
         case .waitingForQuiet(let version): return t(.updWaitingQuiet, ["version": version.description])
         case .installing(let version): return t(.updInstalling, ["version": version?.description ?? ""]).replacingOccurrences(of: "  ", with: " ")
         case .installed(let version): return t(.updInstalled, ["version": version.description])
-        case .failed(let failure): return UpdateText.failure(failure, repository: repository, language: language).text
+        case .failed(let failure): return failureElsewhere(failure, repository: repository, language: language)
         }
     }
 
@@ -143,12 +233,7 @@ public enum UpdateText {
         switch notice {
         case .installed(let version): return Strings.text(.updInstalled, language, ["version": version.description])
         case .available(let version): return Strings.text(.updNoticeAvailable, language, ["version": version.description])
-        case .failed(let failure):
-            let told = UpdateText.failure(failure, repository: repository, language: language)
-            if told.command != nil, let version = failure.provenVersion {
-                return Strings.text(.updNoticeFailedSwap, language, ["version": version.description])
-            }
-            return told.text
+        case .failed(let failure): return failureElsewhere(failure, repository: repository, language: language)
         }
     }
 }
@@ -499,7 +584,8 @@ extension UpdateCoordinator {
     /// `zonecloak update …` as the agent answers it: one line, and the exit code. The command line
     /// never says yes to a request that goes out without the VPN: that question is the window's,
     /// where the user reads it (any program of the user can run the command line).
-    /// A failure's line is its text alone: the Terminal command is shown in the window only.
+    /// A failure's line stands alone: the Terminal command is shown in the window only, and the
+    /// line says where the rest is instead of announcing it (`UpdateText.failureElsewhere`).
     public static func command(_ verb: UpdateVerb, of coordinator: UpdateCoordinator?, language: Language) -> (exitCode: Int32, output: String) {
         func t(_ key: StringKey) -> String { Strings.text(key, language) }
         guard let coordinator = coordinator, coordinator.repository != nil else {
@@ -512,7 +598,7 @@ extension UpdateCoordinator {
             case .install: return (CLIExit.ok, t(.updCliInstallStarted))
             case .status:
                 let view = coordinator.view()
-                return (CLIExit.ok, UpdateText.status(view.status, now: coordinator.now, repository: coordinator.repository?.name,
+                return (CLIExit.ok, UpdateText.status(view, now: coordinator.now, repository: coordinator.repository?.name,
                                                               language: language))
             }
         case .needsConfirmation: return (CLIExit.refused, t(.updCliNeedsWindow))

@@ -42,7 +42,7 @@ extension Page {
     /// The "Updates" section of the settings page.
     func updateSection() -> WindowSection {
         let view = input.update
-        let now = UpdateText.status(view.status, now: input.now, repository: input.repository, language: language)
+        let now = UpdateText.status(view, now: input.now, repository: input.repository, language: language)
         // A build that does not say where it was published has no channel: there is nothing to choose.
         if view.status == .unavailable {
             return WindowSection(id: "settings.update", title: t(.updSection), rows: [

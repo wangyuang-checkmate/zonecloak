@@ -60,8 +60,13 @@ public struct UpdateSettings: Equatable, Sendable, Codable {
 public enum UpdateFailureKind: Equatable, Sendable, Codable {
     /// The helper refused it.
     case refused(UpdateRefusal)
-    /// The helper proved and accepted it, and the swap failed (`UpdateResult`).
+    /// The helper proved and accepted it, the swap failed, and the job put everything back: the
+    /// version from before runs (`UpdateResult.Outcome.rolledBack`).
     case swap(UpdateFailureWord)
+    /// The helper proved and accepted it, the swap failed, and the job did not get everything back
+    /// or no helper answered after it, or the job died (`UpdateResult.Outcome.failed`): what runs
+    /// now is not known to be the version from before.
+    case swapNotBack(UpdateFailureWord)
     /// The helper proved and accepted it, and no result came in time.
     case noResult
     /// It was handed to the helper and neither an answer nor a result ever came (the agent was
@@ -74,7 +79,7 @@ public enum UpdateFailureKind: Equatable, Sendable, Codable {
     /// wrote what the user would then run.
     public var provenSwapFailure: Bool {
         switch self {
-        case .swap, .noResult: return true
+        case .swap, .swapNotBack, .noResult: return true
         case .refused, .unsettled: return false
         }
     }
@@ -87,13 +92,14 @@ public enum UpdateFailureKind: Equatable, Sendable, Codable {
         func corrupt() -> DecodingError {
             DecodingError.dataCorruptedError(forKey: .kind, in: container, debugDescription: "unknown failure")
         }
-        switch try container.decode(String.self, forKey: .kind) {
+        let kind = try container.decode(String.self, forKey: .kind)
+        switch kind {
         case "refused":
             guard let refusal = word.flatMap(UpdateRefusal.init(rawValue:)) else { throw corrupt() }
             self = .refused(refusal)
-        case "swap":
+        case "swap", "swapNotBack":
             guard let failure = word.flatMap(UpdateFailureWord.init(rawValue:)) else { throw corrupt() }
-            self = .swap(failure)
+            self = kind == "swap" ? .swap(failure) : .swapNotBack(failure)
         case "noResult": self = .noResult
         case "unsettled": self = .unsettled
         default: throw corrupt()
@@ -108,6 +114,9 @@ public enum UpdateFailureKind: Equatable, Sendable, Codable {
             try container.encode(refusal.rawValue, forKey: .word)
         case .swap(let word):
             try container.encode("swap", forKey: .kind)
+            try container.encode(word.rawValue, forKey: .word)
+        case .swapNotBack(let word):
+            try container.encode("swapNotBack", forKey: .kind)
             try container.encode(word.rawValue, forKey: .word)
         case .noResult: try container.encode("noResult", forKey: .kind)
         case .unsettled: try container.encode("unsettled", forKey: .kind)
@@ -518,18 +527,24 @@ extension UpdateState {
         case failed(Failure)
     }
 
-    /// The helper's result file was read. It settles the install in flight when it is about that
-    /// very archive; any other result (an older update's, which stays in the helper's folder) is
-    /// not news.
+    /// The helper's result file was read. It settles the install in flight when it is the word on
+    /// this very attempt: about the same archive, and written at or after the second the archive
+    /// was handed over (the job writes whole seconds). Any other result is not news: an older
+    /// update's stays in the helper's folder, and so does the result of an EARLIER attempt at the
+    /// same archive (one that failed is tried again after some days), which must not settle the
+    /// attempt that is under way now.
     public mutating func settled(_ result: UpdateResult, now: Timestamp) -> Settled? {
-        guard let flight = installing, flight.zipSHA256 == result.zipSHA256 else { return nil }
+        guard let flight = installing, flight.zipSHA256 == result.zipSHA256, result.at >= flight.since.rounded(.down) else { return nil }
         installing = nil
         switch result.outcome {
         case .installed:
             return finishInstalled(result.version, now: now)
-        case .rolledBack(let word), .failed(let word):
+        case .rolledBack(let word):
             downloadedSHA256 = nil
             return .failed(remember(Failure(zipSHA256: flight.zipSHA256, kind: .swap(word), at: now, provenVersion: result.version)))
+        case .failed(let word):
+            downloadedSHA256 = nil
+            return .failed(remember(Failure(zipSHA256: flight.zipSHA256, kind: .swapNotBack(word), at: now, provenVersion: result.version)))
         }
     }
 
