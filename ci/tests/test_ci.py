@@ -2876,6 +2876,12 @@ class Z3040Tests(unittest.TestCase):
         self.assertEqual(json.loads(read(self.at("r.json")))["stall"],
                          {"name": "a.zip", "reached": self.at("reached"), "go": self.at("go"), "seconds": 120.0})
         self.assertEqual(self.tool("routes", self.at("r.json"), "--stall", "a.zip", "a.zip=" + self.at("e2e.json")).returncode, 2)
+        # Where github.com redirects to: one of GitHub's stores, or the decoy; nothing else.
+        for host in ("objects.githubusercontent.com", "codeload.github.com"):
+            self.assertEqual(self.tool("routes", self.at("r.json"), "--redirect", host, "a.zip=" + self.at("e2e.json")).returncode, 0)
+            self.assertEqual(json.loads(read(self.at("r.json")))["redirect"], host)
+        for host in ("example.org", "github.com.example.org", ""):
+            self.assertEqual(self.tool("routes", self.at("r.json"), "--redirect", host, "a.zip=" + self.at("e2e.json")).returncode, 2)
 
     def test_the_stand_in_serves_its_routes_to_githubs_names_only_and_stalls_on_request(self):
         openssl = shutil.which("openssl")
@@ -2911,17 +2917,33 @@ class Z3040Tests(unittest.TestCase):
                         break
                     data += chunk
             head, _, body = data.partition(b"\r\n\r\n")
-            return head.split(b"\r\n")[0], body
+            lines = head.split(b"\r\n")
+            location = [line.split(b":", 1)[1].strip().decode() for line in lines[1:] if line.lower().startswith(b"location:")]
+            return lines[0], body, (location or [None])[0]
 
-        status, body = get("raw.githubusercontent.com", "/o/r/updates/stable.json")
+        def split(address):
+            self.assertTrue(address.startswith("https://"), address)
+            host, _, rest = address[len("https://"):].partition("/")
+            return host, "/" + rest
+
+        status, body, _ = get("raw.githubusercontent.com", "/o/r/updates/stable.json")
         self.assertIn(b" 200 ", status)
         self.assertEqual(body, payload)
         self.assertIn(b" 404 ", get("release-assets.githubusercontent.com", "/o/r/missing.zip")[0])
         # The certificate is for GitHub's names: another name does not get past TLS.
         with self.assertRaises(ssl.SSLError):
             get("example.org", "/o/r/updates/stable.json")
+        # As GitHub does: github.com answers a release download with 302 to a store, with a signed
+        # query, and sends nothing itself.
+        status, body, location = get("github.com", "/o/r/releases/download/v9.0.0/a.zip")
+        self.assertIn(b" 302 ", status)
+        self.assertEqual(body, b"")
+        store, path = split(location)
+        self.assertEqual(store, "release-assets.githubusercontent.com")
+        self.assertIn("/a.zip?", path)
+        self.assertIn("sig=", path)
         result = {}
-        thread = threading.Thread(target=lambda: result.update(answer=get("github.com", "/o/r/releases/download/v9.0.0/a.zip")))
+        thread = threading.Thread(target=lambda: result.update(answer=get(store, path)))
         thread.start()
         deadline = time.time() + 15
         while not os.path.exists(self.at("reached")) and time.time() < deadline:
@@ -2931,9 +2953,20 @@ class Z3040Tests(unittest.TestCase):
         open(self.at("go"), "w").close()
         thread.join(30)
         self.assertEqual(result["answer"][1], payload)
+        # The other store, and the decoy (not on the updater's list), when the routes say so; the
+        # decoy answers like a store, so that a client that followed the redirect there is seen.
+        for host in ("objects.githubusercontent.com", "codeload.github.com"):
+            write(self.at("routes.json"), json.dumps({"files": {"b.zip": self.at("payload.bin")}, "redirect": host}))
+            status, _, location = get("github.com", "/o/r/releases/download/v9.0.2/b.zip")
+            self.assertIn(b" 302 ", status)
+            self.assertEqual(split(location)[0], host)
+            self.assertEqual(get(host, split(location)[1])[1], payload)
         log = [json.loads(line) for line in read(self.at("log.jsonl")).splitlines()]
-        self.assertEqual([(entry["host"], entry["status"]) for entry in log],
-                         [("raw.githubusercontent.com", 200), ("release-assets.githubusercontent.com", 404), ("github.com", 200)])
+        self.assertEqual([(entry["host"], entry["file"], entry["status"]) for entry in log],
+                         [("raw.githubusercontent.com", "stable.json", 200), ("release-assets.githubusercontent.com", "missing.zip", 404),
+                          ("github.com", "a.zip", 302), ("release-assets.githubusercontent.com", "a.zip", 200),
+                          ("github.com", "b.zip", 302), ("objects.githubusercontent.com", "b.zip", 200),
+                          ("github.com", "b.zip", 302), ("codeload.github.com", "b.zip", 200)])
         self.assertFalse(any(entry["cookie"] or entry["authorization"] for entry in log))
 
     def test_the_timeline_judge(self):
@@ -3044,7 +3077,8 @@ class UpdateAndMullvadScriptTests(unittest.TestCase):
         self.assertLess(order.index("z3_loopback_dns"), order.index("z3_update_prepare"))
         self.assertEqual(order[order.index("z3_update_prepare"):order.index("z3_update_done") + 1],
                          ["z3_update_prepare", "z3_update_tampered", "z3_update_other_artifact", "z3_update_lying_names",
-                          "z3_update_signatures", "z3_update_staging", "z3_update_swap", "z3_update_not_applicable", "z3_update_rollback", "z3_update_done"])
+                          "z3_update_signatures", "z3_update_staging", "z3_update_swap", "z3_update_not_applicable", "z3_update_rollback",
+                          "z3_update_redirect_refused", "z3_update_done"])
         self.assertLess(order.index("z3_update_done"), order.index("z3_mullvad_install"))
         self.assertLess(order.index("z3_mullvad_gone"), order.index("z3_uninstall"))
 
@@ -3089,6 +3123,49 @@ class UpdateAndMullvadScriptTests(unittest.TestCase):
         # Nothing of it stays behind on any exit.
         self.assertIn("upd_staging_undo folder", self.body(self.update, "update_clean_up"))
         self.assertIn('touch "$upd/stall.go"', self.body(self.update, "update_clean_up"))
+
+    def test_downloads_come_by_githubs_redirect_and_a_redirect_off_the_list_is_not_followed(self):
+        # The decoy has the stand-in's name too, so that a request there would be seen.
+        self.assertIn("codeload.github.com", re.search(r'(?m)^upd_names="([^"]*)"', self.update).group(1))
+        swap = self.body(self.update, "z3_update_swap")
+        self.assertLess(swap.index("upd_run swap"), swap.index("upd_redirected swap \"$name\" release-assets.githubusercontent.com"))
+        rollback = self.body(self.update, "z3_update_rollback")
+        self.assertIn("--redirect objects.githubusercontent.com", rollback)
+        self.assertIn('upd_redirected rollback "$name" objects.githubusercontent.com', rollback)
+        refused = self.body(self.update, "z3_update_redirect_refused")
+        # Bytes and a version of its own: a failed download makes the agent wait an hour.
+        self.assertIn("cp \"$(upd_zip 9.0.0)\" \"$zip\" && printf 'redirect' >>\"$zip\"", refused)
+        self.assertIn('upd_serve "$zip" "$name" 9.0.2 "$(upd_zip 9.0.0).sigstore.json" --redirect codeload.github.com', refused)
+        self.assertIn("'^Could not download 9\\.0\\.2'", refused)
+        for needle in ('upd_answers "" github.com 302', 'upd_answers "" codeload.github.com ""', 'upd_requests "$name"',
+                       'upd_requests "$name.sigstore.json"', '"an update was submitted"', "upd_unchanged redirect-refused"):
+            self.assertIn(needle, refused)
+        order = re.findall(r'(?m)^check "[^"]+" (z3_\w+)', self.z3)
+        self.assertEqual(order.index("z3_update_redirect_refused") + 1, order.index("z3_update_done"))
+
+    def test_the_stand_ins_log_is_counted_by_file_host_and_status(self):
+        folder = tempfile.mkdtemp(prefix="zc-upd-")
+        self.addCleanup(shutil.rmtree, folder)
+        os.mkdir(os.path.join(folder, "update"))
+        entries = [("github.com", "a.zip", 302), ("release-assets.githubusercontent.com", "a.zip", 200),
+                   ("github.com", "a.zip.sigstore.json", 302), ("codeload.github.com", "b.zip", 200)]
+        write(os.path.join(folder, "update", "server.log"),
+              "".join(json.dumps({"host": host, "file": name, "status": status}) + "\n" for host, name, status in entries) + "not json\n")
+
+        def run(*arguments):
+            script = 'work="$1"; shift; . ci/z3update.sh; "$@"'
+            done = subprocess.run(["bash", "-c", script, "bash", folder] + list(arguments), cwd=ROOT, capture_output=True, text=True, timeout=60)
+            return done.returncode, done.stdout.strip()
+
+        self.assertEqual(run("upd_answers", "a.zip", "github.com", "302"), (0, "1"))
+        self.assertEqual(run("upd_answers", "", "github.com", "302"), (0, "2"))
+        self.assertEqual(run("upd_answers", "", "codeload.github.com", ""), (0, "1"))
+        self.assertEqual(run("upd_requests", "a.zip"), (0, "1"))
+        self.assertEqual(run("upd_requests", "a.zip.sigstore.json"), (0, "0"))
+        self.assertEqual(run("upd_redirected", "swap", "a.zip", "release-assets.githubusercontent.com", "0", "0")[0], 0)
+        # No new 302, or the file from another host: not what GitHub does.
+        self.assertEqual(run("upd_redirected", "swap", "a.zip", "release-assets.githubusercontent.com", "1", "0")[0], 1)
+        self.assertEqual(run("upd_redirected", "swap", "a.zip", "objects.githubusercontent.com", "0", "0")[0], 1)
 
     def test_the_swap_starts_frozen_and_is_judged_frozen_throughout(self):
         swap = self.body(self.update, "z3_update_swap")
