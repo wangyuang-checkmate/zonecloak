@@ -642,6 +642,9 @@ public enum HelperUpdate {
     /// How long a marker counts: the swap takes seconds; a job that has not cleared its marker
     /// after five minutes is dead.
     public static let markerLife: Double = 300
+    /// How long a marker stands at most while launchd still reports the job as running: a job
+    /// that runs this long is hung, and its marker goes (with a `timedOut` result).
+    public static let markerHardLife: Double = 3600
 
     // MARK: Staging
 
@@ -806,13 +809,18 @@ public enum HelperUpdate {
     ///   - present: the marker file is there.
     ///   - marker: what it holds, when that can be read.
     ///   - result: the result file's content, when there is one that can be read.
-    public static func settle(present: Bool, marker: UpdateMarker?, result: UpdateResult?, now: Timestamp) -> MarkerStep {
+    ///   - jobRunning: launchd reports the one-off job as running now. Asked only once the marker
+    ///     is no longer fresh: a slow swap or rollback still reads from the stage, which must not
+    ///     go from under it. It is believed up to `markerHardLife`, never longer.
+    public static func settle(present: Bool, marker: UpdateMarker?, result: UpdateResult?, now: Timestamp,
+                              jobRunning: Bool = false) -> MarkerStep {
         guard present else { return .nothing }
         // A marker nobody can read stands for nothing, and says nothing a result could be made of.
         guard let marker = marker else { return .clear(writing: nil) }
         if isFresh(marker, now: now) { return .wait }
         // The job wrote its result and died before it removed the marker: its word stands.
         if let result = result, isResult(result, of: marker) { return .clear(writing: nil) }
+        if jobRunning, marker.startedAt <= now, now - marker.startedAt <= markerHardLife { return .wait }
         return .clear(writing: UpdateResult(version: marker.version, zipSHA256: marker.zipSHA256, outcome: .failed(.timedOut), at: now))
     }
 

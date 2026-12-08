@@ -426,6 +426,23 @@ final class HelperUpdateTests: XCTestCase {
         XCTAssertEqual(HelperUpdate.settle(present: true, marker: marker, result: other, now: t0 + 301), .clear(writing: failed))
     }
 
+    func testAStaleMarkerStaysWhileLaunchdStillRunsTheJobButNotPastTheHardLimit() throws {
+        let marker = try XCTUnwrap(UpdateMarker(version: version("0.4.1"), zipSHA256: digest, startedAt: t0))
+        // A slow swap still reads from the stage: its marker (and so the stage) stays.
+        XCTAssertEqual(HelperUpdate.settle(present: true, marker: marker, result: nil, now: t0 + 900, jobRunning: true), .wait)
+        XCTAssertEqual(HelperUpdate.settle(present: true, marker: marker, result: nil, now: t0 + HelperUpdate.markerHardLife, jobRunning: true), .wait)
+        // A job that runs past the hard limit is hung: the marker goes, reported as timed out.
+        let late = t0 + HelperUpdate.markerHardLife + 1
+        let failed = UpdateResult(version: version("0.4.1"), zipSHA256: digest, outcome: .failed(.timedOut), at: late)
+        XCTAssertEqual(HelperUpdate.settle(present: true, marker: marker, result: nil, now: late, jobRunning: true), .clear(writing: failed))
+        // The job's own word still ends it at once.
+        let result = try XCTUnwrap(UpdateResult(version: version("0.4.1"), zipSHA256: digest, outcome: .installed, at: t0 + 800))
+        XCTAssertEqual(HelperUpdate.settle(present: true, marker: marker, result: result, now: t0 + 900, jobRunning: true), .clear(writing: nil))
+        // A marker dated in the future is not believed on launchd's word.
+        let ahead = try XCTUnwrap(UpdateMarker(version: version("0.4.1"), zipSHA256: digest, startedAt: t0 + 5000))
+        if case .wait = HelperUpdate.settle(present: true, marker: ahead, result: nil, now: t0, jobRunning: true) { XCTFail("a future marker must not stand") }
+    }
+
     func testARollbackRestoresTheSavedRecordOnlyOverANewerSchema() throws {
         let marker = try XCTUnwrap(UpdateMarker(version: version("0.4.1"), zipSHA256: digest, startedAt: t0, recordSchema: 2))
         XCTAssertTrue(HelperUpdate.rollbackRestoresRecord(marker: marker, recordSchemaNow: 3))
