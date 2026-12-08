@@ -316,7 +316,9 @@ main() {
 
   # state_dir_is_ours  The state directory is removed as a whole, so it had better be one. The
   # usual location is the tool's by name. A ZC_HOME is taken at its word only if it holds
-  # nothing but the files the tool writes there.
+  # nothing but the files the tool writes there: 0.2's, and the agent's since 0.3.0 (agent.json,
+  # languages.json, migrated-protected.json, update.json, the app's window-opening mark, the
+  # tests' debug pictures), each also as a copy set aside or a write that was cut short.
   state_dir_is_ours() {
     foreign_entry=''
     [ "$state_is_default" -eq 0 ] || return 0
@@ -324,8 +326,11 @@ main() {
       exists "$entry" || continue    # a pattern that matched nothing
       case "${entry##*/}" in
         config.json|state.json|manifest.json|state.lock|inbox|outbox|canary|logs|migrated-protected.json) ;;
+        agent.json|languages.json|update.json|window-opening|debug) ;;
         config.json.unreadable-*|state.json.unreadable-*|manifest.json.unreadable-*) ;;
+        agent.json.unreadable-*|languages.json.unreadable-*) ;;
         .config.json.*.tmp|.state.json.*.tmp|.manifest.json.*.tmp|.DS_Store) ;;
+        .agent.json.*.tmp|.languages.json.*.tmp|.update.json.*.tmp|.migrated-protected.json.*.tmp) ;;
         *)
           foreign_entry="${entry##*/}"
           return 1

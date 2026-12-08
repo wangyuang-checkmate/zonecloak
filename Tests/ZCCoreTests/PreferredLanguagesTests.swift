@@ -126,13 +126,14 @@ final class PreferredLanguagesTests: XCTestCase {
         XCTAssertEqual(state.languages.entries.map(\.target), [.preferredLanguages])
         XCTAssertEqual(state.languages.entry(for: .preferredLanguages)?.original, .list(home))
         // An agent of 0.4.0 decodes `record` as a whole and drops all of it over a target it does
-        // not know, the region format's original with it: the languages are under a key of their own.
+        // not know, the region format's original with it, and writes back only the keys it knows:
+        // the languages are in a file of their own (security review 0.4.1), not in agent.json.
         let json = try JSONSerialization.jsonObject(with: try JSONEncoder().encode(state)) as? [String: Any]
         let record = try JSONSerialization.data(withJSONObject: json?["record"] ?? [:])
         XCTAssertFalse(String(decoding: record, as: UTF8.self).contains("preferredLanguages"))
-        XCTAssertNotNil(json?["languages"])
-        // And it reads back.
-        XCTAssertEqual(try JSONDecoder().decode(AgentFixState.self, from: try JSONEncoder().encode(state)), state)
+        XCTAssertNil(json?["languages"])
+        XCTAssertNil(json?["languagesCountry"])
+        XCTAssertEqual(state.languagesFile.record, state.languages)
         // A state written before 0.4.1 reads with nothing on record for the languages.
         let old = Data(#"{"record":{"entries":[]},"regionCountry":"JP","status":{"regionFollowsExit":"applied"}}"#.utf8)
         let read = try JSONDecoder().decode(AgentFixState.self, from: old)
