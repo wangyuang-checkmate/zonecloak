@@ -391,7 +391,7 @@ public final class AgentService {
         waitedForItself = waits
         // The installer writing the job's file anew is worth a look now, however slow the looks
         // had become: it waits only so long for this copy to leave.
-        jobLooks.note(fileStamp: jobFileStamp())
+        jobLooks.note(fileStamp: jobFileStamp(), wall: time.wall)
         guard jobLooks.due(at: time.mono) else { return }
         jobLookPending = true
         host.readAgentJob { [weak self] job in
@@ -440,7 +440,7 @@ public final class AgentService {
         let reading = lastJob.map { LaunchPolicy.JobReading($0, stateHome: store.home, homeDirectory: host.userHome) }
         let standing = LaunchPolicy.jobStanding(startedByLaunchd: agent.startedByLaunchd, reading: reading, waitsForItself: waitsForItself,
                                                 mayHandOver: helperIsInstalled && !quitting && !leftToJob,
-                                                refused: jobLooks.refusals > 0)
+                                                refused: jobLooks.standsRefused)
         guard agent.note(jobStanding: standing) else { return }
         host.log("launchd's job for the agent: \(standing.rawValue)")
         onChange?()

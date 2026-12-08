@@ -617,6 +617,74 @@ final class LaunchPolicyTests: XCTestCase {
         XCTAssertEqual(looks.refusals, 0)
     }
 
+    // MARK: A job switched on and not loaded (review of 0.4.1 A)
+
+    private func notLoaded(switchedOff: Bool? = false) -> AgentJob {
+        AgentJob(file: job.file, loaded: false, switchedOff: switchedOff)
+    }
+
+    func testTheEndOfTheSettleIsLookedAtOnceNotAtEveryLookFromThenOn() {
+        var looks = LaunchPolicy.JobLooks()
+        // While this agent waits for itself, the same answer slows the looks down.
+        for look in 0..<LaunchPolicy.JobLooks.eagerLooks {
+            looks.found(notLoaded(), canTakeOver: true, waiting: true, at: Double(look))
+        }
+        XCTAssertFalse(looks.due(at: 20))
+        XCTAssertTrue(looks.due(at: LaunchPolicy.JobLooks.loadSettle), "a look when the settle ends")
+        looks.found(notLoaded(), canTakeOver: true, waiting: true, at: LaunchPolicy.JobLooks.loadSettle)
+        XCTAssertTrue(looks.loadSettled(at: LaunchPolicy.JobLooks.loadSettle))
+        XCTAssertFalse(looks.due(at: LaunchPolicy.JobLooks.loadSettle + 5), "then at the slow pace")
+        XCTAssertFalse(looks.due(at: LaunchPolicy.JobLooks.loadSettle + 59))
+        XCTAssertTrue(looks.due(at: LaunchPolicy.JobLooks.loadSettle + 60))
+    }
+
+    func testAJobTheUserSwitchedOnIsNotLeftToAnInstallerUnlessItsFileWasWrittenJustNow() {
+        // Its file written long ago: no installer at work, loaded at the look that sees the switch on.
+        var looks = LaunchPolicy.JobLooks()
+        looks.note(fileStamp: 1_000, wall: 1_800_000_000)
+        looks.found(notLoaded(switchedOff: true), canTakeOver: false, waiting: false, at: 100)
+        looks.note(fileStamp: 1_000, wall: 1_800_000_060)
+        looks.found(notLoaded(), canTakeOver: true, waiting: false, at: 160)
+        XCTAssertTrue(looks.loadSettled(at: 160))
+        // Written seconds ago (the installer writes it, then switches the job on and loads it).
+        looks = LaunchPolicy.JobLooks()
+        looks.note(fileStamp: 1_799_999_990, wall: 1_800_000_000)
+        looks.found(notLoaded(switchedOff: true), canTakeOver: false, waiting: false, at: 100)
+        looks.note(fileStamp: 1_799_999_990, wall: 1_800_000_005)
+        looks.found(notLoaded(), canTakeOver: true, waiting: false, at: 105)
+        XCTAssertFalse(looks.loadSettled(at: 105))
+        XCTAssertTrue(looks.loadSettled(at: 105 + LaunchPolicy.JobLooks.loadSettle))
+        // Not seen switched off before (seen first as on and not loaded, or after the uninstaller
+        // took it out of launchd): the settle as before, however old the file.
+        looks = LaunchPolicy.JobLooks()
+        looks.note(fileStamp: 1_000, wall: 1_800_000_000)
+        looks.found(AgentJob(file: job.file, loaded: true, switchedOff: false), canTakeOver: true, waiting: false, at: 100)
+        looks.found(notLoaded(), canTakeOver: true, waiting: false, at: 105)
+        XCTAssertFalse(looks.loadSettled(at: 105))
+        // Without the wall clock the file is never taken for old.
+        looks = LaunchPolicy.JobLooks()
+        looks.note(fileStamp: 1_000)
+        looks.found(notLoaded(switchedOff: true), canTakeOver: false, waiting: false, at: 100)
+        looks.found(notLoaded(), canTakeOver: true, waiting: false, at: 105)
+        XCTAssertFalse(looks.loadSettled(at: 105))
+    }
+
+    func testARefusalStandsUntilLaunchdAnswersTheLookMadeNow() {
+        var looks = LaunchPolicy.JobLooks()
+        looks.found(job, canTakeOver: true, waiting: false, at: 100)
+        looks.refused(at: 100)
+        XCTAssertTrue(looks.standsRefused)
+        looks.lookNow()
+        XCTAssertTrue(looks.mayStart(at: 101), "launchd is asked at once")
+        XCTAssertTrue(looks.standsRefused, "and the job stands refused until it answers")
+        looks.found(job, canTakeOver: true, waiting: false, at: 101)
+        XCTAssertFalse(looks.standsRefused)
+        // Without a refusal before, a look now claims none.
+        looks = LaunchPolicy.JobLooks()
+        looks.lookNow()
+        XCTAssertFalse(looks.standsRefused)
+    }
+
     func testTheJobsFileIsStampedByWhenItWasWritten() throws {
         let home = stateHome.appendingPathComponent("home", isDirectory: true)
         XCTAssertEqual(LaunchPolicy.jobFilePath(homeDirectory: "/Users/someone"), "/Users/someone/Library/LaunchAgents/dev.lumen.agent.plist")
