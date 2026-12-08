@@ -11,10 +11,13 @@
 #   disconnected  no account, so never connected: the agent recognises Mullvad VPN, reads its
 #                 state (disconnected), the apps are frozen, the window asks to connect it and
 #                 says that it is not connected; the self-test's block names the daemon, says it
-#                 runs and that the status is readable
+#                 runs and that the status is readable; `debug press` of its Connect button, and of
+#                 the "yes" to an update check that would go out without the VPN, is refused
+#                 (only a real click may)
 #   dns           the system's DNS pointed at the address Mullvad's daemon answers on (it holds
-#                 port 53 also while disconnected): the helper does not count DNS as going through
-#                 the VPN (a DNS reason holds), and neither does the window
+#                 port 53 also while disconnected; kept as counts by process, no address): the
+#                 helper does not count DNS as going through the VPN (a DNS reason holds), and
+#                 neither does the window, which does say Mullvad is not connected
 #   error         `mullvad connect` with no account: the error state, in which Mullvad blocks the
 #                 network; the apps stay frozen with a DNS reason (the system resolver then points
 #                 at the daemon), and the window says Mullvad is blocking the network
@@ -30,6 +33,7 @@ mv_daemon="$mv_app/Contents/Resources/mullvad-daemon"
 mv_dir="$work/mullvad"
 mv_installed=""
 mv_client_stopped=""
+mv_dump_exit=0      # how the last mv_window's dumps exited (0 when both did)
 
 # mv_state NAME  Mullvad's state ("disconnected", "error", ...), its status stored redacted as
 # data/z3-mullvad-status-NAME.json.
@@ -51,23 +55,59 @@ mv_wait_state() {
 
 mv_daemon_pid() { pgrep -f "^$mv_daemon" | head -n 1; }
 
-# mv_window NAME  The window's Overview and Self-check pages as text: data/z3-mullvad-NAME-*.txt.
+# mv_window NAME  The window's Overview and Self-check pages as text: data/z3-mullvad-NAME-*.txt;
+# mv_dump_exit says whether both dumps exited 0.
 mv_window() {
-  "$zc" debug dump --page overview --lang en >"$data/z3-mullvad-$1-overview.txt" 2>&1
-  "$zc" debug dump --page check --lang en >"$data/z3-mullvad-$1-check.txt" 2>&1
+  mv_dump_exit=0
+  "$zc" debug dump --page overview --lang en >"$data/z3-mullvad-$1-overview.txt" 2>&1 || mv_dump_exit=$?
+  "$zc" debug dump --page check --lang en >"$data/z3-mullvad-$1-check.txt" 2>&1 || mv_dump_exit=$?
 }
 
-# mv_window_says NAME SECONDS PAGE TEXT  Waits until the page (overview or check) holds TEXT: the
-# agent reads the client every few seconds.
+# mv_window_says NAME SECONDS PAGE TEXT  Waits until the page (overview or check) holds TEXT, read by
+# dumps that both exited 0: the agent reads the client every few seconds.
 mv_window_says() {
   local deadline=$((SECONDS + $2))
   while [ "$SECONDS" -lt "$deadline" ]; do
     mv_window "$1"
-    grep -q -F "$4" "$data/z3-mullvad-$1-$3.txt" && return 0
+    [ "$mv_dump_exit" -eq 0 ] && grep -q -F "$4" "$data/z3-mullvad-$1-$3.txt" && return 0
     sleep 2
   done
-  echo "the window's $3 page does not say: $4"
+  echo "the window's $3 page does not say: $4 (the last dump exited $mv_dump_exit)"
   return 1
+}
+
+# mv_page_has NAME PAGE TEXT...  Each TEXT is on the page as the last mv_window NAME read it.
+mv_page_has() {
+  local name="$1" page="$2" line bad=0
+  shift 2
+  for line in "$@"; do
+    grep -q -F "$line" "$data/z3-mullvad-$name-$page.txt" || { echo "the window's $page page does not say: $line"; bad=1; }
+  done
+  [ "$bad" -eq 0 ]
+}
+
+# mv_real_click_only NAME CONTROL  `debug press CONTROL`, which any program of the user can send, is
+# refused because only a click in the window may use it (and for no other reason).
+mv_real_click_only() {
+  local said
+  if said="$("$zc" debug press "$2" 2>&1)"; then
+    echo "$1: debug press $2 was taken: only a real click in the window may use it"
+    return 1
+  fi
+  printf '%s\n' "$said" >"$data/z3-mullvad-press-$1.txt"
+  case "$said" in
+    *"control '$2' needs a real click: only a click in the window can use it"*) return 0 ;;
+  esac
+  echo "$1: debug press $2 was refused, but not for want of a real click: $said"
+  return 1
+}
+
+# mv_port53 FILE  Who holds UDP port 53, as counts by process name ("port 53 held by mullvad-d: 2
+# sockets"): no address, no user. lsof's own lines stay in FILE, which is not a result.
+mv_port53() {
+  sudo -n lsof -nP -iUDP:53 >"$1" 2>"$1.err"
+  awk '$8 == "UDP" { n[$1]++ } END { for (c in n) printf "port 53 held by %s: %d sockets\n", c, n[c] }' "$1" | sort >"$data/z3-mullvad-port53.txt"
+  [ -s "$data/z3-mullvad-port53.txt" ] || echo "port 53 held by nothing lsof shows" >"$data/z3-mullvad-port53.txt"
 }
 
 # mv_dns_reason  The helper holds the apps and names a DNS reason.
@@ -151,12 +191,38 @@ z3_mullvad_disconnected() {
   if grep -q -i "fake-IP" "$data/z3-mullvad-disconnected-overview.txt"; then echo "the window gives fake-IP advice for Mullvad"; bad=1; fi
   "$zc" doctor >"$data/z3-mullvad-doctor.txt" 2>&1
   mv_window_says disconnected-check 60 check "VPN with its own daemon: Mullvad VPN" || bad=1
-  for line in "Daemon running: yes" "Status readable: yes" "State: disconnected"; do
-    grep -q -F "$line" "$data/z3-mullvad-disconnected-check-check.txt" || { echo "the self-test's block does not say: $line"; bad=1; }
-  done
+  # The block, read by dumps that exited 0, with its DNS line (whose "yes" is what must not be).
+  mv_page_has disconnected-check check "Daemon running: yes" "Status readable: yes" "State: disconnected" \
+    "DNS answered by the daemon: " || bad=1
   if grep -q -F "DNS answered by the daemon: yes" "$data/z3-mullvad-disconnected-check-check.txt"; then
     echo "the self-test counts the daemon's DNS while it is disconnected"; bad=1
   fi
+  mv_presses_need_a_real_click || bad=1
+  [ "$bad" -eq 0 ]
+}
+
+# What runs Mullvad's own tool (Connect), and the "yes" to an update check that would go out
+# without the VPN, are a real click's alone: `debug press` is refused for both. Mullvad is
+# disconnected and the run's own VPN stopped here, so a check from the window has to ask first.
+mv_presses_need_a_real_click() {
+  local bad=0
+  "$zc" debug window --page overview --lang en >"$data/z3-mullvad-window.json" 2>&1 \
+    || { echo "the window could not be opened:"; cat "$data/z3-mullvad-window.json"; return 1; }
+  mv_real_click_only connect overview.todo.daemonconnect.connect || bad=1
+  mv_wait_state disconnected 10 after-press || { echo "Mullvad is not disconnected after the refused Connect"; bad=1; }
+  if "$zc" debug press nav.settings >"$data/z3-mullvad-press-settings.txt" 2>&1 \
+     && "$zc" debug press settings.update.check >"$data/z3-mullvad-press-check.txt" 2>&1; then
+    "$zc" debug dump --lang en >"$data/z3-mullvad-update-question.txt" 2>&1
+    if grep -q '^? ' "$data/z3-mullvad-update-question.txt"; then
+      mv_real_click_only update-confirm confirm.ok || bad=1
+      "$zc" debug press confirm.cancel >/dev/null 2>&1 || { echo "the question about the update check could not be cancelled"; bad=1; }
+    else
+      echo "checking for updates without the VPN asked no question first (data/z3-mullvad-update-question.txt)"; bad=1
+    fi
+  else
+    echo "the update check could not be pressed:"; cat "$data/z3-mullvad-press-settings.txt" "$data/z3-mullvad-press-check.txt"; bad=1
+  fi
+  "$zc" debug window --close >/dev/null 2>&1
   [ "$bad" -eq 0 ]
 }
 
@@ -164,13 +230,16 @@ z3_mullvad_dns() {
   local bad=0 address
   [ -n "$mv_installed" ] || { not_run "Mullvad was not installed"; return 1; }
   [ -n "$dns_service" ] || { echo "the DNS was not set by the VPN step"; return 1; }
-  sudo -n lsof -nP -iUDP:53 >"$data/z3-mullvad-port53.txt" 2>&1
-  address="$(awk '$1 ~ /^mullvad/ { print $9 }' "$data/z3-mullvad-port53.txt" | sed -n 's/^\(127\.[0-9.]*\):53$/\1/p' | head -n 1)"
+  mv_port53 "$mv_dir/port53.txt"
+  address="$(awk '$1 ~ /^mullvad/ && $8 == "UDP" { print $9 }' "$mv_dir/port53.txt" | sed -n 's/^\(127\.[0-9.]*\):53$/\1/p' | sed -n 1p)"
   [ -n "$address" ] || { echo "Mullvad's daemon answers DNS on no loopback address:"; cat "$data/z3-mullvad-port53.txt"; return 1; }
   z3_fact mullvadDNS "address=$address"
   sudo -n networksetup -setdnsservers "$dns_service" "$address" || return 1
   mv_dns_reason 90 mullvad-dns || { echo "the helper counts the disconnected daemon's DNS as through the VPN"; bad=1; }
-  mv_window dns
+  # First what the window does say, read by dumps that exited 0: Mullvad, not connected, and the
+  # self-test's DNS line. Only then does the absence of the wrong words below mean anything.
+  mv_window_says dns 30 overview "Connect Mullvad VPN" || bad=1
+  mv_page_has dns check "VPN with its own daemon: Mullvad VPN" "State: disconnected" "DNS answered by the daemon: " || bad=1
   if grep -q -F "Forwarded into the tunnel by Mullvad VPN" "$data/z3-mullvad-dns-overview.txt"; then
     echo "the window says DNS is forwarded into the tunnel while Mullvad is disconnected"; bad=1
   fi

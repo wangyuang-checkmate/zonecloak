@@ -3198,6 +3198,86 @@ class UpdateAndMullvadScriptTests(unittest.TestCase):
         self.assertNotIn("/usr/local/bin/mullvad", self.mullvad)
         self.assertIn('Developer ID Installer: Mullvad VPN AB', self.mullvad)
         self.assertIn('mv_version="${ZC_MULLVAD_VERSION:-2026.6}"', self.mullvad)
+        # The spike's captures too (the round that first looked at Mullvad).
+        spike = read(os.path.join(ROOT, "ci", "spike", "u1.sh"))
+        lines = [line for line in spike.splitlines() if "status -j" in line and not line.lstrip().startswith("#")]
+        self.assertEqual(len(lines), 1)
+        self.assertIn('| python3 ci/z3040.py mullvad-status --out "$data/u2-$1.json"', lines[0])
+        self.assertIn("u2_status_json status-json\n", spike)
+        self.assertIn("u2_status_json status-json-after-connect\n", spike)
+        self.assertNotIn("u2-status-json.out", spike)
+
+    def mullvad_shell(self, script, folder):
+        """Runs SCRIPT after sourcing z3mullvad.sh, with stand-ins in FOLDER/bin first on the PATH."""
+        os.makedirs(os.path.join(folder, "data"), exist_ok=True)
+        prelude = ('work="$1"; data="$1/data"; zc="$1/bin/zc"; PATH="$1/bin:$PATH"; '
+                   '. ci/z3mullvad.sh; sudo() { [ "$1" = -n ] && shift; "$@"; }; ')
+        return subprocess.run(["bash", "-c", prelude + script, "bash", folder], cwd=ROOT, capture_output=True, text=True, timeout=60)
+
+    def test_who_holds_port_53_is_kept_as_counts_without_an_address(self):
+        folder = tempfile.mkdtemp(prefix="zc-mv-")
+        self.addCleanup(shutil.rmtree, folder)
+        os.makedirs(os.path.join(folder, "bin"))
+        write(os.path.join(folder, "bin", "lsof"),
+              "#!/bin/sh\ncat <<'EOF'\n"
+              "COMMAND     PID USER   FD   TYPE             DEVICE SIZE/OFF NODE NAME\n"
+              "mullvad-d   812 root   23u  IPv4 0x1234567890abcdef      0t0  UDP 127.0.0.100:53\n"
+              "mullvad-d   812 root   24u  IPv6 0x1234567890abcdee      0t0  UDP [::1]:53\n"
+              "mDNSRespo   190 _mdnsresponder 8u IPv4 0x1234567890abcdec 0t0 UDP 192.0.2.7:53\n"
+              "EOF\necho 'lsof: WARNING: cannot stat() /Users/someone/thing' >&2\n")
+        os.chmod(os.path.join(folder, "bin", "lsof"), 0o755)
+        done = self.mullvad_shell('mv_port53 "$work/port53.txt"; '
+                                  "awk '$1 ~ /^mullvad/ && $8 == \"UDP\" { print $9 }' \"$work/port53.txt\" "
+                                  "| sed -n 's/^\\(127\\.[0-9.]*\\):53$/\\1/p' | sed -n 1p", folder)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(done.stdout.strip(), "127.0.0.100")
+        kept = read(os.path.join(folder, "data", "z3-mullvad-port53.txt"))
+        self.assertEqual(kept, "port 53 held by mDNSRespo: 1 sockets\nport 53 held by mullvad-d: 2 sockets\n")
+        dns = self.body(self.mullvad, "z3_mullvad_dns")
+        self.assertIn('mv_port53 "$mv_dir/port53.txt"', dns)
+        self.assertNotIn("lsof", dns)
+        self.assertNotRegex(self.mullvad, r'sudo -n lsof[^\n]*>"\$data/')
+
+    def test_a_press_is_refused_only_for_want_of_a_real_click(self):
+        folder = tempfile.mkdtemp(prefix="zc-mv-")
+        self.addCleanup(shutil.rmtree, folder)
+        os.makedirs(os.path.join(folder, "bin"))
+        write(os.path.join(folder, "bin", "zc"),
+              "#!/bin/sh\ncase \"$3\" in\n"
+              "  overview.todo.daemonconnect.connect) echo \"control '$3' needs a real click: only a click in the window can use it\" >&2; exit 1 ;;\n"
+              "  settings.enabled) echo \"control '$3' is disabled\" >&2; exit 1 ;;\n"
+              "  *) exit 0 ;;\nesac\n")
+        os.chmod(os.path.join(folder, "bin", "zc"), 0o755)
+        for control, code, said in (("overview.todo.daemonconnect.connect", 0, ""), ("settings.enabled", 1, "not for want of a real click"),
+                                    ("confirm.ok", 1, "was taken")):
+            done = self.mullvad_shell('mv_real_click_only case "%s"' % control, folder)
+            self.assertEqual(done.returncode, code, done.stdout + done.stderr)
+            self.assertIn(said, done.stdout)
+
+    def test_the_window_is_read_whole_before_what_it_must_not_say_counts(self):
+        window = self.body(self.mullvad, "mv_window")
+        self.assertEqual(window.count("|| mv_dump_exit=$?"), 2)
+        self.assertIn('[ "$mv_dump_exit" -eq 0 ] && grep -q -F', self.body(self.mullvad, "mv_window_says"))
+        disconnected = self.body(self.mullvad, "z3_mullvad_disconnected")
+        self.assertLess(disconnected.index('"DNS answered by the daemon: "'), disconnected.index('"DNS answered by the daemon: yes"'))
+        dns = self.body(self.mullvad, "z3_mullvad_dns")
+        for positive in ('mv_window_says dns 30 overview "Connect Mullvad VPN"', '"VPN with its own daemon: Mullvad VPN"', '"DNS answered by the daemon: "'):
+            self.assertLess(dns.index(positive), dns.index('"Forwarded into the tunnel by Mullvad VPN"'))
+        # Connect, and the "yes" to an update check that goes out without the VPN, only by a real click.
+        presses = self.body(self.mullvad, "mv_presses_need_a_real_click")
+        self.assertIn("mv_real_click_only connect overview.todo.daemonconnect.connect", presses)
+        self.assertLess(presses.index("debug press settings.update.check"), presses.index("grep -q '^? '"))
+        self.assertLess(presses.index("grep -q '^? '"), presses.index("mv_real_click_only update-confirm confirm.ok"))
+        self.assertLess(presses.index("mv_real_click_only update-confirm confirm.ok"), presses.index("debug press confirm.cancel"))
+        self.assertIn("debug window --close", presses)
+        self.assertIn("mv_presses_need_a_real_click", disconnected)
+
+    def test_the_background_items_are_read_whole_or_the_step_is_not_checkable(self):
+        swap = self.body(self.update, "z3_update_swap")
+        self.assertIn('sudo -n sfltool dumpbtm >"$work/upd-btm.txt" 2>&1', swap)
+        self.assertLess(swap.index("btm_exit=$?"), swap.index('grep -q -F "$label.update" "$work/upd-btm.txt"'))
+        self.assertLess(swap.index('echo "not checkable: sfltool dumpbtm'), swap.index('grep -q -F "$label.update" "$work/upd-btm.txt"'))
+        self.assertNotIn("sfltool dumpbtm 2>/dev/null |", swap)
 
     def test_the_scripts_hold_no_real_address(self):
         for name in ("z3update.sh", "z3mullvad.sh", "z3040.py", "realchain.sh", "e2e-builds.sh", "mullvadpkg.py"):
