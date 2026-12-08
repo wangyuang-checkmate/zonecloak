@@ -2153,6 +2153,81 @@ class UpdateModeTests(UpdateModeTestCase):
         self.assertFinished(run, "installed", "none", job=False)
         self.assertNewInstallation()
 
+    def test_old_copy_that_cannot_be_deleted_is_said_without_advice_for_a_person(self):
+        # Installed all the same; what stays is named once, and nobody is told to drag anything.
+        run = self.update(job=False, FAKE_RM_FAIL="ZoneCloak.app.old-")
+        self.assertEqual(run.code, 3, run.err)
+        self.assertFinished(run, "installed", "none", job=False)
+        left = [name for name in os.listdir(self.mac.applications) if name != "ZoneCloak.app"]
+        self.assertEqual(len(left), 1)
+        self.assertEqual(run.err.count("An old copy could not be deleted: " + os.path.join(self.mac.applications, left[0])), 1, run.err)
+        self.assertEqual(run.err.count(left[0]), 1, "said once")
+        self.assertEqual(version_of(self.app), NEW)
+
+    def kill_while_it_waits_for_the_new_helper(self):
+        """An update that ends without a word (SIGKILL, the power): the swap has happened, and
+        nothing of what it parked was put back or taken away."""
+        process = self.mac.start_update(self.script, *self.arguments(), FAKE_HELPER_BLOCK="1")
+        blocked = os.path.join(self.mac.fake, "blocked")
+        deadline = time.time() + 60
+        while not os.path.exists(blocked) and process.poll() is None and time.time() < deadline:
+            time.sleep(0.02)
+        self.assertTrue(os.path.exists(blocked), "the update never got to waiting for the new helper")
+        os.killpg(process.pid, signal.SIGKILL)
+        process.communicate(timeout=60)
+        os.remove(blocked)
+        os.remove(os.path.join(self.mac.fake, "update-job.pid"))
+        self.assertTrue(os.path.exists(self.marker))
+        self.assertFalse(os.path.exists(self.result_file))
+        tools, daemons = os.path.dirname(self.mac.helper), os.path.dirname(self.mac.daemon_plist)
+        self.assertEqual(len(os.listdir(tools)), 2, "the old helper is parked next to the new one")
+        self.assertEqual(len(os.listdir(daemons)), 2)
+        self.assertEqual(len(os.listdir(self.mac.applications)), 2)
+        self.assertEqual(len(os.listdir(self.mac.root_tmp)), 1)
+
+    def test_update_that_was_killed_and_is_run_again_leaves_nothing_parked(self):
+        # The helper finds its marker without a job and starts the same update once more: that
+        # run completes, and takes away what the first one parked (the old helper's program and
+        # job file under the names this part gives them, the old app, root's own copy).
+        self.kill_while_it_waits_for_the_new_helper()
+        run = self.update()
+        self.assertFinished(run, "installed", "none")
+        self.assertNewInstallation()
+        self.assertEqual(self.agent()[0], NEW)
+
+    def test_what_is_not_this_parts_own_next_to_the_helper_stays(self):
+        # Only the names this part gives (a process number after .old- or .new-): other software
+        # keeps its helpers and jobs in the same two directories.
+        tools, daemons = os.path.dirname(self.mac.helper), os.path.dirname(self.mac.daemon_plist)
+        kept = [os.path.join(tools, "com.example.helper"), os.path.join(tools, ".%s.old-mine" % HELPER),
+                os.path.join(tools, ".%s.old-" % HELPER), os.path.join(tools, ".%s.older-12" % HELPER),
+                os.path.join(tools, ".%s.old-12x" % HELPER), os.path.join(tools, "%s.old-12" % HELPER),
+                os.path.join(daemons, "com.example.helper.plist"), os.path.join(daemons, ".%s.plist.new-x1" % HELPER),
+                os.path.join(daemons, ".com.example.plist.old-12")]
+        gone = [os.path.join(tools, ".%s.old-12" % HELPER), os.path.join(tools, ".%s.new-345" % HELPER),
+                os.path.join(daemons, ".%s.plist.old-12" % HELPER), os.path.join(daemons, ".%s.plist.new-345" % HELPER)]
+        for path in kept + gone:
+            write(path, "x\n")
+        os.mkdir(os.path.join(tools, ".%s.old-77" % HELPER))     # not a file: not what this part parks
+        self.before = snapshot(self.mac.applications), self.system()
+        run = self.update()
+        self.assertFinished(run, "installed", "none")
+        for path in kept:
+            self.assertTrue(os.path.exists(path), path)
+        for path in gone:
+            self.assertFalse(os.path.lexists(path), path)
+        self.assertTrue(os.path.isdir(os.path.join(tools, ".%s.old-77" % HELPER)))
+
+    def test_failed_update_leaves_what_an_earlier_run_parked(self):
+        # Only a run that completes clears up after an earlier one: a failure puts back its own
+        # and touches nothing else.
+        tools = os.path.dirname(self.mac.helper)
+        write(os.path.join(tools, ".%s.old-12" % HELPER), "x\n")
+        self.before = snapshot(self.mac.applications), self.system()
+        run = self.update(FAKE_HELPER_SILENT=NEW)
+        self.assertFinished(run, "rolled-back", "helper-start")
+        self.assertOldInstallation()
+
     def test_the_record_is_kept_before_the_old_helper_stops(self):
         # Seen from the first thing the new helper is asked: root's stage holds the old record.
         probe = os.path.join(self.mac.base, "kept")

@@ -96,6 +96,10 @@ final class DERTests: XCTestCase {
             ("the end-of-contents tag", [0x00, 0x00]),
             ("a tag in the high-number form", [0x1F, 0x21, 0x00]),
             ("a context tag in the high-number form", [0xBF, 0x21, 0x00]),
+            // The same with a second byte that would pass for a length that fits: nothing but
+            // the tag itself is wrong with these.
+            ("a tag in the high-number form, the rest in order", [0x1F, 0x01, 0x00]),
+            ("a context tag in the high-number form, the rest in order", [0x9F, 0x01, 0x00]),
         ]
         for (name, bytes) in cases {
             var reader = DER.Reader(bytes)
@@ -281,6 +285,11 @@ final class DERTests: XCTestCase {
             ("a negative number", signature([0x81] + r.dropFirst(), r)),
             ("a needless leading zero", signature([0x00] + r, r)),
             ("a number longer than the curve", signature([UInt8](repeating: 0x11, count: 33), r)),
+            // The second number is held to the same as the first.
+            ("a zero as the second number", signature(r, [0x00])),
+            ("a negative second number", signature(r, [0x81] + r.dropFirst())),
+            ("a needless leading zero on the second number", signature(r, [0x00] + r)),
+            ("a second number longer than the curve", signature(r, [UInt8](repeating: 0x11, count: 33))),
             ("something after it", signature(r, r) + [0x00]),
             ("something after the numbers", tlv(0x30, tlv(0x02, r) + tlv(0x02, r) + [0x05, 0x00])),
             ("a long form for its length", [0x30, 0x81, 0x44] + tlv(0x02, r) + tlv(0x02, r)),
@@ -319,6 +328,10 @@ final class DERTests: XCTestCase {
             ("another curve (secp256k1)", spki(ecKey + oid("1.3.132.0.10"), [0x00] + point256)),
             ("an Ed25519 key", spki(oid("1.3.101.112"), [0x00] + [UInt8](repeating: 0x22, count: 32))),
             ("an RSA key", spki(oid("1.2.840.113549.1.1.1") + [0x05, 0x00], [0x00] + point256)),
+            // The right curve and a point of the right size under another kind of key: one for
+            // key agreement only (id-ecDH), which is not a key to check a signature with.
+            ("a P-256 key for key agreement only", spki(oid("1.3.132.1.12") + p256, [0x00] + point256)),
+            ("a P-256 point under the RSA identifier", spki(oid("1.2.840.113549.1.1.1") + p256, [0x00] + point256)),
             ("no curve", spki(ecKey, [0x00] + point256)),
             ("explicit curve parameters", spki(ecKey + tlv(0x30, p256), [0x00] + point256)),
             ("something after the curve", spki(ecKey + p256 + [0x05, 0x00], [0x00] + point256)),
@@ -512,6 +525,9 @@ final class DERTests: XCTestCase {
             ("a time with an offset", { $0.validity = times(self.tlv(0x17, Array("260101000000+0100".utf8)), t2) }),
             ("a time as text", { $0.validity = times(self.tlv(0x0C, Array("260101000000Z".utf8)), t2) }),
             ("a subject that is not a name", { $0.subject = [0x04, 0x00] }),
+            // Rubbish in a corner nothing reads: the subject is a SEQUENCE, and inside it a SET
+            // claims more bytes than its parent has.
+            ("a subject that is not DER inside", { $0.subject = [0x30, 0x03, 0x31, 0x05, 0x00] }),
             ("a key on another curve", {
                 $0.key = self.tlv(0x30, self.tlv(0x30, self.oid("1.2.840.10045.2.1") + self.oid("1.3.132.0.10"))
                     + self.tlv(0x03, [0x00, 0x04] + [UInt8](repeating: 0x22, count: 64)))
@@ -532,6 +548,7 @@ final class DERTests: XCTestCase {
             ("an extension with something after its value", { $0.extensions = [self.tlv(0x30, self.oid("1.2.3.4") + [0x04, 0x00, 0x05, 0x00])] }),
             ("more than 64 extensions", { $0.extensions = (0..<65).map { self.ext("1.2.3.\($0)", [0x01]) } }),
             ("something after the extensions", { $0.afterExtensions = [0x05, 0x00] }),
+            ("something after the list of extensions, inside its box", { $0.extensionBox = self.tlv(0xA3, self.tlv(0x30, usage) + [0x05, 0x00]) }),
             ("two lists of extensions", { $0.afterExtensions = self.tlv(0xA3, self.tlv(0x30, usage)) }),
             ("a signature with unused bits", { $0.signature = [0x01, 0x30, 0x06, 0x02, 0x01, 0x01, 0x02, 0x01, 0x02] }),
             ("something after the signature", { $0.afterSignature = [0x05, 0x00] }),
@@ -539,6 +556,11 @@ final class DERTests: XCTestCase {
             ("basic constraints with a negative path length", { $0.extensions = [self.ext("2.5.29.19", [0x30, 0x06, 0x01, 0x01, 0xFF, 0x02, 0x01, 0xFF])] }),
             ("basic constraints with something after", { $0.extensions = [self.ext("2.5.29.19", [0x30, 0x00, 0x05, 0x00])] }),
             ("basic constraints that are not a sequence", { $0.extensions = [self.ext("2.5.29.19", [0x01, 0x01, 0xFF])] }),
+            ("basic constraints with something after the path length", {
+                $0.extensions = [self.ext("2.5.29.19", [0x30, 0x08, 0x01, 0x01, 0xFF, 0x02, 0x01, 0x00, 0x05, 0x00])]
+            }),
+            ("a key usage of three bytes", { $0.extensions = [self.ext("2.5.29.15", [0x03, 0x04, 0x00, 0x80, 0x00, 0x01])] }),
+            ("a key usage with something after it", { $0.extensions = [self.ext("2.5.29.15", [0x03, 0x02, 0x07, 0x80, 0x05, 0x00])] }),
             ("a key usage that is not a bit string", { $0.extensions = [self.ext("2.5.29.15", [0x04, 0x01, 0x80])] }),
             ("a key usage of no bits", { $0.extensions = [self.ext("2.5.29.15", [0x03, 0x01, 0x00])] }),
             ("an extended key usage of nothing", { $0.extensions = [self.ext("2.5.29.37", [0x30, 0x00])] }),
