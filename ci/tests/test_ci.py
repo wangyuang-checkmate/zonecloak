@@ -1963,6 +1963,30 @@ class Z3ScriptTests(TreeTestCase):
                     self.assertIsNone(re.search(pattern, line), "%s:%d uses %s: %s" % (name, number, what, line.strip()))
                 self.assertIsNone(re.search(r"\$[A-Za-z_][A-Za-z0-9_]*[^\x00-\x7f]", line), "%s:%d" % (name, number))
 
+    def test_no_script_global_shares_a_name_with_a_local_of_step_or_check(self):
+        # bash's scope is dynamic: a function that step() (ci/lib.sh) or check() (ci/z3.sh) runs
+        # sees their locals instead of the script's global of the same name. Measured: the real
+        # chain's download address ended in the step's title ("name"), on all three runners.
+        import glob
+        import re
+        def locals_of(path, function):
+            text = read(path)
+            body = text[text.index(function + "() {"):]
+            body = body[:body.index("\n}\n")]
+            found = set()
+            for line in body.splitlines():
+                match = re.match(r"\s*local\s+(.*)", line)
+                if match:
+                    found.update(re.findall(r"([A-Za-z_][A-Za-z0-9_]*)(?:=|\s|$)", match.group(1)))
+            return found
+        shadowed = locals_of(os.path.join(ROOT, "ci", "lib.sh"), "step") | locals_of(os.path.join(ROOT, "ci", "z3.sh"), "check")
+        self.assertIn("name", shadowed)
+        for path in sorted(glob.glob(os.path.join(ROOT, "ci", "*.sh"))):
+            for number, line in enumerate(read(path).splitlines(), 1):
+                match = re.match(r"([A-Za-z_][A-Za-z0-9_]*)=", line)
+                if match:
+                    self.assertNotIn(match.group(1), shadowed, "%s:%d: %s" % (os.path.basename(path), number, line.strip()))
+
     def test_every_loop_of_z3_has_a_bound(self):
         # A runner that never answers must not take the job's half hour: every loop counts or
         # watches a deadline, in its condition or in its first lines.
@@ -2706,12 +2730,29 @@ class RealChainScriptTests(TreeTestCase):
         self.assertEqual(self.tree.verdicts(), {"REALCHAIN": "FAIL"})
         self.assertEqual([step["status"] for step in self.tree.steps()], ["fail", "fail", "fail"])
 
+    def test_the_download_asks_for_the_published_archive_by_its_own_address(self):
+        # Run, not read: a global of the script shadowed by a local of step() (bash's scope is
+        # dynamic) turned the address into ".../v0.3.1/real chain: the published ..." on CI.
+        app = os.path.join(self.tree.base, "ZoneCloak.app")
+        write(os.path.join(app, "Contents", "MacOS", "zonecloak"), "#!/bin/bash\nexit 1\n", 0o755)
+        fixtures = os.path.join(self.tree.root, "Tests", "ZCCoreTests", "Fixtures")
+        os.makedirs(fixtures)
+        shutil.copy(os.path.join(ROOT, "Tests", "ZCCoreTests", "Fixtures", "release-0.3.1.sigstore.json"), fixtures)
+        write(os.path.join(self.tree.bin, "curl"),
+              "#!/bin/bash\nfor a in \"$@\"; do case \"$a\" in https://*) printf '%s\\n' \"$a\" >>\"$STUB_STATE/curl-urls\" ;; esac; done\nexit 22\n", 0o755)
+        self.tree.run("bash", "ci/realchain.sh", ZC_APP=app, ZC_BUILD_ID="x27")
+        urls = read(os.path.join(self.tree.state, "curl-urls")).splitlines()
+        self.assertTrue(urls)
+        for url in urls:
+            self.assertEqual(url, "https://github.com/example/zonecloak/releases/download/v0.3.1/ZoneCloak-0.3.1-x27.zip")
+        self.assertEqual(self.tree.verdicts(), {"REALCHAIN": "FAIL"})
+
     def test_it_judges_the_verifiers_exit_and_names_the_published_archive(self):
         text = read(os.path.join(ROOT, "ci", "realchain.sh"))
         self.assertIn('sha256="9bd2549c6c6975b50dc63784c636fd961dfc840d6828cea58aced3b19b2c280d"', text)
         self.assertIn("env -u GH_TOKEN -u GITHUB_TOKEN curl", text)
-        self.assertIn('verify genuine "$work/genuine" "$name" 0', text)
-        self.assertIn('verify one-byte "$work/byte" "$name" 1', text)
+        self.assertIn('verify genuine "$work/genuine" "$archive" 0', text)
+        self.assertIn('verify one-byte "$work/byte" "$archive" 1', text)
         self.assertIn('verify renamed "$work/renamed" "ZoneCloak-0.3.2-x27.zip" 1', text)
         # A broken signature is judged by the verifier's reason: with a check that said yes to
         # everything, the exit would still be 1 (for the log's record).

@@ -596,4 +596,5 @@ DNS：
 
 - 探路（run 47787290958，三系统）：从 launchd 目录之外的 plist 加载的一次性 root 任务能运行、不产生后台项记录、能把自己移出 launchd（移出即被终止）；root 任务能重启用户会话里的代理；root 任务能把 `/Applications` 里的 App 挪开、换入、再放回（runner 关着 SIP，只是上界）；发布资产重定向到 `release-assets.githubusercontent.com`。
 - macOS 自带的 bash 3.2 在 UTF-8 语言环境下，`case` 模式里的 `[a-f]` 按排序规则也匹配大写字母（脚本测试在三个系统上都因此失败过）：脚本里的字符集一律逐个写出，静态测试禁止字母区间。
-- 第一轮完整矩阵：macOS 27 上更新全流程与反例全部通过；macOS 15、26 上本机 `/etc/hosts` 的改动 10 秒内没被 mDNSResponder 采用（DNS 指向 mihomo 的假 IP）→ 等到 60 秒、30 秒时重启 mDNSResponder；macOS 27 上 `security remove-trusted-cert` 等授权对话一直挂到任务超时 → 先开放 trust-settings 权限，每个钥匙串命令都加时限；三个系统上 curl 对已发布压缩包的地址报 `(3) URL rejected`（原因未明）→ 保留 curl 的诊断，改用 Python 的客户端下载。
+- 第一轮完整矩阵：macOS 27 上更新全流程与反例全部通过；macOS 15、26 上本机 `/etc/hosts` 的改动 10 秒内没被 mDNSResponder 采用（DNS 指向 mihomo 的假 IP）→ 等到 60 秒、30 秒时重启 mDNSResponder；macOS 27 上 `security remove-trusted-cert` 等授权对话一直挂到任务超时 → 先开放 trust-settings 权限，每个钥匙串命令都加时限；三个系统上 curl 对已发布压缩包的地址报 `(3) URL rejected`：留下的诊断显示地址末尾成了步骤的标题——`ci/lib.sh` 的 `step()` 有个局部变量 `name`，bash 的作用域是动态的，它运行的函数读到的是这个局部变量而不是脚本的同名全局变量 → 改名，并加静态测试：CI 脚本的全局变量不得与 `step()`、`check()` 的局部变量同名。
+- 第二轮完整矩阵：更新全流程、反例、回滚在三个系统上全部通过。Mullvad 的安装包在停掉本次运行的 VPN 之后才下载，系统 DNS 指向的隧道已经没人回答（`Could not resolve host`）→ 先下载、验签，再停 VPN。
