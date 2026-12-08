@@ -8,6 +8,12 @@
 #   one byte     the same archive with one byte appended, under the same name: refused (exit 1)
 #   renamed      the genuine bytes under another release's name: refused (exit 1): the attestation
 #                names another archive
+#   signatures   the genuine archive under its own name with GitHub's bundle changed in ONE signature
+#                (ci/mkattest.py alter): the envelope signed again by another key, the envelope's
+#                payload in other bytes, one bit of the certificate's own signature. Refused, and for
+#                the reason of that signature (envelopeSignature, chainSignature): a signature check
+#                that said yes to everything would refuse them too, but only later, for the log's
+#                record (logEntryMismatch), which is why the reason is what is judged here.
 #
 # Usage: ZC_APP=<ZoneCloak.app> ZC_BUILD_ID=<id> ci/realchain.sh. Needs GITHUB_REPOSITORY (the
 # archive is downloaded from its releases, without a token); without it the check is recorded as
@@ -26,16 +32,18 @@ bundle="$ZC_ROOT/Tests/ZCCoreTests/Fixtures/release-0.3.1.sigstore.json"
 data="$ZC_RESULTS/data"
 work="$(mktemp -d "${RUNNER_TEMP:-/tmp}/zc-realchain.XXXXXX")" || exit 1
 trap 'rm -rf "$work"' EXIT
-mkdir -p "$work/genuine" "$work/byte" "$work/renamed" "$data"
+mkdir -p "$work/genuine" "$work/byte" "$work/renamed" "$work/altered" "$data"
 
-# verify CASE DIR NAME WANT  Runs the verifier on DIR/NAME; WANT is the exit status expected.
+# verify CASE DIR NAME WANT [BUNDLE [SAID]]  Runs the verifier on DIR/NAME with BUNDLE (default: the
+# fixture); WANT is the exit status expected, SAID the line it must print.
 verify() {
-  local case="$1" dir="$2" file="$3" want="$4" said code
-  said="$("$zc" verify-update "$dir/$file" "$bundle" 2>&1)"
+  local case="$1" dir="$2" file="$3" want="$4" with="${5:-$bundle}" expected="${6:-}" said code
+  said="$("$zc" verify-update "$dir/$file" "$with" 2>&1)"
   code=$?
   json_line "$data/realchain-$id.jsonl" "case=$case" "exit:=$code" "said=$said"
   echo "$case: exit $code: $said"
   [ "$code" -eq "$want" ] || { echo "$case: expected exit $want"; return 1; }
+  [ -z "$expected" ] || [ "$said" = "$expected" ] || { echo "$case: expected the verifier to say '$expected'"; return 1; }
 }
 
 realchain_genuine() {
@@ -62,11 +70,34 @@ realchain_refusals() {
   [ "$bad" -eq 0 ]
 }
 
+# The genuine archive under its own name, and GitHub's bundle with one signature broken: each is
+# refused for that signature.
+realchain_signatures() {
+  local bad=0 change reason candidate made
+  [ -f "$work/genuine/$name" ] || { echo "not run: no genuine archive (see the step before)"; return 1; }
+  for change in envelope-key envelope-payload certificate-signature; do
+    made=""
+    # Signing again (envelope-key) asks for openssl: the first one that can.
+    for candidate in $(openssl_candidates); do
+      if ZC_OPENSSL="$candidate" python3 ci/mkattest.py alter "$bundle" --out "$work/altered/$change.sigstore.json" --change "$change" \
+           >"$work/altered/$change.txt" 2>&1; then
+        made=1
+        break
+      fi
+    done
+    [ -n "$made" ] || { echo "not run: the bundle could not be altered ($change):"; cat "$work/altered/$change.txt" 2>/dev/null; bad=1; continue; }
+    case "$change" in certificate-signature) reason=chainSignature ;; *) reason=envelopeSignature ;; esac
+    verify "signature-$change" "$work/genuine" "$name" 1 "$work/altered/$change.sigstore.json" "refused: $reason" || bad=1
+  done
+  [ "$bad" -eq 0 ]
+}
+
 failed=0
 step "real chain: the published 0.3.1 archive verifies with the built-in trust ($id)" realchain_genuine || failed=1
 step "real chain: one byte more, or another name, is refused ($id)" realchain_refusals || failed=1
+step "real chain: a broken signature of the envelope or of the certificate is refused for it ($id)" realchain_signatures || failed=1
 if [ "$failed" -eq 0 ]; then
-  verdict REALCHAIN PASS "0.3.1's archive and its GitHub attestation verify with the app's own verifier; a changed or renamed archive is refused" "data/realchain-$id.jsonl"
+  verdict REALCHAIN PASS "0.3.1's archive and its GitHub attestation verify with the app's own verifier; a changed or renamed archive, and a broken signature in the bundle, are refused for what is wrong" "data/realchain-$id.jsonl"
 else
   verdict REALCHAIN FAIL "see the real chain steps" "data/realchain-$id.jsonl"
 fi

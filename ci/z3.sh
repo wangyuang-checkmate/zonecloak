@@ -36,9 +36,11 @@
 #                (denied without approval, granted with the password in the environment, not kept)
 #   admin        the agent's own admin path with the helper's ci-auth file
 #   update       0.4.0's update end to end against a stand-in for GitHub, under a throw-away trust:
-#                refusals (tampered, another artifact's bundle, lying names) with no Terminal
-#                command, the swap while frozen, not-newer and not-release, the rollback of a helper
-#                that cannot start (ci/z3update.sh; the archives come from ZC_E2E)
+#                refusals (tampered, another artifact's bundle, lying names, one broken signature,
+#                submissions changed while staging)
+#                with no Terminal command, the swap while frozen, not-newer and not-release, the rollback of a helper
+#                that cannot start, a download redirected off the updater's hosts (ci/z3update.sh; the
+#                archives come from ZC_E2E)
 #   mullvad      Mullvad VPN from its own installer: recognised, its daemon root's, disconnected and
 #                in its error state, and its DNS never counted as through the VPN while it is not
 #                connected (ci/z3mullvad.sh)
@@ -1144,9 +1146,12 @@ check "update: archives, a stand-in for GitHub, the helper's test trust" z3_upda
 check "update refused: a tampered archive, and no Terminal command for it" z3_update_tampered
 check "update refused: the bundle of another artifact" z3_update_other_artifact
 check "update refused: an older and a development build under a newer release's name" z3_update_lying_names
+check "update refused for a broken signature alone: the envelope's key, its payload, the certificate's issuer" z3_update_signatures
+check "update refused while staging: a link, a file of root's, a second name, the folder behind a link" z3_update_staging
 check "update: checked, downloaded, verified, swapped, the apps frozen throughout" z3_update_swap
 check "update: an older version and a development build are not installed" z3_update_not_applicable
 check "update: a new helper that does not start is rolled back" z3_update_rollback
+check "update refused: a download redirected to a host not on the list" z3_update_redirect_refused
 check "update: the test trust and the stand-in for GitHub are gone" z3_update_done
 check "Mullvad $mv_version from its own installer: a root daemon in a root app" z3_mullvad_install
 check "Mullvad disconnected: recognised, frozen, its advice and the self-test's block" z3_mullvad_disconnected

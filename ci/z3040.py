@@ -3,26 +3,32 @@
 ci/z3mullvad.sh). Python's standard library and an openssl command, nothing else.
 
   z3040.py certs --dir DIR --openssl PATH
-      A throw-away authority and a server certificate for GitHub's four download hosts
-      (ca.pem, ca.key, leaf.pem, leaf.key in DIR). The authority is trusted on the runner for the
-      update scenario only and taken away again.
+      A throw-away authority and a server certificate for GitHub's four download hosts and the
+      decoy (ca.pem, ca.key, leaf.pem, leaf.key in DIR). The authority is trusted on the runner
+      for the update scenario only and taken away again.
   z3040.py manifest --zip FILE --name NAME --version V --out FILE [--minimum 15.0]
       The channel's stable.json for FILE, served under NAME (the updater's format: schema 1).
   z3040.py serve --routes FILE --cert PEM --key KEY --log FILE --stop FILE [--port 443] [--timeout 1800]
       A stand-in for GitHub's download hosts on this Mac's loopback addresses. Every request is
       answered from the routes file, read again at each request: {"files": {"<last part of the
-      path>": "<local file>"}, "stall": {"name": "<last part>", "reached": FILE, "go": FILE,
-      "seconds": 60}}. A stalled file is sent half, then the rest once "go" exists (or the
-      seconds are over): the scenario changes the downloaded files meanwhile. Each request is a
-      line of the log: host, path, status, bytes, User-Agent, whether a cookie or credential came.
+      path>": "<local file>"}, "redirect": "<host>", "stall": {"name": "<last part>", "reached":
+      FILE, "go": FILE, "seconds": 60}}. As GitHub does, github.com never sends a release asset
+      itself: it answers 302 to the asset's address on "redirect" (default
+      release-assets.githubusercontent.com), with a signed query, and that host sends the file. A
+      stalled file is sent half, then the rest once "go" exists (or the seconds are over): the
+      scenario changes the downloaded files meanwhile. The decoy (codeload.github.com: GitHub's,
+      not on the updater's list) answers like an asset host, so that a client that followed a
+      redirect there would be seen getting the file. Each request is a line of the log: host,
+      path, the file (last part), status, bytes, User-Agent, whether a cookie or credential came.
   z3040.py timeline --out FILE --stop FILE --fixture EXE [--interval 0.2] [--timeout 600]
       The swap as the process table shows it, every interval: the fixture's processes and their
       states, the helpers alive, the update job, the agents.
   z3040.py timeline-judge FILE [--frozen-throughout]
       Fails when the fixture ran while no helper was alive (or, with --frozen-throughout, ran at
       all); prints what the timeline shows.
-  z3040.py routes OUT NAME=FILE...
-      Writes the stand-in's routes file (atomically: the server reads it at every request).
+  z3040.py routes OUT [--redirect HOST] [--stall NAME --reached FILE --go FILE [--seconds N]] NAME=FILE...
+      Writes the stand-in's routes file (atomically: the server reads it at every request): where
+      github.com redirects to (an asset host or the decoy), and the stall of one file when asked.
   z3040.py fact --file JSON --key A/B/C
       One value of a JSON file (e2e.json), printed as text; exit 1 when it is not there.
   z3040.py mullvad-status --out FILE  < stdout of `mullvad status -j`
@@ -46,6 +52,10 @@ import threading
 import time
 
 HOSTS = ["github.com", "raw.githubusercontent.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com"]
+# The two stores GitHub redirects a release download to (UpdateTransportRules allows both).
+ASSET_HOSTS = ["release-assets.githubusercontent.com", "objects.githubusercontent.com"]
+# GitHub's, and NOT on the updater's list: a redirect there must not be followed.
+DECOY = "codeload.github.com"
 
 # ---- certificates -----------------------------------------------------------------------------------
 
@@ -65,7 +75,7 @@ extendedKeyUsage = serverAuth
 subjectAltName = %s
 subjectKeyIdentifier = hash
 authorityKeyIdentifier = keyid
-""" % ",".join("DNS:" + host for host in HOSTS)
+""" % ",".join("DNS:" + host for host in HOSTS + [DECOY])
 
 
 def make_certs(directory, openssl):
@@ -107,16 +117,30 @@ def manifest(zip_path, name, version, minimum="15.0"):
 
 # ---- the stand-in for GitHub ---------------------------------------------------------------------------
 
+def last_part(path):
+    return path.split("?", 1)[0].rstrip("/").rsplit("/", 1)[-1]
+
+
 def route(routes_file, path):
-    """(local file or None, stall or None) for a request path: by its last part."""
+    """(local file or None, stall or None, the host github.com redirects to) for a request path:
+    by its last part."""
     try:
         routes = json.load(open(routes_file, encoding="utf-8"))
     except (OSError, ValueError):
-        return None, None
-    last = path.split("?", 1)[0].rstrip("/").rsplit("/", 1)[-1]
+        return None, None, ASSET_HOSTS[0]
+    last = last_part(path)
     target = (routes.get("files") or {}).get(last)
     stall = routes.get("stall") if isinstance(routes.get("stall"), dict) and routes["stall"].get("name") == last else None
-    return target, stall
+    redirect = routes.get("redirect") if routes.get("redirect") in ASSET_HOSTS + [DECOY] else ASSET_HOSTS[0]
+    return target, stall, redirect
+
+
+def asset_location(host, name):
+    """Where github.com sends a release download: the store, an opaque path, a signed query (the
+    shape of GitHub's own; the file's name last in the path, which is how the stand-in finds it)."""
+    return ("https://%s/github-production-release-asset/1001/zc-ci-%s/%s?sp=r&sv=2018-11-09&sr=b&spr=https"
+            "&se=2099-01-01T00%%3A00%%3A00Z&rscd=attachment%%3B+filename%%3D%s&rsct=application%%2Foctet-stream&sig=zc-ci"
+            % (host, secrets.token_hex(8), name, name))
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -130,21 +154,29 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def record(self, status, sent):
         line = {"t": round(time.time(), 3), "host": (self.headers.get("Host") or "").split(":")[0], "path": self.path,
-                "status": status, "bytes": sent, "userAgent": self.headers.get("User-Agent"),
+                "file": last_part(self.path), "status": status, "bytes": sent, "userAgent": self.headers.get("User-Agent"),
                 "cookie": "Cookie" in self.headers, "authorization": "Authorization" in self.headers}
         with Handler.lock, open(self.log_file, "a", encoding="utf-8") as handle:
             handle.write(json.dumps(line, sort_keys=True) + "\n")
 
     def do_GET(self):
         host = (self.headers.get("Host") or "").split(":")[0]
-        target, stall = route(self.routes_file, self.path)
-        if host not in HOSTS or not target or not os.path.isfile(target):
+        target, stall, redirect = route(self.routes_file, self.path)
+        if host not in HOSTS + [DECOY] or not target or not os.path.isfile(target):
             body = b"not found\n"
             self.send_response(404)
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
             self.record(404, 0)
+            return
+        if host == "github.com":
+            # A release asset is never sent from github.com itself.
+            self.send_response(302)
+            self.send_header("Location", asset_location(redirect, last_part(self.path)))
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            self.record(302, 0)
             return
         data = open(target, "rb").read()
         self.send_response(200)
@@ -318,16 +350,31 @@ def mullvad_status(raw):
 
 # ---- small things for the shell ------------------------------------------------------------------------
 
-def write_routes(out, pairs):
+def write_routes(out, pairs, options=None):
+    options = options or {}
     files = {}
     for pair in pairs:
         name, sep, path = pair.partition("=")
         if not sep or not name or "/" in name:
             return False
         files[name] = os.path.abspath(path)
+    routes = {"files": files}
+    if "redirect" in options:
+        if options["redirect"] not in ASSET_HOSTS + [DECOY]:
+            return False
+        routes["redirect"] = options["redirect"]
+    if "stall" in options:
+        if "/" in options["stall"] or not options.get("reached") or not options.get("go"):
+            return False
+        try:
+            seconds = float(options.get("seconds", "60"))
+        except ValueError:
+            return False
+        routes["stall"] = {"name": options["stall"], "reached": os.path.abspath(options["reached"]),
+                           "go": os.path.abspath(options["go"]), "seconds": seconds}
     temporary = out + ".new"
     with open(temporary, "w", encoding="utf-8") as handle:
-        json.dump({"files": files}, handle, indent=1, sort_keys=True)
+        json.dump(routes, handle, indent=1, sort_keys=True)
     os.replace(temporary, out)
     return True
 
@@ -392,7 +439,7 @@ def main(argv):
         print(json.dumps(verdict, sort_keys=True))
         return 0 if verdict["ok"] else 1
     if command == "routes" and len(positional) >= 1:
-        return 0 if write_routes(positional[0], positional[1:]) else 2
+        return 0 if write_routes(positional[0], positional[1:], options) else 2
     if command == "fact" and {"file", "key"} <= set(options):
         value = fact(options["file"], options["key"])
         if value is None:

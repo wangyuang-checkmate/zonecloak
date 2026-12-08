@@ -56,7 +56,7 @@ with its data in `data/z3-*.json` and `data/z3-facts.jsonl`; `data/z3-summary.js
 | auth (H1-auth) | for a throw-away admin, measured with `ci/z3auth.c`: denied without approval, granted with the password in the environment (ExtendRights, InteractionAllowed, DestroyRights), not kept, a wrong password refused |
 | admin | the agent's own path through `z3_admin_control`, approved with the helper's `ci-auth` file |
 | update (`ci/z3update.sh`) | see below |
-| Mullvad (`ci/z3mullvad.sh`) | Mullvad (`ZC_MULLVAD_VERSION`, default 2026.6) from the vendor's installer, its signature checked first; the daemon root's, in a root-owned app; recognised while disconnected (frozen, "Connect Mullvad VPN", the self-test's block), its DNS not counted as through the VPN while disconnected (the system's DNS pointed at the daemon's own listener) or in its error state (`mullvad connect` with no account: "blocking the network"); the vendor's uninstaller, then the run's own VPN again. Its status is stored only through `z3040.py mullvad-status`, which replaces the Mac's own address and place |
+| Mullvad (`ci/z3mullvad.sh`) | Mullvad (`ZC_MULLVAD_VERSION`, default 2026.6) from the vendor's installer, its signature checked first; the daemon root's, in a root-owned app; recognised while disconnected (frozen, "Connect Mullvad VPN", the self-test's block with its DNS line), `debug press` of its Connect button and of the "yes" to an update check that would go out without the VPN refused ("needs a real click"), its DNS not counted as through the VPN while disconnected (the system's DNS pointed at the daemon's own listener, kept as counts by process: `port 53 held by mullvad-d: 2 sockets`, no address; what the window does say is checked before what it must not say) or in its error state (`mullvad connect` with no account: "blocking the network"); the vendor's uninstaller, then the run's own VPN again. Its status is stored only through `z3040.py mullvad-status`, which replaces the Mac's own address and place |
 | uninstall | the original zone link is back and nothing of ZoneCloak is left: files, right, jobs (the update job too), processes, launchd overrides |
 
 Whatever the run changed is taken away on every exit: the cores, the zone link, the helper, the
@@ -69,18 +69,24 @@ The build job packages its own binaries again under other versions (`ci/package.
 under a throw-away Sigstore trust (`ci/mkattest.py`, whose keys stay in the job's temporary folder):
 the artifact `e2e-<builder>`, which the release job never downloads (it takes `app-*`). On the test
 Mac, root puts that trust into the helper's folder as its test trust (`test-trust.json`, 0600), the
-four GitHub hosts point at a stand-in on the loopback (`/etc/hosts`; `z3040.py serve` with a
-certificate of a throw-away authority trusted for the scenario only), and the installed agent is
-driven with `zonecloak update check | install | status`:
+four GitHub hosts and the decoy `codeload.github.com` point at a stand-in on the loopback
+(`/etc/hosts`; `z3040.py serve` with a certificate of a throw-away authority trusted for the
+scenario only), and the installed agent is driven with `zonecloak update check | install | status`.
+As GitHub does, the stand-in's github.com answers a release download with 302 to a store (a signed
+query; `release-assets.githubusercontent.com`, or `z3040.py routes --redirect HOST`) and never sends
+the file itself:
 
 | Case | Holds when |
 |---|---|
 | tampered | one byte more than 9.0.0, under its name and with its bundle: the helper refuses (`provenance: provenance`), the agent says the update does not match the published build, the window offers no command, nothing changed or left |
 | another artifact | bytes of their own under 9.0.0's name, with the valid bundle of the 8.9.9 archive: refused the same way |
 | lying names | 8.9.9 attested and served as 9.0.5, 9.1.0-dev as 9.1.0: proven, then refused (`provenance: subjectMismatch`) |
-| swap | 9.0.0 while the apps are held (a DNS server on this Mac that answers for real): installed, new helper and agent, the pin and the protected list, `update.result` installed and read by the agent ("Updated to 9.0.0"), no job, marker, stage or background item, and a timeline of the process table (`data/z3-update-timeline.jsonl`) in which the fixture never runs |
+| broken signature | three whole 9.0.0 archives (a zip comment of their own) whose bundles are right in all but one signature (`mkattest.py sign --sign-with-other-key`, `--sign-other-payload`, `--forge-certificate-signature`): refused, and the helper's log names that signature (`the provenance check refused (envelopeSignature)`, `(chainSignature)`). A signature check that said yes to everything would install them |
+| staging | the stand-in holds the archive half sent (`z3040.py routes --stall`) while the agent's updates folder is changed under it: the bundle's name a link to a file of root's, the bundle made root's, a second name (hard link) for the archive, the updates folder replaced by a link. The agent hands both over; the helper refuses (`local: unreadable`) before any provenance check (for the folder with its own log line), and no stage, marker or job is left |
+| swap | 9.0.0 while the apps are held (a DNS server on this Mac that answers for real), fetched by the 302 from github.com from `release-assets.githubusercontent.com`: installed, new helper and agent, the pin and the protected list, `update.result` installed and read by the agent ("Updated to 9.0.0"), no job, marker, stage or background item (`sfltool dumpbtm` must exit 0 and list entries, or the step fails as not checkable), and a timeline of the process table (`data/z3-update-timeline.jsonl`) in which the fixture never runs |
 | not applicable | 8.9.9 and 9.1.0-dev, honestly named: "Up to date", never downloaded, never handed to the helper |
-| rollback | 9.0.1, whose helper is `/usr/bin/false`: `update.result` rolled-back (helper-start), 9.0.0 answers again, and the window shows the install command (the positive control of "no command") |
+| rollback | 9.0.1, whose helper is `/usr/bin/false`, redirected to `objects.githubusercontent.com`: `update.result` rolled-back (helper-start), 9.0.0 answers again, and the window shows the install command (the positive control of "no command") |
+| redirect refused | 9.0.2 (bytes of its own), github.com's 302 pointing at `codeload.github.com` (GitHub's, not on the updater's list): not followed (no request reaches the decoy), neither file sent, nothing handed to the helper, "Could not download 9.0.2", nothing changed. Last before done: the agent waits an hour after a failed download |
 | done | the test trust removed and no longer in the helper's status; the stand-in, the hosts and the authority gone |
 
 The agent remembers a refused archive by its SHA-256 for seven days, so every refusal uses bytes of
@@ -91,7 +97,11 @@ its own, and neither 9.0.0's nor 9.0.1's archive is refused before it is install
 In the `full` and `z3` modes, on every system: the built app's hidden `zonecloak verify-update`
 (production trust only) on the published 0.3.1 archive, downloaded without a token, and the bundle
 of its GitHub attestation (`Tests/ZCCoreTests/Fixtures/release-0.3.1.sigstore.json`): verified with
-its checksum; the archive with one byte more, or under another release's name, refused.
+its checksum; the archive with one byte more, or under another release's name, refused; and the
+genuine archive with GitHub's bundle broken in one signature (`mkattest.py alter`: the envelope
+signed again by another key, its payload in other bytes, one bit of the certificate's signature)
+refused for that signature (`refused: envelopeSignature`, `refused: chainSignature`; a check that
+said yes to everything would refuse them only for the log's record).
 
 ## Results layout (`ci-results` branch)
 

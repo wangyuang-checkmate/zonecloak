@@ -16,10 +16,21 @@ own and signs under that:
       A signing certificate laid out as Fulcio lays it out, an in-toto statement about the
       artifact, the DSSE envelope, the log's record and its signed entry timestamp, in a bundle
       of format v0.3. Every knob defaults to what the release workflow would produce; set one to
-      a wrong value and the bundle is still validly signed, and must still be refused.
+      a wrong value and the bundle is still validly signed, and must still be refused. Three
+      knobs break one signature and nothing else (--sign-with-other-key, --sign-other-payload,
+      --forge-certificate-signature): a verifier whose signature check said yes to everything
+      would believe those bundles, so only the check itself can refuse them.
+
+  mkattest.py alter <bundle.json> --out <bundle.json> --change WHAT
+      Any bundle (a real one of GitHub's too) with exactly one signature broken, all else as it
+      was: envelope-key (the envelope signed again by a key that is not the certificate's),
+      envelope-payload (the same statement written with other bytes: the signature is over
+      another body), certificate-signature (one bit of the certificate's own signature changed:
+      not what its issuer signed). Each is refused by the signature check before the log's record
+      is compared, so the verifier names that signature as the reason.
 
 Needs Python 3 and the openssl command line, nothing else: `$ZC_OPENSSL` if set, else the one on
-PATH. Only `ecparam -genkey`, `ec -pubout` and `dgst -sign` are asked of it, which OpenSSL 1.1/3
+PATH (`alter` needs it for envelope-key only). Only `ecparam -genkey`, `ec -pubout` and `dgst -sign` are asked of it, which OpenSSL 1.1/3
 and the LibreSSL that macOS ships as /usr/bin/openssl all have alike. The certificates are
 written here, byte by byte, and only signed by openssl: its certificate commands differ between
 the two families (dates to the second, an empty subject, arbitrary extensions), and a test needs
@@ -113,6 +124,38 @@ def extension(dotted, value, critical=False):
 ECDSA_SHA384 = seq(oid("1.2.840.10045.4.3.3"))
 
 
+def der_item(data, at):
+    """(tag, first byte of the content, end of the content) of the DER item at this offset."""
+    tag, first = data[at], data[at + 1]
+    if first < 0x80:
+        return tag, at + 2, at + 2 + first
+    size = first & 0x7F
+    return tag, at + 2 + size, at + 2 + size + int.from_bytes(data[at + 2:at + 2 + size], "big")
+
+
+def der_children(data, start, end):
+    items = []
+    while start < end:
+        item = der_item(data, start)
+        items.append(item)
+        start = item[2]
+    return items
+
+
+def flip_certificate_signature(certificate_der):
+    """The certificate with the last bit of its signature's r changed: the same length and form
+    (r stays a positive integer of its size), and no longer what its issuer signed."""
+    _, start, end = der_item(certificate_der, 0)
+    signature = der_children(certificate_der, start, end)[2]
+    if signature[0] != 0x03:
+        sys.exit("mkattest: the certificate's signature is not a BIT STRING")
+    _, inner, inner_end = der_item(certificate_der, signature[1] + 1)  # after the unused-bits byte
+    r = der_children(certificate_der, inner, inner_end)[0]
+    changed = bytearray(certificate_der)
+    changed[r[2] - 1] ^= 0x01
+    return bytes(changed)
+
+
 # ---- openssl, three commands of it
 
 def run(*args):
@@ -163,6 +206,12 @@ def pem(der):
 
 def b64(data):
     return base64.b64encode(data).decode()
+
+
+def pae(payload_type, body):
+    """DSSE's pre-authentication encoding: what an envelope's signature is over."""
+    kind = payload_type.encode()
+    return b"DSSEv1 %d %s %d %s" % (len(kind), kind, len(body), body)
 
 
 def canonical(value):
@@ -282,6 +331,12 @@ def sign_bundle(args):
             return [one, one] if number in args.duplicate else [one]
 
         basic = [extension("2.5.29.19", seq(tlv(0x01, b"\xff")), critical=True)] if args.leaf_is_ca else []
+        # The certificate names the intermediate as its issuer, by name and key identifier, and is
+        # signed as it would sign it; with the knob, by a key of the same kind that is not its.
+        certificate_key = issuer_key
+        if args.forge_certificate_signature:
+            certificate_key = os.path.join(work, "forger.key.pem")
+            new_key(certificate_key, "secp384r1")
         # The order and the content of what Fulcio issues to a GitHub workflow run, less the
         # certificate-transparency timestamp (nothing here could sign one).
         leaf = certificate(INTERMEDIATE_NAME, seq(), leaf_spki, not_before, not_after, [
@@ -299,7 +354,7 @@ def sign_bundle(args):
             *wrapped(14, args.ref), *wrapped(15, repository_id), *wrapped(16, owner_uri),
             *wrapped(17, owner_id), *wrapped(18, build_config_uri), *wrapped(19, args.commit),
             *wrapped(20, args.trigger), *wrapped(21, run_uri), *wrapped(22, "public"),
-        ], issuer_key)
+        ], certificate_key)
 
         statement = {
             "_type": args.statement_type,
@@ -320,15 +375,16 @@ def sign_bundle(args):
         }
         payload = json.dumps(statement, separators=(",", ":")).encode()
 
-        def pae(payload_type, body):
-            kind = payload_type.encode()
-            return b"DSSEv1 %d %s %d %s" % (len(kind), kind, len(body), body)
-
         signing_key = leaf_key
         if args.sign_with_other_key:
             signing_key = os.path.join(work, "other.key.pem")
             new_key(signing_key, "prime256v1")
-        signature = sign(signing_key, "sha256", pae(args.payload_type, payload))
+        signed_payload = payload
+        if args.sign_other_payload:
+            # The certificate's own key, over the statement about another file; the envelope and
+            # the log's record carry this statement and that signature.
+            signed_payload = payload.replace(digest.encode(), hashlib.sha256(b"another file").hexdigest().encode())
+        signature = sign(signing_key, "sha256", pae(args.payload_type, signed_payload))
 
         # What the log recorded: by default this envelope; with the knob, a signing of something
         # else by the same certificate (a record that is genuine, and not about this bundle).
@@ -365,6 +421,26 @@ def sign_bundle(args):
     }
     write(args.out, json.dumps(bundle, separators=(",", ":")).encode() + b"\n")
     print(hashlib.sha256(artifact).hexdigest())
+
+
+# ---- alter
+
+def alter(args):
+    bundle = json.loads(read(args.bundle))
+    envelope = bundle["dsseEnvelope"]
+    payload = base64.b64decode(envelope["payload"])
+    if args.change == "envelope-key":
+        with tempfile.TemporaryDirectory() as work:
+            other = os.path.join(work, "other.key.pem")
+            new_key(other, "prime256v1")
+            envelope["signatures"][0]["sig"] = b64(sign(other, "sha256", pae(envelope["payloadType"], payload)))
+    elif args.change == "envelope-payload":
+        rewritten = json.dumps(json.loads(payload), indent=1).encode()
+        envelope["payload"] = b64(rewritten if rewritten != payload else payload + b"\n")
+    else:
+        material = bundle["verificationMaterial"]["certificate"]
+        material["rawBytes"] = b64(flip_certificate_signature(base64.b64decode(material["rawBytes"])))
+    write(args.out, json.dumps(bundle, separators=(",", ":")).encode() + b"\n")
 
 
 def main():
@@ -426,7 +502,17 @@ def main():
                    help="sign the envelope with a key that is not the certificate's")
     p.add_argument("--body-for-other-envelope", action="store_true",
                    help="have the log's record be of another signing by the same certificate")
+    p.add_argument("--sign-other-payload", action="store_true",
+                   help="sign, with the certificate's key, a statement about another file; the envelope carries this one")
+    p.add_argument("--forge-certificate-signature", action="store_true",
+                   help="sign the certificate with a key that is not the intermediate's (its names still say the intermediate)")
     p.set_defaults(run=sign_bundle)
+
+    p = commands.add_parser("alter", help="break exactly one signature of an existing bundle")
+    p.add_argument("bundle")
+    p.add_argument("--out", required=True)
+    p.add_argument("--change", required=True, choices=["envelope-key", "envelope-payload", "certificate-signature"])
+    p.set_defaults(run=alter)
 
     args = parser.parse_args()
     args.run(args)

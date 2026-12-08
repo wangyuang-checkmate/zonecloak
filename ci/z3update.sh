@@ -13,12 +13,26 @@
 #
 #   prepare        the archives, the authority, the hosts, the stand-in, the test trust (the helper
 #                  is restarted to read it and says "testTrust" in its status)
+# As GitHub does, the stand-in's github.com never sends a release asset itself: it answers 302 to a
+# store (release-assets.githubusercontent.com; objects.githubusercontent.com for the rollback), and
+# the swap and the rollback check that the archive came that way.
 #   refusals       a tampered archive (one byte more); the bundle of another artifact; an older
 #                  archive attested under a newer name (a downgrade by name); a development build
 #                  attested under a release's name: the helper refuses each (its log says why), the
 #                  agent says that the update does not match the published build, the window offers
 #                  no Terminal command, and nothing changed. Each uses bytes of its own: the agent
 #                  remembers a refused archive by its SHA-256 for seven days.
+#   signatures     three whole archives whose bundles are right in everything but ONE signature
+#                  (ci/mkattest.py: the envelope signed by another key, the certificate's key over
+#                  another payload, a certificate the intermediate did not sign): refused, and the
+#                  helper's log names that signature (envelopeSignature, chainSignature). A signature
+#                  check that said yes to everything would install them.
+#   staging        what the agent hands over is changed while the stand-in holds the archive half
+#                  sent (z3040.py's stall): the bundle's name a link to a file of root's, the bundle
+#                  made root's, a second name (hard link) for the archive, the updates folder
+#                  replaced by a link. The helper refuses each before it reads anything of it
+#                  (local: unreadable, never a provenance check; for the folder, its own log line),
+#                  and no stage, marker or job is left.
 #   swap           9.0.0 while the apps are frozen (a DNS server on this Mac that answers for real,
 #                  as z3_loopback_dns): check, download, the helper's verification, the swap, the
 #                  new helper and agent answer, the protected list and the pin are the new ones,
@@ -31,6 +45,9 @@
 #                  rolled-back, helper-start), the old helper answers, and the window shows the
 #                  Terminal command for this proven swap failure (the positive control of the
 #                  refusals' "no command")
+#   redirect refused  github.com's 302 for 9.0.2 goes to codeload.github.com (GitHub's, not on the
+#                  updater's list): not followed, nothing asked there, nothing downloaded or handed
+#                  to the helper, "Could not download 9.0.2", nothing changed
 #   done           the test trust removed (the restarted helper no longer says testTrust), the
 #                  stand-in, the hosts and the authority taken away
 #
@@ -39,7 +56,9 @@
 
 e2e="${ZC_E2E:-}"
 upd="$work/update"
-upd_names="github.com raw.githubusercontent.com objects.githubusercontent.com release-assets.githubusercontent.com"
+# GitHub's four hosts of the updater's list, and the decoy (z3040.py: GitHub's, not on the list), so
+# that a redirect there which the agent wrongly followed would reach the stand-in and be seen.
+upd_names="github.com raw.githubusercontent.com objects.githubusercontent.com release-assets.githubusercontent.com codeload.github.com"
 upd_authority="ZoneCloak CI throw-away authority"
 upd_ready=""         # the stand-in, the hosts, the authority and the test trust are in place
 upd_hosts_set=""
@@ -54,9 +73,41 @@ upd_fact() { python3 ci/z3040.py fact --file "$e2e/e2e.json" --key "$1"; }
 upd_zip() { printf '%s/ZoneCloak-%s-%s.zip' "$e2e" "$1" "$(upd_fact builder)"; }
 upd_name() { printf 'ZoneCloak-%s-%s.zip' "$1" "$(upd_fact builder)"; }
 
-# upd_requests NAME  How many times the stand-in sent NAME (the last part of a path) whole.
-upd_requests() {
-  cat "$upd/server.log" 2>/dev/null | grep -c -F "/$1\", \"status\": 200" || true
+# upd_answers NAME HOST STATUS  How many requests for NAME (the last part of a path; a redirect's
+# query is not part of it) the stand-in answered from HOST with STATUS; an empty NAME, HOST or STATUS
+# counts any.
+upd_answers() {
+  python3 - "$upd/server.log" "$@" <<'PY'
+import json, sys
+log, name, host, status = sys.argv[1:5]
+count = 0
+try:
+    lines = open(log, encoding="utf-8").read().splitlines()
+except OSError:
+    lines = []
+for line in lines:
+    try:
+        entry = json.loads(line)
+    except ValueError:
+        continue
+    if name in ("", entry.get("file")) and host in ("", entry.get("host")) and status in ("", str(entry.get("status"))):
+        count += 1
+print(count)
+PY
+}
+
+# upd_requests NAME  How many times the stand-in sent NAME whole (from whichever host).
+upd_requests() { upd_answers "$1" "" 200; }
+
+# upd_redirected CASE NAME STORE BEFORE_302 BEFORE_STORE  NAME was asked at github.com, which
+# answered 302 (as GitHub does for a release asset), and the agent followed it to STORE, which sent
+# it whole; github.com never sent it itself.
+upd_redirected() {
+  local bad=0
+  [ "$(upd_answers "$2" github.com 302)" -gt "$4" ] || { echo "$1: $2 was not asked at github.com (no 302 there)"; bad=1; }
+  [ "$(upd_answers "$2" "$3" 200)" -gt "$5" ] || { echo "$1: $2 did not come from $3 after the redirect"; bad=1; }
+  [ "$(upd_answers "$2" github.com 200)" -eq 0 ] || { echo "$1: github.com sent $2 itself"; bad=1; }
+  [ "$bad" -eq 0 ]
 }
 
 # upd_helper_said TEXT  How many lines of the helper's log hold TEXT.
@@ -74,12 +125,15 @@ s = s.get("status", s) if isinstance(s, dict) else {}
 print(",".join(sorted(app.get("bundleID", "") for app in s.get("protectedApps", []))))' "$work/upd-ids.json"
 }
 
-# upd_serve ZIP SERVED VERSION BUNDLE  What the stand-in serves from now on: the channel's
-# manifest for ZIP under the name SERVED and VERSION, ZIP itself and BUNDLE as its provenance.
+# upd_serve ZIP SERVED VERSION BUNDLE [ROUTES OPTIONS...]  What the stand-in serves from now on: the
+# channel's manifest for ZIP under the name SERVED and VERSION, ZIP itself and BUNDLE as its
+# provenance (the options of `z3040.py routes`: a stall).
 upd_serve() {
-  python3 ci/z3040.py manifest --zip "$1" --name "$2" --version "$3" --out "$upd/stable.json" || return 1
-  python3 ci/z3040.py routes "$upd/routes.json" "stable.json=$upd/stable.json" "$2=$1" "$2.sigstore.json=$4" || return 1
-  z3_fact updateServed "name=$2" "version=$3" "zip=${1##*/}" "bundle=${4##*/}"
+  local zip="$1" served="$2" version="$3" bundle="$4"
+  shift 4
+  python3 ci/z3040.py manifest --zip "$zip" --name "$served" --version "$version" --out "$upd/stable.json" || return 1
+  python3 ci/z3040.py routes "$upd/routes.json" "$@" "stable.json=$upd/stable.json" "$served=$zip" "$served.sigstore.json=$bundle" || return 1
+  z3_fact updateServed "name=$served" "version=$version" "zip=${zip##*/}" "bundle=${bundle##*/}"
 }
 
 # upd_run CASE GATE WANT SECONDS  Asks the agent to check (and to install once something is
@@ -143,17 +197,23 @@ upd_window() {
   cat "$data/z3-update-$1-settings.txt" "$data/z3-update-$1-overview.txt" >"$work/upd-window.txt"
 }
 
-# upd_refused CASE ZIP SERVED VERSION BUNDLE REFUSAL  One archive the helper must refuse on its
-# provenance (REFUSAL as its log says it: "provenance: subjectMismatch").
+# upd_refused CASE ZIP SERVED VERSION BUNDLE REFUSAL [WHY]  One archive the helper must refuse on its
+# provenance (REFUSAL as its log says it: "provenance: subjectMismatch"); with WHY, the verifier's
+# own reason, as the helper's log names it ("the provenance check refused (envelopeSignature)").
 upd_refused() {
-  local cname="$1" zip="$2" served="$3" version="$4" bundle="$5" refusal="$6" bad=0 before_version before_helper said_before
+  local cname="$1" zip="$2" served="$3" version="$4" bundle="$5" refusal="$6" why="${7:-}" bad=0 before_version before_helper said_before why_before=0
   before_version="$("$zc" version 2>&1)"
   before_helper="$(cdhash_as_root "$helper")"
   said_before="$(upd_helper_said "update refused ($refusal)")"
+  [ -z "$why" ] || why_before="$(upd_helper_said "the provenance check refused ($why)")"
   upd_serve "$zip" "$served" "$version" "$bundle" || return 1
   upd_run "$cname" "$served" 'does not match the published build' 300 || bad=1
   [ "$(upd_helper_said "update refused ($refusal)")" -gt "$said_before" ] \
     || { echo "$cname: the helper's log has no new line 'update refused ($refusal)'"; bad=1; }
+  if [ -n "$why" ] && [ "$(upd_helper_said "the provenance check refused ($why)")" -le "$why_before" ]; then
+    echo "$cname: the helper's log has no new line 'the provenance check refused ($why)': refused for another reason, or not by the signature check"
+    bad=1
+  fi
   upd_unchanged "$cname" "$before_version" "$before_helper" || bad=1
   [ "$bad" -eq 0 ]
 }
@@ -265,6 +325,8 @@ upd_restart_helper() {
 # runner (the helper's folder with the test trust goes with the helper there).
 update_clean_up() {
   [ -z "$upd_timeline_started" ] || { touch "$upd/timeline.stop" 2>/dev/null; upd_timeline_started=""; }
+  [ ! -d "$upd" ] || touch "$upd/stall.go" 2>/dev/null
+  upd_staging_undo folder "$HOME/Library/Application Support/ZoneCloak/updates" ""
   upd_stop_server
   upd_restore_hosts
   upd_restore_rule
@@ -283,7 +345,9 @@ z3_update_prepare() {
   for version in 9.0.0 8.9.9 9.1.0-dev 9.0.1; do
     [ -f "$(upd_zip "$version")" ] && [ -f "$(upd_zip "$version").sigstore.json" ] || { echo "not run: $(upd_name "$version") or its bundle is missing"; return 1; }
   done
-  for candidate in trust.json tampered.zip other-bytes.zip wrong-subject.sigstore.json older-as-newer.sigstore.json dev-as-release.sigstore.json; do
+  for candidate in trust.json tampered.zip other-bytes.zip wrong-subject.sigstore.json older-as-newer.sigstore.json dev-as-release.sigstore.json \
+                   sig-other-key.zip sig-other-key.sigstore.json sig-other-payload.zip sig-other-payload.sigstore.json \
+                   sig-forged-cert.zip sig-forged-cert.sigstore.json; do
     [ -f "$e2e/$candidate" ] || { echo "not run: $candidate is missing"; return 1; }
   done
   mkdir -p "$upd" || return 1
@@ -341,8 +405,150 @@ z3_update_lying_names() {
   [ "$bad" -eq 0 ]
 }
 
+# One signature broken, everything else right: the archive is whole, its digest and 9.0.0's name
+# are what the bundle states, the identity is the trust's. Only the signature check can refuse
+# these, and the helper's log must name the signature it found broken.
+z3_update_signatures() {
+  local bad=0 served
+  [ -n "$upd_ready" ] || { not_run "the update scenario was not prepared"; return 1; }
+  served="$(upd_name 9.0.0)"
+  upd_refused sig-other-key "$e2e/sig-other-key.zip" "$served" 9.0.0 "$e2e/sig-other-key.sigstore.json" "provenance: provenance" envelopeSignature || bad=1
+  upd_refused sig-other-payload "$e2e/sig-other-payload.zip" "$served" 9.0.0 "$e2e/sig-other-payload.sigstore.json" "provenance: provenance" envelopeSignature || bad=1
+  upd_refused sig-forged-cert "$e2e/sig-forged-cert.zip" "$served" 9.0.0 "$e2e/sig-forged-cert.sigstore.json" "provenance: provenance" chainSignature || bad=1
+  [ "$bad" -eq 0 ]
+}
+
+# upd_staging_change CASE DIR ZIPNAME BUNDLENAME  What is done to the agent's updates folder DIR while
+# the stand-in holds the archive half sent: the bundle is whole in the folder by then, and the
+# agent writes the rest of the archive through the descriptor it holds. It hands both to the
+# helper as soon as the archive is complete and is what the manifest says (it checks the archive
+# without following a link, as a file of its own; the bundle it does not look at again).
+upd_staging_change() {
+  local cname="$1" dir="$2" zn="$3" bn="$4"
+  case "$cname" in
+    link)
+      # The bundle's name is a link to a file of root's (a copy of the genuine bundle).
+      sudo -n install -o root -g wheel -m 644 "$dir/$bn" "$upd/root-bundle.json" || return 1
+      rm -f "$dir/$bn" && ln -s "$upd/root-bundle.json" "$dir/$bn" ;;
+    owner)
+      sudo -n chown root:wheel "$dir/$bn" ;;
+    hardlink)
+      # A second name for the archive: somebody else could change it through that one.
+      ln "$dir/$zn" "$dir/zc-ci-second-name" ;;
+    folder)
+      # The updates folder itself replaced by a link to a folder with the same files.
+      mv "$dir" "$dir.zc-ci" && ln -s "$dir.zc-ci" "$dir" ;;
+    *) return 1 ;;
+  esac
+}
+
+# upd_staging_undo CASE DIR BUNDLENAME  Whatever upd_staging_change left (the agent empties a real
+# updates folder after a refusal; never one behind a link).
+upd_staging_undo() {
+  local cname="$1" dir="$2" bn="$3"
+  case "$cname" in
+    link) rm -f "$dir/$bn"; sudo -n rm -f "$upd/root-bundle.json" ;;
+    owner) sudo -n rm -f "$dir/$bn" ;;
+    hardlink) rm -f "$dir/zc-ci-second-name" ;;
+    folder) if [ -L "$dir" ]; then rm -f "$dir"; rm -rf "$dir.zc-ci"; fi ;;
+  esac
+  return 0
+}
+
+# upd_staged_refusal CASE  One submission the helper must refuse while staging (`local: unreadable`),
+# before anything of it is copied, hashed or verified: the agent downloads bytes of their own
+# (it remembers a refused archive) and the folder is changed under it while the archive is half
+# sent (upd_staging_change).
+upd_staged_refusal() {
+  local cname="$1" bad=0 dir served zip status deadline last_install=-100 changed="" \
+        before_version before_helper before_submitted before_refused before_folder before_provenance
+  dir="$HOME/Library/Application Support/ZoneCloak/updates"
+  served="$(upd_name 9.0.0)"
+  zip="$upd/staging-$cname.zip"
+  cp "$(upd_zip 9.0.0)" "$zip" && printf 'staging %s' "$cname" >>"$zip" || return 1
+  before_version="$("$zc" version 2>&1)"
+  before_helper="$(cdhash_as_root "$helper")"
+  before_submitted="$(upd_helper_said "an update was submitted")"
+  before_refused="$(upd_helper_said "update refused (local: unreadable)")"
+  before_folder="$(upd_helper_said "the updates folder cannot be opened as the owner's without a link")"
+  before_provenance="$(upd_helper_said "the provenance check refused")"
+  rm -f "$upd/stall.reached" "$upd/stall.go"
+  upd_serve "$zip" "$served" 9.0.0 "$(upd_zip 9.0.0).sigstore.json" \
+    --stall "$served" --reached "$upd/stall.reached" --go "$upd/stall.go" --seconds 120 || return 1
+  : >"$data/z3-update-staging-$cname-status.txt"
+  status="$("$zc" update check 2>&1)" || { echo "$cname: zonecloak update check: $status"; touch "$upd/stall.go"; return 1; }
+  # Until the stand-in holds the archive half sent; then the change, then the rest of it.
+  deadline=$((SECONDS + 120))
+  until [ -e "$upd/stall.reached" ]; do
+    if [ "$SECONDS" -ge "$deadline" ]; then echo "$cname: the archive was not asked for within 120 s"; bad=1; break; fi
+    status="$("$zc" update status 2>&1)"
+    case "$status" in
+      "Version "*" is available"*)
+        if [ $((SECONDS - last_install)) -ge 15 ]; then "$zc" update install >/dev/null 2>&1; last_install=$SECONDS; fi ;;
+    esac
+    sleep 0.5
+  done
+  if [ "$bad" -eq 0 ]; then
+    if upd_staging_change "$cname" "$dir" "$served" "$served.sigstore.json"; then
+      changed=1
+    else
+      echo "$cname: the updates folder could not be changed"; bad=1
+    fi
+  fi
+  touch "$upd/stall.go"
+  z3_fact updateStaging "case=$cname" "changed:=$([ -n "$changed" ] && echo true || echo false)"
+  # The helper's refusal, and the agent's word on it.
+  deadline=$((SECONDS + 180))
+  while [ -n "$changed" ]; do
+    status="$("$zc" update status 2>&1)"
+    printf '%s\t%s\n' "$SECONDS" "$status" >>"$data/z3-update-staging-$cname-status.txt"
+    if [ "$(upd_helper_said "update refused (local: unreadable)")" -gt "$before_refused" ] \
+       && printf '%s\n' "$status" | grep -q -F "Something went wrong on this Mac"; then
+      break
+    fi
+    case "$status" in
+      *" is downloaded and will be installed"*)
+        if [ $((SECONDS - last_install)) -ge 15 ]; then "$zc" update install >/dev/null 2>&1; last_install=$SECONDS; fi ;;
+    esac
+    if [ "$SECONDS" -ge "$deadline" ]; then
+      echo "$cname: no refusal while staging within 180 s (last status: $status)"; bad=1; break
+    fi
+    sleep 2
+  done
+  upd_staging_undo "$cname" "$dir" "$served.sigstore.json"
+  [ -n "$changed" ] || return 1
+  # It reached the helper, which refused it before anything of it was read; for the folder, at the
+  # folder.
+  [ "$(upd_helper_said "an update was submitted")" -gt "$before_submitted" ] || { echo "$cname: nothing was handed to the helper"; bad=1; }
+  [ "$(upd_helper_said "update refused (local: unreadable)")" -gt "$before_refused" ] \
+    || { echo "$cname: the helper's log has no new line 'update refused (local: unreadable)'"; bad=1; }
+  [ "$(upd_helper_said "the provenance check refused")" -eq "$before_provenance" ] \
+    || { echo "$cname: the helper read the submission as far as its provenance: it took what it must not open"; bad=1; }
+  if [ "$cname" = folder ]; then
+    [ "$(upd_helper_said "the updates folder cannot be opened as the owner's without a link")" -gt "$before_folder" ] \
+      || { echo "$cname: the helper did not refuse the updates folder behind a link"; bad=1; }
+  else
+    [ "$(upd_helper_said "the updates folder cannot be opened as the owner's without a link")" -eq "$before_folder" ] \
+      || { echo "$cname: the helper refused the updates folder, not the file"; bad=1; }
+  fi
+  upd_unchanged "staging-$cname" "$before_version" "$before_helper" || bad=1
+  [ "$bad" -eq 0 ]
+}
+
+# Submitted files the helper must not take, whatever the agent handed over: a link in place of the
+# bundle (to a file of root's), a bundle of root's, an archive with a second name (hard link), the
+# updates folder replaced by a link.
+z3_update_staging() {
+  local bad=0 cname
+  [ -n "$upd_ready" ] || { not_run "the update scenario was not prepared"; return 1; }
+  for cname in link owner hardlink folder; do
+    upd_staged_refusal "$cname" || bad=1
+  done
+  [ "$bad" -eq 0 ]
+}
+
 z3_update_swap() {
-  local bad=0 name want_app want_helper before_helper_pid before_agent protected_before tries=0 result
+  local bad=0 name want_app want_helper before_helper_pid before_agent protected_before tries=0 result before_302 before_store btm_exit btm_entries
   [ -n "$upd_ready" ] || { not_run "the update scenario was not prepared"; return 1; }
   [ -n "$dns_service" ] || { echo "the DNS was not set by the VPN step"; return 1; }
   name="$(upd_name 9.0.0)"
@@ -361,8 +567,12 @@ z3_update_swap() {
   sudo -n "$(command -v python3)" "$ZC_ROOT/ci/z3040.py" timeline --out "$upd/timeline.jsonl" --stop "$upd/timeline.stop" \
     --fixture "$fixture_exe" --timeout 900 >/dev/null 2>&1 &
   upd_timeline_started=1
+  before_302="$(upd_answers "$name" github.com 302)"
+  before_store="$(upd_answers "$name" release-assets.githubusercontent.com 200)"
   upd_serve "$(upd_zip 9.0.0)" "$name" 9.0.0 "$(upd_zip 9.0.0).sigstore.json" || bad=1
   upd_run swap "$name" '^Updated to 9\.0\.0' 600 || bad=1
+  # As from GitHub: the release's address answered 302, and the archive came from the store.
+  upd_redirected swap "$name" release-assets.githubusercontent.com "$before_302" "$before_store" || bad=1
   touch "$upd/timeline.stop"
   upd_timeline_started=""
   sleep 1
@@ -389,7 +599,19 @@ z3_update_swap() {
     sleep 1
     tries=$((tries + 1))
   done
-  if sudo -n sfltool dumpbtm 2>/dev/null | grep -q -F "$label.update"; then echo "the update job left a background item record"; bad=1; fi
+  # The background items' records, read whole first: sfltool exited 0 and listed entries (the
+  # runner's own are there), or whether the job left one is not known, and the step says so. The
+  # records name this Mac's user and paths: they stay in the work folder, only counts are kept.
+  sudo -n sfltool dumpbtm >"$work/upd-btm.txt" 2>&1
+  btm_exit=$?
+  btm_entries="$(grep -c -E '^[[:space:]]*#[0-9]+:' "$work/upd-btm.txt" || true)"
+  z3_fact updateBackgroundItems "exit:=$btm_exit" "entries:=${btm_entries:-0}"
+  if [ "$btm_exit" -ne 0 ] || [ "${btm_entries:-0}" -eq 0 ]; then
+    echo "not checkable: sfltool dumpbtm exited $btm_exit and listed ${btm_entries:-0} entries, so whether the update job left a background item record is not known"
+    bad=1
+  elif grep -q -F "$label.update" "$work/upd-btm.txt"; then
+    echo "the update job left a background item record"; bad=1
+  fi
   # Still held: the DNS answers for real, whatever was swapped.
   if ! { helper_status "$data/z3-status-update-held.json" \
          && status_says "$data/z3-status-update-held.json" "s.get('lock', {}).get('frozen')"; }; then
@@ -431,14 +653,18 @@ z3_update_not_applicable() {
 }
 
 z3_update_rollback() {
-  local bad=0 name want_app want_helper result command_at
+  local bad=0 name want_app want_helper result command_at before_302 before_store
   [ -n "$upd_ready" ] || { not_run "the update scenario was not prepared"; return 1; }
   [ -n "$upd_swapped" ] || { not_run "9.0.0 was not installed (see the swap)"; return 1; }
   name="$(upd_name 9.0.1)"
   want_app="$(upd_fact archives/9.0.0/cdhash/app)"
   want_helper="$(upd_fact archives/9.0.0/cdhash/helper)"
-  upd_serve "$(upd_zip 9.0.1)" "$name" 9.0.1 "$(upd_zip 9.0.1).sigstore.json" || return 1
+  before_302="$(upd_answers "$name" github.com 302)"
+  before_store="$(upd_answers "$name" objects.githubusercontent.com 200)"
+  # Redirected to GitHub's other store this time: both are on the updater's list.
+  upd_serve "$(upd_zip 9.0.1)" "$name" 9.0.1 "$(upd_zip 9.0.1).sigstore.json" --redirect objects.githubusercontent.com || return 1
   upd_run rollback "$name" 'could not be put in place, and the previous version is back' 600 || bad=1
+  upd_redirected rollback "$name" objects.githubusercontent.com "$before_302" "$before_store" || bad=1
   result="$(cat "$helper_pub/update.result" 2>/dev/null)"
   printf '%s\n' "$result" >"$data/z3-update-result-rollback.txt"
   printf '%s\n' "$result" | grep -qx 'outcome=rolled-back' || { echo "update.result does not say rolled-back: $result"; bad=1; }
@@ -462,6 +688,33 @@ z3_update_rollback() {
     sudo -n cat "$helper_data/update/update.log" >"$data/z3-update-job-rollback.log" 2>&1
     tail -n 40 "$data/z3-update-job-rollback.log"
   fi
+  [ "$bad" -eq 0 ]
+}
+
+# A release download whose redirect goes to a host that is not on the updater's list (the decoy:
+# codeload.github.com, GitHub's own): not followed. Nothing is asked there, nothing downloaded or
+# handed to the helper, and the agent says it could not download. Bytes of its own, under a name of
+# its own (9.0.2), after everything else: the agent waits an hour after a failed download.
+z3_update_redirect_refused() {
+  local bad=0 name zip before_version before_helper before_302 before_decoy before_submitted
+  [ -n "$upd_ready" ] || { not_run "the update scenario was not prepared"; return 1; }
+  name="$(upd_name 9.0.2)"
+  zip="$upd/redirect.zip"
+  cp "$(upd_zip 9.0.0)" "$zip" && printf 'redirect' >>"$zip" || return 1
+  before_version="$("$zc" version 2>&1)"
+  before_helper="$(cdhash_as_root "$helper")"
+  before_302="$(upd_answers "" github.com 302)"
+  before_decoy="$(upd_answers "" codeload.github.com "")"
+  before_submitted="$(upd_helper_said "an update was submitted")"
+  upd_serve "$zip" "$name" 9.0.2 "$(upd_zip 9.0.0).sigstore.json" --redirect codeload.github.com || return 1
+  upd_run redirect-refused stable.json '^Could not download 9\.0\.2' 180 || bad=1
+  [ "$(upd_answers "" github.com 302)" -gt "$before_302" ] || { echo "redirect-refused: nothing was asked at github.com (no 302 to refuse)"; bad=1; }
+  [ "$(upd_answers "" codeload.github.com "")" -eq "$before_decoy" ] \
+    || { echo "redirect-refused: the agent followed the redirect to codeload.github.com, which is not on its list"; bad=1; }
+  [ "$(upd_requests "$name")" -eq 0 ] && [ "$(upd_requests "$name.sigstore.json")" -eq 0 ] \
+    || { echo "redirect-refused: 9.0.2 or its bundle was sent"; bad=1; }
+  [ "$(upd_helper_said "an update was submitted")" -eq "$before_submitted" ] || { echo "redirect-refused: 9.0.2 reached the helper"; bad=1; }
+  upd_unchanged redirect-refused "$before_version" "$before_helper" || bad=1
   [ "$bad" -eq 0 ]
 }
 
