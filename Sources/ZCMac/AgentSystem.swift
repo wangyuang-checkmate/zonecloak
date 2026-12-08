@@ -206,11 +206,16 @@ public enum AgentReads {
 
 // MARK: - The agent's own fixes: the user's global preferences
 
-/// The region format (`AppleLocale`) and the stored cities of the user's own global domain
-/// (kCFPreferencesAnyApplication, kCFPreferencesCurrentUser, kCFPreferencesAnyHost). The values
-/// stay in memory and in the agent's state file; nothing is logged.
+/// The region format (`AppleLocale`), the preferred languages (`AppleLanguages`, 0.4.1) and the
+/// stored cities of the user's own global domain (kCFPreferencesAnyApplication,
+/// kCFPreferencesCurrentUser, kCFPreferencesAnyHost). The values stay in memory and in the agent's
+/// state file; nothing is logged.
 public enum AgentPreferences {
     static let regionKey = "AppleLocale"
+    /// Read and written exactly as `AppleLocale`: same domain, same user, any host, same calls.
+    /// [unverified: that System Settings > Language & Region and new apps read the array written
+    /// here, as they read `AppleLocale` from it; to be seen on CI]
+    static let languagesKey = "AppleLanguages"
 
     public static func facts() -> FixFacts {
         let region = (copy(regionKey) as? String) ?? Locale.current.identifier
@@ -220,7 +225,9 @@ public enum AgentPreferences {
             guard let data = try? PropertyListSerialization.data(fromPropertyList: value, format: .binary, options: 0) else { continue }
             cities[FixFacts.CityKey(scope: .currentUser, name: name)] = data
         }
-        return FixFacts(cityKeys: cities, uplinkHasIPv4: true, regionFormat: region)
+        // Not made up when the array is not there or not a list of strings: nothing is changed then.
+        let languages = copy(languagesKey) as? [String]
+        return FixFacts(cityKeys: cities, uplinkHasIPv4: true, regionFormat: region, preferredLanguages: languages)
     }
 
     /// Writes one step and reads it back.
@@ -229,6 +236,9 @@ public enum AgentPreferences {
         case (.regionFormat, .text(let format)):
             set(regionKey, format as CFString)
             return (copy(regionKey) as? String) == format
+        case (.preferredLanguages, .list(let languages)):
+            set(languagesKey, languages as CFArray)
+            return (copy(languagesKey) as? [String]) == languages
         case (.cityKey(let key), .absent) where key.scope == .currentUser:
             set(key.name, nil)
             return copy(key.name) == nil

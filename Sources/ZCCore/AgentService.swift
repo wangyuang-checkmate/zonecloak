@@ -674,7 +674,7 @@ public final class AgentService {
         if !steps.isEmpty {
             // Record before write: the originals are on disk before anything is changed (not a
             // stored city's, which names the home: AgentFixes.keepsOriginal).
-            state.fixes.record.record(steps.filter(AgentFixes.keepsOriginal), at: time.wall)
+            state.fixes.recordBeforeWrite(steps, at: time.wall)
             guard save() else { return }
             applied = steps.filter { host.applyAgentFix($0) }
             host.log("own fixes: \(applied.count) of \(steps.count) changes made")
@@ -1070,8 +1070,8 @@ public final class AgentService {
             lines.append(Strings.text(.cliRestoreConflict, language, ["target": "\(conflict.target)"]))
             clean = false
         }
-        state.fixes.record.forget(forget)
-        if state.fixes.record.entries.isEmpty { state.fixes = AgentFixState() }
+        state.fixes.forget(forget)
+        if state.fixes.nothingOnRecord { state.fixes = AgentFixState() }
         if (try? store.saveAgentState(state)) == nil { clean = false }
 
         // What 0.2.x left.
