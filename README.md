@@ -2,15 +2,18 @@
 
 ZoneCloak 让整台 Mac 的系统时区跟随 VPN 出口。新打开的应用，以及绝大多数正在运行的应用（连已经打开的网页在内），当场就看到出口所在的时区；少数只在启动时读一次时区的程序要重启一次，窗口会把受保护应用里的这些列出来。VPN 断开、出口还没有核实，或者出口换了地区时，它先把你指定的应用冻结（暂停它们的进程：不退出、不丢数据，它们自己的进程也不再发出任何请求），核实无误后再让它们继续。围绕 VPN 出口，它还逐项检查、修复这台 Mac 让其他应用看到的东西：定位服务、系统记下的城市、电脑名称、绕开隧道的 IPv6 和 DNS 等；修不了的如实列出。
 
-> **当前版本：0.3.1（预发布）。** 0.3 换了做法。0.2 版在启动时把时区交给单个应用：只有经 ZoneCloak 启动的应用带着目标时区，应用自己也能看出时区被改过。0.3 由一个系统助手直接设定系统时区：无论应用怎么打开，读到的都是同一个系统时区，进程里没有任何时区变量。改系统时区需要管理员权限，所以安装时会用 `sudo` 询问一次密码。
+> **当前版本：0.4.0（预发布）。** 0.4.0 起 ZoneCloak 自己更新（见“自动更新”）；它还认识 Mullvad，日常操作基本不再要管理员密码。从 0.3.x 或更早的版本更新到 0.4.0，仍要粘贴一次下面的安装命令，这是最后一次。
+>
+> 0.3 换了做法。0.2 版在启动时把时区交给单个应用：只有经 ZoneCloak 启动的应用带着目标时区，应用自己也能看出时区被改过。0.3 由一个系统助手直接设定系统时区：无论应用怎么打开，读到的都是同一个系统时区，进程里没有任何时区变量。改系统时区需要管理员权限，所以安装时会用 `sudo` 询问一次密码。
 >
 > 托管在 CI 上的 Mac 都关闭了系统完整性保护（SIP），真实的 Mac 通常开着。装好之后到“自检”页运行一次：它显示 SIP 开没开、系统助手在这台 Mac 上读得到什么。改时区和各项修复成没成，要看系统助手第一次去做之后“概览”页的状态；做不到的事窗口会写明，并把受保护的应用冻结着，而不是假装一切正常。
 
 ## 需要什么
 
 - Apple 芯片的 Mac，macOS 15 或更新。
-- 一个管理员账户。一台 Mac 上只有安装它的那个账户能用，也只冻结这个账户的应用；安装、卸载、开关保护、更改受保护的应用、手动设定时区和“重新跟随出口”都要管理员批准。
-- 一个开着 **TUN** 的 VPN 客户端：Clash Verge Rev、ClashX Meta、Clash Party、FlClash、Clash Nyanpasu、Hiddify、Surge、Stash 这类。需要保护时请用**全局模式**：规则模式下哪些连接直连，ZoneCloak 看不到，所以客户端不是全局模式时，受保护的应用会被冻结。只开了系统代理、没有 TUN 时也一样。系统 DNS 也要走进隧道：用客户端“设置系统 DNS”一类的选项，或手动填写；网络自动下发的 DNS 会被系统绑在 Wi‑Fi 或以太网上，那样受保护的应用会一直冻结，窗口会说明。
+- 一个管理员账户。一台 Mac 上只有安装它的那个账户能用，也只冻结这个账户的应用。安装和卸载要管理员密码；在窗口里，只有削弱或改写保护的操作才要管理员批准（移除应用、关闭保护、手动设定或取消时区、重新跟随出口、新开一项修复），添加应用、打开保护、重试修复和安装更新都不再问。
+- **Mullvad**（官方 App，连接着）：直接可用，不需要改任何设置。建议在 Mullvad 里打开 Lockdown 模式（它的断网保护）。被你放进 Mullvad 分流排除名单的受保护应用会绕开 VPN，窗口会指出来。
+- 或者一个开着 **TUN** 的 VPN 客户端：Clash Verge Rev、ClashX Meta、Clash Party、FlClash、Clash Nyanpasu、Hiddify、Surge、Stash 这类。需要保护时请用**全局模式**：规则模式下哪些连接直连，ZoneCloak 看不到，所以客户端不是全局模式时，受保护的应用会被冻结。只开了系统代理、没有 TUN 时也一样。系统 DNS 也要走进隧道：用客户端“设置系统 DNS”一类的选项，或手动填写；网络自动下发的 DNS 会被系统绑在 Wi‑Fi 或以太网上，那样受保护的应用会一直冻结，窗口会说明。
 - 不需要你填写任何东西。ZoneCloak 自己认出正在运行的客户端，找到它的只读控制接口（本地套接字、客户端自己的配置文件、常用端口），只读它的模式、TUN、节点和连接，从不改客户端的设置。读不到控制接口的客户端（v2rayN、sing-box、Loon、Quantumult X、Shadowrocket）开着 TUN 也能用，只是窗口里会写明哪些看不到；读不到控制接口时，ZoneCloak 看不出客户端是不是全局模式，也就不会因此冻结，请自己确认客户端在全局模式；出口和你原来所在的时区相同时，没有客户端的连接列表就无法核实（见下文）。
 
 ## 安装
@@ -18,7 +21,7 @@ ZoneCloak 让整台 Mac 的系统时区跟随 VPN 出口。新打开的应用，
 打开“终端”，粘贴这一行（不要加 `sudo`：安装器以你自己的身份运行，需要时自己调用 `sudo`）：
 
 ```bash
-curl -fsSL https://github.com/wangyuang-checkmate/zonecloak/releases/download/v0.3.1/install.sh | bash
+curl -fsSL https://github.com/wangyuang-checkmate/zonecloak/releases/download/v0.4.0/install.sh | bash
 ```
 
 安装器会做这些事（想先看再跑，就把脚本下载下来读一遍；用 `bash install.sh --dry-run` 运行，它只列出要做的事，不做任何改动）：
@@ -34,6 +37,8 @@ curl -fsSL https://github.com/wangyuang-checkmate/zonecloak/releases/download/v0
 
 “系统设置 > 通用 > 登录项与扩展”的“允许在后台”里会多出两项：ZoneCloak 和它的系统助手（可能显示为 dev.lumen.helper，开发者未知）。两项都要保持打开：关掉系统助手，时区就不再跟随出口，受保护的应用由 ZoneCloak 自己冻结着，窗口会提醒你重新打开它。
 
+**从 0.3.x 更新**：运行同一条命令，设置和受保护的应用都保留。这是最后一次需要粘贴命令：0.3.x 里没有更新器，0.4.0 起新版本由 ZoneCloak 自己装（见“自动更新”）。
+
 **从 0.2.x 更新**：运行同一条命令。
 - 0.2 规则里跟随目标时区或固定了某个时区的应用交给系统助手保护（0.3 整台 Mac 只有一个时区，固定的时区不再保留）；“保持真实时区”的应用、VPN 客户端、装在“应用程序”文件夹之外的应用不受保护。这些变化在“概览”里逐条列出。
 - 更新之后保护是开着的，哪怕 0.2 是关着的：迁移过来的应用在 VPN 不满足条件（没开 TUN、不是全局模式……）时马上就会被冻结。
@@ -45,10 +50,10 @@ curl -fsSL https://github.com/wangyuang-checkmate/zonecloak/releases/download/v0
 卸载：
 
 ```bash
-curl -fsSL https://github.com/wangyuang-checkmate/zonecloak/releases/download/v0.3.1/uninstall.sh | bash
+curl -fsSL https://github.com/wangyuang-checkmate/zonecloak/releases/download/v0.4.0/uninstall.sh | bash
 ```
 
-卸载器先请系统助手把它改过的东西逐一改回原样（各项修复，然后系统时区；受保护的应用在这期间冻结着，之后解冻），再删除系统助手、它的数据、授权规则、App、后台项和状态目录。有哪一项没能改回，卸载器就什么都不删，并说明是哪一项；这时能改回的（通常包括系统时区）都已改回，保护也已关闭。查看之后可以重新运行，或加 `--force` 照样删除（那一项保持现状），经管道运行时写成 `curl -fsSL https://github.com/wangyuang-checkmate/zonecloak/releases/download/v0.3.1/uninstall.sh | bash -s -- --force`。加 `--dry-run` 只列出要做的事。
+卸载器先请系统助手把它改过的东西逐一改回原样（各项修复，然后系统时区；受保护的应用在这期间冻结着，之后解冻），再删除系统助手、它的数据、授权规则、App、后台项和状态目录。有哪一项没能改回，卸载器就什么都不删，并说明是哪一项；这时能改回的（通常包括系统时区）都已改回，保护也已关闭。查看之后可以重新运行，或加 `--force` 照样删除（那一项保持现状），经管道运行时写成 `curl -fsSL https://github.com/wangyuang-checkmate/zonecloak/releases/download/v0.4.0/uninstall.sh | bash -s -- --force`。加 `--dry-run` 只列出要做的事。
 
 请直接用上面的命令卸载，不要先把 App 拖进废纸篓：那样系统助手还在运行，ZoneCloak 却不再向它报告，受保护的应用会一直冻结着；之后再运行卸载命令，ZoneCloak 在你自己账户里改过的地区格式也没法自动改回，要到“系统设置 > 通用 > 语言与地区”里自己改。
 
@@ -60,17 +65,30 @@ curl -fsSL https://github.com/wangyuang-checkmate/zonecloak/releases/download/v0
 - **应用**：受保护的应用，最多 32 个，每个应用只能有一份在列表里（从“其他…”选中同一应用的另一份拷贝时，窗口会说明受保护的是哪一份、这一份不受保护）。从已安装的应用里添加（浏览器排在最前），或点“其他…”；只能保护“应用程序”文件夹、你自己的“应用程序”文件夹和 Apple 自带的应用，访达、程序坞、系统设置、ZoneCloak 自己和已知的 VPN 客户端不能加进来。冻结的是这个应用自己的进程，和归属于它的进程：Safari 的网页进程、应用自己启动的程序都算在内。系统自带的程序（`/usr`（含 `/usr/local`）、`/bin`、`/sbin`、`/Library/Apple` 下的，比如 shell、`curl`、`ssh`、`ping`）永远不冻结，哪怕是受保护的应用启动的。每个应用还有“一并冻结它启动的程序”：打开后，它启动的、读不出归属的程序也一并冻结；一般用不着，因为它启动的程序本来就归属于它，会一起冻结。
 - **时区**：系统助手接受的出口时区；默认跟随出口。也可以手动指定一个时区（需要管理员批准）：那之后系统时区不再跟随出口；受保护的应用仍然要等 ZoneCloak 经 VPN 测到的出口通过系统助手的核实之后才运行（出口落在这台 Mac 原来的时区里时，还要客户端表明检测经过了节点）。
 - **自检**：“环境检查”（只读，看这台 Mac 让其他应用看到了什么）；系统助手的自检（只读，看 SIP、系统的时区列表、谁在回答 DNS、Preboot 卷里的时区副本、定位服务和“自动设定时区”读不读得到、ZoneCloak 的签名）；以及这台 Mac 上藏不住的东西。报告只写结论，不含时区名、城市、IP、用户名和路径，可以直接贴出来；“拷贝报告”放进剪贴板的内容只留在这台 Mac 上，60 秒后自动清除。
-- **设置**：保护的总开关（需要管理员批准）、地区格式、版本与更新、卸载命令、退出。
+- **设置**：保护的总开关（关闭需要管理员批准）、更新（自动安装 / 有新版时通知我 / 关闭，以及“立即检查”）、通知、时区变化后自动重启需要的应用、地区格式、版本、卸载命令、退出。
+
+第一次打开时，“应用”页把装着的浏览器、聊天和 AI 客户端列出来并预先勾好，确认即可一次加进来；之后也可以一次勾选多个。
+
+通知（可在“设置”里关）：受保护的应用被冻结了（附原因和能做的一步）、恢复运行、有应用要重启、更新的结果。时区换了以后，只在启动时读一次时区的受保护应用（Electron、Java、Go 一类）在它离开最前面一分钟后自动正常退出并重开，不强制结束（可在“设置”里关）。因出口换地区太频繁而停止跟随时，一小时后自己恢复跟随（一天内反复发生时等待时间加倍，最长八小时）。
 
 关掉窗口不会停止保护，退出 ZoneCloak 也不会：退出前会先问一次，系统几秒内会把它重新启动；它回来后要重新测一次出口，这期间（十几秒）受保护的应用冻结着。要停止保护，在“设置”里关闭（需要管理员批准）。关闭保护后，系统时区停在最后一个出口的时区，各项修复也保持原样（系统记下的城市照样会被删掉）；要恢复原样，请卸载。
 
 菜单栏图标：平常只有图标；“已冻结”表示受保护的应用正被冻结；`!` 表示有需要你处理的事；`…` 表示正在等系统助手应答；图标变淡表示保护关着。
+
+## 自动更新
+
+- **检查**：每天一次（带最多一小时的随机偏移），ZoneCloak 启动时也查一次。只访问 GitHub（读 `updates` 分支上的 `stable.json`，从发布页下载），不带任何标识。自动检查和下载只在去往互联网的路由全部走隧道时进行；没连 VPN 时点“立即检查”或“安装”会先问你，因为 GitHub 会看到你真实的网络地址。
+- **谁下载、谁验证**：下载由你账户里的 ZoneCloak 做，下载到的东西不被信任。系统助手（root，不联网）把压缩包和它的构建来源证明拷进只有 root 能读的暂存目录，在本机校验：证明必须是本仓库的发布流程（`.github/workflows/ci.yml`，`main` 分支，GitHub 托管的 runner）签发的 Sigstore 证明，证书链、签名、透明日志的记录都要对得上，证明里的 SHA-256 必须等于这个压缩包的；包里的 App 签名要完整，版本必须是正式版、而且比现在装着的新。所以更新不需要密码：能装上的只有本仓库已经发布的、更新的版本。
+- **怎么装**：系统助手起一个一次性的 root 任务，运行**新版本包里**的更新脚本：替换系统助手和 App、起新的系统助手并确认它在运行、重启 ZoneCloak。已经冻结的应用在新旧系统助手交接时保持冻结。“自动安装”挑空闲的时候做（没有受保护的应用在运行，或者你两分钟没有操作），装完通知一句。
+- **装不上时**：退回原来的版本并说明，同一个压缩包七天内不再重试。只有“来历已证明、本机替换失败”时才给出终端里的安装命令；来历没通过时只说“这个更新与已发布的构建不符，没有安装”，不给任何命令。
+- **如实说明**：开着 SIP 的 Mac 上，macOS 的“App 管理”可能不让后台任务替换 `/Applications/ZoneCloak.app`（CI 上测不到：托管的 Mac 关着 SIP）。被拦下时自动退回原版本，改用安装命令更新即可。Sigstore 的根证书或日志格式变了的话，已装的版本会拒绝更新（宁可不装），这时也用安装命令。
 
 ## 它怎么做
 
 - **出口**。只有本机路由确认流量走隧道、并且读得到的客户端说是全局模式时（读不到客户端时只看路由），ZoneCloak 才经 VPN 测一次出口：大约每 90 秒一次（前后浮动 30 秒），网络变化或唤醒后等 10 秒再测；每次请求发出之前，还要再确认一次去往互联网的路由走的是隧道。出口地址变了，要在 2.5 秒后再看到一次，再由两家地理定位服务给出一致的时区才采用；两家不一致、或其中一家出错或没有回答时问第三家（它因为限流正被搁置时也问，只要它没拒绝过这个出口，或者你点了“立即检查”）；先问的两家都没有回答时不再问第三家，免得白白把出口地址告诉它。仍然没有两家一致，这个地址一小时内不再查询，受保护的应用冻结着，窗口建议换一个节点，换好之后可以点“立即检查”。读得到客户端时，还从它的连接列表里核对这次检测走的是哪条链：走了直连，这次检测作废，出口判为直连，地址不再告诉任何人。出口地址只留在内存里。
 - **系统时区**。没有管理员批准时，ZoneCloak 只能把测得的出口提交给系统助手，不能指定时区。系统助手不接受落在这台 Mac 原来时区里的出口，除非客户端的连接列表显示这次检测经过了节点（出口和你原来的时区相同、又读不到客户端时，就无法核实，受保护的应用冻结着，窗口会建议换一个其他地区的节点）；检测是直连出去的，出口判为直连，受保护的应用也冻结着。接受之后，它先冻结受保护的应用，经系统的 `systemsetup` 改系统时区（不行时直接改 `/etc/localtime`），核实后再让它们继续。之后别的程序再改系统时区，它先冻结再改回；10 分钟里改回过两次还被改，就先不改回（受保护的应用冻结着），等离上一次改回满 10 分钟（或者出口换了地区、管理员做了更改）再改回一次，免得和系统来回拉锯。出口在两个地区之间来回跳（10 分钟内两次测得的地区不同），受保护的应用冻结到出口稳定为止；一小时里换了不止一次地区，就停止跟随并冻结着，等管理员在窗口里点“重新跟随出口”（需要管理员批准）。
 - **冻结**。下面任何一条成立，受保护的应用就被冻结（SIGSTOP），全部消失 3 秒后再继续（SIGCONT）：没有网络；没有隧道；只有系统代理、系统代理是自动配置的（PAC），或者系统代理指向的端口没有程序在监听；看不出流量走哪块网卡；IPv6 或 DNS 走在隧道外，或者看不出走哪里；客户端说它不是全局模式、全局组的尽头是直连，或者 TUN 关着（系统代理指向一个关着 TUN 的客户端、流量由另一个 VPN 承载时也算：打开它的 TUN，或者关掉指向它的系统代理）；出口还没有核实、是直连、不稳定或停止跟随；系统时区与出口不符或正在改；定位服务开着或读不到，或者“自动设定时区”在定位服务开着（或读不到）时打开着或读不到；ZoneCloak 没有按时报告，或者向系统助手报告的不是安装时登记的那一份；这台 Mac 正要睡眠，或者醒来之后还没有核实出口。客户端内核一停，受保护的应用在 1 秒内全部被冻结（CI 实测 0.40–0.83 秒）；冻结期间新打开的受保护应用一出现就被冻结。
+- **Mullvad**：ZoneCloak 读 Mullvad 自带的命令行（`mullvad status -j`，只读；只运行 root 拥有的那一份，用固定的参数和空的环境）。连接着、去往互联网的路由走它的隧道网卡时，Mullvad 守护进程在本机回答的 DNS 算作经过 VPN（断开时不算：Mullvad 断开时也占着本机的 DNS 端口）。出口落在你原来的时区时，Mullvad 自己报告的出口地址与这次测到的一致，就算这次检测经过了节点。Mullvad 未连接时报告的是这台 Mac 的真实地址：ZoneCloak 不记录、不显示，也不拿它当证据。没连接时窗口给出“连接”按钮；Mullvad 没登录或处在阻断状态时有专门的建议。
 - **DNS 由这台 Mac 上的程序回答时**（客户端在 127.0.0.1 这类地址上回答 DNS）：只有它对一个随机的名字给出客户端的假 IP（fake-ip），才算 DNS 走客户端。ZoneCloak 直接向这个本机的 DNS 服务器提问（一个 UDP 查询，不出这台 Mac），每分钟问一次，网络变化或唤醒之后马上再问、约两秒后再问一次；在那之前的回答作废，问到之前算“看不出走哪里”，系统助手也只认在当前这组 DNS 服务器下问到的回答。回答的是真实地址，窗口会请你在客户端里打开 fake-ip 模式，或者在“系统设置 > 网络”里手动填一个公共 DNS 服务器，由客户端的 TUN 把它劫持到隧道里。
 - **网络变化和唤醒之后**：读得到客户端、它仍是全局模式、TUN 开着、节点没变时，30 秒内先按客户端的说法当作已核实，同时在后台重新测；读不到客户端时，要等重新测完。
 - **注销、重启和关机**：从系统开始注销、重启或关机起（最多 3 分钟），受保护的应用不冻结，好让它们正常退出；这期间 ZoneCloak 不测出口，系统助手也不接受新的出口。注销被取消时系统不发通知：受保护的应用要等这 3 分钟期满，或你切换用户再回到这个会话时，才再冻结。
@@ -105,8 +123,10 @@ ZoneCloak 不伪造定位，不改 IP，不是反取证工具。
 
 | 系统 | 状态 |
 |---|---|
-| macOS 15.8、26.7、27.0.1 | 每次完整运行都跑一遍端到端：先装已发布的 0.2.1 并设好规则和登录项，再把本次构建的安装脚本像 README 那样经管道交给 bash 来更新（发布的就是这一份，压缩包由本地提供）；规则交到系统助手手里、旧登录项关闭；在同一台 Mac 上起两个 mihomo 内核（一个当节点、直接出网，一个是开 TUN、全局模式经这个节点的客户端内核，假 IP DNS），并把系统 DNS 手动指到隧道里，出口经节点核实后系统时区跟过去；系统助手的自检结果出现在“自检”页；客户端内核停止后受保护的应用（一个测试用的应用和 Safari，含它的网页进程）在 1 秒内全部冻结，冻结期间新打开的受保护应用一出现就被冻结，内核回来、出口重新核实后解冻；换节点时先冻结、核实后解冻；用测试钩子模拟注销（与系统的注销通知走同一段代码，没有真的注销）：解冻，会话继续后再冻结；管理员授权规则用测试程序实测（给对密码放行，没有批准或密码错误都拒绝，批准不被缓存；窗口里点按钮的整条批准流程只能真实点击，CI 上没有跑）；最后以管道方式运行本次构建的卸载脚本：系统时区改回原样（其他账户读得到），系统助手、规则、App、后台项都不留。窗口的五页以中文和英文各画一遍，环境检查在没有 VPN 的托管 Mac 上逐项判定。发布之后，另在 macOS 27 上按 README 的原样命令全新安装和卸载一次 |
+| macOS 15.8、26.7、27.0.1 | 每次完整运行都跑一遍端到端：先装已发布的 0.3.0 并设好受保护的应用，再把本次构建的安装脚本像 README 那样经管道交给 bash 来更新（发布的就是这一份，压缩包由本地提供）；受保护的应用在系统助手的记录里原样保留；在同一台 Mac 上起两个 mihomo 内核（一个当节点、直接出网，一个是开 TUN、全局模式经这个节点的客户端内核，假 IP DNS），并把系统 DNS 手动指到隧道里，出口经节点核实后系统时区跟过去；系统助手的自检结果出现在“自检”页；客户端内核停止后受保护的应用（一个测试用的应用和 Safari，含它的网页进程）在 1 秒内全部冻结，冻结期间新打开的受保护应用一出现就被冻结，内核回来、出口重新核实后解冻；换节点时先冻结、核实后解冻；用测试钩子模拟注销（与系统的注销通知走同一段代码，没有真的注销）：解冻，会话继续后再冻结；管理员授权规则用测试程序实测（给对密码放行，没有批准或密码错误都拒绝，批准不被缓存；窗口里点按钮的整条批准流程只能真实点击，CI 上没有跑）；最后以管道方式运行本次构建的卸载脚本：系统时区改回原样（其他账户读得到），系统助手、规则、App、后台项都不留。窗口的五页以中文和英文各画一遍，环境检查在没有 VPN 的托管 Mac 上逐项判定。**更新**：用 runner 上现做的测试信任根（只有 root 能启用，窗口里亮红字），把同一份构建打成更高版本的包，经一个本机的“GitHub”替身走完检查、下载、系统助手校验、替换、新版本应答，受保护的应用全程冻结；反例逐一被拒：篡改的包、另一个构件的证明、拿新版本的名字装旧版本或开发版、只坏一个签名（信封的密钥、信封内容、证书的签发者）、暂存时的符号链接和硬链接、重定向到名单外的主机；新系统助手起不来时退回原版本。用 App 内置的校验器（只认正式信任）核对已发布的 0.3.1 压缩包和 GitHub 为它签发的真实证明。**Mullvad**：用官方安装包装上 Mullvad，核对识别、守护进程的归属、未连接和阻断状态下的冻结与建议、未连接时它的 DNS 不算经过 VPN。发布之后，另在 macOS 27 上按 README 的原样命令全新安装和卸载一次 |
 | 更高的版本（含 27.3） | CI 没有对应的机器，以你 Mac 上的实际情况为准 |
+
+Mullvad 连接着的状态没有在 CI 上测过（没有账号）。连接着仍有不对的地方时，“自检 > 拷贝报告”里有一段不含隐私的 Mullvad 诊断。
 
 托管的 Mac 关闭了 SIP，而真实的 Mac 通常开着。开着 SIP 时系统助手能不能改系统时区、能不能关掉定位服务、读不读得到“自动设定时区”的开关，只有你的 Mac 能回答：装好之后看“自检”页和“概览”页。
 
@@ -124,12 +144,13 @@ ZoneCloak 不伪造定位，不改 IP，不是反取证工具。
 - 安装命令从本仓库的 Release 下载；压缩包由 GitHub Actions 从对应的提交构建，带构建来源证明。脚本内置的 SHA-256 只能发现下载损坏，不能防篡改；想核实来源，把压缩包下载下来后执行：
 
   ```bash
-  gh attestation verify ZoneCloak-0.3.1-x27.zip --repo wangyuang-checkmate/zonecloak
+  gh attestation verify ZoneCloak-0.4.0-x27.zip --repo wangyuang-checkmate/zonecloak
   ```
 - 应用是 ad-hoc 签名、未公证的。用 `curl` 安装的文件不带隔离属性，所以不会经过 Gatekeeper 的检查；信任来自这个仓库和它的构建记录。
 - 系统助手以 root 运行，所以它的门窄：它只接受安装时登记的那一份 App（按代码散列）在你的账户里发来的请求；没有管理员批准时，ZoneCloak 只能提交测得的出口，不能指定时区；更改保护（受保护的应用、总开关、手动时区、重新跟随）每次都要管理员批准。例外是注销、重启或关机开始时：ZoneCloak 不经批准就让系统助手暂停冻结（每次最多 3 分钟），好让应用正常退出，这期间系统助手也不接受新的出口。
 - 你原来的时区链接只记在系统助手只有 root 能读的记录里；ZoneCloak 的日志、窗口和命令行输出里都没有它，也没有任何形式的 IP。ZoneCloak 的状态文件 `~/Library/Application Support/ZoneCloak/agent.json`（只有你的账户能读，你账户里不在沙盒中的程序也读得到）记着它改之前的地区格式，卸载时用来改回：其中的地区就是你所在的国家。你自己账户里的“所选城市”删除时不留副本。
-- 你账户里的程序改不了 App 的内容；更新只经安装命令（`sudo`）进行。
+- 你账户里的程序改不了 App 的内容。更新有两条路：安装命令（`sudo`），或者系统助手校验过构建来源证明的自动更新（见上文）。自动更新的信任锚是本仓库 `main` 分支上的发布流程：能往 `main` 推送的人就能发布更新，所以请维护者的 GitHub 账号开着两步验证。没有吊销机制：换掉发布页上文件的人装不了假包、也降不了级，但能让更新失败。
+- 自动更新的检查和下载不带任何标识，只在路由走隧道时自动进行；不走隧道时先问你。
 
 ## 文档
 
@@ -181,9 +202,17 @@ it all back when uninstalled. The agent itself changes two settings of your own 
 exit is confirmed it sets your region format to the exit's country, keeping the original to put
 back on uninstall, and it removes the city stored in your own preferences without keeping a copy. The agent finds the VPN client by itself
 (Clash family, Surge, Stash) and reads its control interface read-only; nothing has to be entered.
-Changing what is protected, switching protection off, setting a zone by hand or following the exit
-again needs an administrator every time. One account per Mac. A copy opened from the downloaded archive is not installed: its window says
-so and shows the install command, changes nothing until it is installed, and then quits by itself so that the installed ZoneCloak takes over. Version 0.3.1 is a prerelease,
+Adding apps, switching protection on and retrying a fix need no password; removing apps,
+switching protection off, setting a zone by hand and following the exit again need an administrator.
+Mullvad works as it is: while it is connected and the route goes through its tunnel, its own DNS on
+the Mac counts as the VPN's; the address it reports while disconnected is the Mac's own and is never
+kept or shown. From 0.4.0 on ZoneCloak updates itself: the agent downloads from GitHub only while the
+route goes through the tunnel (it asks otherwise), and the root helper, which never goes online,
+installs an archive only if its Sigstore provenance shows it was built by this repository's release
+workflow on `main`, it is a release and it is newer; a failed swap is rolled back. Updating from 0.3.x
+to 0.4.0 still takes the install command once.
+One account per Mac. A copy opened from the downloaded archive is not installed: its window says
+so and shows the install command, changes nothing until it is installed, and then quits by itself so that the installed ZoneCloak takes over. Version 0.4.0 is a prerelease,
 verified end to end on hosted runners with macOS 15.8, 26.7 and 27.0.1 (SIP off) with a real proxy
 node and a TUN client core; on a Mac with SIP on, the self-test and the overview say what works
 there. Requirements: Apple silicon, macOS 15 or later, an administrator account. See
