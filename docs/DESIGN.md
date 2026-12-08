@@ -632,3 +632,4 @@ DNS：
 
 - 第一轮完整矩阵（`27fdaf7`，macOS 26 与 27；macOS 15 那台没分到机器）：编译通过；正常安装后概览里没有登录项提醒；`launchctl disable` + `bootout` 后手动打开 App 出现提醒，只 `launchctl enable` 后 launchd 的任务在两分钟内接手、提醒消失（整步 47 s）；DNS 指向隧道外的文档地址时抓包 75 秒，没有一条探测查询、对照查询被抓到；主机名在修复后是通用名、卸载后回到“未设置”（`scutil --set HostName ""` 确实去掉了它）；首选语言的地区跟随出口，内置浏览器报告的语言带着新地区。
 - 同一轮里 `ci/z3.sh` 自己的两处问题：一条单独的 `IFS=,` 赋值把逗号留给了整个运行（之后 openssl 候选连成一个词，全部更新场景起不来），改成函数内的 `local IFS`，加静态测试；`launchctl disable`/`enable` 在 launchd 里留下一条 `"dev.lumen.agent" => enabled` 的覆盖记录，launchd 不提供删除它的办法，卸载检查只放行这一条“enabled”。
+- 发布运行（`cde88ea`，macOS 15 / 26 / 27 各 89 步，其中 1 步按设计跳过）：已发布的 0.4.0 用自己的更新器装上了本次构建，代理由 launchd 重新拉起，受保护的应用保留；更新场景的全流程与反例全部通过；卸载后时区、定位服务与名称回到原样。同一次运行里第二次 `security add-trusted-cert` 会等一个没人点的管理员确认（macOS 15 与 27 上两次都超时），所以自我更新留下它信任的一次性 CA，更新场景接着用，整个运行结束时只移除一次（`ci/z3self.sh`、`ci/z3update.sh`，有静态测试）。macOS 26 / 27 的机器两次没分到（GitHub 的 arm64 容量），重跑后通过。
