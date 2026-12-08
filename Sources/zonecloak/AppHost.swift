@@ -98,6 +98,7 @@ final class AppHost: AgentHost {
     }
 
     func kickstartAgentJob() -> Bool { CommandLineTool.kickstartAgentJob() }
+    func bootstrapAgentJob() -> Bool { CommandLineTool.bootstrapAgentJob() }
     func windowIsOpen() -> Bool { onWindowIsOpen?() ?? false }
     func leaveToJob(askedForWindow: Bool) { onLeaveToJob?(askedForWindow) }
 

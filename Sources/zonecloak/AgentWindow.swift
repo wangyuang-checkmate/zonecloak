@@ -74,6 +74,10 @@ final class AgentWindow {
         case .checkExit:
             agent.checkExit()
             answer(.done)
+        case .checkAgentJob:
+            // 0.4.1: launchd's job is looked at with the agent's next step, not from inside this click.
+            agent.checkAgentJobAgain()
+            answer(.done)
         case .relaunch(let apps):
             agent.relaunch(apps) { done in reply(done ? .done : .refused) }
         case .dismissMigrationNotes:

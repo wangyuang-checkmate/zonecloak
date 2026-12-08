@@ -164,6 +164,18 @@ final class FakeAgentHost: AgentHost {
         return !launchdRefuses
     }
 
+    /// Loads of the job (`launchctl bootstrap`, 0.4.1): how many, whether launchd takes them, and
+    /// what the Mac does then (the job loaded, and its agent taking the state directory, say).
+    var bootstraps = 0
+    var launchdRefusesToLoad = false
+    var onBootstrap: (() -> Void)?
+
+    func bootstrapAgentJob() -> Bool {
+        bootstraps += 1
+        onBootstrap?()
+        return !launchdRefusesToLoad
+    }
+
     func windowIsOpen() -> Bool { windowOpen }
     func leaveToJob(askedForWindow: Bool) { leftToJob.append((askedForWindow, store?.holdsLock ?? false)) }
 

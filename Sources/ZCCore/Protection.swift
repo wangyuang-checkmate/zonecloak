@@ -23,8 +23,17 @@ public enum Advice: Hashable, Sendable, CustomStringConvertible, CustomReflectab
     /// The system helper does not answer: allow it in System Settings → Login Items.
     case enableHelperInLoginItems
     /// ZoneCloak's agent is not running as a login item: allow it, or the apps freeze whenever it
-    /// is not running (nobody measures the exit then).
+    /// is not running (nobody measures the exit then). Since 0.4.1 given when launchd's listing
+    /// says the job is switched off (`LaunchPolicy.JobStanding.switchedOff`), or when the helper
+    /// says it has not heard from the agent (`LockReason.agentSilent`).
     case enableAgentInLoginItems
+    /// The job that keeps the agent running is switched on, and launchd does not run it: it is not
+    /// loaded, or launchd refused to start it (0.4.1). Log out and in again; when that does not
+    /// help, run the install command again.
+    case agentJobNotRunning
+    /// The job that keeps the agent running is missing (no job file, or its program is gone): run
+    /// the install command again (0.4.1).
+    case restoreAgentJob
     /// The ZoneCloak that talks to the helper is not the build the installer recorded: install again.
     case reinstall
     /// The exit is this Mac's own network, or the system proxy points at a client that is not
@@ -88,20 +97,22 @@ public enum Advice: Hashable, Sendable, CustomStringConvertible, CustomReflectab
         case .install: return 0
         case .enableHelperInLoginItems: return 1
         case .enableAgentInLoginItems: return 2
-        case .reinstall: return 3
-        case .connectVPN, .connectDaemonVPN, .openDaemonVPN: return 4
-        case .turnOnTUN: return 5
-        case .switchClientToGlobal, .includeInTunnel: return 6
-        case .enableFakeIP: return 7
-        case .routeDNSThroughVPN, .useDaemonVPNDNS: return 8
-        case .routeIPv6ThroughVPN, .enableDaemonVPNIPv6: return 9
-        case .pinOneNode: return 10
-        case .chooseAnotherNode: return 11
-        case .exitNotTaken: return 12
-        case .followAgain: return 13
-        case .turnOffLocationServices: return 14
-        case .stopZoneChanges: return 15
-        case .restartApps: return 16
+        case .agentJobNotRunning: return 3
+        case .restoreAgentJob: return 4
+        case .reinstall: return 5
+        case .connectVPN, .connectDaemonVPN, .openDaemonVPN: return 6
+        case .turnOnTUN: return 7
+        case .switchClientToGlobal, .includeInTunnel: return 8
+        case .enableFakeIP: return 9
+        case .routeDNSThroughVPN, .useDaemonVPNDNS: return 10
+        case .routeIPv6ThroughVPN, .enableDaemonVPNIPv6: return 11
+        case .pinOneNode: return 12
+        case .chooseAnotherNode: return 13
+        case .exitNotTaken: return 14
+        case .followAgain: return 15
+        case .turnOffLocationServices: return 16
+        case .stopZoneChanges: return 17
+        case .restartApps: return 18
         }
     }
 
@@ -110,6 +121,8 @@ public enum Advice: Hashable, Sendable, CustomStringConvertible, CustomReflectab
         case .install: return "install"
         case .enableHelperInLoginItems: return "enable the helper in Login Items"
         case .enableAgentInLoginItems: return "enable the agent in Login Items"
+        case .agentJobNotRunning: return "the agent's launchd job does not run"
+        case .restoreAgentJob: return "the agent's launchd job is missing"
         case .reinstall: return "reinstall"
         case .connectVPN: return "connect the VPN"
         case .turnOnTUN: return "turn on TUN"
@@ -200,8 +213,8 @@ public struct ProtectionSnapshot: Equatable, Sendable, CustomStringConvertible, 
     ///   - dnsFakeIP: the agent's DNS probe (`AgentReport.dnsFakeIP`).
     ///   - helperSilentFor: seconds since the helper last answered (since the agent began asking,
     ///     when it never did); `nil` while it answers.
-    ///   - agentIsLoginItem: whether the agent runs as the login item the installer set up
-    ///     (`ZC_STARTED_BY`); `nil` when not known.
+    ///   - agentJob: where launchd's job for the agent stands, as the agent last measured it
+    ///     (`LaunchPolicy.JobStanding`); `nil` when not known.
     ///   - appsToRestart: the protected apps the agent found keeping the zone they started with.
     ///   - agentHoldsApps: whether the agent holds apps it would freeze itself (the helper's last
     ///     list or the one it kept, or a freeze of its own under way).
@@ -210,7 +223,7 @@ public struct ProtectionSnapshot: Equatable, Sendable, CustomStringConvertible, 
     ///   - exitKeepsMoving: check after check ended with the exit's address changing while it was
     ///     looked at (`ExitFollowState.keepsMoving`): not a passing thing any more.
     public init(helper: HelperStatus?, client: ClientObservation?, exit: ExitFollowStatus, dnsFakeIP: Bool?, helperSilentFor: Double?,
-                agentIsLoginItem: Bool? = nil, appsToRestart: [BundleID] = [], enabledBefore: Bool? = nil, agentHoldsApps: Bool = true,
+                agentJob: LaunchPolicy.JobStanding? = nil, appsToRestart: [BundleID] = [], enabledBefore: Bool? = nil, agentHoldsApps: Bool = true,
                 helperInstalled: Bool? = nil, exitNotTaken: Bool = false, exitKeepsMoving: Bool = false) {
         // A silence that is no number is taken for a long one.
         let longSilent = helperSilentFor.map { !($0 < ProtectionSnapshot.helperSilenceLimit) } ?? (helper == nil)
@@ -248,7 +261,16 @@ public struct ProtectionSnapshot: Equatable, Sendable, CustomStringConvertible, 
             return
         }
         if longSilent { add(.enableHelperInLoginItems) }
-        if agentIsLoginItem == false { add(.enableAgentInLoginItems) }
+        // What launchd's job measured says (U15.1 A): the switch in Login Items only when the
+        // listing says it is off; a job that is on and does not run, or is missing, has a step of
+        // its own; a job that runs the agent, or takes over from this process, or cannot be read,
+        // asks for nothing.
+        switch agentJob {
+        case .switchedOff?: add(.enableAgentInLoginItems)
+        case .notLoaded?, .refused?: add(.agentJobNotRunning)
+        case .noJobFile?: add(.restoreAgentJob)
+        case .isTheJob?, .handingOver?, .unknown?, nil: break
+        }
         if enabled {
             // DNS or IPv6 outside the tunnel is only worth its own advice while the tunnel itself
             // carries the traffic: when the VPN is down, connecting it is the one thing to do.
