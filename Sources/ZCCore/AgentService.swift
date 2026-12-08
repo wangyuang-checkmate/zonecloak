@@ -833,6 +833,9 @@ public final class AgentService {
     /// The user's switches for what the agent does by itself (`WindowEffect.setAutomation`), kept
     /// in the agent's state from now on.
     public func setAutomation(_ settings: AutomationSettings) {
+        // The switches this version shows; what a later version wrote next to them stays.
+        var settings = settings
+        settings.unknownFields = state.automation.unknownFields
         guard settings != state.automation else { return }
         state.automation = settings
         save()
@@ -1138,7 +1141,7 @@ public final class AgentService {
             clean = false
         }
         state.fixes.record.forget(forget)
-        if state.fixes.record.entries.isEmpty { state.fixes = AgentFixState() }
+        if state.fixes.record.entries.isEmpty { state.fixes = state.fixes.afreshKeepingLaterVersions }
         if (try? store.saveAgentState(state)) == nil { clean = false }
 
         // What 0.2.x left.

@@ -175,6 +175,84 @@ final class UnknownKeysTests: XCTestCase {
         XCTAssertEqual(try StateCoding.encode(read), file, "written byte for byte as 0.4.0 wrote it")
     }
 
+    func testTheAgentsProtectionAndAutomationPartsKeepWhatALaterVersionWroteExactlyAsRead() throws {
+        var state = AgentState()
+        state.protection.enabled = true
+        state.automation = AutomationSettings(notifications: false, restartApps: true)
+        let file = try StateCoding.encode(state)
+        let withLater = (try object(file).mutableCopy() as? NSMutableDictionary) ?? [:]
+        let protection = ((withLater["protection"] as? NSDictionary)?.mutableCopy() as? NSMutableDictionary) ?? [:]
+        protection["laterGuard"] = try object(laterOriginal)
+        withLater["protection"] = protection
+        let automation = ((withLater["automation"] as? NSDictionary)?.mutableCopy() as? NSMutableDictionary) ?? [:]
+        automation["laterSwitch"] = false
+        withLater["automation"] = automation
+        var read = try StateCoding.decode(AgentState.self, from: try JSONSerialization.data(withJSONObject: withLater))
+        XCTAssertEqual(read.protection.enabled, true)
+        XCTAssertEqual(read.automation.notifications, false)
+        read.automation.restartApps = false
+        let written = try object(try StateCoding.encode(read))
+        XCTAssertEqual((written["protection"] as? NSDictionary)?["laterGuard"] as? NSDictionary, try object(laterOriginal))
+        XCTAssertEqual((written["automation"] as? NSDictionary)?["laterSwitch"] as? Bool, false)
+        XCTAssertEqual((written["automation"] as? NSDictionary)?["restartApps"] as? Bool, false)
+    }
+
+    /// The uninstaller's restore took back every fix this version knows and starts its fix state
+    /// afresh: what a later version recorded (its fix's original, its status, its fields) stays.
+    func testStartingTheAgentsFixesAfreshKeepsWhatALaterVersionRecorded() throws {
+        var state = AgentFixState()
+        state.record.entries = [FixRecordEntry(fix: .regionFollowsExit, target: .regionFormat, original: .text("en_US"),
+                                               ours: .text("ja_JP"), recordedAt: 10)]
+        state.status = [.regionFollowsExit: .applied]
+        state.regionCountry = "JP"
+        let withLater = (try object(try StateCoding.encode(state)).mutableCopy() as? NSMutableDictionary) ?? [:]
+        let record = ((withLater["record"] as? NSDictionary)?.mutableCopy() as? NSMutableDictionary) ?? [:]
+        let later: NSDictionary = ["fix": "dnsFollowsTunnel", "target": ["dnsServers": ["service": "Wi-Fi"]],
+                                   "original": ["text": ["_0": "192.0.2.53"]], "ours": ["text": ["_0": "198.51.100.53"]],
+                                   "recordedAt": 11]
+        record["entries"] = ((record["entries"] as? NSArray) ?? []).adding(later)
+        record["laterNote"] = "kept"
+        withLater["record"] = record
+        let status = ((withLater["status"] as? NSDictionary)?.mutableCopy() as? NSMutableDictionary) ?? [:]
+        status["dnsFollowsTunnel"] = "applied"
+        withLater["status"] = status
+        withLater["laterField"] = 3
+        let read = try StateCoding.decode(AgentFixState.self, from: try JSONSerialization.data(withJSONObject: withLater))
+        XCTAssertEqual(read.record.entries.count, 1)
+        XCTAssertEqual(read.record.entry(for: .regionFormat)?.original, .text("en_US"))
+        XCTAssertEqual(AgentFixes.restore(read, facts: FixFacts(uplinkHasIPv4: true, regionFormat: "ja_JP")).steps.map(\.target),
+                       [.regionFormat], "a later version's fix is never taken back by this one")
+
+        var afresh = read
+        afresh.record.forget([.regionFormat])
+        afresh = afresh.afreshKeepingLaterVersions
+        XCTAssertNil(afresh.regionCountry)
+        XCTAssertTrue(afresh.status.isEmpty)
+        XCTAssertTrue(afresh.record.entries.isEmpty)
+        let written = try object(try StateCoding.encode(afresh))
+        XCTAssertEqual((written["record"] as? NSDictionary)?["entries"] as? NSArray, [later])
+        XCTAssertEqual((written["record"] as? NSDictionary)?["laterNote"] as? String, "kept")
+        XCTAssertEqual(written["status"] as? NSDictionary, ["dnsFollowsTunnel": "applied"])
+        XCTAssertEqual(written["laterField"] as? Int, 3)
+    }
+
+    func testAnAgentFixStateShapedBy040ReadsAndWritesAsBefore() throws {
+        var state = AgentFixState()
+        state.record.entries = [FixRecordEntry(fix: .regionFollowsExit, target: .regionFormat, original: .text("en_US"),
+                                               ours: .text("ja_JP"), recordedAt: 10)]
+        state.status = [.regionFollowsExit: .applied, .cityKeysRemoved: .cannotOnThisMac]
+        state.regionCountry = "JP"
+        let file = try StateCoding.encode(state)
+        let read = try StateCoding.decode(AgentFixState.self, from: file)
+        XCTAssertEqual(read, state)
+        XCTAssertEqual(try StateCoding.encode(read), file)
+        XCTAssertEqual(try object(file), try object("""
+            {"record": {"entries": [{"fix": "regionFollowsExit", "target": {"regionFormat": {}}, "original": {"text": {"_0": "en_US"}},
+             "ours": {"text": {"_0": "ja_JP"}}, "recordedAt": 10}]}, "regionCountry": "JP",
+             "status": {"regionFollowsExit": "applied", "cityKeysRemoved": "cannotOnThisMac"}}
+            """), "the shape 0.4.0 wrote")
+    }
+
     // MARK: JSONValue
 
     func testEveryKindOfJSONValueRoundTrips() throws {
