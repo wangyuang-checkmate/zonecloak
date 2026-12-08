@@ -44,8 +44,9 @@ no_agent_advice() {
 # self_down  The run's VPN, the stand-in, the hosts, the authority and the test trust, taken away:
 # the steps after this one set up their own.
 self_down() {
-  update_clean_up
-  rm -rf "$upd"
+  update_clean_up keep-authority
+  # The authority's files stay with it, for the update scenario; the rest goes.
+  if [ -d "$upd" ]; then find "$upd" -mindepth 1 -maxdepth 1 ! -name tls -exec rm -rf {} +; fi
   stop_client
   sudo -n pkill -f "$work/node/config.yaml" 2>/dev/null
   restore_dns
