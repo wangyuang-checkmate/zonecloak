@@ -1,0 +1,1 @@
+ZoneCloak 0.3 sets the system time zone itself, from the VPN exit: apps no longer get a zone of their own, and this command is gone. Use the window: zonecloak show
