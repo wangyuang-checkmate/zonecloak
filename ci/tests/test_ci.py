@@ -1945,30 +1945,36 @@ class Z3LibTests(unittest.TestCase):
         self.assertEqual(done.returncode, 2)
 
 
+# z3.sh and what it sources (the update and Mullvad), and the scripts the Mac runs next to it.
+Z3_FILES = ("z3.sh", "z3update.sh", "z3mullvad.sh", "realchain.sh", "e2e-builds.sh")
+
+
 class Z3ScriptTests(TreeTestCase):
     def test_z3_uses_nothing_newer_than_bash_3_2(self):
         import re
         import test_scripts
-        path = os.path.join(ROOT, "ci", "z3.sh")
-        for number, line in test_scripts.code_lines(path):
-            # Here-documents are a rule for the installers (bash 3.2 writes them into a temporary
-            # file of its own); a CI script may use them.
-            rules = [rule for rule in test_scripts.NOT_FOR_BASH_3_2 if not rule[1].startswith("here-document")]
-            for pattern, what in rules + test_scripts.NOT_ON_MACOS:
-                self.assertIsNone(re.search(pattern, line), "z3.sh:%d uses %s: %s" % (number, what, line.strip()))
-            self.assertIsNone(re.search(r"\$[A-Za-z_][A-Za-z0-9_]*[^\x00-\x7f]", line), "z3.sh:%d" % number)
+        for name in Z3_FILES:
+            path = os.path.join(ROOT, "ci", name)
+            for number, line in test_scripts.code_lines(path):
+                # Here-documents are a rule for the installers (bash 3.2 writes them into a temporary
+                # file of its own); a CI script may use them.
+                rules = [rule for rule in test_scripts.NOT_FOR_BASH_3_2 if not rule[1].startswith("here-document")]
+                for pattern, what in rules + test_scripts.NOT_ON_MACOS:
+                    self.assertIsNone(re.search(pattern, line), "%s:%d uses %s: %s" % (name, number, what, line.strip()))
+                self.assertIsNone(re.search(r"\$[A-Za-z_][A-Za-z0-9_]*[^\x00-\x7f]", line), "%s:%d" % (name, number))
 
     def test_every_loop_of_z3_has_a_bound(self):
         # A runner that never answers must not take the job's half hour: every loop counts or
         # watches a deadline, in its condition or in its first lines.
         import re
-        lines = read(os.path.join(ROOT, "ci", "z3.sh")).splitlines()
-        for number, line in enumerate(lines):
-            code = line.split("#", 1)[0]
-            if not re.search(r"(^|[;&|]|\bdo\b|\bthen\b)\s*(while|until)\b", code):
-                continue
-            window = " ".join(lines[number:number + 3])
-            self.assertRegex(window, r"\$SECONDS|deadline|\[ \"\$\w+\" -(lt|ge) ", "z3.sh:%d: %s" % (number + 1, line.strip()))
+        for name in Z3_FILES:
+            lines = read(os.path.join(ROOT, "ci", name)).splitlines()
+            for number, line in enumerate(lines):
+                code = line.split("#", 1)[0]
+                if not re.search(r"(^|[;&|]|\bdo\b|\bthen\b)\s*(while|until)\b", code):
+                    continue
+                window = " ".join(lines[number:number + 3])
+                self.assertRegex(window, r"\$SECONDS|deadline|\[ \"\$\w+\" -(lt|ge) ", "%s:%d: %s" % (name, number + 1, line.strip()))
 
     def test_cleanup_is_set_before_the_first_check_and_takes_everything_away(self):
         import re
@@ -1983,8 +1989,9 @@ class Z3ScriptTests(TreeTestCase):
         for needle in ('security authorizationdb remove "$right"', 'sysadminctl -deleteUser "$admin_user"', '"$pristine_link"',
                        'pkill -f "$work/bin/mihomo"', 'launchctl bootout "gui/$uid/$agent"'):
             self.assertIn(needle, cleanup)
-        # Every check this script defines is run, as a recorded step.
-        defined = set(re.findall(r"(?m)^(z3_\w+)\(\) \{", text))
+        # Every check this script and the files it sources define is run, as a recorded step.
+        sourced = "".join(read(os.path.join(ROOT, "ci", name)) for name in ("z3update.sh", "z3mullvad.sh"))
+        defined = set(re.findall(r"(?m)^(z3_\w+)\(\) \{", text + sourced))
         run = set(re.findall(r'(?m)^\s*(?:\[ [^]]*\] \|\| )?check "[^"]+" (z3_\w+)', text))
         self.assertEqual(defined - {"z3_fact"}, run)
 
@@ -2046,6 +2053,7 @@ class RunModeTests(TreeTestCase):
               '&& chmod 755 "$4/ZoneCloak.app/Contents/MacOS/zonecloak"\n', 0o755)
         write(os.path.join(self.tree.root, "ci", "z3.sh"),
               '#!/bin/bash\nprintf "z3 app=%s dist=%s id=%s\\n" "$ZC_APP" "$ZC_DIST" "$ZC_BUILD_ID" >>"$STUB_STATE/calls.log"\n', 0o755)
+        write(os.path.join(self.tree.root, "ci", "realchain.sh"), "#!/bin/bash\nexit 0\n", 0o755)
         done = self.tree.run("ci/run.sh", "test", ZC_MODE="z3")
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(self.tree.calls("z3 "), ["z3 app=%s/dist/apps/x27/ZoneCloak.app dist=%s id=x27" % (self.tree.root, folder)])
@@ -2454,6 +2462,495 @@ class SystemZoneAnalysisTests(unittest.TestCase):
         summary = read(os.path.join(self.folder, "e5-summary.json"))
         self.assertNotIn("0A1B2C3D-0000-1111-2222-333344445555", summary)
         self.assertNotIn("192.0.2.7", summary)
+
+
+# ---------------------------------------------------------------------------------------------
+# 0.4.0: the update scenario's archives, the stand-in for GitHub, Mullvad, the real chain
+# ---------------------------------------------------------------------------------------------
+
+# What ci/package.sh needs of a Mac, enough for it to run through on Linux: a build folder with
+# three programs, a codesign that reports a code hash made of the file's bytes, a ditto that zips.
+PACKAGE_STUBS = {
+    "swift": '#!/bin/bash\ncase "$*" in *--show-bin-path*) echo "$FAKE_BIN" ;; *) echo "Swift version 6.x" ;; esac\n',
+    "codesign": """#!/bin/bash
+last="${@: -1}"
+case " $* " in
+  *" -dvvv "*) printf 'Executable=%s\\nCodeDirectory v=20500 size=1 flags=0x10000(runtime) hashes=1\\n' "$last" >&2
+     printf 'CDHash=%s\\n' "$(cat "$last" "$last/Contents/MacOS/zonecloak" "$last/Contents/Info.plist" 2>/dev/null | shasum | cut -c1-40)" >&2 ;;
+  *" --entitlements - "*) case "$last" in *ZoneCloak.app) echo "[Key] com.apple.security.automation.apple-events" ;; esac ;;
+esac
+exit 0
+""",
+    "plutil": "#!/bin/bash\nexit 0\n",
+    "iconutil": '#!/bin/bash\nwhile [ "$#" -gt 1 ]; do [ "$1" = -o ] && { echo icns >"$2"; exit 0; }; shift; done\n',
+    "ditto": """#!/bin/bash
+python3 - "${@: -2}" <<'PY'
+import os, sys, zipfile
+src, dst = sys.argv[1:3]
+parent = os.path.dirname(os.path.abspath(src))
+with zipfile.ZipFile(dst, "w") as z:
+    for d, _, files in os.walk(src):
+        for f in sorted(files):
+            p = os.path.join(d, f)
+            z.write(p, os.path.relpath(p, parent))
+PY
+""",
+}
+PACKAGE_BINARIES = {
+    "zonecloak": '#!/bin/bash\n[ "$1" = make-icon ] && { mkdir -p "$3/ZoneCloak.iconset"; for n in 16x16 32x32 128x128 512x512; do echo png >"$3/ZoneCloak.iconset/icon_$n.png"; done; }\nexit 0\n',
+    "zonecloakd": "#!/bin/bash\necho helper\n",
+    "zcprobe": "#!/bin/bash\necho probe\n",
+}
+Z3040 = os.path.join(ROOT, "ci", "z3040.py")
+
+
+def blob(path):
+    with open(path, "rb") as handle:
+        return handle.read()
+
+
+def statement_of(bundle_path):
+    bundle = json.loads(read(bundle_path))
+    statement = json.loads(base64.b64decode(bundle["dsseEnvelope"]["payload"]))
+    subject = statement["subject"][0]
+    return subject["name"], subject["digest"]["sha256"]
+
+
+class PackageTreeTestCase(TreeTestCase):
+    """The tree with what ci/package.sh reads, and a Mac's tools stubbed for it."""
+
+    def setUp(self):
+        super().setUp()
+        shutil.copytree(os.path.join(ROOT, "packaging"), os.path.join(self.tree.root, "packaging"))
+        self.stubs = os.path.join(self.tree.base, "package-stubs")
+        self.binaries = os.path.join(self.tree.base, "package-bin")
+        for folder, table in ((self.stubs, PACKAGE_STUBS), (self.binaries, PACKAGE_BINARIES)):
+            for name, text in table.items():
+                write(os.path.join(folder, name), text, 0o755)
+
+    def package_run(self, *command, **changes):
+        changes.setdefault("PATH", self.stubs + ":" + self.tree.env["PATH"])
+        changes.setdefault("FAKE_BIN", self.binaries)
+        return self.tree.run(*command, **changes)
+
+    def path(self, *parts):
+        return os.path.join(self.tree.root, *parts)
+
+
+class PackageForTheUpdateTests(PackageTreeTestCase):
+    def test_the_release_archive_is_made_as_before(self):
+        done = self.package_run("bash", "ci/package.sh", "x27")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        version = read(self.path("VERSION")).strip()
+        self.assertTrue(os.path.isfile(self.path("dist", "out", "ZoneCloak-%s-x27.zip" % version)))
+        self.assertTrue(os.path.isfile(self.path("dist", "out", "install.sh")))
+
+    def test_another_version_goes_to_a_folder_of_its_own_and_never_to_dist_out(self):
+        for out in ("", "dist/out", "dist/out/", "./dist/out", self.path("dist", "out")):
+            done = self.package_run("bash", "ci/package.sh", "x27", ZC_PACKAGE_VERSION="9.0.0", ZC_PACKAGE_OUT=out)
+            self.assertEqual(done.returncode, 2, out)
+            self.assertIn("never to dist/out", done.stderr)
+        self.assertFalse(os.path.exists(self.path("dist", "out")))
+        for version in ("9.0", "9.0.0;rm", "x.y.z"):
+            done = self.package_run("bash", "ci/package.sh", "x27", ZC_PACKAGE_VERSION=version, ZC_PACKAGE_OUT="dist/e2e-work/x")
+            self.assertEqual(done.returncode, 2, version)
+        done = self.package_run("bash", "ci/package.sh", "x27", ZC_PACKAGE_VERSION="9.0.0", ZC_PACKAGE_OUT="dist/e2e-work/x",
+                                ZC_PACKAGE_HELPER="/nonexistent/helper")
+        self.assertEqual(done.returncode, 2)
+
+    def test_another_version_and_another_helper(self):
+        done = self.package_run("bash", "ci/package.sh", "x27", ZC_PACKAGE_VERSION="9.0.1", ZC_PACKAGE_OUT="dist/e2e-work/9.0.1",
+                                ZC_PACKAGE_HELPER="/bin/false")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        import zipfile
+        with zipfile.ZipFile(self.path("dist", "e2e-work", "9.0.1", "ZoneCloak-9.0.1-x27.zip")) as archive:
+            helper = archive.read("ZoneCloak.app/Contents/Library/Helpers/dev.lumen.helper")
+            info = archive.read("ZoneCloak.app/Contents/Info.plist").decode()
+        self.assertEqual(helper, blob("/bin/false"))
+        self.assertRegex(info, r"<key>ZCVersion</key>\s*<string>9\.0\.1</string>")
+        self.assertFalse(os.path.exists(self.path("dist", "out")))
+
+
+class E2EBuildsTests(PackageTreeTestCase):
+    def build(self, **changes):
+        done = self.package_run("bash", "ci/e2e-builds.sh", "x27", **changes)
+        facts = json.loads(read(self.path("dist", "e2e", "e2e.json"))) if os.path.exists(self.path("dist", "e2e", "e2e.json")) else None
+        return done, facts
+
+    def test_every_archive_and_bundle_of_the_scenario(self):
+        if not shutil.which("openssl"):
+            self.skipTest("no openssl here")
+        done, facts = self.build()
+        self.assertEqual(done.returncode, 0, done.stdout[-3000:] + done.stderr[-3000:])
+        self.assertEqual(facts["status"], "ok")
+        self.assertEqual(facts["builder"], "x27")
+        e2e = lambda *parts: self.path("dist", "e2e", *parts)
+        self.assertEqual(sorted(facts["archives"]), ["8.9.9", "9.0.0", "9.0.1", "9.1.0-dev"])
+        digests = {}
+        for version, record in facts["archives"].items():
+            data = blob(e2e(record["zip"]))
+            self.assertEqual(record["sha256"], hashlib.sha256(data).hexdigest())
+            self.assertTrue(record["bundle"])
+            self.assertRegex(record["cdhash"]["app"], r"^[0-9a-f]{40}$")
+            # Each bundle is about its own archive, under its own name.
+            self.assertEqual(statement_of(e2e(record["zip"] + ".sigstore.json")), (record["zip"], record["sha256"]))
+            digests[version] = record["sha256"]
+        zero = blob(e2e("ZoneCloak-9.0.0-x27.zip"))
+        self.assertEqual(blob(e2e("tampered.zip")), zero + b"x")
+        self.assertEqual(blob(e2e("other-bytes.zip")), zero + b"zc")
+        self.assertEqual(statement_of(e2e("wrong-subject.sigstore.json")), ("ZoneCloak-8.9.9-x27.zip", digests["8.9.9"]))
+        self.assertEqual(statement_of(e2e("older-as-newer.sigstore.json")), ("ZoneCloak-9.0.5-x27.zip", digests["8.9.9"]))
+        self.assertEqual(statement_of(e2e("dev-as-release.sigstore.json")), ("ZoneCloak-9.1.0-x27.zip", digests["9.1.0-dev"]))
+        # Every refusal has bytes of its own: the agent remembers a refused archive by its digest.
+        served = [hashlib.sha256(blob(e2e(name))).hexdigest() for name in ("tampered.zip", "other-bytes.zip")]
+        self.assertEqual(len(set(served + list(digests.values()))), 6)
+        self.assertTrue(os.path.isfile(e2e("trust.json")))
+        # The trust's private keys never leave the job's temporary folder.
+        for name in os.listdir(e2e()):
+            self.assertNotIn(b"PRIVATE KEY", blob(e2e(name)), name)
+        self.assertEqual(os.listdir(self.tree.env["RUNNER_TEMP"]), [])
+        # Nothing of it is the release's.
+        self.assertFalse(os.path.exists(self.path("dist", "out")))
+        self.assertFalse(os.path.exists(self.path("dist", "e2e-work")))
+
+    def test_without_an_openssl_that_can_sign_it_says_not_run_and_the_build_goes_on(self):
+        write(self.path("ci", "mkattest.py"), "import sys\nsys.exit(1)\n")
+        done, facts = self.build()
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertEqual(facts["status"], "not run: no usable openssl")
+        self.assertEqual(facts["bundles"], [])
+        self.assertTrue(os.path.isfile(self.path("dist", "e2e", "ZoneCloak-9.0.0-x27.zip")))
+
+    def test_an_archive_that_cannot_be_made_fails_it(self):
+        write(self.path("ci", "package.sh"), "#!/bin/bash\nexit 1\n", 0o755)
+        done, facts = self.build()
+        self.assertEqual(done.returncode, 1)
+        self.assertTrue(facts["status"].startswith("not run: the archive of 9.0.0"))
+
+
+class BuildRunsTheE2EArchivesTests(TreeTestCase):
+    def test_the_build_makes_them_in_the_z3_modes_only_and_is_not_failed_by_them(self):
+        text = read(os.path.join(ROOT, "ci", "run.sh"))
+        build = text[text.index("\ncmd_build() {"):]
+        build = build[:build.index("\n}\n")]
+        self.assertLess(build.index('step "package" ci/package.sh'), build.index("ci/e2e-builds.sh"))
+        self.assertIn("    full | z3)\n", build)
+        self.assertIn('|| ZC_FAILED="$failed_before"', build)
+
+    def test_the_workflow_uploads_them_apart_from_the_app_and_the_release_never_downloads_them(self):
+        workflow = read(os.path.join(ROOT, ".github", "workflows", "ci.yml"))
+        jobs = workflow[workflow.index("\njobs:\n"):]
+        build = jobs[jobs.index("\n  build:\n"):jobs.index("\n  test:\n")]
+        test = jobs[jobs.index("\n  test:\n"):jobs.index("\n  release:\n")]
+        release = jobs[jobs.index("\n  release:\n"):jobs.index("\n  published:\n")]
+        self.assertIn("name: e2e-${{ matrix.builder.id }}\n          path: dist/e2e/\n", build)
+        self.assertIn("pattern: e2e-*\n          path: dist/e2e-in\n", test)
+        self.assertNotIn("e2e", release)
+        self.assertIn("pattern: app-*", release)
+        self.assertFalse(re.match(r"app-", "e2e-x27"))
+
+    def test_test_finds_the_builders_e2e_artifact_and_runs_the_real_chain(self):
+        folder, name, _ = self.tree.make_artifact(version="0.1.0")
+        write(os.path.join(self.tree.bin, "ditto"),
+              '#!/bin/bash\nmkdir -p "$4/ZoneCloak.app/Contents/MacOS" && printf "#!/bin/bash\\n" >"$4/ZoneCloak.app/Contents/MacOS/zonecloak" '
+              '&& chmod 755 "$4/ZoneCloak.app/Contents/MacOS/zonecloak"\n', 0o755)
+        for script in ("z3.sh", "realchain.sh"):
+            write(os.path.join(self.tree.root, "ci", script),
+                  '#!/bin/bash\nprintf "%s app=%%s e2e=%%s id=%%s\\n" "$ZC_APP" "${ZC_E2E:-}" "$ZC_BUILD_ID" >>"$STUB_STATE/calls.log"\n'
+                  % script[:-3], 0o755)
+        for layout in ("dist/e2e-in/e2e-x27", "dist/e2e-in"):
+            shutil.rmtree(os.path.join(self.tree.root, "dist", "e2e-in"), ignore_errors=True)
+            write(os.path.join(self.tree.root, layout, "e2e.json"), json.dumps({"builder": "x27", "status": "ok"}))
+            os.remove(os.path.join(self.tree.state, "calls.log")) if os.path.exists(os.path.join(self.tree.state, "calls.log")) else None
+            done = self.tree.run("ci/run.sh", "test", ZC_MODE="z3")
+            self.assertEqual(done.returncode, 0, done.stderr)
+            app = "%s/dist/apps/x27/ZoneCloak.app" % self.tree.root
+            self.assertEqual(self.tree.calls("realchain "), ["realchain app=%s e2e= id=x27" % app])
+            self.assertEqual(self.tree.calls("z3 "), ["z3 app=%s e2e=%s id=x27" % (app, os.path.join(self.tree.root, layout))])
+        # Another builder's artifact is not this one's.
+        shutil.rmtree(os.path.join(self.tree.root, "dist", "e2e-in"))
+        write(os.path.join(self.tree.root, "dist", "e2e-in", "e2e.json"), json.dumps({"builder": "x26", "status": "ok"}))
+        os.remove(os.path.join(self.tree.state, "calls.log"))
+        self.tree.run("ci/run.sh", "test", ZC_MODE="z3")
+        self.assertEqual(self.tree.calls("z3 "), ["z3 app=%s/dist/apps/x27/ZoneCloak.app e2e= id=x27" % self.tree.root])
+
+    def test_full_mode_runs_the_real_chain_before_z3(self):
+        text = read(os.path.join(ROOT, "ci", "run.sh"))
+        full = text[text.index("      full)"):text.index("      *)     ZC_APP")]
+        self.assertLess(full.index("ci/realchain.sh"), full.index("ci/z3.sh"))
+        self.assertIn('ZC_E2E="$e2e"', full)
+
+
+class RealChainScriptTests(TreeTestCase):
+    def test_without_the_repository_it_is_not_run_and_fails(self):
+        app = os.path.join(self.tree.base, "ZoneCloak.app")
+        write(os.path.join(app, "Contents", "MacOS", "zonecloak"), "#!/bin/bash\necho verified\n", 0o755)
+        env = dict(ZC_APP=app, ZC_BUILD_ID="x27")
+        env["GITHUB_REPOSITORY"] = ""
+        done = self.tree.run("bash", "ci/realchain.sh", **env)
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual(self.tree.verdicts(), {"REALCHAIN": "FAIL"})
+        self.assertEqual([step["status"] for step in self.tree.steps()], ["fail", "fail"])
+
+    def test_it_judges_the_verifiers_exit_and_names_the_published_archive(self):
+        text = read(os.path.join(ROOT, "ci", "realchain.sh"))
+        self.assertIn('sha256="9bd2549c6c6975b50dc63784c636fd961dfc840d6828cea58aced3b19b2c280d"', text)
+        self.assertIn("env -u GH_TOKEN -u GITHUB_TOKEN curl", text)
+        self.assertIn('verify genuine "$work/genuine" "$name" 0', text)
+        self.assertIn('verify one-byte "$work/byte" "$name" 1', text)
+        self.assertIn('verify renamed "$work/renamed" "ZoneCloak-0.3.2-x27.zip" 1', text)
+        fixture = json.loads(read(os.path.join(ROOT, "Tests", "ZCCoreTests", "Fixtures", "release-0.3.1.sigstore.json")))
+        statement = json.loads(base64.b64decode(fixture["dsseEnvelope"]["payload"]))
+        self.assertEqual(statement["subject"][0]["name"], "ZoneCloak-0.3.1-x27.zip")
+        self.assertEqual(statement["subject"][0]["digest"]["sha256"], "9bd2549c6c6975b50dc63784c636fd961dfc840d6828cea58aced3b19b2c280d")
+
+
+class Z3040Tests(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp(prefix="zc-z3040-")
+        self.addCleanup(shutil.rmtree, self.dir)
+
+    def tool(self, *arguments, stdin=None):
+        return subprocess.run([sys.executable, Z3040] + list(arguments), capture_output=True, input=stdin, timeout=120)
+
+    def at(self, *parts):
+        return os.path.join(self.dir, *parts)
+
+    def test_the_manifest_is_the_channels_format_for_the_file(self):
+        write(self.at("a.zip"), "archive bytes")
+        done = self.tool("manifest", "--zip", self.at("a.zip"), "--name", "ZoneCloak-9.0.0-x27.zip", "--version", "9.0.0", "--out", self.at("stable.json"))
+        self.assertEqual(done.returncode, 0)
+        manifest = json.loads(read(self.at("stable.json")))
+        self.assertEqual(manifest, {"schema": 1, "version": "9.0.0", "zip": "ZoneCloak-9.0.0-x27.zip", "size": 13,
+                                    "sha256": hashlib.sha256(b"archive bytes").hexdigest(), "minimumSystem": "15.0"})
+
+    def test_routes_and_facts(self):
+        write(self.at("e2e.json"), json.dumps({"builder": "x27", "archives": {"9.0.0": {"cdhash": {"app": "ab" * 20}}}, "ok": True}))
+        done = self.tool("fact", "--file", self.at("e2e.json"), "--key", "archives/9.0.0/cdhash/app")
+        self.assertEqual(done.stdout.decode().strip(), "ab" * 20)
+        self.assertEqual(self.tool("fact", "--file", self.at("e2e.json"), "--key", "ok").stdout.decode().strip(), "true")
+        self.assertEqual(self.tool("fact", "--file", self.at("e2e.json"), "--key", "archives/9.0.1").returncode, 1)
+        self.assertEqual(self.tool("routes", self.at("r.json"), "stable.json=" + self.at("e2e.json")).returncode, 0)
+        self.assertEqual(json.loads(read(self.at("r.json"))), {"files": {"stable.json": self.at("e2e.json")}})
+        self.assertEqual(self.tool("routes", self.at("r.json"), "../x=" + self.at("e2e.json")).returncode, 2)
+
+    def test_the_stand_in_serves_its_routes_to_githubs_names_only_and_stalls_on_request(self):
+        openssl = shutil.which("openssl")
+        if not openssl:
+            self.skipTest("no openssl here")
+        import socket
+        import ssl
+        import threading
+        self.assertEqual(self.tool("certs", "--dir", self.at("tls"), "--openssl", openssl).returncode, 0)
+        payload = os.urandom(200000)
+        with open(self.at("payload.bin"), "wb") as handle:
+            handle.write(payload)
+        write(self.at("routes.json"), json.dumps({"files": {"stable.json": self.at("payload.bin"), "a.zip": self.at("payload.bin")},
+                                                  "stall": {"name": "a.zip", "reached": self.at("reached"), "go": self.at("go"), "seconds": 20}}))
+        probe = socket.socket()
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+        probe.close()
+        server = subprocess.Popen([sys.executable, Z3040, "serve", "--routes", self.at("routes.json"), "--cert", self.at("tls", "leaf.pem"),
+                                   "--key", self.at("tls", "leaf.key"), "--log", self.at("log.jsonl"), "--stop", self.at("stop"),
+                                   "--port", str(port), "--timeout", "60"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        self.addCleanup(lambda: (write(self.at("stop"), ""), server.wait(10), server.stdout.close(), server.stderr.close()))
+        self.assertIn('"port": %d' % port, server.stdout.readline())
+        context = ssl.create_default_context(cafile=self.at("tls", "ca.pem"))
+
+        def get(host, path):
+            with socket.create_connection(("127.0.0.1", port), timeout=30) as raw, context.wrap_socket(raw, server_hostname=host) as tls:
+                tls.sendall(("GET %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: ZoneCloak\r\nConnection: close\r\n\r\n" % (path, host)).encode())
+                data = b""
+                while True:
+                    chunk = tls.recv(65536)
+                    if not chunk:
+                        break
+                    data += chunk
+            head, _, body = data.partition(b"\r\n\r\n")
+            return head.split(b"\r\n")[0], body
+
+        status, body = get("raw.githubusercontent.com", "/o/r/updates/stable.json")
+        self.assertIn(b" 200 ", status)
+        self.assertEqual(body, payload)
+        self.assertIn(b" 404 ", get("release-assets.githubusercontent.com", "/o/r/missing.zip")[0])
+        # The certificate is for GitHub's names: another name does not get past TLS.
+        with self.assertRaises(ssl.SSLError):
+            get("example.org", "/o/r/updates/stable.json")
+        result = {}
+        thread = threading.Thread(target=lambda: result.update(answer=get("github.com", "/o/r/releases/download/v9.0.0/a.zip")))
+        thread.start()
+        deadline = time.time() + 15
+        while not os.path.exists(self.at("reached")) and time.time() < deadline:
+            time.sleep(0.1)
+        self.assertTrue(os.path.exists(self.at("reached")))
+        self.assertTrue(thread.is_alive(), "the stalled download did not wait")
+        open(self.at("go"), "w").close()
+        thread.join(30)
+        self.assertEqual(result["answer"][1], payload)
+        log = [json.loads(line) for line in read(self.at("log.jsonl")).splitlines()]
+        self.assertEqual([(entry["host"], entry["status"]) for entry in log],
+                         [("raw.githubusercontent.com", 200), ("release-assets.githubusercontent.com", 404), ("github.com", 200)])
+        self.assertFalse(any(entry["cookie"] or entry["authorization"] for entry in log))
+
+    def test_the_timeline_judge(self):
+        helper = "/Library/PrivilegedHelperTools/dev.lumen.helper"
+        sample = [json.loads(json.dumps(line)) for line in []]
+        table = ("  10 Ss   /usr/libexec/launchd\n  20 T    /tmp/zc/ZCFixture.app/Contents/MacOS/ZCFixture stay\n"
+                 "  30 Ss   %s\n  40 S    /Applications/ZoneCloak.app/Contents/MacOS/zonecloak\n"
+                 "  41 S    /Applications/ZoneCloak.app/Contents/MacOS/zonecloak update status\n"
+                 "  50 S    /bin/bash /Library/Application Support/x/update-root.sh\n" % helper)
+        sys.path.insert(0, os.path.join(ROOT, "ci"))
+        try:
+            import z3040
+        finally:
+            sys.path.pop(0)
+        seen = z3040.sample(table, "ZCFixture")
+        self.assertEqual(seen, {"fixture": [[20, "T"]], "helpers": [30], "job": True, "agents": [40]})
+        frozen = {"t": 1, "fixture": [[20, "T"]], "helpers": [30], "job": False, "agents": [40]}
+        alone = {"t": 2, "fixture": [[20, "T"]], "helpers": [], "job": True, "agents": []}
+        running_alone = {"t": 3, "fixture": [[20, "R"]], "helpers": [], "job": True, "agents": []}
+        running = {"t": 4, "fixture": [[20, "S"]], "helpers": [31], "job": False, "agents": [42]}
+        lines = lambda *samples: [json.dumps(s) for s in samples] + sample
+        self.assertTrue(z3040.judge_timeline(lines(frozen, alone, frozen), frozen_throughout=True)["ok"])
+        self.assertFalse(z3040.judge_timeline(lines(frozen, running_alone, frozen))["ok"])
+        self.assertTrue(z3040.judge_timeline(lines(frozen, alone, running))["ok"])
+        self.assertFalse(z3040.judge_timeline(lines(frozen, alone, running), frozen_throughout=True)["ok"])
+        self.assertFalse(z3040.judge_timeline(lines(frozen, {"t": 5, "fixture": [], "helpers": [30], "job": False, "agents": []}))["ok"])
+        self.assertFalse(z3040.judge_timeline([])["ok"])
+
+    def test_mullvads_status_is_kept_without_the_macs_address(self):
+        raw = ('Warning: something at 192.0.2.44\n{"state":"disconnected","details":{"location":{"ipv4":"192.0.2.44","ipv6":"2001:db8::44",'
+               '"country":"Example Land","city":"Example City","latitude":1.5,"longitude":2.5,"mullvad_exit_ip":false,"hostname":null},'
+               '"locked_down":false}}\n').encode()
+        done = self.tool("mullvad-status", "--out", self.at("status.json"), stdin=raw)
+        self.assertEqual(done.returncode, 0)
+        self.assertEqual(done.stdout.decode().strip(), "disconnected")
+        text = read(self.at("status.json"))
+        for secret in ("192.0.2.44", "2001:db8::44", "Example Land", "Example City", "1.5", "2.5"):
+            self.assertNotIn(secret, text)
+        kept = json.loads(text)
+        self.assertEqual(kept["state"], "disconnected")
+        self.assertIs(kept["details"]["locked_down"], False)
+        self.assertIs(kept["details"]["location"]["mullvad_exit_ip"], False)
+        error = b'{"state":"error","details":{"cause":{"reason":"tunnel_parameter_error","details":"no_matching_relay"},"block_failure":null}}\n'
+        done = self.tool("mullvad-status", "--out", self.at("error.json"), stdin=error)
+        self.assertEqual((done.returncode, done.stdout.decode().strip()), (0, "error"))
+        self.assertEqual(json.loads(read(self.at("error.json")))["details"]["cause"]["details"], "no_matching_relay")
+        # An address under a key nobody expected is not let through.
+        sneaky = b'{"state":"connected","details":{"cause":{"reason":"192.0.2.45"}}}\n'
+        self.tool("mullvad-status", "--out", self.at("sneaky.json"), stdin=sneaky)
+        self.assertNotIn("192.0.2.45", read(self.at("sneaky.json")))
+        done = self.tool("mullvad-status", "--out", self.at("none.json"), stdin=b"Error: the daemon is not running\n")
+        self.assertEqual(done.returncode, 1)
+
+
+class MullvadPackageTests(unittest.TestCase):
+    TOOL = os.path.join(ROOT, "ci", "mullvadpkg.py")
+
+    def run_tool(self, *arguments):
+        return subprocess.run([sys.executable, self.TOOL] + list(arguments), capture_output=True, text=True, timeout=60)
+
+    def test_the_direct_address_and_the_pick_from_the_releases(self):
+        self.assertEqual(self.run_tool("direct", "--version", "2026.6").stdout.strip(),
+                         "https://github.com/mullvad/mullvadvpn-app/releases/download/2026.6/MullvadVPN-2026.6.pkg")
+        self.assertEqual(self.run_tool("direct", "--version", "2026.6; rm").returncode, 2)
+        base = "https://github.com/mullvad/mullvadvpn-app/releases/download/"
+        releases = [
+            {"tag_name": "android/2026.9", "assets": [{"name": "app.apk", "browser_download_url": base + "android/app.apk"}]},
+            {"tag_name": "2026.7-beta1", "prerelease": True,
+             "assets": [{"name": "MullvadVPN-2026.7-beta1.pkg", "browser_download_url": base + "2026.7-beta1/MullvadVPN-2026.7-beta1.pkg"}]},
+            {"tag_name": "2026.7", "assets": [{"name": "MullvadVPN-2026.7.pkg", "browser_download_url": base + "2026.7/MullvadVPN-2026.7.pkg"}]},
+            {"tag_name": "2026.6", "assets": [{"name": "MullvadVPN-2026.6.pkg", "browser_download_url": "https://elsewhere.example/MullvadVPN-2026.6.pkg"},
+                                              {"name": "MullvadVPN-2026.6_universal.pkg", "browser_download_url": base + "2026.6/MullvadVPN-2026.6_universal.pkg"}]},
+        ]
+        path = os.path.join(tempfile.mkdtemp(prefix="zc-mullvad-"), "releases.json")
+        self.addCleanup(shutil.rmtree, os.path.dirname(path))
+        write(path, json.dumps(releases))
+        # The one asked for; an address that is not the project's own is never taken.
+        self.assertEqual(self.run_tool("pick", "--releases", path, "--version", "2026.6").stdout.strip(), base + "2026.6/MullvadVPN-2026.6_universal.pkg")
+        self.assertEqual(self.run_tool("pick", "--releases", path).stdout.strip(), base + "2026.7/MullvadVPN-2026.7.pkg")
+        self.assertEqual(self.run_tool("pick", "--releases", path, "--version", "2025.1").returncode, 1)
+
+
+class UpdateAndMullvadScriptTests(unittest.TestCase):
+    def setUp(self):
+        self.z3 = read(os.path.join(ROOT, "ci", "z3.sh"))
+        self.update = read(os.path.join(ROOT, "ci", "z3update.sh"))
+        self.mullvad = read(os.path.join(ROOT, "ci", "z3mullvad.sh"))
+
+    def body(self, text, name):
+        start = text.index("\n%s() {" % name)
+        return text[start:text.index("\n}\n", start)]
+
+    def test_z3_sources_them_before_its_cleanup_and_the_cleanup_takes_them_away_first(self):
+        self.assertLess(self.z3.index('. "$ZC_ROOT/ci/z3update.sh"'), self.z3.index("trap clean_up EXIT"))
+        self.assertLess(self.z3.index('. "$ZC_ROOT/ci/z3mullvad.sh"'), self.z3.index("trap clean_up EXIT"))
+        cleanup = self.body(self.z3, "clean_up")
+        self.assertLess(cleanup.index("update_clean_up"), cleanup.index('sudo -n rm -rf "$installed" "$fixture" "$work"'))
+        self.assertLess(cleanup.index("mullvad_clean_up"), cleanup.index('sudo -n rm -rf "$installed" "$fixture" "$work"'))
+        update = self.body(self.update, "update_clean_up")
+        for needle in ("upd_stop_server", "upd_restore_hosts", "upd_restore_rule", "upd_remove_authority", 'test-trust.json'):
+            self.assertIn(needle, update)
+        self.assertIn("mv_uninstall", self.body(self.mullvad, "mullvad_clean_up"))
+        # The uninstaller leaves no update job behind.
+        self.assertIn('launchctl print "system/$label.update"', self.body(self.z3, "z3_uninstall"))
+
+    def test_the_update_runs_after_the_lock_checks_and_mullvad_after_the_update(self):
+        order = re.findall(r'(?m)^check "[^"]+" (z3_\w+)', self.z3)
+        self.assertLess(order.index("z3_loopback_dns"), order.index("z3_update_prepare"))
+        self.assertEqual(order[order.index("z3_update_prepare"):order.index("z3_update_done") + 1],
+                         ["z3_update_prepare", "z3_update_tampered", "z3_update_other_artifact", "z3_update_lying_names",
+                          "z3_update_swap", "z3_update_not_applicable", "z3_update_rollback", "z3_update_done"])
+        self.assertLess(order.index("z3_update_done"), order.index("z3_mullvad_install"))
+        self.assertLess(order.index("z3_mullvad_gone"), order.index("z3_uninstall"))
+
+    def test_every_refusal_uses_bytes_of_its_own_and_never_those_still_to_be_installed(self):
+        calls = re.findall(r'(?m)^\s+upd_refused ([\w-]+) ("\$\(upd_zip [^)]*\)"|\S+) ', self.update)
+        self.assertEqual([name for name, _ in calls], ["tampered", "other-artifact", "older-as-newer", "dev-as-release"])
+        archives = [archive for _, archive in calls]
+        self.assertEqual(len(set(archives)), len(archives))
+        for archive in archives:
+            self.assertNotIn("9.0.0)", archive)
+            self.assertNotIn("9.0.1)", archive)
+
+    def test_the_swap_starts_frozen_and_is_judged_frozen_throughout(self):
+        swap = self.body(self.update, "z3_update_swap")
+        self.assertLess(swap.index("start_real_dns"), swap.index("upd_run swap"))
+        self.assertLess(swap.index("z3040.py\" timeline"), swap.index("upd_run swap"))
+        self.assertIn("timeline-judge", swap)
+        self.assertIn("--frozen-throughout", swap)
+        for needle in ("outcome=installed", "update.marker", "$label.update", "sfltool dumpbtm", "upd_protected_ids", "wait_agent"):
+            self.assertIn(needle, swap)
+
+    def test_no_command_after_a_refusal_on_provenance_and_the_command_after_a_rollback(self):
+        tampered = self.body(self.update, "z3_update_tampered")
+        self.assertIn('grep -n -F "/install.sh | bash"', tampered)
+        rollback = self.body(self.update, "z3_update_rollback")
+        self.assertIn("releases/download/v9.0.1/install.sh | bash", rollback)
+        self.assertIn("outcome=rolled-back", rollback)
+        self.assertIn("^reason=helper-start", rollback)
+
+    def test_the_test_trust_is_roots_alone_and_goes_again(self):
+        prepare = self.body(self.update, "z3_update_prepare")
+        self.assertIn('install -o root -g wheel -m 600 "$e2e/trust.json" "$helper_data/test-trust.json"', prepare)
+        self.assertIn("s.get('testTrust') is True", prepare)
+        done = self.body(self.update, "z3_update_done")
+        self.assertIn("not s.get('testTrust')", done)
+
+    def test_mullvads_status_is_never_stored_raw(self):
+        for line in self.mullvad.splitlines():
+            if "status -j" in line and not line.lstrip().startswith("#"):
+                self.assertIn("z3040.py mullvad-status", line)
+        self.assertNotIn("/usr/local/bin/mullvad", self.mullvad)
+        self.assertIn('Developer ID Installer: Mullvad VPN AB', self.mullvad)
+        self.assertIn('mv_version="${ZC_MULLVAD_VERSION:-2026.6}"', self.mullvad)
+
+    def test_the_scripts_hold_no_real_address(self):
+        for name in ("z3update.sh", "z3mullvad.sh", "z3040.py", "realchain.sh", "e2e-builds.sh", "mullvadpkg.py"):
+            text = read(os.path.join(ROOT, "ci", name))
+            for address in re.findall(r"\b\d{1,3}(?:\.\d{1,3}){3}\b", text):
+                self.assertRegex(address, r"^(127\.|198\.18\.|192\.0\.2\.|203\.0\.113\.|0\.0\.0\.0)", "%s: %s" % (name, address))
 
 
 if __name__ == "__main__":

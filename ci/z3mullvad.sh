@@ -185,7 +185,8 @@ z3_mullvad_error() {
   [ -n "$mv_installed" ] || { not_run "Mullvad was not installed"; return 1; }
   # With no account the daemon goes into its error state and blocks every connection of this Mac
   # (the runner's too): kept short, and disconnected whatever happens.
-  bounded 20 "$mv_cli" connect >"$data/z3-mullvad-connect.txt" 2>&1
+  # Its own words are not kept: they may name where this Mac is.
+  bounded 20 "$mv_cli" connect >/dev/null 2>&1
   mv_wait_state error 30 error || bad=1
   if [ "$bad" -eq 0 ]; then
     mv_window_says error 30 overview "Mullvad VPN is blocking the network: open it" || bad=1
