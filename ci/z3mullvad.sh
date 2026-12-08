@@ -110,16 +110,24 @@ mv_port53() {
   [ -s "$data/z3-mullvad-port53.txt" ] || echo "port 53 held by nothing lsof shows" >"$data/z3-mullvad-port53.txt"
 }
 
-# mv_dns_reason  The helper holds the apps and names a DNS reason.
+# mv_dns_reason  The helper holds the apps on the daemon's loopback resolver itself: dnsUnknown and
+# NOT dnsOutsideTunnel. The state before the switch (the run's 198.18.0.2, which leaves by the
+# physical interface once the run's core is stopped) gives dnsOutsideTunnel, so a reading taken
+# before the helper has judged the daemon's address cannot meet this wait.
 mv_dns_reason() {
-  wait_status "s.get('lock', {}).get('frozen') and bool({'dnsUnknown', 'dnsOutsideTunnel'} & set(s.get('lock', {}).get('reasons', [])))" "$1" "$2"
+  wait_status "s.get('lock', {}).get('frozen') and 'dnsUnknown' in s.get('lock', {}).get('reasons', []) and 'dnsOutsideTunnel' not in s.get('lock', {}).get('reasons', [])" "$1" "$2"
 }
 
 mv_uninstall() {
   [ -f "$mv_app/Contents/Resources/uninstall.sh" ] || return 0
   bounded 20 "$mv_cli" disconnect >/dev/null 2>&1
-  yes | head -n 40 >"$mv_dir/yes.txt"
-  bounded 180 sudo -n /bin/bash "$mv_app/Contents/Resources/uninstall.sh" <"$mv_dir/yes.txt" >"$data/z3-mullvad-uninstall.txt" 2>&1
+  # --yes: the vendor's script (2026.6) asks before it removes anything, and a command bounded()
+  # runs in the background reads /dev/null whatever the call to bounded() redirects, so an
+  # answer on standard input never reached it. Its own exit is recorded; the gone step judges
+  # what is left.
+  bounded 180 sudo -n /bin/bash "$mv_app/Contents/Resources/uninstall.sh" --yes >"$data/z3-mullvad-uninstall.txt" 2>&1
+  z3_fact mullvadUninstall "exit:=$?"
+  [ ! -e "$mv_app" ] && [ -z "$(mv_daemon_pid)" ]
 }
 
 # mullvad_clean_up  Called by z3.sh's clean_up, on every exit.
@@ -190,7 +198,9 @@ z3_mullvad_disconnected() {
   wait_status "s.get('lock', {}).get('frozen')" 60 mullvad-disconnected || bad=1
   wait_protected stopped 30 mullvad-disconnected || bad=1
   mv_window_says disconnected 90 overview "Connect Mullvad VPN" || bad=1
-  grep -q -F "Mullvad VPN is not connected." "$data/z3-mullvad-disconnected-overview.txt" || { echo "the window does not say Mullvad is not connected"; bad=1; }
+  # The reason is the helper's (its lock's clientTunOff), one round trip after the agent's own
+  # advice above: waited for, not read from the dump that first showed the advice.
+  mv_window_says disconnected 30 overview "Mullvad VPN is not connected." || bad=1
   if grep -q -i "fake-IP" "$data/z3-mullvad-disconnected-overview.txt"; then echo "the window gives fake-IP advice for Mullvad"; bad=1; fi
   "$zc" doctor >"$data/z3-mullvad-doctor.txt" 2>&1
   mv_window_says disconnected-check 60 check "VPN with its own daemon: Mullvad VPN" || bad=1
@@ -276,7 +286,9 @@ z3_mullvad_gone() {
     mv_uninstall
     mv_installed=""
     [ ! -e "$mv_app" ] || { echo "Mullvad's uninstaller left the app"; bad=1; }
-    [ -z "$(mv_daemon_pid)" ] || { echo "Mullvad's daemon still runs"; bad=1; }
+    local tries=0
+    while [ -n "$(mv_daemon_pid)" ] && [ "$tries" -lt 15 ]; do sleep 1; tries=$((tries + 1)); done
+    [ -z "$(mv_daemon_pid)" ] || { echo "Mullvad's daemon still runs 15 s after its uninstaller"; bad=1; }
   fi
   [ -n "$mv_client_stopped" ] || return "$bad"
   sudo -n networksetup -setdnsservers "$dns_service" 198.18.0.2
