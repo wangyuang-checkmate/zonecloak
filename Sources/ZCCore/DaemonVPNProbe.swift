@@ -66,15 +66,23 @@ public struct DaemonVPNObservation: Equatable, Sendable, CustomStringConvertible
     public var lockdown: Bool?
     /// The protected apps the client excludes from its tunnel; `nil` when the list could not be read.
     public var excludedApps: [BundleID]?
+    /// Since when (the agent's awake clock, `AgentTime.mono`) the readings have shown `state`;
+    /// set by the agent from one reading to the next (`DaemonVPNProbe.carried`), `nil` before.
+    public var stateSince: Double?
+    /// On its way from one state to another for longer than `DaemonVPNProbe.transitionPatience`:
+    /// no longer "one moment", and the user is told to look in the client.
+    public var stuck: Bool
 
     public init(clientID: String, daemonRunning: Bool, reading: DaemonVPNReading, carriesRoute: Bool? = nil, lockdown: Bool? = nil,
-                excludedApps: [BundleID]? = nil) {
+                excludedApps: [BundleID]? = nil, stateSince: Double? = nil, stuck: Bool = false) {
         self.clientID = clientID
         self.daemonRunning = daemonRunning
         self.reading = reading
         self.carriesRoute = carriesRoute
         self.lockdown = lockdown
         self.excludedApps = excludedApps
+        self.stateSince = stateSince
+        self.stuck = stuck
     }
 
     /// The daemon's state; `nil` when the status could not be read.
@@ -102,7 +110,7 @@ public struct DaemonVPNObservation: Equatable, Sendable, CustomStringConvertible
         func known(_ value: Bool?) -> String { value.map { $0 ? "yes" : "no" } ?? "unknown" }
         return "daemon VPN (daemon \(daemonRunning ? "running" : "not running"), state \(state?.rawValue ?? "unreadable"), "
             + "carries the route: \(known(carriesRoute)), lockdown: \(known(lockdown)), "
-            + "excluded apps: \(excludedApps.map { String($0.count) } ?? "unreadable"))"
+            + "excluded apps: \(excludedApps.map { String($0.count) } ?? "unreadable")\(stuck ? ", stuck" : ""))"
     }
 
     public var customMirror: Mirror { Mirror(self, children: []) }
@@ -111,6 +119,29 @@ public struct DaemonVPNObservation: Equatable, Sendable, CustomStringConvertible
 public enum DaemonVPNProbe {
     /// The commands of one read, in the order they are run. Never `connect`.
     public static let reads: [DaemonVPNCommand.Kind] = [.status, .splitTunnel, .lockdown]
+
+    /// Seconds a state on its way to another (connecting, disconnecting) may last before the
+    /// window stops saying "one moment" and tells the user to open the client: a daemon that does
+    /// not arrive would otherwise leave the apps frozen with nothing to do.
+    public static let transitionPatience: Double = 30
+
+    /// A new reading, with what the readings before it showed carried on: since when the daemon
+    /// has been in its state, and whether it is stuck on its way. The agent calls it on every read
+    /// with the reading before and its own awake clock. Another client, another state or no
+    /// reading of this kind before starts the time again; a reading of another kind passes as it is.
+    public static func carried(_ observation: ClientObservation, from previous: ClientObservation?, at mono: Double) -> ClientObservation {
+        guard var daemon = observation.daemonVPN else { return observation }
+        if let before = previous?.daemonVPN, before.clientID == daemon.clientID, before.state == daemon.state,
+           let since = before.stateSince, since <= mono {
+            daemon.stateSince = since
+        } else {
+            daemon.stateSince = mono
+        }
+        daemon.stuck = daemon.state?.isTransition == true && mono - (daemon.stateSince ?? mono) > transitionPatience
+        var out = observation
+        out.daemonVPN = daemon
+        return out
+    }
 
     /// The client of this kind to ask, of those discovery recognised: the first in catalogue order.
     public static func client(among running: [KnownClient]) -> KnownClient? {
@@ -177,7 +208,10 @@ extension DaemonVPNProbe {
     /// by hand: the daemon rewrites the system DNS on every service) is replaced by the step that
     /// can: connect, or take the app out of the split-tunnel list, or leave DNS and IPv6 to the
     /// client. While the daemon is on its way from one state to another there is nothing to do
-    /// about the tunnel yet. The rest is passed on as it is; the window words it for this kind.
+    /// about the tunnel yet, for `transitionPatience` seconds; after that, and in the error state,
+    /// the step is to open the client: in the error state it blocks all traffic (not logged in, no
+    /// server that matches its settings) and connecting again is what put it there. The rest is
+    /// passed on as it is; the window words it for this kind.
     public static func adapt(_ advice: [Advice], for daemon: DaemonVPNObservation) -> [Advice] {
         var out: [Advice] = []
         func add(_ item: Advice) { if !out.contains(item) { out.append(item) } }
@@ -188,7 +222,11 @@ extension DaemonVPNProbe {
                 // The one way this kind is "not global": a protected app is excluded.
                 add(.includeInTunnel(excluded))
             case .connectVPN, .turnOnTUN, .switchClientToGlobal:
-                if daemon.state?.isTransition != true { add(.connectDaemonVPN) }
+                if daemon.state == .error || daemon.stuck {
+                    add(.openDaemonVPN)
+                } else if daemon.state?.isTransition != true {
+                    add(.connectDaemonVPN)
+                }
             case .enableFakeIP, .routeDNSThroughVPN:
                 add(.useDaemonVPNDNS)
             case .routeIPv6ThroughVPN:

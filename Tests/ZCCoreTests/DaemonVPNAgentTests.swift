@@ -50,6 +50,8 @@ final class DaemonVPNSim {
     var record: HelperRecord
     var lock: LockState
     private(set) var composedExit = ExitState.unconfirmed
+    /// What the helper's lock last decided on.
+    private(set) var lockInputs: LockInputs?
     private var report: AgentReport?
     private var reportAt: Double?
     private var nodeGuard = NodeEpochGuard()
@@ -86,8 +88,12 @@ final class DaemonVPNSim {
     var statusData: Data? {
         guard let state = state else { return nil }
         guard state == "connected" else {
-            // Not connected, the daemon reports the address this Mac shows without it.
-            return Data(#"{"state":"\#(state)","details":{"location":{"ipv4":"192.0.2.77","mullvad_exit_ip":false},"locked_down":false}}"#.utf8)
+            // Not connected: the shapes the tool really prints. Disconnected (and on its way), the
+            // daemon reports the address and the place this Mac shows without it; in the error
+            // state a warning line comes first.
+            if state == "error" { return Data(DaemonVPNRealOutputTests.error.utf8) }
+            return Data(DaemonVPNRealOutputTests.disconnected.replacingOccurrences(of: #""state":"disconnected""#,
+                                                                                    with: #""state":"\#(state)""#).utf8)
         }
         let interface = tunnel.map { #""\#($0)""# } ?? "null"
         let address = reportedExit.map { #""\#($0)""# } ?? "null"
@@ -117,6 +123,13 @@ final class DaemonVPNSim {
         routeInterface = "en0"
         dnsServers = ["192.0.2.53"]
         listeners = []
+    }
+
+    /// The system resolver at the daemon's own address, as in the blocking state (the daemon
+    /// answers there while disconnected too).
+    func resolverOnDaemon() {
+        dnsServers = ["127.0.0.1"]
+        listeners = [ResolverListener(pid: 300, uid: 0, address: "127.0.0.1", udp: true, isClientCode: false, isDaemonVPN: true)]
     }
 
     func connect() {
@@ -161,6 +174,7 @@ final class DaemonVPNSim {
                 session: HelperSessionState(), lastChange: nil, writtenZone: writtenZone, now: wall, mono: mono, dnsServers: dnsServers,
                 daemonVPN: helperFacts))
             composedExit = outcome.exit
+            lockInputs = outcome.inputs
             record.confirmedPair = outcome.pair
             power = outcome.power
             lock = outcome.lock
@@ -395,15 +409,15 @@ final class DaemonVPNAgentTests: XCTestCase {
     func testOnItsWayToAnotherStateThereIsNothingToPressYet() {
         for state in ["connecting", "disconnecting"] {
             let sim = DaemonVPNSim { $0.disconnect(to: state) }
-            sim.advance(30)
+            sim.advance(25)
             XCTAssertTrue(sim.lock.frozen, state)
             XCTAssertTrue(sim.reasons.contains(.clientTunOff), state)
             XCTAssertEqual(sim.snapshot.whatToDo, [], state)
         }
-        // An error is a state to act on.
+        // An error is a state to act on: the daemon blocks the network, and the step is in it.
         let sim = DaemonVPNSim { $0.disconnect(to: "error") }
         sim.advance(30)
-        XCTAssertEqual(sim.snapshot.whatToDo, [.connectDaemonVPN])
+        XCTAssertEqual(sim.snapshot.whatToDo, [.openDaemonVPN])
     }
 
     func testConnectedInWordsButTheRouteLeavesByAnotherInterfaceIsNotTheVPNsWord() {
@@ -481,14 +495,14 @@ final class DaemonVPNAgentTests: XCTestCase {
     // MARK: Split tunnelling
 
     func testAProtectedAppExcludedFromTheTunnelKeepsTheAppsFrozenAndSaysWhich() {
-        let sim = DaemonVPNSim { $0.splitTunnel = "Excluded applications:\n/Applications/Safari.app\n/Applications/Other.app\n" }
+        let sim = DaemonVPNSim { $0.splitTunnel = "Split tunneling state: on\nExcluded applications:\n/Applications/Safari.app\n/Applications/Other.app\n" }
         sim.advance(60)
         XCTAssertTrue(sim.lock.frozen)
         XCTAssertTrue(sim.reasons.contains(.clientNotGlobal), "\(sim.reasons)")
         XCTAssertEqual(sim.daemon.excludedApps, ["com.apple.Safari"])
         XCTAssertEqual(sim.snapshot.whatToDo, [.includeInTunnel(["com.apple.Safari"])])
         // Taken out of the list.
-        sim.splitTunnel = "Excluded applications:\n/Applications/Other.app\n"
+        sim.splitTunnel = "Split tunneling state: on\nExcluded applications:\n/Applications/Other.app\n"
         sim.advance(60)
         XCTAssertFalse(sim.lock.frozen, "\(sim.lock.reasons)")
         XCTAssertEqual(sim.snapshot.whatToDo, [])
@@ -625,7 +639,7 @@ final class DaemonVPNAgentTests: XCTestCase {
 
     func testTheSummaryOnTheWireCarriesTheSameTerms() {
         // What the helper is told is the summary every client is told in: mode and TUN.
-        let sim = DaemonVPNSim { $0.splitTunnel = "Excluded applications:\n/Applications/Safari.app\n" }
+        let sim = DaemonVPNSim { $0.splitTunnel = "Split tunneling state: on\nExcluded applications:\n/Applications/Safari.app\n" }
         sim.advance(20)
         let reports: [AgentReport] = sim.log.compactMap { if case .send(.heartbeat(let report)) = $0.action { return report } else { return nil } }
         XCTAssertEqual(reports.last?.client?.status, .read)
@@ -710,7 +724,11 @@ final class DaemonVPNAgentTests: XCTestCase {
         XCTAssertEqual(DaemonVPNProbe.adapt([.connectVPN, .turnOnTUN, .switchClientToGlobal], for: down), [.connectDaemonVPN])
         XCTAssertEqual(DaemonVPNProbe.adapt([.turnOnTUN], for: seen(state: .connecting)), [])
         XCTAssertEqual(DaemonVPNProbe.adapt([.turnOnTUN], for: seen(state: .disconnecting)), [])
-        XCTAssertEqual(DaemonVPNProbe.adapt([.turnOnTUN], for: seen(state: .error)), [.connectDaemonVPN])
+        XCTAssertEqual(DaemonVPNProbe.adapt([.turnOnTUN], for: seen(state: .error)), [.openDaemonVPN], "it blocks: open it")
+        var stuck = seen(state: .connecting)
+        stuck.stuck = true
+        XCTAssertEqual(DaemonVPNProbe.adapt([.turnOnTUN], for: stuck), [.openDaemonVPN], "on its way for too long")
+        XCTAssertEqual(DaemonVPNProbe.adapt([.connectVPN, .turnOnTUN], for: seen(state: .error)), [.openDaemonVPN], "once")
         XCTAssertEqual(DaemonVPNProbe.adapt([.turnOnTUN], for: seen(state: nil)), [.connectDaemonVPN])
         XCTAssertEqual(DaemonVPNProbe.adapt([.enableFakeIP], for: connected), [.useDaemonVPNDNS])
         XCTAssertEqual(DaemonVPNProbe.adapt([.routeDNSThroughVPN, .enableFakeIP], for: connected), [.useDaemonVPNDNS])
@@ -731,6 +749,9 @@ final class DaemonVPNAgentTests: XCTestCase {
                                                 seen(state: .connected, carries: false),
                                                 seen(state: .connected, excluded: ["com.apple.Safari"]), seen(state: .connected, excluded: nil)]
         readings += DaemonVPNState.allCases.map { seen(state: $0) }
+        var stuck = seen(state: .disconnecting)
+        stuck.stuck = true
+        readings.append(stuck)
         let exits: [ExitFollowStatus] = [.unconfirmed, .unstable, .stoppedFollowing, .failed(.noAgreement), .failed(.unreachable),
                                          .failed(.exitMoved)]
         var checked = 0

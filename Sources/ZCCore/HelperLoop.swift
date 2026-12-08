@@ -301,7 +301,8 @@ public enum HelperLoop {
         let age = input.reportAt.map { input.mono - $0 }
         // A VPN with its own daemon forwards DNS itself and answers with real addresses: root's own
         // sight of it settles the question there, and only there (`DaemonVPNPolicy`).
-        let daemonDNS = DaemonVPNPolicy.dnsGoesThroughDaemon(input.daemonVPN, conditions: environment.conditions)
+        let daemonDNS = DaemonVPNPolicy.dnsGoesThroughDaemon(input.daemonVPN, conditions: environment.conditions,
+                                                             client: input.report?.client)
         let inputs = LockInputs(conditions: environment.conditions, dnsPaths: environment.dnsPaths,
                                 localResolverIsClient: daemonDNS ? true
                                     : resolverIsClient(owner: input.resolverOwnerIsClient,

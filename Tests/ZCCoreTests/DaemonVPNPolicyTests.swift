@@ -108,9 +108,27 @@ final class DaemonVPNPolicyTests: XCTestCase {
             ("the daemon answers and the route is not known", owned, [.routeUnknown, .dnsUnknown], false),
             ("the daemon answers and the Mac is offline", owned, [.offline], false),
             ("the daemon answers behind a proxy only", owned, [.proxyOnly], false),
+            ("its socket, but no root daemon in the process table", DaemonVPNHelperFacts(daemonRuns: false, resolverOwnerIsDaemon: true),
+             [.dnsUnknown], false),
         ]
         for row in rows {
             XCTAssertEqual(DaemonVPNPolicy.dnsGoesThroughDaemon(row.facts, conditions: row.conditions), row.expected, row.name)
+        }
+        // The agent's reading of the client can only take the rule back: the daemon answers on its
+        // loopback address while disconnected and while blocking, and the route can be another
+        // VPN's tunnel. What the agent read says whether this one's tunnel is up.
+        typealias Word = (name: String, client: ClientSummary?, expected: Bool)
+        let words: [Word] = [
+            ("no report", nil, true),
+            ("read: connected, its tunnel carries the route", ClientSummary(status: .read, mode: .global, tunEnabled: true, nodeEpoch: 1), true),
+            ("read: connected, interface not named", ClientSummary(status: .read, mode: .global, tunEnabled: nil, nodeEpoch: 1), true),
+            ("read: not connected, blocking or on its way", ClientSummary(status: .read, mode: .global, tunEnabled: false, nodeEpoch: 1),
+             false),
+            ("not read", ClientSummary(status: .noInterface, nodeEpoch: 1), true),
+        ]
+        for word in words {
+            XCTAssertEqual(DaemonVPNPolicy.dnsGoesThroughDaemon(owned, conditions: [.dnsUnknown], client: word.client), word.expected, word.name)
+            XCTAssertFalse(DaemonVPNPolicy.dnsGoesThroughDaemon(owned, conditions: [.noTunnel], client: word.client), word.name)
         }
     }
 

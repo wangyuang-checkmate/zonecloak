@@ -466,7 +466,8 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
             clientReadInFlight = false
             if full { lastFull = time.mono }
             lastWasCachedFailure = !full && !ProtectionAgent.isRead(observation)
-            client = observation
+            // A VPN with its own daemon: how long it has been in its state (`DaemonVPNProbe.carried`).
+            client = DaemonVPNProbe.carried(observation, from: client, at: time.mono)
             if noteNode(observation) { stepExit(.nodeChanged, time, &out) }
         case .helperAnswered(let request, let reply):
             answered(request, reply, time, &out)

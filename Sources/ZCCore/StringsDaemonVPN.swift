@@ -42,7 +42,23 @@ extension Strings {
             return ("系统助手两次都没有接受测得的出口。最常见的原因：出口在这台 Mac 原来的时区里，而 {client} 自己报告的出口地址还没有和测到的地址对上。请在 {client} 里重新连接，再点“立即检查”；或者换一个其他地区的服务器。",
                     "The system helper did not take the measured exit, twice. The usual reason: the exit is in this Mac's own time zone, and the exit address {client} reports itself has not matched the measured one yet. Reconnect in {client} and press Check Now, or choose a server in another region.")
 
+        // The error state (it blocks all traffic) and a state on its way that does not arrive
+        case .dvOpenTitle: return ("打开 {client}", "Open {client}")
+        case .dvBlockingTitle: return ("{client} 正在拦截网络：请打开它查看", "{client} is blocking the network: open it")
+        case .dvBlockingText:
+            return ("{client} 出错了，正在拦截这台 Mac 的全部网络流量。最常见的原因：还没有登录 {client} 的账户，或者找不到符合设置的服务器。请打开 {client}，按它的提示登录或换一个服务器位置，然后连接。在那之前，受保护的应用保持冻结。",
+                    "{client} ran into an error and is blocking all of this Mac's network traffic. The usual reasons: you are not logged in to a {client} account, or no server matches its settings. Open {client}, log in or choose another location as it asks, then connect. Until then the protected apps stay frozen.")
+        case .dvStuckTitle: return ("打开 {client} 看看", "Open {client} and have a look")
+        case .dvStuckText:
+            return ("{client} 停在“正在连接”或“正在断开”已经超过半分钟。请打开 {client} 看它的提示；如果它一直停在那里，先断开，再连接一次。",
+                    "{client} has been connecting or disconnecting for more than half a minute. Open {client} and see what it says; if it stays there, disconnect and connect again.")
+
         // Why the apps are frozen, in this client's words
+        case .dvRBlocking:
+            return ("{client} 出错了，正在拦截全部网络流量（例如没有登录账户，或找不到服务器）。",
+                    "{client} ran into an error and is blocking all network traffic (for example: not logged in, or no server found).")
+        case .dvRStuck:
+            return ("{client} 停在连接或断开的中途，已经超过半分钟。", "{client} has been stuck connecting or disconnecting for more than half a minute.")
         case .dvRNotConnected: return ("{client} 没有连接。", "{client} is not connected.")
         case .dvRChanging: return ("{client} 正在连接或断开，请稍等。", "{client} is connecting or disconnecting: one moment.")
         case .dvRExcluded:
@@ -57,7 +73,7 @@ extension Strings {
         case .dvStConnecting: return ("正在连接", "Connecting")
         case .dvStDisconnecting: return ("正在断开", "Disconnecting")
         case .dvStDisconnected: return ("未连接", "Not connected")
-        case .dvStError: return ("出错：隧道没能建立", "Error: the tunnel could not be set up")
+        case .dvStError: return ("出错：隧道没能建立，正在拦截网络流量", "Error: no tunnel, and it is blocking network traffic")
         case .dvStUnreadable: return ("读不到状态", "The state could not be read")
         case .dvDNSLabel: return ("DNS", "DNS")
         case .dvDNSForwarded: return ("由 {client} 转发进隧道", "Forwarded into the tunnel by {client}")
