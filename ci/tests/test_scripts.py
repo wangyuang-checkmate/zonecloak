@@ -2013,6 +2013,13 @@ UPDATE_RESULT = re.compile(
     r"outcome=(installed|rolled-back|failed)\n"
     r"reason=(none|check|helper-files|app-management|app-swap|helper-start|agent-restart|interrupted)\n"
     r"time=([0-9]+)\n\Z")
+# What the app's own reader (UpdateResult.parse in Sources/ZCCore/HelperUpdate.swift) accepts, matched
+# in full: character for character the pattern UpdateResultScriptTests.swiftAccepts holds the Swift
+# parser to. A result the script writes for a release (the only kind the helper hands it) with a
+# checksum must be one of these, or the agent would never read it. (Without either the app reads
+# no result, by design.)
+SWIFT_UPDATE_RESULT = re.compile(
+    r"zonecloak-update 1\nversion=(?:0|[1-9][0-9]{0,3})\.(?:0|[1-9][0-9]{0,3})\.(?:0|[1-9][0-9]{0,3})\nsha256=[0-9a-f]{64}\n(?:outcome=installed\nreason=none|outcome=(?:rolled-back|failed)\nreason=(?!none\n)[a-z][a-z-]{0,39})\ntime=(?:0|[1-9][0-9]{0,11})\n")
 UPDATE_LEAVES = tuple(os.path.join("Application Support", name) for name in (
     os.path.join(HELPER, "update"), os.path.join(HELPER + ".pub", "update.result")))
 
@@ -2054,6 +2061,9 @@ class UpdateModeTestCase(ScriptTestCase):
         self.assertTrue(os.path.isfile(self.result_file), "no result was written")
         found = UPDATE_RESULT.match(read(self.result_file))
         self.assertIsNotNone(found, "not a result:\n" + read(self.result_file))
+        if found.group(2) and re.fullmatch(r"(?:0|[1-9][0-9]{0,3})(?:\.(?:0|[1-9][0-9]{0,3})){2}", found.group(1)):
+            self.assertIsNotNone(SWIFT_UPDATE_RESULT.fullmatch(read(self.result_file)),
+                                 "not a result the app reads:\n" + read(self.result_file))
         return dict(zip(("version", "sha256", "outcome", "reason", "time"), found.groups()))
 
     def assertFinished(self, run, outcome, reason, job=True, version=NEW, sha=None):
