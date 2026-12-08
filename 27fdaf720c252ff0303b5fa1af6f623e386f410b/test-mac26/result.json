@@ -1,0 +1,585 @@
+{
+ "commit": "27fdaf720c252ff0303b5fa1af6f623e386f410b",
+ "experiments": {
+  "REALCHAIN": {
+   "data": [
+    "data/realchain-x27.jsonl"
+   ],
+   "summary": "0.3.1's archive and its GitHub attestation verify with the app's own verifier; a changed or renamed archive, and a broken signature in the bundle, are refused for what is wrong",
+   "verdict": "PASS"
+  },
+  "UI-own-picture": {
+   "data": [],
+   "summary": "the app drew its window into a picture (macOS 26.7.2)",
+   "verdict": "PASS"
+  },
+  "UI-window-capture": {
+   "data": [],
+   "summary": "screencapture -l took a picture of window 35",
+   "verdict": "PASS"
+  },
+  "Z3": {
+   "data": [
+    "data/z3-summary.json"
+   ],
+   "summary": "see the z3 steps",
+   "verdict": "FAIL"
+  }
+ },
+ "host": {
+  "browsers": {
+   "chrome": "158.0.8127.89",
+   "edge": "158.0.4370.45",
+   "firefox": "161.0",
+   "safari": "27.2"
+  },
+  "build": "25G332",
+  "machine": "arm64",
+  "managername": "Aqua",
+  "sip": "disabled",
+  "sip_raw": "system integrity protection status: disabled.",
+  "sw_vers": "26.7.2",
+  "swift": "Apple Swift version 6.3.3 (swiftlang-6.3.3.1.3 clang-2100.1.1.101)",
+  "system": "Darwin",
+  "xcode": "Xcode 26.6 Build version 17F113"
+ },
+ "job": "test-mac26",
+ "mode": "full",
+ "status": "fail",
+ "steps": [
+  {
+   "log": "logs/unpack-x27.txt",
+   "name": "unpack x27",
+   "seconds": 0,
+   "status": "pass"
+  },
+  {
+   "log": "logs/signature-x27.txt",
+   "name": "signature x27",
+   "seconds": 0,
+   "status": "pass"
+  },
+  {
+   "log": "logs/executable-bit-x27.txt",
+   "name": "executable bit x27",
+   "seconds": 0,
+   "status": "pass"
+  },
+  {
+   "log": "logs/hello-plain-x27.txt",
+   "name": "hello plain (x27)",
+   "seconds": 1,
+   "status": "pass"
+  },
+  {
+   "log": "logs/hello-with-zone-x27.txt",
+   "name": "hello with zone (x27)",
+   "seconds": 0,
+   "status": "pass"
+  },
+  {
+   "log": "logs/open-env-reaches-the-app-x27.txt",
+   "name": "open --env reaches the app (x27)",
+   "seconds": 0,
+   "status": "pass"
+  },
+  {
+   "log": "logs/Foundation-follows-TZ-x27.txt",
+   "name": "Foundation follows TZ (x27)",
+   "seconds": 0,
+   "status": "pass"
+  },
+  {
+   "log": "logs/libc-follows-TZ-x27.txt",
+   "name": "libc follows TZ (x27)",
+   "seconds": 0,
+   "status": "pass"
+  },
+  {
+   "log": "logs/command-line-version-x27.txt",
+   "name": "command line: version (x27)",
+   "seconds": 0,
+   "status": "pass"
+  },
+  {
+   "log": "logs/command-line-usage-error-is-exit-2-x27.txt",
+   "name": "command line: usage error is exit 2 (x27)",
+   "seconds": 0,
+   "status": "pass"
+  },
+  {
+   "log": "logs/the-app-starts-on-demand-and-answers-x27.txt",
+   "name": "the app starts on demand and answers (x27)",
+   "seconds": 0,
+   "status": "pass"
+  },
+  {
+   "log": "logs/the-app-is-running-x27.txt",
+   "name": "the app is running (x27)",
+   "seconds": 0,
+   "status": "pass"
+  },
+  {
+   "log": "logs/status-as-JSON-x27.txt",
+   "name": "status as JSON (x27)",
+   "seconds": 0,
+   "status": "pass"
+  },
+  {
+   "log": "logs/0.2-s-commands-are-refused-and-point-to-the-window-x27.txt",
+   "name": "0.2's commands are refused and point to the window (x27)",
+   "seconds": 0,
+   "status": "pass"
+  },
+  {
+   "log": "logs/environment-check-as-JSON-x27.txt",
+   "name": "environment check as JSON (x27)",
+   "seconds": 0,
+   "status": "pass"
+  },
+  {
+   "log": "logs/environment-check-as-text-x27.txt",
+   "name": "environment check as text (x27)",
+   "seconds": 0,
+   "status": "pass"
+  },
+  {
+   "log": "logs/the-environment-check-judged-this-runner-and-named-nothing-x27.txt",
+   "name": "the environment check judged this runner and named nothing (x27)",
+   "seconds": 0,
+   "status": "pass"
+  },
+  {
+   "log": "logs/a-proxy-port-on-this-Mac-is-found-listening-root-s-too-and-a-closed-one-closed-x27.txt",
+   "name": "a proxy port on this Mac is found listening, root's too, and a closed one closed (x27)",
+   "seconds": 2,
+   "status": "pass"
+  },
+  {
+   "log": "logs/quit-x27.txt",
+   "name": "quit (x27)",
+   "seconds": 0,
+   "status": "pass"
+  },
+  {
+   "log": "logs/the-app-is-gone-x27.txt",
+   "name": "the app is gone (x27)",
+   "seconds": 1,
+   "status": "pass"
+  },
+  {
+   "log": "logs/smoke-x27.txt",
+   "name": "smoke x27",
+   "seconds": 14,
+   "status": "pass"
+  },
+  {
+   "log": "logs/ui-this-machine-s-screen-and-capture-tool-x27.txt",
+   "name": "ui: this machine's screen and capture tool (x27)",
+   "seconds": 1,
+   "status": "pass"
+  },
+  {
+   "log": "logs/ui-the-bundle-has-its-icon-x27.txt",
+   "name": "ui: the bundle has its icon (x27)",
+   "seconds": 0,
+   "status": "pass"
+  },
+  {
+   "log": "logs/ui-the-window-opens-and-the-app-gets-a-Dock-icon-x27.txt",
+   "name": "ui: the window opens and the app gets a Dock icon (x27)",
+   "seconds": 2,
+   "status": "pass"
+  },
+  {
+   "log": "logs/ui-a-picture-of-the-window-can-be-had-x27.txt",
+   "name": "ui: a picture of the window can be had (x27)",
+   "seconds": 1,
+   "status": "pass"
+  },
+  {
+   "log": "logs/ui-controls-are-pressed-by-name-x27.txt",
+   "name": "ui: controls are pressed by name (x27)",
+   "seconds": 1,
+   "status": "pass"
+  },
+  {
+   "log": "logs/ui-closing-the-window-leaves-the-app-in-the-menu-bar-x27.txt",
+   "name": "ui: closing the window leaves the app in the menu bar (x27)",
+   "seconds": 1,
+   "status": "pass"
+  },
+  {
+   "log": "logs/ui-opening-the-app-again-shows-the-window-x27.txt",
+   "name": "ui: opening the app again shows the window (x27)",
+   "seconds": 1,
+   "status": "pass"
+  },
+  {
+   "log": "logs/ui-a-second-process-hands-over-and-leaves-x27.txt",
+   "name": "ui: a second process hands over and leaves (x27)",
+   "seconds": 4,
+   "status": "pass"
+  },
+  {
+   "log": "logs/ui-started-by-hand-the-window-comes-x27.txt",
+   "name": "ui: started by hand, the window comes (x27)",
+   "seconds": 1,
+   "status": "pass"
+  },
+  {
+   "log": "logs/ui-started-for-a-command-it-does-not-x27.txt",
+   "name": "ui: started for a command, it does not (x27)",
+   "seconds": 2,
+   "status": "pass"
+  },
+  {
+   "log": "logs/ui-the-menu-bar-item-x27.txt",
+   "name": "ui: the menu-bar item (x27)",
+   "seconds": 6,
+   "status": "pass"
+  },
+  {
+   "log": "logs/ui-every-page-in-both-languages-x27.txt",
+   "name": "ui: every page in both languages (x27)",
+   "seconds": 85,
+   "status": "pass"
+  },
+  {
+   "log": "logs/ui-scene-the-window-without-the-system-helper-x27.txt",
+   "name": "ui: scene, the window without the system helper (x27)",
+   "seconds": 7,
+   "status": "pass"
+  },
+  {
+   "log": "logs/ui-scene-the-environment-check-and-its-report-x27.txt",
+   "name": "ui: scene, the environment check and its report (x27)",
+   "seconds": 3,
+   "status": "pass"
+  },
+  {
+   "log": "logs/ui-scene-quit-from-the-window-x27.txt",
+   "name": "ui: scene, quit from the window (x27)",
+   "seconds": 1,
+   "status": "pass"
+  },
+  {
+   "log": "logs/ui-the-app-quits-when-asked-x27.txt",
+   "name": "ui: the app quits when asked (x27)",
+   "seconds": 0,
+   "status": "pass"
+  },
+  {
+   "log": "logs/ui-no-crash-reports-x27.txt",
+   "name": "ui: no crash reports (x27)",
+   "seconds": 0,
+   "status": "pass"
+  },
+  {
+   "log": "logs/ui-x27.txt",
+   "name": "ui x27",
+   "seconds": 118,
+   "status": "pass"
+  },
+  {
+   "log": "logs/installer-tests-system-bash-UTF-8-x27.txt",
+   "name": "installer tests, system bash, UTF-8 (x27)",
+   "seconds": 322,
+   "status": "pass"
+  },
+  {
+   "log": "logs/installer-tests-system-bash-C-locale-x27.txt",
+   "name": "installer tests, system bash, C locale (x27)",
+   "seconds": 267,
+   "status": "pass"
+  },
+  {
+   "log": "logs/real-chain-the-published-0.3.1-archive-verifies-with-the-built-in-trust-x27.txt",
+   "name": "real chain: the published 0.3.1 archive verifies with the built-in trust (x27)",
+   "seconds": 1,
+   "status": "pass"
+  },
+  {
+   "log": "logs/real-chain-one-byte-more-or-another-name-is-refused-x27.txt",
+   "name": "real chain: one byte more, or another name, is refused (x27)",
+   "seconds": 0,
+   "status": "pass"
+  },
+  {
+   "log": "logs/real-chain-a-broken-signature-of-the-envelope-or-of-the-certificate-is-refused-for-it-x27.txt",
+   "name": "real chain: a broken signature of the envelope or of the certificate is refused for it (x27)",
+   "seconds": 1,
+   "status": "pass"
+  },
+  {
+   "log": "logs/real-chain-x27.txt",
+   "name": "real chain x27",
+   "seconds": 2,
+   "status": "pass"
+  },
+  {
+   "log": "logs/z3-prepare-mihomo-the-auth-harness-the-fixture-x27.txt",
+   "name": "z3: prepare: mihomo, the auth harness, the fixture (x27)",
+   "seconds": 7,
+   "status": "pass"
+  },
+  {
+   "log": "logs/z3-the-field-s-Mac-Location-Services-on-a-person-s-computer-name-no-HostName-x27.txt",
+   "name": "z3: the field's Mac: Location Services on, a person's computer name, no HostName (x27)",
+   "seconds": 6,
+   "status": "pass"
+  },
+  {
+   "log": "logs/z3-the-released-0.4.0-with-apps-protected-x27.txt",
+   "name": "z3: the released 0.4.0, with apps protected (x27)",
+   "seconds": 13,
+   "status": "pass"
+  },
+  {
+   "log": "logs/z3-the-released-0.4.0-updates-itself-to-this-build-x27.txt",
+   "name": "z3: the released 0.4.0 updates itself to this build (x27)",
+   "seconds": 4,
+   "status": "fail"
+  },
+  {
+   "log": "logs/z3-install-the-README-s-pipe-x27.txt",
+   "name": "z3: install (the README's pipe) (x27)",
+   "seconds": 5,
+   "status": "pass"
+  },
+  {
+   "log": "logs/z3-after-the-update-from-0.4.0-the-helper-protects-the-same-apps-x27.txt",
+   "name": "z3: after the update from 0.4.0 the helper protects the same apps (x27)",
+   "seconds": 1,
+   "status": "pass"
+  },
+  {
+   "log": "logs/z3-every-part-installed-as-it-should-be-x27.txt",
+   "name": "z3: every part installed as it should be (x27)",
+   "seconds": 2,
+   "status": "pass"
+  },
+  {
+   "log": "logs/z3-the-agent-under-launchd-H2-gui-x27.txt",
+   "name": "z3: the agent under launchd (H2-gui) (x27)",
+   "seconds": 16,
+   "status": "pass"
+  },
+  {
+   "log": "logs/z3-the-job-switched-off-then-on-again-the-agent-hands-over-the-advice-goes-x27.txt",
+   "name": "z3: the job switched off, then on again: the agent hands over, the advice goes (x27)",
+   "seconds": 46,
+   "status": "pass"
+  },
+  {
+   "log": "logs/z3-the-installed-agent-s-item-is-in-the-menu-bar-x27.txt",
+   "name": "z3: the installed agent's item is in the menu bar (x27)",
+   "seconds": 4,
+   "status": "pass"
+  },
+  {
+   "log": "logs/z3-the-helper-s-self-test-reaches-the-window-x27.txt",
+   "name": "z3: the helper's self-test reaches the window (x27)",
+   "seconds": 0,
+   "status": "pass"
+  },
+  {
+   "log": "logs/z3-the-fixes-Location-Services-off-the-model-s-names-x27.txt",
+   "name": "z3: the fixes: Location Services off, the model's names (x27)",
+   "seconds": 2,
+   "status": "pass"
+  },
+  {
+   "log": "logs/z3-no-DNS-probe-goes-to-a-server-outside-the-tunnel-x27.txt",
+   "name": "z3: no DNS probe goes to a server outside the tunnel (x27)",
+   "seconds": 82,
+   "status": "pass"
+  },
+  {
+   "log": "logs/z3-a-VPN-a-node-and-a-client-core-with-TUN-x27.txt",
+   "name": "z3: a VPN: a node and a client core with TUN (x27)",
+   "seconds": 1,
+   "status": "pass"
+  },
+  {
+   "log": "logs/z3-the-exit-is-confirmed-through-the-node-and-the-zone-follows-x27.txt",
+   "name": "z3: the exit is confirmed through the node and the zone follows (x27)",
+   "seconds": 17,
+   "status": "pass"
+  },
+  {
+   "log": "logs/z3-the-preferred-languages-regions-follow-the-exit-x27.txt",
+   "name": "z3: the preferred languages' regions follow the exit (x27)",
+   "seconds": 3,
+   "status": "pass"
+  },
+  {
+   "log": "logs/z3-the-protected-apps-run-while-the-lock-is-clear-x27.txt",
+   "name": "z3: the protected apps run while the lock is clear (x27)",
+   "seconds": 18,
+   "status": "pass"
+  },
+  {
+   "log": "logs/z3-the-core-stops-frozen-within-1-s-x27.txt",
+   "name": "z3: the core stops: frozen within 1 s (x27)",
+   "seconds": 1,
+   "status": "pass"
+  },
+  {
+   "log": "logs/z3-a-protected-app-opened-during-the-freeze-is-stopped-x27.txt",
+   "name": "z3: a protected app opened during the freeze is stopped (x27)",
+   "seconds": 1,
+   "status": "pass"
+  },
+  {
+   "log": "logs/z3-the-core-comes-back-running-once-confirmed-x27.txt",
+   "name": "z3: the core comes back: running once confirmed (x27)",
+   "seconds": 16,
+   "status": "pass"
+  },
+  {
+   "log": "logs/z3-the-node-changes-frozen-until-confirmed-x27.txt",
+   "name": "z3: the node changes: frozen until confirmed (x27)",
+   "seconds": 5,
+   "status": "pass"
+  },
+  {
+   "log": "logs/z3-the-session-ends-running-it-resumes-frozen-x27.txt",
+   "name": "z3: the session ends: running; it resumes: frozen (x27)",
+   "seconds": 16,
+   "status": "pass"
+  },
+  {
+   "log": "logs/z3-the-DNS-on-this-Mac-s-loopback-fake-IP-running-the-exit-confirmed-x27.txt",
+   "name": "z3: the DNS on this Mac's loopback, fake-IP: running, the exit confirmed (x27)",
+   "seconds": 10,
+   "status": "pass"
+  },
+  {
+   "log": "logs/z3-update-archives-a-stand-in-for-GitHub-the-helper-s-test-trust-x27.txt",
+   "name": "z3: update: archives, a stand-in for GitHub, the helper's test trust (x27)",
+   "seconds": 1,
+   "status": "fail"
+  },
+  {
+   "log": "logs/z3-update-refused-a-tampered-archive-and-no-Terminal-command-for-it-x27.txt",
+   "name": "z3: update refused: a tampered archive, and no Terminal command for it (x27)",
+   "seconds": 0,
+   "status": "fail"
+  },
+  {
+   "log": "logs/z3-update-refused-the-bundle-of-another-artifact-x27.txt",
+   "name": "z3: update refused: the bundle of another artifact (x27)",
+   "seconds": 0,
+   "status": "fail"
+  },
+  {
+   "log": "logs/z3-update-refused-an-older-and-a-development-build-under-a-newer-release-s-name-x27.txt",
+   "name": "z3: update refused: an older and a development build under a newer release's name (x27)",
+   "seconds": 0,
+   "status": "fail"
+  },
+  {
+   "log": "logs/z3-update-refused-for-a-broken-signature-alone-the-envelope-s-key-its-payload-the-certificate-s-issuer-x27.txt",
+   "name": "z3: update refused for a broken signature alone: the envelope's key, its payload, the certificate's issuer (x27)",
+   "seconds": 0,
+   "status": "fail"
+  },
+  {
+   "log": "logs/z3-update-refused-while-staging-a-link-a-file-of-root-s-a-second-name-the-folder-behind-a-link-x27.txt",
+   "name": "z3: update refused while staging: a link, a file of root's, a second name, the folder behind a link (x27)",
+   "seconds": 0,
+   "status": "fail"
+  },
+  {
+   "log": "logs/z3-update-checked-downloaded-verified-swapped-the-apps-frozen-throughout-x27.txt",
+   "name": "z3: update: checked, downloaded, verified, swapped, the apps frozen throughout (x27)",
+   "seconds": 0,
+   "status": "fail"
+  },
+  {
+   "log": "logs/z3-update-an-older-version-and-a-development-build-are-not-installed-x27.txt",
+   "name": "z3: update: an older version and a development build are not installed (x27)",
+   "seconds": 0,
+   "status": "fail"
+  },
+  {
+   "log": "logs/z3-update-a-new-helper-that-does-not-start-is-rolled-back-x27.txt",
+   "name": "z3: update: a new helper that does not start is rolled back (x27)",
+   "seconds": 0,
+   "status": "fail"
+  },
+  {
+   "log": "logs/z3-update-refused-a-download-redirected-to-a-host-not-on-the-list-x27.txt",
+   "name": "z3: update refused: a download redirected to a host not on the list (x27)",
+   "seconds": 0,
+   "status": "fail"
+  },
+  {
+   "log": "logs/z3-update-the-test-trust-and-the-stand-in-for-GitHub-are-gone-x27.txt",
+   "name": "z3: update: the test trust and the stand-in for GitHub are gone (x27)",
+   "seconds": 0,
+   "status": "pass"
+  },
+  {
+   "log": "logs/z3-Mullvad-2026.6-from-its-own-installer-a-root-daemon-in-a-root-app-x27.txt",
+   "name": "z3: Mullvad 2026.6 from its own installer: a root daemon in a root app (x27)",
+   "seconds": 23,
+   "status": "pass"
+  },
+  {
+   "log": "logs/z3-Mullvad-disconnected-recognised-frozen-its-advice-and-the-self-test-s-block-x27.txt",
+   "name": "z3: Mullvad disconnected: recognised, frozen, its advice and the self-test's block (x27)",
+   "seconds": 10,
+   "status": "pass"
+  },
+  {
+   "log": "logs/z3-Mullvad-disconnected-its-DNS-is-not-counted-as-through-the-VPN-x27.txt",
+   "name": "z3: Mullvad disconnected: its DNS is not counted as through the VPN (x27)",
+   "seconds": 1,
+   "status": "pass"
+  },
+  {
+   "log": "logs/z3-Mullvad-in-its-error-state-frozen-the-window-says-it-blocks-the-network-x27.txt",
+   "name": "z3: Mullvad in its error state: frozen, the window says it blocks the network (x27)",
+   "seconds": 1,
+   "status": "pass"
+  },
+  {
+   "log": "logs/z3-Mullvad-uninstalled-the-run-s-own-VPN-back-x27.txt",
+   "name": "z3: Mullvad uninstalled; the run's own VPN back (x27)",
+   "seconds": 20,
+   "status": "pass"
+  },
+  {
+   "log": "logs/z3-the-administrator-s-approval-measured-H1-auth-x27.txt",
+   "name": "z3: the administrator's approval, measured (H1-auth) (x27)",
+   "seconds": 8,
+   "status": "pass"
+  },
+  {
+   "name": "z3: the agent's own administrator path (x27)",
+   "note": "a real click only; the helper's side is measured by the H1-auth step",
+   "seconds": 0,
+   "status": "skip"
+  },
+  {
+   "log": "logs/z3-uninstall-the-zone-is-back-nothing-is-left-x27.txt",
+   "name": "z3: uninstall: the zone is back, nothing is left (x27)",
+   "seconds": 14,
+   "status": "fail"
+  },
+  {
+   "log": "logs/z3-uninstall-put-Location-Services-and-the-names-back-x27.txt",
+   "name": "z3: uninstall put Location Services and the names back (x27)",
+   "seconds": 1,
+   "status": "pass"
+  },
+  {
+   "log": "logs/z3-x27.txt",
+   "name": "z3 x27",
+   "seconds": 365,
+   "status": "fail"
+  }
+ ]
+}

@@ -1,0 +1,64 @@
+{"key": "host", "link": "/var/db/timezone/zoneinfo/UTC", "macos": "26.7.2", "sip": "System Integrity Protection status: disabled."}
+{"dns": "192.168.64.1", "key": "network", "physical": "en0"}
+{"automaticZone": "1", "computerName": "sat12-bq167-d61788f3-420b-4068-b7de-152daee91b2c-36BB5294809D", "hostName": "sat12-bq167-d61788f3-420b-4068-b7de-152daee91b2c-36BB5294809D.local", "key": "pristine", "localHostName": "sat12-bq167-d61788f3-420b-4068-b7de-152daee91b2c-36BB5294809D", "locationServices": "0"}
+{"key": "webLanguages", "name": "field languages=en-NZ system=en-NZ,de-AT"}
+{"key": "field", "locationServicesInEffect": "1 locationServices=1 computerName=Jane Appleseed's MacBook Pro localHostName=Jane-Appleseeds-MacBook-Pro hostName="}
+{"key": "released", "locationServices": "0 locationServicesInEffect=0 computerName=Mac localHostName=Mac hostName="}
+{"from": "0.4.0 to=0.4.1 protected=com.apple.Safari,test.zcz3.Fixture", "key": "selfUpdate"}
+{"key": "node", "name": "Z3 Node A"}
+{"interface": "utun4", "key": "tunnel"}
+{"key": "dns", "service": "Ethernet before=There aren't any DNS Servers set on Ethernet. "}
+{"code": "0 update=0.4.0", "key": "install"}
+{"key": "file", "path": "/Library/PrivilegedHelperTools/dev.lumen.helper found=root 755"}
+{"key": "file", "path": "/Library/LaunchDaemons/dev.lumen.helper.plist found=root 644"}
+{"key": "file", "path": "/Library/Application Support/dev.lumen.helper found=root 700"}
+{"key": "file", "path": "/Library/Application Support/dev.lumen.helper/pin found=root 600"}
+{"key": "file", "path": "/Library/Application Support/dev.lumen.helper/owner found=root 600"}
+{"key": "file", "path": "/Library/Application Support/dev.lumen.helper.pub found=root 755"}
+{"key": "file", "path": "/Library/Application Support/dev.lumen.helper.pub/helper.pin found=root 644"}
+{"key": "file", "path": "/Applications/ZoneCloak.app found=root 755"}
+{"key": "agentAfterKill", "seconds": 6}
+{"key": "agentAfterQuit", "seconds": 4}
+{"key": "loginItemAgain", "seconds": "44 jobPid=64983 byHand=63527"}
+{"key": "status", "name": "fixes seconds:=1 met:=true"}
+{"key": "fixes", "locationServicesInEffect": "0 locationServices=0 computerName=Mac localHostName=Mac hostName=Mac"}
+{"key": "noProbeOutside", "probes": "0 control:=1"}
+{"key": "node", "name": "Z3 Node A"}
+{"interface": "utun4", "key": "tunnel"}
+{"key": "dns", "service": "Ethernet before=There aren't any DNS Servers set on Ethernet. "}
+{"key": "status", "name": "follow seconds:=17 met:=true"}
+{"accepted": "America/Chicago link=America/Chicago original=UTC", "key": "follow"}
+{"key": "webLanguages", "name": "followed languages=en-US system=en-US,de-US"}
+{"key": "languages", "locale": "en_US languages=en-US,de-US web=en-US"}
+{"key": "node", "name": "Z3 Node A"}
+{"interface": "utun4", "key": "tunnel"}
+{"key": "node", "name": "Z3 Node B"}
+{"key": "hooks", "withoutMarker": 4}
+{"key": "node", "name": "Z3 Node A"}
+{"interface": "utun4", "key": "tunnel"}
+{"key": "dns", "service": "Ethernet now=127.0.0.2 (real answers)"}
+{"key": "status", "name": "real-dns seconds:=1 met:=true"}
+{"heldAfter": 1, "key": "realDNS"}
+{"key": "dns", "service": "Ethernet now=127.0.0.1 (the client core, fake-IP)"}
+{"key": "status", "name": "loopback-dns seconds:=5 met:=true"}
+{"installer": "MullvadVPN-2026.6.pkg", "key": "mullvad"}
+{"daemonUser": "root", "key": "mullvad"}
+{"key": "mullvadFile", "path": "/Applications/Mullvad VPN.app found=root drwxr-xr-x"}
+{"key": "mullvadFile", "path": "/Applications/Mullvad VPN.app/Contents found=root drwxr-xr-x"}
+{"key": "mullvadFile", "path": "/Applications/Mullvad VPN.app/Contents/Resources found=root drwxr-xr-x"}
+{"key": "mullvadFile", "path": "/Applications/Mullvad VPN.app/Contents/Resources/mullvad-daemon found=root -rwxr-xr-x"}
+{"key": "mullvadFile", "path": "/Applications/Mullvad VPN.app/Contents/Resources/mullvad found=root -rwxr-xr-x"}
+{"key": "status", "name": "mullvad-disconnected seconds:=1 met:=true"}
+{"address": "127.27.254.210", "key": "mullvadDNS"}
+{"key": "status", "name": "mullvad-dns seconds:=1 met:=true"}
+{"key": "status", "name": "mullvad-error seconds:=1 met:=true"}
+{"exit": 0, "key": "mullvadUninstall"}
+{"key": "node", "name": "Z3 Node A"}
+{"interface": "utun4", "key": "tunnel"}
+{"key": "status", "name": "mullvad-gone seconds:=17 met:=true"}
+{"key": "auth", "name": "without-approval flags=none status=-60005"}
+{"key": "auth", "name": "with-password flags=extend,interact,destroy status=0"}
+{"key": "auth", "name": "not-kept flags=none status=-60005"}
+{"key": "auth", "name": "wrong-password flags=extend,destroy status=-60005"}
+{"code": 0, "key": "uninstall"}
+{"key": "fieldBack", "languages": "en-NZ,de-AT locationServicesInEffect=1 locationServices=1 computerName=Jane Appleseed's MacBook Pro hostName="}
