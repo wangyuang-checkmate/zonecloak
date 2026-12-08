@@ -19,11 +19,20 @@ import Foundation
 //   `perHour` in an hour of all kinds. A freeze that is held back by these is told as soon as
 //   they allow, if the apps are then still frozen; an event that is held back is dropped (the
 //   window shows it).
+// - A freeze is told only while the headline says frozen, and "running again" only while it says
+//   protected: during the thaw delay there is no reason left to give, and a helper that is silent
+//   says nothing about the apps. What waits then waits for the facts to change, not for a time
+//   (`wake` names none).
+// - What was delivered and no longer holds is taken away, also when nothing takes its place
+//   (`NotificationState.withdrawn`): "frozen" once the apps run, "running again" once they are
+//   stopped again.
 // - No text names a zone, a city, a node or an address: a notification stays on the lock screen.
 //   What is filled in: names of the user's apps, a count, a release version.
 //
-// Use: keep one `NotificationState` in memory; call `NotificationPolicy.step` whenever the
-// headline changes, when an event happens (one call per event), and at the time `wake` names.
+// Use: keep one `NotificationState` in memory; call `NotificationPolicy.step` whenever anything
+// in `NotificationFacts` changes (the headline, the switch, the window coming to the front or
+// leaving it), when an event happens (one call per event), and at the time `wake` names. After
+// every step: remove the delivered notifications `state.withdrawn` names, then post what came back.
 
 /// Something that happened, for a notification of its own.
 public enum NotificationEvent: Equatable, Sendable {
@@ -108,6 +117,13 @@ public struct NotificationState: Equatable, Sendable {
     }
 
     var freeze: Freeze = .none
+    /// What waits to be told is held back by the facts of the last step themselves (the switch,
+    /// the session ending, the window in front, a headline that is not the one to tell): only
+    /// another step with other facts lets it go, no passing of time (`NotificationPolicy.wake`).
+    var held = false
+    /// Delivered notifications that stopped being true at the last step, by identifier: the
+    /// caller removes them from Notification Centre. Empty again at the next step.
+    public internal(set) var withdrawn: [String] = []
     /// When each kind was last posted.
     var lastPosted: [String: Timestamp] = [:]
     /// When anything was posted, as far as it still counts.
@@ -142,9 +158,11 @@ public enum NotificationPolicy {
     /// notification to post now. When an event and a notification about the protection are due
     /// at the same moment the event goes first, and `wake` then names this moment for the other.
     public static func step(_ state: inout NotificationState, _ facts: NotificationFacts, event: NotificationEvent? = nil) -> UserNotification? {
+        state.withdrawn = []
         follow(&state, facts)
         // What may not be said now is not said later either, for an event: the window shows it.
         let quiet = !facts.enabled || facts.windowFrontmost || facts.headline == .sessionEnding
+        state.held = held(state, facts, quiet: quiet)
         if let event = event {
             guard !quiet, let made = notification(for: event, language: facts.language), allowed(made.id, state, facts.now) else { return nil }
             return post(made, &state, facts.now)
@@ -158,7 +176,7 @@ public enum NotificationPolicy {
                 state.freeze = .seen
                 return nil
             }
-            guard !quiet, facts.now - began >= frozenAfter, allowed(ID.frozen, state, facts.now) else { return nil }
+            guard !state.held, facts.now - began >= frozenAfter, allowed(ID.frozen, state, facts.now) else { return nil }
             state.freeze = .told
             return post(frozen(facts), &state, facts.now)
         case .overUntold:
@@ -166,7 +184,7 @@ public enum NotificationPolicy {
                 state.freeze = .none
                 return nil
             }
-            guard !quiet, allowed(ID.running, state, facts.now) else { return nil }
+            guard !state.held, allowed(ID.running, state, facts.now) else { return nil }
             state.freeze = .none
             return post(UserNotification(id: ID.running, title: Strings.text(.ntfRunningTitle, facts.language),
                                          body: Strings.text(.ntfRunningBody, facts.language), replaces: [ID.frozen]), &state, facts.now)
@@ -174,8 +192,12 @@ public enum NotificationPolicy {
     }
 
     /// When `step` is worth calling again although nothing changed: a freeze becomes news, or a
-    /// notification that was held back may go. `nil` when nothing waits.
+    /// notification that the debounce held back may go. `nil` when nothing waits, and when what
+    /// waits is held back by the facts of the last step: never a time at or before `now` after a
+    /// step at `now` that had nothing to post.
     public static func wake(_ state: NotificationState, now: Timestamp) -> Timestamp? {
+        // Held back by the facts: a wake would find them as they are, at once and for ever.
+        guard !state.held else { return nil }
         let id: String
         var earliest = now
         switch state.freeze {
@@ -203,7 +225,10 @@ public enum NotificationPolicy {
         switch facts.headline {
         case .frozen, .frozenByAgent:
             switch state.freeze {
-            case .none, .overUntold: state.freeze = .since(facts.now)
+            case .none, .overUntold:
+                // Whatever said that they run no longer holds.
+                state.withdrawn.append(ID.running)
+                state.freeze = .since(facts.now)
             case .since(let began):
                 // A clock that went back: the freeze did not begin after now.
                 if began > facts.now { state.freeze = .since(facts.now) }
@@ -213,12 +238,25 @@ public enum NotificationPolicy {
             break
         case .protected:
             switch state.freeze {
-            case .told: state.freeze = .overUntold
+            case .told:
+                // They run: "frozen" goes now, whether or not "running again" can be said yet.
+                state.withdrawn.append(ID.frozen)
+                state.freeze = .overUntold
             case .since, .seen: state.freeze = .none
             case .none, .overUntold: break
             }
         case .off, .nothingProtected, .notInstalled:
+            if state.freeze == .told { state.withdrawn.append(ID.frozen) }
             state.freeze = .none
+        }
+    }
+
+    /// Whether what waits to be told cannot be told for a reason no passing of time lifts.
+    static func held(_ state: NotificationState, _ facts: NotificationFacts, quiet: Bool) -> Bool {
+        switch state.freeze {
+        case .none, .seen, .told: return false
+        case .since: return quiet || !(facts.headline == .frozen || facts.headline == .frozenByAgent)
+        case .overUntold: return quiet || facts.headline != .protected
         }
     }
 
