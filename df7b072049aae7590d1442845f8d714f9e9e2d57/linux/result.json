@@ -14,13 +14,13 @@
   {
    "log": "logs/swift-build.txt",
    "name": "swift build",
-   "seconds": 51,
+   "seconds": 70,
    "status": "pass"
   },
   {
    "log": "logs/swift-test.txt",
    "name": "swift test",
-   "seconds": 122,
+   "seconds": 177,
    "status": "pass"
   },
   {
@@ -38,19 +38,19 @@
   {
    "log": "logs/installer-tests.txt",
    "name": "installer tests",
-   "seconds": 78,
+   "seconds": 134,
    "status": "pass"
   },
   {
    "log": "logs/release-path-tests.txt",
    "name": "release path tests",
-   "seconds": 208,
+   "seconds": 233,
    "status": "pass"
   },
   {
    "log": "logs/shellcheck.txt",
    "name": "shellcheck",
-   "seconds": 13,
+   "seconds": 19,
    "status": "pass"
   },
   {

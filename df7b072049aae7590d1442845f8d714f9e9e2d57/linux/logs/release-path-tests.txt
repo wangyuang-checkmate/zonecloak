@@ -204,6 +204,6 @@ test_z3_uses_nothing_newer_than_bash_3_2 (__main__.Z3ScriptTests.test_z3_uses_no
 test_z3_without_an_installer_fails_and_touches_nothing (__main__.Z3ScriptTests.test_z3_without_an_installer_fails_and_touches_nothing) ... ok
 
 ----------------------------------------------------------------------
-Ran 204 tests in 207.841s
+Ran 204 tests in 232.578s
 
 OK
