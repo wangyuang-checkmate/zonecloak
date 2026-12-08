@@ -2,6 +2,16 @@
 # Assembles ZoneCloak.app from the release build, signs it ad hoc from the inside out and
 # writes one zip into dist/out. Usage: ci/package.sh <builder id>
 #
+# For the update scenario of the end-to-end run only (ci/e2e-builds.sh), the same binaries can be
+# packaged again under another version, without building again:
+#   ZC_PACKAGE_VERSION  the version written into the bundle and the archive's name (default: VERSION)
+#   ZC_PACKAGE_OUT      where the archive and its record go (default: dist/out; it is emptied first).
+#                       With another version it must be given, and must not be dist/out: an archive
+#                       of a made-up version never reaches the release's files.
+#   ZC_PACKAGE_HELPER   a program to package in place of the system helper (signed as the helper):
+#                       a build whose new helper cannot start, for the updater's roll-back
+# Without them the call is exactly what it always was.
+#
 # The bundle is put together by hand instead of using SwiftPM resources or Xcode, so that
 # its layout is exactly what gets signed and nothing else:
 #   ZoneCloak.app/Contents/MacOS/zonecloak                     the app, which is also the agent
@@ -32,12 +42,29 @@ cd "$root"
 
 builder="${1:-local}"
 full_version="$(tr -d '[:space:]' <VERSION)"
+out="dist/out"
+if [ -n "${ZC_PACKAGE_VERSION:-}" ] || [ -n "${ZC_PACKAGE_OUT:-}" ] || [ -n "${ZC_PACKAGE_HELPER:-}" ]; then
+  case "${ZC_PACKAGE_OUT:-}" in
+    "" | dist/out | dist/out/ | ./dist/out | ./dist/out/ | "$root/dist/out" | "$root/dist/out/")
+      echo "an archive made for the end-to-end run goes to a directory of its own (ZC_PACKAGE_OUT), never to dist/out" >&2
+      exit 2 ;;
+  esac
+  out="$ZC_PACKAGE_OUT"
+  full_version="${ZC_PACKAGE_VERSION:-$full_version}"
+  if ! printf '%s\n' "$full_version" | grep -Eq '^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}(-[A-Za-z0-9.]{1,20})?$'; then
+    echo "not a version: $full_version" >&2
+    exit 2
+  fi
+  if [ -n "${ZC_PACKAGE_HELPER:-}" ] && [ ! -f "$ZC_PACKAGE_HELPER" ]; then
+    echo "no program to package as the helper: $ZC_PACKAGE_HELPER" >&2
+    exit 2
+  fi
+fi
 short_version="${full_version%%-*}"                 # CFBundleShortVersionString must be plain x.y.z
 build_number="${GITHUB_RUN_NUMBER:-1}"
 
 bin="$(swift build -c release --arch arm64 --show-bin-path)"
 stage="dist/stage"
-out="dist/out"
 app="$stage/ZoneCloak.app"
 rm -rf "$stage" "$out"
 mkdir -p "$out" "$app/Contents/MacOS" "$app/Contents/Resources" "$app/Contents/Helpers" "$app/Contents/Library/Helpers"
@@ -89,6 +116,7 @@ make_update_root() {
 
 cp "$bin/zonecloak" "$app/Contents/MacOS/zonecloak"
 cp "$bin/zonecloakd" "$helper"
+[ -z "${ZC_PACKAGE_HELPER:-}" ] || cp "$ZC_PACKAGE_HELPER" "$helper"
 cp Resources/verify.html "$app/Contents/Resources/verify.html"
 make_update_root scripts/install.sh.in "$app/Contents/Resources/update-root.sh"
 fill packaging/Info.plist.in "$app/Contents/Info.plist"
