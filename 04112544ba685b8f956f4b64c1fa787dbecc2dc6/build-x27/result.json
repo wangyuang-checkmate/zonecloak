@@ -1,5 +1,5 @@
 {
- "commit": "6853dcf8955f2422a45ea08f626a8288791a52cc",
+ "commit": "04112544ba685b8f956f4b64c1fa787dbecc2dc6",
  "experiments": {},
  "host": {
   "browsers": {
@@ -19,8 +19,8 @@
   "xcode": "Xcode 27.2 Build version 27B52"
  },
  "job": "build-x27",
- "mode": "spike",
- "status": "pass",
+ "mode": "full",
+ "status": "fail",
  "steps": [
   {
    "log": "logs/toolchain.txt",
@@ -31,14 +31,8 @@
   {
    "log": "logs/swift-build.txt",
    "name": "swift build",
-   "seconds": 126,
-   "status": "pass"
-  },
-  {
-   "log": "logs/package.txt",
-   "name": "package",
-   "seconds": 7,
-   "status": "pass"
+   "seconds": 226,
+   "status": "fail"
   }
  ]
 }
