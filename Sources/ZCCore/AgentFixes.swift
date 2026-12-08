@@ -242,6 +242,13 @@ public enum AgentFixes {
             next.status[.regionFollowsExit] = .cannotOnThisMac
         } else if regionSteps.contains(where: failed.contains) {
             next.status[.regionFollowsExit] = .cannotOnThisMac
+        } else if let country = country,
+                  (state.record.isLaterVersions(.regionFormat) && state.regionCountry != country)
+                    || (state.languages.isLaterVersions(.preferredLanguages) && state.languagesCountry != country) {
+            // A later version holds the setting, set for another country: this version does not
+            // change it, so it does not follow the exit. Not done; the window gives the way to do it
+            // by hand (security review 0.4.1).
+            next.status[.regionFollowsExit] = .cannotOnThisMac
         } else if let country = country {
             if country != state.regionCountry, !state.record.isLaterVersions(.regionFormat) { next.regionCountry = country }
             next.status[.regionFollowsExit] = .applied

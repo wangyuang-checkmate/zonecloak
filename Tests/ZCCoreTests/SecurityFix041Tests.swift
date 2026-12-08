@@ -195,6 +195,31 @@ final class SecurityFix041Tests: XCTestCase {
         XCTAssertEqual(FixPlan.languagesRebased(["en-JP", "fr-FR"], original: ["en-CN"], previousCountry: nil), ["en-JP", "fr-FR"])
     }
 
+    /// The agent writes each list from the one before it, so a script an earlier exit wrote out
+    /// stays at the next ("zh-CN" for Britain is "zh-Hans-GB", for Japan then "zh-Hans-JP"): the
+    /// rebase compares with every script written out (review of the security fixes 0.4.1).
+    func testTheRebaseMapsBackAnEntryWhoseScriptIsWrittenOutOrNot() {
+        XCTAssertEqual(FixPlan.languagesRebased(["zh-Hans-JP", "en-JP", "fr-FR"], original: ["zh-CN", "en-CN"], previousCountry: "JP"),
+                       ["zh-CN", "en-CN", "fr-FR"])
+        XCTAssertEqual(FixPlan.languagesRebased(["zh-Hant-TW"], original: ["zh-HK"], previousCountry: "TW"), ["zh-HK"])
+        XCTAssertEqual(FixPlan.languagesRebased(["zh-TW"], original: ["zh-Hant-HK"], previousCountry: "TW"), ["zh-Hant-HK"])
+        XCTAssertEqual(FixPlan.languagesRebased(["sr-Cyrl-JP", "pa-Guru-JP", "zho-Hans-JP"], original: ["sr-RS", "pa-IN", "zho-CN"],
+                                                previousCountry: "JP"),
+                       ["sr-RS", "pa-IN", "zho-CN"])
+        // Another script is another language as read: the user's own.
+        XCTAssertEqual(FixPlan.languagesRebased(["zh-Hant-JP"], original: ["zh-CN"], previousCountry: "JP"), ["zh-Hant-JP"])
+        XCTAssertEqual(FixPlan.languagesRebased(["sr-Latn-JP"], original: ["sr-RS"], previousCountry: "JP"), ["sr-Latn-JP"])
+    }
+
+    func testTheScriptIsWrittenOutOnlyForComparing() {
+        XCTAssertEqual(FixPlan.scriptWrittenOut("zh-JP"), "zh-hans-jp")
+        XCTAssertEqual(FixPlan.scriptWrittenOut("zh-GB"), "zh-hant-gb")
+        XCTAssertEqual(FixPlan.scriptWrittenOut("ZH-Hans-JP"), "zh-hans-jp")
+        XCTAssertEqual(FixPlan.scriptWrittenOut("zh-419"), "zh-hans-419")
+        XCTAssertEqual(FixPlan.scriptWrittenOut("zh"), "zh")
+        XCTAssertEqual(FixPlan.scriptWrittenOut("en-JP"), "en-jp", "a language whose script does not follow the region")
+    }
+
     func testAWriteThatDidNotTakeKeepsTheFirstOriginalAtTheNextCountry() {
         var state = AgentFixState()
         // Japan, written.
@@ -267,6 +292,7 @@ final class SecurityFix041Tests: XCTestCase {
         state.fixes.recordBeforeWrite(steps, at: 800)
         state.fixes = AgentFixes.settle(state.fixes, steps: steps, applied: steps, facts: facts(languages: ["en-DE"]), exitCountry: "JP")
         XCTAssertEqual(state.fixes.languagesCountry, "DE", "the country the later version set them for stays its own")
+        XCTAssertEqual(state.fixes.status[.regionFollowsExit], .cannotOnThisMac, "they read DE while the exit is JP: not done")
         XCTAssertTrue(AgentFixes.restore(state.fixes, facts: facts(region: "zh-Hans_JP", languages: ["en-DE"])).steps
                         .allSatisfy { $0.target != .preferredLanguages })
         try store.saveAgentState(state)
@@ -288,6 +314,12 @@ final class SecurityFix041Tests: XCTestCase {
         XCTAssertEqual(state.regionCountry, "DE")
         XCTAssertEqual(state.afreshKeepingLaterVersions.regionCountry, "DE")
         XCTAssertNil(AgentFixState().afreshKeepingLaterVersions.regionCountry)
+        XCTAssertEqual(state.status[.regionFollowsExit], .cannotOnThisMac)
+        // Back at the country that version set it for, it follows the exit again.
+        let back = facts(region: "zh_DE", languages: nil)
+        state = AgentFixes.settle(state, steps: AgentFixes.plan(facts: back, state: state, exitCountry: "DE"), applied: [],
+                                  facts: back, exitCountry: "DE")
+        XCTAssertEqual(state.status[.regionFollowsExit], .applied)
     }
 
     func testFieldsALaterVersionAddedToAKnownEntryStayWhenTheEntryIsRecordedAgain() throws {
