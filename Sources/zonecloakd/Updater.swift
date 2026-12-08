@@ -78,6 +78,13 @@ extension Helper {
                     self.log.write("the update job started")
                     return
                 }
+                // launchd may have loaded and started the job before launchctl's answer came: the
+                // marker stays (it keeps the stage and stops the old helper's thaw), and settling
+                // decides once launchd says whether the job runs.
+                guard !bootstrap.timedOut else {
+                    self.log.write("the update job's start was not confirmed in time; the marker stays")
+                    return
+                }
                 // Nothing was changed. The agent learns it from the result, as from the job's.
                 self.log.write("the update job could not be started (launchctl \(bootstrap.timedOut ? "timed out" : "said \(bootstrap.status)"))")
                 unlink(HelperUpdate.markerFile)
@@ -139,7 +146,10 @@ extension Helper {
         let present = lstat(HelperUpdate.markerFile, &info) == 0
         let marker = present ? Helper.readUpdateMarker() : nil
         let result = present ? Helper.readUpdateResult() : nil
-        let step = HelperUpdate.settle(present: present, marker: marker, result: result, now: now)
+        var step = HelperUpdate.settle(present: present, marker: marker, result: result, now: now)
+        if case .clear(let writing) = step, writing != nil, Helper.updateJobRuns() {
+            step = HelperUpdate.settle(present: present, marker: marker, result: result, now: now, jobRunning: true)
+        }
         if case .clear(let writing) = step {
             if let result = writing {
                 RootFiles.write(result.encoded(), to: HelperUpdate.resultFile, mode: 0o644)
@@ -159,6 +169,16 @@ extension Helper {
             stagesClean = true
             updateQueue.async { UpdateFiles.removeStages() }
         }
+    }
+
+    /// Whether launchd runs the one-off update job now. Asked only for a marker that is no
+    /// longer fresh, so seldom. `launchctl print` names a running service's state and pid. [需核实
+    /// on CI: the output's wording on macOS 15, 26 and 27.] Anything else, a failure or a timeout
+    /// included, reads as not running: the marker then goes as before.
+    static func updateJobRuns() -> Bool {
+        let printed = Runner.run("/bin/launchctl", ["print", "system/" + HelperUpdate.jobLabel], timeout: 5)
+        guard printed.succeeded else { return false }
+        return printed.output.contains("state = running")
     }
 
     /// The marker file's content, when it is one; `nil` otherwise.
