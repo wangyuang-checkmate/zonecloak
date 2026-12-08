@@ -66,6 +66,13 @@ public struct HelperFixState: Equatable, Codable, Sendable, CustomStringConverti
     /// between, so what the status said is kept here. It ends when a write of the restore's stands
     /// in the file (`tookBack`), and when the fix is given up again after it was seen to take.
     public var locationNeverTook = false
+    /// What a later version wrote that this one does not know (0.4.1, U15.1 H), exactly as read and
+    /// written back unchanged: fixes it wanted, by name in the order read; their statuses; and
+    /// fields of its own. Never interpreted: this version neither carries out nor takes back a
+    /// fix it does not know, and choosing the fixes it knows (`setWanted`) leaves them as they are.
+    public private(set) var unknownWanted: [String] = []
+    public private(set) var unknownStatus: [String: String] = [:]
+    public private(set) var unknownFields: [String: JSONValue] = [:]
 
     public init() {}
 
@@ -95,20 +102,31 @@ public struct HelperFixState: Equatable, Codable, Sendable, CustomStringConverti
 
     public func isWanted(_ fix: FixID) -> Bool { wanted.contains(fix) }
 
-    private enum CodingKeys: String, CodingKey {
+    private enum CodingKeys: String, CodingKey, CaseIterable {
         case wanted, status, locationWrittenAt, cityKeysReturned, locationRestartOwed, locationNeverTook
     }
 
-    // A fix or a status a newer helper wrote is left out rather than making the file unreadable.
+    private static let knownKeys = Set(CodingKeys.allCases.map(\.rawValue))
+
+    // A fix or a status a newer helper wrote never makes the file unreadable. A fix this version
+    // does not know is kept as it was read, with its status (U15.1 H); a status this version
+    // cannot read, of a fix it knows, is left out as before (the fix then reads as pending).
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let names = try container.decodeIfPresent([String].self, forKey: .wanted) ?? []
         setWanted(names.compactMap(FixID.init(rawValue:)))
+        var seen = Set<String>()
+        unknownWanted = names.filter { FixID(rawValue: $0) == nil && seen.insert($0).inserted }
         let statuses = try container.decodeIfPresent([String: String].self, forKey: .status) ?? [:]
         for (name, value) in statuses {
-            guard let fix = FixID(rawValue: name), wanted.contains(fix), let state = FixStatus(rawValue: value) else { continue }
+            guard let fix = FixID(rawValue: name) else {
+                unknownStatus[name] = value
+                continue
+            }
+            guard wanted.contains(fix), let state = FixStatus(rawValue: value) else { continue }
             status[fix] = state
         }
+        unknownFields = UnknownKeys.read(from: decoder, known: HelperFixState.knownKeys)
         locationWrittenAt = (try? container.decodeIfPresent(Timestamp.self, forKey: .locationWrittenAt)) ?? nil
         cityKeysReturned = (try? container.decodeIfPresent(Bool.self, forKey: .cityKeysReturned)) ?? false
         locationRestartOwed = (try? container.decodeIfPresent(Bool.self, forKey: .locationRestartOwed)) ?? false
@@ -117,12 +135,15 @@ public struct HelperFixState: Equatable, Codable, Sendable, CustomStringConverti
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(wanted.map(\.rawValue), forKey: .wanted)
-        try container.encode(Dictionary(uniqueKeysWithValues: status.map { ($0.key.rawValue, $0.value.rawValue) }), forKey: .status)
+        try container.encode(wanted.map(\.rawValue) + unknownWanted, forKey: .wanted)
+        var statuses = unknownStatus
+        for (fix, state) in status { statuses[fix.rawValue] = state.rawValue }
+        try container.encode(statuses, forKey: .status)
         try container.encodeIfPresent(locationWrittenAt, forKey: .locationWrittenAt)
         try container.encode(cityKeysReturned, forKey: .cityKeysReturned)
         try container.encode(locationRestartOwed, forKey: .locationRestartOwed)
         try container.encode(locationNeverTook, forKey: .locationNeverTook)
+        try UnknownKeys.write(unknownFields, to: encoder, known: HelperFixState.knownKeys)
     }
 
     /// Every fix of the helper's and where it stands, for the status (`HelperStatus.fixes`): the
