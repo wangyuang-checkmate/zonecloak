@@ -53,8 +53,10 @@ public protocol AgentHost: AgentRestoreHost {
     /// and hand back the exit address its daemon stands behind (`DaemonVPNObservation.vouchedExit`
     /// of `DaemonVPNProbe.observe`), `nil` when there is none. A host that does not, never answers.
     func readDaemonExit(clientID: String, completion: @escaping (IPAddress?) -> Void)
-    /// The fake-IP probe: one lookup of a fresh random name through the system resolver, with the
-    /// system's DNS servers read right before it and right after it (`DNSProbe.reading`).
+    /// The fake-IP probe: one question for a fresh random name to each of the system's DNS servers
+    /// on this Mac, or, with none there, to each only while every one is reached through a tunnel
+    /// (`DNSProbe.word`), never through the system resolver; with the system's DNS servers read
+    /// right before it and right after it (`DNSProbe.reading`).
     func probeDNS(completion: @escaping (DNSProbe.Reading) -> Void)
     func readLocationServices(completion: @escaping (Bool?) -> Void)
 

@@ -79,10 +79,9 @@ public struct ProtectionAgentTiming: Equatable, Sendable {
     public var dnsProbe: Double = 60
     /// After a change of the network or a wake, DNS is probed at once and once more this long after
     /// the change: right after it the system's resolver can still answer from the configuration
-    /// before it, and that answer would otherwise stand for a minute (review LOCK-1). That concerns
-    /// the word asked through the resolver only, which decides nothing about the lock: a DNS server
-    /// on this Mac, whose word the helper goes by, is asked itself and answers for itself at once
-    /// (`DNSProbe.word`).
+    /// before it, and that answer would otherwise stand for a minute (review LOCK-1). The probe no
+    /// longer asks through the resolver (0.4.1): every server it asks, on this Mac or through the
+    /// tunnel, is asked itself and answers for itself at once (`DNSProbe.word`).
     public var dnsSettle: Double = 2
     public var locationRead: Double = 5
     /// The least time between two submissions of the same exit.
@@ -696,6 +695,11 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
         probeDNSSoon(time)
     }
 
+    /// The probe sends its name only to DNS servers on this Mac or reached through a tunnel, and
+    /// otherwise gives no word (`DNSProbe.word`). The lock goes by its word only where a server on
+    /// this Mac answers (`LockPolicy.resolverIsTheClient` needs a `.local` DNS path), so a probe
+    /// left out changes no freeze; the word otherwise feeds the window's line on the client's DNS
+    /// and the choice between two advices (`ProtectionSnapshot`: fake-IP or DNS through the VPN).
     mutating func probeDNSIfDue(_ time: AgentTime, _ out: inout [ProtectionAgentAction]) {
         guard !dnsInFlight, time.mono >= nextDNSProbe else { return }
         dnsInFlight = true
