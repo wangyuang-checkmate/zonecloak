@@ -1,38 +1,34 @@
 {
-  "mode": "spike",
-  "experiments": [
-    "U2"
-  ],
+  "mode": "full",
   "release_probe": false,
   "builders": [
     {
       "id": "x27",
       "runner": "xcode-27",
       "xcode": "/Applications/Xcode_27.2.app",
-      "timeout": 30
+      "timeout": 40
     }
   ],
   "systems": [
     {
       "id": "mac15",
       "runner": "macos-15",
-      "timeout": 45
+      "timeout": 90
     },
     {
       "id": "mac26",
       "runner": "macos-26",
-      "timeout": 45
+      "timeout": 90
     },
     {
       "id": "mac27",
       "runner": "xcode-27",
-      "timeout": 45
+      "timeout": 90
     }
   ],
   "sdk_grep": [],
   "update_from": {
     "version": "0.3.0",
     "install_sha256": "a72ae485857286d937e775d33bc75f88b765277a4f8b15007d7f7932ba28c645"
-  },
-  "spike_budget": 1500
+  }
 }

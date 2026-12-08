@@ -78,6 +78,15 @@ jobs:
           path: dist/out/
           if-no-files-found: error
           retention-days: 7
+      # The update scenario's archives (ci/e2e-builds.sh): an artifact of their own and never
+      # app-*, so the release job, which downloads app-* only, cannot pick any of them up.
+      - if: ${{ needs.plan.outputs.mode == 'full' || needs.plan.outputs.mode == 'z3' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: e2e-${{ matrix.builder.id }}
+          path: dist/e2e/
+          if-no-files-found: warn
+          retention-days: 3
       - if: always()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -108,6 +117,13 @@ jobs:
         with:
           pattern: app-*
           path: dist/in
+      # Without them z3 records the update as not run, which fails it: nothing is skipped quietly.
+      - if: ${{ needs.plan.outputs.mode == 'full' || needs.plan.outputs.mode == 'z3' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        continue-on-error: true
+        with:
+          pattern: e2e-*
+          path: dist/e2e-in
       - run: ci/run.sh test
       - if: always()
         env:
