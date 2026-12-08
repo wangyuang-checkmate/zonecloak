@@ -41,6 +41,10 @@ public protocol AgentHost: AgentRestoreHost {
     func readAgentJob(completion: @escaping (AgentJob) -> Void)
     /// Has launchd start its job's agent now (`launchctl kickstart`). `false` when launchd refused.
     func kickstartAgentJob() -> Bool
+    /// Has launchd load its job for the agent, from the job's file (`launchctl bootstrap`), for a
+    /// job switched on that launchd has not loaded (0.4.1, `LaunchPolicy.jobStartsTheAgent`).
+    /// `false` when launchd refused.
+    func bootstrapAgentJob() -> Bool
     /// Whether the agent's window is on the screen.
     func windowIsOpen() -> Bool
     /// Ends this process, which has left the agent to launchd's job and holds the state directory
@@ -197,6 +201,10 @@ public final class AgentService {
     private var jobLookPending = false
     /// When launchd's job is looked at again, and what launchd said to this agent's kickstarts.
     private var jobLooks = LaunchPolicy.JobLooks()
+    /// launchd's job as this agent last looked at it; `nil` before the first look.
+    private var lastJob: AgentJob?
+    /// At the last look, this agent could not leave yet (`waitsForItself`).
+    private var waitedForItself = false
     /// What the window started and has no answer to yet: an administrator's request (its prompt
     /// may be on the screen), apps that were quit to be opened again, the helper's self-test.
     /// While there is one, this agent does not leave the agent to launchd's job (`mayLeaveToJob`):
@@ -362,31 +370,46 @@ public final class AgentService {
         if installedAsShown != shown { onChange?() }
     }
 
-    /// An agent that launchd did not start looks whether launchd's job runs the agent for this
-    /// state directory by now, and leaves the agent to it then (review WINDOW-4): the installer
-    /// ran while a copy opened from the download was running, or the job was switched on again in
-    /// Login Items. The job is loaded some time after the helper's pin file is there, hence a look
-    /// with every look for the helper and not only at its arrival, until the same answer has come
-    /// for a minute; from then on once a minute (`LaunchPolicy.JobLooks`: each look runs launchctl
-    /// twice, and this agent may run for days next to a job that is switched off).
-    /// `LaunchPolicy.whileRunning` decides; while the job does not run the agent nothing changes.
+    /// An agent that launchd did not start looks where launchd's job stands, and leaves the agent
+    /// to it once it runs one for this state directory (review WINDOW-4): the installer ran while a
+    /// copy opened from the download was running, or the job was switched on again in Login Items.
+    /// The job is loaded some time after the helper's pin file is there, hence a look with every
+    /// look for the helper and not only at its arrival, until the same answer has come for a
+    /// minute; from then on once a minute (`LaunchPolicy.JobLooks`: each look runs launchctl twice,
+    /// and this agent may run for days next to a job that is switched off).
+    ///
+    /// 0.4.1 (U15.1 A): looking and leaving are apart. It looks also while it may not leave (it
+    /// holds the apps it stopped itself, or owes an answer), so that what the window says of the
+    /// job stays current (`jobStanding`); it leaves only as `LaunchPolicy.whileRunning` says, with
+    /// every one of its conditions as before.
     private func lookAtJob(_ time: AgentTime) {
-        guard mayLeaveToJob(jobRunsTheAgent: true, windowIsOpen: false) != .runAsAgent, !jobLookPending else { return }
+        noteJobStanding()
+        guard !agent.startedByLaunchd, helperIsInstalled, !leftToJob, !quitting, !jobLookPending else { return }
+        // What kept it here is over: the job is looked at now, not at the slow pace.
+        let waits = waitsForItself
+        if waitedForItself, !waits { jobLooks.freeToLeave() }
+        waitedForItself = waits
         // The installer writing the job's file anew is worth a look now, however slow the looks
         // had become: it waits only so long for this copy to leave.
-        jobLooks.note(fileStamp: jobFileStamp())
+        jobLooks.note(fileStamp: jobFileStamp(), wall: time.wall)
         guard jobLooks.due(at: time.mono) else { return }
         jobLookPending = true
         host.readAgentJob { [weak self] job in
             guard let self = self else { return }
             self.jobLookPending = false
-            self.leaveToJobIfDue(job)
+            self.lookedAtJob(job)
         }
+    }
+
+    /// This agent may not leave the agent to launchd's job yet, whatever the job does: it holds the
+    /// protected apps stopped itself, or owes somebody an answer (`LaunchPolicy.whileRunning`).
+    private var waitsForItself: Bool {
+        ownRules != nil || !state.ownFreeze.records.isEmpty || owesAnswers
     }
 
     /// What `LaunchPolicy.whileRunning` says of this agent as it stands, given what the job does.
     private func mayLeaveToJob(jobRunsTheAgent: Bool, windowIsOpen: Bool) -> LaunchPolicy.FirstStart {
-        guard !leftToJob, !jobLooks.givenUp, !quitting else { return .runAsAgent }
+        guard !leftToJob, !quitting else { return .runAsAgent }
         return LaunchPolicy.whileRunning(startedByLaunchd: agent.startedByLaunchd, helperInstalled: helperIsInstalled,
                                          jobRunsTheAgent: jobRunsTheAgent,
                                          holdsAppsItself: ownRules != nil || !state.ownFreeze.records.isEmpty,
@@ -410,31 +433,77 @@ public final class AgentService {
         windowOperations = max(0, windowOperations - 1)
     }
 
-    /// Leaves the agent to launchd's job when that job runs one for this state directory: the
-    /// state goes to disk for the job's agent, then the hand-over as at a start
-    /// (`LaunchPolicy.leaveToJob`), and the host ends the process. Should launchd refuse, this
-    /// agent goes on as before and tries again after a pause, a few times in one run
-    /// (`LaunchPolicy.JobLooks`): the refusal may be of that moment, the installer taking the job
-    /// out of launchd between the look and the kickstart.
+    /// Where launchd's job stands for this agent, from its last look (`LaunchPolicy.jobStanding`),
+    /// handed to the protection loop (what the window says goes by it) and written to the log
+    /// whenever it changes: its name only, no path.
+    private func noteJobStanding() {
+        let reading = lastJob.map { LaunchPolicy.JobReading($0, stateHome: store.home, homeDirectory: host.userHome) }
+        let standing = LaunchPolicy.jobStanding(startedByLaunchd: agent.startedByLaunchd, reading: reading, waitsForItself: waitsForItself,
+                                                mayHandOver: helperIsInstalled && !quitting && !leftToJob,
+                                                refused: jobLooks.standsRefused)
+        guard agent.note(jobStanding: standing) else { return }
+        host.log("launchd's job for the agent: \(standing.rawValue)")
+        onChange?()
+    }
+
+    /// Where launchd's job stands, as this agent last measured it.
+    public var jobStanding: LaunchPolicy.JobStanding { agent.jobStanding }
+
+    /// The window was opened (0.4.1): what it says of launchd's job is looked at again now, and
+    /// launchd may be asked at once, whatever it refused before.
+    public func windowShown() {
+        lookAtJobNow()
+    }
+
+    /// The user asked to check launchd's job again ("Check Again", `WindowEffect.checkAgentJob`).
+    public func checkAgentJobAgain() {
+        lookAtJobNow()
+    }
+
+    private func lookAtJobNow() {
+        guard !agent.startedByLaunchd, !leftToJob, !quitting else { return }
+        jobLooks.lookNow()
+        // With the next step, as with every look for the helper: never from inside the caller.
+        nextHelperLook = min(nextHelperLook, host.now().mono)
+        host.scheduleWake(atMono: host.now().mono)
+    }
+
+    /// What a look at launchd's job found: where the job stands, and whether this agent leaves the
+    /// agent to it now. It does when the job runs one for this state directory, or can once loaded
+    /// and has been seen so for `LaunchPolicy.JobLooks.loadSettle`; when launchd is not within the
+    /// pause after a refusal; and when `LaunchPolicy.whileRunning` lets it. The state goes to disk
+    /// for the job's agent, then the hand-over as at a start (`LaunchPolicy.leaveToJob`), and the
+    /// host ends the process. Should launchd refuse, this agent goes on as before and asks again
+    /// after a pause, longer each time and never for good (`LaunchPolicy.JobLooks`): the refusal
+    /// may be of that moment, the installer taking the job out of launchd between the look and the
+    /// kickstart.
     ///
     /// This agent held the state directory while the job was read, so a job seen running is not
     /// taken at its word (`heldAtTheRead`).
-    private func leaveToJobIfDue(_ job: AgentJob) {
-        let runs = LaunchPolicy.jobRunsTheAgent(job, stateHome: store.home, homeDirectory: host.userHome)
-        jobLooks.found(job, runsTheAgent: runs, at: host.now().mono)
-        guard case .leaveToJob(let askForWindow) = mayLeaveToJob(jobRunsTheAgent: runs, windowIsOpen: host.windowIsOpen()),
+    private func lookedAtJob(_ job: AgentJob) {
+        guard !leftToJob, !quitting else { return }
+        let mono = host.now().mono
+        lastJob = job
+        let canTakeOver = LaunchPolicy.jobCanRunTheAgent(job, stateHome: store.home, homeDirectory: host.userHome)
+        jobLooks.found(job, canTakeOver: canTakeOver, waiting: waitsForItself, at: mono)
+        defer { noteJobStanding() }
+        let startable = canTakeOver && jobLooks.mayStart(at: mono) && (job.loaded || jobLooks.loadSettled(at: mono))
+        guard case .leaveToJob(let askForWindow) = mayLeaveToJob(jobRunsTheAgent: startable, windowIsOpen: host.windowIsOpen()),
               save() else { return }
         let leaving = LaunchPolicy.leaveToJob(store: store, job: job, askForWindow: askForWindow, origin: .plain, heldAtTheRead: true,
-                                              kickstart: { [host] in host.kickstartAgentJob() }, now: { [host] in host.now().wall },
-                                              sleep: pause)
+                                              kickstart: { [host] in host.kickstartAgentJob() },
+                                              bootstrap: { [host] in host.bootstrapAgentJob() },
+                                              now: { [host] in host.now().wall }, sleep: pause)
         switch leaving {
         case .stays:
             jobLooks.refused(at: host.now().mono)
-            host.log("launchd did not start its job: this process stays the agent, and "
-                     + (jobLooks.givenUp ? "does not ask again in this run" : jobLooks.refusals == 1 ? "asks again shortly" : "asks again in a minute"))
+            let pause = Int(jobLooks.currentPause ?? 0)
+            host.log("launchd did not " + (job.loaded ? "start" : "load") + " its job: this process stays the agent, and asks again in \(pause) s")
         case .left(let asked):
             stopForGood()
-            host.log("launchd's job runs the agent for this state directory now: this process leaves" + (asked ? ", and asks it for its window" : ""))
+            host.log((job.loaded ? "launchd's job runs the agent for this state directory now"
+                                 : "launchd's job was switched on but not loaded, and is loaded now")
+                     + ": this process leaves" + (asked ? ", and asks it for its window" : ""))
             host.leaveToJob(askedForWindow: asked)
         case .lost(_, let asked):
             stopForGood()
@@ -764,6 +833,9 @@ public final class AgentService {
     /// The user's switches for what the agent does by itself (`WindowEffect.setAutomation`), kept
     /// in the agent's state from now on.
     public func setAutomation(_ settings: AutomationSettings) {
+        // The switches this version shows; what a later version wrote next to them stays.
+        var settings = settings
+        settings.unknownFields = state.automation.unknownFields
         guard settings != state.automation else { return }
         state.automation = settings
         save()
@@ -1069,7 +1141,7 @@ public final class AgentService {
             clean = false
         }
         state.fixes.record.forget(forget)
-        if state.fixes.record.entries.isEmpty { state.fixes = AgentFixState() }
+        if state.fixes.record.entries.isEmpty { state.fixes = state.fixes.afreshKeepingLaterVersions }
         if (try? store.saveAgentState(state)) == nil { clean = false }
 
         // What 0.2.x left.

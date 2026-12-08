@@ -27,6 +27,10 @@ public enum CLIClient {
         /// Has launchd start the job's agent now (`launchctl kickstart`). `false` when launchd
         /// refused. Not called for a job whose process runs already (`AgentJob.running`).
         public var kickstartJob: () -> Bool
+        /// Has launchd load the job from its file (`launchctl bootstrap`); `false` when launchd
+        /// refused (`LaunchPolicy.jobStartsTheAgent`). Never called here as things stand: a command
+        /// line leaves only a job launchd has loaded to start the agent (`jobRunsTheAgent`).
+        public var bootstrapJob: () -> Bool
         /// Starts the app this command line belongs to, as a new instance (when launchd's job does
         /// not run the agent, or launchd refused). `false` when that failed.
         public var startApp: () -> Bool
@@ -42,6 +46,7 @@ public enum CLIClient {
                     homeDirectory: String = NSHomeDirectory(),
                     agentJob: @escaping () -> AgentJob = { .notInstalled },
                     kickstartJob: @escaping () -> Bool = { false },
+                    bootstrapJob: @escaping () -> Bool = { false },
                     startApp: @escaping () -> Bool,
                     restoreOffline: @escaping (Store) -> CLIResponse) {
             self.arguments = arguments
@@ -56,6 +61,7 @@ public enum CLIClient {
             self.homeDirectory = homeDirectory
             self.agentJob = agentJob
             self.kickstartJob = kickstartJob
+            self.bootstrapJob = bootstrapJob
             self.startApp = startApp
             self.restoreOffline = restoreOffline
         }
@@ -127,7 +133,7 @@ public enum CLIClient {
         func start() -> Bool {
             let job = environment.agentJob()
             if LaunchPolicy.jobRunsTheAgent(job, stateHome: store.home, homeDirectory: environment.homeDirectory),
-               LaunchPolicy.jobStartsTheAgent(job, kickstart: environment.kickstartJob) {
+               LaunchPolicy.jobStartsTheAgent(job, kickstart: environment.kickstartJob, bootstrap: environment.bootstrapJob) {
                 return true
             }
             return environment.startApp()

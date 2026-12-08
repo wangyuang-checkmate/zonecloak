@@ -14,6 +14,7 @@ public enum WindowSamples {
         "updateUpToDate", "updateAvailable", "updateWaiting", "updateInstalling", "updateInstalled", "updateFailedSwap",
         "updateRefused", "updateOffVPN",
         "suggestions", "multiSelect", "automationOff", "stoppedFollowingZone",
+        "agentJobOff", "agentJobNotLoaded", "agentJobHandingOver",
     ]
 
     /// The page each sample is about: where the window opens it.
@@ -110,12 +111,13 @@ public enum WindowSamples {
 
     // swiftlint:disable:next function_parameter_count
     static func input(_ helper: HelperStatus?, client: ClientObservation? = client(), exit: ExitFollowStatus = .confirmed("Asia/Tokyo"),
-                      dnsFakeIP: Bool? = true, silent: Double? = nil, loginItem: Bool? = true, restart: [BundleID] = [],
+                      dnsFakeIP: Bool? = true, silent: Double? = nil, job: LaunchPolicy.JobStanding? = .isTheJob,
+                      restart: [BundleID] = [],
                       evidence: ExitProposalSubmission.Evidence? = .throughNode,
                       agentFixes: [FixID: FixStatus] = [.regionFollowsExit: .applied, .cityKeysRemoved: .applied],
                       installed helperInstalled: Bool? = true, holdsApps: Bool = true, exitNotTaken: Bool = false) -> WindowInput03 {
         let protection = ProtectionSnapshot(helper: helper, client: client, exit: exit, dnsFakeIP: dnsFakeIP, helperSilentFor: silent,
-                                            agentIsLoginItem: loginItem, appsToRestart: restart, agentHoldsApps: holdsApps,
+                                            agentJob: job, appsToRestart: restart, agentHoldsApps: holdsApps,
                                             helperInstalled: helperInstalled, exitNotTaken: exitNotTaken)
         return WindowInput03(protection: protection, helper: helper, client: client, dnsFakeIP: dnsFakeIP, exitEvidence: evidence,
                              agentFixes: agentFixes, installed: installed, zones: zones, version: "0.3.0", language: .en,
@@ -239,8 +241,19 @@ public enum WindowSamples {
                          client: ClientObservation(running: ["clash-verge-rev"], status: .locked), exit: .unconfirmed,
                          dnsFakeIP: nil, evidence: nil)
         case "loginNeedsApproval":
-            // The agent was not started as the login item: the Overview says what to do about it.
-            made = input(helper(), loginItem: false)
+            // launchd's job for the agent is switched off in Login Items: the Overview says what to do about it.
+            made = input(helper(), job: .switchedOff)
+        case "agentJobOff":
+            // The same, as 0.4.1 measures it: the listing says the job is switched off.
+            made = input(helper(), job: .switchedOff)
+        case "agentJobNotLoaded":
+            // Switched on, and launchd has not loaded it (it would at the next login), or refused to
+            // start it: log out and in, and the button to look again.
+            made = input(helper(), job: .notLoaded)
+        case "agentJobHandingOver":
+            // A copy opened by hand while launchd's job can run the agent: it leaves the agent to the
+            // job as soon as it may, and asks for nothing meanwhile.
+            made = input(helper(), job: .handingOver)
         case "fixes":
             made = input(helper(fixes: [.locationServicesOff: .applied, .cityKeysRemoved: .applied, .genericComputerName: .notWanted,
                                         .ipv6OffOnPhysical: .cannotOnThisMac, .ipconfigVerboseOff: .pending, .automaticZoneOff: .applied]),

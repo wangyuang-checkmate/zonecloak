@@ -379,6 +379,8 @@ public enum WindowModel {
 
         case .checkExitNow:
             return [.checkExit]
+        case .checkAgentJob:
+            return [.checkAgentJob]
         case .restartApps(let apps):
             guard !apps.isEmpty else { return [] }
             // A stopped app cannot answer a request to quit: the restart waits until they run.
@@ -478,7 +480,7 @@ public enum WindowModel {
             case .unreachable: say(.msgRestartNotDone, .attention)
             case .text(let code, let output): show(&ui, code, output)
             }
-        case .runSelfTest, .checkExit, .dismissMigrationNotes:
+        case .runSelfTest, .checkExit, .checkAgentJob, .dismissMigrationNotes:
             switch answer {
             case .done: break
             case .refused: say(.msgRefused, .problem)
@@ -788,6 +790,8 @@ struct Page {
         case .install: return "install"
         case .enableHelperInLoginItems: return "helper"
         case .enableAgentInLoginItems: return "agent"
+        case .agentJobNotRunning: return "agentjob"
+        case .restoreAgentJob: return "agentjobmissing"
         case .reinstall: return "reinstall"
         case .connectVPN: return "connect"
         case .turnOnTUN: return "tun"
@@ -869,17 +873,15 @@ struct Page {
         let client = ["client": clientName ?? t(.adYourClient)]
         switch item {
         case .install:
-            var actions: [ActionItem] = []
-            if let command = installCommand {
-                actions.append(ActionItem(id: base + ".copy", title: t(.btnCopyCommand), action: .copy(command), style: .prominent))
-                // Where the command is pasted: one click instead of looking for it in Utilities.
-                actions.append(ActionItem(id: base + ".terminal", title: t(.btnOpenTerminal), action: .openApp(path: WindowModel.terminalPath)))
-            }
-            if let address = WindowModel.releasesAddress(repository: input.repository) {
-                actions.append(ActionItem(id: base + ".releases", title: t(.wOpenReleases), action: .openURL(address)))
-            }
             // Without a command there is nothing to copy: the text says what to run instead.
-            return note(.adInstallTitle, installCommand == nil ? .adInstallTextNoCommand : .adInstallText, actions)
+            return note(.adInstallTitle, installCommand == nil ? .adInstallTextNoCommand : .adInstallText, installActions(base))
+        case .restoreAgentJob:
+            // The same command puts the job back (0.4.1): the same buttons as for installing.
+            return note(.adJobMissingTitle, installCommand == nil ? .adJobMissingTextNoCommand : .adJobMissingText, installActions(base))
+        case .agentJobNotRunning:
+            return note(.adJobNotRunningTitle, .adJobNotRunningText, [
+                loginItems, ActionItem(id: base + ".check", title: t(.btnCheckAgain), action: .checkAgentJob),
+            ])
         case .exitNotTaken:
             // After another node was chosen: a client nobody can read does not tell the agent, and
             // Check Now saves waiting for the next check.
@@ -936,6 +938,21 @@ struct Page {
             // Worded above; this is only reached if that changes.
             return note(.adConnectTitle, .adConnectText, inClient, client)
         }
+    }
+
+    /// The buttons that install: copy the install command and open Terminal (when this build has
+    /// a command to show), and the releases page.
+    private func installActions(_ base: String) -> [ActionItem] {
+        var actions: [ActionItem] = []
+        if let command = installCommand {
+            actions.append(ActionItem(id: base + ".copy", title: t(.btnCopyCommand), action: .copy(command), style: .prominent))
+            // Where the command is pasted: one click instead of looking for it in Utilities.
+            actions.append(ActionItem(id: base + ".terminal", title: t(.btnOpenTerminal), action: .openApp(path: WindowModel.terminalPath)))
+        }
+        if let address = WindowModel.releasesAddress(repository: input.repository) {
+            actions.append(ActionItem(id: base + ".releases", title: t(.wOpenReleases), action: .openURL(address)))
+        }
+        return actions
     }
 
     /// Whether the agent may measure the exit now, as it decides it itself

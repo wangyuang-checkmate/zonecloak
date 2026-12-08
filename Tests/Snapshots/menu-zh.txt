@@ -360,3 +360,26 @@ ZoneCloak：受保护的应用已冻结
 打开 ZoneCloak…
 ---
 退出 ZoneCloak…
+
+=== agentJobOff ===
+ZoneCloak：已受保护
+⚠ 在“登录项”里允许 ZoneCloak
+---
+打开 ZoneCloak…
+---
+退出 ZoneCloak…
+
+=== agentJobNotLoaded ===
+ZoneCloak：已受保护
+⚠ 让 ZoneCloak 的后台任务重新运行
+---
+打开 ZoneCloak…
+---
+退出 ZoneCloak…
+
+=== agentJobHandingOver ===
+ZoneCloak：已受保护
+---
+打开 ZoneCloak…
+---
+退出 ZoneCloak…

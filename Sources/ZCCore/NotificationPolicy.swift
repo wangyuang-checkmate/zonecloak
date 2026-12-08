@@ -302,6 +302,8 @@ public enum NotificationPolicy {
         case .install: key = .adInstallTitle
         case .enableHelperInLoginItems: key = .adHelperTitle
         case .enableAgentInLoginItems: key = .adAgentTitle
+        case .agentJobNotRunning: key = .adJobNotRunningTitle
+        case .restoreAgentJob: key = .adJobMissingTitle
         case .reinstall: key = .adReinstallTitle
         case .connectVPN: key = .adConnectTitle
         case .turnOnTUN: key = .adTUNTitle

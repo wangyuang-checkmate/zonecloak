@@ -353,7 +353,8 @@ final class AgentInstallationTests: XCTestCase {
         let file = launchdsJob().file
         let jobs: [(AgentJob, String)] = [
             (.notInstalled, "no job"),
-            (AgentJob(file: file, loaded: false, switchedOff: false), "launchd does not have it"),
+            (AgentJob(file: file, loaded: false, switchedOff: true), "launchd does not have it, and it is switched off"),
+            (AgentJob(file: file, loaded: false, switchedOff: nil), "launchd does not have it, and its switch cannot be read"),
             (AgentJob(file: file, loaded: true, switchedOff: true, running: true), "switched off"),
             (AgentJob(file: file, loaded: true, switchedOff: nil, running: true), "whether it is switched off cannot be read"),
             (AgentJob(file: AgentJobFile(program: "/bin/sh"), loaded: true, switchedOff: false, running: true), "it runs another state directory"),
@@ -375,6 +376,7 @@ final class AgentInstallationTests: XCTestCase {
             XCTAssertGreaterThan(host.sent.count, sent, "\(why): it goes on as the agent")
         }
         XCTAssertEqual(host.kickstarts, 0)
+        XCTAssertEqual(host.bootstraps, 0)
         XCTAssertEqual(host.leftToJob.count, 0)
         XCTAssertEqual(waiting(), [])
     }
@@ -397,7 +399,18 @@ final class AgentInstallationTests: XCTestCase {
         advance(agent, 120)
         XCTAssertEqual(host.jobLooks, 0)
         XCTAssertFalse(agent.leftToJob)
+        // 0.4.1 (U15.1 A): it is the job, and the window asks nothing of Login Items.
+        XCTAssertEqual(agent.jobStanding, .isTheJob)
+        XCTAssertTrue(agent.snapshot.whatToDo.filter(jobAdvice.contains).isEmpty, "\(agent.snapshot.whatToDo)")
+        agent.windowShown()
+        agent.checkAgentJobAgain()
+        advance(agent, 10)
+        XCTAssertEqual(host.jobLooks, 0, "nothing to look at, however often the window is opened")
+        XCTAssertEqual(host.kickstarts + host.bootstraps, 0)
     }
+
+    /// What the window says about launchd's job (0.4.1, U15.1 A).
+    private let jobAdvice: Set<Advice> = [.enableAgentInLoginItems, .agentJobNotRunning, .restoreAgentJob]
 
     func testAnInstalledCopyOpenedByHandLeavesOnceTheJobIsSwitchedOnAgain() {
         // The job was switched off in Login Items, the app opened by hand: it is the agent
@@ -418,7 +431,7 @@ final class AgentInstallationTests: XCTestCase {
         XCTAssertEqual(host.leftToJob.first?.askedForWindow, true)
     }
 
-    func testAJobLaunchdRefusesToStartLeavesThisCopyTheAgent() {
+    func testAJobLaunchdRefusesToStartLeavesThisCopyTheAgentAndIsAskedAgainLaterEachTimeWithoutEnd() {
         let agent = copyFromTheDownload()
         installHelper()
         host.agentJob = launchdsJob()
@@ -429,38 +442,184 @@ final class AgentInstallationTests: XCTestCase {
         XCTAssertTrue(store.holdsLock, "it took the state directory again")
         XCTAssertEqual(waiting(), [], "the wish for a window that is open here is taken back")
         XCTAssertEqual(host.leftToJob.count, 0)
-        let shortly = "launchd did not start its job: this process stays the agent, and asks again shortly"
-        let again = "launchd did not start its job: this process stays the agent, and asks again in a minute"
-        XCTAssertTrue(host.lines.contains(shortly), "\(host.lines)")
+        func again(_ seconds: Int) -> String { "launchd did not start its job: this process stays the agent, and asks again in \(seconds) s" }
+        XCTAssertTrue(host.lines.contains(again(10)), "\(host.lines)")
+        // What the window says: the job does not run, with what to do about it.
+        XCTAssertEqual(agent.jobStanding, .refused)
+        XCTAssertTrue(agent.snapshot.whatToDo.contains(.agentJobNotRunning), "\(agent.snapshot.whatToDo)")
+        XCTAssertFalse(agent.snapshot.whatToDo.contains(.enableAgentInLoginItems), "it is switched on")
+        XCTAssertTrue(host.lines.contains("launchd's job for the agent: refused"), "\(host.lines)")
         // It goes on as the agent, and leaves launchd alone for some seconds: the refusal may be
-        // the installer's, which waits some twenty for this copy to leave.
+        // the installer's, which waits some twenty for this copy to leave. The job is still looked
+        // at meanwhile, so that the window says what is true.
         let sent = host.sent.count
         let looks = host.jobLooks
         advance(agent, 8)
         XCTAssertGreaterThan(host.sent.count, sent)
         XCTAssertEqual(host.kickstarts, 1)
-        XCTAssertEqual(host.jobLooks, looks)
+        XCTAssertGreaterThan(host.jobLooks, looks)
         advance(agent, 7)
         XCTAssertEqual(host.kickstarts, 2)
-        XCTAssertEqual(host.jobLooks, looks + 1)
-        // Refused again: once a minute from here, three times at most in this run.
-        advance(agent, 50)
-        XCTAssertEqual(host.kickstarts, 2)
-        advance(agent, 15)
-        XCTAssertEqual(host.kickstarts, 3)
-        advance(agent, 70)
-        XCTAssertEqual(host.kickstarts, 4)
-        XCTAssertEqual(host.lines.filter { $0 == shortly }.count, 1)
-        XCTAssertEqual(host.lines.filter { $0 == again }.count, 2)
-        XCTAssertTrue(host.lines.contains("launchd did not start its job: this process stays the agent, and does not ask again in this run"),
-                      "\(host.lines)")
-        let after = host.jobLooks
-        advance(agent, 1_200)
-        XCTAssertEqual(host.kickstarts, 4, "launchd is left alone for the rest of this run")
-        XCTAssertEqual(host.jobLooks, after)
+        // Refused again: a minute on, five minutes on, then every fifteen minutes, without end.
+        // Up to 0.4.0 the fourth refusal was the last for the rest of the run.
+        for (wait, kickstarts) in [(50.0, 2), (10, 3), (290, 3), (10, 4), (890, 4), (10, 5), (890, 5), (10, 6)] {
+            advance(agent, wait)
+            XCTAssertEqual(host.kickstarts, kickstarts, "after another \(wait) s")
+        }
+        XCTAssertEqual(host.lines.filter { $0 == again(10) }.count, 1)
+        XCTAssertEqual(host.lines.filter { $0 == again(60) }.count, 1)
+        XCTAssertEqual(host.lines.filter { $0 == again(300) }.count, 1)
+        XCTAssertEqual(host.lines.filter { $0 == again(900) }.count, 3)
+        XCTAssertFalse(host.lines.contains { $0.contains("does not ask again") }, "\(host.lines)")
         XCTAssertFalse(agent.leftToJob)
         XCTAssertTrue(store.holdsLock)
         XCTAssertEqual(waiting(), [])
+        XCTAssertEqual(agent.jobStanding, .refused)
+    }
+
+    func testAfterFourRefusalsAnotherAnswerFromLaunchdIsTakenAtOnce() {
+        // Refused four times (the last pause fifteen minutes), then switched off and on again in
+        // Login Items: launchd is asked within a look of it, not after the pause.
+        let agent = copyFromTheDownload()
+        installHelper()
+        host.agentJob = launchdsJob()
+        host.launchdRefuses = true
+        advance(agent, 6 + 15 + 60 + 300)
+        XCTAssertEqual(host.kickstarts, 4)
+        XCTAssertEqual(agent.jobStanding, .refused)
+        var off = launchdsJob()
+        off.switchedOff = true
+        host.agentJob = off
+        advance(agent, 65)
+        XCTAssertEqual(agent.jobStanding, .switchedOff)
+        XCTAssertTrue(agent.snapshot.whatToDo.contains(.enableAgentInLoginItems))
+        XCTAssertFalse(agent.snapshot.whatToDo.contains(.agentJobNotRunning))
+        host.launchdRefuses = false
+        host.agentJob = launchdsJob()
+        advance(agent, 6)
+        XCTAssertEqual(host.kickstarts, 5)
+        XCTAssertTrue(agent.leftToJob, "the switch turned on again: asked at once")
+        XCTAssertEqual(host.leftToJob.first?.askedForWindow, true)
+    }
+
+    func testTheWindowOpenedOrCheckAgainAsksLaunchdAtOnceAfterARefusal() {
+        let agent = copyFromTheDownload()
+        installHelper()
+        host.agentJob = launchdsJob()
+        host.launchdRefuses = true
+        advance(agent, 6 + 15 + 60)
+        XCTAssertEqual(host.kickstarts, 3, "five minutes to the next try")
+        advance(agent, 30)
+        XCTAssertEqual(host.kickstarts, 3)
+        // "Check Again": the next look comes at once, and asks launchd.
+        agent.checkAgentJobAgain()
+        advance(agent, 1)
+        XCTAssertEqual(host.kickstarts, 4)
+        XCTAssertEqual(agent.jobStanding, .refused, "refused again")
+        advance(agent, 5)
+        XCTAssertEqual(host.kickstarts, 4, "the pause starts over")
+        // The window opened: the same.
+        host.launchdRefuses = false
+        agent.windowShown()
+        advance(agent, 1)
+        XCTAssertEqual(host.kickstarts, 5)
+        XCTAssertTrue(agent.leftToJob)
+    }
+
+    // MARK: A job switched on that launchd has not loaded (0.4.1, U15.1 A)
+
+    /// The job as the installer leaves it switched on, launchd not having loaded it (it would at the
+    /// next login): with `launchctl bootstrap` it runs the agent.
+    private func notLoadedJob(switchedOff: Bool? = false) -> AgentJob {
+        var job = launchdsJob()
+        job.loaded = false
+        job.switchedOff = switchedOff
+        return job
+    }
+
+    func testAJobSwitchedOnThatLaunchdHasNotLoadedIsLoadedOnceTheInstallerHadItsTimeAndThisCopyLeaves() {
+        host.agentJob = notLoadedJob()
+        host.windowOpen = true
+        var atBootstrap: (heldLock: Bool, waiting: [CLICommand])?
+        host.onBootstrap = { [unowned self] in atBootstrap = (self.store.holdsLock, self.waiting()) }
+        let agent = service()
+        advance(agent, 35)
+        XCTAssertEqual(host.bootstraps, 0, "the installer and the uninstaller load and unload the job themselves: left to them for a while")
+        XCTAssertEqual(agent.jobStanding, .handingOver)
+        XCTAssertTrue(agent.snapshot.whatToDo.filter(jobAdvice.contains).isEmpty, "\(agent.snapshot.whatToDo)")
+        advance(agent, 10)
+        XCTAssertEqual(host.bootstraps, 1)
+        XCTAssertEqual(host.kickstarts, 0, "launchd had nothing to kickstart")
+        XCTAssertTrue(agent.leftToJob)
+        // The order of `LaunchPolicy.leaveToJob`: the wish, the lock, then launchd.
+        XCTAssertEqual(atBootstrap?.heldLock, false)
+        XCTAssertEqual(atBootstrap?.waiting, [.showWindow(page: nil)])
+        XCTAssertEqual(host.leftToJob.first?.askedForWindow, true)
+        XCTAssertTrue(host.lines.contains("launchd's job was switched on but not loaded, and is loaded now: this process leaves, and asks it for its window"),
+                      "\(host.lines)")
+    }
+
+    func testAJobThatLaunchdRefusesToLoadIsAskedAgainLaterAndAtOnceWhenTheWindowIsOpened() {
+        host.agentJob = notLoadedJob()
+        host.launchdRefusesToLoad = true
+        let agent = service()
+        advance(agent, 45)
+        XCTAssertEqual(host.bootstraps, 1)
+        XCTAssertFalse(agent.leftToJob)
+        XCTAssertTrue(store.holdsLock)
+        XCTAssertEqual(agent.jobStanding, .refused)
+        XCTAssertTrue(agent.snapshot.whatToDo.contains(.agentJobNotRunning))
+        XCTAssertTrue(host.lines.contains("launchd did not load its job: this process stays the agent, and asks again in 10 s"), "\(host.lines)")
+        advance(agent, 10)
+        XCTAssertEqual(host.bootstraps, 2, "no new wait for the installer: the same job, seen so all along")
+        advance(agent, 30)
+        XCTAssertEqual(host.bootstraps, 2)
+        host.launchdRefusesToLoad = false
+        agent.windowShown()
+        advance(agent, 1)
+        XCTAssertEqual(host.bootstraps, 3)
+        XCTAssertTrue(agent.leftToJob)
+    }
+
+    private func neverLoaded(switchedOff: Bool?) -> AgentService {
+        host.agentJob = notLoadedJob(switchedOff: switchedOff)
+        let agent = service()
+        advance(agent, 300)
+        agent.windowShown()
+        agent.checkAgentJobAgain()
+        advance(agent, 300)
+        XCTAssertEqual(host.bootstraps, 0, "the user's switch is never overruled, nor guessed")
+        XCTAssertEqual(host.kickstarts, 0)
+        XCTAssertFalse(agent.leftToJob)
+        XCTAssertTrue(store.holdsLock)
+        XCTAssertFalse(agent.snapshot.whatToDo.contains(.agentJobNotRunning))
+        return agent
+    }
+
+    func testAJobSwitchedOffIsNeverLoadedAndTheWindowAsksForTheSwitch() {
+        let agent = neverLoaded(switchedOff: true)
+        XCTAssertEqual(agent.jobStanding, .switchedOff)
+        XCTAssertTrue(agent.snapshot.whatToDo.contains(.enableAgentInLoginItems))
+    }
+
+    func testAJobWhoseSwitchCannotBeReadIsNeverLoadedAndTheWindowSaysNothingOfIt() {
+        let agent = neverLoaded(switchedOff: nil)
+        XCTAssertEqual(agent.jobStanding, .unknown)
+        XCTAssertTrue(agent.snapshot.whatToDo.filter(jobAdvice.contains).isEmpty, "\(agent.snapshot.whatToDo)")
+    }
+
+    func testAnInstallationWithoutTheJobsFileSaysToPutItBack() {
+        host.agentJob = .notInstalled
+        let agent = service()
+        advance(agent, 10)
+        XCTAssertEqual(agent.jobStanding, .noJobFile)
+        XCTAssertTrue(agent.snapshot.whatToDo.contains(.restoreAgentJob), "\(agent.snapshot.whatToDo)")
+        XCTAssertTrue(host.lines.contains("launchd's job for the agent: noJobFile"), "\(host.lines)")
+        XCTAssertFalse(host.lines.contains { $0.contains("launchd's job for the agent") && $0.contains("/") }, "a name, no path")
+        // The installer puts it back: the advice goes, and this copy leaves.
+        host.agentJob = launchdsJob()
+        advance(agent, 66)
+        XCTAssertTrue(agent.leftToJob)
     }
 
     func testARefusalThatPassesDoesNotKeepThisCopyTheAgent() {
@@ -598,10 +757,16 @@ final class AgentInstallationTests: XCTestCase {
         XCTAssertTrue(agent.snapshot.agentFreezes)
         XCTAssertEqual(agent.state.ownFreeze.records.map(\.pid), [400])
         host.agentJob = launchdsJob()
+        let looks = host.jobLooks
         advance(agent, 60)
         XCTAssertFalse(agent.leftToJob)
         XCTAssertEqual(host.kickstarts, 0)
         XCTAssertEqual(host.signals.filter { !$0.stop }.count, 0, "nothing was let go")
+        // 0.4.1 (U15.1 A): it still looks, and the window says nothing of Login Items: the job runs
+        // the agent once this copy has let go of the apps.
+        XCTAssertGreaterThan(host.jobLooks, looks)
+        XCTAssertEqual(agent.jobStanding, .handingOver)
+        XCTAssertTrue(agent.snapshot.whatToDo.filter(jobAdvice.contains).isEmpty, "\(agent.snapshot.whatToDo)")
         // The helper answers again and holds the apps: now this copy leaves.
         host.helperAnswers = true
         advance(agent, 12)
@@ -859,5 +1024,95 @@ final class AgentInstallationTests: XCTestCase {
         for read in reads {
             XCTAssertEqual(read.installation == .installed, read.requirement != nil, "\(read)")
         }
+    }
+}
+
+// MARK: Adversarial review of 0.4.1 A (launchd's job as measured)
+
+extension AgentInstallationTests {
+    /// A job switched on that launchd keeps refusing to load: the tries pause 60 s, 5 min, 15 min,
+    /// and the looks in between come at the slow pace (once a minute), as next to a job switched
+    /// off. Each look runs launchctl twice, and this copy may run like this for days.
+    func testAJobLaunchdKeepsRefusingToLoadIsLookedAtAboutOnceAMinuteBetweenTries() {
+        host.agentJob = notLoadedJob()
+        host.launchdRefusesToLoad = true
+        let agent = service()
+        advance(agent, 45)
+        XCTAssertEqual(host.bootstraps, 1)
+        advance(agent, 120)
+        let looks = host.jobLooks
+        let tries = host.bootstraps
+        advance(agent, 1_200)
+        let triesSince = host.bootstraps - tries
+        XCTAssertLessThanOrEqual(triesSince, 3, "60 s, 5 min, 15 min")
+        XCTAssertLessThanOrEqual(host.jobLooks - looks, 20 + 2 * triesSince + 2,
+                                 "20 minutes: about once a minute, plus a look at the end of each pause")
+        XCTAssertFalse(agent.leftToJob)
+    }
+
+    /// Holding the apps it stopped itself (the helper silent), next to a job switched on that
+    /// launchd has not loaded: it may not leave, possibly for hours, and the answer does not
+    /// change. The looks slow down to once a minute, as for a loaded job in the same case.
+    func testWhileItHoldsTheAppsNextToAJobNotLoadedItLooksAboutOnceAMinute() {
+        host.table = [ProcessEntry(pid: 400, ppid: 1, uid: 501, executablePath: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+                                   name: "Google Chrome", startTime: 10)]
+        host.windowOpen = true
+        let agent = service()
+        advance(agent, 6)
+        host.helperAnswers = false
+        advance(agent, 25)
+        XCTAssertTrue(agent.snapshot.agentFreezes)
+        host.agentJob = notLoadedJob()
+        advance(agent, 120)
+        XCTAssertEqual(agent.jobStanding, .handingOver)
+        let looks = host.jobLooks
+        advance(agent, 600)
+        XCTAssertLessThanOrEqual(host.jobLooks - looks, 11, "once a minute while the answer stays the same")
+        XCTAssertEqual(host.bootstraps, 0)
+        XCTAssertFalse(agent.leftToJob)
+    }
+
+    /// The plan's check (U15.2 step 3, z3_login_item_again): switched on again in Login Items
+    /// without launchd loading it, the lock goes to launchd's agent within 90 seconds. The job's
+    /// file was written long ago (no installer at work), and this copy has run next to the job
+    /// switched off for a while, so its looks have slowed down.
+    func testAJobSwitchedOnAgainLongAfterItsFileWasWrittenIsLoadedWithin90Seconds() {
+        var off = notLoadedJob(switchedOff: true)
+        off.loaded = false
+        host.agentJob = off
+        jobFileWritten = 1_000
+        let agent = service()
+        advance(agent, 300)
+        // Right after a look (the unlucky moment).
+        let looks = host.jobLooks
+        var waited = 0.0
+        while host.jobLooks == looks, waited < 120 {
+            advance(agent, 1)
+            waited += 1
+        }
+        host.agentJob = notLoadedJob()
+        advance(agent, 90)
+        XCTAssertEqual(host.bootstraps, 1, "loaded within 90 s of the switch")
+        XCTAssertTrue(agent.leftToJob)
+    }
+
+    /// The window coming to the front after launchd refused: nothing changed, so the window keeps
+    /// saying the job does not run while the job is asked again; it does not drop the advice
+    /// (and log a hand-over) only to show it again a moment later.
+    func testTheWindowComingToTheFrontAfterARefusalDoesNotClaimAHandOver() {
+        let agent = copyFromTheDownload()
+        installHelper()
+        host.agentJob = launchdsJob()
+        host.launchdRefuses = true
+        advance(agent, 6 + 15 + 60)
+        XCTAssertEqual(agent.jobStanding, .refused)
+        var standings: [LaunchPolicy.JobStanding] = []
+        agent.onChange = { standings.append(agent.jobStanding) }
+        let lines = host.lines.count
+        agent.windowShown()
+        advance(agent, 6)
+        XCTAssertFalse(standings.contains(.handingOver), "\(standings)")
+        XCTAssertFalse(host.lines[lines...].contains("launchd's job for the agent: handingOver"), "\(host.lines[lines...])")
+        XCTAssertEqual(agent.jobStanding, .refused)
     }
 }
