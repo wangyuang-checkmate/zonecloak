@@ -22,7 +22,10 @@ public final class ClientReader {
 
     public init() {}
 
-    public func read(full: Bool) -> ClientObservation {
+    /// One read. A VPN with its own daemon among the clients the last discovery recognised is
+    /// asked as well, by its own tool (`DaemonVPNRunner`), at the same cadence and no more often;
+    /// `protectedApps` (the helper's list) is what its split-tunnel list is held against.
+    public func read(full: Bool, protectedApps: [ProtectedApp] = []) -> ClientObservation {
         let examination: ClientExamination
         if full || candidates.isEmpty {
             let found = ClientFacts.discover()
@@ -33,7 +36,17 @@ public final class ClientReader {
             examination = ClientFacts.examine(running: running, candidates: candidates)
         }
         believed = examination.believed
-        return examination.observation
+        guard let known = DaemonVPNProbe.client(among: running) else { return examination.observation }
+        return DaemonVPNProbe.combine(clashType: examination.observation,
+                                      daemon: DaemonVPNRunner.observe(known, protectedApps: protectedApps))
+    }
+
+    /// For a VPN with its own daemon, in place of `connections`: its status read again, and the
+    /// exit address its daemon stands behind (`DaemonVPNObservation.vouchedExit`); `nil` when
+    /// there is none, or the client is not (or no longer) one the last discovery recognised.
+    public func daemonExit(clientID: String, protectedApps: [ProtectedApp]) -> IPAddress? {
+        guard let known = running.first(where: { $0.id == clientID && $0.daemon != nil }) else { return nil }
+        return DaemonVPNRunner.observe(known, protectedApps: protectedApps)?.vouchedExit
     }
 
     /// The client's connections and proxies, for the evidence of an echo: from the interface the
