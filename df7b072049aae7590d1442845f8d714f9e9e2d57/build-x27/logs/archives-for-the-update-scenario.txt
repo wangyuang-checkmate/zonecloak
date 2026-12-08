@@ -1,0 +1,233 @@
+[15:20:39] packaging 9.0.0
+dist/stage/ZoneCloak.app/Contents/Info.plist: OK
+dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbe.app/Contents/Info.plist: OK
+dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app/Contents/Info.plist: OK
+dist/stage/ZoneCloak.app/Contents/Library/Helpers/dev.lumen.helper: replacing existing signature
+dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbe.app: replacing existing signature
+dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app: replacing existing signature
+dist/stage/ZoneCloak.app: replacing existing signature
+--prepared:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app
+--validated:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app
+--prepared:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbe.app
+--validated:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbe.app
+dist/stage/ZoneCloak.app: valid on disk
+dist/stage/ZoneCloak.app: satisfies its Designated Requirement
+dist/stage/ZoneCloak.app/Contents/Library/Helpers/dev.lumen.helper: valid on disk
+dist/stage/ZoneCloak.app/Contents/Library/Helpers/dev.lumen.helper: satisfies its Designated Requirement
+{
+ "builder": "x27",
+ "cdhash": {
+  "app": "eef18b18b45c08067ec30b57d9b7bf417d6d1cbc",
+  "helper": "bcdeac0364dcfc6edf1a6d5e4358bd29fce4863a"
+ },
+ "sdk": "27.2",
+ "sha256": "bf873a5cbf233a0ea7a03faf9ccfd9a93614eff851a5c6c4f43c043988d9c4b6",
+ "swift": "Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)",
+ "version": "9.0.0",
+ "xcode": "Xcode 27.2 Build version 27B52",
+ "zip": "ZoneCloak-9.0.0-x27.zip"
+}
+total 24864
+drwxr-xr-x  6 runner  staff       192 Dec  8 15:20 .
+drwxr-xr-x  3 runner  staff        96 Dec  8 15:20 ..
+-rw-r--r--  1 runner  staff       419 Dec  8 15:20 build-x27.json
+-rw-r--r--  1 runner  staff    101936 Dec  8 15:20 install.sh
+-rwxr-xr-x  1 runner  staff     54597 Dec  8 15:20 uninstall.sh
+-rw-r--r--  1 runner  staff  12025916 Dec  8 15:20 ZoneCloak-9.0.0-x27.zip
+[15:20:47] packaging 8.9.9
+dist/stage/ZoneCloak.app/Contents/Info.plist: OK
+dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbe.app/Contents/Info.plist: OK
+dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app/Contents/Info.plist: OK
+dist/stage/ZoneCloak.app/Contents/Library/Helpers/dev.lumen.helper: replacing existing signature
+dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbe.app: replacing existing signature
+dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app: replacing existing signature
+dist/stage/ZoneCloak.app: replacing existing signature
+--prepared:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app
+--validated:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app
+--prepared:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbe.app
+--validated:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbe.app
+dist/stage/ZoneCloak.app: valid on disk
+dist/stage/ZoneCloak.app: satisfies its Designated Requirement
+dist/stage/ZoneCloak.app/Contents/Library/Helpers/dev.lumen.helper: valid on disk
+dist/stage/ZoneCloak.app/Contents/Library/Helpers/dev.lumen.helper: satisfies its Designated Requirement
+{
+ "builder": "x27",
+ "cdhash": {
+  "app": "b55586802cb0f4e62eb7b988c38df0a591e627d8",
+  "helper": "bcdeac0364dcfc6edf1a6d5e4358bd29fce4863a"
+ },
+ "sdk": "27.2",
+ "sha256": "f9b074ec009b50d9a83c8bc6a2a97b183892a0d2ecf9cacfad41456209af77dc",
+ "swift": "Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)",
+ "version": "8.9.9",
+ "xcode": "Xcode 27.2 Build version 27B52",
+ "zip": "ZoneCloak-8.9.9-x27.zip"
+}
+total 24000
+drwxr-xr-x  6 runner  staff       192 Dec  8 15:20 .
+drwxr-xr-x  4 runner  staff       128 Dec  8 15:20 ..
+-rw-r--r--  1 runner  staff       419 Dec  8 15:20 build-x27.json
+-rw-r--r--  1 runner  staff    101936 Dec  8 15:20 install.sh
+-rwxr-xr-x  1 runner  staff     54597 Dec  8 15:20 uninstall.sh
+-rw-r--r--  1 runner  staff  12025924 Dec  8 15:20 ZoneCloak-8.9.9-x27.zip
+[15:20:59] packaging 9.1.0-dev
+dist/stage/ZoneCloak.app/Contents/Info.plist: OK
+dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbe.app/Contents/Info.plist: OK
+dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app/Contents/Info.plist: OK
+dist/stage/ZoneCloak.app/Contents/Library/Helpers/dev.lumen.helper: replacing existing signature
+dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbe.app: replacing existing signature
+dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app: replacing existing signature
+dist/stage/ZoneCloak.app: replacing existing signature
+--prepared:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbe.app
+--validated:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbe.app
+--prepared:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app
+--validated:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app
+dist/stage/ZoneCloak.app: valid on disk
+dist/stage/ZoneCloak.app: satisfies its Designated Requirement
+dist/stage/ZoneCloak.app/Contents/Library/Helpers/dev.lumen.helper: valid on disk
+dist/stage/ZoneCloak.app/Contents/Library/Helpers/dev.lumen.helper: satisfies its Designated Requirement
+{
+ "builder": "x27",
+ "cdhash": {
+  "app": "888ffafd2f81fcec50dbed3c425d9f7af80b9958",
+  "helper": "bcdeac0364dcfc6edf1a6d5e4358bd29fce4863a"
+ },
+ "sdk": "27.2",
+ "sha256": "e45aefaa669f1e9ea607eb54dc5140c33e569cb181b2ff9a2a8c2e1511e94014",
+ "swift": "Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)",
+ "version": "9.1.0-dev",
+ "xcode": "Xcode 27.2 Build version 27B52",
+ "zip": "ZoneCloak-9.1.0-dev-x27.zip"
+}
+total 24512
+drwxr-xr-x  6 runner  staff       192 Dec  8 15:21 .
+drwxr-xr-x  5 runner  staff       160 Dec  8 15:21 ..
+-rw-r--r--  1 runner  staff       427 Dec  8 15:21 build-x27.json
+-rw-r--r--  1 runner  staff    101952 Dec  8 15:21 install.sh
+-rwxr-xr-x  1 runner  staff     54597 Dec  8 15:21 uninstall.sh
+-rw-r--r--  1 runner  staff  12025920 Dec  8 15:21 ZoneCloak-9.1.0-dev-x27.zip
+[15:21:09] packaging 9.0.1
+dist/stage/ZoneCloak.app/Contents/Info.plist: OK
+dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbe.app/Contents/Info.plist: OK
+dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app/Contents/Info.plist: OK
+dist/stage/ZoneCloak.app/Contents/Library/Helpers/dev.lumen.helper: replacing existing signature
+dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbe.app: replacing existing signature
+dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app: replacing existing signature
+dist/stage/ZoneCloak.app: replacing existing signature
+--prepared:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app
+--validated:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app
+--prepared:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbe.app
+--validated:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbe.app
+dist/stage/ZoneCloak.app: valid on disk
+dist/stage/ZoneCloak.app: satisfies its Designated Requirement
+dist/stage/ZoneCloak.app/Contents/Library/Helpers/dev.lumen.helper: valid on disk
+dist/stage/ZoneCloak.app/Contents/Library/Helpers/dev.lumen.helper: satisfies its Designated Requirement
+{
+ "builder": "x27",
+ "cdhash": {
+  "app": "7a8af009aff66f3254ba6fffba2f2f5bc4ddb6e8",
+  "helper": "7011c87f4ef32365d4adf5a43391bf805d4b09da"
+ },
+ "sdk": "27.2",
+ "sha256": "db36bb4ec08007fa44ec08f72ebe6abb3d6479160060ac198e45f6da69bd0189",
+ "swift": "Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)",
+ "version": "9.0.1",
+ "xcode": "Xcode 27.2 Build version 27B52",
+ "zip": "ZoneCloak-9.0.1-x27.zip"
+}
+total 19672
+drwxr-xr-x  6 runner  staff      192 Dec  8 15:21 .
+drwxr-xr-x  6 runner  staff      192 Dec  8 15:21 ..
+-rw-r--r--  1 runner  staff      419 Dec  8 15:21 build-x27.json
+-rw-r--r--  1 runner  staff   101936 Dec  8 15:21 install.sh
+-rwxr-xr-x  1 runner  staff    54597 Dec  8 15:21 uninstall.sh
+-rw-r--r--  1 runner  staff  8989797 Dec  8 15:21 ZoneCloak-9.0.1-x27.zip
+{
+ "archives": {
+  "8.9.9": {
+   "bundle": true,
+   "cdhash": {
+    "app": "b55586802cb0f4e62eb7b988c38df0a591e627d8",
+    "helper": "bcdeac0364dcfc6edf1a6d5e4358bd29fce4863a"
+   },
+   "sha256": "f9b074ec009b50d9a83c8bc6a2a97b183892a0d2ecf9cacfad41456209af77dc",
+   "size": 12025924,
+   "zip": "ZoneCloak-8.9.9-x27.zip"
+  },
+  "9.0.0": {
+   "bundle": true,
+   "cdhash": {
+    "app": "eef18b18b45c08067ec30b57d9b7bf417d6d1cbc",
+    "helper": "bcdeac0364dcfc6edf1a6d5e4358bd29fce4863a"
+   },
+   "sha256": "bf873a5cbf233a0ea7a03faf9ccfd9a93614eff851a5c6c4f43c043988d9c4b6",
+   "size": 12025916,
+   "zip": "ZoneCloak-9.0.0-x27.zip"
+  },
+  "9.0.1": {
+   "bundle": true,
+   "cdhash": {
+    "app": "7a8af009aff66f3254ba6fffba2f2f5bc4ddb6e8",
+    "helper": "7011c87f4ef32365d4adf5a43391bf805d4b09da"
+   },
+   "sha256": "db36bb4ec08007fa44ec08f72ebe6abb3d6479160060ac198e45f6da69bd0189",
+   "size": 8989797,
+   "zip": "ZoneCloak-9.0.1-x27.zip"
+  },
+  "9.1.0-dev": {
+   "bundle": true,
+   "cdhash": {
+    "app": "888ffafd2f81fcec50dbed3c425d9f7af80b9958",
+    "helper": "bcdeac0364dcfc6edf1a6d5e4358bd29fce4863a"
+   },
+   "sha256": "e45aefaa669f1e9ea607eb54dc5140c33e569cb181b2ff9a2a8c2e1511e94014",
+   "size": 12025920,
+   "zip": "ZoneCloak-9.1.0-dev-x27.zip"
+  }
+ },
+ "builder": "x27",
+ "bundles": [
+  "ZoneCloak-8.9.9-x27.zip.sigstore.json",
+  "ZoneCloak-9.0.0-x27.zip.sigstore.json",
+  "ZoneCloak-9.0.1-x27.zip.sigstore.json",
+  "ZoneCloak-9.1.0-dev-x27.zip.sigstore.json",
+  "dev-as-release.sigstore.json",
+  "older-as-newer.sigstore.json",
+  "sig-forged-cert.sigstore.json",
+  "sig-other-key.sigstore.json",
+  "sig-other-payload.sigstore.json",
+  "wrong-subject.sigstore.json"
+ ],
+ "openssl": "/opt/homebrew/opt/openssl@3/bin/openssl",
+ "opensslVersion": "OpenSSL 3.5.9 29 Sep 2026 (Library: OpenSSL 3.5.9 29 Sep 2026)",
+ "schema": 1,
+ "status": "ok"
+}
+total 209536
+drwxr-xr-x  27 runner  staff       864 Dec  8 15:21 .
+drwxr-xr-x   6 runner  staff       192 Dec  8 15:21 ..
+-rw-r--r--   1 runner  staff       419 Dec  8 15:20 build-8.9.9-x27.json
+-rw-r--r--   1 runner  staff       419 Dec  8 15:20 build-9.0.0-x27.json
+-rw-r--r--   1 runner  staff       419 Dec  8 15:21 build-9.0.1-x27.json
+-rw-r--r--   1 runner  staff       427 Dec  8 15:21 build-9.1.0-dev-x27.json
+-rw-r--r--   1 runner  staff      8475 Dec  8 15:21 dev-as-release.sigstore.json
+-rw-r--r--   1 runner  staff      1848 Dec  8 15:21 e2e.json
+-rw-r--r--   1 runner  staff      8487 Dec  8 15:21 older-as-newer.sigstore.json
+-rw-r--r--   1 runner  staff  12025918 Dec  8 15:21 other-bytes.zip
+-rw-r--r--   1 runner  staff      8475 Dec  8 15:21 sig-forged-cert.sigstore.json
+-rw-r--r--   1 runner  staff  12025940 Dec  8 15:21 sig-forged-cert.zip
+-rw-r--r--   1 runner  staff      8487 Dec  8 15:21 sig-other-key.sigstore.json
+-rw-r--r--   1 runner  staff  12025938 Dec  8 15:21 sig-other-key.zip
+-rw-r--r--   1 runner  staff      8487 Dec  8 15:21 sig-other-payload.sigstore.json
+-rw-r--r--   1 runner  staff  12025942 Dec  8 15:21 sig-other-payload.zip
+-rw-r--r--   1 runner  staff  12025917 Dec  8 15:21 tampered.zip
+-rw-r--r--   1 runner  staff      1899 Dec  8 15:21 trust.json
+-rw-r--r--   1 runner  staff      8487 Dec  8 15:21 wrong-subject.sigstore.json
+-rw-r--r--   1 runner  staff  12025924 Dec  8 15:20 ZoneCloak-8.9.9-x27.zip
+-rw-r--r--   1 runner  staff      8487 Dec  8 15:21 ZoneCloak-8.9.9-x27.zip.sigstore.json
+-rw-r--r--   1 runner  staff  12025916 Dec  8 15:20 ZoneCloak-9.0.0-x27.zip
+-rw-r--r--   1 runner  staff      8487 Dec  8 15:21 ZoneCloak-9.0.0-x27.zip.sigstore.json
+-rw-r--r--   1 runner  staff   8989797 Dec  8 15:21 ZoneCloak-9.0.1-x27.zip
+-rw-r--r--   1 runner  staff      8475 Dec  8 15:21 ZoneCloak-9.0.1-x27.zip.sigstore.json
+-rw-r--r--   1 runner  staff  12025920 Dec  8 15:21 ZoneCloak-9.1.0-dev-x27.zip
+-rw-r--r--   1 runner  staff      8495 Dec  8 15:21 ZoneCloak-9.1.0-dev-x27.zip.sigstore.json
