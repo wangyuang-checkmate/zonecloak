@@ -3177,6 +3177,21 @@ class UninstallWithAppTests(UninstallTestCase):
         self.assertTrue(os.path.isdir(self.mac.state_dir))
         self.assertFalse(os.path.exists(self.app))
 
+    def test_state_directory_override_holding_the_agents_files_is_removed(self):
+        # Every file the agent writes there (Sources/ZCCore/AgentFiles.swift, UpdatePolicy.swift,
+        # the app's window mark and debug pictures), with the copies set aside and cut-short writes.
+        state = self.mac.make_state(os.path.join(self.mac.base, "agent home"))
+        for name in ("agent.json", "languages.json", "update.json", "migrated-protected.json", "window-opening",
+                     "agent.json.unreadable-1700000000", "languages.json.unreadable-1700000000",
+                     ".agent.json.4242.tmp", ".languages.json.4242.tmp", ".update.json.4242.tmp",
+                     ".migrated-protected.json.4242.tmp"):
+            write(os.path.join(state, name), "{}")
+        os.makedirs(os.path.join(state, "debug"))
+        write(os.path.join(state, "debug", "overview-content.png"), "")
+        run = self.uninstall(ZC_HOME=state)
+        self.assertEqual(run.code, 0, run.err)
+        self.assertFalse(os.path.exists(state))
+
     def test_relative_state_directory_override_is_ignored(self):
         # The app ignores a ZC_HOME that is not absolute and uses the usual place; so does this.
         run = self.uninstall(ZC_HOME="state")

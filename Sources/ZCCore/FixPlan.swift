@@ -340,6 +340,9 @@ public struct FixRecordEntry: Equatable, Codable, Sendable, CustomStringConverti
     public var ours: FixValue
     /// When the original was recorded.
     public var recordedAt: Timestamp
+    /// Fields a later version added to an entry this version can read, exactly as read (security
+    /// review 0.4.1): written back with the entry, never interpreted, never logged.
+    public internal(set) var unknownFields: [String: JSONValue] = [:]
 
     public init(fix: FixID, target: FixTarget, original: FixValue, ours: FixValue, recordedAt: Timestamp) {
         self.fix = fix
@@ -347,6 +350,33 @@ public struct FixRecordEntry: Equatable, Codable, Sendable, CustomStringConverti
         self.original = original
         self.ours = ours
         self.recordedAt = recordedAt
+    }
+
+    private enum CodingKeys: String, CodingKey, CaseIterable {
+        case fix, target, original, ours, recordedAt
+    }
+
+    private static let knownKeys = Set(CodingKeys.allCases.map(\.rawValue))
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        fix = try container.decode(FixID.self, forKey: .fix)
+        target = try container.decode(FixTarget.self, forKey: .target)
+        original = try container.decode(FixValue.self, forKey: .original)
+        ours = try container.decode(FixValue.self, forKey: .ours)
+        recordedAt = try container.decode(Timestamp.self, forKey: .recordedAt)
+        unknownFields = UnknownKeys.read(from: decoder, known: FixRecordEntry.knownKeys)
+    }
+
+    // As the synthesized form wrote it up to 0.4.0, then what a later version added.
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(fix, forKey: .fix)
+        try container.encode(target, forKey: .target)
+        try container.encode(original, forKey: .original)
+        try container.encode(ours, forKey: .ours)
+        try container.encode(recordedAt, forKey: .recordedAt)
+        try UnknownKeys.write(unknownFields, to: encoder, known: FixRecordEntry.knownKeys)
     }
 
     public var description: String { "\(fix.rawValue): \(target) was \(original), ours \(ours)" }
@@ -366,6 +396,13 @@ public struct FixRecord: Equatable, Codable, Sendable, CustomStringConvertible, 
     public private(set) var unknownEntries: [JSONValue] = []
     /// Fields of the record a later version wrote, exactly as read.
     public private(set) var unknownFields: [String: JSONValue] = [:]
+    /// The targets of `unknownEntries` that this version knows (security review 0.4.1): an entry
+    /// a later version wrote for a setting this version changes too, which it cannot read (a value
+    /// of a kind it added, say). Such a setting is the later version's: this version never plans,
+    /// records or takes it back while that entry is on record, and never writes a second entry
+    /// for it, which a later version would read first (`entry(for:)`) and take its original from.
+    /// Should the Mac go back to the later version, its entry is the only one.
+    public private(set) var laterTargets: Set<FixTarget> = []
 
     public init() {}
 
@@ -375,16 +412,21 @@ public struct FixRecord: Equatable, Codable, Sendable, CustomStringConvertible, 
 
     private static let knownKeys = Set(CodingKeys.allCases.map(\.rawValue))
 
-    /// One entry as read: this version's, or one it cannot read.
+    /// One entry as read: this version's, or one it cannot read (with its target when that is one
+    /// this version knows).
     private enum ReadEntry: Decodable {
         case known(FixRecordEntry)
-        case unknown(JSONValue)
+        case unknown(JSONValue, FixTarget?)
+
+        private struct TargetOnly: Decodable {
+            var target: FixTarget
+        }
 
         init(from decoder: Decoder) throws {
             if let entry = try? FixRecordEntry(from: decoder) {
                 self = .known(entry)
             } else {
-                self = .unknown(try JSONValue(from: decoder))
+                self = .unknown(try JSONValue(from: decoder), (try? TargetOnly(from: decoder))?.target)
             }
         }
     }
@@ -396,7 +438,9 @@ public struct FixRecord: Equatable, Codable, Sendable, CustomStringConvertible, 
         for item in try container.decodeIfPresent([ReadEntry].self, forKey: .entries) ?? [] {
             switch item {
             case .known(let entry): entries.append(entry)
-            case .unknown(let value): unknownEntries.append(value)
+            case .unknown(let value, let target):
+                unknownEntries.append(value)
+                if let target = target { laterTargets.insert(target) }
             }
         }
         unknownFields = UnknownKeys.read(from: decoder, known: FixRecord.knownKeys)
@@ -422,6 +466,11 @@ public struct FixRecord: Equatable, Codable, Sendable, CustomStringConvertible, 
         entries.first { $0.target == target }
     }
 
+    /// Whether `target` is a later version's here (`laterTargets`).
+    public func isLaterVersions(_ target: FixTarget) -> Bool {
+        laterTargets.contains(target)
+    }
+
     /// Call with the steps of a plan BEFORE carrying them out.
     ///
     /// The original on record is the value before the helper's first change, and a later step
@@ -432,18 +481,32 @@ public struct FixRecord: Equatable, Codable, Sendable, CustomStringConvertible, 
     /// the helper changed the zone, the helper's own value spelled anew), which would bring a trace
     /// of the disguise, or the disguise itself, back as an original. Taking the fixes back gives
     /// the Mac back as it was before ZoneCloak, as the helper's other originals do. A step back to
-    /// the original leaves nothing of the helper's, so nothing stays on record.
+    /// the original leaves nothing of the helper's, so nothing stays on record. What a later
+    /// version added to the entry stays with it.
+    ///
+    /// A step of a target a later version holds (`laterTargets`) is not recorded: the planners
+    /// never give one (`AgentFixes.plan`), and its original is the later version's entry.
     public mutating func record(_ steps: [FixStep], at now: Timestamp) {
-        for step in steps {
+        for step in steps where !laterTargets.contains(step.target) {
             var entry = FixRecordEntry(fix: step.fix, target: step.target, original: step.original, ours: step.value, recordedAt: now)
             if let existing = self.entry(for: step.target) {
                 entry.original = existing.original
                 entry.recordedAt = existing.recordedAt
+                entry.unknownFields = existing.unknownFields
             }
             entries.removeAll { $0.target == step.target }
             if entry.ours != entry.original { entries.append(entry) }
         }
         entries.sort { $0.target.order < $1.target.order }
+    }
+
+    /// Puts `original` on record for `target` in place of the one there, as recorded `now`; what a
+    /// later version added to the entry stays. Only for an original worked out anew from the one
+    /// on record (`AgentFixState.recordBeforeWrite`); nothing when there is no entry.
+    mutating func rebase(_ target: FixTarget, original: FixValue, at now: Timestamp) {
+        guard let index = entries.firstIndex(where: { $0.target == target }), !laterTargets.contains(target) else { return }
+        entries[index].original = original
+        entries[index].recordedAt = now
     }
 
     /// Call with `FixRestore.forget` after the steps of the restore have succeeded.
@@ -543,9 +606,11 @@ public enum FixPlan {
     /// as `Manifest` does. A setting that still holds the helper's value gets its original back; one
     /// that already holds the original is only forgotten; anything else is somebody's choice since,
     /// which is never overwritten.
+    /// A target a later version holds in the record (`FixRecord.laterTargets`) is not taken back:
+    /// its original is in the later version's entry, which this version cannot read.
     public static func restore(record: FixRecord, current: FixFacts, fixes: Set<FixID>? = nil) -> FixRestore {
         var out = FixRestore()
-        for entry in record.entries where fixes?.contains(entry.fix) ?? true {
+        for entry in record.entries where (fixes?.contains(entry.fix) ?? true) && !record.isLaterVersions(entry.target) {
             guard let found = current.value(of: entry.target) else {
                 out.unreadable.append(entry.target)
                 continue
@@ -800,21 +865,112 @@ public enum FixPlan {
         return kept.joined(separator: "-")
     }
 
+    /// Whether `languages` reads as written for `country` already: every entry with a region has
+    /// that country, and none has an extension to drop. Only the spelling could change (the case
+    /// of a subtag, an entry twice).
+    public static func languagesAlreadyFor(_ languages: [String], country: String) -> Bool {
+        languages.allSatisfy { entry in languageTag(entry, country: country).map { $0.lowercased() == entry.lowercased() } ?? true }
+    }
+
+    /// The preferred languages the user would have now without the agent's change (security
+    /// review 0.4.1), for an original on record that the user's own changes since have made stale:
+    /// `languages` (the list now) with each entry the agent wrote for `previousCountry` mapped back
+    /// to the entries of `original` it came from (every one of them, in their order: several can
+    /// come out the same, "en-CN" and "en-US" both as "en-JP"), and every other entry, the user's
+    /// own, exactly as it is ("fr-FR" added stays "fr-FR"). Entries that come out the same are kept
+    /// once, in the first place. Without a previous country nothing was written, and the list now
+    /// is the original.
+    public static func languagesRebased(_ languages: [String], original: [String], previousCountry: String?) -> [String] {
+        let previous = countryCode(previousCountry)
+        var out: [String] = []
+        var seen: Set<String> = []
+        func keep(_ entry: String) {
+            if seen.insert(entry.lowercased()).inserted { out.append(entry) }
+        }
+        for entry in languages {
+            // Compared with each script written out: the agent writes each list from the one before
+            // it, so a script an earlier exit wrote out stays ("zh-CN" for Britain is "zh-Hans-GB",
+            // and from that, for Japan, "zh-Hans-JP", where `languageTag` of "zh-CN" gives "zh-JP").
+            let written = scriptWrittenOut(entry)
+            let sources = previous.map { country in
+                original.filter { scriptWrittenOut(languageTag($0, country: country) ?? $0) == written }
+            } ?? []
+            if sources.isEmpty { keep(entry) } else { sources.forEach(keep) }
+        }
+        return out
+    }
+
+    /// `tag` lowercased, with the script its region implies written out when it names none and its
+    /// language's script follows the region ("zh-JP" reads "zh-hans-jp", "zh-GB" "zh-hant-gb"), for
+    /// comparing two tags that are read the same; any other tag lowercased as it is.
+    static func scriptWrittenOut(_ tag: String) -> String {
+        var subtags = tag.lowercased().split(separator: "-", omittingEmptySubsequences: false).map(String.init)
+        guard subtags.count >= 2, let scripts = scripts(of: subtags[0]) else { return subtags.joined(separator: "-") }
+        let region = subtags[1]
+        let isRegion = (region.count == 2 && region.unicodeScalars.allSatisfy(isASCIILetter))
+            || (region.count == 3 && region.unicodeScalars.allSatisfy(isASCIIDigit))
+        if isRegion { subtags.insert((scripts.elsewhere[region.uppercased()] ?? scripts.usual).lowercased(), at: 1) }
+        return subtags.joined(separator: "-")
+    }
+
     /// Languages whose script, in a tag that names none, follows the region (CLDR's likely
     /// subtags): the script of each, and the regions where it is another one. "zh-HK" is
     /// Traditional Chinese and "zh-JP" Simplified, so "zh-HK" becomes "zh-Hant-JP", not "zh-JP"
-    /// (review 0.4.1). Only languages macOS offers with a script that changes by region are here.
+    /// (review 0.4.1); "zh-CN" becomes "zh-Hans-GB", since CLDR reads "zh-GB" as Traditional
+    /// (security review 0.4.1).
+    ///
+    /// Every language whose likely script depends on the region, with every ISO 3166 region where
+    /// it does, as ICU's likely subtags give them (derived with ICU on Linux, over all ISO 639
+    /// languages it knows and all ISO 3166 regions; `PreferredLanguagesScriptTests` sweeps every
+    /// pair against ICU, so a language or a region left out fails there). "und" (no language) is
+    /// left out; the ISO 639-2 codes ICU takes for these languages are in `languageSynonyms`.
+    /// Punjabi in Pakistan is written "Arab": newer CLDR gives "Aran" (Arabic in its
+    /// Nastaliq form, ISO 15924), a form of the same script, whose locale data is "pa_Arab"
+    /// [unverified: which of the two macOS's CLDR gives].
     static let regionScripts: [String: (usual: String, elsewhere: [String: String])] = [
-        "zh": ("Hans", ["HK": "Hant", "MO": "Hant", "TW": "Hant"]),
+        "az": ("Latn", ["IQ": "Arab", "IR": "Arab", "RU": "Cyrl"]),
+        "ha": ("Latn", ["CM": "Arab", "SD": "Arab"]),
+        "kk": ("Cyrl", ["AF": "Arab", "CN": "Arab", "IR": "Arab", "MN": "Arab"]),
+        "ku": ("Latn", ["LB": "Arab"]),
+        "ky": ("Cyrl", ["CN": "Arab", "TR": "Latn"]),
+        "man": ("Latn", ["GN": "Nkoo"]),
+        "mn": ("Cyrl", ["CN": "Mong"]),
+        "ms": ("Latn", ["CC": "Arab"]),
         "pa": ("Guru", ["PK": "Arab"]),
-        "sr": ("Cyrl", ["ME": "Latn"]),
-        "uz": ("Latn", ["AF": "Arab"]),
+        "sd": ("Arab", ["IN": "Deva"]),
+        "sr": ("Cyrl", ["ME": "Latn", "RO": "Latn", "RU": "Latn", "TR": "Latn"]),
+        "tg": ("Cyrl", ["PK": "Arab"]),
+        "ug": ("Arab", ["KZ": "Cyrl", "MN": "Cyrl"]),
+        "unr": ("Beng", ["NP": "Deva"]),
+        "uz": ("Latn", ["AF": "Arab", "CN": "Cyrl"]),
+        "yue": ("Hant", ["CN": "Hans"]),
+        "zh": ("Hans", ["AU": "Hant", "BN": "Hant", "GB": "Hant", "GF": "Hant", "HK": "Hant", "ID": "Hant", "MO": "Hant",
+                        "PA": "Hant", "PF": "Hant", "PH": "Hant", "SR": "Hant", "TH": "Hant", "TW": "Hant", "VN": "Hant"]),
     ]
+
+    /// Three-letter codes (ISO 639-2) of the languages in `regionScripts`, which ICU reads as the
+    /// two-letter ones (security review 0.4.1): "zho-CN" is "zh-CN". Found by sweeping every two-
+    /// and three-letter code against every ISO 3166 region with ICU on Linux
+    /// (`PreferredLanguagesScriptTests`). Also the bibliographic codes CLDR lists as aliases of
+    /// these languages ("chi", "may", "scc"), which this ICU does not take as them but another
+    /// reader may [unverified: whether macOS's CLDR reads them so]: writing out their script where
+    /// the region would imply another changes nothing for a reader that does not know them.
+    static let languageSynonyms: [String: String] = [
+        "aze": "az", "hau": "ha", "kaz": "kk", "kir": "ky", "kur": "ku", "mon": "mn", "msa": "ms", "pan": "pa",
+        "snd": "sd", "srp": "sr", "tgk": "tg", "uig": "ug", "uzb": "uz", "zho": "zh",
+        "chi": "zh", "may": "ms", "scc": "sr",
+    ]
+
+    /// The scripts of `language` (any case) by region, through its two-letter code where it has one.
+    static func scripts(of language: String) -> (usual: String, elsewhere: [String: String])? {
+        let code = language.lowercased()
+        return regionScripts[languageSynonyms[code] ?? code]
+    }
 
     /// The script `language` without one has in region `from`, when in region `to` it would have
     /// another; `nil` when they are the same or the language's script does not follow the region.
     static func impliedScript(language: String, from: String, to: String) -> String? {
-        guard let scripts = regionScripts[language.lowercased()] else { return nil }
+        guard let scripts = scripts(of: language) else { return nil }
         let before = scripts.elsewhere[from.uppercased()] ?? scripts.usual
         let after = scripts.elsewhere[to.uppercased()] ?? scripts.usual
         return before == after ? nil : before

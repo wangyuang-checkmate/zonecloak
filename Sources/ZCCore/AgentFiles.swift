@@ -9,7 +9,12 @@ import Darwin
 // file 0600, written atomically like the rest):
 //
 //     <home>/agent.json                  what the agent keeps between runs (`AgentState`)
+//     <home>/languages.json              the preferred languages' original (0.4.1, `AgentLanguagesFile`),
+//                                        apart from agent.json, which a 0.4.0 agent rewrites
 //     <home>/migrated-protected.json     the protected list moved from 0.2.x, for the installer
+//
+// (and, from other parts: update.json, the updater's; window-opening, the app's mark; debug/, the
+// tests' pictures; the request channel, the lock and the logs, `Store`'s).
 //
 // and the one-time move from 0.2.x (`AgentMigration`), which takes what 0.2.x left there: its
 // configuration and state (zones, among them the real one), its journal of outside changes (the
@@ -108,25 +113,104 @@ public struct AgentState: Equatable, Codable, Sendable, CustomStringConvertible,
     public var customMirror: Mirror { Mirror(self, children: []) }
 }
 
+/// What `<home>/languages.json` holds (security review 0.4.1): the agent's record of the preferred
+/// languages (`AgentFixState.languages`) and the exit country they were last set for. A file of
+/// its own, which no 0.4.0 code reads or writes: a 0.4.0 agent writes agent.json back with only the
+/// keys it knows, so a record kept there is gone after one run of 0.4.0, and 0.4.1 would then take
+/// the list it had rewritten itself for the user's original. Written only while it holds
+/// something; removed once the languages are back as they were.
+public struct AgentLanguagesFile: Equatable, Codable, Sendable, CustomStringConvertible, CustomReflectable {
+    public var record = FixRecord()
+    /// Two capital letters (`FixPlan.countryCode`); `nil` before the first.
+    public var country: String?
+    /// Fields a later version wrote, exactly as read (U15.1 H).
+    public private(set) var unknownFields: [String: JSONValue] = [:]
+
+    public init(record: FixRecord = FixRecord(), country: String? = nil, unknownFields: [String: JSONValue] = [:]) {
+        self.record = record
+        self.country = country
+        self.unknownFields = unknownFields
+    }
+
+    private enum CodingKeys: String, CodingKey, CaseIterable {
+        case record, country
+    }
+
+    private static let knownKeys = Set(CodingKeys.allCases.map(\.rawValue))
+
+    // A record that cannot be read makes the file unreadable (it is set aside, `loadAgentState`):
+    // what it held is not taken for nothing on record while it stays in the file.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        record = try container.decodeIfPresent(FixRecord.self, forKey: .record) ?? FixRecord()
+        country = (try? container.decodeIfPresent(String.self, forKey: .country)).flatMap { FixPlan.countryCode($0) }
+        unknownFields = UnknownKeys.read(from: decoder, known: AgentLanguagesFile.knownKeys)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(record, forKey: .record)
+        try container.encodeIfPresent(country, forKey: .country)
+        try UnknownKeys.write(unknownFields, to: encoder, known: AgentLanguagesFile.knownKeys)
+    }
+
+    /// Nothing to keep: no entry (this version's or a later one's), no country, nothing else.
+    public var isEmpty: Bool {
+        record.entries.isEmpty && record.unknownEntries.isEmpty && record.unknownFields.isEmpty && country == nil && unknownFields.isEmpty
+    }
+
+    public var description: String { "languages: \(record), " + (country == nil ? "never set" : "set") }
+    public var customMirror: Mirror { Mirror(self, children: []) }
+}
+
 extension Store {
     public var agentStateURL: URL { home.appendingPathComponent("agent.json") }
+    /// The preferred languages' record (`AgentLanguagesFile`).
+    public var agentLanguagesURL: URL { home.appendingPathComponent("languages.json") }
     /// The protected list moved from 0.2.x (`Settings03`), which the installer reads after the
     /// agent's first start and hands to the helper (`admin set-protected <bundle path>...`).
     public var migratedProtectedURL: URL { home.appendingPathComponent("migrated-protected.json") }
 
     /// The agent's state; a fresh one when there is none or it cannot be read (an unreadable file is
-    /// set aside, not overwritten).
+    /// set aside, not overwritten). With the preferred languages' record from languages.json; while
+    /// there is none, whatever a development build of 0.4.1 left in agent.json.
     public func loadAgentState(now: Timestamp) -> AgentState {
-        guard FileManager.default.fileExists(atPath: agentStateURL.path) else { return AgentState() }
-        guard let data = readOwnFile(agentStateURL, limit: Store.fileLimit), let state = try? StateCoding.decode(AgentState.self, from: data),
-              state.schemaVersion <= AgentState.currentSchema else {
-            _ = rename(agentStateURL.path, agentStateURL.path + ".unreadable-\(Int(now))")
-            return AgentState()
+        var state = AgentState()
+        if FileManager.default.fileExists(atPath: agentStateURL.path) {
+            if let data = readOwnFile(agentStateURL, limit: Store.fileLimit), let read = try? StateCoding.decode(AgentState.self, from: data),
+               read.schemaVersion <= AgentState.currentSchema {
+                state = read
+            } else {
+                _ = rename(agentStateURL.path, agentStateURL.path + ".unreadable-\(Int(now))")
+            }
         }
+        if let languages = loadAgentLanguages(now: now) { state.fixes.adopt(languages) }
         return state
     }
 
+    /// languages.json; `nil` when there is none. One that cannot be read is set aside, as
+    /// agent.json is, and reads as an empty one.
+    func loadAgentLanguages(now: Timestamp) -> AgentLanguagesFile? {
+        guard FileManager.default.fileExists(atPath: agentLanguagesURL.path) else { return nil }
+        guard let data = readOwnFile(agentLanguagesURL, limit: Store.fileLimit),
+              let file = try? StateCoding.decode(AgentLanguagesFile.self, from: data) else {
+            _ = rename(agentLanguagesURL.path, agentLanguagesURL.path + ".unreadable-\(Int(now))")
+            return AgentLanguagesFile()
+        }
+        return file
+    }
+
+    /// languages.json first, then agent.json: a step is carried out only once both are on disk
+    /// (record before write). languages.json is removed when it has nothing to keep.
     public func saveAgentState(_ state: AgentState) throws {
+        let languages = state.fixes.languagesFile
+        if languages.isEmpty {
+            // As `writeAtomically`: nothing in a state directory that may be another instance's by now.
+            guard !lostTheLockFile else { throw StoreError.cannotWrite(agentLanguagesURL.lastPathComponent) }
+            if unlink(agentLanguagesURL.path) != 0, errno != ENOENT { throw StoreError.cannotWrite(agentLanguagesURL.lastPathComponent) }
+        } else {
+            try writeAtomically(try StateCoding.encode(languages), to: agentLanguagesURL)
+        }
         try writeAtomically(try StateCoding.encode(state), to: agentStateURL)
     }
 
