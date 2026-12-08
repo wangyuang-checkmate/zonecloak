@@ -616,12 +616,19 @@ DNS：
 - **DNS 探测不出隧道**：去掉经系统解析器（`getaddrinfo`）的那条路。回环地址上的服务器照旧直接用 UDP 问；别的服务器只在每一台此刻的路由都走隧道网卡时才问（`EnvironmentProbe.dnsServerIsInTunnel`，发之前现看），否则这次没有读数。锁只用回环服务器的读数（`LockPolicy.resolverIsTheClient`），所以冻结判断不变。
 - **更新闸门要求 DNS 也走隧道**：`UpdateSystemFacts.dnsThroughTunnel`，由 `UpdateDNSGate` 判定：每个服务器按环境检查的 `EnvironmentParse.dnsPath` 分类；回环服务器算 `.local`，只在系统助手在线、开着且锁里没有 `dnsUnknown`/`dnsOutsideTunnel` 时算数（不论解析器被绑到哪块网卡：0.3.1 的现场教训）；其余服务器看绑定和路由。自动检查和下载需要路由和 DNS 都走隧道；手动检查不满足时先问。`scutil --dns` 的读数在代理里留 5 s，网络变化或唤醒时作废。
 - **HostName**：原来没有设时，挂在“通用电脑名称”下一并设成通用的本地名；原值记成“没有值的条目”（仍是 `HelperOriginals.hostName`，不升记录的 schema：0.4.0 的系统助手读得懂，把它当成“记过、没东西可放回”）。还原用 `scutil --set HostName ""`（configd 的 scutil 对空参数不传名字给 `SCPreferencesSetHostName`），之后 `scutil --get HostName` 应说 “not set” [由 CI 核实]。你后来自己改的，三方比对后不动。
-- **首选语言**：挂在“地区格式跟随出口”下，只改每一项的地区子标签，语言、书写系统和其余部分保留；没有地区的项不加。地区隐含另一种书写系统时把原来的写明（取自 CLDR 的 likely subtags：zh 的 HK/MO/TW 是 Hant，pa 的 PK 是 Arab，sr 的 ME 是 Latn，uz 的 AF 是 Arab）。按国家只写一次（`languagesCountry`）；原值记在代理状态文件里单独的键 `languages` 下：0.4.0 的代理读到 `record` 里不认识的目标时会把整份 `record` 丢掉（连地区格式的原值一起），对不认识的键则忽略。还原三方比对。
+- **首选语言**：挂在“地区格式跟随出口”下，只改每一项的地区子标签，语言、书写系统和其余部分保留；没有地区的项不加。地区隐含另一种书写系统时把原来的写明（取自 CLDR 的 likely subtags：zh 的 HK/MO/TW 是 Hant，pa 的 PK 是 Arab，sr 的 ME 是 Latn，uz 的 AF 是 Arab）。按国家只写一次（`languagesCountry`）。原值和国家记在状态目录里单独的文件 `languages.json`（0600）里，先写它、再写 `agent.json`、最后才改 `AppleLanguages`：0.4.0 的代理读到 `record` 里不认识的目标时会把整份 `record` 丢掉（连地区格式的原值一起），而且重写 `agent.json` 时只写它认识的键（安全评审：放在 `agent.json` 里的新键会在回退到 0.4.0 跑一次之后消失，之后 0.4.1 再来，会把已改过地区的列表当成原值）。0.4.0 不读也不写 `languages.json`。什么都没记过、列表又已经是出口国家的地区时，不记原值、不写。
+- **你中途改过列表**：出口换国家、要写新列表时，若现值与上次写的不同，先把原值“重新对齐”：现值里由原值某项改来的（比较时把隐含的书写系统写明，`FixPlan.scriptWrittenOut`），换回那一项原值（几项原值改成了同一项时，全部换回）；你自己加的保持原样；再把这个当作新的原值记下。所以卸载时，你中途加的语言留着，删掉的不回来。还原仍三方比对。
+- **书写系统表**：`regionScripts` 由 ICU 对全部 ISO 639 语言代码（含 `zho`、`srp` 这类三字母同义代码，查表前归一）和全部 ISO 3166 地区逐一比出；测试每次重扫一遍，表里缺一项或与 ICU 不一致即失败。macOS 的 CLDR 是否与 Linux 上的 ICU 完全一致 [未实测]。
 - **IPv6 一行**：系统助手对“没有公网 IPv6”和“只有 IPv6 的网络”都报 `pending`，线上不加字段（0.4.0 的代理解码是严格的）。所以“现在不需要”还要一份 10 分钟内的环境检查：网络有 IPv4、物理网卡上没有公网 IPv6。概览打开时，这一项在等、锁里没有 IPv6 的原因、又没有新的检查结果，就自己跑一次环境检查（只读本机的路由与网卡，不发包）。
 - **“一并冻结它启动的程序”**：说明写在每个开关下面，按 `FreezeScope` 的实际规则；列表底部只留“关掉开关需要管理员批准”。
 
 ### 前向兼容（H）
 
 - `HelperOriginals`、`HelperFixState`、代理的 `AgentState`（及 `protection`、`automation`）、`AgentFixState`、`FixRecord`：读到不认识的键、修复名、状态或记录条目时原样保留、原样写回，从不解释、不执行、不还原（`UnknownKeys`、`JSONValue`）。0.4.0 形状的文件读写后逐字节不变（测试钉住）。这样 0.4.2 加了修复以后，即使回退到 0.4.1，原值也不丢。
+- 记录里某一项的条目这一版读不懂（以后的版本换了值的类型），但看得出是哪一项（`FixRecord.laterTargets`）：这一项归以后的版本，这一版既不计划、不记录、也不还原它，窗口里这一项显示“这台 Mac 上做不到”而不是“已完成”。已认识的条目里多出的字段也逐条原样保留。
+- 更新闸门里，系统助手还没做出过判定（锁是初始的 `LockState.fresh`：冻结、没有原因、没有放行时刻）时，不为本机回环 DNS 担保。
 
-### 实测（0.4.1 的 CI，待填）
+### 实测（0.4.1 的 CI）
+
+- 第一轮完整矩阵（`27fdaf7`，macOS 26 与 27；macOS 15 那台没分到机器）：编译通过；正常安装后概览里没有登录项提醒；`launchctl disable` + `bootout` 后手动打开 App 出现提醒，只 `launchctl enable` 后 launchd 的任务在两分钟内接手、提醒消失（整步 47 s）；DNS 指向隧道外的文档地址时抓包 75 秒，没有一条探测查询、对照查询被抓到；主机名在修复后是通用名、卸载后回到“未设置”（`scutil --set HostName ""` 确实去掉了它）；首选语言的地区跟随出口，内置浏览器报告的语言带着新地区。
+- 同一轮里 `ci/z3.sh` 自己的两处问题：一条单独的 `IFS=,` 赋值把逗号留给了整个运行（之后 openssl 候选连成一个词，全部更新场景起不来），改成函数内的 `local IFS`，加静态测试；`launchctl disable`/`enable` 在 launchd 里留下一条 `"dev.lumen.agent" => enabled` 的覆盖记录，launchd 不提供删除它的办法，卸载检查只放行这一条“enabled”。
