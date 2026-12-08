@@ -1,0 +1,2 @@
+/Users/runner/work/zonecloak/zonecloak/ci/z3update.sh: line 247: 70564 Terminated: 15          "$@"
+{"all": 0.0, "gone": [], "label": "update-done", "seconds": {"59884": 0.0, "59898": 0.0, "59901": 0.0, "59902": 0.0, "59904": 0.0, "59907": 0.0, "59946": 0.0, "59951": 0.0, "59952": 0.0, "60216": 0.0, "60334": 0.0}, "want": "running"}
