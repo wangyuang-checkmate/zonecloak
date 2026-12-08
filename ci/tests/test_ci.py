@@ -2869,6 +2869,13 @@ class Z3040Tests(unittest.TestCase):
         self.assertEqual(self.tool("routes", self.at("r.json"), "stable.json=" + self.at("e2e.json")).returncode, 0)
         self.assertEqual(json.loads(read(self.at("r.json"))), {"files": {"stable.json": self.at("e2e.json")}})
         self.assertEqual(self.tool("routes", self.at("r.json"), "../x=" + self.at("e2e.json")).returncode, 2)
+        # A stall, for the scenario to change the downloaded files meanwhile.
+        done = self.tool("routes", self.at("r.json"), "--stall", "a.zip", "--reached", self.at("reached"), "--go", self.at("go"),
+                         "--seconds", "120", "a.zip=" + self.at("e2e.json"))
+        self.assertEqual(done.returncode, 0)
+        self.assertEqual(json.loads(read(self.at("r.json")))["stall"],
+                         {"name": "a.zip", "reached": self.at("reached"), "go": self.at("go"), "seconds": 120.0})
+        self.assertEqual(self.tool("routes", self.at("r.json"), "--stall", "a.zip", "a.zip=" + self.at("e2e.json")).returncode, 2)
 
     def test_the_stand_in_serves_its_routes_to_githubs_names_only_and_stalls_on_request(self):
         openssl = shutil.which("openssl")
@@ -3037,7 +3044,7 @@ class UpdateAndMullvadScriptTests(unittest.TestCase):
         self.assertLess(order.index("z3_loopback_dns"), order.index("z3_update_prepare"))
         self.assertEqual(order[order.index("z3_update_prepare"):order.index("z3_update_done") + 1],
                          ["z3_update_prepare", "z3_update_tampered", "z3_update_other_artifact", "z3_update_lying_names",
-                          "z3_update_signatures", "z3_update_swap", "z3_update_not_applicable", "z3_update_rollback", "z3_update_done"])
+                          "z3_update_signatures", "z3_update_staging", "z3_update_swap", "z3_update_not_applicable", "z3_update_rollback", "z3_update_done"])
         self.assertLess(order.index("z3_update_done"), order.index("z3_mullvad_install"))
         self.assertLess(order.index("z3_mullvad_gone"), order.index("z3_uninstall"))
 
@@ -3059,6 +3066,29 @@ class UpdateAndMullvadScriptTests(unittest.TestCase):
                              % (case, case, case, reason))
         refused = self.body(self.update, "upd_refused")
         self.assertIn('upd_helper_said "the provenance check refused ($why)"', refused)
+
+    def test_staging_refusals_change_the_folder_under_a_stalled_download_and_are_refused_before_provenance(self):
+        staging = self.body(self.update, "z3_update_staging")
+        self.assertIn("for cname in link owner hardlink folder; do", staging)
+        change = self.body(self.update, "upd_staging_change")
+        self.assertIn('sudo -n install -o root -g wheel -m 644 "$dir/$bn" "$upd/root-bundle.json"', change)
+        self.assertIn('ln -s "$upd/root-bundle.json" "$dir/$bn"', change)
+        self.assertIn('sudo -n chown root:wheel "$dir/$bn"', change)
+        self.assertIn('ln "$dir/$zn" "$dir/zc-ci-second-name"', change)
+        self.assertIn('mv "$dir" "$dir.zc-ci" && ln -s "$dir.zc-ci" "$dir"', change)
+        refused = self.body(self.update, "upd_staged_refusal")
+        # Bytes of its own each time, never 9.0.0's, which is still to be installed.
+        self.assertIn('cp "$(upd_zip 9.0.0)" "$zip" && printf \'staging %s\' "$cname" >>"$zip"', refused)
+        # The change is made while the stand-in holds the archive, and only then is it let go.
+        self.assertLess(refused.index("--stall"), refused.index('until [ -e "$upd/stall.reached" ]'))
+        self.assertLess(refused.index('until [ -e "$upd/stall.reached" ]'), refused.index("upd_staging_change"))
+        self.assertLess(refused.index("upd_staging_change"), refused.rindex('touch "$upd/stall.go"'))
+        for needle in ('"an update was submitted"', '"update refused (local: unreadable)"', '"the provenance check refused"',
+                       "the updates folder cannot be opened as the owner's without a link", "upd_unchanged", "upd_staging_undo"):
+            self.assertIn(needle, refused)
+        # Nothing of it stays behind on any exit.
+        self.assertIn("upd_staging_undo folder", self.body(self.update, "update_clean_up"))
+        self.assertIn('touch "$upd/stall.go"', self.body(self.update, "update_clean_up"))
 
     def test_the_swap_starts_frozen_and_is_judged_frozen_throughout(self):
         swap = self.body(self.update, "z3_update_swap")

@@ -1145,6 +1145,7 @@ check "update refused: a tampered archive, and no Terminal command for it" z3_up
 check "update refused: the bundle of another artifact" z3_update_other_artifact
 check "update refused: an older and a development build under a newer release's name" z3_update_lying_names
 check "update refused for a broken signature alone: the envelope's key, its payload, the certificate's issuer" z3_update_signatures
+check "update refused while staging: a link, a file of root's, a second name, the folder behind a link" z3_update_staging
 check "update: checked, downloaded, verified, swapped, the apps frozen throughout" z3_update_swap
 check "update: an older version and a development build are not installed" z3_update_not_applicable
 check "update: a new helper that does not start is rolled back" z3_update_rollback
