@@ -15,7 +15,8 @@
 #     Management), so `swap` is an upper bound and is said so in its verdict.
 # U2  Mullvad as its installer leaves it, with no account (so: never connected): where its files
 #     are and whose they are, what runs as whom, who answers on port 53, what its command line
-#     prints in the disconnected state, and what 0.3's own probes make of it.
+#     prints in the disconnected state, and what 0.3's own probes make of it. Its status as JSON
+#     is kept only through ci/z3040.py mullvad-status (no address, no place of this Mac).
 # U3  Which hosts a release asset's download is redirected through (the updater's allow-list).
 
 u1_dir=""
@@ -197,6 +198,18 @@ u2_run() {
   return 0
 }
 
+# u2_status_json NAME  `mullvad status -j`, kept only as ci/z3040.py mullvad-status leaves it
+# (data/u2-NAME.json): while disconnected its location is this Mac's own public address and place,
+# which never goes into a result. Its error output stays in the scratch folder.
+u2_status_json() {
+  local codes
+  r2_bounded 20 "$U2_CLI" status -j 2>"$r2_dir/u2-$1.err" | python3 ci/z3040.py mullvad-status --out "$data/u2-$1.json" >/dev/null
+  codes="${PIPESTATUS[*]}"
+  # The command's exit, then the redactor's (0 only when it read a state).
+  echo "$codes" >"$data/u2-$1.status"
+  return 0
+}
+
 u2() {
   r2_prepare
   local pkg="$r2_dir/mullvad.pkg" url=""
@@ -263,7 +276,7 @@ PY
 
   u2_run version 20 "$U2_CLI" version
   u2_run status 20 "$U2_CLI" status
-  u2_run status-json 20 "$U2_CLI" status -j
+  u2_status_json status-json
   u2_run status-verbose 20 "$U2_CLI" status -v
   u2_run split-tunnel-help 20 "$U2_CLI" split-tunnel --help
   u2_run split-tunnel-list 20 "$U2_CLI" split-tunnel list
@@ -276,7 +289,7 @@ PY
   # Connecting with no account: what the states look like on the way to the error.
   u2_run connect 20 "$U2_CLI" connect
   sleep 4
-  u2_run status-json-after-connect 20 "$U2_CLI" status -j
+  u2_status_json status-json-after-connect
   sudo -n /usr/sbin/lsof -nP -iUDP:53 -iTCP:53 >"$data/u2-port53-after-connect.txt" 2>&1 || true
   /usr/sbin/scutil --dns >"$data/u2-scutil-dns-after-connect.txt" 2>&1 || true
   r2_bounded 30 sudo -n "$app/Contents/MacOS/zonecloak" probe-listening >"$data/u2-zc-listening.txt" 2>&1 || true
@@ -292,11 +305,12 @@ PY
   fi
   /usr/sbin/scutil --dns >"$data/u2-scutil-dns-after-uninstall.txt" 2>&1 || true
 
-  if [ -s "$data/u2-status-json.out" ] && grep -q '"state"' "$data/u2-status-json.out"; then
+  # mullvad-status exits 0 only when it read a state (the second code in data/u2-status-json.status).
+  if [ "$(awk '{ print $2 }' "$data/u2-status-json.status" 2>/dev/null)" = 0 ]; then
     verdict U2 PASS "Mullvad installed with no account: its files, daemon, port 53 and command-line output are recorded (never connected: that needs an account)" \
-      data/u2-status-json.out data/u2-files.txt data/u2-processes.txt data/u2-port53.txt data/u2-split-tunnel-list.out
+      data/u2-status-json.json data/u2-files.txt data/u2-processes.txt data/u2-port53.txt data/u2-split-tunnel-list.out
   else
-    verdict U2 INCONCLUSIVE "Mullvad's command line gave no status as JSON (see the data)" data/u2-status-json.out data/u2-status-json.err data/u2-install.txt
+    verdict U2 INCONCLUSIVE "Mullvad's command line gave no status as JSON (see the data)" data/u2-status-json.json data/u2-install.txt
   fi
 }
 

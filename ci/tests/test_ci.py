@@ -2601,9 +2601,23 @@ class E2EBuildsTests(PackageTreeTestCase):
         self.assertEqual(statement_of(e2e("wrong-subject.sigstore.json")), ("ZoneCloak-8.9.9-x27.zip", digests["8.9.9"]))
         self.assertEqual(statement_of(e2e("older-as-newer.sigstore.json")), ("ZoneCloak-9.0.5-x27.zip", digests["8.9.9"]))
         self.assertEqual(statement_of(e2e("dev-as-release.sigstore.json")), ("ZoneCloak-9.1.0-x27.zip", digests["9.1.0-dev"]))
+        # One signature broken, all else right: a whole archive with a comment of its own, and its
+        # bundle about exactly those bytes under 9.0.0's name.
+        import zipfile
+        with zipfile.ZipFile(e2e("ZoneCloak-9.0.0-x27.zip")) as archive:
+            names = sorted(archive.namelist())
+        for case in ("other-key", "other-payload", "forged-cert"):
+            variant = e2e("sig-%s.zip" % case)
+            with zipfile.ZipFile(variant) as archive:
+                self.assertEqual(sorted(archive.namelist()), names, case)
+                self.assertIsNone(archive.testzip(), case)
+                self.assertEqual(archive.comment, ("zonecloak-ci " + case).encode())
+            self.assertEqual(statement_of(e2e("sig-%s.sigstore.json" % case)),
+                             ("ZoneCloak-9.0.0-x27.zip", hashlib.sha256(blob(variant)).hexdigest()), case)
         # Every refusal has bytes of its own: the agent remembers a refused archive by its digest.
-        served = [hashlib.sha256(blob(e2e(name))).hexdigest() for name in ("tampered.zip", "other-bytes.zip")]
-        self.assertEqual(len(set(served + list(digests.values()))), 6)
+        served = [hashlib.sha256(blob(e2e(name))).hexdigest()
+                  for name in ("tampered.zip", "other-bytes.zip", "sig-other-key.zip", "sig-other-payload.zip", "sig-forged-cert.zip")]
+        self.assertEqual(len(set(served + list(digests.values()))), 9)
         self.assertTrue(os.path.isfile(e2e("trust.json")))
         # The trust's private keys never leave the job's temporary folder.
         for name in os.listdir(e2e()):
@@ -2690,7 +2704,7 @@ class RealChainScriptTests(TreeTestCase):
         done = self.tree.run("bash", "ci/realchain.sh", **env)
         self.assertEqual(done.returncode, 1)
         self.assertEqual(self.tree.verdicts(), {"REALCHAIN": "FAIL"})
-        self.assertEqual([step["status"] for step in self.tree.steps()], ["fail", "fail"])
+        self.assertEqual([step["status"] for step in self.tree.steps()], ["fail", "fail", "fail"])
 
     def test_it_judges_the_verifiers_exit_and_names_the_published_archive(self):
         text = read(os.path.join(ROOT, "ci", "realchain.sh"))
@@ -2699,10 +2713,132 @@ class RealChainScriptTests(TreeTestCase):
         self.assertIn('verify genuine "$work/genuine" "$name" 0', text)
         self.assertIn('verify one-byte "$work/byte" "$name" 1', text)
         self.assertIn('verify renamed "$work/renamed" "ZoneCloak-0.3.2-x27.zip" 1', text)
+        # A broken signature is judged by the verifier's reason: with a check that said yes to
+        # everything, the exit would still be 1 (for the log's record).
+        signatures = text[text.index("\nrealchain_signatures() {"):]
+        for change in ("envelope-key", "envelope-payload", "certificate-signature"):
+            self.assertIn(change, signatures)
+        self.assertIn('certificate-signature) reason=chainSignature ;; *) reason=envelopeSignature ;;', signatures)
+        self.assertIn('"refused: $reason"', signatures)
         fixture = json.loads(read(os.path.join(ROOT, "Tests", "ZCCoreTests", "Fixtures", "release-0.3.1.sigstore.json")))
         statement = json.loads(base64.b64decode(fixture["dsseEnvelope"]["payload"]))
         self.assertEqual(statement["subject"][0]["name"], "ZoneCloak-0.3.1-x27.zip")
         self.assertEqual(statement["subject"][0]["digest"]["sha256"], "9bd2549c6c6975b50dc63784c636fd961dfc840d6828cea58aced3b19b2c280d")
+
+
+class MkattestBrokenSignatureTests(unittest.TestCase):
+    """The bundles that break one signature and nothing else, checked with openssl itself: the
+    signature that should hold holds in the genuine bundle, and does not in the broken one."""
+    TOOL = os.path.join(ROOT, "ci", "mkattest.py")
+    FIXTURE = os.path.join(ROOT, "Tests", "ZCCoreTests", "Fixtures", "release-0.3.1.sigstore.json")
+
+    def setUp(self):
+        self.openssl = shutil.which("openssl")
+        if not self.openssl:
+            self.skipTest("no openssl here")
+        self.dir = tempfile.mkdtemp(prefix="zc-mkattest-")
+        self.addCleanup(shutil.rmtree, self.dir)
+        sys.path.insert(0, os.path.join(ROOT, "ci"))
+        try:
+            import mkattest
+        finally:
+            sys.path.pop(0)
+        self.mk = mkattest
+
+    def at(self, *parts):
+        return os.path.join(self.dir, *parts)
+
+    def tool(self, *arguments):
+        done = subprocess.run([sys.executable, self.TOOL] + list(arguments), capture_output=True, text=True, timeout=120,
+                              env=dict(os.environ, ZC_OPENSSL=self.openssl))
+        self.assertEqual(done.returncode, 0, done.stderr)
+
+    def holds(self, public_der, digest, message, signature):
+        """Whether openssl says the signature holds."""
+        for name, data in (("key.der", public_der), ("message", message), ("signature", signature)):
+            with open(self.at(name), "wb") as handle:
+                handle.write(data)
+        done = subprocess.run([self.openssl, "dgst", "-" + digest, "-verify", self.at("key.der"), "-keyform", "DER",
+                               "-signature", self.at("signature"), self.at("message")], capture_output=True, timeout=60)
+        return done.returncode == 0
+
+    def certificate_parts(self, der):
+        """(to-be-signed bytes, signature, the subject public key info) of a certificate."""
+        def whole(start, end):
+            """Each item between these offsets, from its tag to its end."""
+            items = self.mk.der_children(der, start, end)
+            return [(der[at:item[2]], item) for at, item in zip([start] + [item[2] for item in items[:-1]], items)]
+        _, start, end = self.mk.der_item(der, 0)
+        (tbs, tbs_item), _, (_, signature) = whole(start, end)
+        # version, serial, algorithm, issuer, validity, subject, the key
+        spki = whole(tbs_item[1], tbs_item[2])[6][0]
+        return tbs, der[signature[1] + 1:signature[2]], spki
+
+    def envelope(self, path):
+        bundle = json.loads(read(path))
+        envelope = bundle["dsseEnvelope"]
+        return (base64.b64decode(envelope["payload"]), envelope["payloadType"], base64.b64decode(envelope["signatures"][0]["sig"]),
+                base64.b64decode(bundle["verificationMaterial"]["certificate"]["rawBytes"]), bundle)
+
+    def test_each_knob_breaks_its_signature_and_only_that(self):
+        self.tool("init", self.at("trust"))
+        write(self.at("ZoneCloak-9.0.0-x27.zip"), "archive bytes")
+        intermediate = read_bytes(self.at("trust", "intermediate.der"))
+        _, _, intermediate_key = self.certificate_parts(intermediate)
+        bundles = {}
+        for knob in ("", "--sign-with-other-key", "--sign-other-payload", "--forge-certificate-signature"):
+            out = self.at("bundle%s.json" % knob)
+            self.tool("sign", self.at("trust"), self.at("ZoneCloak-9.0.0-x27.zip"), "--out", out, *([knob] if knob else []))
+            bundles[knob] = self.envelope(out)
+        for knob, (payload, kind, signature, certificate, bundle) in bundles.items():
+            tbs, certificate_signature, leaf_key = self.certificate_parts(certificate)
+            message = self.mk.pae(kind, payload)
+            # What is stated is right in every bundle: the archive's digest under its name.
+            statement = json.loads(payload)
+            self.assertEqual(statement["subject"][0], {"name": "ZoneCloak-9.0.0-x27.zip",
+                                                       "digest": {"sha256": hashlib.sha256(b"archive bytes").hexdigest()}}, knob)
+            # The log's record is of this envelope.
+            body = json.loads(base64.b64decode(bundle["verificationMaterial"]["tlogEntries"][0]["canonicalizedBody"]))
+            self.assertEqual(body["spec"]["payloadHash"]["value"], hashlib.sha256(payload).hexdigest(), knob)
+            self.assertEqual(base64.b64decode(body["spec"]["signatures"][0]["signature"]), signature, knob)
+            self.assertEqual(self.holds(leaf_key, "sha256", message, signature), knob not in ("--sign-with-other-key", "--sign-other-payload"), knob)
+            self.assertEqual(self.holds(intermediate_key, "sha384", tbs, certificate_signature), knob != "--forge-certificate-signature", knob)
+        # The other payload is the same statement about another file, signed by the certificate's own key.
+        payload, kind, signature, certificate, _ = bundles["--sign-other-payload"]
+        other = payload.replace(hashlib.sha256(b"archive bytes").hexdigest().encode(), hashlib.sha256(b"another file").hexdigest().encode())
+        self.assertTrue(self.holds(self.certificate_parts(certificate)[2], "sha256", self.mk.pae(kind, other), signature))
+
+    def test_alter_breaks_one_signature_of_a_real_bundle(self):
+        payload, kind, signature, certificate, _ = self.envelope(self.FIXTURE)
+        leaf_key = self.certificate_parts(certificate)[2]
+        self.assertTrue(self.holds(leaf_key, "sha256", self.mk.pae(kind, payload), signature))
+        for change in ("envelope-key", "envelope-payload", "certificate-signature"):
+            self.tool("alter", self.FIXTURE, "--out", self.at(change + ".json"), "--change", change)
+            new_payload, new_kind, new_signature, new_certificate, bundle = self.envelope(self.at(change + ".json"))
+            original = json.loads(read(self.FIXTURE))
+            self.assertEqual(bundle["verificationMaterial"]["tlogEntries"], original["verificationMaterial"]["tlogEntries"], change)
+            self.assertEqual(new_kind, kind)
+            self.assertEqual(json.loads(new_payload), json.loads(payload), change)
+            if change == "envelope-key":
+                self.assertEqual((new_payload, new_certificate), (payload, certificate))
+                self.assertNotEqual(new_signature, signature)
+            elif change == "envelope-payload":
+                self.assertEqual((new_signature, new_certificate), (signature, certificate))
+                self.assertNotEqual(new_payload, payload)
+            else:
+                self.assertEqual((new_payload, new_signature), (payload, signature))
+                self.assertEqual(len(new_certificate), len(certificate))
+                differ = [index for index in range(len(certificate)) if certificate[index] != new_certificate[index]]
+                self.assertEqual(len(differ), 1)
+                self.assertEqual(certificate[differ[0]] ^ new_certificate[differ[0]], 1)
+                # In the signature, not in what was signed.
+                self.assertEqual(self.certificate_parts(new_certificate)[0], self.certificate_parts(certificate)[0])
+            self.assertEqual(self.holds(leaf_key, "sha256", self.mk.pae(new_kind, new_payload), new_signature), change == "certificate-signature", change)
+
+
+def read_bytes(path):
+    with open(path, "rb") as handle:
+        return handle.read()
 
 
 class Z3040Tests(unittest.TestCase):
@@ -2733,6 +2869,19 @@ class Z3040Tests(unittest.TestCase):
         self.assertEqual(self.tool("routes", self.at("r.json"), "stable.json=" + self.at("e2e.json")).returncode, 0)
         self.assertEqual(json.loads(read(self.at("r.json"))), {"files": {"stable.json": self.at("e2e.json")}})
         self.assertEqual(self.tool("routes", self.at("r.json"), "../x=" + self.at("e2e.json")).returncode, 2)
+        # A stall, for the scenario to change the downloaded files meanwhile.
+        done = self.tool("routes", self.at("r.json"), "--stall", "a.zip", "--reached", self.at("reached"), "--go", self.at("go"),
+                         "--seconds", "120", "a.zip=" + self.at("e2e.json"))
+        self.assertEqual(done.returncode, 0)
+        self.assertEqual(json.loads(read(self.at("r.json")))["stall"],
+                         {"name": "a.zip", "reached": self.at("reached"), "go": self.at("go"), "seconds": 120.0})
+        self.assertEqual(self.tool("routes", self.at("r.json"), "--stall", "a.zip", "a.zip=" + self.at("e2e.json")).returncode, 2)
+        # Where github.com redirects to: one of GitHub's stores, or the decoy; nothing else.
+        for host in ("objects.githubusercontent.com", "codeload.github.com"):
+            self.assertEqual(self.tool("routes", self.at("r.json"), "--redirect", host, "a.zip=" + self.at("e2e.json")).returncode, 0)
+            self.assertEqual(json.loads(read(self.at("r.json")))["redirect"], host)
+        for host in ("example.org", "github.com.example.org", ""):
+            self.assertEqual(self.tool("routes", self.at("r.json"), "--redirect", host, "a.zip=" + self.at("e2e.json")).returncode, 2)
 
     def test_the_stand_in_serves_its_routes_to_githubs_names_only_and_stalls_on_request(self):
         openssl = shutil.which("openssl")
@@ -2768,17 +2917,33 @@ class Z3040Tests(unittest.TestCase):
                         break
                     data += chunk
             head, _, body = data.partition(b"\r\n\r\n")
-            return head.split(b"\r\n")[0], body
+            lines = head.split(b"\r\n")
+            location = [line.split(b":", 1)[1].strip().decode() for line in lines[1:] if line.lower().startswith(b"location:")]
+            return lines[0], body, (location or [None])[0]
 
-        status, body = get("raw.githubusercontent.com", "/o/r/updates/stable.json")
+        def split(address):
+            self.assertTrue(address.startswith("https://"), address)
+            host, _, rest = address[len("https://"):].partition("/")
+            return host, "/" + rest
+
+        status, body, _ = get("raw.githubusercontent.com", "/o/r/updates/stable.json")
         self.assertIn(b" 200 ", status)
         self.assertEqual(body, payload)
         self.assertIn(b" 404 ", get("release-assets.githubusercontent.com", "/o/r/missing.zip")[0])
         # The certificate is for GitHub's names: another name does not get past TLS.
         with self.assertRaises(ssl.SSLError):
             get("example.org", "/o/r/updates/stable.json")
+        # As GitHub does: github.com answers a release download with 302 to a store, with a signed
+        # query, and sends nothing itself.
+        status, body, location = get("github.com", "/o/r/releases/download/v9.0.0/a.zip")
+        self.assertIn(b" 302 ", status)
+        self.assertEqual(body, b"")
+        store, path = split(location)
+        self.assertEqual(store, "release-assets.githubusercontent.com")
+        self.assertIn("/a.zip?", path)
+        self.assertIn("sig=", path)
         result = {}
-        thread = threading.Thread(target=lambda: result.update(answer=get("github.com", "/o/r/releases/download/v9.0.0/a.zip")))
+        thread = threading.Thread(target=lambda: result.update(answer=get(store, path)))
         thread.start()
         deadline = time.time() + 15
         while not os.path.exists(self.at("reached")) and time.time() < deadline:
@@ -2788,9 +2953,20 @@ class Z3040Tests(unittest.TestCase):
         open(self.at("go"), "w").close()
         thread.join(30)
         self.assertEqual(result["answer"][1], payload)
+        # The other store, and the decoy (not on the updater's list), when the routes say so; the
+        # decoy answers like a store, so that a client that followed the redirect there is seen.
+        for host in ("objects.githubusercontent.com", "codeload.github.com"):
+            write(self.at("routes.json"), json.dumps({"files": {"b.zip": self.at("payload.bin")}, "redirect": host}))
+            status, _, location = get("github.com", "/o/r/releases/download/v9.0.2/b.zip")
+            self.assertIn(b" 302 ", status)
+            self.assertEqual(split(location)[0], host)
+            self.assertEqual(get(host, split(location)[1])[1], payload)
         log = [json.loads(line) for line in read(self.at("log.jsonl")).splitlines()]
-        self.assertEqual([(entry["host"], entry["status"]) for entry in log],
-                         [("raw.githubusercontent.com", 200), ("release-assets.githubusercontent.com", 404), ("github.com", 200)])
+        self.assertEqual([(entry["host"], entry["file"], entry["status"]) for entry in log],
+                         [("raw.githubusercontent.com", "stable.json", 200), ("release-assets.githubusercontent.com", "missing.zip", 404),
+                          ("github.com", "a.zip", 302), ("release-assets.githubusercontent.com", "a.zip", 200),
+                          ("github.com", "b.zip", 302), ("objects.githubusercontent.com", "b.zip", 200),
+                          ("github.com", "b.zip", 302), ("codeload.github.com", "b.zip", 200)])
         self.assertFalse(any(entry["cookie"] or entry["authorization"] for entry in log))
 
     def test_the_timeline_judge(self):
@@ -2901,18 +3077,95 @@ class UpdateAndMullvadScriptTests(unittest.TestCase):
         self.assertLess(order.index("z3_loopback_dns"), order.index("z3_update_prepare"))
         self.assertEqual(order[order.index("z3_update_prepare"):order.index("z3_update_done") + 1],
                          ["z3_update_prepare", "z3_update_tampered", "z3_update_other_artifact", "z3_update_lying_names",
-                          "z3_update_swap", "z3_update_not_applicable", "z3_update_rollback", "z3_update_done"])
+                          "z3_update_signatures", "z3_update_staging", "z3_update_swap", "z3_update_not_applicable", "z3_update_rollback",
+                          "z3_update_redirect_refused", "z3_update_done"])
         self.assertLess(order.index("z3_update_done"), order.index("z3_mullvad_install"))
         self.assertLess(order.index("z3_mullvad_gone"), order.index("z3_uninstall"))
 
     def test_every_refusal_uses_bytes_of_its_own_and_never_those_still_to_be_installed(self):
         calls = re.findall(r'(?m)^\s+upd_refused ([\w-]+) ("\$\(upd_zip [^)]*\)"|\S+) ', self.update)
-        self.assertEqual([name for name, _ in calls], ["tampered", "other-artifact", "older-as-newer", "dev-as-release"])
+        self.assertEqual([name for name, _ in calls], ["tampered", "other-artifact", "older-as-newer", "dev-as-release",
+                                                       "sig-other-key", "sig-other-payload", "sig-forged-cert"])
         archives = [archive for _, archive in calls]
         self.assertEqual(len(set(archives)), len(archives))
         for archive in archives:
             self.assertNotIn("9.0.0)", archive)
             self.assertNotIn("9.0.1)", archive)
+
+    def test_a_broken_signature_is_refused_for_that_signature(self):
+        signatures = self.body(self.update, "z3_update_signatures")
+        for case, reason in (("sig-other-key", "envelopeSignature"), ("sig-other-payload", "envelopeSignature"),
+                             ("sig-forged-cert", "chainSignature")):
+            self.assertRegex(signatures, r'upd_refused %s "\$e2e/%s\.zip" "\$served" 9\.0\.0 "\$e2e/%s\.sigstore\.json" "provenance: provenance" %s '
+                             % (case, case, case, reason))
+        refused = self.body(self.update, "upd_refused")
+        self.assertIn('upd_helper_said "the provenance check refused ($why)"', refused)
+
+    def test_staging_refusals_change_the_folder_under_a_stalled_download_and_are_refused_before_provenance(self):
+        staging = self.body(self.update, "z3_update_staging")
+        self.assertIn("for cname in link owner hardlink folder; do", staging)
+        change = self.body(self.update, "upd_staging_change")
+        self.assertIn('sudo -n install -o root -g wheel -m 644 "$dir/$bn" "$upd/root-bundle.json"', change)
+        self.assertIn('ln -s "$upd/root-bundle.json" "$dir/$bn"', change)
+        self.assertIn('sudo -n chown root:wheel "$dir/$bn"', change)
+        self.assertIn('ln "$dir/$zn" "$dir/zc-ci-second-name"', change)
+        self.assertIn('mv "$dir" "$dir.zc-ci" && ln -s "$dir.zc-ci" "$dir"', change)
+        refused = self.body(self.update, "upd_staged_refusal")
+        # Bytes of its own each time, never 9.0.0's, which is still to be installed.
+        self.assertIn('cp "$(upd_zip 9.0.0)" "$zip" && printf \'staging %s\' "$cname" >>"$zip"', refused)
+        # The change is made while the stand-in holds the archive, and only then is it let go.
+        self.assertLess(refused.index("--stall"), refused.index('until [ -e "$upd/stall.reached" ]'))
+        self.assertLess(refused.index('until [ -e "$upd/stall.reached" ]'), refused.index("upd_staging_change"))
+        self.assertLess(refused.index("upd_staging_change"), refused.rindex('touch "$upd/stall.go"'))
+        for needle in ('"an update was submitted"', '"update refused (local: unreadable)"', '"the provenance check refused"',
+                       "the updates folder cannot be opened as the owner's without a link", "upd_unchanged", "upd_staging_undo"):
+            self.assertIn(needle, refused)
+        # Nothing of it stays behind on any exit.
+        self.assertIn("upd_staging_undo folder", self.body(self.update, "update_clean_up"))
+        self.assertIn('touch "$upd/stall.go"', self.body(self.update, "update_clean_up"))
+
+    def test_downloads_come_by_githubs_redirect_and_a_redirect_off_the_list_is_not_followed(self):
+        # The decoy has the stand-in's name too, so that a request there would be seen.
+        self.assertIn("codeload.github.com", re.search(r'(?m)^upd_names="([^"]*)"', self.update).group(1))
+        swap = self.body(self.update, "z3_update_swap")
+        self.assertLess(swap.index("upd_run swap"), swap.index("upd_redirected swap \"$name\" release-assets.githubusercontent.com"))
+        rollback = self.body(self.update, "z3_update_rollback")
+        self.assertIn("--redirect objects.githubusercontent.com", rollback)
+        self.assertIn('upd_redirected rollback "$name" objects.githubusercontent.com', rollback)
+        refused = self.body(self.update, "z3_update_redirect_refused")
+        # Bytes and a version of its own: a failed download makes the agent wait an hour.
+        self.assertIn("cp \"$(upd_zip 9.0.0)\" \"$zip\" && printf 'redirect' >>\"$zip\"", refused)
+        self.assertIn('upd_serve "$zip" "$name" 9.0.2 "$(upd_zip 9.0.0).sigstore.json" --redirect codeload.github.com', refused)
+        self.assertIn("'^Could not download 9\\.0\\.2'", refused)
+        for needle in ('upd_answers "" github.com 302', 'upd_answers "" codeload.github.com ""', 'upd_requests "$name"',
+                       'upd_requests "$name.sigstore.json"', '"an update was submitted"', "upd_unchanged redirect-refused"):
+            self.assertIn(needle, refused)
+        order = re.findall(r'(?m)^check "[^"]+" (z3_\w+)', self.z3)
+        self.assertEqual(order.index("z3_update_redirect_refused") + 1, order.index("z3_update_done"))
+
+    def test_the_stand_ins_log_is_counted_by_file_host_and_status(self):
+        folder = tempfile.mkdtemp(prefix="zc-upd-")
+        self.addCleanup(shutil.rmtree, folder)
+        os.mkdir(os.path.join(folder, "update"))
+        entries = [("github.com", "a.zip", 302), ("release-assets.githubusercontent.com", "a.zip", 200),
+                   ("github.com", "a.zip.sigstore.json", 302), ("codeload.github.com", "b.zip", 200)]
+        write(os.path.join(folder, "update", "server.log"),
+              "".join(json.dumps({"host": host, "file": name, "status": status}) + "\n" for host, name, status in entries) + "not json\n")
+
+        def run(*arguments):
+            script = 'work="$1"; shift; . ci/z3update.sh; "$@"'
+            done = subprocess.run(["bash", "-c", script, "bash", folder] + list(arguments), cwd=ROOT, capture_output=True, text=True, timeout=60)
+            return done.returncode, done.stdout.strip()
+
+        self.assertEqual(run("upd_answers", "a.zip", "github.com", "302"), (0, "1"))
+        self.assertEqual(run("upd_answers", "", "github.com", "302"), (0, "2"))
+        self.assertEqual(run("upd_answers", "", "codeload.github.com", ""), (0, "1"))
+        self.assertEqual(run("upd_requests", "a.zip"), (0, "1"))
+        self.assertEqual(run("upd_requests", "a.zip.sigstore.json"), (0, "0"))
+        self.assertEqual(run("upd_redirected", "swap", "a.zip", "release-assets.githubusercontent.com", "0", "0")[0], 0)
+        # No new 302, or the file from another host: not what GitHub does.
+        self.assertEqual(run("upd_redirected", "swap", "a.zip", "release-assets.githubusercontent.com", "1", "0")[0], 1)
+        self.assertEqual(run("upd_redirected", "swap", "a.zip", "objects.githubusercontent.com", "0", "0")[0], 1)
 
     def test_the_swap_starts_frozen_and_is_judged_frozen_throughout(self):
         swap = self.body(self.update, "z3_update_swap")
@@ -2945,6 +3198,86 @@ class UpdateAndMullvadScriptTests(unittest.TestCase):
         self.assertNotIn("/usr/local/bin/mullvad", self.mullvad)
         self.assertIn('Developer ID Installer: Mullvad VPN AB', self.mullvad)
         self.assertIn('mv_version="${ZC_MULLVAD_VERSION:-2026.6}"', self.mullvad)
+        # The spike's captures too (the round that first looked at Mullvad).
+        spike = read(os.path.join(ROOT, "ci", "spike", "u1.sh"))
+        lines = [line for line in spike.splitlines() if "status -j" in line and not line.lstrip().startswith("#")]
+        self.assertEqual(len(lines), 1)
+        self.assertIn('| python3 ci/z3040.py mullvad-status --out "$data/u2-$1.json"', lines[0])
+        self.assertIn("u2_status_json status-json\n", spike)
+        self.assertIn("u2_status_json status-json-after-connect\n", spike)
+        self.assertNotIn("u2-status-json.out", spike)
+
+    def mullvad_shell(self, script, folder):
+        """Runs SCRIPT after sourcing z3mullvad.sh, with stand-ins in FOLDER/bin first on the PATH."""
+        os.makedirs(os.path.join(folder, "data"), exist_ok=True)
+        prelude = ('work="$1"; data="$1/data"; zc="$1/bin/zc"; PATH="$1/bin:$PATH"; '
+                   '. ci/z3mullvad.sh; sudo() { [ "$1" = -n ] && shift; "$@"; }; ')
+        return subprocess.run(["bash", "-c", prelude + script, "bash", folder], cwd=ROOT, capture_output=True, text=True, timeout=60)
+
+    def test_who_holds_port_53_is_kept_as_counts_without_an_address(self):
+        folder = tempfile.mkdtemp(prefix="zc-mv-")
+        self.addCleanup(shutil.rmtree, folder)
+        os.makedirs(os.path.join(folder, "bin"))
+        write(os.path.join(folder, "bin", "lsof"),
+              "#!/bin/sh\ncat <<'EOF'\n"
+              "COMMAND     PID USER   FD   TYPE             DEVICE SIZE/OFF NODE NAME\n"
+              "mullvad-d   812 root   23u  IPv4 0x1234567890abcdef      0t0  UDP 127.0.0.100:53\n"
+              "mullvad-d   812 root   24u  IPv6 0x1234567890abcdee      0t0  UDP [::1]:53\n"
+              "mDNSRespo   190 _mdnsresponder 8u IPv4 0x1234567890abcdec 0t0 UDP 192.0.2.7:53\n"
+              "EOF\necho 'lsof: WARNING: cannot stat() /Users/someone/thing' >&2\n")
+        os.chmod(os.path.join(folder, "bin", "lsof"), 0o755)
+        done = self.mullvad_shell('mv_port53 "$work/port53.txt"; '
+                                  "awk '$1 ~ /^mullvad/ && $8 == \"UDP\" { print $9 }' \"$work/port53.txt\" "
+                                  "| sed -n 's/^\\(127\\.[0-9.]*\\):53$/\\1/p' | sed -n 1p", folder)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(done.stdout.strip(), "127.0.0.100")
+        kept = read(os.path.join(folder, "data", "z3-mullvad-port53.txt"))
+        self.assertEqual(kept, "port 53 held by mDNSRespo: 1 sockets\nport 53 held by mullvad-d: 2 sockets\n")
+        dns = self.body(self.mullvad, "z3_mullvad_dns")
+        self.assertIn('mv_port53 "$mv_dir/port53.txt"', dns)
+        self.assertNotIn("lsof", dns)
+        self.assertNotRegex(self.mullvad, r'sudo -n lsof[^\n]*>"\$data/')
+
+    def test_a_press_is_refused_only_for_want_of_a_real_click(self):
+        folder = tempfile.mkdtemp(prefix="zc-mv-")
+        self.addCleanup(shutil.rmtree, folder)
+        os.makedirs(os.path.join(folder, "bin"))
+        write(os.path.join(folder, "bin", "zc"),
+              "#!/bin/sh\ncase \"$3\" in\n"
+              "  overview.todo.daemonconnect.connect) echo \"control '$3' needs a real click: only a click in the window can use it\" >&2; exit 1 ;;\n"
+              "  settings.enabled) echo \"control '$3' is disabled\" >&2; exit 1 ;;\n"
+              "  *) exit 0 ;;\nesac\n")
+        os.chmod(os.path.join(folder, "bin", "zc"), 0o755)
+        for control, code, said in (("overview.todo.daemonconnect.connect", 0, ""), ("settings.enabled", 1, "not for want of a real click"),
+                                    ("confirm.ok", 1, "was taken")):
+            done = self.mullvad_shell('mv_real_click_only case "%s"' % control, folder)
+            self.assertEqual(done.returncode, code, done.stdout + done.stderr)
+            self.assertIn(said, done.stdout)
+
+    def test_the_window_is_read_whole_before_what_it_must_not_say_counts(self):
+        window = self.body(self.mullvad, "mv_window")
+        self.assertEqual(window.count("|| mv_dump_exit=$?"), 2)
+        self.assertIn('[ "$mv_dump_exit" -eq 0 ] && grep -q -F', self.body(self.mullvad, "mv_window_says"))
+        disconnected = self.body(self.mullvad, "z3_mullvad_disconnected")
+        self.assertLess(disconnected.index('"DNS answered by the daemon: "'), disconnected.index('"DNS answered by the daemon: yes"'))
+        dns = self.body(self.mullvad, "z3_mullvad_dns")
+        for positive in ('mv_window_says dns 30 overview "Connect Mullvad VPN"', '"VPN with its own daemon: Mullvad VPN"', '"DNS answered by the daemon: "'):
+            self.assertLess(dns.index(positive), dns.index('"Forwarded into the tunnel by Mullvad VPN"'))
+        # Connect, and the "yes" to an update check that goes out without the VPN, only by a real click.
+        presses = self.body(self.mullvad, "mv_presses_need_a_real_click")
+        self.assertIn("mv_real_click_only connect overview.todo.daemonconnect.connect", presses)
+        self.assertLess(presses.index("debug press settings.update.check"), presses.index("grep -q '^? '"))
+        self.assertLess(presses.index("grep -q '^? '"), presses.index("mv_real_click_only update-confirm confirm.ok"))
+        self.assertLess(presses.index("mv_real_click_only update-confirm confirm.ok"), presses.index("debug press confirm.cancel"))
+        self.assertIn("debug window --close", presses)
+        self.assertIn("mv_presses_need_a_real_click", disconnected)
+
+    def test_the_background_items_are_read_whole_or_the_step_is_not_checkable(self):
+        swap = self.body(self.update, "z3_update_swap")
+        self.assertIn('sudo -n sfltool dumpbtm >"$work/upd-btm.txt" 2>&1', swap)
+        self.assertLess(swap.index("btm_exit=$?"), swap.index('grep -q -F "$label.update" "$work/upd-btm.txt"'))
+        self.assertLess(swap.index('echo "not checkable: sfltool dumpbtm'), swap.index('grep -q -F "$label.update" "$work/upd-btm.txt"'))
+        self.assertNotIn("sfltool dumpbtm 2>/dev/null |", swap)
 
     def test_the_scripts_hold_no_real_address(self):
         for name in ("z3update.sh", "z3mullvad.sh", "z3040.py", "realchain.sh", "e2e-builds.sh", "mullvadpkg.py"):
