@@ -674,7 +674,8 @@ public enum FixPlan {
     // MARK: The preferred languages
 
     /// The preferred languages with the exit's country as the region of each (0.4.1): language,
-    /// script and variants kept ("zh-Hans-CN" becomes "zh-Hans-JP", "es-419" "es-JP"); an entry
+    /// script and variants kept ("zh-Hans-CN" becomes "zh-Hans-JP", "es-419" "es-JP"), a script the
+    /// old region implied written out ("zh-TW" becomes "zh-Hant-JP", `impliedScript`); an entry
     /// with no region gets none ("en" stays "en"); extensions and private use go, since one can name
     /// the home region on its own ("en-u-rg-cnzzzz"), as the region format's "@" keywords can. An
     /// entry that does not read as a plain BCP 47 tag stays as it is. Entries that come out the
@@ -713,6 +714,11 @@ public enum FixPlan {
         if index < subtags.count {
             let region = subtags[index]
             if (region.count == 2 && letters(region)) || (region.count == 3 && digits(region)) {
+                // A tag without a script takes it from its region: written out where the new
+                // region would imply another one, so that the language is read as before.
+                if kept.count == 1, let script = impliedScript(language: language, from: region, to: country) {
+                    kept.append(script)
+                }
                 kept.append(country)
                 hasRegion = true
                 index += 1
@@ -733,6 +739,26 @@ public enum FixPlan {
         if extended, index + 1 >= subtags.count { return nil }
         guard hasRegion || extended else { return nil }
         return kept.joined(separator: "-")
+    }
+
+    /// Languages whose script, in a tag that names none, follows the region (CLDR's likely
+    /// subtags): the script of each, and the regions where it is another one. "zh-HK" is
+    /// Traditional Chinese and "zh-JP" Simplified, so "zh-HK" becomes "zh-Hant-JP", not "zh-JP"
+    /// (review 0.4.1). Only languages macOS offers with a script that changes by region are here.
+    static let regionScripts: [String: (usual: String, elsewhere: [String: String])] = [
+        "zh": ("Hans", ["HK": "Hant", "MO": "Hant", "TW": "Hant"]),
+        "pa": ("Guru", ["PK": "Arab"]),
+        "sr": ("Cyrl", ["ME": "Latn"]),
+        "uz": ("Latn", ["AF": "Arab"]),
+    ]
+
+    /// The script `language` without one has in region `from`, when in region `to` it would have
+    /// another; `nil` when they are the same or the language's script does not follow the region.
+    static func impliedScript(language: String, from: String, to: String) -> String? {
+        guard let scripts = regionScripts[language.lowercased()] else { return nil }
+        let before = scripts.elsewhere[from.uppercased()] ?? scripts.usual
+        let after = scripts.elsewhere[to.uppercased()] ?? scripts.usual
+        return before == after ? nil : before
     }
 
     private static func isASCIIDigit(_ s: Unicode.Scalar) -> Bool { s.value >= 48 && s.value <= 57 }

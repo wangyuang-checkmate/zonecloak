@@ -1128,15 +1128,23 @@ struct Page {
         }
     }
 
-    /// IPv6 that waits has nothing to wait for: the helper answers, protection is on, and its lock
-    /// names no IPv6 going around the tunnel nor one it cannot tell. The helper keeps the fix
-    /// `pending` while no physical interface holds a public IPv6 address (`FixPlan.ipv6Decision`);
-    /// an IPv6-only network, where it truly cannot be done, keeps a reason and stays "Waiting".
+    /// IPv6 that waits has nothing to wait for: the helper answers, protection is on, its lock
+    /// names no IPv6 going around the tunnel nor one it cannot tell, and the environment check, a
+    /// fresh one (`checkFreshFor`), found IPv4 on the network and no public IPv6 address on an
+    /// interface that is not a tunnel. The helper keeps the fix `pending` in two cases it does not
+    /// tell apart on the wire (`FixStatus`, which a 0.4.0 agent decodes as it is): no such address
+    /// (`FixPlan.ipv6Decision`, nothing to do), and an IPv6-only network (`ipv6OnlyNetwork`), where
+    /// the address is there and cannot be turned off. With a VPN that carries IPv6 the lock names
+    /// no IPv6 reason in the second either (review 0.4.1), so the lock alone cannot say "not
+    /// needed": without the check's word, or with an old one, the line stays "Waiting".
     var ipv6NotNeeded: Bool {
         let protection = input.protection
         guard protection.helperReachable && protection.enabled else { return false }
         let holding = protection.reasons.flatMap(\.reasons)
-        return !holding.contains(.ipv6OutsideTunnel) && !holding.contains(.ipv6Unknown)
+        guard !holding.contains(.ipv6OutsideTunnel) && !holding.contains(.ipv6Unknown) else { return false }
+        guard case .finished(let facts) = input.environment, let at = input.environmentAt, at.isFinite, input.now.isFinite,
+              at <= input.now, input.now - at < WindowModel.checkFreshFor else { return false }
+        return facts.uplinkHasIPv4 && !facts.globalIPv6OutsideTunnel
     }
 
     func fixLines() -> [WindowRow] {

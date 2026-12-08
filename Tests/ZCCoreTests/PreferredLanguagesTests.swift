@@ -37,6 +37,33 @@ final class PreferredLanguagesTests: XCTestCase {
         XCTAssertEqual(FixPlan.preferredLanguages(home, country: "jp"), ["zh-Hans-JP", "en-JP", "en"], "the country is spelled as a country")
     }
 
+    func testAScriptTheOldRegionImpliedIsWrittenOutWhereTheNewRegionWouldImplyAnother() {
+        // CLDR's likely subtags: Chinese is Traditional in Hong Kong, Macao and Taiwan and
+        // Simplified elsewhere; without the script written out, "zh-JP" reads as Simplified.
+        let table: [(String, String, String)] = [
+            ("zh-HK", "JP", "zh-Hant-JP"),
+            ("zh-TW", "JP", "zh-Hant-JP"),
+            ("zh-MO", "US", "zh-Hant-US"),
+            ("zh-CN", "TW", "zh-Hans-TW"),
+            ("zh-CN", "JP", "zh-JP"),
+            ("zh-TW", "HK", "zh-HK"),
+            ("ZH-hk", "JP", "ZH-Hant-JP"),
+            ("zh-HK-u-rg-hkzzzz", "JP", "zh-Hant-JP"),
+            ("pa-PK", "JP", "pa-Arab-JP"),
+            ("pa-IN", "JP", "pa-JP"),
+            ("sr-ME", "DE", "sr-Latn-DE"),
+            ("uz-AF", "JP", "uz-Arab-JP"),
+            ("zh-Hant-HK", "JP", "zh-Hant-JP"),
+            ("zh-Hans-HK", "JP", "zh-Hans-JP"),
+            ("en-HK", "JP", "en-JP"),
+        ]
+        for (entry, country, expected) in table {
+            XCTAssertEqual(FixPlan.preferredLanguages([entry], country: country), [expected], "\(entry) to \(country)")
+        }
+        XCTAssertEqual(FixPlan.preferredLanguages(["zh-HK", "zh-Hant-TW", "zh-CN"], country: "JP"), ["zh-Hant-JP", "zh-JP"],
+                       "two that read as the same language are kept once")
+    }
+
     func testAnEntryWithoutARegionGetsNone() {
         for entry in ["en", "zh-Hans", "de-1996", "ca-valencia", "yue"] {
             XCTAssertEqual(FixPlan.preferredLanguages([entry], country: "JP"), [entry], entry)

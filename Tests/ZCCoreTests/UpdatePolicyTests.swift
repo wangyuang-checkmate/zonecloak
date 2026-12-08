@@ -116,7 +116,12 @@ final class UpdatePolicyTests: XCTestCase {
         XCTAssertFalse(gate(["127.0.0.1"], routes: [:], reachable: false), "the helper is silent")
         XCTAssertFalse(gate(["127.0.0.1"], routes: [:], helper: helper(enabled: false)), "protection off: the lock names no reason")
         XCTAssertFalse(gate(["127.0.0.1"], routes: [:], helper: helper(ending: true)), "a session that ends: the lock names no reason")
-        XCTAssertFalse(gate(["127.0.0.1"], bound: .physical, routes: [:]))
+        // A server on this Mac is the helper's to judge whatever interface the resolver is bound to
+        // (`EnvironmentParse.dnsPath`, the 0.3.1 field fix); a server elsewhere behind that binding is not.
+        XCTAssertTrue(gate(["127.0.0.1"], bound: .physical, routes: [:]))
+        XCTAssertTrue(gate(["::1"], bound: .unknown, routes: [:]))
+        XCTAssertFalse(gate(["127.0.0.1"], bound: .physical, routes: [:], helper: helper(reasons: [.dnsUnknown])))
+        XCTAssertFalse(gate(["127.0.0.1", "198.18.0.2"], bound: .physical, routes: ["198.18.0.2": .tunnel]))
     }
 
     // MARK: The schedule
