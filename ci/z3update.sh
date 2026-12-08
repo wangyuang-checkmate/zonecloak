@@ -222,7 +222,7 @@ upd_refused() {
 
 upd_trust_authority() {
   local how=direct
-  if ! sudo -n security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain "$upd/tls/ca.pem" \
+  if ! bounded 60 sudo -n security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain "$upd/tls/ca.pem" \
        >"$data/z3-update-authority.txt" 2>&1; then
     # Changing the system's trust settings asks for an administrator's approval, also of root,
     # and nobody can give it here: the rule is opened for this one change and put back at once.
@@ -231,7 +231,7 @@ upd_trust_authority() {
       || { echo "the trust settings' rule cannot be read:"; cat "$data/z3-update-authority.txt"; return 1; }
     upd_rule_saved=1
     sudo -n security authorizationdb write com.apple.trust-settings.admin allow >/dev/null 2>&1
-    sudo -n security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain "$upd/tls/ca.pem" \
+    bounded 60 sudo -n security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain "$upd/tls/ca.pem" \
       >>"$data/z3-update-authority.txt" 2>&1 || how=""
     upd_restore_rule
     [ -n "$how" ] || { echo "the throw-away authority could not be trusted:"; cat "$data/z3-update-authority.txt"; return 1; }
@@ -246,6 +246,7 @@ upd_trust_authority() {
 
 upd_restore_rule() {
   [ -n "$upd_rule_saved" ] || return 0
+  # Not bounded: a command run in the background reads /dev/null, and this one reads the rule.
   sudo -n security authorizationdb write com.apple.trust-settings.admin <"$upd/trust-rule.plist" >/dev/null 2>&1 && upd_rule_saved=""
 }
 
@@ -263,11 +264,32 @@ upd_point_hosts() {
   sudo -n cp "$upd/hosts.new" /etc/hosts || return 1
   sudo -n dscacheutil -flushcache
   sudo -n killall -HUP mDNSResponder 2>/dev/null
-  until dscacheutil -q host -a name raw.githubusercontent.com 2>/dev/null | grep -q '127\.0\.0\.1'; do
-    [ "$tries" -lt 20 ] || { echo "the hosts file is not taken up"; return 1; }
-    sleep 0.5
+  # mDNSResponder takes a changed hosts file up by itself on macOS 27 within a second; on 15 and
+  # 26 it was not taken up within ten seconds (CI, 0.4.0's first run). A restart of the daemon
+  # (launchd brings it back at once) after half a minute.
+  until upd_hosts_answer | grep -qx loopback; do
+    [ "$tries" -lt 120 ] || { echo "the hosts file is not taken up (the system answers: $(upd_hosts_answer))"; return 1; }
     tries=$((tries + 1))
+    if [ "$tries" -eq 60 ]; then
+      z3_fact updateHosts "restarted=mDNSResponder" "answer=$(upd_hosts_answer)"
+      sudo -n killall mDNSResponder 2>/dev/null
+    fi
+    sleep 0.5
   done
+  z3_fact updateHosts "seconds=$((tries / 2))"
+}
+
+# upd_hosts_answer  What the system resolver gives for GitHub's raw host, as a kind only (no address
+# is kept): loopback, fake-ip (198.18/15), none or other.
+upd_hosts_answer() {
+  local found
+  found="$(dscacheutil -q host -a name raw.githubusercontent.com 2>/dev/null | awk '/^ip_address:/ { print $2; exit }')"
+  case "$found" in
+    127.0.0.1) echo loopback ;;
+    198.18.* | 198.19.*) echo fake-ip ;;
+    "") echo none ;;
+    *) echo other ;;
+  esac
 }
 
 upd_restore_hosts() {
@@ -303,15 +325,16 @@ upd_stop_server() {
 
 upd_remove_authority() {
   [ -n "$upd_ca_trusted" ] || return 0
-  if ! sudo -n security remove-trusted-cert -d "$upd/tls/ca.pem" >/dev/null 2>&1; then
-    if sudo -n security authorizationdb read com.apple.trust-settings.admin >"$upd/trust-rule.plist" 2>/dev/null; then
-      upd_rule_saved=1
-      sudo -n security authorizationdb write com.apple.trust-settings.admin allow >/dev/null 2>&1
-      sudo -n security remove-trusted-cert -d "$upd/tls/ca.pem" >/dev/null 2>&1
-      upd_restore_rule
-    fi
+  # Removing a trust setting waits for an administrator's approval in a dialog nobody answers
+  # here (CI, macOS 27: the job hung until it was cancelled). The rule is opened first, and every
+  # call is bounded.
+  if sudo -n security authorizationdb read com.apple.trust-settings.admin >"$upd/trust-rule.plist" 2>/dev/null; then
+    upd_rule_saved=1
+    bounded 30 sudo -n security authorizationdb write com.apple.trust-settings.admin allow >/dev/null 2>&1
   fi
-  sudo -n security delete-certificate -c "$upd_authority" /Library/Keychains/System.keychain >/dev/null 2>&1
+  bounded 30 sudo -n security remove-trusted-cert -d "$upd/tls/ca.pem" >/dev/null 2>&1
+  upd_restore_rule
+  bounded 30 sudo -n security delete-certificate -c "$upd_authority" /Library/Keychains/System.keychain >/dev/null 2>&1
   upd_ca_trusted=""
 }
 

@@ -3968,6 +3968,19 @@ class StaticTests(unittest.TestCase):
                     self.assertIsNone(pattern.search(line), "%s:%d: write ${name} where text that is not ASCII follows: %s"
                                       % (os.path.basename(path), number, line.strip()))
 
+    def test_no_bracket_range_of_letters_in_a_pattern(self):
+        # bash 3.2 on a Mac in a UTF-8 locale matches a range in a bracket expression by the
+        # locale's collation, where "a-f" holds "A" to "E" too: "*[!0-9a-f]*" let an upper-case
+        # checksum through (CI, macOS 15, 26 and 27). Spell the characters out.
+        piece = r"(?:[0-9A-Za-z]-[0-9A-Za-z]|[0-9A-Za-z._])"
+        pattern = re.compile(r"\*\[!?\^?" + piece + r"*[A-Za-z]-[A-Za-z]" + piece + r"*\]")
+        for path in [TEMPLATE, UNINSTALL, os.path.join(ROOT, "ci", "package.sh")]:
+            for number, line in code_lines(path):
+                if "sed " in line or "grep " in line or "tr " in line or "awk " in line:
+                    continue
+                self.assertIsNone(pattern.search(line), "%s:%d: spell the characters out instead of a range: %s"
+                                  % (os.path.basename(path), number, line.strip()))
+
     def test_stubs_run_under_bash_3_2_too(self):
         self.assertEqual(len(self.stubs()), 24)
         for path in self.stubs():

@@ -568,7 +568,7 @@ main() {
         *-*)
           r_tail="${1#*-}"
           case "$r_tail" in
-            ''|*[!A-Za-z0-9.]*) return 1 ;;
+            ''|*[!ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.]*) return 1 ;;
           esac
           ;;
       esac
@@ -612,7 +612,7 @@ main() {
       r_info="$(codesign -dvvv "$1" 2>&1 </dev/null)" || return 1
       r_hash="$(printf '%s\n' "$r_info" | sed -n 's/^CDHash=//p' | head -n 1)"
       [ "${#r_hash}" -eq 40 ] || return 1
-      case "$r_hash" in *[!0-9a-f]*) return 1 ;; esac
+      case "$r_hash" in *[!0123456789abcdef]*) return 1 ;; esac
       printf '%s' "$r_hash"
     }
 
@@ -874,7 +874,7 @@ main() {
       r_guard
       if [ "${#r_sha}" -eq 64 ]; then
         case "$r_sha" in
-          *[!0-9a-f]*) ;;
+          *[!0123456789abcdef]*) ;;
           *) r_result_sha="$r_sha" ;;
         esac
       fi
@@ -890,7 +890,7 @@ main() {
       [ "$SUDO_UID" = "$r_uid" ] || r_fail "sudo 报告的用户（${SUDO_UID}）不是运行安装程序的用户" "sudo reports another user ($SUDO_UID) than the one running the installer ($r_uid)"
     fi
     [ "${#r_sha}" -eq 64 ] || r_fail "校验和格式不对" "not a SHA-256: $r_sha"
-    case "$r_sha" in *[!0-9a-f]*) r_fail "校验和格式不对" "not a SHA-256: $r_sha" ;; esac
+    case "$r_sha" in *[!0123456789abcdef]*) r_fail "校验和格式不对" "not a SHA-256: $r_sha" ;; esac
 
     missing=''
     for tool in awk chmod chown codesign cp date ditto find head launchctl mkdir mktemp mv plutil rm rmdir security sed shasum sleep; do
@@ -1237,7 +1237,7 @@ main() {
         *) continue ;;
       esac
       case "$r_suffix" in
-        *[!A-Za-z0-9]*) continue ;;
+        *[!ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789]*) continue ;;
       esac
       r_other=''
       if [ -f "$r_copy/pid" ] && [ ! -L "$r_copy/pid" ]; then
@@ -1299,7 +1299,7 @@ main() {
   # --- this installer was filled in ---------------------------------------------------------------
   filled=1
   [ "${#zip_sha256}" -eq 64 ] || filled=0
-  case "$zip_sha256" in *[!0-9a-f]*) filled=0 ;; esac
+  case "$zip_sha256" in *[!0123456789abcdef]*) filled=0 ;; esac
   case "$version" in ''|*[!0-9A-Za-z.+-]*) filled=0 ;; esac
   case "$zip_name" in
     *[!0-9A-Za-z._+-]*) filled=0 ;;
