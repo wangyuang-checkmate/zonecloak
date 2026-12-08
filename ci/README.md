@@ -78,6 +78,7 @@ driven with `zonecloak update check | install | status`:
 | tampered | one byte more than 9.0.0, under its name and with its bundle: the helper refuses (`provenance: provenance`), the agent says the update does not match the published build, the window offers no command, nothing changed or left |
 | another artifact | bytes of their own under 9.0.0's name, with the valid bundle of the 8.9.9 archive: refused the same way |
 | lying names | 8.9.9 attested and served as 9.0.5, 9.1.0-dev as 9.1.0: proven, then refused (`provenance: subjectMismatch`) |
+| broken signature | three whole 9.0.0 archives (a zip comment of their own) whose bundles are right in all but one signature (`mkattest.py sign --sign-with-other-key`, `--sign-other-payload`, `--forge-certificate-signature`): refused, and the helper's log names that signature (`the provenance check refused (envelopeSignature)`, `(chainSignature)`). A signature check that said yes to everything would install them |
 | swap | 9.0.0 while the apps are held (a DNS server on this Mac that answers for real): installed, new helper and agent, the pin and the protected list, `update.result` installed and read by the agent ("Updated to 9.0.0"), no job, marker, stage or background item, and a timeline of the process table (`data/z3-update-timeline.jsonl`) in which the fixture never runs |
 | not applicable | 8.9.9 and 9.1.0-dev, honestly named: "Up to date", never downloaded, never handed to the helper |
 | rollback | 9.0.1, whose helper is `/usr/bin/false`: `update.result` rolled-back (helper-start), 9.0.0 answers again, and the window shows the install command (the positive control of "no command") |
@@ -91,7 +92,11 @@ its own, and neither 9.0.0's nor 9.0.1's archive is refused before it is install
 In the `full` and `z3` modes, on every system: the built app's hidden `zonecloak verify-update`
 (production trust only) on the published 0.3.1 archive, downloaded without a token, and the bundle
 of its GitHub attestation (`Tests/ZCCoreTests/Fixtures/release-0.3.1.sigstore.json`): verified with
-its checksum; the archive with one byte more, or under another release's name, refused.
+its checksum; the archive with one byte more, or under another release's name, refused; and the
+genuine archive with GitHub's bundle broken in one signature (`mkattest.py alter`: the envelope
+signed again by another key, its payload in other bytes, one bit of the certificate's signature)
+refused for that signature (`refused: envelopeSignature`, `refused: chainSignature`; a check that
+said yes to everything would refuse them only for the log's record).
 
 ## Results layout (`ci-results` branch)
 

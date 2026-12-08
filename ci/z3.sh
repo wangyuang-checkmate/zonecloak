@@ -36,8 +36,8 @@
 #                (denied without approval, granted with the password in the environment, not kept)
 #   admin        the agent's own admin path with the helper's ci-auth file
 #   update       0.4.0's update end to end against a stand-in for GitHub, under a throw-away trust:
-#                refusals (tampered, another artifact's bundle, lying names) with no Terminal
-#                command, the swap while frozen, not-newer and not-release, the rollback of a helper
+#                refusals (tampered, another artifact's bundle, lying names, one broken signature)
+#                with no Terminal command, the swap while frozen, not-newer and not-release, the rollback of a helper
 #                that cannot start (ci/z3update.sh; the archives come from ZC_E2E)
 #   mullvad      Mullvad VPN from its own installer: recognised, its daemon root's, disconnected and
 #                in its error state, and its DNS never counted as through the VPN while it is not
@@ -1144,6 +1144,7 @@ check "update: archives, a stand-in for GitHub, the helper's test trust" z3_upda
 check "update refused: a tampered archive, and no Terminal command for it" z3_update_tampered
 check "update refused: the bundle of another artifact" z3_update_other_artifact
 check "update refused: an older and a development build under a newer release's name" z3_update_lying_names
+check "update refused for a broken signature alone: the envelope's key, its payload, the certificate's issuer" z3_update_signatures
 check "update: checked, downloaded, verified, swapped, the apps frozen throughout" z3_update_swap
 check "update: an older version and a development build are not installed" z3_update_not_applicable
 check "update: a new helper that does not start is rolled back" z3_update_rollback

@@ -2601,9 +2601,23 @@ class E2EBuildsTests(PackageTreeTestCase):
         self.assertEqual(statement_of(e2e("wrong-subject.sigstore.json")), ("ZoneCloak-8.9.9-x27.zip", digests["8.9.9"]))
         self.assertEqual(statement_of(e2e("older-as-newer.sigstore.json")), ("ZoneCloak-9.0.5-x27.zip", digests["8.9.9"]))
         self.assertEqual(statement_of(e2e("dev-as-release.sigstore.json")), ("ZoneCloak-9.1.0-x27.zip", digests["9.1.0-dev"]))
+        # One signature broken, all else right: a whole archive with a comment of its own, and its
+        # bundle about exactly those bytes under 9.0.0's name.
+        import zipfile
+        with zipfile.ZipFile(e2e("ZoneCloak-9.0.0-x27.zip")) as archive:
+            names = sorted(archive.namelist())
+        for case in ("other-key", "other-payload", "forged-cert"):
+            variant = e2e("sig-%s.zip" % case)
+            with zipfile.ZipFile(variant) as archive:
+                self.assertEqual(sorted(archive.namelist()), names, case)
+                self.assertIsNone(archive.testzip(), case)
+                self.assertEqual(archive.comment, ("zonecloak-ci " + case).encode())
+            self.assertEqual(statement_of(e2e("sig-%s.sigstore.json" % case)),
+                             ("ZoneCloak-9.0.0-x27.zip", hashlib.sha256(blob(variant)).hexdigest()), case)
         # Every refusal has bytes of its own: the agent remembers a refused archive by its digest.
-        served = [hashlib.sha256(blob(e2e(name))).hexdigest() for name in ("tampered.zip", "other-bytes.zip")]
-        self.assertEqual(len(set(served + list(digests.values()))), 6)
+        served = [hashlib.sha256(blob(e2e(name))).hexdigest()
+                  for name in ("tampered.zip", "other-bytes.zip", "sig-other-key.zip", "sig-other-payload.zip", "sig-forged-cert.zip")]
+        self.assertEqual(len(set(served + list(digests.values()))), 9)
         self.assertTrue(os.path.isfile(e2e("trust.json")))
         # The trust's private keys never leave the job's temporary folder.
         for name in os.listdir(e2e()):
@@ -2690,7 +2704,7 @@ class RealChainScriptTests(TreeTestCase):
         done = self.tree.run("bash", "ci/realchain.sh", **env)
         self.assertEqual(done.returncode, 1)
         self.assertEqual(self.tree.verdicts(), {"REALCHAIN": "FAIL"})
-        self.assertEqual([step["status"] for step in self.tree.steps()], ["fail", "fail"])
+        self.assertEqual([step["status"] for step in self.tree.steps()], ["fail", "fail", "fail"])
 
     def test_it_judges_the_verifiers_exit_and_names_the_published_archive(self):
         text = read(os.path.join(ROOT, "ci", "realchain.sh"))
@@ -2699,10 +2713,132 @@ class RealChainScriptTests(TreeTestCase):
         self.assertIn('verify genuine "$work/genuine" "$name" 0', text)
         self.assertIn('verify one-byte "$work/byte" "$name" 1', text)
         self.assertIn('verify renamed "$work/renamed" "ZoneCloak-0.3.2-x27.zip" 1', text)
+        # A broken signature is judged by the verifier's reason: with a check that said yes to
+        # everything, the exit would still be 1 (for the log's record).
+        signatures = text[text.index("\nrealchain_signatures() {"):]
+        for change in ("envelope-key", "envelope-payload", "certificate-signature"):
+            self.assertIn(change, signatures)
+        self.assertIn('certificate-signature) reason=chainSignature ;; *) reason=envelopeSignature ;;', signatures)
+        self.assertIn('"refused: $reason"', signatures)
         fixture = json.loads(read(os.path.join(ROOT, "Tests", "ZCCoreTests", "Fixtures", "release-0.3.1.sigstore.json")))
         statement = json.loads(base64.b64decode(fixture["dsseEnvelope"]["payload"]))
         self.assertEqual(statement["subject"][0]["name"], "ZoneCloak-0.3.1-x27.zip")
         self.assertEqual(statement["subject"][0]["digest"]["sha256"], "9bd2549c6c6975b50dc63784c636fd961dfc840d6828cea58aced3b19b2c280d")
+
+
+class MkattestBrokenSignatureTests(unittest.TestCase):
+    """The bundles that break one signature and nothing else, checked with openssl itself: the
+    signature that should hold holds in the genuine bundle, and does not in the broken one."""
+    TOOL = os.path.join(ROOT, "ci", "mkattest.py")
+    FIXTURE = os.path.join(ROOT, "Tests", "ZCCoreTests", "Fixtures", "release-0.3.1.sigstore.json")
+
+    def setUp(self):
+        self.openssl = shutil.which("openssl")
+        if not self.openssl:
+            self.skipTest("no openssl here")
+        self.dir = tempfile.mkdtemp(prefix="zc-mkattest-")
+        self.addCleanup(shutil.rmtree, self.dir)
+        sys.path.insert(0, os.path.join(ROOT, "ci"))
+        try:
+            import mkattest
+        finally:
+            sys.path.pop(0)
+        self.mk = mkattest
+
+    def at(self, *parts):
+        return os.path.join(self.dir, *parts)
+
+    def tool(self, *arguments):
+        done = subprocess.run([sys.executable, self.TOOL] + list(arguments), capture_output=True, text=True, timeout=120,
+                              env=dict(os.environ, ZC_OPENSSL=self.openssl))
+        self.assertEqual(done.returncode, 0, done.stderr)
+
+    def holds(self, public_der, digest, message, signature):
+        """Whether openssl says the signature holds."""
+        for name, data in (("key.der", public_der), ("message", message), ("signature", signature)):
+            with open(self.at(name), "wb") as handle:
+                handle.write(data)
+        done = subprocess.run([self.openssl, "dgst", "-" + digest, "-verify", self.at("key.der"), "-keyform", "DER",
+                               "-signature", self.at("signature"), self.at("message")], capture_output=True, timeout=60)
+        return done.returncode == 0
+
+    def certificate_parts(self, der):
+        """(to-be-signed bytes, signature, the subject public key info) of a certificate."""
+        def whole(start, end):
+            """Each item between these offsets, from its tag to its end."""
+            items = self.mk.der_children(der, start, end)
+            return [(der[at:item[2]], item) for at, item in zip([start] + [item[2] for item in items[:-1]], items)]
+        _, start, end = self.mk.der_item(der, 0)
+        (tbs, tbs_item), _, (_, signature) = whole(start, end)
+        # version, serial, algorithm, issuer, validity, subject, the key
+        spki = whole(tbs_item[1], tbs_item[2])[6][0]
+        return tbs, der[signature[1] + 1:signature[2]], spki
+
+    def envelope(self, path):
+        bundle = json.loads(read(path))
+        envelope = bundle["dsseEnvelope"]
+        return (base64.b64decode(envelope["payload"]), envelope["payloadType"], base64.b64decode(envelope["signatures"][0]["sig"]),
+                base64.b64decode(bundle["verificationMaterial"]["certificate"]["rawBytes"]), bundle)
+
+    def test_each_knob_breaks_its_signature_and_only_that(self):
+        self.tool("init", self.at("trust"))
+        write(self.at("ZoneCloak-9.0.0-x27.zip"), "archive bytes")
+        intermediate = read_bytes(self.at("trust", "intermediate.der"))
+        _, _, intermediate_key = self.certificate_parts(intermediate)
+        bundles = {}
+        for knob in ("", "--sign-with-other-key", "--sign-other-payload", "--forge-certificate-signature"):
+            out = self.at("bundle%s.json" % knob)
+            self.tool("sign", self.at("trust"), self.at("ZoneCloak-9.0.0-x27.zip"), "--out", out, *([knob] if knob else []))
+            bundles[knob] = self.envelope(out)
+        for knob, (payload, kind, signature, certificate, bundle) in bundles.items():
+            tbs, certificate_signature, leaf_key = self.certificate_parts(certificate)
+            message = self.mk.pae(kind, payload)
+            # What is stated is right in every bundle: the archive's digest under its name.
+            statement = json.loads(payload)
+            self.assertEqual(statement["subject"][0], {"name": "ZoneCloak-9.0.0-x27.zip",
+                                                       "digest": {"sha256": hashlib.sha256(b"archive bytes").hexdigest()}}, knob)
+            # The log's record is of this envelope.
+            body = json.loads(base64.b64decode(bundle["verificationMaterial"]["tlogEntries"][0]["canonicalizedBody"]))
+            self.assertEqual(body["spec"]["payloadHash"]["value"], hashlib.sha256(payload).hexdigest(), knob)
+            self.assertEqual(base64.b64decode(body["spec"]["signatures"][0]["signature"]), signature, knob)
+            self.assertEqual(self.holds(leaf_key, "sha256", message, signature), knob not in ("--sign-with-other-key", "--sign-other-payload"), knob)
+            self.assertEqual(self.holds(intermediate_key, "sha384", tbs, certificate_signature), knob != "--forge-certificate-signature", knob)
+        # The other payload is the same statement about another file, signed by the certificate's own key.
+        payload, kind, signature, certificate, _ = bundles["--sign-other-payload"]
+        other = payload.replace(hashlib.sha256(b"archive bytes").hexdigest().encode(), hashlib.sha256(b"another file").hexdigest().encode())
+        self.assertTrue(self.holds(self.certificate_parts(certificate)[2], "sha256", self.mk.pae(kind, other), signature))
+
+    def test_alter_breaks_one_signature_of_a_real_bundle(self):
+        payload, kind, signature, certificate, _ = self.envelope(self.FIXTURE)
+        leaf_key = self.certificate_parts(certificate)[2]
+        self.assertTrue(self.holds(leaf_key, "sha256", self.mk.pae(kind, payload), signature))
+        for change in ("envelope-key", "envelope-payload", "certificate-signature"):
+            self.tool("alter", self.FIXTURE, "--out", self.at(change + ".json"), "--change", change)
+            new_payload, new_kind, new_signature, new_certificate, bundle = self.envelope(self.at(change + ".json"))
+            original = json.loads(read(self.FIXTURE))
+            self.assertEqual(bundle["verificationMaterial"]["tlogEntries"], original["verificationMaterial"]["tlogEntries"], change)
+            self.assertEqual(new_kind, kind)
+            self.assertEqual(json.loads(new_payload), json.loads(payload), change)
+            if change == "envelope-key":
+                self.assertEqual((new_payload, new_certificate), (payload, certificate))
+                self.assertNotEqual(new_signature, signature)
+            elif change == "envelope-payload":
+                self.assertEqual((new_signature, new_certificate), (signature, certificate))
+                self.assertNotEqual(new_payload, payload)
+            else:
+                self.assertEqual((new_payload, new_signature), (payload, signature))
+                self.assertEqual(len(new_certificate), len(certificate))
+                differ = [index for index in range(len(certificate)) if certificate[index] != new_certificate[index]]
+                self.assertEqual(len(differ), 1)
+                self.assertEqual(certificate[differ[0]] ^ new_certificate[differ[0]], 1)
+                # In the signature, not in what was signed.
+                self.assertEqual(self.certificate_parts(new_certificate)[0], self.certificate_parts(certificate)[0])
+            self.assertEqual(self.holds(leaf_key, "sha256", self.mk.pae(new_kind, new_payload), new_signature), change == "certificate-signature", change)
+
+
+def read_bytes(path):
+    with open(path, "rb") as handle:
+        return handle.read()
 
 
 class Z3040Tests(unittest.TestCase):
@@ -2901,18 +3037,28 @@ class UpdateAndMullvadScriptTests(unittest.TestCase):
         self.assertLess(order.index("z3_loopback_dns"), order.index("z3_update_prepare"))
         self.assertEqual(order[order.index("z3_update_prepare"):order.index("z3_update_done") + 1],
                          ["z3_update_prepare", "z3_update_tampered", "z3_update_other_artifact", "z3_update_lying_names",
-                          "z3_update_swap", "z3_update_not_applicable", "z3_update_rollback", "z3_update_done"])
+                          "z3_update_signatures", "z3_update_swap", "z3_update_not_applicable", "z3_update_rollback", "z3_update_done"])
         self.assertLess(order.index("z3_update_done"), order.index("z3_mullvad_install"))
         self.assertLess(order.index("z3_mullvad_gone"), order.index("z3_uninstall"))
 
     def test_every_refusal_uses_bytes_of_its_own_and_never_those_still_to_be_installed(self):
         calls = re.findall(r'(?m)^\s+upd_refused ([\w-]+) ("\$\(upd_zip [^)]*\)"|\S+) ', self.update)
-        self.assertEqual([name for name, _ in calls], ["tampered", "other-artifact", "older-as-newer", "dev-as-release"])
+        self.assertEqual([name for name, _ in calls], ["tampered", "other-artifact", "older-as-newer", "dev-as-release",
+                                                       "sig-other-key", "sig-other-payload", "sig-forged-cert"])
         archives = [archive for _, archive in calls]
         self.assertEqual(len(set(archives)), len(archives))
         for archive in archives:
             self.assertNotIn("9.0.0)", archive)
             self.assertNotIn("9.0.1)", archive)
+
+    def test_a_broken_signature_is_refused_for_that_signature(self):
+        signatures = self.body(self.update, "z3_update_signatures")
+        for case, reason in (("sig-other-key", "envelopeSignature"), ("sig-other-payload", "envelopeSignature"),
+                             ("sig-forged-cert", "chainSignature")):
+            self.assertRegex(signatures, r'upd_refused %s "\$e2e/%s\.zip" "\$served" 9\.0\.0 "\$e2e/%s\.sigstore\.json" "provenance: provenance" %s '
+                             % (case, case, case, reason))
+        refused = self.body(self.update, "upd_refused")
+        self.assertIn('upd_helper_said "the provenance check refused ($why)"', refused)
 
     def test_the_swap_starts_frozen_and_is_judged_frozen_throughout(self):
         swap = self.body(self.update, "z3_update_swap")
