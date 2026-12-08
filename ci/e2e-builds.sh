@@ -13,10 +13,16 @@
 #                                  and signed as the helper: every check of the bundle passes)
 #   <zip>.sigstore.json            each one signed under a throw-away trust (ci/mkattest.py)
 #   trust.json                     that trust, in the helper's test-trust format
-#   wrong-subject.sigstore.json    a valid bundle, about the 8.9.9 archive (served with 9.0.0's)
+#   wrong-subject.sigstore.json    a valid bundle, about the 8.9.9 archive (served with other-bytes.zip
+#                                  under 9.0.0's name: the bundle of another artifact)
 #   older-as-newer.sigstore.json   8.9.9's bytes, attested under the name ZoneCloak-9.0.5-<b>.zip
 #   dev-as-release.sigstore.json   9.1.0-dev's bytes, attested under the name ZoneCloak-9.1.0-<b>.zip
 #   tampered.zip                   the 9.0.0 archive with one byte appended
+#   other-bytes.zip                the 9.0.0 archive with two other bytes appended
+#
+# Bytes, not names, are what the agent remembers of a refused archive (seven days, by its SHA-256):
+# every refusal of the scenario uses bytes of its own, and none of them is 9.0.0's or 9.0.1's,
+# which must still be installed (and rolled back) after the refusals.
 #   build-<version>-<b>.json       ci/package.sh's record of each (code hashes, checksum)
 #   e2e.json                       what is here and which openssl made the trust; or, when no
 #                                  openssl could, status "not run: no usable openssl" (z3 then
@@ -89,6 +95,8 @@ zip_of() { printf '%s/ZoneCloak-%s-%s.zip' "$out" "$1" "$builder"; }
 
 # The archive of the update with one byte more: the same name, other bytes.
 cp "$(zip_of 9.0.0)" "$out/tampered.zip" && printf 'x' >>"$out/tampered.zip" || exit 1
+# Bytes of their own for the bundle of another artifact.
+cp "$(zip_of 9.0.0)" "$out/other-bytes.zip" && printf 'zc' >>"$out/other-bytes.zip" || exit 1
 
 # --- the throw-away trust and the bundles -------------------------------------------------------------
 # The first openssl that can make the trust and sign with it is used for everything.

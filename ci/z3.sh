@@ -35,6 +35,13 @@
 #   auth         H1-auth: the right as installed, measured with ci/z3auth.c for a throw-away admin
 #                (denied without approval, granted with the password in the environment, not kept)
 #   admin        the agent's own admin path with the helper's ci-auth file
+#   update       0.4.0's update end to end against a stand-in for GitHub, under a throw-away trust:
+#                refusals (tampered, another artifact's bundle, lying names) with no Terminal
+#                command, the swap while frozen, not-newer and not-release, the rollback of a helper
+#                that cannot start (ci/z3update.sh; the archives come from ZC_E2E)
+#   mullvad      Mullvad VPN from its own installer: recognised, its daemon root's, disconnected and
+#                in its error state, and its DNS never counted as through the VPN while it is not
+#                connected (ci/z3mullvad.sh)
 #   uninstall    the uninstaller, piped: the original zone link is back, nothing of ZoneCloak is left
 #                (no file, right, job, process or launchd override)
 #
@@ -45,8 +52,9 @@
 #
 # Needs ZC_APP (the ZoneCloak.app under test; the fixture is made from its probe) and ZC_DIST (the
 # directory holding the zip, install.sh and uninstall.sh of the same build). ZC_BUILD_ID names the
-# outputs. ZC_Z3_BUDGET (seconds, default 1500) bounds the whole run: a step that does not fit is
-# recorded as not run.
+# outputs. ZC_E2E is the folder of the build's e2e artifact (ci/e2e-builds.sh): without it the
+# update checks are recorded as not run. ZC_Z3_BUDGET (seconds, default 3600) bounds the whole run:
+# a step that does not fit is recorded as not run.
 
 # shellcheck source=ci/lib.sh
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
@@ -88,7 +96,7 @@ freeze_limit="${ZC_Z3_FREEZE_LIMIT:-1}"
 # The agent asks such a server at once and the helper holds within a fraction of a second; a limit
 # near the probe period (60 s) would let a hold that came by the periodic probe pass now and then.
 real_dns_limit="${ZC_Z3_REAL_DNS_LIMIT:-5}"
-budget="${ZC_Z3_BUDGET:-1500}"
+budget="${ZC_Z3_BUDGET:-3600}"
 started_at=$(date +%s)
 pristine_link="$(readlink /etc/localtime)"
 failed=0
@@ -1025,6 +1033,7 @@ z3_uninstall() {
   done
   if security authorizationdb read "$right" >/dev/null 2>&1; then echo "left: the right $right"; bad=1; fi
   if sudo -n launchctl print "system/$label" >/dev/null 2>&1; then echo "left: the helper's job"; bad=1; fi
+  if sudo -n launchctl print "system/$label.update" >/dev/null 2>&1; then echo "left: the update job"; bad=1; fi
   if launchctl print "gui/$uid/$agent" >/dev/null 2>&1; then echo "left: the agent's job"; bad=1; fi
   # launchd keeps an override once one was written, and nothing takes it away (H1): none may be.
   { sudo -n launchctl print-disabled system; launchctl print-disabled "gui/$uid"; } >"$data/z3-overrides-after.txt" 2>&1
@@ -1035,12 +1044,21 @@ z3_uninstall() {
   [ "$bad" -eq 0 ]
 }
 
+# The update of 0.4.0 and a VPN with its own daemon: files of their own, run as checks below.
+# shellcheck source=ci/z3update.sh
+. "$ZC_ROOT/ci/z3update.sh"
+# shellcheck source=ci/z3mullvad.sh
+. "$ZC_ROOT/ci/z3mullvad.sh"
+
 # --- cleanup, on every exit --------------------------------------------------------------------------
 
 # shellcheck disable=SC2317,SC2329  # called from the EXIT trap
 clean_up() {
   local pid
   sudo -n rm -f "$hooks_marker" 2>/dev/null
+  # The stand-in for GitHub, the hosts file, the throw-away authority; Mullvad, by its own uninstaller.
+  update_clean_up
+  mullvad_clean_up
   restore_dns
   stop_real_dns
   [ -z "$cores_started" ] || sudo -n pkill -f "$work/bin/mihomo" 2>/dev/null
@@ -1122,6 +1140,19 @@ check "the core comes back: running once confirmed" z3_thaw
 check "the node changes: frozen until confirmed" z3_node
 check "the session ends: running; it resumes: frozen" z3_session
 check "the DNS on this Mac's loopback, fake-IP: running, the exit confirmed" z3_loopback_dns
+check "update: archives, a stand-in for GitHub, the helper's test trust" z3_update_prepare
+check "update refused: a tampered archive, and no Terminal command for it" z3_update_tampered
+check "update refused: the bundle of another artifact" z3_update_other_artifact
+check "update refused: an older and a development build under a newer release's name" z3_update_lying_names
+check "update: checked, downloaded, verified, swapped, the apps frozen throughout" z3_update_swap
+check "update: an older version and a development build are not installed" z3_update_not_applicable
+check "update: a new helper that does not start is rolled back" z3_update_rollback
+check "update: the test trust and the stand-in for GitHub are gone" z3_update_done
+check "Mullvad $mv_version from its own installer: a root daemon in a root app" z3_mullvad_install
+check "Mullvad disconnected: recognised, frozen, its advice and the self-test's block" z3_mullvad_disconnected
+check "Mullvad disconnected: its DNS is not counted as through the VPN" z3_mullvad_dns
+check "Mullvad in its error state: frozen, the window says it blocks the network" z3_mullvad_error
+check "Mullvad uninstalled; the run's own VPN back" z3_mullvad_gone
 check "the administrator's approval, measured (H1-auth)" z3_auth
 if [ -n "$(python3 -c 'import json; print(json.load(open("ci/plan.json")).get("z3_admin_control", ""))')" ]; then
   check "the agent's own administrator path" z3_admin
@@ -1134,7 +1165,7 @@ check "uninstall: the zone is back, nothing is left" z3_uninstall
 check "uninstall put Location Services and the names back" z3_field_back
 python3 ci/z3lib.py summary "$data" "$data/z3-summary.json"
 if [ "$failed" -eq 0 ]; then
-  verdict Z3 PASS "installed, followed the exit through a node, froze on a drop and a node change, thawed on confirmation, approved by an administrator, and uninstalled without leftovers" "data/z3-summary.json"
+  verdict Z3 PASS "installed, followed the exit through a node, froze on a drop and a node change, thawed on confirmation, updated and rolled back under a test trust, recognised Mullvad, approved by an administrator, and uninstalled without leftovers" "data/z3-summary.json"
 else
   verdict Z3 FAIL "see the z3 steps" "data/z3-summary.json"
 fi

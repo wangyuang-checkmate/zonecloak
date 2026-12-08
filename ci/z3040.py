@@ -21,6 +21,10 @@ ci/z3mullvad.sh). Python's standard library and an openssl command, nothing else
   z3040.py timeline-judge FILE [--frozen-throughout]
       Fails when the fixture ran while no helper was alive (or, with --frozen-throughout, ran at
       all); prints what the timeline shows.
+  z3040.py routes OUT NAME=FILE...
+      Writes the stand-in's routes file (atomically: the server reads it at every request).
+  z3040.py fact --file JSON --key A/B/C
+      One value of a JSON file (e2e.json), printed as text; exit 1 when it is not there.
   z3040.py mullvad-status --out FILE  < stdout of `mullvad status -j`
       Mullvad's status as the app's parser reads it (the first line that starts with "{"), with
       every value of its location replaced: while disconnected it is this Mac's own public address
@@ -312,6 +316,36 @@ def mullvad_status(raw):
     return redacted, isinstance(status.get("state"), str)
 
 
+# ---- small things for the shell ------------------------------------------------------------------------
+
+def write_routes(out, pairs):
+    files = {}
+    for pair in pairs:
+        name, sep, path = pair.partition("=")
+        if not sep or not name or "/" in name:
+            return False
+        files[name] = os.path.abspath(path)
+    temporary = out + ".new"
+    with open(temporary, "w", encoding="utf-8") as handle:
+        json.dump({"files": files}, handle, indent=1, sort_keys=True)
+    os.replace(temporary, out)
+    return True
+
+
+def fact(path, key):
+    try:
+        value = json.load(open(path, encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    for part in key.split("/"):
+        if not isinstance(value, dict) or part not in value:
+            return None
+        value = value[part]
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    return value if isinstance(value, str) else json.dumps(value, sort_keys=True)
+
+
 # ---- the command line ------------------------------------------------------------------------------
 
 def options_of(argv):
@@ -357,6 +391,14 @@ def main(argv):
         verdict = judge_timeline(lines, "frozen-throughout" in flags)
         print(json.dumps(verdict, sort_keys=True))
         return 0 if verdict["ok"] else 1
+    if command == "routes" and len(positional) >= 1:
+        return 0 if write_routes(positional[0], positional[1:]) else 2
+    if command == "fact" and {"file", "key"} <= set(options):
+        value = fact(options["file"], options["key"])
+        if value is None:
+            return 1
+        print(value)
+        return 0
     if command == "mullvad-status" and "out" in options:
         redacted, read = mullvad_status(sys.stdin.buffer.read(65536))
         with open(options["out"], "w", encoding="utf-8") as handle:

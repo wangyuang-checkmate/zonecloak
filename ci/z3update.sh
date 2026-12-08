@@ -1,0 +1,494 @@
+# shellcheck shell=bash disable=SC2154,SC2024
+# The update of 0.4.0 end to end, on the hosted Mac of ci/z3.sh, which sources this file after its
+# own helpers (z3_fact, helper_status, status_says, wait_status, wait_protected, cdhash_as_root,
+# agent_pids, wait_agent, start_real_dns, ...) and runs each z3_update_* below as a check. (SC2154:
+# the variables are z3.sh's; SC2024: redirections after sudo are meant to be the job's own files.)
+#
+# The installed agent is driven as a person drives it (`zonecloak update check | install | status`)
+# against a stand-in for GitHub's download hosts on this Mac's loopback (ci/z3040.py serve, with a
+# throw-away authority trusted for the scenario only and /etc/hosts pointing the four hosts here).
+# The archives are the build's own binaries under other versions (ci/e2e-builds.sh, the build
+# job's e2e-<builder> artifact in ZC_E2E), signed under a throw-away Sigstore trust that root puts
+# into the helper's folder as its test trust, here and nowhere else.
+#
+#   prepare        the archives, the authority, the hosts, the stand-in, the test trust (the helper
+#                  is restarted to read it and says "testTrust" in its status)
+#   refusals       a tampered archive (one byte more); the bundle of another artifact; an older
+#                  archive attested under a newer name (a downgrade by name); a development build
+#                  attested under a release's name: the helper refuses each (its log says why), the
+#                  agent says that the update does not match the published build, the window offers
+#                  no Terminal command, and nothing changed. Each uses bytes of its own: the agent
+#                  remembers a refused archive by its SHA-256 for seven days.
+#   swap           9.0.0 while the apps are frozen (a DNS server on this Mac that answers for real,
+#                  as z3_loopback_dns): check, download, the helper's verification, the swap, the
+#                  new helper and agent answer, the protected list and the pin are the new ones,
+#                  update.result says installed and the agent read it ("Updated to 9.0.0"), no job,
+#                  marker, stage or background item is left, and the fixture was never seen running
+#                  while the swap went on (a timeline of the process table, every 0.2 s)
+#   not applicable 8.9.9 (older) and 9.1.0-dev (not a release), honestly named: "Up to date", and
+#                  neither is downloaded nor handed to the helper
+#   rollback       9.0.1, whose helper cannot start: the job puts 9.0.0 back (update.result
+#                  rolled-back, helper-start), the old helper answers, and the window shows the
+#                  Terminal command for this proven swap failure (the positive control of the
+#                  refusals' "no command")
+#   done           the test trust removed (the restarted helper no longer says testTrust), the
+#                  stand-in, the hosts and the authority taken away
+#
+# Without ZC_E2E, or when the build could not make the archives, every check here is recorded as
+# not run: a failed step that says why.
+
+e2e="${ZC_E2E:-}"
+upd="$work/update"
+upd_names="github.com raw.githubusercontent.com objects.githubusercontent.com release-assets.githubusercontent.com"
+upd_authority="ZoneCloak CI throw-away authority"
+upd_ready=""         # the stand-in, the hosts, the authority and the test trust are in place
+upd_hosts_set=""
+upd_ca_trusted=""
+upd_rule_saved=""
+upd_server_started=""
+upd_trust_put=""
+upd_timeline_started=""
+upd_swapped=""       # 9.0.0 was installed by the swap
+
+upd_fact() { python3 ci/z3040.py fact --file "$e2e/e2e.json" --key "$1"; }
+upd_zip() { printf '%s/ZoneCloak-%s-%s.zip' "$e2e" "$1" "$(upd_fact builder)"; }
+upd_name() { printf 'ZoneCloak-%s-%s.zip' "$1" "$(upd_fact builder)"; }
+
+# upd_requests NAME  How many times the stand-in sent NAME (the last part of a path) whole.
+upd_requests() {
+  cat "$upd/server.log" 2>/dev/null | grep -c -F "/$1\", \"status\": 200" || true
+}
+
+# upd_helper_said TEXT  How many lines of the helper's log hold TEXT.
+upd_helper_said() {
+  sudo -n sh -c "cat '$helper_data'/log/*.log" 2>/dev/null | grep -c -F "$1" || true
+}
+
+upd_stages_left() { sudo -n ls "$helper_data/update" 2>/dev/null | grep -q '^stage\.'; }
+upd_pid_of_helper() { sudo -n launchctl print "system/$label" 2>/dev/null | awk '$1 == "pid" && $2 == "=" { print $3; exit }'; }
+upd_protected_ids() {
+  helper_status "$work/upd-ids.json" || return 1
+  python3 -c 'import json, sys
+s = json.load(open(sys.argv[1]))
+s = s.get("status", s) if isinstance(s, dict) else {}
+print(",".join(sorted(app.get("bundleID", "") for app in s.get("protectedApps", []))))' "$work/upd-ids.json"
+}
+
+# upd_serve ZIP SERVED VERSION BUNDLE  What the stand-in serves from now on: the channel's
+# manifest for ZIP under the name SERVED and VERSION, ZIP itself and BUNDLE as its provenance.
+upd_serve() {
+  python3 ci/z3040.py manifest --zip "$1" --name "$2" --version "$3" --out "$upd/stable.json" || return 1
+  python3 ci/z3040.py routes "$upd/routes.json" "stable.json=$upd/stable.json" "$2=$1" "$2.sigstore.json=$4" || return 1
+  z3_fact updateServed "name=$2" "version=$3" "zip=${1##*/}" "bundle=${4##*/}"
+}
+
+# upd_run CASE GATE WANT SECONDS  Asks the agent to check (and to install once something is
+# there), then reads `zonecloak update status` every two seconds until it matches the extended
+# regular expression WANT. Only lines read after the stand-in sent GATE once more count: the line
+# of the case before must not pass for this one's.
+upd_run() {
+  local cname="$1" gate="$2" want="$3" deadline=$((SECONDS + $4)) said code status="" gated="" before last_install=-100
+  before="$(upd_requests "$gate")"
+  : >"$data/z3-update-$cname-status.txt"
+  said="$("$zc" update check 2>&1)"
+  code=$?
+  z3_fact update "case=$cname" "check=$said" "checkExit:=$code"
+  [ "$code" -eq 0 ] || { echo "$cname: zonecloak update check exited $code: $said"; return 1; }
+  while [ "$SECONDS" -lt "$deadline" ]; do
+    status="$("$zc" update status 2>&1)"
+    printf '%s\t%s\n' "$SECONDS" "$status" >>"$data/z3-update-$cname-status.txt"
+    [ -n "$gated" ] || [ "$(upd_requests "$gate")" -le "$before" ] || gated=1
+    if [ -n "$gated" ] && printf '%s\n' "$status" | grep -Eq "$want"; then
+      z3_fact update "case=$cname" "status=$status"
+      return 0
+    fi
+    case "$status" in
+      "Version "*" is available"* | *" is downloaded and will be installed"*)
+        if [ $((SECONDS - last_install)) -ge 15 ]; then
+          said="$("$zc" update install 2>&1)"
+          z3_fact update "case=$cname" "install=$said"
+          last_install=$SECONDS
+        fi ;;
+    esac
+    sleep 2
+  done
+  z3_fact update "case=$cname" "status=$status" "met:=false"
+  echo "$cname: the update status did not come to match '$want' within $4 s (last: $status; the lines in data/z3-update-$cname-status.txt)"
+  return 1
+}
+
+# upd_unchanged CASE VERSION HELPER_CDHASH  Nothing of an update that was not installed is left,
+# and everything runs as before.
+upd_unchanged() {
+  local cname="$1" bad=0 tries=0
+  [ "$("$zc" version 2>&1)" = "$2" ] || { echo "$cname: the installed version reads $("$zc" version 2>&1), not $2"; bad=1; }
+  [ "$(cdhash_as_root "$helper")" = "$3" ] || { echo "$cname: the helper is not the one from before"; bad=1; }
+  helper_status "$data/z3-status-update-$cname.json" || { echo "$cname: the helper does not answer"; bad=1; }
+  if sudo -n test -e "$helper_data/update.marker"; then echo "$cname: an update marker is left"; bad=1; fi
+  if sudo -n launchctl print "system/$label.update" >/dev/null 2>&1; then echo "$cname: the update job is in launchd"; bad=1; fi
+  # The helper removes the stage on its own queue, right after its answer.
+  while upd_stages_left; do
+    [ "$tries" -lt 20 ] || { echo "$cname: a stage is left in the helper's update folder"; bad=1; break; }
+    sleep 0.5
+    tries=$((tries + 1))
+  done
+  wait_protected running 60 "update-$cname" || { echo "$cname: the protected apps do not run"; bad=1; }
+  [ "$bad" -eq 0 ]
+}
+
+# upd_window CASE  The window's Settings and Overview pages as text, for the checks of what it says.
+upd_window() {
+  "$zc" debug dump --page settings --lang en >"$data/z3-update-$1-settings.txt" 2>&1
+  "$zc" debug dump --page overview --lang en >"$data/z3-update-$1-overview.txt" 2>&1
+  cat "$data/z3-update-$1-settings.txt" "$data/z3-update-$1-overview.txt" >"$work/upd-window.txt"
+}
+
+# upd_refused CASE ZIP SERVED VERSION BUNDLE REFUSAL  One archive the helper must refuse on its
+# provenance (REFUSAL as its log says it: "provenance: subjectMismatch").
+upd_refused() {
+  local cname="$1" zip="$2" served="$3" version="$4" bundle="$5" refusal="$6" bad=0 before_version before_helper said_before
+  before_version="$("$zc" version 2>&1)"
+  before_helper="$(cdhash_as_root "$helper")"
+  said_before="$(upd_helper_said "update refused ($refusal)")"
+  upd_serve "$zip" "$served" "$version" "$bundle" || return 1
+  upd_run "$cname" "$served" 'does not match the published build' 300 || bad=1
+  [ "$(upd_helper_said "update refused ($refusal)")" -gt "$said_before" ] \
+    || { echo "$cname: the helper's log has no new line 'update refused ($refusal)'"; bad=1; }
+  upd_unchanged "$cname" "$before_version" "$before_helper" || bad=1
+  [ "$bad" -eq 0 ]
+}
+
+# --- the stand-in, the authority, the hosts --------------------------------------------------------
+
+upd_trust_authority() {
+  local how=direct
+  if ! sudo -n security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain "$upd/tls/ca.pem" \
+       >"$data/z3-update-authority.txt" 2>&1; then
+    # Changing the system's trust settings asks for an administrator's approval, also of root,
+    # and nobody can give it here: the rule is opened for this one change and put back at once.
+    how="rule opened"
+    sudo -n security authorizationdb read com.apple.trust-settings.admin >"$upd/trust-rule.plist" 2>/dev/null \
+      || { echo "the trust settings' rule cannot be read:"; cat "$data/z3-update-authority.txt"; return 1; }
+    upd_rule_saved=1
+    sudo -n security authorizationdb write com.apple.trust-settings.admin allow >/dev/null 2>&1
+    sudo -n security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain "$upd/tls/ca.pem" \
+      >>"$data/z3-update-authority.txt" 2>&1 || how=""
+    upd_restore_rule
+    [ -n "$how" ] || { echo "the throw-away authority could not be trusted:"; cat "$data/z3-update-authority.txt"; return 1; }
+  fi
+  upd_ca_trusted=1
+  z3_fact updateAuthority "how=$how"
+  # What the system's own evaluation says of the server's certificate (recorded; the agent's
+  # downloads are the check).
+  security verify-cert -c "$upd/tls/leaf.pem" -p ssl -s raw.githubusercontent.com -L >"$data/z3-update-verify-cert.txt" 2>&1
+  z3_fact updateVerifyCert "exit:=$?"
+}
+
+upd_restore_rule() {
+  [ -n "$upd_rule_saved" ] || return 0
+  sudo -n security authorizationdb write com.apple.trust-settings.admin <"$upd/trust-rule.plist" >/dev/null 2>&1 && upd_rule_saved=""
+}
+
+upd_point_hosts() {
+  local name tries=0
+  sudo -n cp /etc/hosts "$upd/hosts.before" || return 1
+  upd_hosts_set=1
+  {
+    cat "$upd/hosts.before"
+    echo
+    for name in $upd_names; do
+      printf '127.0.0.1 %s # zonecloak-ci\n::1 %s # zonecloak-ci\n' "$name" "$name"
+    done
+  } >"$upd/hosts.new"
+  sudo -n cp "$upd/hosts.new" /etc/hosts || return 1
+  sudo -n dscacheutil -flushcache
+  sudo -n killall -HUP mDNSResponder 2>/dev/null
+  until dscacheutil -q host -a name raw.githubusercontent.com 2>/dev/null | grep -q '127\.0\.0\.1'; do
+    [ "$tries" -lt 20 ] || { echo "the hosts file is not taken up"; return 1; }
+    sleep 0.5
+    tries=$((tries + 1))
+  done
+}
+
+upd_restore_hosts() {
+  [ -n "$upd_hosts_set" ] || return 0
+  sudo -n cp "$upd/hosts.before" /etc/hosts && upd_hosts_set=""
+  sudo -n dscacheutil -flushcache
+  sudo -n killall -HUP mDNSResponder 2>/dev/null
+}
+
+upd_start_server() {
+  local tries=0 code=""
+  python3 ci/z3040.py routes "$upd/routes.json" || return 1
+  rm -f "$upd/server.stop"
+  sudo -n "$(command -v python3)" "$ZC_ROOT/ci/z3040.py" serve --routes "$upd/routes.json" --cert "$upd/tls/leaf.pem" \
+    --key "$upd/tls/leaf.key" --log "$upd/server.log" --stop "$upd/server.stop" --port 443 --timeout 3600 \
+    >"$data/z3-update-server.txt" 2>&1 &
+  upd_server_started=1
+  until [ "$code" = 404 ]; do
+    [ "$tries" -lt 40 ] || { echo "the stand-in does not answer on 443 (last: $code):"; cat "$data/z3-update-server.txt"; return 1; }
+    sleep 0.5
+    tries=$((tries + 1))
+    code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 --cacert "$upd/tls/ca.pem" https://raw.githubusercontent.com/zc-ci/updates/none 2>/dev/null)"
+  done
+}
+
+upd_stop_server() {
+  [ -n "$upd_server_started" ] || return 0
+  touch "$upd/server.stop"
+  sleep 1
+  sudo -n pkill -f "z3040.py serve" 2>/dev/null
+  upd_server_started=""
+}
+
+upd_remove_authority() {
+  [ -n "$upd_ca_trusted" ] || return 0
+  if ! sudo -n security remove-trusted-cert -d "$upd/tls/ca.pem" >/dev/null 2>&1; then
+    if sudo -n security authorizationdb read com.apple.trust-settings.admin >"$upd/trust-rule.plist" 2>/dev/null; then
+      upd_rule_saved=1
+      sudo -n security authorizationdb write com.apple.trust-settings.admin allow >/dev/null 2>&1
+      sudo -n security remove-trusted-cert -d "$upd/tls/ca.pem" >/dev/null 2>&1
+      upd_restore_rule
+    fi
+  fi
+  sudo -n security delete-certificate -c "$upd_authority" /Library/Keychains/System.keychain >/dev/null 2>&1
+  upd_ca_trusted=""
+}
+
+# upd_restart_helper NAME  launchd starts the helper again (it reads the test trust at its start);
+# a helper that starts holds the apps until the exit is confirmed again.
+upd_restart_helper() {
+  sudo -n launchctl kickstart -k "system/$label" >/dev/null 2>&1 || { echo "the helper could not be restarted"; return 1; }
+}
+
+# update_clean_up  Called by z3.sh's clean_up, on every exit: nothing of the scenario stays on the
+# runner (the helper's folder with the test trust goes with the helper there).
+update_clean_up() {
+  [ -z "$upd_timeline_started" ] || { touch "$upd/timeline.stop" 2>/dev/null; upd_timeline_started=""; }
+  upd_stop_server
+  upd_restore_hosts
+  upd_restore_rule
+  upd_remove_authority
+  if [ -n "$upd_trust_put" ]; then sudo -n rm -f "$helper_data/test-trust.json"; upd_trust_put=""; fi
+  return 0
+}
+
+# --- the checks ------------------------------------------------------------------------------------
+
+z3_update_prepare() {
+  local status version candidate certs=""
+  [ -n "$e2e" ] && [ -f "$e2e/e2e.json" ] || { not_run "no archives for the update scenario (ZC_E2E: the build's e2e artifact)"; return 1; }
+  status="$(upd_fact status)"
+  [ "$status" = ok ] || { echo "not run: the build made no archives for the update scenario: $status"; return 1; }
+  for version in 9.0.0 8.9.9 9.1.0-dev 9.0.1; do
+    [ -f "$(upd_zip "$version")" ] && [ -f "$(upd_zip "$version").sigstore.json" ] || { echo "not run: $(upd_name "$version") or its bundle is missing"; return 1; }
+  done
+  for candidate in trust.json tampered.zip other-bytes.zip wrong-subject.sigstore.json older-as-newer.sigstore.json dev-as-release.sigstore.json; do
+    [ -f "$e2e/$candidate" ] || { echo "not run: $candidate is missing"; return 1; }
+  done
+  mkdir -p "$upd" || return 1
+  for candidate in $(openssl_candidates); do
+    if python3 ci/z3040.py certs --dir "$upd/tls" --openssl "$candidate" >"$data/z3-update-certs.txt" 2>&1; then
+      certs="$candidate"
+      break
+    fi
+  done
+  [ -n "$certs" ] || { echo "no openssl could make the throw-away authority:"; cat "$data/z3-update-certs.txt"; return 1; }
+  z3_fact updateCerts "openssl=$certs"
+  upd_trust_authority || return 1
+  upd_point_hosts || return 1
+  upd_start_server || return 1
+  sudo -n install -o root -g wheel -m 600 "$e2e/trust.json" "$helper_data/test-trust.json" || return 1
+  upd_trust_put=1
+  upd_restart_helper || return 1
+  wait_status "s.get('testTrust') is True" 60 update-test-trust || return 1
+  wait_status "not s.get('lock', {}).get('frozen') and s.get('exit', {}).get('state') == 'confirmed'" 300 update-prepared || return 1
+  wait_protected running 60 update-prepared || return 1
+  upd_ready=1
+}
+
+z3_update_tampered() {
+  local served bad=0
+  [ -n "$upd_ready" ] || { not_run "the update scenario was not prepared"; return 1; }
+  served="$(upd_name 9.0.0)"
+  upd_refused tampered "$e2e/tampered.zip" "$served" 9.0.0 "$(upd_zip 9.0.0).sigstore.json" "provenance: provenance" || bad=1
+  # No Terminal command after a refusal on provenance: whoever replaced the asset could otherwise
+  # walk the user into running their script. The rollback below shows the command (positive control).
+  upd_window tampered
+  grep -q -F "does not match the published build" "$work/upd-window.txt" \
+    || { echo "the window does not say that the update does not match the published build"; bad=1; }
+  if grep -n -F "/install.sh | bash" "$work/upd-window.txt"; then echo "the window offers an install command after a refusal on provenance"; bad=1; fi
+  if grep -F "does not match the published build" "$work/upd-window.txt" | grep -q -i "terminal"; then
+    echo "the window's line about the refusal mentions Terminal"; bad=1
+  fi
+  if "$zc" update status 2>&1 | grep -q -i -e terminal -e "curl "; then echo "the status line offers a command"; bad=1; fi
+  [ "$bad" -eq 0 ]
+}
+
+z3_update_other_artifact() {
+  [ -n "$upd_ready" ] || { not_run "the update scenario was not prepared"; return 1; }
+  # A valid bundle, of the 8.9.9 archive, served with bytes of their own under 9.0.0's name.
+  upd_refused other-artifact "$e2e/other-bytes.zip" "$(upd_name 9.0.0)" 9.0.0 "$e2e/wrong-subject.sigstore.json" "provenance: provenance"
+}
+
+z3_update_lying_names() {
+  local bad=0
+  [ -n "$upd_ready" ] || { not_run "the update scenario was not prepared"; return 1; }
+  # 8.9.9's bytes, attested and served as 9.0.5: proven, and its own Info.plist says 8.9.9.
+  upd_refused older-as-newer "$(upd_zip 8.9.9)" "$(upd_name 9.0.5)" 9.0.5 "$e2e/older-as-newer.sigstore.json" "provenance: subjectMismatch" || bad=1
+  # 9.1.0-dev's bytes, attested and served as the release 9.1.0.
+  upd_refused dev-as-release "$(upd_zip 9.1.0-dev)" "$(upd_name 9.1.0)" 9.1.0 "$e2e/dev-as-release.sigstore.json" "provenance: subjectMismatch" || bad=1
+  [ "$bad" -eq 0 ]
+}
+
+z3_update_swap() {
+  local bad=0 name want_app want_helper before_helper_pid before_agent protected_before tries=0 result
+  [ -n "$upd_ready" ] || { not_run "the update scenario was not prepared"; return 1; }
+  [ -n "$dns_service" ] || { echo "the DNS was not set by the VPN step"; return 1; }
+  name="$(upd_name 9.0.0)"
+  want_app="$(upd_fact archives/9.0.0/cdhash/app)"
+  want_helper="$(upd_fact archives/9.0.0/cdhash/helper)"
+  protected_before="$(upd_protected_ids)"
+  # Frozen first, the tunnel up (the agent checks only through it): a DNS server on this Mac that
+  # answers for real. The apps must stay frozen through the swap and after it.
+  start_real_dns || { stop_real_dns; return 1; }
+  sudo -n networksetup -setdnsservers "$dns_service" 127.0.0.2 || { stop_real_dns; return 1; }
+  wait_status "'dnsUnknown' in s.get('lock', {}).get('reasons', []) and s.get('lock', {}).get('frozen')" 90 update-frozen-before || bad=1
+  wait_protected stopped 30 update-frozen-before || bad=1
+  before_helper_pid="$(upd_pid_of_helper)"
+  before_agent="$(agent_pids)"
+  rm -f "$upd/timeline.stop"
+  sudo -n "$(command -v python3)" "$ZC_ROOT/ci/z3040.py" timeline --out "$upd/timeline.jsonl" --stop "$upd/timeline.stop" \
+    --fixture "$fixture_exe" --timeout 900 >/dev/null 2>&1 &
+  upd_timeline_started=1
+  upd_serve "$(upd_zip 9.0.0)" "$name" 9.0.0 "$(upd_zip 9.0.0).sigstore.json" || bad=1
+  upd_run swap "$name" '^Updated to 9\.0\.0' 600 || bad=1
+  touch "$upd/timeline.stop"
+  upd_timeline_started=""
+  sleep 1
+  sudo -n chown "$uid" "$upd/timeline.jsonl" 2>/dev/null
+  cp "$upd/timeline.jsonl" "$data/z3-update-timeline.jsonl" 2>/dev/null
+  python3 ci/z3040.py timeline-judge "$data/z3-update-timeline.jsonl" --frozen-throughout >"$data/z3-update-timeline-verdict.json" \
+    || { echo "the fixture ran during the swap:"; cat "$data/z3-update-timeline-verdict.json"; bad=1; }
+  [ "$("$zc" version 2>&1)" = 9.0.0 ] || { echo "the installed version reads $("$zc" version 2>&1), not 9.0.0"; bad=1; }
+  [ "$(cdhash_as_root "$installed")" = "$want_app" ] || { echo "the installed app is not 9.0.0's"; bad=1; }
+  [ "$(cdhash_as_root "$helper")" = "$want_helper" ] || { echo "the installed helper is not 9.0.0's"; bad=1; }
+  [ "$(sudo -n cat "$helper_data/pin" 2>/dev/null)" = "$want_app" ] || { echo "the pin is not 9.0.0's app"; bad=1; }
+  helper_status "$data/z3-status-update-swapped.json" || { echo "the new helper does not answer"; bad=1; }
+  [ "$(upd_pid_of_helper)" != "$before_helper_pid" ] || { echo "the helper was not restarted by the swap"; bad=1; }
+  wait_agent "$before_agent" 60 >/dev/null || { echo "no new agent runs (before: $before_agent, now: $(agent_pids))"; bad=1; }
+  [ "$(upd_protected_ids)" = "$protected_before" ] || { echo "the protected list changed: $protected_before, now $(upd_protected_ids)"; bad=1; }
+  result="$(cat "$helper_pub/update.result" 2>/dev/null)"
+  printf '%s\n' "$result" >"$data/z3-update-result-swap.txt"
+  printf '%s\n' "$result" | grep -qx 'outcome=installed' || { echo "update.result does not say installed: $result"; bad=1; }
+  printf '%s\n' "$result" | grep -qx 'version=9.0.0' || { echo "update.result is not about 9.0.0"; bad=1; }
+  if sudo -n test -e "$helper_data/update.marker"; then echo "the update marker is left"; bad=1; fi
+  if sudo -n launchctl print "system/$label.update" >/dev/null 2>&1; then echo "the update job is left in launchd"; bad=1; fi
+  while upd_stages_left; do
+    [ "$tries" -lt 30 ] || { echo "a stage is left in the helper's update folder"; bad=1; break; }
+    sleep 1
+    tries=$((tries + 1))
+  done
+  if sudo -n sfltool dumpbtm 2>/dev/null | grep -q -F "$label.update"; then echo "the update job left a background item record"; bad=1; fi
+  # Still held: the DNS answers for real, whatever was swapped.
+  if ! { helper_status "$data/z3-status-update-held.json" \
+         && status_says "$data/z3-status-update-held.json" "s.get('lock', {}).get('frozen')"; }; then
+    echo "the new helper does not hold the apps"; bad=1
+  fi
+  # The checks after this one need 9.0.0 in place, whatever else failed here.
+  [ "$("$zc" version 2>&1)" != 9.0.0 ] || upd_swapped=1
+  # Back into the tunnel: the apps run again once the exit is confirmed.
+  sudo -n networksetup -setdnsservers "$dns_service" 198.18.0.2
+  stop_real_dns
+  wait_status "not s.get('lock', {}).get('frozen') and s.get('exit', {}).get('state') == 'confirmed'" 300 update-after-swap || bad=1
+  wait_protected running 60 update-after-swap || bad=1
+  if [ "$bad" -ne 0 ]; then
+    sudo -n cat "$helper_data/update/update.log" >"$data/z3-update-job-swap.log" 2>&1
+    tail -n 40 "$data/z3-update-job-swap.log"
+  fi
+  [ "$bad" -eq 0 ]
+}
+
+# Honest manifests the agent itself turns down: nothing is downloaded, nothing reaches the helper.
+z3_update_not_applicable() {
+  local bad=0 cname version before_zip before_submitted before_helper
+  [ -n "$upd_ready" ] || { not_run "the update scenario was not prepared"; return 1; }
+  [ -n "$upd_swapped" ] || { not_run "9.0.0 was not installed (see the swap)"; return 1; }
+  before_helper="$(cdhash_as_root "$helper")"
+  for version in 8.9.9 9.1.0-dev; do
+    case "$version" in 8.9.9) cname=downgrade ;; *) cname=not-release ;; esac
+    before_zip="$(upd_requests "$(upd_name "$version")")"
+    before_submitted="$(upd_helper_said "an update was submitted")"
+    upd_serve "$(upd_zip "$version")" "$(upd_name "$version")" "$version" "$(upd_zip "$version").sigstore.json" || { bad=1; continue; }
+    upd_run "$cname" stable.json '^Up to date' 180 || bad=1
+    # Time enough for a download the agent should not start.
+    sleep 15
+    [ "$(upd_requests "$(upd_name "$version")")" -eq "$before_zip" ] || { echo "$cname: the agent downloaded $version"; bad=1; }
+    [ "$(upd_helper_said "an update was submitted")" -eq "$before_submitted" ] || { echo "$cname: $version reached the helper"; bad=1; }
+    upd_unchanged "$cname" 9.0.0 "$before_helper" || bad=1
+  done
+  [ "$bad" -eq 0 ]
+}
+
+z3_update_rollback() {
+  local bad=0 name want_app want_helper result command_at
+  [ -n "$upd_ready" ] || { not_run "the update scenario was not prepared"; return 1; }
+  [ -n "$upd_swapped" ] || { not_run "9.0.0 was not installed (see the swap)"; return 1; }
+  name="$(upd_name 9.0.1)"
+  want_app="$(upd_fact archives/9.0.0/cdhash/app)"
+  want_helper="$(upd_fact archives/9.0.0/cdhash/helper)"
+  upd_serve "$(upd_zip 9.0.1)" "$name" 9.0.1 "$(upd_zip 9.0.1).sigstore.json" || return 1
+  upd_run rollback "$name" 'could not be put in place, and the previous version is back' 600 || bad=1
+  result="$(cat "$helper_pub/update.result" 2>/dev/null)"
+  printf '%s\n' "$result" >"$data/z3-update-result-rollback.txt"
+  printf '%s\n' "$result" | grep -qx 'outcome=rolled-back' || { echo "update.result does not say rolled-back: $result"; bad=1; }
+  printf '%s\n' "$result" | grep -qx 'version=9.0.1' || { echo "update.result is not about 9.0.1"; bad=1; }
+  printf '%s\n' "$result" | grep -q '^reason=helper-start' || { echo "update.result does not name the helper's start"; bad=1; }
+  [ "$("$zc" version 2>&1)" = 9.0.0 ] || { echo "the installed version reads $("$zc" version 2>&1), not 9.0.0 again"; bad=1; }
+  [ "$(cdhash_as_root "$installed")" = "$want_app" ] || { echo "the app is not 9.0.0's again"; bad=1; }
+  [ "$(cdhash_as_root "$helper")" = "$want_helper" ] || { echo "the helper is not 9.0.0's again"; bad=1; }
+  [ "$(sudo -n cat "$helper_data/pin" 2>/dev/null)" = "$want_app" ] || { echo "the pin is not 9.0.0's app again"; bad=1; }
+  wait_status "not s.get('lock', {}).get('frozen') and s.get('exit', {}).get('state') == 'confirmed'" 300 update-after-rollback || bad=1
+  upd_unchanged rollback 9.0.0 "$want_helper" || bad=1
+  # The positive control of "no command after a refusal": this proven swap failure has it.
+  upd_window rollback
+  if [ -n "${GITHUB_REPOSITORY:-}" ]; then
+    command_at="https://github.com/$GITHUB_REPOSITORY/releases/download/v9.0.1/install.sh | bash"
+    grep -q -F "$command_at" "$work/upd-window.txt" || { echo "the window does not show the install command for 9.0.1"; bad=1; }
+  fi
+  grep -q -F "could not be put in place, and the previous version is back" "$work/upd-window.txt" \
+    || { echo "the window does not say that the previous version is back"; bad=1; }
+  if [ "$bad" -ne 0 ]; then
+    sudo -n cat "$helper_data/update/update.log" >"$data/z3-update-job-rollback.log" 2>&1
+    tail -n 40 "$data/z3-update-job-rollback.log"
+  fi
+  [ "$bad" -eq 0 ]
+}
+
+z3_update_done() {
+  local bad=0
+  [ -n "$e2e" ] && [ -d "$upd" ] || { not_run "the update scenario did not start"; return 1; }
+  upd_stop_server
+  sudo -n chown "$uid" "$upd/server.log" 2>/dev/null
+  cp "$upd/server.log" "$data/z3-update-server.jsonl" 2>/dev/null
+  # The agent sends nothing of the person's: no cookie, no credential.
+  if grep -q -e '"cookie": true' -e '"authorization": true' "$data/z3-update-server.jsonl" 2>/dev/null; then
+    echo "a request to the download hosts carried a cookie or a credential"; bad=1
+  fi
+  upd_restore_hosts
+  if grep -q 'zonecloak-ci' /etc/hosts; then echo "/etc/hosts still points GitHub here"; bad=1; fi
+  upd_remove_authority
+  if security find-certificate -c "$upd_authority" /Library/Keychains/System.keychain >/dev/null 2>&1; then
+    echo "the throw-away authority is still in the system keychain"; bad=1
+  fi
+  if [ -n "$upd_trust_put" ]; then
+    sudo -n rm -f "$helper_data/test-trust.json" || bad=1
+    upd_trust_put=""
+    upd_restart_helper || bad=1
+    wait_status "not s.get('testTrust')" 60 update-no-test-trust || { echo "the helper still uses the test trust"; bad=1; }
+    wait_status "not s.get('lock', {}).get('frozen') and s.get('exit', {}).get('state') == 'confirmed'" 300 update-done || bad=1
+    wait_protected running 60 update-done || bad=1
+  fi
+  upd_ready=""
+  [ "$bad" -eq 0 ]
+}
