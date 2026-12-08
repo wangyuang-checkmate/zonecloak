@@ -21,7 +21,10 @@ extension Page {
         guard let daemon = daemonVPN else { return t(Page.reasonKey(reason)) }
         let client = ["client": daemonVPNName]
         switch reason {
-        case .clientTunOff: return t(daemon.state?.isTransition == true ? .dvRChanging : .dvRNotConnected, client)
+        case .clientTunOff:
+            if daemon.state == .error { return t(.dvRBlocking, client) }
+            if daemon.stuck { return t(.dvRStuck, client) }
+            return t(daemon.state?.isTransition == true ? .dvRChanging : .dvRNotConnected, client)
         case .clientNotGlobal: return t(.dvRExcluded, client)
         default: return t(Page.reasonKey(reason))
         }
@@ -47,6 +50,11 @@ extension Page {
                 actions.insert(ActionItem(id: base + ".connect", title: t(.dvBtnConnect), action: .connectClient(id), style: .prominent), at: 0)
             }
             return note(.dvConnectTitle, .dvConnectText, actions)
+        case .openDaemonVPN:
+            // No Connect button: connecting is what put it in the error state, and a daemon on its
+            // way is already connecting or disconnecting.
+            if daemonVPN?.state == .error { return note(.dvBlockingTitle, .dvBlockingText, open) }
+            return note(.dvStuckTitle, .dvStuckText, open)
         case .includeInTunnel(let apps):
             return note(.dvExcludedTitle, .dvExcludedText, open, ["apps": list(apps.map(self.name))])
         case .useDaemonVPNDNS:

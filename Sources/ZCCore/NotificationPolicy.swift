@@ -318,6 +318,7 @@ public enum NotificationPolicy {
         case .connectDaemonVPN: key = .dvConnectTitle
         case .useDaemonVPNDNS: key = .dvDNSTitle
         case .enableDaemonVPNIPv6: key = .dvIPv6Title
+        case .openDaemonVPN: key = .dvOpenTitle
         case .includeInTunnel, .restartApps: return nil
         }
         return Strings.text(key, language, ["client": clientName.map(plain) ?? Strings.text(.adYourClient, language)])

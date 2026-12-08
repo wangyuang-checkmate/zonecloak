@@ -15,8 +15,15 @@ import Foundation
 //   the user excluded (split tunnelling).
 //
 // Everything the tool prints is another program's output: parsed strictly, capped, and a value
-// that is not what it should be is "not known", never a guess. The facts about Mullvad come from
-// its source [unverified on a Mac: the live output of each command, the ownership of its bundle].
+// that is not what it should be is "not known", never a guess. The shapes of the output, the
+// places in the bundle and their ownership were measured with Mullvad 2026.6 on macOS 26 and 27
+// (no account): `status -j` (one JSON line, after a warning line when not logged in),
+// `split-tunnel get` (text; `split-tunnel list` does not exist), `lockdown-mode get` (one line).
+// Not yet seen: `status -j` while connected, and `split-tunnel get` with apps excluded.
+//
+// While NOT connected, the status's "location" is this Mac's own public address and place (what
+// the client calls the visible location). It is never evidence of anything, and the parser drops
+// it: an address leaves `parse` only connected, with the daemon calling it its own exit.
 //
 // Addresses, the relay's name and the excluded apps' paths stay in memory: nothing here prints them.
 
@@ -56,7 +63,8 @@ public struct DaemonVPNClient: Equatable, Sendable {
         toolSubpath: "Contents/Resources/mullvad",
         commands: [
             DaemonVPNCommand(kind: .status, arguments: ["status", "-j"], timeout: 5, outputCap: DaemonVPNStatus.maxBytes, changes: false),
-            DaemonVPNCommand(kind: .splitTunnel, arguments: ["split-tunnel", "list"], timeout: 5,
+            // `split-tunnel list` does not exist (exit status 2): `get` prints the state and the list.
+            DaemonVPNCommand(kind: .splitTunnel, arguments: ["split-tunnel", "get"], timeout: 5,
                              outputCap: DaemonVPNStatus.maxBytes, changes: false),
             DaemonVPNCommand(kind: .lockdown, arguments: ["lockdown-mode", "get"], timeout: 5, outputCap: 4096, changes: false),
             DaemonVPNCommand(kind: .connect, arguments: ["connect"], timeout: 10, outputCap: 4096, changes: true),
@@ -68,7 +76,7 @@ public struct DaemonVPNClient: Equatable, Sendable {
 /// into an argument.
 public struct DaemonVPNCommand: Equatable, Sendable {
     public enum Kind: String, CaseIterable, Sendable {
-        /// The tunnel's state, as JSON.
+        /// The tunnel's state, as JSON (on a line of its own, after warnings).
         case status
         /// The apps excluded from the tunnel.
         case splitTunnel
@@ -232,8 +240,9 @@ public struct DaemonVPNStatus: Equatable, Sendable, CustomStringConvertible, Cus
     public var state: DaemonVPNState
     /// The tunnel's interface ("utun4"), when the status names one of that form.
     public var tunnelInterface: String?
-    /// The exit's IPv4 address as the daemon measured it itself; `nil` when it gave none, or one
-    /// that cannot be an address on the internet.
+    /// The exit's IPv4 address as the daemon measured it itself: only while connected, and only
+    /// one it calls its own exit (`isOwnExit`). `nil` otherwise (not connected, the address is this
+    /// Mac's own), when it gave none, or one that cannot be an address on the internet.
     public var exitIPv4: IPAddress?
     /// The daemon says that address is one of its own exits; `nil` when it does not say.
     public var isOwnExit: Bool?
@@ -267,8 +276,16 @@ public struct DaemonVPNStatus: Equatable, Sendable, CustomStringConvertible, Cus
     /// unreadable: without it nothing else means anything), an interface has the form the system
     /// gives tunnels, an address is an IPv4 address that can be on the internet, a switch is a
     /// JSON boolean. A value that is anything else is not known.
+    ///
+    /// The tool prints warnings on the same output before the JSON ("Warning: You are not logged
+    /// in to an account."): the JSON is the first line that begins with "{", to the end. The cap is
+    /// on all of the output.
+    ///
+    /// The exit address and the relay's name are kept only while connected, and the address only
+    /// when the daemon calls it its own exit: in any other state "location" is this Mac's own
+    /// public address and place, which nothing may use or show.
     public static func parse(_ data: Data) -> DaemonVPNReading {
-        guard !data.isEmpty, data.count <= maxBytes, let root = JSONLeaf.parse(data)?.object,
+        guard !data.isEmpty, data.count <= maxBytes, let json = firstJSONLine(data), let root = JSONLeaf.parse(json)?.object,
               let word = root["state"]?.string, let state = DaemonVPNState(rawValue: word.lowercased()) else { return .unreadable }
         let details = root["details"]?.object ?? [:]
         // Innermost first: where current versions put a field, then where older ones did.
@@ -282,11 +299,27 @@ public struct DaemonVPNStatus: Equatable, Sendable, CustomStringConvertible, Cus
         }
         var status = DaemonVPNStatus(state: state)
         status.tunnelInterface = first(endpoints, "tunnel_interface") { $0.string.flatMap(interface) }
-        status.exitIPv4 = first(locations, "ipv4") { $0.string.flatMap(exitAddress) }
         status.isOwnExit = first(locations, "mullvad_exit_ip") { $0.bool }
-        status.relay = first(locations, "hostname") { $0.string.flatMap(relayName) }
+        if state == .connected {
+            if status.isOwnExit == true { status.exitIPv4 = first(locations, "ipv4") { $0.string.flatMap(exitAddress) } }
+            status.relay = first(locations, "hostname") { $0.string.flatMap(relayName) }
+        }
         status.lockedDown = first([details, root], "locked_down") { $0.bool }
         return .read(status)
+    }
+
+    /// From the first line that begins with "{" to the end of the output; `nil` when no line does.
+    /// Lines before it are passed over unread (they are the tool's warnings); anything after the
+    /// JSON object makes it no JSON.
+    static func firstJSONLine(_ data: Data) -> Data? {
+        let bytes = [UInt8](data)
+        var start = 0
+        while start < bytes.count {
+            if bytes[start] == UInt8(ascii: "{") { return Data(bytes[start...]) }
+            guard let newline = bytes[start...].firstIndex(of: UInt8(ascii: "\n")) else { return nil }
+            start = newline + 1
+        }
+        return nil
     }
 
     /// "utun" and one to three digits: the only names macOS gives the tunnels of such a client.
@@ -311,8 +344,8 @@ public struct DaemonVPNStatus: Equatable, Sendable, CustomStringConvertible, Cus
         return text
     }
 
-    /// The lockdown command's output: one line that ends in "on" or "off" ("Block traffic when
-    /// the VPN is disconnected: on", as the tool words it [unverified]). Anything else is not known.
+    /// The lockdown command's output: one line that ends in "on" or "off", as the tool prints it:
+    /// "Block traffic when the VPN is disconnected: off". Anything else is not known.
     public static func parseLockdown(_ data: Data) -> Bool? {
         guard !data.isEmpty, data.count <= 4096, let text = String(data: data, encoding: .utf8) else { return nil }
         let lines = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces).lowercased() }.filter { !$0.isEmpty }
@@ -330,36 +363,41 @@ public struct DaemonVPNStatus: Equatable, Sendable, CustomStringConvertible, Cus
     /// At most this many excluded paths are kept; a longer list is unreadable.
     static let maxExcluded = 512
 
-    /// The paths the split-tunnel listing names as excluded from the tunnel; `nil` when the
-    /// output cannot be gone by. The format is not pinned down [unverified], so it is read
-    /// leniently: every line that is an absolute path is one, lines of other words are headings.
-    /// An empty list is believed only under a heading that speaks of split tunnelling or of
-    /// excluded apps: output that names nothing and says nothing is not "nothing is excluded".
-    /// A line that says split tunnelling is off empties the list: what it names is not in effect.
+    /// The paths excluded from the tunnel, from `split-tunnel get`; `nil` when the output cannot
+    /// be gone by. The tool prints
+    ///
+    ///     Split tunneling state: off
+    ///     Excluded applications:
+    ///
+    /// and the excluded apps as further lines. That a listed entry is the path of the app
+    /// [unverified: only the empty list has been seen] is read as follows: every non-empty line
+    /// after the heading is one entry, trimmed, and it must be an absolute path. An entry that is
+    /// not cannot be matched with a protected app, so the list is unreadable: "not verified" on
+    /// the Apps page, and nothing frozen for it.
+    ///
+    /// The state line comes first and decides: "off" means nothing is excluded, whatever is listed
+    /// (the list stays on file while split tunnelling is off). Output without it, with another
+    /// word in it, or "on" without the heading is not the tool's listing: unreadable.
     public static func parseSplitTunnel(_ data: Data) -> [String]? {
         guard !data.isEmpty, data.count <= maxBytes, let text = String(data: data, encoding: .utf8) else { return nil }
         guard !text.unicodeScalars.contains(where: { ($0.value < 0x20 && $0 != "\n" && $0 != "\r" && $0 != "\t") || $0.value == 0x7F })
         else { return nil }
-        var paths: [String] = []
-        var heading = false
-        var off = false
-        for raw in text.split(whereSeparator: \.isNewline) {
-            let line = raw.trimmingCharacters(in: .whitespaces)
-            if line.isEmpty { continue }
-            if line.hasPrefix("/") {
-                guard line.utf8.count <= 1024, !line.contains("/../"), !line.hasSuffix("/..") else { return nil }
-                if !paths.contains(line) { paths.append(line) }
-                guard paths.count <= maxExcluded else { return nil }
-                continue
-            }
-            let lowered = line.lowercased()
-            guard lowered.contains("split tunnel") || lowered.contains("excluded") else { continue }
-            heading = true
-            let words = lowered.split(whereSeparator: { $0 == " " || $0 == ":" || $0 == "\t" })
-            if lowered.contains("split tunnel"), words.last == "off" || words.last == "disabled" { off = true }
+        let lines = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        let statePrefix = "Split tunneling state:"
+        guard let first = lines.first, first.hasPrefix(statePrefix) else { return nil }
+        switch first.dropFirst(statePrefix.count).trimmingCharacters(in: .whitespaces) {
+        case "off": return []
+        case "on": break
+        default: return nil
         }
-        if off { return [] }
-        return paths.isEmpty && !heading ? nil : paths
+        guard lines.count >= 2, lines[1] == "Excluded applications:" else { return nil }
+        var paths: [String] = []
+        for line in lines.dropFirst(2) {
+            guard line.hasPrefix("/"), line.utf8.count <= 1024, !line.contains("/../"), !line.hasSuffix("/..") else { return nil }
+            if !paths.contains(line) { paths.append(line) }
+            guard paths.count <= maxExcluded else { return nil }
+        }
+        return paths
     }
 
     /// The protected apps the excluded paths cover, in the order of `apps`: an app whose bundle
