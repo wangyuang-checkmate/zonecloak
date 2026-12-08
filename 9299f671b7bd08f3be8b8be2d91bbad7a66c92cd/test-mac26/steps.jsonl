@@ -1,0 +1,3 @@
+{"log": "logs/z3-the-protected-apps-run-while-the-lock-is-clear-x27.txt", "name": "z3: the protected apps run while the lock is clear (x27)", "seconds": 66, "status": "fail"}
+{"log": "logs/z3-the-core-stops-frozen-within-1-s-x27.txt", "name": "z3: the core stops: frozen within 1 s (x27)", "seconds": 1, "status": "pass"}
+{"log": "logs/z3-a-protected-app-opened-during-the-freeze-is-stopped-x27.txt", "name": "z3: a protected app opened during the freeze is stopped (x27)", "seconds": 2, "status": "pass"}
