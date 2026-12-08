@@ -65,8 +65,22 @@ public final class HelperClient {
         return answered.isRaised
     }
 
-    /// An administrator's request: an empty authorisation goes with it, kept until the answer.
+    /// An administrator's request, as `AdminSend` says (0.4.0): without an authorisation first
+    /// where the request may go free (an app added, protection switched on, the chosen fixes
+    /// again); only when the helper answers that it needs an administrator, once more with an
+    /// empty authorisation, which the helper has authd check (its dialog). Any other request goes
+    /// with the authorisation at once. `completion` runs once, on the main queue.
     public func sendAdmin(_ request: AdminRequest, completion: @escaping (HelperReply?) -> Void) {
+        let first = AdminSend.first(for: request)
+        guard first == .bare else { return sendAuthorized(request, completion: completion) }
+        send(.admin(request, authorization: .absent)) { [weak self] reply in
+            guard let self = self, AdminSend.next(after: reply, to: .bare) == .authorized else { return completion(reply) }
+            self.sendAuthorized(request, completion: completion)
+        }
+    }
+
+    /// An administrator's request with an empty authorisation, kept until the answer.
+    private func sendAuthorized(_ request: AdminRequest, completion: @escaping (HelperReply?) -> Void) {
         var reference: AuthorizationRef?
         guard AuthorizationCreate(nil, nil, [], &reference) == errAuthorizationSuccess, let authorization = reference else {
             return DispatchQueue.main.async { completion(nil) }

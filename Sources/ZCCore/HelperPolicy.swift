@@ -969,13 +969,17 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
     /// the zone back again and again (`ZoneGuard`, the alarm). The window says so and what to do
     /// (field review HELPER-SIP-3, LOCK-5). On the wire only when true.
     public var zoneGuardAlarm: Bool
+    /// The helper proves updates against a test trust root that root put into its folder
+    /// (`HelperUpdate.testTrustFile`, CI only) instead of the published one: the window says in
+    /// red that this Mac should only be a test machine. On the wire only when true.
+    public var testTrust: Bool
 
     /// The most checks a self-test reports, and the longest name of a check or a verdict.
     public static let maxSelfTestChecks = 16
     public static let maxSelfTestWord = 32
 
     public init(record: HelperRecord, lock: LockState, exit: ExitState, fixes: [FixID: FixStatus], cannotHide: [CannotHide],
-                selfTest: [String: String]? = nil, sessionEnding: Bool = false, zoneGuardAlarm: Bool = false) {
+                selfTest: [String: String]? = nil, sessionEnding: Bool = false, zoneGuardAlarm: Bool = false, testTrust: Bool = false) {
         protocolVersion = HelperChannel.protocolVersion
         enabled = record.enabled
         following = record.following
@@ -990,6 +994,7 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
         self.selfTest = selfTest.flatMap { HelperStatus.isSelfTest($0) ? $0 : nil }
         self.sessionEnding = sessionEnding
         self.zoneGuardAlarm = zoneGuardAlarm
+        self.testTrust = testTrust
     }
 
     /// A self-test's verdicts as the status may carry them: at most `maxSelfTestChecks`, each name
@@ -1009,7 +1014,7 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: WireKey.self)
         try WireKey.expect(HelperStatus.fields, optional: ["followingSince", "acceptedZone", "selfTest", "sessionEnding",
-                                                                          "zoneGuardAlarm"],
+                                                                          "zoneGuardAlarm", "testTrust"],
                            in: container)
         protocolVersion = try container.decode(Int.self, forKey: "protocolVersion")
         enabled = try container.decode(Bool.self, forKey: "enabled")
@@ -1035,6 +1040,7 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
         }
         sessionEnding = try container.decodeIfPresent(Bool.self, forKey: "sessionEnding") ?? false
         zoneGuardAlarm = try container.decodeIfPresent(Bool.self, forKey: "zoneGuardAlarm") ?? false
+        testTrust = try container.decodeIfPresent(Bool.self, forKey: "testTrust") ?? false
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -1053,6 +1059,7 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
         try container.encodeIfPresent(selfTest, forKey: "selfTest")
         if sessionEnding { try container.encode(true, forKey: "sessionEnding") }
         if zoneGuardAlarm { try container.encode(true, forKey: "zoneGuardAlarm") }
+        if testTrust { try container.encode(true, forKey: "testTrust") }
     }
 
     public var description: String {
@@ -1064,6 +1071,7 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
                      "exit \(exit)", "\(applied) of \(fixes.count) fixes applied",
                      "cannot hide: " + (cannotHide.isEmpty ? "nothing" : cannotHide.map(\.rawValue).joined(separator: ", "))]
             + (sessionEnding ? ["the session is ending"] : []) + (zoneGuardAlarm ? ["the zone guard waits"] : [])
+            + (testTrust ? ["test trust in use"] : [])
         return "helper status (" + parts.joined(separator: "; ") + ")"
     }
 

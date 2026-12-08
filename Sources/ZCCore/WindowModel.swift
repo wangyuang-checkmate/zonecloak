@@ -89,6 +89,10 @@ public enum WindowModel {
             heading = page.t(.wNavSettings)
             sections = page.settings()
         }
+        // The helper proves updates against a test trust root (CI only): said in red, above every page.
+        if input.helper?.testTrust == true {
+            banners.insert(NoteItem(id: "banner.testtrust", tone: .problem, text: page.t(.updTestTrust)), at: 0)
+        }
         // A request that waits for an administrator says so, whatever else was said last.
         let waiting: StringKey = ui.awaitingWithoutPassword ? .msgWorking : .msgWaitingAdmin
         let shown = ui.awaitingAdministrator ? WindowUIState.Message(text: page.t(waiting), tone: .busy) : ui.message

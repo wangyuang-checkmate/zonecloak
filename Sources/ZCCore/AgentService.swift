@@ -160,6 +160,8 @@ public final class AgentService {
     public private(set) var agent: ProtectionAgent
     public private(set) var state: AgentState
     public private(set) var environment: EnvironmentState = .never
+    /// When the environment check last gave facts (wall clock), for `WindowInput03.environmentAt`.
+    public private(set) var environmentAt: Timestamp?
     public private(set) var selfTest: AgentSelfTestRun = .never
     /// The verdicts of the helper's last self-test (`HelperStatus.selfTest`, check name → verdict),
     /// from its answer to the self-test, or from a later status that carries newer ones. Kept here
@@ -753,6 +755,29 @@ public final class AgentService {
         }
     }
 
+    /// When the helper's self-test last gave an answer (wall clock), for `WindowInput03.selfTestAt`.
+    public var selfTestAt: Timestamp? {
+        if case .answered(let at) = selfTest { return at }
+        return nil
+    }
+
+    /// The user's switches for what the agent does by itself (`WindowEffect.setAutomation`), kept
+    /// in the agent's state from now on.
+    public func setAutomation(_ settings: AutomationSettings) {
+        guard settings != state.automation else { return }
+        state.automation = settings
+        save()
+        onChange?()
+    }
+
+    /// What the restart plan remembers (`RestartPolicy.plan`), kept with the agent's state when it
+    /// changed: an app is restarted by itself at most once per zone change, also across runs.
+    public func noteRestarts(_ memory: RestartMemory) {
+        guard memory != state.restarts else { return }
+        state.restarts = memory
+        save()
+    }
+
     public func dismissMigrationNotes() {
         guard !state.migrationNotes.isEmpty else { return }
         state.migrationNotes = []
@@ -875,6 +900,7 @@ public final class AgentService {
                 guard let self = self else { return }
                 if first {
                     self.environment = .finished(facts)
+                    self.environmentAt = self.host.now().wall
                     self.onChange?()
                 }
                 // Judged against the zone the helper set, the target the system zone should have.

@@ -38,7 +38,11 @@ public enum EnvironmentProbe {
             proxy: proxy(),
             ipv4: route(to: internetIPv4, port: 443, interfaces: interfaces),
             ipv6: route(to: internetIPv6, port: 443, interfaces: interfaces),
-            dns: servers.map { bound ?? route(to: $0, port: 53, interfaces: interfaces) },
+            // A server on this Mac is `.local` whatever the binding (`EnvironmentParse.dnsPath`).
+            dns: servers.map { server in
+                EnvironmentParse.dnsPath(server: server, boundInterface: bound,
+                                         route: { route(to: server, port: 53, interfaces: interfaces) })
+            },
             dnsBound: bound != nil,
             fakeIPDNS: servers.contains(where: EnvironmentParse.isFakeIP),
             globalIPv6OutsideTunnel: interfaces.contains { entry in
