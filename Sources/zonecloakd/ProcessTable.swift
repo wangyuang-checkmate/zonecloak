@@ -18,6 +18,9 @@ final class ProcessTable {
     /// The pids of the last reading and their kernel names: the watcher asks only whether a new
     /// pid appeared or a known one runs another program now.
     private(set) var lastNames: [Int32: String] = [:]
+    /// The real user of each process of the last reading (`ProcessEntry.uid` is the effective one):
+    /// for the rule on protected apps in the owner's ~/Applications (`UserCopy.freezeUID`).
+    private(set) var realUIDs: [Int32: UInt32] = [:]
 
     /// The whole table now. Paths and coalitions of processes seen before are kept from then.
     /// `nil` when the kernel's list could not be had: never an empty table, which would read as
@@ -46,6 +49,7 @@ final class ProcessTable {
         }
         cache = seen
         lastNames = seen.mapValues(\.name)
+        realUIDs = Dictionary(raw.map { ($0.pid, $0.realUID) }, uniquingKeysWith: { first, _ in first })
         return entries
     }
 
@@ -67,6 +71,8 @@ final class ProcessTable {
         var pid: Int32
         var ppid: Int32
         var uid: UInt32
+        /// The real user (the effective one is `uid`).
+        var realUID: UInt32
         var name: String
         var start: Timestamp
     }
@@ -103,7 +109,10 @@ final class ProcessTable {
             }
             let started = info.kp_proc.p_un.__p_starttime
             let start = started.tv_sec > 0 ? Double(started.tv_sec) + Double(started.tv_usec) / 1_000_000 : .nan
-            found.append(Raw(pid: pid, ppid: info.kp_eproc.e_ppid, uid: info.kp_eproc.e_ucred.cr_uid, name: name, start: start))
+            // [unverified] `kp_eproc.e_pcred.p_ruid`: the real user as <sys/sysctl.h> declares it
+            // in struct _pcred; CI must compile it and see a setuid program's real user here.
+            found.append(Raw(pid: pid, ppid: info.kp_eproc.e_ppid, uid: info.kp_eproc.e_ucred.cr_uid,
+                             realUID: info.kp_eproc.e_pcred.p_ruid, name: name, start: start))
         }
         // A list without a single process (not even launchd or the helper) is no list.
         return found.isEmpty ? nil : found
@@ -126,7 +135,10 @@ final class ProcessTable {
 
     struct RunState {
         var status: UInt32
+        /// The effective user.
         var uid: UInt32
+        /// The real user.
+        var realUID: UInt32
         var start: Timestamp
     }
 
@@ -136,7 +148,8 @@ final class ProcessTable {
         let size = Int32(MemoryLayout<proc_bsdinfo>.stride)
         let got = withUnsafeMutableBytes(of: &info) { proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, $0.baseAddress, size) }
         guard got == size else { return nil }
-        return RunState(status: info.pbi_status, uid: info.pbi_uid,
+        // [unverified] `pbi_ruid`: the real user in struct proc_bsdinfo (<sys/proc_info.h>).
+        return RunState(status: info.pbi_status, uid: info.pbi_uid, realUID: info.pbi_ruid,
                         start: Double(info.pbi_start_tvsec) + Double(info.pbi_start_tvusec) / 1_000_000)
     }
 

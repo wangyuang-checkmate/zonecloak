@@ -29,7 +29,8 @@ enum RootFiles {
     /// `false` when one exists in another form (another owner, writable by others, a link): the
     /// helper must not run on files somebody else could have put there.
     static func prepareDirectories() -> Bool {
-        for path in [HelperNames.dataDirectory, HelperNames.logDirectory, HelperNames.adminDirectory] {
+        // The update folder (0.4.0) lies inside the data folder, so it comes after it.
+        for path in [HelperNames.dataDirectory, HelperNames.logDirectory, HelperNames.adminDirectory, HelperUpdate.stageDirectory] {
             var info = Darwin.stat()
             if lstat(path, &info) != 0 {
                 guard errno == ENOENT, mkdir(path, 0o700) == 0, chown(path, 0, 0) == 0, chmod(path, 0o700) == 0 else { return false }

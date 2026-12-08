@@ -30,15 +30,18 @@ extension Helper {
     /// Applies the wanted fixes of the helper's in `scope` and takes back those no longer wanted.
     func runFixes(reason: String, scope: FixScope, completion: (() -> Void)? = nil) {
         dispatchPrecondition(condition: .onQueue(core))
-        guard !fixesRunning else {
+        guard !fixesRunning, !updateProbation else {
             // One run at a time. An administrator's request, the check at the start and a change of
             // what IPv6 should be follow the run under way: each happens once (`fixesAtStart`,
             // `lastIPv6Decision`), and dropped, it would not come again (IPv6 left off on a network
-            // without IPv4 cuts the Mac off). The check of the stored cities is made by the next one.
+            // without IPv4 cuts the Mac off). The check of the stored cities is made by the next one,
+            // and Location Services are tried again when `LocationRetry` says so next.
+            // A helper on probation (`HelperUpdate.onProbation`) makes no fix: the same runs wait
+            // until the update is confirmed or over.
             switch scope {
             case .admin, .start, .ipv6:
                 core.asyncAfter(deadline: .now() + 1) { self.runFixes(reason: reason, scope: scope, completion: completion) }
-            case .cities:
+            case .cities, .location:
                 completion?()
             }
             return
