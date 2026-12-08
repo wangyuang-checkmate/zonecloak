@@ -129,7 +129,10 @@ final class RestartPolicyTests: XCTestCase {
         func read(_ json: String) throws -> AutomationSettings { try JSONDecoder().decode(AutomationSettings.self, from: Data(json.utf8)) }
         XCTAssertEqual(try read("{}"), AutomationSettings())
         XCTAssertEqual(try read(#"{"notifications":false}"#), AutomationSettings(notifications: false))
-        XCTAssertEqual(try read(#"{"restartApps":false,"more":1}"#), AutomationSettings(restartApps: false))
+        // A switch a later version added is kept as read, and means nothing here (0.4.1, U15.1 H).
+        let later = try read(#"{"restartApps":false,"more":1}"#)
+        XCTAssertEqual([later.notifications, later.restartApps], [true, false])
+        XCTAssertEqual(later.unknownFields, ["more": .int(1)])
         XCTAssertEqual(try read(#"{"notifications":"no","restartApps":7}"#), AutomationSettings())
 
         // The agent's state keeps them, and a state from 0.3.1 reads with both on.
