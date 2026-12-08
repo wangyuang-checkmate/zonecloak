@@ -546,6 +546,7 @@ public enum StringKey: String, CaseIterable, Sendable {
     case fsPending
     case fsCannot
     case fsNotWanted
+    case fsNotNeeded
     case fdLocation
     case fdAutoZone
     case fdCity
@@ -557,6 +558,7 @@ public enum StringKey: String, CaseIterable, Sendable {
     case fpIPv6
     case fpRegion
     case fnNotWanted
+    case fnIPv6NotNeeded
     case fhLocation
     case fhAutoZone
     case fhCity
@@ -606,6 +608,7 @@ public enum StringKey: String, CaseIterable, Sendable {
     case appsUnavailable
     case appsFreezeChildren
     case appsFreezeChildrenDetail
+    case appsSwitchOffNeedsAdmin
     case appsRestartStatus
     case appsFull
     case appsFootnote3
@@ -1694,6 +1697,7 @@ public enum Strings {
         case .fsPending: return ("等待中", "Waiting")
         case .fsCannot: return ("此 Mac 上做不到", "Not possible here")
         case .fsNotWanted: return ("未使用", "Not used")
+        case .fsNotNeeded: return ("现在不需要", "Not needed now")
         case .fdLocation: return ("应用无法询问这台 Mac 在哪里（“查找”也无法定位它）。", "Apps cannot ask where this Mac is (Find My cannot locate it either).")
         case .fdAutoZone: return ("早先的版本关掉了它；卸载 ZoneCloak 时会恢复。", "An earlier version turned it off; it is put back when ZoneCloak is uninstalled.")
         case .fdCity: return ("应用再也读不到系统记下的城市。", "Apps can no longer read the city the system had kept.")
@@ -1710,6 +1714,9 @@ public enum Strings {
             return ("只在 Wi‑Fi 或以太网带有运营商的公网 IPv6 地址、而且网络有 IPv4 时执行；现在不是这种情况。",
                     "Done only while Wi‑Fi or Ethernet holds a public IPv6 address from the provider and the network has IPv4; that is not the case now.")
         case .fpRegion: return ("知道出口所在的国家后执行。", "Done once the exit's country is known.")
+        case .fnIPv6NotNeeded:
+            return ("这个网络没有给 Mac 分配公网 IPv6，流量无法从这条路绕开 VPN；一旦出现，ZoneCloak 会立刻关掉它。",
+                    "This network gives the Mac no public IPv6 address of its own, so nothing can leave around the VPN that way. ZoneCloak turns IPv6 off as soon as one appears.")
         case .fnNotWanted: return ("没有要求执行。应用它需要管理员批准。", "Not asked for. Applying it needs an administrator.")
         case .fhLocation: return ("请在 系统设置 > 隐私与安全性 > 定位服务 里关掉。", "Turn them off in System Settings > Privacy & Security > Location Services.")
         case .fhAutoZone: return ("请在 系统设置 > 通用 > 日期与时间 里关掉。", "Turn it off in System Settings > General > Date & Time.")
@@ -1795,8 +1802,13 @@ public enum Strings {
                     "The system helper does not answer: this is the last list it gave, and it cannot be changed until the helper answers again.")
         case .appsFreezeChildren: return ("一并冻结它启动的程序", "Also freeze programs it starts")
         case .appsFreezeChildrenDetail:
-            return ("打开后，它启动的、读不出归属的程序也一并冻结。不打开时，它启动的程序一般也会冻结，因为它们归属于这个应用；系统自带的程序（shell、ssh 等）开不开都不冻结。",
-                    "With it on, programs the app starts whose belonging cannot be read are frozen too. Without it, the programs it starts are usually frozen anyway, as they belong to the app; the system's own programs (a shell, ssh and the like) are never frozen.")
+            // As `FreezeScope` decides: off, the app's own processes, the members of its coalition
+            // and the children whose executable cannot be read; on, every child whatever it runs;
+            // a program under /usr, /bin or /sbin (a shell, ssh) is never stopped, and the switch
+            // adds no program of the system at all.
+            return ("关：冻结这个应用本身、系统算作它一部分的进程，以及它启动的、认不出来路的程序。开：它启动的程序全都冻结，例如在终端里运行的工具。这个开关从不冻结系统自带的程序（如 shell、ssh）。",
+                    "Off: the app, the processes macOS counts as part of it, and any program it starts that ZoneCloak cannot identify are frozen. On: every program it starts is frozen too, such as tools run in a terminal. The switch never freezes macOS's own programs, such as a shell or ssh.")
+        case .appsSwitchOffNeedsAdmin: return ("关掉开关需要管理员批准。", "Turning a switch off needs an administrator's approval.")
         case .appsRestartStatus: return ("重启后才会用上新时区", "restart it to pick up the zone")
         case .appsFull: return ("列表已满：系统助手最多接受 {count} 个应用。", "The list is full: the system helper takes {count} apps at most.")
         case .appsFootnote3:
