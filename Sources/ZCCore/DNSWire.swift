@@ -6,7 +6,9 @@ import Foundation
 // a switch to a server answering for real said "fake-IP", and the lock let the apps run until the
 // next probe a minute later). A DNS server on this Mac is what the probe's word decides about
 // (`HelperLoop.resolverIsClient`), so it is asked directly: one UDP question to its loopback
-// address, which never leaves the Mac, and no cache or resolver state in between.
+// address, which never leaves the Mac, and no cache or resolver state in between. Since 0.4.1 the
+// probe never uses the system resolver at all: other servers are asked the same way, and only while
+// every one of them is reached through a tunnel (`DNSProbe.word`).
 
 /// The one question the probe asks and the reading of its answer, as bytes (RFC 1035).
 public enum DNSWire {

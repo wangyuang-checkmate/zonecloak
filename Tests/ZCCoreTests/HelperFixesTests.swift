@@ -40,6 +40,7 @@ final class HelperFixesTests: XCTestCase {
             case (.computerName, .text(let name)): out.names?.computerName = name
             case (.localHostName, .text(let name)): out.names?.localHostName = name
             case (.hostName, .text(let name)): out.names?.hostName = name
+            case (.hostName, .absent): out.names?.hostName = nil
             case (.ipconfigVerbose, .flag(let on)): out.ipconfigVerbose = on
             default: XCTFail("unexpected step \(step)")
             }
@@ -177,6 +178,92 @@ final class HelperFixesTests: XCTestCase {
         // Commands describe themselves without a value.
         XCTAssertFalse(commands.map(\.description).joined().contains("MacBook"))
         XCTAssertFalse(commands.map(\.description).joined().contains("Wi-Fi"))
+    }
+
+    // MARK: A host name nobody set (0.4.1)
+
+    /// Without a HostName the kernel's host name comes from DHCP or the provider's reverse lookup,
+    /// which can name the place. The fix sets the generic local name and records "there was none".
+    func testAHostNameNobodySetIsSetToTheGenericNameAndRemovedAgainAtRestore() throws {
+        var unset = mac
+        unset.names?.hostName = nil
+        let steps = FixPlan.plan(current: unset, wanted: [.genericComputerName], exitCountry: nil)
+        let host = try XCTUnwrap(steps.first { $0.target == .hostName })
+        XCTAssertEqual(host, FixStep(fix: .genericComputerName, target: .hostName, original: .absent, value: .text("MacBook-Pro")))
+        XCTAssertEqual(HelperFixes.command(for: host), .run(path: "/usr/sbin/scutil", arguments: ["--set", "HostName", "MacBook-Pro"]))
+
+        // Recorded as an original with no value, before anything changes, and so carried out.
+        var originals = HelperOriginals()
+        XCTAssertTrue(HelperFixes.keepOriginals(of: steps, facts: unset, in: &originals, at: t0))
+        XCTAssertNotNil(originals.hostName)
+        XCTAssertNil(originals.hostName?.value)
+        XCTAssertEqual(HelperFixes.originalsKept(for: steps, in: originals), steps)
+
+        // Restore: the generic name still there is removed again (`scutil --set HostName ""`).
+        let now = applied(unset, steps)
+        XCTAssertEqual(now.names?.hostName, "MacBook-Pro")
+        let record = HelperFixes.fixRecord(originals: originals, current: now)
+        XCTAssertTrue(record.entries.contains { $0.target == .hostName && $0.original == .absent && $0.ours == .text("MacBook-Pro") })
+        let restore = FixPlan.restore(record: record, current: now)
+        let back = try XCTUnwrap(restore.steps.first { $0.target == .hostName })
+        XCTAssertEqual(back.value, .absent)
+        XCTAssertEqual(HelperFixes.command(for: back), .run(path: "/usr/sbin/scutil", arguments: ["--set", "HostName", ""]))
+        // Read back as "not set": done, and the original is forgotten.
+        let after = applied(now, restore.steps)
+        XCTAssertNil(after.names?.hostName)
+        let settled = HelperFixes.settled(record: record, current: after)
+        XCTAssertTrue(settled.contains(.hostName))
+        HelperFixes.forget(settled, remaining: record, in: &originals)
+        XCTAssertNil(originals.hostName)
+        // Applied again from there: nothing new is planned over the helper's own value.
+        XCTAssertFalse(FixPlan.plan(current: now, wanted: [.genericComputerName], exitCountry: nil).contains { $0.target == .hostName })
+    }
+
+    func testAHostNameTheUserSetSinceIsLeftAloneAtRestore() {
+        var unset = mac
+        unset.names?.hostName = nil
+        let steps = FixPlan.plan(current: unset, wanted: [.genericComputerName], exitCountry: nil)
+        var originals = HelperOriginals()
+        HelperFixes.keepOriginals(of: steps, facts: unset, in: &originals, at: t0)
+        var now = applied(unset, steps)
+        now.names?.hostName = "my-own-name"
+        let record = HelperFixes.fixRecord(originals: originals, current: now)
+        let restore = FixPlan.restore(record: record, current: now)
+        XCTAssertFalse(restore.steps.contains { $0.target == .hostName })
+        XCTAssertEqual(restore.conflicts.map(\.target), [.hostName])
+        XCTAssertFalse(restore.forget.contains(.hostName))
+        // Removed by somebody since: that is how it was, and it is only forgotten.
+        now.names?.hostName = nil
+        let gone = FixPlan.restore(record: HelperFixes.fixRecord(originals: originals, current: now), current: now)
+        XCTAssertFalse(gone.steps.contains { $0.target == .hostName })
+        XCTAssertTrue(gone.forget.contains(.hostName))
+    }
+
+    /// A 0.4.0 helper reads the record a 0.4.1 helper wrote (a downgrade, or the update's way
+    /// back): the host name's original with no value is an entry without "value", which the
+    /// decoding of 0.4.0 (unchanged) reads as "recorded, nothing to put back", and the schema of
+    /// the record stays the same.
+    func testARecordWithAHostNameOriginalOfNoValueDecodesAsBefore() throws {
+        var record = HelperRecord()
+        record.originals.keep(\.hostName, String?.none, at: t0)
+        record.originals.keep(\.computerName, "Anna's MacBook Pro", at: t0)
+        let data = try JSONEncoder().encode(record)
+        let object = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertEqual(object["schemaVersion"] as? Int, HelperRecord.currentSchema)
+        let originals = try XCTUnwrap(object["originals"] as? [String: Any])
+        let host = try XCTUnwrap(originals["hostName"] as? [String: Any])
+        XCTAssertNil(host["value"], "no value: absent from the entry, as a missing link or key always was")
+        XCTAssertEqual(host["at"] as? Double, t0)
+        let read = try JSONDecoder().decode(HelperRecord.self, from: data)
+        XCTAssertNotNil(read.originals.hostName)
+        XCTAssertNil(read.originals.hostName?.value)
+        XCTAssertEqual(read.originals.computerName?.value, "Anna's MacBook Pro")
+        // The entry as 0.4.0 wrote one for a host name that was set still reads the same.
+        let old = try JSONDecoder().decode(HelperOriginals.self, from: Data(#"{"hostName":{"value":"anna-mbp","at":1800000000}}"#.utf8))
+        XCTAssertEqual(old.hostName?.value, "anna-mbp")
+        let none = try JSONDecoder().decode(HelperOriginals.self, from: Data(#"{"hostName":{"at":1800000000}}"#.utf8))
+        XCTAssertNotNil(none.hostName)
+        XCTAssertNil(none.hostName?.value)
     }
 
     // MARK: Where a fix stands

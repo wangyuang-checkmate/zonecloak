@@ -33,12 +33,16 @@
 #                  replaced by a link. The helper refuses each before it reads anything of it
 #                  (local: unreadable, never a provenance check; for the folder, its own log line),
 #                  and no stage, marker or job is left.
-#   swap           9.0.0 while the apps are frozen (a DNS server on this Mac that answers for real,
-#                  as z3_loopback_dns): check, download, the helper's verification, the swap, the
-#                  new helper and agent answer, the protected list and the pin are the new ones,
-#                  update.result says installed and the agent read it ("Updated to 9.0.0"), no job,
-#                  marker, stage or background item is left, and the fixture was never seen running
-#                  while the swap went on (a timeline of the process table, every 0.2 s)
+#   swap           9.0.0 while the apps are frozen: checked and downloaded through the VPN, and
+#                  while the stand-in holds the archive half sent, a DNS server on this Mac that
+#                  answers for real (as z3_loopback_dns) freezes them; then the helper's
+#                  verification, the swap, the new helper and agent answer, the protected list and
+#                  the pin are the new ones, update.result says installed and the agent read it
+#                  ("Updated to 9.0.0"), no job, marker, stage or background item is left, and the
+#                  fixture was never seen running while the swap went on (a timeline of the process
+#                  table, every 0.2 s). Then the DNS gate (0.4.1): with that DNS a plain
+#                  `update check` is refused (exit 4) naming the DNS, `update status` names the DNS
+#                  wait, and the agent fetches nothing by itself
 #   not applicable 8.9.9 (older) and 9.1.0-dev (not a release), honestly named: "Up to date", and
 #                  neither is downloaded nor handed to the helper
 #   rollback       9.0.1, whose helper cannot start: the job puts 9.0.0 back (update.result
@@ -141,13 +145,20 @@ upd_serve() {
 # regular expression WANT. Only lines read after the stand-in sent GATE once more count: the line
 # of the case before must not pass for this one's.
 upd_run() {
-  local cname="$1" gate="$2" want="$3" deadline=$((SECONDS + $4)) said code status="" gated="" before last_install=-100
+  local cname="$1" gate="$2" said code before
   before="$(upd_requests "$gate")"
   : >"$data/z3-update-$cname-status.txt"
   said="$("$zc" update check 2>&1)"
   code=$?
   z3_fact update "case=$cname" "check=$said" "checkExit:=$code"
   [ "$code" -eq 0 ] || { echo "$cname: zonecloak update check exited $code: $said"; return 1; }
+  upd_wait "$cname" "$gate" "$before" "$3" "$4"
+}
+
+# upd_wait CASE GATE BEFORE WANT SECONDS  upd_run's reading of `zonecloak update status` after the
+# check, for a check asked earlier: lines count once the stand-in has sent GATE more than BEFORE times.
+upd_wait() {
+  local cname="$1" gate="$2" before="$3" want="$4" deadline=$((SECONDS + $5)) said status="" gated="" last_install=-100
   while [ "$SECONDS" -lt "$deadline" ]; do
     status="$("$zc" update status 2>&1)"
     printf '%s\t%s\n' "$SECONDS" "$status" >>"$data/z3-update-$cname-status.txt"
@@ -167,7 +178,7 @@ upd_run() {
     sleep 2
   done
   z3_fact update "case=$cname" "status=$status" "met:=false"
-  echo "$cname: the update status did not come to match '$want' within $4 s (last: $status; the lines in data/z3-update-$cname-status.txt)"
+  echo "$cname: the update status did not come to match '$want' within $5 s (last: $status; the lines in data/z3-update-$cname-status.txt)"
   return 1
 }
 
@@ -348,7 +359,7 @@ upd_restart_helper() {
 # runner (the helper's folder with the test trust goes with the helper there).
 update_clean_up() {
   [ -z "$upd_timeline_started" ] || { touch "$upd/timeline.stop" 2>/dev/null; upd_timeline_started=""; }
-  [ ! -d "$upd" ] || touch "$upd/stall.go" 2>/dev/null
+  [ ! -d "$upd" ] || touch "$upd/stall.go" "$upd/swap.go" 2>/dev/null
   upd_staging_undo folder "$HOME/Library/Application Support/ZoneCloak/updates" ""
   upd_stop_server
   upd_restore_hosts
@@ -571,29 +582,60 @@ z3_update_staging() {
 }
 
 z3_update_swap() {
-  local bad=0 name want_app want_helper before_helper_pid before_agent protected_before tries=0 result before_302 before_store btm_exit btm_entries
+  local bad=0 name want_app want_helper before_helper_pid before_agent protected_before tries=0 result before_302 before_store btm_exit btm_entries \
+        said deadline reached_at last_install=-100 before_archive before_manifest gate_exit
   [ -n "$upd_ready" ] || { not_run "the update scenario was not prepared"; return 1; }
   [ -n "$dns_service" ] || { echo "the DNS was not set by the VPN step"; return 1; }
   name="$(upd_name 9.0.0)"
   want_app="$(upd_fact archives/9.0.0/cdhash/app)"
   want_helper="$(upd_fact archives/9.0.0/cdhash/helper)"
   protected_before="$(upd_protected_ids)"
-  # Frozen first, the tunnel up (the agent checks only through it): a DNS server on this Mac that
-  # answers for real. The apps must stay frozen through the swap and after it.
+  # The check and the download go through the VPN as a whole, route and DNS (0.4.1: the agent asks
+  # for nothing otherwise without a yes in the window, which no script can give), and the stand-in
+  # holds the archive half sent. Only then the DNS server on this Mac that answers for real: the
+  # apps are frozen (dnsUnknown) before the swap, and must stay frozen through it and after it. The
+  # agent judged the archive's way when it asked for it. URLSession gives up after 30 s without a
+  # byte (UpdateTransport): the stall lasts 25 s at most, and the apps are held within 5 s of the
+  # change (z3_loopback_dns, real_dns_limit).
   start_real_dns || { stop_real_dns; return 1; }
-  sudo -n networksetup -setdnsservers "$dns_service" 127.0.0.2 || { stop_real_dns; return 1; }
-  wait_status "'dnsUnknown' in s.get('lock', {}).get('reasons', []) and s.get('lock', {}).get('frozen')" 90 update-frozen-before || bad=1
-  wait_protected stopped 30 update-frozen-before || bad=1
+  rm -f "$upd/swap.reached" "$upd/swap.go"
+  before_302="$(upd_answers "$name" github.com 302)"
+  before_store="$(upd_answers "$name" release-assets.githubusercontent.com 200)"
+  before_archive="$(upd_requests "$name")"
+  upd_serve "$(upd_zip 9.0.0)" "$name" 9.0.0 "$(upd_zip 9.0.0).sigstore.json" \
+    --stall "$name" --reached "$upd/swap.reached" --go "$upd/swap.go" --seconds 25 || bad=1
+  : >"$data/z3-update-swap-status.txt"
+  said="$("$zc" update check 2>&1)" || { echo "swap: zonecloak update check through the VPN was not taken: $said"; bad=1; }
+  z3_fact update "case=swap" "check=$said"
+  deadline=$((SECONDS + 180))
+  until [ -e "$upd/swap.reached" ]; do
+    if [ "$SECONDS" -ge "$deadline" ]; then echo "swap: the archive was not asked for within 180 s"; bad=1; break; fi
+    said="$("$zc" update status 2>&1)"
+    printf '%s\t%s\n' "$SECONDS" "$said" >>"$data/z3-update-swap-status.txt"
+    case "$said" in
+      "Version "*" is available"*)
+        if [ $((SECONDS - last_install)) -ge 15 ]; then "$zc" update install >/dev/null 2>&1; last_install=$SECONDS; fi ;;
+    esac
+    sleep 0.5
+  done
+  reached_at=$SECONDS
+  sudo -n networksetup -setdnsservers "$dns_service" 127.0.0.2 || { touch "$upd/swap.go"; stop_real_dns; return 1; }
+  wait_status "'dnsUnknown' in s.get('lock', {}).get('reasons', []) and s.get('lock', {}).get('frozen')" 15 update-frozen-before || bad=1
+  wait_protected stopped 6 update-frozen-before || bad=1
   before_helper_pid="$(upd_pid_of_helper)"
   before_agent="$(agent_pids)"
   rm -f "$upd/timeline.stop"
   sudo -n "$(command -v python3)" "$ZC_ROOT/ci/z3040.py" timeline --out "$upd/timeline.jsonl" --stop "$upd/timeline.stop" \
     --fixture "$fixture_exe" --timeout 900 >/dev/null 2>&1 &
   upd_timeline_started=1
-  before_302="$(upd_answers "$name" github.com 302)"
-  before_store="$(upd_answers "$name" release-assets.githubusercontent.com 200)"
-  upd_serve "$(upd_zip 9.0.0)" "$name" 9.0.0 "$(upd_zip 9.0.0).sigstore.json" || bad=1
-  upd_run swap "$name" '^Updated to 9\.0\.0' 600 || bad=1
+  sleep 1
+  z3_fact update "case=swap" "heldWithinStall:=$((SECONDS - reached_at))"
+  if [ $((SECONDS - reached_at)) -ge 25 ]; then
+    echo "swap: the apps were not seen held before the stand-in's stall ran out ($((SECONDS - reached_at)) s): the swap may have found them running"
+    bad=1
+  fi
+  touch "$upd/swap.go"
+  upd_wait swap "$name" "$before_archive" '^Updated to 9\.0\.0' 600 || bad=1
   # As from GitHub: the release's address answered 302, and the archive came from the store.
   upd_redirected swap "$name" release-assets.githubusercontent.com "$before_302" "$before_store" || bad=1
   touch "$upd/timeline.stop"
@@ -640,6 +682,24 @@ z3_update_swap() {
          && status_says "$data/z3-status-update-held.json" "s.get('lock', {}).get('frozen')"; }; then
     echo "the new helper does not hold the apps"; bad=1
   fi
+  # The DNS gate (0.4.1), with the route the tunnel's and DNS that cannot be confirmed through the
+  # VPN (the server on this Mac, which the held helper does not vouch for): a plain check is refused
+  # and sends the user to the window, `update status` names the DNS wait, and the agent asks the
+  # stand-in for nothing by itself meanwhile.
+  before_manifest="$(upd_requests stable.json)"
+  said="$("$zc" update check 2>&1)"
+  gate_exit=$?
+  z3_fact updateDNSGate "check=$said" "checkExit:=$gate_exit"
+  [ "$gate_exit" -eq 4 ] || { echo "update check with DNS outside the VPN exited $gate_exit, not 4 (refused): $said"; bad=1; }
+  printf '%s\n' "$said" | grep -q -F "cannot confirm that this Mac's DNS goes through the VPN" \
+    || { echo "update check with DNS outside the VPN does not name the DNS: $said"; bad=1; }
+  said="$("$zc" update status 2>&1)"
+  z3_fact updateDNSGate "status=$said"
+  printf '%s\n' "$said" | grep -q -F "automatic checks and downloads wait until it can" \
+    || { echo "update status does not name the DNS wait: $said"; bad=1; }
+  sleep 10
+  [ "$(upd_requests stable.json)" -eq "$before_manifest" ] \
+    || { echo "the agent asked for the channel's manifest with DNS outside the VPN"; bad=1; }
   # The checks after this one need 9.0.0 in place, whatever else failed here.
   [ "$("$zc" version 2>&1)" != 9.0.0 ] || upd_swapped=1
   # Back into the tunnel: the apps run again once the exit is confirmed.

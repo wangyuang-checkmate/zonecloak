@@ -517,12 +517,26 @@ public enum WindowModel {
     /// self-test and the environment check, each unless it runs or has a result younger than
     /// `checkFreshFor`. Both only read. `reduce` returns this for `.go`; the app calls it itself
     /// when it shows the window on a page without a click (`zonecloak show check`).
+    ///
+    /// On the overview (0.4.1), the environment check alone, and only while the helper keeps
+    /// "IPv6 off" waiting with nothing in its lock about IPv6: its word is what turns that grey
+    /// "Waiting" into "Not needed now" (`ipv6NotNeeded`). It only reads this Mac's own tables and
+    /// sends nothing.
     public static func pageOpened(_ page: WindowPage, input: WindowInput03) -> [WindowEffect] {
-        guard page == .check else { return [] }
         func fresh(_ at: Timestamp?) -> Bool {
             guard let at = at, at.isFinite, input.now.isFinite, at <= input.now else { return false }
             return input.now - at < checkFreshFor
         }
+        if page == .overview {
+            let protection = input.protection
+            let holding = protection.reasons.flatMap(\.reasons)
+            guard input.fixes[.ipv6OffOnPhysical] == .pending, protection.helperReachable, protection.enabled,
+                  !holding.contains(.ipv6OutsideTunnel), !holding.contains(.ipv6Unknown),
+                  input.environment != .running else { return [] }
+            if case .finished = input.environment, fresh(input.environmentAt) { return [] }
+            return [.service(.environment(json: false))]
+        }
+        guard page == .check else { return [] }
         var effects: [WindowEffect] = []
         var hasSelfTest = false
         if case .finished = input.selfTest { hasSelfTest = true }
@@ -1145,6 +1159,25 @@ struct Page {
         }
     }
 
+    /// IPv6 that waits has nothing to wait for: the helper answers, protection is on, its lock
+    /// names no IPv6 going around the tunnel nor one it cannot tell, and the environment check, a
+    /// fresh one (`checkFreshFor`), found IPv4 on the network and no public IPv6 address on an
+    /// interface that is not a tunnel. The helper keeps the fix `pending` in two cases it does not
+    /// tell apart on the wire (`FixStatus`, which a 0.4.0 agent decodes as it is): no such address
+    /// (`FixPlan.ipv6Decision`, nothing to do), and an IPv6-only network (`ipv6OnlyNetwork`), where
+    /// the address is there and cannot be turned off. With a VPN that carries IPv6 the lock names
+    /// no IPv6 reason in the second either (review 0.4.1), so the lock alone cannot say "not
+    /// needed": without the check's word, or with an old one, the line stays "Waiting".
+    var ipv6NotNeeded: Bool {
+        let protection = input.protection
+        guard protection.helperReachable && protection.enabled else { return false }
+        let holding = protection.reasons.flatMap(\.reasons)
+        guard !holding.contains(.ipv6OutsideTunnel) && !holding.contains(.ipv6Unknown) else { return false }
+        guard case .finished(let facts) = input.environment, let at = input.environmentAt, at.isFinite, input.now.isFinite,
+              at <= input.now, input.now - at < WindowModel.checkFreshFor else { return false }
+        return facts.uplinkHasIPv4 && !facts.globalIPv6OutsideTunnel
+    }
+
     func fixLines() -> [WindowRow] {
         let fixes = input.fixes
         return Page.fixOrder.compactMap { fix -> WindowRow? in
@@ -1158,6 +1191,9 @@ struct Page {
             switch status {
             case .applied:
                 (mark, detail) = (.done, t(Page.fixDoneKey(fix)))
+            case .pending where fix == .ipv6OffOnPhysical && ipv6NotNeeded:
+                // Nothing to turn off: a green check, not a grey circle that reads as work left.
+                (mark, detail) = (.done, t(.fnIPv6NotNeeded))
             case .pending:
                 (mark, detail) = (.todo, t(Page.fixPendingKey(fix)))
             case .cannotOnThisMac:
@@ -1174,7 +1210,8 @@ struct Page {
                     action = ActionItem(id: id + ".apply", title: t(.btnApplyFix), action: .applyFix(fix), enabled: canAsk)
                 }
             }
-            return .check(CheckLine(id: id, mark: mark, markText: t(Page.fixStatusKey(status)), text: t(Page.fixTitleKey(fix)),
+            let word = status == .pending && fix == .ipv6OffOnPhysical && ipv6NotNeeded ? StringKey.fsNotNeeded : Page.fixStatusKey(status)
+            return .check(CheckLine(id: id, mark: mark, markText: t(word), text: t(Page.fixTitleKey(fix)),
                                     detail: detail, action: action))
         }
     }
@@ -1239,7 +1276,8 @@ struct Page {
                                           enabled: !stopped))
             }
             actions.append(ActionItem(id: base + ".remove", title: t(.btnRemoveApp), action: .unprotect(app.bundleID), enabled: canAsk))
-            let children = ToggleItem(id: base + ".children", title: t(.appsFreezeChildren), isOn: app.includeForeignChildren, enabled: canAsk,
+            let children = ToggleItem(id: base + ".children", title: t(.appsFreezeChildren), detail: t(.appsFreezeChildrenDetail),
+                                      isOn: app.includeForeignChildren, enabled: canAsk,
                                       turnOn: .setFreezeChildren(app.bundleID, true), turnOff: .setFreezeChildren(app.bundleID, false))
             // Excluded from the VPN's tunnel (split tunnelling) goes before "restart it".
             let excluded = daemonAppStatus(app.bundleID)
@@ -1332,9 +1370,11 @@ struct Page {
         buttons.append(ActionItem(id: "apps.other", title: t(.wOtherApp), action: .pickOtherApp, enabled: canAdd))
         add.append(.actions(id: "apps.add.buttons", buttons))
         var sections = [
-            // What the switch of every app means, said once.
+            // Each switch says what it means right below it; what turning one off takes, once.
+            // Switching one on needs no administrator, switching it off does (`mergeProtected`:
+            // `.relaxed` is a weakening).
             WindowSection(id: "apps.protected", title: t(.appsProtectedTitle), rows: rows,
-                          footnote: protected.isEmpty ? nil : t(.appsFreezeChildrenDetail)),
+                          footnote: protected.isEmpty ? nil : t(.appsSwitchOffNeedsAdmin)),
         ]
         if !suggest.isEmpty { sections.append(WindowSection(id: "apps.suggest", title: t(.appsSuggestTitle), rows: suggest)) }
         sections.append(WindowSection(id: "apps.add", title: t(.wAddSection), rows: add, footnote: t(.appsFootnote3)))
@@ -1606,6 +1646,12 @@ struct Page {
     /// launchd job to start it again and freezes nothing: it is told as it is.
     var quitQuestionText: String { t(notInstalled ? .confirmQuitNotInstalled : .confirmQuitText3) }
 
+    /// Why a request of the updater would leave outside the VPN: no route through it, or (the
+    /// route being the tunnel's) DNS answered outside it.
+    var updateOffVPNText: StringKey {
+        input.update.tunnel && !input.update.dnsThroughTunnel ? .updConfirmDNSOffVPNText : .updConfirmOffVPNText
+    }
+
     func confirmation(for action: WindowAction) -> ConfirmationItem? {
         let cancel = ActionItem(id: "confirm.cancel", title: t(.actionCancel), action: .dismissConfirmation)
         func ask(_ title: String, _ text: String, _ confirm: String, destructive: Bool = false) -> ConfirmationItem {
@@ -1624,9 +1670,9 @@ struct Page {
         case .quit:
             return ask(t(.wConfirmQuitTitle), quitQuestionText, t(.menuQuit), destructive: true)
         case .checkForUpdates:
-            return ask(t(.updConfirmCheckTitle), t(.updConfirmOffVPNText), t(.updConfirmContinue))
+            return ask(t(.updConfirmCheckTitle), t(updateOffVPNText), t(.updConfirmContinue))
         case .installUpdate:
-            return ask(t(.updConfirmInstallTitle), t(.updConfirmOffVPNText), t(.updConfirmContinue))
+            return ask(t(.updConfirmInstallTitle), t(updateOffVPNText), t(.updConfirmContinue))
         default:
             return nil
         }

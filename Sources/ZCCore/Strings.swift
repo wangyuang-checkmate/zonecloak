@@ -553,6 +553,7 @@ public enum StringKey: String, CaseIterable, Sendable {
     case fsPending
     case fsCannot
     case fsNotWanted
+    case fsNotNeeded
     case fdLocation
     case fdAutoZone
     case fdCity
@@ -564,6 +565,7 @@ public enum StringKey: String, CaseIterable, Sendable {
     case fpIPv6
     case fpRegion
     case fnNotWanted
+    case fnIPv6NotNeeded
     case fhLocation
     case fhAutoZone
     case fhCity
@@ -613,6 +615,7 @@ public enum StringKey: String, CaseIterable, Sendable {
     case appsUnavailable
     case appsFreezeChildren
     case appsFreezeChildrenDetail
+    case appsSwitchOffNeedsAdmin
     case appsRestartStatus
     case appsFull
     case appsFootnote3
@@ -725,6 +728,9 @@ public enum StringKey: String, CaseIterable, Sendable {
     case updConfirmCheckTitle
     case updConfirmInstallTitle
     case updConfirmOffVPNText
+    case updConfirmDNSOffVPNText
+    case updNoDNSTunnelNote
+    case updCliNeedsWindowDNS
     case updConfirmContinue
     case updCardAvailableTitle
     case updCardAvailableText
@@ -1713,6 +1719,7 @@ public enum Strings {
         case .fsPending: return ("等待中", "Waiting")
         case .fsCannot: return ("此 Mac 上做不到", "Not possible here")
         case .fsNotWanted: return ("未使用", "Not used")
+        case .fsNotNeeded: return ("现在不需要", "Not needed now")
         case .fdLocation: return ("应用无法询问这台 Mac 在哪里（“查找”也无法定位它）。", "Apps cannot ask where this Mac is (Find My cannot locate it either).")
         case .fdAutoZone: return ("早先的版本关掉了它；卸载 ZoneCloak 时会恢复。", "An earlier version turned it off; it is put back when ZoneCloak is uninstalled.")
         case .fdCity: return ("应用再也读不到系统记下的城市。", "Apps can no longer read the city the system had kept.")
@@ -1721,14 +1728,17 @@ public enum Strings {
                     "Off on physical interfaces while they would carry your provider's address; it comes back at once on a network without IPv4.")
         case .fdName: return ("电脑名称、本地主机名和主机名都只写型号，不带你的名字。", "The computer name, local host name and host name name the model, not you.")
         case .fdRegion:
-            return ("数字和日期格式、单位、每周第一天都按出口所在国家；语言保持不变。",
-                    "Number and date formats, units and the first day of the week are those of the exit's country; your language stays.")
+            return ("数字和日期格式、单位、每周第一天，以及首选语言所标的地区，都按出口所在国家；语言保持不变。",
+                    "Number and date formats, units, the first day of the week and the region your preferred languages name are those of the exit's country; your language stays.")
         case .fdIpconfig: return ("ipconfig 不会说出这台 Mac 所连 Wi‑Fi 的名称。", "ipconfig does not name the Wi‑Fi network this Mac is on.")
         case .fpPending: return ("已要求执行，还没有完成。", "Asked for, and not done yet.")
         case .fpIPv6:
             return ("只在 Wi‑Fi 或以太网带有运营商的公网 IPv6 地址、而且网络有 IPv4 时执行；现在不是这种情况。",
                     "Done only while Wi‑Fi or Ethernet holds a public IPv6 address from the provider and the network has IPv4; that is not the case now.")
         case .fpRegion: return ("知道出口所在的国家后执行。", "Done once the exit's country is known.")
+        case .fnIPv6NotNeeded:
+            return ("这个网络没有给 Mac 分配公网 IPv6，流量无法从这条路绕开 VPN；一旦出现，ZoneCloak 会立刻关掉它。",
+                    "This network gives the Mac no public IPv6 address of its own, so nothing can leave around the VPN that way. ZoneCloak turns IPv6 off as soon as one appears.")
         case .fnNotWanted: return ("没有要求执行。应用它需要管理员批准。", "Not asked for. Applying it needs an administrator.")
         case .fhLocation: return ("请在 系统设置 > 隐私与安全性 > 定位服务 里关掉。", "Turn them off in System Settings > Privacy & Security > Location Services.")
         case .fhAutoZone: return ("请在 系统设置 > 通用 > 日期与时间 里关掉。", "Turn it off in System Settings > General > Date & Time.")
@@ -1814,8 +1824,14 @@ public enum Strings {
                     "The system helper does not answer: this is the last list it gave, and it cannot be changed until the helper answers again.")
         case .appsFreezeChildren: return ("一并冻结它启动的程序", "Also freeze programs it starts")
         case .appsFreezeChildrenDetail:
-            return ("打开后，它启动的、读不出归属的程序也一并冻结。不打开时，它启动的程序一般也会冻结，因为它们归属于这个应用；系统自带的程序（shell、ssh 等）开不开都不冻结。",
-                    "With it on, programs the app starts whose belonging cannot be read are frozen too. Without it, the programs it starts are usually frozen anyway, as they belong to the app; the system's own programs (a shell, ssh and the like) are never frozen.")
+            // As `FreezeScope` decides: off, the app's own processes, the members of its coalition
+            // (programs the app starts share it, a terminal's tools included) and the children
+            // whose executable cannot be read; on, also every child outside a known coalition,
+            // whatever it runs; a program under /usr, /bin or /sbin (a shell, ssh) is never
+            // stopped, and the switch adds no program of the system at all.
+            return ("关：冻结这个应用本身和系统算作它一部分的进程（通常已包括它启动的程序，例如在终端里运行的工具），以及它启动的、认不出来路的程序。开：系统没说明归属的、它启动的程序也一并冻结。这个开关从不冻结系统自带的程序（如 shell、ssh）。",
+                    "Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.")
+        case .appsSwitchOffNeedsAdmin: return ("关掉开关需要管理员批准。", "Turning a switch off needs an administrator's approval.")
         case .appsRestartStatus: return ("重启后才会用上新时区", "restart it to pick up the zone")
         case .appsFull: return ("列表已满：系统助手最多接受 {count} 个应用。", "The list is full: the system helper takes {count} apps at most.")
         case .appsFootnote3:
@@ -1868,8 +1884,8 @@ public enum Strings {
         case .settingsUnavailable: return ("系统助手没有应答；在它重新应答之前无法开关保护。", "The system helper does not answer; protection cannot be switched until it answers again.")
         case .regionTitle: return ("地区格式", "Region format")
         case .regionNote:
-            return ("地区格式跟随 VPN 出口所在的国家：数字和日期格式、单位（摄氏或华氏、公制或英制）和每周的第一天都会随之改变；改变之前打开的应用可能要重启后才会换过来。语言保持不变。卸载 ZoneCloak 会恢复你原来的地区。",
-                    "Your region format follows the country of the VPN exit: number and date formats, units (°C or °F, metric or imperial) and the first day of the week change with it, and apps opened before the change may keep the old one until they restart. Your language stays as it is. Uninstalling ZoneCloak puts your own region back.")
+            return ("地区格式跟随 VPN 出口所在的国家：数字和日期格式、单位（摄氏或华氏、公制或英制）、每周的第一天，以及首选语言后面标的地区（如“英语（中国）”）都会随之改变；改变之前打开的应用可能要重启后才会换过来。语言本身保持不变，但有地区之分的语言（如英式英语、葡萄牙的葡萄牙语）在应用里可能显示成另一种。卸载 ZoneCloak 会恢复你原来的设置。",
+                    "Your region format follows the country of the VPN exit: number and date formats, units (°C or °F, metric or imperial), the first day of the week and the region your preferred languages name (as in \"English (China)\") change with it, and apps opened before the change may keep the old one until they restart. Your languages themselves stay as they are, though for a language with regional variants (British English, the Portuguese of Portugal) apps may show another variant. Uninstalling ZoneCloak puts your own settings back.")
         case .regionNowLabel: return ("现在", "Now")
         case .updateText3:
             return ("更新 ZoneCloak：在“终端”里运行发布页上的安装命令，它会请你输入一次密码。",

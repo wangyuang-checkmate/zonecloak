@@ -331,6 +331,13 @@ Open ZoneCloak…
 ---
 Quit ZoneCloak…
 
+=== updateDNSOffVPN ===
+ZoneCloak: protected
+---
+Open ZoneCloak…
+---
+Quit ZoneCloak…
+
 === suggestions ===
 ZoneCloak: no app protected yet
 ---
@@ -356,6 +363,13 @@ Quit ZoneCloak…
 ZoneCloak: protected apps frozen
 Why: VPN exit
 ⚠ Let ZoneCloak follow the exit again
+---
+Open ZoneCloak…
+---
+Quit ZoneCloak…
+
+=== ipv6NotNeeded ===
+ZoneCloak: protected
 ---
 Open ZoneCloak…
 ---

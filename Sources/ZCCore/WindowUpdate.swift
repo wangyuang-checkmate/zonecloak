@@ -64,9 +64,10 @@ extension Page {
         default:
             rows.append(.value(ValueItem(id: "settings.update.status", label: t(.updStatusLabel), value: now)))
         }
-        // Said only where it explains why nothing happens by itself.
-        if !view.tunnel && view.mode != .off {
-            rows.append(.note(NoteItem(id: "settings.update.novpn", text: t(.updNoTunnelNote))))
+        // Said only where it explains why nothing happens by itself: no route through the VPN,
+        // or DNS answered outside it.
+        if let wait = view.waitNote {
+            rows.append(.note(NoteItem(id: "settings.update.novpn", text: t(wait))))
         }
 
         var buttons = [ActionItem(id: "settings.update.check", title: t(.updCheckNow), action: .checkForUpdates, enabled: view.canCheck)]

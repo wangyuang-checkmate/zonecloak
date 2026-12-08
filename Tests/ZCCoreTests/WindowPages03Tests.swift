@@ -511,6 +511,88 @@ final class WindowPages03Tests: XCTestCase {
         XCTAssertFalse(rows(none, "overview.fixes").contains { $0.id == "overview.fixes.automaticZoneOff" }, "a retired fix nobody wants is not listed")
     }
 
+    private func ipv6Line(_ input: WindowInput03) -> CheckLine? {
+        rows(build(input, .overview), "overview.fixes").compactMap { row -> CheckLine? in
+            if case .check(let item) = row, item.id == "overview.fixes.ipv6OffOnPhysical" { return item }
+            return nil
+        }.first
+    }
+
+    /// The helper's word with a fresh environment check that found IPv4 and no public IPv6 address
+    /// outside the tunnel.
+    private func checked(_ input: WindowInput03, ipv4Uplink: Bool = true, globalIPv6: Bool = false, age: Double = 60) -> WindowInput03 {
+        var input = input
+        input.environment = .finished(EnvironmentFacts(ipv4: .tunnel, ipv6: globalIPv6 ? .tunnel : .none, dns: [.tunnel],
+                                                       globalIPv6OutsideTunnel: globalIPv6, uplinkHasIPv4: ipv4Uplink))
+        input.environmentAt = input.now - age
+        return input
+    }
+
+    func testIPv6WithNoPublicAddressToTurnOffIsShownAsNotNeeded() throws {
+        // The helper answers, protection is on, its lock names nothing about IPv6, and the
+        // environment check just found IPv4 and no public IPv6 address of the Mac's own: there is
+        // nothing to do.
+        let input = checked(S.input(S.helper(fixes: [.ipv6OffOnPhysical: .pending])))
+        let line = try XCTUnwrap(ipv6Line(input))
+        XCTAssertEqual(line.mark, .done, "drawn as a green check")
+        XCTAssertEqual(line.markText, t(.fsNotNeeded))
+        XCTAssertEqual(line.detail, t(.fnIPv6NotNeeded))
+        XCTAssertEqual(t(.fsNotNeeded), "Not needed now")
+        XCTAssertEqual(Strings.text(.fsNotNeeded, .zhHans), "现在不需要")
+        // The sample made for it has it so.
+        XCTAssertEqual(ipv6Line(sample("ipv6NotNeeded"))?.markText, t(.fsNotNeeded))
+    }
+
+    func testIPv6WaitsWhereTheMacHoldsAPublicAddressOrNoCheckSaysOtherwise() throws {
+        let pending = S.input(S.helper(fixes: [.ipv6OffOnPhysical: .pending]))
+        // An IPv6-only network whose VPN carries IPv6: the lock names no IPv6 reason, but the Mac
+        // holds the provider's address, and it cannot be turned off there.
+        for input in [checked(pending, ipv4Uplink: false, globalIPv6: true), checked(pending, ipv4Uplink: false),
+                      checked(pending, globalIPv6: true)] {
+            let line = try XCTUnwrap(ipv6Line(input))
+            XCTAssertEqual(line.mark, .todo)
+            XCTAssertEqual(line.markText, t(.fsPending))
+            XCTAssertEqual(line.detail, t(.fpIPv6))
+        }
+        // No check, one that runs, one that failed, an old one, or one from a clock that went back:
+        // the helper's `pending` alone does not tell "nothing to turn off" from "IPv6-only".
+        var never = pending
+        never.environment = .never
+        var running = checked(pending)
+        running.environment = .running
+        var failed = checked(pending)
+        failed.environment = .failed("no")
+        var noTime = checked(pending)
+        noTime.environmentAt = nil
+        for input in [never, running, failed, noTime, checked(pending, age: WindowModel.checkFreshFor + 1), checked(pending, age: -5),
+                      sample("configured")] {
+            XCTAssertEqual(ipv6Line(input)?.markText, t(.fsPending))
+        }
+    }
+
+    func testIPv6StillWaitsWhereItCouldLeaveOrCannotBeTold() throws {
+        // An IPv6-only network (the lock says IPv6 goes around the tunnel), a reading that cannot be
+        // told, the helper silent, protection off: the fix truly waits, and the line says so.
+        for reason in [LockReason.ipv6OutsideTunnel, .ipv6Unknown] {
+            let input = checked(S.input(S.helper(frozen: true, reasons: [reason], fixes: [.ipv6OffOnPhysical: .pending])))
+            let line = try XCTUnwrap(ipv6Line(input), "\(reason)")
+            XCTAssertEqual(line.mark, .todo, "\(reason)")
+            XCTAssertEqual(line.markText, t(.fsPending), "\(reason)")
+            XCTAssertEqual(line.detail, t(.fpIPv6), "\(reason)")
+        }
+        let off = checked(S.input(S.helper(enabled: false, fixes: [.ipv6OffOnPhysical: .pending])))
+        XCTAssertEqual(ipv6Line(off)?.markText, t(.fsPending), "protection off")
+        let silent = checked(S.input(S.helper(fixes: [.ipv6OffOnPhysical: .pending]), silent: 60))
+        XCTAssertNotEqual(ipv6Line(silent)?.markText, t(.fsNotNeeded), "the helper does not answer")
+        // Other fixes waiting are unchanged.
+        let region = S.input(S.helper(), agentFixes: [.regionFollowsExit: .pending])
+        let regionLine = rows(build(region, .overview), "overview.fixes").compactMap { row -> CheckLine? in
+            if case .check(let item) = row, item.id == "overview.fixes.regionFollowsExit" { return item }
+            return nil
+        }.first
+        XCTAssertEqual(regionLine?.markText, t(.fsPending))
+    }
+
     func testAFixBothCarryOutIsNotCalledDoneOnTheAgentsWordAlone() {
         var input = S.input(nil, silent: 2, agentFixes: [.cityKeysRemoved: .applied, .regionFollowsExit: .applied])
         XCTAssertNil(input.fixes[.cityKeysRemoved], "the helper's part is not known")

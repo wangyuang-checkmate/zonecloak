@@ -331,6 +331,13 @@ ZoneCloak：已受保护
 ---
 退出 ZoneCloak…
 
+=== updateDNSOffVPN ===
+ZoneCloak：已受保护
+---
+打开 ZoneCloak…
+---
+退出 ZoneCloak…
+
 === suggestions ===
 ZoneCloak：还没有受保护的应用
 ---
@@ -356,6 +363,13 @@ ZoneCloak：已受保护
 ZoneCloak：受保护的应用已冻结
 原因：VPN 出口
 ⚠ 让 ZoneCloak 重新跟随出口
+---
+打开 ZoneCloak…
+---
+退出 ZoneCloak…
+
+=== ipv6NotNeeded ===
+ZoneCloak：已受保护
 ---
 打开 ZoneCloak…
 ---

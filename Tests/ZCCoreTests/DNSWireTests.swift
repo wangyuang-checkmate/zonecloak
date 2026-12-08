@@ -95,22 +95,19 @@ final class DNSWireTests: XCTestCase {
     }
 
     /// A DNS server on this Mac is asked itself, never through the system resolver (which answers
-    /// from the servers of before right after a change); without one, the resolver is asked.
+    /// from the servers of before right after a change, and sends the name wherever the system's
+    /// DNS goes).
     func testTheProbeAsksTheDNSServersOnThisMacThemselves() {
         var asked: [String] = []
-        var lookedUp = 0
-        func word(_ servers: [String], _ answers: [String: DNSProbe.Outcome], resolver: DNSProbe.Outcome = .addresses(["198.18.0.3"])) -> Bool? {
+        func word(_ servers: [String], _ answers: [String: DNSProbe.Outcome], tunnel: Set<String> = []) -> Bool? {
             asked = []
-            lookedUp = 0
-            return DNSProbe.word(servers: servers, lookup: { lookedUp += 1; return resolver },
+            return DNSProbe.word(servers: servers, routeIsTunnel: { tunnel.contains($0) },
                                  ask: { asked.append($0); return answers[$0] ?? .failed })
         }
         let fake = DNSProbe.Outcome.addresses(["198.18.0.9"])
         let real = DNSProbe.Outcome.addresses(["203.0.113.9"])
-        // The resolver would still say fake-IP (the servers of before): the server itself says no.
         XCTAssertEqual(word(["127.0.0.2"], ["127.0.0.2": real]), false)
         XCTAssertEqual(asked, ["127.0.0.2"])
-        XCTAssertEqual(lookedUp, 0)
         XCTAssertEqual(word(["127.0.0.1"], ["127.0.0.1": fake]), true)
         XCTAssertEqual(word(["127.0.0.1"], ["127.0.0.1": .notFound]), false)
         XCTAssertNil(word(["127.0.0.1"], [:]), "no answer: not known")
@@ -120,20 +117,67 @@ final class DNSWireTests: XCTestCase {
         XCTAssertEqual(word(["127.0.0.1", "::1"], ["127.0.0.1": fake, "::1": real]), false)
         XCTAssertNil(word(["127.0.0.1", "::1"], ["127.0.0.1": fake]))
         // Others beside it are judged by their route: only the one on this Mac is asked.
-        XCTAssertEqual(word(["192.168.1.1", "127.0.0.1"], ["127.0.0.1": fake]), true)
+        XCTAssertEqual(word(["192.0.2.1", "127.0.0.1"], ["127.0.0.1": fake]), true)
         XCTAssertEqual(asked, ["127.0.0.1"])
-        XCTAssertEqual(lookedUp, 0)
-        // None on this Mac: the system resolver, as before.
-        XCTAssertEqual(word(["198.18.0.2"], [:]), true)
-        XCTAssertEqual(asked, [])
-        XCTAssertEqual(lookedUp, 1)
-        XCTAssertEqual(word([], [:], resolver: .notFound), false)
-        XCTAssertNil(word(["8.8.8.8"], [:], resolver: .failed))
         // The reading binds the word to the servers it was asked under.
         let reading = DNSProbe.reading(word: false, serversBefore: ["127.0.0.2"], serversAfter: ["127.0.0.2"])
         XCTAssertEqual(reading.fakeIP, false)
         XCTAssertEqual(reading.servers, DNSProbe.digest(servers: ["127.0.0.2"]))
         XCTAssertEqual(DNSProbe.reading(word: true, serversBefore: ["127.0.0.2"], serversAfter: ["127.0.0.1"]), .unknown)
+    }
+
+    /// The probe's random name has a shape of its own: sent to the network's DNS outside the VPN,
+    /// it would tell the provider that this Mac runs ZoneCloak, exactly while it is not protected.
+    func testADNSServerReachedOutsideTheTunnelIsNeverAsked() {
+        var asked: [String] = []
+        func word(_ servers: [String], tunnel: Set<String>) -> Bool? {
+            asked = []
+            return DNSProbe.word(servers: servers, routeIsTunnel: { tunnel.contains($0) },
+                                 ask: { asked.append($0); return .addresses(["198.18.0.9"]) })
+        }
+        // Its route takes a physical interface: no probe at all.
+        XCTAssertNil(word(["192.0.2.53"], tunnel: []))
+        XCTAssertEqual(asked, [])
+        // One server in the tunnel and one outside it: nothing is sent to either.
+        XCTAssertNil(word(["198.18.0.2", "192.0.2.53"], tunnel: ["198.18.0.2"]))
+        XCTAssertEqual(asked, [])
+        XCTAssertNil(word(["2001:db8::53", "198.18.0.2"], tunnel: ["198.18.0.2"]))
+        XCTAssertEqual(asked, [])
+        // No servers: nothing to ask, and no resolver to fall back to.
+        XCTAssertNil(word([], tunnel: []))
+        XCTAssertEqual(asked, [])
+    }
+
+    func testDNSServersAllInTheTunnelAreAskedThemselves() {
+        var asked: [String] = []
+        func word(_ servers: [String], _ answers: [String: DNSProbe.Outcome]) -> Bool? {
+            asked = []
+            return DNSProbe.word(servers: servers, routeIsTunnel: { _ in true },
+                                 ask: { asked.append($0); return answers[$0] ?? .failed })
+        }
+        let fake = DNSProbe.Outcome.addresses(["198.18.0.9"])
+        XCTAssertEqual(word(["198.18.0.2"], ["198.18.0.2": fake]), true)
+        XCTAssertEqual(asked, ["198.18.0.2"])
+        XCTAssertEqual(word(["198.18.0.2", "203.0.113.53"], ["198.18.0.2": fake, "203.0.113.53": fake]), true)
+        XCTAssertEqual(asked, ["198.18.0.2", "203.0.113.53"])
+        XCTAssertEqual(word(["198.18.0.2", "203.0.113.53"], ["198.18.0.2": fake, "203.0.113.53": .notFound]), false)
+        XCTAssertNil(word(["203.0.113.53"], [:]), "no answer: not known")
+        XCTAssertEqual(word(["203.0.113.53", "203.0.113.53"], ["203.0.113.53": fake]), true)
+        XCTAssertEqual(asked, ["203.0.113.53"], "each server once")
+    }
+
+    /// The route is looked at again right before each question: a tunnel that went away while
+    /// the probe ran stops it before anything is sent outside.
+    func testARouteThatLeavesTheTunnelMidProbeStopsIt() {
+        var asked: [String] = []
+        var looks = 0
+        let word = DNSProbe.word(servers: ["198.18.0.2", "203.0.113.53"], routeIsTunnel: { server in
+            looks += 1
+            // The first pass sees both in the tunnel; then the second server's route changes.
+            return looks <= 3 || server != "203.0.113.53"
+        }, ask: { asked.append($0); return .addresses(["198.18.0.9"]) })
+        XCTAssertNil(word)
+        XCTAssertEqual(asked, ["198.18.0.2"])
     }
 
     func testOnlyTheDNSServersOnThisMacAreAskedDirectly() {

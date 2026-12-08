@@ -146,4 +146,35 @@ final class WindowContent03Tests: XCTestCase {
         XCTAssertEqual(control.action, .setFreezeChildren("com.apple.Terminal", false), "on: a click switches it off")
         XCTAssertEqual(made.control("apps.protected.com.google.Chrome.children")?.action, .setFreezeChildren("com.google.Chrome", true))
     }
+
+    func testEachAppsSwitchSaysRightBelowItWhatItFreezes() throws {
+        for language in [Language.en, .zhHans] {
+            let made = try XCTUnwrap(WindowSamples.content("configured", page: .apps, language: language))
+            var switches: [ToggleItem] = []
+            let listed = made.sections.first { $0.id == "apps.protected" }?.rows ?? []
+            for case .app(let app) in listed { switches += app.toggles }
+            XCTAssertEqual(switches.count, 4)
+            for item in switches {
+                XCTAssertEqual(item.detail, Strings.text(.appsFreezeChildrenDetail, language), "\(language) \(item.id)")
+            }
+            // The list's footnote says one thing: what turning a switch off takes.
+            let footnote = made.sections.first { $0.id == "apps.protected" }?.footnote
+            XCTAssertEqual(footnote, Strings.text(.appsSwitchOffNeedsAdmin, language))
+        }
+        XCTAssertEqual(Strings.text(.appsSwitchOffNeedsAdmin, .en), "Turning a switch off needs an administrator's approval.")
+        XCTAssertEqual(Strings.text(.appsSwitchOffNeedsAdmin, .zhHans), "关掉开关需要管理员批准。")
+        // Each rule it states is the one `FreezeScope` applies.
+        let detail = Strings.text(.appsFreezeChildrenDetail, .en)
+        for part in ["Off:", "processes macOS counts as part of it", "cannot identify", "On:", "tools run in a terminal",
+                     "never freezes macOS's own programs"] {
+            XCTAssertTrue(detail.contains(part), part)
+        }
+        // A program an app starts shares its coalition and is frozen with the switch off
+        // (`FreezeScope`): the text puts the terminal's tools under "Off", not as what "On" adds.
+        let onPart = try XCTUnwrap(detail.range(of: "On:")).lowerBound
+        XCTAssertLessThan(try XCTUnwrap(detail.range(of: "tools run in a terminal")).lowerBound, onPart)
+        XCTAssertTrue(detail.contains("where macOS does not say which app they belong to"))
+        let zh = Strings.text(.appsFreezeChildrenDetail, .zhHans)
+        XCTAssertLessThan(try XCTUnwrap(zh.range(of: "终端")).lowerBound, try XCTUnwrap(zh.range(of: "开：")).lowerBound)
+    }
 }
