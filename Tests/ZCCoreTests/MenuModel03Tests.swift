@@ -14,62 +14,95 @@ final class MenuModel03Tests: XCTestCase {
     }
 
     func testTheMenuSaysHowTheProtectionStandsAndOffersTheWindowAndQuit() {
-        XCTAssertEqual(MenuModel.render(menu("configured")),
-                       ["ZoneCloak: protected", "---", "Open ZoneCloak…", "About ZoneCloak…", "---", "Quit ZoneCloak…"])
-        XCTAssertEqual(MenuModel.render(menu("configured", .zhHans)),
-                       ["ZoneCloak：已受保护", "---", "打开 ZoneCloak…", "关于 ZoneCloak…", "---", "退出 ZoneCloak…"])
+        XCTAssertEqual(MenuModel.render(menu("configured")), [
+            "Protected", "---", "Check Now", "Turn Off Protection…", "---",
+            "Open ZoneCloak", "Settings…    ⌘,", "About ZoneCloak", "---", "Quit ZoneCloak    ⌘Q",
+        ])
+        XCTAssertEqual(MenuModel.render(menu("configured", .zhHans)), [
+            "已受保护", "---", "立即检查", "关闭保护…", "---", "打开 ZoneCloak", "设置…    ⌘,", "关于 ZoneCloak", "---", "退出 ZoneCloak    ⌘Q",
+        ])
         let items = menu("configured")
         XCTAssertEqual(items.first?.kind, .header)
-        XCTAssertEqual(items.first?.command, .openWindow, "the first line opens the window, where it is explained")
-        XCTAssertEqual(items.compactMap(\.command), [.openWindow, .openWindow, .showAbout, .quit],
-                       "nothing else is done from the menu (the About window since 0.4.2)")
+        XCTAssertNil(items.first?.command, "the header is a section header, not a button")
+        XCTAssertEqual(items.compactMap(\.command), [.checkNow, .setProtection(false), .openWindow, .openSettings, .showAbout, .quit])
+        XCTAssertEqual(items.compactMap(\.keyEquivalent), [",", "q"])
+        // No "ZoneCloak:" in the header, no marks, an ellipsis only where more input follows.
+        for name in WindowSamples.names {
+            for language in Language.allCases {
+                let lines = MenuModel.render(menu(name, language))
+                XCTAssertFalse(lines.first?.hasPrefix("ZoneCloak") ?? true, "\(name) \(language)")
+                XCTAssertFalse(lines.contains { $0.hasPrefix("⚠") || $0.hasSuffix(" !") || $0.hasSuffix(" …") }, "\(name) \(language)")
+                XCTAssertFalse(lines.contains { $0.hasPrefix("Open ZoneCloak…") || $0.hasPrefix("About ZoneCloak…") }, "\(name)")
+            }
+        }
+    }
+
+    func testCheckNowAndTheSwitchOnlyWhenTheyCanBeUsed() {
+        XCTAssertEqual(menu("off").compactMap(\.command).first, .setProtection(true))
+        XCTAssertEqual(MenuModel.render(menu("off"))[2], "Turn On Protection", "no password is asked: no ellipsis")
+        XCTAssertFalse(menu("off").contains { $0.command == .checkNow }, "no check while protection is off")
+        XCTAssertFalse(menu("frozen").contains { $0.command == .checkNow }, "the agent would not send it")
+        for name in ["notInstalled", "connecting"] {
+            XCTAssertFalse(menu(name).contains { $0.command == .setProtection(false) || $0.command == .setProtection(true) }, name)
+            XCTAssertFalse(menu(name).contains { $0.command == .checkNow }, name)
+        }
     }
 
     func testEveryHeadlineHasItsOwnLine() {
         let lines = ProtectionHeadline.allCases.map { Strings.text(MenuModel.headlineKey($0), .en) }
         XCTAssertEqual(Set(lines).count, ProtectionHeadline.allCases.count)
         let expected: [String: String] = [
-            "configured": "ZoneCloak: protected", "fresh": "ZoneCloak: no app protected yet", "frozen": "ZoneCloak: protected apps frozen",
-            "thawing": "ZoneCloak: apps go on in a moment", "frozenByAgent": "ZoneCloak: apps frozen (the system helper is silent)",
-            "connecting": "ZoneCloak: waiting for the system helper", "off": "ZoneCloak: protection is off",
+            "configured": "Protected", "fresh": "No Protected Apps", "frozen": "Paused", "thawing": "Resuming Apps",
+            "frozenByAgent": "Paused · Helper Not Responding", "connecting": "Connecting to Helper…", "off": "Protection Is Off",
         ]
         for (name, line) in expected { XCTAssertEqual(menu(name).first?.title, line, name) }
+        XCTAssertEqual(menu("frozenByAgent", .zhHans).first?.title, "已暂停 · 助手无响应")
     }
 
-    func testWhileFrozenTheMenuSaysWhyAndWhatToDo() {
+    func testWhilePausedTheMenuListsTheIssuesThatOpenTheWindow() {
         XCTAssertEqual(MenuModel.render(menu("frozen")), [
-            "ZoneCloak: protected apps frozen", "Why: Network, VPN client, VPN exit", "⚠ Turn on TUN mode in the VPN client",
-            "---", "Open ZoneCloak…", "About ZoneCloak…", "---", "Quit ZoneCloak…",
+            "Paused", "---", "Turn On TUN Mode…", "---", "Turn Off Protection…", "---",
+            "Open ZoneCloak", "Settings…    ⌘,", "About ZoneCloak", "---", "Quit ZoneCloak    ⌘Q",
         ])
-        XCTAssertEqual(menu("frozen", .zhHans)[1].title, "原因：网络、VPN 客户端、VPN 出口")
-        XCTAssertEqual(menu("frozen")[1].kind, .note)
-        // A helper that is silent has no current reasons: only what to do.
-        XCTAssertFalse(MenuModel.render(menu("frozenByAgent")).contains { $0.hasPrefix("Why:") })
+        let issue = menu("frozen")[2]
+        XCTAssertEqual(issue.kind, .action)
+        XCTAssertEqual(issue.command, .openIssue("overview.todo.tun"), "it opens the window at that Issue")
+        XCTAssertEqual(menu("frozen", .zhHans)[2].title, "打开 TUN 模式…")
     }
 
-    func testAtMostThreeThingsToDoAndTheRestInTheWindow() {
+    func testAtMostThreeIssuesAndTheRestInTheWindow() {
         // Login items for the agent, TUN, global, fake-IP and Location Services, all at once.
         let helper = S.helper(frozen: true, reasons: [.noTunnel, .dnsUnknown, .clientNotGlobal, .locationServicesOn])
         var many = S.input(helper, client: S.client(.rule, tun: false), dnsFakeIP: nil, job: .switchedOff)
         many.language = .en
         XCTAssertGreaterThan(many.protection.whatToDo.count, 3)
-        let lines = MenuModel.render(MenuModel.build(many))
-        XCTAssertEqual(lines.filter { $0.hasPrefix("⚠ ") }.count, 4)
-        XCTAssertTrue(lines.contains("⚠ \(many.protection.whatToDo.count - 3) more in the window"))
-        XCTAssertEqual(lines.filter { $0.hasPrefix("⚠ ") }.first, "⚠ Allow ZoneCloak in Login Items", "most pressing first")
+        let items = MenuModel.build(many)
+        let issues = items.filter { if case .openIssue? = $0.command { return true } else { return false } }
+        XCTAssertEqual(issues.count, 3)
+        XCTAssertEqual(issues.first?.title, "Allow ZoneCloak in Login Items…", "most pressing first")
+        let more = many.protection.whatToDo.count - 3
+        XCTAssertTrue(MenuModel.render(items).contains("\(more) More Issue\(more == 1 ? "" : "s")…"))
+        many.language = .zhHans
+        XCTAssertTrue(MenuModel.render(MenuModel.build(many)).contains("还有 \(more) 项待处理…"))
     }
 
-    func testTheMarkInTheMenuBar() {
+    func testTheStateOfTheMenuBarItem() {
+        let expected: [String: MenuStatusState] = [
+            "configured": .normal, "frozen": .paused, "thawing": .paused, "frozenByAgent": .paused, "connecting": .connecting,
+            "needsRestart": .attention, "off": .normal, "notInstalled": .attention,
+        ]
+        for (name, state) in expected { XCTAssertEqual(MenuModel.statusState(input(name)), state, name) }
+        // Words next to the glyph only while paused: that must be seen at a glance.
         XCTAssertEqual(MenuModel.statusMark(input("configured")), "", "all well: the picture alone")
-        XCTAssertEqual(MenuModel.statusMark(input("frozen")), " Frozen", "stopped apps are seen at a glance")
-        XCTAssertEqual(MenuModel.statusMark(input("thawing")), " Frozen")
-        XCTAssertEqual(MenuModel.statusMark(input("frozenByAgent")), " Frozen")
-        XCTAssertEqual(MenuModel.statusMark(input("connecting")), " …")
-        XCTAssertEqual(MenuModel.statusMark(input("needsRestart")), " !")
-        XCTAssertEqual(MenuModel.statusMark(input("off")), "", "off is shown by a dimmed picture")
+        XCTAssertEqual(MenuModel.statusMark(input("frozen")), " Paused")
+        XCTAssertEqual(MenuModel.statusMark(input("thawing")), " Paused")
+        XCTAssertEqual(MenuModel.statusMark(input("frozenByAgent")), " Paused")
+        XCTAssertEqual(MenuModel.statusMark(input("connecting")), "", "a dimmed glyph, no \" …\"")
+        XCTAssertEqual(MenuModel.statusMark(input("needsRestart")), "", "the glyph's dot, no \" !\"")
+        XCTAssertEqual(MenuModel.statusMark(input("off")), "")
         var zh = input("frozen")
         zh.language = .zhHans
-        XCTAssertEqual(MenuModel.statusMark(zh), " 已冻结")
+        XCTAssertEqual(MenuModel.statusMark(zh), " 已暂停")
     }
 
     func testTheMenuNeverNamesAZone() {

@@ -926,7 +926,40 @@ public enum StringKey: String, CaseIterable, Sendable {
     case pillNoHelper
     case heroZoneManual
     case copyCommandHelp
+    case adYourClientInText
     // (redesign keys go above this line)
+
+    // MARK: 0.4.3 — the System Settings-style window and menu. The texts are in StringsRedesign.swift.
+    // A key that ends in `_one` / `_other` is one of a pair for a count (`Strings.count`).
+
+    case issueCount_one
+    case issueCount_other
+    case menuMoreIssues_one
+    case menuMoreIssues_other
+    case menuTurnOn
+    case connectionTitle
+    case detailsTitle
+    case ovZoneLabel
+    case ovZoneFollows
+    case ovZoneManual
+    case ovZoneStopped
+    case ovZoneIDLabel
+    case fixesSummary
+    case hlChooseAppsTitle
+    case hlHelperSilentSub
+    case installCardText
+    case installCardTextNoCommand
+    case migBanner
+    case btnReview
+    case btnDone
+    case whyHelperSilent
+    case whyAgentLogin
+    case whyJobNotRunning
+    case whyAnotherNode
+    case whyNotTaken
+    case whyZoneGuard
+    case whyDaemonConnect
+    // (0.4.3 keys go above this line)
 }
 
 public enum Strings {
@@ -1157,7 +1190,7 @@ public enum Strings {
 
     private static func window(_ key: StringKey) -> (zh: String, en: String) {
         switch key {
-        case .menuOpenWindow: return ("打开 ZoneCloak…", "Open ZoneCloak…")
+        case .menuOpenWindow: return ("打开 ZoneCloak", "Open ZoneCloak")
         case .appMenuHide: return ("隐藏 ZoneCloak", "Hide ZoneCloak")
         case .appMenuQuit: return ("退出 ZoneCloak", "Quit ZoneCloak")
         case .menuEdit: return ("编辑", "Edit")
@@ -1284,8 +1317,8 @@ public enum Strings {
         case .wAbout: return ("关于", "About")
         case .wVersion: return ("版本", "Version")
         case .wUpdateText: return ("更新或卸载：到发布页找到对应的命令，在“终端”里运行一次。", "To update or uninstall: find the command on the releases page and run it once in Terminal.")
-        case .wOpenReleases: return ("打开发布页", "Open the Releases Page")
-        case .wQuitButton: return ("退出 ZoneCloak…", "Quit ZoneCloak…")
+        case .wOpenReleases: return ("查看发布页", "View Releases")
+        case .wQuitButton: return ("退出 ZoneCloak", "Quit ZoneCloak")
         case .wConfirmRestoreTitle: return ("全部还原？", "Restore everything?")
         case .wConfirmRestoreText: return ("登录项和 ZoneCloak 在系统里设置过的其他内容会被撤销，保护关闭。仍带着目标时区运行的应用保持原样，直到你重启它们。", "The login item and whatever else ZoneCloak set on the system are taken back, and protection is switched off. Apps still running with the target zone stay as they are until you restart them.")
         case .wConfirmRestoreButton: return ("全部还原", "Restore Everything")
@@ -1504,49 +1537,33 @@ public enum Strings {
     // swiftlint:disable:next cyclomatic_complexity function_body_length
     private static func protection(_ key: StringKey) -> (zh: String, en: String) {
         switch key {
-        case .hlConnectingTitle: return ("正在等待系统助手", "Waiting for the system helper")
-        case .hlConnectingText: return ("ZoneCloak 刚刚启动，系统助手还没有应答。", "ZoneCloak has just started; the system helper has not answered yet.")
-        case .hlOffTitle: return ("保护已关闭", "Protection is off")
+        case .hlConnectingTitle: return ("正在连接助手…", "Connecting to Helper…")
+        case .hlConnectingText: return ("请稍候。", "This usually takes a few seconds.")
+        case .hlOffTitle: return ("保护已关闭", "Protection Is Off")
         case .hlOffText:
             return ("无论 VPN 状态如何，受保护的应用都不会被冻结。重新开启保护需要管理员批准。",
                     "The protected apps are not frozen, whatever the VPN does. Switching protection on needs an administrator.")
-        case .hlAgentTitle: return ("受保护的应用已被 ZoneCloak 冻结", "The protected apps are frozen by ZoneCloak")
+        case .hlAgentTitle: return ("受保护的 App 已暂停", "Protected Apps Are Paused")
         case .hlAgentText:
-            return ("系统助手已有一段时间没有应答，ZoneCloak 自己暂停了受保护的应用。等系统助手重新应答、一切检查无误后，它们会继续运行。要让它们马上继续：在“登录项”里重新允许系统助手；或者运行“设置”页上的卸载命令。",
-                    "The system helper has not answered for a while, so ZoneCloak has paused the protected apps itself. They go on once the helper answers again and everything is in order. To let them go on now: allow the system helper again in Login Items, or run the uninstall command from the Settings page.")
-        case .hlNotInstalledTitle: return ("ZoneCloak 还没有安装", "ZoneCloak is not installed")
-        case .hlNotInstalledText:
-            return ("这一份 ZoneCloak 没有系统助手（例如是从下载的压缩包直接打开的），所以它不能改时区，也不能冻结应用。请在“终端”里运行下面的安装命令（不要加 sudo）。装好之后，这一份会自己退出，装好的 ZoneCloak 会打开它的窗口。",
-                    "This copy of ZoneCloak has no system helper (it was opened from the downloaded archive, for example), so it can neither set the time zone nor freeze apps. Run the install command below in Terminal (without sudo). Once ZoneCloak is installed, this copy quits by itself and the installed ZoneCloak opens its window.")
-        case .hlNotInstalledTextNoCommand:
-            return ("这一份 ZoneCloak 没有系统助手（例如是从下载的压缩包直接打开的），所以它不能改时区，也不能冻结应用。请按下面说的安装。",
-                    "This copy of ZoneCloak has no system helper (it was opened from the downloaded archive, for example), so it can neither set the time zone nor freeze apps. Install it as described below.")
-        case .hlHelperSilentTitle: return ("系统助手没有应答", "The system helper does not answer")
-        case .hlHelperSilentText:
-            return ("在它重新应答之前，时区不会跟随出口，保护也无法开关。请按下面说的在“登录项”里允许它。",
-                    "Until it answers again, the time zone does not follow the exit and protection cannot be switched. Allow it in Login Items as described below.")
-        case .hlSessionEndingTitle: return ("正在注销、重启或关机", "Logging out, restarting or shutting down")
-        case .hlSessionEndingText:
-            return ("最多 3 分钟内受保护的应用不会被冻结，好让它们正常退出。注销被取消时，3 分钟后保护自动恢复。",
-                    "For up to three minutes the protected apps are not frozen, so that they can quit normally. If the logout was cancelled, protection comes back after those three minutes.")
-        case .hlNothingTitle: return ("还没有受保护的应用", "No app is protected yet")
-        case .hlNothingText:
-            return ("把不能暴露你所在位置的应用加进来：只要 VPN 出口没有核实，ZoneCloak 就会冻结它们。",
-                    "Add the apps that must not show where you are: ZoneCloak freezes them whenever the VPN exit is not verified.")
-        case .hlFrozenTitle: return ("受保护的应用已冻结", "The protected apps are frozen")
-        case .hlFrozenText:
-            return ("它们只是被暂停，没有退出：窗口保持原样，等下面列出的问题都解决后，会从暂停的地方继续运行。",
-                    "They are paused, not quit: their windows stay as they are, and they go on where they stopped once everything below is in order.")
-        case .hlThawingTitle: return ("受保护的应用马上恢复运行", "The protected apps go on in a moment")
-        case .hlThawingText:
-            return ("一切已恢复正常；ZoneCloak 再观察几秒，确认无误后让它们继续运行。",
-                    "Everything is in order again; ZoneCloak waits a few seconds to be sure before it lets them go on.")
+            return ("助手无响应，ZoneCloak 已自行暂停 App。助手恢复且各项正常后会自动恢复。",
+                    "The helper isn't responding, so ZoneCloak paused your apps itself. They resume once it's back and everything checks out.")
+        case .hlNotInstalledTitle: return ("ZoneCloak 尚未安装", "ZoneCloak Is Not Installed")
+        case .hlNotInstalledText: return ("当前副本无法修改时区或暂停 App。请在终端中运行以下命令完成安装。", "This copy can't change your time zone or pause apps. Run the install command in Terminal.")
+        case .hlNotInstalledTextNoCommand: return ("当前副本无法修改时区或暂停 App。请从发布页安装正式版本。", "This copy can't change your time zone or pause apps. Install a release from the releases page.")
+        case .hlHelperSilentTitle: return ("助手无响应", "ZoneCloak Helper Isn't Responding")
+        case .hlHelperSilentText: return ("助手恢复前，时区不会跟随出口。", "Until it's back, your time zone won't follow the VPN.")
+        case .hlSessionEndingTitle: return ("正在注销或关机", "Logging Out or Shutting Down")
+        case .hlSessionEndingText: return ("3 分钟内不会暂停 App，以便其正常退出。", "Protected apps won't be paused for up to 3 minutes, so they can quit.")
+        case .hlNothingTitle: return ("尚未添加 App", "No Protected Apps")
+        case .hlNothingText: return ("添加浏览器、聊天等可能暴露位置的 App。", "Add the apps that shouldn't reveal where you are.")
+        case .hlFrozenTitle: return ("受保护的 App 已暂停", "Protected Apps Are Paused")
+        case .hlFrozenText: return ("窗口和数据都在，下列问题解决后会自动恢复。", "They'll resume where they left off once the issues below are fixed.")
+        case .hlThawingTitle: return ("即将恢复运行", "Resuming Apps")
+        case .hlThawingText: return ("各项已正常，几秒后恢复运行。", "Everything checks out. Your apps resume in a few seconds.")
         case .hlProtectedTitle: return ("已受保护", "Protected")
-        case .hlProtectedText:
-            return ("受保护的应用正在运行，ZoneCloak 检查的各项都正常：流量经过 VPN，系统时区就是 VPN 出口所在的时区。",
-                    "The protected apps are running, and everything ZoneCloak checks is in order: traffic goes through the VPN, and the system time zone is that of the VPN exit.")
+        case .hlProtectedText: return ("流量经由 VPN，系统时区与出口一致。", "All traffic goes through the VPN, and your Mac's time zone matches your VPN location.")
 
-        case .reasonsTitle: return ("尚未就绪的地方", "What is not in order")
+        case .reasonsTitle: return ("待处理", "Issues")
         case .kindNetwork: return ("网络", "Network")
         case .kindClient: return ("VPN 客户端", "VPN client")
         case .kindExit: return ("VPN 出口", "VPN exit")
@@ -1554,200 +1571,145 @@ public enum Strings {
         case .kindSystemSetting: return ("系统设置", "System settings")
         case .kindAgent: return ("ZoneCloak 本身", "ZoneCloak itself")
         case .kindPower: return ("睡眠与唤醒", "Sleep and wake")
-        case .rOffline: return ("这台 Mac 没有去往互联网的路由。", "This Mac has no route to the internet.")
-        case .rNoTunnel: return ("去往互联网的流量没有经过 VPN 隧道。", "Traffic to the internet does not go through a VPN tunnel.")
-        case .rProxyOnly:
-            return ("只设了系统代理：不遵从它的应用会直接连上互联网。", "Only the system proxy is set: apps that ignore it reach the internet directly.")
-        case .rProxyNotListening:
-            return ("系统代理指向这台 Mac 上的一个端口，那里却没有程序在监听。", "The system proxy points at a port on this Mac where nothing listens.")
-        case .rAutomaticProxy:
-            return ("系统代理是自动配置的，看不出哪些连接经过它。", "The system proxy is configured automatically, so which connections it carries cannot be told.")
-        case .rRouteUnknown: return ("看不出去往互联网的流量走哪块网卡。", "Which interface traffic to the internet uses cannot be told.")
-        case .rIPv6OutsideTunnel: return ("去往互联网的 IPv6 流量绕开了 VPN。", "IPv6 traffic to the internet goes around the VPN.")
-        case .rIPv6Unknown: return ("看不出 IPv6 流量走哪块网卡。", "Which interface IPv6 traffic uses cannot be told.")
-        case .rDNSOutsideTunnel: return ("DNS 查询绕开了 VPN。", "DNS lookups go around the VPN.")
-        case .rDNSUnknown:
-            return ("看不出 DNS 查询去了哪里：回答它们的是这台 Mac 上的一个程序，无法确认它经 VPN 转发查询。",
-                    "Where DNS lookups go cannot be told: a program on this Mac answers them, and it is not known to send them through the VPN.")
-        case .rClientNotGlobal:
-            return ("VPN 客户端不是经节点的全局模式：有些连接可能直接出去。", "The VPN client is not in global mode with a node: some connections may go out directly.")
-        case .rClientTunOff:
-            return ("VPN 客户端的 TUN 模式关着：只有遵从系统代理的应用会经过它。", "The VPN client's TUN mode is off: only apps that follow the system proxy reach it.")
-        case .rExitUnconfirmed:
-            return ("自 ZoneCloak 启动、这台 Mac 唤醒或网络变化以来，VPN 出口还没有确认。",
-                    "The VPN exit has not been confirmed since ZoneCloak started, this Mac woke or the network changed.")
-        case .rExitDirect: return ("出口就是这个网络自己的：流量没有经过 VPN 就出去了。", "The exit is this network's own: traffic leaves without the VPN.")
-        case .rExitUnstable: return ("出口在不同地区之间来回变化。", "The exit keeps changing between regions.")
-        case .rExitStoppedFollowing: return ("出口所在地区变化太频繁，已停止跟随。", "Following the exit stopped after its region changed too often.")
-        case .rZoneMismatch: return ("系统时区不是为出口接受的时区。", "The system time zone is not the zone accepted for the exit.")
-        case .rZoneChanging:
-            return ("系统时区正在更改；这期间应用被暂停，免得它们看到更改的过程。",
-                    "The system time zone is being changed; the apps are paused meanwhile so that they do not see it happen.")
-        case .rAutomaticZoneOn: return ("“自动设定时区”开着：系统会把时区改回真实的。", "“Set time zone automatically” is on: the system would set the real zone back.")
-        case .rAutomaticZoneUnreadable: return ("读不到“自动设定时区”是否开着。", "Whether “Set time zone automatically” is on could not be read.")
-        case .rLocationServicesOn: return ("定位服务开着：应用可以询问这台 Mac 在哪里。", "Location Services are on: apps can ask where this Mac is.")
-        case .rLocationServicesUnreadable: return ("读不到定位服务是否开着。", "Whether Location Services are on could not be read.")
-        case .rAgentSilent:
-            return ("ZoneCloak 没有按时向系统助手报告：没有人在看着出口。", "ZoneCloak has not reported to the system helper in time: nobody is watching the exit.")
-        case .rAgentNotRegistered:
-            return ("正在和系统助手通信的 ZoneCloak 不是安装程序记录的那一份。", "The ZoneCloak talking to the system helper is not the copy the installer recorded.")
-        case .rSleeping: return ("这台 Mac 正要进入睡眠。", "This Mac is going to sleep.")
-        case .rWakeUnverified: return ("这台 Mac 刚刚唤醒，之后还没有确认过出口。", "This Mac woke up, and the exit has not been confirmed since.")
+        case .rOffline: return ("Mac 未连接互联网。", "Your Mac isn't connected to the internet.")
+        case .rNoTunnel: return ("流量未经过 VPN。", "Traffic isn't going through the VPN.")
+        case .rProxyOnly: return ("只设置了系统代理，不使用代理的 App 会绕过 VPN。", "Only the system proxy is set, so apps that ignore it bypass the VPN.")
+        case .rProxyNotListening: return ("系统代理指向的端口无程序监听。", "The system proxy points to a port where nothing is listening.")
+        case .rAutomaticProxy: return ("系统代理为自动配置，无法判断哪些连接经过它。", "The system proxy is set up automatically, so ZoneCloak can't tell what goes through it.")
+        case .rRouteUnknown: return ("无法判断流量经过哪个网络接口。", "ZoneCloak can't tell which network interface carries your traffic.")
+        case .rIPv6OutsideTunnel: return ("IPv6 流量绕过了 VPN。", "IPv6 traffic bypasses the VPN.")
+        case .rIPv6Unknown: return ("无法判断 IPv6 流量的去向。", "ZoneCloak can't tell where IPv6 traffic goes.")
+        case .rDNSOutsideTunnel: return ("DNS 查询未经过 VPN，网络运营商能看到你访问的域名。", "DNS lookups bypass the VPN, so your provider can see the sites you visit.")
+        case .rDNSUnknown: return ("DNS 查询由本机的程序处理，可能未经过 VPN。", "A program on your Mac handles DNS lookups, and they may not go through the VPN.")
+        case .rClientNotGlobal: return ("客户端未使用全局模式，部分连接可能直连。", "The VPN client isn't in global mode, so some connections may go out directly.")
+        case .rClientTunOff: return ("客户端未开启 TUN 模式，部分 App 会绕过 VPN。", "TUN mode is off, so some apps bypass the VPN.")
+        case .rExitUnconfirmed: return ("VPN 出口尚未确认。", "Your VPN location hasn't been verified since the network changed.")
+        case .rExitDirect: return ("流量未经 VPN 直接连出。", "Your traffic leaves without the VPN.")
+        case .rExitUnstable: return ("VPN 出口地区反复变化。", "Your VPN location keeps changing region.")
+        case .rExitStoppedFollowing: return ("出口地区变化过于频繁，已停止跟随。", "ZoneCloak stopped following your VPN location because its region changed too often.")
+        case .rZoneMismatch: return ("系统时区与 VPN 出口不一致。", "Your Mac's time zone doesn't match your VPN location.")
+        case .rZoneChanging: return ("正在更改时区，App 暂停片刻。", "The time zone is changing, so apps are paused for a moment.")
+        case .rAutomaticZoneOn: return ("“自动设定时区”已打开，系统会改回真实时区。", "“Set time zone automatically” is on, so macOS would set your real time zone back.")
+        case .rAutomaticZoneUnreadable: return ("无法读取“自动设定时区”是否打开。", "ZoneCloak can't read whether “Set time zone automatically” is on.")
+        case .rLocationServicesOn: return ("定位服务已打开，App 可以获取 Mac 的位置。", "Location Services are on, so apps can ask where your Mac is.")
+        case .rLocationServicesUnreadable: return ("无法读取定位服务是否打开。", "ZoneCloak can't read whether Location Services are on.")
+        case .rAgentSilent: return ("ZoneCloak 未按时向助手报告，VPN 出口无人确认。", "ZoneCloak hasn't checked in with the helper, so nothing is verifying your VPN location.")
+        case .rAgentNotRegistered: return ("与助手通信的不是已安装的 ZoneCloak 副本。", "The copy of ZoneCloak talking to the helper isn't the installed one.")
+        case .rSleeping: return ("Mac 即将进入睡眠。", "Your Mac is going to sleep.")
+        case .rWakeUnverified: return ("Mac 刚唤醒，VPN 出口尚未确认。", "Your Mac woke up, and your VPN location hasn't been verified since.")
 
-        case .todoTitle: return ("需要你处理的事", "What to do")
-        case .adYourClient: return ("VPN 客户端", "Your VPN client")
-        case .adHelperTitle: return ("在“登录项”里允许系统助手", "Allow the system helper in Login Items")
-        case .adHelperText:
-            return ("系统助手没有应答。请在 系统设置 > 通用 > 登录项与扩展 的“允许在后台”里打开 ZoneCloak 的助手（它可能显示为 dev.lumen.helper，开发者未知）。",
-                    "The system helper does not answer. In System Settings > General > Login Items & Extensions, turn on ZoneCloak's helper under Allow in the Background (it may be listed as dev.lumen.helper, from an unknown developer).")
-        case .adAgentTitle: return ("在“登录项”里允许 ZoneCloak", "Allow ZoneCloak in Login Items")
-        case .adAgentText:
-            return ("ZoneCloak 没有作为安装时设置的登录项运行。没有它，登录后就没有人测量 VPN 出口，受保护的应用会一直冻结。请在“允许在后台”里打开 ZoneCloak。",
-                    "ZoneCloak is not running as the login item the installer set up. Without it nobody measures the VPN exit after you log in, and the protected apps stay frozen. Turn on ZoneCloak under Allow in the Background.")
-        case .adJobNotRunningTitle: return ("让 ZoneCloak 的后台任务重新运行", "Get ZoneCloak's background job running again")
-        case .adJobNotRunningText:
-            return ("让 ZoneCloak 保持运行的后台任务没有在运行。请注销再登录；如果这一条还在，请重新运行安装命令。",
-                    "The background job that keeps ZoneCloak running is not running. Log out and back in; if this stays, run the install command again.")
-        case .adJobMissingTitle: return ("后台任务不见了", "ZoneCloak's background job is missing")
-        case .adJobMissingText:
-            return ("让 ZoneCloak 保持运行的后台任务不见了，登录后不会有东西启动 ZoneCloak。点一下就能把它恢复。",
-                    "The background job that keeps ZoneCloak running is missing, so nothing starts ZoneCloak after you log in. One click puts it back.")
-        case .adJobMissingTextInstall:
-            return ("让 ZoneCloak 保持运行的后台任务不见了，登录后不会有东西启动 ZoneCloak。这一份不是装在“应用程序”里的 ZoneCloak，没法把它放回：请拷贝安装命令，粘贴到“终端”里运行，它会把后台任务装回来。",
-                    "The background job that keeps ZoneCloak running is missing, so nothing starts ZoneCloak after you log in. This copy is not the ZoneCloak installed in Applications and cannot put it back: copy the install command and run it in Terminal; it puts the job back.")
-        case .adJobMissingTextNoCommand:
-            return ("让 ZoneCloak 保持运行的后台任务不见了，登录后不会有东西启动 ZoneCloak。这一份不是装在“应用程序”里的 ZoneCloak，没法把它放回：请在“终端”里运行随这个版本一起发布的 install.sh，或者用发布页上给出的命令安装一个正式版本。",
-                    "The background job that keeps ZoneCloak running is missing, so nothing starts ZoneCloak after you log in. This copy is not the ZoneCloak installed in Applications and cannot put it back: run the install.sh published with this build in Terminal, or install a release with the command on the releases page.")
-        case .adReinstallTitle: return ("重新安装 ZoneCloak", "Install ZoneCloak again")
-        case .adReinstallText:
-            return ("正在和系统助手通信的 ZoneCloak 不是安装程序记录的那一份，所以它的测量结果不被采纳。请用发布页上的命令重新安装。",
-                    "The ZoneCloak talking to the system helper is not the copy the installer recorded, so its measurements are not taken. Install it again with the command on the releases page.")
-        case .adConnectTitle: return ("连接 VPN", "Connect the VPN")
-        case .adConnectText:
-            return ("{client}：流量没有经过 VPN（出口是这台 Mac 自己的网络，或者系统代理指向的客户端没有在运行）。请打开客户端并连接，开启 TUN 模式和全局模式。",
-                    "{client}: traffic does not go through the VPN (the exit is this Mac's own network, or the system proxy points at a client that is not running). Open the client and connect, with TUN mode and global mode on.")
-        case .adDNSTitle: return ("让 DNS 查询也经过 VPN", "Send DNS queries through the VPN")
-        case .adDNSText:
-            return ("{client}：DNS 查询没有确定经过 VPN。通常的办法：在“系统设置 > 网络 > Wi‑Fi（或以太网）> 详细信息… > DNS”里手动填一个公共 DNS 服务器（客户端的 TUN 会把它劫持到隧道里），或打开客户端里设置系统 DNS 的选项。这台 Mac 上的程序回答 DNS 时，它必须用假 IP（fake-ip）模式；路由器的地址总是直接走 Wi‑Fi。",
-                    "{client}: DNS queries are not known to go through the VPN. The usual fix: in System Settings > Network > Wi‑Fi (or Ethernet) > Details… > DNS, enter a public DNS server by hand (the client's TUN takes it into the tunnel), or turn on the client's option that sets the system DNS. When a program on this Mac answers DNS, it has to be in fake-IP mode; the router's address is always reached straight over Wi‑Fi.")
-        case .adIPv6Title: return ("让 IPv6 流量也经过 VPN", "Send IPv6 traffic through the VPN")
-        case .adIPv6Text:
-            return ("{client}：IPv6 流量走在隧道之外，而 ZoneCloak 在这个网络上没能关掉 IPv6。请在客户端的 TUN 设置里开启 IPv6。",
-                    "{client}: IPv6 traffic leaves outside the tunnel, and ZoneCloak could not turn IPv6 off on this network. Turn on IPv6 in the client's TUN settings.")
-        case .adTUNTitle: return ("在 VPN 客户端里打开 TUN 模式", "Turn on TUN mode in the VPN client")
-        case .adTUNText:
-            return ("{client}：打开 TUN 模式（也叫增强模式、虚拟网卡），让所有应用的流量都进入隧道。",
-                    "{client}: turn on TUN mode (also called enhanced mode or virtual interface), so that the traffic of every app enters the tunnel.")
+        case .todoTitle: return ("待处理", "Issues")
+        case .adYourClient: return ("VPN 客户端", "VPN Client")
+        case .adHelperTitle: return ("允许 ZoneCloak 在后台运行", "Allow ZoneCloak in Login Items")
+        case .adHelperText: return ("在“允许在后台”中打开 ZoneCloak 的助手，它可能显示为 dev.lumen.helper。\n前往“系统设置”>“通用”>“登录项与扩展”", "Turn on ZoneCloak's helper under Allow in the Background. It may be listed as dev.lumen.helper.\nSystem Settings > General > Login Items & Extensions")
+        case .adAgentTitle: return ("允许 ZoneCloak 在后台运行", "Allow ZoneCloak in Login Items")
+        case .adAgentText: return ("在“允许在后台”中打开 ZoneCloak。否则登录后无法确认 VPN 出口。\n前往“系统设置”>“通用”>“登录项与扩展”", "Turn on ZoneCloak under Allow in the Background. Without it, nothing verifies your VPN location after you log in.\nSystem Settings > General > Login Items & Extensions")
+        case .adJobNotRunningTitle: return ("注销后重新登录", "Log Out and Back In")
+        case .adJobNotRunningText: return ("让 ZoneCloak 保持运行的后台项目未运行。如果重新登录后问题仍在，请重新运行安装命令。", "The background item that keeps ZoneCloak running isn't running. If this stays after you log back in, run the install command again.")
+        case .adJobMissingTitle: return ("后台项目缺失", "Background Item Missing")
+        case .adJobMissingText: return ("登录后 ZoneCloak 不会自动启动。", "ZoneCloak won't start when you log in.")
+        case .adJobMissingTextInstall: return ("当前副本不在“应用程序”文件夹中，无法恢复后台项目。请在终端中运行安装命令。", "This copy isn't the one in Applications, so it can't restore the background item. Run the install command in Terminal.")
+        case .adJobMissingTextNoCommand: return ("当前副本不在“应用程序”文件夹中，无法恢复后台项目。请从发布页安装正式版本。", "This copy isn't the one in Applications, so it can't restore the background item. Install a release from the releases page.")
+        case .adReinstallTitle: return ("重新安装 ZoneCloak", "Reinstall ZoneCloak")
+        case .adReinstallText: return ("与助手通信的不是已安装的副本，其检查结果不会被采用。请从发布页重新安装。", "The copy talking to the helper isn't the installed one, so its checks aren't used. Install again from the releases page.")
+        case .adConnectTitle: return ("连接 {client}", "Connect {client}")
+        case .adConnectText: return ("打开 {client} 并连接，同时打开 TUN 模式和全局模式。", "Open {client} and connect, with TUN mode and global mode on.")
+        case .adDNSTitle: return ("让 DNS 经过 VPN", "Send DNS Through the VPN")
+        case .adDNSText: return ("手动填写一个公共 DNS 服务器，{client} 的 TUN 模式会将其接入 VPN；或在 {client} 中打开设置系统 DNS 的选项。\n前往“系统设置”>“网络”>“无线局域网”>“详细信息”>“DNS”", "Enter a public DNS server manually, and {client}'s TUN mode takes it into the VPN. Or turn on {client}'s option that sets the system DNS.\nSystem Settings > Network > Wi‑Fi > Details > DNS")
+        case .adIPv6Title: return ("让 IPv6 经过 VPN", "Send IPv6 Through the VPN")
+        case .adIPv6Text: return ("在 {client} 的 TUN 设置中打开 IPv6。ZoneCloak 无法在此网络上关闭 IPv6。", "Turn on IPv6 in {client}'s TUN settings. ZoneCloak couldn't turn IPv6 off on this network.")
+        case .adTUNTitle: return ("打开 TUN 模式", "Turn On TUN Mode")
+        case .adTUNText: return ("在 {client} 中打开 TUN 模式（也叫增强模式或虚拟网卡），所有 App 的流量都会经过 VPN。", "In {client}, turn on TUN mode, also called enhanced mode or virtual interface. Then every app's traffic goes through the VPN.")
         // For a client whose TUN is off while a tunnel holds the route: it is read because the
         // system proxy points at it beside another VPN, and turning that proxy off sets it aside.
-        case .adTUNBesideText:
-            return ("{client}：它的 TUN 模式关着，而这台 Mac 的流量走的是另一个 VPN 的隧道，所以遵从系统代理的应用经这个客户端出去，其余的经那条隧道出去。请打开它的 TUN 模式（也叫增强模式、虚拟网卡），或者关掉指向它的系统代理（在客户端里，或在“系统设置 > 网络 > Wi‑Fi（或以太网）> 详细信息… > 代理”里），让所有流量走同一个出口。",
-                    "{client}: its TUN mode is off while another VPN's tunnel carries this Mac's traffic, so apps that follow the system proxy leave through this client and everything else through that tunnel. Turn on its TUN mode (also called enhanced mode or virtual interface), or turn off the system proxy that points at it (in the client, or in System Settings > Network > Wi‑Fi (or Ethernet) > Details… > Proxies), so that everything leaves by one exit.")
-        case .adGlobalTitle: return ("把 VPN 客户端切到全局模式", "Switch the VPN client to global mode")
-        case .adGlobalText:
-            return ("{client}：切到全局模式并选一个节点（不要选 DIRECT），让每个连接都经过 VPN。",
-                    "{client}: switch to global mode with a node (not DIRECT), so that every connection goes through the VPN.")
-        case .adFakeIPTitle: return ("在 VPN 客户端里打开假 IP（fake-ip）DNS", "Turn on fake-IP DNS in the VPN client")
-        case .adFakeIPText:
-            return ("{client}：回答这台 Mac 的 DNS 的程序给出的是真实地址，所以它自己去查域名，查询可能在 VPN 之外发出。请在客户端里把 DNS 设为假 IP（fake-ip）模式；或者在“系统设置 > 网络”里把 DNS 改成一个手动填写的公共 DNS 服务器，由客户端的 TUN 劫持。",
-                    "{client}: the program answering DNS on this Mac gives real addresses, so it looks names up itself, and the lookups may leave outside the VPN. Set the client's DNS to fake-IP mode, or set the DNS in System Settings > Network to a public server entered by hand, which the client's TUN takes into the tunnel.")
-        case .adNodeTitle: return ("在 VPN 客户端里固定一个节点", "Choose one node in the VPN client")
-        case .adNodeText:
-            return ("{client}：出口一直在变：在不同地区之间来回变化，或者每次检测时地址都不一样。请固定选一个节点，不要用按速度选择或分摊负载的节点组。",
-                    "{client}: the exit keeps changing: between regions, or its address at every check. Choose one node rather than a group that picks by speed or spreads the load.")
-        case .adInstallTitle: return ("安装 ZoneCloak", "Install ZoneCloak")
+        case .adTUNBesideText: return ("流量经由另一个 VPN，而使用系统代理的 App 经由 {client}。请打开它的 TUN 模式，或关闭指向它的系统代理。\n前往“系统设置”>“网络”>“无线局域网”>“详细信息”>“代理”", "Another VPN carries your traffic, while apps that use the system proxy go through {client}. Turn on its TUN mode, or turn off the system proxy that points to it.\nSystem Settings > Network > Wi‑Fi > Details > Proxies")
+        case .adGlobalTitle: return ("切换到全局模式", "Switch to Global Mode")
+        case .adGlobalText: return ("在 {client} 中切换到全局模式，并选择一个节点（不要选 DIRECT）。", "In {client}, switch to global mode and choose a node, not DIRECT.")
+        case .adFakeIPTitle: return ("将 DNS 模式设为 Fake-IP", "Set DNS Mode to Fake-IP")
+        case .adFakeIPText: return ("{client} 自行查询域名，查询可能绕过 VPN。请将它的 DNS 模式设为 Fake-IP。", "{client} looks up names itself, and the lookups may leave outside the VPN. Set its DNS mode to Fake-IP.")
+        case .adNodeTitle: return ("固定一个节点", "Choose a Single Node")
+        case .adNodeText: return ("VPN 出口不断变化。请在 {client} 中固定一个节点，不要使用按速度选择或负载均衡的节点组。", "Your VPN location keeps changing. In {client}, choose one node instead of a group that picks by speed or spreads the load.")
+        case .adInstallTitle: return ("完成安装 ZoneCloak", "Finish Installing ZoneCloak")
         case .adInstallText:
             return ("拷贝安装命令，粘贴到“终端”里运行（不要加 sudo，安装器会自己询问一次密码）。不用先退出这一份：装好之后它会自己退出，装好的 ZoneCloak 会打开它的窗口。",
                     "Copy the install command and run it in Terminal (without sudo: the installer asks for your password once itself). There is no need to quit this copy first: once ZoneCloak is installed, it quits by itself and the installed ZoneCloak opens its window.")
         case .adInstallTextNoCommand:
             return ("这个版本在这里没有可显示的安装命令：它不是正式发布的版本，或者没有注明发布位置。请在“终端”里运行随这个版本一起发布的 install.sh（不要加 sudo，它会自己询问一次密码），或者用发布页上给出的命令安装一个正式版本。装好之后，这一份会自己退出，装好的 ZoneCloak 会打开它的窗口。",
                     "This build has no install command to show here: it is not a release, or it does not say where it was published. Run the install.sh published with this build in Terminal (without sudo: it asks for your password once itself), or install a release with the command on the releases page. Once ZoneCloak is installed, this copy quits by itself and the installed ZoneCloak opens its window.")
-        case .adNotTakenTitle: return ("换一个其他地区的节点", "Choose a node in another region")
-        case .adNotTakenText:
-            return ("{client}：系统助手两次都没有接受测得的出口。最常见的原因：出口在这台 Mac 原来的时区里，又看不出检测经过了节点，助手无法把它和本地网络区分开。请换一个其他地区的节点；能读到客户端的连接列表时，同一时区的出口也能核实。",
-                    "{client}: the system helper did not take the measured exit, twice. The usual reason: the exit is in this Mac's own time zone and nothing showed that the check went through a node, so the helper cannot tell it from this network. Choose a node in another region; when ZoneCloak can read the client's connection list, an exit in the same zone can be verified as well.")
-        case .adZoneGuardTitle: return ("让系统不再改回时区", "Stop the system from setting the zone back")
-        case .adZoneGuardText:
-            return ("有程序一再把系统时区改回去，ZoneCloak 暂停改回，最多 10 分钟后再试。请在“系统设置 > 通用 > 日期与时间”里关闭“自动设定时区”（并关闭定位服务），也不要手动改时区。",
-                    "Something keeps setting the system time zone back, so ZoneCloak waits before setting it again, at most ten minutes. Turn off “Set time zone automatically” in System Settings > General > Date & Time (and turn off Location Services), and do not change the zone by hand.")
-        case .adAnotherTitle: return ("换一个节点", "Choose another node")
-        case .adAnotherText:
-            return ("{client}：这个出口没能定位：几个定位服务对它在哪个时区说法不一（一小时内不再为它查询，除非你点“立即检查”），或者经这个节点联系不上它们。请换一个节点；“立即检查”会再问一次。手动设定时区不能让受保护的应用继续：它们只在测得的出口核实后运行。",
-                    "{client}: this exit could not be located: the location services did not agree on its zone (it is not looked up again for an hour unless you press Check Now), or could not be reached through this node. Choose another node; Check Now asks them again. Setting the zone by hand does not let the protected apps run: they run only once a measured exit is verified.")
-        case .adFollowTitle: return ("让 ZoneCloak 重新跟随出口", "Let ZoneCloak follow the exit again")
-        case .adFollowText:
-            return ("一小时内出口所在地区变化了不止一次，跟随已停止。管理员可以让 ZoneCloak 重新跟随出口。",
-                    "Following stopped after the exit's region changed more than once within an hour. An administrator can let ZoneCloak follow the exit again.")
-        case .adLocationTitle: return ("关闭定位服务", "Turn off Location Services")
-        case .adLocationText:
-            return ("定位服务开着：获得授权的应用能知道这台 Mac 的真实位置，与 VPN 无关。请在 系统设置 > 隐私与安全性 > 定位服务 里关掉它（之后“查找”将无法定位这台 Mac）。",
-                    "Location Services are on: apps you allowed can learn where this Mac really is, whatever the VPN does. Turn them off in System Settings > Privacy & Security > Location Services (Find My can then no longer locate this Mac).")
-        case .adRestartTitle: return ("重启 {apps}", "Restart {apps}")
-        case .adRestartText:
-            return ("它们还带着启动时的时区：它们的运行环境只读一次时区，或者时区改变时它们已经在运行。重启一次，它们就会重新读取时区。",
-                    "They keep the time zone they started with: their runtime reads it only once, or they were already running when the zone changed. One restart makes them read the zone anew.")
+        case .adNotTakenTitle: return ("换用其他地区的节点", "Choose a Node in Another Region")
+        case .adNotTakenText: return ("VPN 出口可能与本机原时区相同，助手无法将其与本地网络区分。请在 {client} 中换用其他地区的节点。", "Your VPN location may be in your Mac's own time zone, so the helper can't tell it from your network. In {client}, choose a node in another region.")
+        case .adZoneGuardTitle: return ("阻止时区被改回", "Stop Time Zone Changes")
+        case .adZoneGuardText: return ("ZoneCloak 最多等待 10 分钟后再次设定。请关闭“自动设定时区”和定位服务，也不要手动更改时区。\n前往“系统设置”>“通用”>“日期与时间”", "ZoneCloak waits up to 10 minutes before setting it again. Turn off “Set time zone automatically” and Location Services, and don't change the time zone manually.\nSystem Settings > General > Date & Time")
+        case .adAnotherTitle: return ("换一个节点", "Choose Another Node")
+        case .adAnotherText: return ("定位服务无法确定此节点的位置，或无法经此节点访问。请在 {client} 中换一个节点，然后点按“立即检查”。手动设定时区不会让 App 恢复运行。", "Location services couldn't place this node, or couldn't be reached through it. In {client}, choose another node, then click Check Now. Setting the time zone manually won't resume your apps.")
+        case .adFollowTitle: return ("恢复跟随 VPN 出口", "Resume Following Your VPN Location")
+        case .adFollowText: return ("一小时内 VPN 出口多次变换地区，已停止跟随。稍后会自动恢复，也可以立即恢复。", "Your VPN location changed region more than once within an hour, so ZoneCloak stopped following it. It resumes automatically, or you can resume now.")
+        case .adLocationTitle: return ("关闭定位服务", "Turn Off Location Services")
+        case .adLocationText: return ("获得授权的 App 可以得知 Mac 的真实位置，与 VPN 无关。关闭后“查找”将无法定位这台 Mac。\n前往“系统设置”>“隐私与安全性”>“定位服务”", "Apps you've allowed can learn where your Mac really is, whatever the VPN does. Find My won't be able to locate your Mac.\nSystem Settings > Privacy & Security > Location Services")
+        case .adRestartTitle: return ("重新打开 {apps}", "Restart {apps}")
+        case .adRestartText: return ("这些 App 仍在使用旧时区，重新打开后生效。", "These apps read the time zone only at launch. Restart them to use the new one.")
         case .btnOpenLoginItems: return ("打开登录项", "Open Login Items")
         case .btnOpenLocation: return ("打开定位服务", "Open Location Services")
         case .btnOpenApp: return ("打开 {app}", "Open {app}")
-        case .btnFollowAgain: return ("重新跟随出口…", "Follow the Exit Again…")
-        case .btnRestartApps: return ("重启…", "Restart…")
+        case .btnFollowAgain: return ("恢复跟随…", "Resume Following…")
+        case .btnRestartApps: return ("重新打开…", "Restart…")
         case .btnCheckNow: return ("立即检查", "Check Now")
         case .btnCheckAgain: return ("再检查一次", "Check Again")
-        case .btnRestoreAgentJob: return ("恢复后台任务", "Restore Background Job")
-        case .btnCopyInstallCommand: return ("拷贝安装命令", "Copy the Install Command")
+        case .btnRestoreAgentJob: return ("恢复", "Restore")
+        case .btnCopyInstallCommand: return ("拷贝安装命令", "Copy Install Command")
         case .btnApplyFix: return ("应用…", "Apply…")
         case .btnRemoveApp: return ("移除…", "Remove…")
         case .btnAddApp: return ("添加…", "Add…")
         case .btnCopyCommand: return ("拷贝命令", "Copy the Command")
-        case .btnOpenTerminal: return ("打开“终端”", "Open Terminal")
+        case .btnOpenTerminal: return ("打开终端", "Open Terminal")
         case .btnOpenOverview: return ("打开“概览”", "Open the Overview")
         case .btnGotIt: return ("知道了", "Got It")
-        case .btnTurnOn: return ("开启…", "Turn On…")
-        case .btnSwitchOff: return ("关闭保护", "Switch Off")
-        case .btnSwitchOffEllipsis: return ("关闭保护…", "Switch Protection Off…")
+        case .btnTurnOn: return ("打开保护", "Turn On")
+        case .btnSwitchOff: return ("关闭保护", "Turn Off Protection")
+        case .btnSwitchOffEllipsis: return ("关闭保护…", "Turn Off Protection…")
         case .btnSetByHand: return ("手动设定", "Set by Hand")
 
-        case .exitTitle: return ("VPN 出口", "VPN exit")
-        case .exitZoneLabel: return ("出口时区", "Exit zone")
+        case .exitTitle: return ("VPN 出口", "VPN Location")
+        case .exitZoneLabel: return ("VPN 出口", "VPN location")
         case .exitStateLabel: return ("状态", "State")
-        case .exitEvidenceLabel: return ("证据", "Evidence")
-        case .exConfirmed: return ("已确认，稳定", "Confirmed and stable")
-        case .exManual: return ("时区由管理员手动设定", "Zone set by hand by an administrator")
-        case .exChecking: return ("尚未确认：正在检查", "Not confirmed yet: being checked")
-        case .exNotChecked: return ("尚未检查：先处理上面列出的问题", "Not checked: the items above come first")
-        case .exUnreachable: return ("尚未确认：检查请求没有成功", "Not confirmed: the checks did not get through")
-        case .exNoAgreement: return ("尚未确认：几个定位服务给出的时区不一致", "Not confirmed: the location services did not agree on a zone")
-        case .exMoved: return ("尚未确认：检查期间出口地址变了", "Not confirmed: the exit address changed during the check")
-        case .exNotAccepted: return ("已测得，但系统助手没有接受", "Measured, but not accepted by the system helper")
-        case .exDirect: return ("就是这个网络自己的出口：流量没有经过 VPN", "This network's own: traffic leaves without the VPN")
-        case .exUnstable: return ("不稳定：在不同地区之间来回变化", "Unstable: it alternates between regions")
-        case .exStopped: return ("已停止跟随：一小时内地区变化太频繁", "Following stopped: the region changed too often within an hour")
-        case .exHelperSilent: return ("ZoneCloak 已测得；系统助手没有应答", "Measured by ZoneCloak; the system helper does not answer")
-        case .evThroughNode: return ("检查请求经过了 VPN 客户端的节点", "The check went through a node of the VPN client")
-        case .evUnverified: return ("未核实：VPN 客户端的接口无法说明", "Not verified: the VPN client's interface could not tell")
-        case .evDirect: return ("VPN 客户端显示检查请求是直连出去的", "The VPN client listed the check as going out directly")
+        case .exitEvidenceLabel: return ("依据", "Verified by")
+        case .exConfirmed: return ("已确认", "Verified")
+        case .exManual: return ("时区已手动设定", "Time zone set manually")
+        case .exChecking: return ("正在确认…", "Checking…")
+        case .exNotChecked: return ("待上方问题解决后检查", "Waiting for the issues above")
+        case .exUnreachable: return ("无法检查", "Couldn't be checked")
+        case .exNoAgreement: return ("定位服务结果不一致", "Location services disagree")
+        case .exMoved: return ("检查期间发生变化", "Changed during the check")
+        case .exNotAccepted: return ("助手未接受", "Not accepted by the helper")
+        case .exDirect: return ("未经 VPN（直连）", "Not using the VPN")
+        case .exUnstable: return ("出口地区反复变化", "Keeps changing region")
+        case .exStopped: return ("已停止跟随", "No longer followed")
+        case .exHelperSilent: return ("助手无响应", "Helper not responding")
+        case .evThroughNode: return ("经由客户端节点", "Through your VPN server")
+        case .evUnverified: return ("未确认", "Not verified")
+        case .evDirect: return ("直连", "Direct connection")
 
-        case .clientTitle: return ("VPN 客户端", "VPN client")
-        case .clientNameLabel: return ("客户端", "Client")
-        case .clientInterfaceLabel: return ("控制接口", "Interface")
-        case .clientFakeIPLabel: return ("假 IP DNS", "Fake-IP DNS")
-        case .clNone: return ("没有认出", "None recognised")
+        case .clientTitle: return ("VPN 客户端", "VPN Client")
+        case .clientNameLabel: return ("VPN 客户端", "VPN client")
+        case .clientInterfaceLabel: return ("运行模式", "Mode")
+        case .clientFakeIPLabel: return ("DNS 模式", "DNS mode")
+        case .clNone: return ("未识别", "Not recognized")
         case .clNotRead: return ("尚未读取", "Not read yet")
-        case .clNoInterface: return ("没有 ZoneCloak 能读的接口", "None that ZoneCloak can read")
-        case .clLocked: return ("已上锁：需要 ZoneCloak 读不到的密钥", "Locked: it needs a secret ZoneCloak cannot read")
-        case .clConflicting: return ("有多个接口应答，且说法不一", "Several answered and disagree")
-        case .clRead: return ("已读取：{mode}，{tun}", "Read: {mode}, {tun}")
+        case .clNoInterface: return ("无法读取", "Can't be read")
+        case .clLocked: return ("已锁定", "Locked")
+        case .clConflicting: return ("结果冲突", "Conflicting answers")
+        case .clRead: return ("{mode} · {tun}", "{mode} · {tun}")
         case .clOtherClash: return ("Clash 兼容内核", "a Clash-compatible core")
-        case .modeGlobal: return ("全局模式", "global mode")
-        case .modeGlobalDirect: return ("全局模式，但终点是 DIRECT", "global mode ending at DIRECT")
-        case .modeRule: return ("规则模式", "rule mode")
-        case .modeDirect: return ("直连模式", "direct mode")
-        case .modeUnknown: return ("ZoneCloak 不认识的模式", "a mode ZoneCloak does not know")
-        case .tunOn: return ("TUN 开", "TUN on")
-        case .tunOff: return ("TUN 关", "TUN off")
-        case .tunUnsaid: return ("未报告 TUN", "TUN not reported")
-        case .fakeYes: return ("是：域名在 VPN 内部应答", "Yes: names are answered inside the VPN")
-        case .fakeNo: return ("否：域名以真实地址应答", "No: names are answered with real addresses")
+        case .modeGlobal: return ("全局模式", "Global")
+        case .modeGlobalDirect: return ("全局模式（终点为 DIRECT）", "Global, ending at DIRECT")
+        case .modeRule: return ("规则模式", "Rule")
+        case .modeDirect: return ("直连模式", "Direct")
+        case .modeUnknown: return ("未知模式", "Unknown")
+        case .tunOn: return ("TUN 已开启", "TUN On")
+        case .tunOff: return ("TUN 已关闭", "TUN Off")
+        case .tunUnsaid: return ("TUN 未报告", "TUN Not Reported")
+        case .fakeYes: return ("Fake-IP", "Fake-IP")
+        case .fakeNo: return ("真实 IP", "Real IP")
         case .fakeUnknown: return ("未知", "Not known")
         default: return protectionPages(key)
         }
@@ -1758,7 +1720,7 @@ public enum Strings {
     // swiftlint:disable:next cyclomatic_complexity function_body_length
     private static func protectionPages(_ key: StringKey) -> (zh: String, en: String) {
         switch key {
-        case .fixesTitle: return ("隐私修正", "Privacy fixes")
+        case .fixesTitle: return ("隐私加固", "Privacy Fixes")
         case .fxLocation: return ("关闭定位服务", "Location Services off")
         case .fxAutoZone: return ("关闭自动设定时区（不再执行）", "Automatic time zone off (no longer done)")
         case .fxCity: return ("删除系统记下的城市", "Stored city removed")
@@ -1954,10 +1916,8 @@ public enum Strings {
         case .confirmRestartDetail3:
             return ("它们会正常退出再重新打开，然后重新读取系统时区。隐私窗口、未提交的表单、进行中的下载和通话可能丢失。",
                     "They quit normally and open again, and then read the system time zone anew. Private windows, unsent forms, downloads and calls in progress may be lost.")
-        case .confirmOffTitle: return ("关闭保护？", "Switch protection off?")
-        case .confirmOffText:
-            return ("之后无论 VPN 状态如何，受保护的应用都照常运行：VPN 一断，它们就会用你的真实地址直接上网。需要管理员批准。",
-                    "The protected apps then run whatever the VPN does: if it drops, they reach the internet directly, with your real address. An administrator has to approve.")
+        case .confirmOffTitle: return ("关闭保护？", "Turn Off Protection?")
+        case .confirmOffText: return ("关闭后，即使 VPN 断开，App 也会继续运行并使用你的真实网络。", "If the VPN disconnects, protected apps will connect with your real IP address.")
         case .confirmManualTitle: return ("手动把时区设为 {zone}？", "Set the time zone to {zone} by hand?")
         case .confirmManualText:
             // What the lock does, as the Zone page says it: a zone set by hand is the system zone
@@ -2030,18 +1990,18 @@ public enum Strings {
         case .migListFull: return ("{app} 没有受到保护：列表已满。", "{app} is not protected: the list was full.")
         case .migUnusable: return ("丢弃了 {count} 条无法使用的规则。", "{count} rule(s) that could not be used were dropped.")
 
-        case .menuHeadConnecting: return ("ZoneCloak：正在等待系统助手", "ZoneCloak: waiting for the system helper")
-        case .menuHeadOff: return ("ZoneCloak：保护已关闭", "ZoneCloak: protection is off")
-        case .menuHeadAgent: return ("ZoneCloak：应用已冻结（系统助手无应答）", "ZoneCloak: apps frozen (the system helper is silent)")
-        case .menuHeadNotInstalled: return ("ZoneCloak：还没有安装", "ZoneCloak: not installed")
-        case .menuHeadHelperSilent: return ("ZoneCloak：系统助手没有应答", "ZoneCloak: the system helper does not answer")
-        case .menuHeadSessionEnding: return ("ZoneCloak：正在注销（暂不冻结）", "ZoneCloak: the session is ending (nothing is frozen)")
-        case .menuHeadNothing: return ("ZoneCloak：还没有受保护的应用", "ZoneCloak: no app protected yet")
-        case .menuHeadFrozen: return ("ZoneCloak：受保护的应用已冻结", "ZoneCloak: protected apps frozen")
-        case .menuHeadThawing: return ("ZoneCloak：应用马上恢复运行", "ZoneCloak: apps go on in a moment")
-        case .menuHeadProtected: return ("ZoneCloak：已受保护", "ZoneCloak: protected")
+        case .menuHeadConnecting: return ("正在连接助手…", "Connecting to Helper…")
+        case .menuHeadOff: return ("保护已关闭", "Protection Is Off")
+        case .menuHeadAgent: return ("已暂停 · 助手无响应", "Paused · Helper Not Responding")
+        case .menuHeadNotInstalled: return ("尚未安装", "Not Installed")
+        case .menuHeadHelperSilent: return ("助手无响应", "Helper Not Responding")
+        case .menuHeadSessionEnding: return ("正在注销或关机", "Logging Out or Shutting Down")
+        case .menuHeadNothing: return ("尚未添加 App", "No Protected Apps")
+        case .menuHeadFrozen: return ("已暂停", "Paused")
+        case .menuHeadThawing: return ("即将恢复运行", "Resuming Apps")
+        case .menuHeadProtected: return ("已受保护", "Protected")
         case .menuWhy: return ("原因：{kinds}", "Why: {kinds}")
-        case .menuMarkFrozen: return ("已冻结", "Frozen")
+        case .menuMarkFrozen: return ("已暂停", "Paused")
         case .menuMoreToDo: return ("窗口里还有 {count} 项", "{count} more in the window")
         default: return updates(key)
         }
@@ -2058,7 +2018,7 @@ extension Strings {
     static func about(_ key: StringKey) -> (zh: String, en: String)? {
         switch key {
         case .abWindowTitle: return ("关于 ZoneCloak", "About ZoneCloak")
-        case .abMenuItem: return ("关于 ZoneCloak…", "About ZoneCloak…")
+        case .abMenuItem: return ("关于 ZoneCloak", "About ZoneCloak")
         // The app menu's item opens a window of its own and asks nothing: no ellipsis, as in every Mac app.
         case .abAppMenuItem: return ("关于 ZoneCloak", "About ZoneCloak")
         case .abVersion: return ("版本 {version}（{build}）", "Version {version} ({build})")

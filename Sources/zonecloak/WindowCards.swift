@@ -20,6 +20,8 @@ struct ActionButton: View {
             plain.buttonStyle(.borderedProminent).tint(Theme.accent)
         case .destructive:
             plain.buttonStyle(.bordered).tint(.red)
+        case .borderless:
+            plain.buttonStyle(.borderless)
         case .normal:
             if emphasized {
                 plain.buttonStyle(.borderedProminent).tint(Theme.accent)

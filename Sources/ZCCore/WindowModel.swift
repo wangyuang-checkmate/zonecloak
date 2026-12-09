@@ -67,11 +67,13 @@ public enum WindowModel {
         let heading: String
         var subheading: String?
         var banners: [NoteItem] = []
-        let sections: [WindowSection]
+        var sections: [WindowSection]
+        var header: StatusHeader?
         switch ui.page {
         case .overview:
             heading = page.t(.wNavOverview)
-            sections = page.overview()
+            let parts = page.overviewParts()
+            (header, banners, sections) = (parts.header, parts.banners, parts.sections)
         case .apps:
             heading = page.t(.wNavApps)
             subheading = page.t(.appsSubFreeAdds)
@@ -103,7 +105,8 @@ public enum WindowModel {
         }
         return WindowContent(page: ui.page, navigation: page.navigation(), heading: heading, subheading: subheading,
                              banners: banners, sections: sections, message: message,
-                             confirmation: ui.pending.flatMap { page.confirmation(for: $0) }, status: page.statusSummary())
+                             confirmation: ui.pending.flatMap { page.confirmation(for: $0) }, status: page.statusSummary(),
+                             header: header)
     }
 
     /// The page new versions are published on, from what the build says about where it came
@@ -713,70 +716,7 @@ struct Page {
                  actions: [ActionItem(id: id + ".on", title: t(.btnTurnOn), action: .setEnabled(true), enabled: canAsk)])
     }
 
-    // MARK: Overview
-
-    func overview() -> [WindowSection] {
-        // How the protection stands comes first; what changed with the move from 0.2 right after it,
-        // until it has been read.
-        var statusRows: [WindowRow] = [.note(status())]
-        if headline == .notInstalled, let command = installCommand {
-            statusRows.append(.text(TextItem(id: "overview.status.command", text: command)))
-        }
-        var sections = [WindowSection(id: "overview.status", rows: statusRows, hero: true)]
-        if !input.migrationNotes.isEmpty { sections.append(migration()) }
-        if let card = updateCard() { sections.append(card) }
-        if input.protection.helperReachable && input.protection.enabled && !input.protection.reasons.isEmpty {
-            sections.append(WindowSection(id: "overview.reasons", title: t(.reasonsTitle), rows: input.protection.reasons.map { group in
-                .note(NoteItem(id: "overview.reasons.\(group.kind.rawValue)", tone: .attention, title: t(Page.kindKey(group.kind)),
-                               text: group.reasons.map(reasonText).joined(separator: language == .zhHans ? "" : " ")))
-            }))
-        }
-        if !input.protection.whatToDo.isEmpty {
-            sections.append(WindowSection(id: "overview.todo", title: t(.todoTitle), rows: input.protection.whatToDo.map { .note(advice($0)) }))
-        }
-        sections.append(exit())
-        sections.append(client())
-        let fixes = fixLines()
-        if !fixes.isEmpty { sections.append(WindowSection(id: "overview.fixes", title: t(.fixesTitle), rows: fixes)) }
-        return sections
-    }
-
-    func status() -> NoteItem {
-        let id = "overview.status.note"
-        switch headline {
-        case .connecting:
-            return NoteItem(id: id, tone: .busy, title: t(.hlConnectingTitle), text: t(.hlConnectingText))
-        case .off:
-            return NoteItem(id: id, tone: .attention, title: t(.hlOffTitle), text: t(.hlOffTextFree),
-                            actions: [ActionItem(id: "overview.status.on", title: t(.btnTurnOn), action: .setEnabled(true),
-                                                 style: .prominent, enabled: canAsk)])
-        case .notInstalled:
-            // The command follows as a row of its own; the buttons are those of the advice below.
-            // A build that has no command to show (a -dev build, or no repository) does not speak
-            // of one (review WINDOW-6).
-            return NoteItem(id: id, tone: .problem, title: t(.hlNotInstalledTitle),
-                            text: t(installCommand == nil ? .hlNotInstalledTextNoCommand : .hlNotInstalledText))
-        case .helperSilent:
-            return NoteItem(id: id, tone: .problem, title: t(.hlHelperSilentTitle), text: t(.hlHelperSilentText))
-        case .sessionEnding:
-            return NoteItem(id: id, tone: .attention, title: t(.hlSessionEndingTitle), text: t(.hlSessionEndingText))
-        case .frozenByAgent:
-            return NoteItem(id: id, tone: .problem, title: t(.hlAgentTitle), text: t(.hlAgentText))
-        case .nothingProtected:
-            return NoteItem(id: id, tone: .attention, title: t(.hlNothingTitle), text: t(.hlNothingText),
-                            actions: [ActionItem(id: "overview.status.apps", title: t(.wAddApps), action: .go(.apps), style: .prominent)])
-        case .frozen:
-            // Always a way out: what each reason needs is listed below; switching protection off
-            // (an administrator approves it) lets the apps run whatever is wrong (field review W1).
-            return NoteItem(id: id, tone: .attention, title: t(.hlFrozenTitle), text: t(.hlFrozenText),
-                            actions: [ActionItem(id: "overview.status.off", title: t(.btnSwitchOffEllipsis), action: .setEnabled(false),
-                                                 enabled: canAsk)])
-        case .thawing:
-            return NoteItem(id: id, tone: .busy, title: t(.hlThawingTitle), text: t(.hlThawingText))
-        case .protected:
-            return NoteItem(id: id, tone: .good, title: t(.hlProtectedTitle), text: t(.hlProtectedText))
-        }
-    }
+    // MARK: Overview (the page itself is in WindowOverview.swift)
 
     static func kindKey(_ kind: LockReasonKind) -> StringKey {
         switch kind {
@@ -895,12 +835,20 @@ struct Page {
         return holding.contains(.clientTunOff) && Page.routeIsNoTunnel.isDisjoint(with: holding)
     }
 
+    /// One Issue (0.4.3): the fix as the title, one line of why under it, the full advice behind
+    /// its ⓘ, and its buttons. What only some of its buttons need (a command to copy when the
+    /// one-click way is there) is folded into its Details.
     func advice(_ item: Advice) -> NoteItem {
         let base = "overview.todo.\(Page.adviceKey(item))"
         // A VPN with its own daemon has advice and words of its own (`WindowDaemonVPN.swift`).
         if let note = daemonAdvice(item, base: base) { return note }
         func note(_ title: StringKey, _ text: StringKey, _ actions: [ActionItem] = [], _ parameters: [String: String] = [:]) -> NoteItem {
-            NoteItem(id: base, tone: .attention, title: t(title, parameters), text: t(text, parameters), actions: actions)
+            // A client nobody recognised is "VPN Client" in a title and "your VPN client" in a sentence.
+            var inText = parameters
+            if parameters["client"] != nil, clientName == nil { inText["client"] = t(.adYourClientInText) }
+            var info = t(text, inText)
+            if let first = info.first, first.isLowercase { info = first.uppercased() + info.dropFirst() }
+            return NoteItem(id: base, tone: .attention, title: t(title, parameters), text: why(item), actions: actions, info: info)
         }
         let loginItems = ActionItem(id: base + ".settings", title: t(.btnOpenLoginItems), action: .openSettings(.loginItems), style: .prominent)
         // What only the VPN client can change: the button opens it, when it was found.
@@ -912,25 +860,28 @@ struct Page {
         switch item {
         case .install:
             // Without a command there is nothing to copy: the text says what to run instead.
-            return note(.adInstallTitle, installCommand == nil ? .adInstallTextNoCommand : .adInstallText, installActions(base))
+            return NoteItem(id: base, tone: .attention, title: t(.adInstallTitle),
+                            text: t(installCommand == nil ? .installCardTextNoCommand : .installCardText), actions: installActions(base))
         case .restoreAgentJob:
             // One click puts it back (0.4.2), as the user, with no Terminal; the install command
-            // stays as the way round (the releases page for a build that has none to show). A copy
-            // that could never put it back (not /Applications/ZoneCloak.app) is not offered the
-            // button, which could only be refused: the way round is the way (review fix of 0.4.2).
-            var actions: [ActionItem] = []
-            if input.jobRestorable {
-                actions.append(ActionItem(id: base + ".restore", title: t(.btnRestoreAgentJob), action: .restoreAgentJob, style: .prominent))
-            }
-            let style: ActionItem.Style = actions.isEmpty ? .prominent : .normal
+            // stays as the way round (the releases page for a build that has none to show), in the
+            // Issue's Details. A copy that could never put it back (not /Applications/ZoneCloak.app)
+            // is not offered the button, which could only be refused: the way round is the way, in
+            // sight (review fix of 0.4.2).
+            var other: [ActionItem] = []
             if let command = installCommand {
-                actions.append(ActionItem(id: base + ".copy", title: t(.btnCopyInstallCommand), action: .copy(command), style: style))
+                other.append(ActionItem(id: base + ".copy", title: t(.btnCopyInstallCommand), action: .copy(command)))
             } else if let address = WindowModel.releasesAddress(repository: input.repository) {
-                actions.append(ActionItem(id: base + ".releases", title: t(.wOpenReleases), action: .openURL(address), style: style))
+                other.append(ActionItem(id: base + ".releases", title: t(.wOpenReleases), action: .openURL(address)))
             }
-            let text: StringKey = input.jobRestorable ? .adJobMissingText
-                : installCommand == nil ? .adJobMissingTextNoCommand : .adJobMissingTextInstall
-            return note(.adJobMissingTitle, text, actions)
+            guard input.jobRestorable else {
+                return NoteItem(id: base, tone: .attention, title: t(.adJobMissingTitle), text: t(.adJobMissingText), actions: other,
+                                info: t(installCommand == nil ? .adJobMissingTextNoCommand : .adJobMissingTextInstall))
+            }
+            let restore = ActionItem(id: base + ".restore", title: t(.btnRestoreAgentJob), action: .restoreAgentJob, style: .prominent)
+            return NoteItem(id: base, tone: .attention, title: t(.adJobMissingTitle), text: t(.adJobMissingText), actions: [restore],
+                            details: other.isEmpty ? nil : DisclosureItem(id: base + ".details", title: t(.detailsTitle),
+                                                                          rows: [.actions(id: base + ".details.buttons", other)]))
         case .agentJobNotRunning:
             return note(.adJobNotRunningTitle, .adJobNotRunningText, [
                 loginItems, ActionItem(id: base + ".check", title: t(.btnCheckAgain), action: .checkAgentJob),
@@ -982,11 +933,13 @@ struct Page {
                 ActionItem(id: base + ".settings", title: t(.btnOpenLocation), action: .openSettings(.locationServices), style: .prominent),
             ])
         case .restartApps(let apps):
-            let names = list(apps.map(name))
-            return note(.adRestartTitle, .adRestartText, [
+            // The why is the whole story: no ⓘ.
+            var made = note(.adRestartTitle, .adRestartText, [
                 ActionItem(id: base + ".restart", title: t(.btnRestartApps), action: .restartApps(apps), style: .prominent,
                            enabled: !headline.appsStopped),
-            ], ["apps": names])
+            ], ["apps": list(apps.map(name))])
+            made.info = nil
+            return made
         case .connectDaemonVPN, .includeInTunnel, .useDaemonVPNDNS, .enableDaemonVPNIPv6, .openDaemonVPN:
             // Worded above; this is only reached if that changes.
             return note(.adConnectTitle, .adConnectText, inClient, client)
@@ -995,15 +948,18 @@ struct Page {
 
     /// The buttons that install: copy the install command and open Terminal (when this build has
     /// a command to show), and the releases page.
-    private func installActions(_ base: String) -> [ActionItem] {
+    func installActions(_ base: String) -> [ActionItem] {
         var actions: [ActionItem] = []
         if let command = installCommand {
-            actions.append(ActionItem(id: base + ".copy", title: t(.btnCopyCommand), action: .copy(command), style: .prominent))
-            // Where the command is pasted: one click instead of looking for it in Utilities.
-            actions.append(ActionItem(id: base + ".terminal", title: t(.btnOpenTerminal), action: .openApp(path: WindowModel.terminalPath)))
+            // Copy goes with the command's field; Terminal, where it is pasted, is the step (one
+            // click instead of looking for it in Utilities).
+            actions.append(ActionItem(id: base + ".copy", title: t(.buttonCopy), action: .copy(command)))
+            actions.append(ActionItem(id: base + ".terminal", title: t(.btnOpenTerminal), action: .openApp(path: WindowModel.terminalPath),
+                                      style: .prominent))
         }
         if let address = WindowModel.releasesAddress(repository: input.repository) {
-            actions.append(ActionItem(id: base + ".releases", title: t(.wOpenReleases), action: .openURL(address)))
+            actions.append(ActionItem(id: base + ".releases", title: t(.wOpenReleases), action: .openURL(address),
+                                      style: installCommand == nil ? .prominent : .borderless))
         }
         return actions
     }
@@ -1052,97 +1008,6 @@ struct Page {
         case .unstable: return .unstable
         case .stoppedFollowing: return .stoppedFollowing
         }
-    }
-
-    func exit() -> WindowSection {
-        var rows: [WindowRow] = []
-        let shown = exitShown
-        // The client's word on the echo belongs to an exit that was measured. While a check runs,
-        // failed, or the regions alternate, it would speak for an exit that is not the one shown,
-        // and a zone set by hand was not measured at all.
-        var measured = false
-        let state: StringKey
-        switch shown {
-        case .confirmed(let zone):
-            rows.append(.value(ValueItem(id: "overview.exit.zone", label: t(.exitZoneLabel), value: zoneFull(zone), zone: zone)))
-            state = .exConfirmed
-            measured = true
-        case .manual(let zone):
-            if let zone = zone {
-                rows.append(.value(ValueItem(id: "overview.exit.zone", label: t(.exitZoneLabel), value: zoneFull(zone), zone: zone)))
-            }
-            state = .exManual
-        case .checking: state = .exChecking
-        case .notChecked: state = .exNotChecked
-        case .failed(.unreachable): state = .exUnreachable
-        case .failed(.noAgreement): state = .exNoAgreement
-        case .failed(.exitMoved): state = .exMoved
-        case .notAccepted: (state, measured) = (.exNotAccepted, true)
-        case .direct: (state, measured) = (.exDirect, true)
-        case .unstable: state = .exUnstable
-        case .stoppedFollowing: state = .exStopped
-        case .measuredHelperSilent: (state, measured) = (.exHelperSilent, true)
-        }
-        rows.append(.value(ValueItem(id: "overview.exit.state", label: t(.exitStateLabel), value: t(state))))
-        if let evidence = input.exitEvidence, measured {
-            let key: StringKey
-            switch evidence {
-            case .throughNode: key = .evThroughNode
-            case .unverified: key = .evUnverified
-            case .direct: key = .evDirect
-            case .daemonExit: key = .dvEvDaemonExit
-            }
-            rows.append(.value(ValueItem(id: "overview.exit.evidence", label: t(.exitEvidenceLabel), value: t(key))))
-        }
-        // A check by hand while the agent may measure, and not after following stopped (that is
-        // for an administrator to say). With a zone set by hand too: the apps still run only on a
-        // measured exit, and a check by hand is what asks the location services again after they
-        // disagreed (field review LOCK-3).
-        var following = input.helper.map { $0.following != .stopped } ?? true
-        if shown == .stoppedFollowing { following = false }
-        rows.append(.actions(id: "overview.exit.buttons", [
-            ActionItem(id: "overview.exit.check", title: t(.btnCheckNow), action: .checkExitNow, enabled: following && exitCheckRuns),
-        ]))
-        return WindowSection(id: "overview.exit", title: t(.exitTitle), rows: rows)
-    }
-
-    func client() -> WindowSection {
-        if let daemon = daemonVPN { return daemonClientSection(daemon) }
-        var rows: [WindowRow] = []
-        var name = clientName
-        if name == nil, let observation = input.client, case .read(_, let core, _, _) = observation.status {
-            switch core {
-            case .mihomo: name = "mihomo"
-            case .singbox: name = "sing-box"
-            case .surge: name = "Surge"
-            case .otherClash: name = t(.clOtherClash)
-            case .daemonVPN: name = nil
-            }
-        }
-        rows.append(.value(ValueItem(id: "overview.client.name", label: t(.clientNameLabel), value: name ?? t(.clNone))))
-        let interface: String
-        switch input.client?.status {
-        case nil: interface = t(.clNotRead)
-        case .noInterface?: interface = t(.clNoInterface)
-        case .locked?: interface = t(.clLocked)
-        case .conflicting?: interface = t(.clConflicting)
-        case .read(let state, _, _, _)?:
-            // What the client says about its mode and TUN. Never the node: its name is the user's,
-            // and often names a place.
-            let mode: StringKey
-            switch state.mode {
-            case .global: mode = state.globalEndsDirect ? .modeGlobalDirect : .modeGlobal
-            case .rule: mode = .modeRule
-            case .direct: mode = .modeDirect
-            case .unknown: mode = .modeUnknown
-            }
-            let tun: StringKey = state.tunEnabled.map { $0 ? .tunOn : .tunOff } ?? .tunUnsaid
-            interface = t(.clRead, ["mode": t(mode), "tun": t(tun)])
-        }
-        rows.append(.value(ValueItem(id: "overview.client.interface", label: t(.clientInterfaceLabel), value: interface)))
-        let fake: StringKey = input.dnsFakeIP.map { $0 ? .fakeYes : .fakeNo } ?? .fakeUnknown
-        rows.append(.value(ValueItem(id: "overview.client.fakeip", label: t(.clientFakeIPLabel), value: t(fake))))
-        return WindowSection(id: "overview.client", title: t(.clientTitle), rows: rows)
     }
 
     static func fixTitleKey(_ fix: FixID) -> StringKey {
@@ -1257,16 +1122,6 @@ struct Page {
         }
     }
 
-    func migration() -> WindowSection {
-        var rows: [WindowRow] = input.migrationNotes.enumerated().map { index, note in
-            .note(NoteItem(id: "overview.migration.\(index)", text: migrationText(note)))
-        }
-        rows.append(.actions(id: "overview.migration.buttons", [
-            ActionItem(id: "overview.migration.dismiss", title: t(.btnGotIt), action: .dismissMigrationNotes),
-        ]))
-        return WindowSection(id: "overview.migration", title: t(.migTitle), rows: rows)
-    }
-
     func migrationText(_ note: MigrationNote) -> String {
         switch note {
         case .scopeDropped: return t(.migScope)
@@ -1288,6 +1143,47 @@ struct Page {
     }
 
     // MARK: Apps
+
+    /// The apps suggested while nothing is protected, ticked already, with the button that
+    /// protects what is ticked: on the Apps page, and on the Overview of a fresh install.
+    func suggestionRows() -> [WindowRow] {
+        let suggestions = WindowModel.suggestions(input)
+        let count = input.protectedApps.count
+        let canAdd = canAsk && count < HelperChannel.maxProtectedApps
+        let selection = WindowModel.selection(input, ui: ui)
+        let ticked = Set(selection.map { $0.bundleID.lowercased() })
+        let room = count + selection.count <= HelperChannel.maxProtectedApps
+        func tick(_ base: String, _ bundleID: BundleID, _ path: String) -> ToggleItem {
+            ToggleItem(id: base + ".pick", title: t(.appsPickToggle), isOn: ticked.contains(bundleID.lowercased()), enabled: canAdd,
+                       turnOn: .pick(bundleID, path: path, true), turnOff: .pick(bundleID, path: path, false))
+        }
+        var suggest: [WindowRow] = []
+        if !suggestions.isEmpty {
+            suggest.append(.note(NoteItem(id: "apps.suggest.about", text: t(.appsSuggestAbout))))
+            for app in suggestions {
+                guard let bundleID = app.bundleID else { continue }
+                let kind: StringKey
+                switch AppCatalog.suggestedKind(bundleID) {
+                case .browser?: kind = .appsSuggestBrowser
+                case .chat?: kind = .appsSuggestChat
+                case .assistant?, nil: kind = .appsSuggestAssistant
+                }
+                let base = "apps.suggest.\(bundleID)"
+                suggest.append(.app(AppItem(id: base, bundleID: bundleID, name: app.name, path: app.path, status: t(kind), tone: .neutral,
+                                            toggles: [tick(base, bundleID, app.path)])))
+            }
+            if !room {
+                suggest.append(.note(NoteItem(id: "apps.suggest.full", tone: .attention,
+                                              text: t(.appsPickTooMany, ["count": String(HelperChannel.maxProtectedApps)]))))
+            }
+            suggest.append(.actions(id: "apps.suggest.buttons", [
+                ActionItem(id: "apps.suggest.protect", title: t(.btnProtectPicked, ["count": String(selection.count)]), action: .protectPicked,
+                           style: .prominent, enabled: canAdd && !selection.isEmpty && room),
+            ]))
+        }
+
+        return suggest
+    }
 
     func apps() -> [WindowSection] {
         // By name, numbers by their value ("App 2" before "App 10").
@@ -1351,30 +1247,7 @@ struct Page {
         }
         let suggestions = WindowModel.suggestions(input)
         let suggestedIDs = Set(suggestions.compactMap { $0.bundleID?.lowercased() })
-        var suggest: [WindowRow] = []
-        if !suggestions.isEmpty {
-            suggest.append(.note(NoteItem(id: "apps.suggest.about", text: t(.appsSuggestAbout))))
-            for app in suggestions {
-                guard let bundleID = app.bundleID else { continue }
-                let kind: StringKey
-                switch AppCatalog.suggestedKind(bundleID) {
-                case .browser?: kind = .appsSuggestBrowser
-                case .chat?: kind = .appsSuggestChat
-                case .assistant?, nil: kind = .appsSuggestAssistant
-                }
-                let base = "apps.suggest.\(bundleID)"
-                suggest.append(.app(AppItem(id: base, bundleID: bundleID, name: app.name, path: app.path, status: t(kind), tone: .neutral,
-                                            toggles: [tick(base, bundleID, app.path)])))
-            }
-            if !room {
-                suggest.append(.note(NoteItem(id: "apps.suggest.full", tone: .attention,
-                                              text: t(.appsPickTooMany, ["count": String(HelperChannel.maxProtectedApps)]))))
-            }
-            suggest.append(.actions(id: "apps.suggest.buttons", [
-                ActionItem(id: "apps.suggest.protect", title: t(.btnProtectPicked, ["count": String(selection.count)]), action: .protectPicked,
-                           style: .prominent, enabled: canAdd && !selection.isEmpty && room),
-            ]))
-        }
+        let suggest = suggestionRows()
 
         // What is ticked stays in sight, whatever is typed; a suggestion is shown above only.
         let others = offered.filter { !suggestedIDs.contains($0.bundleID?.lowercased() ?? "") }

@@ -151,8 +151,8 @@ final class MenuWithWindowTests: XCTestCase {
         let items = MenuModel.build(input([]), language: .en)
         let commands = items.compactMap(\.command)
         XCTAssertEqual(commands.dropFirst().first, .openWindow, "right after the header line")
-        XCTAssertEqual(items.first { $0.command == .openWindow }?.title, "Open ZoneCloak…")
-        XCTAssertEqual(MenuModel.build(input([]), language: .zhHans).first { $0.command == .openWindow }?.title, "打开 ZoneCloak…")
+        XCTAssertEqual(items.first { $0.command == .openWindow }?.title, "Open ZoneCloak")
+        XCTAssertEqual(MenuModel.build(input([]), language: .zhHans).first { $0.command == .openWindow }?.title, "打开 ZoneCloak")
         XCTAssertFalse(MenuModel.build(input([], features: .minimal), language: .en).contains { $0.command == .openWindow },
                        "a build without the window does not offer it")
         // Everything the menu had before is still there: it is what remains when the window cannot be opened.

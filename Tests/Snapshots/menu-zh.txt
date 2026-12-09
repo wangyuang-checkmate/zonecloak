@@ -1,470 +1,728 @@
 === configured ===
-ZoneCloak：已受保护
+(glyph: normal)
+已受保护
 ---
-打开 ZoneCloak…
-关于 ZoneCloak…
+立即检查
+关闭保护…
 ---
-退出 ZoneCloak…
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
+---
+退出 ZoneCloak    ⌘Q
 
 === fresh ===
-ZoneCloak：还没有受保护的应用
+(glyph: normal)
+尚未添加 App
 ---
-打开 ZoneCloak…
-关于 ZoneCloak…
+立即检查
+关闭保护…
 ---
-退出 ZoneCloak…
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
+---
+退出 ZoneCloak    ⌘Q
 
 === frozen ===
-ZoneCloak：受保护的应用已冻结
-原因：网络、VPN 客户端、VPN 出口
-⚠ 在 VPN 客户端里打开 TUN 模式
+(glyph: paused 已暂停)
+已暂停
 ---
-打开 ZoneCloak…
-关于 ZoneCloak…
+打开 TUN 模式…
 ---
-退出 ZoneCloak…
+关闭保护…
+---
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
+---
+退出 ZoneCloak    ⌘Q
 
 === thawing ===
-ZoneCloak：应用马上恢复运行
+(glyph: paused 已暂停)
+即将恢复运行
 ---
-打开 ZoneCloak…
-关于 ZoneCloak…
+立即检查
+关闭保护…
 ---
-退出 ZoneCloak…
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
+---
+退出 ZoneCloak    ⌘Q
 
 === frozenByAgent ===
-ZoneCloak：应用已冻结（系统助手无应答）
-⚠ 在“登录项”里允许系统助手
+(glyph: paused 已暂停)
+已暂停 · 助手无响应
 ---
-打开 ZoneCloak…
-关于 ZoneCloak…
+允许 ZoneCloak 在后台运行…
 ---
-退出 ZoneCloak…
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
+---
+退出 ZoneCloak    ⌘Q
 
 === connecting ===
-ZoneCloak：正在等待系统助手
+(glyph: connecting)
+正在连接助手…
 ---
-打开 ZoneCloak…
-关于 ZoneCloak…
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
 ---
-退出 ZoneCloak…
+退出 ZoneCloak    ⌘Q
 
 === off ===
-ZoneCloak：保护已关闭
+(glyph: normal)
+保护已关闭
 ---
-打开 ZoneCloak…
-关于 ZoneCloak…
+打开保护
 ---
-退出 ZoneCloak…
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
+---
+退出 ZoneCloak    ⌘Q
 
 === needsRestart ===
-ZoneCloak：已受保护
-⚠ 重启 Google Chrome、Slack
+(glyph: attention)
+已受保护
 ---
-打开 ZoneCloak…
-关于 ZoneCloak…
+重新打开 Google Chrome、Slack…
 ---
-退出 ZoneCloak…
+立即检查
+关闭保护…
+---
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
+---
+退出 ZoneCloak    ⌘Q
 
 === confirm ===
-ZoneCloak：已受保护
-⚠ 重启 Google Chrome、Slack
+(glyph: attention)
+已受保护
 ---
-打开 ZoneCloak…
-关于 ZoneCloak…
+重新打开 Google Chrome、Slack…
 ---
-退出 ZoneCloak…
+立即检查
+关闭保护…
+---
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
+---
+退出 ZoneCloak    ⌘Q
 
 === unstable ===
-ZoneCloak：受保护的应用已冻结
-原因：VPN 出口
-⚠ 在 VPN 客户端里固定一个节点
+(glyph: paused 已暂停)
+已暂停
 ---
-打开 ZoneCloak…
-关于 ZoneCloak…
+固定一个节点…
 ---
-退出 ZoneCloak…
+立即检查
+关闭保护…
+---
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
+---
+退出 ZoneCloak    ⌘Q
 
 === stoppedFollowing ===
-ZoneCloak：受保护的应用已冻结
-原因：VPN 出口
-⚠ 让 ZoneCloak 重新跟随出口
+(glyph: paused 已暂停)
+已暂停
 ---
-打开 ZoneCloak…
-关于 ZoneCloak…
+恢复跟随 VPN 出口…
 ---
-退出 ZoneCloak…
+关闭保护…
+---
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
+---
+退出 ZoneCloak    ⌘Q
 
 === manualZone ===
-ZoneCloak：已受保护
+(glyph: normal)
+已受保护
 ---
-打开 ZoneCloak…
-关于 ZoneCloak…
+立即检查
+关闭保护…
 ---
-退出 ZoneCloak…
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
+---
+退出 ZoneCloak    ⌘Q
 
 === direct ===
-ZoneCloak：受保护的应用已冻结
-原因：VPN 出口
-⚠ 连接 VPN
+(glyph: paused 已暂停)
+已暂停
 ---
-打开 ZoneCloak…
-关于 ZoneCloak…
+连接 Clash Verge Rev…
 ---
-退出 ZoneCloak…
+立即检查
+关闭保护…
+---
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
+---
+退出 ZoneCloak    ⌘Q
 
 === notAccepted ===
-ZoneCloak：受保护的应用已冻结
-原因：VPN 出口
+(glyph: paused 已暂停)
+已暂停
 ---
-打开 ZoneCloak…
-关于 ZoneCloak…
+立即检查
+关闭保护…
 ---
-退出 ZoneCloak…
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
+---
+退出 ZoneCloak    ⌘Q
 
 === locationServices ===
-ZoneCloak：受保护的应用已冻结
-原因：系统设置
-⚠ 关闭定位服务
+(glyph: paused 已暂停)
+已暂停
 ---
-打开 ZoneCloak…
-关于 ZoneCloak…
+关闭定位服务…
 ---
-退出 ZoneCloak…
+立即检查
+关闭保护…
+---
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
+---
+退出 ZoneCloak    ⌘Q
 
 === clientLocked ===
-ZoneCloak：受保护的应用已冻结
-原因：网络、VPN 出口
-⚠ 让 DNS 查询也经过 VPN
+(glyph: paused 已暂停)
+已暂停
 ---
-打开 ZoneCloak…
-关于 ZoneCloak…
+让 DNS 经过 VPN…
 ---
-退出 ZoneCloak…
+关闭保护…
+---
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
+---
+退出 ZoneCloak    ⌘Q
 
 === loginNeedsApproval ===
-ZoneCloak：已受保护
-⚠ 在“登录项”里允许 ZoneCloak
+(glyph: attention)
+已受保护
 ---
-打开 ZoneCloak…
-关于 ZoneCloak…
+允许 ZoneCloak 在后台运行…
 ---
-退出 ZoneCloak…
+立即检查
+关闭保护…
+---
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
+---
+退出 ZoneCloak    ⌘Q
 
 === fixes ===
-ZoneCloak：已受保护
+(glyph: normal)
+已受保护
 ---
-打开 ZoneCloak…
-关于 ZoneCloak…
+立即检查
+关闭保护…
 ---
-退出 ZoneCloak…
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
+---
+退出 ZoneCloak    ⌘Q
 
 === migrated ===
-ZoneCloak：已受保护
+(glyph: normal)
+已受保护
 ---
-打开 ZoneCloak…
-关于 ZoneCloak…
+立即检查
+关闭保护…
 ---
-退出 ZoneCloak…
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
+---
+退出 ZoneCloak    ⌘Q
 
 === waitingForAdmin ===
-ZoneCloak：已受保护
+(glyph: normal)
+已受保护
 ---
-打开 ZoneCloak…
-关于 ZoneCloak…
+立即检查
+关闭保护…
 ---
-退出 ZoneCloak…
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
+---
+退出 ZoneCloak    ⌘Q
 
 === zoneSearch ===
-ZoneCloak：已受保护
+(glyph: normal)
+已受保护
 ---
-打开 ZoneCloak…
-关于 ZoneCloak…
+立即检查
+关闭保护…
 ---
-退出 ZoneCloak…
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
+---
+退出 ZoneCloak    ⌘Q
 
 === checkRunning ===
-ZoneCloak：已受保护
+(glyph: normal)
+已受保护
 ---
-打开 ZoneCloak…
-关于 ZoneCloak…
+立即检查
+关闭保护…
 ---
-退出 ZoneCloak…
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
+---
+退出 ZoneCloak    ⌘Q
 
 === checkPassed ===
-ZoneCloak：已受保护
+(glyph: normal)
+已受保护
 ---
-打开 ZoneCloak…
-关于 ZoneCloak…
+立即检查
+关闭保护…
 ---
-退出 ZoneCloak…
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
+---
+退出 ZoneCloak    ⌘Q
 
 === checkFailed ===
-ZoneCloak：已受保护
+(glyph: normal)
+已受保护
 ---
-打开 ZoneCloak…
-关于 ZoneCloak…
+立即检查
+关闭保护…
 ---
-退出 ZoneCloak…
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
+---
+退出 ZoneCloak    ⌘Q
 
 === environmentRunning ===
-ZoneCloak：已受保护
+(glyph: normal)
+已受保护
 ---
-打开 ZoneCloak…
-关于 ZoneCloak…
+立即检查
+关闭保护…
 ---
-退出 ZoneCloak…
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
+---
+退出 ZoneCloak    ⌘Q
 
 === environmentFound ===
-ZoneCloak：已受保护
+(glyph: normal)
+已受保护
 ---
-打开 ZoneCloak…
-关于 ZoneCloak…
+立即检查
+关闭保护…
 ---
-退出 ZoneCloak…
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
+---
+退出 ZoneCloak    ⌘Q
 
 === environmentClean ===
-ZoneCloak：已受保护
+(glyph: normal)
+已受保护
 ---
-打开 ZoneCloak…
-关于 ZoneCloak…
+立即检查
+关闭保护…
 ---
-退出 ZoneCloak…
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
+---
+退出 ZoneCloak    ⌘Q
 
 === manyApps ===
-ZoneCloak：已受保护
-⚠ 重启 Example App 4
+(glyph: attention)
+已受保护
 ---
-打开 ZoneCloak…
-关于 ZoneCloak…
+重新打开 Example App 4…
 ---
-退出 ZoneCloak…
+立即检查
+关闭保护…
+---
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
+---
+退出 ZoneCloak    ⌘Q
 
 === longNames ===
-ZoneCloak：已受保护
-⚠ 重启 Example Remote Desktop Connection Manager (Internal Preview Build)
+(glyph: attention)
+已受保护
 ---
-打开 ZoneCloak…
-关于 ZoneCloak…
+重新打开 Example Remote Desktop Connection Manager (Internal Preview Build)…
 ---
-退出 ZoneCloak…
+立即检查
+关闭保护…
+---
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
+---
+退出 ZoneCloak    ⌘Q
 
 === notInstalled ===
-ZoneCloak：还没有安装
-⚠ 安装 ZoneCloak
+(glyph: attention)
+尚未安装
 ---
-打开 ZoneCloak…
-关于 ZoneCloak…
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
 ---
-退出 ZoneCloak…
+退出 ZoneCloak    ⌘Q
 
 === helperSilent ===
-ZoneCloak：系统助手没有应答
-⚠ 在“登录项”里允许系统助手
+(glyph: attention)
+助手无响应
 ---
-打开 ZoneCloak…
-关于 ZoneCloak…
+允许 ZoneCloak 在后台运行…
 ---
-退出 ZoneCloak…
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
+---
+退出 ZoneCloak    ⌘Q
 
 === sessionEnding ===
-ZoneCloak：正在注销（暂不冻结）
+(glyph: normal)
+正在注销或关机
 ---
-打开 ZoneCloak…
-关于 ZoneCloak…
+关闭保护…
 ---
-退出 ZoneCloak…
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
+---
+退出 ZoneCloak    ⌘Q
 
 === exitNotTaken ===
-ZoneCloak：受保护的应用已冻结
-原因：VPN 出口
-⚠ 换一个其他地区的节点
+(glyph: paused 已暂停)
+已暂停
 ---
-打开 ZoneCloak…
-关于 ZoneCloak…
+换用其他地区的节点…
 ---
-退出 ZoneCloak…
+立即检查
+关闭保护…
+---
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
+---
+退出 ZoneCloak    ⌘Q
 
 === notInstalledDevBuild ===
-ZoneCloak：还没有安装
-⚠ 安装 ZoneCloak
+(glyph: attention)
+尚未安装
 ---
-打开 ZoneCloak…
-关于 ZoneCloak…
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
 ---
-退出 ZoneCloak…
+退出 ZoneCloak    ⌘Q
 
 === notInstalledQuit ===
-ZoneCloak：还没有安装
-⚠ 安装 ZoneCloak
+(glyph: attention)
+尚未安装
 ---
-打开 ZoneCloak…
-关于 ZoneCloak…
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
 ---
-退出 ZoneCloak…
+退出 ZoneCloak    ⌘Q
 
 === confirmManualZone ===
-ZoneCloak：已受保护
+(glyph: normal)
+已受保护
 ---
-打开 ZoneCloak…
-关于 ZoneCloak…
+立即检查
+关闭保护…
 ---
-退出 ZoneCloak…
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
+---
+退出 ZoneCloak    ⌘Q
 
 === updateUpToDate ===
-ZoneCloak：已受保护
+(glyph: normal)
+已受保护
 ---
-打开 ZoneCloak…
-关于 ZoneCloak…
+立即检查
+关闭保护…
 ---
-退出 ZoneCloak…
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
+---
+退出 ZoneCloak    ⌘Q
 
 === updateAvailable ===
-ZoneCloak：已受保护
+(glyph: normal)
+已受保护
 ---
-打开 ZoneCloak…
-关于 ZoneCloak…
+立即检查
+关闭保护…
 ---
-退出 ZoneCloak…
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
+---
+退出 ZoneCloak    ⌘Q
 
 === updateWaiting ===
-ZoneCloak：已受保护
+(glyph: normal)
+已受保护
 ---
-打开 ZoneCloak…
-关于 ZoneCloak…
+立即检查
+关闭保护…
 ---
-退出 ZoneCloak…
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
+---
+退出 ZoneCloak    ⌘Q
 
 === updateInstalling ===
-ZoneCloak：已受保护
+(glyph: normal)
+已受保护
 ---
-打开 ZoneCloak…
-关于 ZoneCloak…
+立即检查
+关闭保护…
 ---
-退出 ZoneCloak…
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
+---
+退出 ZoneCloak    ⌘Q
 
 === updateInstalled ===
-ZoneCloak：已受保护
+(glyph: normal)
+已受保护
 ---
-打开 ZoneCloak…
-关于 ZoneCloak…
+立即检查
+关闭保护…
 ---
-退出 ZoneCloak…
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
+---
+退出 ZoneCloak    ⌘Q
 
 === updateFailedSwap ===
-ZoneCloak：已受保护
+(glyph: normal)
+已受保护
 ---
-打开 ZoneCloak…
-关于 ZoneCloak…
+立即检查
+关闭保护…
 ---
-退出 ZoneCloak…
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
+---
+退出 ZoneCloak    ⌘Q
 
 === updateRefused ===
-ZoneCloak：已受保护
+(glyph: normal)
+已受保护
 ---
-打开 ZoneCloak…
-关于 ZoneCloak…
+立即检查
+关闭保护…
 ---
-退出 ZoneCloak…
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
+---
+退出 ZoneCloak    ⌘Q
 
 === updateOffVPN ===
-ZoneCloak：已受保护
+(glyph: normal)
+已受保护
 ---
-打开 ZoneCloak…
-关于 ZoneCloak…
+立即检查
+关闭保护…
 ---
-退出 ZoneCloak…
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
+---
+退出 ZoneCloak    ⌘Q
 
 === updateDNSOffVPN ===
-ZoneCloak：已受保护
+(glyph: normal)
+已受保护
 ---
-打开 ZoneCloak…
-关于 ZoneCloak…
+立即检查
+关闭保护…
 ---
-退出 ZoneCloak…
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
+---
+退出 ZoneCloak    ⌘Q
 
 === suggestions ===
-ZoneCloak：还没有受保护的应用
+(glyph: normal)
+尚未添加 App
 ---
-打开 ZoneCloak…
-关于 ZoneCloak…
+立即检查
+关闭保护…
 ---
-退出 ZoneCloak…
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
+---
+退出 ZoneCloak    ⌘Q
 
 === multiSelect ===
-ZoneCloak：已受保护
+(glyph: normal)
+已受保护
 ---
-打开 ZoneCloak…
-关于 ZoneCloak…
+立即检查
+关闭保护…
 ---
-退出 ZoneCloak…
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
+---
+退出 ZoneCloak    ⌘Q
 
 === automationOff ===
-ZoneCloak：已受保护
+(glyph: normal)
+已受保护
 ---
-打开 ZoneCloak…
-关于 ZoneCloak…
+立即检查
+关闭保护…
 ---
-退出 ZoneCloak…
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
+---
+退出 ZoneCloak    ⌘Q
 
 === stoppedFollowingZone ===
-ZoneCloak：受保护的应用已冻结
-原因：VPN 出口
-⚠ 让 ZoneCloak 重新跟随出口
+(glyph: paused 已暂停)
+已暂停
 ---
-打开 ZoneCloak…
-关于 ZoneCloak…
+恢复跟随 VPN 出口…
 ---
-退出 ZoneCloak…
+关闭保护…
+---
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
+---
+退出 ZoneCloak    ⌘Q
 
 === ipv6NotNeeded ===
-ZoneCloak：已受保护
+(glyph: normal)
+已受保护
 ---
-打开 ZoneCloak…
-关于 ZoneCloak…
+立即检查
+关闭保护…
 ---
-退出 ZoneCloak…
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
+---
+退出 ZoneCloak    ⌘Q
 
 === agentJobOff ===
-ZoneCloak：已受保护
-⚠ 在“登录项”里允许 ZoneCloak
+(glyph: attention)
+已受保护
 ---
-打开 ZoneCloak…
-关于 ZoneCloak…
+允许 ZoneCloak 在后台运行…
 ---
-退出 ZoneCloak…
+立即检查
+关闭保护…
+---
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
+---
+退出 ZoneCloak    ⌘Q
 
 === agentJobNotLoaded ===
-ZoneCloak：已受保护
-⚠ 让 ZoneCloak 的后台任务重新运行
+(glyph: attention)
+已受保护
 ---
-打开 ZoneCloak…
-关于 ZoneCloak…
+注销后重新登录…
 ---
-退出 ZoneCloak…
+立即检查
+关闭保护…
+---
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
+---
+退出 ZoneCloak    ⌘Q
 
 === agentJobHandingOver ===
-ZoneCloak：已受保护
+(glyph: normal)
+已受保护
 ---
-打开 ZoneCloak…
-关于 ZoneCloak…
+立即检查
+关闭保护…
 ---
-退出 ZoneCloak…
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
+---
+退出 ZoneCloak    ⌘Q
 
 === agentJobMissing ===
-ZoneCloak：已受保护
-⚠ 后台任务不见了
+(glyph: attention)
+已受保护
 ---
-打开 ZoneCloak…
-关于 ZoneCloak…
+后台项目缺失…
 ---
-退出 ZoneCloak…
+立即检查
+关闭保护…
+---
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
+---
+退出 ZoneCloak    ⌘Q
 
 === agentJobMissingElsewhere ===
-ZoneCloak：已受保护
-⚠ 后台任务不见了
+(glyph: attention)
+已受保护
 ---
-打开 ZoneCloak…
-关于 ZoneCloak…
+后台项目缺失…
 ---
-退出 ZoneCloak…
+立即检查
+关闭保护…
+---
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
+---
+退出 ZoneCloak    ⌘Q

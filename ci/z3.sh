@@ -608,7 +608,7 @@ z3_fixes() {
   # The installed copy is no copy "not installed".
   "$zc" debug dump --page overview --lang en >"$data/z3-agent-overview-fixes.txt" 2>&1
   grep -q '^# Overview$' "$data/z3-agent-overview-fixes.txt" || { echo "the agent gave no Overview page:"; cat "$data/z3-agent-overview-fixes.txt"; bad=1; }
-  if grep -q "ZoneCloak is not installed" "$data/z3-agent-overview-fixes.txt"; then echo "the installed window says it is not installed"; bad=1; fi
+  if grep -q "ZoneCloak Is Not Installed" "$data/z3-agent-overview-fixes.txt"; then echo "the installed window says it is not installed"; bad=1; fi
   [ "$bad" -eq 0 ]
 }
 
@@ -669,7 +669,7 @@ z3_loopback_dns() {
   # The probe's answer comes a moment after the change: until then the window gives the general step.
   while [ "$tries" -lt 30 ]; do
     "$zc" debug dump --page overview --lang en >"$data/z3-agent-overview-real-dns.txt" 2>&1
-    if grep -q '^! Turn on fake-IP DNS in the VPN client$' "$data/z3-agent-overview-real-dns.txt"; then advice=yes; break; fi
+    if grep -q '^! Set DNS Mode to Fake-IP$' "$data/z3-agent-overview-real-dns.txt"; then advice=yes; break; fi
     sleep 0.5
     tries=$((tries + 1))
   done
@@ -686,7 +686,7 @@ z3_loopback_dns() {
 and s.get('exit', {}).get('state') == 'confirmed'" 180 loopback-dns || outcome=1
   wait_protected running 60 loopback-dns || outcome=1
   "$zc" debug dump --page overview --lang en >"$data/z3-agent-overview-loopback-dns.txt" 2>&1
-  grep -q '^Fake-IP DNS: Yes' "$data/z3-agent-overview-loopback-dns.txt" || { echo "the window does not say fake-IP DNS"; outcome=1; }
+  grep -q '^  DNS mode: Fake-IP$' "$data/z3-agent-overview-loopback-dns.txt" || { echo "the window does not say fake-IP DNS"; outcome=1; }
   if [ "$outcome" -ne 0 ]; then
     cat "$data/z3-agent-overview-loopback-dns.txt" "$data/z3-dns-listeners.txt"
     scutil --dns 2>&1 | head -n 20
@@ -757,7 +757,7 @@ z3_install() {
   [ "$code" -eq 0 ] || { echo "the installer exited $code"; return 1; }
   [ "$("$zc" version)" = "$(tr -d '[:space:]' <VERSION)" ] || { echo "the installed version is not this build's"; return 1; }
   grep -q "window is open" "$installer_output" || { echo "the installer did not end with the window"; return 1; }
-  # The agent's job file as the installer wrote it: the one "Restore Background Job" must write.
+  # The agent's job file as the installer wrote it: the one "Restore" (the background item) must write.
   cp "$agent_plist" "$job_copy" || { echo "the installer wrote no job file for the agent"; return 1; }
 }
 
@@ -953,14 +953,14 @@ job_missing_said() {
   local deadline=$((SECONDS + $2)) page="$data/z3-overview-$1.txt"
   while [ "$SECONDS" -lt "$deadline" ]; do
     if "$zc" debug dump --page overview --lang en >"$page" 2>&1 \
-       && grep -q "ZoneCloak's background job is missing" "$page" \
-       && grep -q -F '[Restore Background Job]' "$page"; then
+       && grep -q '^! Background Item Missing$' "$page" \
+       && grep -q -F '[Restore]' "$page"; then
       return 0
     fi
     sleep 2
   done
   echo "$1: within $2 s, the Overview does not say the background job is missing, with its button:"
-  grep -n -E 'background job|Login Items|^# |^\[' "$page" | head -n 20
+  grep -n -E 'Background Item|Login Items|^# |^~ |^\[' "$page" | head -n 20
   return 1
 }
 
@@ -971,9 +971,9 @@ job_missing_not_said() {
   while [ "$SECONDS" -lt "$deadline" ]; do
     if "$zc" debug dump --page overview --lang en >"$page" 2>&1 && grep -q '^# Overview$' "$page"; then
       seen=1
-      if grep -q 'background job is missing' "$page"; then
+      if grep -q 'Background Item Missing' "$page"; then
         echo "$1: the Overview says the background job is missing:"
-        grep -n -E 'background job|^# |^\[' "$page" | head -n 20
+        grep -n -E 'Background Item|^# |^~ |^\[' "$page" | head -n 20
         return 1
       fi
     fi
@@ -1060,12 +1060,12 @@ z3_job_file() {
   by_hand="$(wait_agent none 30)" || { echo "no agent after opening ZoneCloak by hand: $(agent_pids)"; job_file_put_back; return 1; }
   if ! job_missing_said job-missing 60; then job_file_put_back; return 1; fi
   began=$SECONDS
-  said="$("$zc" debug press overview.todo.agentjobmissing.restore 2>&1)" || { echo "pressing Restore Background Job failed: $said"; bad=1; }
+  said="$("$zc" debug press overview.todo.agentjobmissing.restore 2>&1)" || { echo "pressing Restore (the background item) failed: $said"; bad=1; }
   if [ -f "$agent_plist" ]; then
     cmp -s "$job_copy" "$agent_plist" || { echo "the restored job file is not the installer's:"; diff "$job_copy" "$agent_plist" | head -n 20; bad=1; }
     [ "$(stat -f '%Lp' "$agent_plist")" = 644 ] || { echo "the restored job file's mode is $(stat -f '%Lp' "$agent_plist"), not 644"; bad=1; }
   else
-    echo "no job file after Restore Background Job"
+    echo "no job file after Restore (the background item)"
     bad=1
   fi
   job_taken_over "$by_hand" 90 || bad=1

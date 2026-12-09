@@ -21,6 +21,9 @@ public struct ActionItem: Equatable, Sendable, Identifiable {
         case prominent
         /// Loses something: asks first.
         case destructive
+        /// A quiet way out, drawn without a bezel (0.4.3): "Turn Off Protection…" at the end of
+        /// the Issues, "Review…" in a banner.
+        case borderless
     }
 
     public var id: String
@@ -47,9 +50,11 @@ public struct ToggleItem: Equatable, Sendable, Identifiable {
     /// What switching it on, and off, does.
     public var turnOn: WindowAction
     public var turnOff: WindowAction
+    /// The longer explanation behind an ⓘ next to it (0.4.3); `nil` for none.
+    public var info: String?
 
     public init(id: String, title: String, detail: String? = nil, isOn: Bool, enabled: Bool = true,
-                turnOn: WindowAction, turnOff: WindowAction) {
+                turnOn: WindowAction, turnOff: WindowAction, info: String? = nil) {
         self.id = id
         self.title = title
         self.detail = detail
@@ -57,6 +62,7 @@ public struct ToggleItem: Equatable, Sendable, Identifiable {
         self.enabled = enabled
         self.turnOn = turnOn
         self.turnOff = turnOff
+        self.info = info
     }
 
     /// What a click does now.
@@ -100,13 +106,22 @@ public struct NoteItem: Equatable, Sendable, Identifiable {
     public var title: String?
     public var text: String
     public var actions: [ActionItem]
+    /// The longer explanation behind an ⓘ (0.4.3): the full text of a piece of advice, a path in
+    /// System Settings. `nil` for none.
+    public var info: String?
+    /// More of the same row, folded away (0.4.3): an Issue's secondary buttons ("Copy Install
+    /// Command"), the notes of a banner (shown in a sheet). Its controls count as the page's.
+    public var details: DisclosureItem?
 
-    public init(id: String, tone: Tone = .neutral, title: String? = nil, text: String, actions: [ActionItem] = []) {
+    public init(id: String, tone: Tone = .neutral, title: String? = nil, text: String, actions: [ActionItem] = [],
+                info: String? = nil, details: DisclosureItem? = nil) {
         self.id = id
         self.tone = tone
         self.title = title
         self.text = text
         self.actions = actions
+        self.info = info
+        self.details = details
     }
 }
 
@@ -126,9 +141,11 @@ public struct AppItem: Equatable, Sendable, Identifiable {
     /// Something to know about the app that is not its state ("it cannot be changed now").
     public var note: String?
     public var actions: [ActionItem]
+    /// The longer explanation behind the row's ⓘ (0.4.3); `nil` for none.
+    public var info: String?
 
     public init(id: String, bundleID: BundleID, name: String, path: String? = nil, status: String, tone: Tone = .neutral,
-                detail: String? = nil, toggles: [ToggleItem] = [], note: String? = nil, actions: [ActionItem] = []) {
+                detail: String? = nil, toggles: [ToggleItem] = [], note: String? = nil, actions: [ActionItem] = [], info: String? = nil) {
         self.id = id
         self.bundleID = bundleID
         self.name = name
@@ -139,6 +156,7 @@ public struct AppItem: Equatable, Sendable, Identifiable {
         self.toggles = toggles
         self.note = note
         self.actions = actions
+        self.info = info
     }
 }
 
@@ -218,13 +236,16 @@ public struct ValueItem: Equatable, Sendable, Identifiable {
     public var action: ActionItem?
     /// The zone the value names, if it names one: the window shows its local time with it (0.4.2).
     public var zone: ZoneID?
+    /// The longer explanation behind an ⓘ next to the value (0.4.3); `nil` for none.
+    public var info: String?
 
-    public init(id: String, label: String, value: String, action: ActionItem? = nil, zone: ZoneID? = nil) {
+    public init(id: String, label: String, value: String, action: ActionItem? = nil, zone: ZoneID? = nil, info: String? = nil) {
         self.id = id
         self.label = label
         self.value = value
         self.action = action
         self.zone = zone
+        self.info = info
     }
 }
 
@@ -236,6 +257,82 @@ public struct TextItem: Equatable, Sendable, Identifiable {
     public init(id: String, text: String) {
         self.id = id
         self.text = text
+    }
+}
+
+/// Rows folded under a title (0.4.3): "Details" under the Connection group, the secondary buttons
+/// of an Issue, the notes of a banner. The rows are part of the page whether or not they are
+/// shown: their controls are in `WindowContent.controls` either way, and the text form lists them.
+public struct DisclosureItem: Equatable, Sendable, Identifiable {
+    public var id: String
+    public var title: String
+    public var rows: [WindowRow]
+    /// Whether it starts open. The view may remember what the user did with it.
+    public var expanded: Bool
+
+    public init(id: String, title: String, rows: [WindowRow], expanded: Bool = false) {
+        self.id = id
+        self.title = title
+        self.rows = rows
+        self.expanded = expanded
+    }
+}
+
+/// One line that sums something up and leads to it (0.4.3): "Privacy Fixes · 5 of 6 applied ›".
+/// What it leads to is `rows` (shown in place when `expanded`, else behind the chevron: a sheet or
+/// a popover), or `action` where it leads elsewhere (another page).
+public struct SummaryItem: Equatable, Sendable, Identifiable {
+    public var id: String
+    public var label: String
+    public var value: String
+    /// How the summed-up things stand, for the symbol next to the value; `.neutral` for none.
+    public var tone: Tone
+    /// Where a click leads when it leads somewhere else; `nil` when it opens `rows`.
+    public var action: ActionItem?
+    /// What the line stands for. Their controls are the page's, shown or not.
+    public var rows: [WindowRow]
+    /// Shown open, in place: something in it wants attention.
+    public var expanded: Bool
+
+    public init(id: String, label: String, value: String, tone: Tone = .neutral, action: ActionItem? = nil, rows: [WindowRow] = [],
+                expanded: Bool = false) {
+        self.id = id
+        self.label = label
+        self.value = value
+        self.tone = tone
+        self.action = action
+        self.rows = rows
+        self.expanded = expanded
+    }
+}
+
+/// The "+ / −" under a list (0.4.3, the Login Items pattern). "+" is one action; "−" acts on the
+/// selected row: `remove` pairs each row that can be removed (by `rowID`, the `AppItem.id`) with
+/// the action that removes it, so the view enables "−" only when the selected row has one.
+public struct ListFooterItem: Equatable, Sendable, Identifiable {
+    public struct Removal: Equatable, Sendable {
+        public var rowID: String
+        public var action: ActionItem
+
+        public init(rowID: String, action: ActionItem) {
+            self.rowID = rowID
+            self.action = action
+        }
+    }
+
+    public var id: String
+    public var add: ActionItem?
+    public var remove: [Removal]
+
+    public init(id: String, add: ActionItem? = nil, remove: [Removal] = []) {
+        self.id = id
+        self.add = add
+        self.remove = remove
+    }
+
+    /// The action "−" carries out for a row, when that row can be removed.
+    public func removal(for rowID: String) -> ActionItem? {
+        remove.first { $0.rowID == rowID }?.action
     }
 }
 
@@ -252,6 +349,12 @@ public enum WindowRow: Equatable, Sendable, Identifiable {
     case text(TextItem)
     /// Something is under way.
     case progress(id: String, text: String)
+    /// Rows folded under a title (0.4.3).
+    case disclosure(DisclosureItem)
+    /// A line that sums something up and leads to it (0.4.3).
+    case summary(SummaryItem)
+    /// The "+ / −" under a list (0.4.3).
+    case listFooter(ListFooterItem)
 
     public var id: String {
         switch self {
@@ -266,6 +369,19 @@ public enum WindowRow: Equatable, Sendable, Identifiable {
         case .value(let item): return item.id
         case .text(let item): return item.id
         case .progress(let id, _): return id
+        case .disclosure(let item): return item.id
+        case .summary(let item): return item.id
+        case .listFooter(let item): return item.id
+        }
+    }
+
+    /// The row and every row folded inside it, in the order of the page.
+    public var flattened: [WindowRow] {
+        switch self {
+        case .disclosure(let item): return [self] + item.rows.flatMap(\.flattened)
+        case .summary(let item): return [self] + item.rows.flatMap(\.flattened)
+        case .note(let item): return [self] + (item.details?.rows.flatMap(\.flattened) ?? [])
+        default: return [self]
         }
     }
 }
@@ -284,6 +400,62 @@ public struct WindowSection: Equatable, Sendable, Identifiable {
         self.rows = rows
         self.footnote = footnote
         self.hero = hero
+    }
+
+    /// Every row of the section, folded ones included (`WindowRow.flattened`).
+    public var allRows: [WindowRow] { rows.flatMap(\.flattened) }
+}
+
+/// The Overview's status header (0.4.3, r6-6 §1.1): one plain header in every state, with no fill.
+/// A symbol for `kind`, the title, one line under it, and at its trailing end either one button or,
+/// while protected with a verified VPN location, a clock of that zone.
+public struct StatusHeader: Equatable, Sendable {
+    public enum Kind: String, Equatable, Sendable, CaseIterable {
+        /// Everything is in order: `checkmark.shield.fill`, green.
+        case protected
+        /// Protected, with something to do ("Protected · 1 Issue"), or a state that wants a look:
+        /// `exclamationmark.triangle.fill`, orange.
+        case attention
+        /// The protected apps are paused: `pause.circle.fill`, red.
+        case paused
+        /// Protection is off: `shield.slash`, secondary.
+        case off
+        /// Something is under way (the helper is being reached, the apps resume): a small spinner.
+        case connecting
+        /// ZoneCloak cannot protect anything as it stands (not installed, the helper is not
+        /// responding): `exclamationmark.triangle.fill`, red.
+        case problem
+    }
+
+    /// The zone of the clock: its identifier for the local time, and its city in the window's language.
+    public struct Clock: Equatable, Sendable {
+        public var zone: ZoneID
+        public var city: String
+
+        public init(zone: ZoneID, city: String) {
+            self.zone = zone
+            self.city = city
+        }
+    }
+
+    public var kind: Kind
+    public var title: String
+    /// One line.
+    public var subtitle: String?
+    /// The one button; `nil` for none. Never together with `clock`.
+    public var action: ActionItem?
+    /// Shown only while protected with a verified VPN location.
+    public var clock: Clock?
+    /// The longer explanation behind an ⓘ next to the subtitle; `nil` for none.
+    public var info: String?
+
+    public init(kind: Kind, title: String, subtitle: String? = nil, action: ActionItem? = nil, clock: Clock? = nil, info: String? = nil) {
+        self.kind = kind
+        self.title = title
+        self.subtitle = subtitle
+        self.action = action
+        self.clock = clock
+        self.info = info
     }
 }
 
@@ -345,10 +517,12 @@ public struct WindowContent: Equatable, Sendable {
     public var confirmation: ConfirmationItem?
     /// How the protection stands, in short, on every page (the sidebar's pill, the Overview's hero).
     public var status: StatusSummary?
+    /// The Overview's status header (0.4.3), above its sections; `nil` on the other pages.
+    public var header: StatusHeader?
 
     public init(windowTitle: String = "ZoneCloak", page: WindowPage, navigation: [NavItem], heading: String, subheading: String? = nil,
                 banners: [NoteItem] = [], sections: [WindowSection], message: MessageItem? = nil,
-                confirmation: ConfirmationItem? = nil, status: StatusSummary? = nil) {
+                confirmation: ConfirmationItem? = nil, status: StatusSummary? = nil, header: StatusHeader? = nil) {
         self.windowTitle = windowTitle
         self.page = page
         self.navigation = navigation
@@ -359,7 +533,11 @@ public struct WindowContent: Equatable, Sendable {
         self.message = message
         self.confirmation = confirmation
         self.status = status
+        self.header = header
     }
+
+    /// Every row of the page, folded ones included, in the order of the page.
+    public var allRows: [WindowRow] { sections.flatMap(\.allRows) }
 
     /// One thing in the window that can be clicked.
     public struct Control: Equatable, Sendable {
@@ -377,31 +555,44 @@ public struct WindowContent: Equatable, Sendable {
         }
         if let question = confirmation { return [control(question.confirm), control(question.cancel)] }
         var found: [Control] = navigation.map { Control(id: $0.id, title: $0.title, action: .go($0.page), enabled: true) }
-        func add(_ note: NoteItem) { found.append(contentsOf: note.actions.map(control)) }
-        banners.forEach(add)
-        for row in sections.flatMap(\.rows) {
-            switch row {
-            case .note(let note): add(note)
-            case .actions(_, let items): found.append(contentsOf: items.map(control))
-            case .toggle(let item):
-                found.append(Control(id: item.id, title: item.title, action: item.action, enabled: item.enabled))
-            case .choice(let item):
-                found.append(contentsOf: item.options.map { Control(id: $0.id, title: $0.title, action: $0.action, enabled: item.enabled) })
-            case .app(let item):
-                for toggle in item.toggles {
-                    found.append(Control(id: toggle.id, title: toggle.title, action: toggle.action, enabled: toggle.enabled))
+        func toggle(_ item: ToggleItem) -> Control {
+            Control(id: item.id, title: item.title, action: item.action, enabled: item.enabled)
+        }
+        func add(_ rows: [WindowRow]) {
+            for row in rows {
+                switch row {
+                case .note(let note):
+                    found.append(contentsOf: note.actions.map(control))
+                    if let details = note.details { add(details.rows) }
+                case .actions(_, let items): found.append(contentsOf: items.map(control))
+                case .toggle(let item): found.append(toggle(item))
+                case .choice(let item):
+                    found.append(contentsOf: item.options.map { Control(id: $0.id, title: $0.title, action: $0.action, enabled: item.enabled) })
+                case .app(let item):
+                    found.append(contentsOf: item.toggles.map(toggle))
+                    found.append(contentsOf: item.actions.map(control))
+                case .zone(let item):
+                    found.append(Control(id: item.id, title: item.title, action: item.action, enabled: item.enabled))
+                case .check(let item):
+                    if let action = item.action { found.append(control(action)) }
+                case .value(let item):
+                    if let action = item.action { found.append(control(action)) }
+                case .disclosure(let item):
+                    add(item.rows)
+                case .summary(let item):
+                    if let action = item.action { found.append(control(action)) }
+                    add(item.rows)
+                case .listFooter(let item):
+                    if let action = item.add { found.append(control(action)) }
+                    found.append(contentsOf: item.remove.map { control($0.action) })
+                case .search, .text, .progress:
+                    break
                 }
-                found.append(contentsOf: item.actions.map(control))
-            case .zone(let item):
-                found.append(Control(id: item.id, title: item.title, action: item.action, enabled: item.enabled))
-            case .check(let item):
-                if let action = item.action { found.append(control(action)) }
-            case .value(let item):
-                if let action = item.action { found.append(control(action)) }
-            case .search, .text, .progress:
-                break
             }
         }
+        add(banners.map { .note($0) })
+        if let action = header?.action { found.append(control(action)) }
+        for section in sections { add(section.rows) }
         if let message = message { found.append(control(message.dismiss)) }
         return found
     }
@@ -411,6 +602,13 @@ public struct WindowContent: Equatable, Sendable {
     }
 
     /// The page as lines of text: what the tests compare, and what `debug dump` prints.
+    ///
+    /// Line by line: "# " the page, "~ " the status header ("~ kind: title", with "  @ city (zone)"
+    /// for its clock), "## " a section, "! " / "!! " / "+ " / "… " a note by its tone, "[x]" a
+    /// button ("[x —]" disabled), "(on) " / "(off) " a switch, "[Word] " a check line, "> " rows
+    /// folded under a title (their lines follow, indented), "label · value ›" a summary line
+    /// ("⌄" when shown open), "+ [..]" / "− row: [..]" a list's footer, "(i) " the text behind an
+    /// ⓘ, "| " text to copy, "= " the last message, "? " a question.
     public func render() -> [String] {
         func button(_ item: ActionItem) -> String { item.enabled ? "[\(item.title)]" : "[\(item.title) —]" }
         func buttons(_ items: [ActionItem]) -> String { items.map(button).joined(separator: " ") }
@@ -421,6 +619,13 @@ public struct WindowContent: Equatable, Sendable {
         }
         func toggle(_ item: ToggleItem) -> String {
             "(\(item.isOn ? "on" : "off")) \(item.title)" + (item.enabled ? "" : " —")
+        }
+        /// The text behind an ⓘ, under what it belongs to.
+        func info(_ text: String?, _ indent: String) -> [String] {
+            guard let text = text else { return [] }
+            return text.split(separator: "\n", omittingEmptySubsequences: false).enumerated().map { index, line in
+                indent + (index == 0 ? "(i) " : "    ") + line
+            }
         }
         func note(_ item: NoteItem) -> [String] {
             var lines: [String] = []
@@ -434,23 +639,17 @@ public struct WindowContent: Equatable, Sendable {
             }
             if let title = item.title { lines.append(mark + title) }
             lines.append((item.title == nil ? mark : "  ") + item.text)
+            lines.append(contentsOf: info(item.info, "  "))
             if !item.actions.isEmpty { lines.append("  " + buttons(item.actions)) }
+            if let details = item.details { lines.append(contentsOf: disclosure(details).map { "  " + $0 }) }
             return lines
         }
-
-        var lines: [String] = []
-        lines.append(navigation.map { item in
-            let name = item.badge.map { "\(item.title) (\($0))" } ?? item.title
-            return item.selected ? "[\(name)]" : name
-        }.joined(separator: " | "))
-        lines.append("# " + heading)
-        if let subheading = subheading { lines.append(subheading) }
-        for banner in banners { lines.append(contentsOf: note(banner)) }
-        for section in sections {
-            lines.append("")
-            if let title = section.title { lines.append("## " + title) }
-            if section.hero, let status = status { lines.append(status.rendered) }
-            for row in section.rows {
+        func disclosure(_ item: DisclosureItem) -> [String] {
+            ["> " + item.title] + rendered(item.rows).map { "  " + $0 }
+        }
+        func rendered(_ list: [WindowRow]) -> [String] {
+            var lines: [String] = []
+            for row in list {
                 switch row {
                 case .note(let item):
                     lines.append(contentsOf: note(item))
@@ -459,14 +658,17 @@ public struct WindowContent: Equatable, Sendable {
                 case .toggle(let item):
                     lines.append(toggle(item))
                     if let detail = item.detail { lines.append("  " + detail) }
+                    lines.append(contentsOf: info(item.info, "  "))
                 case .choice(let item):
                     lines.append(choice(item))
                 case .app(let item):
                     lines.append(item.status.isEmpty ? item.name : "\(item.name): \(item.status)")
                     if let detail = item.detail { lines.append("  " + detail) }
+                    lines.append(contentsOf: info(item.info, "  "))
                     for switchItem in item.toggles {
                         lines.append("  " + toggle(switchItem))
                         if let detail = switchItem.detail { lines.append("    " + detail) }
+                        lines.append(contentsOf: info(switchItem.info, "    "))
                     }
                     if let note = item.note { lines.append("  ! " + note) }
                     if !item.actions.isEmpty { lines.append("  " + buttons(item.actions)) }
@@ -481,12 +683,45 @@ public struct WindowContent: Equatable, Sendable {
                     lines.append("{\(item.text.isEmpty ? item.placeholder : item.text)}")
                 case .value(let item):
                     lines.append("\(item.label): \(item.value)" + (item.action.map { "  " + button($0) } ?? ""))
+                    lines.append(contentsOf: info(item.info, "  "))
                 case .text(let item):
                     lines.append(contentsOf: item.text.split(separator: "\n", omittingEmptySubsequences: false).map { "| " + $0 })
                 case .progress(_, let text):
                     lines.append("… " + text)
+                case .disclosure(let item):
+                    lines.append(contentsOf: disclosure(item))
+                case .summary(let item):
+                    lines.append("\(item.label) · \(item.value) " + (item.expanded ? "⌄" : "›")
+                                 + (item.action.map { "  " + button($0) } ?? ""))
+                    lines.append(contentsOf: rendered(item.rows).map { "  " + $0 })
+                case .listFooter(let item):
+                    lines.append("+ " + (item.add.map(button) ?? "—"))
+                    for removal in item.remove { lines.append("− \(removal.rowID): " + button(removal.action)) }
                 }
             }
+            return lines
+        }
+
+        var lines: [String] = []
+        lines.append(navigation.map { item in
+            let name = item.badge.map { "\(item.title) (\($0))" } ?? item.title
+            return item.selected ? "[\(name)]" : name
+        }.joined(separator: " | "))
+        lines.append("# " + heading)
+        if let subheading = subheading { lines.append(subheading) }
+        for banner in banners { lines.append(contentsOf: note(banner)) }
+        if let header = header {
+            lines.append("")
+            lines.append("~ \(header.kind.rawValue): \(header.title)" + (header.clock.map { "  @ \($0.city) (\($0.zone))" } ?? ""))
+            if let subtitle = header.subtitle { lines.append("  " + subtitle) }
+            lines.append(contentsOf: info(header.info, "  "))
+            if let action = header.action { lines.append("  " + button(action)) }
+        }
+        for section in sections {
+            lines.append("")
+            if let title = section.title { lines.append("## " + title) }
+            if section.hero, let status = status { lines.append(status.rendered) }
+            lines.append(contentsOf: rendered(section.rows))
             if let footnote = section.footnote { lines.append("  (" + footnote + ")") }
         }
         if let message = message {

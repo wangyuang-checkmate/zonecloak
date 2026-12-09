@@ -28,6 +28,25 @@ public enum MenuCommand: Equatable, Sendable {
     case quit
     /// "About ZoneCloak…" (0.4.2): the About window.
     case showAbout
+    /// One of the Overview's Issues (0.4.3), by its row's id: the window opens at it.
+    case openIssue(String)
+    /// "Check Now" (0.4.3): the agent measures the VPN location now.
+    case checkNow
+    /// "Turn Off Protection…" (false; an administrator approves it) or "Turn On Protection" (true).
+    case setProtection(Bool)
+}
+
+/// How the menu-bar item looks (0.4.3): the glyph's variant for the state. The words go in the
+/// tooltip and the accessibility label; only "Paused" is also written next to the glyph.
+public enum MenuStatusState: String, Equatable, Sendable, CaseIterable {
+    /// All is well, or nothing to say.
+    case normal
+    /// Something wants doing, nothing is stopped: the glyph with a small dot.
+    case attention
+    /// The protected apps are stopped: the pause variant, with the word.
+    case paused
+    /// The helper has not answered yet, or the apps go on in a moment: the glyph dimmed.
+    case connecting
 }
 
 /// Which parts of the menu have something behind them in this build.
@@ -66,14 +85,17 @@ public struct MenuItem: Equatable, Sendable {
     /// A second, right-hand action of an app row ("Restart", "Cancel", "Start with this zone").
     public var trailingTitle: String?
     public var trailingCommand: MenuCommand?
+    /// The key that chooses it with ⌘ (0.4.3): "," for Settings…, "q" for Quit.
+    public var keyEquivalent: String?
 
     public init(kind: Kind, title: String = "", command: MenuCommand? = nil,
-                trailingTitle: String? = nil, trailingCommand: MenuCommand? = nil) {
+                trailingTitle: String? = nil, trailingCommand: MenuCommand? = nil, keyEquivalent: String? = nil) {
         self.kind = kind
         self.title = title
         self.command = command
         self.trailingTitle = trailingTitle
         self.trailingCommand = trailingCommand
+        self.keyEquivalent = keyEquivalent
     }
 
     public static let separator = MenuItem(kind: .separator)
@@ -244,7 +266,7 @@ public enum MenuModel {
         items.map { item in
             switch item.kind {
             case .separator: return "---"
-            case .header, .note, .action: return item.title
+            case .header, .note, .action: return item.title + (item.keyEquivalent.map { "    ⌘" + $0.uppercased() } ?? "")
             case .appRow:
                 if let trailing = item.trailingTitle { return "\(item.title)    [\(trailing)]" }
                 return item.title
@@ -309,33 +331,42 @@ extension MenuModel {
     /// The most "what to do" lines the menu shows; the rest are in the window.
     static let adviceLines = 3
 
-    /// The status menu of 0.3.0 (spec v2 §4): how the protection stands; while the helper's lock
-    /// holds, why, by kind; what to do, each on a line of its own (a menu cuts a long title short
-    /// in the middle); the window; and quitting, which asks first (`quitQuestion`): the system
-    /// starts the agent again, and only the switch stops the protection. No zone is named here
-    /// (0.4.2 keeps that: the header shows `summary`'s state, not its zone).
+    /// The status menu (0.4.3): how the protection stands, as a header that is not a button; the
+    /// first Issues, each opening the window at it, and how many more there are; Check Now and the
+    /// switch; the window, Settings and About; and quitting, which asks first (`quitQuestion`):
+    /// the system starts the agent again, and only the switch stops the protection. No zone is
+    /// named here (0.4.2 keeps that).
     public static func build(_ input: WindowInput03) -> [MenuItem] {
         let language = input.language
         func t(_ key: StringKey, _ parameters: [String: String] = [:]) -> String { Strings.text(key, language, parameters) }
         let page = Page(input: input, ui: WindowUIState())
         let headline = ProtectionHeadline(input)
-        var items = [MenuItem(kind: .header, title: t(headlineKey(headline)), command: .openWindow)]
-        let kinds = input.protection.reasons.map { t(Page.kindKey($0.kind)) }
-        if headline == .frozen, !kinds.isEmpty {
-            items.append(MenuItem(kind: .note, title: t(.menuWhy, ["kinds": page.list(kinds)])))
-        }
-        let advice = input.protection.whatToDo
+        var items = [MenuItem(kind: .header, title: t(headlineKey(headline))), .separator]
+        // An Issue opens the window at it: more follows there, hence the ellipsis.
+        let advice = headline == .notInstalled || headline == .nothingProtected ? [] : input.protection.whatToDo
         for item in advice.prefix(adviceLines) {
-            items.append(MenuItem(kind: .note, title: "⚠ " + (page.advice(item).title ?? "")))
+            let note = page.advice(item)
+            items.append(MenuItem(kind: .action, title: (note.title ?? note.text) + "…", command: .openIssue(note.id)))
         }
         if advice.count > adviceLines {
-            items.append(MenuItem(kind: .note, title: "⚠ " + t(.menuMoreToDo, ["count": String(advice.count - adviceLines)])))
+            items.append(MenuItem(kind: .action, title: Strings.count(.menuMoreIssues_one, .menuMoreIssues_other, advice.count - adviceLines, language),
+                                  command: .openWindow))
         }
-        items.append(.separator)
+        if !advice.isEmpty { items.append(.separator) }
+        // What can be done from here: shown only when it can be.
+        var controls: [MenuItem] = []
+        if page.menuCanCheck { controls.append(MenuItem(kind: .action, title: t(.btnCheckNow), command: .checkNow)) }
+        if input.helperAnswers && !page.notInstalled {
+            controls.append(input.protection.enabled
+                ? MenuItem(kind: .action, title: t(.btnSwitchOffEllipsis), command: .setProtection(false))
+                : MenuItem(kind: .action, title: t(.menuTurnOn), command: .setProtection(true)))
+        }
+        if !controls.isEmpty { items += controls + [.separator] }
         items.append(MenuItem(kind: .action, title: t(.menuOpenWindow), command: .openWindow))
+        items.append(MenuItem(kind: .action, title: t(.menuSettings), command: .openSettings, keyEquivalent: ","))
         items.append(MenuItem(kind: .action, title: t(.abMenuItem), command: .showAbout))
         items.append(.separator)
-        items.append(MenuItem(kind: .action, title: t(.wQuitButton), command: .quit))
+        items.append(MenuItem(kind: .action, title: t(.wQuitButton), command: .quit, keyEquivalent: "q"))
         return items
     }
 
@@ -354,14 +385,19 @@ extension MenuModel {
         }
     }
 
-    /// What the menu bar shows next to the picture: a word while the protected apps are stopped
-    /// (that must be seen at a glance), "…" while the helper has not answered yet, "!" while
-    /// something else wants doing, and nothing while all is well.
-    public static func statusMark(_ input: WindowInput03) -> String {
+    /// The glyph's variant for the state (0.4.3).
+    public static func statusState(_ input: WindowInput03) -> MenuStatusState {
         let headline = ProtectionHeadline(input)
-        if headline.appsStopped { return " " + Strings.text(.menuMarkFrozen, input.language) }
-        if headline == .connecting { return " …" }
-        return input.protection.whatToDo.isEmpty ? "" : " !"
+        if headline.appsStopped { return .paused }
+        if headline == .connecting || headline == .thawing { return .connecting }
+        if headline == .notInstalled || headline == .helperSilent { return .attention }
+        return input.protection.whatToDo.isEmpty ? .normal : .attention
+    }
+
+    /// What the menu bar writes next to the glyph: "Paused" while the protected apps are stopped
+    /// (that must be seen at a glance), and nothing else; the other states are the glyph's.
+    public static func statusMark(_ input: WindowInput03) -> String {
+        statusState(input) == .paused ? " " + Strings.text(.menuMarkFrozen, input.language) : ""
     }
 
     /// The question before the agent quits, from the menu or the app's own Quit: the same one the

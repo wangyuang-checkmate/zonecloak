@@ -442,9 +442,9 @@ s_scene_without_helper() {
   local not_installed="This copy of ZoneCloak is not installed"
   fresh_home || return 1
   window scene-start --page overview --lang en >/dev/null || return 1
-  page_line 'system helper' 20 || return 1
-  page_has "ZoneCloak is not installed" 10 || return 1
-  if grep -q -e "Login Items" -e "are frozen" "$page"; then
+  page_line '^~ problem: ZoneCloak Is Not Installed$' 20 || return 1
+  page_has "can't change your time zone or pause apps" 10 || return 1
+  if grep -q -e "Login Items" -e "are frozen" -e "Are Paused" "$page"; then
     echo "a copy that was never installed speaks of Login Items or frozen apps:"; cat "$page"; return 1
   fi
   # A released version shows the command that installs it. A -dev build has no release to name,

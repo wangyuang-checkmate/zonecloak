@@ -154,11 +154,12 @@ final class AboutTests: XCTestCase {
         let open = items.firstIndex { $0.command == .openWindow && $0.kind == .action }
         let about = items.firstIndex { $0.command == .showAbout }
         XCTAssertNotNil(open)
-        XCTAssertEqual(about, open.map { $0 + 1 }, "\(MenuModel.render(items))")
-        XCTAssertEqual(about.map { items[$0].title }, "About ZoneCloak…")
+        // Below the window and Settings (0.4.3); no ellipsis: nothing more is asked.
+        XCTAssertEqual(about, open.map { $0 + 2 }, "\(MenuModel.render(items))")
+        XCTAssertEqual(about.map { items[$0].title }, "About ZoneCloak")
         var zh = input
         zh.language = .zhHans
-        XCTAssertTrue(MenuModel.build(zh).contains { $0.command == .showAbout && $0.title == "关于 ZoneCloak…" })
+        XCTAssertTrue(MenuModel.build(zh).contains { $0.command == .showAbout && $0.title == "关于 ZoneCloak" })
     }
 
     func testTheAppMenusItemNamesTheAppWithoutAnEllipsis() {
@@ -176,7 +177,7 @@ final class AboutTests: XCTestCase {
             let content = WindowModel.build(input, ui: onSettings)
             let control = try XCTUnwrap(content.control("settings.about.show"), name)
             XCTAssertEqual(control.action, .showAbout)
-            XCTAssertEqual(control.title, "About ZoneCloak…")
+            XCTAssertEqual(control.title, "About ZoneCloak")
             XCTAssertTrue(content.render().contains { $0.contains(input.version) }, "the version row stays")
         }
         var ui = WindowUIState()

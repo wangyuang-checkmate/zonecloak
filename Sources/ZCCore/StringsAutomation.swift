@@ -71,9 +71,7 @@ extension Strings {
         case .appsSubFreeAdds:
             return ("只要 VPN 出口没有核实，ZoneCloak 就冻结这些应用。添加应用不用输密码；移除应用或放宽它的设置需要管理员批准。",
                     "The apps ZoneCloak freezes whenever the VPN exit is not verified. Adding an app needs no password; removing one or loosening its setting needs an administrator's approval.")
-        case .hlOffTextFree:
-            return ("无论 VPN 状态如何，受保护的应用都不会被冻结。重新开启保护不用输密码。",
-                    "The protected apps are not frozen, whatever the VPN does. Switching protection on needs no password.")
+        case .hlOffTextFree: return ("VPN 断开时，App 不会被暂停。", "Your apps keep running even if the VPN drops.")
         case .protectionOffDetailFree:
             return ("已关闭：无论 VPN 状态如何都不冻结任何应用，时区保持原样。开启不用输密码。",
                     "Off: nothing is frozen, whatever the VPN does, and the time zone is left as it is. Switching it on needs no password.")

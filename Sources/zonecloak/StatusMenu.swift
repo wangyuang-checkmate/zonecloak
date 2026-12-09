@@ -98,7 +98,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     @objc private func clicked(_ sender: NSMenuItem) {
         guard sender.tag >= 0, sender.tag < commands.count else { return }
         switch commands[sender.tag] {
-        case .openWindow:
+        case .openWindow, .openIssue, .openSettings:
             onOpenWindow?()
         case .showAbout:
             onShowAbout?()

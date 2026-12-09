@@ -1,470 +1,728 @@
 === configured ===
-ZoneCloak: protected
+(glyph: normal)
+Protected
 ---
-Open ZoneCloak…
-About ZoneCloak…
+Check Now
+Turn Off Protection…
 ---
-Quit ZoneCloak…
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q
 
 === fresh ===
-ZoneCloak: no app protected yet
+(glyph: normal)
+No Protected Apps
 ---
-Open ZoneCloak…
-About ZoneCloak…
+Check Now
+Turn Off Protection…
 ---
-Quit ZoneCloak…
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q
 
 === frozen ===
-ZoneCloak: protected apps frozen
-Why: Network, VPN client, VPN exit
-⚠ Turn on TUN mode in the VPN client
+(glyph: paused Paused)
+Paused
 ---
-Open ZoneCloak…
-About ZoneCloak…
+Turn On TUN Mode…
 ---
-Quit ZoneCloak…
+Turn Off Protection…
+---
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q
 
 === thawing ===
-ZoneCloak: apps go on in a moment
+(glyph: paused Paused)
+Resuming Apps
 ---
-Open ZoneCloak…
-About ZoneCloak…
+Check Now
+Turn Off Protection…
 ---
-Quit ZoneCloak…
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q
 
 === frozenByAgent ===
-ZoneCloak: apps frozen (the system helper is silent)
-⚠ Allow the system helper in Login Items
+(glyph: paused Paused)
+Paused · Helper Not Responding
 ---
-Open ZoneCloak…
-About ZoneCloak…
+Allow ZoneCloak in Login Items…
 ---
-Quit ZoneCloak…
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q
 
 === connecting ===
-ZoneCloak: waiting for the system helper
+(glyph: connecting)
+Connecting to Helper…
 ---
-Open ZoneCloak…
-About ZoneCloak…
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
 ---
-Quit ZoneCloak…
+Quit ZoneCloak    ⌘Q
 
 === off ===
-ZoneCloak: protection is off
+(glyph: normal)
+Protection Is Off
 ---
-Open ZoneCloak…
-About ZoneCloak…
+Turn On Protection
 ---
-Quit ZoneCloak…
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q
 
 === needsRestart ===
-ZoneCloak: protected
-⚠ Restart Google Chrome, Slack
+(glyph: attention)
+Protected
 ---
-Open ZoneCloak…
-About ZoneCloak…
+Restart Google Chrome, Slack…
 ---
-Quit ZoneCloak…
+Check Now
+Turn Off Protection…
+---
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q
 
 === confirm ===
-ZoneCloak: protected
-⚠ Restart Google Chrome, Slack
+(glyph: attention)
+Protected
 ---
-Open ZoneCloak…
-About ZoneCloak…
+Restart Google Chrome, Slack…
 ---
-Quit ZoneCloak…
+Check Now
+Turn Off Protection…
+---
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q
 
 === unstable ===
-ZoneCloak: protected apps frozen
-Why: VPN exit
-⚠ Choose one node in the VPN client
+(glyph: paused Paused)
+Paused
 ---
-Open ZoneCloak…
-About ZoneCloak…
+Choose a Single Node…
 ---
-Quit ZoneCloak…
+Check Now
+Turn Off Protection…
+---
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q
 
 === stoppedFollowing ===
-ZoneCloak: protected apps frozen
-Why: VPN exit
-⚠ Let ZoneCloak follow the exit again
+(glyph: paused Paused)
+Paused
 ---
-Open ZoneCloak…
-About ZoneCloak…
+Resume Following Your VPN Location…
 ---
-Quit ZoneCloak…
+Turn Off Protection…
+---
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q
 
 === manualZone ===
-ZoneCloak: protected
+(glyph: normal)
+Protected
 ---
-Open ZoneCloak…
-About ZoneCloak…
+Check Now
+Turn Off Protection…
 ---
-Quit ZoneCloak…
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q
 
 === direct ===
-ZoneCloak: protected apps frozen
-Why: VPN exit
-⚠ Connect the VPN
+(glyph: paused Paused)
+Paused
 ---
-Open ZoneCloak…
-About ZoneCloak…
+Connect Clash Verge Rev…
 ---
-Quit ZoneCloak…
+Check Now
+Turn Off Protection…
+---
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q
 
 === notAccepted ===
-ZoneCloak: protected apps frozen
-Why: VPN exit
+(glyph: paused Paused)
+Paused
 ---
-Open ZoneCloak…
-About ZoneCloak…
+Check Now
+Turn Off Protection…
 ---
-Quit ZoneCloak…
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q
 
 === locationServices ===
-ZoneCloak: protected apps frozen
-Why: System settings
-⚠ Turn off Location Services
+(glyph: paused Paused)
+Paused
 ---
-Open ZoneCloak…
-About ZoneCloak…
+Turn Off Location Services…
 ---
-Quit ZoneCloak…
+Check Now
+Turn Off Protection…
+---
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q
 
 === clientLocked ===
-ZoneCloak: protected apps frozen
-Why: Network, VPN exit
-⚠ Send DNS queries through the VPN
+(glyph: paused Paused)
+Paused
 ---
-Open ZoneCloak…
-About ZoneCloak…
+Send DNS Through the VPN…
 ---
-Quit ZoneCloak…
+Turn Off Protection…
+---
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q
 
 === loginNeedsApproval ===
-ZoneCloak: protected
-⚠ Allow ZoneCloak in Login Items
+(glyph: attention)
+Protected
 ---
-Open ZoneCloak…
-About ZoneCloak…
+Allow ZoneCloak in Login Items…
 ---
-Quit ZoneCloak…
+Check Now
+Turn Off Protection…
+---
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q
 
 === fixes ===
-ZoneCloak: protected
+(glyph: normal)
+Protected
 ---
-Open ZoneCloak…
-About ZoneCloak…
+Check Now
+Turn Off Protection…
 ---
-Quit ZoneCloak…
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q
 
 === migrated ===
-ZoneCloak: protected
+(glyph: normal)
+Protected
 ---
-Open ZoneCloak…
-About ZoneCloak…
+Check Now
+Turn Off Protection…
 ---
-Quit ZoneCloak…
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q
 
 === waitingForAdmin ===
-ZoneCloak: protected
+(glyph: normal)
+Protected
 ---
-Open ZoneCloak…
-About ZoneCloak…
+Check Now
+Turn Off Protection…
 ---
-Quit ZoneCloak…
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q
 
 === zoneSearch ===
-ZoneCloak: protected
+(glyph: normal)
+Protected
 ---
-Open ZoneCloak…
-About ZoneCloak…
+Check Now
+Turn Off Protection…
 ---
-Quit ZoneCloak…
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q
 
 === checkRunning ===
-ZoneCloak: protected
+(glyph: normal)
+Protected
 ---
-Open ZoneCloak…
-About ZoneCloak…
+Check Now
+Turn Off Protection…
 ---
-Quit ZoneCloak…
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q
 
 === checkPassed ===
-ZoneCloak: protected
+(glyph: normal)
+Protected
 ---
-Open ZoneCloak…
-About ZoneCloak…
+Check Now
+Turn Off Protection…
 ---
-Quit ZoneCloak…
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q
 
 === checkFailed ===
-ZoneCloak: protected
+(glyph: normal)
+Protected
 ---
-Open ZoneCloak…
-About ZoneCloak…
+Check Now
+Turn Off Protection…
 ---
-Quit ZoneCloak…
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q
 
 === environmentRunning ===
-ZoneCloak: protected
+(glyph: normal)
+Protected
 ---
-Open ZoneCloak…
-About ZoneCloak…
+Check Now
+Turn Off Protection…
 ---
-Quit ZoneCloak…
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q
 
 === environmentFound ===
-ZoneCloak: protected
+(glyph: normal)
+Protected
 ---
-Open ZoneCloak…
-About ZoneCloak…
+Check Now
+Turn Off Protection…
 ---
-Quit ZoneCloak…
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q
 
 === environmentClean ===
-ZoneCloak: protected
+(glyph: normal)
+Protected
 ---
-Open ZoneCloak…
-About ZoneCloak…
+Check Now
+Turn Off Protection…
 ---
-Quit ZoneCloak…
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q
 
 === manyApps ===
-ZoneCloak: protected
-⚠ Restart Example App 4
+(glyph: attention)
+Protected
 ---
-Open ZoneCloak…
-About ZoneCloak…
+Restart Example App 4…
 ---
-Quit ZoneCloak…
+Check Now
+Turn Off Protection…
+---
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q
 
 === longNames ===
-ZoneCloak: protected
-⚠ Restart Example Remote Desktop Connection Manager (Internal Preview Build)
+(glyph: attention)
+Protected
 ---
-Open ZoneCloak…
-About ZoneCloak…
+Restart Example Remote Desktop Connection Manager (Internal Preview Build)…
 ---
-Quit ZoneCloak…
+Check Now
+Turn Off Protection…
+---
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q
 
 === notInstalled ===
-ZoneCloak: not installed
-⚠ Install ZoneCloak
+(glyph: attention)
+Not Installed
 ---
-Open ZoneCloak…
-About ZoneCloak…
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
 ---
-Quit ZoneCloak…
+Quit ZoneCloak    ⌘Q
 
 === helperSilent ===
-ZoneCloak: the system helper does not answer
-⚠ Allow the system helper in Login Items
+(glyph: attention)
+Helper Not Responding
 ---
-Open ZoneCloak…
-About ZoneCloak…
+Allow ZoneCloak in Login Items…
 ---
-Quit ZoneCloak…
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q
 
 === sessionEnding ===
-ZoneCloak: the session is ending (nothing is frozen)
+(glyph: normal)
+Logging Out or Shutting Down
 ---
-Open ZoneCloak…
-About ZoneCloak…
+Turn Off Protection…
 ---
-Quit ZoneCloak…
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q
 
 === exitNotTaken ===
-ZoneCloak: protected apps frozen
-Why: VPN exit
-⚠ Choose a node in another region
+(glyph: paused Paused)
+Paused
 ---
-Open ZoneCloak…
-About ZoneCloak…
+Choose a Node in Another Region…
 ---
-Quit ZoneCloak…
+Check Now
+Turn Off Protection…
+---
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q
 
 === notInstalledDevBuild ===
-ZoneCloak: not installed
-⚠ Install ZoneCloak
+(glyph: attention)
+Not Installed
 ---
-Open ZoneCloak…
-About ZoneCloak…
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
 ---
-Quit ZoneCloak…
+Quit ZoneCloak    ⌘Q
 
 === notInstalledQuit ===
-ZoneCloak: not installed
-⚠ Install ZoneCloak
+(glyph: attention)
+Not Installed
 ---
-Open ZoneCloak…
-About ZoneCloak…
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
 ---
-Quit ZoneCloak…
+Quit ZoneCloak    ⌘Q
 
 === confirmManualZone ===
-ZoneCloak: protected
+(glyph: normal)
+Protected
 ---
-Open ZoneCloak…
-About ZoneCloak…
+Check Now
+Turn Off Protection…
 ---
-Quit ZoneCloak…
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q
 
 === updateUpToDate ===
-ZoneCloak: protected
+(glyph: normal)
+Protected
 ---
-Open ZoneCloak…
-About ZoneCloak…
+Check Now
+Turn Off Protection…
 ---
-Quit ZoneCloak…
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q
 
 === updateAvailable ===
-ZoneCloak: protected
+(glyph: normal)
+Protected
 ---
-Open ZoneCloak…
-About ZoneCloak…
+Check Now
+Turn Off Protection…
 ---
-Quit ZoneCloak…
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q
 
 === updateWaiting ===
-ZoneCloak: protected
+(glyph: normal)
+Protected
 ---
-Open ZoneCloak…
-About ZoneCloak…
+Check Now
+Turn Off Protection…
 ---
-Quit ZoneCloak…
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q
 
 === updateInstalling ===
-ZoneCloak: protected
+(glyph: normal)
+Protected
 ---
-Open ZoneCloak…
-About ZoneCloak…
+Check Now
+Turn Off Protection…
 ---
-Quit ZoneCloak…
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q
 
 === updateInstalled ===
-ZoneCloak: protected
+(glyph: normal)
+Protected
 ---
-Open ZoneCloak…
-About ZoneCloak…
+Check Now
+Turn Off Protection…
 ---
-Quit ZoneCloak…
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q
 
 === updateFailedSwap ===
-ZoneCloak: protected
+(glyph: normal)
+Protected
 ---
-Open ZoneCloak…
-About ZoneCloak…
+Check Now
+Turn Off Protection…
 ---
-Quit ZoneCloak…
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q
 
 === updateRefused ===
-ZoneCloak: protected
+(glyph: normal)
+Protected
 ---
-Open ZoneCloak…
-About ZoneCloak…
+Check Now
+Turn Off Protection…
 ---
-Quit ZoneCloak…
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q
 
 === updateOffVPN ===
-ZoneCloak: protected
+(glyph: normal)
+Protected
 ---
-Open ZoneCloak…
-About ZoneCloak…
+Check Now
+Turn Off Protection…
 ---
-Quit ZoneCloak…
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q
 
 === updateDNSOffVPN ===
-ZoneCloak: protected
+(glyph: normal)
+Protected
 ---
-Open ZoneCloak…
-About ZoneCloak…
+Check Now
+Turn Off Protection…
 ---
-Quit ZoneCloak…
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q
 
 === suggestions ===
-ZoneCloak: no app protected yet
+(glyph: normal)
+No Protected Apps
 ---
-Open ZoneCloak…
-About ZoneCloak…
+Check Now
+Turn Off Protection…
 ---
-Quit ZoneCloak…
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q
 
 === multiSelect ===
-ZoneCloak: protected
+(glyph: normal)
+Protected
 ---
-Open ZoneCloak…
-About ZoneCloak…
+Check Now
+Turn Off Protection…
 ---
-Quit ZoneCloak…
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q
 
 === automationOff ===
-ZoneCloak: protected
+(glyph: normal)
+Protected
 ---
-Open ZoneCloak…
-About ZoneCloak…
+Check Now
+Turn Off Protection…
 ---
-Quit ZoneCloak…
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q
 
 === stoppedFollowingZone ===
-ZoneCloak: protected apps frozen
-Why: VPN exit
-⚠ Let ZoneCloak follow the exit again
+(glyph: paused Paused)
+Paused
 ---
-Open ZoneCloak…
-About ZoneCloak…
+Resume Following Your VPN Location…
 ---
-Quit ZoneCloak…
+Turn Off Protection…
+---
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q
 
 === ipv6NotNeeded ===
-ZoneCloak: protected
+(glyph: normal)
+Protected
 ---
-Open ZoneCloak…
-About ZoneCloak…
+Check Now
+Turn Off Protection…
 ---
-Quit ZoneCloak…
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q
 
 === agentJobOff ===
-ZoneCloak: protected
-⚠ Allow ZoneCloak in Login Items
+(glyph: attention)
+Protected
 ---
-Open ZoneCloak…
-About ZoneCloak…
+Allow ZoneCloak in Login Items…
 ---
-Quit ZoneCloak…
+Check Now
+Turn Off Protection…
+---
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q
 
 === agentJobNotLoaded ===
-ZoneCloak: protected
-⚠ Get ZoneCloak's background job running again
+(glyph: attention)
+Protected
 ---
-Open ZoneCloak…
-About ZoneCloak…
+Log Out and Back In…
 ---
-Quit ZoneCloak…
+Check Now
+Turn Off Protection…
+---
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q
 
 === agentJobHandingOver ===
-ZoneCloak: protected
+(glyph: normal)
+Protected
 ---
-Open ZoneCloak…
-About ZoneCloak…
+Check Now
+Turn Off Protection…
 ---
-Quit ZoneCloak…
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q
 
 === agentJobMissing ===
-ZoneCloak: protected
-⚠ ZoneCloak's background job is missing
+(glyph: attention)
+Protected
 ---
-Open ZoneCloak…
-About ZoneCloak…
+Background Item Missing…
 ---
-Quit ZoneCloak…
+Check Now
+Turn Off Protection…
+---
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q
 
 === agentJobMissingElsewhere ===
-ZoneCloak: protected
-⚠ ZoneCloak's background job is missing
+(glyph: attention)
+Protected
 ---
-Open ZoneCloak…
-About ZoneCloak…
+Background Item Missing…
 ---
-Quit ZoneCloak…
+Check Now
+Turn Off Protection…
+---
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q

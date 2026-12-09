@@ -37,7 +37,7 @@ final class WindowUpdateTests: XCTestCase {
     }
 
     private func note(_ content: WindowContent, _ id: String) -> NoteItem? {
-        for case .note(let item) in content.sections.flatMap(\.rows) where item.id == id { return item }
+        for case .note(let item) in content.allRows where item.id == id { return item }
         return nil
     }
 
@@ -238,7 +238,7 @@ final class WindowUpdateTests: XCTestCase {
             let made = input(UpdateView(mode: mode))
             let content = build(made, .settings)
             var choice: ChoiceItem?
-            for case .choice(let item) in content.sections.flatMap(\.rows) where item.id == "settings.update.mode" { choice = item }
+            for case .choice(let item) in content.allRows where item.id == "settings.update.mode" { choice = item }
             let item = try XCTUnwrap(choice)
             XCTAssertEqual(item.options.map(\.id), ["settings.update.mode.automatic", "settings.update.mode.notify", "settings.update.mode.off"])
             XCTAssertEqual(item.options.map(\.action), [.setUpdateMode(.automatic), .setUpdateMode(.notify), .setUpdateMode(.off)])
@@ -362,9 +362,9 @@ final class WindowUpdateTests: XCTestCase {
                        .unavailable] {
             for mode in UpdateMode.allCases { XCTAssertNil(card(UpdateView(mode: mode, status: status)), "\(mode) \(status)") }
         }
-        // The card comes right after how the protection stands.
+        // The card comes right after the header and the Issues (none here), before Connection.
         let ids = build(input(UpdateView(mode: .notify, status: .available(version))), .overview).sections.map(\.id)
-        XCTAssertEqual(Array(ids.prefix(2)), ["overview.status", "overview.update"])
+        XCTAssertEqual(Array(ids.prefix(2)), ["overview.update", "overview.connection"])
     }
 
     // MARK: Without the VPN: asked first

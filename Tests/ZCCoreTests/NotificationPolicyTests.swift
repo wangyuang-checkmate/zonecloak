@@ -237,7 +237,7 @@ final class NotificationPolicyTests: XCTestCase {
         XCTAssertEqual(made?.replaces, [ID.running])
 
         let zh = NotificationPolicy.frozen(facts(.frozen, at: 0, reasons: [.locationServicesOn], advice: [.turnOffLocationServices], language: .zhHans))
-        XCTAssertEqual(zh.title, "受保护的应用已冻结")
+        XCTAssertEqual(zh.title, "受保护的 App 已暂停")
         XCTAssertEqual(zh.body, Strings.text(.rLocationServicesOn, .zhHans) + "可以做的：关闭定位服务。")
 
         // No step the window offers: the reason, and where to look.
@@ -266,11 +266,15 @@ final class NotificationPolicyTests: XCTestCase {
                 for advice in made.advice {
                     guard let step = NotificationPolicy.stepTitle(advice, clientName: made.clientName, language: language) else { continue }
                     let id = "overview.todo.\(Page.adviceKey(advice))"
-                    let shown = content.sections.flatMap(\.rows).compactMap { row -> NoteItem? in
+                    var shown = content.allRows.compactMap { row -> NoteItem? in
                         if case .note(let note) = row, note.id == id { return note }
                         return nil
-                    }.first
-                    XCTAssertEqual(step, try XCTUnwrap(shown, "\(name): \(id)").title, "\(name) \(language): \(advice)")
+                    }.first?.title
+                    // 0.4.3: the first advice can be the header itself (Login Items), and the
+                    // install advice is the card of a copy that is not installed.
+                    if shown == nil, let header = content.header, header.action?.id.hasPrefix(id + ".") == true { shown = header.title }
+                    if advice == .install { shown = content.sections.first { $0.id == "overview.install" }?.title }
+                    XCTAssertEqual(step, try XCTUnwrap(shown, "\(name): \(id)"), "\(name) \(language): \(advice)")
                 }
             }
         }

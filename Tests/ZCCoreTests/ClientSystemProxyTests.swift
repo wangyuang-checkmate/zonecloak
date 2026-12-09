@@ -409,10 +409,11 @@ final class ClientSystemProxyTests: XCTestCase {
             let page = Page(input: input, ui: WindowUIState())
             XCTAssertNil(page.clientName)
             XCTAssertNil(page.clientApp)
-            let yours = ["client": Strings.text(.adYourClient, .en)]
-            XCTAssertEqual(page.advice(.turnOnTUN).text, Strings.text(.adTUNBesideText, .en, yours))
+            let yours = ["client": Strings.text(.adYourClientInText, .en)]
+            XCTAssertEqual(page.advice(.turnOnTUN).info, Strings.text(.adTUNBesideText, .en, yours))
             XCTAssertEqual(page.advice(.turnOnTUN).actions, [])
-            XCTAssertEqual(page.advice(.switchClientToGlobal).text, Strings.text(.adGlobalText, .en, yours))
+            XCTAssertEqual(page.advice(.switchClientToGlobal).info, Strings.text(.adGlobalText, .en, yours))
+            XCTAssertEqual(page.advice(.switchClientToGlobal).title, Strings.text(.adGlobalTitle, .en))
         }
     }
 

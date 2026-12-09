@@ -401,6 +401,13 @@ public enum WindowSamples {
         return MenuModel.build(made.input)
     }
 
+    /// The menu-bar item of a sample (0.4.3): the glyph's variant, and the word next to it.
+    public static func menuStatus(_ name: String, language: Language) -> (state: MenuStatusState, mark: String)? {
+        guard var made = sample(name) else { return nil }
+        made.input.language = language
+        return (MenuModel.statusState(made.input), MenuModel.statusMark(made.input))
+    }
+
     /// What a window that shows a made-up state is called: nobody who sees it takes it for the
     /// state of the tool.
     public static func title(_ name: String) -> String {

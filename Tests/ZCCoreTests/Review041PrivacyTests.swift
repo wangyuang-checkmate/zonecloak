@@ -11,7 +11,7 @@ final class Review041PrivacyTests: XCTestCase {
         var ui = WindowUIState()
         ui.page = .overview
         let content = WindowModel.build(input, ui: ui)
-        let rows = content.sections.first { $0.id == "overview.fixes" }?.rows ?? []
+        let rows = content.sections.first { $0.id == "overview.fixes" }?.allRows ?? []
         return rows.compactMap { row -> CheckLine? in
             if case .check(let item) = row, item.id == "overview.fixes.ipv6OffOnPhysical" { return item }
             return nil

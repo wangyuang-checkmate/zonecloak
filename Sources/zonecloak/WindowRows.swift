@@ -42,6 +42,21 @@ struct RowView: View {
             CommandBox(item: item, copy: copies[item.id], send: send)
         case .progress(_, let text):
             ProgressRow(text: text)
+        case .disclosure(let item):
+            // 0.4.3 rows: drawn plainly until the redesigned views take them over.
+            DisclosureGroup(item.title) {
+                ForEach(item.rows) { nested in RowView(row: nested, send: send) }
+            }
+        case .summary(let item):
+            DisclosureGroup(isExpanded: .constant(item.expanded)) {
+                ForEach(item.rows) { nested in RowView(row: nested, send: send) }
+            } label: {
+                LabeledContent(item.label, value: item.value)
+            }
+        case .listFooter(let item):
+            HStack {
+                if let add = item.add { ActionButton(item: add, send: send) }
+            }
         }
     }
 }

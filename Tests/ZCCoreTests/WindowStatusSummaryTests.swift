@@ -20,14 +20,20 @@ final class WindowStatusSummaryTests: XCTestCase {
 
     // MARK: The hero
 
-    func testTheOverviewsStatusSectionIsTheHeroAndNothingElseIs() {
-        for name in ["configured", "frozen", "fresh", "off", "notInstalled", "agentJobMissing", "migrated", "updateAvailable"] {
+    /// 0.4.3: the Overview's status is its header, above every section; no section is a hero.
+    func testTheOverviewsStatusIsItsHeaderAndNoOtherPageHasOne() {
+        let kinds: [String: StatusHeader.Kind] = [
+            "configured": .protected, "frozen": .paused, "fresh": .attention, "off": .off, "notInstalled": .problem,
+            "agentJobMissing": .attention, "migrated": .protected, "updateAvailable": .protected, "connecting": .connecting,
+            "thawing": .connecting, "frozenByAgent": .paused, "helperSilent": .problem, "needsRestart": .attention,
+        ]
+        for (name, kind) in kinds {
             let overview = content(name)
-            XCTAssertEqual(overview.sections.first?.id, "overview.status", name)
-            XCTAssertEqual(overview.sections.first?.hero, true, name)
-            XCTAssertEqual(overview.sections.filter(\.hero).count, 1, name)
+            XCTAssertEqual(overview.header?.kind, kind, name)
+            XCTAssertTrue(overview.sections.allSatisfy { !$0.hero }, name)
         }
         for page in [WindowPage.apps, .zone, .check, .settings] {
+            XCTAssertNil(content("configured", page).header, "\(page)")
             XCTAssertTrue(content("configured", page).sections.allSatisfy { !$0.hero }, "\(page)")
         }
     }
@@ -83,7 +89,7 @@ final class WindowStatusSummaryTests: XCTestCase {
         for name in ["frozen", "fresh", "connecting", "notInstalled", "helperSilent", "notAccepted", "direct", "unstable",
                      "exitNotTaken"] {
             let made = content(name)
-            let named = made.sections.flatMap(\.rows).contains { $0.id == "overview.exit.zone" }
+            let named = made.allRows.contains { $0.id == "overview.exit.zone" }
             XCTAssertEqual(made.status?.zone != nil, named, name)
             XCTAssertNil(made.status?.zone, name)
         }
@@ -100,9 +106,9 @@ final class WindowStatusSummaryTests: XCTestCase {
         let lines = content("configured").render()
         XCTAssertEqual(Array(lines.prefix(5)), [
             "[Overview] | Apps | Time Zone | Self-check | Settings", "# Overview", "",
-            "~ Protected · VPN exit: Tokyo · UTC+9", "+ Protected",
+            "~ protected: Protected  @ Tokyo (Asia/Tokyo)", "  All traffic goes through the VPN, and your Mac's time zone matches your VPN location.",
         ])
-        XCTAssertTrue(content("frozen").render().contains("~ Frozen"))
+        XCTAssertTrue(content("frozen").render().contains("~ paused: Protected Apps Are Paused"))
         // Pages without a hero print no status line.
         XCTAssertFalse(content("configured", .apps).render().contains { $0.hasPrefix("~ ") })
     }
@@ -111,17 +117,17 @@ final class WindowStatusSummaryTests: XCTestCase {
 
     func testValuesThatNameAZoneCarryIt() {
         let overview = content("configured")
-        for case .value(let item) in overview.sections.flatMap(\.rows) {
-            XCTAssertEqual(item.zone, item.id == "overview.exit.zone" ? "Asia/Tokyo" : nil, item.id)
+        for case .value(let item) in overview.allRows {
+            XCTAssertEqual(item.zone, ["overview.exit.zone", "overview.exit.location"].contains(item.id) ? "Asia/Tokyo" : nil, item.id)
         }
         let zone = content("manualZone", .zone)
-        for case .value(let item) in zone.sections.flatMap(\.rows) {
+        for case .value(let item) in zone.allRows {
             XCTAssertEqual(item.zone, item.id == "zone.accepted" ? "Europe/Berlin" : nil, item.id)
         }
     }
 
     func testAZoneRowNamesItsZone() {
-        for case .zone(let item) in content("configured", .zone).sections.flatMap(\.rows) {
+        for case .zone(let item) in content("configured", .zone).allRows {
             guard case .setManualZone(let zone) = item.action else { return XCTFail(item.id) }
             XCTAssertEqual(item.zone, zone)
         }
@@ -133,8 +139,8 @@ final class WindowStatusSummaryTests: XCTestCase {
         // The header is the menu's first item, as before; the zone stays the window's only
         // (MenuModel03Tests.testTheMenuNeverNamesAZone).
         let configured = try XCTUnwrap(S.menu("configured", language: .en))
-        XCTAssertEqual(MenuModel.render(configured).prefix(2), ["ZoneCloak: protected", "---"])
+        XCTAssertEqual(MenuModel.render(configured).prefix(2), ["Protected", "---"])
         XCTAssertEqual(configured.first?.kind, .header)
-        XCTAssertEqual(configured.first?.command, .openWindow)
+        XCTAssertNil(configured.first?.command, "a section header (0.4.3)")
     }
 }

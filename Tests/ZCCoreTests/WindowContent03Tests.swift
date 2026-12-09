@@ -37,7 +37,7 @@ final class WindowContent03Tests: XCTestCase {
             XCTAssertEqual(Set(controls).count, controls.count, "\(place): \(controls.sorted())")
             for id in controls { XCTAssertTrue(CLIProtocol.isControlIdentifier(id), "\(place): \(id)") }
             for control in made.controls { XCTAssertFalse(control.title.isEmpty, "\(place): \(control.id)") }
-            let rows = made.sections.flatMap(\.rows).map(\.id) + made.sections.map(\.id) + made.banners.map(\.id)
+            let rows = made.allRows.map(\.id) + made.sections.map(\.id) + made.banners.map(\.id)
             XCTAssertEqual(Set(rows).count, rows.count, "\(place): the views tell rows apart by these")
 
             let all = text(made)

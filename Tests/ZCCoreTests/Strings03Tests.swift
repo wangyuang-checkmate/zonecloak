@@ -49,6 +49,9 @@ final class Strings03Tests: XCTestCase {
             .appsPickTooMany: ["count"],
             // About ZoneCloak (0.4.2): the app's version and build number.
             .abVersion: ["version", "build"], .abVersionOnly: ["version"],
+            // 0.4.3: the client a fix is about, counts, the city of a zone set by hand.
+            .adConnectTitle: ["client"], .issueCount_one: ["count"], .issueCount_other: ["count"], .menuMoreIssues_one: ["count"],
+            .menuMoreIssues_other: ["count"], .ovZoneManual: ["city"], .fixesSummary: ["done", "total"], .whyDaemonConnect: ["client"],
         ]
         for key in added {
             XCTAssertEqual(Strings.parameters(of: Strings.template(key, .en)), expected[key] ?? DaemonVPNWindowTests.placeholders[key] ?? [],
@@ -73,7 +76,7 @@ final class Strings03Tests: XCTestCase {
     /// The questions the window asks before what loses something say what is lost.
     func testTheQuestionsSayWhatIsLost() {
         XCTAssertTrue(Strings.text(.confirmRestartDetail3, .en).contains("may be lost"))
-        XCTAssertTrue(Strings.text(.confirmOffText, .en).contains("real address"))
+        XCTAssertTrue(Strings.text(.confirmOffText, .en).contains("real IP address"))
         XCTAssertTrue(Strings.text(.confirmManualText, .en).contains("stops following"))
         XCTAssertTrue(Strings.text(.confirmQuitText3, .zhHans).contains("自动重新启动"))
     }

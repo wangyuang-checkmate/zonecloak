@@ -36,7 +36,7 @@ extension Page {
         let name = daemonVPNName
         func note(_ title: StringKey, _ text: StringKey, _ actions: [ActionItem], _ parameters: [String: String] = [:]) -> NoteItem {
             let all = parameters.merging(["client": name]) { first, _ in first }
-            return NoteItem(id: base, tone: .attention, title: t(title, all), text: t(text, all), actions: actions)
+            return NoteItem(id: base, tone: .attention, title: t(title, all), text: why(item), actions: actions, info: t(text, all))
         }
         var open: [ActionItem] = []
         if let app = clientApp {
@@ -72,12 +72,12 @@ extension Page {
         }
     }
 
-    /// The Overview's section about the client, for a client of this kind: its state, where DNS
-    /// goes, split tunnelling and lockdown mode. No address, no server and no path.
-    func daemonClientSection(_ daemon: DaemonVPNObservation) -> WindowSection {
+    /// What the Overview's Details say about a client of this kind: its state, where DNS goes,
+    /// split tunnelling and lockdown mode. No address, no server and no path.
+    func daemonDetailRows(_ daemon: DaemonVPNObservation) -> [WindowRow] {
         let name = daemonVPNName
         let client = ["client": name]
-        var rows: [WindowRow] = [.value(ValueItem(id: "overview.client.name", label: t(.clientNameLabel), value: name))]
+        var rows: [WindowRow] = []
 
         let state: StringKey
         switch daemon.state {
@@ -122,7 +122,7 @@ extension Page {
             rows.append(.note(NoteItem(id: "overview.client.lockdown.suggestion", tone: .neutral, text: t(.dvLockdownSuggestion, client),
                                        actions: actions)))
         }
-        return WindowSection(id: "overview.client", title: t(.clientTitle), rows: rows)
+        return rows
     }
 
     /// What the Apps page says of one protected app, when the client excludes it from its tunnel.

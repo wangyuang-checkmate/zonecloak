@@ -1241,7 +1241,7 @@ public final class Service {
             onChange?()
         case .quit:
             beginQuit(handover: false, completion: {})
-        case .openWindow, .openZone, .openScope, .openHardening, .openDoctor, .openSettings, .showAbout:
+        case .openWindow, .openZone, .openScope, .openHardening, .openDoctor, .openSettings, .showAbout, .openIssue, .checkNow, .setProtection:
             // What is shown is the app's business; it hears of these clicks itself.
             break
         }

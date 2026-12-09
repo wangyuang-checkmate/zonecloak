@@ -213,6 +213,11 @@ private struct PageView: View {
                     NoteCard(item: banner, primary: banner.tone != .neutral, send: send)
                         .padding(.bottom, Theme.Space.s)
                 }
+                if let header = content.header {
+                    // 0.4.3: the status header, drawn as a card until its own view takes over.
+                    NoteCard(item: Self.note(header), primary: true, send: send)
+                        .padding(.bottom, Theme.Space.xl)
+                }
                 ForEach(Array(content.sections.enumerated()), id: \.element.id) { index, section in
                     SectionView(section: section, status: content.status, send: send)
                         .padding(.top, index == 0 ? 0 : Theme.Space.xl)
@@ -227,6 +232,19 @@ private struct PageView: View {
         // A page of its own scroll position: one that is opened starts at its top.
         .id(content.page)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private static func note(_ header: StatusHeader) -> NoteItem {
+        let tone: Tone
+        switch header.kind {
+        case .protected: tone = .good
+        case .attention: tone = .attention
+        case .paused, .problem: tone = .problem
+        case .off: tone = .neutral
+        case .connecting: tone = .busy
+        }
+        return NoteItem(id: "overview.header", tone: tone, title: header.title, text: header.subtitle ?? "",
+                        actions: header.action.map { [$0] } ?? [], info: header.info)
     }
 }
 

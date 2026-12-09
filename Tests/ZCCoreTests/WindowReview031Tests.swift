@@ -22,7 +22,7 @@ final class WindowReview031Tests: XCTestCase {
     }
 
     private func note(_ content: WindowContent, _ id: String) -> NoteItem? {
-        for case .note(let item) in content.sections.flatMap(\.rows) where item.id == id { return item }
+        for case .note(let item) in content.allRows where item.id == id { return item }
         return nil
     }
 
@@ -165,8 +165,8 @@ final class WindowReview031Tests: XCTestCase {
                 XCTAssertTrue(Strings.text(key, language).contains(words.still), "\(key.rawValue) \(language)")
             }
         }
-        XCTAssertTrue(Strings.text(.adAnotherText, .en).contains("run only once a measured exit is verified"))
-        XCTAssertTrue(Strings.text(.adAnotherText, .zhHans).contains("只在测得的出口核实后运行"))
+        XCTAssertTrue(Strings.text(.adAnotherText, .en).contains("Setting the time zone manually won't resume your apps"))
+        XCTAssertTrue(Strings.text(.adAnotherText, .zhHans).contains("手动设定时区不会让 App 恢复运行"))
     }
 
     /// No text of the window, the menu or the command line says that a zone set by hand is taken
@@ -358,11 +358,12 @@ final class WindowReview031Tests: XCTestCase {
             let command = "curl -fsSL https://github.com/example/zonecloak/releases/download/v0.3.1/install.sh | bash"
             let shown = build(release, .overview)
             XCTAssertTrue(shown.render().contains("| " + command))
-            XCTAssertEqual(note(shown, "overview.status.note")?.text, Strings.text(.hlNotInstalledText, language))
+            XCTAssertEqual(shown.header?.subtitle, Strings.text(.hlNotInstalledText, language))
             let advice = try XCTUnwrap(note(shown, "overview.todo.install"))
-            XCTAssertEqual(advice.text, Strings.text(.adInstallText, language))
-            XCTAssertEqual(advice.actions.map(\.action), [.copy(command), .openApp(path: WindowModel.terminalPath),
-                                                          .openURL("https://github.com/example/zonecloak/releases")])
+            XCTAssertEqual(advice.text, Strings.text(.installCardText, language))
+            XCTAssertEqual(advice.info, Strings.text(.adInstallText, language))
+            XCTAssertEqual(shown.controls.filter { $0.id.hasPrefix("overview.todo.install.") }.map(\.action),
+                           [.copy(command), .openApp(path: WindowModel.terminalPath), .openURL("https://github.com/example/zonecloak/releases")])
             XCTAssertTrue(pointing.contains { text(shown).contains($0) }, "\(language): the texts say where the command is")
 
             // No command to show: no text points at one.
@@ -373,13 +374,14 @@ final class WindowReview031Tests: XCTestCase {
                 let made = build(notInstalled(version: version, repository: repository, language), .overview)
                 let all = text(made)
                 XCTAssertFalse(all.contains("curl "), place)
-                XCTAssertFalse(made.sections.flatMap(\.rows).contains { $0.id == "overview.status.command" }, place)
+                XCTAssertFalse(made.allRows.contains { $0.id == "overview.status.command" }, place)
                 for word in pointing { XCTAssertFalse(all.contains(word), "\(place): \(word)\n\(all)") }
-                XCTAssertEqual(note(made, "overview.status.note")?.title, Strings.text(.hlNotInstalledTitle, language), place)
-                XCTAssertEqual(note(made, "overview.status.note")?.text, Strings.text(.hlNotInstalledTextNoCommand, language), place)
+                XCTAssertEqual(made.header?.title, Strings.text(.hlNotInstalledTitle, language), place)
+                XCTAssertEqual(made.header?.subtitle, Strings.text(.hlNotInstalledTextNoCommand, language), place)
                 let install = try XCTUnwrap(note(made, "overview.todo.install"), place)
-                XCTAssertEqual(install.text, Strings.text(.adInstallTextNoCommand, language), place)
-                XCTAssertEqual(install.actions.map(\.action), actions, place)
+                XCTAssertEqual(install.text, Strings.text(.installCardTextNoCommand, language), place)
+                XCTAssertEqual(install.info, Strings.text(.adInstallTextNoCommand, language), place)
+                XCTAssertEqual(made.controls.filter { $0.id.hasPrefix("overview.todo.install.") }.map(\.action), actions, place)
                 XCTAssertNil(made.control("overview.todo.install.copy"), place)
                 XCTAssertNil(made.control("overview.todo.install.terminal"), "nothing to paste there")
             }
@@ -396,7 +398,9 @@ final class WindowReview031Tests: XCTestCase {
         let handsOver: [Language: [String]] = [.en: ["quits by itself", "installed ZoneCloak", "Terminal"],
                                                .zhHans: ["自己退出", "装好的 ZoneCloak", "终端"]]
         for language in Language.allCases {
-            for key in [StringKey.hlNotInstalledText, .adInstallText, .adInstallTextNoCommand] {
+            // What comes after the installation is behind the card's ⓘ (0.4.3): the header and the
+            // card's one line say what to do.
+            for key in [StringKey.adInstallText, .adInstallTextNoCommand] {
                 let said = Strings.text(key, language)
                 for word in handsOver[language] ?? [] { XCTAssertTrue(said.contains(word), "\(key.rawValue) \(language): \(word)\n\(said)") }
             }

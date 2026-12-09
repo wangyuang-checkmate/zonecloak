@@ -1448,14 +1448,21 @@ case "$1 ${2:-}" in
     case " $* " in *" --sample confirm "*) echo "? Restart Google Chrome?"; exit 0 ;; esac
     echo "Overview | Apps | Time Zone | Self-check | Settings"
     case "$(page)-$(cat "$state/lang" 2>/dev/null || echo en)" in
-      overview-en) echo "# Overview"; echo "!! ZoneCloak is not installed"
-                   echo "  This copy of ZoneCloak has no system helper (it was opened from the downloaded archive, for example)."
+      overview-en) echo "# Overview"; echo
+                   echo "~ problem: ZoneCloak Is Not Installed"
                    # A release shows the command that installs it; any other build has none to show.
                    version="$(tr -d '[:space:]' <VERSION 2>/dev/null)"
                    case "$version" in
-                     *-*|'') [ -n "${FAKE_UI_POINTS_AT_NO_COMMAND:-}" ] && echo "  Run the install command below in Terminal (without sudo)." ;;
-                     *) echo "  Run the install command below in Terminal (without sudo)."
-                        echo "| curl -fsSL https://github.com/example/zonecloak/releases/download/v$version/install.sh | bash" ;;
+                     *-*|'') echo "  This copy can't change your time zone or pause apps. Install a release from the releases page."
+                             echo; echo "## Finish Installing ZoneCloak"
+                             echo "This build has no install command. Run the install.sh published with it, or install a release."
+                             [ -n "${FAKE_UI_POINTS_AT_NO_COMMAND:-}" ] && echo "  (i) Copy the install command and run it in Terminal (without sudo)."
+                             echo "[View Releases]" ;;
+                     *) echo "  This copy can't change your time zone or pause apps. Run the install command in Terminal."
+                        echo; echo "## Finish Installing ZoneCloak"
+                        echo "Paste it into Terminal without sudo. The installer asks for your password once."
+                        echo "| curl -fsSL https://github.com/example/zonecloak/releases/download/v$version/install.sh | bash"
+                        echo "[Copy] [Open Terminal] [View Releases]" ;;
                    esac ;;
       overview-zh) echo "# 概览" ;;
       apps-en)     echo "# Apps"; not_installed "it keeps the protected list." ;;

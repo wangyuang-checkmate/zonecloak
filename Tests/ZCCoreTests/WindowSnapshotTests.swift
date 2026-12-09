@@ -34,7 +34,8 @@ final class WindowSnapshotTests: XCTestCase {
     private static func menuText(_ language: Language) -> String {
         WindowSamples.names.map { name in
             let items = WindowSamples.menu(name, language: language) ?? []
-            return "=== \(name) ===\n" + MenuModel.render(items).joined(separator: "\n") + "\n"
+            let status = WindowSamples.menuStatus(name, language: language).map { "(glyph: \($0.state.rawValue)\($0.mark))\n" } ?? ""
+            return "=== \(name) ===\n" + status + MenuModel.render(items).joined(separator: "\n") + "\n"
         }.joined(separator: "\n")
     }
 
