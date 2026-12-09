@@ -1,0 +1,35 @@
+/Users/runner/work/zonecloak/zonecloak/ci/spike/Signals.swift:56:30: warning: 'interfaceNames()' was deprecated in macOS 13.0: Use -[CWWiFiClient interfaceNames] instead [#DeprecatedDeclaration]
+ 54 | do {
+ 55 |     let client = CWWiFiClient.shared()
+ 56 |     let names = CWWiFiClient.interfaceNames() ?? []
+    |                              `- warning: 'interfaceNames()' was deprecated in macOS 13.0: Use -[CWWiFiClient interfaceNames] instead [#DeprecatedDeclaration]
+ 57 |     if let interface = client.interface() {
+ 58 |         row("wifi", ["interfaces": names.count, "powerOn": interface.powerOn(),
+
+/Users/runner/work/zonecloak/zonecloak/ci/spike/Signals.swift:89:56: warning: 'SKPaymentQueue' was deprecated in macOS 15.0: No longer supported. [#DeprecatedDeclaration]
+ 87 | // 4. The App Store storefront of the signed-in account (StoreKit 1 and 2).
+ 88 | do {
+ 89 |     row("storefrontLegacy", ["countryCode": twoLetters(SKPaymentQueue.default().storefront?.countryCode) as Any])
+    |                                                        `- warning: 'SKPaymentQueue' was deprecated in macOS 15.0: No longer supported. [#DeprecatedDeclaration]
+ 90 |     let done = DispatchSemaphore(value: 0)
+ 91 |     var code: String?
+
+/Users/runner/work/zonecloak/zonecloak/ci/spike/Signals.swift:89:81: warning: 'storefront' was deprecated in macOS 15.0: Use Storefront.current. [#DeprecatedDeclaration]
+ 87 | // 4. The App Store storefront of the signed-in account (StoreKit 1 and 2).
+ 88 | do {
+ 89 |     row("storefrontLegacy", ["countryCode": twoLetters(SKPaymentQueue.default().storefront?.countryCode) as Any])
+    |                                                                                 `- warning: 'storefront' was deprecated in macOS 15.0: Use Storefront.current. [#DeprecatedDeclaration]
+ 90 |     let done = DispatchSemaphore(value: 0)
+ 91 |     var code: String?
+
+/Users/runner/work/zonecloak/zonecloak/ci/spike/Signals.swift:89:93: warning: 'countryCode' was deprecated in macOS 15.0: Use 'Storefront.countryCode'. [#DeprecatedDeclaration]
+ 87 | // 4. The App Store storefront of the signed-in account (StoreKit 1 and 2).
+ 88 | do {
+ 89 |     row("storefrontLegacy", ["countryCode": twoLetters(SKPaymentQueue.default().storefront?.countryCode) as Any])
+    |                                                                                             `- warning: 'countryCode' was deprecated in macOS 15.0: Use 'Storefront.countryCode'. [#DeprecatedDeclaration]
+ 90 |     let done = DispatchSemaphore(value: 0)
+ 91 |     var code: String?
+
+[#DeprecatedDeclaration]: <https://docs.swift.org/compiler/documentation/diagnostics/deprecated-declaration>
+/tmp/zc-l1.v5DfgT/ZCSignals.app: replacing existing signature
+/tmp/zc-l1.v5DfgT/ZCSignalsSandboxed.app: replacing existing signature
