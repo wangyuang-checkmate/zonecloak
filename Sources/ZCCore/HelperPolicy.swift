@@ -577,18 +577,17 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
             return true
         }
         guard !entry.leftAlone, entry.ours != ours else { return false }
+        // Each once, and none ever dropped: when writes fail, the value in place is the last one
+        // that took, the oldest here. The list empties as soon as a reading shows `ours` (but for
+        // the values on this Mac, `DNSFollow.reconcile`), and holds each value at most once, so it
+        // never grows past the distinct targets of a run of failed writes.
         var earlier = entry.earlierOurs.filter { $0 != ours && $0 != entry.ours }
         earlier.append(entry.ours)
-        // The oldest go first past a bound no real run reaches (a target changes a few times a
-        // day): the latest values are the ones a failed write can have left in place.
-        entry.earlierOurs = Array(earlier.suffix(HelperOriginals.maxEarlierDNS))
+        entry.earlierOurs = earlier
         entry.ours = ours
         dnsServers[service] = entry
         return true
     }
-
-    /// The most earlier values of the fix's an entry keeps (`keepDNS`).
-    static let maxEarlierDNS = 8
 
     public mutating func forgetDNS(service: String) {
         dnsServers[service] = nil
@@ -601,7 +600,8 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
 
     /// Notes that the user changed this service's DNS while the fix stood: it is never written again
     /// (`HelperFixes.originalsKept`) and has nothing to put back (`HelperFixes.fixRecord`) until the
-    /// next restore forgets it.
+    /// next restore forgets it, or a reading shows a value of the fix's on it again
+    /// (`DNSFollow.reconcile`): it is then the fix's again.
     public mutating func markDNSLeftAlone(service: String) {
         dnsServers[service]?.leftAlone = true
     }

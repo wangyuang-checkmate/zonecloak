@@ -113,15 +113,21 @@ public struct DNSFollowEntry: Equatable, Codable, Sendable, CustomStringConverti
     public var original: DNSSetting
     /// What the fix set last.
     public var ours: DNSSetting
-    /// What the fix set before `ours`, oldest first, for as long as no reading has shown `ours` in
-    /// place: a write that failed or has not ended leaves one of these on the service, and it is
-    /// the fix's own, never the user's (`DNSFollow.reconcile`, `HelperFixes.fixRecord`). Emptied
-    /// once the service reads as `ours`.
+    /// What the fix set before `ours`, oldest first, each once, for as long as no reading has shown
+    /// `ours` in place: a write that failed or has not ended leaves one of these on the service, and
+    /// it is the fix's own, never the user's (`DNSFollow.reconcile`, `HelperFixes.fixRecord`).
+    /// Never cut short. Once the service reads as `ours`, only those that point at a resolver on
+    /// this Mac stay (`DNSFollow.pointsAtThisMac`): software that puts back what it found (a client
+    /// that sets the system DNS around its own session) can put one of them back, and that
+    /// resolver goes with the client.
     public var earlierOurs: [DNSSetting] = []
     /// When the original was recorded.
     public var at: Timestamp
     /// The user changed the setting while the fix stood (`DNSFollow.reconcile`): it is the user's
-    /// now, never written again and never put back; the next restore forgets it.
+    /// now, never written again and never put back; the next restore that forgets the user's
+    /// settings forgets it. Only while the service holds no value of the fix's: one that holds one
+    /// again is the fix's again (`reconcile`), and while it does, nothing forgets it
+    /// (`HelperFixes.fixRecord`, `DNSFollow.finishRestore`, `DNSFollow.usersSettings`).
     public var leftAlone: Bool
     /// Fields a later version added, exactly as read: written back, never interpreted or logged.
     public internal(set) var unknownFields: [String: JSONValue] = [:]
@@ -434,8 +440,11 @@ public enum DNSFollow {
         memory.applies = memory.applies.filter { input.now - $0 < window }
         // Something of the fix's to put back. The settings left to the user (`leftAlone`) have
         // nothing to put back: they count only for a restore that forgets them (turned off,
-        // protection off), so that it happens and forgets them.
-        let entries = input.originals.values.contains { !$0.leftAlone }
+        // protection off), so that it happens and forgets them. Unless the service holds a value
+        // of the fix's again (`reconcile` makes it the fix's again; this holds without it too).
+        let entries = input.originals.contains { name, entry in
+            !entry.leftAlone || input.services.contains { $0.name == name && $0.physical && $0.dns.map(entry.holdsOurs) == true }
+        }
 
         func stand(_ reason: DNSFollowRestoreReason, otherwise wait: DNSFollowWaitReason) -> (DNSFollowDecision, DNSFollowMemory) {
             memory.readySince = nil
@@ -634,10 +643,15 @@ public enum DNSFollow {
     // MARK: Originals and restore
 
     /// Takes in what the services read now, before each decision:
+    /// - one left to the user (`leftAlone`) that holds a value the fix wrote again (something put
+    ///   back what it had found, or the user undid a change): the fix's again, put back three-way
+    ///   by the next restore; then as below;
     /// - one that holds the fix's last value: the write took, and the earlier values it wrote are
-    ///   no longer in place (forgotten); when that last value is the original itself (the target
-    ///   became the user's own servers), nothing of the fix's is left, and the entry goes: only a
-    ///   reading that shows the original removes an entry;
+    ///   no longer in place (forgotten), but for those that point at a resolver on this Mac
+    ///   (`pointsAtThisMac`: software can put one back, and it goes with its client); when that
+    ///   last value is the original itself (the target became the user's own servers), nothing of
+    ///   the fix's is left, and the entry goes: only a reading that shows the original removes an
+    ///   entry;
     /// - one that holds neither a value the fix wrote (the last or an earlier one, whose write may
     ///   have failed) nor the original: the user's choice, never written again (`leftAlone`).
     /// Returns how many were marked now; the caller saves `originals` whenever they changed.
@@ -645,13 +659,19 @@ public enum DNSFollow {
         -> (originals: HelperOriginals, leftAlone: Int) {
         var out = originals
         var marked = 0
-        for (name, entry) in originals.dnsServers where !entry.leftAlone {
+        for (name, var entry) in originals.dnsServers {
             guard let found = services.first(where: { $0.name == name && $0.physical })?.dns?.normalized else { continue }
+            if entry.leftAlone {
+                guard entry.holdsOurs(found) else { continue }
+                entry.leftAlone = false
+                out.dnsServers[name] = entry
+            }
             if found == entry.ours.normalized {
                 if entry.original.normalized == found {
                     out.forgetDNS(service: name)
-                } else if !entry.earlierOurs.isEmpty {
-                    out.dnsServers[name]?.earlierOurs = []
+                } else {
+                    let kept = entry.earlierOurs.filter(pointsAtThisMac)
+                    if kept != entry.earlierOurs { out.dnsServers[name]?.earlierOurs = kept }
                 }
             } else if !entry.holdsOurs(found) && found != entry.original.normalized {
                 out.markDNSLeftAlone(service: name)
@@ -662,10 +682,11 @@ public enum DNSFollow {
     }
 
     /// The steps that put the recorded settings back, three-way (`FixPlan.restore`). Entries the
-    /// user changed while the fix stood are not in it: `finishRestore` forgets them.
+    /// user changed while the fix stood are not in it (`finishRestore` forgets them), unless their
+    /// service holds a value of the fix's again (`HelperFixes.fixRecord`).
     public static func restorePlan(originals: HelperOriginals, current: FixFacts) -> FixRestore {
         var mine = HelperOriginals()
-        mine.dnsServers = originals.dnsServers.filter { !$0.value.leftAlone }
+        mine.dnsServers = originals.dnsServers
         let record = HelperFixes.fixRecord(originals: mine, current: current)
         return FixPlan.restore(record: record, current: current, fixes: [.systemDNSFollowsVPN])
     }
@@ -676,7 +697,9 @@ public enum DNSFollow {
     /// are forgotten only by a restore whose `reason` forgets them (`forgetsUsersSettings`: the fix
     /// turned off, protection off); any other restore, and one that does not say why, keeps them
     /// the user's (`leftAlone`), never written while the fix stays wanted. An unreadable one stays
-    /// on record. Returns how many were the user's, for the log.
+    /// on record. One left to the user that the plan puts back (its service held a value of the
+    /// fix's at the plan's reading) is the fix's again: never forgotten unless settled. Returns how
+    /// many were the user's, for the log.
     @discardableResult
     public static func finishRestore(_ plan: FixRestore, settled: [FixTarget], originals: inout HelperOriginals,
                                      reason: DNSFollowRestoreReason? = nil) -> Int {
@@ -691,11 +714,44 @@ public enum DNSFollow {
             users += 1
         }
         for (service, entry) in originals.dnsServers where entry.leftAlone {
-            if plan.conflicts.contains(where: { $0.target == .dnsServers(service: service) }) { continue }
+            let target = FixTarget.dnsServers(service: service)
+            if plan.conflicts.contains(where: { $0.target == target }) { continue }
+            if plan.steps.contains(where: { $0.target == target }) {
+                originals.dnsServers[service]?.leftAlone = false
+                continue
+            }
             if forgetUsers { originals.forgetDNS(service: service) }
             users += 1
         }
         return users
+    }
+
+    /// The services left to the user (`leftAlone`) that hold no value of the fix's now: theirs,
+    /// nothing to put back, and what a restore of everything (restore-all, uninstall) forgets. One
+    /// that holds a value of the fix's is the fix's to put back, and stays on record until it reads
+    /// as its original. In the order of their names.
+    public static func usersSettings(originals: HelperOriginals, current: FixFacts) -> [String] {
+        originals.dnsServers.filter { service, entry in
+            guard entry.leftAlone else { return false }
+            guard let found = current.value(of: .dnsServers(service: service)).flatMap(DNSSetting.init(fixValue:)) else { return true }
+            return !entry.holdsOurs(found)
+        }
+        .map(\.key).sorted()
+    }
+
+    /// The steps of an apply that may be written: only those whose original is on record
+    /// (`HelperFixes.originalsKept`), and none when the record holding them could not be saved: a
+    /// write the helper could not undo after an unclean exit is never made.
+    public static func stepsToWrite(_ steps: [FixStep], originals: HelperOriginals, recordSaved: Bool) -> [FixStep] {
+        guard recordSaved else { return [] }
+        return HelperFixes.originalsKept(for: steps, in: originals)
+    }
+
+    /// Whether a setting points at a resolver on this Mac (a loopback or wildcard address): one
+    /// that goes with the process that runs it.
+    static func pointsAtThisMac(_ setting: DNSSetting) -> Bool {
+        guard case .manual(let servers) = setting else { return false }
+        return servers.contains(where: onThisMac)
     }
 
     // MARK: Text

@@ -123,10 +123,13 @@ final class DNSFollowFixTests: XCTestCase {
             XCTAssertEqual(HelperFixes.fixRecord(originals: originals, current: current).entry(for: .dnsServers(service: wifiName))?.ours,
                            .list([held]), "restore-all sees it as the fix's own too")
         }
-        // The latest read back: the earlier values are no longer in place, and are no longer the fix's.
+        // The latest read back: the earlier values are no longer in place, and are no longer the
+        // fix's, but for the resolver on this Mac: software that puts back what it found can put
+        // it back, and it goes with its client (round 2 of the review).
         let taken = DNSFollow.reconcile(originals: originals, services: [wifi(.manual(["198.18.0.3"]))]).originals
-        XCTAssertEqual(taken.dnsServers[wifiName]?.earlierOurs, [])
-        XCTAssertEqual(DNSFollow.reconcile(originals: taken, services: [wifi(.manual(["127.0.0.1"]))]).leftAlone, 1)
+        XCTAssertEqual(taken.dnsServers[wifiName]?.earlierOurs, [.manual(["127.0.0.1"])])
+        XCTAssertEqual(DNSFollow.reconcile(originals: taken, services: [wifi(.manual(["127.0.0.1"]))]).leftAlone, 0)
+        XCTAssertEqual(DNSFollow.reconcile(originals: taken, services: [wifi(.manual(["198.18.0.2"]))]).leftAlone, 1)
         // The earlier values are kept on disk, and an entry without them is the same bytes as before.
         let data = try JSONEncoder().encode(originals)
         XCTAssertEqual(try JSONDecoder().decode(HelperOriginals.self, from: data), originals)

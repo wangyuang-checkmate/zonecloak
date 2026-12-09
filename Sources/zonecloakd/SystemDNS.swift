@@ -150,14 +150,21 @@ extension Helper {
         guard let services = services else { return nil }
         let physical = services.filter(\.physical)
         // Also forgets the fix's earlier values once its last one reads as written, and an entry
-        // whose service reads as its original with nothing of the fix's left: saved at once.
+        // whose service reads as its original with nothing of the fix's left, and makes a setting
+        // left to the user the fix's again once it holds a value of the fix's: saved at once.
         let reconciled = DNSFollow.reconcile(originals: record.originals, services: physical)
+        let ownAgain = record.originals.dnsServers.filter { service, entry in
+            entry.leftAlone && reconciled.originals.dnsServers[service].map { !$0.leftAlone } == true
+        }.count
         if reconciled.originals != record.originals {
             record.originals = reconciled.originals
             saveRecord()
         }
         if reconciled.leftAlone > 0 {
             log.write("dns-follow: \(reconciled.leftAlone) setting(s) changed by someone else: left alone")
+        }
+        if ownAgain > 0 {
+            log.write("dns-follow: \(ownAgain) setting(s) left alone hold the fix's value again: the fix's to put back")
         }
         let input = DNSFollowInput(now: now, wanted: fixState.isWanted(.systemDNSFollowsVPN), protectionEnabled: record.enabled,
                                    probation: updateProbation, stopping: stopping,
@@ -172,11 +179,16 @@ extension Helper {
         var look = DNSFollowLook(decision: decision, input: input, current: current)
         switch decision {
         case .apply:
-            // Record before write.
+            // Record before write, on disk: saved at every apply, whether or not this one recorded
+            // anything (an earlier save may have failed). Nothing is written whose original is not
+            // on disk: after an unclean exit, the record is all that puts a setting back. The
+            // steps not written count as failed writes: the status stays pending, then cannot.
             let steps = DNSFollow.steps(decision, input: input)
-            if HelperFixes.keepOriginals(of: steps, facts: current, in: &record.originals, at: now) { saveRecord() }
+            HelperFixes.keepOriginals(of: steps, facts: current, in: &record.originals, at: now)
+            let saved = steps.isEmpty || saveRecord()
+            if !saved { log.write("dns-follow: the record could not be saved: nothing written") }
             look.planned = steps.count
-            look.steps = HelperFixes.originalsKept(for: steps, in: record.originals)
+            look.steps = DNSFollow.stepsToWrite(steps, originals: record.originals, recordSaved: saved)
         case .restore:
             let plan = DNSFollow.restorePlan(originals: record.originals, current: current)
             look.restore = plan

@@ -262,11 +262,16 @@ final class Helper {
         }
     }
 
-    func saveRecord() {
+    /// Writes the record to disk; `false` (and a line in the log) when it could not be. A caller
+    /// that is about to change a setting whose original it holds checks it: nothing is changed
+    /// whose original is not on disk (`DNSFollow.stepsToWrite`).
+    @discardableResult
+    func saveRecord() -> Bool {
         guard let data = try? record.encoded(), RootFiles.write(data, to: HelperNames.recordFile) else {
             log.write("the record could not be saved")
-            return
+            return false
         }
+        return true
     }
 
     /// The fixes' state; a helper that has none yet (a fresh install) starts from

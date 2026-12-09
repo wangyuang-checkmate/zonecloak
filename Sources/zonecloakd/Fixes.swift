@@ -144,9 +144,10 @@ extension Helper {
                     saveRecord()
                 }
                 // The system DNS settings the user changed while the fix stood (0.4.4) are the
-                // user's: nothing to put back, and nothing left on record of them.
+                // user's: nothing to put back, and nothing left on record of them. Not one that
+                // holds a value of the fix's (a write back failed): its original stays on record.
                 if chosen.contains(.systemDNSFollowsVPN) {
-                    let users = record.originals.dnsServers.filter { $0.value.leftAlone }.map(\.key)
+                    let users = DNSFollow.usersSettings(originals: record.originals, current: current)
                     for service in users { record.originals.forgetDNS(service: service) }
                     if !users.isEmpty {
                         saveRecord()

@@ -791,7 +791,8 @@ wait_new_helper() {
 #  4. A list set by hand (with 127.0.0.1 in it, so that its servers do not all go into the tunnel and
 #     the target is the client's resolver again) comes back as the same list.
 #  5. A setting the user changes while the fix stands is left as it is, then and at the restore, and
-#     the helper counts it.
+#     the helper counts it; once it holds the fix's value again, it is the fix's again, and the
+#     drop puts the original back.
 #  6. Servers set by hand that go into the tunnel: in effect, by them as they are (DNSFollow's source
 #     A) or by the client's resolver, recorded as a fact; the user's setting comes back either way.
 #  7. The helper stopped by launchd (SIGTERM) puts the settings back as it stops, and applies them
@@ -855,6 +856,20 @@ z3_dns_follow() {
   [ "$(dns_of "$dns_service")" = 192.0.2.77 ] || { echo "the user's own setting was written over while the fix stood"; bad=1; }
   [ "$(helper_log_count 'dns-follow: [1-9][0-9]* setting.s. changed by someone else')" -gt 0 ] \
     || { echo "the helper did not note the setting it leaves to the user"; bad=1; }
+  #    The fix's own value put back on it (a client that restores what it found, or the user
+  #    undoing a change): the fix's again, and the drop puts the original back, never leaving the
+  #    service on the client's resolver.
+  sudo -n networksetup -setdnsservers "$dns_service" 127.0.0.1 || bad=1
+  wait_log_count 'dns-follow: [1-9][0-9]* setting.s. left alone hold the fix.s value again' 0 30 \
+    || { echo "the helper did not take back a setting that holds the fix's value again"; bad=1; }
+  stop_client
+  wait_dns "$dns_follow_limit" own-again-back --same "$work/dns-orig2.json" \
+    || { echo "a setting that held the fix's value again was not put back at the drop"; bad=1; }
+  start_client "Z3 Node A" || { dns_follow_put_back "$fixes_before"; return 1; }
+  wait_dns 30 user-on-again --all 127.0.0.1 || bad=1
+  sudo -n networksetup -setdnsservers "$dns_service" 192.0.2.77 || bad=1
+  sleep 15
+  [ "$(dns_of "$dns_service")" = 192.0.2.77 ] || { echo "the user's own setting was written over while the fix stood"; bad=1; }
   stop_client
   wait_dns "$dns_follow_limit" user-back --same "$work/dns-orig2.json" --service "$dns_service" --value 192.0.2.77 \
     || { echo "the user's own setting was not left as it was at the restore, or another service did not come back"; bad=1; }

@@ -2301,6 +2301,10 @@ class Z3DNSFollowScenarioTests(unittest.TestCase):
                  # The user's change is noted and left alone through the drop and the client's
                  # return; turning the fix off forgets it and leaves the setting as the user made it.
                  "setting.s. changed by someone else",
+                 # Holding the fix's value again, it is the fix's again: put back at the drop.
+                 '-setdnsservers "$dns_service" 127.0.0.1',
+                 "setting.s. left alone hold the fix.s value again",
+                 'wait_dns "$dns_follow_limit" own-again-back --same "$work/dns-orig2.json"',
                  '--service "$dns_service" --value 192.0.2.77',
                  'start_client "Z3 Node A"',
                  "written over once the client was back",
