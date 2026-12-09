@@ -40,6 +40,8 @@ final class WindowDriver {
     private var language: Language?
     /// The window, for the panel that picks an app.
     var window: () -> NSWindow? = { nil }
+    /// "About ZoneCloak…" on the Settings page (0.4.2).
+    var onShowAbout: (() -> Void)?
 
     init(state: @escaping State, perform: @escaping Perform) {
         self.state = state
@@ -166,6 +168,12 @@ final class WindowDriver {
         return nil
     }
 
+    /// Clicks made on the window's behalf, as if in it: the About window's "Check for Updates"
+    /// (`AboutContent.windowActions(for:)`), with the question it asks outside the VPN.
+    func click(_ actions: [WindowAction]) {
+        for action in actions { clicked(action) }
+    }
+
     /// The app's own "Quit" menu item: the same question the button in the window asks.
     func askToQuit() {
         // A question that is still open gives way: the newest wish is the one that is asked about.
@@ -217,6 +225,8 @@ final class WindowDriver {
             NSWorkspace.shared.open(URL(fileURLWithPath: path, isDirectory: true))
         case .pickApp:
             pickApp()
+        case .showAbout:
+            onShowAbout?()
         case .adminRequest, .runSelfTest, .checkExit, .checkAgentJob, .restoreAgentJob, .relaunch, .dismissMigrationNotes, .service, .setAutomation,
              .setUpdateMode, .update, .connectClient:
             guard sample == nil else {

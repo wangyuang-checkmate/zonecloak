@@ -24,6 +24,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusMenu: StatusMenu!
     private var windowDriver: WindowDriver!
     private var mainWindow: MainWindowController!
+    /// "About ZoneCloak" (0.4.2), and the language a test asked it in (`nil`: the agent's).
+    private var aboutWindow: AboutWindowController!
+    private var aboutLanguage: Language?
     /// 0.4.0: the user's notifications, the updater (its host is held here: the coordinator holds
     /// it unowned) and what the agent does by itself.
     private var notifier: Notifier!
@@ -146,6 +149,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let fileLog: FileLog = log
         mainWindow = MainWindowController(model: windowDriver.model, home: store.home, log: { fileLog.write($0) })
         windowDriver.window = { [weak self] in self?.mainWindow.nsWindow }
+        aboutWindow = AboutWindowController(content: aboutContent(), home: store.home)
+        aboutWindow.onCheckForUpdates = { [weak self] in self?.checkForUpdatesFromAbout() }
+        windowDriver.onShowAbout = { [weak self] in self?.showAbout(WindowRequest(about: true), completion: { _ in }) }
         // Coming back to the window after a while: what it shows may be stale.
         // The window in front or gone: what may be notified changes with it (`NotificationPolicy`).
         mainWindow.onFocus = { [weak self] in
@@ -161,6 +167,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusMenu = StatusMenu(state: { bridge.state() })
         statusMenu.onOpenWindow = { [weak self] in self?.showWindow(WindowRequest(), completion: { _ in }) }
         statusMenu.onQuit = { [weak self] in self?.agent.beginQuit(handover: false) {} }
+        statusMenu.onShowAbout = { [weak self] in self?.showAbout(WindowRequest(about: true), completion: { _ in }) }
         host.onShowWindow = { [weak self] request, completion in
             MainActor.assumeIsolated {
                 guard let self = self else { return completion("") }
@@ -198,10 +205,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 guard let self = self else { return }
                 self.statusMenu.refresh()
                 if self.mainWindow.isVisible { self.windowDriver.refresh() }
+                if self.aboutWindow.isVisible { self.aboutWindow.update(self.aboutContent(language: self.aboutLanguage)) }
                 self.automation.changed()
             }
         }
-        MainMenu.install(language: agent.language, target: self, quit: #selector(quitFromMenu(_:)))
+        MainMenu.install(language: agent.language, target: self, quit: #selector(quitFromMenu(_:)), about: #selector(aboutFromMenu(_:)))
 
         observe()
         log.write("\(how), version \(version), process \(getpid()), waited \(waited) s for the state directory")
@@ -262,6 +270,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 guard let self = self else { return }
                 self.statusMenu.refresh()
                 if self.mainWindow.isVisible { self.windowDriver.refresh() }
+                if self.aboutWindow.isVisible { self.aboutWindow.update(self.aboutContent(language: self.aboutLanguage)) }
             }
         }
         updateHost.onNotice = { [weak self] notice in
@@ -335,6 +344,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool { true }
 
     private func showWindow(_ request: WindowRequest, completion: @escaping (String) -> Void) {
+        // `debug about` (0.4.2): the About window, not the main one.
+        if request.about { return showAbout(request, completion: completion) }
         if request.close {
             mainWindow.close()
         } else {
@@ -358,6 +369,50 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 completion(self?.mainWindow.facts(name: name, extra: ["statusItem": item]) ?? "{}")
             }
         }
+    }
+
+    // MARK: About ZoneCloak (0.4.2)
+
+    /// What the About window says now: in the language asked for (the agent's otherwise), and
+    /// whether a check for updates can start.
+    private func aboutContent(language: Language? = nil) -> AboutContent {
+        let state = bridge.state()
+        return AboutContent.build(language: language ?? state.language, version: CommandLineTool.version,
+                                  build: Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String,
+                                  repository: CommandLineTool.repository, canCheckForUpdates: state.update.canCheck)
+    }
+
+    /// Shows (or closes) the About window. A test (`debug about`) names a language and an
+    /// appearance and gets the facts of what is on the screen; a person gets the agent's language
+    /// and the system's appearance.
+    private func showAbout(_ request: WindowRequest, completion: @escaping (String) -> Void) {
+        aboutLanguage = request.wantsFacts ? request.language : nil
+        if request.close {
+            aboutWindow.close()
+        } else {
+            aboutWindow.show(aboutContent(language: aboutLanguage), dark: request.wantsFacts ? request.dark : nil)
+        }
+        guard request.wantsFacts else { return completion("") }
+        // The pictures are named as the gallery names its shots: about-<lang>[-dark].
+        var name = "about-" + ((aboutLanguage ?? agent.language) == .zhHans ? "zh" : "en")
+        if request.dark { name += "-dark" }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
+            MainActor.assumeIsolated {
+                completion(self?.aboutWindow.facts(name: name) ?? "{}")
+            }
+        }
+    }
+
+    /// "Check for Updates" in the About window: the Settings page's own check, which asks first
+    /// when the request would go out without the VPN (`AboutContent.windowActions(for:)`).
+    private func checkForUpdatesFromAbout() {
+        showWindow(WindowRequest(page: .settings), completion: { _ in })
+        windowDriver.click(AboutContent.windowActions(for: .checkForUpdates))
+    }
+
+    /// "About ZoneCloak" in the app's own menu.
+    @objc private func aboutFromMenu(_ sender: Any?) {
+        showAbout(WindowRequest(about: true), completion: { _ in })
     }
 
     /// "Quit ZoneCloak" in the app's own menu: the window asks first, as its own button does.

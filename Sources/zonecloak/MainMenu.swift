@@ -6,14 +6,21 @@ import ZCCore
 /// nothing in the window's text fields.
 @MainActor
 enum MainMenu {
-    /// - Parameter quit: what "Quit ZoneCloak" does. Not the application's own terminate: the
-    ///   tool finishes what is under way and takes its changes back before it goes.
-    static func install(language: Language, target: AnyObject, quit: Selector) {
+    /// - Parameters:
+    ///   - quit: what "Quit ZoneCloak" does. Not the application's own terminate: the tool
+    ///     finishes what is under way and takes its changes back before it goes.
+    ///   - about: what "About ZoneCloak" does (0.4.2): the first item, with a separator under it.
+    static func install(language: Language, target: AnyObject, quit: Selector, about: Selector? = nil) {
         func t(_ key: StringKey) -> String { Strings.text(key, language) }
         let main = NSMenu(title: "ZoneCloak")
 
         let appItem = NSMenuItem(title: "ZoneCloak", action: nil, keyEquivalent: "")
         let app = NSMenu(title: "ZoneCloak")
+        if let about = about {
+            let aboutItem = app.addItem(withTitle: t(.abAppMenuItem), action: about, keyEquivalent: "")
+            aboutItem.target = target
+            app.addItem(NSMenuItem.separator())
+        }
         app.addItem(withTitle: t(.appMenuHide), action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         app.addItem(NSMenuItem.separator())
         let quitItem = app.addItem(withTitle: t(.appMenuQuit), action: quit, keyEquivalent: "q")
