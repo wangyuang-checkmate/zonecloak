@@ -1,0 +1,38 @@
+Overview (1) | Apps | Time Zone | Privacy Check | [Settings]
+# Settings
+
+## Protection
+(on) Pause protected apps when the VPN can't be verified
+(on) Notifications
+(on) Restart apps automatically after the time zone changes
+  Only apps in the background with no unsaved work.
+
+## Region Format
+Current region: United States
+  (i) Includes number and date formats, units such as °C or °F, the first day of the week and the region of your preferred languages. Apps opened before a change may need a restart. Your settings come back when you uninstall.
+  (Number, date and unit formats follow your VPN location. Your language doesn't change.)
+
+## Software Update
+When an update is available: <Install automatically> | Notify me | Don't check
+  (i) Updates are downloaded from GitHub and verified before they're installed. Nothing that identifies your Mac is sent. No password is needed.
+Status: Couldn't download 9.0.2. ZoneCloak will try again later.
+The VPN isn't connected. Automatic checks and downloads wait until it is
+[Check Now] [Install]
+
+Appearance: <System> | Light | Dark
+
+## About ZoneCloak
+Version: 9.0.0
+[About ZoneCloak] [View Releases]
+
+[Uninstall ZoneCloak…] [Quit ZoneCloak…]
+  (ZoneCloak reopens automatically. To stop protection, turn it off above.)
+
+## Uninstall ZoneCloak (sheet)
+Restores the settings ZoneCloak changed and removes ZoneCloak Helper. Run this command in Terminal. It asks for your password once.
+| curl -fsSL https://github.com/wangyuang-checkmate/zonecloak/releases/download/v9.0.0/uninstall.sh | bash
+[Copy Command] [Done]
+
+? Check Without the VPN?
+  This request won't go through the VPN, so GitHub will see your real IP address.
+  [Continue] [Cancel]

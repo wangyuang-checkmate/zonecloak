@@ -1,0 +1,34 @@
+[Overview] | Apps | Time Zone | Privacy Check | Settings
+# Overview
+!! A test trust root is in use. Use this Mac for testing only.
+
+~ paused: Protected Apps Are Paused
+  Your VPN location hasn't been verified yet. Your Mac's time zone doesn't match your VPN location. Apps resume where they left off once this is resolved.
+
+## Issues
+[Turn Off Protection…]
+
+## Connection
+VPN location: Checking…  [Check Now]
+VPN client: ClashX Meta
+Time zone: Follows VPN location
+> Details
+  State: Checking…
+  Mode: Global · TUN On
+  DNS mode: Fake-IP
+
+Privacy Fixes · 4 of 6 applied ›
+  [Applied] Location Services off
+    Apps can't ask where your Mac is. Find My can't locate it either.
+  [Applied] Stored city removed
+    Apps can no longer read the city macOS stored.
+  [Applied] Generic computer name
+    Your computer name and host names show the model, not your name.
+  [Pending] IPv6 off on Wi‑Fi and Ethernet
+    Applied only while Wi‑Fi or Ethernet has a public IPv6 address from your provider and the network has IPv4. That isn't the case now.
+  [Pending] Region format follows VPN location
+    Applied once the country of your VPN location is known.
+  [Applied] Wi‑Fi name hidden from ipconfig
+    ipconfig doesn't show the name of your Wi‑Fi network.
+  [Off] System DNS follows the VPN  [Turn On…]
+    When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
