@@ -723,6 +723,22 @@ final class AgentInstallationTests: XCTestCase {
         XCTAssertEqual(agent.jobStanding, .noJobFile)
     }
 
+    func testTheClickLooksAtLaunchdBeforeItWritesOverTheJob() {
+        // Review (review/job-fix-tests): the job was missing at this copy's last look, which comes
+        // once a minute while nothing changes. Since then the installer has run again: launchd has
+        // the job, from the installer's file, and runs its agent. The click must not write this
+        // copy's rendering over the installer's file (which differs when the installer was given a
+        // ZC_HOME this copy does not have) on the strength of a look that no longer holds.
+        host.agentJob = missingJob
+        let agent = service()
+        advance(agent, 10)
+        XCTAssertEqual(agent.jobStanding, .noJobFile)
+        host.agentJob = launchdsJob(running: true)
+        XCTAssertEqual(agent.restoreAgentJob(), .refused(.jobNotMissing))
+        XCTAssertEqual(host.jobFileWrites.count, 0)
+        XCTAssertEqual(host.pathBootstraps, [])
+    }
+
     func testARefusalThatPassesDoesNotKeepThisCopyTheAgent() {
         // The installer took the job out of launchd between this copy's look and its kickstart,
         // and put it back: the refusal was of that moment (second review round).
