@@ -103,7 +103,7 @@ public enum WindowModel {
         }
         return WindowContent(page: ui.page, navigation: page.navigation(), heading: heading, subheading: subheading,
                              banners: banners, sections: sections, message: message,
-                             confirmation: ui.pending.flatMap { page.confirmation(for: $0) })
+                             confirmation: ui.pending.flatMap { page.confirmation(for: $0) }, status: page.statusSummary())
     }
 
     /// The page new versions are published on, from what the build says about where it came
@@ -713,7 +713,7 @@ struct Page {
         if headline == .notInstalled, let command = installCommand {
             statusRows.append(.text(TextItem(id: "overview.status.command", text: command)))
         }
-        var sections = [WindowSection(id: "overview.status", rows: statusRows)]
+        var sections = [WindowSection(id: "overview.status", rows: statusRows, hero: true)]
         if !input.migrationNotes.isEmpty { sections.append(migration()) }
         if let card = updateCard() { sections.append(card) }
         if input.protection.helperReachable && input.protection.enabled && !input.protection.reasons.isEmpty {
@@ -1055,11 +1055,13 @@ struct Page {
         let state: StringKey
         switch shown {
         case .confirmed(let zone):
-            rows.append(.value(ValueItem(id: "overview.exit.zone", label: t(.exitZoneLabel), value: zoneFull(zone))))
+            rows.append(.value(ValueItem(id: "overview.exit.zone", label: t(.exitZoneLabel), value: zoneFull(zone), zone: zone)))
             state = .exConfirmed
             measured = true
         case .manual(let zone):
-            if let zone = zone { rows.append(.value(ValueItem(id: "overview.exit.zone", label: t(.exitZoneLabel), value: zoneFull(zone)))) }
+            if let zone = zone {
+                rows.append(.value(ValueItem(id: "overview.exit.zone", label: t(.exitZoneLabel), value: zoneFull(zone), zone: zone)))
+            }
             state = .exManual
         case .checking: state = .exChecking
         case .notChecked: state = .exNotChecked
@@ -1426,7 +1428,7 @@ struct Page {
         }
         if let helper = helper {
             current.append(.value(ValueItem(id: "zone.accepted", label: t(.zoneAcceptedLabel),
-                                            value: accepted.map(zoneFull) ?? t(.zoneNoneYet))))
+                                            value: accepted.map(zoneFull) ?? t(.zoneNoneYet), zone: accepted)))
             let how: StringKey
             switch helper.following {
             case .following: how = .zoneFollowing
@@ -1448,7 +1450,7 @@ struct Page {
         func item(_ zone: ZoneID, _ label: String) -> WindowRow {
             let selected = manual.map { ZoneCatalog.equivalent($0, zone) } ?? false
             return .zone(ZoneItem(id: "zone.pick.\(WindowModel.zoneKey(zone))", title: label, detail: zoneLine(zone),
-                                  selected: selected, enabled: canAsk, action: .setManualZone(zone)))
+                                  selected: selected, enabled: canAsk, action: .setManualZone(zone), zone: zone))
         }
         var rows: [WindowRow] = [
             .note(NoteItem(id: "zone.manual.about", text: t(.zoneManualAbout))),

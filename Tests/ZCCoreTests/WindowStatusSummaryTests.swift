@@ -129,19 +129,13 @@ final class WindowStatusSummaryTests: XCTestCase {
 
     // MARK: The menu
 
-    func testTheMenuNamesTheZoneTheOverviewNames() throws {
+    func testTheMenuHeaderCarriesTheEmblemAndStillNoZone() throws {
+        // The header is the menu's first item, as before; the zone stays the window's only
+        // (MenuModel03Tests.testTheMenuNeverNamesAZone).
         let configured = try XCTUnwrap(S.menu("configured", language: .en))
-        XCTAssertEqual(MenuModel.render(configured).prefix(3), ["ZoneCloak: protected", "VPN exit: Tokyo · UTC+9", "---"])
-        XCTAssertEqual(configured[1].kind, .note)
-        let zh = try XCTUnwrap(S.menu("configured", language: .zhHans))
-        XCTAssertEqual(MenuModel.render(zh)[1], "VPN 出口：东京 · UTC+9")
-        for name in ["frozen", "fresh", "connecting", "notInstalled", "direct"] {
-            let lines = MenuModel.render(try XCTUnwrap(S.menu(name, language: .en)))
-            XCTAssertFalse(lines.contains { $0.hasPrefix("VPN exit:") }, name)
-        }
-    }
-
-    func testTheMenuHeaderCarriesTheEmblem() {
+        XCTAssertEqual(MenuModel.render(configured).prefix(2), ["ZoneCloak: protected", "---"])
+        XCTAssertEqual(configured.first?.kind, .header)
+        XCTAssertEqual(configured.first?.command, .openWindow)
         guard let made = S.sample("frozen") else { return XCTFail("no sample") }
         XCTAssertEqual(MenuModel.summary(made.input).emblem, .frozen)
         XCTAssertEqual(MenuModel.summary(made.input), WindowModel.build(made.input, ui: WindowUIState()).status)

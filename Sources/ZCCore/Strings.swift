@@ -889,6 +889,21 @@ public enum StringKey: String, CaseIterable, Sendable {
     case protectionOffDetailFree
 
     // (automation keys go above this line)
+
+    // MARK: 0.4.2 — the redesigned window and menu. The texts are in StringsDesign.swift.
+
+    case pillProtected
+    case pillFrozen
+    case pillResuming
+    case pillConnecting
+    case pillOff
+    case pillNoApps
+    case pillEnding
+    case pillNotInstalled
+    case pillNoHelper
+    case heroZoneManual
+    case copyCommandHelp
+    // (redesign keys go above this line)
 }
 
 public enum Strings {

@@ -2,6 +2,7 @@
 [Overview] | Apps | Time Zone | Self-check | Settings
 # Overview
 
+~ Protected · VPN exit: Tokyo · UTC+9
 + Protected
   The protected apps are running, and everything ZoneCloak checks is in order: traffic goes through the VPN, and the system time zone is that of the VPN exit.
 
@@ -34,6 +35,7 @@ Fake-IP DNS: Yes: names are answered inside the VPN
 [Overview] | Apps | Time Zone | Self-check | Settings
 # Overview
 
+~ No apps yet
 ! No app is protected yet
   Add the apps that must not show where you are: ZoneCloak freezes them whenever the VPN exit is not verified.
   [Add Apps…]
@@ -67,6 +69,7 @@ Fake-IP DNS: Yes: names are answered inside the VPN
 [Overview (1)] | Apps | Time Zone | Self-check | Settings
 # Overview
 
+~ Frozen
 ! The protected apps are frozen
   They are paused, not quit: their windows stay as they are, and they go on where they stopped once everything below is in order.
   [Switch Protection Off…]
@@ -111,6 +114,7 @@ Fake-IP DNS: No: names are answered with real addresses
 [Overview] | Apps | Time Zone | Self-check | Settings
 # Overview
 
+~ Resuming · VPN exit: Tokyo · UTC+9
 … The protected apps go on in a moment
   Everything is in order again; ZoneCloak waits a few seconds to be sure before it lets them go on.
 
@@ -143,6 +147,7 @@ Fake-IP DNS: Yes: names are answered inside the VPN
 [Overview (1)] | Apps | Time Zone | Self-check | Settings
 # Overview
 
+~ Frozen
 !! The protected apps are frozen by ZoneCloak
   The system helper has not answered for a while, so ZoneCloak has paused the protected apps itself. They go on once the helper answers again and everything is in order. To let them go on now: allow the system helper again in Login Items, or run the uninstall command from the Settings page.
 
@@ -179,6 +184,7 @@ Fake-IP DNS: Yes: names are answered inside the VPN
 [Overview] | Apps | Time Zone | Self-check | Settings
 # Overview
 
+~ Connecting
 … Waiting for the system helper
   ZoneCloak has just started; the system helper has not answered yet.
 
@@ -199,6 +205,7 @@ Fake-IP DNS: Yes: names are answered inside the VPN
 [Overview] | Apps | Time Zone | Self-check | Settings
 # Overview
 
+~ Protection off · VPN exit: Tokyo · UTC+9
 ! Protection is off
   The protected apps are not frozen, whatever the VPN does. Switching protection on needs no password.
   [Turn On…]
@@ -232,6 +239,7 @@ Fake-IP DNS: Yes: names are answered inside the VPN
 [Overview (1)] | Apps | Time Zone | Self-check | Settings
 # Overview
 
+~ Protected · VPN exit: Tokyo · UTC+9
 + Protected
   The protected apps are running, and everything ZoneCloak checks is in order: traffic goes through the VPN, and the system time zone is that of the VPN exit.
 
@@ -269,6 +277,7 @@ Fake-IP DNS: Yes: names are answered inside the VPN
 [Overview (1)] | Apps | Time Zone | Self-check | Settings
 # Overview
 
+~ Protected · VPN exit: Tokyo · UTC+9
 + Protected
   The protected apps are running, and everything ZoneCloak checks is in order: traffic goes through the VPN, and the system time zone is that of the VPN exit.
 
@@ -310,6 +319,7 @@ Fake-IP DNS: Yes: names are answered inside the VPN
 [Overview (1)] | Apps | Time Zone | Self-check | Settings
 # Overview
 
+~ Frozen
 ! The protected apps are frozen
   They are paused, not quit: their windows stay as they are, and they go on where they stopped once everything below is in order.
   [Switch Protection Off…]
@@ -350,6 +360,7 @@ Fake-IP DNS: Yes: names are answered inside the VPN
 [Overview (1)] | Apps | Time Zone | Self-check | Settings
 # Overview
 
+~ Frozen
 ! The protected apps are frozen
   They are paused, not quit: their windows stay as they are, and they go on where they stopped once everything below is in order.
   [Switch Protection Off…]
@@ -422,6 +433,7 @@ Setting the zone by hand stops following the exit: the system zone stays this zo
 [Overview (1)] | Apps | Time Zone | Self-check | Settings
 # Overview
 
+~ Frozen
 ! The protected apps are frozen
   They are paused, not quit: their windows stay as they are, and they go on where they stopped once everything below is in order.
   [Switch Protection Off…]
@@ -463,6 +475,7 @@ Fake-IP DNS: Not known
 [Overview] | Apps | Time Zone | Self-check | Settings
 # Overview
 
+~ Frozen
 ! The protected apps are frozen
   They are paused, not quit: their windows stay as they are, and they go on where they stopped once everything below is in order.
   [Switch Protection Off…]
@@ -499,6 +512,7 @@ Fake-IP DNS: Yes: names are answered inside the VPN
 [Overview (1)] | Apps | Time Zone | Self-check | Settings
 # Overview
 
+~ Frozen · VPN exit: Tokyo · UTC+9
 ! The protected apps are frozen
   They are paused, not quit: their windows stay as they are, and they go on where they stopped once everything below is in order.
   [Switch Protection Off…]
@@ -541,6 +555,7 @@ Fake-IP DNS: Yes: names are answered inside the VPN
 [Overview (1)] | Apps | Time Zone | Self-check | Settings
 # Overview
 
+~ Frozen
 ! The protected apps are frozen
   They are paused, not quit: their windows stay as they are, and they go on where they stopped once everything below is in order.
   [Switch Protection Off…]
@@ -583,6 +598,7 @@ Fake-IP DNS: Not known
 [Overview (1)] | Apps | Time Zone | Self-check | Settings
 # Overview
 
+~ Protected · VPN exit: Tokyo · UTC+9
 + Protected
   The protected apps are running, and everything ZoneCloak checks is in order: traffic goes through the VPN, and the system time zone is that of the VPN exit.
 
@@ -620,6 +636,7 @@ Fake-IP DNS: Yes: names are answered inside the VPN
 [Overview] | Apps | Time Zone | Self-check | Settings
 # Overview
 
+~ Protected · VPN exit: Tokyo · UTC+9
 + Protected
   The protected apps are running, and everything ZoneCloak checks is in order: traffic goes through the VPN, and the system time zone is that of the VPN exit.
 
@@ -654,6 +671,7 @@ Fake-IP DNS: Yes: names are answered inside the VPN
 [Overview] | Apps | Time Zone | Self-check | Settings
 # Overview
 
+~ Protected · VPN exit: Tokyo · UTC+9
 + Protected
   The protected apps are running, and everything ZoneCloak checks is in order: traffic goes through the VPN, and the system time zone is that of the VPN exit.
 
@@ -1160,6 +1178,7 @@ Notes
 [Overview (1)] | Apps | Time Zone | Self-check | Settings
 # Overview
 
+~ Not installed
 !! ZoneCloak is not installed
   This copy of ZoneCloak has no system helper (it was opened from the downloaded archive, for example), so it can neither set the time zone nor freeze apps. Run the install command below in Terminal (without sudo). Once ZoneCloak is installed, this copy quits by itself and the installed ZoneCloak opens its window.
 | curl -fsSL https://github.com/example/zonecloak/releases/download/v0.3.0/install.sh | bash
@@ -1182,6 +1201,7 @@ Fake-IP DNS: Yes: names are answered inside the VPN
 [Overview (1)] | Apps | Time Zone | Self-check | Settings
 # Overview
 
+~ Helper silent
 !! The system helper does not answer
   Until it answers again, the time zone does not follow the exit and protection cannot be switched. Allow it in Login Items as described below.
 
@@ -1207,6 +1227,7 @@ Fake-IP DNS: Yes: names are answered inside the VPN
 [Overview] | Apps | Time Zone | Self-check | Settings
 # Overview
 
+~ Session ending · VPN exit: Tokyo · UTC+9
 ! Logging out, restarting or shutting down
   For up to three minutes the protected apps are not frozen, so that they can quit normally. If the logout was cancelled, protection comes back after those three minutes.
 
@@ -1239,6 +1260,7 @@ Fake-IP DNS: Yes: names are answered inside the VPN
 [Overview (1)] | Apps | Time Zone | Self-check | Settings
 # Overview
 
+~ Frozen
 ! The protected apps are frozen
   They are paused, not quit: their windows stay as they are, and they go on where they stopped once everything below is in order.
   [Switch Protection Off…]
@@ -1280,6 +1302,7 @@ Fake-IP DNS: Not known
 [Overview (1)] | Apps | Time Zone | Self-check | Settings
 # Overview
 
+~ Not installed
 !! ZoneCloak is not installed
   This copy of ZoneCloak has no system helper (it was opened from the downloaded archive, for example), so it can neither set the time zone nor freeze apps. Install it as described below.
 
@@ -1390,6 +1413,7 @@ Quitting does not stop the protection: the system starts ZoneCloak again by itse
 [Overview] | Apps | Time Zone | Self-check | Settings
 # Overview
 
+~ Protected · VPN exit: Tokyo · UTC+9
 + Protected
   The protected apps are running, and everything ZoneCloak checks is in order: traffic goes through the VPN, and the system time zone is that of the VPN exit.
 
@@ -1534,6 +1558,7 @@ Quitting does not stop the protection: the system starts ZoneCloak again by itse
 [Overview] | Apps | Time Zone | Self-check | Settings
 # Overview
 
+~ Protected · VPN exit: Tokyo · UTC+9
 + Protected
   The protected apps are running, and everything ZoneCloak checks is in order: traffic goes through the VPN, and the system time zone is that of the VPN exit.
 
@@ -1571,6 +1596,7 @@ Fake-IP DNS: Yes: names are answered inside the VPN
 [Overview] | Apps | Time Zone | Self-check | Settings
 # Overview
 
+~ Protected · VPN exit: Tokyo · UTC+9
 + Protected
   The protected apps are running, and everything ZoneCloak checks is in order: traffic goes through the VPN, and the system time zone is that of the VPN exit.
 
@@ -1850,6 +1876,7 @@ Setting the zone by hand stops following the exit: the system zone stays this zo
 [Overview] | Apps | Time Zone | Self-check | Settings
 # Overview
 
+~ Protected · VPN exit: Tokyo · UTC+9
 + Protected
   The protected apps are running, and everything ZoneCloak checks is in order: traffic goes through the VPN, and the system time zone is that of the VPN exit.
 
@@ -1882,6 +1909,7 @@ Fake-IP DNS: Yes: names are answered inside the VPN
 [Overview (1)] | Apps | Time Zone | Self-check | Settings
 # Overview
 
+~ Protected · VPN exit: Tokyo · UTC+9
 + Protected
   The protected apps are running, and everything ZoneCloak checks is in order: traffic goes through the VPN, and the system time zone is that of the VPN exit.
 
@@ -1919,6 +1947,7 @@ Fake-IP DNS: Yes: names are answered inside the VPN
 [Overview (1)] | Apps | Time Zone | Self-check | Settings
 # Overview
 
+~ Protected · VPN exit: Tokyo · UTC+9
 + Protected
   The protected apps are running, and everything ZoneCloak checks is in order: traffic goes through the VPN, and the system time zone is that of the VPN exit.
 
@@ -1956,6 +1985,7 @@ Fake-IP DNS: Yes: names are answered inside the VPN
 [Overview] | Apps | Time Zone | Self-check | Settings
 # Overview
 
+~ Protected · VPN exit: Tokyo · UTC+9
 + Protected
   The protected apps are running, and everything ZoneCloak checks is in order: traffic goes through the VPN, and the system time zone is that of the VPN exit.
 
@@ -1988,6 +2018,7 @@ Fake-IP DNS: Yes: names are answered inside the VPN
 [Overview (1)] | Apps | Time Zone | Self-check | Settings
 # Overview
 
+~ Protected · VPN exit: Tokyo · UTC+9
 + Protected
   The protected apps are running, and everything ZoneCloak checks is in order: traffic goes through the VPN, and the system time zone is that of the VPN exit.
 
@@ -2025,6 +2056,7 @@ Fake-IP DNS: Yes: names are answered inside the VPN
 [Overview (1)] | Apps | Time Zone | Self-check | Settings
 # Overview
 
+~ Protected · VPN exit: Tokyo · UTC+9
 + Protected
   The protected apps are running, and everything ZoneCloak checks is in order: traffic goes through the VPN, and the system time zone is that of the VPN exit.
 
