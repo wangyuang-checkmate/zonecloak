@@ -1,0 +1,9 @@
+== networksetup -listallhardwareports (port names only)
+Hardware Port: Ethernet
+Hardware Port: Ethernet Adapter (en1)
+== ioreg region-info
+      "region-info" = <4c4c2f4100000000000000000000000000000000000000000000000000000000>
+== sw_vers
+ProductName:		macOS
+ProductVersion:		15.8.2
+BuildVersion:		24H232

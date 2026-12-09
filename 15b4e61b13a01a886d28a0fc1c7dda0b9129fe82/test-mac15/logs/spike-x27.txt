@@ -1,0 +1,2 @@
+[13:59:33] verdict: L1 = PASS (what an ordinary app and a sandboxed one can read of the Mac's location signals is recorded)
+[14:00:01] verdict: L2 = PASS (System Settings photographed as the window's reference (4 pictures in shots/ref))
