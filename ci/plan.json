@@ -11,6 +11,16 @@
   ],
   "systems": [
     {
+      "id": "mac15",
+      "runner": "macos-15",
+      "timeout": 120
+    },
+    {
+      "id": "mac26",
+      "runner": "macos-26",
+      "timeout": 120
+    },
+    {
       "id": "mac27",
       "runner": "xcode-27",
       "timeout": 120
@@ -26,7 +36,7 @@
     "func textSelection\\("
   ],
   "update_from": {
-    "version": "0.4.0",
-    "install_sha256": "b634877f3579c3eea321764b2e5dc6ffb89257078a42c293d2e0e42295986450"
+    "version": "0.4.1",
+    "install_sha256": "6cd1fae0ade49ad3690b24782094d1bec6bb64b2ac319532d83e2291dd0da39e"
   }
 }

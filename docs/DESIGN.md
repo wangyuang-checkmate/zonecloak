@@ -672,10 +672,15 @@ DNS：
   - DNS 探测只向本机或经隧道路由的 DNS 服务器发一个随机名字的查询（`AgentReads`，`AgentSystem.swift`）；查路由不再连任何地址（上一节）。
   - 更新只连 GitHub 的几个主机（`UpdateTransport`），User-Agent 只有“ZoneCloak”；自动检查只在 `throughVPN` 时进行，在 VPN 之外手动检查先问（`WindowModel.updateGoesOffVPN`）。
   - VPN 客户端的控制接口只连回环地址或本机套接字（`LocalHTTP`），节点名与密钥不离开进程（第 8 节）。
-- 致谢只列 App 里确实带着的第三方数据：Sigstore 公开的 Fulcio 证书与 Rekor 公钥（`SigstoreTrust.swift`），以及由 Unicode CLDR release-49 生成的时区名称表（`ZoneLinks.swift`，Unicode 许可）。没有第三方代码。
+- 致谢只列 App 里确实带着的第三方数据：Sigstore 公开的 Fulcio 证书与 Rekor 公钥（`SigstoreTrust.swift`），以及由 Unicode CLDR release-49 生成的时区名称表（`ZoneLinks.swift`，Unicode 许可）。没有第三方代码。Unicode License V3 要求随副本附上它的版权与许可声明：仓库根目录的 `THIRD-PARTY-NOTICES.txt` 随 App 发布为 `Contents/Resources/THIRD-PARTY-NOTICES.txt`（评审发现）。
+- 权限提示与版权行的中文：`Contents/Resources/zh-Hans.lproj/InfoPlist.strings`（`NSAppleEventsUsageDescription`、`NSLocalNetworkUsageDescription`、`NSHumanReadableCopyright`；源文件在 `packaging/zh-Hans.lproj/`）。
+- “检查更新…”只在设置页有“更新”一节时可点（`WindowModel.offersUpdateCheck`：更新器空闲、且这份不是“没有安装”的那一种）；`reduce` 对 `.checkForUpdates` 用同一条判断，没安装的那份点了也不开始检查（评审发现）。
 - 测试命令：`zonecloak debug about [--lang zh|en] [--dark] [--close]`（`CLICommand.debugAbout`，只带语言和外观；`WindowRequest.about`），回答屏幕上的事实并画出窗口。图库（`ci/ui.sh` 的 `s_about`）拍 `about-en`、`about-zh`、`about-en-dark`、`about-zh-dark` 四张，并检查标题随语言、窗口不能改大小、包里有许可证文件。
 
-### 实测（0.4.2 的 CI，待跑）
+### 实测（0.4.2 的 CI）
+
+- macOS 27.0.1（run 48225602521，提交 68be5771）：92 步通过（只有“窗口里点按钮的管理员批准”照旧跳过，只能真实点击）。图标是分层格式（`Assets.car`、`CFBundleIconName`），程序坞里没有灰框；窗口各页中英、深浅色画齐，“关于”四张；路由套接字的答案与 `route -n get` 逐个一致（默认路由、IPv6 默认路由、DNS 服务器、两个公网地址）；打开窗口时没有出现本地网络提示。图库里的强调按钮画成灰色，只因为截图时窗口不是活动窗口（macOS 对不活动窗口的惯例）。
+- 以下是各步的判定规则：
 
 - 关于窗口（`ui.sh` 的图库）：四张图（中英、浅色与深色），标题随语言，不能改大小，包里有 `LICENSE.txt`。
 - 路由查询（`ui.sh`，场景一开始）：`zonecloak probe-routes` 对默认路由（IPv4、IPv6）、每个 DNS 服务器、`1.1.1.1` 与 `2606:4700:4700::1111` 各问一次路由套接字，再与 `route -n get` 对照；必须每个目标都有一行，答案不一致即失败；只有 `route -n get` 的输出读不懂时才只记录（输出原样写进日志）。
