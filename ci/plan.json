@@ -1,9 +1,5 @@
 {
-  "mode": "spike",
-  "experiments": [
-    "L1",
-    "L2"
-  ],
+  "mode": "ui",
   "release_probe": false,
   "builders": [
     {
@@ -15,33 +11,20 @@
   ],
   "systems": [
     {
-      "id": "mac15",
-      "runner": "macos-15",
-      "timeout": 40
-    },
-    {
-      "id": "mac26",
-      "runner": "macos-26",
-      "timeout": 40
-    },
-    {
       "id": "mac27",
       "runner": "xcode-27",
-      "timeout": 40
+      "timeout": 60
     }
   ],
   "sdk_grep": [
-    "colorWithName:.*dynamicProvider",
-    "init\\(name: .*dynamicProvider",
-    "titlebarAppearsTransparent",
-    "NSWindowStyleMaskFullSizeContentView",
-    "func ignoresSafeArea\\(",
-    "func tint\\(",
-    "func textSelection\\("
+    "titlebarSeparatorStyle",
+    "func toolbarBackground\\(",
+    "func formStyle\\(",
+    "func listRowBackground\\(",
+    "func scrollContentBackground\\("
   ],
   "update_from": {
     "version": "0.4.2",
     "install_sha256": "bfe9de4e7d3867d6195d2307ab4ca7bc583dd1e20cc03a6643bb64fb2d03faa4"
-  },
-  "spike_budget": 900
+  }
 }

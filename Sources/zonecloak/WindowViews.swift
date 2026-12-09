@@ -59,6 +59,9 @@ struct WindowRootView: View {
                     }
                 }
         }
+        // No bar of the toolbar's own over the content (0.4.4): the sidebar and the page run up
+        // to the window's top edge, with no line under the title.
+        .toolbarBackground(.hidden, for: .windowToolbar)
         .environment(\.windowLanguage, model.language)
     }
 }
@@ -115,33 +118,36 @@ private struct PageView: View {
     private var sheetShown: Bool { content.sheet.map { id in content.sections.contains { $0.sheet && $0.id == id } } ?? false }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Theme.Space.l) {
-                if let subheading = content.subheading {
-                    Text(verbatim: subheading)
-                        .font(Theme.Typo.description)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: Theme.textWidth, alignment: .leading)
-                        .padding(.horizontal, Theme.Space.m)
-                }
-                ForEach(content.banners) { banner in
-                    BannerRow(item: banner, questionOpen: content.confirmation != nil, send: send)
-                }
-                if let header = content.header {
-                    StatusHeaderView(header: header, send: send)
-                        // 28 after the status header, where the sections keep 20 between them.
-                        .padding(.bottom, Theme.Space.xl - Theme.Space.l)
-                }
-                ForEach(sections) { section in
-                    SectionView(section: section, send: send)
+        let lead = content.subheading
+        let banners = content.banners
+        // The page is the system's grouped form, as System Settings is (0.4.4): its groups, the
+        // hairlines between rows, the insets and the headers follow the system's appearance and
+        // its accessibility settings (Increase Contrast) by themselves. The page's own line goes
+        // over the first group.
+        Form {
+            if !banners.isEmpty {
+                Section {
+                    ForEach(banners) { banner in
+                        BannerRow(item: banner, questionOpen: content.confirmation != nil, send: send)
+                    }
+                } header: {
+                    if let lead = lead { LeadText(text: lead) }
                 }
             }
-            .padding(.horizontal, Theme.Space.l)
-            .padding(.top, Theme.Space.l)
-            .padding(.bottom, Theme.Space.xl)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            if let header = content.header {
+                Section {
+                    StatusHeaderView(header: header, send: send)
+                } header: {
+                    if banners.isEmpty, let lead = lead { LeadText(text: lead) }
+                }
+            }
+            ForEach(Array(sections.enumerated()), id: \.element.id) { index, section in
+                SectionView(section: section, lead: index == 0 && banners.isEmpty && content.header == nil ? lead : nil,
+                            send: send)
+            }
         }
+        .formStyle(.grouped)
+        .environment(\.inSystemForm, true)
         // A page of its own scroll position: one that is opened starts at its top.
         .id(content.page)
         // The outcome of the last request: above the page, never over it.
@@ -319,32 +325,62 @@ extension AppItem {
     var isPicked: ToggleItem? { toggles.first { $0.placement == .checkbox } }
 }
 
-/// A section: its header, what explains it, its group of rows, and its footer.
+/// The page's own line, over its first group.
+private struct LeadText: View {
+    let text: String
+
+    var body: some View {
+        Text(verbatim: text)
+            .font(Theme.Typo.description)
+            .fontWeight(.regular)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: Theme.textWidth, alignment: .leading)
+            .padding(.bottom, Theme.Space.xs)
+    }
+}
+
+/// A section of a page, as a section of the system's form: its header with what explains it,
+/// its rows (the "+ / −" of a list as the last of them), its footer. A section of buttons only
+/// (the bottom of Settings) has no rows: the buttons stand in its footer.
 struct SectionView: View {
     let section: WindowSection
-    var inSheet = false
+    /// The page's own line, when this is the page's first group.
+    var lead: String? = nil
     let send: Send
     /// The selected row of a list with a "−" (the protected apps).
     @State private var selection: String? = nil
 
     var body: some View {
-        let layout = SectionLayout(section, grid: !inSheet, buttonBar: false)
-        VStack(alignment: .leading, spacing: 6) {
-            if let title = section.title, !inSheet {
-                SectionHeader(title: title)
+        let layout = SectionLayout(section, grid: true, buttonBar: false)
+        Section {
+            if layout.bottomBar == nil {
+                ForEach(layout.items) { item in
+                    GroupItemView(item: item, layout: layout, selection: $selection, send: send)
+                }
+                if let footer = layout.footer {
+                    ListFooterBar(footer: footer, selection: selection, send: send)
+                }
             }
-            ForEach(layout.descriptions) { note in
-                DescriptionText(note: note, send: send)
+        } header: {
+            if lead != nil || section.title != nil || !layout.descriptions.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    if let lead = lead {
+                        LeadText(text: lead)
+                    }
+                    if let title = section.title {
+                        SectionHeader(title: title)
+                    }
+                    ForEach(layout.descriptions) { note in
+                        DescriptionText(note: note, send: send)
+                    }
+                }
             }
+        } footer: {
             if let bar = layout.bottomBar {
                 BottomBar(footnote: section.footnote, actions: bar, send: send)
-            } else {
-                if !layout.items.isEmpty || layout.footer != nil {
-                    RowGroup(layout: layout, selection: $selection, send: send)
-                }
-                if let footnote = section.footnote {
-                    Footnote(text: footnote)
-                }
+            } else if let footnote = section.footnote {
+                Footnote(text: footnote)
             }
         }
     }
@@ -358,7 +394,7 @@ struct SectionHeader: View {
             .font(Theme.Typo.sectionHeader)
             .foregroundStyle(.primary)
             .accessibilityAddTraits(.isHeader)
-            .padding(.horizontal, Theme.Space.m)
+            .textEdge()
     }
 }
 
@@ -378,7 +414,7 @@ private struct DescriptionText: View {
             }
         }
         .frame(maxWidth: Theme.textWidth, alignment: .leading)
-        .padding(.horizontal, Theme.Space.m)
+        .textEdge()
     }
 }
 
@@ -391,7 +427,7 @@ struct Footnote: View {
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: Theme.textWidth, alignment: .leading)
-            .padding(.horizontal, Theme.Space.m)
+            .textEdge()
     }
 }
 
@@ -417,12 +453,13 @@ private struct BottomBar: View {
             }
             .fixedSize()
         }
-        .padding(.leading, Theme.Space.m)
+        .textEdge()
     }
 }
 
-/// The rounded group of a section's rows, with hairlines between them and, for a list that can
-/// be added to, the "+ / −" as its last line.
+/// The rounded group of a section's rows drawn by us, for a sheet (the pages use the system's
+/// form): hairlines between them and, for a list that can be added to, the "+ / −" as its last
+/// line.
 private struct RowGroup: View {
     let layout: SectionLayout
     @Binding var selection: String?
@@ -436,7 +473,7 @@ private struct RowGroup: View {
                     Divider()
                         .padding(.leading, Theme.Space.m)
                 }
-                itemView(item, footer: footer)
+                GroupItemView(item: item, layout: layout, selection: $selection, send: send)
             }
             if let footer = footer {
                 if !layout.items.isEmpty { Divider() }
@@ -446,16 +483,25 @@ private struct RowGroup: View {
         .background(RoundedRectangle(cornerRadius: Theme.radius).fill(Theme.group))
         .clipShape(RoundedRectangle(cornerRadius: Theme.radius))
     }
+}
 
-    @ViewBuilder
-    private func itemView(_ item: SectionLayout.Item, footer: ListFooterItem?) -> some View {
+/// One thing in a group: a row, or the ticked apps of a suggestion two to a line.
+private struct GroupItemView: View {
+    let item: SectionLayout.Item
+    let layout: SectionLayout
+    @Binding var selection: String?
+    let send: Send
+    @Environment(\.inSystemForm) private var inForm
+
+    var body: some View {
         switch item {
         case .row(let row):
-            if let footer = footer, case .app(let app) = row {
+            if let footer = layout.footer, case .app(let app) = row {
                 // A row of a list with a "−": a click selects it, for "−" to act on.
                 let selected = selection == app.id
                 RowView(row: row, removal: footer.removal(for: app.id), send: send)
-                    .background(selected ? Theme.selection : Color.clear)
+                    .background(selected && !inForm ? Theme.selection : Color.clear)
+                    .listRowBackground(selected && inForm ? Theme.selection : nil)
                     .contentShape(Rectangle())
                     .onTapGesture { selection = app.id }
                     .accessibilityAddTraits(selected ? .isSelected : [])
@@ -505,7 +551,6 @@ private struct BannerRow: View {
             .fixedSize()
         }
         .rowPadding()
-        .background(RoundedRectangle(cornerRadius: Theme.radius).fill(Theme.group))
         .onChange(of: questionOpen) {
             if questionOpen { reviewing = false }
         }

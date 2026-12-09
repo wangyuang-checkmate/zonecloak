@@ -113,6 +113,8 @@ enum Theme {
     /// The smallest height of a row of one line, and of one with a caption.
     static let rowHeight: CGFloat = 36
     static let captionRowHeight: CGFloat = 44
+    /// A row's least height inside the system's form, which adds its own insets around it.
+    static let formRowHeight: CGFloat = 24
     /// How wide a description may run before it wraps.
     static let textWidth: CGFloat = 560
 

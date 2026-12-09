@@ -6,13 +6,56 @@ import ZCCore
 // the Overview's status header, the command well, app icons and the "+ / −" under a list. Each is
 // drawn from ZCCore values only, in the system's colours and text styles (`Theme`).
 
+/// Whether the views are inside the system's grouped form (0.4.4), which insets its rows and
+/// draws the groups, the hairlines and the headers' places itself.
+private struct InSystemFormKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var inSystemForm: Bool {
+        get { self[InSystemFormKey.self] }
+        set { self[InSystemFormKey.self] = newValue }
+    }
+}
+
+/// A row's padding inside its group. In the system's form (the pages) the form insets the row
+/// and the row only keeps its least height; in a group of our own (a sheet) 12 from the group's
+/// edge, 8 above and below, at least 36 high.
+private struct RowPadding: ViewModifier {
+    @Environment(\.inSystemForm) private var inForm
+
+    func body(content: Content) -> some View {
+        if inForm {
+            content
+                .padding(.vertical, 2)
+                .frame(maxWidth: .infinity, minHeight: Theme.formRowHeight, alignment: .leading)
+        } else {
+            content
+                .padding(.horizontal, Theme.Space.m)
+                .padding(.vertical, Theme.Space.s)
+                .frame(maxWidth: .infinity, minHeight: Theme.rowHeight, alignment: .leading)
+        }
+    }
+}
+
+/// Text that starts at the rows' text edge: 12 in from a group of our own; in the system's
+/// form, where the form places headers and footers, nothing.
+private struct TextEdge: ViewModifier {
+    @Environment(\.inSystemForm) private var inForm
+
+    func body(content: Content) -> some View {
+        content.padding(.horizontal, inForm ? 0 : Theme.Space.m)
+    }
+}
+
 extension View {
-    /// A row's padding inside its group: 12 from the group's edge, 8 above and below, at least 36
-    /// high.
     func rowPadding() -> some View {
-        padding(.horizontal, Theme.Space.m)
-            .padding(.vertical, Theme.Space.s)
-            .frame(maxWidth: .infinity, minHeight: Theme.rowHeight, alignment: .leading)
+        modifier(RowPadding())
+    }
+
+    func textEdge() -> some View {
+        modifier(TextEdge())
     }
 }
 
@@ -276,7 +319,7 @@ struct StatusHeaderView: View {
                 HeaderClock(clock: clock)
             }
         }
-        .padding(.horizontal, Theme.Space.m)
+        .padding(.vertical, Theme.Space.s)
         .accessibilityElement(children: .contain)
     }
 }

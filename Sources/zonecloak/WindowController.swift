@@ -70,6 +70,10 @@ final class MainWindowController: NSObject, NSWindowDelegate {
         if made.toolbar == nil { made.toolbar = NSToolbar(identifier: "ZoneCloak.main") }
         made.toolbarStyle = .unified
         made.titleVisibility = .visible
+        // 0.4.4: no line under the title bar, and the title bar is the content's own (System
+        // Settings draws neither a separator nor a bar of its own colour).
+        made.titlebarSeparatorStyle = .none
+        made.titlebarAppearsTransparent = true
         made.isReleasedWhenClosed = false
         made.isRestorable = false
         made.tabbingMode = .disallowed
@@ -84,9 +88,10 @@ final class MainWindowController: NSObject, NSWindowDelegate {
     func show(dark: Bool? = nil) {
         let window = self.window ?? makeWindow()
         self.window = window
-        if let dark = dark {
-            window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
-        }
+        // A test asks for one appearance; otherwise the window follows the app's, which is the
+        // user's choice (Settings > Appearance) or the system's. Set every time, so that a test's
+        // appearance does not stay on the window after it.
+        window.appearance = dark.map { NSAppearance(named: $0 ? .darkAqua : .aqua) } ?? nil
         if NSApplication.shared.activationPolicy() != .regular {
             _ = NSApplication.shared.setActivationPolicy(.regular)
         }
