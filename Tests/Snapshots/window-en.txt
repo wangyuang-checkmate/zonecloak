@@ -16,7 +16,7 @@ Time zone: Follows VPN location
   DNS mode: Fake-IP
   Time zone ID: Asia/Tokyo · GMT+9
 
-Privacy Fixes · 5 of 6 applied ›
+Privacy Fixes · 7 of 8 applied ›
   [Applied] Location Services off
     Apps can't ask where your Mac is. Find My can't locate it either.
   [Applied] Stored city removed
@@ -31,6 +31,12 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Hide what your local network hands out  [Turn On…]
+    When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
+  [In Effect] Block apps from asking the router for your public address  [Turn Off…]
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+  [Applied] Use a neutral time server  [Turn Off…]
+    The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
     When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
@@ -80,6 +86,12 @@ Privacy Fixes · 1 of 5 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Hide what your local network hands out  [Turn On…]
+    When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
+  [Off] Block apps from asking the router for your public address  [Turn On…]
+    When on, apps on your Mac can't ask your router for your public address outside the VPN. Turning it on requires an administrator password.
+  [Off] Use a neutral time server  [Turn On…]
+    When on, a regional network time server is replaced with Apple's general one. Turning it on requires an administrator password.
   [Off] Mac's region follows the VPN  [Turn On…]
     When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
@@ -106,7 +118,7 @@ Time zone: Follows VPN location
   Mode: Global · TUN Off
   DNS mode: Real IP
 
-Privacy Fixes · 5 of 6 applied ›
+Privacy Fixes · 7 of 8 applied ›
   [Applied] Location Services off
     Apps can't ask where your Mac is. Find My can't locate it either.
   [Applied] Stored city removed
@@ -121,6 +133,12 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Hide what your local network hands out  [Turn On…]
+    When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
+  [In Effect] Block apps from asking the router for your public address  [Turn Off…]
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+  [Applied] Use a neutral time server  [Turn Off…]
+    The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
     When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
@@ -142,7 +160,7 @@ Time zone: Follows VPN location
   DNS mode: Fake-IP
   Time zone ID: Asia/Tokyo · GMT+9
 
-Privacy Fixes · 5 of 6 applied ›
+Privacy Fixes · 7 of 8 applied ›
   [Applied] Location Services off
     Apps can't ask where your Mac is. Find My can't locate it either.
   [Applied] Stored city removed
@@ -157,6 +175,12 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Hide what your local network hands out  [Turn On…]
+    When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
+  [In Effect] Block apps from asking the router for your public address  [Turn Off…]
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+  [Applied] Use a neutral time server  [Turn Off…]
+    The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
     When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
@@ -184,7 +208,7 @@ Time zone: Follows VPN location
   Mode: Global · TUN On
   DNS mode: Fake-IP
 
-Privacy Fixes · 5 of 6 applied ›
+Privacy Fixes · 7 of 8 applied ›
   [Applied] Location Services off
     Apps can't ask where your Mac is. Find My can't locate it either.
   [Applied] Stored city removed
@@ -199,6 +223,12 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On… —]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Hide what your local network hands out  [Turn On… —]
+    When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
+  [In Effect] Block apps from asking the router for your public address  [Turn Off… —]
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+  [Applied] Use a neutral time server  [Turn Off… —]
+    The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On… —]
     When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
@@ -240,7 +270,7 @@ Time zone: Follows VPN location
   DNS mode: Fake-IP
   Time zone ID: Asia/Tokyo · GMT+9
 
-Privacy Fixes · 5 of 6 applied ›
+Privacy Fixes · 7 of 8 applied ›
   [Applied] Location Services off
     Apps can't ask where your Mac is. Find My can't locate it either.
   [Applied] Stored city removed
@@ -255,6 +285,12 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Hide what your local network hands out  [Turn On…]
+    When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
+  [In Effect] Block apps from asking the router for your public address  [Turn Off…]
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+  [Applied] Use a neutral time server  [Turn Off…]
+    The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
     When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
@@ -281,7 +317,7 @@ Time zone: Follows VPN location
   DNS mode: Fake-IP
   Time zone ID: Asia/Tokyo · GMT+9
 
-Privacy Fixes · 5 of 6 applied ›
+Privacy Fixes · 7 of 8 applied ›
   [Applied] Location Services off
     Apps can't ask where your Mac is. Find My can't locate it either.
   [Applied] Stored city removed
@@ -296,6 +332,12 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Hide what your local network hands out  [Turn On…]
+    When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
+  [In Effect] Block apps from asking the router for your public address  [Turn Off…]
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+  [Applied] Use a neutral time server  [Turn Off…]
+    The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
     When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
@@ -322,7 +364,7 @@ Time zone: Follows VPN location
   DNS mode: Fake-IP
   Time zone ID: Asia/Tokyo · GMT+9
 
-Privacy Fixes · 5 of 6 applied ›
+Privacy Fixes · 7 of 8 applied ›
   [Applied] Location Services off
     Apps can't ask where your Mac is. Find My can't locate it either.
   [Applied] Stored city removed
@@ -337,6 +379,12 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Hide what your local network hands out  [Turn On…]
+    When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
+  [In Effect] Block apps from asking the router for your public address  [Turn Off…]
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+  [Applied] Use a neutral time server  [Turn Off…]
+    The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
     When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
@@ -367,7 +415,7 @@ Time zone: Follows VPN location
   Mode: Global · TUN On
   DNS mode: Fake-IP
 
-Privacy Fixes · 5 of 6 applied ›
+Privacy Fixes · 7 of 8 applied ›
   [Applied] Location Services off
     Apps can't ask where your Mac is. Find My can't locate it either.
   [Applied] Stored city removed
@@ -382,6 +430,12 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Hide what your local network hands out  [Turn On…]
+    When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
+  [In Effect] Block apps from asking the router for your public address  [Turn Off…]
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+  [Applied] Use a neutral time server  [Turn Off…]
+    The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
     When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
@@ -408,7 +462,7 @@ Time zone: Following paused
   Mode: Global · TUN On
   DNS mode: Fake-IP
 
-Privacy Fixes · 5 of 6 applied ›
+Privacy Fixes · 7 of 8 applied ›
   [Applied] Location Services off
     Apps can't ask where your Mac is. Find My can't locate it either.
   [Applied] Stored city removed
@@ -423,6 +477,12 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Hide what your local network hands out  [Turn On…]
+    When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
+  [In Effect] Block apps from asking the router for your public address  [Turn Off…]
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+  [Applied] Use a neutral time server  [Turn Off…]
+    The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
     When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
@@ -481,7 +541,7 @@ Time zone: Follows VPN location
   Mode: Can't be read (locked)
   DNS mode: Unknown
 
-Privacy Fixes · 5 of 6 applied ›
+Privacy Fixes · 7 of 8 applied ›
   [Applied] Location Services off
     Apps can't ask where your Mac is. Find My can't locate it either.
   [Applied] Stored city removed
@@ -496,6 +556,12 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Hide what your local network hands out  [Turn On…]
+    When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
+  [In Effect] Block apps from asking the router for your public address  [Turn Off…]
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+  [Applied] Use a neutral time server  [Turn Off…]
+    The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
     When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
@@ -519,7 +585,7 @@ Time zone: Follows VPN location
   Mode: Global · TUN On
   DNS mode: Fake-IP
 
-Privacy Fixes · 5 of 6 applied ›
+Privacy Fixes · 7 of 8 applied ›
   [Applied] Location Services off
     Apps can't ask where your Mac is. Find My can't locate it either.
   [Applied] Stored city removed
@@ -534,6 +600,12 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Hide what your local network hands out  [Turn On…]
+    When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
+  [In Effect] Block apps from asking the router for your public address  [Turn Off…]
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+  [Applied] Use a neutral time server  [Turn Off…]
+    The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
     When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
@@ -563,7 +635,7 @@ Time zone: Follows VPN location
   DNS mode: Fake-IP
   Time zone ID: Asia/Tokyo · GMT+9
 
-Privacy Fixes · 4 of 6 applied ⌄
+Privacy Fixes · 6 of 8 applied ⌄
   [Unavailable] Location Services off  [Open Location Services]
     Turn it off yourself.
     System Settings > Privacy & Security > Location Services
@@ -579,6 +651,12 @@ Privacy Fixes · 4 of 6 applied ⌄
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Hide what your local network hands out  [Turn On…]
+    When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
+  [In Effect] Block apps from asking the router for your public address  [Turn Off…]
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+  [Applied] Use a neutral time server  [Turn Off…]
+    The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
     When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
@@ -606,7 +684,7 @@ Time zone: Follows VPN location
   Mode: Can't be read (locked)
   DNS mode: Unknown
 
-Privacy Fixes · 5 of 6 applied ›
+Privacy Fixes · 7 of 8 applied ›
   [Applied] Location Services off
     Apps can't ask where your Mac is. Find My can't locate it either.
   [Applied] Stored city removed
@@ -621,6 +699,12 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Hide what your local network hands out  [Turn On…]
+    When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
+  [In Effect] Block apps from asking the router for your public address  [Turn Off…]
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+  [Applied] Use a neutral time server  [Turn Off…]
+    The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
     When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
@@ -645,7 +729,7 @@ Time zone: Follows VPN location
   DNS mode: Fake-IP
   Time zone ID: Asia/Tokyo · GMT+9
 
-Privacy Fixes · 5 of 6 applied ›
+Privacy Fixes · 7 of 8 applied ›
   [Applied] Location Services off
     Apps can't ask where your Mac is. Find My can't locate it either.
   [Applied] Stored city removed
@@ -660,6 +744,12 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Hide what your local network hands out  [Turn On…]
+    When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
+  [In Effect] Block apps from asking the router for your public address  [Turn Off…]
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+  [Applied] Use a neutral time server  [Turn Off…]
+    The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
     When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
@@ -669,6 +759,11 @@ Privacy Fixes · 5 of 6 applied ›
 
 ~ protected: Protected  @ Tokyo (Asia/Tokyo)
   All traffic goes through the VPN, and your Mac's time zone matches your VPN location.
+
+## Issues
+New privacy fixes are available
+  ZoneCloak can now hide what your local network hands out, stop apps from asking your router for your public address, and use a neutral time server.
+  [Turn On…] [Not Now]
 
 ## Connection
 VPN location: Tokyo · GMT+9  [Check Now]
@@ -697,6 +792,12 @@ Privacy Fixes · 3 of 7 applied ⌄
     Requested, not done yet.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Hide what your local network hands out  [Turn On…]
+    When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
+  [Off] Block apps from asking the router for your public address  [Turn On…]
+    When on, apps on your Mac can't ask your router for your public address outside the VPN. Turning it on requires an administrator password.
+  [Off] Use a neutral time server  [Turn On…]
+    When on, a regional network time server is replaced with Apple's general one. Turning it on requires an administrator password.
   [Off] Mac's region follows the VPN  [Turn On…]
     When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
   [Applied] Automatic time zone off (earlier versions)
@@ -729,7 +830,7 @@ Time zone: Follows VPN location
   DNS mode: Fake-IP
   Time zone ID: Asia/Tokyo · GMT+9
 
-Privacy Fixes · 5 of 6 applied ›
+Privacy Fixes · 7 of 8 applied ›
   [Applied] Location Services off
     Apps can't ask where your Mac is. Find My can't locate it either.
   [Applied] Stored city removed
@@ -744,6 +845,12 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Hide what your local network hands out  [Turn On…]
+    When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
+  [In Effect] Block apps from asking the router for your public address  [Turn Off…]
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+  [Applied] Use a neutral time server  [Turn Off…]
+    The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
     When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
@@ -919,7 +1026,7 @@ Overview | Apps | Time Zone | [Privacy Check] | Settings
 # Privacy Check
 
 ## Leak Test
-!! 4 issues, 5 warnings
+!! 4 issues, 8 warnings
   [Copy Report] [Run Check]
 [Issue] IPv6 bypasses the VPN
   IPv6 traffic goes through Wi‑Fi or Ethernet and bypasses the VPN. Sites and apps you reach over IPv6 see your real address.
@@ -962,6 +1069,16 @@ Overview | Apps | Time Zone | [Privacy Check] | Settings
 [Warning] Wi‑Fi country differs from your VPN location
   Nearby Wi‑Fi networks announce a country other than your VPN location's.
   Apple may use it to decide which features are available in your region. ZoneCloak can't change it. Turning off Wi‑Fi and using a wired connection removes it.
+[Warning] Local network details can reveal where you are
+  The DNS servers or domain it hands out can reveal your provider and rough location. Any app can read them.
+  Turn on Hide what your local network hands out in Privacy Fixes. Or set your router to hand out itself or a public DNS server for DNS, and no domain name.
+[Warning] Wi‑Fi uses your real hardware address
+  The current Wi‑Fi network sees your Mac's real hardware address.
+  Set Private Wi‑Fi Address to Fixed or Rotating.
+  System Settings > Wi‑Fi > Details… of the current network
+[Warning] Apps can ask your router for your public address
+  Apps can ask your router for your public address outside the VPN, and it answers.
+  Turn on Block apps from asking the router for your public address in Privacy Fixes, and turn off UPnP and NAT-PMP on your router.
 [Info] Mac was made for another region  [Turn On…]
   Your Mac was made for a country or region other than your VPN location's.
   Any app can read it from your Mac's hardware information, and Apple may use it for features limited to some regions. Turn on Mac's region follows the VPN in Privacy Fixes to make your Mac report your VPN location's region (needs System Integrity Protection off).
@@ -969,9 +1086,6 @@ Overview | Apps | Time Zone | [Privacy Check] | Settings
 [Info] Apps can read your router's address
   Any app can read your router's hardware address from your Mac. Public Wi‑Fi location databases may map it to a place.
   Running the VPN on your router avoids this.
-[Info] Apps can read your local network's DNS details
-  Any app can read the DNS servers and domain your local network handed out. They may reveal your provider.
-  Turn on System DNS follows the VPN in ZoneCloak's Privacy Fixes to use the VPN's DNS servers instead.
 [Info] Apps can read your saved Wi‑Fi networks  [Forget Networks…]
   Apps can read the Wi‑Fi networks your Mac has saved. Their names can reveal where you've been.
   Forget networks you no longer use: click Forget Networks…, or go to System Settings > Wi‑Fi > Advanced. Devices using the same Apple Account forget them too.
@@ -1020,17 +1134,21 @@ Overview | Apps | Time Zone | [Privacy Check] | Settings
 [Info] Find My may show the location your iPhone shares
   The location people see in Find My may be the one your iPhone shares, whatever your Mac and VPN do.
   Turn off Share My Location on your iPhone, or choose another device as My Location in Find My.
-5 checks passed ›
+7 checks passed ›
   [Passed] Wi‑Fi is off
     Wi‑Fi is off, so no nearby network announces a country.
   [Passed] Mac was made for your VPN location's region
     Your Mac was made for your VPN location's country or region.
   [Passed] Router's address can't be read
     Apps can't read your router's hardware address.
-  [Passed] No DNS details from your local network
-    It handed out no DNS servers or domain.
+  [Passed] What your local network hands out is hidden
+    The helper keeps your network settings by hand, so apps can't read what the network hands out.
   [Passed] No saved Wi‑Fi networks can be read
     Apps can't read any.
+  [Passed] Wi‑Fi uses a private address
+    The current Wi‑Fi network sees a private address, not your Mac's hardware address.
+  [Passed] Router address queries are blocked
+    The helper stops apps from asking your router for your public address.
 
 ## Helper Diagnostics
 ZoneCloak Helper reads your Mac's settings. Nothing is changed.
@@ -1380,7 +1498,7 @@ Time zone: Follows VPN location
   DNS mode: Fake-IP
   Time zone ID: Asia/Tokyo · GMT+9
 
-Privacy Fixes · 5 of 6 applied ›
+Privacy Fixes · 7 of 8 applied ›
   [Applied] Location Services off
     Apps can't ask where your Mac is. Find My can't locate it either.
   [Applied] Stored city removed
@@ -1395,6 +1513,12 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Hide what your local network hands out  [Turn On…]
+    When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
+  [In Effect] Block apps from asking the router for your public address  [Turn Off…]
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+  [Applied] Use a neutral time server  [Turn Off…]
+    The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
     When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
@@ -1423,7 +1547,7 @@ Time zone: Follows VPN location
   Mode: Can't be read (locked)
   DNS mode: Unknown
 
-Privacy Fixes · 5 of 6 applied ›
+Privacy Fixes · 7 of 8 applied ›
   [Applied] Location Services off
     Apps can't ask where your Mac is. Find My can't locate it either.
   [Applied] Stored city removed
@@ -1438,6 +1562,12 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Hide what your local network hands out  [Turn On…]
+    When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
+  [In Effect] Block apps from asking the router for your public address  [Turn Off…]
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+  [Applied] Use a neutral time server  [Turn Off…]
+    The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
     When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
@@ -1526,7 +1656,7 @@ Time zone: Follows VPN location
   DNS mode: Fake-IP
   Time zone ID: Asia/Tokyo · GMT+9
 
-Privacy Fixes · 5 of 6 applied ›
+Privacy Fixes · 7 of 8 applied ›
   [Applied] Location Services off
     Apps can't ask where your Mac is. Find My can't locate it either.
   [Applied] Stored city removed
@@ -1541,6 +1671,12 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Hide what your local network hands out  [Turn On…]
+    When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
+  [In Effect] Block apps from asking the router for your public address  [Turn Off…]
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+  [Applied] Use a neutral time server  [Turn Off…]
+    The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
     When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
@@ -1601,7 +1737,7 @@ Time zone: Follows VPN location
   DNS mode: Fake-IP
   Time zone ID: Asia/Tokyo · GMT+9
 
-Privacy Fixes · 5 of 6 applied ›
+Privacy Fixes · 7 of 8 applied ›
   [Applied] Location Services off
     Apps can't ask where your Mac is. Find My can't locate it either.
   [Applied] Stored city removed
@@ -1616,6 +1752,12 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Hide what your local network hands out  [Turn On…]
+    When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
+  [In Effect] Block apps from asking the router for your public address  [Turn Off…]
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+  [Applied] Use a neutral time server  [Turn Off…]
+    The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
     When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
@@ -1747,7 +1889,7 @@ Time zone: Follows VPN location
   DNS mode: Fake-IP
   Time zone ID: Asia/Tokyo · GMT+9
 
-Privacy Fixes · 5 of 6 applied ›
+Privacy Fixes · 7 of 8 applied ›
   [Applied] Location Services off
     Apps can't ask where your Mac is. Find My can't locate it either.
   [Applied] Stored city removed
@@ -1762,6 +1904,12 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Hide what your local network hands out  [Turn On…]
+    When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
+  [In Effect] Block apps from asking the router for your public address  [Turn Off…]
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+  [Applied] Use a neutral time server  [Turn Off…]
+    The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
     When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
@@ -1786,7 +1934,7 @@ Time zone: Follows VPN location
   DNS mode: Fake-IP
   Time zone ID: Asia/Tokyo · GMT+9
 
-Privacy Fixes · 5 of 6 applied ›
+Privacy Fixes · 7 of 8 applied ›
   [Applied] Location Services off
     Apps can't ask where your Mac is. Find My can't locate it either.
   [Applied] Stored city removed
@@ -1801,6 +1949,12 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Hide what your local network hands out  [Turn On…]
+    When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
+  [In Effect] Block apps from asking the router for your public address  [Turn Off…]
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+  [Applied] Use a neutral time server  [Turn Off…]
+    The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
     When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
@@ -2058,7 +2212,7 @@ Time zone: Follows VPN location
   DNS mode: Fake-IP
   Time zone ID: Asia/Tokyo · GMT+9
 
-Privacy Fixes · 5 of 5 applied ›
+Privacy Fixes · 7 of 7 applied ›
   [Applied] Location Services off
     Apps can't ask where your Mac is. Find My can't locate it either.
   [Applied] Stored city removed
@@ -2073,6 +2227,12 @@ Privacy Fixes · 5 of 5 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Hide what your local network hands out  [Turn On…]
+    When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
+  [In Effect] Block apps from asking the router for your public address  [Turn Off…]
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+  [Applied] Use a neutral time server  [Turn Off…]
+    The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
     When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
@@ -2097,7 +2257,7 @@ Time zone: Follows VPN location
   DNS mode: Fake-IP
   Time zone ID: Asia/Tokyo · GMT+9
 
-Privacy Fixes · 5 of 6 applied ›
+Privacy Fixes · 7 of 8 applied ›
   [Applied] Location Services off
     Apps can't ask where your Mac is. Find My can't locate it either.
   [Applied] Stored city removed
@@ -2112,6 +2272,12 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Hide what your local network hands out  [Turn On…]
+    When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
+  [In Effect] Block apps from asking the router for your public address  [Turn Off…]
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+  [Applied] Use a neutral time server  [Turn Off…]
+    The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
     When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
@@ -2140,7 +2306,7 @@ Time zone: Follows VPN location
   DNS mode: Fake-IP
   Time zone ID: Asia/Tokyo · GMT+9
 
-Privacy Fixes · 5 of 6 applied ›
+Privacy Fixes · 7 of 8 applied ›
   [Applied] Location Services off
     Apps can't ask where your Mac is. Find My can't locate it either.
   [Applied] Stored city removed
@@ -2155,6 +2321,12 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Hide what your local network hands out  [Turn On…]
+    When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
+  [In Effect] Block apps from asking the router for your public address  [Turn Off…]
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+  [Applied] Use a neutral time server  [Turn Off…]
+    The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
     When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
@@ -2176,7 +2348,7 @@ Time zone: Follows VPN location
   DNS mode: Fake-IP
   Time zone ID: Asia/Tokyo · GMT+9
 
-Privacy Fixes · 5 of 6 applied ›
+Privacy Fixes · 7 of 8 applied ›
   [Applied] Location Services off
     Apps can't ask where your Mac is. Find My can't locate it either.
   [Applied] Stored city removed
@@ -2191,6 +2363,12 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Hide what your local network hands out  [Turn On…]
+    When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
+  [In Effect] Block apps from asking the router for your public address  [Turn Off…]
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+  [Applied] Use a neutral time server  [Turn Off…]
+    The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
     When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
@@ -2219,7 +2397,7 @@ Time zone: Follows VPN location
   DNS mode: Fake-IP
   Time zone ID: Asia/Tokyo · GMT+9
 
-Privacy Fixes · 5 of 6 applied ›
+Privacy Fixes · 7 of 8 applied ›
   [Applied] Location Services off
     Apps can't ask where your Mac is. Find My can't locate it either.
   [Applied] Stored city removed
@@ -2234,6 +2412,12 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Hide what your local network hands out  [Turn On…]
+    When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
+  [In Effect] Block apps from asking the router for your public address  [Turn Off…]
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+  [Applied] Use a neutral time server  [Turn Off…]
+    The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
     When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
@@ -2261,7 +2445,7 @@ Time zone: Follows VPN location
   DNS mode: Fake-IP
   Time zone ID: Asia/Tokyo · GMT+9
 
-Privacy Fixes · 5 of 6 applied ›
+Privacy Fixes · 7 of 8 applied ›
   [Applied] Location Services off
     Apps can't ask where your Mac is. Find My can't locate it either.
   [Applied] Stored city removed
@@ -2276,6 +2460,12 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Hide what your local network hands out  [Turn On…]
+    When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
+  [In Effect] Block apps from asking the router for your public address  [Turn Off…]
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+  [Applied] Use a neutral time server  [Turn Off…]
+    The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
     When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
@@ -2297,7 +2487,7 @@ Time zone: Follows VPN location
   DNS mode: Fake-IP
   Time zone ID: Asia/Tokyo · GMT+9
 
-Privacy Fixes · 5 of 7 applied ›
+Privacy Fixes · 7 of 9 applied ›
   [Applied] Location Services off
     Apps can't ask where your Mac is. Find My can't locate it either.
   [Applied] Stored city removed
@@ -2312,6 +2502,12 @@ Privacy Fixes · 5 of 7 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Waiting for VPN] System DNS follows the VPN  [Turn Off…]
     Waiting until the VPN carries all traffic and answers DNS queries on your Mac.
+  [Off] Hide what your local network hands out  [Turn On…]
+    When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
+  [In Effect] Block apps from asking the router for your public address  [Turn Off…]
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+  [Applied] Use a neutral time server  [Turn Off…]
+    The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
     When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
@@ -2333,7 +2529,7 @@ Time zone: Follows VPN location
   DNS mode: Fake-IP
   Time zone ID: Asia/Tokyo · GMT+9
 
-Privacy Fixes · 6 of 7 applied ›
+Privacy Fixes · 8 of 9 applied ›
   [Applied] Location Services off
     Apps can't ask where your Mac is. Find My can't locate it either.
   [Applied] Stored city removed
@@ -2348,6 +2544,12 @@ Privacy Fixes · 6 of 7 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [In Effect] System DNS follows the VPN  [Turn Off…]
     The helper sends your Mac's DNS queries through the VPN. If the VPN drops, the helper puts the original settings back at once.
+  [Off] Hide what your local network hands out  [Turn On…]
+    When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
+  [In Effect] Block apps from asking the router for your public address  [Turn Off…]
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+  [Applied] Use a neutral time server  [Turn Off…]
+    The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
     When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
@@ -2369,7 +2571,7 @@ Time zone: Follows VPN location
   DNS mode: Fake-IP
   Time zone ID: Asia/Tokyo · GMT+9
 
-Privacy Fixes · 5 of 7 applied ›
+Privacy Fixes · 7 of 9 applied ›
   [Applied] Location Services off
     Apps can't ask where your Mac is. Find My can't locate it either.
   [Applied] Stored city removed
@@ -2384,6 +2586,101 @@ Privacy Fixes · 5 of 7 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Restored] System DNS follows the VPN  [Turn Off…]
     The VPN stopped carrying all traffic, so the helper put the original DNS settings back. It takes effect again once the VPN is back.
+  [Off] Hide what your local network hands out  [Turn On…]
+    When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
+  [In Effect] Block apps from asking the router for your public address  [Turn Off…]
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+  [Applied] Use a neutral time server  [Turn Off…]
+    The helper set the network time server to Apple's general one instead of a regional one.
+  [Off] Mac's region follows the VPN  [Turn On…]
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
+
+=== newFixesOffer · overview ===
+[Overview] | Apps | Time Zone | Privacy Check | Settings
+# Overview
+
+~ protected: Protected  @ Tokyo (Asia/Tokyo)
+  All traffic goes through the VPN, and your Mac's time zone matches your VPN location.
+
+## Issues
+New privacy fixes are available
+  ZoneCloak can now hide what your local network hands out, stop apps from asking your router for your public address, and use a neutral time server.
+  [Turn On…] [Not Now]
+
+## Connection
+VPN location: Tokyo · GMT+9  [Check Now]
+VPN client: Clash Verge Rev
+Time zone: Follows VPN location
+> Details
+  State: Verified
+  Verified by: Through your VPN server
+  Mode: Global · TUN On
+  DNS mode: Fake-IP
+  Time zone ID: Asia/Tokyo · GMT+9
+
+Privacy Fixes · 5 of 6 applied ›
+  [Applied] Location Services off
+    Apps can't ask where your Mac is. Find My can't locate it either.
+  [Applied] Stored city removed
+    Apps can no longer read the city macOS stored.
+  [Applied] Generic computer name
+    Your computer name and host names show the model, not your name.
+  [Pending] IPv6 off on Wi‑Fi and Ethernet
+    Applied only while Wi‑Fi or Ethernet has a public IPv6 address from your provider and the network has IPv4. That isn't the case now.
+  [Applied] Region format follows VPN location
+    Number and date formats, units, the first day of the week and the region of your preferred languages follow your VPN location's country. Your language doesn't change.
+  [Applied] Wi‑Fi name hidden from ipconfig
+    ipconfig doesn't show the name of your Wi‑Fi network.
+  [Off] System DNS follows the VPN  [Turn On…]
+    When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Hide what your local network hands out  [Turn On…]
+    When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
+  [Off] Block apps from asking the router for your public address  [Turn On…]
+    When on, apps on your Mac can't ask your router for your public address outside the VPN. Turning it on requires an administrator password.
+  [Off] Use a neutral time server  [Turn On…]
+    When on, a regional network time server is replaced with Apple's general one. Turning it on requires an administrator password.
+  [Off] Mac's region follows the VPN  [Turn On…]
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
+
+=== localNetworkPinned · overview ===
+[Overview] | Apps | Time Zone | Privacy Check | Settings
+# Overview
+
+~ protected: Protected  @ Tokyo (Asia/Tokyo)
+  All traffic goes through the VPN, and your Mac's time zone matches your VPN location.
+
+## Connection
+VPN location: Tokyo · GMT+9  [Check Now]
+VPN client: Clash Verge Rev
+Time zone: Follows VPN location
+> Details
+  State: Verified
+  Verified by: Through your VPN server
+  Mode: Global · TUN On
+  DNS mode: Fake-IP
+  Time zone ID: Asia/Tokyo · GMT+9
+
+Privacy Fixes · 8 of 9 applied ›
+  [Applied] Location Services off
+    Apps can't ask where your Mac is. Find My can't locate it either.
+  [Applied] Stored city removed
+    Apps can no longer read the city macOS stored.
+  [Applied] Generic computer name
+    Your computer name and host names show the model, not your name.
+  [Pending] IPv6 off on Wi‑Fi and Ethernet
+    Applied only while Wi‑Fi or Ethernet has a public IPv6 address from your provider and the network has IPv4. That isn't the case now.
+  [Applied] Region format follows VPN location
+    Number and date formats, units, the first day of the week and the region of your preferred languages follow your VPN location's country. Your language doesn't change.
+  [Applied] Wi‑Fi name hidden from ipconfig
+    ipconfig doesn't show the name of your Wi‑Fi network.
+  [Off] System DNS follows the VPN  [Turn On…]
+    When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [In Effect] Hide what your local network hands out  [Turn Off…]
+    The helper keeps the address your local network gave your Mac as a manual setting, so apps can't read the DNS servers and domain it hands out. Before the lease runs out, the helper asks the network again and keeps the new one.
+  [In Effect] Block apps from asking the router for your public address  [Turn Off…]
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+  [Applied] Use a neutral time server  [Turn Off…]
+    The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
     When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 

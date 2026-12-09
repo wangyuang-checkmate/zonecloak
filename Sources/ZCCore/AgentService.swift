@@ -959,6 +959,14 @@ public final class AgentService {
         save()
     }
 
+    /// "Not Now" on the offer of 0.4.5's new fixes: kept, and not offered again.
+    public func declineNewFixes() {
+        guard !state.newFixesDeclined else { return }
+        state.newFixesDeclined = true
+        save()
+        onChange?()
+    }
+
     public func dismissMigrationNotes() {
         guard !state.migrationNotes.isEmpty else { return }
         state.migrationNotes = []
@@ -1077,8 +1085,10 @@ public final class AgentService {
                 environment = .running
                 onChange?()
             }
-            host.environmentFacts { [weak self] facts in
+            host.environmentFacts { [weak self] read in
                 guard let self = self else { return }
+                // 0.4.5: the helper's fixes in effect and the router's answer, as its status gave them.
+                let facts = EnvironmentCheck.addHelper(self.agent.helper, to: read)
                 if first {
                     self.environment = .finished(facts)
                     self.environmentAt = self.host.now().wall

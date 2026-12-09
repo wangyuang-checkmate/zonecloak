@@ -50,6 +50,12 @@
 #   session      the agent says the session is ending: the apps run; then resumed: frozen again
 #                (debug session-ending/-resumed, which the agent takes only while root has put the
 #                test-hooks marker in the helper's public folder)
+#   lan          the local-network fixes of 0.4.5 (ci/z3lan.sh), right after the fixes and before
+#                the VPN: HideWiFiInfo with ipconfigVerboseOff, the neutral time server, the router
+#                block (tcpdump: no NAT-PMP, PCP or SSDP to the router with it on, all with it off,
+#                the anchor empty and pf's reference released with it off), the kept lease (DHCP's
+#                options gone while online, a forced renewal kept again, a stopping helper gives it
+#                back, DHCP back with the DNS as it was)
 #   dns follow   the system DNS follows the VPN (0.4.4, opt-in): off changes nothing; on, every physical
 #                service's DNS points at the client's resolver while the tunnel carries the traffic;
 #                put back exactly at the drop (none set by hand as none, a list as the same list), a
@@ -1769,6 +1775,8 @@ z3_uninstall() {
   if pgrep -f "ZoneCloak.app/Contents/" >/dev/null 2>&1; then echo "left: a process from ZoneCloak.app"; bad=1; fi
   # Nothing protected stays stopped.
   wait_protected running 15 after-uninstall || { echo "a protected app stayed stopped"; bad=1; }
+  # 0.4.5: nothing of the local-network fixes left (ci/z3lan.sh).
+  lan_left_after_uninstall || bad=1
   [ "$bad" -eq 0 ]
 }
 
@@ -1780,6 +1788,9 @@ z3_uninstall() {
 # The released version's own updater, to this build: ci/z3self.sh.
 # shellcheck source=ci/z3self.sh
 . "$ZC_ROOT/ci/z3self.sh"
+# The local-network fixes of 0.4.5: ci/z3lan.sh.
+# shellcheck source=ci/z3lan.sh
+. "$ZC_ROOT/ci/z3lan.sh"
 
 # --- cleanup, on every exit --------------------------------------------------------------------------
 
@@ -1804,6 +1815,8 @@ clean_up() {
   sudo -n launchctl bootout "system/$label" >/dev/null 2>&1
   sudo -n rm -rf "$helper" "$daemon_plist" "$helper_data" "$helper_pub"
   sudo -n security authorizationdb remove "$right" >/dev/null 2>&1
+  # The service back to DHCP, the time server and the pf anchor as the runner had them (0.4.5).
+  lan_clean_up
   # Anything still stopped is continued before it is ended.
   for pid in $(pgrep -x "$fixture_exe") $(pgrep -x -u "$uid" Safari); do
     kill -CONT "$pid" 2>/dev/null
@@ -1866,6 +1879,10 @@ check "the job's file: nothing said while launchd has the job; restored with one
 check "the installed agent's item is in the menu bar" z3_menubar
 check "the helper's self-test reaches the window" z3_selftest
 check "the fixes: Location Services off, the model's names" z3_fixes
+check "ipconfig's Wi-Fi redaction with its verbose mode off" z3_lan_hide_wifi
+check "the neutral network time server: a regional one replaced, and back with the fix off" z3_lan_time_server
+check "the router block: no NAT-PMP, PCP or SSDP to the router with it on, all with it off" z3_lan_router_block
+check "the kept lease: DHCP's details gone while online, renewed, given back at a stop and when off" z3_lan_lease_pin
 check "no DNS probe goes to a server outside the tunnel" z3_no_probe_outside
 check "a VPN: a node and a client core with TUN" z3_vpn
 check "the exit is confirmed through the node and the zone follows" z3_follow

@@ -213,6 +213,22 @@ extension Helper {
             // What the window's applyFixes asks for, as root (0.4.4: CI turns the opt-in system
             // DNS fix on and off with it): the same request, so the same run and the same look.
             perform(.applyFixes(fixes)) { ok in completion(ok, ok ? "\(fixes.count) fixes chosen" : "refused") }
+        case .renewLease:
+            // 0.4.5, for CI: the kept lease's renewal brought forward to now. Only a running
+            // helper keeps a lease; `admin` alone does nothing.
+            guard mode == .daemon else {
+                completion(true, "no helper is running: nothing done")
+                return
+            }
+            guard var entry = record.originals.leasePin, entry.phase == .pinned else {
+                completion(false, "no lease is kept")
+                return
+            }
+            entry.renewAt = now
+            record.originals.leasePin = entry
+            saveRecord()
+            considerLeasePin("an administrator asked for a renewal")
+            completion(true, "renewal started")
         case .thaw:
             // `AdminCLI.thaw` handles it without a helper; a running helper never lets the apps go
             // on behind its own lock (`HelperUpdate.adminThaw`).
@@ -221,9 +237,10 @@ extension Helper {
     }
 
     /// The status as the agent gets it (no original, no owner, no fingerprint), and whether a
-    /// helper was running to give it.
+    /// helper was running to give it. Whatever the agent's version: an administrator's status has
+    /// the fixes of every version (0.4.5).
     func statusOutput(json: Bool) -> String {
-        let current = status()
+        let current = status(forAgent: false)
         guard json else { return "\(current)" }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]

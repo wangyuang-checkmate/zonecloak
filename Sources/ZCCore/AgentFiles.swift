@@ -45,6 +45,8 @@ public struct AgentState: Equatable, Codable, Sendable, CustomStringConvertible,
     /// How ZoneCloak looks (0.4.4, `DisplaySettings`): follows the system unless the user chose
     /// light or dark. Written only once it is not the default.
     public var display = DisplaySettings()
+    /// The user put the offer of 0.4.5's new fixes away ("Not Now"). Written only once set.
+    public var newFixesDeclined = false
     /// Parts a later version wrote that this one does not know (0.4.1, U15.1 H), exactly as read:
     /// written back unchanged and never interpreted, so that a rollback loses none of them.
     public var unknownParts: [String: JSONValue] = [:]
@@ -54,6 +56,7 @@ public struct AgentState: Equatable, Codable, Sendable, CustomStringConvertible,
     private enum CodingKeys: String, CodingKey, CaseIterable {
         case schemaVersion, protection, fixes, migrationNotes, zoneChangedAt, firstSwitchAt, acceptedZoneDigest, ownFreeze
         case automation, restarts, display
+        case newFixesDeclined
     }
 
     private static let knownKeys = Set(CodingKeys.allCases.map(\.rawValue))
@@ -73,6 +76,7 @@ public struct AgentState: Equatable, Codable, Sendable, CustomStringConvertible,
         automation = (try? container.decodeIfPresent(AutomationSettings.self, forKey: .automation)) ?? AutomationSettings()
         restarts = (try? container.decodeIfPresent(RestartMemory.self, forKey: .restarts)) ?? RestartMemory()
         display = (try? container.decodeIfPresent(DisplaySettings.self, forKey: .display)) ?? DisplaySettings()
+        newFixesDeclined = (try? container.decodeIfPresent(Bool.self, forKey: .newFixesDeclined)) ?? false
     }
 
     // As the synthesized form wrote it up to 0.4.0, and then what a later version wrote.
@@ -89,6 +93,7 @@ public struct AgentState: Equatable, Codable, Sendable, CustomStringConvertible,
         try container.encode(automation, forKey: .automation)
         try container.encode(restarts, forKey: .restarts)
         if !display.isDefault { try container.encode(display, forKey: .display) }
+        if newFixesDeclined { try container.encode(true, forKey: .newFixesDeclined) }
         try UnknownKeys.write(unknownParts, to: encoder, known: AgentState.knownKeys)
     }
 

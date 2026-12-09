@@ -68,7 +68,8 @@ final class DNSFollowTests: XCTestCase {
         let state = HelperFixState.initial
         XCTAssertFalse(state.isWanted(dns))
         XCTAssertEqual(state.wanted, HelperFixes.defaultFixes)
-        XCTAssertEqual(HelperFixes.optInFixes, [dns, .deviceRegionFollowsExit])
+        // 0.4.5: the lease pin and the region fix are opt-in too (`LeasePinTests`).
+        XCTAssertEqual(HelperFixes.optInFixes, [dns, .localNetworkDetailsHidden, .deviceRegionFollowsExit])
         XCTAssertTrue(HelperFixes.helperFixes.contains(dns), "restore and take-back go over every fix of the helper's")
         XCTAssertFalse(HelperFixes.defaultFixes.contains(dns))
         XCTAssertNil(state.report[dns])
@@ -83,7 +84,10 @@ final class DNSFollowTests: XCTestCase {
         let state = try JSONDecoder().decode(HelperFixState.self, from: Data(text.utf8))
         XCTAssertFalse(state.isWanted(dns))
         XCTAssertNil(state.report[dns])
-        XCTAssertEqual(HelperFixes.tryable(scope: .start, wanted: state.wanted, status: state.status), Set(HelperFixes.defaultFixes))
+        // 0.4.5: nor any fix that is new since; only an administrator turns them on.
+        XCTAssertEqual(HelperFixes.tryable(scope: .start, wanted: state.wanted, status: state.status),
+                       Set(HelperFixes.defaultFixes).subtracting(HelperFixes.recommendedNew))
+        for fix in HelperFixes.recommendedNew { XCTAssertFalse(state.isWanted(fix)) }
     }
 
     func testAnUnwantedOptInFixIsLeftOutOfTheReportSoOlderAgentsStillDecode() throws {

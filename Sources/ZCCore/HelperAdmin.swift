@@ -34,6 +34,9 @@ public enum HelperAdminCommand: Equatable, Sendable, Codable, CustomStringConver
     /// The fixes the helper is to have, by name (0.4.4): what the window sends as `applyFixes`, for
     /// CI to turn the opt-in fix on with as root. None is none.
     case setFixes([FixID])
+    /// Renew the kept lease now (0.4.5, `LeasePin`): back to DHCP, a new lease, kept again, as at
+    /// the renewal time. For CI to see a renewal without waiting half a lease. Nothing kept: nothing.
+    case renewLease
 
     public static let usage = """
         usage: dev.lumen.helper admin status [--json]
@@ -43,6 +46,7 @@ public enum HelperAdminCommand: Equatable, Sendable, Codable, CustomStringConver
                dev.lumen.helper admin self-test [--json]
                dev.lumen.helper admin thaw
                dev.lumen.helper admin set-fixes <fix>...
+               dev.lumen.helper admin renew-lease
         """
 
     /// The arguments after "admin". `nil` for anything else.
@@ -73,6 +77,8 @@ public enum HelperAdminCommand: Equatable, Sendable, Codable, CustomStringConver
             let fixes = rest.compactMap(FixID.init(rawValue:))
             guard fixes.count == rest.count, Set(fixes).count == fixes.count else { return nil }
             return .setFixes(fixes)
+        case "renew-lease":
+            return rest.isEmpty ? .renewLease : nil
         default:
             return nil
         }
@@ -91,7 +97,7 @@ public enum HelperAdminCommand: Equatable, Sendable, Codable, CustomStringConver
     public var changes: Bool {
         switch self {
         case .status, .selfTest: return false
-        case .setProtected, .setEnabled, .restoreAll, .thaw, .setFixes: return true
+        case .setProtected, .setEnabled, .restoreAll, .thaw, .setFixes, .renewLease: return true
         }
     }
 
@@ -115,6 +121,7 @@ public enum HelperAdminCommand: Equatable, Sendable, Codable, CustomStringConver
         case "restoreAll": self = .restoreAll
         case "thaw": self = .thaw
         case "setFixes": self = .setFixes(try container.decode([FixID].self, forKey: .fixes))
+        case "renewLease": self = .renewLease
         default: throw DecodingError.dataCorruptedError(forKey: .command, in: container, debugDescription: "unknown command")
         }
     }
@@ -141,6 +148,8 @@ public enum HelperAdminCommand: Equatable, Sendable, Codable, CustomStringConver
         case .setFixes(let fixes):
             try container.encode("setFixes", forKey: .command)
             try container.encode(fixes, forKey: .fixes)
+        case .renewLease:
+            try container.encode("renewLease", forKey: .command)
         }
     }
 
@@ -153,6 +162,7 @@ public enum HelperAdminCommand: Equatable, Sendable, Codable, CustomStringConver
         case .restoreAll: return "restore all"
         case .thaw: return "thaw"
         case .setFixes(let fixes): return "set fixes (\(fixes.count))"
+        case .renewLease: return "renew the kept lease"
         }
     }
 

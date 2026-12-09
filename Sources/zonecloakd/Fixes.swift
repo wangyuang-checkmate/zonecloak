@@ -241,6 +241,9 @@ extension Helper {
     /// After each zone change and every minute: the stored cities.
     func recheckFixes() {
         dispatchPrecondition(condition: .onQueue(core))
+        // The router block (0.4.5): its rules and pf's reference, every minute while it is wanted
+        // or on record (pf may have been flushed or disabled by someone else).
+        if routerBlockConcerned { considerRouterBlock("a check every minute") }
         guard fixState.isWanted(.cityKeysRemoved) else { return }
         runFixes(reason: "a check of the stored cities", scope: .cities)
     }
@@ -297,9 +300,51 @@ enum FixReading {
         let before = dns ? networkLocation() : nil
         let services = networkServices(dns: dns)
         let after = dns ? networkLocation() : nil
-        return FixFacts(locationServices: locationServices, automaticZone: nil, cityKeys: cities, networkServices: services,
-                        uplinkHasIPv4: uplinkHasIPv4, names: names(), modelFamily: modelFamily(), regionFormat: nil,
-                        ipconfigVerbose: ipconfigVerbose(), networkLocation: dnsLocation(before: before, after: after))
+        var facts = FixFacts(locationServices: locationServices, automaticZone: nil, cityKeys: cities, networkServices: services,
+                             uplinkHasIPv4: uplinkHasIPv4, names: names(), modelFamily: modelFamily(), regionFormat: nil,
+                             ipconfigVerbose: ipconfigVerbose(), networkLocation: dnsLocation(before: before, after: after))
+        // 0.4.5 (workstream B): ipconfig's Wi-Fi redaction and the network time server.
+        facts.ipconfigHideWiFiInfo = ipconfigHideWiFiInfo()
+        facts.timeServer = timeServer()
+        return facts
+    }
+
+    /// ipconfig's "HideWiFiInfo" in the same control preferences (0.4.5): `.absent` when the key
+    /// is not set, `.flag` when it is a switch, `nil` when the preferences cannot be opened or the
+    /// value is of another kind. [unverified: the key's effect on `ipconfig getsummary` on each
+    /// macOS; the 0.4.5 spike read it on 15, 26 and 27]
+    static func ipconfigHideWiFiInfo() -> FixValue? {
+        guard let prefs = SCPreferencesCreate(nil, HelperNames.label as CFString, "com.apple.IPConfiguration.control.plist" as CFString) else {
+            return nil
+        }
+        guard let value = SCPreferencesGetValue(prefs, "HideWiFiInfo" as CFString) else { return .absent }
+        // A CFBoolean bridges to NSNumber.
+        if let number = value as? NSNumber { return .flag(number.boolValue) }
+        return nil
+    }
+
+    /// The network time server as systemsetup names it (`TimeServer.parse`); `nil` when it does not
+    /// answer in time or says something else.
+    static func timeServer() -> String? {
+        let result = Runner.run("/usr/sbin/systemsetup", ["-getnetworktimeserver"], timeout: 10)
+        guard result.succeeded else { return nil }
+        return TimeServer.parse(result.output)
+    }
+
+    /// Sets (or, with `nil`, removes) one key of IPConfiguration's control preferences, committed
+    /// and applied as bootp's own tool does. [unverified: whether IPConfiguration rereads the key
+    /// at once or at the next lease]
+    static func setIPConfigurationControl(key: String, value: Bool?) -> Bool {
+        guard let prefs = SCPreferencesCreate(nil, HelperNames.label as CFString, "com.apple.IPConfiguration.control.plist" as CFString),
+              SCPreferencesLock(prefs, true) else { return false }
+        defer { SCPreferencesUnlock(prefs) }
+        let set: Bool
+        if let on = value {
+            set = SCPreferencesSetValue(prefs, key as CFString, on ? kCFBooleanTrue : kCFBooleanFalse)
+        } else {
+            set = SCPreferencesRemoveValue(prefs, key as CFString) || SCPreferencesGetValue(prefs, key as CFString) == nil
+        }
+        return set && SCPreferencesCommitChanges(prefs) && SCPreferencesApplyChanges(prefs)
     }
 
     /// The services with their DNS settings, as the system DNS fix reads them (0.4.4), and the
@@ -415,6 +460,8 @@ enum FixReading {
         switch command {
         case .run(let path, let arguments):
             return Runner.run(path, arguments, timeout: timeout).succeeded
+        case .ipconfigControl(let key, let value):
+            return setIPConfigurationControl(key: key, value: value)
         case .locationServices(let on):
             // The passes go through `Helper.carryOut`, which knows whether the file is ahead of
             // locationd; asked here, nothing says so, and the write is undone where nothing stops.

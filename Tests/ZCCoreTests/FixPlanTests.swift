@@ -7,6 +7,14 @@ final class FixPlanTests: XCTestCase {
 
     /// A Mac before any fix: everything the fixes are about gives something away.
     private func leaky() -> FixFacts {
+        var facts = leakyBefore045()
+        // 0.4.5's readings, as they stand where nothing is to change (`LAN045Tests` has the rest).
+        facts.ipconfigHideWiFiInfo = .flag(true)
+        facts.timeServer = TimeServer.neutral
+        return facts
+    }
+
+    private func leakyBefore045() -> FixFacts {
         FixFacts(locationServices: true,
                  automaticZone: true,
                  cityKeys: [lastSelected: Data("31.23,121.47,Asia/Shanghai,CN,Shanghai".utf8), selected: Data("AppleMapID 1234".utf8)],
@@ -59,8 +67,8 @@ final class FixPlanTests: XCTestCase {
         XCTAssertEqual(FixPlan.plan(current: facts, wanted: all, exitCountry: "JP"), [])
         XCTAssertEqual(FixPlan.blockers(current: facts, wanted: all, exitCountry: "JP"),
                        // The system DNS fix is `DNSFollow`'s to decide (0.4.4): never planned or blocked here.
-                       // Nor is the region fix (0.4.5): `DeviceRegion` decides it.
-                       FixID.allCases.filter { $0 != .systemDNSFollowsVPN && $0 != .deviceRegionFollowsExit }
+                       // Nor the live fixes of 0.4.5 (`LeasePin`, `RouterBlock`, `DeviceRegion`).
+                       FixID.allCases.filter { !HelperFixes.liveFixes.contains($0) }
                            .map { FixBlocker(fix: $0, reason: $0 == .automaticZoneOff ? .retired : .unreadable) })
     }
 

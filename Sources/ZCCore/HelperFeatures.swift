@@ -21,8 +21,9 @@ public enum HelperFeature: String, CaseIterable, Sendable {
     /// The first helper version that knows it.
     public var firstVersion: (Int, Int, Int) {
         switch self {
-        case .systemDNSFollowsVPN: return (0, 4, 4)
-        case .deviceRegionFollowsExit, .listSavedWiFi, .forgetWiFiNetworks: return (0, 4, 5)
+        case .systemDNSFollowsVPN: return FixVersions.firstVersion(.systemDNSFollowsVPN)
+        case .deviceRegionFollowsExit: return FixVersions.firstVersion(.deviceRegionFollowsExit)
+        case .listSavedWiFi, .forgetWiFiNetworks: return (0, 4, 5)
         }
     }
 
@@ -33,7 +34,8 @@ public enum HelperFeature: String, CaseIterable, Sendable {
         case .systemDNSFollowsVPN: return .systemDNSFollowsVPN
         case .deviceRegionFollowsExit: return .deviceRegionFollowsExit
         case .locationServicesOff, .automaticZoneOff, .cityKeysRemoved, .ipv6OffOnPhysical, .genericComputerName, .regionFollowsExit,
-             .ipconfigVerboseOff:
+             .ipconfigVerboseOff, .localNetworkDetailsHidden, .routerAddressQueriesBlocked, .neutralTimeServer:
+            // The fixes `FixVersions` alone gates (`helperKnows(fix:version:)` asks it).
             return nil
         }
     }
@@ -41,12 +43,7 @@ public enum HelperFeature: String, CaseIterable, Sendable {
 
 public enum HelperVersionGate {
     /// "0.4.5", "0.4.5-dev", "1.2.3-rc.1" as (major, minor, patch); `nil` for anything else.
-    public static func parse(_ version: String) -> (Int, Int, Int)? {
-        let core = version.split(separator: "-", maxSplits: 1).first.map(String.init) ?? version
-        let parts = core.split(separator: ".", omittingEmptySubsequences: false).map { Int($0) }
-        guard parts.count >= 3, let major = parts[0], let minor = parts[1], let patch = parts[2] else { return nil }
-        return (major, minor, patch)
-    }
+    public static func parse(_ version: String) -> (Int, Int, Int)? { FixVersions.parse(version) }
 
     /// Whether a helper of this version knows the feature. Not known (`nil`) or not a version
     /// number (a build of one's own): taken as one that does, as 0.4.4 did for its DNS fix.
@@ -58,6 +55,6 @@ public enum HelperVersionGate {
 
     /// Whether a helper of this version knows the fix: every fix from before 0.4.4 always.
     public static func helperKnows(fix: FixID, version: String?) -> Bool {
-        HelperFeature.of(fix).map { helperKnows($0, version: version) } ?? true
+        FixVersions.helperKnows(fix, version: version)
     }
 }

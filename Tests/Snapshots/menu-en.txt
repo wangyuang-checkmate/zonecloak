@@ -778,3 +778,29 @@ Settings…    ⌘,
 About ZoneCloak
 ---
 Quit ZoneCloak    ⌘Q
+
+=== newFixesOffer ===
+(glyph: normal)
+Protected
+---
+Check Now
+Turn Off Protection…
+---
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q
+
+=== localNetworkPinned ===
+(glyph: normal)
+Protected
+---
+Check Now
+Turn Off Protection…
+---
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q

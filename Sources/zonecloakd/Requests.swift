@@ -288,6 +288,9 @@ extension Helper {
                 // The region fix (0.4.5): a load is tried at once on an administrator's word.
                 self.deviceRegionMemory.loadDue = true
                 self.considerDeviceRegion("an administrator asked for the fixes")
+                // The local-network fixes (0.4.5) likewise, by their own looks.
+                self.considerLeasePin("an administrator asked for the fixes")
+                self.considerRouterBlock("an administrator asked for the fixes")
                 completion(true)
             }
         case .restoreAll:
@@ -370,9 +373,18 @@ extension Helper {
         saveFixes()
         freeze()
         let listed = listedZones
-        restoreFixes(nil) { fixesLeft in
+        // The kept lease and the router block (0.4.5) first, on the fixes queue: the lease hands
+        // the system DNS fix's original back before that fix's settings go back.
+        fixesQueue.async { [self] in
+            let lanLeft = restoreLocalNetwork()
+            core.async { self.restoreAllFixes(listed: listed, lanLeft: lanLeft, completion: completion) }
+        }
+    }
+
+    private func restoreAllFixes(listed: [String]?, lanLeft: [String], completion: @escaping (Bool, String) -> Void) {
+        dispatchPrecondition(condition: .onQueue(core))
+        restoreFixes(nil) { left in
             self.restoreDeviceRegion { regionBack in
-                let left = fixesLeft
                 let original = self.record.originals.zoneLink
                 self.writerQueue.async { [self] in
                     // `admin` with no helper running has not read the list: read here, as root.
@@ -397,11 +409,12 @@ extension Helper {
                         self.saveRecord()
                         let kinds = Helper.restoreKinds(left)
                         self.log.write("restored: zone link \(restored?.logText ?? "not on record"), "
-                                       + (left.isEmpty ? "fixes back" : "fixes not back: \(kinds.joined(separator: ", "))") + (regionBack ? "" : "; the region not back") + "; protection off")
+                                       + (left.isEmpty ? "fixes back" : "fixes not back: \(kinds.joined(separator: ", "))")
+                                       + (regionBack ? "" : "; the region not back") + "; protection off")
                         self.reconcile("restored")
                         var problems: [String] = []
                         if !linkBack { problems.append("the zone link") }
-                        problems += kinds
+                        problems += kinds + lanLeft
                         // The region fix (0.4.5): its value and its kext, by kind.
                         if !regionBack { problems.append("the region") }
                         completion(problems.isEmpty, problems.isEmpty ? "restored" : "not put back: " + problems.joined(separator: ", "))
@@ -422,6 +435,8 @@ extension Helper {
             case .ipv6(let service): kind = "IPv6 of the network service \(service)"
             case .computerName, .localHostName, .hostName: kind = "the computer's names"
             case .ipconfigVerbose: kind = "ipconfig's verbose mode"
+            case .ipconfigHideWiFiInfo: kind = "ipconfig's Wi-Fi redaction"
+            case .timeServer: kind = "the network time server"
             case .cityKey: kind = "the stored city"
             case .automaticZone: kind = "automatic time zone"
             case .regionFormat: kind = "the region format"

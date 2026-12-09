@@ -48,8 +48,11 @@ final class AgentWindow {
         // does not know, and the window says the request was refused.
         input.dnsFollowDropped = loop.dnsFollowRow.dropped
         input.helperKnowsDNSFollow = DNSFollow.helperKnowsFix(version: agent.version)
-        // 0.4.5: the per-feature gate (`HelperVersionGate`): the helper's version is the app's.
+        // 0.4.5: the fixes of a later version are offered only to a helper that knows them (the
+        // installed version is the helper's as far as the agent can read it), and the Overview's
+        // offer to turn the new fixes on stays away once declined.
         input.helperVersion = agent.version
+        input.newFixesDeclined = agent.state.newFixesDeclined
         return input
     }
 
@@ -114,6 +117,10 @@ final class AgentWindow {
             agent.perform(command) { code, output in reply(.text(exitCode: code, output: output)) }
         case .setAutomation(let settings):
             agent.setAutomation(settings)
+            answer(.done)
+        case .declineNewFixes:
+            // 0.4.5: "Not Now" on the Overview's offer, kept in agent.json.
+            agent.declineNewFixes()
             answer(.done)
         case .setAppearance(let appearance):
             // Kept in agent.json; the agent's onChange has the app take it on (AppDelegate.applyAppearance).

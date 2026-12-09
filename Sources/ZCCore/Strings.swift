@@ -13,6 +13,19 @@ public enum Language: String, Codable, Sendable, CaseIterable {
 
 /// Every user-visible string of the menu and of `zonecloak status`. Parameters are written as `{name}`.
 public enum StringKey: String, CaseIterable, Sendable {
+    // 0.4.5, workstream B (`StringsLAN045.swift`): the local-network fixes and Leak Test lines.
+    case fxRouterBlock, fxTimeServer, fxLeasePin
+    case fdRouterBlock, fdTimeServer, fdLeasePin
+    case fhRouterBlock, fhTimeServer, fhLeasePin
+    case fpRouterBlock, fpLeasePin
+    case fnRouterBlockOff, fnTimeServerOff, fnLeasePinOff
+    case todoNewFixesTitle, todoNewFixesText, btnTurnOnNewFixes, btnNotNow
+    case envDHCPRouterOnly, envDHCPDetails, envAdviceDHCPDetails, envDHCPPinned, envDHCPPinnedNetworkDNS, envAdviceDNSFollowOn
+    case envWiFiHardwareAddress, envWiFiPrivateAddress, envAdviceWiFiAddress
+    case envRouterPublicAnswers, envRouterPublicBlocked, envRouterPublicQuiet, envAdviceRouterPublic
+    case ltDHCPRouterOnly, ltDHCPDetails, ltDHCPPinned, ltDHCPPinnedNetworkDNS, ltWiFiHardwareAddress, ltWiFiPrivateAddress
+    case ltRouterPublicAnswers, ltRouterPublicBlocked, ltRouterPublicQuiet
+
     case enabled
     case disabled
     case followingExit
@@ -1040,7 +1053,7 @@ public enum Strings {
     }
 
     static func template(_ key: StringKey, _ language: Language) -> String {
-        let pair = about(key) ?? table(key)
+        let pair = about(key) ?? lan045(key) ?? table(key)
         return language == .zhHans ? pair.zh : pair.en
     }
 
@@ -1924,8 +1937,8 @@ extension Strings {
             return ("为了得知 VPN 出口，ZoneCloak 会向 ipify、Cloudflare、ipinfo 等公共 IP 服务查询出口的地址和时区，且只在流量经由 VPN 时查询，它们看到的是 VPN 的出口。",
                     "To learn your VPN location, ZoneCloak asks public IP services such as ipify, Cloudflare and ipinfo for its address and time zone, and only while traffic goes through the VPN. They see the VPN's address, not yours.")
         case .abPrivacyDNS:
-            return ("为了确认 DNS 经由 VPN，它可能向本机或经 VPN 访问的 DNS 服务器发送一次随机域名查询。它不会查找或连接你网络中的其他设备。",
-                    "To check that DNS goes through the VPN, it may send one lookup for a made-up name to a DNS server on your Mac or reached through the VPN. It doesn't look for or connect to other devices on your network.")
+            return ("为了确认 DNS 经由 VPN，它可能向本机或经 VPN 访问的 DNS 服务器发送一次随机域名查询。为了检查和固定本地网络的设置，助手只与你的路由器通信：一次公网地址查询、一次 DNS 查询和 ping。它不会查找或连接你网络中的其他设备。",
+                    "To check that DNS goes through the VPN, it may send one lookup for a made-up name to a DNS server on your Mac or reached through the VPN. To check and keep your local network's settings, the helper talks only to your router: one request for the public address, one DNS lookup and a ping. It doesn't look for or connect to other devices on your network.")
         case .abPrivacyUpdates:
             return ("检查更新时连接 GitHub，请求中不含任何可识别这台 Mac 的信息。自动检查只在经由 VPN 时进行；在 VPN 之外手动检查会先征得你的同意。",
                     "Update checks go to GitHub and carry nothing that identifies your Mac. Automatic checks run only through the VPN. If you check outside the VPN, ZoneCloak asks first.")

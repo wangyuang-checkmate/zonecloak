@@ -1,0 +1,95 @@
+import Foundation
+
+// Which version of the other side knows what (0.4.5): a gate per fix and per wire field.
+//
+// `HelperStatus` and `HelperRequest` decode strictly in every version up to 0.4.4: a fix, a status
+// or a field the reader does not know makes the whole message unreadable. So:
+//
+// - a fix is sent (`AdminRequest.applyFixes`) only to a helper that knows it (`helperKnows`); the
+//   helper puts a fix newer than its oldest agent on the wire only while it is wanted
+//   (`HelperFixes.onWireOnlyWhenWanted`), which only an agent that knows it can have asked for;
+// - a field the status gained after 0.4.4 is put on the wire only for an agent that said, in its
+//   last heartbeat, that it is of a version that reads it (`agentReads`). An agent that has not
+//   said, or says something that is no version, gets the status as 0.4.4 knew it.
+//
+// `DNSFollow.helperKnowsFix` (0.4.4) is the first of these gates; it goes through here now.
+
+/// A version as the gates compare them: major, minor, patch.
+public typealias VersionTriple = (Int, Int, Int)
+
+/// What a field of the status needs the agent to know.
+public enum StatusField: String, CaseIterable, Sendable {
+    /// Whether the router answered a NAT-PMP request for the public address (0.4.5,
+    /// `HelperStatus.routerAnswers`).
+    case routerAnswers
+    /// Where the region fix's kernel extension stands (0.4.5, `HelperStatus.regionKext`).
+    case regionKext
+}
+
+public enum FixVersions {
+    /// The first version of the helper that knows each fix; the ones from before 0.4.4 are known
+    /// to every helper the window can meet (0.3.0 and later).
+    public static func firstVersion(_ fix: FixID) -> VersionTriple {
+        switch fix {
+        case .systemDNSFollowsVPN: return (0, 4, 4)
+        case .localNetworkDetailsHidden, .routerAddressQueriesBlocked, .neutralTimeServer, .deviceRegionFollowsExit: return (0, 4, 5)
+        case .locationServicesOff, .automaticZoneOff, .cityKeysRemoved, .ipv6OffOnPhysical, .genericComputerName, .regionFollowsExit,
+             .ipconfigVerboseOff:
+            return (0, 3, 0)
+        }
+    }
+
+    /// The first version of the agent that reads each field.
+    public static func firstVersion(_ field: StatusField) -> VersionTriple {
+        switch field {
+        case .routerAnswers, .regionKext: return (0, 4, 5)
+        }
+    }
+
+    /// Whether a helper of `version` knows `fix`. Not known (`nil`) or not a version number (a
+    /// build of one's own): taken as one that does, as `DNSFollow.helperKnowsFix` always did.
+    public static func helperKnows(_ fix: FixID, version: String?) -> Bool {
+        guard let version = version, let triple = parse(version) else { return true }
+        return triple >= firstVersion(fix)
+    }
+
+    /// Whether an agent that said `version` in its last heartbeat decodes a status that names
+    /// `fix`. Every agent knows the fixes of 0.4.4 and before; a newer one only an agent that said
+    /// a version at least as new. Not said, or no version: no (it gets the status 0.4.4 knew).
+    public static func agentKnows(_ fix: FixID, agentVersion: String?) -> Bool {
+        if firstVersion(fix) <= (0, 4, 4) { return true }
+        guard let version = agentVersion, let triple = parse(version) else { return false }
+        return triple >= firstVersion(fix)
+    }
+
+    /// The status the helper gives (0.4.5): to the agent, only what the version it said in its last
+    /// heartbeat decodes (`agentKnows`, `agentReads`); to an administrator (`zonecloakd admin
+    /// status`, `forAgent` false), everything.
+    public static func status(_ status: HelperStatus, routerAnswers: Bool?, agentVersion: String?, forAgent: Bool) -> HelperStatus {
+        var out = status
+        if forAgent {
+            out.fixes = status.fixes.filter { agentKnows($0.key, agentVersion: agentVersion) }
+            out.routerAnswers = agentReads(.routerAnswers, agentVersion: agentVersion) ? routerAnswers : nil
+            if !agentReads(.regionKext, agentVersion: agentVersion) { out.regionKext = nil }
+        } else {
+            out.routerAnswers = routerAnswers
+        }
+        return out
+    }
+
+    /// Whether an agent that said `version` in its last heartbeat reads `field`. Not said (`nil`),
+    /// or not a version number: no. A field left out costs a line of the window; one the agent
+    /// cannot read costs it every status.
+    public static func agentReads(_ field: StatusField, agentVersion: String?) -> Bool {
+        guard let version = agentVersion, let triple = parse(version) else { return false }
+        return triple >= firstVersion(field)
+    }
+
+    /// "0.4.5", "0.4.5-dev", "1.2.3-rc.1": the three numbers before any "-"; `nil` otherwise.
+    public static func parse(_ version: String) -> VersionTriple? {
+        let core = version.split(separator: "-", maxSplits: 1).first.map(String.init) ?? version
+        let parts = core.split(separator: ".", omittingEmptySubsequences: false).map { Int($0) }
+        guard parts.count >= 3, let major = parts[0], let minor = parts[1], let patch = parts[2] else { return nil }
+        return (major, minor, patch)
+    }
+}

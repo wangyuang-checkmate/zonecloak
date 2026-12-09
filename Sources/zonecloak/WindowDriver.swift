@@ -230,7 +230,7 @@ final class WindowDriver {
         case .showAbout:
             onShowAbout?()
         case .adminRequest, .runSelfTest, .checkExit, .checkAgentJob, .restoreAgentJob, .relaunch, .dismissMigrationNotes, .service, .setAutomation,
-             .setAppearance, .setUpdateMode, .update, .connectClient:
+             .setAppearance, .setUpdateMode, .update, .connectClient, .declineNewFixes:
             guard sample == nil else {
                 // A made-up state has no agent behind it.
                 ui.awaitingAdministrator = false

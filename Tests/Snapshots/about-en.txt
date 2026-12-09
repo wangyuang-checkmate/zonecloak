@@ -11,7 +11,7 @@ Keeps your Mac's time zone in step with your VPN.
 ## Privacy
 ZoneCloak doesn't collect any data about you. It has no account, no analytics and no crash reports.
 To learn your VPN location, ZoneCloak asks public IP services such as ipify, Cloudflare and ipinfo for its address and time zone, and only while traffic goes through the VPN. They see the VPN's address, not yours.
-To check that DNS goes through the VPN, it may send one lookup for a made-up name to a DNS server on your Mac or reached through the VPN. It doesn't look for or connect to other devices on your network.
+To check that DNS goes through the VPN, it may send one lookup for a made-up name to a DNS server on your Mac or reached through the VPN. To check and keep your local network's settings, the helper talks only to your router: one request for the public address, one DNS lookup and a ping. It doesn't look for or connect to other devices on your network.
 Update checks go to GitHub and carry nothing that identifies your Mac. Automatic checks run only through the VPN. If you check outside the VPN, ZoneCloak asks first.
 Your VPN client is read only on your Mac, and node names and keys never leave it. Settings and logs stay on your Mac.
 ## MIT License
@@ -30,7 +30,7 @@ Keeps your Mac's time zone in step with your VPN.
 ## Privacy
 ZoneCloak doesn't collect any data about you. It has no account, no analytics and no crash reports.
 To learn your VPN location, ZoneCloak asks public IP services such as ipify, Cloudflare and ipinfo for its address and time zone, and only while traffic goes through the VPN. They see the VPN's address, not yours.
-To check that DNS goes through the VPN, it may send one lookup for a made-up name to a DNS server on your Mac or reached through the VPN. It doesn't look for or connect to other devices on your network.
+To check that DNS goes through the VPN, it may send one lookup for a made-up name to a DNS server on your Mac or reached through the VPN. To check and keep your local network's settings, the helper talks only to your router: one request for the public address, one DNS lookup and a ping. It doesn't look for or connect to other devices on your network.
 Update checks go to GitHub and carry nothing that identifies your Mac. Automatic checks run only through the VPN. If you check outside the VPN, ZoneCloak asks first.
 Your VPN client is read only on your Mac, and node names and keys never leave it. Settings and logs stay on your Mac.
 ## MIT License

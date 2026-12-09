@@ -102,7 +102,9 @@ final class UnknownKeysTests: XCTestCase {
         // What this version knows, as before: it never interprets the later fix.
         XCTAssertEqual(state.wanted, [.locationServicesOff, .genericComputerName])
         XCTAssertEqual(state.status, [.locationServicesOff: .applied, .genericComputerName: .pending])
-        XCTAssertEqual(Set(state.report.keys), Set(HelperFixes.defaultFixes))
+        // The fixes of 0.4.5 are on the wire only when wanted (an agent of 0.4.4 decodes the report
+        // strictly), and nothing here wants them.
+        XCTAssertEqual(Set(state.report.keys), Set(HelperFixes.defaultFixes).subtracting(HelperFixes.onWireOnlyWhenWanted))
         let written = try object(try JSONEncoder().encode(state))
         XCTAssertEqual(written["wanted"] as? [String], ["locationServicesOff", "genericComputerName", "dnsThroughTunnel"])
         XCTAssertEqual((written["status"] as? NSDictionary)?["dnsThroughTunnel"] as? String, "applied")

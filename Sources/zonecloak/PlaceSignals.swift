@@ -31,6 +31,12 @@ enum PlaceSignals {
         let physical = physicalServices()
         facts.routerMACReadable = routerReadable(physical)
         facts.dhcpNamesISP = dhcpNamesServers(physical)
+        // 0.4.5 (workstream B): what DHCP handed out, judged (router only, or more); the DNS of a
+        // service set up by hand (the helper's kept lease) when it is the network's; and whether
+        // the Wi‑Fi in use goes by its real hardware address. Conclusions only, as above.
+        facts.dhcpExposure = dhcpExposure(physical)
+        facts.pinnedDNSFromNetwork = manualServiceUsesNetworkDNS(physical)
+        facts.wifiHardwareAddress = wifiUsesHardwareAddress()
         return facts
     }
 
@@ -177,5 +183,92 @@ enum PlaceSignals {
             if dhcp["Option_6"] != nil || dhcp["Option_15"] != nil { return true }
         }
         return false
+    }
+
+    // MARK: 0.4.5: what DHCP hands out, the kept lease's DNS, the Wi‑Fi address
+
+    /// What the physical networks' DHCP handed out, judged (`LocalNetwork.exposure`): only the
+    /// router and nothing that names a place, or more. Nil when no physical service has a DHCP
+    /// entry (none up, or all set up by hand), or the store cannot be read.
+    static func dhcpExposure(_ physical: [(id: String, router: String?)]?) -> DHCPExposure? {
+        guard let physical = physical, let store = dynamicStore() else { return nil }
+        var found: [DHCPExposure] = []
+        for service in physical {
+            guard let dhcp = SCDynamicStoreCopyValue(store, "State:/Network/Service/\(service.id)/DHCP" as CFString) as? [String: Any] else { continue }
+            let option6 = (dhcp["Option_6"] as? Data).map { [UInt8]($0) }
+            let option15 = (dhcp["Option_15"] as? Data).map { [UInt8]($0) }
+            found.append(LocalNetwork.exposure(option6: option6, option15: option15))
+        }
+        return LocalNetwork.worst(found)
+    }
+
+    /// Whether a physical service with no DHCP entry (set up by hand: the helper's kept lease, or
+    /// the user's) names DNS servers other than its router and the resolvers in use: servers any
+    /// app can read that came from the network, the ISP's. Nil when there is no such service.
+    /// `EnvironmentCheck.addHelper` keeps it only while the helper says the lease is kept.
+    /// [unverified: State:/Network/Service/<id>/DNS of a service whose DNS was set with networksetup]
+    static func manualServiceUsesNetworkDNS(_ physical: [(id: String, router: String?)]?) -> Bool? {
+        guard let physical = physical, let store = dynamicStore() else { return nil }
+        let global = (SCDynamicStoreCopyValue(store, "State:/Network/Global/DNS" as CFString) as? [String: Any])?["ServerAddresses"] as? [String] ?? []
+        var answer: Bool?
+        for service in physical {
+            guard SCDynamicStoreCopyValue(store, "State:/Network/Service/\(service.id)/DHCP" as CFString) == nil else { continue }
+            let state = SCDynamicStoreCopyValue(store, "State:/Network/Service/\(service.id)/DNS" as CFString) as? [String: Any]
+            let setup = SCDynamicStoreCopyValue(store, "Setup:/Network/Service/\(service.id)/DNS" as CFString) as? [String: Any]
+            let servers = (state?["ServerAddresses"] as? [String]) ?? (setup?["ServerAddresses"] as? [String]) ?? []
+            let known = Set(global + [service.router].compactMap { $0 })
+            let other = servers.contains { !known.contains($0) }
+            answer = (answer ?? false) || other
+        }
+        return answer
+    }
+
+    /// Whether the Wi‑Fi interface, while its link is up, uses the hardware address it was made
+    /// with: its link-layer address now (getifaddrs, what ifconfig shows as "ether") against the
+    /// controller's built-in one (the I/O registry's IOMACAddress). Nil with no Wi‑Fi, its link
+    /// down, or either not readable. [unverified: the runners have no Wi‑Fi; whether IOMACAddress
+    /// stays the built-in address while a private Wi‑Fi address is in use]
+    static func wifiUsesHardwareAddress() -> Bool? {
+        guard let name = CWWiFiClient.shared().interface()?.interfaceName, !name.isEmpty, let store = dynamicStore(),
+              let link = SCDynamicStoreCopyValue(store, "State:/Network/Interface/\(name)/Link" as CFString) as? [String: Any],
+              link["Active"] as? Bool == true else { return nil }
+        return LocalNetwork.usesHardwareAddress(current: currentLinkAddress(name), hardware: builtInAddress(name))
+    }
+
+    /// The interface's link-layer address now, as "aa:bb:cc:dd:ee:ff"; nil when not found.
+    static func currentLinkAddress(_ name: String) -> String? {
+        var list: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&list) == 0, let first = list else { return nil }
+        defer { freeifaddrs(list) }
+        var cursor: UnsafeMutablePointer<ifaddrs>? = first
+        while let entry = cursor {
+            defer { cursor = entry.pointee.ifa_next }
+            guard let address = entry.pointee.ifa_addr, address.pointee.sa_family == UInt8(AF_LINK),
+                  String(cString: entry.pointee.ifa_name) == name else { continue }
+            let bytes: [UInt8]? = address.withMemoryRebound(to: sockaddr_dl.self, capacity: 1) { link in
+                let nameLength = Int(link.pointee.sdl_nlen), length = Int(link.pointee.sdl_alen)
+                guard length == 6 else { return nil }
+                return withUnsafeBytes(of: link.pointee.sdl_data) { raw in
+                    guard nameLength + 6 <= raw.count else { return nil }
+                    return Array(raw[nameLength..<nameLength + 6])
+                }
+            }
+            if let bytes = bytes { return bytes.map { String(format: "%02x", $0) }.joined(separator: ":") }
+        }
+        return nil
+    }
+
+    /// The built-in address of the interface's controller (IOMACAddress), as "aa:bb:…"; nil when
+    /// the registry does not have it.
+    static func builtInAddress(_ name: String) -> String? {
+        let service = IOServiceGetMatchingService(kIOMainPortDefault, IOBSDNameMatching(kIOMainPortDefault, 0, name))
+        guard service != 0 else { return nil }
+        defer { IOObjectRelease(service) }
+        var parent: io_registry_entry_t = 0
+        guard IORegistryEntryGetParentEntry(service, kIOServicePlane, &parent) == KERN_SUCCESS else { return nil }
+        defer { IOObjectRelease(parent) }
+        guard let value = IORegistryEntryCreateCFProperty(parent, "IOMACAddress" as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue(),
+              let data = value as? Data, data.count == 6 else { return nil }
+        return data.map { String(format: "%02x", $0) }.joined(separator: ":")
     }
 }

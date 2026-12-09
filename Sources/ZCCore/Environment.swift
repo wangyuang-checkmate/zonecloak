@@ -96,6 +96,23 @@ public struct EnvironmentFacts: Equatable, Sendable {
     /// the names were hidden and only how many could be seen. Never a name.
     public var savedWiFiNamesReadable: Int?
 
+    // 0.4.5 (workstream B): what the local network shows, judged. Each `nil` when not read; the
+    // values they were drawn from stay where they were read.
+    /// What the physical networks' DHCP handed out, judged (`LocalNetwork.exposure`).
+    public var dhcpExposure: DHCPExposure?
+    /// The helper keeps the network's lease by hand (`FixID.localNetworkDetailsHidden` applied).
+    public var localDetailsHidden: Bool?
+    /// With the lease kept by hand, DNS still goes to the servers the network handed out (the
+    /// router did not answer DNS): the line says so.
+    public var pinnedDNSFromNetwork: Bool?
+    /// The current Wi‑Fi network sees the interface's hardware address (no private address).
+    /// `nil` without Wi‑Fi or not joined.
+    public var wifiHardwareAddress: Bool?
+    /// The router answered the helper's NAT-PMP request for the public address (`HelperStatus.routerAnswers`).
+    public var routerAnswersPublicAddress: Bool?
+    /// The helper blocks such requests (`FixID.routerAddressQueriesBlocked` applied).
+    public var routerQueriesBlocked: Bool?
+
     public init(os: String = "", sip: SIPState = .unknown, systemZone: ZoneID? = nil, storedCityZones: [ZoneID?] = [],
                 locationServices: Bool? = nil, automaticZone: Bool? = nil, automaticZoneConfirmed: Bool = false, proxy: Proxy = .none,
                 ipv4: Path = .unknown, ipv6: Path = .unknown, dns: [Path] = [], dnsBound: Bool = false, fakeIPDNS: Bool = false,
@@ -185,6 +202,9 @@ public enum EnvironmentCheck {
     /// Where the Mac really is (0.4.4): none of them is a `LeakCondition`, and none pauses an app.
     /// The window shows them as a group of their own; Find My, which is advice, is always last.
     public static let placeIDs = ["wifiCountry", "deviceRegion", "routerMAC", "dhcp", "savedWiFi", "findMy"]
+        .flatMap { $0 == "findMy" ? EnvironmentCheck.lanIDs + [$0] : [$0] }
+    /// 0.4.5 (workstream B): the Wi‑Fi address and the router's answer, before Find My.
+    public static let lanIDs = ["wifiAddress", "routerPublic"]
 
     /// The conclusions. `target` is the zone the user wants apps to see (ZoneCloak's zone), `nil`
     /// while none is chosen. `exitCountry` is the VPN location's country as the agent confirmed it
@@ -371,10 +391,14 @@ public enum EnvironmentCheck {
         case false?: lines.append(line("routerMAC", .good, .envRouterMACHidden, nil))
         case nil: break
         }
-        switch facts.dhcpNamesISP {
-        case true?: lines.append(line("dhcp", .info, .envDHCPNamesNetwork, .envAdviceDHCP))
-        case false?: lines.append(line("dhcp", .good, .envDHCPClean, nil))
-        case nil: break
+        if let judged = lanDHCP(facts, line: line) {
+            lines.append(judged)
+        } else {
+            switch facts.dhcpNamesISP {
+            case true?: lines.append(line("dhcp", .info, .envDHCPNamesNetwork, .envAdviceDHCP))
+            case false?: lines.append(line("dhcp", .good, .envDHCPClean, nil))
+            case nil: break
+            }
         }
         // Saved networks: how many names an app can read (0.4.5), never which.
         if let names = facts.savedWiFiNamesReadable, names > 0 {
@@ -391,6 +415,7 @@ public enum EnvironmentCheck {
                 lines.append(line("savedWiFi", .info, .envSavedWiFiSome, .envAdviceSavedWiFi))
             }
         }
+        lines += lanLines(facts, line: line)
         // Advice that needs no reading: Find My may show where the iPhone is.
         lines.append(line("findMy", .info, .envFindMy, .envAdviceFindMy))
         return lines
@@ -468,7 +493,7 @@ public enum EnvironmentCheck {
         case .envDeviceRegionFollows: return .ltDeviceRegionFollows
         case .envDeviceRegionFallback: return .ltDeviceRegionFallback
         case .envFindMy: return .ltFindMy
-        default: return nil
+        default: return lanTitleKey(text)
         }
     }
 

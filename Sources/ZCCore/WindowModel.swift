@@ -214,7 +214,7 @@ public enum WindowModel {
     public static func needsAdministrator(_ action: WindowAction, pending: WindowAction? = nil) -> Bool {
         switch action {
         case .setEnabled, .protect, .unprotect, .setFreezeChildren, .setManualZone, .followExit, .applyFix, .unapplyFix, .protectPicked,
-             .forgetSavedWiFi:
+             .forgetSavedWiFi, .applyRecommendedFixes:
             return true
         case .confirm:
             return pending.map { needsAdministrator($0) } ?? false
@@ -360,9 +360,8 @@ public enum WindowModel {
         case .followExit:
             return admin(.manualZone(nil))
         case .applyFix(let fix):
-            guard Page.helperFixes.contains(fix) else { return [] }
-            // A fix a later helper added goes only to a helper that knows it (0.4.5).
-            guard input.fixes[fix] != nil || HelperFeature.of(fix).map(input.helperKnows) ?? true else { return [] }
+            // 0.4.5: a fix goes only to a helper that knows it (`FixVersions.helperKnows`).
+            guard Page.helperFixes.contains(fix), Page(input: input, ui: ui).helperKnows(fix) else { return [] }
             // Every fix wanted so far stays wanted: the request names the whole set.
             let kept: Set<FixStatus> = [.applied, .pending, .cannotOnThisMac]
             let wanted = Page.helperFixes.filter { $0 == fix || input.protection.fixes[$0].map(kept.contains) == true }
@@ -370,8 +369,9 @@ public enum WindowModel {
             if !effects.isEmpty { ui.fixTurningOff = false }
             return effects
         case .unapplyFix(let fix):
-            // Only an opt-in fix is turned off here; the whole set goes again, without it.
-            guard HelperFixes.optInFixes.contains(fix), Page.helperFixes.contains(fix) else { return [] }
+            // Only an opt-in fix, or one of 0.4.5's (`HelperFixes.turnOffable`), is turned off
+            // here; the whole set goes again, without it.
+            guard HelperFixes.turnOffable.contains(fix), Page.helperFixes.contains(fix) else { return [] }
             let kept: Set<FixStatus> = [.applied, .pending, .cannotOnThisMac]
             let wanted = Page.helperFixes.filter { $0 != fix && input.protection.fixes[$0].map(kept.contains) == true }
             let effects = admin(.applyFixes(wanted))
@@ -467,6 +467,13 @@ public enum WindowModel {
                                                                              language: input.language)))]
         case .dismissMigrationNotes:
             return [.dismissMigrationNotes]
+        case .applyRecommendedFixes:
+            guard let wanted = Page(input: input, ui: ui).recommendedRequest() else { return [] }
+            let effects = admin(.applyFixes(wanted))
+            if !effects.isEmpty { ui.fixTurningOff = false }
+            return effects
+        case .declineNewFixes:
+            return [.declineNewFixes]
         case .quit:
             ui.message = WindowUIState.Message(text: t(.wQuitting), tone: .busy)
             return [.service(.quit(handover: false))]
@@ -566,7 +573,7 @@ public enum WindowModel {
             case .jobRestore(.notLoaded?), .jobRestore(.switchUnread?): say(.msgJobBackNotLoaded, .attention)
             default: say(installCommand ? .msgJobNotRestored : .msgJobNotRestoredNoCommand, .attention)
             }
-        case .runSelfTest, .checkExit, .checkAgentJob, .dismissMigrationNotes:
+        case .runSelfTest, .checkExit, .checkAgentJob, .dismissMigrationNotes, .declineNewFixes:
             switch answer {
             case .done: break
             case .refused, .jobRestore, .savedWiFi, .forgotten: say(.msgRefused, .problem)
@@ -694,10 +701,11 @@ struct Page {
     /// The fixes the helper carries out (the region format is the agent's own; the automatic time
     /// zone is no longer done), in the order they are listed.
     static let helperFixes: [FixID] = [.locationServicesOff, .cityKeysRemoved, .genericComputerName, .ipv6OffOnPhysical, .ipconfigVerboseOff,
-                                       .systemDNSFollowsVPN, .deviceRegionFollowsExit]
+                                       .systemDNSFollowsVPN, .localNetworkDetailsHidden, .routerAddressQueriesBlocked, .neutralTimeServer, .deviceRegionFollowsExit]
     /// Every fix, in the order the overview lists them.
     static let fixOrder: [FixID] = [.locationServicesOff, .cityKeysRemoved, .genericComputerName, .ipv6OffOnPhysical, .regionFollowsExit,
-                                    .ipconfigVerboseOff, .systemDNSFollowsVPN, .deviceRegionFollowsExit, .automaticZoneOff]
+                                    .ipconfigVerboseOff, .systemDNSFollowsVPN, .localNetworkDetailsHidden, .routerAddressQueriesBlocked,
+                                    .neutralTimeServer, .deviceRegionFollowsExit, .automaticZoneOff]
 
     var language: Language { input.language }
     var headline: ProtectionHeadline { ProtectionHeadline(input) }
@@ -1081,6 +1089,9 @@ struct Page {
         case .ipconfigVerboseOff: return .fxIpconfig
         case .systemDNSFollowsVPN: return .fxDNSFollow
         case .deviceRegionFollowsExit: return .fxDeviceRegion
+        case .localNetworkDetailsHidden: return .fxLeasePin
+        case .routerAddressQueriesBlocked: return .fxRouterBlock
+        case .neutralTimeServer: return .fxTimeServer
         }
     }
 
@@ -1095,6 +1106,9 @@ struct Page {
         case .ipconfigVerboseOff: return .fdIpconfig
         case .systemDNSFollowsVPN: return .fdDNSFollow
         case .deviceRegionFollowsExit: return .fdDeviceRegion
+        case .localNetworkDetailsHidden: return .fdLeasePin
+        case .routerAddressQueriesBlocked: return .fdRouterBlock
+        case .neutralTimeServer: return .fdTimeServer
         }
     }
 
@@ -1110,6 +1124,9 @@ struct Page {
         case .ipconfigVerboseOff: return .fhIpconfig
         case .systemDNSFollowsVPN: return .fhDNSFollow
         case .deviceRegionFollowsExit: return .fhDeviceRegion
+        case .localNetworkDetailsHidden: return .fhLeasePin
+        case .routerAddressQueriesBlocked: return .fhRouterBlock
+        case .neutralTimeServer: return .fhTimeServer
         }
     }
 
@@ -1120,7 +1137,10 @@ struct Page {
         case .regionFollowsExit: return .fpRegion
         case .systemDNSFollowsVPN: return .fpDNSFollow
         case .deviceRegionFollowsExit: return .fpDeviceRegion
-        case .locationServicesOff, .automaticZoneOff, .cityKeysRemoved, .genericComputerName, .ipconfigVerboseOff: return .fpPending
+        case .localNetworkDetailsHidden: return .fpLeasePin
+        case .routerAddressQueriesBlocked: return .fpRouterBlock
+        case .locationServicesOff, .automaticZoneOff, .cityKeysRemoved, .genericComputerName, .ipconfigVerboseOff, .neutralTimeServer:
+            return .fpPending
         }
     }
 
@@ -1180,6 +1200,7 @@ struct Page {
         return Page.fixOrder.compactMap { fix -> WindowRow? in
             if fix == .systemDNSFollowsVPN { return dnsFollowLine() }
             if fix == .deviceRegionFollowsExit { return regionFollowLine() }
+            if HelperFixes.recommendedNew.contains(fix) { return newFixLine(fix) }
             guard let status = fixes[fix] else { return nil }
             // No longer carried out: listed only while an earlier version's change still stands.
             if fix == .automaticZoneOff && status == .notWanted { return nil }

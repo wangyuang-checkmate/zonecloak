@@ -863,9 +863,9 @@ public enum DNSFollow {
         return out
     }
 
-    /// Whether a helper of this version knows the fix: 0.4.4 and later (`HelperVersionGate`). Not
-    /// known (`nil`) or not a version number (a build of one's own): taken as one that does.
+    /// Whether a helper of this version knows the fix: 0.4.4 and later. Not known (`nil`) or not a
+    /// version number (a build of one's own): taken as one that does (`FixVersions.helperKnows`).
     public static func helperKnowsFix(version: String?) -> Bool {
-        HelperVersionGate.helperKnows(.systemDNSFollowsVPN, version: version)
+        FixVersions.helperKnows(.systemDNSFollowsVPN, version: version)
     }
 }

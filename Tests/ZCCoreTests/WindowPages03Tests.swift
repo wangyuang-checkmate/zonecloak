@@ -623,9 +623,14 @@ final class WindowPages03Tests: XCTestCase {
         XCTAssertEqual(fixRows(made).map(\.id), [
             "overview.fixes.locationServicesOff", "overview.fixes.cityKeysRemoved", "overview.fixes.genericComputerName",
             "overview.fixes.ipv6OffOnPhysical", "overview.fixes.regionFollowsExit", "overview.fixes.ipconfigVerboseOff",
-            // The opt-in fix of 0.4.4, off: offered, not counted.
-            "overview.fixes.systemDNSFollowsVPN", "overview.fixes.deviceRegionFollowsExit", "overview.fixes.automaticZoneOff",
+            // The opt-in fixes, off: offered, not counted. The two new fixes of 0.4.5 that fresh
+            // installs get are off here too (an updated Mac): offered, not counted either.
+            "overview.fixes.systemDNSFollowsVPN", "overview.fixes.localNetworkDetailsHidden",
+            "overview.fixes.routerAddressQueriesBlocked", "overview.fixes.neutralTimeServer",
+            "overview.fixes.deviceRegionFollowsExit", "overview.fixes.automaticZoneOff",
         ])
+        XCTAssertEqual(lines["overview.fixes.routerAddressQueriesBlocked"]?.mark, .skipped)
+        XCTAssertEqual(lines["overview.fixes.neutralTimeServer"]?.action?.action, .applyFix(.neutralTimeServer))
         XCTAssertEqual(lines["overview.fixes.systemDNSFollowsVPN"]?.mark, .skipped)
         XCTAssertEqual(lines["overview.fixes.locationServicesOff"]?.mark, .done)
         XCTAssertEqual(lines["overview.fixes.genericComputerName"]?.mark, .skipped)
@@ -644,10 +649,10 @@ final class WindowPages03Tests: XCTestCase {
         XCTAssertEqual(summary.tone, .attention)
         guard case .summary(let calm)? = rows(build(sample("configured"), .overview), "overview.fixes").first else { return XCTFail() }
         XCTAssertFalse(calm.expanded, "closed while nothing failed")
-        XCTAssertEqual(calm.value, "5 of 6 applied")
+        XCTAssertEqual(calm.value, "7 of 8 applied")
         let zh = try XCTUnwrap(WindowSamples.content("configured", language: .zhHans))
         guard case .summary(let chinese)? = zh.sections.first(where: { $0.id == "overview.fixes" })?.rows.first else { return XCTFail() }
-        XCTAssertEqual(chinese.value, "已启用 5 项（共 6 项）")
+        XCTAssertEqual(chinese.value, "已启用 7 项（共 8 项）")
 
         // Location Services that could not be turned off: the way to do it by hand is one click.
         let location = build(sample("locationServices"), .overview)

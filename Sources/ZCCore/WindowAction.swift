@@ -64,6 +64,10 @@ public enum WindowAction: Equatable, Sendable {
     case runEnvironmentCheck
     case copyEnvironmentReport
     case dismissMigrationNotes
+    /// 0.4.5: turn the recommended new fixes on with one administrator (`Page.newFixesOffer`), or
+    /// put the offer away ("Not Now", kept in the agent's state).
+    case applyRecommendedFixes
+    case declineNewFixes
     case quit
     /// Updates (0.4.0): the user's choice of the three modes; "check now"; "install". The last two
     /// ask first when the request would go out without the VPN (`WindowModel.updateGoesOffVPN`).
@@ -138,6 +142,8 @@ public enum WindowEffect: Equatable, Sendable {
     case relaunch([BundleID])
     /// The migration notes have been read: not shown again.
     case dismissMigrationNotes
+    /// The offer of the new fixes is put away (0.4.5, `AgentService.declineNewFixes`): not shown again.
+    case declineNewFixes
     /// Hand a command to the service, as the command line would, and show its answer.
     case service(CLICommand)
     case copy(String)

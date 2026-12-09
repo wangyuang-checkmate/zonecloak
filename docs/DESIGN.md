@@ -827,3 +827,57 @@ CI 探路（三系统，普通进程与带沙盒的 ZCProbe 各一遍，runner �
 - `forgetWiFiNetworks([String])`：总要管理员；只删除助手当场重新读到的列表里有的名字，逐个 `networksetup -removepreferredwirelessnetwork <设备> <名字>`（Process，固定 argv，无 shell）；回答删掉 / 失败的个数。
 - 窗口：“忘记网络…”列出名字（这是唯一会显示 SSID 的地方），默认全选、只留最近加入的一个；“忘记所选…”确认里说明不能撤销、会经 iCloud 钥匙串同步到其他设备、建议留下正在用的网络。调试输出与 CI 样例里一律写成“网络 1”这样的占位。
 - [需核实] runner 没有 Wi‑Fi：文件的结构、networksetup 的输出与删除效果、iCloud 钥匙串的同步只能在有 Wi‑Fi 的 Mac 上确认。
+
+## 17. 0.4.5 的规则 B：本地网络（DHCP、路由器、时间服务器）
+
+macOS 在 VPN 之外仍然知道大概位置，最主要的三处都在本地网络上：DHCP 下发的 DNS 和域名（任何 App 都能从 `SCDynamicStore` 读到）、App 绕开 VPN 向路由器问公网地址（NAT-PMP / PCP / UPnP），以及地区性的网络时间服务器。决定都在 ZCCore（`LeasePin`、`RouterBlock`、`TimeServer`、`LocalNetwork`，Linux 上可测）；助手只读、记账、写、再读（`Sources/zonecloakd/LocalNetworkFixes.swift`）。
+
+### 三个新修复
+
+| 修复 | 新装 | 更新来的 Mac | 做什么 | 还原 |
+|---|---|---|---|---|
+| `routerAddressQueriesBlocked` | 开 | 不自动开 | pf 锚点 `com.apple/250.ZoneCloak`：物理接口（Ethernet、Wi‑Fi）上 `block drop out quick` UDP 5350、5351、1900；需要时 `pfctl -E`，令牌记进记录 | 清空锚点，`pfctl -X <令牌>`；锚点读为空才从记录里忘掉 |
+| `neutralTimeServer` | 开 | 不自动开 | 时间服务器是地区性的（Apple 的地区服务器、国家或大洲的 pool、国家顶级域、一国的服务商）就改成 `time.apple.com` | 三方：现值仍是 `time.apple.com` 才写回原值 |
+| `localNetworkDetailsHidden` | 关（可选，推荐） | 不自动开 | 把主物理服务的 DHCP 租约固定为手动（同地址、掩码、路由器）；DNS 用路由器（2 秒内答了一次查询），否则用 DHCP 给的服务器 | 回到 DHCP（带原来的 Client ID），DNS 三方还原 |
+
+`ipconfigVerboseOff` 同时写 `com.apple.IPConfiguration.control.plist` 的 `HideWiFiInfo = true`（先记原值，三方还原；值不是开关时不碰）。没有新的 FixID。
+
+新装只开不会断网的两项；更新来的 Mac 什么都不自己打开，总览页的待办里出现“有新的隐私修复可用”，一键“打开…”（只开推荐的新项），“以后再说”记在代理的 agent.json 里。
+
+### 固定租约（`LeasePin`）
+
+- 只在保护开着、不在更新试用期、网络位置读得到、链路在线、方法是 DHCP、租约至少 10 分钟时固定。写之前把条目（服务、设备、位置、地址、掩码、路由器、Client ID、DNS 原值与助手写的值、路由器 MAC 的摘要、续租时间）记进记录并存盘；**存盘失败就什么都不写**。
+- 写后 10 秒内路由器不应答（一次 ping，ping 不通再看 ARP 表是否完整）：立即回到 DHCP，并且在换到别的网络之前不再尝试（按路由器 MAC 的摘要，读不到时按接口和路由器地址；只在内存里）。写入连续失败 3 次：“无法在这台 Mac 上使用”。
+- 续租：在租约的一半（至少 5 分钟、至多 12 小时）回到 DHCP，最多等 30 秒拿到新租约，同一个网络就按新值再固定；拿不到、或换了网络：留在 DHCP。
+- 网络变了（链路断开、路由器 MAC 变了、方法被别人改了）：立即回到 DHCP。
+- 不想要、关闭保护、助手停止（同步，5 秒内，在系统 DNS 修复之前）、全部还原、卸载：都回到 DHCP。
+- **与系统 DNS 跟随 VPN 的三方交接**：DNS 修复正管着这个服务时，固定不写 DNS，而是把 DNS 修复记的原值换成固定后的 DNS（不然 DNS 修复还原时写回“自动”，手动配置下就没有 DNS 了）；取消固定时把原来的原值交还给它，由它自己的还原写回。DNS 修复没管着、DNS 是网络给的（“自动”）：固定写自己的 DNS，原值记为“自动”。DNS 是用户手动设的：不碰。
+- 用了 DHCP 给的服务器（路由器不答 DNS）时，泄漏检测说“仍在使用网络分配的 DNS 服务器”，并建议打开系统 DNS 跟随 VPN。
+
+### 路由器查询（`RouterBlock`、`NATPMP`）
+
+- 每分钟、网络变化时、管理员选择修复时、全部还原时看一次；规则或 pf 的引用不对就重写。主规则集里没有 `anchor "com.apple/*"`（`/etc/pf.conf` 被改过）时不写，说明原因 [需核实：改过 pf.conf 的 Mac]。
+- 不随保护开关：它只丢三种发给路由器的数据报，不会断网。助手停止时留着，由下一次启动或全部还原按记录处理。
+- 泄漏检测“App 可以向路由器查询你的公网地址”：修复不在生效时，助手在每个网络上向物理路由器发一次 NAT-PMP 外部地址请求（绑定物理接口，2 秒），只记“答了 / 没答”，从不记地址；`HelperStatus.routerAnswers`（可选字段）。
+
+### 线上格式（0.4.4 的严格解码）
+
+- 新的 FixID 只在被想要时出现在助手的状态里，并且只发给心跳里报出 0.4.5 及以后版本的代理（`FixVersions.status`）；`routerAnswers` 同样只发给认识它的代理。管理员的 `admin status` 看得到全部。
+- 窗口只向认识它的助手提供新修复的开关（`FixVersions.helperKnows`）。
+- 记录里新的原值项只在存在时写出；0.4.4 的助手原样保留它们（`unknownItems`），从不执行。
+- 没有新的 `FixStatus` 或 `CannotHide`。
+
+### 泄漏检测的新行
+
+- DHCP：只给了路由器（好）/ 给了更多，可能透露位置（留意，建议打开固定租约）/ 已固定（好；用的是网络的 DNS 时留意）。
+- Wi‑Fi 用的是真实硬件地址（留意）/ 私有地址（好）；没有 Wi‑Fi 或链路没起来时不显示 [需核实：runner 没有 Wi‑Fi；私有地址在用时 `IOMACAddress` 是否仍是出厂地址]。
+- 路由器回答公网地址查询（留意）/ 已阻止（好）/ 不回答（好）。
+
+### CI（`ci/z3lan.sh`，在修复检查之后、VPN 之前）
+
+- HideWiFiInfo 随 `ipconfigVerboseOff` 开、关、再开；卸载后与关着时一样。
+- 时间服务器：新装想要它；设成 `time.asia.apple.com` 后变成 `time.apple.com`；关掉后回到 `time.asia.apple.com`；runner 自己的服务器不被改。
+- 路由器查询：新装生效；tcpdump 在物理接口上看不到任何 NAT-PMP、PCP、SSDP 数据报；关掉后锚点为空、三种都看得到、状态里有 `routerAnswers`；再开后 pf 多一个引用、又看不到；日志里没有路由器地址；卸载后锚点为空。
+- 固定租约：打开后服务是手动配置、`State:/Network/Service/<id>/DHCP` 没有 `Option_`、`ipconfig getoption <接口> domain_name_server` 为空、能上网；`admin renew-lease` 后先续租再固定、能上网；SIGTERM 让助手先还原、拉起后再固定；关掉后回到 DHCP、DNS 与之前一字不差、DHCP 又有选项；日志里没有路由器地址和服务名。
+- 只记标签、计数和真假，不记地址、服务名、域名、硬件地址；抓包计数后删除。
+- 没在 runner 上测（[需核实]）：路由器 10 秒不应答后的回退与按网络的暂停、Wi‑Fi 上的固定、换网络时的立即回退、改过 pf.conf 的 Mac、`HideWiFiInfo` 对 `ipconfig getsummary` 的实际效果。

@@ -2396,7 +2396,7 @@ class Z3DNSFollowScenarioTests(unittest.TestCase):
 
 
 # z3.sh and what it sources (the update and Mullvad), and the scripts the Mac runs next to it.
-Z3_FILES = ("z3.sh", "z3update.sh", "z3mullvad.sh", "z3self.sh", "realchain.sh", "e2e-builds.sh")
+Z3_FILES = ("z3.sh", "z3update.sh", "z3mullvad.sh", "z3self.sh", "z3lan.sh", "realchain.sh", "e2e-builds.sh")
 
 
 class Z3ScriptTests(TreeTestCase):
@@ -2496,7 +2496,7 @@ class Z3ScriptTests(TreeTestCase):
                        'pkill -f "$work/bin/mihomo"', 'launchctl bootout "gui/$uid/$agent"'):
             self.assertIn(needle, cleanup)
         # Every check this script and the files it sources define is run, as a recorded step.
-        sourced = "".join(read(os.path.join(ROOT, "ci", name)) for name in ("z3update.sh", "z3mullvad.sh", "z3self.sh"))
+        sourced = "".join(read(os.path.join(ROOT, "ci", name)) for name in ("z3update.sh", "z3mullvad.sh", "z3self.sh", "z3lan.sh"))
         defined = set(re.findall(r"(?m)^(z3_\w+)\(\) \{", text + sourced))
         run = set(re.findall(r'(?m)^\s*(?:\[ [^]]*\] \|\| )?check "[^"]+" (z3_\w+)', text))
         self.assertEqual(defined - {"z3_fact"}, run)

@@ -164,6 +164,31 @@ final class Helper {
     /// Closed by the stop's restore: no apply write of the fix's starts after it (`SystemDNS.swift`).
     let dnsWriteGate = DNSWriteGate()
 
+    // MARK: The local-network fixes (0.4.5, `LocalNetworkFixes.swift`)
+
+    /// Failed applies of the router block in a row, and the end of the hold that enough of them
+    /// start. In memory only.
+    var routerBlockFailures = 0
+    var routerBlockHoldUntil: Timestamp?
+    var lastRouterBlockLine: String?
+    /// The leak test's answer: whether the physical router gave a public address to NAT-PMP's
+    /// request (never the address), and the network it was asked on.
+    var routerAnswers: Bool?
+    var routerProbeSignature: NetworkSignature?
+    /// The network the router block was last looked at on (a look at every change of it).
+    var routerBlockLookedAt: NetworkSignature?
+    var routerBlockLooked = false
+    /// What `LeasePin.decide` keeps between looks, in memory only.
+    var leasePinMemory = LeasePinMemory()
+    var leasePinRunning = false
+    var leasePinAgain = false
+    var lastLeasePinLine: String?
+    var leasePinDue: DispatchWorkItem?
+    /// Held while the pin's setup is written, and by the stop's restore (as `dnsWriteLock`).
+    let leaseWriteLock = NSLock()
+    /// Closed by the stop: no pin or renewal is written after it.
+    let leaseWriteGate = DNSWriteGate()
+
     init(mode: Mode) {
         self.mode = mode
     }
@@ -467,16 +492,19 @@ final class Helper {
     /// for a clear path and measures the exit (review: agent-gate-open-during-session-ending).
     /// The zone guard's alarm goes with it as the last decision left it (`guardAlarm`), so that the
     /// window can say that something keeps changing the zone (field review HELPER-SIP-3, LOCK-5).
-    func status() -> HelperStatus {
+    func status(forAgent: Bool = true) -> HelperStatus {
         var hidden: [CannotHide] = [.helperVisible]
         if writtenZone != nil || record.acceptedZone != nil { hidden.append(.linkChangeTime) }
         if preboot == .stale { hidden.append(.prebootStale) }
         if fixState.cityKeysReturned { hidden.append(.cityKeysReturned) }
         hidden = HelperFixes.cannotHide(hidden, locationFix: fixState.status[.locationServicesOff], agentReading: report?.locationServicesEnabled)
         if webContentNotFrozen { hidden.append(.webContentNotFrozen) }
-        return HelperStatus(record: record, lock: lock, exit: composedExit, fixes: fixState.report, cannotHide: hidden,
-                            selfTest: selfTest?.verdicts, sessionEnding: session.isEnding(at: clock.now()), zoneGuardAlarm: guardAlarm,
-                            testTrust: testTrustInUse, regionKext: regionKext)
+        let full = HelperStatus(record: record, lock: lock, exit: composedExit, fixes: fixState.report, cannotHide: hidden,
+                                selfTest: selfTest?.verdicts, sessionEnding: session.isEnding(at: clock.now()), zoneGuardAlarm: guardAlarm,
+                                testTrust: testTrustInUse, regionKext: regionKext)
+        // 0.4.5: what an agent of 0.4.4 cannot decode (a fix it does not know, the router's
+        // answer, the region kext) is left out for it; an administrator's status has all of it.
+        return FixVersions.status(full, routerAnswers: routerAnswers, agentVersion: report?.version, forAgent: forAgent)
     }
 
     // MARK: Stop
@@ -502,6 +530,10 @@ final class Helper {
         } else {
             thawAll(reason: "the helper stops")
         }
+        // The kept lease (0.4.5) goes back to DHCP before the DNS fix puts its settings back: it
+        // may hand the DNS fix's original back first. The router block stays: it cannot cut the
+        // Mac off, and the next helper (or restore-all) takes it back by the record.
+        restoreLeasePinOnStop()
         restoreDNSFollowOnStop()
         saveRecord()
         saveFixes()

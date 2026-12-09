@@ -532,7 +532,8 @@ final class HelperFixesTests: XCTestCase {
         state.status[.ipconfigVerboseOff] = .applied
         state.locationWrittenAt = t0
         let report = state.report
-        XCTAssertEqual(Set(report.keys), Set(HelperFixes.defaultFixes), "an opt-in fix nobody asked for is not on the wire")
+        XCTAssertEqual(Set(report.keys), Set(HelperFixes.helperFixes).subtracting(HelperFixes.onWireOnlyWhenWanted),
+                       "an opt-in fix nobody asked for is not on the wire, nor one newer than 0.4.4")
         XCTAssertEqual(report[.ipconfigVerboseOff], .applied)
         XCTAssertEqual(report[.locationServicesOff], .pending)
         XCTAssertEqual(report[.genericComputerName], .notWanted)

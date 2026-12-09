@@ -103,7 +103,10 @@ final class DNSFollowWindowTests: XCTestCase {
         }
         XCTAssertEqual(lines.map(\.id), ["overview.fixes.locationServicesOff", "overview.fixes.cityKeysRemoved",
                                          "overview.fixes.genericComputerName", "overview.fixes.ipv6OffOnPhysical",
-                                         "overview.fixes.regionFollowsExit", "overview.fixes.ipconfigVerboseOff"])
+                                         "overview.fixes.regionFollowsExit", "overview.fixes.ipconfigVerboseOff",
+                                         // 0.4.5 (`LAN045Tests`).
+                                         "overview.fixes.localNetworkDetailsHidden", "overview.fixes.routerAddressQueriesBlocked",
+                                         "overview.fixes.neutralTimeServer"])
     }
 
     func testTurningOnKeepsEveryOtherWantedFix() {

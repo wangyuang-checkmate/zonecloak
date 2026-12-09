@@ -778,3 +778,29 @@
 关于 ZoneCloak
 ---
 退出 ZoneCloak    ⌘Q
+
+=== newFixesOffer ===
+(glyph: normal)
+已受保护
+---
+立即检查
+关闭保护…
+---
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
+---
+退出 ZoneCloak    ⌘Q
+
+=== localNetworkPinned ===
+(glyph: normal)
+已受保护
+---
+立即检查
+关闭保护…
+---
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
+---
+退出 ZoneCloak    ⌘Q

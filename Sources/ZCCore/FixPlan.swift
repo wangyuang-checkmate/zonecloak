@@ -47,6 +47,20 @@ public enum FixID: String, CaseIterable, Codable, Sendable {
     /// only when wanted, and offered only to a helper that knows it (`HelperVersionGate`). Its
     /// steps come from `DeviceRegion.decide`, never from `FixPlan.plan`.
     case deviceRegionFollowsExit
+
+    // 0.4.5, the local network (workstream B). Each is on the wire only when wanted
+    // (`HelperFixes.onWireOnlyWhenWanted`) and sent only to a helper that knows it (`FixVersions`).
+
+    /// The primary physical service's DHCP lease pinned as a manual configuration of the very same
+    /// address, mask and router (`LeasePin`): DHCP's record (options 6, 15 and the rest) is no
+    /// longer readable on this Mac. Opt-in: it can cut the Mac off where a network does not like it.
+    case localNetworkDetailsHidden
+    /// A pf anchor drops NAT-PMP, PCP and SSDP datagrams on the physical interfaces (`RouterBlock`):
+    /// no app can ask the router for the public (provider's) address. On for a fresh install.
+    case routerAddressQueriesBlocked
+    /// The network time server is Apple's neutral one when it named a region (`TimeServer`). On for
+    /// a fresh install.
+    case neutralTimeServer
 }
 
 /// What the helper read of the settings the fixes change. `nil` is "could not be read", which is
@@ -176,6 +190,12 @@ public struct FixFacts: Equatable, Sendable, CustomStringConvertible, CustomRefl
     /// readable, or changed while the services were read. An entry of the system DNS fix is read
     /// and put back only in its own location (`DNSFollowEntry.location`, `HelperFixes.fixRecord`).
     public var networkLocation: String?
+    /// ipconfig's "HideWiFiInfo" switch (0.4.5, with `ipconfigVerboseOff`): `.absent` when the key
+    /// is not set, `.flag` when it is, `nil` when the preferences could not be read.
+    public var ipconfigHideWiFiInfo: FixValue?
+    /// The network time server as systemsetup names it (0.4.5, `neutralTimeServer`); `nil` when
+    /// not read or not readable.
+    public var timeServer: String?
 
     public init(locationServices: Bool? = nil, automaticZone: Bool? = nil, cityKeys: [CityKey: Data]? = nil,
                 networkServices: [NetworkService]? = nil, uplinkHasIPv4: Bool, names: Names? = nil,
@@ -210,6 +230,8 @@ public struct FixFacts: Equatable, Sendable, CustomStringConvertible, CustomRefl
         case .ipconfigVerbose: return ipconfigVerbose.map(FixValue.flag)
         // Physical services only: the others are never the fix's.
         case .dnsServers(let service): return networkServices?.first { $0.name == service && $0.physical }?.dns?.fixValue
+        case .ipconfigHideWiFiInfo: return ipconfigHideWiFiInfo
+        case .timeServer: return timeServer.map(FixValue.text)
         }
     }
 
@@ -243,6 +265,10 @@ public enum FixTarget: Hashable, Codable, Sendable, CustomStringConvertible, Cus
     /// The DNS servers of one network service (0.4.4, `systemDNSFollowsVPN`). An earlier helper
     /// keeps a record entry for it as a later version's (`FixRecord.laterTargets`).
     case dnsServers(service: String)
+    /// ipconfig's "HideWiFiInfo" (0.4.5, `ipconfigVerboseOff`).
+    case ipconfigHideWiFiInfo
+    /// The network time server (0.4.5, `neutralTimeServer`).
+    case timeServer
 
     /// A network service is not named: its name is the user's and may name a person.
     public var description: String {
@@ -258,6 +284,8 @@ public enum FixTarget: Hashable, Codable, Sendable, CustomStringConvertible, Cus
         case .preferredLanguages: return "preferred languages"
         case .ipconfigVerbose: return "ipconfig verbose mode"
         case .dnsServers: return "DNS of a network service"
+        case .ipconfigHideWiFiInfo: return "ipconfig Wi-Fi redaction"
+        case .timeServer: return "network time server"
         }
     }
 
@@ -278,6 +306,8 @@ public enum FixTarget: Hashable, Codable, Sendable, CustomStringConvertible, Cus
         case .regionFormat: return "5"
         case .preferredLanguages: return "5/1"
         case .ipconfigVerbose: return "6"
+        case .ipconfigHideWiFiInfo: return "6/1"
+        case .timeServer: return "7"
         }
     }
 }
@@ -757,6 +787,27 @@ public enum FixPlan {
             case .ipconfigVerboseOff:
                 guard let on = current.ipconfigVerbose else { block(fix, .unreadable); continue }
                 change(fix, .ipconfigVerbose, from: .flag(on), to: .flag(false))
+                // 0.4.5: the Wi-Fi redaction of `ipconfig getsummary` fixed on, whatever Verbose
+                // says. Not read (a reading of 0.4.4's), or read as neither absent nor a switch: not
+                // changed, and verbose mode off goes on without it.
+                switch current.ipconfigHideWiFiInfo {
+                case let found? where found == .absent || found == .flag(true) || found == .flag(false):
+                    change(fix, .ipconfigHideWiFiInfo, from: found, to: .flag(true))
+                default:
+                    break
+                }
+
+            case .neutralTimeServer:
+                guard let server = current.timeServer else { block(fix, .unreadable); continue }
+                // Only a server that names a region is replaced; one set by hand that names none
+                // (a company's, say) is the user's and stays.
+                if TimeServer.isRegional(server) {
+                    change(fix, .timeServer, from: .text(server), to: .text(TimeServer.neutral))
+                }
+
+            case .localNetworkDetailsHidden, .routerAddressQueriesBlocked:
+                // Live fixes of their own (`LeasePin`, `RouterBlock`): never planned here.
+                continue
 
             case .systemDNSFollowsVPN:
                 // Its moment and its target are `DNSFollow.decide`'s: the tunnel, the resolver

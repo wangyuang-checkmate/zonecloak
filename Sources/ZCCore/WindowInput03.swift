@@ -182,6 +182,8 @@ public struct WindowInput03: Sendable {
         if feature == .systemDNSFollowsVPN && !helperKnowsDNSFollow { return false }
         return HelperVersionGate.helperKnows(feature, version: helperVersion)
     }
+    /// 0.4.5: the user put the offer of the new fixes away ("Not Now", `AgentState.newFixesDeclined`).
+    public var newFixesDeclined = false
 
     public init(protection: ProtectionSnapshot, helper: HelperStatus?, client: ClientObservation? = nil, dnsFakeIP: Bool? = nil,
                 exitEvidence: ExitProposalSubmission.Evidence? = nil, agentFixes: [FixID: FixStatus] = [:],

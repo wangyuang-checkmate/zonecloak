@@ -468,12 +468,23 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
     /// read: written back unchanged, never interpreted, never put back by this version. Should the
     /// Mac go back to the later version, it finds its originals where it left them.
     public var unknownItems: [String: JSONValue] = [:]
+    // 0.4.5 (workstream B): each written only when present, so that a record without them is the
+    // same bytes as before; a 0.4.4 helper keeps them whole (`unknownItems`).
+    /// ipconfig's "HideWiFiInfo" before `ipconfigVerboseOff` set it; no value: the key was not set.
+    public var ipconfigHideWiFiInfo: Entry<Bool>?
+    /// The network time server before `neutralTimeServer` changed it.
+    public var timeServer: Entry<String>?
+    /// The pf anchor of `routerAddressQueriesBlocked` and the token pf was enabled with (`RouterBlock`).
+    public var routerBlock: RouterBlockEntry?
+    /// The pinned DHCP lease of `localNetworkDetailsHidden` (`LeasePin`): the service's setup before.
+    public var leasePin: LeasePinEntry?
 
     public init() {}
 
     private enum CodingKeys: String, CodingKey, CaseIterable {
         case zoneLink, automaticZone, cityKeys, locationServices, ipv6Modes, computerName, localHostName, hostName, regionFormat
         case ipconfigVerbose, dnsServers, deviceRegion
+        case ipconfigHideWiFiInfo, timeServer, routerBlock, leasePin
     }
 
     /// One entry under "dnsServers" as read: this version's, or one it cannot read.
@@ -514,6 +525,12 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
                 deviceRegionUnreadable = raw
             }
         }
+        // 0.4.5: an item of these a later version wrote in a form this one cannot read is kept as
+        // it was (`unknownItems`) and never acted on, never makes the file unreadable.
+        ipconfigHideWiFiInfo = HelperOriginals.readLater(container, .ipconfigHideWiFiInfo, into: &unknownItems)
+        timeServer = HelperOriginals.readLater(container, .timeServer, into: &unknownItems)
+        routerBlock = HelperOriginals.readLater(container, .routerBlock, into: &unknownItems)
+        leasePin = HelperOriginals.readLater(container, .leasePin, into: &unknownItems)
         // Each entry on its own: one this version cannot read never makes the others, or the
         // file, unreadable.
         for (service, item) in try container.decodeIfPresent([String: ReadDNSEntry].self, forKey: .dnsServers) ?? [:] {
@@ -547,7 +564,27 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
         } else if let raw = deviceRegionUnreadable {
             try container.encode(raw, forKey: .deviceRegion)
         }
-        try UnknownKeys.write(unknownItems, to: encoder, known: HelperOriginals.knownKeys)
+        try container.encodeIfPresent(ipconfigHideWiFiInfo, forKey: .ipconfigHideWiFiInfo)
+        try container.encodeIfPresent(timeServer, forKey: .timeServer)
+        try container.encodeIfPresent(routerBlock, forKey: .routerBlock)
+        try container.encodeIfPresent(leasePin, forKey: .leasePin)
+        // An item of these that could not be read is written back as it was, unless this version
+        // recorded one of its own since.
+        var later = unknownItems
+        let written: [(CodingKeys, Bool)] = [(.ipconfigHideWiFiInfo, ipconfigHideWiFiInfo != nil), (.timeServer, timeServer != nil),
+                                             (.routerBlock, routerBlock != nil), (.leasePin, leasePin != nil)]
+        for (key, present) in written where present { later[key.rawValue] = nil }
+        try UnknownKeys.write(later, to: encoder, known: HelperOriginals.knownKeys.subtracting(later.keys))
+    }
+
+    /// One item of 0.4.5's, read on its own: one in a form this version cannot read goes, as read,
+    /// into `unknown`, and reads as not recorded.
+    private static func readLater<T: Decodable>(_ container: KeyedDecodingContainer<CodingKeys>, _ key: CodingKeys,
+                                                into unknown: inout [String: JSONValue]) -> T? {
+        guard container.contains(key) else { return nil }
+        if let value = try? container.decode(T.self, forKey: key) { return value }
+        if let raw = try? container.decode(JSONValue.self, forKey: key) { unknown[key.rawValue] = raw }
+        return nil
     }
 
     /// Records `value` as the original of an item unless one is recorded already. Returns
@@ -664,6 +701,10 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
         // One word for them all: a service's name is the user's, and how many says nothing more.
         if !dnsServers.isEmpty || !dnsUnreadable.isEmpty { items.append("systemDNS") }
         if deviceRegion != nil || deviceRegionUnreadable != nil { items.append("deviceRegion") }
+        if ipconfigHideWiFiInfo != nil { items.append("ipconfigHideWiFiInfo") }
+        if timeServer != nil { items.append("timeServer") }
+        if routerBlock != nil { items.append("routerBlock") }
+        if leasePin != nil { items.append("leasePin") }
         // Counted, never named or shown: they are a later version's.
         if !unknownItems.isEmpty { items.append("unknown(\(unknownItems.count))") }
         return items
@@ -1128,6 +1169,11 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
     /// steps. On the wire only while the region fix is wanted or still on record: only a 0.4.5
     /// agent can make it so, and a 0.4.4 agent, which decodes the status strictly, never gets it.
     public var regionKext: KextState?
+    /// Whether the physical network's router answered the helper's one NAT-PMP request for the
+    /// public address (0.4.5, `NATPMP`): `nil` when not asked (the router block in effect, no
+    /// router) or when the agent may not read the field (`FixVersions.agentReads`, `StatusField`).
+    /// A word, never the address. On the wire only when set.
+    public var routerAnswers: Bool?
 
     /// The most checks a self-test reports, and the longest name of a check or a verdict.
     public static let maxSelfTestChecks = 16
@@ -1187,7 +1233,7 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
     // Exactly these fields; the optional ones are left out when there is nothing to say.
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: WireKey.self)
-        try WireKey.expect(HelperStatus.fields, optional: HelperStatus.optional044 + ["regionKext"], in: container)
+        try WireKey.expect(HelperStatus.fields, optional: HelperStatus.optional044 + ["regionKext", "routerAnswers"], in: container)
         protocolVersion = try container.decode(Int.self, forKey: "protocolVersion")
         enabled = try container.decode(Bool.self, forKey: "enabled")
         following = try container.decode(HelperRecord.Following.self, forKey: "following")
@@ -1214,6 +1260,7 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
         zoneGuardAlarm = try container.decodeIfPresent(Bool.self, forKey: "zoneGuardAlarm") ?? false
         testTrust = try container.decodeIfPresent(Bool.self, forKey: "testTrust") ?? false
         regionKext = try container.decodeIfPresent(KextState.self, forKey: "regionKext")
+        routerAnswers = try container.decodeIfPresent(Bool.self, forKey: "routerAnswers")
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -1234,6 +1281,7 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
         if zoneGuardAlarm { try container.encode(true, forKey: "zoneGuardAlarm") }
         if testTrust { try container.encode(true, forKey: "testTrust") }
         try container.encodeIfPresent(regionKext, forKey: "regionKext")
+        try container.encodeIfPresent(routerAnswers, forKey: "routerAnswers")
     }
 
     public var description: String {
@@ -1246,8 +1294,12 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
                      "cannot hide: " + (cannotHide.isEmpty ? "nothing" : cannotHide.map(\.rawValue).joined(separator: ", "))]
             + (sessionEnding ? ["the session is ending"] : []) + (zoneGuardAlarm ? ["the zone guard waits"] : [])
             + (testTrust ? ["test trust in use"] : [])
-        let kext: [String] = regionKext.map { ["region kext " + $0.rawValue] } ?? []
-        return "helper status (" + (parts + kext).joined(separator: "; ") + ")"
+        var words: [String] = parts
+        if let kext = regionKext { words.append("region kext " + kext.rawValue) }
+        if let answers = routerAnswers {
+            words.append(answers ? "the router answers address requests" : "the router does not answer address requests")
+        }
+        return "helper status (" + words.joined(separator: "; ") + ")"
     }
 
     public var customMirror: Mirror { Mirror(self, children: []) }

@@ -35,7 +35,9 @@ final class EnvironmentPlace044Tests: XCTestCase {
         XCTAssertEqual(Array(EnvironmentCheck.ids.prefix(10)),
                        ["vpn", "ipv6", "ipv6Address", "dns", "zone", "city", "location", "automaticZone", "computerName", "sip"])
         XCTAssertEqual(Array(EnvironmentCheck.ids.dropFirst(10)), EnvironmentCheck.placeIDs)
-        XCTAssertEqual(EnvironmentCheck.placeIDs, ["wifiCountry", "deviceRegion", "routerMAC", "dhcp", "savedWiFi", "findMy"])
+        // 0.4.5: the Wi‑Fi address and the router's answer, before Find My (`LAN045Tests`).
+        XCTAssertEqual(EnvironmentCheck.placeIDs, ["wifiCountry", "deviceRegion", "routerMAC", "dhcp", "savedWiFi",
+                                                   "wifiAddress", "routerPublic", "findMy"])
     }
 
     func testAReadingThatCouldNotBeTakenLeavesItsLineOutAndFindMyIsAlwaysThere() {
@@ -156,29 +158,33 @@ final class EnvironmentPlace044Tests: XCTestCase {
             if case .check(let line) = row { return line }
             return nil
         }
-        XCTAssertEqual(shown.map(\.id), ["check.env.wifiCountry", "check.env.deviceRegion", "check.env.routerMAC",
-                                         "check.env.dhcp", "check.env.savedWiFi", "check.env.findMy"],
+        // 0.4.5: what the network hands out, the Wi‑Fi address and the router's answer are warnings.
+        XCTAssertEqual(shown.map(\.id), ["check.env.wifiCountry", "check.env.dhcp", "check.env.wifiAddress",
+                                         "check.env.routerPublic", "check.env.deviceRegion", "check.env.routerMAC", "check.env.savedWiFi",
+                                         "check.env.findMy"],
                        "warnings first, then what is worth knowing, Find My last")
-        XCTAssertEqual(shown.map(\.markText), ["Warning", "Info", "Info", "Info", "Info", "Info"])
+        XCTAssertEqual(shown.map(\.markText), ["Warning", "Warning", "Warning", "Warning", "Info", "Info", "Info", "Info"])
         // None of the old section's lines moved.
         let leak = try XCTUnwrap(made.sections.first { $0.id == "check.env" })
         XCTAssertFalse(leak.allRows.contains { EnvironmentCheck.placeIDs.map { "check.env." + $0 }.contains($0.id) })
         guard case .note(let summary)? = leak.rows.first else { return XCTFail("no summary") }
-        XCTAssertEqual(summary.text, "4 issues, 5 warnings", "the warning of the group counts")
+        XCTAssertEqual(summary.text, "4 issues, 8 warnings", "the four warnings of the group count")
 
         // What passed in the group is folded under its own row.
         let clean = try checkPage("environmentClean")
         let cleanPlace = try XCTUnwrap(clean.sections.first { $0.id == "check.env.place" })
         guard case .summary(let passed)? = cleanPlace.rows.last else { return XCTFail("no passed row") }
         XCTAssertEqual(passed.id, "check.env.place.passed")
-        XCTAssertEqual(passed.label, "5 checks passed")
+        XCTAssertEqual(passed.label, "7 checks passed")
     }
 
     func testWithoutAVerifiedVPNLocationNothingOfTheGroupIsAWarning() throws {
         let made = try checkPage("environmentFound", exit: nil)
         let place = try XCTUnwrap(made.sections.first { $0.id == "check.env.place" })
+        // 0.4.5's lines compare nothing with the VPN location: they warn all the same.
+        let absolute = Set((EnvironmentCheck.lanIDs + ["dhcp"]).map { "check.env." + $0 })
         XCTAssertFalse(place.allRows.contains { row in
-            if case .check(let line) = row { return line.mark == .attention || line.mark == .fail }
+            if case .check(let line) = row, !absolute.contains(line.id) { return line.mark == .attention || line.mark == .fail }
             return false
         })
     }
@@ -269,6 +275,13 @@ private extension EnvironmentFacts {
         facts.routerMACReadable = nil
         facts.dhcpNamesISP = nil
         facts.savedWiFiNetworks = nil
+        // 0.4.5 (`LAN045Tests`).
+        facts.dhcpExposure = nil
+        facts.localDetailsHidden = nil
+        facts.pinnedDNSFromNetwork = nil
+        facts.wifiHardwareAddress = nil
+        facts.routerAnswersPublicAddress = nil
+        facts.routerQueriesBlocked = nil
         return facts
     }
 }

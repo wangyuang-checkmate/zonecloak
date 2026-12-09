@@ -114,6 +114,8 @@ extension Page {
         if headline == .notInstalled { return notInstalledOverview(banners: banners) }
 
         var issues: [NoteItem] = input.protection.whatToDo.map(advice)
+        // 0.4.5: the offer of the new fixes, last of the Issues (never the header's).
+        let newFixes = newFixesOffer()
         var header = baseHeader()
         let paused = headline == .frozen || headline == .frozenByAgent
         let uncovered = uncoveredReasons
@@ -183,6 +185,7 @@ extension Page {
             }
         } else {
             var rows: [WindowRow] = issues.map { .note($0) }
+            if let offer = newFixes { rows.append(.note(offer)) }
             // A reason no fix speaks for, when the header does not say it: a row of its own.
             if !(headline == .frozen) {
                 rows += uncovered.map { group in
@@ -424,6 +427,8 @@ extension Page {
             // An opt-in fix that is off is offered, not left to do (0.4.4).
             let optIn = HelperFixes.optInFixes.map { "overview.fixes.\($0.rawValue)" }
             if optIn.contains(line.id) && line.mark == .skipped { continue }
+            // Nor one of 0.4.5's that can be turned off (`HelperFixes.recommendedNew`).
+            if line.mark == .skipped && HelperFixes.recommendedNew.contains(where: { line.id == "overview.fixes.\($0.rawValue)" }) { continue }
             total += 1
             if line.mark == .done { done += 1 }
             if line.mark == .attention { failed = true }

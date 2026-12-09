@@ -16,6 +16,8 @@ public enum WindowSamples {
         "suggestions", "multiSelect", "automationOff", "stoppedFollowingZone", "ipv6NotNeeded",
         "agentJobOff", "agentJobNotLoaded", "agentJobHandingOver", "agentJobMissing", "agentJobMissingElsewhere",
         "dnsFollowWaiting", "dnsFollowInEffect", "dnsFollowRestored",
+        // 0.4.5, workstream B.
+        "newFixesOffer", "localNetworkPinned",
     ]
 
     /// The page each sample is about: where the window opens it.
@@ -87,6 +89,8 @@ public enum WindowSamples {
     static let usualFixes: [FixID: FixStatus] = [
         .locationServicesOff: .applied, .cityKeysRemoved: .applied, .genericComputerName: .applied, .ipv6OffOnPhysical: .pending,
         .ipconfigVerboseOff: .applied,
+        // 0.4.5: on by default on a fresh install.
+        .routerAddressQueriesBlocked: .applied, .neutralTimeServer: .applied,
     ]
 
     static func helper(enabled: Bool = true, following: HelperRecord.Following = .following, accepted: ZoneID? = "Asia/Tokyo",
@@ -280,6 +284,17 @@ public enum WindowSamples {
             fixes[.systemDNSFollowsVPN] = name == "dnsFollowInEffect" ? .applied : .pending
             made = input(helper(fixes: fixes))
             made.dnsFollowDropped = name == "dnsFollowRestored"
+        case "newFixesOffer":
+            // A Mac updated from 0.4.4: the new fixes are off, and the overview offers them.
+            var fixes = usualFixes
+            fixes[.routerAddressQueriesBlocked] = nil
+            fixes[.neutralTimeServer] = nil
+            made = input(helper(fixes: fixes))
+        case "localNetworkPinned":
+            // The lease kept by hand, and the router's address queries blocked (0.4.5).
+            var fixes = usualFixes
+            fixes[.localNetworkDetailsHidden] = .applied
+            made = input(helper(fixes: fixes))
         case "fixes":
             made = input(helper(fixes: [.locationServicesOff: .applied, .cityKeysRemoved: .applied, .genericComputerName: .notWanted,
                                         .ipv6OffOnPhysical: .cannotOnThisMac, .ipconfigVerboseOff: .pending, .automaticZoneOff: .applied]),
@@ -392,21 +407,39 @@ public enum WindowSamples {
     /// What the environment check finds on a Mac in the state 0.2 leaves it: the VPN carries
     /// IPv4, and nearly everything else still points at the real place: since 0.4.4 also the
     /// Wi‑Fi nearby, the region the Mac was made for, the router and the network.
-    public static let environmentFound = EnvironmentFacts(
-        os: "27.3 (26D5031c)", sip: .enabled, systemZone: "Asia/Shanghai", storedCityZones: ["Asia/Shanghai"],
-        locationServices: true, automaticZone: nil, proxy: .none, ipv4: .tunnel, ipv6: .physical, dns: [.physical],
-        globalIPv6OutsideTunnel: true, computerNameLooksPersonal: true,
-        wifiCountryCode: "CN", deviceRegion: "CH/A", routerMACReadable: true, dhcpNamesISP: true,
-        savedWiFiNetworks: 12)
+    public static let environmentFound: EnvironmentFacts = {
+        var facts = EnvironmentFacts(
+            os: "27.3 (26D5031c)", sip: .enabled, systemZone: "Asia/Shanghai", storedCityZones: ["Asia/Shanghai"],
+            locationServices: true, automaticZone: nil, proxy: .none, ipv4: .tunnel, ipv6: .physical, dns: [.physical],
+            globalIPv6OutsideTunnel: true, computerNameLooksPersonal: true,
+            wifiCountryCode: "CN", deviceRegion: "CH/A", routerMACReadable: true, dhcpNamesISP: true,
+            savedWiFiNetworks: 12)
+        // 0.4.5 (workstream B): the network names its provider, the Wi‑Fi sees the hardware
+        // address, and the router tells any app the public address.
+        facts.dhcpExposure = .details
+        facts.wifiHardwareAddress = true
+        facts.routerAnswersPublicAddress = true
+        return facts
+    }()
 
     /// And on one set up as the check advises: wired, with Wi‑Fi off, a Mac of the VPN location's
     /// country.
-    public static let environmentClean = EnvironmentFacts(
-        os: "27.3 (26D5031c)", sip: .enabled, systemZone: "Asia/Tokyo", storedCityZones: [], locationServices: false,
-        automaticZone: true, proxy: .none, ipv4: .tunnel, ipv6: .none, dns: [.tunnel], fakeIPDNS: true,
-        globalIPv6OutsideTunnel: false, computerNameLooksPersonal: false,
-        wifiCountryCode: "", deviceRegion: "J/A", routerMACReadable: false, dhcpNamesISP: false,
-        savedWiFiNetworks: 0)
+    public static let environmentClean: EnvironmentFacts = {
+        var facts = EnvironmentFacts(
+            os: "27.3 (26D5031c)", sip: .enabled, systemZone: "Asia/Tokyo", storedCityZones: [], locationServices: false,
+            automaticZone: true, proxy: .none, ipv4: .tunnel, ipv6: .none, dns: [.tunnel], fakeIPDNS: true,
+            globalIPv6OutsideTunnel: false, computerNameLooksPersonal: false,
+            wifiCountryCode: "", deviceRegion: "J/A", routerMACReadable: false, dhcpNamesISP: false,
+            savedWiFiNetworks: 0)
+        // 0.4.5: the helper keeps the lease by hand and blocks the router's address queries; the
+        // Wi‑Fi (when on) uses a private address.
+        facts.dhcpExposure = .details
+        facts.localDetailsHidden = true
+        facts.pinnedDNSFromNetwork = false
+        facts.wifiHardwareAddress = false
+        facts.routerQueriesBlocked = true
+        return facts
+    }()
 
     /// The window as it would look in that state, on the page the sample is about or another one.
     public static func content(_ name: String, page: WindowPage? = nil, language: Language) -> WindowContent? {

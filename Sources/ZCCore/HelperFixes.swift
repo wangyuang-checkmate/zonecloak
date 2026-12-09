@@ -156,7 +156,7 @@ public struct HelperFixState: Equatable, Codable, Sendable, CustomStringConverti
         for fix in HelperFixes.helperFixes {
             if wanted.contains(fix) {
                 out[fix] = status[fix] ?? .pending
-            } else if !HelperFixes.optInFixes.contains(fix) {
+            } else if !HelperFixes.onWireOnlyWhenWanted.contains(fix) {
                 out[fix] = .notWanted
             }
         }
@@ -176,6 +176,9 @@ public struct HelperFixState: Equatable, Codable, Sendable, CustomStringConverti
 public enum FixCommand: Equatable, Sendable, CustomStringConvertible, CustomReflectable {
     /// Run a program with these arguments (no shell); its output may hold a value and is not logged.
     case run(path: String, arguments: [String])
+    /// One switch of IPConfiguration's control preferences (0.4.5, "HideWiFiInfo"), written through
+    /// SCPreferences; `nil` removes the key.
+    case ipconfigControl(key: String, value: Bool?)
     /// Location Services on or off: written as `_locationd`, then locationd restarted
     /// (`LocationdRestart`). What the two came to is a `LocationWrite.Result`.
     case locationServices(Bool)
@@ -187,6 +190,7 @@ public enum FixCommand: Equatable, Sendable, CustomStringConvertible, CustomRefl
         case .run(let path, _): return "run \((path as NSString).lastPathComponent)"
         case .locationServices(let on): return "Location Services " + (on ? "on" : "off")
         case .cityKey(_, let value): return value == nil ? "remove a stored city" : "write a stored city back"
+        case .ipconfigControl(let key, _): return "set ipconfig's \(key)"
         }
     }
 
@@ -361,11 +365,10 @@ extension HelperFixState {
     public mutating func take(_ run: HelperFixRun, now: Timestamp) -> [String] {
         var lines: [String] = []
         for fix in FixID.allCases where run.tried.contains(fix) {
-            // Where the DNS fix stands is `DNSFollow.status`'s to say alone: a run plans nothing
+            // Where a live fix stands is its own looks' to say alone (`DNSFollow.status`,
+            // `RouterBlock.status`, `LeasePin.status`, `DeviceRegion.decide`): a run plans nothing
             // for it, which would read as applied.
-            if fix == .systemDNSFollowsVPN { continue }
-            // Nor is the region fix's: `DeviceRegion.decide` says where it stands (0.4.5).
-            if fix == .deviceRegionFollowsExit { continue }
+            if HelperFixes.liveFixes.contains(fix) { continue }
             var state: FixStatus
             if fix == .ipv6OffOnPhysical && !run.planned.contains(fix) {
                 // Waiting for its moment, or applied and left as it is.
@@ -434,13 +437,28 @@ public enum HelperFixes {
     /// The fixes the helper carries out itself: what a restore, taking back what is not wanted and
     /// the tries at the start go over.
     public static let helperFixes: [FixID] = [.locationServicesOff, .cityKeysRemoved, .ipv6OffOnPhysical, .genericComputerName,
-                                              .ipconfigVerboseOff, .systemDNSFollowsVPN, .deviceRegionFollowsExit]
+                                              .ipconfigVerboseOff, .systemDNSFollowsVPN, .routerAddressQueriesBlocked, .neutralTimeServer,
+                                              .localNetworkDetailsHidden, .deviceRegionFollowsExit]
     /// The fixes an administrator chooses to have (0.4.4): never on by default, and on the wire
-    /// only when wanted (`HelperFixState.report`). The region fix (0.4.5) loads a kernel extension
-    /// and needs SIP off: opt-in too.
-    public static let optInFixes: Set<FixID> = [.systemDNSFollowsVPN, .deviceRegionFollowsExit]
-    /// The fixes a fresh helper wants (`HelperFixState.initial`).
+    /// only when wanted (`HelperFixState.report`). Pinning the lease (0.4.5) can cut the Mac off on
+    /// a network that dislikes it, and the region fix (0.4.5) loads a kernel extension and needs SIP
+    /// off: chosen, never given.
+    public static let optInFixes: Set<FixID> = [.systemDNSFollowsVPN, .localNetworkDetailsHidden, .deviceRegionFollowsExit]
+    /// The fixes a fresh helper wants (`HelperFixState.initial`). The two new ones of 0.4.5 that
+    /// cannot cut the Mac off are among them; a helper updated from 0.4.4 keeps the choice it had
+    /// (its state file), and the window offers them (`recommendedNew`).
     public static let defaultFixes: [FixID] = helperFixes.filter { !optInFixes.contains($0) }
+    /// Fixes whose state is their own looks' (`HelperFixState.take` leaves them alone).
+    public static let liveFixes: Set<FixID> = [.systemDNSFollowsVPN, .routerAddressQueriesBlocked, .localNetworkDetailsHidden,
+                                              .deviceRegionFollowsExit]
+    /// The fixes left out of the status unless wanted: the opt-in ones, and every one an agent of
+    /// 0.4.4 does not know (it decodes the status strictly, `FixVersions`).
+    public static let onWireOnlyWhenWanted: Set<FixID> = optInFixes.union(helperFixes.filter { FixVersions.firstVersion($0) > (0, 4, 4) })
+    /// The new fixes of 0.4.5 the window offers on a Mac updated from 0.4.4 (Overview, "To do"),
+    /// all of them in one administrator's request.
+    public static let recommendedNew: [FixID] = [.routerAddressQueriesBlocked, .neutralTimeServer, .localNetworkDetailsHidden]
+    /// The fixes the window turns off from their row: the opt-in ones and the new ones of 0.4.5.
+    public static let turnOffable: Set<FixID> = optInFixes.union(recommendedNew)
     /// How long the agent has to see Location Services off after the write (spec v2 §1).
     public static let locationCheckLimit: Double = 10
 
@@ -514,6 +532,14 @@ public enum HelperFixes {
                 recorded = originals.keep(\.hostName, String?.none, at: now) || recorded
             case (.ipconfigVerbose, .flag(let on)):
                 recorded = originals.keep(\.ipconfigVerbose, on, at: now) || recorded
+            case (.ipconfigHideWiFiInfo, let found) where found == .absent || found == .flag(true) || found == .flag(false):
+                // A later version's item of the same name (unreadable here) is its own.
+                guard originals.unknownItems["ipconfigHideWiFiInfo"] == nil else { continue }
+                let value: Bool? = { if case .flag(let on) = found { return on } else { return nil } }()
+                recorded = originals.keep(\.ipconfigHideWiFiInfo, value, at: now) || recorded
+            case (.timeServer, .text(let server)):
+                guard originals.unknownItems["timeServer"] == nil, TimeServer.isSetting(server) else { continue }
+                recorded = originals.keep(\.timeServer, server, at: now) || recorded
             case (.dnsServers(let service), let found):
                 // Before the first change the value found; later only what the fix sets now.
                 guard let original = DNSSetting(fixValue: found), let ours = DNSSetting(fixValue: step.value) else { continue }
@@ -538,6 +564,8 @@ public enum HelperFixes {
             case .localHostName: return originals.localHostName != nil
             case .hostName: return originals.hostName != nil
             case .ipconfigVerbose: return originals.ipconfigVerbose != nil
+            case .ipconfigHideWiFiInfo: return originals.ipconfigHideWiFiInfo != nil
+            case .timeServer: return originals.timeServer != nil
             // Not one the user changed while the fix stood (`leftAlone`): that is never written again.
             case .dnsServers(let service): return originals.dnsServers[service].map { !$0.leftAlone } ?? false
             case .automaticZone, .regionFormat, .preferredLanguages: return false
@@ -593,6 +621,14 @@ public enum HelperFixes {
         if let entry = originals.ipconfigVerbose, let on = entry.value {
             add(.ipconfigVerboseOff, .ipconfigVerbose, original: .flag(on), ours: .flag(false), at: entry.at)
         }
+        if let entry = originals.ipconfigHideWiFiInfo {
+            // No value: the key was not set, and restoring removes it.
+            add(.ipconfigVerboseOff, .ipconfigHideWiFiInfo, original: entry.value.map(FixValue.flag) ?? .absent, ours: .flag(true),
+                at: entry.at)
+        }
+        if let entry = originals.timeServer, let server = entry.value {
+            add(.neutralTimeServer, .timeServer, original: .text(server), ours: .text(TimeServer.neutral), at: entry.at)
+        }
         // A setting the user changed while the fix stood is the user's: nothing to put back. Any
         // value the fix wrote that may still be in place is its own (a later write failed or has
         // not been read back yet): the service holding one of them is the fix's to put back, even
@@ -646,6 +682,8 @@ public enum HelperFixes {
             case .localHostName: originals.forget(\.localHostName)
             case .hostName: originals.forget(\.hostName)
             case .ipconfigVerbose: originals.forget(\.ipconfigVerbose)
+            case .ipconfigHideWiFiInfo: originals.forget(\.ipconfigHideWiFiInfo)
+            case .timeServer: originals.forget(\.timeServer)
             case .dnsServers(let service): originals.forgetDNS(service: service)
             case .cityKey, .automaticZone, .regionFormat, .preferredLanguages: continue
             }
@@ -707,6 +745,12 @@ public enum HelperFixes {
             return .run(path: "/usr/sbin/scutil", arguments: ["--set", "HostName", ""])
         case (.ipconfigVerbose, .flag(let on)):
             return .run(path: "/usr/sbin/ipconfig", arguments: ["setverbose", on ? "1" : "0"])
+        case (.ipconfigHideWiFiInfo, .flag(let on)):
+            return .ipconfigControl(key: "HideWiFiInfo", value: on)
+        case (.ipconfigHideWiFiInfo, .absent):
+            return .ipconfigControl(key: "HideWiFiInfo", value: nil)
+        case (.timeServer, .text(let server)):
+            return TimeServer.arguments(setting: server).map { .run(path: "/usr/sbin/systemsetup", arguments: $0) }
         case (.dnsServers(let service), let value):
             // None for what networksetup would not take: the step then counts as failed.
             guard let setting = DNSSetting(fixValue: value) else { return nil }
