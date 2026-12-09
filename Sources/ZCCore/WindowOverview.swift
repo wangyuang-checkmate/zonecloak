@@ -419,6 +419,8 @@ extension Page {
         for case .check(let line) in lines {
             // A fix with nothing to do (no public IPv6 address) is neither applied nor work left.
             if line.markText == notNeeded { continue }
+            // An opt-in fix that is off is offered, not left to do (0.4.4).
+            if line.id == "overview.fixes.\(FixID.systemDNSFollowsVPN.rawValue)" && line.mark == .skipped { continue }
             total += 1
             if line.mark == .done { done += 1 }
             if line.mark == .attention { failed = true }

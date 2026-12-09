@@ -158,6 +158,42 @@ public enum NetworkSetupParse {
         default: return nil
         }
     }
+
+    // MARK: DNS servers (0.4.4)
+
+    /// What `networksetup -getdnsservers <service>` says: "There aren't any DNS Servers set on
+    /// <service>." alone is none set by hand (the network's, `automatic`; ci/z3.sh relies on the
+    /// same words); otherwise one address per line, every line an address. Anything else (an
+    /// error, nothing, a service it does not know, an address with a zone) is not read, and the
+    /// service is then never changed. [需核实: the wording on 15, 26 and 27, and how an IPv6
+    /// server with a zone prints]
+    public static func dnsSetting(getDNSServers output: String) -> DNSSetting? {
+        let lines = output.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        guard !lines.isEmpty else { return nil }
+        if lines.count == 1, lines[0].hasPrefix("There aren't any DNS Servers set on") { return .automatic }
+        guard lines.allSatisfy({ IPAddress($0) != nil }) else { return nil }
+        return .manual(DNSFollow.normalized(lines))
+    }
+
+    /// The arguments that read one service's DNS servers.
+    public static func dnsReadArguments(service: String) -> [String] {
+        ["-getdnsservers", service]
+    }
+
+    /// The `networksetup` arguments that give a service this DNS setting: "Empty" for none set by
+    /// hand, which brings back the network's. None (`[]`) for a list that is empty, longer than
+    /// `DNSFollow.maxServers` or holds anything but addresses, and for a service name networksetup
+    /// could take for an option.
+    public static func dnsArguments(setting: DNSSetting, service: String) -> [String] {
+        guard !service.isEmpty, !service.hasPrefix("-") else { return [] }
+        switch setting {
+        case .automatic:
+            return ["-setdnsservers", service, "Empty"]
+        case .manual(let servers):
+            guard (1...DNSFollow.maxServers).contains(servers.count), servers.allSatisfy({ IPAddress($0) != nil }) else { return [] }
+            return ["-setdnsservers", service] + servers
+        }
+    }
 }
 
 // MARK: - scutil

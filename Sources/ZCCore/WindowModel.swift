@@ -37,6 +37,8 @@ public struct WindowUIState: Equatable, Sendable {
     /// The request that is out is one the helper is expected to carry out without an administrator
     /// (`WindowModel.expectsNoPassword`): the window says "working", not "waiting for an administrator".
     public var awaitingWithoutPassword = false
+    /// The request that is out turns an opt-in fix off (0.4.4): its answer says so.
+    public var fixTurningOff = false
     /// The apps ticked on the Apps page, in the order they were ticked (0.4.0).
     public var picked: [AppPick] = []
     /// The suggested apps the user unticked, by bundle identifier in lower case: a suggestion is
@@ -206,7 +208,7 @@ public enum WindowModel {
     /// counts as the action it answers.
     public static func needsAdministrator(_ action: WindowAction, pending: WindowAction? = nil) -> Bool {
         switch action {
-        case .setEnabled, .protect, .unprotect, .setFreezeChildren, .setManualZone, .followExit, .applyFix, .protectPicked:
+        case .setEnabled, .protect, .unprotect, .setFreezeChildren, .setManualZone, .followExit, .applyFix, .unapplyFix, .protectPicked:
             return true
         case .confirm:
             return pending.map { needsAdministrator($0) } ?? false
@@ -349,7 +351,17 @@ public enum WindowModel {
             // Every fix wanted so far stays wanted: the request names the whole set.
             let kept: Set<FixStatus> = [.applied, .pending, .cannotOnThisMac]
             let wanted = Page.helperFixes.filter { $0 == fix || input.protection.fixes[$0].map(kept.contains) == true }
-            return admin(.applyFixes(wanted))
+            let effects = admin(.applyFixes(wanted))
+            if !effects.isEmpty { ui.fixTurningOff = false }
+            return effects
+        case .unapplyFix(let fix):
+            // Only an opt-in fix is turned off here; the whole set goes again, without it.
+            guard HelperFixes.optInFixes.contains(fix), Page.helperFixes.contains(fix) else { return [] }
+            let kept: Set<FixStatus> = [.applied, .pending, .cannotOnThisMac]
+            let wanted = Page.helperFixes.filter { $0 != fix && input.protection.fixes[$0].map(kept.contains) == true }
+            let effects = admin(.applyFixes(wanted))
+            if !effects.isEmpty { ui.fixTurningOff = true }
+            return effects
 
         case .pick(let app, let path, let on):
             let key = app.lowercased()
@@ -486,6 +498,8 @@ public enum WindowModel {
         case .adminRequest(let request):
             ui.awaitingAdministrator = false
             ui.awaitingWithoutPassword = false
+            let turningOff = ui.fixTurningOff
+            ui.fixTurningOff = false
             switch answer {
             case .done:
                 switch request {
@@ -495,7 +509,7 @@ public enum WindowModel {
                     say(.msgProtectedChanged, .good)
                 case .setEnabled(let on): say(on ? .msgProtectionOn : .msgProtectionOff, .good)
                 case .manualZone(let zone): say(zone == nil ? .msgFollowing : .msgManualSet, .good)
-                case .applyFixes: say(.msgFixApplied, .good)
+                case .applyFixes: say(turningOff ? .msgFixTurnedOff : .msgFixApplied, .good)
                 case .restoreAll: say(.msgDone, .good)
                 }
             case .refused, .jobRestore: say(.msgRefused, .problem)
@@ -650,10 +664,11 @@ struct Page {
 
     /// The fixes the helper carries out (the region format is the agent's own; the automatic time
     /// zone is no longer done), in the order they are listed.
-    static let helperFixes: [FixID] = [.locationServicesOff, .cityKeysRemoved, .genericComputerName, .ipv6OffOnPhysical, .ipconfigVerboseOff]
+    static let helperFixes: [FixID] = [.locationServicesOff, .cityKeysRemoved, .genericComputerName, .ipv6OffOnPhysical, .ipconfigVerboseOff,
+                                       .systemDNSFollowsVPN]
     /// Every fix, in the order the overview lists them.
     static let fixOrder: [FixID] = [.locationServicesOff, .cityKeysRemoved, .genericComputerName, .ipv6OffOnPhysical, .regionFollowsExit,
-                                    .ipconfigVerboseOff, .automaticZoneOff]
+                                    .ipconfigVerboseOff, .systemDNSFollowsVPN, .automaticZoneOff]
 
     var language: Language { input.language }
     var headline: ProtectionHeadline { ProtectionHeadline(input) }
@@ -1035,6 +1050,7 @@ struct Page {
         case .genericComputerName: return .fxName
         case .regionFollowsExit: return .fxRegion
         case .ipconfigVerboseOff: return .fxIpconfig
+        case .systemDNSFollowsVPN: return .fxDNSFollow
         }
     }
 
@@ -1047,6 +1063,7 @@ struct Page {
         case .genericComputerName: return .fdName
         case .regionFollowsExit: return .fdRegion
         case .ipconfigVerboseOff: return .fdIpconfig
+        case .systemDNSFollowsVPN: return .fdDNSFollow
         }
     }
 
@@ -1060,6 +1077,7 @@ struct Page {
         case .genericComputerName: return .fhName
         case .regionFollowsExit: return .fhRegion
         case .ipconfigVerboseOff: return .fhIpconfig
+        case .systemDNSFollowsVPN: return .fhDNSFollow
         }
     }
 
@@ -1068,6 +1086,7 @@ struct Page {
         switch fix {
         case .ipv6OffOnPhysical: return .fpIPv6
         case .regionFollowsExit: return .fpRegion
+        case .systemDNSFollowsVPN: return .fpDNSFollow
         case .locationServicesOff, .automaticZoneOff, .cityKeysRemoved, .genericComputerName, .ipconfigVerboseOff: return .fpPending
         }
     }
@@ -1100,9 +1119,33 @@ struct Page {
         return facts.uplinkHasIPv4 && !facts.globalIPv6OutsideTunnel
     }
 
+    /// The row of the system DNS fix (0.4.4): the helper reports it only while it is wanted, so a
+    /// helper that reports its fixes and knows this one (`WindowInput03.helperKnowsDNSFollow`) has
+    /// it off. Turned on and off from the row, each with an administrator.
+    func dnsFollowLine() -> WindowRow? {
+        let fix = FixID.systemDNSFollowsVPN
+        let id = "overview.fixes.\(fix.rawValue)"
+        let reported = input.fixes[fix]
+        guard reported != nil || (input.helperKnowsDNSFollow && !input.protection.fixes.isEmpty) else { return nil }
+        let (mark, word, detail): (CheckLine.Mark, StringKey, StringKey)
+        switch reported ?? .notWanted {
+        case .notWanted:
+            let action = ActionItem(id: id + ".apply", title: t(.btnTurnOnFix), action: .applyFix(fix), enabled: canAsk)
+            return .check(CheckLine(id: id, mark: .skipped, markText: t(.fsDNSOff), text: t(.fxDNSFollow), detail: t(.fnDNSFollowOff),
+                                    action: action))
+        case .pending where input.dnsFollowDropped: (mark, word, detail) = (.todo, .fsDNSRestored, .fnDNSFollowRestored)
+        case .pending: (mark, word, detail) = (.todo, .fsDNSWaiting, .fpDNSFollow)
+        case .applied: (mark, word, detail) = (.done, .fsDNSInEffect, .fdDNSFollow)
+        case .cannotOnThisMac: (mark, word, detail) = (.attention, .fsCannot, .fhDNSFollow)
+        }
+        let action = ActionItem(id: id + ".unapply", title: t(.btnTurnOffFix), action: .unapplyFix(fix), enabled: canAsk)
+        return .check(CheckLine(id: id, mark: mark, markText: t(word), text: t(.fxDNSFollow), detail: t(detail), action: action))
+    }
+
     func fixLines() -> [WindowRow] {
         let fixes = input.fixes
         return Page.fixOrder.compactMap { fix -> WindowRow? in
+            if fix == .systemDNSFollowsVPN { return dnsFollowLine() }
             guard let status = fixes[fix] else { return nil }
             // No longer carried out: listed only while an earlier version's change still stands.
             if fix == .automaticZoneOff && status == .notWanted { return nil }

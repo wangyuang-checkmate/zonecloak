@@ -285,3 +285,16 @@ private extension EnvironmentFacts {
         return facts
     }
 }
+
+// MARK: - The DHCP advice names the option of 0.4.4
+
+extension EnvironmentPlace044Tests {
+    func testTheDHCPAdviceNamesTheOption() {
+        let en = Strings.text(.envAdviceDHCP, .en)
+        let zh = Strings.text(.envAdviceDHCP, .zhHans)
+        XCTAssertTrue(en.contains("System DNS follows the VPN"), en)
+        XCTAssertTrue(zh.contains("系统 DNS 跟随 VPN"), zh)
+        XCTAssertFalse(en.contains("coming version"), en)
+        XCTAssertFalse(zh.contains("之后的版本"), zh)
+    }
+}

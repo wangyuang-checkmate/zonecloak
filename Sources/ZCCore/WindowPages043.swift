@@ -442,6 +442,11 @@ extension Page {
             }
             lines.append(.check(CheckLine(id: id, mark: .info, markText: t(.chWord), text: t(Page.cannotHideKey(item)), action: action)))
         }
+        // While the system DNS fix is in effect, the network still learns one thing at connect
+        // time (0.4.4): the window's own line, not the helper's (`CannotHide` is unchanged).
+        if input.fixes[.systemDNSFollowsVPN] == .applied {
+            lines.append(.check(CheckLine(id: "check.cannothide.dhcpPacket", mark: .info, markText: t(.chWord), text: t(.chDHCPPacket))))
+        }
         let count = Strings.count(.chCount_one, .chCount_other, lines.count, language)
         return WindowSection(id: "check.cannothide", rows: [
             .summary(SummaryItem(id: "check.cannothide.summary", label: t(.chTitle), value: count, rows: lines)),

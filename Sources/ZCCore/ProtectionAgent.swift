@@ -320,6 +320,9 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
     public private(set) var nodeEpoch: Int
     /// The helper's last status; `nil` until it first answered.
     public private(set) var helper: HelperStatus?
+    /// What the window's row of the system DNS fix remembers (0.4.4): whether it was in effect
+    /// and dropped while still wanted (`WindowInput03.dnsFollowDropped`).
+    public private(set) var dnsFollowRow = DNSFollowRowMemory()
     /// The fake-IP probe (`DNSProbe`) on the DNS as it is now: `nil` until probed, and again from a
     /// change of the network or a wake until the probe that followed it answered. The helper takes a
     /// DNS server on this Mac for the client's on this word alone (`HelperLoop.resolverIsClient`), so
@@ -850,6 +853,7 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
         lastAnswer = time.mono
         if case .status(let status) = reply {
             helper = status
+            dnsFollowRow.observe(status.fixes[.systemDNSFollowsVPN])
             if status.protectedApps != persisted.protectedApps { persisted.protectedApps = status.protectedApps }
             if status.enabled != persisted.enabled { persisted.enabled = status.enabled }
         }

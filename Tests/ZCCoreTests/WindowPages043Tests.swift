@@ -112,7 +112,10 @@ final class WindowPages043Tests: XCTestCase {
         let notNeeded = lines.filter { $0.markText == t(.fsNotNeeded) }
         XCTAssertEqual(notNeeded.count, 1, "the sample has the IPv6 line that is not needed")
         let done = lines.filter { $0.mark == .done && $0.markText != t(.fsNotNeeded) }.count
-        XCTAssertEqual(summary.value, t(.fixesSummary, ["done": String(done), "total": String(lines.count - 1)]))
+        // The opt-in fix of 0.4.4, off, is offered and not counted either.
+        let off = lines.filter { $0.id == "overview.fixes.systemDNSFollowsVPN" && $0.mark == .skipped }.count
+        XCTAssertEqual(off, 1)
+        XCTAssertEqual(summary.value, t(.fixesSummary, ["done": String(done), "total": String(lines.count - 1 - off)]))
     }
 
     func testTheWordsTheReviewFlagged() {

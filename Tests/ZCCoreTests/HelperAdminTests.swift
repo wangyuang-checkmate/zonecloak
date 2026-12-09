@@ -312,3 +312,29 @@ final class HelperAdminTests: XCTestCase {
         XCTAssertEqual(HelperLogText.line(String(repeating: "x", count: 600)).utf8.count, 512)
     }
 }
+
+// MARK: - set-fixes (0.4.4): what CI turns the opt-in fix on with, as root
+
+extension HelperAdminTests {
+    func testSetFixesTakesFixNamesAndRefusesAnUnknownOne() {
+        XCTAssertEqual(HelperAdminCommand.parse(["set-fixes", "locationServicesOff", "systemDNSFollowsVPN"]),
+                       .setFixes([.locationServicesOff, .systemDNSFollowsVPN]))
+        XCTAssertEqual(HelperAdminCommand.parse(["set-fixes"]), .setFixes([]))
+        for arguments in [["set-fixes", "dnsEverywhere"], ["set-fixes", "--json"], ["set-fixes", "ipconfigVerboseOff", "ipconfigVerboseOff"]] {
+            XCTAssertNil(HelperAdminCommand.parse(arguments), "\(arguments)")
+        }
+        XCTAssertTrue(HelperAdminCommand.setFixes([]).changes)
+        XCTAssertTrue(HelperAdminCommand.usage.contains("dev.lumen.helper admin set-fixes <fix>..."))
+        XCTAssertEqual(HelperAdminCommand.setFixes([.systemDNSFollowsVPN, .locationServicesOff]).description, "set fixes (2)")
+    }
+
+    func testSetFixesRoundTrips() throws {
+        let command = HelperAdminCommand.setFixes([.locationServicesOff, .systemDNSFollowsVPN])
+        let message = HelperAdminMessage(id: "4F1A-23", command: command)
+        XCTAssertEqual(try JSONDecoder().decode(HelperAdminMessage.self, from: try JSONEncoder().encode(message)), message)
+        let text = String(decoding: try JSONEncoder().encode(command), as: UTF8.self)
+        XCTAssertTrue(text.contains("\"setFixes\""), text)
+        XCTAssertThrowsError(try JSONDecoder().decode(HelperAdminCommand.self,
+                                                      from: Data(#"{"command":"setFixes","fixes":["noSuchFix"]}"#.utf8)))
+    }
+}

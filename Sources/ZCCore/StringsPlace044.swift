@@ -73,8 +73,8 @@ extension Strings {
         case .envDHCPClean:
             return ("本地网络：本地网络没有分配 DNS 服务器或域名。", "Local network: It handed out no DNS servers or domain.")
         case .envAdviceDHCP:
-            return ("ZoneCloak 之后的版本会加入“系统 DNS 跟随 VPN”选项，改用 VPN 的 DNS 服务器。",
-                    "A coming version of ZoneCloak adds the option System DNS follows the VPN, which uses the VPN's DNS servers instead.")
+            return ("在 ZoneCloak 的“隐私加固”中开启“系统 DNS 跟随 VPN”，改用 VPN 的 DNS 服务器。",
+                    "Turn on System DNS follows the VPN in ZoneCloak's Privacy Fixes to use the VPN's DNS servers instead.")
         case .envSavedWiFiSome:
             return ("已存储的无线局域网：App 可以读到这台 Mac 存储的无线局域网，网络名称可能透露你去过的地方。",
                     "Saved Wi‑Fi networks: Apps can read the Wi‑Fi networks your Mac has saved. Their names can reveal where you've been.")
@@ -90,6 +90,34 @@ extension Strings {
         case .envAdviceFindMy:
             return ("在 iPhone 上关闭“共享我的位置”，或在“查找”中把其他设备设为“我的位置”。",
                     "Turn off Share My Location on your iPhone, or choose another device as My Location in Find My.")
+
+        // System DNS follows the VPN: the row in Privacy Fixes. No server, network or service is named.
+        case .fxDNSFollow: return ("系统 DNS 跟随 VPN", "System DNS follows the VPN")
+        case .fsDNSOff: return ("未开启", "Off")
+        case .fsDNSWaiting: return ("等待 VPN", "Waiting for VPN")
+        case .fsDNSInEffect: return ("已生效", "In Effect")
+        case .fsDNSRestored: return ("已恢复原设置", "Restored")
+        case .fnDNSFollowOff:
+            return ("开启后，只要 VPN 承载全部流量，系统的 DNS 查询就交给 VPN，不再发给本地网络的服务器。开启需要管理员密码。",
+                    "When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.")
+        case .fpDNSFollow:
+            return ("等待 VPN 承载全部流量，并在这台 Mac 上应答 DNS 查询。",
+                    "Waiting until the VPN carries all traffic and answers DNS queries on your Mac.")
+        case .fdDNSFollow:
+            return ("助手已让系统的 DNS 查询经由 VPN。VPN 一旦断开，助手会立即恢复原来的设置。",
+                    "The helper sends your Mac's DNS queries through the VPN. If the VPN drops, the helper puts the original settings back at once.")
+        case .fnDNSFollowRestored:
+            return ("VPN 不再承载全部流量，助手已恢复原来的 DNS 设置。VPN 恢复后会再次生效。",
+                    "The VPN stopped carrying all traffic, so the helper put the original DNS settings back. It takes effect again once the VPN is back.")
+        case .fhDNSFollow:
+            return ("助手无法在这台 Mac 上更改网络服务的 DNS 设置。可以手动填写 VPN 的 DNS 服务器。\n前往“系统设置”>“网络”>所用的服务>“详细信息…”>“DNS”",
+                    "The helper can't change the DNS settings of your network services on this Mac. You can enter the VPN's DNS servers by hand.\nSystem Settings > Network > [your service] > Details > DNS")
+        case .btnTurnOnFix: return ("开启…", "Turn On…")
+        case .btnTurnOffFix: return ("关闭…", "Turn Off…")
+        case .msgFixTurnedOff: return ("助手正在关闭这项加固。", "The helper is turning the fix off.")
+        case .chDHCPPacket:
+            return ("连接网络时，Mac 仍会向本地网络申请地址，网络能看到这次申请。",
+                    "When your Mac joins a network, it still asks that network for an address, and the network sees the request.")
 
         // The short titles.
         case .ltWiFiCountryOther: return ("附近无线局域网的国家与 VPN 出口不同", "Wi‑Fi country differs from your VPN location")

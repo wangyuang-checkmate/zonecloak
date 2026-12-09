@@ -416,3 +416,27 @@ final class AdminNeedTests: XCTestCase {
         }
     }
 }
+
+// MARK: - System DNS follows the VPN (0.4.4): opt-in, both ways an administrator's
+
+extension AdminNeedTests {
+    func testTurningTheFixOnNeedsAnAdministrator() {
+        let request = AdminRequest.applyFixes(HelperFixes.defaultFixes + [.systemDNSFollowsVPN])
+        XCTAssertEqual(HelperPolicy.classify(request, record: HelperRecord(), wantedFixes: HelperFixes.defaultFixes), .administrator)
+    }
+
+    func testTurningTheFixOffNeedsAnAdministrator() {
+        let request = AdminRequest.applyFixes(HelperFixes.defaultFixes)
+        XCTAssertEqual(HelperPolicy.classify(request, record: HelperRecord(), wantedFixes: HelperFixes.defaultFixes + [.systemDNSFollowsVPN]),
+                       .administrator)
+    }
+
+    func testTheSameSetWithTheFixAgainNeedsNoAdministrator() throws {
+        let wanted = HelperFixes.defaultFixes + [.systemDNSFollowsVPN]
+        let request = AdminRequest.applyFixes(wanted.reversed())
+        XCTAssertEqual(HelperPolicy.classify(request, record: HelperRecord(), wantedFixes: wanted), .none)
+        // And the request is one the helper reads.
+        let sent = HelperRequest.admin(request, authorization: HelperRequest.testAuthorization)
+        XCTAssertEqual(try JSONDecoder().decode(HelperRequest.self, from: try JSONEncoder().encode(sent)), sent)
+    }
+}

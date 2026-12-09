@@ -15,6 +15,7 @@ public enum WindowSamples {
         "updateRefused", "updateOffVPN", "updateDNSOffVPN",
         "suggestions", "multiSelect", "automationOff", "stoppedFollowingZone", "ipv6NotNeeded",
         "agentJobOff", "agentJobNotLoaded", "agentJobHandingOver", "agentJobMissing", "agentJobMissingElsewhere",
+        "dnsFollowWaiting", "dnsFollowInEffect", "dnsFollowRestored",
     ]
 
     /// The page each sample is about: where the window opens it.
@@ -272,6 +273,13 @@ public enum WindowSamples {
             // job back, and is offered the install command instead of the button.
             made = input(helper(), job: .noJobFile)
             made.jobRestorable = false
+        case "dnsFollowWaiting", "dnsFollowInEffect", "dnsFollowRestored":
+            // System DNS follows the VPN (0.4.4), turned on: waiting for the VPN, in effect, and
+            // put back after the VPN dropped.
+            var fixes = usualFixes
+            fixes[.systemDNSFollowsVPN] = name == "dnsFollowInEffect" ? .applied : .pending
+            made = input(helper(fixes: fixes))
+            made.dnsFollowDropped = name == "dnsFollowRestored"
         case "fixes":
             made = input(helper(fixes: [.locationServicesOff: .applied, .cityKeysRemoved: .applied, .genericComputerName: .notWanted,
                                         .ipv6OffOnPhysical: .cannotOnThisMac, .ipconfigVerboseOff: .pending, .automaticZoneOff: .applied]),

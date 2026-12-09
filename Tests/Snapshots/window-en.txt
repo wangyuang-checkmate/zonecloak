@@ -29,6 +29,8 @@ Privacy Fixes · 5 of 6 applied ›
     Number and date formats, units, the first day of the week and the region of your preferred languages follow your VPN location's country. Your language doesn't change.
   [Applied] Wi‑Fi name hidden from ipconfig
     ipconfig doesn't show the name of your Wi‑Fi network.
+  [Off] System DNS follows the VPN  [Turn On…]
+    When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
 
 === fresh · overview ===
 [Overview] | Apps | Time Zone | Privacy Check | Settings
@@ -74,6 +76,8 @@ Privacy Fixes · 1 of 5 applied ›
     Applied once the country of your VPN location is known.
   [Applied] Wi‑Fi name hidden from ipconfig
     ipconfig doesn't show the name of your Wi‑Fi network.
+  [Off] System DNS follows the VPN  [Turn On…]
+    When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
 
 === frozen · overview ===
 [Overview (1)] | Apps | Time Zone | Privacy Check | Settings
@@ -111,6 +115,8 @@ Privacy Fixes · 5 of 6 applied ›
     Number and date formats, units, the first day of the week and the region of your preferred languages follow your VPN location's country. Your language doesn't change.
   [Applied] Wi‑Fi name hidden from ipconfig
     ipconfig doesn't show the name of your Wi‑Fi network.
+  [Off] System DNS follows the VPN  [Turn On…]
+    When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
 
 === thawing · overview ===
 [Overview] | Apps | Time Zone | Privacy Check | Settings
@@ -143,6 +149,8 @@ Privacy Fixes · 5 of 6 applied ›
     Number and date formats, units, the first day of the week and the region of your preferred languages follow your VPN location's country. Your language doesn't change.
   [Applied] Wi‑Fi name hidden from ipconfig
     ipconfig doesn't show the name of your Wi‑Fi network.
+  [Off] System DNS follows the VPN  [Turn On…]
+    When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
 
 === frozenByAgent · overview ===
 [Overview (1)] | Apps | Time Zone | Privacy Check | Settings
@@ -181,6 +189,8 @@ Privacy Fixes · 5 of 6 applied ›
     Number and date formats, units, the first day of the week and the region of your preferred languages follow your VPN location's country. Your language doesn't change.
   [Applied] Wi‑Fi name hidden from ipconfig
     ipconfig doesn't show the name of your Wi‑Fi network.
+  [Off] System DNS follows the VPN  [Turn On… —]
+    When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
 
 === connecting · overview ===
 [Overview] | Apps | Time Zone | Privacy Check | Settings
@@ -233,6 +243,8 @@ Privacy Fixes · 5 of 6 applied ›
     Number and date formats, units, the first day of the week and the region of your preferred languages follow your VPN location's country. Your language doesn't change.
   [Applied] Wi‑Fi name hidden from ipconfig
     ipconfig doesn't show the name of your Wi‑Fi network.
+  [Off] System DNS follows the VPN  [Turn On…]
+    When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
 
 === needsRestart · overview ===
 [Overview (1)] | Apps | Time Zone | Privacy Check | Settings
@@ -270,6 +282,8 @@ Privacy Fixes · 5 of 6 applied ›
     Number and date formats, units, the first day of the week and the region of your preferred languages follow your VPN location's country. Your language doesn't change.
   [Applied] Wi‑Fi name hidden from ipconfig
     ipconfig doesn't show the name of your Wi‑Fi network.
+  [Off] System DNS follows the VPN  [Turn On…]
+    When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
 
 === confirm · overview ===
 [Overview (1)] | Apps | Time Zone | Privacy Check | Settings
@@ -307,6 +321,8 @@ Privacy Fixes · 5 of 6 applied ›
     Number and date formats, units, the first day of the week and the region of your preferred languages follow your VPN location's country. Your language doesn't change.
   [Applied] Wi‑Fi name hidden from ipconfig
     ipconfig doesn't show the name of your Wi‑Fi network.
+  [Off] System DNS follows the VPN  [Turn On…]
+    When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
 
 ? Restart Google Chrome?
   The app quits and opens again. Private windows, unsent forms, downloads and calls in progress may be lost.
@@ -348,6 +364,8 @@ Privacy Fixes · 5 of 6 applied ›
     Number and date formats, units, the first day of the week and the region of your preferred languages follow your VPN location's country. Your language doesn't change.
   [Applied] Wi‑Fi name hidden from ipconfig
     ipconfig doesn't show the name of your Wi‑Fi network.
+  [Off] System DNS follows the VPN  [Turn On…]
+    When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
 
 === stoppedFollowing · overview ===
 [Overview (1)] | Apps | Time Zone | Privacy Check | Settings
@@ -385,6 +403,8 @@ Privacy Fixes · 5 of 6 applied ›
     Number and date formats, units, the first day of the week and the region of your preferred languages follow your VPN location's country. Your language doesn't change.
   [Applied] Wi‑Fi name hidden from ipconfig
     ipconfig doesn't show the name of your Wi‑Fi network.
+  [Off] System DNS follows the VPN  [Turn On…]
+    When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
 
 === manualZone · zone ===
 Overview | Apps | [Time Zone] | Privacy Check | Settings
@@ -454,6 +474,8 @@ Privacy Fixes · 5 of 6 applied ›
     Number and date formats, units, the first day of the week and the region of your preferred languages follow your VPN location's country. Your language doesn't change.
   [Applied] Wi‑Fi name hidden from ipconfig
     ipconfig doesn't show the name of your Wi‑Fi network.
+  [Off] System DNS follows the VPN  [Turn On…]
+    When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
 
 === notAccepted · overview ===
 [Overview] | Apps | Time Zone | Privacy Check | Settings
@@ -488,6 +510,8 @@ Privacy Fixes · 5 of 6 applied ›
     Number and date formats, units, the first day of the week and the region of your preferred languages follow your VPN location's country. Your language doesn't change.
   [Applied] Wi‑Fi name hidden from ipconfig
     ipconfig doesn't show the name of your Wi‑Fi network.
+  [Off] System DNS follows the VPN  [Turn On…]
+    When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
 
 === locationServices · overview ===
 [Overview (1)] | Apps | Time Zone | Privacy Check | Settings
@@ -529,6 +553,8 @@ Privacy Fixes · 4 of 6 applied ⌄
     Number and date formats, units, the first day of the week and the region of your preferred languages follow your VPN location's country. Your language doesn't change.
   [Applied] Wi‑Fi name hidden from ipconfig
     ipconfig doesn't show the name of your Wi‑Fi network.
+  [Off] System DNS follows the VPN  [Turn On…]
+    When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
 
 === clientLocked · overview ===
 [Overview (1)] | Apps | Time Zone | Privacy Check | Settings
@@ -567,6 +593,8 @@ Privacy Fixes · 5 of 6 applied ›
     Number and date formats, units, the first day of the week and the region of your preferred languages follow your VPN location's country. Your language doesn't change.
   [Applied] Wi‑Fi name hidden from ipconfig
     ipconfig doesn't show the name of your Wi‑Fi network.
+  [Off] System DNS follows the VPN  [Turn On…]
+    When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
 
 === loginNeedsApproval · overview ===
 [Overview (1)] | Apps | Time Zone | Privacy Check | Settings
@@ -602,6 +630,8 @@ Privacy Fixes · 5 of 6 applied ›
     Number and date formats, units, the first day of the week and the region of your preferred languages follow your VPN location's country. Your language doesn't change.
   [Applied] Wi‑Fi name hidden from ipconfig
     ipconfig doesn't show the name of your Wi‑Fi network.
+  [Off] System DNS follows the VPN  [Turn On…]
+    When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
 
 === fixes · overview ===
 [Overview] | Apps | Time Zone | Privacy Check | Settings
@@ -635,6 +665,8 @@ Privacy Fixes · 3 of 7 applied ⌄
     Applied once the country of your VPN location is known.
   [Pending] Wi‑Fi name hidden from ipconfig
     Requested, not done yet.
+  [Off] System DNS follows the VPN  [Turn On…]
+    When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
   [Applied] Automatic time zone off (earlier versions)
     An earlier version turned it off. It's turned back on when you uninstall ZoneCloak.
 
@@ -678,6 +710,8 @@ Privacy Fixes · 5 of 6 applied ›
     Number and date formats, units, the first day of the week and the region of your preferred languages follow your VPN location's country. Your language doesn't change.
   [Applied] Wi‑Fi name hidden from ipconfig
     ipconfig doesn't show the name of your Wi‑Fi network.
+  [Off] System DNS follows the VPN  [Turn On…]
+    When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
 
 === waitingForAdmin · apps ===
 Overview | [Apps] | Time Zone | Privacy Check | Settings
@@ -898,7 +932,7 @@ Overview | Apps | Time Zone | [Privacy Check] | Settings
   Running the VPN on your router avoids this.
 [Info] Apps can read your local network's DNS details
   Any app can read the DNS servers and domain your local network handed out. They may reveal your provider.
-  A coming version of ZoneCloak adds the option System DNS follows the VPN, which uses the VPN's DNS servers instead.
+  Turn on System DNS follows the VPN in ZoneCloak's Privacy Fixes to use the VPN's DNS servers instead.
 [Info] Apps can read your saved Wi‑Fi networks
   Apps can read the Wi‑Fi networks your Mac has saved. Their names can reveal where you've been.
   Remove networks you no longer use.
@@ -1249,6 +1283,8 @@ Privacy Fixes · 5 of 6 applied ›
     Number and date formats, units, the first day of the week and the region of your preferred languages follow your VPN location's country. Your language doesn't change.
   [Applied] Wi‑Fi name hidden from ipconfig
     ipconfig doesn't show the name of your Wi‑Fi network.
+  [Off] System DNS follows the VPN  [Turn On…]
+    When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
 
 === exitNotTaken · overview ===
 [Overview (1)] | Apps | Time Zone | Privacy Check | Settings
@@ -1288,6 +1324,8 @@ Privacy Fixes · 5 of 6 applied ›
     Number and date formats, units, the first day of the week and the region of your preferred languages follow your VPN location's country. Your language doesn't change.
   [Applied] Wi‑Fi name hidden from ipconfig
     ipconfig doesn't show the name of your Wi‑Fi network.
+  [Off] System DNS follows the VPN  [Turn On…]
+    When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
 
 === notInstalledDevBuild · overview ===
 [Overview (1)] | Apps | Time Zone | Privacy Check | Settings
@@ -1387,6 +1425,8 @@ Privacy Fixes · 5 of 6 applied ›
     Number and date formats, units, the first day of the week and the region of your preferred languages follow your VPN location's country. Your language doesn't change.
   [Applied] Wi‑Fi name hidden from ipconfig
     ipconfig doesn't show the name of your Wi‑Fi network.
+  [Off] System DNS follows the VPN  [Turn On…]
+    When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
 
 === updateUpToDate · settings ===
 Overview | Apps | Time Zone | Privacy Check | [Settings]
@@ -1458,6 +1498,8 @@ Privacy Fixes · 5 of 6 applied ›
     Number and date formats, units, the first day of the week and the region of your preferred languages follow your VPN location's country. Your language doesn't change.
   [Applied] Wi‑Fi name hidden from ipconfig
     ipconfig doesn't show the name of your Wi‑Fi network.
+  [Off] System DNS follows the VPN  [Turn On…]
+    When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
 
 === updateWaiting · settings ===
 Overview | Apps | Time Zone | Privacy Check | [Settings]
@@ -1600,6 +1642,8 @@ Privacy Fixes · 5 of 6 applied ›
     Number and date formats, units, the first day of the week and the region of your preferred languages follow your VPN location's country. Your language doesn't change.
   [Applied] Wi‑Fi name hidden from ipconfig
     ipconfig doesn't show the name of your Wi‑Fi network.
+  [Off] System DNS follows the VPN  [Turn On…]
+    When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
 
 === updateRefused · overview ===
 [Overview] | Apps | Time Zone | Privacy Check | Settings
@@ -1635,6 +1679,8 @@ Privacy Fixes · 5 of 6 applied ›
     Number and date formats, units, the first day of the week and the region of your preferred languages follow your VPN location's country. Your language doesn't change.
   [Applied] Wi‑Fi name hidden from ipconfig
     ipconfig doesn't show the name of your Wi‑Fi network.
+  [Off] System DNS follows the VPN  [Turn On…]
+    When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
 
 === updateOffVPN · settings ===
 Overview | Apps | Time Zone | Privacy Check | [Settings]
@@ -1895,6 +1941,8 @@ Privacy Fixes · 5 of 5 applied ›
     Number and date formats, units, the first day of the week and the region of your preferred languages follow your VPN location's country. Your language doesn't change.
   [Applied] Wi‑Fi name hidden from ipconfig
     ipconfig doesn't show the name of your Wi‑Fi network.
+  [Off] System DNS follows the VPN  [Turn On…]
+    When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
 
 === agentJobOff · overview ===
 [Overview (1)] | Apps | Time Zone | Privacy Check | Settings
@@ -1930,6 +1978,8 @@ Privacy Fixes · 5 of 6 applied ›
     Number and date formats, units, the first day of the week and the region of your preferred languages follow your VPN location's country. Your language doesn't change.
   [Applied] Wi‑Fi name hidden from ipconfig
     ipconfig doesn't show the name of your Wi‑Fi network.
+  [Off] System DNS follows the VPN  [Turn On…]
+    When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
 
 === agentJobNotLoaded · overview ===
 [Overview (1)] | Apps | Time Zone | Privacy Check | Settings
@@ -1969,6 +2019,8 @@ Privacy Fixes · 5 of 6 applied ›
     Number and date formats, units, the first day of the week and the region of your preferred languages follow your VPN location's country. Your language doesn't change.
   [Applied] Wi‑Fi name hidden from ipconfig
     ipconfig doesn't show the name of your Wi‑Fi network.
+  [Off] System DNS follows the VPN  [Turn On…]
+    When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
 
 === agentJobHandingOver · overview ===
 [Overview] | Apps | Time Zone | Privacy Check | Settings
@@ -2001,6 +2053,8 @@ Privacy Fixes · 5 of 6 applied ›
     Number and date formats, units, the first day of the week and the region of your preferred languages follow your VPN location's country. Your language doesn't change.
   [Applied] Wi‑Fi name hidden from ipconfig
     ipconfig doesn't show the name of your Wi‑Fi network.
+  [Off] System DNS follows the VPN  [Turn On…]
+    When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
 
 === agentJobMissing · overview ===
 [Overview (1)] | Apps | Time Zone | Privacy Check | Settings
@@ -2040,6 +2094,8 @@ Privacy Fixes · 5 of 6 applied ›
     Number and date formats, units, the first day of the week and the region of your preferred languages follow your VPN location's country. Your language doesn't change.
   [Applied] Wi‑Fi name hidden from ipconfig
     ipconfig doesn't show the name of your Wi‑Fi network.
+  [Off] System DNS follows the VPN  [Turn On…]
+    When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
 
 === agentJobMissingElsewhere · overview ===
 [Overview (1)] | Apps | Time Zone | Privacy Check | Settings
@@ -2078,6 +2134,110 @@ Privacy Fixes · 5 of 6 applied ›
     Number and date formats, units, the first day of the week and the region of your preferred languages follow your VPN location's country. Your language doesn't change.
   [Applied] Wi‑Fi name hidden from ipconfig
     ipconfig doesn't show the name of your Wi‑Fi network.
+  [Off] System DNS follows the VPN  [Turn On…]
+    When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+
+=== dnsFollowWaiting · overview ===
+[Overview] | Apps | Time Zone | Privacy Check | Settings
+# Overview
+
+~ protected: Protected  @ Tokyo (Asia/Tokyo)
+  All traffic goes through the VPN, and your Mac's time zone matches your VPN location.
+
+## Connection
+VPN location: Tokyo · GMT+9  [Check Now]
+VPN client: Clash Verge Rev
+Time zone: Follows VPN location
+> Details
+  State: Verified
+  Verified by: Through your VPN server
+  Mode: Global · TUN On
+  DNS mode: Fake-IP
+  Time zone ID: Asia/Tokyo · GMT+9
+
+Privacy Fixes · 5 of 7 applied ›
+  [Applied] Location Services off
+    Apps can't ask where your Mac is. Find My can't locate it either.
+  [Applied] Stored city removed
+    Apps can no longer read the city macOS stored.
+  [Applied] Generic computer name
+    Your computer name and host names show the model, not your name.
+  [Pending] IPv6 off on Wi‑Fi and Ethernet
+    Applied only while Wi‑Fi or Ethernet has a public IPv6 address from your provider and the network has IPv4. That isn't the case now.
+  [Applied] Region format follows VPN location
+    Number and date formats, units, the first day of the week and the region of your preferred languages follow your VPN location's country. Your language doesn't change.
+  [Applied] Wi‑Fi name hidden from ipconfig
+    ipconfig doesn't show the name of your Wi‑Fi network.
+  [Waiting for VPN] System DNS follows the VPN  [Turn Off…]
+    Waiting until the VPN carries all traffic and answers DNS queries on your Mac.
+
+=== dnsFollowInEffect · overview ===
+[Overview] | Apps | Time Zone | Privacy Check | Settings
+# Overview
+
+~ protected: Protected  @ Tokyo (Asia/Tokyo)
+  All traffic goes through the VPN, and your Mac's time zone matches your VPN location.
+
+## Connection
+VPN location: Tokyo · GMT+9  [Check Now]
+VPN client: Clash Verge Rev
+Time zone: Follows VPN location
+> Details
+  State: Verified
+  Verified by: Through your VPN server
+  Mode: Global · TUN On
+  DNS mode: Fake-IP
+  Time zone ID: Asia/Tokyo · GMT+9
+
+Privacy Fixes · 6 of 7 applied ›
+  [Applied] Location Services off
+    Apps can't ask where your Mac is. Find My can't locate it either.
+  [Applied] Stored city removed
+    Apps can no longer read the city macOS stored.
+  [Applied] Generic computer name
+    Your computer name and host names show the model, not your name.
+  [Pending] IPv6 off on Wi‑Fi and Ethernet
+    Applied only while Wi‑Fi or Ethernet has a public IPv6 address from your provider and the network has IPv4. That isn't the case now.
+  [Applied] Region format follows VPN location
+    Number and date formats, units, the first day of the week and the region of your preferred languages follow your VPN location's country. Your language doesn't change.
+  [Applied] Wi‑Fi name hidden from ipconfig
+    ipconfig doesn't show the name of your Wi‑Fi network.
+  [In Effect] System DNS follows the VPN  [Turn Off…]
+    The helper sends your Mac's DNS queries through the VPN. If the VPN drops, the helper puts the original settings back at once.
+
+=== dnsFollowRestored · overview ===
+[Overview] | Apps | Time Zone | Privacy Check | Settings
+# Overview
+
+~ protected: Protected  @ Tokyo (Asia/Tokyo)
+  All traffic goes through the VPN, and your Mac's time zone matches your VPN location.
+
+## Connection
+VPN location: Tokyo · GMT+9  [Check Now]
+VPN client: Clash Verge Rev
+Time zone: Follows VPN location
+> Details
+  State: Verified
+  Verified by: Through your VPN server
+  Mode: Global · TUN On
+  DNS mode: Fake-IP
+  Time zone ID: Asia/Tokyo · GMT+9
+
+Privacy Fixes · 5 of 7 applied ›
+  [Applied] Location Services off
+    Apps can't ask where your Mac is. Find My can't locate it either.
+  [Applied] Stored city removed
+    Apps can no longer read the city macOS stored.
+  [Applied] Generic computer name
+    Your computer name and host names show the model, not your name.
+  [Pending] IPv6 off on Wi‑Fi and Ethernet
+    Applied only while Wi‑Fi or Ethernet has a public IPv6 address from your provider and the network has IPv4. That isn't the case now.
+  [Applied] Region format follows VPN location
+    Number and date formats, units, the first day of the week and the region of your preferred languages follow your VPN location's country. Your language doesn't change.
+  [Applied] Wi‑Fi name hidden from ipconfig
+    ipconfig doesn't show the name of your Wi‑Fi network.
+  [Restored] System DNS follows the VPN  [Turn Off…]
+    The VPN stopped carrying all traffic, so the helper put the original DNS settings back. It takes effect again once the VPN is back.
 
 === configured · apps ===
 Overview | [Apps] | Time Zone | Privacy Check | Settings

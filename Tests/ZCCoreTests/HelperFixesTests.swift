@@ -499,7 +499,7 @@ final class HelperFixesTests: XCTestCase {
 
     func testAFreshHelperWantsEveryFixOfItsOwn() {
         let state = HelperFixState.initial
-        XCTAssertEqual(state.wanted, HelperFixes.helperFixes)
+        XCTAssertEqual(state.wanted, HelperFixes.defaultFixes, "the opt-in fix waits for an administrator")
         XCTAssertFalse(state.isWanted(.regionFollowsExit), "the region format is the agent's")
         XCTAssertFalse(state.isWanted(.automaticZoneOff), "retired")
         XCTAssertEqual(Set(state.report.values), [.pending])
@@ -532,7 +532,7 @@ final class HelperFixesTests: XCTestCase {
         state.status[.ipconfigVerboseOff] = .applied
         state.locationWrittenAt = t0
         let report = state.report
-        XCTAssertEqual(Set(report.keys), Set(HelperFixes.helperFixes))
+        XCTAssertEqual(Set(report.keys), Set(HelperFixes.defaultFixes), "an opt-in fix nobody asked for is not on the wire")
         XCTAssertEqual(report[.ipconfigVerboseOff], .applied)
         XCTAssertEqual(report[.locationServicesOff], .pending)
         XCTAssertEqual(report[.genericComputerName], .notWanted)
@@ -551,5 +551,31 @@ final class HelperFixesTests: XCTestCase {
         XCTAssertEqual(state.status, [:])
         XCTAssertFalse(state.locationNeverTook, "it had no status: nothing says that it never took")
         XCTAssertFalse("\(state)".contains("ipconfig"))
+    }
+}
+
+// MARK: - System DNS follows the VPN (0.4.4)
+
+extension HelperFixesTests {
+    func testEachDNSStepBecomesOneNetworksetupCommandWithoutAShell() {
+        let target = FixTarget.dnsServers(service: "Anna's Wi-Fi; rm -rf /")
+        XCTAssertEqual(HelperFixes.command(for: FixStep(fix: .systemDNSFollowsVPN, target: target, original: .absent, value: .list(["127.0.0.1"]))),
+                       .run(path: "/usr/sbin/networksetup", arguments: ["-setdnsservers", "Anna's Wi-Fi; rm -rf /", "127.0.0.1"]))
+        XCTAssertEqual(HelperFixes.command(for: FixStep(fix: .systemDNSFollowsVPN, target: target, original: .list(["127.0.0.1"]), value: .absent)),
+                       .run(path: "/usr/sbin/networksetup", arguments: ["-setdnsservers", "Anna's Wi-Fi; rm -rf /", "Empty"]))
+        // Nothing networksetup would take: no command, and the step counts as failed.
+        for value in [FixValue.list([]), .list(["192.0.2.1", "192.0.2.2", "192.0.2.3", "192.0.2.4"]), .flag(true), .text("x")] {
+            XCTAssertNil(HelperFixes.command(for: FixStep(fix: .systemDNSFollowsVPN, target: target, original: .absent, value: value)), "\(value)")
+        }
+        XCTAssertNil(HelperFixes.command(for: FixStep(fix: .systemDNSFollowsVPN, target: .dnsServers(service: "-x"), original: .absent,
+                                                      value: .absent)))
+    }
+
+    func testForgettingADNSTargetDropsItsEntryOnly() {
+        var originals = HelperOriginals()
+        originals.dnsServers = ["Wi-Fi": DNSFollowEntry(original: .automatic, ours: .manual(["127.0.0.1"]), at: t0),
+                                "Ethernet": DNSFollowEntry(original: .automatic, ours: .manual(["127.0.0.1"]), at: t0)]
+        HelperFixes.forget([.dnsServers(service: "Wi-Fi")], remaining: FixRecord(), in: &originals)
+        XCTAssertEqual(Array(originals.dnsServers.keys), ["Ethernet"])
     }
 }

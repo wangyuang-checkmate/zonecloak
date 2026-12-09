@@ -28,6 +28,9 @@ public enum WindowAction: Equatable, Sendable {
     /// Follow the exit again: clears a zone set by hand, and "following stopped".
     case followExit
     case applyFix(FixID)
+    /// Turn an opt-in fix off (0.4.4, `HelperFixes.optInFixes`): the helper puts back what it set.
+    /// The other fixes are not turned off from the window.
+    case unapplyFix(FixID)
     /// Put every ticked app (`WindowModel.selection`) on the protected list, in one request.
     case protectPicked
 

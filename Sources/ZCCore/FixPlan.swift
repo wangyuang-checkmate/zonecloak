@@ -37,6 +37,11 @@ public enum FixID: String, CaseIterable, Codable, Sendable {
     /// ipconfig's verbose mode off: with it on, ipconfig stops hiding the name of the Wi-Fi
     /// network, which can tell where the Mac is.
     case ipconfigVerboseOff
+    /// The physical services' DNS points at a server answered through the tunnel, only while the
+    /// tunnel carries the default route and that server answers (0.4.4, `DNSFollow`): DNS queries
+    /// no longer go to the provider. Opt-in (`HelperFixes.optInFixes`): never wanted by default,
+    /// and on the wire only when wanted. Its steps come from `DNSFollow`, never from `FixPlan.plan`.
+    case systemDNSFollowsVPN
 }
 
 /// What the helper read of the settings the fixes change. `nil` is "could not be read", which is
@@ -104,11 +109,15 @@ public struct FixFacts: Equatable, Sendable, CustomStringConvertible, CustomRefl
         public var physical: Bool
         /// `nil` when it could not be read.
         public var ipv6: IPv6Mode?
+        /// Its DNS setting (0.4.4): servers set by hand, or none (the network's). `nil` when not
+        /// read (the DNS fix neither wanted nor on record) or not readable.
+        public var dns: DNSSetting?
 
-        public init(name: String, physical: Bool, ipv6: IPv6Mode?) {
+        public init(name: String, physical: Bool, ipv6: IPv6Mode?, dns: DNSSetting? = nil) {
             self.name = name
             self.physical = physical
             self.ipv6 = ipv6
+            self.dns = dns
         }
 
         public var description: String {
@@ -188,6 +197,8 @@ public struct FixFacts: Equatable, Sendable, CustomStringConvertible, CustomRefl
         case .regionFormat: return regionFormat.map(FixValue.text)
         case .preferredLanguages: return preferredLanguages.map(FixValue.list)
         case .ipconfigVerbose: return ipconfigVerbose.map(FixValue.flag)
+        // Physical services only: the others are never the fix's.
+        case .dnsServers(let service): return networkServices?.first { $0.name == service && $0.physical }?.dns?.fixValue
         }
     }
 
@@ -218,6 +229,9 @@ public enum FixTarget: Hashable, Codable, Sendable, CustomStringConvertible, Cus
     /// (`AgentFixState.languages`), so that a record an older build reads never holds it.
     case preferredLanguages
     case ipconfigVerbose
+    /// The DNS servers of one network service (0.4.4, `systemDNSFollowsVPN`). An earlier helper
+    /// keeps a record entry for it as a later version's (`FixRecord.laterTargets`).
+    case dnsServers(service: String)
 
     /// A network service is not named: its name is the user's and may name a person.
     public var description: String {
@@ -232,6 +246,7 @@ public enum FixTarget: Hashable, Codable, Sendable, CustomStringConvertible, Cus
         case .regionFormat: return "region format"
         case .preferredLanguages: return "preferred languages"
         case .ipconfigVerbose: return "ipconfig verbose mode"
+        case .dnsServers: return "DNS of a network service"
         }
     }
 
@@ -245,6 +260,7 @@ public enum FixTarget: Hashable, Codable, Sendable, CustomStringConvertible, Cus
         case .automaticZone: return "1"
         case .cityKey(let key): return "2/\(key.scope == .anyUser ? 0 : 1)/\(key.name)"
         case .ipv6(let service): return "3/\(service)"
+        case .dnsServers(let service): return "3d/\(service)"
         case .computerName: return "4/0"
         case .localHostName: return "4/1"
         case .hostName: return "4/2"
@@ -706,6 +722,11 @@ public enum FixPlan {
             case .ipconfigVerboseOff:
                 guard let on = current.ipconfigVerbose else { block(fix, .unreadable); continue }
                 change(fix, .ipconfigVerbose, from: .flag(on), to: .flag(false))
+
+            case .systemDNSFollowsVPN:
+                // Its moment and its target are `DNSFollow.decide`'s: the tunnel, the resolver
+                // answering, the debounce. Never planned here.
+                continue
             }
         }
         return (steps, blockers)

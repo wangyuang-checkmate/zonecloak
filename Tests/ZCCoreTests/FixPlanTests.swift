@@ -58,7 +58,9 @@ final class FixPlanTests: XCTestCase {
         let facts = FixFacts(uplinkHasIPv4: true)
         XCTAssertEqual(FixPlan.plan(current: facts, wanted: all, exitCountry: "JP"), [])
         XCTAssertEqual(FixPlan.blockers(current: facts, wanted: all, exitCountry: "JP"),
-                       FixID.allCases.map { FixBlocker(fix: $0, reason: $0 == .automaticZoneOff ? .retired : .unreadable) })
+                       // The system DNS fix is `DNSFollow`'s to decide (0.4.4): never planned or blocked here.
+                       FixID.allCases.filter { $0 != .systemDNSFollowsVPN }
+                           .map { FixBlocker(fix: $0, reason: $0 == .automaticZoneOff ? .retired : .unreadable) })
     }
 
     func testEveryStoredCityIsRemovedAfterItsValueIsRecorded() {
@@ -394,5 +396,24 @@ extension FixFacts {
             }
         }
         return facts
+    }
+}
+
+// MARK: - System DNS follows the VPN (0.4.4)
+
+extension FixPlanTests {
+    func testThePlanLeavesTheDNSFixToItsOwnDecision() {
+        let facts = FixFacts(networkServices: [FixFacts.NetworkService(name: "Wi-Fi", physical: true, ipv6: .off, dns: .automatic)],
+                             uplinkHasIPv4: true)
+        XCTAssertEqual(FixPlan.plan(current: facts, wanted: [.systemDNSFollowsVPN], exitCountry: "JP"), [])
+        XCTAssertEqual(FixPlan.blockers(current: facts, wanted: [.systemDNSFollowsVPN], exitCountry: "JP"), [])
+        // Its settings read as the macOS layer read them, through physical services only.
+        XCTAssertEqual(facts.value(of: .dnsServers(service: "Wi-Fi")), .absent)
+        XCTAssertNil(facts.value(of: .dnsServers(service: "My VPN")))
+        let manual = FixFacts(networkServices: [FixFacts.NetworkService(name: "Wi-Fi", physical: true, ipv6: nil, dns: .manual(["192.0.2.53"])),
+                                                FixFacts.NetworkService(name: "My VPN", physical: false, ipv6: nil, dns: .manual(["198.18.0.2"]))],
+                              uplinkHasIPv4: true)
+        XCTAssertEqual(manual.value(of: .dnsServers(service: "Wi-Fi")), .list(["192.0.2.53"]))
+        XCTAssertNil(manual.value(of: .dnsServers(service: "My VPN")), "not physical: never the fix's")
     }
 }

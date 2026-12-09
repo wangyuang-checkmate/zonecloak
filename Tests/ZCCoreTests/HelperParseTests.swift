@@ -405,3 +405,32 @@ final class HelperParseTests: XCTestCase {
         XCTAssertTrue(HelperNames.right.hasPrefix(HelperNames.label + "."))
     }
 }
+
+// MARK: - networksetup's DNS servers (0.4.4)
+
+extension HelperParseTests {
+    func testGetDNSServersReadsAListAutomaticOrNothing() {
+        XCTAssertEqual(NetworkSetupParse.dnsSetting(getDNSServers: "192.0.2.53\n2001:DB8::53\n"), .manual(["192.0.2.53", "2001:db8::53"]))
+        XCTAssertEqual(NetworkSetupParse.dnsSetting(getDNSServers: "There aren't any DNS Servers set on Wi-Fi.\n"), .automatic)
+        XCTAssertEqual(NetworkSetupParse.dnsSetting(getDNSServers: "  There aren't any DNS Servers set on Anna's Wi-Fi.  "), .automatic)
+        for output in ["** Error: The parameters were not valid.\n", "", "\n\n", "Wi-Fi is not a recognized network service.\n",
+                       "192.0.2.53\n** Error: something\n", "There aren't any DNS Servers set on Wi-Fi.\n192.0.2.53\n", "fe80::1%en0\n"] {
+            XCTAssertNil(NetworkSetupParse.dnsSetting(getDNSServers: output), output)
+        }
+        XCTAssertEqual(NetworkSetupParse.dnsReadArguments(service: "Wi-Fi"), ["-getdnsservers", "Wi-Fi"])
+    }
+
+    func testSetDNSServersSaysEmptyForAutomaticAndRefusesAnOddService() {
+        XCTAssertEqual(NetworkSetupParse.dnsArguments(setting: .automatic, service: "Wi-Fi"), ["-setdnsservers", "Wi-Fi", "Empty"])
+        XCTAssertEqual(NetworkSetupParse.dnsArguments(setting: .manual(["127.0.0.1"]), service: "Anna's Wi-Fi"),
+                       ["-setdnsservers", "Anna's Wi-Fi", "127.0.0.1"])
+        XCTAssertEqual(NetworkSetupParse.dnsArguments(setting: .manual(["192.0.2.53", "192.0.2.54", "::1"]), service: "Wi-Fi"),
+                       ["-setdnsservers", "Wi-Fi", "192.0.2.53", "192.0.2.54", "::1"])
+        XCTAssertEqual(NetworkSetupParse.dnsArguments(setting: .manual([]), service: "Wi-Fi"), [])
+        XCTAssertEqual(NetworkSetupParse.dnsArguments(setting: .manual(["192.0.2.1", "192.0.2.2", "192.0.2.3", "192.0.2.4"]), service: "Wi-Fi"), [])
+        XCTAssertEqual(NetworkSetupParse.dnsArguments(setting: .manual(["-rf"]), service: "Wi-Fi"), [], "only addresses")
+        for service in ["", "-setv6off", "-"] {
+            XCTAssertEqual(NetworkSetupParse.dnsArguments(setting: .automatic, service: service), [], service)
+        }
+    }
+}
