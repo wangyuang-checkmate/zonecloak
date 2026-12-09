@@ -21,6 +21,7 @@
 #                                                              /Library/PrivilegedHelperTools; it is
 #                                                              never run from the bundle
 #   ZoneCloak.app/Contents/Resources/verify.html
+#   ZoneCloak.app/Contents/Resources/LICENSE.txt               shown by About ZoneCloak
 #   ZoneCloak.app/Contents/Resources/ZoneCloak.icns
 #   ZoneCloak.app/Contents/Resources/update-root.sh            root's part of the installer, for an
 #                                                              update: the helper has launchd run the
@@ -118,6 +119,7 @@ cp "$bin/zonecloak" "$app/Contents/MacOS/zonecloak"
 cp "$bin/zonecloakd" "$helper"
 [ -z "${ZC_PACKAGE_HELPER:-}" ] || cp "$ZC_PACKAGE_HELPER" "$helper"
 cp Resources/verify.html "$app/Contents/Resources/verify.html"
+cp LICENSE "$app/Contents/Resources/LICENSE.txt"
 make_update_root scripts/install.sh.in "$app/Contents/Resources/update-root.sh"
 fill packaging/Info.plist.in "$app/Contents/Info.plist"
 

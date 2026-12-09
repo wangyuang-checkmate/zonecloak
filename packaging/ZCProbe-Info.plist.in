@@ -16,6 +16,8 @@
 	<string>@SHORT_VERSION@</string>
 	<key>CFBundleVersion</key>
 	<string>@BUILD_NUMBER@</string>
+	<key>NSHumanReadableCopyright</key>
+	<string>© 2026 WANG Yu'ang (王宇昂). Released under the MIT License.</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>15.0</string>
 	<key>LSUIElement</key>

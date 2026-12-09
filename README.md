@@ -223,6 +223,10 @@ node and a TUN client core; on a Mac with SIP on, the self-test and the overview
 there. Requirements: Apple silicon, macOS 15 or later, an administrator account. See
 [docs/DESIGN.md](docs/DESIGN.md) (in Chinese) for the design and the list of verified facts.
 
-## 许可证
+## 作者与版权
 
-[MIT](LICENSE)
+ZoneCloak 由 **王宇昂（WANG Yu'ang）** 设计与开发，版权归作者所有：© 2026 WANG Yu'ang（王宇昂）。
+
+本软件以 [MIT 许可证](LICENSE) 发布：你可以使用、修改和再分发，但须保留上面的版权声明和许可证全文；软件按“原样”提供，不附任何担保。MIT 许可证只涉及代码，“ZoneCloak”这个名称和图标用来标识本项目；再分发修改过的版本时，请换用别的名称和图标。
+
+Author and copyright: ZoneCloak is designed and developed by WANG Yu'ang (王宇昂), © 2026 WANG Yu'ang. It is released under the [MIT License](LICENSE); keep the copyright notice and the licence text with any copy. The licence covers the code; the name "ZoneCloak" and its icon identify this project, so please give a modified redistribution another name and icon.
