@@ -1,2 +1,0 @@
-/Users/runner/Applications/ZCZ3Fixture.app: replacing existing signature
-pids=['63154'], report: pid=63154 zone=GMT TZ=None
