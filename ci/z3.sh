@@ -879,8 +879,12 @@ agent_job_pid() { launchctl print "gui/$uid/$agent" 2>/dev/null | awk '$1 == "pi
 # switched on again, and nothing else: no bootstrap, no login. The agent must find the job and
 # hand over to it within 120 s (it looks at a job that stays the same once a minute), and the
 # advice must go.
+#
+# login_item_put_back switches the job on again only when this run switched it off
+# (agent_override_made): `launchctl enable` writes an override launchd keeps for good, which the
+# uninstall step allows only then.
 login_item_put_back() {
-  launchctl enable "gui/$uid/$agent" 2>/dev/null
+  [ -z "$agent_override_made" ] || launchctl enable "gui/$uid/$agent" 2>/dev/null
   [ -n "$(agent_job_pid)" ] && return 0
   launchctl bootstrap "gui/$uid" "$agent_plist" 2>/dev/null
   wait_agent none 30 >/dev/null
@@ -930,8 +934,9 @@ z3_login_item_again() {
   [ "$bad" -eq 0 ]
 }
 
-# The job file launchd's job was loaded from, as launchctl print names it, or nothing.
-agent_job_path() { launchctl print "gui/$uid/$agent" 2>/dev/null | awk '$1 == "path" && $2 == "=" { print $3; exit }'; }
+# The job file launchd's job was loaded from, as launchctl print names it, or nothing: the whole
+# rest of the line, spaces and all (a home folder may have them).
+agent_job_path() { launchctl print "gui/$uid/$agent" 2>/dev/null | awk '$1 == "path" && $2 == "=" { sub(/^[ \t]*path = /, ""); print; exit }'; }
 
 # wait_no_agent SECONDS  Waits until no agent runs.
 wait_no_agent() {
@@ -995,14 +1000,16 @@ job_taken_over() {
 }
 
 # job_file_put_back  The installer's job file where it belongs, loaded from there: whatever
-# z3_job_file got to.
+# z3_job_file got to. A file there that is not the installer's (the restore wrote another) is
+# replaced, and a job launchd loaded from it is loaded again from the installer's.
 job_file_put_back() {
-  local path
-  if [ ! -f "$agent_plist" ] && [ -f "$job_copy" ]; then
-    mkdir -p "$(dirname "$agent_plist")" && cp "$job_copy" "$agent_plist" && chmod 644 "$agent_plist"
+  local path replaced=""
+  if [ -f "$job_copy" ] && ! cmp -s "$job_copy" "$agent_plist"; then
+    [ ! -e "$agent_plist" ] || replaced=1
+    mkdir -p "$(dirname "$agent_plist")" && rm -f "$agent_plist" && cp "$job_copy" "$agent_plist" && chmod 644 "$agent_plist"
   fi
   path="$(agent_job_path)"
-  if [ -n "$path" ] && [ "$path" != "$agent_plist" ]; then
+  if [ -n "$path" ] && { [ "$path" != "$agent_plist" ] || [ -n "$replaced" ]; }; then
     launchctl bootout "gui/$uid/$agent" 2>/dev/null
     wait_no_agent 20
   fi
