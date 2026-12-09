@@ -30,6 +30,9 @@ TEMPLATE = os.path.join(ROOT, "scripts", "install.sh.in")
 UNINSTALL = os.path.join(ROOT, "scripts", "uninstall.sh")
 PACKAGE = os.path.join(ROOT, "ci", "package.sh")
 FAKE_MAC = os.path.join(HERE, "fixtures", "fakemac")
+# The agent's job file as the app writes it when it puts the job back (AgentJobFile.render, 0.4.2):
+# the Swift tests hold the app's rendering against the same files.
+JOB_FIXTURES = os.path.join(ROOT, "Tests", "ZCCoreTests", "Fixtures")
 BASH = os.environ.get("ZC_TEST_BASH", "/bin/bash")
 
 BUNDLE_ID = "app.zonecloak.ZoneCloak"
@@ -2762,6 +2765,30 @@ class InstallOptionTests(InstallTestCase):
         self.assertEqual(run.code, 0, run.err)
         self.assertEqual(plist_of(self.mac.agent_plist)["EnvironmentVariables"], {"ZC_STARTED_BY": "launchd", "ZC_HOME": state})
         self.assertEqual(self.mac.calls("note status-home"), ["note status-home " + state])
+
+    def assertAgentJobIsTheAppsRendering(self, fixture, state=None):
+        """The job's file this installer wrote, byte for byte the one the app writes when it puts the
+        job back (AgentJobFile.render): the fixture names /Applications and, with STATE, its own
+        state directory where this fake Mac has its own."""
+        with open(self.mac.agent_plist, "rb") as handle:
+            written = handle.read()
+        written = written.replace((self.mac.applications + "/").encode(), b"/Applications/")
+        if state is not None:
+            written = written.replace(state.encode(), b"/opt/zc state")
+        with open(os.path.join(JOB_FIXTURES, fixture), "rb") as handle:
+            self.assertEqual(written, handle.read())
+
+    def test_the_agent_job_file_is_the_one_the_app_puts_back(self):
+        run = self.install()
+        self.assertEqual(run.code, 0, run.err)
+        self.assertAgentJobIsTheAppsRendering("agent-job.plist")
+        self.assertEqual(mode_of(self.mac.agent_plist), 0o644)
+
+    def test_the_agent_job_file_with_a_state_directory_is_the_one_the_app_puts_back(self):
+        state = os.path.join(self.mac.base, "zc state")
+        run = self.install(ZC_HOME=state + "//")
+        self.assertEqual(run.code, 0, run.err)
+        self.assertAgentJobIsTheAppsRendering("agent-job-zc-home.plist", state=state)
 
     def test_state_directory_that_would_break_the_launchd_job_is_refused(self):
         run = self.install(ZC_HOME=os.path.join(self.mac.base, "a&b"))

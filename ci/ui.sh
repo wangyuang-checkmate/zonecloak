@@ -355,10 +355,10 @@ s_gallery() {
   for sample in fresh frozen thawing frozenByAgent connecting off needsRestart unstable stoppedFollowing manualZone \
                 direct notAccepted locationServices clientLocked loginNeedsApproval fixes migrated waitingForAdmin \
                 zoneSearch checkRunning checkPassed checkFailed environmentFound manyApps longNames \
-                notInstalled helperSilent sessionEnding exitNotTaken; do
+                notInstalled helperSilent sessionEnding exitNotTaken agentJobMissing; do
     picture "$sample-zh" "$sample" --lang zh || failed=1
   done
-  for sample in fresh frozen direct checkFailed environmentFound longNames notInstalled; do
+  for sample in fresh frozen direct checkFailed environmentFound longNames notInstalled agentJobMissing; do
     picture "$sample-en" "$sample" --lang en || failed=1
   done
   # The dark appearance: every page once.
