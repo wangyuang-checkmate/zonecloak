@@ -156,6 +156,12 @@ public struct WindowInput03: Sendable {
     /// The country the region format follows (two capital letters, `AgentFixState.regionCountry`),
     /// for Settings' "Current region" (0.4.3); `nil` before the agent set one or when not given.
     public var regionCountry: String?
+    /// How ZoneCloak looks (0.4.4, `AgentState.display`), for the Settings page's Appearance.
+    public var appearance: AppearanceChoice = .system
+    /// The country of the VPN location as the agent confirmed it (two capital letters,
+    /// `AgentService.exitCountry`, 0.4.4): the leak test compares what points at the real country
+    /// with it. `nil` while none is confirmed; nothing is then judged a difference.
+    public var exitCountry: String?
 
     public init(protection: ProtectionSnapshot, helper: HelperStatus?, client: ClientObservation? = nil, dnsFakeIP: Bool? = nil,
                 exitEvidence: ExitProposalSubmission.Evidence? = nil, agentFixes: [FixID: FixStatus] = [:],

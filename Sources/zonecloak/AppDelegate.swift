@@ -217,6 +217,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 if self.mainWindow.isVisible { self.windowDriver.refresh() }
                 if self.aboutWindow.isVisible { self.aboutWindow.update(self.aboutContent(language: self.aboutLanguage)) }
                 self.automation.changed()
+                self.applyAppearance()
             }
         }
         MainMenu.install(language: agent.language, target: self, quit: #selector(quitFromMenu(_:)), about: #selector(aboutFromMenu(_:)),
@@ -229,6 +230,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // show the window, and that window's own mark has to stay.
         try? FileManager.default.removeItem(at: windowMark)
         agent.start()
+        applyAppearance()
         statusMenu.refresh()
         // The updater's first look (it decides itself whether a check is due), and the agent's
         // own plans for what it may tell and restart.
@@ -239,6 +241,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let show = !byLaunchd && decision.show
         log.write("window at start: \(show ? "yes" : "no") (\(byLaunchd ? "started by launchd as the agent" : decision.why))")
         if show { showWindow(WindowRequest(), completion: { _ in }) }
+    }
+
+    /// The appearance last given to the app, so that it is set again only when the user changes it.
+    private var appliedAppearance: AppearanceChoice?
+
+    /// 0.4.4: the appearance chosen in Settings (`AgentState.display`), for the whole app: the
+    /// window, the About window and the menus. `nil` follows the system. A window a test showed in
+    /// a set appearance keeps it only for that picture (`MainWindowController.show(dark:)`).
+    private func applyAppearance() {
+        let chosen = agent.state.display.appearance
+        guard chosen != appliedAppearance else { return }
+        appliedAppearance = chosen
+        switch chosen {
+        case .system: NSApplication.shared.appearance = nil
+        case .light: NSApplication.shared.appearance = NSAppearance(named: .aqua)
+        case .dark: NSApplication.shared.appearance = NSAppearance(named: .darkAqua)
+        }
     }
 
     /// 0.4.0: notifications, the updater and the agent's own restarts, wired to the agent. The

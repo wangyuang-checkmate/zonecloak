@@ -926,6 +926,20 @@ public final class AgentService {
         onChange?()
     }
 
+    /// How ZoneCloak looks (`WindowEffect.setAppearance`, 0.4.4), kept in the agent's state from
+    /// now on. What a later version wrote next to it stays.
+    public func setAppearance(_ appearance: AppearanceChoice) {
+        guard appearance != state.display.appearance || state.display.unknownAppearance != nil else { return }
+        state.display.appearance = appearance
+        save()
+        onChange?()
+    }
+
+    /// The country of the VPN location as the agent confirmed it now (`confirmedExitCountry`),
+    /// two capital letters; `nil` while there is none. The leak test compares what points at the
+    /// real country with it (0.4.4).
+    public var exitCountry: String? { agent.confirmedExitCountry(at: host.now()) }
+
     /// What the restart plan remembers (`RestartPolicy.plan`), kept with the agent's state when it
     /// changed: an app is restarted by itself at most once per zone change, also across runs.
     public func noteRestarts(_ memory: RestartMemory) {
@@ -1060,7 +1074,8 @@ public final class AgentService {
                     self.onChange?()
                 }
                 // Judged against the zone the helper set, the target the system zone should have.
-                let lines = EnvironmentCheck.assess(facts, target: self.agent.helper?.acceptedZone, language: self.language)
+                let lines = EnvironmentCheck.assess(facts, target: self.agent.helper?.acceptedZone, exitCountry: self.exitCountry,
+                                                    language: self.language)
                 self.resolve(waiter, (CLIExit.ok, json ? EnvironmentCheck.json(lines, version: self.version, os: facts.os)
                                                     : EnvironmentCheck.render(lines, version: self.version, os: facts.os,
                                                                               language: self.language)))

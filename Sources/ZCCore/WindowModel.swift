@@ -392,6 +392,8 @@ public enum WindowModel {
             var settings = input.automation
             settings.restartApps = on
             return settings == input.automation ? [] : [.setAutomation(settings)]
+        case .setAppearance(let appearance):
+            return appearance == input.appearance ? [] : [.setAppearance(appearance)]
 
         case .checkExitNow:
             return [.checkExit]
@@ -424,7 +426,8 @@ public enum WindowModel {
             ui.message = WindowUIState.Message(text: t(.wReportCopied), tone: .good)
             // A VPN with its own daemon has the findings in its words, and a block of its own (`WindowDaemonVPN.swift`).
             let page = Page(input: input, ui: ui)
-            let lines = page.daemonEnvironment(EnvironmentCheck.assess(facts, target: environmentTarget(input), language: input.language))
+            let lines = page.daemonEnvironment(EnvironmentCheck.assess(facts, target: environmentTarget(input), exitCountry: input.exitCountry,
+                                                                       language: input.language))
             return [.copyTransient(page.daemonReport(EnvironmentCheck.render(lines, version: input.version, os: facts.os,
                                                                              language: input.language)))]
         case .dismissMigrationNotes:
@@ -533,7 +536,7 @@ public enum WindowModel {
         case .update:
             // Started says nothing: the status line of the section shows what is under way.
             if case .text(let code, let output) = answer { show(&ui, code, output) }
-        case .copy, .copyTransient, .openURL, .openSettings, .openApp, .pickApp, .setUpdateMode, .setAutomation, .showAbout:
+        case .copy, .copyTransient, .openURL, .openSettings, .openApp, .pickApp, .setUpdateMode, .setAutomation, .setAppearance, .showAbout:
             return
         case .connectClient:
             if answer == .done { say(.dvMsgConnectAsked, .good) } else { say(.dvMsgConnectFailed, .attention) }

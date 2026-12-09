@@ -250,7 +250,7 @@ final class WindowReview031Tests: XCTestCase {
         for language in Language.allCases {
             let input = sample("notInstalled", language)
             let made = build(input, .settings)
-            XCTAssertEqual(made.sections.map(\.id), ["settings.protection", "settings.about", "settings.quit"], "\(language)")
+            XCTAssertEqual(made.sections.map(\.id), ["settings.protection", "settings.display", "settings.about", "settings.quit"], "\(language)")
             XCTAssertNil(made.control("settings.enabled"), "a switch for a protection that does not exist")
             XCTAssertNil(made.control("settings.uninstall.copy"))
             XCTAssertEqual(made.control("settings.quit")?.action, .quit)
@@ -269,7 +269,7 @@ final class WindowReview031Tests: XCTestCase {
         // Installed, the page is as it was (with the updates of 0.4.0, which only an installed copy has).
         let installed = build(sample("configured"), .settings)
         XCTAssertEqual(installed.sections.map(\.id),
-                       ["settings.protection", "settings.region", "settings.update", "settings.about", "settings.quit", "settings.uninstall"])
+                       ["settings.protection", "settings.region", "settings.update", "settings.display", "settings.about", "settings.quit", "settings.uninstall"])
         XCTAssertNotNil(installed.control("settings.enabled"))
         XCTAssertEqual(installed.sections.first { $0.id == "settings.quit" }?.footnote, Strings.text(.quitAbout, .en))
         XCTAssertEqual(installed.sections.last?.sheet, true, "the uninstall command is in a sheet")

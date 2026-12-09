@@ -310,6 +310,8 @@ extension Page {
         let running = input.environment == .running
         let run = ActionItem(id: "check.env.run", title: t(.wEnvRun), action: .runEnvironmentCheck, style: .prominent, enabled: !running)
         var rows: [WindowRow] = []
+        /// What points at where the Mac really is (0.4.4), in a group of its own after the rest.
+        var place: [WindowRow] = []
         switch input.environment {
         case .never:
             // Before the first run: what the check is for, and the button.
@@ -319,7 +321,8 @@ extension Page {
         case .failed(let reason):
             rows.append(.note(NoteItem(id: "check.env.summary", tone: .problem, text: t(.wEnvUnavailable, ["reason": reason]), actions: [run])))
         case .finished(let facts):
-            let lines = daemonEnvironment(EnvironmentCheck.assess(facts, target: WindowModel.environmentTarget(input), language: language))
+            let lines = daemonEnvironment(EnvironmentCheck.assess(facts, target: WindowModel.environmentTarget(input),
+                                                                  exitCountry: input.exitCountry, language: language))
             let problems = lines.filter { $0.verdict == .problem }
             let attention = lines.filter { $0.verdict == .attention }
             let copy = ActionItem(id: "check.env.copy", title: t(.wCopyReport), action: .copyEnvironmentReport, style: .borderless)
@@ -343,11 +346,24 @@ extension Page {
                 return CheckLine(id: "check.env.\(line.id)", mark: mark, markText: EnvironmentCheck.word(line.verdict, language),
                                  text: line.title ?? line.text, detail: detail.isEmpty ? nil : detail, action: action, expandable: true)
             }
-            // What wants a look first, one line each; what is only worth knowing next; what passed, folded.
-            for line in problems + attention + lines.filter({ $0.verdict == .info }) { rows.append(.check(checkLine(line))) }
-            if let passed = passedRow("check.env.passed", lines.filter { $0.verdict == .good }.map(checkLine)) { rows.append(passed) }
+            // What wants a look first, one line each; what is only worth knowing next; what passed,
+            // folded. The lines of where the Mac really is the same way, in their group; the
+            // summary above counts them all.
+            func group(_ lines: [EnvironmentLine], passedID: String) -> [WindowRow] {
+                var shown: [WindowRow] = []
+                for verdict in [EnvironmentVerdict.problem, .attention, .info] {
+                    shown += lines.filter { $0.verdict == verdict }.map { .check(checkLine($0)) }
+                }
+                if let passed = passedRow(passedID, lines.filter { $0.verdict == .good }.map(checkLine)) { shown.append(passed) }
+                return shown
+            }
+            let isPlace = { (line: EnvironmentLine) in EnvironmentCheck.placeIDs.contains(line.id) }
+            rows += group(lines.filter { !isPlace($0) }, passedID: "check.env.passed")
+            place = group(lines.filter(isPlace), passedID: "check.env.place.passed")
         }
-        return [WindowSection(id: "check.env", title: t(.wEnvSection), rows: rows, footnote: t(.checkCaption))]
+        var sections = [WindowSection(id: "check.env", title: t(.wEnvSection), rows: rows, footnote: t(.checkCaption))]
+        if !place.isEmpty { sections.append(WindowSection(id: "check.env.place", title: t(.wEnvPlaceSection), rows: place)) }
+        return sections
     }
 
     static func selfTestKeys(_ check: SelfTestCheck) -> (title: StringKey, detail: StringKey) {
@@ -446,12 +462,22 @@ extension Page {
             .actions(id: "settings.about.buttons", aboutButtons),
         ]
         let quit = ActionItem(id: "settings.quit", title: t(.btnQuitEllipsis), action: .quit)
+        // How ZoneCloak looks (0.4.4): the app's own, so also in a copy that is not installed.
+        let appearances: [(appearance: AppearanceChoice, title: StringKey)] = [
+            (.system, .appearanceSystem), (.light, .appearanceLight), (.dark, .appearanceDark),
+        ]
+        let look = WindowSection(id: "settings.display", rows: [
+            .choice(ChoiceItem(id: "settings.appearance", title: t(.appearanceTitle), options: appearances.map { item in
+                ChoiceOption(id: "settings.appearance.\(item.appearance.rawValue)", title: t(item.title), action: .setAppearance(item.appearance))
+            }, selected: "settings.appearance.\(input.appearance.rawValue)")),
+        ])
         // Not installed: no switch (there is no protection it could show as on), no region that
         // follows the exit (the agent makes none of its fixes), nothing to uninstall, and no word
         // on the system starting ZoneCloak again (no launchd job does).
         if notInstalled {
             return [
                 WindowSection(id: "settings.protection", title: t(.protectionTitle), rows: [.note(notInstalledNote(id: "settings.unavailable"))]),
+                look,
                 WindowSection(id: "settings.about", title: t(.wAbout), rows: about),
                 WindowSection(id: "settings.quit", rows: [.actions(id: "settings.quit.buttons", [quit])]),
             ]
@@ -492,6 +518,7 @@ extension Page {
             WindowSection(id: "settings.region", title: t(.regionTitle), rows: region,
                           footnote: input.fixes[.regionFollowsExit] == nil ? nil : t(.regionCaption)),
             updateSection(),
+            look,
             WindowSection(id: "settings.about", title: t(.wAbout), rows: about),
             WindowSection(id: "settings.quit", rows: [.actions(id: "settings.quit.buttons", [
                 ActionItem(id: "settings.uninstall.show", title: t(.btnUninstall), action: .showSheet("settings.uninstall")), quit,

@@ -124,6 +124,8 @@ public enum WindowSamples {
                                  repository: "example/zonecloak", userHome: home, now: now)
         // The region format was set for the exit's country (Settings names it).
         if agentFixes[.regionFollowsExit] == .applied { made.regionCountry = "JP" }
+        // The VPN location's country, once the helper confirmed the exit in Tokyo (0.4.4).
+        if case .confirmed(let zone)? = helper?.exit, zone == "Asia/Tokyo" { made.exitCountry = "JP" }
         return made
     }
 
@@ -375,17 +377,23 @@ public enum WindowSamples {
     }
 
     /// What the environment check finds on a Mac in the state 0.2 leaves it: the VPN carries
-    /// IPv4, and nearly everything else still points at the real place.
+    /// IPv4, and nearly everything else still points at the real place: since 0.4.4 also the
+    /// Wi‑Fi nearby, the region the Mac was made for, the App Store, the router and the network.
     public static let environmentFound = EnvironmentFacts(
         os: "27.3 (26D5031c)", sip: .enabled, systemZone: "Asia/Shanghai", storedCityZones: ["Asia/Shanghai"],
         locationServices: true, automaticZone: nil, proxy: .none, ipv4: .tunnel, ipv6: .physical, dns: [.physical],
-        globalIPv6OutsideTunnel: true, computerNameLooksPersonal: true)
+        globalIPv6OutsideTunnel: true, computerNameLooksPersonal: true,
+        wifiCountryCode: "CN", deviceRegion: "CH/A", storefrontCountry: "CHN", routerMACReadable: true, dhcpNamesISP: true,
+        savedWiFiNetworks: 12)
 
-    /// And on one set up as the check advises.
+    /// And on one set up as the check advises: wired, with Wi‑Fi off, a Mac and an Apple Account of
+    /// the VPN location's country.
     public static let environmentClean = EnvironmentFacts(
         os: "27.3 (26D5031c)", sip: .enabled, systemZone: "Asia/Tokyo", storedCityZones: [], locationServices: false,
         automaticZone: true, proxy: .none, ipv4: .tunnel, ipv6: .none, dns: [.tunnel], fakeIPDNS: true,
-        globalIPv6OutsideTunnel: false, computerNameLooksPersonal: false)
+        globalIPv6OutsideTunnel: false, computerNameLooksPersonal: false,
+        wifiCountryCode: "", deviceRegion: "J/A", storefrontCountry: "JPN", routerMACReadable: false, dhcpNamesISP: false,
+        savedWiFiNetworks: 0)
 
     /// The window as it would look in that state, on the page the sample is about or another one.
     public static func content(_ name: String, page: WindowPage? = nil, language: Language) -> WindowContent? {

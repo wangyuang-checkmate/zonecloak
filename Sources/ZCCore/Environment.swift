@@ -76,10 +76,30 @@ public struct EnvironmentFacts: Equatable, Sendable {
     /// person's name. `nil` when they could not be read.
     public var computerNameLooksPersonal: Bool?
 
+    // Where the Mac really is (0.4.4): what an ordinary app of the user can read that points at
+    // the real country. Each is `nil` when it could not be read here, and its line is left out.
+    // Like the zone names above, the codes stay in memory: what leaves is the comparison.
+
+    /// The country code the Wi‑Fi radio took from the networks around it (802.11d); "" when Wi‑Fi
+    /// is off or there is no Wi‑Fi.
+    public var wifiCountryCode: String?
+    /// The region the Mac was made for, as the I/O registry's "region-info" names it ("LL/A").
+    public var deviceRegion: String?
+    /// The App Store storefront's country, three capital letters as StoreKit gives it ("CHN").
+    public var storefrontCountry: String?
+    /// Any app can read the router's hardware address (the ARP entry of the default gateway).
+    public var routerMACReadable: Bool?
+    /// The local network handed the Mac DNS servers or a search domain (DHCP), which any app can read.
+    public var dhcpNamesISP: Bool?
+    /// How many Wi‑Fi networks the Mac has saved that apps can read the names of.
+    public var savedWiFiNetworks: Int?
+
     public init(os: String = "", sip: SIPState = .unknown, systemZone: ZoneID? = nil, storedCityZones: [ZoneID?] = [],
                 locationServices: Bool? = nil, automaticZone: Bool? = nil, automaticZoneConfirmed: Bool = false, proxy: Proxy = .none,
                 ipv4: Path = .unknown, ipv6: Path = .unknown, dns: [Path] = [], dnsBound: Bool = false, fakeIPDNS: Bool = false,
-                globalIPv6OutsideTunnel: Bool = false, uplinkHasIPv4: Bool = true, computerNameLooksPersonal: Bool? = nil) {
+                globalIPv6OutsideTunnel: Bool = false, uplinkHasIPv4: Bool = true, computerNameLooksPersonal: Bool? = nil,
+                wifiCountryCode: String? = nil, deviceRegion: String? = nil, storefrontCountry: String? = nil,
+                routerMACReadable: Bool? = nil, dhcpNamesISP: Bool? = nil, savedWiFiNetworks: Int? = nil) {
         self.os = os
         self.sip = sip
         self.systemZone = systemZone
@@ -96,6 +116,12 @@ public struct EnvironmentFacts: Equatable, Sendable {
         self.globalIPv6OutsideTunnel = globalIPv6OutsideTunnel
         self.uplinkHasIPv4 = uplinkHasIPv4
         self.computerNameLooksPersonal = computerNameLooksPersonal
+        self.wifiCountryCode = wifiCountryCode
+        self.deviceRegion = deviceRegion
+        self.storefrontCountry = storefrontCountry
+        self.routerMACReadable = routerMACReadable
+        self.dhcpNamesISP = dhcpNamesISP
+        self.savedWiFiNetworks = savedWiFiNetworks
     }
 }
 
@@ -147,13 +173,22 @@ public enum EnvironmentState: Equatable, Sendable {
 
 public enum EnvironmentCheck {
     /// The items, in the order they are shown: what decides whether other apps see the real
-    /// address first, then the zone, then what the system keeps about the place.
+    /// address first, then the zone, then what the system keeps about the place, then (0.4.4)
+    /// what else points at where the Mac really is (`placeIDs`). An item whose reading could not
+    /// be taken is left out; the others keep this order.
     public static let ids = ["vpn", "ipv6", "ipv6Address", "dns", "zone", "city", "location", "automaticZone", "computerName", "sip"]
+        + placeIDs
+
+    /// Where the Mac really is (0.4.4): none of them is a `LeakCondition`, and none pauses an app.
+    /// The window shows them as a group of their own; Find My, which is advice, is always last.
+    public static let placeIDs = ["wifiCountry", "deviceRegion", "storefront", "routerMAC", "dhcp", "savedWiFi", "findMy"]
 
     /// The conclusions. `target` is the zone the user wants apps to see (ZoneCloak's zone), `nil`
-    /// while none is chosen.
+    /// while none is chosen. `exitCountry` is the VPN location's country as the agent confirmed it
+    /// (two letters); without one, what points at another country cannot be judged a difference.
     // swiftlint:disable:next cyclomatic_complexity function_body_length
-    public static func assess(_ facts: EnvironmentFacts, target: ZoneID?, language: Language) -> [EnvironmentLine] {
+    public static func assess(_ facts: EnvironmentFacts, target: ZoneID?, exitCountry: String? = nil,
+                              language: Language) -> [EnvironmentLine] {
         func t(_ key: StringKey) -> String { Strings.text(key, language) }
         func line(_ id: String, _ verdict: EnvironmentVerdict, _ text: StringKey, _ advice: StringKey? = nil) -> EnvironmentLine {
             EnvironmentLine(id: id, verdict: verdict, text: t(text), advice: advice.map(t), title: titleKey(text).map(t))
@@ -284,6 +319,70 @@ public enum EnvironmentCheck {
         case .disabled: lines.append(line("sip", .info, .envSIPOff))
         case .unknown: lines.append(line("sip", .info, .envSIPUnknown))
         }
+        lines += place(facts, exitCountry: exitCountry, line: line)
+        return lines
+    }
+
+    /// The lines of where the Mac really is (0.4.4), compared with the VPN location's country.
+    // swiftlint:disable:next cyclomatic_complexity
+    private static func place(_ facts: EnvironmentFacts, exitCountry: String?,
+                              line: (String, EnvironmentVerdict, StringKey, StringKey?) -> EnvironmentLine) -> [EnvironmentLine] {
+        var lines: [EnvironmentLine] = []
+        let exit = FixPlan.countryCode(exitCountry)
+
+        // Nearby networks announce a country (802.11d). Apple may go by it; nothing here changes it.
+        if let raw = facts.wifiCountryCode {
+            if raw.isEmpty {
+                lines.append(line("wifiCountry", .good, .envWiFiCountryOff, nil))
+            } else if let code = FixPlan.countryCode(raw) {
+                if let exit = exit {
+                    lines.append(code == exit ? line("wifiCountry", .good, .envWiFiCountrySame, nil)
+                                              : line("wifiCountry", .attention, .envWiFiCountryOther, .envAdviceWiFiCountry))
+                } else {
+                    lines.append(line("wifiCountry", .info, .envWiFiCountryNoExit, .envAdviceWiFiCountry))
+                }
+            }
+        }
+
+        // The region the Mac was made for: it cannot be changed, so never more than worth knowing.
+        if let made = facts.deviceRegion.flatMap(EnvironmentParse.country(ofRegionInfo:)) {
+            if let exit = exit {
+                lines.append(made == exit ? line("deviceRegion", .good, .envDeviceRegionSame, nil)
+                                          : line("deviceRegion", .info, .envDeviceRegionOther, .envAdviceDeviceRegion))
+            } else {
+                lines.append(line("deviceRegion", .info, .envDeviceRegionNoExit, .envAdviceDeviceRegion))
+            }
+        }
+
+        // The App Store's country, compared in three letters: a storefront the table does not
+        // list is still not the VPN location's when the table spells that one.
+        if let raw = facts.storefrontCountry, raw.unicodeScalars.count == 3,
+           raw.unicodeScalars.allSatisfy({ ("A"..."Z").contains($0) || ("a"..."z").contains($0) }) {
+            let storefront = raw.uppercased()
+            if let wanted = exit.flatMap(EnvironmentParse.alpha3(ofCountry:)) {
+                lines.append(storefront == wanted ? line("storefront", .good, .envStorefrontSame, nil)
+                                                  : line("storefront", .attention, .envStorefrontOther, .envAdviceStorefront))
+            } else {
+                lines.append(line("storefront", .info, .envStorefrontNoExit, nil))
+            }
+        }
+
+        switch facts.routerMACReadable {
+        case true?: lines.append(line("routerMAC", .info, .envRouterMACReadable, .envAdviceRouterMAC))
+        case false?: lines.append(line("routerMAC", .good, .envRouterMACHidden, nil))
+        case nil: break
+        }
+        switch facts.dhcpNamesISP {
+        case true?: lines.append(line("dhcp", .info, .envDHCPNamesNetwork, .envAdviceDHCP))
+        case false?: lines.append(line("dhcp", .good, .envDHCPClean, nil))
+        case nil: break
+        }
+        if let saved = facts.savedWiFiNetworks {
+            lines.append(saved > 0 ? line("savedWiFi", .info, .envSavedWiFiSome, .envAdviceSavedWiFi)
+                                   : line("savedWiFi", .good, .envSavedWiFiNone, nil))
+        }
+        // Advice that needs no reading: Find My may show where the iPhone is.
+        lines.append(line("findMy", .info, .envFindMy, .envAdviceFindMy))
         return lines
     }
 
@@ -334,6 +433,31 @@ public enum EnvironmentCheck {
         case .envSIPOn: return .ltSIPOn
         case .envSIPOff: return .ltSIPOff
         case .envSIPUnknown: return .ltSIPUnknown
+        default: return placeTitleKey(text)
+        }
+    }
+
+    /// The short titles of the lines of where the Mac really is (0.4.4).
+    // swiftlint:disable:next cyclomatic_complexity
+    static func placeTitleKey(_ text: StringKey) -> StringKey? {
+        switch text {
+        case .envWiFiCountryOther: return .ltWiFiCountryOther
+        case .envWiFiCountrySame: return .ltWiFiCountrySame
+        case .envWiFiCountryOff: return .ltWiFiCountryOff
+        case .envWiFiCountryNoExit: return .ltWiFiCountryNoExit
+        case .envDeviceRegionOther: return .ltDeviceRegionOther
+        case .envDeviceRegionSame: return .ltDeviceRegionSame
+        case .envDeviceRegionNoExit: return .ltDeviceRegionNoExit
+        case .envStorefrontOther: return .ltStorefrontOther
+        case .envStorefrontSame: return .ltStorefrontSame
+        case .envStorefrontNoExit: return .ltStorefrontNoExit
+        case .envRouterMACReadable: return .ltRouterMACReadable
+        case .envRouterMACHidden: return .ltRouterMACHidden
+        case .envDHCPNamesNetwork: return .ltDHCPNamesNetwork
+        case .envDHCPClean: return .ltDHCPClean
+        case .envSavedWiFiSome: return .ltSavedWiFiSome
+        case .envSavedWiFiNone: return .ltSavedWiFiNone
+        case .envFindMy: return .ltFindMy
         default: return nil
         }
     }
@@ -535,6 +659,40 @@ public enum EnvironmentParse {
             return part.allSatisfy { $0.isLetter || $0.isNumber || $0 == "_" || $0 == "-" || $0 == "+" }
         }
     }
+
+    /// The country the Mac was made for, from the I/O registry's "region-info" ("LL/A", "CH/A"):
+    /// the code before the slash, through a small table. `nil` for a code the table does not
+    /// know. The first five are certain; the rest follow Apple's part-number suffixes and are to
+    /// be confirmed on real Macs [需核实].
+    public static func country(ofRegionInfo raw: String) -> String? {
+        let parts = raw.trimmingCharacters(in: .whitespacesAndNewlines).uppercased().split(separator: "/", omittingEmptySubsequences: false)
+        guard parts.count == 2, !parts[0].isEmpty, !parts[1].isEmpty else { return nil }
+        return regionInfoCountries[String(parts[0])]
+    }
+
+    static let regionInfoCountries: [String: String] = [
+        "CH": "CN", "LL": "US", "J": "JP", "B": "GB", "ZP": "HK",
+        // [需核实]
+        "TA": "TW", "X": "AU", "C": "CA", "D": "DE", "F": "FR", "KH": "KR",
+    ]
+
+    /// The three-letter code (ISO 3166-1 alpha-3, as StoreKit names a storefront) of a country
+    /// given in two letters. Limited to the countries VPN locations and their users are commonly
+    /// in; `nil` for the others, which the leak test then does not judge.
+    public static func alpha3(ofCountry code: String) -> String? {
+        alpha3Codes[code.uppercased()]
+    }
+
+    static let alpha3Codes: [String: String] = [
+        "AE": "ARE", "AR": "ARG", "AT": "AUT", "AU": "AUS", "BE": "BEL", "BG": "BGR", "BR": "BRA", "CA": "CAN", "CH": "CHE",
+        "CL": "CHL", "CN": "CHN", "CO": "COL", "CY": "CYP", "CZ": "CZE", "DE": "DEU", "DK": "DNK", "EE": "EST", "EG": "EGY",
+        "ES": "ESP", "FI": "FIN", "FR": "FRA", "GB": "GBR", "GR": "GRC", "HK": "HKG", "HR": "HRV", "HU": "HUN", "ID": "IDN",
+        "IE": "IRL", "IL": "ISR", "IN": "IND", "IS": "ISL", "IT": "ITA", "JP": "JPN", "KR": "KOR", "KZ": "KAZ", "LT": "LTU",
+        "LU": "LUX", "LV": "LVA", "MO": "MAC", "MX": "MEX", "MY": "MYS", "NG": "NGA", "NL": "NLD", "NO": "NOR", "NZ": "NZL",
+        "PE": "PER", "PH": "PHL", "PK": "PAK", "PL": "POL", "PT": "PRT", "RO": "ROU", "RS": "SRB", "RU": "RUS", "SA": "SAU",
+        "SE": "SWE", "SG": "SGP", "SI": "SVN", "SK": "SVK", "TH": "THA", "TR": "TUR", "TW": "TWN", "UA": "UKR", "US": "USA",
+        "VN": "VNM", "ZA": "ZAF",
+    ]
 
     /// Whether a computer name looks like it names a person: it has the possessive macOS puts
     /// in the default name ("Anna's MacBook Pro", "张三的 MacBook Air"), or one of its words

@@ -37,7 +37,15 @@ final class EnvironmentTests: XCTestCase {
             for language in Language.allCases {
                 for target in [nil, "Asia/Tokyo"] as [ZoneID?] {
                     let lines = EnvironmentCheck.assess(facts, target: target, language: language)
-                    XCTAssertEqual(lines.map(\.id), EnvironmentCheck.ids)
+                    // 0.4.4: a line of where the Mac really is whose reading could not be taken is
+                    // left out; everything else is always said, and all in this order.
+                    let shown = lines.map(\.id)
+                    XCTAssertEqual(shown, EnvironmentCheck.ids.filter(shown.contains))
+                    XCTAssertEqual(Set(shown).count, shown.count)
+                    for id in EnvironmentCheck.ids where !EnvironmentCheck.placeIDs.contains(id) || id == "findMy" {
+                        XCTAssertTrue(shown.contains(id), id)
+                    }
+                    if facts != EnvironmentFacts() { XCTAssertEqual(shown, EnvironmentCheck.ids) }
                     for item in lines {
                         XCTAssertFalse(item.text.isEmpty)
                         XCTAssertFalse(item.text.hasPrefix("env"), "a key, not a text: \(item.text)")
