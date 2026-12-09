@@ -843,7 +843,7 @@ Overview | Apps | Time Zone | [Privacy Check] | Settings
 # Privacy Check
 
 ## Leak Test
-!! 4 issues, 4 warnings
+!! 4 issues, 6 warnings
   [Copy Report] [Run Check]
 [Issue] IPv6 bypasses the VPN
   IPv6 traffic goes through Wi‑Fi or Ethernet and bypasses the VPN. Sites and apps you reach over IPv6 see your real address.
@@ -882,6 +882,31 @@ Overview | Apps | Time Zone | [Privacy Check] | Settings
     Traffic to the internet goes through a tunnel. ZoneCloak can't see which connections your client's rules send direct, so use global mode when it matters.
   (Read-only. Nothing leaves your Mac.)
 
+## Where Your Mac Really Is
+[Warning] Wi‑Fi country differs from your VPN location
+  Nearby Wi‑Fi networks announce a country other than your VPN location's.
+  Apple may use it to decide which features are available in your region. ZoneCloak can't change it. Turning off Wi‑Fi and using a wired connection removes it.
+[Warning] App Store country differs from your VPN location
+  Your Apple Account's country or region differs from your VPN location's. Apps can read it.
+  Change the country or region of your Apple Account.
+  System Settings > [your name] > Media & Purchases
+[Info] Mac was made for another region
+  Your Mac was made for a country or region other than your VPN location's.
+  It's recorded in your Mac's hardware and can't be changed. Apple may use it for features limited to some regions.
+[Info] Apps can read your router's address
+  Any app can read your router's hardware address from your Mac. Public Wi‑Fi location databases may map it to a place.
+  Running the VPN on your router avoids this.
+[Info] Apps can read your local network's DNS details
+  Any app can read the DNS servers and domain your local network handed out. They may reveal your provider.
+  A coming version of ZoneCloak adds the option System DNS follows the VPN, which uses the VPN's DNS servers instead.
+[Info] Apps can read your saved Wi‑Fi networks
+  Apps can read the Wi‑Fi networks your Mac has saved. Their names can reveal where you've been.
+  Remove networks you no longer use.
+  System Settings > Wi‑Fi > Advanced
+[Info] Find My may show the location your iPhone shares
+  The location people see in Find My may be the one your iPhone shares, whatever your Mac and VPN do.
+  Turn off Share My Location on your iPhone, or choose another device as My Location in Find My.
+
 ## Helper Diagnostics
 ZoneCloak Helper reads your Mac's settings. Nothing is changed.
   [Run Diagnostics]
@@ -918,6 +943,24 @@ Overview | Apps | Time Zone | [Privacy Check] | Settings
   [Passed] Computer name is generic
     No person's name was found in it.
   (Read-only. Nothing leaves your Mac.)
+
+## Where Your Mac Really Is
+[Info] Find My may show the location your iPhone shares
+  The location people see in Find My may be the one your iPhone shares, whatever your Mac and VPN do.
+  Turn off Share My Location on your iPhone, or choose another device as My Location in Find My.
+6 checks passed ›
+  [Passed] Wi‑Fi is off
+    Wi‑Fi is off, so no nearby network announces a country.
+  [Passed] Mac was made for your VPN location's region
+    Your Mac was made for your VPN location's country or region.
+  [Passed] App Store country matches your VPN location
+    It matches your VPN location's country.
+  [Passed] Router's address can't be read
+    Apps can't read your router's hardware address.
+  [Passed] No DNS details from your local network
+    It handed out no DNS servers or domain.
+  [Passed] No saved Wi‑Fi networks can be read
+    Apps can't read any.
 
 ## Helper Diagnostics
 ZoneCloak Helper reads your Mac's settings. Nothing is changed.
@@ -1266,6 +1309,8 @@ Overview (1) | Apps | Time Zone | Privacy Check | [Settings]
 ! This copy of ZoneCloak is not installed, so there's no helper to protect apps or set the time zone. To install it, go to Overview.
   [Show Overview]
 
+Appearance: <System> | Light | Dark
+
 ## About ZoneCloak
 Version: 0.3.0
 [About ZoneCloak] [View Releases]
@@ -1331,6 +1376,8 @@ When an update is available: <Install automatically> | Notify me | Don't check
   (i) Updates are downloaded from GitHub and verified before they're installed. Nothing that identifies your Mac is sent. No password is needed.
 Status: Up to date · Checked 2 hours ago
 [Check Now]
+
+Appearance: <System> | Light | Dark
 
 ## About ZoneCloak
 Version: 0.3.0
@@ -1401,6 +1448,8 @@ When an update is available: <Install automatically> | Notify me | Don't check
 Status: 0.4.1 is downloaded and installs when your Mac is idle
 [Check Now]
 
+Appearance: <System> | Light | Dark
+
 ## About ZoneCloak
 Version: 0.3.0
 [About ZoneCloak] [View Releases]
@@ -1434,6 +1483,8 @@ When an update is available: <Install automatically> | Notify me | Don't check
 … Installing 0.4.1… Protected apps pause briefly.
 [Check Now —]
 
+Appearance: <System> | Light | Dark
+
 ## About ZoneCloak
 Version: 0.3.0
 [About ZoneCloak] [View Releases]
@@ -1466,6 +1517,8 @@ When an update is available: <Install automatically> | Notify me | Don't check
   (i) Updates are downloaded from GitHub and verified before they're installed. Nothing that identifies your Mac is sent. No password is needed.
 Status: Updated to 0.4.1
 [Check Now]
+
+Appearance: <System> | Light | Dark
 
 ## About ZoneCloak
 Version: 0.4.1
@@ -1573,6 +1626,8 @@ Status: Couldn't check for updates. ZoneCloak will try again later.
 The VPN isn't connected. Automatic checks and downloads wait until it is
 [Check Now]
 
+Appearance: <System> | Light | Dark
+
 ## About ZoneCloak
 Version: 0.3.0
 [About ZoneCloak] [View Releases]
@@ -1610,6 +1665,8 @@ When an update is available: <Install automatically> | Notify me | Don't check
 Status: Up to date · Checked 1 day ago
 ZoneCloak can't confirm that your DNS goes through the VPN. Automatic checks and downloads wait until it can
 [Check Now]
+
+Appearance: <System> | Light | Dark
 
 ## About ZoneCloak
 Version: 0.3.0
@@ -1727,6 +1784,8 @@ When an update is available: <Install automatically> | Notify me | Don't check
   (i) Updates are downloaded from GitHub and verified before they're installed. Nothing that identifies your Mac is sent. No password is needed.
 Status: Not checked yet
 [Check Now]
+
+Appearance: <System> | Light | Dark
 
 ## About ZoneCloak
 Version: 0.3.0
@@ -2101,6 +2160,8 @@ When an update is available: <Install automatically> | Notify me | Don't check
 Status: Not checked yet
 [Check Now]
 
+Appearance: <System> | Light | Dark
+
 ## About ZoneCloak
 Version: 0.3.0
 [About ZoneCloak] [View Releases]
@@ -2225,6 +2286,8 @@ When an update is available: <Install automatically> | Notify me | Don't check
   (i) Updates are downloaded from GitHub and verified before they're installed. Nothing that identifies your Mac is sent. No password is needed.
 Status: Not checked yet
 [Check Now]
+
+Appearance: <System> | Light | Dark
 
 ## About ZoneCloak
 Version: 0.3.0
@@ -2358,6 +2421,8 @@ Overview (1) | Apps | Time Zone | Privacy Check | [Settings]
 ! This copy of ZoneCloak is not installed, so there's no helper to protect apps or set the time zone. To install it, go to Overview.
   [Show Overview]
 
+Appearance: <System> | Light | Dark
+
 ## About ZoneCloak
 Version: 0.3.0
 [About ZoneCloak] [View Releases]
@@ -2384,6 +2449,8 @@ When an update is available: <Install automatically> | Notify me | Don't check
   (i) Updates are downloaded from GitHub and verified before they're installed. Nothing that identifies your Mac is sent. No password is needed.
 Status: Not checked yet
 [Check Now]
+
+Appearance: <System> | Light | Dark
 
 ## About ZoneCloak
 Version: 0.3.0

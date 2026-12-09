@@ -37,6 +37,10 @@ final class AgentWindow {
         input.jobRestorable = agent.agentJobRestorable
         // 0.4.3: the country the region format was last set for, named in Settings.
         input.regionCountry = agent.state.fixes.regionCountry
+        // 0.4.4: the appearance chosen in Settings, and the VPN location's country the leak test
+        // compares with (in memory only; the window shows the comparison, never the code).
+        input.appearance = agent.state.display.appearance
+        input.exitCountry = agent.exitCountry
         return input
     }
 
@@ -96,6 +100,10 @@ final class AgentWindow {
             agent.perform(command) { code, output in reply(.text(exitCode: code, output: output)) }
         case .setAutomation(let settings):
             agent.setAutomation(settings)
+            answer(.done)
+        case .setAppearance(let appearance):
+            // Kept in agent.json; the agent's onChange has the app take it on (AppDelegate.applyAppearance).
+            agent.setAppearance(appearance)
             answer(.done)
         case .setUpdateMode(let mode):
             agent.updates?.setMode(mode)

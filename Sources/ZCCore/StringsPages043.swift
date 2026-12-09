@@ -90,7 +90,7 @@ extension Strings {
             return ("这些 App 会退出并重新打开。无痕窗口、未提交的表单、下载和通话可能中断。",
                     "The apps quit and open again. Private windows, unsent forms, downloads and calls in progress may be lost.")
         case .abNotices: return ("第三方声明", "Third-Party Notices")
-        default: return (key.rawValue, key.rawValue)
+        default: return place044(key)
         }
     }
 }

@@ -88,10 +88,13 @@ final class MainWindowController: NSObject, NSWindowDelegate {
     func show(dark: Bool? = nil) {
         let window = self.window ?? makeWindow()
         self.window = window
-        // A test asks for one appearance; otherwise the window follows the app's, which is the
-        // user's choice (Settings > Appearance) or the system's. Set every time, so that a test's
-        // appearance does not stay on the window after it.
-        window.appearance = dark.map { NSAppearance(named: $0 ? .darkAqua : .aqua) } ?? nil
+        // A test's appearance holds for its picture only: shown for a person, the window follows
+        // the app's (0.4.4: the user's choice in Settings, or the system's).
+        if let dark = dark {
+            window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+        } else {
+            window.appearance = nil
+        }
         if NSApplication.shared.activationPolicy() != .regular {
             _ = NSApplication.shared.setActivationPolicy(.regular)
         }

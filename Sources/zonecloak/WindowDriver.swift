@@ -17,7 +17,8 @@ import ZCMac
 /// it found on this Mac and where the build came from when the app leaves them out), and
 /// `perform`, which carries out an effect that is the agent's (`.adminRequest`, `.runSelfTest`,
 /// `.checkExit`, `.relaunch`, `.dismissMigrationNotes`, `.service`, and since 0.4.0 `.setAutomation`,
-/// `.setUpdateMode`, `.update`, `.connectClient`, since 0.4.1 `.checkAgentJob`, since 0.4.2 `.restoreAgentJob`) and answers it exactly once.
+/// `.setUpdateMode`, `.update`, `.connectClient`, since 0.4.1 `.checkAgentJob`, since 0.4.2 `.restoreAgentJob`, since 0.4.4
+/// `.setAppearance`) and answers it exactly once.
 @MainActor
 final class WindowDriver {
     /// The agent's state, as the window shows it.
@@ -229,7 +230,7 @@ final class WindowDriver {
         case .showAbout:
             onShowAbout?()
         case .adminRequest, .runSelfTest, .checkExit, .checkAgentJob, .restoreAgentJob, .relaunch, .dismissMigrationNotes, .service, .setAutomation,
-             .setUpdateMode, .update, .connectClient:
+             .setAppearance, .setUpdateMode, .update, .connectClient:
             guard sample == nil else {
                 // A made-up state has no agent behind it.
                 ui.awaitingAdministrator = false

@@ -361,18 +361,18 @@ final class WindowPages043Tests: XCTestCase {
         input.environmentAt = input.now - 2 * 3600
         let made = build(input, .check)
         guard case .note(let summary)? = section(made, "check.env")?.rows.first else { return XCTFail("no summary") }
-        XCTAssertEqual(summary.title, "4 issues, 4 warnings")
+        XCTAssertEqual(summary.title, "4 issues, 6 warnings")
         XCTAssertEqual(summary.text, "Last run 2 hours ago")
         input.language = .zhHans
         guard case .note(let zh)? = section(build(input, .check), "check.env")?.rows.first else { return XCTFail("no summary") }
-        XCTAssertEqual(zh.title, "发现 4 项问题，4 项需留意")
+        XCTAssertEqual(zh.title, "发现 4 项问题，6 项需留意")
         XCTAssertEqual(zh.text, "2 小时前检查")
         // Without a time, the summary is the line.
         input.environmentAt = nil
         input.language = .en
         guard case .note(let bare)? = section(build(input, .check), "check.env")?.rows.first else { return XCTFail("no summary") }
         XCTAssertNil(bare.title)
-        XCTAssertEqual(bare.text, "4 issues, 4 warnings")
+        XCTAssertEqual(bare.text, "4 issues, 6 warnings")
         // A clean result.
         guard case .note(let clean)? = section(build(sample("environmentClean"), .check), "check.env")?.rows.first else {
             return XCTFail("no summary")
@@ -430,7 +430,7 @@ final class WindowPages043Tests: XCTestCase {
     func testSettingsIsProtectionRegionUpdateAboutAndQuit() {
         let made = build(sample("configured"), .settings)
         XCTAssertEqual(made.sections.map(\.id),
-                       ["settings.protection", "settings.region", "settings.update", "settings.about", "settings.quit", "settings.uninstall"])
+                       ["settings.protection", "settings.region", "settings.update", "settings.display", "settings.about", "settings.quit", "settings.uninstall"])
         XCTAssertEqual(made.control("settings.quit")?.title, "Quit ZoneCloak…")
         XCTAssertEqual(made.control("settings.uninstall.show")?.title, "Uninstall ZoneCloak…")
         XCTAssertEqual(made.control("settings.about.show")?.action, .showAbout)

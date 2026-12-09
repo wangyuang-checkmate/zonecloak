@@ -913,6 +913,55 @@ public enum StringKey: String, CaseIterable, Sendable {
     case confirmRestartDetail_other
     case abNotices
     // (0.4.3 keys go above this line)
+
+    // 0.4.4 (StringsPlace044.swift): the appearance setting, and where the Mac really is.
+    case appearanceTitle
+    case appearanceSystem
+    case appearanceLight
+    case appearanceDark
+    case wEnvPlaceSection
+    case envWiFiCountryOther
+    case envWiFiCountrySame
+    case envWiFiCountryOff
+    case envWiFiCountryNoExit
+    case envAdviceWiFiCountry
+    case envDeviceRegionOther
+    case envDeviceRegionSame
+    case envDeviceRegionNoExit
+    case envAdviceDeviceRegion
+    case envStorefrontOther
+    case envStorefrontSame
+    case envStorefrontNoExit
+    case envAdviceStorefront
+    case envRouterMACReadable
+    case envRouterMACHidden
+    case envAdviceRouterMAC
+    case envDHCPNamesNetwork
+    case envDHCPClean
+    case envAdviceDHCP
+    case envSavedWiFiSome
+    case envSavedWiFiNone
+    case envAdviceSavedWiFi
+    case envFindMy
+    case envAdviceFindMy
+    case ltWiFiCountryOther
+    case ltWiFiCountrySame
+    case ltWiFiCountryOff
+    case ltWiFiCountryNoExit
+    case ltDeviceRegionOther
+    case ltDeviceRegionSame
+    case ltDeviceRegionNoExit
+    case ltStorefrontOther
+    case ltStorefrontSame
+    case ltStorefrontNoExit
+    case ltRouterMACReadable
+    case ltRouterMACHidden
+    case ltDHCPNamesNetwork
+    case ltDHCPClean
+    case ltSavedWiFiSome
+    case ltSavedWiFiNone
+    case ltFindMy
+    // (0.4.4 keys go above this line)
 }
 
 public enum Strings {

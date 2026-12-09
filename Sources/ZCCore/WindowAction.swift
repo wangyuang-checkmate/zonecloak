@@ -39,6 +39,8 @@ public enum WindowAction: Equatable, Sendable {
     /// The two switches of what the agent does by itself (`AutomationSettings`).
     case setNotifications(Bool)
     case setAutoRestart(Bool)
+    /// How ZoneCloak looks (0.4.4): follow the system, light or dark (`DisplaySettings`).
+    case setAppearance(AppearanceChoice)
     /// Measure the exit now.
     case checkExitNow
     /// Look at launchd's job for the agent again now ("Check Again", 0.4.1): what the window says
@@ -106,6 +108,10 @@ public enum WindowEffect: Equatable, Sendable {
     /// The agent keeps these switches (`AgentState.automation`) and goes by them from now on.
     /// Nothing of the helper's: no administrator, and no answer to show.
     case setAutomation(AutomationSettings)
+    /// The agent keeps this appearance (`AgentState.display`, 0.4.4) and the app shows itself in it
+    /// from now on (`NSApp.appearance`). Nothing of the helper's: no administrator, and no answer
+    /// to show.
+    case setAppearance(AppearanceChoice)
     /// The agent measures the exit now (ExitFollow `.manualCheck`). Sent only while following.
     case checkExit
     /// The agent looks at launchd's job for it again now (`AgentService.checkAgentJobAgain`).
