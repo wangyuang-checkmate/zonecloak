@@ -155,7 +155,8 @@ final class WindowContent03Tests: XCTestCase {
             let listed = made.sections.first { $0.id == "apps.protected" }?.rows ?? []
             for case .app(let app) in listed {
                 // The switch is in the row's ⓘ, with the one sentence; the row itself carries no switch.
-                XCTAssertEqual(app.info, Strings.text(.appsChildrenInfo, language), "\(language) \(app.id)")
+                XCTAssertEqual(app.info, Strings.text(.appsChildrenInfo, language) + "\n\n" + Strings.text(.appsLocalNetworkInfo, language),
+                               "\(language) \(app.id)")
                 XCTAssertEqual(app.toggles.map(\.placement), [.info], app.id)
                 XCTAssertEqual(app.marker != nil, app.toggles.first?.isOn == true, "the marker says the switch is on: \(app.id)")
                 switches += app.toggles
@@ -185,5 +186,25 @@ final class WindowContent03Tests: XCTestCase {
         // One sentence.
         XCTAssertEqual(info.filter { $0 == "." }.count, 1, info)
         XCTAssertEqual(zh.filter { $0 == "。" }.count, 1, zh)
+    }
+
+    /// 0.4.4 (U21 §2D): since macOS 15 an app needs the Local Network permission to ask the router
+    /// for the Mac's public address (NAT-PMP, UPnP), around the VPN. ZoneCloak can't read that
+    /// permission, so each protected app's ⓘ says where to turn it off, without judging it.
+    func testEachProtectedAppsInfoSaysWhereToTurnOffLocalNetworkAccess() throws {
+        XCTAssertEqual(Strings.text(.appsLocalNetworkInfo, .en),
+                       "Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.")
+        XCTAssertEqual(Strings.text(.appsLocalNetworkInfo, .zhHans),
+                       "本地网络：有这项权限的 App 可以绕过 VPN，向路由器询问你的公网 IP 地址。ZoneCloak 读不到它是否有这项权限；可在“系统设置”>“隐私与安全性”>“本地网络”中关掉。")
+        for language in [Language.en, .zhHans] {
+            let made = try XCTUnwrap(WindowSamples.content("configured", page: .apps, language: language))
+            let listed = made.sections.first { $0.id == "apps.protected" }?.rows ?? []
+            var seen = 0
+            for case .app(let app) in listed {
+                XCTAssertTrue(app.info?.hasSuffix(Strings.text(.appsLocalNetworkInfo, language)) == true, app.id)
+                seen += 1
+            }
+            XCTAssertEqual(seen, 4)
+        }
     }
 }

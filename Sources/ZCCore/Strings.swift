@@ -968,6 +968,8 @@ public enum StringKey: String, CaseIterable, Sendable {
     case msgCannotCheckNow
     case ntfManualVerified
     case ntfManualNotVerified
+    // 0.4.4: what each protected app's ⓘ says of the Local Network permission (U21 §2D).
+    case appsLocalNetworkInfo
 }
 
 public enum Strings {

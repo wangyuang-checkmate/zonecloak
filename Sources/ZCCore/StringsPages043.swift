@@ -54,6 +54,9 @@ extension Strings {
         case .appsStatePaused: return ("已暂停", "Paused")
         case .appsStateNotRunning: return ("未打开", "Not open")
         case .appsChildrenMarker: return ("+ 由它打开的程序", "+ helper processes")
+        case .appsLocalNetworkInfo:
+            return ("本地网络：有这项权限的 App 可以绕过 VPN，向路由器询问你的公网 IP 地址。ZoneCloak 读不到它是否有这项权限；可在“系统设置”>“隐私与安全性”>“本地网络”中关掉。",
+                    "Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.")
         case .appsChildrenInfo:
             // As `FreezeScope` decides: what the app starts inside its coalition (a terminal's
             // tools included) is paused with the switch off; on adds the children outside a known

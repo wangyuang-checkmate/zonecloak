@@ -119,7 +119,7 @@ extension Page {
             rows.append(.app(AppItem(id: base, bundleID: app.bundleID, name: name(app.bundleID), path: app.bundlePath,
                                      status: appState(app.bundleID), tone: excluded != nil || restarting ? .attention : .neutral,
                                      detail: excluded ?? (restarting ? t(.appsRestartStatus) : nil),
-                                     toggles: [children], actions: actions, info: t(.appsChildrenInfo),
+                                     toggles: [children], actions: actions, info: t(.appsChildrenInfo) + "\n\n" + t(.appsLocalNetworkInfo),
                                      marker: app.includeForeignChildren ? t(.appsChildrenMarker) : nil)))
         }
         if !protected.isEmpty {

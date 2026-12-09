@@ -686,15 +686,23 @@ Overview | [Apps] | Time Zone | Privacy Check | Settings
 ## Protected Apps
 Firefox: Not open
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (off) Include helper processes —
 Google Chrome: Running
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (off) Include helper processes —
 Safari: Running
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (off) Include helper processes —
 Terminal  + helper processes: Not open
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (on) Include helper processes —
 + [Add Apps… —]
 − apps.protected.org.mozilla.firefox: [Remove… —]
@@ -978,101 +986,165 @@ Overview (1) | [Apps] | Time Zone | Privacy Check | Settings
 ## Protected Apps
 Example App 1  + helper processes: Not open
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (on) Include helper processes
 Example App 2: Not open
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (off) Include helper processes
 Example App 3: Not open
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (off) Include helper processes
 Example App 4: Not open
   Still on the old time zone
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (off) Include helper processes
   [Restart]
 Example App 5: Not open
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (off) Include helper processes
 Example App 6  + helper processes: Not open
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (on) Include helper processes
 Example App 7: Not open
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (off) Include helper processes
 Example App 8: Not open
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (off) Include helper processes
 Example App 9: Not open
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (off) Include helper processes
 Example App 10: Not open
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (off) Include helper processes
 Example App 11  + helper processes: Not open
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (on) Include helper processes
 Example App 12: Not open
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (off) Include helper processes
 Example App 13: Not open
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (off) Include helper processes
 Example App 14: Not open
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (off) Include helper processes
 Example App 15: Not open
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (off) Include helper processes
 Example App 16  + helper processes: Not open
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (on) Include helper processes
 Example App 17: Not open
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (off) Include helper processes
 Example App 18: Not open
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (off) Include helper processes
 Example App 19: Not open
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (off) Include helper processes
 Example App 20: Not open
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (off) Include helper processes
 Example App 21  + helper processes: Not open
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (on) Include helper processes
 Example App 22: Not open
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (off) Include helper processes
 Example App 23: Not open
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (off) Include helper processes
 Example App 24: Not open
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (off) Include helper processes
 Example App 25: Not open
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (off) Include helper processes
 Example App 26  + helper processes: Not open
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (on) Include helper processes
 Example App 27: Not open
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (off) Include helper processes
 Example App 28: Not open
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (off) Include helper processes
 Example App 29: Not open
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (off) Include helper processes
 Example App 30: Not open
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (off) Include helper processes
 Example App 31  + helper processes: Not open
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (on) Include helper processes
 Example App 32: Not open
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (off) Include helper processes
 + [Add Apps… —]
 − apps.protected.com.example.app0: [Remove…]
@@ -1140,19 +1212,29 @@ Overview (1) | [Apps] | Time Zone | Privacy Check | Settings
 Example Remote Desktop Connection Manager (Internal Preview Build)  + helper processes: Not open
   Still on the old time zone
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (on) Include helper processes
   [Restart]
 Firefox: Not open
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (off) Include helper processes
 Google Chrome: Running
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (off) Include helper processes
 Safari: Running
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (off) Include helper processes
 Terminal  + helper processes: Not open
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (on) Include helper processes
 + [Add Apps…]
 − apps.protected.com.example.remote-desktop.internal-preview: [Remove…]
@@ -1760,15 +1842,23 @@ Overview | [Apps] | Time Zone | Privacy Check | Settings
 ## Protected Apps
 Firefox: Not open
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (off) Include helper processes
 Google Chrome: Running
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (off) Include helper processes
 Safari: Running
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (off) Include helper processes
 Terminal  + helper processes: Not open
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (on) Include helper processes
 + [Add Apps…]
 − apps.protected.org.mozilla.firefox: [Remove…]
@@ -2086,15 +2176,23 @@ Overview | [Apps] | Time Zone | Privacy Check | Settings
 ## Protected Apps
 Firefox: Not open
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (off) Include helper processes
 Google Chrome: Running
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (off) Include helper processes
 Safari: Running
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (off) Include helper processes
 Terminal  + helper processes: Not open
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (on) Include helper processes
 + [Add Apps…]
 − apps.protected.org.mozilla.firefox: [Remove…]
@@ -2213,15 +2311,23 @@ Overview (1) | [Apps] | Time Zone | Privacy Check | Settings
 ## Protected Apps
 Firefox: Paused
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (off) Include helper processes
 Google Chrome: Paused
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (off) Include helper processes
 Safari: Paused
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (off) Include helper processes
 Terminal  + helper processes: Paused
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (on) Include helper processes
 + [Add Apps…]
 − apps.protected.org.mozilla.firefox: [Remove…]
@@ -2340,22 +2446,32 @@ Overview (1) | [Apps] | Time Zone | Privacy Check | Settings
 ## Protected Apps
 Firefox: Not open
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (off) Include helper processes
 Google Chrome: Running
   Still on the old time zone
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (off) Include helper processes
   [Restart]
 Safari: Running
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (off) Include helper processes
 Slack: Running
   Still on the old time zone
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (off) Include helper processes
   [Restart]
 Terminal  + helper processes: Not open
   (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+      
+      Local Network: with this permission an app can ask your router for your public IP address, around the VPN. ZoneCloak can't see whether it has it; turn it off in System Settings > Privacy & Security > Local Network.
     (on) Include helper processes
 + [Add Apps…]
 − apps.protected.org.mozilla.firefox: [Remove…]
