@@ -75,6 +75,13 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             let title = entry.trailingTitle.map { "\(entry.title)    [\($0)]" } ?? entry.title
             let menuItem = NSMenuItem(title: title, action: command == nil ? nil : #selector(clicked(_:)), keyEquivalent: "")
             menuItem.target = self
+            // 0.4.2: the first line reads as the menu's header, in bold. Plain text, no image or
+            // custom view (macOS 27 hides the images of menu items); the title stays the same.
+            if entry.kind == .header {
+                menuItem.attributedTitle = NSAttributedString(string: title, attributes: [
+                    .font: NSFont.boldSystemFont(ofSize: NSFont.systemFontSize),
+                ])
+            }
             menuItem.isEnabled = command != nil
             if let command = command {
                 menuItem.tag = commands.count
