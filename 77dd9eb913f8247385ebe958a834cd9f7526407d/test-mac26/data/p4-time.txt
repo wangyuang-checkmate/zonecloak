@@ -1,0 +1,18 @@
+root: systemsetup says: other
+plain user: systemsetup says: You need administrator access to run this tool... exiting!
+/etc/ntp.conf: -rw-r--r-- root wheel -
+/etc/ntp.conf readable by a plain user: yes
+== /etc/ntp.conf before
+server other
+server other
+server other
+server other
+server time.apple.com
+server other
+== timed preferences (keys)
+set time.asia.apple.com: 2026-12-09 22:18:36.506 systemsetup[2123:9515] ### Error:-99 File:/AppleInternal/Library/BuildRoots/4~Cak9ugCe34dCcM82G6vcWlbstuEYct3cpWzLmrw/Library/Caches/com.apple.xbs/TemporaryDirectory.0pqZTq/Sources/Admin/InternetServices.m Line:395 setNetworkTimeServer: time.asia.apple.com 
+root: systemsetup then says: time.asia.apple.com
+== /etc/ntp.conf then
+server time.asia.apple.com
+put back: 2026-12-09 22:18:36.580 systemsetup[2134:9538] ### Error:-99 File:/AppleInternal/Library/BuildRoots/4~Cak9ugCe34dCcM82G6vcWlbstuEYct3cpWzLmrw/Library/Caches/com.apple.xbs/TemporaryDirectory.0pqZTq/Sources/Admin/InternetServices.m Line:395 setNetworkTimeServer: other 
+root: systemsetup says after: other
