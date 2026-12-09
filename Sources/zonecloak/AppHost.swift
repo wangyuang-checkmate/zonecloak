@@ -97,6 +97,8 @@ final class AppHost: AgentHost {
         }
     }
 
+    /// On the caller's thread (the main one, within the click of "Restore Background Job").
+    func readAgentJobNow() -> AgentJob { CommandLineTool.agentJob() }
     func kickstartAgentJob() -> Bool { CommandLineTool.kickstartAgentJob() }
     func bootstrapAgentJob() -> Bool { CommandLineTool.bootstrapAgentJob() }
     func bootstrapAgentJob(path: String) -> Bool { CommandLineTool.bootstrapAgentJob(path: path) }

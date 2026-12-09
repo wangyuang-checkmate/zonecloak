@@ -39,6 +39,10 @@ public protocol AgentHost: AgentRestoreHost {
     /// `launchctl print-disabled`), read off the agent's thread. Asked by an agent that launchd
     /// did not start (`AgentService.lookAtJob`).
     func readAgentJob(completion: @escaping (AgentJob) -> Void)
+    /// The same reading, here and now, on the caller's thread (two runs of launchctl, each given
+    /// up after ten seconds): for "Restore Background Job", which goes by what launchd says at the
+    /// click and right after its load, not by a look that may be a minute old (0.4.2).
+    func readAgentJobNow() -> AgentJob
     /// Has launchd start its job's agent now (`launchctl kickstart`). `false` when launchd refused.
     func kickstartAgentJob() -> Bool
     /// Has launchd load its job for the agent, from the job's file (`launchctl bootstrap`), for a
@@ -52,7 +56,8 @@ public protocol AgentHost: AgentRestoreHost {
     /// installer's job lives; `nil` when it cannot be read.
     var passwdHome: String? { get }
     /// Writes the job's file into `<homeDirectory>/Library/LaunchAgents` as `AgentJobFileWriter`
-    /// does, owned by this user (0.4.2). Only on the user's click.
+    /// does, owned by this user (0.4.2). Only when "Restore Background Job" is pressed (a click,
+    /// or `debug press`).
     func writeAgentJobFile(_ contents: Data, homeDirectory: String) -> AgentJobFileWriter.Result
     /// Has launchd load the job from this file (`launchctl bootstrap gui/<uid> <path>`, 0.4.2).
     /// `false` when launchd refused.
@@ -230,7 +235,11 @@ public final class AgentService {
     /// for another process (`LaunchPolicy.leaveToJob`). Replaced in tests.
     var pause: (Double) -> Void = { Thread.sleep(forTimeInterval: $0) }
     /// When the file of launchd's job was last written (`LaunchPolicy.jobFileStamp`). Replaced in tests.
-    lazy var jobFileStamp: () -> Double? = { [unowned self] in LaunchPolicy.jobFileStamp(homeDirectory: self.host.userHome) }
+    /// 0.4.2: in the passwd home too, where the installer writes it (review fix: only this process's
+    /// home was watched, while the job's file is looked for in both).
+    lazy var jobFileStamp: () -> Double? = { [unowned self] in
+        LaunchPolicy.jobFileStamp(homeDirectories: [self.host.passwdHome, self.host.userHome])
+    }
     /// Called when what the window and the menu show may have changed.
     public var onChange: (() -> Void)?
     /// The updater (0.4.0), which the macOS layer makes and drives; `zonecloak update` is handed to it.
@@ -453,17 +462,28 @@ public final class AgentService {
     /// handed to the protection loop (what the window says goes by it) and written to the log
     /// whenever it changes: its name only, no path.
     private func noteJobStanding() {
-        let reading = lastJob.map { LaunchPolicy.JobReading($0, stateHome: store.home, homeDirectory: host.userHome) }
-        let standing = LaunchPolicy.jobStanding(startedByLaunchd: agent.startedByLaunchd, reading: reading, waitsForItself: waitsForItself,
-                                                mayHandOver: helperIsInstalled && !quitting && !leftToJob,
-                                                refused: jobLooks.standsRefused)
+        let standing = jobStanding(of: lastJob)
         guard agent.note(jobStanding: standing) else { return }
         host.log("launchd's job for the agent: \(standing.rawValue)")
         onChange?()
     }
 
+    /// Where launchd's job stands for this agent by one reading of it (`nil`: none yet).
+    private func jobStanding(of job: AgentJob?) -> LaunchPolicy.JobStanding {
+        let reading = job.map { LaunchPolicy.JobReading($0, stateHome: store.home, homeDirectory: host.userHome) }
+        return LaunchPolicy.jobStanding(startedByLaunchd: agent.startedByLaunchd, reading: reading, waitsForItself: waitsForItself,
+                                        mayHandOver: helperIsInstalled && !quitting && !leftToJob,
+                                        refused: jobLooks.standsRefused)
+    }
+
     /// Where launchd's job stands, as this agent last measured it.
     public var jobStanding: LaunchPolicy.JobStanding { agent.jobStanding }
+
+    /// Whether this copy could put launchd's job back at all (`AgentJobRestore.couldRestore`): the
+    /// window offers "Restore Background Job" only then (`WindowInput03.jobRestorable`).
+    public var agentJobRestorable: Bool {
+        AgentJobRestore.couldRestore(bundlePath: host.bundlePath, helperInstalled: helperIsInstalled)
+    }
 
     /// The window was opened (0.4.1): what it says of launchd's job is looked at again now, and
     /// launchd may be asked at once, whatever it refused before.
@@ -477,25 +497,42 @@ public final class AgentService {
     }
 
     /// The user asked to put launchd's job back ("Restore Background Job", 0.4.2,
-    /// `WindowEffect.restoreAgentJob`): when it is missing as last measured, and this is the
-    /// installed copy with the helper installed, the file goes back exactly as the installer writes
-    /// it, for this state directory, into the passwd home; launchd loads it when its switch reads
-    /// plainly as on; and the job is looked at again at once (`lookAtJob`: the hand-over as from
-    /// any copy). Never without the click. The log says what came of it, by labels.
+    /// `WindowEffect.restoreAgentJob`): when this is the installed copy with the helper installed,
+    /// and the job is missing as launchd says it right now (asked again here: the last look may be
+    /// a minute old, and the installer may have run since), the file goes back exactly as the
+    /// installer writes it, for this state directory, into the passwd home; launchd loads it when
+    /// its switch, read with it, reads plainly as on; it counts as loaded only when launchd has the
+    /// job right after. The job is looked at again at once in every case but a refusal of this
+    /// copy (`lookAtJob`: the hand-over as from any copy). Only when the button is pressed (a
+    /// click, or `debug press`), never by itself. The log says what came of it, by labels.
     @discardableResult
     public func restoreAgentJob() -> AgentJobRestore.Outcome {
-        let refusal: AgentJobRestore.Refusal? = leftToJob || quitting ? .jobNotMissing
+        var refusal: AgentJobRestore.Refusal? = leftToJob || quitting ? .jobNotMissing
             : AgentJobRestore.refusal(bundlePath: host.bundlePath, helperInstalled: helperIsInstalled, standing: jobStanding,
                                       startedByLaunchd: agent.startedByLaunchd)
-        let passwdHome = host.passwdHome
+        // launchd, asked again right before anything is written: a job it has now (or a file found
+        // now) is not rewritten on the strength of an older look; it is only looked at again.
+        var now: AgentJob?
+        if refusal == nil {
+            let fresh = host.readAgentJobNow()
+            now = fresh
+            if jobStanding(of: fresh) != .noJobFile { refusal = .jobNotMissing }
+        }
+        let passwdHome = LaunchPolicy.usableHome(host.passwdHome)
         let contents = AgentJobFile.render(program: AgentJobRestore.program,
                                            zcHome: AgentJobRestore.zcHome(stateHome: store.home, passwdHome: passwdHome))
-        let outcome = AgentJobRestore.perform(refusal: refusal ?? (passwdHome == nil ? .cannotRender : nil), contents: contents,
-                                              switchedOff: lastJob?.switchedOff,
+        let outcome: AgentJobRestore.Outcome
+        if refusal == nil, passwdHome == nil {
+            // No home to write into (none, or "/", which is every user's: the installer refuses it too).
+            outcome = .notWritten(.noHome)
+        } else {
+            outcome = AgentJobRestore.perform(refusal: refusal, contents: contents, switchedOff: now?.switchedOff,
                                               write: { [host] in host.writeAgentJobFile($0, homeDirectory: passwdHome ?? "") },
-                                              bootstrap: { [host] in host.bootstrapAgentJob(path: $0) })
+                                              bootstrap: { [host] in host.bootstrapAgentJob(path: $0) },
+                                              launchdHasIt: { [host] in host.readAgentJobNow().loaded })
+        }
         host.log("restoring launchd's job for the agent: \(outcome.logText)")
-        if case .written = outcome { lookAtJobNow() }
+        if now != nil { lookAtJobNow() }
         return outcome
     }
 

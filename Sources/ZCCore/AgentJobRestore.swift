@@ -107,8 +107,10 @@ public struct AgentJobFileLook: Equatable, Sendable {
     }
 }
 
-/// Where the job's file was looked for, and which one is taken: the first whose program is there,
-/// else the first that is the agent's job; none when no place holds the agent's job.
+/// Where the job's file was looked for, and which one is taken: for a job launchd has and names
+/// the file of, that file alone (none when it does not hold the agent's job); otherwise the first
+/// whose program is there, else the first that is the agent's job; none when no place holds the
+/// agent's job (`LaunchPolicy.lookForJobFile`).
 public struct AgentJobFileSearch: Equatable, Sendable {
     public var file: AgentJobFile?
     public var source: AgentJobFileSource?
@@ -140,10 +142,20 @@ public struct AgentJobFileSearch: Equatable, Sendable {
 }
 
 extension LaunchPolicy {
+    /// A home directory as a home: a full path without the slashes that end it; `nil` for none, a
+    /// path that is not full, and the root directory, which is nobody's home (the installer refuses
+    /// a HOME of "/" too: `case "${HOME:-}" in /?*)`). Its LaunchAgents folder would be
+    /// /Library/LaunchAgents, every user's.
+    public static func usableHome(_ home: String?) -> String? {
+        guard var home = home, home.hasPrefix("/") else { return nil }
+        while home.hasSuffix("/") { home.removeLast() }
+        return home.isEmpty ? nil : home
+    }
+
     /// The places the job's file is looked for, in this order: the file launchd names (only when
     /// it is a file of the agent's job by its name), the passwd home's, this process's home's. The
-    /// same file is looked at once, under the first of its names; a home that is not a full path
-    /// does not count.
+    /// same file is looked at once, under the first of its names; a home that is no home
+    /// (`usableHome`: not a full path, or the root directory) does not count.
     public static func jobFileCandidates(launchdPath: String?, passwdHome: String?,
                                          processHome: String?) -> [(source: AgentJobFileSource, path: String)] {
         let fileName = "\(HelperNames.agentLabel).plist"
@@ -156,15 +168,22 @@ extension LaunchPolicy {
             add(.launchd, path)
         }
         for (source, home) in [(AgentJobFileSource.passwdHome, passwdHome), (.processHome, processHome)] {
-            guard var home = home, home.hasPrefix("/") else { continue }
-            while home.count > 1, home.hasSuffix("/") { home.removeLast() }
-            add(source, jobFilePath(homeDirectory: home == "/" ? "" : home))
+            guard let home = usableHome(home) else { continue }
+            add(source, jobFilePath(homeDirectory: home))
         }
         return found
     }
 
-    /// Reads each place in turn (`AgentJobFileSearch`).
-    public static func lookForJobFile(_ candidates: [(source: AgentJobFileSource, path: String)], read: (String) -> AgentJobFileRead,
+    /// Reads each place in turn (`AgentJobFileSearch`). `launchdHasIt`: launchd has the job and
+    /// named the file it loaded it from (review fix of 0.4.2). launchd runs what it loaded, so such a
+    /// job is judged by that file alone, whatever its program: a better file elsewhere is not what
+    /// launchd runs, and a copy that left the agent to the job on the strength of it would leave
+    /// nobody as the agent. Without that file (not read, not the agent's, or not named as the
+    /// agent's job file is, so not among the candidates) there is none. The other
+    /// places are still read, for the log. The first file whose program runs is preferred only
+    /// while launchd does not have the job.
+    public static func lookForJobFile(_ candidates: [(source: AgentJobFileSource, path: String)], launchdHasIt: Bool = false,
+                                      read: (String) -> AgentJobFileRead,
                                       isExecutable: (String) -> Bool) -> AgentJobFileSearch {
         var looks: [AgentJobFileLook] = []
         var files: [(file: AgentJobFile, source: AgentJobFileSource, path: String, runs: Bool)] = []
@@ -182,7 +201,8 @@ extension LaunchPolicy {
                 files.append((file, source, path, runs))
             }
         }
-        guard let chosen = files.first(where: { $0.runs }) ?? files.first else {
+        let chosen = launchdHasIt ? files.first { $0.source == .launchd } : files.first { $0.runs } ?? files.first
+        guard let chosen = chosen else {
             return AgentJobFileSearch(file: nil, source: nil, path: nil, looks: looks)
         }
         return AgentJobFileSearch(file: chosen.file, source: chosen.source, path: chosen.path, looks: looks)
@@ -201,7 +221,8 @@ extension AgentJob {
         let switchedOff = disabledListing.status == 0
             ? LaunchPolicy.isSwitchedOff(listing: disabledListing.output, label: HelperNames.agentLabel) : nil
         let candidates = LaunchPolicy.jobFileCandidates(launchdPath: print?.path, passwdHome: passwdHome, processHome: processHome)
-        let search = LaunchPolicy.lookForJobFile(candidates, read: readFile, isExecutable: isExecutable)
+        // A job launchd has is judged by the file launchd names, alone (review fix of 0.4.2).
+        let search = LaunchPolicy.lookForJobFile(candidates, launchdHasIt: print?.path != nil, read: readFile, isExecutable: isExecutable)
         return AgentJob(file: search.file, loaded: loaded, switchedOff: switchedOff,
                         running: loaded && LaunchPolicy.isRunning(printed: printed.output), printed: print, fileSearch: search)
     }
@@ -281,7 +302,7 @@ public enum AgentJobFileReader {
 /// done relative to the folder as opened, so that nothing swapped in between is followed.
 public enum AgentJobFileWriter {
     public enum Failure: Error, Equatable, Sendable {
-        /// The home given is no full path.
+        /// The home given is no home: no full path, or the root directory (`LaunchPolicy.usableHome`).
         case noHome
         /// The LaunchAgents folder or the file is a link.
         case linkInTheWay
@@ -309,10 +330,9 @@ public enum AgentJobFileWriter {
     public typealias Result = Swift.Result<String, Failure>
 
     public static func write(_ contents: Data, homeDirectory: String, uid: UInt32) -> Result {
-        var home = homeDirectory
-        guard home.hasPrefix("/") else { return .failure(.noHome) }
-        while home.count > 1, home.hasSuffix("/") { home.removeLast() }
-        let folder = (home == "/" ? "" : home) + "/Library/LaunchAgents"
+        // The root directory is nobody's home: its LaunchAgents folder is every user's.
+        guard let home = LaunchPolicy.usableHome(homeDirectory) else { return .failure(.noHome) }
+        let folder = home + "/Library/LaunchAgents"
         let name = "\(HelperNames.agentLabel).plist"
         var info = stat()
         var made = false
@@ -401,9 +421,11 @@ private enum Glue {
     }
 }
 
-/// Putting launchd's job for the agent back with one click ("Restore Background Job", 0.4.2):
-/// when it may be done, what is written, and what came of it. Only on the user's click
-/// (`WindowEffect.restoreAgentJob`); nothing here runs by itself.
+/// Putting launchd's job for the agent back ("Restore Background Job", 0.4.2): when it may be
+/// done, what is written, and what came of it. Only when the button is pressed
+/// (`WindowEffect.restoreAgentJob`): a click, or `debug press`, which any program of the user can
+/// send, as it could write the user's own file itself (`WindowModel.needsRealClick` keeps real
+/// clicks for what needs an administrator or runs another program). Nothing here runs by itself.
 public enum AgentJobRestore {
     /// The one copy that puts the job back: the installed one, which the job runs.
     public static let installedBundle = "/Applications/ZoneCloak.app"
@@ -416,8 +438,8 @@ public enum AgentJobRestore {
         case notTheInstalledCopy
         /// The system helper is not installed: the job is the installer's, and so is the helper.
         case helperNotInstalled
-        /// The job is not missing as this process last measured it (launchd has it, or a file of
-        /// it was found), or this process is launchd's agent: nothing is rewritten.
+        /// The job is not missing as launchd says it right before the write (launchd has it, or a
+        /// file of it was found), or this process is launchd's agent: nothing is rewritten.
         case jobNotMissing
         /// The file could not be made for this state directory (`AgentJobFile.render`).
         case cannotRender
@@ -426,19 +448,31 @@ public enum AgentJobRestore {
     /// Why the job may not be put back now; `nil` when it may.
     public static func refusal(bundlePath: String, helperInstalled: Bool, standing: LaunchPolicy.JobStanding,
                                startedByLaunchd: Bool) -> Refusal? {
-        var bundle = bundlePath
-        while bundle.count > 1, bundle.hasSuffix("/") { bundle.removeLast() }
-        guard bundle == installedBundle else { return .notTheInstalledCopy }
-        guard helperInstalled else { return .helperNotInstalled }
+        guard couldRestore(bundlePath: bundlePath, helperInstalled: helperInstalled) else {
+            return isInstalledBundle(bundlePath) ? .helperNotInstalled : .notTheInstalledCopy
+        }
         guard !startedByLaunchd, standing == .noJobFile else { return .jobNotMissing }
         return nil
+    }
+
+    /// Whether this copy could ever put the job back: it runs from /Applications/ZoneCloak.app,
+    /// with the system helper installed. A copy that could not is not offered the button, which
+    /// could only be refused, but the install command (review fix of 0.4.2).
+    public static func couldRestore(bundlePath: String, helperInstalled: Bool) -> Bool {
+        isInstalledBundle(bundlePath) && helperInstalled
+    }
+
+    private static func isInstalledBundle(_ bundlePath: String) -> Bool {
+        var bundle = bundlePath
+        while bundle.count > 1, bundle.hasSuffix("/") { bundle.removeLast() }
+        return bundle == installedBundle
     }
 
     /// The state directory the job hands its agent (ZC_HOME): none when this process's is the
     /// usual one of the passwd home, which the job's agent uses without being told; this
     /// process's, named, otherwise, so that the job's agent uses the same.
     public static func zcHome(stateHome: URL, passwdHome: String?) -> String? {
-        if let home = passwdHome, home.hasPrefix("/"),
+        if let home = LaunchPolicy.usableHome(passwdHome),
            LaunchPolicy.samePath(stateHome, Store.defaultHome(environment: [:], homeDirectory: home)) {
             return nil
         }
@@ -447,47 +481,62 @@ public enum AgentJobRestore {
         return path
     }
 
+    /// What became of the file once it was back.
+    public enum Loading: String, Equatable, Sendable {
+        /// launchd loaded it (`launchctl bootstrap`), and has the job when asked right after.
+        case loaded
+        /// launchd was asked and did not load it, or does not have the job right after.
+        case notLoaded
+        /// Not asked: the job is switched off in Login Items, the user's switch, never overruled.
+        case switchedOff
+        /// Not asked: the job's switch could not be read, and is never guessed
+        /// (`LaunchPolicy.jobStartsTheAgent`).
+        case switchUnread
+    }
+
     public enum Outcome: Equatable, Sendable {
         case refused(Refusal)
         case notWritten(AgentJobFileWriter.Failure)
-        /// The file is back. `loaded`: launchd took it (true) or refused (false); `nil` when it was
-        /// not asked, the job's switch not reading plainly as on (the user's switch is never
-        /// overruled, nor guessed: `LaunchPolicy.jobStartsTheAgent`).
-        case written(loaded: Bool?)
+        /// The file is back, and this became of it.
+        case written(Loading)
 
         /// For the log: labels and errno only, no path.
         public var logText: String {
             switch self {
             case .refused(let why): return "refused: \(why.rawValue)"
             case .notWritten(let failure): return "not written: \(failure.label)"
-            case .written(true?): return "written, loaded"
-            case .written(false?): return "written, launchd did not load it"
-            case .written(nil): return "written, not loaded: the switch does not read as on"
+            case .written(.loaded): return "written, loaded"
+            case .written(.notLoaded): return "written, launchd did not load it"
+            case .written(.switchedOff): return "written, not loaded: the job is switched off"
+            case .written(.switchUnread): return "written, not loaded: the switch does not read as on"
             }
         }
     }
 
     /// Writes the file (`write`, into the passwd home) and has launchd load it (`bootstrap`, by
-    /// the path written) when the job's switch reads plainly as on.
+    /// the path written) when the job's switch reads plainly as on; loaded only when launchd then
+    /// has the job (`launchdHasIt`, asked after a load launchd said yes to).
     public static func perform(refusal: Refusal?, contents: Data?, switchedOff: Bool?, write: (Data) -> AgentJobFileWriter.Result,
-                               bootstrap: (String) -> Bool) -> Outcome {
+                               bootstrap: (String) -> Bool, launchdHasIt: () -> Bool) -> Outcome {
         if let refusal = refusal { return .refused(refusal) }
         guard let contents = contents else { return .refused(.cannotRender) }
         switch write(contents) {
         case .failure(let failure): return .notWritten(failure)
         case .success(let path):
-            guard switchedOff == false else { return .written(loaded: nil) }
-            return .written(loaded: bootstrap(path))
+            switch switchedOff {
+            case true?: return .written(.switchedOff)
+            case nil: return .written(.switchUnread)
+            case false?: return .written(bootstrap(path) && launchdHasIt() ? .loaded : .notLoaded)
+            }
         }
     }
 }
 
 extension WindowModel {
-    /// What the window is answered when the job was put back (`WindowEffect.restoreAgentJob`):
-    /// done once the file is back, whatever launchd said (what the job's switch says, the
-    /// Overview says next); refused otherwise.
+    /// What the window is answered when the job was to be put back (`WindowEffect.restoreAgentJob`):
+    /// what became of the file once it was back, or that it was not put back (`nil`).
     public static func restoreAnswer(_ outcome: AgentJobRestore.Outcome) -> WindowAnswer {
-        if case .written = outcome { return .done }
-        return .refused
+        if case .written(let loading) = outcome { return .jobRestore(loading) }
+        return .jobRestore(nil)
     }
 }

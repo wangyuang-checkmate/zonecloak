@@ -33,6 +33,8 @@ final class AgentWindow {
         input.automation = agent.state.automation
         input.selfTestAt = agent.selfTestAt
         input.environmentAt = agent.environmentAt
+        // 0.4.2: "Restore Background Job" only where its click could work.
+        input.jobRestorable = agent.agentJobRestorable
         return input
     }
 
@@ -79,8 +81,9 @@ final class AgentWindow {
             agent.checkAgentJobAgain()
             answer(.done)
         case .restoreAgentJob:
-            // 0.4.2: written and loaded within this click (launchctl answers within ten seconds);
-            // the job is looked at again with the agent's next step.
+            // 0.4.2: launchd asked, the file written and loaded, and launchd asked again, within
+            // this click (each launchctl is given up after ten seconds); the job is looked at again
+            // with the agent's next step. The answer says what launchd did (`restoreAnswer`).
             answer(WindowModel.restoreAnswer(agent.restoreAgentJob()))
         case .relaunch(let apps):
             agent.relaunch(apps) { done in reply(done ? .done : .refused) }

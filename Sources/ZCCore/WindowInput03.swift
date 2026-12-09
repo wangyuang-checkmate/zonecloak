@@ -98,6 +98,9 @@ public enum WindowAnswer: Equatable, Sendable {
     case unreachable
     /// A command of the command line was carried out; this is its answer, as it would print it.
     case text(exitCode: Int32, output: String)
+    /// The agent was to put launchd's job back (0.4.2, `WindowModel.restoreAnswer`): what became
+    /// of the file once it was back, or `nil` when it was not put back.
+    case jobRestore(AgentJobRestore.Loading?)
 }
 
 /// Everything the 0.3.0 window and the status menu show.
@@ -146,6 +149,10 @@ public struct WindowInput03: Sendable {
     /// result is older than `WindowModel.checkFreshFor`.
     public var selfTestAt: Timestamp?
     public var environmentAt: Timestamp?
+    /// This copy could put launchd's job back (0.4.2, `AgentJobRestore.couldRestore`: it runs from
+    /// /Applications/ZoneCloak.app with the system helper installed). When it could not, the window
+    /// offers the install command in place of the button, whose click could only be refused.
+    public var jobRestorable = true
 
     public init(protection: ProtectionSnapshot, helper: HelperStatus?, client: ClientObservation? = nil, dnsFakeIP: Bool? = nil,
                 exitEvidence: ExitProposalSubmission.Evidence? = nil, agentFixes: [FixID: FixStatus] = [:],

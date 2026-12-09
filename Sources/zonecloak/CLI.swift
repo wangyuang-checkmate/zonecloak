@@ -73,11 +73,11 @@ enum CommandLineTool {
     }
 
     /// This user's home directory as the passwd database has it (`getpwuid(getuid())`), where the
-    /// installer (run with that $HOME) wrote the job's file; `nil` when it cannot be read.
+    /// installer (run with that $HOME) wrote the job's file; `nil` when it cannot be read, or is no
+    /// home (`LaunchPolicy.usableHome`: not a full path, or "/", which the installer refuses too).
     static func passwdHome() -> String? {
         guard let entry = getpwuid(getuid()), let directory = entry.pointee.pw_dir else { return nil }
-        let path = String(cString: directory)
-        return path.hasPrefix("/") ? path : nil
+        return LaunchPolicy.usableHome(String(cString: directory))
     }
 
     /// Has launchd start the agent's job now. Without -k: an agent of the job's that runs is left

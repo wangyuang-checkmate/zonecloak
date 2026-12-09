@@ -288,6 +288,20 @@ public enum LaunchPolicy {
         return (attributes?[.modificationDate] as? Date)?.timeIntervalSince1970
     }
 
+    /// The same for each home the job's file is looked for in (0.4.2: the passwd home's and this
+    /// process's, `AgentJob.read`): the newest of their files; `nil` without any. A file written
+    /// anew in either is newer than any, so the installer's write is seen whichever home it took;
+    /// a file removed is seen when it was the newest (one that was not shows at the next slow look).
+    /// Homes that are no home (`usableHome`) and the same home twice count once.
+    public static func jobFileStamp(homeDirectories: [String?]) -> Double? {
+        var seen: Set<String> = []
+        var newest: Double?
+        for case let home? in homeDirectories.map(usableHome) where seen.insert(home).inserted {
+            if let stamp = jobFileStamp(homeDirectory: home) { newest = max(newest ?? stamp, stamp) }
+        }
+        return newest
+    }
+
     /// When an agent that launchd did not start asks launchd about its job (`AgentService.lookAtJob`).
     /// Each look runs launchctl twice, and such an agent may run for days next to a job that does
     /// not run the agent for it (switched off in Login Items, or set up for another state

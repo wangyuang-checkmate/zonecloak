@@ -227,9 +227,11 @@ final class WindowDriver {
                 return
             }
             let shownIn = input.language
+            // Whether the window shows an install command, which a failed restore points to (0.4.2).
+            let withCommand = WindowModel.installCommand(repository: input.repository, version: input.version) != nil
             perform(effect) { [weak self] answer in
                 guard let self = self else { return }
-                WindowModel.received(&self.ui, answer, for: effect, language: shownIn)
+                WindowModel.received(&self.ui, answer, for: effect, language: shownIn, installCommand: withCommand)
                 self.refresh()
             }
             refresh()

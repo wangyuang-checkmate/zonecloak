@@ -159,6 +159,14 @@ final class FakeAgentHost: AgentHost {
         completion(agentJob)
     }
 
+    /// Readings at the moment of a click (0.4.2), counted apart from the agent's own looks.
+    var jobReadsNow = 0
+
+    func readAgentJobNow() -> AgentJob {
+        jobReadsNow += 1
+        return agentJob
+    }
+
     func kickstartAgentJob() -> Bool {
         kickstarts += 1
         onKickstart?()

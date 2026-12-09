@@ -14,7 +14,7 @@ public enum WindowSamples {
         "updateUpToDate", "updateAvailable", "updateWaiting", "updateInstalling", "updateInstalled", "updateFailedSwap",
         "updateRefused", "updateOffVPN", "updateDNSOffVPN",
         "suggestions", "multiSelect", "automationOff", "stoppedFollowingZone", "ipv6NotNeeded",
-        "agentJobOff", "agentJobNotLoaded", "agentJobHandingOver", "agentJobMissing",
+        "agentJobOff", "agentJobNotLoaded", "agentJobHandingOver", "agentJobMissing", "agentJobMissingElsewhere",
     ]
 
     /// The page each sample is about: where the window opens it.
@@ -257,6 +257,11 @@ public enum WindowSamples {
         case "agentJobMissing":
             // launchd does not have the job and no file of it was found (0.4.2): one click puts it back.
             made = input(helper(), job: .noJobFile)
+        case "agentJobMissingElsewhere":
+            // The same, seen from a copy that is not /Applications/ZoneCloak.app: it cannot put the
+            // job back, and is offered the install command instead of the button.
+            made = input(helper(), job: .noJobFile)
+            made.jobRestorable = false
         case "fixes":
             made = input(helper(fixes: [.locationServicesOff: .applied, .cityKeysRemoved: .applied, .genericComputerName: .notWanted,
                                         .ipv6OffOnPhysical: .cannotOnThisMac, .ipconfigVerboseOff: .pending, .automaticZoneOff: .applied]),

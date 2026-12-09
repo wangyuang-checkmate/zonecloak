@@ -447,7 +447,10 @@ public enum WindowModel {
     /// The agent has answered something the window asked of it: what it said is shown at the
     /// bottom, in the window's words. The self-test and the environment check have their own
     /// place for their results, and a command that quits says nothing.
-    public static func received(_ ui: inout WindowUIState, _ answer: WindowAnswer, for effect: WindowEffect, language: Language) {
+    /// - Parameter installCommand: the window shows an install command (`installCommand(repository:version:)`):
+    ///   what a restore that failed points to (0.4.2).
+    public static func received(_ ui: inout WindowUIState, _ answer: WindowAnswer, for effect: WindowEffect, language: Language,
+                                installCommand: Bool = true) {
         func say(_ key: StringKey, _ tone: Tone, _ parameters: [String: String] = [:]) {
             ui.message = WindowUIState.Message(text: Strings.text(key, language, parameters), tone: tone)
         }
@@ -467,7 +470,7 @@ public enum WindowModel {
                 case .applyFixes: say(.msgFixApplied, .good)
                 case .restoreAll: say(.msgDone, .good)
                 }
-            case .refused: say(.msgRefused, .problem)
+            case .refused, .jobRestore: say(.msgRefused, .problem)
             case .notAuthorized: say(.msgNotAuthorized, .attention)
             case .unreachable: say(.msgUnreachable, .problem)
             case .text(let code, let output): show(&ui, code, output)
@@ -477,17 +480,25 @@ public enum WindowModel {
             // unsaved work, a running job) is what stopped it (field review W4).
             switch answer {
             case .done: break
-            case .refused: say(.msgRestartNotDone, .attention)
+            case .refused, .jobRestore: say(.msgRestartNotDone, .attention)
             case .notAuthorized: say(.msgNotAuthorized, .attention)
             case .unreachable: say(.msgRestartNotDone, .attention)
             case .text(let code, let output): show(&ui, code, output)
             }
         case .restoreAgentJob:
-            if answer == .done { say(.msgJobRestored, .good) } else { say(.msgJobNotRestored, .attention) }
+            // Review fix of 0.4.2: "back" only when launchd loaded the job and has it; the file back
+            // and the job switched off in Login Items says where to switch it on; a failure names
+            // the install command only where the window shows one.
+            switch answer {
+            case .jobRestore(.loaded?): say(.msgJobRestored, .good)
+            case .jobRestore(.switchedOff?): say(.msgJobBackSwitchedOff, .attention)
+            case .jobRestore(.notLoaded?), .jobRestore(.switchUnread?): say(.msgJobBackNotLoaded, .attention)
+            default: say(installCommand ? .msgJobNotRestored : .msgJobNotRestoredNoCommand, .attention)
+            }
         case .runSelfTest, .checkExit, .checkAgentJob, .dismissMigrationNotes:
             switch answer {
             case .done: break
-            case .refused: say(.msgRefused, .problem)
+            case .refused, .jobRestore: say(.msgRefused, .problem)
             case .notAuthorized: say(.msgNotAuthorized, .attention)
             case .unreachable: say(.msgUnreachable, .problem)
             case .text(let code, let output): show(&ui, code, output)
@@ -895,14 +906,22 @@ struct Page {
             return note(.adInstallTitle, installCommand == nil ? .adInstallTextNoCommand : .adInstallText, installActions(base))
         case .restoreAgentJob:
             // One click puts it back (0.4.2), as the user, with no Terminal; the install command
-            // stays as the way round (the releases page for a build that has none to show).
-            var actions = [ActionItem(id: base + ".restore", title: t(.btnRestoreAgentJob), action: .restoreAgentJob, style: .prominent)]
-            if let command = installCommand {
-                actions.append(ActionItem(id: base + ".copy", title: t(.btnCopyInstallCommand), action: .copy(command)))
-            } else if let address = WindowModel.releasesAddress(repository: input.repository) {
-                actions.append(ActionItem(id: base + ".releases", title: t(.wOpenReleases), action: .openURL(address)))
+            // stays as the way round (the releases page for a build that has none to show). A copy
+            // that could never put it back (not /Applications/ZoneCloak.app) is not offered the
+            // button, which could only be refused: the way round is the way (review fix of 0.4.2).
+            var actions: [ActionItem] = []
+            if input.jobRestorable {
+                actions.append(ActionItem(id: base + ".restore", title: t(.btnRestoreAgentJob), action: .restoreAgentJob, style: .prominent))
             }
-            return note(.adJobMissingTitle, .adJobMissingText, actions)
+            let style: ActionItem.Style = actions.isEmpty ? .prominent : .normal
+            if let command = installCommand {
+                actions.append(ActionItem(id: base + ".copy", title: t(.btnCopyInstallCommand), action: .copy(command), style: style))
+            } else if let address = WindowModel.releasesAddress(repository: input.repository) {
+                actions.append(ActionItem(id: base + ".releases", title: t(.wOpenReleases), action: .openURL(address), style: style))
+            }
+            let text: StringKey = input.jobRestorable ? .adJobMissingText
+                : installCommand == nil ? .adJobMissingTextNoCommand : .adJobMissingTextInstall
+            return note(.adJobMissingTitle, text, actions)
         case .agentJobNotRunning:
             return note(.adJobNotRunningTitle, .adJobNotRunningText, [
                 loginItems, ActionItem(id: base + ".check", title: t(.btnCheckAgain), action: .checkAgentJob),

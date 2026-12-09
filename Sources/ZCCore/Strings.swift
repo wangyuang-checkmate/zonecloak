@@ -449,6 +449,8 @@ public enum StringKey: String, CaseIterable, Sendable {
     case adJobNotRunningText
     case adJobMissingTitle
     case adJobMissingText
+    case adJobMissingTextInstall
+    case adJobMissingTextNoCommand
     case adReinstallTitle
     case adReinstallText
     case adConnectTitle
@@ -674,6 +676,9 @@ public enum StringKey: String, CaseIterable, Sendable {
     case msgRestartWhileFrozen
     case msgJobRestored
     case msgJobNotRestored
+    case msgJobNotRestoredNoCommand
+    case msgJobBackSwitchedOff
+    case msgJobBackNotLoaded
     case migTitle
     case migScope
     case migWasOff
@@ -1569,6 +1574,12 @@ public enum Strings {
         case .adJobMissingText:
             return ("让 ZoneCloak 保持运行的后台任务不见了，登录后不会有东西启动 ZoneCloak。点一下就能把它恢复。",
                     "The background job that keeps ZoneCloak running is missing, so nothing starts ZoneCloak after you log in. One click puts it back.")
+        case .adJobMissingTextInstall:
+            return ("让 ZoneCloak 保持运行的后台任务不见了，登录后不会有东西启动 ZoneCloak。这一份不是装在“应用程序”里的 ZoneCloak，没法把它放回：请拷贝安装命令，粘贴到“终端”里运行，它会把后台任务装回来。",
+                    "The background job that keeps ZoneCloak running is missing, so nothing starts ZoneCloak after you log in. This copy is not the ZoneCloak installed in Applications and cannot put it back: copy the install command and run it in Terminal; it puts the job back.")
+        case .adJobMissingTextNoCommand:
+            return ("让 ZoneCloak 保持运行的后台任务不见了，登录后不会有东西启动 ZoneCloak。这一份不是装在“应用程序”里的 ZoneCloak，没法把它放回：请在“终端”里运行随这个版本一起发布的 install.sh，或者用发布页上给出的命令安装一个正式版本。",
+                    "The background job that keeps ZoneCloak running is missing, so nothing starts ZoneCloak after you log in. This copy is not the ZoneCloak installed in Applications and cannot put it back: run the install.sh published with this build in Terminal, or install a release with the command on the releases page.")
         case .adReinstallTitle: return ("重新安装 ZoneCloak", "Install ZoneCloak again")
         case .adReinstallText:
             return ("正在和系统助手通信的 ZoneCloak 不是安装程序记录的那一份，所以它的测量结果不被采纳。请用发布页上的命令重新安装。",
@@ -1944,6 +1955,15 @@ public enum Strings {
         case .msgJobNotRestored:
             return ("没能恢复后台任务。请拷贝安装命令，粘贴到“终端”里运行，它会把后台任务装回来。",
                     "The background job could not be put back. Copy the install command and run it in Terminal; it puts the job back.")
+        case .msgJobNotRestoredNoCommand:
+            return ("没能恢复后台任务。请重新安装 ZoneCloak：在“终端”里运行随这个版本一起发布的 install.sh，或者用发布页上给出的命令安装一个正式版本。",
+                    "The background job could not be put back. Install ZoneCloak again: run the install.sh published with this build in Terminal, or install a release with the command on the releases page.")
+        case .msgJobBackSwitchedOff:
+            return ("后台任务的文件已放回，但 ZoneCloak 在“登录项”里被关掉了。请在“允许在后台”里打开 ZoneCloak。",
+                    "The background job's file is back, but ZoneCloak is switched off in Login Items. Turn on ZoneCloak under Allow in the Background.")
+        case .msgJobBackNotLoaded:
+            return ("后台任务的文件已放回，但任务还没有运行。请注销再登录，让它运行起来。",
+                    "The background job's file is back, but the job does not run yet. Log out and back in to start it.")
 
         case .migTitle: return ("0.3 版带来的变化", "What changed with version 0.3")
         case .migScope:

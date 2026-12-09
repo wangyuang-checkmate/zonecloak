@@ -107,7 +107,8 @@ public enum WindowEffect: Equatable, Sendable {
     /// Answered with `.done`.
     case checkAgentJob
     /// The agent puts launchd's job back (`AgentService.restoreAgentJob`, 0.4.2). Answered with
-    /// `.done` once the file is back, `.refused` otherwise (`WindowModel.restoreAnswer`).
+    /// `.jobRestore`: what became of the file once it was back, or `nil` when it was not put back
+    /// (`WindowModel.restoreAnswer`).
     case restoreAgentJob
     /// Quit these apps normally and open them again (no zone is handed to them: the system zone is
     /// what they read).
