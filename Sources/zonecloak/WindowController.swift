@@ -259,8 +259,14 @@ final class MainWindowController: NSObject, NSWindowDelegate {
 
 /// A split view whose divider draws nothing: the sidebar's material and the page's background
 /// meet as System Settings' do, with no line between them.
+/// A split view with no divider at all: zero wide, so neither the screen nor the app's own
+/// picture of the window can show a line between the sidebar and the page (a clear divider
+/// still left a one-point gap that came out black in the dark appearance). The sidebar keeps
+/// its width; it is not dragged.
 final class QuietSplitView: NSSplitView {
+    override var dividerThickness: CGFloat { 0 }
     override var dividerColor: NSColor { .clear }
+    override func drawDivider(in rect: NSRect) {}
 }
 
 /// The main window's toolbar: only the sidebar tracking separator, which puts the title at the

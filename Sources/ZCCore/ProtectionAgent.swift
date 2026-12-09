@@ -880,8 +880,15 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
             var isStatus = false
             if case .status = reply { isStatus = true }
             if refusalCheck.heartbeatSettled(status: isStatus, stillWanted: resubmitWanted(time)) { refusedResubmissions += 1 }
-            // The helper's word on the exit a check by hand proposed: the answer to the click.
-            if manualAwaitsHelper == true { answerManualCheck() }
+            // The helper's word on the exit a check by hand proposed: the answer to the click,
+            // unless that word itself stops requests (offline, no tunnel): then the check was cut
+            // short, and is never told as verified.
+            if manualAwaitsHelper == true {
+                if !ExitFollow.requestsAllowed(pathClear: pathClear(at: time), client: client) {
+                    manualCounts.cutShortBecause = cannotCheckBecause(time)
+                }
+                answerManualCheck()
+            }
         case .submitExit(let submission):
             settleSubmit(submission, refused: reply == .refused)
             // The helper decided on the exit: its word on it comes with the next status, at once.

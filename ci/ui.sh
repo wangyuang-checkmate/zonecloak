@@ -231,6 +231,12 @@ s_pictures() {
     verdict "UI-window-capture" FAIL "screencapture -l gave nothing for window $number: $(head -c 200 "$data/ui-$id-capture.err" 2>/dev/null)"
   fi
   [ -s "$content" ] || [ -s "$shots/open-$id-captured.png" ] || { echo "no picture of the window either way"; return 1; }
+  # Recorded, not judged: the dark window as the screen shows it, next to the app's own picture.
+  if window opendark --page settings --lang zh --dark >/dev/null; then
+    number="$(fact "$data/ui-$id-opendark.json" window)"
+    screencapture -x -o -l "$number" "$shots/open-$id-dark-captured.png" 2>/dev/null || echo "no dark screen picture"
+    window open --page overview --lang en >/dev/null || return 1
+  fi
 }
 
 s_press() {
