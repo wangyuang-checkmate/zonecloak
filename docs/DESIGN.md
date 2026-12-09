@@ -736,3 +736,57 @@ DNS：
 
 - **AppKit 在窗口挂着面板时拒绝 `terminate`，而且什么都不说。** 0.4.3 的“退出”问题是系统提示框，也就是一个面板；确认按钮的动作在提示框还挂在窗口上时运行，于是 `terminate` 被默默拒绝。现在先结束所有窗口上的面板（`endSheet`），在下一轮 run loop 再请求 `terminate`；万一 5 秒后进程还在（`AppDelegate.terminationGrace`），就像收到 SIGTERM 那样自己结束：这时答复都已写完、存好，而一个说了“正在退出”却留下来的代理会把之后的每次退出都当作“已在进行”而拒绝。最后这一步会记一行日志；CI 的退出场景（`ci/ui.sh` 的 `s_scene_quit`）看到这一行就判失败，进程卡住不退时还会先采样。
 - **SwiftUI 的 `List(selection: Binding<T?>)` 要用 `T` 给行打 tag，不是 `T?`。** 边栏原来写 `.tag(WindowPage?.some(page))`，什么都匹配不上，显示中的页在边栏里没有被标为选中（macOS 27 上看到）。改为 `.tag(page)`。
+
+## 15. 0.4.4 的规则（界面细节与“位置来源”）
+
+### 窗口外框与分组
+
+- 外框是 AppKit 的 `NSSplitViewController`：边栏是 `NSSplitViewItem(sidebarWithViewController:)`，两栏各放一个 SwiftUI 视图（`WindowSidebarRoot`、`WindowDetailRoot`）；窗口 `titlebarSeparatorStyle = .none`、`titlebarAppearsTransparent`，工具栏只有 `.sidebarTrackingSeparator`。`NavigationSplitView` 在深色外观下在两栏之间画一条黑线，0.4.4 不再用它。
+- **分隔条宽 0**（`QuietSplitView`：`dividerThickness` 0，不画）。只把颜色设成透明还不够：一点宽的空隙在 App 自绘的窗口图里是黑的（`cacheDisplay` 不画透明区域下面的东西）。边栏宽度固定在 `Theme.sidebarWidth`，不能拖动。[已实测：mac27，深色时边栏 20 → 内容 40、浅色 236 → 246，屏幕截图（`screencapture -l`）与 App 自绘图一致，中间没有别的颜色。]
+- 各页是系统的分组表单（`Form { Section … }.formStyle(.grouped)`）：分组底色、描边、行间分隔线、深浅色和“增强对比度”下的样子都由系统画，ZoneCloak 不再画 `Divider()` 或卡片。行在表单里用 `Theme.formRowHeight`（24 pt）的最小高度、上下各 2 pt（`RowPadding`、`TextEdge` 两个修饰符按环境键 `inSystemForm` 区分表单内外；面板里的行照旧）。分组的页眉、页脚文字占满宽度、左对齐（表单默认把页脚居中）。
+- CI 截不到活动窗口：runner 上窗口不是 key（`frontmost` 是 AccessibilityUIServer），所以截图里边栏图标是非活动窗口的淡色。[推断：活动时是强调色，与“系统设置”相同。]
+
+### 外观
+
+- 设置页“外观”：跟随系统 / 浅色 / 深色（`AppearanceChoice`），存在 `agent.json` 的 `display` 里；新结构保留不认识的字段，降级到 0.4.3 不丢。生效方式是 `NSApp.appearance`（跟随系统时为 `nil`），关于窗口和提示框一起变。
+- `debug window --dark` 只改那一扇窗口的外观，用完恢复为用户的选择（0.4.3 不带 `--dark` 时会把窗口钉成浅色）。
+
+### “立即检查”有回应
+
+- 有一次手动检查在进行，是 `ProtectionAgent.Shown` 的一部分：窗口的“VPN 出口”一行写“正在检查…”，菜单里这一项变成灰色的“正在检查…”。
+- 结果是一次点按一条通知（`ManualCheck`），不受频率限制，不写时区和城市：“VPN 出口已确认，系统时区与出口一致”或“未能确认 VPN 出口：……”。窗口在最前面时不发通知；会话正在结束时（代理自己知道的，或助手说的）也不发。
+- **被打断的检查从不说“已确认”。** 等助手对这次出口表态期间，请求被停下（通路不通、客户端不在全局模式），或者助手的那次答复本身就说请求要停（例如断网、隧道没了）：这次检查算被打断（`cutShortBecause`），立刻作答，原因是 `cannotCheckBecause`。
+- 不能检查时（通路不通、跟随已停止），点“立即检查”打开概览，概览上写着原因；已有一次检查在进行时，这次点按并进去，跑完同样有结果。
+
+### 定位服务
+
+- 定位服务一项，只有代理在用户会话里读到“已关”（`CLLocationManager.locationServicesEnabled()`）才算“已启用”。只凭助手写的文件不再记成已启用；代理之后读到“开”，这一项改为“无法启用”（缺口 A）。助手自检里读到的状态并入“无法隐藏”（缺口 B）。
+- 开着时窗口写明：地图、天气、“查找”能拿到真实位置，并带“前往定位服务”。
+
+### 位置来源（泄漏检测的新一组）
+
+由代理以用户身份读取，与其他 App 能读到的相同；只写结论（与出口的国家是否一致），窗口、日志、报告里不出现国家、地区码或网络名。读不到的项不显示。不触发暂停：这些长期存在，暂停只会让受保护的 App 一直停着。
+
+| 项 | 读法（`Sources/zonecloak/PlaceSignals.swift`） | 比较 | 能做什么 |
+|---|---|---|---|
+| Wi‑Fi 国家码 | CoreWLAN `CWInterface.countryCode()`；无线电关着时为“关着”（正常），没有网卡或没有国家码时不显示 | 不同为“留意” | 改不了；关掉 Wi‑Fi、改用有线 |
+| 机器的销售地区 | IOKit `IOPlatformExpertDevice` 的 `region-info`（例如 `LL/A`） | 不同为“提示”（改不了，只值得知道） | 改不了 |
+| App Store 地区 | StoreKit `Storefront.current?.countryCode`（3 秒上限），按三字母比较 | 不同为“留意” | 在 Apple 账户里改 |
+| 网关的 MAC 地址 | `State:/Network/Global/IPv4` 的 Router，再查 ARP 表（`sysctl NET_RT_FLAGS`） | 读得到为“提示” | 改不了；把 VPN 放到路由器上 |
+| DHCP 给的 DNS、域名 | 主服务的 `DHCP` 条目（Option 6 / 15） | 有为“提示” | 见 C 段（系统 DNS 跟随 VPN） |
+| 存过的 Wi‑Fi 网络 | CoreWLAN `CWConfiguration.networkProfiles` 的个数，不读名字 [需核实：新系统是否要定位授权才给] | 有为“提示” | 删掉不用的网络 |
+| “查找”的位置 | 读不到 | 固定说明 | 在 iPhone 上关“共享我的位置”或换设备 |
+
+CI 探路（三系统，普通进程与带沙盒的 ZCProbe 各一遍，runner 关着 SIP、没有 Wi‑Fi、没登录 Apple 账户）[已实测]：
+
+- App Store 地区：没登录 Apple 账户也有答复（`USA`），带沙盒照样读得到；0.25–1.6 秒。
+- 销售地区：`LL/A`，带沙盒照样读得到。
+- ARP 表里网关的 MAC：读得到（含沙盒）。
+- DHCP 条目：`SCDynamicStore` 读得到 DNS（含沙盒）；`ipconfig getpacket` 在沙盒里读不到，但沙盒外读得到。
+- Wi‑Fi：runner 没有 Wi‑Fi 网卡，国家码读不到（按读不到处理）。`~/Library/Preferences/com.apple.wifi.known-networks.plist` 普通进程读不到。
+- 定位服务：runner 上是关的。
+- 所以 CI 的冒烟检查只要求这几项的 id 按顺序出现在报告里，并检查报告里没有 `LL/A`、`USA` 这类原值（`ci/smoke.sh`）。
+
+### 本地网络
+
+- App 页每个受保护 App 的 ⓘ 里多一句：有“本地网络”权限的 App 可以绕开 VPN 向路由器问出公网 IP（NAT-PMP、UPnP）；ZoneCloak 读不到它有没有这项权限，所以只提示，不判断。
