@@ -10,7 +10,7 @@ public enum WindowSamples {
         "loginNeedsApproval", "fixes", "migrated", "waitingForAdmin", "zoneSearch", "checkRunning", "checkPassed",
         "checkFailed", "environmentRunning", "environmentFound", "environmentClean", "manyApps", "longNames",
         "notInstalled", "helperSilent", "sessionEnding", "exitNotTaken", "notInstalledDevBuild", "notInstalledQuit",
-        "confirmManualZone",
+        "confirmManualZone", "checkingNow",
         "updateUpToDate", "updateAvailable", "updateWaiting", "updateInstalling", "updateInstalled", "updateFailedSwap",
         "updateRefused", "updateOffVPN", "updateDNSOffVPN",
         "suggestions", "multiSelect", "automationOff", "stoppedFollowingZone", "ipv6NotNeeded",
@@ -183,6 +183,11 @@ public enum WindowSamples {
             made = input(helper(frozen: true, reasons: [.exitUnconfirmed], exit: .unconfirmed),
                          client: ClientObservation(running: ["clash-verge-rev"], status: .locked), exit: .confirmed(realZone),
                          dnsFakeIP: nil, evidence: .unverified, exitNotTaken: true)
+        case "checkingNow":
+            // Check Now was clicked: the agent is measuring the VPN location again, and says so
+            // until that check concludes.
+            made = input(helper())
+            made.protection.manualCheck.running = true
         case "off":
             made = input(helper(enabled: false))
         case "needsRestart":

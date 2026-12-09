@@ -321,9 +321,12 @@ public struct HelperFixRun: Equatable, Sendable {
     public var location: LocationAttempt
     /// An IPv6 original is on record: the fix stands applied on some service.
     public var ipv6OnRecord: Bool
+    /// Location Services as the agent's latest report reads them when the run is taken in (0.4.4);
+    /// `nil` when no agent has said. Only this makes the fix applied: the file never does.
+    public var agentReading: Bool?
 
     public init(tried: Set<FixID>, planned: Set<FixID>, statusBefore: [FixID: FixStatus], steps: [FixStep], remaining: [FixStep],
-                blockers: [FixBlocker], carriedOut: [FixStep], location: LocationAttempt, ipv6OnRecord: Bool) {
+                blockers: [FixBlocker], carriedOut: [FixStep], location: LocationAttempt, ipv6OnRecord: Bool, agentReading: Bool? = nil) {
         self.tried = tried
         self.planned = planned
         self.statusBefore = statusBefore
@@ -333,6 +336,7 @@ public struct HelperFixRun: Equatable, Sendable {
         self.carriedOut = carriedOut
         self.location = location
         self.ipv6OnRecord = ipv6OnRecord
+        self.agentReading = agentReading
     }
 }
 
@@ -355,7 +359,7 @@ extension HelperFixState {
                 state = HelperFixes.status(of: fix, remaining: run.remaining, blockers: run.blockers, carriedOut: run.carriedOut)
             }
             if fix == .locationServicesOff {
-                let verdict = HelperFixes.locationAfterRun(state, before: status[fix], did: run.location)
+                let verdict = HelperFixes.locationAfterRun(state, before: status[fix], did: run.location, agentReading: run.agentReading)
                 state = verdict.status
                 if verdict.written {
                     locationWrittenAt = now
@@ -388,6 +392,26 @@ extension HelperFixState {
         locationRestartOwed = HelperFixes.restartOwed(afterRestore: did, before: locationRestartOwed)
         if case .wrote(let result) = did, result.inFile { locationNeverTook = false }
         return self != before
+    }
+
+    /// Takes in a reading of the agent's (`HelperFixes.locationCheck`), with the time the check's
+    /// limit counts from: from the write, or, for a fix that stood applied and is read on again,
+    /// from that reading (0.4.4, gap A). A fix that is pending with nothing written (the file read
+    /// off at a run, and no agent had said) has no time yet: its first reading of "on" starts it,
+    /// and with no reading it stays pending, at the login window as long as it takes. Returns the
+    /// line for the log when anything changed, which is when the state is saved; `nil` otherwise.
+    public mutating func checkLocation(agentReading: Bool?, now: Timestamp) -> String? {
+        guard isWanted(.locationServicesOff) else { return nil }
+        let current = status[.locationServicesOff]
+        if current == .pending, locationWrittenAt == nil, agentReading == true {
+            locationWrittenAt = now
+            return "fix locationServicesOff: pending, read on: checked from now"
+        }
+        guard let state = HelperFixes.locationCheck(current: current, writtenAt: locationWrittenAt, agentReading: agentReading, now: now),
+              state != current else { return nil }
+        status[.locationServicesOff] = state
+        locationWrittenAt = state == .pending ? now : nil
+        return "fix locationServicesOff: \(state.rawValue)"
     }
 }
 
@@ -663,21 +687,33 @@ public enum HelperFixes {
     ///   next start.
     /// - A restart alone, of a file that read off already: locationd stopped or not running,
     ///   pending from now; nothing stopped, cannot on this Mac.
-    /// - Nothing done because the setting reads off: this does not make a fix applied that stood
-    ///   as pending or as impossible before. What reads off can be the helper's own earlier write
-    ///   that locationd never took up (0.3.0's restart was refused with SIP on, field review
-    ///   HELPER-SIP-1), off in the file and on in effect. The agent's reading decides
-    ///   (`locationCheck`, at its next reading: off makes it applied).
-    public static func locationAfterRun(_ found: FixStatus, before: FixStatus?, did: LocationAttempt) -> (status: FixStatus, written: Bool) {
+    /// - Nothing done because the setting reads off: the file alone never makes the fix applied
+    ///   (0.4.4, gap A). What reads off can be the helper's own earlier write that locationd never
+    ///   took up (0.3.0's restart was refused with SIP on, field review HELPER-SIP-1), off in the
+    ///   file and on in effect. Only the agent's reading of off (`agentReading`, its latest) makes
+    ///   it applied; a fix found impossible before stays so; anything else is pending, with no
+    ///   write to time: the agent's next reading decides (`HelperFixState.checkLocation`: off
+    ///   makes it applied, on starts the check's limit).
+    public static func locationAfterRun(_ found: FixStatus, before: FixStatus?, did: LocationAttempt,
+                                        agentReading: Bool? = nil) -> (status: FixStatus, written: Bool) {
         switch did {
         case .wrote(let result):
             return result.made ? (.pending, true) : (.cannotOnThisMac, false)
         case .restartedAlone(let outcome):
             return outcome.nothingStopped ? (.cannotOnThisMac, false) : (.pending, true)
         case .nothing:
-            guard found == .applied, let before = before, before == .pending || before == .cannotOnThisMac else { return (found, false) }
-            return (before, false)
+            guard found == .applied else { return (found, false) }
+            if agentReading == false { return (.applied, false) }
+            return (before == .cannotOnThisMac ? .cannotOnThisMac : .pending, false)
         }
+    }
+
+    /// What cannot be hidden on this Mac, with "Location Services still on" whenever the agent's
+    /// latest reading says on, or their fix cannot be made on this Mac (0.4.4, gap B: the self-test
+    /// said so of a reading of on, the helper's status only of the fix); once.
+    public static func cannotHide(_ items: [CannotHide], locationFix: FixStatus?, agentReading: Bool?) -> [CannotHide] {
+        guard agentReading == true || locationFix == .cannotOnThisMac, !items.contains(.locationServicesStillOn) else { return items }
+        return items + [.locationServicesStillOn]
     }
 
     /// Whether a run restarts locationd without writing anything (review BRANCH-HELPER-2): the fix
@@ -754,9 +790,12 @@ public enum HelperFixes {
     /// Where Location Services stand after a reading of the agent's, `nil` when that reading
     /// changes nothing: off as the agent reads them, applied, whenever that is (the write took, or
     /// the user turned them off by hand through the window's one-click way: the fix's aim holds);
+    /// on while the fix stood applied, pending again (0.4.4: turned on since, or never off in
+    /// effect; the check's limit then counts from this reading, `HelperFixState.checkLocation`);
     /// while the helper's write is being checked, `locationStatus`.
     public static func locationCheck(current: FixStatus?, writtenAt: Timestamp?, agentReading: Bool?, now: Timestamp) -> FixStatus? {
         if agentReading == false { return .applied }
+        if current == .applied, agentReading == true { return .pending }
         guard current == .pending, let written = writtenAt else { return nil }
         return locationStatus(writtenAt: written, agentReading: agentReading, now: now)
     }

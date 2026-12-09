@@ -304,7 +304,7 @@ final class NotificationPolicyTests: XCTestCase {
 
     func testTheIdentifiersAreStableAndOnePerKind() {
         XCTAssertEqual(ID.all, ["protection.frozen", "protection.running", "apps.restarted", "apps.awaitRestart", "update.installed",
-                                "update.failed"])
+                                "update.failed", "exit.manualCheck"])
         XCTAssertEqual(Set(ID.all).count, ID.all.count)
     }
 

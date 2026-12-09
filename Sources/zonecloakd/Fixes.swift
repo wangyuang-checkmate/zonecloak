@@ -101,10 +101,10 @@ extension Helper {
 
             core.sync {
                 // Where each fix stands now is ZCCore's to say (`HelperFixState.take`); for Location
-                // Services by what the run did, not by the file read again.
+                // Services by what the run did and the agent's latest reading, never by the file alone.
                 let run = HelperFixRun(tried: tryable, planned: apply, statusBefore: previous, steps: steps, remaining: remaining,
                                        blockers: blockers, carriedOut: carried, location: location,
-                                       ipv6OnRecord: !record.originals.ipv6Modes.isEmpty)
+                                       ipv6OnRecord: !record.originals.ipv6Modes.isEmpty, agentReading: report?.locationServicesEnabled)
                 for line in fixState.take(run, now: now) { log.write(line) }
                 if !restored.isEmpty { log.write("took back \(restored.count) settings") }
                 saveFixes()
@@ -239,16 +239,11 @@ extension Helper {
         }
     }
 
-    /// Location Services, judged by their effect as the agent reads them (`HelperFixes.locationCheck`).
+    /// Location Services, judged by their effect as the agent reads them (`HelperFixState.checkLocation`).
     func checkLocationFix() {
-        guard fixState.isWanted(.locationServicesOff) else { return }
-        let current = fixState.status[.locationServicesOff]
-        guard let state = HelperFixes.locationCheck(current: current, writtenAt: fixState.locationWrittenAt,
-                                                    agentReading: report?.locationServicesEnabled, now: now), state != current else { return }
-        fixState.status[.locationServicesOff] = state
-        if state != .pending { fixState.locationWrittenAt = nil }
+        guard let line = fixState.checkLocation(agentReading: report?.locationServicesEnabled, now: now) else { return }
         saveFixes()
-        log.write("fix locationServicesOff: \(state.rawValue)")
+        log.write(line)
     }
 }
 

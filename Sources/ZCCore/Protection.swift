@@ -205,6 +205,10 @@ public struct ProtectionSnapshot: Equatable, Sendable, CustomStringConvertible, 
     /// session is not ending, and its lock names no network reason (`ProtectionAgent.pathClear`).
     /// The window tells a check that cannot run from one that runs (field review CI-4).
     public let pathClear: Bool
+    /// A check of the VPN location the user asked for (0.4.4): running from the click until its
+    /// answer, the answers so far, and the clicks that could not start one
+    /// (`ProtectionAgent.manualCheck`). Set by the agent after the rest is made.
+    public var manualCheck = ManualExitCheck()
 
     /// - Parameters:
     ///   - helper: the helper's last status; `nil` when it has not answered.

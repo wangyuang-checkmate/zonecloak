@@ -333,6 +333,10 @@ public struct ExitFollowState: Equatable, Sendable {
     /// A network change, a wake or the path becoming clear waits for the network until then.
     var settleUntil: Timestamp?
     var manualPending = false
+    /// The user asked for a check, and no check has concluded since (0.4.4): it waits its turn,
+    /// runs, or merged into the one under way. A change of the network keeps it: the check after
+    /// the settle answers it. Requests stopping end it: no check will answer it.
+    var manualAsked = false
     /// The client's node changed and no check has started since.
     var nodePending = false
     var lastCheckEnded: Timestamp?
@@ -427,6 +431,10 @@ public struct ExitFollowState: Equatable, Sendable {
     }
 
     public var isChecking: Bool { check != nil }
+
+    /// A check the user asked for is under way, waits its turn, or is the one under way it merged
+    /// into: from the click until a check concludes (0.4.4). Never while requests are stopped.
+    public var manualCheckRunning: Bool { manualAsked }
 
     public var exitState: ExitState { status.exitState }
 
@@ -693,6 +701,7 @@ private struct ExitFollowStepper {
             // From here on an answer would describe this network rather than the exit.
             abandonCheck()
             s.manualPending = false
+            s.manualAsked = false
             s.nodePending = false
             unconfirm()
         }
@@ -730,8 +739,10 @@ private struct ExitFollowStepper {
             // are stopped there is none to give.
             if s.check != nil {
                 s.check?.manual = true
+                s.manualAsked = true
             } else if s.gateOpen {
                 s.manualPending = true
+                s.manualAsked = true
             }
 
         case .answer(let requestID, let result):
@@ -1134,6 +1145,8 @@ private struct ExitFollowStepper {
         guard s.check != nil else { return }
         s.check = nil
         s.status = status
+        // Whatever check concludes answers a click that waited for it or merged into it.
+        s.manualAsked = false
         // Counted to the number that matters and no further.
         s.movedInARow = status == .failed(.exitMoved) ? min(s.movedInARow + 1, ExitFollow.movesInARowThatLast) : 0
         s.lastCheckEnded = now

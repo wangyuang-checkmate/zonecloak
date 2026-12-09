@@ -45,7 +45,8 @@ public enum MenuStatusState: String, Equatable, Sendable, CaseIterable {
     case attention
     /// The protected apps are stopped: the pause variant, with the word.
     case paused
-    /// The helper has not answered yet, or the apps go on in a moment: the glyph dimmed.
+    /// The helper has not answered yet, or the apps go on in a moment, or a check by hand runs
+    /// (0.4.4): the glyph dimmed.
     case connecting
 }
 
@@ -355,7 +356,11 @@ extension MenuModel {
         if !advice.isEmpty { items.append(.separator) }
         // What can be done from here: shown only when it can be.
         var controls: [MenuItem] = []
-        if page.menuCanCheck { controls.append(MenuItem(kind: .action, title: t(.btnCheckNow), command: .checkNow)) }
+        // While a check by hand runs (0.4.4), "Checking…" in its place, with no command: drawn disabled.
+        if page.menuCanCheck {
+            controls.append(page.manualCheckRunning ? MenuItem(kind: .action, title: t(.exCheckingNow))
+                                                    : MenuItem(kind: .action, title: t(.btnCheckNow), command: .checkNow))
+        }
         if input.helperAnswers && !page.notInstalled {
             controls.append(input.protection.enabled
                 ? MenuItem(kind: .action, title: t(.btnSwitchOffEllipsis), command: .setProtection(false))
@@ -385,11 +390,12 @@ extension MenuModel {
         }
     }
 
-    /// The glyph's variant for the state (0.4.3).
+    /// The glyph's variant for the state (0.4.3). A check by hand under way (0.4.4) shows as busy,
+    /// with the glyph of `.connecting`; stopped apps still show first.
     public static func statusState(_ input: WindowInput03) -> MenuStatusState {
         let headline = ProtectionHeadline(input)
         if headline.appsStopped { return .paused }
-        if headline == .connecting || headline == .thawing { return .connecting }
+        if headline == .connecting || headline == .thawing || input.protection.manualCheck.running { return .connecting }
         if headline == .notInstalled || headline == .helperSilent { return .attention }
         return input.protection.whatToDo.isEmpty ? .normal : .attention
     }

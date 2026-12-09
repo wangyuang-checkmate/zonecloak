@@ -471,6 +471,19 @@
 ---
 退出 ZoneCloak    ⌘Q
 
+=== checkingNow ===
+(glyph: connecting)
+已受保护
+---
+正在检查…
+关闭保护…
+---
+打开 ZoneCloak
+设置…    ⌘,
+关于 ZoneCloak
+---
+退出 ZoneCloak    ⌘Q
+
 === updateUpToDate ===
 (glyph: normal)
 已受保护

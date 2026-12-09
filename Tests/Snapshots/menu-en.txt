@@ -471,6 +471,19 @@ About ZoneCloak
 ---
 Quit ZoneCloak    ⌘Q
 
+=== checkingNow ===
+(glyph: connecting)
+Protected
+---
+Checking…
+Turn Off Protection…
+---
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q
+
 === updateUpToDate ===
 (glyph: normal)
 Protected

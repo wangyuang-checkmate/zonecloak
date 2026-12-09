@@ -29,6 +29,9 @@ extension Strings {
         case .ntfUpdateFailedTitle: return ("ZoneCloak 未能自动更新", "ZoneCloak Couldn't Update")
         case .ntfUpdateFailedBody: return ("当前版本仍在运行。打开 ZoneCloak 的“设置”查看详情。", "Your current version is still running. Open ZoneCloak Settings for details.")
         case .ntfAndMore: return ("{names} 及另外 {more} 个 App", "{names} and {more} more")
+        // 0.4.4: the answer to Check Now. The reason is one of the window's own short reasons.
+        case .ntfManualVerified: return ("VPN 出口已确认，系统时区与出口一致。", "Your VPN location is verified, and the system time zone matches it.")
+        case .ntfManualNotVerified: return ("未能确认 VPN 出口：{reason}", "Couldn't verify your VPN location: {reason}")
 
         case .autoNotifyToggle: return ("发送通知", "Notifications")
         case .autoRestartToggle: return ("时区变化后自动重新打开 App", "Restart apps automatically after the time zone changes")
