@@ -145,16 +145,16 @@ final class IconArtEngineTests: XCTestCase {
         XCTAssertTrue(svg.contains("data-layer=\"foreground\""), svg)
     }
 
-    func testOpacityOneIsNotWrittenAndTheShippedDrawingKeepsItsSVG() {
-        let svg = IconArt.svg(IconArt.items(.app(pixels: 1024)), size: 1024)
+    func testOpacityOneIsNotWrittenAndTheClassicDrawingKeepsItsSVG() {
+        let svg = IconArt.svg(IconArt.items(.app(pixels: 1024), concept: .classic), size: 1024)
         XCTAssertFalse(svg.contains(" opacity="), "flood-opacity of the shadow aside")
         XCTAssertFalse(svg.contains("<path"))
     }
 
     // MARK: Items
 
-    func testEveryItemHasALayerAndTheShippedPlateIsTheBackground() {
-        let items = IconArt.items(.app(pixels: 1024))
+    func testEveryItemHasALayerAndTheClassicPlateIsTheBackground() {
+        let items = IconArt.items(.app(pixels: 1024), concept: .classic)
         XCTAssertEqual(items.first?.layer, .background)
         XCTAssertEqual(items.filter { $0.layer == .background }.count, 1)
         XCTAssertTrue(IconArt.items(.template).allSatisfy { $0.layer == .foreground })

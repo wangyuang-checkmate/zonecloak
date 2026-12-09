@@ -1473,17 +1473,28 @@ exit 0
 UI_DEFAULTS = """#!/bin/bash
 case "$*" in
   *CFBundleIconFile*) [ -n "${FAKE_ICON_NAME-ZoneCloak}" ] || exit 1; echo "${FAKE_ICON_NAME-ZoneCloak}" ;;
+  *CFBundleIconName*) [ -n "${FAKE_ICON_LAYERED_NAME:-}" ] || exit 1; echo "$FAKE_ICON_LAYERED_NAME" ;;
+  *com.apple.dock*orientation*) [ -n "${FAKE_DOCK_SIDE:-}" ] || exit 1; echo "$FAKE_DOCK_SIDE" ;;
 esac
 exit 0
 """
 
 UI_SIPS = """#!/bin/bash
+printf 'sips %s\\n' "$*" >>"$STUB_STATE/calls.log"
 [ -n "${FAKE_ICON_UNREADABLE:-}" ] && exit 1
+case "$1" in
+  -g) printf '%s\\n  pixelHeight: 1800\\n  pixelWidth: 2880\\n' "${@: -1}"; exit 0 ;;
+esac
 while [ "$#" -gt 0 ]; do
   [ "$1" = --out ] && { echo png >"$2"; exit 0; }
   shift
 done
 exit 0
+"""
+
+# A screen capture that leaves a picture where it is asked to.
+UI_SCREENCAPTURE = """#!/bin/bash
+echo png >"${@: -1}"
 """
 
 UI_PGREP = """#!/bin/bash
@@ -1592,6 +1603,76 @@ class WindowChecksTests(TreeTestCase):
         steps = {step["name"]: step["status"] for step in self.tree.steps()}
         self.assertEqual(done.returncode, 1)
         self.assertEqual(steps["ui: the bundle has its icon (local)"], "fail")
+
+    def icon_facts(self):
+        path = os.path.join(self.tree.results, "data", "ui-local-icon.txt")
+        return dict(line.split("=", 1) for line in read(path).splitlines())
+
+    def test_the_icon_step_records_whether_the_bundle_has_the_layered_icon(self):
+        app = os.path.join(self.tree.base, "ZoneCloak.app")
+        write(os.path.join(app, "Contents", "Resources", "Assets.car"), "car\n")
+        done, steps = self.ui(parts=["shell"], FAKE_ICON_LAYERED_NAME="ZoneCloak")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(steps["ui: the bundle has its icon (local)"], "pass")
+        facts = self.icon_facts()
+        self.assertEqual(facts["assets_car"], "yes")
+        self.assertEqual(facts["icon_name"], "ZoneCloak")
+        self.assertEqual(facts["icon_file"], "ZoneCloak")
+        self.assertEqual(self.tree.verdicts()["UI-layered-icon"], "PASS")
+
+    def test_a_bundle_with_the_plain_icns_only_passes_and_says_so(self):
+        # What a build whose actool failed makes: no Assets.car and no CFBundleIconName. The
+        # bundle works (every system shows the .icns); the verdict tells that it fell back.
+        done, steps = self.ui(parts=["shell"])
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(steps["ui: the bundle has its icon (local)"], "pass")
+        facts = self.icon_facts()
+        self.assertEqual(facts["assets_car"], "no")
+        self.assertEqual(facts["icon_name"], "")
+        self.assertEqual(self.tree.verdicts()["UI-layered-icon"], "FAIL")
+
+    def test_assets_car_and_its_name_go_together(self):
+        app = os.path.join(self.tree.base, "ZoneCloak.app")
+        for has_car, layered_name in ((True, ""), (False, "ZoneCloak"), (True, "AppIcon")):
+            with self.subTest(car=has_car, name=layered_name):
+                car = os.path.join(app, "Contents", "Resources", "Assets.car")
+                if has_car:
+                    write(car, "car\n")
+                elif os.path.exists(car):
+                    os.remove(car)
+                done, steps = self.ui(parts=["shell"], FAKE_ICON_LAYERED_NAME=layered_name)
+                self.assertEqual(done.returncode, 1)
+                self.assertEqual(steps["ui: the bundle has its icon (local)"], "fail")
+
+    def test_the_dock_with_the_app_in_it_is_cut_out_of_the_open_window_picture(self):
+        write(os.path.join(self.tree.bin, "screencapture"), UI_SCREENCAPTURE, 0o755)
+        done, steps = self.ui(parts=["shell"])
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertTrue(os.path.isfile(os.path.join(self.tree.results, "shots", "icon", "dock-local.png")))
+        crop = [line for line in self.tree.calls("sips ") if "dock-local.png" in line]
+        self.assertEqual(len(crop), 1)
+        # The strip along the bottom of a 2880 x 1800 screen, a seventh of it high.
+        self.assertIn("-c 257 2880 --cropOffset 1543 0", crop[0])
+        self.assertIn("ui-open-local.png", crop[0])
+        # The icon step comes after the window opened, so the picture is there to be cut.
+        order = [step["name"] for step in self.tree.steps()]
+        self.assertLess(order.index("ui: the window opens and the app gets a Dock icon (local)"),
+                        order.index("ui: the bundle has its icon (local)"))
+
+    def test_a_dock_on_the_left_or_the_right_is_cut_out_there(self):
+        write(os.path.join(self.tree.bin, "screencapture"), UI_SCREENCAPTURE, 0o755)
+        for side, expected in (("left", "-c 1800 411 --cropOffset 0 0"), ("right", "-c 1800 411 --cropOffset 0 2469")):
+            with self.subTest(side=side):
+                done, steps = self.ui(parts=["shell"], FAKE_DOCK_SIDE=side)
+                self.assertEqual(done.returncode, 0, done.stderr)
+                crop = [line for line in self.tree.calls("sips ") if "dock-local.png" in line]
+                self.assertIn(expected, crop[-1])
+
+    def test_without_a_picture_of_the_screen_the_icon_step_still_passes(self):
+        # The crop is for a person to look at; the screen picture is not always to be had.
+        done, steps = self.ui(parts=["shell"])
+        self.assertEqual(steps["ui: the bundle has its icon (local)"], "pass")
+        self.assertFalse(os.path.exists(os.path.join(self.tree.results, "shots", "icon", "dock-local.png")))
 
     def test_icon_file_that_is_not_the_one_the_bundle_names_fails(self):
         # The file is there, and Info.plist names another: the Finder shows the generic icon.
@@ -2807,7 +2888,11 @@ PY
 """,
 }
 PACKAGE_BINARIES = {
-    "zonecloak": '#!/bin/bash\n[ "$1" = make-icon ] && { mkdir -p "$3/ZoneCloak.iconset"; for n in 16x16 32x32 128x128 512x512; do echo png >"$3/ZoneCloak.iconset/icon_$n.png"; done; }\nexit 0\n',
+    # make-icon: the icon set and the Icon Composer document, as the app writes them.
+    "zonecloak": '#!/bin/bash\n[ "$1" = make-icon ] && { mkdir -p "$3/ZoneCloak.iconset" "$3/ZoneCloak.icon/Assets"; '
+                 'for n in 16x16 32x32 128x128 512x512; do echo png >"$3/ZoneCloak.iconset/icon_$n.png"; done; '
+                 'echo "{}" >"$3/ZoneCloak.icon/icon.json"; echo png >"$3/ZoneCloak.icon/Assets/foreground.png"; '
+                 'echo png >"$3/ZoneCloak.icon/Assets/background.png"; }\nexit 0\n',
     "zonecloakd": "#!/bin/bash\necho helper\n",
     "zcprobe": "#!/bin/bash\necho probe\n",
 }
@@ -2832,6 +2917,8 @@ class PackageTreeTestCase(TreeTestCase):
     def setUp(self):
         super().setUp()
         shutil.copytree(os.path.join(ROOT, "packaging"), os.path.join(self.tree.root, "packaging"))
+        # The licence text the app shows in About ZoneCloak (ci/package.sh copies it in).
+        shutil.copy(os.path.join(ROOT, "LICENSE"), os.path.join(self.tree.root, "LICENSE"))
         self.stubs = os.path.join(self.tree.base, "package-stubs")
         self.binaries = os.path.join(self.tree.base, "package-bin")
         for folder, table in ((self.stubs, PACKAGE_STUBS), (self.binaries, PACKAGE_BINARIES)):
@@ -2879,6 +2966,132 @@ class PackageForTheUpdateTests(PackageTreeTestCase):
         self.assertEqual(helper, blob("/bin/false"))
         self.assertRegex(info, r"<key>ZCVersion</key>\s*<string>9\.0\.1</string>")
         self.assertFalse(os.path.exists(self.path("dist", "out")))
+
+
+# xcrun actool as the build could meet it: one that compiles the document (and, as actool does for
+# a deployment target below 26, leaves an .icns beside the Assets.car), one that fails with a
+# message, and one that says nothing went wrong but writes no Assets.car.
+ACTOOL = {
+    "compiles": """#!/bin/bash
+printf 'xcrun %s\\n' "$*" >>"$STUB_STATE/calls.log"
+[ "$1" = actool ] || exit 64
+out=''; plist=''
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --compile) out="$2"; shift ;;
+    --output-partial-info-plist) plist="$2"; shift ;;
+  esac
+  shift
+done
+echo "/* com.apple.actool.compilation-results */"
+echo "$out/Assets.car"
+echo car >"$out/Assets.car"
+echo actool-icns >"$out/ZoneCloak.icns"
+[ -z "$plist" ] || echo '<plist><dict><key>CFBundleIconName</key><string>ZoneCloak</string></dict></plist>' >"$plist"
+exit 0
+""",
+    "fails": """#!/bin/bash
+printf 'xcrun %s\\n' "$*" >>"$STUB_STATE/calls.log"
+echo "/* com.apple.actool.errors */" >&2
+echo "ZoneCloak.icon: error: The document could not be read: unknown key in icon.json" >&2
+exit 1
+""",
+    "writes nothing": """#!/bin/bash
+printf 'xcrun %s\\n' "$*" >>"$STUB_STATE/calls.log"
+echo "/* com.apple.actool.compilation-results */"
+exit 0
+""",
+}
+
+
+class LayeredIconPackageTests(PackageTreeTestCase):
+    """ci/package.sh compiles the Icon Composer document with actool into Assets.car and names it in
+    Info.plist (CFBundleIconName) only when that worked; otherwise the bundle has the plain .icns
+    alone, as before. Either way the .icns for macOS 15 is there, the build goes on, the whole of
+    what actool said is in the build's log, and the results say which way it went."""
+
+    def package(self, actool=None, **changes):
+        if actool is not None:
+            write(os.path.join(self.stubs, "xcrun"), ACTOOL[actool], 0o755)
+        done = self.package_run("bash", "ci/package.sh", "x27", **changes)
+        self.assertEqual(done.returncode, 0, done.stdout[-3000:] + done.stderr[-3000:])
+        import zipfile
+        version = read(self.path("VERSION")).strip()
+        with zipfile.ZipFile(self.path("dist", "out", "ZoneCloak-%s-x27.zip" % version)) as archive:
+            names = set(archive.namelist())
+            info = archive.read("ZoneCloak.app/Contents/Info.plist").decode()
+            icns = archive.read("ZoneCloak.app/Contents/Resources/ZoneCloak.icns").decode()
+        facts = os.path.join(self.tree.results, "data", "icon-format.txt")
+        record = dict(line.split("=", 1) for line in read(facts).splitlines()) if os.path.exists(facts) else {}
+        return done, names, info, icns, record
+
+    def assertPlainIcns(self, names, info, icns, record):
+        self.assertNotIn("ZoneCloak.app/Contents/Resources/Assets.car", names)
+        self.assertRegex(info, r"<key>CFBundleIconFile</key>\s*<string>ZoneCloak</string>")
+        self.assertNotIn("CFBundleIconName", info)
+        self.assertEqual(icns.strip(), "icns", "the .icns iconutil made from the plate drawings")
+        self.assertEqual(record["format"], "icns")
+
+    def test_when_actool_compiles_the_document_the_bundle_has_assets_car_and_names_it(self):
+        done, names, info, icns, record = self.package("compiles")
+        self.assertIn("ZoneCloak.app/Contents/Resources/Assets.car", names)
+        self.assertRegex(info, r"<key>CFBundleIconName</key>\s*<string>ZoneCloak</string>")
+        # macOS 15 still reads the .icns, and it is the one drawn on the plate, not actool's.
+        self.assertRegex(info, r"<key>CFBundleIconFile</key>\s*<string>ZoneCloak</string>")
+        self.assertEqual(icns.strip(), "icns")
+        self.assertEqual(record["format"], "assets-car")
+        self.assertEqual(record["actool_icns"], "yes")
+        # What actool was asked, and everything it answered, is in the build's log.
+        call = self.tree.calls("xcrun actool")
+        self.assertEqual(len(call), 1)
+        for word in ("actool", "ZoneCloak.icon", "--compile", "--app-icon ZoneCloak", "--platform macosx",
+                     "--minimum-deployment-target 15.0", "--output-partial-info-plist"):
+            self.assertIn(word, call[0])
+        self.assertIn("com.apple.actool.compilation-results", done.stdout)
+        self.assertIn("<key>CFBundleIconName</key><string>ZoneCloak</string>", done.stdout, "its partial Info.plist")
+        self.assertIn("icon: assets-car", done.stdout)
+
+    def test_when_actool_fails_the_bundle_has_the_plain_icns_and_the_build_goes_on(self):
+        done, names, info, icns, record = self.package("fails")
+        self.assertPlainIcns(names, info, icns, record)
+        self.assertIn("unknown key in icon.json", done.stdout, "actool's own words, in the build's log")
+        self.assertIn("actool exited with 1", record["note"])
+        self.assertEqual(record["actool_icns"], "no")
+        self.assertIn("icon: icns", done.stdout)
+
+    def test_an_actool_that_writes_no_assets_car_counts_as_failed(self):
+        done, names, info, icns, record = self.package("writes nothing")
+        self.assertPlainIcns(names, info, icns, record)
+        self.assertIn("no Assets.car", record["note"])
+
+    def test_without_xcrun_at_all_it_is_the_plain_icns(self):
+        done, names, info, icns, record = self.package()
+        self.assertPlainIcns(names, info, icns, record)
+
+    def test_without_the_document_actool_is_not_asked(self):
+        write(os.path.join(self.binaries, "zonecloak"),
+              '#!/bin/bash\n[ "$1" = make-icon ] && { mkdir -p "$3/ZoneCloak.iconset"; echo png >"$3/ZoneCloak.iconset/icon_16x16.png"; }\nexit 0\n', 0o755)
+        done, names, info, icns, record = self.package("compiles")
+        self.assertPlainIcns(names, info, icns, record)
+        self.assertEqual(self.tree.calls("xcrun actool"), [])
+        self.assertIn("no Icon Composer document", record["note"])
+
+    def test_an_archive_for_the_update_scenario_leaves_the_record_alone(self):
+        write(os.path.join(self.stubs, "xcrun"), ACTOOL["compiles"], 0o755)
+        done = self.package_run("bash", "ci/package.sh", "x27", ZC_PACKAGE_VERSION="9.0.0", ZC_PACKAGE_OUT="dist/e2e-work/9.0.0")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertFalse(os.path.exists(os.path.join(self.tree.results, "data", "icon-format.txt")))
+
+    def test_the_icon_has_one_name_everywhere(self):
+        # Info.plist's template, actool's --app-icon and the document make-icon writes.
+        template = read(os.path.join(ROOT, "packaging", "Info.plist.in"))
+        self.assertRegex(template, r"<key>CFBundleIconFile</key>\s*<string>ZoneCloak</string>")
+        self.assertRegex(template, r"<key>CFBundleIconName</key>\s*<string>ZoneCloak</string>")
+        swift = read(os.path.join(ROOT, "Sources", "ZCCore", "IconComposer.swift"))
+        self.assertIn('public static let iconName = "ZoneCloak"', swift)
+        script = read(os.path.join(ROOT, "ci", "package.sh"))
+        self.assertIn("--app-icon ZoneCloak", script)
+        self.assertIn('"$icons/ZoneCloak.icon"', script)
 
 
 class E2EBuildsTests(PackageTreeTestCase):

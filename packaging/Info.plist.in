@@ -12,6 +12,8 @@
 	<string>zonecloak</string>
 	<key>CFBundleIconFile</key>
 	<string>ZoneCloak</string>
+	<key>CFBundleIconName</key>
+	<string>ZoneCloak</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleInfoDictionaryVersion</key>

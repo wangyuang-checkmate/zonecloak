@@ -478,20 +478,63 @@ s_scene_quit() {
   [ -z "$(tool_pid)" ] || { echo "the app is still running 20 s after its quit was confirmed"; return 1; }
 }
 
-# The app's icon as the system shows it for the bundle.
+# The app's icon as the system shows it for the bundle. Run after the window has opened, so the
+# Dock with the app in it is on the picture of the screen taken then.
 s_icon() {
-  local name icns
+  local icon_file icns icon_name layered=no
   # The file Info.plist names is the one that has to be there: a name that points nowhere
   # gives the app the generic icon although an icon file is in the bundle.
-  name="$(defaults read "$app/Contents/Info" CFBundleIconFile)" && [ -n "$name" ] || { echo "Info.plist names no icon file"; return 1; }
-  icns="$app/Contents/Resources/${name%.icns}.icns"
+  icon_file="$(defaults read "$app/Contents/Info" CFBundleIconFile)" && [ -n "$icon_file" ] || { echo "Info.plist names no icon file"; return 1; }
+  icns="$app/Contents/Resources/${icon_file%.icns}.icns"
   [ -s "$icns" ] || { echo "the bundle has no icon file of the name Info.plist gives: $icns"; return 1; }
   sips -s format png "$icns" --out "$ZC_RESULTS/shots/icon/icns-$id.png" >/dev/null 2>&1
   [ -s "$ZC_RESULTS/shots/icon/icns-$id.png" ] || { echo "the icon file cannot be read as a picture"; return 1; }
+  # The layered icon of macOS 26 and later: Assets.car, which the system finds through
+  # CFBundleIconName. ci/package.sh ships both or neither (neither when actool failed at build
+  # time); one without the other is a packaging mistake. Which of the two the bundle has is a
+  # verdict, not a failure: the plain .icns works everywhere, only it looks dated on 26 and later.
+  [ -s "$app/Contents/Resources/Assets.car" ] && layered=yes
+  icon_name="$(defaults read "$app/Contents/Info" CFBundleIconName 2>/dev/null)" || icon_name=""
+  printf '%s\n' "assets_car=$layered" "icon_name=$icon_name" "icon_file=$icon_file" \
+    "macos=$(sw_vers -productVersion 2>/dev/null)" >"$data/ui-$id-icon.txt"
+  cat "$data/ui-$id-icon.txt"
+  case "$layered:$icon_name" in
+    yes:ZoneCloak) verdict "UI-layered-icon" PASS "Assets.car and CFBundleIconName ZoneCloak are in the bundle" "data/ui-$id-icon.txt" ;;
+    no:) verdict "UI-layered-icon" FAIL "the bundle has the plain .icns only: actool made no Assets.car at build time" "data/ui-$id-icon.txt" ;;
+    *) echo "Assets.car: $layered, CFBundleIconName: ${icon_name:-none}: the two go together"; return 1 ;;
+  esac
+  dock_picture
   # How the system shows the icon is drawn by the app itself with its first picture of the
-  # window (shots/win/open-*-icon.png). Not by the system's thumbnail tool: on a machine nobody
+  # window (shots/win/open-*-icon.png), and the Dock's own drawing is cut out of the picture of
+  # the screen (shots/icon/dock-*.png). Not by the system's thumbnail tool: on a machine nobody
   # sits at it never came back (measured on macOS 15, 26 and 27: the job ran into its limit).
   ls -la "$ZC_RESULTS/shots/icon"
+}
+
+# dock_picture  Cuts the strip the Dock is in out of the picture of the screen taken while the
+# window was open (shots/ui-open-ID.png, kept whole as well): the app's icon as the Dock draws
+# it, for a person to look at. A seventh of the screen along the Dock's edge (bottom unless the
+# Dock's settings say left or right). Says why when there is no crop; never fails the step.
+# [unverified] sips -c HEIGHT WIDTH --cropOffset Y X (the offset of the crop's top left corner).
+dock_picture() {
+  local shot="$ZC_RESULTS/shots/ui-open-$id.png" crop="$ZC_RESULTS/shots/icon/dock-$id.png" side high wide band
+  [ -s "$shot" ] || { echo "no picture of the screen with the window open: no Dock picture"; return 0; }
+  side="$(defaults read com.apple.dock orientation 2>/dev/null)" || side=bottom
+  high="$(sips -g pixelHeight "$shot" 2>/dev/null | awk '$1 == "pixelHeight:" { print $2 }')"
+  wide="$(sips -g pixelWidth "$shot" 2>/dev/null | awk '$1 == "pixelWidth:" { print $2 }')"
+  case "$high:$wide" in
+    :* | *: | *[!0123456789:]*) echo "the size of $shot cannot be read: no Dock picture"; return 0 ;;
+  esac
+  case "$side" in
+    left) band=$((wide / 7)); sips -c "$high" "$band" --cropOffset 0 0 "$shot" --out "$crop" >/dev/null 2>&1 ;;
+    right) band=$((wide / 7)); sips -c "$high" "$band" --cropOffset 0 $((wide - band)) "$shot" --out "$crop" >/dev/null 2>&1 ;;
+    *) band=$((high / 7)); sips -c "$band" "$wide" --cropOffset $((high - band)) 0 "$shot" --out "$crop" >/dev/null 2>&1 ;;
+  esac
+  if [ -s "$crop" ]; then
+    echo "the Dock ($side) cut out of a ${wide}x${high} picture of the screen: $crop"
+  else
+    echo "sips made no crop of $shot; the whole picture is kept"
+  fi
 }
 
 # --- run ---------------------------------------------------------------------------------------
@@ -500,13 +543,15 @@ has() { case " $parts " in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
 
 fresh_home || exit 1
 step "ui: this machine's screen and capture tool ($id)" s_host
-step "ui: the bundle has its icon ($id)" s_icon
 # First of all, whatever the parts: a window that does not come up is the answer to every
 # question below, and is said once instead of being waited for forty times.
 if ! step "ui: the window opens and the app gets a Dock icon ($id)" s_open; then
   look_at_the_app "the window did not open"
   broken="the window does not open"
 fi
+# Whether or not the window came: the bundle's icon does not depend on it, and the picture of
+# the screen with the Dock in it is there by now if it is to be had at all.
+step "ui: the bundle has its icon ($id)" s_icon
 if has shell; then
   in_time "ui: a picture of the window can be had ($id)" s_pictures
   in_time "ui: controls are pressed by name ($id)" s_press

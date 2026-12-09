@@ -22,7 +22,9 @@
 #                                                              never run from the bundle
 #   ZoneCloak.app/Contents/Resources/verify.html
 #   ZoneCloak.app/Contents/Resources/LICENSE.txt               shown by About ZoneCloak
-#   ZoneCloak.app/Contents/Resources/ZoneCloak.icns
+#   ZoneCloak.app/Contents/Resources/ZoneCloak.icns            the icon for macOS 15 (CFBundleIconFile)
+#   ZoneCloak.app/Contents/Resources/Assets.car                the layered icon for macOS 26 and later
+#                                                              (CFBundleIconName), when actool made it
 #   ZoneCloak.app/Contents/Resources/update-root.sh            root's part of the installer, for an
 #                                                              update: the helper has launchd run the
 #                                                              new build's own copy of it. Made here
@@ -115,20 +117,86 @@ make_update_root() {
 }
 # --- end of the updater's root part --------------------------------------------------------------
 
+# --- the layered icon (also run by ci/tests/test_ci.py, with a stub xcrun) -----------------------
+# compile_layered_icon DOCUMENT OUT  Compiles the Icon Composer document (ZoneCloak.icon, written by
+# make-icon) with actool into OUT. Succeeds only when actool says so and OUT/Assets.car is there.
+# Prints everything actool says, and what it wrote, so the build's log shows it whichever way it
+# goes; sets icon_note to what happened, in one line.
+# [unverified] The command line: that actool takes an .icon document (Xcode 26 and later), compiles
+# it for --app-icon NAME into OUT/Assets.car and, for a deployment target before 26, also writes
+# OUT/NAME.icns; and these flag spellings. Nothing of it has been seen on this project's runner yet.
+compile_layered_icon() {
+  local document="$1" compiled="$2" result=0 said
+  if [ ! -f "$document/icon.json" ]; then
+    icon_note="no Icon Composer document at $document"
+    echo "$icon_note"
+    return 1
+  fi
+  rm -rf "$compiled"
+  mkdir -p "$compiled"
+  echo "--- xcrun actool, compiling $document (everything it says follows)"
+  said="$(xcrun actool "$document" --compile "$compiled" --app-icon ZoneCloak --platform macosx \
+    --minimum-deployment-target 15.0 --target-device mac --include-all-app-icons \
+    --output-partial-info-plist "$compiled/partial-Info.plist" \
+    --output-format human-readable-text --notices --warnings --errors </dev/null 2>&1)" || result=$?
+  printf '%s\n' "$said"
+  echo "--- actool exited with $result and wrote:"
+  ls -la "$compiled"
+  if [ -f "$compiled/partial-Info.plist" ]; then
+    echo "--- its partial Info.plist:"
+    cat "$compiled/partial-Info.plist"
+  fi
+  if [ "$result" -ne 0 ]; then
+    icon_note="actool exited with $result"
+    return 1
+  fi
+  if [ ! -s "$compiled/Assets.car" ]; then
+    icon_note="actool exited with 0 but wrote no Assets.car"
+    return 1
+  fi
+  icon_note="actool compiled $document"
+}
+# --- end of the layered icon -----------------------------------------------------------------------
+
 cp "$bin/zonecloak" "$app/Contents/MacOS/zonecloak"
 cp "$bin/zonecloakd" "$helper"
 [ -z "${ZC_PACKAGE_HELPER:-}" ] || cp "$ZC_PACKAGE_HELPER" "$helper"
 cp Resources/verify.html "$app/Contents/Resources/verify.html"
 cp LICENSE "$app/Contents/Resources/LICENSE.txt"
 make_update_root scripts/install.sh.in "$app/Contents/Resources/update-root.sh"
-fill packaging/Info.plist.in "$app/Contents/Info.plist"
 
 # The icon is drawn by the app's own code (no picture is kept in the repository) and put
-# together by the system's tool.
+# together by the system's tools, in two forms:
+#   ZoneCloak.icns  iconutil, from the icon set drawn on the plate: what macOS 15 shows
+#                   (CFBundleIconFile). Always there.
+#   Assets.car      actool, from the Icon Composer document (the full-bleed layers): what macOS 26
+#                   and later show (CFBundleIconName), masked and lit by the system instead of the
+#                   legacy .icns shrunk inside a grey frame. Only when actool made it: otherwise
+#                   Info.plist does not name it either, and every system shows the .icns.
+# actool's own .icns, if it writes one, is not shipped: the plate drawings are the macOS 15 icon.
 icons="$stage/icons"
 "$bin/zonecloak" make-icon --out "$icons"
 iconutil -c icns "$icons/ZoneCloak.iconset" -o "$app/Contents/Resources/ZoneCloak.icns"
 test -s "$app/Contents/Resources/ZoneCloak.icns"
+icon_format=icns
+icon_note=""
+if compile_layered_icon "$icons/ZoneCloak.icon" "$icons/compiled"; then
+  cp "$icons/compiled/Assets.car" "$app/Contents/Resources/Assets.car"
+  icon_format=assets-car
+fi
+actool_icns=no
+[ ! -s "$icons/compiled/ZoneCloak.icns" ] || actool_icns=yes
+echo "icon: $icon_format ($icon_note)"
+if [ "$icon_format" = assets-car ]; then
+  fill packaging/Info.plist.in "$app/Contents/Info.plist"
+else
+  fill packaging/Info.plist.in "$app/Contents/Info.plist" '/<key>CFBundleIconName<\/key>/,/<\/string>/d'
+fi
+if [ -n "${ZC_RESULTS:-}" ] && [ "$out" = dist/out ]; then
+  # Which way the release's own build went (not the update scenario's copies of it).
+  mkdir -p "$ZC_RESULTS/data"
+  printf '%s\n' "format=$icon_format" "note=$icon_note" "actool_icns=$actool_icns" >"$ZC_RESULTS/data/icon-format.txt"
+fi
 if [ -n "${ZC_RESULTS:-}" ] && [ -d "$ZC_RESULTS/shots" ]; then
   # For a look at what was drawn, at the sizes it was drawn in.
   mkdir -p "$ZC_RESULTS/shots/icon"
@@ -136,6 +204,12 @@ if [ -n "${ZC_RESULTS:-}" ] && [ -d "$ZC_RESULTS/shots" ]; then
     cp "$icons/ZoneCloak.iconset/$picture" "$ZC_RESULTS/shots/icon/$picture"
   done
   cp "$icons"/preview/*.png "$ZC_RESULTS/shots/icon/" 2>/dev/null || true
+  for picture in "$icons"/ZoneCloak.icon/Assets/*.png; do
+    [ ! -f "$picture" ] || cp "$picture" "$ZC_RESULTS/shots/icon/layer-$(basename "$picture")"
+  done
+  if [ "$actool_icns" = yes ] && command -v sips >/dev/null 2>&1; then
+    sips -s format png "$icons/compiled/ZoneCloak.icns" --out "$ZC_RESULTS/shots/icon/actool-icns.png" >/dev/null 2>&1 || true
+  fi
 fi
 
 make_probe() { # make_probe NAME BUNDLE_ID
