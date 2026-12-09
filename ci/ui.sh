@@ -463,6 +463,50 @@ s_scene_environment() {
   press message.dismiss || return 1
 }
 
+# Route lookups (0.4.2) are made on the routing socket, never with a socket connected to the
+# destination: that is what set off macOS's Local Network prompt. The app's hidden probe-routes
+# says, for the default routes, every DNS server and the two internet addresses, which interface
+# the lookup found and which one `route -n get` names; the two have to agree wherever route(8)'s
+# output can be read, and are only recorded where it cannot. For the two internet addresses the
+# old way's answer (a connected UDP socket) is recorded next to them.
+s_routes() {
+  local out="$data/ui-$id-routes.jsonl"
+  cli probe-routes >"$out" 2>&1 || { echo "probe-routes failed:"; cat "$out"; return 1; }
+  python3 - "$out" <<'PY'
+import json, sys
+entries, failed = [], False
+for line in open(sys.argv[1]).read().splitlines():
+    if not line.strip():
+        continue
+    try:
+        entry = json.loads(line)
+    except ValueError:
+        entry = None
+    if not isinstance(entry, dict) or "destination" not in entry or "lookup" not in entry:
+        print("not a line of probe-routes: %s" % line)
+        failed = True
+        continue
+    entries.append(entry)
+seen = [entry["destination"] for entry in entries]
+for wanted in ("default", "default6", "1.1.1.1", "2606:4700:4700::1111"):
+    if wanted not in seen:
+        print("no lookup for %s" % wanted)
+        failed = True
+for entry in entries:
+    said = "%s: lookup %s, route -n get %s" % (entry["destination"], entry["lookup"], entry.get("route"))
+    if "connected" in entry:
+        said += ", connected socket %s" % entry["connected"]
+    if entry.get("agree") is True:
+        print(said + ": agree")
+    elif entry.get("agree") is False:
+        print(said + ": DISAGREE")
+        failed = True
+    else:
+        print(said + ": recorded only, route -n get said: %r" % entry.get("routeOutput", ""))
+sys.exit(1 if failed else 0)
+PY
+}
+
 # "Quit" asks first; cancelled, nothing happens; confirmed, the app is gone.
 s_scene_quit() {
   press nav.settings || return 1
@@ -566,6 +610,8 @@ if has gallery; then
   in_time "ui: every page in both languages ($id)" s_gallery
 fi
 if has scenes; then
+  # Needs no window: the lookups are the command line's own.
+  step "ui: route lookups agree with route -n get ($id)" s_routes
   if [ -z "$broken" ]; then
     in_time "ui: scene, the window without the system helper ($id)" s_scene_without_helper
     in_time "ui: scene, the environment check and its report ($id)" s_scene_environment
