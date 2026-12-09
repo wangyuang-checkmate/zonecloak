@@ -1,3 +1,0 @@
-362	Downloading 9.0.0…
-364	Installing 9.0.0… Protected apps pause for some seconds
-367	Updated to 9.0.0; ZoneCloak cannot confirm that this Mac's DNS goes through the VPN: automatic checks and downloads wait until it can
