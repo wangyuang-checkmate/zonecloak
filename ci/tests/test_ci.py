@@ -2578,6 +2578,8 @@ class PackageTreeTestCase(TreeTestCase):
     def setUp(self):
         super().setUp()
         shutil.copytree(os.path.join(ROOT, "packaging"), os.path.join(self.tree.root, "packaging"))
+        # The licence text the app shows in About ZoneCloak (ci/package.sh copies it in).
+        shutil.copy(os.path.join(ROOT, "LICENSE"), os.path.join(self.tree.root, "LICENSE"))
         self.stubs = os.path.join(self.tree.base, "package-stubs")
         self.binaries = os.path.join(self.tree.base, "package-bin")
         for folder, table in ((self.stubs, PACKAGE_STUBS), (self.binaries, PACKAGE_BINARIES)):
