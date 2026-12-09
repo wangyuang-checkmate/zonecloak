@@ -30,7 +30,8 @@ final class AboutTests: XCTestCase {
         XCTAssertEqual(content.version, "版本 0.4.2（412）")
         XCTAssertEqual(content.tagline, "让整台 Mac 的时区跟随 VPN 出口，守住你的位置隐私")
         XCTAssertEqual(content.author, "由 王宇昂 设计与开发")
-        XCTAssertEqual(content.copyright, "© 2026 WANG Yu'ang (王宇昂)")
+        // Chinese brackets around the Chinese name, as every Chinese text has (`Strings03Tests`).
+        XCTAssertEqual(content.copyright, "© 2026 WANG Yu'ang（王宇昂）")
         XCTAssertEqual(content.license, "MIT 许可证")
     }
 
@@ -83,13 +84,14 @@ final class AboutTests: XCTestCase {
         // Through the VPN the check starts at once; outside it, the window asks first.
         var input = WindowSamples.sample("configured")!.input
         input.update.canCheck = true
-        input.update.throughVPN = true
+        input.update.tunnel = true
+        input.update.dnsThroughTunnel = true
         var ui = WindowUIState()
         var effects: [WindowEffect] = []
         for action in AboutContent.windowActions(for: .checkForUpdates) { effects += WindowModel.reduce(&ui, action, input: input) }
         XCTAssertEqual(ui.page, .settings)
         XCTAssertTrue(effects.contains(.update(.check, offTunnelConfirmed: false)), "\(effects)")
-        input.update.throughVPN = false
+        input.update.tunnel = false
         ui = WindowUIState()
         effects = []
         for action in AboutContent.windowActions(for: .checkForUpdates) { effects += WindowModel.reduce(&ui, action, input: input) }

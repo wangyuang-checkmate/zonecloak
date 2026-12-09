@@ -26,14 +26,17 @@ public struct WindowRequest: Equatable, Sendable {
     public var close: Bool
     /// The answer describes what is on the screen (a test asked); otherwise it is empty.
     public var wantsFacts: Bool
+    /// The About window (0.4.2) instead of the main one: `page` and `sample` do not apply to it.
+    public var about: Bool
 
     public init(page: WindowPage? = nil, sample: String? = nil, language: Language? = nil,
-                dark: Bool = false, close: Bool = false, wantsFacts: Bool = false) {
+                dark: Bool = false, close: Bool = false, wantsFacts: Bool = false, about: Bool = false) {
         self.page = page
         self.sample = sample
         self.language = language
         self.dark = dark
         self.close = close
         self.wantsFacts = wantsFacts
+        self.about = about
     }
 }

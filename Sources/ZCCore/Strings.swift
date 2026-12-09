@@ -861,6 +861,29 @@ public enum StringKey: String, CaseIterable, Sendable {
     case ntfUpdateFailedTitle
     case ntfUpdateFailedBody
     case ntfAndMore
+    // MARK: About ZoneCloak (0.4.2) — texts in `Strings.about`
+    case abWindowTitle
+    case abMenuItem
+    case abAppMenuItem
+    case abVersion
+    case abVersionOnly
+    case abTagline
+    case abAuthor
+    case abCopyright
+    case abLicense
+    case abViewLicense
+    case abWebsite
+    case abPrivacy
+    case abCheckForUpdates
+    case abPrivacyNothing
+    case abPrivacyExit
+    case abPrivacyDNS
+    case abPrivacyUpdates
+    case abPrivacyLocal
+    case abLicenseMissing
+    case abAcknowledgements
+    case abDone
+    // MARK: end of About ZoneCloak
     // The two switches on the Settings page.
     case autoTitle
     case autoNotifyToggle
@@ -913,7 +936,7 @@ public enum Strings {
     }
 
     static func template(_ key: StringKey, _ language: Language) -> String {
-        let pair = table(key)
+        let pair = about(key) ?? table(key)
         return language == .zhHans ? pair.zh : pair.en
     }
 
@@ -2006,6 +2029,59 @@ public enum Strings {
         case .menuMarkFrozen: return ("已冻结", "Frozen")
         case .menuMoreToDo: return ("窗口里还有 {count} 项", "{count} more in the window")
         default: return updates(key)
+        }
+    }
+}
+
+// MARK: - About ZoneCloak (0.4.2)
+
+// What "About ZoneCloak" says (`AboutContent`). The privacy paragraphs say only what the code
+// does (checked in `docs/DESIGN.md`, "关于 ZoneCloak"); the acknowledgements name the third-party
+// data the app embeds, and there is no third-party code in it (Package.swift has no dependencies).
+extension Strings {
+    // swiftlint:disable:next cyclomatic_complexity function_body_length
+    static func about(_ key: StringKey) -> (zh: String, en: String)? {
+        switch key {
+        case .abWindowTitle: return ("关于 ZoneCloak", "About ZoneCloak")
+        case .abMenuItem: return ("关于 ZoneCloak…", "About ZoneCloak…")
+        // The app menu's item opens a window of its own and asks nothing: no ellipsis, as in every Mac app.
+        case .abAppMenuItem: return ("关于 ZoneCloak", "About ZoneCloak")
+        case .abVersion: return ("版本 {version}（{build}）", "Version {version} ({build})")
+        case .abVersionOnly: return ("版本 {version}", "Version {version}")
+        case .abTagline:
+            return ("让整台 Mac 的时区跟随 VPN 出口，守住你的位置隐私",
+                    "Your Mac's time zone follows your VPN exit, and your location stays private")
+        case .abAuthor: return ("由 王宇昂 设计与开发", "Designed and developed by WANG Yu'ang")
+        // Chinese punctuation around the Chinese name (`Strings03Tests`); the English line is the Info.plist's.
+        case .abCopyright: return ("© 2026 WANG Yu'ang（王宇昂）", "© 2026 WANG Yu'ang (王宇昂)")
+        case .abLicense: return ("MIT 许可证", "MIT License")
+        case .abViewLicense: return ("查看许可证", "View License")
+        case .abWebsite: return ("网站", "Website")
+        case .abPrivacy: return ("隐私", "Privacy")
+        case .abCheckForUpdates: return ("检查更新…", "Check for Updates…")
+        case .abPrivacyNothing:
+            return ("ZoneCloak 没有账号，没有统计，也没有崩溃报告：它不收集任何关于你的信息。",
+                    "ZoneCloak has no account, no analytics and no crash reports: it collects nothing about you.")
+        case .abPrivacyExit:
+            return ("为了知道 VPN 从哪里出去，它会向公共 IP 服务（ipify、Cloudflare、ipinfo 等）询问出口的地址和时区，而且只在流量确实走 VPN 时才问：它们看到的是 VPN 的出口。",
+                    "To learn where your VPN exits, it asks public IP services (ipify, Cloudflare, ipinfo and others) for the exit's address and time zone, and only while traffic goes through the VPN: what they see is the VPN's exit.")
+        case .abPrivacyDNS:
+            return ("为了确认 DNS 走 VPN，它可能向本机上或经 VPN 到达的 DNS 服务器发一个随机名字的查询。它不查找、也不连接你网络上的其他设备。",
+                    "To check that DNS goes through the VPN, it may send one query for a made-up name to a DNS server on this Mac or reached through the VPN. It does not look for or connect to other devices on your network.")
+        case .abPrivacyUpdates:
+            return ("检查更新时连接 GitHub，请求里不带任何能认出这台 Mac 的信息。自动检查只在走 VPN 时进行；在 VPN 之外手动检查会先问你。",
+                    "Update checks go to GitHub and carry nothing that identifies this Mac. Automatic checks run only through the VPN; a check you ask for outside the VPN asks you first.")
+        case .abPrivacyLocal:
+            return ("VPN 客户端的控制接口只在本机读取，节点名和密钥不会发往别处。设置和日志都留在这台 Mac 上。",
+                    "Your VPN client's controller is read only on this Mac; node names and keys go nowhere else. Settings and logs stay on this Mac.")
+        case .abLicenseMissing:
+            return ("找不到随 App 附带的许可证文件。ZoneCloak 以 MIT 许可证发布。",
+                    "The license file that comes with the app could not be found. ZoneCloak is released under the MIT License.")
+        case .abAcknowledgements:
+            return ("致谢：更新校验内置 Sigstore 项目公开的 Fulcio 证书与 Rekor 公钥；时区名称对照表取自 Unicode CLDR（Unicode 许可）。App 中没有第三方代码。",
+                    "Acknowledgements: update verification embeds the Sigstore project's public Fulcio certificates and Rekor key; the time zone name tables come from Unicode CLDR (Unicode License). The app contains no third-party code.")
+        case .abDone: return ("完成", "Done")
+        default: return nil
         }
     }
 }

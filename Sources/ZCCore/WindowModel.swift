@@ -437,6 +437,8 @@ public enum WindowModel {
             return [.openURL(address)]
         case .copy(let text):
             return [.copy(text)]
+        case .showAbout:
+            return [.showAbout]
         case .connectClient(let id):
             // Only a catalogued client of that kind has such a command.
             guard ClientCatalog.daemonVPN(id: id)?.daemon?.command(.connect) != nil else { return [] }
@@ -515,7 +517,7 @@ public enum WindowModel {
         case .update:
             // Started says nothing: the status line of the section shows what is under way.
             if case .text(let code, let output) = answer { show(&ui, code, output) }
-        case .copy, .copyTransient, .openURL, .openSettings, .openApp, .pickApp, .setUpdateMode, .setAutomation:
+        case .copy, .copyTransient, .openURL, .openSettings, .openApp, .pickApp, .setUpdateMode, .setAutomation, .showAbout:
             return
         case .connectClient:
             if answer == .done { say(.dvMsgConnectAsked, .good) } else { say(.dvMsgConnectFailed, .attention) }
@@ -1603,12 +1605,13 @@ struct Page {
         var about: [WindowRow] = [
             .value(ValueItem(id: "settings.version", label: t(.wVersion), value: input.version)),
         ]
-        // No way to the downloads while an update was refused as not the published build (`updateSection`).
+        // "About ZoneCloak…" (0.4.2) beside the version, and the releases page. No way to the
+        // downloads while an update was refused as not the published build (`updateSection`).
+        var aboutButtons = [ActionItem(id: "settings.about.show", title: t(.abMenuItem), action: .showAbout)]
         if !updateRefusedOnProvenance, let address = WindowModel.releasesAddress(repository: input.repository) {
-            about.append(.actions(id: "settings.about.buttons", [
-                ActionItem(id: "settings.releases", title: t(.wOpenReleases), action: .openURL(address)),
-            ]))
+            aboutButtons.append(ActionItem(id: "settings.releases", title: t(.wOpenReleases), action: .openURL(address)))
         }
+        about.append(.actions(id: "settings.about.buttons", aboutButtons))
         let quit: WindowRow = .actions(id: "settings.quit.buttons", [ActionItem(id: "settings.quit", title: t(.wQuitButton), action: .quit)])
         // Not installed: no switch (there is no protection it could show as on), no region that
         // follows the exit (the agent makes none of its fixes), nothing to uninstall, and no word
