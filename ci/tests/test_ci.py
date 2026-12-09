@@ -3038,6 +3038,7 @@ class PackageTreeTestCase(TreeTestCase):
         shutil.copytree(os.path.join(ROOT, "packaging"), os.path.join(self.tree.root, "packaging"))
         # The licence text the app shows in About ZoneCloak (ci/package.sh copies it in).
         shutil.copy(os.path.join(ROOT, "LICENSE"), os.path.join(self.tree.root, "LICENSE"))
+        shutil.copy(os.path.join(ROOT, "THIRD-PARTY-NOTICES.txt"), os.path.join(self.tree.root, "THIRD-PARTY-NOTICES.txt"))
         self.stubs = os.path.join(self.tree.base, "package-stubs")
         self.binaries = os.path.join(self.tree.base, "package-bin")
         for folder, table in ((self.stubs, PACKAGE_STUBS), (self.binaries, PACKAGE_BINARIES)):
@@ -3978,6 +3979,42 @@ class UpdateAndMullvadScriptTests(unittest.TestCase):
             text = read(os.path.join(ROOT, "ci", name))
             for address in re.findall(r"\b\d{1,3}(?:\.\d{1,3}){3}\b", text):
                 self.assertRegex(address, r"^(127\.|198\.18\.|192\.0\.2\.|203\.0\.113\.|0\.0\.0\.0)", "%s: %s" % (name, address))
+
+
+class AboutOwnershipReviewTests(PackageTreeTestCase):
+    """Review of 0.4.2 (UI, About and ownership text): what the packaged app tells people beyond
+    the window's own texts."""
+
+    def packaged(self):
+        done = self.package_run("bash", "ci/package.sh", "x27")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        version = read(self.path("VERSION")).strip()
+        import zipfile
+        return zipfile.ZipFile(self.path("dist", "out", "ZoneCloak-%s-x27.zip" % version))
+
+    def test_the_local_network_prompt_speaks_chinese_where_the_app_does(self):
+        # Info.plist declares zh-Hans (CFBundleLocalizations) and every window text has a Chinese
+        # version, but NSLocalNetworkUsageDescription (new in 0.4.2) exists only in English: with
+        # Chinese as the Mac's language, the system's Local Network prompt shows the English text.
+        with self.packaged() as archive:
+            names = archive.namelist()
+            info = archive.read("ZoneCloak.app/Contents/Info.plist").decode()
+            self.assertIn("NSLocalNetworkUsageDescription", info)
+            self.assertIn("<string>zh-Hans</string>", info)
+            strings = "ZoneCloak.app/Contents/Resources/zh-Hans.lproj/InfoPlist.strings"
+            self.assertIn(strings, names, "no Chinese InfoPlist.strings in the bundle")
+            self.assertIn("NSLocalNetworkUsageDescription", archive.read(strings).decode("utf-8", "replace"))
+
+    def test_the_unicode_licence_notice_ships_with_the_cldr_data(self):
+        # About ZoneCloak says the time zone tables come from Unicode CLDR under the Unicode License
+        # (Sources/ZCCore/ZoneLinks.swift is generated from CLDR's timezone.xml). That licence
+        # grants use only if its copyright and permission notice appear with the copies or in the
+        # associated documentation; the bundle carries the MIT LICENSE.txt alone.
+        with self.packaged() as archive:
+            texts = [archive.read(name).decode("utf-8", "replace") for name in archive.namelist()
+                     if name.startswith("ZoneCloak.app/Contents/Resources/") and name.endswith((".txt", ".md", ".html", ".rtf"))]
+        self.assertTrue(any("Unicode" in text and "Permission is hereby granted" in text for text in texts),
+                        "the bundle carries no Unicode copyright and permission notice")
 
 
 if __name__ == "__main__":

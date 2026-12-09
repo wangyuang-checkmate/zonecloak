@@ -1,0 +1,4 @@
+/* What macOS shows, in Chinese, when it asks for these permissions (the English text is in Info.plist). */
+"NSAppleEventsUsageDescription" = "ZoneCloak 会请应用退出，以便用你选定的时区重新打开它们。";
+"NSLocalNetworkUsageDescription" = "ZoneCloak 可能向你的 VPN 的 DNS 服务器发一条测试查询，以确认 DNS 经过 VPN。它不会查找或连接你网络上的其他设备。";
+"NSHumanReadableCopyright" = "© 2026 王宇昂（WANG Yu'ang）。以 MIT 许可证发布。";

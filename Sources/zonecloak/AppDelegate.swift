@@ -379,7 +379,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let state = bridge.state()
         return AboutContent.build(language: language ?? state.language, version: CommandLineTool.version,
                                   build: Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String,
-                                  repository: CommandLineTool.repository, canCheckForUpdates: state.update.canCheck)
+                                  repository: CommandLineTool.repository, canCheckForUpdates: WindowModel.offersUpdateCheck(state))
     }
 
     /// Shows (or closes) the About window. A test (`debug about`) names a language and an

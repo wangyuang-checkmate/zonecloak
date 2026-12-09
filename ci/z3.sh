@@ -1018,8 +1018,10 @@ job_file_put_back() {
 }
 
 # The job's file, which 0.4.1 looked for in one place only and asked to put back while launchd had
-# the job (field report). First the negative controls: (a) the file moved away while launchd's job
-# runs, ZoneCloak opened by hand: nothing is said of a missing job; (b) the job booted out, ZoneCloak
+# the job (field report). First the negative controls: (a) a smoke check, not a regression test (the
+# window then belongs to launchd's agent, which never says the job is missing, in 0.4.1 either): the
+# file moved away while launchd's job runs, ZoneCloak opened by hand: nothing is said of a missing job
+# and only launchd's agent runs; (b) the regression test of the field report: the job booted out, ZoneCloak
 # opened by hand (it is the agent, and says the job is missing), then the job loaded from the moved
 # file: launchd has the job and names its file, the advice goes and launchd's job takes over (0.4.1
 # kept asking for the job, as the agent, for good). Then the restore: the job booted out and its
@@ -1031,7 +1033,7 @@ z3_job_file() {
   [ -f "$job_copy" ] || { echo "no copy of the installer's job file (the install step did not keep one)"; return 1; }
   [ -n "$(agent_job_pid)" ] || { echo "launchd's job does not run the agent to begin with"; job_file_put_back; return 1; }
   mkdir -p "$(dirname "$job_moved")" || return 1
-  # (a) The file moved away, the job left running.
+  # (a) Smoke check: the file moved away, the job left running.
   mv "$agent_plist" "$job_moved" || { echo "the job file could not be moved"; job_file_put_back; return 1; }
   open -g -a "$installed" || { echo "ZoneCloak could not be opened by hand"; job_file_put_back; return 1; }
   sleep 5

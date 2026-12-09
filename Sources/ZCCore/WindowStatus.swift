@@ -1,7 +1,8 @@
 import Foundation
 
-// The status summary of the window (0.4.2): what the hero card at the top of the Overview, the
-// pill in the sidebar and the header of the status menu say. It adds no information to what the
+// The status summary of the window (0.4.2): what the hero card at the top of the Overview and the
+// pill in the sidebar say. (The status menu keeps its plain bold header line: macOS 27 hides the
+// images of menu items, so an emblem there would not show.) It adds no information to what the
 // Overview says in words; it says it shorter, in one place, so that every surface agrees:
 // - the emblem is the state in one of six kinds, for a symbol and a colour (the text says it too);
 // - the label is a word or two, for the pill;

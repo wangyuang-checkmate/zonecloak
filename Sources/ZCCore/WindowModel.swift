@@ -221,6 +221,13 @@ public enum WindowModel {
 
     /// Carries the action out as far as the window itself is concerned and returns what has to
     /// happen outside it.
+    /// A check for updates can be started from here: the updater is idle, and the Settings page
+    /// has the Update section that shows it. A copy that was never installed has no such section
+    /// (it has nothing to update), so neither About nor the menu offers a check there.
+    public static func offersUpdateCheck(_ input: WindowInput03) -> Bool {
+        input.update.canCheck && !Page(input: input, ui: WindowUIState()).notInstalled
+    }
+
     public static func reduce(_ ui: inout WindowUIState, _ action: WindowAction, input: WindowInput03) -> [WindowEffect] {
         switch action {
         case .confirm:
@@ -420,7 +427,7 @@ public enum WindowModel {
             guard mode != input.update.mode else { return [] }
             return [.setUpdateMode(mode)]
         case .checkForUpdates:
-            guard input.update.canCheck else { return [] }
+            guard offersUpdateCheck(input) else { return [] }
             // Reached without a question only while the request goes through the VPN.
             return [.update(.check, offTunnelConfirmed: updateGoesOffVPN(action, input: input))]
         case .installUpdate:

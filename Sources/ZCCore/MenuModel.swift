@@ -339,12 +339,6 @@ extension MenuModel {
         return items
     }
 
-    /// How the protection stands, in short, as the window's sidebar and hero say it: the menu's
-    /// header takes its emblem. Its zone is the window's only (`testTheMenuNeverNamesAZone`).
-    public static func summary(_ input: WindowInput03) -> StatusSummary {
-        Page(input: input, ui: WindowUIState()).statusSummary()
-    }
-
     static func headlineKey(_ headline: ProtectionHeadline) -> StringKey {
         switch headline {
         case .notInstalled: return .menuHeadNotInstalled

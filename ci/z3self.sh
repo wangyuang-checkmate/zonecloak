@@ -57,7 +57,8 @@ self_down() {
 }
 
 # self_hand_opened  ZoneCloak opened by hand after the update, as the agent itself: no "background
-# job is missing" (0.4.1 said so when it looked for the file where it was not); launchd's job runs
+# job is missing" after an update. (Not a regression test of the field report: on the runner the
+# file is where 0.4.1 looked too; z3_job_file (b) is that test.) launchd's job runs
 # the agent again at the end (the agent loads the job itself; put back by hand if it did not, with
 # login_item_put_back: this step switches nothing off, so nothing is switched on and launchd keeps
 # no override of it).

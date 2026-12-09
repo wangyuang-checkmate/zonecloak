@@ -227,6 +227,6 @@ there. Requirements: Apple silicon, macOS 15 or later, an administrator account.
 
 ZoneCloak 由 **王宇昂（WANG Yu'ang）** 设计与开发，版权归作者所有：© 2026 WANG Yu'ang（王宇昂）。
 
-本软件以 [MIT 许可证](LICENSE) 发布：你可以使用、修改和再分发，但须保留上面的版权声明和许可证全文；软件按“原样”提供，不附任何担保。MIT 许可证只涉及代码，“ZoneCloak”这个名称和图标用来标识本项目；再分发修改过的版本时，请换用别的名称和图标。
+本软件以 [MIT 许可证](LICENSE) 发布：你可以使用、修改和再分发，但须保留上面的版权声明和许可证全文；软件按“原样”提供，不附任何担保。图标也是代码的一部分（由源码绘制），同样以 MIT 许可证提供。作者的一项请求（不是许可证的附加条件）：再分发修改过的版本时，请换用别的名称和图标，免得与本项目混淆。随包附带的第三方声明见 [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt)（Unicode CLDR 的时区别名数据）。
 
-Author and copyright: ZoneCloak is designed and developed by WANG Yu'ang (王宇昂), © 2026 WANG Yu'ang. It is released under the [MIT License](LICENSE); keep the copyright notice and the licence text with any copy. The licence covers the code; the name "ZoneCloak" and its icon identify this project, so please give a modified redistribution another name and icon.
+Author and copyright: ZoneCloak is designed and developed by WANG Yu'ang (王宇昂), © 2026 WANG Yu'ang. It is released under the [MIT License](LICENSE); keep the copyright notice and the licence text with any copy. The icon is drawn by the source code and is under the same licence. As a request, not a condition of the licence: please give a modified redistribution another name and icon, so that it is not taken for this project. Third-party notices (Unicode CLDR time zone data) are in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).

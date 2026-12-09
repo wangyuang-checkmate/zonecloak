@@ -22,6 +22,9 @@
 #                                                              never run from the bundle
 #   ZoneCloak.app/Contents/Resources/verify.html
 #   ZoneCloak.app/Contents/Resources/LICENSE.txt               shown by About ZoneCloak
+#   ZoneCloak.app/Contents/Resources/THIRD-PARTY-NOTICES.txt   the Unicode (CLDR) notice and the like
+#   ZoneCloak.app/Contents/Resources/zh-Hans.lproj/InfoPlist.strings
+#                                                              the permission texts in Chinese
 #   ZoneCloak.app/Contents/Resources/ZoneCloak.icns            the icon for macOS 15 (CFBundleIconFile)
 #   ZoneCloak.app/Contents/Resources/Assets.car                the layered icon for macOS 26 and later
 #                                                              (CFBundleIconName), when actool made it
@@ -163,6 +166,9 @@ cp "$bin/zonecloakd" "$helper"
 [ -z "${ZC_PACKAGE_HELPER:-}" ] || cp "$ZC_PACKAGE_HELPER" "$helper"
 cp Resources/verify.html "$app/Contents/Resources/verify.html"
 cp LICENSE "$app/Contents/Resources/LICENSE.txt"
+cp THIRD-PARTY-NOTICES.txt "$app/Contents/Resources/THIRD-PARTY-NOTICES.txt"
+mkdir -p "$app/Contents/Resources/zh-Hans.lproj"
+cp packaging/zh-Hans.lproj/InfoPlist.strings "$app/Contents/Resources/zh-Hans.lproj/InfoPlist.strings"
 make_update_root scripts/install.sh.in "$app/Contents/Resources/update-root.sh"
 
 # The icon is drawn by the app's own code (no picture is kept in the repository) and put
