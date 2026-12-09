@@ -1,0 +1,103 @@
+2026-12-09T04:27:57Z started by launchd, version 0.4.0, process 78085, waited 0.0 s for the state directory
+2026-12-09T04:27:57Z the exit check: unconfirmed
+2026-12-09T04:27:57Z window at start: no (started by launchd as the agent)
+2026-12-09T04:28:28Z handing an update to the system helper
+2026-12-09T04:28:29Z the exit check: confirmed
+2026-12-09T04:28:36Z started by launchd, version 0.4.2, process 79351, waited 0.0 s for the state directory
+2026-12-09T04:28:36Z the exit check: unconfirmed
+2026-12-09T04:28:36Z window at start: no (started by launchd as the agent)
+2026-12-09T04:28:36Z notifications: not allowed; the menu-bar icon and the window say what they would
+2026-12-09T04:28:40Z started, version 0.4.2, process 79503, waited 0.0 s for the state directory
+2026-12-09T04:28:40Z the exit check: unconfirmed
+2026-12-09T04:28:40Z window at start: yes (opened by a person)
+2026-12-09T04:28:41Z launchd's job for the agent, as looked at: launchd does not have the job; its file: passwdHome: the agent's job
+2026-12-09T04:28:41Z launchd's job for the agent: handingOver
+2026-12-09T04:28:51Z notifications: not allowed; the menu-bar icon and the window say what they would
+2026-12-09T04:28:53Z the exit check: confirmed
+2026-12-09T04:28:54Z own fixes: 1 of 1 changes made
+2026-12-09T04:29:21Z launchd's job was switched on but not loaded, and is loaded now: this process leaves, and asks it for its window
+2026-12-09T04:29:21Z started by launchd, version 0.4.2, process 80934, waited 0.0 s for the state directory
+2026-12-09T04:29:21Z the exit check: unconfirmed
+2026-12-09T04:29:22Z window at start: no (started by launchd as the agent)
+2026-12-09T04:29:27Z started by launchd, version 0.4.2-dev, process 81585, waited 0.0 s for the state directory
+2026-12-09T04:29:27Z the exit check: unconfirmed
+2026-12-09T04:29:27Z window at start: no (started by launchd as the agent)
+2026-12-09T04:29:37Z started by launchd, version 0.4.2-dev, process 82179, waited 0.0 s for the state directory
+2026-12-09T04:29:37Z the exit check: unconfirmed
+2026-12-09T04:29:37Z window at start: no (started by launchd as the agent)
+2026-12-09T04:29:43Z quitting
+2026-12-09T04:29:48Z started by launchd, version 0.4.2-dev, process 82480, waited 0.0 s for the state directory
+2026-12-09T04:29:48Z the exit check: unconfirmed
+2026-12-09T04:29:48Z window at start: no (started by launchd as the agent)
+2026-12-09T04:29:49Z started, version 0.4.2-dev, process 82594, waited 0.0 s for the state directory
+2026-12-09T04:29:49Z the exit check: unconfirmed
+2026-12-09T04:29:49Z window at start: yes (opened by a person)
+2026-12-09T04:29:49Z launchd's job for the agent, as looked at: launchd does not have the job; its file: passwdHome: the agent's job
+2026-12-09T04:29:49Z launchd's job for the agent: switchedOff
+2026-12-09T04:29:54Z launchd's job for the agent: handingOver
+2026-12-09T04:29:59Z notifications: not allowed; the menu-bar icon and the window say what they would
+2026-12-09T04:30:34Z launchd's job was switched on but not loaded, and is loaded now: this process leaves, and asks it for its window
+2026-12-09T04:30:35Z started by launchd, version 0.4.2-dev, process 84197, waited 0.0 s for the state directory
+2026-12-09T04:30:35Z the exit check: unconfirmed
+2026-12-09T04:30:35Z window at start: no (started by launchd as the agent)
+2026-12-09T04:30:45Z notifications: not allowed; the menu-bar icon and the window say what they would
+2026-12-09T04:31:02Z started, version 0.4.2-dev, process 85416, waited 0.0 s for the state directory
+2026-12-09T04:31:02Z the exit check: unconfirmed
+2026-12-09T04:31:02Z window at start: yes (opened by a person)
+2026-12-09T04:31:02Z process 85430, started for a command, leaves after 0.1 s: the agent is already running as process 85416
+2026-12-09T04:31:02Z launchd's job for the agent, as looked at: launchd does not have the job; its file: passwdHome: errno 2
+2026-12-09T04:31:02Z launchd's job for the agent: noJobFile
+2026-12-09T04:31:04Z process 85449, started by launchd, leaves after 0.1 s: the agent is already running as process 85416
+2026-12-09T04:31:07Z launchd's job for the agent, as looked at: launchd has the job; its file: launchd: the agent's job; passwdHome: errno 2
+2026-12-09T04:31:14Z launchd's job runs the agent for this state directory now: this process leaves, and asks it for its window
+2026-12-09T04:31:15Z started by launchd, version 0.4.2-dev, process 85943, waited 0.0 s for the state directory
+2026-12-09T04:31:15Z the exit check: unconfirmed
+2026-12-09T04:31:15Z window at start: no (started by launchd as the agent)
+2026-12-09T04:31:25Z notifications: not allowed; the menu-bar icon and the window say what they would
+2026-12-09T04:31:27Z started, version 0.4.2-dev, process 86368, waited 0.0 s for the state directory
+2026-12-09T04:31:27Z the exit check: unconfirmed
+2026-12-09T04:31:27Z window at start: yes (opened by a person)
+2026-12-09T04:31:27Z process 86380, started for a command, leaves after 0.2 s: the agent is already running as process 86368
+2026-12-09T04:31:27Z launchd's job for the agent, as looked at: launchd does not have the job; its file: passwdHome: errno 2
+2026-12-09T04:31:27Z launchd's job for the agent: noJobFile
+2026-12-09T04:31:29Z restoring launchd's job for the agent: written, loaded
+2026-12-09T04:31:30Z launchd's job for the agent, as looked at: launchd has the job; its file: launchd: the agent's job
+2026-12-09T04:31:30Z launchd's job runs the agent for this state directory now: this process leaves, and asks it for its window
+2026-12-09T04:31:30Z started by launchd, version 0.4.2-dev, process 86405, waited 0.0 s for the state directory
+2026-12-09T04:31:30Z the exit check: unconfirmed
+2026-12-09T04:31:30Z window at start: no (started by launchd as the agent)
+2026-12-09T04:31:40Z notifications: not allowed; the menu-bar icon and the window say what they would
+2026-12-09T04:33:12Z the exit check: confirmed
+2026-12-09T04:33:35Z the exit check: unconfirmed
+2026-12-09T04:33:49Z the exit check: confirmed
+2026-12-09T04:33:55Z the exit check: unconfirmed
+2026-12-09T04:33:55Z the exit check: confirmed
+2026-12-09T04:33:59Z the exit check: unconfirmed
+2026-12-09T04:34:14Z the exit check: confirmed
+2026-12-09T04:34:19Z the exit check: unconfirmed
+2026-12-09T04:34:37Z the exit check: confirmed
+2026-12-09T04:34:50Z handing an update to the system helper
+2026-12-09T04:34:53Z handing an update to the system helper
+2026-12-09T04:34:54Z handing an update to the system helper
+2026-12-09T04:34:59Z handing an update to the system helper
+2026-12-09T04:35:01Z handing an update to the system helper
+2026-12-09T04:35:03Z handing an update to the system helper
+2026-12-09T04:35:05Z handing an update to the system helper
+2026-12-09T04:35:07Z handing an update to the system helper
+2026-12-09T04:35:11Z handing an update to the system helper
+2026-12-09T04:35:16Z handing an update to the system helper
+2026-12-09T04:35:21Z handing an update to the system helper
+2026-12-09T04:35:27Z the exit check: unconfirmed
+2026-12-09T04:35:29Z handing an update to the system helper
+2026-12-09T04:35:32Z started by launchd, version 9.0.0, process 98042, waited 0.0 s for the state directory
+2026-12-09T04:35:32Z the exit check: unconfirmed
+2026-12-09T04:35:32Z window at start: no (started by launchd as the agent)
+2026-12-09T04:35:32Z notifications: not allowed; the menu-bar icon and the window say what they would
+2026-12-09T04:36:02Z the exit check: confirmed
+2026-12-09T04:36:42Z handing an update to the system helper
+2026-12-09T04:36:57Z the system helper does not answer: ZoneCloak freezes the protected apps itself
+2026-12-09T04:36:57Z the exit check: unconfirmed
+2026-12-09T04:37:17Z the system helper answers again and holds the protected apps
+2026-12-09T04:37:27Z the exit check: confirmed
+2026-12-09T04:38:31Z the exit check: unconfirmed
+2026-12-09T04:39:22Z the exit check: confirmed

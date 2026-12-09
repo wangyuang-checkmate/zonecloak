@@ -1,0 +1,6 @@
+zonecloak-update 1
+version=9.0.1
+sha256=7814fa29d189584caacdf7b1c2d213bcf21f9493165e6d633bc849b4e456c61d
+outcome=rolled-back
+reason=helper-start
+time=1796791035
