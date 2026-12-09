@@ -1,5 +1,5 @@
 {
-  "mode": "full",
+  "mode": "spike",
   "release_probe": false,
   "builders": [
     {
@@ -13,17 +13,17 @@
     {
       "id": "mac15",
       "runner": "macos-15",
-      "timeout": 120
+      "timeout": 40
     },
     {
       "id": "mac26",
       "runner": "macos-26",
-      "timeout": 120
+      "timeout": 40
     },
     {
       "id": "mac27",
       "runner": "xcode-27",
-      "timeout": 120
+      "timeout": 40
     }
   ],
   "sdk_grep": [
@@ -36,5 +36,14 @@
   "update_from": {
     "version": "0.4.3",
     "install_sha256": "0761f45d19c683aecca30db38199388456b34634656c8686a8aa6d842366317f"
-  }
+  },
+  "experiments": [
+    "P1",
+    "P2",
+    "P3",
+    "P4",
+    "P5",
+    "P6"
+  ],
+  "spike_budget": 900
 }
