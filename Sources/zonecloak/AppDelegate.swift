@@ -394,8 +394,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         guard request.wantsFacts else { return completion("") }
         // The pictures are named as the gallery names its shots: about-<lang>[-dark].
-        var name = "about-" + ((aboutLanguage ?? agent.language) == .zhHans ? "zh" : "en")
-        if request.dark { name += "-dark" }
+        let name = "about-" + ((aboutLanguage ?? agent.language) == .zhHans ? "zh" : "en") + (request.dark ? "-dark" : "")
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
             MainActor.assumeIsolated {
                 completion(self?.aboutWindow.facts(name: name) ?? "{}")
