@@ -21,8 +21,32 @@ struct DNSFollowDone {
     var look: DNSFollowLook
     /// Steps networksetup said it took.
     var carried = 0
-    /// The services read again after a restore's writes (the look's own reading when none was made).
-    var after: FixFacts
+    /// A restore: the services read again after its writes (made even when it had none), under
+    /// `dnsWriteLock`. `nil` when no such reading could be made (a tool failed or the stop's time
+    /// ran out, or the lock could not be had): nothing is forgotten on it, and every setting stays
+    /// on record to be put back later. An apply: the look's own reading.
+    var after: FixFacts?
+}
+
+/// Closed once, by the helper's stop (`restoreDNSFollowOnStop`), before it reads the services:
+/// from then on no write of the fix's own (an apply) starts, so none can land after the stop put
+/// the settings back and forgot them. Checked before each apply step, while holding
+/// `dnsWriteLock`. Restore writes go on: they only put originals back.
+final class DNSWriteGate: @unchecked Sendable {
+    private let lock = NSLock()
+    private var closed = false
+
+    func close() {
+        lock.lock()
+        closed = true
+        lock.unlock()
+    }
+
+    var isClosed: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return closed
+    }
 }
 
 /// The system DNS following the VPN (0.4.4, U21 §2C): an opt-in fix of the helper's, decided by
@@ -84,16 +108,38 @@ extension Helper {
     /// At the stop (`Helper.stop`), on the core queue: every recorded setting goes back, whatever
     /// the mode, an update's swap included. The helper that starts next may be one from before the
     /// fix (an update rolled back): it keeps the record (`HelperOriginals.unknownItems`) and never
-    /// puts it back, and DNS pointing at a resolver that stopped cuts the Mac off. Blocking, with
-    /// short limits: launchd waits for the end only so long. Writes under way on the fixes queue
-    /// end first (`dnsWriteLock`); a look that has not reached its writes never does, as the helper
-    /// ends before the core queue answers it.
+    /// puts it back, and DNS pointing at a resolver that stopped cuts the Mac off. Settings left to
+    /// the user (`leftAlone`) have nothing to put back and stay the user's on record.
+    ///
+    /// In this order (review: the stop read the services while a look's write was under way, forgot
+    /// the entry on that reading, and the write landed after it):
+    /// 1. the gate closes (`dnsWriteGate`): no apply write of a look starts from here on;
+    /// 2. `dnsWriteLock` is taken, waiting at most `DNSFollow.stopLockWait` for a write under way;
+    /// 3. under it the services are read, the restore decided, written and read again, and the
+    ///    record updated on that last reading alone.
+    /// Without the lock (a write did not end in time) the restore is still written, but nothing is
+    /// forgotten: a write may land after the reading, and the record must outlive it.
+    /// Blocking, all of it within `DNSFollow.stopBudget` seconds: launchd waits for the end only
+    /// so long. What the time does not allow stays on record for the next start.
     func restoreDNSFollowOnStop() {
         dispatchPrecondition(condition: .onQueue(core))
-        guard mode == .daemon, !record.originals.dnsServers.isEmpty else { return }
-        let services = FixReading.networkServices(ipv6: false, dns: true, timeout: 5)
-        guard let look = decideDNSFollow(services: services, stopping: true) else { return }
-        finishDNSFollow(carryOutDNSFollow(look, timeout: 5, waitForWrites: 10))
+        guard mode == .daemon else { return }
+        dnsWriteGate.close()
+        guard !record.originals.dnsServers.isEmpty else { return }
+        let deadline = Date().addingTimeInterval(DNSFollow.stopBudget)
+        let locked = dnsWriteLock.lock(before: Date().addingTimeInterval(DNSFollow.stopLockWait))
+        defer { if locked { dnsWriteLock.unlock() } }
+        let services = FixReading.networkServices(ipv6: false, dns: true, timeout: 5, deadline: deadline)
+        guard let look = decideDNSFollow(services: services, stopping: true) else {
+            log.write("dns-follow: the services could not be read at the stop: the settings stay on record")
+            return
+        }
+        var done = writeDNSFollow(look, timeout: 5, deadline: deadline)
+        if !locked {
+            done.after = nil
+            log.write("dns-follow: a write was still under way at the stop: the settings stay on record")
+        }
+        finishDNSFollow(done)
     }
 
     /// On the core queue: marks the settings the user changed while the fix stood (never written
@@ -103,10 +149,14 @@ extension Helper {
         dispatchPrecondition(condition: .onQueue(core))
         guard let services = services else { return nil }
         let physical = services.filter(\.physical)
+        // Also forgets the fix's earlier values once its last one reads as written, and an entry
+        // whose service reads as its original with nothing of the fix's left: saved at once.
         let reconciled = DNSFollow.reconcile(originals: record.originals, services: physical)
-        if reconciled.leftAlone > 0 {
+        if reconciled.originals != record.originals {
             record.originals = reconciled.originals
             saveRecord()
+        }
+        if reconciled.leftAlone > 0 {
             log.write("dns-follow: \(reconciled.leftAlone) setting(s) changed by someone else: left alone")
         }
         let input = DNSFollowInput(now: now, wanted: fixState.isWanted(.systemDNSFollowsVPN), protectionEnabled: record.enabled,
@@ -137,20 +187,38 @@ extension Helper {
         return look
     }
 
-    /// Carries a look's steps out (`networksetup -setdnsservers`, a fixed argument list, no shell)
-    /// while holding `dnsWriteLock`, and after a restore's writes reads the services again.
-    /// Blocking: on the fixes queue, or on the core queue at the stop alone.
+    /// Carries a look out while holding `dnsWriteLock` (`writeDNSFollow`): an apply's steps, or a
+    /// restore's steps and the reading after them, made under the lock even when the restore has
+    /// no step, so that what is forgotten goes by a reading no write of the fix's can follow.
+    /// Blocking: on the fixes queue.
     func carryOutDNSFollow(_ look: DNSFollowLook, timeout: Double, waitForWrites: Double) -> DNSFollowDone {
-        var done = DNSFollowDone(look: look, after: look.current)
-        guard !look.steps.isEmpty else { return done }
+        guard !look.steps.isEmpty || look.restore != nil else { return DNSFollowDone(look: look, after: look.current) }
         let locked = dnsWriteLock.lock(before: Date().addingTimeInterval(waitForWrites))
+        defer { if locked { dnsWriteLock.unlock() } }
+        var done = writeDNSFollow(look, timeout: timeout)
+        // No lock: the stop holds it, or a write never ended. No reading is sure then.
+        if !locked, look.restore != nil { done.after = nil }
+        return done
+    }
+
+    /// The writes of a look (`networksetup -setdnsservers`, a fixed argument list, no shell), each
+    /// within `timeout` and what is left before `deadline`, and for a restore the services read
+    /// again after them. The caller holds `dnsWriteLock`, or gave up waiting for it. An apply's
+    /// step is not started once the gate is closed (`dnsWriteGate`: the helper is stopping and
+    /// puts the settings back). Blocking.
+    func writeDNSFollow(_ look: DNSFollowLook, timeout: Double, deadline: Date? = nil) -> DNSFollowDone {
+        var done = DNSFollowDone(look: look, after: look.current)
+        let applying: Bool
+        if case .apply = look.decision { applying = true } else { applying = false }
         for step in look.steps {
+            if applying && dnsWriteGate.isClosed { break }
+            guard let limit = DNSFollow.timeLimit(timeout, deadline: deadline) else { break }
             guard let command = HelperFixes.command(for: step) else { continue }
-            if FixReading.execute(command, log: log, timeout: timeout) { done.carried += 1 }
+            if FixReading.execute(command, log: log, timeout: limit) { done.carried += 1 }
         }
-        if locked { dnsWriteLock.unlock() }
-        if look.restore != nil, let services = FixReading.networkServices(ipv6: false, dns: true, timeout: timeout) {
-            done.after = FixFacts(networkServices: services, uplinkHasIPv4: false)
+        if look.restore != nil {
+            done.after = FixReading.networkServices(ipv6: false, dns: true, timeout: timeout, deadline: deadline)
+                .map { FixFacts(networkServices: $0, uplinkHasIPv4: false) }
         }
         return done
     }
@@ -168,17 +236,20 @@ extension Helper {
             line = "dns-follow: applied source=\(source.rawValue) services=\(done.carried)" + (failed > 0 ? " failed=\(failed)" : "")
         case .restore(let reason):
             var kept = 0
-            if let plan = look.restore {
-                // Forgotten: what reads as its original now, and what is the user's (changed since,
-                // or left alone while the fix stood). A setting still holding the fix's value (a
-                // write failed) or that cannot be read stays on record, to be tried at the next look.
-                let remaining = HelperFixes.fixRecord(originals: record.originals, current: done.after)
-                let settled = HelperFixes.settled(record: remaining, current: done.after, fixes: [.systemDNSFollowsVPN])
+            if let plan = look.restore, let after = done.after {
+                // Forgotten: what reads as its original after the writes. What is the user's
+                // (changed since, or left alone while the fix stood) is forgotten only when the fix
+                // was turned off or protection was (`DNSFollowRestoreReason.forgetsUsersSettings`),
+                // and kept as the user's otherwise. A setting still holding a value of the fix's (a
+                // write failed) or that cannot be read stays on record, to be tried at the next look;
+                // so does everything when there is no sure reading after the writes.
+                let remaining = HelperFixes.fixRecord(originals: record.originals, current: after)
+                let settled = HelperFixes.settled(record: remaining, current: after, fixes: [.systemDNSFollowsVPN])
                 let before = record.originals
-                kept = DNSFollow.finishRestore(plan, settled: settled, originals: &record.originals)
+                kept = DNSFollow.finishRestore(plan, settled: settled, originals: &record.originals, reason: reason)
                 if record.originals != before { saveRecord() }
             }
-            let notBack = record.originals.dnsServers.count
+            let notBack = record.originals.dnsServers.values.filter { !$0.leftAlone }.count
             line = "dns-follow: restored reason=\(reason.rawValue) services=\(done.carried) kept=\(kept)"
                 + (notBack > 0 ? " notBack=\(notBack)" : "")
         case .wait(let reason):

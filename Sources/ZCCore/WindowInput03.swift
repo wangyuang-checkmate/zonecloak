@@ -162,8 +162,9 @@ public struct WindowInput03: Sendable {
     /// `AgentService.exitCountry`, 0.4.4): the leak test compares what points at the real country
     /// with it. `nil` while none is confirmed; nothing is then judged a difference.
     public var exitCountry: String?
-    /// The system DNS fix stopped being in effect while still wanted (0.4.4,
-    /// `ProtectionAgent.dnsFollowRow`): the row says the settings were put back.
+    /// The system DNS fix stopped being in effect while still wanted because the tunnel stopped
+    /// carrying the route, as the helper's lock says (0.4.4, `ProtectionAgent.dnsFollowRow`): the
+    /// row says the VPN dropped and the settings were put back.
     public var dnsFollowDropped = false
     /// The helper is of a version that knows the system DNS fix (`DNSFollow.helperKnowsFix`): only
     /// then is the fix offered while it is off. A helper that reports it knows it whatever this says.

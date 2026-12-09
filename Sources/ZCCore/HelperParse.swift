@@ -181,16 +181,18 @@ public enum NetworkSetupParse {
     }
 
     /// The `networksetup` arguments that give a service this DNS setting: "Empty" for none set by
-    /// hand, which brings back the network's. None (`[]`) for a list that is empty, longer than
-    /// `DNSFollow.maxServers` or holds anything but addresses, and for a service name networksetup
-    /// could take for an option.
+    /// hand, which brings back the network's. Any number of servers, as the user may have set by
+    /// hand and a restore puts back (the fix's own targets are at most `DNSFollow.maxServers`,
+    /// `DNSFollow.chooseTarget`). None (`[]`) for a list that is empty or holds anything but
+    /// addresses, and for a service name networksetup could take for an option: the fix then
+    /// never writes over that service's setting (`DNSFollow.steps`).
     public static func dnsArguments(setting: DNSSetting, service: String) -> [String] {
         guard !service.isEmpty, !service.hasPrefix("-") else { return [] }
         switch setting {
         case .automatic:
             return ["-setdnsservers", service, "Empty"]
         case .manual(let servers):
-            guard (1...DNSFollow.maxServers).contains(servers.count), servers.allSatisfy({ IPAddress($0) != nil }) else { return [] }
+            guard !servers.isEmpty, servers.allSatisfy({ IPAddress($0) != nil }) else { return [] }
             return ["-setdnsservers", service] + servers
         }
     }

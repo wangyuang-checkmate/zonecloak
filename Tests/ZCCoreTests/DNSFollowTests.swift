@@ -335,20 +335,20 @@ final class DNSFollowTests: XCTestCase {
         XCTAssertEqual(DNSFollow.decide(held(t0 + 15), memory: memory).0, .wait(.verifying))
         let (restored, afterRestore) = DNSFollow.decide(held(t0 + 16), memory: memory)
         XCTAssertEqual(restored, .restore(.notAnswering))
-        XCTAssertEqual(afterRestore.holdUntil, t0 + 16 + DNSFollow.hold)
+        XCTAssertEqual(afterRestore.holdUntil, .infinity, "no end in time: only a change ends it")
         memory = afterRestore
         // Put back: the system asks the provider again. Nothing is applied while the hold lasts.
         func back(_ at: Timestamp, router: String = "192.0.2.1") -> DNSFollowInput {
             input(now: at, network: network(router: router, dns: ["192.0.2.53"]))
         }
-        for at in [t0 + 20, t0 + 300, t0 + 600] {
+        for at in [t0 + 20, t0 + 300, t0 + 600, t0 + 16 + DNSFollow.hold, t0 + 86_400] {
             let (decision, next) = DNSFollow.decide(back(at), memory: memory)
             XCTAssertEqual(decision, .wait(.holding), "\(at - t0)")
             memory = next
         }
-        // Another network ends it; so does its time.
+        // Another network ends it; its time alone does not (review: a silent resolver pointed at
+        // again every hold period).
         XCTAssertEqual(DNSFollow.decide(back(t0 + 601, router: "192.0.2.254"), memory: memory).0, .wait(.settling))
-        XCTAssertEqual(DNSFollow.decide(back(t0 + 16 + DNSFollow.hold), memory: memory).0, .wait(.settling))
         XCTAssertEqual(DNSFollow.verifyGrace, 15)
         XCTAssertEqual(DNSFollow.hold, 600)
     }
@@ -360,8 +360,8 @@ final class DNSFollowTests: XCTestCase {
                          originals: [wifiName: entry(.automatic)])
         let (decision, next) = DNSFollow.decide(made, memory: memory)
         XCTAssertEqual(decision, .restore(.notAnswering))
-        XCTAssertEqual(next.holdUntil, t0 + DNSFollow.hold)
-        XCTAssertEqual(next.holdListeners, ["127.0.0.1"])
+        XCTAssertEqual(next.holdUntil, .infinity)
+        XCTAssertEqual(next.holdListeners, DNSFollow.listenerKeys([rootClient]))
         XCTAssertNotNil(next.holdNetwork)
         // Nothing of the fix's on record (the user set the loopback server himself): nothing to put back.
         let own = input(environment: tunnelLocalDNS, globalDNS: ["127.0.0.1"], fakeIP: false, services: [wifi(.manual(["127.0.0.1"]))])
@@ -372,7 +372,7 @@ final class DNSFollowTests: XCTestCase {
         var memory = settled
         memory.holdUntil = t0 + 500
         memory.holdNetwork = network()
-        memory.holdListeners = ["127.0.0.1"]
+        memory.holdListeners = DNSFollow.listenerKeys([rootClient])
         XCTAssertEqual(DNSFollow.decide(input(), memory: memory).0, .wait(.holding))
         // The fix's own writes change the DNS servers alone: that is no other network.
         XCTAssertEqual(DNSFollow.decide(input(network: network(dns: ["127.0.0.1"])), memory: memory).0, .wait(.holding))
@@ -515,7 +515,9 @@ final class DNSFollowTests: XCTestCase {
         let plan = DNSFollow.restorePlan(originals: originals, current: current)
         XCTAssertEqual(plan.steps, [])
         XCTAssertEqual(plan.conflicts.map(\.target), [.dnsServers(service: ethernetName)])
-        let kept = DNSFollow.finishRestore(plan, settled: [], originals: &originals)
+        // Turned off: the user's own now, forgotten. (While the fix stays wanted they are kept as
+        // the user's instead: DNSFollowFixTests.testTheUsersSettingIsForgottenOnlyWhenTheFixIsTurnedOffOrProtectionGoesOff.)
+        let kept = DNSFollow.finishRestore(plan, settled: [], originals: &originals, reason: .notWanted)
         XCTAssertEqual(kept, 2)
         XCTAssertTrue(originals.dnsServers.isEmpty, "the user's own now: forgotten")
     }
@@ -653,24 +655,26 @@ final class DNSFollowTests: XCTestCase {
     // MARK: - The window's memory of the row
 
     func testTheRowSaysRestoredOnlyAfterTheFixWasSeenInEffect() {
+        // The helper's lock with the tunnel gone (the reason the helper restores on as a drop).
+        let gone = LockState(frozen: true, reasons: [.noTunnel], since: t0)
         var row = DNSFollowRowMemory()
-        row.observe(.pending)
+        row.observe(.pending, lock: gone)
         XCTAssertFalse(row.dropped, "waiting, never in effect")
-        row.observe(.applied)
+        row.observe(.applied, lock: gone)
         XCTAssertFalse(row.dropped)
-        row.observe(.pending)
+        row.observe(.pending, lock: gone)
         XCTAssertTrue(row.dropped)
-        row.observe(.pending)
+        row.observe(.pending, lock: gone)
         XCTAssertTrue(row.dropped)
-        row.observe(.applied)
+        row.observe(.applied, lock: gone)
         XCTAssertFalse(row.dropped)
-        row.observe(nil)
+        row.observe(nil, lock: gone)
         XCTAssertFalse(row.dropped)
-        row.observe(.pending)
+        row.observe(.pending, lock: gone)
         XCTAssertFalse(row.dropped, "turned off and on again: waiting")
-        row.observe(.applied)
-        row.observe(.cannotOnThisMac)
-        row.observe(.pending)
+        row.observe(.applied, lock: gone)
+        row.observe(.cannotOnThisMac, lock: gone)
+        row.observe(.pending, lock: gone)
         XCTAssertFalse(row.dropped)
     }
 

@@ -558,10 +558,14 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
     }
 
     /// Records the DNS setting of one service before the system DNS fix changes it (0.4.4): the
-    /// original only when there is no entry, never over one; with an entry, only the value the fix
-    /// sets now. A change back to the original leaves nothing of the fix's, and the entry goes.
-    /// Never for a service whose entry is a later version's (`dnsUnreadable`). Returns whether
-    /// the record changed (it is then saved before the write).
+    /// original only when there is no entry, never over one; with an entry, the value the fix sets
+    /// now, the one it set before kept among the earlier ones (`DNSFollowEntry.earlierOurs`) until
+    /// a reading shows the new one in place: a write that fails leaves the earlier one on the
+    /// service, and that is still the fix's own. A change back to the original keeps the entry
+    /// too: it goes only once a reading shows the original (`DNSFollow.reconcile`, a restore),
+    /// never before the write. Never for a service whose entry is a later version's
+    /// (`dnsUnreadable`), nor one the user changed while the fix stood (`leftAlone`). Returns
+    /// whether the record changed (it is then saved before the write).
     @discardableResult
     public mutating func keepDNS(service: String, original: DNSSetting, ours: DNSSetting, at time: Timestamp) -> Bool {
         guard dnsUnreadable[service] == nil else { return false }
@@ -572,15 +576,19 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
             dnsServers[service] = DNSFollowEntry(original: original, ours: ours, at: time)
             return true
         }
-        guard entry.ours != ours else { return false }
-        if entry.original == ours {
-            dnsServers[service] = nil
-        } else {
-            entry.ours = ours
-            dnsServers[service] = entry
-        }
+        guard !entry.leftAlone, entry.ours != ours else { return false }
+        var earlier = entry.earlierOurs.filter { $0 != ours && $0 != entry.ours }
+        earlier.append(entry.ours)
+        // The oldest go first past a bound no real run reaches (a target changes a few times a
+        // day): the latest values are the ones a failed write can have left in place.
+        entry.earlierOurs = Array(earlier.suffix(HelperOriginals.maxEarlierDNS))
+        entry.ours = ours
+        dnsServers[service] = entry
         return true
     }
+
+    /// The most earlier values of the fix's an entry keeps (`keepDNS`).
+    static let maxEarlierDNS = 8
 
     public mutating func forgetDNS(service: String) {
         dnsServers[service] = nil

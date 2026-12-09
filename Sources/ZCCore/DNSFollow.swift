@@ -113,6 +113,11 @@ public struct DNSFollowEntry: Equatable, Codable, Sendable, CustomStringConverti
     public var original: DNSSetting
     /// What the fix set last.
     public var ours: DNSSetting
+    /// What the fix set before `ours`, oldest first, for as long as no reading has shown `ours` in
+    /// place: a write that failed or has not ended leaves one of these on the service, and it is
+    /// the fix's own, never the user's (`DNSFollow.reconcile`, `HelperFixes.fixRecord`). Emptied
+    /// once the service reads as `ours`.
+    public var earlierOurs: [DNSSetting] = []
     /// When the original was recorded.
     public var at: Timestamp
     /// The user changed the setting while the fix stood (`DNSFollow.reconcile`): it is the user's
@@ -129,7 +134,7 @@ public struct DNSFollowEntry: Equatable, Codable, Sendable, CustomStringConverti
     }
 
     private enum CodingKeys: String, CodingKey, CaseIterable {
-        case original, ours, at, leftAlone
+        case original, ours, earlierOurs, at, leftAlone
     }
 
     private static let knownKeys = Set(CodingKeys.allCases.map(\.rawValue))
@@ -138,22 +143,37 @@ public struct DNSFollowEntry: Equatable, Codable, Sendable, CustomStringConverti
         let container = try decoder.container(keyedBy: CodingKeys.self)
         original = try container.decode(DNSSetting.self, forKey: .original)
         ours = try container.decode(DNSSetting.self, forKey: .ours)
+        earlierOurs = try container.decodeIfPresent([DNSSetting].self, forKey: .earlierOurs) ?? []
         at = try container.decode(Timestamp.self, forKey: .at)
         leftAlone = try container.decodeIfPresent(Bool.self, forKey: .leftAlone) ?? false
         unknownFields = UnknownKeys.read(from: decoder, known: DNSFollowEntry.knownKeys)
     }
 
-    // "leftAlone" only when it holds: an entry is otherwise the same bytes whoever wrote it.
+    // "leftAlone" only when it holds, "earlierOurs" only when there are any: an entry is
+    // otherwise the same bytes whoever wrote it.
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(original, forKey: .original)
         try container.encode(ours, forKey: .ours)
+        if !earlierOurs.isEmpty { try container.encode(earlierOurs, forKey: .earlierOurs) }
         try container.encode(at, forKey: .at)
         if leftAlone { try container.encode(true, forKey: .leftAlone) }
         try UnknownKeys.write(unknownFields, to: encoder, known: DNSFollowEntry.knownKeys)
     }
 
-    public var description: String { "DNS entry (was \(original), ours \(ours)\(leftAlone ? ", left alone" : ""))" }
+    public var description: String {
+        "DNS entry (was \(original), ours \(ours)" + (earlierOurs.isEmpty ? "" : ", \(earlierOurs.count) earlier")
+            + (leftAlone ? ", left alone" : "") + ")"
+    }
+
+    /// Every value the fix has written that may still be in place: the earlier ones and `ours`.
+    public var allOurs: [DNSSetting] { earlierOurs + [ours] }
+
+    /// Whether a service that reads `found` holds a value of the fix's.
+    func holdsOurs(_ found: DNSSetting) -> Bool {
+        let found = found.normalized
+        return allOurs.contains { $0.normalized == found }
+    }
     public var customMirror: Mirror { Mirror(self, children: []) }
 }
 
@@ -176,6 +196,13 @@ public enum DNSFollowRestoreReason: String, Equatable, Sendable, CaseIterable {
     case resolverGone
     /// The resolver answered with real addresses, or not within `DNSFollow.verifyGrace`.
     case notAnswering
+
+    /// Whether the settings the user changed while the fix stood (`leftAlone`) are forgotten with
+    /// this restore: only when the fix is turned off or protection is (the user's own word that the
+    /// fix is to start afresh), never while the fix stays wanted. A drop of the tunnel, a resolver
+    /// that went or did not answer, and a stop of the helper (a restart, an update, a reboot) keep
+    /// them the user's: forgotten then, the next apply would write over the user's own choice.
+    public var forgetsUsersSettings: Bool { self == .notWanted || self == .protectionOff }
 }
 
 /// Why nothing is written now.
@@ -285,10 +312,14 @@ public struct DNSFollowMemory: Equatable, Sendable, CustomStringConvertible, Cus
     public var applies: [Timestamp] = []
     /// Since when the target has been in place without a word that it answers.
     public var verifyingSince: Timestamp?
-    /// Nothing is applied before this, unless the network or the resolvers change.
+    /// Nothing is applied before this, unless the network or the resolvers change. Infinite after a
+    /// target that did not answer: only another network or other resolvers end that hold (or the
+    /// fix turned off and on), never time alone; a resolver that never answers is pointed at once
+    /// per network and resolver, not once every hold period.
     public var holdUntil: Timestamp?
     public var holdNetwork: NetworkSignature?
-    /// The addresses resolvers on this Mac listened on when the hold began.
+    /// The resolvers on this Mac when the hold began, address and process (`DNSFollow.listenerKeys`):
+    /// a client that starts again is another process, and ends the hold.
     public var holdListeners: [String]?
     /// The fix was in effect at least once since it was last wanted.
     public var seenInEffect = false
@@ -298,7 +329,8 @@ public struct DNSFollowMemory: Equatable, Sendable, CustomStringConvertible, Cus
     public init() {}
 
     /// Call after carrying out the steps of an apply. `DNSFollow.failuresBeforeCannot` failures in a
-    /// row are cannot-on-this-Mac and hold off; one that takes ends the count.
+    /// row are cannot-on-this-Mac and hold off for `DNSFollow.hold` seconds (a write that does not
+    /// take points nothing anywhere: trying again later costs nothing); one that takes ends the count.
     public mutating func noteWrites(failed: Bool, input: DNSFollowInput) {
         guard failed else {
             failures = 0
@@ -308,10 +340,11 @@ public struct DNSFollowMemory: Equatable, Sendable, CustomStringConvertible, Cus
         if failures >= DNSFollow.failuresBeforeCannot { startHold(input) }
     }
 
-    mutating func startHold(_ input: DNSFollowInput) {
-        holdUntil = input.now + DNSFollow.hold
+    /// `untilChange`: no end in time (a target that did not answer).
+    mutating func startHold(_ input: DNSFollowInput, untilChange: Bool = false) {
+        holdUntil = untilChange ? .infinity : input.now + DNSFollow.hold
         holdNetwork = input.network
-        holdListeners = DNSFollow.listenerAddresses(input.listeners)
+        holdListeners = DNSFollow.listenerKeys(input.listeners)
         readySince = nil
         verifyingSince = nil
     }
@@ -330,21 +363,32 @@ public struct DNSFollowMemory: Equatable, Sendable, CustomStringConvertible, Cus
     public var customMirror: Mirror { Mirror(self, children: []) }
 }
 
-/// The window's memory of the row (`ProtectionAgent`): "restored" only after the fix was seen in
-/// effect and stopped being in effect while still wanted.
+/// The window's memory of the row (`ProtectionAgent`): "restored because the VPN stopped carrying
+/// all traffic" (`fnDNSFollowRestored`) only after the fix was seen in effect, stopped being in
+/// effect while still wanted, and the helper's own lock in the same status names a reason of the
+/// route (offline, no tunnel, a proxy only, the route not known): the conditions the helper
+/// restores on as `tunnelDropped` (`DaemonVPNPolicy.routeIsNoTunnel`). Any other restore (the
+/// resolver answered for real or not at all) happens with the tunnel carrying the route, and the
+/// row says "waiting". The status carries no new field for it: a 0.4.3 agent decodes it strictly.
 public struct DNSFollowRowMemory: Equatable, Sendable {
     private var seenApplied = false
     public private(set) var dropped = false
 
+    /// The lock's reasons that say the tunnel does not carry the default route.
+    static let routeReasons = Set(DaemonVPNPolicy.routeIsNoTunnel.map(LockReason.init))
+
     public init() {}
 
-    public mutating func observe(_ status: FixStatus?) {
+    /// `lock` is the helper's lock from the same status (`HelperStatus.lock`); `nil`: not known,
+    /// and then no drop is said.
+    public mutating func observe(_ status: FixStatus?, lock: LockState? = nil) {
         switch status {
         case .applied?:
             seenApplied = true
             dropped = false
         case .pending?:
-            dropped = seenApplied
+            let routeGone = lock.map { !DNSFollowRowMemory.routeReasons.isDisjoint(with: $0.reasons) } ?? false
+            dropped = seenApplied && routeGone
         default:
             seenApplied = false
             dropped = false
@@ -364,6 +408,21 @@ public enum DNSFollow {
     /// What networksetup is given at most.
     public static let maxServers = 3
     public static let failuresBeforeCannot = 3
+    /// The most the restore at the helper's stop takes in all (`Helper.restoreDNSFollowOnStop`):
+    /// launchd kills a job 20 s after SIGTERM unless its ExitTimeOut says otherwise, and the
+    /// helper's job sets none; the apps are let go on before it.
+    public static let stopBudget: Double = 12
+    /// Of that, the most the stop waits for a write under way to end (`dnsWriteLock`).
+    public static let stopLockWait: Double = 5
+
+    /// The time limit for one tool: `timeout`, cut to what is left before `deadline`; `nil` when
+    /// too little is left to run one (under half a second).
+    public static func timeLimit(_ timeout: Double, deadline: Date?, now: Date = Date()) -> Double? {
+        guard let deadline = deadline else { return timeout }
+        let left = deadline.timeIntervalSince(now)
+        guard left >= 0.5 else { return nil }
+        return min(timeout, left)
+    }
     /// The first version whose helper knows the fix.
     static let firstVersion = (0, 4, 4)
 
@@ -373,12 +432,16 @@ public enum DNSFollow {
     public static func decide(_ input: DNSFollowInput, memory: DNSFollowMemory) -> (DNSFollowDecision, DNSFollowMemory) {
         var memory = memory
         memory.applies = memory.applies.filter { input.now - $0 < window }
-        let entries = !input.originals.isEmpty
+        // Something of the fix's to put back. The settings left to the user (`leftAlone`) have
+        // nothing to put back: they count only for a restore that forgets them (turned off,
+        // protection off), so that it happens and forgets them.
+        let entries = input.originals.values.contains { !$0.leftAlone }
 
         func stand(_ reason: DNSFollowRestoreReason, otherwise wait: DNSFollowWaitReason) -> (DNSFollowDecision, DNSFollowMemory) {
             memory.readySince = nil
             memory.verifyingSince = nil
-            return (entries ? .restore(reason) : .wait(wait), memory)
+            let restore = entries || (reason.forgetsUsersSettings && !input.originals.isEmpty)
+            return (restore ? .restore(reason) : .wait(wait), memory)
         }
 
         if input.stopping { return stand(.helperStopping, otherwise: .notWanted) }
@@ -406,7 +469,7 @@ public enum DNSFollow {
             } else {
                 otherNetwork = false
             }
-            let otherListeners = memory.holdListeners.map { $0 != listenerAddresses(input.listeners) } ?? false
+            let otherListeners = memory.holdListeners.map { $0 != listenerKeys(input.listeners) } ?? false
             if input.now >= until || otherNetwork || otherListeners {
                 // Ended: the conditions settle anew.
                 memory.endHold()
@@ -426,13 +489,13 @@ public enum DNSFollow {
                 memory.seenInEffect = true
                 return (.wait(.inEffect), memory)
             case false?:
-                memory.startHold(input)
+                memory.startHold(input, untilChange: true)
                 return (entries ? .restore(.notAnswering) : .wait(.holding), memory)
             case nil:
                 let since = memory.verifyingSince ?? input.now
                 memory.verifyingSince = since
                 if input.now - since > verifyGrace {
-                    memory.startHold(input)
+                    memory.startHold(input, untilChange: true)
                     return (entries ? .restore(.notAnswering) : .wait(.holding), memory)
                 }
                 return (.wait(.verifying), memory)
@@ -535,9 +598,10 @@ public enum DNSFollow {
         listeners.contains { onThisMac($0.address) && $0.uid != 0 }
     }
 
-    /// The addresses resolvers on this Mac listen on, sorted, once each.
-    static func listenerAddresses(_ listeners: [ResolverListener]) -> [String] {
-        Array(Set(listeners.filter { onThisMac($0.address) }.map(\.address))).sorted()
+    /// The resolvers on this Mac as a hold compares them: address and process, sorted, once each.
+    /// Never logged (the process is the user's).
+    static func listenerKeys(_ listeners: [ResolverListener]) -> [String] {
+        Array(Set(listeners.filter { onThisMac($0.address) }.map { "\($0.address) \($0.pid)" })).sorted()
     }
 
     /// The fix's own writes change the DNS servers alone: that is no other network.
@@ -548,10 +612,17 @@ public enum DNSFollow {
         return a == b
     }
 
-    /// The physical services the fix may write: readable, not a later version's.
+    /// The physical services the fix may write: readable, not a later version's, and only where
+    /// what a restore would put back (the recorded original, else the setting found) has a command
+    /// that puts it back (`NetworkSetupParse.dnsArguments`). A setting that could not be put back
+    /// is never written over.
     private static func usableServices(_ input: DNSFollowInput) -> [FixFacts.NetworkService] {
-        input.services.filter { $0.physical && $0.dns != nil && !input.laterServices.contains($0.name) }
-            .sorted { $0.name < $1.name }
+        input.services.filter { service in
+            guard service.physical, let found = service.dns, !input.laterServices.contains(service.name) else { return false }
+            let back = input.originals[service.name]?.original ?? found
+            return !NetworkSetupParse.dnsArguments(setting: back, service: service.name).isEmpty
+        }
+        .sorted { $0.name < $1.name }
     }
 
     private static func plannedServices(_ target: [String], _ input: DNSFollowInput) -> [FixFacts.NetworkService] {
@@ -562,15 +633,27 @@ public enum DNSFollow {
 
     // MARK: Originals and restore
 
-    /// Marks the entries whose service now holds neither the fix's value nor the original: the
-    /// user's choice, never written again (`leftAlone`). Returns how many were marked now.
+    /// Takes in what the services read now, before each decision:
+    /// - one that holds the fix's last value: the write took, and the earlier values it wrote are
+    ///   no longer in place (forgotten); when that last value is the original itself (the target
+    ///   became the user's own servers), nothing of the fix's is left, and the entry goes: only a
+    ///   reading that shows the original removes an entry;
+    /// - one that holds neither a value the fix wrote (the last or an earlier one, whose write may
+    ///   have failed) nor the original: the user's choice, never written again (`leftAlone`).
+    /// Returns how many were marked now; the caller saves `originals` whenever they changed.
     public static func reconcile(originals: HelperOriginals, services: [FixFacts.NetworkService])
         -> (originals: HelperOriginals, leftAlone: Int) {
         var out = originals
         var marked = 0
         for (name, entry) in originals.dnsServers where !entry.leftAlone {
             guard let found = services.first(where: { $0.name == name && $0.physical })?.dns?.normalized else { continue }
-            if found != entry.ours.normalized && found != entry.original.normalized {
+            if found == entry.ours.normalized {
+                if entry.original.normalized == found {
+                    out.forgetDNS(service: name)
+                } else if !entry.earlierOurs.isEmpty {
+                    out.dnsServers[name]?.earlierOurs = []
+                }
+            } else if !entry.holdsOurs(found) && found != entry.original.normalized {
                 out.markDNSLeftAlone(service: name)
                 marked += 1
             }
@@ -588,23 +671,28 @@ public enum DNSFollow {
     }
 
     /// Call after the steps of `plan` with the targets read again as their originals
-    /// (`HelperFixes.settled`). Forgets those, and every setting that is the user's now (changed
-    /// since, or left alone while the fix stood); an unreadable one stays on record. Returns how
-    /// many were the user's, for the log.
+    /// (`HelperFixes.settled`, from a reading made after the writes). Forgets those. The settings
+    /// that are the user's (changed since the plan's reading, or left alone while the fix stood)
+    /// are forgotten only by a restore whose `reason` forgets them (`forgetsUsersSettings`: the fix
+    /// turned off, protection off); any other restore, and one that does not say why, keeps them
+    /// the user's (`leftAlone`), never written while the fix stays wanted. An unreadable one stays
+    /// on record. Returns how many were the user's, for the log.
     @discardableResult
-    public static func finishRestore(_ plan: FixRestore, settled: [FixTarget], originals: inout HelperOriginals) -> Int {
+    public static func finishRestore(_ plan: FixRestore, settled: [FixTarget], originals: inout HelperOriginals,
+                                     reason: DNSFollowRestoreReason? = nil) -> Int {
+        let forgetUsers = reason?.forgetsUsersSettings ?? false
         var users = 0
         for target in settled {
             if case .dnsServers(let service) = target { originals.forgetDNS(service: service) }
         }
         for conflict in plan.conflicts {
-            if case .dnsServers(let service) = conflict.target {
-                originals.forgetDNS(service: service)
-                users += 1
-            }
+            guard case .dnsServers(let service) = conflict.target, originals.dnsServers[service] != nil else { continue }
+            if forgetUsers { originals.forgetDNS(service: service) } else { originals.markDNSLeftAlone(service: service) }
+            users += 1
         }
         for (service, entry) in originals.dnsServers where entry.leftAlone {
-            originals.forgetDNS(service: service)
+            if plan.conflicts.contains(where: { $0.target == .dnsServers(service: service) }) { continue }
+            if forgetUsers { originals.forgetDNS(service: service) }
             users += 1
         }
         return users

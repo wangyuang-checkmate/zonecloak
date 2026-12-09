@@ -427,7 +427,10 @@ extension HelperParseTests {
         XCTAssertEqual(NetworkSetupParse.dnsArguments(setting: .manual(["192.0.2.53", "192.0.2.54", "::1"]), service: "Wi-Fi"),
                        ["-setdnsservers", "Wi-Fi", "192.0.2.53", "192.0.2.54", "::1"])
         XCTAssertEqual(NetworkSetupParse.dnsArguments(setting: .manual([]), service: "Wi-Fi"), [])
-        XCTAssertEqual(NetworkSetupParse.dnsArguments(setting: .manual(["192.0.2.1", "192.0.2.2", "192.0.2.3", "192.0.2.4"]), service: "Wi-Fi"), [])
+        // A list of four set by hand is what a restore puts back: networksetup takes any number
+        // (the fix's own targets are capped at `DNSFollow.maxServers` where they are chosen).
+        XCTAssertEqual(NetworkSetupParse.dnsArguments(setting: .manual(["192.0.2.1", "192.0.2.2", "192.0.2.3", "192.0.2.4"]), service: "Wi-Fi"),
+                       ["-setdnsservers", "Wi-Fi", "192.0.2.1", "192.0.2.2", "192.0.2.3", "192.0.2.4"])
         XCTAssertEqual(NetworkSetupParse.dnsArguments(setting: .manual(["-rf"]), service: "Wi-Fi"), [], "only addresses")
         for service in ["", "-setv6off", "-"] {
             XCTAssertEqual(NetworkSetupParse.dnsArguments(setting: .automatic, service: service), [], service)

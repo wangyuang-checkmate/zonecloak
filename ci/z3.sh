@@ -846,16 +846,31 @@ z3_dns_follow() {
   stop_client
   wait_dns "$dns_follow_limit" manual-back --same "$work/dns-orig2.json" || { echo "a list set by hand did not come back as the same list"; bad=1; }
 
-  # 5. The user's own change while the fix stands.
+  # 5. The user's own change while the fix stands: the user's for as long as the fix is wanted,
+  #    through the drop and the client coming back; forgotten only when the fix is turned off.
   start_client "Z3 Node A" || { dns_follow_put_back "$fixes_before"; return 1; }
   wait_dns 30 user-on --all 127.0.0.1 || bad=1
   sudo -n networksetup -setdnsservers "$dns_service" 192.0.2.77 || bad=1
   sleep 15
   [ "$(dns_of "$dns_service")" = 192.0.2.77 ] || { echo "the user's own setting was written over while the fix stood"; bad=1; }
+  [ "$(helper_log_count 'dns-follow: [1-9][0-9]* setting.s. changed by someone else')" -gt 0 ] \
+    || { echo "the helper did not note the setting it leaves to the user"; bad=1; }
   stop_client
   wait_dns "$dns_follow_limit" user-back --same "$work/dns-orig2.json" --service "$dns_service" --value 192.0.2.77 \
     || { echo "the user's own setting was not left as it was at the restore, or another service did not come back"; bad=1; }
-  [ "$(helper_log_count 'dns-follow: .*kept=[1-9]')" -gt 0 ] || { echo "the helper did not count the setting it left to the user"; bad=1; }
+  start_client "Z3 Node A" || { dns_follow_put_back "$fixes_before"; return 1; }
+  sleep 30
+  [ "$(dns_of "$dns_service")" = 192.0.2.77 ] || { echo "the user's own setting was written over once the client was back"; bad=1; }
+  stop_client
+  wait_dns "$dns_follow_limit" user-back-again --same "$work/dns-orig2.json" --service "$dns_service" --value 192.0.2.77 \
+    || { echo "after the second drop a service did not come back, or the user's own setting changed"; bad=1; }
+  # Turned off and on again: the fix starts afresh, and the user's setting is still as the user left it.
+  # shellcheck disable=SC2086  # one fix per word
+  set_fixes $fixes_before || bad=1
+  wait_status "'systemDNSFollowsVPN' not in s.get('fixes', {})" 30 dns-follow-user-off || bad=1
+  [ "$(dns_of "$dns_service")" = 192.0.2.77 ] || { echo "turning the fix off changed the user's own setting"; bad=1; }
+  # shellcheck disable=SC2086  # one fix per word
+  set_fixes $fixes_before systemDNSFollowsVPN || bad=1
 
   # 6. Servers set by hand that go into the tunnel.
   start_client "Z3 Node A" || { dns_follow_put_back "$fixes_before"; return 1; }

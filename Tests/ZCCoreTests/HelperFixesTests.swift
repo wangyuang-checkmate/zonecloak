@@ -563,8 +563,14 @@ extension HelperFixesTests {
                        .run(path: "/usr/sbin/networksetup", arguments: ["-setdnsservers", "Anna's Wi-Fi; rm -rf /", "127.0.0.1"]))
         XCTAssertEqual(HelperFixes.command(for: FixStep(fix: .systemDNSFollowsVPN, target: target, original: .list(["127.0.0.1"]), value: .absent)),
                        .run(path: "/usr/sbin/networksetup", arguments: ["-setdnsservers", "Anna's Wi-Fi; rm -rf /", "Empty"]))
+        // A user's list of four comes back whole (review: it was recorded, written over, and had no
+        // command to put it back).
+        XCTAssertEqual(HelperFixes.command(for: FixStep(fix: .systemDNSFollowsVPN, target: target, original: .list(["127.0.0.1"]),
+                                                        value: .list(["192.0.2.1", "192.0.2.2", "192.0.2.3", "192.0.2.4"]))),
+                       .run(path: "/usr/sbin/networksetup",
+                            arguments: ["-setdnsservers", "Anna's Wi-Fi; rm -rf /", "192.0.2.1", "192.0.2.2", "192.0.2.3", "192.0.2.4"]))
         // Nothing networksetup would take: no command, and the step counts as failed.
-        for value in [FixValue.list([]), .list(["192.0.2.1", "192.0.2.2", "192.0.2.3", "192.0.2.4"]), .flag(true), .text("x")] {
+        for value in [FixValue.list([]), .list(["192.0.2.1", "nameserver"]), .flag(true), .text("x")] {
             XCTAssertNil(HelperFixes.command(for: FixStep(fix: .systemDNSFollowsVPN, target: target, original: .absent, value: value)), "\(value)")
         }
         XCTAssertNil(HelperFixes.command(for: FixStep(fix: .systemDNSFollowsVPN, target: .dnsServers(service: "-x"), original: .absent,

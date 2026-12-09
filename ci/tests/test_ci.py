@@ -2298,8 +2298,17 @@ class Z3DNSFollowScenarioTests(unittest.TestCase):
                  "-setdnsservers \"$dns_service\" 192.0.2.53 127.0.0.1",
                  'wait_dns "$dns_follow_limit" manual-back --same "$work/dns-orig2.json"',
                  "-setdnsservers \"$dns_service\" 192.0.2.77",
+                 # The user's change is noted and left alone through the drop and the client's
+                 # return; turning the fix off forgets it and leaves the setting as the user made it.
+                 "setting.s. changed by someone else",
                  '--service "$dns_service" --value 192.0.2.77',
-                 "kept=[1-9]",
+                 'start_client "Z3 Node A"',
+                 "written over once the client was back",
+                 'user-back-again --same "$work/dns-orig2.json" --service "$dns_service" --value 192.0.2.77',
+                 "set_fixes $fixes_before || bad=1",
+                 "'systemDNSFollowsVPN' not in s.get('fixes', {})",
+                 "turning the fix off changed the user's own setting",
+                 "set_fixes $fixes_before systemDNSFollowsVPN || bad=1",
                  'launchctl kill SIGTERM "system/$label"',
                  "dns-follow: restored reason=helperStopping",
                  'kill -9 "$old_pid"',

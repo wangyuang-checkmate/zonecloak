@@ -589,9 +589,15 @@ public enum HelperFixes {
         if let entry = originals.ipconfigVerbose, let on = entry.value {
             add(.ipconfigVerboseOff, .ipconfigVerbose, original: .flag(on), ours: .flag(false), at: entry.at)
         }
-        // A setting the user changed while the fix stood is the user's: nothing to put back.
+        // A setting the user changed while the fix stood is the user's: nothing to put back. Any
+        // value the fix wrote that may still be in place is its own (a later write failed or has
+        // not been read back yet): the service holding one of them is the fix's to put back.
         for (service, entry) in originals.dnsServers.sorted(by: { $0.key < $1.key }) where !entry.leftAlone {
-            add(.systemDNSFollowsVPN, .dnsServers(service: service), original: entry.original.fixValue, ours: entry.ours.fixValue, at: entry.at)
+            var ours = entry.ours
+            if let found = current.value(of: .dnsServers(service: service)).flatMap(DNSSetting.init(fixValue:)), entry.holdsOurs(found) {
+                ours = found.normalized
+            }
+            add(.systemDNSFollowsVPN, .dnsServers(service: service), original: entry.original.fixValue, ours: ours.fixValue, at: entry.at)
         }
         for step in steps { record.record([step], at: times[step.target] ?? 0) }
         return record

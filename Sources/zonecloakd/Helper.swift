@@ -157,9 +157,12 @@ final class Helper {
     var lastDNSFollowWord: Bool?
     /// The next look, when one is due before the next reading (`finishDNSFollow`).
     var dnsFollowDue: DispatchWorkItem?
-    /// Held while the fix's settings are written: the stop's restore never reads them between a
-    /// write and its end.
+    /// Held while the fix's settings are written, and by the stop's restore from before it reads
+    /// them until it has put them back: the stop never reads them between a write and its end.
+    /// Taken with a time limit everywhere (`lock(before:)`).
     let dnsWriteLock = NSLock()
+    /// Closed by the stop's restore: no apply write of the fix's starts after it (`SystemDNS.swift`).
+    let dnsWriteGate = DNSWriteGate()
 
     init(mode: Mode) {
         self.mode = mode

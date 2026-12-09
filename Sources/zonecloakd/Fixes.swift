@@ -175,7 +175,14 @@ extension Helper {
         var done: [FixTarget] = []
         var location = LocationAttempt.nothing
         for step in restore.steps {
-            if carryOut(step, restoring: true, location: &location) { done.append(step.target) }
+            // A DNS setting of the system DNS fix is written under `dnsWriteLock`, as the fix's own
+            // looks write them: the stop's restore never reads one between a write and its end.
+            // Only around the write itself: the core queue is never waited for while holding it.
+            var locked = false
+            if case .dnsServers = step.target { locked = dnsWriteLock.lock(before: Date().addingTimeInterval(120)) }
+            let made = carryOut(step, restoring: true, location: &location)
+            if locked { dnsWriteLock.unlock() }
+            if made { done.append(step.target) }
         }
         if HelperFixes.restoreRestartsLocationd(owed: owed, record: record, current: current, fixes: fixes) {
             let outcome = FixReading.restartLocationd()
@@ -295,9 +302,14 @@ enum FixReading {
     /// physical ones, its IPv6 configuration (unless `ipv6` is false) and, when `dns` says so, its
     /// DNS setting (0.4.4: servers set by hand, or none); `nil` when the list cannot be read.
     /// `timeout` bounds each tool (the stop's restore gives a short one).
-    static func networkServices(ipv6: Bool = true, dns: Bool = false, timeout: Double = 20) -> [FixFacts.NetworkService]? {
-        let list = Runner.run("/usr/sbin/networksetup", ["-listallnetworkservices"], timeout: timeout)
-        let order = Runner.run("/usr/sbin/networksetup", ["-listnetworkserviceorder"], timeout: timeout)
+    /// `deadline` bounds them all (the stop's restore, `DNSFollow.stopBudget`): a reading that
+    /// cannot finish before it is no reading (`nil`), never one with a service missing.
+    static func networkServices(ipv6: Bool = true, dns: Bool = false, timeout: Double = 20,
+                                deadline: Date? = nil) -> [FixFacts.NetworkService]? {
+        guard let first = DNSFollow.timeLimit(timeout, deadline: deadline) else { return nil }
+        let list = Runner.run("/usr/sbin/networksetup", ["-listallnetworkservices"], timeout: first)
+        guard let second = DNSFollow.timeLimit(timeout, deadline: deadline) else { return nil }
+        let order = Runner.run("/usr/sbin/networksetup", ["-listnetworkserviceorder"], timeout: second)
         guard list.succeeded, order.succeeded else { return nil }
         let devices = NetworkSetupParse.devices(order.output)
         var services: [FixFacts.NetworkService] = []
@@ -305,7 +317,8 @@ enum FixReading {
             let physical = devices[service.name].map { EnvironmentParse.path(ofInterface: $0) == .physical } ?? false
             var mode: FixFacts.IPv6Mode?
             if physical && ipv6 {
-                let info = Runner.run("/usr/sbin/networksetup", ["-getinfo", service.name], timeout: timeout)
+                guard let limit = DNSFollow.timeLimit(timeout, deadline: deadline) else { return nil }
+                let info = Runner.run("/usr/sbin/networksetup", ["-getinfo", service.name], timeout: limit)
                 mode = info.succeeded ? NetworkSetupParse.ipv6Mode(getinfo: info.output) : nil
             }
             var setting: DNSSetting?
@@ -313,7 +326,8 @@ enum FixReading {
                 // The words decide, not the exit status: only "There aren't any DNS Servers set on"
                 // alone, or addresses alone, are read (`NetworkSetupParse.dnsSetting`); an error, a
                 // tool that did not end or did not start reads as unreadable, never as a setting.
-                let read = Runner.run("/usr/sbin/networksetup", NetworkSetupParse.dnsReadArguments(service: service.name), timeout: timeout)
+                guard let limit = DNSFollow.timeLimit(timeout, deadline: deadline) else { return nil }
+                let read = Runner.run("/usr/sbin/networksetup", NetworkSetupParse.dnsReadArguments(service: service.name), timeout: limit)
                 setting = read.timedOut ? nil : NetworkSetupParse.dnsSetting(getDNSServers: read.output)
             }
             services.append(FixFacts.NetworkService(name: service.name, physical: physical, ipv6: mode, dns: setting))
