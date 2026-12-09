@@ -1,0 +1,19 @@
+{
+ "vpn": "problem",
+ "ipv6": "good",
+ "ipv6Address": "good",
+ "dns": "problem",
+ "zone": "info",
+ "city": "problem",
+ "location": "good",
+ "automaticZone": "good",
+ "computerName": "good",
+ "sip": "info",
+ "wifiCountry": "good",
+ "deviceRegion": "info",
+ "storefront": "info",
+ "routerMAC": "info",
+ "dhcp": "info",
+ "findMy": "info"
+}
+conclusions only, and the VPN line says there is none
