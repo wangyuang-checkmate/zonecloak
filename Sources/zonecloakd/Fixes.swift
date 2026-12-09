@@ -41,7 +41,7 @@ extension Helper {
             switch scope {
             case .admin, .start, .ipv6:
                 core.asyncAfter(deadline: .now() + 1) { self.runFixes(reason: reason, scope: scope, completion: completion) }
-            case .cities, .location:
+            case .cities, .location, .dnsFollow:
                 completion?()
             }
             return
