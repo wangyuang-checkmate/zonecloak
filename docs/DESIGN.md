@@ -66,7 +66,7 @@ ZoneCloak 是一个 macOS 工具。0.3 起，一个系统助手（root）让整�
 
 | 事实 | 来源 | 状态 |
 |---|---|---|
-| 流量走哪块网卡（IPv4 → `1.1.1.1`，IPv6 → `2606:4700:4700::1111`，以及每个 DNS 服务器） | UDP 套接字 `connect()` 之后 `getsockname()` 得到内核选的源地址，再用 `getifaddrs()` 找出持有这个地址的网卡；从不写入，所以不发包。网卡按名字归类：`utun`/`ipsec`/`ppp`/`tun`/`tap`/`wg` 为隧道，`en`/`bridge` 为物理网卡，`lo` 为本机；源地址是链路本地地址时按“没有路由”算（macOS 自己的 utun0–3 只有这种地址） | 机制按 xnu 源码；“没有 VPN”这一种情况每次完整运行在三个系统上实跑 |
+| 流量走哪块网卡（IPv4 → `1.1.1.1`，IPv6 → `2606:4700:4700::1111`，以及每个 DNS 服务器） | 0.4.2 起：向路由套接字（`PF_ROUTE`）写一条 `RTM_GET`，与 `route -n get` 发的一样（`RouteQuery`、`RouteSocket`，1 秒超时），从回复里取网卡名和网卡地址；不再给目标开套接字（0.4.2 之前是 UDP 套接字 `connect()` 后 `getsockname()`，见第 13 节）。网卡按名字归类：`utun`/`ipsec`/`ppp`/`tun`/`tap`/`wg` 为隧道，`en`/`bridge` 为物理网卡，`lo` 为本机；目标不在本链路、而路由指向的网卡只有链路本地地址时按“没有路由”算（macOS 自己的 utun0–3 只有这种地址） | 机制按 xnu 与 `route(8)` 源码；每次完整运行在三个系统上与 `route -n get` 对照 |
 | 系统代理 | `CFNetworkCopySystemProxySettings()` 的 HTTP / HTTPS / SOCKS 条目与自动配置开关；指向本机时，先从 `netstat -an -p tcp` 看那个端口是否在回环或全部地址上监听（什么都不碰）；`netstat` 没给出列表时，在回环地址上试连一次（半秒，连上即关，不出这台 Mac） | 实测：15.8、26.7 上 `netstat` 以普通用户身份能看到 root 开的回环监听端口，格式为 `127.0.0.1.<端口>`；27.0.1 上它什么都没输出，所以要有退路。两条路都由隐藏的子命令 `probe-listening` 在 CI 里实测 |
 | DNS 服务器 | `scutil --dns` 的第一个解析器：服务器，以及它绑定的网卡（`if_index : 7 (en0)`）。绑定时每个服务器都按那块网卡算，不看路由；没绑定时按路由。读不到时退回动态存储 `State:/Network/Global/DNS` 的 `ServerAddresses` 与路由 | 依据 Apple 开源的 configd（`IPMonitor/ip_plugin.c` 的 `merge_dns_servers`：来自网络、没被手动覆盖的 DNS 带 `__SCOPED_QUERY__`，注释写明“所有查询都绑在对应的网卡上”，手动设置的不绑；`dns-configuration.c` 把它变成解析器的 `if_index`）与 mDNSResponder-1310.80.1（`mdns_resolver.c` 据此设 `IP_BOUND_IF`）。所以 TUN 开着、DNS 用网络下发的地址时，系统的查询走 Wi‑Fi 绕开隧道；三个 runner 上第一个解析器都绑在 en0。网络下发的链路本地服务器（`fe80::1%en0`）按它的网卡算 |
 | 系统时区 | `/etc/localtime` 链接里 `zoneinfo/` 之后的部分；不是这个形式就是一项发现，不回退到 `TimeZone.current` | 与引擎同一读法 |
@@ -649,7 +649,18 @@ DNS：
 - 只在按下按钮时写文件，从不自己写：真实点击，或 `debug press`。`debug press` 只拒绝需要管理员的、会运行别的程序的、以及“在 VPN 之外检查/安装更新”的确认（`WindowModel.needsRealClick`）；其余按钮（“再检查一次”、检查更新、通知开关等）都能用它按。恢复只写用户自己的文件，任何以该用户身份运行的程序本来就能写，所以按同样的规则处理，不要求真实点击；CI 也只能这样按（runner 上没有真实点击，管理员对话框那一步因此按设计跳过）。
 - 代理对任务文件的“新写入”观察（`jobFileStamp`）看 passwd 家目录和本进程家目录两处，取较新的时间戳（安装器写在 passwd 家目录；评审前只看本进程家目录）。
 
+### 本地网络权限提示：查路由不再连局域网地址
+
+- 现场报告：0.4.1 在 macOS 15 及以后弹出“允许 ZoneCloak 查找本地网络上的设备”。按代码推断（没有在真机上逐一排除）：环境检查为了知道“流量走哪块网卡”，给每个 DNS 服务器开一个 UDP 套接字并 `connect()`；DNS 服务器常是路由器（`192.168.x.1`），对局域网地址 `connect()` 正是系统本地网络权限所管的动作，哪怕一个包也不发。
+- 规则：**查路由时永远不给局域网地址开套接字**。路由只问路由套接字：`RTM_GET`，地址位 `RTA_DST | RTA_IFP`，标志 `RTF_STATIC`（单个主机再加 `RTF_HOST`）；默认路由附一个零长度的掩码（与 `route(8)` 相同）；IPv6 链路本地地址把作用域写进地址的第 3、4 字节（KAME 形式）。请求、回复的解析与含义都在可移植层（`RouteQuery`，按字节的测试），macOS 一侧只负责写和读（`RouteSocket`：每次读 200 ms，总共 1 秒，只认本进程、本序号的回复）。
+- 含义保持 0.4.1 的判断：写入时 `ESRCH`/`ENETUNREACH`/`EHOSTUNREACH`、路由不可用、`RTF_REJECT`、`RTF_BLACKHOLE` → 没有路由；目标是本机自己的地址（经 `lo0`）→ 持有这个地址的网卡；路由指向的网卡在该地址族只有链路本地地址、目标又不在本链路 → 没有路由；读不到网卡地址时照路由算。超时或回复读不懂 → unknown。
+- 代理对路由变化的观察（`RouteMessage.movesTraffic`）本来就不理会 `RTM_GET`（每次查询都会广播给所有路由套接字），所以查询不会触发重新检查。
+- 旧的 `connect()` 办法只留在隐藏命令 `zonecloak probe-routes` 里，且只对两个公网地址（`1.1.1.1`、`2606:4700:4700::1111`）用，作对照；DNS 服务器只用路由套接字问。
+- 仍然可能需要本地网络权限的只有一处：DNS 假地址探测会向“在本机或经隧道路由”的 DNS 服务器发一条随机名字的查询，而有的 VPN 把 DNS 服务器放在私有地址上。所以 `Info.plist` 加上 `NSLocalNetworkUsageDescription`，照实说：可能向 VPN 的 DNS 服务器发一个测试查询，检查 DNS 是否走 VPN；不查找、不连接网络上的其他设备。
+- 未验证（推断）：路由套接字只看路由表，不看 NECP 策略；用 `includeAllNetworks` 一类设置的 Network Extension VPN 下，`RTM_GET` 的答案可能与真正连接时内核选的网卡不同。`probe-routes` 记下两个公网地址的 `connect()` 答案，留作对照。
+
 ### 实测（0.4.2 的 CI，待跑）
 
+- 路由查询（`ui.sh`，场景一开始）：`zonecloak probe-routes` 对默认路由（IPv4、IPv6）、每个 DNS 服务器、`1.1.1.1` 与 `2606:4700:4700::1111` 各问一次路由套接字，再与 `route -n get` 对照；必须每个目标都有一行，答案不一致即失败；只有 `route -n get` 的输出读不懂时才只记录（输出原样写进日志）。
 - `z3_job_file`（紧接登录项一步）：(a) launchd 的任务在跑时把文件挪走、手动打开：不提“后台任务不见了”；(b) `bootout` 后手动打开（它就是代理，提醒出现），再从挪走的位置 `bootstrap`：提醒消失、launchd 的任务接手（0.4.1 会一直提醒）；然后 `bootout` 并删掉文件、手动打开：提醒和按钮出现，`debug press` 按下后文件与安装后留的副本逐字节相同、0644，launchd 的任务 90 s 内接手（pid 等于 `launchctl print` 的 pid、父进程是 1、不是手动打开的那个），提醒消失。无论结果如何，最后放回安装器的文件并从原位置加载（`job_file_put_back`：现有文件与安装后留的副本 `cmp` 不同就换回，launchd 正从被换掉的文件加载着任务时先 `bootout` 再从原位置加载；`agent_job_path` 取 `path =` 之后的整行，路径里有空格也不截断）。放回时只有这一轮自己关过开关（`agent_override_made`，登录项一步）才 `launchctl enable`：它写下的覆盖记录 launchd 永久保留，卸载检查只在那时放行；自我更新一步的失败路径同样只 bootstrap。
 - 自我更新一步之后：`bootout`、手动打开（这样打开的才是代理本身，而不是把窗口交给 launchd 那份的第二次启动），不提“后台任务不见了”，它自己加载任务后 launchd 的任务在 90 s 内接手。
