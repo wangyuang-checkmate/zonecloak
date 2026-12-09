@@ -1,3 +1,0 @@
-the window is closed
-2026-12-02T06:17:18Z window at start: no (started to answer a command)
-the window is open
