@@ -19,6 +19,9 @@ import Foundation
 //   `perHour` in an hour of all kinds. A freeze that is held back by these is told as soon as
 //   they allow, if the apps are then still frozen; an event that is held back is dropped (the
 //   window shows it).
+// - The answer to Check Now (0.4.4, `NotificationFacts.manualAnswered`): once per answer, past both
+//   limits and outside their count (the user asked for it), under the same three silences. It says
+//   verified, or why not in the window's own short words.
 // - A freeze is told only while the headline says frozen, and "running again" only while it says
 //   protected: during the thaw delay there is no reason left to give, and a helper that is silent
 //   says nothing about the apps. What waits then waits for the facts to change, not for a time
@@ -44,6 +47,9 @@ public enum NotificationEvent: Equatable, Sendable {
     case updateInstalled(version: String)
     /// An update could not be installed (the version before is in use).
     case updateFailed
+    /// A check of the VPN location the user asked for has its answer (0.4.4). Told once per
+    /// answer, past the limits (the user asked for it), and quiet as everything else is.
+    case manualCheckFinished(ManualCheckVerdict)
 }
 
 /// One notification to post.
@@ -80,9 +86,14 @@ public struct NotificationFacts: Equatable, Sendable {
     public var language: Language
     /// Seconds on a clock that does not go back while the agent runs (its monotonic clock).
     public var now: Timestamp
+    /// How many checks the user asked for have had their answer (`ManualExitCheck.answered`), and
+    /// what the window says of the VPN location now, as that answer (0.4.4).
+    public var manualAnswered: Int
+    public var manualVerdict: ManualCheckVerdict?
 
     public init(headline: ProtectionHeadline, reasons: [LockReason] = [], advice: [Advice] = [], clientName: String? = nil,
-                enabled: Bool = true, windowFrontmost: Bool = false, language: Language, now: Timestamp) {
+                enabled: Bool = true, windowFrontmost: Bool = false, language: Language, now: Timestamp, manualAnswered: Int = 0,
+                manualVerdict: ManualCheckVerdict? = nil) {
         self.headline = headline
         self.reasons = reasons
         self.advice = advice
@@ -91,13 +102,17 @@ public struct NotificationFacts: Equatable, Sendable {
         self.windowFrontmost = windowFrontmost
         self.language = language
         self.now = now
+        self.manualAnswered = manualAnswered
+        self.manualVerdict = manualVerdict
     }
 
     /// The facts of what the window is built from.
     public init(_ input: WindowInput03, windowFrontmost: Bool, now: Timestamp) {
+        let page = Page(input: input, ui: WindowUIState())
         self.init(headline: ProtectionHeadline(input), reasons: input.protection.reasons.flatMap(\.reasons),
-                  advice: input.protection.whatToDo, clientName: Page(input: input, ui: WindowUIState()).clientName,
-                  enabled: input.automation.notifications, windowFrontmost: windowFrontmost, language: input.language, now: now)
+                  advice: input.protection.whatToDo, clientName: page.clientName, enabled: input.automation.notifications,
+                  windowFrontmost: windowFrontmost, language: input.language, now: now,
+                  manualAnswered: input.protection.manualCheck.answered, manualVerdict: page.manualVerdict)
     }
 }
 
@@ -128,6 +143,9 @@ public struct NotificationState: Equatable, Sendable {
     var lastPosted: [String: Timestamp] = [:]
     /// When anything was posted, as far as it still counts.
     var posted: [Timestamp] = []
+    /// The answers to checks by hand taken in so far (`NotificationFacts.manualAnswered`): each
+    /// newer one is told once, or dropped when it cannot be told at that moment.
+    var manualAnswered = 0
 
     public init() {}
 }
@@ -151,7 +169,9 @@ public enum NotificationPolicy {
         public static let awaitRestart = "apps.awaitRestart"
         public static let updated = "update.installed"
         public static let updateFailed = "update.failed"
-        public static let all = [frozen, running, restarted, awaitRestart, updated, updateFailed]
+        /// The answer to Check Now (0.4.4): a newer one replaces an older one.
+        public static let manualCheck = "exit.manualCheck"
+        public static let all = [frozen, running, restarted, awaitRestart, updated, updateFailed, manualCheck]
     }
 
     /// One step: takes in the facts (and an event, when one just happened) and returns at most one
@@ -163,7 +183,23 @@ public enum NotificationPolicy {
         // What may not be said now is not said later either, for an event: the window shows it.
         let quiet = !facts.enabled || facts.windowFrontmost || facts.headline == .sessionEnding
         state.held = held(state, facts, quiet: quiet)
+        // The answer to a check the user asked for (0.4.4): told first, once per answer, whatever
+        // the limits say, since the user asked for it; and it takes nothing from them. Quiet as
+        // the rest: what cannot be told now is dropped (the window shows it). A smaller number is
+        // another run of the agent, counting afresh: nothing to tell.
+        if facts.manualAnswered != state.manualAnswered {
+            let fresh = facts.manualAnswered > state.manualAnswered
+            state.manualAnswered = facts.manualAnswered
+            if fresh, !quiet, let verdict = facts.manualVerdict,
+               let made = notification(for: .manualCheckFinished(verdict), language: facts.language) {
+                return made
+            }
+        }
         if let event = event {
+            if case .manualCheckFinished = event {
+                // Handed in directly: the same terms, without the count.
+                return quiet ? nil : notification(for: event, language: facts.language)
+            }
             guard !quiet, let made = notification(for: event, language: facts.language), allowed(made.id, state, facts.now) else { return nil }
             return post(made, &state, facts.now)
         }
@@ -342,6 +378,10 @@ public enum NotificationPolicy {
             return UserNotification(id: ID.updated, title: title, body: t(.ntfUpdatedBody), replaces: [ID.updateFailed])
         case .updateFailed:
             return UserNotification(id: ID.updateFailed, title: t(.ntfUpdateFailedTitle), body: t(.ntfUpdateFailedBody))
+        case .manualCheckFinished(.verified):
+            return UserNotification(id: ID.manualCheck, title: t(.exitTitle), body: t(.ntfManualVerified))
+        case .manualCheckFinished(.notVerified(let reason)):
+            return UserNotification(id: ID.manualCheck, title: t(.exitTitle), body: t(.ntfManualNotVerified, ["reason": t(reason)]))
         }
     }
 

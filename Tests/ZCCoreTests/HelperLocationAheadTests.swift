@@ -91,7 +91,7 @@ final class HelperLocationAheadTests: XCTestCase {
             let back: Set<FixID> = HelperFixes.takesBackUnwanted(scope) ? Set(HelperFixes.helperFixes).subtracting(wanted) : []
             if !back.isEmpty { takeBack(back, current: &after) }
             let run = HelperFixRun(tried: tryable, planned: tryable, statusBefore: previous, steps: steps, remaining: remaining,
-                                   blockers: blockers, carriedOut: carried, location: location, ipv6OnRecord: false)
+                                   blockers: blockers, carriedOut: carried, location: location, ipv6OnRecord: false, agentReading: agent)
             return state.take(run, now: now)
         }
 
@@ -136,12 +136,7 @@ final class HelperLocationAheadTests: XCTestCase {
         /// checkLocationFix).
         mutating func heartbeat(now: Timestamp) {
             agent = locationd
-            guard state.isWanted(.locationServicesOff) else { return }
-            let current = state.status[.locationServicesOff]
-            guard let next = HelperFixes.locationCheck(current: current, writtenAt: state.locationWrittenAt, agentReading: agent, now: now),
-                  next != current else { return }
-            state.status[.locationServicesOff] = next
-            if next != .pending { state.locationWrittenAt = nil }
+            _ = state.checkLocation(agentReading: agent, now: now)
         }
 
         /// The Mac restarts: locationd starts and reads its file. (The helper's own start is a
@@ -489,11 +484,14 @@ final class HelperLocationAheadTests: XCTestCase {
                 XCTAssertEqual(mac.restarts, restarts)
             }
         }
-        // Nothing on record: off is how the helper found the Mac, and nothing is restarted.
+        // Nothing on record: off is how the helper found the Mac, and nothing is restarted. Applied
+        // only once the agent reads them off (0.4.4, gap A): the file's word alone is pending.
         var found = Mac(file: false, locationd: false, restart: .restarted)
         found.apply(only, now: t0)
         XCTAssertEqual(found.restarts, 0)
-        XCTAssertEqual(found.state.status[.locationServicesOff], .applied)
+        XCTAssertEqual(found.state.status[.locationServicesOff], .pending)
         XCTAssertNil(found.originals.locationServices)
+        found.heartbeat(now: t0 + 1)
+        XCTAssertEqual(found.state.status[.locationServicesOff], .applied)
     }
 }

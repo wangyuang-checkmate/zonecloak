@@ -264,34 +264,64 @@ extension Page {
         return following && exitCheckRuns && headline != .off && headline != .notInstalled
     }
 
+    /// What the window says of the VPN location as it is shown (the state's words), and whether
+    /// that is a measured exit (the evidence is then worth a line).
+    func exitState(_ shown: ExitShown, somethingAbove: Bool = true) -> (key: StringKey, measured: Bool) {
+        switch shown {
+        case .confirmed: return (.exConfirmed, true)
+        case .manual: return (.exManual, false)
+        case .checking: return (.exChecking, false)
+        case .notChecked: return (headline == .connecting ? .exWaitingHelper : (somethingAbove ? .exNotChecked : .exNotYetChecked), false)
+        case .failed(.unreachable): return (.exUnreachable, false)
+        case .failed(.noAgreement): return (.exNoAgreement, false)
+        case .failed(.exitMoved): return (.exMoved, false)
+        case .notAccepted: return (.exNotAccepted, true)
+        case .direct: return (.exDirect, true)
+        case .unstable: return (.exUnstable, false)
+        case .stoppedFollowing: return (.exStopped, false)
+        case .measuredHelperSilent: return (.exHelperSilent, true)
+        }
+    }
+
+    /// What the answer to a check by hand says (0.4.4), as the VPN location is shown now: verified
+    /// when the helper confirmed it; otherwise why not, in the window's own short words. A check
+    /// that could not finish because requests stopped says why they did.
+    var manualVerdict: ManualCheckVerdict {
+        let shown = exitShown
+        switch shown {
+        case .confirmed: return .verified
+        case .checking, .notChecked:
+            return .notVerified(CheckNowBlock.of(input.protection, client: input.client)?.reasonKey ?? .exUnreachable)
+        default:
+            return .notVerified(exitState(shown).key)
+        }
+    }
+
+    /// A check by hand runs now (0.4.4): from the click until its answer.
+    var manualCheckRunning: Bool { input.protection.manualCheck.running }
+
     func connection(somethingAbove: Bool = true) -> WindowSection {
         let shown = exitShown
-        var measured = false
-        let state: StringKey
+        let (state, measured) = exitState(shown, somethingAbove: somethingAbove)
         var zone: ZoneID?
         switch shown {
-        case .confirmed(let confirmed): (state, measured, zone) = (.exConfirmed, true, confirmed)
-        case .manual(let manual): (state, zone) = (.exManual, manual)
-        case .checking: state = .exChecking
-        case .notChecked: state = headline == .connecting ? .exWaitingHelper : (somethingAbove ? .exNotChecked : .exNotYetChecked)
-        case .failed(.unreachable): state = .exUnreachable
-        case .failed(.noAgreement): state = .exNoAgreement
-        case .failed(.exitMoved): state = .exMoved
-        case .notAccepted: (state, measured) = (.exNotAccepted, true)
-        case .direct: (state, measured) = (.exDirect, true)
-        case .unstable: state = .exUnstable
-        case .stoppedFollowing: state = .exStopped
-        case .measuredHelperSilent: (state, measured) = (.exHelperSilent, true)
+        case .confirmed(let confirmed): zone = confirmed
+        case .manual(let manual): zone = manual
+        default: break
         }
         // A check by hand while the agent may measure, and not after following stopped (that is
         // for an administrator to say); hidden whenever it could not run. With a zone set by hand
-        // too: the apps still run only on a measured exit (field review LOCK-3).
-        let check = menuCanCheck ? ActionItem(id: "overview.exit.check", title: t(.btnCheckNow), action: .checkExitNow, style: .borderless) : nil
+        // too: the apps still run only on a measured exit (field review LOCK-3). While one runs
+        // (0.4.4) the row says so and the button waits, in its place.
+        let running = manualCheckRunning
+        let check = menuCanCheck ? ActionItem(id: "overview.exit.check", title: t(.btnCheckNow), action: .checkExitNow, style: .borderless,
+                                              enabled: !running) : nil
         var location = t(state)
-        if case .confirmed(let confirmed) = shown { location = cityLine(confirmed) }
+        var cityZone: ZoneID?
+        if case .confirmed(let confirmed) = shown { (location, cityZone) = (cityLine(confirmed), confirmed) }
+        if running { (location, cityZone) = (t(.exCheckingNow), nil) }
         var rows: [WindowRow] = [
-            .value(ValueItem(id: "overview.exit.location", label: t(.exitZoneLabel), value: location, action: check,
-                             zone: { if case .confirmed(let confirmed) = shown { return confirmed } else { return nil } }())),
+            .value(ValueItem(id: "overview.exit.location", label: t(.exitZoneLabel), value: location, action: check, zone: cityZone)),
         ]
 
         // The client, by name.

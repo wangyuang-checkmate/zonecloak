@@ -383,6 +383,15 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
     var frozenApps: [ProtectedApp] = []
     /// What the window showed when `.changed` was last said (at the start: what it shows first).
     var lastShown: Shown?
+    /// Checks by hand (0.4.4): the counts of `manualCheck`; whether ExitFollow measures for a
+    /// click; whether that check proposed an exit; and, past ExitFollow's conclusion of a check
+    /// that proposed one, the wait for the helper's word on it: `false` until a heartbeat goes out
+    /// after the helper answered the submission, `true` while that heartbeat is answered; `nil`
+    /// when nothing waits.
+    var manualCounts = ManualExitCheck()
+    var manualMeasuring = false
+    var manualProposed = false
+    var manualAwaitsHelper: Bool?
 
     /// - Parameters:
     ///   - version: as the bundle states it; anything that is not a plain version is reported as "0.0.0".
@@ -444,11 +453,24 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
     /// - Parameter helperInstalled: whether this copy is installed, when the caller knows better
     ///   than the agent was told (`note(helperInstalled:at:)`); `nil` for the agent's own word.
     public func snapshot(at time: AgentTime, appsToRestart: [BundleID] = [], helperInstalled: Bool? = nil) -> ProtectionSnapshot {
-        ProtectionSnapshot(helper: helper, client: client, exit: exit.status, dnsFakeIP: dnsFakeIP, helperSilentFor: helperSilentFor(at: time),
-                           agentJob: jobStanding, appsToRestart: appsToRestart, enabledBefore: persisted.enabled,
-                           agentHoldsApps: ownFreeze == .frozen || !fallbackApps.isEmpty,
-                           helperInstalled: helperInstalled ?? self.helperInstalled, exitNotTaken: exitNotTaken(at: time),
-                           exitKeepsMoving: exit.keepsMoving)
+        var made = ProtectionSnapshot(helper: helper, client: client, exit: exit.status, dnsFakeIP: dnsFakeIP,
+                                      helperSilentFor: helperSilentFor(at: time), agentJob: jobStanding, appsToRestart: appsToRestart,
+                                      enabledBefore: persisted.enabled, agentHoldsApps: ownFreeze == .frozen || !fallbackApps.isEmpty,
+                                      helperInstalled: helperInstalled ?? self.helperInstalled, exitNotTaken: exitNotTaken(at: time),
+                                      exitKeepsMoving: exit.keepsMoving)
+        made.manualCheck = manualCheck
+        return made
+    }
+
+    /// A check of the VPN location the user asked for (0.4.4): running from the click until that
+    /// check, or the one it merged into, has its answer. The answer is the check's conclusion, and
+    /// for a check that proposed a new exit, the helper's word on it: the status that answers a
+    /// heartbeat sent after the helper answered the submission. A helper that does not answer
+    /// gives the answer it can (the window says it does not answer).
+    public var manualCheck: ManualExitCheck {
+        var made = manualCounts
+        made.running = manualMeasuring || manualAwaitsHelper != nil
+        return made
     }
 
     /// The located exit was sent again and the helper refused it: it answered "refused", and a
@@ -504,6 +526,15 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
             forgetDNSProbe(time)
         case .manualCheck:
             stepExit(.manualCheck, time, &out)
+            if exit.manualCheckRunning {
+                // Measured afresh, also when an answer was waiting for the helper's word.
+                manualMeasuring = true
+                manualAwaitsHelper = nil
+            } else {
+                // Requests are stopped: no check starts, and the click says why.
+                manualCounts.cannotNow += 1
+                manualCounts.cannotNowBecause = CheckNowBlock.of(snapshot(at: time), client: client) ?? .sessionEnding
+            }
         case .exitAnswer(let id, let result):
             stepExit(.answer(requestID: id, result: result), time, &out)
         case .clientConnections(let connections, let proxies):
@@ -545,6 +576,7 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
         let wakeDue = exitWake.map { time.wall >= $0 } ?? false
         if wakeDue || gate != exitGate || client != exitClient { stepExit(.tick, time, &out) }
 
+        settleManualCheck(time)
         resubmitIfDue(time, &out)
         readClientIfDue(time, &out)
         probeDNSIfDue(time, &out)
@@ -640,6 +672,7 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
                 let submission = ExitProposalSubmission(ip: proposal.ip, zone: proposal.zone, evidence: evidence)
                 lastProposal = proposal
                 lastSubmission = submission
+                if manualMeasuring { manualProposed = true }
                 lastSubmitAt = time.mono
                 refusedResubmissions = 0
                 refusalCheck = .none
@@ -656,6 +689,29 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
         }
         // A step without a wake-up needs none.
         if !sawWake { exitWake = nil }
+    }
+
+    /// Where a check by hand stands after this step's events (0.4.4). ExitFollow no longer
+    /// measures for the click: its check concluded (or requests stopped under it). A check that
+    /// proposed an exit waits for the helper's word on it, while the helper answers; any other is
+    /// answered now. A helper that stops answering ends the wait: its silence is the answer the
+    /// window gives.
+    mutating func settleManualCheck(_ time: AgentTime) {
+        if manualMeasuring, !exit.manualCheckRunning {
+            manualMeasuring = false
+            if manualProposed, helperReachable(at: time) {
+                manualAwaitsHelper = false
+            } else {
+                answerManualCheck()
+            }
+            manualProposed = false
+        }
+        if manualAwaitsHelper != nil, !helperReachable(at: time) { answerManualCheck() }
+    }
+
+    mutating func answerManualCheck() {
+        manualAwaitsHelper = nil
+        manualCounts.answered += 1
     }
 
     /// The helper says unconfirmed while ExitFollow says confirmed in the zone of the last
@@ -780,6 +836,8 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
         heartbeatInFlight = true
         heartbeatOwed = false
         refusalCheck.noteHeartbeatSent()
+        // The helper has answered the submission of a check by hand: this heartbeat asks for its word.
+        if manualAwaitsHelper == false, submitsInFlight.isEmpty { manualAwaitsHelper = true }
         lastSentReport = current
         launched = []
         nextHeartbeat = time.mono + timing.heartbeat
@@ -804,6 +862,8 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
             var isStatus = false
             if case .status = reply { isStatus = true }
             if refusalCheck.heartbeatSettled(status: isStatus, stillWanted: resubmitWanted(time)) { refusedResubmissions += 1 }
+            // The helper's word on the exit a check by hand proposed: the answer to the click.
+            if manualAwaitsHelper == true { answerManualCheck() }
         case .submitExit(let submission):
             settleSubmit(submission, refused: reply == .refused)
             // The helper decided on the exit: its word on it comes with the next status, at once.
@@ -819,6 +879,8 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
             nextHeartbeat = time.mono + timing.heartbeat
             // Nobody said anything about the exit: the next heartbeat asks again.
             _ = refusalCheck.heartbeatSettled(status: false, stillWanted: false)
+            // No word will come for a check by hand: what the window shows now is its answer.
+            if manualAwaitsHelper == true { answerManualCheck() }
         }
         // No answer is no refusal.
         if case .submitExit(let submission) = request { settleSubmit(submission, refused: false) }
@@ -900,13 +962,16 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
         var evidence: ExitProposalSubmission.Evidence?
         var helperInstalled: Bool?
         var jobStanding: LaunchPolicy.JobStanding
+        /// A check by hand: running, its answers, the clicks that could not start one (0.4.4).
+        var manualCheck: ManualExitCheck
     }
 
     func shown(at time: AgentTime) -> Shown {
         Shown(helper: helper, reachable: helperReachable(at: time),
               longSilent: !(helperSilentFor(at: time) < ProtectionSnapshot.helperSilenceLimit), exit: exit.status,
               exitKeepsMoving: exit.keepsMoving, exitNotTaken: exitNotTaken(at: time), client: client, dnsFakeIP: dnsFakeIP,
-              ownFreeze: ownFreeze, evidence: exitEvidence, helperInstalled: helperInstalled, jobStanding: jobStanding)
+              ownFreeze: ownFreeze, evidence: exitEvidence, helperInstalled: helperInstalled, jobStanding: jobStanding,
+              manualCheck: manualCheck)
     }
 
     public var description: String {

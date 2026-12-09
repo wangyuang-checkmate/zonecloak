@@ -42,7 +42,7 @@ extension Page {
         if let app = clientApp {
             open = [ActionItem(id: base + ".client", title: t(.btnOpenApp, ["app": app.name]), action: .openApp(path: app.path))]
         }
-        let check = ActionItem(id: base + ".check", title: t(.btnCheckNow), action: .checkExitNow, enabled: exitCheckRuns)
+        let check = ActionItem(id: base + ".check", title: t(.btnCheckNow), action: .checkExitNow, enabled: exitCheckRuns && !manualCheckRunning)
         switch item {
         case .connectDaemonVPN:
             var actions = open

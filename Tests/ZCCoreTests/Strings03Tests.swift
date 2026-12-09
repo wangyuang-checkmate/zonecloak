@@ -56,6 +56,8 @@ final class Strings03Tests: XCTestCase {
             .checksPassed_one: ["count"], .checksPassed_other: ["count"], .checkIssues_one: ["count"], .checkIssues_other: ["count"],
             .checkWarnings_one: ["count"], .checkWarnings_other: ["count"], .chCount_one: ["count"], .chCount_other: ["count"],
             .checkLastRun: ["when"], .checkFound: ["list"],
+            // Check Now (0.4.4): why a check cannot start, or why the VPN location is not verified.
+            .msgCannotCheckNow: ["reason"], .ntfManualNotVerified: ["reason"],
         ]
         for key in added {
             XCTAssertEqual(Strings.parameters(of: Strings.template(key, .en)), expected[key] ?? DaemonVPNWindowTests.placeholders[key] ?? [],

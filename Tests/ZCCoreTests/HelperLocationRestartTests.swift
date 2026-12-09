@@ -31,7 +31,7 @@ final class HelperLocationRestartTests: XCTestCase {
     /// restart alone comes to `restartAlone`. Returns the log's lines and the Mac as it reads once
     /// the run is over.
     private func run(_ state: inout HelperFixState, from facts: FixFacts, wanted: Set<FixID>, write: LocationWrite.Result?,
-                     restartAlone: LocationdRestart.Outcome? = nil, at now: Timestamp) -> (lines: [String], after: FixFacts) {
+                     restartAlone: LocationdRestart.Outcome? = nil, agent: Bool? = nil, at now: Timestamp) -> (lines: [String], after: FixFacts) {
         let steps = FixPlan.plan(current: facts, wanted: wanted, exitCountry: nil)
         let blockers = FixPlan.blockers(current: facts, wanted: wanted, exitCountry: nil)
         var carried = steps.filter { $0.fix != .locationServicesOff }
@@ -48,7 +48,7 @@ final class HelperLocationRestartTests: XCTestCase {
         let reread = carried.isEmpty ? facts : after
         let remaining = FixPlan.plan(current: reread, wanted: wanted, exitCountry: nil)
         let taken = HelperFixRun(tried: wanted, planned: wanted, statusBefore: state.status, steps: steps, remaining: remaining,
-                                 blockers: blockers, carriedOut: carried, location: location, ipv6OnRecord: false)
+                                 blockers: blockers, carriedOut: carried, location: location, ipv6OnRecord: false, agentReading: agent)
         return (state.take(taken, now: now), after)
     }
 
@@ -433,8 +433,11 @@ final class HelperLocationRestartTests: XCTestCase {
         _ = run(&state, from: landed, wanted: both, write: nil, restartAlone: .refused, at: t0)
         XCTAssertEqual(state.status[.locationServicesOff], .cannotOnThisMac)
         state.status[.locationServicesOff] = .applied
-        _ = run(&state, from: landed, wanted: both, write: nil, at: t0)
+        _ = run(&state, from: landed, wanted: both, write: nil, agent: false, at: t0)
         XCTAssertEqual(state.status[.locationServicesOff], .applied, "off and seen to take: nothing to do")
+        // The file's word alone is no "seen to take" (0.4.4, gap A): with no agent reading, pending.
+        _ = run(&state, from: landed, wanted: both, write: nil, at: t0)
+        XCTAssertEqual(state.status[.locationServicesOff], .pending)
     }
 
     func testWhereLocationServicesStandAfterARunGoesByWhatTheRunDid() {

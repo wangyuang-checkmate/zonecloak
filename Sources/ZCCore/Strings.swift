@@ -913,6 +913,12 @@ public enum StringKey: String, CaseIterable, Sendable {
     case confirmRestartDetail_other
     case abNotices
     // (0.4.3 keys go above this line)
+    // 0.4.4: Check Now, visibly. The VPN location row while a check by hand runs, the window's
+    // word when one cannot start, and the notification of its answer.
+    case exCheckingNow
+    case msgCannotCheckNow
+    case ntfManualVerified
+    case ntfManualNotVerified
 }
 
 public enum Strings {
@@ -1486,7 +1492,7 @@ public enum Strings {
             return ("1 小时内 VPN 出口多次变换地区，已暂停跟随。稍后会自动恢复，也可以立即恢复。",
                     "Your VPN location changed region more than once within an hour, so ZoneCloak paused following it. It resumes automatically, or you can resume now.")
         case .adLocationTitle: return ("关闭定位服务", "Turn Off Location Services")
-        case .adLocationText: return ("获得授权的 App 可以得知 Mac 的真实位置，与 VPN 无关。关闭后“查找”将无法定位这台 Mac。\n前往“系统设置”>“隐私与安全性”>“定位服务”", "Apps you've allowed can learn where your Mac really is, whatever the VPN does. Find My won't be able to locate your Mac.\nSystem Settings > Privacy & Security > Location Services")
+        case .adLocationText: return ("定位服务开启时，“地图”“天气”“查找”等 App 可以得知 Mac 的真实位置，与 VPN 无关。关闭后“查找”将无法定位这台 Mac。\n前往“系统设置”>“隐私与安全性”>“定位服务”", "While Location Services is on, Maps, Weather, Find My and other apps can get your Mac's real location, whatever the VPN. Find My won't be able to locate your Mac once it's off.\nSystem Settings > Privacy & Security > Location Services")
         case .adRestartTitle: return ("重新打开 {apps}", "Restart {apps}")
         case .adRestartText_one: return ("此 App 仍在使用旧时区，重新打开后生效。", "This app reads the time zone only at launch. Restart it to use the new one.")
         case .adRestartText_other: return ("这些 App 仍在使用旧时区，重新打开后生效。", "These apps read the time zone only at launch. Restart them to use the new one.")
@@ -1515,6 +1521,8 @@ public enum Strings {
         case .exConfirmed: return ("已确认", "Verified")
         case .exManual: return ("时区已手动设定", "Time zone set manually")
         case .exChecking: return ("正在确认…", "Checking…")
+        case .exCheckingNow: return ("正在检查…", "Checking…")
+        case .msgCannotCheckNow: return ("现在无法检查：{reason}", "Can't check now: {reason}")
         case .exNotChecked: return ("待上方问题解决后检查", "Waiting for the issues above")
         case .exWaitingHelper: return ("等待助手响应", "Waiting for the helper")
         case .exNotYetChecked: return ("尚未检查", "Not checked yet")

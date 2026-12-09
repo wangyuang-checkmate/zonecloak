@@ -173,7 +173,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // on its behalf; "Turn Off Protection…" opens the window first, where it asks.
         statusMenu.onOpenIssue = { [weak self] _ in self?.showWindow(WindowRequest(page: .overview), completion: { _ in }) }
         statusMenu.onOpenSettings = { [weak self] in self?.showWindow(WindowRequest(page: .settings), completion: { _ in }) }
-        statusMenu.onCheckNow = { [weak self] in self?.clickFromMenu([.checkExitNow]) }
+        // 0.4.4: a check that cannot start now opens the Overview, where the window says why.
+        statusMenu.onCheckNow = { [weak self] in
+            let outcome = MenuModel.checkNowOutcome(bridge.state())
+            self?.clickFromMenu([.checkExitNow], showing: outcome == .started ? nil : .overview)
+        }
         statusMenu.onSetProtection = { [weak self] on in
             // Turning protection off asks first, on the Overview.
             self?.clickFromMenu([.setEnabled(on)], showing: on ? nil : .overview)

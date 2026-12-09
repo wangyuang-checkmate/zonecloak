@@ -428,7 +428,7 @@ final class Helper {
         if writtenZone != nil || record.acceptedZone != nil { hidden.append(.linkChangeTime) }
         if preboot == .stale { hidden.append(.prebootStale) }
         if fixState.cityKeysReturned { hidden.append(.cityKeysReturned) }
-        if fixState.status[.locationServicesOff] == .cannotOnThisMac { hidden.append(.locationServicesStillOn) }
+        hidden = HelperFixes.cannotHide(hidden, locationFix: fixState.status[.locationServicesOff], agentReading: report?.locationServicesEnabled)
         if webContentNotFrozen { hidden.append(.webContentNotFrozen) }
         return HelperStatus(record: record, lock: lock, exit: composedExit, fixes: fixState.report, cannotHide: hidden,
                             selfTest: selfTest?.verdicts, sessionEnding: session.isEnding(at: clock.now()), zoneGuardAlarm: guardAlarm,

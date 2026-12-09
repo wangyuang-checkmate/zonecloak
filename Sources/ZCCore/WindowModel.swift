@@ -394,6 +394,13 @@ public enum WindowModel {
             return settings == input.automation ? [] : [.setAutomation(settings)]
 
         case .checkExitNow:
+            // 0.4.4: a click that cannot start a check does not vanish: the Overview says why
+            // (the menu opens the window there: `MenuModel.checkNowOutcome`). The agent still
+            // hears of it and counts it.
+            if case .cannotNow(let block) = MenuModel.checkNowOutcome(input) {
+                ui.page = .overview
+                ui.message = WindowUIState.Message(text: t(.msgCannotCheckNow, ["reason": t(block.reasonKey)]), tone: .attention)
+            }
             return [.checkExit]
         case .checkAgentJob:
             return [.checkAgentJob]
@@ -896,7 +903,7 @@ struct Page {
             // After another node was chosen: a client nobody can read does not tell the agent, and
             // Check Now saves waiting for the next check.
             return note(.adNotTakenTitle, .adNotTakenText,
-                        inClient + [ActionItem(id: base + ".check", title: t(.btnCheckNow), action: .checkExitNow, enabled: exitCheckRuns)],
+                        inClient + [ActionItem(id: base + ".check", title: t(.btnCheckNow), action: .checkExitNow, enabled: exitCheckRuns && !manualCheckRunning)],
                         client)
         case .stopZoneChanges:
             return note(.adZoneGuardTitle, .adZoneGuardText)
@@ -928,7 +935,7 @@ struct Page {
             // No way to the Zone page: a zone set by hand does not thaw the apps without a
             // measured exit (field review LOCK-3). Check Now asks the services again.
             return note(.adAnotherTitle, .adAnotherText,
-                        inClient + [ActionItem(id: base + ".check", title: t(.btnCheckNow), action: .checkExitNow, enabled: exitCheckRuns)],
+                        inClient + [ActionItem(id: base + ".check", title: t(.btnCheckNow), action: .checkExitNow, enabled: exitCheckRuns && !manualCheckRunning)],
                         client)
         case .followAgain:
             return note(.adFollowTitle, .adFollowText, [

@@ -390,9 +390,12 @@ final class HelperFixesTests: XCTestCase {
         // Then the agent's reading decides: off is applied, on leaves it as it is.
         XCTAssertEqual(HelperFixes.locationCheck(current: .cannotOnThisMac, writtenAt: nil, agentReading: false, now: t0), .applied)
         XCTAssertNil(HelperFixes.locationCheck(current: .cannotOnThisMac, writtenAt: nil, agentReading: true, now: t0))
-        // Applied before, or never tried: as found. A write of this run goes to the agent's check.
-        XCTAssertEqual(after(found, before: .applied), .applied)
-        XCTAssertEqual(after(found, before: nil), .applied)
+        // Applied before, or never tried: the file alone makes nothing applied (0.4.4, gap A); with
+        // no agent reading it is pending, and the agent's reading of off makes it applied. A write
+        // of this run goes to the agent's check.
+        XCTAssertEqual(after(found, before: .applied), .pending)
+        XCTAssertEqual(after(found, before: nil), .pending)
+        XCTAssertEqual(HelperFixes.locationAfterRun(found, before: nil, did: .nothing, agentReading: false).status, .applied)
         XCTAssertEqual(after(.pending, before: .cannotOnThisMac, did: .wrote(.tookEffect)), .pending)
         XCTAssertEqual(after(.cannotOnThisMac, before: .applied), .cannotOnThisMac)
         // A write of this run is never applied by the file's word (review BRANCH-HELPER-1): made, the
