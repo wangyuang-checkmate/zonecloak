@@ -659,8 +659,25 @@ DNS：
 - 仍然可能需要本地网络权限的只有一处：DNS 假地址探测会向“在本机或经隧道路由”的 DNS 服务器发一条随机名字的查询，而有的 VPN 把 DNS 服务器放在私有地址上。所以 `Info.plist` 加上 `NSLocalNetworkUsageDescription`，照实说：可能向 VPN 的 DNS 服务器发一个测试查询，检查 DNS 是否走 VPN；不查找、不连接网络上的其他设备。
 - 未验证（推断）：路由套接字只看路由表，不看 NECP 策略；用 `includeAllNetworks` 一类设置的 Network Extension VPN 下，`RTM_GET` 的答案可能与真正连接时内核选的网卡不同。`probe-routes` 记下两个公网地址的 `connect()` 答案，留作对照。
 
+### 关于 ZoneCloak 与版权
+
+- 作者与版权人：王宇昂（WANG Yu'ang），MIT 许可证。仓库根目录的 `LICENSE` 随 App 发布为 `Contents/Resources/LICENSE.txt`（`ci/package.sh`）；`Info.plist` 的 `NSHumanReadableCopyright` 是“© 2026 WANG Yu'ang (王宇昂). Released under the MIT License.”。
+- 内容在可移植层（`AboutContent`，`Sources/ZCCore/About.swift`；文字全在 `Strings.swift` 的“About ZoneCloak (0.4.2)”一段，中英两份）：名称、版本（`ZCVersion`，构建号 `CFBundleVersion` 为空或与版本相同时不写）、一句话介绍、作者、版权行（中文版的括号用全角，与其他中文文字的规则一致；英文版与 `Info.plist` 相同）、“MIT 许可证”。按钮：网站（`https://github.com/<ZCRepository>`，与发布页同样只接受“owner/name”，构建没写仓库就没有这个按钮）、查看许可证、隐私、检查更新…（不能检查时变灰）。脚注是致谢。
+- “检查更新…”就是设置页上原有的检查：主窗口打开到设置页，再按一次那里的“立即检查”（`AboutContent.windowActions(for:)` = 去设置页 + `checkForUpdates`）。所以在 VPN 之外它照样先问，状态也显示在设置页的“更新”一节里。
+- 入口：App 菜单最上面的“关于 ZoneCloak”（下面一条分隔线；按 Mac 惯例不带省略号）、菜单栏菜单“打开 ZoneCloak…”下面的“关于 ZoneCloak…”（`MenuCommand.showAbout`）、设置页“关于”一节版本行下的“关于 ZoneCloak…”按钮（`WindowAction.showAbout`，在“打开发布页”之前；版本行保留）。
+- 窗口（`AboutWindowController`，`Sources/zonecloak/AboutWindow.swift`）：440×600，不能改大小，居中；标题栏透明、不画标题文字，但窗口标题仍是“关于 ZoneCloak”（调度中心、“窗口”菜单、旁白用）。上部是图标三种蓝（`BrandPalette.accent` / `accentDeep` / `night`）的渐变带，App 图标压在它的下沿；文字用界面令牌（`primaryText` / `secondaryText` / `accentText`，各有浅色与深色两份）；“检查更新…”是唯一的强调按钮（`accentFill`）。许可证与隐私说明以覆盖整个窗口的面板显示，可滚动、可选中，“完成”关闭。它不改 App 的激活策略：有没有 Dock 图标仍由主窗口决定。
+- 隐私说明逐条对照代码（改代码时要一起改）：
+  - 没有账号、统计与崩溃报告：`Package.swift` 没有依赖，源码里没有统计或上报。
+  - 出口查询只问公共 IP 服务（`ExitTransport`，`AgentSystem.swift`：icanhazip、akamai、amazonaws、ipify、Cloudflare、geojs、ipinfo、ipwho.is、freeipapi），只在流量走隧道时问（`internetGoesThroughTunnel`、`ExitFollow` 的 `pathClear`）。
+  - DNS 探测只向本机或经隧道路由的 DNS 服务器发一个随机名字的查询（`AgentReads`，`AgentSystem.swift`）；查路由不再连任何地址（上一节）。
+  - 更新只连 GitHub 的几个主机（`UpdateTransport`），User-Agent 只有“ZoneCloak”；自动检查只在 `throughVPN` 时进行，在 VPN 之外手动检查先问（`WindowModel.updateGoesOffVPN`）。
+  - VPN 客户端的控制接口只连回环地址或本机套接字（`LocalHTTP`），节点名与密钥不离开进程（第 8 节）。
+- 致谢只列 App 里确实带着的第三方数据：Sigstore 公开的 Fulcio 证书与 Rekor 公钥（`SigstoreTrust.swift`），以及由 Unicode CLDR release-49 生成的时区名称表（`ZoneLinks.swift`，Unicode 许可）。没有第三方代码。
+- 测试命令：`zonecloak debug about [--lang zh|en] [--dark] [--close]`（`CLICommand.debugAbout`，只带语言和外观；`WindowRequest.about`），回答屏幕上的事实并画出窗口。图库（`ci/ui.sh` 的 `s_about`）拍 `about-en`、`about-zh`、`about-en-dark`、`about-zh-dark` 四张，并检查标题随语言、窗口不能改大小、包里有许可证文件。
+
 ### 实测（0.4.2 的 CI，待跑）
 
+- 关于窗口（`ui.sh` 的图库）：四张图（中英、浅色与深色），标题随语言，不能改大小，包里有 `LICENSE.txt`。
 - 路由查询（`ui.sh`，场景一开始）：`zonecloak probe-routes` 对默认路由（IPv4、IPv6）、每个 DNS 服务器、`1.1.1.1` 与 `2606:4700:4700::1111` 各问一次路由套接字，再与 `route -n get` 对照；必须每个目标都有一行，答案不一致即失败；只有 `route -n get` 的输出读不懂时才只记录（输出原样写进日志）。
 - `z3_job_file`（紧接登录项一步）：(a) launchd 的任务在跑时把文件挪走、手动打开：不提“后台任务不见了”；(b) `bootout` 后手动打开（它就是代理，提醒出现），再从挪走的位置 `bootstrap`：提醒消失、launchd 的任务接手（0.4.1 会一直提醒）；然后 `bootout` 并删掉文件、手动打开：提醒和按钮出现，`debug press` 按下后文件与安装后留的副本逐字节相同、0644，launchd 的任务 90 s 内接手（pid 等于 `launchctl print` 的 pid、父进程是 1、不是手动打开的那个），提醒消失。无论结果如何，最后放回安装器的文件并从原位置加载（`job_file_put_back`：现有文件与安装后留的副本 `cmp` 不同就换回，launchd 正从被换掉的文件加载着任务时先 `bootout` 再从原位置加载；`agent_job_path` 取 `path =` 之后的整行，路径里有空格也不截断）。放回时只有这一轮自己关过开关（`agent_override_made`，登录项一步）才 `launchctl enable`：它写下的覆盖记录 launchd 永久保留，卸载检查只在那时放行；自我更新一步的失败路径同样只 bootstrap。
 - 自我更新一步之后：`bootout`、手动打开（这样打开的才是代理本身，而不是把窗口交给 launchd 那份的第二次启动），不提“后台任务不见了”，它自己加载任务后 launchd 的任务在 90 s 内接手。
