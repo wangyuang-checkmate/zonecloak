@@ -168,6 +168,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusMenu.onOpenWindow = { [weak self] in self?.showWindow(WindowRequest(), completion: { _ in }) }
         statusMenu.onQuit = { [weak self] in self?.agent.beginQuit(handover: false) {} }
         statusMenu.onShowAbout = { [weak self] in self?.showAbout(WindowRequest(about: true), completion: { _ in }) }
+        // 0.4.3: an Issue opens the window at the Overview, where it is listed; Settings… at
+        // Settings. "Check Now" and "Turn On Protection" are the window's own controls, clicked
+        // on its behalf; "Turn Off Protection…" opens the window first, where it asks.
+        statusMenu.onOpenIssue = { [weak self] _ in self?.showWindow(WindowRequest(page: .overview), completion: { _ in }) }
+        statusMenu.onOpenSettings = { [weak self] in self?.showWindow(WindowRequest(page: .settings), completion: { _ in }) }
+        statusMenu.onCheckNow = { [weak self] in self?.windowDriver.click([.checkExitNow]) }
+        statusMenu.onSetProtection = { [weak self] on in
+            guard let self = self else { return }
+            if on {
+                self.windowDriver.click([.setEnabled(true)])
+            } else {
+                self.showWindow(WindowRequest(page: .overview), completion: { _ in })
+                self.windowDriver.click([.dismissConfirmation, .setEnabled(false)])
+            }
+        }
         host.onShowWindow = { [weak self] request, completion in
             MainActor.assumeIsolated {
                 guard let self = self else { return completion("") }

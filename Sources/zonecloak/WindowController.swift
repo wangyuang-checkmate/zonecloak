@@ -7,6 +7,8 @@ import ZCCore
 @MainActor
 final class WindowViewModel: ObservableObject {
     @Published private(set) var content: WindowContent
+    /// The language the content is in: for what the views format themselves (the time, 0.4.3).
+    @Published private(set) var language: Language = .en
     /// Told what was clicked.
     var onAction: ((WindowAction) -> Void)?
 
@@ -19,7 +21,8 @@ final class WindowViewModel: ObservableObject {
     }
 
     /// Replaces what is shown; nothing is redrawn when nothing changed.
-    func show(_ new: WindowContent) {
+    func show(_ new: WindowContent, language: Language) {
+        if language != self.language { self.language = language }
         if new != content { content = new }
     }
 }
@@ -55,13 +58,18 @@ final class MainWindowController: NSObject, NSWindowDelegate {
         let hosting = NSHostingController(rootView: WindowRootView(model: model))
         // The window decides its size; the views fill it.
         hosting.sizingOptions = []
+        // 0.4.3: the views' toolbar (the split view's sidebar button) goes into the window's
+        // toolbar, and the page's name (`navigationTitle`) becomes the window's title.
+        hosting.sceneBridgingOptions = [.title, .toolbars]
         let made = NSWindow(contentViewController: hosting)
-        // The title stays set (accessibility, the Window menu, the tests' facts) but is not drawn:
-        // the content runs under a transparent title bar, the sidebar up to the window's top edge.
+        // The title until the views name the page (accessibility, the Window menu, the tests' facts).
         made.title = model.content.windowTitle
         made.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
-        made.titleVisibility = .hidden
-        made.titlebarAppearsTransparent = true
+        // A unified toolbar, as System Settings has: the title shown at the start of the content
+        // column, the sidebar running up to the window's top edge.
+        if made.toolbar == nil { made.toolbar = NSToolbar(identifier: "ZoneCloak.main") }
+        made.toolbarStyle = .unified
+        made.titleVisibility = .visible
         made.isReleasedWhenClosed = false
         made.isRestorable = false
         made.tabbingMode = .disallowed

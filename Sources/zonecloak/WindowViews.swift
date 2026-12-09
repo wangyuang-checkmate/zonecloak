@@ -2,199 +2,101 @@ import AppKit
 import SwiftUI
 import ZCCore
 
-// The main window, drawn. What it shows is decided in ZCCore (`WindowContent`); these views
-// only lay the values out, one kind of view per kind of row, and hand the action of whatever
-// was clicked back. Every text comes in as a finished string and is shown as it is.
+// The main window, drawn (0.4.3, r6-6 §3). What it shows is decided in ZCCore (`WindowContent`);
+// these views only lay the values out, one kind of view per kind of row, and hand the action of
+// whatever was clicked back. Every text comes in as a finished string and is shown as it is.
 //
-// The layout (0.4.2): a sidebar on the system's sidebar material with the app, a status pill and
-// the pages; a page with a large title, the Overview's status as a hero card, what wants doing as
-// cards, and everything else as grouped inset lists, as in System Settings. Colours, gaps, radii
-// and fonts come from `Theme`. The cards and the rows are in WindowCards.swift and WindowRows.swift.
+// The layout: a `NavigationSplitView` with the system's sidebar list and a unified toolbar that
+// carries the page's name; each page is a column of grouped sections, as System Settings draws
+// them: a section header, a rounded group of rows with hairlines between them, a footer. Exactly
+// two left edges per section: the group's edge, and the text edge 12 points in (headers, rows and
+// footers alike). The Overview has its status header above its sections. A question is a real
+// alert, a result is a row at the top of the page, a sheet section is a real sheet. Colours,
+// gaps and fonts come from `Theme`; the rows are in WindowRows.swift, the small parts in
+// WindowCards.swift.
 
 /// Hands an action back to whoever owns the window.
 typealias Send = @MainActor (WindowAction) -> Void
+
+/// The language the window is shown in, for what the views format themselves (the time).
+private struct WindowLanguageKey: EnvironmentKey {
+    static let defaultValue: Language = .en
+}
+
+extension EnvironmentValues {
+    var windowLanguage: Language {
+        get { self[WindowLanguageKey.self] }
+        set { self[WindowLanguageKey.self] = newValue }
+    }
+}
 
 struct WindowRootView: View {
     @ObservedObject var model: WindowViewModel
 
     var body: some View {
-        ZStack {
-            MainArea(content: model.content, send: model.send)
-                .disabled(model.content.confirmation != nil)
-                .accessibilityHidden(model.content.confirmation != nil)
-            if let question = model.content.confirmation {
-                ConfirmationView(question: question, send: model.send)
-                    .accessibilityAddTraits(.isModal)
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        // The window's content runs under its transparent title bar (full-size content view):
-        // the sidebar's material reaches the top edge, and each part keeps clear of the
-        // traffic lights by its own padding.
-        .ignoresSafeArea()
-    }
-}
-
-private struct MainArea: View {
-    let content: WindowContent
-    let send: Send
-
-    var body: some View {
-        HStack(spacing: 0) {
-            SidebarView(items: content.navigation, status: content.status, send: send)
-                .frame(width: Theme.sidebarWidth)
-            Divider()
-            ZStack(alignment: .bottom) {
-                PageView(content: content, send: send)
-                if let message = content.message {
-                    MessageToast(message: message, send: send)
-                        .padding(.horizontal, Theme.Space.xxl)
-                        .padding(.bottom, Theme.Space.m)
+        let content = model.content
+        let send = model.send
+        let sheet = content.sheet.flatMap { id in content.sections.first { $0.sheet && $0.id == id } }
+        let sheetShown = sheet != nil
+        NavigationSplitView {
+            SidebarList(items: content.navigation, page: content.page, send: send)
+                .navigationSplitViewColumnWidth(min: Theme.sidebarMinWidth, ideal: Theme.sidebarWidth, max: 280)
+        } detail: {
+            PageView(content: content, send: send)
+                // The page's name is the window's title in the unified toolbar.
+                .navigationTitle(Text(verbatim: content.heading))
+                // While a sheet is up the question is asked on the sheet, where it can be seen.
+                .modifier(ConfirmationAlert(question: sheetShown ? nil : content.confirmation, send: send))
+                .sheet(isPresented: Binding(get: { sheetShown }, set: { @MainActor shown in
+                    // Closed by the system (Escape): the model hears of it.
+                    if !shown && sheetShown { send(.showSheet(nil)) }
+                })) {
+                    if let sheet = sheet {
+                        SheetView(section: sheet, confirmation: content.confirmation, send: send)
+                            .environment(\.windowLanguage, model.language)
+                    }
                 }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Theme.page)
         }
+        .environment(\.windowLanguage, model.language)
     }
 }
 
 // MARK: Sidebar
 
-/// The system's sidebar material behind the sidebar (`NSVisualEffectView`, macOS 10.10+): it
-/// takes the desktop's tint and follows the window's active state as Finder's sidebar does.
-private struct SidebarMaterial: NSViewRepresentable {
-    func makeNSView(context: Context) -> NSVisualEffectView {
-        let view = NSVisualEffectView()
-        view.material = .sidebar
-        view.blendingMode = .behindWindow
-        view.state = .followsWindowActiveState
-        return view
-    }
-
-    func updateNSView(_ nsView: NSVisualEffectView, context: Context) {}
-}
-
-private struct SidebarView: View {
+/// The pages, as the system draws a sidebar: it draws the selection too, and the badge.
+private struct SidebarList: View {
     let items: [NavItem]
-    let status: StatusSummary?
+    let page: WindowPage
     let send: Send
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            SidebarHeader(status: status)
-                .padding(.top, Theme.titleBarClearance + Theme.Space.xs)
-                .padding(.bottom, Theme.Space.m)
-            ForEach(items) { item in
-                SidebarRow(item: item, send: send)
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, Theme.Space.s - 2)
-        .frame(maxHeight: .infinity, alignment: .top)
-        .background(SidebarMaterial())
-    }
-}
-
-private struct SidebarHeader: View {
-    let status: StatusSummary?
-
-    var body: some View {
-        HStack(spacing: Theme.Space.s - 2) {
-            Image(nsImage: NSApplication.shared.applicationIconImage)
-                .resizable()
-                .frame(width: 36, height: 36)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(verbatim: "ZoneCloak")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(Theme.text)
-                if let status = status {
-                    StatusPill(status: status)
-                }
-            }
-        }
-        .padding(.horizontal, Theme.Space.xs)
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// How the protection stands, as a word or two on a tinted capsule.
-struct StatusPill: View {
-    let status: StatusSummary
-
-    var body: some View {
-        let colors = Theme.tone(status.emblem)
-        HStack(spacing: 5) {
-            Circle()
-                .fill(colors.symbol)
-                .frame(width: 6, height: 6)
-            Text(verbatim: status.label)
-                .font(Theme.Typo.captionEmphasis)
-                .foregroundStyle(colors.text)
-                .lineLimit(1)
-        }
-        .padding(.leading, 6)
-        .padding(.trailing, 8)
-        .padding(.vertical, 2)
-        .background(Capsule().fill(colors.fill))
-    }
-}
-
-private struct SidebarRow: View {
-    let item: NavItem
-    let send: Send
-
-    private var symbol: String {
-        switch item.page {
-        case .overview: return "house"
+    static func symbol(_ page: WindowPage) -> String {
+        switch page {
+        case .overview: return "gauge.with.dots.needle.33percent"
         case .apps: return "square.grid.2x2"
         case .zone: return "globe"
-        case .check: return "checkmark.shield"
-        case .settings: return "gearshape"
+        case .check: return "stethoscope"
+        case .settings: return "gear"
         }
     }
 
-    private var foreground: Color { item.selected ? Theme.onAccent : Theme.text }
-    private var iconColor: Color { item.selected ? Theme.onAccent : Theme.accentText }
-
     var body: some View {
-        Button(action: { send(.go(item.page)) }, label: {
-            HStack(spacing: 9) {
-                Image(systemName: symbol)
-                    .symbolRenderingMode(.hierarchical)
-                    .foregroundStyle(iconColor)
-                    .frame(width: 18)
-                Text(verbatim: item.title)
-                    .font(item.selected ? Theme.Typo.bodyEmphasis : Theme.Typo.body)
-                    .foregroundStyle(foreground)
-                Spacer(minLength: 4)
-                if let badge = item.badge {
-                    SidebarBadge(text: badge, selected: item.selected)
+        let current: WindowPage? = page
+        // The list shows what the model says; a click only asks for the page.
+        List(selection: Binding<WindowPage?>(get: { current }, set: { @MainActor chosen in
+            if let chosen = chosen, chosen != current { send(.go(chosen)) }
+        })) {
+            ForEach(items) { item in
+                Label {
+                    Text(verbatim: item.title)
+                } icon: {
+                    Image(systemName: SidebarList.symbol(item.page))
                 }
+                .badge(item.badge.map { Text(verbatim: $0) })
+                .tag(WindowPage?.some(item.page))
+                .accessibilityIdentifier(item.id)
             }
-            .padding(.horizontal, 10)
-            .frame(height: 30)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
-        })
-        .buttonStyle(.plain)
-        .background(RoundedRectangle(cornerRadius: Theme.Radius.small).fill(item.selected ? Theme.accent : Color.clear))
-        .accessibilityIdentifier(item.id)
-        .accessibilityAddTraits(item.selected ? .isSelected : [])
-    }
-}
-
-private struct SidebarBadge: View {
-    let text: String
-    let selected: Bool
-
-    var body: some View {
-        Text(verbatim: text)
-            .font(Theme.Typo.captionEmphasis)
-            .foregroundStyle(Color.white)
-            .padding(.horizontal, 6)
-            .frame(minWidth: 18, minHeight: 18)
-            .background(Capsule().fill(selected ? Color.white.opacity(0.28) : Color.orange))
+        }
+        .listStyle(.sidebar)
     }
 }
 
@@ -204,220 +106,184 @@ private struct PageView: View {
     let content: WindowContent
     let send: Send
 
+    private var sections: [WindowSection] { content.sections.filter { !$0.sheet } }
+
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                PageHeader(heading: content.heading, subheading: content.subheading)
-                    .padding(.bottom, Theme.Space.l)
+            VStack(alignment: .leading, spacing: Theme.Space.l) {
+                if let subheading = content.subheading {
+                    Text(verbatim: subheading)
+                        .font(Theme.Typo.description)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: Theme.textWidth, alignment: .leading)
+                        .padding(.horizontal, Theme.Space.m)
+                }
                 ForEach(content.banners) { banner in
-                    NoteCard(item: banner, primary: banner.tone != .neutral, send: send)
-                        .padding(.bottom, Theme.Space.s)
+                    BannerRow(item: banner, send: send)
                 }
                 if let header = content.header {
-                    // 0.4.3: the status header, drawn as a card until its own view takes over.
-                    NoteCard(item: Self.note(header), primary: true, send: send)
-                        .padding(.bottom, Theme.Space.xl)
+                    StatusHeaderView(header: header, send: send)
+                        // 28 after the status header, where the sections keep 20 between them.
+                        .padding(.bottom, Theme.Space.xl - Theme.Space.l)
                 }
-                ForEach(Array(content.sections.enumerated()), id: \.element.id) { index, section in
-                    SectionView(section: section, status: content.status, send: send)
-                        .padding(.top, index == 0 ? 0 : Theme.Space.xl)
+                ForEach(sections) { section in
+                    SectionView(section: section, send: send)
                 }
             }
-            .padding(.horizontal, Theme.Space.xxl)
-            .padding(.top, Theme.titleBarClearance + Theme.Space.xxs)
-            // Room for the message at the foot of the page, so that it never covers the last row.
-            .padding(.bottom, content.message == nil ? Theme.Space.xxl : 88)
+            .padding(.horizontal, Theme.Space.l)
+            .padding(.top, Theme.Space.l)
+            .padding(.bottom, Theme.Space.xl)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         // A page of its own scroll position: one that is opened starts at its top.
         .id(content.page)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    private static func note(_ header: StatusHeader) -> NoteItem {
-        let tone: Tone
-        switch header.kind {
-        case .protected: tone = .good
-        case .attention: tone = .attention
-        case .paused, .problem: tone = .problem
-        case .off: tone = .neutral
-        case .connecting: tone = .busy
+        // The outcome of the last request: above the page, never over it.
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if let message = content.message {
+                MessageBar(message: message, send: send)
+            }
         }
-        return NoteItem(id: "overview.header", tone: tone, title: header.title, text: header.subtitle ?? "",
-                        actions: header.action.map { [$0] } ?? [], info: header.info)
     }
 }
 
-private struct PageHeader: View {
-    let heading: String
-    let subheading: String?
+/// The outcome of the last thing that was asked for: a row at the top of the page, with a way to
+/// dismiss it (`message.dismiss`), which is not offered while it cannot be used.
+private struct MessageBar: View {
+    let message: MessageItem
+    let send: Send
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-            Text(verbatim: heading)
-                .font(Theme.Typo.pageTitle)
-                .foregroundStyle(Theme.text)
-                .accessibilityAddTraits(.isHeader)
-            if let subheading = subheading {
-                Text(verbatim: subheading)
-                    .font(Theme.Typo.body)
-                    .foregroundStyle(Theme.secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: 600, alignment: .leading)
+        HStack(alignment: .center, spacing: Theme.Space.s) {
+            ToneSymbol(tone: message.tone)
+            Text(verbatim: message.text)
+                .font(Theme.Typo.description)
+                .foregroundStyle(.primary)
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if message.dismiss.enabled {
+                Button(action: { send(message.dismiss.action) }, label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 18, height: 18)
+                })
+                .buttonStyle(.borderless)
+                .help(message.dismiss.title)
+                .accessibilityLabel(Text(verbatim: message.dismiss.title))
+                .accessibilityIdentifier(message.dismiss.id)
             }
         }
+        .padding(.horizontal, Theme.Space.m)
+        .padding(.vertical, Theme.Space.s)
+        .frame(minHeight: Theme.rowHeight)
+        .background(RoundedRectangle(cornerRadius: Theme.radius).fill(Theme.group))
+        .padding(.horizontal, Theme.Space.l)
+        .padding(.top, Theme.Space.m)
+        .padding(.bottom, Theme.Space.xs)
+        // What scrolls under it does not show through.
+        .background(Color(nsColor: .windowBackgroundColor))
+        .accessibilityElement(children: .contain)
     }
 }
 
 // MARK: Sections
 
-/// How a section is drawn, from what is in it: the status card, a stack of cards (what wants
-/// doing, why the apps are frozen), or a grouped list.
-private struct SectionView: View {
-    let section: WindowSection
-    let status: StatusSummary?
-    let send: Send
-
-    /// Every row a note with a title and a tone: each is a thing of its own, so each is a card.
-    private var isCardStack: Bool {
-        !section.rows.isEmpty && section.rows.allSatisfy { row in
-            if case .note(let note) = row { return note.title != nil && note.tone != .neutral }
-            return false
-        }
-    }
-
-    var body: some View {
-        if section.hero {
-            HeroCard(section: section, status: status, send: send)
-        } else if isCardStack {
-            CardStack(section: section, send: send)
-        } else {
-            GroupedSection(section: section, send: send)
-        }
-    }
-}
-
-/// A section's title, with the buttons that act on the whole section at its end.
-struct SectionTitle: View {
-    let title: String
-    var actions: [ActionItem] = []
-    let send: Send
-
-    var body: some View {
-        HStack(spacing: Theme.Space.xs) {
-            Text(verbatim: title)
-                .font(Theme.Typo.sectionTitle)
-                .foregroundStyle(Theme.text)
-                .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: Theme.Space.xs)
-            ForEach(actions) { action in
-                ActionButton(item: action, send: send)
-                    .controlSize(.small)
-            }
-        }
-        .padding(.horizontal, Theme.Space.xxs)
-        .frame(minHeight: 22)
-    }
-}
-
-private struct CardStack: View {
-    let section: WindowSection
-    let send: Send
-
-    private var notes: [NoteItem] {
-        section.rows.compactMap { row in
-            if case .note(let note) = row { return note }
-            return nil
-        }
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.xs) {
-            if let title = section.title {
-                SectionTitle(title: title, send: send)
-            }
-            // The first card's first action is the page's primary one; the others are plain, so
-            // that one button stands out.
-            ForEach(Array(notes.enumerated()), id: \.element.id) { index, note in
-                NoteCard(item: note, primary: index == 0, send: send)
-            }
-            if let footnote = section.footnote {
-                Footnote(text: footnote)
-            }
-        }
-    }
-}
-
-/// A grouped inset list: the title above, explanations under it, the rows in a rounded group
-/// with hairlines between them, and the footnote below.
-private struct GroupedSection: View {
-    let section: WindowSection
-    let send: Send
-
-    private var layout: SectionLayout { SectionLayout(section) }
-
-    var body: some View {
-        let layout = self.layout
-        VStack(alignment: .leading, spacing: Theme.Space.xs) {
-            if let title = section.title {
-                SectionTitle(title: title, actions: layout.headerActions, send: send)
-            }
-            ForEach(layout.descriptions) { note in
-                Text(verbatim: note.text)
-                    .font(Theme.Typo.description)
-                    .foregroundStyle(Theme.secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: 620, alignment: .leading)
-                    .padding(.horizontal, Theme.Space.xxs)
-            }
-            if !layout.rows.isEmpty {
-                RowGroup(rows: layout.rows, checks: layout.checks, copies: layout.copies, send: send)
-            }
-            if let shared = layout.sharedToggleDetail {
-                Footnote(text: shared)
-            }
-            if let footnote = section.footnote {
-                Footnote(text: footnote)
-            }
-        }
-    }
-}
-
-/// Where each row of a grouped section goes.
+/// Where each row of a section goes.
 struct SectionLayout {
-    /// Untitled plain notes before the first other row: said under the title, not in the group.
-    var descriptions: [NoteItem] = []
-    /// A last row of buttons in a section of values: the buttons go to the title's end.
-    var headerActions: [ActionItem] = []
-    var rows: [WindowRow] = []
-    /// The marks of the section's check lines, for the summary.
-    var checks: [CheckLine] = []
-    /// The detail that every app's switch in the section shares: said once, under the group.
-    var sharedToggleDetail: String?
-    /// A command followed by a button that copies it: the button goes into the command's box.
-    var copies: [String: ActionItem] = [:]
+    /// One thing in the group: a row, or the ticked apps of a suggestion drawn two to a line.
+    enum Item: Identifiable {
+        case row(WindowRow)
+        case checkboxGrid(id: String, [AppItem])
 
-    init(_ section: WindowSection) {
+        var id: String {
+            switch self {
+            case .row(let row): return row.id
+            case .checkboxGrid(let id, _): return id
+            }
+        }
+    }
+
+    /// Untitled plain notes before the first other row: said under the header, not in the group.
+    var descriptions: [NoteItem] = []
+    var items: [Item] = []
+    /// A command followed by a button that copies it: the button goes into the command's row.
+    var copies: [String: ActionItem] = [:]
+    /// A row of buttons right after a value: the buttons go to the end of the value's row.
+    var trailing: [String: [ActionItem]] = [:]
+    /// The "+ / −" under the list, drawn as the group's last line.
+    var footer: ListFooterItem?
+    /// A section that is only a row of buttons (the bottom of Settings): no group, the footnote
+    /// beside the buttons.
+    var bottomBar: [ActionItem]?
+    /// The last row of buttons of a sheet: drawn at the sheet's foot.
+    var buttonBar: [ActionItem] = []
+
+    init(_ section: WindowSection, grid: Bool, buttonBar takesButtonBar: Bool) {
         var rows = section.rows
-        while let first = rows.first, case .note(let note) = first, note.title == nil, note.tone == .neutral, note.actions.isEmpty {
+        while let first = rows.first, case .note(let note) = first, SectionLayout.isDescription(note) {
             descriptions.append(note)
             rows.removeFirst()
         }
-        let hasValues = rows.contains { if case .value = $0 { return true } else { return false } }
-        if section.title != nil, hasValues, let last = rows.last, case .actions(_, let items) = last {
-            headerActions = items
+        rows = SectionLayout.movingCopies(rows, into: &copies)
+        if takesButtonBar, let last = rows.last, case .actions(_, let items) = last {
+            buttonBar = items
             rows.removeLast()
         }
-        checks = rows.compactMap { if case .check(let line) = $0 { return line } else { return nil } }
-        rows = SectionLayout.movingCopies(rows, into: &copies)
-        let details = rows.flatMap { row -> [String?] in
-            if case .app(let app) = row { return app.toggles.map(\.detail) }
-            return []
+        if !takesButtonBar, section.title == nil, rows.count == 1, case .actions(_, let items) = rows[0] {
+            bottomBar = items
+            return
         }
-        if details.count > 1, let first = details.first, let detail = first, details.allSatisfy({ $0 == detail }) {
-            sharedToggleDetail = detail
+        // The list's footer, wherever the model put it, is the group's last line.
+        rows = rows.filter { row in
+            if case .listFooter(let item) = row {
+                footer = item
+                return false
+            }
+            return true
         }
-        self.rows = rows
+        // Buttons after a value sit at the end of its row: "Version 0.4.3 … About ZoneCloak".
+        var merged: [WindowRow] = []
+        for row in rows {
+            if case .actions(_, let items) = row, let previous = merged.last, case .value(let value) = previous, value.action == nil,
+               trailing[value.id] == nil {
+                trailing[value.id] = items
+                continue
+            }
+            merged.append(row)
+        }
+        // The apps offered with a tick, on a page: two to a line.
+        items = SectionLayout.grouped(merged, grid: grid)
+    }
+
+    /// The rows as the group's items: on a page (`grid`), four or more apps offered with a tick in
+    /// a row are drawn two to a line.
+    static func grouped(_ rows: [WindowRow], grid: Bool) -> [Item] {
+        var built: [Item] = []
+        var pending: [AppItem] = []
+        for row in rows {
+            if grid, case .app(let app) = row, app.isPicked != nil {
+                pending.append(app)
+                continue
+            }
+            built.append(contentsOf: flushed(pending))
+            pending = []
+            built.append(.row(row))
+        }
+        built.append(contentsOf: flushed(pending))
+        return built
+    }
+
+    private static func flushed(_ apps: [AppItem]) -> [Item] {
+        guard let first = apps.first else { return [] }
+        if apps.count >= 4 { return [.checkboxGrid(id: first.id + ".grid", apps)] }
+        return apps.map { .row(.app($0)) }
+    }
+
+    /// A note that only explains: no title, no tone, nothing to click, nothing folded.
+    static func isDescription(_ note: NoteItem) -> Bool {
+        note.title == nil && note.tone == .neutral && note.actions.isEmpty && note.details == nil && !EmptyStateView.handles(note)
     }
 
     /// Takes the button that copies a command out of the row of buttons right after it; a row
@@ -441,37 +307,71 @@ struct SectionLayout {
     }
 }
 
-private struct RowGroup: View {
-    let rows: [WindowRow]
-    let checks: [CheckLine]
-    let copies: [String: ActionItem]
+extension AppItem {
+    /// The checkbox that ticks the app to be added, if the row is one of those.
+    var isPicked: ToggleItem? { toggles.first { $0.placement == .checkbox } }
+}
+
+/// A section: its header, what explains it, its group of rows, and its footer.
+struct SectionView: View {
+    let section: WindowSection
+    var inSheet = false
     let send: Send
+    /// The selected row of a list with a "−" (the protected apps).
+    @State private var selection: String? = nil
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                if index > 0 {
-                    Divider()
-                        .padding(.leading, Theme.Space.m)
+        let layout = SectionLayout(section, grid: !inSheet, buttonBar: false)
+        VStack(alignment: .leading, spacing: 6) {
+            if let title = section.title, !inSheet {
+                SectionHeader(title: title)
+            }
+            ForEach(layout.descriptions) { note in
+                DescriptionText(note: note, send: send)
+            }
+            if let bar = layout.bottomBar {
+                BottomBar(footnote: section.footnote, actions: bar, send: send)
+            } else {
+                if !layout.items.isEmpty || layout.footer != nil {
+                    RowGroup(layout: layout, selection: $selection, send: send)
                 }
-                RowView(row: row, checks: checks, copies: copies, send: send)
-                    .padding(.horizontal, Theme.Space.m)
-                    .padding(.vertical, Theme.Space.s - 2)
-                    .frame(maxWidth: .infinity, minHeight: 38, alignment: .leading)
+                if let footnote = section.footnote {
+                    Footnote(text: footnote)
+                }
             }
         }
-        .background(GroupBackground())
     }
 }
 
-/// The rounded fill of a group, with a hairline edge.
-struct GroupBackground: View {
-    var radius: CGFloat = Theme.Radius.medium
+struct SectionHeader: View {
+    let title: String
 
     var body: some View {
-        RoundedRectangle(cornerRadius: radius)
-            .fill(Theme.group)
-            .overlay(RoundedRectangle(cornerRadius: radius).stroke(Theme.groupEdge, lineWidth: 1))
+        Text(verbatim: title)
+            .font(Theme.Typo.sectionHeader)
+            .foregroundStyle(.primary)
+            .accessibilityAddTraits(.isHeader)
+            .padding(.horizontal, Theme.Space.m)
+    }
+}
+
+/// An explanation under a section's header, with its ⓘ when it has a longer one.
+private struct DescriptionText: View {
+    let note: NoteItem
+    let send: Send
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Theme.Space.xs) {
+            Text(verbatim: note.text)
+                .font(Theme.Typo.description)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if let info = note.info {
+                InfoButton(text: info, send: send)
+            }
+        }
+        .frame(maxWidth: Theme.textWidth, alignment: .leading)
+        .padding(.horizontal, Theme.Space.m)
     }
 }
 
@@ -481,9 +381,290 @@ struct Footnote: View {
     var body: some View {
         Text(verbatim: text)
             .font(Theme.Typo.caption)
-            .foregroundStyle(Theme.secondaryText)
+            .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: 620, alignment: .leading)
-            .padding(.horizontal, Theme.Space.xxs)
+            .frame(maxWidth: Theme.textWidth, alignment: .leading)
+            .padding(.horizontal, Theme.Space.m)
+    }
+}
+
+/// The buttons of a section that has nothing else, with its footnote beside them.
+private struct BottomBar: View {
+    let footnote: String?
+    let actions: [ActionItem]
+    let send: Send
+
+    var body: some View {
+        HStack(alignment: .center, spacing: Theme.Space.s) {
+            if let footnote = footnote {
+                Text(verbatim: footnote)
+                    .font(Theme.Typo.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: Theme.Space.s)
+            HStack(spacing: Theme.Space.s) {
+                ForEach(actions) { action in
+                    ActionButton(item: action, send: send)
+                }
+            }
+            .fixedSize()
+        }
+        .padding(.leading, Theme.Space.m)
+    }
+}
+
+/// The rounded group of a section's rows, with hairlines between them and, for a list that can
+/// be added to, the "+ / −" as its last line.
+private struct RowGroup: View {
+    let layout: SectionLayout
+    @Binding var selection: String?
+    let send: Send
+
+    var body: some View {
+        let footer = layout.footer
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(layout.items.enumerated()), id: \.element.id) { index, item in
+                if index > 0 {
+                    Divider()
+                        .padding(.leading, Theme.Space.m)
+                }
+                itemView(item, footer: footer)
+            }
+            if let footer = footer {
+                if !layout.items.isEmpty { Divider() }
+                ListFooterBar(footer: footer, selection: selection, send: send)
+            }
+        }
+        .background(RoundedRectangle(cornerRadius: Theme.radius).fill(Theme.group))
+        .clipShape(RoundedRectangle(cornerRadius: Theme.radius))
+    }
+
+    @ViewBuilder
+    private func itemView(_ item: SectionLayout.Item, footer: ListFooterItem?) -> some View {
+        switch item {
+        case .row(let row):
+            if let footer = footer, case .app(let app) = row {
+                // A row of a list with a "−": a click selects it, for "−" to act on.
+                let selected = selection == app.id
+                RowView(row: row, removal: footer.removal(for: app.id), send: send)
+                    .background(selected ? Theme.selection : Color.clear)
+                    .contentShape(Rectangle())
+                    .onTapGesture { selection = app.id }
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+            } else {
+                RowView(row: row, copy: layout.copies[row.id], trailing: layout.trailing[row.id] ?? [], send: send)
+            }
+        case .checkboxGrid(_, let apps):
+            CheckboxGrid(apps: apps, send: send)
+                .rowPadding()
+        }
+    }
+}
+
+// MARK: Banner
+
+/// A note over the page, whichever page it is (the migration notes): one line, and what it
+/// folds away in a sheet of its own.
+private struct BannerRow: View {
+    let item: NoteItem
+    let send: Send
+    @State private var reviewing = false
+
+    var body: some View {
+        HStack(alignment: .center, spacing: Theme.Space.s) {
+            ToneSymbol(tone: item.tone)
+            Text(verbatim: item.title ?? item.text)
+                .font(Theme.Typo.body)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: Theme.Space.s) {
+                ForEach(item.actions) { action in
+                    ActionButton(item: action, send: send)
+                }
+                if let details = item.details {
+                    Button(action: { reviewing = true }, label: {
+                        Text(verbatim: details.title)
+                    })
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier(details.id)
+                }
+            }
+            .fixedSize()
+        }
+        .rowPadding()
+        .background(RoundedRectangle(cornerRadius: Theme.radius).fill(Theme.group))
+        .sheet(isPresented: $reviewing) {
+            if let details = item.details {
+                BannerSheet(title: item.title ?? item.text, details: details, close: { reviewing = false }, send: send)
+            }
+        }
+    }
+}
+
+/// What a banner folds away: its notes, one paragraph each, and its buttons at the foot.
+private struct BannerSheet: View {
+    let title: String
+    let details: DisclosureItem
+    let close: @MainActor () -> Void
+    let send: Send
+
+    private var notes: [NoteItem] {
+        details.rows.compactMap { row in
+            if case .note(let note) = row { return note }
+            return nil
+        }
+    }
+
+    private var buttons: [ActionItem] {
+        details.rows.flatMap { row -> [ActionItem] in
+            if case .actions(_, let items) = row { return items }
+            return []
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.m) {
+            Text(verbatim: title)
+                .font(Theme.Typo.sectionHeader)
+            ScrollView {
+                VStack(alignment: .leading, spacing: Theme.Space.s) {
+                    ForEach(notes) { note in
+                        Text(verbatim: note.text)
+                            .font(Theme.Typo.body)
+                            .textSelection(.enabled)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+            }
+            .frame(maxHeight: 360)
+            HStack(spacing: Theme.Space.s) {
+                Spacer(minLength: 0)
+                ForEach(buttons) { action in
+                    ActionButton(item: action, shortcut: action.style == .prominent ? .defaultAction : nil, send: { done in
+                        close()
+                        send(done)
+                    })
+                }
+            }
+        }
+        .padding(Theme.Space.l)
+        .frame(width: 480)
+    }
+}
+
+// MARK: Sheet
+
+/// A section drawn as a sheet over the page (Add Apps, the uninstall command): its title, its
+/// rows, its footnote, and its last row of buttons at the foot, Cancel and the default one on the
+/// trailing side.
+private struct SheetView: View {
+    let section: WindowSection
+    let confirmation: ConfirmationItem?
+    let send: Send
+    @State private var selection: String? = nil
+
+    var body: some View {
+        let layout = SectionLayout(section, grid: false, buttonBar: true)
+        VStack(alignment: .leading, spacing: Theme.Space.m) {
+            if let title = section.title {
+                Text(verbatim: title)
+                    .font(Theme.Typo.sectionHeader)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            ForEach(layout.descriptions) { note in
+                Text(verbatim: note.text)
+                    .font(Theme.Typo.description)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if layout.items.count > 6 {
+                ScrollView {
+                    groupAndFootnote(layout)
+                }
+                .frame(height: 360)
+            } else {
+                groupAndFootnote(layout)
+            }
+            SheetButtonBar(actions: layout.buttonBar, send: send)
+        }
+        .padding(Theme.Space.l)
+        .frame(width: 520)
+        .modifier(ConfirmationAlert(question: confirmation, send: send))
+    }
+
+    @ViewBuilder
+    private func groupAndFootnote(_ layout: SectionLayout) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if !layout.items.isEmpty || layout.footer != nil {
+                RowGroup(layout: layout, selection: $selection, send: send)
+            }
+            if let footnote = section.footnote {
+                Footnote(text: footnote)
+            }
+        }
+    }
+}
+
+/// The buttons at a sheet's foot. What closes the sheet (`showSheet(nil)`) is Cancel, or the
+/// default button when nothing else is; the prominent one is the default; the rest stand on the
+/// leading side ("Choose Other App…").
+private struct SheetButtonBar: View {
+    let actions: [ActionItem]
+    let send: Send
+
+    private static func closes(_ item: ActionItem) -> Bool { item.action == .showSheet(nil) }
+
+    var body: some View {
+        let leading = actions.filter { !SheetButtonBar.closes($0) && $0.style != .prominent }
+        let closing = actions.filter { SheetButtonBar.closes($0) }
+        let prominent = actions.filter { !SheetButtonBar.closes($0) && $0.style == .prominent }
+        HStack(spacing: Theme.Space.s) {
+            ForEach(leading) { action in
+                ActionButton(item: action, send: send)
+            }
+            Spacer(minLength: Theme.Space.s)
+            ForEach(closing) { action in
+                ActionButton(item: action, shortcut: prominent.isEmpty ? .defaultAction : .cancelAction, send: send)
+            }
+            ForEach(prominent) { action in
+                ActionButton(item: action, shortcut: .defaultAction, send: send)
+            }
+        }
+    }
+}
+
+// MARK: Confirmation
+
+/// The model's question as the system's alert. Its confirming button is marked destructive only
+/// when the model says so (Turn Off Protection); either answer goes to the model, which takes the
+/// question away.
+struct ConfirmationAlert: ViewModifier {
+    let question: ConfirmationItem?
+    let send: Send
+
+    func body(content: Content) -> some View {
+        let shown = question != nil
+        content.alert(Text(verbatim: question?.title ?? ""), isPresented: Binding(get: { shown }, set: { @MainActor _ in
+            // The alert closes itself after either button; the model has been told by the button.
+        }), presenting: question) { question in
+            Button(role: question.confirm.style == .destructive ? ButtonRole.destructive : nil, action: {
+                send(question.confirm.action)
+            }, label: {
+                Text(verbatim: question.confirm.title)
+            })
+            .keyboardShortcut(question.confirm.style == .destructive ? nil : KeyboardShortcut.defaultAction)
+            .disabled(!question.confirm.enabled)
+            .accessibilityIdentifier(question.confirm.id)
+            Button(role: .cancel, action: {
+                send(question.cancel.action)
+            }, label: {
+                Text(verbatim: question.cancel.title)
+            })
+            .accessibilityIdentifier(question.cancel.id)
+        } message: { question in
+            Text(verbatim: question.text)
+        }
     }
 }

@@ -2,15 +2,16 @@ import AppKit
 import SwiftUI
 import ZCCore
 
-// "About ZoneCloak" (0.4.2): a small window of its own, fixed in size. What it says is decided in
-// ZCCore (`AboutContent`); these views only lay it out in the brand's colours (`BrandPalette`).
-// The licence and the privacy summary open as a panel over the window's content, with a button
-// that closes it again.
+// "About ZoneCloak" (0.4.3): a small plain window of its own, as tall as what it shows. What it
+// says is decided in ZCCore (`AboutContent`); these views only lay it out, in the system's own
+// colours and text styles. The licence and the privacy summary open as sheets with a "Done" button.
 
-/// The licence or the privacy summary, shown over the window's content.
-enum AboutPanel: String, Equatable {
+/// The licence or the privacy summary, shown as a sheet of the window.
+enum AboutPanel: String, Equatable, Identifiable {
     case license
     case privacy
+
+    var id: String { rawValue }
 }
 
 /// What the About window shows, for its views to observe.
@@ -44,7 +45,8 @@ final class AboutViewModel: ObservableObject {
 /// activation policy alone: the main window decides whether the app has a Dock icon.
 @MainActor
 final class AboutWindowController: NSObject, NSWindowDelegate {
-    static let size = NSSize(width: 440, height: 600)
+    /// The window's width; its height follows what it shows.
+    static let width: CGFloat = 300
 
     let model: AboutViewModel
     private var window: NSWindow?
@@ -65,21 +67,19 @@ final class AboutWindowController: NSObject, NSWindowDelegate {
 
     private func makeWindow() -> NSWindow {
         let hosting = NSHostingController(rootView: AboutRootView(model: model))
-        // The window has one size, and the views are laid out for it.
-        hosting.sizingOptions = []
+        // The views decide the size: 300 wide, as tall as they are.
+        hosting.sizingOptions = .preferredContentSize
         let made = NSWindow(contentViewController: hosting)
-        made.styleMask = [.titled, .closable, .fullSizeContentView]
-        // The brand's colours run up under the title bar; the title is still the window's name
-        // (Mission Control, the Window menu, VoiceOver), it is just not drawn over them.
+        made.styleMask = [.titled, .closable]
+        // A plain window, as the system's own About panels are: its title is still the window's
+        // name (Mission Control, the Window menu, VoiceOver), it is just not drawn.
         made.titlebarAppearsTransparent = true
         made.titleVisibility = .hidden
+        made.backgroundColor = .windowBackgroundColor
         made.isMovableByWindowBackground = true
         made.isReleasedWhenClosed = false
         made.isRestorable = false
         made.tabbingMode = .disallowed
-        made.setContentSize(AboutWindowController.size)
-        made.contentMinSize = AboutWindowController.size
-        made.contentMaxSize = AboutWindowController.size
         made.center()
         made.delegate = self
         return made
@@ -209,42 +209,26 @@ final class AboutWindowController: NSObject, NSWindowDelegate {
     }
 }
 
-// MARK: - Colours
-
-/// A brand colour: one value, whatever the appearance (`BrandPalette`, "Brand").
-private func aboutBrand(_ value: BrandPalette.Color) -> Color {
-    Color(.sRGB, red: value.red, green: value.green, blue: value.blue, opacity: value.alpha)
-}
-
-private func aboutNSColor(_ value: BrandPalette.Color) -> NSColor {
-    NSColor(srgbRed: CGFloat(value.red), green: CGFloat(value.green), blue: CGFloat(value.blue), alpha: CGFloat(value.alpha))
-}
-
-/// An interface colour: its light or dark variant, as the view's appearance is drawn.
-private func aboutToken(_ token: BrandPalette.Token) -> Color {
-    let light = aboutNSColor(token.light)
-    let dark = aboutNSColor(token.dark)
-    return Color(nsColor: NSColor(name: nil) { appearance in
-        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
-    })
-}
-
 // MARK: - Views
 
-/// The window's content, and the licence or the privacy summary over it.
+/// The window's content, and the licence or the privacy summary as a sheet over it.
 private struct AboutRootView: View {
     @ObservedObject var model: AboutViewModel
 
     var body: some View {
-        ZStack {
-            AboutMainView(content: model.content, send: model.send)
-            if let panel = model.panel {
-                AboutTextPanel(title: title(panel), text: text(panel), monospaced: panel == .license, done: model.content.done) {
+        AboutMainView(content: model.content, send: model.send)
+            .frame(width: AboutWindowController.width)
+            .sheet(item: $model.panel) { panel in
+                AboutSheet(title: title(panel), text: text(panel), monospaced: panel == .license,
+                           notices: panel == .license ? notices : nil, done: model.content.done) {
                     model.panel = nil
                 }
             }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// "Third-Party Notices" and what they say, under the licence.
+    private var notices: (title: String, text: String) {
+        (model.content.noticesTitle, model.content.acknowledgements)
     }
 
     private func title(_ panel: AboutPanel) -> String {
@@ -259,191 +243,125 @@ private struct AboutRootView: View {
     }
 }
 
+/// Icon, name, version, tagline, one row of links, and the footer, centred.
 private struct AboutMainView: View {
     let content: AboutContent
     let send: @MainActor (AboutContent.Kind) -> Void
 
     var body: some View {
         VStack(spacing: 0) {
-            AboutHeader()
-            AboutDetails(content: content)
-                .padding(.top, 14)
-                .padding(.horizontal, 36)
-            Spacer(minLength: 12)
-            AboutButtons(actions: content.actions, send: send)
-                .padding(.horizontal, 36)
-            AboutFootnote(text: content.acknowledgements)
-                .padding(.horizontal, 32)
-                .padding(.top, 16)
-                .padding(.bottom, 18)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .ignoresSafeArea(.container, edges: .top)
-    }
-}
-
-/// A band in the icon's blues, and the icon itself sitting on its lower edge.
-private struct AboutHeader: View {
-    private static let band: CGFloat = 150
-    private static let icon: CGFloat = 128
-
-    var body: some View {
-        ZStack(alignment: .top) {
-            LinearGradient(colors: [aboutBrand(BrandPalette.accent), aboutBrand(BrandPalette.accentDeep), aboutBrand(BrandPalette.night)],
-                           startPoint: .topLeading, endPoint: .bottomTrailing)
-                .frame(height: AboutHeader.band)
             Image(nsImage: NSApplication.shared.applicationIconImage)
                 .resizable()
                 .interpolation(.high)
-                .frame(width: AboutHeader.icon, height: AboutHeader.icon)
-                .shadow(color: aboutBrand(BrandPalette.night).opacity(0.45), radius: 14, x: 0, y: 8)
-                .padding(.top, AboutHeader.band - AboutHeader.icon / 2)
+                .frame(width: 128, height: 128)
                 .accessibilityHidden(true)
-        }
-        .frame(height: AboutHeader.band + AboutHeader.icon / 2, alignment: .top)
-    }
-}
-
-/// The name, the version and who made it.
-private struct AboutDetails: View {
-    let content: AboutContent
-
-    var body: some View {
-        VStack(spacing: 6) {
             Text(verbatim: content.name)
-                .font(.system(size: 28, weight: .semibold))
-                .foregroundStyle(aboutToken(BrandPalette.primaryText))
+                .font(.system(size: 17, weight: .bold))
+                .foregroundStyle(.primary)
+                .padding(.top, 12)
             Text(verbatim: content.version)
-                .font(.callout.monospacedDigit())
-                .foregroundStyle(aboutToken(BrandPalette.secondaryText))
+                .font(.system(size: 11).monospacedDigit())
+                .foregroundStyle(.secondary)
                 .textSelection(.enabled)
+                .padding(.top, 2)
             Text(verbatim: content.tagline)
-                .font(.body)
-                .foregroundStyle(aboutToken(BrandPalette.primaryText))
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 8)
-            AboutCredits(content: content)
-                .padding(.top, 10)
+                .frame(maxWidth: 240)
+                .padding(.top, 12)
+            AboutLinks(actions: content.actions.filter { $0.placement == .link }, send: send)
+                .padding(.top, 14)
+            Text(verbatim: content.footer)
+                .font(.system(size: 11))
+                .foregroundStyle(.tertiary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 20)
         }
+        .padding(.horizontal, 20)
+        .padding(.top, 24)
+        .padding(.bottom, 20)
+        .frame(maxWidth: .infinity)
     }
 }
 
-private struct AboutCredits: View {
-    let content: AboutContent
-
-    var body: some View {
-        VStack(spacing: 3) {
-            Text(verbatim: content.copyright)
-                .font(.footnote)
-                .foregroundStyle(aboutToken(BrandPalette.secondaryText))
-            Text(verbatim: content.license)
-                .font(.footnote.weight(.medium))
-                .foregroundStyle(aboutToken(BrandPalette.accentText))
-        }
-        .multilineTextAlignment(.center)
-    }
-}
-
-/// The buttons, two to a row.
-private struct AboutButtons: View {
+/// "Website · License · Privacy": link buttons with a dot between them.
+private struct AboutLinks: View {
     let actions: [AboutContent.Action]
     let send: @MainActor (AboutContent.Kind) -> Void
 
-    private var rows: [[AboutContent.Action]] {
-        stride(from: 0, to: actions.count, by: 2).map { Array(actions[$0..<min($0 + 2, actions.count)]) }
-    }
-
     var body: some View {
-        VStack(spacing: 10) {
-            ForEach(0..<rows.count, id: \.self) { index in
-                HStack(spacing: 10) {
-                    ForEach(rows[index], id: \.id) { action in
-                        AboutButton(action: action, send: send)
-                    }
+        HStack(spacing: 0) {
+            ForEach(Array(actions.enumerated()), id: \.element.id) { index, action in
+                if index > 0 {
+                    Text(verbatim: " · ")
+                        .foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
                 }
+                Button {
+                    send(action.kind)
+                } label: {
+                    Text(verbatim: action.title)
+                }
+                .buttonStyle(.link)
+                .disabled(!action.enabled)
+                .accessibilityIdentifier(action.id)
             }
         }
+        .font(.system(size: 12))
     }
 }
 
-private struct AboutButton: View {
-    let action: AboutContent.Action
-    let send: @MainActor (AboutContent.Kind) -> Void
-
-    var body: some View {
-        // "Check for Updates" is the one button that does something; the others show something.
-        if action.kind == .checkForUpdates {
-            plain.buttonStyle(.borderedProminent).tint(aboutToken(BrandPalette.accentFill))
-        } else {
-            plain.buttonStyle(.bordered)
-        }
-    }
-
-    private var plain: some View {
-        Button {
-            send(action.kind)
-        } label: {
-            Text(verbatim: action.title)
-                .frame(maxWidth: .infinity)
-        }
-        .controlSize(.large)
-        .disabled(!action.enabled)
-        .accessibilityIdentifier(action.id)
-    }
-}
-
-private struct AboutFootnote: View {
-    let text: String
-
-    var body: some View {
-        Text(verbatim: text)
-            .font(.caption)
-            .foregroundStyle(aboutToken(BrandPalette.secondaryText))
-            .multilineTextAlignment(.center)
-            .fixedSize(horizontal: false, vertical: true)
-    }
-}
-
-/// The licence or the privacy summary: a title, the text to scroll through, and a way back.
-private struct AboutTextPanel: View {
+/// The licence or the privacy summary: a title, the text to scroll through, and "Done".
+private struct AboutSheet: View {
     let title: String
     let text: String
     let monospaced: Bool
+    let notices: (title: String, text: String)?
     let done: String
     let close: @MainActor () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text(verbatim: title)
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(aboutToken(BrandPalette.primaryText))
-                Spacer()
-                Button(done, action: close)
-                    .keyboardShortcut(.defaultAction)
-            }
+            Text(verbatim: title)
+                .font(.headline)
             ScrollView {
-                AboutPanelText(text: text, monospaced: monospaced)
+                VStack(alignment: .leading, spacing: 12) {
+                    AboutSheetText(text: text, monospaced: monospaced)
+                    if let notices = notices {
+                        Text(verbatim: notices.title)
+                            .font(.headline)
+                            .padding(.top, 8)
+                        AboutSheetText(text: notices.text, monospaced: false)
+                    }
+                }
+            }
+            HStack {
+                Spacer()
+                Button {
+                    close()
+                } label: {
+                    Text(verbatim: done)
+                }
+                .keyboardShortcut(.defaultAction)
             }
         }
-        .padding(.horizontal, 24)
-        .padding(.top, 12)
-        .padding(.bottom, 20)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        // Over the whole window, the strip under the title bar too.
-        .background(Color(nsColor: .windowBackgroundColor).ignoresSafeArea())
+        .padding(20)
+        // As wide as the window it hangs from.
+        .frame(width: AboutWindowController.width, height: 420)
     }
 }
 
-private struct AboutPanelText: View {
+private struct AboutSheetText: View {
     let text: String
     let monospaced: Bool
 
     var body: some View {
         Text(verbatim: text)
-            .font(monospaced ? .system(.callout, design: .monospaced) : .body)
-            .foregroundStyle(aboutToken(BrandPalette.primaryText))
+            .font(monospaced ? .system(.caption, design: .monospaced) : .callout)
+            .foregroundStyle(.primary)
             .textSelection(.enabled)
             .frame(maxWidth: .infinity, alignment: .leading)
             .fixedSize(horizontal: false, vertical: true)
