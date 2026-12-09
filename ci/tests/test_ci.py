@@ -1432,6 +1432,8 @@ case "$1 ${2:-}" in
       esac
     fi
     case "$3" in
+      # Coming to the Privacy Check runs its leak test by itself, as the app does (0.4.0).
+      nav.check) echo check >"$state/page"; : >"$state/environment"; echo pressed; exit 0 ;;
       nav.*) echo "${3#nav.}" >"$state/page"; echo pressed; exit 0 ;;
       confirm.*) rm -f "$state/question"; echo pressed; exit 0 ;;
       # What needs the system helper, which is not installed where ci/ui.sh runs.

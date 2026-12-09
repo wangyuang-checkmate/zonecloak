@@ -32,7 +32,7 @@ ZoneCloak 是一个 macOS 工具。0.3 起，一个系统助手（root）让整�
 窗口是数据的函数，做法与菜单相同：`WindowModel.build(工具的状态, 已安装的应用, 用户在窗口里做到哪一步, 语言)` 返回一页的全部内容。每个按钮、开关、下拉项都是一条记录——稳定的标识、标题、动作；`WindowModel.reduce` 说明一次点击改变什么、要服务做什么。视图（`Sources/zonecloak/WindowViews.swift`）每种控件只有一个，只负责把记录画出来、把被点的那条记录的动作交回去。于是“哪个按钮做什么”在 Linux 上就测完了，视图里接不错。
 
 - **窗口发出的就是命令行的命令**：一次点击最终是一条 `CLICommand`（`Service.perform`），和命令行走同一套校验、落盘与应答。区别只在措辞：答给窗口的话不出现终端命令（`Service.Audience`），改为指出哪一页有那个按钮。
-- **确认框也是数据**（`WindowContent.confirmation`），由窗口自己画成覆盖层，不用系统的模态对话框。会丢东西的动作先问：重启正在运行的应用、重启全部、全部还原、退出。重开一个没在运行的应用不问。有确认框时，页面上其余控件一律不可用。
+- **确认框也是数据**（`WindowContent.confirmation`），由窗口自己画成覆盖层，不用系统的模态对话框（0.4.3 起改为系统的提示框，见 §14）。会丢东西的动作先问：重启正在运行的应用、重启全部、全部还原、退出。重开一个没在运行的应用不问。有确认框时，页面上其余控件一律不可用。
 - **被工具退出、还没重开的应用是一个问题，不是“待重启”**：引擎把它记作待重启（它确实该回来），窗口和菜单把它如实说成“ZoneCloak 退出了它，还没有重开”，给“重开”和“不用了”。两个按钮对应引擎已有的重启与取消，没有新增事件。
 - **测试用的三条命令**：`debug window`（显示窗口，可指定页面、具名的示例状态、语言、深浅色；应答是窗口此刻的事实，并由 App 把窗口画成图片）、`debug dump`（一页的文字形式）、`debug press <标识>`（走与点击相同的路径）。它们和其他命令一样是封闭集合：页面、示例、语言只接受固定的名字，控件标识只含字母、数字和 `._:-`，不携带路径。CI 用它们逐页截图、逐个按钮地按，不依赖辅助功能权限。
 - **页面上的话只承诺工具做得到的**：带着目标时区的是由 ZoneCloak 启动或重启的应用。从程序坞、链接等别处启动的受管应用先以真实时区运行，直到被重启（由用户点“重启”，或按它的规则自动重启一次）；概览、应用页和时区页说明工具做什么的地方都这样写，并有测试守着（`WindowOnServiceTests`）。
@@ -45,7 +45,7 @@ ZoneCloak 是一个 macOS 工具。0.3 起，一个系统助手（root）让整�
 - **发布说明里要有卸载命令**：窗口的“设置”页把人领到发布页去找更新和卸载的命令，所以发布门槛要求发布说明和 README 里同时有这一版的安装命令和卸载命令（0.1.0 的说明没有，是这条规则之前发布的）。
 - **图标**：几何定义在 `IconArt`（圆、线、圆角矩形，以及 SVG 路径子集 M L H V C Q Z 的贝塞尔路径；纯色、任意角度多色标的线性渐变、径向渐变；每项有不透明度和图层标记 background / foreground，供以后导出 Icon Composer 的分层图标），打包时由 App 自己的 `make-icon` 子命令用 CoreGraphics 画成 `.icns`，菜单栏的模板图用同一份数据。同一份数据也能输出 SVG，所以改图标不需要 Mac。仓库里不放图片。
   - **0.4.3 起发布的是“领带”**（`IconArt.Concept.tie`，`IconArt.shipped`，用户选定；0.4.2 的三个方案及其光泽、顶光、表圈、宝石等效果代码已删除）：整块图标是黑西装（`#0B0B0D`），白衬衫的 V 从上边缘露出（`#F4F5F7`），细黑领带画成 V 里的缺口。只有两块纯色，没有强调色、渐变、阴影或高光；深色外观为 `#000000` / `#DADCE0`。1024 母版路径 `M512 792 L816 0 L540 0 L580 468 L512 568 L444 468 L484 0 L208 0Z`；64 像素起都用母版。macOS 15 的底板版把母版缩到 824 的连续曲率圆角方块里（内缩 100，衬衫裁到底板轮廓，底板保留原有的投影）；16 与 32 是逐像素对齐的手调母版（底板帧下铺满整张图的圆角方块，所有顶点落在整像素上，领带仍然上窄下宽）。在 Mac 上看：`zonecloak make-icon --out DIR [--frame full-bleed]`。
-  - **菜单栏模板图**按 18 pt 网格、单色：身体是 (2,2)–(16,16) 的圆角方块，V 为 y 2 处 x 4–14、顶点 (9,13)，领带 y 2 处 x 8–10、y 6.5 处 x 7–11、尖 (9,8.5)（为 1x 下领带旁留 1 像素白而做了视觉补偿，不是母版的等比缩小）。四个状态（`IconArt.GlyphState`，`Glyph.statusImage(state:)`，默认 `.normal`，旧调用不变）：normal 原图；attention 原图加右下角 r 3 的实心点和 1.25 pt 的透明环；paused 去掉领带，V 里放两条 1 pt 宽、相距 2 pt 的暂停竖条（x 7–8 与 10–11，y 3–6.5，落在整/半点上，离 V 两边都超过 0.75 pt）——不用透明度，因为非活动显示器的菜单栏会把所有状态项变暗；connecting 用 normal 的图，由按钮的 `appearsDisabled` 显示为禁用（`drawnDisabled`）。品牌色 `BrandPalette` 改为西装与衬衫两色，0.4.2 的属性名保留（值改了，`accent`/`accentDeep`/`night`/`veil` 现在只是图标色），界面色仍在测试里满足 WCAG AA。
+  - **菜单栏模板图**按 18 pt 网格、单色：身体是 (2,2)–(16,16) 的圆角方块，V 为 y 2 处 x 4–14、顶点 (9,13)，领带 y 2 处 x 8–10、y 6.5 处 x 7–11、尖 (9,8.5)（为 1x 下领带旁留 1 像素白而做了视觉补偿，不是母版的等比缩小）。四个状态（`IconArt.GlyphState`，`Glyph.statusImage(state:)`，默认 `.normal`，旧调用不变）：normal 原图；attention 原图加右下角 r 3 的实心点和 1.25 pt 的透明环；paused 去掉领带，V 里放两条 1 pt 宽、相距 2 pt 的暂停竖条（x 7–8 与 10–11，y 3–6，各边都落在整点上，离 V 两边都超过 0.75 pt）——不用透明度，因为非活动显示器的菜单栏会把所有状态项变暗；connecting 用 normal 的图，由按钮的 `appearsDisabled` 显示为禁用（`drawnDisabled`）。品牌色 `BrandPalette` 改为西装与衬衫两色，0.4.2 的属性名保留（值改了，`accent`/`accentDeep`/`night`/`veil` 现在只是图标色），界面色仍在测试里满足 WCAG AA。
   - **图标的两种格式**：`ZoneCloak.icns`（底板版，iconutil 生成，`CFBundleIconFile`）给 macOS 15，始终存在；`Assets.car`（`make-icon` 写出 Icon Composer 文档 `ZoneCloak.icon`：`icon.json` 加 `Assets/` 下满幅画面按图层标记拆出的 `layer-1`（衬衫，开 glass）与 `background`（西装）两张 1024 PNG，每层另以 `fill-specializations` 写出深色外观的颜色；同时写一份不含外观的 `plain/ZoneCloak.icon`，actool 拒绝前者时改编译后者，由 `xcrun actool` 编译，`CFBundleIconName=ZoneCloak`）给 macOS 26 起的系统，由系统自己套形状与光照，而不是把旧式图标缩小放进灰色圆角框。`icon.json` 的格式与 actool 的参数都没有在本机核实，集中写在 `IconComposer.swift` 与 `ci/package.sh` 的 `compile_layered_icon`，标为 [unverified]：actool 失败、没写出 Assets.car 或没有文档时，构建照常完成，包里只有 `.icns`，`Info.plist` 也去掉 `CFBundleIconName`；actool 的全部输出在构建日志里，走了哪条路记在 `data/icon-format.txt`，`ui.sh` 的图标步骤在每个系统上记下包里有无 Assets.car 与 `CFBundleIconName`（判定 `UI-layered-icon`），并从开窗时的全屏截图里裁出程序坞那一条（`shots/icon/dock-*.png`）。macOS 26/27 上这样是否真的去掉了灰框 [需核实→CI 截图]。
 
 **什么时候出现窗口**（`LaunchPolicy`）：
@@ -612,7 +612,7 @@ DNS：
 - “看”和“走”分开：代理一直看（手里有自己冻结的应用、欠着答复时也看；系统助手没装时不看；launchd 拉起的那一份不看）；交接只走 `whileRunning`，安全条件不变。
 - `jobStartsTheAgent`：在运行 → 是；已加载 → `kickstart`；任务文件在、开关**明确是开**（`switchedOff == false`）→ `launchctl bootstrap gui/<uid> <plist>`；其余不动。从不 `launchctl enable`。`CLI.agentJob` 在 `print` 失败时也读 `print-disabled`，这样才分得清“开着没加载”和“关着”。
 - 节奏（`JobLooks`）：不再永久放弃；每次被拒后等 10 s、60 s、300 s，之后每次 900 s；launchd 的回答变了、任务文件的时间戳变了、窗口出现或点“再检查一次”（`lookNow`）时忘掉退避。新写的任务文件先等 40 s（`loadSettle`：安装器的 `load_agent` 自己 `enable` + `bootstrap` 并重试，卸载器 `bootout` 后等 30 s，期间去加载会撞上它们），这期间算 handingOver、不提醒；同一个文件先看到关、后看到开（用户在“登录项”里打开），且文件写于 40 s 之前，不再等。等满 40 s 那一刻只看一次，之后回到慢节奏（每分钟），不会每 5 s 运行两次 `launchctl`。
-- 提醒：switchedOff → “在登录项中允许 ZoneCloak”；notLoaded、refused → “让 ZoneCloak 的后台任务重新运行”（打开登录项、再检查一次）；noJobFile → 安装命令；其余不提醒。窗口被拉到前面后，被拒的状态保持到 launchd 回答这次重看为止（不会闪成“交接中”）。状态变化记一行日志，只记名字。
+- 提醒：switchedOff → “在登录项中允许 ZoneCloak”；notLoaded、refused → “让 ZoneCloak 的后台任务重新运行”（打开登录项、再检查一次）（0.4.3 起分别是“允许 ZoneCloak 在后台运行”/“Allow ZoneCloak in Login Items”和“注销后重新登录”/“Log Out and Back In”，按钮“打开登录项与扩展”/“Open Login Items”、“重新检查”/“Check Again”）；noJobFile → 安装命令；其余不提醒。窗口被拉到前面后，被拒的状态保持到 launchd 回答这次重看为止（不会闪成“交接中”）。状态变化记一行日志，只记名字。
 
 ### 隐私
 
@@ -644,8 +644,8 @@ DNS：
 - 0.4.1 只在 `NSHomeDirectory()` 下找 `~/Library/LaunchAgents/dev.lumen.agent.plist`，找不到就提醒“把后台任务装回来”，哪怕 launchd 手里正有这个任务（现场报告）。
 - 读法（`AgentJob.read`）：先 `launchctl print gui/<uid>/dev.lumen.agent`，宽松地取第一层的 `path` / `state` / `pid`（`LaunchdJobPrint`：只认绝对路径、纯数字的 pid，带控制字符的行不要）；再 `print-disabled`；然后按顺序找文件：launchd 说的路径（只在文件名是 `dev.lumen.agent.plist` 时）、`getpwuid(getuid())` 的家目录、`NSHomeDirectory()`；重复的路径只看一次；家目录是 “/” 或空的不算家目录（`LaunchPolicy.usableHome`，安装器也拒绝 `HOME=/`：那里的 LaunchAgents 是所有用户的），不在那里找，也不往那里写。launchd 有这个任务并说出了路径时，只按 launchd 加载的那个文件判断，不论它的程序在不在（launchd 跑的是它加载的那份；读不到或不是代理的任务就算没有文件），别处的文件只记进摘要；“第一个程序可执行的有效文件胜出，没有就取第一个有效的”只在 launchd 没有这个任务时适用（评审：否则交接会把代理交给一个程序已不在的任务）。每处看的结果（哪一处、是不是代理的任务、errno）记成一行摘要；状态变化那行日志仍只记名字，不记路径。
 - 规则（`jobStanding`）：文件无效或程序不可执行时，launchd **没有**这个任务 → noJobFile；launchd 有 → unknown（是 launchd 的事，不提醒）。交接的安全条件一条不变。
-- 提醒：标题“后台任务不见了”/“ZoneCloak's background job is missing”；主按钮“恢复后台任务”（`overview.todo.agentjobmissing.restore`，`WindowAction.restoreAgentJob` → `WindowEffect.restoreAgentJob` → `AgentService.restoreAgentJob`），“拷贝安装命令”留作次按钮（开发版没有安装命令时是“打开发布页”）。这一份不可能恢复时（不是 `/Applications/ZoneCloak.app`，或系统助手没装：`AgentJobRestore.couldRestore`，经 `WindowInput03.jobRestorable` 传给窗口）不给恢复按钮——它只会被拒绝——安装命令（或发布页）成为主按钮，文字也改说“这一份没法把它放回”（样例 `agentJobMissingElsewhere`）。
-- 恢复（`AgentJobRestore`）：前提在可移植层判定——本进程是 `/Applications/ZoneCloak.app`、系统助手已装、状态确实是 noJobFile、不是 launchd 拉起的、不在交接或退出途中。文件由 `AgentJobFile.render` 生成，与安装器写的逐字节相同（`Tests/ZCCoreTests/Fixtures/agent-job*.plist`，Swift 测试和 `ci/tests/test_scripts.py` 都对着它）；状态目录不是 passwd 家目录下的默认位置时写进 `ZC_HOME`。写入（`AgentJobFileWriter`）：passwd 家目录下的 `Library/LaunchAgents`，不存在就建（0755）；它或目标是链接、不是目录/普通文件、不属于本用户 → 拒绝；同目录下的临时文件 `O_CREAT|O_EXCL|O_NOFOLLOW`、0644、fsync、`renameat`。按下按钮时先当场再问一次 launchd（`AgentHost.readAgentJobNow`：上一次看可能是一分钟前，安装器可能刚跑过）：launchd 已经有这个任务、或找到了文件，就什么都不写，只是马上再看一次；开关也按这一次读到的。写好后开关读出“开”才 `launchctl bootstrap`，bootstrap 说成功后再问一次 launchd，确实有这个任务才算恢复（`AgentJobRestore.Loading.loaded`）；随即重看一次任务。开关关着则不 bootstrap，状态变成 switchedOff，给原有的“在登录项中允许”提醒；passwd 家目录读不到或是 “/” → `noHome`，不写。窗口的话按 launchd 实际做了什么（`WindowAnswer.jobRestore`）：“后台任务已恢复”只用于 launchd 加载了并且有它；文件放回、开关关着 → 说去“登录项”里打开；文件放回、没加载或开关读不出 → 说还没运行、注销再登录；没放回 → 有安装命令的版本提安装命令，没有的提随版本发布的 install.sh 和发布页。
+- 提醒：标题“后台任务不见了”/“ZoneCloak's background job is missing”（0.4.3 起“后台项目缺失”/“Background Item Missing”，主按钮“恢复”/“Restore”，“拷贝安装命令”收在“详细信息”里）；主按钮“恢复后台任务”（`overview.todo.agentjobmissing.restore`，`WindowAction.restoreAgentJob` → `WindowEffect.restoreAgentJob` → `AgentService.restoreAgentJob`），“拷贝安装命令”留作次按钮（开发版没有安装命令时是“打开发布页”）。这一份不可能恢复时（不是 `/Applications/ZoneCloak.app`，或系统助手没装：`AgentJobRestore.couldRestore`，经 `WindowInput03.jobRestorable` 传给窗口）不给恢复按钮——它只会被拒绝——安装命令（或发布页）成为主按钮，文字也改说“这一份没法把它放回”（样例 `agentJobMissingElsewhere`）。
+- 恢复（`AgentJobRestore`）：前提在可移植层判定——本进程是 `/Applications/ZoneCloak.app`、系统助手已装、状态确实是 noJobFile、不是 launchd 拉起的、不在交接或退出途中。文件由 `AgentJobFile.render` 生成，与安装器写的逐字节相同（`Tests/ZCCoreTests/Fixtures/agent-job*.plist`，Swift 测试和 `ci/tests/test_scripts.py` 都对着它）；状态目录不是 passwd 家目录下的默认位置时写进 `ZC_HOME`。写入（`AgentJobFileWriter`）：passwd 家目录下的 `Library/LaunchAgents`，不存在就建（0755）；它或目标是链接、不是目录/普通文件、不属于本用户 → 拒绝；同目录下的临时文件 `O_CREAT|O_EXCL|O_NOFOLLOW`、0644、fsync、`renameat`。按下按钮时先当场再问一次 launchd（`AgentHost.readAgentJobNow`：上一次看可能是一分钟前，安装器可能刚跑过）：launchd 已经有这个任务、或找到了文件，就什么都不写，只是马上再看一次；开关也按这一次读到的。写好后开关读出“开”才 `launchctl bootstrap`，bootstrap 说成功后再问一次 launchd，确实有这个任务才算恢复（`AgentJobRestore.Loading.loaded`）；随即重看一次任务。开关关着则不 bootstrap，状态变成 switchedOff，给原有的“在登录项中允许”提醒；passwd 家目录读不到或是 “/” → `noHome`，不写。窗口的话按 launchd 实际做了什么（`WindowAnswer.jobRestore`）：“后台任务已恢复”（0.4.3 起“后台项目已恢复。”）只用于 launchd 加载了并且有它；文件放回、开关关着 → 说去“登录项”里打开；文件放回、没加载或开关读不出 → 说还没运行、注销再登录；没放回 → 有安装命令的版本提安装命令，没有的提随版本发布的 install.sh 和发布页。
 - 只在按下按钮时写文件，从不自己写：真实点击，或 `debug press`。`debug press` 只拒绝需要管理员的、会运行别的程序的、以及“在 VPN 之外检查/安装更新”的确认（`WindowModel.needsRealClick`）；其余按钮（“再检查一次”、检查更新、通知开关等）都能用它按。恢复只写用户自己的文件，任何以该用户身份运行的程序本来就能写，所以按同样的规则处理，不要求真实点击；CI 也只能这样按（runner 上没有真实点击，管理员对话框那一步因此按设计跳过）。
 - 代理对任务文件的“新写入”观察（`jobFileStamp`）看 passwd 家目录和本进程家目录两处，取较新的时间戳（安装器写在 passwd 家目录；评审前只看本进程家目录）。
 
@@ -664,7 +664,7 @@ DNS：
 - 作者与版权人：王宇昂（WANG Yu'ang），MIT 许可证。仓库根目录的 `LICENSE` 随 App 发布为 `Contents/Resources/LICENSE.txt`（`ci/package.sh`）；`Info.plist` 的 `NSHumanReadableCopyright` 是“© 2026 WANG Yu'ang (王宇昂). Released under the MIT License.”。
 - 内容在可移植层（`AboutContent`，`Sources/ZCCore/About.swift`；文字全在 `Strings.swift` 的“About ZoneCloak (0.4.2)”一段，中英两份）：名称、版本（`ZCVersion`，构建号 `CFBundleVersion` 为空或与版本相同时不写）、一句话介绍、作者、版权行（中文版的括号用全角，与其他中文文字的规则一致；英文版与 `Info.plist` 相同）、“MIT 许可证”。按钮：网站（`https://github.com/<ZCRepository>`，与发布页同样只接受“owner/name”，构建没写仓库就没有这个按钮）、查看许可证、隐私、检查更新…（不能检查时变灰）。脚注是致谢。
 - “检查更新…”就是设置页上原有的检查：主窗口打开到设置页，再按一次那里的“立即检查”（`AboutContent.windowActions(for:)` = 去设置页 + `checkForUpdates`）。所以在 VPN 之外它照样先问，状态也显示在设置页的“更新”一节里。
-- 入口：App 菜单最上面的“关于 ZoneCloak”（下面一条分隔线；按 Mac 惯例不带省略号）、菜单栏菜单“打开 ZoneCloak…”下面的“关于 ZoneCloak…”（`MenuCommand.showAbout`）、设置页“关于”一节版本行下的“关于 ZoneCloak…”按钮（`WindowAction.showAbout`，在“打开发布页”之前；版本行保留）。
+- 入口（0.4.3 的变化见 §14）：App 菜单最上面的“关于 ZoneCloak”（下面一条分隔线；按 Mac 惯例不带省略号）、菜单栏菜单“打开 ZoneCloak…”下面的“关于 ZoneCloak…”（`MenuCommand.showAbout`）、设置页“关于”一节版本行下的“关于 ZoneCloak…”按钮（`WindowAction.showAbout`，在“打开发布页”之前；版本行保留）。
 - 窗口（`AboutWindowController`，`Sources/zonecloak/AboutWindow.swift`）：440×600，不能改大小，居中；标题栏透明、不画标题文字，但窗口标题仍是“关于 ZoneCloak”（调度中心、“窗口”菜单、旁白用）。上部是图标三种蓝（`BrandPalette.accent` / `accentDeep` / `night`）的渐变带，App 图标压在它的下沿；文字用界面令牌（`primaryText` / `secondaryText` / `accentText`，各有浅色与深色两份）；“检查更新…”是唯一的强调按钮（`accentFill`）。许可证与隐私说明以覆盖整个窗口的面板显示，可滚动、可选中，“完成”关闭。它不改 App 的激活策略：有没有 Dock 图标仍由主窗口决定。
 - 隐私说明逐条对照代码（改代码时要一起改）：
   - 没有账号、统计与崩溃报告：`Package.swift` 没有依赖，源码里没有统计或上报。
@@ -686,3 +686,50 @@ DNS：
 - 路由查询（`ui.sh`，场景一开始）：`zonecloak probe-routes` 对默认路由（IPv4、IPv6）、每个 DNS 服务器、`1.1.1.1` 与 `2606:4700:4700::1111` 各问一次路由套接字，再与 `route -n get` 对照；必须每个目标都有一行，答案不一致即失败；只有 `route -n get` 的输出读不懂时才只记录（输出原样写进日志）。
 - `z3_job_file`（紧接登录项一步）：(a) launchd 的任务在跑时把文件挪走、手动打开：不提“后台任务不见了”；(b) `bootout` 后手动打开（它就是代理，提醒出现），再从挪走的位置 `bootstrap`：提醒消失、launchd 的任务接手（0.4.1 会一直提醒）；然后 `bootout` 并删掉文件、手动打开：提醒和按钮出现，`debug press` 按下后文件与安装后留的副本逐字节相同、0644，launchd 的任务 90 s 内接手（pid 等于 `launchctl print` 的 pid、父进程是 1、不是手动打开的那个），提醒消失。无论结果如何，最后放回安装器的文件并从原位置加载（`job_file_put_back`：现有文件与安装后留的副本 `cmp` 不同就换回，launchd 正从被换掉的文件加载着任务时先 `bootout` 再从原位置加载；`agent_job_path` 取 `path =` 之后的整行，路径里有空格也不截断）。放回时只有这一轮自己关过开关（`agent_override_made`，登录项一步）才 `launchctl enable`：它写下的覆盖记录 launchd 永久保留，卸载检查只在那时放行；自我更新一步的失败路径同样只 bootstrap。
 - 自我更新一步之后：`bootout`、手动打开（这样打开的才是代理本身，而不是把窗口交给 launchd 那份的第二次启动），不提“后台任务不见了”，它自己加载任务后 launchd 的任务在 90 s 内接手。
+
+## 14. 0.4.3 的规则（界面重做）
+
+窗口照“系统设置”的样式重画：边栏五页（概览 / App / 时区 / 隐私检查 / 设置；Overview / Apps / Time Zone / Privacy Check / Settings）、分组列表、只用系统颜色。行为、控件标识、协议、助手和安装器都不变；变的是窗口模型的几种新行、文案和视图。
+
+### 窗口模型的新行
+
+仍是“窗口是数据的函数”（§2）。`WindowContent` 新增四种（`Sources/ZCCore/WindowContent.swift`）：
+
+- **`StatusHeader`**：“概览”的状态标题（其他页没有）。`Kind` 六种：`protected`、`attention`（已受保护但有事要做，例如“已受保护 · 1 项待处理”）、`paused`（受保护的 App 已暂停）、`off`（保护已关闭）、`connecting`（正在连接助手、即将恢复运行）、`problem`（尚未安装、助手无响应）。字段：标题、一行副标题、至多一个按钮（`action`）、ⓘ 后的长说明（`info`）、时钟（`clock`：VPN 出口的时区 ID 和窗口语言里的城市名）。时钟只在已受保护、VPN 出口已确认、且标题没有按钮时给（`WindowOverview`）。
+- **规则：状态标题要么有一个按钮，要么有时钟，从不两者都有。** 模型把某个待处理项的按钮提到标题里之后，那个按钮已不在原来的行里；这时再加时钟，视图只画时钟，这一页就丢了唯一的按钮（改之前有 9 个示例如此）。所以有按钮就不加时钟。标题与“待处理”里只有一个强调按钮：标题的；标题没有时，是第一个待处理项的第一个按钮（更新卡片的“安装”另算）。
+- **`DisclosureItem`**：标题下折叠的行，例如“连接”下的“详细信息”、待处理项的次要按钮、横幅的注释。折叠的行无论展开与否都属于这一页：控件照样在 `WindowContent.controls` 里，文字形式也列出它们，所以 `debug press` 照样按得到。
+- **`SummaryItem`**：一行摘要并通向内容，例如“隐私加固 · 已启用 5 项（共 6 项） ›”。内容是 `rows`（`expanded` 时就地展开，否则在箭头后面），或者 `action`（通向别的页）；`tone` 决定值旁的符号；有要注意的项时 `expanded`。
+- **`ListFooterItem`**：列表下的 + / −（“登录项与扩展”的做法）。+ 是一个动作（App 页：打开“添加 App”面板）；− 作用于选中的行：`remove` 把每个能移除的行（按 `rowID`，即 `AppItem.id`）配上移除它的动作，视图只在选中的行有动作时启用 −。移除仍是 `apps.protected.<bundle id>` 的“移除…”，需要管理员密码。
+- 文字形式（`debug dump`，以及 `Tests/Snapshots/window-{en,zh}.txt`、`menu-*.txt`、`about-*.txt`）：状态标题 `~ 种类: 标题  @ 城市 (时区)`，折叠 `> `，摘要 `标签 · 值 ›`，列表下的 `+ ` / `− `，ⓘ 后的说明 `(i)`。
+
+### 页面与菜单
+
+- 概览围绕状态标题重建：一个“待处理”/“Issues”区（每项一句短理由，长说明进 ⓘ），“连接”（VPN 出口、VPN 客户端、时区，下面折叠“详细信息”：状态、依据、运行模式、DNS 模式、时区 ID），“隐私加固”一行摘要。边栏的“概览”旁标出待处理的件数。
+- 确认框改为系统自己的提示框（SwiftUI `alert`，`ConfirmationAlert`）：只有模型标为破坏性的确认（关闭保护）用破坏性按钮；面板开着时问题在面板上问。一次请求的结果显示在页面顶部，不盖住页面；面板开着时显示在面板上。
+- 时间按窗口的语言格式化（模板 `jmm`；中文用 `zh-Hans`，即 24 小时制；英文用 `en_<系统地区>`）。
+- 菜单栏菜单（`MenuModel`）：第一行是状态；至多三项待处理；能用时是“立即检查”和“关闭保护…”/“打开保护”；“打开 ZoneCloak”“设置…”（⌘,）“关于 ZoneCloak”；“退出 ZoneCloak”（⌘Q）。菜单不写时区。菜单栏图标的变体（`MenuStatusState`）：normal；attention（右下角小点）；paused（暂停竖条，图标旁只写“已暂停”/“Paused”）；connecting 与保护关闭时变淡（`appearsDisabled`）。其余状态的文字放在提示和辅助功能标签里。图标见 §2“图标”。
+- “关于 ZoneCloak”窗口重画；“检查更新…”从关于窗口移到 App 菜单（“关于 ZoneCloak”下面）和设置页（“软件更新”一节的“立即检查”）。控件标识仍是 `about.updates`，关于窗口的文字形式里记为 `(command)`。
+- 文案中英两份全部重写，一个概念一个词。前文引用的界面文字以 `Strings.swift`（及 `Strings*.swift`）为准；0.4.3 的用词：
+
+| 概念 | English | 中文 |
+|---|---|---|
+| app | app | App（“应用程序”文件夹除外） |
+| 受保护的 App | protected apps | 受保护的 App |
+| 暂停 / 恢复 | Pause、Paused / Resume | 暂停、已暂停 / 恢复运行 |
+| VPN 出口 | VPN location（技术文字里 exit IP） | VPN 出口 |
+| 核实结果 | Verified / Not verified | 已确认 / 未确认 |
+| root 守护进程 | ZoneCloak Helper / the helper | ZoneCloak 助手 / 助手 |
+| launchd 任务 | background item | 后台项目 |
+| 系统设置里的那一页 | Login Items & Extensions | 登录项与扩展 |
+| 管理员 | Requires an administrator password | 需要管理员密码 |
+| 重新打开一个 App | Restart | 重新打开 |
+| 待处理的事 | Issues | 待处理 |
+| 修复 | Privacy Fixes | 隐私加固 |
+| 第四页 | Privacy Check（Leak Test / Helper Diagnostics / What ZoneCloak Can't Hide） | 隐私检查（泄漏检测 / 助手诊断 / 无法隐藏的痕迹） |
+| 检查结果 | Passed / Info / Warning / Issue / Unknown | 正常 / 提示 / 留意 / 问题 / 未知 |
+| 拷贝 | Copy | 拷贝 |
+
+### 在真实的 Mac 上发现的事实
+
+- **AppKit 在窗口挂着面板时拒绝 `terminate`，而且什么都不说。** 0.4.3 的“退出”问题是系统提示框，也就是一个面板；确认按钮的动作在提示框还挂在窗口上时运行，于是 `terminate` 被默默拒绝。现在先结束所有窗口上的面板（`endSheet`），在下一轮 run loop 再请求 `terminate`；万一 5 秒后进程还在（`AppDelegate.terminationGrace`），就像收到 SIGTERM 那样自己结束：这时答复都已写完、存好，而一个说了“正在退出”却留下来的代理会把之后的每次退出都当作“已在进行”而拒绝。最后这一步会记一行日志；CI 的退出场景（`ci/ui.sh` 的 `s_scene_quit`）看到这一行就判失败，进程卡住不退时还会先采样。
+- **SwiftUI 的 `List(selection: Binding<T?>)` 要用 `T` 给行打 tag，不是 `T?`。** 边栏原来写 `.tag(WindowPage?.some(page))`，什么都匹配不上，显示中的页在边栏里没有被标为选中（macOS 27 上看到）。改为 `.tag(page)`。
