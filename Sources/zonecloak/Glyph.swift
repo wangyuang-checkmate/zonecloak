@@ -185,16 +185,19 @@ enum Glyph {
     }
 }
 
-/// `zonecloak make-icon --out DIR`: writes the app icon as an icon set (DIR/ZoneCloak.iconset,
-/// for the system's iconutil) and, next to it, the menu-bar image as pictures to look at.
-/// Used when the app is packaged, so that no picture has to be kept in the repository.
+/// `zonecloak make-icon --out DIR [--concept NAME] [--frame plate|full-bleed]`: writes the app
+/// icon as an icon set (DIR/ZoneCloak.iconset, for the system's iconutil) and, next to it, the
+/// menu-bar image as pictures to look at. Used when the app is packaged (with `--out` only: the
+/// shipped icon), so that no picture has to be kept in the repository; a logo concept can be
+/// drawn the same way, to look at it on a Mac.
 enum MakeIcon {
     static func run(_ arguments: [String]) -> Never {
-        guard let flag = arguments.firstIndex(of: "--out"), flag + 1 < arguments.count else {
-            FileHandle.standardError.write(Data("usage: zonecloak make-icon --out DIR\n".utf8))
+        guard let options = IconArt.MakeIconArguments(arguments) else {
+            let concepts = IconArt.Concept.allCases.map(\.rawValue).joined(separator: "|")
+            FileHandle.standardError.write(Data("usage: zonecloak make-icon --out DIR [--concept \(concepts)] [--frame plate|full-bleed]\n".utf8))
             exit(2)
         }
-        let root = URL(fileURLWithPath: arguments[flag + 1], isDirectory: true)
+        let root = URL(fileURLWithPath: options.out, isDirectory: true)
         let set = root.appendingPathComponent("ZoneCloak.iconset", isDirectory: true)
         let preview = root.appendingPathComponent("preview", isDirectory: true)
         do {
@@ -206,7 +209,8 @@ enum MakeIcon {
         }
         var failed = false
         for file in IconArt.iconsetFiles {
-            guard let picture = Glyph.image(IconArt.items(.app(pixels: file.pixels)), pixels: file.pixels),
+            let items = IconArt.items(.app(pixels: file.pixels), concept: options.concept, frame: options.frame)
+            guard let picture = Glyph.image(items, pixels: file.pixels),
                   Glyph.writePNG(picture, to: set.appendingPathComponent(file.name)) else {
                 FileHandle.standardError.write(Data("could not write \(file.name)\n".utf8))
                 failed = true
@@ -214,7 +218,7 @@ enum MakeIcon {
             }
         }
         for pixels in [18, 36, 144] {
-            if let picture = Glyph.image(IconArt.items(.template), pixels: pixels) {
+            if let picture = Glyph.image(IconArt.items(.template, concept: options.concept), pixels: pixels) {
                 _ = Glyph.writePNG(picture, to: preview.appendingPathComponent("status-\(pixels).png"))
             }
         }
