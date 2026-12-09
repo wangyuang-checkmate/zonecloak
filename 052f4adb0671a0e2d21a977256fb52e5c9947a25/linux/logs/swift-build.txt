@@ -1,0 +1,19 @@
+Building for debugging...
+[Pre-planning 1 / 66]
+[Planning deferred tasks]
+[24 / 33] ZCCore
+[25 / 33] ZCCore
+[27 / 33] ZCCore
+[30 / 33] ZCCore
+/home/runner/work/zonecloak/zonecloak/Sources/ZCCore/WindowModel.swift:72:13: [1;33mwarning: [1;39mvariable 'subheading' was never mutated; consider changing to 'let' constant[0;0m [#]8;;https://docs.swift.org/compiler/documentation/diagnostics/variable-never-mutated\VariableNeverMutated]8;;\]
+  [0;36m70 |[0;0m         let page = Page(input: input, ui: ui)
+  [0;36m71 |[0;0m         let heading: String
+  [0;36m72 |[0;0m         var subheading: String?
+     [0;36m|[0;0m             `- [1;33mwarning: [1;39mvariable 'subheading' was never mutated; consider changing to 'let' constant[0;0m [#]8;;https://docs.swift.org/compiler/documentation/diagnostics/variable-never-mutated\VariableNeverMutated]8;;\]
+  [0;36m73 |[0;0m         var banners: [NoteItem] = []
+  [0;36m74 |[0;0m         var sections: [WindowSection]
+
+[#VariableNeverMutated]: <https://docs.swift.org/compiler/documentation/diagnostics/variable-never-mutated>
+[33 / 34] ZCCore
+[34 / 34] ZCCore-product
+Build complete! (34.05 secs)

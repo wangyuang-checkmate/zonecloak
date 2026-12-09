@@ -1,7 +1,0 @@
-curl: (3) URL rejected: Malformed input to a URL function
-curl: (3) URL rejected: Malformed input to a URL function
-curl: (3) URL rejected: Malformed input to a URL function
-curl: (3) URL rejected: Malformed input to a URL function
-curl: (3) URL rejected: Malformed input to a URL function
-curl: (3) URL rejected: Malformed input to a URL function
-the published archive could not be downloaded
