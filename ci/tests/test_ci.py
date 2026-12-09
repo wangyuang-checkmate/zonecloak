@@ -2239,6 +2239,121 @@ class JobFilePutBackTests(unittest.TestCase):
             self.assertIn("override made: 1", calls)
 
 
+class JobFileStepsTests(unittest.TestCase):
+    """ci/z3.sh's launchd helpers run for real with a launchd of stubs that keeps a state: the
+    job's path, whether launchd has it, and every call made of it (review fixes of 0.4.2)."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp(prefix="zc-jobsteps-")
+        self.addCleanup(shutil.rmtree, self.dir)
+        self.agents = os.path.join(self.dir, "home dir", "Library", "LaunchAgents")
+        os.makedirs(self.agents)
+        self.agent_plist = os.path.join(self.agents, "dev.lumen.agent.plist")
+        self.job_copy = os.path.join(self.dir, "work", "agent-job-installed.plist")
+        os.makedirs(os.path.dirname(self.job_copy))
+        write(self.job_copy, "the installer's file\n")
+        self.state = os.path.join(self.dir, "launchd")
+        os.makedirs(self.state)
+        self.calls = os.path.join(self.dir, "calls.log")
+
+    def run_z3(self, body, override_made="", loaded_from=None):
+        """BODY after z3.sh's own launchd helpers, with launchd played by stubs: `launchctl print`
+        names the file the job was loaded from (LOADED_FROM; none: launchd does not have the job)."""
+        if loaded_from is not None:
+            write(os.path.join(self.state, "path"), loaded_from + "\n")
+        z3 = read(os.path.join(ROOT, "ci", "z3.sh"))
+
+        def function(text, name):
+            # A function on one line, or one that ends with a line of its own.
+            start = text.index("\n%s() {" % name) + 1
+            line = text[start:text.index("\n", start)]
+            if line.rstrip().endswith("}"):
+                return line + "\n"
+            return JobFilePutBackTests.function(text, name)
+
+        launchctl = "\n".join([
+            'launchctl() {',
+            '  printf "launchctl %s\\n" "$*" >>"$calls"',
+            '  case "$1" in',
+            '    print)',
+            '      [ -f "$launchd/path" ] || return 113',
+            '      printf "gui/501/dev.lumen.agent = {\\n\\tpath = %s\\n\\tstate = running\\n\\tpid = 4242\\n\\tprogram = /x\\n}\\n" '
+            '"$(cat "$launchd/path")" ;;',
+            '    bootout) rm -f "$launchd/path" ;;',
+            '    bootstrap) printf "%s\\n" "$3" >"$launchd/path" ;;',
+            '  esac',
+            '}',
+        ])
+        script = "\n".join([
+            'uid=501 agent=dev.lumen.agent agent_override_made="%s"' % override_made,
+            'agent_plist="$1" job_copy="$2" job_moved="$3" calls="$4" launchd="$5"',
+            launchctl,
+            'agent_pids() { [ -f "$launchd/path" ] && echo 4242; }',
+            'wait_no_agent() { return 0; }',
+            'wait_agent() { echo 4242; }',
+            function(z3, "agent_job_pid"),
+            function(z3, "agent_job_path"),
+            function(z3, "login_item_put_back"),
+            function(z3, "job_file_put_back"),
+            body,
+        ])
+        moved = os.path.join(self.dir, "work", "job-moved", "dev.lumen.agent.plist")
+        done = subprocess.run(["bash", "-c", script, "z3", self.agent_plist, self.job_copy, moved, self.calls, self.state],
+                              capture_output=True, text=True, timeout=60)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return done.stdout, (read(self.calls) if os.path.exists(self.calls) else "")
+
+    def test_the_jobs_path_is_read_whole_with_its_spaces(self):
+        out, _ = self.run_z3('agent_job_path', loaded_from=self.agent_plist)
+        self.assertEqual(out, self.agent_plist + "\n")
+        self.assertIn(" ", self.agent_plist)
+        out, _ = self.run_z3('agent_job_path; echo "pid=$(agent_job_pid)"', loaded_from="/Volumes/My Disk/a  b/dev.lumen.agent.plist")
+        self.assertEqual(out, "/Volumes/My Disk/a  b/dev.lumen.agent.plist\npid=4242\n")
+        os.remove(os.path.join(self.state, "path"))
+        out, _ = self.run_z3('agent_job_path; echo "end"')
+        self.assertEqual(out, "end\n")
+
+    def test_putting_the_login_item_back_switches_on_only_what_this_run_switched_off(self):
+        # Nothing switched off by this run: no `launchctl enable`, which leaves an override for good.
+        _, calls = self.run_z3("login_item_put_back")
+        self.assertNotIn("launchctl enable", calls)
+        self.assertIn("launchctl bootstrap gui/501 %s" % self.agent_plist, calls)
+        os.remove(self.calls)
+        os.remove(os.path.join(self.state, "path"))
+        # The Login Items step switched it off: switched on again.
+        _, calls = self.run_z3("login_item_put_back", override_made="1")
+        self.assertIn("launchctl enable gui/501/dev.lumen.agent", calls)
+
+    def test_the_self_update_steps_failure_path_switches_nothing_on(self):
+        # z3self.sh's self_hand_opened only boots the job out: its way back makes no override.
+        z3self = read(os.path.join(ROOT, "ci", "z3self.sh"))
+        hand = JobFilePutBackTests.function(z3self, "self_hand_opened")
+        self.assertNotIn("launchctl enable", hand)
+        self.assertIn("login_item_put_back", hand)
+
+    def test_a_job_loaded_from_a_file_that_is_not_the_installers_is_loaded_again_from_the_installers(self):
+        write(self.agent_plist, "the app's rendering, not the installer's\n")
+        _, calls = self.run_z3("job_file_put_back", loaded_from=self.agent_plist)
+        self.assertEqual(read(self.agent_plist), "the installer's file\n")
+        self.assertEqual(os.stat(self.agent_plist).st_mode & 0o777, 0o644)
+        # launchd holds what it loaded: it is booted out and loads the installer's file.
+        self.assertIn("launchctl bootout gui/501/dev.lumen.agent", calls)
+        self.assertTrue(calls.rstrip().endswith("launchctl bootstrap gui/501 %s" % self.agent_plist), calls)
+        self.assertNotIn("launchctl enable", calls)
+
+    def test_the_installers_file_in_place_and_loaded_is_left_alone(self):
+        write(self.agent_plist, "the installer's file\n")
+        _, calls = self.run_z3("job_file_put_back", loaded_from=self.agent_plist)
+        self.assertNotIn("bootout", calls)
+        self.assertNotIn("bootstrap", calls)
+        self.assertNotIn("enable", calls)
+
+    def test_a_missing_file_is_put_back_and_loaded(self):
+        _, calls = self.run_z3("job_file_put_back")
+        self.assertEqual(read(self.agent_plist), "the installer's file\n")
+        self.assertIn("launchctl bootstrap gui/501 %s" % self.agent_plist, calls)
+
+
 class RunModeTests(TreeTestCase):
     def test_z3_mode_runs_the_end_to_end_with_the_builds_own_installer(self):
         folder, name, _ = self.tree.make_artifact(version="0.1.0")
