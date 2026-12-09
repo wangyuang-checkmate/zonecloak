@@ -19,6 +19,11 @@ final class IconArtTests: XCTestCase {
         case .line(let from, let to, let width):
             return (min(from.x, to.x) - width / 2, min(from.y, to.y) - width / 2,
                     max(from.x, to.x) + width / 2, max(from.y, to.y) + width / 2)
+        case .path(let path):
+            return path.bounds
+        case .stroke(let path, let width):
+            let box = path.bounds
+            return (box.minX - width / 2, box.minY - width / 2, box.maxX + width / 2, box.maxY + width / 2)
         }
     }
 
