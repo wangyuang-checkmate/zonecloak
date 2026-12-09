@@ -756,7 +756,7 @@ DNS：
 - 有一次手动检查在进行，是 `ProtectionAgent.Shown` 的一部分：窗口的“VPN 出口”一行写“正在检查…”，菜单里这一项变成灰色的“正在检查…”。
 - 结果是一次点按一条通知（`ManualCheck`），不受频率限制，不写时区和城市：“VPN 出口已确认，系统时区与出口一致”或“未能确认 VPN 出口：……”。窗口在最前面时不发通知；会话正在结束时（代理自己知道的，或助手说的）也不发。
 - **被打断的检查从不说“已确认”。** 等助手对这次出口表态期间，请求被停下（通路不通、客户端不在全局模式），或者助手的那次答复本身就说请求要停（例如断网、隧道没了）：这次检查算被打断（`cutShortBecause`），立刻作答，原因是 `cannotCheckBecause`。
-- 不能检查时（通路不通、跟随已停止），点“立即检查”打开概览，概览上写着原因；已有一次检查在进行时，这次点按并进去，跑完同样有结果。
+- “立即检查”只在能检查时出现（`menuCanCheck`：在跟随、请求放行、保护开着且已安装）；不能检查时菜单里没有这一项，概览上写着原因。万一点按与状态变化擦肩而过，点了却不能检查，就打开概览。已有一次检查在进行时，这次点按并进去，跑完同样有结果。窗口在最前面时不发通知，结果在“VPN 出口”一行。
 
 ### 定位服务
 
@@ -772,8 +772,8 @@ DNS：
 | Wi‑Fi 国家码 | CoreWLAN `CWInterface.countryCode()`；无线电关着时为“关着”（正常），没有网卡或没有国家码时不显示 | 不同为“留意” | 改不了；关掉 Wi‑Fi、改用有线 |
 | 机器的销售地区 | IOKit `IOPlatformExpertDevice` 的 `region-info`（例如 `LL/A`） | 不同为“提示”（改不了，只值得知道） | 改不了 |
 | App Store 地区 | StoreKit `Storefront.current?.countryCode`（3 秒上限），按三字母比较 | 不同为“留意” | 在 Apple 账户里改 |
-| 网关的 MAC 地址 | `State:/Network/Global/IPv4` 的 Router，再查 ARP 表（`sysctl NET_RT_FLAGS`） | 读得到为“提示” | 改不了；把 VPN 放到路由器上 |
-| DHCP 给的 DNS、域名 | 主服务的 `DHCP` 条目（Option 6 / 15） | 有为“提示” | 见 C 段（系统 DNS 跟随 VPN） |
+| 网关的 MAC 地址 | 各物理网络服务（`en*`、`bridge*`）`State:/Network/Service/<id>/IPv4` 的 Router，再查 ARP 表（`sysctl NET_RT_FLAGS`）。不看主服务：自带隧道服务的 VPN（Network Extension）会把自己的服务设为主服务 | 读得到为“提示” | 改不了；把 VPN 放到路由器上 |
+| DHCP 给的 DNS、域名 | 各物理网络服务的 `DHCP` 条目（Option 6 / 15）；没有物理服务时不显示 | 有为“提示” | 见 C 段（系统 DNS 跟随 VPN） |
 | 存过的 Wi‑Fi 网络 | CoreWLAN `CWConfiguration.networkProfiles` 的个数，不读名字 [需核实：新系统是否要定位授权才给] | 有为“提示” | 删掉不用的网络 |
 | “查找”的位置 | 读不到 | 固定说明 | 在 iPhone 上关“共享我的位置”或换设备 |
 

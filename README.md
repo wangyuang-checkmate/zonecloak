@@ -64,16 +64,16 @@ curl -fsSL https://github.com/wangyuang-checkmate/zonecloak/releases/download/v0
 - **概览**：最上面是一个状态标题，每种状态一个：“已受保护”（旁边是 VPN 出口所在城市的时钟）、“已受保护 · 1 项待处理”、“受保护的 App 已暂停”、“保护已关闭”、“正在连接助手…”，或者“ZoneCloak 尚未安装”这类问题；有一件事最该先做时，标题里带着那一个按钮。要你处理的事列在“待处理”里，每件旁边是处理它的按钮或在系统设置里去哪里改；“允许 ZoneCloak 在后台运行”这一件直接写在状态标题里。边栏的“概览”旁标着件数。下面是“连接”：VPN 出口、VPN 客户端、时区；“详细信息”里是状态（例如“已确认”）、依据、运行模式和 TUN、DNS 模式（Fake-IP 或真实 IP）、时区 ID。最后一行是“隐私加固 · 已启用 5 项（共 6 项）”这样的摘要，点开看每一项做到了哪一步。
 - **App**：受保护的 App，最多 32 个，每行写着它的状态（运行中、未打开，或者“仍在使用旧时区”和“重新打开”按钮），旁边的 ⓘ 里是“同时暂停由它打开的程序”开关和说明，还有一句提醒：有“本地网络”权限的 App 可以绕开 VPN 向路由器问出公网 IP，ZoneCloak 读不到它有没有这项权限，可在“系统设置”>“隐私与安全性”>“本地网络”里关掉。列表下方的 + 打开“添加 App”面板：可以搜索，浏览器排在最前，也可以一次勾选多个，或点“选择其他 App…”；选中一行再点 − 移除它（需要管理员密码）。每个 App 只能有一份在列表里（用“选择其他 App…”选中同一 App 的另一份副本时，窗口会说明受保护的是哪一份、这一份不受保护）。只能保护“应用程序”文件夹、你自己的“应用程序”文件夹和 Apple 自带的 App，访达、程序坞、系统设置、ZoneCloak 自己和已知的 VPN 客户端不能加进来。暂停的是这个 App 自己的进程，和归属于它的进程：Safari 的网页进程、App 自己启动的程序都算在内。系统自带的程序（`/usr`（含 `/usr/local`）、`/bin`、`/sbin`、`/Library/Apple` 下的，比如 shell、`curl`、`ssh`、`ping`）永远不暂停，哪怕是受保护的 App 启动的。“同时暂停由它打开的程序”关着时，暂停 App 本身、系统算作它一部分的进程（通常已包括它启动的程序，例如在终端里运行的工具），以及它启动的、认不出来路的程序；打开时，系统没说明归属的、它启动的程序也一并暂停。一般用不着。打开不需要密码，关掉需要管理员密码（算放松保护）。
 - **时区**：“当前”写着助手设定的时区和设定方式（自动（跟随 VPN 出口）、手动，或已暂停跟随）。在“手动设定”里搜索城市或时区，可以手动指定一个时区（需要管理员密码）：那之后系统时区不再跟随 VPN 出口，点“恢复跟随…”回到自动；受保护的 App 仍然要等 ZoneCloak 经 VPN 测到的 VPN 出口通过助手的确认之后才运行（VPN 出口落在这台 Mac 原来的时区里时，还要客户端表明检测经过了节点）。
-- **隐私检查**：三部分。“泄漏检测”（只读，看这台 Mac 让 App 和网站看到了什么；其中“位置来源”一组看这台 Mac 自己透露的所在地：附近 Wi‑Fi 的国家码、机器的销售地区、App Store 的地区，与 VPN 出口的国家比；网关的 MAC 地址和 DHCP 给的 DNS 能不能读到；存过几个 Wi‑Fi 网络；以及“查找”里的位置可能来自 iPhone 的固定说明）；“助手诊断”（由 ZoneCloak 助手只读地查看 SIP、系统的时区列表、谁在回答 DNS、Preboot 卷里的时区副本、定位服务和“自动设定时区”读不读得到、ZoneCloak 的签名）；以及“无法隐藏的痕迹”。打开这一页时前两项会自动运行（10 分钟内已有结果则不重跑），“开始检查”“运行诊断”用来重新运行。每一项标着正常、提示、留意、问题或未知，正常的几项收在一行里。泄漏检测的报告只写结论，不含时区名、城市、IP、用户名和路径，可以直接贴出来；“拷贝报告”放进剪贴板的内容只留在这台 Mac 上，60 秒后自动清除。
-- **设置**：“保护”里是保护的总开关“VPN 出口未确认时暂停 App”（关闭需要管理员密码）、“发送通知”和“时区变化后自动重新打开 App”；“地区格式”；“外观”（跟随系统、浅色、深色）；“软件更新”（有新版本时：自动安装 / 通知我 / 不检查，以及“立即检查”）；“关于”（版本、“关于 ZoneCloak”、“查看发布页”）；最下面是“卸载 ZoneCloak…”和“退出 ZoneCloak…”。
+- **隐私检查**：三部分。“泄漏检测”（只读，看这台 Mac 让 App 和网站看到了什么；其中“这台 Mac 实际在哪里”一组看这台 Mac 自己透露的所在地：附近无线局域网的国家码、机器的销售地区、App Store 的国家或地区，与 VPN 出口的国家比；网关的 MAC 地址和本地网络（DHCP）给的 DNS 能不能读到；存过几个无线局域网；以及“查找”里的位置可能来自 iPhone 的固定说明）；“助手诊断”（由 ZoneCloak 助手只读地查看 SIP、系统的时区列表、谁在回答 DNS、Preboot 卷里的时区副本、定位服务和“自动设定时区”读不读得到、ZoneCloak 的签名）；以及“无法隐藏的痕迹”。打开这一页时前两项会自动运行（10 分钟内已有结果则不重跑），“开始检查”“运行诊断”用来重新运行。每一项标着正常、提示、留意、问题或未知，正常的几项收在一行里。泄漏检测的报告只写结论，不含时区名、城市、IP、用户名和路径，可以直接贴出来；“拷贝报告”放进剪贴板的内容只留在这台 Mac 上，60 秒后自动清除。
+- **设置**：“保护”里是保护的总开关“VPN 出口未确认时暂停 App”（关闭需要管理员密码）、“发送通知”和“时区变化后自动重新打开 App”；“地区格式”；“软件更新”（有新版本时：自动安装 / 通知我 / 不检查，以及“立即检查”）；“外观”（跟随系统、浅色、深色）；“关于”（版本、“关于 ZoneCloak”、“查看发布页”）；最下面是“卸载 ZoneCloak…”和“退出 ZoneCloak…”。
 
 第一次打开时，“概览”把装着的浏览器、聊天和 AI App 列出来并预先勾好，点“保护 7 个 App”这样的按钮即可一次加进来。
 
 通知（可在“设置”里关掉“发送通知”）：受保护的 App 暂停了（附原因和能做的一步）、恢复运行、有 App 需要重新打开、更新的结果。时区换了以后，只在启动时读一次时区的受保护的 App（Electron、Java、Go 一类）在它离开最前面一分钟后自动正常退出并重新打开，不强制结束（可在“设置”里关掉“时区变化后自动重新打开 App”）。因 VPN 出口换地区太频繁而暂停跟随时，一小时后自己恢复跟随（一天内反复发生时等待时间加倍，最长八小时）。
 
-关掉窗口不会停止保护，退出 ZoneCloak 也不会：退出前会先用系统的提示框问一次，ZoneCloak 几秒内会自动重新打开；它回来后要重新测一次 VPN 出口，这期间（十几秒）受保护的 App 暂停着。要停止保护，在菜单栏菜单里选“关闭保护…”，或在“设置”里关掉“VPN 出口未确认时暂停 App”（需要管理员密码）。关闭保护后，系统时区停在最后一个 VPN 出口的时区，各项隐私加固也保持原样（系统存储的城市照样会被删掉）；要恢复原样，请卸载。
+关掉窗口不会停止保护，退出 ZoneCloak 也不会：退出前会先用系统的提示框问一次，ZoneCloak 几秒内会自动重新打开；它回来后要重新测一次 VPN 出口，这期间（十几秒）受保护的 App 暂停着。要停止保护，在菜单栏菜单里选“关闭保护…”，或在“设置”里关掉“VPN 出口未确认时暂停 App”（需要管理员密码）。关闭保护后，系统时区停在最后一个 VPN 出口的时区，各项隐私加固也保持原样（系统存储的城市照样会被删掉）；只有“系统 DNS 跟随 VPN”会立即改回原来的设置。要恢复原样，请卸载。
 
-菜单栏图标和 App 图标是同一幅画：黑色的西装、白衬衫的 V 和一条细黑领带。平常是原图；有待处理的事时右下角多一个小点；受保护的 App 暂停时领带换成两条暂停竖线，旁边写着“已暂停”；正在连接助手、即将恢复运行或保护已关闭时图标变淡。点开的菜单第一行是状态（例如“已受保护”“已暂停”“保护已关闭”）；有要处理的事时，下面列出处理它们的项（最多三项，例如“打开 TUN 模式…”，更多的写“还有 N 项待处理…”）；然后在能用时是“立即检查”和“关闭保护…”（点“立即检查”后这一项变成灰色的“正在检查…”，检查完发一条通知说出口是否已确认；不能检查时（例如 VPN 没连上）点它会打开概览，那里写着原因）（保护关着时是“打开保护”）；再下面是“打开 ZoneCloak”“设置…”（⌘,）“关于 ZoneCloak”和“退出 ZoneCloak”（⌘Q）。菜单里不写时区。
+菜单栏图标和 App 图标是同一幅画：黑色的西装、白衬衫的 V 和一条细黑领带。平常是原图；有待处理的事时右下角多一个小点；受保护的 App 暂停时领带换成两条暂停竖线，旁边写着“已暂停”；正在连接助手、即将恢复运行或保护已关闭时图标变淡。点开的菜单第一行是状态（例如“已受保护”“已暂停”“保护已关闭”）；有要处理的事时，下面列出处理它们的项（最多三项，例如“打开 TUN 模式…”，更多的写“还有 N 项待处理…”）；然后在能用时是“立即检查”和“关闭保护…”（“立即检查”只在能检查时出现；点了之后这一项变成灰色的“正在检查…”，检查完发一条通知说 VPN 出口是否已确认；窗口在最前面时不发通知，结果看“概览”里“VPN 出口”一行）（保护关着时是“打开保护”）；再下面是“打开 ZoneCloak”“设置…”（⌘,）“关于 ZoneCloak”和“退出 ZoneCloak”（⌘Q）。菜单里不写时区。
 
 “关于 ZoneCloak”窗口写着版本、许可证、隐私说明和项目网站。“检查更新…”在 App 菜单（“ZoneCloak”菜单）里，也就是“设置 > 软件更新”里的“立即检查”。
 
@@ -101,6 +101,7 @@ curl -fsSL https://github.com/wangyuang-checkmate/zonecloak/releases/download/v0
   - 不让 `ipconfig` 的详细模式说出无线局域网的名称。
   - 无线局域网或以太网上有运营商分配的公网 IPv6、而网络又有 IPv4 时，关掉这些网卡的 IPv6（之后新出现的网卡，比如扩展坞的以太网，也一样）；到了没有 IPv4 的网络，马上改回。网络没有给 Mac 分配公网 IPv6 时无事可做：“概览”打开时跑一次只读的泄漏检测，确认之后这一行显示“暂不需要”。
   - 地区格式跟随 VPN 出口所在的国家或地区（数字和日期的格式、单位、每周第一天随 macOS 的地区设定变化；你单独改过的单位或每周第一天保持不变），界面语言不变。“首选语言”里每一项的地区也随之改成 VPN 出口所在的国家或地区（0.4.1）：只换地区，语言和书写系统保留，例如“简体中文（中国）”变成“简体中文（日本）”；地区隐含另一种书写系统时把原来的写明（“中文（香港）”变成“繁体中文（日本）”）。只影响之后打开的 App。这一项由 ZoneCloak 在你自己的账户里改，原值记在它的状态文件里（见“信任模型”）。
+  - 系统 DNS 跟随 VPN（0.4.4，可选，默认关；在“概览”>“隐私加固”里开启，开启和关闭都需要管理员密码）：只要 VPN 承载全部流量、并在这台 Mac 上应答 DNS 查询，助手把各个网络服务的 DNS 设成经过 VPN 的地址，DNS 查询不再发给本地网络（运营商）的服务器。改之前先把每个服务原来的设置记进只有 root 能读的记录并存盘，存不了就不改；VPN 不再承载全部流量、关掉这一项、关闭保护、助手停止或卸载时，立即改回原来的设置，期间你自己改过的设置不覆盖、也不改回。写上去后 15 秒内看不出它在应答，就改回原样，等网络或客户端变化后再试。开启后“无法隐藏的痕迹”里多一项：连接网络时 Mac 仍会向本地网络申请地址。生效期间切换网络位置时不做新的修改，回到原来的位置再改回；生效期间给网络服务改名或删掉它，这一项会停在“等待 VPN”，改名后的服务保留着当时的 DNS，要你把名字改回来或手动设置。
 - **需要重新打开的 App**。实测原生 App、Chrome、Firefox、Safari 当场跟随系统时区，连已经打开的网页也会跟着变。Electron App 的主进程、用 Java 和 Go 写的 App 可能只在启动时读一次时区（尚未实测）；在 ZoneCloak 第一次设定时区之前就在运行的 App，也看到了那一次变化。这些受保护的 App 在“App”页标为“仍在使用旧时区”，“概览”的“待处理”里建议重新打开一次。
 
 ## 藏不住的东西
@@ -115,8 +116,8 @@ curl -fsSL https://github.com/wangyuang-checkmate/zonecloak/releases/download/v0
 - **Preboot 卷里的时区副本**：在开着 SIP 的 Mac 上，助手改不了它。
 - **ZoneCloak 和它的助手本身**：任何 App 都能看到装着 ZoneCloak 助手（它的后台项目和进程），也能看到你在用 VPN（隧道网卡、代理设置）。
 - **绕开隧道的连接**：把连接绑定到物理网卡的 App（例如通话类 App 收集 WebRTC 候选地址时），TUN 拦不住；只有客户端的断网保护能拦。App 向路由器询问公网 IP（NAT-PMP、PCP、UPnP）也拦不住，建议在路由器上关掉这些功能。
-- **Apple 用来判断地区的东西**：Apple 账户与 App Store 的地区、这台 Mac 出厂时的销售地区、附近 Wi‑Fi 信标里的国家码。三样都不经过 VPN 和定位服务，开着 SIP 时任何第三方软件都改不了；“Apple 功能在你所在地区不可用”这类提示多半来自它们（Apple 没有公开用哪一样）。ZoneCloak 能做的是在“隐私检查”的“泄漏检测”里读出它们，并告诉你哪一样与 VPN 出口的国家不一致（只写结论，不写国家）：Apple 账户地区只能你自己在 Apple 账户里改；Wi‑Fi 国家码可以关掉 Wi‑Fi、改用有线避开；机器的销售地区改不了。
-- **地图、天气、“查找”里的位置**：定位服务真的关掉时，这台 Mac 上的 App 拿不到位置；“查找”里“我”的位置常常是 iPhone 报上去的，要在 iPhone 上关掉“共享我的位置”，或把位置共享设成另一台设备。网关的 MAC 地址、DHCP 给的运营商 DNS 与域名、存过的 Wi‑Fi 网络名，任何 App 都读得到，也只能在“泄漏检测”里看到提示。
+- **Apple 用来判断地区的东西**：Apple 账户与 App Store 的地区、这台 Mac 出厂时的销售地区、附近无线局域网信号里的国家码。三样都不经过 VPN 和定位服务，开着 SIP 时任何第三方软件都改不了；“Apple 功能在你所在地区不可用”这类提示多半来自它们（Apple 没有公开用哪一样）。ZoneCloak 能做的是在“隐私检查”的“泄漏检测”里读出它们，并告诉你哪一样与 VPN 出口的国家不一致（只写结论，不写国家）：Apple 账户地区只能你自己在 Apple 账户里改；无线局域网的国家码可以关掉无线局域网、改用有线网络避开；机器的销售地区改不了。
+- **地图、天气、“查找”里的位置**：定位服务真的关掉时，这台 Mac 上的 App 拿不到位置；“查找”里“我”的位置常常是 iPhone 报上去的，要在 iPhone 上关掉“共享我的位置”，或把位置共享设成另一台设备。网关的 MAC 地址、DHCP 给的运营商 DNS 与域名、存过的无线局域网名称，任何 App 都读得到，也只能在“泄漏检测”里看到提示。
 - **其他**：浏览器的语言（地区会跟着 VPN 出口，但 WebKit 不管地区怎么写都把简体中文报成 `zh-CN`）、App Store 的地区、输入法、字体、硬件序列号、用户名、路由器的 MAC 地址。浏览器建议每个 VPN 出口用一个单独的配置。另一个 macOS 用户里运行的 App 不受 ZoneCloak 保护。
 
 ZoneCloak 不伪造定位，不改 IP，不是反取证工具。
@@ -203,7 +204,11 @@ changes in a root-only record, applies the Privacy Fixes as soon as it is instal
 off, the stored city removed for every user, a generic computer name, the Wi‑Fi name hidden from ipconfig,
 IPv6 off on Wi‑Fi and Ethernet while they hold a public IPv6 address and the network has IPv4; an
 unset HostName set to the generic name and removed again on uninstall) and puts
-it all back when uninstalled. ZoneCloak itself changes settings of your own account: once the VPN
+it all back when uninstalled. One fix is opt-in (0.4.4, off by default, an administrator password to turn
+on or off): System DNS follows the VPN. While the VPN carries all traffic and answers DNS on the Mac, the
+helper points each network service's DNS at it, after saving the originals on disk (nothing is written if
+they cannot be saved); it puts them back at once when the VPN stops carrying all traffic, when the fix or
+protection is turned off, when the helper stops and on uninstall, leaving alone any value you set yourself. ZoneCloak itself changes settings of your own account: once the VPN
 location is verified it sets your region format, and the region of each of your preferred languages
 (language and script kept), to the VPN location's country, keeping the originals to put back on uninstall, and it removes the city stored in your own preferences without keeping a copy. ZoneCloak finds the VPN client by itself
 (Clash family, Surge, Stash) and reads its control interface read-only; nothing has to be entered.

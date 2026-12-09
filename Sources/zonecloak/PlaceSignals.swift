@@ -29,19 +29,20 @@ enum PlaceSignals {
         facts.savedWiFiNetworks = wifi.saved
         facts.deviceRegion = deviceRegion()
         facts.storefrontCountry = storefrontCountry()
-        let router = routerAddress()
-        facts.routerMACReadable = router.map { routerHasHardwareAddress($0) } ?? nil
-        facts.dhcpNamesISP = dhcpNamesServers()
+        let physical = physicalServices()
+        facts.routerMACReadable = routerReadable(physical)
+        facts.dhcpNamesISP = dhcpNamesServers(physical)
         return facts
     }
 
     // MARK: Wi‑Fi
 
     /// The radio's country code (802.11d, from the networks nearby) and the number of saved
-    /// networks. No Wi‑Fi interface, or the radio off: "" and nil. A code macOS keeps from apps
-    /// (without Location Services' permission on recent systems [需核实]) is nil.
+    /// networks. No Wi‑Fi interface: nil and nil (the line is left out: a Mac with no Wi‑Fi is
+    /// not one whose Wi‑Fi is off). The radio off: "" ("Wi‑Fi is off"). A code macOS keeps from
+    /// apps (without Location Services' permission on recent systems [需核实]) is nil.
     static func wifiReadings() -> (country: String?, saved: Int?) {
-        guard let interface = CWWiFiClient.shared().interface() else { return ("", nil) }
+        guard let interface = CWWiFiClient.shared().interface() else { return (nil, nil) }
         let saved = interface.configuration().map { $0.networkProfiles.count }
         guard interface.powerOn() else { return ("", saved) }
         let code = interface.countryCode()?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
@@ -94,14 +95,37 @@ enum PlaceSignals {
         SCDynamicStoreCreate(nil, "ZoneCloak" as CFString, nil, nil)
     }
 
-    private static func globalIPv4(_ store: SCDynamicStore) -> [String: Any]? {
-        SCDynamicStoreCopyValue(store, "State:/Network/Global/IPv4" as CFString) as? [String: Any]
+    /// The services on a physical interface (Wi‑Fi, Ethernet): their IDs and IPv4 routers. Not the
+    /// primary service: under a VPN that makes its own service primary (a Network Extension that
+    /// carries the default route), the primary service is the tunnel's, with no DHCP entry and no
+    /// router in the ARP table, while the physical network's still are, for any app to read.
+    /// Nil when the store cannot be read.
+    static func physicalServices() -> [(id: String, router: String?)]? {
+        guard let store = dynamicStore(),
+              let keys = SCDynamicStoreCopyKeyList(store, "State:/Network/Service/[^/]+/IPv4" as CFString) as? [String] else { return nil }
+        var found: [(id: String, router: String?)] = []
+        for key in keys.sorted() {
+            guard let ipv4 = SCDynamicStoreCopyValue(store, key as CFString) as? [String: Any],
+                  EnvironmentParse.path(ofInterface: ipv4["InterfaceName"] as? String) == .physical else { continue }
+            let parts = key.split(separator: "/")
+            guard parts.count == 5 else { continue }
+            found.append((id: String(parts[3]), router: ipv4["Router"] as? String))
+        }
+        return found
     }
 
-    /// The default router's IPv4 address, kept only while the ARP table is read.
-    static func routerAddress() -> String? {
-        guard let store = dynamicStore() else { return nil }
-        return globalIPv4(store)?["Router"] as? String
+    /// Whether a physical network's router has its hardware address in the ARP table. Nil when no
+    /// physical service has a router, or the table cannot be read.
+    static func routerReadable(_ physical: [(id: String, router: String?)]?) -> Bool? {
+        let routers = (physical ?? []).compactMap(\.router)
+        guard !routers.isEmpty else { return nil }
+        var readings: [Bool] = []
+        for router in routers {
+            guard let reading = routerHasHardwareAddress(router) else { continue }
+            if reading { return true }
+            readings.append(reading)
+        }
+        return readings.isEmpty ? nil : false
     }
 
     /// Whether the ARP table has a hardware address for the router (any app can read it):
@@ -136,14 +160,15 @@ enum PlaceSignals {
         return false
     }
 
-    /// Whether the network's DHCP server handed out DNS servers (option 6) or a domain name
-    /// (option 15) on the primary service, which any app can read. Nil when it cannot be read.
-    static func dhcpNamesServers() -> Bool? {
-        guard let store = dynamicStore(), let service = globalIPv4(store)?["PrimaryService"] as? String else { return nil }
-        guard let dhcp = SCDynamicStoreCopyValue(store, "State:/Network/Service/\(service)/DHCP" as CFString) as? [String: Any] else {
-            // A service set up by hand has no DHCP entry: nothing from the network.
-            return false
+    /// Whether a physical network's DHCP server handed out DNS servers (option 6) or a domain name
+    /// (option 15), which any app can read. A service set up by hand has no DHCP entry: nothing
+    /// from the network. Nil when no physical service is up, or the store cannot be read.
+    static func dhcpNamesServers(_ physical: [(id: String, router: String?)]?) -> Bool? {
+        guard let physical = physical, !physical.isEmpty, let store = dynamicStore() else { return nil }
+        for service in physical {
+            guard let dhcp = SCDynamicStoreCopyValue(store, "State:/Network/Service/\(service.id)/DHCP" as CFString) as? [String: Any] else { continue }
+            if dhcp["Option_6"] != nil || dhcp["Option_15"] != nil { return true }
         }
-        return dhcp["Option_6"] != nil || dhcp["Option_15"] != nil
+        return false
     }
 }
