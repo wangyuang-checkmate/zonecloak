@@ -29,6 +29,60 @@ enum Glyph {
         CGRect(x: circle.center.x - circle.radius, y: circle.center.y - circle.radius, width: circle.radius * 2, height: circle.radius * 2)
     }
 
+    private static func point(_ value: IconArt.Point) -> CGPoint {
+        CGPoint(x: value.x, y: value.y)
+    }
+
+    /// The outline of an IconArt path (H and V already turned into lines).
+    private static func path(_ value: IconArt.Path) -> CGMutablePath {
+        let out = CGMutablePath()
+        for segment in value.resolved {
+            switch segment {
+            case .move(let to): out.move(to: point(to))
+            case .line(let to): out.addLine(to: point(to))
+            case .cubic(let one, let two, let to): out.addCurve(to: point(to), control1: point(one), control2: point(two))
+            case .quad(let control, let to): out.addQuadCurve(to: point(to), control: point(control))
+            case .close: out.closeSubpath()
+            case .horizontal, .vertical: break // not left by `resolved`
+            }
+        }
+        return out
+    }
+
+    private static func gradient(_ stops: [IconArt.Stop], space: CGColorSpace) -> CGGradient? {
+        let locations = stops.map { CGFloat($0.offset) }
+        return CGGradient(colorsSpace: space, colors: stops.map { color($0.color) } as CFArray, locations: locations)
+    }
+
+    /// What a shape is to CoreGraphics: an outline, and the width of the line drawn along it
+    /// (nil: the outline is filled).
+    private static func outline(_ shape: IconArt.Shape) -> (path: CGMutablePath, line: CGFloat?, evenOdd: Bool) {
+        switch shape {
+        case .roundedRect(let x, let y, let width, let height, let radius):
+            let out = CGMutablePath()
+            out.addPath(CGPath(roundedRect: CGRect(x: x, y: y, width: width, height: height),
+                               cornerWidth: CGFloat(radius), cornerHeight: CGFloat(radius), transform: nil))
+            return (out, nil, false)
+        case .disc(let circle):
+            let out = CGMutablePath()
+            out.addEllipse(in: box(circle))
+            return (out, nil, false)
+        case .ring(let circle, let width):
+            let out = CGMutablePath()
+            out.addEllipse(in: box(circle))
+            return (out, CGFloat(width), false)
+        case .line(let from, let to, let width):
+            let out = CGMutablePath()
+            out.move(to: point(from))
+            out.addLine(to: point(to))
+            return (out, CGFloat(width), false)
+        case .path(let value):
+            return (path(value), nil, value.evenOdd)
+        case .stroke(let value, let width):
+            return (path(value), CGFloat(width), false)
+        }
+    }
+
     private static func draw(_ item: IconArt.Item, in context: CGContext, space: CGColorSpace, scale: CGFloat) {
         context.saveGState()
         defer { context.restoreGState() }
@@ -36,51 +90,77 @@ enum Glyph {
             context.addEllipse(in: box(circle))
             context.clip()
         }
+        if let clipPath = item.clipPath {
+            context.addPath(path(clipPath))
+            context.clip(using: clipPath.evenOdd ? .evenOdd : .winding)
+        }
         if item.erases { context.setBlendMode(.clear) }
+        // Below 1 the item is drawn in a layer of its own that is then laid down at that opacity,
+        // as SVG's group opacity does: the shadow fill and the gradient do not add up.
+        let layered = item.opacity < 1 && !item.erases
+        if layered {
+            context.setAlpha(CGFloat(max(item.opacity, 0)))
+            context.beginTransparencyLayer(auxiliaryInfo: nil)
+        }
+        defer { if layered { context.endTransparencyLayer() } }
 
         let first: CGColor
-        var gradient: CGGradient?
+        var shading: ((CGContext) -> Void)?
+        let extend: CGGradientDrawingOptions = [.drawsBeforeStartLocation, .drawsAfterEndLocation]
         switch item.paint {
         case .solid(let value):
             first = color(value)
         case .vertical(let top, let bottom):
             first = color(top)
-            let stops: [CGFloat] = [0, 1]
-            gradient = CGGradient(colorsSpace: space, colors: [color(top), color(bottom)] as CFArray, locations: stops)
+            if let gradient = gradient([IconArt.Stop(0, top), IconArt.Stop(1, bottom)], space: space) {
+                shading = { $0.drawLinearGradient(gradient, start: CGPoint(x: 0, y: 0), end: CGPoint(x: 0, y: IconArt.canvas), options: extend) }
+            }
+        case .linear(let from, let to, let stops):
+            first = color(stops.first?.color ?? IconArt.Color(0x000000))
+            if let gradient = gradient(stops, space: space) {
+                shading = { $0.drawLinearGradient(gradient, start: point(from), end: point(to), options: extend) }
+            }
+        case .radial(let center, let radius, let stops):
+            first = color(stops.first?.color ?? IconArt.Color(0x000000))
+            if let gradient = gradient(stops, space: space) {
+                shading = {
+                    $0.drawRadialGradient(gradient, startCenter: point(center), startRadius: 0,
+                                          endCenter: point(center), endRadius: CGFloat(radius), options: extend)
+                }
+            }
         }
         context.setFillColor(first)
         context.setStrokeColor(first)
+        context.setLineCap(.round)
+        context.setLineJoin(.round)
         if item.shadow > 0 {
             // A shadow is measured in the pixels of the picture, whatever the scale of the drawing.
             context.setShadow(offset: CGSize(width: 0, height: -CGFloat(item.shadow) * 0.6 * scale), blur: CGFloat(item.shadow) * scale,
                               color: CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 0.3))
         }
 
-        switch item.shape {
-        case .roundedRect(let x, let y, let width, let height, let radius):
-            let path = CGPath(roundedRect: CGRect(x: x, y: y, width: width, height: height),
-                              cornerWidth: CGFloat(radius), cornerHeight: CGFloat(radius), transform: nil)
-            context.addPath(path)
-            context.fillPath()
-            if let gradient = gradient {
-                // The fill above gave the shape and its shadow; the gradient goes inside it.
-                context.setShadow(offset: .zero, blur: 0, color: nil)
-                context.addPath(path)
-                context.clip()
-                context.drawLinearGradient(gradient, start: CGPoint(x: 0, y: 0), end: CGPoint(x: 0, y: IconArt.canvas),
-                                           options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+        let shape = outline(item.shape)
+        if let width = shape.line { context.setLineWidth(width) }
+        if shading == nil || item.shadow > 0 {
+            // A solid colour, or the shape and its shadow under a gradient.
+            context.addPath(shape.path)
+            if shape.line != nil {
+                context.strokePath()
+            } else {
+                context.fillPath(using: shape.evenOdd ? .evenOdd : .winding)
             }
-        case .disc(let circle):
-            context.fillEllipse(in: box(circle))
-        case .ring(let circle, let width):
-            context.setLineWidth(CGFloat(width))
-            context.strokeEllipse(in: box(circle))
-        case .line(let from, let to, let width):
-            context.setLineWidth(CGFloat(width))
-            context.setLineCap(.round)
-            context.move(to: CGPoint(x: from.x, y: from.y))
-            context.addLine(to: CGPoint(x: to.x, y: to.y))
-            context.strokePath()
+        }
+        if let shading = shading {
+            context.setShadow(offset: .zero, blur: 0, color: nil)
+            context.addPath(shape.path)
+            if shape.line != nil {
+                // The area the line covers becomes the clip, so the gradient runs along the line.
+                context.replacePathWithStrokedPath()
+                context.clip()
+            } else {
+                context.clip(using: shape.evenOdd ? .evenOdd : .winding)
+            }
+            shading(context)
         }
     }
 
