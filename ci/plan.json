@@ -1,5 +1,5 @@
 {
-  "mode": "ui",
+  "mode": "full",
   "release_probe": false,
   "builders": [
     {
@@ -11,9 +11,19 @@
   ],
   "systems": [
     {
+      "id": "mac15",
+      "runner": "macos-15",
+      "timeout": 120
+    },
+    {
+      "id": "mac26",
+      "runner": "macos-26",
+      "timeout": 120
+    },
+    {
       "id": "mac27",
       "runner": "xcode-27",
-      "timeout": 60
+      "timeout": 120
     }
   ],
   "sdk_grep": [
@@ -24,7 +34,7 @@
     "func scrollContentBackground\\("
   ],
   "update_from": {
-    "version": "0.4.2",
-    "install_sha256": "bfe9de4e7d3867d6195d2307ab4ca7bc583dd1e20cc03a6643bb64fb2d03faa4"
+    "version": "0.4.3",
+    "install_sha256": "0761f45d19c683aecca30db38199388456b34634656c8686a8aa6d842366317f"
   }
 }
