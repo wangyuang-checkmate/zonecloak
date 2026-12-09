@@ -512,8 +512,9 @@ public enum LaunchPolicy {
         /// launchd refused to start or load it when this process asked, and nothing has changed
         /// since (it is asked again after a pause).
         case refused
-        /// There is no job file, or not the agent's, or its program is not there: the installation
-        /// is incomplete.
+        /// launchd does not have the job, and there is no job file (where launchd, the passwd
+        /// database and this process say the home is), or not the agent's, or its program is not
+        /// there: the installation is incomplete (0.4.2: never while launchd has the job).
         case noJobFile
         /// Not known: not looked at yet, the switch could not be read, or the job is set up for
         /// another state directory. Nothing is said about it.
@@ -573,7 +574,10 @@ public enum LaunchPolicy {
                                    refused: Bool) -> JobStanding {
         if startedByLaunchd { return .isTheJob }
         guard let reading = reading else { return .unknown }
-        guard reading.fileValid, reading.programExecutable else { return .noJobFile }
+        // 0.4.2: missing only when launchd does not have the job either. A job launchd has whose
+        // file was not found where it was looked for (or whose program is gone) is launchd's
+        // matter, and nothing is said of it: 0.4.1 asked to put back a job that was there.
+        guard reading.fileValid, reading.programExecutable else { return reading.loaded ? .unknown : .noJobFile }
         guard reading.sameStateDirectory else { return .unknown }
         switch reading.switchedOff {
         case nil: return .unknown
@@ -625,12 +629,21 @@ public struct AgentJob: Equatable, Sendable {
     /// (`LaunchPolicy.isRunning`). Such a job needs no start, unless whoever read it held the
     /// state directory: the process seen is then one that leaves again (`LaunchPolicy.leaveToJob`).
     public var running: Bool
+    /// What `launchctl print` said of the job, when launchd has it (0.4.2, `LaunchdJobPrint`).
+    /// `nil` when launchd does not have it, or the reading did not ask (a test's job).
+    public var printed: LaunchdJobPrint?
+    /// Where the file was looked for and what each place gave (0.4.2, `AgentJobFileSearch`); `nil`
+    /// when the reading did not look (a test's job).
+    public var fileSearch: AgentJobFileSearch?
 
-    public init(file: AgentJobFile?, loaded: Bool, switchedOff: Bool?, running: Bool = false) {
+    public init(file: AgentJobFile?, loaded: Bool, switchedOff: Bool?, running: Bool = false, printed: LaunchdJobPrint? = nil,
+                fileSearch: AgentJobFileSearch? = nil) {
         self.file = file
         self.loaded = loaded
         self.switchedOff = switchedOff
         self.running = running
+        self.printed = printed
+        self.fileSearch = fileSearch
     }
 
     /// No job: a Mac the installer has not been run on.

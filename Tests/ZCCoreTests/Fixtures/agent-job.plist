@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>dev.lumen.agent</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/Applications/ZoneCloak.app/Contents/MacOS/zonecloak</string>
+	</array>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>ZC_STARTED_BY</key><string>launchd</string>
+	</dict>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>KeepAlive</key>
+	<true/>
+	<key>LimitLoadToSessionType</key>
+	<string>Aqua</string>
+	<key>ProcessType</key>
+	<string>Interactive</string>
+</dict>
+</plist>

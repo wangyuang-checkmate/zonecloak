@@ -323,9 +323,17 @@ final class LaunchPolicyTests: XCTestCase {
 
     func testTheJobsStandingGoesByWhatWasMeasured() {
         XCTAssertEqual(standing(nil), .unknown, "not looked at yet")
-        XCTAssertEqual(standing(reading(file: false)), .noJobFile)
-        XCTAssertEqual(standing(reading(file: false, off: true)), .noJobFile, "the file first: switching on would not help")
-        XCTAssertEqual(standing(reading(executable: false)), .noJobFile, "the app was moved away")
+        // 0.4.2: missing only when launchd does not have the job either.
+        XCTAssertEqual(standing(reading(file: false, loaded: false)), .noJobFile)
+        XCTAssertEqual(standing(reading(file: false, loaded: false, off: true)), .noJobFile, "the file first: switching on would not help")
+        XCTAssertEqual(standing(reading(executable: false, loaded: false)), .noJobFile, "the app was moved away")
+        XCTAssertEqual(standing(reading(file: false, executable: false, same: false, loaded: false, off: nil)), .noJobFile,
+                       "nothing at all, as `AgentJob.notInstalled` reads")
+        // launchd has the job: not missing, whatever was found of its file (0.4.1 said it was).
+        XCTAssertEqual(standing(reading(file: false)), .unknown, "its file was not found: nothing said")
+        XCTAssertEqual(standing(reading(file: false, off: true)), .unknown)
+        XCTAssertEqual(standing(reading(executable: false)), .unknown, "its program is launchd's matter")
+        XCTAssertEqual(standing(reading(file: false), refused: true), .unknown)
         XCTAssertEqual(standing(reading(same: false)), .unknown, "a job for another state directory: nothing said")
         XCTAssertEqual(standing(reading(off: nil)), .unknown, "a switch that could not be read is not taken for off")
         XCTAssertEqual(standing(reading(off: true)), .switchedOff)
