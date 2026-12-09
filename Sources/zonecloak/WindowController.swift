@@ -55,23 +55,41 @@ final class MainWindowController: NSObject, NSWindowDelegate {
     var nsWindow: NSWindow? { window }
 
     private func makeWindow() -> NSWindow {
-        let hosting = NSHostingController(rootView: WindowRootView(model: model))
+        // 0.4.4: AppKit's split view controller, as System Settings is built: the sidebar item
+        // draws the system's sidebar, and the divider draws nothing (`QuietSplitView`), where
+        // `NavigationSplitView` drew a black line between the columns in the dark appearance.
+        let sidebar = NSHostingController(rootView: WindowSidebarRoot(model: model))
+        sidebar.sizingOptions = []
+        let detail = NSHostingController(rootView: WindowDetailRoot(model: model))
         // The window decides its size; the views fill it.
-        hosting.sizingOptions = []
-        // 0.4.3: the views' toolbar (the split view's sidebar button) goes into the window's
-        // toolbar, and the page's name (`navigationTitle`) becomes the window's title.
-        hosting.sceneBridgingOptions = [.title, .toolbars]
-        let made = NSWindow(contentViewController: hosting)
+        detail.sizingOptions = []
+        // The page's name (`navigationTitle`) becomes the window's title.
+        detail.sceneBridgingOptions = [.title]
+        let split = NSSplitViewController()
+        split.splitView = QuietSplitView()
+        split.splitView.isVertical = true
+        split.splitView.dividerStyle = .thin
+        let sidebarItem = NSSplitViewItem(sidebarWithViewController: sidebar)
+        sidebarItem.minimumThickness = Theme.sidebarMinWidth
+        sidebarItem.maximumThickness = 280
+        sidebarItem.canCollapse = false
+        let detailItem = NSSplitViewItem(viewController: detail)
+        split.addSplitViewItem(sidebarItem)
+        split.addSplitViewItem(detailItem)
+        let made = NSWindow(contentViewController: split)
         // The title until the views name the page (accessibility, the Window menu, the tests' facts).
-        made.title = model.content.windowTitle
+        made.title = WindowDetailRoot.title(model.content)
         made.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
         // A unified toolbar, as System Settings has: the title shown at the start of the content
-        // column, the sidebar running up to the window's top edge.
-        if made.toolbar == nil { made.toolbar = NSToolbar(identifier: "ZoneCloak.main") }
+        // column (the sidebar tracking separator), the sidebar running up to the window's top edge.
+        let toolbar = NSToolbar(identifier: "ZoneCloak.main")
+        toolbar.delegate = toolbarItems
+        toolbar.displayMode = .iconOnly
+        made.toolbar = toolbar
         made.toolbarStyle = .unified
         made.titleVisibility = .visible
-        // 0.4.4: no line under the title bar, and the title bar is the content's own (System
-        // Settings draws neither a separator nor a bar of its own colour).
+        // No line under the title bar, and the title bar is the content's own (System Settings
+        // draws neither a separator nor a bar of its own colour).
         made.titlebarSeparatorStyle = .none
         made.titlebarAppearsTransparent = true
         made.isReleasedWhenClosed = false
@@ -79,10 +97,13 @@ final class MainWindowController: NSObject, NSWindowDelegate {
         made.tabbingMode = .disallowed
         made.setContentSize(NSSize(width: 880, height: 600))
         made.contentMinSize = NSSize(width: 760, height: 520)
+        split.splitView.setPosition(Theme.sidebarWidth, ofDividerAt: 0)
         made.center()
         made.delegate = self
         return made
     }
+
+    private let toolbarItems = SidebarToolbar()
 
     /// Brings the window to the screen and, where the system lets it, to the front.
     func show(dark: Bool? = nil) {
@@ -233,5 +254,29 @@ final class MainWindowController: NSObject, NSWindowDelegate {
     private static func json(_ object: [String: Any]) -> String {
         guard let data = try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]) else { return "{}" }
         return String(decoding: data, as: UTF8.self)
+    }
+}
+
+/// A split view whose divider draws nothing: the sidebar's material and the page's background
+/// meet as System Settings' do, with no line between them.
+final class QuietSplitView: NSSplitView {
+    override var dividerColor: NSColor { .clear }
+}
+
+/// The main window's toolbar: only the sidebar tracking separator, which puts the title at the
+/// start of the page column.
+@MainActor
+final class SidebarToolbar: NSObject, NSToolbarDelegate {
+    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        [.sidebarTrackingSeparator]
+    }
+
+    func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        [.sidebarTrackingSeparator]
+    }
+
+    func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier itemIdentifier: NSToolbarItem.Identifier,
+                 willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
+        nil
     }
 }

@@ -6,8 +6,8 @@ import ZCCore
 // these views only lay the values out, one kind of view per kind of row, and hand the action of
 // whatever was clicked back. Every text comes in as a finished string and is shown as it is.
 //
-// The layout: a `NavigationSplitView` with the system's sidebar list and a unified toolbar that
-// carries the page's name; each page is a column of grouped sections, as System Settings draws
+// The layout: AppKit's split view controller with the system's sidebar list in its sidebar item
+// and a unified toolbar that carries the page's name (0.4.4: the divider draws no line); each page is a column of grouped sections, as System Settings draws
 // them: a section header, a rounded group of rows with hairlines between them, a footer. Exactly
 // two left edges per section: the group's edge, and the text edge 12 points in (headers, rows and
 // footers alike). The Overview has its status header above its sections. A question is a real
@@ -30,39 +30,50 @@ extension EnvironmentValues {
     }
 }
 
-struct WindowRootView: View {
+/// The sidebar column (0.4.4: the window is AppKit's split view controller, whose divider draws
+/// no colour; `NavigationSplitView` drew a black line between the columns in the dark appearance).
+struct WindowSidebarRoot: View {
     @ObservedObject var model: WindowViewModel
+
+    var body: some View {
+        SidebarList(items: model.content.navigation, page: model.content.page, send: model.send)
+            .environment(\.windowLanguage, model.language)
+    }
+}
+
+/// The page column: the page, its title in the window's title bar, the model's question as an
+/// alert and its sheet.
+struct WindowDetailRoot: View {
+    @ObservedObject var model: WindowViewModel
+
+    /// The window's title: the page's name, or what a sample says instead ("ZoneCloak — sample:
+    /// …"), so that nobody takes a made-up state for the agent's.
+    static func title(_ content: WindowContent) -> String {
+        content.windowTitle == "ZoneCloak" ? content.heading : content.windowTitle
+    }
 
     var body: some View {
         let content = model.content
         let send = model.send
         let sheet = content.sheet.flatMap { id in content.sections.first { $0.sheet && $0.id == id } }
         let sheetShown = sheet != nil
-        NavigationSplitView {
-            SidebarList(items: content.navigation, page: content.page, send: send)
-                .navigationSplitViewColumnWidth(min: Theme.sidebarMinWidth, ideal: Theme.sidebarWidth, max: 280)
-        } detail: {
-            PageView(content: content, send: send)
-                // The page's name is the window's title in the unified toolbar.
-                // A sample says so instead ("ZoneCloak — sample: …"): nobody takes a made-up
-                // state for the agent's.
-                .navigationTitle(Text(verbatim: content.windowTitle == "ZoneCloak" ? content.heading : content.windowTitle))
-                // While a sheet is up the question is asked on the sheet, where it can be seen.
-                .modifier(ConfirmationAlert(question: sheetShown ? nil : content.confirmation, send: send))
-                .sheet(isPresented: Binding(get: { sheetShown }, set: { @MainActor shown in
-                    // Closed by the system (Escape): the model hears of it.
-                    if !shown && sheetShown { send(.showSheet(nil)) }
-                })) {
-                    if let sheet = sheet {
-                        SheetView(section: sheet, message: content.message, confirmation: content.confirmation, send: send)
-                            .environment(\.windowLanguage, model.language)
-                    }
+        PageView(content: content, send: send)
+            .navigationTitle(Text(verbatim: WindowDetailRoot.title(content)))
+            // While a sheet is up the question is asked on the sheet, where it can be seen.
+            .modifier(ConfirmationAlert(question: sheetShown ? nil : content.confirmation, send: send))
+            .sheet(isPresented: Binding(get: { sheetShown }, set: { @MainActor shown in
+                // Closed by the system (Escape): the model hears of it.
+                if !shown && sheetShown { send(.showSheet(nil)) }
+            })) {
+                if let sheet = sheet {
+                    SheetView(section: sheet, message: content.message, confirmation: content.confirmation, send: send)
+                        .environment(\.windowLanguage, model.language)
                 }
-        }
-        // No bar of the toolbar's own over the content (0.4.4): the sidebar and the page run up
-        // to the window's top edge, with no line under the title.
-        .toolbarBackground(.hidden, for: .windowToolbar)
-        .environment(\.windowLanguage, model.language)
+            }
+            // No bar of the toolbar's own over the page: it runs up to the window's top edge,
+            // with no line under the title.
+            .toolbarBackground(.hidden, for: .windowToolbar)
+            .environment(\.windowLanguage, model.language)
     }
 }
 
@@ -336,6 +347,7 @@ private struct LeadText: View {
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: Theme.textWidth, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.bottom, Theme.Space.xs)
     }
 }
@@ -394,6 +406,7 @@ struct SectionHeader: View {
             .font(Theme.Typo.sectionHeader)
             .foregroundStyle(.primary)
             .accessibilityAddTraits(.isHeader)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .textEdge()
     }
 }
@@ -414,6 +427,7 @@ private struct DescriptionText: View {
             }
         }
         .frame(maxWidth: Theme.textWidth, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .textEdge()
     }
 }
@@ -427,6 +441,8 @@ struct Footnote: View {
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: Theme.textWidth, alignment: .leading)
+            // The form centres a footer that is narrower than the group: it starts at the text edge.
+            .frame(maxWidth: .infinity, alignment: .leading)
             .textEdge()
     }
 }
