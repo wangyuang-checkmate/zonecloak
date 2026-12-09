@@ -1,0 +1,36 @@
+[Overview (1)] | Apps | Time Zone | Privacy Check | Settings
+# Overview
+
+~ paused: Protected Apps Are Paused
+  Your VPN location hasn't been verified yet. Apps resume where they left off once the issues below are fixed.
+
+## Issues
+! Connect Mullvad VPN
+  Mullvad VPN isn't connected.
+  (i) Mullvad VPN isn't connected, or your traffic isn't going through its tunnel. Click Connect. If it already shows as connected, disconnect and reconnect in Mullvad VPN.
+  [Connect]
+[Turn Off Protection…]
+
+## Connection
+VPN location: Waiting for the issues above
+VPN client: Mullvad VPN
+Time zone: Follows VPN location
+> Details
+  State: Waiting for the issues above
+  Status: Not connected
+  Split tunneling: No protected apps excluded
+  Lockdown mode: Off
+
+Privacy Fixes · 5 of 6 applied ›
+  [Applied] Location Services off
+    Apps can't ask where your Mac is. Find My can't locate it either.
+  [Applied] Stored city removed
+    Apps can no longer read the city macOS stored.
+  [Applied] Generic computer name
+    Your computer name and host names show the model, not your name.
+  [Pending] IPv6 off on Wi‑Fi and Ethernet
+    Applied only while Wi‑Fi or Ethernet has a public IPv6 address from your provider and the network has IPv4. That isn't the case now.
+  [Applied] Region format follows VPN location
+    Number and date formats, units, the first day of the week and the region of your preferred languages follow your VPN location's country. Your language doesn't change.
+  [Applied] Wi‑Fi name hidden from ipconfig
+    ipconfig doesn't show the name of your Wi‑Fi network.

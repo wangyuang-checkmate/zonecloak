@@ -1,0 +1,14 @@
+{
+ "details": {
+  "block_failure": null,
+  "cause": {
+   "details": "no_matching_relay",
+   "reason": "tunnel_parameter_error"
+  }
+ },
+ "otherLines": [
+  "Warning: You are not logged in to an account."
+ ],
+ "read": true,
+ "state": "error"
+}

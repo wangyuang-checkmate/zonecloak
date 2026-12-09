@@ -1,0 +1,106 @@
+2026-12-09T13:06:08Z started by launchd, version 0.4.2, process 71261, waited 0.0 s for the state directory
+2026-12-09T13:06:08Z the exit check: unconfirmed
+2026-12-09T13:06:08Z window at start: no (started by launchd as the agent)
+2026-12-09T13:06:36Z the exit check: confirmed
+2026-12-09T13:06:36Z own fixes: 1 of 1 changes made
+2026-12-09T13:06:43Z handing an update to the system helper
+2026-12-09T13:06:46Z started by launchd, version 0.4.3, process 72877, waited 0.0 s for the state directory
+2026-12-09T13:06:46Z the exit check: unconfirmed
+2026-12-09T13:06:46Z window at start: no (started by launchd as the agent)
+2026-12-09T13:06:46Z notifications: not allowed; the menu-bar icon and the window say what they would
+2026-12-09T13:06:49Z started, version 0.4.3, process 73247, waited 0.0 s for the state directory
+2026-12-09T13:06:49Z the exit check: unconfirmed
+2026-12-09T13:06:49Z window at start: yes (opened by a person)
+2026-12-09T13:06:49Z launchd's job for the agent, as looked at: launchd does not have the job; its file: passwdHome: the agent's job
+2026-12-09T13:06:49Z launchd's job for the agent: handingOver
+2026-12-09T13:06:59Z notifications: not allowed; the menu-bar icon and the window say what they would
+2026-12-09T13:07:02Z the exit check: confirmed
+2026-12-09T13:07:29Z launchd's job was switched on but not loaded, and is loaded now: this process leaves, and asks it for its window
+2026-12-09T13:07:29Z started by launchd, version 0.4.3, process 74623, waited 0.0 s for the state directory
+2026-12-09T13:07:29Z the exit check: unconfirmed
+2026-12-09T13:07:30Z window at start: no (started by launchd as the agent)
+2026-12-09T13:07:35Z started by launchd, version 0.4.3, process 75270, waited 0.0 s for the state directory
+2026-12-09T13:07:35Z the exit check: unconfirmed
+2026-12-09T13:07:35Z window at start: no (started by launchd as the agent)
+2026-12-09T13:07:45Z started by launchd, version 0.4.3, process 75948, waited 0.0 s for the state directory
+2026-12-09T13:07:45Z the exit check: unconfirmed
+2026-12-09T13:07:45Z window at start: no (started by launchd as the agent)
+2026-12-09T13:07:51Z quitting
+2026-12-09T13:07:56Z started by launchd, version 0.4.3, process 76386, waited 0.0 s for the state directory
+2026-12-09T13:07:56Z the exit check: unconfirmed
+2026-12-09T13:07:56Z window at start: no (started by launchd as the agent)
+2026-12-09T13:07:57Z started, version 0.4.3, process 76464, waited 0.0 s for the state directory
+2026-12-09T13:07:57Z the exit check: unconfirmed
+2026-12-09T13:07:57Z window at start: yes (opened by a person)
+2026-12-09T13:07:57Z process 76476, started for a command, leaves after 0.1 s: the agent is already running as process 76464
+2026-12-09T13:07:57Z launchd's job for the agent, as looked at: launchd does not have the job; its file: passwdHome: the agent's job
+2026-12-09T13:07:57Z launchd's job for the agent: switchedOff
+2026-12-09T13:08:02Z launchd's job for the agent: handingOver
+2026-12-09T13:08:07Z notifications: not allowed; the menu-bar icon and the window say what they would
+2026-12-09T13:08:42Z launchd's job was switched on but not loaded, and is loaded now: this process leaves, and asks it for its window
+2026-12-09T13:08:43Z started by launchd, version 0.4.3, process 78243, waited 0.0 s for the state directory
+2026-12-09T13:08:43Z the exit check: unconfirmed
+2026-12-09T13:08:43Z window at start: no (started by launchd as the agent)
+2026-12-09T13:08:53Z notifications: not allowed; the menu-bar icon and the window say what they would
+2026-12-09T13:09:10Z started, version 0.4.3, process 79165, waited 0.0 s for the state directory
+2026-12-09T13:09:10Z the exit check: unconfirmed
+2026-12-09T13:09:10Z window at start: yes (opened by a person)
+2026-12-09T13:09:10Z process 79177, started for a command, leaves after 0.1 s: the agent is already running as process 79165
+2026-12-09T13:09:10Z launchd's job for the agent, as looked at: launchd does not have the job; its file: passwdHome: errno 2
+2026-12-09T13:09:10Z launchd's job for the agent: noJobFile
+2026-12-09T13:09:13Z process 79194, started by launchd, leaves after 0.1 s: the agent is already running as process 79165
+2026-12-09T13:09:15Z launchd's job for the agent, as looked at: launchd has the job; its file: launchd: the agent's job; passwdHome: errno 2
+2026-12-09T13:09:23Z launchd's job runs the agent for this state directory now: this process leaves, and asks it for its window
+2026-12-09T13:09:23Z started by launchd, version 0.4.3, process 79602, waited 0.0 s for the state directory
+2026-12-09T13:09:23Z the exit check: unconfirmed
+2026-12-09T13:09:23Z window at start: no (started by launchd as the agent)
+2026-12-09T13:09:33Z notifications: not allowed; the menu-bar icon and the window say what they would
+2026-12-09T13:09:36Z started, version 0.4.3, process 80107, waited 0.0 s for the state directory
+2026-12-09T13:09:36Z the exit check: unconfirmed
+2026-12-09T13:09:36Z window at start: yes (opened by a person)
+2026-12-09T13:09:36Z process 80137, started for a command, leaves after 0.1 s: the agent is already running as process 80107
+2026-12-09T13:09:36Z launchd's job for the agent, as looked at: launchd does not have the job; its file: passwdHome: errno 2
+2026-12-09T13:09:36Z launchd's job for the agent: noJobFile
+2026-12-09T13:09:38Z restoring launchd's job for the agent: written, loaded
+2026-12-09T13:09:38Z launchd's job for the agent, as looked at: launchd has the job; its file: launchd: the agent's job
+2026-12-09T13:09:38Z launchd's job runs the agent for this state directory now: this process leaves, and asks it for its window
+2026-12-09T13:09:38Z started by launchd, version 0.4.3, process 80388, waited 0.1 s for the state directory
+2026-12-09T13:09:38Z the exit check: unconfirmed
+2026-12-09T13:09:38Z window at start: no (started by launchd as the agent)
+2026-12-09T13:09:49Z notifications: not allowed; the menu-bar icon and the window say what they would
+2026-12-09T13:11:21Z the exit check: confirmed
+2026-12-09T13:11:28Z reading the client took 1.1 s
+2026-12-09T13:11:34Z reading the client took 1.3 s
+2026-12-09T13:11:39Z the exit check: unconfirmed
+2026-12-09T13:11:51Z the exit check: confirmed
+2026-12-09T13:11:57Z the exit check: unconfirmed
+2026-12-09T13:11:57Z the exit check: confirmed
+2026-12-09T13:12:01Z the exit check: unconfirmed
+2026-12-09T13:12:13Z the exit check: confirmed
+2026-12-09T13:12:18Z the exit check: unconfirmed
+2026-12-09T13:12:35Z the exit check: confirmed
+2026-12-09T13:12:41Z handing an update to the system helper
+2026-12-09T13:12:43Z handing an update to the system helper
+2026-12-09T13:12:46Z handing an update to the system helper
+2026-12-09T13:12:49Z handing an update to the system helper
+2026-12-09T13:12:54Z handing an update to the system helper
+2026-12-09T13:12:56Z handing an update to the system helper
+2026-12-09T13:12:57Z handing an update to the system helper
+2026-12-09T13:13:00Z handing an update to the system helper
+2026-12-09T13:13:05Z handing an update to the system helper
+2026-12-09T13:13:09Z handing an update to the system helper
+2026-12-09T13:13:13Z handing an update to the system helper
+2026-12-09T13:13:19Z the exit check: unconfirmed
+2026-12-09T13:13:21Z handing an update to the system helper
+2026-12-09T13:13:25Z started by launchd, version 9.0.0, process 90995, waited 0.0 s for the state directory
+2026-12-09T13:13:25Z the exit check: unconfirmed
+2026-12-09T13:13:25Z window at start: no (started by launchd as the agent)
+2026-12-09T13:13:25Z notifications: not allowed; the menu-bar icon and the window say what they would
+2026-12-09T13:13:54Z the exit check: confirmed
+2026-12-09T13:14:33Z handing an update to the system helper
+2026-12-09T13:14:49Z the system helper does not answer: ZoneCloak freezes the protected apps itself
+2026-12-09T13:14:49Z the exit check: unconfirmed
+2026-12-09T13:15:09Z the system helper answers again and holds the protected apps
+2026-12-09T13:15:19Z the exit check: confirmed
+2026-12-09T13:16:24Z the exit check: unconfirmed
+2026-12-09T13:17:12Z the exit check: confirmed
