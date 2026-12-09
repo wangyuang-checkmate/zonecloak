@@ -1,2 +1,0 @@
-Bad request.
-Could not find service "dev.lumen.spike.job" in domain for system
