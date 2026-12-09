@@ -164,12 +164,14 @@ enum Glyph {
         }
     }
 
-    /// The image of the menu-bar item: a template, so the system colours it for a light or a
-    /// dark menu bar and dims it when the item is disabled.
-    static func statusImage(points: Int = 18) -> NSImage {
+    /// The image of the menu-bar item in a state (the normal one when none is named): a
+    /// template, so the system colours it for a light or a dark menu bar and dims it when the item
+    /// is disabled. `.connecting` is the normal picture: the button shows it disabled
+    /// (`state.drawnDisabled`, for `NSStatusBarButton.appearsDisabled`).
+    static func statusImage(points: Int = 18, state: IconArt.GlyphState = .normal) -> NSImage {
         let image = NSImage(size: NSSize(width: points, height: points))
         for factor in [1, 2, 3] {
-            guard let picture = Glyph.image(IconArt.items(.template), pixels: points * factor) else { continue }
+            guard let picture = Glyph.image(IconArt.template(state), pixels: points * factor) else { continue }
             let representation = NSBitmapImageRep(cgImage: picture)
             representation.size = NSSize(width: points, height: points)
             image.addRepresentation(representation)
@@ -188,7 +190,8 @@ enum Glyph {
 /// `zonecloak make-icon --out DIR [--concept NAME] [--frame plate|full-bleed]`: writes the app
 /// icon as an icon set (DIR/ZoneCloak.iconset, for the system's iconutil), the Icon Composer
 /// document of macOS 26 and later (DIR/ZoneCloak.icon, for actool: icon.json and one picture per
-/// layer of the full-bleed frame) and, next to them, the menu-bar image as pictures to look at.
+/// layer of the full-bleed frame; and a plain copy in DIR/plain) and, next to them, the menu-bar
+/// image in its states and the dark appearance's icon as pictures to look at.
 /// Used when the app is packaged (with `--out` only: the shipped icon), so that no picture has to
 /// be kept in the repository; a logo concept can be drawn the same way, to look at it on a Mac.
 enum MakeIcon {
@@ -220,27 +223,43 @@ enum MakeIcon {
         }
         // The layered icon: always the full-bleed layers, whatever --frame says (that is the
         // icon set's frame); the system masks and lights them itself.
-        let document = root.appendingPathComponent(IconComposer.documentName, isDirectory: true)
-        let assets = document.appendingPathComponent(IconComposer.assetsFolder, isDirectory: true)
-        do {
-            try FileManager.default.createDirectory(at: assets, withIntermediateDirectories: true)
-            try Data(IconComposer.manifest(concept: options.concept).utf8).write(to: document.appendingPathComponent(IconComposer.manifestName))
-        } catch {
-            FileHandle.standardError.write(Data("could not write \(document.path)\n".utf8))
-            failed = true
-        }
-        for layer in IconComposer.layers(concept: options.concept) {
-            guard let picture = Glyph.image(layer.items, pixels: IconComposer.pixels),
-                  Glyph.writePNG(picture, to: assets.appendingPathComponent(layer.file)) else {
-                FileHandle.standardError.write(Data("could not write the layer \(layer.file)\n".utf8))
+        // Twice: with the dark appearance's colours, and plain (packaging's fallback if actool
+        // refuses the appearances), in plain/ under the same name.
+        let documents = [(root.appendingPathComponent(IconComposer.documentName, isDirectory: true), true),
+                         (root.appendingPathComponent(IconComposer.plainFolder, isDirectory: true)
+                            .appendingPathComponent(IconComposer.documentName, isDirectory: true), false)]
+        let layers = IconComposer.layers(concept: options.concept)
+        for (document, appearances) in documents {
+            let assets = document.appendingPathComponent(IconComposer.assetsFolder, isDirectory: true)
+            do {
+                try FileManager.default.createDirectory(at: assets, withIntermediateDirectories: true)
+                try Data(IconComposer.manifest(concept: options.concept, appearances: appearances).utf8)
+                    .write(to: document.appendingPathComponent(IconComposer.manifestName))
+            } catch {
+                FileHandle.standardError.write(Data("could not write \(document.path)\n".utf8))
                 failed = true
-                continue
+            }
+            for layer in layers {
+                guard let picture = Glyph.image(layer.items, pixels: IconComposer.pixels),
+                      Glyph.writePNG(picture, to: assets.appendingPathComponent(layer.file)) else {
+                    FileHandle.standardError.write(Data("could not write the layer \(layer.file)\n".utf8))
+                    failed = true
+                    continue
+                }
             }
         }
-        for pixels in [18, 36, 144] {
-            if let picture = Glyph.image(IconArt.items(.template, concept: options.concept), pixels: pixels) {
-                _ = Glyph.writePNG(picture, to: preview.appendingPathComponent("status-\(pixels).png"))
+        for state in IconArt.GlyphState.allCases where state != .connecting {
+            for pixels in [18, 36, 144] {
+                if let picture = Glyph.image(IconArt.template(state, concept: options.concept), pixels: pixels) {
+                    let name = state == .normal ? "status-\(pixels).png" : "status-\(state.rawValue)-\(pixels).png"
+                    _ = Glyph.writePNG(picture, to: preview.appendingPathComponent(name))
+                }
             }
+        }
+        // The dark appearance's icon, full bleed, to look at.
+        let dark = IconArt.items(.app(pixels: 512), concept: options.concept, frame: .fullBleed, appearance: .dark)
+        if let picture = Glyph.image(dark, pixels: 512) {
+            _ = Glyph.writePNG(picture, to: preview.appendingPathComponent("dark-512.png"))
         }
         exit(failed ? 1 : 0)
     }

@@ -12,12 +12,19 @@ final class BrandPaletteTests: XCTestCase {
     private let darkBackgrounds = [BrandPalette.windowBackground.dark, Color(0x252527), Color(0x2A2A2C)]
 
     func testTheBrandTokensAreTheIconsColours() {
-        XCTAssertEqual(BrandPalette.accent, IconArt.Cloak.tileTop)
-        XCTAssertEqual(BrandPalette.accentDeep, IconArt.Cloak.tileMiddle)
-        XCTAssertEqual(BrandPalette.ink, IconArt.Cloak.ink)
-        XCTAssertEqual(BrandPalette.veil, IconArt.Cloak.veil)
-        XCTAssertEqual(BrandPalette.porcelain.red, 0xF2 / 255.0, accuracy: 1e-9)
-        XCTAssertEqual(BrandPalette.night, IconArt.Cloak.tileBottom)
+        XCTAssertEqual(BrandPalette.hex(BrandPalette.suit), "#0B0B0D")
+        XCTAssertEqual(BrandPalette.hex(BrandPalette.shirt), "#F4F5F7")
+        XCTAssertEqual(BrandPalette.hex(BrandPalette.suitDark), "#000000")
+        XCTAssertEqual(BrandPalette.hex(BrandPalette.shirtDark), "#DADCE0")
+        XCTAssertEqual(BrandPalette.suit, IconArt.Tie.suit)
+        XCTAssertEqual(BrandPalette.shirt, IconArt.Tie.shirt)
+        // The names of 0.4.2 stay, with the tie's colours: no colour that is not the icon's.
+        let icon = [IconArt.Tie.suit, IconArt.Tie.shirt, IconArt.Tie.suitDark, IconArt.Tie.shirtDark]
+        for color in [BrandPalette.accent, BrandPalette.accentDeep, BrandPalette.night, BrandPalette.ink, BrandPalette.veil, BrandPalette.porcelain] {
+            XCTAssertTrue(icon.contains(color), BrandPalette.hex(color))
+        }
+        XCTAssertEqual(BrandPalette.ink, BrandPalette.suit)
+        XCTAssertEqual(BrandPalette.porcelain, BrandPalette.shirt)
     }
 
     func testTheContrastRatioIsWCAGs() {
@@ -58,6 +65,6 @@ final class BrandPaletteTests: XCTestCase {
         let all = BrandPalette.text + [BrandPalette.accentFill, BrandPalette.onAccent]
         XCTAssertEqual(Set(all.map(\.name)).count, all.count)
         XCTAssertEqual(BrandPalette.hex(Color(0x5574FF)), "#5574FF")
-        XCTAssertEqual(BrandPalette.hex(BrandPalette.accent), "#5574FF")
+        XCTAssertEqual(BrandPalette.hex(BrandPalette.accentFill.light), "#0B0B0D")
     }
 }

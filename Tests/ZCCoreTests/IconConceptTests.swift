@@ -1,120 +1,95 @@
 import XCTest
-#if canImport(FoundationXML)
-import FoundationXML
-#endif
 @testable import ZCCore
 
-/// The three logo concepts: each one a full set (app icon at every size, full-bleed for the
-/// layered icons of macOS 26 and on a plate for macOS 15, and a menu-bar template). The refined
-/// cloak (A) is the one that ships.
+/// The tie (logo S1, 0.4.3): the chosen drawing at every size, full bleed for the layered icons
+/// of macOS 26 and on a plate for macOS 15, the hand-snapped 16 and 32 pixel masters, and the
+/// menu-bar template in its states.
 final class IconConceptTests: XCTestCase {
-    typealias Box = (minX: Double, minY: Double, maxX: Double, maxY: Double)
-
-    private let concepts: [IconArt.Concept] = [.refinedCloak, .nightGlobe, .timeShield]
+    typealias P = IconArt.Point
     private let sizes = [16, 32, 64, 128, 256, 512, 1024]
+    private let pt = IconArt.canvas / 18
 
-    private func extent(_ shape: IconArt.Shape) -> Box {
-        switch shape {
-        case .roundedRect(let x, let y, let width, let height, _):
-            return (x, y, x + width, y + height)
-        case .disc(let circle):
-            return (circle.center.x - circle.radius, circle.center.y - circle.radius,
-                    circle.center.x + circle.radius, circle.center.y + circle.radius)
-        case .ring(let circle, let width):
-            let outer = circle.radius + width / 2
-            return (circle.center.x - outer, circle.center.y - outer, circle.center.x + outer, circle.center.y + outer)
-        case .line(let from, let to, let width):
-            return (min(from.x, to.x) - width / 2, min(from.y, to.y) - width / 2,
-                    max(from.x, to.x) + width / 2, max(from.y, to.y) + width / 2)
-        case .path(let path):
-            return path.bounds
-        case .stroke(let path, let width):
-            let box = path.bounds
-            return (box.minX - width / 2, box.minY - width / 2, box.maxX + width / 2, box.maxY + width / 2)
-        }
-    }
-
-    /// Where an item can paint: its shape, cut down to its clips.
-    private func painted(_ item: IconArt.Item) -> Box {
-        var box = extent(item.shape)
-        var clips = item.clip.map { extent(.disc($0)) }
-        if let path = item.clipPath { clips.append(path.bounds) }
-        for clip in clips {
-            box = (max(box.minX, clip.minX), max(box.minY, clip.minY), min(box.maxX, clip.maxX), min(box.maxY, clip.maxY))
-        }
-        return box
-    }
-
-    private func strokeWidths(_ items: [IconArt.Item]) -> [Double] {
-        items.compactMap { item in
-            switch item.shape {
-            case .ring(_, let width), .line(_, _, let width), .stroke(_, let width): return width
-            case .roundedRect, .disc, .path: return nil
+    /// The corners of a path that is a polygon (moves and lines only).
+    private func corners(_ path: IconArt.Path) -> [P] {
+        path.resolved.compactMap { segment in
+            switch segment {
+            case .move(let p), .line(let p): return p
+            default: return nil
             }
         }
     }
 
-    private func gradients(_ paint: IconArt.Paint) -> [IconArt.Stop]? {
-        switch paint {
-        case .solid, .vertical: return nil
-        case .linear(_, _, let stops), .radial(_, _, let stops): return stops
+    private func shirt(_ items: [IconArt.Item]) -> IconArt.Path? {
+        for item in items where item.layer == .foreground {
+            if case .path(let path) = item.shape { return path }
         }
+        return nil
     }
 
     // MARK: What ships
 
-    func testTheShippedIconIsTheRefinedCloakOnItsPlate() {
-        // The user's choice: concept A. The app icon set (.icns, macOS 15) is drawn on the plate,
-        // the menu-bar item is A's template, and make-icon draws A when no concept is named.
-        XCTAssertEqual(IconArt.shipped, .refinedCloak)
+    func testTheShippedIconIsTheTieOnItsPlate() {
+        XCTAssertEqual(IconArt.shipped, .tie)
+        XCTAssertEqual(IconArt.Concept.allCases, [.tie])
+        XCTAssertEqual(IconArt.Concept(rawValue: "tie"), .tie)
         for pixels in sizes {
-            XCTAssertEqual(IconArt.items(.app(pixels: pixels)), IconArt.items(.app(pixels: pixels), concept: .refinedCloak, frame: .plate))
+            XCTAssertEqual(IconArt.items(.app(pixels: pixels)), IconArt.items(.app(pixels: pixels), concept: .tie, frame: .plate))
         }
-        XCTAssertEqual(IconArt.items(.template), IconArt.items(.template, concept: .refinedCloak))
-        for concept in IconArt.Concept.allCases where concept != .refinedCloak {
-            XCTAssertNotEqual(IconArt.items(.app(pixels: 1024)), IconArt.items(.app(pixels: 1024), concept: concept, frame: .plate), "\(concept)")
-            XCTAssertNotEqual(IconArt.items(.template), IconArt.items(.template, concept: concept), "\(concept)")
-        }
-        XCTAssertEqual(IconArt.MakeIconArguments(["make-icon", "--out", "d"])?.concept, .refinedCloak)
-    }
-
-    func testAConceptIsNamedTheWayACommandLineWouldName() {
-        XCTAssertEqual(IconArt.Concept.allCases, [.classic, .refinedCloak, .nightGlobe, .timeShield])
-        XCTAssertEqual(IconArt.Concept(rawValue: "refined-cloak"), .refinedCloak)
-        XCTAssertEqual(IconArt.Concept(rawValue: "night-globe"), .nightGlobe)
-        XCTAssertEqual(IconArt.Concept(rawValue: "time-shield"), .timeShield)
+        XCTAssertEqual(IconArt.items(.template), IconArt.template(.normal, concept: .tie))
+        XCTAssertEqual(IconArt.MakeIconArguments(["make-icon", "--out", "d"])?.concept, .tie)
         XCTAssertEqual(IconArt.Frame(rawValue: "full-bleed"), .fullBleed)
         XCTAssertEqual(IconArt.Frame(rawValue: "plate"), .plate)
     }
 
-    // MARK: Full bleed (macOS 26 and later)
+    func testTheMasterIsTheChosenDrawing() throws {
+        let chosen = try XCTUnwrap(IconArt.Path(svg: "M512 792 L816 0 L540 0 L580 468 L512 568 L444 468 L484 0 L208 0Z"))
+        for (appearance, suit, shirt) in [(IconArt.Appearance.light, 0x0B0B0D, 0xF4F5F7), (.dark, 0x000000, 0xDADCE0)] {
+            let items = IconArt.items(.app(pixels: 1024), concept: .tie, frame: .fullBleed, appearance: appearance)
+            XCTAssertEqual(items, [
+                IconArt.Item(IconArt.tile, .solid(IconArt.Color(UInt32(suit))), layer: .background),
+                IconArt.Item(.path(chosen), .solid(IconArt.Color(UInt32(shirt)))),
+            ], "\(appearance)")
+        }
+        // Full bleed: the background is the whole canvas, the system rounds it.
+        XCTAssertEqual(IconMeasure.extent(IconArt.tile).maxX, IconArt.canvas)
+        XCTAssertEqual(IconArt.items(.app(pixels: 64), concept: .tie, frame: .fullBleed),
+                       IconArt.items(.app(pixels: 1024), concept: .tie, frame: .fullBleed), "the master from 64 pixels up")
+    }
 
-    func testFullBleedArtworkFillsTheCanvasAndKeepsTheMarkInTheSafeArea() {
-        let safe = IconArt.safeArea
-        XCTAssertEqual(safe.min, 102.4, accuracy: 1e-9)
-        XCTAssertEqual(safe.max, 921.6, accuracy: 1e-9)
-        for concept in concepts {
-            for pixels in sizes {
-                let items = IconArt.items(.app(pixels: pixels), concept: concept, frame: .fullBleed)
-                let label = "\(concept) \(pixels)"
-                // The system rounds the tile itself: the background covers every corner.
-                guard let first = items.first else { return XCTFail(label) }
-                XCTAssertEqual(first.layer, .background, label)
-                XCTAssertTrue(first.clip.isEmpty && first.clipPath == nil && first.opacity == 1, label)
-                let box = extent(first.shape)
-                XCTAssertTrue(box.minX <= 0 && box.minY <= 0 && box.maxX >= IconArt.canvas && box.maxY >= IconArt.canvas, label)
-                if case .roundedRect(_, _, _, _, let radius) = first.shape { XCTAssertEqual(radius, 0, label) }
-                // Background first, then the mark: two layers, each in one piece.
-                let layers = items.map(\.layer)
-                let firstForeground = layers.firstIndex(of: .foreground) ?? layers.count
-                XCTAssertTrue(layers[firstForeground...].allSatisfy { $0 == .foreground }, label)
-                XCTAssertGreaterThan(layers.count, firstForeground, "\(label): there is a mark")
-                for item in items where item.layer == .foreground {
-                    let drawn = painted(item)
-                    XCTAssertGreaterThanOrEqual(drawn.minX, safe.min - 1e-9, "\(label) \(item.shape)")
-                    XCTAssertGreaterThanOrEqual(drawn.minY, safe.min - 1e-9, "\(label) \(item.shape)")
-                    XCTAssertLessThanOrEqual(drawn.maxX, safe.max + 1e-9, "\(label) \(item.shape)")
-                    XCTAssertLessThanOrEqual(drawn.maxY, safe.max + 1e-9, "\(label) \(item.shape)")
+    func testTheTieStaysSkinnyAndTheVBleedsOffTheTop() {
+        let master = IconArt.Tie.master
+        // Guardrail: the blade no wider than about 14 % of the canvas.
+        XCTAssertLessThanOrEqual((master.wide.right - master.wide.left) / IconArt.canvas, 0.14)
+        for geometry in [IconArt.Tie.master, IconArt.Tie.thirtyTwo, IconArt.Tie.sixteen] {
+            // The tie flares (no straight slit), hangs from the top edge and ends above the apex.
+            XCTAssertGreaterThan(geometry.wide.right - geometry.wide.left, geometry.tieTop.right - geometry.tieTop.left)
+            XCTAssertLessThan(geometry.tip, geometry.apex)
+            XCTAssertLessThan(geometry.v.left, geometry.wide.left)
+            XCTAssertGreaterThan(geometry.v.right, geometry.wide.right)
+            // The V's corners are on the top edge: the mask, not the V, makes the collar's top.
+            XCTAssertEqual(geometry.points.filter { $0.1 == 0 }.count, 4)
+        }
+    }
+
+    // MARK: Flat
+
+    func testEveryDrawingIsFlat() {
+        // Two flat colours: no gradient, sheen, bevel or translucency; the only shadow is the
+        // plate's own, under the macOS 15 icon above 32 pixels.
+        for frame in IconArt.Frame.allCases {
+            for appearance in IconArt.Appearance.allCases {
+                for pixels in sizes {
+                    let items = IconArt.items(.app(pixels: pixels), concept: .tie, frame: frame, appearance: appearance)
+                    let label = "\(frame) \(appearance) \(pixels)"
+                    XCTAssertEqual(items.count, 2, label)
+                    XCTAssertEqual(items.map(\.layer), [.background, .foreground], label)
+                    for item in items {
+                        guard case .solid = item.paint else { return XCTFail("\(label): \(item.paint)") }
+                        XCTAssertEqual(item.opacity, 1, label)
+                        XCTAssertTrue(item.clip.isEmpty, label)
+                    }
+                    XCTAssertEqual(items[1].shadow, 0, label)
+                    XCTAssertEqual(items[0].shadow, frame == .plate && pixels > 32 ? IconArt.plateShadow : 0, label)
                 }
             }
         }
@@ -122,251 +97,150 @@ final class IconConceptTests: XCTestCase {
 
     // MARK: Plate (macOS 15)
 
-    func testThePlateIsAContinuousSquircleInsetByAHundred() {
+    func testAboveThirtyTwoPixelsTheDrawingSitsOnThePlate() {
         let plate = IconArt.plateOutline
         XCTAssertEqual(plate, IconArt.Path.squircle(x: 100, y: 100, size: 824))
-        for concept in concepts {
-            for pixels in sizes {
-                let items = IconArt.items(.app(pixels: pixels), concept: concept, frame: .plate)
-                let label = "\(concept) \(pixels)"
-                for item in items {
-                    let drawn = painted(item)
-                    XCTAssertGreaterThanOrEqual(drawn.minX, 100 - 1e-9, "\(label) \(item.shape)")
-                    XCTAssertGreaterThanOrEqual(drawn.minY, 100 - 1e-9, "\(label) \(item.shape)")
-                    XCTAssertLessThanOrEqual(drawn.maxX, 924 + 1e-9, "\(label) \(item.shape)")
-                    XCTAssertLessThanOrEqual(drawn.maxY, 924 + 1e-9, "\(label) \(item.shape)")
-                    if item.layer == .background {
-                        // Either the plate itself (for its shadow) or something cut to it.
-                        XCTAssertTrue(item.shape == .path(plate) || item.clipPath == plate, "\(label) \(item.shape)")
-                    } else {
-                        // The mark is the full-bleed mark made as much smaller as the plate is.
-                        let inner = 512 - (512 - IconArt.safeArea.min) * 824 / 1024
-                        XCTAssertGreaterThanOrEqual(drawn.minX, inner - 1e-6, label)
-                        XCTAssertLessThanOrEqual(drawn.maxY, 1024 - inner + 1e-6, label)
-                    }
-                }
-                XCTAssertEqual(items.filter { $0.layer == .foreground }.count,
-                               IconArt.items(.app(pixels: pixels), concept: concept, frame: .fullBleed).filter { $0.layer == .foreground }.count, label)
-                XCTAssertEqual(items.contains { $0.shadow > 0 && $0.shape == .path(plate) }, pixels > 32, "\(label): the plate's shadow")
+        for pixels in sizes where pixels > 32 {
+            let items = IconArt.items(.app(pixels: pixels))
+            XCTAssertEqual(items[0].shape, .path(plate), "\(pixels): the plate is the suit")
+            XCTAssertEqual(items[1].clipPath, plate, "\(pixels): the plate's outline makes the collar's top")
+            for item in items {
+                let box = IconMeasure.painted(item)
+                XCTAssertGreaterThanOrEqual(box.minX, 100 - 1e-9)
+                XCTAssertGreaterThanOrEqual(box.minY, 100 - 1e-9)
+                XCTAssertLessThanOrEqual(box.maxX, 924 + 1e-9)
+                XCTAssertLessThanOrEqual(box.maxY, 924 + 1e-9)
+            }
+            // The master made 824/1024 as large around the centre.
+            guard let drawn = shirt(items) else { return XCTFail("\(pixels): no shirt") }
+            let expected = IconArt.Tie.master.points.map { P(512 + ($0.0 - 512) * 824 / 1024, 512 + ($0.1 - 512) * 824 / 1024) }
+            for (a, b) in zip(corners(drawn), expected) {
+                XCTAssertEqual(a.x, b.x, accuracy: 1e-9)
+                XCTAssertEqual(a.y, b.y, accuracy: 1e-9)
             }
         }
     }
 
     // MARK: Small sizes
 
-    func testAtSixteenAndThirtyTwoPixelsEveryLineIsWideEnoughToSee() {
-        for concept in concepts {
+    func testTheSixteenAndThirtyTwoPixelMastersAreCrisp() {
+        // Every corner of the shirt and the tie on a pixel corner, in either frame; on the plate
+        // the tile is the squircle over the whole picture and the shirt is cut to it.
+        for (pixels, geometry) in [(16, IconArt.Tie.sixteen), (32, IconArt.Tie.thirtyTwo)] {
             for frame in IconArt.Frame.allCases {
-                for (pixels, least) in [(16, 1.25), (32, 1.5)] {
-                    let items = IconArt.items(.app(pixels: pixels), concept: concept, frame: frame)
-                    for width in strokeWidths(items) {
-                        XCTAssertGreaterThanOrEqual(width * Double(pixels) / IconArt.canvas, least, "\(concept) \(frame) \(pixels)")
-                    }
-                    // Nothing faint and nothing soft: at this size it is a smudge.
-                    for item in items where item.layer == .foreground {
-                        XCTAssertGreaterThanOrEqual(item.opacity, 0.3, "\(concept) \(frame) \(pixels) \(item.shape)")
-                        XCTAssertEqual(item.shadow, 0, "\(concept) \(frame) \(pixels)")
-                    }
+                let items = IconArt.items(.app(pixels: pixels), concept: .tie, frame: frame)
+                let label = "\(pixels) \(frame)"
+                guard let drawn = shirt(items) else { return XCTFail(label) }
+                let points = corners(drawn).map { P($0.x * Double(pixels) / IconArt.canvas, $0.y * Double(pixels) / IconArt.canvas) }
+                XCTAssertEqual(points.count, 8, label)
+                for point in points {
+                    XCTAssertEqual(point.x, point.x.rounded(), accuracy: 1e-9, label)
+                    XCTAssertEqual(point.y, point.y.rounded(), accuracy: 1e-9, label)
+                }
+                XCTAssertEqual(points.map { [$0.x, $0.y] }, geometry.points.map { [$0.0, $0.1] }, label)
+                if frame == .plate {
+                    XCTAssertEqual(items[0].shape, .path(IconArt.Tie.smallTile), label)
+                    XCTAssertEqual(items[1].clipPath, IconArt.Tie.smallTile, label)
                 }
             }
         }
-    }
-
-    func testSmallSizesAreSimplerThanLargeOnes() {
-        for concept in concepts {
-            let small = IconArt.items(.app(pixels: 16), concept: concept, frame: .fullBleed).count
-            let middle = IconArt.items(.app(pixels: 64), concept: concept, frame: .fullBleed).count
-            let large = IconArt.items(.app(pixels: 1024), concept: concept, frame: .fullBleed).count
-            XCTAssertLessThan(small, large, "\(concept)")
-            XCTAssertLessThanOrEqual(small, middle, "\(concept)")
-            XCTAssertLessThanOrEqual(middle, large, "\(concept)")
-        }
+        // The spec's numbers: 16: V x 2–14, apex (8,13), tie 7–9 widening to 6–10 at y 6, tip (8,8).
+        XCTAssertEqual(IconArt.Tie.sixteen.points.map { [$0.0, $0.1] }, [[8, 13], [14, 0], [9, 0], [10, 6], [8, 8], [6, 6], [7, 0], [2, 0]])
+        XCTAssertEqual(IconArt.Tie.thirtyTwo.points.map { [$0.0, $0.1] }, [[16, 25], [26, 0], [17, 0], [18, 15], [16, 18], [14, 15], [15, 0], [6, 0]])
     }
 
     // MARK: Menu bar
 
-    func testEachMenuBarTemplateIsOneColourWithoutAPlateAndReadsAtEighteenPixels() {
-        for concept in concepts {
-            let items = IconArt.items(.template, concept: concept)
-            let label = "\(concept)"
-            XCTAssertFalse(items.isEmpty, label)
-            XCTAssertEqual(Set(items.map { "\($0.paint)" }).count, 1, "\(label): the system tints it")
-            XCTAssertTrue(items.allSatisfy { if case .solid = $0.paint { return true } else { return false } }, label)
-            XCTAssertTrue(items.allSatisfy { $0.opacity == 1 && $0.shadow == 0 && $0.layer == .foreground }, label)
+    private func point(_ x: Double, _ y: Double) -> P { P(x * pt, y * pt) }
+
+    func testEveryStateOfTheGlyphIsOneColourWithoutAPlate() {
+        for state in IconArt.GlyphState.allCases {
+            let items = IconArt.template(state)
+            let label = "\(state)"
+            XCTAssertTrue(items.allSatisfy { $0.paint == .solid(IconArt.Color(0x000000)) }, "\(label): one colour, the system tints it")
+            XCTAssertTrue(items.allSatisfy { $0.opacity == 1 && $0.shadow == 0 && $0.layer == .foreground && !$0.erases }, label)
             XCTAssertFalse(items.contains { if case .roundedRect = $0.shape { return true } else { return false } }, "\(label): no plate")
-            for item in items {
-                let box = painted(item)
-                XCTAssertGreaterThanOrEqual(box.minX, 0, label)
-                XCTAssertGreaterThanOrEqual(box.minY, 0, label)
-                XCTAssertLessThanOrEqual(box.maxX, IconArt.canvas, label)
-                XCTAssertLessThanOrEqual(box.maxY, IconArt.canvas, label)
-                // No shape fills the square either: that would be a plate in disguise.
-                XCTAssertFalse(box.minX <= 8 && box.minY <= 8 && box.maxX >= IconArt.canvas - 8 && box.maxY >= IconArt.canvas - 8, label)
-            }
-            for width in strokeWidths(items) {
-                XCTAssertGreaterThanOrEqual(width * 18 / IconArt.canvas, 1.4, "\(label): eighteen points high")
-            }
-            let erasing = items.map(\.erases)
-            if let first = erasing.firstIndex(of: true) {
-                XCTAssertTrue(erasing[first...].allSatisfy { $0 }, "\(label): erasers come last")
-            }
-            XCTAssertNotEqual(items, IconArt.items(.template, concept: .classic), "\(label): its own glyph")
+            // The body is the squircle from (2,2) to (16,16).
+            XCTAssertEqual(items[0].shape, .path(IconArt.Path.squircle(x: 2 * pt, y: 2 * pt, size: 14 * pt)), label)
         }
     }
 
-    // MARK: A, as shipped
+    func testEachStateLooksDifferentAndAttentionHasTheMostInk() {
+        let normal = IconArt.template(.normal)
+        let attention = IconArt.template(.attention)
+        let paused = IconArt.template(.paused)
+        XCTAssertNotEqual(normal, attention)
+        XCTAssertNotEqual(normal, paused)
+        XCTAssertNotEqual(attention, paused)
+        // Connecting is the normal picture, shown disabled by the button.
+        XCTAssertEqual(IconArt.template(.connecting), normal)
+        XCTAssertTrue(IconArt.GlyphState.connecting.drawnDisabled)
+        XCTAssertEqual(IconArt.GlyphState.allCases.filter(\.drawnDisabled), [.connecting])
 
-    /// The radius of the first disc an item list draws in the foreground: the dial.
-    private func dialRadius(_ items: [IconArt.Item]) -> Double? {
-        for item in items where item.layer == .foreground {
-            if case .disc(let circle) = item.shape { return circle.radius }
-        }
-        return nil
+        let ink = [IconArt.GlyphState.normal, .attention, .paused].map { ($0, IconMeasure.ink(IconArt.template($0))) }
+        XCTAssertEqual(ink.max { $0.1 < $1.1 }?.0, .attention, "\(ink)")
+        XCTAssertLessThan(ink[2].1, ink[0].1, "paused: the tie's ink is more than the bars'")
+        // They differ where they should, too.
+        func inked(_ state: IconArt.GlyphState, _ x: Double, _ y: Double) -> Bool { IconMeasure.inked(IconArt.template(state), point(x, y)) }
+        XCTAssertTrue(inked(.normal, 9, 5), "the tie")
+        XCTAssertFalse(inked(.normal, 9, 10.5), "the V below the tie")
+        XCTAssertFalse(inked(.normal, 5.5, 3), "the V beside the tie")
+        XCTAssertTrue(inked(.normal, 4, 12), "the suit")
+        XCTAssertFalse(inked(.paused, 9, 5), "between the bars")
+        XCTAssertTrue(inked(.paused, 7.5, 5) && inked(.paused, 10.5, 5), "the bars")
+        XCTAssertTrue(inked(.attention, 15, 15), "the dot")
+        XCTAssertFalse(inked(.attention, 15 - 3.6, 15), "the clear ring around the dot")
+        XCTAssertTrue(inked(.normal, 15 - 3.6, 15))
+        XCTAssertFalse(inked(.normal, 17, 17), "nothing beyond the body")
+        XCTAssertTrue(inked(.attention, 17, 17), "the dot goes past the body's corner")
     }
 
-    func testAtSixteenAndThirtyTwoPixelsTheDialOnThePlateIsWholePixels() {
-        // The centre falls between pixels; a radius of whole pixels puts the dial's left, right,
-        // top and bottom on pixel edges, so the outline is crisp where it is straightest.
-        for (pixels, radius) in [(16, 5.0), (32, 10.0)] {
-            let items = IconArt.items(.app(pixels: pixels), concept: .refinedCloak, frame: .plate)
-            guard let dial = dialRadius(items) else { return XCTFail("\(pixels): no dial") }
-            XCTAssertEqual(dial * Double(pixels) / IconArt.canvas, radius, accuracy: 1e-6, "\(pixels)")
+    func testThePauseBarsSitInsideTheVOnHalfPoints() {
+        let bars = IconArt.Tie.pauseBars
+        XCTAssertEqual(bars.count, 2)
+        // The V: (4,2) and (14,2) to the apex (9,13). Distance inside each side, in points.
+        func inside(_ x: Double, _ y: Double) -> Double {
+            let length = (5.0 * 5 + 11 * 11).squareRoot()
+            let left = (11 * (x - 4) - 5 * (y - 2)) / length
+            let right = (11 * (14 - x) - 5 * (y - 2)) / length
+            return min(left, right, y - 2)
         }
-    }
-
-    func testSmallSizesOfAAreFlatAndKeepTheVeilClearOfTheHand() {
-        for pixels in [16, 32] {
-            for frame in IconArt.Frame.allCases {
-                let items = IconArt.items(.app(pixels: pixels), concept: .refinedCloak, frame: frame)
-                let label = "\(pixels) \(frame)"
-                for item in items where item.layer == .foreground {
-                    // One colour per part: a gradient at this size is a grey smear.
-                    if case .solid = item.paint {} else { XCTFail("\(label): \(item.paint)") }
-                    XCTAssertEqual(item.opacity, 1, label)
-                }
-                // The veil is clipped to a circle a pixel inside the dial: a light rim stays all round.
-                let dial = dialRadius(items) ?? 0
-                let veiled = items.filter { item in
-                    if case .solid(let color) = item.paint, color == IconArt.Cloak.veil { return true }
-                    return false
-                }
-                XCTAssertEqual(veiled.count, 1, label)
-                let rim = (dial - (veiled.first?.clip.first?.radius ?? dial)) * Double(pixels) / IconArt.canvas
-                XCTAssertEqual(rim, frame == .plate ? 1 : IconArt.canvas / 824, accuracy: 1e-6, label)
+        for bar in bars {
+            for value in [bar.x, bar.y, bar.x + bar.width, bar.y + bar.height] {
+                XCTAssertEqual(value * 2, (value * 2).rounded(), accuracy: 1e-9, "\(value) is on a half point")
+            }
+            for (x, y) in [(bar.x, bar.y), (bar.x + bar.width, bar.y), (bar.x, bar.y + bar.height), (bar.x + bar.width, bar.y + bar.height)] {
+                XCTAssertGreaterThanOrEqual(inside(x, y), 0.75, "(\(x), \(y)) keeps 0.75 pt (1.5 px at 2x) clear of the V")
             }
         }
-    }
-
-    func testLargeSizesOfAHaveTheFinish() {
-        let items = IconArt.items(.app(pixels: 1024), concept: .refinedCloak, frame: .fullBleed)
-        let background = items.filter { $0.layer == .background }
-        // The tile's gradient, a sheen and a light along the top edge.
-        XCTAssertEqual(background.count, 3)
-        guard case .linear(let from, let to, let stops) = background[2].paint else { return XCTFail("no top light") }
-        XCTAssertEqual(from.y, 0)
-        XCTAssertLessThan(to.y, IconArt.canvas / 2, "the top light is gone before the middle")
-        XCTAssertGreaterThan(stops.first!.color.alpha, 0)
-        XCTAssertEqual(stops.last!.color.alpha, 0)
-        // Twelve ticks: the quarters heavier than the hours between them.
-        let ticks = items.compactMap { item -> Double? in
-            guard case .line(let a, let b, let width) = item.shape, case .solid = item.paint, item.clip.isEmpty else { return nil }
-            let length = ((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)).squareRoot()
-            return length < 0.3 * IconArt.canvas / 2 ? width : nil
-        }
-        XCTAssertEqual(ticks.count, 12)
-        XCTAssertEqual(Set(ticks).count, 2)
-        // The veil's edge eases out: its gradient ends transparent, with no step in between.
-        let veil = items.first { item in
-            if case .radial(_, _, let stops) = item.paint, item.clip.count == 1, stops.last?.color.alpha == 0, stops.first!.color.red < 0.2 { return true }
-            return false
-        }
-        guard case .radial(_, _, let veilStops)? = veil?.paint else { return XCTFail("no soft veil") }
-        let alphas = veilStops.map(\.color.alpha)
-        XCTAssertGreaterThanOrEqual(veilStops.count, 6)
-        XCTAssertEqual(alphas, alphas.sorted(by: >), "the veil only fades outwards")
-        // The rim is lit from above.
-        XCTAssertTrue(items.contains { item in
-            if case .ring = item.shape, case .linear(let a, let b, _) = item.paint { return a.y < b.y }
-            return false
-        })
-        // Nothing baked into the foreground layer of a 1024 tile but the dial's own shadow.
-        XCTAssertEqual(items.filter { $0.shadow > 0 }.count, 1)
-    }
-
-    func testTheMenuBarGlyphOfASitsOnTheEighteenPointGrid() {
-        let items = IconArt.items(.template, concept: .refinedCloak)
-        let pixel = IconArt.canvas / 18
-        // Every line has the same weight, a pixel and a half at 1x (three pixels at 2x).
-        let widths = strokeWidths(items)
-        XCTAssertEqual(widths.count, 3, "the outline and two hands")
-        for width in widths { XCTAssertEqual(width / pixel, 1.5, accuracy: 1e-9) }
-        // The outline's outer edge is a whole number of pixels from the centre (8 at 1x).
-        guard case .ring(let ring, let width) = items[0].shape else { return XCTFail("the outline comes first") }
-        XCTAssertEqual((ring.radius + width / 2) / pixel, 8, accuracy: 1e-9)
-        XCTAssertEqual(ring.center, IconArt.Point(512, 512))
-        // No eraser: what is kept apart is kept apart by the veil's own clip.
-        XCTAssertFalse(items.contains { $0.erases })
-        XCTAssertTrue(items.contains { $0.clipPath?.evenOdd == true })
-    }
-
-    // MARK: All of it
-
-    func testEveryDrawingIsWellFormed() {
-        var variants: [(IconArt.Concept, IconArt.Variant, IconArt.Frame)] = []
-        for concept in IconArt.Concept.allCases {
-            for frame in IconArt.Frame.allCases {
-                variants += sizes.map { (concept, .app(pixels: $0), frame) }
+        // Symmetric about the middle line, and a gap between them.
+        XCTAssertEqual(bars[0].x + bars[1].x + bars[1].width, 18, accuracy: 1e-9)
+        XCTAssertGreaterThan(bars[1].x, bars[0].x + bars[0].width)
+        // The suit around them is untouched: nothing of the body's ink within 0.75 pt of a bar.
+        let paused = IconArt.template(.paused)
+        for bar in bars {
+            for (x, y) in [(bar.x - 0.7, bar.y + bar.height / 2), (bar.x + bar.width + 0.7, bar.y + bar.height / 2), (bar.x + bar.width / 2, bar.y + bar.height + 0.7)] {
+                XCTAssertFalse(IconMeasure.covers(paused[0], point(x, y)), "(\(x), \(y))")
             }
-            variants.append((concept, .template, .plate))
         }
-        for (concept, variant, frame) in variants {
-            let items = IconArt.items(variant, concept: concept, frame: frame)
-            let label = "\(concept) \(variant) \(frame)"
-            for item in items {
-                XCTAssertTrue((0...1).contains(item.opacity), label)
-                if let stops = gradients(item.paint) {
-                    XCTAssertGreaterThanOrEqual(stops.count, 2, label)
-                    XCTAssertEqual(stops.map(\.offset), stops.map(\.offset).sorted(), label)
-                    XCTAssertTrue(stops.allSatisfy { (0...1).contains($0.offset) }, label)
+    }
+
+    func testTheGlyphSitsOnTheHalfPointGrid() {
+        // The V, the tie and the bars on half points of the 18-point image (whole pixels at 2x).
+        for state in IconArt.GlyphState.allCases {
+            for item in IconArt.template(state).dropFirst() {
+                guard case .path(let path) = item.shape else { continue }
+                for corner in corners(path) {
+                    XCTAssertEqual(corner.x / pt * 2, (corner.x / pt * 2).rounded(), accuracy: 1e-6, "\(state)")
+                    XCTAssertEqual(corner.y / pt * 2, (corner.y / pt * 2).rounded(), accuracy: 1e-6, "\(state)")
                 }
             }
-            let svg = IconArt.svg(items, size: 128)
-            let parser = XMLParser(data: Data(svg.utf8))
-            XCTAssertTrue(parser.parse(), "\(label): \(String(describing: parser.parserError))")
-            let drawn = ["<rect x=", "<circle cx=", "<line ", "<path d="].map { svg.components(separatedBy: $0).count - 1 }.reduce(0, +)
-            let clips = items.map { $0.clip.count + ($0.clipPath == nil ? 0 : 1) }.reduce(0, +)
-            XCTAssertEqual(drawn, items.count + clips, label)
         }
-    }
-
-    func testTheConceptsLookDifferentFromEachOther() {
-        // Not a judgement of looks: only that they do not share a background or a glyph.
-        let backgrounds = concepts.map { "\(IconArt.items(.app(pixels: 1024), concept: $0, frame: .fullBleed).first!.paint)" }
-        XCTAssertEqual(Set(backgrounds).count, concepts.count)
-        let glyphs = concepts.map { IconArt.svg(IconArt.items(.template, concept: $0), size: 18) }
-        XCTAssertEqual(Set(glyphs).count, concepts.count)
-    }
-
-    /// Not a check: writes every concept to the directory named by ZC_ICON_PREVIEW, to look at.
-    func testWriteConceptPreviews() throws {
-        guard let directory = ProcessInfo.processInfo.environment["ZC_ICON_PREVIEW"] else { return }
-        let root = URL(fileURLWithPath: directory, isDirectory: true)
-        for concept in IconArt.Concept.allCases {
-            let url = root.appendingPathComponent(concept.rawValue, isDirectory: true)
-            try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-            for frame in IconArt.Frame.allCases {
-                for pixels in sizes {
-                    try Data(IconArt.svg(IconArt.items(.app(pixels: pixels), concept: concept, frame: frame), size: pixels).utf8)
-                        .write(to: url.appendingPathComponent("\(frame.rawValue)-\(pixels).svg"))
-                }
-            }
-            for size in [18, 36, 256] {
-                try Data(IconArt.svg(IconArt.items(.template, concept: concept), size: size).utf8)
-                    .write(to: url.appendingPathComponent("template-\(size).svg"))
-            }
-        }
-        // The outline the Dock's mask follows, for the preview's mock Dock tile.
-        try Data(IconArt.Path.squircle(x: 0, y: 0, size: IconArt.canvas).svg.utf8).write(to: root.appendingPathComponent("tile-mask.txt"))
+        // The spec's glyph: V x 4–14 at y 2, apex (9,13); tie x 8–10 at y 2, 7–11 at y 6.5, tip (9,8.5).
+        XCTAssertEqual(IconArt.Tie.glyphV.map { [$0.0, $0.1] }, [[4, 2], [14, 2], [9, 13]])
+        XCTAssertEqual(IconArt.Tie.glyphTie.map { [$0.0, $0.1] }, [[8, 2], [10, 2], [11, 6.5], [9, 8.5], [7, 6.5]])
+        XCTAssertEqual(IconArt.Tie.dot.radius / pt, 3, accuracy: 1e-9)
+        XCTAssertEqual((IconArt.Tie.bite.radius - IconArt.Tie.dot.radius) / pt, 1.25, accuracy: 1e-9)
     }
 }
 
@@ -379,14 +253,14 @@ final class MakeIconArgumentsTests: XCTestCase {
     }
 
     func testAConceptAndAFrameCanBeChosen() {
-        XCTAssertEqual(IconArt.MakeIconArguments(["make-icon", "--concept", "night-globe", "--out", "d", "--frame", "full-bleed"]),
-                       IconArt.MakeIconArguments(out: "d", concept: .nightGlobe, frame: .fullBleed))
+        XCTAssertEqual(IconArt.MakeIconArguments(["make-icon", "--concept", "tie", "--out", "d", "--frame", "full-bleed"]),
+                       IconArt.MakeIconArguments(out: "d", concept: .tie, frame: .fullBleed))
     }
 
     func testAnythingElseIsAUsageError() {
         XCTAssertNil(IconArt.MakeIconArguments(["make-icon"]))
         XCTAssertNil(IconArt.MakeIconArguments(["make-icon", "--out"]))
-        XCTAssertNil(IconArt.MakeIconArguments(["make-icon", "--out", "d", "--concept", "sunrise"]))
+        XCTAssertNil(IconArt.MakeIconArguments(["make-icon", "--out", "d", "--concept", "refined-cloak"]), "the old concepts are gone")
         XCTAssertNil(IconArt.MakeIconArguments(["make-icon", "--out", "d", "--frame"]))
         XCTAssertNil(IconArt.MakeIconArguments(["make-icon", "--out", "d", "--verbose"]))
         XCTAssertNil(IconArt.MakeIconArguments(["make-icon", "--out", "d", "--out", "e"]))
