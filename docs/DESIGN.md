@@ -633,3 +633,18 @@ DNS：
 - 第一轮完整矩阵（`27fdaf7`，macOS 26 与 27；macOS 15 那台没分到机器）：编译通过；正常安装后概览里没有登录项提醒；`launchctl disable` + `bootout` 后手动打开 App 出现提醒，只 `launchctl enable` 后 launchd 的任务在两分钟内接手、提醒消失（整步 47 s）；DNS 指向隧道外的文档地址时抓包 75 秒，没有一条探测查询、对照查询被抓到；主机名在修复后是通用名、卸载后回到“未设置”（`scutil --set HostName ""` 确实去掉了它）；首选语言的地区跟随出口，内置浏览器报告的语言带着新地区。
 - 同一轮里 `ci/z3.sh` 自己的两处问题：一条单独的 `IFS=,` 赋值把逗号留给了整个运行（之后 openssl 候选连成一个词，全部更新场景起不来），改成函数内的 `local IFS`，加静态测试；`launchctl disable`/`enable` 在 launchd 里留下一条 `"dev.lumen.agent" => enabled` 的覆盖记录，launchd 不提供删除它的办法，卸载检查只放行这一条“enabled”。
 - 发布运行（`cde88ea`，macOS 15 / 26 / 27 各 89 步，其中 1 步按设计跳过）：已发布的 0.4.0 用自己的更新器装上了本次构建，代理由 launchd 重新拉起，受保护的应用保留；更新场景的全流程与反例全部通过；卸载后时区、定位服务与名称回到原样。同一次运行里第二次 `security add-trusted-cert` 会等一个没人点的管理员确认（macOS 15 与 27 上两次都超时），所以自我更新留下它信任的一次性 CA，更新场景接着用，整个运行结束时只移除一次（`ci/z3self.sh`、`ci/z3update.sh`，有静态测试）。macOS 26 / 27 的机器两次没分到（GitHub 的 arm64 容量），重跑后通过。
+
+## 13. 0.4.2 的规则
+
+### 后台任务不见了：先问 launchd，再一键恢复
+
+- 0.4.1 只在 `NSHomeDirectory()` 下找 `~/Library/LaunchAgents/dev.lumen.agent.plist`，找不到就提醒“把后台任务装回来”，哪怕 launchd 手里正有这个任务（现场报告）。
+- 读法（`AgentJob.read`）：先 `launchctl print gui/<uid>/dev.lumen.agent`，宽松地取第一层的 `path` / `state` / `pid`（`LaunchdJobPrint`：只认绝对路径、纯数字的 pid，带控制字符的行不要）；再 `print-disabled`；然后按顺序找文件：launchd 说的路径（只在文件名是 `dev.lumen.agent.plist` 时）、`getpwuid(getuid())` 的家目录、`NSHomeDirectory()`；重复的路径只看一次。第一个程序可执行的有效文件胜出，没有就取第一个有效的。每处看的结果（哪一处、是不是代理的任务、errno）记成一行摘要；状态变化那行日志仍只记名字，不记路径。
+- 规则（`jobStanding`）：文件无效或程序不可执行时，launchd **没有**这个任务 → noJobFile；launchd 有 → unknown（是 launchd 的事，不提醒）。交接的安全条件一条不变。
+- 提醒：标题“后台任务不见了”/“ZoneCloak's background job is missing”；主按钮“恢复后台任务”（`overview.todo.agentjobmissing.restore`，`WindowAction.restoreAgentJob` → `WindowEffect.restoreAgentJob` → `AgentService.restoreAgentJob`），“拷贝安装命令”留作次按钮（开发版没有安装命令时是“打开发布页”）。
+- 恢复（`AgentJobRestore`）：前提在可移植层判定——本进程是 `/Applications/ZoneCloak.app`、系统助手已装、状态确实是 noJobFile、不是 launchd 拉起的、不在交接或退出途中。文件由 `AgentJobFile.render` 生成，与安装器写的逐字节相同（`Tests/ZCCoreTests/Fixtures/agent-job*.plist`，Swift 测试和 `ci/tests/test_scripts.py` 都对着它）；状态目录不是 passwd 家目录下的默认位置时写进 `ZC_HOME`。写入（`AgentJobFileWriter`）：passwd 家目录下的 `Library/LaunchAgents`，不存在就建（0755）；它或目标是链接、不是目录/普通文件、不属于本用户 → 拒绝；同目录下的临时文件 `O_CREAT|O_EXCL|O_NOFOLLOW`、0644、fsync、`renameat`。写好后开关读出“开”才 `launchctl bootstrap`，随即重看一次任务；开关关着则状态变成 switchedOff，给原有的“在登录项中允许”提醒。只有点了按钮才写文件。
+
+### 实测（0.4.2 的 CI，待跑）
+
+- `z3_job_file`（紧接登录项一步）：(a) launchd 的任务在跑时把文件挪走、手动打开：不提“后台任务不见了”；(b) `bootout` 后手动打开（它就是代理，提醒出现），再从挪走的位置 `bootstrap`：提醒消失、launchd 的任务接手（0.4.1 会一直提醒）；然后 `bootout` 并删掉文件、手动打开：提醒和按钮出现，`debug press` 按下后文件与安装后留的副本逐字节相同、0644，launchd 的任务 90 s 内接手（pid 等于 `launchctl print` 的 pid、父进程是 1、不是手动打开的那个），提醒消失。无论结果如何，最后放回安装器的文件并从原位置加载。
+- 自我更新一步之后：`bootout`、手动打开（这样打开的才是代理本身，而不是把窗口交给 launchd 那份的第二次启动），不提“后台任务不见了”，它自己加载任务后 launchd 的任务在 90 s 内接手。

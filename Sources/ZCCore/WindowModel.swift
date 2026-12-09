@@ -381,6 +381,8 @@ public enum WindowModel {
             return [.checkExit]
         case .checkAgentJob:
             return [.checkAgentJob]
+        case .restoreAgentJob:
+            return [.restoreAgentJob]
         case .restartApps(let apps):
             guard !apps.isEmpty else { return [] }
             // A stopped app cannot answer a request to quit: the restart waits until they run.
@@ -480,6 +482,8 @@ public enum WindowModel {
             case .unreachable: say(.msgRestartNotDone, .attention)
             case .text(let code, let output): show(&ui, code, output)
             }
+        case .restoreAgentJob:
+            if answer == .done { say(.msgJobRestored, .good) } else { say(.msgJobNotRestored, .attention) }
         case .runSelfTest, .checkExit, .checkAgentJob, .dismissMigrationNotes:
             switch answer {
             case .done: break
@@ -890,8 +894,15 @@ struct Page {
             // Without a command there is nothing to copy: the text says what to run instead.
             return note(.adInstallTitle, installCommand == nil ? .adInstallTextNoCommand : .adInstallText, installActions(base))
         case .restoreAgentJob:
-            // The same command puts the job back (0.4.1): the same buttons as for installing.
-            return note(.adJobMissingTitle, installCommand == nil ? .adJobMissingTextNoCommand : .adJobMissingText, installActions(base))
+            // One click puts it back (0.4.2), as the user, with no Terminal; the install command
+            // stays as the way round (the releases page for a build that has none to show).
+            var actions = [ActionItem(id: base + ".restore", title: t(.btnRestoreAgentJob), action: .restoreAgentJob, style: .prominent)]
+            if let command = installCommand {
+                actions.append(ActionItem(id: base + ".copy", title: t(.btnCopyInstallCommand), action: .copy(command)))
+            } else if let address = WindowModel.releasesAddress(repository: input.repository) {
+                actions.append(ActionItem(id: base + ".releases", title: t(.wOpenReleases), action: .openURL(address)))
+            }
+            return note(.adJobMissingTitle, .adJobMissingText, actions)
         case .agentJobNotRunning:
             return note(.adJobNotRunningTitle, .adJobNotRunningText, [
                 loginItems, ActionItem(id: base + ".check", title: t(.btnCheckAgain), action: .checkAgentJob),

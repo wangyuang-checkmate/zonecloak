@@ -14,7 +14,7 @@ public enum WindowSamples {
         "updateUpToDate", "updateAvailable", "updateWaiting", "updateInstalling", "updateInstalled", "updateFailedSwap",
         "updateRefused", "updateOffVPN", "updateDNSOffVPN",
         "suggestions", "multiSelect", "automationOff", "stoppedFollowingZone", "ipv6NotNeeded",
-        "agentJobOff", "agentJobNotLoaded", "agentJobHandingOver",
+        "agentJobOff", "agentJobNotLoaded", "agentJobHandingOver", "agentJobMissing",
     ]
 
     /// The page each sample is about: where the window opens it.
@@ -254,6 +254,9 @@ public enum WindowSamples {
             // A copy opened by hand while launchd's job can run the agent: it leaves the agent to the
             // job as soon as it may, and asks for nothing meanwhile.
             made = input(helper(), job: .handingOver)
+        case "agentJobMissing":
+            // launchd does not have the job and no file of it was found (0.4.2): one click puts it back.
+            made = input(helper(), job: .noJobFile)
         case "fixes":
             made = input(helper(fixes: [.locationServicesOff: .applied, .cityKeysRemoved: .applied, .genericComputerName: .notWanted,
                                         .ipv6OffOnPhysical: .cannotOnThisMac, .ipconfigVerboseOff: .pending, .automaticZoneOff: .applied]),

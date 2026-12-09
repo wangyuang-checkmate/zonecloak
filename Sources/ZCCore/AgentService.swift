@@ -45,6 +45,18 @@ public protocol AgentHost: AgentRestoreHost {
     /// job switched on that launchd has not loaded (0.4.1, `LaunchPolicy.jobStartsTheAgent`).
     /// `false` when launchd refused.
     func bootstrapAgentJob() -> Bool
+    /// Where this copy of the app runs from (`Bundle.main.bundlePath`): only the installed copy
+    /// puts the job back (0.4.2, `AgentJobRestore`).
+    var bundlePath: String { get }
+    /// The home directory the passwd database gives this user (`getpwuid(getuid())`), where the
+    /// installer's job lives; `nil` when it cannot be read.
+    var passwdHome: String? { get }
+    /// Writes the job's file into `<homeDirectory>/Library/LaunchAgents` as `AgentJobFileWriter`
+    /// does, owned by this user (0.4.2). Only on the user's click.
+    func writeAgentJobFile(_ contents: Data, homeDirectory: String) -> AgentJobFileWriter.Result
+    /// Has launchd load the job from this file (`launchctl bootstrap gui/<uid> <path>`, 0.4.2).
+    /// `false` when launchd refused.
+    func bootstrapAgentJob(path: String) -> Bool
     /// Whether the agent's window is on the screen.
     func windowIsOpen() -> Bool
     /// Ends this process, which has left the agent to launchd's job and holds the state directory
@@ -205,6 +217,8 @@ public final class AgentService {
     private var jobLooks = LaunchPolicy.JobLooks()
     /// launchd's job as this agent last looked at it; `nil` before the first look.
     private var lastJob: AgentJob?
+    /// What the log last said of where the job's file was found (0.4.2).
+    private var lastJobFileSaid: String?
     /// At the last look, this agent could not leave yet (`waitsForItself`).
     private var waitedForItself = false
     /// What the window started and has no answer to yet: an administrator's request (its prompt
@@ -462,6 +476,29 @@ public final class AgentService {
         lookAtJobNow()
     }
 
+    /// The user asked to put launchd's job back ("Restore Background Job", 0.4.2,
+    /// `WindowEffect.restoreAgentJob`): when it is missing as last measured, and this is the
+    /// installed copy with the helper installed, the file goes back exactly as the installer writes
+    /// it, for this state directory, into the passwd home; launchd loads it when its switch reads
+    /// plainly as on; and the job is looked at again at once (`lookAtJob`: the hand-over as from
+    /// any copy). Never without the click. The log says what came of it, by labels.
+    @discardableResult
+    public func restoreAgentJob() -> AgentJobRestore.Outcome {
+        let refusal: AgentJobRestore.Refusal? = leftToJob || quitting ? .jobNotMissing
+            : AgentJobRestore.refusal(bundlePath: host.bundlePath, helperInstalled: helperIsInstalled, standing: jobStanding,
+                                      startedByLaunchd: agent.startedByLaunchd)
+        let passwdHome = host.passwdHome
+        let contents = AgentJobFile.render(program: AgentJobRestore.program,
+                                           zcHome: AgentJobRestore.zcHome(stateHome: store.home, passwdHome: passwdHome))
+        let outcome = AgentJobRestore.perform(refusal: refusal ?? (passwdHome == nil ? .cannotRender : nil), contents: contents,
+                                              switchedOff: lastJob?.switchedOff,
+                                              write: { [host] in host.writeAgentJobFile($0, homeDirectory: passwdHome ?? "") },
+                                              bootstrap: { [host] in host.bootstrapAgentJob(path: $0) })
+        host.log("restoring launchd's job for the agent: \(outcome.logText)")
+        if case .written = outcome { lookAtJobNow() }
+        return outcome
+    }
+
     private func lookAtJobNow() {
         guard !agent.startedByLaunchd, !leftToJob, !quitting else { return }
         jobLooks.lookNow()
@@ -486,6 +523,14 @@ public final class AgentService {
         guard !leftToJob, !quitting else { return }
         let mono = host.now().mono
         lastJob = job
+        // Where the file was found, or why at no place (0.4.2): once per change, labels and errno only.
+        if let search = job.fileSearch {
+            let said = "launchd \(job.loaded ? "has" : "does not have") the job; its file: " + search.summary
+            if said != lastJobFileSaid {
+                lastJobFileSaid = said
+                host.log("launchd's job for the agent, as looked at: \(said)")
+            }
+        }
         let canTakeOver = LaunchPolicy.jobCanRunTheAgent(job, stateHome: store.home, homeDirectory: host.userHome)
         jobLooks.found(job, canTakeOver: canTakeOver, waiting: waitsForItself, at: mono)
         defer { noteJobStanding() }

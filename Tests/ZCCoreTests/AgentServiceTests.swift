@@ -177,6 +177,27 @@ final class FakeAgentHost: AgentHost {
         return !launchdRefusesToLoad
     }
 
+    // Putting the job's file back (0.4.2): where this copy runs from, the passwd home, the files
+    // written (what, into which home), and the loads of a file by its path.
+    var bundlePath = "/Applications/ZoneCloak.app"
+    var passwdHome: String? = "/Users/someone"
+    var jobFileWrites: [(contents: Data, home: String)] = []
+    var jobFileWriteResult: AgentJobFileWriter.Result = .success("/Users/someone/Library/LaunchAgents/dev.lumen.agent.plist")
+    var onJobFileWrite: (() -> Void)?
+    var pathBootstraps: [String] = []
+
+    func writeAgentJobFile(_ contents: Data, homeDirectory: String) -> AgentJobFileWriter.Result {
+        jobFileWrites.append((contents, homeDirectory))
+        onJobFileWrite?()
+        return jobFileWriteResult
+    }
+
+    func bootstrapAgentJob(path: String) -> Bool {
+        pathBootstraps.append(path)
+        onBootstrap?()
+        return !launchdRefusesToLoad
+    }
+
     func windowIsOpen() -> Bool { windowOpen }
     func leaveToJob(askedForWindow: Bool) { leftToJob.append((askedForWindow, store?.holdsLock ?? false)) }
 

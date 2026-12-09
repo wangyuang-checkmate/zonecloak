@@ -99,6 +99,13 @@ final class AppHost: AgentHost {
 
     func kickstartAgentJob() -> Bool { CommandLineTool.kickstartAgentJob() }
     func bootstrapAgentJob() -> Bool { CommandLineTool.bootstrapAgentJob() }
+    func bootstrapAgentJob(path: String) -> Bool { CommandLineTool.bootstrapAgentJob(path: path) }
+    var bundlePath: String { Bundle.main.bundlePath }
+    var passwdHome: String? { CommandLineTool.passwdHome() }
+    /// As this user, never root: the file is the user's own (`AgentJobFileWriter`).
+    func writeAgentJobFile(_ contents: Data, homeDirectory: String) -> AgentJobFileWriter.Result {
+        AgentJobFileWriter.write(contents, homeDirectory: homeDirectory, uid: getuid())
+    }
     func windowIsOpen() -> Bool { onWindowIsOpen?() ?? false }
     func leaveToJob(askedForWindow: Bool) { onLeaveToJob?(askedForWindow) }
 

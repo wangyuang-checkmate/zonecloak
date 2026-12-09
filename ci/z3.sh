@@ -24,6 +24,11 @@
 #   login item   the agent's job switched off and booted out, ZoneCloak opened by hand: the window
 #                asks for Login Items; the job switched on again only (not loaded): within 120 s
 #                launchd's job runs the agent and the advice is gone
+#   job file     the job's file moved away while launchd runs the job, ZoneCloak opened by hand: no
+#                "background job is missing"; the job loaded from the moved file: the advice goes and
+#                launchd's job takes over; the job booted out and its file gone: the advice and its
+#                button, pressed (debug press): the installer's file again, byte for byte, launchd's
+#                job runs the agent within 90 s and the advice is gone
 #   no probe     the system DNS set to a server outside any tunnel: none of the agent's DNS probes
 #                (their name's shape) goes there (tcpdump on the physical interface; a query of
 #                our own is the positive control)
@@ -706,6 +711,9 @@ z3_field_back() {
 }
 
 installer_output="$data/z3-install.txt"
+# The agent's job file as the installer wrote it (z3_install), and where z3_job_file moves it.
+job_copy="$work/agent-job-installed.plist"
+job_moved="$work/job-moved/$agent.plist"
 
 # The released version a person has, with apps protected, then updated by this build: 0.2's rules
 # and login item, or 0.3's protected list in the helper's record.
@@ -749,6 +757,8 @@ z3_install() {
   [ "$code" -eq 0 ] || { echo "the installer exited $code"; return 1; }
   [ "$("$zc" version)" = "$(tr -d '[:space:]' <VERSION)" ] || { echo "the installed version is not this build's"; return 1; }
   grep -q "window is open" "$installer_output" || { echo "the installer did not end with the window"; return 1; }
+  # The agent's job file as the installer wrote it: the one "Restore Background Job" must write.
+  cp "$agent_plist" "$job_copy" || { echo "the installer wrote no job file for the agent"; return 1; }
 }
 
 z3_migrated() {
@@ -917,6 +927,144 @@ z3_login_item_again() {
   z3_fact loginItemAgain "seconds:=$((SECONDS - began))" "jobPid=$(agent_job_pid)" "byHand=$by_hand"
   no_agent_advice job-on-again || bad=1
   said="$("$zc" status 2>&1)" || { echo "the agent does not answer after the hand-over: $said"; bad=1; }
+  [ "$bad" -eq 0 ]
+}
+
+# The job file launchd's job was loaded from, as launchctl print names it, or nothing.
+agent_job_path() { launchctl print "gui/$uid/$agent" 2>/dev/null | awk '$1 == "path" && $2 == "=" { print $3; exit }'; }
+
+# wait_no_agent SECONDS  Waits until no agent runs.
+wait_no_agent() {
+  local deadline=$((SECONDS + $1))
+  while [ -n "$(agent_pids)" ]; do
+    [ "$SECONDS" -lt "$deadline" ] || return 1
+    sleep 0.5
+  done
+}
+
+# job_missing_said NAME SECONDS  Waits up to SECONDS for the Overview (data/z3-overview-NAME.txt)
+# to say the background job is missing, with its button to restore it.
+job_missing_said() {
+  local deadline=$((SECONDS + $2)) page="$data/z3-overview-$1.txt"
+  while [ "$SECONDS" -lt "$deadline" ]; do
+    if "$zc" debug dump --page overview --lang en >"$page" 2>&1 \
+       && grep -q "ZoneCloak's background job is missing" "$page" \
+       && grep -q -F '[Restore Background Job]' "$page"; then
+      return 0
+    fi
+    sleep 2
+  done
+  echo "$1: within $2 s, the Overview does not say the background job is missing, with its button:"
+  grep -n -E 'background job|Login Items|^# |^\[' "$page" | head -n 20
+  return 1
+}
+
+# job_missing_not_said NAME SECONDS  The Overview never says the background job is missing for
+# SECONDS (data/z3-overview-NAME.txt keeps the last look); at least one look must show the Overview.
+job_missing_not_said() {
+  local deadline=$((SECONDS + $2)) page="$data/z3-overview-$1.txt" seen=0
+  while [ "$SECONDS" -lt "$deadline" ]; do
+    if "$zc" debug dump --page overview --lang en >"$page" 2>&1 && grep -q '^# Overview$' "$page"; then
+      seen=1
+      if grep -q 'background job is missing' "$page"; then
+        echo "$1: the Overview says the background job is missing:"
+        grep -n -E 'background job|^# |^\[' "$page" | head -n 20
+        return 1
+      fi
+    fi
+    sleep 2
+  done
+  [ "$seen" -eq 1 ] || { echo "$1: the window never showed its Overview"; head -n 20 "$page"; return 1; }
+}
+
+# job_taken_over NOT_PID SECONDS  Waits until launchd's job runs the one agent, not NOT_PID (an
+# agent opened by hand also has launchd for its parent: it is the pid launchctl prints that counts).
+job_taken_over() {
+  local deadline=$((SECONDS + $2)) job
+  while [ "$SECONDS" -lt "$deadline" ]; do
+    job="$(agent_job_pid)"
+    if [ -n "$job" ] && [ "$job" != "$1" ] && [ "$(agent_pids)" = "$job" ] \
+       && [ "$(ps -o ppid= -p "$job" | tr -d ' ')" = 1 ]; then
+      return 0
+    fi
+    sleep 1
+  done
+  echo "within $2 s, launchd's job does not run the one agent (job: '$(agent_job_pid)', agents: $(agent_pids), by hand: $1)"
+  cat "$state"/logs/*.log 2>/dev/null | grep -i -E "launchd|job|standing" | tail -n 20
+  return 1
+}
+
+# job_file_put_back  The installer's job file where it belongs, loaded from there: whatever
+# z3_job_file got to.
+job_file_put_back() {
+  local path
+  if [ ! -f "$agent_plist" ] && [ -f "$job_copy" ]; then
+    mkdir -p "$(dirname "$agent_plist")" && cp "$job_copy" "$agent_plist" && chmod 644 "$agent_plist"
+  fi
+  path="$(agent_job_path)"
+  if [ -n "$path" ] && [ "$path" != "$agent_plist" ]; then
+    launchctl bootout "gui/$uid/$agent" 2>/dev/null
+    wait_no_agent 20
+  fi
+  rm -rf "$(dirname "$job_moved")"
+  login_item_put_back
+}
+
+# The job's file, which 0.4.1 looked for in one place only and asked to put back while launchd had
+# the job (field report). First the negative controls: (a) the file moved away while launchd's job
+# runs, ZoneCloak opened by hand: nothing is said of a missing job; (b) the job booted out, ZoneCloak
+# opened by hand (it is the agent, and says the job is missing), then the job loaded from the moved
+# file: launchd has the job and names its file, the advice goes and launchd's job takes over (0.4.1
+# kept asking for the job, as the agent, for good). Then the restore: the job booted out and its
+# file gone, ZoneCloak opened by hand says so with its button; the button pressed (debug press, as
+# a click does it) writes the installer's file again, byte for byte, and launchd's job takes over
+# within 90 s with the advice gone. The installer's file and job are put back whatever happens.
+z3_job_file() {
+  local bad=0 by_hand said began
+  [ -f "$job_copy" ] || { echo "no copy of the installer's job file (the install step did not keep one)"; return 1; }
+  [ -n "$(agent_job_pid)" ] || { echo "launchd's job does not run the agent to begin with"; job_file_put_back; return 1; }
+  mkdir -p "$(dirname "$job_moved")" || return 1
+  # (a) The file moved away, the job left running.
+  mv "$agent_plist" "$job_moved" || { echo "the job file could not be moved"; job_file_put_back; return 1; }
+  open -g -a "$installed" || { echo "ZoneCloak could not be opened by hand"; job_file_put_back; return 1; }
+  sleep 5
+  job_missing_not_said job-file-moved 20 || bad=1
+  [ "$(agent_pids)" = "$(agent_job_pid)" ] || { echo "with launchd's job running, more than its agent runs: $(agent_pids) (job: $(agent_job_pid))"; bad=1; }
+  # (b) The job booted out, ZoneCloak opened by hand, then the job loaded from where its file is now.
+  launchctl bootout "gui/$uid/$agent" 2>/dev/null
+  wait_no_agent 20 || { echo "the agent did not end with its job: $(agent_pids)"; job_file_put_back; return 1; }
+  open -g -a "$installed" || { echo "ZoneCloak could not be opened by hand"; job_file_put_back; return 1; }
+  by_hand="$(wait_agent none 30)" || { echo "no agent after opening ZoneCloak by hand: $(agent_pids)"; job_file_put_back; return 1; }
+  job_missing_said job-gone-moved 60 || bad=1
+  # [unverified: launchctl bootstrap loads a job from a file outside ~/Library/LaunchAgents]
+  launchctl bootstrap "gui/$uid" "$job_moved" || { echo "the job could not be loaded from its moved file"; job_file_put_back; return 1; }
+  [ "$(agent_job_path)" = "$job_moved" ] || { echo "launchctl print names '$(agent_job_path)', not the moved file"; bad=1; }
+  began=$SECONDS
+  job_taken_over "$by_hand" 120 || bad=1
+  z3_fact jobFileMoved "seconds:=$((SECONDS - began))" "jobPid=$(agent_job_pid)" "byHand=$by_hand"
+  job_missing_not_said job-loaded-moved 10 || bad=1
+  # The restore: the job booted out, its file gone, ZoneCloak opened by hand.
+  launchctl bootout "gui/$uid/$agent" 2>/dev/null
+  wait_no_agent 20 || { echo "the agent did not end with its job: $(agent_pids)"; job_file_put_back; return 1; }
+  rm -f "$job_moved" "$agent_plist"
+  open -g -a "$installed" || { echo "ZoneCloak could not be opened by hand"; job_file_put_back; return 1; }
+  by_hand="$(wait_agent none 30)" || { echo "no agent after opening ZoneCloak by hand: $(agent_pids)"; job_file_put_back; return 1; }
+  if ! job_missing_said job-missing 60; then job_file_put_back; return 1; fi
+  began=$SECONDS
+  said="$("$zc" debug press overview.todo.agentjobmissing.restore 2>&1)" || { echo "pressing Restore Background Job failed: $said"; bad=1; }
+  if [ -f "$agent_plist" ]; then
+    cmp -s "$job_copy" "$agent_plist" || { echo "the restored job file is not the installer's:"; diff "$job_copy" "$agent_plist" | head -n 20; bad=1; }
+    [ "$(stat -f '%Lp' "$agent_plist")" = 644 ] || { echo "the restored job file's mode is $(stat -f '%Lp' "$agent_plist"), not 644"; bad=1; }
+  else
+    echo "no job file after Restore Background Job"
+    bad=1
+  fi
+  job_taken_over "$by_hand" 90 || bad=1
+  z3_fact jobFileRestored "seconds:=$((SECONDS - began))" "jobPid=$(agent_job_pid)" "byHand=$by_hand" "path=$(agent_job_path)"
+  [ "$(agent_job_path)" = "$agent_plist" ] || { echo "launchd's job is loaded from '$(agent_job_path)', not the restored file"; bad=1; }
+  no_agent_advice job-restored || bad=1
+  cat "$state"/logs/*.log 2>/dev/null | grep -E "launchd's job for the agent|restoring launchd's job" | tail -n 12 >"$data/z3-job-file-log.txt"
+  job_file_put_back
   [ "$bad" -eq 0 ]
 }
 
@@ -1339,6 +1487,7 @@ check "install (the README's pipe)" z3_install
 check "every part installed as it should be" z3_parts
 check "the agent under launchd (H2-gui)" z3_agent
 check "the job switched off, then on again: the agent hands over, the advice goes" z3_login_item_again
+check "the job's file: nothing said while launchd has the job; restored with one click" z3_job_file
 check "the installed agent's item is in the menu bar" z3_menubar
 check "the helper's self-test reaches the window" z3_selftest
 check "the fixes: Location Services off, the model's names" z3_fixes

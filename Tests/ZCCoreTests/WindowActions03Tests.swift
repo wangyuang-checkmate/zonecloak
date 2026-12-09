@@ -256,6 +256,20 @@ final class WindowActions03Tests: XCTestCase {
         // "Check Again" on launchd's job (0.4.1): the agent looks at it now.
         XCTAssertEqual(click(.checkAgentJob).effects, [.checkAgentJob])
         XCTAssertEqual(click(.checkAgentJob, in: "checkRunning").effects, [.checkAgentJob], "nothing of the helper's to wait for")
+        // "Restore Background Job" (0.4.2): the agent puts the job's file back and has launchd load it.
+        XCTAssertEqual(click(.restoreAgentJob, in: "agentJobMissing").effects, [.restoreAgentJob])
+        XCTAssertFalse(WindowModel.needsAdministrator(.restoreAgentJob), "the user's own file: no administrator")
+        XCTAssertFalse(WindowModel.needsRealClick(.restoreAgentJob), "`debug press` can use it, as any program of the user could write the file")
+        var ui = WindowUIState()
+        WindowModel.received(&ui, .done, for: .restoreAgentJob, language: .en)
+        XCTAssertEqual(ui.message?.tone, .good)
+        XCTAssertEqual(ui.message?.text, "ZoneCloak's background job is back.")
+        WindowModel.received(&ui, .refused, for: .restoreAgentJob, language: .en)
+        XCTAssertEqual(ui.message?.tone, .attention)
+        XCTAssertEqual(ui.message?.text,
+                       "The background job could not be put back. Copy the install command and run it in Terminal; it puts the job back.")
+        WindowModel.received(&ui, .done, for: .restoreAgentJob, language: .zhHans)
+        XCTAssertEqual(ui.message?.text, "后台任务已恢复。")
         XCTAssertEqual(click(.openSettings(.locationServices)).effects, [.openSettings(.locationServices)])
         XCTAssertEqual(click(.openApp(path: "/Applications/Clash Verge.app")).effects, [.openApp(path: "/Applications/Clash Verge.app")])
         XCTAssertEqual(click(.openURL("https://example.com/")).effects, [.openURL("https://example.com/")])
