@@ -2099,6 +2099,79 @@ class Z3ScriptTests(TreeTestCase):
             self.assertIn('mihomo_%s="%s"' % (name, value), z3)
         self.assertIn('[ "$got" = "$mihomo_sha256" ] ||', z3)
 
+    def test_the_job_file_scenario_runs_right_after_the_login_item_one(self):
+        # 0.4.2: the job's file. It needs launchd's job as the login item scenario leaves it, and
+        # runs before anything else is changed.
+        text = read(os.path.join(ROOT, "ci", "z3.sh"))
+        run = re.findall(r'(?m)^\s*(?:\[ [^]]*\] \|\| )?check "[^"]+" (z3_\w+)', text)
+        self.assertEqual(run.count("z3_job_file"), 1)
+        self.assertEqual(run[run.index("z3_login_item_again") + 1], "z3_job_file")
+        self.assertLess(run.index("z3_install"), run.index("z3_job_file"))
+        self.assertIn("#   job file     ", text[:text.index("\n\n")])
+
+    def test_the_job_file_scenario_controls_restores_and_puts_back(self):
+        text = read(os.path.join(ROOT, "ci", "z3.sh"))
+
+        def body(name):
+            start = text.index("\n%s() {" % name)
+            return text[start:text.index("\n}\n", start)]
+        # The installer's file is kept right after the install, to compare the restored one with.
+        self.assertIn('cp "$agent_plist" "$job_copy"', body("z3_install"))
+        self.assertIn('job_copy="$work/', text)
+        scenario = body("z3_job_file")
+        # (a) the file moved away while launchd's job runs, opened by hand: nothing said;
+        # (b) the job loaded from the moved file: no advice, launchd's job takes over;
+        # then the restore with the window's own control, as a click does it.
+        moved = scenario.index('mv "$agent_plist" "$job_moved"')
+        first_open = scenario.index('open -g -a "$installed"', moved)
+        self.assertLess(first_open, scenario.index("job_missing_not_said job-file-moved"))
+        loaded = scenario.index('launchctl bootstrap "gui/$uid" "$job_moved"')
+        self.assertLess(scenario.index("job_missing_said job-gone-moved"), loaded)
+        self.assertLess(loaded, scenario.index("job_missing_not_said job-loaded-moved"))
+        press = scenario.index('"$zc" debug press overview.todo.agentjobmissing.restore')
+        self.assertLess(scenario.index('rm -f "$job_moved" "$agent_plist"'), press)
+        self.assertLess(scenario.index("job_missing_said job-missing"), press)
+        after = scenario[press:]
+        self.assertIn('cmp -s "$job_copy" "$agent_plist"', after)
+        self.assertIn('job_taken_over "$by_hand" 90', after)
+        self.assertIn("no_agent_advice job-restored", after)
+        # The control is the window's own: the id the Swift tests hold.
+        swift = read(os.path.join(ROOT, "Tests", "ZCCoreTests", "WindowPages03Tests.swift"))
+        self.assertIn('"overview.todo.agentjobmissing.restore"', swift)
+        # launchd's own agent: the pid launchctl prints, whose parent is launchd; an agent opened
+        # by hand has launchd for its parent too, so the pid is what tells them apart.
+        taken = body("job_taken_over")
+        self.assertIn('[ "$job" != "$1" ]', taken)
+        self.assertIn('[ "$(agent_pids)" = "$job" ]', taken)
+        self.assertIn('ps -o ppid= -p "$job"', taken)
+        # Whatever happens, the installer's file and job are put back: every early return after the
+        # first change puts back first, and so does the end.
+        for line in scenario[moved:].splitlines():
+            if "return 1" in line:
+                self.assertIn("job_file_put_back", line.split("return 1")[0], line.strip())
+        self.assertTrue(scenario.rstrip().endswith('job_file_put_back\n  [ "$bad" -eq 0 ]'))
+        back = body("job_file_put_back")
+        self.assertIn('cp "$job_copy" "$agent_plist"', back)
+        self.assertIn("login_item_put_back", back)
+        self.assertLess(back.index('launchctl bootout "gui/$uid/$agent"'), back.index("login_item_put_back"))
+
+    def test_the_self_update_looks_at_an_agent_opened_by_hand(self):
+        own = read(os.path.join(ROOT, "ci", "z3self.sh"))
+        update = own[own.index("z3_self_update() {"):]
+        update = update[:update.index("\n}\n")]
+        self.assertLess(update.index("no_agent_advice self-updated"), update.index("self_hand_opened"))
+        self.assertLess(update.index("self_hand_opened"), update.index("  self_down\n"))
+        hand = own[own.index("self_hand_opened() {"):]
+        hand = hand[:hand.index("\n}\n")]
+        # The job booted out first: an agent opened by hand next to launchd's would only hand its
+        # window over. It is not launchd's, says nothing of a missing job, and launchd's job runs
+        # the agent again before the step ends.
+        self.assertLess(hand.index('launchctl bootout "gui/$uid/$agent"'), hand.index('open -g -a "$installed"'))
+        self.assertIn('[ "$by_hand" != "$(agent_job_pid)" ]', hand)
+        self.assertIn("job_missing_not_said self-hand-opened", hand)
+        self.assertIn('job_taken_over "$by_hand"', hand)
+        self.assertIn("login_item_put_back", hand)
+
 
 class RunModeTests(TreeTestCase):
     def test_z3_mode_runs_the_end_to_end_with_the_builds_own_installer(self):

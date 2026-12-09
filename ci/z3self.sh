@@ -18,7 +18,11 @@
 #   - one agent runs, started by launchd (the update job restarts launchd's job), and the window
 #     gives no Login Items advice of any kind (the advice of 0.4.0 came from how the agent was
 #     started; 0.4.1 measures the job);
-#   - the protected list is the released version's.
+#   - the protected list is the released version's;
+#   - ZoneCloak opened by hand (launchd's job booted out first, so that the one opened is the agent,
+#     not a second start that hands its window to launchd's) does not say the background job is
+#     missing: the updated agent finds the installer's file; it then loads the job itself, and
+#     launchd's job runs the agent again before the step ends (put back by hand if not).
 # The installer of this build then runs over it (z3_install), as before.
 
 # self_version  The version this build's archive for the released updater carries ("" without one).
@@ -50,6 +54,26 @@ self_down() {
   stop_client
   sudo -n pkill -f "$work/node/config.yaml" 2>/dev/null
   restore_dns
+}
+
+# self_hand_opened  ZoneCloak opened by hand after the update, as the agent itself: no "background
+# job is missing" (0.4.1 said so when it looked for the file where it was not); launchd's job runs
+# the agent again at the end (the agent loads the job itself; put back by hand if it did not).
+self_hand_opened() {
+  local by_hand bad=0
+  launchctl bootout "gui/$uid/$agent" 2>/dev/null
+  wait_no_agent 20 || { echo "the agent did not end with its job: $(agent_pids)"; login_item_put_back; return 1; }
+  open -g -a "$installed" || { echo "ZoneCloak could not be opened by hand"; login_item_put_back; return 1; }
+  by_hand="$(wait_agent none 30)" || { echo "no agent after opening ZoneCloak by hand: $(agent_pids)"; login_item_put_back; return 1; }
+  [ "$by_hand" != "$(agent_job_pid)" ] || { echo "the agent opened by hand is launchd's job's process"; bad=1; }
+  job_missing_not_said self-hand-opened 20 || bad=1
+  z3_fact selfHandOpened "byHand=$by_hand"
+  # The agent opened by hand loads the job after its settling time (40 s) and leaves it the agent.
+  if ! job_taken_over "$by_hand" 90; then
+    bad=1
+    login_item_put_back
+  fi
+  [ "$bad" -eq 0 ]
 }
 
 z3_self_update() {
@@ -112,6 +136,8 @@ z3_self_update() {
          || { echo "the new agent is not launchd's job's process"; launchctl print "gui/$uid/$agent" 2>&1 | head -n 12; bad=1; } ;;
   esac
   no_agent_advice self-updated || bad=1
+  # Only for an update that went through: otherwise the agent may not be this build's.
+  [ "$bad" -ne 0 ] || self_hand_opened || bad=1
   [ "$(upd_protected_ids)" = "$protected_before" ] || { echo "the protected list changed: $protected_before, now $(upd_protected_ids)"; bad=1; }
   if [ "$bad" -ne 0 ]; then
     sudo -n cat "$helper_data/update/update.log" >"$data/z3-self-update-job.log" 2>&1
