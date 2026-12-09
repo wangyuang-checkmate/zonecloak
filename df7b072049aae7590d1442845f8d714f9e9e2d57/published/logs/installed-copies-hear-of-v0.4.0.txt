@@ -1,4 +1,0 @@
-remote: 
-remote: Create a pull request for 'updates' on GitHub by visiting:        
-remote:      https://github.com/wangyuang-checkmate/zonecloak/pull/new/updates        
-remote: 
