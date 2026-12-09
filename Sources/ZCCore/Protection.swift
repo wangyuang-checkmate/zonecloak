@@ -209,6 +209,11 @@ public struct ProtectionSnapshot: Equatable, Sendable, CustomStringConvertible, 
     /// answer, the answers so far, and the clicks that could not start one
     /// (`ProtectionAgent.manualCheck`). Set by the agent after the rest is made.
     public var manualCheck = ManualExitCheck()
+    /// The agent itself heard that the user's session is ending (`ProtectionAgent.sessionEnding`),
+    /// whether or not the helper says so yet (`sessionEnding` is the helper's word, which comes a
+    /// step later or not at all). Set by the agent after the rest is made. Nothing is told while
+    /// it holds (`NotificationFacts.sessionEnding`), and no check by hand can start.
+    public var agentSessionEnding = false
 
     /// - Parameters:
     ///   - helper: the helper's last status; `nil` when it has not answered.

@@ -459,6 +459,7 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
                                       helperInstalled: helperInstalled ?? self.helperInstalled, exitNotTaken: exitNotTaken(at: time),
                                       exitKeepsMoving: exit.keepsMoving)
         made.manualCheck = manualCheck
+        made.agentSessionEnding = sessionEnding(at: time)
         return made
     }
 
@@ -530,10 +531,11 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
                 // Measured afresh, also when an answer was waiting for the helper's word.
                 manualMeasuring = true
                 manualAwaitsHelper = nil
+                manualCounts.cutShortBecause = nil
             } else {
                 // Requests are stopped: no check starts, and the click says why.
                 manualCounts.cannotNow += 1
-                manualCounts.cannotNowBecause = CheckNowBlock.of(snapshot(at: time), client: client) ?? .sessionEnding
+                manualCounts.cannotNowBecause = cannotCheckBecause(time)
             }
         case .exitAnswer(let id, let result):
             stepExit(.answer(requestID: id, result: result), time, &out)
@@ -691,15 +693,24 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
         if !sawWake { exitWake = nil }
     }
 
+    /// Why the agent may not measure now, as the window would say it (`CheckNowBlock`).
+    func cannotCheckBecause(_ time: AgentTime) -> CheckNowBlock {
+        CheckNowBlock.of(snapshot(at: time), client: client) ?? .sessionEnding
+    }
+
     /// Where a check by hand stands after this step's events (0.4.4). ExitFollow no longer
-    /// measures for the click: its check concluded (or requests stopped under it). A check that
-    /// proposed an exit waits for the helper's word on it, while the helper answers; any other is
-    /// answered now. A helper that stops answering ends the wait: its silence is the answer the
-    /// window gives.
+    /// measures for the click: its check concluded, or requests stopped under it. One that
+    /// requests stopping cut short is answered now, with why they stopped: nothing was verified,
+    /// whatever the helper last said. A check that proposed an exit waits for the helper's word on
+    /// it, while the helper answers; any other is answered now. A helper that stops answering ends
+    /// the wait: its silence is the answer the window gives.
     mutating func settleManualCheck(_ time: AgentTime) {
         if manualMeasuring, !exit.manualCheckRunning {
             manualMeasuring = false
-            if manualProposed, helperReachable(at: time) {
+            if exit.manualCheckCutShort {
+                manualCounts.cutShortBecause = cannotCheckBecause(time)
+                answerManualCheck()
+            } else if manualProposed, helperReachable(at: time) {
                 manualAwaitsHelper = false
             } else {
                 answerManualCheck()
