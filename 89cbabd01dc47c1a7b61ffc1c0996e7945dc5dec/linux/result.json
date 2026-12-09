@@ -1,5 +1,5 @@
 {
- "commit": "cfd6e94ce795f888a51ca5735f05fa8e2b72c4a9",
+ "commit": "89cbabd01dc47c1a7b61ffc1c0996e7945dc5dec",
  "experiments": {},
  "host": {
   "machine": "x86_64",
@@ -8,19 +8,19 @@
   "system": "Linux"
  },
  "job": "linux",
- "mode": "spike",
- "status": "pass",
+ "mode": "ui",
+ "status": "fail",
  "steps": [
   {
    "log": "logs/swift-build.txt",
    "name": "swift build",
-   "seconds": 24,
+   "seconds": 53,
    "status": "pass"
   },
   {
    "log": "logs/swift-test.txt",
    "name": "swift test",
-   "seconds": 73,
+   "seconds": 178,
    "status": "pass"
   },
   {
@@ -38,19 +38,19 @@
   {
    "log": "logs/installer-tests.txt",
    "name": "installer tests",
-   "seconds": 48,
+   "seconds": 129,
    "status": "pass"
   },
   {
    "log": "logs/release-path-tests.txt",
    "name": "release path tests",
-   "seconds": 202,
-   "status": "pass"
+   "seconds": 288,
+   "status": "fail"
   },
   {
    "log": "logs/shellcheck.txt",
    "name": "shellcheck",
-   "seconds": 11,
+   "seconds": 17,
    "status": "pass"
   },
   {
