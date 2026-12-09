@@ -2173,6 +2173,72 @@ class Z3ScriptTests(TreeTestCase):
         self.assertIn("login_item_put_back", hand)
 
 
+class JobFilePutBackTests(unittest.TestCase):
+    """Review (review/job-fix-tests): ci/z3.sh's job_file_put_back run for real, with launchd
+    played by stubs: what it leaves for the steps after z3_job_file."""
+
+    @staticmethod
+    def function(text, name):
+        start = text.index("\n%s() {" % name) + 1
+        return text[start:text.index("\n}\n", start) + 2]
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp(prefix="zc-putback-")
+        self.addCleanup(shutil.rmtree, self.dir)
+        self.agents = os.path.join(self.dir, "home", "Library", "LaunchAgents")
+        os.makedirs(self.agents)
+        self.agent_plist = os.path.join(self.agents, "dev.lumen.agent.plist")
+        self.job_copy = os.path.join(self.dir, "work", "agent-job-installed.plist")
+        os.makedirs(os.path.dirname(self.job_copy))
+        write(self.job_copy, "the installer's file\n")
+        self.calls = os.path.join(self.dir, "calls.log")
+
+    def put_back(self):
+        """job_file_put_back as z3.sh has it, after a z3_job_file whose restore wrote a file and
+        whose job launchd runs from the usual place."""
+        z3 = read(os.path.join(ROOT, "ci", "z3.sh"))
+        script = "\n".join([
+            # As z3.sh starts: no override of launchd's made yet (z3_login_item_again sets this
+            # only once its own `launchctl disable` went through).
+            'uid=501 agent=dev.lumen.agent agent_override_made=""',
+            'agent_plist="$1" job_copy="$2" job_moved="$3" calls="$4"',
+            # launchd: it has the job, loaded from the usual place, and runs its agent.
+            'launchctl() { printf "launchctl %s\\n" "$*" >>"$calls"; }',
+            'agent_job_path() { echo "$agent_plist"; }',
+            'agent_job_pid() { echo 4242; }',
+            'wait_no_agent() { return 0; }',
+            'wait_agent() { echo 4242; }',
+            self.function(z3, "login_item_put_back"),
+            self.function(z3, "job_file_put_back"),
+            "job_file_put_back",
+            'echo "override made: ${agent_override_made:-no}" >>"$calls"',
+        ])
+        moved = os.path.join(self.dir, "work", "job-moved", "dev.lumen.agent.plist")
+        done = subprocess.run(["bash", "-c", script, "put-back", self.agent_plist, self.job_copy, moved, self.calls],
+                              capture_output=True, text=True, timeout=60)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return read(self.calls) if os.path.exists(self.calls) else ""
+
+    def test_a_restored_file_that_is_not_the_installers_is_put_back(self):
+        # The restore wrote a file that differs from the installer's (the failure z3_job_file's cmp
+        # reports): "whatever z3_job_file got to", the installer's file is to be back for the steps
+        # after it. It is left in place, and launchd keeps the job from it.
+        write(self.agent_plist, "the app's rendering, not the installer's\n")
+        self.put_back()
+        self.assertEqual(read(self.agent_plist), "the installer's file\n")
+
+    def test_putting_back_leaves_no_override_the_uninstall_step_does_not_know_of(self):
+        # z3_job_file never switches the job off, yet its put-back runs `launchctl enable`, which
+        # writes an override launchd keeps for good. The uninstall step allows that override only
+        # when agent_override_made is set, which only z3_login_item_again does, after its own
+        # disable went through: when that step stopped before it, this one leaves "left: an
+        # override in launchd" behind for the uninstall step.
+        write(self.agent_plist, "the installer's file\n")
+        calls = self.put_back()
+        if "launchctl enable" in calls:
+            self.assertIn("override made: 1", calls)
+
+
 class RunModeTests(TreeTestCase):
     def test_z3_mode_runs_the_end_to_end_with_the_builds_own_installer(self):
         folder, name, _ = self.tree.make_artifact(version="0.1.0")
