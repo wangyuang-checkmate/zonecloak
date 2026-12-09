@@ -22,7 +22,9 @@
 #                                                              never run from the bundle
 #   ZoneCloak.app/Contents/Resources/verify.html
 #   ZoneCloak.app/Contents/Resources/LICENSE.txt               shown by About ZoneCloak
-#   ZoneCloak.app/Contents/Resources/ZoneCloak.icns
+#   ZoneCloak.app/Contents/Resources/ZoneCloak.icns            the icon for macOS 15 (CFBundleIconFile)
+#   ZoneCloak.app/Contents/Resources/Assets.car                the layered icon for macOS 26 and later
+#                                                              (CFBundleIconName), when actool made it
 #   ZoneCloak.app/Contents/Resources/update-root.sh            root's part of the installer, for an
 #                                                              update: the helper has launchd run the
 #                                                              new build's own copy of it. Made here
