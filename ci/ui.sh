@@ -380,6 +380,54 @@ s_gallery() {
   return "$failed"
 }
 
+# --- About ZoneCloak (0.4.2) ---------------------------------------------------------------------
+
+# about_window SHOT [options of `debug about`...]
+# Asks the app for its About window, keeps the answer as data/ui-<build>-SHOT.json and the
+# picture the app drew of the window (title bar and all) as shots/win/SHOT-<build>-frame.png.
+about_window() {
+  local shot="$1"; shift
+  local out="$data/ui-$id-$shot.json"
+  if ! cli debug about "$@" >"$out" 2>"$out.err"; then
+    echo "debug about $* failed:"; cat "$out" "$out.err"
+    return 1
+  fi
+  rm -f "$out.err"
+  cat "$out"; echo
+  python3 - "$out" "$shots" "$shot-$id" <<'PY'
+import json, os, shutil, sys
+path = (json.load(open(sys.argv[1])).get("pictures") or {}).get("frame")
+if path and os.path.isfile(path):
+    shutil.copy(path, os.path.join(sys.argv[2], "%s-frame.png" % sys.argv[3]))
+PY
+}
+
+# about_shot SHOT [options...]  The About window, shown and drawn.
+about_shot() {
+  local shot="$1"; shift
+  about_window "$shot" "$@" >/dev/null || { echo "$shot: the About window did not answer"; return 1; }
+  is "$shot" visible true || return 1
+  [ -s "$shots/$shot-$id-frame.png" ] || { echo "no picture of $shot"; return 1; }
+}
+
+# The gallery's About window: both languages, light and dark. It is a window of one size, it
+# says its own name in the language asked for, and the licence it offers is the one in the bundle.
+s_about() {
+  local lang failed=0
+  for lang in en zh; do
+    about_shot "about-$lang" --lang "$lang" || failed=1
+    is "about-$lang" dark false || failed=1
+    about_shot "about-$lang-dark" --lang "$lang" --dark || failed=1
+    is "about-$lang-dark" dark true || failed=1
+  done
+  is about-en title "About ZoneCloak" || failed=1
+  is about-zh title "关于 ZoneCloak" || failed=1
+  is about-en resizable false || failed=1
+  is about-en license true || failed=1
+  cli debug about --close >/dev/null 2>&1 || failed=1
+  return "$failed"
+}
+
 # --- the real thing, used through the window's own controls ------------------------------------
 # The app as this job runs it: unpacked, with no system helper installed (z3 installs one and
 # goes through the protection itself). What the window can do without the helper is used here
@@ -608,6 +656,7 @@ if has shell; then
 fi
 if has gallery; then
   in_time "ui: every page in both languages ($id)" s_gallery
+  in_time "ui: About ZoneCloak in both languages, light and dark ($id)" s_about
 fi
 if has scenes; then
   # Needs no window: the lookups are the command line's own.

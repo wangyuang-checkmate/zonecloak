@@ -26,7 +26,15 @@
       "timeout": 120
     }
   ],
-  "sdk_grep": [],
+  "sdk_grep": [
+    "colorWithName:.*dynamicProvider",
+    "init\\(name: .*dynamicProvider",
+    "titlebarAppearsTransparent",
+    "NSWindowStyleMaskFullSizeContentView",
+    "func ignoresSafeArea\\(",
+    "func tint\\(",
+    "func textSelection\\("
+  ],
   "update_from": {
     "version": "0.4.0",
     "install_sha256": "b634877f3579c3eea321764b2e5dc6ffb89257078a42c293d2e0e42295986450"

@@ -1378,6 +1378,29 @@ case "$1 ${2:-}" in
     echo '{"destination": "1.1.1.1", "lookup": "en0", "meaning": "en0", "route": "en0", "agree": true, "connected": "en0"}'
     echo '{"destination": "2606:4700:4700::1111", "lookup": "none", "meaning": "none", "route": "none", "agree": true, "connected": "none"}'
     exit 0 ;;
+  "debug about")
+    # The About window (0.4.2): its own window, in the language and appearance asked for.
+    shift 2; dark=false; close=""; lang=en
+    while [ "$#" -gt 0 ]; do
+      case "$1" in
+        --lang) [ -n "${FAKE_ABOUT_ONE_LANGUAGE:-}" ] || lang="$2"; shift ;;
+        --dark) dark=true ;;
+        --close) close=1 ;;
+      esac
+      shift
+    done
+    visible=true; pictures='{}'
+    [ -n "$close" ] && visible=false
+    title="About ZoneCloak"; [ "$lang" = zh ] && title="关于 ZoneCloak"
+    resizable=false; [ -n "${FAKE_ABOUT_RESIZABLE:-}" ] && resizable=true
+    license=true; [ -n "${FAKE_ABOUT_NO_LICENSE:-}" ] && license=false
+    if [ "$visible" = true ] && [ -z "${FAKE_ABOUT_NO_PICTURE:-}" ]; then
+      mkdir -p "$ZC_HOME/debug"; echo png >"$ZC_HOME/debug/about-frame.png"
+      pictures="{\"frame\": \"$ZC_HOME/debug/about-frame.png\"}"
+    fi
+    printf '{"about": true, "visible": %s, "title": "%s", "dark": %s, "resizable": %s, "license": %s, "window": 14, "pictures": %s}\n' \
+      "$visible" "$title" "$dark" "$resizable" "$license" "$pictures"
+    exit 0 ;;
   "quit "*) rm -f "$state/running" "$state/open" "$state/question"; exit 0 ;;
   "status "*) echo "enabled"; exit 0 ;;
   "show "*) : >"$state/open"; echo "${2:-overview}" >"$state/page"; exit 0 ;;
@@ -1819,6 +1842,47 @@ class WindowChecksTests(TreeTestCase):
         done, steps = self.ui(parts=["gallery"], FAKE_UI_NO_PICTURE="1")
         self.assertEqual(done.returncode, 1)
         self.assertEqual(steps["ui: every page in both languages (local)"], "fail")
+
+    # About ZoneCloak (0.4.2): four pictures in the gallery, about-<lang>[-dark].
+    ABOUT = "ui: About ZoneCloak in both languages, light and dark (local)"
+
+    def about_log(self):
+        return read(os.path.join(self.tree.results, "logs", "ui-About-ZoneCloak-in-both-languages-light-and-dark-local.txt"))
+
+    def test_about_window_in_both_languages_and_appearances_passes(self):
+        done, steps = self.ui(parts=["gallery"])
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(steps[self.ABOUT], "pass")
+        shots = os.listdir(os.path.join(self.tree.results, "shots", "win"))
+        for name in ["about-en", "about-zh", "about-en-dark", "about-zh-dark"]:
+            self.assertIn(name + "-local-frame.png", shots)
+        self.assertNotIn("about-en-local-content.png", shots, "the frame is the picture of the About window")
+        calls = read(os.path.join(self.tree.state, "calls.log")) if os.path.exists(os.path.join(self.tree.state, "calls.log")) else ""
+        self.assertNotIn("debug about --page", calls)
+
+    def test_about_window_without_a_picture_fails(self):
+        done, steps = self.ui(parts=["gallery"], FAKE_ABOUT_NO_PICTURE="1")
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual(steps[self.ABOUT], "fail")
+        self.assertIn("no picture of about-en", self.about_log())
+
+    def test_about_window_in_one_language_only_fails(self):
+        done, steps = self.ui(parts=["gallery"], FAKE_ABOUT_ONE_LANGUAGE="1")
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual(steps[self.ABOUT], "fail")
+        self.assertIn("title is About ZoneCloak, expected 关于 ZoneCloak (about-zh)", self.about_log())
+
+    def test_about_window_that_can_be_resized_fails(self):
+        done, steps = self.ui(parts=["gallery"], FAKE_ABOUT_RESIZABLE="1")
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual(steps[self.ABOUT], "fail")
+        self.assertIn("resizable is true, expected false", self.about_log())
+
+    def test_about_window_without_the_bundled_licence_fails(self):
+        done, steps = self.ui(parts=["gallery"], FAKE_ABOUT_NO_LICENSE="1")
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual(steps[self.ABOUT], "fail")
+        self.assertIn("license is false, expected true", self.about_log())
 
 
 # ---------------------------------------------------------------------------------------------
