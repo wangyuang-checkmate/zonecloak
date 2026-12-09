@@ -1,0 +1,1 @@
+the app did not quit within 30 s; killing it

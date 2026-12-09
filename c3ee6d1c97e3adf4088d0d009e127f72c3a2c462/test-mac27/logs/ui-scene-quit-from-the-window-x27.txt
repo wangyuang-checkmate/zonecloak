@@ -1,0 +1,6 @@
+pressed
+pressed
+pressed
+pressed
+pressed
+the app is still running 20 s after its quit was confirmed

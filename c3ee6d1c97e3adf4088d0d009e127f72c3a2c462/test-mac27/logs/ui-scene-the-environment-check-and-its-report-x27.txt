@@ -1,0 +1,3 @@
+pressed
+control 'check.env.run' is disabled
+pressing check.env.run failed
