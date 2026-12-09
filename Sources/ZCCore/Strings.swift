@@ -303,6 +303,8 @@ public enum StringKey: String, CaseIterable, Sendable {
     case hlNothingText
     case hlFrozenTitle
     case hlFrozenText
+    /// Paused for a reason no Issue speaks for (0.4.3): nothing listed below to point to.
+    case hlFrozenSelf
     case hlThawingTitle
     case hlThawingText
     case hlProtectedTitle
@@ -384,7 +386,8 @@ public enum StringKey: String, CaseIterable, Sendable {
     case adLocationTitle
     case adLocationText
     case adRestartTitle
-    case adRestartText
+    case adRestartText_one
+    case adRestartText_other
     case btnOpenLoginItems
     case btnOpenLocation
     case btnOpenApp
@@ -411,6 +414,10 @@ public enum StringKey: String, CaseIterable, Sendable {
     case exManual
     case exChecking
     case exNotChecked
+    /// The VPN location while connecting to the helper (0.4.3).
+    case exWaitingHelper
+    /// The VPN location not checked, with nothing above to wait for (0.4.3).
+    case exNotYetChecked
     case exUnreachable
     case exNoAgreement
     case exMoved
@@ -1384,6 +1391,7 @@ public enum Strings {
         case .hlNothingText: return ("添加浏览器、聊天等可能暴露位置的 App。", "Add the apps that shouldn't reveal where you are.")
         case .hlFrozenTitle: return ("受保护的 App 已暂停", "Protected Apps Are Paused")
         case .hlFrozenText: return ("窗口和数据都在，下列问题解决后会自动恢复。", "Apps resume where they left off once the issues below are fixed.")
+        case .hlFrozenSelf: return ("窗口和数据都在，解决后会自动恢复。", "Apps resume where they left off once this is resolved.")
         case .hlThawingTitle: return ("即将恢复运行", "Resuming Apps")
         case .hlThawingText: return ("各项已正常，几秒后恢复运行。", "Everything checks out. Your apps resume in a few seconds.")
         case .hlProtectedTitle: return ("已受保护", "Protected")
@@ -1408,7 +1416,7 @@ public enum Strings {
         case .rDNSUnknown: return ("DNS 查询由本机的程序处理，可能未经过 VPN。", "A program on your Mac handles DNS lookups, and they may not go through the VPN.")
         case .rClientNotGlobal: return ("客户端未使用全局模式，部分连接可能直连。", "The VPN client isn't in global mode, so some connections may go out directly.")
         case .rClientTunOff: return ("客户端未开启 TUN 模式，部分 App 会绕过 VPN。", "TUN mode is off, so some apps bypass the VPN.")
-        case .rExitUnconfirmed: return ("VPN 出口尚未确认。", "Your VPN location hasn't been verified since the network changed.")
+        case .rExitUnconfirmed: return ("VPN 出口尚未确认。", "Your VPN location hasn't been verified yet.")
         case .rExitDirect: return ("流量未经 VPN 直接连出。", "You're connected without the VPN.")
         case .rExitUnstable: return ("VPN 出口地区反复变化。", "Your VPN location keeps changing region.")
         case .rExitStoppedFollowing: return ("出口地区变化过于频繁，已停止跟随。", "ZoneCloak stopped following your VPN location because its region changed too often.")
@@ -1480,9 +1488,10 @@ public enum Strings {
         case .adLocationTitle: return ("关闭定位服务", "Turn Off Location Services")
         case .adLocationText: return ("获得授权的 App 可以得知 Mac 的真实位置，与 VPN 无关。关闭后“查找”将无法定位这台 Mac。\n前往“系统设置”>“隐私与安全性”>“定位服务”", "Apps you've allowed can learn where your Mac really is, whatever the VPN does. Find My won't be able to locate your Mac.\nSystem Settings > Privacy & Security > Location Services")
         case .adRestartTitle: return ("重新打开 {apps}", "Restart {apps}")
-        case .adRestartText: return ("这些 App 仍在使用旧时区，重新打开后生效。", "These apps read the time zone only at launch. Restart them to use the new one.")
+        case .adRestartText_one: return ("此 App 仍在使用旧时区，重新打开后生效。", "This app reads the time zone only at launch. Restart it to use the new one.")
+        case .adRestartText_other: return ("这些 App 仍在使用旧时区，重新打开后生效。", "These apps read the time zone only at launch. Restart them to use the new one.")
         case .btnOpenLoginItems: return ("打开登录项与扩展", "Open Login Items")
-        case .btnOpenLocation: return ("打开定位服务", "Open Location Services")
+        case .btnOpenLocation: return ("前往定位服务", "Open Location Services")
         case .btnOpenApp: return ("打开 {app}", "Open {app}")
         case .btnFollowAgain: return ("恢复跟随…", "Resume Following…")
         case .btnRestartApps: return ("重新打开", "Restart")
@@ -1507,10 +1516,12 @@ public enum Strings {
         case .exManual: return ("时区已手动设定", "Time zone set manually")
         case .exChecking: return ("正在确认…", "Checking…")
         case .exNotChecked: return ("待上方问题解决后检查", "Waiting for the issues above")
+        case .exWaitingHelper: return ("等待助手响应", "Waiting for the helper")
+        case .exNotYetChecked: return ("尚未检查", "Not checked yet")
         case .exUnreachable: return ("无法检查", "Couldn't be checked")
         case .exNoAgreement: return ("IP 定位服务结果不一致", "IP location services disagree")
         case .exMoved: return ("检查期间发生变化", "Changed during the check")
-        case .exNotAccepted: return ("助手未接受", "Not accepted by the helper")
+        case .exNotAccepted: return ("助手未确认", "Not verified by the helper")
         case .exDirect: return ("未经 VPN（直连）", "Not using the VPN")
         case .exUnstable: return ("出口地区反复变化", "Keeps changing region")
         case .exStopped: return ("已暂停跟随", "Following paused")
@@ -1525,7 +1536,7 @@ public enum Strings {
         case .clNone: return ("未识别", "Not recognized")
         case .clNotRead: return ("尚未读取", "Not read yet")
         case .clNoInterface: return ("无法读取", "Can't be read")
-        case .clLocked: return ("需要密钥", "Requires a secret")
+        case .clLocked: return ("无法读取（需要密钥）", "Can't be read (locked)")
         case .clConflicting: return ("结果冲突", "Conflicting answers")
         case .clRead: return ("{mode} · {tun}", "{mode} · {tun}")
         case .clOtherClash: return ("Clash 兼容内核", "a Clash-compatible core")

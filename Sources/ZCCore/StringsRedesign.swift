@@ -46,7 +46,7 @@ extension Strings {
         case .whyAgentLogin: return ("登录后 ZoneCloak 不会运行，App 将保持暂停。", "ZoneCloak won't run after you log in, so your apps stay paused.")
         case .whyJobNotRunning: return ("ZoneCloak 的后台项目未运行。", "ZoneCloak's background item isn't running.")
         case .whyAnotherNode: return ("无法通过当前节点确定 VPN 出口的位置。", "Your VPN location couldn't be found through this node.")
-        case .whyNotTaken: return ("助手两次未接受 VPN 出口。", "The helper didn't accept your VPN location, twice.")
+        case .whyNotTaken: return ("助手两次未能确认 VPN 出口。", "The helper couldn't verify your VPN location, twice.")
         case .whyZoneGuard: return ("有程序反复改回系统时区。", "Something keeps setting your time zone back.")
         case .adYourClientInText: return ("VPN 客户端", "your VPN client")
         case .whyDaemonConnect: return ("流量未经过 {client}。", "Your traffic isn't going through {client}.")

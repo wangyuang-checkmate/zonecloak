@@ -12,7 +12,9 @@ enum MainMenu {
     ///   - about: what "About ZoneCloak" does (0.4.2): the first item, with a separator under it.
     ///   - updates: what "Check for Updates…" does (0.4.3, under About): the check the About
     ///     window used to have a button for, whose control keeps the id `about.updates`.
-    static func install(language: Language, target: AnyObject, quit: Selector, about: Selector? = nil, updates: Selector? = nil) {
+    ///   - settings: what "Settings…" (⌘,) does (0.4.3): the shortcut the menu-bar menu shows.
+    static func install(language: Language, target: AnyObject, quit: Selector, about: Selector? = nil, updates: Selector? = nil,
+                        settings: Selector? = nil) {
         func t(_ key: StringKey) -> String { Strings.text(key, language) }
         let main = NSMenu(title: "ZoneCloak")
 
@@ -26,6 +28,11 @@ enum MainMenu {
                 updatesItem.target = target
                 updatesItem.identifier = NSUserInterfaceItemIdentifier("about.updates")
             }
+            app.addItem(NSMenuItem.separator())
+        }
+        if let settings = settings {
+            let settingsItem = app.addItem(withTitle: t(.menuSettings), action: settings, keyEquivalent: ",")
+            settingsItem.target = target
             app.addItem(NSMenuItem.separator())
         }
         app.addItem(withTitle: t(.appMenuHide), action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")

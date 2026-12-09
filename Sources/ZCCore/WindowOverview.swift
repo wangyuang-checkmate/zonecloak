@@ -71,7 +71,7 @@ extension Page {
         case .exitNotTaken: return t(.whyNotTaken)
         case .stopZoneChanges: return t(.whyZoneGuard)
         case .connectDaemonVPN: return t(.whyDaemonConnect, ["client": daemonVPNName])
-        case .restartApps(let apps): return t(.adRestartText, ["apps": list(apps.map(name))])
+        case .restartApps(let apps): return t(apps.count == 1 ? .adRestartText_one : .adRestartText_other, ["apps": list(apps.map(name))])
         case .turnOnTUN, .openDaemonVPN: return reasonText(.clientTunOff)
         case .connectVPN: return reasonText(.exitDirect)
         case .switchClientToGlobal, .includeInTunnel: return reasonText(.clientNotGlobal)
@@ -145,10 +145,14 @@ extension Page {
             if !uncovered.isEmpty {
                 // What the lock holds that no fix speaks for ("Your VPN location hasn't been
                 // verified"), then that the apps go on by themselves.
-                header.subtitle = uncovered.flatMap(\.reasons).map(reasonText).joined(separator: join) + join + t(.hlFrozenText)
+                // "The issues below" only when an Issue is listed below.
+                header.subtitle = uncovered.flatMap(\.reasons).map(reasonText).joined(separator: join) + join
+                    + t(issues.isEmpty ? .hlFrozenSelf : .hlFrozenText)
             } else if !issues.isEmpty {
                 header.subtitle = issues[0].title ?? issues[0].text
                 header.action = lift(&issues[0])
+            } else {
+                header.subtitle = t(.hlFrozenSelf)
             }
         default:
             break
@@ -197,7 +201,10 @@ extension Page {
             if !rows.isEmpty { sections.append(WindowSection(id: "overview.issues", title: t(.todoTitle), rows: rows)) }
         }
         if let card = updateCard() { sections.append(card) }
-        sections.append(connection())
+        // Whether the location waits for something the page shows above it: an Issue, or a
+        // header that names a problem.
+        let somethingAbove = sections.contains { $0.id == "overview.issues" } || [.paused, .problem, .attention].contains(header.kind)
+        sections.append(connection(somethingAbove: somethingAbove))
         if let fixes = fixesSummary() { sections.append(fixes) }
         return OverviewParts(header: header, banners: banners, sections: sections)
     }
@@ -257,7 +264,7 @@ extension Page {
         return following && exitCheckRuns && headline != .off && headline != .notInstalled
     }
 
-    func connection() -> WindowSection {
+    func connection(somethingAbove: Bool = true) -> WindowSection {
         let shown = exitShown
         var measured = false
         let state: StringKey
@@ -266,7 +273,7 @@ extension Page {
         case .confirmed(let confirmed): (state, measured, zone) = (.exConfirmed, true, confirmed)
         case .manual(let manual): (state, zone) = (.exManual, manual)
         case .checking: state = .exChecking
-        case .notChecked: state = .exNotChecked
+        case .notChecked: state = headline == .connecting ? .exWaitingHelper : (somethingAbove ? .exNotChecked : .exNotYetChecked)
         case .failed(.unreachable): state = .exUnreachable
         case .failed(.noAgreement): state = .exNoAgreement
         case .failed(.exitMoved): state = .exMoved
@@ -376,13 +383,18 @@ extension Page {
         let lines = fixLines()
         guard !lines.isEmpty else { return nil }
         var done = 0
+        var total = 0
         var failed = false
+        let notNeeded = t(.fsNotNeeded)
         for case .check(let line) in lines {
+            // A fix with nothing to do (no public IPv6 address) is neither applied nor work left.
+            if line.markText == notNeeded { continue }
+            total += 1
             if line.mark == .done { done += 1 }
             if line.mark == .attention { failed = true }
         }
         let summary = SummaryItem(id: "overview.fixes.summary", label: t(.fixesTitle),
-                                  value: t(.fixesSummary, ["done": String(done), "total": String(lines.count)]),
+                                  value: total == 0 ? notNeeded : t(.fixesSummary, ["done": String(done), "total": String(total)]),
                                   tone: failed ? .attention : .neutral, rows: lines, expanded: failed)
         return WindowSection(id: "overview.fixes", rows: [.summary(summary)])
     }

@@ -39,8 +39,8 @@ extension Strings {
                     "ZoneCloak couldn't find where this server is. Choose another server in {client}, then click Check Now. Setting the time zone manually won't resume your apps. They resume only once your VPN location is verified.")
         case .dvNotTakenTitle: return ("重新连接 {client}", "Reconnect {client}")
         case .dvNotTakenText:
-            return ("助手两次未接受 VPN 出口。常见于服务器与这台 Mac 原时区相同、而 {client} 尚未报告新地址时。请在 {client} 中重新连接后点按“立即检查”，或换用其他地区的服务器。",
-                    "The helper didn't accept your VPN location, twice. This usually happens when the server is in your Mac's own time zone and {client} hasn't reported the new address yet. Reconnect in {client} and click Check Now, or choose a server in another region.")
+            return ("助手两次未能确认 VPN 出口。常见于服务器与这台 Mac 原时区相同、而 {client} 尚未报告新地址时。请在 {client} 中重新连接后点按“立即检查”，或换用其他地区的服务器。",
+                    "The helper couldn't verify your VPN location, twice. This usually happens when the server is in your Mac's own time zone and {client} hasn't reported the new address yet. Reconnect in {client} and click Check Now, or choose a server in another region.")
 
         // The error state (it blocks all traffic) and a state on its way that does not arrive
         case .dvOpenTitle: return ("打开 {client}", "Open {client}")

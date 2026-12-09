@@ -173,15 +173,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // on its behalf; "Turn Off Protection…" opens the window first, where it asks.
         statusMenu.onOpenIssue = { [weak self] _ in self?.showWindow(WindowRequest(page: .overview), completion: { _ in }) }
         statusMenu.onOpenSettings = { [weak self] in self?.showWindow(WindowRequest(page: .settings), completion: { _ in }) }
-        statusMenu.onCheckNow = { [weak self] in self?.windowDriver.click([.checkExitNow]) }
+        statusMenu.onCheckNow = { [weak self] in self?.clickFromMenu([.checkExitNow]) }
         statusMenu.onSetProtection = { [weak self] on in
-            guard let self = self else { return }
-            if on {
-                self.windowDriver.click([.setEnabled(true)])
-            } else {
-                self.showWindow(WindowRequest(page: .overview), completion: { _ in })
-                self.windowDriver.click([.dismissConfirmation, .setEnabled(false)])
-            }
+            // Turning protection off asks first, on the Overview.
+            self?.clickFromMenu([.setEnabled(on)], showing: on ? nil : .overview)
         }
         host.onShowWindow = { [weak self] request, completion in
             MainActor.assumeIsolated {
@@ -225,7 +220,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         MainMenu.install(language: agent.language, target: self, quit: #selector(quitFromMenu(_:)), about: #selector(aboutFromMenu(_:)),
-                         updates: #selector(updatesFromMenu(_:)))
+                         updates: #selector(updatesFromMenu(_:)), settings: #selector(settingsFromMenu(_:)))
 
         observe()
         log.write("\(how), version \(version), process \(getpid()), waited \(waited) s for the state directory")
@@ -421,8 +416,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// "Check for Updates" in the About window: the Settings page's own check, which asks first
     /// when the request would go out without the VPN (`AboutContent.windowActions(for:)`).
     private func checkForUpdatesFromAbout() {
-        showWindow(WindowRequest(page: .settings), completion: { _ in })
-        windowDriver.click(AboutContent.windowActions(for: .checkForUpdates))
+        clickFromMenu(AboutContent.windowActions(for: .checkForUpdates), showing: .settings)
+    }
+
+    /// A choice in a menu that is a click in the window on the user's behalf. With a question open
+    /// in the window, the window comes forward on that question and nothing else happens: the
+    /// question is answered first (`WindowDriver.hasOpenQuestion`), and a choice that did nothing
+    /// without showing why would look broken.
+    private func clickFromMenu(_ actions: [WindowAction], showing page: WindowPage? = nil) {
+        if windowDriver.hasOpenQuestion {
+            showWindow(WindowRequest(), completion: { _ in })
+            return
+        }
+        if let page = page { showWindow(WindowRequest(page: page), completion: { _ in }) }
+        windowDriver.click(actions)
     }
 
     /// "About ZoneCloak" in the app's own menu.
@@ -437,8 +444,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// "Quit ZoneCloak" in the app's own menu: the window asks first, as its own button does.
     @objc private func quitFromMenu(_ sender: Any?) {
+        clickFromMenu([.quit], showing: .settings)
+    }
+
+    /// "Settings…" (⌘,) in the app's own menu: the shortcut the menu-bar menu shows also works
+    /// while the window is in front (0.4.3).
+    @objc private func settingsFromMenu(_ sender: Any?) {
         showWindow(WindowRequest(page: .settings), completion: { _ in })
-        windowDriver.askToQuit()
     }
 
     private static func reason(_ outcome: Store.StartOutcome) -> String {
@@ -474,6 +486,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             MainActor.assumeIsolated {
                 self?.logoutAnnouncedAt = Date()
                 self?.agent.notice(.sessionEnding)
+                self?.putAwayQuestionsAndSheets()
                 self?.wakeUpdates()
             }
         })
@@ -576,9 +589,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// on SIGTERM: everything has been answered and saved by now, and an agent that has said
     /// "quitting" and stays would refuse every later quit as one already under way.
     private func terminateOnceSheetsAreGone() {
-        for window in NSApplication.shared.windows {
-            if let sheet = window.attachedSheet { window.endSheet(sheet) }
-        }
+        endSheets()
         DispatchQueue.main.async { NSApplication.shared.terminate(nil) }
         DispatchQueue.main.asyncAfter(deadline: .now() + AppDelegate.terminationGrace) { [weak self] in
             MainActor.assumeIsolated {
@@ -593,6 +604,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// How long the process may take to end once every answer is written.
     static let terminationGrace: Double = 5
+
+    /// Ends every sheet the app's windows have.
+    private func endSheets() {
+        for window in NSApplication.shared.windows {
+            if let sheet = window.attachedSheet { window.endSheet(sheet) }
+        }
+    }
+
+    /// The session is ending (logout, restart, shutdown): a question left open in the window, or a
+    /// sheet, would make AppKit decline the system's request to quit and interrupt the logout. The
+    /// window forgets them as it does when it is closed, so SwiftUI does not show them again, and
+    /// the sheets still up are ended. [Not yet seen on a Mac: the decline is known from the agent's
+    /// own quit.]
+    private func putAwayQuestionsAndSheets() {
+        windowDriver.windowClosed()
+        endSheets()
+    }
 
     func applicationWillTerminate(_ notification: Notification) {
         agent?.endNow()

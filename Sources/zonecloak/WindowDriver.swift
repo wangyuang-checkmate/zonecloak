@@ -176,12 +176,11 @@ final class WindowDriver {
         for action in actions { clicked(action) }
     }
 
-    /// The app's own "Quit" menu item: the same question the button in the window asks.
-    func askToQuit() {
-        // A question that is still open gives way: the newest wish is the one that is asked about.
-        clicked(.dismissConfirmation)
-        clicked(.quit)
-    }
+    /// Whether a question is open in the window. A choice in a menu leaves it alone (0.4.3): the
+    /// question is a system alert, which does not take a new title or button once it is up, while
+    /// its "yes" carries out whatever is pending at the moment it is clicked. Swapping one question
+    /// for another under it would make "Turn Off" quit the app.
+    var hasOpenQuestion: Bool { ui.pending != nil }
 
     /// The window has gone from the screen: a question nobody answered and an old answer are not
     /// kept for the next time it is opened, and neither is a made-up state.

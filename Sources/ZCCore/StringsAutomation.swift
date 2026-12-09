@@ -18,7 +18,7 @@ extension Strings {
             return ("助手无响应，受保护的 App 已暂停。打开 ZoneCloak 查看处理方法。",
                     "ZoneCloak Helper isn't responding, so your protected apps are paused. Open ZoneCloak to see what to do.")
         case .ntfRunningTitle: return ("受保护的 App 已恢复运行", "Apps Resumed")
-        case .ntfRunningBody: return ("VPN 出口已重新确认，App 从暂停处继续运行。", "Your VPN location is verified again, and apps continue where they left off.")
+        case .ntfRunningBody: return ("VPN 出口已重新确认，App 已从暂停处恢复运行。", "Your VPN location is verified again, and apps resume where they left off.")
         case .ntfRestartedTitle: return ("已重新打开 {apps}", "Restarted {apps}")
         case .ntfRestartedBody: return ("系统时区已更改，App 重新打开后才会使用新时区。", "Your time zone changed, and apps pick it up only when they open.")
         case .ntfAwaitRestartTitle: return ("需重新打开 {apps}", "Restart {apps}")

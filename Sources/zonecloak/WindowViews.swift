@@ -126,7 +126,7 @@ private struct PageView: View {
                         .padding(.horizontal, Theme.Space.m)
                 }
                 ForEach(content.banners) { banner in
-                    BannerRow(item: banner, send: send)
+                    BannerRow(item: banner, questionOpen: content.confirmation != nil, send: send)
                 }
                 if let header = content.header {
                     StatusHeaderView(header: header, send: send)
@@ -475,6 +475,11 @@ private struct RowGroup: View {
 /// folds away in a sheet of its own.
 private struct BannerRow: View {
     let item: NoteItem
+    /// A question was asked (0.4.3). The review sheet is local to this row, so the root's alert
+    /// does not move onto it the way it moves onto the model's sheets: the sheet goes away and the
+    /// question shows at once, where it would otherwise wait unseen behind the sheet and make the
+    /// sheet's Done do nothing.
+    let questionOpen: Bool
     let send: Send
     @State private var reviewing = false
 
@@ -501,6 +506,9 @@ private struct BannerRow: View {
         }
         .rowPadding()
         .background(RoundedRectangle(cornerRadius: Theme.radius).fill(Theme.group))
+        .onChange(of: questionOpen) {
+            if questionOpen { reviewing = false }
+        }
         .sheet(isPresented: $reviewing) {
             if let details = item.details {
                 BannerSheet(title: item.title ?? item.text, details: details, close: { reviewing = false }, send: send)

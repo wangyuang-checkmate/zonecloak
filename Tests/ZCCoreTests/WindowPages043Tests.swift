@@ -59,6 +59,75 @@ final class WindowPages043Tests: XCTestCase {
         XCTAssertNotNil(content.controls.first { $0.id == content.header?.action?.id }, "pressable by name")
     }
 
+    // MARK: Words that say what is on the page (pre-release review, 0.4.3)
+
+    private func headerSubtitle(_ name: String, _ language: Language = .en) -> String {
+        build(sample(name, language), .overview).header?.subtitle ?? ""
+    }
+
+    private func location(_ content: WindowContent) -> String? {
+        for section in content.sections {
+            for case .value(let value) in section.rows where value.id == "overview.exit.location" { return value.value }
+        }
+        return nil
+    }
+
+    func testAPauseWithNoIssueListedPointsToNothingBelow() {
+        for language in [Language.en, .zhHans] {
+            let alone = headerSubtitle("notAccepted", language)
+            XCTAssertFalse(alone.contains(t(.hlFrozenText, [:], language)), "no Issue is listed under it: \(alone)")
+            XCTAssertTrue(alone.hasSuffix(t(.hlFrozenSelf, [:], language)), alone)
+            XCTAssertTrue(headerSubtitle("frozen", language).hasSuffix(t(.hlFrozenText, [:], language)), "an Issue is listed")
+        }
+    }
+
+    func testTheLocationWaitsForWhatIsActuallyThere() {
+        XCTAssertEqual(location(build(sample("connecting"), .overview)), t(.exWaitingHelper), "the page lists no Issue while connecting")
+        XCTAssertEqual(location(build(sample("frozen"), .overview)), t(.exNotChecked), "an Issue is listed")
+        XCTAssertEqual(location(build(sample("helperSilent"), .overview)), t(.exNotChecked), "the header names the problem")
+    }
+
+    func testRestartAdviceForOneAppSpeaksOfOne() {
+        var one = S.input(S.helper(apps: S.usualApps), restart: [S.chrome])
+        one.language = .en
+        var two = sample("needsRestart")
+        two.language = .en
+        func issueText(_ input: WindowInput03) -> String? {
+            guard let issues = section(build(input, .overview), "overview.issues") else { return nil }
+            for case .note(let note) in issues.rows where note.id.hasPrefix("overview.todo.") { return note.text }
+            return nil
+        }
+        XCTAssertEqual(issueText(one), t(.adRestartText_one))
+        XCTAssertEqual(issueText(two), t(.adRestartText_other))
+        one.language = .zhHans
+        XCTAssertEqual(issueText(one), t(.adRestartText_one, [:], .zhHans))
+    }
+
+    func testAFixThatIsNotNeededIsNotCountedAsApplied() {
+        let content = build(sample("ipv6NotNeeded"), .overview)
+        guard let fixes = section(content, "overview.fixes"), case .summary(let summary)? = fixes.rows.first else {
+            return XCTFail("no Privacy Fixes summary")
+        }
+        let lines = checks(summary.rows)
+        let notNeeded = lines.filter { $0.markText == t(.fsNotNeeded) }
+        XCTAssertEqual(notNeeded.count, 1, "the sample has the IPv6 line that is not needed")
+        let done = lines.filter { $0.mark == .done && $0.markText != t(.fsNotNeeded) }.count
+        XCTAssertEqual(summary.value, t(.fixesSummary, ["done": String(done), "total": String(lines.count - 1)]))
+    }
+
+    func testTheWordsTheReviewFlagged() {
+        for key in [StringKey.exNotAccepted, .whyNotTaken, .dvNotTakenText] {
+            XCTAssertFalse(t(key).lowercased().contains("accept"), "\(key): \(t(key))")
+            XCTAssertFalse(t(key, [:], .zhHans).contains("接受"), "\(key): \(t(key, [:], .zhHans))")
+        }
+        XCTAssertFalse(t(.ntfRunningBody).contains("continue"))
+        XCTAssertFalse(t(.ntfRunningBody, [:], .zhHans).contains("继续"))
+        XCTAssertTrue(t(.updAbout).contains("Nothing that identifies your Mac is sent"), "as the Chinese says")
+        XCTAssertFalse(t(.rExitUnconfirmed).contains("network changed"), "the cause may be a start or a wake too")
+        XCTAssertEqual(t(.btnOpenLocation, [:], .zhHans), "前往定位服务", "打开 is the switch's verb: it read as turn it on")
+        XCTAssertEqual(t(.clLocked), "Can't be read (locked)")
+    }
+
     // MARK: Sheets
 
     func testASheetOpensClosesAndIsGoneWhenThePageChanges() {

@@ -940,7 +940,7 @@ struct Page {
             ])
         case .restartApps(let apps):
             // The why is the whole story: no ⓘ.
-            var made = note(.adRestartTitle, .adRestartText, [
+            var made = note(.adRestartTitle, apps.count == 1 ? .adRestartText_one : .adRestartText_other, [
                 ActionItem(id: base + ".restart", title: t(.btnRestartApps), action: .restartApps(apps), style: .prominent,
                            enabled: !headline.appsStopped),
             ], ["apps": list(apps.map(name))])

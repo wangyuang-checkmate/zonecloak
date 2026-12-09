@@ -15,7 +15,7 @@ extension Strings {
         case .updSection: return ("软件更新", "Software Update")
         case .updAbout:
             return ("从 GitHub 下载并校验签名，不发送可识别这台 Mac 的信息。安装无需密码。",
-                    "Updates are downloaded from GitHub and verified before they're installed. No password is needed.")
+                    "Updates are downloaded from GitHub and verified before they're installed. Nothing that identifies your Mac is sent. No password is needed.")
         case .updModeTitle: return ("有新版本时", "When an update is available")
         case .updModeAutomatic: return ("自动安装", "Install automatically")
         case .updModeNotify: return ("通知我", "Notify me")
