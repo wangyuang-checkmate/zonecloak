@@ -376,7 +376,6 @@ public enum StringKey: String, CaseIterable, Sendable {
     case wEnvRun
     case wEnvRunning
     case wEnvNothingFound
-    case wEnvFound
     case wEnvUnavailable
     case wLimitsBanner
     case wLimitsCheck
@@ -577,7 +576,6 @@ public enum StringKey: String, CaseIterable, Sendable {
     case fhRegion
     case fhIpconfig
     case chTitle
-    case chAbout
     case chWord
     case chHelperVisible
     case chLinkChangeTime
@@ -592,7 +590,6 @@ public enum StringKey: String, CaseIterable, Sendable {
     case stRunning
     case stFailed
     case stPassed
-    case stFound
     case stSIP
     case stZoneList
     case stResolver
@@ -613,12 +610,9 @@ public enum StringKey: String, CaseIterable, Sendable {
     case svUnknown
     case appsSub3
     case appsProtectedTitle
-    case appsNone3
     case appsNotYet
     case appsUnavailable
     case appsFreezeChildren
-    case appsFreezeChildrenDetail
-    case appsSwitchOffNeedsAdmin
     case appsRestartStatus
     case appsFull
     case appsFootnote3
@@ -627,7 +621,6 @@ public enum StringKey: String, CaseIterable, Sendable {
     case appsAlreadyProtected
     case appsOtherCopyProtected
     case pageNotInstalled
-    case zoneSub3
     case zoneAcceptedLabel
     case zoneNoneYet
     case zoneHowLabel
@@ -637,11 +630,8 @@ public enum StringKey: String, CaseIterable, Sendable {
     case zoneUnknown
     case zoneUnavailable
     case zoneManualTitle
-    case zoneManualAbout
-    case checkSub3
     case protectionTitle
     case protectionToggle
-    case protectionOnDetail
     case protectionOffDetail
     case settingsNotYet
     case settingsUnavailable
@@ -653,7 +643,6 @@ public enum StringKey: String, CaseIterable, Sendable {
     case uninstallText
     case uninstallElsewhere
     case quitAbout
-    case confirmRestartDetail3
     case confirmOffTitle
     case confirmOffText
     case confirmManualTitle
@@ -868,7 +857,6 @@ public enum StringKey: String, CaseIterable, Sendable {
     case abVersion
     case abVersionOnly
     case abTagline
-    case abAuthor
     case abCopyright
     case abLicense
     case abViewLicense
@@ -885,31 +873,21 @@ public enum StringKey: String, CaseIterable, Sendable {
     case abDone
     // MARK: end of About ZoneCloak
     // The two switches on the Settings page.
-    case autoTitle
     case autoNotifyToggle
-    case autoNotifyOnDetail
-    case autoNotifyOffDetail
     case autoRestartToggle
-    case autoRestartOnDetail
-    case autoRestartOffDetail
     // Adding several apps at once, and the first suggestions.
-    case appsSuggestTitle
     case appsSuggestAbout
     case appsSuggestBrowser
     case appsSuggestChat
     case appsSuggestAssistant
     case appsPickToggle
-    case btnProtectPicked
-    case btnAddPicked
     case btnAddOne
     case appsPickNone
     case appsPickTooMany
     case msgWorking
     // Following that resumes by itself.
     case zoneResumesBySelf
-    case appsSubFreeAdds
     case hlOffTextFree
-    case protectionOffDetailFree
 
     // (automation keys go above this line)
 
@@ -959,6 +937,78 @@ public enum StringKey: String, CaseIterable, Sendable {
     case whyNotTaken
     case whyZoneGuard
     case whyDaemonConnect
+    // 0.4.3, the other pages (StringsPages043.swift).
+    case ltVPNTunnel
+    case ltVPNProxyNotListening
+    case ltVPNOffline
+    case ltVPNNone
+    case ltVPNUnknown
+    case ltVPNProxyOnly
+    case ltVPNProxyRemote
+    case ltVPNAutomaticProxy
+    case ltIPv6None
+    case ltIPv6Tunnel
+    case ltIPv6Physical
+    case ltIPv6Unknown
+    case ltIPv6AddressPresent
+    case ltIPv6AddressAbsent
+    case ltDNSBound
+    case ltDNSPhysical
+    case ltDNSUnknown
+    case ltDNSLocal
+    case ltDNSNoRoute
+    case ltDNSFakeIP
+    case ltDNSTunnel
+    case ltZoneIsTarget
+    case ltZoneNotTarget
+    case ltZoneNoTarget
+    case ltZoneLinkUnusual
+    case ltCityNone
+    case ltCityOther
+    case ltCityUnreadable
+    case ltCitySame
+    case ltLocationOn
+    case ltLocationOff
+    case ltLocationUnknown
+    case ltAutomaticZoneMoot
+    case ltAutomaticZoneOn
+    case ltAutomaticZoneOff
+    case ltAutomaticZoneOldRecord
+    case ltAutomaticZoneUnknown
+    case ltComputerNamePersonal
+    case ltComputerNameGeneric
+    case ltComputerNameUnknown
+    case ltSIPOn
+    case ltSIPOff
+    case ltSIPUnknown
+    case appsStatePaused
+    case appsStateNotRunning
+    case appsChildrenMarker
+    case appsChildrenInfo
+    case appsRemoveFootnote
+    case btnAddApps_one
+    case btnAddApps_other
+    case btnProtectApps_one
+    case btnProtectApps_other
+    case zoneFootnote
+    case checkLastRun
+    case checkCaption
+    case checksPassed_one
+    case checksPassed_other
+    case checkIssues_one
+    case checkIssues_other
+    case checkWarnings_one
+    case checkWarnings_other
+    case checkFound
+    case chCount_one
+    case chCount_other
+    case autoRestartCaption
+    case regionCaption
+    case btnUninstall
+    case btnQuitEllipsis
+    case confirmRestartDetail_one
+    case confirmRestartDetail_other
+    case abNotices
     // (0.4.3 keys go above this line)
 }
 
@@ -1022,7 +1072,7 @@ public enum Strings {
         case .externalInstances: return ("外部实例 {count} 个", "{count} external instance(s)")
         case .keepWarmPaused: return ("保温已暂停", "keep-warm paused")
 
-        case .actionRestart: return ("重启", "Restart")
+        case .actionRestart: return ("重新打开", "Restart")
         case .actionCancel: return ("取消", "Cancel")
         case .actionLaunch: return ("以该时区启动", "Start with this zone")
         case .actionRestartAll: return ("重启全部待处理 ({count})", "Restart all that need it ({count})")
@@ -1112,7 +1162,7 @@ public enum Strings {
         case .cliInvalidRequest: return ("请求无效：{reason}", "the request was not valid: {reason}")
         case .cliShuttingDown: return ("ZoneCloak 正在退出，请求没有执行", "ZoneCloak is quitting; the request was not carried out")
         case .cliDoctorUnavailable: return ("自检现在无法运行", "the self-check cannot run right now")
-        case .confirmRestartMessage: return ("重启 {apps}？", "Restart {apps}?")
+        case .confirmRestartMessage: return ("重新打开 {apps}？", "Restart {apps}?")
         case .confirmRestartDetail:
             return ("应用会先退出，再带着应有的时区重新打开。隐私窗口、未提交的表单、进行中的下载和通话可能丢失。",
                     "The app quits and is reopened with the zone it should have. Private windows, unsent forms, downloads and calls in progress may be lost.")
@@ -1209,9 +1259,9 @@ public enum Strings {
     private static func pages(_ key: StringKey) -> (zh: String, en: String) {
         switch key {
         case .wNavOverview: return ("概览", "Overview")
-        case .wNavApps: return ("应用", "Apps")
+        case .wNavApps: return ("App", "Apps")
         case .wNavZone: return ("时区", "Time Zone")
-        case .wNavCheck: return ("自检", "Self-check")
+        case .wNavCheck: return ("隐私检查", "Privacy Check")
         case .wNavSettings: return ("设置", "Settings")
         case .wSwitchOn: return ("保护已开启", "Protection is on")
         case .wSwitchOff: return ("保护已关闭", "Protection is off")
@@ -1253,7 +1303,7 @@ public enum Strings {
         case .wStepCheck: return ("运行一次自检", "Run the self-check once")
         case .wDone: return ("已完成", "Done")
         case .wTodo: return ("待办", "To do")
-        case .wAddApps: return ("添加应用…", "Add Apps…")
+        case .wAddApps: return ("添加 App…", "Add Apps…")
         case .wManaged: return ("受管的应用", "Managed apps")
         case .wManageApps: return ("管理应用…", "Manage Apps…")
         case .wNotInApplications: return ("ZoneCloak 没有在“应用程序”文件夹里运行，登录时启动和自检可能不可靠。请用发布页上的安装命令安装一次。", "ZoneCloak is not running from the Applications folder; starting at login and the self-check may be unreliable. Install it once with the command on the releases page.")
@@ -1274,21 +1324,23 @@ public enum Strings {
         case .wAwaitingStatus: return ("已被 ZoneCloak 退出，尚未重开", "quit by ZoneCloak, not reopened yet")
         case .wRemove: return ("移除", "Remove")
         case .wAdd: return ("添加", "Add")
-        case .wAddSection: return ("添加应用", "Add an app")
-        case .wAppSearch: return ("搜索已安装的应用", "Search installed apps")
-        case .wOtherApp: return ("其他…", "Other…")
-        case .wNoAppMatch: return ("没有匹配的应用。点“其他…”可以从磁盘上选。", "No app matches. “Other…” lets you pick one from disk.")
-        case .wMoreApps: return ("还有 {count} 个，输入名字查找。", "{count} more; type a name to find them.")
+        case .wAddSection: return ("添加 App", "Add Apps")
+        case .wAppSearch: return ("搜索", "Search")
+        case .wOtherApp: return ("选择其他 App…", "Choose Other App…")
+        case .wNoAppMatch: return ("没有匹配的 App。可以点按“选择其他 App…”从磁盘上选择。", "No apps match. Use Choose Other App… to pick one from disk.")
+        case .wMoreApps: return ("还有 {count} 个，输入名称查找。", "{count} more. Type a name to find them.")
         case .wRuleFootnote:
             return ("规则在 ZoneCloak 下一次启动或重启该应用时生效。在那之前，已在运行的应用保持它现有的时区，从别处（程序坞、链接）启动的用的是真实时区。",
                     "A rule applies when ZoneCloak next starts or restarts the app. Until then an app that is already running keeps the zone it has, and one started elsewhere (the Dock, a link) runs in the real zone.")
-        case .wRunning: return ("正在运行", "running")
+        case .wRunning: return ("运行中", "Running")
         case .wZoneSub: return ("设为“跟随目标时区”的应用，由 ZoneCloak 启动或重启时用的就是这个时区。", "Apps set to follow the target zone get this zone when ZoneCloak starts or restarts them.")
         case .wZonePickingFor: return ("正在为 {app} 选择固定时区。选中后只影响这个应用。", "Choosing the zone {app} always uses. It affects this app only.")
-        case .wZoneSearch: return ("按城市或时区名搜索，如 东京、Tokyo、Asia/Tokyo", "Search by city or zone name, such as Tokyo or Asia/Tokyo")
+        case .wZoneSearch: return ("搜索城市或时区", "Search")
         case .wZoneCommon: return ("常用", "Common")
         case .wZoneResults: return ("搜索结果", "Results")
-        case .wNoZoneMatch: return ("没有找到“{query}”。试试城市的英文名，或 Asia/Tokyo 这样的时区名。", "Nothing found for “{query}”. Try the English name of a city, or a zone name such as Asia/Tokyo.")
+        case .wNoZoneMatch:
+            return ("没有找到“{query}”。请试试城市的英文名，或 Asia/Tokyo 这样的时区 ID。",
+                    "Nothing found for “{query}”. Try a city's English name or a time zone ID such as Asia/Tokyo.")
         case .wCurrent: return ("当前", "Current")
         case .wCheckSub: return ("检查时区在这台 Mac 上是否真的生效。", "Checks whether the zone really takes effect on this Mac.")
         case .wCheckAbout: return ("自检会把 ZoneCloak 自带的小程序实际启动几次，看它读到的时区对不对。它不会退出或重启你的应用。", "The self-check starts ZoneCloak's own small helper a few times and looks at the zone it reads. It never quits or restarts your apps.")
@@ -1303,7 +1355,7 @@ public enum Strings {
         case .wCheckFailed: return ("有检查没有通过，见下。", "Some checks did not pass; see below.")
         case .wCheckAboveTested: return ("这台 Mac 的系统高于测试过的最高版本（{tested}）。把报告发给开发者，有助于确认兼容性。", "This Mac's system is newer than the newest one tested ({tested}). Sending the report to the developer helps to confirm that it works.")
         case .wCheckUnavailable: return ("自检没有完成：{reason}", "The self-check did not finish: {reason}")
-        case .wCopyReport: return ("拷贝报告", "Copy the Report")
+        case .wCopyReport: return ("拷贝报告", "Copy Report")
         case .wReportCopied:
             return ("报告已拷贝。60 秒后剪贴板会被清空，请尽快粘贴。", "The report is on the clipboard. It is cleared after 60 seconds, so paste it soon.")
         case .wReport: return ("报告全文", "The report")
@@ -1314,7 +1366,7 @@ public enum Strings {
         case .wRestoreSection: return ("还原", "Restoring")
         case .wRestoreText: return ("撤销 ZoneCloak 在它自己的文件之外做过的每一处改动，并关闭保护。应用的规则保留。", "Undoes every change ZoneCloak made outside its own files and switches protection off. The rules for apps are kept.")
         case .wRestoreButton: return ("全部还原…", "Restore Everything…")
-        case .wAbout: return ("关于", "About")
+        case .wAbout: return ("关于", "About ZoneCloak")
         case .wVersion: return ("版本", "Version")
         case .wUpdateText: return ("更新或卸载：到发布页找到对应的命令，在“终端”里运行一次。", "To update or uninstall: find the command on the releases page and run it once in Terminal.")
         case .wOpenReleases: return ("查看发布页", "View Releases")
@@ -1359,10 +1411,10 @@ public enum Strings {
     // swiftlint:disable:next cyclomatic_complexity function_body_length
     private static func environment(_ key: StringKey) -> (zh: String, en: String) {
         switch key {
-        case .envVerdictGood: return ("正常", "OK")
-        case .envVerdictInfo: return ("说明", "Note")
-        case .envVerdictAttention: return ("注意", "Look")
-        case .envVerdictProblem: return ("问题", "Problem")
+        case .envVerdictGood: return ("正常", "Passed")
+        case .envVerdictInfo: return ("提示", "Info")
+        case .envVerdictAttention: return ("留意", "Warning")
+        case .envVerdictProblem: return ("问题", "Issue")
         case .envReportTitle: return ("ZoneCloak {version} 环境检查 · macOS {os}", "ZoneCloak {version} environment check · macOS {os}")
         case .envReportPrivacy:
             return ("报告只写结论，不含时区名、城市、电脑名称和任何地址。", "The report holds conclusions only: no zone names, cities, computer names or addresses.")
@@ -1512,15 +1564,12 @@ public enum Strings {
         case .envSIPUnknown:
             return ("系统完整性保护（SIP）：读不到，或只开了一部分。", "System Integrity Protection: unreadable, or only partly on.")
 
-        case .wEnvSection: return ("环境检查", "Environment Check")
-        case .wEnvAbout:
-            return ("只读检查：不需要管理员权限，不向外发出任何请求。看的是这台 Mac 让其他应用看到的东西：流量走不走 VPN、IPv6 与 DNS、系统时区、系统记下的城市、定位服务、电脑名称。报告只写结论，不含时区名、城市和地址。",
-                    "A read-only check: it needs no administrator rights and sends nothing out of this Mac. It looks at what this Mac shows other apps: whether traffic goes through the VPN, IPv6 and DNS, the system zone, the city the system keeps, Location Services, the computer's name. The report holds conclusions only: no zone names, cities or addresses.")
-        case .wEnvRun: return ("检查环境", "Check Environment")
+        case .wEnvSection: return ("泄漏检测", "Leak Test")
+        case .wEnvAbout: return ("查看你的 Mac 向 App 和网站透露了什么。", "See what your Mac reveals to apps and websites.")
+        case .wEnvRun: return ("开始检查", "Run Check")
         case .wEnvRunning: return ("正在检查…", "Checking…")
-        case .wEnvNothingFound: return ("没有发现问题。", "Nothing to fix was found.")
-        case .wEnvFound: return ("问题 {problems} 个，需要注意 {attention} 处。", "Problems: {problems} · To look at: {attention}")
-        case .wEnvUnavailable: return ("环境检查没有完成：{reason}", "The environment check did not finish: {reason}")
+        case .wEnvNothingFound: return ("未发现问题", "No issues found")
+        case .wEnvUnavailable: return ("检查未完成：{reason}", "The check didn't finish: {reason}")
         case .wLimitsBanner:
             return ("0.2 版的局限：只有经 ZoneCloak 启动的应用带着目标时区，从程序坞、访达或链接打开的先用系统时区；应用自己也能看出时区被改过。0.3.0 之前，最稳妥的是手动把系统时区设成 VPN 所在地，并关掉自动设定时区和定位服务。“环境检查”会逐项核对。",
                     "Limits of version 0.2: only apps started by ZoneCloak get the target zone; apps opened from the Dock, Finder or a link start with the system zone, and an app can tell that its zone was changed. Until 0.3.0 the safe course is to set the system zone to the VPN's location by hand and to turn off automatic time zone and Location Services. The environment check goes through these one by one.")
@@ -1660,15 +1709,14 @@ public enum Strings {
         case .btnApplyFix: return ("应用…", "Apply…")
         case .btnRemoveApp: return ("移除…", "Remove…")
         case .btnAddApp: return ("添加…", "Add…")
-        case .btnCopyCommand: return ("拷贝命令", "Copy the Command")
+        case .btnCopyCommand: return ("拷贝命令", "Copy Command")
         case .btnOpenTerminal: return ("打开终端", "Open Terminal")
         case .btnOpenOverview: return ("打开“概览”", "Open the Overview")
         case .btnGotIt: return ("知道了", "Got It")
         case .btnTurnOn: return ("打开保护", "Turn On")
         case .btnSwitchOff: return ("关闭保护", "Turn Off Protection")
         case .btnSwitchOffEllipsis: return ("关闭保护…", "Turn Off Protection…")
-        case .btnSetByHand: return ("手动设定", "Set by Hand")
-
+        case .btnSetByHand: return ("手动设定", "Set Manually")
         case .exitTitle: return ("VPN 出口", "VPN Location")
         case .exitZoneLabel: return ("VPN 出口", "VPN location")
         case .exitStateLabel: return ("状态", "State")
@@ -1767,9 +1815,8 @@ public enum Strings {
         case .fhRegion: return ("系统设置 > 通用 > 语言与地区：把地区改成 VPN 出口所在的地区。", "System Settings > General > Language & Region: choose the region of the VPN exit.")
         case .fhIpconfig: return ("系统设置里改不了；除非有程序打开它，否则它是关着的。", "System Settings cannot change it; it stays off unless a program turns it on.")
 
-        case .chTitle: return ("这台 Mac 上藏不住的", "Cannot be hidden on this Mac")
-        case .chAbout: return ("无论 ZoneCloak 怎么做，这台 Mac 都会让其他应用看到的：", "What this Mac shows other apps, whatever ZoneCloak does:")
-        case .chWord: return ("说明", "Note")
+        case .chTitle: return ("无法隐藏的痕迹", "What ZoneCloak Can't Hide")
+        case .chWord: return ("提示", "Info")
         case .chHelperVisible:
             return ("任何应用都能看出装了一个系统助手并且在运行（它的后台项目和进程）。",
                     "Any app can see that a system helper is installed and running (its background item and its process).")
@@ -1786,22 +1833,19 @@ public enum Strings {
             return ("某个受保护应用的网页内容在系统助手冻结不到的地方运行：应用冻结时它仍在运行。",
                     "Web content of a protected app runs where the helper cannot freeze it: it keeps running while the app is frozen.")
 
-        case .stTitle: return ("系统助手自检", "Self-test of the system helper")
-        case .stAbout:
-            return ("只读：系统助手查看它在这台 Mac 上读得到什么（系统完整性保护、时区列表、谁在回答 DNS、Preboot 上的时区副本、定位服务、自动设定时区、ZoneCloak 的签名方式）。它不改动任何东西。",
-                    "Read-only: the system helper looks at what it can read on this Mac (System Integrity Protection, the list of time zones, who answers DNS, the Preboot copy of the zone, Location Services, the automatic time zone, how ZoneCloak is signed). It changes nothing.")
-        case .stRun: return ("运行自检", "Run the Self-check")
+        case .stTitle: return ("助手诊断", "Helper Diagnostics")
+        case .stAbout: return ("由助手读取你的 Mac 上的系统设置。只读，不做任何更改。", "The helper reads your Mac's system settings. Read-only, nothing is changed.")
+        case .stRun: return ("运行诊断", "Run Diagnostics")
         case .stRunning: return ("正在检查…", "Checking…")
-        case .stFailed: return ("自检没有结果：系统助手没有应答。", "The self-test gave no result: the system helper did not answer.")
-        case .stPassed: return ("没有发现问题。", "Nothing to fix was found.")
-        case .stFound: return ("需要注意 {count} 处。", "To look at: {count}")
+        case .stFailed: return ("诊断没有结果：助手无响应。", "Diagnostics gave no result. The helper isn't responding.")
+        case .stPassed: return ("未发现问题", "No issues found")
         case .stSIP: return ("系统完整性保护", "System Integrity Protection")
-        case .stZoneList: return ("系统的时区列表", "The system's list of time zones")
-        case .stResolver: return ("谁在回答这台 Mac 的 DNS", "Who answers DNS on this Mac")
-        case .stPreboot: return ("Preboot 上的时区副本", "The Preboot copy of the time zone")
-        case .stLocation: return ("定位服务（由系统助手读取）", "Location Services, read by the helper")
-        case .stAutoZone: return ("自动设定时区（由系统助手读取）", "Automatic time zone, read by the helper")
-        case .stSigning: return ("ZoneCloak 的签名方式", "How ZoneCloak is signed")
+        case .stZoneList: return ("系统时区列表", "Time zone list")
+        case .stResolver: return ("本机 DNS 服务", "DNS service on your Mac")
+        case .stPreboot: return ("Preboot 中的时区副本", "Time zone copy in Preboot")
+        case .stLocation: return ("定位服务", "Location Services")
+        case .stAutoZone: return ("自动设定时区", "Automatic time zone")
+        case .stSigning: return ("ZoneCloak 的签名", "ZoneCloak's signature")
         case .sdSIP:
             return ("它关着或只开了一部分：系统助手在这台 Mac 上能改的，和开着它的 Mac 上不一样。",
                     "It is off or only partly on: what the helper may change on this Mac is not what it may change on a Mac where it is on.")
@@ -1819,119 +1863,82 @@ public enum Strings {
         case .sdSigning:
             return ("这份 ZoneCloak 的签名方式不符合安装程序的要求：请重新安装。",
                     "This copy of ZoneCloak is not signed the way the installer requires: install it again.")
-        case .svPass: return ("正常", "OK")
-        case .svAttention: return ("注意", "Look")
-        case .svFail: return ("问题", "Problem")
+        case .svPass: return ("正常", "Passed")
+        case .svAttention: return ("留意", "Warning")
+        case .svFail: return ("问题", "Issue")
         case .svUnknown: return ("未知", "Unknown")
-
         case .appsSub3:
             return ("只要 VPN 出口没有核实，ZoneCloak 就冻结这些应用。修改这个列表都需要管理员批准。",
                     "The apps ZoneCloak freezes whenever the VPN exit is not verified. Every change to this list needs an administrator's approval.")
-        case .appsProtectedTitle: return ("受保护的应用", "Protected apps")
-        case .appsNone3:
-            return ("还没有受保护的应用。把浏览器和其他不能暴露你位置的应用加进来。",
-                    "No app is protected yet. Add the browsers and other apps that must not show where you are.")
-        case .appsNotYet: return ("系统助手还没有应答：受保护的列表由它保存。", "The system helper has not answered yet: it keeps the protected list.")
+        case .appsProtectedTitle: return ("受保护的 App", "Protected Apps")
+        case .appsNotYet: return ("助手尚未响应。受保护的列表由助手保存。", "The helper hasn't responded yet. It keeps the list of protected apps.")
         case .appsUnavailable:
-            return ("系统助手没有应答：这是它最后给出的列表，在它重新应答之前无法修改。",
-                    "The system helper does not answer: this is the last list it gave, and it cannot be changed until the helper answers again.")
-        case .appsFreezeChildren: return ("一并冻结它启动的程序", "Also freeze programs it starts")
-        case .appsFreezeChildrenDetail:
-            // As `FreezeScope` decides: off, the app's own processes, the members of its coalition
-            // (programs the app starts share it, a terminal's tools included) and the children
-            // whose executable cannot be read; on, also every child outside a known coalition,
-            // whatever it runs; a program under /usr, /bin or /sbin (a shell, ssh) is never
-            // stopped, and the switch adds no program of the system at all.
-            return ("关：冻结这个应用本身和系统算作它一部分的进程（通常已包括它启动的程序，例如在终端里运行的工具），以及它启动的、认不出来路的程序。开：系统没说明归属的、它启动的程序也一并冻结。这个开关从不冻结系统自带的程序（如 shell、ssh）。",
-                    "Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.")
-        case .appsSwitchOffNeedsAdmin: return ("关掉开关需要管理员批准。", "Turning a switch off needs an administrator's approval.")
-        case .appsRestartStatus: return ("重启后才会用上新时区", "restart it to pick up the zone")
-        case .appsFull: return ("列表已满：系统助手最多接受 {count} 个应用。", "The list is full: the system helper takes {count} apps at most.")
+            return ("助手无响应。这是它上次给出的列表，暂时无法更改。",
+                    "The helper isn't responding. This is the last list it gave, and it can't be changed for now.")
+        case .appsFreezeChildren: return ("同时暂停由它打开的程序", "Include helper processes")
+        case .appsRestartStatus: return ("仍在使用旧时区", "Still on the old time zone")
+        case .appsFull: return ("列表已满，最多可保护 {count} 个 App。", "The list is full. Up to {count} apps can be protected.")
         case .appsFootnote3:
-            return ("ZoneCloak 保护“应用程序”文件夹、你自己的“应用程序”文件夹里的应用，以及 Apple 自带的应用（Safari、邮件……）。它从不冻结自己、VPN 客户端、访达和系统设置。",
-                    "ZoneCloak protects apps in /Applications, in your own Applications folder and Apple's own apps (Safari, Mail…). It never freezes itself, a VPN client, Finder or System Settings.")
-        case .appsOffBanner: return ("保护已关闭：无论 VPN 状态如何，这些应用都不会被冻结。", "Protection is off: these apps are not frozen, whatever the VPN does.")
+            return ("可保护“应用程序”文件夹中的 App。ZoneCloak、VPN 客户端、访达和系统设置除外。",
+                    "Apps in an Applications folder can be protected, except ZoneCloak, VPN clients, Finder and System Settings.")
+        case .appsOffBanner: return ("保护已关闭。无论 VPN 状态如何，这些 App 都不会被暂停。", "Protection is off. These apps won't be paused, whatever the VPN does.")
         case .appsAlreadyProtected: return ("{app} 已经在受保护的列表里。", "{app} is protected already.")
         case .appsOtherCopyProtected:
             return ("受保护的是 {app} 的另一份：{path}。你选的这一份没有受到保护，而列表里每个应用只能有一份。要改为保护这一份，请先把 {app} 从列表里移除，再重新选择这一份。",
                     "A different copy of {app} is the protected one: {path}. The copy you chose is not protected, and only one copy of an app can be on the list. To protect this copy instead, remove {app} from the list first and then choose this copy again.")
         case .pageNotInstalled:
-            // One text for Apps, Time Zone, the self-check and Settings: what is missing on each
-            // of them is the helper's to do.
-            return ("这一份 ZoneCloak 还没有安装，所以没有系统助手：受保护的列表、时区和保护的开关都由系统助手负责。安装方法见“概览”页。",
-                    "This copy of ZoneCloak is not installed, so it has no system helper: the helper keeps the protected list, sets the time zone and switches the protection. The Overview says how to install it.")
+            return ("当前副本的 ZoneCloak 尚未安装，所以没有助手。受保护的列表、时区和保护开关都由助手负责。安装方法见“概览”。",
+                    "This copy of ZoneCloak is not installed, so it has no helper. The helper keeps the list of protected apps, sets the time zone and turns protection on and off. See Overview to install it.")
         case .appsCannotProtect:
             return ("{app} 不能加入保护：只有“应用程序”文件夹里的应用和 Apple 自带的应用可以，而且 VPN 客户端、访达、系统设置和 ZoneCloak 自己都不行。",
                     "{app} cannot be protected: only apps in an Applications folder and Apple's own apps can be, and never a VPN client, Finder, System Settings or ZoneCloak itself.")
 
-        case .zoneSub3:
-            return ("ZoneCloak 把系统时区设成 VPN 出口所在的时区。管理员也可以改为手动设定。",
-                    "ZoneCloak sets the system time zone to the zone of the VPN exit. An administrator can set it by hand instead.")
-        case .zoneAcceptedLabel: return ("ZoneCloak 设定的时区", "Zone set by ZoneCloak")
-        case .zoneNoneYet: return ("还没有：系统时区仍是这台 Mac 原来的", "None yet: the system time zone is still this Mac's own")
-        case .zoneHowLabel: return ("确定方式", "Chosen by")
-        case .zoneFollowing: return ("跟随 VPN 出口", "Following the VPN exit")
-        case .zoneStopped: return ("已停止跟随：一小时内出口所在地区变化太频繁", "Following stopped: the exit's region changed too often within an hour")
-        case .zoneManual: return ("由管理员手动设定", "Set by hand by an administrator")
-        case .zoneUnknown: return ("系统助手还没有应答：时区由它设定。", "The system helper has not answered yet: it sets the time zone.")
+        case .zoneAcceptedLabel: return ("当前时区", "Time zone")
+        case .zoneNoneYet: return ("尚未设定", "Not set yet")
+        case .zoneHowLabel: return ("设定方式", "Mode")
+        case .zoneFollowing: return ("自动（跟随 VPN 出口）", "Automatic (follows VPN location)")
+        case .zoneStopped: return ("已暂停跟随", "Following paused")
+        case .zoneManual: return ("手动", "Manual")
+        case .zoneUnknown: return ("助手尚未响应。时区由助手设定。", "The helper hasn't responded yet. It sets the time zone.")
         case .zoneUnavailable:
-            return ("系统助手没有应答：这是它最后说的情况，在它重新应答之前无法更改。",
-                    "The system helper does not answer: this is what it said last, and nothing can be changed until it answers again.")
-        case .zoneManualTitle: return ("手动设定时区", "Set the zone by hand")
-        case .zoneManualAbout:
-            return ("手动设定时区后就不再跟随出口：无论 VPN 状态如何，系统时区都是这个时区。受保护的应用仍然只在测得的出口核实后运行。这需要管理员批准。",
-                    "Setting the zone by hand stops following the exit: the system zone stays this zone whatever the VPN does. The protected apps still run only once a measured exit is verified. It needs an administrator.")
-        case .checkSub3:
-            return ("这台 Mac 让其他应用看到了什么、系统助手在这里读得到什么，以及哪些藏不住。",
-                    "What this Mac shows other apps, what the system helper can read here, and what cannot be hidden.")
-
+            return ("助手无响应。这是它上次给出的情况，暂时无法更改。",
+                    "The helper isn't responding. This is what it said last, and nothing can be changed for now.")
+        case .zoneManualTitle: return ("手动设定", "Set Manually")
         case .protectionTitle: return ("保护", "Protection")
-        case .protectionToggle: return ("VPN 未核实时冻结受保护的应用", "Freeze the protected apps while the VPN is not verified")
-        case .protectionOnDetail:
-            return ("已开启：只要 VPN 出口没有核实，系统助手就冻结受保护的应用。关闭需要管理员批准。",
-                    "On: the system helper freezes the protected apps whenever the VPN exit is not verified. Switching it off needs an administrator.")
+        case .protectionToggle: return ("VPN 出口未确认时暂停 App", "Pause protected apps when the VPN can't be verified")
         case .protectionOffDetail:
             return ("已关闭：无论 VPN 状态如何都不冻结任何应用，时区保持原样。开启需要管理员批准。",
                     "Off: nothing is frozen, whatever the VPN does, and the time zone is left as it is. Switching it on needs an administrator.")
-        case .settingsNotYet: return ("系统助手还没有应答；在它应答之前无法开关保护。", "The system helper has not answered yet; protection cannot be switched until it does.")
-        case .settingsUnavailable: return ("系统助手没有应答；在它重新应答之前无法开关保护。", "The system helper does not answer; protection cannot be switched until it answers again.")
-        case .regionTitle: return ("地区格式", "Region format")
+        case .settingsNotYet: return ("助手尚未响应，暂时无法打开或关闭保护。", "The helper hasn't responded yet, so protection can't be turned on or off.")
+        case .settingsUnavailable: return ("助手无响应，暂时无法打开或关闭保护。", "The helper isn't responding, so protection can't be turned on or off.")
+        case .regionTitle: return ("地区格式", "Region Format")
         case .regionNote:
-            return ("地区格式跟随 VPN 出口所在的国家：数字和日期格式、单位（摄氏或华氏、公制或英制）、每周的第一天，以及首选语言后面标的地区（如“英语（中国）”）都会随之改变；改变之前打开的应用可能要重启后才会换过来。语言本身保持不变，但有地区之分的语言（如英式英语、葡萄牙的葡萄牙语）在应用里可能显示成另一种。卸载 ZoneCloak 会恢复你原来的设置。",
-                    "Your region format follows the country of the VPN exit: number and date formats, units (°C or °F, metric or imperial), the first day of the week and the region your preferred languages name (as in \"English (China)\") change with it, and apps opened before the change may keep the old one until they restart. Your languages themselves stay as they are, though for a language with regional variants (British English, the Portuguese of Portugal) apps may show another variant. Uninstalling ZoneCloak puts your own settings back.")
-        case .regionNowLabel: return ("现在", "Now")
+            return ("包括数字和日期格式、单位（摄氏或华氏、公制或英制）、每周的第一天，以及首选语言后标注的地区。更改之前打开的 App 可能需要重新打开才会生效。",
+                    "This covers number and date formats, units (°C or °F, metric or imperial), the first day of the week and the region your preferred languages name. Apps opened before a change may need a restart to pick it up.")
+        case .regionNowLabel: return ("当前地区", "Current region")
         case .updateText3:
             return ("更新 ZoneCloak：在“终端”里运行发布页上的安装命令，它会请你输入一次密码。",
                     "To update ZoneCloak, run the install command from the releases page in Terminal; it asks for your password once.")
-        case .uninstallTitle: return ("卸载", "Uninstall")
+        case .uninstallTitle: return ("卸载 ZoneCloak", "Uninstall ZoneCloak")
         case .uninstallText:
-            return ("卸载会恢复 ZoneCloak 改过的东西（时区、各项修正、系统记下的城市）并移除系统助手。在“终端”里运行这条命令，它会请你输入一次密码。",
-                    "Uninstalling puts back what ZoneCloak changed (the time zone, the fixes, the stored city) and removes the system helper. Run this command in Terminal; it asks for your password once.")
+            return ("卸载会还原 ZoneCloak 更改过的设置并移除助手。请在终端中运行这条命令，它会询问一次密码。",
+                    "Uninstalling puts back what ZoneCloak changed and removes the helper. Run this command in Terminal. It asks for your password once.")
         case .uninstallElsewhere:
-            return ("这个版本没有注明发布位置：请到发布页找卸载命令。", "This build does not say where it was published: find the uninstall command on the releases page.")
-        case .quitAbout:
-            return ("退出并不会停止保护：系统几秒内会自动重新启动 ZoneCloak。要停止保护，请在上面关闭它。",
-                    "Quitting does not stop the protection: the system starts ZoneCloak again by itself within seconds. To stop the protection, switch it off above.")
-
-        case .confirmRestartDetail3:
-            return ("它们会正常退出再重新打开，然后重新读取系统时区。隐私窗口、未提交的表单、进行中的下载和通话可能丢失。",
-                    "They quit normally and open again, and then read the system time zone anew. Private windows, unsent forms, downloads and calls in progress may be lost.")
+            return ("此版本没有注明发布位置。请在发布页上查找卸载命令。",
+                    "This build doesn't say where it was published. Find the uninstall command on the releases page.")
+        case .quitAbout: return ("ZoneCloak 会自动重新打开。如需停止保护，请在上方关闭。", "ZoneCloak reopens automatically. To stop protection, turn it off above.")
         case .confirmOffTitle: return ("关闭保护？", "Turn Off Protection?")
         case .confirmOffText: return ("关闭后，即使 VPN 断开，App 也会继续运行并使用你的真实网络。", "If the VPN disconnects, protected apps will connect with your real IP address.")
-        case .confirmManualTitle: return ("手动把时区设为 {zone}？", "Set the time zone to {zone} by hand?")
+        case .confirmManualTitle: return ("将时区手动设为 {zone}？", "Set Time Zone to {zone}?")
         case .confirmManualText:
-            // What the lock does, as the Zone page says it: a zone set by hand is the system zone
-            // and nothing more. The apps run on a measured exit only (`LockExit`), and the helper
-            // refuses an unverified exit in the Mac's own zone before it looks at the manual zone.
-            return ("之后 ZoneCloak 不再跟随 VPN 出口：无论出口在哪里，系统时区都是这个时区。受保护的应用仍然只在测得的出口核实后运行；出口在这台 Mac 原来的时区里时，还要客户端表明检测经过了节点。需要管理员批准。",
-                    "ZoneCloak then stops following the VPN exit: the system time zone stays this zone wherever the exit is. The protected apps still run only once a measured exit is verified, and an exit in this Mac's own zone only when the VPN client shows that the check went through a node. An administrator has to approve.")
+            return ("时区将不再跟随 VPN 出口。受保护的 App 仍需出口确认后才会运行。",
+                    "Your time zone will stop following your VPN location. Protected apps still run only once your VPN location is verified.")
         case .confirmQuitText3:
-            return ("系统几秒内会自动重新启动 ZoneCloak：只要装着，它就一直运行。在它回来之前，受保护的应用可能会被冻结。要停止保护，请在“设置”里关闭（需要管理员批准）。",
-                    "The system starts ZoneCloak again by itself within seconds: it keeps running as long as it is installed. Until it is back, the protected apps may freeze. To stop the protection, switch it off in Settings (it needs an administrator).")
+            return ("系统会在几秒内重新打开 ZoneCloak。如需停止保护，请在“设置”中关闭。",
+                    "ZoneCloak reopens automatically in a few seconds. To stop protection, turn it off in Settings.")
         case .confirmQuitNotInstalled:
-            return ("这一份 ZoneCloak 还没有安装：它不改时区，也不冻结应用，所以退出它不会改变这台 Mac 上的任何东西。之后要再用，需要你自己重新打开它。",
-                    "This copy of ZoneCloak is not installed: it sets no time zone and freezes no app, so quitting it changes nothing on this Mac. It stays closed until you open it again.")
-
+            return ("当前副本尚未安装，它不修改时区，也不暂停 App，所以退出不会改变你的 Mac 上的任何设置。",
+                    "This copy of ZoneCloak isn't installed. It doesn't change your time zone or pause apps, so quitting changes nothing on your Mac.")
         case .msgWaitingAdmin: return ("正在等待管理员批准…", "Waiting for an administrator to approve…")
         case .msgNotAuthorized: return ("没有做任何更改：没有管理员批准。", "Nothing was changed: no administrator approved it.")
         case .msgRefused: return ("系统助手拒绝了这个请求；它不说明原因。", "The system helper turned the request down; it does not say why.")
@@ -2021,16 +2028,13 @@ extension Strings {
         case .abMenuItem: return ("关于 ZoneCloak", "About ZoneCloak")
         // The app menu's item opens a window of its own and asks nothing: no ellipsis, as in every Mac app.
         case .abAppMenuItem: return ("关于 ZoneCloak", "About ZoneCloak")
-        case .abVersion: return ("版本 {version}（{build}）", "Version {version} ({build})")
+        case .abVersion: return ("版本 {version} ({build})", "Version {version} ({build})")
         case .abVersionOnly: return ("版本 {version}", "Version {version}")
-        case .abTagline:
-            return ("让整台 Mac 的时区跟随 VPN 出口，守住你的位置隐私",
-                    "Your Mac's time zone follows your VPN exit, and your location stays private")
-        case .abAuthor: return ("由 王宇昂 设计与开发", "Designed and developed by WANG Yu'ang")
-        // Chinese punctuation around the Chinese name (`Strings03Tests`); the English line is the Info.plist's.
-        case .abCopyright: return ("© 2026 WANG Yu'ang（王宇昂）", "© 2026 WANG Yu'ang (王宇昂)")
+        case .abTagline: return ("让 Mac 的时区始终与 VPN 出口一致。", "Keeps your Mac's time zone in step with your VPN.")
+        // The footer of the About window, before " · " and the licence (0.4.3).
+        case .abCopyright: return ("© 2026 王宇昂", "© 2026 Wang Yu'ang")
         case .abLicense: return ("MIT 许可证", "MIT License")
-        case .abViewLicense: return ("查看许可证", "View License")
+        case .abViewLicense: return ("许可证", "License")
         case .abWebsite: return ("网站", "Website")
         case .abPrivacy: return ("隐私", "Privacy")
         case .abCheckForUpdates: return ("检查更新…", "Check for Updates…")
@@ -2053,8 +2057,8 @@ extension Strings {
             return ("找不到随 App 附带的许可证文件。ZoneCloak 以 MIT 许可证发布。",
                     "The license file that comes with the app could not be found. ZoneCloak is released under the MIT License.")
         case .abAcknowledgements:
-            return ("致谢：更新校验内置 Sigstore 项目公开的 Fulcio 证书与 Rekor 公钥；时区名称对照表取自 Unicode CLDR（Unicode 许可）。App 中没有第三方代码。",
-                    "Acknowledgements: update verification embeds the Sigstore project's public Fulcio certificates and Rekor key; the time zone name tables come from Unicode CLDR (Unicode License). The app contains no third-party code.")
+            return ("更新校验内置 Sigstore 项目公开的 Fulcio 证书与 Rekor 公钥；时区名称对照表取自 Unicode CLDR（Unicode 许可）。App 中没有第三方代码。",
+                    "Update verification embeds the Sigstore project's public Fulcio certificates and Rekor key. The time zone name tables come from Unicode CLDR (Unicode License). The app contains no third-party code.")
         case .abDone: return ("完成", "Done")
         default: return nil
         }

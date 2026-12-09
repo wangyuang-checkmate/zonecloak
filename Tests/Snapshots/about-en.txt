@@ -2,39 +2,37 @@
 # About ZoneCloak
 ZoneCloak
 Version 0.4.2 (412)
-Your Mac's time zone follows your VPN exit, and your location stays private
-Designed and developed by WANG Yu'ang
-© 2026 WANG Yu'ang (王宇昂)
-MIT License
+Keeps your Mac's time zone in step with your VPN.
 [Website] about.website → https://github.com/owner/zonecloak
-[View License] about.license
+[License] about.license
 [Privacy] about.privacy
-[Check for Updates…] about.updates
+[Check for Updates…] about.updates (command)
+© 2026 Wang Yu'ang · MIT License
 ## Privacy
 ZoneCloak has no account, no analytics and no crash reports: it collects nothing about you.
 To learn where your VPN exits, it asks public IP services (ipify, Cloudflare, ipinfo and others) for the exit's address and time zone, and only while traffic goes through the VPN: what they see is the VPN's exit.
 To check that DNS goes through the VPN, it may send one query for a made-up name to a DNS server on this Mac or reached through the VPN. It does not look for or connect to other devices on your network.
 Update checks go to GitHub and carry nothing that identifies this Mac. Automatic checks run only through the VPN; a check you ask for outside the VPN asks you first.
 Your VPN client's controller is read only on this Mac; node names and keys go nowhere else. Settings and logs stay on this Mac.
---
-Acknowledgements: update verification embeds the Sigstore project's public Fulcio certificates and Rekor key; the time zone name tables come from Unicode CLDR (Unicode License). The app contains no third-party code.
+## MIT License
+### Third-Party Notices
+Update verification embeds the Sigstore project's public Fulcio certificates and Rekor key. The time zone name tables come from Unicode CLDR (Unicode License). The app contains no third-party code.
 
 === development ===
 # About ZoneCloak
 ZoneCloak
 Version 0.4.2-dev
-Your Mac's time zone follows your VPN exit, and your location stays private
-Designed and developed by WANG Yu'ang
-© 2026 WANG Yu'ang (王宇昂)
-MIT License
-[View License] about.license
+Keeps your Mac's time zone in step with your VPN.
+[License] about.license
 [Privacy] about.privacy
-[Check for Updates…] about.updates (disabled)
+[Check for Updates…] about.updates (disabled) (command)
+© 2026 Wang Yu'ang · MIT License
 ## Privacy
 ZoneCloak has no account, no analytics and no crash reports: it collects nothing about you.
 To learn where your VPN exits, it asks public IP services (ipify, Cloudflare, ipinfo and others) for the exit's address and time zone, and only while traffic goes through the VPN: what they see is the VPN's exit.
 To check that DNS goes through the VPN, it may send one query for a made-up name to a DNS server on this Mac or reached through the VPN. It does not look for or connect to other devices on your network.
 Update checks go to GitHub and carry nothing that identifies this Mac. Automatic checks run only through the VPN; a check you ask for outside the VPN asks you first.
 Your VPN client's controller is read only on this Mac; node names and keys go nowhere else. Settings and logs stay on this Mac.
---
-Acknowledgements: update verification embeds the Sigstore project's public Fulcio certificates and Rekor key; the time zone name tables come from Unicode CLDR (Unicode License). The app contains no third-party code.
+## MIT License
+### Third-Party Notices
+Update verification embeds the Sigstore project's public Fulcio certificates and Rekor key. The time zone name tables come from Unicode CLDR (Unicode License). The app contains no third-party code.

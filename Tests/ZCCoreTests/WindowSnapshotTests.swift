@@ -21,6 +21,10 @@ final class WindowSnapshotTests: XCTestCase {
         for name in ["configured", "frozen"] {
             for page in WindowPage.allCases where page != WindowSamples.page(name) { all.append((name, page)) }
         }
+        // 0.4.3: the rows a state changes on the other pages (Restart on the Apps page, following
+        // paused, a copy that is not installed).
+        all += [("needsRestart", .apps), ("stoppedFollowing", .zone), ("notInstalled", .apps), ("notInstalled", .settings),
+                ("environmentFound", .settings)]
         return all
     }
 

@@ -35,7 +35,7 @@
 #   languages    the preferred languages' regions follow the exit (WebKit's navigator.languages in
 #                ZoneCloak's probe too), and the uninstaller puts them back
 #   selftest     the helper's read-only self-test, asked for with doctor: its verdicts on the
-#                Self-check page, one line per check
+#                Privacy Check page, one line per check
 #   follow       the agent confirms the exit through the client, the helper accepts it and moves the
 #                zone (the link, and the fixture sees it)
 #   freeze       the client's core stops: the fixture, Safari and Safari's WebKit processes are in
@@ -1135,19 +1135,20 @@ z3_languages() {
   [ "$bad" -eq 0 ]
 }
 
-# The helper's read-only self-test, asked for as a person does (doctor, or the button on the
-# Self-check page), and its result on that page: one line per check, never "no result".
+# The helper's read-only self-test, asked for as a person does (doctor, or Run Diagnostics on the
+# Privacy Check page), and its result on that page: one line per check (what passed folded and
+# indented under one row), never "no result".
 z3_selftest() {
   local said deadline=$((SECONDS + 30))
   said="$("$zc" doctor 2>&1)" || { echo "doctor: $said"; return 1; }
   echo "$said"
   until ZC_LANG=en "$zc" debug dump --page check --lang en >"$data/z3-selftest-page.txt" 2>&1 \
-        && grep -q -E '^\[(OK|Look)\] System Integrity Protection' "$data/z3-selftest-page.txt"; do
-    [ "$SECONDS" -lt "$deadline" ] || { echo "the Self-check page shows no result of the helper's self-test:"; cat "$data/z3-selftest-page.txt"; return 1; }
+        && grep -q -E '^ *\[(Passed|Warning)\] System Integrity Protection$' "$data/z3-selftest-page.txt"; do
+    [ "$SECONDS" -lt "$deadline" ] || { echo "the Privacy Check page shows no result of the helper's self-test:"; cat "$data/z3-selftest-page.txt"; return 1; }
     sleep 1
   done
-  grep -E '^\[(OK|Look|Problem|Unknown)\] ' "$data/z3-selftest-page.txt"
-  if grep -q "The self-test gave no result" "$data/z3-selftest-page.txt"; then echo "the page says the self-test gave no result"; return 1; fi
+  grep -E '^ *\[(Passed|Warning|Issue|Unknown)\] ' "$data/z3-selftest-page.txt"
+  if grep -q "Diagnostics gave no result" "$data/z3-selftest-page.txt"; then echo "the page says the self-test gave no result"; return 1; fi
 }
 
 z3_vpn() {

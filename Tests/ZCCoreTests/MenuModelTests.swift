@@ -25,7 +25,7 @@ final class MenuModelTests: XCTestCase {
             "---",
             "Chrome    已生效 · 已验证",
             "Safari    已生效 · 已注入",
-            "Slack    待重启    [重启]",
+            "Slack    待重启    [重新打开]",
             "Word    等待退出，退出后自动重开    [取消]",
             "Firefox    未运行    [以该时区启动]",
             "重启全部待处理 (1)",
@@ -105,7 +105,7 @@ final class MenuModelTests: XCTestCase {
         ], appNames: names)
         let items = MenuModel.build(input, language: .zhHans)
         // The restart is about the instances that are not right; the one that is stays.
-        XCTAssertEqual(MenuModel.render(items)[2], "Chrome    已生效 · 已注入 · 另有 2 个实例待处理 · 外部实例 1 个 · 保温已暂停    [重启]")
+        XCTAssertEqual(MenuModel.render(items)[2], "Chrome    已生效 · 已注入 · 另有 2 个实例待处理 · 外部实例 1 个 · 保温已暂停    [重新打开]")
         XCTAssertEqual(items[2].trailingCommand, .relaunch("com.google.Chrome"))
         XCTAssertTrue(items.contains { $0.command == .relaunchAll })
     }

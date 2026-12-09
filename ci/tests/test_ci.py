@@ -1446,7 +1446,7 @@ case "$1 ${2:-}" in
     esac ;;
   "debug dump")
     case " $* " in *" --sample confirm "*) echo "? Restart Google Chrome?"; exit 0 ;; esac
-    echo "Overview | Apps | Time Zone | Self-check | Settings"
+    echo "Overview | Apps | Time Zone | Privacy Check | Settings"
     case "$(page)-$(cat "$state/lang" 2>/dev/null || echo en)" in
       overview-en) echo "# Overview"; echo
                    echo "~ problem: ZoneCloak Is Not Installed"
@@ -1466,16 +1466,19 @@ case "$1 ${2:-}" in
                    esac ;;
       overview-zh) echo "# 概览" ;;
       apps-en)     echo "# Apps"; not_installed "it keeps the protected list." ;;
-      apps-zh)     echo "# 应用" ;;
+      apps-zh)     echo "# App" ;;
       zone-en)     echo "# Time Zone"; not_installed "it sets the time zone." ;;
       zone-zh)     echo "# 时区" ;;
-      check-en)    echo "# Self-check"
+      check-en)    echo "# Privacy Check"
                    if [ -f "$state/environment" ]; then
-                     echo "[OK] VPN: there is none."
-                     echo "[Note] System Integrity Protection: off."
+                     echo "[Issue] VPN isn't carrying your traffic"
+                     echo "  Traffic to the internet goes through Wi-Fi or Ethernet."
+                     echo "[Info] System Integrity Protection is on"
+                     echo "1 check passed ›"
+                     echo "  [Passed] DNS goes through the VPN"
                    fi
                    [ -f "$state/copied" ] && echo "The report is on the clipboard. It is cleared after 60 seconds, so paste it soon." ;;
-      check-zh)    echo "# 自检" ;;
+      check-zh)    echo "# 隐私检查" ;;
       settings-en) echo "# Settings"; not_installed "protection cannot be switched until it does."
                    if [ -n "${FAKE_UI_SETTINGS_AS_INSTALLED:-}" ]; then
                      echo "(on) Freeze the protected apps while the VPN is not verified —"

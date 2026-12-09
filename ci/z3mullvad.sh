@@ -55,7 +55,7 @@ mv_wait_state() {
 
 mv_daemon_pid() { pgrep -f "^$mv_daemon" | head -n 1; }
 
-# mv_window NAME  The window's Overview and Self-check pages as text: data/z3-mullvad-NAME-*.txt;
+# mv_window NAME  The window's Overview and Privacy Check pages as text: data/z3-mullvad-NAME-*.txt;
 # mv_dump_exit says whether both dumps exited 0.
 mv_window() {
   mv_dump_exit=0

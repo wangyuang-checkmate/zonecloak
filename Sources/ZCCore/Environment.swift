@@ -118,12 +118,20 @@ public struct EnvironmentLine: Equatable, Codable, Sendable {
     public var verdict: EnvironmentVerdict
     public var text: String
     public var advice: String?
+    /// A short title for the window's Privacy Check (0.4.3): "IPv6 bypasses the VPN". Not part
+    /// of the report or of its JSON, which keep the full text.
+    public var title: String?
 
-    public init(id: String, verdict: EnvironmentVerdict, text: String, advice: String? = nil) {
+    public init(id: String, verdict: EnvironmentVerdict, text: String, advice: String? = nil, title: String? = nil) {
         self.id = id
         self.verdict = verdict
         self.text = text
         self.advice = advice
+        self.title = title
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, verdict, text, advice
     }
 }
 
@@ -148,7 +156,7 @@ public enum EnvironmentCheck {
     public static func assess(_ facts: EnvironmentFacts, target: ZoneID?, language: Language) -> [EnvironmentLine] {
         func t(_ key: StringKey) -> String { Strings.text(key, language) }
         func line(_ id: String, _ verdict: EnvironmentVerdict, _ text: StringKey, _ advice: StringKey? = nil) -> EnvironmentLine {
-            EnvironmentLine(id: id, verdict: verdict, text: t(text), advice: advice.map(t))
+            EnvironmentLine(id: id, verdict: verdict, text: t(text), advice: advice.map(t), title: titleKey(text).map(t))
         }
         var lines: [EnvironmentLine] = []
 
@@ -277,6 +285,57 @@ public enum EnvironmentCheck {
         case .unknown: lines.append(line("sip", .info, .envSIPUnknown))
         }
         return lines
+    }
+
+    /// The short title of a conclusion, by the key of its text (0.4.3).
+    // swiftlint:disable:next cyclomatic_complexity function_body_length
+    static func titleKey(_ text: StringKey) -> StringKey? {
+        switch text {
+        case .envVPNTunnel, .dvEnvTunnel: return .ltVPNTunnel
+        case .envVPNProxyNotListening: return .ltVPNProxyNotListening
+        case .envVPNOffline: return .ltVPNOffline
+        case .envVPNNone: return .ltVPNNone
+        case .envVPNUnknown: return .ltVPNUnknown
+        case .envVPNProxyOnly: return .ltVPNProxyOnly
+        case .envVPNProxyRemote: return .ltVPNProxyRemote
+        case .envVPNAutomaticProxy: return .ltVPNAutomaticProxy
+        case .envIPv6None: return .ltIPv6None
+        case .envIPv6Tunnel: return .ltIPv6Tunnel
+        case .envIPv6Physical: return .ltIPv6Physical
+        case .envIPv6Unknown: return .ltIPv6Unknown
+        case .envIPv6AddressPresent: return .ltIPv6AddressPresent
+        case .envIPv6AddressAbsent: return .ltIPv6AddressAbsent
+        case .envDNSBound: return .ltDNSBound
+        case .envDNSPhysical: return .ltDNSPhysical
+        case .envDNSUnknown: return .ltDNSUnknown
+        case .envDNSLocal: return .ltDNSLocal
+        case .envDNSNoRoute: return .ltDNSNoRoute
+        case .envDNSFakeIP: return .ltDNSFakeIP
+        case .envDNSTunnel, .dvEnvDNSOwned: return .ltDNSTunnel
+        case .envZoneIsTarget: return .ltZoneIsTarget
+        case .envZoneNotTarget: return .ltZoneNotTarget
+        case .envZoneNoTarget: return .ltZoneNoTarget
+        case .envZoneLinkUnusual: return .ltZoneLinkUnusual
+        case .envCityNone: return .ltCityNone
+        case .envCityOther: return .ltCityOther
+        case .envCityUnreadable: return .ltCityUnreadable
+        case .envCitySame: return .ltCitySame
+        case .envLocationOn: return .ltLocationOn
+        case .envLocationOff: return .ltLocationOff
+        case .envLocationUnknown: return .ltLocationUnknown
+        case .envAutomaticZoneMoot: return .ltAutomaticZoneMoot
+        case .envAutomaticZoneOn: return .ltAutomaticZoneOn
+        case .envAutomaticZoneOff: return .ltAutomaticZoneOff
+        case .envAutomaticZoneOldRecord: return .ltAutomaticZoneOldRecord
+        case .envAutomaticZoneUnknown: return .ltAutomaticZoneUnknown
+        case .envComputerNamePersonal: return .ltComputerNamePersonal
+        case .envComputerNameGeneric: return .ltComputerNameGeneric
+        case .envComputerNameUnknown: return .ltComputerNameUnknown
+        case .envSIPOn: return .ltSIPOn
+        case .envSIPOff: return .ltSIPOff
+        case .envSIPUnknown: return .ltSIPUnknown
+        default: return nil
+        }
     }
 
     /// The word a verdict is written with in a text report.

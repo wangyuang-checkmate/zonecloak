@@ -156,8 +156,15 @@ final class DaemonVPNWindowTests: XCTestCase {
         XCTAssertTrue(build(mac, .en).render().contains(
             "  A protected app is excluded by split tunnelling in Mullvad VPN: its traffic does not go through the VPN."))
         // The Apps page marks the app.
-        XCTAssertTrue(build(mac, .zhHans, page: .apps).render().contains("Safari: 在 Mullvad VPN 的分流里被排除：流量不经过 VPN"))
-        XCTAssertTrue(build(mac, .en, page: .apps).render().contains("Safari: Excluded by split tunnelling in Mullvad VPN: not through the VPN"))
+        // The Apps page marks the app, on the row's second line.
+        for (language, said) in [(Language.zhHans, "在 Mullvad VPN 的分流里被排除：流量不经过 VPN"),
+                                 (.en, "Excluded by split tunnelling in Mullvad VPN: not through the VPN")] {
+            var marked: AppItem?
+            for case .app(let item) in build(mac, language, page: .apps).allRows where item.id == "apps.protected.com.apple.Safari" { marked = item }
+            XCTAssertEqual(marked?.detail, said, "\(language)")
+            XCTAssertEqual(marked?.tone, .attention)
+            XCTAssertTrue(build(mac, language, page: .apps).render().contains("  " + said))
+        }
     }
 
     func testAnUnreadableSplitTunnelListIsSaidToBeUnverifiedOnTheAppsPage() {
@@ -335,30 +342,43 @@ final class DaemonVPNWindowTests: XCTestCase {
         build(mac, language, page: .check).render()
     }
 
+    private func envLine(_ mac: DaemonVPNSim, _ language: Language, _ id: String) -> CheckLine? {
+        for case .check(let line) in build(mac, language, page: .check).allRows where line.id == id { return line }
+        return nil
+    }
+
     func testTheEnvironmentCheckSpeaksOfThisClientsSettings() {
         // Connected, the daemon behind port 53: the DNS on this Mac is in order, and said to be.
         let mac = sim()
         checked(mac)
         var zh = checkLines(mac, .zhHans)
         var en = checkLines(mac, .en)
-        XCTAssertTrue(zh.contains { $0.hasSuffix("VPN：去往互联网的流量走隧道网卡。") }, "\(zh)")
-        XCTAssertTrue(zh.contains { $0.hasSuffix("DNS：系统的 DNS 查询由 Mullvad VPN 在这台 Mac 上回答，并转发进它的隧道。") })
-        XCTAssertTrue(en.contains { $0.hasSuffix("DNS: the system's DNS queries are answered on this Mac by Mullvad VPN, which forwards them into its tunnel.") })
-        XCTAssertFalse(en.contains { $0.contains("→") && $0.contains("DNS") }, "nothing to do about DNS")
+        // The short title, and what it means behind it (the subject is the title's).
+        XCTAssertEqual(envLine(mac, .zhHans, "check.env.vpn")?.detail, "去往互联网的流量走隧道网卡。", "\(zh)")
+        XCTAssertEqual(envLine(mac, .zhHans, "check.env.dns")?.detail, "系统的 DNS 查询由 Mullvad VPN 在这台 Mac 上回答，并转发进它的隧道。")
+        XCTAssertEqual(envLine(mac, .en, "check.env.dns")?.detail,
+                       "The system's DNS queries are answered on this Mac by Mullvad VPN, which forwards them into its tunnel.",
+                       "nothing to do about DNS: no second line")
+        XCTAssertEqual(envLine(mac, .en, "check.env.dns")?.mark, .pass)
+        XCTAssertEqual(envLine(mac, .en, "check.env.dns")?.text, Strings.text(.ltDNSTunnel, .en))
+        XCTAssertTrue(zh.contains { $0.hasSuffix("去往互联网的流量走隧道网卡。") }, "\(zh)")
+        XCTAssertTrue(en.contains { $0.hasSuffix("The system's DNS queries are answered on this Mac by Mullvad VPN, which forwards them into its tunnel.") })
 
         // Another program behind port 53: the finding stands, with a step this client has.
         let foreign = sim { $0.listeners.append(ResolverListener(pid: 77, uid: 501, address: "0.0.0.0", udp: true, isClientCode: false)) }
         checked(foreign)
         zh = checkLines(foreign, .zhHans)
-        XCTAssertTrue(zh.contains("  → 在 Mullvad VPN 的设置里关掉“使用自定义 DNS 服务器”，并退出这台 Mac 上其他接管 DNS 的程序，让 DNS 由 Mullvad VPN 转发进隧道。"), "\(zh)")
+        XCTAssertTrue(envLine(foreign, .zhHans, "check.env.dns")?.detail?.hasSuffix(
+            "\n在 Mullvad VPN 的设置里关掉“使用自定义 DNS 服务器”，并退出这台 Mac 上其他接管 DNS 的程序，让 DNS 由 Mullvad VPN 转发进隧道。") == true, "\(zh)")
+        XCTAssertTrue(zh.contains("  在 Mullvad VPN 的设置里关掉“使用自定义 DNS 服务器”，并退出这台 Mac 上其他接管 DNS 的程序，让 DNS 由 Mullvad VPN 转发进隧道。"), "\(zh)")
 
         // Not connected: connect, in the client.
         let down = sim { $0.disconnect() }
         checked(down, route: .physical, dns: [.physical])
         zh = checkLines(down, .zhHans)
         en = checkLines(down, .en)
-        XCTAssertEqual(zh.filter { $0 == "  → 在 Mullvad VPN 里连接 VPN，让所有应用的流量都进入隧道。" }.count, 2, "\(zh)")
-        XCTAssertEqual(en.filter { $0 == "  → Connect the VPN in Mullvad VPN, so that every app's traffic enters the tunnel." }.count, 2)
+        XCTAssertEqual(zh.filter { $0 == "  在 Mullvad VPN 里连接 VPN，让所有应用的流量都进入隧道。" }.count, 2, "\(zh)")
+        XCTAssertEqual(en.filter { $0 == "  Connect the VPN in Mullvad VPN, so that every app's traffic enters the tunnel." }.count, 2)
 
         // In none of them: a TUN switch, a global mode, fake-IP.
         for mac in [mac, foreign, down] {

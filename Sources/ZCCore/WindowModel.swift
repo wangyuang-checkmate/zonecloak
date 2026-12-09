@@ -28,6 +28,8 @@ public struct WindowUIState: Equatable, Sendable {
     public var appQuery = ""
     /// An action that waits for the user's "yes".
     public var pending: WindowAction?
+    /// The section of the page that is showing as a sheet (0.4.3), by its `id`; `nil` for none.
+    public var sheet: String?
     /// A request that needs an administrator is out, and the helper's dialog may be showing. No
     /// second one starts before it is answered: it would be built from a protected list that the
     /// first may be about to change.
@@ -76,16 +78,13 @@ public enum WindowModel {
             (header, banners, sections) = (parts.header, parts.banners, parts.sections)
         case .apps:
             heading = page.t(.wNavApps)
-            subheading = page.t(.appsSubFreeAdds)
             sections = page.apps()
             if page.headline == .off { banners.append(page.offBanner(id: "banner.off", key: .appsOffBanner)) }
         case .zone:
             heading = page.t(.wNavZone)
-            subheading = page.t(.zoneSub3)
             sections = page.zone()
         case .check:
             heading = page.t(.wNavCheck)
-            subheading = page.t(.checkSub3)
             sections = page.check()
         case .settings:
             heading = page.t(.wNavSettings)
@@ -103,10 +102,12 @@ public enum WindowModel {
                         dismiss: ActionItem(id: "message.dismiss", title: page.t(.buttonOK), action: .dismissMessage,
                                             enabled: !ui.awaitingAdministrator))
         }
+        // A sheet shows only while the page has it.
+        let sheet = ui.sheet.flatMap { id in sections.contains { $0.id == id && $0.sheet } ? id : nil }
         return WindowContent(page: ui.page, navigation: page.navigation(), heading: heading, subheading: subheading,
                              banners: banners, sections: sections, message: message,
                              confirmation: ui.pending.flatMap { page.confirmation(for: $0) }, status: page.statusSummary(),
-                             header: header)
+                             header: header, sheet: sheet)
     }
 
     /// The page new versions are published on, from what the build says about where it came
@@ -220,6 +221,7 @@ public enum WindowModel {
     public static func closed(_ ui: inout WindowUIState) {
         ui.pending = nil
         ui.message = nil
+        ui.sheet = nil
     }
 
     /// Carries the action out as far as the window itself is concerned and returns what has to
@@ -275,9 +277,13 @@ public enum WindowModel {
         switch action {
         case .confirm, .dismissConfirmation:
             return []
+        case .showSheet(let id):
+            ui.sheet = id
+            return []
         case .go(let page):
             let before = ui.page
             ui.page = page
+            if page != before { ui.sheet = nil }
             // Coming to a page, not staying on it: its checks run by themselves when what they
             // last found is old (0.4.0).
             return page == before ? [] : pageOpened(page, input: input)
@@ -319,7 +325,7 @@ public enum WindowModel {
                 return []
             }
             let effects = admin(.setProtected(asSent(protected) + [ProtectedApp(bundleID: app, bundlePath: path)]))
-            if !effects.isEmpty { ui.appQuery = "" }
+            if !effects.isEmpty { (ui.appQuery, ui.sheet) = ("", nil) }
             return effects
         case .unprotect(let app):
             guard isListed(app) else { return [] }
@@ -376,7 +382,7 @@ public enum WindowModel {
                 return []
             }
             let effects = admin(.setProtected(asSent(protected) + picks.map { ProtectedApp(bundleID: $0.bundleID, bundlePath: $0.path) }))
-            if !effects.isEmpty { ui.appQuery = "" }
+            if !effects.isEmpty { (ui.appQuery, ui.sheet) = ("", nil) }
             return effects
         case .setNotifications(let on):
             var settings = input.automation
@@ -1142,418 +1148,6 @@ struct Page {
         }
     }
 
-    // MARK: Apps
-
-    /// The apps suggested while nothing is protected, ticked already, with the button that
-    /// protects what is ticked: on the Apps page, and on the Overview of a fresh install.
-    func suggestionRows() -> [WindowRow] {
-        let suggestions = WindowModel.suggestions(input)
-        let count = input.protectedApps.count
-        let canAdd = canAsk && count < HelperChannel.maxProtectedApps
-        let selection = WindowModel.selection(input, ui: ui)
-        let ticked = Set(selection.map { $0.bundleID.lowercased() })
-        let room = count + selection.count <= HelperChannel.maxProtectedApps
-        func tick(_ base: String, _ bundleID: BundleID, _ path: String) -> ToggleItem {
-            ToggleItem(id: base + ".pick", title: t(.appsPickToggle), isOn: ticked.contains(bundleID.lowercased()), enabled: canAdd,
-                       turnOn: .pick(bundleID, path: path, true), turnOff: .pick(bundleID, path: path, false))
-        }
-        var suggest: [WindowRow] = []
-        if !suggestions.isEmpty {
-            suggest.append(.note(NoteItem(id: "apps.suggest.about", text: t(.appsSuggestAbout))))
-            for app in suggestions {
-                guard let bundleID = app.bundleID else { continue }
-                let kind: StringKey
-                switch AppCatalog.suggestedKind(bundleID) {
-                case .browser?: kind = .appsSuggestBrowser
-                case .chat?: kind = .appsSuggestChat
-                case .assistant?, nil: kind = .appsSuggestAssistant
-                }
-                let base = "apps.suggest.\(bundleID)"
-                suggest.append(.app(AppItem(id: base, bundleID: bundleID, name: app.name, path: app.path, status: t(kind), tone: .neutral,
-                                            toggles: [tick(base, bundleID, app.path)])))
-            }
-            if !room {
-                suggest.append(.note(NoteItem(id: "apps.suggest.full", tone: .attention,
-                                              text: t(.appsPickTooMany, ["count": String(HelperChannel.maxProtectedApps)]))))
-            }
-            suggest.append(.actions(id: "apps.suggest.buttons", [
-                ActionItem(id: "apps.suggest.protect", title: t(.btnProtectPicked, ["count": String(selection.count)]), action: .protectPicked,
-                           style: .prominent, enabled: canAdd && !selection.isEmpty && room),
-            ]))
-        }
-
-        return suggest
-    }
-
-    func apps() -> [WindowSection] {
-        // By name, numbers by their value ("App 2" before "App 10").
-        let protected = input.protectedApps.sorted { a, b in
-            let order = ZoneCatalog.fold(name(a.bundleID)).compare(ZoneCatalog.fold(name(b.bundleID)), options: .numeric)
-            return order == .orderedSame ? a.bundleID < b.bundleID : order == .orderedAscending
-        }
-        var restart: Set<String> = []
-        for case .restartApps(let apps) in input.protection.whatToDo { restart.formUnion(apps.map { $0.lowercased() }) }
-        let stopped = headline.appsStopped
-        var rows: [WindowRow] = []
-        if notInstalled {
-            rows.append(.note(notInstalledNote(id: "apps.unavailable")))
-        } else if input.helper == nil {
-            rows.append(.note(NoteItem(id: "apps.unavailable", tone: .attention, text: t(.appsNotYet))))
-        } else if !input.helperAnswers {
-            rows.append(.note(NoteItem(id: "apps.unavailable", tone: .attention, text: t(.appsUnavailable))))
-        }
-        if let note = daemonAppsUnverified(id: "apps.split") { rows.append(.note(note)) }
-        for app in protected {
-            let base = "apps.protected.\(app.bundleID)"
-            let restarting = restart.contains(app.bundleID.lowercased())
-            var actions: [ActionItem] = []
-            if restarting {
-                // A stopped app cannot answer a request to quit.
-                actions.append(ActionItem(id: base + ".restart", title: t(.btnRestartApps), action: .restartApps([app.bundleID]), style: .prominent,
-                                          enabled: !stopped))
-            }
-            actions.append(ActionItem(id: base + ".remove", title: t(.btnRemoveApp), action: .unprotect(app.bundleID), enabled: canAsk))
-            let children = ToggleItem(id: base + ".children", title: t(.appsFreezeChildren), detail: t(.appsFreezeChildrenDetail),
-                                      isOn: app.includeForeignChildren, enabled: canAsk,
-                                      turnOn: .setFreezeChildren(app.bundleID, true), turnOff: .setFreezeChildren(app.bundleID, false))
-            // Excluded from the VPN's tunnel (split tunnelling) goes before "restart it".
-            let excluded = daemonAppStatus(app.bundleID)
-            rows.append(.app(AppItem(id: base, bundleID: app.bundleID, name: name(app.bundleID), path: app.bundlePath,
-                                     status: excluded ?? (restarting ? t(.appsRestartStatus) : ""),
-                                     tone: excluded != nil || restarting ? .attention : .neutral,
-                                     toggles: [children], actions: actions)))
-        }
-        if protected.isEmpty && input.helper != nil && !notInstalled {
-            rows.append(.note(NoteItem(id: "apps.none", text: t(.appsNone3))))
-        }
-
-        let full = protected.count >= HelperChannel.maxProtectedApps
-        let canAdd = canAsk && !full
-        let listed = Set(protected.map(\.bundleID))
-        let offered = AppCatalog.catalogue(input.installed, rules: listed).filter { app in
-            guard let bundleID = app.bundleID else { return false }
-            return !listed.contains { $0.lowercased() == bundleID.lowercased() }
-                && WindowModel.protectable(bundleID: bundleID, path: app.path, userHome: input.userHome)
-        }
-        // Several at once (0.4.0): every app offered has a tick, and one button sends all that are
-        // ticked in one request. While nothing is protected yet the browsers, chat and AI apps
-        // installed here are listed first, ticked already.
-        let selection = WindowModel.selection(input, ui: ui)
-        let ticked = Set(selection.map { $0.bundleID.lowercased() })
-        let room = protected.count + selection.count <= HelperChannel.maxProtectedApps
-        func tick(_ base: String, _ bundleID: BundleID, _ path: String) -> ToggleItem {
-            ToggleItem(id: base + ".pick", title: t(.appsPickToggle), isOn: ticked.contains(bundleID.lowercased()), enabled: canAdd,
-                       turnOn: .pick(bundleID, path: path, true), turnOff: .pick(bundleID, path: path, false))
-        }
-        let suggestions = WindowModel.suggestions(input)
-        let suggestedIDs = Set(suggestions.compactMap { $0.bundleID?.lowercased() })
-        let suggest = suggestionRows()
-
-        // What is ticked stays in sight, whatever is typed; a suggestion is shown above only.
-        let others = offered.filter { !suggestedIDs.contains($0.bundleID?.lowercased() ?? "") }
-        let matching = AppCatalog.filter(others, query: ui.appQuery)
-        let pickedFirst = others.filter { ticked.contains($0.bundleID?.lowercased() ?? "") }
-        let unticked = matching.filter { !ticked.contains($0.bundleID?.lowercased() ?? "") }
-        var add: [WindowRow] = [.search(SearchItem(id: "apps.search", field: .app, placeholder: t(.wAppSearch), text: ui.appQuery))]
-        if full {
-            add.append(.note(NoteItem(id: "apps.full", tone: .attention, text: t(.appsFull, ["count": String(HelperChannel.maxProtectedApps)]))))
-        }
-        for app in pickedFirst + unticked.prefix(WindowModel.candidateLimit) {
-            guard let bundleID = app.bundleID else { continue }
-            let base = "apps.add.\(bundleID)"
-            add.append(.app(AppItem(id: base, bundleID: bundleID, name: app.name, path: app.path,
-                                    status: app.isRunning ? t(.wRunning) : "", tone: .neutral, toggles: [tick(base, bundleID, app.path)],
-                                    actions: [ActionItem(id: base + ".add", title: t(.btnAddOne),
-                                                         action: .protect(bundleID, path: app.path), enabled: canAdd)])))
-        }
-        if matching.isEmpty, !ui.appQuery.trimmingCharacters(in: .whitespaces).isEmpty {
-            add.append(.note(NoteItem(id: "apps.add.none", text: t(.wNoAppMatch))))
-        } else if unticked.count > WindowModel.candidateLimit {
-            add.append(.note(NoteItem(id: "apps.add.more", text: t(.wMoreApps, ["count": String(unticked.count - WindowModel.candidateLimit)]))))
-        }
-        var buttons: [ActionItem] = []
-        // With suggestions showing, their button sends everything that is ticked.
-        if suggestions.isEmpty, !selection.isEmpty {
-            if !room {
-                add.append(.note(NoteItem(id: "apps.add.toomany", tone: .attention,
-                                          text: t(.appsPickTooMany, ["count": String(HelperChannel.maxProtectedApps)]))))
-            }
-            buttons.append(ActionItem(id: "apps.add.picked", title: t(.btnAddPicked, ["count": String(selection.count)]), action: .protectPicked,
-                                      style: .prominent, enabled: canAdd && room))
-        }
-        buttons.append(ActionItem(id: "apps.other", title: t(.wOtherApp), action: .pickOtherApp, enabled: canAdd))
-        add.append(.actions(id: "apps.add.buttons", buttons))
-        var sections = [
-            // Each switch says what it means right below it; what turning one off takes, once.
-            // Switching one on needs no administrator, switching it off does (`mergeProtected`:
-            // `.relaxed` is a weakening).
-            WindowSection(id: "apps.protected", title: t(.appsProtectedTitle), rows: rows,
-                          footnote: protected.isEmpty ? nil : t(.appsSwitchOffNeedsAdmin)),
-        ]
-        if !suggest.isEmpty { sections.append(WindowSection(id: "apps.suggest", title: t(.appsSuggestTitle), rows: suggest)) }
-        sections.append(WindowSection(id: "apps.add", title: t(.wAddSection), rows: add, footnote: t(.appsFootnote3)))
-        return sections
-    }
-
-    // MARK: Zone
-
-    func zone() -> [WindowSection] {
-        let helper = input.helper
-        let accepted = helper?.acceptedZone
-        var current: [WindowRow] = []
-        if notInstalled {
-            current.append(.note(notInstalledNote(id: "zone.unavailable")))
-        } else if helper == nil {
-            current.append(.note(NoteItem(id: "zone.unavailable", tone: .attention, text: t(.zoneUnknown))))
-        } else if !input.helperAnswers {
-            current.append(.note(NoteItem(id: "zone.unavailable", tone: .attention, text: t(.zoneUnavailable))))
-        }
-        if let helper = helper {
-            current.append(.value(ValueItem(id: "zone.accepted", label: t(.zoneAcceptedLabel),
-                                            value: accepted.map(zoneFull) ?? t(.zoneNoneYet), zone: accepted)))
-            let how: StringKey
-            switch helper.following {
-            case .following: how = .zoneFollowing
-            case .stopped: how = .zoneStopped
-            case .manual: how = .zoneManual
-            }
-            current.append(.value(ValueItem(id: "zone.how", label: t(.zoneHowLabel), value: t(how))))
-            // Since 0.4.0 the helper follows again by itself; the button is the quick way.
-            if helper.following == .stopped { current.append(.note(NoteItem(id: "zone.resumes", text: t(.zoneResumesBySelf)))) }
-            if helper.following != .following {
-                current.append(.actions(id: "zone.current.buttons", [
-                    ActionItem(id: "zone.follow", title: t(.btnFollowAgain), action: .followExit, style: .prominent, enabled: canAsk),
-                ]))
-            }
-        }
-        var sections = [WindowSection(id: "zone.current", title: t(.wCurrent), rows: current)]
-
-        let manual = helper?.following == .manual ? accepted : nil
-        func item(_ zone: ZoneID, _ label: String) -> WindowRow {
-            let selected = manual.map { ZoneCatalog.equivalent($0, zone) } ?? false
-            return .zone(ZoneItem(id: "zone.pick.\(WindowModel.zoneKey(zone))", title: label, detail: zoneLine(zone),
-                                  selected: selected, enabled: canAsk, action: .setManualZone(zone), zone: zone))
-        }
-        var rows: [WindowRow] = [
-            .note(NoteItem(id: "zone.manual.about", text: t(.zoneManualAbout))),
-            .search(SearchItem(id: "zone.search", field: .zone, placeholder: t(.wZoneSearch), text: ui.zoneQuery)),
-        ]
-        let query = ui.zoneQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-        if query.isEmpty {
-            rows.append(contentsOf: input.zones.common.map { item($0, ZoneCatalog.label(for: $0, language: language)) })
-        } else {
-            var matches = input.zones.search(query, limit: WindowModel.zoneLimit)
-            // A zone typed out in full is a hit, whatever the place table knows.
-            if matches.isEmpty, let exact = input.zones.canonicalize(query) {
-                matches = [ZoneMatch(zone: exact, label: ZoneCatalog.label(for: exact, language: language))]
-            }
-            if matches.isEmpty {
-                rows.append(.note(NoteItem(id: "zone.none", text: t(.wNoZoneMatch, ["query": query]))))
-            }
-            rows.append(contentsOf: matches.map { item($0.zone, $0.label) })
-        }
-        sections.append(WindowSection(id: "zone.manual", title: t(.zoneManualTitle), rows: rows))
-        return sections
-    }
-
-    // MARK: Check
-
-    func check() -> [WindowSection] {
-        // The environment check needs no helper. A copy that is not installed has no helper to
-        // test, and changed nothing on this Mac that could not be hidden.
-        if notInstalled {
-            return environmentSections() + [WindowSection(id: "check.selftest", title: t(.stTitle),
-                                                          rows: [.note(notInstalledNote(id: "check.selftest.unavailable"))])]
-        }
-        return environmentSections() + [selfTest()] + [daemonDiagnosticsSection()].compactMap { $0 } + [cannotHide()]
-    }
-
-    /// The environment check (0.2.1): conclusions only, worked out here from the facts in memory,
-    /// against the zone the helper set, so that they come in the window's language.
-    func environmentSections() -> [WindowSection] {
-        let running = input.environment == .running
-        var rows: [WindowRow] = [
-            .note(NoteItem(id: "check.env.about", text: t(.wEnvAbout))),
-            .actions(id: "check.env.buttons", [ActionItem(id: "check.env.run", title: t(.wEnvRun), action: .runEnvironmentCheck,
-                                                          style: .prominent, enabled: !running)]),
-        ]
-        if running { rows.append(.progress(id: "check.env.progress", text: t(.wEnvRunning))) }
-        switch input.environment {
-        case .never, .running:
-            break
-        case .failed(let reason):
-            rows.append(.note(NoteItem(id: "check.env.summary", tone: .problem, text: t(.wEnvUnavailable, ["reason": reason]))))
-        case .finished(let facts):
-            let lines = daemonEnvironment(EnvironmentCheck.assess(facts, target: WindowModel.environmentTarget(input), language: language))
-            let problems = lines.filter { $0.verdict == .problem }.count
-            let attention = lines.filter { $0.verdict == .attention }.count
-            rows.append(.note(NoteItem(id: "check.env.summary", tone: problems > 0 ? .problem : (attention > 0 ? .attention : .good),
-                                       text: problems + attention == 0
-                                           ? t(.wEnvNothingFound)
-                                           : t(.wEnvFound, ["problems": String(problems), "attention": String(attention)]))))
-            for line in lines {
-                let mark: CheckLine.Mark
-                switch line.verdict {
-                case .good: mark = .pass
-                case .info: mark = .info
-                case .attention: mark = .attention
-                case .problem: mark = .fail
-                }
-                rows.append(.check(CheckLine(id: "check.env.\(line.id)", mark: mark, markText: EnvironmentCheck.word(line.verdict, language),
-                                             text: line.text, detail: line.advice.map { "→ " + $0 })))
-            }
-            rows.append(.actions(id: "check.env.result.buttons", [
-                ActionItem(id: "check.env.copy", title: t(.wCopyReport), action: .copyEnvironmentReport, style: .prominent),
-            ]))
-        }
-        return [WindowSection(id: "check.env", title: t(.wEnvSection), rows: rows)]
-    }
-
-    static func selfTestKeys(_ check: SelfTestCheck) -> (title: StringKey, detail: StringKey) {
-        switch check {
-        case .systemIntegrity: return (.stSIP, .sdSIP)
-        case .zoneList: return (.stZoneList, .sdZoneList)
-        case .resolver: return (.stResolver, .sdResolver)
-        case .preboot: return (.stPreboot, .sdPreboot)
-        case .locationServices: return (.stLocation, .sdLocation)
-        case .automaticZone: return (.stAutoZone, .sdAutoZone)
-        case .agentSigning: return (.stSigning, .sdSigning)
-        }
-    }
-
-    func selfTest() -> WindowSection {
-        let running = input.selfTest == .running
-        var rows: [WindowRow] = [
-            .note(NoteItem(id: "check.selftest.about", text: t(.stAbout))),
-            .actions(id: "check.selftest.buttons", [ActionItem(id: "check.run", title: t(.stRun), action: .runSelfTest, style: .prominent,
-                                                               enabled: !running && input.helperAnswers)]),
-        ]
-        if running { rows.append(.progress(id: "check.selftest.progress", text: t(.stRunning))) }
-        switch input.selfTest {
-        case .never, .running:
-            break
-        case .failed:
-            rows.append(.note(NoteItem(id: "check.selftest.summary", tone: .problem, text: t(.stFailed))))
-        case .finished(let report):
-            let toLook = report.results.values.filter { $0 != .pass }.count
-            rows.append(.note(NoteItem(id: "check.selftest.summary", tone: report.passed ? .good : .attention,
-                                       text: report.passed ? t(.stPassed) : t(.stFound, ["count": String(toLook)]))))
-            for check in SelfTestCheck.allCases {
-                guard let verdict = report.results[check] else { continue }
-                let keys = Page.selfTestKeys(check)
-                let mark: CheckLine.Mark
-                let word: StringKey
-                switch verdict {
-                case .pass: (mark, word) = (.pass, .svPass)
-                case .attention: (mark, word) = (.attention, .svAttention)
-                case .fail: (mark, word) = (.fail, .svFail)
-                case .unknown: (mark, word) = (.unknown, .svUnknown)
-                }
-                rows.append(.check(CheckLine(id: "check.selftest.\(check.rawValue)", mark: mark, markText: t(word), text: t(keys.title),
-                                             detail: verdict == .pass ? nil : t(keys.detail))))
-            }
-        }
-        return WindowSection(id: "check.selftest", title: t(.stTitle), rows: rows)
-    }
-
-    static func cannotHideKey(_ item: CannotHide) -> StringKey {
-        switch item {
-        case .helperVisible: return .chHelperVisible
-        case .linkChangeTime: return .chLinkChangeTime
-        case .prebootStale: return .chPrebootStale
-        case .unifiedLogOffsets: return .chUnifiedLog
-        case .cityKeysReturned: return .chCityKeysReturned
-        case .locationServicesStillOn: return .chLocationStillOn
-        case .webContentNotFrozen: return .chWebContent
-        }
-    }
-
-    func cannotHide() -> WindowSection {
-        var rows: [WindowRow] = [.note(NoteItem(id: "check.cannothide.about", text: t(.chAbout)))]
-        for item in input.protection.cannotHide {
-            let id = "check.cannothide.\(item.rawValue)"
-            var action: ActionItem?
-            if item == .locationServicesStillOn {
-                action = ActionItem(id: id + ".settings", title: t(.btnOpenLocation), action: .openSettings(.locationServices))
-            }
-            rows.append(.check(CheckLine(id: id, mark: .info, markText: t(.chWord), text: t(Page.cannotHideKey(item)), action: action)))
-        }
-        return WindowSection(id: "check.cannothide", title: t(.chTitle), rows: rows)
-    }
-
-    // MARK: Settings
-
-    func settings() -> [WindowSection] {
-        var about: [WindowRow] = [
-            .value(ValueItem(id: "settings.version", label: t(.wVersion), value: input.version)),
-        ]
-        // "About ZoneCloak…" (0.4.2) beside the version, and the releases page. No way to the
-        // downloads while an update was refused as not the published build (`updateSection`).
-        var aboutButtons = [ActionItem(id: "settings.about.show", title: t(.abMenuItem), action: .showAbout)]
-        if !updateRefusedOnProvenance, let address = WindowModel.releasesAddress(repository: input.repository) {
-            aboutButtons.append(ActionItem(id: "settings.releases", title: t(.wOpenReleases), action: .openURL(address)))
-        }
-        about.append(.actions(id: "settings.about.buttons", aboutButtons))
-        let quit: WindowRow = .actions(id: "settings.quit.buttons", [ActionItem(id: "settings.quit", title: t(.wQuitButton), action: .quit)])
-        // Not installed: no switch (there is no protection it could show as on), no region that
-        // follows the exit (the agent makes none of its fixes), nothing to uninstall, and no word
-        // on the system starting ZoneCloak again (no launchd job does).
-        if notInstalled {
-            return [
-                WindowSection(id: "settings.protection", title: t(.protectionTitle), rows: [.note(notInstalledNote(id: "settings.unavailable"))]),
-                WindowSection(id: "settings.about", title: t(.wAbout), rows: about),
-                WindowSection(id: "settings.quit", rows: [quit]),
-            ]
-        }
-
-        var protection: [WindowRow] = []
-        if !input.helperAnswers {
-            protection.append(.note(NoteItem(id: "settings.unavailable", tone: .attention,
-                                             text: t(input.helper == nil ? .settingsNotYet : .settingsUnavailable))))
-        }
-        let on = input.protection.enabled
-        protection.append(.toggle(ToggleItem(id: "settings.enabled", title: t(.protectionToggle),
-                                             detail: t(on ? .protectionOnDetail : .protectionOffDetailFree), isOn: on, enabled: canAsk,
-                                             turnOn: .setEnabled(true), turnOff: .setEnabled(false))))
-
-        // What the agent does by itself: its own switches, no administrator.
-        let settings = input.automation
-        let automation: [WindowRow] = [
-            .toggle(ToggleItem(id: "settings.notify", title: t(.autoNotifyToggle),
-                               detail: t(settings.notifications ? .autoNotifyOnDetail : .autoNotifyOffDetail), isOn: settings.notifications,
-                               turnOn: .setNotifications(true), turnOff: .setNotifications(false))),
-            .toggle(ToggleItem(id: "settings.autorestart", title: t(.autoRestartToggle),
-                               detail: t(settings.restartApps ? .autoRestartOnDetail : .autoRestartOffDetail), isOn: settings.restartApps,
-                               turnOn: .setAutoRestart(true), turnOff: .setAutoRestart(false))),
-        ]
-
-        var region: [WindowRow] = [.note(NoteItem(id: "settings.region.about", text: t(.regionNote)))]
-        if let status = input.fixes[.regionFollowsExit] {
-            region.append(.value(ValueItem(id: "settings.region.now", label: t(.regionNowLabel), value: t(Page.fixStatusKey(status)))))
-        }
-
-        var uninstall: [WindowRow] = []
-        if let command = WindowModel.uninstallCommand(repository: input.repository, version: input.version) {
-            uninstall.append(.note(NoteItem(id: "settings.uninstall.about", text: t(.uninstallText))))
-            uninstall.append(.text(TextItem(id: "settings.uninstall.command", text: command)))
-            uninstall.append(.actions(id: "settings.uninstall.buttons", [
-                ActionItem(id: "settings.uninstall.copy", title: t(.btnCopyCommand), action: .copy(command)),
-            ]))
-        } else {
-            uninstall.append(.note(NoteItem(id: "settings.uninstall.about", text: t(.uninstallElsewhere))))
-        }
-
-        return [
-            WindowSection(id: "settings.protection", title: t(.protectionTitle), rows: protection),
-            WindowSection(id: "settings.automation", title: t(.autoTitle), rows: automation),
-            WindowSection(id: "settings.region", title: t(.regionTitle), rows: region),
-            updateSection(),
-            WindowSection(id: "settings.about", title: t(.wAbout), rows: about),
-            WindowSection(id: "settings.uninstall", title: t(.uninstallTitle), rows: uninstall),
-            WindowSection(id: "settings.quit", rows: [.note(NoteItem(id: "settings.quit.about", text: t(.quitAbout))), quit]),
-        ]
-    }
-
     // MARK: Questions
 
     /// What is said before the agent quits. Installed, the system starts it again within
@@ -1576,14 +1170,18 @@ struct Page {
         }
         switch action {
         case .restartApps(let apps):
-            return ask(t(.confirmRestartMessage, ["apps": list(apps.map(name))]), t(.confirmRestartDetail3), t(.actionRestart))
+            // "The app quits…" for one, "The apps quit…" for several (r6-6 §1.11).
+            return ask(t(.confirmRestartMessage, ["apps": list(apps.map(name))]),
+                       Strings.count(.confirmRestartDetail_one, .confirmRestartDetail_other, apps.count, language), t(.actionRestart))
         case .setEnabled(false):
             return ask(t(.confirmOffTitle), t(.confirmOffText), t(.btnSwitchOff), destructive: true)
         case .setManualZone(let zone):
             let label = input.zones.canonicalize(zone).map { ZoneCatalog.label(for: $0, language: language) } ?? zone
             return ask(t(.confirmManualTitle, ["zone": label]), t(.confirmManualText), t(.btnSetByHand))
         case .quit:
-            return ask(t(.wConfirmQuitTitle), quitQuestionText, t(.menuQuit), destructive: true)
+            // Quitting loses nothing (the system opens ZoneCloak again): a plain default, not a
+            // destructive one. Only turning protection off is (r6-6 §1.10).
+            return ask(t(.wConfirmQuitTitle), quitQuestionText, t(.menuQuit))
         case .checkForUpdates:
             return ask(t(.updConfirmCheckTitle), t(updateOffVPNText), t(.updConfirmContinue))
         case .installUpdate:

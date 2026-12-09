@@ -78,18 +78,26 @@ final class WindowAutomationTests: XCTestCase {
         var made = sample("fresh")
         made.ui.page = .apps
         let content = WindowModel.build(made.input, ui: made.ui)
-        XCTAssertEqual(content.sections.map(\.id), ["apps.protected", "apps.suggest", "apps.add"])
+        // The Apps page: the empty list says what it is for, and the Add Apps sheet holds the suggestions.
+        XCTAssertEqual(content.sections.map(\.id), ["apps.protected", "apps.add"])
+        XCTAssertEqual(content.sections.last?.sheet, true)
+        XCTAssertEqual(content.control("apps.add.show")?.action, .showSheet("apps.add"))
         let picks = WindowModel.selection(made.input, ui: made.ui)
         XCTAssertEqual(picks.map(\.bundleID), [S.safari, S.chrome, S.edge, S.firefox, "com.tencent.xinWeChat", S.slack, "com.openai.chat"])
         for pick in picks {
             XCTAssertEqual(content.toggle("apps.suggest.\(pick.bundleID).pick")?.isOn, true, pick.bundleID)
         }
-        let button = content.control("apps.suggest.protect")
-        XCTAssertEqual(button?.title, "Protect these 7 apps")
+        XCTAssertEqual(content.control("apps.add.picked")?.title, "Add 7 Apps")
+        XCTAssertEqual(content.control("apps.add.picked")?.enabled, true)
+        // The Overview of a fresh install offers the same, with one button.
+        var overviewUI = made.ui
+        overviewUI.page = .overview
+        let button = WindowModel.build(made.input, ui: overviewUI).control("apps.suggest.protect")
+        XCTAssertEqual(button?.title, "Protect 7 Apps")
         XCTAssertEqual(button?.enabled, true)
         // A suggestion is shown once: not again among the apps to add.
-        XCTAssertNil(content.control("apps.add.\(S.chrome).add"))
-        XCTAssertNotNil(content.control("apps.add.\(S.word).add"))
+        XCTAssertNil(content.control("apps.add.\(S.chrome).pick"))
+        XCTAssertNotNil(content.control("apps.add.\(S.word).pick"))
 
         // One click: ONE request with all of them.
         var ui = made.ui
@@ -112,12 +120,13 @@ final class WindowAutomationTests: XCTestCase {
         XCTAssertEqual(content.toggle("apps.suggest.\(S.slack).pick")?.isOn, false)
         XCTAssertEqual(content.toggle("apps.suggest.\(S.safari).pick")?.isOn, true)
         XCTAssertEqual(content.toggle("apps.add.\(S.word).pick")?.isOn, true)
-        XCTAssertEqual(content.control("apps.suggest.protect")?.title, "Protect these 7 apps")
+        XCTAssertEqual(content.control("apps.add.picked")?.title, "Add 7 Apps")
         XCTAssertEqual(WindowModel.selection(made.input, ui: ui).map(\.bundleID),
                        [S.safari, S.chrome, S.edge, S.firefox, "com.tencent.xinWeChat", "com.openai.chat", S.word])
         // Everything unticked: nothing to send, and the button says so by being off.
         for pick in WindowModel.selection(made.input, ui: ui) { _ = WindowModel.reduce(&ui, .pick(pick.bundleID, path: pick.path, false), input: made.input) }
-        XCTAssertEqual(WindowModel.build(made.input, ui: ui).control("apps.suggest.protect")?.enabled, false)
+        XCTAssertEqual(WindowModel.build(made.input, ui: ui).control("apps.add.picked")?.enabled, false)
+        XCTAssertEqual(WindowModel.build(made.input, ui: ui).control("apps.add.picked")?.title, "Add")
         XCTAssertEqual(WindowModel.reduce(&ui, .protectPicked, input: made.input), [])
         XCTAssertEqual(ui.message?.text, t(.appsPickNone))
     }
@@ -129,14 +138,15 @@ final class WindowAutomationTests: XCTestCase {
         let content = WindowModel.build(made.input, ui: ui)
         XCTAssertEqual(content.sections.map(\.id), ["apps.protected", "apps.add"])
         XCTAssertEqual(WindowModel.selection(made.input, ui: ui), [])
-        XCTAssertNil(content.control("apps.add.picked"))
+        XCTAssertEqual(content.control("apps.add.picked")?.enabled, false, "nothing ticked: nothing to add")
+        XCTAssertEqual(content.control("apps.add.picked")?.title, "Add")
         XCTAssertEqual(content.toggle("apps.add.\(S.slack).pick")?.isOn, false)
         // Neither while the helper has not said what is protected: an empty list is not known to be empty.
         for name in ["connecting", "notInstalled", "helperSilent"] {
             var other = sample(name)
             other.ui.page = .apps
             XCTAssertEqual(WindowModel.selection(other.input, ui: other.ui), [], name)
-            XCTAssertFalse(WindowModel.build(other.input, ui: other.ui).sections.contains { $0.id == "apps.suggest" }, name)
+            XCTAssertFalse(WindowModel.build(other.input, ui: other.ui).allRows.contains { $0.id.hasPrefix("apps.suggest.") }, name)
         }
     }
 
@@ -145,7 +155,7 @@ final class WindowAutomationTests: XCTestCase {
     func testSeveralTickedAppsAreAddedInOneRequest() {
         let made = sample("multiSelect")
         let content = WindowModel.build(made.input, ui: made.ui)
-        XCTAssertEqual(content.control("apps.add.picked")?.title, "Add 2 apps")
+        XCTAssertEqual(content.control("apps.add.picked")?.title, "Add 2 Apps")
         XCTAssertEqual(content.toggle("apps.add.\(S.word).pick")?.isOn, true)
         XCTAssertEqual(content.toggle("apps.add.com.tencent.xinWeChat.pick")?.isOn, true)
         var ui = made.ui
@@ -300,7 +310,7 @@ final class WindowAutomationTests: XCTestCase {
         let shown = WindowModel.build(off.input, ui: off.ui)
         XCTAssertEqual(shown.toggle("settings.notify")?.isOn, false)
         XCTAssertEqual(shown.toggle("settings.notify")?.title, "通知")
-        XCTAssertEqual(shown.toggle("settings.autorestart")?.title, "时区变化后自动重启需要的应用")
+        XCTAssertEqual(shown.toggle("settings.autorestart")?.title, "时区变化后重新打开 App")
         XCTAssertEqual(shown.toggle("settings.autorestart")?.isOn, false)
         var offUI = off.ui
         XCTAssertEqual(WindowModel.reduce(&offUI, .setNotifications(true), input: off.input),
@@ -422,12 +432,12 @@ final class WindowAutomationTests: XCTestCase {
 
     func testTheNewStatesRenderInBothLanguages() {
         let expected: [(String, Language, [String])] = [
-            ("suggestions", .en, ["Suggested apps to protect", "[Protect these 6 apps]", "Safari", "browser", "chat", "AI app"]),
-            ("suggestions", .zhHans, ["建议保护这些应用", "[保护这 6 个应用]", "浏览器", "聊天", "AI 应用"]),
-            ("multiSelect", .en, ["[Add 2 apps]", "Microsoft Word", "[Add]"]),
-            ("multiSelect", .zhHans, ["[添加 2 个应用]", "微信", "[添加]"]),
-            ("automationOff", .en, ["Done for you", "Notifications", "Restart apps that need it after the time zone changes"]),
-            ("automationOff", .zhHans, ["自动处理", "通知", "时区变化后自动重启需要的应用"]),
+            ("suggestions", .en, ["We found these browsers, chat apps and AI apps", "[Add 6 Apps]", "Safari", "Browser", "Chat", "AI app"]),
+            ("suggestions", .zhHans, ["已为你勾选这台 Mac 上的浏览器", "[添加 6 个 App]", "浏览器", "聊天", "AI App"]),
+            ("multiSelect", .en, ["[Add 2 Apps]", "Microsoft Word", "(on) Select"]),
+            ("multiSelect", .zhHans, ["[添加 2 个 App]", "微信", "(on) 选择"]),
+            ("automationOff", .en, ["(off) Notifications", "(off) Restart apps after the time zone changes"]),
+            ("automationOff", .zhHans, ["(off) 通知", "(off) 时区变化后重新打开 App"]),
         ]
         for (name, language, wanted) in expected {
             let made = sample(name, language)

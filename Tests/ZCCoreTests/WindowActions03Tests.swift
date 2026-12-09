@@ -236,12 +236,12 @@ final class WindowActions03Tests: XCTestCase {
         XCTAssertEqual(made.confirmation?.title, "Restart Google Chrome?")
         var (input, ui) = sample()
         ui.pending = .setManualZone("Europe/Berlin")
-        XCTAssertEqual(WindowModel.build(input, ui: ui).confirmation?.title, "Set the time zone to Berlin by hand?")
+        XCTAssertEqual(WindowModel.build(input, ui: ui).confirmation?.title, "Set Time Zone to Berlin?")
         ui.pending = .setEnabled(false)
         XCTAssertEqual(WindowModel.build(input, ui: ui).confirmation?.confirm.style, .destructive)
         input.language = .zhHans
         ui.pending = .setManualZone("Europe/Berlin")
-        XCTAssertEqual(WindowModel.build(input, ui: ui).confirmation?.title, "手动把时区设为 柏林？")
+        XCTAssertEqual(WindowModel.build(input, ui: ui).confirmation?.title, "将时区手动设为 柏林？")
     }
 
     // MARK: The agent's own things, and outside the window

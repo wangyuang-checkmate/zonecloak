@@ -334,9 +334,6 @@ private struct AboutCredits: View {
 
     var body: some View {
         VStack(spacing: 3) {
-            Text(verbatim: content.author)
-                .font(.callout)
-                .foregroundStyle(aboutToken(BrandPalette.secondaryText))
             Text(verbatim: content.copyright)
                 .font(.footnote)
                 .foregroundStyle(aboutToken(BrandPalette.secondaryText))

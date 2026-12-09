@@ -144,9 +144,10 @@ final class WindowReview031Tests: XCTestCase {
         XCTAssertEqual(LockExit.compose(agent: report, lastSubmission: nil, lastVerdict: nil, record: record, confirmedPair: nil,
                                         lastChange: nil, now: S.now), .unconfirmed)
 
-        let said: [Language: (still: String, ownZone: String, node: String, stays: String)] = [
-            .en: ("still run only once a measured exit is verified", "this Mac's own zone", "went through a node", "stays this zone"),
-            .zhHans: ("仍然只在测得的出口核实后运行", "这台 Mac 原来的时区", "经过了节点", "都是这个时区"),
+        // 0.4.3: one short paragraph: the zone stops following, and the apps still wait for a verified location.
+        let said: [Language: (still: String, stops: String)] = [
+            .en: ("still run only once your VPN location is verified", "stop following your VPN location"),
+            .zhHans: ("仍需出口确认后才会运行", "不再跟随 VPN 出口"),
         ]
         for language in Language.allCases {
             let input = sample("configured", language)
@@ -157,13 +158,12 @@ final class WindowReview031Tests: XCTestCase {
             XCTAssertEqual(question.text, Strings.text(.confirmManualText, language))
             XCTAssertFalse(question.text.contains("takes it as confirmed") || question.text.contains("当作已确认"), question.text)
             let words = try XCTUnwrap(said[language])
-            for word in [words.still, words.ownZone, words.node, words.stays] {
+            for word in [words.still, words.stops] {
                 XCTAssertTrue(question.text.contains(word), "\(language): \(word) is not in: \(question.text)")
             }
-            // The three texts that say what a zone set by hand does say the same about the apps.
-            for key in [StringKey.zoneManualAbout, .confirmManualText] {
-                XCTAssertTrue(Strings.text(key, language).contains(words.still), "\(key.rawValue) \(language)")
-            }
+            // The Set Manually list's footnote says the same about the apps.
+            let footnote = WindowModel.build(input, ui: ui).sections.first { $0.id == "zone.manual" }?.footnote ?? ""
+            XCTAssertEqual(footnote, Strings.text(.zoneFootnote, language))
         }
         XCTAssertTrue(Strings.text(.adAnotherText, .en).contains("Setting the time zone manually won't resume your apps"))
         XCTAssertTrue(Strings.text(.adAnotherText, .zhHans).contains("手动设定时区不会让 App 恢复运行"))
@@ -254,10 +254,10 @@ final class WindowReview031Tests: XCTestCase {
             XCTAssertNil(made.control("settings.enabled"), "a switch for a protection that does not exist")
             XCTAssertNil(made.control("settings.uninstall.copy"))
             XCTAssertEqual(made.control("settings.quit")?.action, .quit)
-            XCTAssertNil(note(made, "settings.quit.about"))
+            XCTAssertNil(made.sections.first { $0.id == "settings.quit" }?.footnote)
+            XCTAssertNil(made.control("settings.uninstall.show"))
             let all = text(made)
-            for absent in [Strings.text(.protectionOnDetail, language), Strings.text(.protectionOffDetail, language), Strings.text(.protectionOffDetailFree, language),
-                           Strings.text(.protectionToggle, language), Strings.text(.quitAbout, language),
+            for absent in [Strings.text(.protectionOffDetail, language), Strings.text(.protectionToggle, language), Strings.text(.quitAbout, language),
                            Strings.text(.uninstallText, language), Strings.text(.uninstallElsewhere, language),
                            Strings.text(.regionNote, language), "curl ", "uninstall.sh", "starts ZoneCloak again", "重新启动"] {
                 XCTAssertFalse(all.contains(absent), "\(language): \(absent)\n\(all)")
@@ -269,9 +269,10 @@ final class WindowReview031Tests: XCTestCase {
         // Installed, the page is as it was (with the updates of 0.4.0, which only an installed copy has).
         let installed = build(sample("configured"), .settings)
         XCTAssertEqual(installed.sections.map(\.id),
-                       ["settings.protection", "settings.automation", "settings.region", "settings.update", "settings.about", "settings.uninstall", "settings.quit"])
+                       ["settings.protection", "settings.region", "settings.update", "settings.about", "settings.quit", "settings.uninstall"])
         XCTAssertNotNil(installed.control("settings.enabled"))
-        XCTAssertEqual(note(installed, "settings.quit.about")?.text, Strings.text(.quitAbout, .en))
+        XCTAssertEqual(installed.sections.first { $0.id == "settings.quit" }?.footnote, Strings.text(.quitAbout, .en))
+        XCTAssertEqual(installed.sections.last?.sheet, true, "the uninstall command is in a sheet")
     }
 
     /// The self-check of a copy that is not installed: the environment check works without the
@@ -316,7 +317,7 @@ final class WindowReview031Tests: XCTestCase {
             let question = try XCTUnwrap(build(input, .settings, pending: .quit).confirmation)
             XCTAssertEqual(question.title, Strings.text(.wConfirmQuitTitle, language))
             XCTAssertEqual(question.text, Strings.text(.confirmQuitNotInstalled, language))
-            XCTAssertEqual(question.confirm.style, .destructive)
+            XCTAssertEqual(question.confirm.style, .prominent, "quitting is not destructive: only Turn Off Protection is")
             let fromMenu = MenuModel.quitQuestion(input)
             XCTAssertEqual(fromMenu.text, question.text, "the menu asks what the window asks")
             XCTAssertEqual(fromMenu.title, question.title)

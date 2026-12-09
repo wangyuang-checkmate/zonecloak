@@ -50,11 +50,12 @@ extension Page {
             ])
         }
 
-        var rows: [WindowRow] = [.note(NoteItem(id: "settings.update.about", text: t(.updAbout)))]
+        // The pop-up first; where updates come from and how they are checked behind its ⓘ (0.4.3).
+        var rows: [WindowRow] = []
         let modes: [(mode: UpdateMode, title: StringKey)] = [(.automatic, .updModeAutomatic), (.notify, .updModeNotify), (.off, .updModeOff)]
         rows.append(.choice(ChoiceItem(id: "settings.update.mode", title: t(.updModeTitle), options: modes.map { item in
             ChoiceOption(id: "settings.update.mode.\(item.mode.rawValue)", title: t(item.title), action: .setUpdateMode(item.mode))
-        }, selected: "settings.update.mode.\(view.mode.rawValue)")))
+        }, selected: "settings.update.mode.\(view.mode.rawValue)", info: t(.updAbout))))
 
         switch view.status {
         case .failed(let failure):

@@ -42,6 +42,18 @@ public struct ActionItem: Equatable, Sendable, Identifiable {
 }
 
 public struct ToggleItem: Equatable, Sendable, Identifiable {
+    /// Where the view draws it (0.4.3).
+    public enum Placement: String, Equatable, Sendable {
+        /// A switch at the trailing end of its own row (Settings).
+        case row
+        /// The leading checkbox of an app row: the app is ticked to be added (the Add Apps sheet,
+        /// the Overview's suggestions).
+        case checkbox
+        /// Inside the ⓘ popover of the row it belongs to, and in that row's context menu, never on
+        /// the row itself: a setting of a protected app ("Include helper processes").
+        case info
+    }
+
     public var id: String
     public var title: String
     public var detail: String?
@@ -52,9 +64,10 @@ public struct ToggleItem: Equatable, Sendable, Identifiable {
     public var turnOff: WindowAction
     /// The longer explanation behind an ⓘ next to it (0.4.3); `nil` for none.
     public var info: String?
+    public var placement: Placement
 
     public init(id: String, title: String, detail: String? = nil, isOn: Bool, enabled: Bool = true,
-                turnOn: WindowAction, turnOff: WindowAction, info: String? = nil) {
+                turnOn: WindowAction, turnOff: WindowAction, info: String? = nil, placement: Placement = .row) {
         self.id = id
         self.title = title
         self.detail = detail
@@ -63,6 +76,7 @@ public struct ToggleItem: Equatable, Sendable, Identifiable {
         self.turnOn = turnOn
         self.turnOff = turnOff
         self.info = info
+        self.placement = placement
     }
 
     /// What a click does now.
@@ -89,13 +103,16 @@ public struct ChoiceItem: Equatable, Sendable, Identifiable {
     /// The `id` of the option that is in force.
     public var selected: String
     public var enabled: Bool
+    /// The longer explanation behind an ⓘ next to it (0.4.3); `nil` for none.
+    public var info: String?
 
-    public init(id: String, title: String, options: [ChoiceOption], selected: String, enabled: Bool = true) {
+    public init(id: String, title: String, options: [ChoiceOption], selected: String, enabled: Bool = true, info: String? = nil) {
         self.id = id
         self.title = title
         self.options = options
         self.selected = selected
         self.enabled = enabled
+        self.info = info
     }
 }
 
@@ -141,11 +158,16 @@ public struct AppItem: Equatable, Sendable, Identifiable {
     /// Something to know about the app that is not its state ("it cannot be changed now").
     public var note: String?
     public var actions: [ActionItem]
-    /// The longer explanation behind the row's ⓘ (0.4.3); `nil` for none.
+    /// The longer explanation behind the row's ⓘ (0.4.3); `nil` for none. The row's toggles placed
+    /// `.info` are drawn in the same popover, under it.
     public var info: String?
+    /// A small secondary mark after the name (0.4.3): "+ helper processes" while the app's
+    /// helper processes are paused with it. `nil` for none.
+    public var marker: String?
 
     public init(id: String, bundleID: BundleID, name: String, path: String? = nil, status: String, tone: Tone = .neutral,
-                detail: String? = nil, toggles: [ToggleItem] = [], note: String? = nil, actions: [ActionItem] = [], info: String? = nil) {
+                detail: String? = nil, toggles: [ToggleItem] = [], note: String? = nil, actions: [ActionItem] = [], info: String? = nil,
+                marker: String? = nil) {
         self.id = id
         self.bundleID = bundleID
         self.name = name
@@ -157,6 +179,7 @@ public struct AppItem: Equatable, Sendable, Identifiable {
         self.note = note
         self.actions = actions
         self.info = info
+        self.marker = marker
     }
 }
 
@@ -204,14 +227,19 @@ public struct CheckLine: Equatable, Sendable, Identifiable {
     public var text: String
     public var detail: String?
     public var action: ActionItem?
+    /// The detail and the action are folded behind a disclosure chevron on the line, closed until
+    /// opened (0.4.3, the Privacy Check page); otherwise they are shown under the text.
+    public var expandable: Bool
 
-    public init(id: String, mark: Mark, markText: String, text: String, detail: String? = nil, action: ActionItem? = nil) {
+    public init(id: String, mark: Mark, markText: String, text: String, detail: String? = nil, action: ActionItem? = nil,
+                expandable: Bool = false) {
         self.id = id
         self.mark = mark
         self.markText = markText
         self.text = text
         self.detail = detail
         self.action = action
+        self.expandable = expandable
     }
 }
 
@@ -238,14 +266,19 @@ public struct ValueItem: Equatable, Sendable, Identifiable {
     public var zone: ZoneID?
     /// The longer explanation behind an ⓘ next to the value (0.4.3); `nil` for none.
     public var info: String?
+    /// A second line under the value, smaller and secondary (0.4.3): "Asia/Tokyo · GMT+9" under
+    /// the city. `nil` for none.
+    public var detail: String?
 
-    public init(id: String, label: String, value: String, action: ActionItem? = nil, zone: ZoneID? = nil, info: String? = nil) {
+    public init(id: String, label: String, value: String, action: ActionItem? = nil, zone: ZoneID? = nil, info: String? = nil,
+                detail: String? = nil) {
         self.id = id
         self.label = label
         self.value = value
         self.action = action
         self.zone = zone
         self.info = info
+        self.detail = detail
     }
 }
 
@@ -393,13 +426,18 @@ public struct WindowSection: Equatable, Sendable, Identifiable {
     public var footnote: String?
     /// The section is the page's status card: drawn as the hero, with `WindowContent.status` (0.4.2).
     public var hero: Bool
+    /// The section is drawn in a sheet over the page, not on it (0.4.3): the Add Apps sheet, the
+    /// uninstall command. It is shown while `WindowContent.sheet` names it (`WindowAction.showSheet`).
+    /// Its controls are the page's either way, shown or not.
+    public var sheet: Bool
 
-    public init(id: String, title: String? = nil, rows: [WindowRow], footnote: String? = nil, hero: Bool = false) {
+    public init(id: String, title: String? = nil, rows: [WindowRow], footnote: String? = nil, hero: Bool = false, sheet: Bool = false) {
         self.id = id
         self.title = title
         self.rows = rows
         self.footnote = footnote
         self.hero = hero
+        self.sheet = sheet
     }
 
     /// Every row of the section, folded ones included (`WindowRow.flattened`).
@@ -519,10 +557,12 @@ public struct WindowContent: Equatable, Sendable {
     public var status: StatusSummary?
     /// The Overview's status header (0.4.3), above its sections; `nil` on the other pages.
     public var header: StatusHeader?
+    /// The `id` of the section (one with `sheet`) that is showing as a sheet now; `nil` for none.
+    public var sheet: String?
 
     public init(windowTitle: String = "ZoneCloak", page: WindowPage, navigation: [NavItem], heading: String, subheading: String? = nil,
                 banners: [NoteItem] = [], sections: [WindowSection], message: MessageItem? = nil,
-                confirmation: ConfirmationItem? = nil, status: StatusSummary? = nil, header: StatusHeader? = nil) {
+                confirmation: ConfirmationItem? = nil, status: StatusSummary? = nil, header: StatusHeader? = nil, sheet: String? = nil) {
         self.windowTitle = windowTitle
         self.page = page
         self.navigation = navigation
@@ -534,6 +574,7 @@ public struct WindowContent: Equatable, Sendable {
         self.confirmation = confirmation
         self.status = status
         self.header = header
+        self.sheet = sheet
     }
 
     /// Every row of the page, folded ones included, in the order of the page.
@@ -620,6 +661,10 @@ public struct WindowContent: Equatable, Sendable {
         func toggle(_ item: ToggleItem) -> String {
             "(\(item.isOn ? "on" : "off")) \(item.title)" + (item.enabled ? "" : " —")
         }
+        /// Text of several lines, each under the one before.
+        func indented(_ text: String, _ indent: String) -> [String] {
+            text.split(separator: "\n", omittingEmptySubsequences: false).map { indent + $0 }
+        }
         /// The text behind an ⓘ, under what it belongs to.
         func info(_ text: String?, _ indent: String) -> [String] {
             guard let text = text else { return [] }
@@ -661,14 +706,18 @@ public struct WindowContent: Equatable, Sendable {
                     lines.append(contentsOf: info(item.info, "  "))
                 case .choice(let item):
                     lines.append(choice(item))
+                    lines.append(contentsOf: info(item.info, "  "))
                 case .app(let item):
-                    lines.append(item.status.isEmpty ? item.name : "\(item.name): \(item.status)")
+                    let name = item.name + (item.marker.map { "  " + $0 } ?? "")
+                    lines.append(item.status.isEmpty ? name : "\(name): \(item.status)")
                     if let detail = item.detail { lines.append("  " + detail) }
                     lines.append(contentsOf: info(item.info, "  "))
+                    // A switch in the ⓘ popover is listed under the popover's text.
                     for switchItem in item.toggles {
-                        lines.append("  " + toggle(switchItem))
-                        if let detail = switchItem.detail { lines.append("    " + detail) }
-                        lines.append(contentsOf: info(switchItem.info, "    "))
+                        let indent = switchItem.placement == .info ? "    " : "  "
+                        lines.append(indent + toggle(switchItem))
+                        if let detail = switchItem.detail { lines.append(indent + "  " + detail) }
+                        lines.append(contentsOf: info(switchItem.info, indent + "  "))
                     }
                     if let note = item.note { lines.append("  ! " + note) }
                     if !item.actions.isEmpty { lines.append("  " + buttons(item.actions)) }
@@ -678,11 +727,12 @@ public struct WindowContent: Equatable, Sendable {
                     var line = "[\(item.markText)] \(item.text)"
                     if let action = item.action { line += "  " + button(action) }
                     lines.append(line)
-                    if let detail = item.detail { lines.append("  " + detail) }
+                    if let detail = item.detail { lines.append(contentsOf: indented(detail, "  ")) }
                 case .search(let item):
                     lines.append("{\(item.text.isEmpty ? item.placeholder : item.text)}")
                 case .value(let item):
                     lines.append("\(item.label): \(item.value)" + (item.action.map { "  " + button($0) } ?? ""))
+                    if let detail = item.detail { lines.append("  " + detail) }
                     lines.append(contentsOf: info(item.info, "  "))
                 case .text(let item):
                     lines.append(contentsOf: item.text.split(separator: "\n", omittingEmptySubsequences: false).map { "| " + $0 })
@@ -691,7 +741,7 @@ public struct WindowContent: Equatable, Sendable {
                 case .disclosure(let item):
                     lines.append(contentsOf: disclosure(item))
                 case .summary(let item):
-                    lines.append("\(item.label) · \(item.value) " + (item.expanded ? "⌄" : "›")
+                    lines.append(item.label + (item.value.isEmpty ? "" : " · " + item.value) + " " + (item.expanded ? "⌄" : "›")
                                  + (item.action.map { "  " + button($0) } ?? ""))
                     lines.append(contentsOf: rendered(item.rows).map { "  " + $0 })
                 case .listFooter(let item):
@@ -719,7 +769,11 @@ public struct WindowContent: Equatable, Sendable {
         }
         for section in sections {
             lines.append("")
-            if let title = section.title { lines.append("## " + title) }
+            if let title = section.title {
+                // A sheet is said as one, and whether it is showing.
+                let sheet = section.sheet ? (self.sheet == section.id ? " (sheet, open)" : " (sheet)") : ""
+                lines.append("## " + title + sheet)
+            }
             if section.hero, let status = status { lines.append(status.rendered) }
             lines.append(contentsOf: rendered(section.rows))
             if let footnote = section.footnote { lines.append("  (" + footnote + ")") }

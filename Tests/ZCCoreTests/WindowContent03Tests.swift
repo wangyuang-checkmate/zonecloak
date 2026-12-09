@@ -89,7 +89,7 @@ final class WindowContent03Tests: XCTestCase {
 
     func testNothingOnTheChinesePagesIsLeftInEnglish() {
         // Every control's title has Chinese in it, or is a name (of an app, or of a zone in the picker).
-        let names: Set<String> = ["ZoneCloak", "Google Chrome", "Microsoft Edge", "Firefox", "Safari", "Microsoft Word", "Slack", "Notes",
+        let names: Set<String> = ["App", "ZoneCloak", "Google Chrome", "Microsoft Edge", "Firefox", "Safari", "Microsoft Word", "Slack", "Notes",
                                   "Mail", "ChatGPT", "Terminal"]
         for name in ["configured", "fresh", "frozen", "frozenByAgent", "off", "needsRestart", "stoppedFollowing", "manualZone",
                      "locationServices", "fixes", "migrated", "checkFailed", "environmentFound"] {
@@ -99,7 +99,8 @@ final class WindowContent03Tests: XCTestCase {
                     let chinese = control.title.unicodeScalars.contains { $0.value >= 0x4E00 && $0.value <= 0x9FFF }
                     XCTAssertTrue(chinese || names.contains(control.title), "\(name) \(page): \(control.id) = \(control.title)")
                 }
-                XCTAssertTrue(made.heading.unicodeScalars.contains { $0.value >= 0x4E00 && $0.value <= 0x9FFF }, made.heading)
+                XCTAssertTrue(made.heading.unicodeScalars.contains { $0.value >= 0x4E00 && $0.value <= 0x9FFF } || made.heading == "App",
+                              made.heading)
             }
         }
     }
@@ -132,12 +133,12 @@ final class WindowContent03Tests: XCTestCase {
     func testADisabledControlIsListedAsOneThatCannotBeUsed() throws {
         let running = try XCTUnwrap(WindowSamples.content("checkRunning", language: .en))
         XCTAssertEqual(running.control("check.run")?.enabled, false)
-        XCTAssertTrue(running.render().contains("[Run the Self-check —]"), "the text form marks it")
+        XCTAssertTrue(running.render().contains("  [Run Diagnostics —]"), "the text form marks it")
         let waiting = try XCTUnwrap(WindowSamples.content("waitingForAdmin", language: .en))
-        XCTAssertTrue(waiting.render().contains("  (off) Also freeze programs it starts —"), "a switch is marked the same way")
+        XCTAssertTrue(waiting.render().contains("    (off) Include helper processes —"), "a switch is marked the same way")
         let silent = try XCTUnwrap(WindowSamples.content("frozenByAgent", page: .zone, language: .en))
         XCTAssertEqual(silent.control("zone.pick.Asia:Tokyo")?.enabled, false)
-        XCTAssertTrue(silent.render().contains("( ) Tokyo  Asia/Tokyo · UTC+9 —"))
+        XCTAssertTrue(silent.render().contains("( ) Tokyo  Asia/Tokyo · GMT+9 —"))
     }
 
     func testAnAppsSwitchIsOneOfItsControls() throws {
@@ -147,34 +148,42 @@ final class WindowContent03Tests: XCTestCase {
         XCTAssertEqual(made.control("apps.protected.com.google.Chrome.children")?.action, .setFreezeChildren("com.google.Chrome", true))
     }
 
-    func testEachAppsSwitchSaysRightBelowItWhatItFreezes() throws {
+    func testEachAppsSwitchIsInItsInfoWithOneSentenceAboutWhatItAdds() throws {
         for language in [Language.en, .zhHans] {
             let made = try XCTUnwrap(WindowSamples.content("configured", page: .apps, language: language))
             var switches: [ToggleItem] = []
             let listed = made.sections.first { $0.id == "apps.protected" }?.rows ?? []
-            for case .app(let app) in listed { switches += app.toggles }
+            for case .app(let app) in listed {
+                // The switch is in the row's ⓘ, with the one sentence; the row itself carries no switch.
+                XCTAssertEqual(app.info, Strings.text(.appsChildrenInfo, language), "\(language) \(app.id)")
+                XCTAssertEqual(app.toggles.map(\.placement), [.info], app.id)
+                XCTAssertEqual(app.marker != nil, app.toggles.first?.isOn == true, "the marker says the switch is on: \(app.id)")
+                switches += app.toggles
+            }
             XCTAssertEqual(switches.count, 4)
             for item in switches {
-                XCTAssertEqual(item.detail, Strings.text(.appsFreezeChildrenDetail, language), "\(language) \(item.id)")
+                XCTAssertNil(item.detail, "\(language) \(item.id)")
+                XCTAssertEqual(item.title, Strings.text(.appsFreezeChildren, language))
             }
-            // The list's footnote says one thing: what turning a switch off takes.
+            // The list's footnote says one thing: what removing an app takes.
             let footnote = made.sections.first { $0.id == "apps.protected" }?.footnote
-            XCTAssertEqual(footnote, Strings.text(.appsSwitchOffNeedsAdmin, language))
+            XCTAssertEqual(footnote, Strings.text(.appsRemoveFootnote, language))
         }
-        XCTAssertEqual(Strings.text(.appsSwitchOffNeedsAdmin, .en), "Turning a switch off needs an administrator's approval.")
-        XCTAssertEqual(Strings.text(.appsSwitchOffNeedsAdmin, .zhHans), "关掉开关需要管理员批准。")
-        // Each rule it states is the one `FreezeScope` applies.
-        let detail = Strings.text(.appsFreezeChildrenDetail, .en)
-        for part in ["Off:", "processes macOS counts as part of it", "cannot identify", "On:", "tools run in a terminal",
-                     "never freezes macOS's own programs"] {
-            XCTAssertTrue(detail.contains(part), part)
+        XCTAssertEqual(Strings.text(.appsRemoveFootnote, .en), "Removing an app asks for an administrator password.")
+        XCTAssertEqual(Strings.text(.appsRemoveFootnote, .zhHans), "移除 App 需要管理员密码。")
+        // The rule it states is the one `FreezeScope` applies: on adds the programs it starts that
+        // macOS assigns to no app; a terminal's tools are frozen with the switch off already, so the
+        // sentence does not name them as what it adds; macOS's own programs are never frozen by it.
+        let info = Strings.text(.appsChildrenInfo, .en)
+        for part in ["doesn't assign to any app", "never programs that come with macOS", "shell or ssh"] {
+            XCTAssertTrue(info.contains(part), part)
         }
-        // A program an app starts shares its coalition and is frozen with the switch off
-        // (`FreezeScope`): the text puts the terminal's tools under "Off", not as what "On" adds.
-        let onPart = try XCTUnwrap(detail.range(of: "On:")).lowerBound
-        XCTAssertLessThan(try XCTUnwrap(detail.range(of: "tools run in a terminal")).lowerBound, onPart)
-        XCTAssertTrue(detail.contains("where macOS does not say which app they belong to"))
-        let zh = Strings.text(.appsFreezeChildrenDetail, .zhHans)
-        XCTAssertLessThan(try XCTUnwrap(zh.range(of: "终端")).lowerBound, try XCTUnwrap(zh.range(of: "开：")).lowerBound)
+        XCTAssertFalse(info.contains("Terminal") || info.contains("terminal"), info)
+        let zh = Strings.text(.appsChildrenInfo, .zhHans)
+        XCTAssertTrue(zh.contains("未标明归属") && zh.contains("除外"), zh)
+        XCTAssertFalse(zh.contains("终端"), zh)
+        // One sentence.
+        XCTAssertEqual(info.filter { $0 == "." }.count, 1, info)
+        XCTAssertEqual(zh.filter { $0 == "。" }.count, 1, zh)
     }
 }

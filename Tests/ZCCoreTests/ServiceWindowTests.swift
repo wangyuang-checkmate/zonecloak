@@ -220,7 +220,7 @@ final class ServiceWindowTests: XCTestCase {
         let text = ask(.environment(json: false))
         XCTAssertEqual(text.exitCode, CLIExit.ok, "the check ran: what it found is the answer, not a failure")
         XCTAssertTrue(text.output.hasPrefix("ZoneCloak 0.2.0 environment check · macOS 27.3 (26D5031c)\n"), text.output)
-        XCTAssertTrue(text.output.contains("[Problem] " + Strings.text(.envDNSPhysical, .en)))
+        XCTAssertTrue(text.output.contains("[Issue] " + Strings.text(.envDNSPhysical, .en)))
         XCTAssertFalse(text.output.contains("Asia/"), "conclusions only")
         guard case .finished(let facts) = service.windowInput().environment else {
             return XCTFail("\(service.windowInput().environment)")

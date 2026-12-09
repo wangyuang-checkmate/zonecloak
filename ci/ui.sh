@@ -328,9 +328,9 @@ picture() {
 heading() {
   case "$1-$2" in
     overview-en) echo "# Overview" ;;  overview-zh) echo "# 概览" ;;
-    apps-en)     echo "# Apps" ;;      apps-zh)     echo "# 应用" ;;
+    apps-en)     echo "# Apps" ;;      apps-zh)     echo "# App" ;;
     zone-en)     echo "# Time Zone" ;; zone-zh)     echo "# 时区" ;;
-    check-en)    echo "# Self-check" ;; check-zh)   echo "# 自检" ;;
+    check-en)    echo "# Privacy Check" ;; check-zh) echo "# 隐私检查" ;;
     settings-en) echo "# Settings" ;;  settings-zh) echo "# 设置" ;;
   esac
 }
@@ -495,13 +495,14 @@ s_not_waiting_for_a_helper() {
   fi
 }
 
-# The environment check from its page, and its report on the clipboard. On a runner there is
-# no VPN, which is what the first line has to say.
+# The leak test (the environment check) from its page, and its report on the clipboard. On a
+# runner there is no VPN, which is what its VPN line has to say. Each line is a short title after
+# its state word (Passed, Info, Warning, Issue); what passed is folded, indented, under one row.
 s_scene_environment() {
   press nav.check || return 1
   press check.env.run || return 1
-  page_line '^\[(OK|Note|Look|Problem)\] VPN: ' 30 || return 1
-  page_line '^\[Note\] System Integrity Protection: ' || return 1
+  page_line '^ *\[(Passed|Info|Warning|Issue)\] VPN ' 30 || return 1
+  page_line '^ *\[Info\] System Integrity Protection ' || return 1
   window scene-environment >/dev/null || return 1
   press check.env.copy || return 1
   pbpaste >"$data/ui-$id-copied-environment.txt" 2>&1

@@ -3,6 +3,11 @@ import Foundation
 // "About ZoneCloak" (0.4.2): what the window says and offers, decided here so that it is tested
 // on Linux; the macOS layer (`AboutWindow.swift`) only lays it out.
 //
+// 0.4.3 (r6-6 §3.6): a small plain window. Icon, name, version, tagline, one row of links
+// ("Website · License · Privacy") and a footer ("© 2026 Wang Yu'ang · MIT License"). The
+// acknowledgements are under "Third-Party Notices" in the License sheet; "Check for Updates…" is
+// no link of the window (it is in the menu and Settings) but stays a command of it (`about.updates`).
+//
 // Every word comes from `Strings` (both languages). The privacy summary is checked against the
 // code it describes (see `docs/DESIGN.md`, "关于 ZoneCloak"): change it only together with that.
 
@@ -21,28 +26,39 @@ public struct AboutContent: Equatable, Sendable {
     }
 
     public struct Action: Equatable, Sendable {
+        /// Where the window offers it (0.4.3).
+        public enum Placement: String, Equatable, Sendable {
+            /// In the row of links under the tagline.
+            case link
+            /// Not drawn in the window: a command of it (its menu, `debug about --press`).
+            case command
+        }
+
         public var id: String
         public var title: String
         public var kind: Kind
         public var enabled: Bool
+        public var placement: Placement
 
-        public init(id: String, title: String, kind: Kind, enabled: Bool = true) {
+        public init(id: String, title: String, kind: Kind, enabled: Bool = true, placement: Placement = .link) {
             self.id = id
             self.title = title
             self.kind = kind
             self.enabled = enabled
+            self.placement = placement
         }
     }
 
     public var windowTitle: String
     public var name: String
-    /// "Version 0.4.2 (412)": the app's `ZCVersion` and, when it adds something, its build number.
+    /// "Version 0.4.3 (81)": the app's `ZCVersion` and, when it adds something, its build number.
     public var version: String
     public var tagline: String
-    public var author: String
     public var copyright: String
-    /// The licence's name, under the copyright line.
+    /// The licence's name.
     public var license: String
+    /// The window's last line: "© 2026 Wang Yu'ang · MIT License".
+    public var footer: String { copyright + " · " + license }
     /// The project's page; `nil` when the build does not state where it came from.
     public var website: String?
     public var actions: [Action]
@@ -52,8 +68,10 @@ public struct AboutContent: Equatable, Sendable {
     public var licenseTitle: String
     /// Said in place of the licence text when the bundled file cannot be read.
     public var licenseMissing: String
-    /// A small footnote: the third-party data the app embeds.
+    /// The third-party data the app embeds, in the License sheet under `noticesTitle`.
     public var acknowledgements: String
+    /// "Third-Party Notices".
+    public var noticesTitle: String
     /// The button that closes a sheet of the window.
     public var done: String
 
@@ -81,14 +99,15 @@ public struct AboutContent: Equatable, Sendable {
         if let site = site { actions.append(Action(id: "about.website", title: t(.abWebsite), kind: .openURL(site))) }
         actions.append(Action(id: "about.license", title: t(.abViewLicense), kind: .viewLicense))
         actions.append(Action(id: "about.privacy", title: t(.abPrivacy), kind: .showPrivacy))
-        actions.append(Action(id: "about.updates", title: t(.abCheckForUpdates), kind: .checkForUpdates, enabled: canCheckForUpdates))
+        actions.append(Action(id: "about.updates", title: t(.abCheckForUpdates), kind: .checkForUpdates, enabled: canCheckForUpdates,
+                              placement: .command))
         return AboutContent(
-            windowTitle: t(.abWindowTitle), name: appName, version: versionLine, tagline: t(.abTagline), author: t(.abAuthor),
+            windowTitle: t(.abWindowTitle), name: appName, version: versionLine, tagline: t(.abTagline),
             copyright: t(.abCopyright), license: t(.abLicense), website: site, actions: actions,
             privacyTitle: t(.abPrivacy),
             privacy: [t(.abPrivacyNothing), t(.abPrivacyExit), t(.abPrivacyDNS), t(.abPrivacyUpdates), t(.abPrivacyLocal)],
             licenseTitle: t(.abLicense), licenseMissing: t(.abLicenseMissing), acknowledgements: t(.abAcknowledgements),
-            done: t(.abDone))
+            noticesTitle: t(.abNotices), done: t(.abDone))
     }
 
     /// The project's page: the repository the build states, checked as the releases page is
@@ -109,18 +128,22 @@ public struct AboutContent: Equatable, Sendable {
         }
     }
 
-    /// The window as lines of text, for tests and `debug about`'s log.
+    /// The window as lines of text, for tests and `debug about`'s log: the window from top to
+    /// bottom (a command not drawn in it is marked "(command)"), then the two sheets.
     public func render() -> [String] {
-        var lines = ["# \(windowTitle)", name, version, tagline, author, copyright, license]
+        var lines = ["# \(windowTitle)", name, version, tagline]
         for action in actions {
             var line = "[\(action.title)] \(action.id)"
             if case .openURL(let address) = action.kind { line += " → \(address)" }
             if !action.enabled { line += " (disabled)" }
+            if action.placement == .command { line += " (command)" }
             lines.append(line)
         }
+        lines.append(footer)
         lines.append("## \(privacyTitle)")
         lines.append(contentsOf: privacy)
-        lines.append("--")
+        lines.append("## \(licenseTitle)")
+        lines.append("### \(noticesTitle)")
         lines.append(acknowledgements)
         return lines
     }

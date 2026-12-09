@@ -119,9 +119,12 @@ public enum WindowSamples {
         let protection = ProtectionSnapshot(helper: helper, client: client, exit: exit, dnsFakeIP: dnsFakeIP, helperSilentFor: silent,
                                             agentJob: job, appsToRestart: restart, agentHoldsApps: holdsApps,
                                             helperInstalled: helperInstalled, exitNotTaken: exitNotTaken)
-        return WindowInput03(protection: protection, helper: helper, client: client, dnsFakeIP: dnsFakeIP, exitEvidence: evidence,
-                             agentFixes: agentFixes, installed: installed, zones: zones, version: "0.3.0", language: .en,
-                             repository: "example/zonecloak", userHome: home, now: now)
+        var made = WindowInput03(protection: protection, helper: helper, client: client, dnsFakeIP: dnsFakeIP, exitEvidence: evidence,
+                                 agentFixes: agentFixes, installed: installed, zones: zones, version: "0.3.0", language: .en,
+                                 repository: "example/zonecloak", userHome: home, now: now)
+        // The region format was set for the exit's country (Settings names it).
+        if agentFixes[.regionFollowsExit] == .applied { made.regionCountry = "JP" }
+        return made
     }
 
     static let passedSelfTest = SelfTestReport(results: Dictionary(uniqueKeysWithValues: SelfTestCheck.allCases.map { ($0, .pass) }))

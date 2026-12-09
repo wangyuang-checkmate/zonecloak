@@ -105,7 +105,7 @@ final class WindowStatusSummaryTests: XCTestCase {
     func testTheHeroIsPrintedWithItsStatusLine() {
         let lines = content("configured").render()
         XCTAssertEqual(Array(lines.prefix(5)), [
-            "[Overview] | Apps | Time Zone | Self-check | Settings", "# Overview", "",
+            "[Overview] | Apps | Time Zone | Privacy Check | Settings", "# Overview", "",
             "~ protected: Protected  @ Tokyo (Asia/Tokyo)", "  All traffic goes through the VPN, and your Mac's time zone matches your VPN location.",
         ])
         XCTAssertTrue(content("frozen").render().contains("~ paused: Protected Apps Are Paused"))

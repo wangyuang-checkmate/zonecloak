@@ -1,5 +1,5 @@
 === configured · overview ===
-[Overview] | Apps | Time Zone | Self-check | Settings
+[Overview] | Apps | Time Zone | Privacy Check | Settings
 # Overview
 
 ~ protected: Protected  @ Tokyo (Asia/Tokyo)
@@ -31,28 +31,28 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig does not name the Wi‑Fi network this Mac is on.
 
 === fresh · overview ===
-[Overview] | Apps | Time Zone | Self-check | Settings
+[Overview] | Apps | Time Zone | Privacy Check | Settings
 # Overview
 
 ~ attention: Choose Apps to Protect
   Add the apps that shouldn't reveal where you are.
 
-These are the browsers, chat and AI apps installed on this Mac, ticked for you. Untick what you do not want, then click the button once.
-Safari: browser
+We found these browsers, chat apps and AI apps on your Mac. Deselect any you don't want to protect.
+Safari: Browser
   (on) Select
-Google Chrome: browser
+Google Chrome: Browser
   (on) Select
-Microsoft Edge: browser
+Microsoft Edge: Browser
   (on) Select
-Firefox: browser
+Firefox: Browser
   (on) Select
-微信: chat
+微信: Chat
   (on) Select
-Slack: chat
+Slack: Chat
   (on) Select
 ChatGPT: AI app
   (on) Select
-[Protect these 7 apps]
+[Protect 7 Apps]
 
 ## Connection
 VPN location: Checking…  [Check Now]
@@ -76,7 +76,7 @@ Privacy Fixes · 1 of 5 applied ›
     ipconfig does not name the Wi‑Fi network this Mac is on.
 
 === frozen · overview ===
-[Overview (1)] | Apps | Time Zone | Self-check | Settings
+[Overview (1)] | Apps | Time Zone | Privacy Check | Settings
 # Overview
 
 ~ paused: Protected Apps Are Paused
@@ -113,7 +113,7 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig does not name the Wi‑Fi network this Mac is on.
 
 === thawing · overview ===
-[Overview] | Apps | Time Zone | Self-check | Settings
+[Overview] | Apps | Time Zone | Privacy Check | Settings
 # Overview
 
 ~ connecting: Resuming Apps
@@ -145,7 +145,7 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig does not name the Wi‑Fi network this Mac is on.
 
 === frozenByAgent · overview ===
-[Overview (1)] | Apps | Time Zone | Self-check | Settings
+[Overview (1)] | Apps | Time Zone | Privacy Check | Settings
 # Overview
 
 ~ paused: Protected Apps Are Paused
@@ -183,7 +183,7 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig does not name the Wi‑Fi network this Mac is on.
 
 === connecting · overview ===
-[Overview] | Apps | Time Zone | Self-check | Settings
+[Overview] | Apps | Time Zone | Privacy Check | Settings
 # Overview
 
 ~ connecting: Connecting to Helper…
@@ -202,7 +202,7 @@ Privacy Fixes · 1 of 1 applied ›
     Number and date formats, units, the first day of the week and the region your preferred languages name are those of the exit's country; your language stays.
 
 === off · overview ===
-[Overview] | Apps | Time Zone | Self-check | Settings
+[Overview] | Apps | Time Zone | Privacy Check | Settings
 # Overview
 
 ~ off: Protection Is Off
@@ -235,7 +235,7 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig does not name the Wi‑Fi network this Mac is on.
 
 === needsRestart · overview ===
-[Overview (1)] | Apps | Time Zone | Self-check | Settings
+[Overview (1)] | Apps | Time Zone | Privacy Check | Settings
 # Overview
 
 ~ attention: Protected · 1 Issue  @ Tokyo (Asia/Tokyo)
@@ -272,7 +272,7 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig does not name the Wi‑Fi network this Mac is on.
 
 === confirm · overview ===
-[Overview (1)] | Apps | Time Zone | Self-check | Settings
+[Overview (1)] | Apps | Time Zone | Privacy Check | Settings
 # Overview
 
 ~ attention: Protected · 1 Issue  @ Tokyo (Asia/Tokyo)
@@ -309,11 +309,11 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig does not name the Wi‑Fi network this Mac is on.
 
 ? Restart Google Chrome?
-  They quit normally and open again, and then read the system time zone anew. Private windows, unsent forms, downloads and calls in progress may be lost.
+  The app quits and opens again. Private windows, unsent forms, downloads and calls in progress may be lost.
   [Restart] [Cancel]
 
 === unstable · overview ===
-[Overview (1)] | Apps | Time Zone | Self-check | Settings
+[Overview (1)] | Apps | Time Zone | Privacy Check | Settings
 # Overview
 
 ~ paused: Protected Apps Are Paused
@@ -350,7 +350,7 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig does not name the Wi‑Fi network this Mac is on.
 
 === stoppedFollowing · overview ===
-[Overview (1)] | Apps | Time Zone | Self-check | Settings
+[Overview (1)] | Apps | Time Zone | Privacy Check | Settings
 # Overview
 
 ~ paused: Protected Apps Are Paused
@@ -387,39 +387,38 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig does not name the Wi‑Fi network this Mac is on.
 
 === manualZone · zone ===
-Overview | Apps | [Time Zone] | Self-check | Settings
+Overview | Apps | [Time Zone] | Privacy Check | Settings
 # Time Zone
-ZoneCloak sets the system time zone to the zone of the VPN exit. An administrator can set it by hand instead.
 
 ## Current
-Zone set by ZoneCloak: Berlin — Europe/Berlin · UTC+1
-Chosen by: Set by hand by an administrator
-[Resume Following…]
+Time zone: Berlin
+  Europe/Berlin · GMT+1
+Mode: Manual  [Resume Following…]
 
-## Set the zone by hand
-Setting the zone by hand stops following the exit: the system zone stays this zone whatever the VPN does. The protected apps still run only once a measured exit is verified. It needs an administrator.
-{Search by city or zone name, such as Tokyo or Asia/Tokyo}
-( ) Shanghai  Asia/Shanghai · UTC+8
-( ) Hong Kong  Asia/Hong_Kong · UTC+8
-( ) Taipei  Asia/Taipei · UTC+8
-( ) Tokyo  Asia/Tokyo · UTC+9
-( ) Seoul  Asia/Seoul · UTC+9
-( ) Singapore  Asia/Singapore · UTC+8
-( ) Kolkata  Asia/Kolkata · UTC+5:30
-( ) Dubai  Asia/Dubai · UTC+4
-( ) London  Europe/London · UTC
-( ) Paris  Europe/Paris · UTC+1
-(•) Berlin  Europe/Berlin · UTC+1
-( ) Moscow  Europe/Moscow · UTC+3
-( ) New York  America/New_York · UTC-5
-( ) Chicago  America/Chicago · UTC-6
-( ) Los Angeles  America/Los_Angeles · UTC-8
-( ) Sao Paulo  America/Sao_Paulo · UTC-3
-( ) Sydney  Australia/Sydney · UTC+11
-( ) Auckland  Pacific/Auckland · UTC+13
+## Set Manually
+{Search}
+( ) Shanghai  Asia/Shanghai · GMT+8
+( ) Hong Kong  Asia/Hong_Kong · GMT+8
+( ) Taipei  Asia/Taipei · GMT+8
+( ) Tokyo  Asia/Tokyo · GMT+9
+( ) Seoul  Asia/Seoul · GMT+9
+( ) Singapore  Asia/Singapore · GMT+8
+( ) Kolkata  Asia/Kolkata · GMT+5:30
+( ) Dubai  Asia/Dubai · GMT+4
+( ) London  Europe/London · GMT
+( ) Paris  Europe/Paris · GMT+1
+(•) Berlin  Europe/Berlin · GMT+1
+( ) Moscow  Europe/Moscow · GMT+3
+( ) New York  America/New_York · GMT-5
+( ) Chicago  America/Chicago · GMT-6
+( ) Los Angeles  America/Los_Angeles · GMT-8
+( ) Sao Paulo  America/Sao_Paulo · GMT-3
+( ) Sydney  Australia/Sydney · GMT+11
+( ) Auckland  Pacific/Auckland · GMT+13
+  (Apps stay paused until your VPN location is verified.)
 
 === direct · overview ===
-[Overview (1)] | Apps | Time Zone | Self-check | Settings
+[Overview (1)] | Apps | Time Zone | Privacy Check | Settings
 # Overview
 
 ~ paused: Protected Apps Are Paused
@@ -457,7 +456,7 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig does not name the Wi‑Fi network this Mac is on.
 
 === notAccepted · overview ===
-[Overview] | Apps | Time Zone | Self-check | Settings
+[Overview] | Apps | Time Zone | Privacy Check | Settings
 # Overview
 
 ~ paused: Protected Apps Are Paused
@@ -491,7 +490,7 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig does not name the Wi‑Fi network this Mac is on.
 
 === locationServices · overview ===
-[Overview (1)] | Apps | Time Zone | Self-check | Settings
+[Overview (1)] | Apps | Time Zone | Privacy Check | Settings
 # Overview
 
 ~ paused: Protected Apps Are Paused
@@ -531,7 +530,7 @@ Privacy Fixes · 4 of 6 applied ⌄
     ipconfig does not name the Wi‑Fi network this Mac is on.
 
 === clientLocked · overview ===
-[Overview (1)] | Apps | Time Zone | Self-check | Settings
+[Overview (1)] | Apps | Time Zone | Privacy Check | Settings
 # Overview
 
 ~ paused: Protected Apps Are Paused
@@ -569,7 +568,7 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig does not name the Wi‑Fi network this Mac is on.
 
 === loginNeedsApproval · overview ===
-[Overview (1)] | Apps | Time Zone | Self-check | Settings
+[Overview (1)] | Apps | Time Zone | Privacy Check | Settings
 # Overview
 
 ~ attention: Allow ZoneCloak in Login Items  @ Tokyo (Asia/Tokyo)
@@ -604,7 +603,7 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig does not name the Wi‑Fi network this Mac is on.
 
 === fixes · overview ===
-[Overview] | Apps | Time Zone | Self-check | Settings
+[Overview] | Apps | Time Zone | Privacy Check | Settings
 # Overview
 
 ~ protected: Protected  @ Tokyo (Asia/Tokyo)
@@ -638,7 +637,7 @@ Privacy Fixes · 3 of 7 applied ⌄
     An earlier version turned it off; it is put back when ZoneCloak is uninstalled.
 
 === migrated · overview ===
-[Overview] | Apps | Time Zone | Self-check | Settings
+[Overview] | Apps | Time Zone | Privacy Check | Settings
 # Overview
 ! ZoneCloak 0.3 changed how apps are protected.
   > Review…
@@ -679,472 +678,461 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig does not name the Wi‑Fi network this Mac is on.
 
 === waitingForAdmin · apps ===
-Overview | [Apps] | Time Zone | Self-check | Settings
+Overview | [Apps] | Time Zone | Privacy Check | Settings
 # Apps
-The apps ZoneCloak freezes whenever the VPN exit is not verified. Adding an app needs no password; removing one or loosening its setting needs an administrator's approval.
 
-## Protected apps
-Firefox
-  (off) Also freeze programs it starts —
-    Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.
-  [Remove… —]
-Google Chrome
-  (off) Also freeze programs it starts —
-    Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.
-  [Remove… —]
-Safari
-  (off) Also freeze programs it starts —
-    Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.
-  [Remove… —]
-Terminal
-  (on) Also freeze programs it starts —
-    Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.
-  [Remove… —]
-  (Turning a switch off needs an administrator's approval.)
+## Protected Apps
+Firefox: Not open
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (off) Include helper processes —
+Google Chrome: Running
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (off) Include helper processes —
+Safari: Running
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (off) Include helper processes —
+Terminal  + helper processes: Not open
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (on) Include helper processes —
++ [Add Apps… —]
+− apps.protected.org.mozilla.firefox: [Remove… —]
+− apps.protected.com.google.Chrome: [Remove… —]
+− apps.protected.com.apple.Safari: [Remove… —]
+− apps.protected.com.apple.Terminal: [Remove… —]
+  (Removing an app asks for an administrator password.)
 
-## Add an app
-{Search installed apps}
+## Add Apps (sheet)
+{Search}
 Microsoft Edge
   (off) Select —
-  [Add —]
-Slack: running
+Slack: Running
   (off) Select —
-  [Add —]
 ChatGPT
   (off) Select —
-  [Add —]
 Mail
   (off) Select —
-  [Add —]
 Microsoft Word
   (off) Select —
-  [Add —]
 Notes
   (off) Select —
-  [Add —]
 微信
   (off) Select —
-  [Add —]
-[Other… —]
-  (ZoneCloak protects apps in /Applications, in your own Applications folder and Apple's own apps (Safari, Mail…). It never freezes itself, a VPN client, Finder or System Settings.)
+[Choose Other App… —] [Cancel] [Add —]
+  (Apps in an Applications folder can be protected, except ZoneCloak, VPN clients, Finder and System Settings.)
 
 = Waiting for an administrator to approve…  [OK —]
 
 === zoneSearch · zone ===
-Overview | Apps | [Time Zone] | Self-check | Settings
+Overview | Apps | [Time Zone] | Privacy Check | Settings
 # Time Zone
-ZoneCloak sets the system time zone to the zone of the VPN exit. An administrator can set it by hand instead.
 
 ## Current
-Zone set by ZoneCloak: Tokyo — Asia/Tokyo · UTC+9
-Chosen by: Following the VPN exit
+Time zone: Tokyo
+  Asia/Tokyo · GMT+9
+Mode: Automatic (follows VPN location)
 
-## Set the zone by hand
-Setting the zone by hand stops following the exit: the system zone stays this zone whatever the VPN does. The protected apps still run only once a measured exit is verified. It needs an administrator.
+## Set Manually
 {to}
-( ) Tokyo  Asia/Tokyo · UTC+9
-( ) Toronto  America/Toronto · UTC-5
-( ) Boston  America/New_York · UTC-5
-( ) Houston  America/Chicago · UTC-6
-( ) Stockholm  Europe/Stockholm · UTC+1
-( ) Wellington  Pacific/Auckland · UTC+13
+( ) Tokyo  Asia/Tokyo · GMT+9
+( ) Toronto  America/Toronto · GMT-5
+( ) Boston  America/New_York · GMT-5
+( ) Houston  America/Chicago · GMT-6
+( ) Stockholm  Europe/Stockholm · GMT+1
+( ) Wellington  Pacific/Auckland · GMT+13
+  (Apps stay paused until your VPN location is verified.)
 
 === checkRunning · check ===
-Overview | Apps | Time Zone | [Self-check] | Settings
-# Self-check
-What this Mac shows other apps, what the system helper can read here, and what cannot be hidden.
+Overview | Apps | Time Zone | [Privacy Check] | Settings
+# Privacy Check
 
-## Environment Check
-A read-only check: it needs no administrator rights and sends nothing out of this Mac. It looks at what this Mac shows other apps: whether traffic goes through the VPN, IPv6 and DNS, the system zone, the city the system keeps, Location Services, the computer's name. The report holds conclusions only: no zone names, cities or addresses.
-[Check Environment]
+## Leak Test
+See what your Mac reveals to apps and websites.
+  [Run Check]
+  (Read-only. Nothing leaves your Mac.)
 
-## Self-test of the system helper
-Read-only: the system helper looks at what it can read on this Mac (System Integrity Protection, the list of time zones, who answers DNS, the Preboot copy of the zone, Location Services, the automatic time zone, how ZoneCloak is signed). It changes nothing.
-[Run the Self-check —]
+## Helper Diagnostics
 … Checking…
+  [Run Diagnostics —]
 
-## Cannot be hidden on this Mac
-What this Mac shows other apps, whatever ZoneCloak does:
-[Note] Any app can see that a system helper is installed and running (its background item and its process).
-[Note] The change time of the time zone setting tells apps when the zone last changed.
-[Note] The system log keeps the UTC offset of its earlier entries; after uninstalling, new entries carry the real offset again.
+What ZoneCloak Can't Hide · 3 items ›
+  [Info] Any app can see that a system helper is installed and running (its background item and its process).
+  [Info] The change time of the time zone setting tells apps when the zone last changed.
+  [Info] The system log keeps the UTC offset of its earlier entries; after uninstalling, new entries carry the real offset again.
 
 === checkPassed · check ===
-Overview | Apps | Time Zone | [Self-check] | Settings
-# Self-check
-What this Mac shows other apps, what the system helper can read here, and what cannot be hidden.
+Overview | Apps | Time Zone | [Privacy Check] | Settings
+# Privacy Check
 
-## Environment Check
-A read-only check: it needs no administrator rights and sends nothing out of this Mac. It looks at what this Mac shows other apps: whether traffic goes through the VPN, IPv6 and DNS, the system zone, the city the system keeps, Location Services, the computer's name. The report holds conclusions only: no zone names, cities or addresses.
-[Check Environment]
+## Leak Test
+See what your Mac reveals to apps and websites.
+  [Run Check]
+  (Read-only. Nothing leaves your Mac.)
 
-## Self-test of the system helper
-Read-only: the system helper looks at what it can read on this Mac (System Integrity Protection, the list of time zones, who answers DNS, the Preboot copy of the zone, Location Services, the automatic time zone, how ZoneCloak is signed). It changes nothing.
-[Run the Self-check]
-+ Nothing to fix was found.
-[OK] System Integrity Protection
-[OK] The system's list of time zones
-[OK] Who answers DNS on this Mac
-[OK] The Preboot copy of the time zone
-[OK] Location Services, read by the helper
-[OK] Automatic time zone, read by the helper
-[OK] How ZoneCloak is signed
+## Helper Diagnostics
++ No issues found
+  [Run Diagnostics]
+7 checks passed ›
+  [Passed] System Integrity Protection
+  [Passed] Time zone list
+  [Passed] DNS service on your Mac
+  [Passed] Time zone copy in Preboot
+  [Passed] Location Services
+  [Passed] Automatic time zone
+  [Passed] ZoneCloak's signature
 
-## Cannot be hidden on this Mac
-What this Mac shows other apps, whatever ZoneCloak does:
-[Note] Any app can see that a system helper is installed and running (its background item and its process).
-[Note] The change time of the time zone setting tells apps when the zone last changed.
-[Note] The system log keeps the UTC offset of its earlier entries; after uninstalling, new entries carry the real offset again.
+What ZoneCloak Can't Hide · 3 items ›
+  [Info] Any app can see that a system helper is installed and running (its background item and its process).
+  [Info] The change time of the time zone setting tells apps when the zone last changed.
+  [Info] The system log keeps the UTC offset of its earlier entries; after uninstalling, new entries carry the real offset again.
 
 === checkFailed · check ===
-Overview | Apps | Time Zone | [Self-check] | Settings
-# Self-check
-What this Mac shows other apps, what the system helper can read here, and what cannot be hidden.
+Overview | Apps | Time Zone | [Privacy Check] | Settings
+# Privacy Check
 
-## Environment Check
-A read-only check: it needs no administrator rights and sends nothing out of this Mac. It looks at what this Mac shows other apps: whether traffic goes through the VPN, IPv6 and DNS, the system zone, the city the system keeps, Location Services, the computer's name. The report holds conclusions only: no zone names, cities or addresses.
-[Check Environment]
+## Leak Test
+See what your Mac reveals to apps and websites.
+  [Run Check]
+  (Read-only. Nothing leaves your Mac.)
 
-## Self-test of the system helper
-Read-only: the system helper looks at what it can read on this Mac (System Integrity Protection, the list of time zones, who answers DNS, the Preboot copy of the zone, Location Services, the automatic time zone, how ZoneCloak is signed). It changes nothing.
-[Run the Self-check]
-! To look at: 4
-[Look] System Integrity Protection
-  It is off or only partly on: what the helper may change on this Mac is not what it may change on a Mac where it is on.
-[OK] The system's list of time zones
-[Problem] Who answers DNS on this Mac
+## Helper Diagnostics
+!! 1 issue, 3 warnings
+  [Run Diagnostics]
+[Issue] DNS service on your Mac
   DNS is answered by a program on this Mac that ZoneCloak does not recognise as a VPN client. That is fine when it gives fake-IP answers (the Overview's client section says whether it does); otherwise lookups may leave outside the VPN.
-[Look] The Preboot copy of the time zone
+[Warning] System Integrity Protection
+  It is off or only partly on: what the helper may change on this Mac is not what it may change on a Mac where it is on.
+[Warning] Time zone copy in Preboot
   The copy cannot be read, or names an earlier zone; it is listed under what cannot be hidden.
-[Unknown] Location Services, read by the helper
+[Unknown] Location Services
   The helper cannot read it; the lock goes by what ZoneCloak reads instead.
-[OK] Automatic time zone, read by the helper
-[OK] How ZoneCloak is signed
+3 checks passed ›
+  [Passed] Time zone list
+  [Passed] Automatic time zone
+  [Passed] ZoneCloak's signature
 
-## Cannot be hidden on this Mac
-What this Mac shows other apps, whatever ZoneCloak does:
-[Note] Any app can see that a system helper is installed and running (its background item and its process).
-[Note] The change time of the time zone setting tells apps when the zone last changed.
-[Note] A copy of the time zone on the startup volume (Preboot) still names an earlier zone; System Integrity Protection keeps it out of the helper's reach.
-[Note] The system log keeps the UTC offset of its earlier entries; after uninstalling, new entries carry the real offset again.
-[Note] The stored city came back after it was removed.
-[Note] Web content of a protected app runs where the helper cannot freeze it: it keeps running while the app is frozen.
+What ZoneCloak Can't Hide · 6 items ›
+  [Info] Any app can see that a system helper is installed and running (its background item and its process).
+  [Info] The change time of the time zone setting tells apps when the zone last changed.
+  [Info] A copy of the time zone on the startup volume (Preboot) still names an earlier zone; System Integrity Protection keeps it out of the helper's reach.
+  [Info] The system log keeps the UTC offset of its earlier entries; after uninstalling, new entries carry the real offset again.
+  [Info] The stored city came back after it was removed.
+  [Info] Web content of a protected app runs where the helper cannot freeze it: it keeps running while the app is frozen.
 
 === environmentRunning · check ===
-Overview | Apps | Time Zone | [Self-check] | Settings
-# Self-check
-What this Mac shows other apps, what the system helper can read here, and what cannot be hidden.
+Overview | Apps | Time Zone | [Privacy Check] | Settings
+# Privacy Check
 
-## Environment Check
-A read-only check: it needs no administrator rights and sends nothing out of this Mac. It looks at what this Mac shows other apps: whether traffic goes through the VPN, IPv6 and DNS, the system zone, the city the system keeps, Location Services, the computer's name. The report holds conclusions only: no zone names, cities or addresses.
-[Check Environment —]
+## Leak Test
 … Checking…
+  [Run Check —]
+  (Read-only. Nothing leaves your Mac.)
 
-## Self-test of the system helper
-Read-only: the system helper looks at what it can read on this Mac (System Integrity Protection, the list of time zones, who answers DNS, the Preboot copy of the zone, Location Services, the automatic time zone, how ZoneCloak is signed). It changes nothing.
-[Run the Self-check]
+## Helper Diagnostics
+The helper reads your Mac's system settings. Read-only, nothing is changed.
+  [Run Diagnostics]
 
-## Cannot be hidden on this Mac
-What this Mac shows other apps, whatever ZoneCloak does:
-[Note] Any app can see that a system helper is installed and running (its background item and its process).
-[Note] The change time of the time zone setting tells apps when the zone last changed.
-[Note] The system log keeps the UTC offset of its earlier entries; after uninstalling, new entries carry the real offset again.
+What ZoneCloak Can't Hide · 3 items ›
+  [Info] Any app can see that a system helper is installed and running (its background item and its process).
+  [Info] The change time of the time zone setting tells apps when the zone last changed.
+  [Info] The system log keeps the UTC offset of its earlier entries; after uninstalling, new entries carry the real offset again.
 
 === environmentFound · check ===
-Overview | Apps | Time Zone | [Self-check] | Settings
-# Self-check
-What this Mac shows other apps, what the system helper can read here, and what cannot be hidden.
+Overview | Apps | Time Zone | [Privacy Check] | Settings
+# Privacy Check
 
-## Environment Check
-A read-only check: it needs no administrator rights and sends nothing out of this Mac. It looks at what this Mac shows other apps: whether traffic goes through the VPN, IPv6 and DNS, the system zone, the city the system keeps, Location Services, the computer's name. The report holds conclusions only: no zone names, cities or addresses.
-[Check Environment]
-!! Problems: 4 · To look at: 4
-[OK] VPN: traffic to the internet goes through a tunnel interface. Which connections the client sends direct by its rules cannot be seen from here; use global mode when protection matters.
-[Problem] IPv6: IPv6 traffic to the internet goes through Wi‑Fi or Ethernet, around the VPN: sites and apps reached over IPv6 see the real address.
-  → System Settings > Network > Wi‑Fi (or Ethernet) > Details… > TCP/IP: set Configure IPv6 to Link-local only.
-[Problem] IPv6 address: an interface that is not a tunnel (Wi‑Fi, Ethernet and the like) holds a public IPv6 address from the provider. Any app can read it without going online, and its prefix points to your provider and country.
-  → System Settings > Network > Wi‑Fi (or Ethernet) > Details… > TCP/IP: set Configure IPv6 to Link-local only.
-[Problem] DNS: at least one DNS server is reached through Wi‑Fi or Ethernet, around the VPN: it (usually the provider or the router) sees the names you look up, and a web DNS leak test sees it.
-  → System Settings > Network > Wi‑Fi (or Ethernet) > Details… > DNS: enter by hand a DNS server the tunnel carries (the DNS address the VPN client offers, for example), or turn on the client's option that sets the system DNS. The system binds DNS handed out by the network to Wi‑Fi, but not servers entered by hand; the router's address is always reached straight over Wi‑Fi.
-[Look] System zone: it is not the zone ZoneCloak set for the VPN exit, and every app sees the system zone.
-  → ZoneCloak's system helper sets the system zone to the exit's zone, and sets it again when something else changes it. If this line stays, the Overview says what holds it up.
-[Problem] Selected city: the city kept in the system preferences is not in the zone apps are meant to see. Apps can read that city and its coordinates without asking for anything.
-  → ZoneCloak's system helper removes the stored city (one of the privacy fixes on the Overview). If this is still reported after that: System Settings > General > Date & Time, turn off automatic time zone, pick a city where the VPN exits under Closest City, and check again.
-[Look] Location Services: on. Apps you have allowed get this Mac's real location, whatever the VPN does.
-  → System Settings > Privacy & Security > Location Services: turn off the switch at the top (Find My can then no longer locate this Mac).
-[Look] Automatic time zone: its state could not be read.
-  → System Settings > General > Date & Time: turn off automatic time zone; turning off Location Services also stops it.
-[Look] Computer name: it seems to carry a person's name. Devices on the same network, AirDrop and apps can all see it.
-  → System Settings > General > About: give it a generic name (MacBook, say); change the Local hostname under General > Sharing as well.
-[Note] System Integrity Protection: on.
-[Copy the Report]
+## Leak Test
+!! 4 issues, 4 warnings
+  [Copy Report] [Run Check]
+[Issue] IPv6 bypasses the VPN
+  IPv6 traffic to the internet goes through Wi‑Fi or Ethernet, around the VPN: sites and apps reached over IPv6 see the real address.
+  System Settings > Network > Wi‑Fi (or Ethernet) > Details… > TCP/IP: set Configure IPv6 to Link-local only.
+[Issue] A public IPv6 address can be read
+  An interface that is not a tunnel (Wi‑Fi, Ethernet and the like) holds a public IPv6 address from the provider. Any app can read it without going online, and its prefix points to your provider and country.
+  System Settings > Network > Wi‑Fi (or Ethernet) > Details… > TCP/IP: set Configure IPv6 to Link-local only.
+[Issue] DNS goes around the VPN
+  At least one DNS server is reached through Wi‑Fi or Ethernet, around the VPN: it (usually the provider or the router) sees the names you look up, and a web DNS leak test sees it.
+  System Settings > Network > Wi‑Fi (or Ethernet) > Details… > DNS: enter by hand a DNS server the tunnel carries (the DNS address the VPN client offers, for example), or turn on the client's option that sets the system DNS. The system binds DNS handed out by the network to Wi‑Fi, but not servers entered by hand; the router's address is always reached straight over Wi‑Fi.
+[Issue] Stored city is in another time zone
+  The city kept in the system preferences is not in the zone apps are meant to see. Apps can read that city and its coordinates without asking for anything.
+  ZoneCloak's system helper removes the stored city (one of the privacy fixes on the Overview). If this is still reported after that: System Settings > General > Date & Time, turn off automatic time zone, pick a city where the VPN exits under Closest City, and check again.
+[Warning] Time zone doesn't match your VPN location
+  It is not the zone ZoneCloak set for the VPN exit, and every app sees the system zone.
+  ZoneCloak's system helper sets the system zone to the exit's zone, and sets it again when something else changes it. If this line stays, the Overview says what holds it up.
+[Warning] Location Services is on  [Open Location Services]
+  Apps you have allowed get this Mac's real location, whatever the VPN does.
+  System Settings > Privacy & Security > Location Services: turn off the switch at the top (Find My can then no longer locate this Mac).
+[Warning] Automatic time zone can't be read
+  Its state could not be read.
+  System Settings > General > Date & Time: turn off automatic time zone; turning off Location Services also stops it.
+[Warning] Computer name may include a person's name
+  It seems to carry a person's name. Devices on the same network, AirDrop and apps can all see it.
+  System Settings > General > About: give it a generic name (MacBook, say); change the Local hostname under General > Sharing as well.
+[Info] System Integrity Protection is on
+1 check passed ›
+  [Passed] VPN carries your traffic
+    Traffic to the internet goes through a tunnel interface. Which connections the client sends direct by its rules cannot be seen from here; use global mode when protection matters.
+  (Read-only. Nothing leaves your Mac.)
 
-## Self-test of the system helper
-Read-only: the system helper looks at what it can read on this Mac (System Integrity Protection, the list of time zones, who answers DNS, the Preboot copy of the zone, Location Services, the automatic time zone, how ZoneCloak is signed). It changes nothing.
-[Run the Self-check]
+## Helper Diagnostics
+The helper reads your Mac's system settings. Read-only, nothing is changed.
+  [Run Diagnostics]
 
-## Cannot be hidden on this Mac
-What this Mac shows other apps, whatever ZoneCloak does:
-[Note] Any app can see that a system helper is installed and running (its background item and its process).
-[Note] The change time of the time zone setting tells apps when the zone last changed.
-[Note] The system log keeps the UTC offset of its earlier entries; after uninstalling, new entries carry the real offset again.
+What ZoneCloak Can't Hide · 3 items ›
+  [Info] Any app can see that a system helper is installed and running (its background item and its process).
+  [Info] The change time of the time zone setting tells apps when the zone last changed.
+  [Info] The system log keeps the UTC offset of its earlier entries; after uninstalling, new entries carry the real offset again.
 
 === environmentClean · check ===
-Overview | Apps | Time Zone | [Self-check] | Settings
-# Self-check
-What this Mac shows other apps, what the system helper can read here, and what cannot be hidden.
+Overview | Apps | Time Zone | [Privacy Check] | Settings
+# Privacy Check
 
-## Environment Check
-A read-only check: it needs no administrator rights and sends nothing out of this Mac. It looks at what this Mac shows other apps: whether traffic goes through the VPN, IPv6 and DNS, the system zone, the city the system keeps, Location Services, the computer's name. The report holds conclusions only: no zone names, cities or addresses.
-[Check Environment]
-+ Nothing to fix was found.
-[OK] VPN: traffic to the internet goes through a tunnel interface. Which connections the client sends direct by its rules cannot be seen from here; use global mode when protection matters.
-[OK] IPv6: there is no IPv6 route to the internet, so no IPv6 traffic can go around the tunnel.
-[OK] IPv6 address: no interface outside the tunnel holds a public IPv6 address.
-[OK] DNS: the system's DNS server is an address inside the tunnel that the VPN client answers. Whether the client's own upstream queries go through the proxy as well cannot be seen from here.
-[OK] System zone: it is the zone ZoneCloak set for the VPN exit, and every app sees it.
-[Note] Selected city: none was found where the system preferences have kept it (newer systems may keep it elsewhere).
-[OK] Location Services: off.
-[OK] Automatic time zone: with Location Services off it cannot change the zone.
-[OK] Computer name: no person's name was found in it.
-[Note] System Integrity Protection: on.
-[Copy the Report]
+## Leak Test
++ No issues found
+  [Copy Report] [Run Check]
+[Info] No stored city found
+  None was found where the system preferences have kept it (newer systems may keep it elsewhere).
+[Info] System Integrity Protection is on
+8 checks passed ›
+  [Passed] VPN carries your traffic
+    Traffic to the internet goes through a tunnel interface. Which connections the client sends direct by its rules cannot be seen from here; use global mode when protection matters.
+  [Passed] No IPv6 route to the internet
+    There is no IPv6 route to the internet, so no IPv6 traffic can go around the tunnel.
+  [Passed] No public IPv6 address outside the VPN
+    No interface outside the tunnel holds a public IPv6 address.
+  [Passed] DNS uses Fake-IP inside the VPN
+    The system's DNS server is an address inside the tunnel that the VPN client answers. Whether the client's own upstream queries go through the proxy as well cannot be seen from here.
+  [Passed] Time zone matches your VPN location
+    It is the zone ZoneCloak set for the VPN exit, and every app sees it.
+  [Passed] Location Services is off
+  [Passed] Automatic time zone can't change the zone
+    With Location Services off it cannot change the zone.
+  [Passed] Computer name is generic
+    No person's name was found in it.
+  (Read-only. Nothing leaves your Mac.)
 
-## Self-test of the system helper
-Read-only: the system helper looks at what it can read on this Mac (System Integrity Protection, the list of time zones, who answers DNS, the Preboot copy of the zone, Location Services, the automatic time zone, how ZoneCloak is signed). It changes nothing.
-[Run the Self-check]
+## Helper Diagnostics
+The helper reads your Mac's system settings. Read-only, nothing is changed.
+  [Run Diagnostics]
 
-## Cannot be hidden on this Mac
-What this Mac shows other apps, whatever ZoneCloak does:
-[Note] Any app can see that a system helper is installed and running (its background item and its process).
-[Note] The change time of the time zone setting tells apps when the zone last changed.
-[Note] The system log keeps the UTC offset of its earlier entries; after uninstalling, new entries carry the real offset again.
+What ZoneCloak Can't Hide · 3 items ›
+  [Info] Any app can see that a system helper is installed and running (its background item and its process).
+  [Info] The change time of the time zone setting tells apps when the zone last changed.
+  [Info] The system log keeps the UTC offset of its earlier entries; after uninstalling, new entries carry the real offset again.
 
 === manyApps · apps ===
-Overview (1) | [Apps] | Time Zone | Self-check | Settings
+Overview (1) | [Apps] | Time Zone | Privacy Check | Settings
 # Apps
-The apps ZoneCloak freezes whenever the VPN exit is not verified. Adding an app needs no password; removing one or loosening its setting needs an administrator's approval.
 
-## Protected apps
-Example App 1
-  (on) Also freeze programs it starts
-    Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.
-  [Remove…]
-Example App 2
-  (off) Also freeze programs it starts
-    Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.
-  [Remove…]
-Example App 3
-  (off) Also freeze programs it starts
-    Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.
-  [Remove…]
-Example App 4: restart it to pick up the zone
-  (off) Also freeze programs it starts
-    Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.
-  [Restart…] [Remove…]
-Example App 5
-  (off) Also freeze programs it starts
-    Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.
-  [Remove…]
-Example App 6
-  (on) Also freeze programs it starts
-    Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.
-  [Remove…]
-Example App 7
-  (off) Also freeze programs it starts
-    Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.
-  [Remove…]
-Example App 8
-  (off) Also freeze programs it starts
-    Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.
-  [Remove…]
-Example App 9
-  (off) Also freeze programs it starts
-    Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.
-  [Remove…]
-Example App 10
-  (off) Also freeze programs it starts
-    Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.
-  [Remove…]
-Example App 11
-  (on) Also freeze programs it starts
-    Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.
-  [Remove…]
-Example App 12
-  (off) Also freeze programs it starts
-    Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.
-  [Remove…]
-Example App 13
-  (off) Also freeze programs it starts
-    Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.
-  [Remove…]
-Example App 14
-  (off) Also freeze programs it starts
-    Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.
-  [Remove…]
-Example App 15
-  (off) Also freeze programs it starts
-    Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.
-  [Remove…]
-Example App 16
-  (on) Also freeze programs it starts
-    Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.
-  [Remove…]
-Example App 17
-  (off) Also freeze programs it starts
-    Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.
-  [Remove…]
-Example App 18
-  (off) Also freeze programs it starts
-    Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.
-  [Remove…]
-Example App 19
-  (off) Also freeze programs it starts
-    Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.
-  [Remove…]
-Example App 20
-  (off) Also freeze programs it starts
-    Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.
-  [Remove…]
-Example App 21
-  (on) Also freeze programs it starts
-    Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.
-  [Remove…]
-Example App 22
-  (off) Also freeze programs it starts
-    Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.
-  [Remove…]
-Example App 23
-  (off) Also freeze programs it starts
-    Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.
-  [Remove…]
-Example App 24
-  (off) Also freeze programs it starts
-    Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.
-  [Remove…]
-Example App 25
-  (off) Also freeze programs it starts
-    Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.
-  [Remove…]
-Example App 26
-  (on) Also freeze programs it starts
-    Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.
-  [Remove…]
-Example App 27
-  (off) Also freeze programs it starts
-    Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.
-  [Remove…]
-Example App 28
-  (off) Also freeze programs it starts
-    Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.
-  [Remove…]
-Example App 29
-  (off) Also freeze programs it starts
-    Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.
-  [Remove…]
-Example App 30
-  (off) Also freeze programs it starts
-    Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.
-  [Remove…]
-Example App 31
-  (on) Also freeze programs it starts
-    Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.
-  [Remove…]
-Example App 32
-  (off) Also freeze programs it starts
-    Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.
-  [Remove…]
-  (Turning a switch off needs an administrator's approval.)
+## Protected Apps
+Example App 1  + helper processes: Not open
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (on) Include helper processes
+Example App 2: Not open
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (off) Include helper processes
+Example App 3: Not open
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (off) Include helper processes
+Example App 4: Not open
+  Still on the old time zone
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (off) Include helper processes
+  [Restart…]
+Example App 5: Not open
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (off) Include helper processes
+Example App 6  + helper processes: Not open
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (on) Include helper processes
+Example App 7: Not open
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (off) Include helper processes
+Example App 8: Not open
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (off) Include helper processes
+Example App 9: Not open
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (off) Include helper processes
+Example App 10: Not open
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (off) Include helper processes
+Example App 11  + helper processes: Not open
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (on) Include helper processes
+Example App 12: Not open
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (off) Include helper processes
+Example App 13: Not open
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (off) Include helper processes
+Example App 14: Not open
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (off) Include helper processes
+Example App 15: Not open
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (off) Include helper processes
+Example App 16  + helper processes: Not open
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (on) Include helper processes
+Example App 17: Not open
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (off) Include helper processes
+Example App 18: Not open
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (off) Include helper processes
+Example App 19: Not open
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (off) Include helper processes
+Example App 20: Not open
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (off) Include helper processes
+Example App 21  + helper processes: Not open
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (on) Include helper processes
+Example App 22: Not open
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (off) Include helper processes
+Example App 23: Not open
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (off) Include helper processes
+Example App 24: Not open
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (off) Include helper processes
+Example App 25: Not open
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (off) Include helper processes
+Example App 26  + helper processes: Not open
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (on) Include helper processes
+Example App 27: Not open
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (off) Include helper processes
+Example App 28: Not open
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (off) Include helper processes
+Example App 29: Not open
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (off) Include helper processes
+Example App 30: Not open
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (off) Include helper processes
+Example App 31  + helper processes: Not open
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (on) Include helper processes
+Example App 32: Not open
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (off) Include helper processes
++ [Add Apps… —]
+− apps.protected.com.example.app0: [Remove…]
+− apps.protected.com.example.app1: [Remove…]
+− apps.protected.com.example.app2: [Remove…]
+− apps.protected.com.example.app3: [Remove…]
+− apps.protected.com.example.app4: [Remove…]
+− apps.protected.com.example.app5: [Remove…]
+− apps.protected.com.example.app6: [Remove…]
+− apps.protected.com.example.app7: [Remove…]
+− apps.protected.com.example.app8: [Remove…]
+− apps.protected.com.example.app9: [Remove…]
+− apps.protected.com.example.app10: [Remove…]
+− apps.protected.com.example.app11: [Remove…]
+− apps.protected.com.example.app12: [Remove…]
+− apps.protected.com.example.app13: [Remove…]
+− apps.protected.com.example.app14: [Remove…]
+− apps.protected.com.example.app15: [Remove…]
+− apps.protected.com.example.app16: [Remove…]
+− apps.protected.com.example.app17: [Remove…]
+− apps.protected.com.example.app18: [Remove…]
+− apps.protected.com.example.app19: [Remove…]
+− apps.protected.com.example.app20: [Remove…]
+− apps.protected.com.example.app21: [Remove…]
+− apps.protected.com.example.app22: [Remove…]
+− apps.protected.com.example.app23: [Remove…]
+− apps.protected.com.example.app24: [Remove…]
+− apps.protected.com.example.app25: [Remove…]
+− apps.protected.com.example.app26: [Remove…]
+− apps.protected.com.example.app27: [Remove…]
+− apps.protected.com.example.app28: [Remove…]
+− apps.protected.com.example.app29: [Remove…]
+− apps.protected.com.example.app30: [Remove…]
+− apps.protected.com.example.app31: [Remove…]
+  (Removing an app asks for an administrator password.)
 
-## Add an app
-{Search installed apps}
-! The list is full: the system helper takes 32 apps at most.
-Google Chrome: running
+## Add Apps (sheet)
+! The list is full. Up to 32 apps can be protected.
+{Search}
+Google Chrome: Running
   (off) Select —
-  [Add —]
 Microsoft Edge
   (off) Select —
-  [Add —]
 Firefox
   (off) Select —
-  [Add —]
-Safari: running
+Safari: Running
   (off) Select —
-  [Add —]
-Slack: running
+Slack: Running
   (off) Select —
-  [Add —]
 ChatGPT
   (off) Select —
-  [Add —]
 Mail
   (off) Select —
-  [Add —]
 Microsoft Word
   (off) Select —
-  [Add —]
-3 more; type a name to find them.
-[Other… —]
-  (ZoneCloak protects apps in /Applications, in your own Applications folder and Apple's own apps (Safari, Mail…). It never freezes itself, a VPN client, Finder or System Settings.)
+3 more. Type a name to find them.
+[Choose Other App… —] [Cancel] [Add —]
+  (Apps in an Applications folder can be protected, except ZoneCloak, VPN clients, Finder and System Settings.)
 
 === longNames · apps ===
-Overview (1) | [Apps] | Time Zone | Self-check | Settings
+Overview (1) | [Apps] | Time Zone | Privacy Check | Settings
 # Apps
-The apps ZoneCloak freezes whenever the VPN exit is not verified. Adding an app needs no password; removing one or loosening its setting needs an administrator's approval.
 
-## Protected apps
-Example Remote Desktop Connection Manager (Internal Preview Build): restart it to pick up the zone
-  (on) Also freeze programs it starts
-    Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.
-  [Restart…] [Remove…]
-Firefox
-  (off) Also freeze programs it starts
-    Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.
-  [Remove…]
-Google Chrome
-  (off) Also freeze programs it starts
-    Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.
-  [Remove…]
-Safari
-  (off) Also freeze programs it starts
-    Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.
-  [Remove…]
-Terminal
-  (on) Also freeze programs it starts
-    Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.
-  [Remove…]
-  (Turning a switch off needs an administrator's approval.)
+## Protected Apps
+Example Remote Desktop Connection Manager (Internal Preview Build)  + helper processes: Not open
+  Still on the old time zone
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (on) Include helper processes
+  [Restart…]
+Firefox: Not open
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (off) Include helper processes
+Google Chrome: Running
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (off) Include helper processes
+Safari: Running
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (off) Include helper processes
+Terminal  + helper processes: Not open
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (on) Include helper processes
++ [Add Apps…]
+− apps.protected.com.example.remote-desktop.internal-preview: [Remove…]
+− apps.protected.org.mozilla.firefox: [Remove…]
+− apps.protected.com.google.Chrome: [Remove…]
+− apps.protected.com.apple.Safari: [Remove…]
+− apps.protected.com.apple.Terminal: [Remove…]
+  (Removing an app asks for an administrator password.)
 
-## Add an app
-{Search installed apps}
+## Add Apps (sheet)
+{Search}
 Microsoft Edge
   (off) Select
-  [Add]
-Slack: running
+Slack: Running
   (off) Select
-  [Add]
 ChatGPT
   (off) Select
-  [Add]
 Mail
   (off) Select
-  [Add]
 Microsoft Word
   (off) Select
-  [Add]
 Notes
   (off) Select
-  [Add]
 微信
   (off) Select
-  [Add]
-[Other…]
-  (ZoneCloak protects apps in /Applications, in your own Applications folder and Apple's own apps (Safari, Mail…). It never freezes itself, a VPN client, Finder or System Settings.)
+[Choose Other App…] [Cancel] [Add —]
+  (Apps in an Applications folder can be protected, except ZoneCloak, VPN clients, Finder and System Settings.)
 
 = The system helper turned the request down; it does not say why.  [OK]
 
 === notInstalled · overview ===
-[Overview (1)] | Apps | Time Zone | Self-check | Settings
+[Overview (1)] | Apps | Time Zone | Privacy Check | Settings
 # Overview
 
 ~ problem: ZoneCloak Is Not Installed
@@ -1157,7 +1145,7 @@ Paste it into Terminal without sudo. The installer asks for your password once.
 [Copy] [Open Terminal] [View Releases]
 
 === helperSilent · overview ===
-[Overview (1)] | Apps | Time Zone | Self-check | Settings
+[Overview (1)] | Apps | Time Zone | Privacy Check | Settings
 # Overview
 
 ~ problem: Allow ZoneCloak in Login Items
@@ -1179,7 +1167,7 @@ Privacy Fixes · 1 of 1 applied ›
     Number and date formats, units, the first day of the week and the region your preferred languages name are those of the exit's country; your language stays.
 
 === sessionEnding · overview ===
-[Overview] | Apps | Time Zone | Self-check | Settings
+[Overview] | Apps | Time Zone | Privacy Check | Settings
 # Overview
 
 ~ attention: Logging Out or Shutting Down
@@ -1211,7 +1199,7 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig does not name the Wi‑Fi network this Mac is on.
 
 === exitNotTaken · overview ===
-[Overview (1)] | Apps | Time Zone | Self-check | Settings
+[Overview (1)] | Apps | Time Zone | Privacy Check | Settings
 # Overview
 
 ~ paused: Protected Apps Are Paused
@@ -1250,7 +1238,7 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig does not name the Wi‑Fi network this Mac is on.
 
 === notInstalledDevBuild · overview ===
-[Overview (1)] | Apps | Time Zone | Self-check | Settings
+[Overview (1)] | Apps | Time Zone | Privacy Check | Settings
 # Overview
 
 ~ problem: ZoneCloak Is Not Installed
@@ -1262,96 +1250,93 @@ This build has no install command. Run the install.sh published with it, or inst
 [View Releases]
 
 === notInstalledQuit · settings ===
-Overview (1) | Apps | Time Zone | Self-check | [Settings]
+Overview (1) | Apps | Time Zone | Privacy Check | [Settings]
 # Settings
 
 ## Protection
-! This copy of ZoneCloak is not installed, so it has no system helper: the helper keeps the protected list, sets the time zone and switches the protection. The Overview says how to install it.
+! This copy of ZoneCloak is not installed, so it has no helper. The helper keeps the list of protected apps, sets the time zone and turns protection on and off. See Overview to install it.
   [Open the Overview]
 
-## About
+## About ZoneCloak
 Version: 0.3.0
 [About ZoneCloak] [View Releases]
 
-[Quit ZoneCloak]
+[Quit ZoneCloak…]
 
 ? Quit ZoneCloak?
-  This copy of ZoneCloak is not installed: it sets no time zone and freezes no app, so quitting it changes nothing on this Mac. It stays closed until you open it again.
+  This copy of ZoneCloak isn't installed. It doesn't change your time zone or pause apps, so quitting changes nothing on your Mac.
   [Quit] [Cancel]
 
 === confirmManualZone · zone ===
-Overview | Apps | [Time Zone] | Self-check | Settings
+Overview | Apps | [Time Zone] | Privacy Check | Settings
 # Time Zone
-ZoneCloak sets the system time zone to the zone of the VPN exit. An administrator can set it by hand instead.
 
 ## Current
-Zone set by ZoneCloak: Tokyo — Asia/Tokyo · UTC+9
-Chosen by: Following the VPN exit
+Time zone: Tokyo
+  Asia/Tokyo · GMT+9
+Mode: Automatic (follows VPN location)
 
-## Set the zone by hand
-Setting the zone by hand stops following the exit: the system zone stays this zone whatever the VPN does. The protected apps still run only once a measured exit is verified. It needs an administrator.
-{Search by city or zone name, such as Tokyo or Asia/Tokyo}
-( ) Shanghai  Asia/Shanghai · UTC+8
-( ) Hong Kong  Asia/Hong_Kong · UTC+8
-( ) Taipei  Asia/Taipei · UTC+8
-( ) Tokyo  Asia/Tokyo · UTC+9
-( ) Seoul  Asia/Seoul · UTC+9
-( ) Singapore  Asia/Singapore · UTC+8
-( ) Kolkata  Asia/Kolkata · UTC+5:30
-( ) Dubai  Asia/Dubai · UTC+4
-( ) London  Europe/London · UTC
-( ) Paris  Europe/Paris · UTC+1
-( ) Berlin  Europe/Berlin · UTC+1
-( ) Moscow  Europe/Moscow · UTC+3
-( ) New York  America/New_York · UTC-5
-( ) Chicago  America/Chicago · UTC-6
-( ) Los Angeles  America/Los_Angeles · UTC-8
-( ) Sao Paulo  America/Sao_Paulo · UTC-3
-( ) Sydney  Australia/Sydney · UTC+11
-( ) Auckland  Pacific/Auckland · UTC+13
+## Set Manually
+{Search}
+( ) Shanghai  Asia/Shanghai · GMT+8
+( ) Hong Kong  Asia/Hong_Kong · GMT+8
+( ) Taipei  Asia/Taipei · GMT+8
+( ) Tokyo  Asia/Tokyo · GMT+9
+( ) Seoul  Asia/Seoul · GMT+9
+( ) Singapore  Asia/Singapore · GMT+8
+( ) Kolkata  Asia/Kolkata · GMT+5:30
+( ) Dubai  Asia/Dubai · GMT+4
+( ) London  Europe/London · GMT
+( ) Paris  Europe/Paris · GMT+1
+( ) Berlin  Europe/Berlin · GMT+1
+( ) Moscow  Europe/Moscow · GMT+3
+( ) New York  America/New_York · GMT-5
+( ) Chicago  America/Chicago · GMT-6
+( ) Los Angeles  America/Los_Angeles · GMT-8
+( ) Sao Paulo  America/Sao_Paulo · GMT-3
+( ) Sydney  Australia/Sydney · GMT+11
+( ) Auckland  Pacific/Auckland · GMT+13
+  (Apps stay paused until your VPN location is verified.)
 
-? Set the time zone to Berlin by hand?
-  ZoneCloak then stops following the VPN exit: the system time zone stays this zone wherever the exit is. The protected apps still run only once a measured exit is verified, and an exit in this Mac's own zone only when the VPN client shows that the check went through a node. An administrator has to approve.
-  [Set by Hand] [Cancel]
+? Set Time Zone to Berlin?
+  Your time zone will stop following your VPN location. Protected apps still run only once your VPN location is verified.
+  [Set Manually] [Cancel]
 
 === updateUpToDate · settings ===
-Overview | Apps | Time Zone | Self-check | [Settings]
+Overview | Apps | Time Zone | Privacy Check | [Settings]
 # Settings
 
 ## Protection
-(on) Freeze the protected apps while the VPN is not verified
-  On: the system helper freezes the protected apps whenever the VPN exit is not verified. Switching it off needs an administrator.
-
-## Done for you
+(on) Pause protected apps when the VPN can't be verified
 (on) Notifications
-  You are told when the apps are frozen, run again, need a restart or were restarted, and how an update went. Not while this window is in front.
-(on) Restart apps that need it after the time zone changes
-  Some apps read the time zone only once, when they start. After it changes, ZoneCloak quits them normally and opens them again while they are not in front (never by force, and not while one shows unsaved work). An app you are using is shown as needing a restart.
+(on) Restart apps after the time zone changes
+  Only apps in the background with no unsaved work.
 
-## Region format
-Your region format follows the country of the VPN exit: number and date formats, units (°C or °F, metric or imperial), the first day of the week and the region your preferred languages name (as in "English (China)") change with it, and apps opened before the change may keep the old one until they restart. Your languages themselves stay as they are, though for a language with regional variants (British English, the Portuguese of Portugal) apps may show another variant. Uninstalling ZoneCloak puts your own settings back.
-Now: Done
+## Region Format
+Current region: Japan
+  (i) This covers number and date formats, units (°C or °F, metric or imperial), the first day of the week and the region your preferred languages name. Apps opened before a change may need a restart to pick it up.
+  (Number, date and unit formats follow your VPN location. Your language doesn't change.)
 
-## Updates
-New versions come from GitHub; the request carries nothing that identifies this Mac. Before anything is installed, the system helper checks that it is exactly the build that was published, and installs nothing that is not. Installing asks for no password.
-When there is a new version: <Install it> | Tell me | Do not check
+## Software Update
+When an update is available: <Install automatically> | Notify me | Don't check
+  (i) New versions come from GitHub; the request carries nothing that identifies this Mac. Before anything is installed, the system helper checks that it is exactly the build that was published, and installs nothing that is not. Installing asks for no password.
 Status: Up to date (checked 2 h ago)
 [Check Now]
 
-## About
+## About ZoneCloak
 Version: 0.3.0
 [About ZoneCloak] [View Releases]
 
-## Uninstall
-Uninstalling puts back what ZoneCloak changed (the time zone, the fixes, the stored city) and removes the system helper. Run this command in Terminal; it asks for your password once.
-| curl -fsSL https://github.com/example/zonecloak/releases/download/v0.3.0/uninstall.sh | bash
-[Copy the Command]
+[Uninstall ZoneCloak…] [Quit ZoneCloak…]
+  (ZoneCloak reopens automatically. To stop protection, turn it off above.)
 
-Quitting does not stop the protection: the system starts ZoneCloak again by itself within seconds. To stop the protection, switch it off above.
-[Quit ZoneCloak]
+## Uninstall ZoneCloak (sheet)
+Uninstalling puts back what ZoneCloak changed and removes the helper. Run this command in Terminal. It asks for your password once.
+| curl -fsSL https://github.com/example/zonecloak/releases/download/v0.3.0/uninstall.sh | bash
+[Copy Command] [Done]
 
 === updateAvailable · overview ===
-[Overview] | Apps | Time Zone | Self-check | Settings
+[Overview] | Apps | Time Zone | Privacy Check | Settings
 # Overview
 
 ~ protected: Protected  @ Tokyo (Asia/Tokyo)
@@ -1387,115 +1372,106 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig does not name the Wi‑Fi network this Mac is on.
 
 === updateWaiting · settings ===
-Overview | Apps | Time Zone | Self-check | [Settings]
+Overview | Apps | Time Zone | Privacy Check | [Settings]
 # Settings
 
 ## Protection
-(on) Freeze the protected apps while the VPN is not verified
-  On: the system helper freezes the protected apps whenever the VPN exit is not verified. Switching it off needs an administrator.
-
-## Done for you
+(on) Pause protected apps when the VPN can't be verified
 (on) Notifications
-  You are told when the apps are frozen, run again, need a restart or were restarted, and how an update went. Not while this window is in front.
-(on) Restart apps that need it after the time zone changes
-  Some apps read the time zone only once, when they start. After it changes, ZoneCloak quits them normally and opens them again while they are not in front (never by force, and not while one shows unsaved work). An app you are using is shown as needing a restart.
+(on) Restart apps after the time zone changes
+  Only apps in the background with no unsaved work.
 
-## Region format
-Your region format follows the country of the VPN exit: number and date formats, units (°C or °F, metric or imperial), the first day of the week and the region your preferred languages name (as in "English (China)") change with it, and apps opened before the change may keep the old one until they restart. Your languages themselves stay as they are, though for a language with regional variants (British English, the Portuguese of Portugal) apps may show another variant. Uninstalling ZoneCloak puts your own settings back.
-Now: Done
+## Region Format
+Current region: Japan
+  (i) This covers number and date formats, units (°C or °F, metric or imperial), the first day of the week and the region your preferred languages name. Apps opened before a change may need a restart to pick it up.
+  (Number, date and unit formats follow your VPN location. Your language doesn't change.)
 
-## Updates
-New versions come from GitHub; the request carries nothing that identifies this Mac. Before anything is installed, the system helper checks that it is exactly the build that was published, and installs nothing that is not. Installing asks for no password.
-When there is a new version: <Install it> | Tell me | Do not check
+## Software Update
+When an update is available: <Install automatically> | Notify me | Don't check
+  (i) New versions come from GitHub; the request carries nothing that identifies this Mac. Before anything is installed, the system helper checks that it is exactly the build that was published, and installs nothing that is not. Installing asks for no password.
 Status: 0.4.1 is downloaded and will be installed when the Mac is not in use
 [Check Now]
 
-## About
+## About ZoneCloak
 Version: 0.3.0
 [About ZoneCloak] [View Releases]
 
-## Uninstall
-Uninstalling puts back what ZoneCloak changed (the time zone, the fixes, the stored city) and removes the system helper. Run this command in Terminal; it asks for your password once.
-| curl -fsSL https://github.com/example/zonecloak/releases/download/v0.3.0/uninstall.sh | bash
-[Copy the Command]
+[Uninstall ZoneCloak…] [Quit ZoneCloak…]
+  (ZoneCloak reopens automatically. To stop protection, turn it off above.)
 
-Quitting does not stop the protection: the system starts ZoneCloak again by itself within seconds. To stop the protection, switch it off above.
-[Quit ZoneCloak]
+## Uninstall ZoneCloak (sheet)
+Uninstalling puts back what ZoneCloak changed and removes the helper. Run this command in Terminal. It asks for your password once.
+| curl -fsSL https://github.com/example/zonecloak/releases/download/v0.3.0/uninstall.sh | bash
+[Copy Command] [Done]
 
 === updateInstalling · settings ===
-Overview | Apps | Time Zone | Self-check | [Settings]
+Overview | Apps | Time Zone | Privacy Check | [Settings]
 # Settings
 
 ## Protection
-(on) Freeze the protected apps while the VPN is not verified
-  On: the system helper freezes the protected apps whenever the VPN exit is not verified. Switching it off needs an administrator.
-
-## Done for you
+(on) Pause protected apps when the VPN can't be verified
 (on) Notifications
-  You are told when the apps are frozen, run again, need a restart or were restarted, and how an update went. Not while this window is in front.
-(on) Restart apps that need it after the time zone changes
-  Some apps read the time zone only once, when they start. After it changes, ZoneCloak quits them normally and opens them again while they are not in front (never by force, and not while one shows unsaved work). An app you are using is shown as needing a restart.
+(on) Restart apps after the time zone changes
+  Only apps in the background with no unsaved work.
 
-## Region format
-Your region format follows the country of the VPN exit: number and date formats, units (°C or °F, metric or imperial), the first day of the week and the region your preferred languages name (as in "English (China)") change with it, and apps opened before the change may keep the old one until they restart. Your languages themselves stay as they are, though for a language with regional variants (British English, the Portuguese of Portugal) apps may show another variant. Uninstalling ZoneCloak puts your own settings back.
-Now: Done
+## Region Format
+Current region: Japan
+  (i) This covers number and date formats, units (°C or °F, metric or imperial), the first day of the week and the region your preferred languages name. Apps opened before a change may need a restart to pick it up.
+  (Number, date and unit formats follow your VPN location. Your language doesn't change.)
 
-## Updates
-New versions come from GitHub; the request carries nothing that identifies this Mac. Before anything is installed, the system helper checks that it is exactly the build that was published, and installs nothing that is not. Installing asks for no password.
-When there is a new version: <Install it> | Tell me | Do not check
+## Software Update
+When an update is available: <Install automatically> | Notify me | Don't check
+  (i) New versions come from GitHub; the request carries nothing that identifies this Mac. Before anything is installed, the system helper checks that it is exactly the build that was published, and installs nothing that is not. Installing asks for no password.
 … Installing 0.4.1… Protected apps pause for some seconds
 [Check Now —]
 
-## About
+## About ZoneCloak
 Version: 0.3.0
 [About ZoneCloak] [View Releases]
 
-## Uninstall
-Uninstalling puts back what ZoneCloak changed (the time zone, the fixes, the stored city) and removes the system helper. Run this command in Terminal; it asks for your password once.
-| curl -fsSL https://github.com/example/zonecloak/releases/download/v0.3.0/uninstall.sh | bash
-[Copy the Command]
+[Uninstall ZoneCloak…] [Quit ZoneCloak…]
+  (ZoneCloak reopens automatically. To stop protection, turn it off above.)
 
-Quitting does not stop the protection: the system starts ZoneCloak again by itself within seconds. To stop the protection, switch it off above.
-[Quit ZoneCloak]
+## Uninstall ZoneCloak (sheet)
+Uninstalling puts back what ZoneCloak changed and removes the helper. Run this command in Terminal. It asks for your password once.
+| curl -fsSL https://github.com/example/zonecloak/releases/download/v0.3.0/uninstall.sh | bash
+[Copy Command] [Done]
 
 === updateInstalled · settings ===
-Overview | Apps | Time Zone | Self-check | [Settings]
+Overview | Apps | Time Zone | Privacy Check | [Settings]
 # Settings
 
 ## Protection
-(on) Freeze the protected apps while the VPN is not verified
-  On: the system helper freezes the protected apps whenever the VPN exit is not verified. Switching it off needs an administrator.
-
-## Done for you
+(on) Pause protected apps when the VPN can't be verified
 (on) Notifications
-  You are told when the apps are frozen, run again, need a restart or were restarted, and how an update went. Not while this window is in front.
-(on) Restart apps that need it after the time zone changes
-  Some apps read the time zone only once, when they start. After it changes, ZoneCloak quits them normally and opens them again while they are not in front (never by force, and not while one shows unsaved work). An app you are using is shown as needing a restart.
+(on) Restart apps after the time zone changes
+  Only apps in the background with no unsaved work.
 
-## Region format
-Your region format follows the country of the VPN exit: number and date formats, units (°C or °F, metric or imperial), the first day of the week and the region your preferred languages name (as in "English (China)") change with it, and apps opened before the change may keep the old one until they restart. Your languages themselves stay as they are, though for a language with regional variants (British English, the Portuguese of Portugal) apps may show another variant. Uninstalling ZoneCloak puts your own settings back.
-Now: Done
+## Region Format
+Current region: Japan
+  (i) This covers number and date formats, units (°C or °F, metric or imperial), the first day of the week and the region your preferred languages name. Apps opened before a change may need a restart to pick it up.
+  (Number, date and unit formats follow your VPN location. Your language doesn't change.)
 
-## Updates
-New versions come from GitHub; the request carries nothing that identifies this Mac. Before anything is installed, the system helper checks that it is exactly the build that was published, and installs nothing that is not. Installing asks for no password.
-When there is a new version: <Install it> | Tell me | Do not check
+## Software Update
+When an update is available: <Install automatically> | Notify me | Don't check
+  (i) New versions come from GitHub; the request carries nothing that identifies this Mac. Before anything is installed, the system helper checks that it is exactly the build that was published, and installs nothing that is not. Installing asks for no password.
 Status: Updated to 0.4.1
 [Check Now]
 
-## About
+## About ZoneCloak
 Version: 0.4.1
 [About ZoneCloak] [View Releases]
 
-## Uninstall
-Uninstalling puts back what ZoneCloak changed (the time zone, the fixes, the stored city) and removes the system helper. Run this command in Terminal; it asks for your password once.
-| curl -fsSL https://github.com/example/zonecloak/releases/download/v0.4.1/uninstall.sh | bash
-[Copy the Command]
+[Uninstall ZoneCloak…] [Quit ZoneCloak…]
+  (ZoneCloak reopens automatically. To stop protection, turn it off above.)
 
-Quitting does not stop the protection: the system starts ZoneCloak again by itself within seconds. To stop the protection, switch it off above.
-[Quit ZoneCloak]
+## Uninstall ZoneCloak (sheet)
+Uninstalling puts back what ZoneCloak changed and removes the helper. Run this command in Terminal. It asks for your password once.
+| curl -fsSL https://github.com/example/zonecloak/releases/download/v0.4.1/uninstall.sh | bash
+[Copy Command] [Done]
 
 === updateFailedSwap · overview ===
-[Overview] | Apps | Time Zone | Self-check | Settings
+[Overview] | Apps | Time Zone | Privacy Check | Settings
 # Overview
 
 ~ protected: Protected  @ Tokyo (Asia/Tokyo)
@@ -1504,7 +1480,7 @@ Quitting does not stop the protection: the system starts ZoneCloak again by itse
 ! The update was not installed
   Version 0.4.1 could not be put in place, and the previous version is back. You can update by running this command in Terminal:
 | curl -fsSL https://github.com/example/zonecloak/releases/download/v0.4.1/install.sh | bash
-[Copy the Command]
+[Copy Command]
 
 ## Connection
 VPN location: Tokyo · GMT+9  [Check Now]
@@ -1532,7 +1508,7 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig does not name the Wi‑Fi network this Mac is on.
 
 === updateRefused · overview ===
-[Overview] | Apps | Time Zone | Self-check | Settings
+[Overview] | Apps | Time Zone | Privacy Check | Settings
 # Overview
 
 ~ protected: Protected  @ Tokyo (Asia/Tokyo)
@@ -1567,251 +1543,229 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig does not name the Wi‑Fi network this Mac is on.
 
 === updateOffVPN · settings ===
-Overview | Apps | Time Zone | Self-check | [Settings]
+Overview | Apps | Time Zone | Privacy Check | [Settings]
 # Settings
 
 ## Protection
-(on) Freeze the protected apps while the VPN is not verified
-  On: the system helper freezes the protected apps whenever the VPN exit is not verified. Switching it off needs an administrator.
-
-## Done for you
+(on) Pause protected apps when the VPN can't be verified
 (on) Notifications
-  You are told when the apps are frozen, run again, need a restart or were restarted, and how an update went. Not while this window is in front.
-(on) Restart apps that need it after the time zone changes
-  Some apps read the time zone only once, when they start. After it changes, ZoneCloak quits them normally and opens them again while they are not in front (never by force, and not while one shows unsaved work). An app you are using is shown as needing a restart.
+(on) Restart apps after the time zone changes
+  Only apps in the background with no unsaved work.
 
-## Region format
-Your region format follows the country of the VPN exit: number and date formats, units (°C or °F, metric or imperial), the first day of the week and the region your preferred languages name (as in "English (China)") change with it, and apps opened before the change may keep the old one until they restart. Your languages themselves stay as they are, though for a language with regional variants (British English, the Portuguese of Portugal) apps may show another variant. Uninstalling ZoneCloak puts your own settings back.
-Now: Done
+## Region Format
+Current region: Japan
+  (i) This covers number and date formats, units (°C or °F, metric or imperial), the first day of the week and the region your preferred languages name. Apps opened before a change may need a restart to pick it up.
+  (Number, date and unit formats follow your VPN location. Your language doesn't change.)
 
-## Updates
-New versions come from GitHub; the request carries nothing that identifies this Mac. Before anything is installed, the system helper checks that it is exactly the build that was published, and installs nothing that is not. Installing asks for no password.
-When there is a new version: <Install it> | Tell me | Do not check
+## Software Update
+When an update is available: <Install automatically> | Notify me | Don't check
+  (i) New versions come from GitHub; the request carries nothing that identifies this Mac. Before anything is installed, the system helper checks that it is exactly the build that was published, and installs nothing that is not. Installing asks for no password.
 Status: Could not check for updates (1 d ago); it will be tried again later
 The VPN is not connected: automatic checks and downloads wait until it is
 [Check Now]
 
-## About
+## About ZoneCloak
 Version: 0.3.0
 [About ZoneCloak] [View Releases]
 
-## Uninstall
-Uninstalling puts back what ZoneCloak changed (the time zone, the fixes, the stored city) and removes the system helper. Run this command in Terminal; it asks for your password once.
-| curl -fsSL https://github.com/example/zonecloak/releases/download/v0.3.0/uninstall.sh | bash
-[Copy the Command]
+[Uninstall ZoneCloak…] [Quit ZoneCloak…]
+  (ZoneCloak reopens automatically. To stop protection, turn it off above.)
 
-Quitting does not stop the protection: the system starts ZoneCloak again by itself within seconds. To stop the protection, switch it off above.
-[Quit ZoneCloak]
+## Uninstall ZoneCloak (sheet)
+Uninstalling puts back what ZoneCloak changed and removes the helper. Run this command in Terminal. It asks for your password once.
+| curl -fsSL https://github.com/example/zonecloak/releases/download/v0.3.0/uninstall.sh | bash
+[Copy Command] [Done]
 
 ? Check without the VPN?
   This request goes out without the VPN: GitHub sees your address.
   [Continue] [Cancel]
 
 === updateDNSOffVPN · settings ===
-Overview | Apps | Time Zone | Self-check | [Settings]
+Overview | Apps | Time Zone | Privacy Check | [Settings]
 # Settings
 
 ## Protection
-(on) Freeze the protected apps while the VPN is not verified
-  On: the system helper freezes the protected apps whenever the VPN exit is not verified. Switching it off needs an administrator.
-
-## Done for you
+(on) Pause protected apps when the VPN can't be verified
 (on) Notifications
-  You are told when the apps are frozen, run again, need a restart or were restarted, and how an update went. Not while this window is in front.
-(on) Restart apps that need it after the time zone changes
-  Some apps read the time zone only once, when they start. After it changes, ZoneCloak quits them normally and opens them again while they are not in front (never by force, and not while one shows unsaved work). An app you are using is shown as needing a restart.
+(on) Restart apps after the time zone changes
+  Only apps in the background with no unsaved work.
 
-## Region format
-Your region format follows the country of the VPN exit: number and date formats, units (°C or °F, metric or imperial), the first day of the week and the region your preferred languages name (as in "English (China)") change with it, and apps opened before the change may keep the old one until they restart. Your languages themselves stay as they are, though for a language with regional variants (British English, the Portuguese of Portugal) apps may show another variant. Uninstalling ZoneCloak puts your own settings back.
-Now: Done
+## Region Format
+Current region: Japan
+  (i) This covers number and date formats, units (°C or °F, metric or imperial), the first day of the week and the region your preferred languages name. Apps opened before a change may need a restart to pick it up.
+  (Number, date and unit formats follow your VPN location. Your language doesn't change.)
 
-## Updates
-New versions come from GitHub; the request carries nothing that identifies this Mac. Before anything is installed, the system helper checks that it is exactly the build that was published, and installs nothing that is not. Installing asks for no password.
-When there is a new version: <Install it> | Tell me | Do not check
+## Software Update
+When an update is available: <Install automatically> | Notify me | Don't check
+  (i) New versions come from GitHub; the request carries nothing that identifies this Mac. Before anything is installed, the system helper checks that it is exactly the build that was published, and installs nothing that is not. Installing asks for no password.
 Status: Up to date (checked 1 d ago)
 ZoneCloak cannot confirm that this Mac's DNS goes through the VPN: automatic checks and downloads wait until it can
 [Check Now]
 
-## About
+## About ZoneCloak
 Version: 0.3.0
 [About ZoneCloak] [View Releases]
 
-## Uninstall
-Uninstalling puts back what ZoneCloak changed (the time zone, the fixes, the stored city) and removes the system helper. Run this command in Terminal; it asks for your password once.
-| curl -fsSL https://github.com/example/zonecloak/releases/download/v0.3.0/uninstall.sh | bash
-[Copy the Command]
+[Uninstall ZoneCloak…] [Quit ZoneCloak…]
+  (ZoneCloak reopens automatically. To stop protection, turn it off above.)
 
-Quitting does not stop the protection: the system starts ZoneCloak again by itself within seconds. To stop the protection, switch it off above.
-[Quit ZoneCloak]
+## Uninstall ZoneCloak (sheet)
+Uninstalling puts back what ZoneCloak changed and removes the helper. Run this command in Terminal. It asks for your password once.
+| curl -fsSL https://github.com/example/zonecloak/releases/download/v0.3.0/uninstall.sh | bash
+[Copy Command] [Done]
 
 ? Check without the VPN?
   The VPN is connected, but ZoneCloak cannot confirm that this Mac's DNS goes through it: the DNS of your network may see that this Mac contacts GitHub.
   [Continue] [Cancel]
 
 === suggestions · apps ===
-Overview | [Apps] | Time Zone | Self-check | Settings
+Overview | [Apps] | Time Zone | Privacy Check | Settings
 # Apps
-The apps ZoneCloak freezes whenever the VPN exit is not verified. Adding an app needs no password; removing one or loosening its setting needs an administrator's approval.
 
-## Protected apps
-No app is protected yet. Add the browsers and other apps that must not show where you are.
+## Protected Apps
+No Protected Apps
+  Add the apps that shouldn't reveal where you are.
+  [Add Apps…]
 
-## Suggested apps to protect
-These are the browsers, chat and AI apps installed on this Mac, ticked for you. Untick what you do not want, then click the button once.
-Safari: browser
+## Add Apps (sheet)
+We found these browsers, chat apps and AI apps on your Mac. Deselect any you don't want to protect.
+Safari: Browser
   (on) Select
-Google Chrome: browser
+Google Chrome: Browser
   (on) Select
-Microsoft Edge: browser
+Microsoft Edge: Browser
   (on) Select
-Firefox: browser
+Firefox: Browser
   (on) Select
-微信: chat
+微信: Chat
   (on) Select
-Slack: chat
+Slack: Chat
   (off) Select
 ChatGPT: AI app
   (on) Select
-[Protect these 6 apps]
-
-## Add an app
-{Search installed apps}
+{Search}
 Mail
   (off) Select
-  [Add]
 Microsoft Word
   (off) Select
-  [Add]
 Notes
   (off) Select
-  [Add]
 Terminal
   (off) Select
-  [Add]
-[Other…]
-  (ZoneCloak protects apps in /Applications, in your own Applications folder and Apple's own apps (Safari, Mail…). It never freezes itself, a VPN client, Finder or System Settings.)
+[Choose Other App…] [Cancel] [Add 6 Apps]
+  (Apps in an Applications folder can be protected, except ZoneCloak, VPN clients, Finder and System Settings.)
 
 === multiSelect · apps ===
-Overview | [Apps] | Time Zone | Self-check | Settings
+Overview | [Apps] | Time Zone | Privacy Check | Settings
 # Apps
-The apps ZoneCloak freezes whenever the VPN exit is not verified. Adding an app needs no password; removing one or loosening its setting needs an administrator's approval.
 
-## Protected apps
-Firefox
-  (off) Also freeze programs it starts
-    Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.
-  [Remove…]
-Google Chrome
-  (off) Also freeze programs it starts
-    Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.
-  [Remove…]
-Safari
-  (off) Also freeze programs it starts
-    Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.
-  [Remove…]
-Terminal
-  (on) Also freeze programs it starts
-    Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.
-  [Remove…]
-  (Turning a switch off needs an administrator's approval.)
+## Protected Apps
+Firefox: Not open
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (off) Include helper processes
+Google Chrome: Running
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (off) Include helper processes
+Safari: Running
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (off) Include helper processes
+Terminal  + helper processes: Not open
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (on) Include helper processes
++ [Add Apps…]
+− apps.protected.org.mozilla.firefox: [Remove…]
+− apps.protected.com.google.Chrome: [Remove…]
+− apps.protected.com.apple.Safari: [Remove…]
+− apps.protected.com.apple.Terminal: [Remove…]
+  (Removing an app asks for an administrator password.)
 
-## Add an app
-{Search installed apps}
+## Add Apps (sheet)
+{Search}
 Microsoft Word
   (on) Select
-  [Add]
 微信
   (on) Select
-  [Add]
 Microsoft Edge
   (off) Select
-  [Add]
-Slack: running
+Slack: Running
   (off) Select
-  [Add]
 ChatGPT
   (off) Select
-  [Add]
 Mail
   (off) Select
-  [Add]
 Notes
   (off) Select
-  [Add]
-[Add 2 apps] [Other…]
-  (ZoneCloak protects apps in /Applications, in your own Applications folder and Apple's own apps (Safari, Mail…). It never freezes itself, a VPN client, Finder or System Settings.)
+[Choose Other App…] [Cancel] [Add 2 Apps]
+  (Apps in an Applications folder can be protected, except ZoneCloak, VPN clients, Finder and System Settings.)
 
 === automationOff · settings ===
-Overview | Apps | Time Zone | Self-check | [Settings]
+Overview | Apps | Time Zone | Privacy Check | [Settings]
 # Settings
 
 ## Protection
-(on) Freeze the protected apps while the VPN is not verified
-  On: the system helper freezes the protected apps whenever the VPN exit is not verified. Switching it off needs an administrator.
-
-## Done for you
+(on) Pause protected apps when the VPN can't be verified
 (off) Notifications
-  Off: nothing tells you when the apps are frozen; only this window and the menu bar icon show it.
-(off) Restart apps that need it after the time zone changes
-  Off: apps that need a restart are shown as such, and you restart them.
+(off) Restart apps after the time zone changes
+  Only apps in the background with no unsaved work.
 
-## Region format
-Your region format follows the country of the VPN exit: number and date formats, units (°C or °F, metric or imperial), the first day of the week and the region your preferred languages name (as in "English (China)") change with it, and apps opened before the change may keep the old one until they restart. Your languages themselves stay as they are, though for a language with regional variants (British English, the Portuguese of Portugal) apps may show another variant. Uninstalling ZoneCloak puts your own settings back.
-Now: Done
+## Region Format
+Current region: Japan
+  (i) This covers number and date formats, units (°C or °F, metric or imperial), the first day of the week and the region your preferred languages name. Apps opened before a change may need a restart to pick it up.
+  (Number, date and unit formats follow your VPN location. Your language doesn't change.)
 
-## Updates
-New versions come from GitHub; the request carries nothing that identifies this Mac. Before anything is installed, the system helper checks that it is exactly the build that was published, and installs nothing that is not. Installing asks for no password.
-When there is a new version: <Install it> | Tell me | Do not check
+## Software Update
+When an update is available: <Install automatically> | Notify me | Don't check
+  (i) New versions come from GitHub; the request carries nothing that identifies this Mac. Before anything is installed, the system helper checks that it is exactly the build that was published, and installs nothing that is not. Installing asks for no password.
 Status: Not checked yet
 [Check Now]
 
-## About
+## About ZoneCloak
 Version: 0.3.0
 [About ZoneCloak] [View Releases]
 
-## Uninstall
-Uninstalling puts back what ZoneCloak changed (the time zone, the fixes, the stored city) and removes the system helper. Run this command in Terminal; it asks for your password once.
-| curl -fsSL https://github.com/example/zonecloak/releases/download/v0.3.0/uninstall.sh | bash
-[Copy the Command]
+[Uninstall ZoneCloak…] [Quit ZoneCloak…]
+  (ZoneCloak reopens automatically. To stop protection, turn it off above.)
 
-Quitting does not stop the protection: the system starts ZoneCloak again by itself within seconds. To stop the protection, switch it off above.
-[Quit ZoneCloak]
+## Uninstall ZoneCloak (sheet)
+Uninstalling puts back what ZoneCloak changed and removes the helper. Run this command in Terminal. It asks for your password once.
+| curl -fsSL https://github.com/example/zonecloak/releases/download/v0.3.0/uninstall.sh | bash
+[Copy Command] [Done]
 
 === stoppedFollowingZone · zone ===
-Overview (1) | Apps | [Time Zone] | Self-check | Settings
+Overview (1) | Apps | [Time Zone] | Privacy Check | Settings
 # Time Zone
-ZoneCloak sets the system time zone to the zone of the VPN exit. An administrator can set it by hand instead.
 
 ## Current
-Zone set by ZoneCloak: Tokyo — Asia/Tokyo · UTC+9
-Chosen by: Following stopped: the exit's region changed too often within an hour
-ZoneCloak follows the exit again by itself an hour after it stopped (longer when it keeps stopping, eight hours at most). Follow Again does it at once, and needs an administrator's password.
-[Resume Following…]
+Time zone: Tokyo
+  Asia/Tokyo · GMT+9
+Mode: Following paused
+Your VPN location changed too often. Following resumes automatically.
+  [Resume Following…]
 
-## Set the zone by hand
-Setting the zone by hand stops following the exit: the system zone stays this zone whatever the VPN does. The protected apps still run only once a measured exit is verified. It needs an administrator.
-{Search by city or zone name, such as Tokyo or Asia/Tokyo}
-( ) Shanghai  Asia/Shanghai · UTC+8
-( ) Hong Kong  Asia/Hong_Kong · UTC+8
-( ) Taipei  Asia/Taipei · UTC+8
-( ) Tokyo  Asia/Tokyo · UTC+9
-( ) Seoul  Asia/Seoul · UTC+9
-( ) Singapore  Asia/Singapore · UTC+8
-( ) Kolkata  Asia/Kolkata · UTC+5:30
-( ) Dubai  Asia/Dubai · UTC+4
-( ) London  Europe/London · UTC
-( ) Paris  Europe/Paris · UTC+1
-( ) Berlin  Europe/Berlin · UTC+1
-( ) Moscow  Europe/Moscow · UTC+3
-( ) New York  America/New_York · UTC-5
-( ) Chicago  America/Chicago · UTC-6
-( ) Los Angeles  America/Los_Angeles · UTC-8
-( ) Sao Paulo  America/Sao_Paulo · UTC-3
-( ) Sydney  Australia/Sydney · UTC+11
-( ) Auckland  Pacific/Auckland · UTC+13
+## Set Manually
+{Search}
+( ) Shanghai  Asia/Shanghai · GMT+8
+( ) Hong Kong  Asia/Hong_Kong · GMT+8
+( ) Taipei  Asia/Taipei · GMT+8
+( ) Tokyo  Asia/Tokyo · GMT+9
+( ) Seoul  Asia/Seoul · GMT+9
+( ) Singapore  Asia/Singapore · GMT+8
+( ) Kolkata  Asia/Kolkata · GMT+5:30
+( ) Dubai  Asia/Dubai · GMT+4
+( ) London  Europe/London · GMT
+( ) Paris  Europe/Paris · GMT+1
+( ) Berlin  Europe/Berlin · GMT+1
+( ) Moscow  Europe/Moscow · GMT+3
+( ) New York  America/New_York · GMT-5
+( ) Chicago  America/Chicago · GMT-6
+( ) Los Angeles  America/Los_Angeles · GMT-8
+( ) Sao Paulo  America/Sao_Paulo · GMT-3
+( ) Sydney  Australia/Sydney · GMT+11
+( ) Auckland  Pacific/Auckland · GMT+13
+  (Apps stay paused until your VPN location is verified.)
 
 === ipv6NotNeeded · overview ===
-[Overview] | Apps | Time Zone | Self-check | Settings
+[Overview] | Apps | Time Zone | Privacy Check | Settings
 # Overview
 
 ~ protected: Protected  @ Tokyo (Asia/Tokyo)
@@ -1843,7 +1797,7 @@ Privacy Fixes · 6 of 6 applied ›
     ipconfig does not name the Wi‑Fi network this Mac is on.
 
 === agentJobOff · overview ===
-[Overview (1)] | Apps | Time Zone | Self-check | Settings
+[Overview (1)] | Apps | Time Zone | Privacy Check | Settings
 # Overview
 
 ~ attention: Allow ZoneCloak in Login Items  @ Tokyo (Asia/Tokyo)
@@ -1878,7 +1832,7 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig does not name the Wi‑Fi network this Mac is on.
 
 === agentJobNotLoaded · overview ===
-[Overview (1)] | Apps | Time Zone | Self-check | Settings
+[Overview (1)] | Apps | Time Zone | Privacy Check | Settings
 # Overview
 
 ~ attention: Protected · 1 Issue  @ Tokyo (Asia/Tokyo)
@@ -1917,7 +1871,7 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig does not name the Wi‑Fi network this Mac is on.
 
 === agentJobHandingOver · overview ===
-[Overview] | Apps | Time Zone | Self-check | Settings
+[Overview] | Apps | Time Zone | Privacy Check | Settings
 # Overview
 
 ~ protected: Protected  @ Tokyo (Asia/Tokyo)
@@ -1949,7 +1903,7 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig does not name the Wi‑Fi network this Mac is on.
 
 === agentJobMissing · overview ===
-[Overview (1)] | Apps | Time Zone | Self-check | Settings
+[Overview (1)] | Apps | Time Zone | Privacy Check | Settings
 # Overview
 
 ~ attention: Protected · 1 Issue  @ Tokyo (Asia/Tokyo)
@@ -1988,7 +1942,7 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig does not name the Wi‑Fi network this Mac is on.
 
 === agentJobMissingElsewhere · overview ===
-[Overview (1)] | Apps | Time Zone | Self-check | Settings
+[Overview (1)] | Apps | Time Zone | Privacy Check | Settings
 # Overview
 
 ~ attention: Protected · 1 Issue  @ Tokyo (Asia/Tokyo)
@@ -2026,273 +1980,410 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig does not name the Wi‑Fi network this Mac is on.
 
 === configured · apps ===
-Overview | [Apps] | Time Zone | Self-check | Settings
+Overview | [Apps] | Time Zone | Privacy Check | Settings
 # Apps
-The apps ZoneCloak freezes whenever the VPN exit is not verified. Adding an app needs no password; removing one or loosening its setting needs an administrator's approval.
 
-## Protected apps
-Firefox
-  (off) Also freeze programs it starts
-    Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.
-  [Remove…]
-Google Chrome
-  (off) Also freeze programs it starts
-    Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.
-  [Remove…]
-Safari
-  (off) Also freeze programs it starts
-    Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.
-  [Remove…]
-Terminal
-  (on) Also freeze programs it starts
-    Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.
-  [Remove…]
-  (Turning a switch off needs an administrator's approval.)
+## Protected Apps
+Firefox: Not open
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (off) Include helper processes
+Google Chrome: Running
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (off) Include helper processes
+Safari: Running
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (off) Include helper processes
+Terminal  + helper processes: Not open
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (on) Include helper processes
++ [Add Apps…]
+− apps.protected.org.mozilla.firefox: [Remove…]
+− apps.protected.com.google.Chrome: [Remove…]
+− apps.protected.com.apple.Safari: [Remove…]
+− apps.protected.com.apple.Terminal: [Remove…]
+  (Removing an app asks for an administrator password.)
 
-## Add an app
-{Search installed apps}
+## Add Apps (sheet)
+{Search}
 Microsoft Edge
   (off) Select
-  [Add]
-Slack: running
+Slack: Running
   (off) Select
-  [Add]
 ChatGPT
   (off) Select
-  [Add]
 Mail
   (off) Select
-  [Add]
 Microsoft Word
   (off) Select
-  [Add]
 Notes
   (off) Select
-  [Add]
 微信
   (off) Select
-  [Add]
-[Other…]
-  (ZoneCloak protects apps in /Applications, in your own Applications folder and Apple's own apps (Safari, Mail…). It never freezes itself, a VPN client, Finder or System Settings.)
+[Choose Other App…] [Cancel] [Add —]
+  (Apps in an Applications folder can be protected, except ZoneCloak, VPN clients, Finder and System Settings.)
 
 === configured · zone ===
-Overview | Apps | [Time Zone] | Self-check | Settings
+Overview | Apps | [Time Zone] | Privacy Check | Settings
 # Time Zone
-ZoneCloak sets the system time zone to the zone of the VPN exit. An administrator can set it by hand instead.
 
 ## Current
-Zone set by ZoneCloak: Tokyo — Asia/Tokyo · UTC+9
-Chosen by: Following the VPN exit
+Time zone: Tokyo
+  Asia/Tokyo · GMT+9
+Mode: Automatic (follows VPN location)
 
-## Set the zone by hand
-Setting the zone by hand stops following the exit: the system zone stays this zone whatever the VPN does. The protected apps still run only once a measured exit is verified. It needs an administrator.
-{Search by city or zone name, such as Tokyo or Asia/Tokyo}
-( ) Shanghai  Asia/Shanghai · UTC+8
-( ) Hong Kong  Asia/Hong_Kong · UTC+8
-( ) Taipei  Asia/Taipei · UTC+8
-( ) Tokyo  Asia/Tokyo · UTC+9
-( ) Seoul  Asia/Seoul · UTC+9
-( ) Singapore  Asia/Singapore · UTC+8
-( ) Kolkata  Asia/Kolkata · UTC+5:30
-( ) Dubai  Asia/Dubai · UTC+4
-( ) London  Europe/London · UTC
-( ) Paris  Europe/Paris · UTC+1
-( ) Berlin  Europe/Berlin · UTC+1
-( ) Moscow  Europe/Moscow · UTC+3
-( ) New York  America/New_York · UTC-5
-( ) Chicago  America/Chicago · UTC-6
-( ) Los Angeles  America/Los_Angeles · UTC-8
-( ) Sao Paulo  America/Sao_Paulo · UTC-3
-( ) Sydney  Australia/Sydney · UTC+11
-( ) Auckland  Pacific/Auckland · UTC+13
+## Set Manually
+{Search}
+( ) Shanghai  Asia/Shanghai · GMT+8
+( ) Hong Kong  Asia/Hong_Kong · GMT+8
+( ) Taipei  Asia/Taipei · GMT+8
+( ) Tokyo  Asia/Tokyo · GMT+9
+( ) Seoul  Asia/Seoul · GMT+9
+( ) Singapore  Asia/Singapore · GMT+8
+( ) Kolkata  Asia/Kolkata · GMT+5:30
+( ) Dubai  Asia/Dubai · GMT+4
+( ) London  Europe/London · GMT
+( ) Paris  Europe/Paris · GMT+1
+( ) Berlin  Europe/Berlin · GMT+1
+( ) Moscow  Europe/Moscow · GMT+3
+( ) New York  America/New_York · GMT-5
+( ) Chicago  America/Chicago · GMT-6
+( ) Los Angeles  America/Los_Angeles · GMT-8
+( ) Sao Paulo  America/Sao_Paulo · GMT-3
+( ) Sydney  Australia/Sydney · GMT+11
+( ) Auckland  Pacific/Auckland · GMT+13
+  (Apps stay paused until your VPN location is verified.)
 
 === configured · check ===
-Overview | Apps | Time Zone | [Self-check] | Settings
-# Self-check
-What this Mac shows other apps, what the system helper can read here, and what cannot be hidden.
+Overview | Apps | Time Zone | [Privacy Check] | Settings
+# Privacy Check
 
-## Environment Check
-A read-only check: it needs no administrator rights and sends nothing out of this Mac. It looks at what this Mac shows other apps: whether traffic goes through the VPN, IPv6 and DNS, the system zone, the city the system keeps, Location Services, the computer's name. The report holds conclusions only: no zone names, cities or addresses.
-[Check Environment]
+## Leak Test
+See what your Mac reveals to apps and websites.
+  [Run Check]
+  (Read-only. Nothing leaves your Mac.)
 
-## Self-test of the system helper
-Read-only: the system helper looks at what it can read on this Mac (System Integrity Protection, the list of time zones, who answers DNS, the Preboot copy of the zone, Location Services, the automatic time zone, how ZoneCloak is signed). It changes nothing.
-[Run the Self-check]
+## Helper Diagnostics
+The helper reads your Mac's system settings. Read-only, nothing is changed.
+  [Run Diagnostics]
 
-## Cannot be hidden on this Mac
-What this Mac shows other apps, whatever ZoneCloak does:
-[Note] Any app can see that a system helper is installed and running (its background item and its process).
-[Note] The change time of the time zone setting tells apps when the zone last changed.
-[Note] The system log keeps the UTC offset of its earlier entries; after uninstalling, new entries carry the real offset again.
+What ZoneCloak Can't Hide · 3 items ›
+  [Info] Any app can see that a system helper is installed and running (its background item and its process).
+  [Info] The change time of the time zone setting tells apps when the zone last changed.
+  [Info] The system log keeps the UTC offset of its earlier entries; after uninstalling, new entries carry the real offset again.
 
 === configured · settings ===
-Overview | Apps | Time Zone | Self-check | [Settings]
+Overview | Apps | Time Zone | Privacy Check | [Settings]
 # Settings
 
 ## Protection
-(on) Freeze the protected apps while the VPN is not verified
-  On: the system helper freezes the protected apps whenever the VPN exit is not verified. Switching it off needs an administrator.
-
-## Done for you
+(on) Pause protected apps when the VPN can't be verified
 (on) Notifications
-  You are told when the apps are frozen, run again, need a restart or were restarted, and how an update went. Not while this window is in front.
-(on) Restart apps that need it after the time zone changes
-  Some apps read the time zone only once, when they start. After it changes, ZoneCloak quits them normally and opens them again while they are not in front (never by force, and not while one shows unsaved work). An app you are using is shown as needing a restart.
+(on) Restart apps after the time zone changes
+  Only apps in the background with no unsaved work.
 
-## Region format
-Your region format follows the country of the VPN exit: number and date formats, units (°C or °F, metric or imperial), the first day of the week and the region your preferred languages name (as in "English (China)") change with it, and apps opened before the change may keep the old one until they restart. Your languages themselves stay as they are, though for a language with regional variants (British English, the Portuguese of Portugal) apps may show another variant. Uninstalling ZoneCloak puts your own settings back.
-Now: Done
+## Region Format
+Current region: Japan
+  (i) This covers number and date formats, units (°C or °F, metric or imperial), the first day of the week and the region your preferred languages name. Apps opened before a change may need a restart to pick it up.
+  (Number, date and unit formats follow your VPN location. Your language doesn't change.)
 
-## Updates
-New versions come from GitHub; the request carries nothing that identifies this Mac. Before anything is installed, the system helper checks that it is exactly the build that was published, and installs nothing that is not. Installing asks for no password.
-When there is a new version: <Install it> | Tell me | Do not check
+## Software Update
+When an update is available: <Install automatically> | Notify me | Don't check
+  (i) New versions come from GitHub; the request carries nothing that identifies this Mac. Before anything is installed, the system helper checks that it is exactly the build that was published, and installs nothing that is not. Installing asks for no password.
 Status: Not checked yet
 [Check Now]
 
-## About
+## About ZoneCloak
 Version: 0.3.0
 [About ZoneCloak] [View Releases]
 
-## Uninstall
-Uninstalling puts back what ZoneCloak changed (the time zone, the fixes, the stored city) and removes the system helper. Run this command in Terminal; it asks for your password once.
-| curl -fsSL https://github.com/example/zonecloak/releases/download/v0.3.0/uninstall.sh | bash
-[Copy the Command]
+[Uninstall ZoneCloak…] [Quit ZoneCloak…]
+  (ZoneCloak reopens automatically. To stop protection, turn it off above.)
 
-Quitting does not stop the protection: the system starts ZoneCloak again by itself within seconds. To stop the protection, switch it off above.
-[Quit ZoneCloak]
+## Uninstall ZoneCloak (sheet)
+Uninstalling puts back what ZoneCloak changed and removes the helper. Run this command in Terminal. It asks for your password once.
+| curl -fsSL https://github.com/example/zonecloak/releases/download/v0.3.0/uninstall.sh | bash
+[Copy Command] [Done]
 
 === frozen · apps ===
-Overview (1) | [Apps] | Time Zone | Self-check | Settings
+Overview (1) | [Apps] | Time Zone | Privacy Check | Settings
 # Apps
-The apps ZoneCloak freezes whenever the VPN exit is not verified. Adding an app needs no password; removing one or loosening its setting needs an administrator's approval.
 
-## Protected apps
-Firefox
-  (off) Also freeze programs it starts
-    Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.
-  [Remove…]
-Google Chrome
-  (off) Also freeze programs it starts
-    Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.
-  [Remove…]
-Safari
-  (off) Also freeze programs it starts
-    Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.
-  [Remove…]
-Terminal
-  (on) Also freeze programs it starts
-    Off: the app and the processes macOS counts as part of it are frozen, which normally includes the programs it starts, such as tools run in a terminal, and so is any program it starts that ZoneCloak cannot identify. On: the programs it starts are frozen too where macOS does not say which app they belong to. The switch never freezes macOS's own programs, such as a shell or ssh.
-  [Remove…]
-  (Turning a switch off needs an administrator's approval.)
+## Protected Apps
+Firefox: Paused
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (off) Include helper processes
+Google Chrome: Paused
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (off) Include helper processes
+Safari: Paused
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (off) Include helper processes
+Terminal  + helper processes: Paused
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (on) Include helper processes
++ [Add Apps…]
+− apps.protected.org.mozilla.firefox: [Remove…]
+− apps.protected.com.google.Chrome: [Remove…]
+− apps.protected.com.apple.Safari: [Remove…]
+− apps.protected.com.apple.Terminal: [Remove…]
+  (Removing an app asks for an administrator password.)
 
-## Add an app
-{Search installed apps}
+## Add Apps (sheet)
+{Search}
 Microsoft Edge
   (off) Select
-  [Add]
-Slack: running
+Slack: Running
   (off) Select
-  [Add]
 ChatGPT
   (off) Select
-  [Add]
 Mail
   (off) Select
-  [Add]
 Microsoft Word
   (off) Select
-  [Add]
 Notes
   (off) Select
-  [Add]
 微信
   (off) Select
-  [Add]
-[Other…]
-  (ZoneCloak protects apps in /Applications, in your own Applications folder and Apple's own apps (Safari, Mail…). It never freezes itself, a VPN client, Finder or System Settings.)
+[Choose Other App…] [Cancel] [Add —]
+  (Apps in an Applications folder can be protected, except ZoneCloak, VPN clients, Finder and System Settings.)
 
 === frozen · zone ===
-Overview (1) | Apps | [Time Zone] | Self-check | Settings
+Overview (1) | Apps | [Time Zone] | Privacy Check | Settings
 # Time Zone
-ZoneCloak sets the system time zone to the zone of the VPN exit. An administrator can set it by hand instead.
 
 ## Current
-Zone set by ZoneCloak: Tokyo — Asia/Tokyo · UTC+9
-Chosen by: Following the VPN exit
+Time zone: Tokyo
+  Asia/Tokyo · GMT+9
+Mode: Automatic (follows VPN location)
 
-## Set the zone by hand
-Setting the zone by hand stops following the exit: the system zone stays this zone whatever the VPN does. The protected apps still run only once a measured exit is verified. It needs an administrator.
-{Search by city or zone name, such as Tokyo or Asia/Tokyo}
-( ) Shanghai  Asia/Shanghai · UTC+8
-( ) Hong Kong  Asia/Hong_Kong · UTC+8
-( ) Taipei  Asia/Taipei · UTC+8
-( ) Tokyo  Asia/Tokyo · UTC+9
-( ) Seoul  Asia/Seoul · UTC+9
-( ) Singapore  Asia/Singapore · UTC+8
-( ) Kolkata  Asia/Kolkata · UTC+5:30
-( ) Dubai  Asia/Dubai · UTC+4
-( ) London  Europe/London · UTC
-( ) Paris  Europe/Paris · UTC+1
-( ) Berlin  Europe/Berlin · UTC+1
-( ) Moscow  Europe/Moscow · UTC+3
-( ) New York  America/New_York · UTC-5
-( ) Chicago  America/Chicago · UTC-6
-( ) Los Angeles  America/Los_Angeles · UTC-8
-( ) Sao Paulo  America/Sao_Paulo · UTC-3
-( ) Sydney  Australia/Sydney · UTC+11
-( ) Auckland  Pacific/Auckland · UTC+13
+## Set Manually
+{Search}
+( ) Shanghai  Asia/Shanghai · GMT+8
+( ) Hong Kong  Asia/Hong_Kong · GMT+8
+( ) Taipei  Asia/Taipei · GMT+8
+( ) Tokyo  Asia/Tokyo · GMT+9
+( ) Seoul  Asia/Seoul · GMT+9
+( ) Singapore  Asia/Singapore · GMT+8
+( ) Kolkata  Asia/Kolkata · GMT+5:30
+( ) Dubai  Asia/Dubai · GMT+4
+( ) London  Europe/London · GMT
+( ) Paris  Europe/Paris · GMT+1
+( ) Berlin  Europe/Berlin · GMT+1
+( ) Moscow  Europe/Moscow · GMT+3
+( ) New York  America/New_York · GMT-5
+( ) Chicago  America/Chicago · GMT-6
+( ) Los Angeles  America/Los_Angeles · GMT-8
+( ) Sao Paulo  America/Sao_Paulo · GMT-3
+( ) Sydney  Australia/Sydney · GMT+11
+( ) Auckland  Pacific/Auckland · GMT+13
+  (Apps stay paused until your VPN location is verified.)
 
 === frozen · check ===
-Overview (1) | Apps | Time Zone | [Self-check] | Settings
-# Self-check
-What this Mac shows other apps, what the system helper can read here, and what cannot be hidden.
+Overview (1) | Apps | Time Zone | [Privacy Check] | Settings
+# Privacy Check
 
-## Environment Check
-A read-only check: it needs no administrator rights and sends nothing out of this Mac. It looks at what this Mac shows other apps: whether traffic goes through the VPN, IPv6 and DNS, the system zone, the city the system keeps, Location Services, the computer's name. The report holds conclusions only: no zone names, cities or addresses.
-[Check Environment]
+## Leak Test
+See what your Mac reveals to apps and websites.
+  [Run Check]
+  (Read-only. Nothing leaves your Mac.)
 
-## Self-test of the system helper
-Read-only: the system helper looks at what it can read on this Mac (System Integrity Protection, the list of time zones, who answers DNS, the Preboot copy of the zone, Location Services, the automatic time zone, how ZoneCloak is signed). It changes nothing.
-[Run the Self-check]
+## Helper Diagnostics
+The helper reads your Mac's system settings. Read-only, nothing is changed.
+  [Run Diagnostics]
 
-## Cannot be hidden on this Mac
-What this Mac shows other apps, whatever ZoneCloak does:
-[Note] Any app can see that a system helper is installed and running (its background item and its process).
-[Note] The change time of the time zone setting tells apps when the zone last changed.
-[Note] The system log keeps the UTC offset of its earlier entries; after uninstalling, new entries carry the real offset again.
+What ZoneCloak Can't Hide · 3 items ›
+  [Info] Any app can see that a system helper is installed and running (its background item and its process).
+  [Info] The change time of the time zone setting tells apps when the zone last changed.
+  [Info] The system log keeps the UTC offset of its earlier entries; after uninstalling, new entries carry the real offset again.
 
 === frozen · settings ===
-Overview (1) | Apps | Time Zone | Self-check | [Settings]
+Overview (1) | Apps | Time Zone | Privacy Check | [Settings]
 # Settings
 
 ## Protection
-(on) Freeze the protected apps while the VPN is not verified
-  On: the system helper freezes the protected apps whenever the VPN exit is not verified. Switching it off needs an administrator.
-
-## Done for you
+(on) Pause protected apps when the VPN can't be verified
 (on) Notifications
-  You are told when the apps are frozen, run again, need a restart or were restarted, and how an update went. Not while this window is in front.
-(on) Restart apps that need it after the time zone changes
-  Some apps read the time zone only once, when they start. After it changes, ZoneCloak quits them normally and opens them again while they are not in front (never by force, and not while one shows unsaved work). An app you are using is shown as needing a restart.
+(on) Restart apps after the time zone changes
+  Only apps in the background with no unsaved work.
 
-## Region format
-Your region format follows the country of the VPN exit: number and date formats, units (°C or °F, metric or imperial), the first day of the week and the region your preferred languages name (as in "English (China)") change with it, and apps opened before the change may keep the old one until they restart. Your languages themselves stay as they are, though for a language with regional variants (British English, the Portuguese of Portugal) apps may show another variant. Uninstalling ZoneCloak puts your own settings back.
-Now: Done
+## Region Format
+Current region: Japan
+  (i) This covers number and date formats, units (°C or °F, metric or imperial), the first day of the week and the region your preferred languages name. Apps opened before a change may need a restart to pick it up.
+  (Number, date and unit formats follow your VPN location. Your language doesn't change.)
 
-## Updates
-New versions come from GitHub; the request carries nothing that identifies this Mac. Before anything is installed, the system helper checks that it is exactly the build that was published, and installs nothing that is not. Installing asks for no password.
-When there is a new version: <Install it> | Tell me | Do not check
+## Software Update
+When an update is available: <Install automatically> | Notify me | Don't check
+  (i) New versions come from GitHub; the request carries nothing that identifies this Mac. Before anything is installed, the system helper checks that it is exactly the build that was published, and installs nothing that is not. Installing asks for no password.
 Status: Not checked yet
 [Check Now]
 
-## About
+## About ZoneCloak
 Version: 0.3.0
 [About ZoneCloak] [View Releases]
 
-## Uninstall
-Uninstalling puts back what ZoneCloak changed (the time zone, the fixes, the stored city) and removes the system helper. Run this command in Terminal; it asks for your password once.
-| curl -fsSL https://github.com/example/zonecloak/releases/download/v0.3.0/uninstall.sh | bash
-[Copy the Command]
+[Uninstall ZoneCloak…] [Quit ZoneCloak…]
+  (ZoneCloak reopens automatically. To stop protection, turn it off above.)
 
-Quitting does not stop the protection: the system starts ZoneCloak again by itself within seconds. To stop the protection, switch it off above.
-[Quit ZoneCloak]
+## Uninstall ZoneCloak (sheet)
+Uninstalling puts back what ZoneCloak changed and removes the helper. Run this command in Terminal. It asks for your password once.
+| curl -fsSL https://github.com/example/zonecloak/releases/download/v0.3.0/uninstall.sh | bash
+[Copy Command] [Done]
+
+=== needsRestart · apps ===
+Overview (1) | [Apps] | Time Zone | Privacy Check | Settings
+# Apps
+
+## Protected Apps
+Firefox: Not open
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (off) Include helper processes
+Google Chrome: Running
+  Still on the old time zone
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (off) Include helper processes
+  [Restart…]
+Safari: Running
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (off) Include helper processes
+Slack: Running
+  Still on the old time zone
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (off) Include helper processes
+  [Restart…]
+Terminal  + helper processes: Not open
+  (i) Also pauses programs it opens that macOS doesn't assign to any app, but never programs that come with macOS, such as a shell or ssh.
+    (on) Include helper processes
++ [Add Apps…]
+− apps.protected.org.mozilla.firefox: [Remove…]
+− apps.protected.com.google.Chrome: [Remove…]
+− apps.protected.com.apple.Safari: [Remove…]
+− apps.protected.com.tinyspeck.slackmacgap: [Remove…]
+− apps.protected.com.apple.Terminal: [Remove…]
+  (Removing an app asks for an administrator password.)
+
+## Add Apps (sheet)
+{Search}
+Microsoft Edge
+  (off) Select
+ChatGPT
+  (off) Select
+Mail
+  (off) Select
+Microsoft Word
+  (off) Select
+Notes
+  (off) Select
+微信
+  (off) Select
+[Choose Other App…] [Cancel] [Add —]
+  (Apps in an Applications folder can be protected, except ZoneCloak, VPN clients, Finder and System Settings.)
+
+=== stoppedFollowing · zone ===
+Overview (1) | Apps | [Time Zone] | Privacy Check | Settings
+# Time Zone
+
+## Current
+Time zone: Tokyo
+  Asia/Tokyo · GMT+9
+Mode: Following paused
+Your VPN location changed too often. Following resumes automatically.
+  [Resume Following…]
+
+## Set Manually
+{Search}
+( ) Shanghai  Asia/Shanghai · GMT+8
+( ) Hong Kong  Asia/Hong_Kong · GMT+8
+( ) Taipei  Asia/Taipei · GMT+8
+( ) Tokyo  Asia/Tokyo · GMT+9
+( ) Seoul  Asia/Seoul · GMT+9
+( ) Singapore  Asia/Singapore · GMT+8
+( ) Kolkata  Asia/Kolkata · GMT+5:30
+( ) Dubai  Asia/Dubai · GMT+4
+( ) London  Europe/London · GMT
+( ) Paris  Europe/Paris · GMT+1
+( ) Berlin  Europe/Berlin · GMT+1
+( ) Moscow  Europe/Moscow · GMT+3
+( ) New York  America/New_York · GMT-5
+( ) Chicago  America/Chicago · GMT-6
+( ) Los Angeles  America/Los_Angeles · GMT-8
+( ) Sao Paulo  America/Sao_Paulo · GMT-3
+( ) Sydney  Australia/Sydney · GMT+11
+( ) Auckland  Pacific/Auckland · GMT+13
+  (Apps stay paused until your VPN location is verified.)
+
+=== notInstalled · apps ===
+Overview (1) | [Apps] | Time Zone | Privacy Check | Settings
+# Apps
+
+## Protected Apps
+! This copy of ZoneCloak is not installed, so it has no helper. The helper keeps the list of protected apps, sets the time zone and turns protection on and off. See Overview to install it.
+  [Open the Overview]
+
+## Add Apps (sheet)
+{Search}
+Google Chrome: Running
+  (off) Select —
+Microsoft Edge
+  (off) Select —
+Firefox
+  (off) Select —
+Safari: Running
+  (off) Select —
+Slack: Running
+  (off) Select —
+ChatGPT
+  (off) Select —
+Mail
+  (off) Select —
+Microsoft Word
+  (off) Select —
+3 more. Type a name to find them.
+[Choose Other App… —] [Cancel] [Add —]
+  (Apps in an Applications folder can be protected, except ZoneCloak, VPN clients, Finder and System Settings.)
+
+=== notInstalled · settings ===
+Overview (1) | Apps | Time Zone | Privacy Check | [Settings]
+# Settings
+
+## Protection
+! This copy of ZoneCloak is not installed, so it has no helper. The helper keeps the list of protected apps, sets the time zone and turns protection on and off. See Overview to install it.
+  [Open the Overview]
+
+## About ZoneCloak
+Version: 0.3.0
+[About ZoneCloak] [View Releases]
+
+[Quit ZoneCloak…]
+
+=== environmentFound · settings ===
+Overview | Apps | Time Zone | Privacy Check | [Settings]
+# Settings
+
+## Protection
+(on) Pause protected apps when the VPN can't be verified
+(on) Notifications
+(on) Restart apps after the time zone changes
+  Only apps in the background with no unsaved work.
+
+## Region Format
+Current region: Japan
+  (i) This covers number and date formats, units (°C or °F, metric or imperial), the first day of the week and the region your preferred languages name. Apps opened before a change may need a restart to pick it up.
+  (Number, date and unit formats follow your VPN location. Your language doesn't change.)
+
+## Software Update
+When an update is available: <Install automatically> | Notify me | Don't check
+  (i) New versions come from GitHub; the request carries nothing that identifies this Mac. Before anything is installed, the system helper checks that it is exactly the build that was published, and installs nothing that is not. Installing asks for no password.
+Status: Not checked yet
+[Check Now]
+
+## About ZoneCloak
+Version: 0.3.0
+[About ZoneCloak] [View Releases]
+
+[Uninstall ZoneCloak…] [Quit ZoneCloak…]
+  (ZoneCloak reopens automatically. To stop protection, turn it off above.)
+
+## Uninstall ZoneCloak (sheet)
+Uninstalling puts back what ZoneCloak changed and removes the helper. Run this command in Terminal. It asks for your password once.
+| curl -fsSL https://github.com/example/zonecloak/releases/download/v0.3.0/uninstall.sh | bash
+[Copy Command] [Done]

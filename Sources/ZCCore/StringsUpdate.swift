@@ -12,14 +12,14 @@ extension Strings {
     // swiftlint:disable:next cyclomatic_complexity function_body_length
     static func updates(_ key: StringKey) -> (zh: String, en: String) {
         switch key {
-        case .updSection: return ("更新", "Updates")
+        case .updSection: return ("软件更新", "Software Update")
         case .updAbout:
             return ("新版本从 GitHub 获取，请求里不带任何能认出这台 Mac 的信息。安装之前，系统助手会核对它确实是公开发布的那一份构建；核对不过就不安装。安装不需要输入密码。",
                     "New versions come from GitHub; the request carries nothing that identifies this Mac. Before anything is installed, the system helper checks that it is exactly the build that was published, and installs nothing that is not. Installing asks for no password.")
-        case .updModeTitle: return ("有新版本时", "When there is a new version")
-        case .updModeAutomatic: return ("自动安装", "Install it")
-        case .updModeNotify: return ("通知我", "Tell me")
-        case .updModeOff: return ("不检查", "Do not check")
+        case .updModeTitle: return ("有新版本时", "When an update is available")
+        case .updModeAutomatic: return ("自动安装", "Install automatically")
+        case .updModeNotify: return ("通知我", "Notify me")
+        case .updModeOff: return ("不检查", "Don't check")
         case .updCheckNow: return ("立即检查", "Check Now")
         case .updInstall: return ("安装", "Install")
         case .updStatusLabel: return ("状态", "Status")

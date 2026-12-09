@@ -17,22 +17,27 @@ final class AboutTests: XCTestCase {
         XCTAssertEqual(content.windowTitle, "About ZoneCloak")
         XCTAssertEqual(content.name, "ZoneCloak")
         XCTAssertEqual(content.version, "Version 0.4.2 (412)")
-        XCTAssertEqual(content.tagline, "Your Mac's time zone follows your VPN exit, and your location stays private")
-        XCTAssertEqual(content.author, "Designed and developed by WANG Yu'ang")
-        XCTAssertEqual(content.copyright, "© 2026 WANG Yu'ang (王宇昂)")
+        XCTAssertEqual(content.tagline, "Keeps your Mac's time zone in step with your VPN.")
+        XCTAssertEqual(content.copyright, "© 2026 Wang Yu'ang")
         XCTAssertEqual(content.license, "MIT License")
+        // One footer line, the name said once (0.4.3: no "Designed and developed by").
+        XCTAssertEqual(content.footer, "© 2026 Wang Yu'ang · MIT License")
+        XCTAssertEqual(content.render().filter { $0.contains("Yu'ang") }, ["© 2026 Wang Yu'ang · MIT License"])
+        XCTAssertEqual(content.noticesTitle, "Third-Party Notices")
     }
 
     func testItSaysWhoMadeItAndUnderWhichLicenceInChinese() {
         let content = about(.zhHans)
         XCTAssertEqual(content.windowTitle, "关于 ZoneCloak")
         XCTAssertEqual(content.name, "ZoneCloak")
-        XCTAssertEqual(content.version, "版本 0.4.2（412）")
-        XCTAssertEqual(content.tagline, "让整台 Mac 的时区跟随 VPN 出口，守住你的位置隐私")
-        XCTAssertEqual(content.author, "由 王宇昂 设计与开发")
-        // Chinese brackets around the Chinese name, as every Chinese text has (`Strings03Tests`).
-        XCTAssertEqual(content.copyright, "© 2026 WANG Yu'ang（王宇昂）")
+        // Half-width brackets around the build number, as in a version (r6-6 §4.2).
+        XCTAssertEqual(content.version, "版本 0.4.2 (412)")
+        XCTAssertEqual(content.tagline, "让 Mac 的时区始终与 VPN 出口一致。")
+        XCTAssertEqual(content.copyright, "© 2026 王宇昂")
         XCTAssertEqual(content.license, "MIT 许可证")
+        XCTAssertEqual(content.footer, "© 2026 王宇昂 · MIT 许可证")
+        XCTAssertEqual(content.render().filter { $0.contains("王宇昂") }, ["© 2026 王宇昂 · MIT 许可证"])
+        XCTAssertEqual(content.noticesTitle, "第三方声明")
     }
 
     /// The build number is said only when there is one that adds something.
@@ -61,9 +66,13 @@ final class AboutTests: XCTestCase {
     func testTheButtonsAreWebsiteLicencePrivacyAndUpdatesInThatOrder() {
         let content = about(.en)
         XCTAssertEqual(content.actions.map(\.id), ["about.website", "about.license", "about.privacy", "about.updates"])
-        XCTAssertEqual(content.actions.map(\.title), ["Website", "View License", "Privacy", "Check for Updates…"])
+        XCTAssertEqual(content.actions.map(\.title), ["Website", "License", "Privacy", "Check for Updates…"])
         XCTAssertEqual(content.actions.map(\.kind), [.openURL("https://github.com/owner/zonecloak"), .viewLicense, .showPrivacy, .checkForUpdates])
-        XCTAssertEqual(about(.zhHans).actions.map(\.title), ["网站", "查看许可证", "隐私", "检查更新…"])
+        XCTAssertEqual(about(.zhHans).actions.map(\.title), ["网站", "许可证", "隐私", "检查更新…"])
+        // The row of links is "Website · License · Privacy"; Check for Updates stays a command of
+        // the window (the menu and Settings show it), not a link (0.4.3).
+        XCTAssertEqual(content.actions.filter { $0.placement == .link }.map(\.id), ["about.website", "about.license", "about.privacy"])
+        XCTAssertEqual(content.action("about.updates")?.placement, .command)
     }
 
     /// A build that cannot check (no update channel, or a check under way) shows the button greyed.
@@ -142,8 +151,8 @@ final class AboutTests: XCTestCase {
         XCTAssertTrue(lines.contains("ZoneCloak"))
         XCTAssertTrue(lines.contains("Version 0.4.2 (412)"))
         XCTAssertTrue(lines.contains("[Website] about.website → https://github.com/owner/zonecloak"))
-        XCTAssertTrue(lines.contains("[Check for Updates…] about.updates"))
-        XCTAssertTrue(about(canCheck: false).render().contains("[Check for Updates…] about.updates (disabled)"))
+        XCTAssertTrue(lines.contains("[Check for Updates…] about.updates (command)"))
+        XCTAssertTrue(about(canCheck: false).render().contains("[Check for Updates…] about.updates (disabled) (command)"))
     }
 
     // MARK: The ways in

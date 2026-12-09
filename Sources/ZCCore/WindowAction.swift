@@ -11,6 +11,9 @@ public enum WindowAction: Equatable, Sendable {
     /// Answers the confirmation that is showing.
     case confirm
     case dismissConfirmation
+    /// Show the section with this `id` as a sheet over the page (`WindowSection.sheet`), or close
+    /// the sheet that is showing (`nil`). Nothing leaves the window (0.4.3).
+    case showSheet(String?)
 
     // What only an administrator may change: each becomes a request to the helper that carries an
     // administrator's approval (`WindowEffect.adminRequest`).

@@ -153,6 +153,9 @@ public struct WindowInput03: Sendable {
     /// /Applications/ZoneCloak.app with the system helper installed). When it could not, the window
     /// offers the install command in place of the button, whose click could only be refused.
     public var jobRestorable = true
+    /// The country the region format follows (two capital letters, `AgentFixState.regionCountry`),
+    /// for Settings' "Current region" (0.4.3); `nil` before the agent set one or when not given.
+    public var regionCountry: String?
 
     public init(protection: ProtectionSnapshot, helper: HelperStatus?, client: ClientObservation? = nil, dnsFakeIP: Bool? = nil,
                 exitEvidence: ExitProposalSubmission.Evidence? = nil, agentFixes: [FixID: FixStatus] = [:],

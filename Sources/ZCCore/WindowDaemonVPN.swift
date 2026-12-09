@@ -176,13 +176,13 @@ extension Page {
             var line = line
             switch line.id {
             case "vpn":
-                if line.text == t(.envVPNTunnel) { line.text = t(.dvEnvTunnel) }
+                if line.text == t(.envVPNTunnel) { (line.text, line.title) = (t(.dvEnvTunnel), t(.ltVPNTunnel)) }
                 if line.advice == t(.envAdviceUseTUN) { line.advice = t(.dvEnvConnect, client) }
             case "dns":
                 if line.advice == t(.envAdviceUseTUN) {
                     line.advice = t(.dvEnvConnect, client)
                 } else if line.text == t(.envDNSLocal), daemonDNSOwned == true {
-                    line = EnvironmentLine(id: line.id, verdict: .good, text: t(.dvEnvDNSOwned, client))
+                    line = EnvironmentLine(id: line.id, verdict: .good, text: t(.dvEnvDNSOwned, client), title: t(.ltDNSTunnel))
                 } else if line.advice == t(.envAdviceDNSLocal) || line.advice == t(.envAdviceDNS) {
                     line.advice = t(.dvEnvDNS, client)
                 }

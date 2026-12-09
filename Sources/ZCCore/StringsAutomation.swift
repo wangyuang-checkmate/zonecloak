@@ -35,49 +35,24 @@ extension Strings {
                     "The version you had is still in use. Open Settings in the ZoneCloak window to see more.")
         case .ntfAndMore: return ("{names} 及另外 {more} 个应用", "{names} and {more} more")
 
-        case .autoTitle: return ("自动处理", "Done for you")
         case .autoNotifyToggle: return ("通知", "Notifications")
-        case .autoNotifyOnDetail:
-            return ("应用被冻结、恢复运行、需要重启或已自动重启，以及更新结果，都会通知你。窗口开着时不通知。",
-                    "You are told when the apps are frozen, run again, need a restart or were restarted, and how an update went. Not while this window is in front.")
-        case .autoNotifyOffDetail:
-            return ("已关闭：应用被冻结时不会提醒你，只有打开窗口或看菜单栏图标才知道。",
-                    "Off: nothing tells you when the apps are frozen; only this window and the menu bar icon show it.")
-        case .autoRestartToggle: return ("时区变化后自动重启需要的应用", "Restart apps that need it after the time zone changes")
-        case .autoRestartOnDetail:
-            return ("有些应用只在启动时读一次时区。时区变了以后，ZoneCloak 会在它们不在前台时让它们正常退出并重新打开（不会强制结束；有未保存的内容时不会动它）。正在使用的应用会显示“待重启”。",
-                    "Some apps read the time zone only once, when they start. After it changes, ZoneCloak quits them normally and opens them again while they are not in front (never by force, and not while one shows unsaved work). An app you are using is shown as needing a restart.")
-        case .autoRestartOffDetail:
-            return ("已关闭：需要重启的应用会显示“待重启”，由你来点。", "Off: apps that need a restart are shown as such, and you restart them.")
-
-        case .appsSuggestTitle: return ("建议保护这些应用", "Suggested apps to protect")
+        case .autoRestartToggle: return ("时区变化后重新打开 App", "Restart apps after the time zone changes")
         case .appsSuggestAbout:
-            return ("这是这台 Mac 上已安装的浏览器、聊天和 AI 应用，已经替你勾好。不想保护的取消勾选，然后点一下按钮即可。",
-                    "These are the browsers, chat and AI apps installed on this Mac, ticked for you. Untick what you do not want, then click the button once.")
-        case .appsSuggestBrowser: return ("浏览器", "browser")
-        case .appsSuggestChat: return ("聊天", "chat")
-        case .appsSuggestAssistant: return ("AI 应用", "AI app")
-        case .appsPickToggle: return ("选中", "Select")
-        case .btnProtectPicked: return ("保护这 {count} 个应用", "Protect these {count} apps")
-        case .btnAddPicked: return ("添加 {count} 个应用", "Add {count} apps")
+            return ("已为你勾选这台 Mac 上的浏览器、聊天和 AI App，取消不需要的即可。",
+                    "We found these browsers, chat apps and AI apps on your Mac. Deselect any you don't want to protect.")
+        case .appsSuggestBrowser: return ("浏览器", "Browser")
+        case .appsSuggestChat: return ("聊天", "Chat")
+        case .appsSuggestAssistant: return ("AI App", "AI app")
+        case .appsPickToggle: return ("选择", "Select")
         case .btnAddOne: return ("添加", "Add")
-        case .appsPickNone: return ("先勾选要添加的应用。", "Tick the apps to add first.")
-        case .appsPickTooMany:
-            return ("勾选的太多了：列表最多 {count} 个应用。请取消几个。", "Too many are ticked: the list takes {count} apps at most. Untick a few.")
+        case .appsPickNone: return ("请先勾选要添加的 App。", "Select the apps to add first.")
+        case .appsPickTooMany: return ("勾选的 App 太多，列表最多 {count} 个。请取消几个。", "Too many apps are selected. The list holds {count} at most.")
         case .msgWorking: return ("正在处理…", "Working…")
 
         // What used to say "needs an administrator" for something the helper now carries out
         // without a password (the 0.3 texts stay in their table, unused by the window).
-        case .appsSubFreeAdds:
-            return ("只要 VPN 出口没有核实，ZoneCloak 就冻结这些应用。添加应用不用输密码；移除应用或放宽它的设置需要管理员批准。",
-                    "The apps ZoneCloak freezes whenever the VPN exit is not verified. Adding an app needs no password; removing one or loosening its setting needs an administrator's approval.")
         case .hlOffTextFree: return ("VPN 断开时，App 不会被暂停。", "Your apps keep running even if the VPN drops.")
-        case .protectionOffDetailFree:
-            return ("已关闭：无论 VPN 状态如何都不冻结任何应用，时区保持原样。开启不用输密码。",
-                    "Off: nothing is frozen, whatever the VPN does, and the time zone is left as it is. Switching it on needs no password.")
-        case .zoneResumesBySelf:
-            return ("ZoneCloak 会在停止一小时后自己恢复跟随（短时间内反复停止时等得更久，最长 8 小时）。点“重新跟随”可以马上恢复，那需要管理员密码。",
-                    "ZoneCloak follows the exit again by itself an hour after it stopped (longer when it keeps stopping, eight hours at most). Follow Again does it at once, and needs an administrator's password.")
+        case .zoneResumesBySelf: return ("VPN 出口变化太频繁，稍后会自动恢复跟随。", "Your VPN location changed too often. Following resumes automatically.")
         default: return design(key)
         }
     }

@@ -820,7 +820,7 @@ final class WindowPages03Tests: XCTestCase {
         let made = build(sample("configured"), .apps)
         XCTAssertEqual(rows(made, "apps.protected").map(\.id), [
             "apps.protected.org.mozilla.firefox", "apps.protected.com.google.Chrome", "apps.protected.com.apple.Safari",
-            "apps.protected.com.apple.Terminal",
+            "apps.protected.com.apple.Terminal", "apps.protected.footer",
         ])
         let many = build(sample("manyApps"), .apps)
         let names = rows(many, "apps.protected").compactMap { row -> String? in
@@ -868,7 +868,8 @@ final class WindowPages03Tests: XCTestCase {
     func testAFullListTakesNoMoreApps() {
         let made = build(sample("manyApps"), .apps)
         XCTAssertNotNil(note(made, "apps.full"))
-        XCTAssertEqual(made.control("apps.add.com.google.Chrome.add")?.enabled, false)
+        XCTAssertEqual(made.control("apps.add.com.google.Chrome.pick")?.enabled, false)
+        XCTAssertEqual(made.control("apps.add.show")?.enabled, false)
         XCTAssertEqual(made.control("apps.other")?.enabled, false)
         XCTAssertEqual(made.control("apps.protected.com.example.app0.remove")?.enabled, true, "removing still works")
         XCTAssertNil(note(build(sample("configured"), .apps), "apps.full"))
@@ -910,14 +911,23 @@ final class WindowPages03Tests: XCTestCase {
         guard case .app(let chrome)? = rows(made, "apps.protected").first(where: { $0.id == "apps.protected.com.google.Chrome" }) else {
             return XCTFail("no row")
         }
-        XCTAssertEqual(chrome.status, t(.appsRestartStatus))
+        // How it stands stays the trailing word; what wants doing is the second line, with Restart.
+        XCTAssertEqual(chrome.status, t(.wRunning))
+        XCTAssertEqual(chrome.detail, t(.appsRestartStatus))
         XCTAssertEqual(chrome.tone, .attention)
-        XCTAssertEqual(chrome.actions.map(\.action), [.restartApps([S.chrome]), .unprotect(S.chrome)])
+        XCTAssertEqual(chrome.actions.map(\.action), [.restartApps([S.chrome])])
+        XCTAssertEqual(chrome.actions.map(\.style), [.borderless])
         guard case .app(let safari)? = rows(made, "apps.protected").first(where: { $0.id == "apps.protected.com.apple.Safari" }) else {
             return XCTFail("no row")
         }
-        XCTAssertEqual(safari.status, "")
-        XCTAssertEqual(safari.actions.map(\.action), [.unprotect(S.safari)])
+        XCTAssertNil(safari.detail)
+        XCTAssertEqual(safari.tone, .neutral)
+        XCTAssertEqual(safari.actions, [])
+        // Removing is "−" under the list, for each row.
+        guard case .listFooter(let footer)? = rows(made, "apps.protected").last else { return XCTFail("no footer") }
+        XCTAssertEqual(footer.remove.first { $0.rowID == "apps.protected.com.apple.Safari" }?.action.action, .unprotect(S.safari))
+        XCTAssertEqual(footer.remove.first { $0.rowID == "apps.protected.com.google.Chrome" }?.action.action, .unprotect(S.chrome))
+        XCTAssertEqual(footer.add?.action, .showSheet("apps.add"))
     }
 
     /// A stopped app cannot answer a request to quit: no restart is offered or sent while the
@@ -947,7 +957,10 @@ final class WindowPages03Tests: XCTestCase {
 
     func testTheZonePageSaysHowTheZoneIsChosen() {
         let following = build(sample("configured"), .zone)
-        XCTAssertEqual(value(following, "zone.accepted"), "Tokyo — Asia/Tokyo · UTC+9")
+        XCTAssertEqual(value(following, "zone.accepted"), "Tokyo")
+        var detail: String?
+        for case .value(let item) in following.allRows where item.id == "zone.accepted" { detail = item.detail }
+        XCTAssertEqual(detail, "Asia/Tokyo · GMT+9")
         XCTAssertEqual(value(following, "zone.how"), t(.zoneFollowing))
         XCTAssertNil(following.control("zone.follow"), "following already")
         let stopped = build(sample("stoppedFollowing"), .zone)
@@ -993,18 +1006,25 @@ final class WindowPages03Tests: XCTestCase {
         var input = sample("configured")
         input.environment = .finished(EnvironmentFacts(systemZone: "Asia/Tokyo"))
         func zoneLine(_ input: WindowInput03) -> String? {
-            for case .check(let line) in build(input, .check).allRows where line.id == "check.env.zone" { return line.text }
+            for case .check(let line) in build(input, .check).allRows where line.id == "check.env.zone" { return line.detail }
             return nil
         }
-        XCTAssertEqual(zoneLine(input), t(.envZoneIsTarget))
+        // The title is short; what it means is the line's explanation.
+        XCTAssertTrue(zoneLine(input)?.lowercased().hasPrefix(t(.envZoneIsTarget).components(separatedBy: ": ")[1].lowercased()) == true,
+                      zoneLine(input) ?? "")
+        var titles: [String] = []
+        for case .check(let line) in build(input, .check).allRows where line.id == "check.env.zone" { titles.append(line.text) }
+        XCTAssertEqual(titles, [t(.ltZoneIsTarget)])
         input.helper?.acceptedZone = "Europe/Berlin"
-        XCTAssertEqual(zoneLine(input), t(.envZoneNotTarget))
+        XCTAssertTrue(zoneLine(input)?.lowercased().hasPrefix(t(.envZoneNotTarget).components(separatedBy: ": ")[1].lowercased()) == true,
+                      zoneLine(input) ?? "")
         var ui = WindowUIState()
         let copied = WindowModel.reduce(&ui, .copyEnvironmentReport, input: input)
         guard case .copyTransient(let report)? = copied.first else { return XCTFail("\(copied)") }
         XCTAssertTrue(report.contains(t(.envZoneNotTarget)))
         input.helper?.acceptedZone = nil
-        XCTAssertEqual(zoneLine(input), t(.envZoneNoTarget))
+        XCTAssertTrue(zoneLine(input)?.lowercased().hasPrefix(t(.envZoneNoTarget).components(separatedBy: ": ")[1].lowercased()) == true,
+                      zoneLine(input) ?? "")
     }
 
     func testTheSelfTestInEachState() throws {
@@ -1012,15 +1032,25 @@ final class WindowPages03Tests: XCTestCase {
         XCTAssertEqual(never.control("check.run")?.action, .runSelfTest)
         XCTAssertEqual(never.control("check.run")?.enabled, true)
         XCTAssertNil(note(never, "check.selftest.summary"))
+        // Before the first run: what it is, with the button.
+        XCTAssertEqual(note(never, "check.selftest.about")?.text, t(.stAbout))
+        XCTAssertEqual(note(never, "check.selftest.about")?.actions.map(\.id), ["check.run"])
 
         let running = build(sample("checkRunning"), .check)
         XCTAssertEqual(running.control("check.run")?.enabled, false)
-        XCTAssertTrue(rows(running, "check.selftest").contains { $0.id == "check.selftest.progress" })
+        XCTAssertEqual(note(running, "check.selftest.summary")?.tone, .busy)
 
         let passed = build(sample("checkPassed"), .check)
         XCTAssertEqual(note(passed, "check.selftest.summary")?.text, t(.stPassed))
         XCTAssertEqual(note(passed, "check.selftest.summary")?.tone, .good)
-        let lines = rows(passed, "check.selftest").compactMap { row -> CheckLine? in
+        // Everything passed: one row, "7 checks passed", folded, with the lines inside.
+        XCTAssertFalse(rows(passed, "check.selftest").contains { if case .check = $0 { return true }; return false })
+        guard case .summary(let folded)? = rows(passed, "check.selftest").last else { return XCTFail("no passed row") }
+        XCTAssertEqual(folded.id, "check.selftest.passed")
+        XCTAssertEqual(folded.label, "7 checks passed")
+        XCTAssertEqual(folded.tone, .good)
+        XCTAssertFalse(folded.expanded)
+        let lines = folded.rows.compactMap { row -> CheckLine? in
             if case .check(let line) = row { return line }
             return nil
         }
@@ -1028,9 +1058,17 @@ final class WindowPages03Tests: XCTestCase {
         XCTAssertTrue(lines.allSatisfy { $0.mark == .pass && $0.detail == nil })
 
         let failed = build(sample("checkFailed"), .check)
-        XCTAssertEqual(note(failed, "check.selftest.summary")?.text, t(.stFound, ["count": "4"]))
+        XCTAssertEqual(note(failed, "check.selftest.summary")?.text, "1 issue, 3 warnings")
+        XCTAssertEqual(note(failed, "check.selftest.summary")?.tone, .problem)
+        // What wants a look comes first, the worst first, one line each with its explanation behind a chevron.
+        let shown = rows(failed, "check.selftest").compactMap { row -> CheckLine? in
+            if case .check(let line) = row { return line }
+            return nil
+        }
+        XCTAssertEqual(shown.map(\.mark), [.fail, .attention, .attention, .unknown])
+        XCTAssertTrue(shown.allSatisfy(\.expandable))
         var marks: [String: CheckLine] = [:]
-        for case .check(let line) in rows(failed, "check.selftest") { marks[line.id] = line }
+        for case .check(let line) in failed.allRows where line.id.hasPrefix("check.selftest.") { marks[line.id] = line }
         XCTAssertEqual(marks["check.selftest.systemIntegrity"]?.mark, .attention)
         XCTAssertEqual(marks["check.selftest.resolver"]?.mark, .fail)
         XCTAssertEqual(marks["check.selftest.resolver"]?.detail, t(.sdResolver))
@@ -1042,18 +1080,31 @@ final class WindowPages03Tests: XCTestCase {
         XCTAssertEqual(note(build(gone, .check), "check.selftest.summary")?.text, t(.stFailed))
         // A check the helper did not run is not listed.
         gone.selfTest = .finished(SelfTestReport(results: [.zoneList: .pass]))
-        XCTAssertEqual(rows(build(gone, .check), "check.selftest").filter {
-            if case .check = $0 { return true }
+        XCTAssertEqual(build(gone, .check).allRows.filter {
+            if case .check(let line) = $0 { return line.id.hasPrefix("check.selftest.") }
             return false
         }.count, 1)
+        // With a time, the summary says when it ran, under what it found.
+        gone.selfTestAt = gone.now - 7200
+        gone.selfTest = .finished(S.failedSelfTest)
+        XCTAssertEqual(note(build(gone, .check), "check.selftest.summary")?.title, "1 issue, 3 warnings")
+        XCTAssertEqual(note(build(gone, .check), "check.selftest.summary")?.text, t(.checkLastRun, ["when": "2 h ago"]))
         XCTAssertFalse(SelfTestReport(results: [:]).passed, "nothing checked is not a pass")
     }
 
     func testWhatCannotBeHiddenIsListedWithTheOneThingThatCanBeDone() {
         let made = build(sample("locationServices"), .check)
-        let ids = rows(made, "check.cannothide").map(\.id)
-        XCTAssertEqual(ids, ["check.cannothide.about", "check.cannothide.helperVisible", "check.cannothide.linkChangeTime",
-                             "check.cannothide.unifiedLogOffsets", "check.cannothide.locationServicesStillOn"])
+        // One folded row at the bottom of the page, with how many, and the lines inside it.
+        XCTAssertEqual(made.sections.last?.id, "check.cannothide")
+        guard case .summary(let folded)? = rows(made, "check.cannothide").first, rows(made, "check.cannothide").count == 1 else {
+            return XCTFail("not one folded row")
+        }
+        XCTAssertEqual(folded.id, "check.cannothide.summary")
+        XCTAssertEqual(folded.label, t(.chTitle))
+        XCTAssertEqual(folded.value, "4 items")
+        XCTAssertFalse(folded.expanded)
+        XCTAssertEqual(folded.rows.map(\.id), ["check.cannothide.helperVisible", "check.cannothide.linkChangeTime",
+                                                "check.cannothide.unifiedLogOffsets", "check.cannothide.locationServicesStillOn"])
         XCTAssertEqual(made.control("check.cannothide.locationServicesStillOn.settings")?.action, .openSettings(.locationServices))
         let keys = CannotHide.allCases.map(Page.cannotHideKey)
         XCTAssertEqual(Set(keys.map { t($0) }).count, CannotHide.allCases.count)
@@ -1066,17 +1117,44 @@ final class WindowPages03Tests: XCTestCase {
         XCTAssertEqual(on.control("settings.enabled")?.action, .setEnabled(false))
         let off = build(sample("off"), .settings)
         XCTAssertEqual(off.control("settings.enabled")?.action, .setEnabled(true))
-        var detail: String?
-        for case .toggle(let item) in off.allRows where item.id == "settings.enabled" { detail = item.detail }
-        XCTAssertEqual(detail, t(.protectionOffDetailFree))
+        // One line, no caption: the question before switching off says what is lost.
+        for made in [on, off] {
+            for case .toggle(let item) in made.allRows where item.id == "settings.enabled" {
+                XCTAssertNil(item.detail)
+                XCTAssertEqual(item.title, t(.protectionToggle))
+            }
+        }
+        let asked = build(sample("configured"), .settings, pending: .setEnabled(false))
+        XCTAssertEqual(asked.confirmation?.confirm.style, .destructive, "Turn Off Protection is the one destructive question")
+        // The other two switches of the agent: a caption under the automatic restart only.
+        var captions: [String: String?] = [:]
+        for case .toggle(let item) in on.allRows where item.id.hasPrefix("settings.") { captions[item.id] = item.detail }
+        XCTAssertEqual(captions, ["settings.enabled": nil, "settings.notify": nil, "settings.autorestart": t(.autoRestartCaption)])
     }
 
     func testTheRegionFormatNoteSaysWhatChangesAndHowItStands() {
         let made = build(sample("configured"), .settings)
-        XCTAssertNotNil(note(made, "settings.region.about"))
+        XCTAssertNil(note(made, "settings.region.about"), "the value row carries the ⓘ")
         XCTAssertTrue(t(.regionNote).contains("first day of the week"))
         XCTAssertTrue(Strings.text(.regionNote, .zhHans).contains("每周的第一天"))
-        XCTAssertEqual(value(made, "settings.region.now"), t(.fsApplied))
+        // Set: the country it was set for, by name, in the window's language.
+        XCTAssertEqual(value(made, "settings.region.now"), "Japan")
+        var zh = sample("configured")
+        zh.language = .zhHans
+        XCTAssertEqual(value(build(zh, .settings), "settings.region.now"), "日本")
+        var info: String?
+        for case .value(let item) in made.allRows where item.id == "settings.region.now" { info = item.info }
+        XCTAssertEqual(info, t(.regionNote))
+        XCTAssertEqual(made.sections.first { $0.id == "settings.region" }?.footnote, t(.regionCaption))
+        // Without the country, how it stands.
+        var unnamed = sample("configured")
+        unnamed.regionCountry = nil
+        XCTAssertEqual(value(build(unnamed, .settings), "settings.region.now"), t(.fsApplied))
+        unnamed.regionCountry = "J1"
+        XCTAssertEqual(value(build(unnamed, .settings), "settings.region.now"), t(.fsApplied), "only a country code is named")
+        var waiting = sample("configured")
+        waiting.agentFixes[.regionFollowsExit] = .pending
+        XCTAssertEqual(value(build(waiting, .settings), "settings.region.now"), t(.fsPending), "named only once set")
         var unknown = sample("configured")
         unknown.agentFixes = [:]
         XCTAssertNil(value(build(unknown, .settings), "settings.region.now"))
@@ -1142,9 +1220,11 @@ final class WindowPages03Tests: XCTestCase {
         let made = build(sample("configured"), .settings, pending: .quit)
         XCTAssertEqual(made.confirmation?.title, t(.wConfirmQuitTitle))
         XCTAssertEqual(made.confirmation?.text, t(.confirmQuitText3))
-        XCTAssertEqual(made.confirmation?.confirm.style, .destructive)
-        XCTAssertTrue(t(.confirmQuitText3).contains("starts ZoneCloak again"))
-        XCTAssertTrue(t(.confirmQuitText3).contains("switch it off"))
-        XCTAssertTrue(t(.quitAbout).contains("does not stop the protection"))
+        XCTAssertEqual(made.confirmation?.confirm.style, .prominent, "only Turn Off Protection is destructive")
+        XCTAssertEqual(made.confirmation?.confirm.title, t(.menuQuit))
+        XCTAssertTrue(t(.confirmQuitText3).contains("reopens automatically"))
+        XCTAssertTrue(t(.confirmQuitText3).contains("turn it off in Settings"))
+        XCTAssertTrue(t(.quitAbout).contains("To stop protection, turn it off above"))
+        XCTAssertEqual(build(sample("configured"), .settings).control("settings.quit")?.title, "Quit ZoneCloak…")
     }
 }

@@ -32,7 +32,7 @@ final class Strings03Tests: XCTestCase {
             .adConnectText: ["client"], .adDNSText: ["client"], .adIPv6Text: ["client"], .adNotTakenText: ["client"],
             .appsAlreadyProtected: ["app"], .appsOtherCopyProtected: ["app", "path"],
             .adRestartTitle: ["apps"], .btnOpenApp: ["app"], .appsFull: ["count"], .appsCannotProtect: ["app"],
-            .confirmManualTitle: ["zone"], .stFound: ["count"], .clRead: ["mode", "tun"], .migOwnZone: ["app"], .migRealZone: ["app"],
+            .confirmManualTitle: ["zone"], .clRead: ["mode", "tun"], .migOwnZone: ["app"], .migRealZone: ["app"],
             .migNotInstalled: ["app"], .migOutside: ["app"], .migVPNClient: ["app"], .migListFull: ["app"], .migUnusable: ["count"],
             .menuWhy: ["kinds"], .menuMoreToDo: ["count"],
             // Updates (0.4.0): a version, or how long ago.
@@ -45,13 +45,17 @@ final class Strings03Tests: XCTestCase {
             .updCheckFailedNoRetry: ["when"], .updDownloadFailedManual: ["version"],
             // 0.4.0, less to do by hand: a reason and a step of the window's own texts, app names, a count, a release version.
             .ntfFrozenStep: ["reason", "step"], .ntfFrozenNoStep: ["reason"], .ntfRestartedTitle: ["apps"], .ntfAwaitRestartTitle: ["apps"],
-            .ntfUpdatedTitle: ["version"], .ntfAndMore: ["names", "more"], .btnProtectPicked: ["count"], .btnAddPicked: ["count"],
-            .appsPickTooMany: ["count"],
+            .ntfUpdatedTitle: ["version"], .ntfAndMore: ["names", "more"], .appsPickTooMany: ["count"],
             // About ZoneCloak (0.4.2): the app's version and build number.
             .abVersion: ["version", "build"], .abVersionOnly: ["version"],
             // 0.4.3: the client a fix is about, counts, the city of a zone set by hand.
             .adConnectTitle: ["client"], .issueCount_one: ["count"], .issueCount_other: ["count"], .menuMoreIssues_one: ["count"],
             .menuMoreIssues_other: ["count"], .ovZoneManual: ["city"], .fixesSummary: ["done", "total"], .whyDaemonConnect: ["client"],
+            // 0.4.3 pages: counts, how long ago a check ran, the counts a check found.
+            .btnAddApps_one: ["count"], .btnAddApps_other: ["count"], .btnProtectApps_one: ["count"], .btnProtectApps_other: ["count"],
+            .checksPassed_one: ["count"], .checksPassed_other: ["count"], .checkIssues_one: ["count"], .checkIssues_other: ["count"],
+            .checkWarnings_one: ["count"], .checkWarnings_other: ["count"], .chCount_one: ["count"], .chCount_other: ["count"],
+            .checkLastRun: ["when"], .checkFound: ["list"],
         ]
         for key in added {
             XCTAssertEqual(Strings.parameters(of: Strings.template(key, .en)), expected[key] ?? DaemonVPNWindowTests.placeholders[key] ?? [],
@@ -75,10 +79,17 @@ final class Strings03Tests: XCTestCase {
 
     /// The questions the window asks before what loses something say what is lost.
     func testTheQuestionsSayWhatIsLost() {
-        XCTAssertTrue(Strings.text(.confirmRestartDetail3, .en).contains("may be lost"))
+        for key in [StringKey.confirmRestartDetail_one, .confirmRestartDetail_other] {
+            XCTAssertTrue(Strings.text(key, .en).contains("may be lost"), key.rawValue)
+            XCTAssertTrue(Strings.text(key, .zhHans).contains("可能中断"), key.rawValue)
+        }
+        // One app is "it", never "they".
+        XCTAssertTrue(Strings.text(.confirmRestartDetail_one, .en).hasPrefix("The app quits"))
+        XCTAssertTrue(Strings.text(.confirmRestartDetail_one, .zhHans).hasPrefix("这个 App"))
+        XCTAssertTrue(Strings.text(.confirmRestartDetail_other, .zhHans).hasPrefix("这些 App"))
         XCTAssertTrue(Strings.text(.confirmOffText, .en).contains("real IP address"))
-        XCTAssertTrue(Strings.text(.confirmManualText, .en).contains("stops following"))
-        XCTAssertTrue(Strings.text(.confirmQuitText3, .zhHans).contains("自动重新启动"))
+        XCTAssertTrue(Strings.text(.confirmManualText, .en).contains("stop following"))
+        XCTAssertTrue(Strings.text(.confirmQuitText3, .zhHans).contains("重新打开 ZoneCloak"))
     }
 
     /// Switching protection off leaves the time zone as it is (the switch says so); nothing else

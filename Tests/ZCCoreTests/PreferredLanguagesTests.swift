@@ -208,9 +208,9 @@ final class PreferredLanguagesTests: XCTestCase {
 
     func testTheWindowSaysTheLanguagesRegionFollowsAndThatOpenAppsMayNeedARestart() {
         XCTAssertTrue(Strings.text(.regionNote, .en).contains("preferred languages"))
-        XCTAssertTrue(Strings.text(.regionNote, .en).contains("until they restart"))
+        XCTAssertTrue(Strings.text(.regionNote, .en).contains("may need a restart"))
         XCTAssertTrue(Strings.text(.regionNote, .zhHans).contains("首选语言"))
-        XCTAssertTrue(Strings.text(.regionNote, .zhHans).contains("重启"))
+        XCTAssertTrue(Strings.text(.regionNote, .zhHans).contains("重新打开"))
         XCTAssertTrue(Strings.text(.fdRegion, .en).contains("preferred languages"))
         XCTAssertTrue(Strings.text(.fdRegion, .zhHans).contains("首选语言"))
     }

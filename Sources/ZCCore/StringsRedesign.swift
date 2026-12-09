@@ -50,7 +50,7 @@ extension Strings {
         case .whyZoneGuard: return ("有程序反复改回系统时区。", "Something keeps setting your time zone back.")
         case .adYourClientInText: return ("VPN 客户端", "your VPN client")
         case .whyDaemonConnect: return ("流量未经过 {client}。", "Your traffic isn't going through {client}.")
-        default: return (key.rawValue, key.rawValue)
+        default: return pages043(key)
         }
     }
 }

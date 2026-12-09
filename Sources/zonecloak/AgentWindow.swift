@@ -35,6 +35,8 @@ final class AgentWindow {
         input.environmentAt = agent.environmentAt
         // 0.4.2: "Restore Background Job" only where its click could work.
         input.jobRestorable = agent.agentJobRestorable
+        // 0.4.3: the country the region format was last set for, named in Settings.
+        input.regionCountry = agent.state.fixes.regionCountry
         return input
     }
 
