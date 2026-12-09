@@ -2281,6 +2281,26 @@ class Z3DNSFollowScenarioTests(unittest.TestCase):
         self.assertIn("#   dns follow   ", self.text[:self.text.index("\n\n")])
         self.assertIn('dns_follow_limit="${ZC_Z3_DNS_FOLLOW_LIMIT:-10}"', self.text)
 
+    def test_a_fix_applied_again_is_waited_for_beyond_the_helpers_minute(self):
+        # The helper applies at most DNSFollow.maxAppliesPerMinute times a minute and settles first:
+        # after an apply and a drop, the next client start can be minutes' work for the scenario but
+        # up to 60 s and the settle for the helper. A shorter wait races the helper's apply with the
+        # scenario's own writes (seen on macOS 27: the user's setting taken as the original).
+        with open(os.path.join(ROOT, "Sources", "ZCCore", "DNSFollow.swift"), encoding="utf-8") as f:
+            swift = f.read()
+        self.assertIn("public static let maxAppliesPerMinute = 2", swift)
+        limit = re.search(r'dns_follow_on_limit="\$\{ZC_Z3_DNS_FOLLOW_ON_LIMIT:-(\d+)\}"', self.text)
+        self.assertIsNotNone(limit)
+        self.assertGreaterEqual(int(limit.group(1)), 90)
+        scenario = self.body("z3_dns_follow")
+        self.assertNotIn("wait_dns 30 ", scenario)
+        for label in ("on", "manual-on", "user-on", "user-on-again", "restart-on"):
+            self.assertIn(f'wait_dns "$dns_follow_on_limit" {label} --all 127.0.0.1', scenario)
+        # The user's change comes only once the helper says the fix is applied again.
+        for label in ("dns-follow-user-on", "dns-follow-user-on-again"):
+            wait = scenario.index(f"== 'applied'\" 60 {label}")
+            self.assertLess(wait, scenario.index('-setdnsservers "$dns_service" 192.0.2.77', wait))
+
     def test_the_scenario_measures_off_on_the_drop_a_list_the_users_change_and_a_restart(self):
         scenario = self.body("z3_dns_follow")
         # Off by default: not in the status, and nothing changes while off.
@@ -2289,7 +2309,7 @@ class Z3DNSFollowScenarioTests(unittest.TestCase):
         self.assertLess(off, on)
         self.assertLess(scenario.index('wait_dns 1 off --same "$work/dns-orig.json"'), on)
         after = scenario[on:]
-        steps = ['wait_dns 30 on --all 127.0.0.1',
+        steps = ['wait_dns "$dns_follow_on_limit" on --all 127.0.0.1',
                  "get('systemDNSFollowsVPN') == 'applied'",
                  r"'^  \[In Effect\] System DNS follows the VPN'",
                  "stop_client",

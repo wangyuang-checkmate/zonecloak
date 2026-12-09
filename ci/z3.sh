@@ -122,6 +122,10 @@ real_dns_limit="${ZC_Z3_REAL_DNS_LIMIT:-5}"
 # How long after the tunnel drops the system DNS fix may take to put every service's DNS back: the
 # helper reads the routes within a second or so and restores at once, without debounce.
 dns_follow_limit="${ZC_Z3_DNS_FOLLOW_LIMIT:-10}"
+# How long after the client starts the fix may take to apply again: the helper waits for the
+# conditions to settle and applies at most twice a minute (DNSFollow.maxAppliesPerMinute), so after
+# an apply and a drop the next apply can be up to a minute and the settle away.
+dns_follow_on_limit="${ZC_Z3_DNS_FOLLOW_ON_LIMIT:-100}"
 budget="${ZC_Z3_BUDGET:-3600}"
 started_at=$(date +%s)
 pristine_link="$(readlink /etc/localtime)"
@@ -823,7 +827,7 @@ z3_dns_follow() {
   # 2. On.
   # shellcheck disable=SC2086  # one fix per word
   set_fixes $fixes_before systemDNSFollowsVPN || { echo "admin set-fixes did not take the system DNS fix"; bad=1; }
-  wait_dns 30 on --all 127.0.0.1 || { echo "the services' DNS did not follow the VPN to the client's resolver"; bad=1; }
+  wait_dns "$dns_follow_on_limit" on --all 127.0.0.1 || { echo "the services' DNS did not follow the VPN to the client's resolver"; bad=1; }
   wait_status "s.get('fixes', {}).get('systemDNSFollowsVPN') == 'applied'" 60 dns-follow-on || bad=1
   wait_status "not s.get('lock', {}).get('frozen')" 180 dns-follow-thawed || { echo "the lock did not clear on the client's resolver"; bad=1; }
   dump_says dns-follow-on '^  \[In Effect\] System DNS follows the VPN' 20 || { echo "the window does not say the fix is in effect"; bad=1; }
@@ -843,14 +847,15 @@ z3_dns_follow() {
   sudo -n networksetup -setdnsservers "$dns_service" 192.0.2.53 127.0.0.1 || bad=1
   dns_snapshot "$work/dns-orig2.json" || bad=1
   start_client "Z3 Node A" || { dns_follow_put_back "$fixes_before"; return 1; }
-  wait_dns 30 manual-on --all 127.0.0.1 || { echo "a list set by hand was not pointed at the client's resolver"; bad=1; }
+  wait_dns "$dns_follow_on_limit" manual-on --all 127.0.0.1 || { echo "a list set by hand was not pointed at the client's resolver"; bad=1; }
   stop_client
   wait_dns "$dns_follow_limit" manual-back --same "$work/dns-orig2.json" || { echo "a list set by hand did not come back as the same list"; bad=1; }
 
   # 5. The user's own change while the fix stands: the user's for as long as the fix is wanted,
   #    through the drop and the client coming back; forgotten only when the fix is turned off.
   start_client "Z3 Node A" || { dns_follow_put_back "$fixes_before"; return 1; }
-  wait_dns 30 user-on --all 127.0.0.1 || bad=1
+  wait_dns "$dns_follow_on_limit" user-on --all 127.0.0.1 || { echo "the fix was not applied again when the client came back"; bad=1; }
+  wait_status "s.get('fixes', {}).get('systemDNSFollowsVPN') == 'applied'" 60 dns-follow-user-on || bad=1
   sudo -n networksetup -setdnsservers "$dns_service" 192.0.2.77 || bad=1
   sleep 15
   [ "$(dns_of "$dns_service")" = 192.0.2.77 ] || { echo "the user's own setting was written over while the fix stood"; bad=1; }
@@ -866,7 +871,8 @@ z3_dns_follow() {
   wait_dns "$dns_follow_limit" own-again-back --same "$work/dns-orig2.json" \
     || { echo "a setting that held the fix's value again was not put back at the drop"; bad=1; }
   start_client "Z3 Node A" || { dns_follow_put_back "$fixes_before"; return 1; }
-  wait_dns 30 user-on-again --all 127.0.0.1 || bad=1
+  wait_dns "$dns_follow_on_limit" user-on-again --all 127.0.0.1 || { echo "the fix was not applied again when the client came back"; bad=1; }
+  wait_status "s.get('fixes', {}).get('systemDNSFollowsVPN') == 'applied'" 60 dns-follow-user-on-again || bad=1
   sudo -n networksetup -setdnsservers "$dns_service" 192.0.2.77 || bad=1
   sleep 15
   [ "$(dns_of "$dns_service")" = 192.0.2.77 ] || { echo "the user's own setting was written over while the fix stood"; bad=1; }
@@ -903,7 +909,7 @@ z3_dns_follow() {
   # 7. The helper stops, then dies, while the fix stands.
   sudo -n networksetup -setdnsservers "$dns_service" Empty || bad=1
   start_client "Z3 Node A" || { dns_follow_put_back "$fixes_before"; return 1; }
-  wait_dns 30 restart-on --all 127.0.0.1 || bad=1
+  wait_dns "$dns_follow_on_limit" restart-on --all 127.0.0.1 || bad=1
   wait_status "s.get('fixes', {}).get('systemDNSFollowsVPN') == 'applied'" 60 dns-follow-before-stop || bad=1
   stops="$(helper_log_count 'dns-follow: restored reason=helperStopping')"
   old_pid="$(helper_pid)"
@@ -1625,7 +1631,7 @@ z3_uninstall() {
     # The fixes wanted now and the DNS fix: none of the others is turned off by it.
     # shellcheck disable=SC2086  # one fix per word
     if [ -z "$fixes_now" ] || ! set_fixes $fixes_now systemDNSFollowsVPN; then echo "the system DNS fix could not be turned on"; bad=1; fi
-    if [ -n "$fixes_now" ] && wait_dns 30 before-uninstall --all 127.0.0.1; then
+    if [ -n "$fixes_now" ] && wait_dns "$dns_follow_on_limit" before-uninstall --all 127.0.0.1; then
       dns_follow_on=1
     else
       echo "the system DNS fix did not take before uninstalling"
