@@ -44,6 +44,9 @@ out_of_time() { [ $(( $(date +%s) - started_at )) -ge "$budget" ]; }
 # and the hosts a release download goes through.
 # shellcheck source=ci/spike/u1.sh
 . "$ZC_ROOT/ci/spike/u1.sh"
+# L1 and L2: what an app can read of where the Mac is (0.4.4); System Settings as the window's reference.
+# shellcheck source=ci/spike/l1.sh
+. "$ZC_ROOT/ci/spike/l1.sh"
 
 # run_probe APP NAME [open options...] -- [probe arguments...]
 # Starts a probe through LaunchServices and waits for data/NAME.json.
@@ -266,7 +269,7 @@ restore_system_zone() {
 # the runners), which systemsetup cannot, and it thaws, stops and removes what E1-E5 started.
 # H1 and H2 take away what they installed last, in a subshell: nothing in there can keep the zone from
 # being put back. K1 stops the cores it started.
-trap 'stop_beacon; restore_system_zone; zs_cleanup; /bin/launchctl unsetenv TZ 2>/dev/null; /bin/launchctl unsetenv __XPC_TZ 2>/dev/null; (h1_cleanup); (k1_cleanup); (u1_cleanup)' EXIT
+trap 'stop_beacon; restore_system_zone; zs_cleanup; /bin/launchctl unsetenv TZ 2>/dev/null; /bin/launchctl unsetenv __XPC_TZ 2>/dev/null; (h1_cleanup); (k1_cleanup); (u1_cleanup); (l1_cleanup)' EXIT
 
 # launch_browser BROWSER LABEL ZONE URL [extra probe launch options...]
 # Starts a browser the way the tool will (NSWorkspace, explicit environment) with a throw-away
@@ -1121,6 +1124,8 @@ for experiment in $experiments; do
     U1) u1 ;;
     U2) u2 ;;
     U3) u3 ;;
+    L1) l1 ;;
+    L2) l2 ;;
     *) skip "experiment $experiment" "not implemented yet" ;;
   esac
 done
