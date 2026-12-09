@@ -186,10 +186,11 @@ enum Glyph {
 }
 
 /// `zonecloak make-icon --out DIR [--concept NAME] [--frame plate|full-bleed]`: writes the app
-/// icon as an icon set (DIR/ZoneCloak.iconset, for the system's iconutil) and, next to it, the
-/// menu-bar image as pictures to look at. Used when the app is packaged (with `--out` only: the
-/// shipped icon), so that no picture has to be kept in the repository; a logo concept can be
-/// drawn the same way, to look at it on a Mac.
+/// icon as an icon set (DIR/ZoneCloak.iconset, for the system's iconutil), the Icon Composer
+/// document of macOS 26 and later (DIR/ZoneCloak.icon, for actool: icon.json and one picture per
+/// layer of the full-bleed frame) and, next to them, the menu-bar image as pictures to look at.
+/// Used when the app is packaged (with `--out` only: the shipped icon), so that no picture has to
+/// be kept in the repository; a logo concept can be drawn the same way, to look at it on a Mac.
 enum MakeIcon {
     static func run(_ arguments: [String]) -> Never {
         guard let options = IconArt.MakeIconArguments(arguments) else {
@@ -213,6 +214,25 @@ enum MakeIcon {
             guard let picture = Glyph.image(items, pixels: file.pixels),
                   Glyph.writePNG(picture, to: set.appendingPathComponent(file.name)) else {
                 FileHandle.standardError.write(Data("could not write \(file.name)\n".utf8))
+                failed = true
+                continue
+            }
+        }
+        // The layered icon: always the full-bleed layers, whatever --frame says (that is the
+        // icon set's frame); the system masks and lights them itself.
+        let document = root.appendingPathComponent(IconComposer.documentName, isDirectory: true)
+        let assets = document.appendingPathComponent(IconComposer.assetsFolder, isDirectory: true)
+        do {
+            try FileManager.default.createDirectory(at: assets, withIntermediateDirectories: true)
+            try Data(IconComposer.manifest(concept: options.concept).utf8).write(to: document.appendingPathComponent(IconComposer.manifestName))
+        } catch {
+            FileHandle.standardError.write(Data("could not write \(document.path)\n".utf8))
+            failed = true
+        }
+        for layer in IconComposer.layers(concept: options.concept) {
+            guard let picture = Glyph.image(layer.items, pixels: IconComposer.pixels),
+                  Glyph.writePNG(picture, to: assets.appendingPathComponent(layer.file)) else {
+                FileHandle.standardError.write(Data("could not write the layer \(layer.file)\n".utf8))
                 failed = true
                 continue
             }
