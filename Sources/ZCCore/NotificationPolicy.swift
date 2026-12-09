@@ -90,10 +90,14 @@ public struct NotificationFacts: Equatable, Sendable {
     /// what the window says of the VPN location now, as that answer (0.4.4).
     public var manualAnswered: Int
     public var manualVerdict: ManualCheckVerdict?
+    /// The user's session is ending, as the agent itself heard it or the helper says
+    /// (`ProtectionSnapshot.agentSessionEnding`, `.sessionEnding`): nothing is told. The headline
+    /// says so only from the helper's word, which comes a step later than the agent's own.
+    public var sessionEnding: Bool
 
     public init(headline: ProtectionHeadline, reasons: [LockReason] = [], advice: [Advice] = [], clientName: String? = nil,
                 enabled: Bool = true, windowFrontmost: Bool = false, language: Language, now: Timestamp, manualAnswered: Int = 0,
-                manualVerdict: ManualCheckVerdict? = nil) {
+                manualVerdict: ManualCheckVerdict? = nil, sessionEnding: Bool = false) {
         self.headline = headline
         self.reasons = reasons
         self.advice = advice
@@ -104,6 +108,7 @@ public struct NotificationFacts: Equatable, Sendable {
         self.now = now
         self.manualAnswered = manualAnswered
         self.manualVerdict = manualVerdict
+        self.sessionEnding = sessionEnding
     }
 
     /// The facts of what the window is built from.
@@ -112,7 +117,8 @@ public struct NotificationFacts: Equatable, Sendable {
         self.init(headline: ProtectionHeadline(input), reasons: input.protection.reasons.flatMap(\.reasons),
                   advice: input.protection.whatToDo, clientName: page.clientName, enabled: input.automation.notifications,
                   windowFrontmost: windowFrontmost, language: input.language, now: now,
-                  manualAnswered: input.protection.manualCheck.answered, manualVerdict: page.manualVerdict)
+                  manualAnswered: input.protection.manualCheck.answered, manualVerdict: page.manualVerdict,
+                  sessionEnding: input.protection.sessionEnding || input.protection.agentSessionEnding)
     }
 }
 
@@ -181,7 +187,7 @@ public enum NotificationPolicy {
         state.withdrawn = []
         follow(&state, facts)
         // What may not be said now is not said later either, for an event: the window shows it.
-        let quiet = !facts.enabled || facts.windowFrontmost || facts.headline == .sessionEnding
+        let quiet = !facts.enabled || facts.windowFrontmost || facts.headline == .sessionEnding || facts.sessionEnding
         state.held = held(state, facts, quiet: quiet)
         // The answer to a check the user asked for (0.4.4): told first, once per answer, whatever
         // the limits say, since the user asked for it; and it takes nothing from them. Quiet as

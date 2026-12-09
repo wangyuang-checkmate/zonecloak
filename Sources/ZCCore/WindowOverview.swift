@@ -285,8 +285,10 @@ extension Page {
 
     /// What the answer to a check by hand says (0.4.4), as the VPN location is shown now: verified
     /// when the helper confirmed it; otherwise why not, in the window's own short words. A check
-    /// that could not finish because requests stopped says why they did.
+    /// that could not finish because requests stopped says why they did, whatever the helper's
+    /// last word on the exit (it may not have heard of the change yet).
     var manualVerdict: ManualCheckVerdict {
+        if let stopped = input.protection.manualCheck.cutShortBecause { return .notVerified(stopped.reasonKey) }
         let shown = exitShown
         switch shown {
         case .confirmed: return .verified

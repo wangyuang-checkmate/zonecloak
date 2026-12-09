@@ -67,4 +67,75 @@ final class ManualCheckReviewTests: XCTestCase {
         sim.advance(1)
         XCTAssertNotEqual(facts(sim).manualVerdict, .verified, "what the window says once the helper has answered")
     }
+
+    /// A check by hand that concludes is answered by what it found: verified, with no reason
+    /// left over from an earlier click that requests stopping cut short.
+    func testACheckByHandThatConcludesAfterOneCutShortIsToldAsVerified() {
+        let sim = AgentSim()
+        sim.runUntilTheHelperConfirms("Asia/Tokyo")
+        sim.advance(30)
+        sim.send(.manualCheck)
+        sim.mode = .rule
+        sim.send(.clientRead(sim.observation(), full: true))
+        XCTAssertEqual(sim.agent.manualCheck.answered, 1)
+        XCTAssertEqual(sim.agent.manualCheck.cutShortBecause, .clientNotGlobal)
+        XCTAssertEqual(facts(sim).manualVerdict, .notVerified(.rClientNotGlobal))
+
+        // Back in global mode, once the helper has confirmed again: a new click, and a check that
+        // concludes.
+        sim.mode = .global
+        sim.send(.clientRead(sim.observation(), full: true))
+        sim.advance(60)
+        XCTAssertEqual(sim.agent.helper?.exit, .confirmed("Asia/Tokyo"))
+        sim.send(.manualCheck)
+        XCTAssertTrue(sim.agent.manualCheck.running)
+        XCTAssertNil(sim.agent.manualCheck.cutShortBecause, "a new click starts afresh")
+        sim.advance(30)
+        XCTAssertEqual(sim.agent.manualCheck.answered, 2)
+        XCTAssertNil(sim.agent.manualCheck.cutShortBecause)
+        XCTAssertEqual(facts(sim).manualVerdict, .verified)
+    }
+
+    /// ExitFollow tells a check by hand that requests stopping ended from one that concluded.
+    func testRequestsStoppingUnderACheckByHandMarkItCutShortAndAConclusionDoesNot() {
+        let sim = ExitFollowSim()
+        sim.send(.tick)
+        sim.advance(20)
+        sim.send(.manualCheck)
+        sim.runCheck()
+        XCTAssertFalse(sim.state.manualCheckRunning)
+        XCTAssertFalse(sim.state.manualCheckCutShort, "it concluded")
+
+        sim.advance(60)
+        sim.send(.manualCheck)
+        XCTAssertTrue(sim.state.manualCheckRunning)
+        sim.pathClear = false
+        sim.send(.tick)
+        XCTAssertFalse(sim.state.manualCheckRunning)
+        XCTAssertTrue(sim.state.manualCheckCutShort, "requests stopped under it")
+
+        sim.pathClear = true
+        sim.send(.tick)
+        sim.advance(60)
+        sim.send(.manualCheck)
+        XCTAssertFalse(sim.state.manualCheckCutShort, "a new click starts afresh")
+        sim.runCheck()
+        XCTAssertFalse(sim.state.manualCheckCutShort)
+    }
+
+    /// While the agent itself knows the session is ending, a click cannot start a check and says
+    /// so, and nothing is told, though the helper has not said it yet and the headline is not
+    /// `.sessionEnding`.
+    func testWhileTheAgentKnowsTheSessionIsEndingNothingIsToldAndNoCheckCanStart() {
+        var input = WindowSamples.input(WindowSamples.helper())
+        input.protection.agentSessionEnding = true
+        XCTAssertNotEqual(ProtectionHeadline(input), .sessionEnding, "the helper has not said it")
+        XCTAssertEqual(MenuModel.checkNowOutcome(input), .cannotNow(.sessionEnding))
+        input.protection.manualCheck.answered = 1
+        let made = NotificationFacts(input, windowFrontmost: false, now: 50)
+        XCTAssertTrue(made.sessionEnding)
+        var state = NotificationState()
+        XCTAssertNil(NotificationPolicy.step(&state, made))
+        XCTAssertNil(NotificationPolicy.step(&state, made, event: .updateFailed), "no event is told either")
+    }
 }

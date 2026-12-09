@@ -459,6 +459,7 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
                                       helperInstalled: helperInstalled ?? self.helperInstalled, exitNotTaken: exitNotTaken(at: time),
                                       exitKeepsMoving: exit.keepsMoving)
         made.manualCheck = manualCheck
+        made.agentSessionEnding = sessionEnding(at: time)
         return made
     }
 
@@ -530,10 +531,11 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
                 // Measured afresh, also when an answer was waiting for the helper's word.
                 manualMeasuring = true
                 manualAwaitsHelper = nil
+                manualCounts.cutShortBecause = nil
             } else {
                 // Requests are stopped: no check starts, and the click says why.
                 manualCounts.cannotNow += 1
-                manualCounts.cannotNowBecause = CheckNowBlock.of(snapshot(at: time), client: client) ?? .sessionEnding
+                manualCounts.cannotNowBecause = cannotCheckBecause(time)
             }
         case .exitAnswer(let id, let result):
             stepExit(.answer(requestID: id, result: result), time, &out)
@@ -691,20 +693,36 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
         if !sawWake { exitWake = nil }
     }
 
+    /// Why the agent may not measure now, as the window would say it (`CheckNowBlock`).
+    func cannotCheckBecause(_ time: AgentTime) -> CheckNowBlock {
+        CheckNowBlock.of(snapshot(at: time), client: client) ?? .sessionEnding
+    }
+
     /// Where a check by hand stands after this step's events (0.4.4). ExitFollow no longer
-    /// measures for the click: its check concluded (or requests stopped under it). A check that
-    /// proposed an exit waits for the helper's word on it, while the helper answers; any other is
-    /// answered now. A helper that stops answering ends the wait: its silence is the answer the
-    /// window gives.
+    /// measures for the click: its check concluded, or requests stopped under it. One that
+    /// requests stopping cut short is answered now, with why they stopped: nothing was verified,
+    /// whatever the helper last said. A check that proposed an exit waits for the helper's word on
+    /// it, while the helper answers; any other is answered now. A helper that stops answering ends
+    /// the wait: its silence is the answer the window gives.
     mutating func settleManualCheck(_ time: AgentTime) {
         if manualMeasuring, !exit.manualCheckRunning {
             manualMeasuring = false
-            if manualProposed, helperReachable(at: time) {
+            if exit.manualCheckCutShort {
+                manualCounts.cutShortBecause = cannotCheckBecause(time)
+                answerManualCheck()
+            } else if manualProposed, helperReachable(at: time) {
                 manualAwaitsHelper = false
             } else {
                 answerManualCheck()
             }
             manualProposed = false
+        }
+        // Requests stopped while the click waits for the helper's word: the word that comes was
+        // asked for before they stopped and speaks of an exit no longer known to hold. Cut short,
+        // answered now with why they stopped.
+        if manualAwaitsHelper != nil, !ExitFollow.requestsAllowed(pathClear: pathClear(at: time), client: client) {
+            manualCounts.cutShortBecause = cannotCheckBecause(time)
+            answerManualCheck()
         }
         if manualAwaitsHelper != nil, !helperReachable(at: time) { answerManualCheck() }
     }
@@ -964,6 +982,10 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
         var jobStanding: LaunchPolicy.JobStanding
         /// A check by hand: running, its answers, the clicks that could not start one (0.4.4).
         var manualCheck: ManualExitCheck
+        /// The agent's own word that the session is ending (`agentSessionEnding`): its start, its
+        /// end and its lapse after `sessionEndingLimit` (a wake is asked for then) change what may
+        /// be told.
+        var sessionEnding: Bool
     }
 
     func shown(at time: AgentTime) -> Shown {
@@ -971,7 +993,7 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
               longSilent: !(helperSilentFor(at: time) < ProtectionSnapshot.helperSilenceLimit), exit: exit.status,
               exitKeepsMoving: exit.keepsMoving, exitNotTaken: exitNotTaken(at: time), client: client, dnsFakeIP: dnsFakeIP,
               ownFreeze: ownFreeze, evidence: exitEvidence, helperInstalled: helperInstalled, jobStanding: jobStanding,
-              manualCheck: manualCheck)
+              manualCheck: manualCheck, sessionEnding: sessionEnding(at: time))
     }
 
     public var description: String {

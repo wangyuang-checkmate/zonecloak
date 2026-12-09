@@ -51,7 +51,7 @@ public enum CheckNowBlock: Equatable, Sendable {
         if protection.helperInstalled == false { return .notInstalled }
         if !protection.helperReachable { return .helperSilent }
         if !protection.enabled { return .protectionOff }
-        if protection.sessionEnding { return .sessionEnding }
+        if protection.sessionEnding || protection.agentSessionEnding { return .sessionEnding }
         if let reason = protection.reasons.first(where: { $0.kind == .network })?.reasons.first { return .path(reason) }
         if !ExitFollow.requestsAllowed(pathClear: true, client: client) { return .clientNotGlobal }
         return nil
@@ -77,12 +77,19 @@ public struct ManualExitCheck: Equatable, Sendable {
     /// How many clicks could not start a check, and why the last one could not.
     public var cannotNow: Int
     public var cannotNowBecause: CheckNowBlock?
+    /// The last answer came from requests stopping under the check, not from a check that
+    /// concluded: why they stopped (`ExitFollowState.manualCheckCutShort`). Nothing was verified
+    /// then, whatever the helper last said. `nil` for an answer a concluded check gave, and from a
+    /// click that starts a check until its answer.
+    public var cutShortBecause: CheckNowBlock?
 
-    public init(running: Bool = false, answered: Int = 0, cannotNow: Int = 0, cannotNowBecause: CheckNowBlock? = nil) {
+    public init(running: Bool = false, answered: Int = 0, cannotNow: Int = 0, cannotNowBecause: CheckNowBlock? = nil,
+                cutShortBecause: CheckNowBlock? = nil) {
         self.running = running
         self.answered = answered
         self.cannotNow = cannotNow
         self.cannotNowBecause = cannotNowBecause
+        self.cutShortBecause = cutShortBecause
     }
 }
 

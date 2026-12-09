@@ -337,6 +337,9 @@ public struct ExitFollowState: Equatable, Sendable {
     /// runs, or merged into the one under way. A change of the network keeps it: the check after
     /// the settle answers it. Requests stopping end it: no check will answer it.
     var manualAsked = false
+    /// The last click's check ended because requests stopped under it, not with a conclusion:
+    /// nothing was measured that answers it. Cleared by the next click that starts one.
+    var manualCutShort = false
     /// The client's node changed and no check has started since.
     var nodePending = false
     var lastCheckEnded: Timestamp?
@@ -435,6 +438,11 @@ public struct ExitFollowState: Equatable, Sendable {
     /// A check the user asked for is under way, waits its turn, or is the one under way it merged
     /// into: from the click until a check concludes (0.4.4). Never while requests are stopped.
     public var manualCheckRunning: Bool { manualAsked }
+
+    /// The last check by hand ended because requests stopped while it waited or ran (the path
+    /// stopped being clear, the client left global mode, the session began to end), not because a
+    /// check concluded: its answer is why they stopped, never what was confirmed before.
+    public var manualCheckCutShort: Bool { manualCutShort }
 
     public var exitState: ExitState { status.exitState }
 
@@ -700,6 +708,7 @@ private struct ExitFollowStepper {
         } else {
             // From here on an answer would describe this network rather than the exit.
             abandonCheck()
+            if s.manualAsked { s.manualCutShort = true }
             s.manualPending = false
             s.manualAsked = false
             s.nodePending = false
@@ -740,9 +749,11 @@ private struct ExitFollowStepper {
             if s.check != nil {
                 s.check?.manual = true
                 s.manualAsked = true
+                s.manualCutShort = false
             } else if s.gateOpen {
                 s.manualPending = true
                 s.manualAsked = true
+                s.manualCutShort = false
             }
 
         case .answer(let requestID, let result):
