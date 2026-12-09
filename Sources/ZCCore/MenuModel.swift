@@ -26,6 +26,8 @@ public enum MenuCommand: Equatable, Sendable {
     case toggleStartAtLogin
     case restoreAll
     case quit
+    /// "About ZoneCloak…" (0.4.2): the About window.
+    case showAbout
 }
 
 /// Which parts of the menu have something behind them in this build.
@@ -331,6 +333,7 @@ extension MenuModel {
         }
         items.append(.separator)
         items.append(MenuItem(kind: .action, title: t(.menuOpenWindow), command: .openWindow))
+        items.append(MenuItem(kind: .action, title: t(.abMenuItem), command: .showAbout))
         items.append(.separator)
         items.append(MenuItem(kind: .action, title: t(.wQuitButton), command: .quit))
         return items

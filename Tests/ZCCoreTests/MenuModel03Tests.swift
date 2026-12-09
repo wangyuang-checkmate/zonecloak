@@ -14,12 +14,15 @@ final class MenuModel03Tests: XCTestCase {
     }
 
     func testTheMenuSaysHowTheProtectionStandsAndOffersTheWindowAndQuit() {
-        XCTAssertEqual(MenuModel.render(menu("configured")), ["ZoneCloak: protected", "---", "Open ZoneCloak…", "---", "Quit ZoneCloak…"])
-        XCTAssertEqual(MenuModel.render(menu("configured", .zhHans)), ["ZoneCloak：已受保护", "---", "打开 ZoneCloak…", "---", "退出 ZoneCloak…"])
+        XCTAssertEqual(MenuModel.render(menu("configured")),
+                       ["ZoneCloak: protected", "---", "Open ZoneCloak…", "About ZoneCloak…", "---", "Quit ZoneCloak…"])
+        XCTAssertEqual(MenuModel.render(menu("configured", .zhHans)),
+                       ["ZoneCloak：已受保护", "---", "打开 ZoneCloak…", "关于 ZoneCloak…", "---", "退出 ZoneCloak…"])
         let items = menu("configured")
         XCTAssertEqual(items.first?.kind, .header)
         XCTAssertEqual(items.first?.command, .openWindow, "the first line opens the window, where it is explained")
-        XCTAssertEqual(items.compactMap(\.command), [.openWindow, .openWindow, .quit], "nothing else is done from the menu")
+        XCTAssertEqual(items.compactMap(\.command), [.openWindow, .openWindow, .showAbout, .quit],
+                       "nothing else is done from the menu (the About window since 0.4.2)")
     }
 
     func testEveryHeadlineHasItsOwnLine() {
@@ -36,7 +39,7 @@ final class MenuModel03Tests: XCTestCase {
     func testWhileFrozenTheMenuSaysWhyAndWhatToDo() {
         XCTAssertEqual(MenuModel.render(menu("frozen")), [
             "ZoneCloak: protected apps frozen", "Why: Network, VPN client, VPN exit", "⚠ Turn on TUN mode in the VPN client",
-            "---", "Open ZoneCloak…", "---", "Quit ZoneCloak…",
+            "---", "Open ZoneCloak…", "About ZoneCloak…", "---", "Quit ZoneCloak…",
         ])
         XCTAssertEqual(menu("frozen", .zhHans)[1].title, "原因：网络、VPN 客户端、VPN 出口")
         XCTAssertEqual(menu("frozen")[1].kind, .note)

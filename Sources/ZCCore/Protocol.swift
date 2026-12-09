@@ -47,6 +47,9 @@ public enum CLICommand: Equatable, Sendable {
     /// place of the real state, in one language and appearance. The answer describes what is on
     /// the screen.
     case debugWindow(page: String?, sample: String?, language: String?, dark: Bool, close: Bool)
+    /// For the test scripts: show the About window (or close it) in one language and appearance
+    /// (0.4.2). The answer describes what is on the screen, as for `debugWindow`.
+    case debugAbout(language: String?, dark: Bool, close: Bool)
     /// For the test scripts: the text of a page as the window would show it.
     case debugDump(page: String?, sample: String?, language: String?)
     /// For the test scripts: what a click on the control with this identifier does.
@@ -182,6 +185,8 @@ public enum CLIProtocol {
             try checkWindow(page: page)
         case .debugWindow(let page, let sample, let language, _, _):
             try checkWindow(page: page, sample: sample, language: language)
+        case .debugAbout(let language, _, _):
+            try checkWindow(page: nil, language: language)
         case .debugDump(let page, let sample, let language):
             try checkWindow(page: page, sample: sample, language: language)
         case .debugPress(let control):
@@ -269,6 +274,11 @@ public enum CLIProtocol {
             object["command"] = "debugWindow"
             if let page = page { object["page"] = page }
             if let sample = sample { object["sample"] = sample }
+            if let language = language { object["language"] = language }
+            object["dark"] = dark
+            object["close"] = close
+        case .debugAbout(let language, let dark, let close):
+            object["command"] = "debugAbout"
             if let language = language { object["language"] = language }
             object["dark"] = dark
             object["close"] = close
@@ -403,6 +413,9 @@ public enum CLIProtocol {
             try only("page", "sample", "language", "dark", "close")
             command = .debugWindow(page: wire.page, sample: wire.sample, language: wire.language,
                                    dark: try need(wire.dark, "dark"), close: try need(wire.close, "close"))
+        case "debugAbout":
+            try only("language", "dark", "close")
+            command = .debugAbout(language: wire.language, dark: try need(wire.dark, "dark"), close: try need(wire.close, "close"))
         case "debugDump":
             try only("page", "sample", "language")
             command = .debugDump(page: wire.page, sample: wire.sample, language: wire.language)

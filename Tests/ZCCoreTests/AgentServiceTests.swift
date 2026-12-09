@@ -319,7 +319,12 @@ final class FakeAgentHost: AgentHost {
     var userHome: String { "/Users/someone" }
 
     func environmentFacts(_ completion: @escaping (EnvironmentFacts) -> Void) {}
-    func showWindow(_ request: WindowRequest, completion: @escaping (String) -> Void) { completion("{}") }
+    /// Every request to show a window (or the About window), in order.
+    var windowRequests: [WindowRequest] = []
+    func showWindow(_ request: WindowRequest, completion: @escaping (String) -> Void) {
+        windowRequests.append(request)
+        completion("{}")
+    }
     func windowText(_ request: WindowRequest) -> String { "window" }
     func pressControl(_ id: String) -> String? { nil }
     func showMenu(holdSeconds: Double) {}

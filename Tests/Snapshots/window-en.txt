@@ -1330,7 +1330,7 @@ Overview (1) | Apps | Time Zone | Self-check | [Settings]
 
 ## About
 Version: 0.3.0
-[Open the Releases Page]
+[About ZoneCloak…] [Open the Releases Page]
 
 [Quit ZoneCloak…]
 
@@ -1399,7 +1399,7 @@ Status: Up to date (checked 2 h ago)
 
 ## About
 Version: 0.3.0
-[Open the Releases Page]
+[About ZoneCloak…] [Open the Releases Page]
 
 ## Uninstall
 Uninstalling puts back what ZoneCloak changed (the time zone, the fixes, the stored city) and removes the system helper. Run this command in Terminal; it asks for your password once.
@@ -1472,7 +1472,7 @@ Status: 0.4.1 is downloaded and will be installed when the Mac is not in use
 
 ## About
 Version: 0.3.0
-[Open the Releases Page]
+[About ZoneCloak…] [Open the Releases Page]
 
 ## Uninstall
 Uninstalling puts back what ZoneCloak changed (the time zone, the fixes, the stored city) and removes the system helper. Run this command in Terminal; it asks for your password once.
@@ -1508,7 +1508,7 @@ When there is a new version: <Install it> | Tell me | Do not check
 
 ## About
 Version: 0.3.0
-[Open the Releases Page]
+[About ZoneCloak…] [Open the Releases Page]
 
 ## Uninstall
 Uninstalling puts back what ZoneCloak changed (the time zone, the fixes, the stored city) and removes the system helper. Run this command in Terminal; it asks for your password once.
@@ -1544,7 +1544,7 @@ Status: Updated to 0.4.1
 
 ## About
 Version: 0.4.1
-[Open the Releases Page]
+[About ZoneCloak…] [Open the Releases Page]
 
 ## Uninstall
 Uninstalling puts back what ZoneCloak changed (the time zone, the fixes, the stored city) and removes the system helper. Run this command in Terminal; it asks for your password once.
@@ -1655,7 +1655,7 @@ The VPN is not connected: automatic checks and downloads wait until it is
 
 ## About
 Version: 0.3.0
-[Open the Releases Page]
+[About ZoneCloak…] [Open the Releases Page]
 
 ## Uninstall
 Uninstalling puts back what ZoneCloak changed (the time zone, the fixes, the stored city) and removes the system helper. Run this command in Terminal; it asks for your password once.
@@ -1696,7 +1696,7 @@ ZoneCloak cannot confirm that this Mac's DNS goes through the VPN: automatic che
 
 ## About
 Version: 0.3.0
-[Open the Releases Page]
+[About ZoneCloak…] [Open the Releases Page]
 
 ## Uninstall
 Uninstalling puts back what ZoneCloak changed (the time zone, the fixes, the stored city) and removes the system helper. Run this command in Terminal; it asks for your password once.
@@ -1829,7 +1829,7 @@ Status: Not checked yet
 
 ## About
 Version: 0.3.0
-[Open the Releases Page]
+[About ZoneCloak…] [Open the Releases Page]
 
 ## Uninstall
 Uninstalling puts back what ZoneCloak changed (the time zone, the fixes, the stored city) and removes the system helper. Run this command in Terminal; it asks for your password once.
@@ -2216,7 +2216,7 @@ Status: Not checked yet
 
 ## About
 Version: 0.3.0
-[Open the Releases Page]
+[About ZoneCloak…] [Open the Releases Page]
 
 ## Uninstall
 Uninstalling puts back what ZoneCloak changed (the time zone, the fixes, the stored city) and removes the system helper. Run this command in Terminal; it asks for your password once.
@@ -2352,7 +2352,7 @@ Status: Not checked yet
 
 ## About
 Version: 0.3.0
-[Open the Releases Page]
+[About ZoneCloak…] [Open the Releases Page]
 
 ## Uninstall
 Uninstalling puts back what ZoneCloak changed (the time zone, the fixes, the stored city) and removes the system helper. Run this command in Terminal; it asks for your password once.

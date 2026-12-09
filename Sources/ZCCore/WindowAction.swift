@@ -65,6 +65,8 @@ public enum WindowAction: Equatable, Sendable {
     case openApp(path: String)
     case openURL(String)
     case copy(String)
+    /// The About window (0.4.2), from the Settings page.
+    case showAbout
     /// Ask a VPN with its own daemon to connect, by its catalogue id (`WindowEffect.connectClient`).
     case connectClient(String)
 }
@@ -126,6 +128,8 @@ public enum WindowEffect: Equatable, Sendable {
     case openApp(path: String)
     /// Show the system's panel for choosing an app.
     case pickApp
+    /// Bring up the About window (0.4.2). Nothing of the agent's.
+    case showAbout
     /// The user's choice for updates (`UpdateCoordinator.setMode`). Answered with `.done`.
     case setUpdateMode(UpdateMode)
     /// "Check now" or "install" (`UpdateCoordinator.request`). `offTunnelConfirmed`: the user was

@@ -1,0 +1,40 @@
+=== release ===
+# 关于 ZoneCloak
+ZoneCloak
+版本 0.4.2（412）
+让整台 Mac 的时区跟随 VPN 出口，守住你的位置隐私
+由 王宇昂 设计与开发
+© 2026 WANG Yu'ang（王宇昂）
+MIT 许可证
+[网站] about.website → https://github.com/owner/zonecloak
+[查看许可证] about.license
+[隐私] about.privacy
+[检查更新…] about.updates
+## 隐私
+ZoneCloak 没有账号，没有统计，也没有崩溃报告：它不收集任何关于你的信息。
+为了知道 VPN 从哪里出去，它会向公共 IP 服务（ipify、Cloudflare、ipinfo 等）询问出口的地址和时区，而且只在流量确实走 VPN 时才问：它们看到的是 VPN 的出口。
+为了确认 DNS 走 VPN，它可能向本机上或经 VPN 到达的 DNS 服务器发一个随机名字的查询。它不查找、也不连接你网络上的其他设备。
+检查更新时连接 GitHub，请求里不带任何能认出这台 Mac 的信息。自动检查只在走 VPN 时进行；在 VPN 之外手动检查会先问你。
+VPN 客户端的控制接口只在本机读取，节点名和密钥不会发往别处。设置和日志都留在这台 Mac 上。
+--
+致谢：更新校验内置 Sigstore 项目公开的 Fulcio 证书与 Rekor 公钥；时区名称对照表取自 Unicode CLDR（Unicode 许可）。App 中没有第三方代码。
+
+=== development ===
+# 关于 ZoneCloak
+ZoneCloak
+版本 0.4.2-dev
+让整台 Mac 的时区跟随 VPN 出口，守住你的位置隐私
+由 王宇昂 设计与开发
+© 2026 WANG Yu'ang（王宇昂）
+MIT 许可证
+[查看许可证] about.license
+[隐私] about.privacy
+[检查更新…] about.updates (disabled)
+## 隐私
+ZoneCloak 没有账号，没有统计，也没有崩溃报告：它不收集任何关于你的信息。
+为了知道 VPN 从哪里出去，它会向公共 IP 服务（ipify、Cloudflare、ipinfo 等）询问出口的地址和时区，而且只在流量确实走 VPN 时才问：它们看到的是 VPN 的出口。
+为了确认 DNS 走 VPN，它可能向本机上或经 VPN 到达的 DNS 服务器发一个随机名字的查询。它不查找、也不连接你网络上的其他设备。
+检查更新时连接 GitHub，请求里不带任何能认出这台 Mac 的信息。自动检查只在走 VPN 时进行；在 VPN 之外手动检查会先问你。
+VPN 客户端的控制接口只在本机读取，节点名和密钥不会发往别处。设置和日志都留在这台 Mac 上。
+--
+致谢：更新校验内置 Sigstore 项目公开的 Fulcio 证书与 Rekor 公钥；时区名称对照表取自 Unicode CLDR（Unicode 许可）。App 中没有第三方代码。

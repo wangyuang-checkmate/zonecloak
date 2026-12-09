@@ -6,9 +6,11 @@ import SystemConfiguration
 import ZCCore
 
 /// Reads what the environment check looks at. Nothing here sends a packet: settings are read,
-/// the socket list is read, and where traffic would go is found by asking the routing table
-/// (a UDP socket that is connected but never written to). The facts carry names and stay in
-/// memory; `EnvironmentCheck` turns them into conclusions.
+/// the socket list is read, and where traffic would go is found by asking the kernel's routing
+/// table through the routing socket (`RouteSocket`). No socket is ever connected to an address on
+/// the local network for that: 0.4.1's connected UDP socket set off macOS's Local Network prompt
+/// (docs/DESIGN.md, "Route lookups"). The facts carry names and stay in memory;
+/// `EnvironmentCheck` turns them into conclusions.
 ///
 /// Blocking (it runs two small system tools): call it off the main thread.
 public enum EnvironmentProbe {
@@ -36,12 +38,12 @@ public enum EnvironmentProbe {
             automaticZone: automatic.value,
             automaticZoneConfirmed: automatic.confirmed,
             proxy: proxy(),
-            ipv4: route(to: internetIPv4, port: 443, interfaces: interfaces),
-            ipv6: route(to: internetIPv6, port: 443, interfaces: interfaces),
+            ipv4: route(to: internetIPv4, interfaces: interfaces),
+            ipv6: route(to: internetIPv6, interfaces: interfaces),
             // A server on this Mac is `.local` whatever the binding (`EnvironmentParse.dnsPath`).
             dns: servers.map { server in
                 EnvironmentParse.dnsPath(server: server, boundInterface: bound,
-                                         route: { route(to: server, port: 53, interfaces: interfaces) })
+                                         route: { route(to: server, interfaces: interfaces) })
             },
             dnsBound: bound != nil,
             fakeIPDNS: servers.contains(where: EnvironmentParse.isFakeIP),
@@ -195,11 +197,10 @@ public enum EnvironmentProbe {
         return servers
     }
 
-    /// The kind of interface traffic to `address` would leave through. A UDP socket is
-    /// connected, which makes the kernel pick a route and a source address and sends nothing;
-    /// the interface that holds the source address is the one the route goes out of.
-    static func route(to address: String, port: UInt16, interfaces: [InterfaceAddresses.Entry]) -> EnvironmentFacts.Path {
-        switch routeInterface(to: address, port: port, interfaces: interfaces) {
+    /// The kind of interface traffic to `address` would leave through, as the routing table has
+    /// it (`routeInterface`).
+    static func route(to address: String, interfaces: [InterfaceAddresses.Entry]) -> EnvironmentFacts.Path {
+        switch routeInterface(to: address, interfaces: interfaces) {
         case .noRoute: return .none
         case .unknown: return .unknown
         case .interface(let name): return EnvironmentParse.path(ofInterface: name)
@@ -211,11 +212,11 @@ public enum EnvironmentProbe {
     /// routed by its IPv6 route alone). `nil` when there is no route or it cannot be told.
     public static func internetInterface() -> String? {
         let interfaces = InterfaceAddresses.read()
-        switch routeInterface(to: internetIPv4, port: 443, interfaces: interfaces) {
+        switch routeInterface(to: internetIPv4, interfaces: interfaces) {
         case .interface(let name): return name
         case .unknown: return nil
         case .noRoute:
-            guard case .interface(let name) = routeInterface(to: internetIPv6, port: 443, interfaces: interfaces) else { return nil }
+            guard case .interface(let name) = routeInterface(to: internetIPv6, interfaces: interfaces) else { return nil }
             return name
         }
     }
@@ -224,7 +225,7 @@ public enum EnvironmentProbe {
     /// kernel picks for the same address as `read()` (nothing is sent). `false` without a route.
     public static func internetGoesThroughTunnel(_ family: IPFamily) -> Bool {
         let address = family == .ipv6 ? internetIPv6 : internetIPv4
-        guard case .interface(let name) = routeInterface(to: address, port: 443, interfaces: InterfaceAddresses.read()) else { return false }
+        guard case .interface(let name) = routeInterface(to: address, interfaces: InterfaceAddresses.read()) else { return false }
         return EnvironmentParse.path(ofInterface: name) == .tunnel
     }
 
@@ -236,7 +237,7 @@ public enum EnvironmentProbe {
         let interfaces = InterfaceAddresses.read()
         var routed = false
         for address in [internetIPv4, internetIPv6] {
-            switch routeInterface(to: address, port: 443, interfaces: interfaces) {
+            switch routeInterface(to: address, interfaces: interfaces) {
             case .noRoute: continue
             case .unknown: return false
             case .interface(let name):
@@ -249,10 +250,10 @@ public enum EnvironmentProbe {
 
     /// Whether a question sent to the DNS server at `server` (numeric) would leave by a tunnel
     /// interface right now: the route the kernel picks for it, as the environment check classifies
-    /// it (`route(to:port:interfaces:)`, nothing is sent). No route, a route that cannot be read,
+    /// it (`route(to:interfaces:)`, nothing is sent). No route, a route that cannot be read,
     /// a physical, loopback or unknown interface: `false`. For the fake-IP probe (`AgentReads.probeDNS`).
     public static func dnsServerIsInTunnel(_ server: String) -> Bool {
-        route(to: server, port: 53, interfaces: InterfaceAddresses.read()) == .tunnel
+        route(to: server, interfaces: InterfaceAddresses.read()) == .tunnel
     }
 
     /// Whether the system's DNS is answered through the tunnel, for the updater (0.4.1): the
@@ -267,47 +268,27 @@ public enum EnvironmentProbe {
         let resolver = EnvironmentParse.defaultResolver(scutilDNS: scutil.output)
         let servers = resolver.map { $0.servers } ?? dnsServers()
         let bound = resolver?.boundInterface.map { EnvironmentParse.path(ofInterface: $0) }
-        return UpdateDNSGate.throughTunnel(servers: servers, bound: bound, route: { route(to: $0, port: 53, interfaces: interfaces) },
+        return UpdateDNSGate.throughTunnel(servers: servers, bound: bound, route: { route(to: $0, interfaces: interfaces) },
                                            helper: helper, helperReachable: helperReachable)
     }
 
-    enum RouteAnswer: Equatable {
-        case noRoute
-        case unknown
-        case interface(String?)
-    }
+    typealias RouteAnswer = RouteQuery.Answer
 
-    static func routeInterface(to address: String, port: UInt16, interfaces: [InterfaceAddresses.Entry]) -> RouteAnswer {
-        var hints = addrinfo()
-        hints.ai_flags = AI_NUMERICHOST | AI_NUMERICSERV
-        hints.ai_family = AF_UNSPEC
-        hints.ai_socktype = SOCK_DGRAM
-        hints.ai_protocol = IPPROTO_UDP
-        var found: UnsafeMutablePointer<addrinfo>?
-        // Numeric only: no name is ever looked up here.
-        guard getaddrinfo(address, String(port), &hints, &found) == 0, let info = found else { return .unknown }
-        defer { freeaddrinfo(found) }
-        let socket = Darwin.socket(info.pointee.ai_family, SOCK_DGRAM, IPPROTO_UDP)
-        guard socket >= 0 else { return .unknown }
-        defer { close(socket) }
-        if connect(socket, info.pointee.ai_addr, info.pointee.ai_addrlen) != 0 {
-            switch errno {
-            case ENETUNREACH, EHOSTUNREACH, EADDRNOTAVAIL: return .noRoute
-            default: return .unknown
-            }
-        }
-        var local = sockaddr_storage()
-        var length = socklen_t(MemoryLayout<sockaddr_storage>.size)
-        let named = withUnsafeMutablePointer(to: &local) {
-            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { getsockname(socket, $0, &length) }
-        }
-        guard named == 0, let source = InterfaceAddresses.numeric(&local, length) else { return .unknown }
-        // A link-local source reaches nothing beyond the link: there is no way to the internet.
-        // Unless the destination is on the link itself (a router's fe80:: address as DNS server):
-        // then the interface it is on is the answer.
-        let destination = address.split(separator: "%", maxSplits: 1).first.map(String.init) ?? address
-        if EnvironmentParse.isLinkLocal(source) && !EnvironmentParse.isLinkLocal(destination) { return .noRoute }
-        return .interface(interfaces.first { $0.address == source }?.name)
+    /// The interface the kernel's routing table sends traffic to `address` out of (numeric, IPv6
+    /// optionally with "%" and its interface; "default" and "default6" for the default routes).
+    /// One `RTM_GET` on the routing socket (`RouteSocket`): nothing is sent to the address and no
+    /// socket is connected to it, so an address on the local network (a router as DNS server)
+    /// does not set off the Local Network prompt. What the route means (a route that carries
+    /// nothing, one of this Mac's own addresses, an interface with only link-local addresses) is
+    /// `RouteQuery.answer`'s, the rules the connected socket of 0.4.1 followed.
+    ///
+    /// Never open a socket to an address on the local network to learn a route (docs/DESIGN.md).
+    static func routeInterface(to address: String, interfaces: [InterfaceAddresses.Entry]) -> RouteAnswer {
+        guard let target = RouteSocket.target(address) else { return .unknown }
+        let lookup = RouteSocket.lookup(target)
+        return RouteQuery.answer(writeError: lookup.writeError, reply: lookup.reply, target: target,
+                                 interfaces: interfaces.map { (name: $0.name, address: $0.address) },
+                                 nameOfIndex: RouteSocket.name(ofIndex:))
     }
 
     // MARK: The computer's names

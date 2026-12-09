@@ -47,6 +47,8 @@ final class Strings03Tests: XCTestCase {
             .ntfFrozenStep: ["reason", "step"], .ntfFrozenNoStep: ["reason"], .ntfRestartedTitle: ["apps"], .ntfAwaitRestartTitle: ["apps"],
             .ntfUpdatedTitle: ["version"], .ntfAndMore: ["names", "more"], .btnProtectPicked: ["count"], .btnAddPicked: ["count"],
             .appsPickTooMany: ["count"],
+            // About ZoneCloak (0.4.2): the app's version and build number.
+            .abVersion: ["version", "build"], .abVersionOnly: ["version"],
         ]
         for key in added {
             XCTAssertEqual(Strings.parameters(of: Strings.template(key, .en)), expected[key] ?? DaemonVPNWindowTests.placeholders[key] ?? [],

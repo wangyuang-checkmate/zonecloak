@@ -115,7 +115,7 @@ final class AgentWindow {
                     }
                 }
             }
-        case .copy, .copyTransient, .openURL, .openSettings, .openApp, .pickApp:
+        case .copy, .copyTransient, .openURL, .openSettings, .openApp, .pickApp, .showAbout:
             // The window's own: it never hands these on.
             answer(.done)
         }

@@ -8,10 +8,10 @@ import Foundation
 /// stops; in z3 round 2 the freeze followed 8.5–8.9 s later, at the next periodic reading.
 ///
 /// Relevant: a route added, deleted or changed (a whole route message, without an error), except the ones the link layer makes for a
-/// neighbour (ARP, NDP) and the ones cloned for a destination in use (every UDP `connect`, the
-/// helper's own route lookups among them, makes one); an address added to or removed from an
-/// interface; an interface going up or down. Not relevant: lookups (`RTM_GET`, which every
-/// `route get` broadcasts), misses, redirects, multicast memberships.
+/// neighbour (ARP, NDP) and the ones cloned for a destination in use (every UDP `connect` makes
+/// one); an address added to or removed from an interface; an interface going up or down. Not
+/// relevant: lookups (`RTM_GET`, which every `route get` broadcasts, and so does every route
+/// lookup of ZoneCloak's own since 0.4.2, `RouteQuery`), misses, redirects, multicast memberships.
 ///
 /// Message types, flags and the header's layout from xnu's bsd/net/route.h [已核实]:
 /// `struct rt_msghdr { u_short rtm_msglen; u_char rtm_version; u_char rtm_type; u_short rtm_index;

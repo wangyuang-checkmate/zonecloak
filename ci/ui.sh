@@ -380,6 +380,54 @@ s_gallery() {
   return "$failed"
 }
 
+# --- About ZoneCloak (0.4.2) ---------------------------------------------------------------------
+
+# about_window SHOT [options of `debug about`...]
+# Asks the app for its About window, keeps the answer as data/ui-<build>-SHOT.json and the
+# picture the app drew of the window (title bar and all) as shots/win/SHOT-<build>-frame.png.
+about_window() {
+  local shot="$1"; shift
+  local out="$data/ui-$id-$shot.json"
+  if ! cli debug about "$@" >"$out" 2>"$out.err"; then
+    echo "debug about $* failed:"; cat "$out" "$out.err"
+    return 1
+  fi
+  rm -f "$out.err"
+  cat "$out"; echo
+  python3 - "$out" "$shots" "$shot-$id" <<'PY'
+import json, os, shutil, sys
+path = (json.load(open(sys.argv[1])).get("pictures") or {}).get("frame")
+if path and os.path.isfile(path):
+    shutil.copy(path, os.path.join(sys.argv[2], "%s-frame.png" % sys.argv[3]))
+PY
+}
+
+# about_shot SHOT [options...]  The About window, shown and drawn.
+about_shot() {
+  local shot="$1"; shift
+  about_window "$shot" "$@" >/dev/null || { echo "$shot: the About window did not answer"; return 1; }
+  is "$shot" visible true || return 1
+  [ -s "$shots/$shot-$id-frame.png" ] || { echo "no picture of $shot"; return 1; }
+}
+
+# The gallery's About window: both languages, light and dark. It is a window of one size, it
+# says its own name in the language asked for, and the licence it offers is the one in the bundle.
+s_about() {
+  local lang failed=0
+  for lang in en zh; do
+    about_shot "about-$lang" --lang "$lang" || failed=1
+    is "about-$lang" dark false || failed=1
+    about_shot "about-$lang-dark" --lang "$lang" --dark || failed=1
+    is "about-$lang-dark" dark true || failed=1
+  done
+  is about-en title "About ZoneCloak" || failed=1
+  is about-zh title "关于 ZoneCloak" || failed=1
+  is about-en resizable false || failed=1
+  is about-en license true || failed=1
+  cli debug about --close >/dev/null 2>&1 || failed=1
+  return "$failed"
+}
+
 # --- the real thing, used through the window's own controls ------------------------------------
 # The app as this job runs it: unpacked, with no system helper installed (z3 installs one and
 # goes through the protection itself). What the window can do without the helper is used here
@@ -461,6 +509,50 @@ s_scene_environment() {
     || { echo "the report is not on the clipboard:"; head -n 5 "$data/ui-$id-copied-environment.txt"; return 1; }
   page_has "cleared after 60 seconds" || return 1
   press message.dismiss || return 1
+}
+
+# Route lookups (0.4.2) are made on the routing socket, never with a socket connected to the
+# destination: that is what set off macOS's Local Network prompt. The app's hidden probe-routes
+# says, for the default routes, every DNS server and the two internet addresses, which interface
+# the lookup found and which one `route -n get` names; the two have to agree wherever route(8)'s
+# output can be read, and are only recorded where it cannot. For the two internet addresses the
+# old way's answer (a connected UDP socket) is recorded next to them.
+s_routes() {
+  local out="$data/ui-$id-routes.jsonl"
+  cli probe-routes >"$out" 2>&1 || { echo "probe-routes failed:"; cat "$out"; return 1; }
+  python3 - "$out" <<'PY'
+import json, sys
+entries, failed = [], False
+for line in open(sys.argv[1]).read().splitlines():
+    if not line.strip():
+        continue
+    try:
+        entry = json.loads(line)
+    except ValueError:
+        entry = None
+    if not isinstance(entry, dict) or "destination" not in entry or "lookup" not in entry:
+        print("not a line of probe-routes: %s" % line)
+        failed = True
+        continue
+    entries.append(entry)
+seen = [entry["destination"] for entry in entries]
+for wanted in ("default", "default6", "1.1.1.1", "2606:4700:4700::1111"):
+    if wanted not in seen:
+        print("no lookup for %s" % wanted)
+        failed = True
+for entry in entries:
+    said = "%s: lookup %s, route -n get %s" % (entry["destination"], entry["lookup"], entry.get("route"))
+    if "connected" in entry:
+        said += ", connected socket %s" % entry["connected"]
+    if entry.get("agree") is True:
+        print(said + ": agree")
+    elif entry.get("agree") is False:
+        print(said + ": DISAGREE")
+        failed = True
+    else:
+        print(said + ": recorded only, route -n get said: %r" % entry.get("routeOutput", ""))
+sys.exit(1 if failed else 0)
+PY
 }
 
 # "Quit" asks first; cancelled, nothing happens; confirmed, the app is gone.
@@ -564,8 +656,11 @@ if has shell; then
 fi
 if has gallery; then
   in_time "ui: every page in both languages ($id)" s_gallery
+  in_time "ui: About ZoneCloak in both languages, light and dark ($id)" s_about
 fi
 if has scenes; then
+  # Needs no window: the lookups are the command line's own.
+  step "ui: route lookups agree with route -n get ($id)" s_routes
   if [ -z "$broken" ]; then
     in_time "ui: scene, the window without the system helper ($id)" s_scene_without_helper
     in_time "ui: scene, the environment check and its report ($id)" s_scene_environment

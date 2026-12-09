@@ -1071,6 +1071,10 @@ public final class AgentService {
             showWindow(WindowRequest(page: page.flatMap { WindowPage(rawValue: $0) }, sample: sample,
                                      language: language.flatMap { WindowLanguageName.all[$0] }, dark: dark, close: close, wantsFacts: true),
                        reply: answer)
+        case .debugAbout(let language, let dark, let close):
+            showWindow(WindowRequest(language: language.flatMap { WindowLanguageName.all[$0] }, dark: dark, close: close, wantsFacts: true,
+                                     about: true),
+                       reply: answer)
         case .debugDump(let page, let sample, let language):
             answer(CLIExit.ok, host.windowText(WindowRequest(page: page.flatMap { WindowPage(rawValue: $0) }, sample: sample,
                                                              language: language.flatMap { WindowLanguageName.all[$0] })))

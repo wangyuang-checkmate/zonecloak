@@ -254,7 +254,8 @@ public enum CLIArguments {
         case "debug":
             // For the test scripts; not in the overview and not translated.
             let debugUsage = "usage: zonecloak debug show-menu [--hold N] | window [--page P] [--sample S] [--lang zh|en] [--dark] [--close]"
-                + " | dump [--page P] [--sample S] [--lang zh|en] | press <control> | session-ending | session-resumed"
+                + " | dump [--page P] [--sample S] [--lang zh|en] | about [--lang zh|en] [--dark] [--close]"
+                + " | press <control> | session-ending | session-resumed"
             guard let what = rest.first else { return .failure(UsageError(debugUsage)) }
             switch what {
             case "window", "dump":
@@ -292,6 +293,28 @@ public enum CLIArguments {
                 }
                 if what == "dump" { return .success(Invocation(command: .debugDump(page: page, sample: sample, language: lang))) }
                 return .success(Invocation(command: .debugWindow(page: page, sample: sample, language: lang, dark: dark, close: close)))
+            case "about":
+                // The About window (0.4.2): a language and an appearance, nothing else.
+                var lang: String?
+                var dark = false
+                var close = false
+                var index = 1
+                while index < rest.count {
+                    let token = rest[index]
+                    if token == "--lang", lang == nil, index + 1 < rest.count, WindowLanguageName.all[rest[index + 1]] != nil {
+                        lang = rest[index + 1]
+                        index += 2
+                    } else if token == "--dark", !dark {
+                        dark = true
+                        index += 1
+                    } else if token == "--close", !close {
+                        close = true
+                        index += 1
+                    } else {
+                        return .failure(UsageError(debugUsage))
+                    }
+                }
+                return .success(Invocation(command: .debugAbout(language: lang, dark: dark, close: close)))
             case "session-ending", "session-resumed":
                 guard rest.count == 1 else { return .failure(UsageError("usage: zonecloak debug \(what)")) }
                 return .success(Invocation(command: .debugSession(ending: what == "session-ending")))

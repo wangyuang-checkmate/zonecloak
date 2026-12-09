@@ -748,6 +748,10 @@ public final class Service {
                                      language: language.flatMap { WindowLanguageName.all[$0] },
                                      dark: dark, close: close, wantsFacts: true), id: id, reply: reply)
 
+        case .debugAbout:
+            // 0.2's engine has no About window.
+            reply(failed("no About window in this service"))
+
         case .debugDump(let page, let sample, let language):
             reply(ok(host.windowText(WindowRequest(page: page.flatMap { WindowPage(rawValue: $0) }, sample: sample,
                                                    language: language.flatMap { WindowLanguageName.all[$0] }))))
@@ -1237,7 +1241,7 @@ public final class Service {
             onChange?()
         case .quit:
             beginQuit(handover: false, completion: {})
-        case .openWindow, .openZone, .openScope, .openHardening, .openDoctor, .openSettings:
+        case .openWindow, .openZone, .openScope, .openHardening, .openDoctor, .openSettings, .showAbout:
             // What is shown is the app's business; it hears of these clicks itself.
             break
         }

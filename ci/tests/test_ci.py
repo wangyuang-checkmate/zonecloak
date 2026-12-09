@@ -1364,6 +1364,43 @@ not_installed() {
   fi
 }
 case "$1 ${2:-}" in
+  "probe-routes "*)
+    # What the routing-socket lookup and route -n get said, one line per destination.
+    echo '{"destination": "default", "lookup": "en0", "meaning": "en0", "route": "en0", "agree": true}'
+    [ -n "${FAKE_ROUTES_MISSING:-}" ] || echo '{"destination": "default6", "lookup": "none", "meaning": "none", "route": "none", "agree": true}'
+    if [ -n "${FAKE_ROUTES_DISAGREE:-}" ]; then
+      echo '{"destination": "192.168.64.1", "lookup": "utun4", "meaning": "utun4", "route": "en0", "agree": false}'
+    elif [ -n "${FAKE_ROUTES_UNPARSED:-}" ]; then
+      echo '{"destination": "192.168.64.1", "lookup": "en0", "meaning": "en0", "route": null, "agree": null, "routeOutput": "route: odd"}'
+    else
+      echo '{"destination": "192.168.64.1", "lookup": "en0", "meaning": "en0", "route": "en0", "agree": true}'
+    fi
+    echo '{"destination": "1.1.1.1", "lookup": "en0", "meaning": "en0", "route": "en0", "agree": true, "connected": "en0"}'
+    echo '{"destination": "2606:4700:4700::1111", "lookup": "none", "meaning": "none", "route": "none", "agree": true, "connected": "none"}'
+    exit 0 ;;
+  "debug about")
+    # The About window (0.4.2): its own window, in the language and appearance asked for.
+    shift 2; dark=false; close=""; lang=en
+    while [ "$#" -gt 0 ]; do
+      case "$1" in
+        --lang) [ -n "${FAKE_ABOUT_ONE_LANGUAGE:-}" ] || lang="$2"; shift ;;
+        --dark) dark=true ;;
+        --close) close=1 ;;
+      esac
+      shift
+    done
+    visible=true; pictures='{}'
+    [ -n "$close" ] && visible=false
+    title="About ZoneCloak"; [ "$lang" = zh ] && title="关于 ZoneCloak"
+    resizable=false; [ -n "${FAKE_ABOUT_RESIZABLE:-}" ] && resizable=true
+    license=true; [ -n "${FAKE_ABOUT_NO_LICENSE:-}" ] && license=false
+    if [ "$visible" = true ] && [ -z "${FAKE_ABOUT_NO_PICTURE:-}" ]; then
+      mkdir -p "$ZC_HOME/debug"; echo png >"$ZC_HOME/debug/about-frame.png"
+      pictures="{\"frame\": \"$ZC_HOME/debug/about-frame.png\"}"
+    fi
+    printf '{"about": true, "visible": %s, "title": "%s", "dark": %s, "resizable": %s, "license": %s, "window": 14, "pictures": %s}\n' \
+      "$visible" "$title" "$dark" "$resizable" "$license" "$pictures"
+    exit 0 ;;
   "quit "*) rm -f "$state/running" "$state/open" "$state/question"; exit 0 ;;
   "status "*) echo "enabled"; exit 0 ;;
   "show "*) : >"$state/open"; echo "${2:-overview}" >"$state/page"; exit 0 ;;
@@ -1746,6 +1783,47 @@ class WindowChecksTests(TreeTestCase):
         self.assertIn('.get("ui", ["shell", "gallery", "scenes"])', text)
         self.assertNotIn("ui", self.tree.plan(), "the plan in the tree is not narrowed")
 
+    def routes_log(self):
+        return read(os.path.join(self.tree.results, "logs", "ui-route-lookups-agree-with-route-n-get-local.txt"))
+
+    def test_route_lookups_that_agree_with_route_get_pass(self):
+        done, steps = self.ui(parts=["scenes"])
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(steps["ui: route lookups agree with route -n get (local)"], "pass")
+        log = self.routes_log()
+        self.assertIn("default: lookup en0, route -n get en0: agree", log)
+        self.assertIn("1.1.1.1: lookup en0, route -n get en0, connected socket en0: agree", log)
+        # What the app said is kept with the results.
+        self.assertTrue(os.path.exists(os.path.join(self.tree.results, "data", "ui-local-routes.jsonl")))
+
+    def test_a_route_lookup_that_disagrees_with_route_get_fails(self):
+        done, steps = self.ui(parts=["scenes"], FAKE_ROUTES_DISAGREE="1")
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual(steps["ui: route lookups agree with route -n get (local)"], "fail")
+        self.assertIn("192.168.64.1: lookup utun4, route -n get en0: DISAGREE", self.routes_log())
+
+    def test_route_get_output_that_cannot_be_read_is_recorded_only(self):
+        done, steps = self.ui(parts=["scenes"], FAKE_ROUTES_UNPARSED="1")
+        self.assertEqual(steps["ui: route lookups agree with route -n get (local)"], "pass")
+        self.assertIn("192.168.64.1: lookup en0, route -n get None: recorded only, route -n get said: 'route: odd'", self.routes_log())
+
+    def test_route_lookups_without_a_default_route_line_fail(self):
+        done, steps = self.ui(parts=["scenes"], FAKE_ROUTES_MISSING="1")
+        self.assertEqual(steps["ui: route lookups agree with route -n get (local)"], "fail")
+        self.assertIn("no lookup for default6", self.routes_log())
+
+    def test_the_route_lookups_never_connect_a_socket_to_a_dns_server(self):
+        # 0.4.1's connected UDP socket set off the Local Network prompt: the comparison command
+        # may use that way for the two internet addresses only, and the lookup itself never does.
+        probe = read(os.path.join(ROOT, "Sources", "zonecloak", "ProbeRoutes.swift"))
+        self.assertIn('guard internet.contains(address) else { return "not asked" }', probe)
+        lookup = read(os.path.join(ROOT, "Sources", "ZCMac", "EnvironmentProbe.swift"))
+        start = lookup.index("static func routeInterface(")
+        body = lookup[start:lookup.index("// MARK: The computer's names")]
+        self.assertNotIn("connect(", body)
+        self.assertIn("RouteSocket.lookup(", body)
+        self.assertNotIn("SOCK_DGRAM", read(os.path.join(ROOT, "Sources", "ZCMac", "RouteSocket.swift")))
+
     def test_gallery_that_shows_one_page_under_every_name_fails(self):
         done, steps = self.ui(parts=["gallery"], FAKE_UI_ONE_PAGE="1")
         self.assertEqual(done.returncode, 1)
@@ -1764,6 +1842,47 @@ class WindowChecksTests(TreeTestCase):
         done, steps = self.ui(parts=["gallery"], FAKE_UI_NO_PICTURE="1")
         self.assertEqual(done.returncode, 1)
         self.assertEqual(steps["ui: every page in both languages (local)"], "fail")
+
+    # About ZoneCloak (0.4.2): four pictures in the gallery, about-<lang>[-dark].
+    ABOUT = "ui: About ZoneCloak in both languages, light and dark (local)"
+
+    def about_log(self):
+        return read(os.path.join(self.tree.results, "logs", "ui-About-ZoneCloak-in-both-languages-light-and-dark-local.txt"))
+
+    def test_about_window_in_both_languages_and_appearances_passes(self):
+        done, steps = self.ui(parts=["gallery"])
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(steps[self.ABOUT], "pass")
+        shots = os.listdir(os.path.join(self.tree.results, "shots", "win"))
+        for name in ["about-en", "about-zh", "about-en-dark", "about-zh-dark"]:
+            self.assertIn(name + "-local-frame.png", shots)
+        self.assertNotIn("about-en-local-content.png", shots, "the frame is the picture of the About window")
+        calls = read(os.path.join(self.tree.state, "calls.log")) if os.path.exists(os.path.join(self.tree.state, "calls.log")) else ""
+        self.assertNotIn("debug about --page", calls)
+
+    def test_about_window_without_a_picture_fails(self):
+        done, steps = self.ui(parts=["gallery"], FAKE_ABOUT_NO_PICTURE="1")
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual(steps[self.ABOUT], "fail")
+        self.assertIn("no picture of about-en", self.about_log())
+
+    def test_about_window_in_one_language_only_fails(self):
+        done, steps = self.ui(parts=["gallery"], FAKE_ABOUT_ONE_LANGUAGE="1")
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual(steps[self.ABOUT], "fail")
+        self.assertIn("title is About ZoneCloak, expected 关于 ZoneCloak (about-zh)", self.about_log())
+
+    def test_about_window_that_can_be_resized_fails(self):
+        done, steps = self.ui(parts=["gallery"], FAKE_ABOUT_RESIZABLE="1")
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual(steps[self.ABOUT], "fail")
+        self.assertIn("resizable is true, expected false", self.about_log())
+
+    def test_about_window_without_the_bundled_licence_fails(self):
+        done, steps = self.ui(parts=["gallery"], FAKE_ABOUT_NO_LICENSE="1")
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual(steps[self.ABOUT], "fail")
+        self.assertIn("license is false, expected true", self.about_log())
 
 
 # ---------------------------------------------------------------------------------------------

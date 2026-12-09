@@ -36,6 +36,8 @@
 	<true/>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>ZoneCloak asks apps to quit so that it can reopen them with the time zone you chose.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>ZoneCloak may send one test question to your VPN's DNS server, to check that DNS goes through the VPN. It does not look for or connect to other devices on your network.</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleLocalizations</key>

@@ -15,6 +15,8 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     private let state: @MainActor () -> WindowInput03
     private var commands: [MenuCommand] = []
     var onOpenWindow: (() -> Void)?
+    /// "About ZoneCloak…" (0.4.2).
+    var onShowAbout: (() -> Void)?
     /// Quits the agent; the user has said yes.
     var onQuit: (() -> Void)?
 
@@ -98,6 +100,8 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         switch commands[sender.tag] {
         case .openWindow:
             onOpenWindow?()
+        case .showAbout:
+            onShowAbout?()
         case .quit:
             // The question says what quitting does in the state the menu shows: an installed agent
             // is started again by the system, a copy that is not installed stays closed.
