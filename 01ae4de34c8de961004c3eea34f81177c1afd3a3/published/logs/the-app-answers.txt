@@ -1,0 +1,8 @@
+No protected apps yet.
+helper: responding
+reasons: noTunnel, dnsOutsideTunnel, exitUnconfirmed, zoneMismatch
+VPN location: not verified
+VPN client: not found
+DNS mode: unknown
+protected apps: 0
+suggested: turn on TUN

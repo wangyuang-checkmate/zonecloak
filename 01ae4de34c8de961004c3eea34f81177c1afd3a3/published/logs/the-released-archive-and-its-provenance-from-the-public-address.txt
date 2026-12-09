@@ -1,0 +1,2 @@
+ZoneCloak-0.4.4-x27.zip: OK
+ZoneCloak-0.4.4-x27.zip.sigstore.json: OK
