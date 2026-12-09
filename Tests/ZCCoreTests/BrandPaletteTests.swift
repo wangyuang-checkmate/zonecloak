@@ -56,6 +56,10 @@ final class BrandPaletteTests: XCTestCase {
         // Its label (normal text) at AA, in both appearances.
         XCTAssertGreaterThanOrEqual(BrandPalette.contrast(label.light, fill.light), 4.5)
         XCTAssertGreaterThanOrEqual(BrandPalette.contrast(label.dark, fill.dark), 4.5)
+        // The system's own white (a prominent button's label, a switch's knob) at AA too: the
+        // views tint controls with the fill and do not always set the label.
+        XCTAssertGreaterThanOrEqual(BrandPalette.contrast(Color(0xFFFFFF), fill.light), 4.5)
+        XCTAssertGreaterThanOrEqual(BrandPalette.contrast(Color(0xFFFFFF), fill.dark), 4.5)
         // The fill as a control against the window: AA for non-text, 3:1.
         XCTAssertGreaterThanOrEqual(BrandPalette.contrast(fill.light, BrandPalette.windowBackground.light), 3)
         XCTAssertGreaterThanOrEqual(BrandPalette.contrast(fill.dark, BrandPalette.windowBackground.dark), 3)
@@ -66,5 +70,6 @@ final class BrandPaletteTests: XCTestCase {
         XCTAssertEqual(Set(all.map(\.name)).count, all.count)
         XCTAssertEqual(BrandPalette.hex(Color(0x5574FF)), "#5574FF")
         XCTAssertEqual(BrandPalette.hex(BrandPalette.accentFill.light), "#0B0B0D")
+        XCTAssertEqual(BrandPalette.hex(BrandPalette.accentFill.dark), "#6E6F74")
     }
 }

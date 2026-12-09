@@ -96,7 +96,7 @@ final class IconArtTests: XCTestCase {
                       "full-dark-\(pixels)")
         }
         for layer in IconComposer.layers() {
-            try write(layer.items, IconComposer.pixels, "layer-" + layer.name)
+            try write(layer.items, IconComposer.pixels, "composer-" + layer.name)
         }
         for state in IconArt.GlyphState.allCases {
             for size in [18, 36, 256] {

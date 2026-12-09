@@ -3203,6 +3203,7 @@ class LayeredIconPackageTests(PackageTreeTestCase):
         self.assertRegex(info, r"<key>CFBundleIconName</key>\s*<string>ZoneCloak</string>")
         self.assertEqual(record["format"], "assets-car")
         self.assertIn("plain/ZoneCloak.icon", record["note"])
+        self.assertIn("the document with appearances: actool exited with 1", record["note"], "why the first was refused")
         calls = self.tree.calls("xcrun actool")
         self.assertEqual(len(calls), 2, "the full document, then the plain one")
         self.assertIn("plain/ZoneCloak.icon", calls[1])

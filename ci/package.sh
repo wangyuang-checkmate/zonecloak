@@ -192,10 +192,15 @@ icon_note=""
 if compile_layered_icon "$icons/ZoneCloak.icon" "$icons/compiled"; then
   cp "$icons/compiled/Assets.car" "$app/Contents/Resources/Assets.car"
   icon_format=assets-car
-elif [ -f "$icons/plain/ZoneCloak.icon/icon.json" ] && compile_layered_icon "$icons/plain/ZoneCloak.icon" "$icons/compiled"; then
-  cp "$icons/compiled/Assets.car" "$app/Contents/Resources/Assets.car"
-  icon_format=assets-car
-  icon_note="$icon_note (plain, without appearances)"
+else
+  # Kept, so that the results say why the first document was refused, whatever happens next.
+  first_note="$icon_note"
+  if [ -f "$icons/plain/ZoneCloak.icon/icon.json" ] && compile_layered_icon "$icons/plain/ZoneCloak.icon" "$icons/compiled"; then
+    cp "$icons/compiled/Assets.car" "$app/Contents/Resources/Assets.car"
+    icon_format=assets-car
+    icon_note="$icon_note (plain, without appearances)"
+  fi
+  icon_note="$icon_note; the document with appearances: $first_note"
 fi
 actool_icns=no
 [ ! -s "$icons/compiled/ZoneCloak.icns" ] || actool_icns=yes
@@ -218,7 +223,7 @@ if [ -n "${ZC_RESULTS:-}" ] && [ -d "$ZC_RESULTS/shots" ]; then
   done
   cp "$icons"/preview/*.png "$ZC_RESULTS/shots/icon/" 2>/dev/null || true
   for picture in "$icons"/ZoneCloak.icon/Assets/*.png; do
-    [ ! -f "$picture" ] || cp "$picture" "$ZC_RESULTS/shots/icon/layer-$(basename "$picture")"
+    [ ! -f "$picture" ] || cp "$picture" "$ZC_RESULTS/shots/icon/composer-$(basename "$picture")"
   done
   if [ "$actool_icns" = yes ] && command -v sips >/dev/null 2>&1; then
     sips -s format png "$icons/compiled/ZoneCloak.icns" --out "$ZC_RESULTS/shots/icon/actool-icns.png" >/dev/null 2>&1 || true

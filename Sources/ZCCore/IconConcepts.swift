@@ -52,7 +52,7 @@ extension IconArt {
     /// The plate of a macOS 11–15 icon: a continuous-corner square of 824 inset by 100.
     public static let plateOutline = Path.squircle(x: 100, y: 100, size: 824)
 
-    /// The plate's drop shadow (as `Item.shadow` measures it), above 32 pixels only.
+    /// The plate's drop shadow (as `Item.shadow` measures it), above 64 pixels only.
     static let plateShadow = 20.0
 
     /// The shipped icon.
@@ -175,8 +175,10 @@ extension IconArt {
             }
         }
 
-        /// The tile of the small masters drawn for a plate: the squircle over the whole canvas,
-        /// so that the snapped points stay on the picture's pixels.
+        /// The tile of the small sizes drawn for a plate: the squircle over the whole canvas, so
+        /// that the snapped points stay on the picture's pixels. Up to 64 pixels, so that a point
+        /// size is drawn alike at 1x and 2x: the 32-pixel picture is both 16 points at 2x and 32
+        /// points at 1x, and 32 points at 2x (64 pixels, the master) has to match it.
         static let smallTile = Path.squircle(x: 0, y: 0, size: canvas)
 
         static func app(pixels: Int, frame: Frame, appearance: Appearance) -> [Item] {
@@ -185,7 +187,7 @@ extension IconArt {
             switch frame {
             case .fullBleed:
                 return [Item(tile, .solid(colors.suit), layer: .background), Item(.path(shirt), .solid(colors.shirt))]
-            case .plate where pixels <= 32:
+            case .plate where pixels <= 64:
                 return [Item(.path(smallTile), .solid(colors.suit), layer: .background),
                         Item(.path(shirt), .solid(colors.shirt), clipPath: smallTile)]
             case .plate:
@@ -211,9 +213,10 @@ extension IconArt {
         /// The attention dot and the clear ring around it (1.25 points) that bites the corner.
         static let dot = Circle(center: Point(15 * point, 15 * point), radius: 3 * point)
         static let bite = Circle(center: Point(15 * point, 15 * point), radius: 4.25 * point)
-        /// The pause sign in the V: bars a point wide and two points apart, on whole and half
-        /// points (crisp at 2x; their sides crisp at 1x too), more than 0.75 points inside the V.
-        static let pauseBars: [(x: Double, y: Double, width: Double, height: Double)] = [(7, 3, 1, 3.5), (10, 3, 1, 3.5)]
+        /// The pause sign in the V: bars a point wide, three tall and two apart, every edge on a
+        /// whole point (crisp at 1x and 2x), more than 0.75 points inside the V (1.08 at the
+        /// bottom corners).
+        static let pauseBars: [(x: Double, y: Double, width: Double, height: Double)] = [(7, 3, 1, 3), (10, 3, 1, 3)]
 
         static func template(_ state: GlyphState) -> [Item] {
             let ink = Color(0x000000)

@@ -75,7 +75,7 @@ final class IconConceptTests: XCTestCase {
 
     func testEveryDrawingIsFlat() {
         // Two flat colours: no gradient, sheen, bevel or translucency; the only shadow is the
-        // plate's own, under the macOS 15 icon above 32 pixels.
+        // plate's own, under the macOS 15 icon above 64 pixels.
         for frame in IconArt.Frame.allCases {
             for appearance in IconArt.Appearance.allCases {
                 for pixels in sizes {
@@ -89,7 +89,7 @@ final class IconConceptTests: XCTestCase {
                         XCTAssertTrue(item.clip.isEmpty, label)
                     }
                     XCTAssertEqual(items[1].shadow, 0, label)
-                    XCTAssertEqual(items[0].shadow, frame == .plate && pixels > 32 ? IconArt.plateShadow : 0, label)
+                    XCTAssertEqual(items[0].shadow, frame == .plate && pixels > 64 ? IconArt.plateShadow : 0, label)
                 }
             }
         }
@@ -97,10 +97,10 @@ final class IconConceptTests: XCTestCase {
 
     // MARK: Plate (macOS 15)
 
-    func testAboveThirtyTwoPixelsTheDrawingSitsOnThePlate() {
+    func testAboveSixtyFourPixelsTheDrawingSitsOnThePlate() {
         let plate = IconArt.plateOutline
         XCTAssertEqual(plate, IconArt.Path.squircle(x: 100, y: 100, size: 824))
-        for pixels in sizes where pixels > 32 {
+        for pixels in sizes where pixels > 64 {
             let items = IconArt.items(.app(pixels: pixels))
             XCTAssertEqual(items[0].shape, .path(plate), "\(pixels): the plate is the suit")
             XCTAssertEqual(items[1].clipPath, plate, "\(pixels): the plate's outline makes the collar's top")
@@ -149,6 +149,23 @@ final class IconConceptTests: XCTestCase {
         XCTAssertEqual(IconArt.Tie.thirtyTwo.points.map { [$0.0, $0.1] }, [[16, 25], [26, 0], [17, 0], [18, 15], [16, 18], [14, 15], [15, 0], [6, 0]])
     }
 
+    func testAPointSizeIsAsLargeAt1xAsAt2x() {
+        // The icon set's two pictures of a point size (icon_32x32.png and icon_32x32@2x.png) draw
+        // the tile the same size: over the whole picture up to 64 pixels, on the plate above.
+        var tiles: [Int: [IconArt.Shape]] = [:]
+        for file in IconArt.iconsetFiles {
+            let points = Int(file.name.dropFirst("icon_".count).prefix { $0.isNumber })!
+            tiles[points, default: []].append(IconArt.items(.app(pixels: file.pixels))[0].shape)
+        }
+        XCTAssertEqual(tiles.keys.sorted(), [16, 32, 128, 256, 512])
+        for (points, shapes) in tiles {
+            XCTAssertEqual(shapes.count, 2, "\(points)")
+            XCTAssertEqual(shapes[0], shapes[1], "\(points) pt: the tile at 1x and 2x")
+        }
+        XCTAssertEqual(tiles[32]?.first, .path(IconArt.Tie.smallTile), "16 and 32 pt over the whole picture")
+        XCTAssertEqual(tiles[128]?.first, .path(IconArt.plateOutline), "128 pt and up on the plate")
+    }
+
     // MARK: Menu bar
 
     private func point(_ x: Double, _ y: Double) -> P { P(x * pt, y * pt) }
@@ -195,7 +212,7 @@ final class IconConceptTests: XCTestCase {
         XCTAssertTrue(inked(.attention, 17, 17), "the dot goes past the body's corner")
     }
 
-    func testThePauseBarsSitInsideTheVOnHalfPoints() {
+    func testThePauseBarsSitInsideTheVOnWholePoints() {
         let bars = IconArt.Tie.pauseBars
         XCTAssertEqual(bars.count, 2)
         // The V: (4,2) and (14,2) to the apex (9,13). Distance inside each side, in points.
@@ -207,7 +224,7 @@ final class IconConceptTests: XCTestCase {
         }
         for bar in bars {
             for value in [bar.x, bar.y, bar.x + bar.width, bar.y + bar.height] {
-                XCTAssertEqual(value * 2, (value * 2).rounded(), accuracy: 1e-9, "\(value) is on a half point")
+                XCTAssertEqual(value, value.rounded(), accuracy: 1e-9, "\(value) is on a whole point: crisp at 1x")
             }
             for (x, y) in [(bar.x, bar.y), (bar.x + bar.width, bar.y), (bar.x, bar.y + bar.height), (bar.x + bar.width, bar.y + bar.height)] {
                 XCTAssertGreaterThanOrEqual(inside(x, y), 0.75, "(\(x), \(y)) keeps 0.75 pt (1.5 px at 2x) clear of the V")

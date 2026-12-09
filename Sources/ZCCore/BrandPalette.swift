@@ -64,11 +64,14 @@ public enum BrandPalette {
     /// Links, emphasis and the like. With no accent in the brand, a charcoal in the light and the
     /// dark appearance's shirt in the dark: emphasis has to be carried by weight or an underline too.
     public static let accentText = Token("accentText", light: Color(0x2C2D33), dark: shirtDark)
-    /// A filled control (a default button, a selection), with `onAccent` on it: the suit on a
-    /// light window, the dark appearance's shirt on a dark one.
-    public static let accentFill = Token("accentFill", light: suit, dark: shirtDark)
-    /// Text and symbols on `accentFill`: the shirt on the suit, the suit on the shirt.
-    public static let onAccent = Token("onAccent", light: shirt, dark: suit)
+    /// A filled control (a default button, a switch that is on, a selection), with `onAccent` on
+    /// it: the suit on a light window, a cool mid grey on a dark one. Not the dark shirt: a
+    /// prominent button's label and a switch's knob are white whatever the tint, and white on
+    /// the shirt is 1.4:1. White (and `onAccent`) on the grey is AA, and the grey stands out from
+    /// the dark window at 3:1.
+    public static let accentFill = Token("accentFill", light: suit, dark: Color(0x6E6F74))
+    /// Text and symbols on `accentFill`: the shirt, in both appearances.
+    public static let onAccent = Token("onAccent", light: shirt, dark: shirt)
 
     /// Every token that is text on a window background.
     public static let text: [Token] = [primaryText, secondaryText, accentText]
