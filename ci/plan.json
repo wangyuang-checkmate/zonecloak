@@ -1,5 +1,5 @@
 {
-  "mode": "ui",
+  "mode": "full",
   "release_probe": false,
   "builders": [
     {
@@ -10,6 +10,16 @@
     }
   ],
   "systems": [
+    {
+      "id": "mac15",
+      "runner": "macos-15",
+      "timeout": 120
+    },
+    {
+      "id": "mac26",
+      "runner": "macos-26",
+      "timeout": 120
+    },
     {
       "id": "mac27",
       "runner": "xcode-27",
@@ -26,7 +36,7 @@
     "func textSelection\\("
   ],
   "update_from": {
-    "version": "0.4.1",
-    "install_sha256": "6cd1fae0ade49ad3690b24782094d1bec6bb64b2ac319532d83e2291dd0da39e"
+    "version": "0.4.2",
+    "install_sha256": "bfe9de4e7d3867d6195d2307ab4ca7bc583dd1e20cc03a6643bb64fb2d03faa4"
   }
 }

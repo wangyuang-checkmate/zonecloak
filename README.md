@@ -2,7 +2,7 @@
 
 ZoneCloak 让整台 Mac 的系统时区跟随 VPN 出口。新打开的 App，以及绝大多数正在运行的 App（连已经打开的网页在内），当场就看到 VPN 出口所在的时区；少数只在启动时读一次时区的 App 要重新打开一次，窗口会把受保护的 App 里的这些列出来。VPN 断开、VPN 出口还没有确认，或者 VPN 出口换了地区时，它先把你指定的 App 暂停（停住它们的进程：不退出、不丢数据，它们自己的进程也不再发出任何请求），确认之后再恢复运行。围绕 VPN 出口，它还逐项检查、加固这台 Mac 让其他 App 看到的东西：定位服务、系统存储的城市、电脑名称、绕开隧道的 IPv6 和 DNS 等；做不到的如实列出。
 
-> **当前版本：0.4.2（预发布）。** 0.4.0 起 ZoneCloak 自己更新（见“自动更新”）：装着 0.4.0 或 0.4.1 的话，0.4.2 会自己装上，不用做任何事。0.4.2 是新外观（新图标、重新设计的窗口、“关于 ZoneCloak”），不再误报后台项目缺失（真的缺失时点一下“恢复”即可），打开窗口时也不再弹出没有说明的本地网络提示（见发布说明）。从 0.3.x 或更早的版本更新，仍要粘贴一次下面的安装命令。
+> **当前版本：0.4.3（预发布）。** 0.4.0 起 ZoneCloak 自己更新（见“自动更新”）：装着 0.4.0、0.4.1 或 0.4.2 的话，0.4.3 会自己装上，不用做任何事。0.4.3 重做了界面：窗口改成“系统设置”的样式，换了新图标和菜单栏菜单，中英文文案全部重写；保护怎么做没有变（见发布说明）。从 0.3.x 或更早的版本更新，仍要粘贴一次下面的安装命令。
 >
 > 0.3 换了做法。0.2 版在启动时把时区交给单个 App：只有经 ZoneCloak 启动的 App 带着目标时区，App 自己也能看出时区被改过。0.3 起由 ZoneCloak 助手（以 root 运行）直接设定系统时区：无论 App 怎么打开，读到的都是同一个系统时区，进程里没有任何时区变量。改系统时区需要管理员权限，所以安装时会用 `sudo` 询问一次密码。
 >
@@ -21,7 +21,7 @@ ZoneCloak 让整台 Mac 的系统时区跟随 VPN 出口。新打开的 App，�
 打开“终端”，粘贴这一行（不要加 `sudo`：安装器以你自己的身份运行，需要时自己调用 `sudo`）：
 
 ```bash
-curl -fsSL https://github.com/wangyuang-checkmate/zonecloak/releases/download/v0.4.2/install.sh | bash
+curl -fsSL https://github.com/wangyuang-checkmate/zonecloak/releases/download/v0.4.3/install.sh | bash
 ```
 
 安装器会做这些事（想先看再跑，就把脚本下载下来读一遍；用 `bash install.sh --dry-run` 运行，它只列出要做的事，不做任何改动）：
@@ -50,10 +50,10 @@ curl -fsSL https://github.com/wangyuang-checkmate/zonecloak/releases/download/v0
 卸载（“设置”页的“卸载 ZoneCloak…”也显示这条命令）：
 
 ```bash
-curl -fsSL https://github.com/wangyuang-checkmate/zonecloak/releases/download/v0.4.2/uninstall.sh | bash
+curl -fsSL https://github.com/wangyuang-checkmate/zonecloak/releases/download/v0.4.3/uninstall.sh | bash
 ```
 
-卸载器先请助手把它改过的东西逐一改回原样（各项隐私加固，然后系统时区；受保护的 App 在这期间暂停着，之后恢复运行），再删除助手、它的数据、授权规则、App、后台项目和状态目录。有哪一项没能改回，卸载器就什么都不删，并说明是哪一项；这时能改回的（通常包括系统时区）都已改回，保护也已关闭。查看之后可以重新运行，或加 `--force` 照样删除（那一项保持现状），经管道运行时写成 `curl -fsSL https://github.com/wangyuang-checkmate/zonecloak/releases/download/v0.4.2/uninstall.sh | bash -s -- --force`。加 `--dry-run` 只列出要做的事。
+卸载器先请助手把它改过的东西逐一改回原样（各项隐私加固，然后系统时区；受保护的 App 在这期间暂停着，之后恢复运行），再删除助手、它的数据、授权规则、App、后台项目和状态目录。有哪一项没能改回，卸载器就什么都不删，并说明是哪一项；这时能改回的（通常包括系统时区）都已改回，保护也已关闭。查看之后可以重新运行，或加 `--force` 照样删除（那一项保持现状），经管道运行时写成 `curl -fsSL https://github.com/wangyuang-checkmate/zonecloak/releases/download/v0.4.3/uninstall.sh | bash -s -- --force`。加 `--dry-run` 只列出要做的事。
 
 请直接用上面的命令卸载，不要先把 App 拖进废纸篓：那样助手还在运行，ZoneCloak 却不再向它报告，受保护的 App 会一直暂停着；之后再运行卸载命令，ZoneCloak 在你自己账户里改过的地区格式也没法自动改回，要到“系统设置 > 通用 > 语言与地区”里自己改。
 
@@ -146,7 +146,7 @@ Mullvad 连接着的状态没有在 CI 上测过（没有账号）。连接着�
 - 安装命令从本仓库的 Release 下载；压缩包由 GitHub Actions 从对应的提交构建，带构建来源证明。脚本内置的 SHA-256 只能发现下载损坏，不能防篡改；想验证来源，把压缩包下载下来后执行：
 
   ```bash
-  gh attestation verify ZoneCloak-0.4.2-x27.zip --repo wangyuang-checkmate/zonecloak
+  gh attestation verify ZoneCloak-0.4.3-x27.zip --repo wangyuang-checkmate/zonecloak
   ```
 - App 是 ad-hoc 签名、未公证的。用 `curl` 安装的文件不带隔离属性，所以不会经过 Gatekeeper 的检查；信任来自这个仓库和它的构建记录。
 - ZoneCloak 助手以 root 运行，所以它的门窄：它只接受安装时登记的那一份 App（按代码散列）在你的账户里发来的请求；没有管理员密码时，ZoneCloak 只能提交测得的 VPN 出口，不能指定时区；削弱或改写保护的更改（移除受保护的 App、关闭保护、手动设定时区、恢复跟随）每次都需要管理员密码。例外是注销、重启或关机开始时：ZoneCloak 不用管理员密码就让助手暂时不暂停 App（每次最多 3 分钟），好让 App 正常退出，这期间助手也不接受新的 VPN 出口。
@@ -231,7 +231,7 @@ Protection… (or Turn On Protection), Open
 ZoneCloak, Settings… (⌘,), About ZoneCloak and Quit ZoneCloak (⌘Q); it never names a time zone. Check for
 Updates… is in the app menu and, as Check Now, in Settings > Software Update.
 One account per Mac. A copy opened from the downloaded archive is not installed: its window says
-so and shows the install command, changes nothing until it is installed, and then quits by itself so that the installed ZoneCloak takes over. Version 0.4.2 is a prerelease,
+so and shows the install command, changes nothing until it is installed, and then quits by itself so that the installed ZoneCloak takes over. Version 0.4.3 is a prerelease,
 verified end to end on hosted runners with macOS 15.8, 26.7 and 27.0.1 (SIP off) with a real proxy
 node and a TUN client core; on a Mac with SIP on, Privacy Check (Helper Diagnostics) and Overview say what works
 there. Requirements: Apple silicon, macOS 15 or later, an administrator account. See
