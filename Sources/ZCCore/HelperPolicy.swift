@@ -564,19 +564,32 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
     /// service, and that is still the fix's own. A change back to the original keeps the entry
     /// too: it goes only once a reading shows the original (`DNSFollow.reconcile`, a restore),
     /// never before the write. Never for a service whose entry is a later version's
-    /// (`dnsUnreadable`), nor one the user changed while the fix stood (`leftAlone`). Returns
-    /// whether the record changed (it is then saved before the write).
+    /// (`dnsUnreadable`), nor one the user changed while the fix stood (`leftAlone`), nor one of
+    /// another network location than `location`, the one the original was read in
+    /// (`DNSFollowEntry.location`); an entry recorded before the location was known takes it on.
+    /// Returns whether the record changed (it is then saved before the write).
     @discardableResult
-    public mutating func keepDNS(service: String, original: DNSSetting, ours: DNSSetting, at time: Timestamp) -> Bool {
+    public mutating func keepDNS(service: String, original: DNSSetting, ours: DNSSetting, at time: Timestamp,
+                                 location: String? = nil) -> Bool {
         guard dnsUnreadable[service] == nil else { return false }
         let ours = ours.normalized
         guard var entry = dnsServers[service] else {
             let original = original.normalized
             guard original != ours else { return false }
-            dnsServers[service] = DNSFollowEntry(original: original, ours: ours, at: time)
+            dnsServers[service] = DNSFollowEntry(original: original, ours: ours, at: time, location: location)
             return true
         }
-        guard !entry.leftAlone, entry.ours != ours else { return false }
+        guard !entry.leftAlone else { return false }
+        var located = false
+        if entry.location == nil, let location = location {
+            entry.location = location
+            located = true
+        }
+        guard entry.location == location else { return false }
+        guard entry.ours != ours else {
+            if located { dnsServers[service] = entry }
+            return located
+        }
         // Each once, and none ever dropped: when writes fail, the value in place is the last one
         // that took, the oldest here. The list empties as soon as a reading shows `ours` (but for
         // the values on this Mac, `DNSFollow.reconcile`), and holds each value at most once, so it

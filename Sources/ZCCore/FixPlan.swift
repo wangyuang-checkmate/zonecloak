@@ -166,11 +166,16 @@ public struct FixFacts: Equatable, Sendable, CustomStringConvertible, CustomRefl
     /// order: BCP 47 tags whose region ("en-CN") names the home country too (0.4.1). `nil` when
     /// not read, or not set: an array the system has not written is not made up.
     public var preferredLanguages: [String]?
+    /// The network location `networkServices` were read in (0.4.4, the system DNS fix): macOS's
+    /// current set of the network preferences, by ID (never its name). `nil` when not read, not
+    /// readable, or changed while the services were read. An entry of the system DNS fix is read
+    /// and put back only in its own location (`DNSFollowEntry.location`, `HelperFixes.fixRecord`).
+    public var networkLocation: String?
 
     public init(locationServices: Bool? = nil, automaticZone: Bool? = nil, cityKeys: [CityKey: Data]? = nil,
                 networkServices: [NetworkService]? = nil, uplinkHasIPv4: Bool, names: Names? = nil,
                 modelFamily: String? = nil, regionFormat: String? = nil, ipconfigVerbose: Bool? = nil,
-                preferredLanguages: [String]? = nil) {
+                preferredLanguages: [String]? = nil, networkLocation: String? = nil) {
         self.locationServices = locationServices
         self.automaticZone = automaticZone
         self.cityKeys = cityKeys
@@ -181,6 +186,7 @@ public struct FixFacts: Equatable, Sendable, CustomStringConvertible, CustomRefl
         self.regionFormat = regionFormat
         self.ipconfigVerbose = ipconfigVerbose
         self.preferredLanguages = preferredLanguages
+        self.networkLocation = networkLocation
     }
 
     /// What one setting holds now, `nil` when that is not known (not read, or a network service
@@ -419,6 +425,11 @@ public struct FixRecord: Equatable, Codable, Sendable, CustomStringConvertible, 
     /// for it, which a later version would read first (`entry(for:)`) and take its original from.
     /// Should the Mac go back to the later version, its entry is the only one.
     public private(set) var laterTargets: Set<FixTarget> = []
+    /// Targets that no reading of the facts at hand says anything about (0.4.4: a system DNS
+    /// setting of another network location, or of one not known, `HelperFixes.fixRecord`): taken
+    /// back as unreadable whatever the facts read, so never written, never forgotten, and listed
+    /// as not back. In memory only: never written to the file.
+    public internal(set) var unreadableHere: Set<FixTarget> = []
 
     public init() {}
 
@@ -567,6 +578,10 @@ public struct FixRestore: Equatable, Sendable, CustomStringConvertible, CustomRe
     public var conflicts: [FixConflict] = []
     /// Could not be read: left as they are and kept on record, to be tried again.
     public var unreadable: [FixTarget] = []
+    /// The system DNS fix's settings left to the user (`DNSFollowEntry.leftAlone`) whose reading
+    /// for this plan showed no value of the fix's (`DNSFollow.restorePlan`): the user's, and the
+    /// only ones a restore that forgets the user's settings forgets (`DNSFollow.finishRestore`).
+    public var usersOwn: [FixTarget] = []
 
     public init() {}
 
@@ -627,7 +642,7 @@ public enum FixPlan {
     public static func restore(record: FixRecord, current: FixFacts, fixes: Set<FixID>? = nil) -> FixRestore {
         var out = FixRestore()
         for entry in record.entries where (fixes?.contains(entry.fix) ?? true) && !record.isLaterVersions(entry.target) {
-            guard let found = current.value(of: entry.target) else {
+            guard !record.unreadableHere.contains(entry.target), let found = current.value(of: entry.target) else {
                 out.unreadable.append(entry.target)
                 continue
             }

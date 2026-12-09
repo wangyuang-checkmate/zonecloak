@@ -180,7 +180,17 @@ extension Helper {
             // looks write them: the stop's restore never reads one between a write and its end.
             // Only around the write itself: the core queue is never waited for while holding it.
             var locked = false
-            if case .dnsServers = step.target { locked = dnsWriteLock.lock(before: Date().addingTimeInterval(120)) }
+            if case .dnsServers = step.target {
+                locked = dnsWriteLock.lock(before: Date().addingTimeInterval(120))
+                // Only in the network location the services were read in: in another, a service
+                // of the same name is another service (0.4.4, `DNSFollow.inLocation`). Not written
+                // now, its original stays on record and it is reported as not back.
+                guard FixReading.networkLocation() == current.networkLocation else {
+                    if locked { dnsWriteLock.unlock() }
+                    log.write("dns-follow: the network location changed: a setting was not put back")
+                    continue
+                }
+            }
             let made = carryOut(step, restoring: true, location: &location)
             if locked { dnsWriteLock.unlock() }
             if made { done.append(step.target) }
@@ -280,10 +290,44 @@ enum FixReading {
     /// fix, its restore and the self-test read them alike.
     /// The services' DNS settings are read only when `dns` says so (the system DNS fix wanted or
     /// on record, 0.4.4): otherwise no more processes than before.
+    /// With the DNS settings, the network location they were read in (`dnsLocation`).
     static func facts(uplinkHasIPv4: Bool, dns: Bool = false) -> FixFacts {
-        FixFacts(locationServices: Helper.locationServicesReading(), automaticZone: nil, cityKeys: anyUserCities(),
-                 networkServices: networkServices(dns: dns), uplinkHasIPv4: uplinkHasIPv4, names: names(), modelFamily: modelFamily(),
-                 regionFormat: nil, ipconfigVerbose: ipconfigVerbose())
+        let locationServices = Helper.locationServicesReading()
+        let cities = anyUserCities()
+        let before = dns ? networkLocation() : nil
+        let services = networkServices(dns: dns)
+        let after = dns ? networkLocation() : nil
+        return FixFacts(locationServices: locationServices, automaticZone: nil, cityKeys: cities, networkServices: services,
+                        uplinkHasIPv4: uplinkHasIPv4, names: names(), modelFamily: modelFamily(), regionFormat: nil,
+                        ipconfigVerbose: ipconfigVerbose(), networkLocation: dnsLocation(before: before, after: after))
+    }
+
+    /// The services with their DNS settings, as the system DNS fix reads them (0.4.4), and the
+    /// network location they were read in (`dnsLocation`). Blocking.
+    static func dnsReading(timeout: Double = 20, deadline: Date? = nil) -> (services: [FixFacts.NetworkService]?, location: String?) {
+        let before = networkLocation()
+        let services = networkServices(ipv6: false, dns: true, timeout: timeout, deadline: deadline)
+        return (services, dnsLocation(before: before, after: networkLocation()))
+    }
+
+    /// The location a reading of the services was made in: read before and after it, and known
+    /// only when both agree (networksetup lists and reads the services of the location current
+    /// at each of its runs: a switch during the reading leaves it of no one location).
+    private static func dnsLocation(before: String?, after: String?) -> String? {
+        before == after ? before : nil
+    }
+
+    /// The current network location (0.4.4, the system DNS fix): the ID of the current set of the
+    /// network preferences, the one System Settings' Location menu and `networksetup
+    /// -switchtolocation` change. Never its name, which is the user's (the ID is never logged
+    /// either). `nil` when it cannot be read. Read only: the preferences are neither locked nor
+    /// written.
+    static func networkLocation() -> String? {
+        guard let prefs = SCPreferencesCreate(nil, HelperNames.label as CFString, nil) else { return nil }
+        guard let set = SCNetworkSetCopyCurrent(prefs) else { return nil }
+        let id: CFString? = SCNetworkSetGetSetID(set)
+        guard let text = id.map({ $0 as String }), !text.isEmpty else { return nil }
+        return text
     }
 
     /// The stored cities of every user's global preferences (the any-user domain, which root

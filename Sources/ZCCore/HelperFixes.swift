@@ -514,7 +514,8 @@ public enum HelperFixes {
             case (.dnsServers(let service), let found):
                 // Before the first change the value found; later only what the fix sets now.
                 guard let original = DNSSetting(fixValue: found), let ours = DNSSetting(fixValue: step.value) else { continue }
-                recorded = originals.keepDNS(service: service, original: original, ours: ours, at: now) || recorded
+                recorded = originals.keepDNS(service: service, original: original, ours: ours, at: now,
+                                             location: facts.networkLocation) || recorded
             default:
                 continue
             }
@@ -592,15 +593,24 @@ public enum HelperFixes {
         // A setting the user changed while the fix stood is the user's: nothing to put back. Any
         // value the fix wrote that may still be in place is its own (a later write failed or has
         // not been read back yet): the service holding one of them is the fix's to put back, even
-        // one left to the user before (something put the fix's value back on it since).
+        // one left to the user before (something put the fix's value back on it since). One that
+        // cannot be read may hold such a value too, left to the user or not: it stays on record as
+        // unreadable. So does one of another network location (or of one not known now): a
+        // service of the same name read here is another service, and says nothing about it
+        // (`DNSFollow.inLocation`).
+        var elsewhere: Set<FixTarget> = []
         for (service, entry) in originals.dnsServers.sorted(by: { $0.key < $1.key }) {
-            let found = current.value(of: .dnsServers(service: service)).flatMap(DNSSetting.init(fixValue:))
+            let target = FixTarget.dnsServers(service: service)
+            let here = DNSFollow.inLocation(entry, current.networkLocation)
+            let found = here ? current.value(of: target).flatMap(DNSSetting.init(fixValue:)) : nil
             let holds = found.map(entry.holdsOurs) ?? false
-            guard !entry.leftAlone || holds else { continue }
+            guard !entry.leftAlone || holds || found == nil else { continue }
             let ours = holds ? (found ?? entry.ours).normalized : entry.ours
-            add(.systemDNSFollowsVPN, .dnsServers(service: service), original: entry.original.fixValue, ours: ours.fixValue, at: entry.at)
+            add(.systemDNSFollowsVPN, target, original: entry.original.fixValue, ours: ours.fixValue, at: entry.at)
+            if !here { elsewhere.insert(target) }
         }
         for step in steps { record.record([step], at: times[step.target] ?? 0) }
+        record.unreadableHere = elsewhere
         return record
     }
 

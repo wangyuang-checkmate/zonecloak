@@ -91,8 +91,10 @@ extension Helper {
         }
         dnsFollowRunning = true
         fixesQueue.async { [self] in
-            let services = FixReading.networkServices(ipv6: false, dns: true)
-            let look: DNSFollowLook? = core.sync { decideDNSFollow(services: services, stopping: false) }
+            let reading = FixReading.dnsReading()
+            let look: DNSFollowLook? = core.sync {
+                decideDNSFollow(services: reading.services, location: reading.location, stopping: false)
+            }
             let done = look.map { carryOutDNSFollow($0, timeout: 30, waitForWrites: 120) }
             core.async {
                 self.dnsFollowRunning = false
@@ -129,8 +131,8 @@ extension Helper {
         let deadline = Date().addingTimeInterval(DNSFollow.stopBudget)
         let locked = dnsWriteLock.lock(before: Date().addingTimeInterval(DNSFollow.stopLockWait))
         defer { if locked { dnsWriteLock.unlock() } }
-        let services = FixReading.networkServices(ipv6: false, dns: true, timeout: 5, deadline: deadline)
-        guard let look = decideDNSFollow(services: services, stopping: true) else {
+        let reading = FixReading.dnsReading(timeout: 5, deadline: deadline)
+        guard let look = decideDNSFollow(services: reading.services, location: reading.location, stopping: true) else {
             log.write("dns-follow: the services could not be read at the stop: the settings stay on record")
             return
         }
@@ -145,14 +147,18 @@ extension Helper {
     /// On the core queue: marks the settings the user changed while the fix stood (never written
     /// again), decides, and for an apply records each original first, saved before anything is
     /// written. `nil` when the services could not be listed: nothing is decided on no reading.
-    func decideDNSFollow(services: [FixFacts.NetworkService]?, stopping: Bool) -> DNSFollowLook? {
+    /// `location` is the network location the services were read in (`FixReading.dnsReading`,
+    /// `nil` when not known): only the settings on record of that location are read, written or
+    /// forgotten (`DNSFollow.inLocation`), and nothing new is applied while one of another
+    /// location is on record, or the location is not known.
+    func decideDNSFollow(services: [FixFacts.NetworkService]?, location: String?, stopping: Bool) -> DNSFollowLook? {
         dispatchPrecondition(condition: .onQueue(core))
         guard let services = services else { return nil }
         let physical = services.filter(\.physical)
         // Also forgets the fix's earlier values once its last one reads as written, and an entry
         // whose service reads as its original with nothing of the fix's left, and makes a setting
         // left to the user the fix's again once it holds a value of the fix's: saved at once.
-        let reconciled = DNSFollow.reconcile(originals: record.originals, services: physical)
+        let reconciled = DNSFollow.reconcile(originals: record.originals, services: physical, location: location)
         let ownAgain = record.originals.dnsServers.filter { service, entry in
             entry.leftAlone && reconciled.originals.dnsServers[service].map { !$0.leftAlone } == true
         }.count
@@ -172,10 +178,10 @@ extension Helper {
                                    listeners: resolverListeners, daemonVPN: daemonVPN,
                                    fakeIPWord: HelperLoop.probedFakeIP(report: report, dnsServers: readDNSServers), services: physical,
                                    originals: record.originals.dnsServers, laterServices: Set(record.originals.dnsUnreadable.keys),
-                                   network: events?.signature)
+                                   network: events?.signature, location: location)
         let (decision, memory) = DNSFollow.decide(input, memory: dnsFollowMemory)
         dnsFollowMemory = memory
-        let current = FixFacts(networkServices: services, uplinkHasIPv4: false)
+        let current = FixFacts(networkServices: services, uplinkHasIPv4: false, networkLocation: location)
         var look = DNSFollowLook(decision: decision, input: input, current: current)
         switch decision {
         case .apply:
@@ -188,7 +194,7 @@ extension Helper {
             let saved = steps.isEmpty || saveRecord()
             if !saved { log.write("dns-follow: the record could not be saved: nothing written") }
             look.planned = steps.count
-            look.steps = DNSFollow.stepsToWrite(steps, originals: record.originals, recordSaved: saved)
+            look.steps = DNSFollow.stepsToWrite(steps, originals: record.originals, recordSaved: saved, location: location)
         case .restore:
             let plan = DNSFollow.restorePlan(originals: record.originals, current: current)
             look.restore = plan
@@ -217,7 +223,9 @@ extension Helper {
     /// within `timeout` and what is left before `deadline`, and for a restore the services read
     /// again after them. The caller holds `dnsWriteLock`, or gave up waiting for it. An apply's
     /// step is not started once the gate is closed (`dnsWriteGate`: the helper is stopping and
-    /// puts the settings back). Blocking.
+    /// puts the settings back). Nor is any step once the network location is not the one the look
+    /// read the services in: networksetup writes the current location's service of that name,
+    /// which is then another service. Blocking.
     func writeDNSFollow(_ look: DNSFollowLook, timeout: Double, deadline: Date? = nil) -> DNSFollowDone {
         var done = DNSFollowDone(look: look, after: look.current)
         let applying: Bool
@@ -225,12 +233,16 @@ extension Helper {
         for step in look.steps {
             if applying && dnsWriteGate.isClosed { break }
             guard let limit = DNSFollow.timeLimit(timeout, deadline: deadline) else { break }
+            guard FixReading.networkLocation() == look.current.networkLocation else {
+                log.write("dns-follow: the network location changed: the rest of the look is not written")
+                break
+            }
             guard let command = HelperFixes.command(for: step) else { continue }
             if FixReading.execute(command, log: log, timeout: limit) { done.carried += 1 }
         }
         if look.restore != nil {
-            done.after = FixReading.networkServices(ipv6: false, dns: true, timeout: timeout, deadline: deadline)
-                .map { FixFacts(networkServices: $0, uplinkHasIPv4: false) }
+            let reading = FixReading.dnsReading(timeout: timeout, deadline: deadline)
+            done.after = reading.services.map { FixFacts(networkServices: $0, uplinkHasIPv4: false, networkLocation: reading.location) }
         }
         return done
     }

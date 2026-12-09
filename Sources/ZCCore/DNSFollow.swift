@@ -22,6 +22,13 @@ import Foundation
 // setting the user changed since is the user's, left as it is and forgotten. Nothing here is
 // carried out: the helper reads, calls `decide`, records (`HelperOriginals.keepDNS`) and writes.
 //
+// networksetup lists, reads and writes the services of the current network location only, by
+// name, and two locations can each have a "Wi-Fi". So each setting on record carries its location
+// (`DNSFollowEntry.location`), and is read, put back or forgotten only while the Mac is in that
+// location (`inLocation`). While one of another location is on record, or the location cannot be
+// read, or a service on record is not listed (renamed or removed), nothing new is applied, and
+// such a setting stays on record and is reported as not back.
+//
 // The addresses involved are the user's network's: no description or mirror here shows one, nor a
 // service's name.
 
@@ -129,18 +136,26 @@ public struct DNSFollowEntry: Equatable, Codable, Sendable, CustomStringConverti
     /// again is the fix's again (`reconcile`), and while it does, nothing forgets it
     /// (`HelperFixes.fixRecord`, `DNSFollow.finishRestore`, `DNSFollow.usersSettings`).
     public var leftAlone: Bool
+    /// The network location the service belongs to (macOS: the ID of the current set of the
+    /// network preferences when the original was read; never its name, never logged). networksetup
+    /// reads and writes the services of the current location only, by name, and another location
+    /// can have a service of the same name: a reading there says nothing about this entry, and a
+    /// write there would land on another service (`DNSFollow.inLocation`). `nil`: recorded before
+    /// this version knew it, which counts as the current location's.
+    public var location: String?
     /// Fields a later version added, exactly as read: written back, never interpreted or logged.
     public internal(set) var unknownFields: [String: JSONValue] = [:]
 
-    public init(original: DNSSetting, ours: DNSSetting, at: Timestamp, leftAlone: Bool = false) {
+    public init(original: DNSSetting, ours: DNSSetting, at: Timestamp, leftAlone: Bool = false, location: String? = nil) {
         self.original = original
         self.ours = ours
         self.at = at
         self.leftAlone = leftAlone
+        self.location = location
     }
 
     private enum CodingKeys: String, CodingKey, CaseIterable {
-        case original, ours, earlierOurs, at, leftAlone
+        case original, ours, earlierOurs, at, leftAlone, location
     }
 
     private static let knownKeys = Set(CodingKeys.allCases.map(\.rawValue))
@@ -152,11 +167,12 @@ public struct DNSFollowEntry: Equatable, Codable, Sendable, CustomStringConverti
         earlierOurs = try container.decodeIfPresent([DNSSetting].self, forKey: .earlierOurs) ?? []
         at = try container.decode(Timestamp.self, forKey: .at)
         leftAlone = try container.decodeIfPresent(Bool.self, forKey: .leftAlone) ?? false
+        location = try container.decodeIfPresent(String.self, forKey: .location)
         unknownFields = UnknownKeys.read(from: decoder, known: DNSFollowEntry.knownKeys)
     }
 
-    // "leftAlone" only when it holds, "earlierOurs" only when there are any: an entry is
-    // otherwise the same bytes whoever wrote it.
+    // "leftAlone" only when it holds, "earlierOurs" only when there are any, "location" only when
+    // known: an entry is otherwise the same bytes whoever wrote it.
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(original, forKey: .original)
@@ -164,6 +180,7 @@ public struct DNSFollowEntry: Equatable, Codable, Sendable, CustomStringConverti
         if !earlierOurs.isEmpty { try container.encode(earlierOurs, forKey: .earlierOurs) }
         try container.encode(at, forKey: .at)
         if leftAlone { try container.encode(true, forKey: .leftAlone) }
+        try container.encodeIfPresent(location, forKey: .location)
         try UnknownKeys.write(unknownFields, to: encoder, known: DNSFollowEntry.knownKeys)
     }
 
@@ -223,6 +240,13 @@ public enum DNSFollowWaitReason: String, Equatable, Sendable, CaseIterable {
     case resolverNotRoot
     /// No physical service whose DNS could be read.
     case noPhysicalService
+    /// A setting on record belongs to another network location, or the current location could not
+    /// be read: nothing new is applied until the Mac is back in that location and the setting has
+    /// gone back (`DNSFollow.inLocation`).
+    case otherLocation
+    /// A setting on record is of a service the current location does not list (renamed or
+    /// removed): it stays on record, and nothing new is applied while it does.
+    case serviceMissing
     /// The conditions have not held for `DNSFollow.settle` seconds yet.
     case settling
     case rateLimited
@@ -281,11 +305,15 @@ public struct DNSFollowInput: Equatable, Sendable, CustomStringConvertible, Cust
     public var laterServices: Set<String>
     /// The network now, `nil` when not read.
     public var network: NetworkSignature?
+    /// The network location `services` were read in (`FixFacts.networkLocation`); `nil` when it
+    /// could not be read, or changed while they were read: nothing new is applied then. The
+    /// default, an empty ID, is one location like any other (where locations are not told apart).
+    public var location: String?
 
     public init(now: Timestamp, wanted: Bool, protectionEnabled: Bool, probation: Bool, stopping: Bool, environment: HelperEnvironment,
                 globalDNS: [String]?, listeners: [ResolverListener], daemonVPN: DaemonVPNHelperFacts?, fakeIPWord: Bool?,
                 services: [FixFacts.NetworkService], originals: [String: DNSFollowEntry], laterServices: Set<String> = [],
-                network: NetworkSignature?) {
+                network: NetworkSignature?, location: String? = "") {
         self.now = now
         self.wanted = wanted
         self.protectionEnabled = protectionEnabled
@@ -300,6 +328,7 @@ public struct DNSFollowInput: Equatable, Sendable, CustomStringConvertible, Cust
         self.originals = originals
         self.laterServices = laterServices
         self.network = network
+        self.location = location
     }
 
     public var description: String {
@@ -438,18 +467,21 @@ public enum DNSFollow {
     public static func decide(_ input: DNSFollowInput, memory: DNSFollowMemory) -> (DNSFollowDecision, DNSFollowMemory) {
         var memory = memory
         memory.applies = memory.applies.filter { input.now - $0 < window }
+        // Only the settings of the current network location can be read or put back here
+        // (`inLocation`): those of another stay on record, untouched, until the Mac is back there.
+        let here = input.originals.filter { inLocation($0.value, input.location) }
         // Something of the fix's to put back. The settings left to the user (`leftAlone`) have
         // nothing to put back: they count only for a restore that forgets them (turned off,
         // protection off), so that it happens and forgets them. Unless the service holds a value
         // of the fix's again (`reconcile` makes it the fix's again; this holds without it too).
-        let entries = input.originals.contains { name, entry in
+        let entries = here.contains { name, entry in
             !entry.leftAlone || input.services.contains { $0.name == name && $0.physical && $0.dns.map(entry.holdsOurs) == true }
         }
 
         func stand(_ reason: DNSFollowRestoreReason, otherwise wait: DNSFollowWaitReason) -> (DNSFollowDecision, DNSFollowMemory) {
             memory.readySince = nil
             memory.verifyingSince = nil
-            let restore = entries || (reason.forgetsUsersSettings && !input.originals.isEmpty)
+            let restore = entries || (reason.forgetsUsersSettings && !here.isEmpty)
             return (restore ? .restore(reason) : .wait(wait), memory)
         }
 
@@ -509,6 +541,23 @@ public enum DNSFollow {
                 }
                 return (.wait(.verifying), memory)
             }
+        }
+
+        // Nothing new is applied while a setting on record is another location's, or the location
+        // is not known (a new entry would not know its own), nor while a service on record is not
+        // listed here (renamed or removed: its setting cannot be put back, and a renamed service
+        // holding the fix's value would be recorded with that value as its original). When in
+        // doubt, nothing is written.
+        if input.location == nil || here.count < input.originals.count {
+            memory.readySince = nil
+            memory.verifyingSince = nil
+            return (.wait(.otherLocation), memory)
+        }
+        let listed = Set(input.services.filter(\.physical).map(\.name))
+        if input.originals.keys.contains(where: { !listed.contains($0) }) {
+            memory.readySince = nil
+            memory.verifyingSince = nil
+            return (.wait(.serviceMissing), memory)
         }
 
         guard !input.probation else {
@@ -628,7 +677,7 @@ public enum DNSFollow {
     private static func usableServices(_ input: DNSFollowInput) -> [FixFacts.NetworkService] {
         input.services.filter { service in
             guard service.physical, let found = service.dns, !input.laterServices.contains(service.name) else { return false }
-            let back = input.originals[service.name]?.original ?? found
+            let back = entryHere(service.name, input)?.original ?? found
             return !NetworkSetupParse.dnsArguments(setting: back, service: service.name).isEmpty
         }
         .sorted { $0.name < $1.name }
@@ -636,8 +685,14 @@ public enum DNSFollow {
 
     private static func plannedServices(_ target: [String], _ input: DNSFollowInput) -> [FixFacts.NetworkService] {
         usableServices(input).filter { service in
-            input.originals[service.name]?.leftAlone != true && service.dns?.normalized != .manual(target)
+            entryHere(service.name, input)?.leftAlone != true && service.dns?.normalized != .manual(target)
         }
+    }
+
+    /// The entry on record for a service of the location the input was read in; one of another
+    /// location is another service's.
+    private static func entryHere(_ service: String, _ input: DNSFollowInput) -> DNSFollowEntry? {
+        input.originals[service].flatMap { inLocation($0, input.location) ? $0 : nil }
     }
 
     // MARK: Originals and restore
@@ -654,12 +709,18 @@ public enum DNSFollow {
     ///   entry;
     /// - one that holds neither a value the fix wrote (the last or an earlier one, whose write may
     ///   have failed) nor the original: the user's choice, never written again (`leftAlone`).
+    /// Only the entries of `location`, the network location the services were read in
+    /// (`inLocation`; `nil`: not known, and only the entries with no location are taken in): a
+    /// service of the same name in another location is another service, and its reading is never
+    /// one of the entry's.
     /// Returns how many were marked now; the caller saves `originals` whenever they changed.
-    public static func reconcile(originals: HelperOriginals, services: [FixFacts.NetworkService])
+    public static func reconcile(originals: HelperOriginals, services: [FixFacts.NetworkService], location: String? = nil)
         -> (originals: HelperOriginals, leftAlone: Int) {
         var out = originals
         var marked = 0
         for (name, var entry) in originals.dnsServers {
+            // A reading in another location is of another service of the same name.
+            guard inLocation(entry, location) else { continue }
             guard let found = services.first(where: { $0.name == name && $0.physical })?.dns?.normalized else { continue }
             if entry.leftAlone {
                 guard entry.holdsOurs(found) else { continue }
@@ -682,13 +743,24 @@ public enum DNSFollow {
     }
 
     /// The steps that put the recorded settings back, three-way (`FixPlan.restore`). Entries the
-    /// user changed while the fix stood are not in it (`finishRestore` forgets them), unless their
-    /// service holds a value of the fix's again (`HelperFixes.fixRecord`).
+    /// user changed while the fix stood are not in it, unless their service holds a value of the
+    /// fix's again or cannot be read (`HelperFixes.fixRecord`); those read holding no value of the
+    /// fix's are listed as the user's own (`FixRestore.usersOwn`, which `finishRestore` forgets
+    /// when the restore forgets the user's settings). Entries of another network location than
+    /// `current`'s are unreadable: never written, never forgotten.
     public static func restorePlan(originals: HelperOriginals, current: FixFacts) -> FixRestore {
         var mine = HelperOriginals()
         mine.dnsServers = originals.dnsServers
         let record = HelperFixes.fixRecord(originals: mine, current: current)
-        return FixPlan.restore(record: record, current: current, fixes: [.systemDNSFollowsVPN])
+        var plan = FixPlan.restore(record: record, current: current, fixes: [.systemDNSFollowsVPN])
+        plan.usersOwn = originals.dnsServers.filter { service, entry in
+            guard entry.leftAlone, inLocation(entry, current.networkLocation),
+                  let found = current.value(of: .dnsServers(service: service)).flatMap(DNSSetting.init(fixValue:)) else { return false }
+            return !entry.holdsOurs(found)
+        }
+        .map { FixTarget.dnsServers(service: $0.key) }
+        .sorted { $0.order < $1.order }
+        return plan
     }
 
     /// Call after the steps of `plan` with the targets read again as their originals
@@ -698,8 +770,11 @@ public enum DNSFollow {
     /// turned off, protection off); any other restore, and one that does not say why, keeps them
     /// the user's (`leftAlone`), never written while the fix stays wanted. An unreadable one stays
     /// on record. One left to the user that the plan puts back (its service held a value of the
-    /// fix's at the plan's reading) is the fix's again: never forgotten unless settled. Returns how
-    /// many were the user's, for the log.
+    /// fix's at the plan's reading) is the fix's again: never forgotten unless settled. One left to
+    /// the user is forgotten only when the plan's own reading showed it holding no value of the
+    /// fix's (`FixRestore.usersOwn`): one with no such reading (unreadable, of another network
+    /// location, not in the plan at all) may hold one, and stays on record. Returns how many were
+    /// the user's, for the log.
     @discardableResult
     public static func finishRestore(_ plan: FixRestore, settled: [FixTarget], originals: inout HelperOriginals,
                                      reason: DNSFollowRestoreReason? = nil) -> Int {
@@ -720,6 +795,7 @@ public enum DNSFollow {
                 originals.dnsServers[service]?.leftAlone = false
                 continue
             }
+            guard plan.usersOwn.contains(target) else { continue }
             if forgetUsers { originals.forgetDNS(service: service) }
             users += 1
         }
@@ -729,11 +805,12 @@ public enum DNSFollow {
     /// The services left to the user (`leftAlone`) that hold no value of the fix's now: theirs,
     /// nothing to put back, and what a restore of everything (restore-all, uninstall) forgets. One
     /// that holds a value of the fix's is the fix's to put back, and stays on record until it reads
-    /// as its original. In the order of their names.
+    /// as its original; so does one that cannot be read (it may hold one), or one of another
+    /// network location than `current`'s (`inLocation`). In the order of their names.
     public static func usersSettings(originals: HelperOriginals, current: FixFacts) -> [String] {
         originals.dnsServers.filter { service, entry in
-            guard entry.leftAlone else { return false }
-            guard let found = current.value(of: .dnsServers(service: service)).flatMap(DNSSetting.init(fixValue:)) else { return true }
+            guard entry.leftAlone, inLocation(entry, current.networkLocation),
+                  let found = current.value(of: .dnsServers(service: service)).flatMap(DNSSetting.init(fixValue:)) else { return false }
             return !entry.holdsOurs(found)
         }
         .map(\.key).sorted()
@@ -745,6 +822,26 @@ public enum DNSFollow {
     public static func stepsToWrite(_ steps: [FixStep], originals: HelperOriginals, recordSaved: Bool) -> [FixStep] {
         guard recordSaved else { return [] }
         return HelperFixes.originalsKept(for: steps, in: originals)
+    }
+
+    /// The same, in the network location `location` the steps were planned in: only steps whose
+    /// entry is of that very location, and none where it is not known. `decide` applies nothing
+    /// then already; this keeps a write from ever landing on another location's service of the
+    /// same name.
+    public static func stepsToWrite(_ steps: [FixStep], originals: HelperOriginals, recordSaved: Bool, location: String?) -> [FixStep] {
+        guard let location = location else { return [] }
+        return stepsToWrite(steps, originals: originals, recordSaved: recordSaved).filter { step in
+            guard case .dnsServers(let service) = step.target else { return false }
+            return originals.dnsServers[service]?.location == location
+        }
+    }
+
+    /// Whether an entry belongs to the network location `location` (`nil`: not known): an entry of
+    /// its own location, or one with no location (recorded before this version knew it), which
+    /// counts as the current location's whatever that is. Only such an entry's service is read,
+    /// written or forgotten here.
+    public static func inLocation(_ entry: DNSFollowEntry, _ location: String?) -> Bool {
+        entry.location == nil || entry.location == location
     }
 
     /// Whether a setting points at a resolver on this Mac (a loopback or wildcard address): one
