@@ -41,6 +41,9 @@ public enum WindowAction: Equatable, Sendable {
     /// Look at launchd's job for the agent again now ("Check Again", 0.4.1): what the window says
     /// of it is measured anew, and launchd may be asked at once whatever it refused before.
     case checkAgentJob
+    /// Put launchd's job for the agent back ("Restore Background Job", 0.4.2): its file as the
+    /// installer writes it, loaded (`WindowEffect.restoreAgentJob`).
+    case restoreAgentJob
     /// Quit these apps normally and open them again, so that they read the zone anew.
     case restartApps([BundleID])
     case runSelfTest
@@ -103,6 +106,9 @@ public enum WindowEffect: Equatable, Sendable {
     /// The agent looks at launchd's job for it again now (`AgentService.checkAgentJobAgain`).
     /// Answered with `.done`.
     case checkAgentJob
+    /// The agent puts launchd's job back (`AgentService.restoreAgentJob`, 0.4.2). Answered with
+    /// `.done` once the file is back, `.refused` otherwise (`WindowModel.restoreAnswer`).
+    case restoreAgentJob
     /// Quit these apps normally and open them again (no zone is handed to them: the system zone is
     /// what they read).
     case relaunch([BundleID])

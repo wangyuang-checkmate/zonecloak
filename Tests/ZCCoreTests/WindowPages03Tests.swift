@@ -231,9 +231,9 @@ final class WindowPages03Tests: XCTestCase {
             (.enableHelperInLoginItems, "helper", [.openSettings(.loginItems)]),
             (.enableAgentInLoginItems, "agent", [.openSettings(.loginItems)]),
             (.agentJobNotRunning, "agentjob", [.openSettings(.loginItems), .checkAgentJob]),
-            (.restoreAgentJob, "agentjobmissing", [.copy("curl -fsSL https://github.com/example/zonecloak/releases/download/v0.3.0/install.sh | bash"),
-                                                   .openApp(path: "/System/Applications/Utilities/Terminal.app"),
-                                                   .openURL("https://github.com/example/zonecloak/releases")]),
+            // 0.4.2: one click puts it back; the install command stays as the way round.
+            (.restoreAgentJob, "agentjobmissing", [.restoreAgentJob,
+                                                   .copy("curl -fsSL https://github.com/example/zonecloak/releases/download/v0.3.0/install.sh | bash")]),
             (.reinstall, "reinstall", [.openURL("https://github.com/example/zonecloak/releases")]),
             (.connectVPN, "connect", [client]),
             (.turnOnTUN, "tun", [client]),
@@ -265,6 +265,23 @@ final class WindowPages03Tests: XCTestCase {
         unknown.client = nil
         XCTAssertTrue(Page(input: unknown, ui: WindowUIState()).advice(.turnOnTUN).text.hasPrefix("Your VPN client: "))
         XCTAssertEqual(Page(input: unknown, ui: WindowUIState()).advice(.turnOnTUN).actions, [], "nothing to open")
+        // The job put back (0.4.2): its button first and prominent, with an id `debug press` can name.
+        let restore = page.advice(.restoreAgentJob)
+        XCTAssertEqual(restore.actions.map(\.id), ["overview.todo.agentjobmissing.restore", "overview.todo.agentjobmissing.copy"])
+        XCTAssertEqual(restore.actions.map(\.style), [.prominent, .normal])
+        XCTAssertEqual(restore.title, "ZoneCloak's background job is missing")
+        XCTAssertEqual(restore.actions.first?.title, "Restore Background Job")
+        XCTAssertFalse(restore.actions.contains { $0.action == .openApp(path: WindowModel.terminalPath) }, "no Terminal")
+        // A build with no install command to copy: the releases page in its place.
+        var devBuild = input
+        devBuild.version = "0.4.2-dev"
+        XCTAssertEqual(Page(input: devBuild, ui: WindowUIState()).advice(.restoreAgentJob).actions.map(\.action),
+                       [.restoreAgentJob, .openURL("https://github.com/example/zonecloak/releases")])
+        var chinese = input
+        chinese.language = .zhHans
+        let zh = Page(input: chinese, ui: WindowUIState()).advice(.restoreAgentJob)
+        XCTAssertEqual(zh.title, "后台任务不见了")
+        XCTAssertEqual(zh.actions.first?.title, "恢复后台任务")
         // Without a known releases page, reinstalling is said, not linked.
         unknown.repository = nil
         XCTAssertEqual(Page(input: unknown, ui: WindowUIState()).advice(.reinstall).actions, [])
@@ -382,6 +399,24 @@ final class WindowPages03Tests: XCTestCase {
         XCTAssertEqual(WindowSamples.page("loginNeedsApproval"), .overview)
         let made = try XCTUnwrap(WindowSamples.content("loginNeedsApproval", language: .en))
         XCTAssertEqual(made.control("overview.todo.agent.settings")?.action, .openSettings(.loginItems))
+    }
+
+    /// 0.4.2: the job really missing, on the Overview, with the button `debug press` names (ci/z3.sh z3_job_file).
+    func testTheMissingJobSampleHasTheRestoreButton() throws {
+        XCTAssertTrue(WindowSamples.names.contains("agentJobMissing"))
+        XCTAssertEqual(WindowSamples.page("agentJobMissing"), .overview)
+        let made = try XCTUnwrap(WindowSamples.content("agentJobMissing", language: .en))
+        let button = try XCTUnwrap(made.control("overview.todo.agentjobmissing.restore"))
+        XCTAssertEqual(button.action, .restoreAgentJob)
+        XCTAssertTrue(button.enabled)
+        let text = made.render().joined(separator: "\n")
+        XCTAssertTrue(text.contains("! ZoneCloak's background job is missing"), text)
+        XCTAssertTrue(text.contains("[Restore Background Job]"), text)
+        // The other samples of the job say nothing of a missing one.
+        for name in ["agentJobOff", "agentJobNotLoaded", "agentJobHandingOver", "configured"] {
+            let other = try XCTUnwrap(WindowSamples.content(name, language: .en)).render().joined(separator: "\n")
+            XCTAssertFalse(other.contains("background job is missing"), name)
+        }
     }
 
     func testTheExitZoneIsNamedOnlyOnceTheHelperConfirmedIt() {
