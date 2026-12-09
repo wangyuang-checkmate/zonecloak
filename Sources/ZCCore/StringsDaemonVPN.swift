@@ -14,92 +14,89 @@ extension Strings {
         // What to do
         case .dvConnectTitle: return ("连接 {client}", "Connect {client}")
         case .dvConnectText:
-            return ("{client} 没有连接，或者这台 Mac 的流量没有走它的隧道。请点“连接”；如果它已经显示为已连接，请在 {client} 里断开后再连接一次。",
-                    "{client} is not connected, or this Mac's traffic does not go through its tunnel. Press Connect; if it already shows as connected, disconnect and connect again in {client}.")
+            return ("{client} 未连接，或流量未经过它的隧道。请点按“连接”。如果已显示为已连接，请在 {client} 中断开后重新连接。",
+                    "{client} isn't connected, or your traffic isn't going through its tunnel. Click Connect. If it already shows as connected, disconnect and reconnect in {client}.")
         case .dvBtnConnect: return ("连接", "Connect")
-        case .dvExcludedTitle: return ("把 {apps} 从 {client} 的分流里移出", "Take {apps} out of split tunnelling in {client}")
+        case .dvExcludedTitle: return ("将 {apps} 移出 {client} 的分流", "Remove {apps} from Split Tunneling in {client}")
         case .dvExcludedText:
-            return ("{apps} 在 {client} 的分流里被排除了，它的流量不经过 VPN。请在 {client} 的“分流”设置里把它移出排除名单；在那之前，受保护的应用保持冻结。",
-                    "{apps} is excluded by split tunnelling in {client}: its traffic does not go through the VPN. Remove it from the excluded apps in {client}'s split tunnelling settings; until then the protected apps stay frozen.")
-        case .dvDNSTitle: return ("让 {client} 自己处理 DNS", "Let {client} handle DNS")
+            return ("{client} 的分流排除了 {apps}，其流量不经过 VPN。请在 {client} 的“分流”设置中取消排除。在此之前，受保护的 App 会保持暂停。",
+                    "{client} keeps {apps} out of the VPN with split tunneling. Remove the exclusion in {client}'s split tunneling settings. Until then, protected apps stay paused.")
+        case .dvDNSTitle: return ("让 {client} 处理 DNS", "Let {client} Handle DNS")
         case .dvDNSText:
-            return ("DNS 查询没有确定经过 VPN。请在 {client} 的设置里关掉“使用自定义 DNS 服务器”，并退出这台 Mac 上其他接管 DNS 的程序（广告过滤、本地 DNS 工具等）。不用在系统设置里手动填 DNS：{client} 会把它改回去。",
-                    "DNS queries are not known to go through the VPN. In {client}'s settings, turn off “Use custom DNS server”, and quit other programs on this Mac that take over DNS (ad blockers, local DNS tools). There is no need to enter a DNS server in System Settings: {client} sets it back.")
-        case .dvIPv6Title: return ("在 {client} 里打开 IPv6", "Turn on IPv6 in {client}")
+            return ("无法确认 DNS 查询经过 VPN。请在 {client} 设置中关闭“使用自定义 DNS 服务器”，并退出其他接管 DNS 的 App（如广告过滤或本地 DNS 工具）。无需在系统设置中手动填写 DNS，{client} 会将其改回。",
+                    "Your DNS queries may not go through the VPN. In {client}'s settings, turn off “Use custom DNS server”, then quit other apps that take over DNS, such as ad blockers. Don't set DNS manually in System Settings, because {client} resets it.")
+        case .dvIPv6Title: return ("在 {client} 中打开 IPv6", "Turn On IPv6 in {client}")
         case .dvIPv6Text:
-            return ("IPv6 流量没有经过 VPN，ZoneCloak 也没能在这个网络上关掉 IPv6。请在 {client} 的 VPN 设置里打开“启用 IPv6”，让 IPv6 也走隧道。",
-                    "IPv6 traffic does not go through the VPN, and ZoneCloak could not turn IPv6 off on this network. Turn on “Enable IPv6” in {client}'s VPN settings, so that IPv6 goes through the tunnel as well.")
-        case .dvNodeTitle: return ("在 {client} 里选定一个服务器", "Choose one server in {client}")
+            return ("IPv6 流量未经过 VPN，ZoneCloak 也无法在当前网络上关闭 IPv6。请在 {client} 的 VPN 设置中打开“启用 IPv6”，让 IPv6 流量也经由隧道。",
+                    "IPv6 traffic isn't going through the VPN, and ZoneCloak couldn't turn IPv6 off on this network. In {client}'s VPN settings, turn on “Enable IPv6” so IPv6 goes through the tunnel too.")
+        case .dvNodeTitle: return ("在 {client} 中选定服务器", "Choose a Single Server in {client}")
         case .dvNodeText:
-            return ("出口一直在变：在不同地区之间来回变化，或者每次检测时地址都不一样。请在 {client} 里选定一个具体的城市或服务器，不要只选国家。",
-                    "The exit keeps changing: between regions, or its address at every check. In {client}, choose one city or one server rather than a whole country.")
-        case .dvAnotherTitle: return ("在 {client} 里换一个服务器", "Choose another server in {client}")
+            return ("VPN 出口一直在变化。请在 {client} 中选定具体的城市或服务器，而不只是国家。",
+                    "Your VPN location keeps changing. In {client}, choose a specific city or server, not just a country.")
+        case .dvAnotherTitle: return ("在 {client} 中更换服务器", "Choose Another Server in {client}")
         case .dvAnotherText:
-            return ("这个出口没能定位：几个定位服务对它在哪个时区说法不一（一小时内不再为它查询，除非你点“立即检查”），或者经这个服务器联系不上它们。请在 {client} 里换一个服务器；“立即检查”会再问一次。手动设定时区不能让受保护的应用继续：它们只在测得的出口核实后运行。",
-                    "This exit could not be located: the location services did not agree on its zone (it is not looked up again for an hour unless you press Check Now), or could not be reached through this server. Choose another server in {client}; Check Now asks them again. Setting the zone by hand does not let the protected apps run: they run only once a measured exit is verified.")
-        case .dvNotTakenTitle: return ("重新连接 {client}，或换一个其他地区的服务器", "Reconnect {client}, or choose a server in another region")
+            return ("无法确定这个服务器的位置。请在 {client} 中更换服务器，然后点按“立即检查”。手动设定时区不会让 App 恢复运行，VPN 出口确认后才会恢复。",
+                    "ZoneCloak couldn't find where this server is. Choose another server in {client}, then click Check Now. Setting the time zone manually won't resume your apps. They resume only once your VPN location is verified.")
+        case .dvNotTakenTitle: return ("重新连接 {client}", "Reconnect {client}")
         case .dvNotTakenText:
-            return ("系统助手两次都没有接受测得的出口。最常见的原因：出口在这台 Mac 原来的时区里，而 {client} 自己报告的出口地址还没有和测到的地址对上。请在 {client} 里重新连接，再点“立即检查”；或者换一个其他地区的服务器。",
-                    "The system helper did not take the measured exit, twice. The usual reason: the exit is in this Mac's own time zone, and the exit address {client} reports itself has not matched the measured one yet. Reconnect in {client} and press Check Now, or choose a server in another region.")
+            return ("助手两次未接受 VPN 出口。常见于服务器与这台 Mac 原时区相同、而 {client} 尚未报告新地址时。请在 {client} 中重新连接后点按“立即检查”，或换用其他地区的服务器。",
+                    "The helper didn't accept your VPN location, twice. This usually happens when the server is in your Mac's own time zone and {client} hasn't reported the new address yet. Reconnect in {client} and click Check Now, or choose a server in another region.")
 
         // The error state (it blocks all traffic) and a state on its way that does not arrive
         case .dvOpenTitle: return ("打开 {client}", "Open {client}")
-        case .dvBlockingTitle: return ("{client} 正在拦截网络：请打开它查看", "{client} is blocking the network: open it")
+        case .dvBlockingTitle: return ("{client} 正在阻止网络连接", "{client} Is Blocking the Network")
         case .dvBlockingText:
-            return ("{client} 出错了，正在拦截这台 Mac 的全部网络流量。最常见的原因：还没有登录 {client} 的账户，或者找不到符合设置的服务器。请打开 {client}，按它的提示登录或换一个服务器位置，然后连接。在那之前，受保护的应用保持冻结。",
-                    "{client} ran into an error and is blocking all of this Mac's network traffic. The usual reasons: you are not logged in to a {client} account, or no server matches its settings. Open {client}, log in or choose another location as it asks, then connect. Until then the protected apps stay frozen.")
-        case .dvStuckTitle: return ("打开 {client} 看看", "Open {client} and have a look")
+            return ("{client} 出错，正在阻止所有网络连接，常见原因是未登录账户或找不到符合设置的服务器。请打开 {client}，按提示登录或更换位置后连接。在此之前，受保护的 App 会保持暂停。",
+                    "{client} has an error and is blocking all network traffic. Usually you're not logged in, or no server matches its settings. Open {client}, log in or choose another location, then connect. Until then, protected apps stay paused.")
+        case .dvStuckTitle: return ("{client} 连接卡住", "Check {client}")
         case .dvStuckText:
-            return ("{client} 停在“正在连接”或“正在断开”已经超过半分钟。请打开 {client} 看它的提示；如果它一直停在那里，先断开，再连接一次。",
-                    "{client} has been connecting or disconnecting for more than half a minute. Open {client} and see what it says; if it stays there, disconnect and connect again.")
+            return ("{client} 停在“正在连接”或“正在断开”已超过 30 秒。请打开 {client} 查看提示；如果一直如此，请断开后重新连接。",
+                    "{client} has been connecting or disconnecting for more than 30 seconds. Open {client} to see what's wrong. If it's still stuck, disconnect and reconnect.")
 
         // Why the apps are frozen, in this client's words
         case .dvRBlocking:
-            return ("{client} 出错了，正在拦截全部网络流量（例如没有登录账户，或找不到服务器）。",
-                    "{client} ran into an error and is blocking all network traffic (for example: not logged in, or no server found).")
-        case .dvRStuck:
-            return ("{client} 停在连接或断开的中途，已经超过半分钟。", "{client} has been stuck connecting or disconnecting for more than half a minute.")
-        case .dvRNotConnected: return ("{client} 没有连接。", "{client} is not connected.")
-        case .dvRChanging: return ("{client} 正在连接或断开，请稍等。", "{client} is connecting or disconnecting: one moment.")
-        case .dvRExcluded:
-            return ("有受保护的应用在 {client} 的分流里被排除了，它的流量不经过 VPN。",
-                    "A protected app is excluded by split tunnelling in {client}: its traffic does not go through the VPN.")
+            return ("{client} 出错，正在阻止所有网络连接（例如未登录账户或找不到服务器）。",
+                    "{client} has an error and is blocking all network traffic, for example because you're not logged in.")
+        case .dvRStuck: return ("{client} 连接或断开已卡住超过 30 秒。", "{client} has been stuck connecting or disconnecting for more than 30 seconds.")
+        case .dvRNotConnected: return ("{client} 未连接。", "{client} isn't connected.")
+        case .dvRChanging: return ("{client} 正在连接或断开，请稍候。", "{client} is connecting or disconnecting.")
+        case .dvRExcluded: return ("有受保护的 App 被 {client} 的分流排除，其流量不经过 VPN。", "{client} keeps a protected app out of the VPN with split tunneling.")
 
         // The client's section of the Overview
-        case .dvStateLabel: return ("状态", "State")
-        case .dvStCarrying: return ("已连接，这台 Mac 的流量走它的隧道", "Connected, and its tunnel carries this Mac's traffic")
-        case .dvStOtherRoute: return ("已连接，但这台 Mac 的流量走的不是它的隧道", "Connected, but this Mac's traffic does not leave by its tunnel")
-        case .dvStNoInterface: return ("已连接（没有读到隧道网卡）", "Connected (the tunnel's interface was not read)")
+        case .dvStateLabel: return ("状态", "Status")
+        case .dvStCarrying: return ("已连接", "Connected")
+        case .dvStOtherRoute: return ("已连接，但流量未经由其隧道", "Connected, but traffic isn't using it")
+        case .dvStNoInterface: return ("已连接（未读取到隧道网卡）", "Connected (tunnel interface not found)")
         case .dvStConnecting: return ("正在连接", "Connecting")
         case .dvStDisconnecting: return ("正在断开", "Disconnecting")
         case .dvStDisconnected: return ("未连接", "Not connected")
-        case .dvStError: return ("出错：隧道没能建立，正在拦截网络流量", "Error: no tunnel, and it is blocking network traffic")
-        case .dvStUnreadable: return ("读不到状态", "The state could not be read")
+        case .dvStError: return ("出错，正在阻止网络连接", "Error, blocking all traffic")
+        case .dvStUnreadable: return ("无法读取", "Can't be read")
         case .dvDNSLabel: return ("DNS", "DNS")
-        case .dvDNSForwarded: return ("由 {client} 转发进隧道", "Forwarded into the tunnel by {client}")
-        case .dvDNSNotConfirmed: return ("尚未确认经过 VPN", "Not confirmed to go through the VPN")
-        case .dvSplitLabel: return ("分流", "Split tunnelling")
-        case .dvSplitNone: return ("没有受保护的应用被排除", "No protected app is excluded")
-        case .dvSplitExcluded: return ("{apps} 被排除，不经过 VPN", "{apps} excluded: not through the VPN")
-        case .dvSplitUnverified: return ("未验证：读不到排除名单", "Not verified: the excluded apps could not be read")
+        case .dvDNSForwarded: return ("由 {client} 转发至隧道", "Forwarded into the tunnel by {client}")
+        case .dvDNSNotConfirmed: return ("未确认经过 VPN", "Not verified to use the VPN")
+        case .dvSplitLabel: return ("分流", "Split tunneling")
+        case .dvSplitNone: return ("未排除受保护的 App", "No protected apps excluded")
+        case .dvSplitExcluded: return ("{apps} 已被排除，不经过 VPN", "{apps} excluded from the VPN")
+        case .dvSplitUnverified: return ("无法读取排除列表", "Couldn't read the excluded apps")
         case .dvLockdownLabel: return ("锁定模式", "Lockdown mode")
-        case .dvLockdownOn: return ("已打开", "On")
-        case .dvLockdownOff: return ("未打开", "Off")
-        case .dvLockdownUnknown: return ("未知", "Not known")
+        case .dvLockdownOn: return ("已开启", "On")
+        case .dvLockdownOff: return ("未开启", "Off")
+        case .dvLockdownUnknown: return ("未知", "Unknown")
         case .dvLockdownSuggestion:
-            return ("建议打开 {client} 的“锁定模式”（Lockdown mode）：VPN 断开时，它会拦住这台 Mac 的全部流量，相当于断网保护。这只是建议，受保护的应用不依赖它。",
-                    "Consider turning on Lockdown mode in {client}: while the VPN is disconnected it blocks all of this Mac's traffic, as a kill switch does. This is a suggestion only; the protected apps do not depend on it.")
-        case .dvEvDaemonExit: return ("VPN 自己报告的出口地址与测到的一致", "The VPN's own reported exit address is the one measured")
+            return ("建议在 {client} 中打开“锁定模式”，VPN 断开时会阻止所有网络连接。",
+                    "Tip: Turn on Lockdown mode in {client} to block all traffic when the VPN disconnects.")
+        case .dvEvDaemonExit: return ("VPN 报告的出口地址与检测结果一致", "Exit address reported by the VPN matches")
 
         // The Apps page
-        case .dvAppExcluded: return ("在 {client} 的分流里被排除：流量不经过 VPN", "Excluded by split tunnelling in {client}: not through the VPN")
+        case .dvAppExcluded: return ("被 {client} 的分流排除，不经过 VPN", "Kept out of the VPN by split tunneling in {client}")
         case .dvAppsUnverified:
-            return ("未验证：读不到 {client} 的分流排除名单，无法确认这些应用的流量都经过 VPN。",
-                    "Not verified: the apps {client} excludes by split tunnelling could not be read, so it is not known that all of these apps go through the VPN.")
+            return ("无法读取 {client} 的分流排除列表，因此无法确认这些 App 都经过 VPN。",
+                    "Couldn't read {client}'s split tunneling list, so ZoneCloak can't verify that these apps use the VPN.")
 
         // After the Connect button
-        case .dvMsgConnectAsked: return ("已请 VPN 连接。", "Asked the VPN to connect.")
-        case .dvMsgConnectFailed: return ("没能让 VPN 连接，请打开它手动连接。", "The VPN could not be asked to connect. Open it and connect there.")
+        case .dvMsgConnectAsked: return ("已请求 VPN 连接。", "Asked the VPN to connect.")
+        case .dvMsgConnectFailed: return ("无法让 VPN 连接，请打开 VPN 手动连接。", "Couldn't connect the VPN. Open it and connect manually.")
 
         // The block of the self-test and of the report
         case .dvDiagTitle: return ("自带守护进程的 VPN：{client}", "VPN with its own daemon: {client}")
@@ -113,18 +110,15 @@ extension Strings {
         case .dvYes: return ("是", "yes")
         case .dvNo: return ("否", "no")
         case .dvUnknown: return ("未知", "unknown")
-        case .dvDiagSection: return ("VPN 客户端", "VPN client")
+        case .dvDiagSection: return ("VPN 客户端", "VPN Client")
 
         // The environment check, where its own words are those of another kind of client
-        case .dvEnvTunnel: return ("VPN：去往互联网的流量走隧道网卡。", "VPN: traffic to the internet goes through a tunnel interface.")
-        case .dvEnvConnect:
-            return ("在 {client} 里连接 VPN，让所有应用的流量都进入隧道。", "Connect the VPN in {client}, so that every app's traffic enters the tunnel.")
+        case .dvEnvTunnel: return ("VPN：流量经由隧道网卡。", "VPN: Traffic to the internet goes through a tunnel interface.")
+        case .dvEnvConnect: return ("在 {client} 中连接 VPN，让所有 App 的流量进入隧道。", "Connect the VPN in {client} so all apps' traffic goes through the tunnel.")
         case .dvEnvDNS:
-            return ("在 {client} 的设置里关掉“使用自定义 DNS 服务器”，并退出这台 Mac 上其他接管 DNS 的程序，让 DNS 由 {client} 转发进隧道。",
-                    "In {client}'s settings, turn off “Use custom DNS server”, and quit other programs on this Mac that take over DNS, so that {client} forwards DNS into the tunnel.")
-        case .dvEnvDNSOwned:
-            return ("DNS：系统的 DNS 查询由 {client} 在这台 Mac 上回答，并转发进它的隧道。",
-                    "DNS: the system's DNS queries are answered on this Mac by {client}, which forwards them into its tunnel.")
+            return ("在 {client} 设置中关闭“使用自定义 DNS 服务器”，并退出其他接管 DNS 的 App，让 {client} 将 DNS 转发至隧道。",
+                    "In {client}'s settings, turn off “Use custom DNS server” and quit other apps that take over DNS, so {client} forwards DNS into the tunnel.")
+        case .dvEnvDNSOwned: return ("DNS：系统 DNS 查询由 {client} 在本机处理并转发至隧道。", "DNS: {client} answers your Mac's DNS queries and forwards them into its tunnel.")
         default: return automation(key)
         }
     }

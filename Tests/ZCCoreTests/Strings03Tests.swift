@@ -9,7 +9,7 @@ final class Strings03Tests: XCTestCase {
     func testThe03KeysAreThere() {
         XCTAssertEqual(added.first, .hlConnectingTitle)
         XCTAssertGreaterThan(added.count, 200)
-        XCTAssertTrue(added.contains(.menuMoreToDo))
+        XCTAssertTrue(added.contains(.menuMoreIssues_other))
     }
 
     /// None of them names a zone, a city or an address: the window fills in only app names, a count
@@ -34,12 +34,12 @@ final class Strings03Tests: XCTestCase {
             .adRestartTitle: ["apps"], .btnOpenApp: ["app"], .appsFull: ["count"], .appsCannotProtect: ["app"],
             .confirmManualTitle: ["zone"], .clRead: ["mode", "tun"], .migOwnZone: ["app"], .migRealZone: ["app"],
             .migNotInstalled: ["app"], .migOutside: ["app"], .migVPNClient: ["app"], .migListFull: ["app"], .migUnusable: ["count"],
-            .menuWhy: ["kinds"], .menuMoreToDo: ["count"],
             // Updates (0.4.0): a version, or how long ago.
-            .updUpToDate: ["when"], .updCheckFailed: ["when"], .updAvailable: ["version"], .updNeedsNewerSystem: ["version"],
+            .updUpToDate: ["when"], .updAvailable: ["version"], .updNeedsNewerSystem: ["version"],
             .updDownloading: ["version"], .updDownloadFailed: ["version"], .updWaitingQuiet: ["version"], .updInstalling: ["version"],
             .updInstalled: ["version"], .updFailedSwap: ["version"], .updCardAvailableTitle: ["version"], .updNoticeAvailable: ["version"],
-            .updNoticeFailedSwap: ["version"], .updAgoMinutes: ["count"], .updAgoHours: ["count"], .updAgoDays: ["count"],
+            .updNoticeFailedSwap: ["version"], .updAgoMinutes_one: ["count"], .updAgoMinutes_other: ["count"], .updAgoHours_one: ["count"],
+            .updAgoHours_other: ["count"], .updAgoDays_one: ["count"], .updAgoDays_other: ["count"],
             .updFailedIncomplete: ["version"], .updFailedAppManagement: ["version"], .updFailedNotBack: ["version"],
             .updNoticeFailedAppManagement: ["version"], .updNoticeFailedIncomplete: ["version"], .updNoticeFailedNotBack: ["version"],
             .updCheckFailedNoRetry: ["when"], .updDownloadFailedManual: ["version"],
@@ -95,8 +95,10 @@ final class Strings03Tests: XCTestCase {
     /// Switching protection off leaves the time zone as it is (the switch says so); nothing else
     /// promises that it puts the real zone back. Only uninstalling does.
     func testWhatSwitchingOffDoesIsSaidTheSameEverywhere() {
-        XCTAssertTrue(Strings.text(.protectionOffDetail, .en).contains("the time zone is left as it is"))
-        XCTAssertTrue(Strings.text(.protectionOffDetail, .zhHans).contains("时区保持原样"))
+        for language in Language.allCases {
+            let off = Strings.text(.confirmOffText, language)
+            XCTAssertFalse(off.contains("time zone") || off.contains("时区"), off)
+        }
         for language in Language.allCases {
             let log = Strings.text(.chUnifiedLog, language)
             XCTAssertFalse(log.contains("switching protection off") || log.contains("关闭保护"), log)

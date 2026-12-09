@@ -112,7 +112,7 @@ final class AboutTests: XCTestCase {
     /// the code does not keep (see `docs/DESIGN.md`, "关于 ZoneCloak").
     func testThePrivacySummarySaysWhatLeavesTheMac() {
         let en = about(.en).privacy.joined(separator: "\n")
-        for word in ["no analytics", "IP services", "only while", "GitHub", "nothing that identifies this Mac", "DNS", "on this Mac"] {
+        for word in ["no analytics", "IP services", "only while", "GitHub", "nothing that identifies your Mac", "DNS", "on your Mac"] {
             XCTAssertTrue(en.contains(word), "English privacy text lacks '\(word)':\n\(en)")
         }
         let zh = about(.zhHans).privacy.joined(separator: "\n")

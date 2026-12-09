@@ -112,7 +112,7 @@ final class HelperUpdateJobTests: XCTestCase {
                 XCTAssertEqual(banner?.text, Strings.text(.updTestTrust, language))
             }
         }
-        XCTAssertEqual(Strings.text(.updTestTrust, .zhHans), "测试信任根已启用：这台 Mac 只应是测试机")
+        XCTAssertEqual(Strings.text(.updTestTrust, .zhHans), "测试信任根已启用，这台 Mac 应仅用于测试")
         let usual = WindowModel.build(WindowSamples.input(WindowSamples.helper()), ui: WindowUIState())
         XCTAssertFalse(usual.banners.contains { $0.id == "banner.testtrust" })
     }

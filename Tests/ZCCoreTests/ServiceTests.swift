@@ -169,8 +169,8 @@ final class ServiceTests: XCTestCase {
         boot()
         XCTAssertEqual(service.notices.count, 2)
         let status = ask(.status(json: false)).output
-        XCTAssertTrue(status.contains("config.json could not be read"), status)
-        XCTAssertTrue(status.contains("state.json could not be read"), status)
+        XCTAssertTrue(status.contains("config.json couldn't be read"), status)
+        XCTAssertTrue(status.contains("state.json couldn't be read"), status)
     }
 
     // MARK: Opening and restarting
@@ -388,7 +388,7 @@ final class ServiceTests: XCTestCase {
         _ = ask(.open(app: chrome, urls: [], restart: false))
         let restored = ask(.restore)
         XCTAssertEqual(restored.exitCode, 0)
-        XCTAssertTrue(restored.output.contains("1 change(s) undone"), restored.output)
+        XCTAssertTrue(restored.output.contains("changes undone: 1"), restored.output)
         XCTAssertTrue(restored.output.contains("still running with the disguised zone until they are quit: Chrome"), restored.output)
         XCTAssertNil(host.external[.loginItem])
         XCTAssertEqual(savedConfig()?.enabled, false)
@@ -403,7 +403,7 @@ final class ServiceTests: XCTestCase {
         host.external[.loginItem] = .string("changed by something else")
         let restored = ask(.restore)
         XCTAssertEqual(restored.exitCode, CLIExit.conflicts)
-        XCTAssertTrue(restored.output.contains("left alone (changed by someone else since): login item"), restored.output)
+        XCTAssertTrue(restored.output.contains("not undone, changed by something else since: login item"), restored.output)
         XCTAssertEqual(host.external[.loginItem], .string("changed by something else"))
     }
 
@@ -502,7 +502,7 @@ final class ServiceTests: XCTestCase {
         let quit = send(.quit(handover: false))
         XCTAssertEqual(answer(quit)?.exitCode, 0)
         XCTAssertEqual(answer(doctor)?.exitCode, CLIExit.error)
-        XCTAssertEqual(answer(doctor)?.output, "ZoneCloak is quitting; the request was not carried out")
+        XCTAssertEqual(answer(doctor)?.output, "ZoneCloak is quitting, so the request wasn't carried out")
         XCTAssertFalse(service.hasWaiters)
     }
 
@@ -565,7 +565,7 @@ final class ServiceTests: XCTestCase {
         var message = ""
         service.onMessage = { message = $0 }
         service.perform(.restoreAll)
-        XCTAssertTrue(message.contains("change(s) undone"), message)
+        XCTAssertTrue(message.contains("changes undone"), message)
         XCTAssertNil(host.external[.loginItem])
         let items = MenuModel.render(MenuModel.build(service.menuInput(), language: .en))
         XCTAssertFalse(items.contains("Scope"), "nothing is offered that has nothing behind it in this build")

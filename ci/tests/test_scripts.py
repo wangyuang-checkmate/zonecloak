@@ -2923,7 +2923,7 @@ class UninstallWithAppTests(UninstallTestCase):
                                                        "defaults read app.zonecloak.ZCProbe",
                                                        "defaults read app.zonecloak.ZCProbeSandboxed"])
         self.assertEqual(self.profiles(), profiles)
-        self.assertIn("2 change(s) undone", run.out)
+        self.assertIn("changes undone: 2", run.out)
         self.assertIn("ZoneCloak has been uninstalled.", run.out)
         self.assertIn("ZoneCloak 已卸载", run.out)
 
@@ -3034,12 +3034,12 @@ class UninstallWithAppTests(UninstallTestCase):
     def test_conflicts_stop_the_uninstall(self):
         self.before = snapshot(self.mac.root), snapshot(self.mac.home)
         run = self.uninstall(FAKE_RESTORE_EXIT="6",
-                             FAKE_RESTORE_OUTPUT="left alone (changed by someone else since): TZ in the login session")
+                             FAKE_RESTORE_OUTPUT="not undone, changed by something else since: TZ in the login session")
         self.assertEqual(run.code, 6)
         self.assertNothingRemoved()
         self.assertEqual(self.mac.running(), self.app)
         self.assertEqual(self.mac.calls("zonecloak "), ["zonecloak %s restore --wait" % NEW])     # not even asked to quit
-        self.assertIn("left alone (changed by someone else since): TZ in the login session", run.err)
+        self.assertIn("not undone, changed by something else since: TZ in the login session", run.err)
         self.assertIn("Nothing was removed.", run.err)
         self.assertIn("--force", run.err)
 
@@ -3063,11 +3063,11 @@ class UninstallWithAppTests(UninstallTestCase):
         self.mac.set_default("com.google.Chrome", "WebRtcIPHandling", "string", "disable_non_proxied_udp")
         self.mac.set_session_variable("TZ", "Asia/Tokyo")
         run = self.uninstall("--force", FAKE_RESTORE_EXIT="6",
-                             FAKE_RESTORE_OUTPUT="left alone (changed by someone else since): TZ in the login session")
+                             FAKE_RESTORE_OUTPUT="not undone, changed by something else since: TZ in the login session")
         self.assertEqual(run.code, 0, run.err)
         self.assertFalse(os.path.exists(self.app))
         self.assertFalse(os.path.exists(self.mac.state_dir))
-        self.assertIn("left alone (changed by someone else since): TZ in the login session", run.err)
+        self.assertIn("not undone, changed by something else since: TZ in the login session", run.err)
         self.assertIn("may be left behind", run.out)
         # What is still there is said, with the command for it, and not touched: the app knew
         # more about these than this script does, and left them alone.

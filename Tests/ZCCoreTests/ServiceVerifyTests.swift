@@ -201,7 +201,7 @@ final class ServiceVerifyTests: XCTestCase {
             arguments: ["open", "chrome"] + urls, store: store, version: "0.1.0", language: .en,
             now: { now }, sleep: { _ in }, startApp: { started += 1; return false },
             restoreOffline: { _ in CLIResponse(id: "", exitCode: 0, output: "") }))
-        XCTAssertNotEqual(result.output, "ZoneCloak did not answer",
+        XCTAssertNotEqual(result.output, "ZoneCloak isn't responding",
                           "exit \(result.exitCode): the request was never sent (it is too large with the real time stamp), "
                           + "and the command line says that the app did not answer; the app was started \(started) times")
     }

@@ -200,7 +200,7 @@ z3_mullvad_disconnected() {
   mv_window_says disconnected 90 overview "Connect Mullvad VPN" || bad=1
   # The reason is the helper's (its lock's clientTunOff), one round trip after the agent's own
   # advice above: waited for, not read from the dump that first showed the advice.
-  mv_window_says disconnected 30 overview "Mullvad VPN is not connected." || bad=1
+  mv_window_says disconnected 30 overview "Mullvad VPN isn't connected." || bad=1
   if grep -q -i "fake-IP" "$data/z3-mullvad-disconnected-overview.txt"; then echo "the window gives fake-IP advice for Mullvad"; bad=1; fi
   "$zc" doctor >"$data/z3-mullvad-doctor.txt" 2>&1
   mv_window_says disconnected-check 60 check "VPN with its own daemon: Mullvad VPN" || bad=1
@@ -271,7 +271,7 @@ z3_mullvad_error() {
   bounded 20 "$mv_cli" connect >/dev/null 2>&1
   mv_wait_state error 30 error || bad=1
   if [ "$bad" -eq 0 ]; then
-    mv_window_says error 30 overview "Mullvad VPN is blocking the network: open it" || bad=1
+    mv_window_says error 30 overview "Mullvad VPN Is Blocking the Network" || bad=1
     mv_dns_reason 30 mullvad-error || { echo "in the error state the helper counts the daemon's DNS as through the VPN"; bad=1; }
     wait_protected stopped 10 mullvad-error || bad=1
   fi

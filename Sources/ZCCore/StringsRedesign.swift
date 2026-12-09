@@ -29,7 +29,7 @@ extension Strings {
         case .ovZoneLabel: return ("时区", "Time zone")
         case .ovZoneFollows: return ("跟随 VPN 出口", "Follows VPN location")
         case .ovZoneManual: return ("手动：{city}", "Manual: {city}")
-        case .ovZoneStopped: return ("已停止跟随", "Stopped following")
+        case .ovZoneStopped: return ("已暂停跟随", "Following paused")
         case .ovZoneIDLabel: return ("时区 ID", "Time zone ID")
         case .fixesSummary: return ("已启用 {done} 项（共 {total} 项）", "{done} of {total} applied")
         case .hlChooseAppsTitle: return ("选择要保护的 App", "Choose Apps to Protect")

@@ -14,8 +14,8 @@ extension Strings {
         switch key {
         case .updSection: return ("软件更新", "Software Update")
         case .updAbout:
-            return ("新版本从 GitHub 获取，请求里不带任何能认出这台 Mac 的信息。安装之前，系统助手会核对它确实是公开发布的那一份构建；核对不过就不安装。安装不需要输入密码。",
-                    "New versions come from GitHub; the request carries nothing that identifies this Mac. Before anything is installed, the system helper checks that it is exactly the build that was published, and installs nothing that is not. Installing asks for no password.")
+            return ("从 GitHub 下载并校验签名，不发送可识别这台 Mac 的信息。安装无需密码。",
+                    "Updates are downloaded from GitHub and verified before they're installed. No password is needed.")
         case .updModeTitle: return ("有新版本时", "When an update is available")
         case .updModeAutomatic: return ("自动安装", "Install automatically")
         case .updModeNotify: return ("通知我", "Notify me")
@@ -23,95 +23,105 @@ extension Strings {
         case .updCheckNow: return ("立即检查", "Check Now")
         case .updInstall: return ("安装", "Install")
         case .updStatusLabel: return ("状态", "Status")
-        case .updNoRepository: return ("这个版本没有注明发布位置，无法检查更新", "This build does not say where it was published, so it cannot check for updates")
-        case .updNever: return ("还没有检查过", "Not checked yet")
+        case .updNoRepository: return ("此版本未注明发布位置，无法检查更新", "This build doesn't say where it's published, so it can't check for updates")
+        case .updNever: return ("尚未检查", "Not checked yet")
         case .updChecking: return ("正在检查…", "Checking…")
-        case .updUpToDate: return ("已是最新版本（{when}检查）", "Up to date (checked {when})")
-        case .updCheckFailed: return ("没能检查更新（{when}），稍后会再试", "Could not check for updates ({when}); it will be tried again later")
+        case .updUpToDate: return ("已是最新版本 · {when}检查", "Up to date · Checked {when}")
+        case .updCheckFailed: return ("无法检查更新，稍后将自动重试", "Couldn't check for updates. ZoneCloak will try again later.")
         case .updAvailable: return ("有新版本 {version}", "Version {version} is available")
-        case .updNeedsNewerSystem: return ("新版本 {version} 需要更新的 macOS，这台 Mac 装不了", "Version {version} needs a newer macOS than this Mac has")
+        case .updNeedsNewerSystem: return ("{version} 需要更新版本的 macOS", "Version {version} requires a newer version of macOS")
         case .updDownloading: return ("正在下载 {version}…", "Downloading {version}…")
-        case .updDownloadFailed: return ("没能下载 {version}，稍后会再试", "Could not download {version}; it will be tried again later")
-        case .updWaitingQuiet: return ("{version} 已下载，等你暂时不用电脑时安装", "{version} is downloaded and will be installed when the Mac is not in use")
-        case .updInstalling: return ("正在安装 {version}…受保护的应用会暂停十几秒", "Installing {version}… Protected apps pause for some seconds")
+        case .updDownloadFailed: return ("无法下载 {version}，稍后将自动重试", "Couldn't download {version}. ZoneCloak will try again later.")
+        case .updWaitingQuiet: return ("{version} 已下载，将在你空闲时安装", "{version} is downloaded and installs when your Mac is idle")
+        case .updInstalling: return ("正在安装 {version}…受保护的 App 会短暂暂停", "Installing {version}… Protected apps pause briefly.")
         case .updInstalled: return ("已更新到 {version}", "Updated to {version}")
-        case .updFailedProvenance: return ("这个更新与已发布的构建不符，没有安装", "This update does not match the published build. It was not installed")
+        case .updFailedProvenance: return ("此更新与已发布的版本不符，未安装", "This update doesn't match the published build, so it wasn't installed")
         case .updFailedNotApplicable:
-            return ("这个更新不比现在安装的版本新，或者不是正式版，没有安装", "This update is not newer than the installed version, or is not a release. It was not installed")
-        case .updFailedLocal: return ("这台 Mac 上出了问题，更新没有安装；现在的版本没有变化", "Something went wrong on this Mac and the update was not installed. The installed version is unchanged")
+            return ("此更新不比当前版本新，或不是正式版本，未安装",
+                    "This update isn't newer than the installed version or isn't a release, so it wasn't installed")
+        case .updFailedLocal:
+            return ("这台 Mac 上出现问题，更新未安装，当前版本不变",
+                    "Something went wrong on this Mac, so the update wasn't installed. Your current version is unchanged")
         case .updFailedSwap:
-            return ("没能装上 {version}，已退回原来的版本。可以在“终端”里运行下面这条命令来更新：",
-                    "Version {version} could not be put in place, and the previous version is back. You can update by running this command in Terminal:")
-        case .updFailedSwapNoCommand: return ("没能装上新版本，已退回原来的版本", "The new version could not be put in place, and the previous version is back")
-        case .updNoTunnelNote: return ("现在没有连 VPN：自动检查和下载会等连上以后再进行", "The VPN is not connected: automatic checks and downloads wait until it is")
-        case .updConfirmCheckTitle: return ("不经过 VPN 检查更新？", "Check without the VPN?")
-        case .updConfirmInstallTitle: return ("不经过 VPN 下载更新？", "Download without the VPN?")
-        case .updConfirmOffVPNText: return ("这次请求不会经过 VPN，GitHub 会看到你真实的网络地址。", "This request goes out without the VPN: GitHub sees your address.")
+            return ("无法安装 {version}，当前版本仍在运行。如需手动更新，请在终端中运行以下命令：",
+                    "Couldn't install {version}. Your current version is still running. To update manually, run this command in Terminal:")
+        case .updFailedSwapNoCommand: return ("无法安装新版本，当前版本仍在运行", "Couldn't install the new version. Your current version is still running")
+        case .updNoTunnelNote: return ("VPN 未连接，自动检查和下载将在连接后进行", "The VPN isn't connected. Automatic checks and downloads wait until it is")
+        case .updConfirmCheckTitle: return ("不经 VPN 检查更新？", "Check Without the VPN?")
+        case .updConfirmInstallTitle: return ("不经 VPN 下载更新？", "Download Without the VPN?")
+        case .updConfirmOffVPNText:
+            return ("此请求不经过 VPN，GitHub 会看到你的真实 IP 地址。",
+                    "This request won't go through the VPN, so GitHub will see your real IP address.")
         // Said for DNS outside the tunnel and for DNS that cannot be told (`UpdateDNSGate`: no
         // resolver read, no word from the helper): "cannot confirm" is true of both.
         case .updConfirmDNSOffVPNText:
-            return ("VPN 已连接，但无法确认这台 Mac 的 DNS 经过 VPN：你所在网络的 DNS 可能会看到这台 Mac 在访问 GitHub。",
-                    "The VPN is connected, but ZoneCloak cannot confirm that this Mac's DNS goes through it: the DNS of your network may see that this Mac contacts GitHub.")
+            return ("VPN 已连接，但无法确认 DNS 经过 VPN。你所在网络的 DNS 可能会看到这台 Mac 在访问 GitHub。",
+                    "The VPN is connected, but ZoneCloak can't confirm that your DNS goes through it. Your network's DNS may see that your Mac contacts GitHub.")
         case .updNoDNSTunnelNote:
-            return ("无法确认这台 Mac 的 DNS 经过 VPN：自动检查和下载会等确认以后再进行",
-                    "ZoneCloak cannot confirm that this Mac's DNS goes through the VPN: automatic checks and downloads wait until it can")
+            return ("无法确认 DNS 经过 VPN，自动检查和下载将在确认后进行",
+                    "ZoneCloak can't confirm that your DNS goes through the VPN. Automatic checks and downloads wait until it can")
         case .updCliNeedsWindowDNS:
-            return ("无法确认这台 Mac 的 DNS 经过 VPN，这次请求要查的地址可能会被你所在网络的 DNS 看到。请在 ZoneCloak 窗口的“设置”页里操作并确认。",
-                    "ZoneCloak cannot confirm that this Mac's DNS goes through the VPN, so the DNS of your network may see this request's lookup. Use the Settings page of the ZoneCloak window and confirm there.")
+            return ("无法确认 DNS 经过 VPN，你所在网络的 DNS 可能会看到此请求。请在 ZoneCloak 的“设置”中确认。",
+                    "ZoneCloak can't confirm that your DNS goes through the VPN, so your network's DNS may see this request. Confirm it in ZoneCloak Settings.")
         case .updConfirmContinue: return ("继续", "Continue")
-        case .updCardAvailableTitle: return ("有新版本 {version}", "Version {version} is available")
+        case .updCardAvailableTitle: return ("有新版本 {version}", "Version {version} Is Available")
         case .updCardAvailableText:
-            return ("点“安装”后会下载并装上，受保护的应用会暂停十几秒。不需要输入密码。", "Install downloads it and puts it in place; protected apps pause for some seconds. No password is asked.")
-        case .updCardFailedTitle: return ("更新没有装上", "The update was not installed")
-        case .updNoticeAvailable: return ("ZoneCloak {version} 可以安装了。打开 ZoneCloak 的窗口，点“安装”。", "ZoneCloak {version} is available. Open the ZoneCloak window and click Install.")
-        case .updNoticeFailedSwap: return ("没能装上 {version}，已退回原来的版本。打开 ZoneCloak 的窗口查看。", "Version {version} could not be put in place, and the previous version is back. Open the ZoneCloak window for more.")
+            return ("点按“安装”即可下载并安装，受保护的 App 会短暂暂停。无需密码。",
+                    "Click Install to download and install it. Protected apps pause briefly, and no password is needed.")
+        case .updCardFailedTitle: return ("更新未安装", "Update Not Installed")
+        case .updNoticeAvailable:
+            return ("ZoneCloak {version} 可以安装了。在 ZoneCloak 中点按“安装”。",
+                    "ZoneCloak {version} is available. Open ZoneCloak and click Install.")
+        case .updNoticeFailedSwap:
+            return ("无法安装 {version}，当前版本仍在运行。打开 ZoneCloak 查看详情。",
+                    "Couldn't install {version}. Your current version is still running. Open ZoneCloak for details.")
         case .updAgoNow: return ("刚刚", "just now")
-        case .updAgoMinutes: return ("{count} 分钟前", "{count} min ago")
-        case .updAgoHours: return ("{count} 小时前", "{count} h ago")
-        case .updAgoDays: return ("{count} 天前", "{count} d ago")
-        case .updMsgBusy: return ("正在进行中，请稍等", "Already under way; one moment")
-        case .updMsgNothingToInstall: return ("没有可以安装的新版本", "There is no new version to install")
+        case .updAgoMinutes_one: return ("{count} 分钟前", "{count} minute ago")
+        case .updAgoMinutes_other: return ("{count} 分钟前", "{count} minutes ago")
+        case .updAgoHours_one: return ("{count} 小时前", "{count} hour ago")
+        case .updAgoHours_other: return ("{count} 小时前", "{count} hours ago")
+        case .updAgoDays_one: return ("{count} 天前", "{count} day ago")
+        case .updAgoDays_other: return ("{count} 天前", "{count} days ago")
+        case .updMsgBusy: return ("正在进行中，请稍候", "Already in progress")
+        case .updMsgNothingToInstall: return ("没有可安装的新版本", "There's no update to install")
         case .updFailedIncomplete:
-            return ("没能装上 {version}，原来的版本也没能完全恢复。请在“终端”里运行下面这条命令重新安装：",
-                    "Version {version} could not be put in place, and the previous version could not be fully restored. Install again by running this command in Terminal:")
+            return ("无法安装 {version}，且未能完全恢复当前版本。请在终端中运行以下命令重新安装：",
+                    "Couldn't install {version}, and your current version couldn't be fully restored. To reinstall, run this command in Terminal:")
         case .updFailedIncompleteNoCommand:
-            return ("没能装上新版本，原来的版本也没能完全恢复。请重新安装 ZoneCloak。",
-                    "The new version could not be put in place, and the previous version could not be fully restored. Please install ZoneCloak again.")
-        case .updMsgRouteChanged:
-            return ("VPN 刚刚断开了，这次没有发出请求。要继续，请再点一次。", "The VPN has just disconnected, so nothing was sent. Click again to go on.")
+            return ("无法安装新版本，且未能完全恢复当前版本。请重新安装 ZoneCloak。",
+                    "Couldn't install the new version, and your current version couldn't be fully restored. Reinstall ZoneCloak.")
+        case .updMsgRouteChanged: return ("VPN 刚刚断开，未发送请求。如需继续，请再点按一次。", "The VPN just disconnected, so nothing was sent. To continue, click again.")
         case .updCliNeedsWindow:
-            return ("现在没有连 VPN，这次请求不会经过 VPN。请在 ZoneCloak 窗口的“设置”页里操作并确认。",
-                    "The VPN is not connected, so this request would go out without it. Use the Settings page of the ZoneCloak window and confirm there.")
-        case .updCliCheckStarted: return ("已开始检查更新", "Checking for updates")
-        case .updCliInstallStarted: return ("已开始安装更新", "Installing the update")
+            return ("VPN 未连接，此请求将不经过 VPN。请在 ZoneCloak 的“设置”中确认。",
+                    "The VPN isn't connected, so this request wouldn't go through it. Confirm it in ZoneCloak Settings.")
+        case .updCliCheckStarted: return ("正在检查更新", "Checking for updates")
+        case .updCliInstallStarted: return ("正在安装更新", "Installing the update")
         case .updCliUsage: return ("用法：zonecloak update [check|install|status]", "usage: zonecloak update [check|install|status]")
-        case .updFailedSystemTooOld:
-            return ("这个更新需要更新版本的 macOS，这台 Mac 装不了，没有安装", "This update needs a newer version of macOS than this Mac has. It was not installed")
+        case .updFailedSystemTooOld: return ("此更新需要更新版本的 macOS，未安装", "This update requires a newer version of macOS, so it wasn't installed")
         case .updFailedAppManagement:
-            return ("macOS 的“App 管理”不允许替换 ZoneCloak，没能装上 {version}，已退回原来的版本，它会继续运行。可以在“终端”里运行下面这条命令来更新：",
-                    "macOS \"App Management\" did not allow ZoneCloak to be replaced, so version {version} was not put in place, and the previous version is back and keeps running. You can update by running this command in Terminal:")
+            return ("macOS 的“App 管理”不允许替换 ZoneCloak，无法安装 {version}，当前版本仍在运行。如需手动更新，请在终端中运行以下命令：",
+                    "macOS App Management didn't allow ZoneCloak to be replaced, so {version} wasn't installed. Your current version is still running. To update manually, run this command in Terminal:")
         case .updFailedAppManagementNoCommand:
-            return ("macOS 的“App 管理”不允许替换 ZoneCloak，没能装上新版本，已退回原来的版本，它会继续运行",
-                    "macOS \"App Management\" did not allow ZoneCloak to be replaced, so the new version was not put in place, and the previous version is back and keeps running")
+            return ("macOS 的“App 管理”不允许替换 ZoneCloak，无法安装新版本，当前版本仍在运行",
+                    "macOS App Management didn't allow ZoneCloak to be replaced, so the new version wasn't installed. Your current version is still running")
         case .updFailedNotBack:
-            return ("没能装上 {version}，也不能确定原来的版本已完全恢复。请在“终端”里运行下面这条命令重新安装：",
-                    "Version {version} could not be put in place, and it is not certain that the previous version was fully restored. Install again by running this command in Terminal:")
+            return ("无法安装 {version}，也无法确定当前版本已完全恢复。请在终端中运行以下命令重新安装：",
+                    "Couldn't install {version}, and ZoneCloak can't tell whether your current version was fully restored. To reinstall, run this command in Terminal:")
         case .updFailedNotBackNoCommand:
-            return ("没能装上新版本，也不能确定原来的版本已完全恢复。请重新安装 ZoneCloak。",
-                    "The new version could not be put in place, and it is not certain that the previous version was fully restored. Please install ZoneCloak again.")
+            return ("无法安装新版本，也无法确定当前版本已完全恢复。请重新安装 ZoneCloak。",
+                    "Couldn't install the new version, and ZoneCloak can't tell whether your current version was fully restored. Reinstall ZoneCloak.")
         case .updNoticeFailedAppManagement:
-            return ("macOS 的“App 管理”不允许替换 ZoneCloak，没能装上 {version}，已退回原来的版本。打开 ZoneCloak 的窗口查看。",
-                    "macOS \"App Management\" did not allow ZoneCloak to be replaced: version {version} was not put in place, and the previous version is back. Open the ZoneCloak window for more.")
+            return ("macOS 的“App 管理”不允许替换 ZoneCloak，无法安装 {version}，当前版本仍在运行。打开 ZoneCloak 查看详情。",
+                    "macOS App Management didn't allow ZoneCloak to be replaced, so {version} wasn't installed. Your current version is still running. Open ZoneCloak for details.")
         case .updNoticeFailedIncomplete:
-            return ("没能装上 {version}，原来的版本也没能完全恢复。打开 ZoneCloak 的窗口查看。",
-                    "Version {version} could not be put in place, and the previous version could not be fully restored. Open the ZoneCloak window for more.")
+            return ("无法安装 {version}，且未能完全恢复当前版本。打开 ZoneCloak 查看详情。",
+                    "Couldn't install {version}, and your current version couldn't be fully restored. Open ZoneCloak for details.")
         case .updNoticeFailedNotBack:
-            return ("没能装上 {version}，也不能确定原来的版本已完全恢复。打开 ZoneCloak 的窗口查看。",
-                    "Version {version} could not be put in place, and it is not certain that the previous version was fully restored. Open the ZoneCloak window for more.")
-        case .updCheckFailedNoRetry: return ("没能检查更新（{when}）", "Could not check for updates ({when})")
-        case .updDownloadFailedManual: return ("没能下载 {version}。要重新下载，请点“安装”", "Could not download {version}. To download it again, click Install")
-        case .updTestTrust:
-            return ("测试信任根已启用：这台 Mac 只应是测试机", "A test trust root is in use: this Mac should only be a test machine")
+            return ("无法安装 {version}，也无法确定当前版本已完全恢复。打开 ZoneCloak 查看详情。",
+                    "Couldn't install {version}, and ZoneCloak can't tell whether your current version was fully restored. Open ZoneCloak for details.")
+        case .updCheckFailedNoRetry: return ("无法检查更新（{when}）", "Couldn't check for updates ({when})")
+        case .updDownloadFailedManual: return ("无法下载 {version}。如需重新下载，请点按“安装”", "Couldn't download {version}. To try again, click Install")
+        case .updTestTrust: return ("测试信任根已启用，这台 Mac 应仅用于测试", "A test trust root is in use. Use this Mac for testing only.")
         default: return daemonVPN(key)
         }
     }

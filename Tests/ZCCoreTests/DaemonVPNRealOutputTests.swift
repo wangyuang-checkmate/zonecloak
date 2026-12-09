@@ -217,13 +217,12 @@ final class DaemonVPNRealOutputTests: XCTestCase {
         ui.page = .overview
         let zh = WindowModel.build(mac.window(.zhHans), ui: ui).render()
         let en = WindowModel.build(mac.window(.en), ui: ui).render()
-        XCTAssertTrue(zh.contains("! Mullvad VPN 正在拦截网络：请打开它查看"), zh.joined(separator: "\n"))
-        XCTAssertTrue(zh.contains { $0.contains("没有登录") && $0.contains("服务器") && $0.contains("打开 Mullvad VPN") })
-        XCTAssertTrue(en.contains("! Mullvad VPN is blocking the network: open it"), en.joined(separator: "\n"))
+        XCTAssertTrue(zh.contains("! Mullvad VPN 正在阻止网络连接"), zh.joined(separator: "\n"))
+        XCTAssertTrue(zh.contains { $0.contains("未登录") && $0.contains("服务器") && $0.contains("打开 Mullvad VPN") })
+        XCTAssertTrue(en.contains("! Mullvad VPN Is Blocking the Network"), en.joined(separator: "\n"))
         XCTAssertTrue(en.contains { $0.contains("not logged in") && $0.contains("server") })
-        XCTAssertTrue(zh.contains("  Mullvad VPN 出错了，正在拦截全部网络流量（例如没有登录账户，或找不到服务器）。"))
-        XCTAssertTrue(en.contains("  Mullvad VPN ran into an error and is blocking all network traffic (for example: not logged in, "
-            + "or no server found)."))
+        XCTAssertTrue(zh.contains("  Mullvad VPN 出错，正在阻止所有网络连接（例如未登录账户或找不到服务器）。"))
+        XCTAssertTrue(en.contains("  Mullvad VPN has an error and is blocking all network traffic, for example because you're not logged in."))
         // The step is to open it: connecting again is what put it there.
         XCTAssertTrue(en.contains("  [Open Mullvad VPN]"))
         XCTAssertFalse(en.contains { $0.contains("[Connect]") })
@@ -242,10 +241,10 @@ final class DaemonVPNRealOutputTests: XCTestCase {
             ui.page = .overview
             let zh = WindowModel.build(mac.window(.zhHans), ui: ui).render()
             let en = WindowModel.build(mac.window(.en), ui: ui).render()
-            XCTAssertTrue(zh.contains("! 打开 Mullvad VPN 看看"), zh.joined(separator: "\n"))
-            XCTAssertTrue(en.contains("! Open Mullvad VPN and have a look"), en.joined(separator: "\n"))
-            XCTAssertTrue(zh.contains("  Mullvad VPN 停在连接或断开的中途，已经超过半分钟。"))
-            XCTAssertTrue(en.contains("  Mullvad VPN has been stuck connecting or disconnecting for more than half a minute."))
+            XCTAssertTrue(zh.contains("! Mullvad VPN 连接卡住"), zh.joined(separator: "\n"))
+            XCTAssertTrue(en.contains("! Check Mullvad VPN"), en.joined(separator: "\n"))
+            XCTAssertTrue(zh.contains("  Mullvad VPN 连接或断开已卡住超过 30 秒。"))
+            XCTAssertTrue(en.contains("  Mullvad VPN has been stuck connecting or disconnecting for more than 30 seconds."))
             // It arrives: the step goes, and the apps run.
             mac.connect()
             mac.advance(60)

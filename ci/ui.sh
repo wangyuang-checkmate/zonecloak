@@ -477,7 +477,8 @@ s_scene_without_helper() {
   page_has "$not_installed" || return 1
   s_not_waiting_for_a_helper || return 1
   # No helper that freezes, nothing to uninstall, no launchd job that starts the app again.
-  if grep -q -e "freezes the protected apps" -e "uninstall.sh" -e "uninstall command" -e "Uninstalling puts back" -e "starts ZoneCloak again" "$page"; then
+  if grep -q -e "freezes the protected apps" -e "uninstall.sh" -e "uninstall command" -e "Uninstalling puts back" -e "starts ZoneCloak again" \
+       -e "removes ZoneCloak Helper" -e "reopens automatically" "$page"; then
     echo "the Settings of a copy that was never installed show what only an installed copy has:"; cat "$page"; return 1
   fi
   # The helper alone switches the protection: without one the switch is not there to press.
@@ -490,7 +491,7 @@ s_scene_without_helper() {
 # For s_scene_without_helper: the page just read does not tell a copy that was never installed
 # to wait for the answer of a helper it does not have.
 s_not_waiting_for_a_helper() {
-  if grep -q -e "has not answered yet" -e "does not answer" "$data/ui-$id-page.txt"; then
+  if grep -q -e "has not answered yet" -e "does not answer" -e "isn't responding" "$data/ui-$id-page.txt"; then
     echo "a copy that was never installed waits for a system helper that does not exist:"; cat "$data/ui-$id-page.txt"; return 1
   fi
 }
@@ -506,7 +507,7 @@ s_scene_environment() {
   window scene-environment >/dev/null || return 1
   press check.env.copy || return 1
   pbpaste >"$data/ui-$id-copied-environment.txt" 2>&1
-  grep -q "environment check" "$data/ui-$id-copied-environment.txt" \
+  grep -q "leak test" "$data/ui-$id-copied-environment.txt" \
     || { echo "the report is not on the clipboard:"; head -n 5 "$data/ui-$id-copied-environment.txt"; return 1; }
   page_has "cleared after 60 seconds" || return 1
   press message.dismiss || return 1

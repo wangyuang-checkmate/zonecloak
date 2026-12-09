@@ -71,9 +71,9 @@ final class WindowReview031Tests: XCTestCase {
         }
         // In both languages: this copy is not protected, and one copy per app is all the list takes.
         let english = Strings.template(.appsOtherCopyProtected, .en)
-        XCTAssertTrue(english.contains("not protected") && english.contains("one copy"), english)
+        XCTAssertTrue(english.contains("isn't protected") && english.contains("one copy"), english)
         let chinese = Strings.template(.appsOtherCopyProtected, .zhHans)
-        XCTAssertTrue(chinese.contains("没有受到保护") && chinese.contains("一份"), chinese)
+        XCTAssertTrue(chinese.contains("未受保护") && chinese.contains("一个副本"), chinese)
     }
 
     /// The path rule comes first: a copy in Downloads or on a mounted disk image cannot be
@@ -257,7 +257,7 @@ final class WindowReview031Tests: XCTestCase {
             XCTAssertNil(made.sections.first { $0.id == "settings.quit" }?.footnote)
             XCTAssertNil(made.control("settings.uninstall.show"))
             let all = text(made)
-            for absent in [Strings.text(.protectionOffDetail, language), Strings.text(.protectionToggle, language), Strings.text(.quitAbout, language),
+            for absent in [Strings.text(.protectionToggle, language), Strings.text(.quitAbout, language),
                            Strings.text(.uninstallText, language), Strings.text(.uninstallElsewhere, language),
                            Strings.text(.regionNote, language), "curl ", "uninstall.sh", "starts ZoneCloak again", "重新启动"] {
                 XCTAssertFalse(all.contains(absent), "\(language): \(absent)\n\(all)")
@@ -352,7 +352,7 @@ final class WindowReview031Tests: XCTestCase {
     /// show (a -dev build, or one that does not say where it was published) does not speak of a
     /// command below or of copying one.
     func testTheInstallTextsSpeakOfACommandOnlyWhereOneIsShown() throws {
-        let pointing = ["command below", "Copy the install command", "下面的安装命令", "拷贝安装命令"]
+        let pointing = ["command below", "Copy the install command", "下面的安装命令", "拷贝安装命令", "以下命令", "Run the install command"]
         for language in Language.allCases {
             // A release: the command, a way to copy it, Terminal, the releases page.
             let release = notInstalled(version: "0.3.1", repository: "example/zonecloak", language)
@@ -396,8 +396,8 @@ final class WindowReview031Tests: XCTestCase {
     /// itself and the installed ZoneCloak opens its window. Quitting it by hand is not asked for,
     /// and nothing says the window of this copy "opens by itself".
     func testTheInstallTextsSayThisCopyHandsOverByItself() {
-        let handsOver: [Language: [String]] = [.en: ["quits by itself", "installed ZoneCloak", "Terminal"],
-                                               .zhHans: ["自己退出", "装好的 ZoneCloak", "终端"]]
+        let handsOver: [Language: [String]] = [.en: ["this copy quits", "the installed one opens", "Terminal"],
+                                               .zhHans: ["自动退出", "已安装的 ZoneCloak", "终端"]]
         for language in Language.allCases {
             // What comes after the installation is behind the card's ⓘ (0.4.3): the header and the
             // card's one line say what to do.

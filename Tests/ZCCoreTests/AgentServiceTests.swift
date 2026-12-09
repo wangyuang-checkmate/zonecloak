@@ -491,7 +491,7 @@ final class AgentServiceTests: XCTestCase {
         let answer = AgentService.restoreOffline(store: store, host: host, language: .en, now: host.wall)
         XCTAssertEqual(answer.exitCode, CLIExit.ok)
         XCTAssertEqual(host.region, "zh-Hans_CN")
-        XCTAssertTrue(answer.output.contains("1 change"))
+        XCTAssertTrue(answer.output.contains("undone: 1"))
         XCTAssertTrue(answer.output.contains("uninstaller"))
         XCTAssertTrue(store.loadAgentState(now: host.wall).fixes.record.entries.isEmpty)
         // The user changed it since: theirs stays, and the answer says so.

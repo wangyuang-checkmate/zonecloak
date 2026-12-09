@@ -142,7 +142,7 @@ final class CLIClientTests: XCTestCase {
     }
 
     func testQuitWhenNothingRuns() {
-        XCTAssertEqual(run("quit"), CLIClient.Result(exitCode: 0, output: "ZoneCloak is not running"))
+        XCTAssertEqual(run("quit"), CLIClient.Result(exitCode: 0, output: "ZoneCloak isn't running"))
         XCTAssertEqual(startCalls, 0, "quitting must not start the app")
         XCTAssertEqual(inbox(), [])
     }
@@ -164,7 +164,7 @@ final class CLIClientTests: XCTestCase {
 
     func testAnAppThatCannotBeStartedIsReportedAtOnce() {
         let result = run("status", startSucceeds: false)
-        XCTAssertEqual(result, CLIClient.Result(exitCode: CLIExit.error, output: "ZoneCloak could not be started"))
+        XCTAssertEqual(result, CLIClient.Result(exitCode: CLIExit.error, output: "ZoneCloak couldn't be started"))
         XCTAssertEqual(inbox(), [], "the request is taken back")
     }
 
@@ -172,7 +172,7 @@ final class CLIClientTests: XCTestCase {
         try startApp()
         let before = clock
         let result = run("status", appAnswers: false)
-        XCTAssertEqual(result, CLIClient.Result(exitCode: CLIExit.timeout, output: "ZoneCloak did not answer"))
+        XCTAssertEqual(result, CLIClient.Result(exitCode: CLIExit.timeout, output: "ZoneCloak isn't responding"))
         XCTAssertGreaterThanOrEqual(clock - before, 30)
         XCTAssertLessThan(clock - before, 31)
         XCTAssertEqual(inbox(), [])
@@ -205,7 +205,7 @@ final class CLIClientTests: XCTestCase {
         }
         let before = clock
         let result = run("relaunch", "--all", appAnswers: false)
-        XCTAssertEqual(result, CLIClient.Result(exitCode: CLIExit.timeout, output: "ZoneCloak did not answer"))
+        XCTAssertEqual(result, CLIClient.Result(exitCode: CLIExit.timeout, output: "ZoneCloak isn't responding"))
         XCTAssertLessThan(clock - before, 6, "the command's own limit is 110 s")
         XCTAssertEqual(startCalls, 0, "the request is not sent a second time: it may have been half carried out")
     }
@@ -225,7 +225,7 @@ final class CLIClientTests: XCTestCase {
         startsThatComeToNothing = 100
         let before = clock
         let result = run("status")
-        XCTAssertEqual(result, CLIClient.Result(exitCode: CLIExit.timeout, output: "ZoneCloak did not answer"))
+        XCTAssertEqual(result, CLIClient.Result(exitCode: CLIExit.timeout, output: "ZoneCloak isn't responding"))
         XCTAssertEqual(startCalls, 3)
         XCTAssertGreaterThanOrEqual(clock - before, 30)
         XCTAssertLessThan(clock - before, 31)
@@ -263,7 +263,7 @@ final class CLIClientTests: XCTestCase {
 
         let result = run("restore", "--wait")
         XCTAssertEqual(result.exitCode, 0)
-        XCTAssertTrue(result.output.contains("1 change(s) undone"), result.output)
+        XCTAssertTrue(result.output.contains("changes undone: 1"), result.output)
         XCTAssertEqual(restoreCalls, 1)
         XCTAssertEqual(startCalls, 0, "uninstalling must not start the app")
         XCTAssertNil(host.external[.loginItem])
@@ -346,7 +346,7 @@ final class CLIClientTests: XCTestCase {
         agentJob = launchdsJob
         kickstartsThatComeToNothing = 100
         let result = run("status")
-        XCTAssertEqual(result, CLIClient.Result(exitCode: CLIExit.timeout, output: "ZoneCloak did not answer"))
+        XCTAssertEqual(result, CLIClient.Result(exitCode: CLIExit.timeout, output: "ZoneCloak isn't responding"))
         XCTAssertEqual(kickstarts, 3)
         XCTAssertEqual(startCalls, 0)
         XCTAssertEqual(jobLooks, 3, "the job is looked at again before every start")
@@ -374,7 +374,7 @@ final class CLIClientTests: XCTestCase {
         agentJob = launchdsJob
         agentJob.running = true
         let result = run("status")
-        XCTAssertEqual(result, CLIClient.Result(exitCode: CLIExit.timeout, output: "ZoneCloak did not answer"))
+        XCTAssertEqual(result, CLIClient.Result(exitCode: CLIExit.timeout, output: "ZoneCloak isn't responding"))
         XCTAssertEqual(kickstarts, 0)
         XCTAssertEqual(startCalls, 0)
         XCTAssertEqual(jobLooks, 3, "looked at again as often as a start is tried")
@@ -424,7 +424,7 @@ final class CLIClientTests: XCTestCase {
 
     func testNeitherQuitNorRestoreHasLaunchdStartAnything() throws {
         agentJob = launchdsJob
-        XCTAssertEqual(run("quit"), CLIClient.Result(exitCode: 0, output: "ZoneCloak is not running"))
+        XCTAssertEqual(run("quit"), CLIClient.Result(exitCode: 0, output: "ZoneCloak isn't running"))
         XCTAssertEqual(run("restore", "--wait").exitCode, 0)
         XCTAssertEqual(restoreCalls, 1)
         XCTAssertEqual(kickstarts, 0)

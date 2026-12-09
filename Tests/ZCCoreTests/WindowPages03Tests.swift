@@ -541,7 +541,7 @@ final class WindowPages03Tests: XCTestCase {
         XCTAssertEqual(value(manual, "overview.exit.state"), t(.exManual))
         XCTAssertEqual(value(manual, "overview.zone.mode"), "Manual: Berlin", "never a bare \"Automatic\"")
         XCTAssertEqual(value(build(sample("configured"), .overview), "overview.zone.mode"), "Follows VPN location")
-        XCTAssertEqual(value(build(sample("stoppedFollowing"), .overview), "overview.zone.mode"), "Stopped following")
+        XCTAssertEqual(value(build(sample("stoppedFollowing"), .overview), "overview.zone.mode"), "Following paused")
         XCTAssertNil(manual.header?.clock, "the clock is for a verified VPN location")
     }
 
@@ -697,8 +697,8 @@ final class WindowPages03Tests: XCTestCase {
         XCTAssertEqual(line.mark, .done, "drawn as a green check")
         XCTAssertEqual(line.markText, t(.fsNotNeeded))
         XCTAssertEqual(line.detail, t(.fnIPv6NotNeeded))
-        XCTAssertEqual(t(.fsNotNeeded), "Not needed now")
-        XCTAssertEqual(Strings.text(.fsNotNeeded, .zhHans), "现在不需要")
+        XCTAssertEqual(t(.fsNotNeeded), "Not Needed")
+        XCTAssertEqual(Strings.text(.fsNotNeeded, .zhHans), "暂不需要")
         // The sample made for it has it so.
         XCTAssertEqual(ipv6Line(sample("ipv6NotNeeded"))?.markText, t(.fsNotNeeded))
     }
@@ -793,8 +793,8 @@ final class WindowPages03Tests: XCTestCase {
         XCTAssertEqual(made.control("overview.migration.dismiss")?.action, .dismissMigrationNotes)
         XCTAssertEqual(made.control("overview.migration.dismiss")?.title, "Done")
         let text = made.render().joined(separator: "\n")
-        XCTAssertTrue(text.contains("Firefox had a zone of its own."))
-        XCTAssertTrue(text.contains("Microsoft Word was kept in the real zone."))
+        XCTAssertTrue(text.contains("Firefox had its own time zone."))
+        XCTAssertTrue(text.contains("Microsoft Word was kept on your real time zone."))
         XCTAssertTrue(text.contains("Clash Verge is a VPN client"))
         XCTAssertTrue(text.contains("Portable Tool is installed outside the Applications folders"))
         XCTAssertTrue(build(sample("configured"), .overview).banners.isEmpty)
@@ -805,7 +805,7 @@ final class WindowPages03Tests: XCTestCase {
                                       .notProtected(S.chrome, .outsideApplications), .notProtected(S.chrome, .vpnClient),
                                       .notProtected(S.chrome, .listFull), .unusableRulesDropped(count: 3)]
         XCTAssertEqual(Set(notes.map(page.migrationText)).count, notes.count)
-        XCTAssertEqual(page.migrationText(.unusableRulesDropped(count: 3)), "3 rule(s) that could not be used were dropped.")
+        XCTAssertEqual(page.migrationText(.unusableRulesDropped(count: 3)), "Rules dropped because they couldn't be used: 3.")
     }
 
     func testTheOverviewBadgeCountsWhatIsToDo() {
@@ -1088,7 +1088,7 @@ final class WindowPages03Tests: XCTestCase {
         gone.selfTestAt = gone.now - 7200
         gone.selfTest = .finished(S.failedSelfTest)
         XCTAssertEqual(note(build(gone, .check), "check.selftest.summary")?.title, "1 issue, 3 warnings")
-        XCTAssertEqual(note(build(gone, .check), "check.selftest.summary")?.text, t(.checkLastRun, ["when": "2 h ago"]))
+        XCTAssertEqual(note(build(gone, .check), "check.selftest.summary")?.text, t(.checkLastRun, ["when": "2 hours ago"]))
         XCTAssertFalse(SelfTestReport(results: [:]).passed, "nothing checked is not a pass")
     }
 
@@ -1136,7 +1136,7 @@ final class WindowPages03Tests: XCTestCase {
         let made = build(sample("configured"), .settings)
         XCTAssertNil(note(made, "settings.region.about"), "the value row carries the ⓘ")
         XCTAssertTrue(t(.regionNote).contains("first day of the week"))
-        XCTAssertTrue(Strings.text(.regionNote, .zhHans).contains("每周的第一天"))
+        XCTAssertTrue(Strings.text(.regionNote, .zhHans).contains("每周第一天"))
         // Set: the country it was set for, by name, in the window's language.
         XCTAssertEqual(value(made, "settings.region.now"), "Japan")
         var zh = sample("configured")

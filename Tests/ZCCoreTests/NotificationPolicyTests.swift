@@ -233,18 +233,18 @@ final class NotificationPolicyTests: XCTestCase {
         let made = NotificationPolicy.step(&state, facts(.frozen, at: 10, reasons: [.clientTunOff, .exitUnconfirmed],
                                                          advice: [.restartApps(["com.example.app"]), .turnOnTUN, .connectVPN]))
         XCTAssertEqual(made?.title, Strings.text(.hlFrozenTitle, .en))
-        XCTAssertEqual(made?.body, Strings.text(.rClientTunOff, .en) + " What you can do: " + Strings.text(.adTUNTitle, .en) + ".")
+        XCTAssertEqual(made?.body, Strings.text(.rClientTunOff, .en) + " Suggested fix: " + Strings.text(.adTUNTitle, .en) + ".")
         XCTAssertEqual(made?.replaces, [ID.running])
 
         let zh = NotificationPolicy.frozen(facts(.frozen, at: 0, reasons: [.locationServicesOn], advice: [.turnOffLocationServices], language: .zhHans))
         XCTAssertEqual(zh.title, "受保护的 App 已暂停")
-        XCTAssertEqual(zh.body, Strings.text(.rLocationServicesOn, .zhHans) + "可以做的：关闭定位服务。")
+        XCTAssertEqual(zh.body, Strings.text(.rLocationServicesOn, .zhHans) + "建议：关闭定位服务。")
 
         // No step the window offers: the reason, and where to look.
         let bare = NotificationPolicy.frozen(facts(.frozen, at: 0, reasons: [.sleeping], advice: [.restartApps(["a.b"])]))
-        XCTAssertEqual(bare.body, Strings.text(.rSleeping, .en) + " Open the ZoneCloak window for details.")
+        XCTAssertEqual(bare.body, Strings.text(.rSleeping, .en) + " Open ZoneCloak for details.")
         let none = NotificationPolicy.frozen(facts(.frozen, at: 0, reasons: [], advice: []))
-        XCTAssertEqual(none.body, "Open the ZoneCloak window for details.")
+        XCTAssertEqual(none.body, "Open ZoneCloak for details.")
         // Frozen by the agent itself: its own headline, and no reason of the helper's.
         let agent = NotificationPolicy.frozen(facts(.frozenByAgent, at: 0, reasons: [], advice: [.reinstall]))
         XCTAssertEqual(agent.title, Strings.text(.hlAgentTitle, .en))
@@ -286,17 +286,17 @@ final class NotificationPolicyTests: XCTestCase {
         }
         XCTAssertEqual(made(.appsRestarted(["Slack", "Notion"]))?.title, "Restarted Slack, Notion")
         XCTAssertEqual(made(.appsRestarted(["Slack", "Notion"]))?.replaces, [ID.awaitRestart])
-        XCTAssertEqual(made(.appsRestarted(["Slack", "飞书"]), .zhHans)?.title, "已自动重启 Slack、飞书")
-        XCTAssertEqual(made(.appsAwaitRestart(["A", "B", "C", "D", "E"]))?.title, "A, B, C and 2 more should be restarted")
-        XCTAssertEqual(made(.appsAwaitRestart(["A", "B", "C", "D", "E"]), .zhHans)?.title, "A、B、C 及另外 2 个应用 需要重启")
-        XCTAssertEqual(made(.appsAwaitRestart(["A", "A", " A "]))?.title, "A should be restarted", "each once")
+        XCTAssertEqual(made(.appsRestarted(["Slack", "飞书"]), .zhHans)?.title, "已重新打开 Slack、飞书")
+        XCTAssertEqual(made(.appsAwaitRestart(["A", "B", "C", "D", "E"]))?.title, "Restart A, B, C and 2 more")
+        XCTAssertEqual(made(.appsAwaitRestart(["A", "B", "C", "D", "E"]), .zhHans)?.title, "需重新打开 A、B、C 及另外 2 个 App")
+        XCTAssertEqual(made(.appsAwaitRestart(["A", "A", " A "]))?.title, "Restart A", "each once")
         // A name is one line of no more than forty characters.
         let long = String(repeating: "x", count: 100)
         XCTAssertEqual(made(.appsRestarted(["Evil\nName\u{7}\u{2028}!", long]))?.title, "Restarted EvilName!, " + String(repeating: "x", count: 39) + "…")
         // A version is shown only when it is what a release calls itself.
-        XCTAssertEqual(made(.updateInstalled(version: "0.4.1"))?.title, "ZoneCloak was updated to 0.4.1")
+        XCTAssertEqual(made(.updateInstalled(version: "0.4.1"))?.title, "ZoneCloak Updated to 0.4.1")
         for odd in ["", "0.4", "0.4.1-dev", "203.0.113.7", "1.2.3.4", "v1.2.3", "1.2.x", "12345.1.1", "0.4.1\nAsia/Tokyo", "１.２.３"] {
-            XCTAssertEqual(made(.updateInstalled(version: odd))?.title, "ZoneCloak was updated", odd)
+            XCTAssertEqual(made(.updateInstalled(version: odd))?.title, "ZoneCloak Updated", odd)
         }
         XCTAssertEqual(made(.updateFailed)?.id, ID.updateFailed)
         XCTAssertEqual(made(.updateInstalled(version: "0.4.1"))?.replaces, [ID.updateFailed])

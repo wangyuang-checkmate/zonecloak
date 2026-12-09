@@ -1216,7 +1216,7 @@ case "$*" in
   "zone "*)
     # 0.3 refuses it; with FAKE_ZONE_WORKS an app that still takes it.
     [ -n "${FAKE_ZONE_WORKS:-}" ] && { echo ok; exit 0; }
-    echo "ZoneCloak 0.3 sets the system time zone itself, from the VPN exit: apps no longer get a zone of their own, and this command is gone. Use the window: zonecloak show"
+    echo "Since 0.3, ZoneCloak sets your Mac's time zone from your VPN location instead of giving each app its own, so this command was removed. Use the window instead: zonecloak show"
     exit 4 ;;
   "debug show-menu"*) ;;
   "environment --json")
@@ -1234,7 +1234,7 @@ case "$*" in
     done
     printf '], "os": "27.0.1 (24A1)", "version": "0.1.0"}\n' ;;
   environment)
-    echo "ZoneCloak 0.1.0 environment check · macOS 27.0.1 (24A1)"
+    echo "ZoneCloak 0.1.0 leak test · macOS 27.0.1 (24A1)"
     echo "[Problem] VPN: traffic to the internet goes through Wi-Fi or Ethernet." ;;
   "probe-listening 18080 18081 18082")
     # With FAKE_LISTENING=mine-only the listener root started is not found.
@@ -1495,7 +1495,7 @@ exit 0
 
 # The clipboard: what the window copied last.
 UI_PBPASTE = """#!/bin/bash
-[ -f "$STUB_STATE/ui/copied" ] && echo "ZoneCloak 0.3.0 environment check · macOS 27.0.1"
+[ -f "$STUB_STATE/ui/copied" ] && echo "ZoneCloak 0.3.0 leak test · macOS 27.0.1"
 exit 0
 """
 
@@ -3811,7 +3811,7 @@ class UpdateAndMullvadScriptTests(unittest.TestCase):
         # Bytes and a version of its own: a failed download makes the agent wait an hour.
         self.assertIn("cp \"$(upd_zip 9.0.0)\" \"$zip\" && printf 'redirect' >>\"$zip\"", refused)
         self.assertIn('upd_serve "$zip" "$name" 9.0.2 "$(upd_zip 9.0.0).sigstore.json" --redirect codeload.github.com', refused)
-        self.assertIn("'^Could not download 9\\.0\\.2'", refused)
+        self.assertIn("'^Couldn.t download 9\\.0\\.2'", refused)
         for needle in ('upd_answers "" github.com 302', 'upd_answers "" codeload.github.com ""', 'upd_requests "$name"',
                        'upd_requests "$name.sigstore.json"', '"an update was submitted"', "upd_unchanged redirect-refused"):
             self.assertIn(needle, refused)
@@ -3870,13 +3870,13 @@ class UpdateAndMullvadScriptTests(unittest.TestCase):
         gate = swap[swap.index("before_manifest="):swap.index("upd_swapped=1")]
         self.assertLess(swap.index("upd_wait swap"), swap.index("before_manifest="))
         self.assertLess(swap.index("before_manifest="), swap.index('networksetup -setdnsservers "$dns_service" 198.18.0.2'))
-        for needle in ('[ "$gate_exit" -eq 4 ]', "cannot confirm that this Mac's DNS goes through the VPN",
-                       '"$zc" update status', "automatic checks and downloads wait until it can",
+        for needle in ('[ "$gate_exit" -eq 4 ]', "can't confirm that your DNS goes through the VPN",
+                       '"$zc" update status', "Automatic checks and downloads wait until it can",
                        '[ "$(upd_requests stable.json)" -eq "$before_manifest" ]'):
             self.assertIn(needle, gate)
         # The words looked for are the agent's own (StringsUpdate.swift, English).
         strings = open(os.path.join(ROOT, "Sources", "ZCCore", "StringsUpdate.swift"), encoding="utf-8").read()
-        for words in ("cannot confirm that this Mac's DNS goes through the VPN", "automatic checks and downloads wait until it can"):
+        for words in ("can't confirm that your DNS goes through the VPN", "Automatic checks and downloads wait until it can"):
             self.assertIn(words, strings)
         self.assertIn("public static let refused: Int32 = 4",
                       open(os.path.join(ROOT, "Sources", "ZCCore", "Protocol.swift"), encoding="utf-8").read())

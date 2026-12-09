@@ -309,8 +309,8 @@ final class WindowAutomationTests: XCTestCase {
         let off = sample("automationOff", .zhHans)
         let shown = WindowModel.build(off.input, ui: off.ui)
         XCTAssertEqual(shown.toggle("settings.notify")?.isOn, false)
-        XCTAssertEqual(shown.toggle("settings.notify")?.title, "通知")
-        XCTAssertEqual(shown.toggle("settings.autorestart")?.title, "时区变化后重新打开 App")
+        XCTAssertEqual(shown.toggle("settings.notify")?.title, "发送通知")
+        XCTAssertEqual(shown.toggle("settings.autorestart")?.title, "时区变化后自动重新打开 App")
         XCTAssertEqual(shown.toggle("settings.autorestart")?.isOn, false)
         var offUI = off.ui
         XCTAssertEqual(WindowModel.reduce(&offUI, .setNotifications(true), input: off.input),
@@ -436,8 +436,8 @@ final class WindowAutomationTests: XCTestCase {
             ("suggestions", .zhHans, ["已为你勾选这台 Mac 上的浏览器", "[添加 6 个 App]", "浏览器", "聊天", "AI App"]),
             ("multiSelect", .en, ["[Add 2 Apps]", "Microsoft Word", "(on) Select"]),
             ("multiSelect", .zhHans, ["[添加 2 个 App]", "微信", "(on) 选择"]),
-            ("automationOff", .en, ["(off) Notifications", "(off) Restart apps after the time zone changes"]),
-            ("automationOff", .zhHans, ["(off) 通知", "(off) 时区变化后重新打开 App"]),
+            ("automationOff", .en, ["(off) Notifications", "(off) Restart apps automatically after the time zone changes"]),
+            ("automationOff", .zhHans, ["(off) 发送通知", "(off) 时区变化后自动重新打开 App"]),
         ]
         for (name, language, wanted) in expected {
             let made = sample(name, language)

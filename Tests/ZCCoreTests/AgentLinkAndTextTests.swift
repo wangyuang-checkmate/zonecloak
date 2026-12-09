@@ -68,7 +68,7 @@ final class AgentLinkAndTextTests: XCTestCase {
             XCTAssertFalse(en.isEmpty, "\(key)")
             XCTAssertEqual(Strings.parameters(of: zh), Strings.parameters(of: en), "\(key)")
         }
-        XCTAssertEqual(AgentText.text(.restoreAgentDone, .en, ["count": "2"]), "2 change(s) ZoneCloak made in your own settings undone.")
+        XCTAssertEqual(AgentText.text(.restoreAgentDone, .en, ["count": "2"]), "ZoneCloak's changes to your settings undone: 2.")
     }
 
     func testTheStatusTextSaysWhatHoldsAndWhatToDo() {
@@ -85,7 +85,7 @@ final class AgentLinkAndTextTests: XCTestCase {
             XCTAssertFalse(text.contains("Chrome"))
         }
         let english = AgentStatus.text(snapshot, client: nil, dnsFakeIP: nil, protectedApps: 1, restart: [], silentFor: 2, language: .en)
-        XCTAssertTrue(english.hasPrefix("Frozen"))
+        XCTAssertTrue(english.hasPrefix("Paused"))
         XCTAssertTrue(english.contains("turn on TUN"))
     }
 }

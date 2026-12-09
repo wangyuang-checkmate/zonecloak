@@ -267,7 +267,7 @@ final class WindowPages043Tests: XCTestCase {
         let made = build(input, .check)
         guard case .note(let summary)? = section(made, "check.env")?.rows.first else { return XCTFail("no summary") }
         XCTAssertEqual(summary.title, "4 issues, 4 warnings")
-        XCTAssertEqual(summary.text, "Last run 2 h ago")
+        XCTAssertEqual(summary.text, "Last run 2 hours ago")
         input.language = .zhHans
         guard case .note(let zh)? = section(build(input, .check), "check.env")?.rows.first else { return XCTFail("no summary") }
         XCTAssertEqual(zh.title, "发现 4 项问题，4 项需留意")
@@ -292,7 +292,7 @@ final class WindowPages043Tests: XCTestCase {
         guard case .copyTransient(let report)? = WindowModel.reduce(&ui, .copyEnvironmentReport, input: input).first else {
             return XCTFail("no report")
         }
-        XCTAssertTrue(report.contains("environment check"))
+        XCTAssertTrue(report.contains("leak test"))
         XCTAssertTrue(report.contains("[Issue] " + t(.envIPv6Physical)))
     }
 

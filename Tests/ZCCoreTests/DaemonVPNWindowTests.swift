@@ -41,60 +41,58 @@ final class DaemonVPNWindowTests: XCTestCase {
 
     func testTheClientSectionForEachState() {
         typealias Row = (name: String, configure: (DaemonVPNSim) -> Void, zh: [String], en: [String])
-        let suggestionZh = ["建议打开 Mullvad VPN 的“锁定模式”（Lockdown mode）：VPN 断开时，它会拦住这台 Mac 的全部流量，相当于断网保护。"
-            + "这只是建议，受保护的应用不依赖它。", "  [打开 Mullvad VPN]"]
-        let suggestionEn = ["Consider turning on Lockdown mode in Mullvad VPN: while the VPN is disconnected it blocks all of this Mac's "
-            + "traffic, as a kill switch does. This is a suggestion only; the protected apps do not depend on it.", "  [Open Mullvad VPN]"]
+        let suggestionZh = ["建议在 Mullvad VPN 中打开“锁定模式”，VPN 断开时会阻止所有网络连接。", "  [打开 Mullvad VPN]"]
+        let suggestionEn = ["Tip: Turn on Lockdown mode in Mullvad VPN to block all traffic when the VPN disconnects.", "  [Open Mullvad VPN]"]
         let rows: [Row] = [
             ("connected", { _ in },
-             ["VPN 客户端: Mullvad VPN", "状态: 已连接，这台 Mac 的流量走它的隧道", "DNS: 由 Mullvad VPN 转发进隧道", "分流: 没有受保护的应用被排除",
-              "锁定模式: 未打开"] + suggestionZh,
-             ["VPN client: Mullvad VPN", "State: Connected, and its tunnel carries this Mac's traffic",
-              "DNS: Forwarded into the tunnel by Mullvad VPN", "Split tunnelling: No protected app is excluded", "Lockdown mode: Off"]
+             ["VPN 客户端: Mullvad VPN", "状态: 已连接", "DNS: 由 Mullvad VPN 转发至隧道", "分流: 未排除受保护的 App",
+              "锁定模式: 未开启"] + suggestionZh,
+             ["VPN client: Mullvad VPN", "Status: Connected",
+              "DNS: Forwarded into the tunnel by Mullvad VPN", "Split tunneling: No protected apps excluded", "Lockdown mode: Off"]
                 + suggestionEn),
             ("connected with lockdown mode on", { $0.lockdown = "Block traffic when the VPN is disconnected: on\n" },
-             ["VPN 客户端: Mullvad VPN", "状态: 已连接，这台 Mac 的流量走它的隧道", "DNS: 由 Mullvad VPN 转发进隧道", "分流: 没有受保护的应用被排除",
-              "锁定模式: 已打开"],
-             ["VPN client: Mullvad VPN", "State: Connected, and its tunnel carries this Mac's traffic",
-              "DNS: Forwarded into the tunnel by Mullvad VPN", "Split tunnelling: No protected app is excluded", "Lockdown mode: On"]),
+             ["VPN 客户端: Mullvad VPN", "状态: 已连接", "DNS: 由 Mullvad VPN 转发至隧道", "分流: 未排除受保护的 App",
+              "锁定模式: 已开启"],
+             ["VPN client: Mullvad VPN", "Status: Connected",
+              "DNS: Forwarded into the tunnel by Mullvad VPN", "Split tunneling: No protected apps excluded", "Lockdown mode: On"]),
             ("connected, the route elsewhere", { $0.routeInterface = "en0"; $0.lockdown = nil },
-             ["VPN 客户端: Mullvad VPN", "状态: 已连接，但这台 Mac 的流量走的不是它的隧道", "分流: 没有受保护的应用被排除", "锁定模式: 未知"],
-             ["VPN client: Mullvad VPN", "State: Connected, but this Mac's traffic does not leave by its tunnel",
-              "Split tunnelling: No protected app is excluded", "Lockdown mode: Not known"]),
+             ["VPN 客户端: Mullvad VPN", "状态: 已连接，但流量未经由其隧道", "分流: 未排除受保护的 App", "锁定模式: 未知"],
+             ["VPN client: Mullvad VPN", "Status: Connected, but traffic isn't using it",
+              "Split tunneling: No protected apps excluded", "Lockdown mode: Unknown"]),
             ("connected, no interface named", { $0.tunnel = nil; $0.lockdown = nil },
-             ["VPN 客户端: Mullvad VPN", "状态: 已连接（没有读到隧道网卡）", "分流: 没有受保护的应用被排除", "锁定模式: 未知"],
-             ["VPN client: Mullvad VPN", "State: Connected (the tunnel's interface was not read)",
-              "Split tunnelling: No protected app is excluded", "Lockdown mode: Not known"]),
+             ["VPN 客户端: Mullvad VPN", "状态: 已连接（未读取到隧道网卡）", "分流: 未排除受保护的 App", "锁定模式: 未知"],
+             ["VPN client: Mullvad VPN", "Status: Connected (tunnel interface not found)",
+              "Split tunneling: No protected apps excluded", "Lockdown mode: Unknown"]),
             ("connecting", { $0.disconnect(to: "connecting") },
-             ["VPN 客户端: Mullvad VPN", "状态: 正在连接", "分流: 没有受保护的应用被排除", "锁定模式: 未打开"],
-             ["VPN client: Mullvad VPN", "State: Connecting", "Split tunnelling: No protected app is excluded", "Lockdown mode: Off"]),
+             ["VPN 客户端: Mullvad VPN", "状态: 正在连接", "分流: 未排除受保护的 App", "锁定模式: 未开启"],
+             ["VPN client: Mullvad VPN", "Status: Connecting", "Split tunneling: No protected apps excluded", "Lockdown mode: Off"]),
             ("disconnecting", { $0.disconnect(to: "disconnecting") },
-             ["VPN 客户端: Mullvad VPN", "状态: 正在断开", "分流: 没有受保护的应用被排除", "锁定模式: 未打开"],
-             ["VPN client: Mullvad VPN", "State: Disconnecting", "Split tunnelling: No protected app is excluded", "Lockdown mode: Off"]),
+             ["VPN 客户端: Mullvad VPN", "状态: 正在断开", "分流: 未排除受保护的 App", "锁定模式: 未开启"],
+             ["VPN client: Mullvad VPN", "Status: Disconnecting", "Split tunneling: No protected apps excluded", "Lockdown mode: Off"]),
             ("disconnected", { $0.disconnect() },
-             ["VPN 客户端: Mullvad VPN", "状态: 未连接", "分流: 没有受保护的应用被排除", "锁定模式: 未打开"],
-             ["VPN client: Mullvad VPN", "State: Not connected", "Split tunnelling: No protected app is excluded", "Lockdown mode: Off"]),
+             ["VPN 客户端: Mullvad VPN", "状态: 未连接", "分流: 未排除受保护的 App", "锁定模式: 未开启"],
+             ["VPN client: Mullvad VPN", "Status: Not connected", "Split tunneling: No protected apps excluded", "Lockdown mode: Off"]),
             ("error", { $0.disconnect(to: "error") },
-             ["VPN 客户端: Mullvad VPN", "状态: 出错：隧道没能建立，正在拦截网络流量", "分流: 没有受保护的应用被排除", "锁定模式: 未打开"],
-             ["VPN client: Mullvad VPN", "State: Error: no tunnel, and it is blocking network traffic", "Split tunnelling: No protected app is excluded",
+             ["VPN 客户端: Mullvad VPN", "状态: 出错，正在阻止网络连接", "分流: 未排除受保护的 App", "锁定模式: 未开启"],
+             ["VPN client: Mullvad VPN", "Status: Error, blocking all traffic", "Split tunneling: No protected apps excluded",
               "Lockdown mode: Off"]),
             ("nothing readable", { $0.state = nil; $0.splitTunnel = nil; $0.lockdown = nil },
-             ["VPN 客户端: Mullvad VPN", "状态: 读不到状态", "分流: 未验证：读不到排除名单", "锁定模式: 未知"],
-             ["VPN client: Mullvad VPN", "State: The state could not be read", "Split tunnelling: Not verified: the excluded apps could not be read",
-              "Lockdown mode: Not known"]),
+             ["VPN 客户端: Mullvad VPN", "状态: 无法读取", "分流: 无法读取排除列表", "锁定模式: 未知"],
+             ["VPN client: Mullvad VPN", "Status: Can't be read", "Split tunneling: Couldn't read the excluded apps",
+              "Lockdown mode: Unknown"]),
             ("a protected app excluded", { [excludedList] in $0.splitTunnel = excludedList; $0.lockdown = nil },
-             ["VPN 客户端: Mullvad VPN", "状态: 已连接，这台 Mac 的流量走它的隧道", "DNS: 由 Mullvad VPN 转发进隧道", "分流: Safari 被排除，不经过 VPN",
+             ["VPN 客户端: Mullvad VPN", "状态: 已连接", "DNS: 由 Mullvad VPN 转发至隧道", "分流: Safari 已被排除，不经过 VPN",
               "锁定模式: 未知"],
-             ["VPN client: Mullvad VPN", "State: Connected, and its tunnel carries this Mac's traffic",
-              "DNS: Forwarded into the tunnel by Mullvad VPN", "Split tunnelling: Safari excluded: not through the VPN",
-              "Lockdown mode: Not known"]),
+             ["VPN client: Mullvad VPN", "Status: Connected",
+              "DNS: Forwarded into the tunnel by Mullvad VPN", "Split tunneling: Safari excluded from the VPN",
+              "Lockdown mode: Unknown"]),
             ("another program answers DNS", {
                 $0.listeners.append(ResolverListener(pid: 77, uid: 501, address: "0.0.0.0", udp: true, isClientCode: false))
                 $0.lockdown = nil
             },
-             ["VPN 客户端: Mullvad VPN", "状态: 已连接，这台 Mac 的流量走它的隧道", "DNS: 尚未确认经过 VPN", "分流: 没有受保护的应用被排除", "锁定模式: 未知"],
-             ["VPN client: Mullvad VPN", "State: Connected, and its tunnel carries this Mac's traffic", "DNS: Not confirmed to go through the VPN",
-              "Split tunnelling: No protected app is excluded", "Lockdown mode: Not known"]),
+             ["VPN 客户端: Mullvad VPN", "状态: 已连接", "DNS: 未确认经过 VPN", "分流: 未排除受保护的 App", "锁定模式: 未知"],
+             ["VPN client: Mullvad VPN", "Status: Connected", "DNS: Not verified to use the VPN",
+              "Split tunneling: No protected apps excluded", "Lockdown mode: Unknown"]),
         ]
         for row in rows {
             let mac = sim(60, row.configure)
@@ -109,19 +107,19 @@ final class DaemonVPNWindowTests: XCTestCase {
         let mac = sim { $0.disconnect() }
         XCTAssertEqual(section(build(mac, .zhHans), "overview.todo"), [
             "! 连接 Mullvad VPN",
-            "  Mullvad VPN 没有连接。",
-            "  (i) Mullvad VPN 没有连接，或者这台 Mac 的流量没有走它的隧道。请点“连接”；如果它已经显示为已连接，请在 Mullvad VPN 里断开后再连接一次。",
+            "  Mullvad VPN 未连接。",
+            "  (i) Mullvad VPN 未连接，或流量未经过它的隧道。请点按“连接”。如果已显示为已连接，请在 Mullvad VPN 中断开后重新连接。",
             "  [连接] [打开 Mullvad VPN]",
         ])
         XCTAssertEqual(section(build(mac, .en), "overview.todo"), [
             "! Connect Mullvad VPN",
-            "  Mullvad VPN is not connected.",
-            "  (i) Mullvad VPN is not connected, or this Mac's traffic does not go through its tunnel. Press Connect; if it already shows as "
-                + "connected, disconnect and connect again in Mullvad VPN.",
+            "  Mullvad VPN isn't connected.",
+            "  (i) Mullvad VPN isn't connected, or your traffic isn't going through its tunnel. Click Connect. If it already shows as "
+                + "connected, disconnect and reconnect in Mullvad VPN.",
             "  [Connect] [Open Mullvad VPN]",
         ])
-        XCTAssertTrue(build(mac, .zhHans).render().contains("  Mullvad VPN 没有连接。"))
-        XCTAssertTrue(build(mac, .en).render().contains("  Mullvad VPN is not connected."))
+        XCTAssertTrue(build(mac, .zhHans).render().contains("  Mullvad VPN 未连接。"))
+        XCTAssertTrue(build(mac, .en).render().contains("  Mullvad VPN isn't connected."))
         // The menu says the same, and marks that something wants doing.
         XCTAssertTrue(MenuModel.build(mac.window(.zhHans)).contains { $0.title == "连接 Mullvad VPN…" })
         XCTAssertTrue(MenuModel.build(mac.window(.en)).contains { $0.title == "Connect Mullvad VPN…" })
@@ -133,32 +131,32 @@ final class DaemonVPNWindowTests: XCTestCase {
         let mac = sim(25) { $0.disconnect(to: "connecting") }
         XCTAssertEqual(section(build(mac, .zhHans), "overview.todo"), [])
         // Said in the paused header: no fix speaks for it.
-        XCTAssertTrue(build(mac, .zhHans).header?.subtitle?.contains("Mullvad VPN 正在连接或断开，请稍等。") ?? false)
-        XCTAssertTrue(build(mac, .en).header?.subtitle?.contains("Mullvad VPN is connecting or disconnecting: one moment.") ?? false)
+        XCTAssertTrue(build(mac, .zhHans).header?.subtitle?.contains("Mullvad VPN 正在连接或断开，请稍候。") ?? false)
+        XCTAssertTrue(build(mac, .en).header?.subtitle?.contains("Mullvad VPN is connecting or disconnecting.") ?? false)
     }
 
     func testAnExcludedAppIsNamedWithTheStepThatIncludesIt() {
         let mac = sim { [excludedList] in $0.splitTunnel = excludedList }
         XCTAssertEqual(section(build(mac, .zhHans), "overview.todo"), [
-            "! 把 Safari 从 Mullvad VPN 的分流里移出",
-            "  有受保护的应用在 Mullvad VPN 的分流里被排除了，它的流量不经过 VPN。",
-            "  (i) Safari 在 Mullvad VPN 的分流里被排除了，它的流量不经过 VPN。请在 Mullvad VPN 的“分流”设置里把它移出排除名单；在那之前，受保护的应用保持冻结。",
+            "! 将 Safari 移出 Mullvad VPN 的分流",
+            "  有受保护的 App 被 Mullvad VPN 的分流排除，其流量不经过 VPN。",
+            "  (i) Mullvad VPN 的分流排除了 Safari，其流量不经过 VPN。请在 Mullvad VPN 的“分流”设置中取消排除。在此之前，受保护的 App 会保持暂停。",
             "  [打开 Mullvad VPN]",
         ])
         XCTAssertEqual(section(build(mac, .en), "overview.todo"), [
-            "! Take Safari out of split tunnelling in Mullvad VPN",
-            "  A protected app is excluded by split tunnelling in Mullvad VPN: its traffic does not go through the VPN.",
-            "  (i) Safari is excluded by split tunnelling in Mullvad VPN: its traffic does not go through the VPN. Remove it from the excluded "
-                + "apps in Mullvad VPN's split tunnelling settings; until then the protected apps stay frozen.",
+            "! Remove Safari from Split Tunneling in Mullvad VPN",
+            "  Mullvad VPN keeps a protected app out of the VPN with split tunneling.",
+            "  (i) Mullvad VPN keeps Safari out of the VPN with split tunneling. Remove the exclusion in Mullvad VPN's split tunneling "
+                + "settings. Until then, protected apps stay paused.",
             "  [Open Mullvad VPN]",
         ])
-        XCTAssertTrue(build(mac, .zhHans).render().contains("  有受保护的应用在 Mullvad VPN 的分流里被排除了，它的流量不经过 VPN。"))
+        XCTAssertTrue(build(mac, .zhHans).render().contains("  有受保护的 App 被 Mullvad VPN 的分流排除，其流量不经过 VPN。"))
         XCTAssertTrue(build(mac, .en).render().contains(
-            "  A protected app is excluded by split tunnelling in Mullvad VPN: its traffic does not go through the VPN."))
+            "  Mullvad VPN keeps a protected app out of the VPN with split tunneling."))
         // The Apps page marks the app.
         // The Apps page marks the app, on the row's second line.
-        for (language, said) in [(Language.zhHans, "在 Mullvad VPN 的分流里被排除：流量不经过 VPN"),
-                                 (.en, "Excluded by split tunnelling in Mullvad VPN: not through the VPN")] {
+        for (language, said) in [(Language.zhHans, "被 Mullvad VPN 的分流排除，不经过 VPN"),
+                                 (.en, "Kept out of the VPN by split tunneling in Mullvad VPN")] {
             var marked: AppItem?
             for case .app(let item) in build(mac, language, page: .apps).allRows where item.id == "apps.protected.com.apple.Safari" { marked = item }
             XCTAssertEqual(marked?.detail, said, "\(language)")
@@ -170,25 +168,24 @@ final class DaemonVPNWindowTests: XCTestCase {
     func testAnUnreadableSplitTunnelListIsSaidToBeUnverifiedOnTheAppsPage() {
         let mac = sim { $0.splitTunnel = nil }
         XCTAssertFalse(mac.lock.frozen)
-        XCTAssertTrue(build(mac, .zhHans, page: .apps).render().contains("! 未验证：读不到 Mullvad VPN 的分流排除名单，无法确认这些应用的流量都经过 VPN。"))
+        XCTAssertTrue(build(mac, .zhHans, page: .apps).render().contains("! 无法读取 Mullvad VPN 的分流排除列表，因此无法确认这些 App 都经过 VPN。"))
         XCTAssertTrue(build(mac, .en, page: .apps).render().contains(
-            "! Not verified: the apps Mullvad VPN excludes by split tunnelling could not be read, so it is not known that all of these "
-                + "apps go through the VPN."))
+            "! Couldn't read Mullvad VPN's split tunneling list, so ZoneCloak can't verify that these apps use the VPN."))
         // Readable, and nothing excluded: nothing is said.
         let fine = sim()
-        XCTAssertFalse(build(fine, .zhHans, page: .apps).render().contains { $0.contains("未验证") || $0.contains("分流") })
+        XCTAssertFalse(build(fine, .zhHans, page: .apps).render().contains { $0.contains("无法读取") || $0.contains("分流") })
     }
 
     func testDNSThatIsNotTheDaemonsGetsAdviceThisClientCanFollow() {
         let mac = sim { $0.listeners.append(ResolverListener(pid: 77, uid: 501, address: "0.0.0.0", udp: true, isClientCode: false)) }
         XCTAssertEqual(section(build(mac, .zhHans), "overview.todo"), [
-            "! 让 Mullvad VPN 自己处理 DNS",
+            "! 让 Mullvad VPN 处理 DNS",
             "  DNS 查询由本机的程序处理，可能未经过 VPN。",
-            "  (i) DNS 查询没有确定经过 VPN。请在 Mullvad VPN 的设置里关掉“使用自定义 DNS 服务器”，并退出这台 Mac 上其他接管 DNS 的程序（广告过滤、本地 DNS 工具等）。"
-                + "不用在系统设置里手动填 DNS：Mullvad VPN 会把它改回去。",
+            "  (i) 无法确认 DNS 查询经过 VPN。请在 Mullvad VPN 设置中关闭“使用自定义 DNS 服务器”，并退出其他接管 DNS 的 App（如广告过滤或本地 DNS 工具）。"
+                + "无需在系统设置中手动填写 DNS，Mullvad VPN 会将其改回。",
             "  [打开 Mullvad VPN]",
         ])
-        XCTAssertEqual(section(build(mac, .en), "overview.todo").first, "! Let Mullvad VPN handle DNS")
+        XCTAssertEqual(section(build(mac, .en), "overview.todo").first, "! Let Mullvad VPN Handle DNS")
     }
 
     func testARefusedExitInTheMacsOwnZoneSaysWhatToDoInThisClient() {
@@ -196,15 +193,15 @@ final class DaemonVPNWindowTests: XCTestCase {
             $0.zone = DaemonVPNSim.ownZone
             $0.reportedExit = "203.0.113.50"
         }
-        XCTAssertEqual(section(build(mac, .zhHans), "overview.todo").first, "! 重新连接 Mullvad VPN，或换一个其他地区的服务器")
-        XCTAssertEqual(section(build(mac, .en), "overview.todo").first, "! Reconnect Mullvad VPN, or choose a server in another region")
+        XCTAssertEqual(section(build(mac, .zhHans), "overview.todo").first, "! 重新连接 Mullvad VPN")
+        XCTAssertEqual(section(build(mac, .en), "overview.todo").first, "! Reconnect Mullvad VPN")
         XCTAssertTrue(section(build(mac, .en), "overview.todo").last?.contains("[Check Now]") ?? false)
     }
 
     func testTheExitsEvidenceIsNamed() {
         let mac = sim()
-        XCTAssertTrue(build(mac, .zhHans).render().contains("  依据: VPN 自己报告的出口地址与测到的一致"))
-        XCTAssertTrue(build(mac, .en).render().contains("  Verified by: The VPN's own reported exit address is the one measured"))
+        XCTAssertTrue(build(mac, .zhHans).render().contains("  依据: VPN 报告的出口地址与检测结果一致"))
+        XCTAssertTrue(build(mac, .en).render().contains("  Verified by: Exit address reported by the VPN matches"))
     }
 
     func testTheLockdownSuggestionIsNoItemOfWhatToDo() {
@@ -280,14 +277,14 @@ final class DaemonVPNWindowTests: XCTestCase {
         let effect = WindowEffect.connectClient(clientID: "mullvad")
         var ui = WindowUIState()
         WindowModel.received(&ui, .done, for: effect, language: .zhHans)
-        XCTAssertEqual(ui.message, WindowUIState.Message(text: "已请 VPN 连接。", tone: .good))
+        XCTAssertEqual(ui.message, WindowUIState.Message(text: "已请求 VPN 连接。", tone: .good))
         WindowModel.received(&ui, .done, for: effect, language: .en)
         XCTAssertEqual(ui.message, WindowUIState.Message(text: "Asked the VPN to connect.", tone: .good))
         for answer in [WindowAnswer.refused, .unreachable, .notAuthorized] {
             WindowModel.received(&ui, answer, for: effect, language: .zhHans)
-            XCTAssertEqual(ui.message, WindowUIState.Message(text: "没能让 VPN 连接，请打开它手动连接。", tone: .attention))
+            XCTAssertEqual(ui.message, WindowUIState.Message(text: "无法让 VPN 连接，请打开 VPN 手动连接。", tone: .attention))
             WindowModel.received(&ui, answer, for: effect, language: .en)
-            XCTAssertEqual(ui.message, WindowUIState.Message(text: "The VPN could not be asked to connect. Open it and connect there.",
+            XCTAssertEqual(ui.message, WindowUIState.Message(text: "Couldn't connect the VPN. Open it and connect manually.",
                                                              tone: .attention))
         }
     }
@@ -354,37 +351,37 @@ final class DaemonVPNWindowTests: XCTestCase {
         var zh = checkLines(mac, .zhHans)
         var en = checkLines(mac, .en)
         // The short title, and what it means behind it (the subject is the title's).
-        XCTAssertEqual(envLine(mac, .zhHans, "check.env.vpn")?.detail, "去往互联网的流量走隧道网卡。", "\(zh)")
-        XCTAssertEqual(envLine(mac, .zhHans, "check.env.dns")?.detail, "系统的 DNS 查询由 Mullvad VPN 在这台 Mac 上回答，并转发进它的隧道。")
+        XCTAssertEqual(envLine(mac, .zhHans, "check.env.vpn")?.detail, "流量经由隧道网卡。", "\(zh)")
+        XCTAssertEqual(envLine(mac, .zhHans, "check.env.dns")?.detail, "系统 DNS 查询由 Mullvad VPN 在本机处理并转发至隧道。")
         XCTAssertEqual(envLine(mac, .en, "check.env.dns")?.detail,
-                       "The system's DNS queries are answered on this Mac by Mullvad VPN, which forwards them into its tunnel.",
+                       "Mullvad VPN answers your Mac's DNS queries and forwards them into its tunnel.",
                        "nothing to do about DNS: no second line")
         XCTAssertEqual(envLine(mac, .en, "check.env.dns")?.mark, .pass)
         XCTAssertEqual(envLine(mac, .en, "check.env.dns")?.text, Strings.text(.ltDNSTunnel, .en))
-        XCTAssertTrue(zh.contains { $0.hasSuffix("去往互联网的流量走隧道网卡。") }, "\(zh)")
-        XCTAssertTrue(en.contains { $0.hasSuffix("The system's DNS queries are answered on this Mac by Mullvad VPN, which forwards them into its tunnel.") })
+        XCTAssertTrue(zh.contains { $0.hasSuffix("流量经由隧道网卡。") }, "\(zh)")
+        XCTAssertTrue(en.contains { $0.hasSuffix("Mullvad VPN answers your Mac's DNS queries and forwards them into its tunnel.") })
 
         // Another program behind port 53: the finding stands, with a step this client has.
         let foreign = sim { $0.listeners.append(ResolverListener(pid: 77, uid: 501, address: "0.0.0.0", udp: true, isClientCode: false)) }
         checked(foreign)
         zh = checkLines(foreign, .zhHans)
         XCTAssertTrue(envLine(foreign, .zhHans, "check.env.dns")?.detail?.hasSuffix(
-            "\n在 Mullvad VPN 的设置里关掉“使用自定义 DNS 服务器”，并退出这台 Mac 上其他接管 DNS 的程序，让 DNS 由 Mullvad VPN 转发进隧道。") == true, "\(zh)")
-        XCTAssertTrue(zh.contains("  在 Mullvad VPN 的设置里关掉“使用自定义 DNS 服务器”，并退出这台 Mac 上其他接管 DNS 的程序，让 DNS 由 Mullvad VPN 转发进隧道。"), "\(zh)")
+            "\n在 Mullvad VPN 设置中关闭“使用自定义 DNS 服务器”，并退出其他接管 DNS 的 App，让 Mullvad VPN 将 DNS 转发至隧道。") == true, "\(zh)")
+        XCTAssertTrue(zh.contains("  在 Mullvad VPN 设置中关闭“使用自定义 DNS 服务器”，并退出其他接管 DNS 的 App，让 Mullvad VPN 将 DNS 转发至隧道。"), "\(zh)")
 
         // Not connected: connect, in the client.
         let down = sim { $0.disconnect() }
         checked(down, route: .physical, dns: [.physical])
         zh = checkLines(down, .zhHans)
         en = checkLines(down, .en)
-        XCTAssertEqual(zh.filter { $0 == "  在 Mullvad VPN 里连接 VPN，让所有应用的流量都进入隧道。" }.count, 2, "\(zh)")
-        XCTAssertEqual(en.filter { $0 == "  Connect the VPN in Mullvad VPN, so that every app's traffic enters the tunnel." }.count, 2)
+        XCTAssertEqual(zh.filter { $0 == "  在 Mullvad VPN 中连接 VPN，让所有 App 的流量进入隧道。" }.count, 2, "\(zh)")
+        XCTAssertEqual(en.filter { $0 == "  Connect the VPN in Mullvad VPN so all apps' traffic goes through the tunnel." }.count, 2)
 
         // In none of them: a TUN switch, a global mode, fake-IP.
         for mac in [mac, foreign, down] {
             for language in [Language.zhHans, .en] {
                 let lines = checkLines(mac, language)
-                for word in ["TUN", "fake-ip", "fake-IP", "全局模式", "global mode"] {
+                for word in ["TUN", "fake-ip", "fake-IP", "Fake-IP", "全局模式", "global mode"] {
                     XCTAssertFalse(lines.contains { $0.contains(word) }, "\(language): \(word)")
                 }
             }
@@ -397,8 +394,8 @@ final class DaemonVPNWindowTests: XCTestCase {
         var ui = WindowUIState()
         ui.page = .check
         let other = WindowModel.build(input, ui: ui).render()
-        XCTAssertTrue(other.contains { $0.contains("use global mode when protection matters") })
-        XCTAssertTrue(other.contains { $0.contains("Use fake-IP mode in the client") })
+        XCTAssertTrue(other.contains { $0.contains("use global mode when it matters") })
+        XCTAssertTrue(other.contains { $0.contains("Set your client's DNS mode to Fake-IP") })
         XCTAssertFalse(other.contains { $0.contains("VPN with its own daemon") })
     }
 
@@ -417,7 +414,7 @@ final class DaemonVPNWindowTests: XCTestCase {
         guard case .copyTransient(let report)? = effects.first else { return XCTFail("nothing copied") }
         let lines = report.components(separatedBy: "\n")
         XCTAssertEqual(Array(lines.suffix(block.count + 1)), [""] + block)
-        XCTAssertTrue(lines.contains { $0.contains("answered on this Mac by Mullvad VPN") })
+        XCTAssertTrue(lines.contains { $0.contains("Mullvad VPN answers your Mac's DNS queries") })
         for secret in ["203.0.113", "198.51.100", "xx-yyy", "utun", "Safari", "Tokyo"] { XCTAssertFalse(report.contains(secret), secret) }
 
         // The helper's word on DNS is its lock's: a DNS reason is a no, no word is "unknown".

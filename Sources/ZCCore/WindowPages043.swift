@@ -267,7 +267,7 @@ extension Page {
         return environmentSections() + [selfTest()] + [daemonDiagnosticsSection()].compactMap { $0 } + [cannotHide()]
     }
 
-    /// "Last run 2 h ago"; `nil` without a time.
+    /// "Last run 2 hours ago"; `nil` without a time.
     private func lastRun(_ at: Timestamp?) -> String? {
         guard let at = at, at.isFinite, input.now.isFinite, at <= input.now else { return nil }
         return t(.checkLastRun, ["when": UpdateText.ago(at, now: input.now, language: language)])

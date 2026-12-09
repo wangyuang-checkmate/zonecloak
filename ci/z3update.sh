@@ -218,7 +218,7 @@ upd_refused() {
   said_before="$(upd_helper_said "update refused ($refusal)")"
   [ -z "$why" ] || why_before="$(upd_helper_said "the provenance check refused ($why)")"
   upd_serve "$zip" "$served" "$version" "$bundle" || return 1
-  upd_run "$cname" "$served" 'does not match the published build' 300 || bad=1
+  upd_run "$cname" "$served" 'doesn.t match the published build' 300 || bad=1
   [ "$(upd_helper_said "update refused ($refusal)")" -gt "$said_before" ] \
     || { echo "$cname: the helper's log has no new line 'update refused ($refusal)'"; bad=1; }
   if [ -n "$why" ] && [ "$(upd_helper_said "the provenance check refused ($why)")" -le "$why_before" ]; then
@@ -421,10 +421,10 @@ z3_update_tampered() {
   # No Terminal command after a refusal on provenance: whoever replaced the asset could otherwise
   # walk the user into running their script. The rollback below shows the command (positive control).
   upd_window tampered
-  grep -q -F "does not match the published build" "$work/upd-window.txt" \
+  grep -q -F "doesn't match the published build" "$work/upd-window.txt" \
     || { echo "the window does not say that the update does not match the published build"; bad=1; }
   if grep -n -F "/install.sh | bash" "$work/upd-window.txt"; then echo "the window offers an install command after a refusal on provenance"; bad=1; fi
-  if grep -F "does not match the published build" "$work/upd-window.txt" | grep -q -i "terminal"; then
+  if grep -F "doesn't match the published build" "$work/upd-window.txt" | grep -q -i "terminal"; then
     echo "the window's line about the refusal mentions Terminal"; bad=1
   fi
   if "$zc" update status 2>&1 | grep -q -i -e terminal -e "curl "; then echo "the status line offers a command"; bad=1; fi
@@ -699,11 +699,11 @@ z3_update_swap() {
   gate_exit=$?
   z3_fact updateDNSGate "check=$said" "checkExit:=$gate_exit"
   [ "$gate_exit" -eq 4 ] || { echo "update check with DNS outside the VPN exited $gate_exit, not 4 (refused): $said"; bad=1; }
-  printf '%s\n' "$said" | grep -q -F "cannot confirm that this Mac's DNS goes through the VPN" \
+  printf '%s\n' "$said" | grep -q -F "can't confirm that your DNS goes through the VPN" \
     || { echo "update check with DNS outside the VPN does not name the DNS: $said"; bad=1; }
   said="$("$zc" update status 2>&1)"
   z3_fact updateDNSGate "status=$said"
-  printf '%s\n' "$said" | grep -q -F "automatic checks and downloads wait until it can" \
+  printf '%s\n' "$said" | grep -q -F "Automatic checks and downloads wait until it can" \
     || { echo "update status does not name the DNS wait: $said"; bad=1; }
   sleep 10
   [ "$(upd_requests stable.json)" -eq "$before_manifest" ] \
@@ -754,7 +754,7 @@ z3_update_rollback() {
   before_store="$(upd_answers "$name" objects.githubusercontent.com 200)"
   # Redirected to GitHub's other store this time: both are on the updater's list.
   upd_serve "$(upd_zip 9.0.1)" "$name" 9.0.1 "$(upd_zip 9.0.1).sigstore.json" --redirect objects.githubusercontent.com || return 1
-  upd_run rollback "$name" 'could not be put in place, and the previous version is back' 600 || bad=1
+  upd_run rollback "$name" 'Couldn.t install (9\.0\.1|the new version)\. Your current version is still running' 600 || bad=1
   upd_redirected rollback "$name" objects.githubusercontent.com "$before_302" "$before_store" || bad=1
   result="$(cat "$helper_pub/update.result" 2>/dev/null)"
   printf '%s\n' "$result" >"$data/z3-update-result-rollback.txt"
@@ -773,7 +773,7 @@ z3_update_rollback() {
     command_at="https://github.com/$GITHUB_REPOSITORY/releases/download/v9.0.1/install.sh | bash"
     grep -q -F "$command_at" "$work/upd-window.txt" || { echo "the window does not show the install command for 9.0.1"; bad=1; }
   fi
-  grep -q -F "could not be put in place, and the previous version is back" "$work/upd-window.txt" \
+  grep -q -F "Your current version is still running" "$work/upd-window.txt" \
     || { echo "the window does not say that the previous version is back"; bad=1; }
   if [ "$bad" -ne 0 ]; then
     sudo -n cat "$helper_data/update/update.log" >"$data/z3-update-job-rollback.log" 2>&1
@@ -798,7 +798,7 @@ z3_update_redirect_refused() {
   before_decoy="$(upd_answers "" codeload.github.com "")"
   before_submitted="$(upd_helper_said "an update was submitted")"
   upd_serve "$zip" "$name" 9.0.2 "$(upd_zip 9.0.0).sigstore.json" --redirect codeload.github.com || return 1
-  upd_run redirect-refused stable.json '^Could not download 9\.0\.2' 180 || bad=1
+  upd_run redirect-refused stable.json '^Couldn.t download 9\.0\.2' 180 || bad=1
   [ "$(upd_answers "" github.com 302)" -gt "$before_302" ] || { echo "redirect-refused: nothing was asked at github.com (no 302 to refuse)"; bad=1; }
   [ "$(upd_answers "" codeload.github.com "")" -eq "$before_decoy" ] \
     || { echo "redirect-refused: the agent followed the redirect to codeload.github.com, which is not on its list"; bad=1; }

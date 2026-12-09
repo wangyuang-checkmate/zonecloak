@@ -199,9 +199,9 @@ public enum UpdateText {
     public static func ago(_ at: Timestamp, now: Timestamp, language: Language) -> String {
         let seconds = now - at
         guard seconds.isFinite, seconds >= 60 else { return Strings.text(.updAgoNow, language) }
-        if seconds < 3600 { return Strings.text(.updAgoMinutes, language, ["count": String(Int(seconds / 60))]) }
-        if seconds < 86_400 { return Strings.text(.updAgoHours, language, ["count": String(Int(seconds / 3600))]) }
-        return Strings.text(.updAgoDays, language, ["count": String(Int(min(seconds / 86_400, 9999)))])
+        if seconds < 3600 { return Strings.count(.updAgoMinutes_one, .updAgoMinutes_other, Int(seconds / 60), language) }
+        if seconds < 86_400 { return Strings.count(.updAgoHours_one, .updAgoHours_other, Int(seconds / 3600), language) }
+        return Strings.count(.updAgoDays_one, .updAgoDays_other, Int(min(seconds / 86_400, 9999)), language)
     }
 
     /// The status line as the window and the command line say it: a second try is promised only

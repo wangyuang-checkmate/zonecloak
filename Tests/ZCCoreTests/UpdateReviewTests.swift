@@ -143,8 +143,8 @@ final class UpdateReviewTests: XCTestCase {
 
     // MARK: Words that say no more than is known
 
-    private static let backZh = "已退回原来的版本"
-    private static let backEn = "the previous version is back"
+    private static let backZh = "当前版本仍在运行"
+    private static let backEn = "Your current version is still running"
 
     /// "The previous version is back" was said of every swap that failed, and of an install that
     /// never had a result at all. Only a result that says `rolledBack` knows that.
@@ -225,7 +225,7 @@ final class UpdateReviewTests: XCTestCase {
                 XCTAssertEqual(updater.view().status, .checkFailed(at: UpdateReviewTests.start))
                 let again = host.wakes.last
                 XCTAssertEqual(again != nil, mode != .off, "\(mode): whether another check is scheduled")
-                let promise = language == .zhHans ? "再试" : "tried again"
+                let promise = language == .zhHans ? "自动重试" : "try again later"
                 let line = UpdateCoordinator.command(.status, of: updater, language: language).output
                 XCTAssertEqual(line.contains(promise), mode != .off, "\(mode) \(language): \(line)")
                 XCTAssertEqual(section(updater.view(), language).contains(promise), mode != .off, "\(mode) \(language)")
@@ -269,7 +269,7 @@ final class UpdateReviewTests: XCTestCase {
                     _ = second.request(.check, offTunnelConfirmed: false)
                     _ = second.request(.install, offTunnelConfirmed: false)
                 }
-                let promise = language == .zhHans ? "稍后会再试" : "tried again later"
+                let promise = language == .zhHans ? "自动重试" : "try again later"
                 let line = UpdateCoordinator.command(.status, of: second, language: language).output
                 XCTAssertEqual(line.contains(promise), mode == .automatic, "\(mode) \(language): \(line)")
                 XCTAssertEqual(section(second.view(), language).contains(promise), mode == .automatic, "\(mode) \(language)")

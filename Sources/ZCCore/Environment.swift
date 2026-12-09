@@ -354,7 +354,8 @@ public enum EnvironmentCheck {
                    Strings.text(.envReportPrivacy, language)]
         for line in lines {
             out.append("[\(word(line.verdict, language))] \(line.text)")
-            if let advice = line.advice { out.append("    → \(advice)") }
+            // The advice under its line, indented; a system path stays on a line of its own.
+            if let advice = line.advice { out += advice.split(separator: "\n").map { "    " + $0 } }
         }
         return out.joined(separator: "\n")
     }

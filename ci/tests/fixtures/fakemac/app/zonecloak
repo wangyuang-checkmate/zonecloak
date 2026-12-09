@@ -121,9 +121,9 @@ case "$*" in
   "restore --wait")
     code="${FAKE_RESTORE_EXIT:-0}"
     if [ "$code" -eq 0 ]; then
-      echo "${FAKE_RESTORE_OUTPUT:-2 change(s) undone}"
+      echo "${FAKE_RESTORE_OUTPUT:-changes undone: 2}"
     else
-      echo "${FAKE_RESTORE_OUTPUT:-left alone (changed by someone else since): TZ in the login session}" >&2
+      echo "${FAKE_RESTORE_OUTPUT:-not undone, changed by something else since: TZ in the login session}" >&2
     fi
     exit "$code"
     ;;

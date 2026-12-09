@@ -107,7 +107,7 @@ final class WindowUpdateTests: XCTestCase {
             for proven in [nil, WindowUpdateTests.version] {
                 for language in Language.allCases {
                     let made = input(UpdateView(status: failed(.refused(refusal), proven: proven)), language)
-                    let sentence = language == .zhHans ? "这个更新与已发布的构建不符，没有安装" : "This update does not match the published build. It was not installed"
+                    let sentence = language == .zhHans ? "此更新与已发布的版本不符，未安装" : "This update doesn't match the published build, so it wasn't installed"
                     for (page, id) in [(WindowPage.settings, "settings.update"), (WindowPage.overview, "overview.update")] {
                         let part = try XCTUnwrap(shown(build(made, page), section: id))
                         XCTAssertTrue(part.text.contains(sentence), "\(refusal) \(language) \(page):\n\(part.text)")
@@ -185,8 +185,8 @@ final class WindowUpdateTests: XCTestCase {
         let statuses: [(UpdateStatus, StringKey, [String: String])] = [
             (.neverChecked, .updNever, [:]),
             (.checking, .updChecking, [:]),
-            (.upToDate(checkedAt: S.now - 2 * 3600), .updUpToDate, ["when": "2 h ago"]),
-            (.checkFailed(at: S.now - 5 * 60), .updCheckFailed, ["when": "5 min ago"]),
+            (.upToDate(checkedAt: S.now - 2 * 3600), .updUpToDate, ["when": "2 hours ago"]),
+            (.checkFailed(at: S.now - 5 * 60), .updCheckFailed, ["when": "5 minutes ago"]),
             (.available(version), .updAvailable, ["version": "0.4.1"]),
             (.needsNewerSystem(version), .updNeedsNewerSystem, ["version": "0.4.1"]),
             (.downloading(version), .updDownloading, ["version": "0.4.1"]),
@@ -222,12 +222,12 @@ final class WindowUpdateTests: XCTestCase {
         XCTAssertEqual(ago(0), "just now")
         XCTAssertEqual(ago(59), "just now")
         XCTAssertEqual(ago(-500), "just now", "the clock was set back")
-        XCTAssertEqual(ago(60), "1 min ago")
-        XCTAssertEqual(ago(3599), "59 min ago")
-        XCTAssertEqual(ago(3600), "1 h ago")
-        XCTAssertEqual(ago(86_399), "23 h ago")
-        XCTAssertEqual(ago(86_400), "1 d ago")
-        XCTAssertEqual(ago(40 * 86_400), "40 d ago")
+        XCTAssertEqual(ago(60), "1 minute ago")
+        XCTAssertEqual(ago(3599), "59 minutes ago")
+        XCTAssertEqual(ago(3600), "1 hour ago")
+        XCTAssertEqual(ago(86_399), "23 hours ago")
+        XCTAssertEqual(ago(86_400), "1 day ago")
+        XCTAssertEqual(ago(40 * 86_400), "40 days ago")
         XCTAssertEqual(ago(.infinity), "just now")
         XCTAssertEqual(ago(7200, .zhHans), "2 小时前")
         XCTAssertEqual(ago(0, .zhHans), "刚刚")
@@ -455,16 +455,16 @@ final class WindowUpdateTests: XCTestCase {
             if let question = content.confirmation { lines += [question.title, question.text] }
             return lines.joined(separator: "\n")
         }
-        XCTAssertTrue(try text("updateUpToDate").contains("已是最新版本（2 小时前检查）"))
+        XCTAssertTrue(try text("updateUpToDate").contains("已是最新版本 · 2 小时前检查"))
         XCTAssertTrue(try text("updateAvailable").contains("有新版本 0.4.1"))
         XCTAssertTrue(try text("updateWaiting").contains("0.4.1 已下载"))
         XCTAssertTrue(try text("updateInstalling").contains("正在安装 0.4.1"))
         XCTAssertTrue(try text("updateInstalled").contains("已更新到 0.4.1"))
         XCTAssertTrue(try text("updateFailedSwap").contains("| curl -fsSL https://github.com/example/zonecloak/releases/download/v0.4.1/install.sh | bash"))
-        XCTAssertTrue(try text("updateRefused").contains("这个更新与已发布的构建不符，没有安装"))
+        XCTAssertTrue(try text("updateRefused").contains("此更新与已发布的版本不符，未安装"))
         XCTAssertFalse(try text("updateRefused").contains("curl"))
-        XCTAssertTrue(try text("updateOffVPN").contains("不经过 VPN 检查更新？"))
-        XCTAssertTrue(try text("updateOffVPN", .en).contains("GitHub sees your address"))
+        XCTAssertTrue(try text("updateOffVPN").contains("不经 VPN 检查更新？"))
+        XCTAssertTrue(try text("updateOffVPN", .en).contains("GitHub will see your real IP address"))
         for name in S.names where name.hasPrefix("update") { XCTAssertNotNil(S.sample(name), name) }
     }
 }

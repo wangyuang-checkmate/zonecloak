@@ -60,98 +60,69 @@ public enum AgentText {
     static func template(_ key: AgentTextKey) -> (zh: String, en: String) {
         switch key {
         case .retired:
-            return ("ZoneCloak 0.3 按 VPN 出口直接设定系统时区，不再给单个应用另配时区，这个命令已经取消。请在窗口里操作：zonecloak show",
-                    "ZoneCloak 0.3 sets the system time zone itself, from the VPN exit: apps no longer get a zone of their own, "
-                        + "and this command is gone. Use the window: zonecloak show")
+            return ("ZoneCloak 0.3 起根据 VPN 出口设定系统时区，不再为单个 App 设定时区，此命令已移除。请使用窗口：zonecloak show",
+                    "Since 0.3, ZoneCloak sets your Mac's time zone from your VPN location instead of giving each app its own, so this command was removed. Use the window instead: zonecloak show")
         case .needsAdministrator:
-            return ("打开或关闭保护需要管理员确认，只能在窗口的“设置”页里点按钮：zonecloak show settings",
-                    "Switching protection on or off needs an administrator, and only a click in the window can ask for one: "
-                        + "zonecloak show settings")
+            return ("打开或关闭保护需要管理员密码，只能在窗口的“设置”中操作：zonecloak show settings",
+                    "Turning protection on or off requires an administrator password, so it can only be done in the window: zonecloak show settings")
         case .autostartLaunchAgent:
-            return ("ZoneCloak 0.3 由安装程序设置的登录代理（LaunchAgent）启动；如果它没有启动，请重新运行安装程序。",
-                    "ZoneCloak 0.3 is started by the LaunchAgent the installer set up; if it does not start, run the installer again.")
-        case .autostartOldItemRemoved:
-            return ("已移除 ZoneCloak 0.2 的登录项。", "The login item of ZoneCloak 0.2 is removed.")
-        case .autostartNothing:
-            return ("没有 ZoneCloak 0.2 的登录项需要移除。", "There is no login item of ZoneCloak 0.2 to remove.")
-        case .autostartFailed:
-            return ("ZoneCloak 0.2 的登录项未能移除。", "The login item of ZoneCloak 0.2 could not be removed.")
+            return ("ZoneCloak 0.3 起由安装器设置的后台项目启动。如果没有启动，请重新运行安装器。",
+                    "Since 0.3, ZoneCloak starts from the background item the installer sets up. If it doesn't start, run the installer again.")
+        case .autostartOldItemRemoved: return ("已移除 ZoneCloak 0.2 的登录项。", "Removed the ZoneCloak 0.2 login item.")
+        case .autostartNothing: return ("没有需要移除的 ZoneCloak 0.2 登录项。", "There's no ZoneCloak 0.2 login item to remove.")
+        case .autostartFailed: return ("无法移除 ZoneCloak 0.2 的登录项。", "Couldn't remove the ZoneCloak 0.2 login item.")
         case .restoreAgentDone:
-            return ("已还原 ZoneCloak 在你自己的设置里做的 {count} 处改动。", "{count} change(s) ZoneCloak made in your own settings undone.")
+            return ("已还原 ZoneCloak 对你的设置所做的改动：{count} 处。",
+                    "ZoneCloak's changes to your settings undone: {count}.")
         case .restoreHelperByUninstaller:
-            return ("系统助手做的改动（系统时区、隐私修正）由卸载程序以管理员身份还原。",
-                    "What the system helper changed (the system time zone, the privacy fixes) is put back by the uninstaller, as an administrator.")
+            return ("助手所做的改动（系统时区、隐私加固）由卸载器以管理员身份还原。",
+                    "The uninstaller undoes what ZoneCloak Helper changed, such as your time zone and privacy fixes.")
         case .doctorHelperAnswered:
-            return ("系统助手已回应并运行了只读自检；结果见窗口的“自检”页：zonecloak show check",
-                    "The system helper answered and ran its read-only self-test; see the Self-check page of the window: zonecloak show check")
-        case .doctorHelperSilent:
-            return ("系统助手没有回应。", "The system helper does not answer.")
+            return ("助手已响应并完成只读诊断，结果见窗口的“隐私检查”页：zonecloak show check",
+                    "ZoneCloak Helper responded and ran its read-only diagnostics. See the Privacy Check page: zonecloak show check")
+        case .doctorHelperSilent: return ("助手无响应。", "ZoneCloak Helper isn't responding.")
         case .statusProtected:
-            return ("受保护：受保护的应用在验证过的出口时区下运行。", "Protected: the protected apps run under a verified exit zone.")
-        case .statusFrozen:
-            return ("已冻结：受保护的应用已暂停。", "Frozen: the protected apps are stopped.")
+            return ("已受保护：VPN 出口已确认，系统时区与出口一致。",
+                    "Protected: Your VPN location is verified, and your time zone matches it.")
+        case .statusFrozen: return ("已暂停：受保护的 App 已暂停。", "Paused: Protected apps are paused.")
         case .statusThawing:
-            return ("即将解冻：一切已恢复正常，受保护的应用片刻后继续运行。",
-                    "Thawing: everything is in order again; the protected apps go on in a moment.")
+            return ("即将恢复运行：各项已正常，受保护的 App 片刻后恢复运行。",
+                    "Resuming: Everything checks out. Protected apps resume in a moment.")
         case .statusFrozenByAgent:
-            return ("已冻结：系统助手没有回应，ZoneCloak 自己暂停了受保护的应用。",
-                    "Frozen: the system helper does not answer, and ZoneCloak stopped the protected apps itself.")
-        case .statusOff:
-            return ("保护已关闭。", "Protection is off.")
-        case .statusConnecting:
-            return ("正在连接系统助手…", "Connecting to the system helper…")
+            return ("已暂停：助手无响应，受保护的 App 已暂停。",
+                    "Paused: ZoneCloak Helper isn't responding, so protected apps are paused.")
+        case .statusOff: return ("保护已关闭。", "Protection is off.")
+        case .statusConnecting: return ("正在连接助手…", "Connecting to the helper…")
         case .statusNotInstalled:
-            return ("没有安装：这一份 ZoneCloak 没有系统助手，不能改时区，也不能冻结应用。请运行发布页上的安装命令。",
-                    "Not installed: this copy of ZoneCloak has no system helper, so it can neither set the time zone nor freeze apps. "
-                        + "Run the install command from the releases page.")
+            return ("未安装：当前副本没有助手，无法修改时区或暂停 App。请运行发布页上的安装命令。",
+                    "Not installed: This copy has no helper, so it can't change your time zone or pause apps. Run the install command from the releases page.")
         case .statusSessionEnding:
-            return ("会话正在结束：最多 3 分钟内受保护的应用不冻结，好让它们正常退出。",
-                    "The session is ending: for up to three minutes the protected apps are not frozen, so that they can quit normally.")
+            return ("正在注销：最多 3 分钟内不暂停受保护的 App，以便其正常退出。",
+                    "Logging out: Protected apps aren't paused for up to 3 minutes, so they can quit normally.")
         case .statusHelperNotAnswering:
-            return ("系统助手没有回应：时区不跟随出口；ZoneCloak 也没有要代为冻结的应用。",
-                    "The system helper does not answer: the time zone does not follow the exit, and ZoneCloak has no app to freeze in its place.")
-        case .statusNothingProtected:
-            return ("还没有受保护的应用。", "No app is protected yet.")
-        case .statusHelperAnswers:
-            return ("系统助手：有回应", "system helper: answers")
-        case .statusHelperSilent:
-            return ("系统助手：{seconds} 秒没有回应", "system helper: no answer for {seconds} s")
-        case .statusReasons:
-            return ("原因：{reasons}", "why: {reasons}")
-        case .statusExitConfirmed:
-            return ("出口：已确认", "exit: confirmed")
-        case .statusExitUnconfirmed:
-            return ("出口：未确认", "exit: not confirmed")
-        case .statusExitDirect:
-            return ("出口：直连（本机网络）", "exit: direct (this network's own)")
-        case .statusExitUnstable:
-            return ("出口：在地区之间跳动", "exit: alternating between regions")
-        case .statusExitStopped:
-            return ("出口：地区变化太频繁，已停止跟随", "exit: following stopped after too many region changes")
-        case .statusExitFailed:
-            return ("出口：检查失败，稍后重试", "exit: the check failed and is tried again")
-        case .statusClientRead:
-            return ("VPN 客户端：已读取（{mode}，TUN {tun}）", "VPN client: read ({mode}, TUN {tun})")
-        case .statusClientLocked:
-            return ("VPN 客户端：控制接口需要密钥，读不到", "VPN client: its control interface wants a secret and cannot be read")
-        case .statusClientNone:
-            return ("VPN 客户端：没有找到控制接口", "VPN client: no control interface found")
-        case .statusClientConflicting:
-            return ("VPN 客户端：多个控制接口的说法不一致", "VPN client: several control interfaces disagree")
-        case .statusClientNotLooked:
-            return ("VPN 客户端：还没有读取", "VPN client: not read yet")
-        case .statusFakeIPYes:
-            return ("DNS：客户端以 fake-IP 回答", "DNS: the client answers with fake IPs")
-        case .statusFakeIPNo:
-            return ("DNS：没有以 fake-IP 回答", "DNS: not answered with fake IPs")
-        case .statusFakeIPUnknown:
-            return ("DNS：还不知道", "DNS: not known yet")
-        case .statusRestart:
-            return ("建议重启：{count} 个应用", "restart recommended: {count} apps")
-        case .statusAdvice:
-            return ("可以做：{advice}", "to do: {advice}")
-        case .statusProtectedApps:
-            return ("受保护的应用：{count} 个", "protected apps: {count}")
+            return ("助手无响应，时区不会跟随 VPN 出口。",
+                    "ZoneCloak Helper isn't responding, so your time zone won't follow the VPN.")
+        case .statusNothingProtected: return ("尚未添加受保护的 App。", "No protected apps yet.")
+        case .statusHelperAnswers: return ("助手：已响应", "helper: responding")
+        case .statusHelperSilent: return ("助手：{seconds} 秒无响应", "helper: not responding for {seconds} s")
+        case .statusReasons: return ("原因：{reasons}", "reasons: {reasons}")
+        case .statusExitConfirmed: return ("VPN 出口：已确认", "VPN location: verified")
+        case .statusExitUnconfirmed: return ("VPN 出口：未确认", "VPN location: not verified")
+        case .statusExitDirect: return ("VPN 出口：直连（未经 VPN）", "VPN location: direct, not using the VPN")
+        case .statusExitUnstable: return ("VPN 出口：地区反复变化", "VPN location: keeps changing region")
+        case .statusExitStopped: return ("VPN 出口：变化过于频繁，已暂停跟随", "VPN location: changed too often, following paused")
+        case .statusExitFailed: return ("VPN 出口：检查失败，稍后重试", "VPN location: check failed, retrying later")
+        case .statusClientRead: return ("VPN 客户端：已读取（{mode}，TUN {tun}）", "VPN client: read ({mode} · TUN {tun})")
+        case .statusClientLocked: return ("VPN 客户端：需要密钥，无法读取", "VPN client: requires a secret, can't be read")
+        case .statusClientNone: return ("VPN 客户端：未找到", "VPN client: not found")
+        case .statusClientConflicting: return ("VPN 客户端：读取结果互相矛盾", "VPN client: conflicting readings")
+        case .statusClientNotLooked: return ("VPN 客户端：尚未读取", "VPN client: not read yet")
+        case .statusFakeIPYes: return ("DNS 模式：Fake-IP", "DNS mode: Fake-IP")
+        case .statusFakeIPNo: return ("DNS 模式：真实 IP", "DNS mode: Real IP")
+        case .statusFakeIPUnknown: return ("DNS 模式：未知", "DNS mode: unknown")
+        case .statusRestart: return ("需重新打开的 App：{count} 个", "apps to restart: {count}")
+        case .statusAdvice: return ("建议：{advice}", "suggested: {advice}")
+        case .statusProtectedApps: return ("受保护的 App：{count} 个", "protected apps: {count}")
         }
     }
 }

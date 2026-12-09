@@ -1181,7 +1181,7 @@ final class StoreDriverFindingsTests: XCTestCase {
         XCTAssertEqual(town.instances.filter { !$0.gone }.count, 1, "two apps are running on one state directory" + town.account)
     }
 
-    // MARK: S13 — "open" with two long addresses fails as "ZoneCloak did not answer"
+    // MARK: S13 — "open" with two long addresses fails as "ZoneCloak isn't responding"
 
     func testS13_openWithAddressesThatAreTooLongTogetherIsAUsageError() throws {
         let desk = try Desk()
@@ -1199,7 +1199,7 @@ final class StoreDriverFindingsTests: XCTestCase {
 
         // Together they are more than a request may be (maxRequestBytes, 4096). Nothing checks
         // that before Store.submit, whose failure CLIClient.run reports as the app's silence.
-        XCTAssertNotEqual(outcome.result.output, "ZoneCloak did not answer",
+        XCTAssertNotEqual(outcome.result.output, "ZoneCloak isn't responding",
                           "exit \(outcome.result.exitCode) after \(outcome.seconds) s: nothing was ever sent to the app, which is running")
     }
 
@@ -1242,7 +1242,7 @@ final class StoreDriverFindingsTests: XCTestCase {
         // the lock held and put its request into the inbox; a second later nobody holds the
         // lock, and the app is started so that there is somebody to obey the request.
         XCTAssertEqual(desk.startCalls, 0, "quit started the app")
-        XCTAssertEqual(outcome.result, CLIClient.Result(exitCode: CLIExit.ok, output: "ZoneCloak is not running"),
+        XCTAssertEqual(outcome.result, CLIClient.Result(exitCode: CLIExit.ok, output: "ZoneCloak isn't running"),
                        "after \(outcome.seconds) s; what became of the instance: \(desk.arrivals)")
     }
 
@@ -1257,7 +1257,7 @@ final class StoreDriverFindingsTests: XCTestCase {
         town.run(until: 120)
 
         XCTAssertEqual(town.broken, [])
-        XCTAssertEqual(town.told("quit")?.output, "ZoneCloak is not running", town.account)
+        XCTAssertEqual(town.told("quit")?.output, "ZoneCloak isn't running", town.account)
         XCTAssertEqual(town.arrivals.map(\.origin), [.plain], "an instance was started for the quit" + town.account)
         XCTAssertNotNil(town.running, town.account)
     }
@@ -1791,7 +1791,7 @@ final class StoreDriverReviewTests: XCTestCase {
         for command in commands {
             let refused = bench.ask(command)
             XCTAssertEqual(refused.exitCode, CLIExit.error, "\(command)")
-            XCTAssertEqual(refused.output, "ZoneCloak is quitting; the request was not carried out", "\(command)")
+            XCTAssertEqual(refused.output, "ZoneCloak is quitting, so the request wasn't carried out", "\(command)")
         }
         // Asking again to quit is not refused, and not waited for.
         let again = bench.ask(.quit(handover: true))
@@ -2166,7 +2166,7 @@ final class ServiceReviewStoriesTests: XCTestCase {
         let outcome = desk.run(["open", "chrome"] + urls)
         // The request that is really sent carries the time of day (seventeen characters on a
         // Mac today), is larger than a request may be, and Store.submit fails: "did not answer".
-        XCTAssertNotEqual(outcome.result.output, "ZoneCloak did not answer",
+        XCTAssertNotEqual(outcome.result.output, "ZoneCloak isn't responding",
                           "exit \(outcome.result.exitCode): nothing was sent to the app, which is running")
     }
 }
