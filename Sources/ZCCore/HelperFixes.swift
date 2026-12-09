@@ -611,6 +611,7 @@ public enum HelperFixes {
         }
         for step in steps { record.record([step], at: times[step.target] ?? 0) }
         record.unreadableHere = elsewhere
+        if !originals.dnsServers.isEmpty { record.dnsLocation = .some(current.networkLocation) }
         return record
     }
 

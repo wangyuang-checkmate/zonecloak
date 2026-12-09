@@ -430,8 +430,22 @@ public struct FixRecord: Equatable, Codable, Sendable, CustomStringConvertible, 
     /// back as unreadable whatever the facts read, so never written, never forgotten, and listed
     /// as not back. In memory only: never written to the file.
     public internal(set) var unreadableHere: Set<FixTarget> = []
+    /// The network location the system DNS settings were sorted by when this record was built
+    /// (`HelperFixes.fixRecord`; `nil` inside: the location could not be read), or `nil` when
+    /// none was. Paired with facts read in another location, or in none known, the record says
+    /// nothing about a DNS setting: a service of the same name there is another service. In
+    /// memory only.
+    public internal(set) var dnsLocation: String?? = nil
 
     public init() {}
+
+    /// Whether `current` was read in another network location than the one this record sorted
+    /// the system DNS settings by, or with the location read now and not then or the other way
+    /// round: then nothing it reads is about them (the safe side: kept on record, not back).
+    func readElsewhere(_ target: FixTarget, current: FixFacts) -> Bool {
+        guard case .dnsServers = target, let built = dnsLocation else { return false }
+        return built != current.networkLocation
+    }
 
     private enum CodingKeys: String, CodingKey, CaseIterable {
         case entries
@@ -642,7 +656,8 @@ public enum FixPlan {
     public static func restore(record: FixRecord, current: FixFacts, fixes: Set<FixID>? = nil) -> FixRestore {
         var out = FixRestore()
         for entry in record.entries where (fixes?.contains(entry.fix) ?? true) && !record.isLaterVersions(entry.target) {
-            guard !record.unreadableHere.contains(entry.target), let found = current.value(of: entry.target) else {
+            guard !record.unreadableHere.contains(entry.target), !record.readElsewhere(entry.target, current: current),
+                  let found = current.value(of: entry.target) else {
                 out.unreadable.append(entry.target)
                 continue
             }
