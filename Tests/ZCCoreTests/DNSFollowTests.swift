@@ -68,7 +68,7 @@ final class DNSFollowTests: XCTestCase {
         let state = HelperFixState.initial
         XCTAssertFalse(state.isWanted(dns))
         XCTAssertEqual(state.wanted, HelperFixes.defaultFixes)
-        XCTAssertEqual(HelperFixes.optInFixes, [dns])
+        XCTAssertEqual(HelperFixes.optInFixes, [dns, .deviceRegionFollowsExit])
         XCTAssertTrue(HelperFixes.helperFixes.contains(dns), "restore and take-back go over every fix of the helper's")
         XCTAssertFalse(HelperFixes.defaultFixes.contains(dns))
         XCTAssertNil(state.report[dns])

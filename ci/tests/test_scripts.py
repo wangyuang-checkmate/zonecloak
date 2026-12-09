@@ -3673,6 +3673,29 @@ class UninstallCurrentTests(UninstallTestCase):
         self.assertEqual(run.code, 0, run.err)
         self.assertEverythingRemoved()
 
+    def make_region_kext(self, identifier):
+        kext = os.path.join(self.mac.library, "Extensions", "ZoneCloakRegion.kext")
+        write(os.path.join(kext, "Contents", "Info.plist"),
+              "<plist><dict>\n<key>CFBundleIdentifier</key>\n<string>%s</string>\n</dict></plist>\n" % identifier)
+        return kext
+
+    def test_uninstall_takes_out_the_region_kext_the_helper_left(self):
+        # 0.4.5: a region kext the helper's restore did not take out is unloaded and removed.
+        kext = self.make_region_kext("dev.lumen.region")
+        run = self.uninstall()
+        self.assertEqual(run.code, 0, run.err)
+        self.assertFalse(os.path.lexists(kext))
+        self.assertEqual(self.mac.calls("kmutil "), ["kmutil unload -b dev.lumen.region"])
+        self.assertLess(self.index_of(self.mac.calls(), "helper %s admin restore-all" % NEW), self.index_of(self.mac.calls(), "kmutil "))
+        self.assertIn("Taking out the region kernel extension", run.out)
+
+    def test_uninstall_leaves_a_kext_that_is_not_ours(self):
+        kext = self.make_region_kext("com.example.other")
+        run = self.uninstall()
+        self.assertEqual(run.code, 0, run.err)
+        self.assertTrue(os.path.isdir(kext))
+        self.assertEqual(self.mac.calls("kmutil "), [])
+
     def leave_an_update(self, job):
         """What an update leaves, or has in place while it runs: its result, the directory the
         helper checked it in, the marker of a running update, and (JOB) its job in launchd."""
@@ -4024,7 +4047,7 @@ class StaticTests(unittest.TestCase):
                                   % (os.path.basename(path), number, line.strip()))
 
     def test_stubs_run_under_bash_3_2_too(self):
-        self.assertEqual(len(self.stubs()), 24)
+        self.assertEqual(len(self.stubs()), 25)
         for path in self.stubs():
             self.assertNone(path, NOT_FOR_BASH_3_2)
             self.assertTrue(os.access(path, os.X_OK), path)

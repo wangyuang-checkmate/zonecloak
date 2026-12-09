@@ -621,6 +621,19 @@ main() {
       fi
     fi
 
+    # The region kext (0.4.5, opt-in): the helper's restore takes it out; one it could not, or one
+    # a helper that is gone left behind, goes here. Unloading it makes it write back the region it
+    # found. Only a bundle that says it is ours.
+    r_kext="$r_root/Library/Extensions/ZoneCloakRegion.kext"
+    if [ -d "$r_kext" ] && [ ! -L "$r_kext" ] && [ -f "$r_kext/Contents/Info.plist" ] &&
+       [ "$("$r_plistbuddy" -c 'Print :CFBundleIdentifier' "$r_kext/Contents/Info.plist" 2>/dev/null </dev/null)" = dev.lumen.region ]; then
+      r_tell "==> 取下地区内核扩展 / Taking out the region kernel extension"
+      if command -v kmutil >/dev/null 2>&1; then
+        kmutil unload -b dev.lumen.region >/dev/null 2>&1 </dev/null || true
+      fi
+      r_gone "$r_kext"
+    fi
+
     # The app is root's: only root removes it. So are copies an interrupted installation left
     # under the names it gives them (a process number, dashes after it).
     r_tell "==> 删除 App / Removing the app"

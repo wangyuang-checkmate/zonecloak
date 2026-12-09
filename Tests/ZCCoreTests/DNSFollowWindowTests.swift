@@ -98,7 +98,7 @@ final class DNSFollowWindowTests: XCTestCase {
     func testTheOtherFixesRowsAreAsBefore() throws {
         let before = try XCTUnwrap(summary(S.input(S.helper())))
         let lines = before.rows.compactMap { row -> CheckLine? in
-            if case .check(let line) = row, line.id != rowID { return line }
+            if case .check(let line) = row, line.id != rowID, line.id != "overview.fixes.deviceRegionFollowsExit" { return line }
             return nil
         }
         XCTAssertEqual(lines.map(\.id), ["overview.fixes.locationServicesOff", "overview.fixes.cityKeysRemoved",

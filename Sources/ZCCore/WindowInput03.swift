@@ -101,6 +101,10 @@ public enum WindowAnswer: Equatable, Sendable {
     /// The agent was to put launchd's job back (0.4.2, `WindowModel.restoreAnswer`): what became
     /// of the file once it was back, or `nil` when it was not put back.
     case jobRestore(AgentJobRestore.Loading?)
+    /// The saved Wi‑Fi networks the helper listed (0.4.5), for the list in the window only.
+    case savedWiFi([SavedWiFiNetwork])
+    /// The helper forgot this many of the networks asked for, and not that many (0.4.5).
+    case forgotten(removed: Int, failed: Int)
 }
 
 /// Everything the 0.3.0 window and the status menu show.
@@ -169,6 +173,15 @@ public struct WindowInput03: Sendable {
     /// The helper is of a version that knows the system DNS fix (`DNSFollow.helperKnowsFix`): only
     /// then is the fix offered while it is off. A helper that reports it knows it whatever this says.
     public var helperKnowsDNSFollow = true
+    /// The helper's version as far as the agent can read it (the installed app's, 0.4.5): what
+    /// `HelperVersionGate` offers by. `nil`: not known, taken as one that knows everything.
+    public var helperVersion: String?
+
+    /// The helper knows the fix or the request (0.4.5, `HelperVersionGate`).
+    public func helperKnows(_ feature: HelperFeature) -> Bool {
+        if feature == .systemDNSFollowsVPN && !helperKnowsDNSFollow { return false }
+        return HelperVersionGate.helperKnows(feature, version: helperVersion)
+    }
 
     public init(protection: ProtectionSnapshot, helper: HelperStatus?, client: ClientObservation? = nil, dnsFakeIP: Bool? = nil,
                 exitEvidence: ExitProposalSubmission.Evidence? = nil, agentFixes: [FixID: FixStatus] = [:],

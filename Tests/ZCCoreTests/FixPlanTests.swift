@@ -59,7 +59,8 @@ final class FixPlanTests: XCTestCase {
         XCTAssertEqual(FixPlan.plan(current: facts, wanted: all, exitCountry: "JP"), [])
         XCTAssertEqual(FixPlan.blockers(current: facts, wanted: all, exitCountry: "JP"),
                        // The system DNS fix is `DNSFollow`'s to decide (0.4.4): never planned or blocked here.
-                       FixID.allCases.filter { $0 != .systemDNSFollowsVPN }
+                       // Nor is the region fix (0.4.5): `DeviceRegion` decides it.
+                       FixID.allCases.filter { $0 != .systemDNSFollowsVPN && $0 != .deviceRegionFollowsExit }
                            .map { FixBlocker(fix: $0, reason: $0 == .automaticZoneOff ? .retired : .unreadable) })
     }
 

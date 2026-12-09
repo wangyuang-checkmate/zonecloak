@@ -1,0 +1,3 @@
+#!/bin/bash
+# kmutil unload -b ID: recorded only (the uninstaller's region kext, 0.4.5).
+printf 'kmutil %s\n' "$*" >>"$ZC_FAKE/calls.log"

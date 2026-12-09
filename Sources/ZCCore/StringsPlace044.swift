@@ -2,7 +2,7 @@ import Foundation
 
 // The texts of 0.4.4: the appearance setting, and the leak test's lines of where the Mac really
 // is. Each line says the conclusion, never the code it was drawn from: no country code, no
-// region code of the Mac, no storefront, no network name, no count of saved networks.
+// region code of the Mac, no network name, no count of saved networks.
 
 extension Strings {
     // swiftlint:disable:next cyclomatic_complexity function_body_length
@@ -43,21 +43,8 @@ extension Strings {
             return ("销售地区：任何 App 都能读到这台 Mac 是为哪个国家或地区生产的。暂时无法与 VPN 出口比较。",
                     "Sales region: Any app can read which country or region your Mac was made for. It can't be compared with your VPN location yet.")
         case .envAdviceDeviceRegion:
-            return ("它记录在 Mac 的硬件信息中，无法更改。Apple 可能据此提供或限制某些地区的功能。",
-                    "It's recorded in your Mac's hardware and can't be changed. Apple may use it for features limited to some regions.")
-
-        // The App Store storefront.
-        case .envStorefrontOther:
-            return ("App Store 国家或地区：Apple 账户的国家或地区与 VPN 出口不同，App 可以读到它。",
-                    "App Store country: Your Apple Account's country or region differs from your VPN location's. Apps can read it.")
-        case .envStorefrontSame:
-            return ("App Store 国家或地区：与 VPN 出口相同。", "App Store country: It matches your VPN location's country.")
-        case .envStorefrontNoExit:
-            return ("App Store 国家或地区：App 可以读到你的 Apple 账户所在的国家或地区。暂时无法与 VPN 出口比较。",
-                    "App Store country: Apps can read your Apple Account's country or region. It can't be compared with your VPN location yet.")
-        case .envAdviceStorefront:
-            return ("更改 Apple 账户的国家或地区。\n前往“系统设置”>“[你的名字]”>“媒体与购买项目”",
-                    "Change the country or region of your Apple Account.\nSystem Settings > [your name] > Media & Purchases")
+            return ("任何 App 都能从 Mac 的硬件信息中读到它，Apple 可能据此提供或限制某些地区的功能。在“隐私加固”中开启“Mac 的地区跟随 VPN”，可让 Mac 报告 VPN 出口的地区（需要已关闭系统完整性保护）。",
+                    "Any app can read it from your Mac's hardware information, and Apple may use it for features limited to some regions. Turn on Mac's region follows the VPN in Privacy Fixes to make your Mac report your VPN location's region (needs System Integrity Protection off).")
 
         // What any app reads of the network.
         case .envRouterMACReadable:
@@ -81,7 +68,8 @@ extension Strings {
         case .envSavedWiFiNone:
             return ("已存储的无线局域网：App 读不到已存储的网络。", "Saved Wi‑Fi networks: Apps can't read any.")
         case .envAdviceSavedWiFi:
-            return ("删除不再使用的网络。\n前往“系统设置”>“无线局域网”>“高级…”", "Remove networks you no longer use.\nSystem Settings > Wi‑Fi > Advanced")
+            return ("忘记不再使用的网络：点按“忘记网络…”，或前往“系统设置”>“无线局域网”>“高级…”。使用同一 Apple 账户的设备也会忘记它们。",
+                    "Forget networks you no longer use: click Forget Networks…, or go to System Settings > Wi‑Fi > Advanced. Devices using the same Apple Account forget them too.")
 
         // Find My: advice, with nothing to read.
         case .envFindMy:
@@ -127,9 +115,6 @@ extension Strings {
         case .ltDeviceRegionOther: return ("Mac 的销售地区与 VPN 出口不同", "Mac was made for another region")
         case .ltDeviceRegionSame: return ("Mac 的销售地区与 VPN 出口相同", "Mac was made for your VPN location's region")
         case .ltDeviceRegionNoExit: return ("暂时无法比较 Mac 的销售地区", "Mac's sales region can't be compared yet")
-        case .ltStorefrontOther: return ("App Store 国家或地区与 VPN 出口不同", "App Store country differs from your VPN location")
-        case .ltStorefrontSame: return ("App Store 国家或地区与 VPN 出口相同", "App Store country matches your VPN location")
-        case .ltStorefrontNoExit: return ("暂时无法比较 App Store 国家或地区", "App Store country can't be compared yet")
         case .ltRouterMACReadable: return ("App 可读取路由器的硬件地址", "Apps can read your router's address")
         case .ltRouterMACHidden: return ("App 读不到路由器的硬件地址", "Router's address can't be read")
         case .ltDHCPNamesNetwork: return ("App 可读取本地网络分配的 DNS 信息", "Apps can read your local network's DNS details")
@@ -137,7 +122,7 @@ extension Strings {
         case .ltSavedWiFiSome: return ("App 可读取已存储的无线局域网", "Apps can read your saved Wi‑Fi networks")
         case .ltSavedWiFiNone: return ("App 读不到已存储的无线局域网", "No saved Wi‑Fi networks can be read")
         case .ltFindMy: return ("“查找”里的位置可能来自 iPhone", "Find My may show the location your iPhone shares")
-        default: return (key.rawValue, key.rawValue)
+        default: return workA045(key)
         }
     }
 }

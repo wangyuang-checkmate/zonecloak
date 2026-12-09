@@ -31,6 +31,10 @@ final class Strings03Tests: XCTestCase {
             .adTUNText: ["client"], .adTUNBesideText: ["client"], .adGlobalText: ["client"], .adFakeIPText: ["client"], .adNodeText: ["client"], .adAnotherText: ["client"],
             .adConnectText: ["client"], .adDNSText: ["client"], .adIPv6Text: ["client"], .adNotTakenText: ["client"],
             .appsAlreadyProtected: ["app"], .appsOtherCopyProtected: ["app", "path"],
+            // 0.4.5: counts and a place in a list, never a name.
+            .envSavedWiFiNames_one: ["count"], .envSavedWiFiNames_other: ["count"], .ltSavedWiFiNames_one: ["count"],
+            .ltSavedWiFiNames_other: ["count"], .wfConfirmTitle_one: ["count"], .wfConfirmTitle_other: ["count"],
+            .msgForgotten: ["count"], .msgForgottenSome: ["count", "failed"], .wfNetwork: ["number"],
             .adRestartTitle: ["apps"], .btnOpenApp: ["app"], .appsFull: ["count"], .appsCannotProtect: ["app"],
             .confirmManualTitle: ["zone"], .clRead: ["mode", "tun"], .migOwnZone: ["app"], .migRealZone: ["app"],
             .migNotInstalled: ["app"], .migOutside: ["app"], .migVPNClient: ["app"], .migListFull: ["app"], .migUnusable: ["count"],

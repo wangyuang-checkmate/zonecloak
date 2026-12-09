@@ -929,10 +929,6 @@ public enum StringKey: String, CaseIterable, Sendable {
     case envDeviceRegionSame
     case envDeviceRegionNoExit
     case envAdviceDeviceRegion
-    case envStorefrontOther
-    case envStorefrontSame
-    case envStorefrontNoExit
-    case envAdviceStorefront
     case envRouterMACReadable
     case envRouterMACHidden
     case envAdviceRouterMAC
@@ -966,9 +962,6 @@ public enum StringKey: String, CaseIterable, Sendable {
     case ltDeviceRegionOther
     case ltDeviceRegionSame
     case ltDeviceRegionNoExit
-    case ltStorefrontOther
-    case ltStorefrontSame
-    case ltStorefrontNoExit
     case ltRouterMACReadable
     case ltRouterMACHidden
     case ltDHCPNamesNetwork
@@ -985,6 +978,44 @@ public enum StringKey: String, CaseIterable, Sendable {
     case ntfManualNotVerified
     // 0.4.4: what each protected app's ⓘ says of the Local Network permission (U21 §2D).
     case appsLocalNetworkInfo
+    // 0.4.5 (StringsWorkA045.swift): the region fix and saved Wi‑Fi networks.
+    case fxDeviceRegion
+    case fnDeviceRegionOff
+    case fpDeviceRegion
+    case fdDeviceRegion
+    case fhDeviceRegion
+    case fsRegionNeedsYou
+    case fkNeedsApproval
+    case fkNeedsRestart
+    case fkPolicyForbids
+    case fkNotBundled
+    case fkFailed
+    case fkInstalling
+    case envDeviceRegionFollows
+    case ltDeviceRegionFollows
+    case envDeviceRegionFallback
+    case ltDeviceRegionFallback
+    case envSavedWiFiNames_one
+    case envSavedWiFiNames_other
+    case ltSavedWiFiNames_one
+    case ltSavedWiFiNames_other
+    case envSavedWiFiCountOnly
+    case ltSavedWiFiCountOnly
+    case btnForgetNetworks
+    case btnForgetSelected
+    case btnForget
+    case wfTitle
+    case wfAbout
+    case wfLoading
+    case wfFailed
+    case wfNone
+    case wfNetwork
+    case wfConfirmTitle_one
+    case wfConfirmTitle_other
+    case wfConfirmText
+    case msgForgotten
+    case msgForgottenSome
+    // (0.4.5 keys go above this line)
 }
 
 public enum Strings {

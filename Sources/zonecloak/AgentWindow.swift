@@ -48,6 +48,8 @@ final class AgentWindow {
         // does not know, and the window says the request was refused.
         input.dnsFollowDropped = loop.dnsFollowRow.dropped
         input.helperKnowsDNSFollow = DNSFollow.helperKnowsFix(version: agent.version)
+        // 0.4.5: the per-feature gate (`HelperVersionGate`): the helper's version is the app's.
+        input.helperVersion = agent.version
         return input
     }
 
@@ -78,12 +80,17 @@ final class AgentWindow {
             agent.admin(request) { helperReply in
                 switch helperReply {
                 case .accepted?, .status?: reply(.done)
-                // An update's answer is no answer to this request.
-                case .refused?, .update?: reply(.refused)
+                // Forgetting networks (0.4.5) answers its counts.
+                case .forgotten(let removed, let failed)?: reply(.forgotten(removed: removed, failed: failed))
+                // An update's answer is no answer to this request, nor is a list.
+                case .refused?, .update?, .savedWiFi?: reply(.refused)
                 case .needsAdmin?: reply(.notAuthorized)
                 case nil: reply(.unreachable)
                 }
             }
+        case .listSavedWiFi:
+            // 0.4.5: the names go to the window's forget list only (in memory, never logged).
+            agent.listSavedWiFi { networks in reply(networks.map { .savedWiFi($0) } ?? .unreachable) }
         case .runSelfTest:
             agent.runSelfTest { answered in reply(answered ? .done : .unreachable) }
         case .checkExit:

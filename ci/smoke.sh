@@ -107,7 +107,7 @@ ids = ["vpn", "ipv6", "ipv6Address", "dns", "zone", "city", "location", "automat
 got = [item["id"] for item in report["items"]]
 # 0.4.4: after them, in this order, the lines of where the Mac really is that could be read here
 # (a runner has no Wi-Fi), the Find My advice always last.
-place = ["wifiCountry", "deviceRegion", "storefront", "routerMAC", "dhcp", "savedWiFi", "findMy"]
+place = ["wifiCountry", "deviceRegion", "routerMAC", "dhcp", "savedWiFi", "findMy"]
 assert got[:len(ids)] == ids, got
 assert got[len(ids):] == [i for i in place if i in got[len(ids):]] and got[-1] == "findMy", got
 assert all(item["verdict"] in ("good", "info", "attention", "problem") for item in report["items"])
@@ -120,9 +120,9 @@ assert verdicts["city"] in ("problem", "attention"), "the stored city of the ima
 assert verdicts["dns"] == "problem", "DNS handed out by the network and bound to en0 was not taken for a leak: " + verdicts["dns"]
 assert text.startswith("ZoneCloak "), text[:80]
 names = [n for n in sys.argv[3:] if len(n) >= 3]
-# Conclusions only: neither the region the runner was made for nor its App Store country.
+# Conclusions only: never the region the runner was made for.
 for output in (json.dumps(report, ensure_ascii=False), text):
-    for value in ("LL/A", "\"USA\"", " USA", "US/A"):
+    for value in ("LL/A", "US/A"):
         assert value not in output, value
 for output in (json.dumps(report, ensure_ascii=False), text):
     for name in names:

@@ -2,33 +2,32 @@ import CoreWLAN
 import Darwin
 import Foundation
 import IOKit
-import StoreKit
 import SystemConfiguration
 import ZCCore
 
 // What any app on this Mac can read of where it is (0.4.4, the Leak Test's "Where Your Mac Really
-// Is"): the Wi‑Fi radio's country code, the region the Mac was made for, the App Store's country,
-// whether the router's hardware address is in the ARP table, whether the network's DHCP server
-// handed out DNS details, and how many Wi‑Fi networks are saved. Read by the agent, as the user,
-// exactly as any other app reads them; never by the helper (root reads another account's App
-// Store and Wi‑Fi). The readings are kept in memory only, and `EnvironmentCheck` turns them into
+// Is"): the Wi‑Fi radio's country code, the region the Mac was made for, whether the router's
+// hardware address is in the ARP table, whether the network's DHCP server handed out DNS details,
+// and how many Wi‑Fi networks are saved. Read by the agent, as the user, exactly as any other app
+// reads them; never by the helper (root reads more than an app can). 0.4.5 no longer reads the
+// App Store's country. The readings are kept in memory only, and `EnvironmentCheck` turns them into
 // conclusions; no value is logged, written or shown. A reading that fails is nil: its line is
 // left out.
 //
 // The calls are the ones the 0.4.4 spike ran on macOS 15, 26 and 27 (ci/spike/Signals.swift,
-// docs/DESIGN.md §15): region-info, the storefront, the ARP table and the DHCP options were read
+// docs/DESIGN.md §15): region-info, the ARP table and the DHCP options were read
 // there by a plain and by a sandboxed app; the runners have no Wi‑Fi, so the Wi‑Fi readings are
 // [需核实] on a Mac with Wi‑Fi.
 enum PlaceSignals {
-    /// Fills the place readings into facts read by `EnvironmentProbe.collect()`. Blocking (the
-    /// storefront is waited for, at most `storefrontLimit`): call it off the main thread.
+    /// Fills the place readings into facts read by `EnvironmentProbe.collect()`. Blocking (it runs
+    /// a system tool): call it off the main thread.
     static func add(to facts: EnvironmentFacts) -> EnvironmentFacts {
         var facts = facts
         let wifi = wifiReadings()
         facts.wifiCountryCode = wifi.country
         facts.savedWiFiNetworks = wifi.saved
+        facts.savedWiFiNamesReadable = wifi.namesReadable
         facts.deviceRegion = deviceRegion()
-        facts.storefrontCountry = storefrontCountry()
         let physical = physicalServices()
         facts.routerMACReadable = routerReadable(physical)
         facts.dhcpNamesISP = dhcpNamesServers(physical)
@@ -41,12 +40,47 @@ enum PlaceSignals {
     /// networks. No Wi‑Fi interface: nil and nil (the line is left out: a Mac with no Wi‑Fi is
     /// not one whose Wi‑Fi is off). The radio off: "" ("Wi‑Fi is off"). A code macOS keeps from
     /// apps (without Location Services' permission on recent systems [需核实]) is nil.
-    static func wifiReadings() -> (country: String?, saved: Int?) {
-        guard let interface = CWWiFiClient.shared().interface() else { return (nil, nil) }
+    ///
+    /// 0.4.5: and how many of the saved networks' names an app can read: the profiles whose SSID
+    /// CoreWLAN gives, or networksetup's preferred list as the user runs it, whichever names more.
+    /// Counted only: no name is kept.
+    static func wifiReadings() -> (country: String?, saved: Int?, namesReadable: Int?) {
+        guard let interface = CWWiFiClient.shared().interface() else { return (nil, nil, nil) }
+        let profiles = interface.configuration().map { $0.networkProfiles.array.compactMap { ($0 as? CWNetworkProfile)?.ssid } }
         let saved = interface.configuration().map { $0.networkProfiles.count }
-        guard interface.powerOn() else { return ("", saved) }
+        let listed = interface.interfaceName.flatMap { preferredNamesCount(device: $0) }
+        let readable: Int? = [profiles?.count, listed].compactMap { $0 }.max()
+        guard interface.powerOn() else { return ("", saved, readable) }
         let code = interface.countryCode()?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-        return (code.flatMap { $0.isEmpty ? nil : $0 }, saved)
+        return (code.flatMap { $0.isEmpty ? nil : $0 }, saved, readable)
+    }
+
+    /// How many names `networksetup -listpreferredwirelessnetworks <device>` prints to the user
+    /// [unverified: whether recent systems keep them from apps]; nil when it did not answer.
+    static func preferredNamesCount(device: String) -> Int? {
+        guard SavedWiFi.isInterface(device) else { return nil }
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/sbin/networksetup")
+        process.arguments = ["-listpreferredwirelessnetworks", device]
+        process.environment = ["PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "LANG": "C", "LC_ALL": "C"]
+        let output = Pipe()
+        process.standardOutput = output
+        process.standardError = FileHandle.nullDevice
+        process.standardInput = FileHandle.nullDevice
+        guard (try? process.run()) != nil else { return nil }
+        let ended = DispatchSemaphore(value: 0)
+        var data = Data()
+        DispatchQueue.global(qos: .utility).async {
+            data = output.fileHandleForReading.readDataToEndOfFile()
+            ended.signal()
+        }
+        if ended.wait(timeout: .now() + 10) == .timedOut {
+            process.terminate()
+            return nil
+        }
+        process.waitUntilExit()
+        guard process.terminationStatus == 0 else { return nil }
+        return SavedWiFi.parsePreferred(String(decoding: data, as: UTF8.self)).count
     }
 
     // MARK: The region the Mac was made for
@@ -60,33 +94,6 @@ enum PlaceSignals {
             .takeRetainedValue(), let data = value as? Data else { return nil }
         let text = String(decoding: data.prefix { $0 != 0 }, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
         return text.isEmpty ? nil : text
-    }
-
-    // MARK: The App Store's country
-
-    /// How long the storefront is waited for (it answered in under a second on the runners).
-    static let storefrontLimit: TimeInterval = 3
-
-    private final class Answer: @unchecked Sendable {
-        private let lock = NSLock()
-        private var value: String?
-        func set(_ text: String?) { lock.lock(); value = text; lock.unlock() }
-        func get() -> String? { lock.lock(); defer { lock.unlock() }; return value }
-    }
-
-    /// StoreKit's storefront, three capital letters ("USA"). Nil when StoreKit has none or does
-    /// not answer in time.
-    static func storefrontCountry() -> String? {
-        let answer = Answer()
-        let done = DispatchSemaphore(value: 0)
-        Task.detached {
-            answer.set(await Storefront.current?.countryCode)
-            done.signal()
-        }
-        guard done.wait(timeout: .now() + storefrontLimit) == .success,
-              let code = answer.get()?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased(),
-              code.count == 3, code.allSatisfy({ $0.isASCII && $0.isLetter }) else { return nil }
-        return code
     }
 
     // MARK: The router and the network's DHCP

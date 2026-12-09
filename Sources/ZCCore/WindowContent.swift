@@ -65,9 +65,14 @@ public struct ToggleItem: Equatable, Sendable, Identifiable {
     /// The longer explanation behind an ⓘ next to it (0.4.3); `nil` for none.
     public var info: String?
     public var placement: Placement
+    /// What the text form (`WindowContent.render`, `debug dump`) prints in place of `title`, for a
+    /// title that is the user's own and never leaves the window: a saved network's name (0.4.5)
+    /// is "Network 1" there. `nil`: the title.
+    public var dumpTitle: String?
 
     public init(id: String, title: String, detail: String? = nil, isOn: Bool, enabled: Bool = true,
-                turnOn: WindowAction, turnOff: WindowAction, info: String? = nil, placement: Placement = .row) {
+                turnOn: WindowAction, turnOff: WindowAction, info: String? = nil, placement: Placement = .row,
+                dumpTitle: String? = nil) {
         self.id = id
         self.title = title
         self.detail = detail
@@ -77,6 +82,7 @@ public struct ToggleItem: Equatable, Sendable, Identifiable {
         self.turnOff = turnOff
         self.info = info
         self.placement = placement
+        self.dumpTitle = dumpTitle
     }
 
     /// What a click does now.
@@ -597,7 +603,7 @@ public struct WindowContent: Equatable, Sendable {
         if let question = confirmation { return [control(question.confirm), control(question.cancel)] }
         var found: [Control] = navigation.map { Control(id: $0.id, title: $0.title, action: .go($0.page), enabled: true) }
         func toggle(_ item: ToggleItem) -> Control {
-            Control(id: item.id, title: item.title, action: item.action, enabled: item.enabled)
+            Control(id: item.id, title: item.dumpTitle ?? item.title, action: item.action, enabled: item.enabled)
         }
         func add(_ rows: [WindowRow]) {
             for row in rows {
@@ -659,7 +665,7 @@ public struct WindowContent: Equatable, Sendable {
             return "\(item.title): " + options.joined(separator: " | ") + (item.enabled ? "" : " —")
         }
         func toggle(_ item: ToggleItem) -> String {
-            "(\(item.isOn ? "on" : "off")) \(item.title)" + (item.enabled ? "" : " —")
+            "(\(item.isOn ? "on" : "off")) \(item.dumpTitle ?? item.title)" + (item.enabled ? "" : " —")
         }
         /// Text of several lines, each under the one before.
         func indented(_ text: String, _ indent: String) -> [String] {

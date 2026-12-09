@@ -35,7 +35,7 @@ final class EnvironmentPlace044Tests: XCTestCase {
         XCTAssertEqual(Array(EnvironmentCheck.ids.prefix(10)),
                        ["vpn", "ipv6", "ipv6Address", "dns", "zone", "city", "location", "automaticZone", "computerName", "sip"])
         XCTAssertEqual(Array(EnvironmentCheck.ids.dropFirst(10)), EnvironmentCheck.placeIDs)
-        XCTAssertEqual(EnvironmentCheck.placeIDs, ["wifiCountry", "deviceRegion", "storefront", "routerMAC", "dhcp", "savedWiFi", "findMy"])
+        XCTAssertEqual(EnvironmentCheck.placeIDs, ["wifiCountry", "deviceRegion", "routerMAC", "dhcp", "savedWiFi", "findMy"])
     }
 
     func testAReadingThatCouldNotBeTakenLeavesItsLineOutAndFindMyIsAlwaysThere() {
@@ -81,24 +81,15 @@ final class EnvironmentPlace044Tests: XCTestCase {
         XCTAssertNil(line("deviceRegion", with { $0.deviceRegion = "QQ/A" }), "a code the table doesn't know is left out")
     }
 
-    // MARK: The App Store storefront
+    // MARK: The App Store storefront is not checked (0.4.5)
 
-    func testTheAppStoreCountryIsComparedWithTheVPNLocationsCountry() {
-        XCTAssertEqual(EnvironmentParse.alpha3(ofCountry: "CN"), "CHN")
-        XCTAssertEqual(EnvironmentParse.alpha3(ofCountry: "JP"), "JPN")
-        XCTAssertEqual(EnvironmentParse.alpha3(ofCountry: "US"), "USA")
-        XCTAssertEqual(EnvironmentParse.alpha3(ofCountry: "GB"), "GBR")
-        XCTAssertNil(EnvironmentParse.alpha3(ofCountry: "QQ"))
-        expect("storefront", with { $0.storefrontCountry = "CHN" }, .attention, .envStorefrontOther, advice: .envAdviceStorefront)
-        expect("storefront", with { $0.storefrontCountry = "JPN" }, .good, .envStorefrontSame)
-        expect("storefront", with { $0.storefrontCountry = "jpn" }, .good, .envStorefrontSame)
-        // A storefront the table does not list is still not the VPN location's, which it does list.
-        expect("storefront", with { $0.storefrontCountry = "ZZQ" }, .attention, .envStorefrontOther, advice: .envAdviceStorefront)
-        // No VPN location, or one the table cannot spell in three letters: not judged.
-        expect("storefront", with { $0.storefrontCountry = "CHN" }, exit: nil, .info, .envStorefrontNoExit)
-        expect("storefront", with { $0.storefrontCountry = "CHN" }, exit: "QQ", .info, .envStorefrontNoExit)
-        for code in [nil, "", "CN", "CHNA", "C1N"] as [String?] {
-            XCTAssertNil(line("storefront", with { $0.storefrontCountry = code }), "\(String(describing: code))")
+    func testTheAppStoreCountryIsNotPartOfTheLeakTest() {
+        XCTAssertFalse(EnvironmentCheck.ids.contains("storefront"))
+        for language in Language.allCases {
+            for facts in [S.environmentFound, S.environmentClean] {
+                let lines = EnvironmentCheck.assess(facts, target: "Asia/Tokyo", exitCountry: "JP", language: language)
+                XCTAssertFalse(lines.contains { $0.text.contains("App Store") }, "no line names the App Store")
+            }
         }
     }
 
@@ -136,7 +127,6 @@ final class EnvironmentPlace044Tests: XCTestCase {
         let before = EnvironmentCheck.conditions(facts)
         facts.wifiCountryCode = "CN"
         facts.deviceRegion = "CH/A"
-        facts.storefrontCountry = "CHN"
         facts.routerMACReadable = true
         facts.dhcpNamesISP = true
         facts.savedWiFiNetworks = 40
@@ -166,22 +156,22 @@ final class EnvironmentPlace044Tests: XCTestCase {
             if case .check(let line) = row { return line }
             return nil
         }
-        XCTAssertEqual(shown.map(\.id), ["check.env.wifiCountry", "check.env.storefront", "check.env.deviceRegion", "check.env.routerMAC",
+        XCTAssertEqual(shown.map(\.id), ["check.env.wifiCountry", "check.env.deviceRegion", "check.env.routerMAC",
                                          "check.env.dhcp", "check.env.savedWiFi", "check.env.findMy"],
                        "warnings first, then what is worth knowing, Find My last")
-        XCTAssertEqual(shown.map(\.markText), ["Warning", "Warning", "Info", "Info", "Info", "Info", "Info"])
+        XCTAssertEqual(shown.map(\.markText), ["Warning", "Info", "Info", "Info", "Info", "Info"])
         // None of the old section's lines moved.
         let leak = try XCTUnwrap(made.sections.first { $0.id == "check.env" })
         XCTAssertFalse(leak.allRows.contains { EnvironmentCheck.placeIDs.map { "check.env." + $0 }.contains($0.id) })
         guard case .note(let summary)? = leak.rows.first else { return XCTFail("no summary") }
-        XCTAssertEqual(summary.text, "4 issues, 6 warnings", "the two warnings of the group count")
+        XCTAssertEqual(summary.text, "4 issues, 5 warnings", "the warning of the group counts")
 
         // What passed in the group is folded under its own row.
         let clean = try checkPage("environmentClean")
         let cleanPlace = try XCTUnwrap(clean.sections.first { $0.id == "check.env.place" })
         guard case .summary(let passed)? = cleanPlace.rows.last else { return XCTFail("no passed row") }
         XCTAssertEqual(passed.id, "check.env.place.passed")
-        XCTAssertEqual(passed.label, "6 checks passed")
+        XCTAssertEqual(passed.label, "5 checks passed")
     }
 
     func testWithoutAVerifiedVPNLocationNothingOfTheGroupIsAWarning() throws {
@@ -215,15 +205,14 @@ final class EnvironmentPlace044Tests: XCTestCase {
 
     // MARK: Privacy
 
-    /// The conclusions only: never a country code, the Mac's region code, the storefront or the
+    /// The conclusions only: never a country code, the Mac's region code or the
     /// number of saved networks, in the window, the report or its JSON, in either language.
     func testNoTextCarriesACountryCodeTheRegionInfoOrTheNumberOfSavedNetworks() throws {
         var facts = S.environmentFound
         facts.wifiCountryCode = "KR"
         facts.deviceRegion = "KH/A"
-        facts.storefrontCountry = "KOR"
         facts.savedWiFiNetworks = 37
-        let forbidden = ["KR", "KH/A", "KH", "KOR", "JP", "JPN", "37", "Korea", "Japan", "韩国", "日本"]
+        let forbidden = ["KR", "KH/A", "KH", "JP", "37", "Korea", "Japan", "韩国", "日本"]
         func check(_ text: String, _ what: String) {
             for word in forbidden {
                 let pattern = "(?<![A-Za-z0-9])" + NSRegularExpression.escapedPattern(for: word) + "(?![A-Za-z0-9])"
@@ -254,7 +243,6 @@ final class EnvironmentPlace044Tests: XCTestCase {
     func testEveryNewLineHasBothLanguagesAShortTitleAndChinesePunctuation() {
         let keys: [StringKey] = [.envWiFiCountryOther, .envWiFiCountrySame, .envWiFiCountryOff, .envWiFiCountryNoExit,
                                  .envDeviceRegionOther, .envDeviceRegionSame, .envDeviceRegionNoExit,
-                                 .envStorefrontOther, .envStorefrontSame, .envStorefrontNoExit,
                                  .envRouterMACReadable, .envRouterMACHidden, .envDHCPNamesNetwork, .envDHCPClean,
                                  .envSavedWiFiSome, .envSavedWiFiNone, .envFindMy]
         for key in keys {
@@ -278,7 +266,6 @@ private extension EnvironmentFacts {
         var facts = self
         facts.wifiCountryCode = nil
         facts.deviceRegion = nil
-        facts.storefrontCountry = nil
         facts.routerMACReadable = nil
         facts.dhcpNamesISP = nil
         facts.savedWiFiNetworks = nil

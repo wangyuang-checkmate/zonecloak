@@ -457,6 +457,13 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
     /// read, by service: written back unchanged, never acted on, never logged. Their services are
     /// the later version's (`keepDNS` refuses them).
     public private(set) var dnsUnreadable: [String: JSONValue] = [:]
+    /// The region the Mac reported before the region fix changed it, and whether the kernel
+    /// extension was there before (0.4.5, `DeviceRegion`). Written only when present: a record
+    /// without it is the same bytes as before, and a 0.4.4 helper keeps it whole (`unknownItems`).
+    public var deviceRegion: DeviceRegionEntry?
+    /// A "deviceRegion" this version cannot read, exactly as read: written back unchanged while
+    /// `deviceRegion` is `nil`, never acted on.
+    public private(set) var deviceRegionUnreadable: JSONValue?
     /// Items a later version recorded that this one does not know (0.4.1, U15.1 H), exactly as
     /// read: written back unchanged, never interpreted, never put back by this version. Should the
     /// Mac go back to the later version, it finds its originals where it left them.
@@ -466,7 +473,7 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
 
     private enum CodingKeys: String, CodingKey, CaseIterable {
         case zoneLink, automaticZone, cityKeys, locationServices, ipv6Modes, computerName, localHostName, hostName, regionFormat
-        case ipconfigVerbose, dnsServers
+        case ipconfigVerbose, dnsServers, deviceRegion
     }
 
     /// One entry under "dnsServers" as read: this version's, or one it cannot read.
@@ -499,6 +506,14 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
         hostName = try container.decodeIfPresent(Entry<String>.self, forKey: .hostName)
         regionFormat = try container.decodeIfPresent(Entry<String>.self, forKey: .regionFormat)
         ipconfigVerbose = try container.decodeIfPresent(Entry<Bool>.self, forKey: .ipconfigVerbose)
+        // One this version cannot read (a later version's shape) is kept, unread, as it was.
+        if container.contains(.deviceRegion) {
+            if let entry = try? container.decode(DeviceRegionEntry.self, forKey: .deviceRegion) {
+                deviceRegion = entry
+            } else if let raw = try? container.decode(JSONValue.self, forKey: .deviceRegion) {
+                deviceRegionUnreadable = raw
+            }
+        }
         // Each entry on its own: one this version cannot read never makes the others, or the
         // file, unreadable.
         for (service, item) in try container.decodeIfPresent([String: ReadDNSEntry].self, forKey: .dnsServers) ?? [:] {
@@ -526,6 +541,11 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
             var entries = container.nestedContainer(keyedBy: AnyCodingKey.self, forKey: .dnsServers)
             for (service, value) in dnsUnreadable where dnsServers[service] == nil { try entries.encode(value, forKey: AnyCodingKey(service)) }
             for (service, entry) in dnsServers { try entries.encode(entry, forKey: AnyCodingKey(service)) }
+        }
+        if let entry = deviceRegion {
+            try container.encode(entry, forKey: .deviceRegion)
+        } else if let raw = deviceRegionUnreadable {
+            try container.encode(raw, forKey: .deviceRegion)
         }
         try UnknownKeys.write(unknownItems, to: encoder, known: HelperOriginals.knownKeys)
     }
@@ -643,6 +663,7 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
         if ipconfigVerbose != nil { items.append("ipconfigVerbose") }
         // One word for them all: a service's name is the user's, and how many says nothing more.
         if !dnsServers.isEmpty || !dnsUnreadable.isEmpty { items.append("systemDNS") }
+        if deviceRegion != nil || deviceRegionUnreadable != nil { items.append("deviceRegion") }
         // Counted, never named or shown: they are a later version's.
         if !unknownItems.isEmpty { items.append("unknown(\(unknownItems.count))") }
         return items
@@ -1103,13 +1124,18 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
     /// (`HelperUpdate.testTrustFile`, CI only) instead of the published one: the window says in
     /// red that this Mac should only be a test machine. On the wire only when true.
     public var testTrust: Bool
+    /// Where the region fix's kernel extension stands (0.4.5, `DeviceRegion`), for the window's
+    /// steps. On the wire only while the region fix is wanted or still on record: only a 0.4.5
+    /// agent can make it so, and a 0.4.4 agent, which decodes the status strictly, never gets it.
+    public var regionKext: KextState?
 
     /// The most checks a self-test reports, and the longest name of a check or a verdict.
     public static let maxSelfTestChecks = 16
     public static let maxSelfTestWord = 32
 
     public init(record: HelperRecord, lock: LockState, exit: ExitState, fixes: [FixID: FixStatus], cannotHide: [CannotHide],
-                selfTest: [String: String]? = nil, sessionEnding: Bool = false, zoneGuardAlarm: Bool = false, testTrust: Bool = false) {
+                selfTest: [String: String]? = nil, sessionEnding: Bool = false, zoneGuardAlarm: Bool = false, testTrust: Bool = false,
+                regionKext: KextState? = nil) {
         protocolVersion = HelperChannel.protocolVersion
         enabled = record.enabled
         following = record.following
@@ -1125,6 +1151,7 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
         self.sessionEnding = sessionEnding
         self.zoneGuardAlarm = zoneGuardAlarm
         self.testTrust = testTrust
+        self.regionKext = regionKext
     }
 
     /// A self-test's verdicts as the status may carry them: at most `maxSelfTestChecks`, each name
@@ -1139,13 +1166,28 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
 
     private static let fields = ["protocolVersion", "enabled", "following", "protectedApps", "homeKnown", "lock", "exit", "fixes",
                                  "cannotHide"]
+    /// The optional fields 0.4.4 knew. A status with anything else is one a 0.4.4 agent refuses.
+    static let optional044 = ["followingSince", "acceptedZone", "selfTest", "sessionEnding", "zoneGuardAlarm", "testTrust"]
+    /// What 0.4.4's decoder accepts, for the test that a status without the region fix is one it reads.
+    static func decodes044(_ data: Data) -> Bool {
+        struct Probe: Decodable {
+            init(from decoder: Decoder) throws {
+                let container = try decoder.container(keyedBy: WireKey.self)
+                try WireKey.expect(HelperStatus.fields, optional: HelperStatus.optional044, in: container)
+                for (name, status) in try container.decode([String: String].self, forKey: "fixes") {
+                    guard let fix = FixID(rawValue: name), FixStatus(rawValue: status) != nil, fix != .deviceRegionFollowsExit else {
+                        throw DecodingError.dataCorruptedError(forKey: "fixes", in: container, debugDescription: "unknown fix or status")
+                    }
+                }
+            }
+        }
+        return (try? JSONDecoder().decode(Probe.self, from: data)) != nil
+    }
 
     // Exactly these fields; the optional ones are left out when there is nothing to say.
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: WireKey.self)
-        try WireKey.expect(HelperStatus.fields, optional: ["followingSince", "acceptedZone", "selfTest", "sessionEnding",
-                                                                          "zoneGuardAlarm", "testTrust"],
-                           in: container)
+        try WireKey.expect(HelperStatus.fields, optional: HelperStatus.optional044 + ["regionKext"], in: container)
         protocolVersion = try container.decode(Int.self, forKey: "protocolVersion")
         enabled = try container.decode(Bool.self, forKey: "enabled")
         following = try container.decode(HelperRecord.Following.self, forKey: "following")
@@ -1171,6 +1213,7 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
         sessionEnding = try container.decodeIfPresent(Bool.self, forKey: "sessionEnding") ?? false
         zoneGuardAlarm = try container.decodeIfPresent(Bool.self, forKey: "zoneGuardAlarm") ?? false
         testTrust = try container.decodeIfPresent(Bool.self, forKey: "testTrust") ?? false
+        regionKext = try container.decodeIfPresent(KextState.self, forKey: "regionKext")
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -1190,6 +1233,7 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
         if sessionEnding { try container.encode(true, forKey: "sessionEnding") }
         if zoneGuardAlarm { try container.encode(true, forKey: "zoneGuardAlarm") }
         if testTrust { try container.encode(true, forKey: "testTrust") }
+        try container.encodeIfPresent(regionKext, forKey: "regionKext")
     }
 
     public var description: String {
@@ -1202,7 +1246,8 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
                      "cannot hide: " + (cannotHide.isEmpty ? "nothing" : cannotHide.map(\.rawValue).joined(separator: ", "))]
             + (sessionEnding ? ["the session is ending"] : []) + (zoneGuardAlarm ? ["the zone guard waits"] : [])
             + (testTrust ? ["test trust in use"] : [])
-        return "helper status (" + parts.joined(separator: "; ") + ")"
+        let kext: [String] = regionKext.map { ["region kext " + $0.rawValue] } ?? []
+        return "helper status (" + (parts + kext).joined(separator: "; ") + ")"
     }
 
     public var customMirror: Mirror { Mirror(self, children: []) }
@@ -1243,6 +1288,10 @@ public enum AdminRequest: Equatable, Sendable, CustomStringConvertible, CustomRe
     case manualZone(ZoneID?)
     case applyFixes([FixID])
     case restoreAll
+    /// Forget these saved Wi‑Fi networks (0.4.5, `SavedWiFi`), by name. Always with an
+    /// administrator; only names in the helper's own fresh list are removed. Sent only to a helper
+    /// that knows it (`HelperVersionGate`): a 0.4.4 helper refuses an unknown request.
+    case forgetWiFiNetworks([String])
 
     /// Every field, as `HelperRequest.validate` describes it. The paths the helper resolves are
     /// the helper's to fill in: a list that comes with them is refused.
@@ -1267,6 +1316,16 @@ public enum AdminRequest: Equatable, Sendable, CustomStringConvertible, CustomRe
             if let zone = zone, catalog.canonicalize(zone) == nil { throw HelperMessageError.zone }
         case .applyFixes(let fixes):
             guard Set(fixes.map(\.rawValue)).count == fixes.count else { throw HelperMessageError.duplicate }
+        case .forgetWiFiNetworks(let names):
+            do {
+                try SavedWiFi.validate(names)
+            } catch SavedWiFiError.duplicate {
+                throw HelperMessageError.duplicate
+            } catch SavedWiFiError.tooMany {
+                throw HelperMessageError.tooMany
+            } catch {
+                throw HelperMessageError.malformed
+            }
         }
     }
 
@@ -1277,6 +1336,7 @@ public enum AdminRequest: Equatable, Sendable, CustomStringConvertible, CustomRe
         case .manualZone: return "manualZone"
         case .applyFixes: return "applyFixes"
         case .restoreAll: return "restoreAll"
+        case .forgetWiFiNetworks: return "forgetWiFiNetworks"
         }
     }
 
@@ -1288,6 +1348,7 @@ public enum AdminRequest: Equatable, Sendable, CustomStringConvertible, CustomRe
         case .manualZone(let zone): return zone == nil ? "clear the manual zone" : "set a manual zone"
         case .applyFixes(let fixes): return "apply fixes (" + fixes.map(\.rawValue).joined(separator: ", ") + ")"
         case .restoreAll: return "restore all"
+        case .forgetWiFiNetworks(let names): return "forget saved networks (\(names.count))"
         }
     }
 
@@ -1323,12 +1384,17 @@ public enum HelperRequest: Equatable, Sendable, Codable, CustomStringConvertible
     /// helper installs only what it can prove itself (`HelperUpdate.judge`), so the request says
     /// nothing but where the two files are, and is answered with `HelperReply.update`.
     case installUpdate(UpdateSubmission)
+    /// The saved Wi‑Fi networks (0.4.5, `SavedWiFi`), read as root, for the window's list of
+    /// networks to forget. No administrator: the channel's peer is the authenticated agent of the
+    /// console user, and the answer (`HelperReply.savedWiFi`) is never logged. Sent only to a
+    /// helper that knows it (`HelperVersionGate`).
+    case listSavedWiFi
 
     /// Requests that change what is protected or what the system is made to show.
     public var needsAdmin: Bool {
         switch self {
         case .admin: return true
-        case .status, .heartbeat, .submitExit, .sessionEnding, .sessionResumed, .selfTest, .installUpdate: return false
+        case .status, .heartbeat, .submitExit, .sessionEnding, .sessionResumed, .selfTest, .installUpdate, .listSavedWiFi: return false
         }
     }
 
@@ -1340,7 +1406,7 @@ public enum HelperRequest: Equatable, Sendable, Codable, CustomStringConvertible
     /// the user the helper serves, for ~/Applications.
     public func validate(catalog: ZoneCatalog, userHome: String) throws {
         switch self {
-        case .status, .sessionEnding, .sessionResumed, .selfTest:
+        case .status, .sessionEnding, .sessionResumed, .selfTest, .listSavedWiFi:
             return
         case .heartbeat(let report):
             try report.validate(catalog: catalog)
@@ -1381,6 +1447,7 @@ public enum HelperRequest: Equatable, Sendable, Codable, CustomStringConvertible
         case .selfTest: return "selfTest"
         case .admin(let request, _): return request.name
         case .installUpdate: return "installUpdate"
+        case .listSavedWiFi: return "listSavedWiFiNetworks"
         }
     }
 
@@ -1393,7 +1460,7 @@ public enum HelperRequest: Equatable, Sendable, Codable, CustomStringConvertible
         var container = encoder.container(keyedBy: WireKey.self)
         try container.encode(name, forKey: "request")
         switch self {
-        case .status, .sessionEnding, .sessionResumed, .selfTest:
+        case .status, .sessionEnding, .sessionResumed, .selfTest, .listSavedWiFi:
             break
         case .heartbeat(let report):
             try container.encode(ReportWire(report), forKey: "report")
@@ -1416,6 +1483,8 @@ public enum HelperRequest: Equatable, Sendable, Codable, CustomStringConvertible
                 if let zone = zone { try container.encode(zone, forKey: "zone") } else { try container.encodeNil(forKey: "zone") }
             case .applyFixes(let fixes):
                 try container.encode(fixes.map(\.rawValue), forKey: "fixes")
+            case .forgetWiFiNetworks(let names):
+                try container.encode(names, forKey: "networks")
             }
         }
     }
@@ -1456,6 +1525,12 @@ public enum HelperRequest: Equatable, Sendable, Codable, CustomStringConvertible
         case "selfTest":
             try fields()
             self = .selfTest
+        case "listSavedWiFiNetworks":
+            try fields()
+            self = .listSavedWiFi
+        case "forgetWiFiNetworks":
+            let authorization = try admin("networks")
+            self = .admin(.forgetWiFiNetworks(try container.decode([String].self, forKey: "networks")), authorization: authorization)
         case "installUpdate":
             try fields("update")
             self = .installUpdate(try container.decode(UpdateSubmission.self, forKey: "update"))
@@ -1497,6 +1572,7 @@ public enum HelperRequest: Equatable, Sendable, Codable, CustomStringConvertible
         case .selfTest: return "self-test"
         case .admin(let request, _): return request.description
         case .installUpdate: return "install update"
+        case .listSavedWiFi: return "list saved networks"
         }
     }
 
@@ -1516,6 +1592,13 @@ public enum HelperReply: Equatable, Sendable, Codable, CustomStringConvertible, 
     /// kind of the refusal. The one refusal that says why: what it names is a closed set, and the
     /// agent's words to the user go by the class (`UpdateRefusalClass`).
     case update(UpdateReply)
+    /// The answer to `listSavedWiFi` (0.4.5): the saved networks, most recently joined first.
+    /// The names are the user's: the description counts them, and no log line of either side
+    /// carries the reply.
+    case savedWiFi([SavedWiFiNetwork])
+    /// The answer to `forgetWiFiNetworks` (0.4.5): how many were removed and how many were not
+    /// (not in the helper's list, or networksetup failed).
+    case forgotten(removed: Int, failed: Int)
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: WireKey.self)
@@ -1529,6 +1612,13 @@ public enum HelperReply: Equatable, Sendable, Codable, CustomStringConvertible, 
         case .status(let status):
             try container.encode("status", forKey: "reply")
             try container.encode(status, forKey: "status")
+        case .savedWiFi(let networks):
+            try container.encode("savedWiFi", forKey: "reply")
+            try container.encode(networks, forKey: "networks")
+        case .forgotten(let removed, let failed):
+            try container.encode("forgotten", forKey: "reply")
+            try container.encode(removed, forKey: "removed")
+            try container.encode(failed, forKey: "failed")
         }
     }
 
@@ -1550,6 +1640,21 @@ public enum HelperReply: Equatable, Sendable, Codable, CustomStringConvertible, 
         case "update":
             try WireKey.expect(["reply", "update"], in: container)
             self = .update(try container.decode(UpdateReply.self, forKey: "update"))
+        case "savedWiFi":
+            try WireKey.expect(["reply", "networks"], in: container)
+            let networks = try container.decode([SavedWiFiNetwork].self, forKey: "networks")
+            guard networks.count <= SavedWiFi.maxNetworks, Set(networks.map(\.name)).count == networks.count else {
+                throw DecodingError.dataCorruptedError(forKey: "networks", in: container, debugDescription: "not a list of networks")
+            }
+            self = .savedWiFi(networks)
+        case "forgotten":
+            try WireKey.expect(["reply", "removed", "failed"], in: container)
+            let removed = try container.decode(Int.self, forKey: "removed")
+            let failed = try container.decode(Int.self, forKey: "failed")
+            guard (0...SavedWiFi.maxNetworks).contains(removed), (0...SavedWiFi.maxNetworks).contains(failed) else {
+                throw DecodingError.dataCorruptedError(forKey: "removed", in: container, debugDescription: "not a count")
+            }
+            self = .forgotten(removed: removed, failed: failed)
         default:
             throw DecodingError.dataCorruptedError(forKey: "reply", in: container, debugDescription: "unknown reply")
         }
@@ -1562,6 +1667,8 @@ public enum HelperReply: Equatable, Sendable, Codable, CustomStringConvertible, 
         case .needsAdmin: return "needs an administrator"
         case .status(let status): return "\(status)"
         case .update(let reply): return "\(reply)"
+        case .savedWiFi(let networks): return SavedWiFi.summary(networks)
+        case .forgotten(let removed, let failed): return "\(removed) networks forgotten, \(failed) not"
         }
     }
 
@@ -1675,7 +1782,7 @@ public enum HelperChannel {
 // MARK: - Wire helpers
 
 /// A key of any name, so that a decoder can see every field a message has, the unexpected ones too.
-private struct WireKey: CodingKey, ExpressibleByStringLiteral {
+struct WireKey: CodingKey, ExpressibleByStringLiteral {
     var stringValue: String
     var intValue: Int? { nil }
 

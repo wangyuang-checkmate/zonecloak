@@ -624,7 +624,7 @@ final class WindowPages03Tests: XCTestCase {
             "overview.fixes.locationServicesOff", "overview.fixes.cityKeysRemoved", "overview.fixes.genericComputerName",
             "overview.fixes.ipv6OffOnPhysical", "overview.fixes.regionFollowsExit", "overview.fixes.ipconfigVerboseOff",
             // The opt-in fix of 0.4.4, off: offered, not counted.
-            "overview.fixes.systemDNSFollowsVPN", "overview.fixes.automaticZoneOff",
+            "overview.fixes.systemDNSFollowsVPN", "overview.fixes.deviceRegionFollowsExit", "overview.fixes.automaticZoneOff",
         ])
         XCTAssertEqual(lines["overview.fixes.systemDNSFollowsVPN"]?.mark, .skipped)
         XCTAssertEqual(lines["overview.fixes.locationServicesOff"]?.mark, .done)

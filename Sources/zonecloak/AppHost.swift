@@ -160,7 +160,7 @@ final class AppHost: AgentHost {
     // MARK: The window, the menu, the process
 
     func environmentFacts(_ completion: @escaping (EnvironmentFacts) -> Void) {
-        // It runs two small system tools, asks CoreLocation and waits for StoreKit's storefront:
+        // It runs small system tools and asks CoreLocation:
         // off the main thread, answered on it. The agent adds what any app reads of where the Mac
         // is (0.4.4); the helper's reading has none of it.
         DispatchQueue.global(qos: .userInitiated).async {

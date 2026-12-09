@@ -447,6 +447,20 @@ final class Helper {
 
     // MARK: Status
 
+    // MARK: The region following the exit (0.4.5, `DeviceRegionFix.swift`)
+
+    /// What `DeviceRegion.decide` keeps between looks, in memory only: a start tries a load anew.
+    var deviceRegionMemory = DeviceRegionMemory()
+    /// A look is under way on the fixes queue; one asked for meanwhile follows it.
+    var deviceRegionRunning = false
+    var deviceRegionAgain = false
+    /// The last line logged about the fix.
+    var lastDeviceRegionLine: String?
+    /// The kext's state for the status: only while the fix is wanted or something of it is on record.
+    var regionKext: KextState?
+    /// When an unload of the kext was last tried (a busy kext is not asked every ten seconds).
+    var regionUnloadTriedAt: Timestamp?
+
     /// What the agent's window shows: never an original, the fingerprint or the owner. While the
     /// session is ending the lock is suspended and names no reason, and the status says so, so
     /// that no agent (one started again after a logout was cancelled included) takes the clear lock
@@ -462,7 +476,7 @@ final class Helper {
         if webContentNotFrozen { hidden.append(.webContentNotFrozen) }
         return HelperStatus(record: record, lock: lock, exit: composedExit, fixes: fixState.report, cannotHide: hidden,
                             selfTest: selfTest?.verdicts, sessionEnding: session.isEnding(at: clock.now()), zoneGuardAlarm: guardAlarm,
-                            testTrust: testTrustInUse)
+                            testTrust: testTrustInUse, regionKext: regionKext)
     }
 
     // MARK: Stop

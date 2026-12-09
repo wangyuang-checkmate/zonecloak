@@ -44,6 +44,8 @@ public enum AgentHelperLink {
         // The helper copies and hashes up to 64 MiB, unpacks it and has codesign verify the
         // bundle before it answers.
         case .installUpdate: return 180
+        // The helper reads one file as root.
+        case .listSavedWiFi: return 15
         case .status, .heartbeat, .submitExit, .sessionEnding, .sessionResumed: return 5
         }
     }

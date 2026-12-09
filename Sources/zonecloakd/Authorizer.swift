@@ -36,6 +36,7 @@ enum Authorizer {
         case .manualZone: action = "手动设定时区 / set the zone by hand"
         case .applyFixes: action = "更改隐私修正 / change the privacy fixes"
         case .restoreAll: action = "还原这台 Mac / restore this Mac"
+        case .forgetWiFiNetworks: action = "忘记已存储的无线局域网 / forget saved Wi-Fi networks"
         }
         return "ZoneCloak: " + action
     }

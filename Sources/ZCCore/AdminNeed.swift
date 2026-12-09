@@ -60,7 +60,7 @@ extension AdminRequest {
     public var canBeFree: Bool {
         switch self {
         case .setProtected, .setEnabled(true), .applyFixes: return true
-        case .setEnabled(false), .manualZone, .restoreAll: return false
+        case .setEnabled(false), .manualZone, .restoreAll, .forgetWiFiNetworks: return false
         }
     }
 }
@@ -187,7 +187,7 @@ extension HelperPolicy {
             // The same set again is a retry. One fix more changes what this Mac is made to show,
             // one fewer takes a fix back: both are an administrator's.
             return fixes.count == Set(fixes).count && Set(fixes) == Set(wantedFixes) ? .none : .administrator
-        case .manualZone, .restoreAll:
+        case .manualZone, .restoreAll, .forgetWiFiNetworks:
             return .administrator
         }
     }
@@ -314,7 +314,7 @@ extension HelperPolicy {
             return .committed(changed: changed)
         case .applyFixes:
             return .committed(changed: false)
-        case .setEnabled(false), .manualZone, .restoreAll:
+        case .setEnabled(false), .manualZone, .restoreAll, .forgetWiFiNetworks:
             return .refused
         }
     }

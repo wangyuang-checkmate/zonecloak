@@ -870,6 +870,17 @@ public final class AgentService {
         }
     }
 
+    /// The saved Wi‑Fi networks as the helper reads them (0.4.5, `HelperRequest.listSavedWiFi`):
+    /// for the window's forget list only, never logged or kept; `nil` when the helper did not
+    /// answer with a list.
+    public func listSavedWiFi(completion: @escaping ([SavedWiFiNetwork]?) -> Void) {
+        windowOperationBegan()
+        host.send(.listSavedWiFi) { [weak self] reply in
+            self?.windowOperationEnded()
+            if case .savedWiFi(let networks)? = reply { completion(networks) } else { completion(nil) }
+        }
+    }
+
     /// The helper's read-only self-test.
     public func runSelfTest(completion: @escaping (Bool) -> Void) {
         guard selfTest != .running else { return completion(false) }
@@ -1075,6 +1086,7 @@ public final class AgentService {
                 }
                 // Judged against the zone the helper set, the target the system zone should have.
                 let lines = EnvironmentCheck.assess(facts, target: self.agent.helper?.acceptedZone, exitCountry: self.exitCountry,
+                                                    regionFix: self.agent.helper?.fixes[.deviceRegionFollowsExit],
                                                     language: self.language)
                 self.resolve(waiter, (CLIExit.ok, json ? EnvironmentCheck.json(lines, version: self.version, os: facts.os)
                                                     : EnvironmentCheck.render(lines, version: self.version, os: facts.os,

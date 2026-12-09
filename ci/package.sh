@@ -33,6 +33,9 @@
 #                                                              new build's own copy of it. Made here
 #                                                              before anything is signed, so that the
 #                                                              app's signature seals it
+#   ZoneCloak.app/Contents/Library/Extensions/ZoneCloakRegion.kext
+#                                                              the region kext (0.4.5), when the SDK
+#                                                              could build it (kext/ZoneCloakRegion)
 #   ZoneCloak.app/Contents/Helpers/ZCProbe.app            the canary and experiment driver
 #   ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app   the same binary under the App Sandbox
 #
@@ -239,6 +242,83 @@ make_probe() { # make_probe NAME BUNDLE_ID
 make_probe ZCProbe app.zonecloak.ZCProbe
 make_probe ZCProbeSandboxed app.zonecloak.ZCProbeSandboxed
 
+# --- the region kext (also run by ci/tests/test_ci.py, with a stub xcrun) -------------------------
+# build_region_kext SOURCES WORK KEXT  Builds kext/ZoneCloakRegion against the selected Xcode's
+# macOS SDK into the bundle KEXT (Contents/Info.plist, Contents/MacOS/ZoneCloakRegion), for arm64e.
+# Succeeds only when both files compiled, the link made the binary and the bundle is there. Prints
+# what the compiler said; sets kext_note to what happened, in one line. Without an SDK that has
+# Kernel.framework, or when a step fails, there is no kext and the app is built without it: the
+# region fix then says "built without the kernel extension" (`KextState.notBundled`).
+# [unverified] The command lines (from the established facts): that they link a kext that loads.
+build_region_kext() {
+  local sources="$1" work="$2" kext="$3" sdk said result
+  kext_note=""
+  if [ ! -f "$sources/ZoneCloakRegion.cpp" ] || [ ! -f "$sources/kmod_info.c" ] || [ ! -f "$sources/Info.plist" ]; then
+    kext_note="no kext sources at $sources"
+    echo "$kext_note"
+    return 1
+  fi
+  if ! command -v xcrun >/dev/null 2>&1; then
+    kext_note="no xcrun"
+    echo "$kext_note"
+    return 1
+  fi
+  sdk="$(xcrun --sdk macosx --show-sdk-path 2>/dev/null || true)"
+  if [ -z "$sdk" ] || [ ! -d "$sdk/System/Library/Frameworks/Kernel.framework/Headers" ]; then
+    kext_note="the SDK has no Kernel.framework (${sdk:-no SDK path})"
+    echo "$kext_note"
+    return 1
+  fi
+  rm -rf "$work" "$kext"
+  mkdir -p "$work"
+  local flags
+  flags=(-arch arm64e -isysroot "$sdk" "-I$sdk/System/Library/Frameworks/Kernel.framework/Headers"
+    -DKERNEL -DKERNEL_PRIVATE -DDRIVER_PRIVATE -DAPPLE -DNeXT -fno-builtin -fno-common -fapple-kext -mkernel
+    -fno-stack-protector -O2)
+  echo "--- xcrun clang++, building the region kext (everything it says follows)"
+  result=0
+  said="$(xcrun clang++ "${flags[@]}" -std=c++17 -fno-rtti -fno-exceptions -c "$sources/ZoneCloakRegion.cpp" -o "$work/ZoneCloakRegion.o" 2>&1)" || result=$?
+  [ -z "$said" ] || printf '%s\n' "$said"
+  if [ "$result" -ne 0 ] || [ ! -s "$work/ZoneCloakRegion.o" ]; then
+    kext_note="clang++ exited with $result compiling ZoneCloakRegion.cpp"
+    return 1
+  fi
+  result=0
+  said="$(xcrun clang "${flags[@]}" -c "$sources/kmod_info.c" -o "$work/kmod_info.o" 2>&1)" || result=$?
+  [ -z "$said" ] || printf '%s\n' "$said"
+  if [ "$result" -ne 0 ] || [ ! -s "$work/kmod_info.o" ]; then
+    kext_note="clang exited with $result compiling kmod_info.c"
+    return 1
+  fi
+  result=0
+  said="$(xcrun clang++ -arch arm64e -isysroot "$sdk" -nostdlib -fapple-kext -Xlinker -kext -lkmod -lkmodc++ -lcc_kext \
+    "$work/ZoneCloakRegion.o" "$work/kmod_info.o" -o "$work/ZoneCloakRegion" 2>&1)" || result=$?
+  [ -z "$said" ] || printf '%s\n' "$said"
+  if [ "$result" -ne 0 ] || [ ! -s "$work/ZoneCloakRegion" ]; then
+    kext_note="the link exited with $result"
+    return 1
+  fi
+  mkdir -p "$kext/Contents/MacOS"
+  cp "$sources/Info.plist" "$kext/Contents/Info.plist"
+  cp "$work/ZoneCloakRegion" "$kext/Contents/MacOS/ZoneCloakRegion"
+  kext_note="built against $(basename "$sdk")"
+}
+# --- end of the region kext -----------------------------------------------------------------------
+
+kext="$app/Contents/Library/Extensions/ZoneCloakRegion.kext"
+kext_built=no
+if build_region_kext kext/ZoneCloakRegion "$stage/kext" "$kext"; then
+  kext_built=yes
+else
+  rm -rf "$kext"
+fi
+echo "region kext: $kext_built ($kext_note)"
+if [ -n "${ZC_RESULTS:-}" ] && [ "$out" = dist/out ]; then
+  # Which way the build went, as the icon's: the kext's facts never name a region.
+  mkdir -p "$ZC_RESULTS/data"
+  printf '%s\n' "built=$kext_built" "note=$kext_note" >"$ZC_RESULTS/data/kext-build.txt"
+fi
+
 # --- signing facts (also run by ci/tests/test_scripts.py, with a stub codesign) ---------------
 # cdhash_of PATH  The code directory hash codesign reports: 40 lowercase hexadecimal digits.
 cdhash_of() {
@@ -282,6 +362,11 @@ hardened() {
 # Sign nested code first, then the app that contains it. Never --deep for signing: each piece
 # gets exactly the options meant for it. The helper sits where the bundle's rules seal it as a
 # resource (Contents/Library/Helpers, like Contents/Library/LaunchServices), signed by itself first.
+# The region kext first: it is the innermost code, and a kext is never hardened.
+if [ "$kext_built" = yes ]; then
+  codesign --force --sign - --timestamp=none "$kext"
+  codesign --verify --strict --verbose=2 "$kext"
+fi
 codesign --force --sign - --timestamp=none --options runtime --identifier dev.lumen.helper "$helper"
 codesign --force --sign - --timestamp=none "$app/Contents/Helpers/ZCProbe.app"
 codesign --force --sign - --timestamp=none --entitlements packaging/ZCProbe-sandbox.entitlements \

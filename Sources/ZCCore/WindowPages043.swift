@@ -265,6 +265,7 @@ extension Page {
                                                           rows: [.note(notInstalledNote(id: "check.selftest.unavailable"))])]
         }
         return environmentSections() + [selfTest()] + [daemonDiagnosticsSection()].compactMap { $0 } + [cannotHide()]
+            + [savedWiFiSection()].compactMap { $0 }
     }
 
     /// "Last run 2 hours ago"; `nil` without a time.
@@ -322,7 +323,8 @@ extension Page {
             rows.append(.note(NoteItem(id: "check.env.summary", tone: .problem, text: t(.wEnvUnavailable, ["reason": reason]), actions: [run])))
         case .finished(let facts):
             let lines = daemonEnvironment(EnvironmentCheck.assess(facts, target: WindowModel.environmentTarget(input),
-                                                                  exitCountry: input.exitCountry, language: language))
+                                                                  exitCountry: input.exitCountry,
+                                                                  regionFix: input.fixes[.deviceRegionFollowsExit], language: language))
             let problems = lines.filter { $0.verdict == .problem }
             let attention = lines.filter { $0.verdict == .attention }
             let copy = ActionItem(id: "check.env.copy", title: t(.wCopyReport), action: .copyEnvironmentReport, style: .borderless)
@@ -338,8 +340,9 @@ extension Page {
                 case .attention: mark = .attention
                 case .problem: mark = .fail
                 }
-                let detail = [explanation(line.text), line.advice].compactMap { $0 }.joined(separator: "\n")
-                var action: ActionItem?
+                let region = regionLeakAction(line)
+                let detail = [explanation(line.text), line.advice, region.steps].compactMap { $0 }.joined(separator: "\n")
+                var action: ActionItem? = region.action ?? savedWiFiLeakAction(line)
                 if line.id == "location" && line.verdict != .good {
                     action = ActionItem(id: "check.env.location.settings", title: t(.btnOpenLocation), action: .openSettings(.locationServices))
                 }

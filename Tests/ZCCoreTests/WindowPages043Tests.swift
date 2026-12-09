@@ -113,8 +113,9 @@ final class WindowPages043Tests: XCTestCase {
         XCTAssertEqual(notNeeded.count, 1, "the sample has the IPv6 line that is not needed")
         let done = lines.filter { $0.mark == .done && $0.markText != t(.fsNotNeeded) }.count
         // The opt-in fix of 0.4.4, off, is offered and not counted either.
-        let off = lines.filter { $0.id == "overview.fixes.systemDNSFollowsVPN" && $0.mark == .skipped }.count
-        XCTAssertEqual(off, 1)
+        let optIn = ["overview.fixes.systemDNSFollowsVPN", "overview.fixes.deviceRegionFollowsExit"]
+        let off = lines.filter { optIn.contains($0.id) && $0.mark == .skipped }.count
+        XCTAssertEqual(off, 2, "the opt-in fixes of 0.4.4 and 0.4.5")
         XCTAssertEqual(summary.value, t(.fixesSummary, ["done": String(done), "total": String(lines.count - 1 - off)]))
     }
 
@@ -364,18 +365,18 @@ final class WindowPages043Tests: XCTestCase {
         input.environmentAt = input.now - 2 * 3600
         let made = build(input, .check)
         guard case .note(let summary)? = section(made, "check.env")?.rows.first else { return XCTFail("no summary") }
-        XCTAssertEqual(summary.title, "4 issues, 6 warnings")
+        XCTAssertEqual(summary.title, "4 issues, 5 warnings")
         XCTAssertEqual(summary.text, "Last run 2 hours ago")
         input.language = .zhHans
         guard case .note(let zh)? = section(build(input, .check), "check.env")?.rows.first else { return XCTFail("no summary") }
-        XCTAssertEqual(zh.title, "发现 4 项问题，6 项需留意")
+        XCTAssertEqual(zh.title, "发现 4 项问题，5 项需留意")
         XCTAssertEqual(zh.text, "2 小时前检查")
         // Without a time, the summary is the line.
         input.environmentAt = nil
         input.language = .en
         guard case .note(let bare)? = section(build(input, .check), "check.env")?.rows.first else { return XCTFail("no summary") }
         XCTAssertNil(bare.title)
-        XCTAssertEqual(bare.text, "4 issues, 6 warnings")
+        XCTAssertEqual(bare.text, "4 issues, 5 warnings")
         // A clean result.
         guard case .note(let clean)? = section(build(sample("environmentClean"), .check), "check.env")?.rows.first else {
             return XCTFail("no summary")

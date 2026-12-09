@@ -44,6 +44,11 @@ public struct WindowUIState: Equatable, Sendable {
     /// The suggested apps the user unticked, by bundle identifier in lower case: a suggestion is
     /// ticked until it is unticked.
     public var unpicked: Set<String> = []
+    /// The list of saved Wi‑Fi networks to forget (0.4.5), while its sheet is open: the names are
+    /// the user's, kept here only, and gone with the sheet.
+    public var savedWiFi: SavedWiFiListState?
+    /// The networks ticked in that list, by name.
+    public var savedWiFiPicked: Set<String> = []
     public var message: Message?
 
     public struct Message: Equatable, Sendable {
@@ -197,7 +202,7 @@ public enum WindowModel {
         switch action {
         case .restartApps(let apps): return !apps.isEmpty
         case .setEnabled(let on): return !on
-        case .setManualZone, .quit: return true
+        case .setManualZone, .quit, .forgetSavedWiFi: return true
         default: return false
         }
     }
@@ -208,7 +213,8 @@ public enum WindowModel {
     /// counts as the action it answers.
     public static func needsAdministrator(_ action: WindowAction, pending: WindowAction? = nil) -> Bool {
         switch action {
-        case .setEnabled, .protect, .unprotect, .setFreezeChildren, .setManualZone, .followExit, .applyFix, .unapplyFix, .protectPicked:
+        case .setEnabled, .protect, .unprotect, .setFreezeChildren, .setManualZone, .followExit, .applyFix, .unapplyFix, .protectPicked,
+             .forgetSavedWiFi:
             return true
         case .confirm:
             return pending.map { needsAdministrator($0) } ?? false
@@ -224,6 +230,8 @@ public enum WindowModel {
         ui.pending = nil
         ui.message = nil
         ui.sheet = nil
+        ui.savedWiFi = nil
+        ui.savedWiFiPicked = []
     }
 
     /// Carries the action out as far as the window itself is concerned and returns what has to
@@ -281,11 +289,16 @@ public enum WindowModel {
             return []
         case .showSheet(let id):
             ui.sheet = id
+            // The list of saved networks goes with its sheet.
+            if id != Page.savedWiFiSheet { (ui.savedWiFi, ui.savedWiFiPicked) = (nil, []) }
             return []
+        case .openSavedWiFi, .pickSavedWiFi, .forgetSavedWiFi:
+            let out = performSavedWiFi(&ui, action, input: input)
+            return out.request.map(admin) ?? out.effects
         case .go(let page):
             let before = ui.page
             ui.page = page
-            if page != before { ui.sheet = nil }
+            if page != before { (ui.sheet, ui.savedWiFi, ui.savedWiFiPicked) = (nil, nil, []) }
             // Coming to a page, not staying on it: its checks run by themselves when what they
             // last found is old (0.4.0).
             return page == before ? [] : pageOpened(page, input: input)
@@ -348,6 +361,8 @@ public enum WindowModel {
             return admin(.manualZone(nil))
         case .applyFix(let fix):
             guard Page.helperFixes.contains(fix) else { return [] }
+            // A fix a later helper added goes only to a helper that knows it (0.4.5).
+            guard input.fixes[fix] != nil || HelperFeature.of(fix).map(input.helperKnows) ?? true else { return [] }
             // Every fix wanted so far stays wanted: the request names the whole set.
             let kept: Set<FixStatus> = [.applied, .pending, .cannotOnThisMac]
             let wanted = Page.helperFixes.filter { $0 == fix || input.protection.fixes[$0].map(kept.contains) == true }
@@ -446,6 +461,7 @@ public enum WindowModel {
             // A VPN with its own daemon has the findings in its words, and a block of its own (`WindowDaemonVPN.swift`).
             let page = Page(input: input, ui: ui)
             let lines = page.daemonEnvironment(EnvironmentCheck.assess(facts, target: environmentTarget(input), exitCountry: input.exitCountry,
+                                                                       regionFix: input.fixes[.deviceRegionFollowsExit],
                                                                        language: input.language))
             return [.copyTransient(page.daemonReport(EnvironmentCheck.render(lines, version: input.version, os: facts.os,
                                                                              language: input.language)))]
@@ -511,18 +527,31 @@ public enum WindowModel {
                 case .manualZone(let zone): say(zone == nil ? .msgFollowing : .msgManualSet, .good)
                 case .applyFixes: say(turningOff ? .msgFixTurnedOff : .msgFixApplied, .good)
                 case .restoreAll: say(.msgDone, .good)
+                case .forgetWiFiNetworks:
+                    (ui.sheet, ui.savedWiFi, ui.savedWiFiPicked) = (nil, nil, [])
+                    say(.msgDone, .good)
                 }
-            case .refused, .jobRestore: say(.msgRefused, .problem)
+            case .forgotten(let removed, let failed):
+                (ui.sheet, ui.savedWiFi, ui.savedWiFiPicked) = (nil, nil, [])
+                if failed == 0 {
+                    say(.msgForgotten, .good, ["count": String(removed)])
+                } else {
+                    say(.msgForgottenSome, .attention, ["count": String(removed), "failed": String(failed)])
+                }
+            case .savedWiFi: say(.msgRefused, .problem)
+            case .refused, .jobRestore, .savedWiFi, .forgotten: say(.msgRefused, .problem)
             case .notAuthorized: say(.msgNotAuthorized, .attention)
             case .unreachable: say(.msgUnreachable, .problem)
             case .text(let code, let output): show(&ui, code, output)
             }
+        case .listSavedWiFi:
+            receivedSavedWiFi(&ui, answer, language: language)
         case .relaunch:
             // The helper takes no part in a restart: an app that did not quit (a question about
             // unsaved work, a running job) is what stopped it (field review W4).
             switch answer {
             case .done: break
-            case .refused, .jobRestore: say(.msgRestartNotDone, .attention)
+            case .refused, .jobRestore, .savedWiFi, .forgotten: say(.msgRestartNotDone, .attention)
             case .notAuthorized: say(.msgNotAuthorized, .attention)
             case .unreachable: say(.msgRestartNotDone, .attention)
             case .text(let code, let output): show(&ui, code, output)
@@ -540,7 +569,7 @@ public enum WindowModel {
         case .runSelfTest, .checkExit, .checkAgentJob, .dismissMigrationNotes:
             switch answer {
             case .done: break
-            case .refused, .jobRestore: say(.msgRefused, .problem)
+            case .refused, .jobRestore, .savedWiFi, .forgotten: say(.msgRefused, .problem)
             case .notAuthorized: say(.msgNotAuthorized, .attention)
             case .unreachable: say(.msgUnreachable, .problem)
             case .text(let code, let output): show(&ui, code, output)
@@ -643,7 +672,7 @@ public enum WindowModel {
         case .applyFixes(let fixes):
             let chosen = Page.helperFixes.filter { input.protection.fixes[$0].map { $0 != .notWanted } == true }
             return Set(fixes) == Set(chosen)
-        case .manualZone, .restoreAll:
+        case .manualZone, .restoreAll, .forgetWiFiNetworks:
             return false
         }
     }
@@ -665,10 +694,10 @@ struct Page {
     /// The fixes the helper carries out (the region format is the agent's own; the automatic time
     /// zone is no longer done), in the order they are listed.
     static let helperFixes: [FixID] = [.locationServicesOff, .cityKeysRemoved, .genericComputerName, .ipv6OffOnPhysical, .ipconfigVerboseOff,
-                                       .systemDNSFollowsVPN]
+                                       .systemDNSFollowsVPN, .deviceRegionFollowsExit]
     /// Every fix, in the order the overview lists them.
     static let fixOrder: [FixID] = [.locationServicesOff, .cityKeysRemoved, .genericComputerName, .ipv6OffOnPhysical, .regionFollowsExit,
-                                    .ipconfigVerboseOff, .systemDNSFollowsVPN, .automaticZoneOff]
+                                    .ipconfigVerboseOff, .systemDNSFollowsVPN, .deviceRegionFollowsExit, .automaticZoneOff]
 
     var language: Language { input.language }
     var headline: ProtectionHeadline { ProtectionHeadline(input) }
@@ -1051,6 +1080,7 @@ struct Page {
         case .regionFollowsExit: return .fxRegion
         case .ipconfigVerboseOff: return .fxIpconfig
         case .systemDNSFollowsVPN: return .fxDNSFollow
+        case .deviceRegionFollowsExit: return .fxDeviceRegion
         }
     }
 
@@ -1064,6 +1094,7 @@ struct Page {
         case .regionFollowsExit: return .fdRegion
         case .ipconfigVerboseOff: return .fdIpconfig
         case .systemDNSFollowsVPN: return .fdDNSFollow
+        case .deviceRegionFollowsExit: return .fdDeviceRegion
         }
     }
 
@@ -1078,6 +1109,7 @@ struct Page {
         case .regionFollowsExit: return .fhRegion
         case .ipconfigVerboseOff: return .fhIpconfig
         case .systemDNSFollowsVPN: return .fhDNSFollow
+        case .deviceRegionFollowsExit: return .fhDeviceRegion
         }
     }
 
@@ -1087,6 +1119,7 @@ struct Page {
         case .ipv6OffOnPhysical: return .fpIPv6
         case .regionFollowsExit: return .fpRegion
         case .systemDNSFollowsVPN: return .fpDNSFollow
+        case .deviceRegionFollowsExit: return .fpDeviceRegion
         case .locationServicesOff, .automaticZoneOff, .cityKeysRemoved, .genericComputerName, .ipconfigVerboseOff: return .fpPending
         }
     }
@@ -1146,6 +1179,7 @@ struct Page {
         let fixes = input.fixes
         return Page.fixOrder.compactMap { fix -> WindowRow? in
             if fix == .systemDNSFollowsVPN { return dnsFollowLine() }
+            if fix == .deviceRegionFollowsExit { return regionFollowLine() }
             guard let status = fixes[fix] else { return nil }
             // No longer carried out: listed only while an earlier version's change still stands.
             if fix == .automaticZoneOff && status == .notWanted { return nil }
@@ -1239,6 +1273,10 @@ struct Page {
             return ask(t(.updConfirmCheckTitle), t(updateOffVPNText), t(.updConfirmContinue))
         case .installUpdate:
             return ask(t(.updConfirmInstallTitle), t(updateOffVPNText), t(.updConfirmContinue))
+        case .forgetSavedWiFi:
+            let count = Page.savedWiFiPicked(ui).count
+            return ask(Strings.count(.wfConfirmTitle_one, .wfConfirmTitle_other, count, language), t(.wfConfirmText), t(.btnForget),
+                       destructive: true)
         default:
             return nil
         }

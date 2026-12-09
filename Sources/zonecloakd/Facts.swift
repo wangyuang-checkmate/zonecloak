@@ -64,6 +64,9 @@ extension Helper {
                 // The system DNS fix (0.4.4) looks at every reading: the tunnel or its resolver
                 // gone puts its settings back at once.
                 self.considerDNSFollow("a reading of the network")
+                // The region fix (0.4.5) too: a new exit's country is set on the next reading
+                // (reading the facts runs no tool; a load is tried at most every ten minutes).
+                self.considerDeviceRegion("a reading of the network")
                 if self.factsAgain {
                     self.factsAgain = false
                     self.refreshFacts("again")

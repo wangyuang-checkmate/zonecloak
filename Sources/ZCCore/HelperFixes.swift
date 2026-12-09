@@ -364,6 +364,8 @@ extension HelperFixState {
             // Where the DNS fix stands is `DNSFollow.status`'s to say alone: a run plans nothing
             // for it, which would read as applied.
             if fix == .systemDNSFollowsVPN { continue }
+            // Nor is the region fix's: `DeviceRegion.decide` says where it stands (0.4.5).
+            if fix == .deviceRegionFollowsExit { continue }
             var state: FixStatus
             if fix == .ipv6OffOnPhysical && !run.planned.contains(fix) {
                 // Waiting for its moment, or applied and left as it is.
@@ -432,10 +434,11 @@ public enum HelperFixes {
     /// The fixes the helper carries out itself: what a restore, taking back what is not wanted and
     /// the tries at the start go over.
     public static let helperFixes: [FixID] = [.locationServicesOff, .cityKeysRemoved, .ipv6OffOnPhysical, .genericComputerName,
-                                              .ipconfigVerboseOff, .systemDNSFollowsVPN]
+                                              .ipconfigVerboseOff, .systemDNSFollowsVPN, .deviceRegionFollowsExit]
     /// The fixes an administrator chooses to have (0.4.4): never on by default, and on the wire
-    /// only when wanted (`HelperFixState.report`).
-    public static let optInFixes: Set<FixID> = [.systemDNSFollowsVPN]
+    /// only when wanted (`HelperFixState.report`). The region fix (0.4.5) loads a kernel extension
+    /// and needs SIP off: opt-in too.
+    public static let optInFixes: Set<FixID> = [.systemDNSFollowsVPN, .deviceRegionFollowsExit]
     /// The fixes a fresh helper wants (`HelperFixState.initial`).
     public static let defaultFixes: [FixID] = helperFixes.filter { !optInFixes.contains($0) }
     /// How long the agent has to see Location Services off after the write (spec v2 §1).

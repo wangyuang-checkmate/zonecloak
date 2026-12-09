@@ -69,6 +69,8 @@ extension Helper {
                 admin(adminRequest, authorization: authorization, reply: reply)
             case .installUpdate(let submission):
                 installUpdate(submission, reply: reply)
+            case .listSavedWiFi:
+                listSavedWiFi(reply: reply)
             }
         }
     }
@@ -107,6 +109,14 @@ extension Helper {
                         self.authorizing = false
                         self.log.write("the administrator's authorisation was not given")
                         self.send(.needsAdmin, reply)
+                        return
+                    }
+                    // Forgetting networks answers its counts (0.4.5).
+                    if case .forgetWiFiNetworks(let names) = request {
+                        self.forgetWiFiNetworks(names) { removed, failed in
+                            self.authorizing = false
+                            self.send(.forgotten(removed: removed, failed: failed), reply)
+                        }
                         return
                     }
                     self.perform(request) { ok in
@@ -167,9 +177,10 @@ extension Helper {
             case .applyFixes:
                 runFixes(reason: "the fixes chosen were asked for again", scope: .admin) {
                     self.considerDNSFollow("the fixes chosen were asked for again")
+                    self.considerDeviceRegion("the fixes chosen were asked for again")
                     completion(.accepted)
                 }
-            case .manualZone, .restoreAll:
+            case .manualZone, .restoreAll, .forgetWiFiNetworks:
                 completion(.refused)
             }
         case .stale:
@@ -274,10 +285,15 @@ extension Helper {
                 // The system DNS fix (0.4.4) is decided by its own looks: one at once, so that
                 // turning it on or off takes effect without waiting for the next reading.
                 self.considerDNSFollow("an administrator asked for the fixes")
+                // The region fix (0.4.5): a load is tried at once on an administrator's word.
+                self.deviceRegionMemory.loadDue = true
+                self.considerDeviceRegion("an administrator asked for the fixes")
                 completion(true)
             }
         case .restoreAll:
             restoreAll { ok, _ in completion(ok) }
+        case .forgetWiFiNetworks(let names):
+            forgetWiFiNetworks(names) { _, failed in completion(failed == 0) }
         }
     }
 
@@ -354,37 +370,42 @@ extension Helper {
         saveFixes()
         freeze()
         let listed = listedZones
-        restoreFixes(nil) { left in
-            let original = self.record.originals.zoneLink
-            self.writerQueue.async { [self] in
-                // `admin` with no helper running has not read the list: read here, as root.
-                let names = listed ?? SystemsetupParse.listedZones(Runner.run("/usr/sbin/systemsetup", ["-listtimezones"], timeout: 30).output)
-                let restored = original.map { ZoneWriting.restore(original: $0.value, listed: names) }
-                core.async {
-                    let linkBack = restored?.ok ?? true
-                    if linkBack {
-                        self.record.originals.forget(\.zoneLink)
-                    } else {
-                        self.log.write("the zone link could not be put back; its original stays on record")
+        restoreFixes(nil) { fixesLeft in
+            self.restoreDeviceRegion { regionBack in
+                let left = fixesLeft
+                let original = self.record.originals.zoneLink
+                self.writerQueue.async { [self] in
+                    // `admin` with no helper running has not read the list: read here, as root.
+                    let names = listed ?? SystemsetupParse.listedZones(Runner.run("/usr/sbin/systemsetup", ["-listtimezones"], timeout: 30).output)
+                    let restored = original.map { ZoneWriting.restore(original: $0.value, listed: names) }
+                    core.async {
+                        let linkBack = restored?.ok ?? true
+                        if linkBack {
+                            self.record.originals.forget(\.zoneLink)
+                        } else {
+                            self.log.write("the zone link could not be put back; its original stays on record")
+                        }
+                        self.linkText = RootFiles.linkText(ZoneWriting.localtime)
+                        HelperPolicy.restoreAll(record: &self.record, now: self.now)
+                        self.record.enabled = false
+                        self.fixState.setWanted([])
+                        self.saveFixes()
+                        self.writtenZone = nil
+                        self.transition = false
+                        self.holdFrozen = false
+                        if linkBack { self.recordOriginals() }
+                        self.saveRecord()
+                        let kinds = Helper.restoreKinds(left)
+                        self.log.write("restored: zone link \(restored?.logText ?? "not on record"), "
+                                       + (left.isEmpty ? "fixes back" : "fixes not back: \(kinds.joined(separator: ", "))") + (regionBack ? "" : "; the region not back") + "; protection off")
+                        self.reconcile("restored")
+                        var problems: [String] = []
+                        if !linkBack { problems.append("the zone link") }
+                        problems += kinds
+                        // The region fix (0.4.5): its value and its kext, by kind.
+                        if !regionBack { problems.append("the region") }
+                        completion(problems.isEmpty, problems.isEmpty ? "restored" : "not put back: " + problems.joined(separator: ", "))
                     }
-                    self.linkText = RootFiles.linkText(ZoneWriting.localtime)
-                    HelperPolicy.restoreAll(record: &self.record, now: self.now)
-                    self.record.enabled = false
-                    self.fixState.setWanted([])
-                    self.saveFixes()
-                    self.writtenZone = nil
-                    self.transition = false
-                    self.holdFrozen = false
-                    if linkBack { self.recordOriginals() }
-                    self.saveRecord()
-                    let kinds = Helper.restoreKinds(left)
-                    self.log.write("restored: zone link \(restored?.logText ?? "not on record"), "
-                                   + (left.isEmpty ? "fixes back" : "fixes not back: \(kinds.joined(separator: ", "))") + "; protection off")
-                    self.reconcile("restored")
-                    var problems: [String] = []
-                    if !linkBack { problems.append("the zone link") }
-                    problems += kinds
-                    completion(problems.isEmpty, problems.isEmpty ? "restored" : "not put back: " + problems.joined(separator: ", "))
                 }
             }
         }

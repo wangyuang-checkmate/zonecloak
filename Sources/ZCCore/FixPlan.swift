@@ -42,6 +42,11 @@ public enum FixID: String, CaseIterable, Codable, Sendable {
     /// no longer go to the provider. Opt-in (`HelperFixes.optInFixes`): never wanted by default,
     /// and on the wire only when wanted. Its steps come from `DNSFollow`, never from `FixPlan.plan`.
     case systemDNSFollowsVPN
+    /// The region the Mac reports (I/O registry "region-info") is the accepted exit's, set by
+    /// ZoneCloak's kernel extension (0.4.5, `DeviceRegion`). Opt-in, needs SIP off; on the wire
+    /// only when wanted, and offered only to a helper that knows it (`HelperVersionGate`). Its
+    /// steps come from `DeviceRegion.decide`, never from `FixPlan.plan`.
+    case deviceRegionFollowsExit
 }
 
 /// What the helper read of the settings the fixes change. `nil` is "could not be read", which is
@@ -756,6 +761,10 @@ public enum FixPlan {
             case .systemDNSFollowsVPN:
                 // Its moment and its target are `DNSFollow.decide`'s: the tunnel, the resolver
                 // answering, the debounce. Never planned here.
+                continue
+
+            case .deviceRegionFollowsExit:
+                // The kext, the exit's country and the record are `DeviceRegion.decide`'s.
                 continue
             }
         }

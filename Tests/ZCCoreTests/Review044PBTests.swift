@@ -30,7 +30,7 @@ final class Review044PBTests: XCTestCase {
         // ci/smoke.sh takes its 10 ids as the first lines, then only the 0.4.4 lines in their
         // order, the Find My advice last.
         XCTAssertTrue(smoke.contains("assert got[:len(ids)] == ids, got"))
-        XCTAssertTrue(smoke.contains("place = [\"wifiCountry\", \"deviceRegion\", \"storefront\", \"routerMAC\", \"dhcp\", \"savedWiFi\", \"findMy\"]"))
+        XCTAssertTrue(smoke.contains("place = [\"wifiCountry\", \"deviceRegion\", \"routerMAC\", \"dhcp\", \"savedWiFi\", \"findMy\"]"))
         let ids = try XCTUnwrap(got)
         XCTAssertEqual(Array(ids.prefix(expected.count)), expected)
         let rest = Array(ids.dropFirst(expected.count))

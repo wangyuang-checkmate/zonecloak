@@ -899,7 +899,7 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
             settleSubmit(submission, refused: reply == .refused)
             // The helper decided on the exit: its word on it comes with the next status, at once.
             heartbeatOwed = true
-        case .status, .sessionEnding, .sessionResumed, .selfTest, .admin, .installUpdate:
+        case .status, .sessionEnding, .sessionResumed, .selfTest, .admin, .installUpdate, .listSavedWiFi:
             break
         }
     }

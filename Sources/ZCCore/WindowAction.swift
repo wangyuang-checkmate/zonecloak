@@ -31,6 +31,12 @@ public enum WindowAction: Equatable, Sendable {
     /// Turn an opt-in fix off (0.4.4, `HelperFixes.optInFixes`): the helper puts back what it set.
     /// The other fixes are not turned off from the window.
     case unapplyFix(FixID)
+    /// Saved Wi‑Fi networks (0.4.5): open the list of networks to forget (the helper lists them),
+    /// tick one of the list by its place in it, and forget the ticked ones (asks first, then an
+    /// administrator). A network is named by its place, never by its name, outside the list.
+    case openSavedWiFi
+    case pickSavedWiFi(Int, Bool)
+    case forgetSavedWiFi
     /// Put every ticked app (`WindowModel.selection`) on the protected list, in one request.
     case protectPicked
 
@@ -105,6 +111,9 @@ public enum WindowEffect: Equatable, Sendable {
     /// `.notAuthorized` or `.unreachable`. After `.manualZone(nil)` that is done, the agent
     /// measures the exit at once (ExitFollow `.manualCheck`): following resumes on both sides.
     case adminRequest(AdminRequest)
+    /// Ask the helper for the saved Wi‑Fi networks (0.4.5, `HelperRequest.listSavedWiFi`); the
+    /// answer comes back as `WindowAnswer.savedWiFi`.
+    case listSavedWiFi
     /// The helper's read-only self-test (`HelperRequest.selfTest`); its result comes back in
     /// `WindowInput03.selfTest`.
     case runSelfTest

@@ -772,7 +772,6 @@ DNS：
 |---|---|---|---|
 | Wi‑Fi 国家码 | CoreWLAN `CWInterface.countryCode()`；无线电关着时为“关着”（正常），没有网卡或没有国家码时不显示 | 不同为“留意” | 改不了；关掉 Wi‑Fi、改用有线 |
 | 机器的销售地区 | IOKit `IOPlatformExpertDevice` 的 `region-info`（例如 `LL/A`） | 不同为“提示”（改不了，只值得知道） | 改不了 |
-| App Store 地区 | StoreKit `Storefront.current?.countryCode`（3 秒上限），按三字母比较 | 不同为“留意” | 在 Apple 账户里改 |
 | 网关的 MAC 地址 | 各物理网络服务（`en*`、`bridge*`）`State:/Network/Service/<id>/IPv4` 的 Router，再查 ARP 表（`sysctl NET_RT_FLAGS`）。不看主服务：自带隧道服务的 VPN（Network Extension）会把自己的服务设为主服务 | 读得到为“提示” | 改不了；把 VPN 放到路由器上 |
 | DHCP 给的 DNS、域名 | 各物理网络服务的 `DHCP` 条目（Option 6 / 15）；没有物理服务时不显示 | 有为“提示” | 见 C 段（系统 DNS 跟随 VPN） |
 | 存过的 Wi‑Fi 网络 | CoreWLAN `CWConfiguration.networkProfiles` 的个数，不读名字 [需核实：新系统是否要定位授权才给] | 有为“提示” | 删掉不用的网络 |
@@ -780,13 +779,13 @@ DNS：
 
 CI 探路（三系统，普通进程与带沙盒的 ZCProbe 各一遍，runner 关着 SIP、没有 Wi‑Fi、没登录 Apple 账户）[已实测]：
 
-- App Store 地区：没登录 Apple 账户也有答复（`USA`），带沙盒照样读得到；0.25–1.6 秒。
 - 销售地区：`LL/A`，带沙盒照样读得到。
 - ARP 表里网关的 MAC：读得到（含沙盒）。
 - DHCP 条目：`SCDynamicStore` 读得到 DNS（含沙盒）；`ipconfig getpacket` 在沙盒里读不到，但沙盒外读得到。
 - Wi‑Fi：runner 没有 Wi‑Fi 网卡，国家码读不到（按读不到处理）。`~/Library/Preferences/com.apple.wifi.known-networks.plist` 普通进程读不到。
 - 定位服务：runner 上是关的。
-- 所以 CI 的冒烟检查只要求这几项的 id 按顺序出现在报告里，并检查报告里没有 `LL/A`、`USA` 这类原值（`ci/smoke.sh`）。
+- 所以 CI 的冒烟检查只要求这几项的 id 按顺序出现在报告里，并检查报告里没有 `LL/A` 这类原值（`ci/smoke.sh`）。
+- 0.4.5 删掉了 App Store 地区这一项（不再读 StoreKit）：它说的是 Apple 账户的国家，不是这台 Mac 在哪里，也不必与出口一致。
 
 ### 本地网络
 
@@ -804,3 +803,27 @@ CI 探路（三系统，普通进程与带沙盒的 ZCProbe 各一遍，runner �
   - 这一项生效时改了某个网络服务的名字，或删掉、停用了它：旧名字下的那一项读不到，留在记录里，并挡住之后所有新的修改（窗口显示“等待 VPN”），全部还原和卸载会报“没有改回：systemDNS”。改名后的服务保留着当时的设置（可能是 127.0.0.1），助手不会替它改回；客户端停了以后它的 DNS 不通，要把名字改回来（下一次查看会还原），或手动设置它的 DNS。
   - 生效期间切到另一个网络位置、之后又删掉了原来的那个位置：那些项永远留在记录里，这一项一直“等待 VPN”，卸载要加 `--force`。不会有服务停在失效的解析器上（那些服务已经不在了）。
 - CI（`ci/z3.sh` 的 `z3_dns_follow`，mihomo 的 Fake-IP 解析器在 127.0.0.1）：关着时什么都不改；开启后各物理服务 30 秒内改到 127.0.0.1、保护不暂停；客户端停止后逐字节回到原设置（自动 → 自动，列表 → 同一列表）；生效期间你自己的修改不被覆盖、改回助手的值后又由助手负责还原；助手被 SIGTERM 时先还原、KeepAlive 拉起后再生效，被 `kill -9` 后留在记录里由下一次停止还原；卸载后 DNS 回到原样；日志里只有标签和计数，没有地址和服务名。没有在 runner 上切换网络位置（会断掉 runner 自己的网络），这条规则只有 Linux 上的测试。
+
+## 16. 0.4.5 的规则（工作流 A：地区与已存储的无线局域网）
+
+### 不再检查 App Store 地区
+
+- 泄漏检查不再读 StoreKit 的店面国家，也不再拿它和出口比较：它说的是 Apple 账户的国家，与这台 Mac 在哪里无关。
+
+### 这台 Mac 报告的地区跟随出口（`FixID.deviceRegionFollowsExit`，可选，默认关）
+
+- 任何 App 都能读 I/O 注册表里平台设备的 `region-info`（如 `CH/A`），即这台 Mac 的销售地区。SIP 关闭时，App 自带的内核扩展 `kext/ZoneCloakRegion`（`dev.lumen.region`，匹配 `IOPlatformExpertDevice`）在 root 通过属性要求时把它改成出口国家的地区（`ZCRegion` + `ZCCountry`），要求 `ZCRestore` 或扩展停止时写回它加载时看到的原值。只接受管理员任务的 `setProperties`。
+- 打包：`ci/package.sh` 编译并签名，放在 `Contents/Library/Extensions/ZoneCloakRegion.kext`；编不出来时 App 照常打包，原因记在 `data/kext-build.txt`。
+- 助手（`Sources/zonecloakd/DeviceRegionFix.swift`，决定在 `DeviceRegion.decide`，Linux 上可测）：每次读环境时查看。先把原值和“扩展是否原本就在”记进 root 记录并存盘，**存盘失败就什么都不改**；然后从 App 装到 `/Library/Extensions`（ditto、root:wheel、`codesign --verify`）、`kmutil load -p`（结果按 `DeviceRegion.loadOutcome` 分成已加载 / 需要批准 / 需要重启 / 安全策略不允许 / 失败；失败后 10 分钟再试，管理员重新打开时立即再试）、按出口国家设置、读回核对，并尽力让 eligibilityd 重新读取。连续 3 次读回不一致：标为“无法在这台 Mac 上使用”。
+- 关闭、全部还原、卸载：三方还原——现值仍是助手写的才写回原值，别人改过的不动；扩展不是原本就在的就 `kmutil unload -b dev.lumen.region` 并删掉 `/Library/Extensions` 里的副本，然后忘掉记录。助手停止时不还原（扩展卸载时会自己写回；这一项不会让 Mac 断网）。助手不在时 `scripts/uninstall.sh` 自己卸载并删除这个扩展（只删 `CFBundleIdentifier` 是 `dev.lumen.region` 的）。
+- 线上格式：状态里新加可选字段 `regionKext`，只在这一项被想要或仍有记录时出现（只有 0.4.5 的代理能让它出现）；不想要时状态与 0.4.4 完全一样（`HelperStatus.decodes044` 的测试为证）。代理只对 0.4.5 及以上的助手发送新的修正与请求（`HelperVersionGate`）。
+- 窗口：隐私修正多一行（默认关）；扩展需要用户操作时，给出对应的步骤（在“隐私与安全性”里允许、重启、或在“启动安全性实用工具”里降低安全性）。泄漏检查的地区一行在生效时说“这台 Mac 报告的是你 VPN 位置的地区”。
+- [需核实] kmutil 的措辞、扩展在 macOS 15/26 上的加载、`region-info` 写入后系统各处是否读到新值、eligibilityd 是否重新读取：只能在 runner 上（`ci/z3.sh` 的 `z3_region_fix`）看到；系统拒绝加载时只记录结果，不算失败。
+
+### 已存储的无线局域网
+
+- 泄漏检查：数代理（以用户身份）能读到多少个网络名（CoreWLAN 的 `networkProfiles` 里 SSID 不为空的个数，和用户身份运行 `networksetup -listpreferredwirelessnetworks` 的个数，取大者）。读得到名字：“App 能读到 N 个网络名”（需注意）；只读得到个数：“App 只能看到有多少个”（提示）。只有数字，从不出现名字。
+- 助手 `listSavedWiFiNetworks`：root 读 `/Library/Preferences/com.apple.wifi.known-networks.plist`（读不到时用 `networksetup -listpreferredwirelessnetworks`），不需要管理员，只回给经过认证的代理，日志只记个数。
+- `forgetWiFiNetworks([String])`：总要管理员；只删除助手当场重新读到的列表里有的名字，逐个 `networksetup -removepreferredwirelessnetwork <设备> <名字>`（Process，固定 argv，无 shell）；回答删掉 / 失败的个数。
+- 窗口：“忘记网络…”列出名字（这是唯一会显示 SSID 的地方），默认全选、只留最近加入的一个；“忘记所选…”确认里说明不能撤销、会经 iCloud 钥匙串同步到其他设备、建议留下正在用的网络。调试输出与 CI 样例里一律写成“网络 1”这样的占位。
+- [需核实] runner 没有 Wi‑Fi：文件的结构、networksetup 的输出与删除效果、iCloud 钥匙串的同步只能在有 Wi‑Fi 的 Mac 上确认。

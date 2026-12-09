@@ -1233,9 +1233,9 @@ case "$*" in
       printf ', {"id": "%s", "verdict": "%s", "text": "fine"}' "$item" "$verdict"
     done
     # 0.4.4: what a runner reads of where it is, and the Find My advice last.
-    for item in wifiCountry deviceRegion storefront routerMAC dhcp findMy; do
+    for item in wifiCountry deviceRegion routerMAC dhcp findMy; do
       text=fine
-      [ "${FAKE_ENVIRONMENT:-}" = region-value ] && [ "$item" = storefront ] && text="App Store: USA"
+      [ "${FAKE_ENVIRONMENT:-}" = region-value ] && [ "$item" = deviceRegion ] && text="Sales region: LL/A"
       printf ', {"id": "%s", "verdict": "info", "text": "%s"}' "$item" "$text"
     done
     printf '], "os": "27.0.1 (24A1)", "version": "0.1.0"}\n' ;;
@@ -1316,7 +1316,7 @@ class SmokeTests(TreeTestCase):
         log = read(os.path.join(self.tree.results, "logs", "the-environment-check-judged-this-runner-and-named-nothing-local.txt"))
         self.assertIn("the report names Asia/Tokyo", log)
 
-    def test_an_environment_report_that_gives_the_app_store_country_fails_the_run(self):
+    def test_an_environment_report_that_gives_the_region_code_away_fails_the_run(self):
         done, steps = self.smoke(FAKE_ENVIRONMENT="region-value")
         self.assertEqual(done.returncode, 1)
         self.assertEqual(steps["the environment check judged this runner and named nothing (local)"], "fail")
@@ -3493,6 +3493,131 @@ class LayeredIconPackageTests(PackageTreeTestCase):
         script = read(os.path.join(ROOT, "ci", "package.sh"))
         self.assertIn("--app-icon ZoneCloak", script)
         self.assertIn('"$icons/ZoneCloak.icon"', script)
+
+
+# xcrun as the region kext's build could meet it (0.4.5): an SDK with Kernel.framework whose
+# compilers and linker work, one without Kernel.framework, and one whose compiler fails.
+KEXT_XCRUN = {
+    "builds": """#!/bin/bash
+printf 'xcrun %s\\n' "$*" >>"$STUB_STATE/calls.log"
+case "$*" in
+  *--show-sdk-path*) echo "$KEXT_SDK"; exit 0 ;;
+  *--show-sdk-version*) echo 26.0; exit 0 ;;
+esac
+[ "$1" = clang++ ] || [ "$1" = clang ] || exit 64
+out=''
+while [ "$#" -gt 0 ]; do
+  [ "$1" = -o ] && { out="$2"; shift; }
+  shift
+done
+echo object >"$out"
+exit 0
+""",
+    "no kernel framework": """#!/bin/bash
+printf 'xcrun %s\\n' "$*" >>"$STUB_STATE/calls.log"
+case "$*" in
+  *--show-sdk-path*) echo "$KEXT_SDK-bare"; exit 0 ;;
+esac
+exit 64
+""",
+    "compile fails": """#!/bin/bash
+printf 'xcrun %s\\n' "$*" >>"$STUB_STATE/calls.log"
+case "$*" in
+  *--show-sdk-path*) echo "$KEXT_SDK"; exit 0 ;;
+esac
+echo "ZoneCloakRegion.cpp:1:10: fatal error: 'IOKit/IOService.h' file not found" >&2
+exit 1
+""",
+}
+
+
+class RegionKextPackageTests(PackageTreeTestCase):
+    """ci/package.sh builds the region kext (kext/ZoneCloakRegion) against the selected SDK and puts
+    it, signed first, at Contents/Library/Extensions/ZoneCloakRegion.kext; without Kernel.framework,
+    or when a step fails, the app is built without it and the results say why (0.4.5)."""
+
+    def setUp(self):
+        super().setUp()
+        shutil.copytree(os.path.join(ROOT, "kext"), os.path.join(self.tree.root, "kext"))
+        self.sdk = os.path.join(self.tree.base, "MacOSX.sdk")
+        os.makedirs(os.path.join(self.sdk, "System", "Library", "Frameworks", "Kernel.framework", "Headers"))
+        os.makedirs(self.sdk + "-bare")
+        # A codesign that says what it was asked, in order.
+        stub = PACKAGE_STUBS["codesign"].replace("#!/bin/bash\n", "#!/bin/bash\nprintf 'codesign %s\\n' \"$*\" >>\"$STUB_STATE/calls.log\"\n", 1)
+        write(os.path.join(self.stubs, "codesign"), stub, 0o755)
+
+    def package(self, xcrun):
+        if xcrun is not None:
+            write(os.path.join(self.stubs, "xcrun"), KEXT_XCRUN[xcrun], 0o755)
+        done = self.package_run("bash", "ci/package.sh", "x27", KEXT_SDK=self.sdk)
+        self.assertEqual(done.returncode, 0, done.stdout[-3000:] + done.stderr[-3000:])
+        import zipfile
+        version = read(self.path("VERSION")).strip()
+        with zipfile.ZipFile(self.path("dist", "out", "ZoneCloak-%s-x27.zip" % version)) as archive:
+            names = set(archive.namelist())
+            plist = archive.read("ZoneCloak.app/Contents/Library/Extensions/ZoneCloakRegion.kext/Contents/Info.plist").decode() \
+                if "ZoneCloak.app/Contents/Library/Extensions/ZoneCloakRegion.kext/Contents/Info.plist" in names else None
+        facts = os.path.join(self.tree.results, "data", "kext-build.txt")
+        record = dict(line.split("=", 1) for line in read(facts).splitlines()) if os.path.exists(facts) else {}
+        return done, names, plist, record
+
+    def test_the_kext_is_built_for_arm64e_against_the_sdk_and_signed_before_the_helper_and_the_app(self):
+        done, names, plist, record = self.package("builds")
+        self.assertIn("ZoneCloak.app/Contents/Library/Extensions/ZoneCloakRegion.kext/Contents/MacOS/ZoneCloakRegion", names)
+        self.assertIn("<string>dev.lumen.region</string>", plist)
+        self.assertIn("<string>IOPlatformExpertDevice</string>", plist)
+        self.assertEqual(record["built"], "yes")
+        self.assertIn("MacOSX.sdk", record["note"])
+        compiles = self.tree.calls("xcrun clang")
+        self.assertEqual(len(compiles), 3, "two files compiled, one link")
+        for call in compiles:
+            self.assertIn("-arch arm64e", call)
+            self.assertIn("-isysroot " + self.sdk, call)
+            self.assertIn("-fapple-kext", call)
+        self.assertIn("Kernel.framework/Headers", compiles[0])
+        self.assertIn("-mkernel", compiles[0])
+        self.assertIn("-Xlinker -kext -lkmod -lkmodc++ -lcc_kext", compiles[2])
+        signed = [call for call in self.tree.calls("codesign") if "--sign" in call]
+        self.assertIn("ZoneCloakRegion.kext", signed[0], "the innermost code first")
+        self.assertNotIn("runtime", signed[0], "a kext is never hardened")
+        self.assertTrue(signed[-1].endswith("ZoneCloak.app"), "the app last")
+        self.assertIn("region kext: yes", done.stdout)
+
+    def test_without_kernel_framework_the_app_is_built_without_the_kext_and_says_why(self):
+        done, names, plist, record = self.package("no kernel framework")
+        self.assertFalse(any("ZoneCloakRegion.kext" in name for name in names))
+        self.assertEqual(record["built"], "no")
+        self.assertIn("no Kernel.framework", record["note"])
+        self.assertEqual(self.tree.calls("xcrun clang"), [])
+        self.assertFalse(any("ZoneCloakRegion.kext" in call for call in self.tree.calls("codesign")))
+
+    def test_a_compiler_that_fails_leaves_no_kext_and_its_words_are_in_the_log(self):
+        done, names, plist, record = self.package("compile fails")
+        self.assertFalse(any("ZoneCloakRegion.kext" in name for name in names))
+        self.assertEqual(record["built"], "no")
+        self.assertIn("clang++ exited with 1", record["note"])
+        self.assertIn("'IOKit/IOService.h' file not found", done.stdout)
+
+    def test_without_xcrun_there_is_no_kext(self):
+        done, names, plist, record = self.package(None)
+        self.assertFalse(any("ZoneCloakRegion.kext" in name for name in names))
+        self.assertEqual(record["note"], "no xcrun")
+
+    def test_the_kext_has_one_identity_everywhere(self):
+        # The bundle identifier and class the helper looks for (DeviceRegion), the kext's own.
+        swift = read(os.path.join(ROOT, "Sources", "ZCCore", "DeviceRegion.swift"))
+        self.assertIn('public static let bundleID = "dev.lumen.region"', swift)
+        self.assertIn('public static let serviceClass = "dev_lumen_region_ZoneCloakRegion"', swift)
+        self.assertIn('HelperNames.appBundle + "/Contents/Library/Extensions/" + kextName', swift)
+        source = read(os.path.join(ROOT, "kext", "ZoneCloakRegion", "ZoneCloakRegion.cpp"))
+        self.assertIn("OSDefineMetaClassAndStructors(dev_lumen_region_ZoneCloakRegion, IOService)", source)
+        for key in ('"ZCRegion"', '"ZCCountry"', '"ZCRestore"', '"region-info"', '"country-of-origin"'):
+            self.assertIn(key, source)
+        self.assertIn("kIOClientPrivilegeAdministrator", source, "only an administrator's task may set it")
+        info = read(os.path.join(ROOT, "kext", "ZoneCloakRegion", "Info.plist"))
+        self.assertIn("<string>dev_lumen_region_ZoneCloakRegion</string>", info)
+        self.assertIn("KMOD_EXPLICIT_DECL(dev.lumen.region,", read(os.path.join(ROOT, "kext", "ZoneCloakRegion", "kmod_info.c")))
+        self.assertIn("Contents/Library/Extensions/ZoneCloakRegion.kext", read(os.path.join(ROOT, "ci", "package.sh")))
 
 
 class E2EBuildsTests(PackageTreeTestCase):

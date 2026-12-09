@@ -458,8 +458,6 @@ public enum DNSFollow {
         guard left >= 0.5 else { return nil }
         return min(timeout, left)
     }
-    /// The first version whose helper knows the fix.
-    static let firstVersion = (0, 4, 4)
 
     // MARK: Decision
 
@@ -865,13 +863,9 @@ public enum DNSFollow {
         return out
     }
 
-    /// Whether a helper of this version knows the fix: 0.4.4 and later. Not known (`nil`) or not a
-    /// version number (a build of one's own): taken as one that does.
+    /// Whether a helper of this version knows the fix: 0.4.4 and later (`HelperVersionGate`). Not
+    /// known (`nil`) or not a version number (a build of one's own): taken as one that does.
     public static func helperKnowsFix(version: String?) -> Bool {
-        guard let version = version else { return true }
-        let core = version.split(separator: "-", maxSplits: 1).first.map(String.init) ?? version
-        let parts = core.split(separator: ".").map { Int($0) }
-        guard parts.count >= 3, let major = parts[0], let minor = parts[1], let patch = parts[2] else { return true }
-        return (major, minor, patch) >= firstVersion
+        HelperVersionGate.helperKnows(.systemDNSFollowsVPN, version: version)
     }
 }

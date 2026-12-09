@@ -31,6 +31,8 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Mac's region follows the VPN  [Turn On…]
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === fresh · overview ===
 [Overview] | Apps | Time Zone | Privacy Check | Settings
@@ -78,6 +80,8 @@ Privacy Fixes · 1 of 5 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Mac's region follows the VPN  [Turn On…]
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === frozen · overview ===
 [Overview (1)] | Apps | Time Zone | Privacy Check | Settings
@@ -117,6 +121,8 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Mac's region follows the VPN  [Turn On…]
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === thawing · overview ===
 [Overview] | Apps | Time Zone | Privacy Check | Settings
@@ -151,6 +157,8 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Mac's region follows the VPN  [Turn On…]
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === frozenByAgent · overview ===
 [Overview (1)] | Apps | Time Zone | Privacy Check | Settings
@@ -191,6 +199,8 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On… —]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Mac's region follows the VPN  [Turn On… —]
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === connecting · overview ===
 [Overview] | Apps | Time Zone | Privacy Check | Settings
@@ -245,6 +255,8 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Mac's region follows the VPN  [Turn On…]
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === needsRestart · overview ===
 [Overview (1)] | Apps | Time Zone | Privacy Check | Settings
@@ -284,6 +296,8 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Mac's region follows the VPN  [Turn On…]
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === confirm · overview ===
 [Overview (1)] | Apps | Time Zone | Privacy Check | Settings
@@ -323,6 +337,8 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Mac's region follows the VPN  [Turn On…]
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 ? Restart Google Chrome?
   The app quits and opens again. Private windows, unsent forms, downloads and calls in progress may be lost.
@@ -366,6 +382,8 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Mac's region follows the VPN  [Turn On…]
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === stoppedFollowing · overview ===
 [Overview (1)] | Apps | Time Zone | Privacy Check | Settings
@@ -405,6 +423,8 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Mac's region follows the VPN  [Turn On…]
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === manualZone · zone ===
 Overview | Apps | [Time Zone] | Privacy Check | Settings
@@ -476,6 +496,8 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Mac's region follows the VPN  [Turn On…]
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === notAccepted · overview ===
 [Overview] | Apps | Time Zone | Privacy Check | Settings
@@ -512,6 +534,8 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Mac's region follows the VPN  [Turn On…]
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === locationServices · overview ===
 [Overview (1)] | Apps | Time Zone | Privacy Check | Settings
@@ -555,6 +579,8 @@ Privacy Fixes · 4 of 6 applied ⌄
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Mac's region follows the VPN  [Turn On…]
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === clientLocked · overview ===
 [Overview (1)] | Apps | Time Zone | Privacy Check | Settings
@@ -595,6 +621,8 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Mac's region follows the VPN  [Turn On…]
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === loginNeedsApproval · overview ===
 [Overview (1)] | Apps | Time Zone | Privacy Check | Settings
@@ -632,6 +660,8 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Mac's region follows the VPN  [Turn On…]
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === fixes · overview ===
 [Overview] | Apps | Time Zone | Privacy Check | Settings
@@ -667,6 +697,8 @@ Privacy Fixes · 3 of 7 applied ⌄
     Requested, not done yet.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Mac's region follows the VPN  [Turn On…]
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
   [Applied] Automatic time zone off (earlier versions)
     An earlier version turned it off. It's turned back on when you uninstall ZoneCloak.
 
@@ -712,6 +744,8 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Mac's region follows the VPN  [Turn On…]
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === waitingForAdmin · apps ===
 Overview | [Apps] | Time Zone | Privacy Check | Settings
@@ -885,7 +919,7 @@ Overview | Apps | Time Zone | [Privacy Check] | Settings
 # Privacy Check
 
 ## Leak Test
-!! 4 issues, 6 warnings
+!! 4 issues, 5 warnings
   [Copy Report] [Run Check]
 [Issue] IPv6 bypasses the VPN
   IPv6 traffic goes through Wi‑Fi or Ethernet and bypasses the VPN. Sites and apps you reach over IPv6 see your real address.
@@ -928,23 +962,19 @@ Overview | Apps | Time Zone | [Privacy Check] | Settings
 [Warning] Wi‑Fi country differs from your VPN location
   Nearby Wi‑Fi networks announce a country other than your VPN location's.
   Apple may use it to decide which features are available in your region. ZoneCloak can't change it. Turning off Wi‑Fi and using a wired connection removes it.
-[Warning] App Store country differs from your VPN location
-  Your Apple Account's country or region differs from your VPN location's. Apps can read it.
-  Change the country or region of your Apple Account.
-  System Settings > [your name] > Media & Purchases
-[Info] Mac was made for another region
+[Info] Mac was made for another region  [Turn On…]
   Your Mac was made for a country or region other than your VPN location's.
-  It's recorded in your Mac's hardware and can't be changed. Apple may use it for features limited to some regions.
+  Any app can read it from your Mac's hardware information, and Apple may use it for features limited to some regions. Turn on Mac's region follows the VPN in Privacy Fixes to make your Mac report your VPN location's region (needs System Integrity Protection off).
+  When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 [Info] Apps can read your router's address
   Any app can read your router's hardware address from your Mac. Public Wi‑Fi location databases may map it to a place.
   Running the VPN on your router avoids this.
 [Info] Apps can read your local network's DNS details
   Any app can read the DNS servers and domain your local network handed out. They may reveal your provider.
   Turn on System DNS follows the VPN in ZoneCloak's Privacy Fixes to use the VPN's DNS servers instead.
-[Info] Apps can read your saved Wi‑Fi networks
+[Info] Apps can read your saved Wi‑Fi networks  [Forget Networks…]
   Apps can read the Wi‑Fi networks your Mac has saved. Their names can reveal where you've been.
-  Remove networks you no longer use.
-  System Settings > Wi‑Fi > Advanced
+  Forget networks you no longer use: click Forget Networks…, or go to System Settings > Wi‑Fi > Advanced. Devices using the same Apple Account forget them too.
 [Info] Find My may show the location your iPhone shares
   The location people see in Find My may be the one your iPhone shares, whatever your Mac and VPN do.
   Turn off Share My Location on your iPhone, or choose another device as My Location in Find My.
@@ -990,13 +1020,11 @@ Overview | Apps | Time Zone | [Privacy Check] | Settings
 [Info] Find My may show the location your iPhone shares
   The location people see in Find My may be the one your iPhone shares, whatever your Mac and VPN do.
   Turn off Share My Location on your iPhone, or choose another device as My Location in Find My.
-6 checks passed ›
+5 checks passed ›
   [Passed] Wi‑Fi is off
     Wi‑Fi is off, so no nearby network announces a country.
   [Passed] Mac was made for your VPN location's region
     Your Mac was made for your VPN location's country or region.
-  [Passed] App Store country matches your VPN location
-    It matches your VPN location's country.
   [Passed] Router's address can't be read
     Apps can't read your router's hardware address.
   [Passed] No DNS details from your local network
@@ -1367,6 +1395,8 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Mac's region follows the VPN  [Turn On…]
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === exitNotTaken · overview ===
 [Overview (1)] | Apps | Time Zone | Privacy Check | Settings
@@ -1408,6 +1438,8 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Mac's region follows the VPN  [Turn On…]
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === notInstalledDevBuild · overview ===
 [Overview (1)] | Apps | Time Zone | Privacy Check | Settings
@@ -1509,6 +1541,8 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Mac's region follows the VPN  [Turn On…]
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === updateUpToDate · settings ===
 Overview | Apps | Time Zone | Privacy Check | [Settings]
@@ -1582,6 +1616,8 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Mac's region follows the VPN  [Turn On…]
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === updateWaiting · settings ===
 Overview | Apps | Time Zone | Privacy Check | [Settings]
@@ -1726,6 +1762,8 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Mac's region follows the VPN  [Turn On…]
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === updateRefused · overview ===
 [Overview] | Apps | Time Zone | Privacy Check | Settings
@@ -1763,6 +1801,8 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Mac's region follows the VPN  [Turn On…]
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === updateOffVPN · settings ===
 Overview | Apps | Time Zone | Privacy Check | [Settings]
@@ -2033,6 +2073,8 @@ Privacy Fixes · 5 of 5 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Mac's region follows the VPN  [Turn On…]
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === agentJobOff · overview ===
 [Overview (1)] | Apps | Time Zone | Privacy Check | Settings
@@ -2070,6 +2112,8 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Mac's region follows the VPN  [Turn On…]
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === agentJobNotLoaded · overview ===
 [Overview (1)] | Apps | Time Zone | Privacy Check | Settings
@@ -2111,6 +2155,8 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Mac's region follows the VPN  [Turn On…]
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === agentJobHandingOver · overview ===
 [Overview] | Apps | Time Zone | Privacy Check | Settings
@@ -2145,6 +2191,8 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Mac's region follows the VPN  [Turn On…]
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === agentJobMissing · overview ===
 [Overview (1)] | Apps | Time Zone | Privacy Check | Settings
@@ -2186,6 +2234,8 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Mac's region follows the VPN  [Turn On…]
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === agentJobMissingElsewhere · overview ===
 [Overview (1)] | Apps | Time Zone | Privacy Check | Settings
@@ -2226,6 +2276,8 @@ Privacy Fixes · 5 of 6 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Off] System DNS follows the VPN  [Turn On…]
     When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Mac's region follows the VPN  [Turn On…]
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === dnsFollowWaiting · overview ===
 [Overview] | Apps | Time Zone | Privacy Check | Settings
@@ -2260,6 +2312,8 @@ Privacy Fixes · 5 of 7 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Waiting for VPN] System DNS follows the VPN  [Turn Off…]
     Waiting until the VPN carries all traffic and answers DNS queries on your Mac.
+  [Off] Mac's region follows the VPN  [Turn On…]
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === dnsFollowInEffect · overview ===
 [Overview] | Apps | Time Zone | Privacy Check | Settings
@@ -2294,6 +2348,8 @@ Privacy Fixes · 6 of 7 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [In Effect] System DNS follows the VPN  [Turn Off…]
     The helper sends your Mac's DNS queries through the VPN. If the VPN drops, the helper puts the original settings back at once.
+  [Off] Mac's region follows the VPN  [Turn On…]
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === dnsFollowRestored · overview ===
 [Overview] | Apps | Time Zone | Privacy Check | Settings
@@ -2328,6 +2384,8 @@ Privacy Fixes · 5 of 7 applied ›
     ipconfig doesn't show the name of your Wi‑Fi network.
   [Restored] System DNS follows the VPN  [Turn Off…]
     The VPN stopped carrying all traffic, so the helper put the original DNS settings back. It takes effect again once the VPN is back.
+  [Off] Mac's region follows the VPN  [Turn On…]
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === configured · apps ===
 Overview | [Apps] | Time Zone | Privacy Check | Settings
