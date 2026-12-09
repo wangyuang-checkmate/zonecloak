@@ -1,2 +1,0 @@
-the list of releases is unreadable: JSONDecodeError
-not run: no installer of Mullvad 2026.6 found (data/z3-mullvad-releases.txt)
