@@ -1,0 +1,8 @@
+file: ls: No such file
+Verbose: (none)
+HideWiFiInfo before: (none)
+set: ok
+HideWiFiInfo after (read by a plain user): 1
+ipconfig getsummary lines: 69
+put back: ok
+HideWiFiInfo back: (none)
