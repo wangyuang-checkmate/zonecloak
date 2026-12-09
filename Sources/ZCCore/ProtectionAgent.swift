@@ -717,6 +717,13 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
             }
             manualProposed = false
         }
+        // Requests stopped while the click waits for the helper's word: the word that comes was
+        // asked for before they stopped and speaks of an exit no longer known to hold. Cut short,
+        // answered now with why they stopped.
+        if manualAwaitsHelper != nil, !ExitFollow.requestsAllowed(pathClear: pathClear(at: time), client: client) {
+            manualCounts.cutShortBecause = cannotCheckBecause(time)
+            answerManualCheck()
+        }
         if manualAwaitsHelper != nil, !helperReachable(at: time) { answerManualCheck() }
     }
 
@@ -975,6 +982,10 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
         var jobStanding: LaunchPolicy.JobStanding
         /// A check by hand: running, its answers, the clicks that could not start one (0.4.4).
         var manualCheck: ManualExitCheck
+        /// The agent's own word that the session is ending (`agentSessionEnding`): its start, its
+        /// end and its lapse after `sessionEndingLimit` (a wake is asked for then) change what may
+        /// be told.
+        var sessionEnding: Bool
     }
 
     func shown(at time: AgentTime) -> Shown {
@@ -982,7 +993,7 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
               longSilent: !(helperSilentFor(at: time) < ProtectionSnapshot.helperSilenceLimit), exit: exit.status,
               exitKeepsMoving: exit.keepsMoving, exitNotTaken: exitNotTaken(at: time), client: client, dnsFakeIP: dnsFakeIP,
               ownFreeze: ownFreeze, evidence: exitEvidence, helperInstalled: helperInstalled, jobStanding: jobStanding,
-              manualCheck: manualCheck)
+              manualCheck: manualCheck, sessionEnding: sessionEnding(at: time))
     }
 
     public var description: String {

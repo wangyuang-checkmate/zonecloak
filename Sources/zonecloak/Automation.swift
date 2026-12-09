@@ -58,7 +58,8 @@ final class AgentAutomation {
         guard case .available(let version) = notice else { return }
         // Said once per release by the updater itself; held to the same switches as the rest.
         let input = state()
-        guard input.automation.notifications, !windowFrontmost(), ProtectionHeadline(input) != .sessionEnding else { return }
+        guard input.automation.notifications, !windowFrontmost(), ProtectionHeadline(input) != .sessionEnding,
+              !(input.protection.sessionEnding || input.protection.agentSessionEnding) else { return }
         notifier.post(NotificationPolicy.availableNotification(version, repository: repository, language: input.language))
     }
 

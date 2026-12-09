@@ -54,14 +54,19 @@ final class ManualCheckAdversarialTests: XCTestCase {
         XCTAssertEqual(sim.agent.manualAwaitsHelper, true, "the heartbeat that asks for the helper's word is in flight")
         XCTAssertTrue(sim.agent.manualCheck.running, "the window still says Checking…")
 
+        sim.clear()
         sim.mode = .rule
         sim.send(.clientRead(sim.observation(), full: true))
         XCTAssertFalse(ExitFollow.requestsAllowed(pathClear: true, client: sim.agent.client), "requests stopped")
         XCTAssertNotEqual(sim.agent.exit.status, .confirmed(london), "the agent itself no longer says confirmed")
-        XCTAssertTrue(sim.agent.manualCheck.running)
+        // Cut short at once: the word the heartbeat in flight brings was asked for before requests
+        // stopped, and is not waited for.
+        XCTAssertFalse(sim.agent.manualCheck.running, "answered at once, not after the stale heartbeat")
+        XCTAssertEqual(sim.agent.manualCheck.cutShortBecause, .clientNotGlobal)
 
         waited = 0
         var told: UserNotification?
+        if sim.actions.contains(.changed), let made = NotificationPolicy.step(&state, facts(sim)) { told = made }
         while sim.agent.manualCheck.answered == 0, waited < 10 {
             sim.clear()
             sim.advance(0.01)
@@ -71,6 +76,7 @@ final class ManualCheckAdversarialTests: XCTestCase {
         XCTAssertEqual(sim.agent.manualCheck.answered, 1)
         XCTAssertNotEqual(facts(sim).manualVerdict, .verified,
                           "requests stopped before the answer, yet the helper's stale word is told as verified")
+        XCTAssertNotNil(told, "the answer to the click is told")
         XCTAssertNotEqual(told?.body, Strings.text(.ntfManualVerified, .en))
     }
 
@@ -88,12 +94,14 @@ final class ManualCheckAdversarialTests: XCTestCase {
         _ = NotificationPolicy.step(&state, facts(sim))
 
         sim.send(.sessionEnding)
+        let endingFrom = sim.mono
         sim.advance(1)
         sim.restartHelper()
         sim.status.lock = LockState(frozen: true, reasons: [.noTunnel], since: AgentSim.start)
 
         // The app as it runs: a step at every `.changed`, and at the time `wake` names.
         var told: [UserNotification] = []
+        var toldAt: [Double] = []
         var wakeAt: Double?
         var elapsed = 0.0
         while elapsed < ProtectionAgent.sessionEndingLimit + 120 {
@@ -102,16 +110,21 @@ final class ManualCheckAdversarialTests: XCTestCase {
             elapsed += 1
             let due = wakeAt.map { sim.mono >= $0 } ?? false
             if sim.actions.contains(.changed) || due {
-                if let made = NotificationPolicy.step(&state, facts(sim)) { told.append(made) }
+                if let made = NotificationPolicy.step(&state, facts(sim)) {
+                    told.append(made)
+                    toldAt.append(sim.mono)
+                }
                 wakeAt = NotificationPolicy.wake(state, now: sim.mono)
             }
         }
         XCTAssertEqual(facts(sim).headline, .frozen, "the apps are frozen")
         XCTAssertFalse(sim.agent.sessionEnding(at: sim.time), "the agent's word on the ending has lapsed")
         XCTAssertFalse(facts(sim).sessionEnding, "nothing makes the notifications quiet any more")
-        // What a step with these facts would tell: the freeze (on a copy, the app's state is not touched).
+        XCTAssertEqual(told.map(\.id), [NotificationPolicy.ID.frozen], "the app is asked to step again when the ending lapses: the freeze is told")
+        XCTAssertTrue(toldAt.allSatisfy { $0 >= endingFrom + ProtectionAgent.sessionEndingLimit }, "quiet while the ending holds")
+        XCTAssertTrue(toldAt.allSatisfy { $0 <= endingFrom + ProtectionAgent.sessionEndingLimit + 2 }, "told at the lapse, not later")
+        // Told once: a further step with these facts tells nothing more (on a copy, the app's state is not touched).
         var probe = state
-        XCTAssertEqual(NotificationPolicy.step(&probe, facts(sim))?.id, NotificationPolicy.ID.frozen, "the facts allow it now")
-        XCTAssertEqual(told.map(\.id), [NotificationPolicy.ID.frozen], "but the app was never asked to step again: the freeze is never told")
+        XCTAssertNil(NotificationPolicy.step(&probe, facts(sim)), "told once, not again")
     }
 }
