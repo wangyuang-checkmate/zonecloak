@@ -1,0 +1,50 @@
+Overview (1) | Apps | Time Zone | [Privacy Check] | Settings
+# Privacy Check
+
+## Leak Test
+!! 2 issues
+  Last run just now
+  [Copy Report] [Run Check]
+[Issue] VPN isn't carrying your traffic
+  Traffic to the internet goes through Wi‑Fi or Ethernet, and no system proxy is set. Every app uses your real network. A router that proxies for your Mac can't be seen from here.
+  Turn on TUN mode in your VPN client so every app's traffic goes through the VPN.
+[Issue] DNS goes around the VPN
+  At least one DNS server is reached through Wi‑Fi or Ethernet, outside the VPN. That server, usually your provider or router, sees the sites you look up. A DNS leak test on the web sees it too.
+  Turn on TUN mode in your VPN client so every app's traffic goes through the VPN.
+[Info] No stored city found
+  No city is stored where macOS usually keeps it. Newer versions of macOS may keep it elsewhere.
+[Info] System Integrity Protection is off
+6 checks passed ›
+  [Passed] No IPv6 route to the internet
+    There's no IPv6 route to the internet, so no IPv6 traffic can bypass the VPN.
+  [Passed] No public IPv6 address outside the VPN
+    No interface outside the tunnel has a public IPv6 address.
+  [Passed] Time zone matches your VPN location
+    It's the time zone ZoneCloak set for your VPN location, and every app sees it.
+  [Passed] Location Services is off
+  [Passed] Automatic time zone can't change the zone
+    With Location Services off, it can't change the time zone.
+  [Passed] Computer name is generic
+    No person's name was found in it.
+  (Read-only. Nothing leaves your Mac.)
+
+## Helper Diagnostics
+! 2 warnings
+  Last run just now
+  [Run Diagnostics]
+[Warning] System Integrity Protection
+  System Integrity Protection is off or partly off. Some results may differ from a standard Mac.
+[Warning] Time zone copy in Preboot
+  The copy can't be read, or it still shows an earlier time zone. It's listed under What ZoneCloak Can't Hide.
+5 checks passed ›
+  [Passed] Time zone list
+  [Passed] DNS service on your Mac
+  [Passed] Location Services
+  [Passed] Automatic time zone
+  [Passed] ZoneCloak's signature
+
+What ZoneCloak Can't Hide · 4 items ›
+  [Info] Any app can see that ZoneCloak Helper is installed and running, from its background item and process.
+  [Info] The time zone setting's change date tells apps when the time zone last changed.
+  [Info] A copy of the time zone on the startup volume (Preboot) still shows an earlier time zone. System Integrity Protection keeps the helper from changing it.
+  [Info] The system log keeps the UTC offset of earlier entries. New entries show the real offset again after uninstalling.

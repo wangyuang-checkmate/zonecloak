@@ -1,0 +1,2 @@
+2 protected apps
+note: 0.4.2 changed the field's settings itself (Location Services read 0, the computer name 'Mac'): the fixes check below then starts from its work
