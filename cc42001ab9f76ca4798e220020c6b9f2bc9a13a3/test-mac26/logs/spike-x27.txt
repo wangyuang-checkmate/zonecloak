@@ -1,2 +1,0 @@
-yes: stdout: Broken pipe
-[10:31:07] verdict: U2 = PASS (Mullvad installed with no account: its files, daemon, port 53 and command-line output are recorded (never connected: that needs an account))
