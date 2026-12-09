@@ -51,23 +51,33 @@ enum CommandLineTool {
 
     // MARK: launchd's job for the agent
 
-    /// What launchd has of the agent's job, by the installer's own tests: its file in
-    /// ~/Library/LaunchAgents, `launchctl print` (`agent_loaded`; its "state" line says whether
-    /// the job's process runs) and `launchctl print-disabled` (`switched_off`).
-    /// `LaunchPolicy.jobRunsTheAgent` decides what that means. Without the file no tool is run.
-    /// 0.4.1: the listing is read also when launchd does not have the job, so that a job switched
-    /// on in Login Items that launchd has not loaded can be told from one switched off
+    /// What launchd has of the agent's job, by the installer's own tests: `launchctl print`
+    /// (`agent_loaded`; its "state" line says whether the job's process runs) and `launchctl
+    /// print-disabled` (`switched_off`), then its file. `LaunchPolicy.jobRunsTheAgent` decides what
+    /// that means. 0.4.1: the listing is read also when launchd does not have the job, so that a
+    /// job switched on in Login Items that launchd has not loaded can be told from one switched off
     /// (`LaunchPolicy.JobStanding`). A listing that cannot be read is `nil`: neither on nor off.
+    ///
+    /// 0.4.2: launchd is asked first, and the file is looked for where launchd says it loaded it
+    /// from, then in the passwd home, then in this process's home (`AgentJob.read`). 0.4.1 read the
+    /// file from this process's home before it asked launchd anything, and took a file it did not
+    /// find there for a missing job.
     static func agentJob() -> AgentJob {
-        let label = HelperNames.agentLabel
-        let path = LaunchPolicy.jobFilePath(homeDirectory: NSHomeDirectory())
-        guard let file = FileManager.default.contents(atPath: path).flatMap(AgentJobFile.init(plist:)) else { return .notInstalled }
         let domain = "gui/\(getuid())"
-        let printed = SystemFacts.run("/bin/launchctl", ["print", "\(domain)/\(label)"], timeout: 10)
+        let printed = SystemFacts.run("/bin/launchctl", ["print", "\(domain)/\(HelperNames.agentLabel)"], timeout: 10)
         let listing = SystemFacts.run("/bin/launchctl", ["print-disabled", domain], timeout: 10)
-        let switchedOff = listing.status == 0 ? LaunchPolicy.isSwitchedOff(listing: listing.output, label: label) : nil
-        guard printed.status == 0 else { return AgentJob(file: file, loaded: false, switchedOff: switchedOff) }
-        return AgentJob(file: file, loaded: true, switchedOff: switchedOff, running: LaunchPolicy.isRunning(printed: printed.output))
+        return AgentJob.read(printed: (printed.status, printed.output), disabledListing: (listing.status, listing.output),
+                             passwdHome: passwdHome(), processHome: NSHomeDirectory(),
+                             readFile: AgentJobFileReader.read,
+                             isExecutable: { FileManager.default.isExecutableFile(atPath: $0) })
+    }
+
+    /// This user's home directory as the passwd database has it (`getpwuid(getuid())`), where the
+    /// installer (run with that $HOME) wrote the job's file; `nil` when it cannot be read.
+    static func passwdHome() -> String? {
+        guard let entry = getpwuid(getuid()), let directory = entry.pointee.pw_dir else { return nil }
+        let path = String(cString: directory)
+        return path.hasPrefix("/") ? path : nil
     }
 
     /// Has launchd start the agent's job now. Without -k: an agent of the job's that runs is left
@@ -83,9 +93,17 @@ enum CommandLineTool {
     /// the agent's, that launchd does not have, and whose switch reads plainly as on
     /// (`LaunchPolicy.jobStartsTheAgent`): never `launchctl enable`, which is the user's switch.
     /// `false` when launchd refused, or did not answer within ten seconds.
-    static func bootstrapAgentJob() -> Bool {
-        let path = LaunchPolicy.jobFilePath(homeDirectory: NSHomeDirectory())
-        return SystemFacts.run("/bin/launchctl", ["bootstrap", "gui/\(getuid())", path], timeout: 10).status == 0
+    ///
+    /// 0.4.2: from the file the reading took (`AgentJob.read`: the passwd home's before this
+    /// process's), or the one given (the file "Restore Background Job" wrote).
+    static func bootstrapAgentJob(path: String? = nil) -> Bool {
+        // A job launchd does not have: its file where the reading looks for one, launchd aside.
+        let found = LaunchPolicy.lookForJobFile(LaunchPolicy.jobFileCandidates(launchdPath: nil, passwdHome: passwdHome(),
+                                                                               processHome: NSHomeDirectory()),
+                                                read: AgentJobFileReader.read,
+                                                isExecutable: { FileManager.default.isExecutableFile(atPath: $0) })
+        let file = path ?? found.path ?? LaunchPolicy.jobFilePath(homeDirectory: passwdHome() ?? NSHomeDirectory())
+        return SystemFacts.run("/bin/launchctl", ["bootstrap", "gui/\(getuid())", file], timeout: 10).status == 0
     }
 
     static func run(arguments: [String]) -> Never {
