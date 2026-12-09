@@ -1,0 +1,3 @@
+signature-envelope-key: exit 1: refused: envelopeSignature
+signature-envelope-payload: exit 1: refused: envelopeSignature
+signature-certificate-signature: exit 1: refused: chainSignature

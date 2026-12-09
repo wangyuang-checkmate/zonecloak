@@ -1,0 +1,4 @@
+[05:09:09] step: real chain: the published 0.3.1 archive verifies with the built-in trust (x27)
+[05:09:10] step: real chain: one byte more, or another name, is refused (x27)
+[05:09:10] step: real chain: a broken signature of the envelope or of the certificate is refused for it (x27)
+[05:09:11] verdict: REALCHAIN = PASS (0.3.1's archive and its GitHub attestation verify with the app's own verifier; a changed or renamed archive, and a broken signature in the bundle, are refused for what is wrong)
