@@ -230,6 +230,23 @@ final class AgentJobRestoreTests: XCTestCase {
         XCTAssertEqual(none.fileSearch?.looks.map(\.outcome), [.unreadable(errno: ENOENT)])
     }
 
+    func testALoadedJobWhoseFileCannotBeReadIsNotJudgedByAnotherFile() {
+        // Review fix: launchd runs what it loaded. Its file moved away and unread, a runnable file in
+        // the passwd home says nothing of the job launchd has.
+        let moved = "/Volumes/Data/someone/Library/LaunchAgents/dev.lumen.agent.plist"
+        let printed = Self.printedRunning.replacingOccurrences(of: jobPath, with: moved)
+        let job = read(printed: (0, printed), files: [jobPath: jobText()])
+        XCTAssertTrue(job.loaded)
+        XCTAssertNil(job.file)
+        XCTAssertEqual(job.fileSearch?.looks.map(\.source), [.launchd, .passwdHome], "every place is still looked at, for the log")
+        XCTAssertEqual(standing(job), .unknown)
+        XCTAssertFalse(LaunchPolicy.jobRunsTheAgent(job, stateHome: usualState, homeDirectory: home, isExecutable: { _ in true }))
+        // launchd has the job and names no file of it: the homes' files, the runnable one first, as before.
+        let noPath = read(printed: (0, "gui/501/dev.lumen.agent = {\n\tstate = running\n}"), files: [jobPath: jobText()])
+        XCTAssertEqual(noPath.file?.program, program)
+        XCTAssertEqual(noPath.fileSearch?.source, .passwdHome)
+    }
+
     // MARK: Where the job stands (the rule of 0.4.2)
 
     private let usualState = URL(fileURLWithPath: "/Users/someone/Library/Application Support/ZoneCloak", isDirectory: true)
@@ -426,21 +443,27 @@ final class AgentJobRestoreTests: XCTestCase {
     func testPuttingItBackWritesThenLoadsOnlyWhatTheSwitchAllows() {
         var written: [Data] = []
         var loaded: [String] = []
+        var asked = 0
         func perform(refusal: AgentJobRestore.Refusal? = nil, contents: Data? = Data("job".utf8),
                      write: AgentJobFileWriter.Result = .success("/Users/someone/Library/LaunchAgents/dev.lumen.agent.plist"),
-                     switchedOff: Bool? = false, launchdTakesIt: Bool = true) -> AgentJobRestore.Outcome {
+                     switchedOff: Bool? = false, launchdTakesIt: Bool = true, launchdHasIt: Bool = true) -> AgentJobRestore.Outcome {
             AgentJobRestore.perform(refusal: refusal, contents: contents, switchedOff: switchedOff,
                                     write: { written.append($0); return write },
-                                    bootstrap: { loaded.append($0); return launchdTakesIt })
+                                    bootstrap: { loaded.append($0); return launchdTakesIt },
+                                    launchdHasIt: { asked += 1; return launchdHasIt })
         }
-        XCTAssertEqual(perform(), .written(loaded: true))
+        XCTAssertEqual(perform(), .written(.loaded))
         XCTAssertEqual(written, [Data("job".utf8)])
         XCTAssertEqual(loaded, ["/Users/someone/Library/LaunchAgents/dev.lumen.agent.plist"])
-        XCTAssertEqual(perform(launchdTakesIt: false), .written(loaded: false))
+        XCTAssertEqual(asked, 1, "launchd is asked whether it has the job after the load")
+        XCTAssertEqual(perform(launchdTakesIt: false), .written(.notLoaded))
+        XCTAssertEqual(asked, 1, "nothing to ask after a refusal")
+        // bootstrap said yes, and launchd does not have the job: not restored.
+        XCTAssertEqual(perform(launchdHasIt: false), .written(.notLoaded))
         // The user's switch is never overruled, nor guessed: written, not loaded.
         loaded = []
-        XCTAssertEqual(perform(switchedOff: true), .written(loaded: nil))
-        XCTAssertEqual(perform(switchedOff: nil), .written(loaded: nil))
+        XCTAssertEqual(perform(switchedOff: true), .written(.switchedOff))
+        XCTAssertEqual(perform(switchedOff: nil), .written(.switchUnread))
         XCTAssertEqual(loaded, [])
         // Refused, or nothing to write: nothing written, nothing loaded.
         written = []
@@ -452,18 +475,37 @@ final class AgentJobRestoreTests: XCTestCase {
     }
 
     func testTheOutcomeIsLoggedByLabelsAndAnsweredToTheWindow() {
-        let outcomes: [AgentJobRestore.Outcome] = [.written(loaded: true), .written(loaded: false), .written(loaded: nil),
+        let outcomes: [AgentJobRestore.Outcome] = [.written(.loaded), .written(.notLoaded), .written(.switchedOff), .written(.switchUnread),
                                                    .refused(.notTheInstalledCopy), .refused(.helperNotInstalled), .refused(.jobNotMissing),
-                                                   .refused(.cannotRender), .notWritten(.cannotWrite(errno: EACCES)), .notWritten(.linkInTheWay)]
+                                                   .refused(.cannotRender), .notWritten(.cannotWrite(errno: EACCES)), .notWritten(.linkInTheWay),
+                                                   .notWritten(.noHome)]
         for outcome in outcomes {
             XCTAssertFalse(outcome.logText.contains("/"), outcome.logText)
             XCTAssertFalse(outcome.logText.isEmpty)
         }
+        XCTAssertEqual(Set(outcomes.map(\.logText)).count, outcomes.count, "each outcome said apart")
         XCTAssertEqual(AgentJobRestore.Outcome.notWritten(.cannotWrite(errno: EACCES)).logText, "not written: errno \(EACCES)")
-        XCTAssertEqual(WindowModel.restoreAnswer(.written(loaded: true)), .done)
-        XCTAssertEqual(WindowModel.restoreAnswer(.written(loaded: nil)), .done, "the file is back; what the switch says, the window says next")
-        XCTAssertEqual(WindowModel.restoreAnswer(.written(loaded: false)), .done, "launchd may still load it at the next login")
-        XCTAssertEqual(WindowModel.restoreAnswer(.refused(.notTheInstalledCopy)), .refused)
-        XCTAssertEqual(WindowModel.restoreAnswer(.notWritten(.linkInTheWay)), .refused)
+        // The window is told what launchd did: "restored" is for a job launchd has after the load only.
+        XCTAssertEqual(WindowModel.restoreAnswer(.written(.loaded)), .jobRestore(.loaded))
+        XCTAssertEqual(WindowModel.restoreAnswer(.written(.switchedOff)), .jobRestore(.switchedOff))
+        XCTAssertEqual(WindowModel.restoreAnswer(.written(.notLoaded)), .jobRestore(.notLoaded))
+        XCTAssertEqual(WindowModel.restoreAnswer(.written(.switchUnread)), .jobRestore(.switchUnread))
+        XCTAssertEqual(WindowModel.restoreAnswer(.refused(.notTheInstalledCopy)), .jobRestore(nil))
+        XCTAssertEqual(WindowModel.restoreAnswer(.notWritten(.linkInTheWay)), .jobRestore(nil))
+    }
+
+    func testOnlyACopyThatCouldEverPutItBackIsOfferedTo() {
+        XCTAssertTrue(AgentJobRestore.couldRestore(bundlePath: "/Applications/ZoneCloak.app", helperInstalled: true))
+        XCTAssertTrue(AgentJobRestore.couldRestore(bundlePath: "/Applications/ZoneCloak.app/", helperInstalled: true))
+        XCTAssertFalse(AgentJobRestore.couldRestore(bundlePath: "/Users/someone/Downloads/ZoneCloak.app", helperInstalled: true))
+        XCTAssertFalse(AgentJobRestore.couldRestore(bundlePath: "/Applications/ZoneCloak.app", helperInstalled: false))
+    }
+
+    func testAHomeIsAFullPathOtherThanTheRootDirectory() {
+        XCTAssertEqual(LaunchPolicy.usableHome("/Users/someone"), "/Users/someone")
+        XCTAssertEqual(LaunchPolicy.usableHome("/Users/someone//"), "/Users/someone")
+        for none in ["/", "//", "", "relative/home", nil] as [String?] {
+            XCTAssertNil(LaunchPolicy.usableHome(none), String(describing: none))
+        }
     }
 }

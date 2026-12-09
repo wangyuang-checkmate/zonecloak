@@ -419,6 +419,30 @@ final class WindowPages03Tests: XCTestCase {
         }
     }
 
+    /// A copy that could never put the job back (not /Applications/ZoneCloak.app) is not offered
+    /// the button its click could only refuse: the install command, or the releases page.
+    func testACopyThatCannotPutTheJobBackIsOfferedTheInstallCommandInstead() throws {
+        XCTAssertTrue(WindowSamples.names.contains("agentJobMissingElsewhere"))
+        XCTAssertEqual(WindowSamples.page("agentJobMissingElsewhere"), .overview)
+        let made = try XCTUnwrap(WindowSamples.content("agentJobMissingElsewhere", language: .en))
+        XCTAssertNil(made.control("overview.todo.agentjobmissing.restore"))
+        let copy = try XCTUnwrap(made.control("overview.todo.agentjobmissing.copy"))
+        guard case .copy(let command) = copy.action else { return XCTFail("\(copy.action)") }
+        XCTAssertTrue(command.hasSuffix("/install.sh | bash"), command)
+        let text = made.render().joined(separator: "\n")
+        XCTAssertTrue(text.contains("! ZoneCloak's background job is missing"), text)
+        XCTAssertFalse(text.contains("Restore Background Job"), text)
+        XCTAssertFalse(text.contains("One click puts it back"), text)
+        // A build with no install command: the releases page, and words that name no command.
+        var input = sample("agentJobMissingElsewhere")
+        input.version = "0.4.2-dev"
+        let dev = WindowModel.build(input, ui: WindowUIState())
+        XCTAssertNil(dev.control("overview.todo.agentjobmissing.restore"))
+        XCTAssertNil(dev.control("overview.todo.agentjobmissing.copy"))
+        XCTAssertNotNil(dev.control("overview.todo.agentjobmissing.releases"))
+        XCTAssertFalse(dev.render().joined(separator: "\n").contains("install command"))
+    }
+
     func testTheExitZoneIsNamedOnlyOnceTheHelperConfirmedIt() {
         // Confirmed by the helper: named.
         XCTAssertEqual(value(build(sample("configured"), .overview), "overview.exit.zone"), "Tokyo — Asia/Tokyo · UTC+9")

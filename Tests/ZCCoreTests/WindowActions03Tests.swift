@@ -259,17 +259,39 @@ final class WindowActions03Tests: XCTestCase {
         // "Restore Background Job" (0.4.2): the agent puts the job's file back and has launchd load it.
         XCTAssertEqual(click(.restoreAgentJob, in: "agentJobMissing").effects, [.restoreAgentJob])
         XCTAssertFalse(WindowModel.needsAdministrator(.restoreAgentJob), "the user's own file: no administrator")
+        // As every control that needs no administrator and runs no program of another's: the user's
+        // own file, which any program of the user could write itself (`WindowModel.needsRealClick`).
         XCTAssertFalse(WindowModel.needsRealClick(.restoreAgentJob), "`debug press` can use it, as any program of the user could write the file")
         var ui = WindowUIState()
-        WindowModel.received(&ui, .done, for: .restoreAgentJob, language: .en)
+        WindowModel.received(&ui, .jobRestore(.loaded), for: .restoreAgentJob, language: .en)
         XCTAssertEqual(ui.message?.tone, .good)
         XCTAssertEqual(ui.message?.text, "ZoneCloak's background job is back.")
-        WindowModel.received(&ui, .refused, for: .restoreAgentJob, language: .en)
+        WindowModel.received(&ui, .jobRestore(.loaded), for: .restoreAgentJob, language: .zhHans)
+        XCTAssertEqual(ui.message?.text, "后台任务已恢复。")
+        // The file is back and launchd was not asked: the job is switched off in Login Items.
+        WindowModel.received(&ui, .jobRestore(.switchedOff), for: .restoreAgentJob, language: .en)
+        XCTAssertEqual(ui.message?.tone, .attention)
+        XCTAssertEqual(ui.message?.text,
+                       "The background job's file is back, but ZoneCloak is switched off in Login Items. Turn on ZoneCloak under Allow in the Background.")
+        // The file is back and launchd did not load it (or its switch could not be read): not "back".
+        for loading in [AgentJobRestore.Loading.notLoaded, .switchUnread] {
+            WindowModel.received(&ui, .jobRestore(loading), for: .restoreAgentJob, language: .en)
+            XCTAssertEqual(ui.message?.tone, .attention)
+            XCTAssertEqual(ui.message?.text, "The background job's file is back, but the job does not run yet. Log out and back in to start it.")
+        }
+        // Not put back: the install command where the build has one, the published installer where it has none.
+        WindowModel.received(&ui, .jobRestore(nil), for: .restoreAgentJob, language: .en)
         XCTAssertEqual(ui.message?.tone, .attention)
         XCTAssertEqual(ui.message?.text,
                        "The background job could not be put back. Copy the install command and run it in Terminal; it puts the job back.")
-        WindowModel.received(&ui, .done, for: .restoreAgentJob, language: .zhHans)
-        XCTAssertEqual(ui.message?.text, "后台任务已恢复。")
+        WindowModel.received(&ui, .jobRestore(nil), for: .restoreAgentJob, language: .en, installCommand: false)
+        XCTAssertEqual(ui.message?.tone, .attention)
+        XCTAssertFalse(ui.message?.text.contains("install command") ?? true, ui.message?.text ?? "")
+        XCTAssertEqual(ui.message?.text,
+                       "The background job could not be put back. Install ZoneCloak again: run the install.sh published with this build in Terminal, or install a release with the command on the releases page.")
+        // An answer that says nothing of launchd is no restore.
+        WindowModel.received(&ui, .done, for: .restoreAgentJob, language: .en)
+        XCTAssertNotEqual(ui.message?.tone, .good)
         XCTAssertEqual(click(.openSettings(.locationServices)).effects, [.openSettings(.locationServices)])
         XCTAssertEqual(click(.openApp(path: "/Applications/Clash Verge.app")).effects, [.openApp(path: "/Applications/Clash Verge.app")])
         XCTAssertEqual(click(.openURL("https://example.com/")).effects, [.openURL("https://example.com/")])

@@ -644,7 +644,7 @@ final class AgentInstallationTests: XCTestCase {
         host.onJobFileWrite = { [unowned self] in self.host.agentJob.file = AgentJobFile(program: "/bin/sh", environment: ["ZC_HOME": self.home.path]) }
         host.onBootstrap = { [unowned self] in self.host.agentJob = self.launchdsJob() }
         let looks = host.jobLooks
-        XCTAssertEqual(agent.restoreAgentJob(), .written(loaded: true))
+        XCTAssertEqual(agent.restoreAgentJob(), .written(.loaded))
         let write = try XCTUnwrap(host.jobFileWrites.first)
         XCTAssertEqual(write.home, "/Users/someone")
         XCTAssertEqual(write.contents, AgentJobFile.render(program: "/Applications/ZoneCloak.app/Contents/MacOS/zonecloak", zcHome: home.path))
@@ -694,7 +694,7 @@ final class AgentInstallationTests: XCTestCase {
             self.host.agentJob = job
         }
         host.launchdRefusesToLoad = true
-        XCTAssertEqual(agent.restoreAgentJob(), .written(loaded: false))
+        XCTAssertEqual(agent.restoreAgentJob(), .written(.notLoaded))
         advance(agent, 2)
         XCTAssertEqual(agent.jobStanding, .switchedOff)
         XCTAssertTrue(agent.snapshot.whatToDo.contains(.enableAgentInLoginItems))
@@ -707,7 +707,7 @@ final class AgentInstallationTests: XCTestCase {
         let agent = service()
         advance(agent, 10)
         XCTAssertEqual(agent.jobStanding, .noJobFile)
-        XCTAssertEqual(agent.restoreAgentJob(), .written(loaded: nil))
+        XCTAssertEqual(agent.restoreAgentJob(), .written(.switchUnread))
         XCTAssertEqual(host.jobFileWrites.count, 1)
         XCTAssertEqual(host.pathBootstraps, [])
     }
@@ -737,6 +737,72 @@ final class AgentInstallationTests: XCTestCase {
         XCTAssertEqual(agent.restoreAgentJob(), .refused(.jobNotMissing))
         XCTAssertEqual(host.jobFileWrites.count, 0)
         XCTAssertEqual(host.pathBootstraps, [])
+    }
+
+    // MARK: Review fixes of the one-click restore (0.4.2)
+
+    func testAPasswdHomeThatIsTheRootDirectoryOrNoneIsNoHomeAndNothingIsWritten() {
+        // The installer refuses a HOME of "/": the app neither looks there nor writes there.
+        host.agentJob = missingJob
+        let agent = service()
+        advance(agent, 10)
+        for none in ["/", "//", "", nil] as [String?] {
+            host.passwdHome = none
+            XCTAssertEqual(agent.restoreAgentJob(), .notWritten(.noHome), String(describing: none))
+        }
+        XCTAssertEqual(host.jobFileWrites.count, 0)
+        XCTAssertEqual(host.pathBootstraps, [])
+        XCTAssertTrue(host.lines.contains("restoring launchd's job for the agent: not written: noHome"), "\(host.lines)")
+    }
+
+    func testTheJobCountsAsRestoredOnlyWhenLaunchdHasItAfterTheLoad() {
+        // launchctl bootstrap says yes, and launchd does not have the job when it is asked right after.
+        host.agentJob = missingJob
+        let agent = service()
+        advance(agent, 10)
+        XCTAssertEqual(agent.restoreAgentJob(), .written(.notLoaded))
+        XCTAssertEqual(host.pathBootstraps.count, 1)
+        XCTAssertTrue(host.lines.contains("restoring launchd's job for the agent: written, launchd did not load it"), "\(host.lines)")
+    }
+
+    func testTheSwitchIsReadAtTheClickNotAtTheLastLook() {
+        host.agentJob = missingJob
+        let agent = service()
+        advance(agent, 10)
+        XCTAssertEqual(agent.jobStanding, .noJobFile)
+        // Switched off in Login Items since the last look; the job is still missing (no file).
+        host.agentJob = AgentJob(file: nil, loaded: false, switchedOff: true)
+        XCTAssertEqual(agent.restoreAgentJob(), .written(.switchedOff))
+        XCTAssertEqual(host.jobFileWrites.count, 1)
+        XCTAssertEqual(host.pathBootstraps, [], "the user's switch is never overruled")
+        XCTAssertTrue(host.lines.contains("restoring launchd's job for the agent: written, not loaded: the job is switched off"),
+                      "\(host.lines)")
+    }
+
+    func testOnlyACopyThatCanPutTheJobBackIsOfferedTheButton() {
+        host.agentJob = missingJob
+        let agent = service()
+        advance(agent, 10)
+        XCTAssertTrue(agent.agentJobRestorable)
+        // A copy opened from elsewhere can never put it back: its click could only be refused.
+        host.bundlePath = "/Users/someone/Downloads/ZoneCloak.app"
+        XCTAssertFalse(agent.agentJobRestorable)
+        host.bundlePath = "/Applications/ZoneCloak.app/"
+        XCTAssertTrue(agent.agentJobRestorable)
+    }
+
+    func testTheJobFileWatchAlsoWatchesThePasswdHome() throws {
+        // The installer writes the job's file into the passwd home, which need not be this process's.
+        let passwd = home.appendingPathComponent("passwd home", isDirectory: true).path
+        host.passwdHome = passwd
+        let agent = AgentService(store: store, host: host, catalog: ExitFollowSim.catalog, version: "0.4.2", language: .en,
+                                 startedByLaunchd: false, seed: 3)
+        XCTAssertNil(agent.jobFileStamp(), "no file in either home")
+        let file = URL(fileURLWithPath: LaunchPolicy.jobFilePath(homeDirectory: passwd))
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("job".utf8).write(to: file)
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1_700_000_000)], ofItemAtPath: file.path)
+        XCTAssertEqual(agent.jobFileStamp() ?? 0, 1_700_000_000, accuracy: 1)
     }
 
     func testARefusalThatPassesDoesNotKeepThisCopyTheAgent() {
