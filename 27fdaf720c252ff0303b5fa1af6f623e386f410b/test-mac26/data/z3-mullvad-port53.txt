@@ -1,1 +1,0 @@
-port 53 held by mullvad-d: 1 sockets

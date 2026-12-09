@@ -1,1 +1,0 @@
-control 'confirm.ok' needs a real click: only a click in the window can use it

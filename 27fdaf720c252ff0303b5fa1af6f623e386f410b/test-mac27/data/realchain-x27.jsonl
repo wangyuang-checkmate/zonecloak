@@ -1,6 +1,0 @@
-{"case": "genuine", "exit": 0, "said": "verified: 9bd2549c6c6975b50dc63784c636fd961dfc840d6828cea58aced3b19b2c280d"}
-{"case": "one-byte", "exit": 1, "said": "refused: subjectDigest"}
-{"case": "renamed", "exit": 1, "said": "refused: the attestation names another archive"}
-{"case": "signature-envelope-key", "exit": 1, "said": "refused: envelopeSignature"}
-{"case": "signature-envelope-payload", "exit": 1, "said": "refused: envelopeSignature"}
-{"case": "signature-certificate-signature", "exit": 1, "said": "refused: chainSignature"}
