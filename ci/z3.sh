@@ -47,6 +47,11 @@
 #   session      the agent says the session is ending: the apps run; then resumed: frozen again
 #                (debug session-ending/-resumed, which the agent takes only while root has put the
 #                test-hooks marker in the helper's public folder)
+#   dns follow   the system DNS follows the VPN (0.4.4, opt-in): off changes nothing; on, every physical
+#                service's DNS points at the client's resolver while the tunnel carries the traffic;
+#                put back exactly at the drop (none set by hand as none, a list as the same list), a
+#                setting the user changed left alone; put back by a stopping helper, kept on record
+#                by a killed one; no address or service in the helper's log (ci/z3lib.py dns-wait)
 #   auth         H1-auth: the right as installed, measured with ci/z3auth.c for a throw-away admin
 #                (denied without approval, granted with the password in the environment, not kept)
 #   admin        the agent's own admin path with the helper's ci-auth file
@@ -60,7 +65,8 @@
 #                in its error state, and its DNS never counted as through the VPN while it is not
 #                connected (ci/z3mullvad.sh)
 #   uninstall    the uninstaller, piped: the original zone link is back, nothing of ZoneCloak is left
-#                (no file, right, job, process or launchd override)
+#                (no file, right, job, process or launchd override); run with the system DNS fix in
+#                effect, every service's DNS is back as it was before the fix
 #
 # Every check is a step with its data in data/z3-*.json or data/z3-facts.jsonl; a check that cannot
 # run is a failed step that says why, never a silent pass. Whatever this script changed is taken
@@ -113,6 +119,9 @@ freeze_limit="${ZC_Z3_FREEZE_LIMIT:-1}"
 # The agent asks such a server at once and the helper holds within a fraction of a second; a limit
 # near the probe period (60 s) would let a hold that came by the periodic probe pass now and then.
 real_dns_limit="${ZC_Z3_REAL_DNS_LIMIT:-5}"
+# How long after the tunnel drops the system DNS fix may take to put every service's DNS back: the
+# helper reads the routes within a second or so and restores at once, without debounce.
+dns_follow_limit="${ZC_Z3_DNS_FOLLOW_LIMIT:-10}"
 budget="${ZC_Z3_BUDGET:-3600}"
 started_at=$(date +%s)
 pristine_link="$(readlink /etc/localtime)"
@@ -695,6 +704,225 @@ and s.get('exit', {}).get('state') == 'confirmed'" 180 loopback-dns || outcome=1
   sudo -n networksetup -setdnsservers "$dns_service" 198.18.0.2
   stop_real_dns
   return "$outcome"
+}
+
+# --- the system DNS following the VPN (0.4.4) ---------------------------------------------------------
+
+# dns_snapshot FILE  Every physical service's DNS as networksetup reads it (ci/z3lib.py: the enabled
+# services of en and bridge devices, as the helper picks them). In the run's work folder only: it
+# names the services.
+dns_snapshot() { python3 ci/z3lib.py dns-snapshot --out "$1" >/dev/null; }
+
+# wait_dns SECONDS NAME ARGS...  Until every physical service reads what ARGS say (--all VALUE, or
+# --same FILE, with --service NAME --value VALUE for one of them); data/z3-dns-NAME.json says how
+# long it took and how many did not, never which or what.
+wait_dns() {
+  local limit="$1" what="$2"
+  shift 2
+  python3 ci/z3lib.py dns-wait --timeout "$limit" --label "$what" --out "$data/z3-dns-$what.json" "$@" >/dev/null
+}
+
+# dns_of SERVICE  One service's DNS as networksetup prints it, on one line.
+dns_of() { networksetup -getdnsservers "$1" 2>/dev/null | tr '\n' ' ' | sed 's/ *$//'; }
+
+# set_fixes FIX...  The fixes the helper is to have, as the window's request asks for them, as root.
+set_fixes() { sudo -n "$helper" admin set-fixes "$@" >/dev/null; }
+
+# wanted_fixes FILE  The fixes the helper's status in FILE has wanted (each it reports as anything
+# but notWanted), as admin set-fixes takes them.
+wanted_fixes() {
+  python3 - "$1" <<'PY'
+import json, sys
+s = json.load(open(sys.argv[1]))
+if isinstance(s, dict) and isinstance(s.get("status"), dict):
+    s = s["status"]
+print(" ".join(k for k, v in sorted((s.get("fixes") or {}).items()) if v != "notWanted"))
+PY
+}
+
+# helper_log  The helper's log (root's), as text.
+helper_log() { sudo -n sh -c "cat '$helper_data'/log/*.log" 2>/dev/null; }
+# helper_log_count PATTERN  How many lines of the helper's log match PATTERN.
+helper_log_count() { helper_log | grep -c -e "$1"; }
+
+# wait_log_count PATTERN MORE_THAN SECONDS  Until more than MORE_THAN lines of the helper's log match.
+wait_log_count() {
+  local deadline=$((SECONDS + $3))
+  while [ "$SECONDS" -lt "$deadline" ]; do
+    [ "$(helper_log_count "$1")" -le "$2" ] || return 0
+    sleep 0.5
+  done
+  return 1
+}
+
+# dump_says NAME PATTERN SECONDS  The agent's Overview (debug dump) until a line matches PATTERN:
+# data/z3-agent-overview-NAME.txt. The agent takes the helper's status in at its next heartbeat.
+dump_says() {
+  local deadline=$((SECONDS + $3))
+  while [ "$SECONDS" -lt "$deadline" ]; do
+    "$zc" debug dump --page overview --lang en >"$data/z3-agent-overview-$1.txt" 2>&1
+    grep -q -e "$2" "$data/z3-agent-overview-$1.txt" && return 0
+    sleep 1
+  done
+  return 1
+}
+
+# helper_pid  The pid launchd gives for the helper's job; empty when it runs none.
+helper_pid() { sudo -n launchctl print "system/$label" 2>/dev/null | awk '$1 == "pid" && $2 == "=" { print $3; exit }'; }
+
+# wait_new_helper OLD SECONDS  Until launchd runs the helper again, under another pid than OLD.
+wait_new_helper() {
+  local deadline=$((SECONDS + $2)) now
+  while [ "$SECONDS" -lt "$deadline" ]; do
+    now="$(helper_pid)"
+    [ -z "$now" ] || [ "$now" = "$1" ] || return 0
+    sleep 0.5
+  done
+  return 1
+}
+
+# The system DNS follows the VPN (0.4.4): the helper's one opt-in fix, run while the client's TUN
+# carries the traffic and its fake-IP DNS answers on 127.0.0.1 (the state z3_loopback_dns leaves).
+#  1. Off (the default): it is not in the status, and nothing changes.
+#  2. On (admin set-fixes, the window's request as root), from none set by hand: every physical
+#     service on the client's resolver, the status and the window say in effect, the lock clears.
+#  3. The tunnel drops: each setting is back exactly as it was within ZC_Z3_DNS_FOLLOW_LIMIT seconds,
+#     none set by hand as none; the window says the settings were put back.
+#  4. A list set by hand (with 127.0.0.1 in it, so that its servers do not all go into the tunnel and
+#     the target is the client's resolver again) comes back as the same list.
+#  5. A setting the user changes while the fix stands is left as it is, then and at the restore, and
+#     the helper counts it.
+#  6. Servers set by hand that go into the tunnel: in effect, by them as they are (DNSFollow's source
+#     A) or by the client's resolver, recorded as a fact; the user's setting comes back either way.
+#  7. The helper stopped by launchd (SIGTERM) puts the settings back as it stops, and applies them
+#     again when it runs again; killed (no stop), its record outlives it and the next helper puts
+#     the settings back at the drop.
+#  8. The helper's log names no address and no service; the window's text no address.
+# Leaves the fix off, the client running and the primary service's DNS in the tunnel, as the checks
+# after it expect.
+z3_dns_follow() {
+  local bad=0 fixes_before began took stops old_pid source
+  [ -n "$dns_service" ] || { echo "the DNS was not set by the VPN step"; return 1; }
+  helper_status "$data/z3-status-dns-follow-0.json" || { echo "the helper did not answer admin status"; return 1; }
+  if status_says "$data/z3-status-dns-follow-0.json" "'systemDNSFollowsVPN' in s.get('fixes', {})"; then
+    echo "the status reports the system DNS fix before anybody turned it on (it is opt-in)"
+    bad=1
+  fi
+  fixes_before="$(wanted_fixes "$data/z3-status-dns-follow-0.json")"
+  # None would be every fix off: set-fixes with no fix is "none".
+  [ -n "$fixes_before" ] || { echo "the helper's status names no fix it wants"; return 1; }
+  z3_fact dnsFollow "wantedBefore=$fixes_before"
+
+  # 1. Off: nothing changes.
+  sudo -n networksetup -setdnsservers "$dns_service" Empty || { dns_follow_put_back "$fixes_before"; return 1; }
+  dns_snapshot "$work/dns-orig.json" || { echo "the services' DNS could not be read"; dns_follow_put_back "$fixes_before"; return 1; }
+  sleep 15
+  wait_dns 1 off --same "$work/dns-orig.json" || { echo "a service's DNS changed while the fix was off"; bad=1; }
+
+  # 2. On.
+  # shellcheck disable=SC2086  # one fix per word
+  set_fixes $fixes_before systemDNSFollowsVPN || { echo "admin set-fixes did not take the system DNS fix"; bad=1; }
+  wait_dns 30 on --all 127.0.0.1 || { echo "the services' DNS did not follow the VPN to the client's resolver"; bad=1; }
+  wait_status "s.get('fixes', {}).get('systemDNSFollowsVPN') == 'applied'" 60 dns-follow-on || bad=1
+  wait_status "not s.get('lock', {}).get('frozen')" 180 dns-follow-thawed || { echo "the lock did not clear on the client's resolver"; bad=1; }
+  dump_says dns-follow-on '^  \[In Effect\] System DNS follows the VPN' 20 || { echo "the window does not say the fix is in effect"; bad=1; }
+  z3_fact dnsFollow "on=127.0.0.1"
+
+  # 3. The tunnel drops.
+  began=$SECONDS
+  stop_client
+  wait_dns "$dns_follow_limit" dropped --same "$work/dns-orig.json" \
+    || { echo "the settings were not back as they were within $dns_follow_limit s of the drop"; bad=1; }
+  took=$((SECONDS - began))
+  z3_fact dnsFollow "restoredAfter:=$took"
+  wait_status "s.get('fixes', {}).get('systemDNSFollowsVPN') == 'pending'" 30 dns-follow-dropped || bad=1
+  dump_says dns-follow-dropped '^  \[Restored\] System DNS follows the VPN' 20 || { echo "the window does not say the settings were put back"; bad=1; }
+
+  # 4. A list set by hand.
+  sudo -n networksetup -setdnsservers "$dns_service" 192.0.2.53 127.0.0.1 || bad=1
+  dns_snapshot "$work/dns-orig2.json" || bad=1
+  start_client "Z3 Node A" || { dns_follow_put_back "$fixes_before"; return 1; }
+  wait_dns 30 manual-on --all 127.0.0.1 || { echo "a list set by hand was not pointed at the client's resolver"; bad=1; }
+  stop_client
+  wait_dns "$dns_follow_limit" manual-back --same "$work/dns-orig2.json" || { echo "a list set by hand did not come back as the same list"; bad=1; }
+
+  # 5. The user's own change while the fix stands.
+  start_client "Z3 Node A" || { dns_follow_put_back "$fixes_before"; return 1; }
+  wait_dns 30 user-on --all 127.0.0.1 || bad=1
+  sudo -n networksetup -setdnsservers "$dns_service" 192.0.2.77 || bad=1
+  sleep 15
+  [ "$(dns_of "$dns_service")" = 192.0.2.77 ] || { echo "the user's own setting was written over while the fix stood"; bad=1; }
+  stop_client
+  wait_dns "$dns_follow_limit" user-back --same "$work/dns-orig2.json" --service "$dns_service" --value 192.0.2.77 \
+    || { echo "the user's own setting was not left as it was at the restore, or another service did not come back"; bad=1; }
+  [ "$(helper_log_count 'dns-follow: .*kept=[1-9]')" -gt 0 ] || { echo "the helper did not count the setting it left to the user"; bad=1; }
+
+  # 6. Servers set by hand that go into the tunnel.
+  start_client "Z3 Node A" || { dns_follow_put_back "$fixes_before"; return 1; }
+  wait_status "s.get('fixes', {}).get('systemDNSFollowsVPN') == 'applied'" 60 dns-follow-tunnel-servers || bad=1
+  case "$(dns_of "$dns_service")" in
+    192.0.2.77) source=tunnelServers ;;
+    127.0.0.1) source=clientResolver ;;
+    *) source=other; echo "in effect with servers set by hand, the primary service reads neither its own nor the client's"; bad=1 ;;
+  esac
+  z3_fact dnsFollow "withServersIntoTheTunnel=$source"
+  stop_client
+  wait_dns "$dns_follow_limit" tunnel-servers-back --same "$work/dns-orig2.json" --service "$dns_service" --value 192.0.2.77 \
+    || { echo "servers set by hand did not come back after the drop"; bad=1; }
+
+  # 7. The helper stops, then dies, while the fix stands.
+  sudo -n networksetup -setdnsservers "$dns_service" Empty || bad=1
+  start_client "Z3 Node A" || { dns_follow_put_back "$fixes_before"; return 1; }
+  wait_dns 30 restart-on --all 127.0.0.1 || bad=1
+  wait_status "s.get('fixes', {}).get('systemDNSFollowsVPN') == 'applied'" 60 dns-follow-before-stop || bad=1
+  stops="$(helper_log_count 'dns-follow: restored reason=helperStopping')"
+  old_pid="$(helper_pid)"
+  sudo -n launchctl kill SIGTERM "system/$label" || bad=1
+  wait_log_count 'dns-follow: restored reason=helperStopping' "$stops" 30 || { echo "the helper did not put the settings back as it stopped"; bad=1; }
+  wait_new_helper "$old_pid" 60 || { echo "launchd did not run the helper again"; bad=1; }
+  wait_dns 60 restart-again --all 127.0.0.1 || { echo "the helper that ran again did not apply the fix again"; bad=1; }
+  wait_status "s.get('fixes', {}).get('systemDNSFollowsVPN') == 'applied'" 60 dns-follow-after-stop || bad=1
+  stops="$(helper_log_count 'dns-follow: restored reason=helperStopping')"
+  old_pid="$(helper_pid)"
+  if [ -z "$old_pid" ] || ! sudo -n kill -9 "$old_pid"; then echo "the helper could not be killed"; bad=1; fi
+  wait_new_helper "$old_pid" 60 || { echo "launchd did not run the helper again after kill -9"; bad=1; }
+  [ "$(dns_of "$dns_service")" = 127.0.0.1 ] || { echo "the primary service's DNS changed though the helper was killed"; bad=1; }
+  wait_status "s.get('fixes', {}).get('systemDNSFollowsVPN') == 'applied'" 60 dns-follow-after-kill || bad=1
+  [ "$(helper_log_count 'dns-follow: restored reason=helperStopping')" = "$stops" ] || { echo "a helper killed with -9 cannot have stopped"; bad=1; }
+  stop_client
+  wait_dns "$dns_follow_limit" kill-back --same "$work/dns-orig.json" || { echo "the record did not outlive the helper: the settings did not come back"; bad=1; }
+
+  # 8. Privacy: labels and counts only.
+  helper_log | grep 'dns-follow' >"$work/dns-follow-log.txt"
+  if grep -q -E '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+|::' "$work/dns-follow-log.txt" || grep -q -F "$dns_service" "$work/dns-follow-log.txt"; then
+    echo "the helper's dns-follow lines name an address or a service"
+    bad=1
+  else
+    cp "$work/dns-follow-log.txt" "$data/z3-dns-follow-log.txt"
+  fi
+  [ "$(helper_log_count '192\.0\.2\.')" = 0 ] || { echo "the helper's log names a server set by hand"; bad=1; }
+  if grep -l -e '192\.0\.2\.' "$data"/z3-agent-overview-dns-follow-*.txt; then echo "the window's text names a server"; bad=1; fi
+
+  dns_follow_put_back "$fixes_before" || bad=1
+  if [ "$bad" -ne 0 ]; then
+    helper_status "$data/z3-status-dns-follow-end.json"
+    scutil --dns 2>&1 | head -n 20
+  fi
+  [ "$bad" -eq 0 ]
+}
+
+# dns_follow_put_back FIXES  What z3_dns_follow found: the fix off (no longer in the status), the
+# client running and the primary service's DNS in the tunnel, the apps running with the exit
+# confirmed.
+dns_follow_put_back() {
+  local back=0
+  # shellcheck disable=SC2086  # one fix per word
+  set_fixes $1 || back=1
+  wait_status "'systemDNSFollowsVPN' not in s.get('fixes', {})" 30 dns-follow-off || back=1
+  pgrep -f "$work/client/config.yaml" >/dev/null 2>&1 || start_client "Z3 Node A" || back=1
+  sudo -n networksetup -setdnsservers "$dns_service" 198.18.0.2 || back=1
+  wait_status "not s.get('lock', {}).get('frozen') and s.get('exit', {}).get('state') == 'confirmed'" 240 dns-follow-done || back=1
+  return "$back"
 }
 
 # Uninstalling put the field report's settings back as they were before ZoneCloak.
@@ -1355,7 +1583,28 @@ collect_logs() {
 }
 
 z3_uninstall() {
-  local code bad=0 path watcher
+  local code bad=0 path watcher dns_follow_on="" fixes_now=""
+  # The system DNS fix in effect when the uninstaller runs (0.4.4): it must put every service's DNS
+  # back as it was before the fix, itself (the clean-up's restore_dns comes after this check). From
+  # none set by hand, so that the fix writes the services whatever the tunnel's own servers are.
+  if pgrep -f "$work/client/config.yaml" >/dev/null 2>&1 && [ -n "$dns_service" ]; then
+    sudo -n networksetup -setdnsservers "$dns_service" Empty || bad=1
+    dns_snapshot "$work/dns-before-uninstall.json" || bad=1
+    helper_status "$data/z3-status-before-uninstall.json" || bad=1
+    fixes_now="$(wanted_fixes "$data/z3-status-before-uninstall.json" 2>/dev/null)"
+    # The fixes wanted now and the DNS fix: none of the others is turned off by it.
+    # shellcheck disable=SC2086  # one fix per word
+    if [ -z "$fixes_now" ] || ! set_fixes $fixes_now systemDNSFollowsVPN; then echo "the system DNS fix could not be turned on"; bad=1; fi
+    if [ -n "$fixes_now" ] && wait_dns 30 before-uninstall --all 127.0.0.1; then
+      dns_follow_on=1
+    else
+      echo "the system DNS fix did not take before uninstalling"
+      bad=1
+    fi
+  else
+    echo "not run: no tunnel before uninstall (the uninstaller's restore of the system DNS fix)"
+    bad=1
+  fi
   collect_logs
   # The zone link and the helper's log while the uninstaller runs, and for a few seconds after it:
   # when the link is not back, these say when it moved and what the helper had done (the
@@ -1368,6 +1617,9 @@ z3_uninstall() {
   cat "$dist/uninstall.sh" | "$shell" >"$data/z3-uninstall.txt" 2>&1
   code=$?
   sleep 5
+  if [ -n "$dns_follow_on" ]; then
+    wait_dns 10 after-uninstall --same "$work/dns-before-uninstall.json" || { echo "the uninstaller left the DNS changed"; bad=1; }
+  fi
   touch "$work/watch.stop"
   wait "$watcher" 2>/dev/null
   sudo -n chown "$uid" "$data/z3-link-during-uninstall.jsonl" "$data/z3-helper-last.log" 2>/dev/null
@@ -1512,6 +1764,7 @@ check "the core comes back: running once confirmed" z3_thaw
 check "the node changes: frozen until confirmed" z3_node
 check "the session ends: running; it resumes: frozen" z3_session
 check "the DNS on this Mac's loopback, fake-IP: running, the exit confirmed" z3_loopback_dns
+check "System DNS follows the VPN: off changes nothing, in effect through the client, put back exactly when the tunnel drops" z3_dns_follow
 check "update: archives, a stand-in for GitHub, the helper's test trust" z3_update_prepare
 check "update refused: a tampered archive, and no Terminal command for it" z3_update_tampered
 check "update refused: the bundle of another artifact" z3_update_other_artifact

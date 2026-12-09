@@ -11,12 +11,16 @@ clock as arguments, so that ci/tests/test_ci.py can drive it without a Mac.
   z3lib.py watch-link --out FILE --stop FILE [--timeout 300] [--keep-log DIR --log-copy FILE]
   z3lib.py dns-answer --address 127.0.0.2 --answer 203.0.113.9 --stop FILE [--timeout 600] [--out FILE]
   z3lib.py dns-ask --address 127.0.0.2 --name NAME [--timeout 1]
+  z3lib.py dns-snapshot --out FILE
+  z3lib.py dns-wait (--all VALUE | --same FILE) [--service NAME --value VALUE] [--timeout 30] [--label NAME] --out FILE
 
 Exit status 0 when what was waited for happened in time, 1 when not, 2 on usage errors. Every
 measurement is written to its file either way: a check that did not hold says by how much."""
 
+import ipaddress
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -307,6 +311,90 @@ def dns_answer(address, answer, stop, timeout, port=53):
     return served
 
 
+# --- the system DNS following the VPN (0.4.4) ---------------------------------------------------------
+
+NETWORKSETUP = "/usr/sbin/networksetup"
+# What networksetup -getdnsservers says of a service with no server set by hand (the network's own:
+# NetworkSetupParse.dnsSetting relies on the same words).
+NO_SERVERS = "There aren't any DNS Servers set on"
+
+
+def physical_services(order):
+    """The enabled services whose device is physical, from `networksetup -listnetworkserviceorder`
+    ("(1) Ethernet" then "(Hardware Port: Ethernet, Device: en0)"; "(*) Name" is a disabled one), in
+    its order: the ones the helper changes (EnvironmentParse.path(ofInterface:): en<n> and
+    bridge<n> are physical)."""
+    found = []
+    name = None
+    for raw in order.splitlines():
+        line = raw.strip()
+        head = re.match(r"^\((\d+|\*)\)\s*(.*)$", line)
+        if head:
+            name = head.group(2).strip() if head.group(1) != "*" else None
+            continue
+        device = re.match(r"^\(Hardware Port: .*Device: ([A-Za-z0-9]*)\)$", line)
+        if device:
+            if name and re.fullmatch(r"(en|bridge)[0-9]+", device.group(1)) and name not in found:
+                found.append(name)
+            name = None
+    return found
+
+
+def dns_setting(output):
+    """A service's DNS as `networksetup -getdnsservers` prints it: "automatic" for none set by hand,
+    the servers set by hand joined by spaces, in their order, or None for anything else (an error,
+    nothing, words that are not addresses)."""
+    lines = [line.strip() for line in output.splitlines() if line.strip()]
+    if len(lines) == 1 and lines[0].startswith(NO_SERVERS):
+        return "automatic"
+    if not lines:
+        return None
+    for line in lines:
+        try:
+            ipaddress.ip_address(line)
+        except ValueError:
+            return None
+    return " ".join(lines)
+
+
+def networksetup(*arguments):
+    try:
+        return subprocess.run([NETWORKSETUP] + list(arguments), capture_output=True, text=True, timeout=10).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def read_dns(run=networksetup):
+    """Every physical service's DNS, by name ("unreadable" where it cannot be read)."""
+    return {name: dns_setting(run("-getdnsservers", name)) or "unreadable" for name in physical_services(run("-listnetworkserviceorder"))}
+
+
+def dns_expected(readings, every=None, same=None, service=None, value=None):
+    """What each service should read: EVERY for each service there is now, or the snapshot SAME
+    (each service it holds, also one that is gone now); SERVICE reads VALUE whichever."""
+    want = dict(same) if same is not None else {name: every for name in readings}
+    if service is not None:
+        want[service] = value
+    return want
+
+
+def wait_dns(expected, timeout, interval=0.5, read=read_dns, clock=time.monotonic, sleep=time.sleep):
+    """Reads the services until each reads what `expected(readings)` says, or TIMEOUT seconds are
+    over. The outcome counts, never names: how long it took, how many services, how many did not
+    read as expected at the end. No service at all never passes."""
+    started = clock()
+    while True:
+        readings = read()
+        want = expected(readings)
+        mismatched = [name for name in want if readings.get(name) != want[name]]
+        seconds = round(clock() - started, 2)
+        if want and not mismatched:
+            return {"ok": True, "seconds": seconds, "services": len(want), "mismatched": 0}
+        if seconds >= timeout:
+            return {"ok": False, "seconds": seconds, "services": len(want), "mismatched": len(mismatched)}
+        sleep(interval)
+
+
 def main(argv):
     if len(argv) < 2:
         print(__doc__, file=sys.stderr)
@@ -358,6 +446,26 @@ def main(argv):
         found = dns_ask(options["address"], options["name"], float(options.get("timeout", "1")))
         print(" ".join(found or []))
         return 0 if found else 1
+    elif command == "dns-snapshot":
+        if "out" not in options:
+            print("usage: z3lib.py dns-snapshot --out FILE", file=sys.stderr)
+            return 2
+        # The services' names and settings: in the run's work folder, never in its results.
+        readings = read_dns()
+        with open(options.pop("out"), "w", encoding="utf-8") as handle:
+            json.dump(readings, handle, sort_keys=True)
+        outcome = {"ok": bool(readings), "services": len(readings)}
+    elif command == "dns-wait":
+        if ("all" in options) == ("same" in options) or ("service" in options) != ("value" in options):
+            print("usage: z3lib.py dns-wait (--all VALUE | --same FILE) [--service NAME --value VALUE] --out FILE", file=sys.stderr)
+            return 2
+        same = None
+        if "same" in options:
+            with open(options["same"], encoding="utf-8") as handle:
+                same = json.load(handle)
+        every, service, value = options.get("all"), options.get("service"), options.get("value")
+        outcome = wait_dns(lambda readings: dns_expected(readings, every=every, same=same, service=service, value=value),
+                           float(options.get("timeout", "30")))
     elif command == "zone" and len(positional) == 1:
         print(zone_of(positional[0]))
         return 0

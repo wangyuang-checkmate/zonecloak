@@ -41,6 +41,13 @@ final class AgentWindow {
         // compares with (in memory only; the window shows the comparison, never the code).
         input.appearance = agent.state.display.appearance
         input.exitCountry = agent.exitCountry
+        // 0.4.4: the system DNS fix's row. "Restored" only after the agent saw it in effect while it
+        // ran (`ProtectionAgent.dnsFollowRow`, in memory). The helper is installed and updated with
+        // the app it came in, so the installed version is the helper's as far as the agent can
+        // read it (`DNSFollow.helperKnowsFix`); a helper an update rolled back refuses the fix it
+        // does not know, and the window says the request was refused.
+        input.dnsFollowDropped = loop.dnsFollowRow.dropped
+        input.helperKnowsDNSFollow = DNSFollow.helperKnowsFix(version: agent.version)
         return input
     }
 
