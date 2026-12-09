@@ -749,6 +749,7 @@ DNS：
 ### 外观
 
 - 设置页“外观”：跟随系统 / 浅色 / 深色（`AppearanceChoice`），存在 `agent.json` 的 `display` 里；新结构保留不认识的字段，降级到 0.4.3 不丢。生效方式是 `NSApp.appearance`（跟随系统时为 `nil`），关于窗口和提示框一起变。
+- 以后的版本只能往 `display` 里加新键、往 `appearance` 里加新词，不能改它们的形状：0.4.4 读不懂的 `display`（例如变成列表）整个换成默认值、下次保存时消失；`appearance` 不是字符串时读成“跟随系统”、写回 `"system"`。不认识的键和词都原样保留（`unknownFields`、`unknownAppearance`）。这一点由 0.4.4 发布前评审指出，留作约束，没有改代码。
 - `debug window --dark` 只改那一扇窗口的外观，用完恢复为用户的选择（0.4.3 不带 `--dark` 时会把窗口钉成浅色）。
 
 ### “立即检查”有回应
