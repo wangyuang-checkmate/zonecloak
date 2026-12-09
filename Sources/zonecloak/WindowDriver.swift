@@ -69,18 +69,20 @@ final class WindowDriver {
         return made
     }
 
-    private func build() -> WindowContent {
+    private func build(_ input: WindowInput03) -> WindowContent {
         var made = WindowModel.build(input, ui: ui)
-        // Said in the title bar: nobody who sees a made-up state takes it for the agent's.
+        // Said in the window's title: nobody who sees a made-up state takes it for the agent's.
         if sample != nil { made.windowTitle = WindowSamples.title(sampleName) }
         return made
     }
 
+    private func build() -> WindowContent { build(input) }
+
     /// Shows what is true now. Cheap when nothing changed: the views are only told of a difference.
+    /// The window's title is the page's name since 0.4.3, which the views set (`navigationTitle`).
     func refresh() {
-        let content = build()
-        model.show(content)
-        if let window = window(), window.title != content.windowTitle { window.title = content.windowTitle }
+        let shown = input
+        model.show(build(shown), language: shown.language)
     }
 
     /// The window is about to be looked at: what it shows may be stale.

@@ -2,424 +2,432 @@ import AppKit
 import SwiftUI
 import ZCCore
 
-// The window's cards (0.4.2): the Overview's status hero, the cards of what wants doing, the
-// command box, the message at the foot of the page and the confirmation that covers the window.
-// Each is drawn from ZCCore values only; `Theme` holds their colours, gaps and fonts.
+// The window's small parts (0.4.3): buttons, the state symbol, the ⓘ popover, the time in a zone,
+// the Overview's status header, the command well, app icons and the "+ / −" under a list. Each is
+// drawn from ZCCore values only, in the system's colours and text styles (`Theme`).
+
+extension View {
+    /// A row's padding inside its group: 12 from the group's edge, 8 above and below, at least 36
+    /// high.
+    func rowPadding() -> some View {
+        padding(.horizontal, Theme.Space.m)
+            .padding(.vertical, Theme.Space.s)
+            .frame(maxWidth: .infinity, minHeight: Theme.rowHeight, alignment: .leading)
+    }
+}
 
 // MARK: Buttons
 
-/// One button of the model. `emphasized` makes a normal action the primary one of its card.
+/// One button of the model, in the style it asks for: the prominent one in the accent colour, a
+/// quiet one without a bezel, everything else a regular push button. `quiet` draws a borderless
+/// button's title in the secondary colour (the way out at the end of the Issues).
 struct ActionButton: View {
     let item: ActionItem
-    var emphasized = false
+    var quiet = false
+    var shortcut: KeyboardShortcut? = nil
     let send: Send
 
     var body: some View {
         switch item.style {
         case .prominent:
-            plain.buttonStyle(.borderedProminent).tint(Theme.accent)
-        case .destructive:
-            plain.buttonStyle(.bordered).tint(.red)
+            button.buttonStyle(.borderedProminent)
+        case .destructive, .normal:
+            button.buttonStyle(.bordered)
         case .borderless:
-            plain.buttonStyle(.borderless)
-        case .normal:
-            if emphasized {
-                plain.buttonStyle(.borderedProminent).tint(Theme.accent)
-            } else {
-                plain.buttonStyle(.bordered)
-            }
+            button.buttonStyle(.borderless)
         }
     }
 
-    private var plain: some View {
-        Button(action: { send(item.action) }, label: {
-            Text(verbatim: item.title)
+    private var button: some View {
+        Button(role: item.style == .destructive ? ButtonRole.destructive : nil, action: { send(item.action) }, label: {
+            if quiet {
+                Text(verbatim: item.title).foregroundStyle(.secondary)
+            } else {
+                Text(verbatim: item.title)
+            }
         })
+        .keyboardShortcut(shortcut)
         .disabled(!item.enabled)
         .accessibilityIdentifier(item.id)
     }
 }
 
-/// Buttons at the end of a row or a card. The first is the most important one and stands
-/// rightmost, where a Mac puts the default button.
+/// Buttons at the end of a row: in the model's order, the last one rightmost. A row of quiet
+/// buttons only stands at the text edge instead.
 struct ActionsRow: View {
     let items: [ActionItem]
-    var emphasizeFirst = false
     let send: Send
 
     var body: some View {
-        HStack(spacing: Theme.Space.xs) {
-            Spacer(minLength: 0)
-            ForEach(Array(items.enumerated().reversed()), id: \.element.id) { index, item in
-                ActionButton(item: item, emphasized: emphasizeFirst && index == 0 && item.enabled, send: send)
+        let quiet = !items.isEmpty && items.allSatisfy { $0.style == .borderless }
+        HStack(spacing: Theme.Space.s) {
+            if !quiet { Spacer(minLength: 0) }
+            ForEach(items) { item in
+                ActionButton(item: item, quiet: quiet, send: send)
             }
+            if quiet { Spacer(minLength: 0) }
         }
     }
 }
 
-// MARK: Hero
+// MARK: State symbol
 
-/// The Overview's status: the emblem, the headline and its sentence, the zone of the exit with its
-/// local time in large numerals, and the actions of the status. The protected state is drawn on
-/// the brand's indigo; every other state on a plain card with its tone in the emblem.
-struct HeroCard: View {
-    let section: WindowSection
-    let status: StatusSummary?
-    let send: Send
-
-    private var note: NoteItem? {
-        for case .note(let item) in section.rows { return item }
-        return nil
-    }
-
-    private var otherRows: [WindowRow] {
-        section.rows.filter { if case .note = $0 { return false } else { return true } }
-    }
-
-    private var emblem: StatusSummary.Emblem { status?.emblem ?? .attention }
-    private var branded: Bool { emblem == .protected }
+/// A tone as a 14-point symbol in its colour, in a column of its own so that the titles after it
+/// line up; a small spinner while something is under way. No background behind it.
+struct ToneSymbol: View {
+    let tone: Tone
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.s) {
-            HStack(alignment: .center, spacing: 18) {
-                HeroEmblem(emblem: emblem, branded: branded)
-                if let note = note {
-                    HeroText(note: note, branded: branded, send: send)
+        Group {
+            if tone == .busy {
+                ProgressView()
+                    .controlSize(.small)
+            } else {
+                Image(systemName: Theme.symbol(tone))
+                    .font(Theme.Typo.rowSymbol)
+                    .foregroundStyle(Theme.color(tone))
+            }
+        }
+        .frame(width: Theme.symbolColumn)
+        .accessibilityHidden(true)
+    }
+}
+
+// MARK: ⓘ
+
+/// The longer explanation behind an ⓘ, in a popover 320 points wide; settings that belong with it
+/// (an app's "Include helper processes") are switches under the text.
+struct InfoButton: View {
+    let text: String?
+    var toggles: [ToggleItem] = []
+    let send: Send
+    @State private var shown = false
+
+    var body: some View {
+        Button(action: { shown.toggle() }, label: {
+            Image(systemName: "info.circle")
+                .foregroundStyle(.secondary)
+        })
+        .buttonStyle(.borderless)
+        .accessibilityLabel(Text(verbatim: text ?? toggles.first?.title ?? ""))
+        .popover(isPresented: $shown, arrowEdge: .bottom) {
+            VStack(alignment: .leading, spacing: Theme.Space.m) {
+                if let text = text {
+                    Text(verbatim: text)
+                        .font(Theme.Typo.description)
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                Spacer(minLength: 0)
-                if let zone = status?.zone {
-                    HeroZone(zone: zone, branded: branded)
-                }
-            }
-            ForEach(otherRows) { row in
-                RowView(row: row, checks: [], send: send)
-            }
-        }
-        .padding(Theme.Space.l)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(HeroBackground(branded: branded))
-        .accessibilityElement(children: .contain)
-    }
-}
-
-private struct HeroBackground: View {
-    let branded: Bool
-
-    var body: some View {
-        if branded {
-            RoundedRectangle(cornerRadius: Theme.Radius.large)
-                .fill(LinearGradient(colors: [Theme.heroTop, Theme.heroBottom], startPoint: .topLeading, endPoint: .bottomTrailing))
-        } else {
-            GroupBackground(radius: Theme.Radius.large)
-        }
-    }
-}
-
-private struct HeroEmblem: View {
-    let emblem: StatusSummary.Emblem
-    let branded: Bool
-
-    var body: some View {
-        let colors = Theme.tone(emblem)
-        Image(systemName: Theme.symbol(emblem))
-            .font(.system(size: 30, weight: .semibold))
-            .foregroundStyle(branded ? Color.white : colors.symbol)
-            .frame(width: 60, height: 60)
-            .background(RoundedRectangle(cornerRadius: 18).fill(branded ? Color.white.opacity(0.14) : colors.fill))
-            .accessibilityHidden(true)
-    }
-}
-
-private struct HeroText: View {
-    let note: NoteItem
-    let branded: Bool
-    let send: Send
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-            if let title = note.title {
-                Text(verbatim: title)
-                    .font(Theme.Typo.heroTitle)
-                    .foregroundStyle(branded ? Color.white : Theme.text)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.isHeader)
-            }
-            Text(verbatim: note.text)
-                .font(Theme.Typo.description)
-                .foregroundStyle(branded ? Color.white.opacity(0.86) : Theme.secondaryText)
-                .fixedSize(horizontal: false, vertical: true)
-            if !note.actions.isEmpty {
-                HStack(spacing: Theme.Space.xs) {
-                    ForEach(note.actions) { action in
-                        ActionButton(item: action, send: send)
+                ForEach(toggles) { toggle in
+                    HStack(alignment: .center, spacing: Theme.Space.s) {
+                        Text(verbatim: toggle.title)
+                            .font(Theme.Typo.body)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        SwitchControl(item: toggle, send: send)
                     }
                 }
-                .padding(.top, Theme.Space.xs)
             }
+            .padding(16)
+            .frame(width: 320, alignment: .leading)
         }
-        .frame(maxWidth: 460, alignment: .leading)
     }
 }
 
-private struct HeroZone: View {
-    let zone: ZoneSummary
-    let branded: Bool
-
-    private var secondary: Color { branded ? Color.white.opacity(0.8) : Theme.secondaryText }
+/// A switch that shows what the model says; a click only asks for the change.
+struct SwitchControl: View {
+    let item: ToggleItem
+    let send: Send
 
     var body: some View {
-        HStack(spacing: Theme.Space.m) {
-            Rectangle()
-                .fill(branded ? Color.white.opacity(0.18) : Theme.separator)
-                .frame(width: 1, height: 64)
-            VStack(alignment: .trailing, spacing: 2) {
-                Text(verbatim: zone.caption)
-                    .font(Theme.Typo.captionEmphasis)
-                    .foregroundStyle(secondary)
-                ZoneTime(zone: zone.zone, font: Theme.Typo.clock)
-                    .foregroundStyle(branded ? Color.white : Theme.text)
-                Text(verbatim: zone.line)
-                    .font(Theme.Typo.description)
-                    .foregroundStyle(secondary)
-            }
+        Toggle(isOn: Binding(get: { item.isOn }, set: { @MainActor _ in send(item.action) }), label: {
+            Text(verbatim: item.title)
+        })
+        .labelsHidden()
+        .toggleStyle(.switch)
+        .controlSize(.small)
+        .disabled(!item.enabled)
+        .accessibilityIdentifier(item.id)
+    }
+}
+
+/// A checkbox with its label, for an app ticked to be added.
+struct CheckboxControl<Label: View>: View {
+    let item: ToggleItem
+    let send: Send
+    let label: Label
+
+    init(item: ToggleItem, send: @escaping Send, @ViewBuilder label: () -> Label) {
+        self.item = item
+        self.send = send
+        self.label = label()
+    }
+
+    var body: some View {
+        Toggle(isOn: Binding(get: { item.isOn }, set: { @MainActor _ in send(item.action) }), label: {
+            label
+        })
+        .toggleStyle(.checkbox)
+        .disabled(!item.enabled)
+        .accessibilityIdentifier(item.id)
+    }
+}
+
+// MARK: Time
+
+/// The time in a zone, formatted for the window's language (r6-6 §1.11): 24-hour in Chinese,
+/// the region's own way in English ("1:58 PM" in the United States).
+@MainActor
+enum ZoneClock {
+    private static var formatters: [String: DateFormatter] = [:]
+
+    static func formatter(_ zone: ZoneID, _ language: Language) -> DateFormatter? {
+        let key = zone + "|" + language.rawValue
+        if let known = formatters[key] { return known }
+        guard let timeZone = TimeZone(identifier: zone) else { return nil }
+        let formatter = DateFormatter()
+        let region = Locale.current.region?.identifier ?? "US"
+        formatter.locale = Locale(identifier: language == .zhHans ? "zh-Hans" : "en_" + region)
+        formatter.timeZone = timeZone
+        formatter.setLocalizedDateFormatFromTemplate("jmm")
+        formatters[key] = formatter
+        return formatter
+    }
+
+    static func string(_ zone: ZoneID, _ language: Language, at date: Date) -> String {
+        formatter(zone, language)?.string(from: date) ?? ""
+    }
+
+    /// The time with its AM/PM marker smaller (`marker`), for the header's clock.
+    static func attributed(_ zone: ZoneID, _ language: Language, at date: Date, marker: Font) -> AttributedString {
+        guard let formatter = formatter(zone, language) else { return AttributedString("") }
+        var text = AttributedString(formatter.string(from: date))
+        for symbol in [formatter.amSymbol, formatter.pmSymbol] {
+            guard let symbol = symbol, !symbol.isEmpty, let range = text.range(of: symbol) else { continue }
+            // Named by its key: AppKit's scope has a font attribute of the same name.
+            text[range][AttributeScopes.SwiftUIAttributes.FontAttribute.self] = marker
         }
-        .fixedSize()
-        .accessibilityElement(children: .combine)
+        return text
     }
 }
 
 /// The time now in a zone, kept current: a minute is the finest step anything here shows.
 struct ZoneTime: View {
     let zone: ZoneID
-    let font: Font
+    @Environment(\.windowLanguage) private var language
 
     var body: some View {
         TimelineView(.everyMinute) { context in
-            Text(verbatim: ZoneTime.format(zone, at: context.date))
-                .font(font)
+            Text(verbatim: ZoneClock.string(zone, language, at: context.date))
                 .monospacedDigit()
         }
     }
-
-    /// One formatter per zone: making one is not free, and the time is drawn every minute.
-    @MainActor private static var formatters: [ZoneID: DateFormatter] = [:]
-
-    @MainActor static func format(_ zone: ZoneID, at date: Date) -> String {
-        if let known = formatters[zone] { return known.string(from: date) }
-        guard let timeZone = TimeZone(identifier: zone) else { return "" }
-        let formatter = DateFormatter()
-        formatter.locale = Locale.autoupdatingCurrent
-        formatter.timeZone = timeZone
-        formatter.dateStyle = .none
-        formatter.timeStyle = .short
-        formatters[zone] = formatter
-        return formatter.string(from: date)
-    }
 }
 
-// MARK: Cards
+// MARK: Status header
 
-/// A thing of its own: what wants doing, why the apps are frozen, a banner over the page. A
-/// tinted badge with the tone's symbol, the title, the text, and the buttons at the end.
-struct NoteCard: View {
-    let item: NoteItem
-    var primary = false
+/// The Overview's status (r6-6 §1.1), the same in every state and without a fill: a 28-point
+/// symbol, the title and one line under it, and at the trailing end one button or, while
+/// protected on a verified VPN location, the clock of that zone with its city.
+struct StatusHeaderView: View {
+    let header: StatusHeader
     let send: Send
+    @Environment(\.windowLanguage) private var language
 
     var body: some View {
-        HStack(alignment: .top, spacing: Theme.Space.s) {
-            if item.tone != .neutral {
-                ToneBadge(tone: item.tone)
-            }
-            VStack(alignment: .leading, spacing: 3) {
-                if let title = item.title {
-                    Text(verbatim: title)
-                        .font(Theme.Typo.bodyEmphasis)
-                        .foregroundStyle(Theme.text)
-                        .fixedSize(horizontal: false, vertical: true)
+        HStack(alignment: .center, spacing: Theme.Space.m) {
+            Group {
+                if header.kind == .connecting {
+                    ProgressView()
+                        .controlSize(.small)
+                } else {
+                    Image(systemName: Theme.symbol(header.kind))
+                        .font(Theme.Typo.headerSymbol)
+                        .symbolRenderingMode(.hierarchical)
+                        .foregroundStyle(Theme.color(header.kind))
                 }
-                Text(verbatim: item.text)
-                    .font(item.title == nil ? Theme.Typo.body : Theme.Typo.description)
-                    .foregroundStyle(item.title == nil ? Theme.text : Theme.secondaryText)
+            }
+            .frame(width: 32, height: 32)
+            .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: header.title)
+                    .font(Theme.Typo.statusTitle)
+                    .foregroundStyle(.primary)
                     .fixedSize(horizontal: false, vertical: true)
-                if !item.actions.isEmpty {
-                    ActionsRow(items: item.actions, emphasizeFirst: primary, send: send)
-                        .padding(.top, Theme.Space.xs)
+                    .accessibilityAddTraits(.isHeader)
+                if let subtitle = header.subtitle {
+                    HStack(alignment: .firstTextBaseline, spacing: Theme.Space.xs) {
+                        Text(verbatim: subtitle)
+                            .font(language == .zhHans ? Theme.Typo.body : Theme.Typo.description)
+                            .lineSpacing(language == .zhHans ? 3 : 0)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        if let info = header.info {
+                            InfoButton(text: info, send: send)
+                        }
+                    }
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: Theme.textWidth, alignment: .leading)
+            Spacer(minLength: Theme.Space.m)
+            if let clock = header.clock {
+                HeaderClock(clock: clock)
+            } else if let action = header.action {
+                ActionButton(item: action, send: send)
+                    .fixedSize()
+            }
         }
-        .padding(.vertical, 14)
         .padding(.horizontal, Theme.Space.m)
-        .background(GroupBackground())
         .accessibilityElement(children: .contain)
     }
 }
 
-/// A tone's symbol on a small tinted square.
-struct ToneBadge: View {
-    let tone: Tone
+/// The time in the zone of the VPN location, large and light, with the city under it.
+private struct HeaderClock: View {
+    let clock: StatusHeader.Clock
+    @Environment(\.windowLanguage) private var language
 
     var body: some View {
-        let colors = Theme.tone(tone)
-        Image(systemName: Theme.symbol(tone))
-            .font(.system(size: 14, weight: .semibold))
-            .foregroundStyle(colors.symbol)
-            .frame(width: 30, height: 30)
-            .background(RoundedRectangle(cornerRadius: Theme.Radius.small).fill(colors.fill))
-            .accessibilityHidden(true)
+        VStack(alignment: .trailing, spacing: 0) {
+            TimelineView(.everyMinute) { context in
+                Text(ZoneClock.attributed(clock.zone, language, at: context.date, marker: Theme.Typo.clockMarker))
+                    .font(Theme.Typo.clock)
+                    .monospacedDigit()
+                    .foregroundStyle(.primary)
+            }
+            Text(verbatim: clock.city)
+                .font(Theme.Typo.caption)
+                .foregroundStyle(.secondary)
+        }
+        .fixedSize()
+        .accessibilityElement(children: .combine)
     }
 }
 
-/// A command to run in Terminal: monospaced, selectable, in an inset well, with the button that
-/// copies it at its end when the model has one for it.
+// MARK: Command
+
+/// A command to run in Terminal: one line, monospaced and selectable, in a well that scrolls
+/// sideways rather than break it, with the button that copies it at its end.
 struct CommandBox: View {
     let item: TextItem
     let copy: ActionItem?
     let send: Send
 
     var body: some View {
-        HStack(alignment: .top, spacing: Theme.Space.s - 2) {
-            Text(verbatim: item.text)
-                .font(Theme.Typo.mono)
-                .foregroundStyle(Theme.text)
-                .textSelection(.enabled)
-                .fixedSize(horizontal: false, vertical: true)
+        HStack(alignment: .center, spacing: Theme.Space.s) {
+            if item.text.contains("\n") {
+                Text(verbatim: item.text)
+                    .font(Theme.Typo.code)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.vertical, 6)
+                    .padding(.horizontal, Theme.Space.s)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: Theme.wellRadius).fill(Theme.well))
+            } else {
+                ScrollView(.horizontal) {
+                    Text(verbatim: item.text)
+                        .font(Theme.Typo.code)
+                        .textSelection(.enabled)
+                        .lineLimit(1)
+                        .fixedSize()
+                        .padding(.vertical, 6)
+                        .padding(.horizontal, Theme.Space.s)
+                }
+                .scrollIndicators(.never)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: Theme.wellRadius).fill(Theme.well))
+            }
             if let copy = copy {
-                Button(action: { send(copy.action) }, label: {
-                    Image(systemName: "doc.on.doc")
-                        .font(.system(size: 12, weight: .medium))
-                        .frame(width: 24, height: 22)
-                })
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .disabled(!copy.enabled)
-                .help(copy.title)
-                .accessibilityLabel(Text(verbatim: copy.title))
-                .accessibilityIdentifier(copy.id)
+                ActionButton(item: copy, send: send)
+                    .fixedSize()
             }
         }
-        .padding(.vertical, Theme.Space.xs)
-        .padding(.leading, Theme.Space.s)
-        .padding(.trailing, Theme.Space.xs)
-        .background(RoundedRectangle(cornerRadius: Theme.Radius.small).fill(Theme.inset))
     }
 }
 
-// MARK: Message and confirmation
+// MARK: App icons
 
-/// The outcome of the last thing that was asked for: a card that floats at the foot of the page
-/// until it is dismissed.
-struct MessageToast: View {
-    let message: MessageItem
-    let send: Send
+/// Icons of apps by where the app is; asking the system for one is not free, and a list is drawn often.
+@MainActor
+enum AppIcons {
+    private static var known: [String: NSImage] = [:]
 
-    var body: some View {
-        let colors = Theme.tone(message.tone)
-        HStack(alignment: .center, spacing: Theme.Space.s - 2) {
-            Image(systemName: Theme.symbol(message.tone))
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(colors.symbol)
-                .accessibilityHidden(true)
-            Text(verbatim: message.text)
-                .font(Theme.Typo.description)
-                .foregroundStyle(Theme.text)
-                .textSelection(.enabled)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: Theme.Space.xs)
-            ActionButton(item: message.dismiss, send: send)
-                .controlSize(.small)
-        }
-        .padding(.vertical, Theme.Space.s - 2)
-        .padding(.horizontal, Theme.Space.m)
-        .frame(maxWidth: 560)
-        .background(RoundedRectangle(cornerRadius: 14).fill(.regularMaterial))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.groupEdge, lineWidth: 1))
-        .shadow(color: Color.black.opacity(0.18), radius: 16, x: 0, y: 6)
-        .accessibilityElement(children: .contain)
+    /// `nil` when nothing is at that path (the system would hand out the icon of a blank document).
+    static func icon(_ path: String) -> NSImage? {
+        if let image = known[path] { return image }
+        guard FileManager.default.fileExists(atPath: path) else { return nil }
+        // Of the app itself: for a path that is a link (Safari's in the Applications folder) the
+        // system draws the arrow of an alias on the icon.
+        let image = NSWorkspace.shared.icon(forFile: URL(fileURLWithPath: path).resolvingSymlinksInPath().path)
+        known[path] = image
+        return image
     }
 }
 
-/// A question that covers the window, drawn as a Mac's alert: the app's icon, the question, what
-/// it means, and the two answers side by side, the one that does it on the right.
-struct ConfirmationView: View {
-    let question: ConfirmationItem
-    let send: Send
+struct AppIcon: View {
+    let path: String?
+    var size: CGFloat = 20
 
     var body: some View {
-        ZStack {
-            // Covers the window: nothing behind it can be clicked while the question is open.
-            Color.black.opacity(0.28)
-                .contentShape(Rectangle())
-                .onTapGesture {}
-            ConfirmationCard(question: question, send: send)
-        }
-    }
-}
-
-private struct ConfirmationCard: View {
-    let question: ConfirmationItem
-    let send: Send
-
-    var body: some View {
-        VStack(spacing: Theme.Space.xs) {
-            Image(nsImage: NSApplication.shared.applicationIconImage)
+        if let path = path, let image = AppIcons.icon(path) {
+            Image(nsImage: image)
                 .resizable()
-                .frame(width: 56, height: 56)
+                .interpolation(.high)
+                .frame(width: size, height: size)
                 .accessibilityHidden(true)
-            Text(verbatim: question.title)
-                .font(.system(size: 14, weight: .bold))
-                .foregroundStyle(Theme.text)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, Theme.Space.xxs)
-            Text(verbatim: question.text)
-                .font(Theme.Typo.description)
-                .foregroundStyle(Theme.secondaryText)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: Theme.Space.xs) {
-                ConfirmationButton(item: question.cancel, isConfirm: false, send: send)
-                    .keyboardShortcut(.cancelAction)
-                ConfirmationButton(item: question.confirm, isConfirm: true, send: send)
-                    .keyboardShortcut(.defaultAction)
-            }
-            .padding(.top, Theme.Space.s)
+        } else {
+            Image(systemName: "app.dashed")
+                .font(.system(size: size * 0.8, weight: .regular))
+                .foregroundStyle(.secondary)
+                .frame(width: size, height: size)
+                .accessibilityHidden(true)
         }
-        .padding(.top, Theme.Space.xl)
-        .padding(.horizontal, Theme.Space.l)
-        .padding(.bottom, Theme.Space.l)
-        .frame(width: 320)
-        .background(RoundedRectangle(cornerRadius: Theme.Radius.large).fill(Color(nsColor: .windowBackgroundColor)))
-        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.large).stroke(Theme.groupEdge, lineWidth: 1))
-        .shadow(color: Color.black.opacity(0.3), radius: 24, x: 0, y: 10)
     }
 }
 
-/// One of the two answers, as wide as the other.
-private struct ConfirmationButton: View {
-    let item: ActionItem
-    let isConfirm: Bool
+// MARK: List footer
+
+/// The "+ / −" under a list (the Login Items pattern): "+" adds, "−" removes the selected row
+/// when the model says it can be removed.
+struct ListFooterBar: View {
+    let footer: ListFooterItem
+    let selection: String?
     let send: Send
 
-    private var tint: Color { item.style == .destructive ? Color.red : Theme.accent }
-
     var body: some View {
-        if isConfirm {
-            label.buttonStyle(.borderedProminent).tint(tint)
-        } else {
-            label.buttonStyle(.bordered)
+        let removal = selection.flatMap { footer.removal(for: $0) }
+        HStack(spacing: 0) {
+            if let add = footer.add {
+                Button(action: { send(add.action) }, label: {
+                    Image(systemName: "plus")
+                        .frame(width: 24, height: 20)
+                        .contentShape(Rectangle())
+                })
+                .buttonStyle(.borderless)
+                .disabled(!add.enabled)
+                .help(add.title)
+                .accessibilityLabel(Text(verbatim: add.title))
+                .accessibilityIdentifier(add.id)
+                Divider()
+                    .frame(height: 16)
+            }
+            Button(action: {
+                if let removal = removal { send(removal.action) }
+            }, label: {
+                Image(systemName: "minus")
+                    .frame(width: 24, height: 20)
+                    .contentShape(Rectangle())
+            })
+            .buttonStyle(.borderless)
+            .disabled(!(removal?.enabled ?? false))
+            .help(removal?.title ?? "")
+            .accessibilityLabel(Text(verbatim: removal?.title ?? ""))
+            .accessibilityIdentifier(removal?.id ?? footer.id + ".remove")
+            Spacer(minLength: 0)
         }
-    }
-
-    private var label: some View {
-        Button(action: { send(item.action) }, label: {
-            Text(verbatim: item.title)
-                .frame(maxWidth: .infinity)
-        })
-        .controlSize(.large)
-        .disabled(!item.enabled)
-        .accessibilityIdentifier(item.id)
+        .padding(.horizontal, Theme.Space.s)
+        .padding(.vertical, Theme.Space.xs)
     }
 }

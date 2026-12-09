@@ -2,164 +2,143 @@ import AppKit
 import SwiftUI
 import ZCCore
 
-// The window's design tokens (0.4.2): colours from the brand palette (`BrandPalette`, logo A),
-// each with a light and a dark variant, the spacing scale, the corner radii and the type roles.
-// The views take every colour, gap, radius and font from here, so that the window reads as one
-// design and a change is made in one place.
-//
-// Colour is used sparingly: the brand accent marks the primary action, the selection and the
-// protected state; the tones (green, orange, red) mark states and are always said in words too.
-// Every text colour here meets WCAG 2 AA (4.5:1) on the window and on a group's fill in its
-// appearance (measured on Linux against the backgrounds `BrandPalette` names; the tones' values
-// were chosen by the same formula).
+// The window's design tokens (0.4.3, r6-6 §2): every colour comes from the system, so that the
+// user's accent colour, appearance and text size apply by themselves; state is a coloured SF
+// Symbol and a word, never a tile, a pill or a gradient. The brand's colours live in the app icon
+// only (`BrandPalette` is not used by the views). Type is the system's text styles; the spacing
+// is a 4-point scale; every group has the same corner radius.
 
 enum Theme {
     // MARK: Colours
 
-    /// A colour that follows the appearance of whatever draws it (the window's, a menu's).
-    /// `NSColor(name:dynamicProvider:)` (macOS 10.15) is asked again whenever the appearance changes.
-    static func dynamic(_ name: String, light: NSColor, dark: NSColor) -> NSColor {
-        NSColor(name: NSColor.Name(name), dynamicProvider: { appearance in
-            appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
-        })
-    }
-
-    static func ns(_ color: BrandPalette.Color, alpha: Double? = nil) -> NSColor {
-        NSColor(srgbRed: CGFloat(color.red), green: CGFloat(color.green), blue: CGFloat(color.blue),
-                alpha: CGFloat(alpha ?? color.alpha))
-    }
-
-    static func ns(_ hex: UInt32, alpha: Double = 1) -> NSColor {
-        ns(BrandPalette.Color(hex), alpha: alpha)
-    }
-
-    static func token(_ token: BrandPalette.Token) -> Color {
-        Color(nsColor: dynamic("zc." + token.name, light: ns(token.light), dark: ns(token.dark)))
-    }
-
-    static func pair(_ name: String, _ light: UInt32, _ dark: UInt32, lightAlpha: Double = 1, darkAlpha: Double = 1) -> Color {
-        Color(nsColor: dynamic("zc." + name, light: ns(light, alpha: lightAlpha), dark: ns(dark, alpha: darkAlpha)))
-    }
-
-    /// Text, from the icon's ink and porcelain.
-    static let text = token(BrandPalette.primaryText)
-    static let secondaryText = token(BrandPalette.secondaryText)
-    /// The brand accent as text and as a symbol on the window.
-    static let accentText = token(BrandPalette.accentText)
-    /// The brand accent as a fill: the selection, a primary button, a switch that is on.
-    static let accent = token(BrandPalette.accentFill)
-    static let onAccent = token(BrandPalette.onAccent)
-
-    /// The page behind the groups, and the groups themselves (white in the light appearance, a
-    /// lifted grey in the dark one), as in System Settings.
-    static let page = Color(nsColor: .windowBackgroundColor)
-    static let group = pair("group", 0xFFFFFF, 0xFFFFFF, darkAlpha: 0.06)
-    static let groupEdge = pair("groupEdge", 0x000000, 0xFFFFFF, lightAlpha: 0.07, darkAlpha: 0.07)
+    /// A group of rows: the control background in the light appearance (white, no stroke), a
+    /// lifted fill in the dark one (no hairline), as System Settings draws its groups.
+    static let group = Color(nsColor: NSColor(name: NSColor.Name("zc.group")) { appearance in
+        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? NSColor.quaternarySystemFill : NSColor.controlBackgroundColor
+    })
+    /// An inset well inside a group (a command to copy).
+    static let well = Color(nsColor: .quinarySystemFill)
     static let separator = Color(nsColor: .separatorColor)
-    /// An inset well inside a group: a command, a search field.
-    static let inset = pair("inset", 0x161A4F, 0xFFFFFF, lightAlpha: 0.05, darkAlpha: 0.07)
+    /// The selected row of a list that is not a sidebar (the protected apps, for "−").
+    static let selection = Color(nsColor: .unemphasizedSelectedContentBackgroundColor)
+    static let link = Color(nsColor: .linkColor)
 
-    /// The protected state's card: the icon's tile, from its deep indigo to its night blue.
-    static let heroTop = pair("heroTop", 0x2F3CC2, 0x34419F)
-    static let heroBottom = pair("heroBottom", 0x161A5C, 0x14174D)
+    // MARK: State
 
-    // MARK: Tones
-
-    /// The colours of a tone: for text, for a symbol, and the tint behind a pill or a badge.
-    struct ToneColors {
-        let text: Color
-        let symbol: Color
-        let fill: Color
-    }
-
-    static let good = ToneColors(text: pair("goodText", 0x18692C, 0x4ADE80), symbol: pair("goodSymbol", 0x28A745, 0x32D74B),
-                                 fill: pair("goodFill", 0x34C759, 0x34C759, lightAlpha: 0.16, darkAlpha: 0.2))
-    static let attention = ToneColors(text: pair("attentionText", 0x9A4A06, 0xFBBF24), symbol: pair("attentionSymbol", 0xF59E0B, 0xFF9F0A),
-                                      fill: pair("attentionFill", 0xFF9500, 0xFF9F0A, lightAlpha: 0.16, darkAlpha: 0.2))
-    static let problem = ToneColors(text: pair("problemText", 0xAE1F27, 0xFF8A80), symbol: pair("problemSymbol", 0xE5484D, 0xFF453A),
-                                    fill: pair("problemFill", 0xFF3B30, 0xFF453A, lightAlpha: 0.14, darkAlpha: 0.2))
-    static let busy = ToneColors(text: accentText, symbol: accentText, fill: pair("busyFill", 0x3B4BD8, 0x485DF0, lightAlpha: 0.12, darkAlpha: 0.24))
-    static let neutral = ToneColors(text: secondaryText, symbol: secondaryText, fill: inset)
-
-    static func tone(_ tone: Tone) -> ToneColors {
+    /// The colour of a tone's symbol and of its one state word; body text never takes it.
+    static func color(_ tone: Tone) -> Color {
         switch tone {
-        case .neutral: return neutral
-        case .good: return good
-        case .attention: return attention
-        case .problem: return problem
-        case .busy: return busy
+        case .good: return Color(nsColor: .systemGreen)
+        case .attention: return Color(nsColor: .systemOrange)
+        case .problem: return Color(nsColor: .systemRed)
+        case .neutral, .busy: return Color(nsColor: .secondaryLabelColor)
         }
     }
 
-    static func tone(_ emblem: StatusSummary.Emblem) -> ToneColors {
-        switch emblem {
-        case .protected: return good
-        case .frozen, .problem: return problem
-        case .attention: return attention
-        case .working: return busy
-        case .off: return neutral
-        }
-    }
-
+    /// A tone's symbol. `.busy` is drawn as a small spinner instead.
     static func symbol(_ tone: Tone) -> String {
         switch tone {
         case .neutral: return "info.circle"
         case .good: return "checkmark.circle.fill"
         case .attention: return "exclamationmark.triangle.fill"
-        case .problem: return "exclamationmark.octagon.fill"
-        case .busy: return "clock.fill"
+        case .problem: return "xmark.octagon.fill"
+        case .busy: return "clock"
         }
     }
 
-    static func symbol(_ emblem: StatusSummary.Emblem) -> String {
-        switch emblem {
-        case .protected: return "checkmark.shield.fill"
-        case .frozen: return "snowflake"
-        case .working: return "arrow.triangle.2.circlepath"
-        case .off: return "shield.slash"
+    /// The symbol of a check line's mark.
+    static func symbol(_ mark: CheckLine.Mark) -> String {
+        switch mark {
+        case .pass, .done: return "checkmark.circle.fill"
+        case .fail: return "xmark.circle.fill"
         case .attention: return "exclamationmark.triangle.fill"
-        case .problem: return "exclamationmark.octagon.fill"
+        case .unknown: return "questionmark.circle"
+        case .skipped: return "minus.circle"
+        case .info: return "info.circle"
+        case .todo: return "clock"
         }
     }
 
-    // MARK: Spacing, radii
+    static func tone(_ mark: CheckLine.Mark) -> Tone {
+        switch mark {
+        case .pass, .done: return .good
+        case .fail: return .problem
+        case .attention: return .attention
+        case .unknown, .skipped, .info, .todo: return .neutral
+        }
+    }
+
+    /// The status header's symbol (r6-6 §1.1). `.connecting` is drawn as a spinner instead.
+    static func symbol(_ kind: StatusHeader.Kind) -> String {
+        switch kind {
+        case .protected: return "checkmark.shield.fill"
+        case .attention: return "exclamationmark.triangle.fill"
+        case .paused: return "pause.circle.fill"
+        case .off: return "shield.slash"
+        case .connecting: return "arrow.triangle.2.circlepath"
+        case .problem: return "exclamationmark.triangle.fill"
+        }
+    }
+
+    static func color(_ kind: StatusHeader.Kind) -> Color {
+        switch kind {
+        case .protected: return Color(nsColor: .systemGreen)
+        case .attention: return Color(nsColor: .systemOrange)
+        case .paused, .problem: return Color(nsColor: .systemRed)
+        case .off, .connecting: return Color(nsColor: .secondaryLabelColor)
+        }
+    }
+
+    // MARK: Spacing, radius
 
     enum Space {
-        static let xxs: CGFloat = 4
-        static let xs: CGFloat = 8
-        static let s: CGFloat = 12
-        static let m: CGFloat = 16
+        /// Icon to text inside a control.
+        static let xs: CGFloat = 4
+        /// Between lines inside a row, between buttons, a row's vertical padding.
+        static let s: CGFloat = 8
+        /// A row's horizontal inset: also where section headers and footers start.
+        static let m: CGFloat = 12
+        /// The page's horizontal padding, and the gap between sections.
         static let l: CGFloat = 20
-        static let xl: CGFloat = 24
-        static let xxl: CGFloat = 32
+        /// After the status header.
+        static let xl: CGFloat = 28
     }
 
-    enum Radius {
-        static let small: CGFloat = 8
-        static let medium: CGFloat = 12
-        static let large: CGFloat = 16
-    }
+    /// Every group's corner radius; an inner well's is smaller (concentric).
+    static let radius: CGFloat = 10
+    static let wellRadius: CGFloat = 6
+
+    /// The column of a row's leading symbol (20) and the gap after it (8), so that titles line up.
+    static let symbolColumn: CGFloat = 20
+    /// The smallest height of a row of one line, and of one with a caption.
+    static let rowHeight: CGFloat = 36
+    static let captionRowHeight: CGFloat = 44
+    /// How wide a description may run before it wraps.
+    static let textWidth: CGFloat = 560
 
     // MARK: Type
 
     enum Typo {
-        static let pageTitle = Font.system(size: 26, weight: .bold)
-        static let heroTitle = Font.system(size: 20, weight: .bold)
-        static let sectionTitle = Font.system(size: 13, weight: .semibold)
-        static let body = Font.system(size: 13)
-        static let bodyEmphasis = Font.system(size: 13, weight: .semibold)
-        static let description = Font.system(size: 12)
-        static let caption = Font.system(size: 11)
-        static let captionEmphasis = Font.system(size: 11, weight: .semibold)
-        static let mono = Font.system(size: 11.5, design: .monospaced)
-        /// The time in a zone, large: rounded numerals.
-        static let clock = Font.system(size: 38, weight: .semibold, design: .rounded)
-        static let clockSmall = Font.system(size: 13, weight: .semibold, design: .rounded)
+        static let statusTitle = Font.title3.weight(.semibold)
+        static let sectionHeader = Font.headline
+        static let body = Font.body
+        static let bodyEmphasis = Font.body.weight(.semibold)
+        /// A description, and an Issue's one line of why.
+        static let description = Font.callout
+        /// A caption, a footer, a second line.
+        static let caption = Font.subheadline
+        static let code = Font.system(.callout, design: .monospaced)
+        /// The header's clock: light numerals, never rounded; its AM/PM marker at 0.6×.
+        static let clock = Font.system(size: 28, weight: .light)
+        static let clockMarker = Font.system(size: 28 * 0.6, weight: .light)
+        /// A row's leading state symbol.
+        static let rowSymbol = Font.system(size: 14)
+        /// The header's leading symbol.
+        static let headerSymbol = Font.system(size: 28)
+        /// An empty state's symbol.
+        static let emptySymbol = Font.system(size: 40, weight: .light)
     }
 
-    // MARK: Layout
-
-    /// Where the window's content starts below the transparent title bar.
-    static let titleBarClearance: CGFloat = 40
-    static let sidebarWidth: CGFloat = 220
+    static let sidebarWidth: CGFloat = 200
+    static let sidebarMinWidth: CGFloat = 180
 }

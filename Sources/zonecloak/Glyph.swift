@@ -165,17 +165,64 @@ enum Glyph {
     }
 
     /// The image of the menu-bar item: a template, so the system colours it for a light or a
-    /// dark menu bar and dims it when the item is disabled.
-    static func statusImage(points: Int = 18) -> NSImage {
+    /// dark menu bar and dims it when the item is disabled. `state` (0.4.3) picks the variant:
+    /// a small dot at the top right while something wants doing, a pause badge at the bottom
+    /// right while the protected apps are stopped. "Connecting" is the plain glyph, dimmed by the
+    /// item (`appearsDisabled`). The badges are drawn over whatever art the glyph has, so new art
+    /// drops in without touching them.
+    static func statusImage(points: Int = 18, state: MenuStatusState = .normal) -> NSImage {
         let image = NSImage(size: NSSize(width: points, height: points))
         for factor in [1, 2, 3] {
-            guard let picture = Glyph.image(IconArt.items(.template), pixels: points * factor) else { continue }
+            let pixels = points * factor
+            guard let base = Glyph.image(IconArt.items(.template), pixels: pixels),
+                  let picture = badged(base, pixels: pixels, state: state) else { continue }
             let representation = NSBitmapImageRep(cgImage: picture)
             representation.size = NSSize(width: points, height: points)
             image.addRepresentation(representation)
         }
         image.isTemplate = true
         return image
+    }
+
+    /// The glyph with the state's badge: the badge's place is cut out of the glyph first (a ring
+    /// of clear around it), then the badge is filled in.
+    private static func badged(_ base: CGImage, pixels: Int, state: MenuStatusState) -> CGImage? {
+        switch state {
+        case .normal, .connecting: return base
+        case .attention, .paused: break
+        }
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(data: nil, width: pixels, height: pixels, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        let side = CGFloat(pixels)
+        let whole = CGRect(x: 0, y: 0, width: side, height: side)
+        context.setShouldAntialias(true)
+        context.draw(base, in: whole)
+        let ink = CGColor(gray: 0, alpha: 1)
+        // CoreGraphics has y pointing up: the top right is at the far x and the far y.
+        let radius = side * (state == .attention ? 0.17 : 0.25)
+        let gap = side * 0.07
+        let center = state == .attention
+            ? CGPoint(x: side - radius, y: side - radius)
+            : CGPoint(x: side - radius, y: radius)
+        func circle(_ r: CGFloat) -> CGRect {
+            CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2)
+        }
+        context.setBlendMode(.clear)
+        context.fillEllipse(in: circle(radius + gap))
+        context.setBlendMode(.normal)
+        context.setFillColor(ink)
+        context.fillEllipse(in: circle(radius))
+        if state == .paused {
+            // Two bars knocked out of the disc.
+            let bar = CGSize(width: radius * 0.26, height: radius * 0.9)
+            let apart = radius * 0.22
+            context.setBlendMode(.clear)
+            context.fill(CGRect(x: center.x - apart - bar.width, y: center.y - bar.height / 2, width: bar.width, height: bar.height))
+            context.fill(CGRect(x: center.x + apart, y: center.y - bar.height / 2, width: bar.width, height: bar.height))
+            context.setBlendMode(.normal)
+        }
+        return context.makeImage()
     }
 
     static func writePNG(_ image: CGImage, to url: URL) -> Bool {

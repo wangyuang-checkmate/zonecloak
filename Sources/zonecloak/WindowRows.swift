@@ -2,222 +2,309 @@ import AppKit
 import SwiftUI
 import ZCCore
 
-// The rows of a grouped section (0.4.2), one view per kind of `WindowRow`. Labels sit on the
-// left in the primary text colour, values and states on the right, controls at the end; second
-// lines are captions in the secondary colour. States are pills: a word on its tone's tint.
+// The rows of a group (0.4.3), one view per kind of `WindowRow`. Labels on the left in the label
+// colour, values on the right in the secondary colour, controls at the end; second lines are
+// captions. A state is a 14-point symbol in its colour, aligned to the title's first baseline,
+// and a word only where the symbol alone would be ambiguous.
 
 struct RowView: View {
     let row: WindowRow
-    /// The section's check lines, for the summary a toned note above them carries.
-    var checks: [CheckLine] = []
-    /// Copy buttons that belong in a command's box, by the command's row.
-    var copies: [String: ActionItem] = [:]
+    /// The button that copies a command, drawn in the command's row.
+    var copy: ActionItem? = nil
+    /// Buttons that sit at the end of a value's row.
+    var trailing: [ActionItem] = []
+    /// What "−" does for this row (an app of the protected list), for its context menu.
+    var removal: ActionItem? = nil
     let send: Send
 
     var body: some View {
         switch row {
         case .note(let item):
-            if item.tone != .neutral, item.title == nil, checks.count > 1 {
-                CheckSummaryRow(item: item, checks: checks, send: send)
+            if EmptyStateView.handles(item) {
+                EmptyStateView(item: item, send: send)
+                    .rowPadding()
             } else {
                 NoteRow(item: item, send: send)
+                    .rowPadding()
             }
         case .actions(_, let items):
             ActionsRow(items: items, send: send)
+                .rowPadding()
         case .toggle(let item):
-            ToggleRow(item: item, showsDetail: true, send: send)
+            ToggleRow(item: item, send: send)
+                .rowPadding()
         case .choice(let item):
             ChoiceRow(item: item, send: send)
+                .rowPadding()
         case .app(let item):
-            AppRow(item: item, send: send)
+            if let pick = item.isPicked {
+                PickAppRow(item: item, pick: pick, send: send)
+                    .rowPadding()
+            } else {
+                AppRow(item: item, removal: removal, send: send)
+                    .rowPadding()
+            }
         case .zone(let item):
             ZoneRow(item: item, send: send)
+                .rowPadding()
         case .check(let item):
             CheckRow(item: item, send: send)
+                .rowPadding()
         case .search(let item):
             SearchRow(item: item, send: send)
+                .rowPadding()
         case .value(let item):
-            ValueRow(item: item, send: send)
+            ValueRow(item: item, trailing: trailing, send: send)
+                .rowPadding()
         case .text(let item):
-            CommandBox(item: item, copy: copies[item.id], send: send)
+            CommandBox(item: item, copy: copy, send: send)
+                .rowPadding()
         case .progress(_, let text):
             ProgressRow(text: text)
+                .rowPadding()
         case .disclosure(let item):
-            // 0.4.3 rows: drawn plainly until the redesigned views take them over.
-            DisclosureGroup(item.title) {
-                ForEach(item.rows) { nested in RowView(row: nested, send: send) }
-            }
+            FoldRow(id: item.id, label: item.title, value: "", tone: .neutral, rows: item.rows, startsOpen: item.expanded,
+                    action: nil, send: send)
         case .summary(let item):
-            DisclosureGroup(isExpanded: .constant(item.expanded)) {
-                ForEach(item.rows) { nested in RowView(row: nested, send: send) }
-            } label: {
-                LabeledContent(item.label, value: item.value)
-            }
+            FoldRow(id: item.id, label: item.label, value: item.value, tone: item.tone, rows: item.rows, startsOpen: item.expanded,
+                    action: item.action, send: send)
         case .listFooter(let item):
-            HStack {
-                if let add = item.add { ActionButton(item: add, send: send) }
-            }
+            // Normally taken out of the rows and drawn as the group's last line (`SectionLayout`).
+            ListFooterBar(footer: item, selection: nil, send: send)
         }
     }
 }
 
-// MARK: Small parts
+// MARK: Notes
 
-/// A state in a word, on its tone's tint.
-struct StatusTag: View {
-    let text: String
-    let tone: Tone
-
-    var body: some View {
-        let colors = Theme.tone(tone)
-        Text(verbatim: text)
-            .font(Theme.Typo.captionEmphasis)
-            .foregroundStyle(colors.text)
-            .lineLimit(1)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 1)
-            .background(Capsule().fill(colors.fill))
-    }
-}
-
-/// A row's first line and its caption.
-private struct TitleAndCaption: View {
-    let title: String
-    let caption: String?
-    var emphasized = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(verbatim: title)
-                .font(emphasized ? Theme.Typo.bodyEmphasis : Theme.Typo.body)
-                .foregroundStyle(Theme.text)
-                .fixedSize(horizontal: false, vertical: true)
-            if let caption = caption {
-                Text(verbatim: caption)
-                    .font(Theme.Typo.caption)
-                    .foregroundStyle(Theme.secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-    }
-}
-
-// MARK: Rows
-
+/// A note in a group: an Issue (symbol, the fix as its title, one line of why, its buttons at the
+/// end), a result's summary ("4 issues, 4 warnings · Last run 2 h ago"), or a line of text.
 private struct NoteRow: View {
     let item: NoteItem
     let send: Send
 
     var body: some View {
-        HStack(alignment: .top, spacing: Theme.Space.s - 2) {
-            if item.tone != .neutral {
-                Image(systemName: Theme.symbol(item.tone))
-                    .symbolRenderingMode(.hierarchical)
-                    .foregroundStyle(Theme.tone(item.tone).symbol)
-                    .frame(width: 18)
-                    .accessibilityHidden(true)
-            }
-            VStack(alignment: .leading, spacing: 3) {
-                if let title = item.title {
-                    Text(verbatim: title)
-                        .font(Theme.Typo.bodyEmphasis)
-                        .foregroundStyle(Theme.text)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Text(verbatim: item.text)
-                    .font(item.title == nil ? Theme.Typo.body : Theme.Typo.description)
-                    .foregroundStyle(item.title == nil ? Theme.text : Theme.secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
-                if !item.actions.isEmpty {
-                    ActionsRow(items: item.actions, send: send)
-                        .padding(.top, 2)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-}
-
-/// A finished check's outcome above its lines: a large symbol, the sentence, and how many lines
-/// are in each state, in the lines' own words ("5 OK", "1 Problem").
-private struct CheckSummaryRow: View {
-    let item: NoteItem
-    let checks: [CheckLine]
-    let send: Send
-
-    struct Count: Identifiable {
-        let text: String
-        let tone: Tone
-        var id: String { text }
-    }
-
-    /// Each mark's word with its count, in the order the lines first use it.
-    private var counts: [Count] {
-        var order: [String] = []
-        var number: [String: Int] = [:]
-        var tones: [String: Tone] = [:]
-        for line in checks where line.mark != .info && line.mark != .todo {
-            if number[line.markText] == nil { order.append(line.markText) }
-            number[line.markText, default: 0] += 1
-            tones[line.markText] = CheckRow.tone(line.mark)
-        }
-        return order.map { Count(text: "\(number[$0] ?? 0) \($0)", tone: tones[$0] ?? .neutral) }
-    }
-
-    var body: some View {
-        let colors = Theme.tone(item.tone)
         HStack(alignment: .center, spacing: Theme.Space.s) {
-            Image(systemName: Theme.symbol(item.tone))
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(colors.symbol)
-                .frame(width: 34, height: 34)
-                .background(Circle().fill(colors.fill))
-                .accessibilityHidden(true)
+            HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
+                if item.tone != .neutral {
+                    ToneSymbol(tone: item.tone)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    if let title = item.title {
+                        Text(verbatim: title)
+                            .font(Theme.Typo.bodyEmphasis)
+                            .foregroundStyle(.primary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    noteText
+                    if let details = item.details {
+                        NoteDetails(details: details, send: send)
+                            .padding(.top, Theme.Space.xs)
+                    }
+                }
+                .frame(maxWidth: Theme.textWidth, alignment: .leading)
+            }
+            Spacer(minLength: Theme.Space.s)
+            if let info = item.info {
+                InfoButton(text: info, send: send)
+            }
+            if !item.actions.isEmpty {
+                HStack(spacing: Theme.Space.s) {
+                    ForEach(item.actions) { action in
+                        ActionButton(item: action, send: send)
+                    }
+                }
+                .fixedSize()
+            }
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    @ViewBuilder
+    private var noteText: some View {
+        if item.title != nil {
+            // An Issue's why, a summary's second line.
             Text(verbatim: item.text)
-                .font(Theme.Typo.bodyEmphasis)
-                .foregroundStyle(Theme.text)
+                .font(Theme.Typo.description)
+                .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: Theme.Space.xs)
-            ForEach(counts) { count in
-                StatusTag(text: count.text, tone: count.tone)
-            }
+        } else if item.tone == .neutral {
+            // A line that explains, between other rows.
+            Text(verbatim: item.text)
+                .font(Theme.Typo.description)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        } else {
+            // A state said in a sentence, after its symbol.
+            Text(verbatim: item.text)
+                .font(Theme.Typo.body)
+                .foregroundStyle(.primary)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.vertical, 2)
     }
 }
 
-struct ToggleRow: View {
-    let item: ToggleItem
-    let showsDetail: Bool
+/// What a note folds away (an Issue's secondary buttons): closed until opened.
+private struct NoteDetails: View {
+    let details: DisclosureItem
+    let send: Send
+    @State private var open: Bool
+
+    init(details: DisclosureItem, send: @escaping Send) {
+        self.details = details
+        self.send = send
+        _open = State(initialValue: details.expanded)
+    }
+
+    var body: some View {
+        DisclosureGroup(isExpanded: $open, content: {
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
+                ForEach(details.rows) { row in
+                    NestedRow(row: row, send: send)
+                }
+            }
+            .padding(.top, Theme.Space.xs)
+        }, label: {
+            Text(verbatim: details.title)
+                .font(Theme.Typo.description)
+                .foregroundStyle(.secondary)
+        })
+        .accessibilityIdentifier(details.id)
+    }
+}
+
+/// A row folded inside a note: drawn without a row's own padding.
+private struct NestedRow: View {
+    let row: WindowRow
     let send: Send
 
     var body: some View {
-        HStack(alignment: .center, spacing: Theme.Space.s) {
-            TitleAndCaption(title: item.title, caption: showsDetail ? item.detail : nil)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            // The switch shows what the model says; a click only asks for the change.
-            Toggle(isOn: Binding(get: { item.isOn }, set: { @MainActor _ in send(item.action) }), label: {
-                Text(verbatim: item.title)
-            })
-            .labelsHidden()
-            .toggleStyle(.switch)
-            .tint(Theme.accent)
-            .disabled(!item.enabled)
-            .accessibilityIdentifier(item.id)
+        switch row {
+        case .actions(_, let items):
+            HStack(spacing: Theme.Space.s) {
+                ForEach(items) { action in
+                    ActionButton(item: action, send: send)
+                }
+                Spacer(minLength: 0)
+            }
+        case .note(let note):
+            Text(verbatim: note.text)
+                .font(Theme.Typo.description)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        case .text(let item):
+            CommandBox(item: item, copy: nil, send: send)
+        default:
+            RowView(row: row, send: send)
         }
     }
 }
 
+/// A list with nothing in it yet, or a check that has never run: a large symbol, what it is, and
+/// the one thing to do.
+struct EmptyStateView: View {
+    let item: NoteItem
+    let send: Send
+
+    /// The notes drawn this way, by their ids, with their symbols.
+    private static let symbols: [String: String] = [
+        "apps.none": "app.badge.checkmark",
+        "check.env.empty": "checkmark.shield",
+    ]
+
+    static func handles(_ note: NoteItem) -> Bool { symbols[note.id] != nil }
+
+    var body: some View {
+        VStack(spacing: Theme.Space.s) {
+            Image(systemName: EmptyStateView.symbols[item.id] ?? "info.circle")
+                .font(Theme.Typo.emptySymbol)
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            if let title = item.title {
+                Text(verbatim: title)
+                    .font(Theme.Typo.sectionHeader)
+                    .multilineTextAlignment(.center)
+            }
+            Text(verbatim: item.text)
+                .font(Theme.Typo.description)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: 420)
+            if !item.actions.isEmpty {
+                HStack(spacing: Theme.Space.s) {
+                    ForEach(item.actions) { action in
+                        ActionButton(item: action, send: send)
+                    }
+                }
+                .padding(.top, Theme.Space.xs)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, Theme.Space.l)
+        .accessibilityElement(children: .contain)
+    }
+}
+
+// MARK: Settings
+
+/// A label with its caption and a lock when turning it off asks for an administrator, the ⓘ, and
+/// the switch (or the checkbox) at the end.
+private struct ToggleRow: View {
+    let item: ToggleItem
+    let send: Send
+
+    private var locked: Bool { item.isOn && WindowModel.needsAdministrator(item.turnOff) }
+
+    var body: some View {
+        if item.placement == .checkbox {
+            CheckboxControl(item: item, send: send) {
+                Text(verbatim: item.title)
+            }
+        } else {
+            HStack(alignment: .center, spacing: Theme.Space.s) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: item.title)
+                        .font(Theme.Typo.body)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let detail = item.detail {
+                        Text(verbatim: detail)
+                            .font(Theme.Typo.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if let info = item.info {
+                    InfoButton(text: info, send: send)
+                }
+                if locked {
+                    Image(systemName: "lock.fill")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                }
+                SwitchControl(item: item, send: send)
+            }
+            .frame(minHeight: item.detail == nil ? 0 : Theme.captionRowHeight - 2 * Theme.Space.s)
+        }
+    }
+}
+
+/// One of several, as a pop-up menu at the end of the row.
 private struct ChoiceRow: View {
     let item: ChoiceItem
     let send: Send
 
     var body: some View {
-        HStack(spacing: Theme.Space.s) {
+        HStack(alignment: .center, spacing: Theme.Space.s) {
             Text(verbatim: item.title)
                 .font(Theme.Typo.body)
-                .foregroundStyle(Theme.text)
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
+            if let info = item.info {
+                InfoButton(text: info, send: send)
+            }
             Picker(selection: Binding(get: { item.selected }, set: { @MainActor chosen in
                 if let option = item.options.first(where: { $0.id == chosen }) { send(option.action) }
             }), content: {
@@ -236,163 +323,192 @@ private struct ChoiceRow: View {
     }
 }
 
-/// Icons of apps by where the app is; asking the system for one is not free, and a list is drawn often.
-@MainActor
-private enum AppIcons {
-    private static var known: [String: NSImage] = [:]
+// MARK: Apps
 
-    /// `nil` when nothing is at that path (the system would hand out the icon of a blank document).
-    static func icon(_ path: String) -> NSImage? {
-        if let image = known[path] { return image }
-        guard FileManager.default.fileExists(atPath: path) else { return nil }
-        // Of the app itself: for a path that is a link (Safari's in the Applications folder) the
-        // system draws the arrow of an alias on the icon.
-        let image = NSWorkspace.shared.icon(forFile: URL(fileURLWithPath: path).resolvingSymlinksInPath().path)
-        known[path] = image
-        return image
-    }
-}
-
-private struct AppIcon: View {
-    let path: String?
-
-    var body: some View {
-        if let path = path, let image = AppIcons.icon(path) {
-            Image(nsImage: image)
-                .resizable()
-                .frame(width: 32, height: 32)
-                .accessibilityHidden(true)
-        } else {
-            Image(systemName: "app.dashed")
-                .font(.system(size: 22, weight: .regular))
-                .foregroundStyle(Theme.secondaryText)
-                .frame(width: 32, height: 32)
-                .accessibilityHidden(true)
-        }
-    }
-}
-
-/// One app: its icon, its name and state, then what can be set and done for it, aligned at the end.
+/// A protected app (impl-brief decision 1): its icon and name, "+ helper processes" when that is
+/// on, an orange second line with Restart when it wants one, its state at the end, and an ⓘ with
+/// the explanation and the helper-processes switch. No switch on the row: being on the list is
+/// the state. The context menu has the switch, Restart and Remove.
 private struct AppRow: View {
     let item: AppItem
+    let removal: ActionItem?
     let send: Send
 
+    private var infoToggles: [ToggleItem] { item.toggles.filter { $0.placement == .info } }
+    private var rowToggles: [ToggleItem] { item.toggles.filter { $0.placement == .row } }
+
     var body: some View {
-        HStack(alignment: .top, spacing: Theme.Space.s) {
-            AppIcon(path: item.path)
-            VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                AppNameLine(item: item, send: send)
+        HStack(alignment: .center, spacing: Theme.Space.s) {
+            AppIcon(path: item.path, size: 20)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(verbatim: item.name)
+                        .font(Theme.Typo.body)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    if let marker = item.marker {
+                        Text(verbatim: marker)
+                            .font(Theme.Typo.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                }
                 if let detail = item.detail {
-                    Text(verbatim: detail)
-                        .font(Theme.Typo.caption)
-                        .foregroundStyle(Theme.secondaryText)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                ForEach(item.toggles) { toggle in
-                    AppToggleLine(item: toggle, send: send)
-                }
-                if let note = item.note {
-                    AppNoteLine(text: note)
+                    HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
+                        if item.tone == .neutral {
+                            Text(verbatim: detail)
+                                .font(Theme.Typo.caption)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        } else {
+                            Text(verbatim: detail)
+                                .font(Theme.Typo.caption)
+                                .foregroundStyle(Theme.color(item.tone))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        ForEach(item.actions) { action in
+                            ActionButton(item: action, send: send)
+                                .controlSize(.small)
+                        }
+                    }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-}
-
-/// The name, the state, and the app's buttons on the same line.
-private struct AppNameLine: View {
-    let item: AppItem
-    let send: Send
-
-    var body: some View {
-        HStack(alignment: .center, spacing: Theme.Space.xs) {
-            Text(verbatim: item.name)
-                .font(Theme.Typo.bodyEmphasis)
-                .foregroundStyle(Theme.text)
-                .lineLimit(2)
+            if item.detail == nil {
+                ForEach(item.actions) { action in
+                    ActionButton(item: action, send: send)
+                }
+            }
+            if let note = item.note {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(Theme.Typo.rowSymbol)
+                    .foregroundStyle(Theme.color(Tone.attention))
+                    .help(note)
+                    .accessibilityLabel(Text(verbatim: note))
+            }
             if !item.status.isEmpty {
-                StatusTag(text: item.status, tone: item.tone)
+                Text(verbatim: item.status)
+                    .font(Theme.Typo.body)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
             }
-            Spacer(minLength: Theme.Space.xs)
-            ForEach(item.actions) { action in
-                ActionButton(item: action, send: send)
-                    .controlSize(.small)
+            if item.info != nil || !infoToggles.isEmpty {
+                InfoButton(text: item.info, toggles: infoToggles, send: send)
+            }
+            ForEach(rowToggles) { toggle in
+                SwitchControl(item: toggle, send: send)
             }
         }
-        .frame(minHeight: 32)
+        .contextMenu {
+            ForEach(infoToggles) { toggle in
+                Toggle(isOn: Binding(get: { toggle.isOn }, set: { @MainActor _ in send(toggle.action) }), label: {
+                    Text(verbatim: toggle.title)
+                })
+                .disabled(!toggle.enabled)
+            }
+            ForEach(item.actions) { action in
+                Button(action: { send(action.action) }, label: {
+                    Text(verbatim: action.title)
+                })
+                .disabled(!action.enabled)
+            }
+            if let removal = removal {
+                Divider()
+                Button(action: { send(removal.action) }, label: {
+                    Text(verbatim: removal.title)
+                })
+                .disabled(!removal.enabled)
+            }
+        }
+        .accessibilityElement(children: .contain)
     }
 }
 
-/// A switch of the app's own: its title as a caption and the switch at the end. Its detail, the
-/// same for every app, is said once under the list (`SectionLayout.sharedToggleDetail`), or here
-/// when it differs.
-private struct AppToggleLine: View {
-    let item: ToggleItem
+/// An app offered to be added: a checkbox with its icon and name, and what kind of app it is.
+private struct PickAppRow: View {
+    let item: AppItem
+    let pick: ToggleItem
     let send: Send
 
     var body: some View {
         HStack(alignment: .center, spacing: Theme.Space.s) {
-            Text(verbatim: item.title)
-                .font(Theme.Typo.description)
-                .foregroundStyle(Theme.secondaryText)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .help(item.detail ?? "")
-            Toggle(isOn: Binding(get: { item.isOn }, set: { @MainActor _ in send(item.action) }), label: {
-                Text(verbatim: item.title)
-            })
-            .labelsHidden()
-            .toggleStyle(.switch)
-            .controlSize(.small)
-            .tint(Theme.accent)
-            .disabled(!item.enabled)
-            .accessibilityIdentifier(item.id)
+            PickLabel(item: item, pick: pick, send: send)
+            Spacer(minLength: Theme.Space.s)
+            if !item.status.isEmpty {
+                Text(verbatim: item.status)
+                    .font(Theme.Typo.body)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
         }
     }
 }
 
-private struct AppNoteLine: View {
-    let text: String
+private struct PickLabel: View {
+    let item: AppItem
+    let pick: ToggleItem
+    let send: Send
 
     var body: some View {
-        HStack(alignment: .top, spacing: 6) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .foregroundStyle(Theme.attention.symbol)
-                .accessibilityHidden(true)
-            Text(verbatim: text)
-                .font(Theme.Typo.caption)
-                .foregroundStyle(Theme.secondaryText)
-                .fixedSize(horizontal: false, vertical: true)
+        CheckboxControl(item: pick, send: send) {
+            HStack(alignment: .center, spacing: Theme.Space.s) {
+                AppIcon(path: item.path, size: 20)
+                Text(verbatim: item.name)
+                    .font(Theme.Typo.body)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
         }
     }
 }
 
-/// A zone that can be chosen with one click: a radio mark, the city, the zone and its offset, and
-/// the time there now.
+/// Apps offered to be added on a page (the Overview's suggestions): two to a line.
+struct CheckboxGrid: View {
+    let apps: [AppItem]
+    let send: Send
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)],
+                  alignment: .leading, spacing: Theme.Space.s) {
+            ForEach(apps) { app in
+                if let pick = app.isPicked {
+                    PickLabel(item: app, pick: pick, send: send)
+                }
+            }
+        }
+    }
+}
+
+// MARK: Time zones
+
+/// A zone that can be chosen with one click: the city and its offset, the time there, and a
+/// checkmark on the chosen one.
 private struct ZoneRow: View {
     let item: ZoneItem
     let send: Send
 
     var body: some View {
         Button(action: { send(item.action) }, label: {
-            HStack(spacing: Theme.Space.s - 2) {
-                Image(systemName: item.selected ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 15))
-                    .foregroundStyle(item.selected ? Theme.accent : Theme.secondaryText)
-                    .frame(width: 18)
-                    .accessibilityHidden(true)
+            HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
                 Text(verbatim: item.title)
-                    .font(item.selected ? Theme.Typo.bodyEmphasis : Theme.Typo.body)
-                    .foregroundStyle(Theme.text)
-                Text(verbatim: item.detail)
-                    .font(Theme.Typo.caption)
-                    .foregroundStyle(Theme.secondaryText)
+                    .font(Theme.Typo.body)
+                    .foregroundStyle(.primary)
                     .lineLimit(1)
-                Spacer(minLength: Theme.Space.xs)
+                Text(verbatim: item.detail)
+                    .font(Theme.Typo.description)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                Spacer(minLength: Theme.Space.s)
                 if let zone = item.zone {
-                    ZoneTime(zone: zone, font: Theme.Typo.clockSmall)
-                        .foregroundStyle(Theme.text)
+                    ZoneTime(zone: zone)
+                        .font(Theme.Typo.body)
+                        .foregroundStyle(.secondary)
                 }
+                Image(systemName: "checkmark")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Color.accentColor)
+                    .opacity(item.selected ? 1 : 0)
+                    .accessibilityHidden(true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
@@ -404,55 +520,111 @@ private struct ZoneRow: View {
     }
 }
 
+// MARK: Checks
+
+/// One line of a check: its symbol and short title, the state word where the symbol is ambiguous,
+/// and the explanation and its button, behind a chevron when the model folds them.
 private struct CheckRow: View {
     let item: CheckLine
     let send: Send
+    @State private var open = false
 
-    static func tone(_ mark: CheckLine.Mark) -> Tone {
-        switch mark {
-        case .pass, .done: return .good
-        case .fail: return .problem
-        case .unknown, .attention: return .attention
-        case .skipped, .info, .todo: return .neutral
-        }
-    }
-
-    private var symbol: String {
+    /// The state in a word, only where the symbol alone does not say it.
+    private var showsWord: Bool {
         switch item.mark {
-        case .pass, .done: return "checkmark.circle.fill"
-        case .fail: return "xmark.octagon.fill"
-        case .unknown: return "questionmark.circle.fill"
-        case .skipped: return "minus.circle"
-        case .info: return "info.circle"
-        case .attention: return "exclamationmark.triangle.fill"
-        case .todo: return "clock"
+        case .unknown, .skipped, .todo: return true
+        case .pass, .fail, .attention, .info, .done: return false
         }
     }
+
+    private var folds: Bool { item.expandable && (item.detail != nil || item.action != nil) }
 
     var body: some View {
-        let tone = CheckRow.tone(item.mark)
-        HStack(alignment: .top, spacing: Theme.Space.s - 2) {
-            Image(systemName: symbol)
-                .font(.system(size: 14))
-                .foregroundStyle(Theme.tone(tone).symbol)
-                .frame(width: 18, height: 18)
-                .accessibilityHidden(true)
-            TitleAndCaption(title: item.text, caption: item.detail)
-                .textSelection(.enabled)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            // The mark in words: a note needs none (its symbol says it), every other line has one.
-            if item.mark != .info {
-                StatusTag(text: item.markText, tone: tone)
+        VStack(alignment: .leading, spacing: 6) {
+            if folds {
+                Button(action: { withAnimation(.easeInOut(duration: 0.15)) { open.toggle() } }, label: {
+                    HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
+                        title
+                        Spacer(minLength: Theme.Space.s)
+                        word
+                        Chevron(open: open)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                })
+                .buttonStyle(.plain)
+                .accessibilityIdentifier(item.id)
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
+                    title
+                    Spacer(minLength: Theme.Space.s)
+                    word
+                    if let action = item.action {
+                        ActionButton(item: action, send: send)
+                            .fixedSize()
+                    }
+                }
             }
-            if let action = item.action {
+            if !folds || open {
+                if let detail = item.detail {
+                    Text(verbatim: detail)
+                        .font(Theme.Typo.description)
+                        .foregroundStyle(.secondary)
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: Theme.textWidth, alignment: .leading)
+                        .padding(.leading, Theme.symbolColumn + Theme.Space.s)
+                }
+            }
+            if folds && open, let action = item.action {
                 ActionButton(item: action, send: send)
-                    .controlSize(.small)
+                    .fixedSize()
+                    .padding(.leading, Theme.symbolColumn + Theme.Space.s)
             }
         }
-        .accessibilityElement(children: .combine)
+    }
+
+    private var title: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
+            Image(systemName: Theme.symbol(item.mark))
+                .font(Theme.Typo.rowSymbol)
+                .foregroundStyle(Theme.color(Theme.tone(item.mark)))
+                .frame(width: Theme.symbolColumn)
+            Text(verbatim: item.text)
+                .font(Theme.Typo.body)
+                .foregroundStyle(.primary)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: "\(item.markText): \(item.text)"))
     }
+
+    @ViewBuilder
+    private var word: some View {
+        if showsWord {
+            Text(verbatim: item.markText)
+                .font(Theme.Typo.description)
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+        }
+    }
 }
+
+/// The chevron of a row that folds something away: right when closed, down when open.
+struct Chevron: View {
+    let open: Bool
+
+    var body: some View {
+        Image(systemName: "chevron.right")
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(.tertiary)
+            .rotationEffect(.degrees(open ? 90 : 0))
+            .accessibilityHidden(true)
+    }
+}
+
+// MARK: Search, values, progress
 
 private struct SearchRow: View {
     let item: SearchItem
@@ -468,18 +640,22 @@ private struct SearchRow: View {
     }
 
     var body: some View {
-        HStack(spacing: Theme.Space.xs) {
+        HStack(alignment: .center, spacing: Theme.Space.s) {
             Image(systemName: "magnifyingglass")
-                .foregroundStyle(Theme.secondaryText)
+                .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
             TextField(item.placeholder, text: $text)
-                .textFieldStyle(.plain)
-                .font(Theme.Typo.body)
+                .textFieldStyle(.roundedBorder)
                 .accessibilityIdentifier(item.id)
+            if !text.isEmpty {
+                Button(action: { text = "" }, label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.tertiary)
+                })
+                .buttonStyle(.borderless)
+                .accessibilityHidden(true)
+            }
         }
-        .padding(.horizontal, Theme.Space.s - 2)
-        .frame(height: 30)
-        .background(RoundedRectangle(cornerRadius: Theme.Radius.small).fill(Theme.inset))
         .onChange(of: text) {
             if text != item.text { send(.setQuery(item.field, text)) }
         }
@@ -490,32 +666,53 @@ private struct SearchRow: View {
     }
 }
 
-/// A label and its value, as System Settings shows them: the label on the left, the value on
-/// the right; a value that names a zone has the time there beside it.
+/// A label and its value, as System Settings shows them: the label on the left, the value (and
+/// its second line) on the right, then its ⓘ and its buttons.
 private struct ValueRow: View {
     let item: ValueItem
+    let trailing: [ActionItem]
     let send: Send
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
+        HStack(alignment: .center, spacing: Theme.Space.s) {
             Text(verbatim: item.label)
                 .font(Theme.Typo.body)
-                .foregroundStyle(Theme.text)
-                .fixedSize(horizontal: true, vertical: false)
-            Spacer(minLength: Theme.Space.m)
-            Text(verbatim: item.value)
-                .font(Theme.Typo.body)
-                .foregroundStyle(Theme.secondaryText)
-                .multilineTextAlignment(.trailing)
-                .textSelection(.enabled)
+                .foregroundStyle(.primary)
                 .fixedSize(horizontal: false, vertical: true)
-            if let zone = item.zone {
-                ZoneTime(zone: zone, font: Theme.Typo.clockSmall)
-                    .foregroundStyle(Theme.text)
+                .layoutPriority(1)
+            Spacer(minLength: Theme.Space.m)
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(verbatim: item.value)
+                    .font(Theme.Typo.body)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.trailing)
+                    .monospacedDigit()
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let detail = item.detail {
+                    Text(verbatim: detail)
+                        .font(Theme.Typo.caption)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.trailing)
+                        .monospacedDigit()
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            if let info = item.info {
+                InfoButton(text: info, send: send)
             }
             if let action = item.action {
                 ActionButton(item: action, send: send)
-                    .controlSize(.small)
+                    .fixedSize()
+            }
+            if !trailing.isEmpty {
+                HStack(spacing: Theme.Space.s) {
+                    ForEach(trailing) { action in
+                        ActionButton(item: action, send: send)
+                    }
+                }
+                .fixedSize()
             }
         }
     }
@@ -525,13 +722,91 @@ private struct ProgressRow: View {
     let text: String
 
     var body: some View {
-        HStack(spacing: Theme.Space.s - 2) {
+        HStack(alignment: .center, spacing: Theme.Space.s) {
             ProgressView()
                 .controlSize(.small)
+                .frame(width: Theme.symbolColumn)
             Text(verbatim: text)
                 .font(Theme.Typo.body)
-                .foregroundStyle(Theme.secondaryText)
+                .foregroundStyle(.secondary)
         }
-        .frame(minHeight: 28)
+    }
+}
+
+// MARK: Folded rows
+
+/// A line that folds rows away (the Overview's Details, "Privacy Fixes · 5 of 6 applied", "7
+/// checks passed", What ZoneCloak Can't Hide): its label, its value and a chevron; a click opens
+/// the rows in place, in the same group, or does the line's action where it leads elsewhere. It
+/// starts as the model says (open when something in it wants attention) and follows it when that
+/// changes.
+private struct FoldRow: View {
+    let id: String
+    let label: String
+    let value: String
+    let tone: Tone
+    let rows: [WindowRow]
+    let startsOpen: Bool
+    let action: ActionItem?
+    let send: Send
+    @State private var open: Bool
+
+    init(id: String, label: String, value: String, tone: Tone, rows: [WindowRow], startsOpen: Bool, action: ActionItem?,
+         send: @escaping Send) {
+        self.id = id
+        self.label = label
+        self.value = value
+        self.tone = tone
+        self.rows = rows
+        self.startsOpen = startsOpen
+        self.action = action
+        self.send = send
+        _open = State(initialValue: startsOpen)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button(action: {
+                if let action = action {
+                    send(action.action)
+                } else {
+                    withAnimation(.easeInOut(duration: 0.15)) { open.toggle() }
+                }
+            }, label: {
+                HStack(alignment: .center, spacing: Theme.Space.s) {
+                    if tone != .neutral {
+                        ToneSymbol(tone: tone)
+                    }
+                    Text(verbatim: label)
+                        .font(Theme.Typo.body)
+                        .foregroundStyle(.primary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: Theme.Space.s)
+                    if !value.isEmpty {
+                        Text(verbatim: value)
+                            .font(Theme.Typo.body)
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                            .lineLimit(1)
+                    }
+                    Chevron(open: open && action == nil)
+                }
+                .rowPadding()
+                .contentShape(Rectangle())
+            })
+            .buttonStyle(.plain)
+            .disabled(action.map { !$0.enabled } ?? false)
+            .accessibilityIdentifier(action?.id ?? id)
+            if open && action == nil {
+                ForEach(rows) { row in
+                    Divider()
+                        .padding(.leading, Theme.Space.m)
+                    RowView(row: row, send: send)
+                }
+            }
+        }
+        .onChange(of: startsOpen) {
+            open = startsOpen
+        }
     }
 }
