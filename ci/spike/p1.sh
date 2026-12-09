@@ -278,3 +278,65 @@ p6() {
   } >"$data/p6-flags.txt" 2>&1
   verdict P6 PASS "the flags of countryd's cache and the eligibility files are recorded (runners run with SIP off: flags only)" data/p6-flags.txt
 }
+
+# P7  Pinning the lease: the primary service switched from DHCP to a manual configuration with the
+#     very address, mask and router DHCP gave. Does DHCP's record leave the dynamic store and
+#     ipconfig, does the Mac stay connected (and for how long was it not), and does switching back
+#     to DHCP get a lease again. Runs last: the job's results go out over this network.
+p7_state() { # INTERFACE SERVICE_ID  booleans of what an app can read of DHCP
+  local interface="$1" service="$2"
+  printf 'dynamic store has the DHCP entity: %s\n' "$(printf 'show State:/Network/Service/%s/DHCP\n' "$service" | scutil 2>/dev/null | grep -q 'Option_' && echo yes || echo no)"
+  printf 'ipconfig getoption gives DNS servers: %s\n' "$( [ -n "$(ipconfig getoption "$interface" domain_name_server 2>/dev/null)" ] && echo yes || echo no)"
+  printf 'ipconfig getpacket gives a packet: %s\n' "$( [ -n "$(ipconfig getpacket "$interface" 2>/dev/null)" ] && echo yes || echo no)"
+  printf 'global DNS has servers: %s\n' "$(printf 'show State:/Network/Global/DNS\n' | scutil 2>/dev/null | grep -q 'ServerAddresses' && echo yes || echo no)"
+}
+
+p7_online() { curl -s -o /dev/null -m 5 -I https://github.com && echo yes || echo no; }
+
+p7() {
+  local interface service name address mask router dns waited outage_start outage=0 back
+  interface="$(p1_interface)"
+  service="$(printf 'show State:/Network/Global/IPv4\n' | scutil 2>/dev/null | awk '$1 == "PrimaryService" { print $3 }')"
+  name="$(/usr/sbin/networksetup -listnetworkserviceorder 2>/dev/null | awk -v dev="$interface" '
+    /^\([0-9*]+\) / { sub(/^\([0-9*]+\) /, ""); current = $0 }
+    index($0, "Device: " dev ")") { print current; exit }')"
+  address="$(ipconfig getifaddr "$interface" 2>/dev/null)"
+  mask="$(ipconfig getoption "$interface" subnet_mask 2>/dev/null)"
+  router="$(ipconfig getoption "$interface" router 2>/dev/null)"
+  dns="$(ipconfig getoption "$interface" domain_name_server 2>/dev/null)"
+  if [ -z "$name" ] || [ -z "$address" ] || [ -z "$mask" ] || [ -z "$router" ]; then
+    verdict P7 INCONCLUSIVE "the primary service's lease could not be read" ; return 0
+  fi
+  {
+    echo "== with DHCP"; p7_state "$interface" "$service"; echo "online: $(p7_online)"
+    echo "setmanual: $(sudo -n /usr/sbin/networksetup -setmanual "$name" "$address" "$mask" "$router" 2>&1 && echo ok)"
+    # Without DHCP the service has no DNS servers of its own: the router's address, as the fix
+    # would set when the router answers DNS, else the servers DHCP gave (kept for this test only).
+    echo "setdnsservers: $(sudo -n /usr/sbin/networksetup -setdnsservers "$name" "${dns:-$router}" 2>&1 && echo ok)"
+    outage_start=$SECONDS; waited=0
+    while [ "$(p7_online)" != yes ] && [ "$waited" -lt 30 ]; do sleep 1; waited=$(( waited + 1 )); done
+    outage=$(( SECONDS - outage_start ))
+    echo "online again after: ${outage}s"
+    sleep 5
+    echo "== pinned"; p7_state "$interface" "$service"; echo "online: $(p7_online)"
+    echo "same address: $( [ "$(ipconfig getifaddr "$interface" 2>/dev/null)" = "$address" ] && echo yes || echo no)"
+    echo "setdhcp: $(sudo -n /usr/sbin/networksetup -setdhcp "$name" 2>&1 && echo ok)"
+    echo "setdnsservers Empty: $(sudo -n /usr/sbin/networksetup -setdnsservers "$name" Empty 2>&1 && echo ok)"
+    waited=0
+    while [ -z "$(ipconfig getoption "$interface" router 2>/dev/null)" ] && [ "$waited" -lt 30 ]; do sleep 1; waited=$(( waited + 1 )); done
+    echo "lease again after: ${waited}s"
+    sleep 3
+    echo "== back on DHCP"; p7_state "$interface" "$service"; back="$(p7_online)"; echo "online: $back"
+    echo "same address: $( [ "$(ipconfig getifaddr "$interface" 2>/dev/null)" = "$address" ] && echo yes || echo no)"
+  } >"$data/p7-pin.txt" 2>&1
+  # Whatever happened above: DHCP and no DNS of our own.
+  sudo -n /usr/sbin/networksetup -setdhcp "$name" >/dev/null 2>&1
+  sudo -n /usr/sbin/networksetup -setdnsservers "$name" Empty >/dev/null 2>&1
+  if grep -A4 '^== pinned' "$data/p7-pin.txt" | grep -q 'dynamic store has the DHCP entity: no' \
+    && grep -A4 '^== pinned' "$data/p7-pin.txt" | grep -q 'ipconfig getoption gives DNS servers: no' \
+    && grep -A5 '^== pinned' "$data/p7-pin.txt" | grep -q '^online: yes' && [ "$back" = yes ]; then
+    verdict P7 PASS "with the lease pinned as a manual configuration, DHCP's record is gone from the dynamic store and ipconfig, the Mac stays online, and DHCP comes back" data/p7-pin.txt
+  else
+    verdict P7 FAIL "pinning the lease did not clear DHCP's record, or the Mac went offline (see p7-pin.txt)" data/p7-pin.txt
+  fi
+}

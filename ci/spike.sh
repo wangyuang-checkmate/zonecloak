@@ -1135,6 +1135,7 @@ for experiment in $experiments; do
     P4) p4 ;;
     P5) p5 ;;
     P6) p6 ;;
+    P7) p7 ;;
     *) skip "experiment $experiment" "not implemented yet" ;;
   esac
 done
