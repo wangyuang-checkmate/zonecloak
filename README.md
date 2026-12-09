@@ -2,7 +2,7 @@
 
 ZoneCloak 让整台 Mac 的系统时区跟随 VPN 出口。新打开的应用，以及绝大多数正在运行的应用（连已经打开的网页在内），当场就看到出口所在的时区；少数只在启动时读一次时区的程序要重启一次，窗口会把受保护应用里的这些列出来。VPN 断开、出口还没有核实，或者出口换了地区时，它先把你指定的应用冻结（暂停它们的进程：不退出、不丢数据，它们自己的进程也不再发出任何请求），核实无误后再让它们继续。围绕 VPN 出口，它还逐项检查、修复这台 Mac 让其他应用看到的东西：定位服务、系统记下的城市、电脑名称、绕开隧道的 IPv6 和 DNS 等；修不了的如实列出。
 
-> **当前版本：0.4.1（预发布）。** 0.4.0 起 ZoneCloak 自己更新（见“自动更新”）：装着 0.4.0 的话，0.4.1 会自己装上，不用做任何事。0.4.1 修掉了误报的登录项提醒和 IPv6 那一行的灰色“等待中”，DNS 探测和更新检查不再离开隧道，主机名和首选语言里的地区也跟着处理（见发布说明）。从 0.3.x 或更早的版本更新，仍要粘贴一次下面的安装命令。
+> **当前版本：0.4.2（预发布）。** 0.4.0 起 ZoneCloak 自己更新（见“自动更新”）：装着 0.4.0 或 0.4.1 的话，0.4.2 会自己装上，不用做任何事。0.4.2 是新外观（新图标、重新设计的窗口、“关于 ZoneCloak”），不再误报“后台任务不见了”（真不见了时点一下“恢复后台任务”即可），打开窗口时也不再弹出没有说明的本地网络提示（见发布说明）。从 0.3.x 或更早的版本更新，仍要粘贴一次下面的安装命令。
 >
 > 0.3 换了做法。0.2 版在启动时把时区交给单个应用：只有经 ZoneCloak 启动的应用带着目标时区，应用自己也能看出时区被改过。0.3 由一个系统助手直接设定系统时区：无论应用怎么打开，读到的都是同一个系统时区，进程里没有任何时区变量。改系统时区需要管理员权限，所以安装时会用 `sudo` 询问一次密码。
 >
@@ -21,7 +21,7 @@ ZoneCloak 让整台 Mac 的系统时区跟随 VPN 出口。新打开的应用，
 打开“终端”，粘贴这一行（不要加 `sudo`：安装器以你自己的身份运行，需要时自己调用 `sudo`）：
 
 ```bash
-curl -fsSL https://github.com/wangyuang-checkmate/zonecloak/releases/download/v0.4.1/install.sh | bash
+curl -fsSL https://github.com/wangyuang-checkmate/zonecloak/releases/download/v0.4.2/install.sh | bash
 ```
 
 安装器会做这些事（想先看再跑，就把脚本下载下来读一遍；用 `bash install.sh --dry-run` 运行，它只列出要做的事，不做任何改动）：
@@ -50,10 +50,10 @@ curl -fsSL https://github.com/wangyuang-checkmate/zonecloak/releases/download/v0
 卸载：
 
 ```bash
-curl -fsSL https://github.com/wangyuang-checkmate/zonecloak/releases/download/v0.4.1/uninstall.sh | bash
+curl -fsSL https://github.com/wangyuang-checkmate/zonecloak/releases/download/v0.4.2/uninstall.sh | bash
 ```
 
-卸载器先请系统助手把它改过的东西逐一改回原样（各项修复，然后系统时区；受保护的应用在这期间冻结着，之后解冻），再删除系统助手、它的数据、授权规则、App、后台项和状态目录。有哪一项没能改回，卸载器就什么都不删，并说明是哪一项；这时能改回的（通常包括系统时区）都已改回，保护也已关闭。查看之后可以重新运行，或加 `--force` 照样删除（那一项保持现状），经管道运行时写成 `curl -fsSL https://github.com/wangyuang-checkmate/zonecloak/releases/download/v0.4.1/uninstall.sh | bash -s -- --force`。加 `--dry-run` 只列出要做的事。
+卸载器先请系统助手把它改过的东西逐一改回原样（各项修复，然后系统时区；受保护的应用在这期间冻结着，之后解冻），再删除系统助手、它的数据、授权规则、App、后台项和状态目录。有哪一项没能改回，卸载器就什么都不删，并说明是哪一项；这时能改回的（通常包括系统时区）都已改回，保护也已关闭。查看之后可以重新运行，或加 `--force` 照样删除（那一项保持现状），经管道运行时写成 `curl -fsSL https://github.com/wangyuang-checkmate/zonecloak/releases/download/v0.4.2/uninstall.sh | bash -s -- --force`。加 `--dry-run` 只列出要做的事。
 
 请直接用上面的命令卸载，不要先把 App 拖进废纸篓：那样系统助手还在运行，ZoneCloak 却不再向它报告，受保护的应用会一直冻结着；之后再运行卸载命令，ZoneCloak 在你自己账户里改过的地区格式也没法自动改回，要到“系统设置 > 通用 > 语言与地区”里自己改。
 
@@ -123,7 +123,7 @@ ZoneCloak 不伪造定位，不改 IP，不是反取证工具。
 
 | 系统 | 状态 |
 |---|---|
-| macOS 15.8、26.7、27.0.1 | 每次完整运行都跑一遍端到端：先装已发布的 0.4.0 并设好受保护的应用，再把本次构建的安装脚本像 README 那样经管道交给 bash 来更新（发布的就是这一份，压缩包由本地提供）；受保护的应用在系统助手的记录里原样保留；在同一台 Mac 上起两个 mihomo 内核（一个当节点、直接出网，一个是开 TUN、全局模式经这个节点的客户端内核，假 IP DNS），并把系统 DNS 手动指到隧道里，出口经节点核实后系统时区跟过去；系统助手的自检结果出现在“自检”页；客户端内核停止后受保护的应用（一个测试用的应用和 Safari，含它的网页进程）在 1 秒内全部冻结，冻结期间新打开的受保护应用一出现就被冻结，内核回来、出口重新核实后解冻；换节点时先冻结、核实后解冻；用测试钩子模拟注销（与系统的注销通知走同一段代码，没有真的注销）：解冻，会话继续后再冻结；管理员授权规则用测试程序实测（给对密码放行，没有批准或密码错误都拒绝，批准不被缓存；窗口里点按钮的整条批准流程只能真实点击，CI 上没有跑）；最后以管道方式运行本次构建的卸载脚本：系统时区改回原样（其他账户读得到），系统助手、规则、App、后台项都不留。窗口的五页以中文和英文各画一遍，环境检查在没有 VPN 的托管 Mac 上逐项判定。**更新**：用 runner 上现做的测试信任根（只有 root 能启用，窗口里亮红字），把同一份构建打成更高版本的包，经一个本机的“GitHub”替身走完检查、下载、系统助手校验、替换、新版本应答，受保护的应用全程冻结；反例逐一被拒：篡改的包、另一个构件的证明、拿新版本的名字装旧版本或开发版、只坏一个签名（信封的密钥、信封内容、证书的签发者）、暂存时的符号链接和硬链接、重定向到名单外的主机；新系统助手起不来时退回原版本；已发布的 0.4.0 用它自己的更新器装上本次构建（0.4.1 起），新的后台任务由 launchd 拉起、没有登录项提醒。**登录项**：关掉开机任务再手动打开 App 时出现提醒，只把开关打开后两分钟内 launchd 的任务接手、提醒消失。**隧道外不探测**：DNS 指向隧道外时抓包 75 秒，没有一条探测查询。**主机名与首选语言**：修复后主机名是通用名、首选语言的地区换成出口国家（内置浏览器报告的语言随之改变），卸载后都回到原样。用 App 内置的校验器（只认正式信任）核对已发布的 0.3.1 压缩包和 GitHub 为它签发的真实证明。**Mullvad**：用官方安装包装上 Mullvad，核对识别、守护进程的归属、未连接和阻断状态下的冻结与建议、未连接时它的 DNS 不算经过 VPN。发布之后，另在 macOS 27 上按 README 的原样命令全新安装和卸载一次 |
+| macOS 15.8、26.7、27.0.1 | 每次完整运行都跑一遍端到端：先装已发布的 0.4.1 并设好受保护的应用，再把本次构建的安装脚本像 README 那样经管道交给 bash 来更新（发布的就是这一份，压缩包由本地提供）；受保护的应用在系统助手的记录里原样保留；在同一台 Mac 上起两个 mihomo 内核（一个当节点、直接出网，一个是开 TUN、全局模式经这个节点的客户端内核，假 IP DNS），并把系统 DNS 手动指到隧道里，出口经节点核实后系统时区跟过去；系统助手的自检结果出现在“自检”页；客户端内核停止后受保护的应用（一个测试用的应用和 Safari，含它的网页进程）在 1 秒内全部冻结，冻结期间新打开的受保护应用一出现就被冻结，内核回来、出口重新核实后解冻；换节点时先冻结、核实后解冻；用测试钩子模拟注销（与系统的注销通知走同一段代码，没有真的注销）：解冻，会话继续后再冻结；管理员授权规则用测试程序实测（给对密码放行，没有批准或密码错误都拒绝，批准不被缓存；窗口里点按钮的整条批准流程只能真实点击，CI 上没有跑）；最后以管道方式运行本次构建的卸载脚本：系统时区改回原样（其他账户读得到），系统助手、规则、App、后台项都不留。窗口的五页以中文和英文各画一遍，环境检查在没有 VPN 的托管 Mac 上逐项判定。**更新**：用 runner 上现做的测试信任根（只有 root 能启用，窗口里亮红字），把同一份构建打成更高版本的包，经一个本机的“GitHub”替身走完检查、下载、系统助手校验、替换、新版本应答，受保护的应用全程冻结；反例逐一被拒：篡改的包、另一个构件的证明、拿新版本的名字装旧版本或开发版、只坏一个签名（信封的密钥、信封内容、证书的签发者）、暂存时的符号链接和硬链接、重定向到名单外的主机；新系统助手起不来时退回原版本；已发布的 0.4.1 用它自己的更新器装上本次构建，手动再打开一次也没有“后台任务不见了”，新的后台任务由 launchd 拉起、没有登录项提醒。**登录项**：关掉开机任务再手动打开 App 时出现提醒，只把开关打开后两分钟内 launchd 的任务接手、提醒消失。**隧道外不探测**：DNS 指向隧道外时抓包 75 秒，没有一条探测查询。**主机名与首选语言**：修复后主机名是通用名、首选语言的地区换成出口国家（内置浏览器报告的语言随之改变），卸载后都回到原样。用 App 内置的校验器（只认正式信任）核对已发布的 0.3.1 压缩包和 GitHub 为它签发的真实证明。**Mullvad**：用官方安装包装上 Mullvad，核对识别、守护进程的归属、未连接和阻断状态下的冻结与建议、未连接时它的 DNS 不算经过 VPN。发布之后，另在 macOS 27 上按 README 的原样命令全新安装和卸载一次 |
 | 更高的版本（含 27.3） | CI 没有对应的机器，以你 Mac 上的实际情况为准 |
 
 Mullvad 连接着的状态没有在 CI 上测过（没有账号）。连接着仍有不对的地方时，“自检 > 拷贝报告”里有一段不含隐私的 Mullvad 诊断。
@@ -144,7 +144,7 @@ Mullvad 连接着的状态没有在 CI 上测过（没有账号）。连接着�
 - 安装命令从本仓库的 Release 下载；压缩包由 GitHub Actions 从对应的提交构建，带构建来源证明。脚本内置的 SHA-256 只能发现下载损坏，不能防篡改；想核实来源，把压缩包下载下来后执行：
 
   ```bash
-  gh attestation verify ZoneCloak-0.4.1-x27.zip --repo wangyuang-checkmate/zonecloak
+  gh attestation verify ZoneCloak-0.4.2-x27.zip --repo wangyuang-checkmate/zonecloak
   ```
 - 应用是 ad-hoc 签名、未公证的。用 `curl` 安装的文件不带隔离属性，所以不会经过 Gatekeeper 的检查；信任来自这个仓库和它的构建记录。
 - 系统助手以 root 运行，所以它的门窄：它只接受安装时登记的那一份 App（按代码散列）在你的账户里发来的请求；没有管理员批准时，ZoneCloak 只能提交测得的出口，不能指定时区；更改保护（受保护的应用、总开关、手动时区、重新跟随）每次都要管理员批准。例外是注销、重启或关机开始时：ZoneCloak 不经批准就让系统助手暂停冻结（每次最多 3 分钟），好让应用正常退出，这期间系统助手也不接受新的出口。
@@ -217,7 +217,7 @@ installs an archive only if its Sigstore provenance shows it was built by this r
 workflow on `main`, it is a release and it is newer; a failed swap is rolled back. Updating from 0.3.x
 to 0.4.0 still takes the install command once.
 One account per Mac. A copy opened from the downloaded archive is not installed: its window says
-so and shows the install command, changes nothing until it is installed, and then quits by itself so that the installed ZoneCloak takes over. Version 0.4.1 is a prerelease,
+so and shows the install command, changes nothing until it is installed, and then quits by itself so that the installed ZoneCloak takes over. Version 0.4.2 is a prerelease,
 verified end to end on hosted runners with macOS 15.8, 26.7 and 27.0.1 (SIP off) with a real proxy
 node and a TUN client core; on a Mac with SIP on, the self-test and the overview say what works
 there. Requirements: Apple silicon, macOS 15 or later, an administrator account. See
