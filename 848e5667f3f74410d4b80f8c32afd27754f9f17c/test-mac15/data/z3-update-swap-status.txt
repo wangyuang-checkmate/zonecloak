@@ -1,2 +1,0 @@
-172	Installing 9.0.0… Protected apps pause for some seconds
-175	Updated to 9.0.0
