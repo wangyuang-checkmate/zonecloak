@@ -4,6 +4,7 @@ import FoundationXML
 #endif
 @testable import ZCCore
 
+/// The shipped icon (`IconArt.shipped`, the refined cloak since 0.4.2) as the app draws it.
 final class IconArtTests: XCTestCase {
 
     private func extent(_ shape: IconArt.Shape) -> (minX: Double, minY: Double, maxX: Double, maxY: Double) {
@@ -50,7 +51,10 @@ final class IconArtTests: XCTestCase {
             }
         }
         XCTAssertFalse(IconArt.items(.app(pixels: 1024)).contains { $0.erases }, "the app icon is opaque where it is painted")
-        XCTAssertTrue(IconArt.items(.template).contains { $0.erases }, "the hand under the cloak is cut out of the menu-bar image")
+        // The classic glyph cuts the hand under the cloak out of the menu-bar image; the shipped
+        // one (A) keeps it apart with the veil's clip and needs no eraser.
+        XCTAssertTrue(IconArt.items(.template, concept: .classic).contains { $0.erases })
+        XCTAssertFalse(IconArt.items(.template).contains { $0.erases })
     }
 
     func testTheMenuBarImageHasOneColourAndNoPlate() {
@@ -94,10 +98,10 @@ final class IconArtTests: XCTestCase {
             XCTAssertTrue(svg.hasPrefix("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"256\""))
             let parser = XMLParser(data: Data(svg.utf8))
             XCTAssertTrue(parser.parse(), "\(variant): \(String(describing: parser.parserError))")
-            let shapes = svg.components(separatedBy: "<rect x=").count - 1 + svg.components(separatedBy: "<circle cx=").count - 1
-                + svg.components(separatedBy: "<line ").count - 1
-            // Every clip circle is a circle too.
-            XCTAssertEqual(shapes, items.count + items.map(\.clip.count).reduce(0, +), "\(variant)")
+            let shapes = ["<rect x=", "<circle cx=", "<line ", "<path d="].map { svg.components(separatedBy: $0).count - 1 }.reduce(0, +)
+            // Every clip circle is a circle too, and every clip outline a path.
+            let clips = items.map { $0.clip.count + ($0.clipPath == nil ? 0 : 1) }.reduce(0, +)
+            XCTAssertEqual(shapes, items.count + clips, "\(variant)")
         }
     }
 

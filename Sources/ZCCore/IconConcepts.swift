@@ -25,8 +25,10 @@ extension IconArt {
         case fullBleed = "full-bleed"
     }
 
-    /// The concept the app draws. Changing it is the user's choice.
-    public static let shipped = Concept.classic
+    /// The concept the app draws: the app icon on its plate, the menu-bar template and, for
+    /// macOS 26 and later, the layers of the Icon Composer document. Changing it is the user's
+    /// choice (0.4.2: the refined cloak).
+    public static let shipped = Concept.refinedCloak
 
     /// Where the mark of a full-bleed icon stays: the central 80 % of the canvas.
     public static let safeArea = (min: 0.1 * canvas, max: 0.9 * canvas)
@@ -74,6 +76,12 @@ extension IconArt {
                 var cut = item.scaled(factor)
                 cut.clipPath = plateOutline
                 out.append(cut)
+            }
+            if pixels > 32 {
+                // A fine light edge inside the plate, so it keeps its shape on a dark background.
+                out.append(Item(.stroke(plateOutline, width: 6), .linear(from: Point(512, 100), to: Point(512, 924),
+                                                                         stops: [Stop(0, Color(0xFFFFFF, alpha: 0.28)), Stop(1, Color(0xFFFFFF, alpha: 0.06))]),
+                                layer: .background, clipPath: plateOutline))
             }
             return out + art.foreground.map { $0.scaled(factor) }
         }
@@ -184,82 +192,201 @@ extension IconArt {
 
     // MARK: A. Refined cloak
 
+    /// The colours of the refined cloak, which are also the brand's (see `BrandPalette`).
+    enum Cloak {
+        /// The tile's gradient, from its lit top left corner to its deep lower right.
+        static let tileTop = Color(0x5574FF)
+        static let tileMiddle = Color(0x2F3CC2)
+        static let tileBottom = Color(0x161A5C)
+        /// Hands, ticks and the centre cap.
+        static let ink = Color(0x161A4F)
+        /// The dial: white at its top, a cool porcelain at its foot.
+        static let porcelain = Color(0xFFFFFF)
+        static let porcelainShade = Color(0xE1E6F5)
+        /// The veil's shadow on the dial.
+        static let veil = Color(0x141860)
+        /// The jewel in the centre cap.
+        static let accent = Color(0x6F8CFF)
+    }
+
+    /// A transparent copy of a colour: gradients fade to it, so that the fade does not pass
+    /// through grey.
+    static func clear(_ color: Color) -> Color {
+        var out = color
+        out.alpha = 0
+        return out
+    }
+
+    /// Stops that ease from `color` at `start` to nothing at 1, along a smoothstep curve: a fade
+    /// with no visible edge at either end, as a penumbra has.
+    static func penumbra(_ color: Color, from start: Double) -> [Stop] {
+        let steps = 6
+        var out = [Stop(0, color)]
+        for i in 0...steps {
+            let t = Double(i) / Double(steps)
+            let eased = 1 - t * t * (3 - 2 * t)
+            var shade = color
+            shade.alpha = color.alpha * eased
+            out.append(Stop(start + (1 - start) * t, shade))
+        }
+        return out
+    }
+
+    /// The dial's radius for a picture size. At 16 and 32 pixels it is chosen so that, on the
+    /// plate (made 824/1024 as large), the dial is 5 and 10 pixels in radius: whole pixels from a
+    /// centre that falls between pixels, so its outline is crisp at its four extremes.
+    static func cloakRadius(_ d: Detail) -> Double {
+        d.pick(tiny: 320 * canvas / 824, small: 320 * canvas / 824, medium: 352, full: 340)
+    }
+
+    /// Where the veil is: the disc whose shadow falls on the dial's right part. It is a little
+    /// smaller than the dial and passes just right of the centre, so the pivot stays in the light.
+    static func cloakVeil(_ dial: Circle, clearing gap: Double = 0.1) -> Circle {
+        let r = dial.radius
+        return Circle(center: Point(dial.center.x + (gap + 0.92) * r, dial.center.y - 0.06 * r), radius: 0.92 * r)
+    }
+
     static func refinedCloak(_ d: Detail) -> Art {
         let c = middle
-        let r = d.pick(tiny: 380.0, small: 368, medium: 350, full: 340)
-        let ink = Color(0x161A4F)
-        var background = [Item(tile, .linear(angle: 165, stops: [Stop(0, Color(0x4A68FF)), Stop(0.52, Color(0x2B36B5)), Stop(1, Color(0x11134A))]),
+        let r = cloakRadius(d)
+        let ink = Cloak.ink
+        var background = [Item(tile, .linear(angle: 165, stops: [Stop(0, Cloak.tileTop), Stop(0.5, Cloak.tileMiddle), Stop(1, Cloak.tileBottom)]),
                                layer: .background)]
-        if d >= .medium { background.append(sheen(0.18)) }
+        if d >= .medium {
+            background.append(sheen(0.1))
+            // Light along the top edge of the tile, gone a third of the way down.
+            background.append(Item(tile, .linear(from: Point(c.x, 0), to: Point(c.x, 0.36 * canvas),
+                                                 stops: [Stop(0, Color(0xFFFFFF, alpha: 0.12)), Stop(0.35, Color(0xFFFFFF, alpha: 0.035)),
+                                                         Stop(1, Color(0xFFFFFF, alpha: 0))]), layer: .background))
+        }
 
         let dial = Circle(center: c, radius: r)
+        // Small, the veil keeps clear of the pivot, or the two run into one blot.
+        let veil = cloakVeil(dial, clearing: d.pick(tiny: 0.26, small: 0.2, medium: 0.1, full: 0.1))
         var fg: [Item] = []
-        fg.append(Item(.disc(dial), .linear(from: Point(c.x, c.y - r), to: Point(c.x, c.y + r),
-                                            stops: [Stop(0, Color(0xFFFFFF)), Stop(1, Color(0xDDE3F4))]),
-                       shadow: d >= .medium ? 28 : 0))
-        if d == .full {
-            for hour in 0..<12 {
-                let major = hour % 3 == 0
-                let degrees = Double(hour) * 30
-                fg.append(Item(.line(from: tip(c, degrees, r * (major ? 0.76 : 0.83)), to: tip(c, degrees, r * 0.89),
-                                     width: r * (major ? 0.05 : 0.026)), .solid(ink), opacity: major ? 0.9 : 0.55))
+        if d <= .small {
+            // Small, every part is a flat colour with a hard edge, and the veil stops a pixel short
+            // of the dial's edge: a white rim keeps the dial round against the tile. At 32 pixels
+            // the minute hand shows in the veil in a light tint; at 16 there is room for the hour
+            // hand only, kept clear of the veil.
+            let pixel = canvas / (824 / canvas) / Double(d == .tiny ? 16 : 32)
+            let width = d.pick(tiny: 1.5, small: 2.0, medium: 0, full: 0) * pixel
+            let hour = Shape.line(from: c, to: tip(c, 305, r * (d == .tiny ? 0.56 : 0.52)), width: width)
+            let minute = Shape.line(from: c, to: tip(c, 60, r * (d == .tiny ? 0.62 : 0.68)), width: width)
+            fg.append(Item(.disc(dial), .solid(Color(0xF7F8FD))))
+            fg.append(Item(hour, .solid(ink)))
+            if d == .small { fg.append(Item(minute, .solid(ink))) }
+            fg.append(Item(.disc(veil), .solid(Cloak.veil), clip: [Circle(center: c, radius: r - pixel)]))
+            if d == .small {
+                fg.append(Item(minute, .solid(Color(0x8E9BEA)), clip: [Circle(center: c, radius: r - pixel), veil]))
             }
-        } else if d == .medium {
-            for hour in stride(from: 0, to: 12, by: 3) {
-                fg.append(Item(.line(from: tip(c, Double(hour) * 30, r * 0.74), to: tip(c, Double(hour) * 30, r * 0.86),
-                                     width: r * 0.07), .solid(ink), opacity: 0.9))
-            }
+            // At sixteen pixels the hand's round end is the pivot: a cap would run into the veil.
+            if d == .small { fg.append(Item(.disc(Circle(center: c, radius: width * 0.8)), .solid(ink))) }
+            return Art(background: background, foreground: fg)
         }
-        let width = d.pick(tiny: 0.27, small: 0.17, medium: 0.11, full: 0.085) * r
-        let hour = Shape.line(from: c, to: tip(c, 305, r * 0.5), width: width * 1.1)
-        let minute = Shape.line(from: c, to: tip(c, 60, r * 0.72), width: width)
+
+        // The dial: porcelain, lit from above, a little darker towards its rim as a dish is.
+        fg.append(Item(.disc(dial), .linear(from: Point(c.x, c.y - r), to: Point(c.x, c.y + r),
+                                            stops: [Stop(0, Cloak.porcelain), Stop(0.55, Color(0xF2F4FB)), Stop(1, Cloak.porcelainShade)]),
+                       shadow: 28))
+        fg.append(Item(.disc(dial), .radial(center: c, radius: r, stops: [
+            Stop(0, clear(Cloak.ink)), Stop(0.8, clear(Cloak.ink)), Stop(0.94, Color(0x161A4F, alpha: 0.035)), Stop(1, Color(0x161A4F, alpha: 0.09)),
+        ])))
+
+        // Ticks: the quarters long and dark, the other hours short and lighter.
+        var ticks: [Shape] = []
+        let hours = d == .full ? Array(0..<12) : [0, 3, 6, 9]
+        for hour in hours {
+            let major = hour % 3 == 0
+            let degrees = Double(hour) * 30
+            let inner = major ? d.pick(tiny: 0, small: 0, medium: 0.72, full: 0.75) : 0.81
+            let width = major ? d.pick(tiny: 0, small: 0, medium: 0.07, full: 0.052) : 0.026
+            let tick = Shape.line(from: tip(c, degrees, r * inner), to: tip(c, degrees, r * 0.87), width: r * width)
+            ticks.append(tick)
+            fg.append(Item(tick, .solid(ink), opacity: major ? 1 : 0.42))
+        }
+
+        // The hands at ten past ten: the hour hand short and heavy, the minute hand long and lean.
+        let base = d.pick(tiny: 0, small: 0, medium: 0.1, full: 0.08) * r
+        let hour = Shape.line(from: c, to: tip(c, 305, r * 0.5), width: base * 1.18)
+        let minute = Shape.line(from: c, to: tip(c, 60, r * 0.73), width: base * 0.86)
         fg.append(Item(hour, .solid(ink)))
         fg.append(Item(minute, .solid(ink)))
 
-        // The veil: the shadow of a disc a little smaller than the dial, in front of its right part.
-        let veil = Circle(center: Point(c.x + 1.02 * r, c.y - 0.06 * r), radius: 0.92 * r)
-        let soft = d.pick(tiny: 0.0, small: 0.0, medium: 0.03, full: 0.06) * r
+        // The veil: the shadow of the disc, with a soft edge that eases out.
+        let soft = d.pick(tiny: 0, small: 0, medium: 0.05, full: 0.075) * r
         let outer = veil.radius + soft
-        // Small, a dark veil would melt into the dark tile and leave a white crescent; there it
-        // is a mid tone, so the dial stays round.
-        let shadow = d <= .small ? Color(0x6F7CD6) : Color(0x0E1240, alpha: 0.9)
-        func faded(_ color: Color) -> Color {
-            var clear = color
-            clear.alpha = 0
-            return clear
+        let umbra = (veil.radius - soft) / outer
+        fg.append(Item(.disc(Circle(center: veil.center, radius: outer)),
+                       .radial(center: veil.center, radius: outer, stops: [Stop(0, Color(0x0E1150, alpha: 0.93))] + penumbra(Color(0x12165A, alpha: 0.92), from: umbra).dropFirst()),
+                       clip: [dial]))
+        // Under the veil the minute hand and the ticks are ghosts of themselves: the time is
+        // there, not shown. Their light fades with the shadow's edge, so they do not end in a step.
+        let ghost = Paint.radial(center: veil.center, radius: outer, stops: [Stop(0, Color(0xFFFFFF, alpha: 0.26))] + penumbra(Color(0xFFFFFF, alpha: 0.26), from: umbra).dropFirst())
+        let shaded = [Circle(center: veil.center, radius: outer)]
+        fg.append(Item(minute, ghost, clip: [dial] + shaded))
+        for tick in ticks {
+            fg.append(Item(tick, ghost, clip: [dial] + shaded, opacity: 0.8))
         }
-        fg.append(Item(.disc(Circle(center: veil.center, radius: outer)), .radial(center: veil.center, radius: outer, stops: [
-            Stop(0, shadow), Stop((veil.radius - soft) / outer, shadow), Stop(1, soft > 0 ? faded(shadow) : shadow),
-        ]), clip: [dial]))
-        // Under the veil the minute hand is a ghost of itself: the time is there, not shown.
-        if d >= .medium {
-            fg.append(Item(minute, .solid(Color(0xFFFFFF)), clip: [dial, Circle(center: veil.center, radius: veil.radius - soft)], opacity: 0.3))
-        }
-        fg.append(Item(.disc(Circle(center: c, radius: width * 0.95)), .solid(ink)))
-        if d >= .medium {
-            fg.append(Item(.disc(Circle(center: c, radius: width * 0.38)), .solid(Color(0x5B7BFF))))
-            // A fine rim keeps the whole dial round where the veil darkens it.
-            fg.append(Item(.ring(Circle(center: c, radius: r - r * 0.012), width: r * 0.024), .solid(Color(0xFFFFFF)), opacity: 0.55))
-        }
+
+        // The rim: a bevel lit at the top, so the dial stays round where the veil darkens it.
+        fg.append(Item(.ring(Circle(center: c, radius: r - r * 0.011), width: r * 0.022),
+                       .linear(from: Point(c.x, c.y - r), to: Point(c.x, c.y + r),
+                               stops: [Stop(0, Color(0xFFFFFF, alpha: 0.95)), Stop(1, Color(0xB9C3EA, alpha: 0.75))])))
+
+        // The centre cap, with a jewel in the accent colour.
+        fg.append(Item(.disc(Circle(center: c, radius: base * 0.98)), .solid(ink)))
+        fg.append(Item(.disc(Circle(center: c, radius: base * 0.4)), .radial(center: Point(c.x - base * 0.12, c.y - base * 0.14), radius: base * 0.5,
+                                                                              stops: [Stop(0, Color(0xA9BBFF)), Stop(1, Cloak.accent)])))
         return Art(background: background, foreground: fg)
     }
 
+    /// The outline a round-ended line from `a` to `b` covers when it is `radius` either side of
+    /// its axis: two straight sides and two half circles (each two cubic quarters).
+    static func capsule(from a: Point, to b: Point, radius w: Double) -> Path {
+        let length = max(((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y)).squareRoot(), 1e-9)
+        let u = Point((b.x - a.x) / length, (b.y - a.y) / length)
+        let n = Point(-u.y, u.x)
+        let k = 0.5522847498 * w
+        func at(_ p: Point, _ along: Double, _ across: Double) -> Point {
+            Point(p.x + u.x * along + n.x * across, p.y + u.y * along + n.y * across)
+        }
+        return Path([
+            .move(at(a, 0, w)),
+            .line(at(b, 0, w)),
+            .cubic(at(b, k, w), at(b, w, k), at(b, w, 0)),
+            .cubic(at(b, w, -k), at(b, k, -w), at(b, 0, -w)),
+            .line(at(a, 0, -w)),
+            .cubic(at(a, -k, -w), at(a, -w, -k), at(a, -w, 0)),
+            .cubic(at(a, -w, k), at(a, -k, w), at(a, 0, w)),
+            .close,
+        ])
+    }
+
+    /// The menu-bar glyph, drawn on the grid of an 18-point image: one unit of `px` is a pixel at
+    /// 1x and two at 2x. The dial's outline is 1.5 pixels (3 at 2x) on a radius of 8 whole
+    /// pixels from a centre between pixels, and the hands have the outline's weight. The veil
+    /// fills the dial's right part; the minute hand runs on into it inside a channel a pixel wide
+    /// on either side, the way overlapping parts of a system symbol are kept apart. No eraser:
+    /// the channel is cut out of the veil's own clip.
     static func cloakTemplate() -> [Item] {
+        let px = canvas / 18
         let c = middle
-        let r = 404.0
         let ink = Color(0x000000)
-        let line = 92.0
-        let dial = Circle(center: c, radius: r)
-        let veil = Circle(center: Point(c.x + 1.02 * r, c.y - 0.06 * r), radius: 0.92 * r)
+        let line = 1.5 * px
+        let outer = 8 * px
+        let dial = Circle(center: c, radius: outer)
+        let veil = cloakVeil(Circle(center: c, radius: outer), clearing: 0.28)
+        let minuteTip = tip(c, 60, 5.0 * px)
+        let square = Path([.move(Point(0, 0)), .line(Point(canvas, 0)), .line(Point(canvas, canvas)), .line(Point(0, canvas)), .close])
+        var channel = square + capsule(from: c, to: minuteTip, radius: line / 2 + 1.0 * px)
+        channel.evenOdd = true
         return [
-            Item(.ring(Circle(center: c, radius: r - line / 2), width: line), .solid(ink)),
-            // The minute hand is dark on the open dial and cut out of the veil: one hand, two states.
-            Item(.line(from: c, to: tip(c, 60, r * 0.66), width: line * 0.9), .solid(ink)),
-            Item(.disc(veil), .solid(ink), clip: [dial]),
-            Item(.line(from: c, to: tip(c, 305, r * 0.5), width: line), .solid(ink)),
-            Item(.disc(Circle(center: c, radius: line * 0.85)), .solid(ink)),
-            Item(.line(from: tip(c, 60, r * 0.30), to: tip(c, 60, r * 0.66), width: line * 0.9), .solid(ink),
-                 clip: [dial, veil], erases: true),
+            Item(.ring(Circle(center: c, radius: outer - line / 2), width: line), .solid(ink)),
+            Item(.disc(veil), .solid(ink), clip: [dial], clipPath: channel),
+            Item(.line(from: c, to: tip(c, 305, 4.0 * px), width: line), .solid(ink)),
+            Item(.line(from: c, to: minuteTip, width: line), .solid(ink)),
+            Item(.disc(Circle(center: c, radius: 1.3 * px)), .solid(ink)),
         ]
     }
 

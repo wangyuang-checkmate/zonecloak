@@ -431,7 +431,7 @@ public enum IconArt {
     static let night = Color(0x141A4A)
     static let white = Color(0xFFFFFF)
 
-    /// The shipped icon (`Concept.classic`), on its plate.
+    /// The icon of 0.4.1 and earlier (`Concept.classic`), on its plate.
     static func classic(_ variant: Variant) -> [Item] {
         let centre = Point(canvas / 2, canvas / 2)
         switch variant {

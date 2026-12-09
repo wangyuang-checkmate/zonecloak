@@ -4,9 +4,9 @@ import FoundationXML
 #endif
 @testable import ZCCore
 
-/// The three new logo concepts: each one a full set (app icon at every size, full-bleed for the
-/// layered icons of macOS 26 and on a plate for macOS 15, and a menu-bar template), none of
-/// them shipped yet.
+/// The three logo concepts: each one a full set (app icon at every size, full-bleed for the
+/// layered icons of macOS 26 and on a plate for macOS 15, and a menu-bar template). The refined
+/// cloak (A) is the one that ships.
 final class IconConceptTests: XCTestCase {
     typealias Box = (minX: Double, minY: Double, maxX: Double, maxY: Double)
 
@@ -63,15 +63,19 @@ final class IconConceptTests: XCTestCase {
 
     // MARK: What ships
 
-    func testTheShippedIconIsStillTheClassicOne() {
-        XCTAssertEqual(IconArt.shipped, .classic)
+    func testTheShippedIconIsTheRefinedCloakOnItsPlate() {
+        // The user's choice: concept A. The app icon set (.icns, macOS 15) is drawn on the plate,
+        // the menu-bar item is A's template, and make-icon draws A when no concept is named.
+        XCTAssertEqual(IconArt.shipped, .refinedCloak)
         for pixels in sizes {
-            XCTAssertEqual(IconArt.items(.app(pixels: pixels)), IconArt.items(.app(pixels: pixels), concept: .classic, frame: .plate))
+            XCTAssertEqual(IconArt.items(.app(pixels: pixels)), IconArt.items(.app(pixels: pixels), concept: .refinedCloak, frame: .plate))
         }
-        XCTAssertEqual(IconArt.items(.template), IconArt.items(.template, concept: .classic))
-        for concept in concepts {
-            XCTAssertNotEqual(IconArt.items(.app(pixels: 1024)), IconArt.items(.app(pixels: 1024), concept: concept, frame: .plate))
+        XCTAssertEqual(IconArt.items(.template), IconArt.items(.template, concept: .refinedCloak))
+        for concept in IconArt.Concept.allCases where concept != .refinedCloak {
+            XCTAssertNotEqual(IconArt.items(.app(pixels: 1024)), IconArt.items(.app(pixels: 1024), concept: concept, frame: .plate), "\(concept)")
+            XCTAssertNotEqual(IconArt.items(.template), IconArt.items(.template, concept: concept), "\(concept)")
         }
+        XCTAssertEqual(IconArt.MakeIconArguments(["make-icon", "--out", "d"])?.concept, .refinedCloak)
     }
 
     func testAConceptIsNamedTheWayACommandLineWouldName() {
@@ -206,8 +210,103 @@ final class IconConceptTests: XCTestCase {
             if let first = erasing.firstIndex(of: true) {
                 XCTAssertTrue(erasing[first...].allSatisfy { $0 }, "\(label): erasers come last")
             }
-            XCTAssertNotEqual(items, IconArt.items(.template), "\(label): its own glyph")
+            XCTAssertNotEqual(items, IconArt.items(.template, concept: .classic), "\(label): its own glyph")
         }
+    }
+
+    // MARK: A, as shipped
+
+    /// The radius of the first disc an item list draws in the foreground: the dial.
+    private func dialRadius(_ items: [IconArt.Item]) -> Double? {
+        for item in items where item.layer == .foreground {
+            if case .disc(let circle) = item.shape { return circle.radius }
+        }
+        return nil
+    }
+
+    func testAtSixteenAndThirtyTwoPixelsTheDialOnThePlateIsWholePixels() {
+        // The centre falls between pixels; a radius of whole pixels puts the dial's left, right,
+        // top and bottom on pixel edges, so the outline is crisp where it is straightest.
+        for (pixels, radius) in [(16, 5.0), (32, 10.0)] {
+            let items = IconArt.items(.app(pixels: pixels), concept: .refinedCloak, frame: .plate)
+            guard let dial = dialRadius(items) else { return XCTFail("\(pixels): no dial") }
+            XCTAssertEqual(dial * Double(pixels) / IconArt.canvas, radius, accuracy: 1e-6, "\(pixels)")
+        }
+    }
+
+    func testSmallSizesOfAAreFlatAndKeepTheVeilClearOfTheHand() {
+        for pixels in [16, 32] {
+            for frame in IconArt.Frame.allCases {
+                let items = IconArt.items(.app(pixels: pixels), concept: .refinedCloak, frame: frame)
+                let label = "\(pixels) \(frame)"
+                for item in items where item.layer == .foreground {
+                    // One colour per part: a gradient at this size is a grey smear.
+                    if case .solid = item.paint {} else { XCTFail("\(label): \(item.paint)") }
+                    XCTAssertEqual(item.opacity, 1, label)
+                }
+                // The veil is clipped to a circle a pixel inside the dial: a light rim stays all round.
+                let dial = dialRadius(items) ?? 0
+                let veiled = items.filter { item in
+                    if case .solid(let color) = item.paint, color == IconArt.Cloak.veil { return true }
+                    return false
+                }
+                XCTAssertEqual(veiled.count, 1, label)
+                let rim = (dial - (veiled.first?.clip.first?.radius ?? dial)) * Double(pixels) / IconArt.canvas
+                XCTAssertEqual(rim, frame == .plate ? 1 : IconArt.canvas / 824, accuracy: 1e-6, label)
+            }
+        }
+    }
+
+    func testLargeSizesOfAHaveTheFinish() {
+        let items = IconArt.items(.app(pixels: 1024), concept: .refinedCloak, frame: .fullBleed)
+        let background = items.filter { $0.layer == .background }
+        // The tile's gradient, a sheen and a light along the top edge.
+        XCTAssertEqual(background.count, 3)
+        guard case .linear(let from, let to, let stops) = background[2].paint else { return XCTFail("no top light") }
+        XCTAssertEqual(from.y, 0)
+        XCTAssertLessThan(to.y, IconArt.canvas / 2, "the top light is gone before the middle")
+        XCTAssertGreaterThan(stops.first!.color.alpha, 0)
+        XCTAssertEqual(stops.last!.color.alpha, 0)
+        // Twelve ticks: the quarters heavier than the hours between them.
+        let ticks = items.compactMap { item -> Double? in
+            guard case .line(let a, let b, let width) = item.shape, case .solid = item.paint, item.clip.isEmpty else { return nil }
+            let length = ((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)).squareRoot()
+            return length < 0.3 * IconArt.canvas / 2 ? width : nil
+        }
+        XCTAssertEqual(ticks.count, 12)
+        XCTAssertEqual(Set(ticks).count, 2)
+        // The veil's edge eases out: its gradient ends transparent, with no step in between.
+        let veil = items.first { item in
+            if case .radial(_, _, let stops) = item.paint, item.clip.count == 1, stops.last?.color.alpha == 0, stops.first!.color.red < 0.2 { return true }
+            return false
+        }
+        guard case .radial(_, _, let veilStops)? = veil?.paint else { return XCTFail("no soft veil") }
+        let alphas = veilStops.map(\.color.alpha)
+        XCTAssertGreaterThanOrEqual(veilStops.count, 6)
+        XCTAssertEqual(alphas, alphas.sorted(by: >), "the veil only fades outwards")
+        // The rim is lit from above.
+        XCTAssertTrue(items.contains { item in
+            if case .ring = item.shape, case .linear(let a, let b, _) = item.paint { return a.y < b.y }
+            return false
+        })
+        // Nothing baked into the foreground layer of a 1024 tile but the dial's own shadow.
+        XCTAssertEqual(items.filter { $0.shadow > 0 }.count, 1)
+    }
+
+    func testTheMenuBarGlyphOfASitsOnTheEighteenPointGrid() {
+        let items = IconArt.items(.template, concept: .refinedCloak)
+        let pixel = IconArt.canvas / 18
+        // Every line has the same weight, a pixel and a half at 1x (three pixels at 2x).
+        let widths = strokeWidths(items)
+        XCTAssertEqual(widths.count, 3, "the outline and two hands")
+        for width in widths { XCTAssertEqual(width / pixel, 1.5, accuracy: 1e-9) }
+        // The outline's outer edge is a whole number of pixels from the centre (8 at 1x).
+        guard case .ring(let ring, let width) = items[0].shape else { return XCTFail("the outline comes first") }
+        XCTAssertEqual((ring.radius + width / 2) / pixel, 8, accuracy: 1e-9)
+        XCTAssertEqual(ring.center, IconArt.Point(512, 512))
+        // No eraser: what is kept apart is kept apart by the veil's own clip.
+        XCTAssertFalse(items.contains { $0.erases })
+        XCTAssertTrue(items.contains { $0.clipPath?.evenOdd == true })
     }
 
     // MARK: All of it
