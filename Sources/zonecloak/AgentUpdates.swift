@@ -55,7 +55,7 @@ final class AgentUpdateHost: UpdateHost {
     }
 
     /// Every route to the internet, IPv4 and IPv6 alike, leaves by a tunnel: the routing table of
-    /// this Mac alone (connected UDP sockets that send nothing). A VPN that carries IPv4 only while
+    /// this Mac alone (lookups on the routing socket, `RouteSocket`). A VPN that carries IPv4 only while
     /// the Mac has its own IPv6 route does not count: the update hosts answer over IPv6 too.
     static func tunnelIsDefaultRoute() -> Bool {
         EnvironmentProbe.internetGoesOnlyThroughTunnel()
