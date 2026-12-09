@@ -207,12 +207,12 @@ struct EmptyStateView: View {
     let send: Send
 
     /// The notes drawn this way, by their ids, with their symbols.
-    private static let symbols: [String: String] = [
+    nonisolated private static let symbols: [String: String] = [
         "apps.none": "app.badge.checkmark",
         "check.env.empty": "checkmark.shield",
     ]
 
-    static func handles(_ note: NoteItem) -> Bool { symbols[note.id] != nil }
+    nonisolated static func handles(_ note: NoteItem) -> Bool { symbols[note.id] != nil }
 
     var body: some View {
         VStack(spacing: Theme.Space.s) {
@@ -472,7 +472,16 @@ struct CheckboxGrid: View {
                   alignment: .leading, spacing: Theme.Space.s) {
             ForEach(apps) { app in
                 if let pick = app.isPicked {
-                    PickLabel(item: app, pick: pick, send: send)
+                    // Its kind (Browser, Chat, AI app) as in the list of fewer apps.
+                    HStack(spacing: Theme.Space.s) {
+                        PickLabel(item: app, pick: pick, send: send)
+                        if !app.status.isEmpty {
+                            Text(verbatim: app.status)
+                                .font(Theme.Typo.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                    }
                 }
             }
         }

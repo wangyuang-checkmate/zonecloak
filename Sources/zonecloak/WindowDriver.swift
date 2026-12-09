@@ -270,7 +270,9 @@ final class WindowDriver {
         panel.allowsMultipleSelection = false
         panel.allowedContentTypes = [.applicationBundle]
         panel.directoryURL = URL(fileURLWithPath: "/Applications", isDirectory: true)
-        panel.beginSheetModal(for: window) { [weak self] response in
+        // Over the Add Apps sheet when it is up: a second sheet on the window would only be
+        // queued until the first one closes.
+        panel.beginSheetModal(for: window.attachedSheet ?? window) { [weak self] response in
             MainActor.assumeIsolated {
                 guard let self = self, response == .OK, let path = panel.url?.path else { return }
                 guard let app = InstalledApps.candidate(at: path), let bundleID = app.bundleID else {

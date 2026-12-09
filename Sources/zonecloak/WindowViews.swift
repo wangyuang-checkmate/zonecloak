@@ -44,7 +44,9 @@ struct WindowRootView: View {
         } detail: {
             PageView(content: content, send: send)
                 // The page's name is the window's title in the unified toolbar.
-                .navigationTitle(Text(verbatim: content.heading))
+                // A sample says so instead ("ZoneCloak — sample: …"): nobody takes a made-up
+                // state for the agent's.
+                .navigationTitle(Text(verbatim: content.windowTitle == "ZoneCloak" ? content.heading : content.windowTitle))
                 // While a sheet is up the question is asked on the sheet, where it can be seen.
                 .modifier(ConfirmationAlert(question: sheetShown ? nil : content.confirmation, send: send))
                 .sheet(isPresented: Binding(get: { sheetShown }, set: { @MainActor shown in
@@ -52,7 +54,7 @@ struct WindowRootView: View {
                     if !shown && sheetShown { send(.showSheet(nil)) }
                 })) {
                     if let sheet = sheet {
-                        SheetView(section: sheet, confirmation: content.confirmation, send: send)
+                        SheetView(section: sheet, message: content.message, confirmation: content.confirmation, send: send)
                             .environment(\.windowLanguage, model.language)
                     }
                 }
@@ -92,7 +94,9 @@ private struct SidebarList: View {
                     Image(systemName: SidebarList.symbol(item.page))
                 }
                 .badge(item.badge.map { Text(verbatim: $0) })
-                .tag(WindowPage?.some(item.page))
+                // The selection's own type: a tag of `WindowPage?` matches nothing, and the
+                // page shown went unmarked (seen on macOS 27).
+                .tag(item.page)
                 .accessibilityIdentifier(item.id)
             }
         }
@@ -107,6 +111,8 @@ private struct PageView: View {
     let send: Send
 
     private var sections: [WindowSection] { content.sections.filter { !$0.sheet } }
+    /// The sheet the window shows, as the root view finds it.
+    private var sheetShown: Bool { content.sheet.map { id in content.sections.contains { $0.sheet && $0.id == id } } ?? false }
 
     var body: some View {
         ScrollView {
@@ -140,7 +146,8 @@ private struct PageView: View {
         .id(content.page)
         // The outcome of the last request: above the page, never over it.
         .safeAreaInset(edge: .top, spacing: 0) {
-            if let message = content.message {
+            // While a sheet covers the page the sheet shows it.
+            if let message = content.message, !sheetShown {
                 MessageBar(message: message, send: send)
             }
         }
@@ -561,6 +568,9 @@ private struct BannerSheet: View {
 /// trailing side.
 private struct SheetView: View {
     let section: WindowSection
+    /// What the last request came to, shown on the sheet while it covers the page (a refusal
+    /// to add an app is said where it was asked for).
+    let message: MessageItem?
     let confirmation: ConfirmationItem?
     let send: Send
     @State private var selection: String? = nil
@@ -572,6 +582,9 @@ private struct SheetView: View {
                 Text(verbatim: title)
                     .font(Theme.Typo.sectionHeader)
                     .accessibilityAddTraits(.isHeader)
+            }
+            if let message = message {
+                MessageBar(message: message, send: send)
             }
             ForEach(layout.descriptions) { note in
                 Text(verbatim: note.text)

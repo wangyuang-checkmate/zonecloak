@@ -238,7 +238,7 @@ VPN 客户端: Clash Verge Rev
 [概览 (1)] | App | 时区 | 隐私检查 | 设置
 # 概览
 
-~ attention: 已受保护 · 1 项待处理  @ 东京 (Asia/Tokyo)
+~ attention: 已受保护 · 1 项待处理
   重新打开 Google Chrome、Slack
   [重新打开]
 
@@ -275,7 +275,7 @@ VPN 客户端: Clash Verge Rev
 [概览 (1)] | App | 时区 | 隐私检查 | 设置
 # 概览
 
-~ attention: 已受保护 · 1 项待处理  @ 东京 (Asia/Tokyo)
+~ attention: 已受保护 · 1 项待处理
   重新打开 Google Chrome、Slack
   [重新打开]
 
@@ -572,7 +572,7 @@ VPN 客户端: Clash Verge Rev
 [概览 (1)] | App | 时区 | 隐私检查 | 设置
 # 概览
 
-~ attention: 允许 ZoneCloak 在后台运行  @ 东京 (Asia/Tokyo)
+~ attention: 允许 ZoneCloak 在后台运行
   登录后 ZoneCloak 不会运行，App 将保持暂停。
   (i) 在“允许在后台”中打开 ZoneCloak。否则登录后无法确认 VPN 出口。
       前往“系统设置”>“通用”>“登录项与扩展”
@@ -1809,7 +1809,7 @@ VPN 客户端: Clash Verge Rev
 [概览 (1)] | App | 时区 | 隐私检查 | 设置
 # 概览
 
-~ attention: 允许 ZoneCloak 在后台运行  @ 东京 (Asia/Tokyo)
+~ attention: 允许 ZoneCloak 在后台运行
   登录后 ZoneCloak 不会运行，App 将保持暂停。
   (i) 在“允许在后台”中打开 ZoneCloak。否则登录后无法确认 VPN 出口。
       前往“系统设置”>“通用”>“登录项与扩展”
@@ -1844,7 +1844,7 @@ VPN 客户端: Clash Verge Rev
 [概览 (1)] | App | 时区 | 隐私检查 | 设置
 # 概览
 
-~ attention: 已受保护 · 1 项待处理  @ 东京 (Asia/Tokyo)
+~ attention: 已受保护 · 1 项待处理
   注销后重新登录
   [打开登录项与扩展]
 
@@ -1915,7 +1915,7 @@ VPN 客户端: Clash Verge Rev
 [概览 (1)] | App | 时区 | 隐私检查 | 设置
 # 概览
 
-~ attention: 已受保护 · 1 项待处理  @ 东京 (Asia/Tokyo)
+~ attention: 已受保护 · 1 项待处理
   后台项目缺失
   [恢复]
 
@@ -1954,7 +1954,7 @@ VPN 客户端: Clash Verge Rev
 [概览 (1)] | App | 时区 | 隐私检查 | 设置
 # 概览
 
-~ attention: 已受保护 · 1 项待处理  @ 东京 (Asia/Tokyo)
+~ attention: 已受保护 · 1 项待处理
   后台项目缺失
   [拷贝安装命令]
 

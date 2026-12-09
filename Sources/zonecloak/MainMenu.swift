@@ -10,7 +10,9 @@ enum MainMenu {
     ///   - quit: what "Quit ZoneCloak" does. Not the application's own terminate: the tool
     ///     finishes what is under way and takes its changes back before it goes.
     ///   - about: what "About ZoneCloak" does (0.4.2): the first item, with a separator under it.
-    static func install(language: Language, target: AnyObject, quit: Selector, about: Selector? = nil) {
+    ///   - updates: what "Check for Updates…" does (0.4.3, under About): the check the About
+    ///     window used to have a button for, whose control keeps the id `about.updates`.
+    static func install(language: Language, target: AnyObject, quit: Selector, about: Selector? = nil, updates: Selector? = nil) {
         func t(_ key: StringKey) -> String { Strings.text(key, language) }
         let main = NSMenu(title: "ZoneCloak")
 
@@ -19,6 +21,11 @@ enum MainMenu {
         if let about = about {
             let aboutItem = app.addItem(withTitle: t(.abAppMenuItem), action: about, keyEquivalent: "")
             aboutItem.target = target
+            if let updates = updates {
+                let updatesItem = app.addItem(withTitle: t(.abCheckForUpdates), action: updates, keyEquivalent: "")
+                updatesItem.target = target
+                updatesItem.identifier = NSUserInterfaceItemIdentifier("about.updates")
+            }
             app.addItem(NSMenuItem.separator())
         }
         app.addItem(withTitle: t(.appMenuHide), action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")

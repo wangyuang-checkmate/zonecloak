@@ -19,8 +19,9 @@ extension View {
 // MARK: Buttons
 
 /// One button of the model, in the style it asks for: the prominent one in the accent colour, a
-/// quiet one without a bezel, everything else a regular push button. `quiet` draws a borderless
-/// button's title in the secondary colour (the way out at the end of the Issues).
+/// quiet one as a link (its title in the accent colour, so that it reads as something to click,
+/// not as a dimmed label), everything else a regular push button. `quiet` marks the row of
+/// links at the end of the Issues, which stands at the text edge.
 struct ActionButton: View {
     let item: ActionItem
     var quiet = false
@@ -34,17 +35,13 @@ struct ActionButton: View {
         case .destructive, .normal:
             button.buttonStyle(.bordered)
         case .borderless:
-            button.buttonStyle(.borderless)
+            button.buttonStyle(.link)
         }
     }
 
     private var button: some View {
         Button(role: item.style == .destructive ? ButtonRole.destructive : nil, action: { send(item.action) }, label: {
-            if quiet {
-                Text(verbatim: item.title).foregroundStyle(.secondary)
-            } else {
-                Text(verbatim: item.title)
-            }
+            Text(verbatim: item.title)
         })
         .keyboardShortcut(shortcut)
         .disabled(!item.enabled)
@@ -271,11 +268,12 @@ struct StatusHeaderView: View {
             }
             .frame(maxWidth: Theme.textWidth, alignment: .leading)
             Spacer(minLength: Theme.Space.m)
-            if let clock = header.clock {
-                HeaderClock(clock: clock)
-            } else if let action = header.action {
+            // The model gives one or the other; were it both, the button is what may not go.
+            if let action = header.action {
                 ActionButton(item: action, send: send)
                     .fixedSize()
+            } else if let clock = header.clock {
+                HeaderClock(clock: clock)
             }
         }
         .padding(.horizontal, Theme.Space.m)

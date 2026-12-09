@@ -33,6 +33,32 @@ final class WindowPages043Tests: XCTestCase {
         }
     }
 
+    // MARK: The status header
+
+    /// The header draws the clock or a button, not both (`StatusHeaderView`): a button lifted
+    /// there from an Issue would be on no row at all (seen on macOS 27 with "Reopen Google
+    /// Chrome, Slack", whose only button had gone).
+    func testTheHeaderNeverHasBothAClockAndAButton() {
+        for name in S.names {
+            for language in [Language.en, .zhHans] {
+                for page in WindowPage.allCases {
+                    guard let header = S.content(name, page: page, language: language)?.header else { continue }
+                    XCTAssertFalse(header.clock != nil && header.action != nil, "\(name) \(page) \(language)")
+                }
+            }
+        }
+    }
+
+    func testAnIssueOnAVerifiedLocationKeepsItsButton() {
+        let content = build(sample("needsRestart"), .overview)
+        XCTAssertNil(content.header?.clock)
+        guard case .restartApps(let apps)? = content.header?.action?.action else {
+            return XCTFail("the header has no Reopen button: \(String(describing: content.header))")
+        }
+        XCTAssertEqual(apps.count, 2)
+        XCTAssertNotNil(content.controls.first { $0.id == content.header?.action?.id }, "pressable by name")
+    }
+
     // MARK: Sheets
 
     func testASheetOpensClosesAndIsGoneWhenThePageChanges() {

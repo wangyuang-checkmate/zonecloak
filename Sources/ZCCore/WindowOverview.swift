@@ -153,8 +153,10 @@ extension Page {
         default:
             break
         }
-        // The clock of the VPN location, while protected on a verified one.
-        if headline == .protected, case .confirmed(let zone) = exitShown {
+        // The clock of the VPN location, while protected on a verified one and nothing is asked
+        // of the user: the header has room for the clock or for a button, and a button lifted
+        // from an Issue is no longer in its row.
+        if headline == .protected, header.action == nil, case .confirmed(let zone) = exitShown {
             header.clock = StatusHeader.Clock(zone: zone, city: ZoneCatalog.label(for: zone, language: language))
         }
 

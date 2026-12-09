@@ -224,7 +224,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self.automation.changed()
             }
         }
-        MainMenu.install(language: agent.language, target: self, quit: #selector(quitFromMenu(_:)), about: #selector(aboutFromMenu(_:)))
+        MainMenu.install(language: agent.language, target: self, quit: #selector(quitFromMenu(_:)), about: #selector(aboutFromMenu(_:)),
+                         updates: #selector(updatesFromMenu(_:)))
 
         observe()
         log.write("\(how), version \(version), process \(getpid()), waited \(waited) s for the state directory")
@@ -429,6 +430,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         showAbout(WindowRequest(about: true), completion: { _ in })
     }
 
+    /// "Check for Updates…" in the app's own menu: as the About window's command.
+    @objc private func updatesFromMenu(_ sender: Any?) {
+        checkForUpdatesFromAbout()
+    }
+
     /// "Quit ZoneCloak" in the app's own menu: the window asks first, as its own button does.
     @objc private func quitFromMenu(_ sender: Any?) {
         showWindow(WindowRequest(page: .settings), completion: { _ in })
@@ -558,9 +564,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         switch gate.finished() {
         case .nothing: break
         case .reply: NSApplication.shared.reply(toApplicationShouldTerminate: true)
-        case .terminate: NSApplication.shared.terminate(nil)
+        case .terminate: terminateOnceSheetsAreGone()
         }
     }
+
+    /// AppKit does not end an app while one of its windows has a sheet attached, and says nothing
+    /// when it declines. Since 0.4.3 the window's questions are the system's alerts, which are
+    /// sheets, and "Quit" is confirmed by a button of one: its action runs while the alert is
+    /// still on the window. So the sheets are ended first and the request is made on the next turn
+    /// of the run loop. Should the process still be there a few seconds later, it ends as it does
+    /// on SIGTERM: everything has been answered and saved by now, and an agent that has said
+    /// "quitting" and stays would refuse every later quit as one already under way.
+    private func terminateOnceSheetsAreGone() {
+        for window in NSApplication.shared.windows {
+            if let sheet = window.attachedSheet { window.endSheet(sheet) }
+        }
+        DispatchQueue.main.async { NSApplication.shared.terminate(nil) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + AppDelegate.terminationGrace) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self = self else { exit(0) }
+                self.host?.log("still running \(Int(AppDelegate.terminationGrace)) s after quitting: the process ends itself")
+                self.agent?.endNow()
+                if self.store != nil { try? FileManager.default.removeItem(at: self.windowMark) }
+                exit(0)
+            }
+        }
+    }
+
+    /// How long the process may take to end once every answer is written.
+    static let terminationGrace: Double = 5
 
     func applicationWillTerminate(_ notification: Notification) {
         agent?.endNow()

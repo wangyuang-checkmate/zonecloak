@@ -37,6 +37,7 @@ stop_tool() {
   while [ -n "$(tool_pid)" ] && [ "$waited" -lt 60 ]; do sleep 0.5; waited=$((waited + 1)); done
   [ -z "$(tool_pid)" ] && return 0
   echo "the app did not quit within 30 s; killing it"
+  look_at_the_app "the app did not quit"
   kill -9 "$(tool_pid)" 2>/dev/null
   sleep 1
   return 1
@@ -501,6 +502,9 @@ s_not_waiting_for_a_helper() {
 # its state word (Passed, Info, Warning, Issue); what passed is folded, indented, under one row.
 s_scene_environment() {
   press nav.check || return 1
+  # Coming to the page runs the check by itself (0.4.0); while it runs its button is dimmed.
+  page_line '^ *\[(Passed|Info|Warning|Issue)\] VPN ' 30 || return 1
+  # Run again by hand: the button is there and answers.
   press check.env.run || return 1
   page_line '^ *\[(Passed|Info|Warning|Issue)\] VPN ' 30 || return 1
   page_line '^ *\[Info\] System Integrity Protection ' || return 1
@@ -569,7 +573,12 @@ s_scene_quit() {
   press confirm.ok || return 1
   local waited=0
   while [ -n "$(tool_pid)" ] && [ "$waited" -lt 40 ]; do sleep 0.5; waited=$((waited + 1)); done
-  [ -z "$(tool_pid)" ] || { echo "the app is still running 20 s after its quit was confirmed"; return 1; }
+  [ -z "$(tool_pid)" ] || { echo "the app is still running 20 s after its quit was confirmed"; look_at_the_app "quit from the window"; return 1; }
+  # Gone by AppKit's own terminate, not by the app's last resort a few seconds later: a sheet
+  # still on the window (the question's alert) makes AppKit decline to quit without a word.
+  if grep -h "the process ends itself" "$home"/logs/*.log 2>/dev/null; then
+    echo "the app only ended by its own last resort: AppKit declined to terminate"; return 1
+  fi
 }
 
 # The app's icon as the system shows it for the bundle. Run after the window has opened, so the
