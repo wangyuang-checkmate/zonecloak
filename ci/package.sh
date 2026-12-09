@@ -175,7 +175,8 @@ make_update_root scripts/install.sh.in "$app/Contents/Resources/update-root.sh"
 # together by the system's tools, in two forms:
 #   ZoneCloak.icns  iconutil, from the icon set drawn on the plate: what macOS 15 shows
 #                   (CFBundleIconFile). Always there.
-#   Assets.car      actool, from the Icon Composer document (the full-bleed layers): what macOS 26
+#   Assets.car      actool, from the Icon Composer document (the full-bleed layers, with the dark
+#                   appearance's colours, or the plain document if actool refuses those): what macOS 26
 #                   and later show (CFBundleIconName), masked and lit by the system instead of the
 #                   legacy .icns shrunk inside a grey frame. Only when actool made it: otherwise
 #                   Info.plist does not name it either, and every system shows the .icns.
@@ -186,9 +187,20 @@ iconutil -c icns "$icons/ZoneCloak.iconset" -o "$app/Contents/Resources/ZoneCloa
 test -s "$app/Contents/Resources/ZoneCloak.icns"
 icon_format=icns
 icon_note=""
+# The document with the dark appearance first; if actool refuses it ([unverified] keys), the plain
+# one make-icon writes beside it (plain/ZoneCloak.icon, the same layers without appearances).
 if compile_layered_icon "$icons/ZoneCloak.icon" "$icons/compiled"; then
   cp "$icons/compiled/Assets.car" "$app/Contents/Resources/Assets.car"
   icon_format=assets-car
+else
+  # Kept, so that the results say why the first document was refused, whatever happens next.
+  first_note="$icon_note"
+  if [ -f "$icons/plain/ZoneCloak.icon/icon.json" ] && compile_layered_icon "$icons/plain/ZoneCloak.icon" "$icons/compiled"; then
+    cp "$icons/compiled/Assets.car" "$app/Contents/Resources/Assets.car"
+    icon_format=assets-car
+    icon_note="$icon_note (plain, without appearances)"
+  fi
+  icon_note="$icon_note; the document with appearances: $first_note"
 fi
 actool_icns=no
 [ ! -s "$icons/compiled/ZoneCloak.icns" ] || actool_icns=yes
@@ -211,7 +223,7 @@ if [ -n "${ZC_RESULTS:-}" ] && [ -d "$ZC_RESULTS/shots" ]; then
   done
   cp "$icons"/preview/*.png "$ZC_RESULTS/shots/icon/" 2>/dev/null || true
   for picture in "$icons"/ZoneCloak.icon/Assets/*.png; do
-    [ ! -f "$picture" ] || cp "$picture" "$ZC_RESULTS/shots/icon/layer-$(basename "$picture")"
+    [ ! -f "$picture" ] || cp "$picture" "$ZC_RESULTS/shots/icon/composer-$(basename "$picture")"
   done
   if [ "$actool_icns" = yes ] && command -v sips >/dev/null 2>&1; then
     sips -s format png "$icons/compiled/ZoneCloak.icns" --out "$ZC_RESULTS/shots/icon/actool-icns.png" >/dev/null 2>&1 || true

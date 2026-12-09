@@ -3020,8 +3020,10 @@ PACKAGE_BINARIES = {
     # make-icon: the icon set and the Icon Composer document, as the app writes them.
     "zonecloak": '#!/bin/bash\n[ "$1" = make-icon ] && { mkdir -p "$3/ZoneCloak.iconset" "$3/ZoneCloak.icon/Assets"; '
                  'for n in 16x16 32x32 128x128 512x512; do echo png >"$3/ZoneCloak.iconset/icon_$n.png"; done; '
-                 'echo "{}" >"$3/ZoneCloak.icon/icon.json"; echo png >"$3/ZoneCloak.icon/Assets/foreground.png"; '
-                 'echo png >"$3/ZoneCloak.icon/Assets/background.png"; }\nexit 0\n',
+                 'echo "{\\"appearance\\": \\"dark\\"}" >"$3/ZoneCloak.icon/icon.json"; echo png >"$3/ZoneCloak.icon/Assets/layer-1.png"; '
+                 'echo png >"$3/ZoneCloak.icon/Assets/background.png"; '
+                 'mkdir -p "$3/plain/ZoneCloak.icon/Assets"; echo "{}" >"$3/plain/ZoneCloak.icon/icon.json"; '
+                 'echo png >"$3/plain/ZoneCloak.icon/Assets/layer-1.png"; }\nexit 0\n',
     "zonecloakd": "#!/bin/bash\necho helper\n",
     "zcprobe": "#!/bin/bash\necho probe\n",
 }
@@ -3126,6 +3128,22 @@ echo "/* com.apple.actool.errors */" >&2
 echo "ZoneCloak.icon: error: The document could not be read: unknown key in icon.json" >&2
 exit 1
 """,
+    # One that refuses the document with the dark appearance and compiles the plain one.
+    "refuses appearances": """#!/bin/bash
+printf 'xcrun %s\\n' "$*" >>"$STUB_STATE/calls.log"
+if grep -q appearance "$2/icon.json"; then
+  echo "/* com.apple.actool.errors */" >&2
+  echo "ZoneCloak.icon: error: unknown key fill-specializations" >&2
+  exit 1
+fi
+out=''
+while [ "$#" -gt 0 ]; do
+  [ "$1" = --compile ] && { out="$2"; shift; }
+  shift
+done
+echo car >"$out/Assets.car"
+exit 0
+""",
     "writes nothing": """#!/bin/bash
 printf 'xcrun %s\\n' "$*" >>"$STUB_STATE/calls.log"
 echo "/* com.apple.actool.compilation-results */"
@@ -3188,6 +3206,19 @@ class LayeredIconPackageTests(PackageTreeTestCase):
         self.assertIn("actool exited with 1", record["note"])
         self.assertEqual(record["actool_icns"], "no")
         self.assertIn("icon: icns", done.stdout)
+
+    def test_when_actool_refuses_the_appearances_the_plain_document_is_compiled(self):
+        done, names, info, icns, record = self.package("refuses appearances")
+        self.assertIn("ZoneCloak.app/Contents/Resources/Assets.car", names)
+        self.assertRegex(info, r"<key>CFBundleIconName</key>\s*<string>ZoneCloak</string>")
+        self.assertEqual(record["format"], "assets-car")
+        self.assertIn("plain/ZoneCloak.icon", record["note"])
+        self.assertIn("the document with appearances: actool exited with 1", record["note"], "why the first was refused")
+        calls = self.tree.calls("xcrun actool")
+        self.assertEqual(len(calls), 2, "the full document, then the plain one")
+        self.assertIn("plain/ZoneCloak.icon", calls[1])
+        self.assertNotIn("plain/", calls[0])
+        self.assertIn("unknown key fill-specializations", done.stdout, "what actool said of the first, in the log")
 
     def test_an_actool_that_writes_no_assets_car_counts_as_failed(self):
         done, names, info, icns, record = self.package("writes nothing")

@@ -1,6 +1,6 @@
 import Foundation
 
-/// The tool's icon as a list of shapes: a clock face of which the right part is under a cloak.
+/// The tool's icon as a list of shapes (which drawing ships is in IconConcepts.swift).
 /// The app icon and the menu-bar image are both drawn from this list (by CoreGraphics on a Mac),
 /// and the same list can be written out as SVG, so the drawing can be looked at, and checked,
 /// without a Mac. Coordinates are in a square of `IconArt.canvas` units, y pointing down.
@@ -420,81 +420,11 @@ public enum IconArt {
     }
 
     public enum Variant: Equatable, Sendable {
-        /// The app icon, for a picture `pixels` wide: small sizes get heavier lines and no shadow.
+        /// The app icon, for a picture `pixels` wide: small sizes get drawings snapped to their pixels.
         case app(pixels: Int)
-        /// The menu-bar image: one colour, the system tints it. Only its coverage matters.
+        /// The menu-bar image in its normal state (`IconArt.template(_:)` has every state): one
+        /// colour, the system tints it. Only its coverage matters.
         case template
-    }
-
-    static let indigo = Color(0x3A3FB8)
-    static let teal = Color(0x12A594)
-    static let night = Color(0x141A4A)
-    static let white = Color(0xFFFFFF)
-
-    /// The icon of 0.4.1 and earlier (`Concept.classic`), on its plate.
-    static func classic(_ variant: Variant) -> [Item] {
-        let centre = Point(canvas / 2, canvas / 2)
-        switch variant {
-        case .app(let pixels):
-            // The plate leaves the margin the system's own icons leave around theirs.
-            let plate = Shape.roundedRect(x: 100, y: 100, width: 824, height: 824, radius: 186)
-            // The smaller the picture, the larger the face on its plate and the heavier its lines:
-            // at sixteen pixels a hand has to be more than a pixel wide to be a hand.
-            let radius: Double
-            let weight: Double
-            switch pixels {
-            case ...16: (radius, weight) = (310, 2.6)
-            case ...32: (radius, weight) = (300, 1.8)
-            case ...64: (radius, weight) = (282, 1.25)
-            default: (radius, weight) = (272, 1.0)
-            }
-            return face(dial: Circle(center: centre, radius: radius), weight: weight, light: white, dark: night, knockout: false,
-                        under: [Item(plate, .vertical(top: indigo, bottom: teal), shadow: pixels <= 32 ? 0 : 18, layer: .background)])
-        case .template:
-            // Nothing around it: the menu bar is the plate.
-            let dial = Circle(center: centre, radius: 400)
-            return face(dial: dial, weight: 2.1, light: nil, dark: night, knockout: true, under: [])
-        }
-    }
-
-    /// The face itself. With a light colour the dial is filled and the cloak lies on it; without
-    /// one (the menu-bar image) only the outline, the cloak and the hands are there, and the hand
-    /// under the cloak is cut out of it.
-    private static func face(dial: Circle, weight: Double, light: Color?, dark: Color, knockout: Bool, under: [Item]) -> [Item] {
-        let r = dial.radius
-        let c = dial.center
-        let line = 0.105 * r * weight
-        // The cloak: a second circle from the right, so that its edge is a curve just right of the centre.
-        let cloak = Circle(center: Point(c.x + 1.32 * r, c.y), radius: 1.22 * r)
-        // Ten past ten. Angles are measured clockwise from twelve.
-        func tip(_ degrees: Double, _ length: Double) -> Point {
-            let radians = degrees * Double.pi / 180
-            return Point(c.x + sin(radians) * length * r, c.y - cos(radians) * length * r)
-        }
-        let hour = Shape.line(from: c, to: tip(305, 0.50), width: line)
-        let minute = Shape.line(from: c, to: tip(60, 0.72), width: line)
-
-        var items = under
-        if let light = light {
-            items.append(Item(.disc(dial), .solid(light)))
-            items.append(Item(hour, .solid(dark)))
-            items.append(Item(minute, .solid(dark)))
-            items.append(Item(.disc(Circle(center: c, radius: line * 0.85)), .solid(dark)))
-            items.append(Item(.disc(cloak), .solid(dark), clip: [dial]))
-            // What is under the cloak shows through in the light colour.
-            items.append(Item(minute, .solid(light), clip: [dial, cloak]))
-            items.append(Item(.ring(Circle(center: c, radius: r - line / 2), width: line), .solid(light)))
-        } else {
-            items.append(Item(.disc(cloak), .solid(dark), clip: [dial]))
-            items.append(Item(hour, .solid(dark)))
-            items.append(Item(.disc(Circle(center: c, radius: line * 0.8)), .solid(dark)))
-            items.append(Item(.ring(Circle(center: c, radius: r - line / 2), width: line), .solid(dark)))
-            if knockout {
-                items.append(Item(.line(from: tip(60, 0.22), to: tip(60, 0.66), width: line * 0.9), .solid(dark),
-                                  clip: [dial, cloak], erases: true))
-            }
-        }
-        return items
     }
 
     /// The sizes an icon set has: the file name and the width in pixels.

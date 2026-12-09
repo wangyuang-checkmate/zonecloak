@@ -164,65 +164,27 @@ enum Glyph {
         }
     }
 
-    /// The image of the menu-bar item: a template, so the system colours it for a light or a
-    /// dark menu bar and dims it when the item is disabled. `state` (0.4.3) picks the variant:
-    /// a small dot at the top right while something wants doing, a pause badge at the bottom
-    /// right while the protected apps are stopped. "Connecting" is the plain glyph, dimmed by the
-    /// item (`appearsDisabled`). The badges are drawn over whatever art the glyph has, so new art
-    /// drops in without touching them.
+    /// The image of the menu-bar item in a state (0.4.3): a template, so the system colours it
+    /// for a light or a dark menu bar and dims it when the item is disabled. Each state is its own
+    /// drawing of the tie (IconArt.GlyphState). `.connecting` is the normal picture: the button
+    /// shows it disabled (`appearsDisabled`).
     static func statusImage(points: Int = 18, state: MenuStatusState = .normal) -> NSImage {
+        let art: IconArt.GlyphState
+        switch state {
+        case .normal: art = .normal
+        case .attention: art = .attention
+        case .paused: art = .paused
+        case .connecting: art = .connecting
+        }
         let image = NSImage(size: NSSize(width: points, height: points))
         for factor in [1, 2, 3] {
-            let pixels = points * factor
-            guard let base = Glyph.image(IconArt.items(.template), pixels: pixels),
-                  let picture = badged(base, pixels: pixels, state: state) else { continue }
+            guard let picture = Glyph.image(IconArt.template(art), pixels: points * factor) else { continue }
             let representation = NSBitmapImageRep(cgImage: picture)
             representation.size = NSSize(width: points, height: points)
             image.addRepresentation(representation)
         }
         image.isTemplate = true
         return image
-    }
-
-    /// The glyph with the state's badge: the badge's place is cut out of the glyph first (a ring
-    /// of clear around it), then the badge is filled in.
-    private static func badged(_ base: CGImage, pixels: Int, state: MenuStatusState) -> CGImage? {
-        switch state {
-        case .normal, .connecting: return base
-        case .attention, .paused: break
-        }
-        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
-              let context = CGContext(data: nil, width: pixels, height: pixels, bitsPerComponent: 8, bytesPerRow: 0,
-                                      space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-        let side = CGFloat(pixels)
-        let whole = CGRect(x: 0, y: 0, width: side, height: side)
-        context.setShouldAntialias(true)
-        context.draw(base, in: whole)
-        let ink = CGColor(gray: 0, alpha: 1)
-        // CoreGraphics has y pointing up: the top right is at the far x and the far y.
-        let radius = side * (state == .attention ? 0.17 : 0.25)
-        let gap = side * 0.07
-        let center = state == .attention
-            ? CGPoint(x: side - radius, y: side - radius)
-            : CGPoint(x: side - radius, y: radius)
-        func circle(_ r: CGFloat) -> CGRect {
-            CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2)
-        }
-        context.setBlendMode(.clear)
-        context.fillEllipse(in: circle(radius + gap))
-        context.setBlendMode(.normal)
-        context.setFillColor(ink)
-        context.fillEllipse(in: circle(radius))
-        if state == .paused {
-            // Two bars knocked out of the disc.
-            let bar = CGSize(width: radius * 0.26, height: radius * 0.9)
-            let apart = radius * 0.22
-            context.setBlendMode(.clear)
-            context.fill(CGRect(x: center.x - apart - bar.width, y: center.y - bar.height / 2, width: bar.width, height: bar.height))
-            context.fill(CGRect(x: center.x + apart, y: center.y - bar.height / 2, width: bar.width, height: bar.height))
-            context.setBlendMode(.normal)
-        }
-        return context.makeImage()
     }
 
     static func writePNG(_ image: CGImage, to url: URL) -> Bool {
@@ -235,7 +197,8 @@ enum Glyph {
 /// `zonecloak make-icon --out DIR [--concept NAME] [--frame plate|full-bleed]`: writes the app
 /// icon as an icon set (DIR/ZoneCloak.iconset, for the system's iconutil), the Icon Composer
 /// document of macOS 26 and later (DIR/ZoneCloak.icon, for actool: icon.json and one picture per
-/// layer of the full-bleed frame) and, next to them, the menu-bar image as pictures to look at.
+/// layer of the full-bleed frame; and a plain copy in DIR/plain) and, next to them, the menu-bar
+/// image in its states and the dark appearance's icon as pictures to look at.
 /// Used when the app is packaged (with `--out` only: the shipped icon), so that no picture has to
 /// be kept in the repository; a logo concept can be drawn the same way, to look at it on a Mac.
 enum MakeIcon {
@@ -267,27 +230,43 @@ enum MakeIcon {
         }
         // The layered icon: always the full-bleed layers, whatever --frame says (that is the
         // icon set's frame); the system masks and lights them itself.
-        let document = root.appendingPathComponent(IconComposer.documentName, isDirectory: true)
-        let assets = document.appendingPathComponent(IconComposer.assetsFolder, isDirectory: true)
-        do {
-            try FileManager.default.createDirectory(at: assets, withIntermediateDirectories: true)
-            try Data(IconComposer.manifest(concept: options.concept).utf8).write(to: document.appendingPathComponent(IconComposer.manifestName))
-        } catch {
-            FileHandle.standardError.write(Data("could not write \(document.path)\n".utf8))
-            failed = true
-        }
-        for layer in IconComposer.layers(concept: options.concept) {
-            guard let picture = Glyph.image(layer.items, pixels: IconComposer.pixels),
-                  Glyph.writePNG(picture, to: assets.appendingPathComponent(layer.file)) else {
-                FileHandle.standardError.write(Data("could not write the layer \(layer.file)\n".utf8))
+        // Twice: with the dark appearance's colours, and plain (packaging's fallback if actool
+        // refuses the appearances), in plain/ under the same name.
+        let documents = [(root.appendingPathComponent(IconComposer.documentName, isDirectory: true), true),
+                         (root.appendingPathComponent(IconComposer.plainFolder, isDirectory: true)
+                            .appendingPathComponent(IconComposer.documentName, isDirectory: true), false)]
+        let layers = IconComposer.layers(concept: options.concept)
+        for (document, appearances) in documents {
+            let assets = document.appendingPathComponent(IconComposer.assetsFolder, isDirectory: true)
+            do {
+                try FileManager.default.createDirectory(at: assets, withIntermediateDirectories: true)
+                try Data(IconComposer.manifest(concept: options.concept, appearances: appearances).utf8)
+                    .write(to: document.appendingPathComponent(IconComposer.manifestName))
+            } catch {
+                FileHandle.standardError.write(Data("could not write \(document.path)\n".utf8))
                 failed = true
-                continue
+            }
+            for layer in layers {
+                guard let picture = Glyph.image(layer.items, pixels: IconComposer.pixels),
+                      Glyph.writePNG(picture, to: assets.appendingPathComponent(layer.file)) else {
+                    FileHandle.standardError.write(Data("could not write the layer \(layer.file)\n".utf8))
+                    failed = true
+                    continue
+                }
             }
         }
-        for pixels in [18, 36, 144] {
-            if let picture = Glyph.image(IconArt.items(.template, concept: options.concept), pixels: pixels) {
-                _ = Glyph.writePNG(picture, to: preview.appendingPathComponent("status-\(pixels).png"))
+        for state in IconArt.GlyphState.allCases where state != .connecting {
+            for pixels in [18, 36, 144] {
+                if let picture = Glyph.image(IconArt.template(state, concept: options.concept), pixels: pixels) {
+                    let name = state == .normal ? "status-\(pixels).png" : "status-\(state.rawValue)-\(pixels).png"
+                    _ = Glyph.writePNG(picture, to: preview.appendingPathComponent(name))
+                }
             }
+        }
+        // The dark appearance's icon, full bleed, to look at.
+        let dark = IconArt.items(.app(pixels: 512), concept: options.concept, frame: .fullBleed, appearance: .dark)
+        if let picture = Glyph.image(dark, pixels: 512) {
+            _ = Glyph.writePNG(picture, to: preview.appendingPathComponent("dark-512.png"))
         }
         exit(failed ? 1 : 0)
     }

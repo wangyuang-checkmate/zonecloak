@@ -145,30 +145,30 @@ final class IconArtEngineTests: XCTestCase {
         XCTAssertTrue(svg.contains("data-layer=\"foreground\""), svg)
     }
 
-    func testOpacityOneIsNotWrittenAndTheClassicDrawingKeepsItsSVG() {
-        let svg = IconArt.svg(IconArt.items(.app(pixels: 1024), concept: .classic), size: 1024)
+    func testOpacityOneIsNotWritten() {
+        let svg = IconArt.svg(IconArt.items(.app(pixels: 1024)), size: 1024)
         XCTAssertFalse(svg.contains(" opacity="), "flood-opacity of the shadow aside")
-        XCTAssertFalse(svg.contains("<path"))
+        XCTAssertTrue(svg.contains("flood-opacity="), "the plate's shadow")
     }
 
     // MARK: Items
 
-    func testEveryItemHasALayerAndTheClassicPlateIsTheBackground() {
-        let items = IconArt.items(.app(pixels: 1024), concept: .classic)
+    func testEveryItemHasALayerAndThePlateIsTheBackground() {
+        let items = IconArt.items(.app(pixels: 1024))
         XCTAssertEqual(items.first?.layer, .background)
         XCTAssertEqual(items.filter { $0.layer == .background }.count, 1)
         XCTAssertTrue(IconArt.items(.template).allSatisfy { $0.layer == .foreground })
-        XCTAssertTrue(items.allSatisfy { $0.opacity == 1 && $0.clipPath == nil })
+        XCTAssertTrue(items.allSatisfy { $0.opacity == 1 })
     }
 
     func testScalingAnItemScalesItsGeometryItsPaintAndItsShadow() {
         let item = IconArt.Item(.line(from: P(112, 512), to: P(912, 512), width: 100),
-                                .radial(center: P(612, 512), radius: 200, stops: [IconArt.Stop(0, IconArt.white), IconArt.Stop(1, IconArt.night)]),
+                                .radial(center: P(612, 512), radius: 200, stops: [IconArt.Stop(0, IconArt.Color(0xFFFFFF)), IconArt.Stop(1, IconArt.Color(0x141A4A))]),
                                 clip: [IconArt.Circle(center: P(512, 512), radius: 400)], shadow: 20,
                                 clipPath: .circle(IconArt.Circle(center: P(512, 512), radius: 400)))
         let half = item.scaled(0.5)
         XCTAssertEqual(half.shape, .line(from: P(312, 512), to: P(712, 512), width: 50))
-        XCTAssertEqual(half.paint, .radial(center: P(562, 512), radius: 100, stops: [IconArt.Stop(0, IconArt.white), IconArt.Stop(1, IconArt.night)]))
+        XCTAssertEqual(half.paint, .radial(center: P(562, 512), radius: 100, stops: [IconArt.Stop(0, IconArt.Color(0xFFFFFF)), IconArt.Stop(1, IconArt.Color(0x141A4A))]))
         XCTAssertEqual(half.clip, [IconArt.Circle(center: P(512, 512), radius: 200)])
         XCTAssertEqual(half.shadow, 10)
         XCTAssertEqual(half.clipPath?.bounds.minX ?? 0, 312, accuracy: 1e-9)
