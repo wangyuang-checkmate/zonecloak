@@ -1232,6 +1232,12 @@ case "$*" in
       [ "${FAKE_ENVIRONMENT:-}" = city-missed ] && [ "$item" = city ] && verdict=info
       printf ', {"id": "%s", "verdict": "%s", "text": "fine"}' "$item" "$verdict"
     done
+    # 0.4.4: what a runner reads of where it is, and the Find My advice last.
+    for item in wifiCountry deviceRegion storefront routerMAC dhcp findMy; do
+      text=fine
+      [ "${FAKE_ENVIRONMENT:-}" = region-value ] && [ "$item" = storefront ] && text="App Store: USA"
+      printf ', {"id": "%s", "verdict": "info", "text": "%s"}' "$item" "$text"
+    done
     printf '], "os": "27.0.1 (24A1)", "version": "0.1.0"}\n' ;;
   environment)
     echo "ZoneCloak 0.1.0 leak test · macOS 27.0.1 (24A1)"
@@ -1309,6 +1315,11 @@ class SmokeTests(TreeTestCase):
         self.assertEqual(steps["the environment check judged this runner and named nothing (local)"], "fail")
         log = read(os.path.join(self.tree.results, "logs", "the-environment-check-judged-this-runner-and-named-nothing-local.txt"))
         self.assertIn("the report names Asia/Tokyo", log)
+
+    def test_an_environment_report_that_gives_the_app_store_country_fails_the_run(self):
+        done, steps = self.smoke(FAKE_ENVIRONMENT="region-value")
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual(steps["the environment check judged this runner and named nothing (local)"], "fail")
 
     def test_an_environment_check_that_misses_the_stored_city_fails_the_run(self):
         done, steps = self.smoke(FAKE_ENVIRONMENT="city-missed")

@@ -27,7 +27,15 @@ final class Review044PBTests: XCTestCase {
         let json = EnvironmentCheck.json(lines, version: "0.4.4", os: facts.os)
         let object = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
         let got = (object["items"] as? [[String: Any]])?.compactMap { $0["id"] as? String }
-        XCTAssertEqual(got, expected, "ci/smoke.sh asserts got == ids")
+        // ci/smoke.sh takes its 10 ids as the first lines, then only the 0.4.4 lines in their
+        // order, the Find My advice last.
+        XCTAssertTrue(smoke.contains("assert got[:len(ids)] == ids, got"))
+        XCTAssertTrue(smoke.contains("place = [\"wifiCountry\", \"deviceRegion\", \"storefront\", \"routerMAC\", \"dhcp\", \"savedWiFi\", \"findMy\"]"))
+        let ids = try XCTUnwrap(got)
+        XCTAssertEqual(Array(ids.prefix(expected.count)), expected)
+        let rest = Array(ids.dropFirst(expected.count))
+        XCTAssertEqual(rest, EnvironmentCheck.placeIDs.filter { rest.contains($0) })
+        XCTAssertEqual(rest.last, "findMy")
     }
 
     /// Every other Chinese text of ZoneCloak calls Wi‑Fi "无线局域网", which is also the name of

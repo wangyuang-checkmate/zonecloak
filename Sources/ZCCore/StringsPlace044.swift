@@ -17,19 +17,19 @@ extension Strings {
 
         // Wi‑Fi country (802.11d): what the networks nearby announce.
         case .envWiFiCountryOther:
-            return ("Wi‑Fi 国家代码：附近 Wi‑Fi 广播的国家与 VPN 出口不同。",
+            return ("无线局域网国家代码：附近无线局域网广播的国家与 VPN 出口不同。",
                     "Wi‑Fi country: Nearby Wi‑Fi networks announce a country other than your VPN location's.")
         case .envWiFiCountrySame:
-            return ("Wi‑Fi 国家代码：附近 Wi‑Fi 广播的国家与 VPN 出口相同。",
+            return ("无线局域网国家代码：附近无线局域网广播的国家与 VPN 出口相同。",
                     "Wi‑Fi country: Nearby Wi‑Fi networks announce your VPN location's country.")
         case .envWiFiCountryOff:
-            return ("Wi‑Fi 国家代码：Wi‑Fi 已关闭，读不到附近网络广播的国家。",
+            return ("无线局域网国家代码：无线局域网已关闭，读不到附近网络广播的国家。",
                     "Wi‑Fi country: Wi‑Fi is off, so no nearby network announces a country.")
         case .envWiFiCountryNoExit:
-            return ("Wi‑Fi 国家代码：附近 Wi‑Fi 广播了所在的国家。暂时无法与 VPN 出口比较。",
+            return ("无线局域网国家代码：附近无线局域网广播了所在的国家，暂时无法与 VPN 出口比较。",
                     "Wi‑Fi country: Nearby Wi‑Fi networks announce a country. It can't be compared with your VPN location yet.")
         case .envAdviceWiFiCountry:
-            return ("Apple 可能据此判断你所在地区可用的功能。ZoneCloak 无法更改它。关闭 Wi‑Fi 并改用有线网络后，它就不再出现。",
+            return ("Apple 可能据此判断你所在地区可用的功能。ZoneCloak 无法更改它。关闭无线局域网并改用有线网络后，它就不再出现。",
                     "Apple may use it to decide which features are available in your region. ZoneCloak can't change it. Turning off Wi‑Fi and using a wired connection removes it.")
 
         // The region the Mac was made for.
@@ -61,7 +61,7 @@ extension Strings {
 
         // What any app reads of the network.
         case .envRouterMACReadable:
-            return ("路由器地址：任何 App 都能从这台 Mac 读到路由器的硬件地址，公共 Wi‑Fi 定位数据库可能把它对应到一个地点。",
+            return ("路由器地址：任何 App 都能从这台 Mac 读到路由器的硬件地址，公共无线局域网定位数据库可能把它对应到一个地点。",
                     "Router address: Any app can read your router's hardware address from your Mac. Public Wi‑Fi location databases may map it to a place.")
         case .envRouterMACHidden:
             return ("路由器地址：App 读不到路由器的硬件地址。", "Router address: Apps can't read your router's hardware address.")
@@ -76,12 +76,12 @@ extension Strings {
             return ("ZoneCloak 之后的版本会加入“系统 DNS 跟随 VPN”选项，改用 VPN 的 DNS 服务器。",
                     "A coming version of ZoneCloak adds the option System DNS follows the VPN, which uses the VPN's DNS servers instead.")
         case .envSavedWiFiSome:
-            return ("已存储的 Wi‑Fi：App 可以读到这台 Mac 存储的 Wi‑Fi 网络，网络名称可能透露你去过的地方。",
+            return ("已存储的无线局域网：App 可以读到这台 Mac 存储的无线局域网，网络名称可能透露你去过的地方。",
                     "Saved Wi‑Fi networks: Apps can read the Wi‑Fi networks your Mac has saved. Their names can reveal where you've been.")
         case .envSavedWiFiNone:
-            return ("已存储的 Wi‑Fi：App 读不到已存储的网络。", "Saved Wi‑Fi networks: Apps can't read any.")
+            return ("已存储的无线局域网：App 读不到已存储的网络。", "Saved Wi‑Fi networks: Apps can't read any.")
         case .envAdviceSavedWiFi:
-            return ("删除不再使用的网络。\n前往“系统设置”>“Wi‑Fi”>“高级”", "Remove networks you no longer use.\nSystem Settings > Wi‑Fi > Advanced")
+            return ("删除不再使用的网络。\n前往“系统设置”>“无线局域网”>“高级…”", "Remove networks you no longer use.\nSystem Settings > Wi‑Fi > Advanced")
 
         // Find My: advice, with nothing to read.
         case .envFindMy:
@@ -92,10 +92,10 @@ extension Strings {
                     "Turn off Share My Location on your iPhone, or choose another device as My Location in Find My.")
 
         // The short titles.
-        case .ltWiFiCountryOther: return ("附近 Wi‑Fi 的国家与 VPN 出口不同", "Wi‑Fi country differs from your VPN location")
-        case .ltWiFiCountrySame: return ("附近 Wi‑Fi 的国家与 VPN 出口相同", "Wi‑Fi country matches your VPN location")
-        case .ltWiFiCountryOff: return ("Wi‑Fi 已关闭", "Wi‑Fi is off")
-        case .ltWiFiCountryNoExit: return ("暂时无法比较 Wi‑Fi 的国家", "Wi‑Fi country can't be compared yet")
+        case .ltWiFiCountryOther: return ("附近无线局域网的国家与 VPN 出口不同", "Wi‑Fi country differs from your VPN location")
+        case .ltWiFiCountrySame: return ("附近无线局域网的国家与 VPN 出口相同", "Wi‑Fi country matches your VPN location")
+        case .ltWiFiCountryOff: return ("无线局域网已关闭", "Wi‑Fi is off")
+        case .ltWiFiCountryNoExit: return ("暂时无法比较无线局域网的国家", "Wi‑Fi country can't be compared yet")
         case .ltDeviceRegionOther: return ("Mac 的销售地区与 VPN 出口不同", "Mac was made for another region")
         case .ltDeviceRegionSame: return ("Mac 的销售地区与 VPN 出口相同", "Mac was made for your VPN location's region")
         case .ltDeviceRegionNoExit: return ("暂时无法比较 Mac 的销售地区", "Mac's sales region can't be compared yet")
@@ -106,8 +106,8 @@ extension Strings {
         case .ltRouterMACHidden: return ("App 读不到路由器的硬件地址", "Router's address can't be read")
         case .ltDHCPNamesNetwork: return ("App 可读取本地网络分配的 DNS 信息", "Apps can read your local network's DNS details")
         case .ltDHCPClean: return ("本地网络未分配 DNS 信息", "No DNS details from your local network")
-        case .ltSavedWiFiSome: return ("App 可读取已存储的 Wi‑Fi 网络", "Apps can read your saved Wi‑Fi networks")
-        case .ltSavedWiFiNone: return ("App 读不到已存储的 Wi‑Fi 网络", "No saved Wi‑Fi networks can be read")
+        case .ltSavedWiFiSome: return ("App 可读取已存储的无线局域网", "Apps can read your saved Wi‑Fi networks")
+        case .ltSavedWiFiNone: return ("App 读不到已存储的无线局域网", "No saved Wi‑Fi networks can be read")
         case .ltFindMy: return ("“查找”里的位置可能来自 iPhone", "Find My may show the location your iPhone shares")
         default: return (key.rawValue, key.rawValue)
         }

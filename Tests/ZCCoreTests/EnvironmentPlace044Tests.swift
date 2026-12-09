@@ -267,7 +267,7 @@ final class EnvironmentPlace044Tests: XCTestCase {
         }
         XCTAssertEqual(Strings.text(.ltFindMy, .zhHans), "“查找”里的位置可能来自 iPhone")
         XCTAssertEqual(Strings.text(.ltFindMy, .en), "Find My may show the location your iPhone shares")
-        XCTAssertTrue(Strings.text(.envWiFiCountryOther, .zhHans).contains("附近 Wi‑Fi 广播的国家与 VPN 出口不同"))
+        XCTAssertTrue(Strings.text(.envWiFiCountryOther, .zhHans).contains("附近无线局域网广播的国家与 VPN 出口不同"))
         XCTAssertTrue(Strings.text(.envWiFiCountryOther, .en).contains("Nearby Wi‑Fi networks announce a country other than your VPN location's"))
     }
 }
