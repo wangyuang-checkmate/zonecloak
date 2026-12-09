@@ -150,14 +150,18 @@ public struct ZoneItem: Equatable, Sendable, Identifiable {
     public var selected: Bool
     public var enabled: Bool
     public var action: WindowAction
+    /// The zone itself, for its local time next to it (0.4.2).
+    public var zone: ZoneID?
 
-    public init(id: String, title: String, detail: String, selected: Bool = false, enabled: Bool = true, action: WindowAction) {
+    public init(id: String, title: String, detail: String, selected: Bool = false, enabled: Bool = true, action: WindowAction,
+                zone: ZoneID? = nil) {
         self.id = id
         self.title = title
         self.detail = detail
         self.selected = selected
         self.enabled = enabled
         self.action = action
+        self.zone = zone
     }
 }
 
@@ -212,12 +216,15 @@ public struct ValueItem: Equatable, Sendable, Identifiable {
     public var label: String
     public var value: String
     public var action: ActionItem?
+    /// The zone the value names, if it names one: the window shows its local time with it (0.4.2).
+    public var zone: ZoneID?
 
-    public init(id: String, label: String, value: String, action: ActionItem? = nil) {
+    public init(id: String, label: String, value: String, action: ActionItem? = nil, zone: ZoneID? = nil) {
         self.id = id
         self.label = label
         self.value = value
         self.action = action
+        self.zone = zone
     }
 }
 
@@ -268,12 +275,15 @@ public struct WindowSection: Equatable, Sendable, Identifiable {
     public var title: String?
     public var rows: [WindowRow]
     public var footnote: String?
+    /// The section is the page's status card: drawn as the hero, with `WindowContent.status` (0.4.2).
+    public var hero: Bool
 
-    public init(id: String, title: String? = nil, rows: [WindowRow], footnote: String? = nil) {
+    public init(id: String, title: String? = nil, rows: [WindowRow], footnote: String? = nil, hero: Bool = false) {
         self.id = id
         self.title = title
         self.rows = rows
         self.footnote = footnote
+        self.hero = hero
     }
 }
 
@@ -333,10 +343,12 @@ public struct WindowContent: Equatable, Sendable {
     public var sections: [WindowSection]
     public var message: MessageItem?
     public var confirmation: ConfirmationItem?
+    /// How the protection stands, in short, on every page (the sidebar's pill, the Overview's hero).
+    public var status: StatusSummary?
 
     public init(windowTitle: String = "ZoneCloak", page: WindowPage, navigation: [NavItem], heading: String, subheading: String? = nil,
                 banners: [NoteItem] = [], sections: [WindowSection], message: MessageItem? = nil,
-                confirmation: ConfirmationItem? = nil) {
+                confirmation: ConfirmationItem? = nil, status: StatusSummary? = nil) {
         self.windowTitle = windowTitle
         self.page = page
         self.navigation = navigation
@@ -346,6 +358,7 @@ public struct WindowContent: Equatable, Sendable {
         self.sections = sections
         self.message = message
         self.confirmation = confirmation
+        self.status = status
     }
 
     /// One thing in the window that can be clicked.
@@ -436,6 +449,7 @@ public struct WindowContent: Equatable, Sendable {
         for section in sections {
             lines.append("")
             if let title = section.title { lines.append("## " + title) }
+            if section.hero, let status = status { lines.append(status.rendered) }
             for row in section.rows {
                 switch row {
                 case .note(let item):

@@ -310,7 +310,8 @@ extension MenuModel {
     /// The status menu of 0.3.0 (spec v2 §4): how the protection stands; while the helper's lock
     /// holds, why, by kind; what to do, each on a line of its own (a menu cuts a long title short
     /// in the middle); the window; and quitting, which asks first (`quitQuestion`): the system
-    /// starts the agent again, and only the switch stops the protection. No zone is named here.
+    /// starts the agent again, and only the switch stops the protection. No zone is named here
+    /// (0.4.2 keeps that: the header shows `summary`'s state, not its zone).
     public static func build(_ input: WindowInput03) -> [MenuItem] {
         let language = input.language
         func t(_ key: StringKey, _ parameters: [String: String] = [:]) -> String { Strings.text(key, language, parameters) }
@@ -333,6 +334,12 @@ extension MenuModel {
         items.append(.separator)
         items.append(MenuItem(kind: .action, title: t(.wQuitButton), command: .quit))
         return items
+    }
+
+    /// How the protection stands, in short, as the window's sidebar and hero say it: the menu's
+    /// header takes its emblem. Its zone is the window's only (`testTheMenuNeverNamesAZone`).
+    public static func summary(_ input: WindowInput03) -> StatusSummary {
+        Page(input: input, ui: WindowUIState()).statusSummary()
     }
 
     static func headlineKey(_ headline: ProtectionHeadline) -> StringKey {

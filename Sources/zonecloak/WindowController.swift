@@ -56,8 +56,12 @@ final class MainWindowController: NSObject, NSWindowDelegate {
         // The window decides its size; the views fill it.
         hosting.sizingOptions = []
         let made = NSWindow(contentViewController: hosting)
+        // The title stays set (accessibility, the Window menu, the tests' facts) but is not drawn:
+        // the content runs under a transparent title bar, the sidebar up to the window's top edge.
         made.title = model.content.windowTitle
-        made.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+        made.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
+        made.titleVisibility = .hidden
+        made.titlebarAppearsTransparent = true
         made.isReleasedWhenClosed = false
         made.isRestorable = false
         made.tabbingMode = .disallowed

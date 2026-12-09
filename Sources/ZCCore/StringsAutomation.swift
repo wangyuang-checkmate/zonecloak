@@ -80,7 +80,7 @@ extension Strings {
         case .zoneResumesBySelf:
             return ("ZoneCloak 会在停止一小时后自己恢复跟随（短时间内反复停止时等得更久，最长 8 小时）。点“重新跟随”可以马上恢复，那需要管理员密码。",
                     "ZoneCloak follows the exit again by itself an hour after it stopped (longer when it keeps stopping, eight hours at most). Follow Again does it at once, and needs an administrator's password.")
-        default: return (key.rawValue, key.rawValue)
+        default: return design(key)
         }
     }
 }
