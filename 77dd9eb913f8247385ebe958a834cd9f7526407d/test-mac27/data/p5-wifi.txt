@@ -1,0 +1,28 @@
+== hardware ports
+Hardware Port: Ethernet
+Device: en0
+Hardware Port: Ethernet Adapter (en1)
+Device: en1
+Wi-Fi device: none
+== -listpreferredwirelessnetworks en0 as a plain user
+en0 is not a Wi-Fi interface.
+** Error: Error obtaining wireless information.
+exit: 10
+== as root
+en0 is not a Wi-Fi interface.
+** Error: Error obtaining wireless information.
+exit: 10
+== -getmacaddress en0 (shape)
+Ethernet Address: XX:XX:XX:XX:XX:XX (Device: en0)
+same as ifconfig ether: no
+== -listpreferredwirelessnetworks en1 as a plain user
+en1 is not a Wi-Fi interface.
+** Error: Error obtaining wireless information.
+exit: 10
+== as root
+en1 is not a Wi-Fi interface.
+** Error: Error obtaining wireless information.
+exit: 10
+== -getmacaddress en1 (shape)
+Ethernet Address: XX:XX:XX:XX:XX:XX (Device: en1)
+same as ifconfig ether: no
