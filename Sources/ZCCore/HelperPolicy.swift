@@ -448,6 +448,15 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
     /// The region format (the locale identifier, such as "zh_CN").
     public var regionFormat: Entry<String>?
     public var ipconfigVerbose: Entry<Bool>?
+    /// The DNS setting of each physical network service the system DNS fix changed (0.4.4,
+    /// `DNSFollow`), by the service's name. The only place an address of the user's is kept: it is
+    /// needed to put the setting back. Left out of the file when empty, so that a record without
+    /// it is the same bytes as before; a 0.4.3 helper keeps it whole (`unknownItems`).
+    public var dnsServers: [String: DNSFollowEntry] = [:]
+    /// Entries under "dnsServers" this version cannot read (a later version's setting), exactly as
+    /// read, by service: written back unchanged, never acted on, never logged. Their services are
+    /// the later version's (`keepDNS` refuses them).
+    public private(set) var dnsUnreadable: [String: JSONValue] = [:]
     /// Items a later version recorded that this one does not know (0.4.1, U15.1 H), exactly as
     /// read: written back unchanged, never interpreted, never put back by this version. Should the
     /// Mac go back to the later version, it finds its originals where it left them.
@@ -457,7 +466,21 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
 
     private enum CodingKeys: String, CodingKey, CaseIterable {
         case zoneLink, automaticZone, cityKeys, locationServices, ipv6Modes, computerName, localHostName, hostName, regionFormat
-        case ipconfigVerbose
+        case ipconfigVerbose, dnsServers
+    }
+
+    /// One entry under "dnsServers" as read: this version's, or one it cannot read.
+    private enum ReadDNSEntry: Decodable {
+        case known(DNSFollowEntry)
+        case unknown(JSONValue)
+
+        init(from decoder: Decoder) throws {
+            if let entry = try? DNSFollowEntry(from: decoder) {
+                self = .known(entry)
+            } else {
+                self = .unknown(try JSONValue(from: decoder))
+            }
+        }
     }
 
     private static let knownKeys = Set(CodingKeys.allCases.map(\.rawValue))
@@ -476,6 +499,14 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
         hostName = try container.decodeIfPresent(Entry<String>.self, forKey: .hostName)
         regionFormat = try container.decodeIfPresent(Entry<String>.self, forKey: .regionFormat)
         ipconfigVerbose = try container.decodeIfPresent(Entry<Bool>.self, forKey: .ipconfigVerbose)
+        // Each entry on its own: one this version cannot read never makes the others, or the
+        // file, unreadable.
+        for (service, item) in try container.decodeIfPresent([String: ReadDNSEntry].self, forKey: .dnsServers) ?? [:] {
+            switch item {
+            case .known(let entry): dnsServers[service] = entry
+            case .unknown(let value): dnsUnreadable[service] = value
+            }
+        }
     }
 
     // As the synthesized form wrote it up to 0.4.0, and then what a later version recorded.
@@ -491,6 +522,11 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
         try container.encodeIfPresent(hostName, forKey: .hostName)
         try container.encodeIfPresent(regionFormat, forKey: .regionFormat)
         try container.encodeIfPresent(ipconfigVerbose, forKey: .ipconfigVerbose)
+        if !dnsServers.isEmpty || !dnsUnreadable.isEmpty {
+            var entries = container.nestedContainer(keyedBy: AnyCodingKey.self, forKey: .dnsServers)
+            for (service, value) in dnsUnreadable where dnsServers[service] == nil { try entries.encode(value, forKey: AnyCodingKey(service)) }
+            for (service, entry) in dnsServers { try entries.encode(entry, forKey: AnyCodingKey(service)) }
+        }
         try UnknownKeys.write(unknownItems, to: encoder, known: HelperOriginals.knownKeys)
     }
 
@@ -521,6 +557,47 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
         ipv6Modes[service] = nil
     }
 
+    /// Records the DNS setting of one service before the system DNS fix changes it (0.4.4): the
+    /// original only when there is no entry, never over one; with an entry, only the value the fix
+    /// sets now. A change back to the original leaves nothing of the fix's, and the entry goes.
+    /// Never for a service whose entry is a later version's (`dnsUnreadable`). Returns whether
+    /// the record changed (it is then saved before the write).
+    @discardableResult
+    public mutating func keepDNS(service: String, original: DNSSetting, ours: DNSSetting, at time: Timestamp) -> Bool {
+        guard dnsUnreadable[service] == nil else { return false }
+        let ours = ours.normalized
+        guard var entry = dnsServers[service] else {
+            let original = original.normalized
+            guard original != ours else { return false }
+            dnsServers[service] = DNSFollowEntry(original: original, ours: ours, at: time)
+            return true
+        }
+        guard entry.ours != ours else { return false }
+        if entry.original == ours {
+            dnsServers[service] = nil
+        } else {
+            entry.ours = ours
+            dnsServers[service] = entry
+        }
+        return true
+    }
+
+    public mutating func forgetDNS(service: String) {
+        dnsServers[service] = nil
+    }
+
+    /// Forgets every DNS entry of this version's; a later version's stay.
+    public mutating func forgetAllDNS() {
+        dnsServers = [:]
+    }
+
+    /// Notes that the user changed this service's DNS while the fix stood: it is never written again
+    /// (`HelperFixes.originalsKept`) and has nothing to put back (`HelperFixes.fixRecord`) until the
+    /// next restore forgets it.
+    public mutating func markDNSLeftAlone(service: String) {
+        dnsServers[service]?.leftAlone = true
+    }
+
     /// The zone the Mac was in before the helper: the real zone. Read from the recorded link the
     /// way the system zone is read everywhere else (what follows "/zoneinfo/"); `nil` when no
     /// link is on record or it has another form.
@@ -543,6 +620,8 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
         if hostName != nil { items.append("hostName") }
         if regionFormat != nil { items.append("regionFormat") }
         if ipconfigVerbose != nil { items.append("ipconfigVerbose") }
+        // One word for them all: a service's name is the user's, and how many says nothing more.
+        if !dnsServers.isEmpty || !dnsUnreadable.isEmpty { items.append("systemDNS") }
         // Counted, never named or shown: they are a later version's.
         if !unknownItems.isEmpty { items.append("unknown(\(unknownItems.count))") }
         return items

@@ -80,10 +80,11 @@ public struct HelperFixState: Equatable, Codable, Sendable, CustomStringConverti
     /// (spec v2 §1: the helper turns Location Services off, removes the stored cities, gives the
     /// Mac a generic name, turns ipconfig's verbose mode off, and IPv6 off where that is safe). The
     /// install script's administrator authorised the helper to do so; `applyFixes` changes the
-    /// choice, and `restoreAll` takes everything back.
+    /// choice, and `restoreAll` takes everything back. An opt-in fix (`HelperFixes.optInFixes`, the
+    /// system DNS following the VPN) is not among them: only an administrator turns it on.
     public static var initial: HelperFixState {
         var state = HelperFixState()
-        state.setWanted(HelperFixes.helperFixes)
+        state.setWanted(HelperFixes.defaultFixes)
         return state
     }
 
@@ -147,11 +148,17 @@ public struct HelperFixState: Equatable, Codable, Sendable, CustomStringConverti
     }
 
     /// Every fix of the helper's and where it stands, for the status (`HelperStatus.fixes`): the
-    /// agent's own fixes are not the helper's to report.
+    /// agent's own fixes are not the helper's to report. An opt-in fix nobody asked for is left out,
+    /// never sent as `notWanted`: an agent of 0.4.3 decodes the status strictly and refuses a fix it
+    /// does not know, and it can only be wanted through an agent that knows it.
     public var report: [FixID: FixStatus] {
         var out: [FixID: FixStatus] = [:]
         for fix in HelperFixes.helperFixes {
-            out[fix] = wanted.contains(fix) ? status[fix] ?? .pending : .notWanted
+            if wanted.contains(fix) {
+                out[fix] = status[fix] ?? .pending
+            } else if !HelperFixes.optInFixes.contains(fix) {
+                out[fix] = .notWanted
+            }
         }
         return out
     }
@@ -204,6 +211,9 @@ public enum HelperFixScope: String, Equatable, Sendable, CaseIterable {
     /// The agent reads Location Services on while their fix is chosen (0.4.0, `LocationRetry`):
     /// that fix alone, also where it was found impossible before; `LocationRetry` bounds how often.
     case location
+    /// The system DNS following the VPN (0.4.4): that fix alone, while not found impossible. Its
+    /// steps and its status are `DNSFollow`'s; it never takes back what is not wanted.
+    case dnsFollow
 }
 
 /// One write of Location Services by the helper, for the fix or for taking it back: what the write
@@ -351,6 +361,9 @@ extension HelperFixState {
     public mutating func take(_ run: HelperFixRun, now: Timestamp) -> [String] {
         var lines: [String] = []
         for fix in FixID.allCases where run.tried.contains(fix) {
+            // Where the DNS fix stands is `DNSFollow.status`'s to say alone: a run plans nothing
+            // for it, which would read as applied.
+            if fix == .systemDNSFollowsVPN { continue }
             var state: FixStatus
             if fix == .ipv6OffOnPhysical && !run.planned.contains(fix) {
                 // Waiting for its moment, or applied and left as it is.
@@ -416,9 +429,15 @@ extension HelperFixState {
 }
 
 public enum HelperFixes {
-    /// The fixes the helper carries out itself.
+    /// The fixes the helper carries out itself: what a restore, taking back what is not wanted and
+    /// the tries at the start go over.
     public static let helperFixes: [FixID] = [.locationServicesOff, .cityKeysRemoved, .ipv6OffOnPhysical, .genericComputerName,
-                                              .ipconfigVerboseOff]
+                                              .ipconfigVerboseOff, .systemDNSFollowsVPN]
+    /// The fixes an administrator chooses to have (0.4.4): never on by default, and on the wire
+    /// only when wanted (`HelperFixState.report`).
+    public static let optInFixes: Set<FixID> = [.systemDNSFollowsVPN]
+    /// The fixes a fresh helper wants (`HelperFixState.initial`).
+    public static let defaultFixes: [FixID] = helperFixes.filter { !optInFixes.contains($0) }
     /// How long the agent has to see Location Services off after the write (spec v2 §1).
     public static let locationCheckLimit: Double = 10
 
@@ -435,6 +454,7 @@ public enum HelperFixes {
         case .cities: return possible.intersection([.cityKeysRemoved])
         case .ipv6: return possible.intersection([.ipv6OffOnPhysical])
         case .location: return mine.intersection([.locationServicesOff])
+        case .dnsFollow: return possible.intersection([.systemDNSFollowsVPN])
         }
     }
 
@@ -443,7 +463,7 @@ public enum HelperFixes {
     public static func takesBackUnwanted(_ scope: HelperFixScope) -> Bool {
         switch scope {
         case .admin, .start: return true
-        case .cities, .ipv6, .location: return false
+        case .cities, .ipv6, .location, .dnsFollow: return false
         }
     }
 
@@ -491,6 +511,10 @@ public enum HelperFixes {
                 recorded = originals.keep(\.hostName, String?.none, at: now) || recorded
             case (.ipconfigVerbose, .flag(let on)):
                 recorded = originals.keep(\.ipconfigVerbose, on, at: now) || recorded
+            case (.dnsServers(let service), let found):
+                // Before the first change the value found; later only what the fix sets now.
+                guard let original = DNSSetting(fixValue: found), let ours = DNSSetting(fixValue: step.value) else { continue }
+                recorded = originals.keepDNS(service: service, original: original, ours: ours, at: now) || recorded
             default:
                 continue
             }
@@ -510,6 +534,8 @@ public enum HelperFixes {
             case .localHostName: return originals.localHostName != nil
             case .hostName: return originals.hostName != nil
             case .ipconfigVerbose: return originals.ipconfigVerbose != nil
+            // Not one the user changed while the fix stood (`leftAlone`): that is never written again.
+            case .dnsServers(let service): return originals.dnsServers[service].map { !$0.leftAlone } ?? false
             case .automaticZone, .regionFormat, .preferredLanguages: return false
             }
         }
@@ -563,6 +589,10 @@ public enum HelperFixes {
         if let entry = originals.ipconfigVerbose, let on = entry.value {
             add(.ipconfigVerboseOff, .ipconfigVerbose, original: .flag(on), ours: .flag(false), at: entry.at)
         }
+        // A setting the user changed while the fix stood is the user's: nothing to put back.
+        for (service, entry) in originals.dnsServers.sorted(by: { $0.key < $1.key }) where !entry.leftAlone {
+            add(.systemDNSFollowsVPN, .dnsServers(service: service), original: entry.original.fixValue, ours: entry.ours.fixValue, at: entry.at)
+        }
         for step in steps { record.record([step], at: times[step.target] ?? 0) }
         return record
     }
@@ -595,6 +625,7 @@ public enum HelperFixes {
             case .localHostName: originals.forget(\.localHostName)
             case .hostName: originals.forget(\.hostName)
             case .ipconfigVerbose: originals.forget(\.ipconfigVerbose)
+            case .dnsServers(let service): originals.forgetDNS(service: service)
             case .cityKey, .automaticZone, .regionFormat, .preferredLanguages: continue
             }
         }
@@ -655,6 +686,11 @@ public enum HelperFixes {
             return .run(path: "/usr/sbin/scutil", arguments: ["--set", "HostName", ""])
         case (.ipconfigVerbose, .flag(let on)):
             return .run(path: "/usr/sbin/ipconfig", arguments: ["setverbose", on ? "1" : "0"])
+        case (.dnsServers(let service), let value):
+            // None for what networksetup would not take: the step then counts as failed.
+            guard let setting = DNSSetting(fixValue: value) else { return nil }
+            let arguments = NetworkSetupParse.dnsArguments(setting: setting, service: service)
+            return arguments.isEmpty ? nil : .run(path: "/usr/sbin/networksetup", arguments: arguments)
         default:
             return nil
         }

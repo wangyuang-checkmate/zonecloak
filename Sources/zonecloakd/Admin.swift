@@ -209,6 +209,10 @@ extension Helper {
             perform(.setEnabled(on)) { ok in completion(ok, on ? "protection on" : "protection off") }
         case .restoreAll:
             restoreAll { ok, line in completion(ok, line) }
+        case .setFixes(let fixes):
+            // What the window's applyFixes asks for, as root (0.4.4: CI turns the opt-in system
+            // DNS fix on and off with it): the same request, so the same run and the same look.
+            perform(.applyFixes(fixes)) { ok in completion(ok, ok ? "\(fixes.count) fixes chosen" : "refused") }
         case .thaw:
             // `AdminCLI.thaw` handles it without a helper; a running helper never lets the apps go
             // on behind its own lock (`HelperUpdate.adminThaw`).

@@ -165,7 +165,10 @@ extension Helper {
                 }
                 completion(.accepted)
             case .applyFixes:
-                runFixes(reason: "the fixes chosen were asked for again", scope: .admin) { completion(.accepted) }
+                runFixes(reason: "the fixes chosen were asked for again", scope: .admin) {
+                    self.considerDNSFollow("the fixes chosen were asked for again")
+                    completion(.accepted)
+                }
             case .manualZone, .restoreAll:
                 completion(.refused)
             }
@@ -204,6 +207,13 @@ extension Helper {
         if !agentReport.launchedPids.isEmpty && lock.frozen { freeze() }
         checkLocationFix()
         retryLocationIfDue()
+        // A new word from the agent on the DNS in effect (0.4.4): the system DNS fix's target is
+        // verified, or found answering for real, at once.
+        let word = HelperLoop.probedFakeIP(report: agentReport, dnsServers: readDNSServers)
+        if word != lastDNSFollowWord {
+            lastDNSFollowWord = word
+            considerDNSFollow("the agent's word on the DNS")
+        }
         if ZoneGuard.causeGone(before: before, after: agentReport.locationServicesEnabled), !record.zoneGuardRewrites.isEmpty {
             record.zoneGuardRewrites = []
             saveRecord()
@@ -260,7 +270,12 @@ extension Helper {
             saveFixes()
             record.zoneGuardRewrites = []
             saveRecord()
-            runFixes(reason: "an administrator asked for the fixes", scope: .admin) { completion(true) }
+            runFixes(reason: "an administrator asked for the fixes", scope: .admin) {
+                // The system DNS fix (0.4.4) is decided by its own looks: one at once, so that
+                // turning it on or off takes effect without waiting for the next reading.
+                self.considerDNSFollow("an administrator asked for the fixes")
+                completion(true)
+            }
         case .restoreAll:
             restoreAll { ok, _ in completion(ok) }
         }
@@ -390,6 +405,8 @@ extension Helper {
             case .automaticZone: kind = "automatic time zone"
             case .regionFormat: kind = "the region format"
             case .preferredLanguages: kind = "the preferred languages"
+            // One word for every service (0.4.4): unlike IPv6's, not by the service's name.
+            case .dnsServers: kind = "systemDNS"
             }
             if !kinds.contains(kind) { kinds.append(kind) }
         }

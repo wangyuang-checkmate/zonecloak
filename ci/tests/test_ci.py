@@ -2168,6 +2168,200 @@ class Z3LibTests(unittest.TestCase):
         self.assertEqual(done.returncode, 2)
 
 
+class Z3DNSFollowLibTests(unittest.TestCase):
+    """0.4.4, the system DNS following the VPN: how z3 reads the services' DNS as the helper picks
+    them, and waits for them, with networksetup and the clock played here."""
+
+    ORDER = ("An asterisk (*) denotes that a network service is disabled.\n"
+             "(1) Ethernet\n(Hardware Port: Ethernet, Device: en0)\n\n"
+             "(2) Thunderbolt Bridge\n(Hardware Port: Thunderbolt Bridge, Device: bridge0)\n\n"
+             "(*) Wi-Fi\n(Hardware Port: Wi-Fi, Device: en1)\n\n"
+             "(3) iPhone USB\n(Hardware Port: iPhone USB, Device: en5)\n\n"
+             "(4) Mullvad VPN\n(Hardware Port: com.wireguard, Device: )\n\n"
+             "(5) Clash TUN\n(Hardware Port: Clash, Device: utun4)\n")
+
+    def setUp(self):
+        self.z3 = load_z3lib()
+
+    def test_the_physical_services_are_the_enabled_ones_of_en_and_bridge_devices_in_order(self):
+        # As the helper picks them: EnvironmentParse.path(ofInterface:) is physical for en<n> and
+        # bridge<n>; a disabled service ("(*)") and one without a device are not.
+        self.assertEqual(self.z3.physical_services(self.ORDER), ["Ethernet", "Thunderbolt Bridge", "iPhone USB"])
+        self.assertEqual(self.z3.physical_services(""), [])
+
+    def test_a_services_dns_reads_as_automatic_a_list_or_nothing(self):
+        self.assertEqual(self.z3.dns_setting("There aren't any DNS Servers set on Ethernet.\n"), "automatic")
+        self.assertEqual(self.z3.dns_setting("192.0.2.53\n127.0.0.1\n"), "192.0.2.53 127.0.0.1")
+        self.assertEqual(self.z3.dns_setting("127.0.0.1\n"), "127.0.0.1")
+        for output in ("", "** Error: The parameters were not valid.\n", "192.0.2.53\nnot an address\n",
+                       "There aren't any DNS Servers set on Ethernet.\n192.0.2.53\n"):
+            self.assertIsNone(self.z3.dns_setting(output), output)
+
+    def test_the_readings_take_each_physical_service_and_say_unreadable_for_one_that_cannot_be_read(self):
+        def run(*arguments):
+            if arguments == ("-listnetworkserviceorder",):
+                return self.ORDER
+            return {"Ethernet": "127.0.0.1\n", "Thunderbolt Bridge": "There aren't any DNS Servers set on Thunderbolt Bridge.\n"}.get(
+                arguments[1], "** Error\n")
+        self.assertEqual(self.z3.read_dns(run), {"Ethernet": "127.0.0.1", "Thunderbolt Bridge": "automatic", "iPhone USB": "unreadable"})
+
+    def test_what_each_service_should_read(self):
+        readings = {"Ethernet": "automatic", "Wi-Fi": "127.0.0.1"}
+        self.assertEqual(self.z3.dns_expected(readings, every="127.0.0.1"), {"Ethernet": "127.0.0.1", "Wi-Fi": "127.0.0.1"})
+        # A snapshot holds every service it was taken of, also one that is gone since.
+        snapshot = {"Ethernet": "automatic", "Gone": "automatic"}
+        self.assertEqual(self.z3.dns_expected(readings, same=snapshot), snapshot)
+        self.assertEqual(self.z3.dns_expected(readings, same=snapshot, service="Ethernet", value="192.0.2.77"),
+                         {"Ethernet": "192.0.2.77", "Gone": "automatic"})
+
+    def scripted(self, frames):
+        moment = [0.0]
+
+        def read():
+            table = {}
+            for at, frame in frames:
+                if moment[0] >= at:
+                    table = frame
+            return dict(table)
+
+        def sleep(seconds):
+            moment[0] = round(moment[0] + seconds, 6)
+        return read, (lambda: moment[0]), sleep
+
+    def test_waiting_ends_when_every_service_reads_as_expected_and_says_how_long_without_naming_any(self):
+        read, clock, sleep = self.scripted([(0, {"Ethernet": "automatic", "Wi-Fi": "automatic"}),
+                                            (1.0, {"Ethernet": "127.0.0.1", "Wi-Fi": "automatic"}),
+                                            (2.5, {"Ethernet": "127.0.0.1", "Wi-Fi": "127.0.0.1"})])
+        outcome = self.z3.wait_dns(lambda readings: self.z3.dns_expected(readings, every="127.0.0.1"), 10, read=read, clock=clock, sleep=sleep)
+        self.assertEqual(outcome, {"ok": True, "seconds": 2.5, "services": 2, "mismatched": 0})
+        self.assertNotIn("Ethernet", json.dumps(outcome))
+        self.assertNotIn("127.0.0.1", json.dumps(outcome))
+
+    def test_waiting_fails_at_the_limit_with_how_many_did_not_read_as_expected(self):
+        read, clock, sleep = self.scripted([(0, {"Ethernet": "127.0.0.1", "Wi-Fi": "automatic"})])
+        outcome = self.z3.wait_dns(lambda readings: self.z3.dns_expected(readings, every="127.0.0.1"), 3, read=read, clock=clock, sleep=sleep)
+        self.assertEqual(outcome, {"ok": False, "seconds": 3.0, "services": 2, "mismatched": 1})
+
+    def test_no_physical_service_at_all_never_passes(self):
+        read, clock, sleep = self.scripted([(0, {})])
+        outcome = self.z3.wait_dns(lambda readings: self.z3.dns_expected(readings, every="127.0.0.1"), 2, read=read, clock=clock, sleep=sleep)
+        self.assertFalse(outcome["ok"])
+
+    def test_a_service_gone_since_the_snapshot_does_not_read_as_it_was(self):
+        read, clock, sleep = self.scripted([(0, {"Ethernet": "automatic"})])
+        snapshot = {"Ethernet": "automatic", "Wi-Fi": "automatic"}
+        outcome = self.z3.wait_dns(lambda readings: self.z3.dns_expected(readings, same=snapshot), 1, read=read, clock=clock, sleep=sleep)
+        self.assertEqual(outcome["mismatched"], 1)
+
+    def test_the_commands_refuse_what_they_cannot_wait_for(self):
+        out = os.path.join(tempfile.mkdtemp(prefix="zc-z3-"), "x.json")
+        script = os.path.join(ROOT, "ci", "z3lib.py")
+        for arguments in (["dns-wait", "--out", out], ["dns-wait", "--all", "127.0.0.1", "--same", out, "--out", out],
+                          ["dns-wait", "--all", "127.0.0.1", "--service", "Ethernet", "--out", out], ["dns-snapshot"]):
+            done = subprocess.run([sys.executable, script] + arguments, capture_output=True, text=True)
+            self.assertEqual(done.returncode, 2, arguments)
+
+
+class Z3DNSFollowScenarioTests(unittest.TestCase):
+    """0.4.4: z3_dns_follow, the system DNS fix measured on a Mac, and the uninstaller with it in
+    effect."""
+
+    def setUp(self):
+        self.text = read(os.path.join(ROOT, "ci", "z3.sh"))
+
+    def body(self, name):
+        start = self.text.index("\n%s() {" % name)
+        return self.text[start:self.text.index("\n}\n", start)]
+
+    def test_it_runs_once_right_after_the_loopback_dns_and_before_the_update(self):
+        run = re.findall(r'(?m)^\s*(?:\[ [^]]*\] \|\| )?check "[^"]+" (z3_\w+)', self.text)
+        self.assertEqual(run.count("z3_dns_follow"), 1)
+        self.assertEqual(run[run.index("z3_loopback_dns") + 1], "z3_dns_follow")
+        self.assertEqual(run[run.index("z3_dns_follow") + 1], "z3_update_prepare")
+        self.assertIn("#   dns follow   ", self.text[:self.text.index("\n\n")])
+        self.assertIn('dns_follow_limit="${ZC_Z3_DNS_FOLLOW_LIMIT:-10}"', self.text)
+
+    def test_the_scenario_measures_off_on_the_drop_a_list_the_users_change_and_a_restart(self):
+        scenario = self.body("z3_dns_follow")
+        # Off by default: not in the status, and nothing changes while off.
+        off = scenario.index("'systemDNSFollowsVPN' in s.get('fixes', {})")
+        on = scenario.index("set_fixes $fixes_before systemDNSFollowsVPN")
+        self.assertLess(off, on)
+        self.assertLess(scenario.index('wait_dns 1 off --same "$work/dns-orig.json"'), on)
+        after = scenario[on:]
+        steps = ['wait_dns 30 on --all 127.0.0.1',
+                 "get('systemDNSFollowsVPN') == 'applied'",
+                 r"'^  \[In Effect\] System DNS follows the VPN'",
+                 "stop_client",
+                 'wait_dns "$dns_follow_limit" dropped --same "$work/dns-orig.json"',
+                 r"'^  \[Restored\] System DNS follows the VPN'",
+                 "-setdnsservers \"$dns_service\" 192.0.2.53 127.0.0.1",
+                 'wait_dns "$dns_follow_limit" manual-back --same "$work/dns-orig2.json"',
+                 "-setdnsservers \"$dns_service\" 192.0.2.77",
+                 '--service "$dns_service" --value 192.0.2.77',
+                 "kept=[1-9]",
+                 'launchctl kill SIGTERM "system/$label"',
+                 "dns-follow: restored reason=helperStopping",
+                 'kill -9 "$old_pid"',
+                 'wait_dns "$dns_follow_limit" kill-back --same "$work/dns-orig.json"',
+                 'dns_follow_put_back "$fixes_before" || bad=1']
+        at = 0
+        for needle in steps:
+            found = after.find(needle, at)
+            self.assertGreaterEqual(found, 0, "not in order: " + needle)
+            at = found
+        # The drop is timed and recorded.
+        self.assertIn('z3_fact dnsFollow "restoredAfter:=$took"', scenario)
+        # Every early return after the first change puts back first.
+        for line in scenario[scenario.index("# 1. Off"):].splitlines():
+            if "return 1" in line:
+                self.assertIn("dns_follow_put_back", line.split("return 1")[0], line.strip())
+
+    def test_the_helpers_log_and_the_windows_text_are_checked_for_addresses_and_names(self):
+        scenario = self.body("z3_dns_follow")
+        privacy = scenario[scenario.index("# 8. Privacy"):]
+        self.assertIn("grep 'dns-follow'", privacy)
+        self.assertIn('grep -q -F "$dns_service"', privacy)
+        self.assertIn("[0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+", privacy)
+        self.assertIn("helper_log_count '192\\.0\\.2\\.'", privacy)
+        self.assertIn('"$data"/z3-agent-overview-dns-follow-*.txt', privacy)
+        # Only TEST-NET-1, loopback and the fake-IP range are set by the scenario.
+        for address in re.findall(r"\b\d+\.\d+\.\d+\.\d+\b", scenario):
+            self.assertRegex(address, r"^(192\.0\.2\.|127\.0\.0\.1$|198\.18\.)", address)
+
+    def test_putting_back_leaves_the_fix_off_and_the_tunnel_as_the_next_checks_expect(self):
+        back = self.body("dns_follow_put_back")
+        self.assertLess(back.index("set_fixes $1"), back.index("'systemDNSFollowsVPN' not in s.get('fixes', {})"))
+        self.assertIn('start_client "Z3 Node A"', back)
+        self.assertIn('-setdnsservers "$dns_service" 198.18.0.2', back)
+        self.assertIn("s.get('exit', {}).get('state') == 'confirmed'", back)
+        # The fixes wanted before: an empty list would turn every fix off.
+        self.assertIn('[ -n "$fixes_before" ] ||', self.body("z3_dns_follow"))
+
+    def test_the_uninstaller_runs_with_the_fix_in_effect_and_must_put_the_dns_back_itself(self):
+        uninstall = self.body("z3_uninstall")
+        turned_on = uninstall.index("set_fixes $fixes_now systemDNSFollowsVPN")
+        self.assertLess(uninstall.index('dns_snapshot "$work/dns-before-uninstall.json"'), turned_on)
+        self.assertLess(turned_on, uninstall.index('cat "$dist/uninstall.sh"'))
+        self.assertIn("not run: no tunnel before uninstall", uninstall)
+        checked = uninstall.index('wait_dns 10 after-uninstall --same "$work/dns-before-uninstall.json"')
+        self.assertLess(uninstall.index("sleep 5"), checked)
+        self.assertIn("the uninstaller left the DNS changed", uninstall)
+        # The clean-up's restore_dns comes later, on exit: it cannot have put it back first.
+        self.assertIsNone(re.search(r"(?m)^[^#\n]*\brestore_dns\b", uninstall))
+
+    def test_the_wanted_fixes_are_read_from_the_status_as_set_fixes_takes_them(self):
+        body = self.text[self.text.index("\nwanted_fixes() {"):]
+        body = body[:body.index("\nPY\n")]
+        program = body[body.index("<<'PY'\n") + len("<<'PY'\n"):]
+        status = {"running": True, "status": {"fixes": {"locationServicesOff": "applied", "ipv6OffOnPhysical": "notWanted",
+                                                        "cityKeysRemoved": "pending", "genericComputerName": "cannotOnThisMac"}}}
+        path = os.path.join(tempfile.mkdtemp(prefix="zc-z3-"), "status.json")
+        write(path, json.dumps(status))
+        done = subprocess.run([sys.executable, "-c", program, path], capture_output=True, text=True)
+        self.assertEqual(done.stdout.split(), ["cityKeysRemoved", "genericComputerName", "locationServicesOff"])
+
+
 # z3.sh and what it sources (the update and Mullvad), and the scripts the Mac runs next to it.
 Z3_FILES = ("z3.sh", "z3update.sh", "z3mullvad.sh", "z3self.sh", "realchain.sh", "e2e-builds.sh")
 

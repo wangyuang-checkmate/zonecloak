@@ -102,7 +102,7 @@ final class UnknownKeysTests: XCTestCase {
         // What this version knows, as before: it never interprets the later fix.
         XCTAssertEqual(state.wanted, [.locationServicesOff, .genericComputerName])
         XCTAssertEqual(state.status, [.locationServicesOff: .applied, .genericComputerName: .pending])
-        XCTAssertEqual(Set(state.report.keys), Set(HelperFixes.helperFixes))
+        XCTAssertEqual(Set(state.report.keys), Set(HelperFixes.defaultFixes))
         let written = try object(try JSONEncoder().encode(state))
         XCTAssertEqual(written["wanted"] as? [String], ["locationServicesOff", "genericComputerName", "dnsThroughTunnel"])
         XCTAssertEqual((written["status"] as? NSDictionary)?["dnsThroughTunnel"] as? String, "applied")

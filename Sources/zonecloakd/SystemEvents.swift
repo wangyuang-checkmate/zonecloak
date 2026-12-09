@@ -35,7 +35,8 @@ final class SystemEvents {
     private var notifier: io_object_t = 0
     private var powerPort: IONotificationPortRef?
     private var signals: [DispatchSourceSignal] = []
-    private var signature: NetworkSignature?
+    /// The network as the last notice left it; the system DNS fix's hold compares it (0.4.4).
+    private(set) var signature: NetworkSignature?
     private var consoleUID: uid_t?
     private var routes: DispatchSourceRead?
     private var routeReadingPending = false

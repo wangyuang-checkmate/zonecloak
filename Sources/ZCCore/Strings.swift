@@ -944,6 +944,21 @@ public enum StringKey: String, CaseIterable, Sendable {
     case envAdviceSavedWiFi
     case envFindMy
     case envAdviceFindMy
+    // System DNS follows the VPN (0.4.4): the row, its states, turning it on and off.
+    case fxDNSFollow
+    case fsDNSOff
+    case fsDNSWaiting
+    case fsDNSInEffect
+    case fsDNSRestored
+    case fnDNSFollowOff
+    case fpDNSFollow
+    case fdDNSFollow
+    case fnDNSFollowRestored
+    case fhDNSFollow
+    case btnTurnOnFix
+    case btnTurnOffFix
+    case msgFixTurnedOff
+    case chDHCPPacket
     case ltWiFiCountryOther
     case ltWiFiCountrySame
     case ltWiFiCountryOff

@@ -623,8 +623,10 @@ final class WindowPages03Tests: XCTestCase {
         XCTAssertEqual(fixRows(made).map(\.id), [
             "overview.fixes.locationServicesOff", "overview.fixes.cityKeysRemoved", "overview.fixes.genericComputerName",
             "overview.fixes.ipv6OffOnPhysical", "overview.fixes.regionFollowsExit", "overview.fixes.ipconfigVerboseOff",
-            "overview.fixes.automaticZoneOff",
+            // The opt-in fix of 0.4.4, off: offered, not counted.
+            "overview.fixes.systemDNSFollowsVPN", "overview.fixes.automaticZoneOff",
         ])
+        XCTAssertEqual(lines["overview.fixes.systemDNSFollowsVPN"]?.mark, .skipped)
         XCTAssertEqual(lines["overview.fixes.locationServicesOff"]?.mark, .done)
         XCTAssertEqual(lines["overview.fixes.genericComputerName"]?.mark, .skipped)
         XCTAssertEqual(lines["overview.fixes.genericComputerName"]?.action?.action, .applyFix(.genericComputerName))

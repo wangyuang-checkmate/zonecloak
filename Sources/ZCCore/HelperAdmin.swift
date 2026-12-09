@@ -31,6 +31,9 @@ public enum HelperAdminCommand: Equatable, Sendable, Codable, CustomStringConver
     /// (0.4.0): the update job's last resort when it ends with no helper left running
     /// (`HelperUpdate.adminThaw`). With a helper running it does nothing.
     case thaw
+    /// The fixes the helper is to have, by name (0.4.4): what the window sends as `applyFixes`, for
+    /// CI to turn the opt-in fix on with as root. None is none.
+    case setFixes([FixID])
 
     public static let usage = """
         usage: dev.lumen.helper admin status [--json]
@@ -39,6 +42,7 @@ public enum HelperAdminCommand: Equatable, Sendable, Codable, CustomStringConver
                dev.lumen.helper admin restore-all
                dev.lumen.helper admin self-test [--json]
                dev.lumen.helper admin thaw
+               dev.lumen.helper admin set-fixes <fix>...
         """
 
     /// The arguments after "admin". `nil` for anything else.
@@ -65,6 +69,10 @@ public enum HelperAdminCommand: Equatable, Sendable, Codable, CustomStringConver
             return rest.isEmpty ? .restoreAll : nil
         case "thaw":
             return rest.isEmpty ? .thaw : nil
+        case "set-fixes":
+            let fixes = rest.compactMap(FixID.init(rawValue:))
+            guard fixes.count == rest.count, Set(fixes).count == fixes.count else { return nil }
+            return .setFixes(fixes)
         default:
             return nil
         }
@@ -83,12 +91,12 @@ public enum HelperAdminCommand: Equatable, Sendable, Codable, CustomStringConver
     public var changes: Bool {
         switch self {
         case .status, .selfTest: return false
-        case .setProtected, .setEnabled, .restoreAll, .thaw: return true
+        case .setProtected, .setEnabled, .restoreAll, .thaw, .setFixes: return true
         }
     }
 
     private enum CodingKeys: String, CodingKey {
-        case command, json, paths, enabled
+        case command, json, paths, enabled, fixes
     }
 
     public init(from decoder: Decoder) throws {
@@ -106,6 +114,7 @@ public enum HelperAdminCommand: Equatable, Sendable, Codable, CustomStringConver
         case "setEnabled": self = .setEnabled(try container.decode(Bool.self, forKey: .enabled))
         case "restoreAll": self = .restoreAll
         case "thaw": self = .thaw
+        case "setFixes": self = .setFixes(try container.decode([FixID].self, forKey: .fixes))
         default: throw DecodingError.dataCorruptedError(forKey: .command, in: container, debugDescription: "unknown command")
         }
     }
@@ -129,6 +138,9 @@ public enum HelperAdminCommand: Equatable, Sendable, Codable, CustomStringConver
             try container.encode("restoreAll", forKey: .command)
         case .thaw:
             try container.encode("thaw", forKey: .command)
+        case .setFixes(let fixes):
+            try container.encode("setFixes", forKey: .command)
+            try container.encode(fixes, forKey: .fixes)
         }
     }
 
@@ -140,6 +152,7 @@ public enum HelperAdminCommand: Equatable, Sendable, Codable, CustomStringConver
         case .setEnabled(let on): return on ? "enable protection" : "disable protection"
         case .restoreAll: return "restore all"
         case .thaw: return "thaw"
+        case .setFixes(let fixes): return "set fixes (\(fixes.count))"
         }
     }
 

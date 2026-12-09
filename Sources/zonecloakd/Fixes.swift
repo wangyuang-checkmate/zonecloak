@@ -59,12 +59,16 @@ extension Helper {
         let previous = fixState.status
         let agentLocation = report?.locationServicesEnabled
         let takesBackUnwanted = HelperFixes.takesBackUnwanted(scope)
+        // The services' DNS only while the system DNS fix is wanted or has settings on record
+        // (0.4.4): its steps are `DNSFollow`'s, but taking it back when it is no longer wanted is
+        // this run's, as for every fix of the helper's.
+        let dns = dnsFollowConcerned
         log.write("fixes: \(reason)")
         fixesQueue.async { [self] in
             let uplink = environment?.uplinkHasIPv4 ?? false
             var apply = tryable
             if ipv6 != .apply { apply.remove(.ipv6OffOnPhysical) }
-            let facts = FixReading.facts(uplinkHasIPv4: uplink)
+            let facts = FixReading.facts(uplinkHasIPv4: uplink, dns: dns)
             let steps = FixPlan.plan(current: facts, wanted: apply, exitCountry: nil)
             let blockers = FixPlan.blockers(current: facts, wanted: apply, exitCountry: nil)
             // Record before write.
@@ -90,14 +94,14 @@ extension Helper {
                 log.write("Location Services read off in locationd's preferences and were not seen to go off; " + outcome.logText)
                 location = .restartedAlone(outcome)
             }
-            var after = carried.isEmpty ? facts : FixReading.facts(uplinkHasIPv4: uplink)
+            var after = carried.isEmpty ? facts : FixReading.facts(uplinkHasIPv4: uplink, dns: dns)
             let remaining = FixPlan.plan(current: after, wanted: apply, exitCountry: nil)
 
             // What is no longer wanted goes back (what is wanted changes only by an administrator's
             // word, so only then and at the start), and IPv6 at once on a network without IPv4.
             var back: Set<FixID> = takesBackUnwanted ? Set(HelperFixes.helperFixes).subtracting(wanted) : []
             if ipv6 == .restore { back.insert(.ipv6OffOnPhysical) }
-            let restored = back.isEmpty ? [] : takeBack(back, current: &after)
+            let restored = back.isEmpty ? [] : takeBack(back, current: &after, dns: dns)
 
             core.sync {
                 // Where each fix stands now is ZCCore's to say (`HelperFixState.take`); for Location
@@ -124,10 +128,11 @@ extension Helper {
     func restoreFixes(_ fixes: Set<FixID>?, completion: @escaping ([FixTarget]) -> Void) {
         dispatchPrecondition(condition: .onQueue(core))
         let environment = self.environment?.value
+        let dns = dnsFollowConcerned
         fixesQueue.async { [self] in
-            var current = FixReading.facts(uplinkHasIPv4: environment?.uplinkHasIPv4 ?? false)
+            var current = FixReading.facts(uplinkHasIPv4: environment?.uplinkHasIPv4 ?? false, dns: dns)
             let chosen = fixes ?? Set(HelperFixes.helperFixes)
-            _ = takeBack(chosen, current: &current)
+            _ = takeBack(chosen, current: &current, dns: dns)
             let left: [FixTarget] = core.sync {
                 let remaining = HelperFixes.fixRecord(originals: record.originals, current: current)
                 let owed = fixState.locationRestartOwed
@@ -137,6 +142,16 @@ extension Helper {
                     let back = HelperFixes.settled(record: remaining, current: current, fixes: chosen, locationRestartOwed: owed)
                     HelperFixes.forget(back + changedSince, remaining: remaining, in: &record.originals)
                     saveRecord()
+                }
+                // The system DNS settings the user changed while the fix stood (0.4.4) are the
+                // user's: nothing to put back, and nothing left on record of them.
+                if chosen.contains(.systemDNSFollowsVPN) {
+                    let users = record.originals.dnsServers.filter { $0.value.leftAlone }.map(\.key)
+                    for service in users { record.originals.forgetDNS(service: service) }
+                    if !users.isEmpty {
+                        saveRecord()
+                        log.write("dns-follow: kept \(users.count) setting(s) changed by someone else")
+                    }
                 }
                 // Location Services whose restart is still owed are not back, though their file
                 // reads as it was before.
@@ -153,7 +168,7 @@ extension Helper {
     /// a restart seen to work, they keep their original on record and a mark that the restart is
     /// owed (`HelperFixState.locationRestartOwed`), and the next pass restarts locationd alone.
     /// What the pass did about them is the state's to take in (`HelperFixState.tookBack`).
-    private func takeBack(_ fixes: Set<FixID>, current: inout FixFacts) -> [FixTarget] {
+    private func takeBack(_ fixes: Set<FixID>, current: inout FixFacts, dns: Bool) -> [FixTarget] {
         let record = core.sync { HelperFixes.fixRecord(originals: self.record.originals, current: current) }
         let owed = core.sync { self.fixState.locationRestartOwed }
         let restore = FixPlan.restore(record: record, current: current, fixes: fixes)
@@ -168,7 +183,7 @@ extension Helper {
                       + outcome.logText)
             location = .restartedAlone(outcome)
         }
-        if !done.isEmpty { current = FixReading.facts(uplinkHasIPv4: current.uplinkHasIPv4) }
+        if !done.isEmpty { current = FixReading.facts(uplinkHasIPv4: current.uplinkHasIPv4, dns: dns) }
         // Forget only what reads as its original now (put back here, or back before): a setting
         // that still holds the helper's value keeps its original on record, to be tried again. So
         // do Location Services while their restart is owed.
@@ -255,9 +270,11 @@ enum FixReading {
     /// What the fixes are about, as they stand now. Location Services are read from locationd's
     /// file, and where it cannot be read, from CoreLocation (`Helper.locationServicesReading`): the
     /// fix, its restore and the self-test read them alike.
-    static func facts(uplinkHasIPv4: Bool) -> FixFacts {
+    /// The services' DNS settings are read only when `dns` says so (the system DNS fix wanted or
+    /// on record, 0.4.4): otherwise no more processes than before.
+    static func facts(uplinkHasIPv4: Bool, dns: Bool = false) -> FixFacts {
         FixFacts(locationServices: Helper.locationServicesReading(), automaticZone: nil, cityKeys: anyUserCities(),
-                 networkServices: networkServices(), uplinkHasIPv4: uplinkHasIPv4, names: names(), modelFamily: modelFamily(),
+                 networkServices: networkServices(dns: dns), uplinkHasIPv4: uplinkHasIPv4, names: names(), modelFamily: modelFamily(),
                  regionFormat: nil, ipconfigVerbose: ipconfigVerbose())
     }
 
@@ -275,21 +292,31 @@ enum FixReading {
     }
 
     /// The enabled network services, with whether each is physical (by its device) and, for the
-    /// physical ones, its IPv6 configuration; `nil` when the list cannot be read.
-    static func networkServices() -> [FixFacts.NetworkService]? {
-        let list = Runner.run("/usr/sbin/networksetup", ["-listallnetworkservices"])
-        let order = Runner.run("/usr/sbin/networksetup", ["-listnetworkserviceorder"])
+    /// physical ones, its IPv6 configuration (unless `ipv6` is false) and, when `dns` says so, its
+    /// DNS setting (0.4.4: servers set by hand, or none); `nil` when the list cannot be read.
+    /// `timeout` bounds each tool (the stop's restore gives a short one).
+    static func networkServices(ipv6: Bool = true, dns: Bool = false, timeout: Double = 20) -> [FixFacts.NetworkService]? {
+        let list = Runner.run("/usr/sbin/networksetup", ["-listallnetworkservices"], timeout: timeout)
+        let order = Runner.run("/usr/sbin/networksetup", ["-listnetworkserviceorder"], timeout: timeout)
         guard list.succeeded, order.succeeded else { return nil }
         let devices = NetworkSetupParse.devices(order.output)
         var services: [FixFacts.NetworkService] = []
         for service in NetworkSetupParse.services(list.output) where service.enabled {
             let physical = devices[service.name].map { EnvironmentParse.path(ofInterface: $0) == .physical } ?? false
             var mode: FixFacts.IPv6Mode?
-            if physical {
-                let info = Runner.run("/usr/sbin/networksetup", ["-getinfo", service.name])
+            if physical && ipv6 {
+                let info = Runner.run("/usr/sbin/networksetup", ["-getinfo", service.name], timeout: timeout)
                 mode = info.succeeded ? NetworkSetupParse.ipv6Mode(getinfo: info.output) : nil
             }
-            services.append(FixFacts.NetworkService(name: service.name, physical: physical, ipv6: mode))
+            var setting: DNSSetting?
+            if physical && dns {
+                // The words decide, not the exit status: only "There aren't any DNS Servers set on"
+                // alone, or addresses alone, are read (`NetworkSetupParse.dnsSetting`); an error, a
+                // tool that did not end or did not start reads as unreadable, never as a setting.
+                let read = Runner.run("/usr/sbin/networksetup", NetworkSetupParse.dnsReadArguments(service: service.name), timeout: timeout)
+                setting = read.timedOut ? nil : NetworkSetupParse.dnsSetting(getDNSServers: read.output)
+            }
+            services.append(FixFacts.NetworkService(name: service.name, physical: physical, ipv6: mode, dns: setting))
         }
         return services
     }
@@ -325,10 +352,10 @@ enum FixReading {
     /// Carries one command out; `true` when the tool (or the preferences) said it took. The
     /// setting is read again afterwards in any case: that is the verification, except for Location
     /// Services, whose file says nothing about locationd (`setLocationServices`).
-    static func execute(_ command: FixCommand, log: HelperLog) -> Bool {
+    static func execute(_ command: FixCommand, log: HelperLog, timeout: Double = 30) -> Bool {
         switch command {
         case .run(let path, let arguments):
-            return Runner.run(path, arguments, timeout: 30).succeeded
+            return Runner.run(path, arguments, timeout: timeout).succeeded
         case .locationServices(let on):
             // The passes go through `Helper.carryOut`, which knows whether the file is ahead of
             // locationd; asked here, nothing says so, and the write is undone where nothing stops.

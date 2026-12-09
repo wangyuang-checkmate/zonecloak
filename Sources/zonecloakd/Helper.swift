@@ -139,6 +139,28 @@ final class Helper {
     /// What the last reading of the environment found about the processes that answer DNS.
     var daemonVPN: DaemonVPNHelperFacts?
 
+    // MARK: The system DNS following the VPN (0.4.4, `SystemDNS.swift`)
+
+    /// The sockets on port 53 as the last reading of the environment found them. Addresses of this
+    /// Mac's own: compared, never logged.
+    var resolverListeners: [ResolverListener] = []
+    /// What `DNSFollow.decide` keeps between looks, in memory only: after a start the conditions
+    /// settle anew.
+    var dnsFollowMemory = DNSFollowMemory()
+    /// A look is under way on the fixes queue; one asked for meanwhile follows it.
+    var dnsFollowRunning = false
+    var dnsFollowAgain = false
+    /// The last line logged about the fix: a look that decides the same says nothing.
+    var lastDNSFollowLine: String?
+    /// The agent's fake-IP word on the DNS in effect, as the last report gave it: a new word is
+    /// looked at at once, so that a target is not left unverified until the next reading.
+    var lastDNSFollowWord: Bool?
+    /// The next look, when one is due before the next reading (`finishDNSFollow`).
+    var dnsFollowDue: DispatchWorkItem?
+    /// Held while the fix's settings are written: the stop's restore never reads them between a
+    /// write and its end.
+    let dnsWriteLock = NSLock()
+
     init(mode: Mode) {
         self.mode = mode
     }
@@ -439,11 +461,18 @@ final class Helper {
 
     /// launchd's SIGTERM (bootout, a shutdown, KeepAlive's restart): every app the helper stopped
     /// goes on, the record is saved, and the helper ends. A helper switched off must not leave apps
-    /// stopped. Nothing is restored here: that is `restore-all`, never a stop.
+    /// stopped. Nothing is restored here, that is `restore-all`, never a stop, with one exception:
+    /// the system DNS fix's settings (0.4.4, `restoreDNSFollowOnStop`) go back at every stop, an
+    /// update's included. They point at a resolver only this helper watches: a helper that does
+    /// not come back, or one from before the fix that an update rolled back to (it keeps their
+    /// record and never puts it back), would leave the Mac's DNS on a client that may stop. The
+    /// next start applies them again once the conditions have settled.
     ///
     /// Except while an update is under way (`HelperUpdate.thawsOnStop`): the job stops this helper
     /// so that the new one takes its place, and the new one carries on with the processes on
-    /// record. Should none start, the job's last step (`admin thaw`) lets them go on.
+    /// record. Should none start, the job's last step (`admin thaw`) lets them go on. That is about
+    /// the frozen processes alone (`thawsOnStop`); the DNS settings go back either way. The apps
+    /// go on first: the DNS restore runs tools, and launchd waits for the end only so long.
     func stop() {
         dispatchPrecondition(condition: .onQueue(core))
         if mode == .daemon, !HelperUpdate.thawsOnStop(marker: Helper.readUpdateMarker(), now: now) {
@@ -451,6 +480,7 @@ final class Helper {
         } else {
             thawAll(reason: "the helper stops")
         }
+        restoreDNSFollowOnStop()
         saveRecord()
         saveFixes()
         log.write("stop")

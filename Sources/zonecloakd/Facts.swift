@@ -51,6 +51,7 @@ extension Helper {
                 self.environment = (environment, self.clock.now())
                 self.readDNSServers = servers
                 self.resolverOwnerIsClient = resolver
+                self.resolverListeners = listeners
                 self.daemonVPN = daemonVPN
                 self.locationServicesFile = location
                 self.factsRunning = false
@@ -60,6 +61,9 @@ extension Helper {
                     self.runFixes(reason: "the helper started", scope: .start)
                 }
                 self.considerIPv6(environment)
+                // The system DNS fix (0.4.4) looks at every reading: the tunnel or its resolver
+                // gone puts its settings back at once.
+                self.considerDNSFollow("a reading of the network")
                 if self.factsAgain {
                     self.factsAgain = false
                     self.refreshFacts("again")

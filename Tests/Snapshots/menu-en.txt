@@ -739,3 +739,42 @@ Settings…    ⌘,
 About ZoneCloak
 ---
 Quit ZoneCloak    ⌘Q
+
+=== dnsFollowWaiting ===
+(glyph: normal)
+Protected
+---
+Check Now
+Turn Off Protection…
+---
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q
+
+=== dnsFollowInEffect ===
+(glyph: normal)
+Protected
+---
+Check Now
+Turn Off Protection…
+---
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q
+
+=== dnsFollowRestored ===
+(glyph: normal)
+Protected
+---
+Check Now
+Turn Off Protection…
+---
+Open ZoneCloak
+Settings…    ⌘,
+About ZoneCloak
+---
+Quit ZoneCloak    ⌘Q
