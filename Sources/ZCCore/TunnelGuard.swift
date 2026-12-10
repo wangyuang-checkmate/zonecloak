@@ -530,12 +530,14 @@ public enum TunnelGuard {
         return .apply(interfaces: wantedInterfaces, nodes: nodes, enable: !referenced || !enabled)
     }
 
-    /// Where the fix stands, `nil` when it is not wanted: applied only while in effect.
+    /// Where the fix stands, `nil` when it is not wanted: applied only while in effect. Cannot on
+    /// this Mac only after `failuresBeforeCannot` unconfirmed applies: the hold after one or two
+    /// is a wait, and the guard is tried again when it ends (unlike the router block's, which
+    /// holds only after its failures are counted out).
     public static func status(_ decision: TunnelGuardDecision, wanted: Bool, failures: Int) -> FixStatus? {
         guard wanted else { return nil }
         if decision == .inEffect { return .applied }
         if failures >= failuresBeforeCannot { return .cannotOnThisMac }
-        if decision == .wait(.holding) { return .cannotOnThisMac }
         return .pending
     }
 

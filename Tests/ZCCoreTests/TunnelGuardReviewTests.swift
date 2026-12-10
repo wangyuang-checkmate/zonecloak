@@ -47,4 +47,17 @@ final class TunnelGuardReviewTests: XCTestCase {
         XCTAssertFalse(TunnelGuard.holding(memory, now: dayLater))
         XCTAssertEqual(memory.failures, 0)
     }
+
+    /// Spec §2.1: one unconfirmed apply is held for `hold` and tried again; only three make it
+    /// "cannot on this Mac".
+    func testOneUnconfirmedApplyIsHeldNotCannot() {
+        var memory = TunnelGuardMemory()
+        TunnelGuard.noteApplied(&memory, now: t0)
+        TunnelGuard.noteFailed(&memory, now: t0 + TunnelGuard.confirmWindow)
+        let now = t0 + TunnelGuard.confirmWindow + 10
+        let decision = TunnelGuard.decide(input(loaded: false, entry: nil, holding: TunnelGuard.holding(memory, now: now), now: now))
+        XCTAssertEqual(decision, .wait(.holding))
+        XCTAssertEqual(TunnelGuard.status(decision, wanted: true, failures: memory.failures), .pending)
+        XCTAssertFalse(TunnelGuard.holding(memory, now: t0 + TunnelGuard.confirmWindow + TunnelGuard.hold))
+    }
 }

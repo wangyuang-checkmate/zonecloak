@@ -216,7 +216,8 @@ final class TunnelGuardTests: XCTestCase {
         TunnelGuard.noteFailed(&memory, now: t0 + 2000)
         XCTAssertEqual(TunnelGuard.status(.wait(.noTunnel), wanted: true, failures: memory.failures), .cannotOnThisMac)
         XCTAssertEqual(TunnelGuard.status(.wait(.noTunnel), wanted: true, failures: 2), .pending)
-        XCTAssertEqual(TunnelGuard.status(.wait(.holding), wanted: true, failures: 0), .cannotOnThisMac)
+        XCTAssertEqual(TunnelGuard.status(.wait(.holding), wanted: true, failures: 1), .pending)
+        XCTAssertEqual(TunnelGuard.status(.wait(.holding), wanted: true, failures: 3), .cannotOnThisMac)
         XCTAssertNil(TunnelGuard.status(.wait(.notWanted), wanted: false, failures: 0))
     }
 
