@@ -646,6 +646,11 @@ public enum HelperFixes {
         }
         var recorded = keep(\.smbNetBIOSName, "smbNetBIOSName", smb.netBIOSName)
         recorded = keep(\.smbServerDescription, "smbServerDescription", smb.serverDescription) || recorded
+        // Round 7: with them, the names they were derived from (`smbNamesAtRecording`), never
+        // replaced while an SMB entry stands; none over a later version's item of that name.
+        if recorded, originals.smbNamesAtRecording == nil, originals.unknownItems["smbNamesAtRecording"] == nil {
+            originals.smbNamesAtRecording = smbRecordingNames(facts, originals: originals)
+        }
         return recorded
     }
 
@@ -754,20 +759,17 @@ public enum HelperFixes {
         }
         // 0.4.6: the SMB keys, after the names. A value netbiosd derived from the generic name (or a
         // numbered form of it) is the helper's own as much as the one it wrote (`FixPlan.isSMBOurs`).
-        // Round 5 (the second run on macOS 27): netbiosd follows the restored names too. Once a
-        // name reads as its recorded original again, what netbiosd derived from it (its
-        // `FixPlan.smbOurs` forms, numbered or not) is the helper's doing as well: the recorded SMB
-        // original goes back over it. A value of any other shape is still the person's.
-        let restoredNames: [String] = [
-            originals.computerName?.value.flatMap { current.names?.computerName == $0 ? $0 : nil },
-            originals.localHostName?.value.flatMap { current.names?.localHostName == $0 ? $0 : nil },
-        ].compactMap { $0 }
+        // netbiosd follows the restored names too (the second run on macOS 27): what it derives
+        // from a name as it read when the SMB originals were recorded (`smbNamesAtRecording`, its
+        // `FixPlan.smbOurs` forms, numbered or not) is the helper's doing as well, and the recorded
+        // SMB original goes back over it. Round 7: judged by that stored name only, never by the
+        // names on record or read now, so that every pass judges alike (the stop reads no names,
+        // and the names' entries are forgotten once they are back). A value of any other shape is
+        // the person's; the original itself is back as it was (forgotten without a write).
+        let namesAtRecording = originals.smbNamesAtRecording
         func smbOurs(_ found: FixValue?, _ value: String, original: String?) -> FixValue {
             guard case .text(let text)? = found else { return .text(value) }
-            if FixPlan.isSMBOurs(text, generic: generic) { return .text(text) }
-            // The original itself is no value of the helper's: back as it was (forgotten).
-            if text != original, restoredNames.contains(where: { FixPlan.isSMBOurs(text, generic: $0) }) { return .text(text) }
-            return .text(value)
+            return smbHeldOurs(text, original: original, generic: generic, namesAtRecording: namesAtRecording) ? .text(text) : .text(value)
         }
         if let entry = originals.smbNetBIOSName {
             add(.genericComputerName, .smbNetBIOSName, original: entry.value.map(FixValue.text) ?? .absent,
@@ -878,6 +880,8 @@ public enum HelperFixes {
         if targets.contains(where: { if case .cityKey = $0 { return true } else { return false } }), !citiesLeft {
             originals.forget(\.cityKeys)
         }
+        // The names the SMB originals were derived from (round 7): with the last SMB entry.
+        if originals.smbNetBIOSName == nil, originals.smbServerDescription == nil { originals.smbNamesAtRecording = nil }
     }
 
     // MARK: The stored cities

@@ -16,7 +16,8 @@ import XCTest
 /// Only `testWhatNetbiosdDerivedFromTheRestoredNamesGetsTheRecordedOriginalsBack` is a regression
 /// test that fails on wip046-r4 (the derived value was a conflict there). The other R1 tests are
 /// guards that pass there too: the original read again, a third value, names not back, no SMB
-/// entry. The R2 tests use `TunnelGuard.recheckFlush` / `lockedLoadTime`, new in round 5; their
+/// entry. Round 7 judges the SMB keys by the names at the recording instead of the names read now
+/// (`testTheNamesReadNowWidenNothingTheNamesAtTheRecordingDo`). The R2 tests use `TunnelGuard.recheckFlush` / `lockedLoadTime`, new in round 5; their
 /// bound with both kills (round 6) fails on wip046-r5.
 final class MacFix046R5Tests: XCTestCase {
     private let t0: Timestamp = 1_800_000_000
@@ -115,9 +116,13 @@ final class MacFix046R5Tests: XCTestCase {
         XCTAssertFalse(restore.steps.contains { $0.target == .smbNetBIOSName || $0.target == .smbServerDescription })
     }
 
-    /// Only once the names read as their originals: a Mac the person renamed while protected keeps
-    /// what netbiosd made of the new name, and a value of the original name's is theirs then too.
-    func testNamesThatAreNotBackWidenNothing() {
+    /// Round 7 changed this: the SMB keys are judged by the names as they read when their
+    /// originals were recorded (`HelperOriginals.smbNamesAtRecording`), never by the names read
+    /// now, so every pass (the stop reads no names) judges alike. A Mac the person renamed while
+    /// protected: the names are theirs (conflicts), while netbiosd's derivation of the name at the
+    /// recording is still the helper's doing and gets the recorded originals back. What netbiosd
+    /// made of the new name is theirs (`MacFix046R7Tests`).
+    func testTheNamesReadNowWidenNothingTheNamesAtTheRecordingDo() {
         let before = mac()
         let steps = FixPlan.plan(current: before, wanted: [.genericComputerName], exitCountry: nil)
         var originals = HelperOriginals()
@@ -127,7 +132,12 @@ final class MacFix046R5Tests: XCTestCase {
         now.names?.localHostName = "Bobs-Mac"
         now.smbNames = FixFacts.SMBNames(netBIOSName: "ANNAS-MACBOOK-P", serverDescription: "Anna's MacBook Pro")
         let restore = FixPlan.restore(record: HelperFixes.fixRecord(originals: originals, current: now), current: now)
-        XCTAssertEqual(Set(restore.conflicts.map(\.target)), [.computerName, .localHostName, .smbNetBIOSName, .smbServerDescription])
+        XCTAssertEqual(Set(restore.conflicts.map(\.target)), [.computerName, .localHostName])
+        XCTAssertEqual(restore.steps.filter { $0.target == .smbNetBIOSName || $0.target == .smbServerDescription }.map(\.value),
+                       [.text("OFFICE-PC"), .text("Files")])
+        now.smbNames = FixFacts.SMBNames(netBIOSName: "BOBS-MAC", serverDescription: "Bob's Mac")
+        let theirs = FixPlan.restore(record: HelperFixes.fixRecord(originals: originals, current: now), current: now)
+        XCTAssertEqual(Set(theirs.conflicts.map(\.target)), [.computerName, .localHostName, .smbNetBIOSName, .smbServerDescription])
     }
 
     /// No SMB entry (updated from a version that renamed the Mac already): nothing to write back

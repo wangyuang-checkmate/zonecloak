@@ -334,13 +334,14 @@ extension Helper {
         if done > 0 { current = read() }
         let after = FixPlan.restore(record: fixRecord, current: current, fixes: fixes)
         let forget = StopTakeBack.forgettable(after).filter(only)
-        let theirs = after.conflicts.filter { only($0.target) }.count
+        let theirs = after.conflicts.filter { only($0.target) }
         onCore { () -> Void in
             guard !forget.isEmpty else { return }
             HelperFixes.forget(forget, remaining: fixRecord, in: &record.originals)
             saveRecord()
         }
-        if theirs > 0 { log.write("\(theirs) setting(s) changed by somebody since: left as the user set it") }
+        // Round 7: by label, never by value (`HelperFixes.conflictsLine`).
+        if let line = HelperFixes.conflictsLine(theirs) { log.write("take-back: changed by somebody since, left as the user set it: " + line) }
         let left = after.steps.filter { only($0.target) }.count + after.unreadable.filter(only).count
         return (done, left)
     }
@@ -470,6 +471,26 @@ extension Helper {
             last = FixReading.smbNames()
         }
         return last
+    }
+
+    /// After the names were written back (round 7): the SMB keys read once a second until
+    /// netbiosd is done following them (`HelperFixes.netbiosdSettled`: every key has left the
+    /// generic name's forms and readings `netbiosdSteady` apart agree), at most
+    /// `HelperFixes.netbiosdRestoreWait`. Round 6 stopped at the first reading that was not all
+    /// generic, and netbiosd's later follow wrote over the restore (z3 on macOS 27, f4256be5).
+    /// Reads only; the decision is ZCCore's. The clock is never set back (`MonotonicClock`).
+    static func waitForNetbiosdToSettle(generic: String) -> HelperFixes.NetbiosdWait {
+        let start = MonotonicClock.seconds()
+        var readings: [HelperFixes.NetbiosdReading] = []
+        while true {
+            let names = FixReading.smbNames()
+            readings.append(HelperFixes.NetbiosdReading(at: MonotonicClock.seconds(), names: names))
+            let state = HelperFixes.netbiosdSettled(readings: readings, generic: generic, start: start)
+            switch state {
+            case .wait: usleep(1_000_000)
+            case .settled, .outOfTime: return state
+            }
+        }
     }
 
     // MARK: The Chrome country reset

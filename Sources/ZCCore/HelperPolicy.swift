@@ -493,6 +493,11 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
     /// name (netbiosd changes them by itself then); no value: the key was not set.
     public var smbNetBIOSName: Entry<String>?
     public var smbServerDescription: Entry<String>?
+    /// The computer name and the local host name as they read when the SMB originals were recorded
+    /// (0.4.6, round 7; `SMBRecordingNames`): what netbiosd derived the recorded values from, and
+    /// derives its own from again once the names are back. Every restore judges the SMB keys by
+    /// them (`HelperFixes.fixRecord`). Written only when present; forgotten with the last SMB entry.
+    public var smbNamesAtRecording: SMBRecordingNames?
     /// The keys of Chrome's Local State a Chrome country reset removed, as they were before the
     /// first one (`ChromeCountryReset`).
     public var browserCountry: BrowserCountryEntry?
@@ -511,6 +516,7 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
         case ipconfigHideWiFiInfo, timeServer, routerBlock, leasePin
         case tunnelGuard, wifiPower
         case smbNetBIOSName, smbServerDescription, browserCountry, browserPolicies
+        case smbNamesAtRecording
     }
 
     /// One entry under "browserPolicies" as read: this version's, or one it cannot read.
@@ -575,6 +581,7 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
         wifiPower = HelperOriginals.readLater(container, .wifiPower, into: &unknownItems) ?? [:]
         smbNetBIOSName = HelperOriginals.readLater(container, .smbNetBIOSName, into: &unknownItems)
         smbServerDescription = HelperOriginals.readLater(container, .smbServerDescription, into: &unknownItems)
+        smbNamesAtRecording = HelperOriginals.readLater(container, .smbNamesAtRecording, into: &unknownItems)
         browserCountry = HelperOriginals.readLater(container, .browserCountry, into: &unknownItems)
         // Each entry on its own; a list that is no list is a later version's item, kept whole.
         if container.contains(.browserPolicies) {
@@ -630,6 +637,7 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
         if !wifiPower.isEmpty { try container.encode(wifiPower, forKey: .wifiPower) }
         try container.encodeIfPresent(smbNetBIOSName, forKey: .smbNetBIOSName)
         try container.encodeIfPresent(smbServerDescription, forKey: .smbServerDescription)
+        try container.encodeIfPresent(smbNamesAtRecording, forKey: .smbNamesAtRecording)
         try container.encodeIfPresent(browserCountry, forKey: .browserCountry)
         if !browserPolicies.isEmpty || !browserPoliciesUnreadable.isEmpty {
             var list = container.nestedUnkeyedContainer(forKey: .browserPolicies)
@@ -643,6 +651,7 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
                                              (.routerBlock, routerBlock != nil), (.leasePin, leasePin != nil),
                                              (.tunnelGuard, tunnelGuard != nil), (.wifiPower, !wifiPower.isEmpty),
                                              (.smbNetBIOSName, smbNetBIOSName != nil), (.smbServerDescription, smbServerDescription != nil),
+                                             (.smbNamesAtRecording, smbNamesAtRecording != nil),
                                              (.browserCountry, browserCountry != nil),
                                              (.browserPolicies, !browserPolicies.isEmpty || !browserPoliciesUnreadable.isEmpty)]
         for (key, present) in written where present { later[key.rawValue] = nil }
