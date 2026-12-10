@@ -31,6 +31,9 @@ public enum WindowAction: Equatable, Sendable {
     /// Turn an opt-in fix off (0.4.4, `HelperFixes.optInFixes`): the helper puts back what it set.
     /// The other fixes are not turned off from the window.
     case unapplyFix(FixID)
+    /// Pause the tunnel guard for this many minutes (0.4.6, `AdminRequest.pauseTunnelGuard`), so a
+    /// network's login page can be reached; 0 ends a pause. With an administrator.
+    case pauseTunnelGuard(minutes: Int)
     /// Saved Wi‑Fi networks (0.4.5): open the list of networks to forget (the helper lists them),
     /// tick one of the list by its place in it, and forget the ticked ones (asks first, then an
     /// administrator). A network is named by its place, never by its name, outside the list.

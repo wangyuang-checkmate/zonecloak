@@ -61,6 +61,24 @@ public enum FixID: String, CaseIterable, Codable, Sendable {
     /// The network time server is Apple's neutral one when it named a region (`TimeServer`). On for
     /// a fresh install.
     case neutralTimeServer
+
+    // 0.4.6 (spec §2, §4). Each is opt-in (`HelperFixes.optInFixes`): never wanted by default, not
+    // offered by the overview's to-do of an updated Mac, on the wire only when wanted and sent only
+    // to a helper that knows it (`FixVersions.firstVersion` 0.4.6). None is planned by `FixPlan.plan`.
+
+    /// While the tunnel carries the default route, the physical interfaces send only to the VPN
+    /// node(s), DHCP and IPv6 neighbour discovery; everything else on them is dropped by a pf anchor
+    /// of its own (`TunnelGuard`), revoked the moment the tunnel is gone. Opt-in: it cuts printing,
+    /// casting and DNS on the local network while it stands.
+    case tunnelOutsideBlocked
+    /// Wi‑Fi off while protection is on, and only while a wired network carries the default route
+    /// (`WiFiPower`): the Wi‑Fi country code the Mac picks up from nearby access points is the one
+    /// thing about Wi‑Fi no setting hides. Opt-in: it takes Wi‑Fi away.
+    case wifiOffWhileProtected
+    /// The browsers' WebRTC policies (Chrome's `WebRtcIPHandling`, Firefox's enterprise policy)
+    /// written as the user, through the helper (workstream B). Opt-in: the browser says it is
+    /// managed, and some calls fall back to TCP or fail.
+    case browserWebRTCPolicy
 }
 
 /// What the helper read of the settings the fixes change. `nil` is "could not be read", which is
@@ -197,6 +215,13 @@ public struct FixFacts: Equatable, Sendable, CustomStringConvertible, CustomRefl
     /// (`TimeServer.ours` while the fix stands); `nil` when
     /// not read or not readable.
     public var timeServer: String?
+    /// Each Wi‑Fi interface and whether it is powered (0.4.6, `networksetup -getairportpower`), by
+    /// BSD name; empty when the Mac has none, `nil` when not read. An interface not listed is not
+    /// known now: its original stays on record (`FixPlan.restore`, unreadable).
+    public var wifiPower: [String: Bool]?
+    /// Whether a wired (not Wi‑Fi) physical service has an IPv4 address and the default route now
+    /// (0.4.6): Wi‑Fi is turned off only then. `nil` when not read.
+    public var wiredUplink: Bool?
 
     public init(locationServices: Bool? = nil, automaticZone: Bool? = nil, cityKeys: [CityKey: Data]? = nil,
                 networkServices: [NetworkService]? = nil, uplinkHasIPv4: Bool, names: Names? = nil,
@@ -233,6 +258,7 @@ public struct FixFacts: Equatable, Sendable, CustomStringConvertible, CustomRefl
         case .dnsServers(let service): return networkServices?.first { $0.name == service && $0.physical }?.dns?.fixValue
         case .ipconfigHideWiFiInfo: return ipconfigHideWiFiInfo
         case .timeServer: return timeServer.map(FixValue.text)
+        case .wifiPower(let interface): return wifiPower.flatMap { power in power[interface].map(FixValue.flag) }
         }
     }
 
@@ -244,6 +270,7 @@ public struct FixFacts: Equatable, Sendable, CustomStringConvertible, CustomRefl
             + "stored cities \(cities), network services \(services), IPv4 \(uplinkHasIPv4 ? "yes" : "no"), "
             + "names \(names == nil ? "unreadable" : "read"), region format \(regionFormat == nil ? "unreadable" : "read"), "
             + "ipconfig verbose \(flag(ipconfigVerbose)), preferred languages \(preferredLanguages.map { "\($0.count)" } ?? "unread")"
+            + ", Wi-Fi \(wifiPower.map { "\($0.values.filter { $0 }.count) on of \($0.count)" } ?? "unread"), wired \(flag(wiredUplink))"
     }
 
     public var customMirror: Mirror { Mirror(self, children: []) }
@@ -270,6 +297,9 @@ public enum FixTarget: Hashable, Codable, Sendable, CustomStringConvertible, Cus
     case ipconfigHideWiFiInfo
     /// The network time server (0.4.5, `neutralTimeServer`).
     case timeServer
+    /// Whether one Wi‑Fi interface is powered (0.4.6, `wifiOffWhileProtected`, `WiFiPower`), by
+    /// its BSD name. A 0.4.5 helper keeps the record item whole (`HelperOriginals.unknownItems`).
+    case wifiPower(interface: String)
 
     /// A network service is not named: its name is the user's and may name a person.
     public var description: String {
@@ -287,6 +317,7 @@ public enum FixTarget: Hashable, Codable, Sendable, CustomStringConvertible, Cus
         case .dnsServers: return "DNS of a network service"
         case .ipconfigHideWiFiInfo: return "ipconfig Wi-Fi redaction"
         case .timeServer: return "network time server"
+        case .wifiPower: return "Wi-Fi power of an interface"
         }
     }
 
@@ -309,6 +340,7 @@ public enum FixTarget: Hashable, Codable, Sendable, CustomStringConvertible, Cus
         case .ipconfigVerbose: return "6"
         case .ipconfigHideWiFiInfo: return "6/1"
         case .timeServer: return "7"
+        case .wifiPower(let interface): return "8/\(interface)"
         }
     }
 }
@@ -376,6 +408,9 @@ public enum FixBlockReason: String, Codable, Sendable, CaseIterable {
     /// The fix is no longer one the helper carries out (the automatic time zone, `FixID`): the
     /// wish is noted and nothing is planned for it.
     case retired
+    /// No wired network carries the default route (0.4.6, `wifiOffWhileProtected`): turning Wi‑Fi
+    /// off would cut the Mac off, so it is not (`WiFiPower.blocker`).
+    case noWiredNetwork
 }
 
 public struct FixBlocker: Equatable, Sendable, CustomStringConvertible {
@@ -817,6 +852,11 @@ public enum FixPlan {
 
             case .deviceRegionFollowsExit:
                 // The kext, the exit's country and the record are `DeviceRegion.decide`'s.
+                continue
+
+            case .tunnelOutsideBlocked, .wifiOffWhileProtected, .browserWebRTCPolicy:
+                // Live fixes of 0.4.6 (`TunnelGuard`, `WiFiPower`, the browser policies'): their
+                // moment depends on the tunnel, on protection and on the browsers, never on a plan.
                 continue
             }
         }

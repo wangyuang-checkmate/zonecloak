@@ -26,6 +26,12 @@ public enum StatusField: String, CaseIterable, Sendable {
     case routerAnswers
     /// Where the region fix's kernel extension stands (0.4.5, `HelperStatus.regionKext`).
     case regionKext
+    /// What the tunnel guard waits for (0.4.6, `HelperStatus.tunnelGuard`).
+    case tunnelGuard
+    /// What Wi‑Fi off waits for (0.4.6, `HelperStatus.wifiPower`).
+    case wifiPower
+    /// Whether a wired network is up now (0.4.6, `HelperStatus.wiredNetwork`).
+    case wiredNetwork
 }
 
 public enum FixVersions {
@@ -35,6 +41,7 @@ public enum FixVersions {
         switch fix {
         case .systemDNSFollowsVPN: return (0, 4, 4)
         case .localNetworkDetailsHidden, .routerAddressQueriesBlocked, .neutralTimeServer, .deviceRegionFollowsExit: return (0, 4, 5)
+        case .tunnelOutsideBlocked, .wifiOffWhileProtected, .browserWebRTCPolicy: return (0, 4, 6)
         case .locationServicesOff, .automaticZoneOff, .cityKeysRemoved, .ipv6OffOnPhysical, .genericComputerName, .regionFollowsExit,
              .ipconfigVerboseOff:
             return (0, 3, 0)
@@ -45,6 +52,7 @@ public enum FixVersions {
     public static func firstVersion(_ field: StatusField) -> VersionTriple {
         switch field {
         case .routerAnswers, .regionKext: return (0, 4, 5)
+        case .tunnelGuard, .wifiPower, .wiredNetwork: return (0, 4, 6)
         }
     }
 
@@ -53,6 +61,26 @@ public enum FixVersions {
     public static func helperKnows(_ fix: FixID, version: String?) -> Bool {
         guard let version = version, let triple = parse(version) else { return true }
         return triple >= firstVersion(fix)
+    }
+
+    /// The first version of the helper that knows each administrative request. The helper decodes
+    /// requests strictly, so one it does not know is refused as malformed: the agent sends a
+    /// request only to a helper that knows it, as it offers a fix only to one that knows the fix.
+    public static func firstVersion(_ request: AdminRequest) -> VersionTriple {
+        switch request {
+        case .setProtected, .setEnabled, .manualZone, .applyFixes, .restoreAll: return (0, 3, 0)
+        case .forgetWiFiNetworks: return (0, 4, 5)
+        case .pauseTunnelGuard, .resetBrowserCountry: return (0, 4, 6)
+        }
+    }
+
+    /// Whether a helper of `version` takes `request` (0.4.6): its kind is known, and so is every
+    /// fix it names, since one unknown fix makes the whole `applyFixes` malformed for that helper.
+    /// Not known (`nil`) or not a version number: taken as one that does, as `helperKnows` does.
+    public static func helperKnowsRequest(_ request: AdminRequest, version: String?) -> Bool {
+        if case .applyFixes(let fixes) = request, !fixes.allSatisfy({ helperKnows($0, version: version) }) { return false }
+        guard let version = version, let triple = parse(version) else { return true }
+        return triple >= firstVersion(request)
     }
 
     /// Whether an agent that said `version` in its last heartbeat decodes a status that names
@@ -73,6 +101,9 @@ public enum FixVersions {
             out.fixes = status.fixes.filter { agentKnows($0.key, agentVersion: agentVersion) }
             out.routerAnswers = agentReads(.routerAnswers, agentVersion: agentVersion) ? routerAnswers : nil
             if !agentReads(.regionKext, agentVersion: agentVersion) { out.regionKext = nil }
+            if !agentReads(.tunnelGuard, agentVersion: agentVersion) { out.tunnelGuard = nil }
+            if !agentReads(.wifiPower, agentVersion: agentVersion) { out.wifiPower = nil }
+            if !agentReads(.wiredNetwork, agentVersion: agentVersion) { out.wiredNetwork = nil }
         } else {
             out.routerAnswers = routerAnswers
         }

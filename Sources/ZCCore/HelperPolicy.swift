@@ -478,6 +478,15 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
     public var routerBlock: RouterBlockEntry?
     /// The pinned DHCP lease of `localNetworkDetailsHidden` (`LeasePin`): the service's setup before.
     public var leasePin: LeasePinEntry?
+    // 0.4.6 (workstream A): each written only when present, so that a record without them is the
+    // same bytes as before; a 0.4.5 helper keeps them whole (`unknownItems`) and never acts on them
+    // (`StopTakeBack` takes them back before such a helper starts).
+    /// The pf anchor of `tunnelOutsideBlocked`, the token pf was enabled with and a captive-login
+    /// pause (`TunnelGuard`).
+    public var tunnelGuard: TunnelGuardEntry?
+    /// Whether each Wi‑Fi interface was powered before `wifiOffWhileProtected` turned it off
+    /// (`WiFiPower`), by BSD name. Left out of the file when empty.
+    public var wifiPower: [String: Entry<Bool>] = [:]
 
     public init() {}
 
@@ -485,6 +494,7 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
         case zoneLink, automaticZone, cityKeys, locationServices, ipv6Modes, computerName, localHostName, hostName, regionFormat
         case ipconfigVerbose, dnsServers, deviceRegion
         case ipconfigHideWiFiInfo, timeServer, routerBlock, leasePin
+        case tunnelGuard, wifiPower
     }
 
     /// One entry under "dnsServers" as read: this version's, or one it cannot read.
@@ -531,6 +541,8 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
         timeServer = HelperOriginals.readLater(container, .timeServer, into: &unknownItems)
         routerBlock = HelperOriginals.readLater(container, .routerBlock, into: &unknownItems)
         leasePin = HelperOriginals.readLater(container, .leasePin, into: &unknownItems)
+        tunnelGuard = HelperOriginals.readLater(container, .tunnelGuard, into: &unknownItems)
+        wifiPower = HelperOriginals.readLater(container, .wifiPower, into: &unknownItems) ?? [:]
         // Each entry on its own: one this version cannot read never makes the others, or the
         // file, unreadable.
         for (service, item) in try container.decodeIfPresent([String: ReadDNSEntry].self, forKey: .dnsServers) ?? [:] {
@@ -568,11 +580,14 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
         try container.encodeIfPresent(timeServer, forKey: .timeServer)
         try container.encodeIfPresent(routerBlock, forKey: .routerBlock)
         try container.encodeIfPresent(leasePin, forKey: .leasePin)
+        try container.encodeIfPresent(tunnelGuard, forKey: .tunnelGuard)
+        if !wifiPower.isEmpty { try container.encode(wifiPower, forKey: .wifiPower) }
         // An item of these that could not be read is written back as it was, unless this version
         // recorded one of its own since.
         var later = unknownItems
         let written: [(CodingKeys, Bool)] = [(.ipconfigHideWiFiInfo, ipconfigHideWiFiInfo != nil), (.timeServer, timeServer != nil),
-                                             (.routerBlock, routerBlock != nil), (.leasePin, leasePin != nil)]
+                                             (.routerBlock, routerBlock != nil), (.leasePin, leasePin != nil),
+                                             (.tunnelGuard, tunnelGuard != nil), (.wifiPower, !wifiPower.isEmpty)]
         for (key, present) in written where present { later[key.rawValue] = nil }
         try UnknownKeys.write(later, to: encoder, known: HelperOriginals.knownKeys.subtracting(later.keys))
     }
@@ -602,6 +617,15 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
     public mutating func keepIPv6Mode(_ mode: String?, service: String, at time: Timestamp) -> Bool {
         guard ipv6Modes[service] == nil else { return false }
         ipv6Modes[service] = Entry(value: mode, at: time)
+        return true
+    }
+
+    /// The same for the power of one Wi‑Fi interface (0.4.6). Never while a later version's item of
+    /// the same name is on record: its originals are its own.
+    @discardableResult
+    public mutating func keepWiFiPower(_ on: Bool, interface: String, at time: Timestamp) -> Bool {
+        guard unknownItems["wifiPower"] == nil, wifiPower[interface] == nil else { return false }
+        wifiPower[interface] = Entry(value: on, at: time)
         return true
     }
 
@@ -705,6 +729,9 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
         if timeServer != nil { items.append("timeServer") }
         if routerBlock != nil { items.append("routerBlock") }
         if leasePin != nil { items.append("leasePin") }
+        if tunnelGuard != nil { items.append("tunnelGuard") }
+        // One word for them all: how many interfaces says nothing more.
+        if !wifiPower.isEmpty { items.append("wifiPower") }
         // Counted, never named or shown: they are a later version's.
         if !unknownItems.isEmpty { items.append("unknown(\(unknownItems.count))") }
         return items
@@ -1174,6 +1201,16 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
     /// router) or when the agent may not read the field (`FixVersions.agentReads`, `StatusField`).
     /// A word, never the address. On the wire only when set.
     public var routerAnswers: Bool?
+    /// What the tunnel guard waits for (0.4.6, `TunnelGuard.waitReason`): `nil` while it is in
+    /// effect or not wanted. A word from a closed set, never an interface or an address. On the
+    /// wire only when set, and only for an agent that reads it (`StatusField.tunnelGuard`).
+    public var tunnelGuard: TunnelGuardWait?
+    /// What Wi‑Fi off waits for (0.4.6, `WiFiPower.waitReason`), as `tunnelGuard`.
+    public var wifiPower: WiFiPowerWait?
+    /// Whether a wired (not Wi‑Fi) network has an address and the default route now (0.4.6,
+    /// `WiFiPower.blocker`): the window does not offer Wi‑Fi off without one. `nil` when not read.
+    /// On the wire only when set, and only for an agent that reads it.
+    public var wiredNetwork: Bool?
 
     /// The most checks a self-test reports, and the longest name of a check or a verdict.
     public static let maxSelfTestChecks = 16
@@ -1232,10 +1269,38 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
         return (try? JSONDecoder().decode(Probe.self, from: data)) != nil
     }
 
+    /// The optional fields 0.4.5 knew: 0.4.4's, the region fix's kernel extension and the router's
+    /// answer. A status with anything else is one a 0.4.5 agent refuses.
+    static let optional045 = optional044 + ["regionKext", "routerAnswers"]
+
+    /// What 0.4.5's decoder accepts (0.4.6), for the tests that what the helper sends a 0.4.5 agent
+    /// is one it reads: exactly its fields, and exactly its fixes (`FixVersions.firstVersion` 0.4.5
+    /// or before) with statuses it knows.
+    static func decodes045(_ data: Data) -> Bool {
+        struct Probe: Decodable {
+            init(from decoder: Decoder) throws {
+                let container = try decoder.container(keyedBy: WireKey.self)
+                try WireKey.expect(HelperStatus.fields, optional: HelperStatus.optional045, in: container)
+                for (name, status) in try container.decode([String: String].self, forKey: "fixes") {
+                    guard let fix = FixID(rawValue: name), FixStatus(rawValue: status) != nil, FixVersions.firstVersion(fix) <= (0, 4, 5) else {
+                        throw DecodingError.dataCorruptedError(forKey: "fixes", in: container, debugDescription: "unknown fix or status")
+                    }
+                }
+                if container.contains("regionKext") { _ = try container.decode(KextState.self, forKey: "regionKext") }
+                if container.contains("routerAnswers") { _ = try container.decode(Bool.self, forKey: "routerAnswers") }
+            }
+        }
+        return (try? JSONDecoder().decode(Probe.self, from: data)) != nil
+    }
+
+    /// The optional fields 0.4.6 knows: 0.4.5's and what the tunnel guard and Wi‑Fi off wait for,
+    /// and whether a wired network is up.
+    static let optional046 = optional045 + ["tunnelGuard", "wifiPower", "wiredNetwork"]
+
     // Exactly these fields; the optional ones are left out when there is nothing to say.
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: WireKey.self)
-        try WireKey.expect(HelperStatus.fields, optional: HelperStatus.optional044 + ["regionKext", "routerAnswers"], in: container)
+        try WireKey.expect(HelperStatus.fields, optional: HelperStatus.optional046, in: container)
         protocolVersion = try container.decode(Int.self, forKey: "protocolVersion")
         enabled = try container.decode(Bool.self, forKey: "enabled")
         following = try container.decode(HelperRecord.Following.self, forKey: "following")
@@ -1263,6 +1328,9 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
         testTrust = try container.decodeIfPresent(Bool.self, forKey: "testTrust") ?? false
         regionKext = try container.decodeIfPresent(KextState.self, forKey: "regionKext")
         routerAnswers = try container.decodeIfPresent(Bool.self, forKey: "routerAnswers")
+        tunnelGuard = try container.decodeIfPresent(TunnelGuardWait.self, forKey: "tunnelGuard")
+        wifiPower = try container.decodeIfPresent(WiFiPowerWait.self, forKey: "wifiPower")
+        wiredNetwork = try container.decodeIfPresent(Bool.self, forKey: "wiredNetwork")
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -1284,6 +1352,9 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
         if testTrust { try container.encode(true, forKey: "testTrust") }
         try container.encodeIfPresent(regionKext, forKey: "regionKext")
         try container.encodeIfPresent(routerAnswers, forKey: "routerAnswers")
+        try container.encodeIfPresent(tunnelGuard, forKey: "tunnelGuard")
+        try container.encodeIfPresent(wifiPower, forKey: "wifiPower")
+        try container.encodeIfPresent(wiredNetwork, forKey: "wiredNetwork")
     }
 
     public var description: String {
@@ -1301,6 +1372,9 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
         if let answers = routerAnswers {
             words.append(answers ? "the router answers address requests" : "the router does not answer address requests")
         }
+        if tunnelGuard != nil { words.append("the tunnel guard waits") }
+        if wifiPower != nil { words.append("Wi-Fi off waits") }
+        if let wired = wiredNetwork { words.append(wired ? "a wired network is up" : "no wired network") }
         return "helper status (" + words.joined(separator: "; ") + ")"
     }
 
@@ -1346,6 +1420,17 @@ public enum AdminRequest: Equatable, Sendable, CustomStringConvertible, CustomRe
     /// administrator; only names in the helper's own fresh list are removed. Sent only to a helper
     /// that knows it (`HelperVersionGate`): a 0.4.4 helper refuses an unknown request.
     case forgetWiFiNetworks([String])
+    /// Let traffic outside the tunnel through for a while (0.4.6, `TunnelGuard`): for a network
+    /// that wants a login page before anything else goes. The guard's anchor is flushed for that
+    /// long, at most `TunnelGuard.maxPauseMinutes`; 0 ends a pause early. A pause loosens
+    /// protection, so it always needs an administrator, ending one included: one request, one
+    /// rule, and the helper does not have to tell an end from a start before the check. Sent only
+    /// to a helper that knows it (`FixVersions.helperKnowsRequest`).
+    case pauseTunnelGuard(minutes: Int)
+    /// Remove the country a browser remembers (0.4.6, Chrome only): a one-shot change to the user's
+    /// own data, so always with an administrator. The helper records the removed values first and
+    /// refuses while the browser runs. Sent only to a helper that knows it.
+    case resetBrowserCountry(CountryResetBrowser)
 
     /// Every field, as `HelperRequest.validate` describes it. The paths the helper resolves are
     /// the helper's to fill in: a list that comes with them is refused.
@@ -1380,6 +1465,10 @@ public enum AdminRequest: Equatable, Sendable, CustomStringConvertible, CustomRe
             } catch {
                 throw HelperMessageError.malformed
             }
+        case .pauseTunnelGuard(let minutes):
+            guard (0...TunnelGuard.maxPauseMinutes).contains(minutes) else { throw HelperMessageError.malformed }
+        case .resetBrowserCountry:
+            return
         }
     }
 
@@ -1391,6 +1480,8 @@ public enum AdminRequest: Equatable, Sendable, CustomStringConvertible, CustomRe
         case .applyFixes: return "applyFixes"
         case .restoreAll: return "restoreAll"
         case .forgetWiFiNetworks: return "forgetWiFiNetworks"
+        case .pauseTunnelGuard: return "pauseTunnelGuard"
+        case .resetBrowserCountry: return "resetBrowserCountry"
         }
     }
 
@@ -1403,10 +1494,19 @@ public enum AdminRequest: Equatable, Sendable, CustomStringConvertible, CustomRe
         case .applyFixes(let fixes): return "apply fixes (" + fixes.map(\.rawValue).joined(separator: ", ") + ")"
         case .restoreAll: return "restore all"
         case .forgetWiFiNetworks(let names): return "forget saved networks (\(names.count))"
+        case .pauseTunnelGuard: return "pause the tunnel guard"
+        case .resetBrowserCountry: return "reset a browser's remembered country"
         }
     }
 
     public var customMirror: Mirror { Mirror(self, children: []) }
+}
+
+/// The browsers whose remembered country the helper can reset (0.4.6): Chrome only. Firefox keeps
+/// its region in a preference the user's profile owns, and no safe reset of it is established, so
+/// it is not on the wire at all: an unknown name is a decoding error.
+public enum CountryResetBrowser: String, Equatable, Sendable, Codable, CaseIterable {
+    case chrome
 }
 
 /// Everything the agent can ask the helper, as a closed set. The channel's peer is checked by the
@@ -1539,6 +1639,10 @@ public enum HelperRequest: Equatable, Sendable, Codable, CustomStringConvertible
                 try container.encode(fixes.map(\.rawValue), forKey: "fixes")
             case .forgetWiFiNetworks(let names):
                 try container.encode(names, forKey: "networks")
+            case .pauseTunnelGuard(let minutes):
+                try container.encode(minutes, forKey: "minutes")
+            case .resetBrowserCountry(let browser):
+                try container.encode(browser, forKey: "browser")
             }
         }
     }
@@ -1585,6 +1689,12 @@ public enum HelperRequest: Equatable, Sendable, Codable, CustomStringConvertible
         case "forgetWiFiNetworks":
             let authorization = try admin("networks")
             self = .admin(.forgetWiFiNetworks(try container.decode([String].self, forKey: "networks")), authorization: authorization)
+        case "pauseTunnelGuard":
+            let authorization = try admin("minutes")
+            self = .admin(.pauseTunnelGuard(minutes: try container.decode(Int.self, forKey: "minutes")), authorization: authorization)
+        case "resetBrowserCountry":
+            let authorization = try admin("browser")
+            self = .admin(.resetBrowserCountry(try container.decode(CountryResetBrowser.self, forKey: "browser")), authorization: authorization)
         case "installUpdate":
             try fields("update")
             self = .installUpdate(try container.decode(UpdateSubmission.self, forKey: "update"))

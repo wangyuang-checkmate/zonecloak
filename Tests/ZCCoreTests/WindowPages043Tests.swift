@@ -113,11 +113,12 @@ final class WindowPages043Tests: XCTestCase {
         XCTAssertEqual(notNeeded.count, 1, "the sample has the IPv6 line that is not needed")
         let done = lines.filter { $0.mark == .done && $0.markText != t(.fsNotNeeded) }.count
         // The opt-in fixes, off, are offered and not counted either (0.4.4's DNS follow and 0.4.5's
-        // lease pin and region fix; the sample has the other two new fixes of 0.4.5 applied).
+        // lease pin and region fix; the sample has the other two new fixes of 0.4.5 applied; 0.4.6's
+        // tunnel guard and Wi‑Fi off).
         let offered = ["overview.fixes.systemDNSFollowsVPN", "overview.fixes.localNetworkDetailsHidden",
-                       "overview.fixes.deviceRegionFollowsExit"]
+                       "overview.fixes.deviceRegionFollowsExit", "overview.fixes.tunnelOutsideBlocked", "overview.fixes.wifiOffWhileProtected"]
         let off = lines.filter { offered.contains($0.id) && $0.mark == .skipped }.count
-        XCTAssertEqual(off, 3)
+        XCTAssertEqual(off, 5)
         XCTAssertEqual(summary.value, t(.fixesSummary, ["done": String(done), "total": String(lines.count - 1 - off)]))
     }
 
