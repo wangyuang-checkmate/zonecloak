@@ -3922,6 +3922,10 @@ class UninstallCurrentTests(UninstallTestCase):
         self.assertFalse(os.path.exists(self.smb_file("ServerDescription")))
         self.assertFalse(self.mac.has_default("com.google.Chrome", "WebRtcIPHandling"))
         self.assertIn("Chrome writes it again when it starts", run.out)
+        # Root wrote none of the person's preferences: the line went to their own part, whose
+        # hand-over file is gone afterwards.
+        self.assertEqual([c for c in self.mac.calls("sudo ") if "defaults" in c], [])
+        self.assertEqual([n for n in os.listdir(self.mac.root_tmp) if n.startswith("zonecloak-userprefs.")], [])
         # No value of the person's is printed.
         for value in ("ANNAS-MBP", "MACBOOK-PRO", "MacBook Pro", "en1", "XX"):
             self.assertNotIn(value, run.out + run.err)
@@ -3960,6 +3964,15 @@ class UninstallCurrentTests(UninstallTestCase):
         self.assertEqual([c for c in self.mac.calls("defaults ") if "Chrome" in c], [])
         self.assertIn("a line of a kind this script does not know, left alone", run.err)
         self.assertIn("had a value before, to put back by hand", run.out)
+
+    def test_0_4_6_preferences_of_another_account_are_not_handed_over(self):
+        os.remove(self.mac.helper)
+        self.mac.set_default("com.google.Chrome", "WebRtcIPHandling", "string", "disable_non_proxied_udp")
+        self.undo_list(("defaults-user", "502", "com.google.Chrome", "WebRtcIPHandling", "-", self.b64("disable_non_proxied_udp")))
+        run = self.uninstall("--force")
+        self.assertEqual(run.code, 3, run.err)
+        self.assertIn("another account's preferences, left to that account", run.err)
+        self.assertTrue(self.mac.has_default("com.google.Chrome", "WebRtcIPHandling"))
 
     def test_0_4_6_list_of_another_format_is_not_followed(self):
         os.remove(self.mac.helper)
@@ -4217,7 +4230,7 @@ class StaticTests(unittest.TestCase):
                                   % (os.path.basename(path), number, line.strip()))
 
     def test_stubs_run_under_bash_3_2_too(self):
-        self.assertEqual(len(self.stubs()), 26)
+        self.assertEqual(len(self.stubs()), 27)
         for path in self.stubs():
             self.assertNone(path, NOT_FOR_BASH_3_2)
             self.assertTrue(os.access(path, os.X_OK), path)
