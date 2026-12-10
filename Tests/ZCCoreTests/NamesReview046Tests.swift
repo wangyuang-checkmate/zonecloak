@@ -100,4 +100,27 @@ final class NamesReview046Tests: XCTestCase {
         XCTAssertEqual(restore.steps.first { $0.target == preferencesTarget }?.value, .absent)
         XCTAssertEqual(restore.conflicts, [])
     }
+
+    // MARK: - A later version's entry of a key is the later version's
+
+    /// An entry a later version wrote for a key this version writes too, which it cannot read (a
+    /// value of a kind it added, say): the key is the later version's, as for the DNS settings
+    /// (`dnsUnreadable`) and the fix record (`laterTargets`). The first implementation recorded a
+    /// second entry for it, with the later version's value as the "original", and wrote over it;
+    /// back on the later version, the entry it reads first is that one.
+    func testAKeyALaterVersionHoldsIsNeverRecordedOrWritten() throws {
+        let later = Data(#"{"ipv6Modes":{},"browserPolicies":[{"domain":"com.google.Chrome","key":"WebRtcIPHandling","#
+                         .utf8) + Data(#""ours":{"date":{"_0":1}},"at":1}]}"#.utf8)
+        var originals = try JSONDecoder().decode(HelperOriginals.self, from: later)
+        XCTAssertEqual(originals.browserPolicies, [])
+        var facts = FixFacts(uplinkHasIPv4: true)
+        facts.browserPolicies = FixFacts.BrowserPolicies(installed: [.chrome], firefoxLayers: FirefoxPolicyLayers(),
+                                                         values: [chromeKey: .plist(.string("default"))])
+        let steps = FixPlan.plan(current: facts, wanted: [.browserWebRTCPolicy], exitCountry: nil)
+        XCTAssertEqual(steps.count, 1)
+        XCTAssertFalse(HelperFixes.keepOriginals(of: steps, facts: facts, in: &originals, at: t0), "nothing recorded over it")
+        XCTAssertEqual(HelperFixes.originalsKept(for: steps, in: originals), [], "and nothing written")
+        let text = String(decoding: try JSONEncoder().encode(originals), as: UTF8.self)
+        XCTAssertEqual(text.components(separatedBy: "WebRtcIPHandling").count, 2, "one entry for the key: the later version's")
+    }
 }

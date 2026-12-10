@@ -730,6 +730,9 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
     public mutating func keepBrowserPolicy(domain: String, key: String, original: PlistValue?, ours: PlistValue,
                                            at time: Timestamp) -> Bool {
         guard BrowserPolicy.knownKeys.contains(BrowserPolicy.Key(domain: domain, key: key)) else { return false }
+        // A key a later version holds is its own (review of 0.4.6), as `keepDNS` leaves a service
+        // of `dnsUnreadable`: a second entry here would be the one a later version reads first.
+        guard !browserPolicyIsLaterVersions(domain: domain, key: key) else { return false }
         guard let index = browserPolicies.firstIndex(where: { $0.domain == domain && $0.key == key }) else {
             guard original != ours else { return false }
             browserPolicies.append(BrowserPolicyEntry(domain: domain, key: key, original: original, ours: ours, at: time))
@@ -741,6 +744,16 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
         entry.ours = ours
         browserPolicies[index] = entry
         return true
+    }
+
+    /// Whether a later version's entry, which this version cannot read, names this key, or the
+    /// whole list is a later version's (kept in `unknownItems`).
+    func browserPolicyIsLaterVersions(domain: String, key: String) -> Bool {
+        if unknownItems[CodingKeys.browserPolicies.rawValue] != nil { return true }
+        return browserPoliciesUnreadable.contains { value in
+            guard case .object(let fields) = value else { return false }
+            return fields["domain"] == .string(domain) && fields["key"] == .string(key)
+        }
     }
 
     public mutating func forgetBrowserPolicy(domain: String, key: String) {
