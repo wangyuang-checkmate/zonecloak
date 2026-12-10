@@ -690,6 +690,11 @@ public enum HelperFixes {
         for entry in originals.browserPolicies {
             let target = FixTarget.browserPolicy(domain: entry.domain, key: entry.key)
             let found = current.value(of: target)
+            // Firefox's shared Preferences dictionary: the fix's own entries only (review of 0.4.6).
+            if let shared = BrowserPolicy.sharedEntries(entry, found: found) {
+                add(.browserWebRTCPolicy, target, original: shared.original, ours: shared.ours, at: entry.at)
+                continue
+            }
             let ours: PlistValue = { if case .plist(let value)? = found, entry.holdsOurs(value) { return value } else { return entry.ours } }()
             add(.browserWebRTCPolicy, target, original: entry.original.map(FixValue.plist) ?? .absent, ours: .plist(ours), at: entry.at)
         }

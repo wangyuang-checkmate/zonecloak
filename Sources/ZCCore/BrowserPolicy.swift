@@ -138,6 +138,45 @@ public enum BrowserPolicy {
         return name.unicodeScalars.allSatisfy { plain($0) || ("0"..."9").contains($0) || $0 == "." || $0 == "-" }
     }
 
+    /// Firefox's Preferences policy taken back entry by entry (review of 0.4.6): it is one
+    /// dictionary shared with whoever else sets one, so the fix owns only the entries it set
+    /// (those of `ours`, or of an earlier value of its own, that differ from the original), as
+    /// Adapters owns them. Somebody else's entry added or changed since is no reason to leave the
+    /// fix's locked WebRTC entries in Firefox: the original and the value of the fix as
+    /// `FixPlan.restore` takes them are worked out from what is there now. Each entry of the fix's
+    /// that still holds its value goes back to the original's (or goes, where the original had
+    /// none), the rest stays as found; with every entry of the fix's back as it was, the key is
+    /// back (forgotten); with none of them holding the fix's value and one changed, it is the
+    /// user's (`nil`: the recorded values, a conflict). `nil` too for any other key, and for a
+    /// value found or recorded that is no dictionary.
+    static func sharedEntries(_ entry: BrowserPolicyEntry, found: FixValue?) -> (original: FixValue, ours: FixValue)? {
+        guard Key(domain: entry.domain, key: entry.key) == firefoxPreferences, case .plist(.dict(let now))? = found,
+              case .dict(let ours) = entry.ours else { return nil }
+        let base: [String: PlistValue]
+        switch entry.original {
+        case nil: base = [:]
+        case .dict(let entries)?: base = entries
+        default: return nil
+        }
+        let earlier = entry.earlierOurs.compactMap { value -> [String: PlistValue]? in
+            if case .dict(let entries) = value { return entries } else { return nil }
+        }
+        let set = [ours] + earlier
+        let owned = Set(set.flatMap { values in values.keys.filter { values[$0] != base[$0] } })
+        let holding = owned.filter { name in
+            guard let value = now[name], value != base[name] else { return false }
+            return set.contains { $0[name] == value }
+        }
+        if !holding.isEmpty {
+            var back = now
+            for name in holding { back[name] = base[name] }
+            let original: FixValue = entry.original == nil && back.isEmpty ? .absent : .plist(.dict(back))
+            return (original, .plist(.dict(now)))
+        }
+        if owned.allSatisfy({ now[$0] == base[$0] }) { return (found ?? .absent, .plist(entry.ours)) }
+        return nil
+    }
+
     /// The browsers to restart for the steps to take effect (they read policies at launch), in
     /// the order of `browsers`.
     public static func restartNeeded(after steps: [FixStep]) -> [BundleID] {
