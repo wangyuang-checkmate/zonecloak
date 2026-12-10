@@ -17,6 +17,13 @@ import Foundation
 // given back, whoever enabled it first. Neither the rules nor the reference survive a restart of
 // the Mac, so the helper looks at every start, at every change of the network and every minute,
 // and loads again what is missing. Taking the fix back flushes the anchor and gives the token back.
+// Rules in the anchor block only while pf's main ruleset evaluates `com.apple/*`: when another
+// tool has loaded a main ruleset without it, the fix is not in effect (pending, then cannot).
+//
+// What it costs: SSDP is dropped to every address, the multicast search included (that search is
+// how an app finds the router's control point), so while the fix is on, apps on this Mac cannot
+// find TVs, speakers, media servers or some printers by UPnP discovery. Bonjour (5353) is not
+// touched. The window's rows say so.
 //
 // What is left: an app that already knows the router's UPnP control address (it found it on an
 // earlier network, or guesses it) can still ask over TCP; the router's own settings (UPnP and
@@ -80,11 +87,16 @@ public struct RouterBlockReading: Equatable, Sendable {
     public var anchorInterfaces: [String]?
     /// The tokens pf lists (`pfctl -s References`).
     public var tokens: Set<String>?
+    /// Whether pf's main ruleset evaluates the `com.apple/*` anchors (`pfctl -s rules` lists
+    /// `anchor "com.apple/*"`, loaded from /etc/pf.conf at boot). `false` after another tool loaded
+    /// a main ruleset without it: the anchor's rules are still listed, and block nothing.
+    public var mainReachesAnchor: Bool?
 
-    public init(pfEnabled: Bool?, anchorInterfaces: [String]?, tokens: Set<String>?) {
+    public init(pfEnabled: Bool?, anchorInterfaces: [String]?, tokens: Set<String>?, mainReachesAnchor: Bool? = nil) {
         self.pfEnabled = pfEnabled
         self.anchorInterfaces = anchorInterfaces
         self.tokens = tokens
+        self.mainReachesAnchor = mainReachesAnchor
     }
 }
 
@@ -120,6 +132,10 @@ public enum RouterBlockWait: String, Equatable, Sendable, CaseIterable {
     case laterVersion
     /// After `RouterBlock.failuresBeforeCannot` applies that did not take.
     case holding
+    /// pf's main ruleset does not reach `com.apple/*` (`RouterBlockReading.mainReachesAnchor`):
+    /// rules in the anchor would block nothing. Counted as a failed apply by the helper. Internal:
+    /// the status says pending, or cannot once it has failed often enough.
+    case mainRulesMissAnchor
 }
 
 public enum RouterBlock {
@@ -222,6 +238,9 @@ public enum RouterBlock {
             return .wait(.unreadable)
         }
         let referenced = entry?.token.map(tokens.contains) ?? false
+        // Rules nobody evaluates are not in effect, however intact they are (and loading them is
+        // no apply). What is loaded stays, to be in effect again once the main ruleset reaches it.
+        if reading.mainReachesAnchor == false { return .wait(holding ? .holding : .mainRulesMissAnchor) }
         if referenced && enabled && loaded == wantedInterfaces && entry?.interfaces == wantedInterfaces { return .inEffect }
         guard !holding else { return .wait(.holding) }
         return .apply(interfaces: wantedInterfaces, enable: !referenced || !enabled)
@@ -230,9 +249,10 @@ public enum RouterBlock {
     /// Where the fix stands, `nil` when it is not wanted.
     public static func status(_ decision: RouterBlockDecision, wanted: Bool, failures: Int) -> FixStatus? {
         guard wanted else { return nil }
+        // In place is in place, whatever failed before it (the main ruleset reaches it again).
+        if decision == .inEffect { return .applied }
         if failures >= failuresBeforeCannot { return .cannotOnThisMac }
         switch decision {
-        case .inEffect: return .applied
         case .wait(.holding): return .cannotOnThisMac
         default: return .pending
         }

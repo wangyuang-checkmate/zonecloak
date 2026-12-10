@@ -1214,14 +1214,16 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
                                  "cannotHide"]
     /// The optional fields 0.4.4 knew. A status with anything else is one a 0.4.4 agent refuses.
     static let optional044 = ["followingSince", "acceptedZone", "selfTest", "sessionEnding", "zoneGuardAlarm", "testTrust"]
-    /// What 0.4.4's decoder accepts, for the test that a status without the region fix is one it reads.
+    /// What 0.4.4's decoder accepts, for the tests that what the helper sends a 0.4.4 agent is one
+    /// it reads: exactly its fields, and exactly its fixes (`FixVersions.firstVersion` 0.4.4 or
+    /// before) with statuses it knows.
     static func decodes044(_ data: Data) -> Bool {
         struct Probe: Decodable {
             init(from decoder: Decoder) throws {
                 let container = try decoder.container(keyedBy: WireKey.self)
                 try WireKey.expect(HelperStatus.fields, optional: HelperStatus.optional044, in: container)
                 for (name, status) in try container.decode([String: String].self, forKey: "fixes") {
-                    guard let fix = FixID(rawValue: name), FixStatus(rawValue: status) != nil, fix != .deviceRegionFollowsExit else {
+                    guard let fix = FixID(rawValue: name), FixStatus(rawValue: status) != nil, FixVersions.firstVersion(fix) <= (0, 4, 4) else {
                         throw DecodingError.dataCorruptedError(forKey: "fixes", in: container, debugDescription: "unknown fix or status")
                     }
                 }

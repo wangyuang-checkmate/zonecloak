@@ -447,7 +447,9 @@ final class LAN045Tests: XCTestCase {
         guard case .adminRequest(.applyFixes(let fixes))? = WindowModel.reduce(&ui, .applyRecommendedFixes, input: updated).first else {
             return XCTFail("one request")
         }
-        XCTAssertEqual(Set(fixes), Set([.locationServicesOff, .cityKeysRemoved, .ipconfigVerboseOff] + newFixes))
+        // The opt-in lease pin is never turned on by the offer (0.4.5 review WINDOW-1).
+        XCTAssertEqual(Set(fixes), Set([.locationServicesOff, .cityKeysRemoved, .ipconfigVerboseOff, .routerAddressQueriesBlocked,
+                                        .neutralTimeServer]))
         XCTAssertFalse(WindowModel.expectsNoPassword(.applyFixes(fixes), input: updated))
         ui = WindowUIState()
         XCTAssertEqual(WindowModel.reduce(&ui, .declineNewFixes, input: updated), [.declineNewFixes])

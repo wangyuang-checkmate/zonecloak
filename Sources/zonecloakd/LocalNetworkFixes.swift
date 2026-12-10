@@ -230,11 +230,10 @@ enum PFControl {
     static let pfctl = "/sbin/pfctl"
 
     struct Reading {
-        var block: RouterBlockReading
-        /// Whether the main ruleset evaluates the `com.apple/*` anchors (loaded from
-        /// /etc/pf.conf by com.apple.pfctl at boot); `nil` when not read. [unverified: a Mac whose
+        /// With whether the main ruleset evaluates the `com.apple/*` anchors (loaded from
+        /// /etc/pf.conf by com.apple.pfctl at boot; `nil` when not read). [unverified: a Mac whose
         /// pf.conf was changed by hand or by another firewall]
-        var mainReachesAnchor: Bool?
+        var block: RouterBlockReading
     }
 
     static func read() -> Reading {
@@ -251,7 +250,7 @@ enum PFControl {
         let tokens = references.succeeded ? RouterBlock.tokens(references: references.output) : nil
         let main = Runner.run(pfctl, ["-s", "rules"], timeout: 10)
         let reaches = main.succeeded ? main.output.contains("anchor \"com.apple/*\"") : nil
-        return Reading(block: RouterBlockReading(pfEnabled: enabled, anchorInterfaces: interfaces, tokens: tokens), mainReachesAnchor: reaches)
+        return Reading(block: RouterBlockReading(pfEnabled: enabled, anchorInterfaces: interfaces, tokens: tokens, mainReachesAnchor: reaches))
     }
 
     /// Loads the anchor's rules (they replace what it held).
@@ -314,8 +313,9 @@ extension Helper {
         if concerned {
             let interfaces = LANReading.physicalInterfaces()
             let reading = PFControl.read()
-            // Not tied to protection being on: the block only drops three kinds of datagram to
-            // the router, never a connection, and stands as the other fixes do.
+            // Not tied to protection being on: the block only drops three kinds of datagram
+            // (SSDP to any address, UPnP discovery with it), never a connection, and stands as the
+            // other fixes do.
             let decided = core.sync { () -> RouterBlockDecision in
                 let holding = (routerBlockHoldUntil ?? 0) > now
                 let later = record.originals.unknownItems["routerBlock"] != nil
@@ -325,12 +325,6 @@ extension Helper {
             decision = decided
             switch decided {
             case .apply(let names, let enable):
-                if reading.mainReachesAnchor == false {
-                    // Rules nobody evaluates block nothing: not applied, and said so.
-                    line = "router-block: pf's main rules do not reach the anchor: not applied"
-                    core.sync { noteRouterBlock(failed: true) }
-                    break
-                }
                 let applied = applyRouterBlock(names, enable: enable, tokens: reading.block.tokens)
                 line = applied.line
                 // Just written as decided: in effect from now (the next pass reads it again).
@@ -338,7 +332,15 @@ extension Helper {
             case .restore:
                 line = restoreRouterBlock()
                 decision = .wait(.notWanted)
-            case .inEffect, .wait:
+            case .wait(.mainRulesMissAnchor):
+                // Rules nobody evaluates block nothing (RouterBlock.decide): not in effect, counted
+                // as a failed apply, and said so. [unverified]
+                line = "router-block: pf's main rules do not reach the anchor: not in effect"
+                core.sync { noteRouterBlock(failed: true) }
+            case .inEffect:
+                // In place again after failures (the main ruleset reaches the anchor again).
+                core.sync { if routerBlockFailures > 0 { noteRouterBlock(failed: false) } }
+            case .wait:
                 break
             }
             if line == nil { line = "router-block: \(decided)" }
@@ -357,6 +359,8 @@ extension Helper {
                 routerProbeSignature = signature
             } else if decision == .inEffect {
                 routerAnswers = nil
+                // Asked again as soon as the block lapses (SAFETY-6), not only on a new network.
+                routerProbeSignature = nil
             }
             let status = RouterBlock.status(decision, wanted: fixState.isWanted(.routerAddressQueriesBlocked), failures: routerBlockFailures)
             if fixState.status[.routerAddressQueriesBlocked] != status {

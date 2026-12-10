@@ -260,10 +260,12 @@ final class WorkA045Tests: XCTestCase {
     // MARK: The status on the wire
 
     func testTheKextFieldIsOnTheWireOnlyWhenSetAndA044AgentReadsAStatusWithoutIt() throws {
-        let plain = S.helper()
+        // What the helper sends a 0.4.4 agent (`FixVersions.status`, `forAgent`).
+        let plain = FixVersions.status(S.helper(), routerAnswers: nil, agentVersion: "0.4.4", forAgent: true)
         let data = try JSONEncoder().encode(plain)
         XCTAssertFalse(String(decoding: data, as: UTF8.self).contains("regionKext"))
-        XCTAssertTrue(HelperStatus.decodes044(data), "a status without the region fix is one 0.4.4 reads")
+        XCTAssertTrue(HelperStatus.decodes044(data), "the status the helper sends a 0.4.4 agent is one it reads")
+        XCTAssertFalse(HelperStatus.decodes044(try JSONEncoder().encode(S.helper())), "unfiltered, it names fixes 0.4.4 does not know")
         var withKext = S.helper(fixes: S.usualFixes.merging([region: .pending]) { $1 })
         withKext.regionKext = .needsApproval
         let wire = try JSONEncoder().encode(withKext)

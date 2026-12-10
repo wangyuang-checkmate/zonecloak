@@ -57,14 +57,19 @@ extension Page {
         return HelperFixes.recommendedNew.filter { input.protection.fixes[$0] == nil && helperKnows($0) }
     }
 
+    /// The recommended new fixes the offer turns on: those on by default for a fresh install. The
+    /// opt-in lease pin (`HelperFixes.optInFixes`) is never among them: it is a row of its own,
+    /// turned on deliberately.
+    static let offeredFixes: [FixID] = HelperFixes.recommendedNew.filter(HelperFixes.defaultFixes.contains)
+
     /// The overview's offer (0.4.5): on a Mac updated from 0.4.4 nothing new turns on by itself;
-    /// this asks once, and "Not Now" is remembered in the agent's state (`AgentState.newFixesDeclined`).
+    /// this asks once, and "Not Now" is remembered in the agent's state (`AgentState.newFixesDeclined`),
+    /// as is turning one of `offeredFixes` off from its row (`WindowModel.reduce`, `.unapplyFix`).
     /// A Mac installed afresh has the new fixes that are on by default: it is not offered them,
     /// and turns the opt-in lease pin on from its row.
     func newFixesOffer() -> NoteItem? {
         guard !input.newFixesDeclined, input.protection.enabled else { return nil }
-        let off = newFixesOff
-        guard off.contains(where: HelperFixes.defaultFixes.contains) else { return nil }
+        guard newFixesOff.contains(where: Page.offeredFixes.contains) else { return nil }
         return NoteItem(id: "overview.todo.newFixes", tone: .neutral, title: t(.todoNewFixesTitle), text: t(.todoNewFixesText), actions: [
             ActionItem(id: "overview.todo.newFixes.on", title: t(.btnTurnOnNewFixes), action: .applyRecommendedFixes, enabled: canAsk),
             ActionItem(id: "overview.todo.newFixes.later", title: t(.btnNotNow), action: .declineNewFixes, style: .borderless),
@@ -72,9 +77,10 @@ extension Page {
     }
 
     /// The fixes a request turning the recommended new ones on names: every fix wanted so far, and
-    /// the recommended ones the helper knows. `nil` when there is nothing to turn on.
+    /// those of `offeredFixes` the helper knows (never the opt-in lease pin). `nil` when there is
+    /// nothing to turn on.
     func recommendedRequest() -> [FixID]? {
-        let adding = Set(newFixesOff)
+        let adding = Set(newFixesOff.filter(Page.offeredFixes.contains))
         guard !adding.isEmpty else { return nil }
         let kept: Set<FixStatus> = [.applied, .pending, .cannotOnThisMac]
         return Page.helperFixes.filter { adding.contains($0) || input.protection.fixes[$0].map(kept.contains) == true }

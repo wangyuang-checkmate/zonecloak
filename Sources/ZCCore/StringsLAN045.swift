@@ -33,8 +33,8 @@ extension Strings {
 
         // Done.
         case .fdRouterBlock:
-            return ("助手已阻止这台 Mac 向路由器发送 NAT-PMP、PCP 和 UPnP 查询，App 无法借此得知 VPN 之外的公网地址。",
-                    "The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.")
+            return ("助手已阻止这台 Mac 向路由器发送 NAT-PMP、PCP 和 UPnP 查询，App 无法借此得知 VPN 之外的公网地址。开启期间，这台 Mac 上的 App 也无法通过 UPnP 发现局域网里的电视、音箱、媒体服务器和部分打印机；关闭后即恢复。",
+                    "The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.")
         case .fdTimeServer:
             return ("助手已把网络时间服务器改为 Apple 的通用服务器，不再使用指向某个地区的服务器。",
                     "The helper set the network time server to Apple's general one instead of a regional one.")
@@ -61,8 +61,8 @@ extension Strings {
 
         // Off, with Turn On….
         case .fnRouterBlockOff:
-            return ("开启后，这台 Mac 上的 App 无法向路由器询问 VPN 之外的公网地址。开启需要管理员密码。",
-                    "When on, apps on your Mac can't ask your router for your public address outside the VPN. Turning it on requires an administrator password.")
+            return ("开启后，这台 Mac 上的 App 无法向路由器询问 VPN 之外的公网地址，也无法通过 UPnP 发现局域网里的电视、音箱、媒体服务器和部分打印机。开启需要管理员密码。",
+                    "When on, apps on your Mac can't ask your router for your public address outside the VPN, and can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it on requires an administrator password.")
         case .fnTimeServerOff:
             return ("开启后，指向某个地区的网络时间服务器会改为 Apple 的通用服务器。开启需要管理员密码。",
                     "When on, a regional network time server is replaced with Apple's general one. Turning it on requires an administrator password.")
@@ -73,8 +73,8 @@ extension Strings {
         // The overview's offer of the new fixes (0.4.5): one administrator for all of them.
         case .todoNewFixesTitle: return ("有新的隐私加固可用", "New privacy fixes are available")
         case .todoNewFixesText:
-            return ("ZoneCloak 现在还能隐藏本地网络下发的信息、阻止 App 向路由器查询公网地址，并使用中性的时间服务器。",
-                    "ZoneCloak can now hide what your local network hands out, stop apps from asking your router for your public address, and use a neutral time server.")
+            return ("ZoneCloak 现在还能阻止 App 向路由器查询公网地址，并使用中性的时间服务器。",
+                    "ZoneCloak can now stop apps from asking your router for your public address, and use a neutral time server.")
         case .btnTurnOnNewFixes: return ("开启…", "Turn On…")
         case .btnNotNow: return ("以后再说", "Not Now")
 

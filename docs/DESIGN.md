@@ -816,7 +816,7 @@ CI 探路（三系统，普通进程与带沙盒的 ZCProbe 各一遍，runner �
 - 打包：`ci/package.sh` 编译并签名，放在 `Contents/Library/Extensions/ZoneCloakRegion.kext`；编不出来时 App 照常打包，原因记在 `data/kext-build.txt`。
 - 助手（`Sources/zonecloakd/DeviceRegionFix.swift`，决定在 `DeviceRegion.decide`，Linux 上可测）：每次读环境时查看。先把原值和“扩展是否原本就在”记进 root 记录并存盘，**存盘失败就什么都不改**；然后从 App 装到 `/Library/Extensions`（ditto、root:wheel、`codesign --verify`）、`kmutil load -p`（结果按 `DeviceRegion.loadOutcome` 分成已加载 / 需要批准 / 需要重启 / 安全策略不允许 / 失败；失败后 10 分钟再试，管理员重新打开时立即再试）、按出口国家设置、读回核对，并尽力让 eligibilityd 重新读取。连续 3 次读回不一致：标为“无法在这台 Mac 上使用”。
 - 关闭、全部还原、卸载：三方还原——现值仍是助手写的才写回原值，别人改过的不动；扩展不是原本就在的就 `kmutil unload -b dev.lumen.region` 并删掉 `/Library/Extensions` 里的副本，然后忘掉记录。助手停止时不还原（扩展卸载时会自己写回；这一项不会让 Mac 断网）。助手不在时 `scripts/uninstall.sh` 自己卸载并删除这个扩展（只删 `CFBundleIdentifier` 是 `dev.lumen.region` 的）。
-- 线上格式：状态里新加可选字段 `regionKext`，只在这一项被想要或仍有记录时出现（只有 0.4.5 的代理能让它出现）；不想要时状态与 0.4.4 完全一样（`HelperStatus.decodes044` 的测试为证）。代理只对 0.4.5 及以上的助手发送新的修正与请求（`HelperVersionGate`）。
+- 线上格式：状态里新加可选字段 `regionKext`，只在这一项被想要或仍有记录时出现（只有 0.4.5 的代理能让它出现）；不想要时状态与 0.4.4 完全一样（`HelperStatus.decodes044` 只接受 0.4.4 的字段和 FixID 集合，即 `FixVersions.firstVersion` 不晚于 0.4.4 的；测试拿助手发给 0.4.4 代理的状态 `FixVersions.status(..., agentVersion: "0.4.4", forAgent: true)` 为证）。代理只对 0.4.5 及以上的助手发送新的修正与请求（`HelperVersionGate`）。
 - 窗口：隐私修正多一行（默认关）；扩展需要用户操作时，给出对应的步骤（在“隐私与安全性”里允许、重启、或在“启动安全性实用工具”里降低安全性）。泄漏检查的地区一行在生效时说“这台 Mac 报告的是你 VPN 位置的地区”。
 - [需核实] kmutil 的措辞、扩展在 macOS 15/26 上的加载、`region-info` 写入后系统各处是否读到新值、eligibilityd 是否重新读取：只能在 runner 上（`ci/z3.sh` 的 `z3_region_fix`）看到；系统拒绝加载时只记录结果，不算失败。
 
@@ -836,13 +836,13 @@ macOS 在 VPN 之外仍然知道大概位置，最主要的三处都在本地网
 
 | 修复 | 新装 | 更新来的 Mac | 做什么 | 还原 |
 |---|---|---|---|---|
-| `routerAddressQueriesBlocked` | 开 | 不自动开 | pf 锚点 `com.apple/250.ZoneCloak`：物理接口（Ethernet、Wi‑Fi）上 `block drop out quick` UDP 5350、5351、1900；需要时 `pfctl -E`，令牌记进记录 | 清空锚点，`pfctl -X <令牌>`；锚点读为空才从记录里忘掉 |
+| `routerAddressQueriesBlocked` | 开 | 不自动开 | pf 锚点 `com.apple/250.ZoneCloak`：物理接口（Ethernet、Wi‑Fi）上 `block drop out quick` UDP 5350、5351、1900，不分目的地址；需要时 `pfctl -E`，令牌记进记录。1900 包括多播的 SSDP 搜索（App 正是靠它找到路由器的 UPnP 控制点），所以开着时这台 Mac 上的 App 也无法通过 UPnP 发现局域网里的电视、音箱、媒体服务器和部分打印机；Bonjour（5353）不受影响。窗口的这一行写明这一点 | 清空锚点，`pfctl -X <令牌>`；锚点读为空才从记录里忘掉 |
 | `neutralTimeServer` | 开 | 不自动开 | 时间服务器是地区性的（Apple 的地区服务器、国家或大洲的 pool、国家顶级域、一国的服务商）就改成 `time.apple.com` | 三方：现值仍是 `time.apple.com` 才写回原值 |
 | `localNetworkDetailsHidden` | 关（可选，推荐） | 不自动开 | 把主物理服务的 DHCP 租约固定为手动（同地址、掩码、路由器）；DNS 用路由器（2 秒内答了一次查询），否则用 DHCP 给的服务器 | 回到 DHCP（带原来的 Client ID），DNS 三方还原 |
 
 `ipconfigVerboseOff` 同时写 `com.apple.IPConfiguration.control.plist` 的 `HideWiFiInfo = true`（先记原值，三方还原；值不是开关时不碰）。没有新的 FixID。
 
-新装只开不会断网的两项；更新来的 Mac 什么都不自己打开，总览页的待办里出现“有新的隐私修复可用”，一键“打开…”（只开推荐的新项），“以后再说”记在代理的 agent.json 里。
+新装只开不会断网的两项；更新来的 Mac 什么都不自己打开，总览页的待办里出现“有新的隐私加固可用”（`overview.todo.newFixes`），一键“开启…”只开新装默认开的那两项（`Page.offeredFixes`：阻止路由器查询、中性的时间服务器），从不打开可选的固定租约：它留在自己的那一行，由用户有意打开（三项都仍有自己的行，`HelperFixes.recommendedNew`）。“以后再说”记在代理的 agent.json 里（`newFixesDeclined`）；在那两项之一的行上点“关闭…”也算回答了待办（同时发出 `declineNewFixes`），因为关掉的修复不在状态里，窗口分不清它是被关掉的还是从没开过，否则会把用户刚关掉的再推荐回来。
 
 ### 固定租约（`LeasePin`）
 
@@ -856,14 +856,15 @@ macOS 在 VPN 之外仍然知道大概位置，最主要的三处都在本地网
 
 ### 路由器查询（`RouterBlock`、`NATPMP`）
 
-- 每分钟、网络变化时、管理员选择修复时、全部还原时看一次；规则或 pf 的引用不对就重写。主规则集里没有 `anchor "com.apple/*"`（`/etc/pf.conf` 被改过）时不写，说明原因 [需核实：改过 pf.conf 的 Mac]。
-- 不随保护开关：它只丢三种发给路由器的数据报，不会断网。助手停止时留着，由下一次启动或全部还原按记录处理。
+- 每分钟、网络变化时、管理员选择修复时、全部还原时看一次；规则或 pf 的引用不对就重写。主规则集里没有 `anchor "com.apple/*"`（`/etc/pf.conf` 被改过，或别的工具用 `pfctl -f` 换了主规则集）时，锚点里的规则谁也不执行：不写，也不算生效，生效以后才发生的也一样（`RouterBlockReading.mainReachesAnchor`，决定为内部的等待原因 `mainRulesMissAnchor`，不上线）。状态照已有的对应：“等待中”，每次算一次失败，连续 3 次后“无法在这台 Mac 上使用”；已写的规则和引用留着，主规则集又走到锚点时重新算生效（状态回到“已生效”，失败计数清零）。不生效期间助手重新向路由器问一次 NAT-PMP，泄漏检测说的是实情 [需核实：改过 pf.conf 的 Mac]。
+- 不随保护开关：它只丢 UDP 5350、5351、1900 三种数据报（1900 发往任何地址，包括多播的 SSDP 搜索，所以 UPnP 发现局域网设备也停了，见上表），从不断开连接，不会断网。助手停止时留着，由下一次启动或全部还原按记录处理。
 - 泄漏检测“App 可以向路由器查询你的公网地址”：修复不在生效时，助手在每个网络上向物理路由器发一次 NAT-PMP 外部地址请求（绑定物理接口，2 秒），只记“答了 / 没答”，从不记地址；`HelperStatus.routerAnswers`（可选字段）。
 
 ### 线上格式（0.4.4 的严格解码）
 
 - 新的 FixID 只在被想要时出现在助手的状态里，并且只发给心跳里报出 0.4.5 及以后版本的代理（`FixVersions.status`）；`routerAnswers` 同样只发给认识它的代理。管理员的 `admin status` 看得到全部。
 - 窗口只向认识它的助手提供新修复的开关（`FixVersions.helperKnows`）。
+- `HelperStatus.decodes044` 是 0.4.4 代理解码器的探针：只接受 0.4.4 的字段和 FixID 集合；未经 `FixVersions.status` 过滤、带着新 FixID 的状态被它拒绝。
 - 记录里新的原值项只在存在时写出；0.4.4 的助手原样保留它们（`unknownItems`），从不执行。
 - 没有新的 `FixStatus` 或 `CannotHide`。
 
@@ -875,9 +876,11 @@ macOS 在 VPN 之外仍然知道大概位置，最主要的三处都在本地网
 
 ### CI（`ci/z3lan.sh`，在修复检查之后、VPN 之前）
 
+- 跟着安装方式走（`$released` 非空即从 0.4.4 更新而来）：更新来的 Mac 先确认三个新修复一个都没被想要、代理的总览页（`debug dump --page overview --lang en`）出现 “New privacy fixes are available”（`overview.todo.newFixes`），再用 `admin set-fixes` 打开待办会开的那两项（不含固定租约），之后照常测量；“新装想要 / 新装生效”的断言只在没有 `update_from` 的运行里检查。
+
 - HideWiFiInfo 随 `ipconfigVerboseOff` 开、关、再开；卸载后与关着时一样。
-- 时间服务器：新装想要它；设成 `time.asia.apple.com` 后变成 `time.apple.com`；关掉后回到 `time.asia.apple.com`；runner 自己的服务器不被改。
-- 路由器查询：新装生效；tcpdump 在物理接口上看不到任何 NAT-PMP、PCP、SSDP 数据报；关掉后锚点为空、三种都看得到、状态里有 `routerAnswers`；再开后 pf 多一个引用、又看不到；日志里没有路由器地址；卸载后锚点为空。
+- 时间服务器：新装想要它（更新来的 Mac 先打开它）；设成 `time.asia.apple.com` 后变成 `time.apple.com`；关掉后回到 `time.asia.apple.com`；runner 自己的服务器不被改。
+- 路由器查询：新装生效（更新来的 Mac 打开后生效）；tcpdump 在物理接口上看不到任何 NAT-PMP、PCP、SSDP 数据报；关掉后锚点为空、三种都看得到、状态里有 `routerAnswers`；再开后 pf 多一个引用、又看不到；日志里没有路由器地址；卸载后锚点为空。
 - 固定租约：打开后服务是手动配置、`State:/Network/Service/<id>/DHCP` 没有 `Option_`、`ipconfig getoption <接口> domain_name_server` 为空、能上网；`admin renew-lease` 后先续租再固定、能上网；SIGTERM 让助手先还原、拉起后再固定；关掉后回到 DHCP、DNS 与之前一字不差、DHCP 又有选项；日志里没有路由器地址和服务名。
 - 只记标签、计数和真假，不记地址、服务名、域名、硬件地址；抓包计数后删除。
 - 没在 runner 上测（[需核实]）：路由器 10 秒不应答后的回退与按网络的暂停、Wi‑Fi 上的固定、换网络时的立即回退、改过 pf.conf 的 Mac、`HideWiFiInfo` 对 `ipconfig getsummary` 的实际效果。

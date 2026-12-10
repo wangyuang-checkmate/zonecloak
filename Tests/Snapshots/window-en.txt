@@ -34,7 +34,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Off] Hide what your local network hands out  [Turn On…]
     When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
   [In Effect] Block apps from asking the router for your public address  [Turn Off…]
-    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
@@ -89,7 +89,7 @@ Privacy Fixes · 1 of 5 applied ›
   [Off] Hide what your local network hands out  [Turn On…]
     When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
   [Off] Block apps from asking the router for your public address  [Turn On…]
-    When on, apps on your Mac can't ask your router for your public address outside the VPN. Turning it on requires an administrator password.
+    When on, apps on your Mac can't ask your router for your public address outside the VPN, and can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it on requires an administrator password.
   [Off] Use a neutral time server  [Turn On…]
     When on, a regional network time server is replaced with Apple's general one. Turning it on requires an administrator password.
   [Off] Mac's region follows the VPN  [Turn On…]
@@ -136,7 +136,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Off] Hide what your local network hands out  [Turn On…]
     When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
   [In Effect] Block apps from asking the router for your public address  [Turn Off…]
-    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
@@ -178,7 +178,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Off] Hide what your local network hands out  [Turn On…]
     When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
   [In Effect] Block apps from asking the router for your public address  [Turn Off…]
-    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
@@ -226,7 +226,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Off] Hide what your local network hands out  [Turn On… —]
     When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
   [In Effect] Block apps from asking the router for your public address  [Turn Off… —]
-    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off… —]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On… —]
@@ -288,7 +288,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Off] Hide what your local network hands out  [Turn On…]
     When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
   [In Effect] Block apps from asking the router for your public address  [Turn Off…]
-    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
@@ -335,7 +335,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Off] Hide what your local network hands out  [Turn On…]
     When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
   [In Effect] Block apps from asking the router for your public address  [Turn Off…]
-    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
@@ -382,7 +382,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Off] Hide what your local network hands out  [Turn On…]
     When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
   [In Effect] Block apps from asking the router for your public address  [Turn Off…]
-    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
@@ -433,7 +433,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Off] Hide what your local network hands out  [Turn On…]
     When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
   [In Effect] Block apps from asking the router for your public address  [Turn Off…]
-    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
@@ -480,7 +480,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Off] Hide what your local network hands out  [Turn On…]
     When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
   [In Effect] Block apps from asking the router for your public address  [Turn Off…]
-    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
@@ -559,7 +559,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Off] Hide what your local network hands out  [Turn On…]
     When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
   [In Effect] Block apps from asking the router for your public address  [Turn Off…]
-    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
@@ -603,7 +603,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Off] Hide what your local network hands out  [Turn On…]
     When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
   [In Effect] Block apps from asking the router for your public address  [Turn Off…]
-    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
@@ -654,7 +654,7 @@ Privacy Fixes · 6 of 8 applied ⌄
   [Off] Hide what your local network hands out  [Turn On…]
     When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
   [In Effect] Block apps from asking the router for your public address  [Turn Off…]
-    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
@@ -702,7 +702,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Off] Hide what your local network hands out  [Turn On…]
     When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
   [In Effect] Block apps from asking the router for your public address  [Turn Off…]
-    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
@@ -747,7 +747,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Off] Hide what your local network hands out  [Turn On…]
     When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
   [In Effect] Block apps from asking the router for your public address  [Turn Off…]
-    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
@@ -762,7 +762,7 @@ Privacy Fixes · 7 of 8 applied ›
 
 ## Issues
 New privacy fixes are available
-  ZoneCloak can now hide what your local network hands out, stop apps from asking your router for your public address, and use a neutral time server.
+  ZoneCloak can now stop apps from asking your router for your public address, and use a neutral time server.
   [Turn On…] [Not Now]
 
 ## Connection
@@ -795,7 +795,7 @@ Privacy Fixes · 3 of 7 applied ⌄
   [Off] Hide what your local network hands out  [Turn On…]
     When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
   [Off] Block apps from asking the router for your public address  [Turn On…]
-    When on, apps on your Mac can't ask your router for your public address outside the VPN. Turning it on requires an administrator password.
+    When on, apps on your Mac can't ask your router for your public address outside the VPN, and can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it on requires an administrator password.
   [Off] Use a neutral time server  [Turn On…]
     When on, a regional network time server is replaced with Apple's general one. Turning it on requires an administrator password.
   [Off] Mac's region follows the VPN  [Turn On…]
@@ -848,7 +848,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Off] Hide what your local network hands out  [Turn On…]
     When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
   [In Effect] Block apps from asking the router for your public address  [Turn Off…]
-    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
@@ -1521,7 +1521,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Off] Hide what your local network hands out  [Turn On…]
     When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
   [In Effect] Block apps from asking the router for your public address  [Turn Off…]
-    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
@@ -1570,7 +1570,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Off] Hide what your local network hands out  [Turn On…]
     When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
   [In Effect] Block apps from asking the router for your public address  [Turn Off…]
-    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
@@ -1679,7 +1679,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Off] Hide what your local network hands out  [Turn On…]
     When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
   [In Effect] Block apps from asking the router for your public address  [Turn Off…]
-    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
@@ -1760,7 +1760,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Off] Hide what your local network hands out  [Turn On…]
     When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
   [In Effect] Block apps from asking the router for your public address  [Turn Off…]
-    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
@@ -1912,7 +1912,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Off] Hide what your local network hands out  [Turn On…]
     When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
   [In Effect] Block apps from asking the router for your public address  [Turn Off…]
-    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
@@ -1957,7 +1957,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Off] Hide what your local network hands out  [Turn On…]
     When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
   [In Effect] Block apps from asking the router for your public address  [Turn Off…]
-    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
@@ -2235,7 +2235,7 @@ Privacy Fixes · 7 of 7 applied ›
   [Off] Hide what your local network hands out  [Turn On…]
     When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
   [In Effect] Block apps from asking the router for your public address  [Turn Off…]
-    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
@@ -2280,7 +2280,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Off] Hide what your local network hands out  [Turn On…]
     When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
   [In Effect] Block apps from asking the router for your public address  [Turn Off…]
-    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
@@ -2329,7 +2329,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Off] Hide what your local network hands out  [Turn On…]
     When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
   [In Effect] Block apps from asking the router for your public address  [Turn Off…]
-    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
@@ -2371,7 +2371,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Off] Hide what your local network hands out  [Turn On…]
     When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
   [In Effect] Block apps from asking the router for your public address  [Turn Off…]
-    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
@@ -2420,7 +2420,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Off] Hide what your local network hands out  [Turn On…]
     When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
   [In Effect] Block apps from asking the router for your public address  [Turn Off…]
-    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
@@ -2468,7 +2468,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Off] Hide what your local network hands out  [Turn On…]
     When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
   [In Effect] Block apps from asking the router for your public address  [Turn Off…]
-    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
@@ -2510,7 +2510,7 @@ Privacy Fixes · 7 of 9 applied ›
   [Off] Hide what your local network hands out  [Turn On…]
     When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
   [In Effect] Block apps from asking the router for your public address  [Turn Off…]
-    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
@@ -2552,7 +2552,7 @@ Privacy Fixes · 8 of 9 applied ›
   [Off] Hide what your local network hands out  [Turn On…]
     When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
   [In Effect] Block apps from asking the router for your public address  [Turn Off…]
-    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
@@ -2594,7 +2594,7 @@ Privacy Fixes · 7 of 9 applied ›
   [Off] Hide what your local network hands out  [Turn On…]
     When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
   [In Effect] Block apps from asking the router for your public address  [Turn Off…]
-    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
@@ -2609,7 +2609,7 @@ Privacy Fixes · 7 of 9 applied ›
 
 ## Issues
 New privacy fixes are available
-  ZoneCloak can now hide what your local network hands out, stop apps from asking your router for your public address, and use a neutral time server.
+  ZoneCloak can now stop apps from asking your router for your public address, and use a neutral time server.
   [Turn On…] [Not Now]
 
 ## Connection
@@ -2641,7 +2641,7 @@ Privacy Fixes · 5 of 6 applied ›
   [Off] Hide what your local network hands out  [Turn On…]
     When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
   [Off] Block apps from asking the router for your public address  [Turn On…]
-    When on, apps on your Mac can't ask your router for your public address outside the VPN. Turning it on requires an administrator password.
+    When on, apps on your Mac can't ask your router for your public address outside the VPN, and can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it on requires an administrator password.
   [Off] Use a neutral time server  [Turn On…]
     When on, a regional network time server is replaced with Apple's general one. Turning it on requires an administrator password.
   [Off] Mac's region follows the VPN  [Turn On…]
@@ -2683,7 +2683,7 @@ Privacy Fixes · 8 of 9 applied ›
   [In Effect] Hide what your local network hands out  [Turn Off…]
     The helper keeps the address your local network gave your Mac as a manual setting, so apps can't read the DNS servers and domain it hands out. Before the lease runs out, the helper asks the network again and keeps the new one.
   [In Effect] Block apps from asking the router for your public address  [Turn Off…]
-    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way.
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
