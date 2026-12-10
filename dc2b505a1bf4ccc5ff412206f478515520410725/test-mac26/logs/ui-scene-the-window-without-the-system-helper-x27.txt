@@ -1,0 +1,4 @@
+pressed
+apps.other: control 'apps.other' is disabled
+pressed
+pressed

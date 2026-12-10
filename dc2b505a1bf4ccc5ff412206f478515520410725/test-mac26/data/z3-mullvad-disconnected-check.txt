@@ -1,0 +1,26 @@
+Overview (1) | Apps | Time Zone | [Privacy Check] | Settings
+# Privacy Check
+
+## Leak Test
+See what your Mac reveals to apps and websites.
+  [Run Check]
+  (Read-only. Nothing leaves your Mac.)
+
+## Helper Diagnostics
+ZoneCloak Helper reads your Mac's settings. Nothing is changed.
+  [Run Diagnostics]
+
+## VPN Client
+| VPN with its own daemon: Mullvad VPN
+| Daemon running: yes
+| Status readable: yes
+| State: disconnected
+| Tunnel interface is the default route's: unknown
+| DNS answered by the daemon: unknown
+| Exit address matches: no
+| Split-tunnel list readable: yes
+
+What ZoneCloak Can't Hide · 3 items ›
+  [Info] Any app can see that ZoneCloak Helper is installed and running, from its background item and process.
+  [Info] The time zone setting's change date tells apps when the time zone last changed.
+  [Info] The system log keeps the UTC offset of earlier entries. New entries show the real offset again after uninstalling.
