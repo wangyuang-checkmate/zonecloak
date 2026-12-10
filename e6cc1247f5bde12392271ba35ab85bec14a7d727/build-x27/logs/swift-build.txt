@@ -1,0 +1,87 @@
+Building for production...
+[Computing dependencies]
+[Pre-planning 1 / 182]
+[Planning deferred tasks]
+[37 / 67]
+[38 / 68] ZCCore
+[43 / 103]
+[46 / 103]
+[49 / 103]
+[51 / 103]
+[54 / 103]
+[56 / 103]
+[58 / 103]
+[61 / 103]
+[62 / 103]
+[64 / 103]
+[65 / 103]
+[67 / 103]
+[70 / 103]
+[71 / 103]
+[72 / 103]
+[73 / 103]
+/Users/runner/work/zonecloak/zonecloak/Sources/ZCCore/WindowModel.swift:77:13: [1;33mwarning: [1;39mvariable 'subheading' was never mutated; consider changing to 'let' constant[0;0m [#]8;;https://docs.swift.org/compiler/documentation/diagnostics/variable-never-mutated\VariableNeverMutated]8;;\]
+  [0;36m75 |[0;0m         let page = Page(input: input, ui: ui)
+  [0;36m76 |[0;0m         let heading: String
+  [0;36m77 |[0;0m         var subheading: String?
+     [0;36m|[0;0m             `- [1;33mwarning: [1;39mvariable 'subheading' was never mutated; consider changing to 'let' constant[0;0m [#]8;;https://docs.swift.org/compiler/documentation/diagnostics/variable-never-mutated\VariableNeverMutated]8;;\]
+  [0;36m78 |[0;0m         var banners: [NoteItem] = []
+  [0;36m79 |[0;0m         var sections: [WindowSection]
+
+/Users/runner/work/zonecloak/zonecloak/Sources/ZCCore/WindowModel.swift:569:41: [1;33mwarning: [1;39mcase is already handled by previous patterns; consider removing it[0;0m
+ [0;36m567 |[0;0m                 }
+ [0;36m568 |[0;0m             case .savedWiFi: say(.msgRefused, .problem)
+ [0;36m569 |[0;0m             case .refused, .jobRestore, [4;39m.savedWiFi[0;0m, .forgotten: say(.msgRefused, [74 / 103] ZCCore
+.problem)
+     [0;36m|[0;0m                                         `- [1;33mwarning: [1;39mcase is already handled by previous patterns; consider removing it[0;0m
+ [0;36m570 |[0;0m             case .notAuthorized: say(.msgNotAuthorized, .attention)
+ [0;36m571 |[0;0m             case .unreachable: say(.msgUnreachable, .problem)
+
+/Users/runner/work/zonecloak/zonecloak/Sources/ZCCore/WindowModel.swift:569:53: [1;33mwarning: [1;39mcase is already handled by previous patterns; consider removing it[0;0m
+ [0;36m567 |[0;0m                 }
+ [0;36m568 |[0;0m             case .savedWiFi: say(.msgRefused, .problem)
+ [0;36m569 |[0;0m             case .refused, .jobRestore, .savedWiFi, [4;39m.forgotten[0;0m: say(.msgRefused, .problem)
+     [0;36m|[0;0m                                                     `- [1;33mwarning: [1;39mcase is already handled by previous patterns; consider removing it[0;0m
+ [0;36m570 |[0;0m             case .notAuthorized: say(.msgNotAuthorized, .attention)
+ [0;36m571 |[0;0m             case .unreachable: say(.msgUnreachable, .problem)
+
+[#VariableNeverMutated]: <https://docs.swift.org/compiler/documentation/diagnostics/variable-never-mutated>
+[82 / 105]
+[83 / 105] zcprobe-product
+[88 / 144]
+[92 / 144]
+[95 / 144]
+[100 / 144]
+[102 / 144]
+[104 / 144]
+[105 / 144]
+[109 / 144]
+[111 / 144]
+[114 / 144] ZCMac
+[116 / 144]
+[117 / 144]
+[119 / 144]
+[121 / 144]
+[123 / 144]
+[124 / 144] zcprobe-product
+[126 / 144] zcprobe-product
+[127 / 144] ZCMac
+[135 / 146]
+[139 / 154]
+[140 / 154]
+[141 / 154]
+[143 / 154] zonecloak-product
+[144 / 154]
+[145 / 154]
+error: SwiftCompile normal arm64 failed with a nonzero exit code. Command line:     cd /Users/runner/work/zonecloak
+    
+/Users/runner/work/zonecloak/zonecloak/Sources/zonecloakd/LocalNetworkFixes.swift:468:34: [1;31merror: [1;39mcannot convert value of type '(String, Double) -> Bool' to expected argument type '(String) -> Bool'[0;0m
+[0;36m466 |[0;0m         let token: String? = core.sync { record.originals.routerBlock?.token }
+[0;36m467 |[0;0m         let flushed = PFControl.flush()
+[0;36m468 |[0;0m         let released = token.map(PFControl.release) ?? true
+    [0;36m|[0;0m                                  `- [1;31merror: [1;39mcannot convert value of type '(String, Double) -> Bool' to expected argument type '(String) -> Bool'[0;0m
+[0;36m469 |[0;0m         let after = PFControl.read()
+[0;36m470 |[0;0m         let empty = after.block.anchorInterfaces?.isEmpty == true
+Failed frontend command:
+/Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c /Users/runner/work/zonecloak/zonecloak/Sources/zonecloakd/Admin.swift /Users/runner/work/zonecloak/zonecloak/Sources/zonecloakd/Authorizer.swift /Users/runner/work/zonecloak/zonecloak/Sources/zonecloakd/DeviceRegionFix.swift /Users/runner/work/zonecloak/zonecloak/Sources/zonecloakd/Facts.swift /Users/runner/work/zonecloak/zonecloak/Sources/zonecloakd/Fixes.swift /Users/runner/work/zonecloak/zonecloak/Sources/zonecloakd/Fixes046.swift /Users/runner/work/zonecloak/zonecloak/Sources/zonecloakd/Freezer.swift /Users/runner/work/zonecloak/zonecloak/Sources/zonecloakd/Helper.swift /Users/runner/work/zonecloak/zonecloak/Sources/zonecloakd/HelperLog.swift /Users/runner/work/zonecloak/zonecloak/Sources/zonecloakd/LocalNetworkFixes.swift /Users/runner/work/zonecloak/zonecloak/Sources/zonecloakd/ProcessTable.swift /Users/runner/work/zonecloak/zonecloak/Sources/zonecloakd/Requests.swift /Users/runner/work/zonecloak/zonecloak/Sources/zonecloakd/RootFiles.swift /Users/runner/work/zonecloak/zonecloak/Sources/zonecloakd/Runner.swift /Users/runner/work/zonecloak/zonecloak/Sources/zonecloakd/SavedNetworks.swift /Users/runner/work/zonecloak/zonecloak/Sources/zonecloakd/SelfTest.swift /Users/runner/work/zonecloak/zonecloak/Sources/zonecloakd/SystemDNS.swift /Users/runner/work/zonecloak/zonecloak/Sources/zonecloakd/SystemEvents.swift /Users/runner/work/zonecloak/zonecloak/Sources/zonecloakd/TunnelGuardFix.swift /Users/runner/work/zonecloak/zonecloak/Sources/zonecloakd/Updater.swift /Users/runner/work/zonecloak/zonecloak/Sources/zonecloakd/XPCServer.swift /Users/runner/work/zonecloak/zonecloak/Sources/zonecloakd/ZoneWriter.swift /Users/runner/work/zonecloak/zonecloak/Sources/zonecloakd/main.swift -supplementary-output-file-map /Users/runner/work/zonecloak/zonecloak/.build/out/Intermediates.noindex/ZoneCloak.build/Release/zonecloakd-p.build/Objects-normal/arm64/supplementaryOutputs-5 -target arm64-apple-macos15.0 -disable-cross-import-overlay-search -swift-module-cross-import Darwin /Applications/Xcode_27.2.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/Darwin.swiftcrossimport/xlocale.swiftoverlay -load-resolved-plugin /Applications/Xcode_27.2.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib/swift/host/plugins/libFoundationMacros.dylib\#/Applications/Xcode_27.2.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/bin/swift-plugin-server\#FoundationMacros -load-resolved-plugin /Applications/Xcode_27.2.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib/swift/host/plugins/libObservationMacros.dylib\#/Applications/Xcode_27.2.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/bin/swift-plugin-server\#ObservationMacros -load-resolved-plugin /Applications/Xcode_27.2.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib/swift/host/plugins/libPreviewsMacros.dylib\#/Applications/Xcode_27.2.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/bin/swift-plugin-server\#PreviewsMacros -load-resolved-plugin /Applications/Xcode_27.2.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib/swift/host/plugins/libSwiftMacros.dylib\#/Applications/Xcode_27.2.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/bin/swift-plugin-server\#SwiftMacros -load-resolved-plugin /Applications/Xcode_27.2.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib/swift/host/plugins/libSwiftUIMacros.dylib\#/Applications/Xcode_27.2.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/bin/swift-plugin-server\#SwiftUIMacros -disable-implicit-swift-modules -Xcc -fno-implicit-modules -Xcc -fno-implicit-module-maps -explicit-swift-module-map-file /Users/runner/work/zonecloak/zonecloak/.build/out/Intermediates.noindex/ZoneCloak.build/Release/zonecloakd-p.build/Objects-normal/arm64/zonecloakd-dependencies-1.json -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode_27.2.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I /Users/runner/work/zonecloak/zonecloak/.build/out/Products/Release -Isystem /Applications/Xcode_27.2.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib -F /Users/runner/work/zonecloak/zonecloak/.build/out/Products/Release/PackageFrameworks -F /Users/runner/work/zonecloak/zonecloak/.build/out/Products/Release -F /Applications/Xcode_27.2.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks -module-cache-path /Users/runner/work/zonecloak/zonecloak/.build/out/Intermediates.noindex/SwiftExplicitPrecompiledModules -color-diagnostics -Xcc -fcolor-diagnostics -g -debug-info-format\=dwarf -dwarf-version\=5 -swift-version 5 -O -D SWIFT_PACKAGE -D Xcode -serialize-debugging-options -enable-experimental-feature DebugDescriptionMacro -empty-abi-descriptor -validate-clang-modules-once -clang-build-session-file /Users/runner/work/zonecloak/zonecloak/.build/out/ModuleCache.noindex/Session.modulevalidation -Xcc -working-directory -Xcc /Users/runner/work/zonecloak -file-compilation-dir /Users/runner/work/zonecloak -Xcc -ivfsstatcache -Xcc /Users/runner/work/zonecloak/zonecloak/.build/out/SDKStatCaches.noindex/macosx27.2-26B118-d56355c2f463f349a93388c94f7bc0b52381320ebe3dad37430e01b485811412.sdkstatcache -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -Xcc -I/Users/runner/work/zonecloak/zonecloak/.build/out/Products/Release/include -Xcc -I/Users/runner/work/zonecloak/zonecloak/.build/out/Intermediates.noindex/ZoneCloak.build/Release/zonecloakd-p.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/work/zonecloak/zonecloak/.build/out/Intermediates.noindex/ZoneCloak.build/Release/zonecloakd-p.build/DerivedSources/arm64 -Xcc -I/Users/runner/work/zonecloak/zonecloak/.build/out/Intermediates.noindex/ZoneCloak.build/Release/zonecloakd-p.build/DerivedSources -Xcc -DSWIFT_PACKAGE -no-auto-bridging-header-chaining -module-name zonecloakd -package-name zonecloak -const-gather-protocols-file /Users/runner/work/zonecloak/zonecloak/.build/out/Intermediates.noindex/ZoneCloak.build/Release/zonecloakd-p.build/Objects-normal/arm64/zonecloakd_const_extract_protocols.json -disable-clang-spi -clang-target arm64-apple-macos27.2 -target-sdk-version 27.2 -target-sdk-name macosx27.2 -in-process-plugin-server-path /Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/libSwiftInProcPluginServer.dylib -enable-default-cmo -num-threads 3 -o /Users/runner/work/zonecloak/zonecloak/.build/out/Intermediates.noindex/ZoneCloak.build/Release/zonecloakd-p.build/Objects-normal/arm64/Admin.o -o /Users/runner/work/zonecloak/zonecloak/.build/out/Intermediates.noindex/ZoneCloak.build/Release/zonecloakd-p.build/Objects-normal/arm64/Authorizer.o -o /Users/runner/work/zonecloak/zonecloak/.build/out/Intermediates.noindex/ZoneCloak.build/Release/zonecloakd-p.build/Objects-normal/arm64/DeviceRegionFix.o -o /Users/runner/work/zonecloak/zonecloak/.build/out/Intermediates.noindex/ZoneCloak.build/Release/zonecloakd-p.build/Objects-normal/arm64/Facts.o -o /Users/runner/work/zonecloak/zonecloak/.build/out/Intermediates.noindex/ZoneCloak.build/Release/zonecloakd-p.build/Objects-normal/arm64/Fixes.o -o /Users/runner/work/zonecloak/zonecloak/.build/out/Intermediates.noindex/ZoneCloak.build/Release/zonecloakd-p.build/Objects-normal/arm64/Fixes046.o -o /Users/runner/work/zonecloak/zonecloak/.build/out/Intermediates.noindex/ZoneCloak.build/Release/zonecloakd-p.build/Objects-normal/arm64/Freezer.o -o /Users/runner/work/zonecloak/zonecloak/.build/out/Intermediates.noindex/ZoneCloak.build/Release/zonecloakd-p.build/Objects-normal/arm64/Helper.o -o /Users/runner/work/zonecloak/zonecloak/.build/out/Intermediates.noindex/ZoneCloak.build/Release/zonecloakd-p.build/Objects-normal/arm64/HelperLog.o -o /Users/runner/work/zonecloak/zonecloak/.build/out/Intermediates.noindex/ZoneCloak.build/Release/zonecloakd-p.build/Objects-normal/arm64/LocalNetworkFixes.o -o /Users/runner/work/zonecloak/zonecloak/.build/out/Intermediates.noindex/ZoneCloak.build/Release/zonecloakd-p.build/Objects-normal/arm64/ProcessTable.o -o /Users/runner/work/zonecloak/zonecloak/.build/out/Intermediates.noindex/ZoneCloak.build/Release/zonecloakd-p.build/Objects-normal/arm64/Requests.o -o /Users/runner/work/zonecloak/zonecloak/.build/out/Intermediates.noindex/ZoneCloak.build/Release/zonecloakd-p.build/Objects-normal/arm64/RootFiles.o -o /Users/runner/work/zonecloak/zonecloak/.build/out/Intermediates.noindex/ZoneCloak.build/Release/zonecloakd-p.build/Objects-normal/arm64/Runner.o -o /Users/runner/work/zonecloak/zonecloak/.build/out/Intermediates.noindex/ZoneCloak.build/Release/zonecloakd-p.build/Objects-normal/arm64/SavedNetworks.o -o /Users/runner/work/zonecloak/zonecloak/.build/out/Intermediates.noindex/ZoneCloak.build/Release/zonecloakd-p.build/Objects-normal/arm64/SelfTest.o -o /Users/runner/work/zonecloak/zonecloak/.build/out/Intermediates.noindex/ZoneCloak.build/Release/zonecloakd-p.build/Objects-normal/arm64/SystemDNS.o -o /Users/runner/work/zonecloak/zonecloak/.build/out/Intermediates.noindex/ZoneCloak.build/Release/zonecloakd-p.build/Objects-normal/arm64/SystemEvents.o -o /Users/runner/work/zonecloak/zonecloak/.build/out/Intermediates.noindex/ZoneCloak.build/Release/zonecloakd-p.build/Objects-normal/arm64/TunnelGuardFix.o -o /Users/runner/work/zonecloak/zonecloak/.build/out/Intermediates.noindex/ZoneCloak.build/Release/zonecloakd-p.build/Objects-normal/arm64/Updater.o -o /Users/runner/work/zonecloak/zonecloak/.build/out/Intermediates.noindex/ZoneCloak.build/Release/zonecloakd-p.build/Objects-normal/arm64/XPCServer.o -o /Users/runner/work/zonecloak/zonecloak/.build/out/Intermediates.noindex/ZoneCloak.build/Release/zonecloakd-p.build/Objects-normal/arm64/ZoneWriter.o -o /Users/runner/work/zonecloak/zonecloak/.build/out/Intermediates.noindex/ZoneCloak.build/Release/zonecloakd-p.build/Objects-normal/arm64/main.o -debug-module-path /Users/runner/work/zonecloak/zonecloak/.build/out/Intermediates.noindex/ZoneCloak.build/Release/zonecloakd-p.build/Objects-normal/arm64/zonecloakd.swiftmodule -index-unit-output-path /ZoneCloak.build/Release/zonecloakd-p.build/Objects-normal/arm64/Admin.o -index-unit-output-path /ZoneCloak.build/Release/zonecloakd-p.build/Objects-normal/arm64/Authorizer.o -index-unit-output-path /ZoneCloak.build/Release/zonecloakd-p.build/Objects-normal/arm64/DeviceRegionFix.o -index-unit-output-path /ZoneCloak.build/Release/zonecloakd-p.build/Objects-normal/arm64/Facts.o -index-unit-output-path /ZoneCloak.build/Release/zonecloakd-p.build/Objects-normal/arm64/Fixes.o -index-unit-output-path /ZoneCloak.build/Release/zonecloakd-p.build/Objects-normal/arm64/Fixes046.o -index-unit-output-path /ZoneCloak.build/Release/zonecloakd-p.build/Objects-normal/arm64/Freezer.o -index-unit-output-path /ZoneCloak.build/Release/zonecloakd-p.build/Objects-normal/arm64/Helper.o -index-unit-output-path /ZoneCloak.build/Release/zonecloakd-p.build/Objects-normal/arm64/HelperLog.o -index-unit-output-path /ZoneCloak.build/Release/zonecloakd-p.build/Objects-normal/arm64/LocalNetworkFixes.o -index-unit-output-path /ZoneCloak.build/Release/zonecloakd-p.build/Objects-normal/arm64/ProcessTable.o -index-unit-output-path /ZoneCloak.build/Release/zonecloakd-p.build/Objects-normal/arm64/Requests.o -index-unit-output-path /ZoneCloak.build/Release/zonecloakd-p.build/Objects-normal/arm64/RootFiles.o -index-unit-output-path /ZoneCloak.build/Release/zonecloakd-p.build/Objects-normal/arm64/Runner.o -index-unit-output-path /ZoneCloak.build/Release/zonecloakd-p.build/Objects-normal/arm64/SavedNetworks.o -index-unit-output-path /ZoneCloak.build/Release/zonecloakd-p.build/Objects-normal/arm64/SelfTest.o -index-unit-output-path /ZoneCloak.build/Release/zonecloakd-p.build/Objects-normal/arm64/SystemDNS.o -index-unit-output-path /ZoneCloak.build/Release/zonecloakd-p.build/Objects-normal/arm64/SystemEvents.o -index-unit-output-path /ZoneCloak.build/Release/zonecloakd-p.build/Objects-normal/arm64/TunnelGuardFix.o -index-unit-output-path /ZoneCloak.build/Release/zonecloakd-p.build/Objects-normal/arm64/Updater.o -index-unit-output-path /ZoneCloak.build/Release/zonecloakd-p.build/Objects-normal/arm64/XPCServer.o -index-unit-output-path /ZoneCloak.build/Release/zonecloakd-p.build/Objects-normal/arm64/ZoneWriter.o -index-unit-output-path /ZoneCloak.build/Release/zonecloakd-p.build/Objects-normal/arm64/main.o
+error: Build failed

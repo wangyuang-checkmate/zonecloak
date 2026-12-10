@@ -1,3 +1,0 @@
-format=assets-car
-note=actool compiled dist/stage/icons/ZoneCloak.icon
-actool_icns=yes
