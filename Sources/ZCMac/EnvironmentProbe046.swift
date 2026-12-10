@@ -27,9 +27,9 @@ public enum EnvironmentProbe046 {
         let places = NameLooks.places(zones: TimeZone.knownTimeZoneIdentifiers)
         let hints = NameLooks.personHints(fullName: NSFullUserName(), shortName: NSUserName())
         facts.namesPlaceOrPerson = namesPlaceOrPerson(places: places, hints: hints)
-        let printers = printers(places: places, hints: hints)
-        facts.printers = printers.count
-        facts.printersPlaceOrPerson = printers.telling
+        let added = printers(places: places, hints: hints)
+        facts.printers = added.count
+        facts.printersPlaceOrPerson = added.telling
         facts.userAddedRoots = userAddedRoots()
         // Spike Q13: a plain process browsed Bonjour on all three systems without a prompt, and
         // nothing a user sets changes that; read once there, not again here.
@@ -103,7 +103,8 @@ public enum EnvironmentProbe046 {
         let queues = Readings046.printerQueues(lpstatP: listed.output)
         if queues.isEmpty {
             // No printer: lpstat says so (and exits with an error [需核实]); anything else is unread.
-            return listed.status == 0 || Readings046.noPrinters(lpstatP: listed.output) ? (0, 0) : (nil, nil)
+            if listed.status == 0 || Readings046.noPrinters(lpstatP: listed.output) { return (count: 0, telling: 0) }
+            return (count: nil, telling: nil)
         }
         var telling = 0
         for queue in queues.prefix(maxPrinters) {

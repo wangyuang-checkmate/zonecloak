@@ -63,8 +63,7 @@ enum BrowserPrefsCommand {
         // looked before asking; this looks again, at its own processes).
         if request.action != .readChromeCountry && chromeRuns() { return BrowserPrefsResponse(outcome: .chromeRunning) }
         guard let path = localStatePath() else { return BrowserPrefsResponse(outcome: .unreadable) }
-        let localState: [UInt8]
-        let mode: mode_t
+        let (localState, mode): ([UInt8], mode_t)
         switch UserFile.read(path, maxBytes: BrowserPrefs.maxLocalStateBytes) {
         case .missing: return BrowserPrefsResponse(outcome: .noFile)
         case .unreadable: return BrowserPrefsResponse(outcome: .unreadable)
