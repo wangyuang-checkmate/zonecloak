@@ -123,4 +123,32 @@ final class NamesReview046Tests: XCTestCase {
         let text = String(decoding: try JSONEncoder().encode(originals), as: UTF8.self)
         XCTAssertEqual(text.components(separatedBy: "WebRtcIPHandling").count, 2, "one entry for the key: the later version's")
     }
+
+    // MARK: - The SMB names before the first name change
+
+    /// netbiosd sets the SMB server's NetBIOS name and description from a new computer name or
+    /// local host name by itself (0.4.6 spike Q7), so the originals of both are the values before
+    /// the first change of a name (spec §2.4: "read both before the first write"). With them
+    /// unreadable then, the first implementation changed the names all the same: netbiosd then
+    /// put names derived from the generic one there, which count as the helper's own and are
+    /// never recorded, so no restore ever gave the user's Windows network name back.
+    func testNoNameChangesWhileTheSMBNamesCannotBeRecorded() {
+        var facts = FixFacts(uplinkHasIPv4: true,
+                             names: FixFacts.Names(computerName: "Anna's MacBook Pro", localHostName: "Annas-MacBook-Pro", hostName: nil),
+                             modelFamily: "MacBook Pro")
+        facts.smbNames = nil
+        let steps = FixPlan.plan(current: facts, wanted: [.genericComputerName], exitCountry: nil)
+        var originals = HelperOriginals()
+        HelperFixes.keepOriginals(of: steps, facts: facts, in: &originals, at: t0)
+        XCTAssertNil(originals.smbNetBIOSName)
+        XCTAssertEqual(HelperFixes.originalsKept(for: steps, in: originals).map(\.target), [.hostName],
+                       "neither name is changed before the SMB names are on record")
+
+        // Readable at the next look: recorded with the names, and the names go.
+        facts.smbNames = FixFacts.SMBNames(netBIOSName: "ANNAS-MBP", serverDescription: "Anna's MacBook Pro")
+        let next = FixPlan.plan(current: facts, wanted: [.genericComputerName], exitCountry: nil)
+        HelperFixes.keepOriginals(of: next, facts: facts, in: &originals, at: t0 + 60)
+        XCTAssertEqual(originals.smbNetBIOSName?.value, "ANNAS-MBP")
+        XCTAssertEqual(HelperFixes.originalsKept(for: next, in: originals).map(\.target), next.map(\.target))
+    }
 }

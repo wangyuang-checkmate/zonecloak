@@ -588,6 +588,15 @@ public enum HelperFixes {
         return recorded
     }
 
+    /// Whether the SMB server's names are on record (0.4.6), or held by a later version's items:
+    /// a change of the computer name or the local host name has netbiosd change them, so neither
+    /// is carried out before (review of 0.4.6: with them unreadable at the first change, netbiosd's
+    /// names derived from the generic one were never recorded, and no restore gave them back).
+    static func smbOriginalsKept(_ originals: HelperOriginals) -> Bool {
+        (originals.smbNetBIOSName != nil || originals.unknownItems["smbNetBIOSName"] != nil)
+            && (originals.smbServerDescription != nil || originals.unknownItems["smbServerDescription"] != nil)
+    }
+
     /// How long netbiosd takes at most to set the SMB names after a name changed (0.4.6 spike Q7:
     /// within 10 s). The helper carries out the names' steps, waits this long, reads the facts
     /// again and plans the SMB keys from what netbiosd left (`waitsForNetbiosd`).
@@ -610,8 +619,9 @@ public enum HelperFixes {
             case .locationServices: return originals.locationServices != nil
             case .cityKey(let key): return key.scope == .anyUser && originals.cityKeys != nil
             case .ipv6(let service): return originals.ipv6Modes[service] != nil
-            case .computerName: return originals.computerName != nil
-            case .localHostName: return originals.localHostName != nil
+            // netbiosd follows these two with the SMB names (0.4.6): only with those on record too.
+            case .computerName: return originals.computerName != nil && smbOriginalsKept(originals)
+            case .localHostName: return originals.localHostName != nil && smbOriginalsKept(originals)
             case .hostName: return originals.hostName != nil
             case .ipconfigVerbose: return originals.ipconfigVerbose != nil
             case .ipconfigHideWiFiInfo: return originals.ipconfigHideWiFiInfo != nil
