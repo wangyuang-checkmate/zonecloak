@@ -109,8 +109,9 @@ public enum BrowserPolicy {
         return planned
     }
 
-    /// What one step takes: `defaults` run as the console user (`sudo -u`), since the keys live in
-    /// that user's preferences and cfprefsd caches them per user. `nil` for an owner that is no
+    /// What one step takes: `defaults` run as the console user (`sudo -H -u`, HOME the user's: the
+    /// helper's own environment has none), since the keys live in that user's preferences and
+    /// cfprefsd caches them per user. `nil` for an owner that is no
     /// plain account name (root, one that starts with a dash, an empty one) and for a key the fix
     /// does not write. The value goes as property list text (`PlistText`), which `defaults write`
     /// takes for a value. [需核实: an XML fragment as the value argument on all three macOS
@@ -118,7 +119,7 @@ public enum BrowserPolicy {
     public static func command(for step: FixStep, owner: String) -> FixCommand? {
         guard case .browserPolicy(let domain, let key) = step.target, knownKeys.contains(Key(domain: domain, key: key)),
               isAccountName(owner) else { return nil }
-        let prefix = ["-u", owner, "/usr/bin/defaults"]
+        let prefix = ["-H", "-u", owner, "/usr/bin/defaults"]
         switch step.value {
         case .absent:
             return .run(path: "/usr/bin/sudo", arguments: prefix + ["delete", domain, key])
