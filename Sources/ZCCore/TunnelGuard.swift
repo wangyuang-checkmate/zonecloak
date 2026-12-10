@@ -198,7 +198,9 @@ public enum TunnelGuardConfirmation: String, Equatable, Sendable, CaseIterable {
 }
 
 /// What a decision keeps between looks, in the helper's memory only: the rules never outlive the
-/// helper, so a fresh start begins with a fresh apply and a fresh window.
+/// helper, so a fresh start begins with a fresh apply and a fresh window. Turning the fix off
+/// starts afresh too (`TunnelGuard.noteNotWanted`): it is how the user tries again after the
+/// guard could not work on this Mac.
 public struct TunnelGuardMemory: Equatable, Sendable {
     /// Since when an apply waits for the agent's confirmation.
     public var appliedAt: Timestamp?
@@ -613,8 +615,21 @@ public enum TunnelGuard {
         memory.holdUntil = now + hold
     }
 
+    /// Whether nothing is applied now: for `hold` after an unconfirmed apply, and for good after
+    /// `failuresBeforeCannot` of them in a row, which the status calls "cannot on this Mac". Each
+    /// try cuts what goes outside the tunnel, and may cut the tunnel itself, for up to
+    /// `confirmWindow`: a block that could not be confirmed three times is not tried every `hold`
+    /// for ever. It ends with a confirmed apply, with the fix turned off (`noteNotWanted`) or with
+    /// a restart of the helper.
     public static func holding(_ memory: TunnelGuardMemory, now: Timestamp) -> Bool {
-        memory.holdUntil.map { now < $0 } ?? false
+        if memory.failures >= failuresBeforeCannot { return true }
+        return memory.holdUntil.map { now < $0 } ?? false
+    }
+
+    /// The fix is not wanted: whatever failed before is forgotten, and turning it on again tries
+    /// afresh.
+    public static func noteNotWanted(_ memory: inout TunnelGuardMemory) {
+        memory = TunnelGuardMemory()
     }
 
     /// Whether the watchdog (on its own queue) flushes the anchor: the core queue's last tick is

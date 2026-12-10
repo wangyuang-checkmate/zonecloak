@@ -1,0 +1,50 @@
+import Foundation
+import XCTest
+@testable import ZCCore
+
+/// 0.4.6 §2.1, reviewed: the tunnel guard's confirm-or-revoke insurance and when its rules are
+/// taken back. Each test shows one way the guard could stand, or come back, when it must not.
+final class TunnelGuardReviewTests: XCTestCase {
+    private let t0: Timestamp = 1_800_000_000
+    private let node4 = IPAddress("203.0.113.7")!
+    private let token = "1234567890"
+
+    private var entry: TunnelGuardEntry { TunnelGuardEntry(token: token, interfaces: ["en0"], nodes: [node4], at: t0) }
+
+    private func reading(loaded: Bool) -> TunnelGuardReading {
+        TunnelGuardReading(pfEnabled: true, loaded: TunnelGuardLoaded(interfaces: loaded ? ["en0"] : [], nodes: loaded ? [node4] : []),
+                           tokens: loaded ? [token] : [], mainReachesAnchor: true)
+    }
+
+    private func input(tunnel: Bool? = true, loaded: Bool, entry: TunnelGuardEntry?, holding: Bool = false,
+                       confirmation: TunnelGuardConfirmation = .notWaiting, laterVersion: Bool = false, stopping: Bool = false,
+                       now: Timestamp) -> TunnelGuardInput {
+        TunnelGuardInput(now: now, wanted: true, tunnelCarriesDefault: tunnel, interfaces: ["en0"], nodes: [node4], dnsSafe: true,
+                         reading: reading(loaded: loaded), entry: entry, laterVersion: laterVersion, holding: holding, stopping: stopping,
+                         confirmation: confirmation)
+    }
+
+    /// Spec §2.1: "3 failures → cannotOnThisMac". Once the status says the guard cannot work on
+    /// this Mac, the helper must not keep loading the block every `hold` (each time up to
+    /// `confirmWindow` of traffic dropped, or the tunnel cut, for nothing).
+    func testThreeUnconfirmedAppliesStopTheGuard() {
+        var memory = TunnelGuardMemory()
+        var now = t0
+        for _ in 0..<TunnelGuard.failuresBeforeCannot {
+            TunnelGuard.noteApplied(&memory, now: now)
+            now += TunnelGuard.confirmWindow
+            XCTAssertEqual(TunnelGuard.confirmation(memory, exitConfirmedAt: nil, now: now), .failed)
+            TunnelGuard.noteFailed(&memory, now: now)
+            now += TunnelGuard.hold
+        }
+        let dayLater = now + 86_400
+        XCTAssertTrue(TunnelGuard.holding(memory, now: dayLater), "held for good once it cannot work here")
+        let decision = TunnelGuard.decide(input(loaded: false, entry: nil, holding: TunnelGuard.holding(memory, now: dayLater), now: dayLater))
+        XCTAssertEqual(decision, .wait(.holding))
+        XCTAssertEqual(TunnelGuard.status(decision, wanted: true, failures: memory.failures), .cannotOnThisMac)
+        // Turned off and on again by the user: tried afresh.
+        TunnelGuard.noteNotWanted(&memory)
+        XCTAssertFalse(TunnelGuard.holding(memory, now: dayLater))
+        XCTAssertEqual(memory.failures, 0)
+    }
+}
