@@ -484,6 +484,9 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
     /// name (netbiosd changes them by itself then); no value: the key was not set.
     public var smbNetBIOSName: Entry<String>?
     public var smbServerDescription: Entry<String>?
+    /// The keys of Chrome's Local State a Chrome country reset removed, as they were before the
+    /// first one (`ChromeCountryReset`).
+    public var browserCountry: BrowserCountryEntry?
 
     public init() {}
 
@@ -491,7 +494,7 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
         case zoneLink, automaticZone, cityKeys, locationServices, ipv6Modes, computerName, localHostName, hostName, regionFormat
         case ipconfigVerbose, dnsServers, deviceRegion
         case ipconfigHideWiFiInfo, timeServer, routerBlock, leasePin
-        case smbNetBIOSName, smbServerDescription
+        case smbNetBIOSName, smbServerDescription, browserCountry
     }
 
     /// One entry under "dnsServers" as read: this version's, or one it cannot read.
@@ -540,6 +543,7 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
         leasePin = HelperOriginals.readLater(container, .leasePin, into: &unknownItems)
         smbNetBIOSName = HelperOriginals.readLater(container, .smbNetBIOSName, into: &unknownItems)
         smbServerDescription = HelperOriginals.readLater(container, .smbServerDescription, into: &unknownItems)
+        browserCountry = HelperOriginals.readLater(container, .browserCountry, into: &unknownItems)
         // Each entry on its own: one this version cannot read never makes the others, or the
         // file, unreadable.
         for (service, item) in try container.decodeIfPresent([String: ReadDNSEntry].self, forKey: .dnsServers) ?? [:] {
@@ -579,12 +583,14 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
         try container.encodeIfPresent(leasePin, forKey: .leasePin)
         try container.encodeIfPresent(smbNetBIOSName, forKey: .smbNetBIOSName)
         try container.encodeIfPresent(smbServerDescription, forKey: .smbServerDescription)
+        try container.encodeIfPresent(browserCountry, forKey: .browserCountry)
         // An item of these that could not be read is written back as it was, unless this version
         // recorded one of its own since.
         var later = unknownItems
         let written: [(CodingKeys, Bool)] = [(.ipconfigHideWiFiInfo, ipconfigHideWiFiInfo != nil), (.timeServer, timeServer != nil),
                                              (.routerBlock, routerBlock != nil), (.leasePin, leasePin != nil),
-                                             (.smbNetBIOSName, smbNetBIOSName != nil), (.smbServerDescription, smbServerDescription != nil)]
+                                             (.smbNetBIOSName, smbNetBIOSName != nil), (.smbServerDescription, smbServerDescription != nil),
+                                             (.browserCountry, browserCountry != nil)]
         for (key, present) in written where present { later[key.rawValue] = nil }
         try UnknownKeys.write(later, to: encoder, known: HelperOriginals.knownKeys.subtracting(later.keys))
     }
