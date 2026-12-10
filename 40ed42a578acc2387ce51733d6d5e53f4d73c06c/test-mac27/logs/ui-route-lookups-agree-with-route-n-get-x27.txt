@@ -1,5 +1,0 @@
-default: lookup en0, route -n get en0: agree
-default6: lookup none, route -n get none: agree
-192.168.64.1: lookup en0, route -n get en0: agree
-1.1.1.1: lookup en0, route -n get en0, connected socket en0: agree
-2606:4700:4700::1111: lookup none, route -n get none, connected socket none: agree
