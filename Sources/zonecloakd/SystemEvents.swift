@@ -103,6 +103,10 @@ final class SystemEvents {
             helper.power = .woke(at: helper.clock.now())
             helper.lastChange = helper.now
             helper.reconcile("the Mac woke")
+            // The kept lease looks at once (not after the whole reading): the Mac may have woken
+            // on another network, the old setup still in place. [unverified]
+            LeasePin.noteWake(&helper.leasePinMemory, now: helper.now)
+            helper.considerLeasePin("the Mac woke")
             helper.refreshFacts("wake")
         default:
             break

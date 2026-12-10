@@ -24,8 +24,8 @@ struct LeasePinReading {
     /// The network location the services were read in (`nil`: not known, or it changed while
     /// reading).
     var location: String?
-    /// While a new pin is verified: whether the router answered on the pinned service's
-    /// interface (`LANReading.routerReachable`). `nil` when not asked.
+    /// While pinned (a new pin verified, or one in effect): whether the router answered on the
+    /// pinned service's interface (`LANReading.routerReachable`). `nil` when not asked.
     var routerReachable: Bool?
 }
 
@@ -105,8 +105,11 @@ enum LANReading {
             if let raw = option(dhcp, 51), raw.count == 4 {
                 seconds = raw.reduce(UInt32(0)) { $0 << 8 | UInt32($1) }
             }
+            // When the lease was granted, so a renewal comes before it runs out (in memory only).
+            // [unverified: the key's name and type on macOS 15/26/27]
+            let start = (dhcp["LeaseStartTime"] as? Date)?.timeIntervalSince1970
             if let mask = mask, let router = router {
-                lease = LeasePinLease(address: address, mask: mask, router: router, dnsServers: dns, seconds: seconds)
+                lease = LeasePinLease(address: address, mask: mask, router: router, dnsServers: dns, seconds: seconds, start: start)
             }
         }
         let routerAddress = lease?.router ?? (state?["Router"] as? String)
@@ -132,6 +135,7 @@ enum LANReading {
     }
 
     /// The reading of a look: the candidate, the entry's service, the location before and after.
+    /// `verifying`: the router is asked (on every look while pinned).
     static func leasePin(entryService: String?, verifying: Bool, timeout: Double = 10) -> LeasePinReading {
         let before = FixReading.networkLocation()
         var reading = LeasePinReading()
@@ -148,6 +152,12 @@ enum LANReading {
             }
             if verifying, let router = reading.pinned?.lease?.router ?? (value(store, "State:/Network/Service/\(service.id)/IPv4")?["Router"] as? String) {
                 reading.routerReachable = routerReachable(router: router, device: service.device)
+                // The ARP entry the ping just filled: the router's hardware address, read again
+                // when it was not in the table before.
+                if reading.routerReachable == true, reading.pinned?.routerKey == nil {
+                    reading.pinned?.routerKey = routerKey(router: router, timeout: timeout)
+                    if reading.candidate?.name == service.name { reading.candidate?.routerKey = reading.pinned?.routerKey }
+                }
             }
         }
         let after = FixReading.networkLocation()
@@ -460,6 +470,9 @@ struct LeasePinDone {
     /// A restore: the pinned service read again after the writes.
     var after: LeasePinService?
     var afterRead = false
+    /// A restore: the service read as DHCP again after `-setdhcp` (`LeasePin.dnsStep`); only then
+    /// is the DNS written or handed back.
+    var dhcpBack = false
 }
 
 extension Helper {
@@ -474,8 +487,8 @@ extension Helper {
     }
 
     /// One look, on the fixes queue (as the system DNS fix's): after every reading of the
-    /// environment, when an administrator chooses the fixes, and when one was due (a pin being
-    /// verified, a renewal under way, the renewal time).
+    /// environment, at a wake, when an administrator chooses the fixes, and when one was due (a
+    /// pin being verified, a router not seen, a renewal under way, the renewal time).
     func considerLeasePin(_ why: String) {
         dispatchPrecondition(condition: .onQueue(core))
         guard mode == .daemon else { return }
@@ -493,7 +506,9 @@ extension Helper {
         }
         leasePinRunning = true
         let entryService = record.originals.leasePin?.service
-        let verifying = leasePinMemory.verifyingSince != nil
+        // The router is asked on every look while pinned, not only right after the pin: a Mac that
+        // woke on another network has the link up and the old setup, and only the router is gone.
+        let verifying = leasePinMemory.verifyingSince != nil || record.originals.leasePin?.phase == .pinned
         fixesQueue.async { [self] in
             let done = leasePinPass(entryService: entryService, verifying: verifying, stopping: false, deadline: nil)
             core.async {
@@ -585,13 +600,18 @@ extension Helper {
         case .restore:
             guard let entry = look.input.entry, let plan = look.restore, !plan.unreadable else { return done }
             if plan.setDHCP { _ = run(LeasePin.dhcpArguments(service: entry.service, clientID: plan.clientID ?? entry.clientID)) }
-            if let dns = plan.dns { _ = run(NetworkSetupParse.dnsArguments(setting: dns, service: entry.service)) }
-            if locked, let store = LANReading.store(), let services = LANReading.orderedServices(),
-               let service = services.first(where: { $0.name == entry.service }) {
+            // The DNS only once the service reads as DHCP again: on a service still set up by hand
+            // (`-setdhcp` failed or had no time left) the network's DNS would be none at all.
+            guard locked, let store = LANReading.store(), let services = LANReading.orderedServices(),
+                  let service = services.first(where: { $0.name == entry.service }) else { return done }
+            done.after = LANReading.leaseService(service, store: store, timeout: limit() ?? 2)
+            done.afterRead = true
+            let step = LeasePin.dnsStep(plan, after: done.after)
+            done.dhcpBack = step.dhcpBack
+            if let dns = step.dns, run(NetworkSetupParse.dnsArguments(setting: dns, service: entry.service)) {
                 done.after = LANReading.leaseService(service, store: store, timeout: limit() ?? 2)
-                done.afterRead = true
             }
-        case .wait:
+        case .keep, .wait:
             break
         }
         return done
@@ -609,12 +629,21 @@ extension Helper {
             if !done.written { line += " failed" }
         case .renew:
             if !done.written { line += " failed" }
+        case .keep(let entry):
+            // The router's hardware address, learnt once it answered after the pin.
+            if let current = record.originals.leasePin, current.service == entry.service, current.phase == .pinned,
+               current.routerKey == nil {
+                record.originals.leasePin?.routerKey = entry.routerKey
+                saveRecord()
+            }
         case .restore:
             if let entry = look.input.entry, let plan = look.restore {
-                if let back = plan.handBack, record.originals.dnsServers[entry.service] != nil {
+                // Handed back only once DHCP is back: otherwise the DNS fix keeps the pin's DNS as
+                // its original, which works on the service still set up by hand.
+                if let back = plan.handBack, done.dhcpBack, record.originals.dnsServers[entry.service] != nil {
                     record.originals.dnsServers[entry.service]?.original = back
                 }
-                if done.afterRead, LeasePin.settled(entry: entry, after: done.after, handedBack: plan.handBack != nil) {
+                if done.afterRead, LeasePin.settled(entry: entry, after: done.after, handedBack: plan.handBack != nil && done.dhcpBack) {
                     record.originals.leasePin = nil
                 } else {
                     line += " kept"
@@ -638,8 +667,8 @@ extension Helper {
         }
         let delay: Double?
         switch look.decision {
-        case .pin, .renew, .wait(.verifying), .wait(.renewing): delay = 2
-        case .wait(.inEffect):
+        case .pin, .renew, .wait(.verifying), .wait(.renewing), .wait(.routerAway): delay = 2
+        case .wait(.inEffect), .keep:
             let due = (record.originals.leasePin?.renewAt ?? now + 60) - now
             delay = due < 10 ? max(0.5, due) : nil
         default: delay = nil

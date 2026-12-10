@@ -12,8 +12,8 @@ final class LeasePinTests: XCTestCase {
     private let location = "Automatic"
 
     private func lease(_ seconds: UInt32? = 3600, address: String = "192.168.1.20", router: String = "192.168.1.1",
-                       dns: [String] = ["203.0.113.53", "203.0.113.54"]) -> LeasePinLease {
-        LeasePinLease(address: address, mask: "255.255.255.0", router: router, dnsServers: dns, seconds: seconds)
+                       dns: [String] = ["203.0.113.53", "203.0.113.54"], start: Timestamp? = nil) -> LeasePinLease {
+        LeasePinLease(address: address, mask: "255.255.255.0", router: router, dnsServers: dns, seconds: seconds, start: start)
     }
 
     private func dhcpService(_ lease: LeasePinLease? = nil, link: Bool = true, routerKey: String? = "digest-a",
@@ -224,11 +224,194 @@ final class LeasePinTests: XCTestCase {
                        .restore(.networkChanged))
         XCTAssertEqual(LeasePin.decide(input(t0 + 60, entry: entry, pinned: pinnedService(entry, routerKey: "digest-b")),
                                        memory: memory).0, .restore(.networkChanged))
-        XCTAssertEqual(LeasePin.decide(input(t0 + 60, entry: entry, pinned: pinnedService(entry, routerKey: nil)), memory: memory).0,
-                       .wait(.inEffect), "a router not in the ARP table for a moment is no other network")
+        // The router gone (not in the ARP table, no answer): a short grace, then back to DHCP.
+        let gone = pinnedService(entry, routerKey: nil)
+        var (decision, next) = LeasePin.decide(input(t0 + 60, entry: entry, pinned: gone, routerAnswers: false), memory: memory)
+        XCTAssertEqual(decision, .wait(.routerAway), "a router silent for one look is looked at again soon")
+        XCTAssertEqual(LeasePin.status(decision, wanted: true, memory: next), .applied)
+        (decision, next) = LeasePin.decide(input(t0 + 60 + LeasePin.verifyLimit, entry: entry, pinned: gone, routerAnswers: false),
+                                           memory: next)
+        XCTAssertEqual(decision, .restore(.networkChanged), "silent for the verify limit: another network")
+        XCTAssertNil(next.routerMissingSince)
+        // No check made and no key read: the same.
+        (decision, next) = LeasePin.decide(input(t0 + 60, entry: entry, pinned: gone), memory: memory)
+        XCTAssertEqual(decision, .wait(.routerAway))
+        (decision, next) = LeasePin.decide(input(t0 + 70, entry: entry, pinned: gone), memory: next)
+        XCTAssertEqual(decision, .restore(.networkChanged))
+        // A router that answers, its hardware address not read for a moment: in effect, and the
+        // grace is forgotten once it answers.
+        (decision, next) = LeasePin.decide(input(t0 + 60, entry: entry, pinned: gone, routerAnswers: false), memory: memory)
+        (decision, next) = LeasePin.decide(input(t0 + 65, entry: entry, pinned: gone, routerAnswers: true), memory: next)
+        XCTAssertEqual(decision, .wait(.inEffect), "a router not in the ARP table for a moment is no other network")
+        XCTAssertNil(next.routerMissingSince)
         var changed = pinnedService(entry)
         changed.method = .dhcp
         XCTAssertEqual(LeasePin.decide(input(t0 + 60, entry: entry, pinned: changed), memory: memory).0, .restore(.changedSince))
+    }
+
+    /// SAFETY-1: the Mac woke on another network, the link up again, the service still set up with
+    /// the old network's values. The old router is gone (no ARP entry, no answer): back to DHCP
+    /// within seconds, never at the renewal hours later.
+    func testAPinnedServiceOnAnotherNetworkWhoseOldRouterIsGoneIsGivenBack() {
+        let entry = firstPin(dns: .automatic).entry
+        XCTAssertEqual(entry.renewAt, t0 + 1800)
+        var verified = LeasePinMemory()
+        LeasePin.notePin(&verified, written: true, now: t0)
+        (_, verified) = LeasePin.decide(input(t0 + 2, entry: entry, pinned: pinnedService(entry), routerAnswers: true), memory: verified)
+        XCTAssertNil(verified.verifyingSince)
+        let gone = pinnedService(entry, routerKey: nil)
+        for later: Timestamp in [600, 1200, 1700] {
+            var memory = verified
+            var decision: LeasePinDecision
+            (decision, memory) = LeasePin.decide(input(t0 + later, entry: entry, pinned: gone, routerAnswers: false), memory: memory)
+            XCTAssertNotEqual(decision, .wait(.inEffect), "+\(later)")
+            (decision, memory) = LeasePin.decide(input(t0 + later + LeasePin.verifyLimit, entry: entry, pinned: gone, routerAnswers: false),
+                                                 memory: memory)
+            XCTAssertEqual(decision, .restore(.networkChanged), "+\(later)")
+        }
+    }
+
+    /// SAFETY-1: an entry recorded before the router's hardware address was known is never
+    /// compared against nothing: the key is recorded once the router answered after the pin, and
+    /// an unkeyed entry seeing a router later is another network until it is pinned afresh.
+    func testAnUnkeyedPinLearnsItsRouterAndNeverComparesAgainstNothing() {
+        let service = dhcpService(routerKey: nil)
+        let (decided, _) = LeasePin.decide(input(t0, candidate: service), memory: LeasePinMemory())
+        guard case .pin(let entry, _, _) = LeasePin.withDNS(decided, service: service, routerAnswersDNS: true, follow: .none) else {
+            return XCTFail("pinned without the router's key")
+        }
+        XCTAssertNil(entry.routerKey)
+        var memory = LeasePinMemory()
+        LeasePin.notePin(&memory, written: true, now: t0)
+        var decision: LeasePinDecision
+        (decision, memory) = LeasePin.decide(input(t0 + 2, entry: entry, pinned: pinnedService(entry, routerKey: "digest-a"),
+                                                   routerAnswers: true), memory: memory)
+        guard case .keep(let keyed) = decision else { return XCTFail("the router's key is recorded: \(decision)") }
+        XCTAssertEqual(keyed.routerKey, "digest-a")
+        XCTAssertEqual(keyed.phase, .pinned)
+        XCTAssertEqual(LeasePin.status(decision, wanted: true, memory: memory), .applied)
+        XCTAssertNil(memory.verifyingSince)
+        XCTAssertFalse("\(decision)".contains("digest"))
+        // From then on another router's key is another network.
+        XCTAssertEqual(LeasePin.decide(input(t0 + 60, entry: keyed, pinned: pinnedService(keyed, routerKey: "digest-b"), routerAnswers: true),
+                                       memory: memory).0, .restore(.networkChanged))
+        // An unkeyed entry past its check (a helper restarted, the key not read then) that now
+        // sees a router: not known to be the same one, so back to DHCP and pinned afresh.
+        XCTAssertEqual(LeasePin.decide(input(t0 + 60, entry: entry, pinned: pinnedService(entry, routerKey: "digest-b"), routerAnswers: true),
+                                       memory: LeasePinMemory()).0, .restore(.networkChanged))
+        // Unkeyed and no key read: the router's answer decides, as for any entry.
+        XCTAssertEqual(LeasePin.decide(input(t0 + 60, entry: entry, pinned: pinnedService(entry, routerKey: nil), routerAnswers: true),
+                                       memory: LeasePinMemory()).0, .wait(.inEffect))
+    }
+
+    /// SAFETY-1: a wake is looked at afresh. The clocks of the checks started before the sleep do
+    /// not count the sleep: a pin verified when the Mac went to sleep gets its full time again.
+    func testAWakeStartsTheRouterChecksAfresh() {
+        let entry = firstPin().entry
+        var memory = LeasePinMemory()
+        LeasePin.notePin(&memory, written: true, now: t0)
+        memory.routerMissingSince = t0 + 1
+        LeasePin.noteWake(&memory, now: t0 + 900)
+        XCTAssertEqual(memory.verifyingSince, t0 + 900)
+        XCTAssertNil(memory.routerMissingSince)
+        let (decision, next) = LeasePin.decide(input(t0 + 901, entry: entry, pinned: pinnedService(entry, routerKey: nil), routerAnswers: false),
+                                               memory: memory)
+        XCTAssertEqual(decision, .wait(.verifying), "not held for a router that had no time since the wake")
+        XCTAssertTrue(next.held.isEmpty)
+        XCTAssertEqual(LeasePin.decide(input(t0 + 900 + LeasePin.verifyLimit, entry: entry, pinned: pinnedService(entry, routerKey: nil),
+                                             routerAnswers: false), memory: next).0, .restore(.routerSilent))
+    }
+
+    // MARK: The lease's age (SAFETY-2)
+
+    func testRenewalIsTimedFromWhenTheLeaseWasGranted() {
+        // A one-hour lease granted 20 minutes before the pin: renewed at its half, 10 minutes on.
+        XCTAssertEqual(LeasePin.renewAt(pinnedAt: t0, leaseSeconds: 3600, leaseStart: t0 - 1200), t0 + 600)
+        // Close to its half: the floor, still well before it runs out.
+        XCTAssertEqual(LeasePin.renewAt(pinnedAt: t0, leaseSeconds: 3600, leaseStart: t0 - 1750), t0 + 300)
+        XCTAssertLessThan(LeasePin.renewAt(pinnedAt: t0, leaseSeconds: 3600, leaseStart: t0 - 1750), t0 - 1750 + 3600)
+        // A week's lease granted a day ago: the ceiling from the pin.
+        XCTAssertEqual(LeasePin.renewAt(pinnedAt: t0, leaseSeconds: 7 * 86_400, leaseStart: t0 - 86_400), t0 + LeasePin.renewCeiling)
+        // A start that makes no sense (later than now, or older than the lease): as if unknown.
+        XCTAssertEqual(LeasePin.renewAt(pinnedAt: t0, leaseSeconds: 3600, leaseStart: t0 + 60), t0 + 1800)
+        XCTAssertEqual(LeasePin.renewAt(pinnedAt: t0, leaseSeconds: 3600, leaseStart: t0 - 7200), t0 + 1800)
+        XCTAssertEqual(LeasePin.renewAt(pinnedAt: t0, leaseSeconds: nil, leaseStart: t0 - 60), t0 + LeasePin.renewCeiling)
+    }
+
+    func testTheRenewalComesBeforeTheLeaseRunsOut() {
+        // Granted at 10:00 for an hour, pinned at 10:55: not pinned (the Mac's DHCP renews first).
+        let old = dhcpService(lease(3600, start: t0 - 3300))
+        XCTAssertEqual(LeasePin.decide(input(t0, candidate: old), memory: LeasePinMemory()).0, .wait(.leaseTooShort))
+        XCTAssertEqual(LeasePin.decide(input(t0, candidate: dhcpService(lease(3600, start: t0 - 1801))), memory: LeasePinMemory()).0,
+                       .wait(.leaseTooShort), "more than half used")
+        // Granted 20 minutes ago: pinned, renewed at its half.
+        let young = dhcpService(lease(3600, start: t0 - 1200))
+        guard case .pin(let entry, _, _) = LeasePin.decide(input(t0, candidate: young), memory: LeasePinMemory()).0 else {
+            return XCTFail("a young lease is pinned")
+        }
+        XCTAssertEqual(entry.renewAt, t0 + 600)
+        // A renewal answered with an old stored lease waits for the fresh one…
+        var renewing = entry
+        renewing.phase = .renewing
+        renewing.renewingSince = t0 + 600
+        let stale = dhcpService(lease(3600, start: t0 - 1200), dns: .manual(["192.168.1.1"]))
+        XCTAssertEqual(LeasePin.decide(input(t0 + 605, entry: renewing, pinned: stale), memory: LeasePinMemory()).0, .wait(.renewing))
+        XCTAssertEqual(LeasePin.decide(input(t0 + 630, entry: renewing, pinned: stale), memory: LeasePinMemory()).0,
+                       .restore(.noLeaseOnRenewal))
+        // …and the fresh one is pinned, renewed from when it was granted.
+        let fresh = dhcpService(lease(3600, start: t0 + 604), dns: .manual(["192.168.1.1"]))
+        guard case .pin(let again, _, _) = LeasePin.decide(input(t0 + 606, entry: renewing, pinned: fresh), memory: LeasePinMemory()).0 else {
+            return XCTFail("the fresh lease is pinned again")
+        }
+        XCTAssertEqual(again.renewAt, t0 + 604 + 1800)
+    }
+
+    // MARK: The DNS (SAFETY-3, SAFETY-5)
+
+    /// SAFETY-3: the DNS goes back, or is handed back to the system DNS fix, only once the service
+    /// reads as DHCP again. A service still set up by hand keeps a DNS that works on it.
+    func testTheDNSGoesBackOnlyOnceTheServiceReadsAsDHCPAgain() {
+        let entry = firstPin().entry
+        let plan = LeasePin.restorePlan(entry: entry, service: pinnedService(entry), follow: .none)
+        XCTAssertEqual(plan.dns, .automatic)
+        let stillPinned = LeasePin.dnsStep(plan, after: pinnedService(entry))
+        XCTAssertFalse(stillPinned.dhcpBack)
+        XCTAssertNil(stillPinned.dns, "no empty DNS on a service set up by hand")
+        XCTAssertNil(LeasePin.dnsStep(plan, after: nil).dns, "not read again: nothing")
+        let back = LeasePinService(name: serviceName, device: "en0", method: .dhcp, linkActive: true, dns: .manual(["192.168.1.1"]))
+        let step = LeasePin.dnsStep(plan, after: back)
+        XCTAssertTrue(step.dhcpBack)
+        XCTAssertEqual(step.dns, .automatic)
+
+        // The system DNS fix owns the service: its original is handed back only once DHCP is back.
+        let follow = LeasePinFollow(active: true, original: .automatic)
+        let owned = firstPin(dns: .manual(["10.64.0.1"]), follow: follow).entry
+        let during = LeasePin.restorePlan(entry: owned, service: pinnedService(owned, dns: .manual(["10.64.0.1"])),
+                                          follow: LeasePinFollow(active: true, original: .manual(["192.168.1.1"])))
+        XCTAssertEqual(during.handBack, .automatic)
+        XCTAssertNil(LeasePin.dnsStep(during, after: pinnedService(owned, dns: .manual(["10.64.0.1"]))).handBack,
+                     "the DNS fix keeps the pin's DNS as its original while the service is still set up by hand")
+        let dhcp = LeasePinService(name: serviceName, device: "en0", method: .dhcp, linkActive: true, dns: .manual(["10.64.0.1"]))
+        XCTAssertEqual(LeasePin.dnsStep(during, after: dhcp).handBack, .automatic)
+
+        // The user set the service up by hand themselves: its DNS is left, and only the record goes.
+        var theirs = pinnedService(entry)
+        theirs.method = .manual(address: "192.168.1.99", mask: "255.255.255.0", router: "192.168.1.1")
+        XCTAssertNil(LeasePin.dnsStep(plan, after: theirs).dns)
+        XCTAssertTrue(LeasePin.settled(entry: entry, after: theirs, handedBack: false))
+    }
+
+    /// SAFETY-5: a service whose DNS setting cannot be read is not pinned (a DNS that was the
+    /// network's would be gone), and a renewal does not pin it again while it cannot be read.
+    func testNothingIsPinnedWhileTheServicesDNSCannotBeRead() {
+        XCTAssertEqual(LeasePin.decide(input(t0, candidate: dhcpService(dns: nil)), memory: LeasePinMemory()).0, .wait(.noLease))
+        var renewing = firstPin().entry
+        renewing.phase = .renewing
+        renewing.renewingSince = t0
+        let unread = dhcpService(lease(3600), dns: nil)
+        XCTAssertEqual(LeasePin.decide(input(t0 + 5, entry: renewing, pinned: unread), memory: LeasePinMemory()).0, .wait(.renewing))
+        XCTAssertEqual(LeasePin.decide(input(t0 + 30, entry: renewing, pinned: unread), memory: LeasePinMemory()).0,
+                       .restore(.noLeaseOnRenewal))
     }
 
     func testNeverLeftByHand() {
