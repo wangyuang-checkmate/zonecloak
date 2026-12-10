@@ -13,17 +13,17 @@
     {
       "id": "mac15",
       "runner": "macos-15",
-      "timeout": 40
+      "timeout": 25
     },
     {
       "id": "mac26",
       "runner": "macos-26",
-      "timeout": 40
+      "timeout": 25
     },
     {
       "id": "mac27",
       "runner": "xcode-27",
-      "timeout": 40
+      "timeout": 25
     }
   ],
   "sdk_grep": [
@@ -38,9 +38,8 @@
     "install_sha256": "03ebed0afbb7a5a86af167a79bd860452f60846babf127d127198bb08c10e6ce"
   },
   "experiments": [
-    "Q1",
-    "Q2",
-    "Q4"
+    "Q2L",
+    "Q15"
   ],
-  "spike_budget": 1500
+  "spike_budget": 600
 }

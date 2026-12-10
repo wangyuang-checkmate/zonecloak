@@ -58,6 +58,9 @@ out_of_time() { [ $(( $(date +%s) - started_at )) -ge "$budget" ]; }
 # root certificates and Bonjour for 0.4.6 (what they change, q2_cleanup puts back).
 # shellcheck source=ci/spike/q2.sh
 . "$ZC_ROOT/ci/spike/q2.sh"
+# Q2L and Q15: round 3 (pf on loopback aliases, kern.willshutdown).
+# shellcheck source=ci/spike/q3.sh
+. "$ZC_ROOT/ci/spike/q3.sh"
 
 # run_probe APP NAME [open options...] -- [probe arguments...]
 # Starts a probe through LaunchServices and waits for data/NAME.json.
@@ -280,7 +283,7 @@ restore_system_zone() {
 # the runners), which systemsetup cannot, and it thaws, stops and removes what E1-E5 started.
 # H1 and H2 take away what they installed last, in a subshell: nothing in there can keep the zone from
 # being put back. K1 stops the cores it started.
-trap 'stop_beacon; restore_system_zone; zs_cleanup; /bin/launchctl unsetenv TZ 2>/dev/null; /bin/launchctl unsetenv __XPC_TZ 2>/dev/null; (h1_cleanup); (k1_cleanup); (u1_cleanup); (l1_cleanup); (p1_cleanup); (q1_cleanup); (q2_cleanup)' EXIT
+trap 'stop_beacon; restore_system_zone; zs_cleanup; /bin/launchctl unsetenv TZ 2>/dev/null; /bin/launchctl unsetenv __XPC_TZ 2>/dev/null; (h1_cleanup); (k1_cleanup); (u1_cleanup); (l1_cleanup); (p1_cleanup); (q1_cleanup); (q2_cleanup); (q3_cleanup)' EXIT
 
 # launch_browser BROWSER LABEL ZONE URL [extra probe launch options...]
 # Starts a browser the way the tool will (NSWorkspace, explicit environment) with a throw-away
@@ -1148,6 +1151,8 @@ for experiment in $experiments; do
     Q2) q2 ;;
     Q3) q3 ;;
     Q4) q4 ;;
+    Q2L) q2l ;;
+    Q15) q15 ;;
     Q5) q5 ;;
     Q6) q6 ;;
     Q7) q7 ;;
