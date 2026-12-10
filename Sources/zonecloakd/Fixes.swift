@@ -86,6 +86,7 @@ extension Helper {
             // Record before write.
             let doable: [FixStep] = core.sync {
                 self.undoGeneric = FixPlan.genericName(modelFamily: facts.modelFamily)
+                self.writeUndoList()
                 var recorded = false
                 // A Mac updated from 0.4.5 with the generic name on record has no SMB originals:
                 // what is there now is recorded, a value of the generic name's as absent.
@@ -172,7 +173,10 @@ extension Helper {
         let extras = fixReadingExtras()
         fixesQueue.async { [self] in
             var current = FixReading.facts(uplinkHasIPv4: environment?.uplinkHasIPv4 ?? false, dns: dns, extras: extras)
-            core.sync { self.undoGeneric = FixPlan.genericName(modelFamily: current.modelFamily) }
+            core.sync {
+                self.undoGeneric = FixPlan.genericName(modelFamily: current.modelFamily)
+                self.writeUndoList()
+            }
             let chosen = fixes ?? Set(HelperFixes.helperFixes)
             _ = takeBack(chosen, current: &current, dns: dns, extras: extras)
             let left: [FixTarget] = core.sync {

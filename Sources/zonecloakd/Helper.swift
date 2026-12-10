@@ -208,11 +208,17 @@ final class Helper {
     /// What the guard waits for, for the status (`HelperStatus.tunnelGuard`).
     var tunnelGuardWait: TunnelGuardWait?
     var lastTunnelGuardLine: String?
-    /// When a report of the agent last said the exit is confirmed (its own measurement through the
-    /// tunnel): the guard's confirmation window counts it (`TunnelGuard.confirmation`).
+    /// When the agent last submitted an exit it measured after it had the apply in hand
+    /// (`TunnelGuard.submissionConfirms`): the guard's confirmation window counts it
+    /// (`TunnelGuard.confirmation`). A heartbeat's "confirmed" never counts: it may be older.
     var tunnelExitConfirmedAt: Timestamp?
-    /// Held while the guard's rules are written, and by the stop's flush (as `dnsWriteLock`).
+    /// Held while pf is written for the guard (its reference taken, its rules loaded), and by the
+    /// stop's flush (as `dnsWriteLock`). Never held across a `core.sync`: the stop runs on the
+    /// core queue and waits for this lock only so long.
     let tunnelWriteLock = NSLock()
+    /// A reference `pfctl -E` returned that is not on record yet: given back by any restore or
+    /// stop while pf lists it (`TunnelGuard.tokensToRelease`).
+    let pendingTunnelToken = PendingTunnelToken()
     /// Closed by the stop: no rule of the guard is loaded after it.
     let tunnelWriteGate = DNSWriteGate()
     /// Wi-Fi off (`WiFiPower`): what it waits for, whether a wired network carries the Mac, and
@@ -552,6 +558,9 @@ final class Helper {
         full.tunnelGuard = tunnelGuardWait
         full.wifiPower = wifiPowerWait
         full.wiredNetwork = wiredNetwork
+        // The guard's apply that waits for the agent's measurement through it (0.4.6): the agent
+        // measures at once when it sees a time it has not seen.
+        full.tunnelGuardApplied = tunnelGuardMemory.appliedAt
         // 0.4.5: what an agent of 0.4.4 cannot decode (a fix it does not know, the router's
         // answer, the region kext) is left out for it; an administrator's status has all of it.
         return FixVersions.status(full, routerAnswers: routerAnswers, agentVersion: report?.version, forAgent: forAgent)
@@ -576,6 +585,8 @@ final class Helper {
     /// go on first: the DNS restore runs tools, and launchd waits for the end only so long.
     func stop() {
         dispatchPrecondition(condition: .onQueue(core))
+        // The stop's clock (`StopTakeBack.budget`): monotonic, from the handling of SIGTERM.
+        let stopStart = DispatchTime.now().uptimeNanoseconds
         if mode == .daemon, !HelperUpdate.thawsOnStop(marker: Helper.readUpdateMarker(), now: now) {
             log.write("stopped while an update is under way: the frozen processes stay on record for the new helper")
         } else {
@@ -589,7 +600,7 @@ final class Helper {
         // 0.4.6: the tunnel guard's anchor is flushed at every stop; the changes only 0.4.6 can
         // undo go back unless the Mac shuts down or an update to 0.4.6 or later is under way
         // (`StopTakeBack`, `Fixes046.swift`).
-        takeBackOnStop046()
+        takeBackOnStop046(since: stopStart)
         saveRecord()
         saveFixes()
         log.write("stop")

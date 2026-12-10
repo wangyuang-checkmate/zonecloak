@@ -174,10 +174,13 @@ public enum HelperExec046 {
 
     /// Whether Chrome runs as the owner (`BrowserPrefs.chromeRunning` over the paths of the
     /// owner's processes only: another user's Chrome writes another Local State). `nil` when the
-    /// process table could not be read.
-    public static func chromeRunning(processes: [(uid: UInt32, path: String?)]?, owner: UInt32) -> Bool? {
+    /// process table could not be read. A process that is gone by now, or a zombie (`gone`: its
+    /// path cannot be read because it runs nothing), is left out: one that vanished between the
+    /// table and its path must never block the reset or its restore, as the app's own
+    /// `browser-prefs` leaves it out.
+    public static func chromeRunning(processes: [(uid: UInt32, path: String?, gone: Bool)]?, owner: UInt32) -> Bool? {
         guard let processes = processes else { return nil }
-        return BrowserPrefs.chromeRunning(processPaths: processes.filter { $0.uid == owner }.map(\.path))
+        return BrowserPrefs.chromeRunning(processPaths: processes.filter { $0.uid == owner && !$0.gone }.map(\.path))
     }
 }
 

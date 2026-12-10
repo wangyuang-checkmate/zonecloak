@@ -183,6 +183,14 @@ public enum ExitFollowEvent: Equatable, Sendable {
     /// list: the exit address its daemon reports as its own while its tunnel carries the route
     /// (`DaemonVPNObservation.vouchedExit`), `nil` when it reports none.
     case daemonExit(IPAddress?)
+    /// Something on the path changed that the exit has to be measured through again (0.4.6: the
+    /// helper loaded its tunnel guard, `HelperStatus.tunnelGuardApplied`). The check under way is
+    /// dropped (what it asked went out before), the next one starts as soon as the minimum gap
+    /// allows, and the exit it locates is proposed even when that address was proposed before: the
+    /// helper counts only a proposal as a measurement through its guard. Nothing is unconfirmed
+    /// meanwhile: the apps do not freeze for it, and a guard that cut the tunnel shows in the
+    /// check's own failure (and in the helper's window running out).
+    case freshCheck
 }
 
 /// A located exit, for the helper to accept or refuse. Only the helper can tell whether the
@@ -342,6 +350,11 @@ public struct ExitFollowState: Equatable, Sendable {
     var manualCutShort = false
     /// The client's node changed and no check has started since.
     var nodePending = false
+    /// A fresh check (`ExitFollowEvent.freshCheck`) is asked for and none has started since.
+    var freshPending = false
+    /// The exit a check locates from now on is proposed, even an address proposed before: owed
+    /// since a `.freshCheck`, until a proposal goes out.
+    var freshOwed = false
     var lastCheckEnded: Timestamp?
     /// When the next routine check is due.
     var nextCheckAt: Timestamp?
@@ -445,6 +458,9 @@ public struct ExitFollowState: Equatable, Sendable {
     public var manualCheckCutShort: Bool { manualCutShort }
 
     public var exitState: ExitState { status.exitState }
+    /// A proposal is owed to a fresh check (`ExitFollowEvent.freshCheck`) and has not gone out:
+    /// the agent sends no earlier submission again meanwhile, since it was measured before.
+    public var freshProposalOwed: Bool { freshOwed }
 
     /// Check after check ended with the exit's address changing while it was looked at: not an
     /// exit that happened to move once (the next check settles that), but one that is another
@@ -731,6 +747,14 @@ private struct ExitFollowStepper {
             // a change of node too.
             s.manualPending = false
             s.nodePending = false
+
+        case .freshCheck:
+            // What the check under way asked went out before the change: no measurement through
+            // it. The exit stays as it was vouched for; the next check, at once, proposes what it
+            // locates. Stopped following stays stopped, and owes the proposal until it resumes.
+            abandonCheck()
+            s.freshPending = true
+            s.freshOwed = true
 
         case .nodeChanged:
             // A check under way may be measuring the node before the switch, and what was
@@ -1142,7 +1166,10 @@ private struct ExitFollowStepper {
         // without it, the daemon's word can be a moment late, and the same server gives the same
         // address at every check, so nothing else would ever tell the helper.
         let daemonWordIsNew = evidence == .daemonExit && !s.proposedWithDaemonExit
-        if s.proposed != address || daemonWordIsNew {
+        // A fresh check's exit is proposed whatever was proposed before (`freshCheck`): only a
+        // proposal tells the helper of a measurement made now.
+        if s.proposed != address || daemonWordIsNew || s.freshOwed {
+            s.freshOwed = false
             s.proposed = address
             s.proposedWithDaemonExit = evidence == .daemonExit
             out.append(.propose(ExitProposal(ip: address, zone: zone, asn: asn, country: country, evidence: evidence)))
@@ -1207,8 +1234,9 @@ private struct ExitFollowStepper {
         // A manual check is the one thing that does not wait for the network to settle.
         if s.manualPending { return gate }
         if let until = s.settleUntil { return max(gate, until) }
-        // A switch of node does not wait for the next interval, only for the minimum gap.
-        if s.nodePending { return gate }
+        // A switch of node does not wait for the next interval, only for the minimum gap; nor
+        // does a fresh check.
+        if s.nodePending || s.freshPending { return gate }
         return max(gate, s.nextCheckAt ?? now)
     }
 
@@ -1219,6 +1247,7 @@ private struct ExitFollowStepper {
         let manual = s.manualPending
         s.manualPending = false
         s.nodePending = false
+        s.freshPending = false
         if let until = s.settleUntil, now >= until { s.settleUntil = nil }
         s.persisted.cooldowns = s.persisted.cooldowns.filter { now < $0.value }
         s.refusedExits = s.refusedExits.filter { s.persisted.cooldowns[$0.key] != nil }
@@ -1298,6 +1327,7 @@ extension ExitFollowEvent: CustomStringConvertible, CustomReflectable {
         case .answer(let id, .failure(let failure)): return "answer to request \(id) (\(failure.label))"
         case .clientConnections(let connections, _): return "client connections (\(connections.count))"
         case .daemonExit(let address): return "the daemon's exit (\(address == nil ? "none" : "an address"))"
+        case .freshCheck: return "fresh check"
         }
     }
 

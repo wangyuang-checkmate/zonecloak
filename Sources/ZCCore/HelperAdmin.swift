@@ -37,6 +37,12 @@ public enum HelperAdminCommand: Equatable, Sendable, Codable, CustomStringConver
     /// Renew the kept lease now (0.4.5, `LeasePin`): back to DHCP, a new lease, kept again, as at
     /// the renewal time. For CI to see a renewal without waiting half a lease. Nothing kept: nothing.
     case renewLease
+    /// The tunnel guard's captive-login pause (0.4.6): the same request the window sends
+    /// (`AdminRequest.pauseTunnelGuard`), with root's own authority. 0 ends a pause; 1 to
+    /// `TunnelGuard.maxPauseMinutes` minutes.
+    case pauseTunnelGuard(minutes: Int)
+    /// Chrome's remembered country removed (0.4.6), as `AdminRequest.resetBrowserCountry`.
+    case resetBrowserCountry(CountryResetBrowser)
 
     public static let usage = """
         usage: dev.lumen.helper admin status [--json]
@@ -47,6 +53,8 @@ public enum HelperAdminCommand: Equatable, Sendable, Codable, CustomStringConver
                dev.lumen.helper admin thaw
                dev.lumen.helper admin set-fixes <fix>...
                dev.lumen.helper admin renew-lease
+               dev.lumen.helper admin pause-tunnel-guard <minutes>   (0 ends the pause; at most 15)
+               dev.lumen.helper admin reset-browser-country chrome
         """
 
     /// The arguments after "admin". `nil` for anything else.
@@ -79,8 +87,28 @@ public enum HelperAdminCommand: Equatable, Sendable, Codable, CustomStringConver
             return .setFixes(fixes)
         case "renew-lease":
             return rest.isEmpty ? .renewLease : nil
+        case "pause-tunnel-guard":
+            // Digits only: no sign, no fraction, no spaces; within what the request takes.
+            guard rest.count == 1, let text = rest.first, !text.isEmpty, text.utf8.count <= 2,
+                  text.utf8.allSatisfy({ (48...57).contains($0) }), let minutes = Int(text),
+                  (0...TunnelGuard.maxPauseMinutes).contains(minutes) else { return nil }
+            return .pauseTunnelGuard(minutes: minutes)
+        case "reset-browser-country":
+            guard rest.count == 1, let browser = rest.first.flatMap(CountryResetBrowser.init(rawValue:)) else { return nil }
+            return .resetBrowserCountry(browser)
         default:
             return nil
+        }
+    }
+
+    /// The administrative request a command is (0.4.6): what the agent's own request reaches in
+    /// the helper (`Helper.perform`), carried out with root's authority. `nil` for the commands
+    /// that have their own code.
+    public var adminRequest: AdminRequest? {
+        switch self {
+        case .pauseTunnelGuard(let minutes): return .pauseTunnelGuard(minutes: minutes)
+        case .resetBrowserCountry(let browser): return .resetBrowserCountry(browser)
+        case .status, .selfTest, .setProtected, .setEnabled, .restoreAll, .thaw, .setFixes, .renewLease: return nil
         }
     }
 
@@ -97,12 +125,12 @@ public enum HelperAdminCommand: Equatable, Sendable, Codable, CustomStringConver
     public var changes: Bool {
         switch self {
         case .status, .selfTest: return false
-        case .setProtected, .setEnabled, .restoreAll, .thaw, .setFixes, .renewLease: return true
+        case .setProtected, .setEnabled, .restoreAll, .thaw, .setFixes, .renewLease, .pauseTunnelGuard, .resetBrowserCountry: return true
         }
     }
 
     private enum CodingKeys: String, CodingKey {
-        case command, json, paths, enabled, fixes
+        case command, json, paths, enabled, fixes, minutes, browser
     }
 
     public init(from decoder: Decoder) throws {
@@ -122,6 +150,13 @@ public enum HelperAdminCommand: Equatable, Sendable, Codable, CustomStringConver
         case "thaw": self = .thaw
         case "setFixes": self = .setFixes(try container.decode([FixID].self, forKey: .fixes))
         case "renewLease": self = .renewLease
+        case "pauseTunnelGuard":
+            let minutes = try container.decode(Int.self, forKey: .minutes)
+            guard (0...TunnelGuard.maxPauseMinutes).contains(minutes) else {
+                throw DecodingError.dataCorruptedError(forKey: .minutes, in: container, debugDescription: "out of range")
+            }
+            self = .pauseTunnelGuard(minutes: minutes)
+        case "resetBrowserCountry": self = .resetBrowserCountry(try container.decode(CountryResetBrowser.self, forKey: .browser))
         default: throw DecodingError.dataCorruptedError(forKey: .command, in: container, debugDescription: "unknown command")
         }
     }
@@ -150,6 +185,12 @@ public enum HelperAdminCommand: Equatable, Sendable, Codable, CustomStringConver
             try container.encode(fixes, forKey: .fixes)
         case .renewLease:
             try container.encode("renewLease", forKey: .command)
+        case .pauseTunnelGuard(let minutes):
+            try container.encode("pauseTunnelGuard", forKey: .command)
+            try container.encode(minutes, forKey: .minutes)
+        case .resetBrowserCountry(let browser):
+            try container.encode("resetBrowserCountry", forKey: .command)
+            try container.encode(browser, forKey: .browser)
         }
     }
 
@@ -163,6 +204,8 @@ public enum HelperAdminCommand: Equatable, Sendable, Codable, CustomStringConver
         case .thaw: return "thaw"
         case .setFixes(let fixes): return "set fixes (\(fixes.count))"
         case .renewLease: return "renew the kept lease"
+        case .pauseTunnelGuard(let minutes): return minutes == 0 ? "end the tunnel guard's pause" : "pause the tunnel guard (\(minutes) min)"
+        case .resetBrowserCountry(.chrome): return "reset Chrome's remembered country"
         }
     }
 

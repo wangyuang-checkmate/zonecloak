@@ -48,6 +48,36 @@ final class TunnelWatchdog: @unchecked Sendable {
     }
 }
 
+// MARK: - pf's reference between pfctl and the record
+
+/// The reference `pfctl -E` just returned, until the record holds it (0.4.6, after the review of
+/// the macOS layer): the apply does not wait on the core queue while it holds the write lock, so
+/// a stop may come between the two; whatever restores or stops gives this one back too, while pf
+/// lists it (`TunnelGuard.tokensToRelease`). In memory only.
+final class PendingTunnelToken: @unchecked Sendable {
+    private let lock = NSLock()
+    private var token: String?
+
+    var current: String? {
+        lock.lock()
+        defer { lock.unlock() }
+        return token
+    }
+
+    func set(_ value: String) {
+        lock.lock()
+        token = value
+        lock.unlock()
+    }
+
+    /// Forgets `value` if it is the one kept (a newer one stays).
+    func clear(_ value: String) {
+        lock.lock()
+        if token == value { token = nil }
+        lock.unlock()
+    }
+}
+
 // MARK: - Reading (blocking)
 
 /// One reading for a decision of the guard's.
@@ -263,52 +293,88 @@ extension Helper {
 
     /// Record (the entry saved before anything is written), take pf's reference when needed (its
     /// token into the entry), load the rules, then kill the states opened before the block. Off
-    /// the core queue, under `tunnelWriteLock`; nothing is written once the stop closed the gate.
+    /// the core queue. pf is written under `tunnelWriteLock` and only while the stop has not closed
+    /// the gate; the lock is never held across a `core.sync` (the stop runs on the core queue and
+    /// waits for the lock only so long), so a reference pf hands out waits in `pendingTunnelToken`
+    /// until the record holds it.
     private func applyTunnelGuard(interfaces: [String], nodes: [IPAddress], enable: Bool, facts: TunnelGuardFacts) -> (line: String, ok: Bool) {
         guard let rules = TunnelGuard.rules(interfaces: interfaces, nodes: nodes) else { return ("tunnel-guard: nothing to load", false) }
-        let locked = tunnelWriteLock.lock(before: Date().addingTimeInterval(30))
-        defer { if locked { tunnelWriteLock.unlock() } }
-        guard locked, !tunnelWriteGate.isClosed else { return ("tunnel-guard: the helper is stopping: nothing written", false) }
-        let saved: Bool = core.sync {
-            record.originals.tunnelGuard = TunnelGuard.entryBeforeApply(record.originals.tunnelGuard, interfaces: interfaces, nodes: nodes,
-                                                                        tokens: facts.reading.tokens, now: now)
+        guard !tunnelWriteGate.isClosed else { return ("tunnel-guard: the helper is stopping: nothing written", false) }
+        // The decision was made a moment ago; a pause, "not wanted" or protection off may have
+        // come since the facts were read: checked again where the entry is written.
+        let saved: Bool? = core.sync {
+            let entry = record.originals.tunnelGuard
+            guard TunnelGuard.mayWriteApply(entry: entry, wanted: fixState.isWanted(.tunnelOutsideBlocked), protectionEnabled: record.enabled,
+                                            laterVersion: record.originals.unknownItems["tunnelGuard"] != nil, now: now) else { return nil }
+            record.originals.tunnelGuard = TunnelGuard.entryBeforeApply(entry, interfaces: interfaces, nodes: nodes, tokens: facts.reading.tokens, now: now)
             return saveRecord()
         }
-        guard saved else { return ("tunnel-guard: the record could not be saved: nothing written", false) }
-        if enable {
-            guard !tunnelWriteGate.isClosed else { return ("tunnel-guard: the helper is stopping: nothing written", false) }
-            guard let token = PFControl.enable() else { return ("tunnel-guard: pf could not be enabled", false) }
-            let (earlier, kept): (String?, Bool) = core.sync {
+        guard let kept = saved else { return ("tunnel-guard: no longer to stand (a pause, not wanted or protection off): nothing written", false) }
+        guard kept else { return ("tunnel-guard: the record could not be saved: nothing written", false) }
+        // pf's writes, under the lock, while the gate is open; `nil` when they all went through.
+        var token: String?
+        func writePF() -> (line: String, ok: Bool)? {
+            let locked = tunnelWriteLock.lock(before: Date().addingTimeInterval(30))
+            defer { if locked { tunnelWriteLock.unlock() } }
+            guard locked, !tunnelWriteGate.isClosed else { return ("tunnel-guard: the helper is stopping: nothing written", false) }
+            if enable {
+                guard let returned = PFControl.enable() else { return ("tunnel-guard: pf could not be enabled", false) }
+                pendingTunnelToken.set(returned)
+                token = returned
+            }
+            // The gate can have closed meanwhile only if the stop gave up waiting for this lock:
+            // nothing loaded then.
+            guard !tunnelWriteGate.isClosed else { return ("tunnel-guard: the helper is stopping: nothing loaded", false) }
+            guard TunnelGuardReader.load(rules) else { return ("tunnel-guard: the rules could not be loaded", false) }
+            return nil
+        }
+        let failed = writePF()
+        // The reference on record now, the lock let go (also when the load failed: the next
+        // restore gives it back).
+        if let token = token {
+            let (earlier, recorded): (String?, Bool) = core.sync {
                 let old = record.originals.tunnelGuard?.token
                 record.originals.tunnelGuard?.token = token
-                return (old, saveRecord())
+                return (old, record.originals.tunnelGuard?.token == token && saveRecord())
             }
-            if !kept { log.write("tunnel-guard: the record could not be saved with pf's reference") }
+            if recorded {
+                pendingTunnelToken.clear(token)
+            } else {
+                log.write("tunnel-guard: the record could not be saved with pf's reference (kept in memory)")
+            }
             // A reference of an earlier apply that pf still lists: released once the new one is
             // on record.
-            if let old = earlier, old != token, facts.reading.tokens?.contains(old) == true { _ = PFControl.release(old) }
+            if recorded, let old = earlier, old != token, facts.reading.tokens?.contains(old) == true { _ = PFControl.release(old) }
         }
-        // The stop may have come meanwhile (it waits for this lock only so long): nothing loaded then.
-        guard !tunnelWriteGate.isClosed else { return ("tunnel-guard: the helper is stopping: nothing loaded", false) }
-        guard TunnelGuardReader.load(rules) else { return ("tunnel-guard: the rules could not be loaded", false) }
+        if let failed = failed { return failed }
         core.sync { TunnelGuard.noteApplied(&tunnelGuardMemory, now: now) }
         let killed = TunnelGuardReader.killStates(local: facts.local, nodes: Set(nodes))
         return ("tunnel-guard: applied interfaces=\(interfaces.count) nodes=\(nodes.count)" + (enable ? " enabled" : "") + " states=\(killed)", true)
     }
 
-    /// Flush the anchor, give pf's reference back only while pf still lists it, then keep only a
-    /// pause that has not ended (`TunnelGuard.entryAfterRestore`), once the anchor reads empty and
-    /// the token is gone. A later version's item has no entry of this version's: no token is
+    /// Flush the anchor, give pf's references back only while pf still lists them (the one on
+    /// record and one not on record yet, `pendingTunnelToken`), then keep only a pause that has
+    /// not ended (`TunnelGuard.entryAfterRestore`), once the anchor reads empty and the token is
+    /// gone. A later version's item has no entry of this version's: no token on record is
     /// released and the item stays. `inline`: on the core queue (the stop), else off it.
     func restoreTunnelGuard(_ reason: TunnelGuardRestoreReason, inline: Bool, timeout: Double = 10) -> String {
         func onCore<T>(_ body: () -> T) -> T { inline ? body() : core.sync(execute: body) }
         let token: String? = onCore { () -> String? in record.originals.tunnelGuard?.token }
+        let pending = pendingTunnelToken.current
         let flushed = TunnelGuardReader.flush(timeout: timeout)
         var released = true
-        if let token = token {
+        if token != nil || pending != nil {
             let references = Runner.run(TunnelGuardReader.pfctl, ["-s", "References"], timeout: timeout)
             let listed = references.succeeded ? RouterBlock.tokens(references: references.output) : nil
-            if listed?.contains(token) == true { released = PFControl.release(token) }
+            for one in TunnelGuard.tokensToRelease(recorded: token, pending: pending, listed: listed) {
+                if PFControl.release(one) {
+                    if one == pending { pendingTunnelToken.clear(one) }
+                } else {
+                    released = false
+                }
+            }
+            // A pending reference pf no longer lists was given back already (or a restart took it).
+            if let pending = pending, let listed = listed, !listed.contains(pending) { pendingTunnelToken.clear(pending) }
         }
         let after = TunnelGuardReader.pf(timeout: timeout)
         let empty = after.loaded?.isEmpty == true
@@ -348,16 +414,16 @@ extension Helper {
         }
     }
 
-    /// The agent's report: an exit it confirmed counts for the confirmation window. A look follows
-    /// at once while an apply waits for it.
-    func noteAgentExit(_ exit: ExitState) {
+    /// An exit the agent submitted (0.4.6, after the review of the macOS layer): it confirms the
+    /// apply that waits only when the agent sent it with that apply in hand, measured afresh for it
+    /// (`TunnelGuard.submissionConfirms`), and the verdict shows it through the tunnel. The
+    /// heartbeat's persisted exit state never confirms: a "confirmed" from before the block would
+    /// pass for one through it. A look follows at once.
+    func noteSubmittedExit(_ verdict: HelperVerdict) {
         dispatchPrecondition(condition: .onQueue(core))
-        // [需核实: that the agent's exit state is measured again after the block went up, so that
-        // a confirmation within the window is one through the guard; a state carried over from
-        // before the apply would confirm a block that cut the tunnel]
-        guard case .confirmed = exit else { return }
+        guard TunnelGuard.submissionConfirms(tunnelGuardMemory, verdict: verdict) else { return }
         tunnelExitConfirmedAt = now
-        if tunnelGuardMemory.appliedAt != nil { considerTunnelGuard("the agent confirmed the exit") }
+        considerTunnelGuard("the agent measured the exit through the guard")
     }
 
     // MARK: The captive-login pause

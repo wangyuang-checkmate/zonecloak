@@ -1312,6 +1312,13 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
     /// `WiFiPower.blocker`): the window does not offer Wi‑Fi off without one. `nil` when not read.
     /// On the wire only when set, and only for an agent that reads it.
     public var wiredNetwork: Bool?
+    /// When the tunnel guard's apply that waits for its confirmation was loaded (0.4.6,
+    /// `TunnelGuardMemory.appliedAt`): the agent measures the exit at once when it sees a time it
+    /// has not seen, and proposes it again (`ExitFollowEvent.freshCheck`), so that the helper hears
+    /// of a measurement made through the guard. A time, never an address or an interface. On the
+    /// wire only while an apply waits, and only for an agent that reads it
+    /// (`StatusField.tunnelGuardApplied`).
+    public var tunnelGuardApplied: Timestamp?
 
     /// The most checks a self-test reports, and the longest name of a check or a verdict.
     public static let maxSelfTestChecks = 16
@@ -1396,7 +1403,7 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
 
     /// The optional fields 0.4.6 knows: 0.4.5's and what the tunnel guard and Wi‑Fi off wait for,
     /// and whether a wired network is up.
-    static let optional046 = optional045 + ["tunnelGuard", "wifiPower", "wiredNetwork"]
+    static let optional046 = optional045 + ["tunnelGuard", "wifiPower", "wiredNetwork", "tunnelGuardApplied"]
 
     // Exactly these fields; the optional ones are left out when there is nothing to say.
     public init(from decoder: Decoder) throws {
@@ -1432,6 +1439,7 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
         tunnelGuard = try container.decodeIfPresent(TunnelGuardWait.self, forKey: "tunnelGuard")
         wifiPower = try container.decodeIfPresent(WiFiPowerWait.self, forKey: "wifiPower")
         wiredNetwork = try container.decodeIfPresent(Bool.self, forKey: "wiredNetwork")
+        tunnelGuardApplied = try container.decodeIfPresent(Timestamp.self, forKey: "tunnelGuardApplied")
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -1456,6 +1464,7 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
         try container.encodeIfPresent(tunnelGuard, forKey: "tunnelGuard")
         try container.encodeIfPresent(wifiPower, forKey: "wifiPower")
         try container.encodeIfPresent(wiredNetwork, forKey: "wiredNetwork")
+        try container.encodeIfPresent(tunnelGuardApplied, forKey: "tunnelGuardApplied")
     }
 
     public var description: String {
@@ -1474,6 +1483,7 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
             words.append(answers ? "the router answers address requests" : "the router does not answer address requests")
         }
         if tunnelGuard != nil { words.append("the tunnel guard waits") }
+        if tunnelGuardApplied != nil { words.append("the tunnel guard waits for its confirmation") }
         if wifiPower != nil { words.append("Wi-Fi off waits") }
         if let wired = wiredNetwork { words.append(wired ? "a wired network is up" : "no wired network") }
         return "helper status (" + words.joined(separator: "; ") + ")"

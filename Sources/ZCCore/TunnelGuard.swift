@@ -208,6 +208,12 @@ public struct TunnelGuardMemory: Equatable, Sendable {
     public var failures = 0
     /// Nothing is applied before this (`TunnelGuard.hold` after a failure).
     public var holdUntil: Timestamp?
+    /// A status naming the apply under way (`HelperStatus.tunnelGuardApplied`) went to the agent
+    /// as the answer to one of its heartbeats (`noteNamed`).
+    public var namedToAgent = false
+    /// A heartbeat came after that answer (`noteHeartbeat`): the agent sends its next heartbeat
+    /// only once it has the answer to the one before, so it had the apply in hand.
+    public var agentHasIt = false
 
     public init() {}
 }
@@ -630,18 +636,104 @@ public enum TunnelGuard {
         return now - applied >= confirmWindow ? .failed : .waiting
     }
 
+    /// An apply's rules are loaded: its confirmation window starts, and nothing the agent did
+    /// before counts for it (`submissionConfirms`).
     public static func noteApplied(_ memory: inout TunnelGuardMemory, now: Timestamp) {
         memory.appliedAt = now
+        memory.namedToAgent = false
+        memory.agentHasIt = false
+    }
+
+    // MARK: A measurement made after the apply (0.4.6, after the review of the macOS layer)
+    //
+    // What confirms an apply is an exit the agent MEASURED after it: an echo whose request went
+    // out after the rules were loaded and came back through the tunnel (with the guard loaded,
+    // nothing else gets out on a physical interface but to a node). The agent's heartbeat carries
+    // only its persisted exit state, which a check that sees the same address leaves as it was:
+    // a "confirmed" in a heartbeat may be a measurement from before the block, so it never counts.
+    //
+    // Without a change to what the agent sends (old helpers decode its requests strictly):
+    // - the helper names the apply waiting for its confirmation in its status
+    //   (`HelperStatus.tunnelGuardApplied`, 0.4.6: only to an agent that reads it);
+    // - the agent, when it first sees an apply time, drops the check under way, measures at once
+    //   and proposes the exit it locates even when it proposed that address before
+    //   (`ExitFollowEvent.freshCheck`), and sends no earlier submission again meanwhile;
+    // - the helper counts a submission only once the agent had the apply in hand when it sent it:
+    //   a heartbeat came after a heartbeat's answer that named the apply (the agent sends its next
+    //   heartbeat only once it has the answer to the one before, and its requests reach the helper
+    //   in the order they were sent). Its verdict must not say the exit is this network's.
+    //
+    // What remains: an answer the helper sent that the agent gave up on (its five-second limit)
+    // is taken as one it had. A submission sent before it would then count. [需核实: that XPC
+    // delivers one connection's messages in order, as the inference needs]
+
+    /// A heartbeat came: when the answer to the one before named the apply, the agent has it.
+    public static func noteHeartbeat(_ memory: inout TunnelGuardMemory) {
+        if memory.namedToAgent, memory.appliedAt != nil { memory.agentHasIt = true }
+    }
+
+    /// The answer to a heartbeat went out, with this apply time (`HelperStatus.tunnelGuardApplied`
+    /// as sent: `nil` for an agent that cannot read it). Only the apply that waits now is named.
+    public static func noteNamed(_ memory: inout TunnelGuardMemory, sent: Timestamp?) {
+        guard let applied = memory.appliedAt, let sent = sent, sent == applied else { return }
+        memory.namedToAgent = true
+    }
+
+    /// Whether a verdict leaves the exit one that went out through the tunnel: not this network's
+    /// (`homeNetwork`), not seen leaving directly (`evidenceDirect`), an address a service on the
+    /// internet saw (`invalidAddress`), with protection on (`disabled`: the guard is taken back
+    /// anyway). Every other refusal is about the zone, not the path ("unchanged" above all: the
+    /// same exit as before, measured again).
+    public static func verdictShowsTunnel(_ verdict: HelperVerdict) -> Bool {
+        switch verdict {
+        case .accept: return true
+        case .refuse(.homeNetwork), .refuse(.evidenceDirect), .refuse(.invalidAddress), .refuse(.disabled): return false
+        case .refuse(.invalidZone), .refuse(.unchanged), .refuse(.originalNotRecorded), .refuse(.homeZone), .refuse(.manualZone),
+             .refuse(.followingStopped), .refuse(.tooManyRegionChanges):
+            return true
+        }
+    }
+
+    /// Whether a submission the helper just considered confirms the apply that waits: the agent
+    /// had the apply in hand when it sent it (`noteNamed`, then `noteHeartbeat`), and its verdict
+    /// shows the exit through the tunnel.
+    public static func submissionConfirms(_ memory: TunnelGuardMemory, verdict: HelperVerdict) -> Bool {
+        memory.appliedAt != nil && memory.agentHasIt && verdictShowsTunnel(verdict)
+    }
+
+    /// Whether an apply decided a moment ago may still write its entry: re-checked where the entry
+    /// is written, since a pause, "not wanted" or protection off may have come while the facts
+    /// were read. A later version's item is never written over.
+    public static func mayWriteApply(entry: TunnelGuardEntry?, wanted: Bool, protectionEnabled: Bool, laterVersion: Bool,
+                                     now: Timestamp) -> Bool {
+        guard wanted, protectionEnabled, !laterVersion else { return false }
+        if let until = entry?.pausedUntil, until > now { return false }
+        return true
+    }
+
+    /// pf's references to give back at a restore or a stop: the one on record and the one `pfctl
+    /// -E` returned that is not on record yet, each only while pf lists it (one not listed was given
+    /// back already, or a restart of the Mac took it; a token pf hands out again later would be
+    /// another tool's). Not read: none, never blindly.
+    public static func tokensToRelease(recorded: String?, pending: String?, listed: Set<String>?) -> [String] {
+        guard let listed = listed else { return [] }
+        var out: [String] = []
+        for token in [recorded, pending].compactMap({ $0 }) where listed.contains(token) && !out.contains(token) { out.append(token) }
+        return out
     }
 
     public static func noteConfirmed(_ memory: inout TunnelGuardMemory) {
         memory.appliedAt = nil
+        memory.namedToAgent = false
+        memory.agentHasIt = false
         memory.failures = 0
         memory.holdUntil = nil
     }
 
     public static func noteFailed(_ memory: inout TunnelGuardMemory, now: Timestamp) {
         memory.appliedAt = nil
+        memory.namedToAgent = false
+        memory.agentHasIt = false
         memory.failures += 1
         memory.holdUntil = now + hold
     }
