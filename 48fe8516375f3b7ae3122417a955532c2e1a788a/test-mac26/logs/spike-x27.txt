@@ -1,0 +1,206 @@
+/Users/runner/work/zonecloak/zonecloak/ci/spike/q3.sh: line 87:  4287 Terminated: 15          python3 -I - "$1" "$2"  <<'PY'
+import socket, sys, time
+port, out = int(sys.argv[1]), sys.argv[2]
+socks = []
+for host in ("127.0.0.2", "127.0.0.3"):
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.bind((host, port)); s.settimeout(0.2); socks.append((host, s))
+end = time.time() + 60
+with open(out, "a") as f:
+    while time.time() < end:
+        for host, s in socks:
+            try:
+                s.recv(64); f.write(host + "\n"); f.flush()
+            except OSError:
+                pass
+PY
+
+/Users/runner/work/zonecloak/zonecloak/ci/spike/q3.sh: line 87:  4288 Terminated: 15          python3 -I - "$1" "$2"  <<'PY'
+import socket, sys, time
+port, out = int(sys.argv[1]), sys.argv[2]
+socks = []
+for host in ("127.0.0.2", "127.0.0.3"):
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.bind((host, port)); s.settimeout(0.2); socks.append((host, s))
+end = time.time() + 60
+with open(out, "a") as f:
+    while time.time() < end:
+        for host, s in socks:
+            try:
+                s.recv(64); f.write(host + "\n"); f.flush()
+            except OSError:
+                pass
+PY
+
+/Users/runner/work/zonecloak/zonecloak/ci/spike/q3.sh: line 87:  4289 Terminated: 15          python3 -I - "$1" "$2"  <<'PY'
+import socket, sys, time
+port, out = int(sys.argv[1]), sys.argv[2]
+socks = []
+for host in ("127.0.0.2", "127.0.0.3"):
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.bind((host, port)); s.settimeout(0.2); socks.append((host, s))
+end = time.time() + 60
+with open(out, "a") as f:
+    while time.time() < end:
+        for host, s in socks:
+            try:
+                s.recv(64); f.write(host + "\n"); f.flush()
+            except OSError:
+                pass
+PY
+
+/Users/runner/work/zonecloak/zonecloak/ci/spike/q3.sh: line 87:  4341 Terminated: 15          python3 -I - "$1" "$2"  <<'PY'
+import socket, sys, time
+port, out = int(sys.argv[1]), sys.argv[2]
+socks = []
+for host in ("127.0.0.2", "127.0.0.3"):
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.bind((host, port)); s.settimeout(0.2); socks.append((host, s))
+end = time.time() + 60
+with open(out, "a") as f:
+    while time.time() < end:
+        for host, s in socks:
+            try:
+                s.recv(64); f.write(host + "\n"); f.flush()
+            except OSError:
+                pass
+PY
+
+/Users/runner/work/zonecloak/zonecloak/ci/spike/q3.sh: line 87:  4342 Terminated: 15          python3 -I - "$1" "$2"  <<'PY'
+import socket, sys, time
+port, out = int(sys.argv[1]), sys.argv[2]
+socks = []
+for host in ("127.0.0.2", "127.0.0.3"):
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.bind((host, port)); s.settimeout(0.2); socks.append((host, s))
+end = time.time() + 60
+with open(out, "a") as f:
+    while time.time() < end:
+        for host, s in socks:
+            try:
+                s.recv(64); f.write(host + "\n"); f.flush()
+            except OSError:
+                pass
+PY
+
+/Users/runner/work/zonecloak/zonecloak/ci/spike/q3.sh: line 87:  4343 Terminated: 15          python3 -I - "$1" "$2"  <<'PY'
+import socket, sys, time
+port, out = int(sys.argv[1]), sys.argv[2]
+socks = []
+for host in ("127.0.0.2", "127.0.0.3"):
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.bind((host, port)); s.settimeout(0.2); socks.append((host, s))
+end = time.time() + 60
+with open(out, "a") as f:
+    while time.time() < end:
+        for host, s in socks:
+            try:
+                s.recv(64); f.write(host + "\n"); f.flush()
+            except OSError:
+                pass
+PY
+
+/Users/runner/work/zonecloak/zonecloak/ci/spike/q3.sh: line 87:  4499 Terminated: 15          python3 -I - "$1" "$2"  <<'PY'
+import socket, sys, time
+port, out = int(sys.argv[1]), sys.argv[2]
+socks = []
+for host in ("127.0.0.2", "127.0.0.3"):
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.bind((host, port)); s.settimeout(0.2); socks.append((host, s))
+end = time.time() + 60
+with open(out, "a") as f:
+    while time.time() < end:
+        for host, s in socks:
+            try:
+                s.recv(64); f.write(host + "\n"); f.flush()
+            except OSError:
+                pass
+PY
+
+/Users/runner/work/zonecloak/zonecloak/ci/spike/q3.sh: line 87:  4500 Terminated: 15          python3 -I - "$1" "$2"  <<'PY'
+import socket, sys, time
+port, out = int(sys.argv[1]), sys.argv[2]
+socks = []
+for host in ("127.0.0.2", "127.0.0.3"):
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.bind((host, port)); s.settimeout(0.2); socks.append((host, s))
+end = time.time() + 60
+with open(out, "a") as f:
+    while time.time() < end:
+        for host, s in socks:
+            try:
+                s.recv(64); f.write(host + "\n"); f.flush()
+            except OSError:
+                pass
+PY
+
+/Users/runner/work/zonecloak/zonecloak/ci/spike/q3.sh: line 87:  4502 Terminated: 15          python3 -I - "$1" "$2"  <<'PY'
+import socket, sys, time
+port, out = int(sys.argv[1]), sys.argv[2]
+socks = []
+for host in ("127.0.0.2", "127.0.0.3"):
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.bind((host, port)); s.settimeout(0.2); socks.append((host, s))
+end = time.time() + 60
+with open(out, "a") as f:
+    while time.time() < end:
+        for host, s in socks:
+            try:
+                s.recv(64); f.write(host + "\n"); f.flush()
+            except OSError:
+                pass
+PY
+
+/Users/runner/work/zonecloak/zonecloak/ci/spike/q3.sh: line 87:  4617 Terminated: 15          python3 -I - "$1" "$2"  <<'PY'
+import socket, sys, time
+port, out = int(sys.argv[1]), sys.argv[2]
+socks = []
+for host in ("127.0.0.2", "127.0.0.3"):
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.bind((host, port)); s.settimeout(0.2); socks.append((host, s))
+end = time.time() + 60
+with open(out, "a") as f:
+    while time.time() < end:
+        for host, s in socks:
+            try:
+                s.recv(64); f.write(host + "\n"); f.flush()
+            except OSError:
+                pass
+PY
+
+/Users/runner/work/zonecloak/zonecloak/ci/spike/q3.sh: line 87:  4618 Terminated: 15          python3 -I - "$1" "$2"  <<'PY'
+import socket, sys, time
+port, out = int(sys.argv[1]), sys.argv[2]
+socks = []
+for host in ("127.0.0.2", "127.0.0.3"):
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.bind((host, port)); s.settimeout(0.2); socks.append((host, s))
+end = time.time() + 60
+with open(out, "a") as f:
+    while time.time() < end:
+        for host, s in socks:
+            try:
+                s.recv(64); f.write(host + "\n"); f.flush()
+            except OSError:
+                pass
+PY
+
+/Users/runner/work/zonecloak/zonecloak/ci/spike/q3.sh: line 87:  4619 Terminated: 15          python3 -I - "$1" "$2"  <<'PY'
+import socket, sys, time
+port, out = int(sys.argv[1]), sys.argv[2]
+socks = []
+for host in ("127.0.0.2", "127.0.0.3"):
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.bind((host, port)); s.settimeout(0.2); socks.append((host, s))
+end = time.time() + 60
+with open(out, "a") as f:
+    while time.time() < end:
+        for host, s in socks:
+            try:
+                s.recv(64); f.write(host + "\n"); f.flush()
+            except OSError:
+                pass
+PY
+
+[05:50:57] verdict: Q2L = PASS (on loopback: the node anchor passes the node and drops the rest next to the router anchor; flushing it leaves the router anchor; pf stays on until the last of two tokens goes, then is as it was)
+[05:50:58] verdict: Q15 = PASS (kern.willshutdown exists (value now: 0))
