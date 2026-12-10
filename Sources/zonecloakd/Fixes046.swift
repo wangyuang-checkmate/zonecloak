@@ -1,0 +1,645 @@
+import Darwin
+import Foundation
+import SystemConfiguration
+import ZCCore
+import ZCMac
+
+// The other changes of 0.4.6 (workstream H), as the helper carries them out: Wi-Fi off while
+// protected, the SMB names of the generic name, the browsers' WebRTC policies, the Chrome country
+// reset, the take-back at a stop (`StopTakeBack`) and the undo list next to the record. What is
+// decided is ZCCore's (`WiFiPower`, `FixPlan`, `BrowserPolicy`, `ChromeCountryReset`,
+// `StopTakeBack`, `UndoList`, `HelperExec046`); here: reading as root (and as the user, for the
+// user's own preferences), recording before writing, writing with fixed argument lists, reading
+// again. The log has labels and counts only: never an interface's name, a computer name, a
+// domain's content or a country.
+//
+// [unverified] Everything in this file runs on macOS only and was written without a Mac at hand.
+
+// MARK: - Reading
+
+/// What a reading of the fixes' facts covers beyond 0.4.5's: only what a fix wanted or on record
+/// is about, so that no more processes run than before for a Mac that uses none of it.
+struct FixReadingExtras {
+    var wifi = false
+    var smb = false
+    /// The owner's account name, for the browsers' policies (read as the user); `nil`: not read.
+    var browserOwner: String?
+    var ownerHome: String?
+    /// The services' router advertisements (`FixFacts.NetworkService.ipv6RouterAdvertised`).
+    var routerAdvertised = false
+
+    static let none = FixReadingExtras()
+}
+
+extension FixReading {
+    /// The family of the Mac's model as read before, without reading it (`nil`: not read yet).
+    static func knownModelFamily() -> String?? { family }
+
+    /// Adds the readings of 0.4.6 to `facts`.
+    static func read046(into facts: inout FixFacts, extras: FixReadingExtras) {
+        if extras.wifi {
+            let wifi = wifiReading()
+            facts.wifiPower = wifi.power
+            facts.wiredUplink = wifi.wired
+        }
+        if extras.smb { facts.smbNames = smbNames() }
+        if let owner = extras.browserOwner {
+            facts.browserPolicies = browserPolicies(owner: owner, home: extras.ownerHome ?? "/var/empty")
+        }
+        if extras.routerAdvertised, let services = facts.networkServices { facts.networkServices = withRouterAdvertisements(services) }
+    }
+
+    /// Wi-Fi alone, for its own looks (`considerWiFiPower`) and the stop.
+    static func wifiFacts() -> FixFacts {
+        var facts = FixFacts(uplinkHasIPv4: false)
+        let wifi = wifiReading()
+        facts.wifiPower = wifi.power
+        facts.wiredUplink = wifi.wired
+        return facts
+    }
+
+    /// Each Wi-Fi interface's power (`networksetup -listallhardwareports`, `-getairportpower`) and
+    /// whether a wired physical service has an IPv4 address and a router (the dynamic store's
+    /// state of each enabled service). The wired network is not known when the Wi-Fi interfaces
+    /// are not: a Wi-Fi service must never be taken for a wired one.
+    static func wifiReading(timeout: Double = 20) -> (power: [String: Bool]?, wired: Bool?) {
+        let ports = Runner.run("/usr/sbin/networksetup", ["-listallhardwareports"], timeout: timeout)
+        let listed = ports.succeeded ? ports.output : nil
+        let power = HelperExec046.wifiPower(hardwarePorts: listed) { interface in
+            let result = Runner.run("/usr/sbin/networksetup", ["-getairportpower", interface], timeout: timeout)
+            return result.succeeded ? result.output : nil
+        }
+        guard let ports = listed, let store = LANReading.store(), let services = LANReading.orderedServices() else { return (power, nil) }
+        let wifi = Set(WiFiPower.interfaces(hardwarePorts: ports))
+        let uplinks = services.map { service -> HelperExec046.UplinkService in
+            let state = LANReading.value(store, "State:/Network/Service/\(service.id)/IPv4")
+            return HelperExec046.UplinkService(device: service.device, physical: EnvironmentParse.path(ofInterface: service.device) == .physical,
+                                               wifi: wifi.contains(service.device), ipv4Addresses: (state?["Addresses"] as? [String])?.count ?? 0,
+                                               router: (state?["Router"] as? String) != nil)
+        }
+        return (power, HelperExec046.wiredUplink(uplinks))
+    }
+
+    /// The SMB server's names (`defaults read` of the two keys, as root); `nil` unless both read.
+    static func smbNames(timeout: Double = 10) -> FixFacts.SMBNames? {
+        func read(_ key: String) -> FixValue? {
+            let result = Runner.run("/usr/bin/defaults", ["read", HelperFixes.smbServerPreferences, key], timeout: timeout)
+            return result.timedOut ? nil : HelperExec046.defaultsString(status: result.status, output: result.output, errors: result.errors)
+        }
+        return HelperExec046.smbNames(netBIOSName: read("NetBIOSName"), serverDescription: read("ServerDescription"))
+    }
+
+    /// Each physical service with IPv6 read, with whether a router advertisement holds for it: the
+    /// router of its IPv6 state, or an IPv6 server in its DNS state (`HelperExec046.routerAdvertised`).
+    /// Services are matched by name to the network preferences' (`LANReading.orderedServices`);
+    /// one that does not match is not read (`nil`).
+    static func withRouterAdvertisements(_ services: [FixFacts.NetworkService]) -> [FixFacts.NetworkService] {
+        let store = LANReading.store()
+        let known = LANReading.orderedServices() ?? []
+        return services.map { service in
+            guard service.physical, service.ipv6 != nil else { return service }
+            var out = service
+            guard let id = known.first(where: { $0.name == service.name })?.id else { return out }
+            let ipv6 = store.flatMap { LANReading.value($0, "State:/Network/Service/\(id)/IPv6") }
+            let dns = store.flatMap { LANReading.value($0, "State:/Network/Service/\(id)/DNS") }
+            out.ipv6RouterAdvertised = HelperExec046.routerAdvertised(storeRead: store != nil, ipv6Router: ipv6?["Router"] as? String,
+                                                                      dnsServers: dns?["ServerAddresses"] as? [String])
+            return out
+        }
+    }
+
+    // MARK: The browsers' policies
+
+    /// What the WebRTC fix is about: the browsers installed, Firefox's policy layers above the
+    /// user's, and the user-level values of the keys it writes, read as the owner
+    /// (`defaults export`, HOME the owner's). The mode is strict: the helper has no word of the
+    /// user's on a TUN client.
+    static func browserPolicies(owner: String, home: String) -> FixFacts.BrowserPolicies {
+        var installed: Set<HardenedBrowser> = []
+        for browser in BrowserPolicy.browsers where isInstalled(browser, home: home) { installed.insert(browser) }
+        var domains: [String: [String: PlistValue]?] = [:]
+        for domain in Set(BrowserPolicy.keysToRead.map(\.domain)) { domains[domain] = exportDomain(domain, owner: owner) }
+        return FixFacts.BrowserPolicies(installed: installed, firefoxLayers: firefoxLayers(owner: owner),
+                                        values: HelperExec046.policyValues(domains: domains), mode: .strict)
+    }
+
+    /// A browser's app in /Applications or the owner's ~/Applications, by its bundle's identifier.
+    static func isInstalled(_ browser: HardenedBrowser, home: String) -> Bool {
+        let name: String
+        switch browser {
+        case .chrome: name = "Google Chrome.app"
+        case .firefox: name = "Firefox.app"
+        case .edge: name = "Microsoft Edge.app"
+        }
+        return ["/Applications/" + name, home + "/Applications/" + name].contains { path in
+            RootFiles.bundleInfo(path).identifier == browser.bundleID
+        }
+    }
+
+    /// One domain of the owner's preferences: the keys the fix reads, as values the fix knows;
+    /// `nil` when it cannot be read, or one of those keys holds a value of another kind (a date,
+    /// data): nothing of the domain is then taken for absent. A domain that does not exist is
+    /// empty. [需核实: `defaults export` of a domain that does not exist; where it fails, `defaults
+    /// read` saying "does not exist" is taken for an empty one]
+    static func exportDomain(_ domain: String, owner: String) -> [String: PlistValue]? {
+        guard let arguments = HelperExec046.exportArguments(domain: domain, owner: owner) else { return nil }
+        let exported = Runner.run("/usr/bin/sudo", arguments, timeout: 20)
+        if exported.succeeded, let data = exported.output.data(using: .utf8),
+           let object = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil),
+           let dictionary = object as? [String: Any] {
+            var out: [String: PlistValue] = [:]
+            for key in BrowserPolicy.keysToRead where key.domain == domain {
+                guard let value = dictionary[key.key] else { continue }
+                guard let converted = PlistConvert.value(value) else { return nil }
+                out[key.key] = converted
+            }
+            return out
+        }
+        let read = Runner.run("/usr/bin/sudo", ["-H", "-u", owner, "/usr/bin/defaults", "read", domain], timeout: 20)
+        if !read.timedOut, read.status > 0, read.errors.contains("does not exist") { return [:] }
+        return nil
+    }
+
+    /// Firefox's policy layers above the user's: the system's (/Library/Preferences) and the
+    /// managed ones (/Library/Managed Preferences, the device's, then the owner's over them).
+    /// `nil` when a file that is there cannot be read.
+    static func firefoxLayers(owner: String) -> FirefoxPolicyLayers? {
+        let file = HardenedBrowser.firefox.domain + ".plist"
+        guard let system = layerFile("/Library/Preferences/" + file),
+              let device = layerFile("/Library/Managed Preferences/" + file),
+              let user = layerFile("/Library/Managed Preferences/" + owner + "/" + file) else { return nil }
+        let managed = device.merging(user) { _, mine in mine }
+        func pick(_ found: [String: PlistValue]) -> [String: PlistValue] { found.filter { Adapters.firefoxLayerKeys.contains($0.key) } }
+        return FirefoxPolicyLayers(system: pick(system), managed: pick(managed))
+    }
+
+    /// One layer's file: `[:]` when it is not there, `nil` when it cannot be read (a link, too
+    /// large, no property list, a value of the keys that matter of a kind not known).
+    private static func layerFile(_ path: String) -> [String: PlistValue]? {
+        var info = Darwin.stat()
+        if lstat(path, &info) != 0 { return errno == ENOENT ? [:] : nil }
+        let descriptor = open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+        guard descriptor >= 0 else { return nil }
+        defer { close(descriptor) }
+        guard fstat(descriptor, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG, info.st_size <= off_t(RootFiles.maxBytes),
+              let data = RootFiles.readAll(descriptor, limit: RootFiles.maxBytes),
+              let object = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil),
+              let dictionary = object as? [String: Any] else { return nil }
+        var out: [String: PlistValue] = [:]
+        for key in Adapters.firefoxLayerKeys {
+            guard let value = dictionary[key] else { continue }
+            guard let converted = PlistConvert.value(value) else { return nil }
+            out[key] = converted
+        }
+        return out
+    }
+
+    /// One step of the fixes: a browser policy as the owner (`BrowserPolicy.command`, `HelperFixes`
+    /// has none for it), everything else as `HelperFixes.command` says.
+    static func execute046(_ step: FixStep, owner: String?, log: HelperLog, timeout: Double = 30) -> Bool {
+        if case .browserPolicy = step.target {
+            guard let owner = owner, let command = BrowserPolicy.command(for: step, owner: owner) else { return false }
+            return execute(command, log: log, timeout: timeout)
+        }
+        guard let command = HelperFixes.command(for: step) else { return false }
+        return execute(command, log: log, timeout: timeout)
+    }
+}
+
+/// Foundation's property list objects as `PlistValue`; `nil` for a kind it has none for (data,
+/// a date).
+enum PlistConvert {
+    static func value(_ object: Any) -> PlistValue? {
+        if let text = object as? String { return .string(text) }
+        if let number = object as? NSNumber {
+            if CFGetTypeID(number as CFTypeRef) == CFBooleanGetTypeID() { return .bool(number.boolValue) }
+            if CFNumberIsFloatType(number as CFNumber) { return .double(number.doubleValue) }
+            return .int(number.intValue)
+        }
+        if let list = object as? [Any] {
+            var out: [PlistValue] = []
+            for item in list {
+                guard let value = value(item) else { return nil }
+                out.append(value)
+            }
+            return .array(out)
+        }
+        if let dictionary = object as? [String: Any] {
+            var out: [String: PlistValue] = [:]
+            for (key, item) in dictionary {
+                guard let value = value(item) else { return nil }
+                out[key] = value
+            }
+            return .dict(out)
+        }
+        return nil
+    }
+}
+
+/// The app's hidden `browser-prefs` subcommand, run as the owner (Chrome's Local State is a file
+/// of the user's: root never edits it).
+enum BrowserPrefsCall {
+    /// Whether Chrome runs as the owner (`HelperExec046.chromeRunning`); `nil` when not known.
+    static func chromeRunning(owner: uid_t) -> Bool? {
+        guard let table = ProcessTable.list() else { return nil }
+        let processes = table.filter { $0.uid == owner }.map { (uid: UInt32($0.uid), path: ProcessTable.path($0.pid)) }
+        return HelperExec046.chromeRunning(processes: processes, owner: UInt32(owner))
+    }
+
+    /// One action; `nil` when it could not be run or its answer does not read. The app's binary
+    /// must be root's, no link and not writable by others: the helper starts it.
+    static func run(_ action: BrowserPrefsAction, values: [String: ChromeCountryValue] = [:], owner: String,
+                    timeout: Double = 20) -> BrowserPrefsResponse? {
+        guard let arguments = HelperExec046.browserPrefsArguments(action: action, owner: owner),
+              let binary = RootFiles.ownership(HelperNames.appExecutable), binary.uid == 0, !binary.isSymbolicLink,
+              (binary.mode & 0o022) == 0 else { return nil }
+        let request = BrowserPrefsRequest(action: action, values: values)
+        let result = Runner.run("/usr/bin/sudo", arguments, timeout: timeout, input: Data(request.encoded()))
+        guard !result.timedOut else { return nil }
+        return HelperExec046.browserPrefsResponse(output: result.output)
+    }
+}
+
+// MARK: - The helper's side
+
+extension Helper {
+    /// The owner's account name; `nil` without an owner, or for one that cannot be found.
+    static func accountName(of uid: uid_t) -> String? {
+        guard uid != 0, let entry = getpwuid(uid), let name = entry.pointee.pw_name else { return nil }
+        return String(cString: name)
+    }
+
+    /// What the fixes' readings cover beyond 0.4.5's, as the fixes and the record stand. On the
+    /// core queue.
+    func fixReadingExtras() -> FixReadingExtras {
+        dispatchPrecondition(condition: .onQueue(core))
+        let originals = record.originals
+        var extras = FixReadingExtras()
+        extras.wifi = fixState.isWanted(.wifiOffWhileProtected) || !originals.wifiPower.isEmpty
+        extras.smb = fixState.isWanted(.genericComputerName) || originals.smbNetBIOSName != nil || originals.smbServerDescription != nil
+            || originals.computerName != nil || originals.localHostName != nil
+        if fixState.isWanted(.browserWebRTCPolicy) || !originals.browserPolicies.isEmpty {
+            extras.browserOwner = Helper.accountName(of: owner)
+            extras.ownerHome = ownerHome
+        }
+        extras.routerAdvertised = fixState.isWanted(.ipv6OffOnPhysical)
+        return extras
+    }
+
+    /// Takes back these targets of these fixes, three-way (`FixPlan.restore` over the record the
+    /// originals give): each that still holds the helper's value gets its original; those back as
+    /// they were and those somebody changed since (theirs) are forgotten once the steps are made
+    /// (`StopTakeBack.forgettable`); one that cannot be read stays on record. `inline`: on the
+    /// core queue (the stop), else off it. Returns the settings put back and those left.
+    @discardableResult
+    func takeBack046(fixes: Set<FixID>, only: (FixTarget) -> Bool, owner: String?, inline: Bool, timeout: Double = 30,
+                     read: () -> FixFacts) -> (done: Int, left: Int) {
+        func onCore<T>(_ body: () -> T) -> T { inline ? body() : core.sync(execute: body) }
+        var current = read()
+        let fixRecord = onCore { () -> FixRecord in HelperFixes.fixRecord(originals: record.originals, current: current) }
+        let plan = FixPlan.restore(record: fixRecord, current: current, fixes: fixes)
+        var done = 0
+        for step in plan.steps where only(step.target) {
+            if FixReading.execute046(step, owner: owner, log: log, timeout: timeout) { done += 1 }
+        }
+        if done > 0 { current = read() }
+        let after = FixPlan.restore(record: fixRecord, current: current, fixes: fixes)
+        let forget = StopTakeBack.forgettable(after).filter(only)
+        let theirs = after.conflicts.filter { only($0.target) }.count
+        onCore { () -> Void in
+            guard !forget.isEmpty else { return }
+            HelperFixes.forget(forget, remaining: fixRecord, in: &record.originals)
+            saveRecord()
+        }
+        if theirs > 0 { log.write("\(theirs) setting(s) changed by somebody since: left as the user set it") }
+        let left = after.steps.filter { only($0.target) }.count + after.unreadable.filter(only).count
+        return (done, left)
+    }
+
+    // MARK: Wi-Fi off while protected
+
+    var wifiPowerConcerned: Bool {
+        fixState.isWanted(.wifiOffWhileProtected) || !record.originals.wifiPower.isEmpty || record.originals.unknownItems["wifiPower"] != nil
+    }
+
+    /// A look, on the fixes queue: at every reading of the environment, when protection is
+    /// switched and when an administrator chooses the fixes. One asked for meanwhile follows it.
+    func considerWiFiPower(_ why: String) {
+        dispatchPrecondition(condition: .onQueue(core))
+        guard mode == .daemon else { return }
+        guard wifiPowerConcerned else {
+            if fixState.status[.wifiOffWhileProtected] != nil {
+                fixState.status[.wifiOffWhileProtected] = nil
+                saveFixes()
+            }
+            wifiPowerWait = nil
+            wiredNetwork = nil
+            wifiPowerFailures = 0
+            lastWiFiPowerLine = nil
+            return
+        }
+        guard !wifiPowerRunning else {
+            wifiPowerAgain = true
+            return
+        }
+        wifiPowerRunning = true
+        fixesQueue.async { [self] in
+            let done = wifiPowerPass()
+            core.async {
+                self.wifiPowerRunning = false
+                self.finishWiFiPower(done)
+                if self.wifiPowerAgain {
+                    self.wifiPowerAgain = false
+                    self.considerWiFiPower("again")
+                }
+            }
+        }
+    }
+
+    /// One pass, on the fixes queue.
+    func wifiPowerPass() -> (decision: WiFiPowerDecision, wired: Bool?, line: String?) {
+        let facts = FixReading.wifiFacts()
+        let decision: WiFiPowerDecision = core.sync {
+            WiFiPower.decide(WiFiPowerInput(wanted: fixState.isWanted(.wifiOffWhileProtected), protectionEnabled: record.enabled, facts: facts,
+                                            onRecord: !record.originals.wifiPower.isEmpty,
+                                            laterVersion: record.originals.unknownItems["wifiPower"] != nil, probation: updateProbation))
+        }
+        switch decision {
+        case .apply(let interfaces):
+            let steps = WiFiPower.steps(facts).filter { step in
+                if case .wifiPower(let interface) = step.target { return interfaces.contains(interface) }
+                return false
+            }
+            // Record before write: each interface's power on disk before it goes off.
+            let doable: [FixStep] = core.sync {
+                let recorded = HelperFixes.keepOriginals(of: steps, facts: facts, in: &record.originals, at: now)
+                guard !recorded || saveRecord() else { return [] }
+                return HelperFixes.originalsKept(for: steps, in: record.originals)
+            }
+            var made = 0
+            for step in doable where FixReading.execute046(step, owner: nil, log: log) { made += 1 }
+            let after = FixReading.wifiFacts()
+            let ok = !doable.isEmpty && WiFiPower.steps(after).isEmpty
+            core.sync {
+                wifiPowerFailures = ok ? 0 : wifiPowerFailures + 1
+            }
+            return (ok ? .inEffect : decision, after.wiredUplink, "wifi-power: turned off \(made) of \(steps.count) interface(s)")
+        case .restore(let reason):
+            let back = takeBack046(fixes: [.wifiOffWhileProtected], only: Helper.isWiFiTarget, owner: nil, inline: false) { FixReading.wifiFacts() }
+            core.sync { wifiPowerFailures = 0 }
+            return (decision, facts.wiredUplink, "wifi-power: restored (\(reason.rawValue)): \(back.done) back" + (back.left > 0 ? ", \(back.left) kept" : ""))
+        case .inEffect, .wait:
+            return (decision, facts.wiredUplink, nil)
+        }
+    }
+
+    static func isWiFiTarget(_ target: FixTarget) -> Bool {
+        if case .wifiPower = target { return true }
+        return false
+    }
+
+    static func isSMBTarget(_ target: FixTarget) -> Bool {
+        target == .smbNetBIOSName || target == .smbServerDescription
+    }
+
+    static func isBrowserPolicyTarget(_ target: FixTarget) -> Bool {
+        if case .browserPolicy = target { return true }
+        return false
+    }
+
+    func finishWiFiPower(_ done: (decision: WiFiPowerDecision, wired: Bool?, line: String?)) {
+        dispatchPrecondition(condition: .onQueue(core))
+        let status = WiFiPower.status(done.decision, wanted: fixState.isWanted(.wifiOffWhileProtected), failures: wifiPowerFailures)
+        if fixState.status[.wifiOffWhileProtected] != status {
+            fixState.status[.wifiOffWhileProtected] = status
+            saveFixes()
+        }
+        wifiPowerWait = WiFiPower.waitReason(done.decision)
+        wiredNetwork = done.wired
+        let line = done.line ?? "wifi-power: \(done.decision)"
+        if line != lastWiFiPowerLine {
+            log.write(line)
+            lastWiFiPowerLine = line
+        }
+    }
+
+    // MARK: netbiosd following the names
+
+    /// After a name was written (or written back), up to `HelperFixes.netbiosdFollow` seconds for
+    /// netbiosd to set the SMB names from it: until they read as derived from `generic` (`settled`
+    /// true for the fix), or no longer so (false, for its restore). Returns the last reading.
+    static func waitForNetbiosd(generic: String, derived: Bool) -> FixFacts.SMBNames? {
+        let deadline = Date().addingTimeInterval(HelperFixes.netbiosdFollow)
+        var last = FixReading.smbNames()
+        while Date() < deadline {
+            if let names = last {
+                let values = [names.netBIOSName, names.serverDescription].compactMap { $0 }
+                let ours = !values.isEmpty && values.allSatisfy { FixPlan.isSMBOurs($0, generic: generic) }
+                if ours == derived { return names }
+            }
+            usleep(1_000_000)
+            last = FixReading.smbNames()
+        }
+        return last
+    }
+
+    // MARK: The Chrome country reset
+
+    /// `AdminRequest.resetBrowserCountry`: refused while Chrome runs as the owner (or that cannot
+    /// be told), then read, the values found recorded and saved, then removed, each step by the
+    /// app's subcommand as the owner. Refused while a later version's item is on record.
+    func resetBrowserCountry(_ browser: CountryResetBrowser, completion: @escaping (Bool) -> Void) {
+        dispatchPrecondition(condition: .onQueue(core))
+        switch browser {
+        case .chrome: break
+        }
+        guard record.originals.unknownItems["browserCountry"] == nil, let name = Helper.accountName(of: owner) else {
+            log.write("chrome-country: no owner, or a later version's reset is on record: refused")
+            completion(false)
+            return
+        }
+        let uid = owner
+        fixesQueue.async { [self] in
+            let ok = resetChromeCountry(owner: name, uid: uid)
+            core.async { completion(ok) }
+        }
+    }
+
+    private func resetChromeCountry(owner name: String, uid: uid_t) -> Bool {
+        guard ChromeCountryReset.decide(chromeRunning: BrowserPrefsCall.chromeRunning(owner: uid)) == .readRecordRemove else {
+            log.write("chrome-country: Chrome runs, or that could not be told: refused")
+            return false
+        }
+        guard let read = BrowserPrefsCall.run(.readChromeCountry, owner: name) else {
+            log.write("chrome-country: the subcommand gave no answer")
+            return false
+        }
+        switch read.outcome {
+        case .done: break
+        case .noFile: return true
+        case .unreadable, .chromeRunning, .notWritten:
+            log.write("chrome-country: read: \(read.outcome.rawValue)")
+            return false
+        }
+        // Record before write.
+        let saved: Bool = core.sync {
+            let entry = ChromeCountryReset.entryBeforeRemove(existing: record.originals.browserCountry, found: read.values, at: now)
+            guard entry != record.originals.browserCountry else { return true }
+            record.originals.browserCountry = entry
+            return saveRecord()
+        }
+        guard saved else {
+            log.write("chrome-country: the record could not be saved: nothing removed")
+            return false
+        }
+        guard !read.values.isEmpty else { return true }
+        let removed = BrowserPrefsCall.run(.removeChromeCountry, owner: name)
+        log.write("chrome-country: remove: \(removed?.outcome.rawValue ?? "no answer") (\(removed?.values.count ?? 0) key(s))")
+        return removed?.outcome == .done
+    }
+
+    /// Puts the recorded keys back, each only while it is absent (`ChromeCountryReset.restore`),
+    /// and forgets the entry once nothing is left to put back. Returns whether nothing of it is
+    /// left on record. `inline`: on the core queue (the stop), else off it.
+    func restoreChromeCountry(inline: Bool, timeout: Double = 20) -> Bool {
+        func onCore<T>(_ body: () -> T) -> T { inline ? body() : core.sync(execute: body) }
+        guard let entry = onCore({ () -> BrowserCountryEntry? in record.originals.browserCountry }) else { return true }
+        let uid = onCore { () -> uid_t in owner }
+        guard let name = Helper.accountName(of: uid) else { return false }
+        let running = BrowserPrefsCall.chromeRunning(owner: uid)
+        var current: [String: ChromeCountryValue]?
+        if running == false, let read = BrowserPrefsCall.run(.readChromeCountry, owner: name, timeout: timeout) {
+            switch read.outcome {
+            case .done: current = read.values
+            case .noFile:
+                // No Local State any more: nothing to put the values back into.
+                onCore { () -> Void in
+                    record.originals.browserCountry = nil
+                    saveRecord()
+                }
+                return true
+            case .unreadable, .chromeRunning, .notWritten: current = nil
+            }
+        }
+        var forget = false
+        switch ChromeCountryReset.restore(entry: entry, current: current, chromeRunning: running) {
+        case .putBack(let values):
+            let answer = BrowserPrefsCall.run(.restoreChromeCountry, values: values, owner: name, timeout: timeout)
+            forget = answer?.outcome == .done
+            log.write("chrome-country: put back: \(answer?.outcome.rawValue ?? "no answer") (\(answer?.restored.count ?? 0) key(s))")
+        case .nothingLeft:
+            forget = true
+        case .unreadable, .chromeRunning:
+            log.write("chrome-country: Chrome runs or Local State cannot be read: the values stay on record")
+        }
+        guard forget else { return false }
+        onCore { () -> Void in
+            record.originals.browserCountry = nil
+            saveRecord()
+        }
+        return true
+    }
+
+    // MARK: The stop
+
+    /// `kern.willshutdown` as `StopTakeBack.willShutdown` reads it; `nil` when it cannot be read.
+    /// [需核实: that the flag is an integer readable by sysctlbyname, and set while launchd sends
+    /// SIGTERM at a shutdown or a restart, on 15, 26 and 27]
+    static func willShutdown() -> Bool? {
+        var value: Int32 = 0
+        var size = MemoryLayout<Int32>.size
+        guard sysctlbyname("kern.willshutdown", &value, &size, nil, 0) == 0, size == MemoryLayout<Int32>.size else { return nil }
+        return StopTakeBack.willShutdown(sysctl: String(value))
+    }
+
+    /// At every stop, on the core queue (`stop`): the tunnel guard flushed; then, unless the Mac
+    /// shuts down or an update to 0.4.6 or later is under way (`StopTakeBack.items`), what only
+    /// 0.4.6 knows how to undo goes back, three-way: an older helper that starts next would never
+    /// undo it. The fixes stay wanted: the next 0.4.6 start applies them again. Wi-Fi never comes
+    /// back on at a shutdown. Short time limits: launchd waits for the end only so long.
+    func takeBackOnStop046() {
+        dispatchPrecondition(condition: .onQueue(core))
+        guard mode == .daemon else { return }
+        flushTunnelGuardOnStop()
+        let marker = Helper.readUpdateMarker()
+        let fresh = HelperUpdate.isFresh(marker, now: now) ? marker : nil
+        let items = StopTakeBack.items(marker: fresh, willShutdown: Helper.willShutdown())
+        guard items.count > 1 else { return }
+        var back: [String] = []
+        if items.contains(.wifiPower), !record.originals.wifiPower.isEmpty {
+            let result = takeBack046(fixes: [.wifiOffWhileProtected], only: Helper.isWiFiTarget, owner: nil, inline: true, timeout: 5) {
+                FixReading.wifiFacts()
+            }
+            back.append("wifi \(result.done)/\(result.done + result.left)")
+        }
+        if items.contains(.smbNames), record.originals.smbNetBIOSName != nil || record.originals.smbServerDescription != nil {
+            // The generic name says which values are the helper's: only from a reading already
+            // made (system_profiler is too slow for a stop). Without it they stay on record.
+            if case .some(let family) = FixReading.knownModelFamily() {
+                let result = takeBack046(fixes: [.genericComputerName], only: Helper.isSMBTarget, owner: nil, inline: true, timeout: 5) {
+                    var facts = FixFacts(uplinkHasIPv4: false, modelFamily: family)
+                    facts.smbNames = FixReading.smbNames(timeout: 5)
+                    return facts
+                }
+                back.append("smb \(result.done)/\(result.done + result.left)")
+            } else {
+                back.append("smb not read")
+            }
+        }
+        if items.contains(.browserPolicies), !record.originals.browserPolicies.isEmpty, let name = Helper.accountName(of: owner) {
+            let home = ownerHome
+            let result = takeBack046(fixes: [.browserWebRTCPolicy], only: Helper.isBrowserPolicyTarget, owner: name, inline: true, timeout: 5) {
+                var facts = FixFacts(uplinkHasIPv4: false)
+                facts.browserPolicies = FixReading.browserPolicies(owner: name, home: home)
+                return facts
+            }
+            back.append("browser policies \(result.done)/\(result.done + result.left)")
+        }
+        if items.contains(.browserCountry), record.originals.browserCountry != nil {
+            back.append(restoreChromeCountry(inline: true, timeout: 5) ? "chrome country back" : "chrome country kept")
+        }
+        if !back.isEmpty { log.write("stop: 0.4.6's changes taken back: " + back.joined(separator: ", ")) }
+    }
+
+    /// For the restore of everything, on the fixes queue, after no fix is wanted any more: the
+    /// tunnel guard, Wi-Fi (its own look's restore, as protection may still be on) and Chrome's
+    /// country. The SMB names and the browsers' policies go back with the other fixes
+    /// (`restoreFixes`). Returns the kinds not back.
+    func restore046() -> [String] {
+        var left: [String] = []
+        if restoreTunnelGuardForRestoreAll() { left.append("the tunnel guard") }
+        let wifiLeft = core.sync { !record.originals.wifiPower.isEmpty }
+        if wifiLeft {
+            takeBack046(fixes: [.wifiOffWhileProtected], only: Helper.isWiFiTarget, owner: nil, inline: false) { FixReading.wifiFacts() }
+            if core.sync(execute: { !record.originals.wifiPower.isEmpty }) { left.append("Wi-Fi power") }
+        }
+        if !restoreChromeCountry(inline: false) { left.append("Chrome's country") }
+        return left
+    }
+
+    // MARK: The undo list
+
+    /// After every save of the record: the undo list (`HelperExec046.undoText`) next to it, root
+    /// 0600, written in one rename without following a link (`RootFiles.write`); removed when it
+    /// has no line. The SMB lines need the generic name: until a reading of the fixes gave it,
+    /// a list with SMB originals on record is left as it is. A failure is logged and does not
+    /// fail the save.
+    func writeUndoList() {
+        let originals = record.originals
+        if undoGeneric == nil, originals.smbNetBIOSName != nil || originals.smbServerDescription != nil { return }
+        let text = HelperExec046.undoText(originals: originals, generic: undoGeneric, owner: owner == 0 ? nil : Int(owner))
+        if let last = lastUndoText, last == text { return }
+        let path = HelperNames.dataDirectory + "/undo-0.4.6.txt"
+        let ok: Bool
+        if let text = text {
+            ok = RootFiles.write(Data(text.utf8), to: path)
+        } else {
+            ok = unlink(path) == 0 || errno == ENOENT
+        }
+        if ok {
+            lastUndoText = .some(text)
+        } else {
+            log.write("the undo list could not be written")
+        }
+    }
+}
