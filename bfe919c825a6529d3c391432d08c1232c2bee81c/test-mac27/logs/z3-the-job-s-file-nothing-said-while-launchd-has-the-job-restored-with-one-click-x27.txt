@@ -1,0 +1,10 @@
+job-gone-moved: within 60 s, the Overview does not say the background job is missing, with its button:
+1:[Overview (2)] | Apps | Time Zone | Privacy Check | Settings
+2:# Overview
+4:~ attention: Choose Apps to Protect
+16:[Protect 4 Apps]
+job-missing: within 60 s, the Overview does not say the background job is missing, with its button:
+1:[Overview (2)] | Apps | Time Zone | Privacy Check | Settings
+2:# Overview
+4:~ attention: Choose Apps to Protect
+16:[Protect 4 Apps]

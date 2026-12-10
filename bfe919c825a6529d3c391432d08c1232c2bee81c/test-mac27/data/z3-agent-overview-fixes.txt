@@ -1,0 +1,17 @@
+[Overview] | Apps | Time Zone | Privacy Check | Settings
+# Overview
+
+~ connecting: Connecting to Helper…
+  This usually takes a few seconds.
+
+## Connection
+VPN location: Waiting for the helper
+VPN client: Not recognized
+> Details
+  State: Waiting for the helper
+  Mode: Not read yet
+  DNS mode: Unknown
+
+Privacy Fixes · 0 of 1 applied ›
+  [Pending] Region format follows VPN location
+    Applied once the country of your VPN location is known.

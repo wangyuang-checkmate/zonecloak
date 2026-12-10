@@ -1,0 +1,7 @@
+curl: (56) The requested URL returned error: 404
+curl: (56) The requested URL returned error: 404
+curl: (56) The requested URL returned error: 404
+curl: (56) The requested URL returned error: 404
+curl: (56) The requested URL returned error: 404
+curl: (56) The requested URL returned error: 404
+the installer of 0.4.4 could not be downloaded

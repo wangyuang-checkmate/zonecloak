@@ -1,0 +1,89 @@
+[17:13:43] step: z3: prepare: mihomo, the auth harness, the fixture (x27)
+[17:13:51] step: z3: the field's Mac: Location Services on, a person's computer name, no HostName (x27)
+[17:14:00] step: z3: the SMB names as netbiosd has them before install, kept in the work folder (x27)
+[17:14:20] step: z3: the released 0.4.4, with apps protected (x27)
+[17:14:36] step FAILED (1): z3: the released 0.4.4, with apps protected (x27)
+curl: (56) The requested URL returned error: 404
+curl: (56) The requested URL returned error: 404
+curl: (56) The requested URL returned error: 404
+curl: (56) The requested URL returned error: 404
+curl: (56) The requested URL returned error: 404
+curl: (56) The requested URL returned error: 404
+the installer of 0.4.4 could not be downloaded
+[17:14:36] step: z3: the released 0.4.4 updates itself to this build (x27)
+[17:14:59] step FAILED (1): z3: the released 0.4.4 updates itself to this build (x27)
+install: /Library/Application Support/dev.lumen.helper/INS@W1Ak0d: No such file or directory
+[17:14:59] step: z3: install (the README's pipe) (x27)
+[17:15:07] step: z3: after the update from 0.4.4 the helper protects the same apps (x27)
+[17:15:10] step FAILED (1): z3: after the update from 0.4.4 the helper protects the same apps (x27)
+the protected apps of 0.4.4 are not the helper's after the update
+[17:15:11] step: z3: every part installed as it should be (x27)
+[17:15:17] step: z3: the agent under launchd (H2-gui) (x27)
+[17:15:29] step: z3: the job switched off, then on again: the agent hands over, the advice goes (x27)
+[17:17:27] step FAILED (1): z3: the job switched off, then on again: the agent hands over, the advice goes (x27)
+with the job switched off, the window does not ask for Login Items:
+1:[Overview (2)] | Apps | Time Zone | Privacy Check | Settings
+2:# Overview
+16:[Protect 4 Apps]
+[17:17:27] step: z3: the job's file: nothing said while launchd has the job; restored with one click (x27)
+[17:21:10] step FAILED (1): z3: the job's file: nothing said while launchd has the job; restored with one click (x27)
+job-gone-moved: within 60 s, the Overview does not say the background job is missing, with its button:
+1:[Overview (2)] | Apps | Time Zone | Privacy Check | Settings
+2:# Overview
+4:~ attention: Choose Apps to Protect
+16:[Protect 4 Apps]
+job-missing: within 60 s, the Overview does not say the background job is missing, with its button:
+1:[Overview (2)] | Apps | Time Zone | Privacy Check | Settings
+2:# Overview
+4:~ attention: Choose Apps to Protect
+16:[Protect 4 Apps]
+[17:21:10] step: z3: the installed agent's item is in the menu bar (x27)
+[17:21:14] step: z3: the helper's self-test reaches the window (x27)
+[17:21:14] step: z3: the fixes: Location Services off, the model's names (x27)
+[17:21:19] step: z3: the SMB names: personal ones written with the generic name off, recorded, the generic name's with it on (x27)
+[17:22:01] step: z3: ipconfig's Wi-Fi redaction with its verbose mode off (x27)
+[17:22:09] step: z3: the neutral network time server: a regional one replaced, and back with the fix off (x27)
+[17:23:20] step FAILED (1): z3: the neutral network time server: a regional one replaced, and back with the fix off (x27)
+after the update from 0.4.4 the helper wants a new fix by itself
+after the update from 0.4.4 the Overview does not offer the new fixes
+[17:23:21] step: z3: the router block: no NAT-PMP, PCP or SSDP to the router with it on, all with it off (x27)
+[17:23:42] step: z3: the kept lease: DHCP's details gone while online, renewed, given back at a stop and when off (x27)
+[17:24:10] step: z3: the browsers' WebRTC policies: set as the user, back as before with the fix off (x27)
+[17:24:17] step: z3: the Chrome country reset: the three keys gone, the rest of Local State kept (x27)
+[17:24:18] step: z3: the take-back at a bootout: policies back, SMB names and Chrome's reset left and on record; applied again once bootstrapped (x27)
+[17:24:54] step: z3: Wi-Fi off while protected on a Mac without Wi-Fi: it waits, nothing changes (x27)
+[17:25:00] step: z3: no DNS probe goes to a server outside the tunnel (x27)
+[17:26:22] step: z3: a VPN: a node and a client core with TUN (x27)
+[17:26:24] step: z3: the exit is confirmed through the node and the zone follows (x27)
+[17:26:39] step: z3: the preferred languages' regions follow the exit (x27)
+[17:26:42] step: z3: the Mac's region follows the exit: the kext in the app, its load recorded, region-info back when off (x27)
+[17:26:51] step: z3: the tunnel guard: blocks outside the tunnel, paused, dropped with the tunnel, revoked unconfirmed, off as before (x27)
+[17:29:31] step: z3: the protected apps run while the lock is clear (x27)
+[17:29:48] step: z3: the core stops: frozen within 1 s (x27)
+[17:29:49] step: z3: a protected app opened during the freeze is stopped (x27)
+[17:29:50] step: z3: the core comes back: running once confirmed (x27)
+[17:30:06] step: z3: the node changes: frozen until confirmed (x27)
+[17:30:11] step: z3: the session ends: running; it resumes: frozen (x27)
+[17:30:27] step: z3: the DNS on this Mac's loopback, fake-IP: running, the exit confirmed (x27)
+[17:30:41] step: z3: System DNS follows the VPN: off changes nothing, in effect through the client, put back exactly when the tunnel drops (x27)
+[17:34:08] step: z3: update: archives, a stand-in for GitHub, the helper's test trust (x27)
+[17:34:19] step: z3: update refused: a tampered archive, and no Terminal command for it (x27)
+[17:34:25] step: z3: update refused: the bundle of another artifact (x27)
+[17:34:27] step: z3: update refused: an older and a development build under a newer release's name (x27)
+[17:34:36] step: z3: update refused for a broken signature alone: the envelope's key, its payload, the certificate's issuer (x27)
+[17:34:42] step: z3: update refused while staging: a link, a file of root's, a second name, the folder behind a link (x27)
+[17:34:58] step: z3: update: checked, downloaded, verified, swapped, the apps frozen throughout (x27)
+[17:35:42] step: z3: update: an older version and a development build are not installed (x27)
+[17:36:17] step: z3: update: a new helper that does not start is rolled back (x27)
+[17:37:08] step: z3: update refused: a download redirected to a host not on the list (x27)
+[17:37:11] step: z3: update: the test trust and the stand-in for GitHub are gone (x27)
+[17:38:03] step: z3: Mullvad 2026.6 from its own installer: a root daemon in a root app (x27)
+[17:38:27] step: z3: Mullvad disconnected: recognised, frozen, its advice and the self-test's block (x27)
+[17:38:37] step: z3: Mullvad disconnected: its DNS is not counted as through the VPN (x27)
+[17:38:39] step: z3: Mullvad in its error state: frozen, the window says it blocks the network (x27)
+[17:38:44] step: z3: Mullvad uninstalled; the run's own VPN back (x27)
+[17:39:05] step: z3: the administrator's approval, measured (H1-auth) (x27)
+[17:39:14] skip: z3: the agent's own administrator path (x27) (a real click only; the helper's side is measured by the H1-auth step)
+[17:39:14] step: z3: uninstall: the zone is back, nothing is left (x27)
+[17:40:24] step: z3: uninstall put Location Services and the names back (x27)
+[17:40:25] verdict: Z3 = FAIL (see the z3 steps)
