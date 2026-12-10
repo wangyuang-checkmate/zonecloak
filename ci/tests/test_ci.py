@@ -5060,7 +5060,7 @@ class Z3PrivTests(unittest.TestCase):
                    "before", "anchor", "back", "again", "word", "wired", "dropped", "passed", "refs_before", "refs_on",
                    "word_paused", "word_down", "word_back", "took", "word_revoked", "bad", "settled", "loaded", "priv_helper_lost",
                    "held_back", "held", "kept", "restores", "smb_again", "booted", "written", "generic", "recorded_again",
-                   "forgotten"}
+                   "forgotten", "nb_seen", "sd_seen"}
         lines = self.priv.replace("\\\n", " ").splitlines()
         facts = [line for line in lines if re.match(r"\s*z3_fact ", line)]
         self.assertGreaterEqual(len(facts), 8)
@@ -5162,12 +5162,14 @@ class Z3PrivTests(unittest.TestCase):
         (`stop`): "back" puts back what the record says and forgets it (deleting a key on record as
         not set), "delete" deletes both keys, "blip" deletes NetBIOSName and has netbiosd fill it
         with the record's value two seconds later, "netbiosd" has netbiosd derive both keys of the
-        restored field name first and the helper write the record's values two seconds later
-        ("netbiosdOnly": the derivation stays), "inbootout" deletes NetBIOSName and fills it with
+        field computer name while the computer name stays the generic one (the stop does not put
+        the names back) and the helper write the record's values two seconds later, "namesBack"
+        does the same with the computer name put back to the field's first ("namesBackOnly": the
+        derivation stays), "inbootout" deletes NetBIOSName and fills it with
         the record's value again before launchctl bootout returns, the old pid gone with the
         bootout (exits_after 0), "refused" fails the bootout and leaves the old helper running.
         The new helper's first run (when its status says
-        the fixes apply): "generic" writes the helper's forms, "flip" writes them and changes
+        the fixes apply): "generic" writes the helper's forms (and the generic computer name), "flip" writes them and changes
         NetBIOSName to another value 5 s later, "none" writes nothing; with `rerecord` it records the
         keys it found as originals; with `silent` it does not answer. The policies and Chrome's
         keys behave. The old helper exits `exits_after` seconds after the bootout (its stop runs at
@@ -5193,8 +5195,10 @@ def put(path, text):
 record = json.load(open(os.path.join(w, "record.json")))
 o = record.get("originals", {})
 mode = open(os.path.join(w, "stop")).read()
-# netbiosd's own forms of the restored field name (Jane Appleseed's MacBook Pro).
+# netbiosd's own forms of the field computer name (Jane Appleseed's MacBook Pro).
 derived = {"NetBIOSName": "value:Jane-Appleseeds", "ServerDescription": "value:Jane Appleseed's MacBook Pro"}
+if mode in ("namesBack", "namesBackOnly"):
+    put(os.path.join(w, "computer"), "Jane Appleseed's MacBook Pro\\n")
 for key in ("NetBIOSName", "ServerDescription"):
     e = o.pop("smb" + key, None)
     path = os.path.join(w, "smb-" + key)
@@ -5202,11 +5206,11 @@ for key in ("NetBIOSName", "ServerDescription"):
     if mode == "delete" or deleted or (isinstance(e, dict) and not isinstance(e.get("value"), str)):
         if os.path.exists(path):
             os.remove(path)
-    elif mode in ("netbiosd", "netbiosdOnly"):
+    elif mode in ("netbiosd", "namesBack", "namesBackOnly"):
         put(path, derived[key] + "\\n")
     elif isinstance(e, dict):
         put(path, "value:" + e["value"] + "\\n")
-    if isinstance(e, dict) and isinstance(e.get("value"), str) and (deleted or mode == "netbiosd"):
+    if isinstance(e, dict) and isinstance(e.get("value"), str) and (deleted or mode in ("netbiosd", "namesBack")):
         put(os.path.join(w, "refill-" + key), "value:" + e["value"] + "\\n")
 put(os.path.join(w, "record.json"), json.dumps(record))
 PY
@@ -5243,7 +5247,8 @@ json.dump(record, open(os.path.join(w, "record.json"), "w"))
 PY
   fi
   case "$(cat "$world/reapply")" in
-    generic | flip) echo value:MACBOOK-PRO >"$world/smb-NetBIOSName"; echo "value:MacBook Pro" >"$world/smb-ServerDescription" ;;
+    generic | flip) echo value:MACBOOK-PRO >"$world/smb-NetBIOSName"; echo "value:MacBook Pro" >"$world/smb-ServerDescription"
+      echo "MacBook Pro" >"$world/computer" ;;
   esac
   [ "$(cat "$world/reapply")" != flip ] || later 5 NetBIOSName value:SOMEONE-ELSE
 }'''
@@ -5364,23 +5369,23 @@ PY
         self.assertLess(body.index("priv_smb_back 15"), body.index('priv_policy_same "$work/priv-policy-pristine.json"'))
         self.assertLess(body.index("priv_smb_back 15"), body.index("priv_local_state back"))
 
-    def smb_window(self, work, world):
-        """priv_smb_once and priv_smb_back against the stand-in Mac, the field's names restored."""
+    def smb_window(self, work, world, computer=None):
+        """priv_smb_once and priv_smb_back against the stand-in Mac, the computer name as `computer`
+        (as the stand-in has it by default: the generic one, as at a stop)."""
+        if computer is not None:
+            write(os.path.join(world, "computer"), computer + "\n")
         return self.WORLD + ('work="%s"' % work, 'world="%s"' % world, "field_computer=\"Jane Appleseed's MacBook Pro\"",
                              self.function(self.priv, "priv_smb_form"), self.function(self.priv, "priv_smb_once"),
                              self.function(self.priv, "priv_smb_back"))
 
-    def test_netbiosds_derivation_of_the_restored_name_is_a_wait_in_the_take_back_window(self):
-        # The stop restores the computer name first; netbiosd follows it, and only then does the
-        # helper write the record's SMB originals over netbiosd's derivation (R1). A reading of
-        # that derivation is on the way, like the key as before the bootout; absent, unreadable or
-        # anything else still ends the window at once.
+    def smb_once(self, computer):
+        """priv_smb_once for two readings of the keys, the take-back window's files in place."""
         work, world = self.world(self.HELPER_FORMS)
         for key, value in zip(("NetBIOSName", "ServerDescription"), self.WRITTEN):
             write(os.path.join(work, "priv-smb-expected-" + key), value + "\n")
         for key, value in zip(("NetBIOSName", "ServerDescription"), self.HELPER_FORMS):
             write(os.path.join(work, "priv-smb-prebootout-" + key), value + "\n")
-        window = self.smb_window(work, world)
+        window = self.smb_window(work, world, computer)
 
         def once(netbios, description):
             for key, value in (("NetBIOSName", netbios), ("ServerDescription", description)):
@@ -5391,9 +5396,17 @@ PY
                 else:
                     write(path, value + "\n")
             return self.bash(*window + ("priv_smb_once",)).strip()
+        return once, window, world
 
-        for derived in ("value:Jane Appleseed's MacBook Pro", "value:Jane Appleseed's MacBook Pro (2)", "value:Jane-Appleseeds",
-                        "value:JANE-APPLESEEDS-2"):
+    DERIVED = ("value:Jane Appleseed's MacBook Pro", "value:Jane Appleseed's MacBook Pro (2)", "value:Jane-Appleseeds", "value:JANE-APPLESEEDS-2")
+
+    def test_netbiosds_derivation_of_the_field_name_is_a_wait_only_while_the_computer_name_is_the_fields(self):
+        # Where something put the computer name back to the field's, netbiosd follows it, and the
+        # record's SMB originals are written over its derivation: a reading of that derivation is
+        # on the way, like the key as before the bootout; absent, unreadable or anything else
+        # still ends the window at once.
+        once, window, world = self.smb_once("Jane Appleseed's MacBook Pro")
+        for derived in self.DERIVED:
             self.assertEqual(once(self.WRITTEN[0], derived), "wait", derived)
         self.assertEqual(once("value:Jane-Appleseeds", self.WRITTEN[1]), "wait")
         self.assertEqual(once("value:jane-appleseeds", "value:Jane Appleseed's MacBook Pro"), "wait")
@@ -5414,19 +5427,61 @@ PY
                 os.remove(os.path.join(world, name))
         once("value:Jane-Appleseeds", "value:Jane Appleseed's MacBook Pro")
         self.assertEqual(self.bash(*window + ("priv_smb_back 5",)).strip(), "late")
-        # The whole take-back: netbiosd's derivation first, the record's values two seconds later.
-        out, after, _ = self.takeback(self.written_originals(), stop="netbiosd")
+        # The whole take-back, the names put back first: netbiosd's derivation, the record's values
+        # two seconds later.
+        out, after, _ = self.takeback(self.written_originals(), stop="namesBack")
         self.assertIn("RC=0", out, out)
         self.assertIn("smb:=true", out)
         self.assertIn("smbKept:=true", out)
-        out, after, _ = self.takeback(self.written_originals(), stop="netbiosd", exits_after=4)
+        out, after, _ = self.takeback(self.written_originals(), stop="namesBack", exits_after=4)
         self.assertIn("RC=0", out, out)
         self.assertIn("smb:=true", out)
         # The derivation stays: late, not a deletion.
-        out, after, _ = self.takeback(self.written_originals(), stop="netbiosdOnly")
+        out, after, _ = self.takeback(self.written_originals(), stop="namesBackOnly")
         self.assertIn("RC=1", out, out)
         self.assertIn("after the bootout the SMB names are not as the record's originals say within 15 s", out)
         self.assertIn("smbKept:=true", out)
+
+    def test_the_field_names_derivation_while_the_name_is_generic_is_a_change_at_a_stop(self):
+        # The stop's take-back does not put the computer names back: at a stop the keys go from the
+        # generic name's forms straight to the record's originals. A form of the field's name while
+        # the computer name still reads as the generic one is no netbiosd following a restore, and
+        # ends the window at once.
+        once, window, world = self.smb_once("MacBook Pro")
+        for derived in self.DERIVED:
+            self.assertEqual(once(self.WRITTEN[0], derived), "other ServerDescription", derived)
+        self.assertEqual(once("value:Jane-Appleseeds", self.WRITTEN[1]), "other NetBIOSName")
+        self.assertEqual(once("value:jane-appleseeds", "value:Jane Appleseed's MacBook Pro"), "other NetBIOSName")
+        # As before the bootout, or as expected: unchanged.
+        self.assertEqual(once(self.HELPER_FORMS[0], self.WRITTEN[1]), "wait")
+        self.assertEqual(once(self.WRITTEN[0], self.WRITTEN[1]), "ok")
+        # Judged by the computer name at each reading: the same keys wait once it reads the field's.
+        once(self.WRITTEN[0], "value:Jane Appleseed's MacBook Pro")
+        write(os.path.join(world, "computer"), "Jane Appleseed's MacBook Pro\n")
+        self.assertEqual(self.bash(*window + ("priv_smb_once",)).strip(), "wait")
+        write(os.path.join(world, "computer"), "MacBook Pro\n")
+        self.assertEqual(self.bash(*window + ("priv_smb_once",)).strip(), "other ServerDescription")
+        # A computer name that cannot be read is not the field's.
+        os.remove(os.path.join(world, "computer"))
+        self.assertEqual(self.bash(*window + ("priv_smb_once",)).strip(), "other ServerDescription")
+        # The whole take-back: the derivation of the field's name with the generic name in place
+        # fails it at once, even with the record's values written two seconds later.
+        out, after, _ = self.takeback(self.written_originals(), stop="netbiosd")
+        self.assertIn("RC=1", out, out)
+        self.assertIn("smb:=false", out)
+        self.assertIn("smbKept:=false", out)
+        self.assertIn("neither as before the bootout nor as the record's original", out)
+        # The stop as it is: straight from the generic name's forms to the record's originals.
+        out, after, _ = self.takeback(self.written_originals(), stop="back")
+        self.assertIn("RC=0", out, out)
+        self.assertIn("smb:=true", out)
+        # The script's own words: the allowance only while the computer name is the field's.
+        body = self.function(self.priv, "priv_smb_once")
+        self.assertIn('&& { [ "$(name_value ComputerName)" != "$field_computer" ] \\\n'
+                      '              || [ "$(priv_smb_form "$field_computer" "$key" "$found")" = no ]; }; then', body)
+        # Read after the key: a derivation follows the name, never the other way round.
+        self.assertLess(body.index('found="$(priv_smb "$key")"'), body.index("name_value ComputerName"))
+        self.assertIn("the stop does not put the names back", self.priv[:self.priv.index("\npriv_anchor=")])
 
     def test_the_smb_keys_are_sampled_during_the_bootout_itself(self):
         # launchctl bootout returns only once the job is gone, and the stop runs while it waits: a
@@ -5506,7 +5561,9 @@ PY
         self.assertIn("bootstrapped:=true", out)
         self.assertIn("answeredAgain:=false", out)
 
-    def uninstalled(self, keys, on_record=True, released="0.4.4", read_before=True, events=()):
+    def uninstalled(self, keys, on_record=True, released="0.4.4", read_before=True, events=(), started=False):
+        """priv_left_after_uninstall against the stand-in Mac, the keys as `keys`; with `started` the
+        readings were started in the background at the uninstaller's end (priv_smb_seen_start)."""
         work, world = self.world(keys, computer="Jane Appleseed's MacBook Pro")
         write(os.path.join(work, "priv-generic-name"), "MacBook Pro\n")
         for key, value in zip(("NetBIOSName", "ServerDescription"), self.HELPER_FORMS):
@@ -5515,11 +5572,93 @@ PY
             'work="%s"' % work, 'world="%s"' % world, 'released="%s"' % released, "priv_smb_read=%s" % ("1" if read_before else '""'),
             "field_computer=\"Jane Appleseed's MacBook Pro\"", "priv_smb_written=1", "priv_smb_on_record=%s" % ("1" if on_record else '""'), 'priv_policy_read=""',
             'priv_chrome_reset=""', "priv_undo=/nowhere", "priv_anchor_lines() { echo 0; }",
-            'sudo() { [ "$1" = -n ] && shift; "$@"; }', self.lan_wait())
+            'sudo() { [ "$1" = -n ] && shift; "$@"; }', self.lan_wait(),
+            re.search(r"(?m)^priv_smb_seen_readings=.*$", self.priv).group(0),
+            re.search(r"(?m)^priv_smb_seen_pid=.*$", self.priv).group(0))
         names = ("priv_smb_as", "priv_smb_checkable", "priv_smb_form", "priv_smb_label", "priv_smb_after_uninstall",
-                 "priv_left_after_uninstall")
+                 "priv_smb_seen_after_uninstall", "priv_smb_seen_start", "priv_smb_seen_last", "priv_left_after_uninstall")
         return self.bash(*stubs + tuple(self.function(self.priv, name) for name in names) + tuple(events) +
-                         ('priv_left_after_uninstall; echo "RC=$?"',))
+                         (("priv_smb_seen_start",) if started else ()) + ('priv_left_after_uninstall; echo "RC=$?"',))
+
+    def test_after_the_uninstaller_the_smb_labels_are_read_every_2_s_for_20_s_and_the_last_judged(self):
+        # Run f4256be5: the uninstaller left both keys as netbiosd's derivation of the restored
+        # field name. Read once, "never written" and "written, then overwritten later" look the
+        # same: both keys' labels are read every 2 s for 20 s (11 readings), the sequence of each
+        # recorded in the fact (labels only), and the last reading judged.
+        def seen(out, key):
+            line = [one for one in out.splitlines() if one.startswith("FACT privSMB phase=uninstalled")][-1]
+            return line.split(key + "Seen=")[1].split(" ")[0].split(",")
+        # Written, then overwritten by netbiosd's derivation of the field name 6 readings in: the
+        # last reading fails it, and the sequence shows it was written first.
+        out = self.uninstalled(self.WRITTEN, events=('later 6 NetBIOSName "value:Jane-Appleseeds"',
+                                                     'later 6 ServerDescription "value:Jane Appleseed\'s MacBook Pro (2)"'))
+        self.assertIn("FACT privSMB phase=uninstalled netBIOSName=fieldName serverDescription=fieldName onRecord:=true", out)
+        self.assertEqual(seen(out, "netBIOSName"), ["written"] * 6 + ["fieldName"] * 5)
+        self.assertEqual(seen(out, "serverDescription"), ["written"] * 6 + ["fieldName"] * 5)
+        self.assertIn("RC=1", out)
+        self.assertIn("left: the SMB names are not the originals on record", out)
+        # Never written: netbiosd's derivation throughout.
+        out = self.uninstalled(("value:Jane-Appleseeds", "value:Jane Appleseed's MacBook Pro (2)"))
+        self.assertEqual(seen(out, "netBIOSName"), ["fieldName"] * 11)
+        self.assertIn("RC=1", out)
+        # Written late, and staying: the last reading passes, the sequence shows the way there.
+        out = self.uninstalled(self.HELPER_FORMS, events=('later 3 NetBIOSName "%s"' % self.WRITTEN[0],
+                                                         'later 4 ServerDescription "%s"' % self.WRITTEN[1]))
+        self.assertIn("netBIOSName=written serverDescription=written onRecord:=true", out)
+        self.assertEqual(seen(out, "netBIOSName"), ["unchanged"] * 3 + ["written"] * 8)
+        self.assertEqual(seen(out, "serverDescription"), ["unchanged"] * 4 + ["written"] * 7)
+        self.assertIn("RC=0", out)
+        # Nothing on record: the sequence is recorded all the same, and it is not checkable.
+        out = self.uninstalled(self.WRITTEN, on_record=False)
+        self.assertEqual(seen(out, "netBIOSName"), ["written"] * 11)
+        self.assertIn("onRecord:=false", out)
+        self.assertIn("RC=1", out)
+        # Labels only: nothing of the values in the facts.
+        for line in out.splitlines():
+            if line.startswith("FACT"):
+                self.assertNotIn("JANE", line.upper())
+                self.assertNotIn("MACBOOK", line.upper())
+        # 2 s apart, 11 readings: 20 s; the last reading is what is judged, not a wait for "written".
+        body = self.function(self.priv, "priv_smb_seen_after_uninstall")
+        self.assertIn("    [ \"$readings\" -eq 0 ] || sleep 2\n", body)
+        self.assertIn("priv_smb_seen_readings=11\n", self.priv)
+        left = self.function(self.priv, "priv_left_after_uninstall")
+        self.assertNotIn("lan_wait 15 ok priv_smb_as", left)
+        self.assertLess(left.index("priv_smb_seen_after_uninstall"), left.index('[ "$nb $sd" = "written written" ]'))
+
+    def test_the_smb_readings_start_in_the_background_at_the_uninstallers_end(self):
+        # Between the uninstaller's end and priv_left_after_uninstall come a 5 s pause, the DNS
+        # wait, the zone and launchd checks and the wait for the protected apps (tens of seconds):
+        # a key written and overwritten by netbiosd within them would read as never written. The
+        # readings start straight after the uninstaller returned, in the background, and
+        # priv_left_after_uninstall waits for them.
+        z3 = read(os.path.join(ROOT, "ci", "z3.sh"))
+        body = z3[z3.index("\nz3_uninstall() {"):]
+        body = body[:body.index("\n}\n")]
+        self.assertIn('  code=$?\n', body)
+        after = body[body.index('  code=$?\n'):]
+        self.assertLess(after.index("  priv_smb_seen_start\n"), after.index("  sleep 5\n"))
+        self.assertLess(after.index("  priv_smb_seen_start\n"), after.index("wait_dns 10 after-uninstall"))
+        self.assertLess(after.index("  priv_smb_seen_start\n"), after.index("  priv_left_after_uninstall || bad=1"))
+        start = self.function(self.priv, "priv_smb_seen_start")
+        self.assertIn("  priv_smb_seen_after_uninstall &\n  priv_smb_seen_pid=$!\n", start)
+        left = self.function(self.priv, "priv_left_after_uninstall")
+        self.assertIn('wait "$priv_smb_seen_pid"', left)
+        # Started at the uninstaller's end and overwritten 3 readings in: the sequence shows the
+        # written values first, and the last reading fails it.
+        out = self.uninstalled(self.WRITTEN, started=True, events=('later 3 NetBIOSName "value:Jane-Appleseeds"',
+                                                                  'later 3 ServerDescription "value:Jane Appleseed\'s MacBook Pro"'))
+        self.assertIn("netBIOSNameSeen=" + ",".join(["written"] * 3 + ["fieldName"] * 8) + " ", out)
+        self.assertIn("serverDescriptionSeen=" + ",".join(["written"] * 3 + ["pristine"] * 8), out)
+        self.assertIn("netBIOSName=fieldName serverDescription=pristine onRecord:=true", out)
+        self.assertIn("RC=1", out)
+        # Started, written late and staying: passes, and the readings are not taken twice.
+        out = self.uninstalled(self.HELPER_FORMS, started=True, events=('later 2 NetBIOSName "%s"' % self.WRITTEN[0],
+                                                                       'later 2 ServerDescription "%s"' % self.WRITTEN[1]))
+        self.assertIn("netBIOSNameSeen=" + ",".join(["unchanged"] * 2 + ["written"] * 9) + " ", out)
+        self.assertIn("RC=0", out)
+        # No SMB check ran: nothing started.
+        self.assertIn('[ -n "$priv_smb_on_record$priv_smb_read$priv_smb_written" ] || return 0', start)
 
     def test_the_uninstaller_puts_back_the_smb_names_on_record_whichever_version_came_before(self):
         # On record: the written values, exactly, after an update from 0.4.4 as after a fresh
