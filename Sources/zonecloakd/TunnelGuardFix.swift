@@ -50,7 +50,9 @@ final class TunnelWatchdog: @unchecked Sendable {
 
 // MARK: - The monotonic clock of the deadlines
 
-enum MonotonicClock {
+// An extension of the helper's own `MonotonicClock` (Helper.swift), not a second type of that name
+// in this module (0.4.6, after the third review: two would not compile).
+extension MonotonicClock {
     /// Seconds of `DispatchTime.uptimeNanoseconds`, the clock of the stop's and the write lock's
     /// deadlines (`ToolLimit`): never set back.
     static func seconds() -> Double { Double(DispatchTime.now().uptimeNanoseconds) / 1_000_000_000 }
@@ -82,6 +84,43 @@ final class PendingTunnelToken: @unchecked Sendable {
     func clear(_ value: String) {
         lock.lock()
         if token == value { token = nil }
+        lock.unlock()
+    }
+}
+
+/// pf's references a restore gave back whose entry the record still holds (0.4.6, after the third
+/// review of the macOS layer): a look's restore releases under the write lock, then reads pf again
+/// before its last step drops the token from the record. A stop in between must not release that
+/// value again (`TunnelGuard.tokensToRelease`): pf may have handed it to another tool meanwhile.
+/// Added under the write lock once `pfctl -X` succeeded; dropped once the record no longer holds
+/// the token. In memory only.
+final class ReleasedTunnelTokens: @unchecked Sendable {
+    private let lock = NSLock()
+    private var tokens: Set<String> = []
+
+    var current: Set<String> {
+        lock.lock()
+        defer { lock.unlock() }
+        return tokens
+    }
+
+    func insert(_ value: String) {
+        lock.lock()
+        tokens.insert(value)
+        lock.unlock()
+    }
+
+    /// Forgets `value`: `pfctl -E` handed it to the helper again, and it is the helper's own.
+    func remove(_ value: String) {
+        lock.lock()
+        tokens.remove(value)
+        lock.unlock()
+    }
+
+    /// Keeps only those the record still holds (`nil`: none).
+    func keep(only recorded: String?) {
+        lock.lock()
+        tokens = tokens.filter { $0 == recorded }
         lock.unlock()
     }
 }
@@ -238,11 +277,10 @@ extension Helper {
     func considerTunnelGuard(_ why: String) {
         dispatchPrecondition(condition: .onQueue(core))
         guard mode == .daemon else { return }
+        // Before anything else (0.4.6, after the third review): not wanted forgets what failed
+        // before, also with nothing on record, where the look ends right here.
+        TunnelGuard.noteLook(&tunnelGuardMemory, wanted: fixState.isWanted(.tunnelOutsideBlocked))
         guard tunnelGuardConcerned else {
-            // Not wanted with nothing on record (an earlier restore cleared the entry): what failed
-            // before is forgotten here too, so that turning the fix on again tries afresh rather
-            // than waiting out a hold (0.4.6, after the second review of the macOS layer).
-            if !fixState.isWanted(.tunnelOutsideBlocked) { TunnelGuard.noteNotWanted(&tunnelGuardMemory) }
             if fixState.status[.tunnelOutsideBlocked] != nil {
                 fixState.status[.tunnelOutsideBlocked] = nil
                 saveFixes()
@@ -296,7 +334,7 @@ extension Helper {
     func decideTunnelGuard(_ facts: TunnelGuardFacts, stopping: Bool) -> TunnelGuardDecision {
         dispatchPrecondition(condition: .onQueue(core))
         let wanted = fixState.isWanted(.tunnelOutsideBlocked)
-        if !wanted { TunnelGuard.noteNotWanted(&tunnelGuardMemory) }
+        TunnelGuard.noteLook(&tunnelGuardMemory, wanted: wanted)
         var confirmation = TunnelGuard.confirmation(tunnelGuardMemory, exitConfirmedAt: tunnelExitConfirmedAt, now: now)
         if confirmation == .confirmed {
             TunnelGuard.noteConfirmed(&tunnelGuardMemory)
@@ -345,6 +383,8 @@ extension Helper {
             if enable {
                 guard let t = limit.next() else { return ("tunnel-guard: out of time under the write lock: nothing written", false) }
                 guard let returned = PFControl.enable(timeout: t) else { return ("tunnel-guard: pf could not be enabled", false) }
+                // A value given back before and handed out again is this apply's own now.
+                releasedTunnelTokens.remove(returned)
                 pendingTunnelToken.set(returned)
                 token = returned
             }
@@ -359,8 +399,13 @@ extension Helper {
         // The reference on record now, the lock let go (also when the load failed: the next
         // restore gives it back).
         if let token = token {
+            // The earlier reference the new one replaces on record stays visible until it is given
+            // back (`earlierTunnelToken`, 0.4.6, after the third review): set in the same step as
+            // the swap, on the core queue, where the stop runs, so that the stop always finds it in
+            // one place or the other.
             let (earlier, recorded): (String?, Bool) = core.sync {
                 let old = record.originals.tunnelGuard?.token
+                if let old = old, old != token { earlierTunnelToken.set(old) }
                 record.originals.tunnelGuard?.token = token
                 return (old, record.originals.tunnelGuard?.token == token && saveRecord())
             }
@@ -369,16 +414,22 @@ extension Helper {
             } else {
                 log.write("tunnel-guard: the record could not be saved with pf's reference (kept in memory)")
             }
-            // A reference of an earlier apply that pf still lists: released once the new one is
-            // on record, under the write lock (never beside a restore's releases or the stop's),
-            // and only while the stop has not closed the gate.
-            if recorded, let old = earlier, old != token, facts.reading.tokens?.contains(old) == true {
-                let locked = tunnelWriteLock.lock(before: Date().addingTimeInterval(30))
-                if locked {
-                    if !tunnelWriteGate.isClosed, let t = TunnelGuard.lockedLimit(clock: MonotonicClock.seconds).next() {
-                        _ = PFControl.release(old, timeout: t)
+            // A reference of an earlier apply that pf still lists: released once the new one is on
+            // record, under the write lock (never beside a restore's releases or the stop's), and
+            // only while the stop has not closed the gate; otherwise the next restore or the stop
+            // gives it back. One pf did not list is no longer ZoneCloak's.
+            if let old = earlier, old != token {
+                if facts.reading.tokens?.contains(old) != true {
+                    earlierTunnelToken.clear(old)
+                } else if recorded {
+                    let locked = tunnelWriteLock.lock(before: Date().addingTimeInterval(30))
+                    if locked {
+                        if !tunnelWriteGate.isClosed, let t = TunnelGuard.lockedLimit(clock: MonotonicClock.seconds).next(),
+                           PFControl.release(old, timeout: t) {
+                            earlierTunnelToken.clear(old)
+                        }
+                        tunnelWriteLock.unlock()
                     }
-                    tunnelWriteLock.unlock()
                 }
             }
         }
@@ -402,7 +453,11 @@ extension Helper {
     /// out again would be another tool's). The lock is never held across a `core.sync`: the token on
     /// record is read before it is taken (only this queue's applies change it, and the stop, which
     /// ends the helper), the pending one inside it. `limit`: the time of each tool outside the
-    /// lock (the stop's: what is left of its budget; the flush at a stop always gets `stopFlush`).
+    /// lock (the stop's: what is left of its budget). At a stop (0.4.6, after the third review)
+    /// the flush, the reading of the references and each release get fixed times of their own
+    /// (`stopFlush`, `TunnelGuard.stopToolLimit`), never what is left of the budget: a reference
+    /// not on record yet would be lost with them. A reference given back is noted
+    /// (`releasedTunnelTokens`) until the record no longer holds it, and never released twice.
     func restoreTunnelGuard(_ reason: TunnelGuardRestoreReason, inline: Bool, limit: ToolLimit = .fixed(10)) -> String {
         func onCore<T>(_ body: () -> T) -> T { inline ? body() : core.sync(execute: body) }
         let token: String? = onCore { () -> String? in record.originals.tunnelGuard?.token }
@@ -415,33 +470,42 @@ extension Helper {
                 return "tunnel-guard: restore (\(reason.rawValue)): the helper is stopping: left to the stop"
             }
         }
-        let section = inline ? limit : TunnelGuard.lockedLimit(clock: MonotonicClock.seconds)
+        let section = inline ? TunnelGuard.stopToolLimit() : TunnelGuard.lockedLimit(clock: MonotonicClock.seconds)
         let pending = pendingTunnelToken.current
+        let earlier = earlierTunnelToken.current
         let flushTime: Double? = inline ? Helper.stopFlush : section.next()
         let flushed = flushTime.map { TunnelGuardReader.flush(timeout: $0) } ?? false
         var released = true
-        if token != nil || pending != nil {
+        if token != nil || pending != nil || earlier != nil {
             var listed: Set<String>?
             if let t = section.next() {
                 let references = Runner.run(TunnelGuardReader.pfctl, ["-s", "References"], timeout: t)
                 listed = references.succeeded ? RouterBlock.tokens(references: references.output) : nil
             }
             if listed == nil { released = false }
-            for one in TunnelGuard.tokensToRelease(recorded: token, pending: pending, listed: listed) {
+            for one in TunnelGuard.tokensToRelease(recorded: token, pending: pending, earlier: earlier, listed: listed,
+                                                   released: releasedTunnelTokens.current) {
                 if let t = section.next(), PFControl.release(one, timeout: t) {
+                    releasedTunnelTokens.insert(one)
                     if one == pending { pendingTunnelToken.clear(one) }
+                    if one == earlier { earlierTunnelToken.clear(one) }
                 } else {
                     released = false
                 }
             }
-            // A pending reference pf no longer lists was given back already (or a restart took it).
-            if let pending = pending, let listed = listed, !listed.contains(pending) { pendingTunnelToken.clear(pending) }
+            // One pf no longer lists was given back already (or a restart took it).
+            if let listed = listed {
+                if let pending = pending, !listed.contains(pending) { pendingTunnelToken.clear(pending) }
+                if let earlier = earlier, !listed.contains(earlier) { earlierTunnelToken.clear(earlier) }
+            }
         }
         if locked { tunnelWriteLock.unlock() }
-        // What pf holds now; not read (out of the stop's time) is not taken for empty.
+        // What pf holds now; not read (out of the stop's time) is not taken for empty. The token
+        // this restore gave back is gone, whatever pf lists now (a value it lists again is another
+        // tool's).
         let after = TunnelGuardReader.pf(limit: limit)
         let empty = after.loaded?.isEmpty == true
-        let tokenGone = token.map { after.tokens?.contains($0) == false } ?? true
+        let tokenGone = TunnelGuard.tokenGone(token, listedAfter: after.tokens, released: releasedTunnelTokens.current)
         onCore { () -> Void in
             if empty && tokenGone {
                 let next = TunnelGuard.entryAfterRestore(record.originals.tunnelGuard, now: now)
@@ -450,6 +514,8 @@ extension Helper {
                     saveRecord()
                 }
             }
+            // Given back and no longer on record: nothing left to keep apart.
+            releasedTunnelTokens.keep(only: record.originals.tunnelGuard?.token)
         }
         return "tunnel-guard: restored (\(reason.rawValue))" + (flushed ? "" : " flushFailed") + (released ? "" : " releaseFailed")
             + (empty && tokenGone ? "" : " kept")
@@ -538,6 +604,22 @@ extension Helper {
         watchdogTimer = timer
     }
 
+    /// The first thing a stop does (0.4.6, after the third review of the macOS layer), before the
+    /// thaw and the lease's and the DNS fix's restores, which may take most of launchd's time: the
+    /// gate closed (no rule is loaded from here on) and the anchor flushed, without the write lock
+    /// and without the record (a flush is idempotent), so that no rule outlives a helper launchd
+    /// kills later in its stop. The locked restore follows (`flushTunnelGuardOnStop`): it flushes
+    /// again (for a load under way now) and gives pf's references back.
+    func closeTunnelGuardAtStop() {
+        dispatchPrecondition(condition: .onQueue(core))
+        guard mode == .daemon else { return }
+        tunnelWriteGate.close()
+        watchdogTimer?.cancel()
+        watchdogTimer = nil
+        let flushed = TunnelGuardReader.flush(timeout: Helper.stopFlush)
+        log.write("tunnel-guard: closed at the stop" + (flushed ? "" : " (the flush failed)"))
+    }
+
     /// At every stop, on the core queue: no rule is loaded from here on, and the anchor is flushed
     /// with pf's reference given back (`TunnelGuard.decide` with `stopping`: rules must never
     /// outlive the helper's watch). Always flushed, whatever the record says: a helper that died
@@ -546,8 +628,11 @@ extension Helper {
     /// The stop waits `TunnelGuard.stopLockWait` for the write lock: longer than pf's writes under
     /// it may take, a killed tool's end included (`TunnelGuard.lockedLimit`), so that no pfctl an
     /// apply or a look's restore started can commit after this flush, or release a reference this
-    /// restore releases too. The flush always gets `stopFlush`; every other tool what is left of
-    /// the stop's budget (`limit`, `StopTakeBack.limit`).
+    /// restore releases too. Without the lock (a tool stuck in the kernel past its kill), only the
+    /// anchor is flushed: no reference is released beside a holder that may release it too, and
+    /// those on record stay for the next start. The flush, the reading of the references and the
+    /// releases get fixed times of their own; the reading after them what is left of the stop's
+    /// budget (`limit`, `StopTakeBack.limit`).
     func flushTunnelGuardOnStop(limit: ToolLimit) {
         dispatchPrecondition(condition: .onQueue(core))
         guard mode == .daemon else { return }
@@ -555,8 +640,13 @@ extension Helper {
         watchdogTimer?.cancel()
         watchdogTimer = nil
         let locked = tunnelWriteLock.lock(before: Date().addingTimeInterval(TunnelGuard.stopLockWait))
-        defer { if locked { tunnelWriteLock.unlock() } }
-        if !locked { log.write("tunnel-guard: the write lock was not free at the stop") }
+        guard locked else {
+            let flushed = TunnelGuardReader.flush(timeout: Helper.stopFlush)
+            log.write("tunnel-guard: the write lock was not free at the stop: flushed only" + (flushed ? "" : " (the flush failed)")
+                      + ", the references kept for the next start")
+            return
+        }
+        defer { tunnelWriteLock.unlock() }
         let line = restoreTunnelGuard(.stopping, inline: true, limit: limit)
         log.write(line)
     }

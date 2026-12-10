@@ -681,29 +681,58 @@ public enum TunnelGuard {
     //   a heartbeat in the same step, right behind the check's requests (after the second review:
     //   the next routine heartbeat is seconds away, and the check's submission would beat it);
     // - the helper counts a submission only once the agent had the apply in hand when it sent it:
-    //   a heartbeat came after a status that named the apply went to the agent (a heartbeat's
-    //   answer, or a `.status` or `.selfTest` answer: the agent reacts to whichever names it
-    //   first). The agent sends its next heartbeat only once it has the answer to the one before,
-    //   and its requests reach the helper in the order they were sent. Its verdict must not say
-    //   the exit is this network's.
+    //   a heartbeat came after a heartbeat's answer that named the apply. Only a heartbeat's
+    //   answer names it (`statusAnswer`, after the third review: a `.status` or `.selfTest`
+    //   answer runs beside the heartbeats, and a heartbeat sent before such an answer reached the
+    //   agent could arrive after it went out), and the agent measures afresh only for a
+    //   heartbeat's answer. The agent sends its next heartbeat only once it has the answer to the
+    //   one before, and its requests reach the helper in the order they were sent. Its verdict
+    //   must not say the exit is this network's.
     //
     // What remains: an answer the helper sent that the agent gave up on (its five-second limit)
-    // is taken as one it had; so is a `.status` answer that went out before a heartbeat the agent
-    // had sent already arrived. A submission sent before the agent saw the apply would then
-    // count, within the window only. [需核实: that XPC delivers one connection's messages in
-    // order, as the inference needs]
+    // is taken as one it had. A submission sent before the agent saw the apply would then count,
+    // within the window only (a failure path). [需核实: that XPC delivers one connection's
+    // messages in order, as the inference needs]
 
     /// A heartbeat came: when the answer to the one before named the apply, the agent has it.
     public static func noteHeartbeat(_ memory: inout TunnelGuardMemory) {
         if memory.namedToAgent, memory.appliedAt != nil { memory.agentHasIt = true }
     }
 
-    /// A status went to the agent (the answer to a heartbeat, a `.status` or a `.selfTest`), with
-    /// this apply time (`HelperStatus.tunnelGuardApplied` as sent: `nil` for an agent that cannot
-    /// read it). Only the apply that waits now is named.
+    /// A heartbeat's answer went to the agent (`statusAnswer`), with this apply time
+    /// (`HelperStatus.tunnelGuardApplied` as sent: `nil` for an agent that cannot read it). Only
+    /// the apply that waits now is named.
     public static func noteNamed(_ memory: inout TunnelGuardMemory, sent: Timestamp?) {
         guard let applied = memory.appliedAt, let sent = sent, sent == applied else { return }
         memory.namedToAgent = true
+    }
+
+    /// The status the helper sends as the answer to one of the agent's requests (0.4.6, after the
+    /// third review of the macOS layer): only a heartbeat's answer names the apply that waits
+    /// (`HelperStatus.tunnelGuardApplied`), and it is noted as named (`noteNamed`). Every other
+    /// answer (`.status`, `.selfTest`) leaves it out: those run beside the heartbeats, so a
+    /// heartbeat that reaches the helper after one of them went out may have been sent before the
+    /// agent had it. Heartbeats are serialized (the next goes out only once the answer to the one
+    /// before came back), so a heartbeat that comes after a heartbeat's answer named the apply was
+    /// sent with the apply in hand, and every request the agent sent before it came before it.
+    public static func statusAnswer(_ status: HelperStatus, to request: HelperRequest, _ memory: inout TunnelGuardMemory) -> HelperStatus {
+        switch request {
+        case .heartbeat:
+            noteNamed(&memory, sent: status.tunnelGuardApplied)
+            return status
+        case .status, .selfTest, .submitExit, .sessionEnding, .sessionResumed, .admin, .installUpdate, .listSavedWiFi:
+            var out = status
+            out.tunnelGuardApplied = nil
+            return out
+        }
+    }
+
+    /// At every look of the helper's, before anything else (0.4.6, after the third review of the
+    /// macOS layer): a fix that is not wanted forgets what failed before, also when nothing of it
+    /// is on record to take back (the look then ends early), so that turning it on again tries
+    /// afresh rather than waiting out a hold.
+    public static func noteLook(_ memory: inout TunnelGuardMemory, wanted: Bool) {
+        if !wanted { noteNotWanted(&memory) }
     }
 
     /// Whether a verdict leaves the exit one that went out through the tunnel: not this network's
@@ -742,11 +771,30 @@ public enum TunnelGuard {
     /// -E` returned that is not on record yet, each only while pf lists it (one not listed was given
     /// back already, or a restart of the Mac took it; a token pf hands out again later would be
     /// another tool's). Not read: none, never blindly.
-    public static func tokensToRelease(recorded: String?, pending: String?, listed: Set<String>?) -> [String] {
+    ///
+    /// `earlier`: the reference of an earlier apply that a new one replaced on record and has not
+    /// given back yet (0.4.6, after the third review: it stays visible until it is released).
+    /// `released`: those a restore gave back already whose entry the record still holds (its
+    /// reading of pf comes after the release): never released again, since pf may hand the same
+    /// value to another tool in between.
+    public static func tokensToRelease(recorded: String?, pending: String?, earlier: String? = nil, listed: Set<String>?,
+                                       released: Set<String> = []) -> [String] {
         guard let listed = listed else { return [] }
         var out: [String] = []
-        for token in [recorded, pending].compactMap({ $0 }) where listed.contains(token) && !out.contains(token) { out.append(token) }
+        for token in [recorded, pending, earlier].compactMap({ $0 })
+        where listed.contains(token) && !released.contains(token) && !out.contains(token) {
+            out.append(token)
+        }
         return out
+    }
+
+    /// Whether the reference on record is gone once a restore is over: given back by it
+    /// (`released`, whatever pf lists afterwards: a value it lists again is another tool's), or not
+    /// listed by a reading made after it. Not read: not gone.
+    public static func tokenGone(_ recorded: String?, listedAfter: Set<String>?, released: Set<String>) -> Bool {
+        guard let token = recorded else { return true }
+        if released.contains(token) { return true }
+        return listedAfter.map { !$0.contains(token) } ?? false
     }
 
     public static func noteConfirmed(_ memory: inout TunnelGuardMemory) {
@@ -808,6 +856,14 @@ public enum TunnelGuard {
     /// same reference.
     public static let lockedSection: Double = 2
     public static let stopLockWait: Double = 5
+
+    /// The stop's own reading of pf's references and each of its releases (0.4.6, after the third
+    /// review): a fixed time of their own, never what is left of the take-back's budget, which
+    /// the thaw and the lease and DNS restores before them may have spent. A reference not given
+    /// back there may be on no record (one `pfctl -E` returned that is not on record yet).
+    public static let stopTool: Double = 2
+
+    public static func stopToolLimit() -> ToolLimit { .fixed(stopTool) }
 
     /// The limit of each pf tool run under the write lock, from the moment it was taken.
     public static func lockedLimit(clock: @escaping () -> Double) -> ToolLimit {

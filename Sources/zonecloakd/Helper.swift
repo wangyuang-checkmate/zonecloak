@@ -219,6 +219,12 @@ final class Helper {
     /// A reference `pfctl -E` returned that is not on record yet: given back by any restore or
     /// stop while pf lists it (`TunnelGuard.tokensToRelease`).
     let pendingTunnelToken = PendingTunnelToken()
+    /// An earlier apply's reference a new one replaced on record, until it is given back (0.4.6,
+    /// after the third review): the stop gives it back too.
+    let earlierTunnelToken = PendingTunnelToken()
+    /// References a restore gave back that the record still holds: never released again
+    /// (`ReleasedTunnelTokens`).
+    let releasedTunnelTokens = ReleasedTunnelTokens()
     /// Closed by the stop: no rule of the guard is loaded after it.
     let tunnelWriteGate = DNSWriteGate()
     /// Wi-Fi off (`WiFiPower`): what it waits for, whether a wired network carries the Mac, and
@@ -587,6 +593,9 @@ final class Helper {
         dispatchPrecondition(condition: .onQueue(core))
         // The stop's clock (`StopTakeBack.budget`): monotonic, from the handling of SIGTERM.
         let stopStart = DispatchTime.now().uptimeNanoseconds
+        // 0.4.6: the tunnel guard's gate closed and its anchor flushed before anything else
+        // (after the third review): the restores below may take most of launchd's time.
+        closeTunnelGuardAtStop()
         if mode == .daemon, !HelperUpdate.thawsOnStop(marker: Helper.readUpdateMarker(), now: now) {
             log.write("stopped while an update is under way: the frozen processes stay on record for the new helper")
         } else {

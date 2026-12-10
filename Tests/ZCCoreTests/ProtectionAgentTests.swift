@@ -35,8 +35,9 @@ final class AgentSim {
     private var regionChanges: [Timestamp] = []
     /// The tunnel guard's memory as the real helper keeps it (0.4.6), once a test sets it: every
     /// heartbeat is taken in (`TunnelGuard.noteHeartbeat`) before its answer is composed, every
-    /// status sent names what it says (`noteNamed`), and every submission is judged
-    /// (`submissionConfirms`) in the order the agent sent them, as the helper receives them.
+    /// status sent is the one `TunnelGuard.statusAnswer` makes for its request (only a heartbeat's
+    /// names the apply), and every submission is judged (`submissionConfirms`) in the order the
+    /// agent sent them, as the helper receives them.
     var guardMemory: TunnelGuardMemory?
     /// For each submission while `guardMemory` is set: whether it confirmed the apply.
     private(set) var guardCounted: [Bool] = []
@@ -128,12 +129,40 @@ final class AgentSim {
     }
 
     /// The helper answers a `.status` request the agent's service sent of its own (after an
-    /// administrative request, `AgentService.refreshStatus`): the status names the apply as a
-    /// heartbeat's answer would (`noteNamed`).
-    func answerAStatusRequest() {
-        if guardMemory != nil { TunnelGuard.noteNamed(&guardMemory!, sent: status.tunnelGuardApplied) }
-        schedule(.helperAnswered(.status, .status(status)))
+    /// administrative request, `AgentService.refreshStatus`), as zonecloakd does
+    /// (`TunnelGuard.statusAnswer`: it never names the apply). The helper takes the request now;
+    /// its answer reaches the agent `after` seconds later.
+    func answerAStatusRequest(after latency: Double = 0.05) {
+        schedule(.helperAnswered(.status, .status(statusAnswer(to: .status))), after: latency)
     }
+
+    /// The status the helper sends as the answer to `request` (`TunnelGuard.statusAnswer`), noted
+    /// in the guard's memory when a test set one.
+    private func statusAnswer(to request: HelperRequest) -> HelperStatus {
+        var scratch = TunnelGuardMemory()
+        if guardMemory != nil { return TunnelGuard.statusAnswer(status, to: request, &guardMemory!) }
+        return TunnelGuard.statusAnswer(status, to: request, &scratch)
+    }
+
+    /// A status the agent gets as the answer to `request`, exactly as given (no helper rule
+    /// applied): for the agent's half alone.
+    func deliverAnswer(_ request: HelperRequest, _ given: HelperStatus, after latency: Double = 0.05) {
+        schedule(.helperAnswered(request, .status(given)), after: latency)
+    }
+
+    /// The helper takes a submission the agent sent earlier (one still on its way, in the order the
+    /// agent sent its requests), as `carryOut` does; its answer is not delivered (the agent had
+    /// it settled already). For the interleavings of requests on the wire.
+    func helperTakes(_ submission: ExitProposalSubmission) {
+        let ending = status.sessionEnding
+        _ = consider(submission)
+        if let memory = guardMemory {
+            guardCounted.append(!ending && helperVerdict.map { TunnelGuard.submissionConfirms(memory, verdict: $0) } == true)
+        }
+    }
+
+    /// The last submission the helper took.
+    var lastSubmissionTaken: ExitProposalSubmission? { helperSubmission }
 
     /// The helper restarts (an update, a crash, launchd): its record is on disk; the last
     /// submission, its verdict on it and the session's ending were in memory.
@@ -164,8 +193,7 @@ final class AgentSim {
                     status.exit = LockExit.compose(agent: report, lastSubmission: helperSubmission, lastVerdict: helperVerdict,
                                                    record: helperRecord(), confirmedPair: nil, lastChange: nil, now: wall)
                 }
-                if guardMemory != nil { TunnelGuard.noteNamed(&guardMemory!, sent: status.tunnelGuardApplied) }
-                schedule(.helperAnswered(request, .status(status)), after: heartbeatLatency)
+                schedule(.helperAnswered(request, .status(statusAnswer(to: request))), after: heartbeatLatency)
             case .submitExit(let submission):
                 // Refused unseen while the session is ending: no verdict, nothing confirmed.
                 let ending = status.sessionEnding
