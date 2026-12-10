@@ -417,6 +417,35 @@ q1_round() {
   while [ $(( SECONDS - t0 )) -lt 20 ]; do sleep 1; done
   q1_cap_stop
   q1_counts "$name" "$facts"
+  q1_agent_log "$name" "$facts" "$(( SECONDS - t0 + 5 ))"
+}
+
+# q1_agent_log NAME FACTS SECONDS  What captiveagent (and anything naming "captive") logged in the
+# round: a line count and the message templates, with numbers, addresses, interface and host names
+# blanked, so that why it did or did not probe can be read without any value of the runner.
+q1_agent_log() {
+  local name="$1" facts="$2" seconds="$3" raw="$q1_work/q1-log-$1.txt"
+  /usr/bin/log show --last "${seconds}s" --style compact \
+    --predicate 'process == "captiveagent" OR subsystem CONTAINS[c] "captive" OR eventMessage CONTAINS[c] "captive"' \
+    >"$raw" 2>/dev/null
+  q1_fact "$facts" "$name.logLines" "$(grep -c -v -e '^Timestamp' -e '^Filtering' "$raw" 2>/dev/null || echo 0)"
+  python3 -I - "$raw" "$data/q1-log-$name.txt" <<'PY'
+import re, sys
+seen, out = set(), []
+for line in open(sys.argv[1], errors="replace"):
+    if line.startswith(("Timestamp", "Filtering")):
+        continue
+    text = line.split(" ", 4)[-1] if line[:4].isdigit() else line
+    text = re.sub(r"[0-9a-fA-F]{2}(:[0-9a-fA-F]{1,2}){5}", "<mac>", text)
+    text = re.sub(r"\b\d{1,3}(\.\d{1,3}){3}\b", "<ip>", text)
+    text = re.sub(r"\b[0-9a-fA-F:]*:[0-9a-fA-F:]+\b", "<ip6>", text)
+    text = re.sub(r"\b(en|utun|feth|bridge|awdl|llw|ap)\d+\b", "<if>", text)
+    text = re.sub(r"\b[\w-]+(\.[\w-]+)+\.(com|net|org|cn|jp|io|local|arpa)\b", "<host>", text, flags=re.I)
+    text = re.sub(r"\d+", "#", text).strip()[:200]
+    if text and text not in seen:
+        seen.add(text); out.append(text)
+open(sys.argv[2], "w").write("\n".join(out[:40]) + "\n")
+PY
 }
 
 # --- Q1c: a tunnel that holds the default route (mihomo TUN, K1's pinned build) -------------------
@@ -622,6 +651,26 @@ print("sent", sent, "errors", errors)
 PY
 }
 
+# q2_pair_state FACTS LABEL IF  The fake interface's flags and status, whether it holds the test
+# address, and which interface a packet to the node would leave by (a label, not a value).
+q2_pair_state() {
+  local facts="$1" label="$2" ifname="$3" shown via waited=0
+  while [ "$waited" -lt 5 ]; do
+    /sbin/ifconfig "$ifname" 2>/dev/null | grep -q 'status: active' && break
+    sleep 1; waited=$(( waited + 1 ))
+  done
+  shown="$(/sbin/ifconfig "$ifname" 2>/dev/null)"
+  q1_fact "$facts" "$label.up" "$(printf '%s' "$shown" | head -1 | grep -q '<UP' && echo true || echo false)"
+  q1_fact "$facts" "$label.running" "$(printf '%s' "$shown" | head -1 | grep -q 'RUNNING' && echo true || echo false)"
+  q1_fact "$facts" "$label.statusActive" "$(printf '%s' "$shown" | grep -q 'status: active' && echo true || echo false)"
+  q1_fact "$facts" "$label.hasAddress" "$(printf '%s' "$shown" | grep -q 'inet 198\.19\.200\.1 ' && echo true || echo false)"
+  via="$(route -n get 198.19.200.2 2>/dev/null | awk '$1 == "interface:" { print $2; exit }')"
+  case "$via" in
+    "$ifname") via=pair ;; utun*) via=tunnel ;; "") via=none ;; *) via=other ;;
+  esac
+  q1_fact "$facts" "$label.routeVia" "$via"
+}
+
 # q2_dhcp IF  As root: three BOOTP-sized datagrams from port 68 to the broadcast address's port 67,
 # bound to IF (IP_BOUND_IF, 25 on macOS [需核实]). Prints "sent N" or what failed.
 q2_dhcp() {
@@ -681,6 +730,15 @@ q2_pf() {
   q1_fact "$facts" fethPeerExit "$q1_rc"
   sudo -n /sbin/ifconfig "$a" inet 198.19.200.1 netmask 255.255.255.0 up >/dev/null 2>&1
   q1_fact "$facts" fethAddressExit "$?"
+  # Round 1 sent nothing (ENETUNREACH): whether the address stays, the pair is running, and where a
+  # packet to the node is routed; configd may take an address it does not manage back [需核实].
+  q2_pair_state "$facts" afterIfconfig "$a"
+  if ! /sbin/ifconfig "$a" 2>/dev/null | grep -q 'inet 198\.19\.200\.1 '; then
+    sudo -n /usr/sbin/ipconfig set "$a" MANUAL 198.19.200.1 255.255.255.0 >/dev/null 2>&1
+    q1_fact "$facts" fethIpconfigManualExit "$?"
+    sleep 3
+    q2_pair_state "$facts" afterIpconfig "$a"
+  fi
   mac="$(/sbin/ifconfig "$b" ether 2>/dev/null | awk '$1 == "ether" { print $2; exit }')"
   # The node's address is on no interface: a static ARP entry sends its packets out of $a to $b's
   # hardware address [需核实 ifscope].
@@ -1203,6 +1261,17 @@ q4() {
   fi
   sudo -n /usr/sbin/ipconfig set "$a" NONE-V6 >/dev/null 2>&1
   q1_fact "$facts" noneV6Exit "$?"
+  # IPv6 off on the interface (what the IPv6 fix does to a service [需核实 networksetup -setv6off is
+  # ipconfig NONE-V6]): is what the last advertisement said gone, and does a new one come back?
+  if ! out_of_time; then
+    sleep 3
+    q4_seen "v6off" "$a" "$facts"
+    q1_fact "$facts" "v6off.any" "$(q4_any v6off "$facts")"
+    q1_fact "$facts" "v6offAgain.send" "$(q4_ra "$b" C 3 2>&1 | tr '\n' ' ' | sed 's/ $//')"
+    sleep 4
+    q4_seen "v6offAgain" "$a" "$facts"
+    q1_fact "$facts" "v6offAgain.any" "$(q4_any v6offAgain "$facts")"
+  fi
   q1_v6_set=""
   q1_feth_destroy "$a" "$b"
   q1_fact "$facts" fethGone "$( /sbin/ifconfig "$a" >/dev/null 2>&1 && echo false || echo true)"

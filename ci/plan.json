@@ -13,17 +13,17 @@
     {
       "id": "mac15",
       "runner": "macos-15",
-      "timeout": 60
+      "timeout": 40
     },
     {
       "id": "mac26",
       "runner": "macos-26",
-      "timeout": 60
+      "timeout": 40
     },
     {
       "id": "mac27",
       "runner": "xcode-27",
-      "timeout": 60
+      "timeout": 40
     }
   ],
   "sdk_grep": [
@@ -40,16 +40,7 @@
   "experiments": [
     "Q1",
     "Q2",
-    "Q3",
-    "Q4",
-    "Q5",
-    "Q6",
-    "Q7",
-    "Q8",
-    "Q10",
-    "Q11",
-    "Q12",
-    "Q13"
+    "Q4"
   ],
-  "spike_budget": 2700
+  "spike_budget": 1500
 }
