@@ -59,12 +59,14 @@
 #                options gone while online, a forced renewal kept again, a stopping helper gives it
 #                back, DHCP back with the DNS as it was)
 #   priv         the privacy fixes of 0.4.6 (ci/z3priv.sh): the SMB server's NetBIOSName and
-#                ServerDescription read before install (kept in the work folder only), the generic
-#                name's after the fixes (whatever netbiosd derived, after an update from 0.4.4); the browsers' WebRTC policies (opt-in) set as the user,
+#                ServerDescription read before install (kept in the work folder only); 0.4.6's own
+#                SMB handling, also after an update from 0.4.4: with the generic name off, personal
+#                values written as root (put back on every exit), and with it on again recorded as
+#                the originals, the keys the generic name's; the browsers' WebRTC policies (opt-in) set as the user,
 #                back as before with the fix off, on again; the Chrome country reset (a Local State
 #                with the three keys loses them, keeps the rest); the take-back at a bootout (what
-#                an older installer does): the policies, Chrome's keys and the SMB names back (as
-#                before the bootout where nothing of them is on record; never deleted), a rule
+#                an older installer does): the policies, Chrome's keys and the SMB names back (the
+#                written values, every reading as before or as expected, never deleted), a rule
 #                loaded into the tunnel anchor flushed by the stop, and everything applied again
 #                once bootstrapped (a helper that never comes back, or does not answer, leaves every
 #                later check not run); Wi-Fi off on a Mac without Wi-Fi waits (noWiFi) and changes nothing; after
@@ -93,8 +95,8 @@
 #   uninstall    the uninstaller, piped: the original zone link is back, nothing of ZoneCloak is left
 #                (no file, right, job, process or launchd override); run with the system DNS fix in
 #                effect, every service's DNS is back as it was before the fix; of 0.4.6: the tunnel
-#                anchor empty, no undo list, the policy keys, Chrome's keys and the SMB names as
-#                before
+#                anchor empty, no undo list, the policy keys and Chrome's keys as before, the SMB
+#                names as on record (the written values)
 #
 # Every check is a step with its data in data/z3-*.json or data/z3-facts.jsonl; a check that cannot
 # run is a failed step that says why, never a silent pass. Whatever this script changed is taken
@@ -1918,7 +1920,7 @@ check "the job's file: nothing said while launchd has the job; restored with one
 check "the installed agent's item is in the menu bar" z3_menubar
 check "the helper's self-test reaches the window" z3_selftest
 check "the fixes: Location Services off, the model's names" z3_fixes
-check "the SMB names: the generic name's NetBIOS form and description" z3_priv_smb
+check "the SMB names: personal ones written with the generic name off, recorded, the generic name's with it on" z3_priv_smb
 check "ipconfig's Wi-Fi redaction with its verbose mode off" z3_lan_hide_wifi
 check "the neutral network time server: a regional one replaced, and back with the fix off" z3_lan_time_server
 check "the router block: no NAT-PMP, PCP or SSDP to the router with it on, all with it off" z3_lan_router_block
