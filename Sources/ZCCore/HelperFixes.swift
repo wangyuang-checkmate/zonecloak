@@ -583,19 +583,63 @@ public enum HelperFixes {
         return recorded
     }
 
+    /// What an SMB key's original is, as far as it can be known (0.4.6, after the first z3 run on
+    /// macOS 27): netbiosd sets the keys from the computer name and the local host name by itself,
+    /// so what they hold once a name of the fix's stands (this version's, or an older version's
+    /// that renamed the Mac) is netbiosd's work, not the user's.
+    public enum SMBOriginal: Equatable, Sendable {
+        /// The key holds this, and it is the user's: recorded and put back.
+        case value(String)
+        /// The key is not set, read while no name of the fix's stood: recorded as "none", and the
+        /// restore removes a value netbiosd made of the generic name.
+        case absent
+        /// What the key held before the names changed cannot be told (a value of the generic
+        /// name's, or no value, while a name of the fix's stands): nothing is recorded, and no
+        /// restore ever touches the key (it never removes one that exists).
+        case notKnowable
+    }
+
+    /// Whether a name of the fix's stands now: the computer name or the local host name is the
+    /// generic one (or a numbered form of it). `nil`: the names cannot be read.
+    public static func namesHoldOurs(_ facts: FixFacts) -> Bool? {
+        guard let names = facts.names else { return nil }
+        let generic = FixPlan.genericName(modelFamily: facts.modelFamily)
+        let local = FixPlan.localHostName(from: generic)
+        return names.computerName == generic || FixPlan.isNumbered(names.computerName, generic, open: " (", close: ")")
+            || names.localHostName == local || FixPlan.isNumbered(names.localHostName, local, open: "-", close: "")
+    }
+
+    /// The rule for one key: a value that is not the generic name's (`FixPlan.isSMBOurs`) is always
+    /// the user's; a value of the generic name's, or no value, is an original only while no name of
+    /// the fix's stands (`namesOurs` false: a fresh install, read before the first name write).
+    /// A Mac an older version renamed (0.4.4, 0.4.5) has netbiosd's names of the generic one there,
+    /// or none: not knowable. Recording "none" there had the take-back of every stop delete both
+    /// keys (z3 on macOS 27).
+    public static func smbOriginal(_ found: String?, generic: String, namesOurs: Bool?) -> SMBOriginal {
+        if let found = found, !FixPlan.isSMBOurs(found, generic: generic) { return .value(found) }
+        guard namesOurs == false else { return .notKnowable }
+        return found.map(SMBOriginal.value) ?? .absent
+    }
+
     /// Records the SMB server's names as `facts` read them (0.4.6), both at once, with the first
     /// change of a name or of either key: netbiosd sets them by itself once a name changed, and
-    /// what it writes then is no original. Not readable: nothing, and no SMB step is carried out
-    /// (`originalsKept`). A later version's item of either name (unreadable here) is its own.
+    /// what it writes then is no original (`smbOriginal`: one that cannot be known is not
+    /// recorded). Not readable: nothing, and no name step is carried out (`originalsKept`). A
+    /// later version's item of either name (unreadable here) is its own.
     static func keepSMBOriginals(_ facts: FixFacts, in originals: inout HelperOriginals, at now: Timestamp) -> Bool {
         guard let smb = facts.smbNames else { return false }
-        var recorded = false
-        if originals.unknownItems["smbNetBIOSName"] == nil {
-            recorded = originals.keep(\.smbNetBIOSName, smb.netBIOSName, at: now) || recorded
+        let generic = FixPlan.genericName(modelFamily: facts.modelFamily)
+        let namesOurs = namesHoldOurs(facts)
+        func keep(_ item: WritableKeyPath<HelperOriginals, HelperOriginals.Entry<String>?>, _ name: String, _ found: String?) -> Bool {
+            guard originals.unknownItems[name] == nil else { return false }
+            switch smbOriginal(found, generic: generic, namesOurs: namesOurs) {
+            case .value(let value): return originals.keep(item, value, at: now)
+            case .absent: return originals.keep(item, String?.none, at: now)
+            case .notKnowable: return false
+            }
         }
-        if originals.unknownItems["smbServerDescription"] == nil {
-            recorded = originals.keep(\.smbServerDescription, smb.serverDescription, at: now) || recorded
-        }
+        var recorded = keep(\.smbNetBIOSName, "smbNetBIOSName", smb.netBIOSName)
+        recorded = keep(\.smbServerDescription, "smbServerDescription", smb.serverDescription) || recorded
         return recorded
     }
 
@@ -603,9 +647,17 @@ public enum HelperFixes {
     /// a change of the computer name or the local host name has netbiosd change them, so neither
     /// is carried out before (review of 0.4.6: with them unreadable at the first change, netbiosd's
     /// names derived from the generic one were never recorded, and no restore gave them back).
-    static func smbOriginalsKept(_ originals: HelperOriginals) -> Bool {
-        (originals.smbNetBIOSName != nil || originals.unknownItems["smbNetBIOSName"] != nil)
-            && (originals.smbServerDescription != nil || originals.unknownItems["smbServerDescription"] != nil)
+    /// With `facts` (the reading the steps were planned from), a key whose original cannot be known
+    /// (`smbOriginal`) counts as settled too: there is nothing to record, ever, and the names go on.
+    static func smbOriginalsKept(_ originals: HelperOriginals, facts: FixFacts? = nil) -> Bool {
+        func settled(_ entry: Bool, _ name: String, _ found: String?) -> Bool {
+            if entry || originals.unknownItems[name] != nil { return true }
+            guard let facts = facts, facts.smbNames != nil else { return false }
+            let generic = FixPlan.genericName(modelFamily: facts.modelFamily)
+            return smbOriginal(found, generic: generic, namesOurs: namesHoldOurs(facts)) == .notKnowable
+        }
+        return settled(originals.smbNetBIOSName != nil, "smbNetBIOSName", facts?.smbNames?.netBIOSName)
+            && settled(originals.smbServerDescription != nil, "smbServerDescription", facts?.smbNames?.serverDescription)
     }
 
     /// How long netbiosd takes at most to set the SMB names after a name changed (0.4.6 spike Q7:
@@ -623,16 +675,17 @@ public enum HelperFixes {
     }
 
     /// Whether every step has its original on record: a step whose original could not be kept is
-    /// not carried out (it could not be undone).
-    public static func originalsKept(for steps: [FixStep], in originals: HelperOriginals) -> [FixStep] {
+    /// not carried out (it could not be undone). `facts`: the reading the steps were planned from;
+    /// with it, a name step goes on when an SMB key's original cannot be known (`smbOriginal`).
+    public static func originalsKept(for steps: [FixStep], in originals: HelperOriginals, facts: FixFacts? = nil) -> [FixStep] {
         steps.filter { step in
             switch step.target {
             case .locationServices: return originals.locationServices != nil
             case .cityKey(let key): return key.scope == .anyUser && originals.cityKeys != nil
             case .ipv6(let service): return originals.ipv6Modes[service] != nil
             // netbiosd follows these two with the SMB names (0.4.6): only with those on record too.
-            case .computerName: return originals.computerName != nil && smbOriginalsKept(originals)
-            case .localHostName: return originals.localHostName != nil && smbOriginalsKept(originals)
+            case .computerName: return originals.computerName != nil && smbOriginalsKept(originals, facts: facts)
+            case .localHostName: return originals.localHostName != nil && smbOriginalsKept(originals, facts: facts)
             case .hostName: return originals.hostName != nil
             case .ipconfigVerbose: return originals.ipconfigVerbose != nil
             case .ipconfigHideWiFiInfo: return originals.ipconfigHideWiFiInfo != nil

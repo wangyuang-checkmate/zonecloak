@@ -89,13 +89,15 @@ extension Helper {
                 self.writeUndoList()
                 var recorded = false
                 // A Mac updated from 0.4.5 with the generic name on record has no SMB originals:
-                // what is there now is recorded, a value of the generic name's as absent.
+                // a value that is not the generic name's is recorded; one of the generic name's,
+                // or none, cannot be known and is not recorded (`HelperFixes.smbOriginal`): no
+                // take-back ever removes a key that is there.
                 if apply.contains(.genericComputerName) {
                     recorded = HelperFixes.keepSMBOriginalsAfterUpdate(facts, in: &record.originals, at: now) || recorded
                 }
                 recorded = HelperFixes.keepOriginals(of: steps, facts: facts, in: &record.originals, at: now) || recorded
                 guard !recorded || saveRecord() else { return [] }
-                return HelperFixes.originalsKept(for: steps, in: record.originals)
+                return HelperFixes.originalsKept(for: steps, in: record.originals, facts: facts)
             }
             // An original for Location Services on record: "off" in the file is the helper's own
             // write, whatever became of the fix's status since.
@@ -117,7 +119,7 @@ extension Helper {
                 let smbDoable: [FixStep] = core.sync {
                     let recorded = HelperFixes.keepOriginals(of: smbSteps, facts: again, in: &record.originals, at: now)
                     guard !recorded || saveRecord() else { return [] }
-                    return HelperFixes.originalsKept(for: smbSteps, in: record.originals)
+                    return HelperFixes.originalsKept(for: smbSteps, in: record.originals, facts: again)
                 }
                 for step in smbDoable {
                     if carryOut(step, restoring: false, location: &location, owner: owner) { carried.append(step) }
