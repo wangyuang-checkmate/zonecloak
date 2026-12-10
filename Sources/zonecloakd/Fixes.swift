@@ -331,8 +331,12 @@ extension Helper {
     /// (`LocationWrite.fileAhead`). The signs are read here, as they stand when the step is made.
     /// On the fixes queue.
     private func carryOut(_ step: FixStep, restoring: Bool, location: inout LocationAttempt, owner: String? = nil) -> Bool {
-        // 0.4.6: a browser policy is the owner's preference, written as the owner.
-        if case .browserPolicy = step.target { return FixReading.execute046(step, owner: owner, log: log) }
+        // 0.4.6: a browser policy is the owner's preference, written as the owner. The fix's own
+        // writes under the fixes' write lock, while the stop has not closed its gate (round 8,
+        // `writeJudgedAtStop`): the stop's take-back judges them. Its restores are not gated.
+        if case .browserPolicy = step.target {
+            return restoring ? FixReading.execute046(step, owner: owner, log: log) : writeJudgedAtStop(step, owner: owner)
+        }
         guard let command = HelperFixes.command(for: step) else { return false }
         guard case .locationServices(let on) = command else { return FixReading.execute(command, log: log) }
         let ahead: Bool = core.sync {
@@ -393,7 +397,7 @@ extension Helper {
 /// Reading and writing what the helper's fixes are about, as root. Blocking.
 enum FixReading {
     /// The family of the Mac's model, read once (system_profiler takes a moment). Read from the
-    /// fixes queue; the stop reads what it holds (`knownModelFamily`).
+    /// fixes queue.
     static var family: String??
 
     /// What the fixes are about, as they stand now. Location Services are read from locationd's

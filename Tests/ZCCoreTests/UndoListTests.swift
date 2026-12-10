@@ -147,18 +147,21 @@ final class UndoListItemsTests: XCTestCase {
         let firefox = BrowserPolicyEntry(domain: "org.mozilla.firefox", key: "EnterprisePoliciesEnabled", original: nil,
                                          ours: .bool(true), at: at)
         originals.browserPolicies = [chrome, firefox]
+        // A value that is no string, or an original that is one the shell cannot write, is only
+        // named, for the shell to report (round 8; the record and its copy keep it). No owner
+        // known: nothing for a user's part.
+        let firefoxNamed = UndoLine.defaultsUserManual(uid: 501, domain: "org.mozilla.firefox", key: "EnterprisePoliciesEnabled")
         XCTAssertEqual(UndoList.lines(originals: originals, generic: nil, owner: 501),
                        [.defaultsUser(uid: 501, domain: "com.google.Chrome", key: "WebRtcIPHandling", original: nil,
-                                      ours: ["disable_non_proxied_udp", "default_public_interface_only"])])
-        // A value that is no string, or an original that is one the shell cannot write, is not
-        // listed (the record and its copy keep it). No owner known: nothing for a user's part.
+                                      ours: ["disable_non_proxied_udp", "default_public_interface_only"]), firefoxNamed])
         XCTAssertEqual(UndoList.lines(originals: originals, generic: nil, owner: nil), [])
         originals.browserPolicies[0].original = .string("theirs")
         XCTAssertEqual(UndoList.lines(originals: originals, generic: nil, owner: 501),
                        [.defaultsUser(uid: 501, domain: "com.google.Chrome", key: "WebRtcIPHandling", original: "theirs",
-                                      ours: ["disable_non_proxied_udp", "default_public_interface_only"])])
+                                      ours: ["disable_non_proxied_udp", "default_public_interface_only"]), firefoxNamed])
         originals.browserPolicies[0].original = .int(1)
-        XCTAssertEqual(UndoList.lines(originals: originals, generic: nil, owner: 501), [])
+        XCTAssertEqual(UndoList.lines(originals: originals, generic: nil, owner: 501),
+                       [.defaultsUserManual(uid: 501, domain: "com.google.Chrome", key: "WebRtcIPHandling"), firefoxNamed])
     }
 
     func testChromesRememberedCountryIsListedAsItsJSON() throws {

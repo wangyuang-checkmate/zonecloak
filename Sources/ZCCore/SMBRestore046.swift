@@ -76,8 +76,9 @@ extension HelperFixes {
     /// The names to record with the SMB originals (`smbNamesAtRecording`), from `facts`: a name
     /// that reads as the fix's (the generic one, or a numbered form) stands for nothing of the
     /// person's, and the recorded original of that name stands in for it (a Mac on which the fix
-    /// was on before: after a stop's take-back the keys are the person's again, the names still
-    /// generic). `nil` when neither is known.
+    /// was on before, whose SMB keys read the person's again while the names are still generic:
+    /// written so by hand, or by an earlier 0.4.6 build's stop, which took the SMB keys back; no
+    /// stop does since round 8). `nil` when neither is known.
     static func smbRecordingNames(_ facts: FixFacts, originals: HelperOriginals) -> SMBRecordingNames? {
         let generic = FixPlan.genericName(modelFamily: facts.modelFamily)
         let local = FixPlan.localHostName(from: generic)

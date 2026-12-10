@@ -228,6 +228,14 @@ final class Helper {
     let releasedTunnelTokens = ReleasedTunnelTokens()
     /// Closed by the stop: no rule of the guard is loaded after it.
     let tunnelWriteGate = DNSWriteGate()
+    /// Held while an apply writes what the stop's take-back judges (Wi‑Fi power, a browser policy;
+    /// round 8), from after its record's save through the write, and by the stop from before its
+    /// take-back reads them until its end (as `dnsWriteLock`). Never held across a `core.sync`:
+    /// the stop runs on the core queue and waits for this lock only so long
+    /// (`StopTakeBack.lockWait`).
+    let fixes046WriteLock = NSLock()
+    /// Closed by the stop: no such write starts after it (`Helper.writeJudgedAtStop`).
+    let fixes046WriteGate = DNSWriteGate()
     /// Wi-Fi off (`WiFiPower`): what it waits for, whether a wired network carries the Mac, and
     /// the failed applies in a row. In memory only.
     var wifiPowerWait: WiFiPowerWait?
@@ -597,6 +605,9 @@ final class Helper {
         // 0.4.6: the tunnel guard's gate closed and its anchor flushed before anything else
         // (after the third review): the restores below may take most of launchd's time.
         closeTunnelGuardAtStop()
+        // Round 8: no Wi‑Fi or browser-policy write of an apply starts from here on; one under
+        // way is waited for before the take-back reads (`takeBackOnStop046`).
+        fixes046WriteGate.close()
         if mode == .daemon, !HelperUpdate.thawsOnStop(marker: Helper.readUpdateMarker(), now: now) {
             log.write("stopped while an update is under way: the frozen processes stay on record for the new helper")
         } else {
