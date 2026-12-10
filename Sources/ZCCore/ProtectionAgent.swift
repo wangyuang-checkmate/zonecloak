@@ -884,9 +884,11 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
             // after the second review of the macOS layer): the helper counts a submission only once
             // a heartbeat came after the status that named the apply, and requests reach it in
             // the order they were sent. The next routine heartbeat is seconds away, and the check's
-            // submission would beat it and not count. Whichever reply named the apply (a
-            // heartbeat's or a `.status` the service asked for).
-            if let applied = status.tunnelGuardApplied, applied != guardApplySeen {
+            // submission would beat it and not count. Only a heartbeat's answer counts (after the
+            // third review): the helper names the apply in no other (`TunnelGuard.statusAnswer`),
+            // and a `.status` answer runs beside the heartbeats, so a heartbeat sent before it
+            // arrived would not say that the agent had it.
+            if case .heartbeat = request, let applied = status.tunnelGuardApplied, applied != guardApplySeen {
                 guardApplySeen = applied
                 stepExit(.freshCheck, time, &out)
                 heartbeatOwed = true

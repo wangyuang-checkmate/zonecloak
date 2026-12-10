@@ -54,16 +54,18 @@ final class MacFix046R2Tests: XCTestCase {
         XCTAssertGreaterThanOrEqual(index(actions, isHeartbeat).filter { $0 < submission }.count, 2)
     }
 
-    func testAStatusRequestThatNamesTheApplyFirstStillLeadsToACountedMeasurement() throws {
+    /// After the third review: a `.status` request right after the apply (the window's
+    /// administrative request) names nothing (`TunnelGuard.statusAnswer`; on main the helper noted
+    /// it as named); the next heartbeat's answer does, and the measurement then counts.
+    func testAStatusRequestRightAfterTheApplyNamesNothingAndTheHeartbeatsAnswerStillLeadsToACountedMeasurement() throws {
         let sim = AgentSim()
         sim.runUntilTheHelperConfirms(tokyo)
         sim.advance(32)
         sim.clear()
         let applied = applyIn(sim)
         sim.status.tunnelGuardApplied = applied
-        // The window's administrative request: the service asks for the status at once, and its
-        // answer is the first to name the apply (the next heartbeat is seconds away).
         sim.answerAStatusRequest()
+        XCTAssertEqual(sim.guardMemory?.namedToAgent, false, "a .status answer names nothing")
         sim.advance(15)
         XCTAssertEqual(sim.guardCounted.first, true, "\(sim.actions)")
         let actions = sim.actions
@@ -72,12 +74,21 @@ final class MacFix046R2Tests: XCTestCase {
     }
 
     func testWithoutTheHeartbeatTheSubmissionWouldNotCount() {
-        // The helper's half alone: a submission that arrives after the naming answer but before
-        // the next heartbeat is not counted (what the agent's extra heartbeat is for).
+        // The helper's half alone, as zonecloakd composes its answers (`TunnelGuard.statusAnswer`,
+        // after the third review; on main a `.status` answer counted as naming the apply): a
+        // `.status` answer and the heartbeat after it say nothing; a submission that arrives after
+        // a heartbeat's naming answer but before the next heartbeat is not counted (what the
+        // agent's extra heartbeat is for).
+        let report = AgentReport(version: "0.4.6", exit: .unconfirmed)
+        var status = HelperStatus(record: HelperRecord(), lock: LockState(frozen: false, since: 0), exit: .unconfirmed, fixes: [:],
+                                  cannotHide: [])
+        status.tunnelGuardApplied = t0
         var memory = TunnelGuardMemory()
         TunnelGuard.noteApplied(&memory, now: t0)
+        _ = TunnelGuard.statusAnswer(status, to: .status, &memory)
         TunnelGuard.noteHeartbeat(&memory)
-        TunnelGuard.noteNamed(&memory, sent: t0)
+        XCTAssertFalse(TunnelGuard.submissionConfirms(memory, verdict: .refuse(.unchanged)), "a .status answer named nothing")
+        _ = TunnelGuard.statusAnswer(status, to: .heartbeat(report), &memory)
         XCTAssertFalse(TunnelGuard.submissionConfirms(memory, verdict: .refuse(.unchanged)))
         TunnelGuard.noteHeartbeat(&memory)
         XCTAssertTrue(TunnelGuard.submissionConfirms(memory, verdict: .refuse(.unchanged)))
@@ -151,8 +162,10 @@ final class MacFix046R2Tests: XCTestCase {
         TunnelGuard.noteApplied(&memory, now: t0)
         TunnelGuard.noteDecided(.restore(.notConfirmed), &memory, now: t0 + 90)
         XCTAssertTrue(TunnelGuard.holding(memory, now: t0 + 100))
-        // Turned off: the helper's look has nothing on record to take back, and forgets anyway.
-        TunnelGuard.noteNotWanted(&memory)
+        // Turned off: the helper's look has nothing on record to take back, and forgets anyway
+        // (`TunnelGuard.noteLook`, zonecloakd's first step of every look, after the third review;
+        // z3_priv_tunnel_guard step (c) covers the helper's call on a Mac).
+        TunnelGuard.noteLook(&memory, wanted: false)
         XCTAssertFalse(TunnelGuard.holding(memory, now: t0 + 101))
         XCTAssertEqual(TunnelGuard.decide(input(agentReads: true, holding: TunnelGuard.holding(memory, now: t0 + 101))),
                        .apply(interfaces: ["en0"], nodes: [node4], enable: true))

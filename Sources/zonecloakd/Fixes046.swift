@@ -585,7 +585,11 @@ extension Helper {
     /// shuts down or an update to 0.4.6 or later is under way (`StopTakeBack.items`), what only
     /// 0.4.6 knows how to undo goes back, three-way: an older helper that starts next would never
     /// undo it. The fixes stay wanted: the next 0.4.6 start applies them again. Wi-Fi never comes
-    /// back on at a shutdown.
+    /// back on at a shutdown. This is every stop but those two, not only a downgrade: a bootout,
+    /// `launchctl kickstart -k` and the installer's own restart take the items back too, and the
+    /// next start applies them again within seconds (z3 on macOS 27). The SMB names are taken back
+    /// only by their recorded originals: a key whose original could not be known has none, and no
+    /// take-back ever removes a key that is there (`HelperFixes.smbOriginal`).
     ///
     /// Time: launchd waits for the end only so long. `since` is the stop's start (monotonic
     /// nanoseconds, `stop`). Every tool after the flush, readers included, runs against one

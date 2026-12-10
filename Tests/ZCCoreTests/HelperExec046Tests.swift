@@ -124,34 +124,28 @@ final class HelperExec046Tests: XCTestCase {
     }
 
     /// 0.4.5 changed the names; netbiosd followed with names derived from the generic one, and the
-    /// SMB keys' originals were lost then. What is there now and counts as ours is recorded as
-    /// absent: the restore removes it, and netbiosd derives the keys from the restored name.
-    func testAfterAnUpdateTheGenericSMBValuesAreRecordedAsAbsent() {
+    /// SMB keys' originals were lost then. What is there now and counts as ours cannot be known
+    /// (after the first z3 run on macOS 27: recorded as absent, every stop's take-back deleted
+    /// both keys): nothing is recorded, and no restore touches the keys
+    /// (`MacFix046R3Tests.testAMacUpdatedWithTheGenericNamesRecordsNoSMBOriginalAndTheTakeBackLeavesTheKeys`).
+    func testAfterAnUpdateTheGenericSMBValuesAreNotRecorded() {
         var (facts, originals) = updatedMac(netBIOS: "MACBOOK-PRO", description: "MacBook Pro")
         XCTAssertTrue(FixPlan.plan(current: facts, wanted: [.genericComputerName], exitCountry: nil).isEmpty)
-        XCTAssertTrue(HelperFixes.keepSMBOriginalsAfterUpdate(facts, in: &originals, at: t0 + 100))
-        XCTAssertNotNil(originals.smbNetBIOSName)
-        XCTAssertNil(originals.smbNetBIOSName?.value)
-        XCTAssertNotNil(originals.smbServerDescription)
-        XCTAssertNil(originals.smbServerDescription?.value)
-        // Once on record, never again.
-        XCTAssertFalse(HelperFixes.keepSMBOriginalsAfterUpdate(facts, in: &originals, at: t0 + 200))
-
-        // Restoring removes ours, after the names.
+        XCTAssertFalse(HelperFixes.keepSMBOriginalsAfterUpdate(facts, in: &originals, at: t0 + 100))
+        XCTAssertNil(originals.smbNetBIOSName)
+        XCTAssertNil(originals.smbServerDescription)
         let record = HelperFixes.fixRecord(originals: originals, current: facts)
         let plan = FixPlan.restore(record: record, current: facts, fixes: [.genericComputerName])
-        let smb = plan.steps.filter { [.smbNetBIOSName, .smbServerDescription].contains($0.target) }
-        XCTAssertEqual(smb.map(\.value), [.absent, .absent])
-        XCTAssertEqual(HelperFixes.command(for: smb[0]),
-                       .run(path: "/usr/bin/defaults", arguments: ["delete", HelperFixes.smbServerPreferences, "NetBIOSName"]))
+        XCTAssertTrue(plan.steps.filter { [.smbNetBIOSName, .smbServerDescription].contains($0.target) }.isEmpty)
     }
 
     func testAfterAnUpdateAValueThatIsNotOursIsItsOwnOriginal() {
         var (facts, originals) = updatedMac(netBIOS: "OFFICE-PC", description: nil)
         XCTAssertTrue(HelperFixes.keepSMBOriginalsAfterUpdate(facts, in: &originals, at: t0 + 100))
         XCTAssertEqual(originals.smbNetBIOSName?.value, "OFFICE-PC")
-        XCTAssertNotNil(originals.smbServerDescription)
-        XCTAssertNil(originals.smbServerDescription?.value, "not set: absent")
+        // Once on record, never again.
+        XCTAssertFalse(HelperFixes.keepSMBOriginalsAfterUpdate(facts, in: &originals, at: t0 + 200))
+        XCTAssertNil(originals.smbServerDescription, "not set while a name of the fix's stands: not knowable, not recorded")
     }
 
     func testOnlyAfterAnUpdateAndOnlyWhatIsReadAndOurs() {
@@ -172,9 +166,15 @@ final class HelperExec046Tests: XCTestCase {
         let data = Data(#"{"ipv6Modes":{},"computerName":{"value":"A","at":1},"smbNetBIOSName":[1,2,3]}"#.utf8)
         var originals = try JSONDecoder().decode(HelperOriginals.self, from: data)
         XCTAssertNotNil(originals.unknownItems["smbNetBIOSName"])
-        XCTAssertTrue(HelperFixes.keepSMBOriginalsAfterUpdate(facts, in: &originals, at: t0))
+        XCTAssertFalse(HelperFixes.keepSMBOriginalsAfterUpdate(facts, in: &originals, at: t0))
         XCTAssertNil(originals.smbNetBIOSName, "a later version's item is its own")
-        XCTAssertNotNil(originals.smbServerDescription)
+        XCTAssertNil(originals.smbServerDescription, "the generic name's: not knowable")
+        // A value of the user's next to it is recorded.
+        var mixed = facts
+        mixed.smbNames?.serverDescription = "Office"
+        XCTAssertTrue(HelperFixes.keepSMBOriginalsAfterUpdate(mixed, in: &originals, at: t0))
+        XCTAssertNil(originals.smbNetBIOSName)
+        XCTAssertEqual(originals.smbServerDescription?.value, "Office")
     }
 
     // MARK: - Browser policies as the user

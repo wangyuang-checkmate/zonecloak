@@ -186,27 +186,16 @@ public enum HelperExec046 {
 
 extension HelperFixes {
     /// The SMB server's names of a Mac updated from 0.4.5 (0.4.6, reviewer's note on §2.4): 0.4.5
-    /// changed the computer name and the local host name, netbiosd followed with names derived
-    /// from the generic one, and the SMB keys' originals were lost then. With a name of the fix's
-    /// on record and no SMB original, the keys are recorded as they read now, except a value that
-    /// counts as ours (`FixPlan.isSMBOurs`), which is recorded as absent: the restore then removes
-    /// it after the names, and netbiosd derives the key from the restored name [需核实: that
-    /// netbiosd fills a removed key from the computer name]. Not readable, or held by a later
-    /// version's item: nothing. Returns whether the record changed (it is then saved).
+    /// changed the computer name and the local host name, and netbiosd followed with names derived
+    /// from the generic one: what the keys held before is lost. With a name of the fix's on record,
+    /// the keys are recorded by the same rule as at a first name change (`smbOriginal`): a value
+    /// that is not the generic name's is the user's; a value of the generic name's, or none, while
+    /// a name of the fix's stands is not knowable and is not recorded at all (after the first z3
+    /// run on macOS 27: recorded as "none", every stop's take-back deleted both keys). Not
+    /// readable, or held by a later version's item: nothing. Returns whether the record changed
+    /// (it is then saved).
     public static func keepSMBOriginalsAfterUpdate(_ facts: FixFacts, in originals: inout HelperOriginals, at now: Timestamp) -> Bool {
-        guard originals.computerName != nil || originals.localHostName != nil, let smb = facts.smbNames else { return false }
-        let generic = FixPlan.genericName(modelFamily: facts.modelFamily)
-        func original(_ value: String?) -> String? {
-            guard let value = value, !FixPlan.isSMBOurs(value, generic: generic) else { return nil }
-            return value
-        }
-        var recorded = false
-        if originals.unknownItems["smbNetBIOSName"] == nil {
-            recorded = originals.keep(\.smbNetBIOSName, original(smb.netBIOSName), at: now) || recorded
-        }
-        if originals.unknownItems["smbServerDescription"] == nil {
-            recorded = originals.keep(\.smbServerDescription, original(smb.serverDescription), at: now) || recorded
-        }
-        return recorded
+        guard originals.computerName != nil || originals.localHostName != nil else { return false }
+        return keepSMBOriginals(facts, in: &originals, at: now)
     }
 }

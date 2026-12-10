@@ -32,15 +32,13 @@ extension Helper {
             }
             switch request {
             case .status:
-                // 0.4.6: whichever status first names the tunnel guard's apply (the service asks
-                // for one after every administrative request), the agent measures for it and sends
-                // a heartbeat at once; that heartbeat says it had it (`TunnelGuard.noteNamed`).
-                sendStatusToAgent(reply)
+                // 0.4.6: never names the tunnel guard's apply (`TunnelGuard.statusAnswer`).
+                sendStatusToAgent(request, reply)
             case .heartbeat(let agentReport):
                 take(agentReport)
                 // 0.4.6: the answer names the tunnel guard's apply that waits (for an agent that
-                // reads it); the agent's next heartbeat says it had it (`TunnelGuard.noteNamed`).
-                sendStatusToAgent(reply)
+                // reads it); the agent's next heartbeat says it had it (`TunnelGuard.statusAnswer`).
+                sendStatusToAgent(request, reply)
             case .submitExit(let submission):
                 // Not while the session is ending: the lock is suspended and the agent had no word
                 // on the path when it measured. The agent sends it again once the helper says
@@ -71,7 +69,7 @@ extension Helper {
                 reconcile("the session goes on")
                 send(.accepted, reply)
             case .selfTest:
-                runSelfTest { self.sendStatusToAgent(reply) }
+                runSelfTest { self.sendStatusToAgent(request, reply) }
             case .admin(let adminRequest, let authorization):
                 admin(keepingUnseenFixes(adminRequest), authorization: authorization, reply: reply)
             case .installUpdate(let submission):
@@ -83,18 +81,15 @@ extension Helper {
     }
 
     /// A status to the agent, as the answer to one of its requests (`.status`, `.heartbeat`,
-    /// `.selfTest`): every one that names the tunnel guard's apply is noted as named
-    /// (`TunnelGuard.noteNamed`, 0.4.6, after the second review of the macOS layer). The agent
-    /// reacts to the first status that names an apply, whatever it answered, with a measurement
-    /// and a heartbeat right behind it; a heartbeat that reaches the helper after any such answer
-    /// went out says the agent had it. [需核实: as for heartbeats, that XPC delivers one
-    /// connection's messages in order; and a heartbeat the agent sent before a `.status` answer
-    /// reached it, but that arrives after it went out, is taken as sent with the apply in hand:
-    /// a submission it sent before it saw the apply could then count, within the window only]
-    private func sendStatusToAgent(_ reply: @escaping (Data) -> Void) {
+    /// `.selfTest`), as `TunnelGuard.statusAnswer` makes it (0.4.6, after the third review of the
+    /// macOS layer): only a heartbeat's answer names the tunnel guard's apply, and it is noted as
+    /// named; the agent measures afresh only for a heartbeat's answer, and its next heartbeat,
+    /// sent once it had that answer, says it had the apply. A `.status` or `.selfTest` answer runs
+    /// beside the heartbeats and names nothing. [需核实: as for heartbeats, that XPC delivers one
+    /// connection's messages in order]
+    private func sendStatusToAgent(_ request: HelperRequest, _ reply: @escaping (Data) -> Void) {
         dispatchPrecondition(condition: .onQueue(core))
-        let answer = status()
-        TunnelGuard.noteNamed(&tunnelGuardMemory, sent: answer.tunnelGuardApplied)
+        let answer = TunnelGuard.statusAnswer(status(), to: request, &tunnelGuardMemory)
         send(.status(answer), reply)
     }
 
