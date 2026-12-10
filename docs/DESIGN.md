@@ -894,3 +894,134 @@ macOS 在 VPN 之外仍然知道大概位置，最主要的三处都在本地网
 - 固定租约：打开后服务是手动配置、`State:/Network/Service/<id>/DHCP` 没有 `Option_`、`ipconfig getoption <接口> domain_name_server` 为空、能上网；`admin renew-lease` 后先续租再固定、能上网；SIGTERM 让助手先还原、拉起后再固定；关掉后回到 DHCP、DNS 与之前一字不差、DHCP 又有选项；日志里没有路由器地址和服务名。
 - 只记标签、计数和真假，不记地址、服务名、域名、硬件地址；抓包计数后删除。
 - 没在 runner 上测（[需核实]）：路由器 10 秒不应答后的回退与按网络的暂停、Wi‑Fi 上的固定、换网络时的立即回退、改过 pf.conf 的 Mac、`HideWiFiInfo` 对 `ipconfig getsummary` 的实际效果。
+
+## 18. 0.4.6 的规则：隐私加固
+
+先探路，再动手：探路在 CI 上做了三轮（macOS 15.8、26.7、27.0.1，runner 关着 SIP；提交 `64dbdbae`、`a314be50`、`4e6ad4ca`，结果在 `ci-results` 分支，只记标签、计数和真假），三个系统上的结论一致。探路没有证实的项不做，写进本节和 README 的“藏不住的东西”。判断都在 ZCCore（Linux 上可测）；助手只读、记账、写、再读（`Sources/zonecloakd/TunnelGuardFix.swift`、`Sources/zonecloakd/Fixes046.swift`）。原值都在 root 记录里，**存盘失败就什么都不写**；还原一律三方比对：现值仍是我们写的才写回原值，别人改过的是别人的，只报告、不覆盖。日志、报告和 CI 的数据里只有标签、计数和真假，没有地址、网络名、国家码、硬件地址、服务名、域名、证书名、打印机名、位置名和浏览器的配置路径。
+
+### 探路的事实与决定
+
+| # | 项 | 实测 | 决定 |
+|---|---|---|---|
+| 1 | 系统的强制门户探测（`com.apple.captive.control` 的 `Active=false`） | 以太网上，有没有这个设置、隧道开没开、重启 captiveagent 与否，都抓不到对 captive.apple.com 的 DNS 查询或 HTTP 请求；captiveagent 的日志写着“failed to get the Wi‑Fi devices”，它只管无线局域网。文件原来不存在；写入 `Active=false`、再删除后与原来逐字节一致 | **不做**：CI 上证实不了关掉它有效。泄漏检测加一行说明（`captive`），README 给出你在自己的 Mac 上检查的办法 |
+| 2a | 物理网卡的流量按进程归类（`tcpdump -i pktap,<if> -k`） | 隧道（mihomo TUN）开着时，仍有 mDNSResponder 的 DNS（UDP 53）和 NetBIOS（UDP 137）从物理网卡出去，另有 runner 自己的进程 | 2b 的依据 |
+| 2b | pf 锚点“隧道外断网” | 在回环别名上验证（runner 上的 feth 对发不出包）：节点锚点放行节点、丢弃其余；与路由器锚点并存时各管各的；清空节点锚点后路由器锚点照旧；两个 `pfctl -E` 引用，交还一个后 pf 仍开着，交还最后一个后回到原样。清空锚点之前已建立的 pf 状态，清空之后仍在 | **做**：`FixID.tunnelOutsideBlocked`，可选，默认关 |
+| 3 | DHCP 租约文件（`/var/db/dhcpclient/leases/`） | 目录 0700 root:wheel；文件里有客户端标识、地址、租期、开始时间、原始 DHCP 包、路由器的硬件地址和地址，没有网络名；普通用户、普通 App、带沙盒的 App 都列不出、读不到 | **不做**：App 读不到。`ipconfig getpacket` 普通用户能读，0.4.5 的固定租约已覆盖 |
+| 4 | IPv6 路由器通告里的 DNS（RDNSS/DNSSL） | 路由器生存期大于 0 时，通告里的 DNS 服务器和搜索域出现在 `scutil --dns`、服务的 DNS 状态和 `ipconfig getra`/`getsummary` 里（普通用户可读）；生存期为 0 时都没有；IPv6 设为关闭后都没有，再发通告也读不到 | **做**：放宽“在无线局域网和以太网上关闭 IPv6”，加检测行 `raDNS` |
+| 5 | 浏览器记住的国家 | Chrome 的 Local State 里 `variations_country`（两个字母）和 `variations_permanent_consistency_country`（[版本, 两个字母]）等于出口国家；Chrome 关着时删掉，下次启动按当时的出口重新写入（15 和 27 上还写成 `variations_safe_seed_session_consistency_country`）。Firefox 的 `browser.search.region` 在 runner 上从没写过 | **做** Chrome 的检测与一次性的“重置”；Firefox 只在有这一项时检测，只读；Edge 没测，不碰 |
+| 6 | WebRTC 策略（`Adapters.swift` 的载荷） | Chrome 基线 2 个候选、1 个 STUN 请求，写入 `WebRtcIPHandling = disable_non_proxied_udp` 后都是 0；Firefox 基线 2 个本机候选，`Preferences` 策略后 0；都能还原 | **做**：`FixID.browserWebRTCPolicy`，可选，默认关；只限 Chrome 和 Firefox |
+| 7 | NetBIOS 名与文件共享描述 | `/Library/Preferences/SystemConfiguration/com.apple.smb.server.plist`（`NetBIOSName`、`ServerDescription`）任何用户可读；改电脑名称或本地主机名后 10 秒内自己跟着变；直接写入后可读；还原逐字节一致。探路记的“改回名称时不会自己变回去”只对了一半：之后 macOS 27 上的 z3 看到 netbiosd 也跟着改回的名称变，只是不会回到你手动设过的值（见下文） | **做**：并入“通用的电脑名称” |
+| 8 | 附近无线局域网信号里的国家码（802.11d） | runner 没有无线网卡；countryd 的目录 `dr-xr-xr-x root staff` | 改 IORegistry 没有试（开着 SIP 不可能，关着也 [需核实]）。**做**替代办法 `FixID.wifiOffWhileProtected`，可选，只能在你的 Mac 上确认 |
+| 9 | 路由器的硬件地址 | （设计） | 只改说明文字 |
+| 10 | 像地名或人名的名字 | 网络位置名（包括临时建的）普通用户可读；runner 上没有 VPN 配置；代理自动配置是否设置可读 | **做**检测行 `names` |
+| 11 | 打印机的名字与位置说明 | 普通用户用 `lpstat`、`lpoptions`、`ipptool` 都读得到 | **做**检测行 `printers` |
+| 12 | 自己添加的根证书 | 加进管理员信任域的根证书，普通用户看得到 | **做**检测行 `userRoots` |
+| 13 | Bonjour | 普通进程不需授权就能浏览 | **做**建议行 `bonjour`，应用页每个 App 的 ⓘ 里也有这一句 |
+| 14 | 输入法、键盘布局、字体、Siri 的语言、崩溃报告里的 UTC 偏移 | （设计） | 只写进“藏不住的东西” |
+| 15 | `kern.willshutdown` | 三个系统上都有，运行时为 0；关机时助手收到 SIGTERM 那一刻它是不是 1 [需核实] | 用于停止时收回什么（`StopTakeBack`） |
+
+### 隧道外断网（`FixID.tunnelOutsideBlocked`，可选，默认关）
+
+窗口里叫“隧道外断网”。`TunnelGuard.swift` 做判断，`TunnelGuardFix.swift` 执行。
+
+- **规则**：隧道承载默认路由时，每块物理网卡只许发往 VPN 节点、DHCP（UDP 68→67、546→547）和 IPv6 邻居发现（ICMPv6 133–136）的包，其余 `block drop out quick`。只管出站；ARP 在第二层，pf 看不到。规则由 `TunnelGuard.rules(interfaces:nodes:)` 生成，装进自己的锚点 `com.apple/251.ZoneCloakTunnel`，排在路由器阻止的 `com.apple/250.ZoneCloak` 之后。pfctl 打印回来的规则只按形状读（`TunnelGuard.loaded(rules:)`），读不懂就重新装 [需核实：三个系统上 pfctl 打印的格式]。
+- **节点**：`TunnelGuard.nodes(routes:physical:)` 从 `netstat -rn` 里找程序加的主机路由（有 S、没有 W 标志，/32 或 /128），出口是物理网卡、网关是这块网卡的路由器，路由器本身、回环、链路本地和多播地址都不算 [需核实：三个系统上 `netstat -rn` 的列]。只认地址字面量，不认主机名。找不到节点就不阻断（`noNode`），否则隧道自己也会断。基于 Network Extension 的 VPN 没有这种主机路由，这一项会一直停在“等待找到 VPN 服务器的地址”。
+- **前提**（`TunnelGuard.decide`，按顺序）：助手不在停止中；想要；保护开着；不在暂时放行中；隧道承载默认路由；有物理网卡；至少一个节点；系统的每个 DNS 解析器都在本机或经隧道（`TunnelGuard.resolverPath`、`dnsSafe`；有一个走物理网卡就是 `dnsOnPhysical`，窗口说“需要先让系统 DNS 走隧道（打开“系统 DNS 跟随 VPN”或客户端的 DNS 劫持），否则断网后无法解析域名。”）；pf 读得到；主规则集里有 `anchor "com.apple/*"`（没有时 `mainRulesMissAnchor`；客户端是 Mullvad 时窗口说“Mullvad 的锁定模式已经在做同样的事。”）；不在失败后的等待期；不在更新试用期；代理是 0.4.6 或更新的（`agentCannotConfirm`：旧代理不会为这次装上的规则去测，没人能确认）。
+- **立即撤销**：不想要了、保护关了、隧道不再承载默认路由、找不到网卡或节点、DNS 改走物理网卡、开始暂时放行、确认失败、助手停止（任何原因）。规则从不比助手的看守活得久；重启 Mac 后本来也不在。
+- **三重保险**：① 确认或撤销：每次装上后，代理要在 `TunnelGuard.confirmWindow`（90 秒）内经隧道确认一次出口；没有确认就撤销，记一次失败，`hold`（600 秒）内不再装，连续 `failuresBeforeCannot`（3）次后是 `cannotOnThisMac`（窗口里“无法启用”）。只有规则在位时的“未确认”才算失败；确认还在等着时隧道断了，也算一次未确认（规则可能正是断开的原因）。算确认的出口，必须是代理拿到这次装上的消息之后才提交的：只有心跳的回答里写着这次装上的时间（`HelperStatus.tunnelGuardApplied`、`TunnelGuard.statusAnswer`），下一次心跳到了才算代理已经拿到 [需核实：XPC 按发送顺序交付同一连接上的消息]。关掉这一项再打开（`noteLook`）或助手重启，失败和等待期都清零。② 看门狗：在独立队列上用单调时钟计时，核心队列 `watchdogLimit`（120 秒）没有动静就清空锚点。③ 报告隧道断开的那一次路由事件就是撤销的那一次。
+- **已建立的连接**：装上之后，按“本机物理网卡地址 → 非节点地址”逐对杀掉之前的 pf 状态（`TunnelGuard.statesToKill`，`pfctl -k <本机> -k <对方>`），从不用更宽的写法（会连隧道自己的状态一起杀掉）[需核实：`pfctl -s states` 在三个系统上的格式；读不懂时，规则生效前已建立的连接会自行结束]。
+- **暂时放行**：`AdminRequest.pauseTunnelGuard(minutes:)`，按钮“暂时放行 5 分钟”，最多 15 分钟，0 提前结束（“结束放行”）。它放松了保护，所以开始和结束都要管理员批准。放行期间锚点清空，结束后照常判断；`TunnelGuardEntry.pausedUntil` 跨助手重启保留。只发给 0.4.6 及以后的助手。
+- **令牌**：用自己的 `pfctl -E` 引用，令牌先记进 root 记录（`HelperOriginals.tunnelGuard`）再装规则；还原时只交还 pf 仍列着的令牌，从不交还别人的。交还之后立即从记录里去掉令牌并存盘（`TunnelGuard.entryAfterRelease`，第 4 轮），网卡和节点留着，下次启动仍会清空锚点；之前被新的一次装上替换、还没交还的令牌都记着，一个不漏（第 4 轮）。与路由器阻止各有各的锚点和令牌，清空一个不碰另一个。后来的版本的记录项从不动它，但锚点里留下的规则照样清空（锚点名只属于 ZoneCloak）。
+- **写锁与时间**：pf 的写在写锁下进行，合计 `TunnelGuard.lockedSection`（2 秒）；停止时先关上写门再等写锁 `TunnelGuard.stopLockWait`（7 秒），长于一次装入被杀、再加上写门复查时的清空（`recheckFlush`，0.5 秒）被杀（`lockedSection + recheckFlush + 2 × ToolLimit.killGrace` < `stopLockWait`，第 6 轮）。装入之后仍在锁里复查写门：停止已经开始就清空锚点（第 4、5 轮）。停止时读引用和每次交还各有固定的 2 秒（`stopTool`）。
+- **代价**（窗口原话）：“开启后，隧道开着时，物理网卡上除了发往 VPN 服务器、DHCP 和 IPv6 邻居发现的包都会被丢弃：局域网打印、投屏、AirDrop 以外的本地服务、走物理网卡的 DNS 都会不通；隧道一断就自动撤销。”
+
+### 保护开启时关闭无线局域网（`FixID.wifiOffWhileProtected`，可选，默认关）
+
+- 802.11d 国家码改不了，替代办法是保护开着时关掉无线局域网的电源（`networksetup -setairportpower <if> off`）。每个接口原来的电源状态先记进 root 记录（`HelperOriginals.wifiPower`）再关。
+- 没有有线网络（非无线局域网的物理服务有 IPv4 和默认路由，`FixFacts.wiredUplink`）时不关，免得这台 Mac 断网（`noWiredNetwork`，窗口：“需要有线网络：没有有线网络时关闭无线局域网会让这台 Mac 断网。”，开启按钮不可用）。关掉之后有线网络断了：**不**自己打开无线局域网（那样会再次暴露国家码），`wiredLost`：“有线网络断了：无线局域网仍关着；要用无线局域网请先关掉这一项。”
+- 关闭保护、关掉这一项、全部还原、卸载、降级（停止时收回）：按接口三方还原，只在它仍是关着时打开；你中途自己打开的不动。关机或重启时的停止不打开它，免得开机时无线局域网回来。
+- 没有无线局域网接口：`noWiFi`（“这台 Mac 没有无线局域网接口。”）。runner 没有无线网卡，CI 只能证实这一条；真正的效果只能在你的 Mac 上确认。
+
+### 放宽“在无线局域网和以太网上关闭 IPv6”
+
+`FixPlan.ipv6Decision(hasGlobalIPv6:raPresent:uplinkHasIPv4:applied:)`：除了有公网 IPv6 地址，物理服务上有 IPv6 路由器通告时也关掉它的 IPv6，前提仍是网络有 IPv4。助手按服务的 IPv6 状态里有非零的 IPv6 路由器，或 DNS 状态里有 IPv6 服务器来判断（`HelperExec046.routerAdvertised`）。这样运营商经路由器通告下发的 DNS 和搜索域不再出现在系统的解析配置里（探路第 4 项）。这不是新修复：旧助手也认识它，放宽只改变它什么时候生效；旧助手按自己的记录还原 IPv6，降级不需另作处理。检测行 `raDNS`：通告读得到时“留意”，这一项把 IPv6 关掉之后“正常”。[需核实：runner 上没有发通告的路由器，放宽后的生效没有在 CI 上看到。]
+
+### 通用的电脑名称也管 NetBIOS 名与文件共享描述
+
+最终的规则（经过 macOS 27 上 z3 的几次运行和第 1–8 轮评审）：
+
+- **两个新的还原目标** `smbNetBIOSName`、`smbServerDescription`，root 用 `defaults` 读写 `/Library/Preferences/SystemConfiguration/com.apple.smb.server`。我们写的值：NetBIOS 名是通用名称的本地主机名转大写、截到 15 个字符、两端不留连字符（`FixPlan.netBIOSName(fromGeneric:)`）；描述就是通用名称。
+- **算“我们的”值**（`FixPlan.smbOurs`、`isSMBOurs`）：通用名称本身、它的 NetBIOS 形式、截到 15 个字符的本地主机名（原样、大写、小写）、这些形式加上 macOS 给重名设备的编号，以及 netbiosd 自己的拼写（`FixPlan.netbiosdDerives`：最多 15 个字符，名称里的 ASCII 字母和数字按原顺序、大小写不论、中间可以有任意分隔符，或整个名称，或至少 12 个字符的截断 [需核实：netbiosd 的确切拼写]）。
+- **先记原值，再改名称**：两个键的原值和名称在同一次记账里，读不到 SMB 的键时名称也不改（`originalsKept`、`smbOriginalsKept`）。netbiosd 在 10 秒内（`HelperFixes.netbiosdFollow`）自己跟着改名称，所以先改名称，等 10 秒，重新读，再按读到的规划 SMB 的键（`waitsForNetbiosd`）。
+- **哪些值能当原值**（`HelperFixes.smbOriginal`）：不是“我们的”值的，就是你的，记下；是“我们的”值的，从不当原值（`notKnowable`，不记，还原也从不碰这个键）；键不存在，只有在还没有任何一个通用名称时读到才记为“没有”（新装、第一次改名之前），否则也不记。从 0.4.4 或 0.4.5 更新上来、名称已经是通用名的 Mac，SMB 的键就是 netbiosd 按通用名推出来的，原值不可知，什么都不记，也从不删除一个存在的键（第一次 z3：当时记成“没有”，每次停止都把两个键删掉了）。
+- **记录时的名称**（`HelperOriginals.smbNamesAtRecording`，第 7 轮）：与 SMB 原值一起记下当时的电脑名称和本地主机名（读到的是通用名时，换成记录里那个名称的原值），只要还有一个 SMB 记录项就不换。netbiosd 是从这两个名称推出原值的，名称改回之后也会从它们再推一次。
+- **还原时怎么判断**（`HelperFixes.smbHeldOurs`）：现值是通用名称的形式，或者是“记录时的名称”的形式（但不等于原值本身），都算我们的，写回原值；别的值是你的，不动，记一次冲突。冲突在日志里只写标签（`HelperFixes.conflictsLine`，例如 `conflicts: smbNetBIOSName, hostName`，第 7 轮）。
+- **netbiosd 会跟着改回的名称走**：名称改回之后，netbiosd 在 10 秒内按改回的名称推出自己的形式，分几步写，不会自己回到你手动设过的值。所以名称一改回、记录里又有 SMB 项，就先等它（`restoreWaitsForNetbiosd`）：每秒读一次，直到每个有值的键都离开了通用名称的形式、相隔至少 3 秒（`netbiosdSteady`）的读数一致、并且看到它改过或已经过了 10 秒（`HelperFixes.netbiosdSettled`），最多等 `netbiosdRestoreWait`（15 秒），然后才写原值。写完再读：netbiosd 又把它改成了通用名称或记录时名称的形式，就再写一次，每个键最多再写 2 次（`smbRewrite`、`smbRewriteLimit`）。
+- **z3 看到的 netbiosd 拼写**：第 7 轮之后的一次运行里，卸载后 NetBIOS 名是 netbiosd 自己对改回的名称的拼写（一个带撇号的长名称，不在上面任何一种形式里），于是加上了 `netbiosdDerives`。z3 在安装之前记下 NetBIOS 名的“形状”标签（`privSMB` 的 `netBIOSShape`），从不记值。
+- **停止时不收回**，见下文。
+
+### 浏览器：WebRTC 策略（`FixID.browserWebRTCPolicy`）与 Chrome 记住的国家
+
+- **WebRTC 策略**（可选，默认关；窗口里叫“浏览器的 WebRTC 不绕过 VPN”）：只给已安装的 Chrome 和 Firefox（按 bundle ID 在 `/Applications` 或你自己的 `~/Applications` 里找）。Chrome 写 `com.google.Chrome` 的 `WebRtcIPHandling = disable_non_proxied_udp`；助手不知道你用的是不是 TUN 客户端，所以总是严格模式。Firefox 写 `org.mozilla.firefox` 的 `EnterprisePoliciesEnabled` 和 `Preferences`（`Adapters` 的载荷）；系统级或受管级已有策略层挡住用户级时不写（`Adapters.firefoxPreflight`，`browserPolicyBlocked`）。`Preferences` 是和别人共用的一个字典：只加我们的条目，其余保留；还原按条目进行，只把仍是我们的值的条目改回，别人加的不动（`BrowserPolicy.sharedEntries`）。助手以你的身份运行固定参数的 `sudo -H -u <你> /usr/bin/defaults`，从不以 root 写你的家目录；原值记进 root 记录（`HelperOriginals.browserPolicies`，连同我们以前写过的值），按键三方还原。需要重新打开浏览器才生效。代价（窗口原话）：浏览器会显示“由你的单位管理”；严格模式下部分视频通话会改走 TCP 或连不上。[需核实：`defaults write` 以 XML 片段作为值在三个系统上都接受；探路时同样的载荷是代理经 `CFPreferences` 写的。]
+- **Chrome 记住的国家**（一次性的操作，不是修复）：`AdminRequest.resetBrowserCountry(.chrome)`，按钮“重置 Chrome 记着的国家…”，需要管理员。Chrome 在运行时拒绝（代理看正在运行的 App，助手再按进程表确认；“先退出 Chrome，才能重置它记着的国家。”）。助手以你的身份运行 App 自带的隐藏命令 `zonecloak browser-prefs`（不跟随链接，请求和回答都是有大小上限的固定格式，回答里只有键名、两位的国家码和真假，日志里不出现），先读、把三个键的原值记进 root 记录（`HelperOriginals.browserCountry`）、存盘，再从 Local State 删掉。只有第一次找到值的重置记原值；之后 Chrome 重新写入的是当时出口的国家，从不当原值。全部还原和卸载时，记录的键只在仍不存在时放回；Chrome 已经重新写入的是 Chrome 的，不动。读 Local State 不管 Chrome 开没开；键都已经在了就直接忘掉记录，只有要放回时才要 Chrome 关着（`ChromeCountryReset.restore`，第 8 轮）。
+- **检测**（`browserCountry`）：Chrome 记住的国家，以及 Firefox 的 `browser.search.region`（存在时），与 VPN 出口的国家比较，只写结论：一致“正常”；不一致“留意”，Chrome 关着时给出重置按钮；还没有出口时“提示”。Firefox 的只读，不改。
+
+### 只检测的新行
+
+在“泄漏检测”里接在 0.4.5 的几行之后，“查找”仍在最后（`EnvironmentCheck.names046IDs`）。代理以你的身份读，只留结论和计数：
+
+- `raDNS`：见上。
+- `captive`（提示，只在无线局域网开着时）：“网络探测：连上无线局域网时，macOS 会绕开 VPN、直接向 Apple 发一次探测（captive.apple.com），用来判断是否需要网页登录。”建议：“ZoneCloak 在 CI 上无法证实关掉它的办法有效，所以 0.4.6 不改它。要避开它：用有线网络，或开启“保护开启时关闭无线局域网”。”
+- `names`：网络位置名、VPN 配置名（`scutil --nc list`）、代理自动配置地址的主机名，像不像地名或人名（`NameLooks.judge`）：带“的”、“'s”或“’s”算人名；含 ZoneCatalog 和系统时区里的城市名、中英文的国家或地区名算地名（同时是普通单词的几个城市名除外；拉丁字母按整词比，中文按包含比）；含账户全名或短名里不少于 3 个字符的部分算人名。只计数。
+- `printers`（至少有一台打印机时）：队列名和 `printer-location`、`printer-info` 用同一个判断；有像的“留意”，否则“提示”（任何 App 都能读到）。
+- `userRoots`：不在系统列表里、你或别人添加的根证书，只计数，有就“留意”。
+- `bonjour`（提示）：局域网里别的设备广播的名字任何 App 不需授权就能读到；建议不要给受保护的 App“本地网络”权限（应用页每个 App 的 ⓘ 里也有）。
+- `browserCountry`：见上。
+
+0.4.4 的两行改了说明：路由器地址一行写“任何 App 都能读到路由器的硬件地址，它可能被公开的无线局域网定位库查到”，建议“改不了；办法是网络结构上的：前面再加一台旅行路由器，或把 VPN 放在路由器上。”；无线局域网国家码一行建议开启“保护开启时关闭无线局域网”（需要有线网络），并写明只能在你的 Mac 上确认。“无法隐藏的痕迹”多三行：强制门户探测（附在你的 Mac 上检查的办法）、无线局域网国家码只有关掉无线局域网才藏得住、输入法、键盘布局、字体、Siri 的语言和崩溃报告里的 UTC 偏移。
+
+### 停止时收回什么（`StopTakeBack`）
+
+0.4.5 的安装器先放好新的助手程序和新的 App，再 `launchctl bootout` 正在运行的助手（SIGTERM）；旧助手保留记录里它不认识的项，但从不处理。所以 0.4.6 的助手在每次停止时自己决定收回什么（`StopTakeBack.items(marker:willShutdown:)`）：
+
+- **每次停止**：清空隧道外断网的锚点并交还令牌。
+- **新鲜的更新标记写着 0.4.6 或更新的版本**（接着启动的助手认识这些项）：只做上一条。
+- **`kern.willshutdown` 读到 1**（关机或重启）：只做上一条。改动跨重启保留，下次启动照旧；无线局域网不会在开机时被打开。
+- **其他情况**（`launchctl bootout`：降级、旧卸载器、手动 bootout 或 `kickstart -k`、安装器自己的重启，或者关机时读到的是 0 [需核实]）：三方收回无线局域网的电源和浏览器的 WebRTC 策略；收回了的、以及你中途改过的（你的，日志记“按你的设置保留”）都从记录里去掉；读不到的留着。修复仍是想要的，下一次 0.4.6 启动时几秒内重新生效。代价：真正关机却读到 0 时，这两项会在开机后几秒重新生效；每次手动 bootout 或 `kickstart -k` 也一样（z3 在 macOS 27 上看到）。
+- **从不在停止时收回**（第 8 轮）：
+  - **SMB 的两个键**：修复生效时电脑名称一定是通用名，没有哪次停止会把名称改回（0.4.5 也认识名称这一项，降级后照样保持）。只把你自己的 NetBIOS 名和描述放回去、旁边是通用的电脑名称，反而说出这台 Mac 是谁的。SMB 记录项（和 `smbNamesAtRecording`）留在记录里：以后 0.4.6 的关闭、全部还原或卸载会放回。
+  - **Chrome 国家的重置**：这是你要的一次性操作，停止时放回就再没有人去重置；而且降级时卸载器换上的已经是 0.4.5 的 App，没有 `browser-prefs`，也放不回。记录项留着（0.4.5 原样保留），以后 0.4.6 的全部还原或卸载照样放回；Chrome 下次启动本来也会重新写入。
+- **时间**：整个停止从 SIGTERM 起不超过 `StopTakeBack.budget`（12 秒）[需核实：launchd 给助手的退出时间]；清空锚点之后的每个工具都按同一个截止时间计（`StopTakeBack.limit`，每个最多 5 秒，剩下不到 1 秒就不再开始），来不及的项留在记录里，日志按标签写出。
+- **写门与写锁**（第 8 轮）：会被停止时收回所判断的写（无线局域网关电源、浏览器策略）在 `fixes046WriteLock` 下、写门开着时才做，从记录存盘之后一直到写完，每次最多 `StopTakeBack.lockedWrite`（4 秒），从不跨过 `core.sync`。停止先关上写门，再等这把锁，最多 `StopTakeBack.stopLockWait`（7 秒，长于一次写加上被杀的时间，且在预算之内）。拿到锁才读、才忘掉记录项；没拿到锁时照样收回，但什么都不忘（`forgettable(_:locked:)`），免得之后落地的写没有原值可还。还原不经过写门：它只把原值放回去。
+- 代理在 0.4.6 没有自己要收回的项（浏览器的事都经助手）。
+
+### 降级
+
+- **线上**：三个新修复名的 `FixVersions.firstVersion` 都是 0.4.6，只发给认识它们的助手，只在被想要时出现在状态里，只给心跳里报出 0.4.6 及以后版本的代理；新请求 `pauseTunnelGuard`、`resetBrowserCountry` 只发给 0.4.6 及以后的助手（`FixVersions.helperKnowsRequest`）；状态的新字段 `tunnelGuard`、`wifiPower`、`wiredNetwork`、`tunnelGuardApplied` 只给认识它们的代理（`FixVersions.agentReads`）；`HelperOriginals` 的新项只在有值时写出，旧版本原样保留。
+- **0.4.5 的选择**（第 8 轮）：0.4.5 的“全部还原”保留它不认识的修复名和状态，再更新回 0.4.6 时，0.4.6 的可选修复会带着过时的状态重新打开。所以 0.4.6 写修复状态时多写一个字段 `HelperFixState.wantedAsWritten`（想要的名字，原样再写一遍），0.4.5 不认识它，原样保留。读到的想要的名字与它不一致（`olderChoseSince`），就是旧助手之后做过选择：比 0.4.5 新的修复和这个版本不认识的名字连同状态一起去掉，旧助手的选择算数，0.4.6 的东西不会不经你再说一次就回来。接受的限制：0.4.5 在它认识的修复一个都不想要时做“全部还原”，文件不会被改写，看不出来（要先把那些全关掉才会遇到）。
+- **降级之后留着的**：Chrome 国家的重置不撤回；SMB 的记录项留着，但 0.4.5 之后自己改回名称时（关闭、全部还原或卸载），netbiosd 按改回的名称推出自己的形式，你原来在这两个键里手动设的值就没了（接受的限制）。降级之后再用 0.4.6 的卸载器或“全部还原”，记录里仍有的项照样放回。
+
+### 助手的程序不在时的卸载（`undo-0.4.6.txt`）
+
+- bash 3.2 解析不了 `record.json`。所以助手每次存好记录后，紧接着在同一目录写一份派生文件 `undo-0.4.6.txt`（root 0600，一次改名写成，不跟随链接；没有内容时删除），由 `UndoList.render(originals:generic:owner:)` 生成，助手自己从不读它。首行 `zonecloak-undo 1`；每行一项，字段以一个 TAB 分隔，自由文本一律 base64，`-` 表示没有；每个普通字段（锚点、令牌、接口、域、键）先按窄的格式检查，不合格的整行不写。行的种类：`pf-anchor`、`wifi-power`、`smb`（原值和“我们的”值，后者以逗号连接；要知道通用名称才写，带编号的形式不写）、`defaults-user`（账户号、域、键，只列字符串值）、`defaults-user-manual`（值或原值不是字符串的浏览器策略，第 8 轮：Firefox 的 `EnterprisePoliciesEnabled` 和 `Preferences`）、`chrome-country`。
+- `scripts/uninstall.sh` 在助手程序已不在、且加了 `--force` 时读它（必须是普通文件、不是链接、首行对得上），在 launchd 取下助手之后、复制记录之前：清空 `com.apple/251.ZoneCloakTunnel`（只认这个名字）并交还令牌；按三方比对恢复无线局域网的电源和 SMB 的两个键；`defaults-user` 行不以 root 执行，账户号必须等于 `SUDO_UID`，交给卸载器以你身份运行的那一部分：现值仍是我们的、原来没有这个键的就删掉，原来有值的只说“只能手动改回”；`defaults-user-manual` 只列出域和键，说“只能手动改回（见记录的副本）”，不写；`chrome-country` 只报告、不写（Chrome 下次启动会自己写入，原值在记录的副本里）。不认识的行只报告、不执行。
+
+### CI（macOS 27 上的 z3，`ci/z3priv.sh`；只记标签）
+
+z3 的 runner 有以太网、没有无线局域网，装着 Chrome 和 Firefox，从已发布的 0.4.4 更新上来（名称已经是通用名）。下面是几次真实运行的结论：
+
+- **第一次**（`116af398`）：WebRTC 策略（Chrome、Firefox 以你的身份写入；关掉后回到之前，没有的键仍没有；再打开）、Chrome 国家的重置（三个键没了，其余不变，记进记录）、没有无线局域网时等待（`noWiFi`，记录里什么都没有）都通过。隧道外断网：用一条经物理路由器、指向 TEST-NET 文档地址的静态主机路由当节点，装上后 pf 多一个引用，阻断规则和节点放行规则的包计数都在涨；暂时放行后锚点为空；停掉客户端内核后撤销（`noTunnel`）；内核回来后在等待期（`holding`：确认还在等时隧道断了，算一次失败，按设计）。找到两个错：关掉再打开没有清掉等待期（已改：`noteLook`）；SMB 的原值在已是通用名的 Mac 上被记成“没有”，每次 bootout 都把两个键删掉（已改：`notKnowable`）。
+- **`8392880c`**：隐私的检查全部通过：SMB 的两个键是 netbiosd 的形式和助手的形式；停止时收回、再拉起后重新生效；暂时放行和隧道断开；没有确认的一次在 95 秒后撤销并进入等待期；关掉后锚点为空。唯一的失败是 CI 脚本自己留下的 launchd 覆盖项（已改）。
+- **`f4256be5`**：更新上来的 Mac 上，先关掉通用名称、以 root 写入“你自己的”SMB 值、再打开：两个值都记成原值，键是“我们的”形式；隧道外断网、WebRTC、Chrome、无线局域网照旧通过（没有确认的一次 94 秒后撤销）。唯一的失败：卸载（全部还原）后两个键是 netbiosd 对改回的名称的推导，而不是记录的原值，日志只说“1 项被别人改过”。由此有了第 7 轮：`smbNamesAtRecording`、`netbiosdSettled`、`smbRewrite`、按标签记冲突。
+- **第 7 轮之后**：卸载后 NetBIOS 名是 netbiosd 自己对改回的名称的拼写，不在当时的“我们的”形式里 → `FixPlan.netbiosdDerives`，z3 记下 `netBIOSShape`。
+- **第 8 轮**改了 z3 的停止检查（`z3_priv_takeback`）：bootout 之后 WebRTC 策略回到之前；SMB 的两个键从 bootout 起每次读都和之前一样（通用名的形式），并且仍在记录里；Chrome 的三个键仍是重置后的样子，也仍在记录里；锚点被清空；重新拉起后策略重新写入、SMB 连续 15 秒是通用名的形式。卸载后锚点为空、没有 `undo-0.4.6.txt`、策略和 Chrome 的键回到之前、SMB 的两个键是记录的值（卸载后每 2 秒读一次、读 20 秒，记下标签的序列）。以上的结果都来自 macOS 27；第 8 轮之后的运行结果和 macOS 15、26 上的结果，以发布前的完整矩阵为准，不记在这里。
+
+### 接受的限制
+
+- 强制门户探测没有改（CI 上证实不了），只能用有线网络或关掉无线局域网避开。
+- 802.11d 国家码改不了；“保护开启时关闭无线局域网”需要有线网络，只能在你的 Mac 上确认。
+- 隧道外断网只认程序加的主机路由当节点：基于 Network Extension 的 VPN 用不了；`pfctl -s rules`、`pfctl -s states`、`netstat -rn` 的格式 [需核实]；确认推断依赖 XPC 按顺序交付 [需核实]。
+- `kern.willshutdown` 在关机的 SIGTERM 时是否为 1 [需核实]；读到 0 时，无线局域网和浏览器策略在开机后几秒重新生效。
+- 降级到 0.4.5 之后：Chrome 国家的重置不撤回；0.4.5 之后自己改回名称时，你在 SMB 两个键里手动设的值会丢；0.4.5 在没有任何它认识的修复被想要时做的“全部还原”看不出来。
+- 助手程序不在时的卸载：Firefox 的两个非字符串策略、原来有值的 Chrome 策略和 Chrome 记住的国家只报告，要你手动改回；带编号的 SMB 值不认作我们的，保持原样。
+- netbiosd 的确切拼写 [需核实]；`netbiosdDerives` 按形状判断，可能把一个你手动设的、恰好是名称前缀的值当作我们的。[推断]
