@@ -1083,6 +1083,9 @@ public enum StringKey: String, CaseIterable, Sendable {
     case chWiFiCountry
     case chSystemTraits
     // (0.4.6 workstream B keys go above this line)
+    // 0.4.6, the macOS layer's window work (WindowBrowser046.swift): Chrome's country reset.
+    case btnResetChromeCountry
+    case envChromeQuitFirst
 }
 
 public enum Strings {
@@ -1107,7 +1110,7 @@ public enum Strings {
     }
 
     static func template(_ key: StringKey, _ language: Language) -> String {
-        let pair = about(key) ?? names046(key) ?? lan045(key) ?? guard046(key) ?? table(key)
+        let pair = about(key) ?? names046(key) ?? browser046(key) ?? lan045(key) ?? guard046(key) ?? table(key)
         return language == .zhHans ? pair.zh : pair.en
     }
 

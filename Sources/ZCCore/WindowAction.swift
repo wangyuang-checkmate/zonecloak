@@ -34,6 +34,10 @@ public enum WindowAction: Equatable, Sendable {
     /// Pause the tunnel guard for this many minutes (0.4.6, `AdminRequest.pauseTunnelGuard`), so a
     /// network's login page can be reached; 0 ends a pause. With an administrator.
     case pauseTunnelGuard(minutes: Int)
+    /// Reset the country a browser remembers (0.4.6, `AdminRequest.resetBrowserCountry`), from the
+    /// Leak Test's line, while the browser is seen closed (`WindowInput03.chromeRunning`). With an
+    /// administrator.
+    case resetBrowserCountry(CountryResetBrowser)
     /// Saved Wi‑Fi networks (0.4.5): open the list of networks to forget (the helper lists them),
     /// tick one of the list by its place in it, and forget the ticked ones (asks first, then an
     /// administrator). A network is named by its place, never by its name, outside the list.

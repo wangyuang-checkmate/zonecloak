@@ -341,8 +341,10 @@ extension Page {
                 case .problem: mark = .fail
                 }
                 let region = regionLeakAction(line)
-                let detail = [explanation(line.text), line.advice, region.steps].compactMap { $0 }.joined(separator: "\n")
-                var action: ActionItem? = region.action ?? savedWiFiLeakAction(line)
+                // 0.4.6: Chrome's remembered country, reset from its line (`chromeCountryLeakAction`).
+                let chrome = chromeCountryLeakAction(line)
+                let detail = [explanation(line.text), line.advice, region.steps, chrome.note].compactMap { $0 }.joined(separator: "\n")
+                var action: ActionItem? = region.action ?? savedWiFiLeakAction(line) ?? chrome.action
                 if line.id == "location" && line.verdict != .good {
                     action = ActionItem(id: "check.env.location.settings", title: t(.btnOpenLocation), action: .openSettings(.locationServices))
                 }
