@@ -1,0 +1,3 @@
+[05:04:56] verdict: Q1 = INCONCLUSIVE (no captive probe seen after a network change on this runner's en (only a Mac on Wi-Fi can tell); probes without tunnel: 0; Active=false: 0 at once, 0 after a restart; restored: 0; tunnel: 0)
+[05:07:08] verdict: Q2 = INCONCLUSIVE (audit by process: yes (tunnel: yes) (-i pktap,IF -k); the pf test could not run on a fake pair (feth) or nothing left it without pf)
+[05:07:44] verdict: Q4 = PASS (an app can read an advertised DNS server or search domain without any public IPv6 (where: q4.json))

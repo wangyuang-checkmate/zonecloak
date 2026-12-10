@@ -1,0 +1,359 @@
+{
+ "afterIfconfig.hasAddress": true,
+ "afterIfconfig.routeVia": "pair",
+ "afterIfconfig.running": true,
+ "afterIfconfig.statusActive": true,
+ "afterIfconfig.up": true,
+ "anchorsEmptyAfter": true,
+ "anchorsListed": 2,
+ "anchorsListedLoose": 2,
+ "audit": {
+  "lines": 27831,
+  "linesOtherInterfaces": 0,
+  "linesWithProcess": 27761,
+  "otherProcesses": 8,
+  "packetsOfOtherProcesses": 236,
+  "packetsOfTunnelCore": 27478,
+  "rows": [
+   {
+    "direction": "in",
+    "packets": 22045,
+    "port": 443,
+    "process": "mihomo",
+    "proto": "tcp"
+   },
+   {
+    "direction": "out",
+    "packets": 4293,
+    "port": 443,
+    "process": "mihomo",
+    "proto": "tcp"
+   },
+   {
+    "direction": "in",
+    "packets": 673,
+    "port": 443,
+    "process": "mihomo",
+    "proto": "udp"
+   },
+   {
+    "direction": "out",
+    "packets": 467,
+    "port": 443,
+    "process": "mihomo",
+    "proto": "udp"
+   },
+   {
+    "direction": "in",
+    "packets": 90,
+    "port": 443,
+    "process": "kernel_task",
+    "proto": "tcp"
+   },
+   {
+    "direction": "out",
+    "packets": 42,
+    "port": 53,
+    "process": "mDNSResponder",
+    "proto": "udp"
+   },
+   {
+    "direction": "in",
+    "packets": 42,
+    "port": 53,
+    "process": "mDNSResponder",
+    "proto": "udp"
+   },
+   {
+    "direction": "?",
+    "packets": 25,
+    "port": 57363,
+    "process": "(none)",
+    "proto": "udp"
+   },
+   {
+    "direction": "?",
+    "packets": 21,
+    "port": 59840,
+    "process": "(none)",
+    "proto": "udp"
+   },
+   {
+    "direction": "out",
+    "packets": 20,
+    "port": 3,
+    "process": "(none)",
+    "proto": "other"
+   },
+   {
+    "direction": "out",
+    "packets": 17,
+    "port": 44,
+    "process": "(none)",
+    "proto": "other"
+   },
+   {
+    "direction": "out",
+    "packets": 8,
+    "port": 443,
+    "process": "Runner.Listener",
+    "proto": "tcp"
+   },
+   {
+    "direction": "out",
+    "packets": 8,
+    "port": 443,
+    "process": "Runner.Worker",
+    "proto": "tcp"
+   },
+   {
+    "direction": "in",
+    "packets": 8,
+    "port": 443,
+    "process": "Runner.Worker",
+    "proto": "tcp"
+   },
+   {
+    "direction": "in",
+    "packets": 7,
+    "port": 443,
+    "process": "softwareupdated",
+    "proto": "tcp"
+   },
+   {
+    "direction": "out",
+    "packets": 7,
+    "port": 443,
+    "process": "provjobd40697939",
+    "proto": "tcp"
+   },
+   {
+    "direction": "out",
+    "packets": 6,
+    "port": 443,
+    "process": "softwareupdated",
+    "proto": "tcp"
+   },
+   {
+    "direction": "in",
+    "packets": 6,
+    "port": 443,
+    "process": "provjobd40697939",
+    "proto": "tcp"
+   },
+   {
+    "direction": "out",
+    "packets": 6,
+    "port": 443,
+    "process": "(none)",
+    "proto": "tcp"
+   },
+   {
+    "direction": "?",
+    "packets": 4,
+    "port": 65187,
+    "process": "(none)",
+    "proto": "tcp"
+   },
+   {
+    "direction": "in",
+    "packets": 4,
+    "port": 443,
+    "process": "Runner.Listener",
+    "proto": "tcp"
+   },
+   {
+    "direction": "out",
+    "packets": 4,
+    "port": 5353,
+    "process": "mDNSResponder",
+    "proto": "udp"
+   },
+   {
+    "direction": "out",
+    "packets": 3,
+    "port": 137,
+    "process": "(none)",
+    "proto": "udp"
+   },
+   {
+    "direction": "out",
+    "packets": 3,
+    "port": 443,
+    "process": "provjobd4069793",
+    "proto": "tcp"
+   },
+   {
+    "direction": "?",
+    "packets": 2,
+    "port": 49243,
+    "process": "(none)",
+    "proto": "tcp"
+   },
+   {
+    "direction": "?",
+    "packets": 2,
+    "port": 49245,
+    "process": "(none)",
+    "proto": "tcp"
+   },
+   {
+    "direction": "?",
+    "packets": 2,
+    "port": 65181,
+    "process": "(none)",
+    "proto": "tcp"
+   },
+   {
+    "direction": "?",
+    "packets": 2,
+    "port": 65182,
+    "process": "(none)",
+    "proto": "tcp"
+   },
+   {
+    "direction": "out",
+    "packets": 1,
+    "port": 443,
+    "process": "com.apple.Safari",
+    "proto": "udp"
+   },
+   {
+    "direction": "?",
+    "packets": 1,
+    "port": 49233,
+    "process": "(none)",
+    "proto": "tcp"
+   },
+   {
+    "direction": "?",
+    "packets": 1,
+    "port": 49225,
+    "process": "(none)",
+    "proto": "tcp"
+   },
+   {
+    "direction": "?",
+    "packets": 1,
+    "port": 49239,
+    "process": "(none)",
+    "proto": "tcp"
+   },
+   {
+    "direction": "?",
+    "packets": 1,
+    "port": 49241,
+    "process": "(none)",
+    "proto": "tcp"
+   },
+   {
+    "direction": "?",
+    "packets": 1,
+    "port": 49255,
+    "process": "(none)",
+    "proto": "tcp"
+   },
+   {
+    "direction": "?",
+    "packets": 1,
+    "port": 49257,
+    "process": "(none)",
+    "proto": "tcp"
+   },
+   {
+    "direction": "?",
+    "packets": 1,
+    "port": 49261,
+    "process": "(none)",
+    "proto": "tcp"
+   },
+   {
+    "direction": "?",
+    "packets": 1,
+    "port": 49269,
+    "process": "(none)",
+    "proto": "tcp"
+   },
+   {
+    "direction": "out",
+    "packets": 1,
+    "port": 0,
+    "process": "(none)",
+    "proto": "arp"
+   },
+   {
+    "direction": "?",
+    "packets": 1,
+    "port": 0,
+    "process": "(none)",
+    "proto": "arp"
+   },
+   {
+    "direction": "?",
+    "packets": 1,
+    "port": 49231,
+    "process": "(none)",
+    "proto": "tcp"
+   },
+   {
+    "direction": "?",
+    "packets": 1,
+    "port": 49223,
+    "process": "(none)",
+    "proto": "tcp"
+   },
+   {
+    "direction": "?",
+    "packets": 1,
+    "port": 0,
+    "process": "(none)",
+    "proto": "other"
+   }
+  ],
+  "rowsTotal": 42
+ },
+ "auditLines": 27831,
+ "auditSeconds": 122,
+ "auditStillTunnel": true,
+ "auditTunnel": "up",
+ "controlArrivedB": 0,
+ "controlLeftA": 0,
+ "controlSend": "sent 0 errors 5",
+ "dhcpArrivedB": 0,
+ "dhcpLeftA": 0,
+ "dhcpSend": "send-errno 51 send-errno 51 send-errno 51 sent 0",
+ "fethAddressExit": 0,
+ "fethCreated": true,
+ "fethGone": true,
+ "fethPeerExit": 0,
+ "mainRulesetHasComApple": true,
+ "nodeAnchorLoadExit": 0,
+ "nodeAnchorRulePackets": "0,0,0,0,0,0,3",
+ "nodeAnchorRules": 7,
+ "nodeArrivedB": 0,
+ "nodeLeftA": 0,
+ "nodeSend": "sent 0 errors 5",
+ "otherArrivedB": 0,
+ "otherLeftA": 0,
+ "otherSend": "sent 0 errors 5",
+ "pfAfterRelease": "Disabled",
+ "pfBefore": "Disabled",
+ "pfSameAsBefore": true,
+ "pktapVariant": "-i pktap,IF -k",
+ "routerAnchor": "com.apple/250.ZoneCloak",
+ "routerAnchorLoadExit": 0,
+ "routerAnchorRulePackets": "0,0,0",
+ "routerAnchorRules": 3,
+ "routerPortArrivedB": 0,
+ "routerPortLeftA": 0,
+ "routerPortSend": "sent 0 errors 5",
+ "statesAfterAnchorFlush": 0,
+ "statesBeforeAnchorFlush": 0,
+ "staticArpExit": 0,
+ "tcpdumpHelpHasAppleMd": true,
+ "tcpdumpHelpHasK": true,
+ "tcpdumpHelpHasPktap": true,
+ "tcpdumpHelpHasQ": true,
+ "tokenReleaseExit": 0,
+ "tokenTaken": true
+}
