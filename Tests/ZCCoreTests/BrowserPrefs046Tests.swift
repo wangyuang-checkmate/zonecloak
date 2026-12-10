@@ -147,12 +147,12 @@ final class BrowserPrefs046Tests: XCTestCase {
         let found: [String: ChromeCountryValue] = ["variations_country": .code("jp")]
         let entry = try XCTUnwrap(ChromeCountryReset.entryBeforeRemove(existing: nil, found: found, at: t0))
         XCTAssertEqual(entry.values, found)
-        // A second reset after Chrome wrote another country: the first original stays, a key
-        // recorded for the first time is added.
+        // A second reset after Chrome wrote another country: the first original stays, and a key
+        // Chrome wrote for the first time since is no original (review of 0.4.6).
         let again = ChromeCountryReset.entryBeforeRemove(existing: entry, found: ["variations_country": .code("de"),
                                                                                    "variations_safe_seed_session_consistency_country": .code("de")], at: t0 + 5)
         XCTAssertEqual(again?.values["variations_country"], .code("jp"))
-        XCTAssertEqual(again?.values["variations_safe_seed_session_consistency_country"], .code("de"))
+        XCTAssertNil(again?.values["variations_safe_seed_session_consistency_country"])
         XCTAssertEqual(again?.at, t0)
         // Nothing found and nothing on record: nothing to record (and nothing to remove).
         XCTAssertNil(ChromeCountryReset.entryBeforeRemove(existing: nil, found: [:], at: t0))

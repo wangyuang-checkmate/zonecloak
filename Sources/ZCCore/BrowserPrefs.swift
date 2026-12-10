@@ -322,16 +322,17 @@ public enum ChromeCountryReset {
         chromeRunning == false ? .readRecordRemove : .refuse(.chromeRunning)
     }
 
-    /// The record entry to save before the removal: the values found, each key's first original
-    /// kept over a later reading (a second reset after Chrome wrote the country of its time again
-    /// records nothing over the first), the time of the first. `nil` when there is nothing to
-    /// record: nothing found and nothing on record.
+    /// The record entry to save before the removal: the values found at the first reset that
+    /// found any, and the time of it. A later reset records nothing: every one of the three keys
+    /// went at the first, and one Chrome wrote since is the country of its time (the VPN
+    /// location's), never an original, also in a key that was not there before (review of 0.4.6:
+    /// recorded, the restore would create it). `nil` when there is nothing to record: nothing
+    /// found and nothing on record.
     public static func entryBeforeRemove(existing: BrowserCountryEntry?, found: [String: ChromeCountryValue],
                                          at now: Timestamp) -> BrowserCountryEntry? {
-        guard var entry = existing else {
+        guard let entry = existing else {
             return found.isEmpty ? nil : BrowserCountryEntry(values: found, at: now)
         }
-        for (key, value) in found where entry.values[key] == nil { entry.values[key] = value }
         return entry
     }
 

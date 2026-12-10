@@ -171,4 +171,21 @@ final class NamesReview046Tests: XCTestCase {
         XCTAssertEqual(EnvironmentCheck.assess(facts, target: "Asia/Tokyo", exitCountry: "JP", language: .en)
             .first { $0.id == "raDNS" }?.verdict, .good)
     }
+
+    // MARK: - The Chrome country reset's originals are the keys before the first reset
+
+    /// After the first reset every one of the three keys is gone; one Chrome writes at a later
+    /// start is the country of that time (spike Q5: the VPN location's, on 15 and 27 also in a key
+    /// that was not there before), never an original. The first implementation added such a key
+    /// at a second reset, and the restore then created it, with the VPN location's country, in a
+    /// Local State that never had it.
+    func testAKeyAbsentAtTheFirstResetIsNeverPutThereByTheRestore() throws {
+        let first = try XCTUnwrap(ChromeCountryReset.entryBeforeRemove(existing: nil, found: ["variations_country": .code("jp")], at: t0))
+        let second = try XCTUnwrap(ChromeCountryReset.entryBeforeRemove(existing: first,
+                                                                         found: ["variations_country": .code("de"),
+                                                                                 "variations_safe_seed_session_consistency_country": .code("de")],
+                                                                         at: t0 + 600))
+        XCTAssertEqual(second, first, "nothing of a later reading is recorded")
+        XCTAssertEqual(ChromeCountryReset.restore(entry: second, current: [:]), .putBack(["variations_country": .code("jp")]))
+    }
 }
