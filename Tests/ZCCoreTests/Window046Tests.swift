@@ -152,6 +152,7 @@ final class Window046Tests: XCTestCase {
             (nil, .fpTunnelGuard), (.noTunnel, .fpTunnelGuard), (.noNode, .fwTunnelNoNode), (.dnsOnPhysical, .fwTunnelDNSOnPhysical),
             (.mainRulesMissAnchor, .fwTunnelMainRules), (.paused, .fwTunnelPaused), (.probation, .fwTunnelConfirming),
             (.unreadable, .fpTunnelGuard), (.noInterface, .fpTunnelGuard), (.laterVersion, .fpTunnelGuard),
+            (.agentCannotConfirm, .fpTunnelGuard),
         ]
         for (wait, key) in guardWaits {
             let made = input([.tunnelOutsideBlocked: .pending]) { $0.tunnelGuard = wait }

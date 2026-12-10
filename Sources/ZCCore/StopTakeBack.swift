@@ -48,15 +48,14 @@ public enum StopTakeBack {
     static let longestTool: Double = 5
     static let shortestTool: Double = 1
 
-    /// How long each tool of the next item may run, `elapsed` seconds (monotonic) into the stop;
-    /// `nil`: the budget is spent, the item and every one after it are skipped (their entries stay
-    /// on record for the next start). An item reads, writes and reads again: each tool gets a third
-    /// of what is left, at most `longestTool`; less than `shortestTool` is not worth starting.
-    public static func timeout(elapsed: Double) -> Double? {
-        guard elapsed.isFinite else { return nil }
-        let left = budget - max(0, elapsed)
-        let each = min(longestTool, left / 3)
-        return each >= shortestTool ? each : nil
+    /// The time limit of every tool the stop runs after the flush, readers included (0.4.6, after
+    /// the second review of the macOS layer): what is left of `budget` since `start` (monotonic
+    /// seconds, the stop's own clock), at most `longestTool`; once less than `shortestTool` is
+    /// left, nothing more is started, and an item whose tools are not run leaves its entries on
+    /// record for the next start. The whole take-back so ends by `budget` plus the last tool's
+    /// kill (`ToolLimit.killGrace`), however many tools an item runs.
+    public static func limit(start: Double, clock: @escaping () -> Double) -> ToolLimit {
+        .until(start + budget, longest: longestTool, shortest: shortestTool, clock: clock)
     }
     /// The first helper that knows every item.
     public static let firstVersion = ReleaseVersion("0.4.6")!

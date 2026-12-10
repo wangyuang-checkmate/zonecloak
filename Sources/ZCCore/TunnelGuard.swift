@@ -209,7 +209,7 @@ public struct TunnelGuardMemory: Equatable, Sendable {
     /// Nothing is applied before this (`TunnelGuard.hold` after a failure).
     public var holdUntil: Timestamp?
     /// A status naming the apply under way (`HelperStatus.tunnelGuardApplied`) went to the agent
-    /// as the answer to one of its heartbeats (`noteNamed`).
+    /// as the answer to one of its requests (`noteNamed`).
     public var namedToAgent = false
     /// A heartbeat came after that answer (`noteHeartbeat`): the agent sends its next heartbeat
     /// only once it has the answer to the one before, so it had the apply in hand.
@@ -245,10 +245,17 @@ public struct TunnelGuardInput: Equatable, Sendable, CustomStringConvertible, Cu
     /// The helper is stopping (any stop, any reason): the rules must not outlive its watch.
     public var stopping: Bool
     public var confirmation: TunnelGuardConfirmation
+    /// The agent reads the apply the helper names (`FixVersions.agentReads(.tunnelGuardApplied)`
+    /// for the version of its last heartbeat; 0.4.6, after the second review of the macOS layer).
+    /// An agent that does not (0.4.5 during an update's version skew, or none that said its
+    /// version yet) never measures for an apply, so nothing could confirm one: the guard waits
+    /// for it instead of counting windows nobody could confirm towards "cannot on this Mac".
+    public var agentReadsApply: Bool
 
     public init(now: Timestamp, wanted: Bool, protectionEnabled: Bool, tunnelCarriesDefault: Bool?, interfaces: [String]?, nodes: [IPAddress]?, dnsSafe: Bool?,
                 reading: TunnelGuardReading, entry: TunnelGuardEntry?, laterVersion: Bool = false, holding: Bool = false,
-                probation: Bool = false, stopping: Bool = false, confirmation: TunnelGuardConfirmation = .notWaiting) {
+                probation: Bool = false, stopping: Bool = false, confirmation: TunnelGuardConfirmation = .notWaiting,
+                agentReadsApply: Bool = true) {
         self.now = now
         self.wanted = wanted
         self.protectionEnabled = protectionEnabled
@@ -263,6 +270,7 @@ public struct TunnelGuardInput: Equatable, Sendable, CustomStringConvertible, Cu
         self.probation = probation
         self.stopping = stopping
         self.confirmation = confirmation
+        self.agentReadsApply = agentReadsApply
     }
 
     public var description: String {
@@ -287,6 +295,10 @@ public enum TunnelGuardRestoreReason: String, Equatable, Sendable, CaseIterable 
     case paused
     /// The agent did not confirm the exit through the tunnel within `confirmWindow`.
     case notConfirmed
+    /// The agent cannot read the apply it would measure for (`TunnelGuardInput.agentReadsApply`):
+    /// rules that would have to be loaded again, or whose window ran out, are taken back; no
+    /// failure is counted.
+    case agentCannotConfirm
 }
 
 /// What the guard waits for. The status says pending (or cannot); the window says which
@@ -311,6 +323,9 @@ public enum TunnelGuardWait: String, Equatable, Codable, Sendable, CaseIterable 
     case probation
     case holding
     case laterVersion
+    /// The agent cannot read the apply it would measure for (an agent before 0.4.6, or none
+    /// that said its version yet): nothing could confirm an apply.
+    case agentCannotConfirm
 }
 
 public enum TunnelGuardDecision: Equatable, Sendable, CustomStringConvertible, CustomReflectable {
@@ -535,7 +550,8 @@ public enum TunnelGuard {
         // another reason (the user's pause, the tunnel, a node) failed nothing, and a guard that
         // comes back after a pause must not read as held. The helper counts a failure
         // (`noteFailed`) for `.restore(.notConfirmed)` alone.
-        if input.confirmation == .failed && stands { return .restore(.notConfirmed) }
+        // A window nobody could confirm in (the agent cannot read the apply) failed nothing.
+        if input.confirmation == .failed && stands { return .restore(input.agentReadsApply ? .notConfirmed : .agentCannotConfirm) }
         // The tunnel gone while an apply still waits for its confirmation: taken back at once
         // (insurance 3), and counted as unconfirmed (insurance 1), since the block may be what cut
         // the tunnel. Otherwise the guard would be loaded again as soon as the tunnel is back, cut
@@ -561,6 +577,9 @@ public enum TunnelGuard {
         }
         guard !input.holding else { return .wait(.holding) }
         guard !input.probation else { return .wait(.probation) }
+        // Nothing is loaded that no measurement could confirm; rules that would have to be loaded
+        // again are not left standing for the nodes they were loaded for.
+        guard input.agentReadsApply else { return back(.agentCannotConfirm, otherwise: .agentCannotConfirm) }
         return .apply(interfaces: wantedInterfaces, nodes: nodes, enable: !referenced || !enabled)
     }
 
@@ -588,6 +607,7 @@ public enum TunnelGuard {
         case .restore(.dnsOnPhysical): return .dnsOnPhysical
         case .restore(.noInterface): return .noInterface
         case .restore(.notConfirmed): return .holding
+        case .restore(.agentCannotConfirm): return .agentCannotConfirm
         case .restore(.notWanted), .restore(.stopping), .apply, .inEffect: return nil
         }
     }
@@ -657,23 +677,30 @@ public enum TunnelGuard {
     //   (`HelperStatus.tunnelGuardApplied`, 0.4.6: only to an agent that reads it);
     // - the agent, when it first sees an apply time, drops the check under way, measures at once
     //   and proposes the exit it locates even when it proposed that address before
-    //   (`ExitFollowEvent.freshCheck`), and sends no earlier submission again meanwhile;
+    //   (`ExitFollowEvent.freshCheck`), and sends no earlier submission again meanwhile; it sends
+    //   a heartbeat in the same step, right behind the check's requests (after the second review:
+    //   the next routine heartbeat is seconds away, and the check's submission would beat it);
     // - the helper counts a submission only once the agent had the apply in hand when it sent it:
-    //   a heartbeat came after a heartbeat's answer that named the apply (the agent sends its next
-    //   heartbeat only once it has the answer to the one before, and its requests reach the helper
-    //   in the order they were sent). Its verdict must not say the exit is this network's.
+    //   a heartbeat came after a status that named the apply went to the agent (a heartbeat's
+    //   answer, or a `.status` or `.selfTest` answer: the agent reacts to whichever names it
+    //   first). The agent sends its next heartbeat only once it has the answer to the one before,
+    //   and its requests reach the helper in the order they were sent. Its verdict must not say
+    //   the exit is this network's.
     //
     // What remains: an answer the helper sent that the agent gave up on (its five-second limit)
-    // is taken as one it had. A submission sent before it would then count. [需核实: that XPC
-    // delivers one connection's messages in order, as the inference needs]
+    // is taken as one it had; so is a `.status` answer that went out before a heartbeat the agent
+    // had sent already arrived. A submission sent before the agent saw the apply would then
+    // count, within the window only. [需核实: that XPC delivers one connection's messages in
+    // order, as the inference needs]
 
     /// A heartbeat came: when the answer to the one before named the apply, the agent has it.
     public static func noteHeartbeat(_ memory: inout TunnelGuardMemory) {
         if memory.namedToAgent, memory.appliedAt != nil { memory.agentHasIt = true }
     }
 
-    /// The answer to a heartbeat went out, with this apply time (`HelperStatus.tunnelGuardApplied`
-    /// as sent: `nil` for an agent that cannot read it). Only the apply that waits now is named.
+    /// A status went to the agent (the answer to a heartbeat, a `.status` or a `.selfTest`), with
+    /// this apply time (`HelperStatus.tunnelGuardApplied` as sent: `nil` for an agent that cannot
+    /// read it). Only the apply that waits now is named.
     public static func noteNamed(_ memory: inout TunnelGuardMemory, sent: Timestamp?) {
         guard let applied = memory.appliedAt, let sent = sent, sent == applied else { return }
         memory.namedToAgent = true
@@ -730,6 +757,22 @@ public enum TunnelGuard {
         memory.holdUntil = nil
     }
 
+    /// What a decision leaves in the helper's memory: `.restore(.notConfirmed)` counts a failure
+    /// (`noteFailed`); `.restore(.agentCannotConfirm)` ends the window without one, since the agent
+    /// could not have measured for it. Nothing else changes it.
+    public static func noteDecided(_ decision: TunnelGuardDecision, _ memory: inout TunnelGuardMemory, now: Timestamp) {
+        switch decision {
+        case .restore(.notConfirmed):
+            noteFailed(&memory, now: now)
+        case .restore(.agentCannotConfirm):
+            memory.appliedAt = nil
+            memory.namedToAgent = false
+            memory.agentHasIt = false
+        case .apply, .restore, .inEffect, .wait:
+            break
+        }
+    }
+
     public static func noteFailed(_ memory: inout TunnelGuardMemory, now: Timestamp) {
         memory.appliedAt = nil
         memory.namedToAgent = false
@@ -753,6 +796,22 @@ public enum TunnelGuard {
     /// afresh.
     public static func noteNotWanted(_ memory: inout TunnelGuardMemory) {
         memory = TunnelGuardMemory()
+    }
+
+    // MARK: pf's writes under the write lock
+
+    /// How long pf's writes under the write lock may take together (0.4.6, after the second
+    /// review of the macOS layer): an apply's `pfctl -E` and load, a restore's flush, its reading of
+    /// the references and its releases. The stop waits `stopLockWait` for the lock, longer than
+    /// that plus the last tool's kill (`ToolLimit.killGrace`): no pfctl started under the lock can
+    /// still commit once the stop has flushed and exited, and two restores never release the
+    /// same reference.
+    public static let lockedSection: Double = 2
+    public static let stopLockWait: Double = 5
+
+    /// The limit of each pf tool run under the write lock, from the moment it was taken.
+    public static func lockedLimit(clock: @escaping () -> Double) -> ToolLimit {
+        .until(clock() + lockedSection, longest: lockedSection, shortest: 0.25, clock: clock)
     }
 
     /// Whether the watchdog (on its own queue) flushes the anchor: the core queue's last tick is

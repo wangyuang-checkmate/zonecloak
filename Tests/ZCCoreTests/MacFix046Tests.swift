@@ -252,20 +252,28 @@ final class MacFix046Tests: XCTestCase {
 
     // MARK: 5. The stop keeps within launchd's time
 
-    func testTheStopsTakeBackKeepsWithinItsBudget() throws {
+    func testTheStopsTakeBackKeepsWithinItsBudget() {
         // launchd kills about 20 s after its SIGTERM: everything is over well before.
         XCTAssertLessThan(StopTakeBack.budget, 20)
         XCTAssertEqual(StopTakeBack.budget, 12)
-        // An item reads, writes and reads again: each tool gets a third of what is left, five
-        // seconds at most, one at least; with less left, the rest is skipped.
-        XCTAssertEqual(StopTakeBack.timeout(elapsed: 0), 4)
-        XCTAssertEqual(StopTakeBack.timeout(elapsed: -3), 4, "a clock read before the start counts from it")
-        XCTAssertEqual(try XCTUnwrap(StopTakeBack.timeout(elapsed: 6)), 2, accuracy: 1e-9)
-        XCTAssertEqual(try XCTUnwrap(StopTakeBack.timeout(elapsed: 9)), 1, accuracy: 1e-9)
-        XCTAssertNil(StopTakeBack.timeout(elapsed: 9.5))
-        XCTAssertNil(StopTakeBack.timeout(elapsed: 12))
-        XCTAssertNil(StopTakeBack.timeout(elapsed: 100))
-        XCTAssertNil(StopTakeBack.timeout(elapsed: .nan))
+        // Each tool gets what is left of the budget, five seconds at most; with less than one
+        // left, nothing more starts (after the second review: a deadline, not a third of what was
+        // left before each item, which an item of nine tools overran).
+        var now: Double = 0
+        let limit = StopTakeBack.limit(start: 0) { now }
+        XCTAssertEqual(limit.next(), 5)
+        now = 6
+        XCTAssertEqual(limit.next(), 5)
+        now = 9
+        XCTAssertEqual(limit.next(), 3)
+        now = 11
+        XCTAssertEqual(limit.next(), 1)
+        now = 11.5
+        XCTAssertNil(limit.next())
+        now = 100
+        XCTAssertNil(limit.next())
+        now = .nan
+        XCTAssertNil(limit.next())
     }
 
     // MARK: 6. The undo list without the generic name
