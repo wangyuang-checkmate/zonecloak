@@ -4,6 +4,7 @@ import Foundation
 import IOKit
 import SystemConfiguration
 import ZCCore
+import ZCMac
 
 // What any app on this Mac can read of where it is (0.4.4, the Leak Test's "Where Your Mac Really
 // Is"): the Wi‑Fi radio's country code, the region the Mac was made for, whether the router's
