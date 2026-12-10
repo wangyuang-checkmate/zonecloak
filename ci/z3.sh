@@ -1763,6 +1763,9 @@ z3_uninstall() {
   # shellcheck disable=SC2002
   cat "$dist/uninstall.sh" | "$shell" >"$data/z3-uninstall.txt" 2>&1
   code=$?
+  # 0.4.6: the SMB keys read every 2 s from here on, in the background, for
+  # priv_left_after_uninstall below (ci/z3priv.sh).
+  priv_smb_seen_start
   sleep 5
   if [ -n "$dns_follow_on" ]; then
     wait_dns 10 after-uninstall --same "$work/dns-before-uninstall.json" || { echo "the uninstaller left the DNS changed"; bad=1; }
