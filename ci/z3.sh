@@ -65,8 +65,9 @@
 #                the originals, the keys the generic name's; the browsers' WebRTC policies (opt-in) set as the user,
 #                back as before with the fix off, on again; the Chrome country reset (a Local State
 #                with the three keys loses them, keeps the rest); the take-back at a bootout (what
-#                an older installer does): the policies, Chrome's keys and the SMB names back (the
-#                written values, every reading as before or as expected, never deleted), a rule
+#                an older installer does): the policies back; the SMB names left the generic name's (every
+#                reading as before the bootout, never deleted) and Chrome's keys as the reset left
+#                them, both still on record for the uninstaller; a rule
 #                loaded into the tunnel anchor flushed by the stop, and everything applied again
 #                once bootstrapped (a helper that never comes back, or does not answer, leaves every
 #                later check not run); Wi-Fi off on a Mac without Wi-Fi waits (noWiFi) and changes nothing; after
@@ -1930,7 +1931,7 @@ check "the router block: no NAT-PMP, PCP or SSDP to the router with it on, all w
 check "the kept lease: DHCP's details gone while online, renewed, given back at a stop and when off" z3_lan_lease_pin
 check "the browsers' WebRTC policies: set as the user, back as before with the fix off" z3_priv_webrtc
 check "the Chrome country reset: the three keys gone, the rest of Local State kept" z3_priv_chrome_country
-check "the take-back at a bootout: policies, Chrome's keys and SMB names back; applied again once bootstrapped" z3_priv_takeback
+check "the take-back at a bootout: policies back, SMB names and Chrome's reset left and on record; applied again once bootstrapped" z3_priv_takeback
 check "Wi-Fi off while protected on a Mac without Wi-Fi: it waits, nothing changes" z3_priv_wifi
 check "no DNS probe goes to a server outside the tunnel" z3_no_probe_outside
 check "a VPN: a node and a client core with TUN" z3_vpn
