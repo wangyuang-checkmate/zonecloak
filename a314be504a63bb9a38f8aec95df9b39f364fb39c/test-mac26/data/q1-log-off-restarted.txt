@@ -1,0 +1,2 @@
+[com.apple.captive:Controller] failed to get the Wi-Fi devices
+[com.apple.log:] log run noninteractively, parent: # (bash), args: '/usr/bin/log' 'show' '--last' '#s' '--style' 'compact' '--predicate' 'process == "captiveagent" OR subsystem CONTAINS[c] "captive" O
