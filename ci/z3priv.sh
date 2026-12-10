@@ -4,12 +4,16 @@
 # z3_priv_* is one of its checks). The runners have Ethernet, no Wi-Fi, Chrome and Firefox.
 #
 #   smb before    before the install (right after the field's names): the SMB server's NetBIOSName
-#                 and ServerDescription as netbiosd settled them, kept in the run's work folder
-#                 only (never in data/), each "set" or "absent" in the facts
-#   smb names     right after the fixes: NetBIOSName is the NetBIOS form of the computer name the
-#                 helper set (upper case, at most 15, A-Z 0-9 '-') and ServerDescription that name;
-#                 a key that was not set before install may stay absent (the helper never creates
-#                 one); compared here, only labels recorded
+#                 and ServerDescription as netbiosd settled them (NetBIOSName reflects the field's
+#                 name, or both read the same for 15 s; 45 s at most), kept in the run's work
+#                 folder only (never in data/), each "set" or "absent" in the facts ("absent" only
+#                 when defaults says the key does not exist; a key that cannot be read fails it)
+#   smb names     right after the fixes: each key holds a value the helper takes for its own
+#                 (FixPlan.smbOurs and isSMBOurs: the NetBIOS form of the generic name it writes,
+#                 upper case, at most 15, A-Z 0-9 '-', and the name itself for the description; or
+#                 the forms netbiosd may derive, or those numbered), which one recorded as a label;
+#                 a key not set before install fails it as not checkable (the helper never creates
+#                 one, so nothing would be compared)
 #   webrtc        browserWebRTCPolicy (opt-in), for Chrome and Firefox as installed: on, as the user
 #                 Chrome's WebRtcIPHandling is disable_non_proxied_udp, Firefox's
 #                 EnterprisePoliciesEnabled 1 and its Preferences hold the media.peerconnection
@@ -22,12 +26,14 @@
 #                 key; the helper's record holds them
 #   take-back     what an older installer does before it replaces the helper (launchctl bootout):
 #                 the policy keys back as before the fix, Chrome's keys back, the SMB names as the
-#                 record's originals say (as before install on a fresh one), the tunnel anchor empty;
-#                 bootstrapped again, the helper answers and the wanted fixes apply again (the SMB
+#                 record's originals say (as before install on a fresh one), the tunnel anchor,
+#                 given a harmless rule before the bootout, flushed by the stop; bootstrapped again
+#                 (retried for 30 s; a helper that does not come back fails it, and every later
+#                 check is not run), the helper answers and the wanted fixes apply again (the SMB
 #                 names the generic name's, the policy keys set); Chrome's country reset again, for
 #                 the uninstaller to put back
 #   wifi          wifiOffWhileProtected on a Mac without Wi-Fi: it waits (noWiFi), nothing is
-#                 recorded or changed; off again
+#                 recorded (the record read) or changed; off again
 #   tunnel guard  tunnelOutsideBlocked with the run's VPN up, a static host route of a TEST-NET
 #                 node (192.0.2.10) through the physical router standing for a client's route to
 #                 its server (the run's own node is on 127.0.0.1, which the guard cannot find):
@@ -37,16 +43,19 @@
 #                 (a) a captive-login pause (admin pause-tunnel-guard 1) empties the anchor within
 #                     10 s, its end (0) applies it again;
 #                 (b) the tunnel down (the client core stopped) empties it within 5 s; with the core
-#                     back the guard stays off (an apply cut by the drop counts as unconfirmed);
-#                 (c) after the fix off and on again (which forgets that), with the rules standing
-#                     and no confirmation possible (the local node's own traffic leaves by the
-#                     physical interface and is dropped) the anchor is empty within 90 + 45 s,
-#                     pf's references as before, the fix not applied (its wait word recorded);
+#                     back the guard holds (an apply cut by the drop counts as unconfirmed): the
+#                     fix pending, waiting "holding", the anchor empty;
+#                 (c) after the fix off and on again (which forgets the failure and the hold) it is
+#                     applied at once; no measurement after the apply can confirm it (the local
+#                     node's own traffic leaves by the physical interface and is dropped), so the
+#                     anchor is empty within 90 + 45 s, pf's references as before, the failure
+#                     counted and the guard held (pending, "holding") over the next readings;
 #                 (d) off: the anchor empty, the references as before, no token in the record; the
 #                     host route removed and the exit confirmed again for the checks after it
 #   uninstall     (priv_left_after_uninstall, in z3's uninstall check) the tunnel anchor empty, no
 #                 undo list, the policy keys as before the fix, Chrome's keys as before the reset,
-#                 the SMB names as before install (15 s for netbiosd)
+#                 the SMB names as before install (15 s for netbiosd; not checkable, and failed, for
+#                 a key not set before install)
 #
 # What is recorded is labels, counts and booleans: never an address, a name, an interface or a
 # country (the values compared are kept in the work folder, which the clean-up removes). Whatever
@@ -75,14 +84,22 @@ priv_route_added=""
 
 # --- small things ------------------------------------------------------------------------------------
 
-# priv_smb KEY  One key of the SMB server's preferences as root reads them (the helper reads them
-# with defaults too): "value:<text>" or "absent". The text never leaves the script.
+# priv_smb KEY  One key of the SMB server's preferences as root reads them, told apart as the helper
+# tells them (HelperExec046.defaultsString): "value:<text>", "absent" only when defaults says the
+# key does not exist, "unreadable" for anything else (sudo refused, a plist that does not read, a
+# dictionary or an array, 10 s gone). The text never leaves the script.
 priv_smb() {
-  local value
-  if value="$(sudo -n /usr/bin/defaults read "$priv_smb_domain" "$1" 2>/dev/null)"; then
-    printf 'value:%s\n' "$value"
-  else
+  local value status=0 errors="$work/priv-smb-errors"
+  value="$(bounded 10 sudo -n /usr/bin/defaults read "$priv_smb_domain" "$1" 2>"$errors")" || status=$?
+  if [ "$status" -eq 0 ]; then
+    case "$value" in
+      "{"*"}" | "("*")") echo unreadable ;;
+      *) printf 'value:%s\n' "$value" ;;
+    esac
+  elif [ "$status" -ne 124 ] && grep -q "does not exist" "$errors" 2>/dev/null; then
     echo absent
+  else
+    echo unreadable
   fi
 }
 priv_smb_both() { printf '%s|%s\n' "$(priv_smb NetBIOSName)" "$(priv_smb ServerDescription)"; }
@@ -105,48 +122,103 @@ out = out[:63].rstrip("-") or "Mac"
 print(out.upper()[:15].rstrip("-") or "MAC")' "$1"
 }
 
-# priv_smb_fits FOUND WANT KEY  FOUND is WANT, or still absent for a key not set before install
-# (the helper never creates one).
-priv_smb_fits() {
-  [ "$1" = "$2" ] && return 0
-  [ "$1" = absent ] && [ "$(cat "$work/priv-smb-$3" 2>/dev/null)" = absent ]
+# priv_smb_form NAME KEY FOUND  Which of the helper's own values for the computer name NAME a
+# reading FOUND of KEY ("value:<text>", as priv_smb prints it) is, as the helper judges it
+# (FixPlan.smbOurs and FixPlan.isSMBOurs, for the generic name: NAME without the " (n)" macOS
+# adds to a name another device uses): "helperForm" (what the helper writes into KEY: the NetBIOS
+# form for NetBIOSName, the generic name for ServerDescription), "netbiosdForm" (another value of
+# smbOurs: the generic name, or its local host name cut to 15 as it is, in upper or lower case,
+# which netbiosd may have derived itself), "numbered" (one of them numbered as macOS numbers a
+# name in use), or "no". The helper leaves any of the first three as it is.
+priv_smb_form() {
+  python3 -c 'import sys
+name, key, found = sys.argv[1:4]
+def numbered(value, base, open_, close):
+    head = base + open_
+    if len(value) <= len(head) + len(close) or not value.startswith(head) or not value.endswith(close):
+        return False
+    number = value[len(head):len(value) - len(close)]
+    return len(number) <= 4 and not number.startswith("0") and all("0" <= ch <= "9" for ch in number)
+def local_host(text):
+    out, hyphen = "", True
+    for ch in text:
+        if ch.isascii() and ch.isalnum():
+            out += ch
+            hyphen = False
+        elif ch in " -":
+            if not hyphen:
+                out += "-"
+            hyphen = True
+    return out[:63].rstrip("-") or "Mac"
+def netbios(text):
+    return local_host(text).upper()[:15].rstrip("-") or "MAC"
+generic = name
+if name.endswith(")") and " (" in name and numbered(name, name[:name.rindex(" (")], " (", ")"):
+    generic = name[:name.rindex(" (")]
+local = local_host(generic)[:15]
+ours = {generic, netbios(generic), local, local.upper(), local.lower()}
+value = found[len("value:"):] if found.startswith("value:") else None
+if value is None:
+    print("no")
+elif value == (netbios(generic) if key == "NetBIOSName" else generic):
+    print("helperForm")
+elif value in ours:
+    print("netbiosdForm")
+elif numbered(value, generic, " (", ")") or any(numbered(value, one, "-", "") for one in ours):
+    print("numbered")
+else:
+    print("no")' "$1" "$2" "$3"
 }
 
-# priv_smb_generic_ok  "ok" while both keys are the generic computer name's, as the helper sets them.
+# priv_smb_generic_ok  "ok" while each key set before install holds one of the helper's own values
+# for the computer name (priv_smb_form). A key that was not set is not judged here: the checks
+# that rely on this fail as not checkable for it.
 priv_smb_generic_ok() {
-  local computer form
+  local computer key
   computer="$(name_value ComputerName)"
-  form="$(priv_netbios_form "$computer")"
-  if [ -n "$computer" ] && priv_smb_fits "$(priv_smb NetBIOSName)" "value:$form" NetBIOSName \
-     && priv_smb_fits "$(priv_smb ServerDescription)" "value:$computer" ServerDescription; then
-    echo ok
-  else
-    echo no
-  fi
+  [ -n "$computer" ] || { echo no; return 0; }
+  for key in NetBIOSName ServerDescription; do
+    [ "$(cat "$work/priv-smb-$key" 2>/dev/null)" != absent ] || continue
+    [ "$(priv_smb_form "$computer" "$key" "$(priv_smb "$key")")" != no ] || { echo no; return 0; }
+  done
+  echo ok
 }
 
-# priv_smb_label KEY  What the key holds, as a label: generic, absent, beforeInstall or other.
+# priv_smb_label KEY  What the key holds, as a label: helperForm, netbiosdForm or numbered (one of
+# the helper's own values, priv_smb_form), absent, unreadable, beforeInstall or other.
 priv_smb_label() {
-  local computer found want
-  computer="$(name_value ComputerName)"
+  local found form
   found="$(priv_smb "$1")"
-  want="value:$computer"
-  [ "$1" != NetBIOSName ] || want="value:$(priv_netbios_form "$computer")"
-  if [ "$found" = "$want" ]; then echo generic
-  elif [ "$found" = absent ]; then echo absent
+  case "$found" in
+    absent | unreadable) echo "$found"; return 0 ;;
+  esac
+  form="$(priv_smb_form "$(name_value ComputerName)" "$1" "$found")"
+  if [ "$form" != no ]; then echo "$form"
   elif [ "$found" = "$(cat "$work/priv-smb-$1" 2>/dev/null)" ]; then echo beforeInstall
   else echo other
   fi
 }
 
-# priv_smb_as KIND  "ok" while both keys are as the files $work/priv-smb-KIND-<key> say.
+# priv_smb_checkable  Whether both SMB keys were read before install and set: the helper changes
+# only keys that are set, so a key that was absent can be compared with nothing.
+priv_smb_checkable() {
+  [ -n "$priv_smb_read" ] || return 1
+  case "$(cat "$work/priv-smb-NetBIOSName" 2>/dev/null)" in value:*) ;; *) return 1 ;; esac
+  case "$(cat "$work/priv-smb-ServerDescription" 2>/dev/null)" in value:*) ;; *) return 1 ;; esac
+}
+
+# priv_smb_as PREFIX  "ok" while both keys read and are as the files $work/PREFIX<key> say (a key
+# that cannot be read is never as anything).
 priv_smb_as() {
-  if [ "$(priv_smb NetBIOSName)" = "$(cat "$work/priv-smb-$1-NetBIOSName" 2>/dev/null)" ] \
-     && [ "$(priv_smb ServerDescription)" = "$(cat "$work/priv-smb-$1-ServerDescription" 2>/dev/null)" ]; then
-    echo ok
-  else
-    echo no
-  fi
+  local key found
+  for key in NetBIOSName ServerDescription; do
+    found="$(priv_smb "$key")"
+    if [ "$found" = unreadable ] || [ "$found" != "$(cat "$work/$1$key" 2>/dev/null)" ]; then
+      echo no
+      return 0
+    fi
+  done
+  echo ok
 }
 
 # priv_record_says EXPRESSION  Whether the helper's record (root's) satisfies EXPRESSION (Python,
@@ -163,7 +235,7 @@ sys.exit(0 if eval(sys.argv[1]) else 1)' "$1"
 # priv_smb_expected KEY  What a take-back leaves of the SMB key (StopTakeBack, three-way): the
 # original the record holds for it ("absent" when it holds the key as not set), or, with no
 # original on record, the key as it reads now (nothing of it is the helper's to put back);
-# "unreadable" when the record cannot be read.
+# "unreadable" when the record cannot be read, or the key cannot be read where it is what counts.
 priv_smb_expected() {
   local now
   now="$(priv_smb "$1")"
@@ -425,33 +497,61 @@ priv_route_remove() {
 
 # --- the checks --------------------------------------------------------------------------------------
 
-# Before the install, once the field's names are set: the SMB names as netbiosd settled them
-# (until two readings 5 s apart agree, 30 s at most), kept in the work folder.
+# priv_smb_follows_field  Whether NetBIOSName already reflects the field's computer name: one of
+# the forms netbiosd may derive of it (priv_smb_form, with the field's name for the generic one).
+priv_smb_follows_field() {
+  [ "$(priv_smb_form "$field_computer" NetBIOSName "$(priv_smb NetBIOSName)")" != no ]
+}
+
+# priv_settle_seconds / priv_settle_limit  The SMB names count as settled before install once
+# NetBIOSName reflects the field's name, or once both have read the same for priv_settle_seconds
+# (HelperFixes.netbiosdFollow is 10 s; netbiosd is given 15), within priv_settle_limit.
+priv_settle_seconds=15
+priv_settle_limit=45
+
+# Before the install, once the field's names are set: the SMB names as netbiosd settled them,
+# kept in the work folder. Neither key may be unreadable: "absent" is said only when defaults says
+# so.
 z3_priv_smb_before() {
-  local deadline=$((SECONDS + 30)) last now nb sd
+  local deadline=$((SECONDS + priv_settle_limit)) since=$SECONDS last now nb sd settled=""
   last="$(priv_smb_both)"
   while [ "$SECONDS" -lt "$deadline" ]; do
-    sleep 5
+    if priv_smb_follows_field; then settled=fieldName; break; fi
+    if [ $((SECONDS - since)) -ge "$priv_settle_seconds" ]; then settled=stable; break; fi
+    sleep 1
     now="$(priv_smb_both)"
-    [ "$now" != "$last" ] || break
-    last="$now"
+    if [ "$now" != "$last" ]; then
+      last="$now"
+      since=$SECONDS
+    fi
   done
+  [ -n "$settled" ] || { echo "the SMB names did not settle within $priv_settle_limit s of the field's names"; return 1; }
   priv_smb NetBIOSName >"$work/priv-smb-NetBIOSName" || return 1
   priv_smb ServerDescription >"$work/priv-smb-ServerDescription" || return 1
+  nb="$(cat "$work/priv-smb-NetBIOSName")"
+  sd="$(cat "$work/priv-smb-ServerDescription")"
+  case "$nb" in value:*) nb="set" ;; esac
+  case "$sd" in value:*) sd="set" ;; esac
+  z3_fact privSMB "phase=beforeInstall" "netBIOSName=$nb" "serverDescription=$sd" "settled=$settled"
+  if [ "$nb" = unreadable ] || [ "$sd" = unreadable ]; then
+    echo "the SMB server's preferences could not be read as root (NetBIOS name $nb, description $sd)"
+    return 1
+  fi
   priv_smb_read=1
-  nb="set"
-  sd="set"
-  [ "$(cat "$work/priv-smb-NetBIOSName")" != absent ] || nb=absent
-  [ "$(cat "$work/priv-smb-ServerDescription")" != absent ] || sd=absent
-  z3_fact privSMB "phase=beforeInstall" "netBIOSName=$nb" "serverDescription=$sd"
 }
 
 # Right after the fixes: the SMB names follow the generic computer name (the helper waits up to
-# HelperFixes.netbiosdFollow for netbiosd, then writes what it did not).
+# HelperFixes.netbiosdFollow for netbiosd, then writes what it did not). Any value the helper takes
+# for its own (FixPlan.smbOurs, isSMBOurs) passes, and which one is recorded as a label. A key not
+# set before install is not checkable: the helper changes only keys that are set.
 # [需核实: the spelling netbiosd derives by itself, when the helper finds its keys "ours" already]
 z3_priv_smb() {
-  local bad=0
+  local bad=0 key
   [ -n "$priv_smb_read" ] || { echo "not checkable: the SMB names were not read before install"; return 1; }
+  for key in NetBIOSName ServerDescription; do
+    [ "$(cat "$work/priv-smb-$key")" != absent ] \
+      || { echo "not checkable: $key is not set on this runner, the helper changes only keys that are set"; bad=1; }
+  done
   lan_wait 30 ok priv_smb_generic_ok \
     || { echo "the SMB names are not the generic name's: NetBIOS name $(priv_smb_label NetBIOSName), description $(priv_smb_label ServerDescription)"; bad=1; }
   z3_fact privSMB "phase=fixes" "netBIOSName=$(priv_smb_label NetBIOSName)" "serverDescription=$(priv_smb_label ServerDescription)"
@@ -531,17 +631,54 @@ z3_priv_chrome_country() {
   [ "$bad" -eq 0 ]
 }
 
+# priv_anchor_probe  A harmless rule (UDP to the discard port of a loopback address nothing
+# listens on) for the tunnel guard's anchor: loaded before the bootout, so that an empty anchor
+# afterwards shows the stop flushed it (TunnelGuardFix.flushTunnelGuardOnStop flushes it whatever
+# the record holds). priv_clean_up flushes it on every exit.
+priv_anchor_probe="block drop out quick on lo0 inet proto udp from any to 127.0.0.254 port 9"
+
+# priv_bootstrap_limit  How long the helper is given to be back under launchd after a bootout.
+priv_bootstrap_limit=30
+# Set when the helper could not be bootstrapped again: every later check is then not run (z3's
+# check), and the clean-up tries once more before it asks for restore-all.
+priv_helper_lost=""
+
+# priv_bootstrap  The helper back under launchd as the installer has it, retried every 2 s for
+# priv_bootstrap_limit (launchd may still be tearing the job down right after a bootout: error 5
+# or 37): enabled, bootstrapped while launchd does not list it, started while it is listed with
+# no pid (priv_bootstrap_once); done once launchd shows a pid.
+priv_bootstrap() {
+  local deadline=$((SECONDS + priv_bootstrap_limit))
+  priv_bootstrap_once
+  while [ -z "$(helper_pid)" ]; do
+    [ "$SECONDS" -lt "$deadline" ] || return 1
+    sleep 2
+    priv_bootstrap_once
+  done
+}
+
+# priv_bootstrap_once  One try of priv_bootstrap's.
+priv_bootstrap_once() {
+  sudo -n launchctl enable "system/$label" >/dev/null 2>&1
+  if ! sudo -n launchctl print "system/$label" >/dev/null 2>&1; then
+    sudo -n launchctl bootstrap system "$daemon_plist" >/dev/null 2>&1
+  elif [ -z "$(helper_pid)" ]; then
+    sudo -n launchctl kickstart "system/$label" >/dev/null 2>&1
+  fi
+  return 0
+}
+
 # The take-back at a stop: what an older installer does before it replaces the helper.
 # [需核实: that kern.willshutdown reads 0 at a bootout (else the stop takes back nothing but the
 # guard), and that the take-back's short time limits (5 s each) fit within launchd's exit timeout]
 z3_priv_takeback() {
-  local bad=0 key old_pid deadline policy=skipped chrome=skipped smb=false anchor=false back=false again=false before=true
+  local bad=0 key old_pid deadline policy=skipped chrome=skipped smb=false anchor=false loaded=false back=false again=false before=true
   [ -n "$priv_policy_on" ] || { echo "not checkable in full: the WebRTC check did not leave the policy applied"; bad=1; }
   [ -n "$priv_chrome_reset" ] || { echo "not checkable in full: the Chrome check did not reset the country"; bad=1; }
-  [ -n "$priv_smb_read" ] || { echo "not checkable in full: the SMB names were not read before install"; bad=1; }
+  priv_smb_checkable || { echo "not checkable in full: the SMB names were not both read and set before install"; bad=1; }
   for key in NetBIOSName ServerDescription; do
     priv_smb_expected "$key" >"$work/priv-smb-expected-$key"
-    [ "$(cat "$work/priv-smb-expected-$key")" != unreadable ] || { echo "the helper's record could not be read"; bad=1; }
+    [ "$(cat "$work/priv-smb-expected-$key")" != unreadable ] || { echo "the helper's record or the SMB key $key could not be read"; bad=1; }
     # A fresh install recorded a key that was set as it was before install: what the take-back
     # puts back. One that was not set is never created by the helper, nor recorded: it stays as
     # netbiosd has it.
@@ -553,6 +690,14 @@ z3_priv_takeback() {
   [ "$before" = true ] || { echo "the record's SMB originals are not the names as they were before install"; bad=1; }
   old_pid="$(helper_pid)"
   [ -n "$old_pid" ] || { echo "the helper does not run"; return 1; }
+  # A rule in the guard's anchor, which the stop must flush: without one an empty anchor would
+  # prove nothing (the guard is first applied after this check).
+  printf '%s\n' "$priv_anchor_probe" | sudo -n pfctl -a "$priv_anchor" -f - >/dev/null 2>&1
+  if [ "$(priv_anchor_lines)" -gt 0 ]; then
+    loaded=true
+  else
+    echo "not checkable: no rule could be loaded into the tunnel guard's anchor before the bootout"; bad=1
+  fi
   sudo -n launchctl bootout "system/$label" >/dev/null 2>&1 || { echo "launchctl bootout failed"; bad=1; }
   deadline=$((SECONDS + 60))
   while sudo -n kill -0 "$old_pid" 2>/dev/null; do
@@ -569,12 +714,23 @@ z3_priv_takeback() {
     [ "$(priv_local_state back)" = yes ] && chrome=true
     [ "$chrome" = true ] || { echo "after the bootout Chrome's country keys are not back"; bad=1; }
   fi
-  if lan_wait 15 ok priv_smb_as expected; then smb=true; else echo "after the bootout the SMB names are not as the record's originals say"; bad=1; fi
-  [ "$(priv_anchor_lines)" -eq 0 ] && anchor=true
-  [ "$anchor" = true ] || { echo "after the bootout the tunnel guard's anchor holds rules"; bad=1; }
-  # Back as the installer would have it, whatever the above found.
-  sudo -n launchctl bootstrap system "$daemon_plist" >/dev/null 2>&1 || { echo "launchctl bootstrap failed"; bad=1; }
-  if wait_status "isinstance(s.get('fixes'), dict)" 90 priv-takeback-back; then
+  # Compared only where both keys were set before install: absent against absent shows nothing.
+  if priv_smb_checkable; then
+    if lan_wait 15 ok priv_smb_as priv-smb-expected-; then smb=true; else echo "after the bootout the SMB names are not as the record's originals say"; bad=1; fi
+  fi
+  if [ "$loaded" = true ]; then
+    [ "$(priv_anchor_lines)" -eq 0 ] && anchor=true
+    [ "$anchor" = true ] || { echo "after the bootout the tunnel guard's anchor still holds the rule loaded before it: the stop did not flush it"; bad=1; }
+  fi
+  # Whatever the stop left there, not for the checks after this one.
+  sudo -n pfctl -a "$priv_anchor" -F all >/dev/null 2>&1
+  # Back as the installer would have it, whatever the above found; without it the rest of the
+  # run has no helper, and says so.
+  if ! priv_bootstrap; then
+    priv_helper_lost=1
+    echo "the helper could not be bootstrapped again within $priv_bootstrap_limit s of the bootout: the rest of the run has no helper"
+    bad=1
+  elif wait_status "isinstance(s.get('fixes'), dict)" 90 priv-takeback-back; then
     back=true
     if wait_status "s.get('fixes', {}).get('genericComputerName') == 'applied' and ('$priv_policy_on' == '' or s.get('fixes', {}).get('browserWebRTCPolicy') == 'applied')" \
          120 priv-takeback-again \
@@ -592,14 +748,14 @@ z3_priv_takeback() {
     sudo -n "$helper" admin reset-browser-country chrome >/dev/null || { echo "the second reset failed"; bad=1; }
     lan_wait 20 yes priv_local_state gone || { echo "the second reset left the keys"; bad=1; }
   fi
-  z3_fact privTakeBack "policy=$policy" "chrome=$chrome" "smb:=$smb" "smbOriginalsAsBeforeInstall:=$before" "anchorEmpty:=$anchor" \
-    "answeredAgain:=$back" "appliedAgain:=$again"
+  z3_fact privTakeBack "policy=$policy" "chrome=$chrome" "smb:=$smb" "smbOriginalsAsBeforeInstall:=$before" "anchorLoaded:=$loaded" \
+    "anchorEmpty:=$anchor" "bootstrapped:=$([ -z "$priv_helper_lost" ] && echo true || echo false)" "answeredAgain:=$back" "appliedAgain:=$again"
   [ "$bad" -eq 0 ]
 }
 
 # Wi-Fi off while protected, on a runner without Wi-Fi: it waits, and changes nothing.
 z3_priv_wifi() {
-  local bad=0 with without word wired recorded=false
+  local bad=0 with without word wired status recorded=false
   if networksetup -listallhardwareports 2>/dev/null | grep -q -E '^Hardware Port: (Wi-Fi|AirPort)$'; then
     echo "not run: this runner has a Wi-Fi interface, and the check is written for one without"
     return 1
@@ -612,8 +768,15 @@ z3_priv_wifi() {
   wait_status "s.get('fixes', {}).get('wifiOffWhileProtected') == 'pending' and s.get('wifiPower') == 'noWiFi'" 60 priv-wifi-on || bad=1
   word="$(status_value "$data/z3-status-priv-wifi-on.json" wifiPower)"
   wired="$(status_value "$data/z3-status-priv-wifi-on.json" wiredNetwork)"
-  priv_record_says "bool(o.get('wifiPower'))" && recorded=true
-  [ "$recorded" = false ] || { echo "the record holds a Wi-Fi power on a Mac without Wi-Fi"; bad=1; }
+  # The record read (exit 2 when it cannot be read or parsed: that is no "nothing recorded").
+  status=0
+  priv_record_says "bool(o.get('wifiPower'))" || status=$?
+  case "$status" in
+    0) recorded=true ;;
+    1) ;;
+    *) recorded=unread; echo "the helper's record could not be read"; bad=1 ;;
+  esac
+  [ "$recorded" != true ] || { echo "the record holds a Wi-Fi power on a Mac without Wi-Fi"; bad=1; }
   # shellcheck disable=SC2086
   set_fixes $without || { echo "the fixes could not be chosen"; return 1; }
   wait_status "'wifiOffWhileProtected' not in s.get('fixes', {}) and not s.get('wifiPower')" 60 priv-wifi-off || bad=1
@@ -621,17 +784,27 @@ z3_priv_wifi() {
   [ "$bad" -eq 0 ]
 }
 
+# The tunnel guard's times, as the helper keeps them: TunnelGuard.confirmWindow; the slack for the
+# helper's next look after it (one at every reading of the network, every 10 s, each running pfctl
+# and netstat); how long to wait past a change so that a reading made after it has been looked at.
+priv_confirm_window=90
+priv_look_slack=45
+priv_look_seconds=15
+# The status of a guard counted as unconfirmed and held (TunnelGuard.status and waitReason with
+# one or two failures): the fix pending, waiting "holding".
+priv_guard_held="s.get('fixes', {}).get('tunnelOutsideBlocked') == 'pending' and s.get('tunnelGuard') == 'holding'"
+
 # The tunnel guard (opt-in), with the run's VPN up. Once the fix is wanted, every way out of this
 # function goes through its end: the fix off, the anchor empty, the host route gone, the exit
 # confirmed again.
 # [需核实: that `route -n add -host` gives a row netstat -rn flags static (UGHS) and the helper
 # takes it for a node (TunnelGuard.nodes); that the helper finds the resolvers safe with the
 # service's DNS on 198.18.0.2 (routed into utun), else it waits dnsOnPhysical; that ping's -b binds
-# to the interface on 15, 26 and 27; that the agent does not confirm the exit from a state carried
-# over from before the apply (TunnelGuardFix.noteAgentExit), else (c) finds the rules standing]
+# to the interface on 15, 26 and 27]
 z3_priv_tunnel_guard() {
   local bad=0 device router with without refs_before refs_on block_before block_after node_before node_after
   local dropped=false passed=false word_paused="" word_down="" word_back="" word_revoked="" applied_at=0 took=-1 on=""
+  local held_back=false held=false
   device="$(physical_interface)"
   router="$(lan_router)"
   [ -n "$device" ] && [ -n "$router" ] || { echo "no physical interface or router"; return 1; }
@@ -676,43 +849,63 @@ z3_priv_tunnel_guard() {
     wait_status "s.get('fixes', {}).get('tunnelOutsideBlocked') == 'applied'" 30 priv-guard-resumed \
       || { echo "the guard was not applied again when the pause ended"; bad=1; }
 
-    # (b) The tunnel down while the apply waits for its confirmation: taken back at once, and
-    # counted as unconfirmed, so that it is not loaded again as soon as the tunnel is back.
+    # (b) The tunnel down while the apply waits for its confirmation (nothing confirms it here, as
+    # in (c)): taken back at once and counted as unconfirmed (TunnelGuard.decide gives
+    # .restore(.notConfirmed) for the tunnel gone while an apply waits, and the helper counts it,
+    # noteFailed), so that with the tunnel back the guard holds (TunnelGuard.hold, 600 s): the
+    # fix pending, waiting "holding", the anchor empty, after the helper's next readings.
     stop_client
     lan_wait 5 0 priv_anchor_lines || { echo "the anchor still holds rules 5 s after the tunnel went down"; bad=1; }
     helper_status "$data/z3-status-priv-guard-down.json" && word_down="$(status_value "$data/z3-status-priv-guard-down.json" tunnelGuard)"
     start_client "Z3 Node A" || { echo "the client core did not start again"; bad=1; }
-    sleep 10
-    helper_status "$data/z3-status-priv-guard-tunnel-back.json" && word_back="$(status_value "$data/z3-status-priv-guard-tunnel-back.json" tunnelGuard)"
+    sleep "$priv_look_seconds"
+    if wait_status "$priv_guard_held" 30 priv-guard-tunnel-back; then
+      held_back=true
+    else
+      echo "with the tunnel back the guard does not hold: the drop was not counted as an unconfirmed apply"; bad=1
+    fi
+    word_back="$(status_value "$data/z3-status-priv-guard-tunnel-back.json" tunnelGuard)"
     [ "$(priv_anchor_lines)" -eq 0 ] || { echo "the guard was loaded again as soon as the tunnel was back (it waits: ${word_back:-none})"; bad=1; }
-    z3_fact privTunnelGuard "phase=pauseAndDrop" "paused=${word_paused:-none}" "tunnelDown=${word_down:-none}" "tunnelBack=${word_back:-none}"
+    z3_fact privTunnelGuard "phase=pauseAndDrop" "paused=${word_paused:-none}" "tunnelDown=${word_down:-none}" "tunnelBack=${word_back:-none}" \
+      "heldWithTunnelBack:=$held_back"
 
-    # (c) Off and on again (forgets the failure), then nothing can confirm it: the local node's
-    # own traffic leaves by the physical interface and is dropped. Revoked within the
-    # confirmation window and some slack, the references as before.
+    # (c) Off and on again: turning the fix off forgets the failure and the hold
+    # (TunnelGuard.noteNotWanted, also with nothing of the guard on record), so it is applied at
+    # once. Then nothing can confirm it: the helper counts only a measurement the agent sent with
+    # the apply in hand (TunnelGuard.submissionConfirms), and with the local node every such
+    # measurement fails (the node's own connections leave by the physical interface and are
+    # dropped). Revoked within TunnelGuard.confirmWindow and the helper's next look, pf's
+    # references as before, counted as unconfirmed and held over the helper's next readings.
     # shellcheck disable=SC2086
     set_fixes $without || bad=1
     wait_status "'tunnelOutsideBlocked' not in s.get('fixes', {})" 30 priv-guard-reset || bad=1
     # shellcheck disable=SC2086
     set_fixes $with || bad=1
     if wait_status "s.get('fixes', {}).get('tunnelOutsideBlocked') == 'applied'" 60 priv-guard-again; then
-      # TunnelGuard.confirmWindow (90 s) and 45 s for the helper's next look.
       applied_at=$SECONDS
-      if lan_wait 135 0 priv_anchor_lines; then
+      if lan_wait "$((priv_confirm_window + priv_look_slack))" 0 priv_anchor_lines; then
         took=$((SECONDS - applied_at))
       else
-        echo "the guard stood more than 135 s with nothing able to confirm the exit"; bad=1
+        echo "the guard stood more than $((priv_confirm_window + priv_look_slack)) s though nothing could confirm the exit through it"; bad=1
       fi
       lan_wait 15 "$refs_before" lan_references || { echo "pf's references are not as before after the revoke"; bad=1; }
-      wait_status "s.get('fixes', {}).get('tunnelOutsideBlocked') != 'applied' and s.get('tunnelGuard')" 15 priv-guard-revoked || bad=1
+      if wait_status "$priv_guard_held" 15 priv-guard-revoked; then
+        sleep "$priv_look_seconds"
+        if [ "$(priv_anchor_lines)" -eq 0 ] && wait_status "$priv_guard_held" 5 priv-guard-held; then
+          held=true
+        else
+          echo "the revoked guard was not held over the helper's next readings"; bad=1
+        fi
+      else
+        echo "the revoke was not counted as an unconfirmed apply and held"; bad=1
+      fi
       word_revoked="$(status_value "$data/z3-status-priv-guard-revoked.json" tunnelGuard)"
     else
-      # Turning the fix off forgets an unconfirmed apply (TunnelGuard.noteNotWanted): "holding"
-      # here means it did not.
+      # "holding" here means turning the fix off did not forget the failure of (b).
       echo "the guard was not applied again after the fix was turned off and on; it waits: $(status_value "$data/z3-status-priv-guard-again.json" tunnelGuard)"
       bad=1
     fi
-    z3_fact privTunnelGuard "phase=unconfirmed" "revokedAfter:=$took" "waits=${word_revoked:-none}"
+    z3_fact privTunnelGuard "phase=unconfirmed" "revokedAfter:=$took" "waits=${word_revoked:-none}" "held:=$held"
   fi
 
   # (d) Off: nothing of it left; the run's VPN as the checks after this one need it.
@@ -740,21 +933,17 @@ priv_left_after_uninstall() {
   if [ -n "$priv_chrome_reset" ] && [ "$(priv_local_state back)" != yes ]; then
     echo "left: Chrome's country keys are not as before the reset"; bad=1
   fi
-  if [ -n "$priv_smb_read" ] && ! lan_wait 15 ok priv_smb_as_before; then
+  # Absent against absent shows nothing: a key not set before install is not checkable.
+  if [ -n "$priv_smb_read" ] && ! priv_smb_checkable; then
+    echo "not checkable: an SMB key was not set before install (NetBIOS name $(priv_smb_label NetBIOSName), description $(priv_smb_label ServerDescription))"; bad=1
+  elif [ -n "$priv_smb_read" ] && ! lan_wait 15 ok priv_smb_as_before; then
     echo "left: the SMB names are not as before install (NetBIOS name $(priv_smb_label NetBIOSName), description $(priv_smb_label ServerDescription))"; bad=1
   fi
   [ "$bad" -eq 0 ]
 }
 
-# priv_smb_as_before  "ok" while both SMB keys are as before install (absent stays absent).
-priv_smb_as_before() {
-  if [ "$(priv_smb NetBIOSName)" = "$(cat "$work/priv-smb-NetBIOSName" 2>/dev/null)" ] \
-     && [ "$(priv_smb ServerDescription)" = "$(cat "$work/priv-smb-ServerDescription" 2>/dev/null)" ]; then
-    echo ok
-  else
-    echo no
-  fi
-}
+# priv_smb_as_before  "ok" while both SMB keys read and are as before install.
+priv_smb_as_before() { priv_smb_as priv-smb-; }
 
 # priv_clean_up  On every exit, after the helper is gone and before the work folder goes: the
 # tunnel anchor flushed, the host route removed, Chrome's Local State and the browsers'
