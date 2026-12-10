@@ -1,0 +1,2 @@
+built=yes
+note=built against MacOSX27.2.sdk
