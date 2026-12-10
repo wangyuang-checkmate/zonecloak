@@ -880,9 +880,16 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
             helper = status
             // The helper loaded its tunnel guard and waits for a measurement through it (0.4.6):
             // measured at once, and proposed again even when it is the same exit. Once per apply.
+            // A heartbeat goes out in this same step, right behind the check's requests (0.4.6,
+            // after the second review of the macOS layer): the helper counts a submission only once
+            // a heartbeat came after the status that named the apply, and requests reach it in
+            // the order they were sent. The next routine heartbeat is seconds away, and the check's
+            // submission would beat it and not count. Whichever reply named the apply (a
+            // heartbeat's or a `.status` the service asked for).
             if let applied = status.tunnelGuardApplied, applied != guardApplySeen {
                 guardApplySeen = applied
                 stepExit(.freshCheck, time, &out)
+                heartbeatOwed = true
             }
             // The lock of the same status says whether the tunnel stopped carrying the route.
             dnsFollowRow.observe(status.fixes[.systemDNSFollowsVPN], lock: status.lock)

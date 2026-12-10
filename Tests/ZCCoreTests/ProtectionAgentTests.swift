@@ -33,6 +33,13 @@ final class AgentSim {
     private(set) var helperSubmission: ExitProposalSubmission?
     private(set) var helperVerdict: HelperVerdict?
     private var regionChanges: [Timestamp] = []
+    /// The tunnel guard's memory as the real helper keeps it (0.4.6), once a test sets it: every
+    /// heartbeat is taken in (`TunnelGuard.noteHeartbeat`) before its answer is composed, every
+    /// status sent names what it says (`noteNamed`), and every submission is judged
+    /// (`submissionConfirms`) in the order the agent sent them, as the helper receives them.
+    var guardMemory: TunnelGuardMemory?
+    /// For each submission while `guardMemory` is set: whether it confirmed the apply.
+    private(set) var guardCounted: [Bool] = []
 
     // The client: `nil` is a client nobody could read.
     var node: String? = "Tokyo 01"
@@ -120,6 +127,14 @@ final class AgentSim {
         return verdict.reply
     }
 
+    /// The helper answers a `.status` request the agent's service sent of its own (after an
+    /// administrative request, `AgentService.refreshStatus`): the status names the apply as a
+    /// heartbeat's answer would (`noteNamed`).
+    func answerAStatusRequest() {
+        if guardMemory != nil { TunnelGuard.noteNamed(&guardMemory!, sent: status.tunnelGuardApplied) }
+        schedule(.helperAnswered(.status, .status(status)))
+    }
+
     /// The helper restarts (an update, a crash, launchd): its record is on disk; the last
     /// submission, its verdict on it and the session's ending were in memory.
     func restartHelper() {
@@ -144,13 +159,21 @@ final class AgentSim {
             }
             switch request {
             case .heartbeat(let report):
+                if guardMemory != nil { TunnelGuard.noteHeartbeat(&guardMemory!) }
                 if composesExit {
                     status.exit = LockExit.compose(agent: report, lastSubmission: helperSubmission, lastVerdict: helperVerdict,
                                                    record: helperRecord(), confirmedPair: nil, lastChange: nil, now: wall)
                 }
+                if guardMemory != nil { TunnelGuard.noteNamed(&guardMemory!, sent: status.tunnelGuardApplied) }
                 schedule(.helperAnswered(request, .status(status)), after: heartbeatLatency)
             case .submitExit(let submission):
-                schedule(.helperAnswered(request, consider(submission)))
+                // Refused unseen while the session is ending: no verdict, nothing confirmed.
+                let ending = status.sessionEnding
+                let reply = consider(submission)
+                if let memory = guardMemory {
+                    guardCounted.append(!ending && helperVerdict.map { TunnelGuard.submissionConfirms(memory, verdict: $0) } == true)
+                }
+                schedule(.helperAnswered(request, reply))
             case .sessionEnding, .sessionResumed:
                 status.sessionEnding = request == .sessionEnding
                 schedule(.helperAnswered(request, .accepted))

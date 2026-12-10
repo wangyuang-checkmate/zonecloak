@@ -156,6 +156,11 @@ final class MacFix046Tests: XCTestCase {
         sim.advance(30)
         sim.clear()
         let applied = sim.wall
+        // The helper's memory of the guard, as it judges what reaches it (after the second review:
+        // the agent's half and the helper's half together).
+        var memory = TunnelGuardMemory()
+        TunnelGuard.noteApplied(&memory, now: applied)
+        sim.guardMemory = memory
         sim.status.tunnelGuardApplied = applied
         sim.advance(15)
         // Within a heartbeat and a check, long before the routine check and within the window.
@@ -163,14 +168,25 @@ final class MacFix046Tests: XCTestCase {
         XCTAssertEqual(sim.submissions.map(\.submission.ip), [IPAddress("203.0.113.7")])
         XCTAssertLessThan(sim.submissions.first.map(\.at) ?? .infinity, sim.mono)
         XCTAssertFalse(sim.heartbeats.contains { $0.report.exit != .confirmed(tokyo) }, "no freeze for it")
+        // The order the helper sees: the heartbeat whose answer named the apply, one sent once the
+        // agent had that answer, then the submission, which the helper counts.
+        let actions = sim.actions
+        let heartbeats = actions.indices.filter { if case .send(.heartbeat) = actions[$0] { return true } else { return false } }
+        let submission = actions.firstIndex { if case .send(.submitExit) = $0 { return true } else { return false } } ?? -1
+        XCTAssertGreaterThanOrEqual(heartbeats.filter { $0 < submission }.count, 2, "\(actions)")
+        XCTAssertEqual(sim.guardCounted, [true])
         // The same apply named again and again: measured once.
         sim.clear()
         sim.advance(60)
         XCTAssertTrue(sim.submissions.isEmpty)
-        // Another apply: measured again.
+        // Another apply: measured again, and counted again.
+        var next = TunnelGuardMemory()
+        TunnelGuard.noteApplied(&next, now: applied + 100)
+        sim.guardMemory = next
         sim.status.tunnelGuardApplied = applied + 100
         sim.advance(15)
         XCTAssertEqual(sim.submissions.count, 1)
+        XCTAssertEqual(sim.guardCounted.last, true)
     }
 
     func testNoOldSubmissionIsSentAgainBeforeTheFreshMeasurement() throws {
