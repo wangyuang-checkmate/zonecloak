@@ -1,0 +1,26 @@
+
+	disabled services = {
+		"com.veertu.anka.addons" => enabled
+		"com.veertu.anka.addons.systemsetup" => enabled
+		"com.apple.CSCSupportd" => disabled
+		"net.mullvad.daemon" => disabled
+		"com.apple.ftpd" => disabled
+		"com.apple.mdmclient.daemon.runatboot" => disabled
+		"com.veertu.anka.addons.ssh" => enabled
+		"com.openssh.sshd" => enabled
+		"com.apple.PerfPowerServices" => disabled
+		"dev.lumen.helper" => enabled
+		"com.veertu.anka.addons.ankaupd" => enabled
+		"com.apple.SubmitDiagInfo" => disabled
+		"com.apple.backupd" => disabled
+		"com.apple.apsd" => disabled
+	}
+
+	disabled services = {
+		"dev.lumen.agent" => enabled
+		"com.apple.Siri.agent" => disabled
+		"com.apple.FolderActionsDispatcher" => enabled
+		"com.apple.notificationcenterui.agent" => disabled
+		"com.apple.appleseed.seedusaged.postinstall" => disabled
+		"com.apple.ScriptMenuApp" => disabled
+	}
