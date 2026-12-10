@@ -1,0 +1,444 @@
+[03:28:37] packaging 9.0.0
+--- xcrun actool, compiling dist/stage/icons/ZoneCloak.icon (everything it says follows)
+/* com.apple.actool.compilation-results */
+/Users/runner/work/zonecloak/zonecloak/dist/stage/icons/compiled/Assets.car
+/Users/runner/work/zonecloak/zonecloak/dist/stage/icons/compiled/ZoneCloak.icns
+/Users/runner/work/zonecloak/zonecloak/dist/stage/icons/compiled/partial-Info.plist
+--- actool exited with 0 and wrote:
+total 1696
+drwxr-xr-x  5 runner  staff     160 Dec 10 03:28 .
+drwxr-xr-x  7 runner  staff     224 Dec 10 03:28 ..
+-rw-r--r--  1 runner  staff  824056 Dec 10 03:28 Assets.car
+-rw-r--r--  1 runner  staff     302 Dec 10 03:28 partial-Info.plist
+-rw-r--r--  1 runner  staff   35159 Dec 10 03:28 ZoneCloak.icns
+--- its partial Info.plist:
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIconFile</key>
+	<string>ZoneCloak</string>
+	<key>CFBundleIconName</key>
+	<string>ZoneCloak</string>
+</dict>
+</plist>
+icon: assets-car (actool compiled dist/stage/icons/ZoneCloak.icon)
+dist/stage/ZoneCloak.app/Contents/Info.plist: OK
+dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbe.app/Contents/Info.plist: OK
+dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app/Contents/Info.plist: OK
+--- xcrun clang++, building the region kext (everything it says follows)
+warning: ignoring -fapple-kext which is valid for C++ and Objective-C++ only
+1 warning generated.
+ld: warning: object file (/Applications/Xcode_27.2.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/lib/libkmod.a[arm64e.kernel][2](c_start.o)) was built for newer 'macOS' version (27.2) than being linked (27.0)
+ld: warning: object file (/Applications/Xcode_27.2.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/lib/libkmod.a[arm64e.kernel][3](c_stop.o)) was built for newer 'macOS' version (27.2) than being linked (27.0)
+region kext: yes (built against MacOSX27.2.sdk)
+dist/stage/ZoneCloak.app/Contents/Library/Extensions/ZoneCloakRegion.kext: valid on disk
+dist/stage/ZoneCloak.app/Contents/Library/Extensions/ZoneCloakRegion.kext: satisfies its Designated Requirement
+dist/stage/ZoneCloak.app/Contents/Library/Helpers/dev.lumen.helper: replacing existing signature
+dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbe.app: replacing existing signature
+dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app: replacing existing signature
+dist/stage/ZoneCloak.app: replacing existing signature
+--prepared:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app
+--prepared:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbe.app
+--validated:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app
+--validated:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbe.app
+dist/stage/ZoneCloak.app: valid on disk
+dist/stage/ZoneCloak.app: satisfies its Designated Requirement
+dist/stage/ZoneCloak.app/Contents/Library/Helpers/dev.lumen.helper: valid on disk
+dist/stage/ZoneCloak.app/Contents/Library/Helpers/dev.lumen.helper: satisfies its Designated Requirement
+{
+ "builder": "x27",
+ "cdhash": {
+  "app": "602ed138c69fa570fb4f62c61d7e994fe60ccfae",
+  "helper": "ec9cd28dd94d3b3b1a7933e7c7f10501367e1a3f"
+ },
+ "sdk": "27.2",
+ "sha256": "fcb669984b128f684c09d479c3b7be5d6945463860cc9189baf2cadd78e348f5",
+ "swift": "Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)",
+ "version": "9.0.0",
+ "xcode": "Xcode 27.2 Build version 27B52",
+ "zip": "ZoneCloak-9.0.0-x27.zip"
+}
+total 31472
+drwxr-xr-x  6 runner  staff       192 Dec 10 03:28 .
+drwxr-xr-x  3 runner  staff        96 Dec 10 03:28 ..
+-rw-r--r--  1 runner  staff       419 Dec 10 03:28 build-x27.json
+-rw-r--r--  1 runner  staff    101936 Dec 10 03:28 install.sh
+-rwxr-xr-x  1 runner  staff     58719 Dec 10 03:28 uninstall.sh
+-rw-r--r--  1 runner  staff  15477724 Dec 10 03:28 ZoneCloak-9.0.0-x27.zip
+[03:28:48] packaging 8.9.9
+--- xcrun actool, compiling dist/stage/icons/ZoneCloak.icon (everything it says follows)
+/* com.apple.actool.compilation-results */
+/Users/runner/work/zonecloak/zonecloak/dist/stage/icons/compiled/Assets.car
+/Users/runner/work/zonecloak/zonecloak/dist/stage/icons/compiled/ZoneCloak.icns
+/Users/runner/work/zonecloak/zonecloak/dist/stage/icons/compiled/partial-Info.plist
+--- actool exited with 0 and wrote:
+total 1696
+drwxr-xr-x  5 runner  staff     160 Dec 10 03:28 .
+drwxr-xr-x  7 runner  staff     224 Dec 10 03:28 ..
+-rw-r--r--  1 runner  staff  824056 Dec 10 03:28 Assets.car
+-rw-r--r--  1 runner  staff     302 Dec 10 03:28 partial-Info.plist
+-rw-r--r--  1 runner  staff   35159 Dec 10 03:28 ZoneCloak.icns
+--- its partial Info.plist:
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIconFile</key>
+	<string>ZoneCloak</string>
+	<key>CFBundleIconName</key>
+	<string>ZoneCloak</string>
+</dict>
+</plist>
+icon: assets-car (actool compiled dist/stage/icons/ZoneCloak.icon)
+dist/stage/ZoneCloak.app/Contents/Info.plist: OK
+dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbe.app/Contents/Info.plist: OK
+dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app/Contents/Info.plist: OK
+--- xcrun clang++, building the region kext (everything it says follows)
+warning: ignoring -fapple-kext which is valid for C++ and Objective-C++ only
+1 warning generated.
+ld: warning: object file (/Applications/Xcode_27.2.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/lib/libkmod.a[arm64e.kernel][2](c_start.o)) was built for newer 'macOS' version (27.2) than being linked (27.0)
+ld: warning: object file (/Applications/Xcode_27.2.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/lib/libkmod.a[arm64e.kernel][3](c_stop.o)) was built for newer 'macOS' version (27.2) than being linked (27.0)
+region kext: yes (built against MacOSX27.2.sdk)
+dist/stage/ZoneCloak.app/Contents/Library/Extensions/ZoneCloakRegion.kext: valid on disk
+dist/stage/ZoneCloak.app/Contents/Library/Extensions/ZoneCloakRegion.kext: satisfies its Designated Requirement
+dist/stage/ZoneCloak.app/Contents/Library/Helpers/dev.lumen.helper: replacing existing signature
+dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbe.app: replacing existing signature
+dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app: replacing existing signature
+dist/stage/ZoneCloak.app: replacing existing signature
+--prepared:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbe.app
+--prepared:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app
+--validated:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbe.app
+--validated:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app
+dist/stage/ZoneCloak.app: valid on disk
+dist/stage/ZoneCloak.app: satisfies its Designated Requirement
+dist/stage/ZoneCloak.app/Contents/Library/Helpers/dev.lumen.helper: valid on disk
+dist/stage/ZoneCloak.app/Contents/Library/Helpers/dev.lumen.helper: satisfies its Designated Requirement
+{
+ "builder": "x27",
+ "cdhash": {
+  "app": "f0882783587e832495022293d8b466c116e36d8e",
+  "helper": "ec9cd28dd94d3b3b1a7933e7c7f10501367e1a3f"
+ },
+ "sdk": "27.2",
+ "sha256": "a49b4ca06eb7ecf4b5340dce561050af66796b25aaa8d3c9c11a4980cfd5c30f",
+ "swift": "Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)",
+ "version": "8.9.9",
+ "xcode": "Xcode 27.2 Build version 27B52",
+ "zip": "ZoneCloak-8.9.9-x27.zip"
+}
+total 30624
+drwxr-xr-x  6 runner  staff       192 Dec 10 03:28 .
+drwxr-xr-x  4 runner  staff       128 Dec 10 03:28 ..
+-rw-r--r--  1 runner  staff       419 Dec 10 03:28 build-x27.json
+-rw-r--r--  1 runner  staff    101936 Dec 10 03:28 install.sh
+-rwxr-xr-x  1 runner  staff     58719 Dec 10 03:28 uninstall.sh
+-rw-r--r--  1 runner  staff  15477718 Dec 10 03:28 ZoneCloak-8.9.9-x27.zip
+[03:28:58] packaging 9.1.0-dev
+--- xcrun actool, compiling dist/stage/icons/ZoneCloak.icon (everything it says follows)
+/* com.apple.actool.compilation-results */
+/Users/runner/work/zonecloak/zonecloak/dist/stage/icons/compiled/Assets.car
+/Users/runner/work/zonecloak/zonecloak/dist/stage/icons/compiled/ZoneCloak.icns
+/Users/runner/work/zonecloak/zonecloak/dist/stage/icons/compiled/partial-Info.plist
+--- actool exited with 0 and wrote:
+total 1696
+drwxr-xr-x  5 runner  staff     160 Dec 10 03:29 .
+drwxr-xr-x  7 runner  staff     224 Dec 10 03:29 ..
+-rw-r--r--  1 runner  staff  824056 Dec 10 03:29 Assets.car
+-rw-r--r--  1 runner  staff     302 Dec 10 03:29 partial-Info.plist
+-rw-r--r--  1 runner  staff   35159 Dec 10 03:29 ZoneCloak.icns
+--- its partial Info.plist:
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIconFile</key>
+	<string>ZoneCloak</string>
+	<key>CFBundleIconName</key>
+	<string>ZoneCloak</string>
+</dict>
+</plist>
+icon: assets-car (actool compiled dist/stage/icons/ZoneCloak.icon)
+dist/stage/ZoneCloak.app/Contents/Info.plist: OK
+dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbe.app/Contents/Info.plist: OK
+dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app/Contents/Info.plist: OK
+--- xcrun clang++, building the region kext (everything it says follows)
+warning: ignoring -fapple-kext which is valid for C++ and Objective-C++ only
+1 warning generated.
+ld: warning: object file (/Applications/Xcode_27.2.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/lib/libkmod.a[arm64e.kernel][2](c_start.o)) was built for newer 'macOS' version (27.2) than being linked (27.0)
+ld: warning: object file (/Applications/Xcode_27.2.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/lib/libkmod.a[arm64e.kernel][3](c_stop.o)) was built for newer 'macOS' version (27.2) than being linked (27.0)
+region kext: yes (built against MacOSX27.2.sdk)
+dist/stage/ZoneCloak.app/Contents/Library/Extensions/ZoneCloakRegion.kext: valid on disk
+dist/stage/ZoneCloak.app/Contents/Library/Extensions/ZoneCloakRegion.kext: satisfies its Designated Requirement
+dist/stage/ZoneCloak.app/Contents/Library/Helpers/dev.lumen.helper: replacing existing signature
+dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbe.app: replacing existing signature
+dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app: replacing existing signature
+dist/stage/ZoneCloak.app: replacing existing signature
+--prepared:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app
+--validated:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app
+--prepared:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbe.app
+--validated:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbe.app
+dist/stage/ZoneCloak.app: valid on disk
+dist/stage/ZoneCloak.app: satisfies its Designated Requirement
+dist/stage/ZoneCloak.app/Contents/Library/Helpers/dev.lumen.helper: valid on disk
+dist/stage/ZoneCloak.app/Contents/Library/Helpers/dev.lumen.helper: satisfies its Designated Requirement
+{
+ "builder": "x27",
+ "cdhash": {
+  "app": "8ffae82d4a198bd067356bc763d905af563705dc",
+  "helper": "ec9cd28dd94d3b3b1a7933e7c7f10501367e1a3f"
+ },
+ "sdk": "27.2",
+ "sha256": "015fd18a6b58d18e5fe57845d17845d500228851d5a6923c243a9352f45e3060",
+ "swift": "Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)",
+ "version": "9.1.0-dev",
+ "xcode": "Xcode 27.2 Build version 27B52",
+ "zip": "ZoneCloak-9.1.0-dev-x27.zip"
+}
+total 32504
+drwxr-xr-x  6 runner  staff       192 Dec 10 03:29 .
+drwxr-xr-x  5 runner  staff       160 Dec 10 03:29 ..
+-rw-r--r--  1 runner  staff       427 Dec 10 03:29 build-x27.json
+-rw-r--r--  1 runner  staff    101952 Dec 10 03:29 install.sh
+-rwxr-xr-x  1 runner  staff     58719 Dec 10 03:29 uninstall.sh
+-rw-r--r--  1 runner  staff  15477726 Dec 10 03:29 ZoneCloak-9.1.0-dev-x27.zip
+[03:29:08] packaging 9.0.1
+--- xcrun actool, compiling dist/stage/icons/ZoneCloak.icon (everything it says follows)
+/* com.apple.actool.compilation-results */
+/Users/runner/work/zonecloak/zonecloak/dist/stage/icons/compiled/Assets.car
+/Users/runner/work/zonecloak/zonecloak/dist/stage/icons/compiled/ZoneCloak.icns
+/Users/runner/work/zonecloak/zonecloak/dist/stage/icons/compiled/partial-Info.plist
+--- actool exited with 0 and wrote:
+total 1696
+drwxr-xr-x  5 runner  staff     160 Dec 10 03:29 .
+drwxr-xr-x  7 runner  staff     224 Dec 10 03:29 ..
+-rw-r--r--  1 runner  staff  824056 Dec 10 03:29 Assets.car
+-rw-r--r--  1 runner  staff     302 Dec 10 03:29 partial-Info.plist
+-rw-r--r--  1 runner  staff   35159 Dec 10 03:29 ZoneCloak.icns
+--- its partial Info.plist:
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIconFile</key>
+	<string>ZoneCloak</string>
+	<key>CFBundleIconName</key>
+	<string>ZoneCloak</string>
+</dict>
+</plist>
+icon: assets-car (actool compiled dist/stage/icons/ZoneCloak.icon)
+dist/stage/ZoneCloak.app/Contents/Info.plist: OK
+dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbe.app/Contents/Info.plist: OK
+dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app/Contents/Info.plist: OK
+--- xcrun clang++, building the region kext (everything it says follows)
+warning: ignoring -fapple-kext which is valid for C++ and Objective-C++ only
+1 warning generated.
+ld: warning: object file (/Applications/Xcode_27.2.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/lib/libkmod.a[arm64e.kernel][2](c_start.o)) was built for newer 'macOS' version (27.2) than being linked (27.0)
+ld: warning: object file (/Applications/Xcode_27.2.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/lib/libkmod.a[arm64e.kernel][3](c_stop.o)) was built for newer 'macOS' version (27.2) than being linked (27.0)
+region kext: yes (built against MacOSX27.2.sdk)
+dist/stage/ZoneCloak.app/Contents/Library/Extensions/ZoneCloakRegion.kext: valid on disk
+dist/stage/ZoneCloak.app/Contents/Library/Extensions/ZoneCloakRegion.kext: satisfies its Designated Requirement
+dist/stage/ZoneCloak.app/Contents/Library/Helpers/dev.lumen.helper: replacing existing signature
+dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbe.app: replacing existing signature
+dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app: replacing existing signature
+dist/stage/ZoneCloak.app: replacing existing signature
+--prepared:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app
+--validated:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app
+--prepared:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbe.app
+--validated:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbe.app
+dist/stage/ZoneCloak.app: valid on disk
+dist/stage/ZoneCloak.app: satisfies its Designated Requirement
+dist/stage/ZoneCloak.app/Contents/Library/Helpers/dev.lumen.helper: valid on disk
+dist/stage/ZoneCloak.app/Contents/Library/Helpers/dev.lumen.helper: satisfies its Designated Requirement
+{
+ "builder": "x27",
+ "cdhash": {
+  "app": "ce58104ba12d4a77dad5e2e877cf9d7080b053b6",
+  "helper": "7011c87f4ef32365d4adf5a43391bf805d4b09da"
+ },
+ "sdk": "27.2",
+ "sha256": "b5413d5964f63f009478ae8916512649bd8206d90258a41e9db4c102e1922dc2",
+ "swift": "Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)",
+ "version": "9.0.1",
+ "xcode": "Xcode 27.2 Build version 27B52",
+ "zip": "ZoneCloak-9.0.1-x27.zip"
+}
+total 23792
+drwxr-xr-x  6 runner  staff       192 Dec 10 03:29 .
+drwxr-xr-x  6 runner  staff       192 Dec 10 03:29 ..
+-rw-r--r--  1 runner  staff       419 Dec 10 03:29 build-x27.json
+-rw-r--r--  1 runner  staff    101936 Dec 10 03:29 install.sh
+-rwxr-xr-x  1 runner  staff     58719 Dec 10 03:29 uninstall.sh
+-rw-r--r--  1 runner  staff  11697230 Dec 10 03:29 ZoneCloak-9.0.1-x27.zip
+[03:29:18] packaging 0.4.5
+--- xcrun actool, compiling dist/stage/icons/ZoneCloak.icon (everything it says follows)
+/* com.apple.actool.compilation-results */
+/Users/runner/work/zonecloak/zonecloak/dist/stage/icons/compiled/Assets.car
+/Users/runner/work/zonecloak/zonecloak/dist/stage/icons/compiled/ZoneCloak.icns
+/Users/runner/work/zonecloak/zonecloak/dist/stage/icons/compiled/partial-Info.plist
+--- actool exited with 0 and wrote:
+total 1696
+drwxr-xr-x  5 runner  staff     160 Dec 10 03:29 .
+drwxr-xr-x  7 runner  staff     224 Dec 10 03:29 ..
+-rw-r--r--  1 runner  staff  824056 Dec 10 03:29 Assets.car
+-rw-r--r--  1 runner  staff     302 Dec 10 03:29 partial-Info.plist
+-rw-r--r--  1 runner  staff   35159 Dec 10 03:29 ZoneCloak.icns
+--- its partial Info.plist:
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIconFile</key>
+	<string>ZoneCloak</string>
+	<key>CFBundleIconName</key>
+	<string>ZoneCloak</string>
+</dict>
+</plist>
+icon: assets-car (actool compiled dist/stage/icons/ZoneCloak.icon)
+dist/stage/ZoneCloak.app/Contents/Info.plist: OK
+dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbe.app/Contents/Info.plist: OK
+dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app/Contents/Info.plist: OK
+--- xcrun clang++, building the region kext (everything it says follows)
+warning: ignoring -fapple-kext which is valid for C++ and Objective-C++ only
+1 warning generated.
+ld: warning: object file (/Applications/Xcode_27.2.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/lib/libkmod.a[arm64e.kernel][2](c_start.o)) was built for newer 'macOS' version (27.2) than being linked (27.0)
+ld: warning: object file (/Applications/Xcode_27.2.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/lib/libkmod.a[arm64e.kernel][3](c_stop.o)) was built for newer 'macOS' version (27.2) than being linked (27.0)
+region kext: yes (built against MacOSX27.2.sdk)
+dist/stage/ZoneCloak.app/Contents/Library/Extensions/ZoneCloakRegion.kext: valid on disk
+dist/stage/ZoneCloak.app/Contents/Library/Extensions/ZoneCloakRegion.kext: satisfies its Designated Requirement
+dist/stage/ZoneCloak.app/Contents/Library/Helpers/dev.lumen.helper: replacing existing signature
+dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbe.app: replacing existing signature
+dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app: replacing existing signature
+dist/stage/ZoneCloak.app: replacing existing signature
+--prepared:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbe.app
+--validated:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbe.app
+--prepared:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app
+--validated:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app
+dist/stage/ZoneCloak.app: valid on disk
+dist/stage/ZoneCloak.app: satisfies its Designated Requirement
+dist/stage/ZoneCloak.app/Contents/Library/Helpers/dev.lumen.helper: valid on disk
+dist/stage/ZoneCloak.app/Contents/Library/Helpers/dev.lumen.helper: satisfies its Designated Requirement
+{
+ "builder": "x27",
+ "cdhash": {
+  "app": "5b5d67093b45e6069d1d84ba6e214860bf343736",
+  "helper": "ec9cd28dd94d3b3b1a7933e7c7f10501367e1a3f"
+ },
+ "sdk": "27.2",
+ "sha256": "623c170fae9083789ddf7450dcd07ac5c3a31f422aac353fbb6d63a8114e0f28",
+ "swift": "Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)",
+ "version": "0.4.5",
+ "xcode": "Xcode 27.2 Build version 27B52",
+ "zip": "ZoneCloak-0.4.5-x27.zip"
+}
+total 31640
+drwxr-xr-x  6 runner  staff       192 Dec 10 03:29 .
+drwxr-xr-x  7 runner  staff       224 Dec 10 03:29 ..
+-rw-r--r--  1 runner  staff       419 Dec 10 03:29 build-x27.json
+-rw-r--r--  1 runner  staff    101936 Dec 10 03:29 install.sh
+-rwxr-xr-x  1 runner  staff     58719 Dec 10 03:29 uninstall.sh
+-rw-r--r--  1 runner  staff  15477738 Dec 10 03:29 ZoneCloak-0.4.5-x27.zip
+{
+ "archives": {
+  "0.4.5": {
+   "bundle": true,
+   "cdhash": {
+    "app": "5b5d67093b45e6069d1d84ba6e214860bf343736",
+    "helper": "ec9cd28dd94d3b3b1a7933e7c7f10501367e1a3f"
+   },
+   "sha256": "623c170fae9083789ddf7450dcd07ac5c3a31f422aac353fbb6d63a8114e0f28",
+   "size": 15477738,
+   "zip": "ZoneCloak-0.4.5-x27.zip"
+  },
+  "8.9.9": {
+   "bundle": true,
+   "cdhash": {
+    "app": "f0882783587e832495022293d8b466c116e36d8e",
+    "helper": "ec9cd28dd94d3b3b1a7933e7c7f10501367e1a3f"
+   },
+   "sha256": "a49b4ca06eb7ecf4b5340dce561050af66796b25aaa8d3c9c11a4980cfd5c30f",
+   "size": 15477718,
+   "zip": "ZoneCloak-8.9.9-x27.zip"
+  },
+  "9.0.0": {
+   "bundle": true,
+   "cdhash": {
+    "app": "602ed138c69fa570fb4f62c61d7e994fe60ccfae",
+    "helper": "ec9cd28dd94d3b3b1a7933e7c7f10501367e1a3f"
+   },
+   "sha256": "fcb669984b128f684c09d479c3b7be5d6945463860cc9189baf2cadd78e348f5",
+   "size": 15477724,
+   "zip": "ZoneCloak-9.0.0-x27.zip"
+  },
+  "9.0.1": {
+   "bundle": true,
+   "cdhash": {
+    "app": "ce58104ba12d4a77dad5e2e877cf9d7080b053b6",
+    "helper": "7011c87f4ef32365d4adf5a43391bf805d4b09da"
+   },
+   "sha256": "b5413d5964f63f009478ae8916512649bd8206d90258a41e9db4c102e1922dc2",
+   "size": 11697230,
+   "zip": "ZoneCloak-9.0.1-x27.zip"
+  },
+  "9.1.0-dev": {
+   "bundle": true,
+   "cdhash": {
+    "app": "8ffae82d4a198bd067356bc763d905af563705dc",
+    "helper": "ec9cd28dd94d3b3b1a7933e7c7f10501367e1a3f"
+   },
+   "sha256": "015fd18a6b58d18e5fe57845d17845d500228851d5a6923c243a9352f45e3060",
+   "size": 15477726,
+   "zip": "ZoneCloak-9.1.0-dev-x27.zip"
+  }
+ },
+ "builder": "x27",
+ "bundles": [
+  "ZoneCloak-0.4.5-x27.zip.sigstore.json",
+  "ZoneCloak-8.9.9-x27.zip.sigstore.json",
+  "ZoneCloak-9.0.0-x27.zip.sigstore.json",
+  "ZoneCloak-9.0.1-x27.zip.sigstore.json",
+  "ZoneCloak-9.1.0-dev-x27.zip.sigstore.json",
+  "dev-as-release.sigstore.json",
+  "older-as-newer.sigstore.json",
+  "sig-forged-cert.sigstore.json",
+  "sig-other-key.sigstore.json",
+  "sig-other-payload.sigstore.json",
+  "wrong-subject.sigstore.json"
+ ],
+ "openssl": "/opt/homebrew/opt/openssl@3/bin/openssl",
+ "opensslVersion": "OpenSSL 3.5.9 29 Sep 2026 (Library: OpenSSL 3.5.9 29 Sep 2026)",
+ "schema": 1,
+ "self": "0.4.5",
+ "status": "ok"
+}
+total 299872
+drwxr-xr-x  30 runner  staff       960 Dec 10 03:29 .
+drwxr-xr-x   6 runner  staff       192 Dec 10 03:29 ..
+-rw-r--r--   1 runner  staff       419 Dec 10 03:29 build-0.4.5-x27.json
+-rw-r--r--   1 runner  staff       419 Dec 10 03:28 build-8.9.9-x27.json
+-rw-r--r--   1 runner  staff       419 Dec 10 03:28 build-9.0.0-x27.json
+-rw-r--r--   1 runner  staff       419 Dec 10 03:29 build-9.0.1-x27.json
+-rw-r--r--   1 runner  staff       427 Dec 10 03:29 build-9.1.0-dev-x27.json
+-rw-r--r--   1 runner  staff      8475 Dec 10 03:29 dev-as-release.sigstore.json
+-rw-r--r--   1 runner  staff      2218 Dec 10 03:29 e2e.json
+-rw-r--r--   1 runner  staff      8487 Dec 10 03:29 older-as-newer.sigstore.json
+-rw-r--r--   1 runner  staff  15477726 Dec 10 03:29 other-bytes.zip
+-rw-r--r--   1 runner  staff      8487 Dec 10 03:29 sig-forged-cert.sigstore.json
+-rw-r--r--   1 runner  staff  15477748 Dec 10 03:29 sig-forged-cert.zip
+-rw-r--r--   1 runner  staff      8487 Dec 10 03:29 sig-other-key.sigstore.json
+-rw-r--r--   1 runner  staff  15477746 Dec 10 03:29 sig-other-key.zip
+-rw-r--r--   1 runner  staff      8475 Dec 10 03:29 sig-other-payload.sigstore.json
+-rw-r--r--   1 runner  staff  15477750 Dec 10 03:29 sig-other-payload.zip
+-rw-r--r--   1 runner  staff  15477725 Dec 10 03:29 tampered.zip
+-rw-r--r--   1 runner  staff      1899 Dec 10 03:29 trust.json
+-rw-r--r--   1 runner  staff      8475 Dec 10 03:29 wrong-subject.sigstore.json
+-rw-r--r--   1 runner  staff  15477738 Dec 10 03:29 ZoneCloak-0.4.5-x27.zip
+-rw-r--r--   1 runner  staff      8487 Dec 10 03:29 ZoneCloak-0.4.5-x27.zip.sigstore.json
+-rw-r--r--   1 runner  staff  15477718 Dec 10 03:28 ZoneCloak-8.9.9-x27.zip
+-rw-r--r--   1 runner  staff      8487 Dec 10 03:29 ZoneCloak-8.9.9-x27.zip.sigstore.json
+-rw-r--r--   1 runner  staff  15477724 Dec 10 03:28 ZoneCloak-9.0.0-x27.zip
+-rw-r--r--   1 runner  staff      8487 Dec 10 03:29 ZoneCloak-9.0.0-x27.zip.sigstore.json
+-rw-r--r--   1 runner  staff  11697230 Dec 10 03:29 ZoneCloak-9.0.1-x27.zip
+-rw-r--r--   1 runner  staff      8475 Dec 10 03:29 ZoneCloak-9.0.1-x27.zip.sigstore.json
+-rw-r--r--   1 runner  staff  15477726 Dec 10 03:29 ZoneCloak-9.1.0-dev-x27.zip
+-rw-r--r--   1 runner  staff      8495 Dec 10 03:29 ZoneCloak-9.1.0-dev-x27.zip.sigstore.json
