@@ -35,7 +35,11 @@ extension Helper {
                 send(.status(status()), reply)
             case .heartbeat(let agentReport):
                 take(agentReport)
-                send(.status(status()), reply)
+                let answer = status()
+                // 0.4.6: the answer names the tunnel guard's apply that waits (for an agent that
+                // reads it); the agent's next heartbeat says it had it (`TunnelGuard.noteNamed`).
+                TunnelGuard.noteNamed(&tunnelGuardMemory, sent: answer.tunnelGuardApplied)
+                send(.status(answer), reply)
             case .submitExit(let submission):
                 // Not while the session is ending: the lock is suspended and the agent had no word
                 // on the path when it measured. The agent sends it again once the helper says
@@ -53,6 +57,8 @@ extension Helper {
                 lastVerdict = verdict
                 saveRecord()
                 log.write("an exit was submitted: \(verdict)")
+                // 0.4.6: a measurement the agent made with the tunnel guard's apply in hand.
+                noteSubmittedExit(verdict)
                 reconcile("submission")
                 send(verdict.reply, reply)
             case .sessionEnding:
@@ -231,8 +237,10 @@ extension Helper {
         report = agentReport
         reportAt = clock.now()
         nodeGuard.observe(agentReport)
-        // 0.4.6: an exit the agent confirmed counts for the tunnel guard's confirmation window.
-        noteAgentExit(agentReport.exit)
+        // 0.4.6: a heartbeat after an answer that named the tunnel guard's apply: the agent has
+        // it, and what it submits from now on was measured through the guard. The report's own
+        // exit state never confirms the guard (`noteSubmittedExit`).
+        TunnelGuard.noteHeartbeat(&tunnelGuardMemory)
         if !agentReport.launchedPids.isEmpty && lock.frozen { freeze() }
         checkLocationFix()
         retryLocationIfDue()
