@@ -1032,7 +1032,40 @@ public enum FixPlan {
         let ours = smbOurs(generic: generic)
         if ours.contains(value) { return true }
         if isNumbered(value, generic, open: " (", close: ")") { return true }
-        return ours.contains { isNumbered(value, $0, open: "-", close: "") }
+        if ours.contains(where: { isNumbered(value, $0, open: "-", close: "") }) { return true }
+        // netbiosd's own spelling of the name (z3 on macOS 27: a long name with an apostrophe
+        // settled on none of the forms above), numbered or not.
+        return netbiosdDerives(unnumbered(value), from: generic)
+    }
+
+    /// The shortest value taken for a name cut at NetBIOS's 15 characters: a cut may drop a
+    /// separator or a character NetBIOS does not hold at its end.
+    static let netbiosdCutAtLeast = 12
+
+    /// Whether `value` reads as netbiosd's spelling of `name` (0.4.6) [需核实: the exact spelling;
+    /// z3 records only a label of its shape]: at most 15 characters, the name's ASCII letters and
+    /// digits in order from its start in either case, separators of any kind between them, and
+    /// either all of the name or a cut of at least `netbiosdCutAtLeast` characters.
+    public static func netbiosdDerives(_ value: String, from name: String) -> Bool {
+        let length = value.count
+        guard length > 0, length <= 15 else { return false }
+        func fold(_ text: String) -> String {
+            String(String.UnicodeScalarView(text.unicodeScalars.filter { isASCIILetter($0) || ($0.value >= 48 && $0.value <= 57) })).uppercased()
+        }
+        let found = fold(value), whole = fold(name)
+        guard !found.isEmpty, whole.hasPrefix(found) else { return false }
+        return found == whole || length >= netbiosdCutAtLeast
+    }
+
+    /// `value` without a number macOS appends to a name another device uses ("-2", " (2)"), as
+    /// `isNumbered` reads one; `value` itself when there is none.
+    static func unnumbered(_ value: String) -> String {
+        for (open, close) in [(" (", ")"), ("-", "")] {
+            guard value.hasSuffix(close), let range = value.range(of: open, options: .backwards) else { continue }
+            let head = String(value[..<range.lowerBound])
+            if !head.isEmpty, isNumbered(value, head, open: open, close: close) { return head }
+        }
+        return value
     }
 
     static let fallbackName = "Mac"
