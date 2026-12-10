@@ -5161,7 +5161,12 @@ class Z3PrivTests(unittest.TestCase):
         the generic name by default) before the bootout, the record holding `originals`. The stop
         (`stop`): "back" puts back what the record says and forgets it (deleting a key on record as
         not set), "delete" deletes both keys, "blip" deletes NetBIOSName and has netbiosd fill it
-        with the record's value two seconds later. The new helper's first run (when its status says
+        with the record's value two seconds later, "netbiosd" has netbiosd derive both keys of the
+        restored field name first and the helper write the record's values two seconds later
+        ("netbiosdOnly": the derivation stays), "inbootout" deletes NetBIOSName and fills it with
+        the record's value again before launchctl bootout returns, the old pid gone with the
+        bootout (exits_after 0), "refused" fails the bootout and leaves the old helper running.
+        The new helper's first run (when its status says
         the fixes apply): "generic" writes the helper's forms, "flip" writes them and changes
         NetBIOSName to another value 5 s later, "none" writes nothing; with `rerecord` it records the
         keys it found as originals; with `silent` it does not answer. The policies and Chrome's
@@ -5180,22 +5185,47 @@ class Z3PrivTests(unittest.TestCase):
   python3 - "$world" <<'PY'
 import json, os, sys
 w = sys.argv[1]
+def put(path, text):
+    # The check reads the keys while this runs (the bootout runs in the background): a key reads
+    # whole or as it was, never half written.
+    open(path + ".new", "w").write(text)
+    os.replace(path + ".new", path)
 record = json.load(open(os.path.join(w, "record.json")))
 o = record.get("originals", {})
 mode = open(os.path.join(w, "stop")).read()
+# netbiosd's own forms of the restored field name (Jane Appleseed's MacBook Pro).
+derived = {"NetBIOSName": "value:Jane-Appleseeds", "ServerDescription": "value:Jane Appleseed's MacBook Pro"}
 for key in ("NetBIOSName", "ServerDescription"):
     e = o.pop("smb" + key, None)
     path = os.path.join(w, "smb-" + key)
-    if mode == "delete" or (mode == "blip" and key == "NetBIOSName") or (isinstance(e, dict) and not isinstance(e.get("value"), str)):
+    deleted = mode in ("blip", "inbootout") and key == "NetBIOSName"
+    if mode == "delete" or deleted or (isinstance(e, dict) and not isinstance(e.get("value"), str)):
         if os.path.exists(path):
             os.remove(path)
+    elif mode in ("netbiosd", "netbiosdOnly"):
+        put(path, derived[key] + "\\n")
     elif isinstance(e, dict):
-        open(path, "w").write("value:" + e["value"] + "\\n")
-    if mode == "blip" and key == "NetBIOSName" and isinstance(e, dict) and isinstance(e.get("value"), str):
-        open(os.path.join(w, "refill"), "w").write("value:" + e["value"] + "\\n")
-json.dump(record, open(os.path.join(w, "record.json"), "w"))
+        put(path, "value:" + e["value"] + "\\n")
+    if isinstance(e, dict) and isinstance(e.get("value"), str) and (deleted or mode == "netbiosd"):
+        put(os.path.join(w, "refill-" + key), "value:" + e["value"] + "\\n")
+put(os.path.join(w, "record.json"), json.dumps(record))
 PY
-  [ ! -f "$world/refill" ] || later 2 NetBIOSName "$(cat "$world/refill")"
+  if [ "$(cat "$world/stop")" = inbootout ]; then
+    # launchctl bootout returns once the job is gone: the key is filled again before it does,
+    # after two readings of the check's (or 2 s, where nothing reads while the bootout runs).
+    local n0 tries=0
+    n0="$(cat "$world/n" 2>/dev/null || echo 0)"
+    while [ "$(cat "$world/n" 2>/dev/null || echo 0)" -lt $((n0 + 2)) ] && [ "$tries" -lt 40 ]; do
+      command sleep 0.05
+      tries=$((tries + 1))
+    done
+    cp "$world/refill-NetBIOSName" "$world/smb-NetBIOSName.new" && mv "$world/smb-NetBIOSName.new" "$world/smb-NetBIOSName"
+    return 0
+  fi
+  local key
+  for key in NetBIOSName ServerDescription; do
+    [ ! -f "$world/refill-$key" ] || later 2 "$key" "$(cat "$world/refill-$key")"
+  done
 }'''
         first_run = '''first_run() {
   [ ! -f "$world/ran" ] || return 0
@@ -5223,7 +5253,9 @@ PY
             "priv_smb_on_record=1", "priv_policy_read=1", "priv_policy_on=1",
             "priv_chrome_reset=1", "priv_anchor=x", "priv_anchor_probe=x", "label=x", "helper=/h", "priv_bootstrap_limit=30",
             'priv_helper_lost=""', "priv_smb_follow=15", stop_helper, first_run,
-            'sudo() { [ "$1" = -n ] && shift; case "$1" in cat) cat "$2" ;; launchctl) [ "$2" != bootout ] || stop_helper ;; '
+            # "refused": launchctl bootout fails, and the old helper runs on.
+            'sudo() { [ "$1" = -n ] && shift; case "$1" in cat) cat "$2" ;; launchctl) [ "$2" != bootout ] || '
+            '{ if [ "$(cat "$world/stop")" = refused ]; then echo 1000000 >"$world/exit-at"; return 1; fi; stop_helper; } ;; '
             'kill) [ -f "$world/exit-at" ] && [ "$(cat "$world/n" 2>/dev/null || echo 0)" -lt "$(cat "$world/exit-at")" ] ;; '
             '*) return 0 ;; esac; }',
             'helper_pid() { if [ -f "$world/stopped" ]; then echo 43; else echo 42; fi; }',
@@ -5292,8 +5324,7 @@ PY
             write(os.path.join(work, "priv-smb-expected-" + key), value + "\n")
         for key, value in zip(("NetBIOSName", "ServerDescription"), self.HELPER_FORMS):
             write(os.path.join(work, "priv-smb-prebootout-" + key), value + "\n")
-        back = self.WORLD + ('work="%s"' % work, 'world="%s"' % world, self.function(self.priv, "priv_smb_once"),
-                            self.function(self.priv, "priv_smb_back"))
+        back = self.smb_window(work, world)
         self.assertEqual(self.bash(*back + ('later 3 NetBIOSName "%s"' % self.WRITTEN[0], 'later 4 ServerDescription "%s"' % self.WRITTEN[1],
                                             "priv_smb_back 15",)).strip(), "ok")
         write(os.path.join(world, "n"), "0")
@@ -5325,12 +5356,107 @@ PY
         # The SMB verdict comes straight after the wait for the exit, before the policies and
         # Chrome's keys are looked at.
         body = self.function(self.priv, "z3_priv_takeback")
-        wait = body.index('while sudo -n kill -0 "$old_pid" 2>/dev/null; do')
+        wait = body.index("  while :; do\n", body.index('launchctl bootout "system/$label"'))
         loop = body[wait:body.index("\n  done\n", wait)]
         self.assertIn("priv_smb_once", loop)
+        self.assertIn('sudo -n kill -0 "$old_pid" 2>/dev/null || break', loop)
         self.assertLess(body.index("\n  done\n", wait), body.index("priv_smb_back 15"))
         self.assertLess(body.index("priv_smb_back 15"), body.index('priv_policy_same "$work/priv-policy-pristine.json"'))
         self.assertLess(body.index("priv_smb_back 15"), body.index("priv_local_state back"))
+
+    def smb_window(self, work, world):
+        """priv_smb_once and priv_smb_back against the stand-in Mac, the field's names restored."""
+        return self.WORLD + ('work="%s"' % work, 'world="%s"' % world, "field_computer=\"Jane Appleseed's MacBook Pro\"",
+                             self.function(self.priv, "priv_smb_form"), self.function(self.priv, "priv_smb_once"),
+                             self.function(self.priv, "priv_smb_back"))
+
+    def test_netbiosds_derivation_of_the_restored_name_is_a_wait_in_the_take_back_window(self):
+        # The stop restores the computer name first; netbiosd follows it, and only then does the
+        # helper write the record's SMB originals over netbiosd's derivation (R1). A reading of
+        # that derivation is on the way, like the key as before the bootout; absent, unreadable or
+        # anything else still ends the window at once.
+        work, world = self.world(self.HELPER_FORMS)
+        for key, value in zip(("NetBIOSName", "ServerDescription"), self.WRITTEN):
+            write(os.path.join(work, "priv-smb-expected-" + key), value + "\n")
+        for key, value in zip(("NetBIOSName", "ServerDescription"), self.HELPER_FORMS):
+            write(os.path.join(work, "priv-smb-prebootout-" + key), value + "\n")
+        window = self.smb_window(work, world)
+
+        def once(netbios, description):
+            for key, value in (("NetBIOSName", netbios), ("ServerDescription", description)):
+                path = os.path.join(world, "smb-" + key)
+                if value == "absent":
+                    if os.path.exists(path):
+                        os.remove(path)
+                else:
+                    write(path, value + "\n")
+            return self.bash(*window + ("priv_smb_once",)).strip()
+
+        for derived in ("value:Jane Appleseed's MacBook Pro", "value:Jane Appleseed's MacBook Pro (2)", "value:Jane-Appleseeds",
+                        "value:JANE-APPLESEEDS-2"):
+            self.assertEqual(once(self.WRITTEN[0], derived), "wait", derived)
+        self.assertEqual(once("value:Jane-Appleseeds", self.WRITTEN[1]), "wait")
+        self.assertEqual(once("value:jane-appleseeds", "value:Jane Appleseed's MacBook Pro"), "wait")
+        self.assertEqual(once(self.WRITTEN[0], self.WRITTEN[1]), "ok")
+        # Not a form of the field's name: still a change made by the take-back.
+        self.assertEqual(once(self.WRITTEN[0], "value:Someone Else's Files"), "other ServerDescription")
+        self.assertEqual(once("value:JANE-APPLESEED", self.WRITTEN[1]), "other NetBIOSName")
+        self.assertEqual(once("absent", "value:Jane Appleseed's MacBook Pro"), "absent NetBIOSName")
+        self.assertEqual(once("value:Jane-Appleseeds", "absent"), "absent ServerDescription")
+        # The window: netbiosd's derivation, then the record's values within it.
+        once("value:Jane-Appleseeds", "value:Jane Appleseed's MacBook Pro")
+        self.assertEqual(self.bash(*window + ('later 3 NetBIOSName "%s"' % self.WRITTEN[0], 'later 4 ServerDescription "%s"' % self.WRITTEN[1],
+                                              "priv_smb_back 15")).strip(), "ok")
+        # The derivation that stays is late: the helper never wrote the record's values.
+        write(os.path.join(world, "n"), "0")
+        for name in os.listdir(world):
+            if name.startswith("at-"):
+                os.remove(os.path.join(world, name))
+        once("value:Jane-Appleseeds", "value:Jane Appleseed's MacBook Pro")
+        self.assertEqual(self.bash(*window + ("priv_smb_back 5",)).strip(), "late")
+        # The whole take-back: netbiosd's derivation first, the record's values two seconds later.
+        out, after, _ = self.takeback(self.written_originals(), stop="netbiosd")
+        self.assertIn("RC=0", out, out)
+        self.assertIn("smb:=true", out)
+        self.assertIn("smbKept:=true", out)
+        out, after, _ = self.takeback(self.written_originals(), stop="netbiosd", exits_after=4)
+        self.assertIn("RC=0", out, out)
+        self.assertIn("smb:=true", out)
+        # The derivation stays: late, not a deletion.
+        out, after, _ = self.takeback(self.written_originals(), stop="netbiosdOnly")
+        self.assertIn("RC=1", out, out)
+        self.assertIn("after the bootout the SMB names are not as the record's originals say within 15 s", out)
+        self.assertIn("smbKept:=true", out)
+
+    def test_the_smb_keys_are_sampled_during_the_bootout_itself(self):
+        # launchctl bootout returns only once the job is gone, and the stop runs while it waits: a
+        # key deleted and filled again before the bootout returns (the old pid already gone) is
+        # seen deleted only by readings taken during the bootout.
+        out, _, _ = self.takeback(self.written_originals(), stop="inbootout")
+        self.assertIn("RC=1", out, out)
+        self.assertIn("after the bootout the SMB key NetBIOSName read absent", out)
+        self.assertIn("smbKept:=false", out)
+        self.assertIn("smb:=false", out)
+        # The bootout in the background, its status read in the loop, reaped once it returned.
+        body = self.function(self.priv, "z3_priv_takeback")
+        self.assertIn('{ sudo -n launchctl bootout "system/$label" >/dev/null 2>&1; echo "$?" >"$work/priv-bootout-status"; } &\n'
+                      "  booting=$!\n", body)
+        self.assertIn('rm -f "$work/priv-bootout-status"', body)
+        self.assertLess(body.index('rm -f "$work/priv-bootout-status"'), body.index('launchctl bootout "system/$label"'))
+        loop = body[body.index("  while :; do\n"):]
+        loop = loop[:loop.index("\n  done\n")]
+        self.assertLess(loop.index('bootout_status="$(cat "$work/priv-bootout-status" 2>/dev/null)"'), loop.index("priv_smb_once"))
+        self.assertIn('[ "$SECONDS" -lt "$deadline" ]', loop)
+        self.assertIn("deadline=$((SECONDS + 60))", body)
+        self.assertIn('    wait "$booting" 2>/dev/null\n', body)
+
+    def test_a_bootout_that_fails_is_told_and_not_waited_for(self):
+        # launchctl bootout refused: the helper keeps running, so the wait ends at once (not after
+        # 60 s) and the failure is told.
+        out, _, _ = self.takeback(self.written_originals(), stop="refused")
+        self.assertIn("launchctl bootout failed", out)
+        self.assertNotIn("did not exit within 60 s", out)
+        self.assertIn("RC=1", out)
 
     def test_after_the_bootstrap_the_smb_names_are_judged_after_the_new_helpers_first_run_and_on_end(self):
         # The new helper's first run sets the policy keys again (the take-back removed them): the
