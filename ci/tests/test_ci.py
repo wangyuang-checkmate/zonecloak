@@ -5156,7 +5156,7 @@ class Z3PrivTests(unittest.TestCase):
                 "smbNetBIOSName": {"value": self.WRITTEN[0][len("value:"):], "at": 2},
                 "smbServerDescription": {"value": self.WRITTEN[1][len("value:"):], "at": 2}}
 
-    def takeback(self, originals, keys=None, stop="back", reapply="generic", rerecord=True, silent=False, written=True):
+    def takeback(self, originals, keys=None, stop="back", reapply="generic", rerecord=True, silent=False, written=True, exits_after=0):
         """z3_priv_takeback against the stand-in Mac: the SMB keys as `keys` (the helper's forms of
         the generic name by default) before the bootout, the record holding `originals`. The stop
         (`stop`): "back" puts back what the record says and forgets it (deleting a key on record as
@@ -5165,15 +5165,18 @@ class Z3PrivTests(unittest.TestCase):
         the fixes apply): "generic" writes the helper's forms, "flip" writes them and changes
         NetBIOSName to another value 5 s later, "none" writes nothing; with `rerecord` it records the
         keys it found as originals; with `silent` it does not answer. The policies and Chrome's
-        keys behave. Returns the output, the keys after it and the files it kept while protected."""
+        keys behave. The old helper exits `exits_after` seconds after the bootout (its stop runs at
+        the bootout). Returns the output, the keys after it and the files it kept while protected."""
         work, world = self.world(keys or self.HELPER_FORMS, originals=originals, written=written)
         for flag, on in (("silent", silent), ("rerecord", rerecord)):
             if on:
                 write(os.path.join(world, flag), "")
         write(os.path.join(world, "stop"), stop)
         write(os.path.join(world, "reapply"), reapply)
+        write(os.path.join(world, "exits-after"), str(exits_after))
         stop_helper = '''stop_helper() {
   : >"$world/stopped"
+  echo $(( $(cat "$world/n" 2>/dev/null || echo 0) + $(cat "$world/exits-after") )) >"$world/exit-at"
   python3 - "$world" <<'PY'
 import json, os, sys
 w = sys.argv[1]
@@ -5221,7 +5224,8 @@ PY
             "priv_chrome_reset=1", "priv_anchor=x", "priv_anchor_probe=x", "label=x", "helper=/h", "priv_bootstrap_limit=30",
             'priv_helper_lost=""', "priv_smb_follow=15", stop_helper, first_run,
             'sudo() { [ "$1" = -n ] && shift; case "$1" in cat) cat "$2" ;; launchctl) [ "$2" != bootout ] || stop_helper ;; '
-            'kill) return 1 ;; *) return 0 ;; esac; }',
+            'kill) [ -f "$world/exit-at" ] && [ "$(cat "$world/n" 2>/dev/null || echo 0)" -lt "$(cat "$world/exit-at")" ] ;; '
+            '*) return 0 ;; esac; }',
             'helper_pid() { if [ -f "$world/stopped" ]; then echo 43; else echo 42; fi; }',
             "priv_bootstrap() { return 0; }",
             'wait_status() { case "$3" in priv-takeback-back) [ ! -f "$world/silent" ] ;; '
@@ -5231,7 +5235,7 @@ PY
             self.lan_wait(),
         )
         names = ("priv_smb_as", "priv_smb_expected", "priv_smb_checkable", "priv_smb_generic_ok", "priv_smb_form", "priv_smb_label",
-                 "priv_smb_during_save", "priv_smb_on_record_now", "priv_steady", "priv_smb_back", "z3_priv_takeback")
+                 "priv_smb_during_save", "priv_smb_on_record_now", "priv_steady", "priv_smb_once", "priv_smb_back", "z3_priv_takeback")
         out = self.bash(*stubs + tuple(self.function(self.priv, name) for name in names) +
                         ('z3_priv_takeback; echo "RC=$?"; echo "LOST=$priv_helper_lost"; echo "ONRECORD=$priv_smb_on_record"',))
         during = tuple(read(os.path.join(work, "priv-smb-during-" + key)).strip() if os.path.exists(os.path.join(work, "priv-smb-during-" + key))
@@ -5288,7 +5292,8 @@ PY
             write(os.path.join(work, "priv-smb-expected-" + key), value + "\n")
         for key, value in zip(("NetBIOSName", "ServerDescription"), self.HELPER_FORMS):
             write(os.path.join(work, "priv-smb-prebootout-" + key), value + "\n")
-        back = self.WORLD + ('work="%s"' % work, 'world="%s"' % world, self.function(self.priv, "priv_smb_back"))
+        back = self.WORLD + ('work="%s"' % work, 'world="%s"' % world, self.function(self.priv, "priv_smb_once"),
+                            self.function(self.priv, "priv_smb_back"))
         self.assertEqual(self.bash(*back + ('later 3 NetBIOSName "%s"' % self.WRITTEN[0], 'later 4 ServerDescription "%s"' % self.WRITTEN[1],
                                             "priv_smb_back 15",)).strip(), "ok")
         write(os.path.join(world, "n"), "0")
@@ -5303,6 +5308,29 @@ PY
         os.remove(os.path.join(world, "at-2-ServerDescription"))
         write(os.path.join(world, "smb-ServerDescription"), self.HELPER_FORMS[1] + "\n")
         self.assertEqual(self.bash(*back + ("priv_smb_back 5",)).strip(), "late")
+
+    def test_the_smb_keys_are_sampled_from_the_bootout_on(self):
+        # The stop runs while the old helper exits: a key it deletes, and netbiosd fills again two
+        # seconds later, before the helper is gone (four seconds), was still deleted. Read from the
+        # bootout on, inside the wait for the exit, it fails at once.
+        out, _, _ = self.takeback(self.written_originals(), stop="blip", exits_after=4)
+        self.assertIn("RC=1", out, out)
+        self.assertIn("after the bootout the SMB key NetBIOSName read absent", out)
+        self.assertIn("smbKept:=false", out)
+        self.assertIn("smb:=false", out)
+        # A stop that puts the originals back while the helper still exits: as expected.
+        out, after, _ = self.takeback(self.written_originals(), exits_after=4)
+        self.assertIn("RC=0", out, out)
+        self.assertIn("smb:=true", out)
+        # The SMB verdict comes straight after the wait for the exit, before the policies and
+        # Chrome's keys are looked at.
+        body = self.function(self.priv, "z3_priv_takeback")
+        wait = body.index('while sudo -n kill -0 "$old_pid" 2>/dev/null; do')
+        loop = body[wait:body.index("\n  done\n", wait)]
+        self.assertIn("priv_smb_once", loop)
+        self.assertLess(body.index("\n  done\n", wait), body.index("priv_smb_back 15"))
+        self.assertLess(body.index("priv_smb_back 15"), body.index('priv_policy_same "$work/priv-policy-pristine.json"'))
+        self.assertLess(body.index("priv_smb_back 15"), body.index("priv_local_state back"))
 
     def test_after_the_bootstrap_the_smb_names_are_judged_after_the_new_helpers_first_run_and_on_end(self):
         # The new helper's first run sets the policy keys again (the take-back removed them): the

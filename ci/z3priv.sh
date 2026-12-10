@@ -34,9 +34,11 @@
 #   take-back     what an older installer does before it replaces the helper (launchctl bootout):
 #                 the policy keys back as before the fix, Chrome's keys back, the SMB names as the
 #                 record's originals say (the values written while the fix was off), the record
-#                 holding them as written; within 15 s of the old helper's exit, every reading of
-#                 a key either as before the bootout or as expected, never absent or anything else
-#                 (a deletion netbiosd refills is still a deletion); the tunnel anchor, given a
+#                 holding them as written; read from the bootout on (also while the old helper
+#                 exits) and as expected within 15 s of its exit, every reading of a key either
+#                 as before the bootout or as expected, never absent or anything else (a deletion
+#                 netbiosd refills is still a deletion), judged before the policy and Chrome's
+#                 keys are looked at; the tunnel anchor, given a
 #                 harmless rule before the bootout, flushed by the stop; bootstrapped again
 #                 (retried for 30 s, the old helper's pid never taken for a new one; a helper that
 #                 does not come back or does not answer fails it, and every later check is not
@@ -892,26 +894,34 @@ priv_bootstrap_once() {
   return 0
 }
 
+# priv_smb_once  One reading of both SMB keys from the bootout on: "ok" when both read as the
+# take-back is to leave them ($work/priv-smb-expected-<key>), "wait" while one still reads as
+# before the bootout ($work/priv-smb-prebootout-<key>), and "absent KEY", "unreadable KEY" or
+# "other KEY" for a key that reads neither way (a key deleted and filled again by netbiosd a
+# second later was still deleted).
+priv_smb_once() {
+  local key found all=ok
+  for key in NetBIOSName ServerDescription; do
+    found="$(priv_smb "$key")"
+    [ "$found" != "$(cat "$work/priv-smb-expected-$key" 2>/dev/null)" ] || continue
+    case "$found" in
+      absent | unreadable) echo "$found $key"; return 0 ;;
+    esac
+    [ "$found" = "$(cat "$work/priv-smb-prebootout-$key" 2>/dev/null)" ] || { echo "other $key"; return 0; }
+    all="wait"
+  done
+  echo "$all"
+}
+
 # priv_smb_back LIMIT  After the bootout, the old helper gone: until both SMB keys read as the
-# take-back is to leave them ($work/priv-smb-expected-<key>), within LIMIT seconds; "ok", or
-# "late". A reading of a key that is neither as expected nor as before the bootout
-# ($work/priv-smb-prebootout-<key>) ends it at once: "absent KEY", "unreadable KEY" or "other KEY"
-# (a key deleted and filled again by netbiosd a second later was still deleted).
+# take-back is to leave them, within LIMIT seconds; "ok", or "late". A reading that is neither as
+# expected nor as before the bootout ends it at once (priv_smb_once).
 priv_smb_back() {
-  local deadline=$((SECONDS + $1)) key found all
+  local deadline=$((SECONDS + $1)) now
   # One reading at least, then one a second until the deadline.
   while [ "$SECONDS" -le "$deadline" ]; do
-    all=yes
-    for key in NetBIOSName ServerDescription; do
-      found="$(priv_smb "$key")"
-      [ "$found" != "$(cat "$work/priv-smb-expected-$key" 2>/dev/null)" ] || continue
-      case "$found" in
-        absent | unreadable) echo "$found $key"; return 0 ;;
-      esac
-      [ "$found" = "$(cat "$work/priv-smb-prebootout-$key" 2>/dev/null)" ] || { echo "other $key"; return 0; }
-      all=no
-    done
-    [ "$all" = no ] || { echo ok; return 0; }
+    now="$(priv_smb_once)"
+    [ "$now" = wait ] || { echo "$now"; return 0; }
     sleep 1
   done
   echo late
@@ -928,7 +938,7 @@ priv_smb_follow=15
 # guard), and that the take-back's short time limits (5 s each) fit within launchd's exit timeout]
 z3_priv_takeback() {
   local bad=0 key old_pid deadline policy=skipped chrome=skipped smb=false anchor=false loaded=false back=false again=false written=true
-  local kept=true restores=no smb_again=skipped found booted=false gone recorded_again=skipped
+  local kept=true restores=no smb_again=skipped found booted=false gone reading recorded_again=skipped
   [ -n "$priv_policy_on" ] || { echo "not checkable in full: the WebRTC check did not leave the policy applied"; bad=1; }
   [ -n "$priv_chrome_reset" ] || { echo "not checkable in full: the Chrome check did not reset the country"; bad=1; }
   priv_smb_checkable || { echo "not checkable in full: the SMB check wrote no personal SMB names, so nothing of them is 0.4.6's to take back"; written=false; bad=1; }
@@ -967,10 +977,29 @@ z3_priv_takeback() {
   fi
   sudo -n launchctl bootout "system/$label" >/dev/null 2>&1 || { echo "launchctl bootout failed"; bad=1; }
   deadline=$((SECONDS + 60))
+  gone=""
   while sudo -n kill -0 "$old_pid" 2>/dev/null; do
     [ "$SECONDS" -lt "$deadline" ] || { echo "the helper did not exit within 60 s of the bootout"; bad=1; break; }
+    # The stop takes back while the old helper exits: the SMB keys are read from the bootout on
+    # (where the SMB check wrote both), and a reading that is neither as before the bootout nor
+    # as expected decides at once.
+    if [ -z "$gone" ] && priv_smb_checkable; then
+      reading="$(priv_smb_once)"
+      case "$reading" in ok | wait) ;; *) gone="$reading" ;; esac
+    fi
     sleep 0.5
   done
+  # Compared only where the SMB check wrote both keys, straight after the exit. Every reading in
+  # the window is as before the bootout or as expected: a key absent or anything else ends it at
+  # once.
+  if priv_smb_checkable; then
+    [ -n "$gone" ] || gone="$(priv_smb_back 15)"
+    case "$gone" in
+      ok) smb=true ;;
+      late) echo "after the bootout the SMB names are not as the record's originals say within 15 s: NetBIOS name $(priv_smb_label NetBIOSName), description $(priv_smb_label ServerDescription)"; bad=1 ;;
+      *) echo "after the bootout the SMB key ${gone#* } read ${gone%% *}, neither as before the bootout nor as the record's original: the take-back changed or deleted it"; kept=false; bad=1 ;;
+    esac
+  fi
   if [ -n "$priv_policy_read" ]; then
     policy=false
     [ "$(priv_policy_same "$work/priv-policy-pristine.json")" = yes ] && policy=true
@@ -980,16 +1009,6 @@ z3_priv_takeback() {
     chrome=false
     [ "$(priv_local_state back)" = yes ] && chrome=true
     [ "$chrome" = true ] || { echo "after the bootout Chrome's country keys are not back"; bad=1; }
-  fi
-  # Compared only where the SMB check wrote both keys. Every reading in the window is as before
-  # the bootout or as expected: a key absent or anything else ends it at once.
-  if priv_smb_checkable; then
-    gone="$(priv_smb_back 15)"
-    case "$gone" in
-      ok) smb=true ;;
-      late) echo "after the bootout the SMB names are not as the record's originals say within 15 s: NetBIOS name $(priv_smb_label NetBIOSName), description $(priv_smb_label ServerDescription)"; bad=1 ;;
-      *) echo "after the bootout the SMB key ${gone#* } read ${gone%% *}, neither as before the bootout nor as the record's original: the take-back changed or deleted it"; kept=false; bad=1 ;;
-    esac
   fi
   if [ "$loaded" = true ]; then
     [ "$(priv_anchor_lines)" -eq 0 ] && anchor=true
