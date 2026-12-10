@@ -61,6 +61,24 @@ public enum FixID: String, CaseIterable, Codable, Sendable {
     /// The network time server is Apple's neutral one when it named a region (`TimeServer`). On for
     /// a fresh install.
     case neutralTimeServer
+
+    // 0.4.6 (spec §2, §4). Each is opt-in (`HelperFixes.optInFixes`): never wanted by default, not
+    // offered by the overview's to-do of an updated Mac, on the wire only when wanted and sent only
+    // to a helper that knows it (`FixVersions.firstVersion` 0.4.6). None is planned by `FixPlan.plan`.
+
+    /// While the tunnel carries the default route, the physical interfaces send only to the VPN
+    /// node(s), DHCP and IPv6 neighbour discovery; everything else on them is dropped by a pf anchor
+    /// of its own (`TunnelGuard`), revoked the moment the tunnel is gone. Opt-in: it cuts printing,
+    /// casting and DNS on the local network while it stands.
+    case tunnelOutsideBlocked
+    /// Wi‑Fi off while protection is on, and only while a wired network carries the default route
+    /// (`WiFiPower`): the Wi‑Fi country code the Mac picks up from nearby access points is the one
+    /// thing about Wi‑Fi no setting hides. Opt-in: it takes Wi‑Fi away.
+    case wifiOffWhileProtected
+    /// The browsers' WebRTC policies (Chrome's `WebRtcIPHandling`, Firefox's enterprise policy)
+    /// written as the user, through the helper (workstream B). Opt-in: the browser says it is
+    /// managed, and some calls fall back to TCP or fail.
+    case browserWebRTCPolicy
 }
 
 /// What the helper read of the settings the fixes change. `nil` is "could not be read", which is
@@ -817,6 +835,11 @@ public enum FixPlan {
 
             case .deviceRegionFollowsExit:
                 // The kext, the exit's country and the record are `DeviceRegion.decide`'s.
+                continue
+
+            case .tunnelOutsideBlocked, .wifiOffWhileProtected, .browserWebRTCPolicy:
+                // Live fixes of 0.4.6 (`TunnelGuard`, `WiFiPower`, the browser policies'): their
+                // moment depends on the tunnel, on protection and on the browsers, never on a plan.
                 continue
             }
         }

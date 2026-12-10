@@ -13,6 +13,14 @@ public enum Language: String, Codable, Sendable, CaseIterable {
 
 /// Every user-visible string of the menu and of `zonecloak status`. Parameters are written as `{name}`.
 public enum StringKey: String, CaseIterable, Sendable {
+    // 0.4.6, workstream A (`StringsGuard046.swift`): the tunnel guard, Wi‑Fi off, the WebRTC policy's row.
+    case fxTunnelGuard, fxWiFiOff, fxBrowserWebRTC
+    case fnTunnelGuardOff, fnWiFiOffOff, fnBrowserWebRTCOff
+    case fdTunnelGuard, fdWiFiOff, fdBrowserWebRTC
+    case fhTunnelGuard, fhWiFiOff, fhBrowserWebRTC
+    case fpTunnelGuard, fwTunnelNoNode, fwTunnelDNSOnPhysical, fwTunnelMainRules, fwTunnelMullvad, fwTunnelPaused, fwTunnelConfirming
+    case btnPauseTunnelGuard, btnResumeTunnelGuard
+    case fpWiFiOff, fwWiFiNoWired, fwWiFiWiredLost, fwWiFiNone
     // 0.4.5, workstream B (`StringsLAN045.swift`): the local-network fixes and Leak Test lines.
     case fxRouterBlock, fxTimeServer, fxLeasePin
     case fdRouterBlock, fdTimeServer, fdLeasePin
@@ -1055,7 +1063,7 @@ public enum Strings {
     }
 
     static func template(_ key: StringKey, _ language: Language) -> String {
-        let pair = about(key) ?? lan045(key) ?? table(key)
+        let pair = about(key) ?? lan045(key) ?? guard046(key) ?? table(key)
         return language == .zhHans ? pair.zh : pair.en
     }
 

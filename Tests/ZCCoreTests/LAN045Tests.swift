@@ -73,7 +73,9 @@ final class LAN045Tests: XCTestCase {
         for fix in newFixes { XCTAssertFalse(updated.isWanted(fix)) }
         // Not wanted: not on the wire, whatever reads it.
         XCTAssertTrue(Set(updated.report.keys).isDisjoint(with: newFixes))
-        XCTAssertEqual(HelperFixes.turnOffable, Set(newFixes + [.systemDNSFollowsVPN, .deviceRegionFollowsExit]))
+        // 0.4.6 adds its three opt-in fixes (Guard046Tests).
+        XCTAssertEqual(HelperFixes.turnOffable, Set(newFixes + [.systemDNSFollowsVPN, .deviceRegionFollowsExit, .tunnelOutsideBlocked,
+                                                                .wifiOffWhileProtected, .browserWebRTCPolicy]))
         XCTAssertTrue(HelperFixes.liveFixes.isSuperset(of: [.localNetworkDetailsHidden, .routerAddressQueriesBlocked]))
     }
 

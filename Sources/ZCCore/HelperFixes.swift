@@ -443,26 +443,37 @@ public enum HelperFixes {
     /// the tries at the start go over.
     public static let helperFixes: [FixID] = [.locationServicesOff, .cityKeysRemoved, .ipv6OffOnPhysical, .genericComputerName,
                                               .ipconfigVerboseOff, .systemDNSFollowsVPN, .routerAddressQueriesBlocked, .neutralTimeServer,
-                                              .localNetworkDetailsHidden, .deviceRegionFollowsExit]
+                                              .localNetworkDetailsHidden, .deviceRegionFollowsExit, .tunnelOutsideBlocked,
+                                              .wifiOffWhileProtected, .browserWebRTCPolicy]
     /// The fixes an administrator chooses to have (0.4.4): never on by default, and on the wire
     /// only when wanted (`HelperFixState.report`). Pinning the lease (0.4.5) can cut the Mac off on
     /// a network that dislikes it, and the region fix (0.4.5) loads a kernel extension and needs SIP
-    /// off: chosen, never given.
-    public static let optInFixes: Set<FixID> = [.systemDNSFollowsVPN, .localNetworkDetailsHidden, .deviceRegionFollowsExit]
+    /// off: chosen, never given. All three of 0.4.6 cost something the user has to accept first:
+    /// the tunnel guard cuts the local network, the Wi‑Fi fix takes Wi‑Fi away, the browser
+    /// policies have the browser say it is managed.
+    public static let optInFixes: Set<FixID> = [.systemDNSFollowsVPN, .localNetworkDetailsHidden, .deviceRegionFollowsExit,
+                                                .tunnelOutsideBlocked, .wifiOffWhileProtected, .browserWebRTCPolicy]
     /// The fixes a fresh helper wants (`HelperFixState.initial`). The two new ones of 0.4.5 that
     /// cannot cut the Mac off are among them; a helper updated from 0.4.4 keeps the choice it had
     /// (its state file), and the window offers them (`recommendedNew`).
     public static let defaultFixes: [FixID] = helperFixes.filter { !optInFixes.contains($0) }
     /// Fixes whose state is their own looks' (`HelperFixState.take` leaves them alone).
+    /// 0.4.6: the tunnel guard (`TunnelGuard.status`) and Wi‑Fi off (`WiFiPower.status`, which
+    /// depends on protection being on) too, and the browsers' WebRTC policy, whose steps and status
+    /// are its own decision's (workstream B): `FixPlan.plan` gives it no step, which `take` would
+    /// otherwise read as applied.
     public static let liveFixes: Set<FixID> = [.systemDNSFollowsVPN, .routerAddressQueriesBlocked, .localNetworkDetailsHidden,
-                                              .deviceRegionFollowsExit]
+                                              .deviceRegionFollowsExit, .tunnelOutsideBlocked, .wifiOffWhileProtected,
+                                              .browserWebRTCPolicy]
     /// The fixes left out of the status unless wanted: the opt-in ones, and every one an agent of
     /// 0.4.4 does not know (it decodes the status strictly, `FixVersions`).
     public static let onWireOnlyWhenWanted: Set<FixID> = optInFixes.union(helperFixes.filter { FixVersions.firstVersion($0) > (0, 4, 4) })
     /// The new fixes of 0.4.5 the window offers on a Mac updated from 0.4.4 (Overview, "To do"),
-    /// all of them in one administrator's request.
+    /// all of them in one administrator's request. None of 0.4.6's: all three are opt-in, so the
+    /// to-do of 0.4.6 is empty on the helper's side (spec §4).
     public static let recommendedNew: [FixID] = [.routerAddressQueriesBlocked, .neutralTimeServer, .localNetworkDetailsHidden]
-    /// The fixes the window turns off from their row: the opt-in ones and the new ones of 0.4.5.
+    /// The fixes the window turns off from their row: the opt-in ones (0.4.6's among them) and the
+    /// new ones of 0.4.5.
     public static let turnOffable: Set<FixID> = optInFixes.union(recommendedNew)
     /// How long the agent has to see Location Services off after the write (spec v2 §1).
     public static let locationCheckLimit: Double = 10

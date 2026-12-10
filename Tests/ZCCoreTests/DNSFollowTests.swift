@@ -69,7 +69,9 @@ final class DNSFollowTests: XCTestCase {
         XCTAssertFalse(state.isWanted(dns))
         XCTAssertEqual(state.wanted, HelperFixes.defaultFixes)
         // 0.4.5: the lease pin and the region fix are opt-in too (`LeasePinTests`).
-        XCTAssertEqual(HelperFixes.optInFixes, [dns, .localNetworkDetailsHidden, .deviceRegionFollowsExit])
+        // 0.4.6: its three new fixes are opt-in too (`Guard046Tests`).
+        XCTAssertEqual(HelperFixes.optInFixes, [dns, .localNetworkDetailsHidden, .deviceRegionFollowsExit, .tunnelOutsideBlocked,
+                                                .wifiOffWhileProtected, .browserWebRTCPolicy])
         XCTAssertTrue(HelperFixes.helperFixes.contains(dns), "restore and take-back go over every fix of the helper's")
         XCTAssertFalse(HelperFixes.defaultFixes.contains(dns))
         XCTAssertNil(state.report[dns])

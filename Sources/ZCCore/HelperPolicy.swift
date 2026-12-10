@@ -1232,10 +1232,34 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
         return (try? JSONDecoder().decode(Probe.self, from: data)) != nil
     }
 
+    /// The optional fields 0.4.5 knew: 0.4.4's, the region fix's kernel extension and the router's
+    /// answer. A status with anything else is one a 0.4.5 agent refuses.
+    static let optional045 = optional044 + ["regionKext", "routerAnswers"]
+
+    /// What 0.4.5's decoder accepts (0.4.6), for the tests that what the helper sends a 0.4.5 agent
+    /// is one it reads: exactly its fields, and exactly its fixes (`FixVersions.firstVersion` 0.4.5
+    /// or before) with statuses it knows.
+    static func decodes045(_ data: Data) -> Bool {
+        struct Probe: Decodable {
+            init(from decoder: Decoder) throws {
+                let container = try decoder.container(keyedBy: WireKey.self)
+                try WireKey.expect(HelperStatus.fields, optional: HelperStatus.optional045, in: container)
+                for (name, status) in try container.decode([String: String].self, forKey: "fixes") {
+                    guard let fix = FixID(rawValue: name), FixStatus(rawValue: status) != nil, FixVersions.firstVersion(fix) <= (0, 4, 5) else {
+                        throw DecodingError.dataCorruptedError(forKey: "fixes", in: container, debugDescription: "unknown fix or status")
+                    }
+                }
+                if container.contains("regionKext") { _ = try container.decode(KextState.self, forKey: "regionKext") }
+                if container.contains("routerAnswers") { _ = try container.decode(Bool.self, forKey: "routerAnswers") }
+            }
+        }
+        return (try? JSONDecoder().decode(Probe.self, from: data)) != nil
+    }
+
     // Exactly these fields; the optional ones are left out when there is nothing to say.
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: WireKey.self)
-        try WireKey.expect(HelperStatus.fields, optional: HelperStatus.optional044 + ["regionKext", "routerAnswers"], in: container)
+        try WireKey.expect(HelperStatus.fields, optional: HelperStatus.optional045, in: container)
         protocolVersion = try container.decode(Int.self, forKey: "protocolVersion")
         enabled = try container.decode(Bool.self, forKey: "enabled")
         following = try container.decode(HelperRecord.Following.self, forKey: "following")
