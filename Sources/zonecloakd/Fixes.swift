@@ -186,6 +186,9 @@ extension Helper {
                 let owed = fixState.locationRestartOwed
                 let plan = FixPlan.restore(record: remaining, current: current, fixes: chosen)
                 let changedSince = plan.conflicts.map(\.target)
+                if let line = HelperFixes.conflictsLine(plan.conflicts) {
+                    log.write("restore all: forgotten as somebody's since: " + line)
+                }
                 if !changedSince.isEmpty {
                     let back = HelperFixes.settled(record: remaining, current: current, fixes: chosen, locationRestartOwed: owed)
                     HelperFixes.forget(back + changedSince, remaining: remaining, in: &record.originals)
@@ -223,18 +226,22 @@ extension Helper {
         var restore = FixPlan.restore(record: record, current: current, fixes: fixes)
         var done: [FixTarget] = []
         var location = LocationAttempt.nothing
-        // 0.4.6: the names go back first; netbiosd may set the SMB names from the restored names
-        // by itself (up to `HelperFixes.netbiosdFollow`): they are judged only on a reading after
-        // that, as the record has them then. What netbiosd derived from the restored names counts
-        // as the helper's own there (`HelperFixes.fixRecord`, round 5): the recorded originals go
-        // back over it.
+        // 0.4.6: the names go back first; netbiosd sets the SMB names from the restored names by
+        // itself, in more than one step: they are judged only once it is done
+        // (`HelperFixes.netbiosdSettled`, round 7), on a reading after that, as the record has them
+        // then. What netbiosd derived from the names as they read when the SMB originals were
+        // recorded counts as the helper's own there (`HelperFixes.fixRecord`, round 7): the
+        // recorded originals go back over it. Whenever a name goes back with an SMB entry on
+        // record (`restoreWaitsForNetbiosd`), not only when the first reading planned an SMB step:
+        // a key read as its original before is written over by netbiosd's follow.
         var steps = restore.steps
-        if HelperFixes.waitsForNetbiosd(steps) {
+        let generic = FixPlan.genericName(modelFamily: current.modelFamily)
+        if HelperFixes.restoreWaitsForNetbiosd(steps, record: record) {
             let names: Set<FixTarget> = [.computerName, .localHostName, .hostName]
             for step in steps where names.contains(step.target) {
                 if carryOut(step, restoring: true, location: &location, owner: extras.browserOwner) { done.append(step.target) }
             }
-            _ = Helper.waitForNetbiosd(generic: FixPlan.genericName(modelFamily: current.modelFamily), derived: false)
+            log.write("restore: netbiosd after the names: \(Helper.waitForNetbiosdToSettle(generic: generic).rawValue)")
             current = FixReading.facts(uplinkHasIPv4: current.uplinkHasIPv4, dns: dns, extras: extras)
             record = core.sync { HelperFixes.fixRecord(originals: self.record.originals, current: current) }
             restore = FixPlan.restore(record: record, current: current, fixes: fixes)
@@ -261,6 +268,13 @@ extension Helper {
             if locked { dnsWriteLock.unlock() }
             if made { done.append(step.target) }
         }
+        // Round 7: the SMB keys written back are read again for netbiosd's follow; one it wrote
+        // over is written again (`HelperFixes.smbRewrites`), before anything is forgotten.
+        let smbWritten = steps.filter { Helper.isSMBTarget($0.target) && done.contains($0.target) }
+        if !smbWritten.isEmpty {
+            let recorded = core.sync { self.record.originals.smbNamesAtRecording }
+            verifySMBRestore(smbWritten, generic: generic, namesAtRecording: recorded, location: &location, owner: extras.browserOwner)
+        }
         if HelperFixes.restoreRestartsLocationd(owed: owed, record: record, current: current, fixes: fixes) {
             let outcome = FixReading.restartLocationd()
             log.write("Location Services read as they were before in locationd's preferences and were not seen to take effect; "
@@ -276,7 +290,8 @@ extension Helper {
             return self.fixState.locationRestartOwed
         }
         let back = HelperFixes.settled(record: record, current: current, fixes: fixes, locationRestartOwed: stillOwed)
-        if !restore.conflicts.isEmpty { log.write("\(restore.conflicts.count) settings were changed by somebody since: left as they are") }
+        // Round 7: by label, never by value (`HelperFixes.conflictsLine`).
+        if let line = HelperFixes.conflictsLine(restore.conflicts) { log.write("restore: changed by somebody since, left as they are: " + line) }
         if !back.isEmpty {
             core.sync {
                 HelperFixes.forget(back, remaining: record, in: &self.record.originals)
@@ -284,6 +299,29 @@ extension Helper {
             }
         }
         return done
+    }
+
+    /// Round 7: the SMB keys just written back (`written`, the restore's steps that were made) are
+    /// read once a second for `HelperFixes.netbiosdFollow` after the last write; a key netbiosd
+    /// wrote over (`HelperFixes.smbRewrites`: a form of the generic name or of a name at the
+    /// recording instead of its original) is written again, each at most
+    /// `HelperFixes.smbRewriteLimit` more times. Reads and writes only; the log names labels.
+    private func verifySMBRestore(_ written: [FixStep], generic: String, namesAtRecording: SMBRecordingNames?,
+                                  location: inout LocationAttempt, owner: String?) {
+        var rewritten: [FixTarget: Int] = [:]
+        var deadline = MonotonicClock.seconds() + HelperFixes.netbiosdFollow
+        while MonotonicClock.seconds() < deadline {
+            usleep(1_000_000)
+            let again = HelperFixes.smbRewrites(written: written, found: FixReading.smbNames(), generic: generic,
+                                                namesAtRecording: namesAtRecording, rewritten: rewritten)
+            for step in again {
+                rewritten[step.target, default: 0] += 1
+                let made = carryOut(step, restoring: true, location: &location, owner: owner)
+                log.write("restore: netbiosd wrote over \(step.target.label): written again (\(rewritten[step.target] ?? 0)/"
+                          + "\(HelperFixes.smbRewriteLimit))" + (made ? "" : ", failed"))
+            }
+            if !again.isEmpty { deadline = MonotonicClock.seconds() + HelperFixes.netbiosdFollow }
+        }
     }
 
     /// Carries one step out; `true` when it was made. A Location Services step is more than made or
