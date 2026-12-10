@@ -1,0 +1,28 @@
+Overview (1) | [Apps] | Time Zone | Privacy Check | Settings
+# Apps
+
+## Protected Apps
+! This copy of ZoneCloak is not installed, so there's no helper to protect apps or set the time zone. To install it, go to Overview.
+  [Show Overview]
+
+## Add Apps (sheet)
+{Search}
+Google Chrome
+  (off) Select —
+Microsoft Edge
+  (off) Select —
+Firefox
+  (off) Select —
+Safari
+  (off) Select —
+Activity Monitor
+  (off) Select —
+AirPort Utility
+  (off) Select —
+App Store
+  (off) Select —
+Audio MIDI Setup
+  (off) Select —
+64 more not shown. Type a name to search.
+[Choose Other App… —] [Cancel] [Add —]
+  (Apps in an Applications folder can be protected, except ZoneCloak, VPN clients, Finder and System Settings.)
