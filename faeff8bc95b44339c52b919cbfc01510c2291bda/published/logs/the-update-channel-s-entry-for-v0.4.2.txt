@@ -1,9 +1,0 @@
-{
-  "minimumSystem" : "15.0.0",
-  "schema" : 1,
-  "sha256" : "3d241a42f345c08d52e995ca7c7046dc61e1dc21398deaae6003ce63bd139a74",
-  "size" : 16845362,
-  "version" : "0.4.2",
-  "zip" : "ZoneCloak-0.4.2-x27.zip"
-}
-

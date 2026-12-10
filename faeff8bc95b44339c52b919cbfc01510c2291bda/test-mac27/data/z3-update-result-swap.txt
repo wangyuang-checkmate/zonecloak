@@ -1,6 +1,0 @@
-zonecloak-update 1
-version=9.0.0
-sha256=323f38081aa7b125ee2d9888f470616f1f48adae0e65e29224512f4594322540
-outcome=installed
-reason=none
-time=1796793411
