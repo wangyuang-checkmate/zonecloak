@@ -4423,5 +4423,81 @@ class AboutOwnershipReviewTests(PackageTreeTestCase):
                         "the bundle carries no Unicode copyright and permission notice")
 
 
+class Z3LanInstallKindTests(unittest.TestCase):
+    """ci/z3lan.sh follows the install kind (0.4.5 review CI-1): a Mac updated from 0.4.4 keeps
+    0.4.4's choice, wants none of the new fixes and is offered them; the checks turn on what the
+    offer turns on before they measure. A fresh install keeps its own assertions."""
+
+    def setUp(self):
+        self.lan = read(os.path.join(ROOT, "ci", "z3lan.sh"))
+        self.z3 = read(os.path.join(ROOT, "ci", "z3.sh"))
+
+    def function(self, text, name):
+        start = text.index("\n%s() {" % name)
+        return text[start + 1:text.index("\n}\n", start) + 3]
+
+    def run_offer(self, status, dump, calls=1):
+        work = tempfile.mkdtemp(prefix="zc-z3lan-")
+        self.addCleanup(shutil.rmtree, work, True)
+        write(os.path.join(work, "status.json"), json.dumps({"running": True, "status": status}))
+        write(os.path.join(work, "dump.txt"), dump)
+        script = "\n".join([
+            "set -u",
+            'data="%s"; released=0.4.4; log="%s/calls"; : >"$log"' % (work, work),
+            'helper_status() { cp "%s/status.json" "$1"; }' % work,
+            self.function(self.z3, "status_says"),
+            self.function(self.z3, "wanted_fixes"),
+            'dump_says() { echo "dump $2" >>"$log"; grep -q -e "$2" "%s/dump.txt"; }' % work,
+            'set_fixes() { echo "set $*" >>"$log"; }',
+            'z3_fact() { echo "fact $*" >>"$log"; }',
+            'lan_offer_looked=""',
+            self.function(self.lan, "lan_new_fixes_on"),
+            "code=0",
+        ] + ["lan_new_fixes_on n%d || code=1" % i for i in range(calls)] + ['exit "$code"'])
+        done = subprocess.run(["bash", "-c", script], capture_output=True, text=True)
+        return done.returncode, read(os.path.join(work, "calls")).splitlines(), done.stdout
+
+    def test_an_updated_mac_is_offered_the_new_fixes_then_turns_on_the_two_the_offer_does(self):
+        title = re.search(r'case \.todoNewFixesTitle: return \("[^"]*", "([^"]*)"\)',
+                          read(os.path.join(ROOT, "Sources", "ZCCore", "StringsLAN045.swift"))).group(1)
+        kept = {"fixes": {"locationServicesOff": "applied", "cityKeysRemoved": "pending", "ipv6OffOnPhysical": "notWanted"}}
+        code, calls, out = self.run_offer(kept, "# Overview\n%s\n" % title, calls=2)
+        self.assertEqual(code, 0, out)
+        self.assertEqual([c for c in calls if c.startswith("dump ")], ["dump " + title], "the Overview is looked at once")
+        sets = [c.split()[1:] for c in calls if c.startswith("set ")]
+        self.assertEqual(len(sets), 2)
+        for fixes in sets:
+            self.assertEqual(sorted(fixes), ["cityKeysRemoved", "locationServicesOff", "neutralTimeServer", "routerAddressQueriesBlocked"])
+        self.assertIn("fact lanUpdate from=0.4.4 offered:=true", calls)
+        # No offer on the Overview: the check fails, and still turns them on to measure them.
+        code, calls, out = self.run_offer(kept, "# Overview\n")
+        self.assertNotEqual(code, 0)
+        self.assertIn("does not offer the new fixes", out)
+        # A new fix wanted by itself after the update: the updated Mac's rule is broken.
+        for fix in ("neutralTimeServer", "routerAddressQueriesBlocked", "localNetworkDetailsHidden"):
+            wanting = {"fixes": dict(kept["fixes"], **{fix: "pending"})}
+            code, _, out = self.run_offer(wanting, title)
+            self.assertNotEqual(code, 0, fix)
+            self.assertIn("wants a new fix by itself", out)
+
+    def test_the_checks_follow_the_install_kind(self):
+        time = self.function(self.lan, "z3_lan_time_server")
+        router = self.function(self.lan, "z3_lan_router_block")
+        for body, first in ((time, 'helper_status "$data/z3-status-lan-time-0.json"'),
+                            (router, "wait_status \"s.get('fixes', {}).get('routerAddressQueriesBlocked') == 'applied'\"")):
+            gate = re.search(r'\n  if \[ -n "\$released" \]; then\n(?:    .*\n)*?    lan_new_fixes_on \w+ \|\| bad=1\n  fi\n', body)
+            self.assertIsNotNone(gate, body)
+            self.assertLess(gate.start(), body.index(first), "turned on before it is measured")
+        # The fresh install's assertion stays, for a run without update_from only.
+        fresh = re.search(r'\n  if \[ -z "\$released" \]; then\n    status_says "\$data/z3-status-lan-time-0.json" '
+                          r'"s.get\(\'fixes\', \{\}\).get\(\'neutralTimeServer\'\) in \(\'applied\', \'pending\'\)"', time)
+        self.assertIsNotNone(fresh)
+        self.assertIn("a fresh install does not want the neutral time server", time)
+        # The ntp.conf byte-for-byte comparison stays.
+        self.assertIn('lan_wait 60 "$regional_sum" lan_ntp_sum', time)
+        # The lease pin is opt-in: the offer never turns it on, so nothing here does.
+        self.assertNotIn("localNetworkDetailsHidden", self.function(self.lan, "lan_new_fixes_on").split("set_fixes")[0].split("fixes=")[1])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

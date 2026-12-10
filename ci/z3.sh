@@ -51,7 +51,9 @@
 #                (debug session-ending/-resumed, which the agent takes only while root has put the
 #                test-hooks marker in the helper's public folder)
 #   lan          the local-network fixes of 0.4.5 (ci/z3lan.sh), right after the fixes and before
-#                the VPN: HideWiFiInfo with ipconfigVerboseOff, the neutral time server, the router
+#                the VPN (after an update from 0.4.4: none of the new fixes wanted, the Overview
+#                offers them, then they are turned on): HideWiFiInfo with ipconfigVerboseOff, the
+#                neutral time server, the router
 #                block (tcpdump: no NAT-PMP, PCP or SSDP to the router with it on, all with it off,
 #                the anchor empty and pf's reference released with it off), the kept lease (DHCP's
 #                options gone while online, a forced renewal kept again, a stopping helper gives it

@@ -6,14 +6,19 @@
 #
 #   hide wifi     ipconfigVerboseOff also sets ipconfig's HideWiFiInfo: on with the fix, as it was
 #                 with the fix off, and as it was after the uninstaller
+#   new fixes     after an update from 0.4.4 ($released set by ci/z3.sh): the update keeps 0.4.4's
+#                 choice, so none of the new fixes is wanted and the Overview offers them
+#                 (overview.todo.newFixes); the two the offer turns on (router block, neutral time
+#                 server) are then turned on with admin set-fixes before they are measured
 #   time server   a regional network time server becomes Apple's neutral one while the fix is
 #                 wanted (a fresh install wants it); with the fix off the file comes back byte for
 #                 byte, a second, regional server line included (systemsetup would keep only one
 #                 line: 0.4.5 spike P4); after the uninstaller /etc/ntp.conf is as before install
-#   router block  a fresh install blocks NAT-PMP, PCP and SSDP to the router (pf anchor
-#                 com.apple/250.ZoneCloak): tcpdump on the physical interface sees none of the
-#                 datagrams sent with it on, all of them with it off; off, the anchor is empty
-#                 and pf's reference is released; the helper's NAT-PMP answer is in its status
+#   router block  a fresh install (an updated Mac once it is turned on) blocks NAT-PMP, PCP and
+#                 SSDP to the router (pf anchor com.apple/250.ZoneCloak): tcpdump on the physical
+#                 interface sees none of the datagrams sent with it on, all of them with it off;
+#                 off, the anchor is empty and pf's reference is released; the helper's NAT-PMP
+#                 answer is in its status
 #   lease pin     the kept lease (opt-in): the service set up by hand with DHCP's values, its
 #                 DHCP state without options, ipconfig without the network's DNS, the Mac
 #                 online; a renewal forced with admin renew-lease pins it again; a helper that
@@ -52,6 +57,33 @@ lan_wait() {
 # or without FIX, once each, as admin set-fixes takes them.
 lan_fixes_with() { { wanted_fixes "$1" | tr ' ' '\n'; echo "$2"; } | grep -v '^$' | sort -u | tr '\n' ' '; }
 lan_fixes_without() { wanted_fixes "$1" | tr ' ' '\n' | grep -v -x -e "$2" -e '' | sort -u | tr '\n' ' '; }
+
+# lan_new_fixes_on NAME  After an update from $released (0.4.4) only, before a check measures one
+# of the new fixes. The first call checks the updated Mac's rule: the helper kept 0.4.4's choice,
+# so it wants none of the new fixes, and the agent's Overview offers them (overview.todo.newFixes,
+# "New privacy fixes are available"). Every call then turns on, with admin set-fixes, the two the
+# offer's one click turns on (the router block and the neutral time server; never the opt-in lease
+# pin), keeping every fix wanted so far.
+lan_offer_looked=""
+lan_new_fixes_on() {
+  local bad=0 file="$data/z3-status-lan-update-$1.json" offered=false fixes
+  helper_status "$file" || { echo "the helper did not answer admin status"; return 1; }
+  if [ -z "$lan_offer_looked" ]; then
+    lan_offer_looked=1
+    status_says "$file" "not ({'routerAddressQueriesBlocked', 'neutralTimeServer', 'localNetworkDetailsHidden'} & set(s.get('fixes', {})))" \
+      || { echo "after the update from $released the helper wants a new fix by itself"; bad=1; }
+    if dump_says lan-offer 'New privacy fixes are available' 60; then
+      offered=true
+    else
+      echo "after the update from $released the Overview does not offer the new fixes"; bad=1
+    fi
+    z3_fact lanUpdate "from=$released" "offered:=$offered"
+  fi
+  fixes="$({ wanted_fixes "$file" | tr ' ' '\n'; echo routerAddressQueriesBlocked; echo neutralTimeServer; } | grep -v '^$' | sort -u | tr '\n' ' ')"
+  # shellcheck disable=SC2086  # one fix per word
+  set_fixes $fixes || { echo "the new fixes could not be turned on"; return 1; }
+  [ "$bad" -eq 0 ]
+}
 
 # lan_router  The default route's gateway (the physical router, before the VPN).
 lan_router() { route -n get default 2>/dev/null | awk '$1 == "gateway:" { print $2; exit }'; }
@@ -156,7 +188,8 @@ z3_lan_hide_wifi() {
   [ "$bad" -eq 0 ]
 }
 
-# The neutral time server: a fresh install wants it; a file whose second server is regional, set
+# The neutral time server: a fresh install wants it (an updated Mac turns it on first:
+# lan_new_fixes_on); a file whose second server is regional, set
 # while it is wanted, becomes one line naming Apple's neutral server; with the fix off the file is
 # back byte for byte (three-way: the setting still held the fix's value); the file as the check
 # found it is put back with the fix off, and the fix wanted again leaves a file that names no
@@ -165,9 +198,14 @@ z3_lan_time_server() {
   local bad=0 with without kept=true start regional regional_sum
   start="$(mktemp -t zc-ntp-start)"
   sudo -n cat "$lan_ntp_file" > "$start" 2>/dev/null || { echo "the time servers' file could not be read"; return 1; }
+  if [ -n "$released" ]; then
+    lan_new_fixes_on time || bad=1
+  fi
   helper_status "$data/z3-status-lan-time-0.json" || { echo "the helper did not answer admin status"; return 1; }
-  status_says "$data/z3-status-lan-time-0.json" "s.get('fixes', {}).get('neutralTimeServer') in ('applied', 'pending')" \
-    || { echo "a fresh install does not want the neutral time server"; bad=1; }
+  if [ -z "$released" ]; then
+    status_says "$data/z3-status-lan-time-0.json" "s.get('fixes', {}).get('neutralTimeServer') in ('applied', 'pending')" \
+      || { echo "a fresh install does not want the neutral time server"; bad=1; }
+  fi
   with="$(lan_fixes_with "$data/z3-status-lan-time-0.json" neutralTimeServer)"
   without="$(lan_fixes_without "$data/z3-status-lan-time-0.json" neutralTimeServer)"
   # shellcheck disable=SC2086  # one fix per word
@@ -197,15 +235,20 @@ z3_lan_time_server() {
   [ "$bad" -eq 0 ]
 }
 
-# The router block: on with a fresh install, off and on again by admin set-fixes, measured with
-# tcpdump on the physical interface; the helper's NAT-PMP answer in its status.
+# The router block: on with a fresh install (an updated Mac turns it on first: lan_new_fixes_on),
+# off and on again by admin set-fixes, measured with tcpdump on the physical interface; the
+# helper's NAT-PMP answer in its status.
 z3_lan_router_block() {
-  local bad=0 device router with without seen refs_off refs_on
+  local bad=0 device router with without seen refs_off refs_on kind="a fresh install's"
   device="$(physical_interface)"
   router="$(lan_router)"
   [ -n "$device" ] && [ -n "$router" ] || { echo "no physical interface or router"; return 1; }
+  if [ -n "$released" ]; then
+    kind="after the update from $released, the turned-on"
+    lan_new_fixes_on router || bad=1
+  fi
   wait_status "s.get('fixes', {}).get('routerAddressQueriesBlocked') == 'applied'" 60 lan-router-on \
-    || { echo "a fresh install's router block is not in effect"; bad=1; }
+    || { echo "$kind router block is not in effect"; bad=1; }
   [ "$(lan_anchor_rules)" -gt 0 ] || { echo "the anchor holds no rule"; bad=1; }
   seen="$(lan_capture "$device" "$router" on)"
   z3_fact lanRouterBlock "phase=on" "seen=$seen"
