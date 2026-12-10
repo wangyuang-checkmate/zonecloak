@@ -79,7 +79,7 @@ extension EnvironmentCheck {
         case .envEstimatedCountrySame: return .ltEstimatedCountrySame
         case .envEstimatedCountryOther: return .ltEstimatedCountryOther
         case .envEstimatedCountryNoExit: return .ltEstimatedCountryNoExit
-        default: return nil
+        default: return names046TitleKey(text)
         }
     }
 
@@ -92,6 +92,8 @@ extension EnvironmentCheck {
         facts.routerQueriesBlocked = status.fixes[.routerAddressQueriesBlocked] == .applied
         if let answers = status.routerAnswers { facts.routerAnswersPublicAddress = answers }
         if facts.localDetailsHidden != true { facts.pinnedDNSFromNetwork = nil }
+        // 0.4.6: whether the IPv6 fix keeps the advertised DNS from being read (`raDNS`).
+        facts.ipv6OffApplied = status.fixes[.ipv6OffOnPhysical] == .applied
         return facts
     }
 }

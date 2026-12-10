@@ -125,6 +125,27 @@ public struct EnvironmentFacts: Equatable, Sendable {
     public var ipv6RouterAdvertised: Bool?
     /// The helper's IPv6 fix is applied (`FixID.ipv6OffOnPhysical`, from its status; `addHelper`).
     public var ipv6OffApplied: Bool?
+    /// A Wi‑Fi interface is on. macOS sends its captive probe around the VPN only on Wi‑Fi (0.4.6
+    /// spike Q1: on Ethernet captiveagent did nothing), so its line is shown only then.
+    public var wifiOn: Bool?
+    /// How many of the network locations' names, the VPN configurations' names and the automatic
+    /// proxy configuration's host look like a place or a person (`NameLooks`, spike Q10). A count
+    /// only: the names stay where they were read.
+    public var namesPlaceOrPerson: Int?
+    /// How many printers any app can list (spike Q11), and how many of them have a name, a
+    /// location or a description that looks like a place or a person (`NameLooks`).
+    public var printers: Int?
+    public var printersPlaceOrPerson: Int?
+    /// How many root certificates in the admin and user trust settings are not in the system's
+    /// (spike Q12): the user, or someone, added them.
+    public var userAddedRoots: Int?
+    /// A process of the user's could browse Bonjour without being asked (spike Q13).
+    public var bonjourBrowsable: Bool?
+    /// The country Chrome remembers (`BrowserPrefs.rememberedCountry`) and Firefox's search region
+    /// (`BrowserPrefs.firefoxSearchRegion`): two letters as read, in memory only, compared with
+    /// the VPN location's country like the Wi‑Fi country; never shown, logged or sent.
+    public var chromeCountry: String?
+    public var firefoxSearchRegion: String?
 
     public init(os: String = "", sip: SIPState = .unknown, systemZone: ZoneID? = nil, storedCityZones: [ZoneID?] = [],
                 locationServices: Bool? = nil, automaticZone: Bool? = nil, automaticZoneConfirmed: Bool = false, proxy: Proxy = .none,
@@ -215,7 +236,7 @@ public enum EnvironmentCheck {
     /// Where the Mac really is (0.4.4): none of them is a `LeakCondition`, and none pauses an app.
     /// The window shows them as a group of their own; Find My, which is advice, is always last.
     public static let placeIDs = ["wifiCountry", "estimatedCountry", "deviceRegion", "routerMAC", "dhcp", "savedWiFi", "findMy"]
-        .flatMap { $0 == "findMy" ? EnvironmentCheck.lanIDs + [$0] : [$0] }
+        .flatMap { $0 == "findMy" ? EnvironmentCheck.lanIDs + EnvironmentCheck.names046IDs + [$0] : [$0] }
     /// 0.4.5 (workstream B): the Wi‑Fi address and the router's answer, before Find My.
     public static let lanIDs = ["wifiAddress", "routerPublic"]
 
@@ -440,6 +461,7 @@ public enum EnvironmentCheck {
             }
         }
         lines += lanLines(facts, line: line)
+        lines += names046Lines(facts, exit: exit, language: language, line: line)
         // Advice that needs no reading: Find My may show where the iPhone is.
         lines.append(line("findMy", .info, .envFindMy, .envAdviceFindMy))
         return lines

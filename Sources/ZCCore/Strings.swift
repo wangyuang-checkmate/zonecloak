@@ -1037,6 +1037,42 @@ public enum StringKey: String, CaseIterable, Sendable {
     case fdBrowserWebRTC
     case fhBrowserWebRTC
     case fpBrowserWebRTC
+    // 0.4.6, workstream B (EnvironmentNames046.swift): the Leak Test's new lines, the apps' info, what can't be hidden.
+    case envRADNSReadable
+    case envRADNSOff
+    case envAdviceRADNS
+    case ltRADNSReadable
+    case ltRADNSOff
+    case envCaptiveProbe
+    case envAdviceCaptive
+    case ltCaptiveProbe
+    case envNamesTelling
+    case envNamesNeutral
+    case envAdviceNames
+    case ltNamesTelling
+    case ltNamesNeutral
+    case envPrintersTelling
+    case envPrintersReadable
+    case envAdvicePrinters
+    case ltPrintersTelling
+    case ltPrintersReadable
+    case envUserRoots
+    case envAdviceUserRoots
+    case ltUserRoots
+    case envBonjour
+    case envAdviceBonjour
+    case ltBonjour
+    case appsBonjourInfo
+    case envBrowserCountrySame
+    case envBrowserCountryOther
+    case envBrowserCountryNoExit
+    case envAdviceBrowserCountry
+    case ltBrowserCountrySame
+    case ltBrowserCountryOther
+    case ltBrowserCountryNoExit
+    case chCaptiveProbe
+    case chWiFiCountry
+    case chSystemTraits
     // (0.4.6 workstream B keys go above this line)
 }
 

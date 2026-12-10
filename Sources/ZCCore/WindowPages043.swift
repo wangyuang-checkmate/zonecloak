@@ -119,7 +119,7 @@ extension Page {
             rows.append(.app(AppItem(id: base, bundleID: app.bundleID, name: name(app.bundleID), path: app.bundlePath,
                                      status: appState(app.bundleID), tone: excluded != nil || restarting ? .attention : .neutral,
                                      detail: excluded ?? (restarting ? t(.appsRestartStatus) : nil),
-                                     toggles: [children], actions: actions, info: t(.appsChildrenInfo) + "\n\n" + t(.appsLocalNetworkInfo),
+                                     toggles: [children], actions: actions, info: t(.appsChildrenInfo) + "\n\n" + t(.appsLocalNetworkInfo) + "\n\n" + t(.appsBonjourInfo),
                                      marker: app.includeForeignChildren ? t(.appsChildrenMarker) : nil)))
         }
         if !protected.isEmpty {
@@ -449,6 +449,12 @@ extension Page {
         // time (0.4.4): the window's own line, not the helper's (`CannotHide` is unchanged).
         if input.fixes[.systemDNSFollowsVPN] == .applied {
             lines.append(.check(CheckLine(id: "check.cannothide.dhcpPacket", mark: .info, markText: t(.chWord), text: t(.chDHCPPacket))))
+        }
+        // 0.4.6: what no fix covers on any Mac (spec §3): the captive probe (not carried out: the
+        // spike could not show that turning it off works), the Wi‑Fi country (only Wi‑Fi off hides
+        // it), and what the system's own settings tell. The window's lines, not the helper's.
+        for (item, key) in [("captiveProbe", StringKey.chCaptiveProbe), ("wifiCountry", .chWiFiCountry), ("systemTraits", .chSystemTraits)] {
+            lines.append(.check(CheckLine(id: "check.cannothide." + item, mark: .info, markText: t(.chWord), text: t(key))))
         }
         let count = Strings.count(.chCount_one, .chCount_other, lines.count, language)
         return WindowSection(id: "check.cannothide", rows: [

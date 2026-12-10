@@ -271,6 +271,34 @@ public enum BrowserPrefs {
         }
         return out
     }
+
+    // MARK: What the Leak Test compares (spec §2.5 c)
+
+    /// The country Chrome remembers, as two capital letters: `variations_country` first, then the
+    /// consistency countries. `nil` when none is there. Read by the agent as the user and compared
+    /// with the VPN location's country only.
+    public static func rememberedCountry(_ values: [String: ChromeCountryValue]) -> String? {
+        for key in chromeCountryKeys {
+            if let value = values[key] { return value.country }
+        }
+        return nil
+    }
+
+    /// A Firefox profile's prefs.js larger than this is not read.
+    public static let maxPrefsBytes = 16 * 1024 * 1024
+
+    /// Firefox's search region from a profile's prefs.js (`user_pref("browser.search.region",
+    /// "US");`), as two capital letters; `nil` when the preference is not there (the spike never
+    /// saw Firefox write it) or is not two letters. Only read, never written.
+    public static func firefoxSearchRegion(prefsJS: [UInt8]) -> String? {
+        guard prefsJS.count <= maxPrefsBytes else { return nil }
+        let text = String(decoding: prefsJS, as: UTF8.self)
+        let pattern = #"(?m)^\s*user_pref\(\s*"browser\.search\.region"\s*,\s*"([A-Za-z]{2})"\s*\)\s*;"#
+        guard let regex = try? NSRegularExpression(pattern: pattern),
+              let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+              let range = Range(match.range(at: 1), in: text) else { return nil }
+        return text[range].uppercased()
+    }
 }
 
 /// The Chrome country reset (0.4.6, spec §2.5 b): a one-shot action of the helper's, not a fix.

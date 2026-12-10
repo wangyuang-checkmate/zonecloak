@@ -45,7 +45,13 @@ final class EnvironmentTests: XCTestCase {
                     for id in EnvironmentCheck.ids where !EnvironmentCheck.placeIDs.contains(id) || id == "findMy" {
                         XCTAssertTrue(shown.contains(id), id)
                     }
-                    if facts != EnvironmentFacts() { XCTAssertEqual(shown, EnvironmentCheck.ids) }
+                    // 0.4.6: the captive probe, printers, added roots and Bonjour are only said when
+                    // there is something to say (spec §3); every other line of facts that were read is.
+                    let onlyWhenThere: Set<String> = ["captive", "printers", "userRoots", "bonjour"]
+                    if facts != EnvironmentFacts() {
+                        XCTAssertEqual(shown.filter { !onlyWhenThere.contains($0) }, EnvironmentCheck.ids.filter { !onlyWhenThere.contains($0) })
+                    }
+                    if facts == WindowSamples.environmentFound { XCTAssertEqual(shown, EnvironmentCheck.ids) }
                     for item in lines {
                         XCTAssertFalse(item.text.isEmpty)
                         XCTAssertFalse(item.text.hasPrefix("env"), "a key, not a text: \(item.text)")

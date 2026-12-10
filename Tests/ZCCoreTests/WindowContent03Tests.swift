@@ -155,7 +155,8 @@ final class WindowContent03Tests: XCTestCase {
             let listed = made.sections.first { $0.id == "apps.protected" }?.rows ?? []
             for case .app(let app) in listed {
                 // The switch is in the row's ⓘ, with the one sentence; the row itself carries no switch.
-                XCTAssertEqual(app.info, Strings.text(.appsChildrenInfo, language) + "\n\n" + Strings.text(.appsLocalNetworkInfo, language),
+                XCTAssertEqual(app.info, Strings.text(.appsChildrenInfo, language) + "\n\n" + Strings.text(.appsLocalNetworkInfo, language)
+                                   + "\n\n" + Strings.text(.appsBonjourInfo, language),
                                "\(language) \(app.id)")
                 XCTAssertEqual(app.toggles.map(\.placement), [.info], app.id)
                 XCTAssertEqual(app.marker != nil, app.toggles.first?.isOn == true, "the marker says the switch is on: \(app.id)")
@@ -201,7 +202,8 @@ final class WindowContent03Tests: XCTestCase {
             let listed = made.sections.first { $0.id == "apps.protected" }?.rows ?? []
             var seen = 0
             for case .app(let app) in listed {
-                XCTAssertTrue(app.info?.hasSuffix(Strings.text(.appsLocalNetworkInfo, language)) == true, app.id)
+                // 0.4.6: Bonjour's sentence follows (`Detection046Tests`).
+                XCTAssertTrue(app.info?.contains(Strings.text(.appsLocalNetworkInfo, language)) == true, app.id)
                 seen += 1
             }
             XCTAssertEqual(seen, 4)
