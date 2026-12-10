@@ -502,8 +502,9 @@ main() {
     r_apps="$r_root/Applications"
     r_plistbuddy="$r_root/usr/libexec/PlistBuddy"
     r_left=0
+    r_keep_data=0
     missing=''
-    for tool in launchctl rm security sleep; do
+    for tool in cat launchctl mktemp rm security sleep; do
       command -v "$tool" >/dev/null 2>&1 || missing="$missing $tool"
     done
     [ -x "$r_plistbuddy" ] || missing="$missing PlistBuddy"
@@ -584,13 +585,43 @@ main() {
         r_warn "--force：照样删除；没有还原的改动会留下 / --force: removing it all the same; what was not put back stays as it is"
       fi
     else
-      r_warn "系统助手的程序不在了，它改过的设置（系统时区、定位服务、电脑名称、IPv6）没法由它还原" \
-             "The system helper's program is gone, so what it changed (the system time zone, Location Services, the computer's name, IPv6) cannot be put back by it."
+      r_warn "系统助手的程序不在了，它改过的设置没法由它还原：系统时区、定位服务、电脑名称、IPv6；以及 0.4.5 起的：被它设成「手动」的网络服务（Wi‑Fi 或以太网：请在「系统设置」>「网络」>「详细信息」>「TCP/IP」里改回「使用 DHCP」）、/etc/ntp.conf 里的时间服务器、IPConfiguration 的 HideWiFiInfo，以及 pf 锚点 com.apple/250.ZoneCloak（加 --force 时清空）" \
+             "The system helper's program is gone, so what it changed cannot be put back by it: the system time zone, Location Services, the computer's name, IPv6; and, from 0.4.5 on, a network service it set up by hand (Wi-Fi or Ethernet: set it back to Using DHCP in System Settings > Network > Details > TCP/IP), the time server in /etc/ntp.conf, HideWiFiInfo in IPConfiguration's settings, and the pf anchor com.apple/250.ZoneCloak (emptied with --force)."
       if [ "$r_force" -ne 1 ]; then
         r_warn "什么都没有删除。加 --force 照样删除，然后请到「系统设置」里检查这几项 / Nothing was removed. Pass --force to remove it all the same, then check these in System Settings."
         exit 1
       fi
       r_left=1
+      # The router block's anchor (0.4.5) has a name that is ZoneCloak's alone: its rules go
+      # without the record. The reference of pf's the helper took is in the record only; it ends
+      # when the Mac restarts.
+      if command -v pfctl >/dev/null 2>&1; then
+        r_tell "==> 清空 pf 锚点 / Emptying the pf anchor com.apple/250.ZoneCloak"
+        if ! pfctl -a com.apple/250.ZoneCloak -F all >/dev/null 2>&1 </dev/null; then
+          r_warn "  没能清空 / could not empty it:" \
+                 "    sudo pfctl -a com.apple/250.ZoneCloak -F all"
+        fi
+      fi
+      # The record says what the helper changed and what was there before (the network service it
+      # set up by hand, its address, router and DNS among it): the person gets a copy before the
+      # helper's data goes, in a file only they and root can read. Should none be made, the data
+      # stays where it is.
+      r_record="$r_data/record.json"
+      if [ -f "$r_record" ] && [ ! -L "$r_record" ]; then
+        r_tmp="$r_root/private/var/tmp"
+        r_copy="$(mktemp "$r_tmp/zonecloak-record.XXXXXX" 2>/dev/null </dev/null)" || r_copy=''
+        if [ -n "$r_copy" ] && cat -- "$r_record" >"$r_copy" 2>/dev/null </dev/null; then
+          case "${SUDO_UID:-}" in
+            ''|*[!0-9]*) ;;
+            *) chown "$SUDO_UID" "$r_copy" >/dev/null 2>&1 || true ;;
+          esac
+          r_tell "  系统助手的记录（它改过什么、原来是什么）留了一份，手动改回时可以参考 / A copy of the system helper's record (what it changed, and what was there before) is kept, to put things back by hand: $r_copy"
+        else
+          [ -z "$r_copy" ] || rm -f -- "$r_copy" 2>/dev/null
+          r_keep_data=1
+          r_warn "  没能留下系统助手记录的副本，它的数据没有删除 / Could not keep a copy of the system helper's record; its data was kept: $r_data"
+        fi
+      fi
     fi
 
     r_tell "==> 取下并删除系统助手 / Taking the system helper out of launchd and removing it"
@@ -609,7 +640,7 @@ main() {
     fi
     r_gone "$r_plist"
     r_gone "$r_helper"
-    r_gone "$r_data"
+    [ "$r_keep_data" -eq 1 ] || r_gone "$r_data"
     r_gone "$r_pub"
     if security authorizationdb read "$r_right" >/dev/null 2>&1 </dev/null; then
       if security authorizationdb remove "$r_right" >/dev/null 2>&1 </dev/null; then

@@ -10,7 +10,9 @@ import Foundation
 //   (`HelperFixes.onWireOnlyWhenWanted`), which only an agent that knows it can have asked for;
 // - a field the status gained after 0.4.4 is put on the wire only for an agent that said, in its
 //   last heartbeat, that it is of a version that reads it (`agentReads`). An agent that has not
-//   said, or says something that is no version, gets the status as 0.4.4 knew it.
+//   said, or says something that is no version, gets the status as 0.4.4 knew it;
+// - so a fix the agent's status could not name is never taken back by the agent's `applyFixes`
+//   (`keepingUnseen`): leaving out what it never saw is no choice.
 //
 // `DNSFollow.helperKnowsFix` (0.4.4) is the first of these gates; it goes through here now.
 
@@ -75,6 +77,19 @@ public enum FixVersions {
             out.routerAnswers = routerAnswers
         }
         return out
+    }
+
+    /// The fixes an agent's `applyFixes` chooses, with the wanted ones it could not see kept
+    /// (0.4.5, review WIRE-1). The agent builds the request from the status it last got, and the
+    /// status names only the fixes the version of its last heartbeat decodes (`status`): before
+    /// the first heartbeat after the helper started, none of 0.4.5's. A fix that status could not
+    /// show was not turned off by the agent's choice, so it stays wanted. The request is kept as it
+    /// was asked (order, a name twice: `HelperPolicy.classify` judges it so); the kept fixes follow
+    /// it. A fix the agent could see is taken back by leaving it out, as always. Only for the
+    /// agent's requests: an administrator's own (`zonecloakd admin set-fixes`) sees every fix.
+    public static func keepingUnseen(_ requested: [FixID], wanted: [FixID], agentVersion: String?) -> [FixID] {
+        let unseen = wanted.filter { !agentKnows($0, agentVersion: agentVersion) && !requested.contains($0) }
+        return requested + unseen
     }
 
     /// Whether an agent that said `version` in its last heartbeat reads `field`. Not said (`nil`),

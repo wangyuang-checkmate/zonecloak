@@ -3822,6 +3822,76 @@ class UninstallCurrentTests(UninstallTestCase):
         self.assertEqual(run.code, 3)
         self.assertEverythingRemoved()
 
+    def test_missing_helper_program_names_what_0_4_5_leaves_and_touches_nothing_unless_forced(self):
+        # 0.4.5 (review PB-4): the warning names what a helper that is gone may have left of
+        # 0.4.5's fixes; without --force nothing is emptied, copied or removed.
+        os.remove(self.mac.helper)
+        write(os.path.join(self.mac.helper_data, "record.json"), '{"originals":{"leasePin":{"service":"Wi-Fi"}}}\n')
+        self.before = snapshot(self.mac.root), snapshot(self.mac.home)
+        run = self.uninstall()
+        self.assertEqual(run.code, 1)
+        for item in ("the system time zone", "a network service it set up by hand", "Using DHCP", "/etc/ntp.conf",
+                     "HideWiFiInfo", "com.apple/250.ZoneCloak"):
+            self.assertIn(item, run.err)
+        self.assertEqual(self.mac.calls("pfctl "), [])
+        self.assertEqual(snapshot(self.mac.root), self.before[0])
+        self.assertEqual(os.listdir(self.mac.root_tmp), [])
+
+    def test_forced_without_the_helper_program_empties_the_anchor_and_keeps_a_copy_of_the_record(self):
+        os.remove(self.mac.helper)
+        record = '{"originals":{"leasePin":{"service":"Wi-Fi"}}}\n'
+        write(os.path.join(self.mac.helper_data, "record.json"), record)
+        run = self.uninstall("--force")
+        self.assertEqual(run.code, 3, run.err)
+        self.assertEverythingRemoved()
+        # The anchor's fixed name, nothing else of pf's.
+        self.assertEqual(self.mac.calls("pfctl "), ["pfctl -a com.apple/250.ZoneCloak -F all"])
+        self.assertIn("Emptying the pf anchor com.apple/250.ZoneCloak", run.out)
+        # The copy: in root's temporary directory, made before the helper's data went, given to
+        # the person, and said where.
+        copies = os.listdir(self.mac.root_tmp)
+        self.assertEqual(len(copies), 1)
+        self.assertRegex(copies[0], r"^zonecloak-record\.\w{6}$")
+        copy = os.path.join(self.mac.root_tmp, copies[0])
+        self.assertEqual(read(copy), record)
+        self.assertEqual(os.stat(copy).st_mode & 0o777, 0o600)
+        self.assertIn("is kept, to put things back by hand: " + copy, run.out)
+        self.assertEqual(self.mac.calls("chown "), ["chown 501 " + copy])
+        self.assertLess(self.index_of(self.mac.calls(), "pfctl "), self.index_of(self.mac.calls(), "launchctl bootout system/" + HELPER))
+
+    def test_forced_without_the_helper_program_keeps_its_data_when_no_copy_can_be_made(self):
+        os.remove(self.mac.helper)
+        write(os.path.join(self.mac.helper_data, "record.json"), "{}\n")
+        # No temporary directory to make it in (a test may run as root: no mode stops it).
+        os.rmdir(self.mac.root_tmp)
+        write(self.mac.root_tmp, "not a directory\n")
+        try:
+            run = self.uninstall("--force")
+        finally:
+            os.remove(self.mac.root_tmp)
+            os.makedirs(self.mac.root_tmp)
+        self.assertEqual(run.code, 3)
+        self.assertIn("Could not keep a copy of the system helper's record; its data was kept: " + self.mac.helper_data, run.err)
+        self.assertTrue(os.path.isfile(os.path.join(self.mac.helper_data, "record.json")))
+        self.assertEqual(os.listdir(self.mac.root_tmp), [])
+        # The rest goes as before.
+        self.assertFalse(os.path.lexists(self.mac.daemon_plist))
+        self.assertIsNone(self.mac.right())
+
+    def test_failing_pfctl_is_said_and_the_uninstallation_goes_on(self):
+        os.remove(self.mac.helper)
+        run = self.uninstall("--force", FAKE_PFCTL_EXIT="1")
+        self.assertEqual(run.code, 3)
+        self.assertIn("sudo pfctl -a com.apple/250.ZoneCloak -F all", run.err)
+        self.assertEverythingRemoved()
+
+    def test_a_helper_that_puts_everything_back_needs_no_anchor_flush_or_copy(self):
+        write(os.path.join(self.mac.helper_data, "record.json"), "{}\n")
+        run = self.uninstall()
+        self.assertEqual(run.code, 0, run.err)
+        self.assertEqual(self.mac.calls("pfctl "), [])
+        self.assertEqual(os.listdir(self.mac.root_tmp), [])
+
     def test_own_restore_conflicts_stop_before_anything_is_removed(self):
         run = self.uninstall(FAKE_RESTORE_EXIT="6", FAKE_RESTORE_OUTPUT="left alone (changed by someone else since): AppleLocale")
         self.assertEqual(run.code, 6)
@@ -4047,7 +4117,7 @@ class StaticTests(unittest.TestCase):
                                   % (os.path.basename(path), number, line.strip()))
 
     def test_stubs_run_under_bash_3_2_too(self):
-        self.assertEqual(len(self.stubs()), 25)
+        self.assertEqual(len(self.stubs()), 26)
         for path in self.stubs():
             self.assertNone(path, NOT_FOR_BASH_3_2)
             self.assertTrue(os.access(path, os.X_OK), path)

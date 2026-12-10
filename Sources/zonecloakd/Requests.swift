@@ -66,13 +66,27 @@ extension Helper {
             case .selfTest:
                 runSelfTest { self.send(.status(self.status()), reply) }
             case .admin(let adminRequest, let authorization):
-                admin(adminRequest, authorization: authorization, reply: reply)
+                admin(keepingUnseenFixes(adminRequest), authorization: authorization, reply: reply)
             case .installUpdate(let submission):
                 installUpdate(submission, reply: reply)
             case .listSavedWiFi:
                 listSavedWiFi(reply: reply)
             }
         }
+    }
+
+    /// The agent chose the fixes from the status it last got, which names only what the version of
+    /// its last heartbeat decodes (none of 0.4.5's before the first heartbeat after the helper
+    /// started): a wanted fix it could not see stays wanted (`FixVersions.keepingUnseen`, review
+    /// WIRE-1). Before the admission, so that a request that leaves out only those is the same
+    /// choice again. Only the agent's requests come here; `zonecloakd admin set-fixes` does not.
+    private func keepingUnseenFixes(_ request: AdminRequest) -> AdminRequest {
+        dispatchPrecondition(condition: .onQueue(core))
+        guard case .applyFixes(let asked) = request else { return request }
+        let kept = FixVersions.keepingUnseen(asked, wanted: fixState.wanted, agentVersion: report?.version)
+        guard kept.count != asked.count else { return request }
+        log.write("fixes the agent's status could not show stay wanted: \(kept.count - asked.count)")
+        return .applyFixes(kept)
     }
 
     /// An administrative request (0.4.0, `HelperPolicy.admit`): the helper decides first whether it

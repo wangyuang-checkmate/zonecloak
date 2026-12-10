@@ -152,10 +152,12 @@ extension Helper {
     private func decideDeviceRegion(_ facts: DeviceRegionFacts, restoring: Bool) -> (plan: DeviceRegionPlan, input: DeviceRegionInput)? {
         dispatchPrecondition(condition: .onQueue(core))
         let wanted = !restoring && fixState.isWanted(.deviceRegionFollowsExit)
+        // On an update's probation nothing is installed, loaded or set (review PROBATION-1);
+        // `settleUpdate` looks again when it ends.
         let input = DeviceRegionInput(now: now, wanted: wanted, protectionEnabled: record.enabled, bundled: facts.bundled,
                                       installed: facts.installed, loaded: facts.loaded, readable: facts.readable, current: facts.current,
                                       exitCountry: DeviceRegion.country(ofZone: record.acceptedZone, table: DeviceRegionFix.zoneTable),
-                                      entry: record.originals.deviceRegion)
+                                      entry: record.originals.deviceRegion, probation: updateProbation)
         var plan = DeviceRegion.decide(input, memory: deviceRegionMemory)
         if let entry = plan.record {
             let before = record.originals.deviceRegion

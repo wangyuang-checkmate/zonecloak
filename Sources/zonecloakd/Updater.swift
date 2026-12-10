@@ -164,11 +164,21 @@ extension Helper {
             log.write("the update marker was cleared")
         }
         let probation = startedUnderMarker != nil && HelperUpdate.onProbation(startedUnder: step == .wait ? marker : nil, now: now)
-        if updateProbation && !probation {
+        let ended = updateProbation && !probation
+        if ended {
             log.write("the update is over: probation ends")
             startedUnderMarker = nil
         }
         updateProbation = probation
+        if ended {
+            // The router block and the region fix waited (review PROBATION-1): they look again now,
+            // after this pass (at the start `settleUpdate` runs before the events are set up).
+            // The lease pin and the system DNS fix look at every reading of the network anyway.
+            core.async { [self] in
+                if routerBlockConcerned { considerRouterBlock("the update's probation ended") }
+                considerDeviceRegion("the update's probation ended")
+            }
+        }
         // A stage stays while its job may still run from it; then it goes.
         if step != .wait, !updateBusy, !stagesClean {
             stagesClean = true

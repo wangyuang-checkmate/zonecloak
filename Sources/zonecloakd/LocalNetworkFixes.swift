@@ -367,12 +367,14 @@ extension Helper {
             let reading = PFControl.read()
             // Not tied to protection being on: the block only drops three kinds of datagram
             // (SSDP to any address, UPnP discovery with it), never a connection, and stands as the
-            // other fixes do.
+            // other fixes do. But not while an update is on probation (review PROBATION-1): nothing
+            // is loaded or enabled until it ends (`settleUpdate` looks again then); a restore runs.
             let decided = core.sync { () -> RouterBlockDecision in
                 let holding = (routerBlockHoldUntil ?? 0) > now
                 let later = record.originals.unknownItems["routerBlock"] != nil
                 return RouterBlock.decide(wanted: fixState.isWanted(.routerAddressQueriesBlocked), interfaces: interfaces,
-                                          reading: reading.block, entry: record.originals.routerBlock, laterVersion: later, holding: holding)
+                                          reading: reading.block, entry: record.originals.routerBlock, laterVersion: later, holding: holding,
+                                          probation: updateProbation)
             }
             decision = decided
             switch decided {

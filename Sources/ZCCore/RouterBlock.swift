@@ -136,6 +136,9 @@ public enum RouterBlockWait: String, Equatable, Sendable, CaseIterable {
     /// rules in the anchor would block nothing. Counted as a failed apply by the helper. Internal:
     /// the status says pending, or cannot once it has failed often enough.
     case mainRulesMissAnchor
+    /// An update's probation (`RouterBlock.decide`): nothing is loaded or enabled until it ends.
+    /// Internal, like the others: the status says pending.
+    case probation
 }
 
 public enum RouterBlock {
@@ -220,9 +223,13 @@ public enum RouterBlock {
 
     /// What to do now. `interfaces`: the physical interfaces now (`nil`: not read). `entry`: the
     /// record's. `laterVersion`: the record holds an entry of a later version (never touched).
-    /// `holding`: an earlier apply failed too often and the hold has not ended.
+    /// `holding`: an earlier apply failed too often and the hold has not ended. `probation`: the
+    /// helper started under an update that is not confirmed yet (`HelperUpdate.onProbation`): it
+    /// makes no change of its own (no rules loaded, no reference of pf's taken; were the update
+    /// rolled back, the older helper would not know them), while what is in effect stays and a
+    /// restore still runs. The helper looks again when probation ends.
     public static func decide(wanted: Bool, interfaces names: [String]?, reading: RouterBlockReading, entry: RouterBlockEntry?,
-                              laterVersion: Bool, holding: Bool) -> RouterBlockDecision {
+                              laterVersion: Bool, holding: Bool, probation: Bool = false) -> RouterBlockDecision {
         guard !laterVersion else { return .wait(.laterVersion) }
         guard wanted else {
             // Ours to take back: what the record holds, or rules left in the anchor (its name is
@@ -243,6 +250,7 @@ public enum RouterBlock {
         if reading.mainReachesAnchor == false { return .wait(holding ? .holding : .mainRulesMissAnchor) }
         if referenced && enabled && loaded == wantedInterfaces && entry?.interfaces == wantedInterfaces { return .inEffect }
         guard !holding else { return .wait(.holding) }
+        guard !probation else { return .wait(.probation) }
         return .apply(interfaces: wantedInterfaces, enable: !referenced || !enabled)
     }
 

@@ -1,0 +1,5 @@
+#!/bin/bash
+# pfctl ARGS...: recorded only (the uninstaller empties the router block's anchor, 0.4.5).
+# FAKE_PFCTL_EXIT makes it fail.
+printf 'pfctl %s\n' "$*" >>"$ZC_FAKE/calls.log"
+exit "${FAKE_PFCTL_EXIT:-0}"

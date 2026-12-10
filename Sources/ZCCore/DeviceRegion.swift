@@ -148,9 +148,14 @@ public struct DeviceRegionInput: Equatable, Sendable, CustomStringConvertible, C
     /// accepted or it names no country.
     public var exitCountry: String?
     public var entry: DeviceRegionEntry?
+    /// The helper started under an update that is not confirmed yet (`HelperUpdate.onProbation`):
+    /// nothing is installed, loaded, set or newly recorded; values go back and the kext comes out
+    /// as before (`DeviceRegion.decide`).
+    public var probation: Bool
 
     public init(now: Timestamp, wanted: Bool, protectionEnabled: Bool, bundled: Bool, installed: Bool, loaded: Bool, readable: Bool,
-                current: String?, exitCountry: String?, entry: DeviceRegionEntry?) {
+                current: String?, exitCountry: String?, entry: DeviceRegionEntry?, probation: Bool = false) {
+        self.probation = probation
         self.now = now
         self.wanted = wanted
         self.protectionEnabled = protectionEnabled
@@ -166,7 +171,7 @@ public struct DeviceRegionInput: Equatable, Sendable, CustomStringConvertible, C
     public var description: String {
         "region input (wanted \(wanted), protection \(protectionEnabled), bundled \(bundled), installed \(installed), loaded \(loaded), "
             + "readable \(readable), exit country \(exitCountry == nil ? "none" : "known"), "
-            + (entry == nil ? "nothing on record" : "on record") + ")"
+            + (entry == nil ? "nothing on record" : "on record") + (probation ? ", on probation" : "") + ")"
     }
 
     public var customMirror: Mirror { Mirror(self, children: []) }
@@ -403,6 +408,20 @@ public enum DeviceRegion {
     /// One look: what to do, what to record first, and where the fix stands.
     public static func decide(_ input: DeviceRegionInput, memory: DeviceRegionMemory) -> DeviceRegionPlan {
         guard input.wanted else { return takeBack(input) }
+        let plan = decideWanted(input, memory: memory)
+        guard input.probation else { return plan }
+        // An update's probation (review PROBATION-1): the helper makes no change of its own. Were
+        // the update rolled back, the older helper would not know a kext it installed or a region
+        // it set. What gives back (the values while protection is off) still runs; the plan's
+        // status stays as decided (pending until the look after probation does the rest).
+        var held = plan
+        held.steps = plan.steps.filter { $0 == .restoreValues }
+        held.record = nil
+        return held
+    }
+
+    /// `decide` for a fix that is wanted, probation aside.
+    static func decideWanted(_ input: DeviceRegionInput, memory: DeviceRegionMemory) -> DeviceRegionPlan {
         // Wanted. Without the kext in the app and none installed, there is nothing it could do.
         guard input.installed || input.bundled else {
             return DeviceRegionPlan(steps: [], status: .cannotOnThisMac, kext: .notBundled)
