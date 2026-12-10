@@ -1,0 +1,42 @@
+2026-12-10T08:54:43.199Z dns-follow: waiting reason=settling
+2026-12-10T08:54:51.586Z dns-follow: applied source=clientResolver services=1
+2026-12-10T08:54:51.868Z dns-follow: in effect
+2026-12-10T08:55:12.771Z dns-follow: restored reason=tunnelDropped services=1 kept=0
+2026-12-10T08:55:12.945Z dns-follow: waiting reason=noTunnel
+2026-12-10T08:55:18.677Z dns-follow: waiting reason=settling
+2026-12-10T08:55:25.761Z dns-follow: applied source=clientResolver services=1
+2026-12-10T08:55:25.872Z dns-follow: waiting reason=verifying
+2026-12-10T08:55:26.012Z dns-follow: in effect
+2026-12-10T08:55:26.610Z dns-follow: restored reason=tunnelDropped services=1 kept=0
+2026-12-10T08:55:26.675Z dns-follow: waiting reason=noTunnel
+2026-12-10T08:55:27.552Z dns-follow: waiting reason=settling
+2026-12-10T08:55:34.417Z dns-follow: waiting reason=rateLimited
+2026-12-10T08:55:55.914Z dns-follow: applied source=clientResolver services=1
+2026-12-10T08:55:56.047Z dns-follow: in effect
+2026-12-10T08:55:57.055Z dns-follow: 1 setting(s) changed by someone else: left alone
+2026-12-10T08:56:12.387Z dns-follow: 1 setting(s) left alone hold the fix's value again: the fix's to put back
+2026-12-10T08:56:13.058Z dns-follow: restored reason=tunnelDropped services=1 kept=0
+2026-12-10T08:56:13.197Z dns-follow: waiting reason=noTunnel
+2026-12-10T08:56:13.960Z dns-follow: waiting reason=settling
+2026-12-10T08:56:21.749Z dns-follow: waiting reason=rateLimited
+2026-12-10T08:56:25.916Z dns-follow: applied source=clientResolver services=1
+2026-12-10T08:56:26.079Z dns-follow: in effect
+2026-12-10T08:56:27.177Z dns-follow: 1 setting(s) changed by someone else: left alone
+2026-12-10T08:56:42.537Z dns-follow: waiting reason=noTunnel
+2026-12-10T08:56:43.534Z dns-follow: in effect
+2026-12-10T08:57:13.604Z dns-follow: waiting reason=noTunnel
+2026-12-10T08:57:14.193Z dns-follow: restored reason=notWanted services=0 kept=1
+2026-12-10T08:57:16.199Z dns-follow: waiting reason=noTunnel
+2026-12-10T08:57:16.356Z dns-follow: in effect
+2026-12-10T08:57:17.469Z dns-follow: waiting reason=noTunnel
+2026-12-10T08:57:18.536Z dns-follow: waiting reason=settling
+2026-12-10T08:57:24.192Z dns-follow: applied source=clientResolver services=1
+2026-12-10T08:57:24.403Z dns-follow: in effect
+2026-12-10T08:57:25.253Z dns-follow: restored reason=helperStopping services=1 kept=0
+2026-12-10T08:57:26.788Z dns-follow: waiting reason=settling
+2026-12-10T08:57:32.438Z dns-follow: applied source=clientResolver services=1
+2026-12-10T08:57:32.664Z dns-follow: in effect
+2026-12-10T08:57:36.625Z dns-follow: waiting reason=verifying
+2026-12-10T08:57:37.645Z dns-follow: in effect
+2026-12-10T08:57:39.991Z dns-follow: restored reason=tunnelDropped services=1 kept=0
+2026-12-10T08:57:40.174Z dns-follow: waiting reason=noTunnel

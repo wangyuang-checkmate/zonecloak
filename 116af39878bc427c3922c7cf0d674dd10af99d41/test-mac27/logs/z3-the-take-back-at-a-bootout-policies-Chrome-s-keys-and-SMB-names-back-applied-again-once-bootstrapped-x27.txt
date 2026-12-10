@@ -1,0 +1,1 @@
+the wanted fixes did not apply again after the bootstrap (SMB names absent, absent)

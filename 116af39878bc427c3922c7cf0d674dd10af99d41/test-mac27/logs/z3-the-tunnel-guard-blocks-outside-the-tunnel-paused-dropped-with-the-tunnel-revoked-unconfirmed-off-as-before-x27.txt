@@ -1,0 +1,2 @@
+the helper's status did not come to say: s.get('fixes', {}).get('tunnelOutsideBlocked') == 'applied' (within 60 s; last answer in data/z3-status-priv-guard-again.json)
+the guard was not applied again after the fix was turned off and on; it waits: holding

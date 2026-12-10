@@ -1,0 +1,2 @@
+920	Installing 9.0.0… Protected apps pause briefly.
+922	Something went wrong on this Mac, so the update wasn't installed. Your current version is unchanged

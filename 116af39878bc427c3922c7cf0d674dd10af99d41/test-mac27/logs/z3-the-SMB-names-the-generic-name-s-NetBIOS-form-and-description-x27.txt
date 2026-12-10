@@ -1,0 +1,1 @@
+the SMB names are not the generic name's: NetBIOS name other, description generic
