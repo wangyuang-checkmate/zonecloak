@@ -138,9 +138,12 @@ public struct HelperFixState: Equatable, Codable, Sendable, CustomStringConverti
         let container = try decoder.container(keyedBy: CodingKeys.self)
         var names = try container.decodeIfPresent([String].self, forKey: .wanted) ?? []
         let written = (try? container.decodeIfPresent([String].self, forKey: .wantedAsWritten)) ?? nil
-        if HelperFixState.olderChoseSince(read: names, written: written) {
+        // A name this version does not know is newer than 0.4.5 as well (verification of round 8):
+        // dropped with its status, or the next write would make both fields agree again.
+        let olderChose = HelperFixState.olderChoseSince(read: names, written: written)
+        if olderChose {
             names = names.filter { name in
-                guard let fix = FixID(rawValue: name) else { return true }
+                guard let fix = FixID(rawValue: name) else { return false }
                 return FixVersions.firstVersion(fix) <= HelperFixState.lastWithoutWantedAsWritten
             }
         }
@@ -150,7 +153,7 @@ public struct HelperFixState: Equatable, Codable, Sendable, CustomStringConverti
         let statuses = try container.decodeIfPresent([String: String].self, forKey: .status) ?? [:]
         for (name, value) in statuses {
             guard let fix = FixID(rawValue: name) else {
-                unknownStatus[name] = value
+                if !olderChose { unknownStatus[name] = value }
                 continue
             }
             guard wanted.contains(fix), let state = FixStatus(rawValue: value) else { continue }

@@ -4572,6 +4572,24 @@ class Z3PrivTests(unittest.TestCase):
         helper = read(os.path.join(ROOT, "Sources", "ZCCore", "HelperExec046.swift"))
         self.assertIn('errors.contains("does not exist")', helper)
 
+    def test_the_shape_of_netbiosds_spelling_is_a_label(self):
+        shape = self.function(self.priv, "priv_smb_shape")
+
+        def label(found):
+            quoted = "'" + found.replace("'", "'\\''") + "'"
+            return self.bash(shape, "priv_smb_shape %s %s" % ("'Jane Appleseed'\\''s MacBook Pro'", quoted)).strip()
+        self.assertEqual(label("value:Jane Appleseeds"), "mixed-space-cut-15")
+        self.assertEqual(label("value:JANE-APPLESEEDS"), "upper-hyphen-cut-15")
+        self.assertEqual(label("value:Jane Appleseed'"), "mixed-apostrophe+space-cut-15")
+        self.assertEqual(label("value:OFFICE_PC"), "upper-underscore-notOfName-9")
+        self.assertEqual(label("value:JaneAppleseedsMacBookPro"), "mixed-none-whole-24")
+        self.assertEqual(label("absent"), "absent")
+        self.assertEqual(label("unreadable"), "unreadable")
+        # Recorded before install, against the field's name, as a label only.
+        before = self.function(self.priv, "z3_priv_smb_before")
+        self.assertIn('shape="$(priv_smb_shape "$field_computer" "$(cat "$work/priv-smb-NetBIOSName")")"', before)
+        self.assertIn('"netBIOSShape=$shape"', before)
+
     def test_the_smb_forms_are_the_ones_the_helper_takes_for_its_own(self):
         form = self.function(self.priv, "priv_smb_form")
 
@@ -4605,6 +4623,14 @@ class Z3PrivTests(unittest.TestCase):
             ("Jane Appleseed's MacBook Pro", "NetBIOSName", "value:JANE-APPLESEEDS", "helperForm"),
             ("Jane Appleseed's MacBook Pro", "NetBIOSName", "value:jane-appleseeds", "netbiosdForm"),
             ("Jane Appleseed's MacBook Pro", "NetBIOSName", "value:MACBOOK-PRO", "no"),
+            # netbiosd's own spelling of it (FixPlan.netbiosdDerives; z3 on macOS 27, 1c985373).
+            ("Jane Appleseed's MacBook Pro", "NetBIOSName", "value:Jane Appleseeds", "spelled"),
+            ("Jane Appleseed's MacBook Pro", "NetBIOSName", "value:Jane Appleseed'", "spelled"),
+            ("Jane Appleseed's MacBook Pro", "NetBIOSName", "value:JANE APPLESEE-2", "spelled"),
+            ("Jane Appleseed's MacBook Pro", "NetBIOSName", "value:Jane Apple", "no"),
+            ("Jane Appleseed's MacBook Pro", "NetBIOSName", "value:Jane Appleseeds X", "no"),
+            ("MacBook Pro", "NetBIOSName", "value:MACBOOK_PRO", "spelled"),
+            ("MacBook Pro", "NetBIOSName", "value:MACBOOK", "no"),
             # Nothing read is nobody's.
             ("MacBook Pro", "NetBIOSName", "absent", "no"),
             ("MacBook Pro", "NetBIOSName", "unreadable", "no"),
@@ -4617,6 +4643,18 @@ class Z3PrivTests(unittest.TestCase):
         self.assertGreaterEqual(len(ours), 4)
         for truth, value, generic in ours:
             self.assertEqual(judge(generic, "NetBIOSName", "value:" + value) != "no", truth == "True", value)
+        # And those of netbiosd's spelling (NetbiosdSpelling046Tests: the two lists it loops over).
+        spelling = read(os.path.join(ROOT, "Tests", "ZCCoreTests", "NetbiosdSpelling046Tests.swift"))
+        lists = re.findall(r'for (spelling|theirs) in \[([^\]]*)\] \{\n\s*XCTAssert(True|False)\(FixPlan\.isSMBOurs', spelling)
+        self.assertEqual(len(lists), 2)
+        for _, items, truth in lists:
+            for value in re.findall(r'"([^"]*)"', items):
+                self.assertEqual(judge("MacBook Pro", "NetBIOSName", "value:" + value) != "no", truth == "True", value)
+        derives = re.findall(r'XCTAssert(True|False)\(FixPlan\.netbiosdDerives\("([^"]*)", from: (field|"[^"]*")\)', spelling)
+        self.assertGreaterEqual(len(derives), 6)
+        for truth, value, name in derives:
+            name = "Jane Appleseed's MacBook Pro" if name == "field" else name.strip('"')
+            self.assertEqual(judge(name, "NetBIOSName", "value:" + value) != "no", truth == "True", (value, name))
         # And the sets the helper builds (FixPlan.smbOurs: the name, its NetBIOS form, the local
         # host name cut to 15 as it is, upper and lower).
         plan = read(os.path.join(ROOT, "Sources", "ZCCore", "FixPlan.swift"))
@@ -5060,7 +5098,7 @@ class Z3PrivTests(unittest.TestCase):
                    "before", "anchor", "back", "again", "word", "wired", "dropped", "passed", "refs_before", "refs_on",
                    "word_paused", "word_down", "word_back", "took", "word_revoked", "bad", "settled", "loaded", "priv_helper_lost",
                    "held_back", "held", "kept", "restores", "smb_again", "booted", "written", "generic", "recorded_again",
-                   "forgotten", "nb_seen", "sd_seen", "chrome_again", "recorded_stop"}
+                   "forgotten", "nb_seen", "sd_seen", "chrome_again", "recorded_stop", "shape"}
         lines = self.priv.replace("\\\n", " ").splitlines()
         facts = [line for line in lines if re.match(r"\s*z3_fact ", line)]
         self.assertGreaterEqual(len(facts), 8)

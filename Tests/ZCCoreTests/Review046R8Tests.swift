@@ -154,6 +154,21 @@ final class Review046R8Tests: XCTestCase {
         XCTAssertEqual(Set(try XCTUnwrap(again["wantedAsWritten"] as? [String])), ["genericComputerName", "wifiOffWhileProtected", "fixOf047"])
     }
 
+    /// Verification of round 8: a name this version does not know is newer than 0.4.5 too, so an
+    /// older helper's choice since drops it with its status; otherwise the next write makes both
+    /// fields agree again and a later version turns it back on with a stale status.
+    func testAnOlderChoiceAlsoDropsTheNamesThisVersionDoesNotKnow() throws {
+        let text = #"{"wanted":["fixOf047"],"status":{"fixOf047":"applied"},"#
+            + #""wantedAsWritten":["genericComputerName","wifiOffWhileProtected","fixOf047"]}"#
+        let back = try JSONDecoder().decode(HelperFixState.self, from: Data(text.utf8))
+        XCTAssertEqual(back.wanted, [])
+        XCTAssertEqual(back.unknownWanted, [])
+        XCTAssertEqual(back.unknownStatus, [:])
+        let again = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(back)) as? [String: Any])
+        XCTAssertEqual(again["wanted"] as? [String], [])
+        XCTAssertEqual((again["status"] as? [String: Any])?.isEmpty, true)
+    }
+
     // MARK: D4: Chrome's country while Chrome runs
 
     func testChromesCountryGoesOnceEveryKeyIsBackWhetherChromeRunsOrNot() {

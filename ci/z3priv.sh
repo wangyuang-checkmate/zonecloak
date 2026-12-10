@@ -162,7 +162,9 @@ print(out.upper()[:15].rstrip("-") or "MAC")' "$1"
 # form for NetBIOSName, the generic name for ServerDescription), "netbiosdForm" (another value of
 # smbOurs: the generic name, or its local host name cut to 15 as it is, in upper or lower case,
 # which netbiosd may have derived itself), "numbered" (one of them numbered as macOS numbers a
-# name in use), or "no". The helper leaves any of the first three as it is.
+# name in use), "spelled" (netbiosd's own spelling of the name, FixPlan.netbiosdDerives: at most 15
+# characters, the name's letters and digits from its start in either case, any separators, all of
+# it or a cut of at least 12), or "no". The helper leaves any of these but "no" as it is.
 priv_smb_form() {
   python3 -c 'import sys
 name, key, found = sys.argv[1:4]
@@ -190,6 +192,18 @@ if name.endswith(")") and " (" in name and numbered(name, name[:name.rindex(" ("
     generic = name[:name.rindex(" (")]
 local = local_host(generic)[:15]
 ours = {generic, netbios(generic), local, local.upper(), local.lower()}
+def fold(text):
+    return "".join(ch for ch in text if ch.isascii() and ch.isalnum()).upper()
+def derives(value, base):
+    mine, whole = fold(value), fold(base)
+    return 0 < len(value) <= 15 and mine != "" and whole.startswith(mine) and (mine == whole or len(value) >= 12)
+def unnumbered(value):
+    for open_, close in ((" (", ")"), ("-", "")):
+        if value.endswith(close) and open_ in value:
+            head = value[:value.rindex(open_)]
+            if head and numbered(value, head, open_, close):
+                return head
+    return value
 value = found[len("value:"):] if found.startswith("value:") else None
 if value is None:
     print("no")
@@ -199,8 +213,33 @@ elif value in ours:
     print("netbiosdForm")
 elif numbered(value, generic, " (", ")") or any(numbered(value, one, "-", "") for one in ours):
     print("numbered")
+elif derives(unnumbered(value), generic):
+    print("spelled")
 else:
     print("no")' "$1" "$2" "$3"
+}
+
+# priv_smb_shape NAME FOUND  A label of how a reading FOUND of NetBIOSName ("value:<text>") spells
+# NAME, never the value: "<case>-<separators>-<cut>-<length>", the case upper, lower, mixed or
+# none; the separators found ("space", "hyphen", "apostrophe", "underscore", "other", joined by
+# "+", or "none"); "whole", "cut" or "notOfName" (FixPlan.netbiosdDerives); the length in
+# characters. "absent" or "unreadable" as priv_smb prints them. netbiosd's exact spelling of a
+# long name with an apostrophe is not known [需核实]: this records its shape.
+priv_smb_shape() {
+  python3 -c 'import sys
+name, found = sys.argv[1:3]
+if not found.startswith("value:"):
+    print(found); sys.exit(0)
+value = found[len("value:"):]
+letters = [ch for ch in value if ch.isascii() and ch.isalpha()]
+case = "none" if not letters else "upper" if all(ch.isupper() for ch in letters) else "lower" if all(ch.islower() for ch in letters) else "mixed"
+kinds = {" ": "space", "-": "hyphen", "\x27": "apostrophe", "_": "underscore"}
+seps = sorted({kinds.get(ch, "other") for ch in value if not (ch.isascii() and ch.isalnum())}) or ["none"]
+def fold(text):
+    return "".join(ch for ch in text if ch.isascii() and ch.isalnum()).upper()
+mine, whole = fold(value), fold(name)
+cut = "notOfName" if not mine or not whole.startswith(mine) else "whole" if mine == whole else "cut"
+print("%s-%s-%s-%d" % (case, "+".join(seps), cut, len(value)))' "$1" "$2"
 }
 
 # priv_smb_generic_ok  "ok" while both keys hold one of the helper's own values for the computer
@@ -604,7 +643,7 @@ priv_smb_settle() {
 # kept in the work folder. Neither key may be unreadable: "absent" is said only when defaults says
 # so.
 z3_priv_smb_before() {
-  local nb sd settled
+  local nb sd settled shape
   priv_smb_settle || { echo "the SMB names did not settle within $priv_settle_limit s of the field's names"; return 1; }
   settled="$priv_settled"
   priv_smb NetBIOSName >"$work/priv-smb-NetBIOSName" || return 1
@@ -613,7 +652,8 @@ z3_priv_smb_before() {
   sd="$(cat "$work/priv-smb-ServerDescription")"
   case "$nb" in value:*) nb="set" ;; esac
   case "$sd" in value:*) sd="set" ;; esac
-  z3_fact privSMB "phase=beforeInstall" "netBIOSName=$nb" "serverDescription=$sd" "settled=$settled"
+  shape="$(priv_smb_shape "$field_computer" "$(cat "$work/priv-smb-NetBIOSName")")"
+  z3_fact privSMB "phase=beforeInstall" "netBIOSName=$nb" "serverDescription=$sd" "settled=$settled" "netBIOSShape=$shape"
   if [ "$nb" = unreadable ] || [ "$sd" = unreadable ]; then
     echo "the SMB server's preferences could not be read as root (NetBIOS name $nb, description $sd)"
     return 1
