@@ -478,6 +478,12 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
     public var routerBlock: RouterBlockEntry?
     /// The pinned DHCP lease of `localNetworkDetailsHidden` (`LeasePin`): the service's setup before.
     public var leasePin: LeasePinEntry?
+    // 0.4.6 (workstream A): each written only when present, so that a record without them is the
+    // same bytes as before; a 0.4.5 helper keeps them whole (`unknownItems`) and never acts on them
+    // (`StopTakeBack` takes them back before such a helper starts).
+    /// The pf anchor of `tunnelOutsideBlocked`, the token pf was enabled with and a captive-login
+    /// pause (`TunnelGuard`).
+    public var tunnelGuard: TunnelGuardEntry?
 
     public init() {}
 
@@ -485,6 +491,7 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
         case zoneLink, automaticZone, cityKeys, locationServices, ipv6Modes, computerName, localHostName, hostName, regionFormat
         case ipconfigVerbose, dnsServers, deviceRegion
         case ipconfigHideWiFiInfo, timeServer, routerBlock, leasePin
+        case tunnelGuard
     }
 
     /// One entry under "dnsServers" as read: this version's, or one it cannot read.
@@ -531,6 +538,7 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
         timeServer = HelperOriginals.readLater(container, .timeServer, into: &unknownItems)
         routerBlock = HelperOriginals.readLater(container, .routerBlock, into: &unknownItems)
         leasePin = HelperOriginals.readLater(container, .leasePin, into: &unknownItems)
+        tunnelGuard = HelperOriginals.readLater(container, .tunnelGuard, into: &unknownItems)
         // Each entry on its own: one this version cannot read never makes the others, or the
         // file, unreadable.
         for (service, item) in try container.decodeIfPresent([String: ReadDNSEntry].self, forKey: .dnsServers) ?? [:] {
@@ -568,11 +576,13 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
         try container.encodeIfPresent(timeServer, forKey: .timeServer)
         try container.encodeIfPresent(routerBlock, forKey: .routerBlock)
         try container.encodeIfPresent(leasePin, forKey: .leasePin)
+        try container.encodeIfPresent(tunnelGuard, forKey: .tunnelGuard)
         // An item of these that could not be read is written back as it was, unless this version
         // recorded one of its own since.
         var later = unknownItems
         let written: [(CodingKeys, Bool)] = [(.ipconfigHideWiFiInfo, ipconfigHideWiFiInfo != nil), (.timeServer, timeServer != nil),
-                                             (.routerBlock, routerBlock != nil), (.leasePin, leasePin != nil)]
+                                             (.routerBlock, routerBlock != nil), (.leasePin, leasePin != nil),
+                                             (.tunnelGuard, tunnelGuard != nil)]
         for (key, present) in written where present { later[key.rawValue] = nil }
         try UnknownKeys.write(later, to: encoder, known: HelperOriginals.knownKeys.subtracting(later.keys))
     }
@@ -705,6 +715,7 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
         if timeServer != nil { items.append("timeServer") }
         if routerBlock != nil { items.append("routerBlock") }
         if leasePin != nil { items.append("leasePin") }
+        if tunnelGuard != nil { items.append("tunnelGuard") }
         // Counted, never named or shown: they are a later version's.
         if !unknownItems.isEmpty { items.append("unknown(\(unknownItems.count))") }
         return items
