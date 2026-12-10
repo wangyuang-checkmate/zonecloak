@@ -32,9 +32,6 @@ struct FixReadingExtras {
 }
 
 extension FixReading {
-    /// The family of the Mac's model as read before, without reading it (`nil`: not read yet).
-    static func knownModelFamily() -> String?? { family }
-
     /// Adds the readings of 0.4.6 to `facts`.
     static func read046(into facts: inout FixFacts, extras: FixReadingExtras) {
         if extras.wifi {
@@ -319,10 +316,12 @@ extension Helper {
     /// (`StopTakeBack.forgettable`); one that cannot be read stays on record. `inline`: on the
     /// core queue (the stop), else off it. Returns the settings put back and those left. `limit`:
     /// the time of each step (the stop's deadline: a step out of time is not made, and its entry
-    /// stays on record).
+    /// stays on record). `mayForget` false (a stop that could not take `fixes046WriteLock`, round
+    /// 8): the steps are made, but nothing is forgotten, as a write of an apply may still land
+    /// after the reading (`StopTakeBack.forgettable(_:locked:)`).
     @discardableResult
     func takeBack046(fixes: Set<FixID>, only: (FixTarget) -> Bool, owner: String?, inline: Bool, limit: ToolLimit = .fixed(30),
-                     read: () -> FixFacts) -> (done: Int, left: Int) {
+                     mayForget: Bool = true, read: () -> FixFacts) -> (done: Int, left: Int) {
         func onCore<T>(_ body: () -> T) -> T { inline ? body() : core.sync(execute: body) }
         var current = read()
         let fixRecord = onCore { () -> FixRecord in HelperFixes.fixRecord(originals: record.originals, current: current) }
@@ -333,7 +332,7 @@ extension Helper {
         }
         if done > 0 { current = read() }
         let after = FixPlan.restore(record: fixRecord, current: current, fixes: fixes)
-        let forget = StopTakeBack.forgettable(after).filter(only)
+        let forget = StopTakeBack.forgettable(after, locked: mayForget).filter(only)
         let theirs = after.conflicts.filter { only($0.target) }
         onCore { () -> Void in
             guard !forget.isEmpty else { return }
@@ -407,7 +406,8 @@ extension Helper {
                 return HelperFixes.originalsKept(for: steps, in: record.originals)
             }
             var made = 0
-            for step in doable where FixReading.execute046(step, owner: nil, log: log) { made += 1 }
+            // Under the write lock, once the stop has not closed the gate (round 8).
+            for step in doable where writeJudgedAtStop(step, owner: nil) { made += 1 }
             let after = FixReading.wifiFacts()
             let ok = !doable.isEmpty && WiFiPower.steps(after).isEmpty
             core.sync {
@@ -421,6 +421,25 @@ extension Helper {
         case .inEffect, .wait:
             return (decision, facts.wiredUplink, nil)
         }
+    }
+
+    /// An apply's write that the stop's take-back judges (Wi‑Fi power off, a browser policy), off
+    /// the core queue, once its original is on record and saved (round 8, L1-3): under
+    /// `fixes046WriteLock`, and only while the stop has not closed `fixes046WriteGate`, with a
+    /// limit of `StopTakeBack.lockedWrite`. The stop closes the gate and waits for the lock
+    /// (`StopTakeBack.stopLockWait`, longer than such a write with its kill) before it reads: no
+    /// write started before can land after its reading. The lock is never held across a
+    /// `core.sync`. A write not made (the helper stops) leaves its original on record, which the
+    /// stop finds as it was and forgets. Restores are not gated: they only put originals back.
+    func writeJudgedAtStop(_ step: FixStep, owner: String?) -> Bool {
+        guard !fixes046WriteGate.isClosed else { return false }
+        guard fixes046WriteLock.lock(before: Date().addingTimeInterval(30)) else {
+            log.write("fixes: the write lock was not free: a write was not made")
+            return false
+        }
+        defer { fixes046WriteLock.unlock() }
+        guard !fixes046WriteGate.isClosed else { return false }
+        return FixReading.execute046(step, owner: owner, log: log, limit: .fixed(StopTakeBack.lockedWrite))
     }
 
     static func isWiFiTarget(_ target: FixTarget) -> Bool {
@@ -550,7 +569,12 @@ extension Helper {
 
     /// Puts the recorded keys back, each only while it is absent (`ChromeCountryReset.restore`),
     /// and forgets the entry once nothing is left to put back. Returns whether nothing of it is
-    /// left on record. `inline`: on the core queue (the stop), else off it.
+    /// left on record. `inline`: on the core queue, else off it. Restore-all and uninstall only:
+    /// no stop takes the reset back (round 8, `StopTakeBack`).
+    ///
+    /// Local State is read whether Chrome runs or not (round 8; the subcommand reads it while
+    /// Chrome runs): with every recorded key there again (Chrome wrote them) nothing is written
+    /// and the entry goes; only a key to put back waits for Chrome to be closed.
     func restoreChromeCountry(inline: Bool, limit: ToolLimit = .fixed(20)) -> Bool {
         func onCore<T>(_ body: () -> T) -> T { inline ? body() : core.sync(execute: body) }
         guard let entry = onCore({ () -> BrowserCountryEntry? in record.originals.browserCountry }) else { return true }
@@ -558,7 +582,7 @@ extension Helper {
         guard let name = Helper.accountName(of: uid) else { return false }
         let running = BrowserPrefsCall.chromeRunning(owner: uid)
         var current: [String: ChromeCountryValue]?
-        if running == false, let read = BrowserPrefsCall.run(.readChromeCountry, owner: name, limit: limit) {
+        if let read = BrowserPrefsCall.run(.readChromeCountry, owner: name, limit: limit) {
             switch read.outcome {
             case .done: current = read.values
             case .noFile:
@@ -603,14 +627,24 @@ extension Helper {
     }
 
     /// At every stop, on the core queue (`stop`): the tunnel guard flushed; then, unless the Mac
-    /// shuts down or an update to 0.4.6 or later is under way (`StopTakeBack.items`), what only
-    /// 0.4.6 knows how to undo goes back, three-way: an older helper that starts next would never
-    /// undo it. The fixes stay wanted: the next 0.4.6 start applies them again. Wi-Fi never comes
+    /// shuts down or an update to 0.4.6 or later is under way (`StopTakeBack.items`), Wi-Fi power
+    /// and the browser policies go back, three-way: an older helper that starts next would never
+    /// undo them. The fixes stay wanted: the next 0.4.6 start applies them again. Wi-Fi never comes
     /// back on at a shutdown. This is every stop but those two, not only a downgrade: a bootout,
     /// `launchctl kickstart -k` and the installer's own restart take the items back too, and the
-    /// next start applies them again within seconds (z3 on macOS 27). The SMB names are taken back
-    /// only by their recorded originals: a key whose original could not be known has none, and no
-    /// take-back ever removes a key that is there (`HelperFixes.smbOriginal`).
+    /// next start applies them again within seconds (z3 on macOS 27).
+    ///
+    /// Round 8: the SMB names and the Chrome country reset are never taken back at a stop (the
+    /// reasons in `StopTakeBack`'s header): their entries stay on record for a later 0.4.6 off,
+    /// restore-all or uninstall. The 0.4.5 installer places the new app before it boots this
+    /// helper out, so nothing here may run the installed app.
+    ///
+    /// Round 8 (L1-3): before the take-back reads, the stop has closed `fixes046WriteGate` (`stop`)
+    /// and takes `fixes046WriteLock` here, waiting at most `StopTakeBack.lockWait` (within the
+    /// budget): no Wi-Fi or browser-policy write of an apply that started earlier can land after
+    /// the reading. Without the lock the items are still taken back, but nothing is forgotten
+    /// (`StopTakeBack.forgettable(_:locked:)`): a write may land after the reading, and the
+    /// record must outlive it.
     ///
     /// Time: launchd waits for the end only so long. `since` is the stop's start (monotonic
     /// nanoseconds, `stop`). Every tool after the flush, readers included, runs against one
@@ -623,12 +657,25 @@ extension Helper {
     func takeBackOnStop046(since: UInt64) {
         dispatchPrecondition(condition: .onQueue(core))
         guard mode == .daemon else { return }
-        let stopLimit = StopTakeBack.limit(start: Double(since) / 1_000_000_000, clock: MonotonicClock.seconds)
+        let start = Double(since) / 1_000_000_000
+        let stopLimit = StopTakeBack.limit(start: start, clock: MonotonicClock.seconds)
         flushTunnelGuardOnStop(limit: stopLimit)
         let marker = Helper.readUpdateMarker()
         let fresh = HelperUpdate.isFresh(marker, now: now) ? marker : nil
         let items = StopTakeBack.items(marker: fresh, willShutdown: Helper.willShutdown())
         guard items.count > 1 else { return }
+        let wifi = items.contains(.wifiPower) && !record.originals.wifiPower.isEmpty
+        let policies = items.contains(.browserPolicies) && !record.originals.browserPolicies.isEmpty
+        guard wifi || policies else { return }
+        // No apply's write starts from here on (`stop` closed the gate already; closed again, as
+        // closing is idempotent); one under way is waited for, within the budget.
+        fixes046WriteGate.close()
+        var locked = false
+        if let wait = StopTakeBack.lockWait(start: start, now: MonotonicClock.seconds()) {
+            locked = fixes046WriteLock.lock(before: Date().addingTimeInterval(wait))
+        }
+        defer { if locked { fixes046WriteLock.unlock() } }
+        if !locked { log.write("stop: a write of the fixes did not end in time: what is taken back stays on record") }
         var back: [String] = []
         var skipped: [String] = []
         // Whether the next item may start (its label noted once the budget is spent).
@@ -639,39 +686,22 @@ extension Helper {
             }
             return true
         }
-        if items.contains(.wifiPower), !record.originals.wifiPower.isEmpty, starts("wifi") {
-            let result = takeBack046(fixes: [.wifiOffWhileProtected], only: Helper.isWiFiTarget, owner: nil, inline: true, limit: stopLimit) {
+        if wifi, starts("wifi") {
+            let result = takeBack046(fixes: [.wifiOffWhileProtected], only: Helper.isWiFiTarget, owner: nil, inline: true, limit: stopLimit,
+                                     mayForget: locked) {
                 FixReading.wifiFacts(limit: stopLimit)
             }
             back.append("wifi \(result.done)/\(result.done + result.left)")
         }
-        if items.contains(.smbNames), record.originals.smbNetBIOSName != nil || record.originals.smbServerDescription != nil, starts("smb") {
-            // The generic name says which values are the helper's: only from a reading already
-            // made (system_profiler is too slow for a stop). Without it they stay on record.
-            if case .some(let family) = FixReading.knownModelFamily() {
-                let result = takeBack046(fixes: [.genericComputerName], only: Helper.isSMBTarget, owner: nil, inline: true, limit: stopLimit) {
-                    var facts = FixFacts(uplinkHasIPv4: false, modelFamily: family)
-                    facts.smbNames = FixReading.smbNames(limit: stopLimit)
-                    return facts
-                }
-                back.append("smb \(result.done)/\(result.done + result.left)")
-            } else {
-                back.append("smb not read")
-            }
-        }
-        if items.contains(.browserPolicies), !record.originals.browserPolicies.isEmpty, let name = Helper.accountName(of: owner),
-           starts("browser policies") {
+        if policies, let name = Helper.accountName(of: owner), starts("browser policies") {
             let home = ownerHome
             let result = takeBack046(fixes: [.browserWebRTCPolicy], only: Helper.isBrowserPolicyTarget, owner: name, inline: true,
-                                     limit: stopLimit) {
+                                     limit: stopLimit, mayForget: locked) {
                 var facts = FixFacts(uplinkHasIPv4: false)
                 facts.browserPolicies = FixReading.browserPolicies(owner: name, home: home, limit: stopLimit)
                 return facts
             }
             back.append("browser policies \(result.done)/\(result.done + result.left)")
-        }
-        if items.contains(.browserCountry), record.originals.browserCountry != nil, starts("chrome country") {
-            back.append(restoreChromeCountry(inline: true, limit: stopLimit) ? "chrome country back" : "chrome country kept")
         }
         if !back.isEmpty { log.write("stop: 0.4.6's changes taken back: " + back.joined(separator: ", ")) }
         if !skipped.isEmpty { log.write("stop: out of time, kept on record: " + skipped.joined(separator: ", ")) }
