@@ -117,6 +117,15 @@ public struct EnvironmentFacts: Equatable, Sendable {
     /// names none, `nil` when it cannot be read. Compared with the VPN location only, never shown.
     public var estimatedCountry: String?
 
+    // 0.4.6 (workstream B): each `nil` when not read, and its line is then left out.
+    /// A router advertisement (an IPv6 default router with a lifetime above 0, or advertised DNS)
+    /// holds for a physical service whose IPv6 is on (spec §2.3): with it, the advertised DNS
+    /// server and search domain are readable by any app, and the IPv6 fix applies
+    /// (`FixPlan.ipv6Decision`'s `raPresent`). `false`: none seen.
+    public var ipv6RouterAdvertised: Bool?
+    /// The helper's IPv6 fix is applied (`FixID.ipv6OffOnPhysical`, from its status; `addHelper`).
+    public var ipv6OffApplied: Bool?
+
     public init(os: String = "", sip: SIPState = .unknown, systemZone: ZoneID? = nil, storedCityZones: [ZoneID?] = [],
                 locationServices: Bool? = nil, automaticZone: Bool? = nil, automaticZoneConfirmed: Bool = false, proxy: Proxy = .none,
                 ipv4: Path = .unknown, ipv6: Path = .unknown, dns: [Path] = [], dnsBound: Bool = false, fakeIPDNS: Bool = false,

@@ -54,7 +54,8 @@ extension Helper {
         let environment = self.environment?.value
         let ipv6Applied = !record.originals.ipv6Modes.isEmpty
         let ipv6 = environment.map {
-            FixPlan.ipv6Decision(hasGlobalIPv6: $0.globalIPv6OutsideTunnel, uplinkHasIPv4: $0.uplinkHasIPv4, applied: ipv6Applied)
+            FixPlan.ipv6Decision(hasGlobalIPv6: $0.globalIPv6OutsideTunnel, raPresent: $0.ipv6RouterAdvertisedOutsideTunnel,
+                                 uplinkHasIPv4: $0.uplinkHasIPv4, applied: ipv6Applied)
         } ?? .leave
         let previous = fixState.status
         let agentLocation = report?.locationServicesEnabled
@@ -254,8 +255,9 @@ extension Helper {
         let wanted = fixState.isWanted(.ipv6OffOnPhysical)
         let applied = !record.originals.ipv6Modes.isEmpty
         guard wanted || applied else { return }
-        let decision = FixPlan.ipv6Decision(hasGlobalIPv6: environment.globalIPv6OutsideTunnel, uplinkHasIPv4: environment.uplinkHasIPv4,
-                                            applied: applied)
+        let decision = FixPlan.ipv6Decision(hasGlobalIPv6: environment.globalIPv6OutsideTunnel,
+                                            raPresent: environment.ipv6RouterAdvertisedOutsideTunnel,
+                                            uplinkHasIPv4: environment.uplinkHasIPv4, applied: applied)
         // Acted on when the decision changes, not at every reading.
         guard decision != lastIPv6Decision else { return }
         lastIPv6Decision = decision

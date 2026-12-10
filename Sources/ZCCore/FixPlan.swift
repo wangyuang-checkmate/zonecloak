@@ -131,12 +131,18 @@ public struct FixFacts: Equatable, Sendable, CustomStringConvertible, CustomRefl
         /// Its DNS setting (0.4.4): servers set by hand, or none (the network's). `nil` when not
         /// read (the DNS fix neither wanted nor on record) or not readable.
         public var dns: DNSSetting?
+        /// A router advertisement holds for it (0.4.6, spec §2.3): an IPv6 default router with a
+        /// lifetime above 0, or advertised DNS (RDNSS, DNSSL), as `ipconfig getra <if>` or the
+        /// service's IPv6 and DNS state show it; the macOS layer maps that to a switch. `nil` when
+        /// not read or not readable, which is never taken for one: it applies nothing.
+        public var ipv6RouterAdvertised: Bool?
 
-        public init(name: String, physical: Bool, ipv6: IPv6Mode?, dns: DNSSetting? = nil) {
+        public init(name: String, physical: Bool, ipv6: IPv6Mode?, dns: DNSSetting? = nil, ipv6RouterAdvertised: Bool? = nil) {
             self.name = name
             self.physical = physical
             self.ipv6 = ipv6
             self.dns = dns
+            self.ipv6RouterAdvertised = ipv6RouterAdvertised
         }
 
         public var description: String {
@@ -213,6 +219,15 @@ public struct FixFacts: Equatable, Sendable, CustomStringConvertible, CustomRefl
         self.ipconfigVerbose = ipconfigVerbose
         self.preferredLanguages = preferredLanguages
         self.networkLocation = networkLocation
+    }
+
+    /// A physical service with IPv6 on (neither off nor link-local only) has a router
+    /// advertisement (`NetworkService.ipv6RouterAdvertised`, 0.4.6): the `raPresent` of
+    /// `FixPlan.ipv6Decision` as these facts read it. Unread services count for nothing.
+    public var ipv6RouterAdvertisedOnPhysical: Bool {
+        (networkServices ?? []).contains { service in
+            service.physical && service.ipv6RouterAdvertised == true && service.ipv6 != .off && service.ipv6 != .linkLocal
+        }
     }
 
     /// What one setting holds now, `nil` when that is not known (not read, or a network service
@@ -678,9 +693,16 @@ public enum FixPlan {
     /// look, each time a change the network and the VPN client see. A global address seen while it
     /// is applied is on a service that came since (a dock's Ethernet, a phone's tethering): it is
     /// applied there too, service by service (review HR-3).
-    public static func ipv6Decision(hasGlobalIPv6: Bool, uplinkHasIPv4: Bool, applied: Bool) -> IPv6Decision {
+    ///
+    /// 0.4.6 (`raPresent`): a router advertisement on a physical service with IPv6 on, of a
+    /// default router (lifetime above 0) or of DNS (RDNSS, DNSSL), counts as a global address
+    /// does. The 0.4.6 spike (Q4) found that such an advertisement puts its DNS server and search
+    /// domain where any app reads them (`scutil --dns`, the service's DNS state, `ipconfig getra`),
+    /// with or without a global address; with IPv6 off nothing of it is read, a resent advertisement
+    /// included. So, as for the address, none seen while the fix is applied never takes it back.
+    public static func ipv6Decision(hasGlobalIPv6: Bool, raPresent: Bool, uplinkHasIPv4: Bool, applied: Bool) -> IPv6Decision {
         guard uplinkHasIPv4 else { return applied ? .restore : .leave }
-        return hasGlobalIPv6 ? .apply : .leave
+        return hasGlobalIPv6 || raPresent ? .apply : .leave
     }
 
     /// The steps that take the recorded fixes back (all of them, or those in `fixes`): three-way,
