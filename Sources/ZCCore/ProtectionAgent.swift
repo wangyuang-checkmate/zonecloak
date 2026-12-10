@@ -396,6 +396,9 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
     var manualMeasuring = false
     var manualProposed = false
     var manualAwaitsHelper: Bool?
+    /// The tunnel guard's last apply time the helper named (`HelperStatus.tunnelGuardApplied`) and
+    /// the exit was measured afresh for (0.4.6).
+    var guardApplySeen: Timestamp?
 
     /// - Parameters:
     ///   - version: as the bundle states it; anything that is not a plain version is reported as "0.0.0".
@@ -765,8 +768,11 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
         if sentAgain, refused { refusalCheck.noteRefused() }
     }
 
+    /// Never while a fresh check's proposal is owed (`ExitFollowState.freshProposalOwed`): the
+    /// last submission was measured before the helper's tunnel guard went up, and the helper would
+    /// take it for a measurement through it.
     func resubmitDue(_ time: AgentTime) -> Bool {
-        resubmitWanted(time) && lastSubmitAt.map { !(time.mono - $0 < timing.resubmitGap) } ?? true
+        resubmitWanted(time) && !exit.freshProposalOwed && lastSubmitAt.map { !(time.mono - $0 < timing.resubmitGap) } ?? true
     }
 
     func resubmitWanted(_ time: AgentTime) -> Bool {
@@ -872,6 +878,12 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
         lastAnswer = time.mono
         if case .status(let status) = reply {
             helper = status
+            // The helper loaded its tunnel guard and waits for a measurement through it (0.4.6):
+            // measured at once, and proposed again even when it is the same exit. Once per apply.
+            if let applied = status.tunnelGuardApplied, applied != guardApplySeen {
+                guardApplySeen = applied
+                stepExit(.freshCheck, time, &out)
+            }
             // The lock of the same status says whether the tunnel stopped carrying the route.
             dnsFollowRow.observe(status.fixes[.systemDNSFollowsVPN], lock: status.lock)
             if status.protectedApps != persisted.protectedApps { persisted.protectedApps = status.protectedApps }
@@ -970,7 +982,8 @@ public struct ProtectionAgent: Sendable, CustomStringConvertible, CustomReflecta
         if reaches > time.mono { times.append(reaches) }
         // The end of a session's ending that nobody called off.
         if let since = sessionEndingSince, sessionEnding(at: time) { times.append(since + ProtectionAgent.sessionEndingLimit) }
-        if resubmitWanted(time), let last = lastSubmitAt { times.append(last + timing.resubmitGap) }
+        // Not while a fresh check's proposal is owed: ExitFollow's own wake-up covers that check.
+        if resubmitWanted(time), !exit.freshProposalOwed, let last = lastSubmitAt { times.append(last + timing.resubmitGap) }
         let next = times.filter(\.isFinite).min() ?? time.mono + timing.heartbeat
         return max(next, time.mono)
     }

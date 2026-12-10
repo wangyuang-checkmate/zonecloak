@@ -40,6 +40,24 @@ public enum StopTakeBackItem: String, Equatable, Sendable, CaseIterable {
 }
 
 public enum StopTakeBack {
+    /// The time the whole stop may take, in seconds since launchd's SIGTERM (0.4.6, after the
+    /// review of the macOS layer): launchd kills the helper about 20 s after it [需核实: the
+    /// helper's ExitTimeOut, launchd's default], and the record has to be saved before that.
+    public static let budget: Double = 12
+    /// The longest one tool of the take-back may run, and the least worth starting.
+    static let longestTool: Double = 5
+    static let shortestTool: Double = 1
+
+    /// How long each tool of the next item may run, `elapsed` seconds (monotonic) into the stop;
+    /// `nil`: the budget is spent, the item and every one after it are skipped (their entries stay
+    /// on record for the next start). An item reads, writes and reads again: each tool gets a third
+    /// of what is left, at most `longestTool`; less than `shortestTool` is not worth starting.
+    public static func timeout(elapsed: Double) -> Double? {
+        guard elapsed.isFinite else { return nil }
+        let left = budget - max(0, elapsed)
+        let each = min(longestTool, left / 3)
+        return each >= shortestTool ? each : nil
+    }
     /// The first helper that knows every item.
     public static let firstVersion = ReleaseVersion("0.4.6")!
 

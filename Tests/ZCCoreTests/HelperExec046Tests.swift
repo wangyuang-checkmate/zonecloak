@@ -226,11 +226,11 @@ final class HelperExec046Tests: XCTestCase {
 
     func testChromeRunsOnlyAsTheOwnersOwnProcess() {
         let chrome = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-        XCTAssertEqual(HelperExec046.chromeRunning(processes: [(uid: 501, path: chrome)], owner: 501), true)
-        XCTAssertEqual(HelperExec046.chromeRunning(processes: [(uid: 502, path: chrome), (uid: 501, path: "/bin/zsh")], owner: 501), false,
+        XCTAssertEqual(HelperExec046.chromeRunning(processes: [(uid: 501, path: chrome, gone: false)], owner: 501), true)
+        XCTAssertEqual(HelperExec046.chromeRunning(processes: [(uid: 502, path: chrome, gone: false), (uid: 501, path: "/bin/zsh", gone: false)], owner: 501), false,
                        "another user's Chrome writes another Local State")
         XCTAssertNil(HelperExec046.chromeRunning(processes: nil, owner: 501), "no process table: not known")
-        XCTAssertEqual(HelperExec046.chromeRunning(processes: [(uid: 501, path: nil)], owner: 501),
+        XCTAssertEqual(HelperExec046.chromeRunning(processes: [(uid: 501, path: nil, gone: false)], owner: 501),
                        BrowserPrefs.chromeRunning(processPaths: [nil]), "a path that cannot be read counts as BrowserPrefs says")
     }
 }
