@@ -38,7 +38,11 @@ enum PlaceSignals {
         facts.dhcpExposure = dhcpExposure(physical)
         facts.pinnedDNSFromNetwork = manualServiceUsesNetworkDNS(physical)
         facts.wifiHardwareAddress = wifiUsesHardwareAddress()
-        return facts
+        // 0.4.6: whether Wi‑Fi is on (the captive probe's line; nil without a Wi‑Fi interface),
+        // then what any app reads of names, printers, trust settings and the browsers
+        // (`EnvironmentProbe046`), all conclusions as above.
+        facts.wifiOn = CWWiFiClient.shared().interface().map { $0.powerOn() }
+        return EnvironmentProbe046.add(to: facts)
     }
 
     // MARK: Wi‑Fi

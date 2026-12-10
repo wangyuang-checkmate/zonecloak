@@ -53,10 +53,26 @@ public enum Readings046 {
         }
     }
 
-    /// The queues `lpstat -e` lists, one per line; what is no queue name is left out (also the
-    /// line it prints when there is none).
-    public static func printerQueues(lpstatE output: String) -> [String] {
-        lines(output).filter(isPrinterQueue)
+    /// The queues `lpstat -p` lists: the second word of each line that starts with "printer "
+    /// (with the C locale: "printer NAME is idle.  enabled since …", "printer NAME disabled
+    /// since …"); indented lines (reasons, alerts) and what is no queue name are left out. Only the
+    /// queues added to this Mac: `lpstat -e` would also list printers found on the network, and
+    /// asking about one of those can reach out to it. [需核实: lpstat -p's wording on macOS 15 to 27.]
+    public static func printerQueues(lpstatP output: String) -> [String] {
+        var queues: [String] = []
+        for line in output.split(whereSeparator: \.isNewline) where line.hasPrefix("printer ") {
+            let words = line.split(separator: " ", omittingEmptySubsequences: true)
+            guard words.count >= 2 else { continue }
+            let name = String(words[1])
+            if isPrinterQueue(name), !queues.contains(name) { queues.append(name) }
+        }
+        return queues
+    }
+
+    /// Whether `lpstat -p` said there is no printer at all (it then exits with an error).
+    /// [需核实: its exit status and wording without a printer.]
+    public static func noPrinters(lpstatP output: String) -> Bool {
+        output.contains("No destinations added")
     }
 
     /// The description (`printer-info`) and location (`printer-location`) in `lpoptions -p

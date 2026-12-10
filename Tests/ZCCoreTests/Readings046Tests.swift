@@ -40,13 +40,21 @@ final class Readings046Tests: XCTestCase {
         XCTAssertNil(R.pacHost(nil))
     }
 
-    // MARK: Printers (`lpstat -e`, `lpoptions -p`)
+    // MARK: Printers (`lpstat -p`, `lpoptions -p`)
 
-    func testThePrinterQueuesAreOnePerLineAndValid() {
-        XCTAssertEqual(R.printerQueues(lpstatE: "Office_Printer\nHP_LaserJet_Berlin\n\n"), ["Office_Printer", "HP_LaserJet_Berlin"])
+    func testThePrinterQueuesAreTheAddedOnesAndValid() {
+        let output = """
+        printer Office_Printer is idle.  enabled since Mon Dec  7 10:00:00 2026
+        printer HP_LaserJet_Berlin disabled since Mon Dec  7 10:00:00 2026 -
+        \tPaused
+        printer Office_Printer is idle.  enabled since Mon Dec  7 10:00:00 2026
+        """
+        XCTAssertEqual(R.printerQueues(lpstatP: output), ["Office_Printer", "HP_LaserJet_Berlin"])
         // What could be read as an option, or is no queue name, is left out.
-        XCTAssertEqual(R.printerQueues(lpstatE: "-x\nwith space\nok\nslash/name\nhash#name\n"), ["ok"])
-        XCTAssertEqual(R.printerQueues(lpstatE: "lpstat: No destinations added."), [])
+        XCTAssertEqual(R.printerQueues(lpstatP: "printer -x is idle.\nprinter slash/name is idle.\nprinter ok is idle.\nprinter\n"), ["ok"])
+        XCTAssertEqual(R.printerQueues(lpstatP: "lpstat: No destinations added."), [])
+        XCTAssertTrue(R.noPrinters(lpstatP: "lpstat: No destinations added."))
+        XCTAssertFalse(R.noPrinters(lpstatP: "lpstat: Bad file descriptor"))
         XCTAssertTrue(R.isPrinterQueue("Brother_HL"))
         XCTAssertFalse(R.isPrinterQueue(""))
         XCTAssertFalse(R.isPrinterQueue(String(repeating: "a", count: 128)))
