@@ -1,0 +1,2 @@
+one-byte: exit 1: refused: subjectDigest
+renamed: exit 1: refused: the attestation names another archive

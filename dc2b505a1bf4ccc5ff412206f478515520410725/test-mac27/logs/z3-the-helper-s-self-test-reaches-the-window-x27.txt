@@ -1,0 +1,18 @@
+ZoneCloak Helper responded and ran its read-only diagnostics. See the Privacy Check page: zonecloak show check
+[Issue] VPN isn't carrying your traffic
+[Issue] DNS goes around the VPN
+  [Passed] No IPv6 route to the internet
+  [Passed] No public IPv6 address outside the VPN
+  [Passed] Time zone matches your VPN location
+  [Passed] Location Services is off
+  [Passed] Automatic time zone can't change the zone
+  [Passed] Computer name is generic
+  [Passed] Your network hands out only the router for DNS
+  [Passed] Your router doesn't tell your public address
+[Warning] System Integrity Protection
+[Warning] Time zone copy in Preboot
+  [Passed] Time zone list
+  [Passed] DNS service on your Mac
+  [Passed] Location Services
+  [Passed] Automatic time zone
+  [Passed] ZoneCloak's signature
