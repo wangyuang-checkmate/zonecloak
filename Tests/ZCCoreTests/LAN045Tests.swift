@@ -96,31 +96,61 @@ final class LAN045Tests: XCTestCase {
 
     func testTheTimeServerIsPlannedRecordedAndPutBack() throws {
         var facts = FixFacts(uplinkHasIPv4: true)
-        facts.timeServer = "time.asia.apple.com"
+        facts.timeServer = TimeServer.reading(fileText: "server time.asia.apple.com\n")
         let steps = FixPlan.plan(current: facts, wanted: [.neutralTimeServer], exitCountry: nil)
-        XCTAssertEqual(steps, [FixStep(fix: .neutralTimeServer, target: .timeServer, original: .text("time.asia.apple.com"),
-                                       value: .text(TimeServer.neutral))])
+        XCTAssertEqual(steps, [FixStep(fix: .neutralTimeServer, target: .timeServer, original: .text("server time.asia.apple.com\n"),
+                                       value: .text(TimeServer.ours))])
         XCTAssertEqual(HelperFixes.command(for: steps[0]), .run(path: "/usr/sbin/systemsetup",
                                                                 arguments: ["-setnetworktimeserver", "time.apple.com"]))
         var originals = HelperOriginals()
         XCTAssertTrue(HelperFixes.keepOriginals(of: steps, facts: facts, in: &originals, at: t0))
-        XCTAssertEqual(originals.timeServer?.value, "time.asia.apple.com")
-        // Applied; the user then chose another server: three-way, left alone.
+        XCTAssertEqual(originals.timeServer?.value, "server time.asia.apple.com\n")
+        // Applied, as systemsetup writes it: put back by systemsetup alone, the file being one line.
         var after = facts
-        after.timeServer = TimeServer.neutral
+        after.timeServer = TimeServer.reading(fileText: "server time.apple.com\n")
         let record = HelperFixes.fixRecord(originals: originals, current: after)
-        XCTAssertEqual(FixPlan.restore(record: record, current: after, fixes: [.neutralTimeServer]).steps,
-                       [FixStep(fix: .neutralTimeServer, target: .timeServer, original: .text(TimeServer.neutral),
-                                value: .text("time.asia.apple.com"))])
+        let back = FixPlan.restore(record: record, current: after, fixes: [.neutralTimeServer]).steps
+        XCTAssertEqual(back, [FixStep(fix: .neutralTimeServer, target: .timeServer, original: .text(TimeServer.ours),
+                                      value: .text("server time.asia.apple.com\n"))])
+        XCTAssertEqual(HelperFixes.command(for: back[0]), .run(path: "/usr/sbin/systemsetup",
+                                                               arguments: ["-setnetworktimeserver", "time.asia.apple.com"]))
+        // The user then chose another server: three-way, left alone.
         var theirs = facts
-        theirs.timeServer = "ntp.example.com"
+        theirs.timeServer = TimeServer.reading(fileText: "server ntp.example.com\n")
         XCTAssertEqual(FixPlan.restore(record: record, current: theirs, fixes: [.neutralTimeServer]).steps, [])
         // Unreadable: blocked, never written blind. Neutral already: nothing.
         XCTAssertEqual(FixPlan.blockers(current: FixFacts(uplinkHasIPv4: true), wanted: [.neutralTimeServer], exitCountry: nil),
                        [FixBlocker(fix: .neutralTimeServer, reason: .unreadable)])
-        facts.timeServer = TimeServer.neutral
+        facts.timeServer = TimeServer.reading(fileText: "# set by hand\nserver time.apple.com\n")
+        XCTAssertEqual(facts.timeServer, TimeServer.ours)
         XCTAssertEqual(FixPlan.plan(current: facts, wanted: [.neutralTimeServer], exitCountry: nil), [])
         XCTAssertFalse("\(steps)".contains("asia"), "a server is a region: never printed")
+    }
+
+    /// 0.4.5 spike P4: systemsetup replaces the whole /etc/ntp.conf with one line, and any app reads
+    /// every server of it. A file of several servers, one of them regional, is judged on all of
+    /// them, and goes back as the file it was, not as its first server.
+    func testATimeServerFileOfSeveralLinesIsJudgedWholeAndPutBackWhole() throws {
+        let file = "server time.apple.com\nserver cn.pool.ntp.org iburst\n# kept by hand\nrestrict default nomodify\n"
+        XCTAssertEqual(TimeServer.servers(inFile: file), ["time.apple.com", "cn.pool.ntp.org"])
+        var facts = FixFacts(uplinkHasIPv4: true)
+        facts.timeServer = TimeServer.reading(fileText: file)
+        XCTAssertEqual(facts.timeServer, file)
+        let steps = FixPlan.plan(current: facts, wanted: [.neutralTimeServer], exitCountry: nil)
+        XCTAssertEqual(steps.map(\.value), [.text(TimeServer.ours)], "a regional server after the first one counts")
+        var originals = HelperOriginals()
+        XCTAssertTrue(HelperFixes.keepOriginals(of: steps, facts: facts, in: &originals, at: t0))
+        var after = facts
+        after.timeServer = TimeServer.reading(fileText: "server time.apple.com\n")
+        let record = HelperFixes.fixRecord(originals: originals, current: after)
+        let back = FixPlan.restore(record: record, current: after, fixes: [.neutralTimeServer]).steps
+        XCTAssertEqual(back.count, 1)
+        XCTAssertEqual(HelperFixes.command(for: back[0]), .timeServerFile(text: file, first: "time.apple.com"))
+        XCTAssertEqual("\(HelperFixes.command(for: back[0])!)", "write the network time servers' file back", "no server in words")
+        // Not a file the fix would write back: never recorded, never changed.
+        XCTAssertNil(TimeServer.reading(fileText: nil))
+        XCTAssertNil(TimeServer.reading(fileText: String(repeating: "server a.example.com\n", count: 400)))
+        XCTAssertNil(TimeServer.reading(fileText: "server a.example.com\u{0}\n"))
     }
 
     // MARK: ipconfig's Wi-Fi redaction

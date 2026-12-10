@@ -193,7 +193,8 @@ public struct FixFacts: Equatable, Sendable, CustomStringConvertible, CustomRefl
     /// ipconfig's "HideWiFiInfo" switch (0.4.5, with `ipconfigVerboseOff`): `.absent` when the key
     /// is not set, `.flag` when it is, `nil` when the preferences could not be read.
     public var ipconfigHideWiFiInfo: FixValue?
-    /// The network time server as systemsetup names it (0.4.5, `neutralTimeServer`); `nil` when
+    /// The network time servers' file (0.4.5, `neutralTimeServer`) as `TimeServer.reading` gives it
+    /// (`TimeServer.ours` while the fix stands); `nil` when
     /// not read or not readable.
     public var timeServer: String?
 
@@ -802,7 +803,7 @@ public enum FixPlan {
                 // Only a server that names a region is replaced; one set by hand that names none
                 // (a company's, say) is the user's and stays.
                 if TimeServer.isRegional(server) {
-                    change(fix, .timeServer, from: .text(server), to: .text(TimeServer.neutral))
+                    change(fix, .timeServer, from: .text(server), to: .text(TimeServer.ours))
                 }
 
             case .localNetworkDetailsHidden, .routerAddressQueriesBlocked:

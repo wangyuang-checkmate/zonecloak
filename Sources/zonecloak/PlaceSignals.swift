@@ -28,6 +28,7 @@ enum PlaceSignals {
         facts.savedWiFiNetworks = wifi.saved
         facts.savedWiFiNamesReadable = wifi.namesReadable
         facts.deviceRegion = deviceRegion()
+        facts.estimatedCountry = estimatedCountry()
         let physical = physicalServices()
         facts.routerMACReadable = routerReadable(physical)
         facts.dhcpNamesISP = dhcpNamesServers(physical)
@@ -92,6 +93,15 @@ enum PlaceSignals {
     // MARK: The region the Mac was made for
 
     /// The I/O registry's region-info ("LL/A"), a NUL-padded string. Nil when it is not there.
+    /// The country countryd keeps for where the Mac is, as any app reads it (0.4.5 spike P6: the
+    /// cache is 0444). `nil` when it cannot be read or names none (`EnvironmentCheck.estimatedCountry`).
+    static func estimatedCountry() -> String? {
+        let url = URL(fileURLWithPath: "/private/var/db/com.apple.countryd/countryCodeCache.plist")
+        guard let data = try? Data(contentsOf: url), data.count <= 1 << 20,
+              let plist = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) else { return nil }
+        return EnvironmentCheck.estimatedCountry(cache: plist)
+    }
+
     static func deviceRegion() -> String? {
         let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPlatformExpertDevice"))
         guard service != 0 else { return nil }

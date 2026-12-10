@@ -1026,7 +1026,7 @@ Overview | Apps | Time Zone | [Privacy Check] | Settings
 # Privacy Check
 
 ## Leak Test
-!! 4 issues, 8 warnings
+!! 4 issues, 9 warnings
   [Copy Report] [Run Check]
 [Issue] IPv6 bypasses the VPN
   IPv6 traffic goes through Wi‑Fi or Ethernet and bypasses the VPN. Sites and apps you reach over IPv6 see your real address.
@@ -1069,6 +1069,9 @@ Overview | Apps | Time Zone | [Privacy Check] | Settings
 [Warning] Wi‑Fi country differs from your VPN location
   Nearby Wi‑Fi networks announce a country other than your VPN location's.
   Apple may use it to decide which features are available in your region. ZoneCloak can't change it. Turning off Wi‑Fi and using a wired connection removes it.
+[Warning] macOS estimates you're in another country
+  Your Mac works out which country you're in from Location Services and nearby Wi‑Fi, and keeps it where any app can read it. It differs from your VPN location's, and Apple's features go by it too.
+  Turn off Location Services (Privacy Fixes does) and, where you can use a wired network, Wi‑Fi. macOS then has nothing new to go by, though it keeps its last result.
 [Warning] Local network details can reveal where you are
   The DNS servers or domain it hands out can reveal your provider and rough location. Any app can read them.
   Turn on Hide what your local network hands out in Privacy Fixes. Or set your router to hand out itself or a public DNS server for DNS, and no domain name.
@@ -1134,9 +1137,11 @@ Overview | Apps | Time Zone | [Privacy Check] | Settings
 [Info] Find My may show the location your iPhone shares
   The location people see in Find My may be the one your iPhone shares, whatever your Mac and VPN do.
   Turn off Share My Location on your iPhone, or choose another device as My Location in Find My.
-7 checks passed ›
+8 checks passed ›
   [Passed] Wi‑Fi is off
     Wi‑Fi is off, so no nearby network announces a country.
+  [Passed] macOS's country estimate matches
+    The country macOS worked out from Location Services and nearby Wi‑Fi is your VPN location's.
   [Passed] Mac was made for your VPN location's region
     Your Mac was made for your VPN location's country or region.
   [Passed] Router's address can't be read

@@ -417,6 +417,7 @@ public enum WindowSamples {
         // 0.4.5 (workstream B): the network names its provider, the Wi‑Fi sees the hardware
         // address, and the router tells any app the public address.
         facts.dhcpExposure = .details
+        facts.estimatedCountry = "CN"
         facts.wifiHardwareAddress = true
         facts.routerAnswersPublicAddress = true
         return facts
@@ -435,6 +436,7 @@ public enum WindowSamples {
         // Wi‑Fi (when on) uses a private address.
         facts.dhcpExposure = .details
         facts.localDetailsHidden = true
+        facts.estimatedCountry = "JP"
         facts.pinnedDNSFromNetwork = false
         facts.wifiHardwareAddress = false
         facts.routerQueriesBlocked = true

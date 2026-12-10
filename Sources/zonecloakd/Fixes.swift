@@ -323,12 +323,34 @@ enum FixReading {
         return nil
     }
 
-    /// The network time server as systemsetup names it (`TimeServer.parse`); `nil` when it does not
-    /// answer in time or says something else.
+    /// The network time servers' file as `TimeServer.reading` gives it: what any app reads, every
+    /// server of it (0.4.5 spike P4: systemsetup names only the first); `nil` when it cannot be read.
     static func timeServer() -> String? {
-        let result = Runner.run("/usr/sbin/systemsetup", ["-getnetworktimeserver"], timeout: 10)
-        guard result.succeeded else { return nil }
-        return TimeServer.parse(result.output)
+        TimeServer.reading(fileText: try? String(contentsOfFile: TimeServer.file, encoding: .utf8))
+    }
+
+    /// Writes the network time servers' file back as recorded: systemsetup first, told the first
+    /// server so that timed hears of a change, then the file itself replaced in one rename, root's,
+    /// 0644, as the system keeps it. [unverified: whether timed rereads servers after the first
+    /// from the file at once; it does at its next start]
+    static func writeTimeServerFile(_ text: String, first: String?) -> Bool {
+        if let first = first, let arguments = TimeServer.arguments(setting: first) {
+            _ = Runner.run("/usr/sbin/systemsetup", arguments, timeout: 30)
+        }
+        let path = TimeServer.file
+        let temporary = path + ".zonecloak"
+        unlink(temporary)
+        let fd = open(temporary, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o644)
+        guard fd >= 0 else { return false }
+        let bytes = Array(text.utf8)
+        let written = bytes.withUnsafeBytes { write(fd, $0.baseAddress, $0.count) }
+        let ok = written == bytes.count && fchown(fd, 0, 0) == 0 && fchmod(fd, 0o644) == 0 && fsync(fd) == 0
+        close(fd)
+        guard ok, rename(temporary, path) == 0 else {
+            unlink(temporary)
+            return false
+        }
+        return true
     }
 
     /// Sets (or, with `nil`, removes) one key of IPConfiguration's control preferences, committed
@@ -466,6 +488,8 @@ enum FixReading {
             // The passes go through `Helper.carryOut`, which knows whether the file is ahead of
             // locationd; asked here, nothing says so, and the write is undone where nothing stops.
             return setLocationServices(on, fileAhead: false, log: log).made
+        case .timeServerFile(let text, let first):
+            return writeTimeServerFile(text, first: first)
         case .cityKey(let name, let value):
             var plist: CFPropertyList?
             if let data = value {

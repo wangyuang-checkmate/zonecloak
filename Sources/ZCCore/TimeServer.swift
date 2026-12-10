@@ -12,6 +12,13 @@ import Foundation
 // "time.apple.com".
 //
 // No description here shows a server's name: it is the user's setting, and it names a region.
+//
+// Where the setting lives (0.4.5 spike P4, macOS 15, 26 and 27): `/etc/ntp.conf`, root's, 0644,
+// so any app reads every server in it, not only the first one systemsetup names; and
+// `systemsetup -setnetworktimeserver` replaces the whole file with one "server <name>" line (the
+// runners had six). So the fix reads, records and judges the file, and taking it back writes the
+// recorded file back as it was (`FixCommand.timeServerFile`), after systemsetup has been told its
+// first server, so that timed hears of the change.
 
 public enum TimeServer {
     /// Apple's server for everywhere.
@@ -20,6 +27,46 @@ public enum TimeServer {
     /// The longest host name a setting may hold (RFC 1035), and the most servers one may list.
     static let maxLength = 253
     static let maxServers = 4
+
+    /// The file the servers are kept in.
+    public static let file = "/etc/ntp.conf"
+    /// The most of it the fix records: a file this long is no list of time servers.
+    static let maxFileBytes = 4096
+    /// The file once the fix stands, as systemsetup writes it.
+    public static let ours = "server \(neutral)\n"
+
+    /// The file as the fix reads it: `nil` when it cannot be (missing, too long, not text) — never
+    /// changed then. A file that names Apple's neutral server alone reads as `ours`, whatever its
+    /// comments or spacing, so that the fix's own setting is recognised.
+    public static func reading(fileText text: String?) -> String? {
+        guard let text = text, text.utf8.count <= maxFileBytes,
+              !text.unicodeScalars.contains(where: { $0.value < 32 && $0 != "\n" && $0 != "\t" && $0 != "\r" || $0.value == 127 }) else {
+            return nil
+        }
+        return servers(inFile: text) == [neutral] ? ours : text
+    }
+
+    /// The servers of the file, in order: the hosts of its "server" and "pool" lines.
+    public static func servers(inFile text: String) -> [String] {
+        text.split(whereSeparator: { $0 == "\n" || $0 == "\r" }).compactMap { line in
+            let words = line.split(whereSeparator: { $0 == " " || $0 == "\t" }).map(String.init)
+            guard words.count >= 2, words[0] == "server" || words[0] == "pool" else { return nil }
+            var host = words[1].lowercased()
+            if host.hasSuffix(".") { host.removeLast() }
+            return host
+        }
+    }
+
+    /// The step that puts a recorded file back: systemsetup alone when the file is one server
+    /// line systemsetup writes the same; otherwise the file itself (`FixCommand.timeServerFile`).
+    public static func restoreCommand(fileText text: String) -> FixCommand? {
+        let hosts = servers(inFile: text)
+        if hosts.count == 1, text == "server \(hosts[0])\n", let arguments = arguments(setting: hosts[0]) {
+            return .run(path: "/usr/sbin/systemsetup", arguments: arguments)
+        }
+        guard reading(fileText: text) != nil else { return nil }
+        return .timeServerFile(text: text, first: hosts.first(where: isHostName))
+    }
 
     /// The server named in systemsetup's answer ("Network Time Server: time.apple.com"); `nil`
     /// when the answer names none or names something that is no host name (or list of them): such
@@ -76,7 +123,9 @@ public enum TimeServer {
     /// provider of one country (`regionalDomains`). Apple's neutral server, the global pool and
     /// anything else are not.
     public static func isRegional(_ setting: String) -> Bool {
-        servers(setting).contains(where: hostIsRegional)
+        // The file (lines) or a setting as systemsetup takes it (one line, commas).
+        let fileHosts = servers(inFile: setting)
+        return (fileHosts.isEmpty ? servers(setting) : fileHosts).contains(where: hostIsRegional)
     }
 
     static func hostIsRegional(_ host: String) -> Bool {

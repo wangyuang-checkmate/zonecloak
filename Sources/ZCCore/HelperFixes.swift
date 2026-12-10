@@ -184,6 +184,10 @@ public enum FixCommand: Equatable, Sendable, CustomStringConvertible, CustomRefl
     case locationServices(Bool)
     /// One stored city of the any-user domain: removed (`nil`) or written back from its blob.
     case cityKey(name: String, value: Data?)
+    /// The network time servers' file written back as it was recorded (0.4.5, `TimeServer`): first
+    /// systemsetup is told the first server (`first`, when there is one), so that timed hears of
+    /// the change, then the file is replaced with `text`, root's, 0644.
+    case timeServerFile(text: String, first: String?)
 
     public var description: String {
         switch self {
@@ -191,6 +195,7 @@ public enum FixCommand: Equatable, Sendable, CustomStringConvertible, CustomRefl
         case .locationServices(let on): return "Location Services " + (on ? "on" : "off")
         case .cityKey(_, let value): return value == nil ? "remove a stored city" : "write a stored city back"
         case .ipconfigControl(let key, _): return "set ipconfig's \(key)"
+        case .timeServerFile: return "write the network time servers' file back"
         }
     }
 
@@ -538,7 +543,7 @@ public enum HelperFixes {
                 let value: Bool? = { if case .flag(let on) = found { return on } else { return nil } }()
                 recorded = originals.keep(\.ipconfigHideWiFiInfo, value, at: now) || recorded
             case (.timeServer, .text(let server)):
-                guard originals.unknownItems["timeServer"] == nil, TimeServer.isSetting(server) else { continue }
+                guard originals.unknownItems["timeServer"] == nil, TimeServer.reading(fileText: server) == server else { continue }
                 recorded = originals.keep(\.timeServer, server, at: now) || recorded
             case (.dnsServers(let service), let found):
                 // Before the first change the value found; later only what the fix sets now.
@@ -627,7 +632,7 @@ public enum HelperFixes {
                 at: entry.at)
         }
         if let entry = originals.timeServer, let server = entry.value {
-            add(.neutralTimeServer, .timeServer, original: .text(server), ours: .text(TimeServer.neutral), at: entry.at)
+            add(.neutralTimeServer, .timeServer, original: .text(server), ours: .text(TimeServer.ours), at: entry.at)
         }
         // A setting the user changed while the fix stood is the user's: nothing to put back. Any
         // value the fix wrote that may still be in place is its own (a later write failed or has
@@ -749,8 +754,10 @@ public enum HelperFixes {
             return .ipconfigControl(key: "HideWiFiInfo", value: on)
         case (.ipconfigHideWiFiInfo, .absent):
             return .ipconfigControl(key: "HideWiFiInfo", value: nil)
-        case (.timeServer, .text(let server)):
-            return TimeServer.arguments(setting: server).map { .run(path: "/usr/sbin/systemsetup", arguments: $0) }
+        case (.timeServer, .text(let file)):
+            // Ours is one server line systemsetup writes; an original goes back as the file it was.
+            if file == TimeServer.ours { return TimeServer.arguments(setting: TimeServer.neutral).map { .run(path: "/usr/sbin/systemsetup", arguments: $0) } }
+            return TimeServer.restoreCommand(fileText: file)
         case (.dnsServers(let service), let value):
             // None for what networksetup would not take: the step then counts as failed.
             guard let setting = DNSSetting(fixValue: value) else { return nil }

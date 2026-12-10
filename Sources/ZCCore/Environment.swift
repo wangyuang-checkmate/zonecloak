@@ -112,6 +112,10 @@ public struct EnvironmentFacts: Equatable, Sendable {
     public var routerAnswersPublicAddress: Bool?
     /// The helper blocks such requests (`FixID.routerAddressQueriesBlocked` applied).
     public var routerQueriesBlocked: Bool?
+    /// The country macOS worked out for where the Mac is (countryd's cache, from Location Services
+    /// and the Wi‑Fi networks nearby; 0.4.5): two letters as any app reads them, "" when the cache
+    /// names none, `nil` when it cannot be read. Compared with the VPN location only, never shown.
+    public var estimatedCountry: String?
 
     public init(os: String = "", sip: SIPState = .unknown, systemZone: ZoneID? = nil, storedCityZones: [ZoneID?] = [],
                 locationServices: Bool? = nil, automaticZone: Bool? = nil, automaticZoneConfirmed: Bool = false, proxy: Proxy = .none,
@@ -201,7 +205,7 @@ public enum EnvironmentCheck {
 
     /// Where the Mac really is (0.4.4): none of them is a `LeakCondition`, and none pauses an app.
     /// The window shows them as a group of their own; Find My, which is advice, is always last.
-    public static let placeIDs = ["wifiCountry", "deviceRegion", "routerMAC", "dhcp", "savedWiFi", "findMy"]
+    public static let placeIDs = ["wifiCountry", "estimatedCountry", "deviceRegion", "routerMAC", "dhcp", "savedWiFi", "findMy"]
         .flatMap { $0 == "findMy" ? EnvironmentCheck.lanIDs + [$0] : [$0] }
     /// 0.4.5 (workstream B): the Wi‑Fi address and the router's answer, before Find My.
     public static let lanIDs = ["wifiAddress", "routerPublic"]
@@ -365,6 +369,17 @@ public enum EnvironmentCheck {
                 } else {
                     lines.append(line("wifiCountry", .info, .envWiFiCountryNoExit, .envAdviceWiFiCountry))
                 }
+            }
+        }
+
+        // The country macOS worked out (0.4.5, 0.4.5 spike P6: countryd's cache is 0444, any app
+        // reads it). It goes by Location Services and the Wi‑Fi networks nearby, not by the VPN.
+        if let raw = facts.estimatedCountry, let code = FixPlan.countryCode(raw) {
+            if let exit = exit {
+                lines.append(code == exit ? line("estimatedCountry", .good, .envEstimatedCountrySame, nil)
+                                          : line("estimatedCountry", .attention, .envEstimatedCountryOther, .envAdviceEstimatedCountry))
+            } else {
+                lines.append(line("estimatedCountry", .info, .envEstimatedCountryNoExit, .envAdviceEstimatedCountry))
             }
         }
 

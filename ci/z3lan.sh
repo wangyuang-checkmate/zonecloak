@@ -7,7 +7,9 @@
 #   hide wifi     ipconfigVerboseOff also sets ipconfig's HideWiFiInfo: on with the fix, as it was
 #                 with the fix off, and as it was after the uninstaller
 #   time server   a regional network time server becomes Apple's neutral one while the fix is
-#                 wanted (a fresh install wants it); with the fix off the regional one is back
+#                 wanted (a fresh install wants it); with the fix off the file comes back byte for
+#                 byte, a second, regional server line included (systemsetup would keep only one
+#                 line: 0.4.5 spike P4); after the uninstaller /etc/ntp.conf is as before install
 #   router block  a fresh install blocks NAT-PMP, PCP and SSDP to the router (pf anchor
 #                 com.apple/250.ZoneCloak): tcpdump on the physical interface sees none of the
 #                 datagrams sent with it on, all of them with it off; off, the anchor is empty
@@ -22,8 +24,12 @@
 
 lan_anchor="com.apple/250.ZoneCloak"
 lan_control_plist="/Library/Preferences/SystemConfiguration/com.apple.IPConfiguration.control.plist"
-# The runner's time server before the time-server check changed it (put back by lan_clean_up).
-lan_time_before=""
+# The runner's /etc/ntp.conf before ZoneCloak was installed (this file is sourced before the
+# install check): the uninstaller must leave it byte for byte (put back by lan_clean_up otherwise).
+lan_ntp_file="/etc/ntp.conf"
+lan_ntp_install_copy="$(mktemp -t zc-ntp)"
+cp "$lan_ntp_file" "$lan_ntp_install_copy" 2>/dev/null || : > "$lan_ntp_install_copy"
+lan_ntp_install_sum="$(shasum -a 256 "$lan_ntp_install_copy" | cut -d' ' -f1)"
 # ipconfig's HideWiFiInfo as it reads with the fix off: what the uninstaller must leave.
 lan_hide_off=""
 lan_hide_read=""
@@ -77,6 +83,9 @@ lan_online() {
 
 lan_hide_value() { sudo -n /usr/libexec/PlistBuddy -c 'Print :HideWiFiInfo' "$lan_control_plist" 2>/dev/null || echo absent; }
 lan_time_server() { sudo -n systemsetup -getnetworktimeserver 2>/dev/null | sed -n 's/^Network Time Server: //p'; }
+# lan_ntp_sum  The checksum of /etc/ntp.conf; lan_ntp_servers its server names, one line.
+lan_ntp_sum() { shasum -a 256 "$lan_ntp_file" 2>/dev/null | cut -d' ' -f1; }
+lan_ntp_servers() { awk '$1 == "server" || $1 == "pool" { printf "%s ", $2 }' "$lan_ntp_file" 2>/dev/null; }
 lan_anchor_rules() { sudo -n pfctl -a "$lan_anchor" -s rules 2>/dev/null | grep -c 'block' || true; }
 lan_references() { sudo -n pfctl -s References 2>/dev/null | grep -c -E '^[[:space:]]*[0-9]+[[:space:]]' || true; }
 
@@ -147,33 +156,44 @@ z3_lan_hide_wifi() {
   [ "$bad" -eq 0 ]
 }
 
-# The neutral time server: a fresh install wants it; a regional server set while it is wanted
-# becomes Apple's neutral one; with the fix off the regional one is back (three-way: the setting
-# still held the fix's value); the runner's own server is put back with the fix off, and the fix
-# wanted again leaves a server that names no region as it is.
+# The neutral time server: a fresh install wants it; a file whose second server is regional, set
+# while it is wanted, becomes one line naming Apple's neutral server; with the fix off the file is
+# back byte for byte (three-way: the setting still held the fix's value); the file as the check
+# found it is put back with the fix off, and the fix wanted again leaves a file that names no
+# region as it is.
 z3_lan_time_server() {
-  local bad=0 with without kept=true
-  lan_time_before="$(lan_time_server)"
-  [ -n "$lan_time_before" ] || { echo "the time server could not be read"; return 1; }
+  local bad=0 with without kept=true start regional regional_sum
+  start="$(mktemp -t zc-ntp-start)"
+  sudo -n cat "$lan_ntp_file" > "$start" 2>/dev/null || { echo "the time servers' file could not be read"; return 1; }
   helper_status "$data/z3-status-lan-time-0.json" || { echo "the helper did not answer admin status"; return 1; }
   status_says "$data/z3-status-lan-time-0.json" "s.get('fixes', {}).get('neutralTimeServer') in ('applied', 'pending')" \
     || { echo "a fresh install does not want the neutral time server"; bad=1; }
   with="$(lan_fixes_with "$data/z3-status-lan-time-0.json" neutralTimeServer)"
   without="$(lan_fixes_without "$data/z3-status-lan-time-0.json" neutralTimeServer)"
-  sudo -n systemsetup -setnetworktimeserver time.asia.apple.com >/dev/null 2>&1 || { echo "a regional server could not be set"; return 1; }
   # shellcheck disable=SC2086  # one fix per word
+  set_fixes $without || { echo "the fixes could not be chosen"; bad=1; }
+  regional="$(mktemp -t zc-ntp-regional)"
+  printf 'server time.apple.com\nserver time.asia.apple.com iburst\n# a line of the runner\n' > "$regional"
+  regional_sum="$(shasum -a 256 "$regional" | cut -d' ' -f1)"
+  sudo -n cp "$regional" "$lan_ntp_file" || { echo "a regional file could not be set"; return 1; }
+  # shellcheck disable=SC2086
   set_fixes $with || { echo "the fixes could not be chosen"; bad=1; }
-  lan_wait 60 time.apple.com lan_time_server || { echo "the regional server was not made the neutral one"; bad=1; }
+  lan_wait 60 "time.apple.com " lan_ntp_servers || { echo "the file with a regional second server was not made the neutral one"; bad=1; }
   # shellcheck disable=SC2086
   set_fixes $without || { echo "the fixes could not be chosen"; bad=1; }
-  lan_wait 60 time.asia.apple.com lan_time_server || { echo "the regional server was not put back with the fix off"; bad=1; }
-  sudo -n systemsetup -setnetworktimeserver "$lan_time_before" >/dev/null 2>&1 || bad=1
+  lan_wait 60 "$regional_sum" lan_ntp_sum || { echo "the file was not put back byte for byte with the fix off"; bad=1; }
+  sudo -n cp "$start" "$lan_ntp_file" || bad=1
   # shellcheck disable=SC2086
   set_fixes $with || bad=1
   sleep 5
-  # The runner's own server names no region: the fix wanted again leaves it as it is.
-  [ "$(lan_time_server)" = "$lan_time_before" ] || kept=false
-  z3_fact lanTimeServer "ok:=$([ "$bad" -eq 0 ] && echo true || echo false)" "runnerServerKept:=$kept"
+  # A file that names no region: the fix wanted again leaves it as it is.
+  if awk '$1 == "server" || $1 == "pool" { print $2 }' "$start" | grep -q -E '(^|\.)(asia|euro|[a-z][a-z])\.(pool\.ntp\.org|apple\.com)$'; then
+    kept=regional
+  elif [ "$(lan_ntp_sum)" != "$(shasum -a 256 "$start" | cut -d' ' -f1)" ]; then
+    kept=false
+  fi
+  rm -f "$start" "$regional"
+  z3_fact lanTimeServer "ok:=$([ "$bad" -eq 0 ] && echo true || echo false)" "runnerFileKept=$kept"
   [ "$bad" -eq 0 ]
 }
 
@@ -281,18 +301,19 @@ lan_left_after_uninstall() {
     echo "left: the service set up by hand"; bad=1
   fi
   if [ -n "$lan_hide_read" ] && [ "$(lan_hide_value)" != "$lan_hide_off" ]; then echo "left: HideWiFiInfo changed"; bad=1; fi
+  [ "$(lan_ntp_sum)" = "$lan_ntp_install_sum" ] || { echo "left: /etc/ntp.conf differs from before the install"; bad=1; }
   [ "$bad" -eq 0 ]
 }
 
-# lan_clean_up  On every exit, after the helper is gone: the service back to DHCP, the time server as
-# the runner had it, the anchor empty.
+# lan_clean_up  On every exit, after the helper is gone: the service back to DHCP, /etc/ntp.conf as
+# the runner had it before the install, the anchor empty.
 lan_clean_up() {
   if [ -n "$lan_lease_service" ] && [ "$(lan_method "$lan_lease_service")" != "DHCP Configuration" ]; then
     sudo -n networksetup -setdhcp "$lan_lease_service" >/dev/null 2>&1
   fi
   lan_lease_service=""
-  if [ -n "$lan_time_before" ] && [ "$(lan_time_server)" != "$lan_time_before" ]; then
-    sudo -n systemsetup -setnetworktimeserver "$lan_time_before" >/dev/null 2>&1
+  if [ "$(lan_ntp_sum)" != "$lan_ntp_install_sum" ]; then
+    sudo -n cp "$lan_ntp_install_copy" "$lan_ntp_file" >/dev/null 2>&1
   fi
   sudo -n pfctl -a "$lan_anchor" -F all >/dev/null 2>&1
   return 0

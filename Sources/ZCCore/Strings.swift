@@ -22,6 +22,8 @@ public enum StringKey: String, CaseIterable, Sendable {
     case todoNewFixesTitle, todoNewFixesText, btnTurnOnNewFixes, btnNotNow
     case envDHCPRouterOnly, envDHCPDetails, envAdviceDHCPDetails, envDHCPPinned, envDHCPPinnedNetworkDNS, envAdviceDNSFollowOn
     case envWiFiHardwareAddress, envWiFiPrivateAddress, envAdviceWiFiAddress
+    case envEstimatedCountrySame, envEstimatedCountryOther, envEstimatedCountryNoExit, envAdviceEstimatedCountry
+    case ltEstimatedCountrySame, ltEstimatedCountryOther, ltEstimatedCountryNoExit
     case envRouterPublicAnswers, envRouterPublicBlocked, envRouterPublicQuiet, envAdviceRouterPublic
     case ltDHCPRouterOnly, ltDHCPDetails, ltDHCPPinned, ltDHCPPinnedNetworkDNS, ltWiFiHardwareAddress, ltWiFiPrivateAddress
     case ltRouterPublicAnswers, ltRouterPublicBlocked, ltRouterPublicQuiet

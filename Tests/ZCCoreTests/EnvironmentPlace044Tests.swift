@@ -36,7 +36,7 @@ final class EnvironmentPlace044Tests: XCTestCase {
                        ["vpn", "ipv6", "ipv6Address", "dns", "zone", "city", "location", "automaticZone", "computerName", "sip"])
         XCTAssertEqual(Array(EnvironmentCheck.ids.dropFirst(10)), EnvironmentCheck.placeIDs)
         // 0.4.5: the Wi‑Fi address and the router's answer, before Find My (`LAN045Tests`).
-        XCTAssertEqual(EnvironmentCheck.placeIDs, ["wifiCountry", "deviceRegion", "routerMAC", "dhcp", "savedWiFi",
+        XCTAssertEqual(EnvironmentCheck.placeIDs, ["wifiCountry", "estimatedCountry", "deviceRegion", "routerMAC", "dhcp", "savedWiFi",
                                                    "wifiAddress", "routerPublic", "findMy"])
     }
 
@@ -159,23 +159,23 @@ final class EnvironmentPlace044Tests: XCTestCase {
             return nil
         }
         // 0.4.5: what the network hands out, the Wi‑Fi address and the router's answer are warnings.
-        XCTAssertEqual(shown.map(\.id), ["check.env.wifiCountry", "check.env.dhcp", "check.env.wifiAddress",
+        XCTAssertEqual(shown.map(\.id), ["check.env.wifiCountry", "check.env.estimatedCountry", "check.env.dhcp", "check.env.wifiAddress",
                                          "check.env.routerPublic", "check.env.deviceRegion", "check.env.routerMAC", "check.env.savedWiFi",
                                          "check.env.findMy"],
                        "warnings first, then what is worth knowing, Find My last")
-        XCTAssertEqual(shown.map(\.markText), ["Warning", "Warning", "Warning", "Warning", "Info", "Info", "Info", "Info"])
+        XCTAssertEqual(shown.map(\.markText), ["Warning", "Warning", "Warning", "Warning", "Warning", "Info", "Info", "Info", "Info"])
         // None of the old section's lines moved.
         let leak = try XCTUnwrap(made.sections.first { $0.id == "check.env" })
         XCTAssertFalse(leak.allRows.contains { EnvironmentCheck.placeIDs.map { "check.env." + $0 }.contains($0.id) })
         guard case .note(let summary)? = leak.rows.first else { return XCTFail("no summary") }
-        XCTAssertEqual(summary.text, "4 issues, 8 warnings", "the four warnings of the group count")
+        XCTAssertEqual(summary.text, "4 issues, 9 warnings", "the five warnings of the group count")
 
         // What passed in the group is folded under its own row.
         let clean = try checkPage("environmentClean")
         let cleanPlace = try XCTUnwrap(clean.sections.first { $0.id == "check.env.place" })
         guard case .summary(let passed)? = cleanPlace.rows.last else { return XCTFail("no passed row") }
         XCTAssertEqual(passed.id, "check.env.place.passed")
-        XCTAssertEqual(passed.label, "7 checks passed")
+        XCTAssertEqual(passed.label, "8 checks passed")
     }
 
     func testWithoutAVerifiedVPNLocationNothingOfTheGroupIsAWarning() throws {
@@ -272,6 +272,7 @@ private extension EnvironmentFacts {
         var facts = self
         facts.wifiCountryCode = nil
         facts.deviceRegion = nil
+        facts.estimatedCountry = nil
         facts.routerMACReadable = nil
         facts.dhcpNamesISP = nil
         facts.savedWiFiNetworks = nil

@@ -41,6 +41,30 @@ extension EnvironmentCheck {
         return lines
     }
 
+    /// The country countryd's cache names (`/private/var/db/com.apple.countryd/countryCodeCache.plist`,
+    /// 0444: any app reads it; 0.4.5 spike P6), from the property list as read: the first two-letter
+    /// string under a key that names a country, keys in order, nested dictionaries and arrays
+    /// included. `nil` when none: the line is left out. [unverified: the cache's keys; z3 records
+    /// their names and kinds, never a value]
+    public static func estimatedCountry(cache: Any) -> String? {
+        func walk(_ value: Any, countryKey: Bool) -> String? {
+            if let text = value as? String {
+                let code = text.trimmingCharacters(in: .whitespaces).uppercased()
+                return countryKey && FixPlan.countryCode(code) != nil ? code : nil
+            }
+            if let dictionary = value as? [String: Any] {
+                for key in dictionary.keys.sorted() {
+                    if let found = walk(dictionary[key]!, countryKey: countryKey || key.lowercased().contains("countr")) { return found }
+                }
+            }
+            if let array = value as? [Any] {
+                for item in array { if let found = walk(item, countryKey: countryKey) { return found } }
+            }
+            return nil
+        }
+        return walk(cache, countryKey: false)
+    }
+
     static func lanTitleKey(_ text: StringKey) -> StringKey? {
         switch text {
         case .envDHCPRouterOnly: return .ltDHCPRouterOnly
@@ -52,6 +76,9 @@ extension EnvironmentCheck {
         case .envRouterPublicAnswers: return .ltRouterPublicAnswers
         case .envRouterPublicBlocked: return .ltRouterPublicBlocked
         case .envRouterPublicQuiet: return .ltRouterPublicQuiet
+        case .envEstimatedCountrySame: return .ltEstimatedCountrySame
+        case .envEstimatedCountryOther: return .ltEstimatedCountryOther
+        case .envEstimatedCountryNoExit: return .ltEstimatedCountryNoExit
         default: return nil
         }
     }

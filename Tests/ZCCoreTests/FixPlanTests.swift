@@ -10,7 +10,7 @@ final class FixPlanTests: XCTestCase {
         var facts = leakyBefore045()
         // 0.4.5's readings, as they stand where nothing is to change (`LAN045Tests` has the rest).
         facts.ipconfigHideWiFiInfo = .flag(true)
-        facts.timeServer = TimeServer.neutral
+        facts.timeServer = TimeServer.ours
         return facts
     }
 

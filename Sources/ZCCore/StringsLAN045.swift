@@ -10,6 +10,22 @@ extension Strings {
     // swiftlint:disable:next cyclomatic_complexity function_body_length
     static func lan045(_ key: StringKey) -> (zh: String, en: String)? {
         switch key {
+        // The Leak Test: the country macOS worked out (countryd).
+        case .ltEstimatedCountrySame: return ("macOS 推算的所在国家与 VPN 位置一致", "macOS's country estimate matches")
+        case .ltEstimatedCountryOther: return ("macOS 推算你在另一个国家", "macOS estimates you're in another country")
+        case .ltEstimatedCountryNoExit: return ("App 能读到 macOS 推算的所在国家", "Apps can read macOS's country estimate")
+        case .envEstimatedCountrySame: return ("macOS 根据定位和附近的无线局域网推算出的国家，与 VPN 位置的国家相同。",
+                                               "The country macOS worked out from Location Services and nearby Wi‑Fi is your VPN location's.")
+        case .envEstimatedCountryOther:
+            return ("macOS 根据定位和附近的无线局域网推算出你所在的国家，并存在任何 App 都能读的地方。它与 VPN 位置的国家不同，Apple 的功能也会参考它。",
+                    "Your Mac works out which country you're in from Location Services and nearby Wi‑Fi, and keeps it where any app can read it. It differs from your VPN location's, and Apple's features go by it too.")
+        case .envEstimatedCountryNoExit:
+            return ("macOS 根据定位和附近的无线局域网推算出你所在的国家，并存在任何 App 都能读的地方。VPN 位置确认后才能比较。",
+                    "Your Mac works out which country you're in from Location Services and nearby Wi‑Fi, and keeps it where any app can read it. It can be compared once your VPN location is confirmed.")
+        case .envAdviceEstimatedCountry:
+            return ("关闭定位服务（隐私修复会关），能用有线网络时关闭无线局域网。macOS 之后不再有新的依据，但会保留上一次的结果。",
+                    "Turn off Location Services (Privacy Fixes does) and, where you can use a wired network, Wi‑Fi. macOS then has nothing new to go by, though it keeps its last result.")
+
         // Privacy Fixes: titles.
         case .fxRouterBlock: return ("阻止 App 向路由器查询公网地址", "Block apps from asking the router for your public address")
         case .fxTimeServer: return ("使用中性的时间服务器", "Use a neutral time server")
