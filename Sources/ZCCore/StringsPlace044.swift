@@ -43,8 +43,8 @@ extension Strings {
             return ("销售地区：任何 App 都能读到这台 Mac 是为哪个国家或地区生产的。暂时无法与 VPN 出口比较。",
                     "Sales region: Any app can read which country or region your Mac was made for. It can't be compared with your VPN location yet.")
         case .envAdviceDeviceRegion:
-            return ("任何 App 都能从 Mac 的硬件信息中读到它，Apple 可能据此提供或限制某些地区的功能。在“隐私加固”中开启“Mac 的地区跟随 VPN”，可让 Mac 报告 VPN 出口的地区（需要已关闭系统完整性保护）。",
-                    "Any app can read it from your Mac's hardware information, and Apple may use it for features limited to some regions. Turn on Mac's region follows the VPN in Privacy Fixes to make your Mac report your VPN location's region (needs System Integrity Protection off).")
+            return ("任何 App 都能从 Mac 的硬件信息中读到它，Apple 可能据此提供或限制某些地区的功能。ZoneCloak 无法更改它：macOS 不会载入为此所需的内核扩展。",
+                    "Any app can read it from your Mac's hardware information, and Apple may use it for features limited to some regions. ZoneCloak can't change it: macOS doesn't load the kernel extension this would need.")
 
         // What any app reads of the network.
         case .envRouterMACReadable:

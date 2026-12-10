@@ -2,11 +2,10 @@ import Foundation
 
 // The window's part of 0.4.5's region fix and saved Wi‑Fi networks.
 //
-// - "Mac's region follows the VPN" (`FixID.deviceRegionFollowsExit`): a row in Privacy Fixes, like
-//   the system DNS fix's, turned on and off with an administrator. While it waits for the user (the
-//   kernel extension needs approving, a restart, or Startup Security Utility), the row says exactly
-//   what to do, from `HelperStatus.regionKext`. The leak test's "made for another region" line
-//   offers the same "Turn On…".
+// - "Mac's region follows the VPN" (`FixID.deviceRegionFollowsExit`): withdrawn in 0.4.6
+//   (`HelperFixes.withdrawnFixes`), as macOS does not load its ad hoc signed kernel extension. It is
+//   never offered: the row is there only while a helper of 0.4.5 still has it, with "Turn Off…" and
+//   what its status says, and the leak test's "made for another region" line offers nothing.
 // - Saved Wi‑Fi networks: "Forget Networks…" on the leak test's line opens a list the helper reads
 //   (`HelperRequest.listSavedWiFi`). The names are shown there and nowhere else: the toggles' ids
 //   and actions name a place in the list, and the text form prints "Network 1" for a name
@@ -25,9 +24,11 @@ extension Page {
     /// The id of the sheet with the list of saved networks.
     static let savedWiFiSheet = "check.savedwifi"
 
-    /// The region fix is offered: the helper reports it (wanted), or reports its fixes and knows it.
+    /// The region fix has a row: only while the helper reports it wanted (a helper of 0.4.5 that
+    /// had it turned on), so that it can be turned off. Withdrawn in 0.4.6, it is never offered.
     var offersRegionFix: Bool {
-        input.fixes[.deviceRegionFollowsExit] != nil || (input.helperKnows(.deviceRegionFollowsExit) && !input.protection.fixes.isEmpty)
+        guard let status = input.fixes[.deviceRegionFollowsExit] else { return false }
+        return status != .notWanted
     }
 
     /// What to do about the kernel extension, for the row and the leak test's line; `nil` when
@@ -53,9 +54,8 @@ extension Page {
         let (mark, word, detail): (CheckLine.Mark, StringKey, StringKey)
         switch input.fixes[fix] ?? .notWanted {
         case .notWanted:
-            let action = ActionItem(id: id + ".apply", title: t(.btnTurnOnFix), action: .applyFix(fix), enabled: canAsk)
-            return .check(CheckLine(id: id, mark: .skipped, markText: t(.fsDNSOff), text: t(.fxDeviceRegion), detail: t(.fnDeviceRegionOff),
-                                    action: action))
+            // Withdrawn (0.4.6): never offered to be turned on.
+            return nil
         case .pending where kext?.needsUser == true:
             (mark, word, detail) = (.attention, .fsRegionNeedsYou, regionKextSteps(kext) ?? .fpDeviceRegion)
         case .pending:
@@ -77,8 +77,8 @@ extension Page {
         let fix = FixID.deviceRegionFollowsExit
         switch input.fixes[fix] ?? .notWanted {
         case .notWanted:
-            return (ActionItem(id: "check.env.deviceRegion.apply", title: t(.btnTurnOnFix), action: .applyFix(fix), enabled: canAsk),
-                    t(.fnDeviceRegionOff))
+            // Withdrawn (0.4.6): nothing to turn on.
+            return (nil, nil)
         case .pending, .cannotOnThisMac:
             return (nil, regionKextSteps(input.helper?.regionKext).map { t($0) })
         case .applied:

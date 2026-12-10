@@ -983,66 +983,41 @@ print(bytes.fromhex(m.group(1)).split(b"\0")[0].decode("utf-8", "replace").strip
 # region_kext_listed  Whether kmutil lists the region kext as loaded.
 region_kext_listed() { kmutil showloaded --bundle-identifier dev.lumen.region 2>/dev/null | grep -q -w -F dev.lumen.region; }
 
-# The Mac's region follows the exit (0.4.5): an opt-in fix with the app's own kext. The runners run
-# with SIP off, so the load may be allowed; one the system refuses (approval, a restart, the
-# security policy) is recorded as a fact and fails nothing.
-#  1. The kext is in the app, or the package step recorded why not (data/kext-build.txt).
-#  2. Off (the default): not in the status, no regionKext, no kext in /Library/Extensions.
-#  3. On: the helper installs and loads it, and says how the load went (regionKext).
-#  4. Loaded: the status says applied, and region-info names another region than before unless
-#     the exit's region is the runner's own (then the same, recorded).
-#  5. Off again: region-info is back as before, the kext is out of /Library/Extensions and
-#     unloaded, and the status no longer names the fix or the kext.
-#  6. The helper's log names no region.
+# The Mac's region follows the exit (0.4.5), withdrawn in 0.4.6 (`HelperFixes.withdrawnFixes`):
+# its kext is signed ad hoc, and macOS refuses to load it ("Bad code signature") even with SIP off.
+# The helper never wants it, whoever asks.
+#  1. Off: not in the status, no regionKext, no kext in /Library/Extensions.
+#  2. Asked for (as an agent of 0.4.5 still can): the request is taken, the fix is still not
+#     wanted, and no kext is installed or loaded; region-info is as before.
 # The results hold labels and booleans only, never a region.
 z3_region_fix() {
-  local bad=0 fixes_before kext_dir before after state applied=false changed=false back=false
-  kext_dir="$app/Contents/Library/Extensions/ZoneCloakRegion.kext"
-  if [ ! -d "$kext_dir" ]; then
-    if [ -f "$data/kext-build.txt" ]; then
-      z3_fact regionFix "bundled:=false" "reason=$(sed -n 's/^note=//p' "$data/kext-build.txt" | head -n 1)"
-      return 0
-    fi
-    echo "the app has no region kext and the package step recorded no reason"
-    return 1
-  fi
+  local bad=0 fixes_before before refused=false
   helper_status "$data/z3-status-region-0.json" || { echo "the helper did not answer admin status"; return 1; }
   if status_says "$data/z3-status-region-0.json" "'deviceRegionFollowsExit' in s.get('fixes', {}) or 'regionKext' in s"; then
-    echo "the status reports the region fix before anybody turned it on (it is opt-in)"
+    echo "the status reports the region fix, which is withdrawn"
     bad=1
   fi
-  [ ! -e /Library/Extensions/ZoneCloakRegion.kext ] || { echo "the region kext is installed before the fix was turned on"; bad=1; }
+  [ ! -e /Library/Extensions/ZoneCloakRegion.kext ] || { echo "the region kext is installed"; bad=1; }
   fixes_before="$(wanted_fixes "$data/z3-status-region-0.json")"
   [ -n "$fixes_before" ] || { echo "the helper's status names no fix it wants"; return 1; }
   before="$(region_info)"
 
   # shellcheck disable=SC2086  # one fix per word
-  set_fixes $fixes_before deviceRegionFollowsExit || { echo "admin set-fixes did not take the region fix"; bad=1; }
-  wait_status "s.get('regionKext') in ('loaded', 'needsApproval', 'needsRestart', 'policyForbids', 'failed')" 240 region-on \
-    || { echo "the helper did not say how the kext's load went"; bad=1; }
-  state="$(status_value "$data/z3-status-region-on.json" regionKext)"
-  if [ "$state" = loaded ]; then
-    if wait_status "s.get('fixes', {}).get('deviceRegionFollowsExit') == 'applied'" 90 region-applied; then
-      applied=true
-    else
-      echo "the kext loaded but the fix did not come to applied"
-      bad=1
-    fi
-    after="$(region_info)"
-    [ "$after" = "$before" ] || changed=true
-    region_kext_listed || { echo "the status says loaded but kmutil does not list the kext"; bad=1; }
+  set_fixes $fixes_before deviceRegionFollowsExit || { echo "admin set-fixes did not take the request"; bad=1; }
+  sleep 10
+  helper_status "$data/z3-status-region-asked.json" || { echo "the helper did not answer admin status"; bad=1; }
+  if status_says "$data/z3-status-region-asked.json" "'deviceRegionFollowsExit' not in s.get('fixes', {}) and 'regionKext' not in s"; then
+    refused=true
+  else
+    echo "the helper took the withdrawn region fix as wanted"
+    bad=1
   fi
-
+  [ ! -e /Library/Extensions/ZoneCloakRegion.kext ] || { echo "the region kext was installed"; bad=1; }
+  if region_kext_listed; then echo "the region kext is loaded"; bad=1; fi
+  [ "$(region_info)" = "$before" ] || { echo "region-info changed"; bad=1; }
   # shellcheck disable=SC2086  # one fix per word
-  set_fixes $fixes_before || { echo "admin set-fixes did not take the fix back"; bad=1; }
-  wait_status "'deviceRegionFollowsExit' not in s.get('fixes', {}) and 'regionKext' not in s" 240 region-off \
-    || { echo "the status still names the region fix or its kext after it was turned off"; bad=1; }
-  [ "$(region_info)" = "$before" ] && back=true
-  [ "$back" = true ] || { echo "region-info is not back as it was before the fix"; bad=1; }
-  [ ! -e /Library/Extensions/ZoneCloakRegion.kext ] || { echo "the region kext is still in /Library/Extensions"; bad=1; }
-  if region_kext_listed; then echo "the region kext is still loaded"; bad=1; fi
-  if [ -n "$before" ] && helper_log | grep -q -F -e "$before"; then echo "the helper's log names the region"; bad=1; fi
-  z3_fact regionFix "bundled:=true" "kext=${state:-none}" "applied:=$applied" "changed:=$changed" "back:=$back"
+  set_fixes $fixes_before || { echo "admin set-fixes did not take the fixes back"; bad=1; }
+  z3_fact regionFix "withdrawn:=true" "refused:=$refused"
   [ "$bad" -eq 0 ]
 }
 
@@ -1889,7 +1864,7 @@ check "no DNS probe goes to a server outside the tunnel" z3_no_probe_outside
 check "a VPN: a node and a client core with TUN" z3_vpn
 check "the exit is confirmed through the node and the zone follows" z3_follow
 check "the preferred languages' regions follow the exit" z3_languages
-check "the Mac's region follows the exit: the kext in the app, its load recorded, region-info back when off" z3_region_fix
+check "the Mac's region follows the exit is withdrawn: never wanted, no kext installed or loaded" z3_region_fix
 check "the protected apps run while the lock is clear" z3_running
 check "the core stops: frozen within ${freeze_limit} s" z3_freeze
 check "a protected app opened during the freeze is stopped" z3_reopen

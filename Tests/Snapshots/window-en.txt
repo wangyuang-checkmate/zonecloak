@@ -37,8 +37,6 @@ Privacy Fixes · 7 of 8 applied ›
     The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
-  [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === fresh · overview ===
 [Overview] | Apps | Time Zone | Privacy Check | Settings
@@ -92,8 +90,6 @@ Privacy Fixes · 1 of 5 applied ›
     When on, apps on your Mac can't ask your router for your public address outside the VPN, and can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it on requires an administrator password.
   [Off] Use a neutral time server  [Turn On…]
     When on, a regional network time server is replaced with Apple's general one. Turning it on requires an administrator password.
-  [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === frozen · overview ===
 [Overview (1)] | Apps | Time Zone | Privacy Check | Settings
@@ -139,8 +135,6 @@ Privacy Fixes · 7 of 8 applied ›
     The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
-  [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === thawing · overview ===
 [Overview] | Apps | Time Zone | Privacy Check | Settings
@@ -181,8 +175,6 @@ Privacy Fixes · 7 of 8 applied ›
     The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
-  [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === frozenByAgent · overview ===
 [Overview (1)] | Apps | Time Zone | Privacy Check | Settings
@@ -229,8 +221,6 @@ Privacy Fixes · 7 of 8 applied ›
     The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off… —]
     The helper set the network time server to Apple's general one instead of a regional one.
-  [Off] Mac's region follows the VPN  [Turn On… —]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === connecting · overview ===
 [Overview] | Apps | Time Zone | Privacy Check | Settings
@@ -291,8 +281,6 @@ Privacy Fixes · 7 of 8 applied ›
     The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
-  [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === needsRestart · overview ===
 [Overview (1)] | Apps | Time Zone | Privacy Check | Settings
@@ -338,8 +326,6 @@ Privacy Fixes · 7 of 8 applied ›
     The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
-  [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === confirm · overview ===
 [Overview (1)] | Apps | Time Zone | Privacy Check | Settings
@@ -385,8 +371,6 @@ Privacy Fixes · 7 of 8 applied ›
     The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
-  [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 ? Restart Google Chrome?
   The app quits and opens again. Private windows, unsent forms, downloads and calls in progress may be lost.
@@ -436,8 +420,6 @@ Privacy Fixes · 7 of 8 applied ›
     The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
-  [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === stoppedFollowing · overview ===
 [Overview (1)] | Apps | Time Zone | Privacy Check | Settings
@@ -483,8 +465,6 @@ Privacy Fixes · 7 of 8 applied ›
     The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
-  [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === manualZone · zone ===
 Overview | Apps | [Time Zone] | Privacy Check | Settings
@@ -562,8 +542,6 @@ Privacy Fixes · 7 of 8 applied ›
     The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
-  [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === notAccepted · overview ===
 [Overview] | Apps | Time Zone | Privacy Check | Settings
@@ -606,8 +584,6 @@ Privacy Fixes · 7 of 8 applied ›
     The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
-  [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === locationServices · overview ===
 [Overview (1)] | Apps | Time Zone | Privacy Check | Settings
@@ -657,8 +633,6 @@ Privacy Fixes · 6 of 8 applied ⌄
     The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
-  [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === clientLocked · overview ===
 [Overview (1)] | Apps | Time Zone | Privacy Check | Settings
@@ -705,8 +679,6 @@ Privacy Fixes · 7 of 8 applied ›
     The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
-  [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === loginNeedsApproval · overview ===
 [Overview (1)] | Apps | Time Zone | Privacy Check | Settings
@@ -750,8 +722,6 @@ Privacy Fixes · 7 of 8 applied ›
     The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
-  [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === fixes · overview ===
 [Overview] | Apps | Time Zone | Privacy Check | Settings
@@ -798,8 +768,6 @@ Privacy Fixes · 3 of 7 applied ⌄
     When on, apps on your Mac can't ask your router for your public address outside the VPN, and can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it on requires an administrator password.
   [Off] Use a neutral time server  [Turn On…]
     When on, a regional network time server is replaced with Apple's general one. Turning it on requires an administrator password.
-  [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
   [Applied] Automatic time zone off (earlier versions)
     An earlier version turned it off. It's turned back on when you uninstall ZoneCloak.
 
@@ -851,8 +819,6 @@ Privacy Fixes · 7 of 8 applied ›
     The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
-  [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === waitingForAdmin · apps ===
 Overview | [Apps] | Time Zone | Privacy Check | Settings
@@ -1082,10 +1048,9 @@ Overview | Apps | Time Zone | [Privacy Check] | Settings
 [Warning] Apps can ask your router for your public address
   Apps can ask your router for your public address outside the VPN, and it answers.
   Turn on Block apps from asking the router for your public address in Privacy Fixes, and turn off UPnP and NAT-PMP on your router.
-[Info] Mac was made for another region  [Turn On…]
+[Info] Mac was made for another region
   Your Mac was made for a country or region other than your VPN location's.
-  Any app can read it from your Mac's hardware information, and Apple may use it for features limited to some regions. Turn on Mac's region follows the VPN in Privacy Fixes to make your Mac report your VPN location's region (needs System Integrity Protection off).
-  When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
+  Any app can read it from your Mac's hardware information, and Apple may use it for features limited to some regions. ZoneCloak can't change it: macOS doesn't load the kernel extension this would need.
 [Info] Apps can read your router's address
   Any app can read your router's hardware address from your Mac. Public Wi‑Fi location databases may map it to a place.
   Running the VPN on your router avoids this.
@@ -1524,8 +1489,6 @@ Privacy Fixes · 7 of 8 applied ›
     The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
-  [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === exitNotTaken · overview ===
 [Overview (1)] | Apps | Time Zone | Privacy Check | Settings
@@ -1573,8 +1536,6 @@ Privacy Fixes · 7 of 8 applied ›
     The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
-  [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === notInstalledDevBuild · overview ===
 [Overview (1)] | Apps | Time Zone | Privacy Check | Settings
@@ -1682,8 +1643,6 @@ Privacy Fixes · 7 of 8 applied ›
     The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
-  [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === updateUpToDate · settings ===
 Overview | Apps | Time Zone | Privacy Check | [Settings]
@@ -1763,8 +1722,6 @@ Privacy Fixes · 7 of 8 applied ›
     The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
-  [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === updateWaiting · settings ===
 Overview | Apps | Time Zone | Privacy Check | [Settings]
@@ -1915,8 +1872,6 @@ Privacy Fixes · 7 of 8 applied ›
     The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
-  [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === updateRefused · overview ===
 [Overview] | Apps | Time Zone | Privacy Check | Settings
@@ -1960,8 +1915,6 @@ Privacy Fixes · 7 of 8 applied ›
     The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
-  [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === updateOffVPN · settings ===
 Overview | Apps | Time Zone | Privacy Check | [Settings]
@@ -2238,8 +2191,6 @@ Privacy Fixes · 7 of 7 applied ›
     The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
-  [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === agentJobOff · overview ===
 [Overview (1)] | Apps | Time Zone | Privacy Check | Settings
@@ -2283,8 +2234,6 @@ Privacy Fixes · 7 of 8 applied ›
     The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
-  [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === agentJobNotLoaded · overview ===
 [Overview (1)] | Apps | Time Zone | Privacy Check | Settings
@@ -2332,8 +2281,6 @@ Privacy Fixes · 7 of 8 applied ›
     The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
-  [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === agentJobHandingOver · overview ===
 [Overview] | Apps | Time Zone | Privacy Check | Settings
@@ -2374,8 +2321,6 @@ Privacy Fixes · 7 of 8 applied ›
     The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
-  [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === agentJobMissing · overview ===
 [Overview (1)] | Apps | Time Zone | Privacy Check | Settings
@@ -2423,8 +2368,6 @@ Privacy Fixes · 7 of 8 applied ›
     The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
-  [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === agentJobMissingElsewhere · overview ===
 [Overview (1)] | Apps | Time Zone | Privacy Check | Settings
@@ -2471,8 +2414,6 @@ Privacy Fixes · 7 of 8 applied ›
     The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
-  [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === dnsFollowWaiting · overview ===
 [Overview] | Apps | Time Zone | Privacy Check | Settings
@@ -2513,8 +2454,6 @@ Privacy Fixes · 7 of 9 applied ›
     The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
-  [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === dnsFollowInEffect · overview ===
 [Overview] | Apps | Time Zone | Privacy Check | Settings
@@ -2555,8 +2494,6 @@ Privacy Fixes · 8 of 9 applied ›
     The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
-  [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === dnsFollowRestored · overview ===
 [Overview] | Apps | Time Zone | Privacy Check | Settings
@@ -2597,8 +2534,6 @@ Privacy Fixes · 7 of 9 applied ›
     The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
-  [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === newFixesOffer · overview ===
 [Overview] | Apps | Time Zone | Privacy Check | Settings
@@ -2644,8 +2579,6 @@ Privacy Fixes · 5 of 6 applied ›
     When on, apps on your Mac can't ask your router for your public address outside the VPN, and can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it on requires an administrator password.
   [Off] Use a neutral time server  [Turn On…]
     When on, a regional network time server is replaced with Apple's general one. Turning it on requires an administrator password.
-  [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === localNetworkPinned · overview ===
 [Overview] | Apps | Time Zone | Privacy Check | Settings
@@ -2686,8 +2619,6 @@ Privacy Fixes · 8 of 9 applied ›
     The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
-  [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
 
 === configured · apps ===
 Overview | [Apps] | Time Zone | Privacy Check | Settings

@@ -463,25 +463,53 @@ final class WorkA045Tests: XCTestCase {
 
     private func t(_ key: StringKey) -> String { Strings.text(key, .en) }
 
-    func testTheRegionRowIsOfferedOffToAHelperThatKnowsItAndTurnsOnWithAnAdministrator() throws {
-        let off = try XCTUnwrap(fixRow(windowInput(nil)))
-        XCTAssertEqual(off.mark, .skipped)
-        XCTAssertEqual(off.text, "Mac's region follows the VPN")
-        XCTAssertEqual(off.action?.action, .applyFix(region))
-        XCTAssertNil(fixRow(windowInput(nil, version: "0.4.4")), "a 0.4.4 helper refuses the fix it does not know")
+    /// 0.4.6: the region fix is withdrawn (`HelperFixes.withdrawnFixes`). No row offers it, the
+    /// window never asks for it, and a helper of 0.4.5 that still has it shows the row with
+    /// "Turn Off…" only.
+    func testTheWithdrawnRegionFixIsNeverOfferedAndAHelperThatHasItCanTurnItOff() throws {
+        XCTAssertNil(fixRow(windowInput(nil)), "off: no row, nothing to turn on")
+        XCTAssertNil(fixRow(windowInput(nil, version: "0.4.4")))
+        XCTAssertNil(fixRow(windowInput(.notWanted)))
         var ui = WindowUIState()
-        let effects = WindowModel.reduce(&ui, .applyFix(region), input: windowInput(nil))
-        guard case .adminRequest(.applyFixes(let fixes))? = effects.first else { return XCTFail("\(effects)") }
-        XCTAssertTrue(fixes.contains(region))
-        XCTAssertFalse(fixes.contains(.systemDNSFollowsVPN), "the other opt-in fix stays off")
-        var old = WindowUIState()
-        XCTAssertEqual(WindowModel.reduce(&old, .applyFix(region), input: windowInput(nil, version: "0.4.4")), [])
-        // Turning off sends the set without it.
+        XCTAssertEqual(WindowModel.reduce(&ui, .applyFix(region), input: windowInput(nil)), [], "never asked for")
+        XCTAssertEqual(WindowModel.reduce(&ui, .applyFix(region), input: windowInput(.pending)), [])
+        // A helper that has it (0.4.5): the row, to turn it off; the set goes without it.
+        let on = try XCTUnwrap(fixRow(windowInput(.pending, kext: .failed)))
+        XCTAssertEqual(on.text, "Mac's region follows the VPN")
+        XCTAssertEqual(on.action?.action, .unapplyFix(region))
         var offUI = WindowUIState()
         guard case .adminRequest(.applyFixes(let kept))? = WindowModel.reduce(&offUI, .unapplyFix(region), input: windowInput(.applied)).first
         else { return XCTFail() }
         XCTAssertFalse(kept.contains(region))
         XCTAssertTrue(offUI.fixTurningOff)
+        // Turning on another fix never adds it, and keeps it only while the helper has it.
+        guard case .adminRequest(.applyFixes(let others))? = WindowModel.reduce(&ui, .applyFix(.systemDNSFollowsVPN), input: windowInput(nil)).first
+        else { return XCTFail() }
+        XCTAssertFalse(others.contains(region))
+    }
+
+    /// A helper of 0.4.6 never wants the region fix: not when asked (an agent of 0.4.5 still can),
+    /// and not when its state file, written by 0.4.5, names it. The fix's own looks then take back
+    /// what it changed (`testTurnedOffTheValuesGoBackTheKextGoesAndThenTheRecord`).
+    func testTheHelperNeverWantsTheWithdrawnRegionFix() throws {
+        XCTAssertEqual(HelperFixes.withdrawnFixes, [region])
+        var state = HelperFixState.initial
+        state.setWanted(HelperFixes.defaultFixes + [region])
+        XCTAssertFalse(state.isWanted(region))
+        XCTAssertEqual(Set(state.wanted), Set(HelperFixes.defaultFixes))
+        XCTAssertNil(state.report[region], "off the wire: never wanted")
+        let file = #"{"wanted":["locationServicesOff","deviceRegionFollowsExit"],"status":{"locationServicesOff":"applied","deviceRegionFollowsExit":"pending"}}"#
+        let read = try JSONDecoder().decode(HelperFixState.self, from: Data(file.utf8))
+        XCTAssertEqual(read.wanted, [.locationServicesOff])
+        XCTAssertNil(read.status[region])
+        XCTAssertNil(read.report[region])
+        let written = String(decoding: try JSONEncoder().encode(read), as: UTF8.self)
+        XCTAssertFalse(written.contains("deviceRegionFollowsExit"), "not kept as a fix of a later version either: \(written)")
+        // Not wanted, on record and installed: the kext comes out, then the record goes.
+        let entry = DeviceRegionEntry(original: "CH/A", kextInstalledBefore: false, at: 1)
+        let input = DeviceRegionInput(now: 10, wanted: read.isWanted(region), protectionEnabled: true, bundled: true, installed: true,
+                                      loaded: false, readable: true, current: "CH/A", exitCountry: "JP", entry: entry)
+        XCTAssertEqual(DeviceRegion.decide(input, memory: DeviceRegionMemory()).steps, [.remove])
     }
 
     func testTheRowSaysWhatToDoForEachStateOfTheKext() throws {
@@ -510,15 +538,16 @@ final class WorkA045Tests: XCTestCase {
         }.first
     }
 
-    func testTheLeakTestOffersTheFixOnTheRegionLine() throws {
+    func testTheLeakTestOffersNothingOnTheRegionLineAndTheStepsWhileAHelperHasIt() throws {
         var facts = S.environmentFound
         facts.deviceRegion = "CH/A"
         var made = windowInput(nil)
         made.environment = .finished(facts)
         made.exitCountry = "JP"
         let off = try XCTUnwrap(checkLine(made, "check.env.deviceRegion"))
-        XCTAssertEqual(off.action?.action, .applyFix(region))
-        XCTAssertEqual(off.action?.title, "Turn On…")
+        XCTAssertNil(off.action, "withdrawn in 0.4.6: nothing to turn on")
+        XCTAssertFalse(off.detail?.contains(t(.fnDeviceRegionOff)) == true)
+        XCTAssertFalse(off.detail?.contains("Turn on") == true, off.detail ?? "")
         var waiting = windowInput(.pending, kext: .needsApproval)
         waiting.environment = .finished(facts)
         waiting.exitCountry = "JP"

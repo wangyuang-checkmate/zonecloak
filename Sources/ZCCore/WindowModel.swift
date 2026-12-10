@@ -362,6 +362,8 @@ public enum WindowModel {
         case .applyFix(let fix):
             // 0.4.5: a fix goes only to a helper that knows it (`FixVersions.helperKnows`).
             guard Page.helperFixes.contains(fix), Page(input: input, ui: ui).helperKnows(fix) else { return [] }
+            // 0.4.6: a withdrawn fix is never asked for (`HelperFixes.withdrawnFixes`).
+            guard !HelperFixes.withdrawnFixes.contains(fix) else { return [] }
             // Every fix wanted so far stays wanted: the request names the whole set.
             let kept: Set<FixStatus> = [.applied, .pending, .cannotOnThisMac]
             let wanted = Page.helperFixes.filter { $0 == fix || input.protection.fixes[$0].map(kept.contains) == true }

@@ -627,7 +627,8 @@ final class WindowPages03Tests: XCTestCase {
             // installs get are off here too (an updated Mac): offered, not counted either.
             "overview.fixes.systemDNSFollowsVPN", "overview.fixes.localNetworkDetailsHidden",
             "overview.fixes.routerAddressQueriesBlocked", "overview.fixes.neutralTimeServer",
-            "overview.fixes.deviceRegionFollowsExit", "overview.fixes.automaticZoneOff",
+            // The region fix (0.4.5) is withdrawn in 0.4.6: no row while the helper does not have it.
+            "overview.fixes.automaticZoneOff",
         ])
         XCTAssertEqual(lines["overview.fixes.routerAddressQueriesBlocked"]?.mark, .skipped)
         XCTAssertEqual(lines["overview.fixes.neutralTimeServer"]?.action?.action, .applyFix(.neutralTimeServer))

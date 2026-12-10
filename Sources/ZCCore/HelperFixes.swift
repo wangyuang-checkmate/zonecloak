@@ -89,7 +89,10 @@ public struct HelperFixState: Equatable, Codable, Sendable, CustomStringConverti
     }
 
     public mutating func setWanted(_ fixes: [FixID]) {
-        let set = Set(fixes)
+        // A withdrawn fix (`HelperFixes.withdrawnFixes`) is never wanted: not when an
+        // administrator (or an older agent) asks for it, and not when a state file of an earlier
+        // version names it. What it changed is then taken back by its own looks.
+        let set = Set(fixes).subtracting(HelperFixes.withdrawnFixes)
         // The status goes with the fix; whether it was ever seen to take is still needed to take
         // it back. No status says nothing new: a restore says twice that nothing is wanted.
         if !set.contains(.locationServicesOff), let stood = status[.locationServicesOff] {
@@ -449,6 +452,14 @@ public enum HelperFixes {
     /// a network that dislikes it, and the region fix (0.4.5) loads a kernel extension and needs SIP
     /// off: chosen, never given.
     public static let optInFixes: Set<FixID> = [.systemDNSFollowsVPN, .localNetworkDetailsHidden, .deviceRegionFollowsExit]
+    /// Fixes no longer offered (0.4.6): never wanted (`HelperFixState.setWanted` drops them, from a
+    /// request and from the state file), so the helper only takes back what they changed. The
+    /// region fix (0.4.5) needs ZoneCloak's kernel extension, which is signed ad hoc: macOS refuses
+    /// to load it ("Authenticating extension failed: Bad code signature", seen on an Apple Silicon
+    /// Mac with SIP off, Reduced Security and the extension allowed), so it could never take.
+    /// It stays in `helperFixes` and `turnOffable`: a 0.4.5 helper that still has it is turned off
+    /// from its row, and a restore still goes over it.
+    public static let withdrawnFixes: Set<FixID> = [.deviceRegionFollowsExit]
     /// The fixes a fresh helper wants (`HelperFixState.initial`). The two new ones of 0.4.5 that
     /// cannot cut the Mac off are among them; a helper updated from 0.4.4 keeps the choice it had
     /// (its state file), and the window offers them (`recommendedNew`).
