@@ -1182,9 +1182,10 @@ Overview | Apps | Time Zone | [Privacy Check] | Settings
 [Warning] A root certificate was added
   A root certificate that you or someone else added is installed. It can see encrypted traffic that passes through it, and may reveal your company or region.
   Check the certificates in the System and login keychains in Keychain Access, and delete those you no longer need. On a company Mac, ask your administrator first.
-[Warning] A browser remembers another country
+[Warning] A browser remembers another country  [Reset Chrome's Country… —]
   A browser remembers another country, and websites may go by it.
   Once Chrome is closed, the country it remembers can be reset; it works it out again the next time it opens over the VPN. Firefox's search region can be changed at browser.search.region in about:config.
+  Quit Chrome first to reset the country it remembers.
 [Info] Mac was made for another region  [Turn On…]
   Your Mac was made for a country or region other than your VPN location's.
   Any app can read it from your Mac's hardware information, and Apple may use it for features limited to some regions. Turn on Mac's region follows the VPN in Privacy Fixes to make your Mac report your VPN location's region (needs System Integrity Protection off).

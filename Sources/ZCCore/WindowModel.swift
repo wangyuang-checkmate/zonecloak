@@ -214,7 +214,9 @@ public enum WindowModel {
     public static func needsAdministrator(_ action: WindowAction, pending: WindowAction? = nil) -> Bool {
         switch action {
         case .setEnabled, .protect, .unprotect, .setFreezeChildren, .setManualZone, .followExit, .applyFix, .unapplyFix, .protectPicked,
-             .forgetSavedWiFi, .applyRecommendedFixes:
+             .forgetSavedWiFi, .applyRecommendedFixes, .pauseTunnelGuard, .resetBrowserCountry:
+            // 0.4.6: the tunnel guard's pause and the browser-country reset are an administrator's
+            // too: a click in the window sends them, never `debug press`.
             return true
         case .confirm:
             return pending.map { needsAdministrator($0) } ?? false
@@ -387,6 +389,12 @@ public enum WindowModel {
             let request = AdminRequest.pauseTunnelGuard(minutes: minutes)
             guard (0...TunnelGuard.maxPauseMinutes).contains(minutes),
                   FixVersions.helperKnowsRequest(request, version: input.helperVersion) else { return [] }
+            return admin(request)
+        case .resetBrowserCountry(let browser):
+            // 0.4.6: only while Chrome is seen closed (it writes its Local State when it quits),
+            // and only to a helper that knows the request; the helper looks again.
+            let request = AdminRequest.resetBrowserCountry(browser)
+            guard input.chromeRunning == false, FixVersions.helperKnowsRequest(request, version: input.helperVersion) else { return [] }
             return admin(request)
 
         case .pick(let app, let path, let on):

@@ -184,6 +184,9 @@ public struct WindowInput03: Sendable {
     }
     /// 0.4.5: the user put the offer of the new fixes away ("Not Now", `AgentState.newFixesDeclined`).
     public var newFixesDeclined = false
+    /// 0.4.6: whether Chrome runs as the user, as the agent last saw it (`NSRunningApplication`):
+    /// its remembered country is reset only while it is closed (`false`); `nil` is not known.
+    public var chromeRunning: Bool?
 
     public init(protection: ProtectionSnapshot, helper: HelperStatus?, client: ClientObservation? = nil, dnsFakeIP: Bool? = nil,
                 exitEvidence: ExitProposalSubmission.Evidence? = nil, agentFixes: [FixID: FixStatus] = [:],

@@ -28,6 +28,10 @@ if arguments.first == "probe-coalitions" {
 if arguments.first == "probe-routes" {
     ProbeRoutes.run(arguments)
 }
+// 0.4.6: Chrome's remembered country, for the root helper, which runs it as the user.
+if arguments.first == BrowserPrefs.subcommand {
+    BrowserPrefsCommand.run(arguments)
+}
 
 if arguments.isEmpty && isatty(STDIN_FILENO) == 0 {
     // Top-level code runs on the main thread; say so, so that the main-actor types can be used.

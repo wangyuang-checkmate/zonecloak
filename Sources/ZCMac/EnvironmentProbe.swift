@@ -29,7 +29,7 @@ public enum EnvironmentProbe {
         let servers = resolver.map { $0.servers } ?? dnsServers()
         let bound = resolver?.boundInterface.map { EnvironmentParse.path(ofInterface: $0) }
         let automatic = automaticZone()
-        return EnvironmentFacts(
+        var facts = EnvironmentFacts(
             os: "\(SystemFacts.osVersionText()) (\(SystemFacts.osBuild()))",
             sip: SystemFacts.sip(),
             systemZone: system,
@@ -56,6 +56,10 @@ public enum EnvironmentProbe {
                 return (kind == .physical || kind == .unknown) && EnvironmentParse.isRoutableIPv4(entry.address)
             },
             computerNameLooksPersonal: computerNameLooksPersonal())
+        // 0.4.6: a router advertising on a physical network whose IPv6 is on (spec §2.3): the
+        // Leak Test's line, and the helper's IPv6 fix (`HelperEnvironment`), read the same way.
+        facts.ipv6RouterAdvertised = EnvironmentProbe046.routerAdvertised()
+        return facts
     }
 
     // MARK: The zone and what the system keeps about the place

@@ -53,7 +53,17 @@ final class AgentWindow {
         // offer to turn the new fixes on stays away once declined.
         input.helperVersion = agent.version
         input.newFixesDeclined = agent.state.newFixesDeclined
+        // 0.4.6: Chrome's remembered country is reset only while Chrome is closed.
+        input.chromeRunning = AgentWindow.chromeRunning()
         return input
+    }
+
+    /// Chrome's bundle identifier: it writes its Local State when it quits (`BrowserPrefs`).
+    static let chromeBundleID = "com.google.Chrome"
+
+    /// Whether Chrome runs in this user's session, as LaunchServices lists it.
+    static func chromeRunning() -> Bool {
+        !NSRunningApplication.runningApplications(withBundleIdentifier: chromeBundleID).isEmpty
     }
 
     /// The self-test as the window shows it. The helper's verdicts come in its answer to the
@@ -80,6 +90,9 @@ final class AgentWindow {
         func reply(_ value: WindowAnswer) { MainActor.assumeIsolated { answer(value) } }
         switch effect {
         case .adminRequest(let request):
+            // 0.4.6: Chrome's country reset is refused here while Chrome runs (the window offered
+            // it while Chrome was closed; it may have opened since); the helper looks again.
+            if case .resetBrowserCountry = request, AgentWindow.chromeRunning() { return answer(.refused) }
             agent.admin(request) { helperReply in
                 switch helperReply {
                 case .accepted?, .status?: reply(.done)
