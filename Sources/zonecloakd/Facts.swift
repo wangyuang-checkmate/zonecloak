@@ -73,6 +73,10 @@ extension Helper {
                 if !self.routerBlockLooked || self.events?.signature != self.routerBlockLookedAt {
                     self.considerRouterBlock("a change of the network")
                 }
+                // 0.4.6: the tunnel guard at every reading (the tunnel gone takes it back, its
+                // confirmation window is judged), and Wi-Fi off (the wired network).
+                self.considerTunnelGuard("a reading of the network")
+                self.considerWiFiPower("a reading of the network")
                 if self.factsAgain {
                     self.factsAgain = false
                     self.refreshFacts("again")

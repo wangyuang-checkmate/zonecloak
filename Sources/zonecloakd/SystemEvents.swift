@@ -213,6 +213,9 @@ final class SystemEvents {
             if count < 0 && errno == ENOBUFS { moved = true; continue }
             break
         }
+        // 0.4.6: the tunnel guard looks at once (a tunnel that went down takes the block back
+        // without waiting for the routes to settle); it reads the route itself.
+        if moved { helper.considerTunnelGuard("the routes changed") }
         guard moved, !routeReadingPending else { return }
         routeReadingPending = true
         let uptime = ProcessInfo.processInfo.systemUptime
