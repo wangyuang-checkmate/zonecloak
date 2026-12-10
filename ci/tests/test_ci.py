@@ -5576,7 +5576,8 @@ PY
             re.search(r"(?m)^priv_smb_seen_readings=.*$", self.priv).group(0),
             re.search(r"(?m)^priv_smb_seen_pid=.*$", self.priv).group(0))
         names = ("priv_smb_as", "priv_smb_checkable", "priv_smb_form", "priv_smb_label", "priv_smb_after_uninstall",
-                 "priv_smb_seen_after_uninstall", "priv_smb_seen_start", "priv_smb_seen_last", "priv_left_after_uninstall")
+                 "priv_smb_seen_after_uninstall", "priv_smb_seen_now", "priv_smb_seen_start", "priv_smb_seen_last",
+                 "priv_left_after_uninstall")
         return self.bash(*stubs + tuple(self.function(self.priv, name) for name in names) + tuple(events) +
                          (("priv_smb_seen_start",) if started else ()) + ('priv_left_after_uninstall; echo "RC=$?"',))
 
@@ -5593,24 +5594,32 @@ PY
         out = self.uninstalled(self.WRITTEN, events=('later 6 NetBIOSName "value:Jane-Appleseeds"',
                                                      'later 6 ServerDescription "value:Jane Appleseed\'s MacBook Pro (2)"'))
         self.assertIn("FACT privSMB phase=uninstalled netBIOSName=fieldName serverDescription=fieldName onRecord:=true", out)
-        self.assertEqual(seen(out, "netBIOSName"), ["written"] * 6 + ["fieldName"] * 5)
-        self.assertEqual(seen(out, "serverDescription"), ["written"] * 6 + ["fieldName"] * 5)
+        self.assertEqual(seen(out, "netBIOSName"), ["written"] * 6 + ["fieldName"] * 6)
+        self.assertEqual(seen(out, "serverDescription"), ["written"] * 6 + ["fieldName"] * 6)
         self.assertIn("RC=1", out)
         self.assertIn("left: the SMB names are not the originals on record", out)
         # Never written: netbiosd's derivation throughout.
         out = self.uninstalled(("value:Jane-Appleseeds", "value:Jane Appleseed's MacBook Pro (2)"))
-        self.assertEqual(seen(out, "netBIOSName"), ["fieldName"] * 11)
+        self.assertEqual(seen(out, "netBIOSName"), ["fieldName"] * 12)
         self.assertIn("RC=1", out)
         # Written late, and staying: the last reading passes, the sequence shows the way there.
         out = self.uninstalled(self.HELPER_FORMS, events=('later 3 NetBIOSName "%s"' % self.WRITTEN[0],
                                                          'later 4 ServerDescription "%s"' % self.WRITTEN[1]))
         self.assertIn("netBIOSName=written serverDescription=written onRecord:=true", out)
-        self.assertEqual(seen(out, "netBIOSName"), ["unchanged"] * 3 + ["written"] * 8)
-        self.assertEqual(seen(out, "serverDescription"), ["unchanged"] * 4 + ["written"] * 7)
+        self.assertEqual(seen(out, "netBIOSName"), ["unchanged"] * 3 + ["written"] * 9)
+        self.assertEqual(seen(out, "serverDescription"), ["unchanged"] * 4 + ["written"] * 8)
         self.assertIn("RC=0", out)
+        # Review of round 7: overwritten after the sampler's last reading, before this check: the
+        # reading taken at the check is the one judged.
+        out = self.uninstalled(self.WRITTEN, events=(
+            'eval "orig_$(declare -f priv_smb_seen_after_uninstall)"',
+            'priv_smb_seen_after_uninstall() { orig_priv_smb_seen_after_uninstall; echo "value:Jane-Appleseeds" >"$world/smb-NetBIOSName"; }'))
+        self.assertEqual(seen(out, "netBIOSName"), ["written"] * 11 + ["fieldName"])
+        self.assertIn("netBIOSName=fieldName serverDescription=written onRecord:=true", out)
+        self.assertIn("RC=1", out)
         # Nothing on record: the sequence is recorded all the same, and it is not checkable.
         out = self.uninstalled(self.WRITTEN, on_record=False)
-        self.assertEqual(seen(out, "netBIOSName"), ["written"] * 11)
+        self.assertEqual(seen(out, "netBIOSName"), ["written"] * 12)
         self.assertIn("onRecord:=false", out)
         self.assertIn("RC=1", out)
         # Labels only: nothing of the values in the facts.
@@ -5648,14 +5657,15 @@ PY
         # written values first, and the last reading fails it.
         out = self.uninstalled(self.WRITTEN, started=True, events=('later 3 NetBIOSName "value:Jane-Appleseeds"',
                                                                   'later 3 ServerDescription "value:Jane Appleseed\'s MacBook Pro"'))
-        self.assertIn("netBIOSNameSeen=" + ",".join(["written"] * 3 + ["fieldName"] * 8) + " ", out)
-        self.assertIn("serverDescriptionSeen=" + ",".join(["written"] * 3 + ["pristine"] * 8), out)
+        self.assertIn("netBIOSNameSeen=" + ",".join(["written"] * 3 + ["fieldName"] * 9) + " ", out)
+        self.assertIn("serverDescriptionSeen=" + ",".join(["written"] * 3 + ["pristine"] * 9), out)
         self.assertIn("netBIOSName=fieldName serverDescription=pristine onRecord:=true", out)
         self.assertIn("RC=1", out)
-        # Started, written late and staying: passes, and the readings are not taken twice.
+        # Started, written late and staying: passes; the sampler's readings are not taken twice
+        # (11 of them, plus the one at the check).
         out = self.uninstalled(self.HELPER_FORMS, started=True, events=('later 2 NetBIOSName "%s"' % self.WRITTEN[0],
                                                                        'later 2 ServerDescription "%s"' % self.WRITTEN[1]))
-        self.assertIn("netBIOSNameSeen=" + ",".join(["unchanged"] * 2 + ["written"] * 9) + " ", out)
+        self.assertIn("netBIOSNameSeen=" + ",".join(["unchanged"] * 2 + ["written"] * 10) + " ", out)
         self.assertIn("RC=0", out)
         # No SMB check ran: nothing started.
         self.assertIn('[ -n "$priv_smb_on_record$priv_smb_read$priv_smb_written" ] || return 0', start)

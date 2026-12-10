@@ -275,8 +275,9 @@ final class MacFix046R7Tests: XCTestCase {
         // Both followed, but not for long enough.
         XCTAssertEqual(settled([reading(101, "MACBOOK-PRO", "MacBook Pro"), reading(102, "ANNAS-MACBOOK-P", "Anna's MacBook Pro"),
                                 reading(104, "ANNAS-MACBOOK-P", "Anna's MacBook Pro")]), .wait)
-        XCTAssertEqual(settled([reading(102, "ANNAS-MACBOOK-P", "Anna's MacBook Pro"), reading(103, "ANNAS-MACBOOK-P", "Anna's MacBook Pro"),
-                                reading(105, "ANNAS-MACBOOK-P", "Anna's MacBook Pro")]), .settled)
+        XCTAssertEqual(settled([reading(101, "MACBOOK-PRO", "MacBook Pro"), reading(102, "ANNAS-MACBOOK-P", "Anna's MacBook Pro"),
+                                reading(103, "ANNAS-MACBOOK-P", "Anna's MacBook Pro"), reading(105, "ANNAS-MACBOOK-P", "Anna's MacBook Pro")]),
+                       .settled)
         // A change in between: steady only from it on.
         XCTAssertEqual(settled([reading(102, "ANNAS-MACBOOK-P", "MacBook Pro x"), reading(104, "ANNAS-MACBOOK-P", "Anna's MacBook Pro"),
                                 reading(106, "ANNAS-MACBOOK-P", "Anna's MacBook Pro")]), .wait)
@@ -286,7 +287,8 @@ final class MacFix046R7Tests: XCTestCase {
         XCTAssertEqual(settled([reading(101, "MACBOOK-PRO-2", "Anna's MacBook Pro"), reading(110, "MACBOOK-PRO-2", "Anna's MacBook Pro")]),
                        .wait)
         // Keys not set: nothing of the generic name's.
-        XCTAssertEqual(settled([reading(101, nil, nil), reading(104, nil, nil)]), .settled)
+        XCTAssertEqual(settled([reading(101, nil, nil), reading(104, nil, nil)]), .wait, "netbiosd not seen to act yet")
+        XCTAssertEqual(settled([reading(101, nil, nil), reading(110, nil, nil)]), .settled)
         // Unreadable: no judgement.
         XCTAssertEqual(settled([HelperFixes.NetbiosdReading(at: 101, names: nil), HelperFixes.NetbiosdReading(at: 104, names: nil)]), .wait)
         // Bounded.
@@ -296,6 +298,22 @@ final class MacFix046R7Tests: XCTestCase {
         XCTAssertEqual(settled([reading(101, "MACBOOK-PRO", "MacBook Pro"), reading(start + 14.9, "MACBOOK-PRO", "MacBook Pro")]), .wait)
         XCTAssertEqual(settled([reading(110, "ANNAS-MACBOOK-P", "A"), reading(start + 20, "ANNAS-MACBOOK-P", "A")]), .settled,
                        "settled wins at the bound")
+    }
+
+    /// Review of round 7: keys that read as non-generic from the first reading on (an original that
+    /// held while the names were generic: the fix's SMB write failed, or the stop wrote it back) are
+    /// not settled before netbiosd was seen to act or had all of `netbiosdFollow`, as its follow of
+    /// the restored names may still write over them.
+    func testKeysThatNeverChangedWaitForNetbiosdsWholeFollow() {
+        let start = 100.0
+        func settled(_ readings: [HelperFixes.NetbiosdReading]) -> HelperFixes.NetbiosdWait {
+            HelperFixes.netbiosdSettled(readings: readings, generic: "MacBook Pro", start: start)
+        }
+        let held = (1...5).map { reading(100 + Double($0), "OFFICE-PC", "Files") }
+        XCTAssertEqual(settled(held), .wait, "five seconds of the original: netbiosd may not have followed yet")
+        XCTAssertEqual(settled(held + [reading(start + HelperFixes.netbiosdFollow, "OFFICE-PC", "Files")]), .settled)
+        XCTAssertEqual(settled(held + [reading(107, "ANNAS-MACBOOK-P", "Files"), reading(110, "ANNAS-MACBOOK-P", "Files")]), .settled,
+                       "seen to act, then steady")
     }
 
     /// The restore waits for netbiosd whenever a name goes back while an SMB key is on record, not

@@ -136,16 +136,24 @@ extension HelperFixes {
 
     /// Whether netbiosd is done following the restored names (round 7): every key that is set has
     /// left the generic name's forms (`FixPlan.isSMBOurs`), and the last reading agrees with every
-    /// one back to one at least `netbiosdSteady` older. Round 6 judged at the first reading that
+    /// one back to one at least `netbiosdSteady` older, and netbiosd was seen to change a key or had
+    /// all of `netbiosdFollow` since `start`. Round 6 judged at the first reading that
     /// was not all generic, and netbiosd, which follows in more than one step, wrote over the
     /// restore after it. Out of time at `netbiosdRestoreWait` after `start` unless settled.
     public static func netbiosdSettled(readings: [NetbiosdReading], generic: String, start: Double) -> NetbiosdWait {
         guard let last = readings.last else { return .wait }
         if let names = last.names,
            ![names.netBIOSName, names.serverDescription].compactMap({ $0 }).contains(where: { FixPlan.isSMBOurs($0, generic: generic) }) {
-            for reading in readings.reversed() {
-                guard reading.names == names else { break }
-                if last.at - reading.at >= netbiosdSteady { return .settled }
+            // netbiosd must have been seen to act (a reading differs from the first one), or have had
+            // all of `netbiosdFollow` since `start`: keys that read as non-generic from the first
+            // reading on (an original that held while the names were generic) may still be written
+            // over by its follow (review of round 7).
+            let acted = readings.contains { $0.names != readings.first?.names }
+            if acted || last.at - start >= netbiosdFollow {
+                for reading in readings.reversed() {
+                    guard reading.names == names else { break }
+                    if last.at - reading.at >= netbiosdSteady { return .settled }
+                }
             }
         }
         return last.at - start >= netbiosdRestoreWait ? .outOfTime : .wait

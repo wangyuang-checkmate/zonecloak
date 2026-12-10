@@ -1299,7 +1299,7 @@ priv_left_after_uninstall() {
   # netbiosd follows the names the uninstaller restores (run 8392880c), and may do so after the
   # helper wrote the recorded originals over its derivation (run f4256be5): both keys are read
   # every 2 s for 20 s from the uninstaller's end (priv_smb_seen_start; here, where it was not
-  # started), the sequence of labels recorded, and the last reading judged.
+  # started), the sequence of labels recorded; one more reading at this check ends it and is judged.
   if [ -n "$priv_smb_on_record$priv_smb_read$priv_smb_written" ]; then
     if [ -n "$priv_smb_seen_pid" ]; then
       wait "$priv_smb_seen_pid" 2>/dev/null
@@ -1307,6 +1307,9 @@ priv_left_after_uninstall() {
     else
       priv_smb_seen_after_uninstall
     fi
+    # One more reading of each key now, appended, so that the reading judged is the keys as they
+    # are at this check, not the sampler's last one (review of round 7).
+    priv_smb_seen_now
     nb="$(priv_smb_seen_last NetBIOSName)"
     sd="$(priv_smb_seen_last ServerDescription)"
     nb_seen="$(cat "$work/priv-smb-seen-NetBIOSName" 2>/dev/null)"
@@ -1346,6 +1349,15 @@ priv_smb_seen_after_uninstall() {
       printf '%s\n' "${seen:+$seen,}$(priv_smb_after_uninstall "$key")" >"$work/priv-smb-seen-$key"
     done
     readings=$((readings + 1))
+  done
+}
+
+# priv_smb_seen_now  One more reading of each key, appended to $work/priv-smb-seen-<key>.
+priv_smb_seen_now() {
+  local key seen
+  for key in NetBIOSName ServerDescription; do
+    seen="$(cat "$work/priv-smb-seen-$key" 2>/dev/null)"
+    printf '%s\n' "${seen:+$seen,}$(priv_smb_after_uninstall "$key")" >"$work/priv-smb-seen-$key"
   done
 }
 
