@@ -465,7 +465,7 @@ extension Helper {
     private func restoreRouterBlock() -> String {
         let token: String? = core.sync { record.originals.routerBlock?.token }
         let flushed = PFControl.flush()
-        let released = token.map(PFControl.release) ?? true
+        let released = token.map { PFControl.release($0) } ?? true
         let after = PFControl.read()
         let empty = after.block.anchorInterfaces?.isEmpty == true
         let tokenGone = token.map { after.block.tokens?.contains($0) == false } ?? true
