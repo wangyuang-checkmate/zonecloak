@@ -44,6 +44,7 @@ extension Page {
         case .neutralTimeServer: return .fnTimeServerOff
         case .localNetworkDetailsHidden: return .fnLeasePinOff
         case .systemDNSFollowsVPN: return .fnDNSFollowOff
+        case .browserWebRTCPolicy: return .fnBrowserWebRTCOff
         case .locationServicesOff, .automaticZoneOff, .cityKeysRemoved, .ipv6OffOnPhysical, .genericComputerName, .regionFollowsExit,
              .ipconfigVerboseOff, .deviceRegionFollowsExit:
             return .fnNotWanted

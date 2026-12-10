@@ -73,7 +73,7 @@ final class LAN045Tests: XCTestCase {
         for fix in newFixes { XCTAssertFalse(updated.isWanted(fix)) }
         // Not wanted: not on the wire, whatever reads it.
         XCTAssertTrue(Set(updated.report.keys).isDisjoint(with: newFixes))
-        XCTAssertEqual(HelperFixes.turnOffable, Set(newFixes + [.systemDNSFollowsVPN, .deviceRegionFollowsExit]))
+        XCTAssertEqual(HelperFixes.turnOffable, Set(newFixes + [.systemDNSFollowsVPN, .deviceRegionFollowsExit, .browserWebRTCPolicy]))
         XCTAssertTrue(HelperFixes.liveFixes.isSuperset(of: [.localNetworkDetailsHidden, .routerAddressQueriesBlocked]))
     }
 

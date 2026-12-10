@@ -1031,6 +1031,13 @@ public enum StringKey: String, CaseIterable, Sendable {
     case msgForgotten
     case msgForgottenSome
     // (0.4.5 keys go above this line)
+    // 0.4.6, workstream B (StringsNames046.swift): the browsers' WebRTC fix.
+    case fxBrowserWebRTC
+    case fnBrowserWebRTCOff
+    case fdBrowserWebRTC
+    case fhBrowserWebRTC
+    case fpBrowserWebRTC
+    // (0.4.6 workstream B keys go above this line)
 }
 
 public enum Strings {
@@ -1055,7 +1062,7 @@ public enum Strings {
     }
 
     static func template(_ key: StringKey, _ language: Language) -> String {
-        let pair = about(key) ?? lan045(key) ?? table(key)
+        let pair = about(key) ?? names046(key) ?? lan045(key) ?? table(key)
         return language == .zhHans ? pair.zh : pair.en
     }
 

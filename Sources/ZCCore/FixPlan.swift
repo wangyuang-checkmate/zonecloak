@@ -61,6 +61,14 @@ public enum FixID: String, CaseIterable, Codable, Sendable {
     /// The network time server is Apple's neutral one when it named a region (`TimeServer`). On for
     /// a fresh install.
     case neutralTimeServer
+
+    // 0.4.6. Workstream A adds this same case on its branch (with the same first version and
+    // opt-in membership): whoever merges the two keeps one.
+
+    /// The WebRTC policies of Chrome and Firefox (`BrowserPolicy`, Adapters' payloads), written as
+    /// the user by the helper, the originals in the root record. Opt-in: the browsers say "managed
+    /// by your organisation", and in the strict mode some calls go over TCP or fail.
+    case browserWebRTCPolicy
 }
 
 /// What the helper read of the settings the fixes change. `nil` is "could not be read", which is
@@ -226,6 +234,34 @@ public struct FixFacts: Equatable, Sendable, CustomStringConvertible, CustomRefl
     public var timeServer: String?
     /// The SMB server's names (0.4.6, `genericComputerName`); `nil` when not read or not readable.
     public var smbNames: SMBNames?
+    /// The browsers' WebRTC policies (0.4.6, `browserWebRTCPolicy`); `nil` when not read.
+    public var browserPolicies: BrowserPolicies?
+
+    /// What the WebRTC fix is about (0.4.6): which of the browsers it writes for are installed,
+    /// what Firefox's policy layers above the user's hold (`FirefoxPolicyLayers`, `nil`: not
+    /// read), the user-level values of the keys it writes (`.absent` or `.plist`; a key not
+    /// listed was not read), and the mode asked for, which is no reading: strict, or the "I use a
+    /// TUN" option (`WebRTCMode.tun`), as Adapters has them.
+    public struct BrowserPolicies: Equatable, Sendable, CustomStringConvertible, CustomReflectable {
+        public var installed: Set<HardenedBrowser>
+        public var firefoxLayers: FirefoxPolicyLayers?
+        public var values: [BrowserPolicy.Key: FixValue]
+        public var mode: WebRTCMode
+
+        public init(installed: Set<HardenedBrowser>, firefoxLayers: FirefoxPolicyLayers?, values: [BrowserPolicy.Key: FixValue],
+                    mode: WebRTCMode = .strict) {
+            self.installed = installed
+            self.firefoxLayers = firefoxLayers
+            self.values = values
+            self.mode = mode
+        }
+
+        public var description: String {
+            "browser policies (\(installed.count) browser(s), \(values.count) key(s) read, mode \(mode.rawValue))"
+        }
+
+        public var customMirror: Mirror { Mirror(self, children: []) }
+    }
 
     public init(locationServices: Bool? = nil, automaticZone: Bool? = nil, cityKeys: [CityKey: Data]? = nil,
                 networkServices: [NetworkService]? = nil, uplinkHasIPv4: Bool, names: Names? = nil,
@@ -273,6 +309,7 @@ public struct FixFacts: Equatable, Sendable, CustomStringConvertible, CustomRefl
         case .timeServer: return timeServer.map(FixValue.text)
         case .smbNetBIOSName: return smbNames.map { $0.netBIOSName.map(FixValue.text) ?? .absent }
         case .smbServerDescription: return smbNames.map { $0.serverDescription.map(FixValue.text) ?? .absent }
+        case .browserPolicy(let domain, let key): return browserPolicies?.values[BrowserPolicy.Key(domain: domain, key: key)]
         }
     }
 
@@ -315,6 +352,9 @@ public enum FixTarget: Hashable, Codable, Sendable, CustomStringConvertible, Cus
     /// the names in every plan and every restore, since netbiosd follows the names.
     case smbNetBIOSName
     case smbServerDescription
+    /// One user-level preference key of a browser's domain (0.4.6, `browserWebRTCPolicy`): only
+    /// those `BrowserPolicy.knownKeys` names are ever planned, recorded or written.
+    case browserPolicy(domain: String, key: String)
 
     /// A network service is not named: its name is the user's and may name a person.
     public var description: String {
@@ -334,6 +374,7 @@ public enum FixTarget: Hashable, Codable, Sendable, CustomStringConvertible, Cus
         case .timeServer: return "network time server"
         case .smbNetBIOSName: return "SMB NetBIOS name"
         case .smbServerDescription: return "SMB server description"
+        case .browserPolicy: return "a browser policy"
         }
     }
 
@@ -353,6 +394,7 @@ public enum FixTarget: Hashable, Codable, Sendable, CustomStringConvertible, Cus
         case .hostName: return "4/2"
         case .smbNetBIOSName: return "4/3"
         case .smbServerDescription: return "4/4"
+        case .browserPolicy(let domain, let key): return "8/\(domain)/\(key)"
         case .regionFormat: return "5"
         case .preferredLanguages: return "5/1"
         case .ipconfigVerbose: return "6"
@@ -373,6 +415,10 @@ public enum FixValue: Equatable, Codable, Sendable, CustomStringConvertible, Cus
     case ipv6(FixFacts.IPv6Mode)
     /// A list of words in order (the preferred languages).
     case list([String])
+    /// A property list value of a browser's policy (0.4.6, `browserWebRTCPolicy`), as `defaults`
+    /// reads and writes it. Chosen over a `.blob` of a binary property list: it compares as a
+    /// value (a dictionary's order does not matter) and needs no property list encoder on Linux.
+    case plist(PlistValue)
 
     /// Switches are said; names, regions and cities never are.
     public var description: String {
@@ -383,6 +429,7 @@ public enum FixValue: Equatable, Codable, Sendable, CustomStringConvertible, Cus
         case .blob(let data): return "<\(data.count) bytes>"
         case .ipv6(let mode): return "IPv6 \(mode)"
         case .list(let words): return "<\(words.count) entries>"
+        case .plist: return "<property list value>"
         }
     }
 
@@ -425,6 +472,9 @@ public enum FixBlockReason: String, Codable, Sendable, CaseIterable {
     /// The fix is no longer one the helper carries out (the automatic time zone, `FixID`): the
     /// wish is noted and nothing is planned for it.
     case retired
+    /// A policy layer above the user's keeps Firefox from reading the WebRTC policies (0.4.6,
+    /// `Adapters.firefoxPreflight`): nothing is written for it.
+    case browserPolicyBlocked
 }
 
 public struct FixBlocker: Equatable, Sendable, CustomStringConvertible {
@@ -887,6 +937,12 @@ public enum FixPlan {
             case .deviceRegionFollowsExit:
                 // The kext, the exit's country and the record are `DeviceRegion.decide`'s.
                 continue
+
+            case .browserWebRTCPolicy:
+                guard let browsers = current.browserPolicies else { block(fix, .unreadable); continue }
+                let planned = BrowserPolicy.plan(browsers)
+                for step in planned.steps { change(fix, step.target, from: step.original, to: step.value) }
+                for reason in planned.blockers { block(fix, reason) }
             }
         }
         return (steps, blockers)

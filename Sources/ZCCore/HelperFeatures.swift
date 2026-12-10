@@ -34,7 +34,7 @@ public enum HelperFeature: String, CaseIterable, Sendable {
         case .systemDNSFollowsVPN: return .systemDNSFollowsVPN
         case .deviceRegionFollowsExit: return .deviceRegionFollowsExit
         case .locationServicesOff, .automaticZoneOff, .cityKeysRemoved, .ipv6OffOnPhysical, .genericComputerName, .regionFollowsExit,
-             .ipconfigVerboseOff, .localNetworkDetailsHidden, .routerAddressQueriesBlocked, .neutralTimeServer:
+             .ipconfigVerboseOff, .localNetworkDetailsHidden, .routerAddressQueriesBlocked, .neutralTimeServer, .browserWebRTCPolicy:
             // The fixes `FixVersions` alone gates (`helperKnows(fix:version:)` asks it).
             return nil
         }

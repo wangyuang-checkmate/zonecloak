@@ -487,6 +487,12 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
     /// The keys of Chrome's Local State a Chrome country reset removed, as they were before the
     /// first one (`ChromeCountryReset`).
     public var browserCountry: BrowserCountryEntry?
+    /// The browsers' WebRTC policies before `browserWebRTCPolicy` changed them, one entry per key
+    /// (`BrowserPolicyEntry`); left out of the file when empty. Entries this version cannot read
+    /// (a later version's, or a domain or key it never writes) are kept as read in
+    /// `browserPoliciesUnreadable`, written back, never acted on.
+    public var browserPolicies: [BrowserPolicyEntry] = []
+    public private(set) var browserPoliciesUnreadable: [JSONValue] = []
 
     public init() {}
 
@@ -494,7 +500,21 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
         case zoneLink, automaticZone, cityKeys, locationServices, ipv6Modes, computerName, localHostName, hostName, regionFormat
         case ipconfigVerbose, dnsServers, deviceRegion
         case ipconfigHideWiFiInfo, timeServer, routerBlock, leasePin
-        case smbNetBIOSName, smbServerDescription, browserCountry
+        case smbNetBIOSName, smbServerDescription, browserCountry, browserPolicies
+    }
+
+    /// One entry under "browserPolicies" as read: this version's, or one it cannot read.
+    private enum ReadBrowserPolicy: Decodable {
+        case known(BrowserPolicyEntry)
+        case unknown(JSONValue)
+
+        init(from decoder: Decoder) throws {
+            if let entry = try? BrowserPolicyEntry(from: decoder) {
+                self = .known(entry)
+            } else {
+                self = .unknown(try JSONValue(from: decoder))
+            }
+        }
     }
 
     /// One entry under "dnsServers" as read: this version's, or one it cannot read.
@@ -544,6 +564,19 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
         smbNetBIOSName = HelperOriginals.readLater(container, .smbNetBIOSName, into: &unknownItems)
         smbServerDescription = HelperOriginals.readLater(container, .smbServerDescription, into: &unknownItems)
         browserCountry = HelperOriginals.readLater(container, .browserCountry, into: &unknownItems)
+        // Each entry on its own; a list that is no list is a later version's item, kept whole.
+        if container.contains(.browserPolicies) {
+            if let items = try? container.decode([ReadBrowserPolicy].self, forKey: .browserPolicies) {
+                for item in items {
+                    switch item {
+                    case .known(let entry): browserPolicies.append(entry)
+                    case .unknown(let value): browserPoliciesUnreadable.append(value)
+                    }
+                }
+            } else if let raw = try? container.decode(JSONValue.self, forKey: .browserPolicies) {
+                unknownItems[CodingKeys.browserPolicies.rawValue] = raw
+            }
+        }
         // Each entry on its own: one this version cannot read never makes the others, or the
         // file, unreadable.
         for (service, item) in try container.decodeIfPresent([String: ReadDNSEntry].self, forKey: .dnsServers) ?? [:] {
@@ -584,13 +617,19 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
         try container.encodeIfPresent(smbNetBIOSName, forKey: .smbNetBIOSName)
         try container.encodeIfPresent(smbServerDescription, forKey: .smbServerDescription)
         try container.encodeIfPresent(browserCountry, forKey: .browserCountry)
+        if !browserPolicies.isEmpty || !browserPoliciesUnreadable.isEmpty {
+            var list = container.nestedUnkeyedContainer(forKey: .browserPolicies)
+            for entry in browserPolicies { try list.encode(entry) }
+            for value in browserPoliciesUnreadable { try list.encode(value) }
+        }
         // An item of these that could not be read is written back as it was, unless this version
         // recorded one of its own since.
         var later = unknownItems
         let written: [(CodingKeys, Bool)] = [(.ipconfigHideWiFiInfo, ipconfigHideWiFiInfo != nil), (.timeServer, timeServer != nil),
                                              (.routerBlock, routerBlock != nil), (.leasePin, leasePin != nil),
                                              (.smbNetBIOSName, smbNetBIOSName != nil), (.smbServerDescription, smbServerDescription != nil),
-                                             (.browserCountry, browserCountry != nil)]
+                                             (.browserCountry, browserCountry != nil),
+                                             (.browserPolicies, !browserPolicies.isEmpty || !browserPoliciesUnreadable.isEmpty)]
         for (key, present) in written where present { later[key.rawValue] = nil }
         try UnknownKeys.write(later, to: encoder, known: HelperOriginals.knownKeys.subtracting(later.keys))
     }
@@ -675,6 +714,37 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
         entry.ours = ours
         dnsServers[service] = entry
         return true
+    }
+
+    /// The entry of one browser policy key (0.4.6), `nil` when none is on record.
+    public func browserPolicy(domain: String, key: String) -> BrowserPolicyEntry? {
+        browserPolicies.first { $0.domain == domain && $0.key == key }
+    }
+
+    /// Records a browser policy key before `browserWebRTCPolicy` changes it (0.4.6): the original
+    /// only when there is no entry, never over one; with an entry, the value the fix sets now, the
+    /// one it set before kept among the earlier ones (a write that fails leaves that one in place,
+    /// and it is still the fix's own). Only the keys the fix writes (`BrowserPolicy.knownKeys`).
+    /// Returns whether the record changed (it is then saved before the write).
+    @discardableResult
+    public mutating func keepBrowserPolicy(domain: String, key: String, original: PlistValue?, ours: PlistValue,
+                                           at time: Timestamp) -> Bool {
+        guard BrowserPolicy.knownKeys.contains(BrowserPolicy.Key(domain: domain, key: key)) else { return false }
+        guard let index = browserPolicies.firstIndex(where: { $0.domain == domain && $0.key == key }) else {
+            guard original != ours else { return false }
+            browserPolicies.append(BrowserPolicyEntry(domain: domain, key: key, original: original, ours: ours, at: time))
+            return true
+        }
+        var entry = browserPolicies[index]
+        guard entry.ours != ours else { return false }
+        entry.earlierOurs = entry.earlierOurs.filter { $0 != ours && $0 != entry.ours } + [entry.ours]
+        entry.ours = ours
+        browserPolicies[index] = entry
+        return true
+    }
+
+    public mutating func forgetBrowserPolicy(domain: String, key: String) {
+        browserPolicies.removeAll { $0.domain == domain && $0.key == key }
     }
 
     public mutating func forgetDNS(service: String) {

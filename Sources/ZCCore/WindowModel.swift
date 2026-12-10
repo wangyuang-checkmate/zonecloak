@@ -1095,6 +1095,7 @@ struct Page {
         case .localNetworkDetailsHidden: return .fxLeasePin
         case .routerAddressQueriesBlocked: return .fxRouterBlock
         case .neutralTimeServer: return .fxTimeServer
+        case .browserWebRTCPolicy: return .fxBrowserWebRTC
         }
     }
 
@@ -1112,6 +1113,7 @@ struct Page {
         case .localNetworkDetailsHidden: return .fdLeasePin
         case .routerAddressQueriesBlocked: return .fdRouterBlock
         case .neutralTimeServer: return .fdTimeServer
+        case .browserWebRTCPolicy: return .fdBrowserWebRTC
         }
     }
 
@@ -1130,6 +1132,7 @@ struct Page {
         case .localNetworkDetailsHidden: return .fhLeasePin
         case .routerAddressQueriesBlocked: return .fhRouterBlock
         case .neutralTimeServer: return .fhTimeServer
+        case .browserWebRTCPolicy: return .fhBrowserWebRTC
         }
     }
 
@@ -1142,6 +1145,7 @@ struct Page {
         case .deviceRegionFollowsExit: return .fpDeviceRegion
         case .localNetworkDetailsHidden: return .fpLeasePin
         case .routerAddressQueriesBlocked: return .fpRouterBlock
+        case .browserWebRTCPolicy: return .fpBrowserWebRTC
         case .locationServicesOff, .automaticZoneOff, .cityKeysRemoved, .genericComputerName, .ipconfigVerboseOff, .neutralTimeServer:
             return .fpPending
         }

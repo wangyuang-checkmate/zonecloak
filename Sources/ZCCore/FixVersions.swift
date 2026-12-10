@@ -35,6 +35,7 @@ public enum FixVersions {
         switch fix {
         case .systemDNSFollowsVPN: return (0, 4, 4)
         case .localNetworkDetailsHidden, .routerAddressQueriesBlocked, .neutralTimeServer, .deviceRegionFollowsExit: return (0, 4, 5)
+        case .browserWebRTCPolicy: return (0, 4, 6)
         case .locationServicesOff, .automaticZoneOff, .cityKeysRemoved, .ipv6OffOnPhysical, .genericComputerName, .regionFollowsExit,
              .ipconfigVerboseOff:
             return (0, 3, 0)

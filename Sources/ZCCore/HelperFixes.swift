@@ -443,12 +443,13 @@ public enum HelperFixes {
     /// the tries at the start go over.
     public static let helperFixes: [FixID] = [.locationServicesOff, .cityKeysRemoved, .ipv6OffOnPhysical, .genericComputerName,
                                               .ipconfigVerboseOff, .systemDNSFollowsVPN, .routerAddressQueriesBlocked, .neutralTimeServer,
-                                              .localNetworkDetailsHidden, .deviceRegionFollowsExit]
+                                              .localNetworkDetailsHidden, .deviceRegionFollowsExit, .browserWebRTCPolicy]
     /// The fixes an administrator chooses to have (0.4.4): never on by default, and on the wire
     /// only when wanted (`HelperFixState.report`). Pinning the lease (0.4.5) can cut the Mac off on
     /// a network that dislikes it, and the region fix (0.4.5) loads a kernel extension and needs SIP
     /// off: chosen, never given.
-    public static let optInFixes: Set<FixID> = [.systemDNSFollowsVPN, .localNetworkDetailsHidden, .deviceRegionFollowsExit]
+    public static let optInFixes: Set<FixID> = [.systemDNSFollowsVPN, .localNetworkDetailsHidden, .deviceRegionFollowsExit,
+                                                .browserWebRTCPolicy]
     /// The fixes a fresh helper wants (`HelperFixState.initial`). The two new ones of 0.4.5 that
     /// cannot cut the Mac off are among them; a helper updated from 0.4.4 keeps the choice it had
     /// (its state file), and the window offers them (`recommendedNew`).
@@ -533,6 +534,16 @@ public enum HelperFixes {
                 recorded = keepSMBOriginals(facts, in: &originals, at: now) || recorded
             case (.smbNetBIOSName, .text), (.smbServerDescription, .text):
                 recorded = keepSMBOriginals(facts, in: &originals, at: now) || recorded
+            case (.browserPolicy(let domain, let key), let found):
+                // Before the first change the value found; later only what the fix sets now.
+                guard case .plist(let ours) = step.value else { continue }
+                let original: PlistValue?
+                switch found {
+                case .absent: original = nil
+                case .plist(let value): original = value
+                default: continue
+                }
+                recorded = originals.keepBrowserPolicy(domain: domain, key: key, original: original, ours: ours, at: now) || recorded
             case (.hostName, .text(let name)):
                 recorded = originals.keep(\.hostName, name, at: now) || recorded
             case (.hostName, .absent):
@@ -607,6 +618,7 @@ public enum HelperFixes {
             case .timeServer: return originals.timeServer != nil
             case .smbNetBIOSName: return originals.smbNetBIOSName != nil
             case .smbServerDescription: return originals.smbServerDescription != nil
+            case .browserPolicy(let domain, let key): return originals.browserPolicy(domain: domain, key: key) != nil
             // Not one the user changed while the fix stood (`leftAlone`): that is never written again.
             case .dnsServers(let service): return originals.dnsServers[service].map { !$0.leftAlone } ?? false
             case .automaticZone, .regionFormat, .preferredLanguages: return false
@@ -672,6 +684,14 @@ public enum HelperFixes {
         if let entry = originals.smbServerDescription {
             add(.genericComputerName, .smbServerDescription, original: entry.value.map(FixValue.text) ?? .absent,
                 ours: smbOurs(current.value(of: .smbServerDescription), generic), at: entry.at)
+        }
+        // 0.4.6: the browsers' policies. A value the fix set earlier that is still in place (a later
+        // write failed) is its own too (`BrowserPolicyEntry.holdsOurs`).
+        for entry in originals.browserPolicies {
+            let target = FixTarget.browserPolicy(domain: entry.domain, key: entry.key)
+            let found = current.value(of: target)
+            let ours: PlistValue = { if case .plist(let value)? = found, entry.holdsOurs(value) { return value } else { return entry.ours } }()
+            add(.browserWebRTCPolicy, target, original: entry.original.map(FixValue.plist) ?? .absent, ours: .plist(ours), at: entry.at)
         }
         if let entry = originals.ipconfigVerbose, let on = entry.value {
             add(.ipconfigVerboseOff, .ipconfigVerbose, original: .flag(on), ours: .flag(false), at: entry.at)
@@ -741,6 +761,7 @@ public enum HelperFixes {
             case .timeServer: originals.forget(\.timeServer)
             case .smbNetBIOSName: originals.forget(\.smbNetBIOSName)
             case .smbServerDescription: originals.forget(\.smbServerDescription)
+            case .browserPolicy(let domain, let key): originals.forgetBrowserPolicy(domain: domain, key: key)
             case .dnsServers(let service): originals.forgetDNS(service: service)
             case .cityKey, .automaticZone, .regionFormat, .preferredLanguages: continue
             }
