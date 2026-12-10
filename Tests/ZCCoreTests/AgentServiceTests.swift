@@ -644,4 +644,30 @@ final class AgentServiceTests: XCTestCase {
         XCTAssertNotNil(agent.state.acceptedZoneDigest)
         XCTAssertFalse((try? String(contentsOf: store.agentStateURL, encoding: .utf8))?.contains("Tokyo") ?? true, "only a digest is kept")
     }
+
+    /// 0.4.5: the offer of the new fixes is for a Mac updated from 0.4.4 only. Once the helper's
+    /// status has had one of the fixes the offer turns on (a fresh install has them from the start;
+    /// an updated Mac once the offer was taken), the offer is settled for good: turning the fix off
+    /// later, from its row, by restoring everything or from the command line, never brings it back.
+    func testTheNewFixesOfferIsSettledOnceTheHelperHasHadTheFixes() {
+        host.status.fixes = [.locationServicesOff: .applied]
+        let agent = service()
+        advance(agent, 15)
+        XCTAssertFalse(agent.state.newFixesDeclined, "an updated Mac is offered the new fixes")
+        host.status.fixes[.routerAddressQueriesBlocked] = .pending
+        advance(agent, 15)
+        XCTAssertTrue(agent.state.newFixesDeclined, "the helper has the new fix: the offer is settled")
+        host.status.fixes[.routerAddressQueriesBlocked] = nil
+        advance(agent, 15)
+        XCTAssertTrue(agent.state.newFixesDeclined)
+        XCTAssertTrue((try? String(contentsOf: store.agentStateURL, encoding: .utf8))?.contains("newFixesDeclined") ?? false, "kept across runs")
+    }
+
+    /// The opt-in lease pin is not among the fixes the offer turns on: having it settles nothing.
+    func testTheLeasePinAloneDoesNotSettleTheOffer() {
+        host.status.fixes = [.locationServicesOff: .applied, .localNetworkDetailsHidden: .applied]
+        let agent = service()
+        advance(agent, 15)
+        XCTAssertFalse(agent.state.newFixesDeclined)
+    }
 }

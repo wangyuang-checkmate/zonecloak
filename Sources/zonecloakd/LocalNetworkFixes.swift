@@ -170,8 +170,13 @@ enum LANReading {
     /// that answer neither within two seconds]
     static func routerReachable(router: String, device: String) -> Bool {
         guard LeasePin.isIPv4(router), RouterBlock.isInterfaceName(device) else { return false }
-        if Runner.run("/sbin/ping", ["-n", "-q", "-c", "1", "-t", "2", "-b", device, router], timeout: 4).succeeded { return true }
-        let arp = Runner.run("/usr/sbin/arp", ["-n", router], timeout: 3)
+        // The router's ARP entry is dropped first: an entry left from before a sleep (or from the
+        // old network) must not count as the router being here. The ping then makes the Mac ask
+        // for it afresh, so a router that drops ICMP echo still answers by ARP. One second each:
+        // this runs on every look while pinned, on the queue the DNS fix shares.
+        _ = Runner.run("/usr/sbin/arp", ["-d", router], timeout: 2)
+        if Runner.run("/sbin/ping", ["-n", "-q", "-c", "1", "-t", "1", "-b", device, router], timeout: 3).succeeded { return true }
+        let arp = Runner.run("/usr/sbin/arp", ["-n", router], timeout: 2)
         guard arp.succeeded else { return false }
         return !arp.output.contains("incomplete") && arp.output.contains(" at ")
     }
@@ -643,7 +648,13 @@ extension Helper {
                 if let back = plan.handBack, done.dhcpBack, record.originals.dnsServers[entry.service] != nil {
                     record.originals.dnsServers[entry.service]?.original = back
                 }
-                if done.afterRead, LeasePin.settled(entry: entry, after: done.after, handedBack: plan.handBack != nil && done.dhcpBack) {
+                // The DNS fix still holding the pin's DNS as its original (not handed back yet):
+                // the record stays, to hand the DNS from before the pin back.
+                let followHolds = !done.dhcpBack && entry.dnsOurs.map { ours in
+                    record.originals.dnsServers[entry.service]?.original.normalized == ours.normalized
+                } == true
+                if done.afterRead, LeasePin.settled(entry: entry, after: done.after, handedBack: plan.handBack != nil && done.dhcpBack,
+                                                    followHoldsOurs: followHolds) {
                     record.originals.leasePin = nil
                 } else {
                     line += " kept"

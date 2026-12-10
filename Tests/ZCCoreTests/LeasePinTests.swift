@@ -220,7 +220,14 @@ final class LeasePinTests: XCTestCase {
     func testAnySignOfAnotherNetworkGoesBackToDHCPAtOnce() {
         let entry = firstPin().entry
         let memory = LeasePinMemory()
-        XCTAssertEqual(LeasePin.decide(input(t0 + 60, entry: entry, pinned: pinnedService(entry, link: false)), memory: memory).0,
+        // A link down (the moment after a wake, before Wi-Fi has joined again) gets the same short
+        // grace as a router gone: back to DHCP only if it stays down for the verify limit.
+        let down = pinnedService(entry, link: false)
+        let (first, waiting) = LeasePin.decide(input(t0 + 60, entry: entry, pinned: down), memory: memory)
+        XCTAssertEqual(first, .wait(.routerAway), "a link down for a moment is no other network")
+        XCTAssertEqual(LeasePin.decide(input(t0 + 64, entry: entry, pinned: pinnedService(entry), routerAnswers: true), memory: waiting).0,
+                       .wait(.inEffect), "the link up again on the same network: still pinned")
+        XCTAssertEqual(LeasePin.decide(input(t0 + 60 + LeasePin.verifyLimit, entry: entry, pinned: down), memory: waiting).0,
                        .restore(.networkChanged))
         XCTAssertEqual(LeasePin.decide(input(t0 + 60, entry: entry, pinned: pinnedService(entry, routerKey: "digest-b")),
                                        memory: memory).0, .restore(.networkChanged))
@@ -370,6 +377,34 @@ final class LeasePinTests: XCTestCase {
 
     /// SAFETY-3: the DNS goes back, or is handed back to the system DNS fix, only once the service
     /// reads as DHCP again. A service still set up by hand keeps a DNS that works on it.
+    /// The user moved the pinned service to their own setup (not DHCP): it is left as it is, but
+    /// the record of the pin's DNS stays while the service still holds it (or while the system DNS
+    /// fix holds the pin's DNS as its original), so that a later return to DHCP, restoring
+    /// everything or the uninstaller can still put the DNS from before the pin back.
+    func testTheUsersOwnSetupKeepsTheRecordOfThePinsDNS() {
+        let entry = firstPin(dns: .automatic).entry
+        XCTAssertNotNil(entry.dnsOurs)
+        var own = pinnedService(entry)
+        own.method = .other
+        own.dns = entry.dnsOurs
+        XCTAssertFalse(LeasePin.settled(entry: entry, after: own, handedBack: false), "the pin's DNS is still there")
+        XCTAssertFalse(LeasePin.settled(entry: entry, after: own, handedBack: false, followHoldsOurs: true))
+        var changed = own
+        changed.dns = .manual(["192.0.2.53"])
+        XCTAssertTrue(LeasePin.settled(entry: entry, after: changed, handedBack: false), "the user changed the DNS too")
+        XCTAssertFalse(LeasePin.settled(entry: entry, after: changed, handedBack: false, followHoldsOurs: true),
+                       "the DNS fix still holds the pin's DNS as its original: kept to hand it back")
+        var unreadable = own
+        unreadable.dns = nil
+        XCTAssertFalse(LeasePin.settled(entry: entry, after: unreadable, handedBack: false))
+        // The restore writes nothing on the user's own setup.
+        let plan = LeasePin.restorePlan(entry: entry, service: own, follow: LeasePinFollow(active: false, original: nil))
+        XCTAssertFalse(plan.setDHCP)
+        let step = LeasePin.dnsStep(plan, after: own)
+        XCTAssertNil(step.dns)
+        XCTAssertNil(step.handBack)
+    }
+
     func testTheDNSGoesBackOnlyOnceTheServiceReadsAsDHCPAgain() {
         let entry = firstPin().entry
         let plan = LeasePin.restorePlan(entry: entry, service: pinnedService(entry), follow: .none)
@@ -394,11 +429,13 @@ final class LeasePinTests: XCTestCase {
         let dhcp = LeasePinService(name: serviceName, device: "en0", method: .dhcp, linkActive: true, dns: .manual(["10.64.0.1"]))
         XCTAssertEqual(LeasePin.dnsStep(during, after: dhcp).handBack, .automatic)
 
-        // The user set the service up by hand themselves: its DNS is left, and only the record goes.
+        // The user set the service up by hand themselves: its DNS is left; the record stays while
+        // the service still holds the pin's DNS (testTheUsersOwnSetupKeepsTheRecordOfThePinsDNS).
         var theirs = pinnedService(entry)
         theirs.method = .manual(address: "192.168.1.99", mask: "255.255.255.0", router: "192.168.1.1")
         XCTAssertNil(LeasePin.dnsStep(plan, after: theirs).dns)
-        XCTAssertTrue(LeasePin.settled(entry: entry, after: theirs, handedBack: false))
+        XCTAssertEqual(LeasePin.settled(entry: entry, after: theirs, handedBack: false),
+                       entry.dnsOurs == nil || theirs.dns?.normalized != entry.dnsOurs?.normalized)
     }
 
     /// SAFETY-5: a service whose DNS setting cannot be read is not pinned (a DNS that was the

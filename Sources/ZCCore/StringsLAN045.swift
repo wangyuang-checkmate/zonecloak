@@ -73,8 +73,8 @@ extension Strings {
         // The overview's offer of the new fixes (0.4.5): one administrator for all of them.
         case .todoNewFixesTitle: return ("有新的隐私加固可用", "New privacy fixes are available")
         case .todoNewFixesText:
-            return ("ZoneCloak 现在还能阻止 App 向路由器查询公网地址，并使用中性的时间服务器。",
-                    "ZoneCloak can now stop apps from asking your router for your public address, and use a neutral time server.")
+            return ("ZoneCloak 现在还能阻止 App 向路由器查询公网地址，并使用中性的时间服务器。开启期间，App 无法通过 UPnP 发现局域网里的电视、音箱、媒体服务器和部分打印机。",
+                    "ZoneCloak can now stop apps from asking your router for your public address, and use a neutral time server. While on, apps can't find TVs, speakers, media servers and some printers on your network by UPnP discovery.")
         case .btnTurnOnNewFixes: return ("开启…", "Turn On…")
         case .btnNotNow: return ("以后再说", "Not Now")
 

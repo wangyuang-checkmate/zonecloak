@@ -721,6 +721,7 @@ public final class AgentService {
             host.log("the exit check: \(exit)")
         }
         if let helper = agent.helper, agent.helperReachable(at: time) {
+            settleNewFixesOffer(helper)
             let before = state.acceptedZoneDigest
             state.note(acceptedZone: helper.acceptedZone, at: time.wall)
             if state.acceptedZoneDigest != before {
@@ -957,6 +958,23 @@ public final class AgentService {
         guard memory != state.restarts else { return }
         state.restarts = memory
         save()
+    }
+
+    /// The fixes the offer of 0.4.5's new fixes turns on: those on by default for a fresh install,
+    /// never the opt-in lease pin (`WindowModel.Page.offeredFixes` is the same set).
+    static let offeredFixes: Set<FixID> = Set(HelperFixes.recommendedNew.filter(HelperFixes.defaultFixes.contains))
+
+    /// The offer is for a Mac updated from 0.4.4 only, and is asked once. Once the helper's status
+    /// has had one of the fixes it turns on (a fresh install from the start; an updated Mac once the
+    /// offer was taken, from the offer or a row), it is settled for good, as "Not Now" settles it:
+    /// a fix turned off later (from its row, by restoring everything, from the command line) is
+    /// gone from the status as one never turned on is, and must not be offered back.
+    private func settleNewFixesOffer(_ helper: HelperStatus) {
+        guard !state.newFixesDeclined else { return }
+        guard helper.fixes.contains(where: { AgentService.offeredFixes.contains($0.key) && $0.value != .notWanted }) else { return }
+        state.newFixesDeclined = true
+        save()
+        onChange?()
     }
 
     /// "Not Now" on the offer of 0.4.5's new fixes: kept, and not offered again.

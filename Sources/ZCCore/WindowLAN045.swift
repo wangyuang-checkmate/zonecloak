@@ -63,10 +63,10 @@ extension Page {
     static let offeredFixes: [FixID] = HelperFixes.recommendedNew.filter(HelperFixes.defaultFixes.contains)
 
     /// The overview's offer (0.4.5): on a Mac updated from 0.4.4 nothing new turns on by itself;
-    /// this asks once, and "Not Now" is remembered in the agent's state (`AgentState.newFixesDeclined`),
-    /// as is turning one of `offeredFixes` off from its row (`WindowModel.reduce`, `.unapplyFix`).
-    /// A Mac installed afresh has the new fixes that are on by default: it is not offered them,
-    /// and turns the opt-in lease pin on from its row.
+    /// this asks once. `AgentState.newFixesDeclined` settles it for good: "Not Now", or the agent
+    /// seeing one of `offeredFixes` in the helper's status (`AgentService.settleNewFixesOffer`): a
+    /// Mac installed afresh has them from the start, so it is never offered them, even after one
+    /// is turned off; it turns the opt-in lease pin on from its row.
     func newFixesOffer() -> NoteItem? {
         guard !input.newFixesDeclined, input.protection.enabled else { return nil }
         guard newFixesOff.contains(where: Page.offeredFixes.contains) else { return nil }

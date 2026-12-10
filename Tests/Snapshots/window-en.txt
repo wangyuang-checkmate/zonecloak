@@ -762,7 +762,7 @@ Privacy Fixes · 7 of 8 applied ›
 
 ## Issues
 New privacy fixes are available
-  ZoneCloak can now stop apps from asking your router for your public address, and use a neutral time server.
+  ZoneCloak can now stop apps from asking your router for your public address, and use a neutral time server. While on, apps can't find TVs, speakers, media servers and some printers on your network by UPnP discovery.
   [Turn On…] [Not Now]
 
 ## Connection
@@ -2609,7 +2609,7 @@ Privacy Fixes · 7 of 9 applied ›
 
 ## Issues
 New privacy fixes are available
-  ZoneCloak can now stop apps from asking your router for your public address, and use a neutral time server.
+  ZoneCloak can now stop apps from asking your router for your public address, and use a neutral time server. While on, apps can't find TVs, speakers, media servers and some printers on your network by UPnP discovery.
   [Turn On…] [Not Now]
 
 ## Connection

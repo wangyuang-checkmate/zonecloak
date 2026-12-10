@@ -446,6 +446,31 @@ published_helper() {
   sudo -n /Library/PrivilegedHelperTools/dev.lumen.helper admin status --json
 }
 
+# A fresh install turns on the fixes on by default (0.4.5: the router block and the neutral time
+# server). z3 updates from the last release, which keeps that release's choice, so this is the one
+# fresh install CI measures them on: the block applied (pf on a real Mac), the time server wanted.
+# Only labels are kept, never the time server's name.
+# shellcheck disable=SC2329
+published_fresh_fixes() {
+  local deadline=$((SECONDS + 120))
+  [ -x /Library/PrivilegedHelperTools/dev.lumen.helper ] || { echo "no system helper is installed"; return 1; }
+  while [ "$SECONDS" -lt "$deadline" ]; do
+    if sudo -n /Library/PrivilegedHelperTools/dev.lumen.helper admin status --json 2>/dev/null | python3 -c 'import json, sys
+s = json.load(sys.stdin)
+if isinstance(s, dict) and isinstance(s.get("status"), dict):
+    s = s["status"]
+fixes = s.get("fixes") or {}
+ok = fixes.get("routerAddressQueriesBlocked") == '"'applied'"' and fixes.get("neutralTimeServer", "notWanted") != "notWanted"
+print("router block: %s, time server: %s" % (fixes.get("routerAddressQueriesBlocked"), fixes.get("neutralTimeServer")))
+sys.exit(0 if ok else 1)' >"$ZC_RESULTS/data/published-fresh-fixes.txt" 2>&1; then
+      return 0
+    fi
+    sleep 2
+  done
+  cat "$ZC_RESULTS/data/published-fresh-fixes.txt"
+  return 1
+}
+
 # shellcheck disable=SC2329
 published_proof() {
   local zip
@@ -533,6 +558,7 @@ cmd_published() {
   step "the app answers" "$zc" status || ok=0
   step "the window is open after the installation" published_window "$zc" || ok=0
   step "the system helper answers" published_helper || ok=0
+  step "a fresh install turns its default fixes on" published_fresh_fixes || ok=0
   # What an update rests on, with the real thing: the archive and its provenance from the public
   # address, proven by the installed app with the trust it carries (no network, no other tool).
   step "the released archive and its provenance, from the public address" published_fetch "$base" "$version" || ok=0
@@ -543,7 +569,7 @@ cmd_published() {
   # The channel is written by the next step, and only from what passed here.
   [ "$ok" -eq 1 ] || rm -f dist/channel/stable.json
   if [ "$ok" -eq 1 ]; then
-    verdict published PASS "v$version installs from its public address the way the README says, opens its window, its system helper answers, its provenance is proven by the installed app, and it uninstalls without leftovers"
+    verdict published PASS "v$version installs from its public address the way the README says, opens its window, its system helper answers and turns its default fixes on, its provenance is proven by the installed app, and it uninstalls without leftovers"
   else
     verdict published FAIL "see the steps"
   fi

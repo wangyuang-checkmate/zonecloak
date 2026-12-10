@@ -546,7 +546,14 @@ public enum LeasePin {
         case .pinned:
             guard let method = service.method else { return (.wait(.inEffect), memory) }
             guard method == entry.pinnedMethod else { return back(.changedSince) }
-            guard service.linkActive else { return back(.networkChanged) }
+            // A link down (the moment after a wake, before Wi-Fi has joined again) gets the grace a
+            // router gone gets: back to DHCP once down for `verifyLimit`.
+            guard service.linkActive else {
+                let since = memory.routerMissingSince ?? input.now
+                memory.routerMissingSince = since
+                if input.now - since >= verifyLimit || input.now < since { return back(.networkChanged) }
+                return (.wait(.routerAway), memory)
+            }
             // Router hardware addresses are compared only where both are known. An entry with none
             // recorded learns it when the router answers after the pin; past that check, a router
             // seen where none was recorded is not known to be the same one.
@@ -680,12 +687,21 @@ public enum LeasePin {
 
     /// Whether the entry may be forgotten after a restore's writes, by a reading made after them:
     /// the service no longer set up as the helper set it, and its DNS no longer the pin's (or
-    /// handed back, or never the helper's). The user's own setup (not DHCP): only the record goes,
-    /// its DNS left as it is (`dnsStep`). One not readable stays on record.
-    public static func settled(entry: LeasePinEntry, after service: LeasePinService?, handedBack: Bool) -> Bool {
+    /// handed back, or never the helper's). The user's own setup (not DHCP) is left as it is
+    /// (`dnsStep`), but the record stays while the service still holds the pin's DNS, or while the
+    /// system DNS fix holds the pin's DNS as its original (`followHoldsOurs`): a later return to
+    /// DHCP, restoring everything or the uninstaller then still puts the DNS from before the pin
+    /// back. One not readable stays on record.
+    public static func settled(entry: LeasePinEntry, after service: LeasePinService?, handedBack: Bool,
+                               followHoldsOurs: Bool = false) -> Bool {
         guard let service = service, let method = service.method else { return false }
         guard method != entry.pinnedMethod else { return false }
-        guard method == .dhcp else { return true }
+        guard method == .dhcp else {
+            guard let ours = entry.dnsOurs else { return true }
+            if followHoldsOurs { return false }
+            guard let found = service.dns else { return false }
+            return found.normalized != ours.normalized
+        }
         guard let ours = entry.dnsOurs, !handedBack else { return true }
         guard let found = service.dns else { return false }
         return found.normalized != ours.normalized || ours.normalized == (entry.dnsOriginal ?? .automatic).normalized

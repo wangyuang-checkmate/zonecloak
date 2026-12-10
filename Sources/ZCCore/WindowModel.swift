@@ -374,12 +374,11 @@ public enum WindowModel {
             guard HelperFixes.turnOffable.contains(fix), Page.helperFixes.contains(fix) else { return [] }
             let kept: Set<FixStatus> = [.applied, .pending, .cannotOnThisMac]
             let wanted = Page.helperFixes.filter { $0 != fix && input.protection.fixes[$0].map(kept.contains) == true }
-            var effects = admin(.applyFixes(wanted))
+            let effects = admin(.applyFixes(wanted))
             if !effects.isEmpty { ui.fixTurningOff = true }
-            // 0.4.5: a fix the offer turns on (`Page.offeredFixes`), turned off from its row, is
-            // the user's answer to the offer: off, it is gone from the status as one never turned
-            // on is, and would otherwise be offered back.
-            if !effects.isEmpty, Page.offeredFixes.contains(fix), !input.newFixesDeclined { effects.append(.declineNewFixes) }
+            // 0.4.5: a fix the offer turns on, turned off here, is not offered back: the agent
+            // settled the offer when the helper first had the fix (`AgentService.settleNewFixesOffer`),
+            // and nothing is put away before the administrator has answered.
             return effects
 
         case .pick(let app, let path, let on):

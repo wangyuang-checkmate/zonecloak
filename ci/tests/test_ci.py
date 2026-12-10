@@ -2836,6 +2836,22 @@ class RunModeTests(TreeTestCase):
             self.assertIn(path, left)
 
 
+    def test_published_check_measures_a_fresh_installs_default_fixes(self):
+        # z3 updates from the last release, which keeps that release's choice of fixes; the one
+        # fresh install CI makes is this one, so it is where 0.4.5's defaults are measured: the
+        # router block applied (pf on a real Mac) and the neutral time server wanted.
+        text = read(os.path.join(ROOT, "ci", "run.sh"))
+        step = 'step "a fresh install turns its default fixes on" published_fresh_fixes'
+        self.assertIn(step, text)
+        self.assertLess(text.index('step "the system helper answers" published_helper'), text.index(step))
+        self.assertLess(text.index(step), text.index('step "uninstall with the released uninstaller"'))
+        body = text[text.index("published_fresh_fixes() {"):]
+        body = body[:body.index("\n}\n")]
+        self.assertIn("admin status --json", body)
+        self.assertIn("routerAddressQueriesBlocked", body)
+        self.assertIn("neutralTimeServer", body)
+        self.assertIn("'applied'", body)
+
 ZONELAB = os.path.join(ROOT, "ci", "spike", "zonelab.py")
 
 

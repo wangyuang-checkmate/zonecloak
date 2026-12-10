@@ -146,8 +146,10 @@ device, router = sys.argv[1], sys.argv[2]
 index = socket.if_nametoindex(device)
 search = b'M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: "ssdp:discover"\r\nMX: 1\r\nST: ssdp:all\r\n\r\n'
 for _ in range(3):
+    # SSDP both ways: the multicast search does not leave a runner (no multicast route; spike P1),
+    # the same search sent to the router does, and the block's rule is by port either way.
     for host, port, payload in ((router, 5351, b"\x00\x00"), (router, 5350, b"\x02\x01" + b"\x00" * 58),
-                                ("239.255.255.250", 1900, search)):
+                                ("239.255.255.250", 1900, search), (router, 1900, search)):
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         try:
             s.setsockopt(socket.IPPROTO_IP, 25, index)  # IP_BOUND_IF

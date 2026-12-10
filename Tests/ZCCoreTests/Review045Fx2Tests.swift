@@ -27,40 +27,33 @@ final class Review045Fx2Tests: XCTestCase {
 
     // MARK: WINDOW-1
 
-    /// A fresh install has the router block and the time server on. Turned off from its row, the
-    /// fix is gone from the status, which the window cannot tell from one never turned on: the
-    /// turning off puts the offer away, so it never offers back what the user turned off.
-    func testTurningARecommendedFixOffFromItsRowPutsTheOfferAway() throws {
+    /// A fresh install has the router block and the time server on, so the agent settled the offer
+    /// the first time the helper's status had them (`AgentService.settleNewFixesOffer`). Turned off
+    /// from its row, the fix is gone from the status; the offer stays away. Turning it off sends the
+    /// request only: nothing is put away before the administrator has answered.
+    func testTurningARecommendedFixOffFromItsRowPutsNothingAwayBeforeTheAdministrator() throws {
         for fix in [FixID.routerAddressQueriesBlocked, .neutralTimeServer] {
             var ui = WindowUIState()
-            let effects = WindowModel.reduce(&ui, .unapplyFix(fix), input: input(S.usualFixes))
+            let effects = WindowModel.reduce(&ui, .unapplyFix(fix), input: input(S.usualFixes, declined: true))
             guard case .adminRequest(.applyFixes(let wanted))? = effects.first else { return XCTFail("a request for \(fix)") }
             XCTAssertFalse(wanted.contains(fix))
-            XCTAssertEqual(Array(effects.dropFirst()), [.declineNewFixes], "\(fix)")
-            // Once put away, not put away again.
-            ui = WindowUIState()
-            XCTAssertEqual(WindowModel.reduce(&ui, .unapplyFix(fix), input: input(S.usualFixes, declined: true)).count, 1)
-            // The agent keeps it (AgentService.declineNewFixes): the to-do does not come back.
+            XCTAssertEqual(effects.count, 1, "\(fix)")
+            XCTAssertFalse(effects.contains(.declineNewFixes))
             var after = S.usualFixes
             after[fix] = nil
-            XCTAssertNil(offer(input(after, declined: true)))
+            XCTAssertNil(offer(input(after, declined: true)), "settled: not offered back")
         }
-        // While the administrator is still being asked, nothing is sent and nothing is put away.
+        // While the administrator is still being asked, nothing is sent.
         var busy = WindowUIState()
         busy.awaitingAdministrator = true
         XCTAssertEqual(WindowModel.reduce(&busy, .unapplyFix(.routerAddressQueriesBlocked), input: input(S.usualFixes)), [])
-        // The opt-in lease pin is never offered: turning it off puts nothing away.
-        var on = S.usualFixes
-        on[.localNetworkDetailsHidden] = .applied
-        var ui = WindowUIState()
-        let effects = WindowModel.reduce(&ui, .unapplyFix(.localNetworkDetailsHidden), input: input(on))
-        XCTAssertEqual(effects.count, 1)
-        XCTAssertFalse(effects.contains(.declineNewFixes))
-        // A fix of 0.4.4 turned off from its row (the system DNS) is no answer to the offer either.
-        var dns = S.usualFixes
-        dns[.systemDNSFollowsVPN] = .applied
-        ui = WindowUIState()
-        XCTAssertFalse(WindowModel.reduce(&ui, .unapplyFix(.systemDNSFollowsVPN), input: input(dns)).contains(.declineNewFixes))
+        // The opt-in lease pin and 0.4.4's system DNS: one request, nothing else.
+        for (fix, extra) in [(FixID.localNetworkDetailsHidden, FixID.localNetworkDetailsHidden), (.systemDNSFollowsVPN, .systemDNSFollowsVPN)] {
+            var on = S.usualFixes
+            on[extra] = .applied
+            var ui = WindowUIState()
+            XCTAssertEqual(WindowModel.reduce(&ui, .unapplyFix(fix), input: input(on)).count, 1)
+        }
     }
 
     /// The offer's one click turns on the recommended fixes that are on by default; the opt-in
@@ -150,7 +143,7 @@ final class Review045Fx2Tests: XCTestCase {
     /// says what that costs: UPnP discovery of TVs, speakers, media servers and some printers.
     func testTheRouterBlockSaysUPnPDiscoveryStops() {
         XCTAssertTrue(RouterBlock.ports.contains(1900))
-        for key in [StringKey.fdRouterBlock, .fnRouterBlockOff] {
+        for key in [StringKey.fdRouterBlock, .fnRouterBlockOff, .todoNewFixesText] {
             let en = Strings.text(key, .en)
             for word in ["UPnP", "TVs", "speakers", "media servers", "printers"] { XCTAssertTrue(en.contains(word), "\(key) en: \(word)") }
             let zh = Strings.text(key, .zhHans)
