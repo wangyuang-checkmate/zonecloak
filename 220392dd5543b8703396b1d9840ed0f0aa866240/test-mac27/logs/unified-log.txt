@@ -1,0 +1,297 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-10 08:16:15.044 A  zonecloak[1494:1ec5] (libsystem_info.dylib) Retrieve User by ID
+2026-12-10 08:16:15.045 Df zonecloak[1494:1ec5] [com.apple.xpc:connection] [0x105cd5550] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-10 08:16:15.045 Df zonecloak[1494:1ed0] [com.apple.xpc:connection] [0x105cd5a90] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent
+2026-12-10 08:16:15.566 A  zonecloak[1509:1f1c] (libsystem_info.dylib) Retrieve User by ID
+2026-12-10 08:16:15.567 Df zonecloak[1509:1f1c] [com.apple.xpc:connection] [0x100f21540] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-10 08:16:15.567 Df zonecloak[1509:1f21] [com.apple.xpc:connection] [0x100f21a80] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent
+2026-12-10 08:16:16.745 A  zonecloak[1552:1f8b] (libsystem_info.dylib) Retrieve User by ID
+2026-12-10 08:16:16.746 Df zonecloak[1552:1f8b] [com.apple.xpc:connection] [0x101430cb0] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-10 08:16:16.746 Df zonecloak[1552:1f8c] [com.apple.xpc:connection] [0x1014311f0] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent
+2026-12-10 08:16:16.868 A  zonecloak[1562:1fa1] (libsystem_info.dylib) Retrieve User by ID
+2026-12-10 08:16:16.869 Df zonecloak[1562:1fa1] [com.apple.xpc:connection] [0x1016be890] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-10 08:16:16.869 Df zonecloak[1562:1fa2] [com.apple.xpc:connection] [0x1016bea00] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent
+2026-12-10 08:16:17.000 A  zonecloak[1571:1fb9] (libsystem_info.dylib) Retrieve User by ID
+2026-12-10 08:16:17.003 Df zonecloak[1571:1fb9] [com.apple.xpc:connection] [0x102f1ccb0] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-10 08:16:17.004 Df zonecloak[1571:1fba] [com.apple.xpc:connection] [0x102f1d1f0] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent
+2026-12-10 08:16:17.117 A  zonecloak[1575:1fc4] (libsystem_info.dylib) Retrieve User by ID
+2026-12-10 08:16:17.118 Df zonecloak[1575:1fc4] [com.apple.xpc:connection] [0x1021d2da0] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-10 08:16:17.118 Df zonecloak[1575:1fc6] [com.apple.xpc:connection] [0x1021d3d10] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent
+2026-12-10 08:16:17.122 Df zonecloak[1575:1fc4] [com.apple.xpc:connection] [0x1021d59d0] activating connection: mach=true listener=false peer=false name=com.apple.distributed_notifications@Uv3
+2026-12-10 08:16:17.123 Df zonecloak[1575:1fc4] [com.apple.xpc:connection] [0x7cb0c9c000] activating connection: mach=true listener=false peer=false name=com.apple.pasteboard.1
+2026-12-10 08:16:17.132 Df zonecloak[1575:1fc4] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) No windows open yet
+2026-12-10 08:16:17.132 A  zonecloak[1575:1fc4] (TCC) TCCAccessRequest() IPC
+2026-12-10 08:16:17.132 Df zonecloak[1575:1fc4] [com.apple.xpc:connection] [0x7cb0c9c140] activating connection: mach=true listener=false peer=false name=com.apple.tccd.system
+2026-12-10 08:16:17.141 Df zonecloak[1575:1fc4] [com.apple.xpc:connection] [0x7cb0c9c140] invalidated after the last release of the connection object
+2026-12-10 08:16:17.141 Df zonecloak[1575:1fc4] [com.apple.SkyLight:default] server port 0x0000300b, session port 0x0000300b
+2026-12-10 08:16:17.146 Df zonecloak[1575:1fc4] [com.apple.xpc:connection] [0x7cb0c9c140] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.launchservicesd
+2026-12-10 08:16:17.152 Df zonecloak[1575:1fc4] [com.apple.SkyLight:default] New connection 0x34f03 main
+2026-12-10 08:16:17.157 Df zonecloak[1575:1fc4] [com.apple.processmanager:front-35286506] CHECKIN: pid=1575 coalition=951
+2026-12-10 08:16:17.165 Df zonecloak[1575:1fc4] [com.apple.processmanager:front-35286506] CHECKEDIN: pid=1575 asn=0x0-0x33033 foreground=0
+2026-12-10 08:16:17.165 Df zonecloak[1575:1fc4] [com.apple.xpc:connection] [0x7cb0c9c280] activating connection: mach=false listener=true peer=false name=(anonymous)
+2026-12-10 08:16:17.165 Df zonecloak[1575:1fc4] [com.apple.xpc:connection] [0x7cb0c9c280] Connection returned listener port: 0x5203
+2026-12-10 08:16:17.167 Df zonecloak[1575:1fc6] [com.apple.xpc:connection] [0x7cb0c9c3c0] activating connection: mach=false listener=false peer=true name=com.apple.xpc.anonymous.0x7cb0c9c280.peer[136].0x7cb0c9c3c0
+2026-12-10 08:16:17.167 Df zonecloak[1575:1fc4] [com.apple.processmanager:front-35286506] FRONTLOGGING: version 1
+2026-12-10 08:16:17.167 Df zonecloak[1575:1fc4] [com.apple.processmanager:front-35286506] Registered, pid=1575 ASN=0x0,0x33033
+2026-12-10 08:16:17.168 Df zonecloak[1575:1fc4] [com.apple.xpc:connection] [0x7cb0c9c500] activating connection: mach=true listener=false peer=false name=com.apple.analyticsd
+2026-12-10 08:16:17.169 Df zonecloak[1575:1fc6] [com.apple.xpc:connection] [0x7cb0c9c640] activating connection: mach=true listener=false peer=false name=com.apple.lsd.mapdb
+2026-12-10 08:16:17.169 Df zonecloak[1575:1fc4] [com.apple.xpc:connection] [0x7cb0c9c280] Connection returned listener port: 0x5203
+2026-12-10 08:16:17.170 Df zonecloak[1575:1fc4] [com.apple.processmanager:front-35286506] BringForward: pid=1575 asn=0x0-0x33033 bringForward=0 foreground=0 uiElement=1 launchedByLS=1 modifiersCount=1 allDisabled=0
+2026-12-10 08:16:17.170 Df zonecloak[1575:1fc4] [com.apple.processmanager:front-35286506] BringFrontModifier: pid=1575 asn=0x0-0x33033 Modifier 0 hideAfter=0 hideOthers=0 dontMakeFrontmost=1 mouseDown=0/0 seed=0/0
+2026-12-10 08:16:17.171 Df zonecloak[1575:1fc4] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-10 08:16:17.174 Df zonecloak[1575:1fc4] (libMobileGestalt.dylib) No persisted cache on this platform.
+2026-12-10 08:16:17.176 Df zonecloak[1575:1fc4] (libMobileGestalt.dylib) Could not get size of EAN data (IOConnectCallScalarMethod kAppleNVMeEANGetSize returned 0xE00002E2)
+2026-12-10 08:16:17.176 Df zonecloak[1575:1fc4] (libMobileGestalt.dylib) Failed to copy 'aptk' from EAN
+2026-12-10 08:16:17.176 Df zonecloak[1575:1fc4] (libMobileGestalt.dylib) Failed to copy APTicket properties. Falling back to default policy.
+2026-12-10 08:16:17.176 Df zonecloak[1575:1fc4] (libMobileGestalt.dylib) Creating default MGSysConfigPolicy
+2026-12-10 08:16:17.176 Df zonecloak[1575:1fc4] (libMobileGestalt.dylib) CFDictionaryRef copySyscfgDictionary(void) enumeration of <private> failed.
+2026-12-10 08:16:17.176 Df zonecloak[1575:1fc4] (libMobileGestalt.dylib) Failed to find key <private>
+2026-12-10 08:16:17.185 Df zonecloak[1575:1fc4] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-10 08:16:17.186 Df zonecloak[1575:1fc4] [com.apple.AppKit:Appearance] Post-registration system appearance: (HLTB: 1)
+2026-12-10 08:16:17.188 Df zonecloak[1575:1fc4] [com.apple.runningboard:connection] Initializing connection
+2026-12-10 08:16:17.188 Df zonecloak[1575:1fc4] [com.apple.runningboard:process] Removing all cached process handles
+2026-12-10 08:16:17.188 Df zonecloak[1575:1fc4] [com.apple.BoardServices:Injection] activating monitor for service com.apple.frontboard.workspace-service
+2026-12-10 08:16:17.188 Df zonecloak[1575:1fc4] [com.apple.FrontBoard:Common] FBSWorkspace: default shell endpoint is disabled.
+2026-12-10 08:16:17.188 Df zonecloak[1575:1fc7] [com.apple.runningboard:connection] Sending handshake request attempt #1 to server
+2026-12-10 08:16:17.188 Df zonecloak[1575:1fc7] [com.apple.runningboard:connection] Creating connection to com.apple.runningboard
+2026-12-10 08:16:17.188 Df zonecloak[1575:1fc7] [com.apple.xpc:connection] [0x7cb0c9c780] activating connection: mach=true listener=false peer=false name=com.apple.runningboard
+2026-12-10 08:16:17.189 Df zonecloak[1575:1fc4] [com.apple.xpc:connection] [0x7cb0c9c280] Connection returned listener port: 0x5203
+2026-12-10 08:16:17.189 A  zonecloak[1575:1fcc] (RunningBoardServices) didChangeInheritances
+2026-12-10 08:16:17.190 Df zonecloak[1575:1fc7] [com.apple.runningboard:connection] Handshake succeeded
+2026-12-10 08:16:17.190 Df zonecloak[1575:1fc7] [com.apple.runningboard:connection] Identity resolved as app<application.app.zonecloak.ZoneCloak.2063435.2063440.71D4157C-12DE-41E2-A692-4CE147946B04(501)>
+2026-12-10 08:16:17.194 Df zonecloak[1575:1fc4] [com.apple.xpc:connection] [0x7cb0c9c280] Connection returned listener port: 0x5203
+2026-12-10 08:16:17.196 Df zonecloak[1575:1fc4] [com.apple.xpc:connection] [0x7cb0c9ca00] activating connection: mach=true listener=false peer=false name=com.apple.tccd
+2026-12-10 08:16:17.196 A  zonecloak[1575:1fc4] (TCC) TCCAccessLaunchDisclosurePromptIfNeeded() IPC
+2026-12-10 08:16:17.201 Df zonecloak[1575:1fc4] [com.apple.xpc:connection] [0x7cb0c9ca00] invalidated after the last release of the connection object
+2026-12-10 08:16:17.209 A  zonecloak[1575:1fcd] (AppIntents) appintents:register process
+2026-12-10 08:16:17.209 Df zonecloak[1575:1fc4] [com.apple.dt.xctest:Default] Registering for test daemon availability notify post.
+2026-12-10 08:16:17.210 Df zonecloak[1575:1fc4] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 08:16:17.210 Df zonecloak[1575:1fc4] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 08:16:17.210 Df zonecloak[1575:1fc4] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 08:16:17.211 Df zonecloak[1575:1fcd] [com.apple.appintents:Connection] Created a new Process Instance Registry XPC connection (inactive)
+2026-12-10 08:16:17.211 Df zonecloak[1575:1fcd] [com.apple.xpc:connection] [0x7cb0c9ca00] activating connection: mach=true listener=false peer=false name=com.apple.linkd.autoShortcut
+2026-12-10 08:16:17.211 Df zonecloak[1575:1fcd] [com.apple.appintents:Connection] Activated connection to linkd (ApplicationService)
+2026-12-10 08:16:17.211 Df zonecloak[1575:1fcd] [com.apple.xpc:connection] [0x7cb0c9c8c0] activating connection: mach=false listener=true peer=false name=(anonymous)
+2026-12-10 08:16:17.212 Df zonecloak[1575:1fc4] [com.apple.xpc:connection] [0x7cb0c9cb40] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.appleevents
+2026-12-10 08:16:17.212 Df zonecloak[1575:1fc4] [com.apple.xpc:connection] [0x7cb0c9c280] Connection returned listener port: 0x5203
+2026-12-10 08:16:17.213 Df zonecloak[1575:1fc4] [com.apple.processmanager:front-35286506] SignalReady: pid=1575 asn=0x0-0x33033
+2026-12-10 08:16:17.213 Df zonecloak[1575:1fcd] [com.apple.xpc:connection] [0x7cb0c9c8c0] Connection returned listener port: 0xa703
+2026-12-10 08:16:17.213 Df zonecloak[1575:1fc4] [com.apple.processmanager:front-35286506] SIGNAL: pid=1575 asn=0x0x-0x33033
+2026-12-10 08:16:17.216 A  zonecloak[1575:1fc4] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-10 08:16:17.216 A  zonecloak[1575:1fc4] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-10 08:16:17.219 A  zonecloak[1575:1fc4] (libsystem_info.dylib) Membership API: translate identifier
+2026-12-10 08:16:17.223 Df zonecloak[1575:1fcc] [com.apple.xpc:connection] [0x7cb0c9ca00] Re-initialization successful; calling out to event handler with XPC_ERROR_CONNECTION_INTERRUPTED
+2026-12-10 08:16:17.223 Df zonecloak[1575:1fcc] [com.apple.appintents:Connection] Process Instance Registry XPC connection has been interrupted
+2026-12-10 08:16:17.230 Df zonecloak[1575:1fc4] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-10 08:16:17.230 Df zonecloak[1575:1fc4] [com.apple.AppKit:StateRestoration] -[NSApplication _reopenWindowsAsNecessaryIncludingRestorableState:withFullFidelity:completionHandler:] shouldRestoreState=1 hasPersistentStateToRestore=0 shouldStillRestoreStateAfterPrompting=0
+2026-12-10 08:16:17.230 Df zonecloak[1575:1fc4] [com.apple.xpc:connection] [0x7cb0c9cc80] activating connection: mach=true listener=false peer=false name=com.apple.window_proxies
+2026-12-10 08:16:17.230 Df zonecloak[1575:1fc4] [com.apple.xpc:connection] [0x7cb0c9cc80] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-10 08:16:17.232 Df zonecloak[1575:1fc4] [com.apple.AppKit:AutomaticTermination] void _NSEnableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-10 08:16:17.240 E  zonecloak[1575:1fcd] [com.apple.appintents:Connection] Unable to get synchronousRemoteObjectProxy, error: Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.linkd.autoShortcut" UserInfo={NSDebugDescription=connection to service named com.apple.linkd.autoShortcut}
+2026-12-10 08:16:17.241 E  zonecloak[1575:1fcd] [com.apple.AppKit:Application] Error registering app with intents framework: Error Domain=NSCocoaErrorDomain Code=4097 UserInfo={NSDebugDescription=<private>}
+2026-12-10 08:16:17.241 Df zonecloak[1575:1fcc] [com.apple.appintents:Connection] Created a new Process Instance Registry XPC connection (inactive)
+2026-12-10 08:16:17.241 A  zonecloak[1575:1fcc] (AppIntents) appintents:register process
+2026-12-10 08:16:17.241 Df zonecloak[1575:1fcc] [com.apple.appintents:Connection] Created a new Process Instance Registry XPC connection (inactive)
+2026-12-10 08:16:17.241 Df zonecloak[1575:1fcc] [com.apple.xpc:connection] [0x7cb0c9cc80] activating connection: mach=true listener=false peer=false name=com.apple.linkd.autoShortcut
+2026-12-10 08:16:17.241 Df zonecloak[1575:1fcc] [com.apple.appintents:Connection] Activated connection to linkd (ApplicationService)
+2026-12-10 08:16:17.242 Df zonecloak[1575:1fcc] [com.apple.xpc:connection] [0x7cb0c9c8c0] Connection returned listener port: 0xa703
+2026-12-10 08:16:17.243 Df zonecloak[1575:1fce] [com.apple.xpc:connection] [0x7cb0c9cc80] Re-initialization successful; calling out to event handler with XPC_ERROR_CONNECTION_INTERRUPTED
+2026-12-10 08:16:17.243 Df zonecloak[1575:1fce] [com.apple.appintents:Connection] Process Instance Registry XPC connection has been interrupted
+2026-12-10 08:16:17.244 Df zonecloak[1575:1fce] [com.apple.appintents:Connection] Created a new Process Instance Registry XPC connection (inactive)
+2026-12-10 08:16:17.244 A  zonecloak[1575:1fce] (AppIntents) appintents:register process
+2026-12-10 08:16:17.244 Df zonecloak[1575:1fce] [com.apple.appintents:Connection] Created a new Process Instance Registry XPC connection (inactive)
+2026-12-10 08:16:17.244 Df zonecloak[1575:1fce] [com.apple.xpc:connection] [0x7cb0c9d040] activating connection: mach=true listener=false peer=false name=com.apple.linkd.autoShortcut
+2026-12-10 08:16:17.245 E  zonecloak[1575:1fcc] [com.apple.appintents:Connection] Unable to get synchronousRemoteObjectProxy, error: Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.linkd.autoShortcut" UserInfo={NSDebugDescription=connection to service named com.apple.linkd.autoShortcut}
+2026-12-10 08:16:17.245 E  zonecloak[1575:1fcc] [com.apple.appintents:Connection] Unable to re-register with Process Instance Registry, error: Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.linkd.autoShortcut" UserInfo={NSDebugDescription=connection to service named com.apple.linkd.autoShortcut}
+2026-12-10 08:16:17.247 Df zonecloak[1575:1fce] [com.apple.appintents:Connection] Activated connection to linkd (ApplicationService)
+2026-12-10 08:16:17.247 Df zonecloak[1575:1fce] [com.apple.xpc:connection] [0x7cb0c9c8c0] Connection returned listener port: 0xa703
+2026-12-10 08:16:17.248 Df zonecloak[1575:1fcd] [com.apple.xpc:connection] [0x7cb0c9d040] Re-initialization successful; calling out to event handler with XPC_ERROR_CONNECTION_INTERRUPTED
+2026-12-10 08:16:17.248 Df zonecloak[1575:1fcd] [com.apple.appintents:Connection] Process Instance Registry XPC connection has been interrupted
+2026-12-10 08:16:17.248 Df zonecloak[1575:1fcd] [com.apple.appintents:Connection] Created a new Process Instance Registry XPC connection (inactive)
+2026-12-10 08:16:17.248 A  zonecloak[1575:1fcd] (AppIntents) appintents:register process
+2026-12-10 08:16:17.248 Df zonecloak[1575:1fcd] [com.apple.appintents:Connection] Created a new Process Instance Registry XPC connection (inactive)
+2026-12-10 08:16:17.248 Df zonecloak[1575:1fcd] [com.apple.xpc:connection] [0x7cb0c9d2c0] activating connection: mach=true listener=false peer=false name=com.apple.linkd.autoShortcut
+2026-12-10 08:16:17.248 E  zonecloak[1575:1fce] [com.apple.appintents:Connection] Unable to get synchronousRemoteObjectProxy, error: Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.linkd.autoShortcut" UserInfo={NSDebugDescription=connection to service named com.apple.linkd.autoShortcut}
+2026-12-10 08:16:17.248 E  zonecloak[1575:1fce] [com.apple.appintents:Connection] Unable to re-register with Process Instance Registry, error: Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.linkd.autoShortcut" UserInfo={NSDebugDescription=connection to service named com.apple.linkd.autoShortcut}
+2026-12-10 08:16:17.248 Df zonecloak[1575:1fcd] [com.apple.appintents:Connection] Activated connection to linkd (ApplicationService)
+2026-12-10 08:16:17.248 Df zonecloak[1575:1fcd] [com.apple.xpc:connection] [0x7cb0c9c8c0] Connection returned listener port: 0xa703
+2026-12-10 08:16:17.249 Df zonecloak[1575:1fce] [com.apple.xpc:connection] [0x7cb0c9d2c0] Re-initialization successful; calling out to event handler with XPC_ERROR_CONNECTION_INTERRUPTED
+2026-12-10 08:16:17.249 Df zonecloak[1575:1fce] [com.apple.appintents:Connection] Process Instance Registry XPC connection has been interrupted
+2026-12-10 08:16:17.249 E  zonecloak[1575:1fce] [com.apple.appintents:Connection] Will NOT re-try to establish the connection
+2026-12-10 08:16:17.249 E  zonecloak[1575:1fcd] [com.apple.appintents:Connection] Unable to get synchronousRemoteObjectProxy, error: Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.linkd.autoShortcut" UserInfo={NSDebugDescription=connection to service named com.apple.linkd.autoShortcut}
+2026-12-10 08:16:17.249 E  zonecloak[1575:1fcd] [com.apple.appintents:Connection] Unable to re-register with Process Instance Registry, error: Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.linkd.autoShortcut" UserInfo={NSDebugDescription=connection to service named com.apple.linkd.autoShortcut}
+2026-12-10 08:16:17.251 A  zonecloak[1575:1fcd] (RunningBoardServices) didChangeInheritances
+2026-12-10 08:16:17.258 Df zonecloak[1575:1fc4] [com.apple.CFNetwork:Default] OOM symptoms: checking process 0
+2026-12-10 08:16:17.265 A  zonecloak[1575:1fc4] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-10 08:16:17.265 A  zonecloak[1575:1fc4] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-10 08:16:17.268 Df zonecloak[1575:1fcd] [com.apple.CoreAnalytics:client] Received configuration update from daemon (initial)
+2026-12-10 08:16:17.291 Df zonecloak[1575:1fc4] [com.apple.AppKit:Appearance] NSApp cache appearance:
+-NSRequiresAquaSystemAppearance: 0
+-appearance: (null)
+-effectiveAppearance: <NSCompositeAppearance: 0x7cb0c5dcc0
+ (
+    "<NSAquaAppearance: 0x7cb0c5cfa0>",
+    "<NSSystemAppearance: 0x7cb0c5d360>"
+)>
+2026-12-10 08:16:17.308 Df zonecloak[1575:1fc8] [com.apple.xpc:connection] [0x7cb0c9d900] activating connection: mach=true listener=false peer=false name=com.apple.dock.fullscreen
+2026-12-10 08:16:17.308 Df zonecloak[1575:1fc4] [com.apple.xpc:connection] [0x7cb0c9da40] activating connection: mach=true listener=false peer=false name=com.apple.fonts
+2026-12-10 08:16:17.330 Df zonecloak[1575:1fcd] [com.apple.corespotlight:index] (<private>) deleteSearchableItemsWithDomainIdentifiers, protectionClass:(null), domainIdentifiers number:1
+2026-12-10 08:16:17.330 A  zonecloak[1575:1fcd] (CoreSpotlight) delete-domains
+2026-12-10 08:16:17.330 Df zonecloak[1575:1fc4] [com.apple.xpc:connection] [0x7cb0c9db80] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-10 08:16:17.331 Df zonecloak[1575:1fc8] [com.apple.corespotlight:index] Submitting donation: <private> (0 bytes with 0 enqueued)
+2026-12-10 08:16:17.331 Df zonecloak[1575:1fc8] (CoreSpotlight) sConnectionName: com.apple.spotlight.IndexAgent
+2026-12-10 08:16:17.331 Df zonecloak[1575:1fc8] (CoreSpotlight) Start mach service name com.apple.spotlight.IndexAgent
+2026-12-10 08:16:17.331 Df zonecloak[1575:1fc6] [com.apple.corespotlight:index] Performing donation: <private>
+2026-12-10 08:16:17.333 Df zonecloak[1575:1fc4] [com.apple.FrontBoard:Common] FBSWorkspace registering source: <private>
+2026-12-10 08:16:17.333 Df zonecloak[1575:1fc4] [com.apple.FrontBoard:Common] FBSWorkspace connected to endpoint : <private>
+2026-12-10 08:16:17.333 Df zonecloak[1575:1fc4] [com.apple.FrontBoard:Common] <FBSWorkspaceScenesClient:0x7cb0f0caa0 <private>> attempting immediate handshake from activate
+2026-12-10 08:16:17.333 Df zonecloak[1575:1fc4] [com.apple.FrontBoard:Common] <FBSWorkspaceScenesClient:0x7cb0f0caa0 <private>> sent handshake
+2026-12-10 08:16:17.333 Df zonecloak[1575:1fc6] [com.apple.xpc:connection] [0x7cb0c9dcc0] activating connection: mach=false listener=false peer=false name=com.apple.SetStoreUpdateService
+2026-12-10 08:16:17.333 Df zonecloak[1575:1fc8] [com.apple.xpc:connection] [0x7cb0c9de00] activating connection: mach=true listener=false peer=false name=com.apple.spotlight.IndexAgent
+2026-12-10 08:16:17.334 Df zonecloak[1575:1fc4] [com.apple.FrontBoard:SceneExtension] Realizing settings extension __NSStatusItemSceneHostSettings__ on FBSSceneSettings
+2026-12-10 08:16:17.334 Df zonecloak[1575:1fc4] [com.apple.FrontBoard:SceneExtension] Realizing settings extension __NSStatusItemSceneClientSettings__ on FBSSceneClientSettings
+2026-12-10 08:16:17.335 Df zonecloak[1575:1fc4] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _TtCC6AppKit33NSMenuBarNavigationSceneExtension23ClientSettingsExtension on FBSSceneClientSettings
+2026-12-10 08:16:17.335 Df zonecloak[1575:1fc4] [com.apple.FrontBoard:SceneExtension] Realizing settings extension FBSSceneSettingsCore on FBSSceneSettings
+2026-12-10 08:16:17.337 Df zonecloak[1575:1fc4] [com.apple.FrontBoard:SceneExtension] Realizing settings extension FBSSceneClientSettingsCore on FBSSceneClientSettings
+2026-12-10 08:16:17.338 Df zonecloak[1575:1fc4] [com.apple.FrontBoard:Common] Requesting scene <FBSScene: 0x7cb0f0cf00; com.apple.appkit.status-items:F44694C3-5135-4430-84A8-4A9F0F27542C> from com.apple.MenuBarAgent.systemservices
+2026-12-10 08:16:17.339 Df zonecloak[1575:1fc4] [com.apple.FrontBoard:SceneExtension] Realizing settings extension FBSSceneTransitionContextCore on FBSSceneTransitionContext
+2026-12-10 08:16:17.352 A  zonecloak[1575:1fc8] (RunningBoardServices) didChangeInheritances
+2026-12-10 08:16:17.356 Df zonecloak[1575:1fc7] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _TtCC6AppKitP33_39344A6E7C802D8D6525393A63EEBC7526NSHostedViewSceneExtension17SettingsExtension on FBSSceneSettings
+2026-12-10 08:16:17.357 Df zonecloak[1575:1fc7] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _TtCC6AppKitP33_39344A6E7C802D8D6525393A63EEBC7526NSHostedViewSceneExtension23ClientSettingsExtension on FBSSceneClientSettings
+2026-12-10 08:16:17.357 Df zonecloak[1575:1fc7] [com.apple.FrontBoard:SceneExtension] Realizing settings extension __NSStatusItemVariantSceneSettings__ on FBSSceneSettings
+2026-12-10 08:16:17.358 Df zonecloak[1575:1fc7] [com.apple.FrontBoard:SceneExtension] Realizing settings extension __NSClientStatusItemVariantSceneSettings__ on FBSSceneClientSettings
+2026-12-10 08:16:17.359 Df zonecloak[1575:1fc6] [com.apple.Biome:BiomeCascade] Requesting new set donation <private>
+2026-12-10 08:16:17.368 Df zonecloak[1575:1fc4] [com.apple.xpc:connection] [0x7cb0c9c280] Connection returned listener port: 0x5203
+2026-12-10 08:16:17.379 Df zonecloak[1575:1fda] [com.apple.FrontBoard:Common] Request for <FBSScene: 0x7cb0f0cf00; com.apple.appkit.status-items:F44694C3-5135-4430-84A8-4A9F0F27542C> complete!
+2026-12-10 08:16:17.380 Df zonecloak[1575:1fcd] [com.apple.FrontBoard:Common] <FBSWorkspaceScenesClient:0x7cb0f0caa0 <private>> Reconnecting scene com.apple.appkit.status-items:F44694C3-5135-4430-84A8-4A9F0F27542C
+2026-12-10 08:16:17.542 Df zonecloak[1575:1fce] [com.apple.xpc:connection] [0x7cb0c9dcc0] Re-initialization successful; calling out to event handler with XPC_ERROR_CONNECTION_INTERRUPTED
+2026-12-10 08:16:17.565 Df zonecloak[1575:1fce] [com.apple.xpc:connection] [0x7cb0c9dcc0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-10 08:16:17.566 Df zonecloak[1575:1fc6] [com.apple.Biome:BiomeCascade] Service responded to request for new donation <private> with None
+2026-12-10 08:16:17.566 Df zonecloak[1575:1fc6] [com.apple.corespotlight:index] Completed donation: <private> result: Error Domain=CSIndexErrorDomain Code=-1000 "Failed to request donation" UserInfo={NSDebugDescription=Failed to request donation, NSUnderlyingError=0x7cb1272f40 {Error Domain=NSCocoaErrorDomain Code=4099 UserInfo={NSDebugDescription=<private>}}}
+2026-12-10 08:16:17.570 Df zonecloak[1575:1fc4] (libMobileGestalt.dylib) couldn't load support library
+2026-12-10 08:16:17.570 Df zonecloak[1575:1fc4] (libMobileGestalt.dylib) called dummy function!
+2026-12-10 08:16:17.572 Df zonecloak[1575:1fc4] [com.apple.GenerativeModels:availability] UserDefaults(com.apple.gms.availability, 501
+2026-12-10 08:16:17.579 Df zonecloak[1575:1fc4] [com.apple.WritingTools:Default] isEnhancedSiriAvailable value changed: false
+2026-12-10 08:16:17.580 Df zonecloak[1575:1fc4] [com.apple.WritingTools:Default] isAvailable value changed: isMDMAllowed = true, gmAvailable (current) = false
+2026-12-10 08:16:17.589 Df zonecloak[1575:1fc4] [com.apple.xpc:connection] [0x7cb0c9c280] Connection returned listener port: 0x5203
+2026-12-10 08:16:17.589 Df zonecloak[1575:1fc4] [com.apple.xpc:connection] [0x7cb0c9c280] Connection returned listener port: 0x5203
+2026-12-10 08:16:17.591 Df zonecloak[1575:1fc6] [com.apple.menubar:menu-xpc-client] Attempting to activate session
+2026-12-10 08:16:17.592 Df zonecloak[1575:1fce] [com.apple.menubar:menu-xpc-client] Session activated
+2026-12-10 08:16:17.599 A  zonecloak[1575:1fcd] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-10 08:16:17.599 Df zonecloak[1575:1fcd] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-10 08:16:17.600 Df zonecloak[1575:1fcd] [com.apple.xpc:connection] [0x7cb0c9fc00] activating connection: mach=true listener=false peer=false name=com.apple.locationd.desktop.synchronous
+2026-12-10 08:16:17.613 Df zonecloak[1575:1fc4] [com.apple.AppKit:Appearance] Invalidate NSApp effectiveAppearance
+2026-12-10 08:16:17.639 Df zonecloak[1575:1fce] [com.apple.xpc:connection] [0x7cb0464500] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-10 08:16:17.648 Df zonecloak[1575:1fc4] [com.apple.GenerativeModels:availability] registering darwin observer for name: com.apple.gms.availability.notification
+2026-12-10 08:16:17.648 Df zonecloak[1575:1fc4] [com.apple.GenerativeModels:availability] registering darwin observer for name: com.apple.os-eligibility-domain.change.greymatter
+2026-12-10 08:16:17.648 Df zonecloak[1575:1fc4] [com.apple.GenerativeModels:availability] registering darwin observer for name: com.apple.language.changed
+2026-12-10 08:16:17.648 Df zonecloak[1575:1fc4] [com.apple.GenerativeModels:availability] registering darwin observer for name: com.apple.gms.availability.notification
+2026-12-10 08:16:17.648 Df zonecloak[1575:1fc4] [com.apple.GenerativeModels:availability] registering darwin observer for name: com.apple.os-eligibility-domain.change.greymatter
+2026-12-10 08:16:17.648 Df zonecloak[1575:1fc4] [com.apple.GenerativeModels:availability] registering darwin observer for name: com.apple.language.changed
+2026-12-10 08:16:17.799 A  zonecloak[1575:1fce] (CoreSpotlight) end-index-batch
+2026-12-10 08:16:17.800 Df zonecloak[1575:1fce] [com.apple.corespotlight:index] *warn* MailCS ======%%% _setMailMessageAttributes skip:1
+2026-12-10 08:16:17.802 Df zonecloak[1575:1fce] (CoreSpotlight) Start mach service name com.apple.spotlightknowledged
+2026-12-10 08:16:17.802 Df zonecloak[1575:1fce] (SpotlightEmbeddingCore) SPEmbeddingProvider: Registered provider SPEmbeddingModel
+2026-12-10 08:16:17.802 Df zonecloak[1575:1fce] [com.apple.corespotlight:default] [GMS] availability notification token 81
+2026-12-10 08:16:17.804 A  zonecloak[1575:1fce] (CoreSpotlight) index-items
+2026-12-10 08:16:17.805 Df zonecloak[1575:1fce] [com.apple.corespotlight:index] Submitting donation: <private> (780 bytes with 0 enqueued)
+2026-12-10 08:16:17.805 Df zonecloak[1575:1fcd] [com.apple.corespotlight:index] Performing donation: <private>
+2026-12-10 08:16:17.805 Df zonecloak[1575:1fcd] [com.apple.xpc:connection] [0x7cb0464280] activating connection: mach=false listener=false peer=false name=com.apple.SetStoreUpdateService
+2026-12-10 08:16:17.805 Df zonecloak[1575:1fcd] [com.apple.Biome:BiomeCascade] Requesting new set donation <private>
+2026-12-10 08:16:17.806 Df zonecloak[1575:1fc6] [com.apple.xpc:connection] [0x7cb0464280] Re-initialization successful; calling out to event handler with XPC_ERROR_CONNECTION_INTERRUPTED
+2026-12-10 08:16:17.806 Df zonecloak[1575:1fc6] [com.apple.xpc:connection] [0x7cb0464280] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-10 08:16:17.807 Df zonecloak[1575:1fcd] [com.apple.Biome:BiomeCascade] Service responded to request for new donation <private> with None
+2026-12-10 08:16:17.807 Df zonecloak[1575:1fcd] [com.apple.corespotlight:index] Completed donation: <private> result: Error Domain=CSIndexErrorDomain Code=-1000 "Failed to request donation" UserInfo={NSDebugDescription=Failed to request donation, NSUnderlyingError=0x7cb136e2b0 {Error Domain=NSCocoaErrorDomain Code=4099 UserInfo={NSDebugDescription=<private>}}}
+2026-12-10 08:16:18.057 A  zonecloak[1601:2013] (libsystem_info.dylib) Retrieve User by ID
+2026-12-10 08:16:18.062 Df zonecloak[1601:2013] [com.apple.xpc:connection] [0x103a7cd70] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-10 08:16:18.062 Df zonecloak[1601:2014] [com.apple.xpc:connection] [0x103a7d2b0] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent
+2026-12-10 08:16:18.366 A  zonecloak[1614:2033] (libsystem_info.dylib) Retrieve User by ID
+2026-12-10 08:16:18.369 Df zonecloak[1614:2033] [com.apple.xpc:connection] [0x103b6cd70] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-10 08:16:18.370 Df zonecloak[1614:2034] [com.apple.xpc:connection] [0x103b6d2b0] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent
+2026-12-10 08:16:18.641 A  zonecloak[1630:2059] (libsystem_info.dylib) Retrieve User by ID
+2026-12-10 08:16:18.644 Df zonecloak[1630:2059] [com.apple.xpc:connection] [0x105bc4d70] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-10 08:16:18.644 Df zonecloak[1630:205f] [com.apple.xpc:connection] [0x105bc52b0] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent
+2026-12-10 08:16:18.670 A  zonecloak[1575:1fc6] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-10 08:16:18.684 A  zonecloak[1575:1fc6] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-10 08:16:18.684 Df zonecloak[1575:1fc6] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-10 08:16:18.692 Df zonecloak[1575:1fc6] [com.apple.xpc:connection] [0x7cb0464280] activating connection: mach=true listener=false peer=false name=com.apple.airportd
+2026-12-10 08:16:18.693 Df zonecloak[1575:1fc6] [com.apple.xpc:connection] [0x7cb0464140] activating connection: mach=true listener=false peer=false name=com.apple.corewlan-xpc
+2026-12-10 08:16:19.274 A  zonecloak[1700:20f5] (libsystem_info.dylib) Retrieve User by ID
+2026-12-10 08:16:19.277 Df zonecloak[1700:20f5] [com.apple.xpc:connection] [0x103980d00] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-10 08:16:19.277 Df zonecloak[1700:20f6] [com.apple.xpc:connection] [0x103981240] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent
+2026-12-10 08:16:19.312 A  zonecloak[1575:1fc6] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-10 08:16:19.312 Df zonecloak[1575:1fc6] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-10 08:16:22.277 Df zonecloak[1575:1fc4] [com.apple.AppKit:AutomaticTermination] void _updateToReflectAutomaticTerminationState(void) Setting _kLSApplicationWouldBeTerminatedByTALKey=1
+2026-12-10 08:16:22.531 A  zonecloak[1825:2240] (libsystem_info.dylib) Retrieve User by ID
+2026-12-10 08:16:22.651 A  zonecloak[1575:1fce] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-10 08:16:22.651 Df zonecloak[1575:1fce] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-10 08:16:22.785 A  zonecloak[1860:2299] (libsystem_info.dylib) Retrieve User by ID
+2026-12-10 08:16:22.788 Df zonecloak[1860:2299] [com.apple.xpc:connection] [0x10196cd70] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-10 08:16:22.788 Df zonecloak[1860:229d] [com.apple.xpc:connection] [0x10196d2b0] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent
+2026-12-10 08:16:22.810 Df zonecloak[1575:1fc4] [com.apple.FrontBoard:SceneClient] [com.apple.appkit.status-items:F44694C3-5135-4430-84A8-4A9F0F27542C] Sending action(s) to "NSMenuBarNavigationSceneExtension": AppKit.NSMenuBarNavigateAction
+2026-12-10 08:16:22.820 Df zonecloak[1575:1fc4] [com.apple.xpc:connection] [0x7cb0464780] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-10 08:16:22.844 E  zonecloak[1575:1fcd] [com.apple.BaseBoard:Common] Unable to obtain a task name port right for pid 175: (os/kern) failure (0x5)
+2026-12-10 08:16:22.853 Df zonecloak[1575:1fc4] [com.apple.AppKit:Appearance] NSApp cache appearance:
+-NSRequiresAquaSystemAppearance: 0
+-appearance: (null)
+-effectiveAppearance: <NSCompositeAppearance: 0x7cb0c5dcc0
+ (
+    "<NSAquaAppearance: 0x7cb0c5cfa0>",
+    "<NSSystemAppearance: 0x7cb0c5d360>"
+)>
+2026-12-10 08:16:22.853 Df zonecloak[1575:1fcd] [com.apple.BackBoard:TouchDeliveryObserver] connection activation
+2026-12-10 08:16:22.895 A  zonecloak[1575:1fc4] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-10 08:16:23.062 Df zonecloak[1575:1fc4] [com.apple.FrontBoard:SceneClient] [com.apple.appkit.status-items:F44694C3-5135-4430-84A8-4A9F0F27542C] Received action(s) for "NSMenuBarNavigationSceneExtension": AppKit.NSMenuBarNavigateAction
+2026-12-10 08:16:23.063 Df zonecloak[1575:1fc4] [com.apple.FrontBoard:Common] [com.apple.appkit.status-items:F44694C3-5135-4430-84A8-4A9F0F27542C] Component <_TtCC6AppKit33NSMenuBarNavigationSceneExtension15ClientComponent: 0x7cb0fbcb60> handled action(s): <private>
+2026-12-10 08:16:23.119 A  zonecloak[1575:1fce] (CoreSpotlight) end-index-batch
+2026-12-10 08:16:23.119 A  zonecloak[1575:1fce] (CoreSpotlight) index-items
+2026-12-10 08:16:23.119 Df zonecloak[1575:1fce] [com.apple.corespotlight:index] Submitting donation: <private> (736 bytes with 0 enqueued)
+2026-12-10 08:16:23.120 Df zonecloak[1575:1fce] [com.apple.corespotlight:index] Performing donation: <private>
+2026-12-10 08:16:23.120 Df zonecloak[1575:1fce] [com.apple.xpc:connection] [0x7cb0465540] activating connection: mach=false listener=false peer=false name=com.apple.SetStoreUpdateService
+2026-12-10 08:16:23.122 Df zonecloak[1575:1fce] [com.apple.Biome:BiomeCascade] Requesting new set donation <private>
+2026-12-10 08:16:23.125 A  zonecloak[1575:1fcd] (RunningBoardServices) didChangeInheritances
+2026-12-10 08:16:23.125 Df zonecloak[1575:1fc6] [com.apple.xpc:connection] [0x7cb0465540] Re-initialization successful; calling out to event handler with XPC_ERROR_CONNECTION_INTERRUPTED
+2026-12-10 08:16:23.125 Df zonecloak[1575:1fc6] [com.apple.xpc:connection] [0x7cb0465540] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-10 08:16:23.125 Df zonecloak[1575:1fce] [com.apple.Biome:BiomeCascade] Service responded to request for new donation <private> with None
+2026-12-10 08:16:23.125 Df zonecloak[1575:1fce] [com.apple.corespotlight:index] Completed donation: <private> result: Error Domain=CSIndexErrorDomain Code=-1000 "Failed to request donation" UserInfo={NSDebugDescription=Failed to request donation, NSUnderlyingError=0x7cb14dadf0 {Error Domain=NSCocoaErrorDomain Code=4099 UserInfo={NSDebugDescription=<private>}}}
+2026-12-10 08:16:26.126 Df zonecloak[1575:1fcd] [com.apple.launchservices:db] NotifyToken::RegisterDispatch(user.uid.501.com.apple.LaunchServices.database) fired for session key <private>
+2026-12-10 08:16:27.704 A  zonecloak[1575:1fcd] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-10 08:16:27.705 Df zonecloak[1575:1fcd] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-10 08:16:27.733 Df zonecloak[1575:1fce] [com.apple.launchservices:default] LSExceptions idle-timer fired, invalidating shared instance.
+2026-12-10 08:16:27.809 Df zonecloak[1575:1fc4] [com.apple.FrontBoard:SceneClient] [com.apple.appkit.status-items:F44694C3-5135-4430-84A8-4A9F0F27542C] Sending action(s) to "NSMenuBarNavigationSceneExtension": AppKit.NSMenuBarNavigateAction
+2026-12-10 08:16:27.827 Df zonecloak[1575:1fc4] [com.apple.FrontBoard:SceneClient] [com.apple.appkit.status-items:F44694C3-5135-4430-84A8-4A9F0F27542C] Received action(s) for "NSMenuBarNavigationSceneExtension": AppKit.NSMenuBarNavigateAction
+2026-12-10 08:16:27.827 Df zonecloak[1575:1fc4] [com.apple.FrontBoard:Common] [com.apple.appkit.status-items:F44694C3-5135-4430-84A8-4A9F0F27542C] Component <_TtCC6AppKit33NSMenuBarNavigationSceneExtension15ClientComponent: 0x7cb0fbcb60> handled action(s): <private>
+2026-12-10 08:16:28.075 Df zonecloak[1575:1fcd] [com.apple.BackBoard:EventDelivery] BKSHIDEventDeliveryManager - connection activation
+2026-12-10 08:16:28.145 A  zonecloak[1885:236d] (libsystem_info.dylib) Retrieve User by ID
+2026-12-10 08:16:28.148 Df zonecloak[1885:236d] [com.apple.xpc:connection] [0x1039f8cb0] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-10 08:16:28.148 Df zonecloak[1885:236e] [com.apple.xpc:connection] [0x1039f91f0] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent
+2026-12-10 08:16:28.151 A  zonecloak[1575:1fc6] (CoreSpotlight) end-index-batch
+2026-12-10 08:16:28.152 A  zonecloak[1575:1fc6] (CoreSpotlight) index-items
+2026-12-10 08:16:28.152 Df zonecloak[1575:1fc6] [com.apple.corespotlight:index] Submitting donation: <private> (736 bytes with 0 enqueued)
+2026-12-10 08:16:28.152 Df zonecloak[1575:1fce] [com.apple.corespotlight:index] Performing donation: <private>
+2026-12-10 08:16:28.153 Df zonecloak[1575:1fce] [com.apple.xpc:connection] [0x7cb0464640] activating connection: mach=false listener=false peer=false name=com.apple.SetStoreUpdateService
+2026-12-10 08:16:28.153 Df zonecloak[1575:1fce] [com.apple.Biome:BiomeCascade] Requesting new set donation <private>
+2026-12-10 08:16:28.154 Df zonecloak[1575:1fc6] [com.apple.xpc:connection] [0x7cb0464640] Re-initialization successful; calling out to event handler with XPC_ERROR_CONNECTION_INTERRUPTED
+2026-12-10 08:16:28.154 Df zonecloak[1575:1fc6] [com.apple.xpc:connection] [0x7cb0464640] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-10 08:16:28.154 Df zonecloak[1575:1fce] [com.apple.Biome:BiomeCascade] Service responded to request for new donation <private> with None
+2026-12-10 08:16:28.154 Df zonecloak[1575:1fce] [com.apple.corespotlight:index] Completed donation: <private> result: Error Domain=CSIndexErrorDomain Code=-1000 "Failed to request donation" UserInfo={NSDebugDescription=Failed to request donation, NSUnderlyingError=0x7cb14d8240 {Error Domain=NSCocoaErrorDomain Code=4099 UserInfo={NSDebugDescription=<private>}}}
+2026-12-10 08:16:28.161 Df zonecloak[1575:1fc4] [com.apple.AppKit:Application] terminate:
+2026-12-10 08:16:28.161 Df zonecloak[1575:1fc4] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) Terminating
+2026-12-10 08:16:28.161 Df zonecloak[1575:1fc4] [com.apple.AppKit:StateRestoration] -[NSApplication _pushPersistentStateTerminationGeneration] sPersistentStateTerminateStackHeight -> 1
+2026-12-10 08:16:28.161 Df zonecloak[1575:1fc4] [com.apple.AppKit:Application] Attempting sudden termination (1st attempt)
+2026-12-10 08:16:28.161 Df zonecloak[1575:1fc4] [com.apple.AppKit:Application] Checking whether app should terminate
+2026-12-10 08:16:28.161 Df zonecloak[1575:1fc4] [com.apple.AppKit:Application] Asking app delegate whether applicationShouldTerminate:
+2026-12-10 08:16:28.161 Df zonecloak[1575:1fc4] [com.apple.AppKit:Application] applicationShouldTerminate: NSTerminateNow
+2026-12-10 08:16:28.161 Df zonecloak[1575:1fc4] [com.apple.AppKit:Application] replyToApplicationShouldTerminate:YES
+2026-12-10 08:16:28.161 Df zonecloak[1575:1fc4] [com.apple.AppKit:Application] App termination approved
+2026-12-10 08:16:28.161 Df zonecloak[1575:1fc4] [com.apple.AppKit:Application] Termination commencing
+2026-12-10 08:16:28.161 Df zonecloak[1575:1fc4] [com.apple.AppKit:Application] Attempting sudden termination (2nd attempt)
+2026-12-10 08:16:28.163 Df zonecloak[1575:1fc4] [com.apple.AppKit:Application] Termination complete. Exiting without sudden termination.
+2026-12-10 08:16:28.164 Df zonecloak[1575:1fce] [com.apple.xpc:connection] [0x7cb0464640] activating connection: mach=true listener=false peer=false name=com.apple.powerlog.plxpclogger.xpc
+2026-12-10 08:16:28.164 Df zonecloak[1575:1fce] [com.apple.xpc:connection] [0x7cb0464640] failed to do a bootstrap look-up: xpc_error=[3: No such process]
+2026-12-10 08:16:28.164 Df zonecloak[1575:1fce] [com.apple.xpc:connection] [0x7cb0464640] invalidated after a failed init
+2026-12-10 08:16:28.164 Df zonecloak[1575:1fc4] [com.apple.CoreAnalytics:client] Entering exit handler.
+2026-12-10 08:16:28.164 Df zonecloak[1575:1fc4] [com.apple.CoreAnalytics:client] Queueing exit procedure onto XPC queue. Any further messages sent will be discarded. activeSendTransactions=0
+2026-12-10 08:16:28.164 Df zonecloak[1575:1fc6] [com.apple.CoreAnalytics:client] Cancelling XPC connection. Any further reply handler invocations will not retry messages
+2026-12-10 08:16:28.164 Df zonecloak[1575:1fc6] [com.apple.xpc:connection] [0x7cb0c9c500] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-10 08:16:28.165 Df zonecloak[1575:1fc4] [com.apple.CoreAnalytics:client] Exiting exit handler.
