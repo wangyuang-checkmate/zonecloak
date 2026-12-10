@@ -311,15 +311,15 @@ enum PFControl {
     }
 
     /// Takes a reference on pf being enabled; the token it gives, `nil` when none.
-    static func enable() -> String? {
-        let result = Runner.run(pfctl, ["-E"], timeout: 10)
+    static func enable(timeout: Double = 10) -> String? {
+        let result = Runner.run(pfctl, ["-E"], timeout: timeout)
         guard result.succeeded else { return nil }
         return RouterBlock.token(enableOutput: result.output + "\n" + result.errors)
     }
 
-    static func release(_ token: String) -> Bool {
+    static func release(_ token: String, timeout: Double = 10) -> Bool {
         guard RouterBlock.isToken(token) else { return false }
-        return Runner.run(pfctl, ["-X", token], timeout: 10).succeeded
+        return Runner.run(pfctl, ["-X", token], timeout: timeout).succeeded
     }
 
     static func flush() -> Bool {

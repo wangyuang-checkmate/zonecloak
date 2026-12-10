@@ -73,7 +73,7 @@ extension Page {
         case .protectionOff?: return .fwTunnelProtectionOff
         case .probation?: return .fwTunnelConfirming
         case .holding?: return .fhTunnelGuard
-        case .noTunnel?, .noInterface?, .unreadable?, .laterVersion?, .notWanted?, nil: return .fpTunnelGuard
+        case .noTunnel?, .noInterface?, .unreadable?, .laterVersion?, .notWanted?, .agentCannotConfirm?, nil: return .fpTunnelGuard
         }
     }
 

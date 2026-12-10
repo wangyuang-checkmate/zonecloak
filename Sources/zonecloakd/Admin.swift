@@ -231,10 +231,13 @@ extension Helper {
             completion(true, "renewal started")
         case .pauseTunnelGuard(let minutes):
             // 0.4.6, for CI: the window's request, as root (`perform`, the same code the agent's
-            // request reaches). Labels only: the helper's log has the reasons.
+            // request reaches). Labels only: the helper's log has the reasons. With no helper
+            // running, `admin` only records the pause (the offline mode looks at no guard), and
+            // the line says so (`HelperAdminCommand.pauseReply`).
             guard let request = command.adminRequest else { completion(false, "refused"); return }
+            let running = mode == .daemon
             perform(request) { ok in
-                completion(ok, ok ? (minutes == 0 ? "tunnel guard pause ended" : "tunnel guard paused") : "refused (see the helper's log)")
+                completion(ok, HelperAdminCommand.pauseReply(minutes: minutes, ok: ok, helperRunning: running))
             }
         case .resetBrowserCountry:
             guard let request = command.adminRequest else { completion(false, "refused"); return }

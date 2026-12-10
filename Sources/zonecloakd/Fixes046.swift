@@ -50,10 +50,10 @@ extension FixReading {
     }
 
     /// Wi-Fi alone, for its own looks (`considerWiFiPower`) and the stop (with the stop's
-    /// `timeout` for each tool, `StopTakeBack.timeout`).
-    static func wifiFacts(timeout: Double = 20) -> FixFacts {
+    /// deadline for every tool, `StopTakeBack.limit`).
+    static func wifiFacts(limit: ToolLimit = .fixed(20)) -> FixFacts {
         var facts = FixFacts(uplinkHasIPv4: false)
-        let wifi = wifiReading(timeout: timeout)
+        let wifi = wifiReading(limit: limit)
         facts.wifiPower = wifi.power
         facts.wiredUplink = wifi.wired
         return facts
@@ -62,12 +62,17 @@ extension FixReading {
     /// Each Wi-Fi interface's power (`networksetup -listallhardwareports`, `-getairportpower`) and
     /// whether a wired physical service has an IPv4 address and a router (the dynamic store's
     /// state of each enabled service). The wired network is not known when the Wi-Fi interfaces
-    /// are not: a Wi-Fi service must never be taken for a wired one.
-    static func wifiReading(timeout: Double = 20) -> (power: [String: Bool]?, wired: Bool?) {
-        let ports = Runner.run("/usr/sbin/networksetup", ["-listallhardwareports"], timeout: timeout)
-        let listed = ports.succeeded ? ports.output : nil
+    /// are not: a Wi-Fi service must never be taken for a wired one. A tool out of `limit`'s time
+    /// is not run, and what it reads is not known.
+    static func wifiReading(limit: ToolLimit = .fixed(20)) -> (power: [String: Bool]?, wired: Bool?) {
+        var listed: String?
+        if let t = limit.next() {
+            let ports = Runner.run("/usr/sbin/networksetup", ["-listallhardwareports"], timeout: t)
+            listed = ports.succeeded ? ports.output : nil
+        }
         let power = HelperExec046.wifiPower(hardwarePorts: listed) { interface in
-            let result = Runner.run("/usr/sbin/networksetup", ["-getairportpower", interface], timeout: timeout)
+            guard let t = limit.next() else { return nil }
+            let result = Runner.run("/usr/sbin/networksetup", ["-getairportpower", interface], timeout: t)
             return result.succeeded ? result.output : nil
         }
         guard let ports = listed, let store = LANReading.store(), let services = LANReading.orderedServices() else { return (power, nil) }
@@ -81,10 +86,12 @@ extension FixReading {
         return (power, HelperExec046.wiredUplink(uplinks))
     }
 
-    /// The SMB server's names (`defaults read` of the two keys, as root); `nil` unless both read.
-    static func smbNames(timeout: Double = 10) -> FixFacts.SMBNames? {
+    /// The SMB server's names (`defaults read` of the two keys, as root); `nil` unless both read
+    /// (a read out of `limit`'s time is not made).
+    static func smbNames(limit: ToolLimit = .fixed(10)) -> FixFacts.SMBNames? {
         func read(_ key: String) -> FixValue? {
-            let result = Runner.run("/usr/bin/defaults", ["read", HelperFixes.smbServerPreferences, key], timeout: timeout)
+            guard let t = limit.next() else { return nil }
+            let result = Runner.run("/usr/bin/defaults", ["read", HelperFixes.smbServerPreferences, key], timeout: t)
             return result.timedOut ? nil : HelperExec046.defaultsString(status: result.status, output: result.output, errors: result.errors)
         }
         return HelperExec046.smbNames(netBIOSName: read("NetBIOSName"), serverDescription: read("ServerDescription"))
@@ -115,11 +122,11 @@ extension FixReading {
     /// user's, and the user-level values of the keys it writes, read as the owner
     /// (`defaults export`, HOME the owner's). The mode is strict: the helper has no word of the
     /// user's on a TUN client.
-    static func browserPolicies(owner: String, home: String, timeout: Double = 20) -> FixFacts.BrowserPolicies {
+    static func browserPolicies(owner: String, home: String, limit: ToolLimit = .fixed(20)) -> FixFacts.BrowserPolicies {
         var installed: Set<HardenedBrowser> = []
         for browser in BrowserPolicy.browsers where isInstalled(browser, home: home) { installed.insert(browser) }
         var domains: [String: [String: PlistValue]?] = [:]
-        for domain in Set(BrowserPolicy.keysToRead.map(\.domain)) { domains[domain] = exportDomain(domain, owner: owner, timeout: timeout) }
+        for domain in Set(BrowserPolicy.keysToRead.map(\.domain)) { domains[domain] = exportDomain(domain, owner: owner, limit: limit) }
         return FixFacts.BrowserPolicies(installed: installed, firefoxLayers: firefoxLayers(owner: owner),
                                         values: HelperExec046.policyValues(domains: domains), mode: .strict)
     }
@@ -141,10 +148,10 @@ extension FixReading {
     /// `nil` when it cannot be read, or one of those keys holds a value of another kind (a date,
     /// data): nothing of the domain is then taken for absent. A domain that does not exist is
     /// empty. [需核实: `defaults export` of a domain that does not exist; where it fails, `defaults
-    /// read` saying "does not exist" is taken for an empty one]
-    static func exportDomain(_ domain: String, owner: String, timeout: Double = 20) -> [String: PlistValue]? {
-        guard let arguments = HelperExec046.exportArguments(domain: domain, owner: owner) else { return nil }
-        let exported = Runner.run("/usr/bin/sudo", arguments, timeout: timeout)
+    /// read` saying "does not exist" is taken for an empty one]. Not read when out of `limit`'s time.
+    static func exportDomain(_ domain: String, owner: String, limit: ToolLimit = .fixed(20)) -> [String: PlistValue]? {
+        guard let arguments = HelperExec046.exportArguments(domain: domain, owner: owner), let t = limit.next() else { return nil }
+        let exported = Runner.run("/usr/bin/sudo", arguments, timeout: t)
         if exported.succeeded, let data = exported.output.data(using: .utf8),
            let object = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil),
            let dictionary = object as? [String: Any] {
@@ -156,7 +163,8 @@ extension FixReading {
             }
             return out
         }
-        let read = Runner.run("/usr/bin/sudo", ["-H", "-u", owner, "/usr/bin/defaults", "read", domain], timeout: timeout)
+        guard let again = limit.next() else { return nil }
+        let read = Runner.run("/usr/bin/sudo", ["-H", "-u", owner, "/usr/bin/defaults", "read", domain], timeout: again)
         if !read.timedOut, read.status > 0, read.errors.contains("does not exist") { return [:] }
         return nil
     }
@@ -196,14 +204,15 @@ extension FixReading {
     }
 
     /// One step of the fixes: a browser policy as the owner (`BrowserPolicy.command`, `HelperFixes`
-    /// has none for it), everything else as `HelperFixes.command` says.
-    static func execute046(_ step: FixStep, owner: String?, log: HelperLog, timeout: Double = 30) -> Bool {
+    /// has none for it), everything else as `HelperFixes.command` says. Out of `limit`'s time: not
+    /// made (false).
+    static func execute046(_ step: FixStep, owner: String?, log: HelperLog, limit: ToolLimit = .fixed(30)) -> Bool {
         if case .browserPolicy = step.target {
-            guard let owner = owner, let command = BrowserPolicy.command(for: step, owner: owner) else { return false }
-            return execute(command, log: log, timeout: timeout)
+            guard let owner = owner, let command = BrowserPolicy.command(for: step, owner: owner), let t = limit.next() else { return false }
+            return execute(command, log: log, timeout: t)
         }
-        guard let command = HelperFixes.command(for: step) else { return false }
-        return execute(command, log: log, timeout: timeout)
+        guard let command = HelperFixes.command(for: step), let t = limit.next() else { return false }
+        return execute(command, log: log, timeout: t)
     }
 }
 
@@ -267,8 +276,8 @@ enum BrowserPrefsCall {
     /// One action; `nil` when it could not be run or its answer does not read. The app's binary
     /// must be root's, no link and not writable by others: the helper starts it.
     static func run(_ action: BrowserPrefsAction, values: [String: ChromeCountryValue] = [:], owner: String,
-                    timeout: Double = 20) -> BrowserPrefsResponse? {
-        guard let arguments = HelperExec046.browserPrefsArguments(action: action, owner: owner),
+                    limit: ToolLimit = .fixed(20)) -> BrowserPrefsResponse? {
+        guard let timeout = limit.next(), let arguments = HelperExec046.browserPrefsArguments(action: action, owner: owner),
               let binary = RootFiles.ownership(HelperNames.appExecutable), binary.uid == 0, !binary.isSymbolicLink,
               (binary.mode & 0o022) == 0 else { return nil }
         let request = BrowserPrefsRequest(action: action, values: values)
@@ -308,9 +317,11 @@ extension Helper {
     /// originals give): each that still holds the helper's value gets its original; those back as
     /// they were and those somebody changed since (theirs) are forgotten once the steps are made
     /// (`StopTakeBack.forgettable`); one that cannot be read stays on record. `inline`: on the
-    /// core queue (the stop), else off it. Returns the settings put back and those left.
+    /// core queue (the stop), else off it. Returns the settings put back and those left. `limit`:
+    /// the time of each step (the stop's deadline: a step out of time is not made, and its entry
+    /// stays on record).
     @discardableResult
-    func takeBack046(fixes: Set<FixID>, only: (FixTarget) -> Bool, owner: String?, inline: Bool, timeout: Double = 30,
+    func takeBack046(fixes: Set<FixID>, only: (FixTarget) -> Bool, owner: String?, inline: Bool, limit: ToolLimit = .fixed(30),
                      read: () -> FixFacts) -> (done: Int, left: Int) {
         func onCore<T>(_ body: () -> T) -> T { inline ? body() : core.sync(execute: body) }
         var current = read()
@@ -318,7 +329,7 @@ extension Helper {
         let plan = FixPlan.restore(record: fixRecord, current: current, fixes: fixes)
         var done = 0
         for step in plan.steps where only(step.target) {
-            if FixReading.execute046(step, owner: owner, log: log, timeout: timeout) { done += 1 }
+            if FixReading.execute046(step, owner: owner, log: log, limit: limit) { done += 1 }
         }
         if done > 0 { current = read() }
         let after = FixPlan.restore(record: fixRecord, current: current, fixes: fixes)
@@ -519,14 +530,14 @@ extension Helper {
     /// Puts the recorded keys back, each only while it is absent (`ChromeCountryReset.restore`),
     /// and forgets the entry once nothing is left to put back. Returns whether nothing of it is
     /// left on record. `inline`: on the core queue (the stop), else off it.
-    func restoreChromeCountry(inline: Bool, timeout: Double = 20) -> Bool {
+    func restoreChromeCountry(inline: Bool, limit: ToolLimit = .fixed(20)) -> Bool {
         func onCore<T>(_ body: () -> T) -> T { inline ? body() : core.sync(execute: body) }
         guard let entry = onCore({ () -> BrowserCountryEntry? in record.originals.browserCountry }) else { return true }
         let uid = onCore { () -> uid_t in owner }
         guard let name = Helper.accountName(of: uid) else { return false }
         let running = BrowserPrefsCall.chromeRunning(owner: uid)
         var current: [String: ChromeCountryValue]?
-        if running == false, let read = BrowserPrefsCall.run(.readChromeCountry, owner: name, timeout: timeout) {
+        if running == false, let read = BrowserPrefsCall.run(.readChromeCountry, owner: name, limit: limit) {
             switch read.outcome {
             case .done: current = read.values
             case .noFile:
@@ -542,7 +553,7 @@ extension Helper {
         var forget = false
         switch ChromeCountryReset.restore(entry: entry, current: current, chromeRunning: running) {
         case .putBack(let values):
-            let answer = BrowserPrefsCall.run(.restoreChromeCountry, values: values, owner: name, timeout: timeout)
+            let answer = BrowserPrefsCall.run(.restoreChromeCountry, values: values, owner: name, limit: limit)
             forget = answer?.outcome == .done
             log.write("chrome-country: put back: \(answer?.outcome.rawValue ?? "no answer") (\(answer?.restored.count ?? 0) key(s))")
         case .nothingLeft:
@@ -577,41 +588,45 @@ extension Helper {
     /// back on at a shutdown.
     ///
     /// Time: launchd waits for the end only so long. `since` is the stop's start (monotonic
-    /// nanoseconds, `stop`); before each item `StopTakeBack.timeout(elapsed:)` gives the time limit
-    /// of every tool it runs, readers included, or `nil` once the budget is spent: that item and
-    /// every one after it are skipped, their entries stay on record (the next start, or
-    /// `restore-all`, has them), and the log names the skipped items by label.
+    /// nanoseconds, `stop`). Every tool after the flush, readers included, runs against one
+    /// deadline, what is left of `StopTakeBack.budget` (`StopTakeBack.limit`; 0.4.6, after the
+    /// second review of the macOS layer: a fixed time per tool let an item of nine tools overrun
+    /// launchd's limit): a tool out of time is not run, a reading not made leaves its entry on
+    /// record, and an item whose time is spent before it starts is skipped, as is every one after
+    /// it. Their entries stay on record (the next start, or `restore-all`, has them), and the log
+    /// names the skipped items by label.
     func takeBackOnStop046(since: UInt64) {
         dispatchPrecondition(condition: .onQueue(core))
         guard mode == .daemon else { return }
-        flushTunnelGuardOnStop()
+        let stopLimit = StopTakeBack.limit(start: Double(since) / 1_000_000_000, clock: MonotonicClock.seconds)
+        flushTunnelGuardOnStop(limit: stopLimit)
         let marker = Helper.readUpdateMarker()
         let fresh = HelperUpdate.isFresh(marker, now: now) ? marker : nil
         let items = StopTakeBack.items(marker: fresh, willShutdown: Helper.willShutdown())
         guard items.count > 1 else { return }
         var back: [String] = []
         var skipped: [String] = []
-        // The time limit for the next item, or `nil` (and the label noted) once the budget is spent.
-        func limit(_ label: String) -> Double? {
-            if !skipped.isEmpty { skipped.append(label); return nil }
-            let tick = DispatchTime.now().uptimeNanoseconds
-            let elapsed = tick > since ? Double(tick - since) / 1_000_000_000 : 0
-            guard let t = StopTakeBack.timeout(elapsed: elapsed) else { skipped.append(label); return nil }
-            return t
+        // Whether the next item may start (its label noted once the budget is spent).
+        func starts(_ label: String) -> Bool {
+            if !skipped.isEmpty || stopLimit.next() == nil {
+                skipped.append(label)
+                return false
+            }
+            return true
         }
-        if items.contains(.wifiPower), !record.originals.wifiPower.isEmpty, let t = limit("wifi") {
-            let result = takeBack046(fixes: [.wifiOffWhileProtected], only: Helper.isWiFiTarget, owner: nil, inline: true, timeout: t) {
-                FixReading.wifiFacts(timeout: t)
+        if items.contains(.wifiPower), !record.originals.wifiPower.isEmpty, starts("wifi") {
+            let result = takeBack046(fixes: [.wifiOffWhileProtected], only: Helper.isWiFiTarget, owner: nil, inline: true, limit: stopLimit) {
+                FixReading.wifiFacts(limit: stopLimit)
             }
             back.append("wifi \(result.done)/\(result.done + result.left)")
         }
-        if items.contains(.smbNames), record.originals.smbNetBIOSName != nil || record.originals.smbServerDescription != nil, let t = limit("smb") {
+        if items.contains(.smbNames), record.originals.smbNetBIOSName != nil || record.originals.smbServerDescription != nil, starts("smb") {
             // The generic name says which values are the helper's: only from a reading already
             // made (system_profiler is too slow for a stop). Without it they stay on record.
             if case .some(let family) = FixReading.knownModelFamily() {
-                let result = takeBack046(fixes: [.genericComputerName], only: Helper.isSMBTarget, owner: nil, inline: true, timeout: t) {
+                let result = takeBack046(fixes: [.genericComputerName], only: Helper.isSMBTarget, owner: nil, inline: true, limit: stopLimit) {
                     var facts = FixFacts(uplinkHasIPv4: false, modelFamily: family)
-                    facts.smbNames = FixReading.smbNames(timeout: t)
+                    facts.smbNames = FixReading.smbNames(limit: stopLimit)
                     return facts
                 }
                 back.append("smb \(result.done)/\(result.done + result.left)")
@@ -620,17 +635,18 @@ extension Helper {
             }
         }
         if items.contains(.browserPolicies), !record.originals.browserPolicies.isEmpty, let name = Helper.accountName(of: owner),
-           let t = limit("browser policies") {
+           starts("browser policies") {
             let home = ownerHome
-            let result = takeBack046(fixes: [.browserWebRTCPolicy], only: Helper.isBrowserPolicyTarget, owner: name, inline: true, timeout: t) {
+            let result = takeBack046(fixes: [.browserWebRTCPolicy], only: Helper.isBrowserPolicyTarget, owner: name, inline: true,
+                                     limit: stopLimit) {
                 var facts = FixFacts(uplinkHasIPv4: false)
-                facts.browserPolicies = FixReading.browserPolicies(owner: name, home: home, timeout: t)
+                facts.browserPolicies = FixReading.browserPolicies(owner: name, home: home, limit: stopLimit)
                 return facts
             }
             back.append("browser policies \(result.done)/\(result.done + result.left)")
         }
-        if items.contains(.browserCountry), record.originals.browserCountry != nil, let t = limit("chrome country") {
-            back.append(restoreChromeCountry(inline: true, timeout: t) ? "chrome country back" : "chrome country kept")
+        if items.contains(.browserCountry), record.originals.browserCountry != nil, starts("chrome country") {
+            back.append(restoreChromeCountry(inline: true, limit: stopLimit) ? "chrome country back" : "chrome country kept")
         }
         if !back.isEmpty { log.write("stop: 0.4.6's changes taken back: " + back.joined(separator: ", ")) }
         if !skipped.isEmpty { log.write("stop: out of time, kept on record: " + skipped.joined(separator: ", ")) }

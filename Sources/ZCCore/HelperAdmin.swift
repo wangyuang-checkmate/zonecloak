@@ -112,6 +112,17 @@ public enum HelperAdminCommand: Equatable, Sendable, Codable, CustomStringConver
         }
     }
 
+    /// The line `admin pause-tunnel-guard` prints (0.4.6, after the second review of the macOS
+    /// layer). With no helper running, `admin` carried the request out itself: the pause (or its
+    /// end) is only on record, nothing was loaded to take back, and the next helper's start keeps
+    /// it; the line says so. A refusal names no reason: the helper's log has it.
+    public static func pauseReply(minutes: Int, ok: Bool, helperRunning: Bool) -> String {
+        guard ok else { return "refused (see the helper's log)" }
+        if helperRunning { return minutes == 0 ? "tunnel guard pause ended" : "tunnel guard paused" }
+        return minutes == 0 ? "no helper is running: the pause's end is on record for its next start"
+            : "no helper is running: the pause is on record for its next start (nothing was loaded to take back)"
+    }
+
     /// "/Applications/Safari.app/" is "/Applications/Safari.app".
     static func trimmedBundlePath(_ path: String) -> String {
         var trimmed = path

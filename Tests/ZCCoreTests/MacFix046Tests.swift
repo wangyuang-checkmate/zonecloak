@@ -156,6 +156,11 @@ final class MacFix046Tests: XCTestCase {
         sim.advance(30)
         sim.clear()
         let applied = sim.wall
+        // The helper's memory of the guard, as it judges what reaches it (after the second review:
+        // the agent's half and the helper's half together).
+        var memory = TunnelGuardMemory()
+        TunnelGuard.noteApplied(&memory, now: applied)
+        sim.guardMemory = memory
         sim.status.tunnelGuardApplied = applied
         sim.advance(15)
         // Within a heartbeat and a check, long before the routine check and within the window.
@@ -163,14 +168,25 @@ final class MacFix046Tests: XCTestCase {
         XCTAssertEqual(sim.submissions.map(\.submission.ip), [IPAddress("203.0.113.7")])
         XCTAssertLessThan(sim.submissions.first.map(\.at) ?? .infinity, sim.mono)
         XCTAssertFalse(sim.heartbeats.contains { $0.report.exit != .confirmed(tokyo) }, "no freeze for it")
+        // The order the helper sees: the heartbeat whose answer named the apply, one sent once the
+        // agent had that answer, then the submission, which the helper counts.
+        let actions = sim.actions
+        let heartbeats = actions.indices.filter { if case .send(.heartbeat) = actions[$0] { return true } else { return false } }
+        let submission = actions.firstIndex { if case .send(.submitExit) = $0 { return true } else { return false } } ?? -1
+        XCTAssertGreaterThanOrEqual(heartbeats.filter { $0 < submission }.count, 2, "\(actions)")
+        XCTAssertEqual(sim.guardCounted, [true])
         // The same apply named again and again: measured once.
         sim.clear()
         sim.advance(60)
         XCTAssertTrue(sim.submissions.isEmpty)
-        // Another apply: measured again.
+        // Another apply: measured again, and counted again.
+        var next = TunnelGuardMemory()
+        TunnelGuard.noteApplied(&next, now: applied + 100)
+        sim.guardMemory = next
         sim.status.tunnelGuardApplied = applied + 100
         sim.advance(15)
         XCTAssertEqual(sim.submissions.count, 1)
+        XCTAssertEqual(sim.guardCounted.last, true)
     }
 
     func testNoOldSubmissionIsSentAgainBeforeTheFreshMeasurement() throws {
@@ -236,20 +252,28 @@ final class MacFix046Tests: XCTestCase {
 
     // MARK: 5. The stop keeps within launchd's time
 
-    func testTheStopsTakeBackKeepsWithinItsBudget() throws {
+    func testTheStopsTakeBackKeepsWithinItsBudget() {
         // launchd kills about 20 s after its SIGTERM: everything is over well before.
         XCTAssertLessThan(StopTakeBack.budget, 20)
         XCTAssertEqual(StopTakeBack.budget, 12)
-        // An item reads, writes and reads again: each tool gets a third of what is left, five
-        // seconds at most, one at least; with less left, the rest is skipped.
-        XCTAssertEqual(StopTakeBack.timeout(elapsed: 0), 4)
-        XCTAssertEqual(StopTakeBack.timeout(elapsed: -3), 4, "a clock read before the start counts from it")
-        XCTAssertEqual(try XCTUnwrap(StopTakeBack.timeout(elapsed: 6)), 2, accuracy: 1e-9)
-        XCTAssertEqual(try XCTUnwrap(StopTakeBack.timeout(elapsed: 9)), 1, accuracy: 1e-9)
-        XCTAssertNil(StopTakeBack.timeout(elapsed: 9.5))
-        XCTAssertNil(StopTakeBack.timeout(elapsed: 12))
-        XCTAssertNil(StopTakeBack.timeout(elapsed: 100))
-        XCTAssertNil(StopTakeBack.timeout(elapsed: .nan))
+        // Each tool gets what is left of the budget, five seconds at most; with less than one
+        // left, nothing more starts (after the second review: a deadline, not a third of what was
+        // left before each item, which an item of nine tools overran).
+        var now: Double = 0
+        let limit = StopTakeBack.limit(start: 0) { now }
+        XCTAssertEqual(limit.next(), 5)
+        now = 6
+        XCTAssertEqual(limit.next(), 5)
+        now = 9
+        XCTAssertEqual(limit.next(), 3)
+        now = 11
+        XCTAssertEqual(limit.next(), 1)
+        now = 11.5
+        XCTAssertNil(limit.next())
+        now = 100
+        XCTAssertNil(limit.next())
+        now = .nan
+        XCTAssertNil(limit.next())
     }
 
     // MARK: 6. The undo list without the generic name
