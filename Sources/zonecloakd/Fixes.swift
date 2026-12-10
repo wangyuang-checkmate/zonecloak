@@ -225,7 +225,9 @@ extension Helper {
         var location = LocationAttempt.nothing
         // 0.4.6: the names go back first; netbiosd may set the SMB names from the restored names
         // by itself (up to `HelperFixes.netbiosdFollow`): they are judged only on a reading after
-        // that, as the record has them then.
+        // that, as the record has them then. What netbiosd derived from the restored names counts
+        // as the helper's own there (`HelperFixes.fixRecord`, round 5): the recorded originals go
+        // back over it.
         var steps = restore.steps
         if HelperFixes.waitsForNetbiosd(steps) {
             let names: Set<FixTarget> = [.computerName, .localHostName, .hostName]

@@ -884,7 +884,25 @@ public enum TunnelGuard {
 
     /// The limit of each pf tool run under the write lock, from the moment it was taken.
     public static func lockedLimit(clock: @escaping () -> Double) -> ToolLimit {
-        .until(clock() + lockedSection, longest: lockedSection, shortest: 0.25, clock: clock)
+        .until(clock() + lockedSection, longest: lockedSection, shortest: lockedShortest, clock: clock)
+    }
+
+    static let lockedShortest: Double = 0.25
+
+    /// The fixed time of an apply's flush when its gate re-check finds the stop under way (0.4.6,
+    /// round 5): it runs whether the load went through or not (a load killed at its limit may have
+    /// committed), and never on what is left of the section. The load leaves it free
+    /// (`lockedLoadTime`), so the locked writes still end within `lockedSection`, and with the
+    /// flush's own kill within the stop's wait for the lock
+    /// (`lockedSection + recheckFlush + ToolLimit.killGrace < stopLockWait`).
+    public static let recheckFlush: Double = 0.5
+
+    /// The load's time under the write lock: what is left of the section (`left`, from
+    /// `lockedLimit`) less `recheckFlush`; `nil` when too little is left to start it.
+    public static func lockedLoadTime(_ left: Double?) -> Double? {
+        guard let left = left, left.isFinite else { return nil }
+        let time = left - recheckFlush
+        return time >= lockedShortest ? time : nil
     }
 
     /// Whether the watchdog (on its own queue) flushes the anchor: the core queue's last tick is
