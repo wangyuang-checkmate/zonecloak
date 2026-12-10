@@ -63,12 +63,14 @@
 #                name's after the fixes; the browsers' WebRTC policies (opt-in) set as the user,
 #                back as before with the fix off, on again; the Chrome country reset (a Local State
 #                with the three keys loses them, keeps the rest); the take-back at a bootout (what
-#                an older installer does): the policies, Chrome's keys and the SMB names back, the
-#                tunnel anchor empty, and everything applied again once bootstrapped; Wi-Fi off on a
-#                Mac without Wi-Fi waits (noWiFi) and changes nothing; after the follow check, the
-#                tunnel guard (opt-in) with a static host route of a TEST-NET node: the anchor's
-#                block and pass rules count a ping each, a pause and a dropped tunnel empty it, an
-#                apply nobody can confirm is revoked within 90 + 45 s, off leaves pf as before
+#                an older installer does): the policies, Chrome's keys and the SMB names back, a
+#                rule loaded into the tunnel anchor flushed by the stop, and everything applied again
+#                once bootstrapped (a helper that never comes back leaves every later check not
+#                run); Wi-Fi off on a Mac without Wi-Fi waits (noWiFi) and changes nothing; after
+#                the follow check, the tunnel guard (opt-in) with a static host route of a TEST-NET
+#                node: the anchor's block and pass rules count a ping each, a pause and a dropped
+#                tunnel empty it (the drop counted and held), an apply nobody can confirm is revoked
+#                within 90 + 45 s and held, off leaves pf as before
 #   dns follow   the system DNS follows the VPN (0.4.4, opt-in): off changes nothing; on, every physical
 #                service's DNS points at the client's resolver while the tunnel carries the traffic;
 #                put back exactly at the drop (none set by hand as none, a list as the same list), a
@@ -208,6 +210,13 @@ check() {
   local name="$1" function="$2"
   if [ "$(seconds_left)" -lt 60 ]; then
     step "z3: $name ($id)" not_run "out of time: $(seconds_left) s of the budget left"
+    failed=1
+    return 1
+  fi
+  # The take-back check booted the helper out and it never came back (ci/z3priv.sh): whatever
+  # follows would fail for that alone.
+  if [ -n "${priv_helper_lost:-}" ]; then
+    step "z3: $name ($id)" not_run "the helper was booted out by the take-back check and could not be bootstrapped again"
     failed=1
     return 1
   fi
@@ -1829,6 +1838,11 @@ clean_up() {
   # uninstallation left of them).
   launchctl bootout "gui/$uid/$agent" >/dev/null 2>&1
   rm -f "$agent_plist"
+  # A helper the take-back check could not bootstrap again: once more, so that restore-all has a
+  # helper to ask (ci/z3priv.sh).
+  if [ -n "${priv_helper_lost:-}" ] && ! priv_bootstrap; then
+    echo "clean-up: the helper is still not loaded after the take-back's bootout: restore-all cannot run" >&2
+  fi
   if sudo -n test -x "$helper"; then
     sudo -n "$helper" admin restore-all >/dev/null 2>&1
   fi

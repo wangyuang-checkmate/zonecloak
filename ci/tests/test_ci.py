@@ -4550,6 +4550,179 @@ class Z3PrivTests(unittest.TestCase):
             quoted = "'" + name.replace("'", "'\\''") + "'"
             self.assertEqual(self.bash(form, "priv_netbios_form " + quoted).strip(), want, name)
 
+    def smb_reader(self, mode):
+        """priv_smb as one of its readings comes back: sudo stands for root's defaults read."""
+        work = self.scratch()
+        answers = {
+            "value": 'echo "MACBOOK-PRO"',
+            "absent": 'echo "The domain/default pair of (x, $5) does not exist" >&2; return 1',
+            "refused": 'echo "sudo: a password is required" >&2; return 1',
+            "corrupt": 'echo "Could not read the property list" >&2; return 1',
+            "dictionary": 'printf "{\\n    a = 1;\\n}\\n"',
+        }
+        return ('work="%s"' % work, "priv_smb_domain=x", self.function(self.z3, "bounded"),
+                "sudo() { %s; }" % answers[mode], self.function(self.priv, "priv_smb"))
+
+    def test_an_smb_key_is_absent_only_when_defaults_says_so(self):
+        # As the helper tells them apart (HelperExec046.defaultsString): anything but "does not
+        # exist" is unreadable, never absent.
+        for mode, want in (("value", "value:MACBOOK-PRO"), ("absent", "absent"), ("refused", "unreadable"),
+                           ("corrupt", "unreadable"), ("dictionary", "unreadable")):
+            self.assertEqual(self.bash(*self.smb_reader(mode) + ("priv_smb NetBIOSName",)).strip(), want, mode)
+        helper = read(os.path.join(ROOT, "Sources", "ZCCore", "HelperExec046.swift"))
+        self.assertIn('errors.contains("does not exist")', helper)
+
+    def test_the_smb_forms_are_the_ones_the_helper_takes_for_its_own(self):
+        form = self.function(self.priv, "priv_smb_form")
+
+        def judge(name, key, found):
+            quoted = "'" + found.replace("'", "'\\''") + "'"
+            name = "'" + name.replace("'", "'\\''") + "'"
+            return self.bash(form, "priv_smb_form %s %s %s" % (name, key, quoted)).strip()
+        cases = [
+            # What the helper writes (FixPlan.netBIOSName, the generic name for the description).
+            ("MacBook Pro", "NetBIOSName", "value:MACBOOK-PRO", "helperForm"),
+            ("MacBook Pro", "ServerDescription", "value:MacBook Pro", "helperForm"),
+            # Other values of FixPlan.smbOurs: what netbiosd may derive itself, in any key.
+            ("MacBook Pro", "NetBIOSName", "value:MacBook-Pro", "netbiosdForm"),
+            ("MacBook Pro", "NetBIOSName", "value:macbook-pro", "netbiosdForm"),
+            ("MacBook Pro", "NetBIOSName", "value:MacBook Pro", "netbiosdForm"),
+            ("MacBook Pro", "ServerDescription", "value:MACBOOK-PRO", "netbiosdForm"),
+            ("Mac mini", "NetBIOSName", "value:Mac-mini", "netbiosdForm"),
+            # Numbered as macOS numbers a name in use (FixPlan.isSMBOurs).
+            ("MacBook Pro", "NetBIOSName", "value:MACBOOK-PRO-2", "numbered"),
+            ("MacBook Pro", "ServerDescription", "value:MacBook Pro (2)", "numbered"),
+            ("MacBook Pro", "NetBIOSName", "value:MACBOOK-PRO-02", "no"),
+            ("MacBook Pro", "NetBIOSName", "value:MACBOOK-PRO-12345", "no"),
+            ("MacBook Pro", "ServerDescription", "value:Anna's MacBook Pro", "no"),
+            # A computer name macOS numbered: the generic name is the one without the number,
+            # and that is what the helper writes.
+            ("Mac mini (2)", "NetBIOSName", "value:MAC-MINI", "helperForm"),
+            ("Mac mini (2)", "ServerDescription", "value:Mac mini", "helperForm"),
+            ("Mac mini (2)", "ServerDescription", "value:Mac mini (2)", "numbered"),
+            ("Mac mini (2)", "NetBIOSName", "value:MAC-MINI-2", "numbered"),
+            # The field's name, cut to 15 as it is.
+            ("Jane Appleseed's MacBook Pro", "NetBIOSName", "value:JANE-APPLESEEDS", "helperForm"),
+            ("Jane Appleseed's MacBook Pro", "NetBIOSName", "value:jane-appleseeds", "netbiosdForm"),
+            ("Jane Appleseed's MacBook Pro", "NetBIOSName", "value:MACBOOK-PRO", "no"),
+            # Nothing read is nobody's.
+            ("MacBook Pro", "NetBIOSName", "absent", "no"),
+            ("MacBook Pro", "NetBIOSName", "unreadable", "no"),
+        ]
+        for name, key, found, want in cases:
+            self.assertEqual(judge(name, key, found), want, (name, key, found))
+        # The Swift tests' cases of isSMBOurs, the same way.
+        swift = read(os.path.join(ROOT, "Tests", "ZCCoreTests", "SMBNames046Tests.swift"))
+        ours = re.findall(r'XCTAssert(True|False)\(FixPlan\.isSMBOurs\("([^"]*)", generic: "([^"]*)"\)', swift)
+        self.assertGreaterEqual(len(ours), 4)
+        for truth, value, generic in ours:
+            self.assertEqual(judge(generic, "NetBIOSName", "value:" + value) != "no", truth == "True", value)
+        # And the sets the helper builds (FixPlan.smbOurs: the name, its NetBIOS form, the local
+        # host name cut to 15 as it is, upper and lower).
+        plan = read(os.path.join(ROOT, "Sources", "ZCCore", "FixPlan.swift"))
+        self.assertIn("return [name, netBIOSName(fromGeneric: name), local, local.uppercased(), local.lowercased()]", plan)
+        self.assertIn("let local = String(localHostName(from: name).prefix(15))", plan)
+
+    def test_the_smb_check_never_passes_on_keys_that_were_absent(self):
+        work = self.scratch()
+        body = self.function(self.priv, "z3_priv_smb")
+        self.assertIn("not checkable: $key is not set on this runner, the helper changes only keys that are set", body)
+        checkable = self.function(self.priv, "priv_smb_checkable")
+        for nb, sd, want in (("value:A", "value:B", "yes"), ("absent", "value:B", "no"), ("value:A", "absent", "no"),
+                             ("absent", "absent", "no")):
+            write(os.path.join(work, "priv-smb-NetBIOSName"), nb + "\n")
+            write(os.path.join(work, "priv-smb-ServerDescription"), sd + "\n")
+            self.assertEqual(self.bash('work="%s"' % work, "priv_smb_read=1", checkable,
+                                       "priv_smb_checkable && echo yes || echo no").strip(), want, (nb, sd))
+        self.assertEqual(self.bash('work="%s"' % work, 'priv_smb_read=""', checkable, "priv_smb_checkable && echo yes || echo no").strip(), "no")
+        # The take-back and the uninstaller's check compare only what is checkable, and never an
+        # unreadable key: absent against absent, or unreadable against unreadable, shows nothing.
+        takeback = self.function(self.priv, "z3_priv_takeback")
+        self.assertIn("priv_smb_checkable ||", takeback)
+        self.assertLess(takeback.index("if priv_smb_checkable; then"), takeback.index("priv_smb_as priv-smb-expected-"))
+        self.assertIn("! priv_smb_checkable", self.function(self.priv, "priv_left_after_uninstall"))
+        compare = self.function(self.priv, "priv_smb_as")
+        for found, want in (("value:A", "ok"), ("unreadable", "no"), ("absent", "ok")):
+            write(os.path.join(work, "priv-smb-x-NetBIOSName"), found + "\n")
+            write(os.path.join(work, "priv-smb-x-ServerDescription"), found + "\n")
+            self.assertEqual(self.bash('work="%s"' % work, 'priv_smb() { echo "%s"; }' % found, compare, "priv_smb_as priv-smb-x-").strip(),
+                             want, found)
+        # A key absent before install fails the check before it, unreadable ones the reading.
+        before = self.function(self.priv, "z3_priv_smb_before")
+        self.assertIn('[ "$nb" = unreadable ] || [ "$sd" = unreadable ]', before)
+        self.assertLess(before.index("unreadable ]"), before.index("priv_smb_read=1"))
+
+    def test_the_smb_names_settle_before_install(self):
+        # Settled once NetBIOSName reflects the field's name, or once both read the same for 15
+        # s (netbiosd's follow), never after two readings 5 s apart.
+        before = self.function(self.priv, "z3_priv_smb_before")
+        self.assertIn("priv_smb_follows_field", before)
+        self.assertIn('-ge "$priv_settle_seconds"', before)
+        self.assertRegex(self.priv, r"(?m)^priv_settle_seconds=(1[5-9]|[2-9][0-9])$")
+        self.assertRegex(self.priv, r"(?m)^priv_settle_limit=45$")
+        self.assertIn('priv_smb_form "$field_computer" NetBIOSName', self.function(self.priv, "priv_smb_follows_field"))
+        self.assertNotIn("sleep 5", before)
+
+    def test_the_wifi_check_reads_the_record(self):
+        body = self.function(self.priv, "z3_priv_wifi")
+        self.assertNotIn("&& recorded=true", body)
+        self.assertIn("priv_record_says \"bool(o.get('wifiPower'))\" || status=$?", body)
+        record = os.path.join(self.scratch(), "record.json")
+        says = self.function(self.priv, "priv_record_says")
+        cut = body[body.index("  status=0\n"):body.index("  # shellcheck disable=SC2086\n  set_fixes $without")]
+        for text, want in (('{"originals": {"wifiPower": {"on": true}}}', "true 1"), ('{"originals": {}}', "false 0"),
+                           ("not json", "unread 1")):
+            write(record, text)
+            self.assertEqual(self.bash('priv_record="%s"' % record, 'sudo() { [ "$1" = -n ] && shift; "$@"; }', says,
+                                       "bad=0; recorded=false", cut, 'echo "$recorded $bad"').strip().splitlines()[-1], want, text)
+
+    def test_the_takeback_proves_the_stop_flushes_the_anchor_and_gets_the_helper_back(self):
+        body = self.function(self.priv, "z3_priv_takeback")
+        # A rule in the anchor before the bootout, checked there, and checked gone after it.
+        probe = body.index('printf \'%s\\n\' "$priv_anchor_probe" | sudo -n pfctl -a "$priv_anchor" -f -')
+        self.assertLess(probe, body.index('launchctl bootout "system/$label"'))
+        self.assertLess(body.index('[ "$(priv_anchor_lines)" -gt 0 ]'), body.index('launchctl bootout "system/$label"'))
+        self.assertIn("anchorLoaded:=$loaded", body)
+        self.assertRegex(self.priv, r'(?m)^priv_anchor_probe="block drop out quick on lo0 inet proto udp from any to 127\.0\.0\.254 port 9"$')
+        # Bootstrapped again with retries, loudly when it does not come back.
+        self.assertNotIn("launchctl bootstrap system", body)
+        self.assertIn("if ! priv_bootstrap; then\n    priv_helper_lost=1", body)
+        self.assertIn('check() {', self.z3)
+        self.assertIn('[ -n "${priv_helper_lost:-}" ]', self.function(self.z3, "check"))
+        cleanup = self.function(self.z3, "clean_up")
+        self.assertLess(cleanup.index("priv_bootstrap"), cleanup.index("admin restore-all"))
+
+    def test_the_bootstrap_is_retried_until_launchd_shows_a_pid(self):
+        work = self.scratch()
+        log = os.path.join(work, "log")
+        bootstrap = self.function(self.priv, "priv_bootstrap") + self.function(self.priv, "priv_bootstrap_once")
+
+        def run(fail_first, limit):
+            # launchd refuses the first bootstraps (error 5 right after a bootout), then lists the
+            # job and starts it.
+            write(os.path.join(work, "tries"), "0")
+            stub = ('sudo() { [ "$1" = -n ] && shift; echo "$*" >>"%s"; case "$2" in '
+                    'print) [ -f "%s/listed" ] ;; '
+                    'bootstrap) n=$(cat "%s/tries"); echo $((n + 1)) >"%s/tries"; [ "$n" -ge %d ] || return 5; : >"%s/listed" ;; '
+                    '*) return 0 ;; esac; }') % (log, work, work, work, fail_first, work)
+            pid = 'helper_pid() { [ -f "%s/listed" ] && echo 42; }' % work
+            for name in ("listed",):
+                if os.path.exists(os.path.join(work, name)):
+                    os.remove(os.path.join(work, name))
+            if os.path.exists(log):
+                os.remove(log)
+            done = subprocess.run(["bash", "-c", "\n".join(("set -u", "label=dev.lumen.helper", "daemon_plist=/x.plist",
+                                                             "priv_bootstrap_limit=%d" % limit, "sleep() { :; }", stub, pid, bootstrap,
+                                                             "priv_bootstrap"))], capture_output=True, text=True, timeout=60)
+            return done.returncode, read(log).splitlines()
+        code, calls = run(2, 30)
+        self.assertEqual(code, 0)
+        self.assertEqual(sum(1 for call in calls if call.startswith("launchctl bootstrap system")), 3)
+        self.assertTrue(all(call == "launchctl enable system/dev.lumen.helper" for call in calls[::3]))
+        # Never back within the limit: it says so (exit 1), and stops trying.
+        code, calls = run(10 ** 6, 0)
+        self.assertEqual(code, 1)
+
     def test_the_checks_run_in_their_places(self):
         run = re.findall(r'(?m)^\s*(?:\[ [^]]*\] \|\| )?check "[^"]+" (z3_\w+)', self.z3)
         for name in set(re.findall(r"(?m)^(z3_priv_\w+)\(\) \{", self.priv)):
@@ -4599,17 +4772,63 @@ class Z3PrivTests(unittest.TestCase):
                        "priv_route_remove", "s.get('exit', {}).get('state') == 'confirmed'"):
             self.assertIn(needle, end)
         # The revoke is given the confirmation window and its slack.
-        self.assertIn("lan_wait 135 0 priv_anchor_lines", body)
+        self.assertIn('lan_wait "$((priv_confirm_window + priv_look_slack))" 0 priv_anchor_lines', body)
         guard = read(os.path.join(ROOT, "Sources", "ZCCore", "TunnelGuard.swift"))
-        self.assertIn("public static let confirmWindow: Timestamp = 90", guard)
+        window = re.search(r"(?m)^priv_confirm_window=(\d+)$", self.priv)
+        self.assertIsNotNone(window)
+        self.assertIn("public static let confirmWindow: Timestamp = %s" % window.group(1), guard)
         self.assertIn('public static let anchor = "com.apple/251.ZoneCloakTunnel"', guard)
         self.assertIn('priv_anchor="com.apple/251.ZoneCloakTunnel"', self.priv)
+
+    def test_the_drop_and_the_unconfirmed_apply_are_counted_and_held_as_the_helper_does_it(self):
+        body = self.function(self.priv, "z3_priv_tunnel_guard")
+        drop = body[body.index("# (b)"):body.index("# (c)")]
+        unconfirmed = body[body.index("# (c)"):body.index("# (d)")]
+        # (b) and (c) both end on a guard counted as unconfirmed and held: pending, "holding".
+        self.assertIn("priv_guard_held=\"s.get('fixes', {}).get('tunnelOutsideBlocked') == 'pending' and s.get('tunnelGuard') == 'holding'\"",
+                      self.priv)
+        self.assertIn('wait_status "$priv_guard_held" 30 priv-guard-tunnel-back', drop)
+        self.assertLess(drop.index("start_client"), drop.index('sleep "$priv_look_seconds"'))
+        self.assertLess(drop.index('sleep "$priv_look_seconds"'), drop.index('wait_status "$priv_guard_held"'))
+        self.assertIn('wait_status "$priv_guard_held" 15 priv-guard-revoked', unconfirmed)
+        self.assertIn('wait_status "$priv_guard_held" 5 priv-guard-held', unconfirmed)
+        self.assertLess(unconfirmed.index("set_fixes $without"), unconfirmed.index("set_fixes $with "))
+        # No talk of a confirmation carried over in a heartbeat: the helper has none any more.
+        self.assertNotIn("noteAgentExit", self.priv)
+        # What the script relies on, as the helper decides it now.
+        guard = read(os.path.join(ROOT, "Sources", "ZCCore", "TunnelGuard.swift"))
+        fix = read(os.path.join(ROOT, "Sources", "zonecloakd", "TunnelGuardFix.swift"))
+        requests = read(os.path.join(ROOT, "Sources", "zonecloakd", "Requests.swift"))
+        # The tunnel gone while an apply waits: revoked as unconfirmed, counted, held.
+        self.assertIn("if input.tunnelCarriesDefault != true && stands && input.confirmation == .waiting { return .restore(.notConfirmed) }", guard)
+        self.assertIn("if decision == .restore(.notConfirmed) { TunnelGuard.noteFailed(&tunnelGuardMemory, now: now) }", fix)
+        self.assertIn("case .restore(.notConfirmed): return .holding", guard)
+        self.assertIn("if failures >= failuresBeforeCannot { return .cannotOnThisMac }", guard)
+        self.assertIn("guard !input.holding else { return .wait(.holding) }", guard)
+        # Only a submission the agent sent with the apply in hand confirms; a heartbeat's state never.
+        self.assertIn("memory.appliedAt != nil && memory.agentHasIt && verdictShowsTunnel(verdict)", guard)
+        self.assertIn("guard TunnelGuard.submissionConfirms(tunnelGuardMemory, verdict: verdict) else { return }", fix)
+        self.assertNotIn("noteAgentExit", fix + requests)
+        # Off forgets the failure and the hold.
+        self.assertIn("memory = TunnelGuardMemory()", guard)
+        self.assertIn("TunnelGuard.noteNotWanted(&tunnelGuardMemory)", fix)
+        # The hold outlasts what the script waits for after a revoke; the window is what it gives.
+        hold = re.search(r"public static let hold: Timestamp = (\d+)", guard)
+        look = re.search(r"(?m)^priv_look_seconds=(\d+)$", self.priv)
+        slack = re.search(r"(?m)^priv_look_slack=(\d+)$", self.priv)
+        self.assertGreater(int(hold.group(1)), 2 * (int(look.group(1)) + 30) + int(slack.group(1)) + 90)
+        # Readings come every 10 s: the wait past a change covers one.
+        helper = read(os.path.join(ROOT, "Sources", "zonecloakd", "Helper.swift"))
+        self.assertIn('timers.append(repeating(every: 10) { [weak self] in self?.refreshFacts("timer") })', helper)
+        self.assertGreater(int(look.group(1)), 10)
+        self.assertGreater(int(slack.group(1)), int(look.group(1)))
 
     def test_the_facts_hold_labels_counts_and_booleans_only(self):
         # The values compared (names, codes, the router, the interface) stay in the work folder.
         allowed = {"nb", "sd", "chrome", "firefox", "on", "off", "priv_policy_on", "gone", "rest", "recorded", "policy", "smb",
                    "before", "anchor", "back", "again", "word", "wired", "dropped", "passed", "refs_before", "refs_on",
-                   "word_paused", "word_down", "word_back", "took", "word_revoked", "bad"}
+                   "word_paused", "word_down", "word_back", "took", "word_revoked", "bad", "settled", "loaded", "priv_helper_lost",
+                   "held_back", "held"}
         lines = self.priv.replace("\\\n", " ").splitlines()
         facts = [line for line in lines if re.match(r"\s*z3_fact ", line)]
         self.assertGreaterEqual(len(facts), 8)
