@@ -362,6 +362,8 @@ public enum WindowModel {
         case .applyFix(let fix):
             // 0.4.5: a fix goes only to a helper that knows it (`FixVersions.helperKnows`).
             guard Page.helperFixes.contains(fix), Page(input: input, ui: ui).helperKnows(fix) else { return [] }
+            // 0.4.6: Wi‑Fi off is not asked for while the helper says there is no wired network.
+            if fix == .wifiOffWhileProtected && !Page(input: input, ui: ui).wiredNetworkMayBeUp { return [] }
             // Every fix wanted so far stays wanted: the request names the whole set.
             let kept: Set<FixStatus> = [.applied, .pending, .cannotOnThisMac]
             let wanted = Page.helperFixes.filter { $0 == fix || input.protection.fixes[$0].map(kept.contains) == true }
@@ -380,6 +382,12 @@ public enum WindowModel {
             // settled the offer when the helper first had the fix (`AgentService.settleNewFixesOffer`),
             // and nothing is put away before the administrator has answered.
             return effects
+        case .pauseTunnelGuard(let minutes):
+            // 0.4.6: only within the bounds the helper takes, and only to a helper that knows it.
+            let request = AdminRequest.pauseTunnelGuard(minutes: minutes)
+            guard (0...TunnelGuard.maxPauseMinutes).contains(minutes),
+                  FixVersions.helperKnowsRequest(request, version: input.helperVersion) else { return [] }
+            return admin(request)
 
         case .pick(let app, let path, let on):
             let key = app.lowercased()
@@ -704,12 +712,15 @@ struct Page {
 
     /// The fixes the helper carries out (the region format is the agent's own; the automatic time
     /// zone is no longer done), in the order they are listed.
+    /// 0.4.6: the browsers' WebRTC policy has no row here (workstream B's), but it is listed so that
+    /// a request made from another row names it while it is wanted, and never drops it.
     static let helperFixes: [FixID] = [.locationServicesOff, .cityKeysRemoved, .genericComputerName, .ipv6OffOnPhysical, .ipconfigVerboseOff,
-                                       .systemDNSFollowsVPN, .localNetworkDetailsHidden, .routerAddressQueriesBlocked, .neutralTimeServer, .deviceRegionFollowsExit]
+                                       .systemDNSFollowsVPN, .localNetworkDetailsHidden, .routerAddressQueriesBlocked, .neutralTimeServer, .deviceRegionFollowsExit,
+                                       .tunnelOutsideBlocked, .wifiOffWhileProtected, .browserWebRTCPolicy]
     /// Every fix, in the order the overview lists them.
     static let fixOrder: [FixID] = [.locationServicesOff, .cityKeysRemoved, .genericComputerName, .ipv6OffOnPhysical, .regionFollowsExit,
                                     .ipconfigVerboseOff, .systemDNSFollowsVPN, .localNetworkDetailsHidden, .routerAddressQueriesBlocked,
-                                    .neutralTimeServer, .deviceRegionFollowsExit, .automaticZoneOff]
+                                    .neutralTimeServer, .deviceRegionFollowsExit, .tunnelOutsideBlocked, .wifiOffWhileProtected, .automaticZoneOff]
 
     var language: Language { input.language }
     var headline: ProtectionHeadline { ProtectionHeadline(input) }
@@ -1213,43 +1224,49 @@ struct Page {
 
     func fixLines() -> [WindowRow] {
         let fixes = input.fixes
-        return Page.fixOrder.compactMap { fix -> WindowRow? in
-            if fix == .systemDNSFollowsVPN { return dnsFollowLine() }
-            if fix == .deviceRegionFollowsExit { return regionFollowLine() }
-            if HelperFixes.recommendedNew.contains(fix) { return newFixLine(fix) }
-            guard let status = fixes[fix] else { return nil }
-            // No longer carried out: listed only while an earlier version's change still stands.
-            if fix == .automaticZoneOff && status == .notWanted { return nil }
-            let id = "overview.fixes.\(fix.rawValue)"
-            let mark: CheckLine.Mark
-            let detail: String?
-            var action: ActionItem?
-            switch status {
-            case .applied:
-                (mark, detail) = (.done, t(Page.fixDoneKey(fix)))
-            case .pending where fix == .ipv6OffOnPhysical && ipv6NotNeeded:
-                // Nothing to turn off: a green check, not a grey circle that reads as work left.
-                (mark, detail) = (.done, t(.fnIPv6NotNeeded))
-            case .pending:
-                (mark, detail) = (.todo, t(Page.fixPendingKey(fix)))
-            case .cannotOnThisMac:
-                (mark, detail) = (.attention, t(Page.fixByHandKey(fix)))
-                if fix == .locationServicesOff {
-                    action = ActionItem(id: id + ".settings", title: t(.btnOpenLocation), action: .openSettings(.locationServices))
-                }
-            case .notWanted:
-                // Only the helper's fixes are applied by an administrator's request; of the agent's
-                // own (the region format) there is nothing to apply here, and nothing to say so.
-                let helpers = Page.helperFixes.contains(fix)
-                (mark, detail) = (.skipped, helpers ? t(.fnNotWanted) : nil)
-                if helpers {
-                    action = ActionItem(id: id + ".apply", title: t(.btnApplyFix), action: .applyFix(fix), enabled: canAsk)
-                }
-            }
-            let word = status == .pending && fix == .ipv6OffOnPhysical && ipv6NotNeeded ? StringKey.fsNotNeeded : Page.fixStatusKey(status)
-            return .check(CheckLine(id: id, mark: mark, markText: t(word), text: t(Page.fixTitleKey(fix)),
-                                    detail: detail, action: action))
+        return Page.fixOrder.flatMap { fix -> [WindowRow] in
+            if fix == .tunnelOutsideBlocked { return tunnelGuardRows() }
+            return fixLine(fix, fixes).map { [$0] } ?? []
         }
+    }
+
+    private func fixLine(_ fix: FixID, _ fixes: [FixID: FixStatus]) -> WindowRow? {
+        if fix == .wifiOffWhileProtected { return wifiOffLine() }
+        if fix == .systemDNSFollowsVPN { return dnsFollowLine() }
+        if fix == .deviceRegionFollowsExit { return regionFollowLine() }
+        if HelperFixes.recommendedNew.contains(fix) { return newFixLine(fix) }
+        guard let status = fixes[fix] else { return nil }
+        // No longer carried out: listed only while an earlier version's change still stands.
+        if fix == .automaticZoneOff && status == .notWanted { return nil }
+        let id = "overview.fixes.\(fix.rawValue)"
+        let mark: CheckLine.Mark
+        let detail: String?
+        var action: ActionItem?
+        switch status {
+        case .applied:
+            (mark, detail) = (.done, t(Page.fixDoneKey(fix)))
+        case .pending where fix == .ipv6OffOnPhysical && ipv6NotNeeded:
+            // Nothing to turn off: a green check, not a grey circle that reads as work left.
+            (mark, detail) = (.done, t(.fnIPv6NotNeeded))
+        case .pending:
+            (mark, detail) = (.todo, t(Page.fixPendingKey(fix)))
+        case .cannotOnThisMac:
+            (mark, detail) = (.attention, t(Page.fixByHandKey(fix)))
+            if fix == .locationServicesOff {
+                action = ActionItem(id: id + ".settings", title: t(.btnOpenLocation), action: .openSettings(.locationServices))
+            }
+        case .notWanted:
+            // Only the helper's fixes are applied by an administrator's request; of the agent's
+            // own (the region format) there is nothing to apply here, and nothing to say so.
+            let helpers = Page.helperFixes.contains(fix)
+            (mark, detail) = (.skipped, helpers ? t(.fnNotWanted) : nil)
+            if helpers {
+                action = ActionItem(id: id + ".apply", title: t(.btnApplyFix), action: .applyFix(fix), enabled: canAsk)
+            }
+        }
+        let word = status == .pending && fix == .ipv6OffOnPhysical && ipv6NotNeeded ? StringKey.fsNotNeeded : Page.fixStatusKey(status)
+        return .check(CheckLine(id: id, mark: mark, markText: t(word), text: t(Page.fixTitleKey(fix)),
+                                detail: detail, action: action))
     }
 
     func migrationText(_ note: MigrationNote) -> String {

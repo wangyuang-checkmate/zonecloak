@@ -26,6 +26,12 @@ public enum StatusField: String, CaseIterable, Sendable {
     case routerAnswers
     /// Where the region fix's kernel extension stands (0.4.5, `HelperStatus.regionKext`).
     case regionKext
+    /// What the tunnel guard waits for (0.4.6, `HelperStatus.tunnelGuard`).
+    case tunnelGuard
+    /// What Wi‑Fi off waits for (0.4.6, `HelperStatus.wifiPower`).
+    case wifiPower
+    /// Whether a wired network is up now (0.4.6, `HelperStatus.wiredNetwork`).
+    case wiredNetwork
 }
 
 public enum FixVersions {
@@ -46,6 +52,7 @@ public enum FixVersions {
     public static func firstVersion(_ field: StatusField) -> VersionTriple {
         switch field {
         case .routerAnswers, .regionKext: return (0, 4, 5)
+        case .tunnelGuard, .wifiPower, .wiredNetwork: return (0, 4, 6)
         }
     }
 
@@ -94,6 +101,9 @@ public enum FixVersions {
             out.fixes = status.fixes.filter { agentKnows($0.key, agentVersion: agentVersion) }
             out.routerAnswers = agentReads(.routerAnswers, agentVersion: agentVersion) ? routerAnswers : nil
             if !agentReads(.regionKext, agentVersion: agentVersion) { out.regionKext = nil }
+            if !agentReads(.tunnelGuard, agentVersion: agentVersion) { out.tunnelGuard = nil }
+            if !agentReads(.wifiPower, agentVersion: agentVersion) { out.wifiPower = nil }
+            if !agentReads(.wiredNetwork, agentVersion: agentVersion) { out.wiredNetwork = nil }
         } else {
             out.routerAnswers = routerAnswers
         }

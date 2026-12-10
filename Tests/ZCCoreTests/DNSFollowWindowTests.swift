@@ -106,7 +106,9 @@ final class DNSFollowWindowTests: XCTestCase {
                                          "overview.fixes.regionFollowsExit", "overview.fixes.ipconfigVerboseOff",
                                          // 0.4.5 (`LAN045Tests`).
                                          "overview.fixes.localNetworkDetailsHidden", "overview.fixes.routerAddressQueriesBlocked",
-                                         "overview.fixes.neutralTimeServer"])
+                                         "overview.fixes.neutralTimeServer",
+                                         // 0.4.6 (`Window046Tests`).
+                                         "overview.fixes.tunnelOutsideBlocked", "overview.fixes.wifiOffWhileProtected"])
     }
 
     func testTurningOnKeepsEveryOtherWantedFix() {

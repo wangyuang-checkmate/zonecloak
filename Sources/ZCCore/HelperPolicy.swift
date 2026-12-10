@@ -1201,6 +1201,16 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
     /// router) or when the agent may not read the field (`FixVersions.agentReads`, `StatusField`).
     /// A word, never the address. On the wire only when set.
     public var routerAnswers: Bool?
+    /// What the tunnel guard waits for (0.4.6, `TunnelGuard.waitReason`): `nil` while it is in
+    /// effect or not wanted. A word from a closed set, never an interface or an address. On the
+    /// wire only when set, and only for an agent that reads it (`StatusField.tunnelGuard`).
+    public var tunnelGuard: TunnelGuardWait?
+    /// What Wi‑Fi off waits for (0.4.6, `WiFiPower.waitReason`), as `tunnelGuard`.
+    public var wifiPower: WiFiPowerWait?
+    /// Whether a wired (not Wi‑Fi) network has an address and the default route now (0.4.6,
+    /// `WiFiPower.blocker`): the window does not offer Wi‑Fi off without one. `nil` when not read.
+    /// On the wire only when set, and only for an agent that reads it.
+    public var wiredNetwork: Bool?
 
     /// The most checks a self-test reports, and the longest name of a check or a verdict.
     public static let maxSelfTestChecks = 16
@@ -1283,10 +1293,14 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
         return (try? JSONDecoder().decode(Probe.self, from: data)) != nil
     }
 
+    /// The optional fields 0.4.6 knows: 0.4.5's and what the tunnel guard and Wi‑Fi off wait for,
+    /// and whether a wired network is up.
+    static let optional046 = optional045 + ["tunnelGuard", "wifiPower", "wiredNetwork"]
+
     // Exactly these fields; the optional ones are left out when there is nothing to say.
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: WireKey.self)
-        try WireKey.expect(HelperStatus.fields, optional: HelperStatus.optional045, in: container)
+        try WireKey.expect(HelperStatus.fields, optional: HelperStatus.optional046, in: container)
         protocolVersion = try container.decode(Int.self, forKey: "protocolVersion")
         enabled = try container.decode(Bool.self, forKey: "enabled")
         following = try container.decode(HelperRecord.Following.self, forKey: "following")
@@ -1314,6 +1328,9 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
         testTrust = try container.decodeIfPresent(Bool.self, forKey: "testTrust") ?? false
         regionKext = try container.decodeIfPresent(KextState.self, forKey: "regionKext")
         routerAnswers = try container.decodeIfPresent(Bool.self, forKey: "routerAnswers")
+        tunnelGuard = try container.decodeIfPresent(TunnelGuardWait.self, forKey: "tunnelGuard")
+        wifiPower = try container.decodeIfPresent(WiFiPowerWait.self, forKey: "wifiPower")
+        wiredNetwork = try container.decodeIfPresent(Bool.self, forKey: "wiredNetwork")
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -1335,6 +1352,9 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
         if testTrust { try container.encode(true, forKey: "testTrust") }
         try container.encodeIfPresent(regionKext, forKey: "regionKext")
         try container.encodeIfPresent(routerAnswers, forKey: "routerAnswers")
+        try container.encodeIfPresent(tunnelGuard, forKey: "tunnelGuard")
+        try container.encodeIfPresent(wifiPower, forKey: "wifiPower")
+        try container.encodeIfPresent(wiredNetwork, forKey: "wiredNetwork")
     }
 
     public var description: String {
@@ -1352,6 +1372,9 @@ public struct HelperStatus: Equatable, Codable, Sendable, CustomStringConvertibl
         if let answers = routerAnswers {
             words.append(answers ? "the router answers address requests" : "the router does not answer address requests")
         }
+        if tunnelGuard != nil { words.append("the tunnel guard waits") }
+        if wifiPower != nil { words.append("Wi-Fi off waits") }
+        if let wired = wiredNetwork { words.append(wired ? "a wired network is up" : "no wired network") }
         return "helper status (" + words.joined(separator: "; ") + ")"
     }
 
