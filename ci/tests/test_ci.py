@@ -4623,41 +4623,53 @@ class Z3PrivTests(unittest.TestCase):
         self.assertIn("return [name, netBIOSName(fromGeneric: name), local, local.uppercased(), local.lowercased()]", plan)
         self.assertIn("let local = String(localHostName(from: name).prefix(15))", plan)
 
-    def test_the_smb_check_never_passes_on_keys_that_were_absent(self):
+    def test_the_smb_checks_compare_only_what_the_smb_check_wrote(self):
         work = self.scratch()
+        # Checkable once z3_priv_smb wrote both keys, whatever was there before install (it
+        # writes them itself, also where a key was not set).
         body = self.function(self.priv, "z3_priv_smb")
-        self.assertIn("not checkable: $key is not set on this runner, the helper changes only keys that are set", body)
+        self.assertNotIn("is not set on this runner", body)
         checkable = self.function(self.priv, "priv_smb_checkable")
         for nb, sd, want in (("value:A", "value:B", "yes"), ("absent", "value:B", "no"), ("value:A", "absent", "no"),
                              ("absent", "absent", "no")):
-            write(os.path.join(work, "priv-smb-NetBIOSName"), nb + "\n")
-            write(os.path.join(work, "priv-smb-ServerDescription"), sd + "\n")
-            self.assertEqual(self.bash('work="%s"' % work, "priv_smb_read=1", checkable,
+            write(os.path.join(work, "priv-smb-written-NetBIOSName"), nb + "\n")
+            write(os.path.join(work, "priv-smb-written-ServerDescription"), sd + "\n")
+            self.assertEqual(self.bash('work="%s"' % work, "priv_smb_written=1", checkable,
                                        "priv_smb_checkable && echo yes || echo no").strip(), want, (nb, sd))
-        self.assertEqual(self.bash('work="%s"' % work, 'priv_smb_read=""', checkable, "priv_smb_checkable && echo yes || echo no").strip(), "no")
-        # The take-back and the uninstaller's check compare only what is checkable, and never an
-        # unreadable key: absent against absent, or unreadable against unreadable, shows nothing.
+        self.assertEqual(self.bash('work="%s"' % work, 'priv_smb_written=""', checkable, "priv_smb_checkable && echo yes || echo no").strip(), "no")
+        # What was read before install no longer decides it.
+        write(os.path.join(work, "priv-smb-NetBIOSName"), "value:A\n")
+        write(os.path.join(work, "priv-smb-ServerDescription"), "value:B\n")
+        self.assertEqual(self.bash('work="%s"' % work, "priv_smb_read=1", 'priv_smb_written=""', checkable,
+                                   "priv_smb_checkable && echo yes || echo no").strip(), "no")
+        # The take-back compares only what is checkable, and never an unreadable key: absent
+        # against absent, or unreadable against unreadable, shows nothing.
         takeback = self.function(self.priv, "z3_priv_takeback")
         self.assertIn("priv_smb_checkable ||", takeback)
-        self.assertLess(takeback.index("if priv_smb_checkable; then"), takeback.index("priv_smb_as priv-smb-expected-"))
-        self.assertIn("! priv_smb_checkable", self.function(self.priv, "priv_left_after_uninstall"))
+        self.assertLess(takeback.index("if priv_smb_checkable; then"), takeback.index("priv_smb_back 15"))
         compare = self.function(self.priv, "priv_smb_as")
         for found, want in (("value:A", "ok"), ("unreadable", "no"), ("absent", "ok")):
             write(os.path.join(work, "priv-smb-x-NetBIOSName"), found + "\n")
             write(os.path.join(work, "priv-smb-x-ServerDescription"), found + "\n")
             self.assertEqual(self.bash('work="%s"' % work, 'priv_smb() { echo "%s"; }' % found, compare, "priv_smb_as priv-smb-x-").strip(),
                              want, found)
-        # A key absent before install fails the check before it, unreadable ones the reading.
+        # A key unreadable before install fails the check before it.
         before = self.function(self.priv, "z3_priv_smb_before")
         self.assertIn('[ "$nb" = unreadable ] || [ "$sd" = unreadable ]', before)
         self.assertLess(before.index("unreadable ]"), before.index("priv_smb_read=1"))
+        # Nothing of the SMB checks asks which version the Mac was updated from.
+        self.assertNotIn("$released", self.priv)
+        self.assertNotIn("${released", self.priv)
 
     def test_the_smb_names_settle_before_install(self):
         # Settled once NetBIOSName reflects the field's name, or once both read the same for 15
         # s (netbiosd's follow), never after two readings 5 s apart.
         before = self.function(self.priv, "z3_priv_smb_before")
-        self.assertIn("priv_smb_follows_field", before)
-        self.assertIn('-ge "$priv_settle_seconds"', before)
+        self.assertIn("priv_smb_settle ||", before)
+        settle = self.function(self.priv, "priv_smb_settle")
+        self.assertIn("priv_smb_follows_field", settle)
+        self.assertIn('-ge "$priv_settle_seconds"', settle)
+        self.assertNotIn("sleep 5", settle)
         self.assertRegex(self.priv, r"(?m)^priv_settle_seconds=(1[5-9]|[2-9][0-9])$")
         self.assertRegex(self.priv, r"(?m)^priv_settle_limit=45$")
         self.assertIn('priv_smb_form "$field_computer" NetBIOSName', self.function(self.priv, "priv_smb_follows_field"))
@@ -4678,7 +4690,8 @@ class Z3PrivTests(unittest.TestCase):
         out = self.bash('work="%s"' % work, "field_computer=\"Jane Appleseed's MacBook Pro\"", "priv_smb_read=''",
                         "priv_settle_seconds=15", "priv_settle_limit=45", *world,
                         self.function(self.priv, "priv_smb_both"), self.function(self.priv, "priv_smb_form"),
-                        self.function(self.priv, "priv_smb_follows_field"), self.function(self.priv, "z3_priv_smb_before"),
+                        self.function(self.priv, "priv_smb_follows_field"), self.function(self.priv, "priv_smb_settle"),
+                        self.function(self.priv, "z3_priv_smb_before"),
                         "z3_priv_smb_before")
         return read(os.path.join(work, "priv-smb-NetBIOSName")).strip(), read(os.path.join(work, "priv-smb-ServerDescription")).strip(), out
 
@@ -4998,7 +5011,7 @@ class Z3PrivTests(unittest.TestCase):
         allowed = {"nb", "sd", "chrome", "firefox", "on", "off", "priv_policy_on", "gone", "rest", "recorded", "policy", "smb",
                    "before", "anchor", "back", "again", "word", "wired", "dropped", "passed", "refs_before", "refs_on",
                    "word_paused", "word_down", "word_back", "took", "word_revoked", "bad", "settled", "loaded", "priv_helper_lost",
-                   "held_back", "held", "kept", "restores", "smb_again", "booted"}
+                   "held_back", "held", "kept", "restores", "smb_again", "booted", "written", "generic", "recorded_again"}
         lines = self.priv.replace("\\\n", " ").splitlines()
         facts = [line for line in lines if re.match(r"\s*z3_fact ", line)]
         self.assertGreaterEqual(len(facts), 8)
@@ -5021,150 +5034,438 @@ class Z3PrivTests(unittest.TestCase):
         self.assertEqual(run(json.dumps({"originals": {"smbServerDescription": {"value": "x", "at": 1}}})), "value:NOW-NetBIOSName")
         self.assertEqual(run("not json"), "unreadable")
 
-    def takeback(self, originals, keys, released="0.4.4", delete=False, reapply=False, silent=False):
-        """z3_priv_takeback against a stand-in Mac: the SMB keys as `keys` (NetBIOSName,
-        ServerDescription) before the bootout, the helper's record holding `originals`; the stop
-        puts back what the record says (deleting a key on record as not set, or every key with
-        `delete`), the next helper rewrites the generic name's helper forms with `reapply`, and
-        does not answer with `silent`. The policies and Chrome's keys behave. Returns the output,
-        the keys after it, and the files it kept while protected."""
+    # The values z3_priv_smb writes while the generic name is off: the field computer name's
+    # NetBIOS form and the name itself; and the generic name's forms the helper and netbiosd use.
+    WRITTEN = ("value:JANE-APPLESEEDS", "value:Jane Appleseed's MacBook Pro")
+    HELPER_FORMS = ("value:MACBOOK-PRO", "value:MacBook Pro")
+    NETBIOSD_FORMS = ("value:MacBook-Pro", "value:MacBook Pro")
+
+    # A stand-in Mac for the SMB checks: the keys are files in `world` (smb-<key>, "value:<text>";
+    # none: absent), the computer name world/computer, the helper's record world/record.json. Each
+    # sleep is a second (SECONDS) and a tick: a file world/at-<n>-<key> is what the key reads from
+    # the n-th tick on ("absent": deleted), counted in world/n across subshells.
+    WORLD = (
+        'sleep() { SECONDS=$((SECONDS + 1)); tick; }',
+        'tick() { local n key; n=$(( $(cat "$world/n" 2>/dev/null || echo 0) + 1 )); echo "$n" >"$world/n"; '
+        'for key in NetBIOSName ServerDescription; do [ -f "$world/at-$n-$key" ] || continue; '
+        'if [ "$(cat "$world/at-$n-$key")" = absent ]; then rm -f "$world/smb-$key"; else cp "$world/at-$n-$key" "$world/smb-$key"; fi; done; }',
+        'later() { local n; n=$(( $(cat "$world/n" 2>/dev/null || echo 0) + $1 )); echo "$3" >"$world/at-$n-$2"; }',
+        'priv_smb() { cat "$world/smb-$1" 2>/dev/null || echo absent; }',
+        'name_value() { cat "$world/computer"; }',
+        'z3_fact() { echo "FACT $*"; }',
+    )
+
+    def lan_wait(self):
+        lan = read(os.path.join(ROOT, "ci", "z3lan.sh"))
+        return lan[lan.index("\nlan_wait() {") + 1:].split("\n}\n")[0] + "\n}"
+
+    def world(self, keys, computer="MacBook Pro", originals=None, written=True):
+        """A work folder and a stand-in Mac (WORLD) with the SMB keys as `keys`, the computer name,
+        the record's originals, and (with `written`) what z3_priv_smb wrote kept in the work folder."""
         work = self.scratch()
         world = os.path.join(work, "world")
         os.makedirs(world)
         write(os.path.join(work, "priv-smb-NetBIOSName"), "value:JANE-APPLESEEDS\n")
         write(os.path.join(work, "priv-smb-ServerDescription"), "value:Jane Appleseed's MacBook Pro\n")
-        write(os.path.join(world, "record.json"), json.dumps({"originals": originals}))
+        if written:
+            for key, value in zip(("NetBIOSName", "ServerDescription"), self.WRITTEN):
+                write(os.path.join(work, "priv-smb-written-" + key), value + "\n")
         for key, value in zip(("NetBIOSName", "ServerDescription"), keys):
-            write(os.path.join(world, "smb-" + key), value + "\n")
-        for flag, on in (("bug-delete", delete), ("reapply", reapply), ("silent", silent)):
+            if value != "absent":
+                write(os.path.join(world, "smb-" + key), value + "\n")
+        write(os.path.join(world, "computer"), computer + "\n")
+        write(os.path.join(world, "record.json"), json.dumps({"originals": originals or {}}))
+        return work, world
+
+    def keys(self, world):
+        return tuple(read(os.path.join(world, "smb-" + key)).strip() if os.path.exists(os.path.join(world, "smb-" + key)) else "absent"
+                     for key in ("NetBIOSName", "ServerDescription"))
+
+    def written_originals(self):
+        return {"computerName": {"value": "Jane Appleseed's MacBook Pro", "at": 1},
+                "smbNetBIOSName": {"value": self.WRITTEN[0][len("value:"):], "at": 2},
+                "smbServerDescription": {"value": self.WRITTEN[1][len("value:"):], "at": 2}}
+
+    def takeback(self, originals, keys=None, stop="back", reapply="generic", rerecord=True, silent=False, written=True):
+        """z3_priv_takeback against the stand-in Mac: the SMB keys as `keys` (the helper's forms of
+        the generic name by default) before the bootout, the record holding `originals`. The stop
+        (`stop`): "back" puts back what the record says and forgets it (deleting a key on record as
+        not set), "delete" deletes both keys, "blip" deletes NetBIOSName and has netbiosd fill it
+        with the record's value two seconds later. The new helper's first run (when its status says
+        the fixes apply): "generic" writes the helper's forms, "flip" writes them and changes
+        NetBIOSName to another value 5 s later, "none" writes nothing; with `rerecord` it records the
+        keys it found as originals; with `silent` it does not answer. The policies and Chrome's
+        keys behave. Returns the output, the keys after it and the files it kept while protected."""
+        work, world = self.world(keys or self.HELPER_FORMS, originals=originals, written=written)
+        for flag, on in (("silent", silent), ("rerecord", rerecord)):
             if on:
                 write(os.path.join(world, flag), "")
-        stop = '''stop_helper() {
+        write(os.path.join(world, "stop"), stop)
+        write(os.path.join(world, "reapply"), reapply)
+        stop_helper = '''stop_helper() {
   : >"$world/stopped"
   python3 - "$world" <<'PY'
 import json, os, sys
 w = sys.argv[1]
-o = json.load(open(os.path.join(w, "record.json"))).get("originals", {})
+record = json.load(open(os.path.join(w, "record.json")))
+o = record.get("originals", {})
+mode = open(os.path.join(w, "stop")).read()
 for key in ("NetBIOSName", "ServerDescription"):
-    e = o.get("smb" + key)
+    e = o.pop("smb" + key, None)
     path = os.path.join(w, "smb-" + key)
-    if os.path.exists(os.path.join(w, "bug-delete")) or (isinstance(e, dict) and not isinstance(e.get("value"), str)):
+    if mode == "delete" or (mode == "blip" and key == "NetBIOSName") or (isinstance(e, dict) and not isinstance(e.get("value"), str)):
         if os.path.exists(path):
             os.remove(path)
     elif isinstance(e, dict):
         open(path, "w").write("value:" + e["value"] + "\\n")
+    if mode == "blip" and key == "NetBIOSName" and isinstance(e, dict) and isinstance(e.get("value"), str):
+        open(os.path.join(w, "refill"), "w").write("value:" + e["value"] + "\\n")
+json.dump(record, open(os.path.join(w, "record.json"), "w"))
 PY
+  [ ! -f "$world/refill" ] || later 2 NetBIOSName "$(cat "$world/refill")"
 }'''
-        stubs = (
-            'work="%s"' % work, 'world="%s"' % world, 'priv_record="$world/record.json"', 'released="%s"' % released,
-            "field_computer=\"Jane Appleseed's MacBook Pro\"", "priv_smb_read=1", "priv_policy_read=1", "priv_policy_on=1",
+        first_run = '''first_run() {
+  [ ! -f "$world/ran" ] || return 0
+  : >"$world/ran"
+  if [ -f "$world/rerecord" ]; then
+    python3 - "$world" <<'PY'
+import json, os, sys
+w = sys.argv[1]
+record = json.load(open(os.path.join(w, "record.json")))
+for key in ("NetBIOSName", "ServerDescription"):
+    path = os.path.join(w, "smb-" + key)
+    if os.path.exists(path):
+        record.setdefault("originals", {})["smb" + key] = {"value": open(path).read().rstrip("\\n")[len("value:"):], "at": 3}
+json.dump(record, open(os.path.join(w, "record.json"), "w"))
+PY
+  fi
+  case "$(cat "$world/reapply")" in
+    generic | flip) echo value:MACBOOK-PRO >"$world/smb-NetBIOSName"; echo "value:MacBook Pro" >"$world/smb-ServerDescription" ;;
+  esac
+  [ "$(cat "$world/reapply")" != flip ] || later 5 NetBIOSName value:SOMEONE-ELSE
+}'''
+        stubs = self.WORLD + (
+            'work="%s"' % work, 'world="%s"' % world, 'priv_record="$world/record.json"',
+            "field_computer=\"Jane Appleseed's MacBook Pro\"", "priv_smb_read=1", "priv_smb_written=%s" % ("1" if written else '""'),
+            "priv_smb_on_record=1", "priv_policy_read=1", "priv_policy_on=1",
             "priv_chrome_reset=1", "priv_anchor=x", "priv_anchor_probe=x", "label=x", "helper=/h", "priv_bootstrap_limit=30",
-            'priv_helper_lost=""', 'sleep() { SECONDS=$((SECONDS + 1)); }', stop,
+            'priv_helper_lost=""', "priv_smb_follow=15", stop_helper, first_run,
             'sudo() { [ "$1" = -n ] && shift; case "$1" in cat) cat "$2" ;; launchctl) [ "$2" != bootout ] || stop_helper ;; '
             'kill) return 1 ;; *) return 0 ;; esac; }',
-            'priv_smb() { cat "$world/smb-$1" 2>/dev/null || echo absent; }',
             'helper_pid() { if [ -f "$world/stopped" ]; then echo 43; else echo 42; fi; }',
             "priv_bootstrap() { return 0; }",
             'wait_status() { case "$3" in priv-takeback-back) [ ! -f "$world/silent" ] ;; '
-            'priv-takeback-again) [ ! -f "$world/reapply" ] || { echo value:MACBOOK-PRO >"$world/smb-NetBIOSName"; '
-            'echo "value:MacBook Pro" >"$world/smb-ServerDescription"; } ;; *) return 0 ;; esac; }',
+            'priv-takeback-again) first_run ;; *) return 0 ;; esac; }',
             'priv_anchor_lines() { if [ -f "$world/stopped" ]; then echo 0; else echo 1; fi; }',
-            "priv_policy_same() { echo yes; }", "priv_local_state() { echo yes; }",
-            'z3_fact() { echo "FACT $*"; }', "name_value() { echo 'MacBook Pro'; }",
-            read(os.path.join(ROOT, "ci", "z3lan.sh"))[read(os.path.join(ROOT, "ci", "z3lan.sh")).index("\nlan_wait() {") + 1:].split("\n}\n")[0] + "\n}",
+            'priv_policy_same() { [ "$1" != "$work/priv-policy-on.json" ] || first_run; echo yes; }', "priv_local_state() { echo yes; }",
+            self.lan_wait(),
         )
-        names = ("priv_smb_as", "priv_smb_expected", "priv_smb_checkable", "priv_smb_again_ok", "priv_smb_generic_ok", "priv_smb_form",
-                 "priv_smb_label", "priv_smb_during_save", "z3_priv_takeback")
+        names = ("priv_smb_as", "priv_smb_expected", "priv_smb_checkable", "priv_smb_generic_ok", "priv_smb_form", "priv_smb_label",
+                 "priv_smb_during_save", "priv_smb_on_record_now", "priv_steady", "priv_smb_back", "z3_priv_takeback")
         out = self.bash(*stubs + tuple(self.function(self.priv, name) for name in names) +
-                        ('z3_priv_takeback; echo "RC=$?"; echo "LOST=$priv_helper_lost"',))
-        after = tuple(read(os.path.join(world, "smb-" + key)).strip() if os.path.exists(os.path.join(world, "smb-" + key)) else "absent"
-                      for key in ("NetBIOSName", "ServerDescription"))
+                        ('z3_priv_takeback; echo "RC=$?"; echo "LOST=$priv_helper_lost"; echo "ONRECORD=$priv_smb_on_record"',))
         during = tuple(read(os.path.join(work, "priv-smb-during-" + key)).strip() if os.path.exists(os.path.join(work, "priv-smb-during-" + key))
                        else None for key in ("NetBIOSName", "ServerDescription"))
-        return out, after, during
+        return out, self.keys(world), during
 
-    def test_the_take_back_never_deletes_the_smb_names_of_a_mac_updated_with_generic_names(self):
-        generic = ("value:MacBook-Pro", "value:MacBook Pro")
-        # Updated from 0.4.4: the names were generic when 0.4.6 took over, so nothing of the SMB
-        # keys is on record. The take-back leaves both exactly as they were, the next helper
-        # leaves them too, and that is what the uninstaller's check compares with.
-        out, after, during = self.takeback({"computerName": {"value": "Jane Appleseed's MacBook Pro", "at": 1}}, generic)
+    def test_the_take_back_puts_the_written_names_back_and_the_new_helper_records_them_again(self):
+        out, after, during = self.takeback(self.written_originals())
         self.assertIn("RC=0", out, out)
-        self.assertEqual(after, generic)
-        self.assertEqual(during, generic)
-        for fact in ("smbKept:=true", "smbRestored=no", "smbAfterBootstrap=unchanged", "smb:=true", "bootstrapped:=true"):
+        for fact in ("smbRestored=yes", "smbAfterBootstrap=generic", "smbOriginalsAsWritten:=true", "smbKept:=true", "smb:=true",
+                     "smbOnRecordAgain=true", "appliedAgain:=true"):
             self.assertIn(fact, out)
-        # A record holding a key as not set (what 0.4.6-dev recorded for a value of its own): the
-        # stop deletes a key that exists. Absent against absent would show nothing; this does.
-        out, after, _ = self.takeback({"smbNetBIOSName": {"at": 1}}, generic)
+        self.assertIn("ONRECORD=1", out)
+        self.assertEqual(after, self.HELPER_FORMS)
+        self.assertEqual(during, after)
+        # Nothing of the values in the facts, whatever happened.
+        for line in out.splitlines():
+            if line.startswith("FACT"):
+                self.assertNotIn("JANE", line.upper())
+                self.assertNotIn("MACBOOK", line.upper())
+
+    def test_the_take_back_fails_when_the_record_does_not_hold_the_written_names(self):
+        # Nothing of the SMB keys on record (a helper without SMB code, or one that took the
+        # generic name's forms for the user's): the take-back leaves the keys, and that fails.
+        out, after, _ = self.takeback({"computerName": {"value": "x", "at": 1}})
+        self.assertIn("RC=1", out)
+        self.assertIn("the record's SMB originals are not the names written while the fix was off", out)
+        self.assertIn("smbOriginalsAsWritten:=false", out)
+        # A record holding a key as not set: the stop deletes a key that exists.
+        out, after, _ = self.takeback({"smbNetBIOSName": {"at": 1}, "smbServerDescription": self.written_originals()["smbServerDescription"]})
         self.assertIn("RC=1", out)
         self.assertIn("the record holds NetBIOSName as not set: the take-back would delete a key that exists", out)
         self.assertIn("smbKept:=false", out)
-        # Nothing on record, and the stop deletes them all the same.
-        out, after, _ = self.takeback({}, generic, delete=True)
+        # Without anything written, nothing of it is checkable.
+        out, _, _ = self.takeback(self.written_originals(), written=False)
         self.assertIn("RC=1", out)
-        self.assertIn("after the bootout the SMB names are not as the record's originals say", out)
-        self.assertEqual(after, ("absent", "absent"))
-        # Nothing put back, and the next helper rewrites netbiosd's forms: not unchanged.
-        out, _, _ = self.takeback({}, generic, reapply=True)
-        self.assertIn("RC=1", out)
-        self.assertIn("the wanted fixes did not apply again after the bootstrap", out)
+        self.assertIn("not checkable in full: the SMB check wrote no personal SMB names", out)
 
-    def test_the_take_back_of_a_fresh_install_puts_the_originals_back_and_the_helper_rewrites_them(self):
-        pristine = {"smbNetBIOSName": {"value": "JANE-APPLESEEDS", "at": 1},
-                    "smbServerDescription": {"value": "Jane Appleseed's MacBook Pro", "at": 1}}
-        out, after, during = self.takeback(pristine, ("value:MACBOOK-PRO", "value:MacBook Pro"), released="", reapply=True)
-        self.assertIn("RC=0", out, out)
-        for fact in ("smbRestored=yes", "smbAfterBootstrap=generic", "smbOriginalsAsBeforeInstall:=true", "smbKept:=true"):
-            self.assertIn(fact, out)
-        self.assertEqual(after, ("value:MACBOOK-PRO", "value:MacBook Pro"))
-        self.assertEqual(during, after)
+    def test_a_key_deleted_by_the_take_back_fails_even_when_netbiosd_fills_it_again(self):
+        # NetBIOSName deleted at the stop and filled with the written value two seconds later: the
+        # window's first reading is absent, which ends it at once.
+        out, after, _ = self.takeback(self.written_originals(), stop="blip")
+        self.assertIn("RC=1", out)
+        self.assertIn("after the bootout the SMB key NetBIOSName read absent", out)
+        self.assertIn("smbKept:=false", out)
+        self.assertIn("smb:=false", out)
+        # Both deleted and never filled: the same.
+        out, after, _ = self.takeback(self.written_originals(), stop="delete")
+        self.assertIn("RC=1", out)
+        self.assertIn("read absent", out)
+        # The window itself, against a key that reads another value, or as before for a while.
+        work, world = self.world(self.HELPER_FORMS)
+        for key, value in zip(("NetBIOSName", "ServerDescription"), self.WRITTEN):
+            write(os.path.join(work, "priv-smb-expected-" + key), value + "\n")
+        for key, value in zip(("NetBIOSName", "ServerDescription"), self.HELPER_FORMS):
+            write(os.path.join(work, "priv-smb-prebootout-" + key), value + "\n")
+        back = self.WORLD + ('work="%s"' % work, 'world="%s"' % world, self.function(self.priv, "priv_smb_back"))
+        self.assertEqual(self.bash(*back + ('later 3 NetBIOSName "%s"' % self.WRITTEN[0], 'later 4 ServerDescription "%s"' % self.WRITTEN[1],
+                                            "priv_smb_back 15",)).strip(), "ok")
+        write(os.path.join(world, "n"), "0")
+        for name in os.listdir(world):
+            if name.startswith("at-"):
+                os.remove(os.path.join(world, name))
+        write(os.path.join(world, "smb-NetBIOSName"), self.HELPER_FORMS[0] + "\n")
+        write(os.path.join(world, "smb-ServerDescription"), self.HELPER_FORMS[1] + "\n")
+        self.assertEqual(self.bash(*back + ("later 2 ServerDescription value:SOMEONE-ELSE", "priv_smb_back 15")).strip(),
+                         "other ServerDescription")
+        write(os.path.join(world, "n"), "0")
+        os.remove(os.path.join(world, "at-2-ServerDescription"))
+        write(os.path.join(world, "smb-ServerDescription"), self.HELPER_FORMS[1] + "\n")
+        self.assertEqual(self.bash(*back + ("priv_smb_back 5",)).strip(), "late")
+
+    def test_after_the_bootstrap_the_smb_names_are_judged_after_the_new_helpers_first_run_and_on_end(self):
+        # The new helper's first run sets the policy keys again (the take-back removed them): the
+        # SMB names are judged only after that, and for priv_smb_follow seconds on end.
+        body = self.function(self.priv, "z3_priv_takeback")
+        policy = body.index('lan_wait 30 yes priv_policy_same "$work/priv-policy-on.json"')
+        steady = body.index('priv_steady 30 "$priv_smb_follow" ok priv_smb_generic_ok')
+        self.assertLess(body.index("120 priv-takeback-again"), policy)
+        self.assertLess(policy, steady)
+        self.assertNotIn("lan_wait 30 ok priv_smb_generic_ok", body)
+        self.assertRegex(self.priv, r"(?m)^priv_smb_follow=15$")
+        self.assertIn("public static let netbiosdFollow: Double = 10", read(os.path.join(ROOT, "Sources", "ZCCore", "HelperFixes.swift")))
+        # A second run that changes a key within those 15 s fails it.
+        out, _, _ = self.takeback(self.written_originals(), reapply="flip")
+        self.assertIn("RC=1", out)
+        self.assertIn("the wanted fixes did not apply again after the bootstrap, or did not stay", out)
+        self.assertIn("appliedAgain:=false", out)
+        # No run at all: the written values stay, which are not the generic name's.
+        out, _, _ = self.takeback(self.written_originals(), reapply="none")
+        self.assertIn("RC=1", out)
+        # A new helper that does not record the values it found: the uninstaller would not put
+        # them back, and the uninstall check is told so.
+        out, _, _ = self.takeback(self.written_originals(), rerecord=False)
+        self.assertIn("RC=1", out)
+        self.assertIn("after the bootstrap the helper's record does not hold the written SMB names as their originals", out)
+        self.assertIn("smbOnRecordAgain=false", out)
+        self.assertIn("ONRECORD=\n", out + "\n")
+
+    def test_priv_steady_wants_every_reading_for_the_whole_hold(self):
+        work, world = self.world(self.HELPER_FORMS)
+        steady = self.WORLD + ('work="%s"' % work, 'world="%s"' % world, self.lan_wait(), self.function(self.priv, "priv_steady"),
+                               'reads() { cat "$world/smb-NetBIOSName"; }')
+        self.assertEqual(self.bash(*steady + ('priv_steady 5 15 value:MACBOOK-PRO reads && echo yes || echo no',)).strip(), "yes")
+        write(os.path.join(world, "n"), "0")
+        self.assertEqual(self.bash(*steady + ('later 9 NetBIOSName value:OTHER', 'priv_steady 5 15 value:MACBOOK-PRO reads && echo yes || echo no')).strip(),
+                         "no")
+        write(os.path.join(world, "n"), "0")
+        os.remove(os.path.join(world, "at-9-NetBIOSName"))
+        write(os.path.join(world, "smb-NetBIOSName"), "value:OTHER\n")
+        self.assertEqual(self.bash(*steady + ('later 3 NetBIOSName value:MACBOOK-PRO', 'priv_steady 5 15 value:MACBOOK-PRO reads && echo yes || echo no')).strip(),
+                         "yes")
 
     def test_a_helper_that_does_not_answer_after_the_bootstrap_ends_the_run(self):
-        out, _, _ = self.takeback({}, ("value:MacBook-Pro", "value:MacBook Pro"), silent=True)
+        out, _, _ = self.takeback(self.written_originals(), silent=True)
         self.assertIn("RC=1", out)
         self.assertIn("LOST=1", out)
         self.assertIn("bootstrapped:=true", out)
         self.assertIn("answeredAgain:=false", out)
 
-    def uninstalled(self, keys, released="0.4.4", during=("value:MacBook-Pro", "value:MacBook Pro")):
-        work = self.scratch()
-        world = os.path.join(work, "world")
-        os.makedirs(world)
-        write(os.path.join(work, "priv-smb-NetBIOSName"), "value:JANE-APPLESEEDS\n")
-        write(os.path.join(work, "priv-smb-ServerDescription"), "value:Jane Appleseed's MacBook Pro\n")
+    def uninstalled(self, keys, on_record=True, released="0.4.4", read_before=True, events=()):
+        work, world = self.world(keys, computer="Jane Appleseed's MacBook Pro")
         write(os.path.join(work, "priv-generic-name"), "MacBook Pro\n")
-        for key, value in zip(("NetBIOSName", "ServerDescription"), during):
+        for key, value in zip(("NetBIOSName", "ServerDescription"), self.HELPER_FORMS):
             write(os.path.join(work, "priv-smb-during-" + key), value + "\n")
-        for key, value in zip(("NetBIOSName", "ServerDescription"), keys):
-            if value != "absent":
-                write(os.path.join(world, "smb-" + key), value + "\n")
-        stubs = ('work="%s"' % work, 'world="%s"' % world, 'released="%s"' % released, "priv_smb_read=1", 'priv_policy_read=""',
-                 'priv_chrome_reset=""', "priv_undo=/nowhere", "priv_anchor_lines() { echo 0; }",
-                 'sudo() { [ "$1" = -n ] && shift; "$@"; }', 'sleep() { SECONDS=$((SECONDS + 1)); }',
-                 'priv_smb() { cat "$world/smb-$1" 2>/dev/null || echo absent; }', 'z3_fact() { echo "FACT $*"; }',
-                 "name_value() { echo \"Jane Appleseed's MacBook Pro\"; }",
-                 read(os.path.join(ROOT, "ci", "z3lan.sh"))[read(os.path.join(ROOT, "ci", "z3lan.sh")).index("\nlan_wait() {") + 1:].split("\n}\n")[0] + "\n}")
-        names = ("priv_smb_as", "priv_smb_as_before", "priv_smb_checkable", "priv_smb_form", "priv_smb_label", "priv_smb_after_uninstall",
+        stubs = self.WORLD + (
+            'work="%s"' % work, 'world="%s"' % world, 'released="%s"' % released, "priv_smb_read=%s" % ("1" if read_before else '""'),
+            "priv_smb_written=1", "priv_smb_on_record=%s" % ("1" if on_record else '""'), 'priv_policy_read=""',
+            'priv_chrome_reset=""', "priv_undo=/nowhere", "priv_anchor_lines() { echo 0; }",
+            'sudo() { [ "$1" = -n ] && shift; "$@"; }', self.lan_wait())
+        names = ("priv_smb_as", "priv_smb_checkable", "priv_smb_form", "priv_smb_label", "priv_smb_after_uninstall",
                  "priv_left_after_uninstall")
-        return self.bash(*stubs + tuple(self.function(self.priv, name) for name in names) +
+        return self.bash(*stubs + tuple(self.function(self.priv, name) for name in names) + tuple(events) +
                          ('priv_left_after_uninstall; echo "RC=$?"',))
 
-    def test_after_an_update_the_uninstaller_leaves_the_smb_names_pristine_or_generic_never_absent(self):
-        pristine = ("value:JANE-APPLESEEDS", "value:Jane Appleseed's MacBook Pro")
-        for keys, labels, rc in (
-                (pristine, "netBIOSName=pristine serverDescription=pristine", 0),
-                (("value:MacBook-Pro", "value:MacBook Pro"), "netBIOSName=unchanged serverDescription=unchanged", 0),
-                (("value:MACBOOK-PRO", "value:MacBook Pro"), "netBIOSName=generic serverDescription=unchanged", 0),
-                (("absent", "value:MacBook Pro"), "netBIOSName=absent serverDescription=unchanged", 1),
-                (("value:SOMEONE-ELSE", "value:MacBook Pro"), "netBIOSName=other serverDescription=unchanged", 1),
-                (("value:JANE-APPLESEEDS", "absent"), "netBIOSName=pristine serverDescription=absent", 1)):
-            out = self.uninstalled(keys)
-            self.assertIn("FACT privSMB phase=uninstalled " + labels, out, keys)
-            self.assertIn("RC=%d" % rc, out, keys)
-        # A fresh install recorded the names before install: only those count.
-        self.assertIn("RC=0", self.uninstalled(pristine, released=""))
-        self.assertIn("RC=1", self.uninstalled(("value:MacBook-Pro", "value:MacBook Pro"), released=""))
+    def test_the_uninstaller_puts_back_the_smb_names_on_record_whichever_version_came_before(self):
+        # On record: the written values, exactly, after an update from 0.4.4 as after a fresh
+        # install; the generic name's forms, or anything else, or a key deleted, fail it.
+        for released in ("0.4.4", ""):
+            for keys, labels, rc in (
+                    (self.WRITTEN, "netBIOSName=written serverDescription=written", 0),
+                    (self.HELPER_FORMS, "netBIOSName=unchanged serverDescription=unchanged", 1),
+                    (("value:MacBook-Pro", "value:MacBook Pro"), "netBIOSName=generic serverDescription=unchanged", 1),
+                    (("absent", self.WRITTEN[1]), "netBIOSName=absent serverDescription=written", 1),
+                    (("value:SOMEONE-ELSE", self.WRITTEN[1]), "netBIOSName=other serverDescription=written", 1),
+                    ((self.WRITTEN[0], "absent"), "netBIOSName=written serverDescription=absent", 1)):
+                out = self.uninstalled(keys, released=released)
+                self.assertIn("FACT privSMB phase=uninstalled " + labels + " onRecord:=true", out, (released, keys))
+                self.assertIn("RC=%d" % rc, out, (released, keys))
+        # netbiosd is given its time: the written values put back a few seconds late pass.
+        out = self.uninstalled(self.HELPER_FORMS, events=('later 3 NetBIOSName "%s"' % self.WRITTEN[0],
+                                                         'later 4 ServerDescription "%s"' % self.WRITTEN[1]))
+        self.assertIn("netBIOSName=written serverDescription=written", out)
+        self.assertIn("RC=0", out)
+        # Nothing on record: not checkable, and failed, also with the keys as written.
+        out = self.uninstalled(self.WRITTEN, on_record=False)
+        self.assertIn("not checkable: no SMB originals were on record", out)
+        self.assertIn("onRecord:=false", out)
+        self.assertIn("RC=1", out)
+        # No SMB check ran at all: nothing said of the SMB names.
+        body = self.function(self.priv, "priv_left_after_uninstall")
+        self.assertIn('if [ -n "$priv_smb_on_record" ]; then', body)
+        self.assertNotIn("released", body)
+
+    def exercise(self, mode="smb", keys=None, stuck=False, computer="MacBook Pro"):
+        """z3_priv_smb against the stand-in Mac as an update from 0.4.4 leaves it (the names and the
+        keys the generic name's, nothing of the keys on record) and a stand-in helper: admin
+        set-fixes without genericComputerName puts the field's computer name back (not with
+        `stuck`); with it, the generic name, and per `mode` "smb" records each key that is not one
+        of the generic name's as its original and writes its own forms (0.4.6), "netbiosd" records
+        nothing and leaves the keys to a netbiosd that writes its own forms of the generic name (a
+        helper without SMB code), "none" records and writes nothing. Returns the output, the work
+        folder and the stand-in Mac."""
+        work, world = self.world(keys or self.NETBIOSD_FORMS, computer=computer,
+                                 originals={"computerName": {"value": "Jane Appleseed's MacBook Pro", "at": 1}}, written=False)
+        write(os.path.join(world, "mode"), mode)
+        if stuck:
+            write(os.path.join(world, "stuck"), "")
+        helper_on = '''helper_on() {
+  python3 - "$world" <<'PY'
+import json, os, sys
+w = sys.argv[1]
+mode = open(os.path.join(w, "mode")).read()
+ours = {"MacBook Pro", "MACBOOK-PRO", "MacBook-Pro", "macbook-pro"}
+record = json.load(open(os.path.join(w, "record.json")))
+for key, form, derived in (("NetBIOSName", "MACBOOK-PRO", "MacBook-Pro"), ("ServerDescription", "MacBook Pro", "MacBook Pro")):
+    path = os.path.join(w, "smb-" + key)
+    found = open(path).read().rstrip("\\n")[len("value:"):] if os.path.exists(path) else None
+    if mode == "smb" and found is not None and found not in ours:
+        record["originals"]["smb" + key] = {"value": found, "at": 2}
+    if mode in ("smb", "netbiosd") and found is not None:
+        open(path, "w").write("value:" + (form if mode == "smb" else derived) + "\\n")
+json.dump(record, open(os.path.join(w, "record.json"), "w"))
+open(os.path.join(w, "computer"), "w").write("MacBook Pro\\n")
+PY
+}'''
+        stubs = self.WORLD + (
+            'work="%s"' % work, 'world="%s"' % world, 'data="%s"' % work, 'priv_record="$world/record.json"', "priv_smb_domain=smb",
+            "field_computer=\"Jane Appleseed's MacBook Pro\"", "priv_settle_seconds=15", "priv_settle_limit=45", helper_on,
+            'helper_off() { [ -f "$world/stuck" ] || printf "%s\\n" "$field_computer" >"$world/computer"; }',
+            'set_fixes() { echo "$*" >>"$world/set"; case " $* " in *" genericComputerName "*) helper_on ;; *) helper_off ;; esac; }',
+            'lan_fixes_with() { echo "locationServicesOff genericComputerName"; }', 'lan_fixes_without() { echo "locationServicesOff"; }',
+            'wait_status() { :; }',
+            'sudo() { [ "$1" = -n ] && shift; case "$1 $2" in "cat "*) cat "$2" ;; '
+            '"/usr/bin/defaults write") [ "$3" = smb ] && [ "$5" = -string ] && printf "value:%s\\n" "$6" >"$world/smb-$4" ;; '
+            '"/usr/bin/defaults delete") rm -f "$world/smb-$4" ;; *) return 1 ;; esac; }',
+            self.lan_wait(),
+        )
+        names = ("priv_netbios_form", "priv_smb_both", "priv_smb_form", "priv_smb_follows_field", "priv_smb_settle", "priv_names_field",
+                 "priv_smb_write", "priv_steady", "priv_smb_as", "priv_smb_label", "priv_smb_generic_ok", "priv_smb_during_save",
+                 "priv_smb_on_record_now", "priv_smb_put_back", "z3_priv_smb")
+        out = self.bash(*stubs + tuple(self.function(self.priv, name) for name in names) +
+                        ('priv_smb_saved=""; priv_smb_written=""; priv_smb_on_record=""',
+                         'z3_priv_smb; echo "RC=$?"; echo "SAVED=$priv_smb_saved WRITTEN=$priv_smb_written ONRECORD=$priv_smb_on_record"',
+                         'cp "$world/smb-NetBIOSName" "$world/protected-NetBIOSName" 2>/dev/null; '
+                         'cp "$world/smb-ServerDescription" "$world/protected-ServerDescription" 2>/dev/null',
+                         'priv_smb_put_back; echo "PUTBACK=$priv_smb_saved"'))
+        return out, work, world
+
+    def test_the_smb_check_exercises_0_4_6s_own_smb_handling_after_an_update(self):
+        out, work, world = self.exercise()
+        self.assertIn("RC=0", out, out)
+        self.assertIn("SAVED=1 WRITTEN=1 ONRECORD=1", out)
+        self.assertIn("FACT privSMB phase=fixes namesBack:=true written:=true recorded:=true generic:=true "
+                      "netBIOSName=helperForm serverDescription=helperForm", out)
+        # Off first, then on again: the generic name wanted again at the end.
+        calls = read(os.path.join(world, "set")).splitlines()
+        self.assertEqual(calls, ["locationServicesOff", "locationServicesOff genericComputerName"])
+        # What was written: the field computer name's NetBIOS form and the name, as root, kept;
+        # what was there before, kept for the clean-up, which puts it back.
+        self.assertEqual(tuple(read(os.path.join(work, "priv-smb-written-" + k)).strip() for k in ("NetBIOSName", "ServerDescription")),
+                         self.WRITTEN)
+        self.assertEqual(tuple(read(os.path.join(work, "priv-smb-pristine-" + k)).strip() for k in ("NetBIOSName", "ServerDescription")),
+                         self.NETBIOSD_FORMS)
+        record = json.loads(read(os.path.join(world, "record.json")))["originals"]
+        self.assertEqual(("value:" + record["smbNetBIOSName"]["value"], "value:" + record["smbServerDescription"]["value"]), self.WRITTEN)
+        self.assertEqual(self.keys(world), self.NETBIOSD_FORMS)
+        self.assertIn("PUTBACK=\n", out + "\n")
+        # Neither written value is one of the generic name's: the helper takes them for the user's.
+        form = self.function(self.priv, "priv_smb_form")
+        for key, value in zip(("NetBIOSName", "ServerDescription"), self.WRITTEN):
+            quoted = "'" + value.replace("'", "'\\''") + "'"
+            self.assertEqual(self.bash(form, "priv_smb_form 'MacBook Pro' %s %s" % (key, quoted)).strip(), "no")
+        # Labels only in the facts.
+        for line in out.splitlines():
+            if line.startswith("FACT"):
+                self.assertNotIn("JANE", line.upper())
+                self.assertNotIn("APPLESEED", line.upper())
+
+    def test_the_smb_check_fails_a_helper_that_records_nothing_of_the_smb_keys(self):
+        # A helper without SMB code, whose keys netbiosd sets to its forms of the generic name:
+        # the keys pass for the generic name's, and nothing is on record. That fails now.
+        out, _, world = self.exercise("netbiosd")
+        self.assertIn("RC=1", out)
+        self.assertIn("the helper's record does not hold the written SMB names as their originals (no)", out)
+        self.assertIn("written:=true recorded:=false generic:=true", out)
+        self.assertIn("SAVED=1 WRITTEN=1 ONRECORD=\n", out)
+        out, _, _ = self.exercise("none")
+        self.assertIn("RC=1", out)
+        self.assertIn("generic:=false", out)
+
+    def test_the_smb_check_turns_the_generic_name_on_again_whatever_happened(self):
+        # The names never come back: nothing is written, the fix is wanted again all the same.
+        out, work, world = self.exercise(stuck=True)
+        self.assertIn("RC=1", out)
+        self.assertIn("with the generic name off the computer name is not the field's again", out)
+        self.assertIn("namesBack:=false written:=false", out)
+        self.assertEqual(read(os.path.join(world, "set")).splitlines()[-1], "locationServicesOff genericComputerName")
+        self.assertFalse(os.path.exists(os.path.join(work, "priv-smb-written-NetBIOSName")))
+        self.assertIn("SAVED= WRITTEN=", out)
+        body = self.function(self.priv, "z3_priv_smb")
+        off = body.index('set_fixes $without || { echo "the fixes could not be chosen"; return 1; }\n')
+        after = body[body.index("\n", off):body.index("set_fixes $with ")]
+        self.assertNotIn("return", after, "no way out between the fix off and on again")
+
+    def test_the_smb_keys_are_put_back_as_they_were_before_they_were_written(self):
+        # A key that was not set before the write is deleted again; one that was is written back;
+        # one that reads so already is left alone. Each exit goes through it.
+        out, work, world = self.exercise(keys=("absent", "value:MacBook Pro"))
+        self.assertIn("SAVED=1 WRITTEN=1", out)
+        self.assertEqual(read(os.path.join(work, "priv-smb-pristine-NetBIOSName")).strip(), "absent")
+        self.assertEqual(self.keys(world), ("absent", "value:MacBook Pro"))
+        self.assertIn("\n  priv_smb_put_back\n", self.function(self.priv, "priv_clean_up"))
+        write_at = self.function(self.priv, "priv_smb_write")
+        self.assertLess(write_at.index('>"$work/priv-smb-pristine-$key"'), write_at.index("defaults write"))
+        self.assertIn('sudo -n /usr/bin/defaults write "$priv_smb_domain" "$key" -string', write_at)
+
+    def test_the_helper_is_still_pinned_as_on_round_three(self):
+        # considerTunnelGuard notes the look (forgetting a fix not wanted) before its
+        # not-concerned way out; every decision goes through noteDecided; only a heartbeat's
+        # answer names the apply that waits (statusAnswer).
+        fix = read(os.path.join(ROOT, "Sources", "zonecloakd", "TunnelGuardFix.swift"))
+        guard = read(os.path.join(ROOT, "Sources", "ZCCore", "TunnelGuard.swift"))
+        consider = self.swift_function(fix, "func considerTunnelGuard(")
+        look = "TunnelGuard.noteLook(&tunnelGuardMemory, wanted: fixState.isWanted(.tunnelOutsideBlocked))"
+        self.assertIn(look, consider)
+        self.assertLess(consider.index(look), consider.index("guard tunnelGuardConcerned else {"))
+        self.assertIn("TunnelGuard.noteDecided(decision, &tunnelGuardMemory, now: now)", self.swift_function(fix, "func decideTunnelGuard("))
+        answer = self.swift_function(guard, "public static func statusAnswer(")
+        self.assertRegex(answer, r"case \.heartbeat:\s*\n\s*noteNamed\(&memory, sent: status\.tunnelGuardApplied\)\s*\n\s*return status")
+        self.assertIn("out.tunnelGuardApplied = nil", answer)
+        self.assertEqual(answer.count("noteNamed("), 1)
+        requests = read(os.path.join(ROOT, "Sources", "zonecloakd", "Requests.swift"))
+        self.assertIn("let answer = TunnelGuard.statusAnswer(status(), to: request, &tunnelGuardMemory)", requests)
 
     def test_pf_counters_are_read_per_rule(self):
         listing = "\n".join([
