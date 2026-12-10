@@ -788,6 +788,9 @@ public enum LeasePin {
             return found.normalized != ours.normalized
         }
         guard let ours = entry.dnsOurs, !handedBack else { return true }
+        // A DNS-fix entry still holding the pin's DNS as its original (under the service's old name
+        // after a rename): kept, so that the original can still be handed back to it.
+        if followHoldsOurs { return false }
         guard let found = service.dns else { return false }
         return found.normalized != ours.normalized || ours.normalized == (entry.dnsOriginal ?? .automatic).normalized
     }

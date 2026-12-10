@@ -3857,7 +3857,8 @@ class UninstallCurrentTests(UninstallTestCase):
         self.assertEqual(os.stat(copy).st_mode & 0o777, 0o600)
         self.assertIn("is kept, to put things back by hand: " + copy, run.out)
         self.assertEqual(self.mac.calls("chown "), ["chown 501 " + copy])
-        self.assertLess(self.index_of(self.mac.calls(), "pfctl "), self.index_of(self.mac.calls(), "launchctl bootout system/" + HELPER))
+        # Only once launchd has let go of the helper: one still running could load the rules again.
+        self.assertGreater(self.index_of(self.mac.calls(), "pfctl "), self.index_of(self.mac.calls(), "launchctl bootout system/" + HELPER))
 
     def test_forced_without_the_helper_program_keeps_its_data_when_no_copy_can_be_made(self):
         os.remove(self.mac.helper)

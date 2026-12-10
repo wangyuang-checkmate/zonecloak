@@ -503,6 +503,7 @@ main() {
     r_plistbuddy="$r_root/usr/libexec/PlistBuddy"
     r_left=0
     r_keep_data=0
+    r_salvage=0
     missing=''
     for tool in cat launchctl mktemp rm security sleep; do
       command -v "$tool" >/dev/null 2>&1 || missing="$missing $tool"
@@ -592,6 +593,26 @@ main() {
         exit 1
       fi
       r_left=1
+      # The anchor is emptied and the record copied once launchd has let go of the helper (below):
+      # a helper still running could load the rules again or write its record after the copy.
+      r_salvage=1
+    fi
+
+    r_tell "==> 取下并删除系统助手 / Taking the system helper out of launchd and removing it"
+    if launchctl print "system/$r_label" >/dev/null 2>&1 </dev/null; then
+      launchctl bootout "system/$r_label" >/dev/null 2>&1 </dev/null
+      r_polls=0
+      while launchctl print "system/$r_label" >/dev/null 2>&1 </dev/null; do
+        if [ "$r_polls" -ge 40 ]; then
+          r_left=1
+          r_warn "  launchd 还留着系统助手 / launchd still has the system helper: system/$r_label"
+          break
+        fi
+        r_polls=$((r_polls + 1))
+        sleep 0.5
+      done
+    fi
+    if [ "$r_salvage" -eq 1 ]; then
       # The router block's anchor (0.4.5) has a name that is ZoneCloak's alone: its rules go
       # without the record. The reference of pf's the helper took is in the record only; it ends
       # when the Mac restarts.
@@ -622,21 +643,6 @@ main() {
           r_warn "  没能留下系统助手记录的副本，它的数据没有删除 / Could not keep a copy of the system helper's record; its data was kept: $r_data"
         fi
       fi
-    fi
-
-    r_tell "==> 取下并删除系统助手 / Taking the system helper out of launchd and removing it"
-    if launchctl print "system/$r_label" >/dev/null 2>&1 </dev/null; then
-      launchctl bootout "system/$r_label" >/dev/null 2>&1 </dev/null
-      r_polls=0
-      while launchctl print "system/$r_label" >/dev/null 2>&1 </dev/null; do
-        if [ "$r_polls" -ge 40 ]; then
-          r_left=1
-          r_warn "  launchd 还留着系统助手 / launchd still has the system helper: system/$r_label"
-          break
-        fi
-        r_polls=$((r_polls + 1))
-        sleep 0.5
-      done
     fi
     r_gone "$r_plist"
     r_gone "$r_helper"

@@ -697,10 +697,11 @@ extension Helper {
                 if let back = plan.handBack, done.dhcpBack, record.originals.dnsServers[entry.service] != nil {
                     record.originals.dnsServers[entry.service]?.original = back
                 }
-                // The DNS fix still holding the pin's DNS as its original (not handed back yet):
-                // the record stays, to hand the DNS from before the pin back.
-                let followHolds = !done.dhcpBack && entry.dnsOurs.map { ours in
-                    record.originals.dnsServers[entry.service]?.original.normalized == ours.normalized
+                // A DNS-fix entry still holding the pin's DNS as its original (not handed back yet,
+                // or under the service's old name after a rename): the record stays, to hand the
+                // DNS from before the pin back. Looked at after this pass's hand-back above.
+                let followHolds = entry.dnsOurs.map { ours in
+                    record.originals.dnsServers.values.contains { $0.original.normalized == ours.normalized }
                 } == true
                 if done.afterRead, LeasePin.settled(entry: entry, after: done.after, handedBack: plan.handBack != nil && done.dhcpBack,
                                                     followHoldsOurs: followHolds) {

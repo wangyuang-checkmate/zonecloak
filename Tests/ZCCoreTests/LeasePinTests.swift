@@ -381,6 +381,20 @@ final class LeasePinTests: XCTestCase {
     /// the record of the pin's DNS stays while the service still holds it (or while the system DNS
     /// fix holds the pin's DNS as its original), so that a later return to DHCP, restoring
     /// everything or the uninstaller can still put the DNS from before the pin back.
+    /// A hand-over to the system DNS fix, then the service renamed: the DNS fix's entry stays under
+    /// the old name, still holding the pin's DNS as its original. Back on DHCP, the pin's record must
+    /// stay while any DNS-fix entry holds the pin's DNS, so that renaming back lets it hand the
+    /// original (automatic) back; forgetting it would leave the old network's DNS wired in for good.
+    func testBackOnDHCPTheRecordStaysWhileTheDNSFixStillHoldsThePinsDNS() {
+        let entry = firstPin(dns: .automatic).entry
+        guard let ours = entry.dnsOurs else { return XCTFail("the pin has no DNS") }
+        let dhcp = LeasePinService(name: "Renamed", device: "en0", method: .dhcp, linkActive: true, dns: .manual(["127.0.0.1"]))
+        XCTAssertTrue(LeasePin.settled(entry: entry, after: dhcp, handedBack: false), "without a DNS fix holding it: settled")
+        XCTAssertFalse(LeasePin.settled(entry: entry, after: dhcp, handedBack: false, followHoldsOurs: true),
+                       "a DNS-fix entry still holds \(ours): kept, to hand the original back")
+        XCTAssertTrue(LeasePin.settled(entry: entry, after: dhcp, handedBack: true, followHoldsOurs: true), "handed back: settled")
+    }
+
     func testTheUsersOwnSetupKeepsTheRecordOfThePinsDNS() {
         let entry = firstPin(dns: .automatic).entry
         XCTAssertNotNil(entry.dnsOurs)
