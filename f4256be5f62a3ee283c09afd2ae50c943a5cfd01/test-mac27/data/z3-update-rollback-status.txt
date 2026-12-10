@@ -1,0 +1,16 @@
+1108	Installing 9.0.1… Protected apps pause briefly.
+1111	Installing 9.0.1… Protected apps pause briefly.
+1113	Installing 9.0.1… Protected apps pause briefly.
+1115	Installing 9.0.1… Protected apps pause briefly.
+1118	Installing 9.0.1… Protected apps pause briefly.
+1120	Installing 9.0.1… Protected apps pause briefly.
+1122	Installing 9.0.1… Protected apps pause briefly.
+1125	Installing 9.0.1… Protected apps pause briefly.
+1127	Installing 9.0.1… Protected apps pause briefly.
+1129	Installing 9.0.1… Protected apps pause briefly.
+1131	Installing 9.0.1… Protected apps pause briefly.
+1134	Installing 9.0.1… Protected apps pause briefly.
+1136	Installing 9.0.1… Protected apps pause briefly.
+1138	Installing 9.0.1… Protected apps pause briefly.
+1141	Installing 9.0.1… Protected apps pause briefly.
+1143	Couldn't install 9.0.1. Your current version is still running. Open ZoneCloak for details.

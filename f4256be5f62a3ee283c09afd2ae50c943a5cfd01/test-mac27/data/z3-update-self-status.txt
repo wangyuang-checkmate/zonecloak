@@ -1,0 +1,3 @@
+59	Downloading 0.4.6…
+62	Installing 0.4.6… Protected apps pause briefly.
+64	Updated to 0.4.6
