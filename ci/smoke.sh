@@ -107,9 +107,13 @@ ids = ["vpn", "ipv6", "ipv6Address", "dns", "zone", "city", "location", "automat
 got = [item["id"] for item in report["items"]]
 # 0.4.4: after them, in this order, the lines of where the Mac really is that could be read here
 # (a runner has no Wi-Fi), the Find My advice always last.
-place = ["wifiCountry", "deviceRegion", "routerMAC", "dhcp", "savedWiFi", "findMy"]
+# 0.4.5 and 0.4.6 add theirs before Find My (EnvironmentCheck.placeIDs); 0.4.6's Bonjour line is
+# advice the agent always gives, so it shows that the agent's 0.4.6 readings ran.
+place = ["wifiCountry", "estimatedCountry", "deviceRegion", "routerMAC", "dhcp", "savedWiFi", "wifiAddress", "routerPublic",
+         "raDNS", "captive", "names", "printers", "userRoots", "bonjour", "browserCountry", "findMy"]
 assert got[:len(ids)] == ids, got
 assert got[len(ids):] == [i for i in place if i in got[len(ids):]] and got[-1] == "findMy", got
+assert "bonjour" in got, got
 assert all(item["verdict"] in ("good", "info", "attention", "problem") for item in report["items"])
 verdicts = {item["id"]: item["verdict"] for item in report["items"]}
 print(json.dumps(verdicts, indent=1))
