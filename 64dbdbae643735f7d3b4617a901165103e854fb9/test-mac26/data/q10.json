@@ -1,0 +1,36 @@
+{
+ "locations": {
+  "count": 1,
+  "currentReadable": true,
+  "dynamicStoreSetupHasName": true,
+  "dynamicStoreSetupKeys": 14,
+  "listExit": 0,
+  "preferencesNamedSets": 1,
+  "preferencesSets": 1,
+  "preferencesUserCanRead": true
+ },
+ "marker": {
+  "countBack": true,
+  "createExit": 0,
+  "currentStill": true,
+  "currentUnchanged": true,
+  "gone": true,
+  "inDynamicStore": false,
+  "inListAsUser": true,
+  "inPreferencesAsUser": true,
+  "listAfterExit": 0
+ },
+ "proxy": {
+  "autoConfigEnabled": false,
+  "autoConfigURLPresent": false,
+  "autoDiscoveryEnabled": false,
+  "readExit": 0
+ },
+ "services": {
+  "count": 1
+ },
+ "vpn": {
+  "configurations": 0,
+  "ncListExit": 0
+ }
+}

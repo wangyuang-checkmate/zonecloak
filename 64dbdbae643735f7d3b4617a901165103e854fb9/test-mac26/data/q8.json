@@ -1,0 +1,24 @@
+{
+ "coreWLAN": {
+  "buildExit": 0,
+  "countryCodePresent": "",
+  "interface": "nil",
+  "interfaceNames": 0,
+  "powerOn": "",
+  "runExit": 0
+ },
+ "countryPropertyNames": "",
+ "countryd": {
+  "aclLines": 0,
+  "directory": "dr-xr-xr-x root staff -",
+  "exists": true,
+  "extensions": "plist",
+  "files": 1,
+  "nameMentionsCache": true,
+  "nameMentionsCountry": true,
+  "userCanList": true
+ },
+ "hardwarePortsWiFi": 0,
+ "ioregAnyIO80211": 0,
+ "ioregIO80211Interface": 0
+}
