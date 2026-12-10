@@ -1,0 +1,112 @@
+{
+ "chrome": {
+  "policyBefore": false,
+  "removed": true,
+  "written": true
+ },
+ "firefox": {
+  "enabledAfter": false,
+  "enabledBefore": false,
+  "exportExit": 0,
+  "preferencesAfter": false,
+  "preferencesBefore": false,
+  "written": 3
+ },
+ "judged": {
+  "chrome": true,
+  "firefox": true
+ },
+ "runs": {
+  "chrome-back": {
+   "byAddress": {
+    "loopback": 1,
+    "unknown": 1
+   },
+   "byProtocol": {
+    "udp": 2
+   },
+   "byType": {
+    "host": 1,
+    "srflx": 1
+   },
+   "candidates": 2,
+   "host": 1,
+   "result": true,
+   "state": "ran",
+   "stunRequests": 1
+  },
+  "chrome-base": {
+   "byAddress": {
+    "loopback": 1,
+    "unknown": 1
+   },
+   "byProtocol": {
+    "udp": 2
+   },
+   "byType": {
+    "host": 1,
+    "srflx": 1
+   },
+   "candidates": 2,
+   "host": 1,
+   "result": true,
+   "state": "ran",
+   "stunRequests": 1
+  },
+  "chrome-policy": {
+   "byAddress": {},
+   "byProtocol": {},
+   "byType": {},
+   "candidates": 0,
+   "host": 0,
+   "result": true,
+   "state": "ran",
+   "stunRequests": 0
+  },
+  "firefox-back": {
+   "byAddress": {
+    "unknown": 2
+   },
+   "byProtocol": {
+    "tcp": 1,
+    "udp": 1
+   },
+   "byType": {
+    "host": 2
+   },
+   "candidates": 2,
+   "host": 2,
+   "result": true,
+   "state": "ran",
+   "stunRequests": 0
+  },
+  "firefox-base": {
+   "byAddress": {
+    "unknown": 2
+   },
+   "byProtocol": {
+    "tcp": 1,
+    "udp": 1
+   },
+   "byType": {
+    "host": 2
+   },
+   "candidates": 2,
+   "host": 2,
+   "result": true,
+   "state": "ran",
+   "stunRequests": 1
+  },
+  "firefox-policy": {
+   "byAddress": {},
+   "byProtocol": {},
+   "byType": {},
+   "candidates": 0,
+   "host": 0,
+   "result": true,
+   "state": "ran",
+   "stunRequests": 0
+  }
+ },
+ "stunListensOn": "loopback"
+}
