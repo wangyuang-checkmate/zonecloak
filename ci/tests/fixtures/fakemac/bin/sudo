@@ -32,6 +32,8 @@ if [ -n "${FAKE_SUDO_EXIT:-}" ]; then
   echo "sudo: 3 incorrect password attempts" >&2
   exit "$FAKE_SUDO_EXIT"
 fi
+# sudo -u WHO COMMAND...: as that user, which is the same one here.
+if [ "${1:-}" = -u ]; then shift 2; fi
 SUDO_UID="${FAKE_UID:-501}"
 [ -z "${FAKE_SUDO_UID:-}" ] || SUDO_UID="$FAKE_SUDO_UID"
 SUDO_USER=tester

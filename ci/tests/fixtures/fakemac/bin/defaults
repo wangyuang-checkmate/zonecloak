@@ -33,6 +33,12 @@ case "$action" in
     [ -f "$file" ] || missing
     printf 'Type is %s\n' "$(head -n 1 "$file")"
     ;;
+  write)
+    # write DOMAIN KEY -string VALUE only.
+    [ "${4:-}" = -string ] || { echo "defaults stub: only -string writes: $*" >&2; exit 64; }
+    mkdir -p "$ZC_FAKE/defaults/$domain"
+    printf 'string\n%s\n' "${5:-}" >"$file"
+    ;;
   delete)
     if [ -z "$key" ]; then
       if [ ! -d "$ZC_FAKE/defaults/$domain" ]; then

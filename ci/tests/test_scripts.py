@@ -11,6 +11,7 @@ none elsewhere). bash 3.2 behaves differently in the two, so a Mac runs the suit
 import collections
 import hashlib
 import json
+import base64
 import os
 import plistlib
 import re
@@ -3878,6 +3879,104 @@ class UninstallCurrentTests(UninstallTestCase):
         # The rest goes as before.
         self.assertFalse(os.path.lexists(self.mac.daemon_plist))
         self.assertIsNone(self.mac.right())
+
+    # 0.4.6: what the helper changed goes back by the list it keeps next to its record, three-way.
+
+    def undo_list(self, *lines):
+        write(os.path.join(self.mac.helper_data, "undo-0.4.6.txt"), "zonecloak-undo 1\n" + "".join("\t".join(l) + "\n" for l in lines))
+
+    @staticmethod
+    def b64(text):
+        return base64.b64encode(text.encode()).decode()
+
+    def smb_domain(self):
+        return os.path.join(self.mac.root, "Library", "Preferences", "SystemConfiguration", "com.apple.smb.server")
+
+    def smb_file(self, key):
+        # The defaults stub keeps DOMAIN/KEY under fake/defaults; the domain here is a path.
+        return self.mac.fake + "/defaults" + self.smb_domain() + "/" + key
+
+    def set_smb(self, key, value):
+        write(self.smb_file(key), "string\n%s\n" % value)
+
+    def test_forced_without_the_helper_program_puts_0_4_6_back_by_its_list(self):
+        os.remove(self.mac.helper)
+        write(os.path.join(self.mac.helper_data, "record.json"), "{}\n")
+        write(os.path.join(self.mac.fake, "airport", "en1"), "off\n")
+        self.set_smb("NetBIOSName", "MACBOOK-PRO")
+        self.set_smb("ServerDescription", "MacBook Pro")
+        self.mac.set_default("com.google.Chrome", "WebRtcIPHandling", "string", "disable_non_proxied_udp")
+        self.undo_list(("pf-anchor", "com.apple/251.ZoneCloakTunnel", "1234567890"),
+                       ("wifi-power", "en1", "on", "off"),
+                       ("smb", "NetBIOSName", self.b64("ANNAS-MBP"), self.b64("MACBOOK-PRO") + "," + self.b64("MACBOOKPRO")),
+                       ("smb", "ServerDescription", "-", self.b64("MacBook Pro")),
+                       ("defaults-user", "501", "com.google.Chrome", "WebRtcIPHandling", "-", self.b64("disable_non_proxied_udp")),
+                       ("chrome-country", "variations_country", self.b64('"XX"')))
+        run = self.uninstall("--force")
+        self.assertEqual(run.code, 3, run.err)
+        self.assertEverythingRemoved()
+        self.assertIn("pfctl -a com.apple/251.ZoneCloakTunnel -F all", self.mac.calls("pfctl "))
+        self.assertIn("pfctl -X 1234567890", self.mac.calls("pfctl "))
+        self.assertEqual(read(os.path.join(self.mac.fake, "airport", "en1")), "on\n")
+        self.assertEqual(read(self.smb_file("NetBIOSName")), "string\nANNAS-MBP\n")
+        self.assertFalse(os.path.exists(self.smb_file("ServerDescription")))
+        self.assertFalse(self.mac.has_default("com.google.Chrome", "WebRtcIPHandling"))
+        self.assertIn("Chrome writes it again when it starts", run.out)
+        # No value of the person's is printed.
+        for value in ("ANNAS-MBP", "MACBOOK-PRO", "MacBook Pro", "en1", "XX"):
+            self.assertNotIn(value, run.out + run.err)
+        # After launchd let go of the helper, like the router block's anchor.
+        self.assertGreater(self.index_of(self.mac.calls(), "pfctl -a com.apple/251"), self.index_of(self.mac.calls(), "launchctl bootout system/" + HELPER))
+
+    def test_0_4_6_list_leaves_what_was_changed_since(self):
+        os.remove(self.mac.helper)
+        write(os.path.join(self.mac.fake, "airport", "en1"), "on\n")
+        self.set_smb("NetBIOSName", "MINE-NOW")
+        self.mac.set_default("com.google.Chrome", "WebRtcIPHandling", "string", "default")
+        self.undo_list(("wifi-power", "en1", "on", "off"),
+                       ("smb", "NetBIOSName", self.b64("ANNAS-MBP"), self.b64("MACBOOK-PRO")),
+                       ("defaults-user", "501", "com.google.Chrome", "WebRtcIPHandling", "-", self.b64("disable_non_proxied_udp")))
+        run = self.uninstall("--force")
+        self.assertEqual(run.code, 3, run.err)
+        self.assertEqual(self.mac.calls("networksetup -setairportpower"), [])
+        self.assertEqual(read(self.smb_file("NetBIOSName")), "string\nMINE-NOW\n")
+        self.assertEqual(read(os.path.join(self.mac.fake, "defaults", "com.google.Chrome", "WebRtcIPHandling")), "string\ndefault\n")
+        self.assertEqual(self.mac.calls("defaults write"), [])
+        self.assertEqual(self.mac.calls("defaults delete " + self.smb_domain()), [])
+
+    def test_0_4_6_list_lines_that_do_not_check_are_left(self):
+        os.remove(self.mac.helper)
+        self.undo_list(("pf-anchor", "com.apple/250.ZoneCloak", "1"),
+                       ("wifi-power", "en1; rm -rf /", "on", "off"),
+                       ("smb", "DOSCodePage", "-", self.b64("437")),
+                       ("defaults-user", "501", "com.google.Chrome;x", "WebRtcIPHandling", "-", self.b64("x")),
+                       ("defaults-user", "501", "com.google.Chrome", "WebRtcIPHandling", self.b64("theirs"), self.b64("x")),
+                       ("something-later", "a", "b"))
+        run = self.uninstall("--force")
+        self.assertEqual(run.code, 3, run.err)
+        self.assertEqual([c for c in self.mac.calls("pfctl ") if "251" in c or "-X" in c], [])
+        self.assertEqual(self.mac.calls("networksetup "), [])
+        self.assertEqual(self.mac.calls("defaults write"), [])
+        self.assertEqual([c for c in self.mac.calls("defaults ") if "Chrome" in c], [])
+        self.assertIn("a line of a kind this script does not know, left alone", run.err)
+        self.assertIn("had a value before, to put back by hand", run.out)
+
+    def test_0_4_6_list_of_another_format_is_not_followed(self):
+        os.remove(self.mac.helper)
+        write(os.path.join(self.mac.helper_data, "undo-0.4.6.txt"), "zonecloak-undo 2\npf-anchor\tcom.apple/251.ZoneCloakTunnel\t1\n")
+        run = self.uninstall("--force")
+        self.assertEqual(run.code, 3)
+        self.assertIn("is not one this script reads", run.err)
+        self.assertEqual([c for c in self.mac.calls("pfctl ") if "251" in c], [])
+
+    def test_without_force_the_0_4_6_list_is_not_followed(self):
+        os.remove(self.mac.helper)
+        write(os.path.join(self.mac.fake, "airport", "en1"), "off\n")
+        self.undo_list(("wifi-power", "en1", "on", "off"))
+        run = self.uninstall()
+        self.assertEqual(run.code, 1)
+        self.assertIn("the Wi-Fi power", run.err)
+        self.assertEqual(self.mac.calls("networksetup "), [])
 
     def test_failing_pfctl_is_said_and_the_uninstallation_goes_on(self):
         os.remove(self.mac.helper)

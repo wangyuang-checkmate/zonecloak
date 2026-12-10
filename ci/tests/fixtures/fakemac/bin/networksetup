@@ -1,0 +1,17 @@
+#!/bin/bash
+# networksetup -getairportpower IF / -setairportpower IF on|off, over $ZC_FAKE/airport/<IF>
+# ("on" or "off"; no file: the interface is not Wi-Fi). FAKE_NETWORKSETUP_EXIT makes a set fail.
+printf 'networksetup %s\n' "$*" >>"$ZC_FAKE/calls.log"
+file="$ZC_FAKE/airport/${2:-}"
+case "${1:-}" in
+  -getairportpower)
+    [ -f "$file" ] || { echo "${2:-} is not a Wi-Fi interface."; exit 1; }
+    case "$(cat "$file")" in on) echo "Wi-Fi Power (${2}): On" ;; *) echo "Wi-Fi Power (${2}): Off" ;; esac
+    ;;
+  -setairportpower)
+    [ -z "${FAKE_NETWORKSETUP_EXIT:-}" ] || exit "$FAKE_NETWORKSETUP_EXIT"
+    [ -f "$file" ] || exit 1
+    printf '%s\n' "${3:-}" >"$file"
+    ;;
+  *) echo "networksetup stub: unexpected arguments: $*" >&2; exit 64 ;;
+esac

@@ -517,6 +517,115 @@ main() {
       [ -d "$1" ] && [ ! -L "$1" ] && [ -f "$1/Contents/Info.plist" ] || return 1
       [ "$("$r_plistbuddy" -c 'Print :CFBundleIdentifier' "$1/Contents/Info.plist" 2>/dev/null </dev/null)" = app.zonecloak.ZoneCloak ]
     }
+    # r_b64 TEXT  The text a base64 field holds ("-": none). macOS's base64 decodes with -D,
+    # others with -d.
+    r_b64() {
+      printf '%s' "$1" | base64 -D 2>/dev/null || printf '%s' "$1" | base64 -d 2>/dev/null
+    }
+    # r_b64_in TEXT FIELD  TEXT is one of the base64 values of FIELD (several are joined by ",").
+    r_b64_in() {
+      r_in_text="$1"
+      r_in_rest="$2,"
+      while [ -n "$r_in_rest" ]; do
+        r_in_one="${r_in_rest%%,*}"
+        r_in_rest="${r_in_rest#*,}"
+        [ -n "$r_in_one" ] && [ "$(r_b64 "$r_in_one")" = "$r_in_text" ] && return 0
+      done
+      return 1
+    }
+    # r_undo_046  Puts back, three-way, what the helper of 0.4.6 or later changed, by the list it
+    # keeps next to its record (undo-0.4.6.txt). Only fixed commands on names checked here; a line
+    # of a kind it does not know, or whose names do not check, is said and left. Values are never
+    # printed: they are the person's (a computer's name, a network's interface).
+    r_undo_046() {
+      r_undo="$r_data/undo-0.4.6.txt"
+      [ -f "$r_undo" ] && [ ! -L "$r_undo" ] || return 0
+      [ "$(head -n 1 "$r_undo" 2>/dev/null)" = 'zonecloak-undo 1' ] || {
+        r_left=1
+        r_warn "  0.4.6 的还原清单读不懂，没有照它改回 / 0.4.6's undo list is not one this script reads; nothing was put back by it"
+        return 0
+      }
+      r_tell "==> 按记录改回 0.4.6 的改动 / Putting back what 0.4.6 changed, by its list"
+      r_smb="$r_root/Library/Preferences/SystemConfiguration/com.apple.smb.server"
+      r_tab="$(printf '\t')"
+      r_first=1
+      while IFS="$r_tab" read -r r_kind r_f1 r_f2 r_f3 r_f4 r_f5; do
+        if [ "$r_first" -eq 1 ]; then r_first=0; continue; fi
+        case "$r_kind" in
+          '') continue ;;
+          pf-anchor)
+            [ "$r_f1" = com.apple/251.ZoneCloakTunnel ] || { r_warn "  未知的 pf 锚点，没有动 / an anchor of another name, left alone"; continue; }
+            if pfctl -a "$r_f1" -F all >/dev/null 2>&1 </dev/null; then
+              r_tell "  已清空 pf 锚点 / emptied the pf anchor $r_f1"
+            else
+              r_warn "  没能清空 / could not empty it:" "    sudo pfctl -a $r_f1 -F all"
+            fi
+            case "$r_f2" in
+              ''|-|*[!0-9]*) ;;
+              *) pfctl -X "$r_f2" >/dev/null 2>&1 </dev/null || r_warn "  没能交还 pf 的启用引用 / could not give back pf's reference (it ends when the Mac restarts)" ;;
+            esac
+            ;;
+          wifi-power)
+            case "$r_f1" in [a-z]*[0-9]) ;; *) r_warn "  网卡名不对，没有动 / not an interface name, left alone"; continue ;; esac
+            case "$r_f1" in *[!a-z0-9]*) r_warn "  网卡名不对，没有动 / not an interface name, left alone"; continue ;; esac
+            r_now="$(networksetup -getairportpower "$r_f1" 2>/dev/null </dev/null)"
+            case "$r_now" in *': On') r_now=on ;; *': Off') r_now=off ;; *) r_now='' ;; esac
+            if [ -z "$r_now" ]; then
+              r_warn "  读不到无线局域网的电源，没有动 / could not read the Wi-Fi power, left it"
+            elif [ "$r_now" != "$r_f3" ]; then
+              r_tell "  无线局域网的电源后来被改过，保持现状 / the Wi-Fi power was changed since, left as it is"
+            elif [ "$r_f2" != "$r_f3" ] && { [ "$r_f2" = on ] || [ "$r_f2" = off ]; }; then
+              if networksetup -setairportpower "$r_f1" "$r_f2" >/dev/null 2>&1 </dev/null; then
+                r_tell "  无线局域网的电源已改回 / put the Wi-Fi power back"
+              else
+                r_left=1
+                r_warn "  没能改回无线局域网的电源 / could not put the Wi-Fi power back"
+              fi
+            fi
+            ;;
+          smb)
+            case "$r_f1" in NetBIOSName|ServerDescription) ;; *) r_warn "  未知的文件共享设置，没有动 / an unknown file sharing setting, left alone"; continue ;; esac
+            r_now="$(defaults read "$r_smb" "$r_f1" 2>/dev/null </dev/null)" || r_now=''
+            if ! r_b64_in "$r_now" "$r_f3"; then
+              r_tell "  $r_f1 后来被改过，保持现状 / $r_f1 was changed since, left as it is"
+            elif if [ "$r_f2" = - ]; then
+                   defaults delete "$r_smb" "$r_f1" >/dev/null 2>&1 </dev/null
+                 else
+                   defaults write "$r_smb" "$r_f1" -string "$(r_b64 "$r_f2")" >/dev/null 2>&1 </dev/null
+                 fi; then
+              r_tell "  $r_f1 已改回 / put back"
+            else
+              r_left=1
+              r_warn "  没能改回 / could not put back: $r_f1"
+            fi
+            ;;
+          defaults-user)
+            case "$r_f1" in ''|*[!0-9]*) r_warn "  账户号不对，没有动 / not an account number, left alone"; continue ;; esac
+            case "$r_f2" in ''|*[!A-Za-z0-9.-]*) r_warn "  偏好域不对，没有动 / not a preference domain, left alone"; continue ;; esac
+            case "$r_f3" in ''|*[!A-Za-z0-9._-]*) r_warn "  键名不对，没有动 / not a key name, left alone"; continue ;; esac
+            if [ "$r_f4" != - ]; then
+              r_tell "  $r_f2 $r_f3：原来有值，只能手动改回 / had a value before, to put back by hand"
+              continue
+            fi
+            r_now="$(sudo -u "#$r_f1" defaults read "$r_f2" "$r_f3" 2>/dev/null </dev/null)" || r_now=''
+            if [ -z "$r_now" ] || ! r_b64_in "$r_now" "$r_f5"; then
+              r_tell "  $r_f2 $r_f3 后来被改过或已不在，保持现状 / was changed since or is gone, left as it is"
+            elif sudo -u "#$r_f1" defaults delete "$r_f2" "$r_f3" >/dev/null 2>&1 </dev/null; then
+              r_tell "  已删除 / removed: $r_f2 $r_f3"
+            else
+              r_left=1
+              r_warn "  没能删除 / could not remove: $r_f2 $r_f3"
+            fi
+            ;;
+          chrome-country)
+            r_tell "  Chrome 记住的国家只记在记录里；Chrome 下次启动会自己重新写入 / Chrome's remembered country is only in the record; Chrome writes it again when it starts"
+            ;;
+          *)
+            r_warn "  清单里有这个脚本不认识的一项，没有动 / a line of a kind this script does not know, left alone"
+            ;;
+        esac
+      done <"$r_undo"
+    }
     # r_gone PATH  Removes one thing; says so, or says that it could not.
     r_gone() {
       r_exists "$1" || return 0
@@ -586,8 +695,8 @@ main() {
         r_warn "--force：照样删除；没有还原的改动会留下 / --force: removing it all the same; what was not put back stays as it is"
       fi
     else
-      r_warn "系统助手的程序不在了，它改过的设置没法由它还原：系统时区、定位服务、电脑名称、IPv6；以及 0.4.5 起的：被它设成「手动」的网络服务（Wi‑Fi 或以太网：请在「系统设置」>「网络」>「详细信息」>「TCP/IP」里改回「使用 DHCP」）、/etc/ntp.conf 里的时间服务器、IPConfiguration 的 HideWiFiInfo，以及 pf 锚点 com.apple/250.ZoneCloak（加 --force 时清空）" \
-             "The system helper's program is gone, so what it changed cannot be put back by it: the system time zone, Location Services, the computer's name, IPv6; and, from 0.4.5 on, a network service it set up by hand (Wi-Fi or Ethernet: set it back to Using DHCP in System Settings > Network > Details > TCP/IP), the time server in /etc/ntp.conf, HideWiFiInfo in IPConfiguration's settings, and the pf anchor com.apple/250.ZoneCloak (emptied with --force)."
+      r_warn "系统助手的程序不在了，它改过的设置没法由它还原：系统时区、定位服务、电脑名称、IPv6；以及 0.4.5 起的：被它设成「手动」的网络服务（Wi‑Fi 或以太网：请在「系统设置」>「网络」>「详细信息」>「TCP/IP」里改回「使用 DHCP」）、/etc/ntp.conf 里的时间服务器、IPConfiguration 的 HideWiFiInfo，以及 pf 锚点 com.apple/250.ZoneCloak（加 --force 时清空）；0.4.6 起的：隧道外断网的 pf 锚点、无线局域网的电源、Windows 网络名和文件共享的描述、浏览器的 WebRTC 策略（加 --force 时按助手留下的清单改回，后来被改过的保持现状）" \
+             "The system helper's program is gone, so what it changed cannot be put back by it: the system time zone, Location Services, the computer's name, IPv6; and, from 0.4.5 on, a network service it set up by hand (Wi-Fi or Ethernet: set it back to Using DHCP in System Settings > Network > Details > TCP/IP), the time server in /etc/ntp.conf, HideWiFiInfo in IPConfiguration's settings, and the pf anchor com.apple/250.ZoneCloak (emptied with --force); and, from 0.4.6 on, the pf anchor of the block outside the tunnel, the Wi-Fi power, the Windows network name and the file sharing description, and the browsers' WebRTC policies (put back with --force by the list the helper kept, unless changed since)."
       if [ "$r_force" -ne 1 ]; then
         r_warn "什么都没有删除。加 --force 照样删除，然后请到「系统设置」里检查这几项 / Nothing was removed. Pass --force to remove it all the same, then check these in System Settings."
         exit 1
@@ -623,6 +732,10 @@ main() {
                  "    sudo pfctl -a com.apple/250.ZoneCloak -F all"
         fi
       fi
+      # 0.4.6's changes, from the list the helper keeps next to its record (undo-0.4.6.txt, one
+      # line per change, fields separated by a tab, texts in base64). Each goes back three-way:
+      # only while it still holds the helper's value; one somebody changed since stays as it is.
+      r_undo_046
       # The record says what the helper changed and what was there before (the network service it
       # set up by hand, its address, router and DNS among it): the person gets a copy before the
       # helper's data goes, in a file only they and root can read. Should none be made, the data
