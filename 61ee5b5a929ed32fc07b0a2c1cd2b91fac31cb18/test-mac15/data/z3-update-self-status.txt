@@ -1,2 +1,0 @@
-22	Installing 0.4.3… Protected apps pause for some seconds
-25	Updated to 0.4.3

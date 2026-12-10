@@ -1,2 +1,0 @@
-[12:52:19] verdict: UI-own-picture = PASS (the app drew its window into a picture (macOS 15.8.2))
-[12:52:19] verdict: UI-window-capture = PASS (screencapture -l took a picture of window 27)
