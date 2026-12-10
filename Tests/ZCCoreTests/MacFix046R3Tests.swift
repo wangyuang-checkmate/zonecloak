@@ -121,10 +121,10 @@ final class MacFix046R3Tests: XCTestCase {
         XCTAssertEqual(TunnelGuard.tokensToRelease(recorded: "11", pending: nil, listed: listed, released: ["11"]), [])
         XCTAssertEqual(TunnelGuard.tokensToRelease(recorded: "11", pending: "12", listed: listed, released: ["11"]), ["12"])
         // An apply replaced 13 on record with 12 and has not given 13 back: the stop does.
-        XCTAssertEqual(TunnelGuard.tokensToRelease(recorded: "12", pending: nil, earlier: "13", listed: listed), ["12", "13"])
-        XCTAssertEqual(TunnelGuard.tokensToRelease(recorded: "12", pending: "12", earlier: "13", listed: ["12"]), ["12"])
+        XCTAssertEqual(TunnelGuard.tokensToRelease(recorded: "12", pending: nil, earlier: ["13"], listed: listed), ["12", "13"])
+        XCTAssertEqual(TunnelGuard.tokensToRelease(recorded: "12", pending: "12", earlier: ["13"], listed: ["12"]), ["12"])
         // Not read: none, never blindly.
-        XCTAssertEqual(TunnelGuard.tokensToRelease(recorded: "12", pending: nil, earlier: "13", listed: nil), [])
+        XCTAssertEqual(TunnelGuard.tokensToRelease(recorded: "12", pending: nil, earlier: ["13"], listed: nil), [])
     }
 
     func testAReferenceGivenBackIsGoneWhateverPfListsAfterwards() {
