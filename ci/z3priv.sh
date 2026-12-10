@@ -13,8 +13,9 @@
 #                 name turned off until the computer name is the field's again and the SMB keys
 #                 settled (as before install); the keys kept as they read then (the clean-up puts
 #                 them back), and personal values written as root (NetBIOSName the field computer
-#                 name's upper-case NetBIOS form, ServerDescription the field computer name: never
-#                 one of the generic name's); the generic name on again. Then the record holds
+#                 name's upper-case NetBIOS form, ServerDescription a personal label netbiosd never
+#                 derives of a name: never one of the generic name's, and the description never
+#                 one of the field name's either); the generic name on again. Then the record holds
 #                 both written values as the SMB originals, and each key holds a value the helper
 #                 takes for its own (FixPlan.smbOurs and isSMBOurs: the NetBIOS form of the
 #                 generic name it writes, upper case, at most 15, A-Z 0-9 '-', and the name itself
@@ -624,12 +625,18 @@ priv_names_field() {
   if [ "$(name_value ComputerName)" = "$field_computer" ]; then echo yes; else echo no; fi
 }
 
+# priv_smb_personal_description  The ServerDescription z3_priv_smb writes: a person's own value,
+# which netbiosd never derives of a computer name (it follows a restored name: run 8392880c), and
+# in no form of the generic name or of the field computer name (FixPlan.smbOurs), so that after
+# the uninstaller only the record's original put back can read so. Kept in the work folder only.
+priv_smb_personal_description="Jane Appleseed's Files"
+
 # priv_smb_write  The SMB keys as they read now, kept once (what priv_smb_put_back writes back on
 # every exit), then personal values written into them as root, the way the helper writes them
 # (defaults write -string): NetBIOSName the field computer name's NetBIOS form
-# (priv_netbios_form), ServerDescription the field computer name; neither is one of the generic
-# name's (FixPlan.smbOurs), so the helper takes both for the user's. Refused while a key cannot be
-# read: there would be nothing to put back.
+# (priv_netbios_form), ServerDescription priv_smb_personal_description; neither is one of the
+# generic name's (FixPlan.smbOurs), so the helper takes both for the user's. Refused while a key
+# cannot be read: there would be nothing to put back.
 priv_smb_write() {
   local key value
   if [ -z "$priv_smb_saved" ]; then
@@ -640,7 +647,7 @@ priv_smb_write() {
     priv_smb_saved=1
   fi
   printf 'value:%s\n' "$(priv_netbios_form "$field_computer")" >"$work/priv-smb-written-NetBIOSName"
-  printf 'value:%s\n' "$field_computer" >"$work/priv-smb-written-ServerDescription"
+  printf 'value:%s\n' "$priv_smb_personal_description" >"$work/priv-smb-written-ServerDescription"
   for key in NetBIOSName ServerDescription; do
     value="$(cat "$work/priv-smb-written-$key")"
     sudo -n /usr/bin/defaults write "$priv_smb_domain" "$key" -string "${value#value:}" >/dev/null 2>&1 || return 1

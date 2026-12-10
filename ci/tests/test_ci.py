@@ -5082,9 +5082,30 @@ class Z3PrivTests(unittest.TestCase):
         self.assertEqual(run(json.dumps({"originals": {"smbServerDescription": {"value": "x", "at": 1}}})), "value:NOW-NetBIOSName")
         self.assertEqual(run("not json"), "unreadable")
 
+    def test_the_written_description_is_one_netbiosd_never_derives(self):
+        # netbiosd follows a restored computer name (run 8392880c): a description written as the
+        # field computer name would read the same whether the uninstaller put the original back
+        # or netbiosd derived it. The written one is a personal value in no form of a name: not
+        # the generic name's (the helper takes it for the user's), not the field name's.
+        write_at = self.function(self.priv, "priv_smb_write")
+        self.assertNotIn('"$field_computer" >"$work/priv-smb-written-ServerDescription"', write_at)
+        self.assertIn('priv_netbios_form "$field_computer"', write_at)
+        self.assertRegex(self.priv, r"(?m)^priv_smb_personal_description=\"Jane Appleseed's Files\"$")
+        self.assertEqual(self.WRITTEN[1], "value:Jane Appleseed's Files")
+        form = self.function(self.priv, "priv_smb_form")
+        for name in ("MacBook Pro", "Mac mini", "Jane Appleseed's MacBook Pro", "Jane Appleseed's MacBook Pro (2)"):
+            for key in ("NetBIOSName", "ServerDescription"):
+                quoted = "'" + self.WRITTEN[1].replace("'", "'\\''") + "'"
+                self.assertEqual(self.bash(form, "priv_smb_form %s %s %s" % ("'" + name.replace("'", "'\\''") + "'", key, quoted)).strip(),
+                                 "no", (name, key))
+        # Nothing of it in the logs or the facts: compared only through the work folder.
+        self.assertEqual(self.priv.count("$priv_smb_personal_description"), 1)
+        self.assertIn('printf \'value:%s\\n\' "$priv_smb_personal_description" >"$work/priv-smb-written-ServerDescription"', write_at)
+
     # The values z3_priv_smb writes while the generic name is off: the field computer name's
-    # NetBIOS form and the name itself; and the generic name's forms the helper and netbiosd use.
-    WRITTEN = ("value:JANE-APPLESEEDS", "value:Jane Appleseed's MacBook Pro")
+    # NetBIOS form and a personal description netbiosd never derives of a name; and the generic
+    # name's forms the helper and netbiosd use.
+    WRITTEN = ("value:JANE-APPLESEEDS", "value:Jane Appleseed's Files")
     HELPER_FORMS = ("value:MACBOOK-PRO", "value:MacBook Pro")
     NETBIOSD_FORMS = ("value:MacBook-Pro", "value:MacBook Pro")
 
@@ -5409,6 +5430,7 @@ PY
         stubs = self.WORLD + (
             'work="%s"' % work, 'world="%s"' % world, 'data="%s"' % work, 'priv_record="$world/record.json"', "priv_smb_domain=smb",
             "field_computer=\"Jane Appleseed's MacBook Pro\"", "priv_settle_seconds=15", "priv_settle_limit=45", helper_on,
+            re.search(r"(?m)^priv_smb_personal_description=.*$", self.priv).group(0),
             'helper_off() { [ -f "$world/stuck" ] || printf "%s\\n" "$field_computer" >"$world/computer"; }',
             'set_fixes() { echo "$*" >>"$world/set"; case " $* " in *" genericComputerName "*) helper_on ;; *) helper_off ;; esac; }',
             'lan_fixes_with() { echo "locationServicesOff genericComputerName"; }', 'lan_fixes_without() { echo "locationServicesOff"; }',
