@@ -5387,7 +5387,7 @@ PY
             write(os.path.join(work, "priv-smb-during-" + key), value + "\n")
         stubs = self.WORLD + (
             'work="%s"' % work, 'world="%s"' % world, 'released="%s"' % released, "priv_smb_read=%s" % ("1" if read_before else '""'),
-            "priv_smb_written=1", "priv_smb_on_record=%s" % ("1" if on_record else '""'), 'priv_policy_read=""',
+            "field_computer=\"Jane Appleseed's MacBook Pro\"", "priv_smb_written=1", "priv_smb_on_record=%s" % ("1" if on_record else '""'), 'priv_policy_read=""',
             'priv_chrome_reset=""', "priv_undo=/nowhere", "priv_anchor_lines() { echo 0; }",
             'sudo() { [ "$1" = -n ] && shift; "$@"; }', self.lan_wait())
         names = ("priv_smb_as", "priv_smb_checkable", "priv_smb_form", "priv_smb_label", "priv_smb_after_uninstall",
@@ -5414,6 +5414,16 @@ PY
                                                          'later 4 ServerDescription "%s"' % self.WRITTEN[1]))
         self.assertIn("netBIOSName=written serverDescription=written", out)
         self.assertIn("RC=0", out)
+        # netbiosd follows the names the uninstaller restores (run 8392880c): its derivation of the
+        # field's computer name left in a key, not overwritten by the recorded original, is told
+        # apart as such (the label seen is what the run records), and fails it.
+        out = self.uninstalled(("value:jane-appleseeds", "value:Jane Appleseed's MacBook Pro (2)"))
+        self.assertIn("FACT privSMB phase=uninstalled netBIOSName=fieldName serverDescription=fieldName onRecord:=true", out)
+        self.assertIn("RC=1", out)
+        # The field's name as it read before install is still "pristine".
+        out = self.uninstalled((self.WRITTEN[0], "value:Jane Appleseed's MacBook Pro"))
+        self.assertIn("netBIOSName=written serverDescription=pristine", out)
+        self.assertIn("RC=1", out)
         # Nothing on record: not checkable, and failed, also with the keys as written.
         out = self.uninstalled(self.WRITTEN, on_record=False)
         self.assertIn("not checkable: no SMB originals were on record", out)

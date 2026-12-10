@@ -69,9 +69,10 @@
 #                     host route removed and the exit confirmed again for the checks after it
 #   uninstall     (priv_left_after_uninstall, in z3's uninstall check) the tunnel anchor empty, no
 #                 undo list, the policy keys as before the fix, Chrome's keys as before the reset,
-#                 the SMB names as on record: the values written while the fix was off (15 s for
-#                 netbiosd), never absent; with no SMB originals on record (the SMB check failed
-#                 before), not checkable, and failed
+#                 the SMB names as on record: the values written while the fix was off, written
+#                 over netbiosd's derivation of the restored name (15 s for netbiosd), never
+#                 absent, the label seen recorded; with no SMB originals on record (the SMB check
+#                 failed before), not checkable, and failed
 #
 # What is recorded is labels, counts and booleans: never an address, a name, an interface or a
 # country (the values compared are kept in the work folder, which the clean-up removes). Whatever
@@ -1258,8 +1259,10 @@ priv_left_after_uninstall() {
   # The SMB names: decided by what the record held (priv_smb_on_record, from the record as
   # z3_priv_smb and the take-back read it), never by which version the Mac was updated from.
   if [ -n "$priv_smb_on_record" ]; then
-    # The written values were the record's originals: put back exactly, never absent. netbiosd is
-    # given 15 s to settle after the names the uninstaller put back.
+    # The written values were the record's originals: put back exactly, never absent. netbiosd
+    # follows the names the uninstaller restores (run 8392880c); the helper writes the recorded
+    # originals over its derivation of the restored name, and netbiosd is given 15 s to settle.
+    # Whatever is left then is recorded as the label seen.
     lan_wait 15 ok priv_smb_as priv-smb-written- || true
     nb="$(priv_smb_after_uninstall NetBIOSName)"
     sd="$(priv_smb_after_uninstall ServerDescription)"
@@ -1281,7 +1284,9 @@ priv_left_after_uninstall() {
 # z3_priv_smb wrote while the fix was off, the record's original), "pristine" (as before install),
 # "unchanged" (as it read while protected: priv_smb_during_save, after the fixes and again after
 # the take-back's bootstrap), "generic" (another of the helper's own values for the generic name it
-# read then, priv_smb_form), "absent", "unreadable" or "other".
+# read then, priv_smb_form), "fieldName" (a form netbiosd derives of the field's computer name the
+# uninstaller restored, priv_smb_form with that name, left where the record's original was to be
+# written over it), "absent", "unreadable" or "other".
 priv_smb_after_uninstall() {
   local found
   found="$(priv_smb "$1")"
@@ -1294,6 +1299,8 @@ priv_smb_after_uninstall() {
     echo unchanged
   elif [ -s "$work/priv-generic-name" ] && [ "$(priv_smb_form "$(cat "$work/priv-generic-name")" "$1" "$found")" != no ]; then
     echo generic
+  elif [ "$(priv_smb_form "$field_computer" "$1" "$found")" != no ]; then
+    echo fieldName
   else
     echo other
   fi
