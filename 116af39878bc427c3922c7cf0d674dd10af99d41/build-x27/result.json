@@ -1,26 +1,26 @@
 {
- "commit": "00267da7dbe709227eebefb5e98eb7eab2f85bb3",
+ "commit": "116af39878bc427c3922c7cf0d674dd10af99d41",
  "experiments": {},
  "host": {
   "browsers": {
-   "chrome": "158.0.8127.37",
-   "edge": "158.0.4370.33",
-   "firefox": "160.0.1",
-   "safari": "27.0.1"
+   "chrome": "158.0.8127.108",
+   "edge": "158.0.4370.61",
+   "firefox": "161.0.1",
+   "safari": "27.2"
   },
-  "build": "26A434",
+  "build": "26B131",
   "machine": "arm64",
   "managername": "Aqua",
   "sip": "disabled",
   "sip_raw": "system integrity protection status: disabled.",
-  "sw_vers": "27.0.1",
+  "sw_vers": "27.2.1",
   "swift": "Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)",
   "system": "Darwin",
   "xcode": "Xcode 27.2 Build version 27B52"
  },
  "job": "build-x27",
- "mode": "ui",
- "status": "fail",
+ "mode": "z3",
+ "status": "pass",
  "steps": [
   {
    "log": "logs/toolchain.txt",
@@ -31,14 +31,26 @@
   {
    "log": "logs/sdk-grep.txt",
    "name": "sdk grep",
-   "seconds": 1,
+   "seconds": 0,
    "status": "pass"
   },
   {
    "log": "logs/swift-build.txt",
    "name": "swift build",
-   "seconds": 277,
-   "status": "fail"
+   "seconds": 287,
+   "status": "pass"
+  },
+  {
+   "log": "logs/package.txt",
+   "name": "package",
+   "seconds": 31,
+   "status": "pass"
+  },
+  {
+   "log": "logs/archives-for-the-update-scenario.txt",
+   "name": "archives for the update scenario",
+   "seconds": 61,
+   "status": "pass"
   }
  ]
 }
