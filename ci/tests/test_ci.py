@@ -1232,8 +1232,9 @@ case "$*" in
       [ "${FAKE_ENVIRONMENT:-}" = city-missed ] && [ "$item" = city ] && verdict=info
       printf ', {"id": "%s", "verdict": "%s", "text": "fine"}' "$item" "$verdict"
     done
-    # 0.4.4: what a runner reads of where it is, and the Find My advice last.
-    for item in wifiCountry deviceRegion routerMAC dhcp findMy; do
+    # 0.4.4: what a runner reads of where it is, and the Find My advice last; 0.4.5 and 0.4.6
+    # add theirs before it (0.4.6's Bonjour advice is always there).
+    for item in wifiCountry deviceRegion routerMAC dhcp routerPublic raDNS names userRoots bonjour findMy; do
       text=fine
       [ "${FAKE_ENVIRONMENT:-}" = region-value ] && [ "$item" = deviceRegion ] && text="Sales region: LL/A"
       printf ', {"id": "%s", "verdict": "info", "text": "%s"}' "$item" "$text"
