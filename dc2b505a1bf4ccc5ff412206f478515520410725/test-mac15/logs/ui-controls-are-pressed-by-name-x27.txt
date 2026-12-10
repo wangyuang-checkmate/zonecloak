@@ -1,0 +1,3 @@
+pressed
+no control 'no.such.control' in the window
+pressed
