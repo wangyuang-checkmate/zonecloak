@@ -419,16 +419,23 @@ extension Helper {
             // The gate can have closed meanwhile only if the stop gave up waiting for this lock
             // (the deadline makes that one that never comes): nothing loaded then.
             guard !tunnelWriteGate.isClosed else { return ("tunnel-guard: the helper is stopping: nothing loaded", false) }
-            guard let t = limit.next() else { return ("tunnel-guard: out of time under the write lock: nothing loaded", false) }
-            guard TunnelGuardReader.load(rules, timeout: t) else { return ("tunnel-guard: the rules could not be loaded", false) }
+            // The load leaves the re-check's flush its time (`TunnelGuard.lockedLoadTime`, round 5).
+            guard let t = TunnelGuard.lockedLoadTime(limit.next()) else {
+                return ("tunnel-guard: out of time under the write lock: nothing loaded", false)
+            }
+            let loaded = TunnelGuardReader.load(rules, timeout: t)
             // The stop's early flush (`closeTunnelGuardAtStop`) runs without this lock and may
             // have come while the load ran (0.4.6, round 4): what it loaded goes again at once,
             // still under the lock, not only at the stop's locked restore, which comes after the
-            // thaw and the other restores (launchd may kill the helper before).
+            // thaw and the other restores (launchd may kill the helper before). Round 5: also
+            // after a load that failed (one killed at its limit may have committed), with a fixed
+            // time of its own (`TunnelGuard.recheckFlush`), never what is left of the section.
             if tunnelWriteGate.isClosed {
-                let flushed = limit.next().map { TunnelGuardReader.flush(timeout: $0) } ?? false
-                return ("tunnel-guard: the helper is stopping: the rules just loaded were flushed" + (flushed ? "" : " (the flush failed)"), false)
+                let flushed = TunnelGuardReader.flush(timeout: TunnelGuard.recheckFlush)
+                return ("tunnel-guard: the helper is stopping: the rules " + (loaded ? "just loaded" : "(the load failed)") + " were flushed"
+                        + (flushed ? "" : " (the flush failed)"), false)
             }
+            guard loaded else { return ("tunnel-guard: the rules could not be loaded", false) }
             return nil
         }
         let failed = writePF()
@@ -544,6 +551,17 @@ extension Helper {
             }
         }
         if locked { tunnelWriteLock.unlock() }
+        // The reference given back leaves the record now (0.4.6, round 5), before the reading
+        // after it, which may take the rest of the stop's time (launchd may kill the helper
+        // during it): a token left on record would be released again at the next start. The
+        // update after that reading follows below.
+        onCore { () -> Void in
+            let next = TunnelGuard.entryAfterRelease(record.originals.tunnelGuard, released: releasedTunnelTokens.current)
+            if next != record.originals.tunnelGuard {
+                record.originals.tunnelGuard = next
+                saveRecord()
+            }
+        }
         // What pf holds now; not read (out of the stop's time) is not taken for empty. The token
         // this restore gave back is gone, whatever pf lists now (a value it lists again is another
         // tool's).
