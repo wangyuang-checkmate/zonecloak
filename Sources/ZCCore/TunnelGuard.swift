@@ -868,11 +868,13 @@ public enum TunnelGuard {
     /// How long pf's writes under the write lock may take together (0.4.6, after the second
     /// review of the macOS layer): an apply's `pfctl -E` and load, a restore's flush, its reading of
     /// the references and its releases. The stop waits `stopLockWait` for the lock, longer than
-    /// that plus the last tool's kill (`ToolLimit.killGrace`): no pfctl started under the lock can
-    /// still commit once the stop has flushed and exited, and two restores never release the
-    /// same reference.
+    /// that plus two tools' kills (`ToolLimit.killGrace`; round 6: an apply's load killed at its
+    /// limit, then the gate re-check's flush killed at its own, `recheckFlush`): no pfctl started
+    /// under the lock can still commit once the stop has flushed and exited, and two restores
+    /// never release the same reference. Still within the stop's budget (`StopTakeBack.budget`);
+    /// the wait ends as soon as the lock is free.
     public static let lockedSection: Double = 2
-    public static let stopLockWait: Double = 5
+    public static let stopLockWait: Double = 7
 
     /// The stop's own reading of pf's references and each of its releases (0.4.6, after the third
     /// review): a fixed time of their own, never what is left of the take-back's budget, which
@@ -893,8 +895,8 @@ public enum TunnelGuard {
     /// round 5): it runs whether the load went through or not (a load killed at its limit may have
     /// committed), and never on what is left of the section. The load leaves it free
     /// (`lockedLoadTime`), so the locked writes still end within `lockedSection`, and with the
-    /// flush's own kill within the stop's wait for the lock
-    /// (`lockedSection + recheckFlush + ToolLimit.killGrace < stopLockWait`).
+    /// load's kill and the flush's own within the stop's wait for the lock
+    /// (`lockedSection + recheckFlush + 2 * ToolLimit.killGrace < stopLockWait`, round 6).
     public static let recheckFlush: Double = 0.5
 
     /// The load's time under the write lock: what is left of the section (`left`, from

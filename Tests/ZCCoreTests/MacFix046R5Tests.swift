@@ -11,10 +11,13 @@ import XCTest
 ///
 /// R2. An apply's gate re-check flushes what its load may have committed, with a fixed time of its
 /// own: the load's time leaves room for it, and the locked writes still end before the stop stops
-/// waiting for the lock.
+/// waiting for the lock, the load's kill and the flush's included (round 6: `stopLockWait` 7).
 ///
-/// Each test here fails on wip046-r4: the derived value was a conflict there, and
-/// `TunnelGuard.recheckFlush` / `lockedLoadTime` did not exist.
+/// Only `testWhatNetbiosdDerivedFromTheRestoredNamesGetsTheRecordedOriginalsBack` is a regression
+/// test that fails on wip046-r4 (the derived value was a conflict there). The other R1 tests are
+/// guards that pass there too: the original read again, a third value, names not back, no SMB
+/// entry. The R2 tests use `TunnelGuard.recheckFlush` / `lockedLoadTime`, new in round 5; their
+/// bound with both kills (round 6) fails on wip046-r5.
 final class MacFix046R5Tests: XCTestCase {
     private let t0: Timestamp = 1_800_000_000
 
@@ -154,7 +157,9 @@ final class MacFix046R5Tests: XCTestCase {
 
     func testTheRecheckFlushFitsBeforeTheStopStopsWaitingForTheLock() {
         XCTAssertGreaterThan(TunnelGuard.recheckFlush, 0)
-        XCTAssertLessThan(TunnelGuard.lockedSection + TunnelGuard.recheckFlush + ToolLimit.killGrace, TunnelGuard.stopLockWait)
+        // The load killed at its limit, then the flush killed at its own (round 6).
+        XCTAssertLessThan(TunnelGuard.lockedSection + TunnelGuard.recheckFlush + 2 * ToolLimit.killGrace, TunnelGuard.stopLockWait)
+        XCTAssertLessThan(TunnelGuard.stopLockWait, StopTakeBack.budget)
         // The load leaves the flush's time free under the section's deadline.
         XCTAssertEqual(TunnelGuard.lockedLoadTime(2) ?? -1, 2 - TunnelGuard.recheckFlush, accuracy: 1e-9)
         XCTAssertNil(TunnelGuard.lockedLoadTime(TunnelGuard.recheckFlush + 0.1), "too little left for a load: none started")
@@ -167,14 +172,19 @@ final class MacFix046R5Tests: XCTestCase {
         let clock = Clock()
         let start = clock.now
         let limit = TunnelGuard.lockedLimit { clock.now }
-        // pfctl -E hangs to its limit, so does the load, then the flush with its own fixed time.
+        // pfctl -E takes a while, the load hangs to its limit, then the flush with its own fixed time.
         let enable = limit.next()
         XCTAssertNotNil(enable)
         clock.now += min(enable ?? 0, 0.3)
         let load = TunnelGuard.lockedLoadTime(limit.next())
         XCTAssertNotNil(load)
         clock.now += load ?? 0
-        clock.now += TunnelGuard.recheckFlush
-        XCTAssertLessThanOrEqual(clock.now - start, TunnelGuard.lockedSection + 1e-9)
+        XCTAssertLessThanOrEqual(clock.now - start + TunnelGuard.recheckFlush, TunnelGuard.lockedSection + 1e-9)
+        // Round 6: the runner kills the load `killGrace` after its limit; only then does the
+        // re-check's flush start, and it may be killed too. The stop still waits longer.
+        clock.now += ToolLimit.killGrace
+        clock.now += TunnelGuard.recheckFlush + ToolLimit.killGrace
+        XCTAssertLessThanOrEqual(clock.now - start, TunnelGuard.lockedSection + 2 * ToolLimit.killGrace + 1e-9)
+        XCTAssertLessThan(clock.now - start, TunnelGuard.stopLockWait)
     }
 }
