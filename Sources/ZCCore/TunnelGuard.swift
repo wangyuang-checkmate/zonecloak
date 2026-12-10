@@ -506,7 +506,11 @@ public enum TunnelGuard {
         if input.stopping { return back(.stopping, otherwise: .notWanted) }
         guard input.wanted else { return back(.notWanted, otherwise: .notWanted) }
         if let until = input.entry?.pausedUntil, until > input.now { return back(.paused, otherwise: .paused) }
-        if input.confirmation == .failed { return back(.notConfirmed, otherwise: .holding) }
+        // Only rules that stand can fail their confirmation: an apply taken back meanwhile for
+        // another reason (the user's pause, the tunnel, a node) failed nothing, and a guard that
+        // comes back after a pause must not read as held. The helper counts a failure
+        // (`noteFailed`) for `.restore(.notConfirmed)` alone.
+        if input.confirmation == .failed && stands { return .restore(.notConfirmed) }
         guard let tunnel = input.tunnelCarriesDefault else { return back(.tunnelDown, otherwise: .unreadable) }
         guard tunnel else { return back(.tunnelDown, otherwise: .noTunnel) }
         guard let names = input.interfaces else { return back(.noInterface, otherwise: .unreadable) }

@@ -60,4 +60,24 @@ final class TunnelGuardReviewTests: XCTestCase {
         XCTAssertEqual(TunnelGuard.status(decision, wanted: true, failures: memory.failures), .pending)
         XCTAssertFalse(TunnelGuard.holding(memory, now: t0 + TunnelGuard.confirmWindow + TunnelGuard.hold))
     }
+
+    /// The captive-login flow: the guard is applied, the login page is blocked, the user allows 5
+    /// minutes at once (before the agent could confirm anything). When the pause is over the guard
+    /// must come back, not be read as an apply that failed its confirmation.
+    func testAPauseRightAfterAnApplyIsNoFailedConfirmation() throws {
+        var memory = TunnelGuardMemory()
+        TunnelGuard.noteApplied(&memory, now: t0)
+        // 20 s later: "Allow for 5 Minutes".
+        let paused = try XCTUnwrap(TunnelGuard.entryPaused(entry, until: TunnelGuard.pausedUntil(minutes: 5, now: t0 + 20), now: t0 + 20))
+        let pausing = TunnelGuard.confirmation(memory, exitConfirmedAt: nil, now: t0 + 20)
+        XCTAssertEqual(TunnelGuard.decide(input(loaded: true, entry: paused, confirmation: pausing, now: t0 + 20)), .restore(.paused))
+        let kept = TunnelGuard.entryAfterRestore(paused, now: t0 + 20)
+        // The pause is over: nothing stands, and the window of an apply that was taken back by the
+        // user's own pause has long passed.
+        let over = t0 + 20 + 300
+        let confirmation = TunnelGuard.confirmation(memory, exitConfirmedAt: nil, now: over)
+        let decision = TunnelGuard.decide(input(loaded: false, entry: kept, confirmation: confirmation, now: over))
+        XCTAssertEqual(decision, .apply(interfaces: ["en0"], nodes: [node4], enable: true))
+        XCTAssertNotEqual(TunnelGuard.status(decision, wanted: true, failures: memory.failures), .cannotOnThisMac)
+    }
 }
