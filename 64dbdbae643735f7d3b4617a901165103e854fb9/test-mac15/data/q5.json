@@ -1,0 +1,138 @@
+{
+ "chrome": {
+  "afterReset": {
+   "otherCountryKeys": {},
+   "readable": true,
+   "variationsKeyNames": [
+    "variations_crash_streak",
+    "variations_failed_to_fetch_seed_streak",
+    "variations_google_groups",
+    "variations_last_fetch_time",
+    "variations_legacy_seed_key_distrusted",
+    "variations_seed_date",
+    "variations_seed_serial_number"
+   ],
+   "variations_country": {
+    "equalsExit": null,
+    "present": false,
+    "shape": "absent"
+   },
+   "variations_permanent_consistency_country": {
+    "equalsExit": null,
+    "present": false,
+    "shape": "absent"
+   }
+  },
+  "again": {
+   "otherCountryKeys": {
+    "variations_safe_seed_session_consistency_country": {
+     "equalsExit": true,
+     "shape": "2 letters"
+    }
+   },
+   "readable": true,
+   "variationsKeyNames": [
+    "variations_crash_streak",
+    "variations_failed_to_fetch_seed_streak",
+    "variations_google_groups",
+    "variations_last_fetch_time",
+    "variations_legacy_seed_key_distrusted",
+    "variations_safe_seed_date",
+    "variations_safe_seed_fetch_time",
+    "variations_safe_seed_locale",
+    "variations_safe_seed_session_consistency_country",
+    "variations_seed_date",
+    "variations_seed_serial_number",
+    "variations_sticky_studies"
+   ],
+   "variations_country": {
+    "equalsExit": null,
+    "present": false,
+    "shape": "absent"
+   },
+   "variations_permanent_consistency_country": {
+    "equalsExit": null,
+    "present": false,
+    "shape": "absent"
+   }
+  },
+  "first": {
+   "otherCountryKeys": {},
+   "readable": true,
+   "variationsKeyNames": [
+    "variations_country",
+    "variations_crash_streak",
+    "variations_failed_to_fetch_seed_streak",
+    "variations_google_groups",
+    "variations_last_fetch_time",
+    "variations_legacy_seed_key_distrusted",
+    "variations_permanent_consistency_country",
+    "variations_seed_date",
+    "variations_seed_serial_number"
+   ],
+   "variations_country": {
+    "equalsExit": true,
+    "present": true,
+    "shape": "2 letters"
+   },
+   "variations_permanent_consistency_country": {
+    "equalsExit": true,
+    "present": true,
+    "shape": "list [str, 2 letters]"
+   }
+  },
+  "installed": true,
+  "resetRemovedKeys": 2
+ },
+ "exitCountryKnown": true,
+ "firefox": {
+  "afterReset": {
+   "otherRegionPrefs": {
+    "*.update.lastUpdateTime.region-update-timer": {
+     "equalsExit": null,
+     "shape": "int"
+    },
+    "browser.search.serpEventTelemetryCategorization.regionEnabled": {
+     "equalsExit": null,
+     "shape": "bool"
+    }
+   },
+   "present": false,
+   "readable": true
+  },
+  "again": {
+   "otherRegionPrefs": {
+    "*.update.lastUpdateTime.region-update-timer": {
+     "equalsExit": null,
+     "shape": "int"
+    },
+    "browser.search.serpEventTelemetryCategorization.regionEnabled": {
+     "equalsExit": null,
+     "shape": "bool"
+    }
+   },
+   "present": false,
+   "readable": true
+  },
+  "first": {
+   "otherRegionPrefs": {
+    "*.update.lastUpdateTime.region-update-timer": {
+     "equalsExit": null,
+     "shape": "int"
+    },
+    "browser.search.serpEventTelemetryCategorization.regionEnabled": {
+     "equalsExit": null,
+     "shape": "bool"
+    }
+   },
+   "present": false,
+   "readable": true
+  },
+  "installed": true,
+  "resetRemovedLines": 0
+ },
+ "launched": {
+  "again": "chrome firefox",
+  "first": "chrome firefox"
+ }
+}

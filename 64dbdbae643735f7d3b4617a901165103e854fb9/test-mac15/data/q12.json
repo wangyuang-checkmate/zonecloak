@@ -1,0 +1,32 @@
+{
+ "after": {
+  "admin": 0,
+  "backToBaseline": true,
+  "markerGone": true,
+  "ruleRestored": false,
+  "system": 153,
+  "user": 0
+ },
+ "before": {
+  "admin": 0,
+  "adminExit": 1,
+  "system": 153,
+  "systemExit": 0,
+  "systemKeychainCertificates": 5,
+  "user": 0,
+  "userExit": 1
+ },
+ "ca": {
+  "addext": true,
+  "trusted": "direct"
+ },
+ "with": {
+  "admin": 1,
+  "adminExit": 0,
+  "sandbox": "not checked",
+  "systemKeychainCertificates": 6,
+  "user": 0,
+  "userFindsMarkerInSystemKeychain": true,
+  "userSeesMarkerInAdminTrust": true
+ }
+}

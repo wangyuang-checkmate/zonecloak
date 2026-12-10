@@ -1,0 +1,20 @@
+{
+  "dirExists" : false,
+  "fileExists" : false,
+  "fileReadableByAccess" : false,
+  "listError" : {
+    "code" : 260,
+    "domain" : "NSCocoaErrorDomain",
+    "posix" : -1
+  },
+  "listOK" : false,
+  "posixErrno" : 13,
+  "posixOpenOK" : false,
+  "readError" : {
+    "code" : 257,
+    "domain" : "NSCocoaErrorDomain",
+    "posix" : 13
+  },
+  "readOK" : false,
+  "sandboxed" : true
+}

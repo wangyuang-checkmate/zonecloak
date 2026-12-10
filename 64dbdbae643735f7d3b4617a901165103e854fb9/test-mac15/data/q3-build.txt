@@ -1,0 +1,2 @@
+/tmp/zc-q1.PKaOHm/ZCReadFile.app: replacing existing signature
+/tmp/zc-q1.PKaOHm/ZCReadFileSandboxed.app: replacing existing signature

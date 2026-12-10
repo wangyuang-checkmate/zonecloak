@@ -1,0 +1,1205 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-10 04:45:10.191 A  zcprobe[8420:6deb] (libsystem_info.dylib) Retrieve User by ID
+2026-12-10 04:45:10.192 Df zcprobe[8420:6deb] [com.apple.xpc:connection] [0x600003184000] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-10 04:45:10.192 Df zcprobe[8420:6dfa] [com.apple.xpc:connection] [0x6000031840f0] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent
+2026-12-10 04:45:10.195 Df zcprobe[8420:6deb] [com.apple.xpc:connection] [0x6000031841e0] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.launchservicesd
+2026-12-10 04:45:10.195 Df zcprobe[8420:6deb] [com.apple.xpc:connection] [0x6000031842d0] activating connection: mach=true listener=false peer=false name=com.apple.pasteboard.1
+2026-12-10 04:45:10.198 Df zcprobe[8420:6deb] [com.apple.xpc:connection] [0x600003188000] activating connection: mach=true listener=false peer=false name=com.apple.distributed_notifications@Uv3
+2026-12-10 04:45:10.204 Df zcprobe[8420:6deb] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) No windows open yet
+2026-12-10 04:45:10.204 Df zcprobe[8420:6deb] [com.apple.xpc:connection] [0x6000031880f0] activating connection: mach=true listener=false peer=false name=com.apple.analyticsd
+2026-12-10 04:45:10.206 A  zcprobe[8420:6deb] (TCC) TCCAccessRequest() IPC
+2026-12-10 04:45:10.206 Df zcprobe[8420:6deb] [com.apple.xpc:connection] [0x600003180000] activating connection: mach=true listener=false peer=false name=com.apple.tccd.system
+2026-12-10 04:45:10.206 Df zcprobe[8420:6dfa] [com.apple.CoreAnalytics:client] Received configuration update from daemon (initial)
+2026-12-10 04:45:10.213 Df zcprobe[8420:6deb] [com.apple.xpc:connection] [0x600003180000] invalidated after the last release of the connection object
+2026-12-10 04:45:10.215 Df zcprobe[8420:6deb] [com.apple.SkyLight:default] server port 0x00003307, session port 0x00003307
+2026-12-10 04:45:10.224 Df zcprobe[8420:6deb] [com.apple.SkyLight:default] New connection 0x2875b main
+2026-12-10 04:45:10.227 Df zcprobe[8420:6deb] [com.apple.processmanager:front-35286506] CHECKIN: pid=8420
+2026-12-10 04:45:10.230 Df zcprobe[8420:6deb] [com.apple.processmanager:front-35286506] CHECKEDIN: pid=8420 asn=0x0-0x33033 foreground=0
+2026-12-10 04:45:10.231 Df zcprobe[8420:6deb] [com.apple.xpc:connection] [0x144e06f70] activating connection: mach=false listener=true peer=false name=(anonymous)
+2026-12-10 04:45:10.231 Df zcprobe[8420:6deb] [com.apple.xpc:connection] [0x144e06f70] Channel could not return listener port.
+2026-12-10 04:45:10.233 Df zcprobe[8420:6deb] [com.apple.processmanager:front-35286506] FRONTLOGGING: version 1
+2026-12-10 04:45:10.233 Df zcprobe[8420:6deb] [com.apple.processmanager:front-35286506] Registered, pid=8420 ASN=0x0,0x33033
+2026-12-10 04:45:10.233 Df zcprobe[8420:6dfa] [com.apple.xpc:connection] [0x144e071b0] activating connection: mach=false listener=false peer=true name=com.apple.xpc.anonymous.0x144e06f70.peer[122].0x144e071b0
+2026-12-10 04:45:10.233 Df zcprobe[8420:6deb] [com.apple.xpc:connection] [0x144e06f70] Channel could not return listener port.
+2026-12-10 04:45:10.234 Df zcprobe[8420:6deb] [com.apple.processmanager:front-35286506] BringForward: pid=8420 asn=0x0-0x33033 bringForward=0 foreground=0 uiElement=1 launchedByLS=1 modifiersCount=1 allDisabled=0
+2026-12-10 04:45:10.234 Df zcprobe[8420:6deb] [com.apple.processmanager:front-35286506] BringFrontModifier: pid=8420 asn=0x0-0x33033 Modifier 0 hideAfter=0 hideOthers=0 dontMakeFrontmost=1 mouseDown=0/0 seed=0/0
+2026-12-10 04:45:10.235 Df zcprobe[8420:6dfa] [com.apple.xpc:connection] [0x144f05fe0] activating connection: mach=true listener=false peer=false name=com.apple.lsd.mapdb
+2026-12-10 04:45:10.236 Df zcprobe[8420:6deb] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-10 04:45:10.241 Df zcprobe[8420:6deb] (libMobileGestalt.dylib) No persisted cache on this platform.
+2026-12-10 04:45:10.245 Df zcprobe[8420:6deb] (libMobileGestalt.dylib) Could not get size of EAN data (IOConnectCallScalarMethod kAppleNVMeEANGetSize returned 0xE00002E2)
+2026-12-10 04:45:10.245 Df zcprobe[8420:6deb] (libMobileGestalt.dylib) Failed to copy 'aptk' from EAN
+2026-12-10 04:45:10.245 Df zcprobe[8420:6deb] (libMobileGestalt.dylib) Failed to copy APTicket properties. Falling back to default policy.
+2026-12-10 04:45:10.245 Df zcprobe[8420:6deb] (libMobileGestalt.dylib) Creating default MGSysConfigPolicy
+2026-12-10 04:45:10.245 Df zcprobe[8420:6deb] (libMobileGestalt.dylib) CFDictionaryRef copySyscfgDictionary(void) enumeration of <private> failed.
+2026-12-10 04:45:10.245 Df zcprobe[8420:6deb] (libMobileGestalt.dylib) Failed to find key <private>
+2026-12-10 04:45:10.246 Df zcprobe[8420:6deb] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-10 04:45:10.248 Df zcprobe[8420:6deb] [com.apple.AppKit:Appearance] Post-registration system appearance: (HLTB: 1)
+2026-12-10 04:45:10.248 A  zcprobe[8420:6dfa] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-10 04:45:10.251 Df zcprobe[8420:6deb] [com.apple.xpc:connection] [0x144e06f70] Channel could not return listener port.
+2026-12-10 04:45:10.252 A  zcprobe[8420:6dfa] (CoreServicesInternal) CFURLCreateBookmarkData
+2026-12-10 04:45:10.257 Df zcprobe[8420:6dfa] [com.apple.xpc:connection] [0x144f04440] activating connection: mach=true listener=false peer=false name=com.apple.lsd.modifydb
+2026-12-10 04:45:10.260 Df zcprobe[8420:6deb] [com.apple.xpc:connection] [0x144e06f70] Channel could not return listener port.
+2026-12-10 04:45:10.265 Df zcprobe[8420:6deb] [com.apple.dt.xctest:Default] Registering for test daemon availability notify post.
+2026-12-10 04:45:10.265 Df zcprobe[8420:6deb] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:45:10.266 Df zcprobe[8420:6deb] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:45:10.266 Df zcprobe[8420:6deb] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:45:10.272 Df zcprobe[8420:6deb] [com.apple.xpc:connection] [0x6000031884b0] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.appleevents
+2026-12-10 04:45:10.273 Df zcprobe[8420:6deb] [com.apple.xpc:connection] [0x144e06f70] Channel could not return listener port.
+2026-12-10 04:45:10.273 Df zcprobe[8420:6deb] [com.apple.processmanager:front-35286506] SignalReady: pid=8420 asn=0x0-0x33033
+2026-12-10 04:45:10.273 Df zcprobe[8420:6deb] [com.apple.processmanager:front-35286506] SIGNAL: pid=8420 asn=0x0x-0x33033
+2026-12-10 04:45:10.275 A  zcprobe[8420:6deb] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-10 04:45:10.275 A  zcprobe[8420:6deb] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-10 04:45:10.276 Df zcprobe[8420:6e0c] [com.apple.launchservices:db] NotifyToken::RegisterDispatch(user.uid.501.com.apple.LaunchServices.database) fired for session key <private>
+2026-12-10 04:45:10.279 A  zcprobe[8420:6deb] (libsystem_info.dylib) Membership API: translate identifier
+2026-12-10 04:45:10.287 Df zcprobe[8420:6deb] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-10 04:45:10.287 Df zcprobe[8420:6deb] [com.apple.AppKit:StateRestoration] -[NSApplication _reopenWindowsAsNecessaryIncludingRestorableState:withFullFidelity:completionHandler:] shouldRestoreState=1 hasPersistentStateToRestore=0 shouldStillRestoreStateAfterPrompting=0
+2026-12-10 04:45:10.287 Df zcprobe[8420:6deb] [com.apple.xpc:connection] [0x6000031883c0] activating connection: mach=true listener=false peer=false name=com.apple.window_proxies
+2026-12-10 04:45:10.287 Df zcprobe[8420:6deb] [com.apple.xpc:connection] [0x6000031883c0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-10 04:45:10.287 Df zcprobe[8420:6deb] [com.apple.AppKit:AutomaticTermination] void _NSEnableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-10 04:45:10.291 Df zcprobe[8420:6dfa] [com.apple.launchservices:registration] LSFORBN: Caller wants reinitialization, updated store from generation 1945634 to 1945772
+2026-12-10 04:45:10.293 Df zcprobe[8420:6e0c] [com.apple.xpc:connection] [0x600003180000] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.quarantine-resolver
+2026-12-10 04:45:10.295 Df zcprobe[8420:6dfa] [com.apple.xpc:connection] [0x144f0d780] activating connection: mach=true listener=false peer=false name=com.apple.windowmanager.server
+2026-12-10 04:45:10.301 A  zcprobe[8420:6dfb] (CoreServicesInternal) CFURLCreateBookmarkData
+2026-12-10 04:45:10.413 Df zcprobe[8420:6dfc] [com.apple.launchservices:db] NotifyToken::RegisterDispatch(user.uid.501.com.apple.LaunchServices.database) fired for session key <private>
+2026-12-10 04:45:10.418 E  zcprobe[8420:6dfb] [com.apple.launchservices:registration] Failed to get unit 8188 from store <private>
+2026-12-10 04:45:11.133 Df zcprobe[8420:6deb] [com.apple.CoreAnalytics:client] Entering exit handler.
+2026-12-10 04:45:11.133 Df zcprobe[8420:6deb] [com.apple.CoreAnalytics:client] Queueing exit procedure onto XPC queue. Any further messages sent will be discarded. activeSendTransactions=0
+2026-12-10 04:45:11.133 Df zcprobe[8420:6e0c] [com.apple.CoreAnalytics:client] Cancelling XPC connection. Any further reply handler invocations will not retry messages
+2026-12-10 04:45:11.133 Df zcprobe[8420:6e0c] [com.apple.xpc:connection] [0x6000031880f0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-10 04:45:11.133 Df zcprobe[8420:6deb] [com.apple.CoreAnalytics:client] Exiting exit handler.
+2026-12-10 04:45:11.674 A  zcprobe[8442:6e87] (libsystem_info.dylib) Retrieve User by ID
+2026-12-10 04:45:11.674 Df zcprobe[8442:6e87] [com.apple.xpc:connection] [0x600001128000] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-10 04:45:11.674 Df zcprobe[8442:6e8a] [com.apple.xpc:connection] [0x600001124000] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent
+2026-12-10 04:45:11.677 Df zcprobe[8442:6e87] [com.apple.xpc:connection] [0x600001120000] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.launchservicesd
+2026-12-10 04:45:11.678 Df zcprobe[8442:6e87] [com.apple.xpc:connection] [0x6000011200f0] activating connection: mach=true listener=false peer=false name=com.apple.pasteboard.1
+2026-12-10 04:45:11.679 Df zcprobe[8442:6e87] [com.apple.xpc:connection] [0x6000011240f0] activating connection: mach=true listener=false peer=false name=com.apple.distributed_notifications@Uv3
+2026-12-10 04:45:11.681 Df zcprobe[8442:6e87] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) No windows open yet
+2026-12-10 04:45:11.681 Df zcprobe[8442:6e87] [com.apple.xpc:connection] [0x6000011241e0] activating connection: mach=true listener=false peer=false name=com.apple.analyticsd
+2026-12-10 04:45:11.682 A  zcprobe[8442:6e87] (TCC) TCCAccessRequest() IPC
+2026-12-10 04:45:11.682 Df zcprobe[8442:6e87] [com.apple.xpc:connection] [0x6000011242d0] activating connection: mach=true listener=false peer=false name=com.apple.tccd.system
+2026-12-10 04:45:11.682 Df zcprobe[8442:6e8a] [com.apple.CoreAnalytics:client] Received configuration update from daemon (initial)
+2026-12-10 04:45:11.686 Df zcprobe[8442:6e87] [com.apple.xpc:connection] [0x6000011242d0] invalidated after the last release of the connection object
+2026-12-10 04:45:11.686 Df zcprobe[8442:6e87] [com.apple.SkyLight:default] server port 0x00003207, session port 0x00003207
+2026-12-10 04:45:11.692 Df zcprobe[8442:6e87] [com.apple.SkyLight:default] New connection 0x10923 main
+2026-12-10 04:45:11.695 Df zcprobe[8442:6e87] [com.apple.processmanager:front-35286506] CHECKIN: pid=8442
+2026-12-10 04:45:11.697 Df zcprobe[8442:6e87] [com.apple.processmanager:front-35286506] CHECKEDIN: pid=8442 asn=0x0-0x35035 foreground=0
+2026-12-10 04:45:11.698 Df zcprobe[8442:6e87] [com.apple.xpc:connection] [0x122f04da0] activating connection: mach=false listener=true peer=false name=(anonymous)
+2026-12-10 04:45:11.698 Df zcprobe[8442:6e87] [com.apple.xpc:connection] [0x122f04da0] Channel could not return listener port.
+2026-12-10 04:45:11.699 Df zcprobe[8442:6e8b] [com.apple.xpc:connection] [0x124006ee0] activating connection: mach=false listener=false peer=true name=com.apple.xpc.anonymous.0x122f04da0.peer[122].0x124006ee0
+2026-12-10 04:45:11.699 Df zcprobe[8442:6e87] [com.apple.processmanager:front-35286506] FRONTLOGGING: version 1
+2026-12-10 04:45:11.699 Df zcprobe[8442:6e87] [com.apple.processmanager:front-35286506] Registered, pid=8442 ASN=0x0,0x35035
+2026-12-10 04:45:11.700 Df zcprobe[8442:6e8a] [com.apple.xpc:connection] [0x124007160] activating connection: mach=true listener=false peer=false name=com.apple.lsd.mapdb
+2026-12-10 04:45:11.700 Df zcprobe[8442:6e87] [com.apple.xpc:connection] [0x122f04da0] Channel could not return listener port.
+2026-12-10 04:45:11.701 Df zcprobe[8442:6e87] [com.apple.processmanager:front-35286506] BringForward: pid=8442 asn=0x0-0x35035 bringForward=0 foreground=0 uiElement=1 launchedByLS=1 modifiersCount=1 allDisabled=1
+2026-12-10 04:45:11.701 Df zcprobe[8442:6e87] [com.apple.processmanager:front-35286506] BringFrontModifier: pid=8442 asn=0x0-0x35035 Modifier 0 hideAfter=0 hideOthers=0 dontMakeFrontmost=1 mouseDown=0/0 seed=0/0
+2026-12-10 04:45:11.702 Df zcprobe[8442:6e87] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-10 04:45:11.704 Df zcprobe[8442:6e87] (libMobileGestalt.dylib) No persisted cache on this platform.
+2026-12-10 04:45:11.705 Df zcprobe[8442:6e87] (libMobileGestalt.dylib) Could not get size of EAN data (IOConnectCallScalarMethod kAppleNVMeEANGetSize returned 0xE00002E2)
+2026-12-10 04:45:11.705 Df zcprobe[8442:6e87] (libMobileGestalt.dylib) Failed to copy 'aptk' from EAN
+2026-12-10 04:45:11.705 Df zcprobe[8442:6e87] (libMobileGestalt.dylib) Failed to copy APTicket properties. Falling back to default policy.
+2026-12-10 04:45:11.705 Df zcprobe[8442:6e87] (libMobileGestalt.dylib) Creating default MGSysConfigPolicy
+2026-12-10 04:45:11.705 Df zcprobe[8442:6e87] (libMobileGestalt.dylib) CFDictionaryRef copySyscfgDictionary(void) enumeration of <private> failed.
+2026-12-10 04:45:11.705 Df zcprobe[8442:6e87] (libMobileGestalt.dylib) Failed to find key <private>
+2026-12-10 04:45:11.706 Df zcprobe[8442:6e87] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-10 04:45:11.707 Df zcprobe[8442:6e87] [com.apple.AppKit:Appearance] Post-registration system appearance: (HLTB: 1)
+2026-12-10 04:45:11.710 Df zcprobe[8442:6e87] [com.apple.xpc:connection] [0x122f04da0] Channel could not return listener port.
+2026-12-10 04:45:11.717 Df zcprobe[8442:6e87] [com.apple.xpc:connection] [0x122f04da0] Channel could not return listener port.
+2026-12-10 04:45:11.721 Df zcprobe[8442:6e87] [com.apple.dt.xctest:Default] Registering for test daemon availability notify post.
+2026-12-10 04:45:11.721 Df zcprobe[8442:6e87] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:45:11.722 Df zcprobe[8442:6e87] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:45:11.722 Df zcprobe[8442:6e87] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:45:11.731 Df zcprobe[8442:6e87] [com.apple.xpc:connection] [0x6000011242d0] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.appleevents
+2026-12-10 04:45:11.732 Df zcprobe[8442:6e87] [com.apple.xpc:connection] [0x122f04da0] Channel could not return listener port.
+2026-12-10 04:45:11.733 Df zcprobe[8442:6e87] [com.apple.processmanager:front-35286506] SignalReady: pid=8442 asn=0x0-0x35035
+2026-12-10 04:45:11.734 Df zcprobe[8442:6e87] [com.apple.processmanager:front-35286506] SIGNAL: pid=8442 asn=0x0x-0x35035
+2026-12-10 04:45:11.736 A  zcprobe[8442:6e87] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-10 04:45:11.736 A  zcprobe[8442:6e87] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-10 04:45:11.737 A  zcprobe[8442:6e87] (libsystem_info.dylib) Membership API: translate identifier
+2026-12-10 04:45:11.743 Df zcprobe[8442:6e87] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-10 04:45:11.743 Df zcprobe[8442:6e87] [com.apple.AppKit:StateRestoration] -[NSApplication _reopenWindowsAsNecessaryIncludingRestorableState:withFullFidelity:completionHandler:] shouldRestoreState=1 hasPersistentStateToRestore=0 shouldStillRestoreStateAfterPrompting=0
+2026-12-10 04:45:11.743 Df zcprobe[8442:6e87] [com.apple.xpc:connection] [0x6000011282d0] activating connection: mach=true listener=false peer=false name=com.apple.window_proxies
+2026-12-10 04:45:11.743 Df zcprobe[8442:6e87] [com.apple.xpc:connection] [0x6000011282d0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-10 04:45:11.744 Df zcprobe[8442:6e87] [com.apple.AppKit:AutomaticTermination] void _NSEnableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-10 04:45:11.745 Df zcprobe[8442:6e8e] [com.apple.xpc:connection] [0x6000011282d0] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.quarantine-resolver
+2026-12-10 04:45:11.747 Df zcprobe[8442:6e8a] [com.apple.xpc:connection] [0x12400f620] activating connection: mach=true listener=false peer=false name=com.apple.windowmanager.server
+2026-12-10 04:45:11.826 Df zcprobe[8442:6e8a] [com.apple.launchservices:db] NotifyToken::RegisterDispatch(user.uid.501.com.apple.LaunchServices.database) fired for session key <private>
+2026-12-10 04:45:13.109 Df zcprobe[8442:6e87] [com.apple.CoreAnalytics:client] Entering exit handler.
+2026-12-10 04:45:13.109 Df zcprobe[8442:6e87] [com.apple.CoreAnalytics:client] Queueing exit procedure onto XPC queue. Any further messages sent will be discarded. activeSendTransactions=0
+2026-12-10 04:45:13.109 Df zcprobe[8442:6e8a] [com.apple.CoreAnalytics:client] Cancelling XPC connection. Any further reply handler invocations will not retry messages
+2026-12-10 04:45:13.109 Df zcprobe[8442:6e8a] [com.apple.xpc:connection] [0x6000011241e0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-10 04:45:13.109 Df zcprobe[8442:6e87] [com.apple.CoreAnalytics:client] Exiting exit handler.
+2026-12-10 04:46:17.333 A  zcprobe[9993:8381] (libsystem_info.dylib) Retrieve User by ID
+2026-12-10 04:46:17.334 Df zcprobe[9993:8381] [com.apple.xpc:connection] [0x600001c6c000] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-10 04:46:17.334 Df zcprobe[9993:838e] [com.apple.xpc:connection] [0x600001c64000] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent
+2026-12-10 04:46:17.337 Df zcprobe[9993:8381] [com.apple.xpc:connection] [0x600001c640f0] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.launchservicesd
+2026-12-10 04:46:17.338 Df zcprobe[9993:8381] [com.apple.xpc:connection] [0x600001c641e0] activating connection: mach=true listener=false peer=false name=com.apple.pasteboard.1
+2026-12-10 04:46:17.339 Df zcprobe[9993:8381] [com.apple.xpc:connection] [0x600001c642d0] activating connection: mach=true listener=false peer=false name=com.apple.distributed_notifications@Uv3
+2026-12-10 04:46:17.342 Df zcprobe[9993:8381] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) No windows open yet
+2026-12-10 04:46:17.342 Df zcprobe[9993:8381] [com.apple.xpc:connection] [0x600001c643c0] activating connection: mach=true listener=false peer=false name=com.apple.analyticsd
+2026-12-10 04:46:17.343 A  zcprobe[9993:8381] (TCC) TCCAccessRequest() IPC
+2026-12-10 04:46:17.343 Df zcprobe[9993:8381] [com.apple.xpc:connection] [0x600001c68000] activating connection: mach=true listener=false peer=false name=com.apple.tccd.system
+2026-12-10 04:46:17.352 Df zcprobe[9993:8381] [com.apple.xpc:connection] [0x600001c68000] invalidated after the last release of the connection object
+2026-12-10 04:46:17.354 Df zcprobe[9993:8381] [com.apple.SkyLight:default] server port 0x00003807, session port 0x00003807
+2026-12-10 04:46:17.362 Df zcprobe[9993:838f] [com.apple.CoreAnalytics:client] Received configuration update from daemon (initial)
+2026-12-10 04:46:17.362 Df zcprobe[9993:8381] [com.apple.SkyLight:default] New connection 0x2221f main
+2026-12-10 04:46:17.365 Df zcprobe[9993:8381] [com.apple.processmanager:front-35286506] CHECKIN: pid=9993
+2026-12-10 04:46:17.368 Df zcprobe[9993:8381] [com.apple.processmanager:front-35286506] CHECKEDIN: pid=9993 asn=0x0-0x40040 foreground=0
+2026-12-10 04:46:17.369 Df zcprobe[9993:8381] [com.apple.xpc:connection] [0x13be08900] activating connection: mach=false listener=true peer=false name=(anonymous)
+2026-12-10 04:46:17.369 Df zcprobe[9993:8381] [com.apple.xpc:connection] [0x13be08900] Channel could not return listener port.
+2026-12-10 04:46:17.369 Df zcprobe[9993:838e] [com.apple.xpc:connection] [0x13d804690] activating connection: mach=false listener=false peer=true name=com.apple.xpc.anonymous.0x13be08900.peer[122].0x13d804690
+2026-12-10 04:46:17.370 Df zcprobe[9993:8381] [com.apple.processmanager:front-35286506] FRONTLOGGING: version 1
+2026-12-10 04:46:17.370 Df zcprobe[9993:8381] [com.apple.processmanager:front-35286506] Registered, pid=9993 ASN=0x0,0x40040
+2026-12-10 04:46:17.371 Df zcprobe[9993:8381] [com.apple.xpc:connection] [0x13be08900] Channel could not return listener port.
+2026-12-10 04:46:17.372 Df zcprobe[9993:8381] [com.apple.processmanager:front-35286506] BringForward: pid=9993 asn=0x0-0x40040 bringForward=0 foreground=0 uiElement=1 launchedByLS=1 modifiersCount=1 allDisabled=0
+2026-12-10 04:46:17.372 Df zcprobe[9993:8381] [com.apple.processmanager:front-35286506] BringFrontModifier: pid=9993 asn=0x0-0x40040 Modifier 0 hideAfter=0 hideOthers=0 dontMakeFrontmost=1 mouseDown=0/0 seed=0/0
+2026-12-10 04:46:17.372 Df zcprobe[9993:838e] [com.apple.xpc:connection] [0x13be095a0] activating connection: mach=true listener=false peer=false name=com.apple.lsd.mapdb
+2026-12-10 04:46:17.374 Df zcprobe[9993:8381] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-10 04:46:17.378 Df zcprobe[9993:8381] (libMobileGestalt.dylib) No persisted cache on this platform.
+2026-12-10 04:46:17.381 Df zcprobe[9993:8381] (libMobileGestalt.dylib) Could not get size of EAN data (IOConnectCallScalarMethod kAppleNVMeEANGetSize returned 0xE00002E2)
+2026-12-10 04:46:17.381 Df zcprobe[9993:8381] (libMobileGestalt.dylib) Failed to copy 'aptk' from EAN
+2026-12-10 04:46:17.381 Df zcprobe[9993:8381] (libMobileGestalt.dylib) Failed to copy APTicket properties. Falling back to default policy.
+2026-12-10 04:46:17.381 Df zcprobe[9993:8381] (libMobileGestalt.dylib) Creating default MGSysConfigPolicy
+2026-12-10 04:46:17.381 Df zcprobe[9993:8381] (libMobileGestalt.dylib) CFDictionaryRef copySyscfgDictionary(void) enumeration of <private> failed.
+2026-12-10 04:46:17.381 Df zcprobe[9993:8381] (libMobileGestalt.dylib) Failed to find key <private>
+2026-12-10 04:46:17.383 Df zcprobe[9993:8381] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-10 04:46:17.384 Df zcprobe[9993:8381] [com.apple.AppKit:Appearance] Post-registration system appearance: (HLTB: 1)
+2026-12-10 04:46:17.387 Df zcprobe[9993:8381] [com.apple.xpc:connection] [0x13be08900] Channel could not return listener port.
+2026-12-10 04:46:17.390 Df zcprobe[9993:8381] [com.apple.xpc:connection] [0x13be08900] Channel could not return listener port.
+2026-12-10 04:46:17.394 Df zcprobe[9993:8381] [com.apple.dt.xctest:Default] Registering for test daemon availability notify post.
+2026-12-10 04:46:17.394 Df zcprobe[9993:8381] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:46:17.395 Df zcprobe[9993:8381] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:46:17.395 Df zcprobe[9993:8381] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:46:17.399 Df zcprobe[9993:8381] [com.apple.xpc:connection] [0x600001c6c1e0] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.appleevents
+2026-12-10 04:46:17.400 Df zcprobe[9993:8381] [com.apple.xpc:connection] [0x13be08900] Channel could not return listener port.
+2026-12-10 04:46:17.400 Df zcprobe[9993:8381] [com.apple.processmanager:front-35286506] SignalReady: pid=9993 asn=0x0-0x40040
+2026-12-10 04:46:17.400 Df zcprobe[9993:8381] [com.apple.processmanager:front-35286506] SIGNAL: pid=9993 asn=0x0x-0x40040
+2026-12-10 04:46:17.403 A  zcprobe[9993:8381] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-10 04:46:17.403 A  zcprobe[9993:8381] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-10 04:46:17.405 A  zcprobe[9993:8381] (libsystem_info.dylib) Membership API: translate identifier
+2026-12-10 04:46:17.413 Df zcprobe[9993:8381] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-10 04:46:17.413 Df zcprobe[9993:8381] [com.apple.AppKit:StateRestoration] -[NSApplication _reopenWindowsAsNecessaryIncludingRestorableState:withFullFidelity:completionHandler:] shouldRestoreState=1 hasPersistentStateToRestore=0 shouldStillRestoreStateAfterPrompting=0
+2026-12-10 04:46:17.413 Df zcprobe[9993:8381] [com.apple.xpc:connection] [0x600001c644b0] activating connection: mach=true listener=false peer=false name=com.apple.window_proxies
+2026-12-10 04:46:17.414 Df zcprobe[9993:8381] [com.apple.xpc:connection] [0x600001c644b0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-10 04:46:17.415 Df zcprobe[9993:8381] [com.apple.AppKit:AutomaticTermination] void _NSEnableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-10 04:46:17.451 Df zcprobe[9993:838e] [com.apple.xpc:connection] [0x13bf07d30] activating connection: mach=true listener=false peer=false name=com.apple.windowmanager.server
+2026-12-10 04:46:17.953 Df zcprobe[9993:8381] [com.apple.CoreAnalytics:client] Entering exit handler.
+2026-12-10 04:46:17.953 Df zcprobe[9993:8381] [com.apple.CoreAnalytics:client] Queueing exit procedure onto XPC queue. Any further messages sent will be discarded. activeSendTransactions=0
+2026-12-10 04:46:17.953 Df zcprobe[9993:838e] [com.apple.CoreAnalytics:client] Cancelling XPC connection. Any further reply handler invocations will not retry messages
+2026-12-10 04:46:17.953 Df zcprobe[9993:838e] [com.apple.xpc:connection] [0x600001c643c0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-10 04:46:17.953 Df zcprobe[9993:8381] [com.apple.CoreAnalytics:client] Exiting exit handler.
+2026-12-10 04:46:18.122 A  zcprobe[10003:83db] (libsystem_info.dylib) Retrieve User by ID
+2026-12-10 04:46:18.122 Df zcprobe[10003:83db] [com.apple.xpc:connection] [0x6000029d8000] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-10 04:46:18.122 Df zcprobe[10003:83de] [com.apple.xpc:connection] [0x6000029d80f0] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent
+2026-12-10 04:46:18.124 Df zcprobe[10003:83db] [com.apple.xpc:connection] [0x6000029d81e0] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.launchservicesd
+2026-12-10 04:46:18.125 Df zcprobe[10003:83db] [com.apple.xpc:connection] [0x6000029d82d0] activating connection: mach=true listener=false peer=false name=com.apple.pasteboard.1
+2026-12-10 04:46:18.125 Df zcprobe[10003:83db] [com.apple.xpc:connection] [0x6000029d4000] activating connection: mach=true listener=false peer=false name=com.apple.distributed_notifications@Uv3
+2026-12-10 04:46:18.127 Df zcprobe[10003:83db] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) No windows open yet
+2026-12-10 04:46:18.128 Df zcprobe[10003:83db] [com.apple.xpc:connection] [0x6000029d83c0] activating connection: mach=true listener=false peer=false name=com.apple.analyticsd
+2026-12-10 04:46:18.128 A  zcprobe[10003:83db] (TCC) TCCAccessRequest() IPC
+2026-12-10 04:46:18.128 Df zcprobe[10003:83db] [com.apple.xpc:connection] [0x6000029dc000] activating connection: mach=true listener=false peer=false name=com.apple.tccd.system
+2026-12-10 04:46:18.130 Df zcprobe[10003:83db] [com.apple.xpc:connection] [0x6000029dc000] invalidated after the last release of the connection object
+2026-12-10 04:46:18.131 Df zcprobe[10003:83db] [com.apple.SkyLight:default] server port 0x00003107, session port 0x00003107
+2026-12-10 04:46:18.134 Df zcprobe[10003:83db] [com.apple.SkyLight:default] New connection 0x17bb7 main
+2026-12-10 04:46:18.136 Df zcprobe[10003:83db] [com.apple.processmanager:front-35286506] CHECKIN: pid=10003
+2026-12-10 04:46:18.140 Df zcprobe[10003:83db] [com.apple.processmanager:front-35286506] CHECKEDIN: pid=10003 asn=0x0-0x41041 foreground=0
+2026-12-10 04:46:18.140 Df zcprobe[10003:83db] [com.apple.xpc:connection] [0x15b705990] activating connection: mach=false listener=true peer=false name=(anonymous)
+2026-12-10 04:46:18.140 Df zcprobe[10003:83db] [com.apple.xpc:connection] [0x15b705990] Channel could not return listener port.
+2026-12-10 04:46:18.141 Df zcprobe[10003:83db] [com.apple.processmanager:front-35286506] FRONTLOGGING: version 1
+2026-12-10 04:46:18.141 Df zcprobe[10003:83db] [com.apple.processmanager:front-35286506] Registered, pid=10003 ASN=0x0,0x41041
+2026-12-10 04:46:18.142 Df zcprobe[10003:83db] [com.apple.xpc:connection] [0x15b705990] Channel could not return listener port.
+2026-12-10 04:46:18.143 Df zcprobe[10003:83db] [com.apple.processmanager:front-35286506] BringForward: pid=10003 asn=0x0-0x41041 bringForward=0 foreground=0 uiElement=1 launchedByLS=1 modifiersCount=1 allDisabled=0
+2026-12-10 04:46:18.143 Df zcprobe[10003:83db] [com.apple.processmanager:front-35286506] BringFrontModifier: pid=10003 asn=0x0-0x41041 Modifier 0 hideAfter=0 hideOthers=0 dontMakeFrontmost=1 mouseDown=0/0 seed=0/0
+2026-12-10 04:46:18.144 Df zcprobe[10003:83db] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-10 04:46:18.144 Df zcprobe[10003:83e0] [com.apple.xpc:connection] [0x15b706790] activating connection: mach=false listener=false peer=true name=com.apple.xpc.anonymous.0x15b705990.peer[122].0x15b706790
+2026-12-10 04:46:18.146 Df zcprobe[10003:83db] (libMobileGestalt.dylib) No persisted cache on this platform.
+2026-12-10 04:46:18.147 Df zcprobe[10003:83db] (libMobileGestalt.dylib) Could not get size of EAN data (IOConnectCallScalarMethod kAppleNVMeEANGetSize returned 0xE00002E2)
+2026-12-10 04:46:18.147 Df zcprobe[10003:83db] (libMobileGestalt.dylib) Failed to copy 'aptk' from EAN
+2026-12-10 04:46:18.147 Df zcprobe[10003:83db] (libMobileGestalt.dylib) Failed to copy APTicket properties. Falling back to default policy.
+2026-12-10 04:46:18.147 Df zcprobe[10003:83db] (libMobileGestalt.dylib) Creating default MGSysConfigPolicy
+2026-12-10 04:46:18.147 Df zcprobe[10003:83db] (libMobileGestalt.dylib) CFDictionaryRef copySyscfgDictionary(void) enumeration of <private> failed.
+2026-12-10 04:46:18.147 Df zcprobe[10003:83db] (libMobileGestalt.dylib) Failed to find key <private>
+2026-12-10 04:46:18.147 Df zcprobe[10003:83de] [com.apple.xpc:connection] [0x15b607350] activating connection: mach=true listener=false peer=false name=com.apple.lsd.mapdb
+2026-12-10 04:46:18.148 Df zcprobe[10003:83db] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-10 04:46:18.149 Df zcprobe[10003:83db] [com.apple.AppKit:Appearance] Post-registration system appearance: (HLTB: 1)
+2026-12-10 04:46:18.154 Df zcprobe[10003:83db] [com.apple.xpc:connection] [0x15b705990] Channel could not return listener port.
+2026-12-10 04:46:18.158 Df zcprobe[10003:83db] [com.apple.xpc:connection] [0x15b705990] Channel could not return listener port.
+2026-12-10 04:46:18.161 Df zcprobe[10003:83db] [com.apple.dt.xctest:Default] Registering for test daemon availability notify post.
+2026-12-10 04:46:18.161 Df zcprobe[10003:83db] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:46:18.161 Df zcprobe[10003:83db] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:46:18.161 Df zcprobe[10003:83db] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:46:18.163 Df zcprobe[10003:83db] [com.apple.xpc:connection] [0x6000029dc1e0] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.appleevents
+2026-12-10 04:46:18.164 Df zcprobe[10003:83db] [com.apple.xpc:connection] [0x15b705990] Channel could not return listener port.
+2026-12-10 04:46:18.165 Df zcprobe[10003:83db] [com.apple.processmanager:front-35286506] SignalReady: pid=10003 asn=0x0-0x41041
+2026-12-10 04:46:18.165 Df zcprobe[10003:83db] [com.apple.processmanager:front-35286506] SIGNAL: pid=10003 asn=0x0x-0x41041
+2026-12-10 04:46:18.167 A  zcprobe[10003:83db] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-10 04:46:18.167 A  zcprobe[10003:83db] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-10 04:46:18.168 A  zcprobe[10003:83db] (libsystem_info.dylib) Membership API: translate identifier
+2026-12-10 04:46:18.176 Df zcprobe[10003:83db] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-10 04:46:18.176 Df zcprobe[10003:83db] [com.apple.AppKit:StateRestoration] -[NSApplication _reopenWindowsAsNecessaryIncludingRestorableState:withFullFidelity:completionHandler:] shouldRestoreState=1 hasPersistentStateToRestore=0 shouldStillRestoreStateAfterPrompting=0
+2026-12-10 04:46:18.176 Df zcprobe[10003:83db] [com.apple.xpc:connection] [0x6000029d85a0] activating connection: mach=true listener=false peer=false name=com.apple.window_proxies
+2026-12-10 04:46:18.176 Df zcprobe[10003:83db] [com.apple.xpc:connection] [0x6000029d85a0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-10 04:46:18.177 Df zcprobe[10003:83db] [com.apple.AppKit:AutomaticTermination] void _NSEnableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-10 04:46:18.180 Df zcprobe[10003:83de] [com.apple.xpc:connection] [0x15b707330] activating connection: mach=true listener=false peer=false name=com.apple.windowmanager.server
+2026-12-10 04:46:18.210 Df zcprobe[10003:83de] [com.apple.CoreAnalytics:client] Received configuration update from daemon (initial)
+2026-12-10 04:46:18.882 Df zcprobe[10003:83db] [com.apple.CoreAnalytics:client] Entering exit handler.
+2026-12-10 04:46:18.882 Df zcprobe[10003:83db] [com.apple.CoreAnalytics:client] Queueing exit procedure onto XPC queue. Any further messages sent will be discarded. activeSendTransactions=0
+2026-12-10 04:46:18.882 Df zcprobe[10003:83e0] [com.apple.CoreAnalytics:client] Cancelling XPC connection. Any further reply handler invocations will not retry messages
+2026-12-10 04:46:18.882 Df zcprobe[10003:83e0] [com.apple.xpc:connection] [0x6000029d83c0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-10 04:46:18.882 Df zcprobe[10003:83e0] [com.apple.CoreAnalytics:client] XPC connection invalidated (daemon unloaded/disabled)
+2026-12-10 04:46:18.882 Df zcprobe[10003:83db] [com.apple.CoreAnalytics:client] Exiting exit handler.
+2026-12-10 04:46:19.769 A  zcprobe[10187:8579] (libsystem_info.dylib) Retrieve User by ID
+2026-12-10 04:46:19.770 Df zcprobe[10187:8579] [com.apple.xpc:connection] [0x60000126c000] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-10 04:46:19.770 Df zcprobe[10187:8582] [com.apple.xpc:connection] [0x60000126c0f0] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent
+2026-12-10 04:46:19.773 Df zcprobe[10187:8579] [com.apple.xpc:connection] [0x600001260000] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.launchservicesd
+2026-12-10 04:46:19.774 Df zcprobe[10187:8579] [com.apple.xpc:connection] [0x60000126c1e0] activating connection: mach=true listener=false peer=false name=com.apple.pasteboard.1
+2026-12-10 04:46:19.775 Df zcprobe[10187:8579] [com.apple.xpc:connection] [0x6000012600f0] activating connection: mach=true listener=false peer=false name=com.apple.distributed_notifications@Uv3
+2026-12-10 04:46:19.779 Df zcprobe[10187:8579] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) No windows open yet
+2026-12-10 04:46:19.779 Df zcprobe[10187:8579] [com.apple.xpc:connection] [0x60000126c2d0] activating connection: mach=true listener=false peer=false name=com.apple.analyticsd
+2026-12-10 04:46:19.781 A  zcprobe[10187:8579] (TCC) TCCAccessRequest() IPC
+2026-12-10 04:46:19.781 Df zcprobe[10187:8579] [com.apple.xpc:connection] [0x6000012601e0] activating connection: mach=true listener=false peer=false name=com.apple.tccd.system
+2026-12-10 04:46:19.782 Df zcprobe[10187:8583] [com.apple.CoreAnalytics:client] Received configuration update from daemon (initial)
+2026-12-10 04:46:19.786 Df zcprobe[10187:8579] [com.apple.xpc:connection] [0x6000012601e0] invalidated after the last release of the connection object
+2026-12-10 04:46:19.787 Df zcprobe[10187:8579] [com.apple.SkyLight:default] server port 0x00003407, session port 0x00003407
+2026-12-10 04:46:19.793 Df zcprobe[10187:8579] [com.apple.SkyLight:default] New connection 0x3aee7 main
+2026-12-10 04:46:19.798 Df zcprobe[10187:8579] [com.apple.processmanager:front-35286506] CHECKIN: pid=10187
+2026-12-10 04:46:19.800 Df zcprobe[10187:8579] [com.apple.processmanager:front-35286506] CHECKEDIN: pid=10187 asn=0x0-0x42042 foreground=0
+2026-12-10 04:46:19.801 Df zcprobe[10187:8579] [com.apple.xpc:connection] [0x15c805c10] activating connection: mach=false listener=true peer=false name=(anonymous)
+2026-12-10 04:46:19.801 Df zcprobe[10187:8579] [com.apple.xpc:connection] [0x15c805c10] Channel could not return listener port.
+2026-12-10 04:46:19.801 Df zcprobe[10187:8583] [com.apple.xpc:connection] [0x15b706cb0] activating connection: mach=false listener=false peer=true name=com.apple.xpc.anonymous.0x15c805c10.peer[122].0x15b706cb0
+2026-12-10 04:46:19.801 Df zcprobe[10187:8579] [com.apple.processmanager:front-35286506] FRONTLOGGING: version 1
+2026-12-10 04:46:19.801 Df zcprobe[10187:8579] [com.apple.processmanager:front-35286506] Registered, pid=10187 ASN=0x0,0x42042
+2026-12-10 04:46:19.802 Df zcprobe[10187:8579] [com.apple.xpc:connection] [0x15c805c10] Channel could not return listener port.
+2026-12-10 04:46:19.803 Df zcprobe[10187:8583] [com.apple.xpc:connection] [0x15b607280] activating connection: mach=true listener=false peer=false name=com.apple.lsd.mapdb
+2026-12-10 04:46:19.803 Df zcprobe[10187:8579] [com.apple.processmanager:front-35286506] BringForward: pid=10187 asn=0x0-0x42042 bringForward=0 foreground=0 uiElement=1 launchedByLS=1 modifiersCount=1 allDisabled=0
+2026-12-10 04:46:19.803 Df zcprobe[10187:8579] [com.apple.processmanager:front-35286506] BringFrontModifier: pid=10187 asn=0x0-0x42042 Modifier 0 hideAfter=0 hideOthers=0 dontMakeFrontmost=1 mouseDown=0/0 seed=0/0
+2026-12-10 04:46:19.803 Df zcprobe[10187:8579] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-10 04:46:19.804 Df zcprobe[10187:8579] (libMobileGestalt.dylib) No persisted cache on this platform.
+2026-12-10 04:46:19.805 Df zcprobe[10187:8579] (libMobileGestalt.dylib) Could not get size of EAN data (IOConnectCallScalarMethod kAppleNVMeEANGetSize returned 0xE00002E2)
+2026-12-10 04:46:19.805 Df zcprobe[10187:8579] (libMobileGestalt.dylib) Failed to copy 'aptk' from EAN
+2026-12-10 04:46:19.805 Df zcprobe[10187:8579] (libMobileGestalt.dylib) Failed to copy APTicket properties. Falling back to default policy.
+2026-12-10 04:46:19.805 Df zcprobe[10187:8579] (libMobileGestalt.dylib) Creating default MGSysConfigPolicy
+2026-12-10 04:46:19.805 Df zcprobe[10187:8579] (libMobileGestalt.dylib) CFDictionaryRef copySyscfgDictionary(void) enumeration of <private> failed.
+2026-12-10 04:46:19.805 Df zcprobe[10187:8579] (libMobileGestalt.dylib) Failed to find key <private>
+2026-12-10 04:46:19.807 Df zcprobe[10187:8579] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-10 04:46:19.808 Df zcprobe[10187:8579] [com.apple.AppKit:Appearance] Post-registration system appearance: (HLTB: 1)
+2026-12-10 04:46:19.811 Df zcprobe[10187:8579] [com.apple.xpc:connection] [0x15c805c10] Channel could not return listener port.
+2026-12-10 04:46:19.814 Df zcprobe[10187:8579] [com.apple.xpc:connection] [0x15c805c10] Channel could not return listener port.
+2026-12-10 04:46:19.818 Df zcprobe[10187:8579] [com.apple.dt.xctest:Default] Registering for test daemon availability notify post.
+2026-12-10 04:46:19.819 Df zcprobe[10187:8579] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:46:19.819 Df zcprobe[10187:8579] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:46:19.819 Df zcprobe[10187:8579] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:46:19.823 Df zcprobe[10187:8579] [com.apple.xpc:connection] [0x600001264000] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.appleevents
+2026-12-10 04:46:19.823 Df zcprobe[10187:8579] [com.apple.xpc:connection] [0x15c805c10] Channel could not return listener port.
+2026-12-10 04:46:19.824 Df zcprobe[10187:8579] [com.apple.processmanager:front-35286506] SignalReady: pid=10187 asn=0x0-0x42042
+2026-12-10 04:46:19.824 Df zcprobe[10187:8579] [com.apple.processmanager:front-35286506] SIGNAL: pid=10187 asn=0x0x-0x42042
+2026-12-10 04:46:19.826 A  zcprobe[10187:8579] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-10 04:46:19.826 A  zcprobe[10187:8579] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-10 04:46:19.828 A  zcprobe[10187:8579] (libsystem_info.dylib) Membership API: translate identifier
+2026-12-10 04:46:19.833 Df zcprobe[10187:8579] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-10 04:46:19.833 Df zcprobe[10187:8579] [com.apple.AppKit:StateRestoration] -[NSApplication _reopenWindowsAsNecessaryIncludingRestorableState:withFullFidelity:completionHandler:] shouldRestoreState=1 hasPersistentStateToRestore=0 shouldStillRestoreStateAfterPrompting=0
+2026-12-10 04:46:19.833 Df zcprobe[10187:8579] [com.apple.xpc:connection] [0x6000012640f0] activating connection: mach=true listener=false peer=false name=com.apple.window_proxies
+2026-12-10 04:46:19.834 Df zcprobe[10187:8579] [com.apple.xpc:connection] [0x6000012640f0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-10 04:46:19.835 Df zcprobe[10187:8579] [com.apple.AppKit:AutomaticTermination] void _NSEnableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-10 04:46:19.837 Df zcprobe[10187:8582] [com.apple.xpc:connection] [0x6000012640f0] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.quarantine-resolver
+2026-12-10 04:46:19.839 Df zcprobe[10187:858d] [com.apple.xpc:connection] [0x15c808030] activating connection: mach=true listener=false peer=false name=com.apple.windowmanager.server
+2026-12-10 04:46:20.044 Df zcprobe[10187:8579] [com.apple.CoreAnalytics:client] Entering exit handler.
+2026-12-10 04:46:20.044 Df zcprobe[10187:8579] [com.apple.CoreAnalytics:client] Queueing exit procedure onto XPC queue. Any further messages sent will be discarded. activeSendTransactions=0
+2026-12-10 04:46:20.044 Df zcprobe[10187:8583] [com.apple.CoreAnalytics:client] Cancelling XPC connection. Any further reply handler invocations will not retry messages
+2026-12-10 04:46:20.044 Df zcprobe[10187:8583] [com.apple.xpc:connection] [0x60000126c2d0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-10 04:46:20.044 Df zcprobe[10187:8579] [com.apple.CoreAnalytics:client] Exiting exit handler.
+2026-12-10 04:46:21.459 A  zcprobe[10223:869a] (libsystem_info.dylib) Retrieve User by ID
+2026-12-10 04:46:21.459 Df zcprobe[10223:869a] [com.apple.xpc:connection] [0x600000460000] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-10 04:46:21.459 Df zcprobe[10223:869e] [com.apple.xpc:connection] [0x600000468000] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent
+2026-12-10 04:46:21.461 Df zcprobe[10223:869a] [com.apple.xpc:connection] [0x6000004680f0] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.launchservicesd
+2026-12-10 04:46:21.463 Df zcprobe[10223:869a] [com.apple.xpc:connection] [0x6000004600f0] activating connection: mach=true listener=false peer=false name=com.apple.pasteboard.1
+2026-12-10 04:46:21.463 Df zcprobe[10223:869a] [com.apple.xpc:connection] [0x60000046c000] activating connection: mach=true listener=false peer=false name=com.apple.distributed_notifications@Uv3
+2026-12-10 04:46:21.469 Df zcprobe[10223:869a] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) No windows open yet
+2026-12-10 04:46:21.470 Df zcprobe[10223:869a] [com.apple.xpc:connection] [0x60000046c0f0] activating connection: mach=true listener=false peer=false name=com.apple.analyticsd
+2026-12-10 04:46:21.471 A  zcprobe[10223:869a] (TCC) TCCAccessRequest() IPC
+2026-12-10 04:46:21.471 Df zcprobe[10223:869a] [com.apple.xpc:connection] [0x6000004601e0] activating connection: mach=true listener=false peer=false name=com.apple.tccd.system
+2026-12-10 04:46:21.477 Df zcprobe[10223:869a] [com.apple.xpc:connection] [0x6000004601e0] invalidated after the last release of the connection object
+2026-12-10 04:46:21.477 Df zcprobe[10223:869a] [com.apple.SkyLight:default] server port 0x00003207, session port 0x00003207
+2026-12-10 04:46:21.485 Df zcprobe[10223:869a] [com.apple.SkyLight:default] New connection 0x2f94f main
+2026-12-10 04:46:21.493 Df zcprobe[10223:869a] [com.apple.processmanager:front-35286506] CHECKIN: pid=10223
+2026-12-10 04:46:21.496 Df zcprobe[10223:869a] [com.apple.processmanager:front-35286506] CHECKEDIN: pid=10223 asn=0x0-0x45045 foreground=0
+2026-12-10 04:46:21.497 Df zcprobe[10223:869a] [com.apple.xpc:connection] [0x11e706da0] activating connection: mach=false listener=true peer=false name=(anonymous)
+2026-12-10 04:46:21.497 Df zcprobe[10223:869a] [com.apple.xpc:connection] [0x11e706da0] Channel could not return listener port.
+2026-12-10 04:46:21.497 Df zcprobe[10223:869e] [com.apple.xpc:connection] [0x11f807b60] activating connection: mach=false listener=false peer=true name=com.apple.xpc.anonymous.0x11e706da0.peer[122].0x11f807b60
+2026-12-10 04:46:21.498 Df zcprobe[10223:869a] [com.apple.processmanager:front-35286506] FRONTLOGGING: version 1
+2026-12-10 04:46:21.498 Df zcprobe[10223:869a] [com.apple.processmanager:front-35286506] Registered, pid=10223 ASN=0x0,0x45045
+2026-12-10 04:46:21.498 Df zcprobe[10223:869e] [com.apple.xpc:connection] [0x11e605380] activating connection: mach=true listener=false peer=false name=com.apple.lsd.mapdb
+2026-12-10 04:46:21.498 Df zcprobe[10223:869a] [com.apple.xpc:connection] [0x11e706da0] Channel could not return listener port.
+2026-12-10 04:46:21.499 Df zcprobe[10223:869a] [com.apple.processmanager:front-35286506] BringForward: pid=10223 asn=0x0-0x45045 bringForward=0 foreground=0 uiElement=1 launchedByLS=1 modifiersCount=1 allDisabled=0
+2026-12-10 04:46:21.499 Df zcprobe[10223:869a] [com.apple.processmanager:front-35286506] BringFrontModifier: pid=10223 asn=0x0-0x45045 Modifier 0 hideAfter=0 hideOthers=0 dontMakeFrontmost=1 mouseDown=0/0 seed=0/0
+2026-12-10 04:46:21.499 Df zcprobe[10223:869a] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-10 04:46:21.500 Df zcprobe[10223:869a] (libMobileGestalt.dylib) No persisted cache on this platform.
+2026-12-10 04:46:21.501 Df zcprobe[10223:869a] (libMobileGestalt.dylib) Could not get size of EAN data (IOConnectCallScalarMethod kAppleNVMeEANGetSize returned 0xE00002E2)
+2026-12-10 04:46:21.501 Df zcprobe[10223:869a] (libMobileGestalt.dylib) Failed to copy 'aptk' from EAN
+2026-12-10 04:46:21.501 Df zcprobe[10223:869a] (libMobileGestalt.dylib) Failed to copy APTicket properties. Falling back to default policy.
+2026-12-10 04:46:21.501 Df zcprobe[10223:869a] (libMobileGestalt.dylib) Creating default MGSysConfigPolicy
+2026-12-10 04:46:21.501 Df zcprobe[10223:869a] (libMobileGestalt.dylib) CFDictionaryRef copySyscfgDictionary(void) enumeration of <private> failed.
+2026-12-10 04:46:21.501 Df zcprobe[10223:869a] (libMobileGestalt.dylib) Failed to find key <private>
+2026-12-10 04:46:21.503 Df zcprobe[10223:869a] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-10 04:46:21.505 Df zcprobe[10223:869a] [com.apple.AppKit:Appearance] Post-registration system appearance: (HLTB: 1)
+2026-12-10 04:46:21.509 Df zcprobe[10223:869a] [com.apple.xpc:connection] [0x11e706da0] Channel could not return listener port.
+2026-12-10 04:46:21.515 Df zcprobe[10223:869a] [com.apple.xpc:connection] [0x11e706da0] Channel could not return listener port.
+2026-12-10 04:46:21.521 Df zcprobe[10223:869a] [com.apple.dt.xctest:Default] Registering for test daemon availability notify post.
+2026-12-10 04:46:21.521 Df zcprobe[10223:869a] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:46:21.521 Df zcprobe[10223:869a] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:46:21.521 Df zcprobe[10223:869a] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:46:21.528 Df zcprobe[10223:869a] [com.apple.xpc:connection] [0x6000004601e0] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.appleevents
+2026-12-10 04:46:21.529 Df zcprobe[10223:869a] [com.apple.xpc:connection] [0x11e706da0] Channel could not return listener port.
+2026-12-10 04:46:21.529 Df zcprobe[10223:869a] [com.apple.processmanager:front-35286506] SignalReady: pid=10223 asn=0x0-0x45045
+2026-12-10 04:46:21.530 Df zcprobe[10223:869a] [com.apple.processmanager:front-35286506] SIGNAL: pid=10223 asn=0x0x-0x45045
+2026-12-10 04:46:21.531 A  zcprobe[10223:869a] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-10 04:46:21.531 A  zcprobe[10223:869a] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-10 04:46:21.533 A  zcprobe[10223:869a] (libsystem_info.dylib) Membership API: translate identifier
+2026-12-10 04:46:21.539 Df zcprobe[10223:869a] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-10 04:46:21.539 Df zcprobe[10223:869a] [com.apple.AppKit:StateRestoration] -[NSApplication _reopenWindowsAsNecessaryIncludingRestorableState:withFullFidelity:completionHandler:] shouldRestoreState=1 hasPersistentStateToRestore=0 shouldStillRestoreStateAfterPrompting=0
+2026-12-10 04:46:21.539 Df zcprobe[10223:869a] [com.apple.xpc:connection] [0x60000046c2d0] activating connection: mach=true listener=false peer=false name=com.apple.window_proxies
+2026-12-10 04:46:21.540 Df zcprobe[10223:869a] [com.apple.xpc:connection] [0x60000046c2d0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-10 04:46:21.541 Df zcprobe[10223:869a] [com.apple.AppKit:AutomaticTermination] void _NSEnableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-10 04:46:21.542 Df zcprobe[10223:86a3] [com.apple.xpc:connection] [0x6000004602d0] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.quarantine-resolver
+2026-12-10 04:46:21.545 Df zcprobe[10223:869e] [com.apple.xpc:connection] [0x11f8135b0] activating connection: mach=true listener=false peer=false name=com.apple.windowmanager.server
+2026-12-10 04:46:21.550 Df zcprobe[10223:869e] [com.apple.CoreAnalytics:client] Received configuration update from daemon (initial)
+2026-12-10 04:46:22.061 Df zcprobe[10223:869a] [com.apple.CoreAnalytics:client] Entering exit handler.
+2026-12-10 04:46:22.061 Df zcprobe[10223:869a] [com.apple.CoreAnalytics:client] Queueing exit procedure onto XPC queue. Any further messages sent will be discarded. activeSendTransactions=0
+2026-12-10 04:46:22.061 Df zcprobe[10223:869f] [com.apple.CoreAnalytics:client] Cancelling XPC connection. Any further reply handler invocations will not retry messages
+2026-12-10 04:46:22.061 Df zcprobe[10223:869f] [com.apple.xpc:connection] [0x60000046c0f0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-10 04:46:22.061 Df zcprobe[10223:869a] [com.apple.CoreAnalytics:client] Exiting exit handler.
+2026-12-10 04:47:22.361 A  zcprobe[11701:976d] (libsystem_info.dylib) Retrieve User by ID
+2026-12-10 04:47:22.362 Df zcprobe[11701:976d] [com.apple.xpc:connection] [0x60000183c000] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-10 04:47:22.362 Df zcprobe[11701:9779] [com.apple.xpc:connection] [0x600001834000] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent
+2026-12-10 04:47:22.370 Df zcprobe[11701:976d] [com.apple.xpc:connection] [0x600001838000] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.launchservicesd
+2026-12-10 04:47:22.372 Df zcprobe[11701:976d] [com.apple.xpc:connection] [0x6000018340f0] activating connection: mach=true listener=false peer=false name=com.apple.pasteboard.1
+2026-12-10 04:47:22.376 Df zcprobe[11701:976d] [com.apple.xpc:connection] [0x6000018380f0] activating connection: mach=true listener=false peer=false name=com.apple.distributed_notifications@Uv3
+2026-12-10 04:47:22.379 Df zcprobe[11701:976d] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) No windows open yet
+2026-12-10 04:47:22.380 Df zcprobe[11701:976d] [com.apple.xpc:connection] [0x60000183c0f0] activating connection: mach=true listener=false peer=false name=com.apple.analyticsd
+2026-12-10 04:47:22.380 A  zcprobe[11701:976d] (TCC) TCCAccessRequest() IPC
+2026-12-10 04:47:22.380 Df zcprobe[11701:976d] [com.apple.xpc:connection] [0x6000018381e0] activating connection: mach=true listener=false peer=false name=com.apple.tccd.system
+2026-12-10 04:47:22.384 Df zcprobe[11701:9779] [com.apple.CoreAnalytics:client] Received configuration update from daemon (initial)
+2026-12-10 04:47:22.387 Df zcprobe[11701:976d] [com.apple.xpc:connection] [0x6000018381e0] invalidated after the last release of the connection object
+2026-12-10 04:47:22.388 Df zcprobe[11701:976d] [com.apple.SkyLight:default] server port 0x00003807, session port 0x00003807
+2026-12-10 04:47:22.396 Df zcprobe[11701:976d] [com.apple.SkyLight:default] New connection 0x30107 main
+2026-12-10 04:47:22.401 Df zcprobe[11701:976d] [com.apple.processmanager:front-35286506] CHECKIN: pid=11701
+2026-12-10 04:47:22.405 Df zcprobe[11701:976d] [com.apple.processmanager:front-35286506] CHECKEDIN: pid=11701 asn=0x0-0x50050 foreground=0
+2026-12-10 04:47:22.405 Df zcprobe[11701:976d] [com.apple.xpc:connection] [0x12ff073b0] activating connection: mach=false listener=true peer=false name=(anonymous)
+2026-12-10 04:47:22.405 Df zcprobe[11701:976d] [com.apple.xpc:connection] [0x12ff073b0] Channel could not return listener port.
+2026-12-10 04:47:22.406 Df zcprobe[11701:9779] [com.apple.xpc:connection] [0x12fe05910] activating connection: mach=false listener=false peer=true name=com.apple.xpc.anonymous.0x12ff073b0.peer[122].0x12fe05910
+2026-12-10 04:47:22.407 Df zcprobe[11701:976d] [com.apple.processmanager:front-35286506] FRONTLOGGING: version 1
+2026-12-10 04:47:22.407 Df zcprobe[11701:976d] [com.apple.processmanager:front-35286506] Registered, pid=11701 ASN=0x0,0x50050
+2026-12-10 04:47:22.409 Df zcprobe[11701:976d] [com.apple.xpc:connection] [0x12ff073b0] Channel could not return listener port.
+2026-12-10 04:47:22.409 Df zcprobe[11701:976d] [com.apple.processmanager:front-35286506] BringForward: pid=11701 asn=0x0-0x50050 bringForward=0 foreground=0 uiElement=1 launchedByLS=1 modifiersCount=1 allDisabled=0
+2026-12-10 04:47:22.409 Df zcprobe[11701:976d] [com.apple.processmanager:front-35286506] BringFrontModifier: pid=11701 asn=0x0-0x50050 Modifier 0 hideAfter=0 hideOthers=0 dontMakeFrontmost=1 mouseDown=0/0 seed=0/0
+2026-12-10 04:47:22.410 Df zcprobe[11701:976d] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-10 04:47:22.411 Df zcprobe[11701:9779] [com.apple.xpc:connection] [0x131006f30] activating connection: mach=true listener=false peer=false name=com.apple.lsd.mapdb
+2026-12-10 04:47:22.416 Df zcprobe[11701:976d] (libMobileGestalt.dylib) No persisted cache on this platform.
+2026-12-10 04:47:22.418 Df zcprobe[11701:976d] (libMobileGestalt.dylib) Could not get size of EAN data (IOConnectCallScalarMethod kAppleNVMeEANGetSize returned 0xE00002E2)
+2026-12-10 04:47:22.418 Df zcprobe[11701:976d] (libMobileGestalt.dylib) Failed to copy 'aptk' from EAN
+2026-12-10 04:47:22.418 Df zcprobe[11701:976d] (libMobileGestalt.dylib) Failed to copy APTicket properties. Falling back to default policy.
+2026-12-10 04:47:22.418 Df zcprobe[11701:976d] (libMobileGestalt.dylib) Creating default MGSysConfigPolicy
+2026-12-10 04:47:22.418 Df zcprobe[11701:976d] (libMobileGestalt.dylib) CFDictionaryRef copySyscfgDictionary(void) enumeration of <private> failed.
+2026-12-10 04:47:22.418 Df zcprobe[11701:976d] (libMobileGestalt.dylib) Failed to find key <private>
+2026-12-10 04:47:22.422 Df zcprobe[11701:976d] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-10 04:47:22.424 Df zcprobe[11701:976d] [com.apple.AppKit:Appearance] Post-registration system appearance: (HLTB: 1)
+2026-12-10 04:47:22.428 Df zcprobe[11701:976d] [com.apple.xpc:connection] [0x12ff073b0] Channel could not return listener port.
+2026-12-10 04:47:22.433 Df zcprobe[11701:976d] [com.apple.xpc:connection] [0x12ff073b0] Channel could not return listener port.
+2026-12-10 04:47:22.437 Df zcprobe[11701:976d] [com.apple.dt.xctest:Default] Registering for test daemon availability notify post.
+2026-12-10 04:47:22.437 Df zcprobe[11701:976d] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:47:22.437 Df zcprobe[11701:976d] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:47:22.438 Df zcprobe[11701:976d] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:47:22.441 Df zcprobe[11701:976d] [com.apple.xpc:connection] [0x60000183c2d0] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.appleevents
+2026-12-10 04:47:22.442 Df zcprobe[11701:976d] [com.apple.xpc:connection] [0x12ff073b0] Channel could not return listener port.
+2026-12-10 04:47:22.443 Df zcprobe[11701:976d] [com.apple.processmanager:front-35286506] SignalReady: pid=11701 asn=0x0-0x50050
+2026-12-10 04:47:22.443 Df zcprobe[11701:976d] [com.apple.processmanager:front-35286506] SIGNAL: pid=11701 asn=0x0x-0x50050
+2026-12-10 04:47:22.445 A  zcprobe[11701:976d] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-10 04:47:22.445 A  zcprobe[11701:976d] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-10 04:47:22.449 A  zcprobe[11701:976d] (libsystem_info.dylib) Membership API: translate identifier
+2026-12-10 04:47:22.454 Df zcprobe[11701:976d] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-10 04:47:22.454 Df zcprobe[11701:976d] [com.apple.AppKit:StateRestoration] -[NSApplication _reopenWindowsAsNecessaryIncludingRestorableState:withFullFidelity:completionHandler:] shouldRestoreState=1 hasPersistentStateToRestore=0 shouldStillRestoreStateAfterPrompting=0
+2026-12-10 04:47:22.454 Df zcprobe[11701:976d] [com.apple.xpc:connection] [0x6000018382d0] activating connection: mach=true listener=false peer=false name=com.apple.window_proxies
+2026-12-10 04:47:22.454 Df zcprobe[11701:976d] [com.apple.xpc:connection] [0x6000018382d0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-10 04:47:22.457 Df zcprobe[11701:976d] [com.apple.AppKit:AutomaticTermination] void _NSEnableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-10 04:47:22.462 Df zcprobe[11701:9790] [com.apple.xpc:connection] [0x12ff0c030] activating connection: mach=true listener=false peer=false name=com.apple.windowmanager.server
+2026-12-10 04:47:22.771 Df zcprobe[11701:976d] [com.apple.CoreAnalytics:client] Entering exit handler.
+2026-12-10 04:47:22.771 Df zcprobe[11701:976d] [com.apple.CoreAnalytics:client] Queueing exit procedure onto XPC queue. Any further messages sent will be discarded. activeSendTransactions=0
+2026-12-10 04:47:22.771 Df zcprobe[11701:9779] [com.apple.CoreAnalytics:client] Cancelling XPC connection. Any further reply handler invocations will not retry messages
+2026-12-10 04:47:22.771 Df zcprobe[11701:9779] [com.apple.xpc:connection] [0x60000183c0f0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-10 04:47:22.771 Df zcprobe[11701:976d] [com.apple.CoreAnalytics:client] Exiting exit handler.
+2026-12-10 04:47:22.771 Df zcprobe[11701:9779] [com.apple.CoreAnalytics:client] XPC connection invalidated (daemon unloaded/disabled)
+2026-12-10 04:47:23.011 A  zcprobe[11709:97be] (libsystem_info.dylib) Retrieve User by ID
+2026-12-10 04:47:23.012 Df zcprobe[11709:97be] [com.apple.xpc:connection] [0x600001a6c000] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-10 04:47:23.012 Df zcprobe[11709:97c3] [com.apple.xpc:connection] [0x600001a60000] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent
+2026-12-10 04:47:23.014 Df zcprobe[11709:97be] [com.apple.xpc:connection] [0x600001a600f0] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.launchservicesd
+2026-12-10 04:47:23.014 Df zcprobe[11709:97be] [com.apple.xpc:connection] [0x600001a68000] activating connection: mach=true listener=false peer=false name=com.apple.pasteboard.1
+2026-12-10 04:47:23.015 Df zcprobe[11709:97be] [com.apple.xpc:connection] [0x600001a680f0] activating connection: mach=true listener=false peer=false name=com.apple.distributed_notifications@Uv3
+2026-12-10 04:47:23.017 Df zcprobe[11709:97be] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) No windows open yet
+2026-12-10 04:47:23.017 Df zcprobe[11709:97be] [com.apple.xpc:connection] [0x600001a6c0f0] activating connection: mach=true listener=false peer=false name=com.apple.analyticsd
+2026-12-10 04:47:23.017 A  zcprobe[11709:97be] (TCC) TCCAccessRequest() IPC
+2026-12-10 04:47:23.017 Df zcprobe[11709:97be] [com.apple.xpc:connection] [0x600001a6c1e0] activating connection: mach=true listener=false peer=false name=com.apple.tccd.system
+2026-12-10 04:47:23.018 Df zcprobe[11709:97c4] [com.apple.CoreAnalytics:client] Received configuration update from daemon (initial)
+2026-12-10 04:47:23.019 Df zcprobe[11709:97be] [com.apple.xpc:connection] [0x600001a6c1e0] invalidated after the last release of the connection object
+2026-12-10 04:47:23.020 Df zcprobe[11709:97be] [com.apple.SkyLight:default] server port 0x00003207, session port 0x00003207
+2026-12-10 04:47:23.027 Df zcprobe[11709:97be] [com.apple.SkyLight:default] New connection 0x1092b main
+2026-12-10 04:47:23.029 Df zcprobe[11709:97be] [com.apple.processmanager:front-35286506] CHECKIN: pid=11709
+2026-12-10 04:47:23.031 Df zcprobe[11709:97be] [com.apple.processmanager:front-35286506] CHECKEDIN: pid=11709 asn=0x0-0x51051 foreground=0
+2026-12-10 04:47:23.031 Df zcprobe[11709:97be] [com.apple.xpc:connection] [0x12c605d70] activating connection: mach=false listener=true peer=false name=(anonymous)
+2026-12-10 04:47:23.031 Df zcprobe[11709:97be] [com.apple.xpc:connection] [0x12c605d70] Channel could not return listener port.
+2026-12-10 04:47:23.032 Df zcprobe[11709:97c3] [com.apple.xpc:connection] [0x12c606920] activating connection: mach=false listener=false peer=true name=com.apple.xpc.anonymous.0x12c605d70.peer[122].0x12c606920
+2026-12-10 04:47:23.032 Df zcprobe[11709:97be] [com.apple.processmanager:front-35286506] FRONTLOGGING: version 1
+2026-12-10 04:47:23.032 Df zcprobe[11709:97be] [com.apple.processmanager:front-35286506] Registered, pid=11709 ASN=0x0,0x51051
+2026-12-10 04:47:23.033 Df zcprobe[11709:97be] [com.apple.xpc:connection] [0x12c605d70] Channel could not return listener port.
+2026-12-10 04:47:23.033 Df zcprobe[11709:97be] [com.apple.processmanager:front-35286506] BringForward: pid=11709 asn=0x0-0x51051 bringForward=0 foreground=0 uiElement=1 launchedByLS=1 modifiersCount=1 allDisabled=0
+2026-12-10 04:47:23.033 Df zcprobe[11709:97be] [com.apple.processmanager:front-35286506] BringFrontModifier: pid=11709 asn=0x0-0x51051 Modifier 0 hideAfter=0 hideOthers=0 dontMakeFrontmost=1 mouseDown=0/0 seed=0/0
+2026-12-10 04:47:23.033 Df zcprobe[11709:97be] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-10 04:47:23.034 Df zcprobe[11709:97c6] [com.apple.xpc:connection] [0x12d806c00] activating connection: mach=true listener=false peer=false name=com.apple.lsd.mapdb
+2026-12-10 04:47:23.034 Df zcprobe[11709:97be] (libMobileGestalt.dylib) No persisted cache on this platform.
+2026-12-10 04:47:23.035 Df zcprobe[11709:97be] (libMobileGestalt.dylib) Could not get size of EAN data (IOConnectCallScalarMethod kAppleNVMeEANGetSize returned 0xE00002E2)
+2026-12-10 04:47:23.035 Df zcprobe[11709:97be] (libMobileGestalt.dylib) Failed to copy 'aptk' from EAN
+2026-12-10 04:47:23.035 Df zcprobe[11709:97be] (libMobileGestalt.dylib) Failed to copy APTicket properties. Falling back to default policy.
+2026-12-10 04:47:23.035 Df zcprobe[11709:97be] (libMobileGestalt.dylib) Creating default MGSysConfigPolicy
+2026-12-10 04:47:23.035 Df zcprobe[11709:97be] (libMobileGestalt.dylib) CFDictionaryRef copySyscfgDictionary(void) enumeration of <private> failed.
+2026-12-10 04:47:23.035 Df zcprobe[11709:97be] (libMobileGestalt.dylib) Failed to find key <private>
+2026-12-10 04:47:23.036 Df zcprobe[11709:97be] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-10 04:47:23.037 Df zcprobe[11709:97be] [com.apple.AppKit:Appearance] Post-registration system appearance: (HLTB: 1)
+2026-12-10 04:47:23.040 Df zcprobe[11709:97be] [com.apple.xpc:connection] [0x12c605d70] Channel could not return listener port.
+2026-12-10 04:47:23.044 Df zcprobe[11709:97be] [com.apple.xpc:connection] [0x12c605d70] Channel could not return listener port.
+2026-12-10 04:47:23.046 Df zcprobe[11709:97be] [com.apple.dt.xctest:Default] Registering for test daemon availability notify post.
+2026-12-10 04:47:23.046 Df zcprobe[11709:97be] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:47:23.047 Df zcprobe[11709:97be] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:47:23.047 Df zcprobe[11709:97be] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:47:23.049 Df zcprobe[11709:97be] [com.apple.xpc:connection] [0x600001a6c1e0] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.appleevents
+2026-12-10 04:47:23.049 Df zcprobe[11709:97be] [com.apple.xpc:connection] [0x12c605d70] Channel could not return listener port.
+2026-12-10 04:47:23.050 Df zcprobe[11709:97be] [com.apple.processmanager:front-35286506] SignalReady: pid=11709 asn=0x0-0x51051
+2026-12-10 04:47:23.050 Df zcprobe[11709:97be] [com.apple.processmanager:front-35286506] SIGNAL: pid=11709 asn=0x0x-0x51051
+2026-12-10 04:47:23.051 A  zcprobe[11709:97be] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-10 04:47:23.052 A  zcprobe[11709:97be] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-10 04:47:23.052 A  zcprobe[11709:97be] (libsystem_info.dylib) Membership API: translate identifier
+2026-12-10 04:47:23.056 Df zcprobe[11709:97be] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-10 04:47:23.056 Df zcprobe[11709:97be] [com.apple.AppKit:StateRestoration] -[NSApplication _reopenWindowsAsNecessaryIncludingRestorableState:withFullFidelity:completionHandler:] shouldRestoreState=1 hasPersistentStateToRestore=0 shouldStillRestoreStateAfterPrompting=0
+2026-12-10 04:47:23.056 Df zcprobe[11709:97be] [com.apple.xpc:connection] [0x600001a682d0] activating connection: mach=true listener=false peer=false name=com.apple.window_proxies
+2026-12-10 04:47:23.056 Df zcprobe[11709:97be] [com.apple.xpc:connection] [0x600001a682d0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-10 04:47:23.058 Df zcprobe[11709:97be] [com.apple.AppKit:AutomaticTermination] void _NSEnableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-10 04:47:23.063 Df zcprobe[11709:97c4] [com.apple.xpc:connection] [0x12c609550] activating connection: mach=true listener=false peer=false name=com.apple.windowmanager.server
+2026-12-10 04:47:23.565 Df zcprobe[11709:97be] [com.apple.CoreAnalytics:client] Entering exit handler.
+2026-12-10 04:47:23.565 Df zcprobe[11709:97be] [com.apple.CoreAnalytics:client] Queueing exit procedure onto XPC queue. Any further messages sent will be discarded. activeSendTransactions=0
+2026-12-10 04:47:23.565 Df zcprobe[11709:97c3] [com.apple.CoreAnalytics:client] Cancelling XPC connection. Any further reply handler invocations will not retry messages
+2026-12-10 04:47:23.565 Df zcprobe[11709:97c3] [com.apple.xpc:connection] [0x600001a6c0f0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-10 04:47:23.565 Df zcprobe[11709:97be] [com.apple.CoreAnalytics:client] Exiting exit handler.
+2026-12-10 04:47:24.914 A  zcprobe[11749:984a] (libsystem_info.dylib) Retrieve User by ID
+2026-12-10 04:47:24.915 Df zcprobe[11749:984a] [com.apple.xpc:connection] [0x6000034ec000] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-10 04:47:24.915 Df zcprobe[11749:984d] [com.apple.xpc:connection] [0x6000034e0000] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent
+2026-12-10 04:47:24.922 Df zcprobe[11749:984a] [com.apple.xpc:connection] [0x6000034e8000] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.launchservicesd
+2026-12-10 04:47:24.923 Df zcprobe[11749:984a] [com.apple.xpc:connection] [0x6000034e00f0] activating connection: mach=true listener=false peer=false name=com.apple.pasteboard.1
+2026-12-10 04:47:24.923 Df zcprobe[11749:984a] [com.apple.xpc:connection] [0x6000034e01e0] activating connection: mach=true listener=false peer=false name=com.apple.distributed_notifications@Uv3
+2026-12-10 04:47:24.926 Df zcprobe[11749:984a] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) No windows open yet
+2026-12-10 04:47:24.927 Df zcprobe[11749:984a] [com.apple.xpc:connection] [0x6000034e80f0] activating connection: mach=true listener=false peer=false name=com.apple.analyticsd
+2026-12-10 04:47:24.927 A  zcprobe[11749:984a] (TCC) TCCAccessRequest() IPC
+2026-12-10 04:47:24.927 Df zcprobe[11749:984a] [com.apple.xpc:connection] [0x6000034e81e0] activating connection: mach=true listener=false peer=false name=com.apple.tccd.system
+2026-12-10 04:47:24.928 Df zcprobe[11749:984e] [com.apple.CoreAnalytics:client] Received configuration update from daemon (initial)
+2026-12-10 04:47:24.930 Df zcprobe[11749:984a] [com.apple.xpc:connection] [0x6000034e81e0] invalidated after the last release of the connection object
+2026-12-10 04:47:24.931 Df zcprobe[11749:984a] [com.apple.SkyLight:default] server port 0x00003007, session port 0x00003007
+2026-12-10 04:47:24.943 Df zcprobe[11749:984a] [com.apple.SkyLight:default] New connection 0x10933 main
+2026-12-10 04:47:24.948 Df zcprobe[11749:984a] [com.apple.processmanager:front-35286506] CHECKIN: pid=11749
+2026-12-10 04:47:24.952 Df zcprobe[11749:984a] [com.apple.processmanager:front-35286506] CHECKEDIN: pid=11749 asn=0x0-0x52052 foreground=0
+2026-12-10 04:47:24.952 Df zcprobe[11749:984a] [com.apple.xpc:connection] [0x136804510] activating connection: mach=false listener=true peer=false name=(anonymous)
+2026-12-10 04:47:24.952 Df zcprobe[11749:984a] [com.apple.xpc:connection] [0x136804510] Channel could not return listener port.
+2026-12-10 04:47:24.953 Df zcprobe[11749:984e] [com.apple.xpc:connection] [0x136804cb0] activating connection: mach=false listener=false peer=true name=com.apple.xpc.anonymous.0x136804510.peer[122].0x136804cb0
+2026-12-10 04:47:24.953 Df zcprobe[11749:984a] [com.apple.processmanager:front-35286506] FRONTLOGGING: version 1
+2026-12-10 04:47:24.953 Df zcprobe[11749:984a] [com.apple.processmanager:front-35286506] Registered, pid=11749 ASN=0x0,0x52052
+2026-12-10 04:47:24.954 Df zcprobe[11749:984a] [com.apple.xpc:connection] [0x136804510] Channel could not return listener port.
+2026-12-10 04:47:24.954 Df zcprobe[11749:984e] [com.apple.xpc:connection] [0x135605720] activating connection: mach=true listener=false peer=false name=com.apple.lsd.mapdb
+2026-12-10 04:47:24.954 Df zcprobe[11749:984a] [com.apple.processmanager:front-35286506] BringForward: pid=11749 asn=0x0-0x52052 bringForward=0 foreground=0 uiElement=1 launchedByLS=1 modifiersCount=1 allDisabled=0
+2026-12-10 04:47:24.954 Df zcprobe[11749:984a] [com.apple.processmanager:front-35286506] BringFrontModifier: pid=11749 asn=0x0-0x52052 Modifier 0 hideAfter=0 hideOthers=0 dontMakeFrontmost=1 mouseDown=0/0 seed=0/0
+2026-12-10 04:47:24.955 Df zcprobe[11749:984a] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-10 04:47:24.957 Df zcprobe[11749:984a] (libMobileGestalt.dylib) No persisted cache on this platform.
+2026-12-10 04:47:24.958 Df zcprobe[11749:984a] (libMobileGestalt.dylib) Could not get size of EAN data (IOConnectCallScalarMethod kAppleNVMeEANGetSize returned 0xE00002E2)
+2026-12-10 04:47:24.958 Df zcprobe[11749:984a] (libMobileGestalt.dylib) Failed to copy 'aptk' from EAN
+2026-12-10 04:47:24.958 Df zcprobe[11749:984a] (libMobileGestalt.dylib) Failed to copy APTicket properties. Falling back to default policy.
+2026-12-10 04:47:24.958 Df zcprobe[11749:984a] (libMobileGestalt.dylib) Creating default MGSysConfigPolicy
+2026-12-10 04:47:24.958 Df zcprobe[11749:984a] (libMobileGestalt.dylib) CFDictionaryRef copySyscfgDictionary(void) enumeration of <private> failed.
+2026-12-10 04:47:24.958 Df zcprobe[11749:984a] (libMobileGestalt.dylib) Failed to find key <private>
+2026-12-10 04:47:24.959 Df zcprobe[11749:984a] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-10 04:47:24.960 Df zcprobe[11749:984a] [com.apple.AppKit:Appearance] Post-registration system appearance: (HLTB: 1)
+2026-12-10 04:47:24.963 Df zcprobe[11749:984a] [com.apple.xpc:connection] [0x136804510] Channel could not return listener port.
+2026-12-10 04:47:24.966 Df zcprobe[11749:984a] [com.apple.xpc:connection] [0x136804510] Channel could not return listener port.
+2026-12-10 04:47:24.969 Df zcprobe[11749:984a] [com.apple.dt.xctest:Default] Registering for test daemon availability notify post.
+2026-12-10 04:47:24.969 Df zcprobe[11749:984a] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:47:24.969 Df zcprobe[11749:984a] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:47:24.969 Df zcprobe[11749:984a] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:47:24.972 Df zcprobe[11749:984a] [com.apple.xpc:connection] [0x6000034ec2d0] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.appleevents
+2026-12-10 04:47:24.972 Df zcprobe[11749:984a] [com.apple.xpc:connection] [0x136804510] Channel could not return listener port.
+2026-12-10 04:47:24.973 Df zcprobe[11749:984a] [com.apple.processmanager:front-35286506] SignalReady: pid=11749 asn=0x0-0x52052
+2026-12-10 04:47:24.973 Df zcprobe[11749:984a] [com.apple.processmanager:front-35286506] SIGNAL: pid=11749 asn=0x0x-0x52052
+2026-12-10 04:47:24.975 A  zcprobe[11749:984a] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-10 04:47:24.975 A  zcprobe[11749:984a] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-10 04:47:24.977 A  zcprobe[11749:984a] (libsystem_info.dylib) Membership API: translate identifier
+2026-12-10 04:47:24.982 Df zcprobe[11749:984a] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-10 04:47:24.982 Df zcprobe[11749:984a] [com.apple.AppKit:StateRestoration] -[NSApplication _reopenWindowsAsNecessaryIncludingRestorableState:withFullFidelity:completionHandler:] shouldRestoreState=1 hasPersistentStateToRestore=0 shouldStillRestoreStateAfterPrompting=0
+2026-12-10 04:47:24.982 Df zcprobe[11749:984a] [com.apple.xpc:connection] [0x6000034e81e0] activating connection: mach=true listener=false peer=false name=com.apple.window_proxies
+2026-12-10 04:47:24.982 Df zcprobe[11749:984a] [com.apple.xpc:connection] [0x6000034e81e0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-10 04:47:24.983 Df zcprobe[11749:984a] [com.apple.AppKit:AutomaticTermination] void _NSEnableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-10 04:47:24.986 Df zcprobe[11749:984e] [com.apple.xpc:connection] [0x6000034e02d0] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.quarantine-resolver
+2026-12-10 04:47:24.989 Df zcprobe[11749:984d] [com.apple.xpc:connection] [0x13560ab40] activating connection: mach=true listener=false peer=false name=com.apple.windowmanager.server
+2026-12-10 04:47:25.199 Df zcprobe[11749:984a] [com.apple.CoreAnalytics:client] Entering exit handler.
+2026-12-10 04:47:25.199 Df zcprobe[11749:984a] [com.apple.CoreAnalytics:client] Queueing exit procedure onto XPC queue. Any further messages sent will be discarded. activeSendTransactions=0
+2026-12-10 04:47:25.199 Df zcprobe[11749:984f] [com.apple.CoreAnalytics:client] Cancelling XPC connection. Any further reply handler invocations will not retry messages
+2026-12-10 04:47:25.199 Df zcprobe[11749:984f] [com.apple.xpc:connection] [0x6000034e80f0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-10 04:47:25.199 Df zcprobe[11749:984a] [com.apple.CoreAnalytics:client] Exiting exit handler.
+2026-12-10 04:47:28.001 A  zcprobe[11943:9b20] (libsystem_info.dylib) Retrieve User by ID
+2026-12-10 04:47:28.001 Df zcprobe[11943:9b20] [com.apple.xpc:connection] [0x60000398c000] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-10 04:47:28.002 Df zcprobe[11943:9b21] [com.apple.xpc:connection] [0x60000398c0f0] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent
+2026-12-10 04:47:28.003 Df zcprobe[11943:9b20] [com.apple.xpc:connection] [0x60000398c1e0] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.launchservicesd
+2026-12-10 04:47:28.003 Df zcprobe[11943:9b20] [com.apple.xpc:connection] [0x60000398c2d0] activating connection: mach=true listener=false peer=false name=com.apple.pasteboard.1
+2026-12-10 04:47:28.004 Df zcprobe[11943:9b20] [com.apple.xpc:connection] [0x600003988000] activating connection: mach=true listener=false peer=false name=com.apple.distributed_notifications@Uv3
+2026-12-10 04:47:28.006 Df zcprobe[11943:9b20] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) No windows open yet
+2026-12-10 04:47:28.006 Df zcprobe[11943:9b20] [com.apple.xpc:connection] [0x6000039880f0] activating connection: mach=true listener=false peer=false name=com.apple.analyticsd
+2026-12-10 04:47:28.007 A  zcprobe[11943:9b20] (TCC) TCCAccessRequest() IPC
+2026-12-10 04:47:28.008 Df zcprobe[11943:9b20] [com.apple.xpc:connection] [0x6000039881e0] activating connection: mach=true listener=false peer=false name=com.apple.tccd.system
+2026-12-10 04:47:28.013 Df zcprobe[11943:9b20] [com.apple.xpc:connection] [0x6000039881e0] invalidated after the last release of the connection object
+2026-12-10 04:47:28.014 Df zcprobe[11943:9b20] [com.apple.SkyLight:default] server port 0x00003103, session port 0x00003103
+2026-12-10 04:47:28.019 Df zcprobe[11943:9b20] [com.apple.SkyLight:default] New connection 0x1ddaf main
+2026-12-10 04:47:28.021 Df zcprobe[11943:9b20] [com.apple.processmanager:front-35286506] CHECKIN: pid=11943
+2026-12-10 04:47:28.024 Df zcprobe[11943:9b20] [com.apple.processmanager:front-35286506] CHECKEDIN: pid=11943 asn=0x0-0x55055 foreground=0
+2026-12-10 04:47:28.024 Df zcprobe[11943:9b20] [com.apple.xpc:connection] [0x12d805210] activating connection: mach=false listener=true peer=false name=(anonymous)
+2026-12-10 04:47:28.024 Df zcprobe[11943:9b20] [com.apple.xpc:connection] [0x12d805210] Channel could not return listener port.
+2026-12-10 04:47:28.025 Df zcprobe[11943:9b22] [com.apple.xpc:connection] [0x12bf07310] activating connection: mach=false listener=false peer=true name=com.apple.xpc.anonymous.0x12d805210.peer[122].0x12bf07310
+2026-12-10 04:47:28.025 Df zcprobe[11943:9b20] [com.apple.processmanager:front-35286506] FRONTLOGGING: version 1
+2026-12-10 04:47:28.025 Df zcprobe[11943:9b20] [com.apple.processmanager:front-35286506] Registered, pid=11943 ASN=0x0,0x55055
+2026-12-10 04:47:28.026 Df zcprobe[11943:9b20] [com.apple.xpc:connection] [0x12d805210] Channel could not return listener port.
+2026-12-10 04:47:28.027 Df zcprobe[11943:9b20] [com.apple.processmanager:front-35286506] BringForward: pid=11943 asn=0x0-0x55055 bringForward=0 foreground=0 uiElement=1 launchedByLS=1 modifiersCount=1 allDisabled=0
+2026-12-10 04:47:28.027 Df zcprobe[11943:9b20] [com.apple.processmanager:front-35286506] BringFrontModifier: pid=11943 asn=0x0-0x55055 Modifier 0 hideAfter=0 hideOthers=0 dontMakeFrontmost=1 mouseDown=0/0 seed=0/0
+2026-12-10 04:47:28.028 Df zcprobe[11943:9b20] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-10 04:47:28.030 Df zcprobe[11943:9b22] [com.apple.xpc:connection] [0x12be07300] activating connection: mach=true listener=false peer=false name=com.apple.lsd.mapdb
+2026-12-10 04:47:28.030 Df zcprobe[11943:9b20] (libMobileGestalt.dylib) No persisted cache on this platform.
+2026-12-10 04:47:28.031 Df zcprobe[11943:9b20] (libMobileGestalt.dylib) Could not get size of EAN data (IOConnectCallScalarMethod kAppleNVMeEANGetSize returned 0xE00002E2)
+2026-12-10 04:47:28.031 Df zcprobe[11943:9b20] (libMobileGestalt.dylib) Failed to copy 'aptk' from EAN
+2026-12-10 04:47:28.031 Df zcprobe[11943:9b20] (libMobileGestalt.dylib) Failed to copy APTicket properties. Falling back to default policy.
+2026-12-10 04:47:28.031 Df zcprobe[11943:9b20] (libMobileGestalt.dylib) Creating default MGSysConfigPolicy
+2026-12-10 04:47:28.031 Df zcprobe[11943:9b20] (libMobileGestalt.dylib) CFDictionaryRef copySyscfgDictionary(void) enumeration of <private> failed.
+2026-12-10 04:47:28.031 Df zcprobe[11943:9b20] (libMobileGestalt.dylib) Failed to find key <private>
+2026-12-10 04:47:28.033 Df zcprobe[11943:9b20] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-10 04:47:28.034 Df zcprobe[11943:9b20] [com.apple.AppKit:Appearance] Post-registration system appearance: (HLTB: 1)
+2026-12-10 04:47:28.041 Df zcprobe[11943:9b20] [com.apple.xpc:connection] [0x12d805210] Channel could not return listener port.
+2026-12-10 04:47:28.047 Df zcprobe[11943:9b20] [com.apple.xpc:connection] [0x12d805210] Channel could not return listener port.
+2026-12-10 04:47:28.053 Df zcprobe[11943:9b20] [com.apple.dt.xctest:Default] Registering for test daemon availability notify post.
+2026-12-10 04:47:28.053 Df zcprobe[11943:9b20] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:47:28.053 Df zcprobe[11943:9b20] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:47:28.053 Df zcprobe[11943:9b20] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:47:28.057 Df zcprobe[11943:9b20] [com.apple.xpc:connection] [0x6000039882d0] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.appleevents
+2026-12-10 04:47:28.058 Df zcprobe[11943:9b20] [com.apple.xpc:connection] [0x12d805210] Channel could not return listener port.
+2026-12-10 04:47:28.058 Df zcprobe[11943:9b20] [com.apple.processmanager:front-35286506] SignalReady: pid=11943 asn=0x0-0x55055
+2026-12-10 04:47:28.059 Df zcprobe[11943:9b20] [com.apple.processmanager:front-35286506] SIGNAL: pid=11943 asn=0x0x-0x55055
+2026-12-10 04:47:28.061 A  zcprobe[11943:9b20] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-10 04:47:28.061 A  zcprobe[11943:9b20] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-10 04:47:28.064 A  zcprobe[11943:9b20] (libsystem_info.dylib) Membership API: translate identifier
+2026-12-10 04:47:28.072 Df zcprobe[11943:9b20] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-10 04:47:28.072 Df zcprobe[11943:9b20] [com.apple.AppKit:StateRestoration] -[NSApplication _reopenWindowsAsNecessaryIncludingRestorableState:withFullFidelity:completionHandler:] shouldRestoreState=1 hasPersistentStateToRestore=0 shouldStillRestoreStateAfterPrompting=0
+2026-12-10 04:47:28.072 Df zcprobe[11943:9b20] [com.apple.xpc:connection] [0x6000039840f0] activating connection: mach=true listener=false peer=false name=com.apple.window_proxies
+2026-12-10 04:47:28.072 Df zcprobe[11943:9b20] [com.apple.xpc:connection] [0x6000039840f0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-10 04:47:28.073 Df zcprobe[11943:9b20] [com.apple.AppKit:AutomaticTermination] void _NSEnableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-10 04:47:28.076 Df zcprobe[11943:9b22] [com.apple.xpc:connection] [0x12be0b9d0] activating connection: mach=true listener=false peer=false name=com.apple.windowmanager.server
+2026-12-10 04:47:28.115 Df zcprobe[11943:9b21] [com.apple.CoreAnalytics:client] Received configuration update from daemon (initial)
+2026-12-10 04:47:28.377 Df zcprobe[11943:9b20] [com.apple.CoreAnalytics:client] Entering exit handler.
+2026-12-10 04:47:28.377 Df zcprobe[11943:9b20] [com.apple.CoreAnalytics:client] Queueing exit procedure onto XPC queue. Any further messages sent will be discarded. activeSendTransactions=0
+2026-12-10 04:47:28.377 Df zcprobe[11943:9b21] [com.apple.CoreAnalytics:client] Cancelling XPC connection. Any further reply handler invocations will not retry messages
+2026-12-10 04:47:28.377 Df zcprobe[11943:9b21] [com.apple.xpc:connection] [0x6000039880f0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-10 04:47:28.377 Df zcprobe[11943:9b20] [com.apple.CoreAnalytics:client] Exiting exit handler.
+2026-12-10 04:47:28.968 A  zcprobe[12018:9bc9] (libsystem_info.dylib) Retrieve User by ID
+2026-12-10 04:47:28.970 Df zcprobe[12018:9bc9] [com.apple.xpc:connection] [0x600002400000] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-10 04:47:28.970 Df zcprobe[12018:9bcc] [com.apple.xpc:connection] [0x6000024000f0] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent
+2026-12-10 04:47:28.972 Df zcprobe[12018:9bc9] [com.apple.xpc:connection] [0x600002408000] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.launchservicesd
+2026-12-10 04:47:28.972 Df zcprobe[12018:9bc9] [com.apple.xpc:connection] [0x6000024001e0] activating connection: mach=true listener=false peer=false name=com.apple.pasteboard.1
+2026-12-10 04:47:28.973 Df zcprobe[12018:9bc9] [com.apple.xpc:connection] [0x6000024080f0] activating connection: mach=true listener=false peer=false name=com.apple.distributed_notifications@Uv3
+2026-12-10 04:47:28.975 Df zcprobe[12018:9bc9] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) No windows open yet
+2026-12-10 04:47:28.975 Df zcprobe[12018:9bc9] [com.apple.xpc:connection] [0x6000024081e0] activating connection: mach=true listener=false peer=false name=com.apple.analyticsd
+2026-12-10 04:47:28.976 A  zcprobe[12018:9bc9] (TCC) TCCAccessRequest() IPC
+2026-12-10 04:47:28.976 Df zcprobe[12018:9bc9] [com.apple.xpc:connection] [0x600002404000] activating connection: mach=true listener=false peer=false name=com.apple.tccd.system
+2026-12-10 04:47:28.977 Df zcprobe[12018:9bcd] [com.apple.CoreAnalytics:client] Received configuration update from daemon (initial)
+2026-12-10 04:47:28.979 Df zcprobe[12018:9bc9] [com.apple.xpc:connection] [0x600002404000] invalidated after the last release of the connection object
+2026-12-10 04:47:28.979 Df zcprobe[12018:9bc9] [com.apple.SkyLight:default] server port 0x00003107, session port 0x00003107
+2026-12-10 04:47:28.984 Df zcprobe[12018:9bc9] [com.apple.SkyLight:default] New connection 0x33d7 main
+2026-12-10 04:47:28.989 Df zcprobe[12018:9bc9] [com.apple.processmanager:front-35286506] CHECKIN: pid=12018
+2026-12-10 04:47:28.992 Df zcprobe[12018:9bc9] [com.apple.processmanager:front-35286506] CHECKEDIN: pid=12018 asn=0x0-0x56056 foreground=0
+2026-12-10 04:47:28.992 Df zcprobe[12018:9bc9] [com.apple.xpc:connection] [0x11e6076d0] activating connection: mach=false listener=true peer=false name=(anonymous)
+2026-12-10 04:47:28.992 Df zcprobe[12018:9bc9] [com.apple.xpc:connection] [0x11e6076d0] Channel could not return listener port.
+2026-12-10 04:47:28.992 Df zcprobe[12018:9bcc] [com.apple.xpc:connection] [0x11f807910] activating connection: mach=false listener=false peer=true name=com.apple.xpc.anonymous.0x11e6076d0.peer[122].0x11f807910
+2026-12-10 04:47:28.993 Df zcprobe[12018:9bc9] [com.apple.processmanager:front-35286506] FRONTLOGGING: version 1
+2026-12-10 04:47:28.993 Df zcprobe[12018:9bc9] [com.apple.processmanager:front-35286506] Registered, pid=12018 ASN=0x0,0x56056
+2026-12-10 04:47:28.994 Df zcprobe[12018:9bcc] [com.apple.xpc:connection] [0x11e705080] activating connection: mach=true listener=false peer=false name=com.apple.lsd.mapdb
+2026-12-10 04:47:28.994 Df zcprobe[12018:9bc9] [com.apple.xpc:connection] [0x11e6076d0] Channel could not return listener port.
+2026-12-10 04:47:28.994 Df zcprobe[12018:9bc9] [com.apple.processmanager:front-35286506] BringForward: pid=12018 asn=0x0-0x56056 bringForward=0 foreground=0 uiElement=1 launchedByLS=1 modifiersCount=1 allDisabled=0
+2026-12-10 04:47:28.994 Df zcprobe[12018:9bc9] [com.apple.processmanager:front-35286506] BringFrontModifier: pid=12018 asn=0x0-0x56056 Modifier 0 hideAfter=0 hideOthers=0 dontMakeFrontmost=1 mouseDown=0/0 seed=0/0
+2026-12-10 04:47:28.994 Df zcprobe[12018:9bc9] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-10 04:47:28.995 Df zcprobe[12018:9bc9] (libMobileGestalt.dylib) No persisted cache on this platform.
+2026-12-10 04:47:28.996 Df zcprobe[12018:9bc9] (libMobileGestalt.dylib) Could not get size of EAN data (IOConnectCallScalarMethod kAppleNVMeEANGetSize returned 0xE00002E2)
+2026-12-10 04:47:28.996 Df zcprobe[12018:9bc9] (libMobileGestalt.dylib) Failed to copy 'aptk' from EAN
+2026-12-10 04:47:28.996 Df zcprobe[12018:9bc9] (libMobileGestalt.dylib) Failed to copy APTicket properties. Falling back to default policy.
+2026-12-10 04:47:28.996 Df zcprobe[12018:9bc9] (libMobileGestalt.dylib) Creating default MGSysConfigPolicy
+2026-12-10 04:47:28.996 Df zcprobe[12018:9bc9] (libMobileGestalt.dylib) CFDictionaryRef copySyscfgDictionary(void) enumeration of <private> failed.
+2026-12-10 04:47:28.996 Df zcprobe[12018:9bc9] (libMobileGestalt.dylib) Failed to find key <private>
+2026-12-10 04:47:28.997 Df zcprobe[12018:9bc9] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-10 04:47:28.998 Df zcprobe[12018:9bc9] [com.apple.AppKit:Appearance] Post-registration system appearance: (HLTB: 1)
+2026-12-10 04:47:29.001 Df zcprobe[12018:9bc9] [com.apple.xpc:connection] [0x11e6076d0] Channel could not return listener port.
+2026-12-10 04:47:29.009 Df zcprobe[12018:9bc9] [com.apple.xpc:connection] [0x11e6076d0] Channel could not return listener port.
+2026-12-10 04:47:29.012 Df zcprobe[12018:9bc9] [com.apple.dt.xctest:Default] Registering for test daemon availability notify post.
+2026-12-10 04:47:29.012 Df zcprobe[12018:9bc9] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:47:29.012 Df zcprobe[12018:9bc9] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:47:29.012 Df zcprobe[12018:9bc9] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:47:29.014 Df zcprobe[12018:9bc9] [com.apple.xpc:connection] [0x6000024040f0] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.appleevents
+2026-12-10 04:47:29.015 Df zcprobe[12018:9bc9] [com.apple.xpc:connection] [0x11e6076d0] Channel could not return listener port.
+2026-12-10 04:47:29.015 Df zcprobe[12018:9bc9] [com.apple.processmanager:front-35286506] SignalReady: pid=12018 asn=0x0-0x56056
+2026-12-10 04:47:29.016 Df zcprobe[12018:9bc9] [com.apple.processmanager:front-35286506] SIGNAL: pid=12018 asn=0x0x-0x56056
+2026-12-10 04:47:29.017 A  zcprobe[12018:9bc9] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-10 04:47:29.017 A  zcprobe[12018:9bc9] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-10 04:47:29.018 A  zcprobe[12018:9bc9] (libsystem_info.dylib) Membership API: translate identifier
+2026-12-10 04:47:29.024 Df zcprobe[12018:9bc9] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-10 04:47:29.024 Df zcprobe[12018:9bc9] [com.apple.AppKit:StateRestoration] -[NSApplication _reopenWindowsAsNecessaryIncludingRestorableState:withFullFidelity:completionHandler:] shouldRestoreState=1 hasPersistentStateToRestore=0 shouldStillRestoreStateAfterPrompting=0
+2026-12-10 04:47:29.024 Df zcprobe[12018:9bc9] [com.apple.xpc:connection] [0x6000024003c0] activating connection: mach=true listener=false peer=false name=com.apple.window_proxies
+2026-12-10 04:47:29.024 Df zcprobe[12018:9bc9] [com.apple.xpc:connection] [0x6000024003c0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-10 04:47:29.025 Df zcprobe[12018:9bc9] [com.apple.AppKit:AutomaticTermination] void _NSEnableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-10 04:47:29.027 Df zcprobe[12018:9bcc] [com.apple.xpc:connection] [0x6000024003c0] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.quarantine-resolver
+2026-12-10 04:47:29.028 Df zcprobe[12018:9bce] [com.apple.xpc:connection] [0x11f80b890] activating connection: mach=true listener=false peer=false name=com.apple.windowmanager.server
+2026-12-10 04:47:29.224 Df zcprobe[12018:9bc9] [com.apple.CoreAnalytics:client] Entering exit handler.
+2026-12-10 04:47:29.224 Df zcprobe[12018:9bc9] [com.apple.CoreAnalytics:client] Queueing exit procedure onto XPC queue. Any further messages sent will be discarded. activeSendTransactions=0
+2026-12-10 04:47:29.224 Df zcprobe[12018:9bce] [com.apple.CoreAnalytics:client] Cancelling XPC connection. Any further reply handler invocations will not retry messages
+2026-12-10 04:47:29.224 Df zcprobe[12018:9bce] [com.apple.xpc:connection] [0x6000024081e0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-10 04:47:29.224 Df zcprobe[12018:9bc9] [com.apple.CoreAnalytics:client] Exiting exit handler.
+2026-12-10 04:47:31.646 A  zcprobe[12048:9d20] (libsystem_info.dylib) Retrieve User by ID
+2026-12-10 04:47:31.647 Df zcprobe[12048:9d20] [com.apple.xpc:connection] [0x6000030c0000] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-10 04:47:31.647 Df zcprobe[12048:9d23] [com.apple.xpc:connection] [0x6000030c00f0] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent
+2026-12-10 04:47:31.649 Df zcprobe[12048:9d20] [com.apple.xpc:connection] [0x6000030cc000] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.launchservicesd
+2026-12-10 04:47:31.650 Df zcprobe[12048:9d20] [com.apple.xpc:connection] [0x6000030cc0f0] activating connection: mach=true listener=false peer=false name=com.apple.pasteboard.1
+2026-12-10 04:47:31.650 Df zcprobe[12048:9d20] [com.apple.xpc:connection] [0x6000030c4000] activating connection: mach=true listener=false peer=false name=com.apple.distributed_notifications@Uv3
+2026-12-10 04:47:31.652 Df zcprobe[12048:9d20] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) No windows open yet
+2026-12-10 04:47:31.652 Df zcprobe[12048:9d20] [com.apple.xpc:connection] [0x6000030c40f0] activating connection: mach=true listener=false peer=false name=com.apple.analyticsd
+2026-12-10 04:47:31.653 A  zcprobe[12048:9d20] (TCC) TCCAccessRequest() IPC
+2026-12-10 04:47:31.653 Df zcprobe[12048:9d20] [com.apple.xpc:connection] [0x6000030cc1e0] activating connection: mach=true listener=false peer=false name=com.apple.tccd.system
+2026-12-10 04:47:31.654 Df zcprobe[12048:9d24] [com.apple.CoreAnalytics:client] Received configuration update from daemon (initial)
+2026-12-10 04:47:31.656 Df zcprobe[12048:9d20] [com.apple.xpc:connection] [0x6000030cc1e0] invalidated after the last release of the connection object
+2026-12-10 04:47:31.656 Df zcprobe[12048:9d20] [com.apple.SkyLight:default] server port 0x00002f07, session port 0x00002f07
+2026-12-10 04:47:31.663 Df zcprobe[12048:9d20] [com.apple.SkyLight:default] New connection 0x3a4a7 main
+2026-12-10 04:47:31.666 Df zcprobe[12048:9d20] [com.apple.processmanager:front-35286506] CHECKIN: pid=12048
+2026-12-10 04:47:31.668 Df zcprobe[12048:9d20] [com.apple.processmanager:front-35286506] CHECKEDIN: pid=12048 asn=0x0-0x59059 foreground=0
+2026-12-10 04:47:31.669 Df zcprobe[12048:9d20] [com.apple.xpc:connection] [0x14d707310] activating connection: mach=false listener=true peer=false name=(anonymous)
+2026-12-10 04:47:31.669 Df zcprobe[12048:9d20] [com.apple.xpc:connection] [0x14d707310] Channel could not return listener port.
+2026-12-10 04:47:31.670 Df zcprobe[12048:9d23] [com.apple.xpc:connection] [0x14e804b90] activating connection: mach=false listener=false peer=true name=com.apple.xpc.anonymous.0x14d707310.peer[122].0x14e804b90
+2026-12-10 04:47:31.670 Df zcprobe[12048:9d20] [com.apple.processmanager:front-35286506] FRONTLOGGING: version 1
+2026-12-10 04:47:31.670 Df zcprobe[12048:9d20] [com.apple.processmanager:front-35286506] Registered, pid=12048 ASN=0x0,0x59059
+2026-12-10 04:47:31.671 Df zcprobe[12048:9d20] [com.apple.xpc:connection] [0x14d707310] Channel could not return listener port.
+2026-12-10 04:47:31.672 Df zcprobe[12048:9d20] [com.apple.processmanager:front-35286506] BringForward: pid=12048 asn=0x0-0x59059 bringForward=0 foreground=0 uiElement=1 launchedByLS=1 modifiersCount=1 allDisabled=0
+2026-12-10 04:47:31.672 Df zcprobe[12048:9d20] [com.apple.processmanager:front-35286506] BringFrontModifier: pid=12048 asn=0x0-0x59059 Modifier 0 hideAfter=0 hideOthers=0 dontMakeFrontmost=1 mouseDown=0/0 seed=0/0
+2026-12-10 04:47:31.672 Df zcprobe[12048:9d23] [com.apple.xpc:connection] [0x14e804ea0] activating connection: mach=true listener=false peer=false name=com.apple.lsd.mapdb
+2026-12-10 04:47:31.673 Df zcprobe[12048:9d20] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-10 04:47:31.674 Df zcprobe[12048:9d20] (libMobileGestalt.dylib) No persisted cache on this platform.
+2026-12-10 04:47:31.675 Df zcprobe[12048:9d20] (libMobileGestalt.dylib) Could not get size of EAN data (IOConnectCallScalarMethod kAppleNVMeEANGetSize returned 0xE00002E2)
+2026-12-10 04:47:31.675 Df zcprobe[12048:9d20] (libMobileGestalt.dylib) Failed to copy 'aptk' from EAN
+2026-12-10 04:47:31.675 Df zcprobe[12048:9d20] (libMobileGestalt.dylib) Failed to copy APTicket properties. Falling back to default policy.
+2026-12-10 04:47:31.675 Df zcprobe[12048:9d20] (libMobileGestalt.dylib) Creating default MGSysConfigPolicy
+2026-12-10 04:47:31.675 Df zcprobe[12048:9d20] (libMobileGestalt.dylib) CFDictionaryRef copySyscfgDictionary(void) enumeration of <private> failed.
+2026-12-10 04:47:31.675 Df zcprobe[12048:9d20] (libMobileGestalt.dylib) Failed to find key <private>
+2026-12-10 04:47:31.676 Df zcprobe[12048:9d20] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-10 04:47:31.677 Df zcprobe[12048:9d20] [com.apple.AppKit:Appearance] Post-registration system appearance: (HLTB: 1)
+2026-12-10 04:47:31.681 Df zcprobe[12048:9d20] [com.apple.xpc:connection] [0x14d707310] Channel could not return listener port.
+2026-12-10 04:47:31.684 Df zcprobe[12048:9d20] [com.apple.xpc:connection] [0x14d707310] Channel could not return listener port.
+2026-12-10 04:47:31.688 Df zcprobe[12048:9d20] [com.apple.dt.xctest:Default] Registering for test daemon availability notify post.
+2026-12-10 04:47:31.688 Df zcprobe[12048:9d20] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:47:31.688 Df zcprobe[12048:9d20] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:47:31.688 Df zcprobe[12048:9d20] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:47:31.692 Df zcprobe[12048:9d20] [com.apple.xpc:connection] [0x6000030cc2d0] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.appleevents
+2026-12-10 04:47:31.693 Df zcprobe[12048:9d20] [com.apple.xpc:connection] [0x14d707310] Channel could not return listener port.
+2026-12-10 04:47:31.694 Df zcprobe[12048:9d20] [com.apple.processmanager:front-35286506] SignalReady: pid=12048 asn=0x0-0x59059
+2026-12-10 04:47:31.695 Df zcprobe[12048:9d20] [com.apple.processmanager:front-35286506] SIGNAL: pid=12048 asn=0x0x-0x59059
+2026-12-10 04:47:31.696 A  zcprobe[12048:9d20] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-10 04:47:31.696 A  zcprobe[12048:9d20] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-10 04:47:31.697 A  zcprobe[12048:9d20] (libsystem_info.dylib) Membership API: translate identifier
+2026-12-10 04:47:31.702 Df zcprobe[12048:9d20] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-10 04:47:31.702 Df zcprobe[12048:9d20] [com.apple.AppKit:StateRestoration] -[NSApplication _reopenWindowsAsNecessaryIncludingRestorableState:withFullFidelity:completionHandler:] shouldRestoreState=1 hasPersistentStateToRestore=0 shouldStillRestoreStateAfterPrompting=0
+2026-12-10 04:47:31.702 Df zcprobe[12048:9d20] [com.apple.xpc:connection] [0x6000030c01e0] activating connection: mach=true listener=false peer=false name=com.apple.window_proxies
+2026-12-10 04:47:31.702 Df zcprobe[12048:9d20] [com.apple.xpc:connection] [0x6000030c01e0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-10 04:47:31.703 Df zcprobe[12048:9d20] [com.apple.AppKit:AutomaticTermination] void _NSEnableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-10 04:47:31.709 Df zcprobe[12048:9d25] [com.apple.xpc:connection] [0x14d60a910] activating connection: mach=true listener=false peer=false name=com.apple.windowmanager.server
+2026-12-10 04:47:31.909 Df zcprobe[12048:9d20] [com.apple.CoreAnalytics:client] Entering exit handler.
+2026-12-10 04:47:31.909 Df zcprobe[12048:9d20] [com.apple.CoreAnalytics:client] Queueing exit procedure onto XPC queue. Any further messages sent will be discarded. activeSendTransactions=0
+2026-12-10 04:47:31.909 Df zcprobe[12048:9d23] [com.apple.CoreAnalytics:client] Cancelling XPC connection. Any further reply handler invocations will not retry messages
+2026-12-10 04:47:31.909 Df zcprobe[12048:9d23] [com.apple.xpc:connection] [0x6000030c40f0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-10 04:47:31.909 Df zcprobe[12048:9d20] [com.apple.CoreAnalytics:client] Exiting exit handler.
+2026-12-10 04:47:32.570 A  zcprobe[12075:9d75] (libsystem_info.dylib) Retrieve User by ID
+2026-12-10 04:47:32.570 Df zcprobe[12075:9d75] [com.apple.xpc:connection] [0x600000128000] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-10 04:47:32.570 Df zcprobe[12075:9d78] [com.apple.xpc:connection] [0x6000001280f0] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent
+2026-12-10 04:47:32.572 Df zcprobe[12075:9d75] [com.apple.xpc:connection] [0x600000120000] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.launchservicesd
+2026-12-10 04:47:32.573 Df zcprobe[12075:9d75] [com.apple.xpc:connection] [0x6000001281e0] activating connection: mach=true listener=false peer=false name=com.apple.pasteboard.1
+2026-12-10 04:47:32.573 Df zcprobe[12075:9d75] [com.apple.xpc:connection] [0x600000124000] activating connection: mach=true listener=false peer=false name=com.apple.distributed_notifications@Uv3
+2026-12-10 04:47:32.577 Df zcprobe[12075:9d75] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) No windows open yet
+2026-12-10 04:47:32.577 Df zcprobe[12075:9d75] [com.apple.xpc:connection] [0x6000001200f0] activating connection: mach=true listener=false peer=false name=com.apple.analyticsd
+2026-12-10 04:47:32.578 A  zcprobe[12075:9d75] (TCC) TCCAccessRequest() IPC
+2026-12-10 04:47:32.578 Df zcprobe[12075:9d75] [com.apple.xpc:connection] [0x6000001201e0] activating connection: mach=true listener=false peer=false name=com.apple.tccd.system
+2026-12-10 04:47:32.580 Df zcprobe[12075:9d78] [com.apple.CoreAnalytics:client] Received configuration update from daemon (initial)
+2026-12-10 04:47:32.580 Df zcprobe[12075:9d75] [com.apple.xpc:connection] [0x6000001201e0] invalidated after the last release of the connection object
+2026-12-10 04:47:32.580 Df zcprobe[12075:9d75] [com.apple.SkyLight:default] server port 0x00003007, session port 0x00003007
+2026-12-10 04:47:32.589 Df zcprobe[12075:9d75] [com.apple.SkyLight:default] New connection 0x2fd33 main
+2026-12-10 04:47:32.592 Df zcprobe[12075:9d75] [com.apple.processmanager:front-35286506] CHECKIN: pid=12075
+2026-12-10 04:47:32.594 Df zcprobe[12075:9d75] [com.apple.processmanager:front-35286506] CHECKEDIN: pid=12075 asn=0x0-0x5a05a foreground=0
+2026-12-10 04:47:32.594 Df zcprobe[12075:9d75] [com.apple.xpc:connection] [0x11ee047c0] activating connection: mach=false listener=true peer=false name=(anonymous)
+2026-12-10 04:47:32.594 Df zcprobe[12075:9d75] [com.apple.xpc:connection] [0x11ee047c0] Channel could not return listener port.
+2026-12-10 04:47:32.594 Df zcprobe[12075:9d78] [com.apple.xpc:connection] [0x11ee05940] activating connection: mach=false listener=false peer=true name=com.apple.xpc.anonymous.0x11ee047c0.peer[122].0x11ee05940
+2026-12-10 04:47:32.594 Df zcprobe[12075:9d75] [com.apple.processmanager:front-35286506] FRONTLOGGING: version 1
+2026-12-10 04:47:32.594 Df zcprobe[12075:9d75] [com.apple.processmanager:front-35286506] Registered, pid=12075 ASN=0x0,0x5a05a
+2026-12-10 04:47:32.595 Df zcprobe[12075:9d75] [com.apple.xpc:connection] [0x11ee047c0] Channel could not return listener port.
+2026-12-10 04:47:32.595 Df zcprobe[12075:9d78] [com.apple.xpc:connection] [0x120006b00] activating connection: mach=true listener=false peer=false name=com.apple.lsd.mapdb
+2026-12-10 04:47:32.595 Df zcprobe[12075:9d75] [com.apple.processmanager:front-35286506] BringForward: pid=12075 asn=0x0-0x5a05a bringForward=0 foreground=0 uiElement=1 launchedByLS=1 modifiersCount=1 allDisabled=0
+2026-12-10 04:47:32.595 Df zcprobe[12075:9d75] [com.apple.processmanager:front-35286506] BringFrontModifier: pid=12075 asn=0x0-0x5a05a Modifier 0 hideAfter=0 hideOthers=0 dontMakeFrontmost=1 mouseDown=0/0 seed=0/0
+2026-12-10 04:47:32.596 Df zcprobe[12075:9d75] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-10 04:47:32.596 Df zcprobe[12075:9d75] (libMobileGestalt.dylib) No persisted cache on this platform.
+2026-12-10 04:47:32.597 Df zcprobe[12075:9d75] (libMobileGestalt.dylib) Could not get size of EAN data (IOConnectCallScalarMethod kAppleNVMeEANGetSize returned 0xE00002E2)
+2026-12-10 04:47:32.597 Df zcprobe[12075:9d75] (libMobileGestalt.dylib) Failed to copy 'aptk' from EAN
+2026-12-10 04:47:32.597 Df zcprobe[12075:9d75] (libMobileGestalt.dylib) Failed to copy APTicket properties. Falling back to default policy.
+2026-12-10 04:47:32.597 Df zcprobe[12075:9d75] (libMobileGestalt.dylib) Creating default MGSysConfigPolicy
+2026-12-10 04:47:32.597 Df zcprobe[12075:9d75] (libMobileGestalt.dylib) CFDictionaryRef copySyscfgDictionary(void) enumeration of <private> failed.
+2026-12-10 04:47:32.597 Df zcprobe[12075:9d75] (libMobileGestalt.dylib) Failed to find key <private>
+2026-12-10 04:47:32.598 Df zcprobe[12075:9d75] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-10 04:47:32.598 Df zcprobe[12075:9d75] [com.apple.AppKit:Appearance] Post-registration system appearance: (HLTB: 1)
+2026-12-10 04:47:32.600 Df zcprobe[12075:9d75] [com.apple.xpc:connection] [0x11ee047c0] Channel could not return listener port.
+2026-12-10 04:47:32.604 Df zcprobe[12075:9d75] [com.apple.xpc:connection] [0x11ee047c0] Channel could not return listener port.
+2026-12-10 04:47:32.608 Df zcprobe[12075:9d75] [com.apple.dt.xctest:Default] Registering for test daemon availability notify post.
+2026-12-10 04:47:32.608 Df zcprobe[12075:9d75] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:47:32.608 Df zcprobe[12075:9d75] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:47:32.608 Df zcprobe[12075:9d75] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:47:32.612 Df zcprobe[12075:9d75] [com.apple.xpc:connection] [0x6000001201e0] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.appleevents
+2026-12-10 04:47:32.612 Df zcprobe[12075:9d75] [com.apple.xpc:connection] [0x11ee047c0] Channel could not return listener port.
+2026-12-10 04:47:32.612 Df zcprobe[12075:9d75] [com.apple.processmanager:front-35286506] SignalReady: pid=12075 asn=0x0-0x5a05a
+2026-12-10 04:47:32.613 Df zcprobe[12075:9d75] [com.apple.processmanager:front-35286506] SIGNAL: pid=12075 asn=0x0x-0x5a05a
+2026-12-10 04:47:32.614 A  zcprobe[12075:9d75] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-10 04:47:32.614 A  zcprobe[12075:9d75] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-10 04:47:32.615 A  zcprobe[12075:9d75] (libsystem_info.dylib) Membership API: translate identifier
+2026-12-10 04:47:32.620 Df zcprobe[12075:9d75] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-10 04:47:32.620 Df zcprobe[12075:9d75] [com.apple.AppKit:StateRestoration] -[NSApplication _reopenWindowsAsNecessaryIncludingRestorableState:withFullFidelity:completionHandler:] shouldRestoreState=1 hasPersistentStateToRestore=0 shouldStillRestoreStateAfterPrompting=0
+2026-12-10 04:47:32.620 Df zcprobe[12075:9d75] [com.apple.xpc:connection] [0x6000001283c0] activating connection: mach=true listener=false peer=false name=com.apple.window_proxies
+2026-12-10 04:47:32.620 Df zcprobe[12075:9d75] [com.apple.xpc:connection] [0x6000001283c0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-10 04:47:32.621 Df zcprobe[12075:9d75] [com.apple.AppKit:AutomaticTermination] void _NSEnableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-10 04:47:32.622 Df zcprobe[12075:9d7d] [com.apple.xpc:connection] [0x6000001240f0] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.quarantine-resolver
+2026-12-10 04:47:32.623 Df zcprobe[12075:9d79] [com.apple.xpc:connection] [0x11ee05830] activating connection: mach=true listener=false peer=false name=com.apple.windowmanager.server
+2026-12-10 04:47:32.766 Df zcprobe[12075:9d75] [com.apple.CoreAnalytics:client] Entering exit handler.
+2026-12-10 04:47:32.766 Df zcprobe[12075:9d75] [com.apple.CoreAnalytics:client] Queueing exit procedure onto XPC queue. Any further messages sent will be discarded. activeSendTransactions=0
+2026-12-10 04:47:32.766 Df zcprobe[12075:9d79] [com.apple.CoreAnalytics:client] Cancelling XPC connection. Any further reply handler invocations will not retry messages
+2026-12-10 04:47:32.766 Df zcprobe[12075:9d79] [com.apple.xpc:connection] [0x6000001200f0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-10 04:47:32.766 Df zcprobe[12075:9d75] [com.apple.CoreAnalytics:client] Exiting exit handler.
+2026-12-10 04:47:35.368 A  zcprobe[12106:9ee1] (libsystem_info.dylib) Retrieve User by ID
+2026-12-10 04:47:35.369 Df zcprobe[12106:9ee1] [com.apple.xpc:connection] [0x6000025c8000] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-10 04:47:35.369 Df zcprobe[12106:9ee4] [com.apple.xpc:connection] [0x6000025cc000] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent
+2026-12-10 04:47:35.371 Df zcprobe[12106:9ee1] [com.apple.xpc:connection] [0x6000025c80f0] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.launchservicesd
+2026-12-10 04:47:35.371 Df zcprobe[12106:9ee1] [com.apple.xpc:connection] [0x6000025c0000] activating connection: mach=true listener=false peer=false name=com.apple.pasteboard.1
+2026-12-10 04:47:35.374 Df zcprobe[12106:9ee1] [com.apple.xpc:connection] [0x6000025c00f0] activating connection: mach=true listener=false peer=false name=com.apple.distributed_notifications@Uv3
+2026-12-10 04:47:35.378 Df zcprobe[12106:9ee1] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) No windows open yet
+2026-12-10 04:47:35.378 Df zcprobe[12106:9ee1] [com.apple.xpc:connection] [0x6000025cc0f0] activating connection: mach=true listener=false peer=false name=com.apple.analyticsd
+2026-12-10 04:47:35.379 A  zcprobe[12106:9ee1] (TCC) TCCAccessRequest() IPC
+2026-12-10 04:47:35.379 Df zcprobe[12106:9ee1] [com.apple.xpc:connection] [0x6000025cc1e0] activating connection: mach=true listener=false peer=false name=com.apple.tccd.system
+2026-12-10 04:47:35.380 Df zcprobe[12106:9ee4] [com.apple.CoreAnalytics:client] Received configuration update from daemon (initial)
+2026-12-10 04:47:35.383 Df zcprobe[12106:9ee1] [com.apple.xpc:connection] [0x6000025cc1e0] invalidated after the last release of the connection object
+2026-12-10 04:47:35.384 Df zcprobe[12106:9ee1] [com.apple.SkyLight:default] server port 0x00003107, session port 0x00003107
+2026-12-10 04:47:35.394 Df zcprobe[12106:9ee1] [com.apple.SkyLight:default] New connection 0x3992f main
+2026-12-10 04:47:35.396 Df zcprobe[12106:9ee1] [com.apple.processmanager:front-35286506] CHECKIN: pid=12106
+2026-12-10 04:47:35.399 Df zcprobe[12106:9ee1] [com.apple.processmanager:front-35286506] CHECKEDIN: pid=12106 asn=0x0-0x5d05d foreground=0
+2026-12-10 04:47:35.399 Df zcprobe[12106:9ee1] [com.apple.xpc:connection] [0x13e605d10] activating connection: mach=false listener=true peer=false name=(anonymous)
+2026-12-10 04:47:35.399 Df zcprobe[12106:9ee1] [com.apple.xpc:connection] [0x13e605d10] Channel could not return listener port.
+2026-12-10 04:47:35.400 Df zcprobe[12106:9ee1] [com.apple.processmanager:front-35286506] FRONTLOGGING: version 1
+2026-12-10 04:47:35.400 Df zcprobe[12106:9ee1] [com.apple.processmanager:front-35286506] Registered, pid=12106 ASN=0x0,0x5d05d
+2026-12-10 04:47:35.401 Df zcprobe[12106:9ee5] [com.apple.xpc:connection] [0x13e707310] activating connection: mach=false listener=false peer=true name=com.apple.xpc.anonymous.0x13e605d10.peer[122].0x13e707310
+2026-12-10 04:47:35.401 Df zcprobe[12106:9ee1] [com.apple.xpc:connection] [0x13e605d10] Channel could not return listener port.
+2026-12-10 04:47:35.401 Df zcprobe[12106:9ee4] [com.apple.xpc:connection] [0x13f806ad0] activating connection: mach=true listener=false peer=false name=com.apple.lsd.mapdb
+2026-12-10 04:47:35.402 Df zcprobe[12106:9ee1] [com.apple.processmanager:front-35286506] BringForward: pid=12106 asn=0x0-0x5d05d bringForward=0 foreground=0 uiElement=1 launchedByLS=1 modifiersCount=1 allDisabled=0
+2026-12-10 04:47:35.402 Df zcprobe[12106:9ee1] [com.apple.processmanager:front-35286506] BringFrontModifier: pid=12106 asn=0x0-0x5d05d Modifier 0 hideAfter=0 hideOthers=0 dontMakeFrontmost=1 mouseDown=0/0 seed=0/0
+2026-12-10 04:47:35.403 Df zcprobe[12106:9ee1] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-10 04:47:35.404 Df zcprobe[12106:9ee1] (libMobileGestalt.dylib) No persisted cache on this platform.
+2026-12-10 04:47:35.405 Df zcprobe[12106:9ee1] (libMobileGestalt.dylib) Could not get size of EAN data (IOConnectCallScalarMethod kAppleNVMeEANGetSize returned 0xE00002E2)
+2026-12-10 04:47:35.405 Df zcprobe[12106:9ee1] (libMobileGestalt.dylib) Failed to copy 'aptk' from EAN
+2026-12-10 04:47:35.405 Df zcprobe[12106:9ee1] (libMobileGestalt.dylib) Failed to copy APTicket properties. Falling back to default policy.
+2026-12-10 04:47:35.405 Df zcprobe[12106:9ee1] (libMobileGestalt.dylib) Creating default MGSysConfigPolicy
+2026-12-10 04:47:35.405 Df zcprobe[12106:9ee1] (libMobileGestalt.dylib) CFDictionaryRef copySyscfgDictionary(void) enumeration of <private> failed.
+2026-12-10 04:47:35.405 Df zcprobe[12106:9ee1] (libMobileGestalt.dylib) Failed to find key <private>
+2026-12-10 04:47:35.407 Df zcprobe[12106:9ee1] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-10 04:47:35.409 Df zcprobe[12106:9ee1] [com.apple.AppKit:Appearance] Post-registration system appearance: (HLTB: 1)
+2026-12-10 04:47:35.415 Df zcprobe[12106:9ee1] [com.apple.xpc:connection] [0x13e605d10] Channel could not return listener port.
+2026-12-10 04:47:35.421 Df zcprobe[12106:9ee1] [com.apple.xpc:connection] [0x13e605d10] Channel could not return listener port.
+2026-12-10 04:47:35.427 Df zcprobe[12106:9ee1] [com.apple.dt.xctest:Default] Registering for test daemon availability notify post.
+2026-12-10 04:47:35.427 Df zcprobe[12106:9ee1] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:47:35.427 Df zcprobe[12106:9ee1] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:47:35.427 Df zcprobe[12106:9ee1] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:47:35.431 Df zcprobe[12106:9ee1] [com.apple.xpc:connection] [0x6000025c01e0] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.appleevents
+2026-12-10 04:47:35.432 Df zcprobe[12106:9ee1] [com.apple.xpc:connection] [0x13e605d10] Channel could not return listener port.
+2026-12-10 04:47:35.432 Df zcprobe[12106:9ee1] [com.apple.processmanager:front-35286506] SignalReady: pid=12106 asn=0x0-0x5d05d
+2026-12-10 04:47:35.432 Df zcprobe[12106:9ee1] [com.apple.processmanager:front-35286506] SIGNAL: pid=12106 asn=0x0x-0x5d05d
+2026-12-10 04:47:35.435 A  zcprobe[12106:9ee1] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-10 04:47:35.435 A  zcprobe[12106:9ee1] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-10 04:47:35.436 A  zcprobe[12106:9ee1] (libsystem_info.dylib) Membership API: translate identifier
+2026-12-10 04:47:35.446 Df zcprobe[12106:9ee1] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-10 04:47:35.446 Df zcprobe[12106:9ee1] [com.apple.AppKit:StateRestoration] -[NSApplication _reopenWindowsAsNecessaryIncludingRestorableState:withFullFidelity:completionHandler:] shouldRestoreState=1 hasPersistentStateToRestore=0 shouldStillRestoreStateAfterPrompting=0
+2026-12-10 04:47:35.446 Df zcprobe[12106:9ee1] [com.apple.xpc:connection] [0x6000025c03c0] activating connection: mach=true listener=false peer=false name=com.apple.window_proxies
+2026-12-10 04:47:35.446 Df zcprobe[12106:9ee1] [com.apple.xpc:connection] [0x6000025c03c0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-10 04:47:35.447 Df zcprobe[12106:9ee1] [com.apple.AppKit:AutomaticTermination] void _NSEnableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-10 04:47:35.451 Df zcprobe[12106:9ee4] [com.apple.xpc:connection] [0x13f809c60] activating connection: mach=true listener=false peer=false name=com.apple.windowmanager.server
+2026-12-10 04:47:35.654 Df zcprobe[12106:9ee1] [com.apple.CoreAnalytics:client] Entering exit handler.
+2026-12-10 04:47:35.654 Df zcprobe[12106:9ee1] [com.apple.CoreAnalytics:client] Queueing exit procedure onto XPC queue. Any further messages sent will be discarded. activeSendTransactions=0
+2026-12-10 04:47:35.655 Df zcprobe[12106:9ee4] [com.apple.CoreAnalytics:client] Cancelling XPC connection. Any further reply handler invocations will not retry messages
+2026-12-10 04:47:35.655 Df zcprobe[12106:9ee4] [com.apple.xpc:connection] [0x6000025cc0f0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-10 04:47:35.655 Df zcprobe[12106:9ee1] [com.apple.CoreAnalytics:client] Exiting exit handler.
+2026-12-10 04:47:36.330 A  zcprobe[12133:9f3b] (libsystem_info.dylib) Retrieve User by ID
+2026-12-10 04:47:36.331 Df zcprobe[12133:9f3b] [com.apple.xpc:connection] [0x600000944000] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-10 04:47:36.331 Df zcprobe[12133:9f3e] [com.apple.xpc:connection] [0x600000940000] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent
+2026-12-10 04:47:36.333 Df zcprobe[12133:9f3b] [com.apple.xpc:connection] [0x600000948000] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.launchservicesd
+2026-12-10 04:47:36.333 Df zcprobe[12133:9f3b] [com.apple.xpc:connection] [0x6000009480f0] activating connection: mach=true listener=false peer=false name=com.apple.pasteboard.1
+2026-12-10 04:47:36.333 Df zcprobe[12133:9f3b] [com.apple.xpc:connection] [0x6000009400f0] activating connection: mach=true listener=false peer=false name=com.apple.distributed_notifications@Uv3
+2026-12-10 04:47:36.335 Df zcprobe[12133:9f3b] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) No windows open yet
+2026-12-10 04:47:36.336 Df zcprobe[12133:9f3b] [com.apple.xpc:connection] [0x6000009440f0] activating connection: mach=true listener=false peer=false name=com.apple.analyticsd
+2026-12-10 04:47:36.337 A  zcprobe[12133:9f3b] (TCC) TCCAccessRequest() IPC
+2026-12-10 04:47:36.337 Df zcprobe[12133:9f3b] [com.apple.xpc:connection] [0x6000009401e0] activating connection: mach=true listener=false peer=false name=com.apple.tccd.system
+2026-12-10 04:47:36.337 Df zcprobe[12133:9f3f] [com.apple.CoreAnalytics:client] Received configuration update from daemon (initial)
+2026-12-10 04:47:36.339 Df zcprobe[12133:9f3b] [com.apple.xpc:connection] [0x6000009401e0] invalidated after the last release of the connection object
+2026-12-10 04:47:36.339 Df zcprobe[12133:9f3b] [com.apple.SkyLight:default] server port 0x00003607, session port 0x00003607
+2026-12-10 04:47:36.348 Df zcprobe[12133:9f3b] [com.apple.SkyLight:default] New connection 0x3990f main
+2026-12-10 04:47:36.351 Df zcprobe[12133:9f3b] [com.apple.processmanager:front-35286506] CHECKIN: pid=12133
+2026-12-10 04:47:36.353 Df zcprobe[12133:9f3b] [com.apple.processmanager:front-35286506] CHECKEDIN: pid=12133 asn=0x0-0x5e05e foreground=0
+2026-12-10 04:47:36.354 Df zcprobe[12133:9f3b] [com.apple.xpc:connection] [0x138e072d0] activating connection: mach=false listener=true peer=false name=(anonymous)
+2026-12-10 04:47:36.354 Df zcprobe[12133:9f3b] [com.apple.xpc:connection] [0x138e072d0] Channel could not return listener port.
+2026-12-10 04:47:36.354 Df zcprobe[12133:9f3f] [com.apple.xpc:connection] [0x138e07540] activating connection: mach=false listener=false peer=true name=com.apple.xpc.anonymous.0x138e072d0.peer[122].0x138e07540
+2026-12-10 04:47:36.355 Df zcprobe[12133:9f3b] [com.apple.processmanager:front-35286506] FRONTLOGGING: version 1
+2026-12-10 04:47:36.355 Df zcprobe[12133:9f3b] [com.apple.processmanager:front-35286506] Registered, pid=12133 ASN=0x0,0x5e05e
+2026-12-10 04:47:36.355 Df zcprobe[12133:9f3f] [com.apple.xpc:connection] [0x139808000] activating connection: mach=true listener=false peer=false name=com.apple.lsd.mapdb
+2026-12-10 04:47:36.356 Df zcprobe[12133:9f3b] [com.apple.xpc:connection] [0x138e072d0] Channel could not return listener port.
+2026-12-10 04:47:36.356 Df zcprobe[12133:9f3b] [com.apple.processmanager:front-35286506] BringForward: pid=12133 asn=0x0-0x5e05e bringForward=0 foreground=0 uiElement=1 launchedByLS=1 modifiersCount=1 allDisabled=0
+2026-12-10 04:47:36.356 Df zcprobe[12133:9f3b] [com.apple.processmanager:front-35286506] BringFrontModifier: pid=12133 asn=0x0-0x5e05e Modifier 0 hideAfter=0 hideOthers=0 dontMakeFrontmost=1 mouseDown=0/0 seed=0/0
+2026-12-10 04:47:36.358 Df zcprobe[12133:9f3b] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-10 04:47:36.361 Df zcprobe[12133:9f3b] (libMobileGestalt.dylib) No persisted cache on this platform.
+2026-12-10 04:47:36.362 Df zcprobe[12133:9f3b] (libMobileGestalt.dylib) Could not get size of EAN data (IOConnectCallScalarMethod kAppleNVMeEANGetSize returned 0xE00002E2)
+2026-12-10 04:47:36.362 Df zcprobe[12133:9f3b] (libMobileGestalt.dylib) Failed to copy 'aptk' from EAN
+2026-12-10 04:47:36.362 Df zcprobe[12133:9f3b] (libMobileGestalt.dylib) Failed to copy APTicket properties. Falling back to default policy.
+2026-12-10 04:47:36.362 Df zcprobe[12133:9f3b] (libMobileGestalt.dylib) Creating default MGSysConfigPolicy
+2026-12-10 04:47:36.362 Df zcprobe[12133:9f3b] (libMobileGestalt.dylib) CFDictionaryRef copySyscfgDictionary(void) enumeration of <private> failed.
+2026-12-10 04:47:36.362 Df zcprobe[12133:9f3b] (libMobileGestalt.dylib) Failed to find key <private>
+2026-12-10 04:47:36.363 Df zcprobe[12133:9f3b] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-10 04:47:36.364 Df zcprobe[12133:9f3b] [com.apple.AppKit:Appearance] Post-registration system appearance: (HLTB: 1)
+2026-12-10 04:47:36.365 Df zcprobe[12133:9f3b] [com.apple.xpc:connection] [0x138e072d0] Channel could not return listener port.
+2026-12-10 04:47:36.370 Df zcprobe[12133:9f3b] [com.apple.xpc:connection] [0x138e072d0] Channel could not return listener port.
+2026-12-10 04:47:36.374 Df zcprobe[12133:9f3b] [com.apple.dt.xctest:Default] Registering for test daemon availability notify post.
+2026-12-10 04:47:36.374 Df zcprobe[12133:9f3b] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:47:36.374 Df zcprobe[12133:9f3b] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:47:36.375 Df zcprobe[12133:9f3b] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:47:36.378 Df zcprobe[12133:9f3b] [com.apple.xpc:connection] [0x6000009443c0] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.appleevents
+2026-12-10 04:47:36.379 Df zcprobe[12133:9f3b] [com.apple.xpc:connection] [0x138e072d0] Channel could not return listener port.
+2026-12-10 04:47:36.379 Df zcprobe[12133:9f3b] [com.apple.processmanager:front-35286506] SignalReady: pid=12133 asn=0x0-0x5e05e
+2026-12-10 04:47:36.379 Df zcprobe[12133:9f3b] [com.apple.processmanager:front-35286506] SIGNAL: pid=12133 asn=0x0x-0x5e05e
+2026-12-10 04:47:36.381 A  zcprobe[12133:9f3b] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-10 04:47:36.382 A  zcprobe[12133:9f3b] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-10 04:47:36.383 A  zcprobe[12133:9f3b] (libsystem_info.dylib) Membership API: translate identifier
+2026-12-10 04:47:36.387 Df zcprobe[12133:9f3b] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-10 04:47:36.387 Df zcprobe[12133:9f3b] [com.apple.AppKit:StateRestoration] -[NSApplication _reopenWindowsAsNecessaryIncludingRestorableState:withFullFidelity:completionHandler:] shouldRestoreState=1 hasPersistentStateToRestore=0 shouldStillRestoreStateAfterPrompting=0
+2026-12-10 04:47:36.387 Df zcprobe[12133:9f3b] [com.apple.xpc:connection] [0x6000009442d0] activating connection: mach=true listener=false peer=false name=com.apple.window_proxies
+2026-12-10 04:47:36.387 Df zcprobe[12133:9f3b] [com.apple.xpc:connection] [0x6000009442d0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-10 04:47:36.389 Df zcprobe[12133:9f3b] [com.apple.AppKit:AutomaticTermination] void _NSEnableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-10 04:47:36.391 Df zcprobe[12133:9f3e] [com.apple.xpc:connection] [0x6000009404b0] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.quarantine-resolver
+2026-12-10 04:47:36.393 Df zcprobe[12133:9f3f] [com.apple.xpc:connection] [0x1398055c0] activating connection: mach=true listener=false peer=false name=com.apple.windowmanager.server
+2026-12-10 04:47:36.686 Df zcprobe[12133:9f3b] [com.apple.CoreAnalytics:client] Entering exit handler.
+2026-12-10 04:47:36.686 Df zcprobe[12133:9f3b] [com.apple.CoreAnalytics:client] Queueing exit procedure onto XPC queue. Any further messages sent will be discarded. activeSendTransactions=0
+2026-12-10 04:47:36.686 Df zcprobe[12133:9f3f] [com.apple.CoreAnalytics:client] Cancelling XPC connection. Any further reply handler invocations will not retry messages
+2026-12-10 04:47:36.686 Df zcprobe[12133:9f3f] [com.apple.xpc:connection] [0x6000009440f0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-10 04:47:36.686 Df zcprobe[12133:9f3b] [com.apple.CoreAnalytics:client] Exiting exit handler.
+2026-12-10 04:47:40.320 A  zcprobe[12236:a194] (libsystem_info.dylib) Retrieve User by ID
+2026-12-10 04:47:40.321 Df zcprobe[12236:a194] [com.apple.xpc:connection] [0x60000039c000] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-10 04:47:40.321 Df zcprobe[12236:a195] [com.apple.xpc:connection] [0x60000039c0f0] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent
+2026-12-10 04:47:40.324 Df zcprobe[12236:a194] [com.apple.xpc:connection] [0x60000039c1e0] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.launchservicesd
+2026-12-10 04:47:40.324 Df zcprobe[12236:a194] [com.apple.xpc:connection] [0x60000039c2d0] activating connection: mach=true listener=false peer=false name=com.apple.pasteboard.1
+2026-12-10 04:47:40.325 Df zcprobe[12236:a194] [com.apple.xpc:connection] [0x60000039c3c0] activating connection: mach=true listener=false peer=false name=com.apple.distributed_notifications@Uv3
+2026-12-10 04:47:40.327 Df zcprobe[12236:a194] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) No windows open yet
+2026-12-10 04:47:40.327 Df zcprobe[12236:a194] [com.apple.xpc:connection] [0x60000039c4b0] activating connection: mach=true listener=false peer=false name=com.apple.analyticsd
+2026-12-10 04:47:40.328 A  zcprobe[12236:a194] (TCC) TCCAccessRequest() IPC
+2026-12-10 04:47:40.328 Df zcprobe[12236:a194] [com.apple.xpc:connection] [0x60000039c5a0] activating connection: mach=true listener=false peer=false name=com.apple.tccd.system
+2026-12-10 04:47:40.331 Df zcprobe[12236:a194] [com.apple.xpc:connection] [0x60000039c5a0] invalidated after the last release of the connection object
+2026-12-10 04:47:40.332 Df zcprobe[12236:a194] [com.apple.SkyLight:default] server port 0x00003607, session port 0x00003607
+2026-12-10 04:47:40.338 Df zcprobe[12236:a194] [com.apple.SkyLight:default] New connection 0x39f1f main
+2026-12-10 04:47:40.340 Df zcprobe[12236:a194] [com.apple.processmanager:front-35286506] CHECKIN: pid=12236
+2026-12-10 04:47:40.342 Df zcprobe[12236:a194] [com.apple.processmanager:front-35286506] CHECKEDIN: pid=12236 asn=0x0-0x67067 foreground=0
+2026-12-10 04:47:40.342 Df zcprobe[12236:a194] [com.apple.xpc:connection] [0x148706e00] activating connection: mach=false listener=true peer=false name=(anonymous)
+2026-12-10 04:47:40.342 Df zcprobe[12236:a194] [com.apple.xpc:connection] [0x148706e00] Channel could not return listener port.
+2026-12-10 04:47:40.342 Df zcprobe[12236:a194] [com.apple.processmanager:front-35286506] FRONTLOGGING: version 1
+2026-12-10 04:47:40.342 Df zcprobe[12236:a194] [com.apple.processmanager:front-35286506] Registered, pid=12236 ASN=0x0,0x67067
+2026-12-10 04:47:40.343 Df zcprobe[12236:a194] [com.apple.xpc:connection] [0x148706e00] Channel could not return listener port.
+2026-12-10 04:47:40.344 Df zcprobe[12236:a194] [com.apple.processmanager:front-35286506] BringForward: pid=12236 asn=0x0-0x67067 bringForward=0 foreground=0 uiElement=1 launchedByLS=1 modifiersCount=1 allDisabled=0
+2026-12-10 04:47:40.344 Df zcprobe[12236:a194] [com.apple.processmanager:front-35286506] BringFrontModifier: pid=12236 asn=0x0-0x67067 Modifier 0 hideAfter=0 hideOthers=0 dontMakeFrontmost=1 mouseDown=0/0 seed=0/0
+2026-12-10 04:47:40.344 Df zcprobe[12236:a194] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-10 04:47:40.345 Df zcprobe[12236:a195] [com.apple.xpc:connection] [0x149807a70] activating connection: mach=false listener=false peer=true name=com.apple.xpc.anonymous.0x148706e00.peer[122].0x149807a70
+2026-12-10 04:47:40.347 Df zcprobe[12236:a194] (libMobileGestalt.dylib) No persisted cache on this platform.
+2026-12-10 04:47:40.348 Df zcprobe[12236:a194] (libMobileGestalt.dylib) Could not get size of EAN data (IOConnectCallScalarMethod kAppleNVMeEANGetSize returned 0xE00002E2)
+2026-12-10 04:47:40.348 Df zcprobe[12236:a194] (libMobileGestalt.dylib) Failed to copy 'aptk' from EAN
+2026-12-10 04:47:40.348 Df zcprobe[12236:a194] (libMobileGestalt.dylib) Failed to copy APTicket properties. Falling back to default policy.
+2026-12-10 04:47:40.348 Df zcprobe[12236:a194] (libMobileGestalt.dylib) Creating default MGSysConfigPolicy
+2026-12-10 04:47:40.348 Df zcprobe[12236:a194] (libMobileGestalt.dylib) CFDictionaryRef copySyscfgDictionary(void) enumeration of <private> failed.
+2026-12-10 04:47:40.348 Df zcprobe[12236:a194] (libMobileGestalt.dylib) Failed to find key <private>
+2026-12-10 04:47:40.349 Df zcprobe[12236:a196] [com.apple.xpc:connection] [0x148708480] activating connection: mach=true listener=false peer=false name=com.apple.lsd.mapdb
+2026-12-10 04:47:40.351 Df zcprobe[12236:a194] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-10 04:47:40.354 Df zcprobe[12236:a194] [com.apple.AppKit:Appearance] Post-registration system appearance: (HLTB: 1)
+2026-12-10 04:47:40.360 Df zcprobe[12236:a194] [com.apple.xpc:connection] [0x148706e00] Channel could not return listener port.
+2026-12-10 04:47:40.364 Df zcprobe[12236:a194] [com.apple.xpc:connection] [0x148706e00] Channel could not return listener port.
+2026-12-10 04:47:40.370 Df zcprobe[12236:a194] [com.apple.dt.xctest:Default] Registering for test daemon availability notify post.
+2026-12-10 04:47:40.371 Df zcprobe[12236:a194] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:47:40.371 Df zcprobe[12236:a194] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:47:40.371 Df zcprobe[12236:a194] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:47:40.374 Df zcprobe[12236:a194] [com.apple.xpc:connection] [0x600000390000] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.appleevents
+2026-12-10 04:47:40.375 Df zcprobe[12236:a194] [com.apple.xpc:connection] [0x148706e00] Channel could not return listener port.
+2026-12-10 04:47:40.376 Df zcprobe[12236:a194] [com.apple.processmanager:front-35286506] SignalReady: pid=12236 asn=0x0-0x67067
+2026-12-10 04:47:40.376 Df zcprobe[12236:a194] [com.apple.processmanager:front-35286506] SIGNAL: pid=12236 asn=0x0x-0x67067
+2026-12-10 04:47:40.378 A  zcprobe[12236:a194] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-10 04:47:40.378 A  zcprobe[12236:a194] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-10 04:47:40.385 A  zcprobe[12236:a194] (libsystem_info.dylib) Membership API: translate identifier
+2026-12-10 04:47:40.394 Df zcprobe[12236:a194] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-10 04:47:40.394 Df zcprobe[12236:a194] [com.apple.AppKit:StateRestoration] -[NSApplication _reopenWindowsAsNecessaryIncludingRestorableState:withFullFidelity:completionHandler:] shouldRestoreState=1 hasPersistentStateToRestore=0 shouldStillRestoreStateAfterPrompting=0
+2026-12-10 04:47:40.394 Df zcprobe[12236:a194] [com.apple.xpc:connection] [0x6000003981e0] activating connection: mach=true listener=false peer=false name=com.apple.window_proxies
+2026-12-10 04:47:40.394 Df zcprobe[12236:a194] [com.apple.xpc:connection] [0x6000003981e0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-10 04:47:40.395 Df zcprobe[12236:a194] [com.apple.AppKit:AutomaticTermination] void _NSEnableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-10 04:47:40.401 Df zcprobe[12236:a195] [com.apple.xpc:connection] [0x14870e470] activating connection: mach=true listener=false peer=false name=com.apple.windowmanager.server
+2026-12-10 04:47:40.409 Df zcprobe[12236:a19d] [com.apple.CoreAnalytics:client] Received configuration update from daemon (initial)
+2026-12-10 04:47:41.303 Df zcprobe[12236:a194] [com.apple.CoreAnalytics:client] Entering exit handler.
+2026-12-10 04:47:41.303 Df zcprobe[12236:a194] [com.apple.CoreAnalytics:client] Queueing exit procedure onto XPC queue. Any further messages sent will be discarded. activeSendTransactions=0
+2026-12-10 04:47:41.303 Df zcprobe[12236:a19d] [com.apple.CoreAnalytics:client] Cancelling XPC connection. Any further reply handler invocations will not retry messages
+2026-12-10 04:47:41.303 Df zcprobe[12236:a19d] [com.apple.xpc:connection] [0x60000039c4b0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-10 04:47:41.303 Df zcprobe[12236:a194] [com.apple.CoreAnalytics:client] Exiting exit handler.
+2026-12-10 04:47:41.303 Df zcprobe[12236:a196] [com.apple.CoreAnalytics:client] XPC connection invalidated (daemon unloaded/disabled)
+2026-12-10 04:47:41.996 A  zcprobe[12422:a32c] (libsystem_info.dylib) Retrieve User by ID
+2026-12-10 04:47:41.997 Df zcprobe[12422:a32c] [com.apple.xpc:connection] [0x6000024f4000] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-10 04:47:41.997 Df zcprobe[12422:a32f] [com.apple.xpc:connection] [0x6000024f40f0] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent
+2026-12-10 04:47:41.999 Df zcprobe[12422:a32c] [com.apple.xpc:connection] [0x6000024fc000] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.launchservicesd
+2026-12-10 04:47:42.000 Df zcprobe[12422:a32c] [com.apple.xpc:connection] [0x6000024f41e0] activating connection: mach=true listener=false peer=false name=com.apple.pasteboard.1
+2026-12-10 04:47:42.000 Df zcprobe[12422:a32c] [com.apple.xpc:connection] [0x6000024f42d0] activating connection: mach=true listener=false peer=false name=com.apple.distributed_notifications@Uv3
+2026-12-10 04:47:42.002 Df zcprobe[12422:a32c] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) No windows open yet
+2026-12-10 04:47:42.003 Df zcprobe[12422:a32c] [com.apple.xpc:connection] [0x6000024f43c0] activating connection: mach=true listener=false peer=false name=com.apple.analyticsd
+2026-12-10 04:47:42.003 A  zcprobe[12422:a32c] (TCC) TCCAccessRequest() IPC
+2026-12-10 04:47:42.003 Df zcprobe[12422:a32c] [com.apple.xpc:connection] [0x6000024fc0f0] activating connection: mach=true listener=false peer=false name=com.apple.tccd.system
+2026-12-10 04:47:42.005 Df zcprobe[12422:a330] [com.apple.CoreAnalytics:client] Received configuration update from daemon (initial)
+2026-12-10 04:47:42.007 Df zcprobe[12422:a32c] [com.apple.xpc:connection] [0x6000024fc0f0] invalidated after the last release of the connection object
+2026-12-10 04:47:42.008 Df zcprobe[12422:a32c] [com.apple.SkyLight:default] server port 0x00003907, session port 0x00003907
+2026-12-10 04:47:42.015 Df zcprobe[12422:a32c] [com.apple.SkyLight:default] New connection 0x395ef main
+2026-12-10 04:47:42.017 Df zcprobe[12422:a32c] [com.apple.processmanager:front-35286506] CHECKIN: pid=12422
+2026-12-10 04:47:42.020 Df zcprobe[12422:a32c] [com.apple.processmanager:front-35286506] CHECKEDIN: pid=12422 asn=0x0-0x68068 foreground=0
+2026-12-10 04:47:42.020 Df zcprobe[12422:a32c] [com.apple.xpc:connection] [0x148f072e0] activating connection: mach=false listener=true peer=false name=(anonymous)
+2026-12-10 04:47:42.020 Df zcprobe[12422:a32c] [com.apple.xpc:connection] [0x148f072e0] Channel could not return listener port.
+2026-12-10 04:47:42.021 Df zcprobe[12422:a32c] [com.apple.processmanager:front-35286506] FRONTLOGGING: version 1
+2026-12-10 04:47:42.021 Df zcprobe[12422:a32c] [com.apple.processmanager:front-35286506] Registered, pid=12422 ASN=0x0,0x68068
+2026-12-10 04:47:42.021 Df zcprobe[12422:a32f] [com.apple.xpc:connection] [0x14a006eb0] activating connection: mach=false listener=false peer=true name=com.apple.xpc.anonymous.0x148f072e0.peer[122].0x14a006eb0
+2026-12-10 04:47:42.022 Df zcprobe[12422:a32c] [com.apple.xpc:connection] [0x148f072e0] Channel could not return listener port.
+2026-12-10 04:47:42.022 Df zcprobe[12422:a332] [com.apple.xpc:connection] [0x148e051c0] activating connection: mach=true listener=false peer=false name=com.apple.lsd.mapdb
+2026-12-10 04:47:42.022 Df zcprobe[12422:a32c] [com.apple.processmanager:front-35286506] BringForward: pid=12422 asn=0x0-0x68068 bringForward=0 foreground=0 uiElement=1 launchedByLS=1 modifiersCount=1 allDisabled=0
+2026-12-10 04:47:42.022 Df zcprobe[12422:a32c] [com.apple.processmanager:front-35286506] BringFrontModifier: pid=12422 asn=0x0-0x68068 Modifier 0 hideAfter=0 hideOthers=0 dontMakeFrontmost=1 mouseDown=0/0 seed=0/0
+2026-12-10 04:47:42.023 Df zcprobe[12422:a32c] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-10 04:47:42.024 Df zcprobe[12422:a32c] (libMobileGestalt.dylib) No persisted cache on this platform.
+2026-12-10 04:47:42.025 Df zcprobe[12422:a32c] (libMobileGestalt.dylib) Could not get size of EAN data (IOConnectCallScalarMethod kAppleNVMeEANGetSize returned 0xE00002E2)
+2026-12-10 04:47:42.025 Df zcprobe[12422:a32c] (libMobileGestalt.dylib) Failed to copy 'aptk' from EAN
+2026-12-10 04:47:42.025 Df zcprobe[12422:a32c] (libMobileGestalt.dylib) Failed to copy APTicket properties. Falling back to default policy.
+2026-12-10 04:47:42.025 Df zcprobe[12422:a32c] (libMobileGestalt.dylib) Creating default MGSysConfigPolicy
+2026-12-10 04:47:42.026 Df zcprobe[12422:a32c] (libMobileGestalt.dylib) CFDictionaryRef copySyscfgDictionary(void) enumeration of <private> failed.
+2026-12-10 04:47:42.026 Df zcprobe[12422:a32c] (libMobileGestalt.dylib) Failed to find key <private>
+2026-12-10 04:47:42.029 Df zcprobe[12422:a32c] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-10 04:47:42.030 Df zcprobe[12422:a32c] [com.apple.AppKit:Appearance] Post-registration system appearance: (HLTB: 1)
+2026-12-10 04:47:42.033 Df zcprobe[12422:a32c] [com.apple.xpc:connection] [0x148f072e0] Channel could not return listener port.
+2026-12-10 04:47:42.036 Df zcprobe[12422:a32c] [com.apple.xpc:connection] [0x148f072e0] Channel could not return listener port.
+2026-12-10 04:47:42.038 Df zcprobe[12422:a32c] [com.apple.dt.xctest:Default] Registering for test daemon availability notify post.
+2026-12-10 04:47:42.038 Df zcprobe[12422:a32c] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:47:42.039 Df zcprobe[12422:a32c] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:47:42.039 Df zcprobe[12422:a32c] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:47:42.042 Df zcprobe[12422:a32c] [com.apple.xpc:connection] [0x6000024f8000] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.appleevents
+2026-12-10 04:47:42.043 Df zcprobe[12422:a32c] [com.apple.xpc:connection] [0x148f072e0] Channel could not return listener port.
+2026-12-10 04:47:42.043 Df zcprobe[12422:a32c] [com.apple.processmanager:front-35286506] SignalReady: pid=12422 asn=0x0-0x68068
+2026-12-10 04:47:42.043 Df zcprobe[12422:a32c] [com.apple.processmanager:front-35286506] SIGNAL: pid=12422 asn=0x0x-0x68068
+2026-12-10 04:47:42.045 A  zcprobe[12422:a32c] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-10 04:47:42.045 A  zcprobe[12422:a32c] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-10 04:47:42.046 A  zcprobe[12422:a32c] (libsystem_info.dylib) Membership API: translate identifier
+2026-12-10 04:47:42.053 Df zcprobe[12422:a32c] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-10 04:47:42.053 Df zcprobe[12422:a32c] [com.apple.AppKit:StateRestoration] -[NSApplication _reopenWindowsAsNecessaryIncludingRestorableState:withFullFidelity:completionHandler:] shouldRestoreState=1 hasPersistentStateToRestore=0 shouldStillRestoreStateAfterPrompting=0
+2026-12-10 04:47:42.054 Df zcprobe[12422:a32c] [com.apple.xpc:connection] [0x6000024f80f0] activating connection: mach=true listener=false peer=false name=com.apple.window_proxies
+2026-12-10 04:47:42.054 Df zcprobe[12422:a32c] [com.apple.xpc:connection] [0x6000024f80f0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-10 04:47:42.055 Df zcprobe[12422:a32c] [com.apple.AppKit:AutomaticTermination] void _NSEnableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-10 04:47:42.056 Df zcprobe[12422:a330] [com.apple.xpc:connection] [0x6000024fc2d0] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.quarantine-resolver
+2026-12-10 04:47:42.058 Df zcprobe[12422:a32f] [com.apple.xpc:connection] [0x148f0e820] activating connection: mach=true listener=false peer=false name=com.apple.windowmanager.server
+2026-12-10 04:47:42.300 Df zcprobe[12422:a32c] [com.apple.CoreAnalytics:client] Entering exit handler.
+2026-12-10 04:47:42.300 Df zcprobe[12422:a32c] [com.apple.CoreAnalytics:client] Queueing exit procedure onto XPC queue. Any further messages sent will be discarded. activeSendTransactions=0
+2026-12-10 04:47:42.300 Df zcprobe[12422:a32f] [com.apple.CoreAnalytics:client] Cancelling XPC connection. Any further reply handler invocations will not retry messages
+2026-12-10 04:47:42.300 Df zcprobe[12422:a32f] [com.apple.xpc:connection] [0x6000024f43c0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-10 04:47:42.300 Df zcprobe[12422:a32c] [com.apple.CoreAnalytics:client] Exiting exit handler.
+2026-12-10 04:47:45.976 A  zcprobe[12449:a4b4] (libsystem_info.dylib) Retrieve User by ID
+2026-12-10 04:47:45.977 Df zcprobe[12449:a4b4] [com.apple.xpc:connection] [0x6000024e4000] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-10 04:47:45.977 Df zcprobe[12449:a4b5] [com.apple.xpc:connection] [0x6000024e8000] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent
+2026-12-10 04:47:45.979 Df zcprobe[12449:a4b4] [com.apple.xpc:connection] [0x6000024e40f0] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.launchservicesd
+2026-12-10 04:47:45.979 Df zcprobe[12449:a4b4] [com.apple.xpc:connection] [0x6000024e41e0] activating connection: mach=true listener=false peer=false name=com.apple.pasteboard.1
+2026-12-10 04:47:45.980 Df zcprobe[12449:a4b4] [com.apple.xpc:connection] [0x6000024e80f0] activating connection: mach=true listener=false peer=false name=com.apple.distributed_notifications@Uv3
+2026-12-10 04:47:45.983 Df zcprobe[12449:a4b4] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) No windows open yet
+2026-12-10 04:47:45.983 Df zcprobe[12449:a4b4] [com.apple.xpc:connection] [0x6000024e81e0] activating connection: mach=true listener=false peer=false name=com.apple.analyticsd
+2026-12-10 04:47:45.984 A  zcprobe[12449:a4b4] (TCC) TCCAccessRequest() IPC
+2026-12-10 04:47:45.984 Df zcprobe[12449:a4b4] [com.apple.xpc:connection] [0x6000024e42d0] activating connection: mach=true listener=false peer=false name=com.apple.tccd.system
+2026-12-10 04:47:45.987 Df zcprobe[12449:a4b4] [com.apple.xpc:connection] [0x6000024e42d0] invalidated after the last release of the connection object
+2026-12-10 04:47:45.987 Df zcprobe[12449:a4b4] [com.apple.SkyLight:default] server port 0x00003807, session port 0x00003807
+2026-12-10 04:47:45.991 Df zcprobe[12449:a4b4] [com.apple.SkyLight:default] New connection 0x2fa0b main
+2026-12-10 04:47:45.993 Df zcprobe[12449:a4b4] [com.apple.processmanager:front-35286506] CHECKIN: pid=12449
+2026-12-10 04:47:45.996 Df zcprobe[12449:a4b4] [com.apple.processmanager:front-35286506] CHECKEDIN: pid=12449 asn=0x0-0x71071 foreground=0
+2026-12-10 04:47:45.997 Df zcprobe[12449:a4b4] [com.apple.xpc:connection] [0x14f004d70] activating connection: mach=false listener=true peer=false name=(anonymous)
+2026-12-10 04:47:45.997 Df zcprobe[12449:a4b4] [com.apple.xpc:connection] [0x14f004d70] Channel could not return listener port.
+2026-12-10 04:47:45.998 Df zcprobe[12449:a4b4] [com.apple.processmanager:front-35286506] FRONTLOGGING: version 1
+2026-12-10 04:47:45.998 Df zcprobe[12449:a4b4] [com.apple.processmanager:front-35286506] Registered, pid=12449 ASN=0x0,0x71071
+2026-12-10 04:47:45.998 Df zcprobe[12449:a4b5] [com.apple.xpc:connection] [0x14f004e90] activating connection: mach=false listener=false peer=true name=com.apple.xpc.anonymous.0x14f004d70.peer[122].0x14f004e90
+2026-12-10 04:47:45.999 Df zcprobe[12449:a4b4] [com.apple.xpc:connection] [0x14f004d70] Channel could not return listener port.
+2026-12-10 04:47:46.000 Df zcprobe[12449:a4b4] [com.apple.processmanager:front-35286506] BringForward: pid=12449 asn=0x0-0x71071 bringForward=0 foreground=0 uiElement=1 launchedByLS=1 modifiersCount=1 allDisabled=0
+2026-12-10 04:47:46.000 Df zcprobe[12449:a4b4] [com.apple.processmanager:front-35286506] BringFrontModifier: pid=12449 asn=0x0-0x71071 Modifier 0 hideAfter=0 hideOthers=0 dontMakeFrontmost=1 mouseDown=0/0 seed=0/0
+2026-12-10 04:47:46.000 Df zcprobe[12449:a4b4] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-10 04:47:46.002 Df zcprobe[12449:a4b4] (libMobileGestalt.dylib) No persisted cache on this platform.
+2026-12-10 04:47:46.002 Df zcprobe[12449:a4b4] (libMobileGestalt.dylib) Could not get size of EAN data (IOConnectCallScalarMethod kAppleNVMeEANGetSize returned 0xE00002E2)
+2026-12-10 04:47:46.002 Df zcprobe[12449:a4b4] (libMobileGestalt.dylib) Failed to copy 'aptk' from EAN
+2026-12-10 04:47:46.002 Df zcprobe[12449:a4b4] (libMobileGestalt.dylib) Failed to copy APTicket properties. Falling back to default policy.
+2026-12-10 04:47:46.002 Df zcprobe[12449:a4b4] (libMobileGestalt.dylib) Creating default MGSysConfigPolicy
+2026-12-10 04:47:46.003 Df zcprobe[12449:a4b4] (libMobileGestalt.dylib) CFDictionaryRef copySyscfgDictionary(void) enumeration of <private> failed.
+2026-12-10 04:47:46.003 Df zcprobe[12449:a4b4] (libMobileGestalt.dylib) Failed to find key <private>
+2026-12-10 04:47:46.005 Df zcprobe[12449:a4b4] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-10 04:47:46.005 Df zcprobe[12449:a4b4] [com.apple.AppKit:Appearance] Post-registration system appearance: (HLTB: 1)
+2026-12-10 04:47:46.006 Df zcprobe[12449:a4b7] [com.apple.xpc:connection] [0x14df0d1b0] activating connection: mach=true listener=false peer=false name=com.apple.lsd.mapdb
+2026-12-10 04:47:46.010 Df zcprobe[12449:a4b4] [com.apple.xpc:connection] [0x14f004d70] Channel could not return listener port.
+2026-12-10 04:47:46.021 Df zcprobe[12449:a4b4] [com.apple.xpc:connection] [0x14f004d70] Channel could not return listener port.
+2026-12-10 04:47:46.032 Df zcprobe[12449:a4b4] [com.apple.dt.xctest:Default] Registering for test daemon availability notify post.
+2026-12-10 04:47:46.032 Df zcprobe[12449:a4b4] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:47:46.032 Df zcprobe[12449:a4b4] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:47:46.033 Df zcprobe[12449:a4b4] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:47:46.036 Df zcprobe[12449:a4b4] [com.apple.xpc:connection] [0x6000024e42d0] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.appleevents
+2026-12-10 04:47:46.036 Df zcprobe[12449:a4b4] [com.apple.xpc:connection] [0x14f004d70] Channel could not return listener port.
+2026-12-10 04:47:46.036 Df zcprobe[12449:a4b4] [com.apple.processmanager:front-35286506] SignalReady: pid=12449 asn=0x0-0x71071
+2026-12-10 04:47:46.037 Df zcprobe[12449:a4b4] [com.apple.processmanager:front-35286506] SIGNAL: pid=12449 asn=0x0x-0x71071
+2026-12-10 04:47:46.037 A  zcprobe[12449:a4b4] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-10 04:47:46.038 A  zcprobe[12449:a4b4] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-10 04:47:46.039 A  zcprobe[12449:a4b4] (libsystem_info.dylib) Membership API: translate identifier
+2026-12-10 04:47:46.048 Df zcprobe[12449:a4b4] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-10 04:47:46.048 Df zcprobe[12449:a4b4] [com.apple.AppKit:StateRestoration] -[NSApplication _reopenWindowsAsNecessaryIncludingRestorableState:withFullFidelity:completionHandler:] shouldRestoreState=1 hasPersistentStateToRestore=0 shouldStillRestoreStateAfterPrompting=0
+2026-12-10 04:47:46.048 Df zcprobe[12449:a4b4] [com.apple.xpc:connection] [0x6000024ec0f0] activating connection: mach=true listener=false peer=false name=com.apple.window_proxies
+2026-12-10 04:47:46.048 Df zcprobe[12449:a4b4] [com.apple.xpc:connection] [0x6000024ec0f0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-10 04:47:46.049 Df zcprobe[12449:a4b4] [com.apple.AppKit:AutomaticTermination] void _NSEnableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-10 04:47:46.055 Df zcprobe[12449:a4b5] [com.apple.xpc:connection] [0x14f005500] activating connection: mach=true listener=false peer=false name=com.apple.windowmanager.server
+2026-12-10 04:47:46.056 Df zcprobe[12449:a4b5] [com.apple.CoreAnalytics:client] Received configuration update from daemon (initial)
+2026-12-10 04:47:46.657 Df zcprobe[12449:a4b4] [com.apple.CoreAnalytics:client] Entering exit handler.
+2026-12-10 04:47:46.657 Df zcprobe[12449:a4b4] [com.apple.CoreAnalytics:client] Queueing exit procedure onto XPC queue. Any further messages sent will be discarded. activeSendTransactions=0
+2026-12-10 04:47:46.657 Df zcprobe[12449:a4b5] [com.apple.CoreAnalytics:client] Cancelling XPC connection. Any further reply handler invocations will not retry messages
+2026-12-10 04:47:46.657 Df zcprobe[12449:a4b5] [com.apple.xpc:connection] [0x6000024e81e0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-10 04:47:46.658 Df zcprobe[12449:a4b4] [com.apple.CoreAnalytics:client] Exiting exit handler.
+2026-12-10 04:47:46.658 Df zcprobe[12449:a4b5] [com.apple.CoreAnalytics:client] XPC connection invalidated (daemon unloaded/disabled)
+2026-12-10 04:47:46.949 A  zcprobe[12481:a511] (libsystem_info.dylib) Retrieve User by ID
+2026-12-10 04:47:46.950 Df zcprobe[12481:a511] [com.apple.xpc:connection] [0x600003da4000] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-10 04:47:46.950 Df zcprobe[12481:a514] [com.apple.xpc:connection] [0x600003da40f0] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent
+2026-12-10 04:47:46.952 Df zcprobe[12481:a511] [com.apple.xpc:connection] [0x600003dac000] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.launchservicesd
+2026-12-10 04:47:46.953 Df zcprobe[12481:a511] [com.apple.xpc:connection] [0x600003da8000] activating connection: mach=true listener=false peer=false name=com.apple.pasteboard.1
+2026-12-10 04:47:46.953 Df zcprobe[12481:a511] [com.apple.xpc:connection] [0x600003da41e0] activating connection: mach=true listener=false peer=false name=com.apple.distributed_notifications@Uv3
+2026-12-10 04:47:46.955 Df zcprobe[12481:a511] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) No windows open yet
+2026-12-10 04:47:46.956 Df zcprobe[12481:a511] [com.apple.xpc:connection] [0x600003da42d0] activating connection: mach=true listener=false peer=false name=com.apple.analyticsd
+2026-12-10 04:47:46.956 A  zcprobe[12481:a511] (TCC) TCCAccessRequest() IPC
+2026-12-10 04:47:46.956 Df zcprobe[12481:a511] [com.apple.xpc:connection] [0x600003da43c0] activating connection: mach=true listener=false peer=false name=com.apple.tccd.system
+2026-12-10 04:47:46.957 Df zcprobe[12481:a514] [com.apple.CoreAnalytics:client] Received configuration update from daemon (initial)
+2026-12-10 04:47:46.959 Df zcprobe[12481:a511] [com.apple.xpc:connection] [0x600003da43c0] invalidated after the last release of the connection object
+2026-12-10 04:47:46.959 Df zcprobe[12481:a511] [com.apple.SkyLight:default] server port 0x00003407, session port 0x00003407
+2026-12-10 04:47:46.965 Df zcprobe[12481:a511] [com.apple.SkyLight:default] New connection 0x3ab37 main
+2026-12-10 04:47:46.968 Df zcprobe[12481:a511] [com.apple.processmanager:front-35286506] CHECKIN: pid=12481
+2026-12-10 04:47:46.970 Df zcprobe[12481:a511] [com.apple.processmanager:front-35286506] CHECKEDIN: pid=12481 asn=0x0-0x72072 foreground=0
+2026-12-10 04:47:46.970 Df zcprobe[12481:a511] [com.apple.xpc:connection] [0x153605b20] activating connection: mach=false listener=true peer=false name=(anonymous)
+2026-12-10 04:47:46.970 Df zcprobe[12481:a511] [com.apple.xpc:connection] [0x153605b20] Channel could not return listener port.
+2026-12-10 04:47:46.971 Df zcprobe[12481:a511] [com.apple.processmanager:front-35286506] FRONTLOGGING: version 1
+2026-12-10 04:47:46.971 Df zcprobe[12481:a511] [com.apple.processmanager:front-35286506] Registered, pid=12481 ASN=0x0,0x72072
+2026-12-10 04:47:46.971 Df zcprobe[12481:a515] [com.apple.xpc:connection] [0x154806b00] activating connection: mach=false listener=false peer=true name=com.apple.xpc.anonymous.0x153605b20.peer[122].0x154806b00
+2026-12-10 04:47:46.972 Df zcprobe[12481:a511] [com.apple.xpc:connection] [0x153605b20] Channel could not return listener port.
+2026-12-10 04:47:46.972 Df zcprobe[12481:a511] [com.apple.processmanager:front-35286506] BringForward: pid=12481 asn=0x0-0x72072 bringForward=0 foreground=0 uiElement=1 launchedByLS=1 modifiersCount=1 allDisabled=0
+2026-12-10 04:47:46.972 Df zcprobe[12481:a511] [com.apple.processmanager:front-35286506] BringFrontModifier: pid=12481 asn=0x0-0x72072 Modifier 0 hideAfter=0 hideOthers=0 dontMakeFrontmost=1 mouseDown=0/0 seed=0/0
+2026-12-10 04:47:46.973 Df zcprobe[12481:a514] [com.apple.xpc:connection] [0x154806d80] activating connection: mach=true listener=false peer=false name=com.apple.lsd.mapdb
+2026-12-10 04:47:46.973 Df zcprobe[12481:a511] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-10 04:47:46.974 Df zcprobe[12481:a511] (libMobileGestalt.dylib) No persisted cache on this platform.
+2026-12-10 04:47:46.974 Df zcprobe[12481:a511] (libMobileGestalt.dylib) Could not get size of EAN data (IOConnectCallScalarMethod kAppleNVMeEANGetSize returned 0xE00002E2)
+2026-12-10 04:47:46.974 Df zcprobe[12481:a511] (libMobileGestalt.dylib) Failed to copy 'aptk' from EAN
+2026-12-10 04:47:46.974 Df zcprobe[12481:a511] (libMobileGestalt.dylib) Failed to copy APTicket properties. Falling back to default policy.
+2026-12-10 04:47:46.974 Df zcprobe[12481:a511] (libMobileGestalt.dylib) Creating default MGSysConfigPolicy
+2026-12-10 04:47:46.975 Df zcprobe[12481:a511] (libMobileGestalt.dylib) CFDictionaryRef copySyscfgDictionary(void) enumeration of <private> failed.
+2026-12-10 04:47:46.975 Df zcprobe[12481:a511] (libMobileGestalt.dylib) Failed to find key <private>
+2026-12-10 04:47:46.977 Df zcprobe[12481:a511] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-10 04:47:46.977 Df zcprobe[12481:a511] [com.apple.AppKit:Appearance] Post-registration system appearance: (HLTB: 1)
+2026-12-10 04:47:46.979 Df zcprobe[12481:a511] [com.apple.xpc:connection] [0x153605b20] Channel could not return listener port.
+2026-12-10 04:47:46.982 Df zcprobe[12481:a511] [com.apple.xpc:connection] [0x153605b20] Channel could not return listener port.
+2026-12-10 04:47:46.984 Df zcprobe[12481:a511] [com.apple.dt.xctest:Default] Registering for test daemon availability notify post.
+2026-12-10 04:47:46.984 Df zcprobe[12481:a511] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:47:46.984 Df zcprobe[12481:a511] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:47:46.985 Df zcprobe[12481:a511] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:47:46.987 Df zcprobe[12481:a511] [com.apple.xpc:connection] [0x600003da43c0] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.appleevents
+2026-12-10 04:47:46.987 Df zcprobe[12481:a511] [com.apple.xpc:connection] [0x153605b20] Channel could not return listener port.
+2026-12-10 04:47:46.988 Df zcprobe[12481:a511] [com.apple.processmanager:front-35286506] SignalReady: pid=12481 asn=0x0-0x72072
+2026-12-10 04:47:46.988 Df zcprobe[12481:a511] [com.apple.processmanager:front-35286506] SIGNAL: pid=12481 asn=0x0x-0x72072
+2026-12-10 04:47:46.990 A  zcprobe[12481:a511] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-10 04:47:46.990 A  zcprobe[12481:a511] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-10 04:47:46.992 A  zcprobe[12481:a511] (libsystem_info.dylib) Membership API: translate identifier
+2026-12-10 04:47:46.995 Df zcprobe[12481:a511] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-10 04:47:46.995 Df zcprobe[12481:a511] [com.apple.AppKit:StateRestoration] -[NSApplication _reopenWindowsAsNecessaryIncludingRestorableState:withFullFidelity:completionHandler:] shouldRestoreState=1 hasPersistentStateToRestore=0 shouldStillRestoreStateAfterPrompting=0
+2026-12-10 04:47:46.995 Df zcprobe[12481:a511] [com.apple.xpc:connection] [0x600003dac0f0] activating connection: mach=true listener=false peer=false name=com.apple.window_proxies
+2026-12-10 04:47:46.996 Df zcprobe[12481:a511] [com.apple.xpc:connection] [0x600003dac0f0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-10 04:47:46.996 Df zcprobe[12481:a511] [com.apple.AppKit:AutomaticTermination] void _NSEnableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-10 04:47:46.997 Df zcprobe[12481:a515] [com.apple.xpc:connection] [0x600003da82d0] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.quarantine-resolver
+2026-12-10 04:47:46.999 Df zcprobe[12481:a516] [com.apple.xpc:connection] [0x153604080] activating connection: mach=true listener=false peer=false name=com.apple.windowmanager.server
+2026-12-10 04:47:47.223 Df zcprobe[12481:a511] [com.apple.CoreAnalytics:client] Entering exit handler.
+2026-12-10 04:47:47.223 Df zcprobe[12481:a511] [com.apple.CoreAnalytics:client] Queueing exit procedure onto XPC queue. Any further messages sent will be discarded. activeSendTransactions=0
+2026-12-10 04:47:47.223 Df zcprobe[12481:a516] [com.apple.CoreAnalytics:client] Cancelling XPC connection. Any further reply handler invocations will not retry messages
+2026-12-10 04:47:47.223 Df zcprobe[12481:a516] [com.apple.xpc:connection] [0x600003da42d0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-10 04:47:47.223 Df zcprobe[12481:a511] [com.apple.CoreAnalytics:client] Exiting exit handler.
+2026-12-10 04:47:50.840 A  zcprobe[12507:a68a] (libsystem_info.dylib) Retrieve User by ID
+2026-12-10 04:47:50.841 Df zcprobe[12507:a68a] [com.apple.xpc:connection] [0x600000164000] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-10 04:47:50.841 Df zcprobe[12507:a68d] [com.apple.xpc:connection] [0x6000001640f0] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent
+2026-12-10 04:47:50.843 Df zcprobe[12507:a68a] [com.apple.xpc:connection] [0x6000001641e0] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.launchservicesd
+2026-12-10 04:47:50.844 Df zcprobe[12507:a68a] [com.apple.xpc:connection] [0x6000001642d0] activating connection: mach=true listener=false peer=false name=com.apple.pasteboard.1
+2026-12-10 04:47:50.845 Df zcprobe[12507:a68a] [com.apple.xpc:connection] [0x6000001643c0] activating connection: mach=true listener=false peer=false name=com.apple.distributed_notifications@Uv3
+2026-12-10 04:47:50.848 Df zcprobe[12507:a68a] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) No windows open yet
+2026-12-10 04:47:50.849 Df zcprobe[12507:a68a] [com.apple.xpc:connection] [0x600000168000] activating connection: mach=true listener=false peer=false name=com.apple.analyticsd
+2026-12-10 04:47:50.850 A  zcprobe[12507:a68a] (TCC) TCCAccessRequest() IPC
+2026-12-10 04:47:50.850 Df zcprobe[12507:a68a] [com.apple.xpc:connection] [0x6000001680f0] activating connection: mach=true listener=false peer=false name=com.apple.tccd.system
+2026-12-10 04:47:50.852 Df zcprobe[12507:a68d] [com.apple.CoreAnalytics:client] Received configuration update from daemon (initial)
+2026-12-10 04:47:50.854 Df zcprobe[12507:a68a] [com.apple.xpc:connection] [0x6000001680f0] invalidated after the last release of the connection object
+2026-12-10 04:47:50.854 Df zcprobe[12507:a68a] [com.apple.SkyLight:default] server port 0x00003107, session port 0x00003107
+2026-12-10 04:47:50.863 Df zcprobe[12507:a68a] [com.apple.SkyLight:default] New connection 0x38e2f main
+2026-12-10 04:47:50.868 Df zcprobe[12507:a68a] [com.apple.processmanager:front-35286506] CHECKIN: pid=12507
+2026-12-10 04:47:50.870 Df zcprobe[12507:a68a] [com.apple.processmanager:front-35286506] CHECKEDIN: pid=12507 asn=0x0-0x7b07b foreground=0
+2026-12-10 04:47:50.871 Df zcprobe[12507:a68a] [com.apple.xpc:connection] [0x12a806a30] activating connection: mach=false listener=true peer=false name=(anonymous)
+2026-12-10 04:47:50.871 Df zcprobe[12507:a68a] [com.apple.xpc:connection] [0x12a806a30] Channel could not return listener port.
+2026-12-10 04:47:50.871 Df zcprobe[12507:a68a] [com.apple.processmanager:front-35286506] FRONTLOGGING: version 1
+2026-12-10 04:47:50.871 Df zcprobe[12507:a68a] [com.apple.processmanager:front-35286506] Registered, pid=12507 ASN=0x0,0x7b07b
+2026-12-10 04:47:50.871 Df zcprobe[12507:a68d] [com.apple.xpc:connection] [0x12a806ec0] activating connection: mach=false listener=false peer=true name=com.apple.xpc.anonymous.0x12a806a30.peer[122].0x12a806ec0
+2026-12-10 04:47:50.872 Df zcprobe[12507:a68a] [com.apple.xpc:connection] [0x12a806a30] Channel could not return listener port.
+2026-12-10 04:47:50.872 Df zcprobe[12507:a68a] [com.apple.processmanager:front-35286506] BringForward: pid=12507 asn=0x0-0x7b07b bringForward=0 foreground=0 uiElement=1 launchedByLS=1 modifiersCount=1 allDisabled=0
+2026-12-10 04:47:50.872 Df zcprobe[12507:a68a] [com.apple.processmanager:front-35286506] BringFrontModifier: pid=12507 asn=0x0-0x7b07b Modifier 0 hideAfter=0 hideOthers=0 dontMakeFrontmost=1 mouseDown=0/0 seed=0/0
+2026-12-10 04:47:50.873 Df zcprobe[12507:a68e] [com.apple.xpc:connection] [0x12a807000] activating connection: mach=true listener=false peer=false name=com.apple.lsd.mapdb
+2026-12-10 04:47:50.873 Df zcprobe[12507:a68a] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-10 04:47:50.875 Df zcprobe[12507:a68a] (libMobileGestalt.dylib) No persisted cache on this platform.
+2026-12-10 04:47:50.876 Df zcprobe[12507:a68a] (libMobileGestalt.dylib) Could not get size of EAN data (IOConnectCallScalarMethod kAppleNVMeEANGetSize returned 0xE00002E2)
+2026-12-10 04:47:50.876 Df zcprobe[12507:a68a] (libMobileGestalt.dylib) Failed to copy 'aptk' from EAN
+2026-12-10 04:47:50.876 Df zcprobe[12507:a68a] (libMobileGestalt.dylib) Failed to copy APTicket properties. Falling back to default policy.
+2026-12-10 04:47:50.876 Df zcprobe[12507:a68a] (libMobileGestalt.dylib) Creating default MGSysConfigPolicy
+2026-12-10 04:47:50.876 Df zcprobe[12507:a68a] (libMobileGestalt.dylib) CFDictionaryRef copySyscfgDictionary(void) enumeration of <private> failed.
+2026-12-10 04:47:50.876 Df zcprobe[12507:a68a] (libMobileGestalt.dylib) Failed to find key <private>
+2026-12-10 04:47:50.878 Df zcprobe[12507:a68a] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-10 04:47:50.879 Df zcprobe[12507:a68a] [com.apple.AppKit:Appearance] Post-registration system appearance: (HLTB: 1)
+2026-12-10 04:47:50.884 Df zcprobe[12507:a68a] [com.apple.xpc:connection] [0x12a806a30] Channel could not return listener port.
+2026-12-10 04:47:50.887 Df zcprobe[12507:a68a] [com.apple.xpc:connection] [0x12a806a30] Channel could not return listener port.
+2026-12-10 04:47:50.890 Df zcprobe[12507:a68a] [com.apple.dt.xctest:Default] Registering for test daemon availability notify post.
+2026-12-10 04:47:50.890 Df zcprobe[12507:a68a] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:47:50.890 Df zcprobe[12507:a68a] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:47:50.890 Df zcprobe[12507:a68a] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-10 04:47:50.893 Df zcprobe[12507:a68a] [com.apple.xpc:connection] [0x600000160000] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.appleevents
+2026-12-10 04:47:50.894 Df zcprobe[12507:a68a] [com.apple.xpc:connection] [0x12a806a30] Channel could not return listener port.
+2026-12-10 04:47:50.894 Df zcprobe[12507:a68a] [com.apple.processmanager:front-35286506] SignalReady: pid=12507 asn=0x0-0x7b07b
+2026-12-10 04:47:50.894 Df zcprobe[12507:a68a] [com.apple.processmanager:front-35286506] SIGNAL: pid=12507 asn=0x0x-0x7b07b
+2026-12-10 04:47:50.895 A  zcprobe[12507:a68a] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-10 04:47:50.896 A  zcprobe[12507:a68a] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-10 04:47:50.898 A  zcprobe[12507:a68a] (libsystem_info.dylib) Membership API: translate identifier
+2026-12-10 04:47:50.903 Df zcprobe[12507:a68a] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-10 04:47:50.903 Df zcprobe[12507:a68a] [com.apple.AppKit:StateRestoration] -[NSApplication _reopenWindowsAsNecessaryIncludingRestorableState:withFullFidelity:completionHandler:] shouldRestoreState=1 hasPersistentStateToRestore=0 shouldStillRestoreStateAfterPrompting=0
+2026-12-10 04:47:50.903 Df zcprobe[12507:a68a] [com.apple.xpc:connection] [0x6000001600f0] activating connection: mach=true listener=false peer=false name=com.apple.window_proxies
+2026-12-10 04:47:50.903 Df zcprobe[12507:a68a] [com.apple.xpc:connection] [0x6000001600f0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-10 04:47:50.904 Df zcprobe[12507:a68a] [com.apple.AppKit:AutomaticTermination] void _NSEnableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-10 04:47:50.913 Df zcprobe[12507:a68d] [com.apple.xpc:connection] [0x128e04080] activating connection: mach=true listener=false peer=false name=com.apple.windowmanager.server
+2026-12-10 04:47:51.516 Df zcprobe[12507:a68a] [com.apple.CoreAnalytics:client] Entering exit handler.
+2026-12-10 04:47:51.516 Df zcprobe[12507:a68a] [com.apple.CoreAnalytics:client] Queueing exit procedure onto XPC queue. Any further messages sent will be discarded. activeSendTransactions=0
+2026-12-10 04:47:51.516 Df zcprobe[12507:a68e] [com.apple.CoreAnalytics:client] Cancelling XPC connection. Any further reply handler invocations will not retry messages
+2026-12-10 04:47:51.516 Df zcprobe[12507:a68e] [com.apple.xpc:connection] [0x600000168000] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-10 04:47:51.516 Df zcprobe[12507:a68a] [com.apple.CoreAnalytics:client] Exiting exit handler.
+2026-12-10 04:47:51.516 Df zcprobe[12507:a68d] [com.apple.CoreAnalytics:client] XPC connection invalidated (daemon unloaded/disabled)

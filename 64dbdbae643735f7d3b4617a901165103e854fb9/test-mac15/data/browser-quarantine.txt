@@ -1,0 +1,6 @@
+chrome before: 0181;6b163e7a;Homebrew\x20Cask;2585B047-9173-42B0-B2D8-F801BCEBB2D6
+chrome after: xattr: /Applications/Google Chrome.app: No such xattr: com.apple.quarantine
+edge before: 0181;6b163edf;Homebrew\x20Cask;BF62EACD-56AF-46D7-B1D1-041602A16461
+edge after: xattr: /Applications/Microsoft Edge.app: No such xattr: com.apple.quarantine
+firefox before: 0181;6b163ead;Homebrew\x20Cask;D162A358-7C26-42D6-9388-2A15831B137C
+firefox after: xattr: /Applications/Firefox.app: No such xattr: com.apple.quarantine
