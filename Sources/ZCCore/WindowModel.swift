@@ -540,6 +540,7 @@ public enum WindowModel {
                 case .forgetWiFiNetworks:
                     (ui.sheet, ui.savedWiFi, ui.savedWiFiPicked) = (nil, nil, [])
                     say(.msgDone, .good)
+                case .pauseTunnelGuard, .resetBrowserCountry: say(.msgDone, .good)
                 }
             case .forgotten(let removed, let failed):
                 (ui.sheet, ui.savedWiFi, ui.savedWiFiPicked) = (nil, nil, [])
@@ -682,7 +683,7 @@ public enum WindowModel {
         case .applyFixes(let fixes):
             let chosen = Page.helperFixes.filter { input.protection.fixes[$0].map { $0 != .notWanted } == true }
             return Set(fixes) == Set(chosen)
-        case .manualZone, .restoreAll, .forgetWiFiNetworks:
+        case .manualZone, .restoreAll, .forgetWiFiNetworks, .pauseTunnelGuard, .resetBrowserCountry:
             return false
         }
     }

@@ -1397,6 +1397,17 @@ public enum AdminRequest: Equatable, Sendable, CustomStringConvertible, CustomRe
     /// administrator; only names in the helper's own fresh list are removed. Sent only to a helper
     /// that knows it (`HelperVersionGate`): a 0.4.4 helper refuses an unknown request.
     case forgetWiFiNetworks([String])
+    /// Let traffic outside the tunnel through for a while (0.4.6, `TunnelGuard`): for a network
+    /// that wants a login page before anything else goes. The guard's anchor is flushed for that
+    /// long, at most `TunnelGuard.maxPauseMinutes`; 0 ends a pause early. A pause loosens
+    /// protection, so it always needs an administrator, ending one included: one request, one
+    /// rule, and the helper does not have to tell an end from a start before the check. Sent only
+    /// to a helper that knows it (`FixVersions.helperKnowsRequest`).
+    case pauseTunnelGuard(minutes: Int)
+    /// Remove the country a browser remembers (0.4.6, Chrome only): a one-shot change to the user's
+    /// own data, so always with an administrator. The helper records the removed values first and
+    /// refuses while the browser runs. Sent only to a helper that knows it.
+    case resetBrowserCountry(CountryResetBrowser)
 
     /// Every field, as `HelperRequest.validate` describes it. The paths the helper resolves are
     /// the helper's to fill in: a list that comes with them is refused.
@@ -1431,6 +1442,10 @@ public enum AdminRequest: Equatable, Sendable, CustomStringConvertible, CustomRe
             } catch {
                 throw HelperMessageError.malformed
             }
+        case .pauseTunnelGuard(let minutes):
+            guard (0...TunnelGuard.maxPauseMinutes).contains(minutes) else { throw HelperMessageError.malformed }
+        case .resetBrowserCountry:
+            return
         }
     }
 
@@ -1442,6 +1457,8 @@ public enum AdminRequest: Equatable, Sendable, CustomStringConvertible, CustomRe
         case .applyFixes: return "applyFixes"
         case .restoreAll: return "restoreAll"
         case .forgetWiFiNetworks: return "forgetWiFiNetworks"
+        case .pauseTunnelGuard: return "pauseTunnelGuard"
+        case .resetBrowserCountry: return "resetBrowserCountry"
         }
     }
 
@@ -1454,10 +1471,19 @@ public enum AdminRequest: Equatable, Sendable, CustomStringConvertible, CustomRe
         case .applyFixes(let fixes): return "apply fixes (" + fixes.map(\.rawValue).joined(separator: ", ") + ")"
         case .restoreAll: return "restore all"
         case .forgetWiFiNetworks(let names): return "forget saved networks (\(names.count))"
+        case .pauseTunnelGuard: return "pause the tunnel guard"
+        case .resetBrowserCountry: return "reset a browser's remembered country"
         }
     }
 
     public var customMirror: Mirror { Mirror(self, children: []) }
+}
+
+/// The browsers whose remembered country the helper can reset (0.4.6): Chrome only. Firefox keeps
+/// its region in a preference the user's profile owns, and no safe reset of it is established, so
+/// it is not on the wire at all: an unknown name is a decoding error.
+public enum CountryResetBrowser: String, Equatable, Sendable, Codable, CaseIterable {
+    case chrome
 }
 
 /// Everything the agent can ask the helper, as a closed set. The channel's peer is checked by the
@@ -1590,6 +1616,10 @@ public enum HelperRequest: Equatable, Sendable, Codable, CustomStringConvertible
                 try container.encode(fixes.map(\.rawValue), forKey: "fixes")
             case .forgetWiFiNetworks(let names):
                 try container.encode(names, forKey: "networks")
+            case .pauseTunnelGuard(let minutes):
+                try container.encode(minutes, forKey: "minutes")
+            case .resetBrowserCountry(let browser):
+                try container.encode(browser, forKey: "browser")
             }
         }
     }
@@ -1636,6 +1666,12 @@ public enum HelperRequest: Equatable, Sendable, Codable, CustomStringConvertible
         case "forgetWiFiNetworks":
             let authorization = try admin("networks")
             self = .admin(.forgetWiFiNetworks(try container.decode([String].self, forKey: "networks")), authorization: authorization)
+        case "pauseTunnelGuard":
+            let authorization = try admin("minutes")
+            self = .admin(.pauseTunnelGuard(minutes: try container.decode(Int.self, forKey: "minutes")), authorization: authorization)
+        case "resetBrowserCountry":
+            let authorization = try admin("browser")
+            self = .admin(.resetBrowserCountry(try container.decode(CountryResetBrowser.self, forKey: "browser")), authorization: authorization)
         case "installUpdate":
             try fields("update")
             self = .installUpdate(try container.decode(UpdateSubmission.self, forKey: "update"))

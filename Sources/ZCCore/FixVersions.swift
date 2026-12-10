@@ -56,6 +56,26 @@ public enum FixVersions {
         return triple >= firstVersion(fix)
     }
 
+    /// The first version of the helper that knows each administrative request. The helper decodes
+    /// requests strictly, so one it does not know is refused as malformed: the agent sends a
+    /// request only to a helper that knows it, as it offers a fix only to one that knows the fix.
+    public static func firstVersion(_ request: AdminRequest) -> VersionTriple {
+        switch request {
+        case .setProtected, .setEnabled, .manualZone, .applyFixes, .restoreAll: return (0, 3, 0)
+        case .forgetWiFiNetworks: return (0, 4, 5)
+        case .pauseTunnelGuard, .resetBrowserCountry: return (0, 4, 6)
+        }
+    }
+
+    /// Whether a helper of `version` takes `request` (0.4.6): its kind is known, and so is every
+    /// fix it names, since one unknown fix makes the whole `applyFixes` malformed for that helper.
+    /// Not known (`nil`) or not a version number: taken as one that does, as `helperKnows` does.
+    public static func helperKnowsRequest(_ request: AdminRequest, version: String?) -> Bool {
+        if case .applyFixes(let fixes) = request, !fixes.allSatisfy({ helperKnows($0, version: version) }) { return false }
+        guard let version = version, let triple = parse(version) else { return true }
+        return triple >= firstVersion(request)
+    }
+
     /// Whether an agent that said `version` in its last heartbeat decodes a status that names
     /// `fix`. Every agent knows the fixes of 0.4.4 and before; a newer one only an agent that said
     /// a version at least as new. Not said, or no version: no (it gets the status 0.4.4 knew).
