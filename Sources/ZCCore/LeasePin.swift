@@ -149,6 +149,11 @@ public struct LeasePinEntry: Equatable, Codable, Sendable, CustomStringConvertib
     /// (`dnsOurs`); `nil` with it: the DNS was never the helper's.
     public var dnsOriginal: DNSSetting?
     public var dnsOurs: DNSSetting?
+    /// The system DNS fix's entry (its service's name then) whose original the pin replaced with
+    /// its DNS (`dnsOfPin`'s hand-over); `nil` when there was none. It stays as it is across a
+    /// rename of the service: the DNS fix keeps its entry under the old name, and the original is
+    /// handed back to that entry, and to no other (`followKey`).
+    public var dnsHandedOverAs: String?
     /// A digest of the router's hardware address when pinned.
     public var routerKey: String?
     public var pinnedAt: Timestamp
@@ -178,7 +183,7 @@ public struct LeasePinEntry: Equatable, Codable, Sendable, CustomStringConvertib
 
     private enum CodingKeys: String, CodingKey, CaseIterable {
         case service, device, location, phase, address, mask, router, clientID, dnsOriginal, dnsOurs, routerKey, pinnedAt, renewAt
-        case renewingSince, serviceID
+        case renewingSince, serviceID, dnsHandedOverAs
     }
 
     private static let knownKeys = Set(CodingKeys.allCases.map(\.rawValue))
@@ -204,6 +209,7 @@ public struct LeasePinEntry: Equatable, Codable, Sendable, CustomStringConvertib
         pinnedAt = try container.decode(Timestamp.self, forKey: .pinnedAt)
         renewAt = try container.decode(Timestamp.self, forKey: .renewAt)
         renewingSince = try container.decodeIfPresent(Timestamp.self, forKey: .renewingSince)
+        dnsHandedOverAs = try container.decodeIfPresent(String.self, forKey: .dnsHandedOverAs)
         guard LeasePin.isIPv4(address), LeasePin.isIPv4(mask), LeasePin.isIPv4(router), RouterBlock.isInterfaceName(device) else {
             throw DecodingError.dataCorruptedError(forKey: .address, in: container, debugDescription: "not this version's")
         }
@@ -227,8 +233,13 @@ public struct LeasePinEntry: Equatable, Codable, Sendable, CustomStringConvertib
         try container.encode(renewAt, forKey: .renewAt)
         try container.encodeIfPresent(renewingSince, forKey: .renewingSince)
         try container.encodeIfPresent(serviceID, forKey: .serviceID)
+        try container.encodeIfPresent(dnsHandedOverAs, forKey: .dnsHandedOverAs)
         try UnknownKeys.write(unknownFields, to: encoder, known: LeasePinEntry.knownKeys)
     }
+
+    /// The name of the system DNS fix's entry the pin's DNS is handed back to, and looked at for
+    /// it: the one it was handed over to, else the service's own.
+    public var followKey: String { dnsHandedOverAs ?? service }
 
     /// The setup the helper made, as networksetup reads it.
     public var pinnedMethod: LeasePinMethod { .manual(address: address, mask: mask, router: router) }
@@ -564,6 +575,7 @@ public enum LeasePin {
         let dns = dnsOfPin(current: service.dns, follow: follow, pinDNS: chosen)
         entry.dnsOriginal = dns.original
         entry.dnsOurs = dns.ours
+        if dns.handOver != nil { entry.dnsHandedOverAs = entry.service }
         return .pin(entry: entry, dns: dns.write, handOver: dns.handOver)
     }
 
@@ -793,6 +805,16 @@ public enum LeasePin {
         if followHoldsOurs { return false }
         guard let found = service.dns else { return false }
         return found.normalized != ours.normalized || ours.normalized == (entry.dnsOriginal ?? .automatic).normalized
+    }
+
+    /// Whether the system DNS fix still holds the pin's DNS as the original of the entry the pin
+    /// handed it over to (`follow` read for `entry.followKey`): the record then stays, so that the
+    /// DNS from before the pin can be handed back (`settled`'s `followHoldsOurs`). Only that entry:
+    /// another service's entry whose original is the same servers by coincidence, or one the DNS
+    /// fix leaves to the user (`active` false), is never the pin's to hand anything back to.
+    public static func followHoldsOurs(entry: LeasePinEntry, follow: LeasePinFollow) -> Bool {
+        guard let ours = entry.dnsOurs, follow.active, let original = follow.original else { return false }
+        return original.normalized == ours.normalized
     }
 
     /// Where the fix stands, `nil` when it is not wanted.

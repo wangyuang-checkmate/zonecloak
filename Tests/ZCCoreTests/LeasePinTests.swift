@@ -395,6 +395,46 @@ final class LeasePinTests: XCTestCase {
         XCTAssertTrue(LeasePin.settled(entry: entry, after: dhcp, handedBack: true, followHoldsOurs: true), "handed back: settled")
     }
 
+    /// The record is kept only for the DNS-fix entry the pin handed its DNS over to (its service's
+    /// name then, unchanged by a rename): an entry of another service whose original is the same
+    /// servers by coincidence, or one the DNS fix leaves to the user, never keeps it (else the pin
+    /// would restore on every look and never pin again).
+    func testOnlyTheEntryThePinHandedItsDNSToKeepsTheRecord() throws {
+        let handed = firstPin(dns: .automatic, follow: LeasePinFollow(active: true, original: .automatic))
+        XCTAssertNotNil(handed.handOver)
+        XCTAssertEqual(handed.entry.dnsHandedOverAs, serviceName)
+        XCTAssertEqual(handed.entry.followKey, serviceName)
+        let own = firstPin(dns: .automatic).entry
+        XCTAssertNil(own.dnsHandedOverAs, "no hand-over: nothing recorded")
+        XCTAssertEqual(own.followKey, serviceName)
+        guard let ours = handed.entry.dnsOurs else { return XCTFail("the pin has no DNS") }
+
+        // Renamed: the entry follows the new name, the hand-over stays with the old one.
+        let renamed = LeasePinService(name: "Renamed", device: "en0", method: handed.entry.pinnedMethod, linkActive: true,
+                                      dns: ours, id: "SERVICE-ID-1")
+        var moved = handed.entry
+        moved.serviceID = "SERVICE-ID-1"
+        let following = try XCTUnwrap(LeasePin.following(moved, found: renamed))
+        XCTAssertEqual(following.service, "Renamed")
+        XCTAssertEqual(following.followKey, serviceName, "handed back to the entry it was handed over to")
+
+        XCTAssertTrue(LeasePin.followHoldsOurs(entry: handed.entry, follow: LeasePinFollow(active: true, original: ours)))
+        XCTAssertFalse(LeasePin.followHoldsOurs(entry: handed.entry, follow: LeasePinFollow(active: false, original: nil)),
+                       "left to the user: the DNS fix never writes its original back")
+        XCTAssertFalse(LeasePin.followHoldsOurs(entry: handed.entry, follow: LeasePinFollow(active: true, original: .automatic)),
+                       "handed back already")
+        XCTAssertFalse(LeasePin.followHoldsOurs(entry: own, follow: .none))
+
+        // Round trip; an entry without the field reads as before.
+        let data = try JSONEncoder().encode(following)
+        XCTAssertEqual(try JSONDecoder().decode(LeasePinEntry.self, from: data), following)
+        var bare = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        bare.removeValue(forKey: "dnsHandedOverAs")
+        let old = try JSONDecoder().decode(LeasePinEntry.self, from: JSONSerialization.data(withJSONObject: bare))
+        XCTAssertNil(old.dnsHandedOverAs)
+        XCTAssertEqual(old.followKey, "Renamed")
+    }
+
     func testTheUsersOwnSetupKeepsTheRecordOfThePinsDNS() {
         let entry = firstPin(dns: .automatic).entry
         XCTAssertNotNil(entry.dnsOurs)

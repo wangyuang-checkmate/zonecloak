@@ -605,7 +605,7 @@ extension Helper {
                                   pinned: reading.pinned, routerAnswers: reading.routerReachable)
         let (decision, memory) = LeasePin.decide(input, memory: leasePinMemory)
         leasePinMemory = memory
-        let follow = leasePinFollow(service: entry?.service ?? reading.candidate?.name)
+        let follow = leasePinFollow(service: entry?.followKey ?? reading.candidate?.name)
         var look = LeasePinLook(decision: decision, input: input, follow: follow)
         if case .restore = decision, let entry = entry {
             look.restore = LeasePin.restorePlan(entry: entry, service: reading.pinned, follow: follow)
@@ -694,15 +694,14 @@ extension Helper {
             if let entry = look.input.entry, let plan = look.restore {
                 // Handed back only once DHCP is back: otherwise the DNS fix keeps the pin's DNS as
                 // its original, which works on the service still set up by hand.
-                if let back = plan.handBack, done.dhcpBack, record.originals.dnsServers[entry.service] != nil {
-                    record.originals.dnsServers[entry.service]?.original = back
+                if let back = plan.handBack, done.dhcpBack, record.originals.dnsServers[entry.followKey] != nil {
+                    record.originals.dnsServers[entry.followKey]?.original = back
                 }
-                // A DNS-fix entry still holding the pin's DNS as its original (not handed back yet,
-                // or under the service's old name after a rename): the record stays, to hand the
-                // DNS from before the pin back. Looked at after this pass's hand-back above.
-                let followHolds = entry.dnsOurs.map { ours in
-                    record.originals.dnsServers.values.contains { $0.original.normalized == ours.normalized }
-                } == true
+                // The DNS-fix entry the pin handed its DNS over to (under the service's old name
+                // after a rename) still holding it as its original: the record stays, to hand the
+                // DNS from before the pin back. Only that entry; looked at after this pass's
+                // hand-back above.
+                let followHolds = LeasePin.followHoldsOurs(entry: entry, follow: leasePinFollow(service: entry.followKey))
                 if done.afterRead, LeasePin.settled(entry: entry, after: done.after, handedBack: plan.handBack != nil && done.dhcpBack,
                                                     followHoldsOurs: followHolds) {
                     record.originals.leasePin = nil
