@@ -95,4 +95,20 @@ final class TunnelGuardReviewTests: XCTestCase {
         XCTAssertEqual(TunnelGuard.decide(input(tunnel: false, loaded: true, entry: entry, confirmation: .notWaiting, now: t0 + 10)),
                        .restore(.tunnelDown))
     }
+
+    /// The rules must never outlive a helper's watch. Rules a later version left in the anchor (it
+    /// stopped without taking them back, then an older helper was installed) are in ZoneCloak's own
+    /// anchor: the older helper leaves the later entry and its token alone, but flushes the rules
+    /// when the tunnel is gone or it stops, or the Mac is cut off until a restart.
+    func testRulesALaterVersionLeftAreFlushedWhenTheTunnelGoesOrTheHelperStops() {
+        XCTAssertEqual(TunnelGuard.decide(input(tunnel: false, loaded: true, entry: nil, laterVersion: true, now: t0)), .restore(.tunnelDown))
+        XCTAssertEqual(TunnelGuard.decide(input(loaded: true, entry: nil, laterVersion: true, stopping: true, now: t0)), .restore(.stopping))
+        // While they stand on what they need, they are the later version's: not touched.
+        XCTAssertEqual(TunnelGuard.decide(input(loaded: true, entry: nil, laterVersion: true, now: t0)), .wait(.laterVersion))
+        // Nothing in the anchor: nothing to do.
+        XCTAssertEqual(TunnelGuard.decide(input(tunnel: false, loaded: false, entry: nil, laterVersion: true, now: t0)), .wait(.laterVersion))
+        // The restore keeps no entry of this version's: the later one stays in `unknownItems`, its
+        // token never released by this version.
+        XCTAssertNil(TunnelGuard.entryAfterRestore(nil, now: t0))
+    }
 }

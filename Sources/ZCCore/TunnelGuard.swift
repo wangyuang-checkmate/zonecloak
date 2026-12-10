@@ -493,10 +493,20 @@ public enum TunnelGuard {
 
     // MARK: Decide
 
-    /// What to do now. Taking back is never held up (not by probation, a hold or a failure): only a
-    /// later version's entry is never touched.
+    /// What to do now. Taking back is never held up (not by probation, a hold or a failure). A
+    /// later version's entry is never touched: nothing is applied over it and its token is never
+    /// released. But rules that stand in the anchor (its name is ZoneCloak's alone) are flushed
+    /// when this version would take its own back (the tunnel gone, a stop, not wanted): they must
+    /// never outlive a helper's watch, and the helper that loaded them is gone. The helper's
+    /// restore then has no entry of this version's (`entry` is `nil`): it releases no token and
+    /// leaves the later item in `HelperOriginals.unknownItems`.
     public static func decide(_ input: TunnelGuardInput) -> TunnelGuardDecision {
-        guard !input.laterVersion else { return .wait(.laterVersion) }
+        if input.laterVersion {
+            var own = input
+            (own.laterVersion, own.entry, own.confirmation) = (false, nil, .notWaiting)
+            if input.reading.loaded.map({ !$0.isEmpty }) == true, case .restore(let reason) = decide(own) { return .restore(reason) }
+            return .wait(.laterVersion)
+        }
         // Ours to take back: what the record holds, or rules left in the anchor (its name is
         // ZoneCloak's alone) by a helper that died before it recorded them.
         let stands = input.entry?.holdsRules == true || input.reading.loaded.map { !$0.isEmpty } == true

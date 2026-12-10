@@ -187,8 +187,10 @@ final class TunnelGuardTests: XCTestCase {
         // Even on probation and while holding: taking back is always allowed.
         XCTAssertEqual(TunnelGuard.decide(input(tunnel: false, reading: loaded, entry: entry, holding: true, probation: true)),
                        .restore(.tunnelDown))
-        // A later version's entry is never touched, even at a stop.
-        XCTAssertEqual(TunnelGuard.decide(input(reading: loaded, stopping: true, laterVersion: true)), .wait(.laterVersion))
+        // A later version's entry is never touched, but rules standing in the anchor at a stop are
+        // flushed (review: they must not outlive a helper's watch); none standing, nothing to do.
+        XCTAssertEqual(TunnelGuard.decide(input(reading: loaded, stopping: true, laterVersion: true)), .restore(.stopping))
+        XCTAssertEqual(TunnelGuard.decide(input(stopping: true, laterVersion: true)), .wait(.laterVersion))
     }
 
     // MARK: Insurance
