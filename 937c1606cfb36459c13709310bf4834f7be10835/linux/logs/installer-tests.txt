@@ -1,0 +1,48 @@
+......................................................................................................................................F.FF.....FF...........................................................................................................................................................................
+======================================================================
+FAIL: test_every_program_is_checked_before_anything_is_done (__main__.StaticTests.test_every_program_is_checked_before_anything_is_done) (script='uninstall.sh')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/runner/work/zonecloak/zonecloak/ci/tests/test_scripts.py", line 4237, in test_every_program_is_checked_before_anything_is_done
+    self.assertEqual(used - checked, set(), "called without having been checked for")
+AssertionError: Items in the first set but not the second:
+'head' : called without having been checked for
+
+======================================================================
+FAIL: test_no_bracket_range_of_letters_in_a_pattern (__main__.StaticTests.test_no_bracket_range_of_letters_in_a_pattern)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/runner/work/zonecloak/zonecloak/ci/tests/test_scripts.py", line 4216, in test_no_bracket_range_of_letters_in_a_pattern
+    self.assertIsNone(pattern.search(line), "%s:%d: spell the characters out instead of a range: %s"
+AssertionError: <re.Match object; span=(28, 38), match='*[!a-z0-9]'> is not None : uninstall.sh:570: spell the characters out instead of a range: case "$r_f1" in *[!a-z0-9]*) r_warn "  网卡名不对，没有动 / not an interface name, left alone"; continue ;; esac
+
+======================================================================
+FAIL: test_no_variable_name_runs_into_non_ascii_text (__main__.StaticTests.test_no_variable_name_runs_into_non_ascii_text)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/runner/work/zonecloak/zonecloak/ci/tests/test_scripts.py", line 4203, in test_no_variable_name_runs_into_non_ascii_text
+    self.assertIsNone(pattern.search(line), "%s:%d: write ${name} where text that is not ASCII follows: %s"
+AssertionError: <re.Match object; span=(30, 36), match='$r_f3：'> is not None : uninstall.sh:607: write ${name} where text that is not ASCII follows: r_tell "  $r_f2 $r_f3：原来有值，只能手动改回 / had a value before, to put back by hand"
+
+======================================================================
+FAIL: test_scripts_use_nothing_newer_than_bash_3_2 (__main__.StaticTests.test_scripts_use_nothing_newer_than_bash_3_2)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/runner/work/zonecloak/zonecloak/ci/tests/test_scripts.py", line 4192, in test_scripts_use_nothing_newer_than_bash_3_2
+    self.assertNone(path, NOT_FOR_BASH_3_2 + NOT_ON_MACOS + NEVER)
+  File "/home/runner/work/zonecloak/zonecloak/ci/tests/test_scripts.py", line 4182, in assertNone
+    self.assertIsNone(re.search(pattern, line), "%s:%d uses %s: %s" % (os.path.basename(path), number, what, line.strip()))
+AssertionError: <re.Match object; span=(20, 25), match='(sudo'> is not None : uninstall.sh:610 uses eval, sudo by name or killing a process: r_now="$(sudo -u "#$r_f1" defaults read "$r_f2" "$r_f3" 2>/dev/null </dev/null)" || r_now=''
+
+======================================================================
+FAIL: test_stubs_run_under_bash_3_2_too (__main__.StaticTests.test_stubs_run_under_bash_3_2_too)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/runner/work/zonecloak/zonecloak/ci/tests/test_scripts.py", line 4220, in test_stubs_run_under_bash_3_2_too
+    self.assertEqual(len(self.stubs()), 26)
+AssertionError: 27 != 26
+
+----------------------------------------------------------------------
+Ran 316 tests in 135.807s
+
+FAILED (failures=5)
