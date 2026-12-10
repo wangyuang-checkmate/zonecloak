@@ -80,4 +80,19 @@ final class TunnelGuardReviewTests: XCTestCase {
         XCTAssertEqual(decision, .apply(interfaces: ["en0"], nodes: [node4], enable: true))
         XCTAssertNotEqual(TunnelGuard.status(decision, wanted: true, failures: memory.failures), .cannotOnThisMac)
     }
+
+    /// Insurance 1 exists for a block that cuts the tunnel itself. When it does, the client
+    /// often drops the tunnel before `confirmWindow` ends, and insurance 3 revokes the guard at
+    /// once: that apply was never confirmed and must count, or the helper loads the block again as
+    /// soon as the tunnel is back, cuts it again, and never reaches "cannot".
+    func testATunnelLostBeforeTheConfirmationCountsAgainstTheGuard() {
+        let waiting = TunnelGuardConfirmation.waiting
+        XCTAssertEqual(TunnelGuard.decide(input(tunnel: false, loaded: true, entry: entry, confirmation: waiting, now: t0 + 10)),
+                       .restore(.notConfirmed))
+        XCTAssertEqual(TunnelGuard.decide(input(tunnel: nil, loaded: true, entry: entry, confirmation: waiting, now: t0 + 10)),
+                       .restore(.notConfirmed))
+        // Confirmed earlier: a tunnel that goes later is only the tunnel going.
+        XCTAssertEqual(TunnelGuard.decide(input(tunnel: false, loaded: true, entry: entry, confirmation: .notWaiting, now: t0 + 10)),
+                       .restore(.tunnelDown))
+    }
 }

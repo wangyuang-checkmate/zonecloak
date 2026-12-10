@@ -511,6 +511,11 @@ public enum TunnelGuard {
         // comes back after a pause must not read as held. The helper counts a failure
         // (`noteFailed`) for `.restore(.notConfirmed)` alone.
         if input.confirmation == .failed && stands { return .restore(.notConfirmed) }
+        // The tunnel gone while an apply still waits for its confirmation: taken back at once
+        // (insurance 3), and counted as unconfirmed (insurance 1), since the block may be what cut
+        // the tunnel. Otherwise the guard would be loaded again as soon as the tunnel is back, cut
+        // it again, and never be counted out.
+        if input.tunnelCarriesDefault != true && stands && input.confirmation == .waiting { return .restore(.notConfirmed) }
         guard let tunnel = input.tunnelCarriesDefault else { return back(.tunnelDown, otherwise: .unreadable) }
         guard tunnel else { return back(.tunnelDown, otherwise: .noTunnel) }
         guard let names = input.interfaces else { return back(.noInterface, otherwise: .unreadable) }
