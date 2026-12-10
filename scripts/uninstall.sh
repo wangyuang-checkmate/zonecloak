@@ -563,6 +563,20 @@ main() {
     r_b64() {
       printf '%s' "$1" | base64 -D 2>/dev/null || printf '%s' "$1" | base64 -d 2>/dev/null
     }
+    # r_b64_name FIELD  The name (a defaults domain or key) a base64 field holds, printed only
+    # when the field is base64 and the name checks as UndoList's identifiers do: letters and
+    # digits, then also ".", "_" and "-", 128 at most; never an option, never a path.
+    r_b64_name() {
+      case "$1" in ''|*[!ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=]*) return 1 ;; esac
+      r_name="$(r_b64 "$1")" || return 1
+      case "$r_name" in
+        [ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789]*) ;;
+        *) return 1 ;;
+      esac
+      case "$r_name" in *[!ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-]*) return 1 ;; esac
+      [ "${#r_name}" -le 128 ] || return 1
+      printf '%s\n' "$r_name"
+    }
     # r_b64_in TEXT FIELD  TEXT is one of the base64 values of FIELD (several are joined by ",").
     r_b64_in() {
       r_in_text="$1"
@@ -661,6 +675,28 @@ main() {
             fi
             printf '%s\t%s\t%s\t%s\t%s\n' "$r_f1" "$r_f2" "$r_f3" "$r_f4" "$r_f5" >>"$r_userprefs"
             ;;
+          defaults-user-manual)
+            # A browser policy that is no text (Firefox's EnterprisePoliciesEnabled, a bool, and its
+            # Preferences, a dictionary): the script cannot compare it, so it only names it (the
+            # domain and the key are in base64). Nothing is written; the record's copy keeps it.
+            r_mdom=''
+            r_mkey=''
+            case "$r_f1" in ''|*[!0123456789]*) r_f1='' ;; esac
+            if [ -n "$r_f1" ] && [ -z "$r_f4" ]; then
+              r_mdom="$(r_b64_name "$r_f2")" || r_mdom=''
+              r_mkey="$(r_b64_name "$r_f3")" || r_mkey=''
+            fi
+            if [ -z "$r_mdom" ] || [ -z "$r_mkey" ]; then
+              r_warn "  清单里有一项只报告的内容读不通，没有动 / a report-only line that does not check, left alone"
+              continue
+            fi
+            r_left=1
+            if [ "$r_f1" = "${SUDO_UID:-}" ]; then
+              r_warn "  ${r_mdom} ${r_mkey}：只能手动改回（见记录的副本）/ ${r_mdom} ${r_mkey}: put back by hand (see the copy of the record)"
+            else
+              r_warn "  ${r_mdom} ${r_mkey}：只能在另一个账户里手动改回 / ${r_mdom} ${r_mkey}: put back by hand, in another account's preferences"
+            fi
+            ;;
           chrome-country)
             r_tell "  Chrome 记住的国家只记在记录里；Chrome 下次启动会自己重新写入 / Chrome's remembered country is only in the record; Chrome writes it again when it starts"
             ;;
@@ -739,8 +775,8 @@ main() {
         r_warn "--force：照样删除；没有还原的改动会留下 / --force: removing it all the same; what was not put back stays as it is"
       fi
     else
-      r_warn "系统助手的程序不在了，它改过的设置没法由它还原：系统时区、定位服务、电脑名称、IPv6；以及 0.4.5 起的：被它设成「手动」的网络服务（Wi‑Fi 或以太网：请在「系统设置」>「网络」>「详细信息」>「TCP/IP」里改回「使用 DHCP」）、/etc/ntp.conf 里的时间服务器、IPConfiguration 的 HideWiFiInfo，以及 pf 锚点 com.apple/250.ZoneCloak（加 --force 时清空）；0.4.6 起的：隧道外断网的 pf 锚点、无线局域网的电源、Windows 网络名和文件共享的描述、浏览器的 WebRTC 策略（加 --force 时按助手留下的清单改回，后来被改过的保持现状）" \
-             "The system helper's program is gone, so what it changed cannot be put back by it: the system time zone, Location Services, the computer's name, IPv6; and, from 0.4.5 on, a network service it set up by hand (Wi-Fi or Ethernet: set it back to Using DHCP in System Settings > Network > Details > TCP/IP), the time server in /etc/ntp.conf, HideWiFiInfo in IPConfiguration's settings, and the pf anchor com.apple/250.ZoneCloak (emptied with --force); and, from 0.4.6 on, the pf anchor of the block outside the tunnel, the Wi-Fi power, the Windows network name and the file sharing description, and the browsers' WebRTC policies (put back with --force by the list the helper kept, unless changed since)."
+      r_warn "系统助手的程序不在了，它改过的设置没法由它还原：系统时区、定位服务、电脑名称、IPv6；以及 0.4.5 起的：被它设成「手动」的网络服务（Wi‑Fi 或以太网：请在「系统设置」>「网络」>「详细信息」>「TCP/IP」里改回「使用 DHCP」）、/etc/ntp.conf 里的时间服务器、IPConfiguration 的 HideWiFiInfo，以及 pf 锚点 com.apple/250.ZoneCloak（加 --force 时清空）；0.4.6 起的：隧道外断网的 pf 锚点、无线局域网的电源、Windows 网络名和文件共享的描述、浏览器的 WebRTC 策略（加 --force 时，Chrome 的按助手留下的清单改回，后来被改过的保持现状；Firefox 的 EnterprisePoliciesEnabled 和 Preferences 只列出来，需要手动改回）" \
+             "The system helper's program is gone, so what it changed cannot be put back by it: the system time zone, Location Services, the computer's name, IPv6; and, from 0.4.5 on, a network service it set up by hand (Wi-Fi or Ethernet: set it back to Using DHCP in System Settings > Network > Details > TCP/IP), the time server in /etc/ntp.conf, HideWiFiInfo in IPConfiguration's settings, and the pf anchor com.apple/250.ZoneCloak (emptied with --force); and, from 0.4.6 on, the pf anchor of the block outside the tunnel, the Wi-Fi power, the Windows network name and the file sharing description, and the browsers' WebRTC policies (with --force, Chrome's is put back by the list the helper kept, unless changed since; Firefox's EnterprisePoliciesEnabled and Preferences are only named, to put back by hand)."
       if [ "$r_force" -ne 1 ]; then
         r_warn "什么都没有删除。加 --force 照样删除，然后请到「系统设置」里检查这几项 / Nothing was removed. Pass --force to remove it all the same, then check these in System Settings."
         exit 1

@@ -32,25 +32,23 @@
 #                 own file kept byte for byte in the work folder) loses them and keeps every other
 #                 key; the helper's record holds them
 #   take-back     what an older installer does before it replaces the helper (launchctl bootout):
-#                 the policy keys back as before the fix, Chrome's keys back, the SMB names as the
-#                 record's originals say (the values written while the fix was off), the record
-#                 holding them as written; read from the bootout on (launchctl bootout runs in
-#                 the background, as the stop runs while it waits; also while the old helper
-#                 exits) and as expected within 15 s of its exit, every reading of a key either
-#                 as before the bootout or as expected (the stop does not put the names back: the
-#                 keys go from the generic name's forms straight to the record's originals), or
-#                 netbiosd's derivation of the field computer name only while the computer name
-#                 reads as the field's at that reading; never absent or anything else (a
-#                 deletion netbiosd refills is still a deletion, and the field name's derivation
-#                 while the name is the generic one is not netbiosd following a restore), judged
-#                 before the policy and Chrome's keys are looked at; the tunnel anchor, given a
-#                 harmless rule before the bootout, flushed by the stop; bootstrapped again
-#                 (retried for 30 s, the old helper's pid never taken for a new one; a helper that
-#                 does not come back or does not answer fails it, and every later check is not
-#                 run), the wanted fixes apply again: the policy keys set (the new helper's first
-#                 run, which the take-back made necessary), then the SMB names the generic name's
-#                 for 15 s on end and the written values on record again; Chrome's country reset
-#                 again, for the uninstaller to put back
+#                 the policy keys back as before the fix; the SMB names left as they were (the
+#                 generic name's forms: the stop takes back nothing of them since round 8) and
+#                 still on record as the values written while the fix was off, before and after
+#                 the bootout; Chrome's country keys left as the reset left them (none of the
+#                 three) and still on record. The SMB keys are read from the bootout on
+#                 (launchctl bootout runs in the background, as the stop runs while it waits; also
+#                 while the old helper exits) and for 15 s after its exit, every reading as before
+#                 the bootout; absent or anything else fails it at once (a deletion netbiosd
+#                 refills is still a deletion), judged before the policy and Chrome's keys are
+#                 looked at; the tunnel anchor, given a harmless rule before the bootout, flushed
+#                 by the stop; bootstrapped again (retried for 30 s, the old helper's pid never
+#                 taken for a new one; a helper that does not come back or does not answer fails
+#                 it, and every later check is not run), the wanted fixes apply again: the policy
+#                 keys set (the new helper's first run, which the take-back made necessary), then
+#                 the SMB names the generic name's for 15 s on end and the written values on record
+#                 still; Chrome's keys still as the reset left them and on record, for the
+#                 uninstaller to put back
 #   wifi          wifiOffWhileProtected on a Mac without Wi-Fi: it waits (noWiFi), nothing is
 #                 recorded (the record read) or changed; off again
 #   tunnel guard  tunnelOutsideBlocked with the run's VPN up, a static host route of a TEST-NET
@@ -320,28 +318,6 @@ priv_smb_record_clear() {
     1) echo no ;;
     *) echo unreadable ;;
   esac
-}
-
-# priv_smb_expected KEY  What a take-back leaves of the SMB key (StopTakeBack, three-way): the
-# original the record holds for it ("absent" when it holds the key as not set), or, with no
-# original on record, the key as it reads now (nothing of it is the helper's to put back);
-# "unreadable" when the record cannot be read, or the key cannot be read where it is what counts.
-priv_smb_expected() {
-  local now
-  now="$(priv_smb "$1")"
-  sudo -n cat "$priv_record" 2>/dev/null | python3 -c 'import json, sys
-try:
-    o = json.load(sys.stdin).get("originals") or {}
-except Exception:
-    print("unreadable")
-    sys.exit()
-entry = o.get("smb" + sys.argv[1])
-if not isinstance(entry, dict):
-    print(sys.argv[2])
-elif isinstance(entry.get("value"), str):
-    print("value:" + entry["value"])
-else:
-    print("absent")' "$1" "$now"
 }
 
 priv_installed() { [ -d "/Applications/$1.app" ] || [ -d "$HOME/Applications/$1.app" ]; }
@@ -903,89 +879,89 @@ priv_bootstrap_once() {
   return 0
 }
 
-# priv_smb_once  One reading of both SMB keys from the bootout on: "ok" when both read as the
-# take-back is to leave them ($work/priv-smb-expected-<key>), "wait" while one still reads as
-# before the bootout ($work/priv-smb-prebootout-<key>), and "absent KEY", "unreadable KEY" or
-# "other KEY" for a key that reads neither way (a key deleted and filled again by netbiosd a
-# second later was still deleted). The stop's take-back does not put the computer names back: at
-# a stop the keys go from the generic name's forms straight to the record's originals. Only while
-# the computer name reads as the field's at this reading (something did put it back) is
-# netbiosd's derivation of it (priv_smb_form against $field_computer) on the way to the originals,
-# and "wait"; with the generic name in place the same reading is "other". The name is read after
-# the key: netbiosd derives a key only once the name changed, so a derivation read is never judged
-# against the name as it read before.
+# priv_smb_once  One reading of both SMB keys from the bootout on: "ok" while both read as before
+# the bootout ($work/priv-smb-prebootout-<key>: the generic name's forms), else "absent KEY",
+# "unreadable KEY" or "other KEY" for the first that does not (a key deleted and filled again by
+# netbiosd a second later was still deleted). The stop takes back nothing of the SMB names
+# (StopTakeBack, round 8): while the fix is applied the computer names are generic, and the
+# person's own NetBIOS name or description put back next to them would give the person away; the
+# names stay generic at a stop as well. So any change from the bootout on is the stop's.
 priv_smb_once() {
-  local key found all=ok
+  local key found
   for key in NetBIOSName ServerDescription; do
     found="$(priv_smb "$key")"
-    [ "$found" != "$(cat "$work/priv-smb-expected-$key" 2>/dev/null)" ] || continue
+    [ "$found" != "$(cat "$work/priv-smb-prebootout-$key" 2>/dev/null)" ] || continue
     case "$found" in
-      absent | unreadable) echo "$found $key"; return 0 ;;
+      absent | unreadable) echo "$found $key" ;;
+      *) echo "other $key" ;;
     esac
-    if [ "$found" != "$(cat "$work/priv-smb-prebootout-$key" 2>/dev/null)" ] \
-       && { [ "$(name_value ComputerName)" != "$field_computer" ] \
-              || [ "$(priv_smb_form "$field_computer" "$key" "$found")" = no ]; }; then
-      echo "other $key"
-      return 0
-    fi
-    all="wait"
+    return 0
   done
-  echo "$all"
+  echo ok
 }
 
-# priv_smb_back LIMIT  After the bootout, the old helper gone: until both SMB keys read as the
-# take-back is to leave them, within LIMIT seconds; "ok", or "late". A reading that is neither as
-# expected nor as before the bootout (nor netbiosd's form of the field name while the computer name
-# reads as the field's) ends it at once (priv_smb_once).
-priv_smb_back() {
-  local deadline=$((SECONDS + $1)) now
-  # One reading at least, then one a second until the deadline.
-  while [ "$SECONDS" -le "$deadline" ]; do
-    now="$(priv_smb_once)"
-    [ "$now" = wait ] || { echo "$now"; return 0; }
+# priv_smb_left HOLD  After the bootout, the old helper gone: both SMB keys as before the bootout
+# at a reading at once and then at one a second for HOLD seconds (netbiosd follows a change of the
+# names within HelperFixes.netbiosdFollow, so whatever it would do shows by then); "ok", or the
+# first reading that is not (priv_smb_once), at once.
+priv_smb_left() {
+  local ends=$((SECONDS + $1)) now
+  now="$(priv_smb_once)"
+  while [ "$now" = ok ] && [ "$SECONDS" -lt "$ends" ]; do
     sleep 1
+    now="$(priv_smb_once)"
   done
-  echo late
+  echo "$now"
 }
 
 # priv_smb_follow  How long the SMB names are to read as expected on end after the new helper's
-# first run: HelperFixes.netbiosdFollow (10 s) and 5.
+# first run, and as before the bootout after the old helper's exit: HelperFixes.netbiosdFollow
+# (10 s) and 5.
 priv_smb_follow=15
+
+# priv_chrome_left  "yes" while Chrome's country keys are as the reset left them (none of the
+# three) and the helper's record still holds them (what restore-all and the uninstaller put back);
+# "no" otherwise.
+priv_chrome_left() {
+  if [ "$(priv_local_state gone)" = yes ] && priv_record_says "bool(o.get('browserCountry'))"; then
+    echo yes
+  else
+    echo no
+  fi
+}
 
 # The take-back at a stop: what an older installer does before it replaces the helper. It also
 # runs at every other stop by a bootout (launchctl kickstart -k, the installer's restart), and the
-# next start applies again.
+# next start applies again. Since round 8 it takes back the browsers' policies, the Wi-Fi power and
+# the tunnel guard only: the SMB names stay the generic name's (the person's own next to a generic
+# computer name would give them away) and Chrome's country reset stays done (a one-off the person
+# asked for, which nothing would do again); both stay on record for restore-all and the
+# uninstaller.
 # [需核实: that kern.willshutdown reads 0 at a bootout (else the stop takes back nothing but the
 # guard), and that the take-back's short time limits (5 s each) fit within launchd's exit timeout]
 z3_priv_takeback() {
-  local bad=0 key old_pid deadline policy=skipped chrome=skipped smb=false anchor=false loaded=false back=false again=false written=true
-  local kept=true restores=no smb_again=skipped found booted=false gone reading recorded_again=skipped booting bootout_status=""
+  local bad=0 key old_pid deadline policy=skipped chrome=skipped chrome_again=skipped smb=false anchor=false loaded=false back=false
+  local again=false written=true smb_again=skipped found booted=false gone reading recorded_again=skipped recorded_stop=skipped
+  local booting bootout_status=""
   [ -n "$priv_policy_on" ] || { echo "not checkable in full: the WebRTC check did not leave the policy applied"; bad=1; }
   [ -n "$priv_chrome_reset" ] || { echo "not checkable in full: the Chrome check did not reset the country"; bad=1; }
-  priv_smb_checkable || { echo "not checkable in full: the SMB check wrote no personal SMB names, so nothing of them is 0.4.6's to take back"; written=false; bad=1; }
+  priv_smb_checkable || { echo "not checkable in full: the SMB check wrote no personal SMB names, so nothing of them is 0.4.6's to keep on record"; written=false; bad=1; }
   for key in NetBIOSName ServerDescription; do
-    # Before the bootout: the key as it reads, and what the take-back is to leave of it
-    # (three-way: the record's original, or the key as it is when nothing of it is on record).
+    # Before the bootout: the key as it reads (the generic name's form), which the stop is to
+    # leave as it is.
     priv_smb "$key" >"$work/priv-smb-prebootout-$key"
     found="$(cat "$work/priv-smb-prebootout-$key")"
-    priv_smb_expected "$key" >"$work/priv-smb-expected-$key"
-    [ "$(cat "$work/priv-smb-expected-$key")" != unreadable ] || { echo "the helper's record or the SMB key $key could not be read"; bad=1; }
-    cmp -s "$work/priv-smb-expected-$key" "$work/priv-smb-prebootout-$key" || restores=yes
-    # A key that exists is never deleted: an original "not set" is one only a fresh install
-    # could know, reading before its first name write.
     case "$found" in
-      value:*)
-        [ "$(cat "$work/priv-smb-expected-$key")" != absent ] \
-          || { echo "the record holds $key as not set: the take-back would delete a key that exists"; kept=false; bad=1; } ;;
-      *) if priv_smb_checkable; then echo "the SMB key $key does not read as set before the bootout ($found)"; kept=false; bad=1; fi ;;
+      value:*) ;;
+      *) if priv_smb_checkable; then echo "the SMB key $key does not read as set before the bootout ($found)"; bad=1; fi ;;
     esac
-    # The record's original is what the SMB check wrote while the fix was off (the helper took it
-    # for the user's): what the take-back puts back, and the uninstaller after it.
-    if priv_smb_checkable && ! cmp -s "$work/priv-smb-expected-$key" "$work/priv-smb-written-$key"; then
-      written=false
-    fi
   done
-  [ "$written" = true ] || { echo "the record's SMB originals are not the names written while the fix was off"; bad=1; }
+  # The record's originals are what the SMB check wrote while the fix was off (the helper took
+  # them for the user's): what restore-all and the uninstaller put back, never the stop.
+  if priv_smb_checkable && [ "$(priv_smb_on_record_now)" != yes ]; then
+    written=false
+    echo "the record's SMB originals are not the names written while the fix was off"; bad=1
+  fi
   old_pid="$(helper_pid)"
   [ -n "$old_pid" ] || { echo "the helper does not run"; return 1; }
   # A rule in the guard's anchor, which the stop must flush: without one an empty anchor would
@@ -1013,13 +989,11 @@ z3_priv_takeback() {
       [ "$bootout_status" = 0 ] || break
       sudo -n kill -0 "$old_pid" 2>/dev/null || break
     fi
-    # The stop takes back while the old helper exits: the SMB keys are read from the bootout on
-    # (where the SMB check wrote both), and a reading that is neither as before the bootout nor
-    # as expected (nor netbiosd's form of the field name while the computer name reads as the
-    # field's: the stop does not put the names back) decides at once.
+    # The stop runs while the old helper exits: the SMB keys are read from the bootout on (where
+    # the SMB check wrote both), and a reading that is not as before the bootout decides at once.
     if [ -z "$gone" ] && priv_smb_checkable; then
       reading="$(priv_smb_once)"
-      case "$reading" in ok | wait) ;; *) gone="$reading" ;; esac
+      [ "$reading" = ok ] || gone="$reading"
     fi
     sleep 0.5
   done
@@ -1028,26 +1002,29 @@ z3_priv_takeback() {
     wait "$booting" 2>/dev/null
     [ "$bootout_status" = 0 ] || { echo "launchctl bootout failed"; bad=1; }
   fi
-  # Compared only where the SMB check wrote both keys, straight after the exit. Every reading in
-  # the window is as before the bootout or as expected (or netbiosd's form of the field name while
-  # the computer name reads as the field's): a key absent or anything else ends it at once.
+  # Compared only where the SMB check wrote both keys, straight after the exit: every reading from
+  # the bootout on, and for priv_smb_follow seconds after the exit, as before the bootout.
   if priv_smb_checkable; then
-    [ -n "$gone" ] || gone="$(priv_smb_back 15)"
+    [ -n "$gone" ] || gone="$(priv_smb_left "$priv_smb_follow")"
     case "$gone" in
       ok) smb=true ;;
-      late) echo "after the bootout the SMB names are not as the record's originals say within 15 s: NetBIOS name $(priv_smb_label NetBIOSName), description $(priv_smb_label ServerDescription)"; bad=1 ;;
-      *) echo "after the bootout the SMB key ${gone#* } read ${gone%% *}, neither as before the bootout nor as the record's original: the take-back changed or deleted it"; kept=false; bad=1 ;;
+      *) echo "after the bootout the SMB key ${gone#* } read ${gone%% *}, not as before the bootout: the stop changed or deleted it (it is to leave the SMB names as they are)"; bad=1 ;;
     esac
+    # Still on record: restore-all and the uninstaller put them back.
+    recorded_stop=false
+    [ "$(priv_smb_on_record_now)" = yes ] && recorded_stop=true
+    [ "$recorded_stop" = true ] || { echo "after the bootout the helper's record no longer holds the written SMB names as their originals: the stop forgot them"; bad=1; }
   fi
   if [ -n "$priv_policy_read" ]; then
     policy=false
     [ "$(priv_policy_same "$work/priv-policy-pristine.json")" = yes ] && policy=true
     [ "$policy" = true ] || { echo "after the bootout the browsers' keys are not as before the fix"; bad=1; }
   fi
+  # Chrome's reset is a one-off the person asked for: the stop leaves it done, and on record.
   if [ -n "$priv_chrome_reset" ]; then
     chrome=false
-    [ "$(priv_local_state back)" = yes ] && chrome=true
-    [ "$chrome" = true ] || { echo "after the bootout Chrome's country keys are not back"; bad=1; }
+    [ "$(priv_chrome_left)" = yes ] && chrome=true
+    [ "$chrome" = true ] || { echo "after the bootout Chrome's country keys are not as the reset left them, or no longer on record: the stop put the reset back or forgot it"; bad=1; }
   fi
   if [ "$loaded" = true ]; then
     [ "$(priv_anchor_lines)" -eq 0 ] && anchor=true
@@ -1081,8 +1058,7 @@ z3_priv_takeback() {
       else
         echo "the wanted fixes did not apply again after the bootstrap, or did not stay (SMB names $(priv_smb_label NetBIOSName), $(priv_smb_label ServerDescription); the generic name's for $priv_smb_follow s on end expected)"; bad=1
       fi
-      # The new helper took the values the take-back put back for the user's again: what the
-      # uninstaller is to put back.
+      # The written values stay the record's originals: what the uninstaller is to put back.
       if priv_smb_checkable; then
         recorded_again=false
         priv_smb_on_record=""
@@ -1092,6 +1068,13 @@ z3_priv_takeback() {
         else
           echo "after the bootstrap the helper's record does not hold the written SMB names as their originals: the uninstaller would not put them back"; bad=1
         fi
+      fi
+      # The new helper leaves the reset done and on record too, for the uninstaller to put back
+      # (priv_left_after_uninstall).
+      if [ -n "$priv_chrome_reset" ]; then
+        chrome_again=false
+        [ "$(priv_chrome_left)" = yes ] && chrome_again=true
+        [ "$chrome_again" = true ] || { echo "after the bootstrap Chrome's country keys are not as the reset left them, or no longer on record"; bad=1; }
       fi
     else
       # Listed with a pid, and silent: whatever follows would fail for that alone.
@@ -1103,12 +1086,8 @@ z3_priv_takeback() {
     # shellcheck disable=SC2034  # read by ci/z3.sh's check and clean_up
     priv_helper_lost=1
   fi
-  # Reset again, for the uninstaller to put back (priv_left_after_uninstall).
-  if [ -n "$priv_chrome_reset" ] && [ "$back" = true ]; then
-    sudo -n "$helper" admin reset-browser-country chrome >/dev/null || { echo "the second reset failed"; bad=1; }
-    lan_wait 20 yes priv_local_state gone || { echo "the second reset left the keys"; bad=1; }
-  fi
-  z3_fact privTakeBack "policy=$policy" "chrome=$chrome" "smb:=$smb" "smbKept:=$kept" "smbRestored=$restores" "smbOriginalsAsWritten:=$written" \
+  z3_fact privTakeBack "policy=$policy" "chromeLeft=$chrome" "chromeAfterBootstrap=$chrome_again" "smbLeft:=$smb" \
+    "smbOnRecordAtStop=$recorded_stop" "smbOriginalsAsWritten:=$written" \
     "anchorLoaded:=$loaded" "anchorEmpty:=$anchor" "bootstrapped:=$booted" "answeredAgain:=$back" \
     "appliedAgain:=$again" "smbAfterBootstrap=$smb_again" "smbOnRecordAgain=$recorded_again"
   [ "$bad" -eq 0 ]

@@ -3965,6 +3965,61 @@ class UninstallCurrentTests(UninstallTestCase):
         self.assertIn("a line of a kind this script does not know, left alone", run.err)
         self.assertIn("had a value before, to put back by hand", run.out)
 
+    def test_0_4_6_policies_that_are_not_text_are_named_to_put_back_by_hand(self):
+        # Firefox's EnterprisePoliciesEnabled (a bool) and Preferences (a dictionary) are no
+        # strings the script can compare: the helper lists them as report-only lines
+        # (defaults-user-manual, the domain and the key in base64), and the script names each,
+        # writing nothing; Chrome's string policy still goes back by its line (review L1-5).
+        os.remove(self.mac.helper)
+        write(os.path.join(self.mac.helper_data, "record.json"), "{}\n")
+        self.mac.set_default("com.google.Chrome", "WebRtcIPHandling", "string", "disable_non_proxied_udp")
+        self.mac.set_default("org.mozilla.firefox", "EnterprisePoliciesEnabled", "bool", "1")
+        self.mac.set_default("org.mozilla.firefox", "Preferences", "dict",
+                             "{ \"media.peerconnection.ice.no_host\" = { Status = locked; Value = 1; }; }")
+        self.undo_list(("defaults-user", "501", "com.google.Chrome", "WebRtcIPHandling", "-", self.b64("disable_non_proxied_udp")),
+                       ("defaults-user-manual", "501", self.b64("org.mozilla.firefox"), self.b64("EnterprisePoliciesEnabled")),
+                       ("defaults-user-manual", "501", self.b64("org.mozilla.firefox"), self.b64("Preferences")))
+        run = self.uninstall("--force")
+        self.assertEqual(run.code, 3, run.err)
+        self.assertFalse(self.mac.has_default("com.google.Chrome", "WebRtcIPHandling"))
+        # Named, each, and left as they are: the script writes none of them.
+        self.assertIn("org.mozilla.firefox EnterprisePoliciesEnabled: put back by hand", run.err)
+        self.assertIn("org.mozilla.firefox Preferences: put back by hand", run.err)
+        self.assertTrue(self.mac.has_default("org.mozilla.firefox", "EnterprisePoliciesEnabled"))
+        self.assertTrue(self.mac.has_default("org.mozilla.firefox", "Preferences"))
+        self.assertEqual([c for c in self.mac.calls("defaults ") if "firefox" in c and ("write" in c or "delete" in c)], [])
+        self.assertNotIn("a line of a kind this script does not know", run.err)
+        # The warning no longer says that every policy goes back by the list.
+        self.assertNotIn("the browsers' WebRTC policies (put back with --force by the list the helper kept", run.err)
+        self.assertIn("Firefox's EnterprisePoliciesEnabled and Preferences are only named, to put back by hand", run.err)
+        self.assertIn("Firefox 的 EnterprisePoliciesEnabled 和 Preferences 只列出来", run.err)
+
+    def test_0_4_6_report_only_lines_that_do_not_check_are_left_unnamed(self):
+        # A report-only line whose fields do not check (an account that is no number, a domain or
+        # key that is not base64 of a name, a field too many or too few) names nothing: it is said
+        # and left, like any line the script cannot read.
+        os.remove(self.mac.helper)
+        self.undo_list(("defaults-user-manual", "x501", self.b64("org.mozilla.firefox"), self.b64("Preferences")),
+                       ("defaults-user-manual", "501", self.b64("org.mozilla.firefox; rm -rf /"), self.b64("Preferences")),
+                       ("defaults-user-manual", "501", self.b64("org.mozilla.firefox"), self.b64("-Preferences")),
+                       ("defaults-user-manual", "501", "org.mozilla.firefox", "Preferences"),
+                       ("defaults-user-manual", "501", self.b64("org.mozilla.firefox"), self.b64("Prefer\nences")),
+                       ("defaults-user-manual", "501", self.b64("org.mozilla.firefox")),
+                       ("defaults-user-manual", "501", self.b64("org.mozilla.firefox"), self.b64("Preferences"), "x"))
+        run = self.uninstall("--force")
+        self.assertEqual(run.code, 3, run.err)
+        self.assertNotIn("put back by hand", run.err.replace("only named, to put back by hand", ""))
+        self.assertNotIn("rm -rf", run.out + run.err)
+        self.assertEqual(run.err.count("a report-only line that does not check, left alone"), 7, run.err)
+        self.assertEqual([c for c in self.mac.calls("defaults ") if "firefox" in c], [])
+
+    def test_0_4_6_report_only_lines_of_another_account_say_so(self):
+        os.remove(self.mac.helper)
+        self.undo_list(("defaults-user-manual", "502", self.b64("org.mozilla.firefox"), self.b64("Preferences")))
+        run = self.uninstall("--force")
+        self.assertEqual(run.code, 3, run.err)
+        self.assertIn("org.mozilla.firefox Preferences: put back by hand, in another account's preferences", run.err)
+
     def test_0_4_6_preferences_of_another_account_are_not_handed_over(self):
         os.remove(self.mac.helper)
         self.mac.set_default("com.google.Chrome", "WebRtcIPHandling", "string", "disable_non_proxied_udp")
