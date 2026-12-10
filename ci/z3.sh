@@ -58,6 +58,17 @@
 #                the anchor empty and pf's reference released with it off), the kept lease (DHCP's
 #                options gone while online, a forced renewal kept again, a stopping helper gives it
 #                back, DHCP back with the DNS as it was)
+#   priv         the privacy fixes of 0.4.6 (ci/z3priv.sh): the SMB server's NetBIOSName and
+#                ServerDescription read before install (kept in the work folder only), the generic
+#                name's after the fixes; the browsers' WebRTC policies (opt-in) set as the user,
+#                back as before with the fix off, on again; the Chrome country reset (a Local State
+#                with the three keys loses them, keeps the rest); the take-back at a bootout (what
+#                an older installer does): the policies, Chrome's keys and the SMB names back, the
+#                tunnel anchor empty, and everything applied again once bootstrapped; Wi-Fi off on a
+#                Mac without Wi-Fi waits (noWiFi) and changes nothing; after the follow check, the
+#                tunnel guard (opt-in) with a static host route of a TEST-NET node: the anchor's
+#                block and pass rules count a ping each, a pause and a dropped tunnel empty it, an
+#                apply nobody can confirm is revoked within 90 + 45 s, off leaves pf as before
 #   dns follow   the system DNS follows the VPN (0.4.4, opt-in): off changes nothing; on, every physical
 #                service's DNS points at the client's resolver while the tunnel carries the traffic;
 #                put back exactly at the drop (none set by hand as none, a list as the same list), a
@@ -77,7 +88,9 @@
 #                connected (ci/z3mullvad.sh)
 #   uninstall    the uninstaller, piped: the original zone link is back, nothing of ZoneCloak is left
 #                (no file, right, job, process or launchd override); run with the system DNS fix in
-#                effect, every service's DNS is back as it was before the fix
+#                effect, every service's DNS is back as it was before the fix; of 0.4.6: the tunnel
+#                anchor empty, no undo list, the policy keys, Chrome's keys and the SMB names as
+#                before
 #
 # Every check is a step with its data in data/z3-*.json or data/z3-facts.jsonl; a check that cannot
 # run is a failed step that says why, never a silent pass. Whatever this script changed is taken
@@ -1779,6 +1792,8 @@ z3_uninstall() {
   wait_protected running 15 after-uninstall || { echo "a protected app stayed stopped"; bad=1; }
   # 0.4.5: nothing of the local-network fixes left (ci/z3lan.sh).
   lan_left_after_uninstall || bad=1
+  # 0.4.6: nothing of the privacy fixes left (ci/z3priv.sh).
+  priv_left_after_uninstall || bad=1
   [ "$bad" -eq 0 ]
 }
 
@@ -1793,6 +1808,9 @@ z3_uninstall() {
 # The local-network fixes of 0.4.5: ci/z3lan.sh.
 # shellcheck source=ci/z3lan.sh
 . "$ZC_ROOT/ci/z3lan.sh"
+# The privacy fixes of 0.4.6: ci/z3priv.sh (after z3lan.sh, whose helpers it uses).
+# shellcheck source=ci/z3priv.sh
+. "$ZC_ROOT/ci/z3priv.sh"
 
 # --- cleanup, on every exit --------------------------------------------------------------------------
 
@@ -1819,6 +1837,8 @@ clean_up() {
   sudo -n security authorizationdb remove "$right" >/dev/null 2>&1
   # The service back to DHCP, the time server and the pf anchor as the runner had them (0.4.5).
   lan_clean_up
+  # The tunnel anchor, the host route, Chrome's Local State and the browsers' domains (0.4.6).
+  priv_clean_up
   # Anything still stopped is continued before it is ended.
   for pid in $(pgrep -x "$fixture_exe") $(pgrep -x -u "$uid" Safari); do
     kill -CONT "$pid" 2>/dev/null
@@ -1865,6 +1885,7 @@ trap clean_up EXIT
 
 check "prepare: mihomo, the auth harness, the fixture" z3_prepare || { verdict Z3 FAIL "could not prepare (see the z3 steps)"; exit 1; }
 check "the field's Mac: Location Services on, a person's computer name, no HostName" z3_field
+check "the SMB names as netbiosd has them before install, kept in the work folder" z3_priv_smb_before
 if [ -n "$released" ]; then
   check "the released $released, with apps protected" z3_released
 else
@@ -1881,15 +1902,21 @@ check "the job's file: nothing said while launchd has the job; restored with one
 check "the installed agent's item is in the menu bar" z3_menubar
 check "the helper's self-test reaches the window" z3_selftest
 check "the fixes: Location Services off, the model's names" z3_fixes
+check "the SMB names: the generic name's NetBIOS form and description" z3_priv_smb
 check "ipconfig's Wi-Fi redaction with its verbose mode off" z3_lan_hide_wifi
 check "the neutral network time server: a regional one replaced, and back with the fix off" z3_lan_time_server
 check "the router block: no NAT-PMP, PCP or SSDP to the router with it on, all with it off" z3_lan_router_block
 check "the kept lease: DHCP's details gone while online, renewed, given back at a stop and when off" z3_lan_lease_pin
+check "the browsers' WebRTC policies: set as the user, back as before with the fix off" z3_priv_webrtc
+check "the Chrome country reset: the three keys gone, the rest of Local State kept" z3_priv_chrome_country
+check "the take-back at a bootout: policies, Chrome's keys and SMB names back; applied again once bootstrapped" z3_priv_takeback
+check "Wi-Fi off while protected on a Mac without Wi-Fi: it waits, nothing changes" z3_priv_wifi
 check "no DNS probe goes to a server outside the tunnel" z3_no_probe_outside
 check "a VPN: a node and a client core with TUN" z3_vpn
 check "the exit is confirmed through the node and the zone follows" z3_follow
 check "the preferred languages' regions follow the exit" z3_languages
 check "the Mac's region follows the exit: the kext in the app, its load recorded, region-info back when off" z3_region_fix
+check "the tunnel guard: blocks outside the tunnel, paused, dropped with the tunnel, revoked unconfirmed, off as before" z3_priv_tunnel_guard
 check "the protected apps run while the lock is clear" z3_running
 check "the core stops: frozen within ${freeze_limit} s" z3_freeze
 check "a protected app opened during the freeze is stopped" z3_reopen

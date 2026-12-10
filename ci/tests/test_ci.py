@@ -2397,7 +2397,7 @@ class Z3DNSFollowScenarioTests(unittest.TestCase):
 
 
 # z3.sh and what it sources (the update and Mullvad), and the scripts the Mac runs next to it.
-Z3_FILES = ("z3.sh", "z3update.sh", "z3mullvad.sh", "z3self.sh", "z3lan.sh", "realchain.sh", "e2e-builds.sh")
+Z3_FILES = ("z3.sh", "z3update.sh", "z3mullvad.sh", "z3self.sh", "z3lan.sh", "z3priv.sh", "realchain.sh", "e2e-builds.sh")
 
 
 class Z3ScriptTests(TreeTestCase):
@@ -2497,7 +2497,7 @@ class Z3ScriptTests(TreeTestCase):
                        'pkill -f "$work/bin/mihomo"', 'launchctl bootout "gui/$uid/$agent"'):
             self.assertIn(needle, cleanup)
         # Every check this script and the files it sources define is run, as a recorded step.
-        sourced = "".join(read(os.path.join(ROOT, "ci", name)) for name in ("z3update.sh", "z3mullvad.sh", "z3self.sh", "z3lan.sh"))
+        sourced = "".join(read(os.path.join(ROOT, "ci", name)) for name in ("z3update.sh", "z3mullvad.sh", "z3self.sh", "z3lan.sh", "z3priv.sh"))
         defined = set(re.findall(r"(?m)^(z3_\w+)\(\) \{", text + sourced))
         run = set(re.findall(r'(?m)^\s*(?:\[ [^]]*\] \|\| )?check "[^"]+" (z3_\w+)', text))
         self.assertEqual(defined - {"z3_fact"}, run)
@@ -4514,6 +4514,175 @@ class Z3LanInstallKindTests(unittest.TestCase):
         self.assertIn('lan_wait 60 "$regional_sum" lan_ntp_sum', time)
         # The lease pin is opt-in: the offer never turns it on, so nothing here does.
         self.assertNotIn("localNetworkDetailsHidden", self.function(self.lan, "lan_new_fixes_on").split("set_fixes")[0].split("fixes=")[1])
+
+
+
+class Z3PrivTests(unittest.TestCase):
+    """ci/z3priv.sh, the privacy fixes of 0.4.6 on the hosted Mac: where its checks run, that what
+    it changes is put back on every exit, that it records labels, counts and booleans only, and its
+    readers (the NetBIOS form, the take-back's SMB expectation, pf's counters, Chrome's Local State)."""
+
+    def setUp(self):
+        self.priv = read(os.path.join(ROOT, "ci", "z3priv.sh"))
+        self.z3 = read(os.path.join(ROOT, "ci", "z3.sh"))
+
+    def function(self, text, name):
+        start = text.index("\n%s() {" % name)
+        return text[start + 1:text.index("\n}\n", start) + 3]
+
+    def bash(self, *lines):
+        done = subprocess.run(["bash", "-c", "\n".join(("set -u",) + lines)], capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return done.stdout
+
+    def scratch(self):
+        work = tempfile.mkdtemp(prefix="zc-z3priv-")
+        self.addCleanup(shutil.rmtree, work, True)
+        return work
+
+    def test_the_netbios_form_is_the_helpers(self):
+        swift = read(os.path.join(ROOT, "Tests", "ZCCoreTests", "SMBNames046Tests.swift"))
+        cases = re.findall(r'XCTAssertEqual\(FixPlan\.netBIOSName\(fromGeneric: "([^"]*)"\), "([^"]*)"\)', swift)
+        self.assertGreaterEqual(len(cases), 5)
+        cases += [("Jane Appleseed's MacBook Pro", "JANE-APPLESEEDS"), ("", "MAC")]
+        form = self.function(self.priv, "priv_netbios_form")
+        for name, want in cases:
+            quoted = "'" + name.replace("'", "'\\''") + "'"
+            self.assertEqual(self.bash(form, "priv_netbios_form " + quoted).strip(), want, name)
+
+    def test_the_checks_run_in_their_places(self):
+        run = re.findall(r'(?m)^\s*(?:\[ [^]]*\] \|\| )?check "[^"]+" (z3_\w+)', self.z3)
+        for name in set(re.findall(r"(?m)^(z3_priv_\w+)\(\) \{", self.priv)):
+            self.assertEqual(run.count(name), 1, name)
+        # Before the install (and the released version), right after the field's names.
+        self.assertEqual(run[run.index("z3_field") + 1], "z3_priv_smb_before")
+        self.assertLess(run.index("z3_priv_smb_before"), run.index("z3_released"))
+        self.assertEqual(run[run.index("z3_fixes") + 1], "z3_priv_smb")
+        # The policies and Chrome's reset before the take-back, all before the run's VPN.
+        order = ["z3_lan_lease_pin", "z3_priv_webrtc", "z3_priv_chrome_country", "z3_priv_takeback", "z3_priv_wifi", "z3_vpn"]
+        self.assertEqual(order, sorted(order, key=run.index))
+        # The guard after the follow, before the freeze checks.
+        for earlier in ("z3_vpn", "z3_follow", "z3_region_fix"):
+            self.assertLess(run.index(earlier), run.index("z3_priv_tunnel_guard"))
+        for later in ("z3_running", "z3_freeze"):
+            self.assertLess(run.index("z3_priv_tunnel_guard"), run.index(later))
+        # The headers list the file and every check of its own.
+        self.assertIn("(ci/z3priv.sh)", self.z3[:self.z3.index("\n\n")])
+        header = self.priv[:self.priv.index("\n\n")]
+        for label in ("smb before", "smb names", "webrtc", "chrome", "take-back", "wifi", "tunnel guard", "uninstall"):
+            self.assertIn("#   " + label + " ", header)
+
+    def test_what_it_changes_is_put_back_on_every_exit(self):
+        cleanup = self.function(self.z3, "clean_up")
+        self.assertIn("\n  priv_clean_up\n", cleanup)
+        self.assertLess(cleanup.index('launchctl bootout "system/$label"'), cleanup.index("priv_clean_up"))
+        self.assertLess(cleanup.index("lan_clean_up"), cleanup.index("priv_clean_up"))
+        self.assertLess(cleanup.index("priv_clean_up"), cleanup.index('"$work"'))
+        own = self.function(self.priv, "priv_clean_up")
+        for needle in ('pfctl -a "$priv_anchor" -F all', "priv_route_remove", "priv_chrome_put_back", "priv_domains_put_back"):
+            self.assertIn(needle, own)
+        self.assertIn("route -n delete -host", self.function(self.priv, "priv_route_remove"))
+        self.assertIn("priv_left_after_uninstall || bad=1", self.function(self.z3, "z3_uninstall"))
+        # The runner's Local State and domains are kept before anything is written into them.
+        prepare = self.function(self.priv, "priv_chrome_prepare")
+        self.assertLess(prepare.index('cp -p "$priv_chrome_state" "$work/priv-local-state-runner"'),
+                        prepare.index('cp "$work/priv-local-state-prepared" "$priv_chrome_state"'))
+        webrtc = self.function(self.priv, "z3_priv_webrtc")
+        self.assertLess(webrtc.index("priv_domains_save"), webrtc.index("set_fixes $with ||"))
+
+    def test_the_tunnel_guard_is_taken_away_on_every_path_once_wanted(self):
+        body = self.function(self.priv, "z3_priv_tunnel_guard")
+        after = body[body.index("priv_route_added=1"):]
+        self.assertNotIn("return", after, "no way out between the host route and the end")
+        end = after[after.index("# (d)"):]
+        for needle in ("set_fixes $without", "lan_wait 10 0 priv_anchor_lines", 'lan_wait 15 "$refs_before" lan_references',
+                       "priv_route_remove", "s.get('exit', {}).get('state') == 'confirmed'"):
+            self.assertIn(needle, end)
+        # The revoke is given the confirmation window and its slack.
+        self.assertIn("lan_wait 135 0 priv_anchor_lines", body)
+        guard = read(os.path.join(ROOT, "Sources", "ZCCore", "TunnelGuard.swift"))
+        self.assertIn("public static let confirmWindow: Timestamp = 90", guard)
+        self.assertIn('public static let anchor = "com.apple/251.ZoneCloakTunnel"', guard)
+        self.assertIn('priv_anchor="com.apple/251.ZoneCloakTunnel"', self.priv)
+
+    def test_the_facts_hold_labels_counts_and_booleans_only(self):
+        # The values compared (names, codes, the router, the interface) stay in the work folder.
+        allowed = {"nb", "sd", "chrome", "firefox", "on", "off", "priv_policy_on", "gone", "rest", "recorded", "policy", "smb",
+                   "before", "anchor", "back", "again", "word", "wired", "dropped", "passed", "refs_before", "refs_on",
+                   "word_paused", "word_down", "word_back", "took", "word_revoked", "bad"}
+        lines = self.priv.replace("\\\n", " ").splitlines()
+        facts = [line for line in lines if re.match(r"\s*z3_fact ", line)]
+        self.assertGreaterEqual(len(facts), 8)
+        for line in facts:
+            used = set(re.findall(r"\$\{?([A-Za-z_][A-Za-z0-9_]*)", line))
+            self.assertLessEqual(used, allowed, line)
+            for call in re.findall(r"\$\((\w+)", line):
+                self.assertIn(call, ("priv_smb_label",), line)
+
+    def test_the_take_back_expects_the_records_smb_original(self):
+        expected = self.function(self.priv, "priv_smb_expected")
+        record = os.path.join(self.scratch(), "record.json")
+
+        def run(text):
+            write(record, text)
+            return self.bash('priv_record="%s"' % record, 'sudo() { [ "$1" = -n ] && shift; "$@"; }',
+                             'priv_smb() { echo "value:NOW-$1"; }', expected, "priv_smb_expected NetBIOSName").strip()
+        self.assertEqual(run(json.dumps({"originals": {"smbNetBIOSName": {"value": "OLD", "at": 1}}})), "value:OLD")
+        self.assertEqual(run(json.dumps({"originals": {"smbNetBIOSName": {"at": 1}}})), "absent")
+        self.assertEqual(run(json.dumps({"originals": {"smbServerDescription": {"value": "x", "at": 1}}})), "value:NOW-NetBIOSName")
+        self.assertEqual(run("not json"), "unreadable")
+
+    def test_pf_counters_are_read_per_rule(self):
+        listing = "\n".join([
+            "pass out quick on en0 inet proto udp from any port = 68 to any port = 67 keep state",
+            "  [ Evaluations: 9         Packets: 4         Bytes: 1312        States: 0     ]",
+            "pass out quick on en0 inet from any to 192.0.2.10 flags S/SA keep state",
+            "  [ Evaluations: 9         Packets: 2         Bytes: 168         States: 1     ]",
+            "block drop out quick on en0 all",
+            "  [ Evaluations: 7         Packets: 3         Bytes: 252         States: 0     ]",
+            "block drop out quick on en1 all",
+            "  [ Evaluations: 7         Packets: 50        Bytes: 252         States: 0     ]",
+        ])
+        rules = os.path.join(self.scratch(), "rules.txt")
+        write(rules, listing + "\n")
+        common = ("priv_anchor=x", "priv_node=192.0.2.10", 'sudo() { cat "%s"; }' % rules, self.function(self.priv, "priv_packets"))
+        self.assertEqual(self.bash(*common + ("priv_packets en0 block",)).strip(), "3")
+        self.assertEqual(self.bash(*common + ("priv_packets en0 node",)).strip(), "2")
+        self.assertEqual(self.bash(*common + ("priv_packets en2 block",)).strip(), "unread")
+        grew = self.function(self.priv, "priv_grew")
+        self.assertEqual(self.bash(grew, "priv_grew 2 3 && echo yes; priv_grew 3 3 || echo no; priv_grew unread 3 || echo no").split(),
+                         ["yes", "no", "no"])
+
+    def test_chromes_local_state_is_judged_against_what_was_written_and_put_back(self):
+        work = self.scratch()
+        home = os.path.join(work, "home")
+        state = os.path.join(home, "Library", "Application Support", "Google", "Chrome", "Local State")
+        os.makedirs(os.path.dirname(state))
+        runner = '{"browser": {"x": 1}, "variations_country": "us", "profile": {"info_cache": {}}}'
+        write(state, runner)
+        head = ('work="%s"' % work, 'priv_chrome_state="%s"' % state, 'HOME="%s"' % home,
+                self.function(self.priv, "priv_chrome_prepare"), self.function(self.priv, "priv_local_state"),
+                self.function(self.priv, "priv_chrome_put_back"))
+        self.assertEqual(self.bash(*head + ('priv_chrome_saved=""', 'priv_chrome_made=""', "priv_chrome_prepare", "priv_local_state back")).strip(),
+                         "yes")
+        written = json.loads(read(state))
+        self.assertEqual(written["browser"], {"x": 1})
+        self.assertEqual(len(written["variations_permanent_consistency_country"]), 2)
+        # The reset as the helper's subcommand makes it: the three keys gone, the rest kept.
+        cut = {k: v for k, v in written.items() if not k.startswith("variations_")}
+        write(state, json.dumps(cut))
+        self.assertEqual(self.bash(*head + ("priv_local_state gone; priv_local_state rest; priv_local_state back",)).split(),
+                         ["yes", "yes", "no"])
+        cut["browser"] = {"x": 2}
+        write(state, json.dumps(cut))
+        self.assertEqual(self.bash(*head + ("priv_local_state rest",)).strip(), "no")
+        # Put back: the runner's own bytes (kept by priv_chrome_prepare).
+        self.bash(*head + ("priv_chrome_saved=file", "priv_chrome_put_back"))
+        self.assertEqual(read(state), runner)
+        # A runner without Local State: none afterwards, and no folder this run made.
+        shutil.rmtree(os.path.join(home, "Library"))
+        self.bash(*head + ('priv_chrome_saved=""', 'priv_chrome_made=""', "priv_chrome_prepare", "priv_chrome_put_back"))
+        self.assertFalse(os.path.exists(os.path.join(home, "Library", "Application Support", "Google")))
 
 
 if __name__ == "__main__":
