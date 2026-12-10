@@ -60,17 +60,19 @@
 #                back, DHCP back with the DNS as it was)
 #   priv         the privacy fixes of 0.4.6 (ci/z3priv.sh): the SMB server's NetBIOSName and
 #                ServerDescription read before install (kept in the work folder only), the generic
-#                name's after the fixes; the browsers' WebRTC policies (opt-in) set as the user,
+#                name's after the fixes (whatever netbiosd derived, after an update from 0.4.4); the browsers' WebRTC policies (opt-in) set as the user,
 #                back as before with the fix off, on again; the Chrome country reset (a Local State
 #                with the three keys loses them, keeps the rest); the take-back at a bootout (what
-#                an older installer does): the policies, Chrome's keys and the SMB names back, a
-#                rule loaded into the tunnel anchor flushed by the stop, and everything applied again
-#                once bootstrapped (a helper that never comes back leaves every later check not
-#                run); Wi-Fi off on a Mac without Wi-Fi waits (noWiFi) and changes nothing; after
+#                an older installer does): the policies, Chrome's keys and the SMB names back (as
+#                before the bootout where nothing of them is on record; never deleted), a rule
+#                loaded into the tunnel anchor flushed by the stop, and everything applied again
+#                once bootstrapped (a helper that never comes back, or does not answer, leaves every
+#                later check not run); Wi-Fi off on a Mac without Wi-Fi waits (noWiFi) and changes nothing; after
 #                the follow check, the tunnel guard (opt-in) with a static host route of a TEST-NET
 #                node: the anchor's block and pass rules count a ping each, a pause and a dropped
-#                tunnel empty it (the drop counted and held), an apply nobody can confirm is revoked
-#                within 90 + 45 s and held, off leaves pf as before
+#                tunnel empty it (the drop counted and held; off and on again forgets the hold), an
+#                apply nobody can confirm is revoked within 90 + 45 s and held, off leaves pf as
+#                before
 #   dns follow   the system DNS follows the VPN (0.4.4, opt-in): off changes nothing; on, every physical
 #                service's DNS points at the client's resolver while the tunnel carries the traffic;
 #                put back exactly at the drop (none set by hand as none, a list as the same list), a
@@ -216,7 +218,7 @@ check() {
   # The take-back check booted the helper out and it never came back (ci/z3priv.sh): whatever
   # follows would fail for that alone.
   if [ -n "${priv_helper_lost:-}" ]; then
-    step "z3: $name ($id)" not_run "the helper was booted out by the take-back check and could not be bootstrapped again"
+    step "z3: $name ($id)" not_run "the helper was booted out by the take-back check and did not come back (not bootstrapped again, or silent)"
     failed=1
     return 1
   fi

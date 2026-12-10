@@ -4661,7 +4661,65 @@ class Z3PrivTests(unittest.TestCase):
         self.assertRegex(self.priv, r"(?m)^priv_settle_seconds=(1[5-9]|[2-9][0-9])$")
         self.assertRegex(self.priv, r"(?m)^priv_settle_limit=45$")
         self.assertIn('priv_smb_form "$field_computer" NetBIOSName', self.function(self.priv, "priv_smb_follows_field"))
+        self.assertIn('priv_smb_form "$field_computer" ServerDescription', self.function(self.priv, "priv_smb_follows_field"))
         self.assertNotIn("sleep 5", before)
+
+    def settle(self, description_follows_at, netbios="value:JANE-APPLESEEDS"):
+        """z3_priv_smb_before against a netbiosd whose NetBIOSName reads `netbios` from the start and
+        whose ServerDescription follows the field's name `description_follows_at` seconds in (None:
+        never). Returns the saved readings and the facts."""
+        work = self.scratch()
+        world = ('n=0', 'sleep() { n=$((n + 1)); SECONDS=$((SECONDS + 1)); }',
+                 'priv_smb() { case "$1" in NetBIOSName) echo "%s" ;; '
+                 '*) if [ %d -ge 0 ] && [ "$n" -ge %d ]; then echo "value:$field_computer"; else echo "value:Runner Mac"; fi ;; esac; }'
+                 % (netbios, -1 if description_follows_at is None else description_follows_at,
+                    -1 if description_follows_at is None else description_follows_at),
+                 'z3_fact() { echo "FACT $*"; }')
+        out = self.bash('work="%s"' % work, "field_computer=\"Jane Appleseed's MacBook Pro\"", "priv_smb_read=''",
+                        "priv_settle_seconds=15", "priv_settle_limit=45", *world,
+                        self.function(self.priv, "priv_smb_both"), self.function(self.priv, "priv_smb_form"),
+                        self.function(self.priv, "priv_smb_follows_field"), self.function(self.priv, "z3_priv_smb_before"),
+                        "z3_priv_smb_before")
+        return read(os.path.join(work, "priv-smb-NetBIOSName")).strip(), read(os.path.join(work, "priv-smb-ServerDescription")).strip(), out
+
+    def test_the_smb_names_are_judged_against_the_generic_name_once_it_is_applied(self):
+        work = self.scratch()
+        write(os.path.join(work, "priv-smb-NetBIOSName"), "value:JANE-APPLESEEDS\n")
+        write(os.path.join(work, "priv-smb-ServerDescription"), "value:Jane Appleseed's MacBook Pro\n")
+        ok = self.function(self.priv, "priv_smb_generic_ok")
+
+        def judge(computer, nb, sd):
+            return self.bash('work="%s"' % work, "field_computer=\"Jane Appleseed's MacBook Pro\"",
+                             "name_value() { printf '%%s\\n' %s; }" % json.dumps(computer),
+                             'priv_smb() { case "$1" in NetBIOSName) echo %s ;; *) echo %s ;; esac; }' % (json.dumps(nb), json.dumps(sd)),
+                             self.function(self.priv, "priv_smb_form"), ok, "priv_smb_generic_ok").strip()
+        # The name fix did nothing: netbiosd's forms of the field's name are not the generic name's.
+        self.assertEqual(judge("Jane Appleseed's MacBook Pro", "value:JANE-APPLESEEDS", "value:Jane Appleseed's MacBook Pro"), "no")
+        self.assertEqual(judge("Jane Appleseed's MacBook Pro (2)", "value:JANE-APPLESEEDS", "value:Jane Appleseed's MacBook Pro"), "no")
+        # The generic name, and whatever form of it netbiosd derived (after an update from 0.4.4).
+        self.assertEqual(judge("MacBook Pro", "value:MacBook-Pro", "value:MacBook Pro"), "ok")
+        self.assertEqual(judge("MacBook Pro", "value:MACBOOK-PRO", "value:MacBook Pro"), "ok")
+        self.assertEqual(judge("MacBook Pro", "value:JANE-APPLESEEDS", "value:MacBook Pro"), "no")
+        self.assertEqual(judge("MacBook Pro", "absent", "value:MacBook Pro"), "no")
+        # The check waits for the name fix before it judges, and keeps what it read while protected.
+        body = self.function(self.priv, "z3_priv_smb")
+        applied = body.index("wait_status \"s.get('fixes', {}).get('genericComputerName') == 'applied'\"")
+        self.assertLess(applied, body.index("lan_wait 30 ok priv_smb_generic_ok"))
+        self.assertLess(body.index("lan_wait 30 ok priv_smb_generic_ok"), body.index("priv_smb_during_save"))
+        save = self.function(self.priv, "priv_smb_during_save")
+        self.assertIn('name_value ComputerName >"$work/priv-generic-name"', save)
+        self.assertIn('priv_smb "$key" >"$work/priv-smb-during-$key"', save)
+
+    def test_the_description_settles_too_before_the_names_are_kept(self):
+        # NetBIOSName follows the field's name at once, ServerDescription 3 s later: what is kept
+        # as before install is the description that followed, never the runner's old one.
+        nb, sd, out = self.settle(3)
+        self.assertEqual((nb, sd), ("value:JANE-APPLESEEDS", "value:Jane Appleseed's MacBook Pro"))
+        self.assertIn("settled=fieldName", out)
+        # Never following: both stable for 15 s, and kept as they read then.
+        nb, sd, out = self.settle(None)
+        self.assertEqual(sd, "value:Runner Mac")
+        self.assertIn("settled=stable", out)
 
     def test_the_wifi_check_reads_the_record(self):
         body = self.function(self.priv, "z3_priv_wifi")
@@ -4684,9 +4742,14 @@ class Z3PrivTests(unittest.TestCase):
         self.assertLess(body.index('[ "$(priv_anchor_lines)" -gt 0 ]'), body.index('launchctl bootout "system/$label"'))
         self.assertIn("anchorLoaded:=$loaded", body)
         self.assertRegex(self.priv, r'(?m)^priv_anchor_probe="block drop out quick on lo0 inet proto udp from any to 127\.0\.0\.254 port 9"$')
-        # Bootstrapped again with retries, loudly when it does not come back.
+        # Bootstrapped again with retries (the old helper's pid never taken for a new one), loudly
+        # when it does not come back or does not answer: every later check is then not run.
         self.assertNotIn("launchctl bootstrap system", body)
-        self.assertIn("if ! priv_bootstrap; then\n    priv_helper_lost=1", body)
+        self.assertIn('old_pid="$(helper_pid)"', body)
+        self.assertIn('if priv_bootstrap "$old_pid"; then\n    booted=true\n  else', body)
+        lost = body.index('  if [ "$booted" != true ] || [ "$back" != true ]; then')
+        self.assertIn("priv_helper_lost=1", body[lost:lost + 200])
+        self.assertLess(body.index('wait_status "isinstance(s.get(\'fixes\'), dict)" 90 priv-takeback-back'), lost)
         self.assertIn('check() {', self.z3)
         self.assertIn('[ -n "${priv_helper_lost:-}" ]', self.function(self.z3, "check"))
         cleanup = self.function(self.z3, "clean_up")
@@ -4722,6 +4785,41 @@ class Z3PrivTests(unittest.TestCase):
         # Never back within the limit: it says so (exit 1), and stops trying.
         code, calls = run(10 ** 6, 0)
         self.assertEqual(code, 1)
+
+    def test_the_old_helpers_pid_is_no_helper_back(self):
+        # The bootout's helper did not exit in time and launchd still lists the job with its pid
+        # (42): not back. It is ended, launchd lets the job go, and the next try bootstraps a new
+        # helper (43).
+        work = self.scratch()
+        log = os.path.join(work, "log")
+        bootstrap = self.function(self.priv, "priv_bootstrap") + self.function(self.priv, "priv_bootstrap_once")
+
+        def run(killable, limit, old="42"):
+            write(os.path.join(work, "pid"), "42")
+            if os.path.exists(log):
+                os.remove(log)
+            stub = ('sudo() { [ "$1" = -n ] && shift; echo "$*" >>"%(log)s"; case "$1 $2" in '
+                    '"launchctl print") [ -s "%(w)s/pid" ] ;; '
+                    '"launchctl bootstrap") echo 43 >"%(w)s/pid" ;; '
+                    '"kill -9") [ %(k)s = yes ] && : >"%(w)s/pid" ;; '
+                    '*) return 0 ;; esac; }') % {"log": log, "w": work, "k": "yes" if killable else "no"}
+            pid = 'helper_pid() { cat "%s/pid"; }' % work
+            done = subprocess.run(["bash", "-c", "\n".join(("set -u", "label=dev.lumen.helper", "daemon_plist=/x.plist",
+                                                             "priv_bootstrap_limit=%d" % limit, "sleep() { :; }", stub, pid, bootstrap,
+                                                             "priv_bootstrap %s" % old))], capture_output=True, text=True, timeout=60)
+            return done.returncode, read(log).splitlines(), read(os.path.join(work, "pid")).strip()
+        code, calls, now = run(True, 30)
+        self.assertEqual((code, now), (0, "43"))
+        self.assertIn("kill -9 42", calls)
+        self.assertLess(calls.index("kill -9 42"), calls.index("launchctl bootstrap system /x.plist"))
+        # One that cannot be ended stays the old helper: never counted as back.
+        code, calls, now = run(False, 0)
+        self.assertEqual((code, now), (1, "42"))
+        self.assertNotIn("launchctl bootstrap system /x.plist", calls)
+        # Without an old pid (the clean-up's try), a listed pid is a helper, and nothing is killed.
+        code, calls, now = run(False, 0, old="")
+        self.assertEqual((code, now), (0, "42"))
+        self.assertFalse([call for call in calls if call.startswith("kill")])
 
     def test_the_checks_run_in_their_places(self):
         run = re.findall(r'(?m)^\s*(?:\[ [^]]*\] \|\| )?check "[^"]+" (z3_\w+)', self.z3)
@@ -4793,15 +4891,28 @@ class Z3PrivTests(unittest.TestCase):
         self.assertIn('wait_status "$priv_guard_held" 15 priv-guard-revoked', unconfirmed)
         self.assertIn('wait_status "$priv_guard_held" 5 priv-guard-held', unconfirmed)
         self.assertLess(unconfirmed.index("set_fixes $without"), unconfirmed.index("set_fixes $with "))
+        # Off with nothing of the guard on record ((b)'s revoke cleared it): nothing waits any more.
+        self.assertIn("wait_status \"'tunnelOutsideBlocked' not in s.get('fixes', {}) and not s.get('tunnelGuard')\" 30 priv-guard-reset",
+                      unconfirmed)
         # No talk of a confirmation carried over in a heartbeat: the helper has none any more.
         self.assertNotIn("noteAgentExit", self.priv)
         # What the script relies on, as the helper decides it now.
         guard = read(os.path.join(ROOT, "Sources", "ZCCore", "TunnelGuard.swift"))
         fix = read(os.path.join(ROOT, "Sources", "zonecloakd", "TunnelGuardFix.swift"))
         requests = read(os.path.join(ROOT, "Sources", "zonecloakd", "Requests.swift"))
-        # The tunnel gone while an apply waits: revoked as unconfirmed, counted, held.
+        # The tunnel gone while an apply waits: revoked as unconfirmed, counted, held. The helper
+        # hands every decision to TunnelGuard.noteDecided, whose .restore(.notConfirmed) arm
+        # counts the failure (noteFailed).
         self.assertIn("if input.tunnelCarriesDefault != true && stands && input.confirmation == .waiting { return .restore(.notConfirmed) }", guard)
-        self.assertIn("if decision == .restore(.notConfirmed) { TunnelGuard.noteFailed(&tunnelGuardMemory, now: now) }", fix)
+        decide = self.swift_function(fix, "func decideTunnelGuard(")
+        self.assertIn("TunnelGuard.noteDecided(decision, &tunnelGuardMemory, now: now)", decide)
+        self.assertLess(decide.index("let decision = TunnelGuard.decide(input)"),
+                        decide.index("TunnelGuard.noteDecided(decision, &tunnelGuardMemory, now: now)"))
+        noted = self.swift_function(guard, "public static func noteDecided(")
+        self.assertRegex(noted, r"case \.restore\(\.notConfirmed\):\s*\n\s*noteFailed\(&memory, now: now\)")
+        failed = self.swift_function(guard, "public static func noteFailed(")
+        self.assertIn("memory.failures += 1", failed)
+        self.assertIn("memory.holdUntil = now + hold", failed)
         self.assertIn("case .restore(.notConfirmed): return .holding", guard)
         self.assertIn("if failures >= failuresBeforeCannot { return .cannotOnThisMac }", guard)
         self.assertIn("guard !input.holding else { return .wait(.holding) }", guard)
@@ -4809,9 +4920,10 @@ class Z3PrivTests(unittest.TestCase):
         self.assertIn("memory.appliedAt != nil && memory.agentHasIt && verdictShowsTunnel(verdict)", guard)
         self.assertIn("guard TunnelGuard.submissionConfirms(tunnelGuardMemory, verdict: verdict) else { return }", fix)
         self.assertNotIn("noteAgentExit", fix + requests)
-        # Off forgets the failure and the hold.
-        self.assertIn("memory = TunnelGuardMemory()", guard)
-        self.assertIn("TunnelGuard.noteNotWanted(&tunnelGuardMemory)", fix)
+        # Off forgets the failure and the hold (noteNotWanted), also on considerTunnelGuard's way
+        # out with nothing of the guard on record, which (b)'s revoke leaves and (c) relies on.
+        self.assertIn("memory = TunnelGuardMemory()", self.swift_function(guard, "public static func noteNotWanted("))
+        self.assertTrue(self.forgets_when_not_concerned(fix, guard), "considerTunnelGuard's not-concerned way out keeps the hold")
         # The hold outlasts what the script waits for after a revoke; the window is what it gives.
         hold = re.search(r"public static let hold: Timestamp = (\d+)", guard)
         look = re.search(r"(?m)^priv_look_seconds=(\d+)$", self.priv)
@@ -4823,12 +4935,70 @@ class Z3PrivTests(unittest.TestCase):
         self.assertGreater(int(look.group(1)), 10)
         self.assertGreater(int(slack.group(1)), int(look.group(1)))
 
+    @staticmethod
+    def swift_function(text, head):
+        """The Swift function whose declaration starts with `head`, through its closing brace."""
+        start = text.index(head)
+        depth, i = 0, text.index("{", start)
+        while True:
+            if text[i] == "{":
+                depth += 1
+            elif text[i] == "}":
+                depth -= 1
+                if depth == 0:
+                    return text[start:i + 1]
+            i += 1
+
+    def forgets_when_not_concerned(self, fix, guard):
+        """Whether considerTunnelGuard forgets the guard's memory on its way out when nothing
+        concerns it: the part of it up to the end of the `guard tunnelGuardConcerned else { ... }`
+        branch calls TunnelGuard.noteNotWanted(&tunnelGuardMemory) itself, or a TunnelGuard
+        function given the memory (such as a noteLook called before the guard) whose body calls
+        noteNotWanted or starts the memory afresh."""
+        consider = self.swift_function(fix, "func considerTunnelGuard(")
+        branch_head = "guard tunnelGuardConcerned else {"
+        if branch_head not in consider:
+            return False
+        branch = self.swift_function(consider, branch_head)
+        way_out = consider[:consider.index(branch_head)] + branch
+        if "TunnelGuard.noteNotWanted(&tunnelGuardMemory)" in way_out:
+            return True
+        for name in set(re.findall(r"TunnelGuard\.(\w+)\(&tunnelGuardMemory", way_out)):
+            heads = re.findall(r"(?:public )?static func %s\([^)]*\)" % re.escape(name), guard)
+            for head in heads:
+                body = self.swift_function(guard, head)
+                if re.search(r"\bnoteNotWanted\(&memory\)", body) or "memory = TunnelGuardMemory()" in body:
+                    return True
+        return False
+
+    def test_the_not_concerned_pin_accepts_a_zccore_function_and_refuses_a_missing_call(self):
+        guard = ("public static func noteNotWanted(_ memory: inout TunnelGuardMemory) {\n    memory = TunnelGuardMemory()\n}\n"
+                 "public static func noteLook(_ memory: inout TunnelGuardMemory, wanted: Bool) {\n"
+                 "    if !wanted { noteNotWanted(&memory) }\n}\n"
+                 "public static func noteOther(_ memory: inout TunnelGuardMemory) {\n    memory.failures = 0\n}\n")
+
+        def consider(before, inside):
+            return ("func considerTunnelGuard(_ why: String) {\n    guard mode == .daemon else { return }\n" + before +
+                    "    guard tunnelGuardConcerned else {\n" + inside + "        return\n    }\n"
+                    "    guard !tunnelGuardRunning else { return }\n"
+                    "    TunnelGuard.noteNotWanted(&tunnelGuardMemory)\n}\n"
+                    "func decideTunnelGuard() {\n    if !wanted { TunnelGuard.noteNotWanted(&tunnelGuardMemory) }\n}\n")
+        direct = "        if !fixState.isWanted(.tunnelOutsideBlocked) { TunnelGuard.noteNotWanted(&tunnelGuardMemory) }\n"
+        self.assertTrue(self.forgets_when_not_concerned(consider("", direct), guard))
+        look = "    TunnelGuard.noteLook(&tunnelGuardMemory, wanted: fixState.isWanted(.tunnelOutsideBlocked))\n"
+        self.assertTrue(self.forgets_when_not_concerned(consider(look, ""), guard))
+        self.assertTrue(self.forgets_when_not_concerned(consider("", "        " + look.strip() + "\n"), guard))
+        # A call after the branch, or in decideTunnelGuard only, or a function that does not
+        # forget, is no forgetting on that way out.
+        self.assertFalse(self.forgets_when_not_concerned(consider("", ""), guard))
+        self.assertFalse(self.forgets_when_not_concerned(consider("    TunnelGuard.noteOther(&tunnelGuardMemory)\n", ""), guard))
+
     def test_the_facts_hold_labels_counts_and_booleans_only(self):
         # The values compared (names, codes, the router, the interface) stay in the work folder.
         allowed = {"nb", "sd", "chrome", "firefox", "on", "off", "priv_policy_on", "gone", "rest", "recorded", "policy", "smb",
                    "before", "anchor", "back", "again", "word", "wired", "dropped", "passed", "refs_before", "refs_on",
                    "word_paused", "word_down", "word_back", "took", "word_revoked", "bad", "settled", "loaded", "priv_helper_lost",
-                   "held_back", "held"}
+                   "held_back", "held", "kept", "restores", "smb_again", "booted"}
         lines = self.priv.replace("\\\n", " ").splitlines()
         facts = [line for line in lines if re.match(r"\s*z3_fact ", line)]
         self.assertGreaterEqual(len(facts), 8)
@@ -4850,6 +5020,151 @@ class Z3PrivTests(unittest.TestCase):
         self.assertEqual(run(json.dumps({"originals": {"smbNetBIOSName": {"at": 1}}})), "absent")
         self.assertEqual(run(json.dumps({"originals": {"smbServerDescription": {"value": "x", "at": 1}}})), "value:NOW-NetBIOSName")
         self.assertEqual(run("not json"), "unreadable")
+
+    def takeback(self, originals, keys, released="0.4.4", delete=False, reapply=False, silent=False):
+        """z3_priv_takeback against a stand-in Mac: the SMB keys as `keys` (NetBIOSName,
+        ServerDescription) before the bootout, the helper's record holding `originals`; the stop
+        puts back what the record says (deleting a key on record as not set, or every key with
+        `delete`), the next helper rewrites the generic name's helper forms with `reapply`, and
+        does not answer with `silent`. The policies and Chrome's keys behave. Returns the output,
+        the keys after it, and the files it kept while protected."""
+        work = self.scratch()
+        world = os.path.join(work, "world")
+        os.makedirs(world)
+        write(os.path.join(work, "priv-smb-NetBIOSName"), "value:JANE-APPLESEEDS\n")
+        write(os.path.join(work, "priv-smb-ServerDescription"), "value:Jane Appleseed's MacBook Pro\n")
+        write(os.path.join(world, "record.json"), json.dumps({"originals": originals}))
+        for key, value in zip(("NetBIOSName", "ServerDescription"), keys):
+            write(os.path.join(world, "smb-" + key), value + "\n")
+        for flag, on in (("bug-delete", delete), ("reapply", reapply), ("silent", silent)):
+            if on:
+                write(os.path.join(world, flag), "")
+        stop = '''stop_helper() {
+  : >"$world/stopped"
+  python3 - "$world" <<'PY'
+import json, os, sys
+w = sys.argv[1]
+o = json.load(open(os.path.join(w, "record.json"))).get("originals", {})
+for key in ("NetBIOSName", "ServerDescription"):
+    e = o.get("smb" + key)
+    path = os.path.join(w, "smb-" + key)
+    if os.path.exists(os.path.join(w, "bug-delete")) or (isinstance(e, dict) and not isinstance(e.get("value"), str)):
+        if os.path.exists(path):
+            os.remove(path)
+    elif isinstance(e, dict):
+        open(path, "w").write("value:" + e["value"] + "\\n")
+PY
+}'''
+        stubs = (
+            'work="%s"' % work, 'world="%s"' % world, 'priv_record="$world/record.json"', 'released="%s"' % released,
+            "field_computer=\"Jane Appleseed's MacBook Pro\"", "priv_smb_read=1", "priv_policy_read=1", "priv_policy_on=1",
+            "priv_chrome_reset=1", "priv_anchor=x", "priv_anchor_probe=x", "label=x", "helper=/h", "priv_bootstrap_limit=30",
+            'priv_helper_lost=""', 'sleep() { SECONDS=$((SECONDS + 1)); }', stop,
+            'sudo() { [ "$1" = -n ] && shift; case "$1" in cat) cat "$2" ;; launchctl) [ "$2" != bootout ] || stop_helper ;; '
+            'kill) return 1 ;; *) return 0 ;; esac; }',
+            'priv_smb() { cat "$world/smb-$1" 2>/dev/null || echo absent; }',
+            'helper_pid() { if [ -f "$world/stopped" ]; then echo 43; else echo 42; fi; }',
+            "priv_bootstrap() { return 0; }",
+            'wait_status() { case "$3" in priv-takeback-back) [ ! -f "$world/silent" ] ;; '
+            'priv-takeback-again) [ ! -f "$world/reapply" ] || { echo value:MACBOOK-PRO >"$world/smb-NetBIOSName"; '
+            'echo "value:MacBook Pro" >"$world/smb-ServerDescription"; } ;; *) return 0 ;; esac; }',
+            'priv_anchor_lines() { if [ -f "$world/stopped" ]; then echo 0; else echo 1; fi; }',
+            "priv_policy_same() { echo yes; }", "priv_local_state() { echo yes; }",
+            'z3_fact() { echo "FACT $*"; }', "name_value() { echo 'MacBook Pro'; }",
+            read(os.path.join(ROOT, "ci", "z3lan.sh"))[read(os.path.join(ROOT, "ci", "z3lan.sh")).index("\nlan_wait() {") + 1:].split("\n}\n")[0] + "\n}",
+        )
+        names = ("priv_smb_as", "priv_smb_expected", "priv_smb_checkable", "priv_smb_again_ok", "priv_smb_generic_ok", "priv_smb_form",
+                 "priv_smb_label", "priv_smb_during_save", "z3_priv_takeback")
+        out = self.bash(*stubs + tuple(self.function(self.priv, name) for name in names) +
+                        ('z3_priv_takeback; echo "RC=$?"; echo "LOST=$priv_helper_lost"',))
+        after = tuple(read(os.path.join(world, "smb-" + key)).strip() if os.path.exists(os.path.join(world, "smb-" + key)) else "absent"
+                      for key in ("NetBIOSName", "ServerDescription"))
+        during = tuple(read(os.path.join(work, "priv-smb-during-" + key)).strip() if os.path.exists(os.path.join(work, "priv-smb-during-" + key))
+                       else None for key in ("NetBIOSName", "ServerDescription"))
+        return out, after, during
+
+    def test_the_take_back_never_deletes_the_smb_names_of_a_mac_updated_with_generic_names(self):
+        generic = ("value:MacBook-Pro", "value:MacBook Pro")
+        # Updated from 0.4.4: the names were generic when 0.4.6 took over, so nothing of the SMB
+        # keys is on record. The take-back leaves both exactly as they were, the next helper
+        # leaves them too, and that is what the uninstaller's check compares with.
+        out, after, during = self.takeback({"computerName": {"value": "Jane Appleseed's MacBook Pro", "at": 1}}, generic)
+        self.assertIn("RC=0", out, out)
+        self.assertEqual(after, generic)
+        self.assertEqual(during, generic)
+        for fact in ("smbKept:=true", "smbRestored=no", "smbAfterBootstrap=unchanged", "smb:=true", "bootstrapped:=true"):
+            self.assertIn(fact, out)
+        # A record holding a key as not set (what 0.4.6-dev recorded for a value of its own): the
+        # stop deletes a key that exists. Absent against absent would show nothing; this does.
+        out, after, _ = self.takeback({"smbNetBIOSName": {"at": 1}}, generic)
+        self.assertIn("RC=1", out)
+        self.assertIn("the record holds NetBIOSName as not set: the take-back would delete a key that exists", out)
+        self.assertIn("smbKept:=false", out)
+        # Nothing on record, and the stop deletes them all the same.
+        out, after, _ = self.takeback({}, generic, delete=True)
+        self.assertIn("RC=1", out)
+        self.assertIn("after the bootout the SMB names are not as the record's originals say", out)
+        self.assertEqual(after, ("absent", "absent"))
+        # Nothing put back, and the next helper rewrites netbiosd's forms: not unchanged.
+        out, _, _ = self.takeback({}, generic, reapply=True)
+        self.assertIn("RC=1", out)
+        self.assertIn("the wanted fixes did not apply again after the bootstrap", out)
+
+    def test_the_take_back_of_a_fresh_install_puts_the_originals_back_and_the_helper_rewrites_them(self):
+        pristine = {"smbNetBIOSName": {"value": "JANE-APPLESEEDS", "at": 1},
+                    "smbServerDescription": {"value": "Jane Appleseed's MacBook Pro", "at": 1}}
+        out, after, during = self.takeback(pristine, ("value:MACBOOK-PRO", "value:MacBook Pro"), released="", reapply=True)
+        self.assertIn("RC=0", out, out)
+        for fact in ("smbRestored=yes", "smbAfterBootstrap=generic", "smbOriginalsAsBeforeInstall:=true", "smbKept:=true"):
+            self.assertIn(fact, out)
+        self.assertEqual(after, ("value:MACBOOK-PRO", "value:MacBook Pro"))
+        self.assertEqual(during, after)
+
+    def test_a_helper_that_does_not_answer_after_the_bootstrap_ends_the_run(self):
+        out, _, _ = self.takeback({}, ("value:MacBook-Pro", "value:MacBook Pro"), silent=True)
+        self.assertIn("RC=1", out)
+        self.assertIn("LOST=1", out)
+        self.assertIn("bootstrapped:=true", out)
+        self.assertIn("answeredAgain:=false", out)
+
+    def uninstalled(self, keys, released="0.4.4", during=("value:MacBook-Pro", "value:MacBook Pro")):
+        work = self.scratch()
+        world = os.path.join(work, "world")
+        os.makedirs(world)
+        write(os.path.join(work, "priv-smb-NetBIOSName"), "value:JANE-APPLESEEDS\n")
+        write(os.path.join(work, "priv-smb-ServerDescription"), "value:Jane Appleseed's MacBook Pro\n")
+        write(os.path.join(work, "priv-generic-name"), "MacBook Pro\n")
+        for key, value in zip(("NetBIOSName", "ServerDescription"), during):
+            write(os.path.join(work, "priv-smb-during-" + key), value + "\n")
+        for key, value in zip(("NetBIOSName", "ServerDescription"), keys):
+            if value != "absent":
+                write(os.path.join(world, "smb-" + key), value + "\n")
+        stubs = ('work="%s"' % work, 'world="%s"' % world, 'released="%s"' % released, "priv_smb_read=1", 'priv_policy_read=""',
+                 'priv_chrome_reset=""', "priv_undo=/nowhere", "priv_anchor_lines() { echo 0; }",
+                 'sudo() { [ "$1" = -n ] && shift; "$@"; }', 'sleep() { SECONDS=$((SECONDS + 1)); }',
+                 'priv_smb() { cat "$world/smb-$1" 2>/dev/null || echo absent; }', 'z3_fact() { echo "FACT $*"; }',
+                 "name_value() { echo \"Jane Appleseed's MacBook Pro\"; }",
+                 read(os.path.join(ROOT, "ci", "z3lan.sh"))[read(os.path.join(ROOT, "ci", "z3lan.sh")).index("\nlan_wait() {") + 1:].split("\n}\n")[0] + "\n}")
+        names = ("priv_smb_as", "priv_smb_as_before", "priv_smb_checkable", "priv_smb_form", "priv_smb_label", "priv_smb_after_uninstall",
+                 "priv_left_after_uninstall")
+        return self.bash(*stubs + tuple(self.function(self.priv, name) for name in names) +
+                         ('priv_left_after_uninstall; echo "RC=$?"',))
+
+    def test_after_an_update_the_uninstaller_leaves_the_smb_names_pristine_or_generic_never_absent(self):
+        pristine = ("value:JANE-APPLESEEDS", "value:Jane Appleseed's MacBook Pro")
+        for keys, labels, rc in (
+                (pristine, "netBIOSName=pristine serverDescription=pristine", 0),
+                (("value:MacBook-Pro", "value:MacBook Pro"), "netBIOSName=unchanged serverDescription=unchanged", 0),
+                (("value:MACBOOK-PRO", "value:MacBook Pro"), "netBIOSName=generic serverDescription=unchanged", 0),
+                (("absent", "value:MacBook Pro"), "netBIOSName=absent serverDescription=unchanged", 1),
+                (("value:SOMEONE-ELSE", "value:MacBook Pro"), "netBIOSName=other serverDescription=unchanged", 1),
+                (("value:JANE-APPLESEEDS", "absent"), "netBIOSName=pristine serverDescription=absent", 1)):
+            out = self.uninstalled(keys)
+            self.assertIn("FACT privSMB phase=uninstalled " + labels, out, keys)
+            self.assertIn("RC=%d" % rc, out, keys)
+        # A fresh install recorded the names before install: only those count.
+        self.assertIn("RC=0", self.uninstalled(pristine, released=""))
+        self.assertIn("RC=1", self.uninstalled(("value:MacBook-Pro", "value:MacBook Pro"), released=""))
 
     def test_pf_counters_are_read_per_rule(self):
         listing = "\n".join([
