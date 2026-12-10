@@ -219,9 +219,10 @@ final class Helper {
     /// A reference `pfctl -E` returned that is not on record yet: given back by any restore or
     /// stop while pf lists it (`TunnelGuard.tokensToRelease`).
     let pendingTunnelToken = PendingTunnelToken()
-    /// An earlier apply's reference a new one replaced on record, until it is given back (0.4.6,
-    /// after the third review): the stop gives it back too.
-    let earlierTunnelToken = PendingTunnelToken()
+    /// Earlier applies' references newer ones replaced on record, until each is given back (0.4.6,
+    /// after the third review; round 4: all of them, `EarlierTunnelTokens`): the stop gives them
+    /// back too.
+    let earlierTunnelTokens = EarlierTunnelTokens()
     /// References a restore gave back that the record still holds: never released again
     /// (`ReleasedTunnelTokens`).
     let releasedTunnelTokens = ReleasedTunnelTokens()

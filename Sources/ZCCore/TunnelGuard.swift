@@ -622,6 +622,21 @@ public enum TunnelGuard {
         return out
     }
 
+    /// The entry once a restore gave the reference on record back (`released`), or a reading after
+    /// it no longer lists it (`listedAfter`, `tokenGone`) (0.4.6, round 4): the token leaves the
+    /// record at once, whatever the anchor reads (the flush failed, or the stop's time ran out
+    /// before the reading after it). The releases are noted in memory only: a token left on record
+    /// would be released again at the next start, and pf may have handed that value to another
+    /// tool by then. The interfaces and nodes stay (`holdsRules`): the next start still flushes.
+    /// Anything else (no entry, no token, the token neither given back nor gone, or not read):
+    /// unchanged.
+    public static func entryAfterRelease(_ entry: TunnelGuardEntry?, released: Set<String>, listedAfter: Set<String>? = nil)
+        -> TunnelGuardEntry? {
+        guard var out = entry, let token = out.token, tokenGone(token, listedAfter: listedAfter, released: released) else { return entry }
+        out.token = nil
+        return out
+    }
+
     /// The entry once the anchor is flushed and the token given back: only a pause that has not
     /// ended stays on record (it outlives a restart of the helper); nothing otherwise.
     public static func entryAfterRestore(_ entry: TunnelGuardEntry?, now: Timestamp) -> TunnelGuardEntry? {
@@ -772,16 +787,18 @@ public enum TunnelGuard {
     /// back already, or a restart of the Mac took it; a token pf hands out again later would be
     /// another tool's). Not read: none, never blindly.
     ///
-    /// `earlier`: the reference of an earlier apply that a new one replaced on record and has not
-    /// given back yet (0.4.6, after the third review: it stays visible until it is released).
+    /// `earlier`: the references of earlier applies that a newer one replaced on record and that
+    /// were not given back yet (0.4.6, after the third review: each stays visible until it is
+    /// released; round 4: all of them, not only the last, since two replacements may come without
+    /// a release between them), offered in sorted order after the other two.
     /// `released`: those a restore gave back already whose entry the record still holds (its
     /// reading of pf comes after the release): never released again, since pf may hand the same
     /// value to another tool in between.
-    public static func tokensToRelease(recorded: String?, pending: String?, earlier: String? = nil, listed: Set<String>?,
+    public static func tokensToRelease(recorded: String?, pending: String?, earlier: Set<String> = [], listed: Set<String>?,
                                        released: Set<String> = []) -> [String] {
         guard let listed = listed else { return [] }
         var out: [String] = []
-        for token in [recorded, pending, earlier].compactMap({ $0 })
+        for token in [recorded, pending].compactMap({ $0 }) + earlier.sorted()
         where listed.contains(token) && !released.contains(token) && !out.contains(token) {
             out.append(token)
         }
