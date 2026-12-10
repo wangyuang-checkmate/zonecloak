@@ -1,0 +1,84 @@
+[16:27:46] step: z3: prepare: mihomo, the auth harness, the fixture (x27)
+[16:27:51] step: z3: the field's Mac: Location Services on, a person's computer name, no HostName (x27)
+[16:27:57] step: z3: the SMB names as netbiosd has them before install, kept in the work folder (x27)
+[16:28:20] step: z3: the released 0.4.4, with apps protected (x27)
+[16:28:37] step: z3: the released 0.4.4 updates itself to this build (x27)
+[16:29:57] step: z3: install (the README's pipe) (x27)
+[16:30:03] step: z3: after the update from 0.4.4 the helper protects the same apps (x27)
+[16:30:04] step: z3: every part installed as it should be (x27)
+[16:30:06] step: z3: the agent under launchd (H2-gui) (x27)
+[16:30:23] step: z3: the job switched off, then on again: the agent hands over, the advice goes (x27)
+[16:31:11] step: z3: the job's file: nothing said while launchd has the job; restored with one click (x27)
+[16:32:08] step: z3: the installed agent's item is in the menu bar (x27)
+[16:32:12] step: z3: the helper's self-test reaches the window (x27)
+[16:32:13] step: z3: the fixes: Location Services off, the model's names (x27)
+[16:32:15] step: z3: the SMB names: personal ones written with the generic name off, recorded, the generic name's with it on (x27)
+[16:32:54] step: z3: ipconfig's Wi-Fi redaction with its verbose mode off (x27)
+[16:33:02] step: z3: the neutral network time server: a regional one replaced, and back with the fix off (x27)
+[16:33:14] step: z3: the router block: no NAT-PMP, PCP or SSDP to the router with it on, all with it off (x27)
+[16:33:35] step: z3: the kept lease: DHCP's details gone while online, renewed, given back at a stop and when off (x27)
+[16:34:04] step: z3: the browsers' WebRTC policies: set as the user, back as before with the fix off (x27)
+[16:34:11] step: z3: the Chrome country reset: the three keys gone, the rest of Local State kept (x27)
+[16:34:12] step: z3: the take-back at a bootout: policies back, SMB names and Chrome's reset left and on record; applied again once bootstrapped (x27)
+[16:34:48] step: z3: Wi-Fi off while protected on a Mac without Wi-Fi: it waits, nothing changes (x27)
+[16:34:53] step: z3: no DNS probe goes to a server outside the tunnel (x27)
+[16:36:15] step: z3: a VPN: a node and a client core with TUN (x27)
+[16:36:17] step: z3: the exit is confirmed through the node and the zone follows (x27)
+[16:36:30] step: z3: the preferred languages' regions follow the exit (x27)
+[16:36:33] step: z3: the Mac's region follows the exit: the kext in the app, its load recorded, region-info back when off (x27)
+[16:36:44] step: z3: the tunnel guard: blocks outside the tunnel, paused, dropped with the tunnel, revoked unconfirmed, off as before (x27)
+[16:39:26] step: z3: the protected apps run while the lock is clear (x27)
+[16:39:42] step: z3: the core stops: frozen within 1 s (x27)
+[16:39:44] step: z3: a protected app opened during the freeze is stopped (x27)
+[16:39:45] step: z3: the core comes back: running once confirmed (x27)
+[16:40:00] step: z3: the node changes: frozen until confirmed (x27)
+[16:40:05] step: z3: the session ends: running; it resumes: frozen (x27)
+[16:40:21] step: z3: the DNS on this Mac's loopback, fake-IP: running, the exit confirmed (x27)
+[16:40:32] step: z3: System DNS follows the VPN: off changes nothing, in effect through the client, put back exactly when the tunnel drops (x27)
+[16:44:04] step: z3: update: archives, a stand-in for GitHub, the helper's test trust (x27)
+[16:44:35] step: z3: update refused: a tampered archive, and no Terminal command for it (x27)
+[16:44:41] step: z3: update refused: the bundle of another artifact (x27)
+[16:44:43] step: z3: update refused: an older and a development build under a newer release's name (x27)
+[16:44:53] step: z3: update refused for a broken signature alone: the envelope's key, its payload, the certificate's issuer (x27)
+[16:44:59] step: z3: update refused while staging: a link, a file of root's, a second name, the folder behind a link (x27)
+[16:45:20] step: z3: update: checked, downloaded, verified, swapped, the apps frozen throughout (x27)
+[16:46:07] step: z3: update: an older version and a development build are not installed (x27)
+[16:46:43] step: z3: update: a new helper that does not start is rolled back (x27)
+[16:47:34] step: z3: update refused: a download redirected to a host not on the list (x27)
+[16:47:36] step: z3: update: the test trust and the stand-in for GitHub are gone (x27)
+[16:48:31] step: z3: Mullvad 2026.6 from its own installer: a root daemon in a root app (x27)
+[16:48:52] step: z3: Mullvad disconnected: recognised, frozen, its advice and the self-test's block (x27)
+[16:49:06] step: z3: Mullvad disconnected: its DNS is not counted as through the VPN (x27)
+[16:49:08] step: z3: Mullvad in its error state: frozen, the window says it blocks the network (x27)
+[16:49:13] step: z3: Mullvad uninstalled; the run's own VPN back (x27)
+[16:49:34] step: z3: the administrator's approval, measured (H1-auth) (x27)
+[16:49:43] skip: z3: the agent's own administrator path (x27) (a real click only; the helper's side is measured by the H1-auth step)
+[16:49:43] step: z3: uninstall: the zone is back, nothing is left (x27)
+[16:50:52] step FAILED (1): z3: uninstall: the zone is back, nothing is left (x27)
+  然后取下并删除系统助手、它的数据、授权规则 dev.lumen.helper.manage 和 App
+  then the system helper, its data, the authorization right dev.lumen.helper.manage and the app are removed
+==> 系统助手还原它改过的一切 / The system helper puts back everything it changed
+    restored
+==> 取下并删除系统助手 / Taking the system helper out of launchd and removing it
+  已删除 / removed: /Library/LaunchDaemons/dev.lumen.helper.plist
+  已删除 / removed: /Library/PrivilegedHelperTools/dev.lumen.helper
+  已删除 / removed: /Library/Application Support/dev.lumen.helper
+  已删除 / removed: /Library/Application Support/dev.lumen.helper.pub
+  已删除授权规则 / removed the authorization right: dev.lumen.helper.manage
+==> 删除 App / Removing the app
+  已删除 / removed: /Applications/ZoneCloak.app
+==> 删除代理、状态目录和 App 自己的偏好设置 / Removing the agent, the state directory and the app's own preferences
+  已删除 / removed: /Users/runner/Library/LaunchAgents/dev.lumen.agent.plist
+  已删除状态目录 / removed the state directory: /Users/runner/Library/Application Support/ZoneCloak
+  已删除 / removed: /var/folders/5n/5t77mfb93jd7q8v9s6f0dn0m0000gn/C/app.zonecloak.ZoneCloak
+  已删除 / removed: /var/folders/5n/5t77mfb93jd7q8v9s6f0dn0m0000gn/C/app.zonecloak.ZCProbe
+  已删除 / removed: /var/folders/5n/5t77mfb93jd7q8v9s6f0dn0m0000gn/C/com.apple.WebKit.Networking+app.zonecloak.ZCProbe
+  已删除 / removed: /var/folders/5n/5t77mfb93jd7q8v9s6f0dn0m0000gn/C/com.apple.WebKit.WebContent+app.zonecloak.ZCProbe
+  已删除 / removed: /var/folders/5n/5t77mfb93jd7q8v9s6f0dn0m0000gn/T/com.apple.WebKit.Networking+app.zonecloak.ZCProbe
+  已删除 / removed: /var/folders/5n/5t77mfb93jd7q8v9s6f0dn0m0000gn/T/com.apple.WebKit.WebContent+app.zonecloak.ZCProbe
+ZoneCloak 已卸载 / ZoneCloak has been uninstalled.
+		"dev.lumen.agent" => enabled
+{"all": 0.0, "gone": [], "label": "after-uninstall", "seconds": {"28457": 0.0, "29090": 0.0}, "want": "running"}
+left: the SMB names are not the originals on record, the values written while the fix was off (NetBIOS name pristine, description written; read every 2 s from the uninstaller's end: pristine,pristine,pristine,pristine,pristine,pristine,pristine,pristine,pristine,pristine,pristine,pristine / written,written,written,written,written,written,written,written,written,written,written,written)
+[16:50:52] step: z3: uninstall put Location Services and the names back (x27)
+[16:50:53] verdict: Z3 = FAIL (see the z3 steps)

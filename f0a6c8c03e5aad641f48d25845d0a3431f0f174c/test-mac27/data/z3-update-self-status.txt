@@ -1,0 +1,3 @@
+76	Installing 0.4.6… Protected apps pause briefly.
+78	Installing 0.4.6… Protected apps pause briefly.
+80	Updated to 0.4.6
