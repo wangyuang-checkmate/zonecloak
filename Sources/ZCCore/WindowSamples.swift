@@ -420,6 +420,16 @@ public enum WindowSamples {
         facts.estimatedCountry = "CN"
         facts.wifiHardwareAddress = true
         facts.routerAnswersPublicAddress = true
+        // 0.4.6 (workstream B): the router advertises DNS over IPv6, Wi‑Fi is on, a name and a
+        // printer look like a place, someone added a root, Chrome remembers the real country.
+        facts.ipv6RouterAdvertised = true
+        facts.wifiOn = true
+        facts.namesPlaceOrPerson = 1
+        facts.printers = 2
+        facts.printersPlaceOrPerson = 1
+        facts.userAddedRoots = 1
+        facts.bonjourBrowsable = true
+        facts.chromeCountry = "CN"
         return facts
     }()
 
@@ -440,6 +450,16 @@ public enum WindowSamples {
         facts.pinnedDNSFromNetwork = false
         facts.wifiHardwareAddress = false
         facts.routerQueriesBlocked = true
+        // 0.4.6: the IPv6 fix keeps the advertised DNS from being read, the names say nothing,
+        // there is no printer and no added root, Chrome remembers the VPN location's country.
+        facts.ipv6RouterAdvertised = false
+        facts.ipv6OffApplied = true
+        facts.wifiOn = false
+        facts.namesPlaceOrPerson = 0
+        facts.printers = 0
+        facts.userAddedRoots = 0
+        facts.bonjourBrowsable = true
+        facts.chromeCountry = "JP"
         return facts
     }()
 

@@ -63,16 +63,16 @@ public enum UndoList {
     /// What stands for "none" (no token, an absent original). Never a valid base64 value or name.
     public static let none = "-"
 
-    /// The file, from the record's originals.
-    public static func render(originals: HelperOriginals) -> String {
-        render(lines(originals: originals))
+    /// The file, from the record's originals. `generic`: the generic computer name the names fix
+    /// uses on this Mac (`FixPlan.genericName`), which tells which SMB values are ours; `owner`:
+    /// the account whose preferences the browser policies were written to.
+    public static func render(originals: HelperOriginals, generic: String? = nil, owner: Int? = nil) -> String {
+        render(lines(originals: originals, generic: generic, owner: owner))
     }
 
-    /// The lines the originals give, in the order the script puts things back: the network first.
-    /// The SMB names, the browser policies and Chrome's country come from the items workstream B
-    /// adds to the record; their line kinds are defined here and their lines are appended here
-    /// when those items exist.
-    public static func lines(originals: HelperOriginals) -> [UndoLine] {
+    /// The lines the originals give, in the order the script puts things back: the network first,
+    /// then the names, then the browsers.
+    public static func lines(originals: HelperOriginals, generic: String? = nil, owner: Int? = nil) -> [UndoLine] {
         var out: [UndoLine] = []
         if let entry = originals.tunnelGuard {
             if entry.holdsRules { out.append(.pfAnchor(anchor: TunnelGuard.anchor, token: entry.token)) }
@@ -84,6 +84,38 @@ public enum UndoList {
         for (interface, entry) in originals.wifiPower.sorted(by: { $0.key < $1.key }) {
             guard let on = entry.value else { continue }
             out.append(.wifiPower(interface: interface, original: on, ours: false))
+        }
+        // The SMB names: only with the generic name, which says what counts as ours. Numbered
+        // forms ("MACBOOK-PRO-2") are left out: the shell compares exactly and leaves them, as a
+        // value it cannot tell from the user's.
+        if let generic = generic {
+            let ours = FixPlan.smbOurs(generic: generic).sorted()
+            if let entry = originals.smbNetBIOSName { out.append(.smb(key: .netBIOSName, original: entry.value, ours: ours)) }
+            if let entry = originals.smbServerDescription { out.append(.smb(key: .serverDescription, original: entry.value, ours: ours)) }
+        }
+        // The browsers' policies the shell can compare and write back: string values, as the
+        // owner's own part of the uninstaller (root never writes a person's preferences).
+        if let owner = owner {
+            for entry in originals.browserPolicies {
+                guard case .string(let value) = entry.ours else { continue }
+                var ours = [value]
+                for earlier in entry.earlierOurs {
+                    guard case .string(let text) = earlier else { continue }
+                    if !ours.contains(text) { ours.append(text) }
+                }
+                let original: String?
+                switch entry.original {
+                case nil: original = nil
+                case .string(let text)?: original = text
+                default: continue
+                }
+                out.append(.defaultsUser(uid: owner, domain: entry.domain, key: entry.key, original: original, ours: ours))
+            }
+        }
+        if let entry = originals.browserCountry {
+            for (key, value) in entry.values.sorted(by: { $0.key < $1.key }) {
+                out.append(.chromeCountry(key: key, original: String(decoding: value.json.serialized(), as: UTF8.self)))
+            }
         }
         return out
     }

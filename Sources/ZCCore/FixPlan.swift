@@ -149,12 +149,18 @@ public struct FixFacts: Equatable, Sendable, CustomStringConvertible, CustomRefl
         /// Its DNS setting (0.4.4): servers set by hand, or none (the network's). `nil` when not
         /// read (the DNS fix neither wanted nor on record) or not readable.
         public var dns: DNSSetting?
+        /// A router advertisement holds for it (0.4.6, spec §2.3): an IPv6 default router with a
+        /// lifetime above 0, or advertised DNS (RDNSS, DNSSL), as `ipconfig getra <if>` or the
+        /// service's IPv6 and DNS state show it; the macOS layer maps that to a switch. `nil` when
+        /// not read or not readable, which is never taken for one: it applies nothing.
+        public var ipv6RouterAdvertised: Bool?
 
-        public init(name: String, physical: Bool, ipv6: IPv6Mode?, dns: DNSSetting? = nil) {
+        public init(name: String, physical: Bool, ipv6: IPv6Mode?, dns: DNSSetting? = nil, ipv6RouterAdvertised: Bool? = nil) {
             self.name = name
             self.physical = physical
             self.ipv6 = ipv6
             self.dns = dns
+            self.ipv6RouterAdvertised = ipv6RouterAdvertised
         }
 
         public var description: String {
@@ -180,6 +186,27 @@ public struct FixFacts: Equatable, Sendable, CustomStringConvertible, CustomRefl
         }
 
         public var description: String { "computer names (host name \(hostName == nil ? "not set" : "set"))" }
+        public var customMirror: Mirror { Mirror(self, children: []) }
+    }
+
+    /// The SMB server's names (0.4.6, spec §2.4), from
+    /// /Library/Preferences/SystemConfiguration/com.apple.smb.server.plist, which any app reads
+    /// (0.4.6 spike Q7): the NetBIOS name Windows networks see, and the description file sharing
+    /// shows. `nil`: the key is not set. netbiosd sets both from a new computer name or local
+    /// host name by itself, within 10 s, and does not set them back when the name goes back.
+    public struct SMBNames: Equatable, Sendable, CustomStringConvertible, CustomReflectable {
+        public var netBIOSName: String?
+        public var serverDescription: String?
+
+        public init(netBIOSName: String?, serverDescription: String?) {
+            self.netBIOSName = netBIOSName
+            self.serverDescription = serverDescription
+        }
+
+        public var description: String {
+            "SMB names (NetBIOS name \(netBIOSName == nil ? "not set" : "set"), description \(serverDescription == nil ? "not set" : "set"))"
+        }
+
         public var customMirror: Mirror { Mirror(self, children: []) }
     }
 
@@ -222,6 +249,36 @@ public struct FixFacts: Equatable, Sendable, CustomStringConvertible, CustomRefl
     /// Whether a wired (not Wi‑Fi) physical service has an IPv4 address and the default route now
     /// (0.4.6): Wi‑Fi is turned off only then. `nil` when not read.
     public var wiredUplink: Bool?
+    /// The SMB server's names (0.4.6, `genericComputerName`); `nil` when not read or not readable.
+    public var smbNames: SMBNames?
+    /// The browsers' WebRTC policies (0.4.6, `browserWebRTCPolicy`); `nil` when not read.
+    public var browserPolicies: BrowserPolicies?
+
+    /// What the WebRTC fix is about (0.4.6): which of the browsers it writes for are installed,
+    /// what Firefox's policy layers above the user's hold (`FirefoxPolicyLayers`, `nil`: not
+    /// read), the user-level values of the keys it writes (`.absent` or `.plist`; a key not
+    /// listed was not read), and the mode asked for, which is no reading: strict, or the "I use a
+    /// TUN" option (`WebRTCMode.tun`), as Adapters has them.
+    public struct BrowserPolicies: Equatable, Sendable, CustomStringConvertible, CustomReflectable {
+        public var installed: Set<HardenedBrowser>
+        public var firefoxLayers: FirefoxPolicyLayers?
+        public var values: [BrowserPolicy.Key: FixValue]
+        public var mode: WebRTCMode
+
+        public init(installed: Set<HardenedBrowser>, firefoxLayers: FirefoxPolicyLayers?, values: [BrowserPolicy.Key: FixValue],
+                    mode: WebRTCMode = .strict) {
+            self.installed = installed
+            self.firefoxLayers = firefoxLayers
+            self.values = values
+            self.mode = mode
+        }
+
+        public var description: String {
+            "browser policies (\(installed.count) browser(s), \(values.count) key(s) read, mode \(mode.rawValue))"
+        }
+
+        public var customMirror: Mirror { Mirror(self, children: []) }
+    }
 
     public init(locationServices: Bool? = nil, automaticZone: Bool? = nil, cityKeys: [CityKey: Data]? = nil,
                 networkServices: [NetworkService]? = nil, uplinkHasIPv4: Bool, names: Names? = nil,
@@ -238,6 +295,15 @@ public struct FixFacts: Equatable, Sendable, CustomStringConvertible, CustomRefl
         self.ipconfigVerbose = ipconfigVerbose
         self.preferredLanguages = preferredLanguages
         self.networkLocation = networkLocation
+    }
+
+    /// A physical service with IPv6 on (neither off nor link-local only) has a router
+    /// advertisement (`NetworkService.ipv6RouterAdvertised`, 0.4.6): the `raPresent` of
+    /// `FixPlan.ipv6Decision` as these facts read it. Unread services count for nothing.
+    public var ipv6RouterAdvertisedOnPhysical: Bool {
+        (networkServices ?? []).contains { service in
+            service.physical && service.ipv6RouterAdvertised == true && service.ipv6 != .off && service.ipv6 != .linkLocal
+        }
     }
 
     /// What one setting holds now, `nil` when that is not known (not read, or a network service
@@ -259,6 +325,9 @@ public struct FixFacts: Equatable, Sendable, CustomStringConvertible, CustomRefl
         case .ipconfigHideWiFiInfo: return ipconfigHideWiFiInfo
         case .timeServer: return timeServer.map(FixValue.text)
         case .wifiPower(let interface): return wifiPower.flatMap { power in power[interface].map(FixValue.flag) }
+        case .smbNetBIOSName: return smbNames.map { $0.netBIOSName.map(FixValue.text) ?? .absent }
+        case .smbServerDescription: return smbNames.map { $0.serverDescription.map(FixValue.text) ?? .absent }
+        case .browserPolicy(let domain, let key): return browserPolicies?.values[BrowserPolicy.Key(domain: domain, key: key)]
         }
     }
 
@@ -271,6 +340,7 @@ public struct FixFacts: Equatable, Sendable, CustomStringConvertible, CustomRefl
             + "names \(names == nil ? "unreadable" : "read"), region format \(regionFormat == nil ? "unreadable" : "read"), "
             + "ipconfig verbose \(flag(ipconfigVerbose)), preferred languages \(preferredLanguages.map { "\($0.count)" } ?? "unread")"
             + ", Wi-Fi \(wifiPower.map { "\($0.values.filter { $0 }.count) on of \($0.count)" } ?? "unread"), wired \(flag(wiredUplink))"
+            + ", SMB names \(smbNames == nil ? "unread" : "read")"
     }
 
     public var customMirror: Mirror { Mirror(self, children: []) }
@@ -300,6 +370,13 @@ public enum FixTarget: Hashable, Codable, Sendable, CustomStringConvertible, Cus
     /// Whether one Wi‑Fi interface is powered (0.4.6, `wifiOffWhileProtected`, `WiFiPower`), by
     /// its BSD name. A 0.4.5 helper keeps the record item whole (`HelperOriginals.unknownItems`).
     case wifiPower(interface: String)
+    /// The SMB server's NetBIOS name and its description (0.4.6, `genericComputerName`): after
+    /// the names in every plan and every restore, since netbiosd follows the names.
+    case smbNetBIOSName
+    case smbServerDescription
+    /// One user-level preference key of a browser's domain (0.4.6, `browserWebRTCPolicy`): only
+    /// those `BrowserPolicy.knownKeys` names are ever planned, recorded or written.
+    case browserPolicy(domain: String, key: String)
 
     /// A network service is not named: its name is the user's and may name a person.
     public var description: String {
@@ -318,6 +395,9 @@ public enum FixTarget: Hashable, Codable, Sendable, CustomStringConvertible, Cus
         case .ipconfigHideWiFiInfo: return "ipconfig Wi-Fi redaction"
         case .timeServer: return "network time server"
         case .wifiPower: return "Wi-Fi power of an interface"
+        case .smbNetBIOSName: return "SMB NetBIOS name"
+        case .smbServerDescription: return "SMB server description"
+        case .browserPolicy: return "a browser policy"
         }
     }
 
@@ -335,6 +415,9 @@ public enum FixTarget: Hashable, Codable, Sendable, CustomStringConvertible, Cus
         case .computerName: return "4/0"
         case .localHostName: return "4/1"
         case .hostName: return "4/2"
+        case .smbNetBIOSName: return "4/3"
+        case .smbServerDescription: return "4/4"
+        case .browserPolicy(let domain, let key): return "8/\(domain)/\(key)"
         case .regionFormat: return "5"
         case .preferredLanguages: return "5/1"
         case .ipconfigVerbose: return "6"
@@ -356,6 +439,10 @@ public enum FixValue: Equatable, Codable, Sendable, CustomStringConvertible, Cus
     case ipv6(FixFacts.IPv6Mode)
     /// A list of words in order (the preferred languages).
     case list([String])
+    /// A property list value of a browser's policy (0.4.6, `browserWebRTCPolicy`), as `defaults`
+    /// reads and writes it. Chosen over a `.blob` of a binary property list: it compares as a
+    /// value (a dictionary's order does not matter) and needs no property list encoder on Linux.
+    case plist(PlistValue)
 
     /// Switches are said; names, regions and cities never are.
     public var description: String {
@@ -366,6 +453,7 @@ public enum FixValue: Equatable, Codable, Sendable, CustomStringConvertible, Cus
         case .blob(let data): return "<\(data.count) bytes>"
         case .ipv6(let mode): return "IPv6 \(mode)"
         case .list(let words): return "<\(words.count) entries>"
+        case .plist: return "<property list value>"
         }
     }
 
@@ -411,6 +499,9 @@ public enum FixBlockReason: String, Codable, Sendable, CaseIterable {
     /// No wired network carries the default route (0.4.6, `wifiOffWhileProtected`): turning Wi‑Fi
     /// off would cut the Mac off, so it is not (`WiFiPower.blocker`).
     case noWiredNetwork
+    /// A policy layer above the user's keeps Firefox from reading the WebRTC policies (0.4.6,
+    /// `Adapters.firefoxPreflight`): nothing is written for it.
+    case browserPolicyBlocked
 }
 
 public struct FixBlocker: Equatable, Sendable, CustomStringConvertible {
@@ -713,9 +804,16 @@ public enum FixPlan {
     /// look, each time a change the network and the VPN client see. A global address seen while it
     /// is applied is on a service that came since (a dock's Ethernet, a phone's tethering): it is
     /// applied there too, service by service (review HR-3).
-    public static func ipv6Decision(hasGlobalIPv6: Bool, uplinkHasIPv4: Bool, applied: Bool) -> IPv6Decision {
+    ///
+    /// 0.4.6 (`raPresent`): a router advertisement on a physical service with IPv6 on, of a
+    /// default router (lifetime above 0) or of DNS (RDNSS, DNSSL), counts as a global address
+    /// does. The 0.4.6 spike (Q4) found that such an advertisement puts its DNS server and search
+    /// domain where any app reads them (`scutil --dns`, the service's DNS state, `ipconfig getra`),
+    /// with or without a global address; with IPv6 off nothing of it is read, a resent advertisement
+    /// included. So, as for the address, none seen while the fix is applied never takes it back.
+    public static func ipv6Decision(hasGlobalIPv6: Bool, raPresent: Bool, uplinkHasIPv4: Bool, applied: Bool) -> IPv6Decision {
         guard uplinkHasIPv4 else { return applied ? .restore : .leave }
-        return hasGlobalIPv6 ? .apply : .leave
+        return hasGlobalIPv6 || raPresent ? .apply : .leave
     }
 
     /// The steps that take the recorded fixes back (all of them, or those in `fixes`): three-way,
@@ -805,6 +903,19 @@ public enum FixPlan {
                 // the place. Its original is "none" (`.absent`), and the restore removes it again
                 // (`scutil --set HostName ""`) unless somebody set one since.
                 change(fix, .hostName, from: names.hostName.map(FixValue.text) ?? .absent, to: .text(local))
+                // 0.4.6: the SMB server's names, after the names (netbiosd follows those). A key
+                // that is not set is not created: netbiosd makes what it needs of the generic name.
+                // One that holds a generic value already, the helper's or what netbiosd derived
+                // from the generic name (`isSMBOurs`), is left as it is. Not readable: the names
+                // go on without them.
+                if let smb = current.smbNames {
+                    if let found = smb.netBIOSName, !isSMBOurs(found, generic: name) {
+                        change(fix, .smbNetBIOSName, from: .text(found), to: .text(netBIOSName(fromGeneric: name)))
+                    }
+                    if let found = smb.serverDescription, !isSMBOurs(found, generic: name) {
+                        change(fix, .smbServerDescription, from: .text(found), to: .text(name))
+                    }
+                }
 
             case .regionFollowsExit:
                 guard let country = countryCode(exitCountry) else { block(fix, .noExitCountry); continue }
@@ -854,10 +965,15 @@ public enum FixPlan {
                 // The kext, the exit's country and the record are `DeviceRegion.decide`'s.
                 continue
 
-            case .tunnelOutsideBlocked, .wifiOffWhileProtected, .browserWebRTCPolicy:
-                // Live fixes of 0.4.6 (`TunnelGuard`, `WiFiPower`, the browser policies'): their
-                // moment depends on the tunnel, on protection and on the browsers, never on a plan.
+            case .tunnelOutsideBlocked, .wifiOffWhileProtected:
+                // Live fixes of 0.4.6 (`TunnelGuard`, `WiFiPower`): their moment depends on the
+                // tunnel and on protection, never on a plan.
                 continue
+            case .browserWebRTCPolicy:
+                guard let browsers = current.browserPolicies else { block(fix, .unreadable); continue }
+                let planned = BrowserPolicy.plan(browsers)
+                for step in planned.steps { change(fix, step.target, from: step.original, to: step.value) }
+                for reason in planned.blockers { block(fix, reason) }
             }
         }
         return (steps, blockers)
@@ -889,6 +1005,34 @@ public enum FixPlan {
         }
         let number = found[head.count..<(found.count - tail.count)]
         return number.count <= 4 && number.first != "0" && number.allSatisfy { $0.value >= 48 && $0.value <= 57 }
+    }
+
+    /// The NetBIOS form of a generic name (0.4.6): its local host name (`localHostName(from:)`)
+    /// in upper case, cut to the 15 characters NetBIOS allows, no hyphen at either end: "MacBook
+    /// Pro" is "MACBOOK-PRO". Only the letters A to Z, the ten numerals and hyphens.
+    public static func netBIOSName(fromGeneric name: String) -> String {
+        var form = String(localHostName(from: name).uppercased().prefix(15))
+        while form.hasSuffix("-") { form.removeLast() }
+        return form.isEmpty ? fallbackName.uppercased() : form
+    }
+
+    /// The values of the SMB keys that count as the helper's own for a generic name (0.4.6): the
+    /// name itself (the description), its NetBIOS form, and the forms netbiosd may have derived
+    /// from it, the local host name cut to 15 characters as it is, in upper and in lower case
+    /// [需核实: the exact form netbiosd derives; the spike saw the keys follow, not their
+    /// spelling]. Taking the fix back puts the original back over any of them.
+    public static func smbOurs(generic name: String) -> Set<String> {
+        let local = String(localHostName(from: name).prefix(15))
+        return [name, netBIOSName(fromGeneric: name), local, local.uppercased(), local.lowercased()]
+    }
+
+    /// Whether `value` of an SMB key is the helper's own for `generic` (`smbOurs`), or such a value
+    /// numbered as macOS numbers a name another device uses ("MacBook Pro (2)", "MACBOOK-PRO-2").
+    public static func isSMBOurs(_ value: String, generic: String) -> Bool {
+        let ours = smbOurs(generic: generic)
+        if ours.contains(value) { return true }
+        if isNumbered(value, generic, open: " (", close: ")") { return true }
+        return ours.contains { isNumbered(value, $0, open: "-", close: "") }
     }
 
     static let fallbackName = "Mac"

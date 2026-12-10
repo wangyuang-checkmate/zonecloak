@@ -211,8 +211,10 @@ final class FixPlanTests: XCTestCase {
         let steps = FixPlan.plan(current: leaky(), wanted: all, exitCountry: "JP")
         let fixed = leaky().after(steps)
         XCTAssertEqual(FixPlan.plan(current: fixed, wanted: all, exitCountry: "JP"), [])
-        // Only the note that the automatic zone is no longer one of the fixes.
-        XCTAssertEqual(FixPlan.blockers(current: fixed, wanted: all, exitCountry: "JP"), [FixBlocker(fix: .automaticZoneOff, reason: .retired)])
+        // Only the note that the automatic zone is no longer one of the fixes, and (0.4.6) that the
+        // browsers' policies were not read by these facts.
+        XCTAssertEqual(FixPlan.blockers(current: fixed, wanted: all, exitCountry: "JP"),
+                       [FixBlocker(fix: .automaticZoneOff, reason: .retired), FixBlocker(fix: .browserWebRTCPolicy, reason: .unreadable)])
     }
 
     func testRestorePutsBackEverythingThatIsStillOurs() {

@@ -15,14 +15,17 @@ final class HelperFixesTests: XCTestCase {
     /// A Mac before any fix: Location Services on, two stored cities in the any-user domain, Wi-Fi
     /// with automatic IPv6, a personal name, ipconfig verbose on.
     private var mac: FixFacts {
-        FixFacts(locationServices: true,
-                 cityKeys: [key("com.apple.TimeZonePref.Last_Selected_City"): cityA,
-                            key("com.apple.preferences.timezone.selected_city"): cityB],
-                 networkServices: [FixFacts.NetworkService(name: "Wi-Fi", physical: true, ipv6: .automatic),
-                                   FixFacts.NetworkService(name: "My VPN", physical: false, ipv6: .automatic)],
-                 uplinkHasIPv4: true,
-                 names: FixFacts.Names(computerName: "Anna's MacBook Pro", localHostName: "Annas-MacBook-Pro", hostName: "anna-mbp"),
-                 modelFamily: "MacBook Pro", ipconfigVerbose: true)
+        var facts = FixFacts(locationServices: true,
+                             cityKeys: [key("com.apple.TimeZonePref.Last_Selected_City"): cityA,
+                                        key("com.apple.preferences.timezone.selected_city"): cityB],
+                             networkServices: [FixFacts.NetworkService(name: "Wi-Fi", physical: true, ipv6: .automatic),
+                                               FixFacts.NetworkService(name: "My VPN", physical: false, ipv6: .automatic)],
+                             uplinkHasIPv4: true,
+                             names: FixFacts.Names(computerName: "Anna's MacBook Pro", localHostName: "Annas-MacBook-Pro", hostName: "anna-mbp"),
+                             modelFamily: "MacBook Pro", ipconfigVerbose: true)
+        // 0.4.6 (review): the SMB server's names read, neither set, so that the names may change.
+        facts.smbNames = FixFacts.SMBNames(netBIOSName: nil, serverDescription: nil)
+        return facts
     }
 
     private let all: Set<FixID> = [.locationServicesOff, .cityKeysRemoved, .ipv6OffOnPhysical, .genericComputerName, .ipconfigVerboseOff]

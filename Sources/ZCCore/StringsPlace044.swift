@@ -29,8 +29,8 @@ extension Strings {
             return ("无线局域网国家代码：附近无线局域网广播了所在的国家，暂时无法与 VPN 出口比较。",
                     "Wi‑Fi country: Nearby Wi‑Fi networks announce a country. It can't be compared with your VPN location yet.")
         case .envAdviceWiFiCountry:
-            return ("Apple 可能据此判断你所在地区可用的功能。ZoneCloak 无法更改它。关闭无线局域网并改用有线网络后，它就不再出现。",
-                    "Apple may use it to decide which features are available in your region. ZoneCloak can't change it. Turning off Wi‑Fi and using a wired connection removes it.")
+            return ("Apple 可能据此判断你所在地区可用的功能。改不了：开启“保护开启时关闭无线局域网”（需要有线网络）。这一项只能在你的 Mac 上确认。",
+                    "Apple may use it to decide which features are available in your region. It can't be changed: turn on Wi‑Fi off while protected (needs a wired network). This can only be confirmed on your Mac.")
 
         // The region the Mac was made for.
         case .envDeviceRegionOther:
@@ -48,12 +48,13 @@ extension Strings {
 
         // What any app reads of the network.
         case .envRouterMACReadable:
-            return ("路由器地址：任何 App 都能从这台 Mac 读到路由器的硬件地址，公共无线局域网定位数据库可能把它对应到一个地点。",
-                    "Router address: Any app can read your router's hardware address from your Mac. Public Wi‑Fi location databases may map it to a place.")
+            return ("路由器地址：任何 App 都能读到路由器的硬件地址，它可能被公开的无线局域网定位库查到。",
+                    "Router address: Any app can read your router's hardware address, and public Wi‑Fi location databases may look it up.")
         case .envRouterMACHidden:
             return ("路由器地址：App 读不到路由器的硬件地址。", "Router address: Apps can't read your router's hardware address.")
         case .envAdviceRouterMAC:
-            return ("在路由器上运行 VPN 才能避免这一点。", "Running the VPN on your router avoids this.")
+            return ("改不了；办法是网络结构上的：前面再加一台旅行路由器，或把 VPN 放在路由器上。",
+                    "It can't be changed on your Mac. The way around it is in how your network is set up: put a travel router in front, or run the VPN on your router.")
         case .envDHCPNamesNetwork:
             return ("本地网络：本地网络分配的 DNS 服务器和域名，任何 App 都能读到，可能透露你的网络服务商。",
                     "Local network: Any app can read the DNS servers and domain your local network handed out. They may reveal your provider.")

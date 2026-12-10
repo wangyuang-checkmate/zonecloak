@@ -34,7 +34,11 @@ final class Guard046Tests: XCTestCase {
         }
         // The to-do of an updated Mac stays 0.4.5's: nothing of 0.4.6 is recommended.
         XCTAssertEqual(HelperFixes.recommendedNew, [.routerAddressQueriesBlocked, .neutralTimeServer, .localNetworkDetailsHidden])
-        XCTAssertTrue(HelperFixes.liveFixes.isSuperset(of: newFixes), "their status is their own decisions', never a plan's")
+        // The tunnel guard and Wi‑Fi off decide for themselves; the browsers' WebRTC policies are
+        // planned and recorded by `FixPlan` (workstream B), like the other preference fixes.
+        XCTAssertTrue(HelperFixes.liveFixes.isSuperset(of: [.tunnelOutsideBlocked, .wifiOffWhileProtected]),
+                      "their status is their own decisions', never a plan's")
+        XCTAssertFalse(HelperFixes.liveFixes.contains(.browserWebRTCPolicy))
         // A 0.4.5 fix state (no new fix in it) wants none of them and reports none of them.
         let updated = try JSONDecoder().decode(HelperFixState.self, from: Data("""
             {"wanted": ["locationServicesOff", "routerAddressQueriesBlocked"], "status": {}}

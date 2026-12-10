@@ -104,20 +104,26 @@ public struct HelperEnvironment: Equatable, Sendable {
     public var automaticZone: Bool?
     public var uplinkHasIPv4: Bool
     public var globalIPv6OutsideTunnel: Bool
+    /// A physical service whose IPv6 is on has a router advertisement (0.4.6,
+    /// `EnvironmentFacts.ipv6RouterAdvertised`): the `raPresent` of `FixPlan.ipv6Decision`.
+    /// Not read counts as none, as a global address not seen does.
+    public var ipv6RouterAdvertisedOutsideTunnel: Bool
 
     public init(conditions: Set<LeakCondition>, dnsPaths: [EnvironmentFacts.Path], automaticZone: Bool?, uplinkHasIPv4: Bool,
-                globalIPv6OutsideTunnel: Bool) {
+                globalIPv6OutsideTunnel: Bool, ipv6RouterAdvertisedOutsideTunnel: Bool = false) {
         self.conditions = conditions
         self.dnsPaths = dnsPaths
         self.automaticZone = automaticZone
         self.uplinkHasIPv4 = uplinkHasIPv4
         self.globalIPv6OutsideTunnel = globalIPv6OutsideTunnel
+        self.ipv6RouterAdvertisedOutsideTunnel = ipv6RouterAdvertisedOutsideTunnel
     }
 
     public init(facts: EnvironmentFacts) {
         self.init(conditions: EnvironmentCheck.conditions(facts), dnsPaths: facts.dns,
                   automaticZone: facts.automaticZoneConfirmed ? facts.automaticZone : nil,
-                  uplinkHasIPv4: facts.uplinkHasIPv4, globalIPv6OutsideTunnel: facts.globalIPv6OutsideTunnel)
+                  uplinkHasIPv4: facts.uplinkHasIPv4, globalIPv6OutsideTunnel: facts.globalIPv6OutsideTunnel,
+                  ipv6RouterAdvertisedOutsideTunnel: facts.ipv6RouterAdvertised == true)
     }
 
     /// Before the environment was read, or when the reading is too old to go by: where traffic,

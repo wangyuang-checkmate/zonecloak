@@ -202,7 +202,7 @@ final class WP1AdversarialTests: XCTestCase {
             (false, false, true, .restore), (true, false, true, .restore), (false, true, true, .leave), (true, true, true, .apply),
         ]
         for row in table {
-            XCTAssertEqual(FixPlan.ipv6Decision(hasGlobalIPv6: row.global, uplinkHasIPv4: row.ipv4, applied: row.applied), row.decision,
+            XCTAssertEqual(FixPlan.ipv6Decision(hasGlobalIPv6: row.global, raPresent: false, uplinkHasIPv4: row.ipv4, applied: row.applied), row.decision,
                            "\(row)")
         }
     }

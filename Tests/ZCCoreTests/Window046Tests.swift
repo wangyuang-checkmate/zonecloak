@@ -247,8 +247,9 @@ final class Window046Tests: XCTestCase {
     }
 
     func testEveryNewTextHasBothLanguagesAndNamesNothing() {
-        let keys: [StringKey] = [.fxTunnelGuard, .fxWiFiOff, .fxBrowserWebRTC, .fnTunnelGuardOff, .fnWiFiOffOff, .fnBrowserWebRTCOff,
-                                 .fdTunnelGuard, .fdWiFiOff, .fdBrowserWebRTC, .fhTunnelGuard, .fhWiFiOff, .fhBrowserWebRTC, .fpTunnelGuard,
+        // The WebRTC policy's texts are workstream B's (`Strings.names046`, BrowserPolicy046Tests).
+        let keys: [StringKey] = [.fxTunnelGuard, .fxWiFiOff, .fnTunnelGuardOff, .fnWiFiOffOff,
+                                 .fdTunnelGuard, .fdWiFiOff, .fhTunnelGuard, .fhWiFiOff, .fpTunnelGuard,
                                  .fwTunnelNoNode, .fwTunnelDNSOnPhysical, .fwTunnelMainRules, .fwTunnelMullvad, .fwTunnelPaused,
                                  .fwTunnelConfirming, .btnPauseTunnelGuard, .btnResumeTunnelGuard, .fpWiFiOff, .fwWiFiNoWired,
                                  .fwWiFiWiredLost, .fwWiFiNone]

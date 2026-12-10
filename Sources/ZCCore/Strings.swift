@@ -14,10 +14,10 @@ public enum Language: String, Codable, Sendable, CaseIterable {
 /// Every user-visible string of the menu and of `zonecloak status`. Parameters are written as `{name}`.
 public enum StringKey: String, CaseIterable, Sendable {
     // 0.4.6, workstream A (`StringsGuard046.swift`): the tunnel guard, Wi‑Fi off, the WebRTC policy's row.
-    case fxTunnelGuard, fxWiFiOff, fxBrowserWebRTC
-    case fnTunnelGuardOff, fnWiFiOffOff, fnBrowserWebRTCOff
-    case fdTunnelGuard, fdWiFiOff, fdBrowserWebRTC
-    case fhTunnelGuard, fhWiFiOff, fhBrowserWebRTC
+    case fxTunnelGuard, fxWiFiOff
+    case fnTunnelGuardOff, fnWiFiOffOff
+    case fdTunnelGuard, fdWiFiOff
+    case fhTunnelGuard, fhWiFiOff
     case fpTunnelGuard, fwTunnelNoNode, fwTunnelDNSOnPhysical, fwTunnelMainRules, fwTunnelMullvad, fwTunnelPaused, fwTunnelConfirming
     case fwTunnelProtectionOff
     case btnPauseTunnelGuard, btnResumeTunnelGuard
@@ -1040,6 +1040,49 @@ public enum StringKey: String, CaseIterable, Sendable {
     case msgForgotten
     case msgForgottenSome
     // (0.4.5 keys go above this line)
+    // 0.4.6, workstream B (StringsNames046.swift): the browsers' WebRTC fix.
+    case fxBrowserWebRTC
+    case fnBrowserWebRTCOff
+    case fdBrowserWebRTC
+    case fhBrowserWebRTC
+    case fpBrowserWebRTC
+    // 0.4.6, workstream B (EnvironmentNames046.swift): the Leak Test's new lines, the apps' info, what can't be hidden.
+    case envRADNSReadable
+    case envRADNSOff
+    case envAdviceRADNS
+    case ltRADNSReadable
+    case ltRADNSOff
+    case envCaptiveProbe
+    case envAdviceCaptive
+    case ltCaptiveProbe
+    case envNamesTelling
+    case envNamesNeutral
+    case envAdviceNames
+    case ltNamesTelling
+    case ltNamesNeutral
+    case envPrintersTelling
+    case envPrintersReadable
+    case envAdvicePrinters
+    case ltPrintersTelling
+    case ltPrintersReadable
+    case envUserRoots
+    case envAdviceUserRoots
+    case ltUserRoots
+    case envBonjour
+    case envAdviceBonjour
+    case ltBonjour
+    case appsBonjourInfo
+    case envBrowserCountrySame
+    case envBrowserCountryOther
+    case envBrowserCountryNoExit
+    case envAdviceBrowserCountry
+    case ltBrowserCountrySame
+    case ltBrowserCountryOther
+    case ltBrowserCountryNoExit
+    case chCaptiveProbe
+    case chWiFiCountry
+    case chSystemTraits
+    // (0.4.6 workstream B keys go above this line)
 }
 
 public enum Strings {
@@ -1064,7 +1107,7 @@ public enum Strings {
     }
 
     static func template(_ key: StringKey, _ language: Language) -> String {
-        let pair = about(key) ?? lan045(key) ?? guard046(key) ?? table(key)
+        let pair = about(key) ?? names046(key) ?? lan045(key) ?? guard046(key) ?? table(key)
         return language == .zhHans ? pair.zh : pair.en
     }
 
@@ -1708,7 +1751,9 @@ public enum Strings {
         case .fdIPv6:
             return ("当无线局域网或以太网带有运营商地址时关闭，遇到没有 IPv4 的网络会立即恢复。",
                     "Off while Wi‑Fi or Ethernet would carry your provider's address. It comes back right away on a network without IPv4.")
-        case .fdName: return ("电脑名称和主机名只显示型号，不含你的名字。", "Your computer name and host names show the model, not your name.")
+        case .fdName:
+            return ("电脑名称、主机名、Windows 网络名（NetBIOS）和文件共享的描述只显示型号，不含你的名字。",
+                    "Your computer name, host names, Windows network name (NetBIOS) and file sharing description show the model, not your name.")
         case .fdRegion:
             return ("数字和日期格式、单位、每周第一天及首选语言后标注的地区跟随 VPN 出口所在的国家或地区，语言不变。",
                     "Number and date formats, units, the first day of the week and the region of your preferred languages follow your VPN location's country. Your language doesn't change.")

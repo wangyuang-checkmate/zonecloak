@@ -1165,8 +1165,8 @@ struct Page {
         case .routerAddressQueriesBlocked: return .fpRouterBlock
         case .tunnelOutsideBlocked: return .fpTunnelGuard
         case .wifiOffWhileProtected: return .fpWiFiOff
-        case .locationServicesOff, .automaticZoneOff, .cityKeysRemoved, .genericComputerName, .ipconfigVerboseOff, .neutralTimeServer,
-             .browserWebRTCPolicy:
+        case .browserWebRTCPolicy: return .fpBrowserWebRTC
+        case .locationServicesOff, .automaticZoneOff, .cityKeysRemoved, .genericComputerName, .ipconfigVerboseOff, .neutralTimeServer:
             return .fpPending
         }
     }
@@ -1196,7 +1196,14 @@ struct Page {
         guard !holding.contains(.ipv6OutsideTunnel) && !holding.contains(.ipv6Unknown) else { return false }
         guard case .finished(let facts) = input.environment, let at = input.environmentAt, at.isFinite, input.now.isFinite,
               at <= input.now, input.now - at < WindowModel.checkFreshFor else { return false }
-        return facts.uplinkHasIPv4 && !facts.globalIPv6OutsideTunnel
+        return Page.ipv6NotNeeded(facts)
+    }
+
+    /// The check's part of `ipv6NotNeeded`: IPv4 on the network, and neither a public IPv6 address
+    /// nor (0.4.6) a router advertisement on an interface that is not a tunnel, either of which
+    /// makes the helper apply the fix (`FixPlan.ipv6Decision`).
+    static func ipv6NotNeeded(_ facts: EnvironmentFacts) -> Bool {
+        facts.uplinkHasIPv4 && !facts.globalIPv6OutsideTunnel && facts.ipv6RouterAdvertised != true
     }
 
     /// The row of the system DNS fix (0.4.4): the helper reports it only while it is wanted, so a

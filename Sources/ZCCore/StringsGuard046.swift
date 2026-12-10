@@ -13,7 +13,6 @@ extension Strings {
         // Titles.
         case .fxTunnelGuard: return ("隧道外断网", "Block traffic outside the tunnel")
         case .fxWiFiOff: return ("保护开启时关闭无线局域网", "Turn off Wi‑Fi while protected")
-        case .fxBrowserWebRTC: return ("限制浏览器的 WebRTC", "Restrict WebRTC in browsers")
 
         // Off, with Turn On…: what it does and what it costs.
         case .fnTunnelGuardOff:
@@ -22,9 +21,6 @@ extension Strings {
         case .fnWiFiOffOff:
             return ("开启后，保护开启期间无线局域网会被关闭，附近无线局域网信号里的国家码就不会被这台 Mac 读到；关闭保护或这一项时恢复原来的状态。只在有线网络连着时才能开启。开启需要管理员密码。",
                     "When on, Wi‑Fi is off while protection is on, so your Mac doesn't pick up the country code in nearby Wi‑Fi signals. Turning protection or this fix off puts Wi‑Fi back as it was. It can only be turned on while a wired network is connected. Turning it on requires an administrator password.")
-        case .fnBrowserWebRTCOff:
-            return ("开启后，浏览器会显示“由你的单位管理”；严格模式下部分视频通话会改走 TCP 或连不上。开启需要管理员密码。",
-                    "When on, your browser says it's managed by your organization, and in strict mode some video calls fall back to TCP or don't connect. Turning it on requires an administrator password.")
 
         // Done.
         case .fdTunnelGuard:
@@ -33,9 +29,6 @@ extension Strings {
         case .fdWiFiOff:
             return ("保护开启期间，无线局域网已关闭。关闭保护或这一项时，会恢复原来的状态。",
                     "Wi‑Fi is off while protection is on. Turning protection or this fix off puts it back as it was.")
-        case .fdBrowserWebRTC:
-            return ("浏览器的 WebRTC 已被限制，网页无法借此绕过 VPN 得知你的地址。",
-                    "WebRTC is restricted in your browsers, so web pages can't use it to learn your address around the VPN.")
 
         // Could not be done here.
         case .fhTunnelGuard:
@@ -43,8 +36,6 @@ extension Strings {
                     "The helper couldn't add the rule that blocks traffic outside the tunnel on this Mac, or traffic didn't go through the tunnel in time with it, so it was lifted.")
         case .fhWiFiOff:
             return ("助手无法关闭无线局域网。可以在控制中心手动关闭。", "The helper can't turn off Wi‑Fi. You can turn it off in Control Center.")
-        case .fhBrowserWebRTC:
-            return ("助手无法为浏览器写入 WebRTC 策略。", "The helper can't write the WebRTC policy for your browsers.")
 
         // Waiting: the tunnel guard.
         case .fpTunnelGuard: return ("等待 VPN 隧道接管默认路由。", "Waiting for the VPN tunnel to carry your traffic.")

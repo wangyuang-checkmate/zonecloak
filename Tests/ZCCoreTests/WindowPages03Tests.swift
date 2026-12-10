@@ -1111,10 +1111,13 @@ final class WindowPages03Tests: XCTestCase {
         }
         XCTAssertEqual(folded.id, "check.cannothide.summary")
         XCTAssertEqual(folded.label, t(.chTitle))
-        XCTAssertEqual(folded.value, "4 items")
+        XCTAssertEqual(folded.value, "7 items")
         XCTAssertFalse(folded.expanded)
+        // 0.4.6: the window's own lines of what no fix covers follow the helper's (`Detection046Tests`).
         XCTAssertEqual(folded.rows.map(\.id), ["check.cannothide.helperVisible", "check.cannothide.linkChangeTime",
-                                                "check.cannothide.unifiedLogOffsets", "check.cannothide.locationServicesStillOn"])
+                                                "check.cannothide.unifiedLogOffsets", "check.cannothide.locationServicesStillOn",
+                                                "check.cannothide.captiveProbe", "check.cannothide.wifiCountry",
+                                                "check.cannothide.systemTraits"])
         XCTAssertEqual(made.control("check.cannothide.locationServicesStillOn.settings")?.action, .openSettings(.locationServices))
         let keys = CannotHide.allCases.map(Page.cannotHideKey)
         XCTAssertEqual(Set(keys.map { t($0) }).count, CannotHide.allCases.count)

@@ -368,18 +368,18 @@ final class WindowPages043Tests: XCTestCase {
         input.environmentAt = input.now - 2 * 3600
         let made = build(input, .check)
         guard case .note(let summary)? = section(made, "check.env")?.rows.first else { return XCTFail("no summary") }
-        XCTAssertEqual(summary.title, "4 issues, 9 warnings")
+        XCTAssertEqual(summary.title, "4 issues, 14 warnings")
         XCTAssertEqual(summary.text, "Last run 2 hours ago")
         input.language = .zhHans
         guard case .note(let zh)? = section(build(input, .check), "check.env")?.rows.first else { return XCTFail("no summary") }
-        XCTAssertEqual(zh.title, "发现 4 项问题，9 项需留意")
+        XCTAssertEqual(zh.title, "发现 4 项问题，14 项需留意")
         XCTAssertEqual(zh.text, "2 小时前检查")
         // Without a time, the summary is the line.
         input.environmentAt = nil
         input.language = .en
         guard case .note(let bare)? = section(build(input, .check), "check.env")?.rows.first else { return XCTFail("no summary") }
         XCTAssertNil(bare.title)
-        XCTAssertEqual(bare.text, "4 issues, 9 warnings")
+        XCTAssertEqual(bare.text, "4 issues, 14 warnings")
         // A clean result.
         guard case .note(let clean)? = section(build(sample("environmentClean"), .check), "check.env")?.rows.first else {
             return XCTFail("no summary")

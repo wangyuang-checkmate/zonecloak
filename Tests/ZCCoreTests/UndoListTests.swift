@@ -120,3 +120,65 @@ final class UndoListTests: XCTestCase {
         XCTAssertEqual("\(UndoLine.chromeCountry(key: "variations_country", original: #""de""#))", "undo line (chrome-country)")
     }
 }
+
+/// The lines of workstream B's record items (0.4.6, merge): the SMB names, the browsers' WebRTC
+/// policies and Chrome's remembered country, as the uninstaller without the helper reads them.
+final class UndoListItemsTests: XCTestCase {
+    private let at: Timestamp = 1_700_000_000
+    private func b64(_ text: String) -> String { Data(text.utf8).base64EncodedString() }
+
+    func testTheSMBNamesGoBackOverEveryValueOfOurs() throws {
+        var originals = HelperOriginals()
+        originals.smbNetBIOSName = HelperOriginals.Entry(value: "ANNAS-MBP", at: at)
+        originals.smbServerDescription = HelperOriginals.Entry(value: nil, at: at)
+        let lines = UndoList.lines(originals: originals, generic: "MacBook Pro", owner: 501)
+        let ours = FixPlan.smbOurs(generic: "MacBook Pro").sorted()
+        XCTAssertEqual(lines, [.smb(key: .netBIOSName, original: "ANNAS-MBP", ours: ours),
+                               .smb(key: .serverDescription, original: nil, ours: ours)])
+        // Without the generic name nothing can be known to be ours: no line (the record keeps it).
+        XCTAssertEqual(UndoList.lines(originals: originals, generic: nil, owner: 501), [])
+    }
+
+    func testTheBrowsersStringPoliciesGoToTheOwnersPart() throws {
+        var originals = HelperOriginals()
+        var chrome = BrowserPolicyEntry(domain: "com.google.Chrome", key: "WebRtcIPHandling", original: nil,
+                                        ours: .string("disable_non_proxied_udp"), at: at)
+        chrome.earlierOurs = [.string("default_public_interface_only")]
+        let firefox = BrowserPolicyEntry(domain: "org.mozilla.firefox", key: "EnterprisePoliciesEnabled", original: nil,
+                                         ours: .bool(true), at: at)
+        originals.browserPolicies = [chrome, firefox]
+        XCTAssertEqual(UndoList.lines(originals: originals, generic: nil, owner: 501),
+                       [.defaultsUser(uid: 501, domain: "com.google.Chrome", key: "WebRtcIPHandling", original: nil,
+                                      ours: ["disable_non_proxied_udp", "default_public_interface_only"])])
+        // A value that is no string, or an original that is one the shell cannot write, is not
+        // listed (the record and its copy keep it). No owner known: nothing for a user's part.
+        XCTAssertEqual(UndoList.lines(originals: originals, generic: nil, owner: nil), [])
+        originals.browserPolicies[0].original = .string("theirs")
+        XCTAssertEqual(UndoList.lines(originals: originals, generic: nil, owner: 501),
+                       [.defaultsUser(uid: 501, domain: "com.google.Chrome", key: "WebRtcIPHandling", original: "theirs",
+                                      ours: ["disable_non_proxied_udp", "default_public_interface_only"])])
+        originals.browserPolicies[0].original = .int(1)
+        XCTAssertEqual(UndoList.lines(originals: originals, generic: nil, owner: 501), [])
+    }
+
+    func testChromesRememberedCountryIsListedAsItsJSON() throws {
+        var originals = HelperOriginals()
+        originals.browserCountry = BrowserCountryEntry(values: ["variations_country": .code("de"),
+                                                                "variations_permanent_consistency_country": .consistency(version: "131.0.1", code: "de")],
+                                                       at: at)
+        XCTAssertEqual(UndoList.lines(originals: originals, generic: nil, owner: 501),
+                       [.chromeCountry(key: "variations_country", original: #""de""#),
+                        .chromeCountry(key: "variations_permanent_consistency_country", original: #"["131.0.1","de"]"#)])
+        // The file holds nothing the shell would print: the country only in base64, root's 0600.
+        let text = UndoList.render(originals: originals, generic: nil, owner: 501)
+        XCTAssertFalse(text.contains("de\""))
+    }
+
+    func testTheOrderIsTheNetworkFirst() throws {
+        var originals = HelperOriginals()
+        originals.smbNetBIOSName = HelperOriginals.Entry(value: "X", at: at)
+        originals.wifiPower["en1"] = HelperOriginals.Entry(value: true, at: at)
+        let kinds = UndoList.lines(originals: originals, generic: "Mac", owner: 501).map(\.kind)
+        XCTAssertEqual(kinds, ["wifi-power", "smb"])
+    }
+}

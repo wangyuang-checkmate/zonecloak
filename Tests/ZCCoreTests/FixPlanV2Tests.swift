@@ -54,32 +54,32 @@ final class FixPlanV2Tests: XCTestCase {
     // MARK: - IPv6
 
     func testIPv6IsTurnedOffOnlyWhileAGlobalAddressCouldLeakAndTheNetworkHasIPv4() {
-        XCTAssertEqual(FixPlan.ipv6Decision(hasGlobalIPv6: true, uplinkHasIPv4: true, applied: false), .apply)
+        XCTAssertEqual(FixPlan.ipv6Decision(hasGlobalIPv6: true, raPresent: false, uplinkHasIPv4: true, applied: false), .apply)
         // Today's user network has no IPv6 at all: the fix is dormant there.
-        XCTAssertEqual(FixPlan.ipv6Decision(hasGlobalIPv6: false, uplinkHasIPv4: true, applied: false), .leave)
+        XCTAssertEqual(FixPlan.ipv6Decision(hasGlobalIPv6: false, raPresent: false, uplinkHasIPv4: true, applied: false), .leave)
         // A network without IPv4: turning IPv6 off would cut the Mac, and the VPN client's own
         // way to its server, off.
-        XCTAssertEqual(FixPlan.ipv6Decision(hasGlobalIPv6: true, uplinkHasIPv4: false, applied: false), .leave)
-        XCTAssertEqual(FixPlan.ipv6Decision(hasGlobalIPv6: false, uplinkHasIPv4: false, applied: false), .leave)
+        XCTAssertEqual(FixPlan.ipv6Decision(hasGlobalIPv6: true, raPresent: false, uplinkHasIPv4: false, applied: false), .leave)
+        XCTAssertEqual(FixPlan.ipv6Decision(hasGlobalIPv6: false, raPresent: false, uplinkHasIPv4: false, applied: false), .leave)
     }
 
     func testIPv6IsPutBackAtOnceOnANetworkWithoutIPv4() {
-        XCTAssertEqual(FixPlan.ipv6Decision(hasGlobalIPv6: true, uplinkHasIPv4: false, applied: true), .restore)
-        XCTAssertEqual(FixPlan.ipv6Decision(hasGlobalIPv6: false, uplinkHasIPv4: false, applied: true), .restore)
+        XCTAssertEqual(FixPlan.ipv6Decision(hasGlobalIPv6: true, raPresent: false, uplinkHasIPv4: false, applied: true), .restore)
+        XCTAssertEqual(FixPlan.ipv6Decision(hasGlobalIPv6: false, raPresent: false, uplinkHasIPv4: false, applied: true), .restore)
     }
 
     /// With the fix applied no physical interface can hold a global IPv6 address: putting IPv6
     /// back because none is seen would only turn it off again when one appears, each time a change
     /// the network and the VPN client see.
     func testIPv6StaysOffWhileTheNetworkHasIPv4() {
-        XCTAssertEqual(FixPlan.ipv6Decision(hasGlobalIPv6: false, uplinkHasIPv4: true, applied: true), .leave)
+        XCTAssertEqual(FixPlan.ipv6Decision(hasGlobalIPv6: false, raPresent: false, uplinkHasIPv4: true, applied: true), .leave)
     }
 
     /// A global address seen while the fix is applied is on a service that came since (a dock's
     /// Ethernet, a phone's tethering): left alone, it carries traffic around the tunnel and the
     /// protected apps stay frozen while the fix says "applied" (review HR-3).
     func testAServiceThatCameSinceGetsTheFixToo() {
-        XCTAssertEqual(FixPlan.ipv6Decision(hasGlobalIPv6: true, uplinkHasIPv4: true, applied: true), .apply)
+        XCTAssertEqual(FixPlan.ipv6Decision(hasGlobalIPv6: true, raPresent: false, uplinkHasIPv4: true, applied: true), .apply)
     }
 
     /// A day of networks: whatever comes, the fix is applied only on networks that have IPv4 and
@@ -93,7 +93,7 @@ final class FixPlanV2Tests: XCTestCase {
             let hasIPv4 = random.chance(0.8)
             // While applied, no global IPv6 address can be seen on a physical interface.
             let globalIPv6 = applied ? false : random.chance(0.4)
-            let decision = FixPlan.ipv6Decision(hasGlobalIPv6: globalIPv6, uplinkHasIPv4: hasIPv4, applied: applied)
+            let decision = FixPlan.ipv6Decision(hasGlobalIPv6: globalIPv6, raPresent: false, uplinkHasIPv4: hasIPv4, applied: applied)
             switch decision {
             case .apply:
                 XCTAssertTrue(hasIPv4 && globalIPv6 && !applied)
@@ -108,7 +108,7 @@ final class FixPlanV2Tests: XCTestCase {
                 XCTAssertFalse(!applied && hasIPv4 && globalIPv6)
             }
             // The same network a moment later: nothing to do.
-            let again = FixPlan.ipv6Decision(hasGlobalIPv6: applied ? false : globalIPv6, uplinkHasIPv4: hasIPv4, applied: applied)
+            let again = FixPlan.ipv6Decision(hasGlobalIPv6: applied ? false : globalIPv6, raPresent: false, uplinkHasIPv4: hasIPv4, applied: applied)
             XCTAssertEqual(again, .leave)
         }
         XCTAssertGreaterThan(changes, 500)

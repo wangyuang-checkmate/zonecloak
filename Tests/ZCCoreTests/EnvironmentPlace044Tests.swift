@@ -37,7 +37,10 @@ final class EnvironmentPlace044Tests: XCTestCase {
         XCTAssertEqual(Array(EnvironmentCheck.ids.dropFirst(10)), EnvironmentCheck.placeIDs)
         // 0.4.5: the Wi‑Fi address and the router's answer, before Find My (`LAN045Tests`).
         XCTAssertEqual(EnvironmentCheck.placeIDs, ["wifiCountry", "estimatedCountry", "deviceRegion", "routerMAC", "dhcp", "savedWiFi",
-                                                   "wifiAddress", "routerPublic", "findMy"])
+                                                   "wifiAddress", "routerPublic",
+                                                   // 0.4.6 (`Detection046Tests`).
+                                                   "raDNS", "captive", "names", "printers", "userRoots", "bonjour", "browserCountry",
+                                                   "findMy"])
     }
 
     func testAReadingThatCouldNotBeTakenLeavesItsLineOutAndFindMyIsAlwaysThere() {
@@ -159,30 +162,35 @@ final class EnvironmentPlace044Tests: XCTestCase {
             return nil
         }
         // 0.4.5: what the network hands out, the Wi‑Fi address and the router's answer are warnings.
+        // 0.4.6: the router's advertised DNS, names, printers, an added root and the browser's
+        // country warn; the captive probe and Bonjour are worth knowing.
         XCTAssertEqual(shown.map(\.id), ["check.env.wifiCountry", "check.env.estimatedCountry", "check.env.dhcp", "check.env.wifiAddress",
-                                         "check.env.routerPublic", "check.env.deviceRegion", "check.env.routerMAC", "check.env.savedWiFi",
-                                         "check.env.findMy"],
+                                         "check.env.routerPublic", "check.env.raDNS", "check.env.names", "check.env.printers",
+                                         "check.env.userRoots", "check.env.browserCountry",
+                                         "check.env.deviceRegion", "check.env.routerMAC", "check.env.savedWiFi", "check.env.captive",
+                                         "check.env.bonjour", "check.env.findMy"],
                        "warnings first, then what is worth knowing, Find My last")
-        XCTAssertEqual(shown.map(\.markText), ["Warning", "Warning", "Warning", "Warning", "Warning", "Info", "Info", "Info", "Info"])
+        XCTAssertEqual(shown.map(\.markText), Array(repeating: "Warning", count: 10) + Array(repeating: "Info", count: 6))
         // None of the old section's lines moved.
         let leak = try XCTUnwrap(made.sections.first { $0.id == "check.env" })
         XCTAssertFalse(leak.allRows.contains { EnvironmentCheck.placeIDs.map { "check.env." + $0 }.contains($0.id) })
         guard case .note(let summary)? = leak.rows.first else { return XCTFail("no summary") }
-        XCTAssertEqual(summary.text, "4 issues, 9 warnings", "the five warnings of the group count")
+        XCTAssertEqual(summary.text, "4 issues, 14 warnings", "the ten warnings of the group count")
 
         // What passed in the group is folded under its own row.
         let clean = try checkPage("environmentClean")
         let cleanPlace = try XCTUnwrap(clean.sections.first { $0.id == "check.env.place" })
         guard case .summary(let passed)? = cleanPlace.rows.last else { return XCTFail("no passed row") }
         XCTAssertEqual(passed.id, "check.env.place.passed")
-        XCTAssertEqual(passed.label, "8 checks passed")
+        XCTAssertEqual(passed.label, "11 checks passed")
     }
 
     func testWithoutAVerifiedVPNLocationNothingOfTheGroupIsAWarning() throws {
         let made = try checkPage("environmentFound", exit: nil)
         let place = try XCTUnwrap(made.sections.first { $0.id == "check.env.place" })
-        // 0.4.5's lines compare nothing with the VPN location: they warn all the same.
-        let absolute = Set((EnvironmentCheck.lanIDs + ["dhcp"]).map { "check.env." + $0 })
+        // 0.4.5's lines compare nothing with the VPN location: they warn all the same. So do 0.4.6's
+        // advertised DNS, names, printers and added roots.
+        let absolute = Set((EnvironmentCheck.lanIDs + ["dhcp", "raDNS", "names", "printers", "userRoots"]).map { "check.env." + $0 })
         XCTAssertFalse(place.allRows.contains { row in
             if case .check(let line) = row, !absolute.contains(line.id) { return line.mark == .attention || line.mark == .fail }
             return false
@@ -266,7 +274,7 @@ final class EnvironmentPlace044Tests: XCTestCase {
     }
 }
 
-private extension EnvironmentFacts {
+extension EnvironmentFacts {
     /// The same facts with none of the 0.4.4 readings.
     var withoutPlaceReadings: EnvironmentFacts {
         var facts = self
@@ -283,6 +291,17 @@ private extension EnvironmentFacts {
         facts.wifiHardwareAddress = nil
         facts.routerAnswersPublicAddress = nil
         facts.routerQueriesBlocked = nil
+        // 0.4.6 (`Detection046Tests`).
+        facts.ipv6RouterAdvertised = nil
+        facts.ipv6OffApplied = nil
+        facts.wifiOn = nil
+        facts.namesPlaceOrPerson = nil
+        facts.printers = nil
+        facts.printersPlaceOrPerson = nil
+        facts.userAddedRoots = nil
+        facts.bonjourBrowsable = nil
+        facts.chromeCountry = nil
+        facts.firefoxSearchRegion = nil
         return facts
     }
 }
