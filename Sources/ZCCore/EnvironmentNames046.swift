@@ -16,12 +16,12 @@ extension EnvironmentCheck {
 
         // The DNS server and search domain a router advertises (RDNSS/DNSSL), readable by any app
         // while IPv6 is on there; the IPv6 fix turns it off (`FixPlan.ipv6Decision`'s `raPresent`).
-        if facts.ipv6RouterAdvertised != nil {
-            if facts.ipv6OffApplied == true {
-                lines.append(line("raDNS", .good, .envRADNSOff, nil))
-            } else if facts.ipv6RouterAdvertised == true {
-                lines.append(line("raDNS", .attention, .envRADNSReadable, .envAdviceRADNS))
-            }
+        // One seen is on a service whose IPv6 is on, readable now, the fix applied or not (a service
+        // that came since the fix was applied, review of 0.4.6).
+        if facts.ipv6RouterAdvertised == true {
+            lines.append(line("raDNS", .attention, .envRADNSReadable, .envAdviceRADNS))
+        } else if facts.ipv6RouterAdvertised == false, facts.ipv6OffApplied == true {
+            lines.append(line("raDNS", .good, .envRADNSOff, nil))
         }
 
         // The captive probe: sent around the VPN when Wi‑Fi joins a network. Not changed (the

@@ -57,7 +57,9 @@ final class Detection046Tests: XCTestCase {
                advice: .envAdviceRADNS)
         // The IPv6 fix turned it off: then nothing is read of it any more.
         expect("raDNS", with { $0.ipv6RouterAdvertised = false; $0.ipv6OffApplied = true }, .good, .envRADNSOff)
-        expect("raDNS", with { $0.ipv6RouterAdvertised = true; $0.ipv6OffApplied = true }, .good, .envRADNSOff)
+        // Seen on a service with IPv6 on while the fix is applied (one that came since): readable (review).
+        expect("raDNS", with { $0.ipv6RouterAdvertised = true; $0.ipv6OffApplied = true }, .attention, .envRADNSReadable,
+               advice: .envAdviceRADNS)
         // Nothing advertised, or not read.
         absent("raDNS", with { $0.ipv6RouterAdvertised = false })
         absent("raDNS", with { $0.ipv6RouterAdvertised = false; $0.ipv6OffApplied = false })

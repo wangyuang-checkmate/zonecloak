@@ -151,4 +151,24 @@ final class NamesReview046Tests: XCTestCase {
         XCTAssertEqual(originals.smbNetBIOSName?.value, "ANNAS-MBP")
         XCTAssertEqual(HelperFixes.originalsKept(for: next, in: originals).map(\.target), next.map(\.target))
     }
+
+    // MARK: - The advertised DNS is readable while a service with IPv6 on has it
+
+    /// `ipv6RouterAdvertised` is about physical services whose IPv6 is on: true means the
+    /// advertised DNS server and search domain are readable right now (spec §2.3: attention "when
+    /// an RA with DNS is seen on a physical service and IPv6 is not off there"). The IPv6 fix
+    /// applied on the services it found does not cover one that came since (a dock's Ethernet):
+    /// the first implementation said "passed, nothing of it is read" then.
+    func testAnAdvertisementSeenWhileTheFixIsAppliedIsStillAttention() {
+        var facts = WindowSamples.environmentClean.withoutPlaceReadings
+        facts.ipv6RouterAdvertised = true
+        facts.ipv6OffApplied = true
+        let line = EnvironmentCheck.assess(facts, target: "Asia/Tokyo", exitCountry: "JP", language: .en).first { $0.id == "raDNS" }
+        XCTAssertEqual(line?.verdict, .attention)
+        XCTAssertEqual(line?.text, Strings.text(.envRADNSReadable, .en))
+        // Nothing seen with the fix applied: off, as before.
+        facts.ipv6RouterAdvertised = false
+        XCTAssertEqual(EnvironmentCheck.assess(facts, target: "Asia/Tokyo", exitCountry: "JP", language: .en)
+            .first { $0.id == "raDNS" }?.verdict, .good)
+    }
 }
