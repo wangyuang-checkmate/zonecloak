@@ -4771,7 +4771,7 @@ class Z3PrivTests(unittest.TestCase):
     def test_the_bootstrap_is_retried_until_launchd_shows_a_pid(self):
         work = self.scratch()
         log = os.path.join(work, "log")
-        bootstrap = self.function(self.priv, "priv_bootstrap") + self.function(self.priv, "priv_bootstrap_once")
+        bootstrap = "".join(self.function(self.priv, name) for name in ("priv_switched_off", "priv_bootstrap", "priv_bootstrap_once"))
 
         def run(fail_first, limit):
             # launchd refuses the first bootstraps (error 5 right after a bootout), then lists the
@@ -4794,7 +4794,10 @@ class Z3PrivTests(unittest.TestCase):
         code, calls = run(2, 30)
         self.assertEqual(code, 0)
         self.assertEqual(sum(1 for call in calls if call.startswith("launchctl bootstrap system")), 3)
-        self.assertTrue(all(call == "launchctl enable system/dev.lumen.helper" for call in calls[::3]))
+        # launchd lists no override for the job (print-disabled prints nothing here): never
+        # switched on, which would write one of its own.
+        self.assertEqual(sum(1 for call in calls if call == "launchctl print-disabled system"), 3)
+        self.assertFalse([call for call in calls if call.startswith("launchctl enable")])
         # Never back within the limit: it says so (exit 1), and stops trying.
         code, calls = run(10 ** 6, 0)
         self.assertEqual(code, 1)
@@ -4805,7 +4808,7 @@ class Z3PrivTests(unittest.TestCase):
         # helper (43).
         work = self.scratch()
         log = os.path.join(work, "log")
-        bootstrap = self.function(self.priv, "priv_bootstrap") + self.function(self.priv, "priv_bootstrap_once")
+        bootstrap = "".join(self.function(self.priv, name) for name in ("priv_switched_off", "priv_bootstrap", "priv_bootstrap_once"))
 
         def run(killable, limit, old="42"):
             write(os.path.join(work, "pid"), "42")
@@ -4833,6 +4836,51 @@ class Z3PrivTests(unittest.TestCase):
         code, calls, now = run(False, 0, old="")
         self.assertEqual((code, now), (0, "42"))
         self.assertFalse([call for call in calls if call.startswith("kill")])
+
+    def bootstrap_calls(self, listing, listed=False, readable=True):
+        """priv_bootstrap_once against a launchd whose `print-disabled system` prints `listing` (or
+        fails, without `readable`), and which lists the job (`listed`) or not. Returns the calls."""
+        work = self.scratch()
+        log = os.path.join(work, "log")
+        write(os.path.join(work, "listing"), listing)
+        stub = ('sudo() { [ "$1" = -n ] && shift; echo "$*" >>"%(log)s"; case "$1 $2" in '
+                '"launchctl print-disabled") %(disabled)s ;; '
+                '"launchctl print") %(listed)s ;; '
+                '*) return 0 ;; esac; }') % {"log": log, "listed": "return 0" if listed else "return 113",
+                                              "disabled": 'cat "%s/listing"' % work if readable else "return 1"}
+        self.bash("label=dev.lumen.helper", "daemon_plist=/x.plist", stub, "helper_pid() { echo 42; }",
+                  self.function(self.priv, "priv_switched_off"), self.function(self.priv, "priv_bootstrap_once"),
+                  "priv_bootstrap_once")
+        return read(log).splitlines()
+
+    def test_the_bootstrap_switches_the_job_on_only_when_launchd_keeps_it_off(self):
+        # "launchctl enable" writes an override ('=> enabled') that no command takes away and that
+        # outlasts the uninstaller: the run of 8392880c failed its uninstall check for that alone.
+        enable = "launchctl enable system/dev.lumen.helper"
+        listings = {
+            "none": "disabled services = {\n}\n",
+            "other": 'disabled services = {\n\t"com.openssh.sshd" => disabled\n\t"dev.lumen.helper.update" => disabled\n}\n',
+            "enabled": 'disabled services = {\n\t"dev.lumen.helper" => enabled\n}\n',
+            "false": 'disabled services = {\n\t"dev.lumen.helper" => false\n}\n',
+            "disabled": 'disabled services = {\n\t"com.openssh.sshd" => enabled\n\t"dev.lumen.helper" => disabled\n}\n',
+            "true": 'disabled services = {\n\t"dev.lumen.helper" => true\n}\n',
+        }
+        for name, listing in listings.items():
+            for listed in (False, True):
+                calls = self.bootstrap_calls(listing, listed)
+                self.assertIn("launchctl print-disabled system", calls, name)
+                self.assertEqual(enable in calls, name in ("disabled", "true"), (name, listed, calls))
+                if enable in calls:
+                    # Switched on before launchd is asked to load or start it.
+                    self.assertLess(calls.index(enable), calls.index("launchctl print system/dev.lumen.helper"))
+        # A listing that cannot be read writes nothing.
+        self.assertNotIn(enable, self.bootstrap_calls("", readable=False))
+        # Nowhere else in the scripts is the helper's job switched on.
+        for name in Z3_FILES:
+            text = read(os.path.join(ROOT, "ci", name))
+            for line in text.splitlines():
+                if re.search(r"launchctl enable \"?system/", line):
+                    self.assertTrue(line.strip().startswith("! priv_switched_off || "), (name, line))
 
     def test_the_checks_run_in_their_places(self):
         run = re.findall(r'(?m)^\s*(?:\[ [^]]*\] \|\| )?check "[^"]+" (z3_\w+)', self.z3)

@@ -810,10 +810,23 @@ priv_bootstrap_limit=30
 # restore-all. Read by ci/z3.sh only.
 priv_helper_lost=""
 
+# priv_switched_off  Whether launchd keeps a "disabled" override for the helper's job (written by
+# "launchctl disable"; macOS 15 to 27 list it as '"<label>" => disabled', earlier systems as
+# '=> true'), asked as the installer asks (r_switched_off). A listing that cannot be read is none.
+priv_switched_off() {
+  local listing
+  listing="$(sudo -n launchctl print-disabled system 2>/dev/null </dev/null)" || return 1
+  case "$listing" in
+    *"\"$label\" => disabled"* | *"\"$label\" => true"*) return 0 ;;
+  esac
+  return 1
+}
+
 # priv_bootstrap [OLD_PID]  The helper back under launchd as the installer has it, retried every
 # 2 s for priv_bootstrap_limit (launchd may still be tearing the job down right after a bootout:
-# error 5 or 37): enabled, bootstrapped while launchd does not list it, started while it is listed
-# with no pid (priv_bootstrap_once); done once launchd shows a pid other than OLD_PID. The helper
+# error 5 or 37): switched on only while launchd keeps it off, bootstrapped while launchd does not
+# list it, started while it is listed with no pid (priv_bootstrap_once); done once launchd shows a
+# pid other than OLD_PID. The helper
 # just booted out may still be listed while it exits (or hangs in its stop): its pid is no helper
 # back.
 priv_bootstrap() {
@@ -830,10 +843,12 @@ priv_bootstrap() {
 
 # priv_bootstrap_once [OLD_PID]  One try of priv_bootstrap's. A job still listed with OLD_PID is the
 # old helper that did not exit at the bootout: it is ended (SIGKILL, by the pid launchd lists for
-# the job), so that launchd lets the job go and the next try bootstraps it.
+# the job), so that launchd lets the job go and the next try bootstraps it. "launchctl enable"
+# writes an override of its own ('=> enabled') that no command takes away and that outlasts the
+# uninstaller (z3's uninstall check finds it: H1), so it is run only for a job switched off.
 priv_bootstrap_once() {
   local old="${1:-}" pid
-  sudo -n launchctl enable "system/$label" >/dev/null 2>&1
+  ! priv_switched_off || sudo -n launchctl enable "system/$label" >/dev/null 2>&1
   if ! sudo -n launchctl print "system/$label" >/dev/null 2>&1; then
     sudo -n launchctl bootstrap system "$daemon_plist" >/dev/null 2>&1
   else
