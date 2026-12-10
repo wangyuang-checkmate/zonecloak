@@ -751,7 +751,10 @@ public enum HelperFixes {
     /// original against the value its fix sets. The generic names are worked out as the fix works
     /// them out on this Mac, and a numbered form macOS gave one ("MacBook Pro (2)") counts as the
     /// helper's own.
-    public static func fixRecord(originals: HelperOriginals, current: FixFacts) -> FixRecord {
+    /// `netbiosdWrote`: the SMB keys netbiosd was seen to change in its follow of names a restore
+    /// just wrote back (`netbiosdWrote(before:after:)`): what they hold now is netbiosd's doing,
+    /// whatever its shape, and the recorded original goes back over it (z3 on macOS 27, f0a6c8c0).
+    public static func fixRecord(originals: HelperOriginals, current: FixFacts, netbiosdWrote: Set<FixTarget> = []) -> FixRecord {
         var record = FixRecord()
         var steps: [FixStep] = []
         var times: [FixTarget: Timestamp] = [:]
@@ -802,18 +805,19 @@ public enum HelperFixes {
         // and the names' entries are forgotten once they are back). A value of any other shape is
         // the person's; the original itself is back as it was (forgotten without a write).
         let namesAtRecording = originals.smbNamesAtRecording
-        func smbOurs(_ found: FixValue?, _ value: String, original: String?) -> FixValue {
-            guard case .text(let text)? = found else { return .text(value) }
+        func smbOurs(_ target: FixTarget, _ value: String, original: String?) -> FixValue {
+            guard case .text(let text)? = current.value(of: target) else { return .text(value) }
+            if netbiosdWrote.contains(target), text != original { return .text(text) }
             return smbHeldOurs(text, original: original, generic: generic, namesAtRecording: namesAtRecording) ? .text(text) : .text(value)
         }
         if let entry = originals.smbNetBIOSName {
             add(.genericComputerName, .smbNetBIOSName, original: entry.value.map(FixValue.text) ?? .absent,
-                ours: smbOurs(current.value(of: .smbNetBIOSName), FixPlan.netBIOSName(fromGeneric: generic), original: entry.value),
+                ours: smbOurs(.smbNetBIOSName, FixPlan.netBIOSName(fromGeneric: generic), original: entry.value),
                 at: entry.at)
         }
         if let entry = originals.smbServerDescription {
             add(.genericComputerName, .smbServerDescription, original: entry.value.map(FixValue.text) ?? .absent,
-                ours: smbOurs(current.value(of: .smbServerDescription), generic, original: entry.value), at: entry.at)
+                ours: smbOurs(.smbServerDescription, generic, original: entry.value), at: entry.at)
         }
         // 0.4.6: the browsers' policies. A value the fix set earlier that is still in place (a later
         // write failed) is its own too (`BrowserPolicyEntry.holdsOurs`).
