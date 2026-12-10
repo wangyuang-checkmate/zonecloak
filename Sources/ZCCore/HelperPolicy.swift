@@ -484,6 +484,9 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
     /// The pf anchor of `tunnelOutsideBlocked`, the token pf was enabled with and a captive-login
     /// pause (`TunnelGuard`).
     public var tunnelGuard: TunnelGuardEntry?
+    /// Whether each Wi‑Fi interface was powered before `wifiOffWhileProtected` turned it off
+    /// (`WiFiPower`), by BSD name. Left out of the file when empty.
+    public var wifiPower: [String: Entry<Bool>] = [:]
 
     public init() {}
 
@@ -491,7 +494,7 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
         case zoneLink, automaticZone, cityKeys, locationServices, ipv6Modes, computerName, localHostName, hostName, regionFormat
         case ipconfigVerbose, dnsServers, deviceRegion
         case ipconfigHideWiFiInfo, timeServer, routerBlock, leasePin
-        case tunnelGuard
+        case tunnelGuard, wifiPower
     }
 
     /// One entry under "dnsServers" as read: this version's, or one it cannot read.
@@ -539,6 +542,7 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
         routerBlock = HelperOriginals.readLater(container, .routerBlock, into: &unknownItems)
         leasePin = HelperOriginals.readLater(container, .leasePin, into: &unknownItems)
         tunnelGuard = HelperOriginals.readLater(container, .tunnelGuard, into: &unknownItems)
+        wifiPower = HelperOriginals.readLater(container, .wifiPower, into: &unknownItems) ?? [:]
         // Each entry on its own: one this version cannot read never makes the others, or the
         // file, unreadable.
         for (service, item) in try container.decodeIfPresent([String: ReadDNSEntry].self, forKey: .dnsServers) ?? [:] {
@@ -577,12 +581,13 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
         try container.encodeIfPresent(routerBlock, forKey: .routerBlock)
         try container.encodeIfPresent(leasePin, forKey: .leasePin)
         try container.encodeIfPresent(tunnelGuard, forKey: .tunnelGuard)
+        if !wifiPower.isEmpty { try container.encode(wifiPower, forKey: .wifiPower) }
         // An item of these that could not be read is written back as it was, unless this version
         // recorded one of its own since.
         var later = unknownItems
         let written: [(CodingKeys, Bool)] = [(.ipconfigHideWiFiInfo, ipconfigHideWiFiInfo != nil), (.timeServer, timeServer != nil),
                                              (.routerBlock, routerBlock != nil), (.leasePin, leasePin != nil),
-                                             (.tunnelGuard, tunnelGuard != nil)]
+                                             (.tunnelGuard, tunnelGuard != nil), (.wifiPower, !wifiPower.isEmpty)]
         for (key, present) in written where present { later[key.rawValue] = nil }
         try UnknownKeys.write(later, to: encoder, known: HelperOriginals.knownKeys.subtracting(later.keys))
     }
@@ -612,6 +617,15 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
     public mutating func keepIPv6Mode(_ mode: String?, service: String, at time: Timestamp) -> Bool {
         guard ipv6Modes[service] == nil else { return false }
         ipv6Modes[service] = Entry(value: mode, at: time)
+        return true
+    }
+
+    /// The same for the power of one Wi‑Fi interface (0.4.6). Never while a later version's item of
+    /// the same name is on record: its originals are its own.
+    @discardableResult
+    public mutating func keepWiFiPower(_ on: Bool, interface: String, at time: Timestamp) -> Bool {
+        guard unknownItems["wifiPower"] == nil, wifiPower[interface] == nil else { return false }
+        wifiPower[interface] = Entry(value: on, at: time)
         return true
     }
 
@@ -716,6 +730,8 @@ public struct HelperOriginals: Equatable, Codable, Sendable, CustomStringConvert
         if routerBlock != nil { items.append("routerBlock") }
         if leasePin != nil { items.append("leasePin") }
         if tunnelGuard != nil { items.append("tunnelGuard") }
+        // One word for them all: how many interfaces says nothing more.
+        if !wifiPower.isEmpty { items.append("wifiPower") }
         // Counted, never named or shown: they are a later version's.
         if !unknownItems.isEmpty { items.append("unknown(\(unknownItems.count))") }
         return items

@@ -556,6 +556,8 @@ public enum HelperFixes {
             case (.timeServer, .text(let server)):
                 guard originals.unknownItems["timeServer"] == nil, TimeServer.reading(fileText: server) == server else { continue }
                 recorded = originals.keep(\.timeServer, server, at: now) || recorded
+            case (.wifiPower(let interface), .flag(let on)):
+                recorded = originals.keepWiFiPower(on, interface: interface, at: now) || recorded
             case (.dnsServers(let service), let found):
                 // Before the first change the value found; later only what the fix sets now.
                 guard let original = DNSSetting(fixValue: found), let ours = DNSSetting(fixValue: step.value) else { continue }
@@ -582,6 +584,7 @@ public enum HelperFixes {
             case .ipconfigVerbose: return originals.ipconfigVerbose != nil
             case .ipconfigHideWiFiInfo: return originals.ipconfigHideWiFiInfo != nil
             case .timeServer: return originals.timeServer != nil
+            case .wifiPower(let interface): return originals.wifiPower[interface] != nil
             // Not one the user changed while the fix stood (`leftAlone`): that is never written again.
             case .dnsServers(let service): return originals.dnsServers[service].map { !$0.leftAlone } ?? false
             case .automaticZone, .regionFormat, .preferredLanguages: return false
@@ -645,6 +648,12 @@ public enum HelperFixes {
         if let entry = originals.timeServer, let server = entry.value {
             add(.neutralTimeServer, .timeServer, original: .text(server), ours: .text(TimeServer.ours), at: entry.at)
         }
+        // 0.4.6: an interface that was on and that the fix turned off. One that was off has
+        // nothing of the fix's to put back.
+        for (interface, entry) in originals.wifiPower.sorted(by: { $0.key < $1.key }) {
+            guard let on = entry.value else { continue }
+            add(.wifiOffWhileProtected, .wifiPower(interface: interface), original: .flag(on), ours: .flag(false), at: entry.at)
+        }
         // A setting the user changed while the fix stood is the user's: nothing to put back. Any
         // value the fix wrote that may still be in place is its own (a later write failed or has
         // not been read back yet): the service holding one of them is the fix's to put back, even
@@ -700,6 +709,7 @@ public enum HelperFixes {
             case .ipconfigVerbose: originals.forget(\.ipconfigVerbose)
             case .ipconfigHideWiFiInfo: originals.forget(\.ipconfigHideWiFiInfo)
             case .timeServer: originals.forget(\.timeServer)
+            case .wifiPower(let interface): originals.wifiPower[interface] = nil
             case .dnsServers(let service): originals.forgetDNS(service: service)
             case .cityKey, .automaticZone, .regionFormat, .preferredLanguages: continue
             }
@@ -769,6 +779,8 @@ public enum HelperFixes {
             // Ours is one server line systemsetup writes; an original goes back as the file it was.
             if file == TimeServer.ours { return TimeServer.arguments(setting: TimeServer.neutral).map { .run(path: "/usr/sbin/systemsetup", arguments: $0) } }
             return TimeServer.restoreCommand(fileText: file)
+        case (.wifiPower(let interface), .flag(let on)):
+            return WiFiPower.arguments(interface: interface, on: on).map { .run(path: "/usr/sbin/networksetup", arguments: $0) }
         case (.dnsServers(let service), let value):
             // None for what networksetup would not take: the step then counts as failed.
             guard let setting = DNSSetting(fixValue: value) else { return nil }
