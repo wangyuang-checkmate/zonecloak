@@ -527,8 +527,12 @@ public enum HelperFixes {
                 recorded = originals.keepIPv6Mode(text, service: service, at: now) || recorded
             case (.computerName, .text(let name)):
                 recorded = originals.keep(\.computerName, name, at: now) || recorded
+                recorded = keepSMBOriginals(facts, in: &originals, at: now) || recorded
             case (.localHostName, .text(let name)):
                 recorded = originals.keep(\.localHostName, name, at: now) || recorded
+                recorded = keepSMBOriginals(facts, in: &originals, at: now) || recorded
+            case (.smbNetBIOSName, .text), (.smbServerDescription, .text):
+                recorded = keepSMBOriginals(facts, in: &originals, at: now) || recorded
             case (.hostName, .text(let name)):
                 recorded = originals.keep(\.hostName, name, at: now) || recorded
             case (.hostName, .absent):
@@ -557,6 +561,36 @@ public enum HelperFixes {
         return recorded
     }
 
+    /// Records the SMB server's names as `facts` read them (0.4.6), both at once, with the first
+    /// change of a name or of either key: netbiosd sets them by itself once a name changed, and
+    /// what it writes then is no original. Not readable: nothing, and no SMB step is carried out
+    /// (`originalsKept`). A later version's item of either name (unreadable here) is its own.
+    static func keepSMBOriginals(_ facts: FixFacts, in originals: inout HelperOriginals, at now: Timestamp) -> Bool {
+        guard let smb = facts.smbNames else { return false }
+        var recorded = false
+        if originals.unknownItems["smbNetBIOSName"] == nil {
+            recorded = originals.keep(\.smbNetBIOSName, smb.netBIOSName, at: now) || recorded
+        }
+        if originals.unknownItems["smbServerDescription"] == nil {
+            recorded = originals.keep(\.smbServerDescription, smb.serverDescription, at: now) || recorded
+        }
+        return recorded
+    }
+
+    /// How long netbiosd takes at most to set the SMB names after a name changed (0.4.6 spike Q7:
+    /// within 10 s). The helper carries out the names' steps, waits this long, reads the facts
+    /// again and plans the SMB keys from what netbiosd left (`waitsForNetbiosd`).
+    public static let netbiosdFollow: Double = 10
+
+    /// Whether a run's steps change a name and an SMB key both: the names are then carried out
+    /// first, and the SMB keys only after `netbiosdFollow`, planned again from a new reading, so
+    /// that netbiosd does not write over the helper's value after it.
+    public static func waitsForNetbiosd(_ steps: [FixStep]) -> Bool {
+        let names: Set<FixTarget> = [.computerName, .localHostName]
+        let smb: Set<FixTarget> = [.smbNetBIOSName, .smbServerDescription]
+        return steps.contains { names.contains($0.target) } && steps.contains { smb.contains($0.target) }
+    }
+
     /// Whether every step has its original on record: a step whose original could not be kept is
     /// not carried out (it could not be undone).
     public static func originalsKept(for steps: [FixStep], in originals: HelperOriginals) -> [FixStep] {
@@ -571,6 +605,8 @@ public enum HelperFixes {
             case .ipconfigVerbose: return originals.ipconfigVerbose != nil
             case .ipconfigHideWiFiInfo: return originals.ipconfigHideWiFiInfo != nil
             case .timeServer: return originals.timeServer != nil
+            case .smbNetBIOSName: return originals.smbNetBIOSName != nil
+            case .smbServerDescription: return originals.smbServerDescription != nil
             // Not one the user changed while the fix stood (`leftAlone`): that is never written again.
             case .dnsServers(let service): return originals.dnsServers[service].map { !$0.leftAlone } ?? false
             case .automaticZone, .regionFormat, .preferredLanguages: return false
@@ -622,6 +658,20 @@ public enum HelperFixes {
         if let entry = originals.hostName {
             // No value: there was no host name, and restoring removes the helper's.
             add(.genericComputerName, .hostName, original: entry.value.map(FixValue.text) ?? .absent, ours: .text(local), at: entry.at)
+        }
+        // 0.4.6: the SMB keys, after the names. A value netbiosd derived from the generic name (or a
+        // numbered form of it) is the helper's own as much as the one it wrote (`FixPlan.isSMBOurs`).
+        func smbOurs(_ found: FixValue?, _ value: String) -> FixValue {
+            if case .text(let text)? = found, FixPlan.isSMBOurs(text, generic: generic) { return .text(text) }
+            return .text(value)
+        }
+        if let entry = originals.smbNetBIOSName {
+            add(.genericComputerName, .smbNetBIOSName, original: entry.value.map(FixValue.text) ?? .absent,
+                ours: smbOurs(current.value(of: .smbNetBIOSName), FixPlan.netBIOSName(fromGeneric: generic)), at: entry.at)
+        }
+        if let entry = originals.smbServerDescription {
+            add(.genericComputerName, .smbServerDescription, original: entry.value.map(FixValue.text) ?? .absent,
+                ours: smbOurs(current.value(of: .smbServerDescription), generic), at: entry.at)
         }
         if let entry = originals.ipconfigVerbose, let on = entry.value {
             add(.ipconfigVerboseOff, .ipconfigVerbose, original: .flag(on), ours: .flag(false), at: entry.at)
@@ -689,6 +739,8 @@ public enum HelperFixes {
             case .ipconfigVerbose: originals.forget(\.ipconfigVerbose)
             case .ipconfigHideWiFiInfo: originals.forget(\.ipconfigHideWiFiInfo)
             case .timeServer: originals.forget(\.timeServer)
+            case .smbNetBIOSName: originals.forget(\.smbNetBIOSName)
+            case .smbServerDescription: originals.forget(\.smbServerDescription)
             case .dnsServers(let service): originals.forgetDNS(service: service)
             case .cityKey, .automaticZone, .regionFormat, .preferredLanguages: continue
             }
@@ -724,6 +776,11 @@ public enum HelperFixes {
 
     // MARK: Steps into commands
 
+    /// The SMB server's preferences (0.4.6), as `defaults` takes a file: the path without ".plist".
+    /// Root's, 0644: any app reads them, root writes them (0.4.6 spike Q7: a direct write reads
+    /// back, and a restore is byte-identical).
+    public static let smbServerPreferences = "/Library/Preferences/SystemConfiguration/com.apple.smb.server"
+
     /// What one step takes. `nil` for a step the helper does not carry out (the agent's region
     /// format and stored cities, the retired automatic zone, an IPv6 mode set by hand).
     public static func command(for step: FixStep) -> FixCommand? {
@@ -758,6 +815,14 @@ public enum HelperFixes {
             // Ours is one server line systemsetup writes; an original goes back as the file it was.
             if file == TimeServer.ours { return TimeServer.arguments(setting: TimeServer.neutral).map { .run(path: "/usr/sbin/systemsetup", arguments: $0) } }
             return TimeServer.restoreCommand(fileText: file)
+        case (.smbNetBIOSName, .text(let name)):
+            return .run(path: "/usr/bin/defaults", arguments: ["write", smbServerPreferences, "NetBIOSName", "-string", name])
+        case (.smbNetBIOSName, .absent):
+            return .run(path: "/usr/bin/defaults", arguments: ["delete", smbServerPreferences, "NetBIOSName"])
+        case (.smbServerDescription, .text(let name)):
+            return .run(path: "/usr/bin/defaults", arguments: ["write", smbServerPreferences, "ServerDescription", "-string", name])
+        case (.smbServerDescription, .absent):
+            return .run(path: "/usr/bin/defaults", arguments: ["delete", smbServerPreferences, "ServerDescription"])
         case (.dnsServers(let service), let value):
             // None for what networksetup would not take: the step then counts as failed.
             guard let setting = DNSSetting(fixValue: value) else { return nil }

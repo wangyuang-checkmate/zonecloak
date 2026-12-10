@@ -171,6 +171,27 @@ public struct FixFacts: Equatable, Sendable, CustomStringConvertible, CustomRefl
         public var customMirror: Mirror { Mirror(self, children: []) }
     }
 
+    /// The SMB server's names (0.4.6, spec §2.4), from
+    /// /Library/Preferences/SystemConfiguration/com.apple.smb.server.plist, which any app reads
+    /// (0.4.6 spike Q7): the NetBIOS name Windows networks see, and the description file sharing
+    /// shows. `nil`: the key is not set. netbiosd sets both from a new computer name or local
+    /// host name by itself, within 10 s, and does not set them back when the name goes back.
+    public struct SMBNames: Equatable, Sendable, CustomStringConvertible, CustomReflectable {
+        public var netBIOSName: String?
+        public var serverDescription: String?
+
+        public init(netBIOSName: String?, serverDescription: String?) {
+            self.netBIOSName = netBIOSName
+            self.serverDescription = serverDescription
+        }
+
+        public var description: String {
+            "SMB names (NetBIOS name \(netBIOSName == nil ? "not set" : "set"), description \(serverDescription == nil ? "not set" : "set"))"
+        }
+
+        public var customMirror: Mirror { Mirror(self, children: []) }
+    }
+
     public var locationServices: Bool?
     public var automaticZone: Bool?
     /// The stored city entries that exist, each with its value as the macOS layer read it (opaque
@@ -203,6 +224,8 @@ public struct FixFacts: Equatable, Sendable, CustomStringConvertible, CustomRefl
     /// (`TimeServer.ours` while the fix stands); `nil` when
     /// not read or not readable.
     public var timeServer: String?
+    /// The SMB server's names (0.4.6, `genericComputerName`); `nil` when not read or not readable.
+    public var smbNames: SMBNames?
 
     public init(locationServices: Bool? = nil, automaticZone: Bool? = nil, cityKeys: [CityKey: Data]? = nil,
                 networkServices: [NetworkService]? = nil, uplinkHasIPv4: Bool, names: Names? = nil,
@@ -248,6 +271,8 @@ public struct FixFacts: Equatable, Sendable, CustomStringConvertible, CustomRefl
         case .dnsServers(let service): return networkServices?.first { $0.name == service && $0.physical }?.dns?.fixValue
         case .ipconfigHideWiFiInfo: return ipconfigHideWiFiInfo
         case .timeServer: return timeServer.map(FixValue.text)
+        case .smbNetBIOSName: return smbNames.map { $0.netBIOSName.map(FixValue.text) ?? .absent }
+        case .smbServerDescription: return smbNames.map { $0.serverDescription.map(FixValue.text) ?? .absent }
         }
     }
 
@@ -258,7 +283,8 @@ public struct FixFacts: Equatable, Sendable, CustomStringConvertible, CustomRefl
         return "fix facts: Location Services \(flag(locationServices)), automatic zone \(flag(automaticZone)), "
             + "stored cities \(cities), network services \(services), IPv4 \(uplinkHasIPv4 ? "yes" : "no"), "
             + "names \(names == nil ? "unreadable" : "read"), region format \(regionFormat == nil ? "unreadable" : "read"), "
-            + "ipconfig verbose \(flag(ipconfigVerbose)), preferred languages \(preferredLanguages.map { "\($0.count)" } ?? "unread")"
+            + "ipconfig verbose \(flag(ipconfigVerbose)), preferred languages \(preferredLanguages.map { "\($0.count)" } ?? "unread"), "
+            + "SMB names \(smbNames == nil ? "unread" : "read")"
     }
 
     public var customMirror: Mirror { Mirror(self, children: []) }
@@ -285,6 +311,10 @@ public enum FixTarget: Hashable, Codable, Sendable, CustomStringConvertible, Cus
     case ipconfigHideWiFiInfo
     /// The network time server (0.4.5, `neutralTimeServer`).
     case timeServer
+    /// The SMB server's NetBIOS name and its description (0.4.6, `genericComputerName`): after
+    /// the names in every plan and every restore, since netbiosd follows the names.
+    case smbNetBIOSName
+    case smbServerDescription
 
     /// A network service is not named: its name is the user's and may name a person.
     public var description: String {
@@ -302,6 +332,8 @@ public enum FixTarget: Hashable, Codable, Sendable, CustomStringConvertible, Cus
         case .dnsServers: return "DNS of a network service"
         case .ipconfigHideWiFiInfo: return "ipconfig Wi-Fi redaction"
         case .timeServer: return "network time server"
+        case .smbNetBIOSName: return "SMB NetBIOS name"
+        case .smbServerDescription: return "SMB server description"
         }
     }
 
@@ -319,6 +351,8 @@ public enum FixTarget: Hashable, Codable, Sendable, CustomStringConvertible, Cus
         case .computerName: return "4/0"
         case .localHostName: return "4/1"
         case .hostName: return "4/2"
+        case .smbNetBIOSName: return "4/3"
+        case .smbServerDescription: return "4/4"
         case .regionFormat: return "5"
         case .preferredLanguages: return "5/1"
         case .ipconfigVerbose: return "6"
@@ -792,6 +826,19 @@ public enum FixPlan {
                 // the place. Its original is "none" (`.absent`), and the restore removes it again
                 // (`scutil --set HostName ""`) unless somebody set one since.
                 change(fix, .hostName, from: names.hostName.map(FixValue.text) ?? .absent, to: .text(local))
+                // 0.4.6: the SMB server's names, after the names (netbiosd follows those). A key
+                // that is not set is not created: netbiosd makes what it needs of the generic name.
+                // One that holds a generic value already, the helper's or what netbiosd derived
+                // from the generic name (`isSMBOurs`), is left as it is. Not readable: the names
+                // go on without them.
+                if let smb = current.smbNames {
+                    if let found = smb.netBIOSName, !isSMBOurs(found, generic: name) {
+                        change(fix, .smbNetBIOSName, from: .text(found), to: .text(netBIOSName(fromGeneric: name)))
+                    }
+                    if let found = smb.serverDescription, !isSMBOurs(found, generic: name) {
+                        change(fix, .smbServerDescription, from: .text(found), to: .text(name))
+                    }
+                }
 
             case .regionFollowsExit:
                 guard let country = countryCode(exitCountry) else { block(fix, .noExitCountry); continue }
@@ -871,6 +918,34 @@ public enum FixPlan {
         }
         let number = found[head.count..<(found.count - tail.count)]
         return number.count <= 4 && number.first != "0" && number.allSatisfy { $0.value >= 48 && $0.value <= 57 }
+    }
+
+    /// The NetBIOS form of a generic name (0.4.6): its local host name (`localHostName(from:)`)
+    /// in upper case, cut to the 15 characters NetBIOS allows, no hyphen at either end: "MacBook
+    /// Pro" is "MACBOOK-PRO". Only the letters A to Z, the ten numerals and hyphens.
+    public static func netBIOSName(fromGeneric name: String) -> String {
+        var form = String(localHostName(from: name).uppercased().prefix(15))
+        while form.hasSuffix("-") { form.removeLast() }
+        return form.isEmpty ? fallbackName.uppercased() : form
+    }
+
+    /// The values of the SMB keys that count as the helper's own for a generic name (0.4.6): the
+    /// name itself (the description), its NetBIOS form, and the forms netbiosd may have derived
+    /// from it, the local host name cut to 15 characters as it is, in upper and in lower case
+    /// [需核实: the exact form netbiosd derives; the spike saw the keys follow, not their
+    /// spelling]. Taking the fix back puts the original back over any of them.
+    public static func smbOurs(generic name: String) -> Set<String> {
+        let local = String(localHostName(from: name).prefix(15))
+        return [name, netBIOSName(fromGeneric: name), local, local.uppercased(), local.lowercased()]
+    }
+
+    /// Whether `value` of an SMB key is the helper's own for `generic` (`smbOurs`), or such a value
+    /// numbered as macOS numbers a name another device uses ("MacBook Pro (2)", "MACBOOK-PRO-2").
+    public static func isSMBOurs(_ value: String, generic: String) -> Bool {
+        let ours = smbOurs(generic: generic)
+        if ours.contains(value) { return true }
+        if isNumbered(value, generic, open: " (", close: ")") { return true }
+        return ours.contains { isNumbered(value, $0, open: "-", close: "") }
     }
 
     static let fallbackName = "Mac"

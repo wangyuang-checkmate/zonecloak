@@ -1699,7 +1699,9 @@ public enum Strings {
         case .fdIPv6:
             return ("当无线局域网或以太网带有运营商地址时关闭，遇到没有 IPv4 的网络会立即恢复。",
                     "Off while Wi‑Fi or Ethernet would carry your provider's address. It comes back right away on a network without IPv4.")
-        case .fdName: return ("电脑名称和主机名只显示型号，不含你的名字。", "Your computer name and host names show the model, not your name.")
+        case .fdName:
+            return ("电脑名称、主机名、Windows 网络名（NetBIOS）和文件共享的描述只显示型号，不含你的名字。",
+                    "Your computer name, host names, Windows network name (NetBIOS) and file sharing description show the model, not your name.")
         case .fdRegion:
             return ("数字和日期格式、单位、每周第一天及首选语言后标注的地区跟随 VPN 出口所在的国家或地区，语言不变。",
                     "Number and date formats, units, the first day of the week and the region of your preferred languages follow your VPN location's country. Your language doesn't change.")

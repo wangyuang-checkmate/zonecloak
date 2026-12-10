@@ -22,7 +22,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Applied] Stored city removed
     Apps can no longer read the city macOS stored.
   [Applied] Generic computer name
-    Your computer name and host names show the model, not your name.
+    Your computer name, host names, Windows network name (NetBIOS) and file sharing description show the model, not your name.
   [Pending] IPv6 off on Wi‑Fi and Ethernet
     Applied only while Wi‑Fi or Ethernet has a public IPv6 address from your provider and the network has IPv4. That isn't the case now.
   [Applied] Region format follows VPN location
@@ -124,7 +124,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Applied] Stored city removed
     Apps can no longer read the city macOS stored.
   [Applied] Generic computer name
-    Your computer name and host names show the model, not your name.
+    Your computer name, host names, Windows network name (NetBIOS) and file sharing description show the model, not your name.
   [Pending] IPv6 off on Wi‑Fi and Ethernet
     Applied only while Wi‑Fi or Ethernet has a public IPv6 address from your provider and the network has IPv4. That isn't the case now.
   [Applied] Region format follows VPN location
@@ -166,7 +166,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Applied] Stored city removed
     Apps can no longer read the city macOS stored.
   [Applied] Generic computer name
-    Your computer name and host names show the model, not your name.
+    Your computer name, host names, Windows network name (NetBIOS) and file sharing description show the model, not your name.
   [Pending] IPv6 off on Wi‑Fi and Ethernet
     Applied only while Wi‑Fi or Ethernet has a public IPv6 address from your provider and the network has IPv4. That isn't the case now.
   [Applied] Region format follows VPN location
@@ -214,7 +214,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Applied] Stored city removed
     Apps can no longer read the city macOS stored.
   [Applied] Generic computer name
-    Your computer name and host names show the model, not your name.
+    Your computer name, host names, Windows network name (NetBIOS) and file sharing description show the model, not your name.
   [Pending] IPv6 off on Wi‑Fi and Ethernet
     Applied only while Wi‑Fi or Ethernet has a public IPv6 address from your provider and the network has IPv4. That isn't the case now.
   [Applied] Region format follows VPN location
@@ -276,7 +276,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Applied] Stored city removed
     Apps can no longer read the city macOS stored.
   [Applied] Generic computer name
-    Your computer name and host names show the model, not your name.
+    Your computer name, host names, Windows network name (NetBIOS) and file sharing description show the model, not your name.
   [Pending] IPv6 off on Wi‑Fi and Ethernet
     Applied only while Wi‑Fi or Ethernet has a public IPv6 address from your provider and the network has IPv4. That isn't the case now.
   [Applied] Region format follows VPN location
@@ -323,7 +323,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Applied] Stored city removed
     Apps can no longer read the city macOS stored.
   [Applied] Generic computer name
-    Your computer name and host names show the model, not your name.
+    Your computer name, host names, Windows network name (NetBIOS) and file sharing description show the model, not your name.
   [Pending] IPv6 off on Wi‑Fi and Ethernet
     Applied only while Wi‑Fi or Ethernet has a public IPv6 address from your provider and the network has IPv4. That isn't the case now.
   [Applied] Region format follows VPN location
@@ -370,7 +370,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Applied] Stored city removed
     Apps can no longer read the city macOS stored.
   [Applied] Generic computer name
-    Your computer name and host names show the model, not your name.
+    Your computer name, host names, Windows network name (NetBIOS) and file sharing description show the model, not your name.
   [Pending] IPv6 off on Wi‑Fi and Ethernet
     Applied only while Wi‑Fi or Ethernet has a public IPv6 address from your provider and the network has IPv4. That isn't the case now.
   [Applied] Region format follows VPN location
@@ -421,7 +421,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Applied] Stored city removed
     Apps can no longer read the city macOS stored.
   [Applied] Generic computer name
-    Your computer name and host names show the model, not your name.
+    Your computer name, host names, Windows network name (NetBIOS) and file sharing description show the model, not your name.
   [Pending] IPv6 off on Wi‑Fi and Ethernet
     Applied only while Wi‑Fi or Ethernet has a public IPv6 address from your provider and the network has IPv4. That isn't the case now.
   [Applied] Region format follows VPN location
@@ -468,7 +468,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Applied] Stored city removed
     Apps can no longer read the city macOS stored.
   [Applied] Generic computer name
-    Your computer name and host names show the model, not your name.
+    Your computer name, host names, Windows network name (NetBIOS) and file sharing description show the model, not your name.
   [Pending] IPv6 off on Wi‑Fi and Ethernet
     Applied only while Wi‑Fi or Ethernet has a public IPv6 address from your provider and the network has IPv4. That isn't the case now.
   [Applied] Region format follows VPN location
@@ -547,7 +547,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Applied] Stored city removed
     Apps can no longer read the city macOS stored.
   [Applied] Generic computer name
-    Your computer name and host names show the model, not your name.
+    Your computer name, host names, Windows network name (NetBIOS) and file sharing description show the model, not your name.
   [Pending] IPv6 off on Wi‑Fi and Ethernet
     Applied only while Wi‑Fi or Ethernet has a public IPv6 address from your provider and the network has IPv4. That isn't the case now.
   [Applied] Region format follows VPN location
@@ -591,7 +591,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Applied] Stored city removed
     Apps can no longer read the city macOS stored.
   [Applied] Generic computer name
-    Your computer name and host names show the model, not your name.
+    Your computer name, host names, Windows network name (NetBIOS) and file sharing description show the model, not your name.
   [Pending] IPv6 off on Wi‑Fi and Ethernet
     Applied only while Wi‑Fi or Ethernet has a public IPv6 address from your provider and the network has IPv4. That isn't the case now.
   [Applied] Region format follows VPN location
@@ -642,7 +642,7 @@ Privacy Fixes · 6 of 8 applied ⌄
   [Applied] Stored city removed
     Apps can no longer read the city macOS stored.
   [Applied] Generic computer name
-    Your computer name and host names show the model, not your name.
+    Your computer name, host names, Windows network name (NetBIOS) and file sharing description show the model, not your name.
   [Pending] IPv6 off on Wi‑Fi and Ethernet
     Applied only while Wi‑Fi or Ethernet has a public IPv6 address from your provider and the network has IPv4. That isn't the case now.
   [Applied] Region format follows VPN location
@@ -690,7 +690,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Applied] Stored city removed
     Apps can no longer read the city macOS stored.
   [Applied] Generic computer name
-    Your computer name and host names show the model, not your name.
+    Your computer name, host names, Windows network name (NetBIOS) and file sharing description show the model, not your name.
   [Pending] IPv6 off on Wi‑Fi and Ethernet
     Applied only while Wi‑Fi or Ethernet has a public IPv6 address from your provider and the network has IPv4. That isn't the case now.
   [Applied] Region format follows VPN location
@@ -735,7 +735,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Applied] Stored city removed
     Apps can no longer read the city macOS stored.
   [Applied] Generic computer name
-    Your computer name and host names show the model, not your name.
+    Your computer name, host names, Windows network name (NetBIOS) and file sharing description show the model, not your name.
   [Pending] IPv6 off on Wi‑Fi and Ethernet
     Applied only while Wi‑Fi or Ethernet has a public IPv6 address from your provider and the network has IPv4. That isn't the case now.
   [Applied] Region format follows VPN location
@@ -836,7 +836,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Applied] Stored city removed
     Apps can no longer read the city macOS stored.
   [Applied] Generic computer name
-    Your computer name and host names show the model, not your name.
+    Your computer name, host names, Windows network name (NetBIOS) and file sharing description show the model, not your name.
   [Pending] IPv6 off on Wi‑Fi and Ethernet
     Applied only while Wi‑Fi or Ethernet has a public IPv6 address from your provider and the network has IPv4. That isn't the case now.
   [Applied] Region format follows VPN location
@@ -1509,7 +1509,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Applied] Stored city removed
     Apps can no longer read the city macOS stored.
   [Applied] Generic computer name
-    Your computer name and host names show the model, not your name.
+    Your computer name, host names, Windows network name (NetBIOS) and file sharing description show the model, not your name.
   [Pending] IPv6 off on Wi‑Fi and Ethernet
     Applied only while Wi‑Fi or Ethernet has a public IPv6 address from your provider and the network has IPv4. That isn't the case now.
   [Applied] Region format follows VPN location
@@ -1558,7 +1558,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Applied] Stored city removed
     Apps can no longer read the city macOS stored.
   [Applied] Generic computer name
-    Your computer name and host names show the model, not your name.
+    Your computer name, host names, Windows network name (NetBIOS) and file sharing description show the model, not your name.
   [Pending] IPv6 off on Wi‑Fi and Ethernet
     Applied only while Wi‑Fi or Ethernet has a public IPv6 address from your provider and the network has IPv4. That isn't the case now.
   [Applied] Region format follows VPN location
@@ -1667,7 +1667,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Applied] Stored city removed
     Apps can no longer read the city macOS stored.
   [Applied] Generic computer name
-    Your computer name and host names show the model, not your name.
+    Your computer name, host names, Windows network name (NetBIOS) and file sharing description show the model, not your name.
   [Pending] IPv6 off on Wi‑Fi and Ethernet
     Applied only while Wi‑Fi or Ethernet has a public IPv6 address from your provider and the network has IPv4. That isn't the case now.
   [Applied] Region format follows VPN location
@@ -1748,7 +1748,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Applied] Stored city removed
     Apps can no longer read the city macOS stored.
   [Applied] Generic computer name
-    Your computer name and host names show the model, not your name.
+    Your computer name, host names, Windows network name (NetBIOS) and file sharing description show the model, not your name.
   [Pending] IPv6 off on Wi‑Fi and Ethernet
     Applied only while Wi‑Fi or Ethernet has a public IPv6 address from your provider and the network has IPv4. That isn't the case now.
   [Applied] Region format follows VPN location
@@ -1900,7 +1900,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Applied] Stored city removed
     Apps can no longer read the city macOS stored.
   [Applied] Generic computer name
-    Your computer name and host names show the model, not your name.
+    Your computer name, host names, Windows network name (NetBIOS) and file sharing description show the model, not your name.
   [Pending] IPv6 off on Wi‑Fi and Ethernet
     Applied only while Wi‑Fi or Ethernet has a public IPv6 address from your provider and the network has IPv4. That isn't the case now.
   [Applied] Region format follows VPN location
@@ -1945,7 +1945,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Applied] Stored city removed
     Apps can no longer read the city macOS stored.
   [Applied] Generic computer name
-    Your computer name and host names show the model, not your name.
+    Your computer name, host names, Windows network name (NetBIOS) and file sharing description show the model, not your name.
   [Pending] IPv6 off on Wi‑Fi and Ethernet
     Applied only while Wi‑Fi or Ethernet has a public IPv6 address from your provider and the network has IPv4. That isn't the case now.
   [Applied] Region format follows VPN location
@@ -2223,7 +2223,7 @@ Privacy Fixes · 7 of 7 applied ›
   [Applied] Stored city removed
     Apps can no longer read the city macOS stored.
   [Applied] Generic computer name
-    Your computer name and host names show the model, not your name.
+    Your computer name, host names, Windows network name (NetBIOS) and file sharing description show the model, not your name.
   [Not Needed] IPv6 off on Wi‑Fi and Ethernet
     This network gives your Mac no public IPv6 address, so no traffic can bypass the VPN that way. ZoneCloak turns IPv6 off as soon as one appears.
   [Applied] Region format follows VPN location
@@ -2268,7 +2268,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Applied] Stored city removed
     Apps can no longer read the city macOS stored.
   [Applied] Generic computer name
-    Your computer name and host names show the model, not your name.
+    Your computer name, host names, Windows network name (NetBIOS) and file sharing description show the model, not your name.
   [Pending] IPv6 off on Wi‑Fi and Ethernet
     Applied only while Wi‑Fi or Ethernet has a public IPv6 address from your provider and the network has IPv4. That isn't the case now.
   [Applied] Region format follows VPN location
@@ -2317,7 +2317,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Applied] Stored city removed
     Apps can no longer read the city macOS stored.
   [Applied] Generic computer name
-    Your computer name and host names show the model, not your name.
+    Your computer name, host names, Windows network name (NetBIOS) and file sharing description show the model, not your name.
   [Pending] IPv6 off on Wi‑Fi and Ethernet
     Applied only while Wi‑Fi or Ethernet has a public IPv6 address from your provider and the network has IPv4. That isn't the case now.
   [Applied] Region format follows VPN location
@@ -2359,7 +2359,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Applied] Stored city removed
     Apps can no longer read the city macOS stored.
   [Applied] Generic computer name
-    Your computer name and host names show the model, not your name.
+    Your computer name, host names, Windows network name (NetBIOS) and file sharing description show the model, not your name.
   [Pending] IPv6 off on Wi‑Fi and Ethernet
     Applied only while Wi‑Fi or Ethernet has a public IPv6 address from your provider and the network has IPv4. That isn't the case now.
   [Applied] Region format follows VPN location
@@ -2408,7 +2408,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Applied] Stored city removed
     Apps can no longer read the city macOS stored.
   [Applied] Generic computer name
-    Your computer name and host names show the model, not your name.
+    Your computer name, host names, Windows network name (NetBIOS) and file sharing description show the model, not your name.
   [Pending] IPv6 off on Wi‑Fi and Ethernet
     Applied only while Wi‑Fi or Ethernet has a public IPv6 address from your provider and the network has IPv4. That isn't the case now.
   [Applied] Region format follows VPN location
@@ -2456,7 +2456,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Applied] Stored city removed
     Apps can no longer read the city macOS stored.
   [Applied] Generic computer name
-    Your computer name and host names show the model, not your name.
+    Your computer name, host names, Windows network name (NetBIOS) and file sharing description show the model, not your name.
   [Pending] IPv6 off on Wi‑Fi and Ethernet
     Applied only while Wi‑Fi or Ethernet has a public IPv6 address from your provider and the network has IPv4. That isn't the case now.
   [Applied] Region format follows VPN location
@@ -2498,7 +2498,7 @@ Privacy Fixes · 7 of 9 applied ›
   [Applied] Stored city removed
     Apps can no longer read the city macOS stored.
   [Applied] Generic computer name
-    Your computer name and host names show the model, not your name.
+    Your computer name, host names, Windows network name (NetBIOS) and file sharing description show the model, not your name.
   [Pending] IPv6 off on Wi‑Fi and Ethernet
     Applied only while Wi‑Fi or Ethernet has a public IPv6 address from your provider and the network has IPv4. That isn't the case now.
   [Applied] Region format follows VPN location
@@ -2540,7 +2540,7 @@ Privacy Fixes · 8 of 9 applied ›
   [Applied] Stored city removed
     Apps can no longer read the city macOS stored.
   [Applied] Generic computer name
-    Your computer name and host names show the model, not your name.
+    Your computer name, host names, Windows network name (NetBIOS) and file sharing description show the model, not your name.
   [Pending] IPv6 off on Wi‑Fi and Ethernet
     Applied only while Wi‑Fi or Ethernet has a public IPv6 address from your provider and the network has IPv4. That isn't the case now.
   [Applied] Region format follows VPN location
@@ -2582,7 +2582,7 @@ Privacy Fixes · 7 of 9 applied ›
   [Applied] Stored city removed
     Apps can no longer read the city macOS stored.
   [Applied] Generic computer name
-    Your computer name and host names show the model, not your name.
+    Your computer name, host names, Windows network name (NetBIOS) and file sharing description show the model, not your name.
   [Pending] IPv6 off on Wi‑Fi and Ethernet
     Applied only while Wi‑Fi or Ethernet has a public IPv6 address from your provider and the network has IPv4. That isn't the case now.
   [Applied] Region format follows VPN location
@@ -2629,7 +2629,7 @@ Privacy Fixes · 5 of 6 applied ›
   [Applied] Stored city removed
     Apps can no longer read the city macOS stored.
   [Applied] Generic computer name
-    Your computer name and host names show the model, not your name.
+    Your computer name, host names, Windows network name (NetBIOS) and file sharing description show the model, not your name.
   [Pending] IPv6 off on Wi‑Fi and Ethernet
     Applied only while Wi‑Fi or Ethernet has a public IPv6 address from your provider and the network has IPv4. That isn't the case now.
   [Applied] Region format follows VPN location
@@ -2671,7 +2671,7 @@ Privacy Fixes · 8 of 9 applied ›
   [Applied] Stored city removed
     Apps can no longer read the city macOS stored.
   [Applied] Generic computer name
-    Your computer name and host names show the model, not your name.
+    Your computer name, host names, Windows network name (NetBIOS) and file sharing description show the model, not your name.
   [Pending] IPv6 off on Wi‑Fi and Ethernet
     Applied only while Wi‑Fi or Ethernet has a public IPv6 address from your provider and the network has IPv4. That isn't the case now.
   [Applied] Region format follows VPN location
