@@ -1,5 +1,5 @@
 {
- "commit": "77dd9eb913f8247385ebe958a834cd9f7526407d",
+ "commit": "bfe919c825a6529d3c391432d08c1232c2bee81c",
  "experiments": {},
  "host": {
   "browsers": {
@@ -19,31 +19,37 @@
   "xcode": "Xcode 27.2 Build version 27B52"
  },
  "job": "build-x27",
- "mode": "spike",
+ "mode": "z3",
  "status": "pass",
  "steps": [
   {
    "log": "logs/toolchain.txt",
    "name": "toolchain",
-   "seconds": 4,
+   "seconds": 3,
    "status": "pass"
   },
   {
    "log": "logs/sdk-grep.txt",
    "name": "sdk grep",
-   "seconds": 0,
+   "seconds": 1,
    "status": "pass"
   },
   {
    "log": "logs/swift-build.txt",
    "name": "swift build",
-   "seconds": 333,
+   "seconds": 348,
    "status": "pass"
   },
   {
    "log": "logs/package.txt",
    "name": "package",
-   "seconds": 29,
+   "seconds": 33,
+   "status": "pass"
+  },
+  {
+   "log": "logs/archives-for-the-update-scenario.txt",
+   "name": "archives for the update scenario",
+   "seconds": 51,
    "status": "pass"
   }
  ]

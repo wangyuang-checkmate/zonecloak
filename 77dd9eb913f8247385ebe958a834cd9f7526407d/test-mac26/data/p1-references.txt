@@ -1,5 +1,0 @@
-No ALTQ support in kernel
-ALTQ related functions disabled
-TOKENS:
-PID      Process Name                 TOKEN                    TIMESTAMP
-1731     pfctl                        12588331125358060499     0 days 00:00:00

@@ -1,7 +1,0 @@
-[22:19:08] verdict: P1 = PASS (an anchor under com.apple/ stops NAT-PMP, PCP and SSDP on the physical interface; releasing the token leaves pf as it was)
-[22:19:15] verdict: P2 = INCONCLUSIVE (DHCP gave this runner no domain: the effect could not be seen)
-[22:19:16] verdict: P3 = PASS (HideWiFiInfo is written through SCPreferences, read back by a plain user and put back as it was)
-[22:19:18] verdict: P4 = PASS (systemsetup reads, sets and puts back the network time server (where it is kept: p4-time.txt))
-[22:19:19] verdict: P5 = PASS (what networksetup answers about saved Wi-Fi networks and hardware addresses is recorded)
-[22:19:19] verdict: P6 = PASS (the flags of countryd's cache and the eligibility files are recorded (runners run with SIP off: flags only))
-[22:19:36] verdict: P7 = PASS (with the lease pinned as a manual configuration, DHCP's record is gone from the dynamic store and ipconfig, the Mac stays online, and DHCP comes back)

@@ -1,3 +1,0 @@
-No ALTQ support in kernel
-ALTQ related functions disabled
-pf disabled
