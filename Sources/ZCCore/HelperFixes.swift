@@ -594,7 +594,7 @@ public enum HelperFixes {
         /// restore removes a value netbiosd made of the generic name.
         case absent
         /// What the key held before the names changed cannot be told (a value of the generic
-        /// name's, or no value, while a name of the fix's stands): nothing is recorded, and no
+        /// name's, or no value while a name of the fix's stands): nothing is recorded, and no
         /// restore ever touches the key (it never removes one that exists).
         case notKnowable
     }
@@ -610,15 +610,21 @@ public enum HelperFixes {
     }
 
     /// The rule for one key: a value that is not the generic name's (`FixPlan.isSMBOurs`) is always
-    /// the user's; a value of the generic name's, or no value, is an original only while no name of
-    /// the fix's stands (`namesOurs` false: a fresh install, read before the first name write).
-    /// A Mac an older version renamed (0.4.4, 0.4.5) has netbiosd's names of the generic one there,
-    /// or none: not knowable. Recording "none" there had the take-back of every stop delete both
-    /// keys (z3 on macOS 27).
+    /// the user's; a value of the generic name's is never an original, whatever the names read
+    /// (round 4 of the review: with the names back, the fix turned off and on again within
+    /// netbiosd's follow window, or netbiosd never following the restored names back, the keys
+    /// still hold its names of the generic one, and a restore would "put them back" as the
+    /// user's). No value is an original ("none") only while no name of the fix's stands
+    /// (`namesOurs` false: a fresh install, read before the first name write): deliberately, so
+    /// that the restore removes what netbiosd derived from the generic name. A Mac an older
+    /// version renamed (0.4.4, 0.4.5) has netbiosd's names of the generic one there, or none: not
+    /// knowable. Recording "none" there had the take-back of every stop delete both keys (z3 on
+    /// macOS 27).
     public static func smbOriginal(_ found: String?, generic: String, namesOurs: Bool?) -> SMBOriginal {
-        if let found = found, !FixPlan.isSMBOurs(found, generic: generic) { return .value(found) }
-        guard namesOurs == false else { return .notKnowable }
-        return found.map(SMBOriginal.value) ?? .absent
+        if let found = found {
+            return FixPlan.isSMBOurs(found, generic: generic) ? .notKnowable : .value(found)
+        }
+        return namesOurs == false ? .absent : .notKnowable
     }
 
     /// Records the SMB server's names as `facts` read them (0.4.6), both at once, with the first

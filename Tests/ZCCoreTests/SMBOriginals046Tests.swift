@@ -10,7 +10,9 @@ import XCTest
 ///
 /// Each test fails on main 4b0bf3cb: the updated-Mac test was run there (its keys recorded as
 /// "none", and the restore planned to delete both keys); the others call functions that did not
-/// exist there (`HelperFixes.smbOriginal`, `originalsKept(facts:)`).
+/// exist there (`HelperFixes.smbOriginal`, `originalsKept(facts:)`). Round 4: the off-and-on test
+/// and the rule test fail on wip046-r3 too (run there: a value of the generic name's, read with
+/// the names back, was recorded as the user's).
 final class SMBOriginals046Tests: XCTestCase {
     private let t0: Timestamp = 1_800_000_000
 
@@ -72,8 +74,46 @@ final class SMBOriginals046Tests: XCTestCase {
         XCTAssertEqual(HelperFixes.smbOriginal(nil, generic: generic, namesOurs: true), .notKnowable)
         XCTAssertEqual(HelperFixes.smbOriginal(nil, generic: generic, namesOurs: nil), .notKnowable, "names unreadable")
         XCTAssertEqual(HelperFixes.smbOriginal(nil, generic: generic, namesOurs: false), .absent)
-        XCTAssertEqual(HelperFixes.smbOriginal("MACBOOK-PRO", generic: generic, namesOurs: false), .value("MACBOOK-PRO"),
-                       "the user's own, before any name of the fix's")
+        // A value of the generic name's is never an original, whatever the names read (round 4):
+        // with the names back (the fix off, then on within netbiosd's follow window, or netbiosd
+        // never following back) the keys can still hold netbiosd's names of the generic one.
+        XCTAssertEqual(HelperFixes.smbOriginal("MACBOOK-PRO", generic: generic, namesOurs: false), .notKnowable)
+        XCTAssertEqual(HelperFixes.smbOriginal("MacBook Pro", generic: generic, namesOurs: false), .notKnowable)
+        XCTAssertEqual(HelperFixes.smbOriginal("MACBOOK-PRO-2", generic: generic, namesOurs: nil), .notKnowable)
+        XCTAssertEqual(HelperFixes.smbOriginal("OFFICE-PC", generic: generic, namesOurs: false), .value("OFFICE-PC"))
+        XCTAssertEqual(HelperFixes.smbOriginal("OFFICE-PC", generic: generic, namesOurs: nil), .value("OFFICE-PC"))
+    }
+
+    /// Round 4: the fix turned off and on again within netbiosd's follow window (or netbiosd never
+    /// following the restored names back): the names are the user's again, the keys still hold
+    /// netbiosd's names of the generic one. The re-apply records nothing of them (a later restore
+    /// would otherwise "put back" the generic name's forms as the user's), and the names go on.
+    func testTheFixOffAndOnBeforeNetbiosdFollowedBackRecordsNoSMBOriginal() {
+        // After the restore: the names back, every entry forgotten, the keys still generic.
+        let back = facts(computer: "Anna's MacBook Pro", local: "Annas-MacBook-Pro", netBIOS: "MACBOOK-PRO", description: "MacBook Pro")
+        XCTAssertEqual(HelperFixes.namesHoldOurs(back), false)
+        let steps = FixPlan.plan(current: back, wanted: [.genericComputerName], exitCountry: nil)
+        XCTAssertTrue(steps.contains { $0.target == .computerName })
+        var originals = HelperOriginals()
+        HelperFixes.keepOriginals(of: steps, facts: back, in: &originals, at: t0 + 300)
+        XCTAssertEqual(originals.computerName?.value, "Anna's MacBook Pro")
+        XCTAssertNil(originals.smbNetBIOSName, "netbiosd's name of the generic one is no original")
+        XCTAssertNil(originals.smbServerDescription, "the generic name is no original")
+        XCTAssertEqual(HelperFixes.originalsKept(for: steps, in: originals, facts: back).map(\.target), steps.map(\.target),
+                       "the names go on: there is nothing to record, ever")
+        // The names written, netbiosd followed: the next look records nothing either, and the
+        // restore leaves both keys as they are.
+        let after = facts(computer: "MacBook Pro", local: "MacBook-Pro", netBIOS: "MACBOOK-PRO", description: "MacBook Pro")
+        XCTAssertFalse(HelperFixes.keepSMBOriginalsAfterUpdate(after, in: &originals, at: t0 + 360))
+        XCTAssertNil(originals.smbNetBIOSName)
+        XCTAssertEqual(smbSteps(originals, after), [])
+        // Only one key still generic: the other is the user's own and is recorded.
+        let mixed = facts(computer: "Anna's MacBook Pro", local: "Annas-MacBook-Pro", netBIOS: "ANNAS-MBP", description: "MacBook Pro")
+        var some = HelperOriginals()
+        HelperFixes.keepOriginals(of: FixPlan.plan(current: mixed, wanted: [.genericComputerName], exitCountry: nil),
+                                  facts: mixed, in: &some, at: t0 + 300)
+        XCTAssertEqual(some.smbNetBIOSName?.value, "ANNAS-MBP")
+        XCTAssertNil(some.smbServerDescription)
     }
 
     /// The names go on where the SMB originals cannot be known (an updated Mac whose local host
