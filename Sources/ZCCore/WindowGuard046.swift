@@ -70,6 +70,7 @@ extension Page {
         case .mainRulesMissAnchor?:
             return input.client?.daemonVPN?.clientID == Page.mullvadID ? .fwTunnelMullvad : .fwTunnelMainRules
         case .paused?: return .fwTunnelPaused
+        case .protectionOff?: return .fwTunnelProtectionOff
         case .probation?: return .fwTunnelConfirming
         case .holding?: return .fhTunnelGuard
         case .noTunnel?, .noInterface?, .unreadable?, .laterVersion?, .notWanted?, nil: return .fpTunnelGuard

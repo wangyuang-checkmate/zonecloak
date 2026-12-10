@@ -19,6 +19,7 @@ public enum StringKey: String, CaseIterable, Sendable {
     case fdTunnelGuard, fdWiFiOff, fdBrowserWebRTC
     case fhTunnelGuard, fhWiFiOff, fhBrowserWebRTC
     case fpTunnelGuard, fwTunnelNoNode, fwTunnelDNSOnPhysical, fwTunnelMainRules, fwTunnelMullvad, fwTunnelPaused, fwTunnelConfirming
+    case fwTunnelProtectionOff
     case btnPauseTunnelGuard, btnResumeTunnelGuard
     case fpWiFiOff, fwWiFiNoWired, fwWiFiWiredLost, fwWiFiNone
     // 0.4.5, workstream B (`StringsLAN045.swift`): the local-network fixes and Leak Test lines.

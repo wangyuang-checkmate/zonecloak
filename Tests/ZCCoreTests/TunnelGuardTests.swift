@@ -19,8 +19,8 @@ final class TunnelGuardTests: XCTestCase {
                        dnsSafe: Bool? = true, reading: TunnelGuardReading? = nil, entry: TunnelGuardEntry? = nil,
                        confirmation: TunnelGuardConfirmation = .notWaiting, holding: Bool = false, probation: Bool = false,
                        stopping: Bool = false, laterVersion: Bool = false, now: Timestamp? = nil) -> TunnelGuardInput {
-        TunnelGuardInput(now: now ?? t0, wanted: wanted, tunnelCarriesDefault: tunnel, interfaces: interfaces, nodes: nodes ?? [node4],
-                         dnsSafe: dnsSafe, reading: reading ?? ready(), entry: entry, laterVersion: laterVersion, holding: holding,
+        TunnelGuardInput(now: now ?? t0, wanted: wanted, protectionEnabled: true, tunnelCarriesDefault: tunnel, interfaces: interfaces,
+                         nodes: nodes ?? [node4], dnsSafe: dnsSafe, reading: reading ?? ready(), entry: entry, laterVersion: laterVersion, holding: holding,
                          probation: probation, stopping: stopping, confirmation: confirmation)
     }
 

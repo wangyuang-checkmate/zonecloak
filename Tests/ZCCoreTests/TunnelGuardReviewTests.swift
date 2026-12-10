@@ -19,8 +19,8 @@ final class TunnelGuardReviewTests: XCTestCase {
     private func input(tunnel: Bool? = true, loaded: Bool, entry: TunnelGuardEntry?, holding: Bool = false,
                        confirmation: TunnelGuardConfirmation = .notWaiting, laterVersion: Bool = false, stopping: Bool = false,
                        now: Timestamp) -> TunnelGuardInput {
-        TunnelGuardInput(now: now, wanted: true, tunnelCarriesDefault: tunnel, interfaces: ["en0"], nodes: [node4], dnsSafe: true,
-                         reading: reading(loaded: loaded), entry: entry, laterVersion: laterVersion, holding: holding, stopping: stopping,
+        TunnelGuardInput(now: now, wanted: true, protectionEnabled: true, tunnelCarriesDefault: tunnel, interfaces: ["en0"], nodes: [node4],
+                         dnsSafe: true, reading: reading(loaded: loaded), entry: entry, laterVersion: laterVersion, holding: holding, stopping: stopping,
                          confirmation: confirmation)
     }
 
@@ -110,5 +110,25 @@ final class TunnelGuardReviewTests: XCTestCase {
         // The restore keeps no entry of this version's: the later one stays in `unknownItems`, its
         // token never released by this version.
         XCTAssertNil(TunnelGuard.entryAfterRestore(nil, now: t0))
+    }
+
+    /// Spec §0: every item is taken back when protection is turned off. Wi‑Fi off, the DNS follow
+    /// and the lease pin are told whether protection is on; the tunnel guard was not, and went on
+    /// dropping the local network (printing, casting, DNS outside the tunnel) with protection off.
+    func testTheGuardIsTakenBackWhenProtectionIsTurnedOff() {
+        func off(loaded: Bool, entry: TunnelGuardEntry?) -> TunnelGuardInput {
+            TunnelGuardInput(now: t0, wanted: true, protectionEnabled: false, tunnelCarriesDefault: true, interfaces: ["en0"], nodes: [node4],
+                             dnsSafe: true, reading: reading(loaded: loaded), entry: entry)
+        }
+        let back = TunnelGuard.decide(off(loaded: true, entry: entry))
+        XCTAssertEqual(back, .restore(.protectionOff))
+        XCTAssertEqual(TunnelGuard.waitReason(back), .protectionOff)
+        let waiting = TunnelGuard.decide(off(loaded: false, entry: nil))
+        XCTAssertEqual(waiting, .wait(.protectionOff))
+        XCTAssertEqual(TunnelGuard.status(waiting, wanted: true, failures: 0), .pending)
+        // Taken back even on probation or while held, as every other restore.
+        var held = off(loaded: true, entry: entry)
+        (held.probation, held.holding) = (true, true)
+        XCTAssertEqual(TunnelGuard.decide(held), .restore(.protectionOff))
     }
 }

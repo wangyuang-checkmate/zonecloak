@@ -64,6 +64,9 @@ extension Strings {
                     "Allowed for now, so you can sign in to the network on a web page. It's blocked again when the time is up.")
         case .fwTunnelConfirming:
             return ("规则已加入，正在确认流量仍然走隧道。", "The rule is in place. Checking that traffic still goes through the tunnel.")
+        case .fwTunnelProtectionOff:
+            return ("保护关着：隧道外断网已撤销，保护开启后才会生效。",
+                    "Protection is off: traffic outside the tunnel isn't blocked until protection is on again.")
         case .btnPauseTunnelGuard: return ("暂时放行 5 分钟", "Allow for 5 Minutes")
         case .btnResumeTunnelGuard: return ("结束放行", "Block Again")
 

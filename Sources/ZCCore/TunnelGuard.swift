@@ -216,6 +216,9 @@ public struct TunnelGuardMemory: Equatable, Sendable {
 public struct TunnelGuardInput: Equatable, Sendable, CustomStringConvertible, CustomReflectable {
     public var now: Timestamp
     public var wanted: Bool
+    /// Protection is on (the helper's `enabled`): turned off, the guard is taken back like every
+    /// other change (spec §0), and waits for it to be on again.
+    public var protectionEnabled: Bool
     /// The tunnel carries the default route (the helper loop's facts); `nil` when not known.
     public var tunnelCarriesDefault: Bool?
     /// The physical interfaces now; `nil` when not read.
@@ -237,11 +240,12 @@ public struct TunnelGuardInput: Equatable, Sendable, CustomStringConvertible, Cu
     public var stopping: Bool
     public var confirmation: TunnelGuardConfirmation
 
-    public init(now: Timestamp, wanted: Bool, tunnelCarriesDefault: Bool?, interfaces: [String]?, nodes: [IPAddress]?, dnsSafe: Bool?,
+    public init(now: Timestamp, wanted: Bool, protectionEnabled: Bool, tunnelCarriesDefault: Bool?, interfaces: [String]?, nodes: [IPAddress]?, dnsSafe: Bool?,
                 reading: TunnelGuardReading, entry: TunnelGuardEntry?, laterVersion: Bool = false, holding: Bool = false,
                 probation: Bool = false, stopping: Bool = false, confirmation: TunnelGuardConfirmation = .notWaiting) {
         self.now = now
         self.wanted = wanted
+        self.protectionEnabled = protectionEnabled
         self.tunnelCarriesDefault = tunnelCarriesDefault
         self.interfaces = interfaces
         self.nodes = nodes
@@ -256,7 +260,7 @@ public struct TunnelGuardInput: Equatable, Sendable, CustomStringConvertible, Cu
     }
 
     public var description: String {
-        "tunnel guard input (wanted \(wanted), tunnel \(tunnelCarriesDefault.map { $0 ? "yes" : "no" } ?? "unknown"), "
+        "tunnel guard input (wanted \(wanted), protection \(protectionEnabled ? "on" : "off"), tunnel \(tunnelCarriesDefault.map { $0 ? "yes" : "no" } ?? "unknown"), "
             + "\(nodes?.count ?? 0) node(s), entry \(entry == nil ? "none" : "kept"))"
     }
 
@@ -266,6 +270,8 @@ public struct TunnelGuardInput: Equatable, Sendable, CustomStringConvertible, Cu
 /// Why the guard is taken back.
 public enum TunnelGuardRestoreReason: String, Equatable, Sendable, CaseIterable {
     case notWanted
+    /// Protection was turned off.
+    case protectionOff
     case stopping
     /// The tunnel no longer carries the default route, or that cannot be told.
     case tunnelDown
@@ -281,6 +287,8 @@ public enum TunnelGuardRestoreReason: String, Equatable, Sendable, CaseIterable 
 /// (`HelperStatus.tunnelGuard`).
 public enum TunnelGuardWait: String, Equatable, Codable, Sendable, CaseIterable {
     case notWanted
+    /// Protection is off.
+    case protectionOff
     /// The tunnel does not carry the default route.
     case noTunnel
     /// No host route of a VPN node was found: blocking would cut the tunnel itself.
@@ -515,6 +523,7 @@ public enum TunnelGuard {
         }
         if input.stopping { return back(.stopping, otherwise: .notWanted) }
         guard input.wanted else { return back(.notWanted, otherwise: .notWanted) }
+        guard input.protectionEnabled else { return back(.protectionOff, otherwise: .protectionOff) }
         if let until = input.entry?.pausedUntil, until > input.now { return back(.paused, otherwise: .paused) }
         // Only rules that stand can fail their confirmation: an apply taken back meanwhile for
         // another reason (the user's pause, the tunnel, a node) failed nothing, and a guard that
@@ -567,6 +576,7 @@ public enum TunnelGuard {
         case .wait(.notWanted): return nil
         case .wait(let reason): return reason
         case .restore(.paused): return .paused
+        case .restore(.protectionOff): return .protectionOff
         case .restore(.tunnelDown): return .noTunnel
         case .restore(.noNode): return .noNode
         case .restore(.dnsOnPhysical): return .dnsOnPhysical

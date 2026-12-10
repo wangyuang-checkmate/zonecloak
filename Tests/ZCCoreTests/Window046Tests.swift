@@ -188,6 +188,16 @@ final class Window046Tests: XCTestCase {
         XCTAssertEqual(line(input([.wifiOffWhileProtected: .cannotOnThisMac]), .wifiOffWhileProtected)?.detail, en(.fhWiFiOff))
     }
 
+    /// Review: the tunnel guard waits for protection to be on (it is taken back when protection is
+    /// turned off), and the row says so.
+    func testTheGuardSaysItWaitsForProtection() throws {
+        let made = input([.tunnelOutsideBlocked: .pending]) { $0.tunnelGuard = .protectionOff }
+        let row = try XCTUnwrap(line(made, .tunnelOutsideBlocked))
+        XCTAssertEqual(row.mark, .todo)
+        XCTAssertEqual(row.detail, en(.fwTunnelProtectionOff))
+        XCTAssertNotEqual(Strings.text(.fwTunnelProtectionOff, .zhHans), en(.fwTunnelProtectionOff))
+    }
+
     func testThePauseIsOfferedWhileInEffectAndEndedWhilePaused() throws {
         let applied = input([.tunnelOutsideBlocked: .applied])
         let pause = try XCTUnwrap(pauseButton(applied))
