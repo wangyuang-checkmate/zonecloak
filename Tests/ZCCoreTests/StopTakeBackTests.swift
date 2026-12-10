@@ -32,10 +32,11 @@ final class StopTakeBackTests: XCTestCase {
     }
 
     func testABootoutTakesBackThe046OnlyChanges() throws {
-        let all: Set<StopTakeBackItem> = [.tunnelGuard, .wifiPower, .smbNames, .browserPolicies, .browserCountry]
+        // Round 8: neither the SMB names nor the Chrome country reset (`StopTakeBack`'s header).
+        let all: Set<StopTakeBackItem> = [.tunnelGuard, .wifiPower, .browserPolicies]
         XCTAssertEqual(Set(StopTakeBackItem.allCases), all)
         // A downgrade by the old installer, the old uninstaller, a bootout by hand, or a shutdown
-        // whose flag read 0 [需核实]: everything of 0.4.6's.
+        // whose flag read 0 [需核实]: everything a stop takes back.
         XCTAssertEqual(StopTakeBack.items(marker: nil, willShutdown: false), all)
         XCTAssertEqual(StopTakeBack.items(marker: nil, willShutdown: nil), all, "not read: the safe side for an older helper")
         XCTAssertEqual(StopTakeBack.items(marker: try marker("0.4.5"), willShutdown: false), all)

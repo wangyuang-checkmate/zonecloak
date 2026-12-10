@@ -303,7 +303,10 @@ public enum BrowserPrefs {
 
 /// The Chrome country reset (0.4.6, spec §2.5 b): a one-shot action of the helper's, not a fix.
 /// Its originals go into the root record (`HelperOriginals.browserCountry`) before the removal;
-/// restore-all, uninstall and a downgrade put each key back only while it is still absent.
+/// restore-all and uninstall put each key back only while it is still absent. No stop takes it
+/// back (round 8, `StopTakeBack`): nothing would do the reset again, and at a downgrade the app
+/// that would put the keys back is already 0.4.5's. After a downgrade the reset stays, and its
+/// entry stays on record (0.4.5 keeps it) for a later 0.4.6 restore-all or uninstall.
 public enum ChromeCountryReset {
     public enum Refusal: String, Equatable, Sendable {
         /// Chrome runs, or whether it runs could not be told: it writes Local State when it quits.
@@ -344,18 +347,22 @@ public enum ChromeCountryReset {
         case nothingLeft
         /// Local State could not be read: the entry stays, to be tried again.
         case unreadable
-        /// Chrome runs: the entry stays, to be tried again.
+        /// A key to put back while Chrome runs (or that cannot be told): the entry stays, to be
+        /// tried again.
         case chromeRunning
     }
 
     /// Three-way: a key recorded goes back only while it is absent now; one present is Chrome's
-    /// (it writes them again at its next start) and is left.
+    /// (it writes them again at its next start) and is left. Local State is read whether Chrome
+    /// runs or not (round 8): with every recorded key present there is nothing to write, and the
+    /// entry goes while Chrome runs too (a running Chrome lags its file only towards absent keys,
+    /// which still wait). Only a key to put back needs Chrome seen closed.
     public static func restore(entry: BrowserCountryEntry, current: [String: ChromeCountryValue]?,
                                chromeRunning: Bool? = false) -> Restore {
-        guard chromeRunning == false else { return .chromeRunning }
         guard let current = current else { return .unreadable }
         let back = entry.values.filter { current[$0.key] == nil }
-        return back.isEmpty ? .nothingLeft : .putBack(back)
+        if back.isEmpty { return .nothingLeft }
+        return chromeRunning == false ? .putBack(back) : .chromeRunning
     }
 }
 

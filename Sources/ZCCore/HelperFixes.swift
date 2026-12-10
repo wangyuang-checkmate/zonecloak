@@ -104,17 +104,46 @@ public struct HelperFixState: Equatable, Codable, Sendable, CustomStringConverti
     public func isWanted(_ fix: FixID) -> Bool { wanted.contains(fix) }
 
     private enum CodingKeys: String, CodingKey, CaseIterable {
-        case wanted, status, locationWrittenAt, cityKeysReturned, locationRestartOwed, locationNeverTook
+        case wanted, status, locationWrittenAt, cityKeysReturned, locationRestartOwed, locationNeverTook, wantedAsWritten
     }
 
     private static let knownKeys = Set(CodingKeys.allCases.map(\.rawValue))
 
+    /// The last version that knows no field `wantedAsWritten`: what it chose is told by the field
+    /// it kept unchanged (`HelperFixState.olderChoseSince`).
+    static let lastWithoutWantedAsWritten: VersionTriple = (0, 4, 5)
+
+    /// Whether a helper that keeps `wantedAsWritten` without knowing it (0.4.5 and before) chose
+    /// the fixes since this file was last written by one that knows it (round 8): the wanted
+    /// names read (`read`, known or not) are no longer the ones written with them (`written`, the
+    /// field). In any order: a later version writes the same names in its own. No field (a file
+    /// of 0.4.5's own, or one written before 0.4.6): `false`. Not seen: 0.4.5's restore-all with
+    /// nothing it knows wanted leaves the file as it was (an accepted limit; the 0.4.6 defaults
+    /// are wanted from the first start, so this takes a choice of none of them first).
+    static func olderChoseSince(read: [String], written: [String]?) -> Bool {
+        guard let written = written else { return false }
+        return Set(read) != Set(written)
+    }
+
     // A fix or a status a newer helper wrote never makes the file unreadable. A fix this version
     // does not know is kept as it was read, with its status (U15.1 H); a status this version
     // cannot read, of a fix it knows, is left out as before (the fix then reads as pending).
+    //
+    // Round 8: an older helper's restore-all (`setWanted([])`) keeps the names it does not know
+    // and their statuses, so an update back to 0.4.6 would turn 0.4.6's opt-in fixes on again with
+    // stale statuses. When an older helper chose since (`olderChoseSince`), every fix newer than
+    // it (`FixVersions.firstVersion` after `lastWithoutWantedAsWritten`) is dropped, wish and
+    // status: what it chose stands, and nothing of 0.4.6's comes back without a new word.
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        let names = try container.decodeIfPresent([String].self, forKey: .wanted) ?? []
+        var names = try container.decodeIfPresent([String].self, forKey: .wanted) ?? []
+        let written = (try? container.decodeIfPresent([String].self, forKey: .wantedAsWritten)) ?? nil
+        if HelperFixState.olderChoseSince(read: names, written: written) {
+            names = names.filter { name in
+                guard let fix = FixID(rawValue: name) else { return true }
+                return FixVersions.firstVersion(fix) <= HelperFixState.lastWithoutWantedAsWritten
+            }
+        }
         setWanted(names.compactMap(FixID.init(rawValue:)))
         var seen = Set<String>()
         unknownWanted = names.filter { FixID(rawValue: $0) == nil && seen.insert($0).inserted }
@@ -136,7 +165,10 @@ public struct HelperFixState: Equatable, Codable, Sendable, CustomStringConverti
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
+        // The wanted names twice (round 8): an older helper keeps the field unchanged
+        // (`unknownFields`) when it chooses, so a difference tells this version it did.
         try container.encode(wanted.map(\.rawValue) + unknownWanted, forKey: .wanted)
+        try container.encode(wanted.map(\.rawValue) + unknownWanted, forKey: .wantedAsWritten)
         var statuses = unknownStatus
         for (fix, state) in status { statuses[fix.rawValue] = state.rawValue }
         try container.encode(statuses, forKey: .status)

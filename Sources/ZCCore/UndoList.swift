@@ -32,6 +32,12 @@ public enum UndoLine: Equatable, Sendable, CustomStringConvertible, CustomReflec
     /// A string value in a user's defaults domain (a browser policy): the user's id, the domain,
     /// the key, its original (`nil`: absent) and every value that counts as ours.
     case defaultsUser(uid: Int, domain: String, key: String, original: String?, ours: [String])
+    /// A user's defaults key the shell cannot compare or write (round 8): a browser policy whose
+    /// value or original is no string (Firefox's `EnterprisePoliciesEnabled`, its `Preferences`).
+    /// Reported by the shell ("put back by hand"), never written: the record's copy keeps it.
+    /// Domain and key in base64, as every free-text field, after the same identifier check as
+    /// `defaultsUser`'s.
+    case defaultsUserManual(uid: Int, domain: String, key: String)
     /// A key removed from Chrome's Local State, with its original as JSON text. Reported by the
     /// shell, never written by it: the record keeps the copy for the user.
     case chromeCountry(key: String, original: String)
@@ -43,6 +49,7 @@ public enum UndoLine: Equatable, Sendable, CustomStringConvertible, CustomReflec
         case .wifiPower: return "wifi-power"
         case .smb: return "smb"
         case .defaultsUser: return "defaults-user"
+        case .defaultsUserManual: return "defaults-user-manual"
         case .chromeCountry: return "chrome-country"
         }
     }
@@ -94,10 +101,16 @@ public enum UndoList {
             if let entry = originals.smbServerDescription { out.append(.smb(key: .serverDescription, original: entry.value, ours: ours)) }
         }
         // The browsers' policies the shell can compare and write back: string values, as the
-        // owner's own part of the uninstaller (root never writes a person's preferences).
+        // owner's own part of the uninstaller (root never writes a person's preferences). Any
+        // other (a value or an original that is no string) is named for the shell to report
+        // (round 8): the person learns which key is left to put back by hand.
         if let owner = owner {
             for entry in originals.browserPolicies {
-                guard case .string(let value) = entry.ours else { continue }
+                let manual = UndoLine.defaultsUserManual(uid: owner, domain: entry.domain, key: entry.key)
+                guard case .string(let value) = entry.ours else {
+                    out.append(manual)
+                    continue
+                }
                 var ours = [value]
                 for earlier in entry.earlierOurs {
                     guard case .string(let text) = earlier else { continue }
@@ -107,7 +120,9 @@ public enum UndoList {
                 switch entry.original {
                 case nil: original = nil
                 case .string(let text)?: original = text
-                default: continue
+                default:
+                    out.append(manual)
+                    continue
                 }
                 out.append(.defaultsUser(uid: owner, domain: entry.domain, key: entry.key, original: original, ours: ours))
             }
@@ -173,7 +188,7 @@ public enum UndoList {
             guard original != "", !ours.contains("") else { return nil }
         case .chromeCountry(_, let original):
             guard !original.isEmpty else { return nil }
-        case .pfAnchor, .wifiPower:
+        case .pfAnchor, .wifiPower, .defaultsUserManual:
             break
         }
         switch line {
@@ -190,6 +205,9 @@ public enum UndoList {
         case .defaultsUser(let uid, let domain, let key, let original, let ours):
             guard uid > 0, isIdentifier(domain), isIdentifier(key), !ours.isEmpty else { return nil }
             return [line.kind, String(uid), domain, key, original.map(encode) ?? none, ours.map(encode).joined(separator: ",")]
+        case .defaultsUserManual(let uid, let domain, let key):
+            guard uid > 0, isIdentifier(domain), isIdentifier(key) else { return nil }
+            return [line.kind, String(uid), encode(domain), encode(key)]
         case .chromeCountry(let key, let original):
             guard isIdentifier(key) else { return nil }
             return [line.kind, key, encode(original)]
@@ -210,6 +228,9 @@ public enum UndoList {
         case ("defaults-user", 6):
             guard let uid = Int(fields[1]), let original = optional(fields[4]), let ours = list(fields[5]) else { return nil }
             return .defaultsUser(uid: uid, domain: fields[2], key: fields[3], original: original, ours: ours)
+        case ("defaults-user-manual", 4):
+            guard let uid = Int(fields[1]), let domain = decode(fields[2]), let key = decode(fields[3]) else { return nil }
+            return .defaultsUserManual(uid: uid, domain: domain, key: key)
         case ("chrome-country", 3):
             guard let original = decode(fields[2]) else { return nil }
             return .chromeCountry(key: fields[1], original: original)
