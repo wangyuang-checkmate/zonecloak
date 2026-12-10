@@ -1,3 +1,0 @@
-Not installed: This copy has no helper, so it can't change your time zone or pause apps. Run the install command from the releases page.
-helper: not responding for 7 s
-VPN location: not verified

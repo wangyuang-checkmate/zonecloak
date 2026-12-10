@@ -1,3 +1,0 @@
---- preference domains
---- the app's preferences
-Error: Domain 'app.zonecloak.ZoneCloak' not found.
