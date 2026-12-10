@@ -64,17 +64,36 @@ extension Helper {
         // (0.4.4): its steps are `DNSFollow`'s, but taking it back when it is no longer wanted is
         // this run's, as for every fix of the helper's.
         let dns = dnsFollowConcerned
+        // 0.4.6: Wi-Fi, the SMB names, the browsers' policies and the router advertisements, only
+        // while a fix is about them (`FixReadingExtras`).
+        let extras = fixReadingExtras()
         log.write("fixes: \(reason)")
         fixesQueue.async { [self] in
             let uplink = environment?.uplinkHasIPv4 ?? false
             var apply = tryable
-            if ipv6 != .apply { apply.remove(.ipv6OffOnPhysical) }
-            let facts = FixReading.facts(uplinkHasIPv4: uplink, dns: dns)
+            let facts = FixReading.facts(uplinkHasIPv4: uplink, dns: dns, extras: extras)
+            // 0.4.6: a router advertisement on a physical service counts as much as a global
+            // address (`FixFacts.ipv6RouterAdvertisedOnPhysical`), read here as root.
+            let ipv6Now = environment.map {
+                FixPlan.ipv6Decision(hasGlobalIPv6: $0.globalIPv6OutsideTunnel,
+                                     raPresent: $0.ipv6RouterAdvertisedOutsideTunnel || facts.ipv6RouterAdvertisedOnPhysical,
+                                     uplinkHasIPv4: $0.uplinkHasIPv4, applied: ipv6Applied)
+            } ?? ipv6
+            if ipv6Now != .apply { apply.remove(.ipv6OffOnPhysical) }
             let steps = FixPlan.plan(current: facts, wanted: apply, exitCountry: nil)
             let blockers = FixPlan.blockers(current: facts, wanted: apply, exitCountry: nil)
+            let owner: String? = extras.browserOwner
             // Record before write.
             let doable: [FixStep] = core.sync {
-                if HelperFixes.keepOriginals(of: steps, facts: facts, in: &record.originals, at: now) { saveRecord() }
+                self.undoGeneric = FixPlan.genericName(modelFamily: facts.modelFamily)
+                var recorded = false
+                // A Mac updated from 0.4.5 with the generic name on record has no SMB originals:
+                // what is there now is recorded, a value of the generic name's as absent.
+                if apply.contains(.genericComputerName) {
+                    recorded = HelperFixes.keepSMBOriginalsAfterUpdate(facts, in: &record.originals, at: now) || recorded
+                }
+                recorded = HelperFixes.keepOriginals(of: steps, facts: facts, in: &record.originals, at: now) || recorded
+                guard !recorded || saveRecord() else { return [] }
                 return HelperFixes.originalsKept(for: steps, in: record.originals)
             }
             // An original for Location Services on record: "off" in the file is the helper's own
@@ -82,8 +101,26 @@ extension Helper {
             let locationOnRecord: Bool = core.sync { self.record.originals.locationServices != nil }
             var carried: [FixStep] = []
             var location = LocationAttempt.nothing
-            for step in doable {
-                if carryOut(step, restoring: false, location: &location) { carried.append(step) }
+            // 0.4.6: a name and an SMB key both: the names first, then netbiosd's own follow (up
+            // to `HelperFixes.netbiosdFollow`), then the SMB keys planned again from what it left.
+            let waits = HelperFixes.waitsForNetbiosd(doable)
+            for step in doable where !(waits && Helper.isSMBTarget(step.target)) {
+                if carryOut(step, restoring: false, location: &location, owner: owner) { carried.append(step) }
+            }
+            if waits {
+                let generic = FixPlan.genericName(modelFamily: facts.modelFamily)
+                _ = Helper.waitForNetbiosd(generic: generic, derived: true)
+                let again = FixReading.facts(uplinkHasIPv4: uplink, dns: dns, extras: extras)
+                let smbSteps = FixPlan.plan(current: again, wanted: apply.intersection([.genericComputerName]), exitCountry: nil)
+                    .filter { Helper.isSMBTarget($0.target) }
+                let smbDoable: [FixStep] = core.sync {
+                    let recorded = HelperFixes.keepOriginals(of: smbSteps, facts: again, in: &record.originals, at: now)
+                    guard !recorded || saveRecord() else { return [] }
+                    return HelperFixes.originalsKept(for: smbSteps, in: record.originals)
+                }
+                for step in smbDoable {
+                    if carryOut(step, restoring: false, location: &location, owner: owner) { carried.append(step) }
+                }
             }
             // Off in locationd's file already, and never seen to go off: an earlier write that
             // locationd did not take up (0.3.0's, or one whose restart did not work). No step is
@@ -95,14 +132,16 @@ extension Helper {
                 log.write("Location Services read off in locationd's preferences and were not seen to go off; " + outcome.logText)
                 location = .restartedAlone(outcome)
             }
-            var after = carried.isEmpty ? facts : FixReading.facts(uplinkHasIPv4: uplink, dns: dns)
+            var after = carried.isEmpty ? facts : FixReading.facts(uplinkHasIPv4: uplink, dns: dns, extras: extras)
             let remaining = FixPlan.plan(current: after, wanted: apply, exitCountry: nil)
 
             // What is no longer wanted goes back (what is wanted changes only by an administrator's
             // word, so only then and at the start), and IPv6 at once on a network without IPv4.
             var back: Set<FixID> = takesBackUnwanted ? Set(HelperFixes.helperFixes).subtracting(wanted) : []
-            if ipv6 == .restore { back.insert(.ipv6OffOnPhysical) }
-            let restored = back.isEmpty ? [] : takeBack(back, current: &after, dns: dns)
+            if ipv6Now == .restore { back.insert(.ipv6OffOnPhysical) }
+            // The live fixes of 0.4.6 are taken back by their own looks (Wi-Fi, the guard).
+            back.subtract([.wifiOffWhileProtected, .tunnelOutsideBlocked])
+            let restored = back.isEmpty ? [] : takeBack(back, current: &after, dns: dns, extras: extras)
 
             core.sync {
                 // Where each fix stands now is ZCCore's to say (`HelperFixState.take`); for Location
@@ -130,10 +169,12 @@ extension Helper {
         dispatchPrecondition(condition: .onQueue(core))
         let environment = self.environment?.value
         let dns = dnsFollowConcerned
+        let extras = fixReadingExtras()
         fixesQueue.async { [self] in
-            var current = FixReading.facts(uplinkHasIPv4: environment?.uplinkHasIPv4 ?? false, dns: dns)
+            var current = FixReading.facts(uplinkHasIPv4: environment?.uplinkHasIPv4 ?? false, dns: dns, extras: extras)
+            core.sync { self.undoGeneric = FixPlan.genericName(modelFamily: current.modelFamily) }
             let chosen = fixes ?? Set(HelperFixes.helperFixes)
-            _ = takeBack(chosen, current: &current, dns: dns)
+            _ = takeBack(chosen, current: &current, dns: dns, extras: extras)
             let left: [FixTarget] = core.sync {
                 let remaining = HelperFixes.fixRecord(originals: record.originals, current: current)
                 let owed = fixState.locationRestartOwed
@@ -170,13 +211,29 @@ extension Helper {
     /// a restart seen to work, they keep their original on record and a mark that the restart is
     /// owed (`HelperFixState.locationRestartOwed`), and the next pass restarts locationd alone.
     /// What the pass did about them is the state's to take in (`HelperFixState.tookBack`).
-    private func takeBack(_ fixes: Set<FixID>, current: inout FixFacts, dns: Bool) -> [FixTarget] {
-        let record = core.sync { HelperFixes.fixRecord(originals: self.record.originals, current: current) }
+    private func takeBack(_ fixes: Set<FixID>, current: inout FixFacts, dns: Bool, extras: FixReadingExtras) -> [FixTarget] {
+        var record = core.sync { HelperFixes.fixRecord(originals: self.record.originals, current: current) }
         let owed = core.sync { self.fixState.locationRestartOwed }
-        let restore = FixPlan.restore(record: record, current: current, fixes: fixes)
+        var restore = FixPlan.restore(record: record, current: current, fixes: fixes)
         var done: [FixTarget] = []
         var location = LocationAttempt.nothing
-        for step in restore.steps {
+        // 0.4.6: the names go back first; netbiosd may set the SMB names from the restored names
+        // by itself (up to `HelperFixes.netbiosdFollow`): they are judged only on a reading after
+        // that, as the record has them then.
+        var steps = restore.steps
+        if HelperFixes.waitsForNetbiosd(steps) {
+            let names: Set<FixTarget> = [.computerName, .localHostName, .hostName]
+            for step in steps where names.contains(step.target) {
+                if carryOut(step, restoring: true, location: &location, owner: extras.browserOwner) { done.append(step.target) }
+            }
+            _ = Helper.waitForNetbiosd(generic: FixPlan.genericName(modelFamily: current.modelFamily), derived: false)
+            current = FixReading.facts(uplinkHasIPv4: current.uplinkHasIPv4, dns: dns, extras: extras)
+            record = core.sync { HelperFixes.fixRecord(originals: self.record.originals, current: current) }
+            restore = FixPlan.restore(record: record, current: current, fixes: fixes)
+            // The rest as usual (the DNS settings under their lock below), the names done.
+            steps = restore.steps.filter { !names.contains($0.target) }
+        }
+        for step in steps {
             // A DNS setting of the system DNS fix is written under `dnsWriteLock`, as the fix's own
             // looks write them: the stop's restore never reads one between a write and its end.
             // Only around the write itself: the core queue is never waited for while holding it.
@@ -192,7 +249,7 @@ extension Helper {
                     continue
                 }
             }
-            let made = carryOut(step, restoring: true, location: &location)
+            let made = carryOut(step, restoring: true, location: &location, owner: extras.browserOwner)
             if locked { dnsWriteLock.unlock() }
             if made { done.append(step.target) }
         }
@@ -202,7 +259,7 @@ extension Helper {
                       + outcome.logText)
             location = .restartedAlone(outcome)
         }
-        if !done.isEmpty { current = FixReading.facts(uplinkHasIPv4: current.uplinkHasIPv4, dns: dns) }
+        if !done.isEmpty { current = FixReading.facts(uplinkHasIPv4: current.uplinkHasIPv4, dns: dns, extras: extras) }
         // Forget only what reads as its original now (put back here, or back before): a setting
         // that still holds the helper's value keeps its original on record, to be tried again. So
         // do Location Services while their restart is owed.
@@ -227,7 +284,9 @@ extension Helper {
     /// whether locationd's file is ahead of locationd, which is when a write is never undone
     /// (`LocationWrite.fileAhead`). The signs are read here, as they stand when the step is made.
     /// On the fixes queue.
-    private func carryOut(_ step: FixStep, restoring: Bool, location: inout LocationAttempt) -> Bool {
+    private func carryOut(_ step: FixStep, restoring: Bool, location: inout LocationAttempt, owner: String? = nil) -> Bool {
+        // 0.4.6: a browser policy is the owner's preference, written as the owner.
+        if case .browserPolicy = step.target { return FixReading.execute046(step, owner: owner, log: log) }
         guard let command = HelperFixes.command(for: step) else { return false }
         guard case .locationServices(let on) = command else { return FixReading.execute(command, log: log) }
         let ahead: Bool = core.sync {
@@ -287,8 +346,9 @@ extension Helper {
 
 /// Reading and writing what the helper's fixes are about, as root. Blocking.
 enum FixReading {
-    /// The family of the Mac's model, read once (system_profiler takes a moment).
-    private static var family: String??
+    /// The family of the Mac's model, read once (system_profiler takes a moment). Read from the
+    /// fixes queue; the stop reads what it holds (`knownModelFamily`).
+    static var family: String??
 
     /// What the fixes are about, as they stand now. Location Services are read from locationd's
     /// file, and where it cannot be read, from CoreLocation (`Helper.locationServicesReading`): the
@@ -296,7 +356,7 @@ enum FixReading {
     /// The services' DNS settings are read only when `dns` says so (the system DNS fix wanted or
     /// on record, 0.4.4): otherwise no more processes than before.
     /// With the DNS settings, the network location they were read in (`dnsLocation`).
-    static func facts(uplinkHasIPv4: Bool, dns: Bool = false) -> FixFacts {
+    static func facts(uplinkHasIPv4: Bool, dns: Bool = false, extras: FixReadingExtras = .none) -> FixFacts {
         let locationServices = Helper.locationServicesReading()
         let cities = anyUserCities()
         let before = dns ? networkLocation() : nil
@@ -308,6 +368,8 @@ enum FixReading {
         // 0.4.5 (workstream B): ipconfig's Wi-Fi redaction and the network time server.
         facts.ipconfigHideWiFiInfo = ipconfigHideWiFiInfo()
         facts.timeServer = timeServer()
+        // 0.4.6 (`Fixes046.swift`).
+        read046(into: &facts, extras: extras)
         return facts
     }
 

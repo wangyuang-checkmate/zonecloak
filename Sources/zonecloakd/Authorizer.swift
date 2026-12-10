@@ -37,6 +37,9 @@ enum Authorizer {
         case .applyFixes: action = "更改隐私修正 / change the privacy fixes"
         case .restoreAll: action = "还原这台 Mac / restore this Mac"
         case .forgetWiFiNetworks: action = "忘记已存储的无线局域网 / forget saved Wi-Fi networks"
+        case .pauseTunnelGuard(0): action = "恢复阻断隧道外的流量 / block traffic outside the tunnel again"
+        case .pauseTunnelGuard: action = "暂时放行隧道外的流量 / pause the tunnel guard for a login page"
+        case .resetBrowserCountry: action = "清除浏览器记住的国家 / reset a browser's remembered country"
         }
         return "ZoneCloak: " + action
     }

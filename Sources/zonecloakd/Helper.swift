@@ -189,6 +189,46 @@ final class Helper {
     /// Closed by the stop: no pin or renewal is written after it.
     let leaseWriteGate = DNSWriteGate()
 
+    // MARK: 0.4.6 (`TunnelGuardFix.swift`, `Fixes046.swift`)
+
+    /// The tunnel guard's looks: pf and the route table read, rules loaded and flushed. A queue of
+    /// its own, so that a run of the fixes does not hold up taking the block back.
+    let tunnelGuardQueue = DispatchQueue(label: "dev.lumen.helper.tunnelguard")
+    /// The watchdog's queue and timer: they flush the anchor when the core queue stops ticking.
+    let watchdogQueue = DispatchQueue(label: "dev.lumen.helper.watchdog")
+    let tunnelWatchdog = TunnelWatchdog()
+    var watchdogTimer: DispatchSourceTimer?
+    /// What `TunnelGuard.decide` keeps between looks, in memory only (`TunnelGuardMemory`).
+    var tunnelGuardMemory = TunnelGuardMemory()
+    var tunnelGuardRunning = false
+    var tunnelGuardAgain = false
+    /// One look was made since the start: rules a helper that died left in the anchor are taken
+    /// back even with nothing on record.
+    var tunnelGuardLooked = false
+    /// What the guard waits for, for the status (`HelperStatus.tunnelGuard`).
+    var tunnelGuardWait: TunnelGuardWait?
+    var lastTunnelGuardLine: String?
+    /// When a report of the agent last said the exit is confirmed (its own measurement through the
+    /// tunnel): the guard's confirmation window counts it (`TunnelGuard.confirmation`).
+    var tunnelExitConfirmedAt: Timestamp?
+    /// Held while the guard's rules are written, and by the stop's flush (as `dnsWriteLock`).
+    let tunnelWriteLock = NSLock()
+    /// Closed by the stop: no rule of the guard is loaded after it.
+    let tunnelWriteGate = DNSWriteGate()
+    /// Wi-Fi off (`WiFiPower`): what it waits for, whether a wired network carries the Mac, and
+    /// the failed applies in a row. In memory only.
+    var wifiPowerWait: WiFiPowerWait?
+    var wiredNetwork: Bool?
+    var wifiPowerFailures = 0
+    var wifiPowerRunning = false
+    var wifiPowerAgain = false
+    var lastWiFiPowerLine: String?
+    /// The text last written to the undo list (`HelperExec046.undoText`; `.some(nil)`: removed).
+    var lastUndoText: String??
+    /// The generic name (`FixPlan.genericName`) as the last reading of the fixes gave it, for the undo
+    /// list's SMB lines; `nil` until a reading.
+    var undoGeneric: String?
+
     init(mode: Mode) {
         self.mode = mode
     }
@@ -296,6 +336,8 @@ final class Helper {
             log.write("the record could not be saved")
             return false
         }
+        // 0.4.6: the undo list next to the record, after every save (`Fixes046.swift`).
+        writeUndoList()
         return true
     }
 
@@ -327,6 +369,7 @@ final class Helper {
         timers.append(repeating(every: 1) { [weak self] in self?.tick() })
         timers.append(repeating(every: 10) { [weak self] in self?.refreshFacts("timer") })
         timers.append(repeating(every: 60) { [weak self] in self?.recheckFixes() })
+        startTunnelWatchdog()
     }
 
     func repeating(every seconds: Double, _ action: @escaping () -> Void) -> DispatchSourceTimer {
@@ -340,6 +383,8 @@ final class Helper {
     /// Every second: the link, the admin requests, the frozen processes, and a decision (ages grow
     /// without any event).
     func tick() {
+        // The tunnel guard's watchdog sees the core queue tick (0.4.6).
+        tunnelWatchdog.tick(armed: tunnelGuardMayStand)
         linkText = RootFiles.linkText("/private/etc/localtime")
         settleUpdate()
         resumeFollowingIfDue()
@@ -499,9 +544,14 @@ final class Helper {
         if fixState.cityKeysReturned { hidden.append(.cityKeysReturned) }
         hidden = HelperFixes.cannotHide(hidden, locationFix: fixState.status[.locationServicesOff], agentReading: report?.locationServicesEnabled)
         if webContentNotFrozen { hidden.append(.webContentNotFrozen) }
-        let full = HelperStatus(record: record, lock: lock, exit: composedExit, fixes: fixState.report, cannotHide: hidden,
+        var full = HelperStatus(record: record, lock: lock, exit: composedExit, fixes: fixState.report, cannotHide: hidden,
                                 selfTest: selfTest?.verdicts, sessionEnding: session.isEnding(at: clock.now()), zoneGuardAlarm: guardAlarm,
                                 testTrust: testTrustInUse, regionKext: regionKext)
+        // 0.4.6: what the tunnel guard and Wi-Fi off wait for, and whether a wired network is up
+        // (a switch only); left out for an agent that cannot decode them (`FixVersions.status`).
+        full.tunnelGuard = tunnelGuardWait
+        full.wifiPower = wifiPowerWait
+        full.wiredNetwork = wiredNetwork
         // 0.4.5: what an agent of 0.4.4 cannot decode (a fix it does not know, the router's
         // answer, the region kext) is left out for it; an administrator's status has all of it.
         return FixVersions.status(full, routerAnswers: routerAnswers, agentVersion: report?.version, forAgent: forAgent)
@@ -513,7 +563,8 @@ final class Helper {
     /// goes on, the record is saved, and the helper ends. A helper switched off must not leave apps
     /// stopped. Nothing is restored here, that is `restore-all`, never a stop, with one exception:
     /// the system DNS fix's settings (0.4.4, `restoreDNSFollowOnStop`) go back at every stop, an
-    /// update's included. They point at a resolver only this helper watches: a helper that does
+    /// update's included, and 0.4.6's tunnel guard is flushed (with what only 0.4.6 can undo,
+    /// `takeBackOnStop046`). They point at a resolver only this helper watches: a helper that does
     /// not come back, or one from before the fix that an update rolled back to (it keeps their
     /// record and never puts it back), would leave the Mac's DNS on a client that may stop. The
     /// next start applies them again once the conditions have settled.
@@ -535,6 +586,10 @@ final class Helper {
         // Mac off, and the next helper (or restore-all) takes it back by the record.
         restoreLeasePinOnStop()
         restoreDNSFollowOnStop()
+        // 0.4.6: the tunnel guard's anchor is flushed at every stop; the changes only 0.4.6 can
+        // undo go back unless the Mac shuts down or an update to 0.4.6 or later is under way
+        // (`StopTakeBack`, `Fixes046.swift`).
+        takeBackOnStop046()
         saveRecord()
         saveFixes()
         log.write("stop")

@@ -180,12 +180,12 @@ final class BrowserPolicy046Tests: XCTestCase {
         let write = FixStep(fix: .browserWebRTCPolicy, target: .browserPolicy(domain: "com.google.Chrome", key: "WebRtcIPHandling"),
                             original: .absent, value: .plist(.string("disable_non_proxied_udp")))
         XCTAssertEqual(BrowserPolicy.command(for: write, owner: "anna"),
-                       .run(path: "/usr/bin/sudo", arguments: ["-u", "anna", "/usr/bin/defaults", "write", "com.google.Chrome", "WebRtcIPHandling",
+                       .run(path: "/usr/bin/sudo", arguments: ["-H", "-u", "anna", "/usr/bin/defaults", "write", "com.google.Chrome", "WebRtcIPHandling",
                                                                "<string>disable_non_proxied_udp</string>"]))
         let remove = FixStep(fix: .browserWebRTCPolicy, target: .browserPolicy(domain: "org.mozilla.firefox", key: "Preferences"),
                              original: .plist(.dict([:])), value: .absent)
         XCTAssertEqual(BrowserPolicy.command(for: remove, owner: "anna"),
-                       .run(path: "/usr/bin/sudo", arguments: ["-u", "anna", "/usr/bin/defaults", "delete", "org.mozilla.firefox", "Preferences"]))
+                       .run(path: "/usr/bin/sudo", arguments: ["-H", "-u", "anna", "/usr/bin/defaults", "delete", "org.mozilla.firefox", "Preferences"]))
         // Never as anyone but a plain account name, never another domain or key.
         XCTAssertNil(BrowserPolicy.command(for: write, owner: "-root"))
         XCTAssertNil(BrowserPolicy.command(for: write, owner: "root"))

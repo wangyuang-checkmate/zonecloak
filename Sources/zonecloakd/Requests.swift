@@ -192,9 +192,11 @@ extension Helper {
                 runFixes(reason: "the fixes chosen were asked for again", scope: .admin) {
                     self.considerDNSFollow("the fixes chosen were asked for again")
                     self.considerDeviceRegion("the fixes chosen were asked for again")
+                    self.considerTunnelGuard("the fixes chosen were asked for again")
+                    self.considerWiFiPower("the fixes chosen were asked for again")
                     completion(.accepted)
                 }
-            case .manualZone, .restoreAll, .forgetWiFiNetworks:
+            case .manualZone, .restoreAll, .forgetWiFiNetworks, .pauseTunnelGuard, .resetBrowserCountry:
                 completion(.refused)
             }
         case .stale:
@@ -229,6 +231,8 @@ extension Helper {
         report = agentReport
         reportAt = clock.now()
         nodeGuard.observe(agentReport)
+        // 0.4.6: an exit the agent confirmed counts for the tunnel guard's confirmation window.
+        noteAgentExit(agentReport.exit)
         if !agentReport.launchedPids.isEmpty && lock.frozen { freeze() }
         checkLocationFix()
         retryLocationIfDue()
@@ -274,6 +278,9 @@ extension Helper {
             saveRecord()
             log.write(on ? "protection was turned on" : "protection was turned off")
             reconcile("protection was switched")
+            // 0.4.6: the guard and Wi-Fi off stand only while protection is on.
+            considerTunnelGuard("protection was switched")
+            considerWiFiPower("protection was switched")
             completion(true)
         case .manualZone(let zone):
             let outcome = HelperPolicy.manual(zone, record: &record, now: now, catalog: catalog)
@@ -305,12 +312,20 @@ extension Helper {
                 // The local-network fixes (0.4.5) likewise, by their own looks.
                 self.considerLeasePin("an administrator asked for the fixes")
                 self.considerRouterBlock("an administrator asked for the fixes")
+                // 0.4.6: the tunnel guard and Wi-Fi off, by their own looks; turning the guard
+                // off forgets what failed before (`TunnelGuard.noteNotWanted`).
+                self.considerTunnelGuard("an administrator asked for the fixes")
+                self.considerWiFiPower("an administrator asked for the fixes")
                 completion(true)
             }
         case .restoreAll:
             restoreAll { ok, _ in completion(ok) }
         case .forgetWiFiNetworks(let names):
             forgetWiFiNetworks(names) { _, failed in completion(failed == 0) }
+        case .pauseTunnelGuard(let minutes):
+            pauseTunnelGuard(minutes: minutes, completion: completion)
+        case .resetBrowserCountry(let browser):
+            resetBrowserCountry(browser, completion: completion)
         }
     }
 
@@ -390,7 +405,8 @@ extension Helper {
         // The kept lease and the router block (0.4.5) first, on the fixes queue: the lease hands
         // the system DNS fix's original back before that fix's settings go back.
         fixesQueue.async { [self] in
-            let lanLeft = restoreLocalNetwork()
+            // 0.4.6: the tunnel guard, Wi-Fi and Chrome's country too (`restore046`).
+            let lanLeft = restoreLocalNetwork() + restore046()
             core.async { self.restoreAllFixes(listed: listed, lanLeft: lanLeft, completion: completion) }
         }
     }
@@ -457,6 +473,10 @@ extension Helper {
             case .preferredLanguages: kind = "the preferred languages"
             // One word for every service (0.4.4): unlike IPv6's, not by the service's name.
             case .dnsServers: kind = "systemDNS"
+            // 0.4.6: by kind, never an interface's name or a domain.
+            case .wifiPower: kind = "Wi-Fi power"
+            case .smbNetBIOSName, .smbServerDescription: kind = "the SMB names"
+            case .browserPolicy: kind = "the browsers' WebRTC policies"
             }
             if !kinds.contains(kind) { kinds.append(kind) }
         }
