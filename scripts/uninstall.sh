@@ -370,6 +370,47 @@ main() {
 
   # remove_own_preferences  What macOS keeps as preferences for the app and its two helpers,
   # under their bundle identifiers. These are the tool's own, so there is nothing to compare.
+  # restore_user_prefs_046  The browsers' policies 0.4.6's helper wrote into this person's
+  # preferences go back, three-way, here as this person: root's part (r_undo_046) only handed the
+  # lines over, in a file in root's temporary directory that it gave to this account. A file of
+  # another owner, a link, or a line of another account or shape is left. Sets incomplete.
+  restore_user_prefs_046() {
+    tab="$(printf '\t')"
+    for handed in "$sysroot/private/var/tmp"/zonecloak-userprefs.??????; do
+      [ -f "$handed" ] && [ ! -L "$handed" ] || continue
+      [ -O "$handed" ] || continue
+      while IFS="$tab" read -r p_uid p_domain p_key p_original p_ours; do
+        [ "$p_uid" = "$user_id" ] || continue
+        case "$p_domain" in ''|*[!ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.-]*) continue ;; esac
+        case "$p_key" in ''|*[!ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-]*) continue ;; esac
+        if [ "$p_original" != - ]; then
+          tell "  ${p_domain} ${p_key}：原来有值，只能手动改回 / had a value before, to put back by hand"
+          continue
+        fi
+        p_now="$(defaults read "$p_domain" "$p_key" 2>/dev/null </dev/null)" || p_now=''
+        p_ours_text=''
+        p_rest="$p_ours,"
+        p_match=0
+        while [ -n "$p_rest" ]; do
+          p_one="${p_rest%%,*}"
+          p_rest="${p_rest#*,}"
+          [ -n "$p_one" ] || continue
+          p_ours_text="$(printf '%s' "$p_one" | base64 -D 2>/dev/null || printf '%s' "$p_one" | base64 -d 2>/dev/null)"
+          [ -n "$p_now" ] && [ "$p_now" = "$p_ours_text" ] && p_match=1
+        done
+        if [ "$p_match" -ne 1 ]; then
+          tell "  ${p_domain} ${p_key} 后来被改过或已不在，保持现状 / was changed since or is gone, left as it is"
+        elif defaults delete "$p_domain" "$p_key" >/dev/null 2>&1 </dev/null; then
+          tell "  已删除 / removed: $p_domain $p_key"
+        else
+          incomplete=1
+          tell "  没能删除 / could not remove: $p_domain $p_key"
+        fi
+      done <"$handed"
+      rm -f -- "$handed" 2>/dev/null
+    done
+  }
+
   remove_own_preferences() {
     for own_domain in app.zonecloak.ZoneCloak app.zonecloak.ZCProbe app.zonecloak.ZCProbeSandboxed; do
       defaults read "$own_domain" >/dev/null 2>&1 </dev/null || continue    # there is no such domain
@@ -505,7 +546,7 @@ main() {
     r_keep_data=0
     r_salvage=0
     missing=''
-    for tool in cat launchctl mktemp rm security sleep; do
+    for tool in cat chown head launchctl mktemp rm security sleep; do
       command -v "$tool" >/dev/null 2>&1 || missing="$missing $tool"
     done
     [ -x "$r_plistbuddy" ] || missing="$missing PlistBuddy"
@@ -548,6 +589,7 @@ main() {
       r_tell "==> 按记录改回 0.4.6 的改动 / Putting back what 0.4.6 changed, by its list"
       r_smb="$r_root/Library/Preferences/SystemConfiguration/com.apple.smb.server"
       r_tab="$(printf '\t')"
+      r_userprefs=''
       r_first=1
       while IFS="$r_tab" read -r r_kind r_f1 r_f2 r_f3 r_f4 r_f5; do
         if [ "$r_first" -eq 1 ]; then r_first=0; continue; fi
@@ -566,8 +608,8 @@ main() {
             esac
             ;;
           wifi-power)
-            case "$r_f1" in [a-z]*[0-9]) ;; *) r_warn "  网卡名不对，没有动 / not an interface name, left alone"; continue ;; esac
-            case "$r_f1" in *[!a-z0-9]*) r_warn "  网卡名不对，没有动 / not an interface name, left alone"; continue ;; esac
+            case "$r_f1" in [abcdefghijklmnopqrstuvwxyz]*[0123456789]) ;; *) r_warn "  网卡名不对，没有动 / not an interface name, left alone"; continue ;; esac
+            case "$r_f1" in *[!abcdefghijklmnopqrstuvwxyz0123456789]*) r_warn "  网卡名不对，没有动 / not an interface name, left alone"; continue ;; esac
             r_now="$(networksetup -getairportpower "$r_f1" 2>/dev/null </dev/null)"
             case "$r_now" in *': On') r_now=on ;; *': Off') r_now=off ;; *) r_now='' ;; esac
             if [ -z "$r_now" ]; then
@@ -600,22 +642,24 @@ main() {
             fi
             ;;
           defaults-user)
-            case "$r_f1" in ''|*[!0-9]*) r_warn "  账户号不对，没有动 / not an account number, left alone"; continue ;; esac
-            case "$r_f2" in ''|*[!A-Za-z0-9.-]*) r_warn "  偏好域不对，没有动 / not a preference domain, left alone"; continue ;; esac
-            case "$r_f3" in ''|*[!A-Za-z0-9._-]*) r_warn "  键名不对，没有动 / not a key name, left alone"; continue ;; esac
-            if [ "$r_f4" != - ]; then
-              r_tell "  $r_f2 $r_f3：原来有值，只能手动改回 / had a value before, to put back by hand"
+            # The person's own preferences: root does not write them. The line goes to the
+            # person's part of the script (restore_user_prefs_046), which runs as them after this.
+            case "$r_f1" in ''|*[!0123456789]*) r_warn "  账户号不对，没有动 / not an account number, left alone"; continue ;; esac
+            if [ "$r_f1" != "${SUDO_UID:-}" ]; then
+              r_warn "  另一个账户的偏好设置，留给那个账户 / another account's preferences, left to that account"
               continue
             fi
-            r_now="$(sudo -u "#$r_f1" defaults read "$r_f2" "$r_f3" 2>/dev/null </dev/null)" || r_now=''
-            if [ -z "$r_now" ] || ! r_b64_in "$r_now" "$r_f5"; then
-              r_tell "  $r_f2 $r_f3 后来被改过或已不在，保持现状 / was changed since or is gone, left as it is"
-            elif sudo -u "#$r_f1" defaults delete "$r_f2" "$r_f3" >/dev/null 2>&1 </dev/null; then
-              r_tell "  已删除 / removed: $r_f2 $r_f3"
-            else
-              r_left=1
-              r_warn "  没能删除 / could not remove: $r_f2 $r_f3"
+            if [ -z "$r_userprefs" ]; then
+              r_userprefs="$(mktemp "$r_root/private/var/tmp/zonecloak-userprefs.XXXXXX" 2>/dev/null </dev/null)" || r_userprefs=''
+              if [ -z "$r_userprefs" ] || ! chown "$r_f1" "$r_userprefs" >/dev/null 2>&1; then
+                [ -z "$r_userprefs" ] || rm -f -- "$r_userprefs" 2>/dev/null
+                r_userprefs=''
+                r_left=1
+                r_warn "  没能把浏览器策略交给你自己的部分去改回 / could not hand the browsers' policies to your own part"
+                continue
+              fi
             fi
+            printf '%s\t%s\t%s\t%s\t%s\n' "$r_f1" "$r_f2" "$r_f3" "$r_f4" "$r_f5" >>"$r_userprefs"
             ;;
           chrome-country)
             r_tell "  Chrome 记住的国家只记在记录里；Chrome 下次启动会自己重新写入 / Chrome's remembered country is only in the record; Chrome writes it again when it starts"
@@ -946,6 +990,7 @@ main() {
 
     # 4. This person's part.
     step "删除代理、状态目录和 App 自己的偏好设置 / Removing the agent, the state directory and the app's own preferences"
+    restore_user_prefs_046
     if exists "$agent_plist"; then
       if rm -f -- "$agent_plist" 2>/dev/null && ! exists "$agent_plist"; then
         tell "  已删除 / removed: $agent_plist"
