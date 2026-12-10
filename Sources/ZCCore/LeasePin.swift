@@ -14,8 +14,9 @@ import Foundation
 //
 // - DNS of the pinned service: the router itself when it answers a DNS query, else the servers
 //   DHCP gave (they then stay readable in the settings: the window says so and points at the VPN
-//   DNS fix). While the system DNS fix (`DNSFollow`) has the service, the DNS is its own; the
-//   two hand the original over as they go (`pinDNS`, `unpinDNS`).
+//   DNS fix). While the system DNS fix (`DNSFollow`) has the service, the DNS is its own; when
+//   its original is "automatic" the two hand the original over as they go (`dnsOfPin`,
+//   `restorePlan`), and servers the user set by hand stay its original, untouched.
 // - Renewal: before half the lease time has passed (`renewAfter`), the service goes back to DHCP,
 //   the lease is waited for (`renewLimit`) and pinned again. The record is readable during that
 //   moment.
@@ -29,7 +30,11 @@ import Foundation
 //   and the renewal is timed from when the lease was granted, so a pin never outlives its lease.
 // - Never left by hand: not wanted, protection off, the helper stopping (synchronously, before
 //   the system DNS fix's own restore), restore-all and the uninstaller put DHCP back, three-way: the
-//   service is put back only while it is set up as the helper set it.
+//   service is put back only while it is set up as the helper set it. A DNS that cannot be read
+//   does not keep it set up by hand: only the DNS waits for the next reading.
+// - The record names the service by its ID as well as its name: a service the user renames while
+//   pinned is still found (by its ID; for an entry without one, as the one service on its device
+//   set up as the pin), and the entry follows its new name.
 //
 // The addresses are the user's network's: no description here shows one, nor a service's name.
 
@@ -68,7 +73,7 @@ public struct LeasePinLease: Equatable, Sendable, CustomReflectable {
 
 /// One network service as read for a look.
 public struct LeasePinService: Equatable, Sendable, CustomReflectable {
-    /// networksetup's name for it.
+    /// networksetup's name for it (the user's to change).
     public var name: String
     public var device: String
     public var method: LeasePinMethod?
@@ -81,9 +86,12 @@ public struct LeasePinService: Equatable, Sendable, CustomReflectable {
     /// A digest of the router's hardware address (ARP), `nil` when not in the table.
     public var routerKey: String?
     public var dns: DNSSetting?
+    /// The service's ID in the network preferences (`SCNetworkServiceGetServiceID`): unlike its
+    /// name, it stays the same when the user renames the service. `nil` when not read.
+    public var id: String?
 
     public init(name: String, device: String, method: LeasePinMethod?, clientID: String? = nil, linkActive: Bool,
-                lease: LeasePinLease? = nil, routerKey: String? = nil, dns: DNSSetting?) {
+                lease: LeasePinLease? = nil, routerKey: String? = nil, dns: DNSSetting?, id: String? = nil) {
         self.name = name
         self.device = device
         self.method = method
@@ -92,6 +100,22 @@ public struct LeasePinService: Equatable, Sendable, CustomReflectable {
         self.lease = lease
         self.routerKey = routerKey
         self.dns = dns
+        self.id = id
+    }
+
+    public var customMirror: Mirror { Mirror(self, children: []) }
+}
+
+/// A service of the current set as listed for a look, before it is read: its ID, name and device.
+public struct LeasePinListing: Equatable, Sendable, CustomReflectable {
+    public var id: String
+    public var name: String
+    public var device: String
+
+    public init(id: String, name: String, device: String) {
+        self.id = id
+        self.name = name
+        self.device = device
     }
 
     public var customMirror: Mirror { Mirror(self, children: []) }
@@ -106,7 +130,11 @@ public struct LeasePinEntry: Equatable, Codable, Sendable, CustomStringConvertib
         case renewing
     }
 
+    /// The service's name, as networksetup takes it; follows a rename (`LeasePin.following`).
     public var service: String
+    /// The service's ID (`LeasePinService.id`), by which it is found after a rename; `nil` in an
+    /// entry recorded without one (it is learnt once the service is found by its name).
+    public var serviceID: String?
     public var device: String
     /// The network location the service is of (`DNSFollowEntry.location`).
     public var location: String?
@@ -130,8 +158,9 @@ public struct LeasePinEntry: Equatable, Codable, Sendable, CustomStringConvertib
 
     public init(service: String, device: String, location: String?, phase: Phase, address: String, mask: String, router: String,
                 clientID: String?, dnsOriginal: DNSSetting?, dnsOurs: DNSSetting?, routerKey: String?, pinnedAt: Timestamp,
-                renewAt: Timestamp, renewingSince: Timestamp? = nil) {
+                renewAt: Timestamp, renewingSince: Timestamp? = nil, serviceID: String? = nil) {
         self.service = service
+        self.serviceID = serviceID
         self.device = device
         self.location = location
         self.phase = phase
@@ -149,7 +178,7 @@ public struct LeasePinEntry: Equatable, Codable, Sendable, CustomStringConvertib
 
     private enum CodingKeys: String, CodingKey, CaseIterable {
         case service, device, location, phase, address, mask, router, clientID, dnsOriginal, dnsOurs, routerKey, pinnedAt, renewAt
-        case renewingSince
+        case renewingSince, serviceID
     }
 
     private static let knownKeys = Set(CodingKeys.allCases.map(\.rawValue))
@@ -159,6 +188,9 @@ public struct LeasePinEntry: Equatable, Codable, Sendable, CustomStringConvertib
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         service = try container.decode(String.self, forKey: .service)
+        // Read leniently: an entry without it (recorded before it was kept), or with one this
+        // version cannot use, is found by its name as before.
+        serviceID = ((try? container.decodeIfPresent(String.self, forKey: .serviceID)) ?? nil).flatMap { LeasePin.isServiceID($0) ? $0 : nil }
         device = try container.decode(String.self, forKey: .device)
         location = try container.decodeIfPresent(String.self, forKey: .location)
         phase = try container.decode(Phase.self, forKey: .phase)
@@ -194,6 +226,7 @@ public struct LeasePinEntry: Equatable, Codable, Sendable, CustomStringConvertib
         try container.encode(pinnedAt, forKey: .pinnedAt)
         try container.encode(renewAt, forKey: .renewAt)
         try container.encodeIfPresent(renewingSince, forKey: .renewingSince)
+        try container.encodeIfPresent(serviceID, forKey: .serviceID)
         try UnknownKeys.write(unknownFields, to: encoder, known: LeasePinEntry.knownKeys)
     }
 
@@ -308,7 +341,8 @@ public enum LeasePinWait: String, Equatable, Sendable, CaseIterable {
     case leaseTooShort
     /// The network location is not known, or the entry is another location's.
     case otherLocation
-    /// The entry's service is not listed (renamed or removed): kept on record.
+    /// The entry's service is not found (removed; or renamed, and neither its ID nor the pin's
+    /// setup on its device finds it: `LeasePin.listedIndex`, `fallbackIndex`): kept on record.
     case serviceMissing
     case laterVersion
     /// This network's router did not answer after a pin: not pinned again here.
@@ -371,18 +405,24 @@ public struct LeasePinRestore: Equatable, Sendable {
     /// The system DNS fix owns the DNS and its original is the pin's: it takes the pin's original
     /// over (`DNSFollowEntry.original` becomes this), and nothing is written.
     public var handBack: DNSSetting?
-    /// The service could not be read: nothing is written, and the entry stays on record.
+    /// The service, or its setup (method), could not be read: nothing is written, and the entry
+    /// stays on record.
     public var unreadable: Bool
+    /// Only the service's DNS could not be read: the service still goes back to DHCP when it is
+    /// set up as the helper set it (the pin's DNS works on either setup), no DNS is written, and
+    /// the entry stays on record until the DNS is read again (`settled`).
+    public var dnsUnread: Bool
     /// Settings found changed by somebody since (left as they are).
     public var conflicts: Int
 
     public init(setDHCP: Bool = false, clientID: String? = nil, dns: DNSSetting? = nil, handBack: DNSSetting? = nil,
-                unreadable: Bool = false, conflicts: Int = 0) {
+                unreadable: Bool = false, dnsUnread: Bool = false, conflicts: Int = 0) {
         self.setDHCP = setDHCP
         self.clientID = clientID
         self.dns = dns
         self.handBack = handBack
         self.unreadable = unreadable
+        self.dnsUnread = dnsUnread
         self.conflicts = conflicts
     }
 }
@@ -441,10 +481,14 @@ public enum LeasePin {
     }
 
     /// What a new pin records and writes of the DNS, with the system DNS fix as it stands:
-    /// - the DNS fix owns the service's DNS: the pin writes nothing; the DNS fix's original
-    ///   becomes the pin's DNS (`handOver`), which is what the service must have once the DNS fix
-    ///   puts its setting back while the service is pinned; the pin keeps the DNS fix's old
-    ///   original, to hand back when it unpins (`unpinDNS`);
+    /// - the DNS fix owns the service's DNS and its original is "automatic": the pin writes
+    ///   nothing; the DNS fix's original becomes the pin's DNS (`handOver`), which is what the
+    ///   service must have once the DNS fix puts its setting back while the service is pinned
+    ///   ("automatic" on a manual setup would be no DNS at all); the pin keeps the DNS fix's old
+    ///   original, to hand back when it unpins (`restorePlan`'s `handBack`);
+    /// - the DNS fix owns it and its original is servers the user set by hand: they work on the
+    ///   manual setup and are the user's: nothing is written, recorded or handed over, and the DNS
+    ///   fix keeps them as its original;
     /// - the DNS is the network's (none set by hand): the pin writes its DNS, its original is
     ///   "automatic";
     /// - servers set by hand: they work as they are, and are the user's: nothing is written or
@@ -452,6 +496,7 @@ public enum LeasePin {
     public static func dnsOfPin(current: DNSSetting?, follow: LeasePinFollow, pinDNS: DNSSetting)
         -> (original: DNSSetting?, ours: DNSSetting?, write: LeasePinDNS, handOver: DNSSetting?) {
         if follow.active, let original = follow.original {
+            guard original.normalized == .automatic else { return (nil, nil, .leave, nil) }
             return (original, pinDNS, .leave, pinDNS)
         }
         switch current {
@@ -500,7 +545,8 @@ public enum LeasePin {
         LeasePinEntry(service: service.name, device: service.device, location: input.location, phase: .pinned, address: lease.address,
                       mask: lease.mask, router: lease.router, clientID: service.clientID, dnsOriginal: nil, dnsOurs: nil,
                       routerKey: service.routerKey, pinnedAt: input.now,
-                      renewAt: renewAt(pinnedAt: input.now, leaseSeconds: lease.seconds, leaseStart: lease.start))
+                      renewAt: renewAt(pinnedAt: input.now, leaseSeconds: lease.seconds, leaseStart: lease.start),
+                      serviceID: service.id.flatMap { isServiceID($0) ? $0 : nil })
     }
 
     /// A pin decided by `decide` completed with its DNS, once the router was asked whether it
@@ -642,13 +688,52 @@ public enum LeasePin {
         memory.routerMissingSince = nil
     }
 
+    // MARK: Finding the pinned service
+
+    /// Whether a text can be a network service's ID as the record keeps it (it also goes into a
+    /// dynamic-store key, so no "/").
+    public static func isServiceID(_ text: String) -> Bool {
+        guard !text.isEmpty, text.utf8.count <= 128 else { return false }
+        return text.unicodeScalars.allSatisfy { scalar in
+            (scalar.isASCII && (CharacterSet.alphanumerics.contains(scalar))) || scalar == "-" || scalar == "_" || scalar == "."
+        }
+    }
+
+    /// The listed service the entry is of: the one with its ID (a rename keeps it), else the one
+    /// with its name. `nil`: neither is listed (then `fallbackIndex`).
+    public static func listedIndex(of entry: LeasePinEntry, in services: [LeasePinListing]) -> Int? {
+        if let id = entry.serviceID, let index = services.firstIndex(where: { $0.id == id }) { return index }
+        return services.firstIndex(where: { $0.name == entry.service })
+    }
+
+    /// When neither the entry's ID nor its name is listed (renamed, and recorded without an ID):
+    /// among the services read on the entry's device, the one set up exactly as the helper set it,
+    /// when there is exactly one. Two such: neither is known to be the pin's.
+    public static func fallbackIndex(of entry: LeasePinEntry, in read: [LeasePinService]) -> Int? {
+        let matches = read.indices.filter { read[$0].device == entry.device && read[$0].method == entry.pinnedMethod }
+        return matches.count == 1 ? matches[0] : nil
+    }
+
+    /// The entry with the name and the ID of the service found for it now, so the writes reach it
+    /// under the name the user gave it since and the next look finds it by ID; `nil` when nothing
+    /// changed (or nothing was found).
+    public static func following(_ entry: LeasePinEntry, found: LeasePinService?) -> LeasePinEntry? {
+        guard let found = found, !found.name.isEmpty else { return nil }
+        var next = entry
+        next.service = found.name
+        if let id = found.id, isServiceID(id) { next.serviceID = id }
+        return next == entry ? nil : next
+    }
+
     // MARK: Restore
 
     /// What putting the entry back takes, three-way: the service goes back to DHCP only while it
     /// is set up as the helper set it, and its DNS only while it holds the pin's DNS. While the
     /// system DNS fix owns the service's DNS and holds the pin's DNS as its original, the pin's
     /// original is handed back to it (`handBack`) and nothing is written: its own restore writes
-    /// it. `service`: the service as read now, `nil` when not listed or not readable.
+    /// it. `service`: the service as read now, `nil` when not listed or not readable. Only a
+    /// service or a method that cannot be read stops the restore (`unreadable`); a DNS that cannot
+    /// be read only leaves the DNS out (`dnsUnread`).
     public static func restorePlan(entry: LeasePinEntry, service: LeasePinService?, follow: LeasePinFollow) -> LeasePinRestore {
         guard let service = service, let method = service.method else { return LeasePinRestore(unreadable: true) }
         var out = LeasePinRestore(clientID: entry.clientID)
@@ -663,7 +748,7 @@ public enum LeasePin {
             return out
         }
         guard let found = service.dns else {
-            out.unreadable = true
+            out.dnsUnread = true
             return out
         }
         if found.normalized == ours.normalized {

@@ -533,6 +533,155 @@ final class LeasePinTests: XCTestCase {
         XCTAssertEqual(mixed.conflicts, 1)
     }
 
+    /// DNS the user set by hand stays theirs while the system DNS fix holds it: the hand-over is
+    /// only for an "automatic" original (which a manual setup would turn into no DNS at all). The
+    /// user's own servers work on the pin's manual setup, so the DNS fix keeps them as its
+    /// original, and the pin records and writes nothing of the DNS.
+    func testThePinLeavesTheUsersOwnServersHeldByTheSystemDNSFix() {
+        let follow = LeasePinFollow(active: true, original: .manual(["9.9.9.9"]))
+        let pin = firstPin(dns: .manual(["10.64.0.1"]), follow: follow)
+        XCTAssertNil(pin.handOver, "the DNS fix's original stays the user's own servers")
+        XCTAssertEqual(pin.write, .leave)
+        XCTAssertNil(pin.entry.dnsOurs, "the user's own DNS is not the pin's to own")
+        XCTAssertNil(pin.entry.dnsOriginal)
+        // Unpinned later: nothing of the DNS is written or handed back.
+        let plan = LeasePin.restorePlan(entry: pin.entry, service: pinnedService(pin.entry, dns: .manual(["10.64.0.1"])), follow: follow)
+        XCTAssertTrue(plan.setDHCP)
+        XCTAssertNil(plan.dns)
+        XCTAssertNil(plan.handBack)
+    }
+
+    /// A service read as exactly the helper's pin goes back to DHCP even when its DNS could not be
+    /// read (the stop reads with a 2-second timeout, and `-getdnsservers` is a separate run): the
+    /// pin's DNS works on either setup. The DNS step is skipped and the entry stays on record until
+    /// the DNS is read again. Only a service, or a method, that cannot be read stops the restore.
+    func testAServiceReadAsThePinGoesBackToDHCPWhenOnlyItsDNSCannotBeRead() {
+        let entry = firstPin().entry
+        var noDNS = pinnedService(entry)
+        noDNS.dns = nil
+        let stop = input(t0 + 60, entry: entry, pinned: noDNS, stopping: true)
+        XCTAssertEqual(LeasePin.decide(stop, memory: LeasePinMemory()).0, .restore(.helperStopping))
+        let plan = LeasePin.restorePlan(entry: entry, service: noDNS, follow: .none)
+        XCTAssertTrue(plan.setDHCP)
+        XCTAssertFalse(plan.unreadable, "only an unreadable service or method keeps the service set up by hand")
+        XCTAssertTrue(plan.dnsUnread)
+        XCTAssertNil(plan.dns, "no DNS is written that was not read")
+        XCTAssertEqual(plan.clientID, entry.clientID)
+        // After `-setdhcp`: DHCP again, no DNS to write; the entry stays while the DNS is unread or
+        // still the pin's, and goes once a reading shows it is not.
+        let back = LeasePinService(name: serviceName, device: "en0", method: .dhcp, linkActive: true, dns: nil)
+        let step = LeasePin.dnsStep(plan, after: back)
+        XCTAssertTrue(step.dhcpBack)
+        XCTAssertNil(step.dns)
+        XCTAssertFalse(LeasePin.settled(entry: entry, after: back, handedBack: false))
+        var stillOurs = back
+        stillOurs.dns = entry.dnsOurs
+        XCTAssertFalse(LeasePin.settled(entry: entry, after: stillOurs, handedBack: false))
+        // The next restore reads the DNS and puts the original back.
+        let next = LeasePin.restorePlan(entry: entry, service: stillOurs, follow: .none)
+        XCTAssertFalse(next.setDHCP)
+        XCTAssertEqual(next.dns, .automatic)
+        // An unreadable method is still unreadable.
+        var noMethod = noDNS
+        noMethod.method = nil
+        XCTAssertTrue(LeasePin.restorePlan(entry: entry, service: noMethod, follow: .none).unreadable)
+    }
+
+    // MARK: A service renamed while pinned
+
+    /// The entry records the service's ID (stable across a rename) and the service is found by it,
+    /// else by its name, else as the one service on the entry's device set up exactly as the pin.
+    /// The entry then follows the service's name, so every write reaches it.
+    func testARenamedServiceIsStillFoundAndPutBack() {
+        var service = dhcpService()
+        service.id = "8A5A1D2C-0000-4000-8000-00000000000A"
+        let (decision, _) = LeasePin.decide(input(t0, candidate: service), memory: LeasePinMemory())
+        guard case .pin(let entry, _, _) = LeasePin.withDNS(decision, service: service, routerAnswersDNS: true, follow: .none) else {
+            return XCTFail("expected a pin")
+        }
+        XCTAssertEqual(entry.serviceID, service.id, "the pin records the service's ID")
+
+        // Renamed: found by its ID, not by the name now taken by another service.
+        let listed = [LeasePinListing(id: "OTHER", name: serviceName, device: "en5"),
+                      LeasePinListing(id: "8A5A1D2C-0000-4000-8000-00000000000A", name: "Dock Ethernet", device: "en0")]
+        XCTAssertEqual(LeasePin.listedIndex(of: entry, in: listed), 1)
+        // Its ID gone: by its name.
+        XCTAssertEqual(LeasePin.listedIndex(of: entry, in: [LeasePinListing(id: "NEW", name: serviceName, device: "en0")]), 0)
+        // An entry recorded without an ID: by its name, and not found once renamed.
+        var noID = entry
+        noID.serviceID = nil
+        XCTAssertEqual(LeasePin.listedIndex(of: noID, in: listed), 0)
+        XCTAssertNil(LeasePin.listedIndex(of: noID, in: [LeasePinListing(id: "X", name: "Dock Ethernet", device: "en0")]))
+
+        // Neither listed: the one service on the entry's device set up exactly as the pin.
+        var renamed = pinnedService(noID)
+        renamed.name = "Dock Ethernet"
+        renamed.id = "X"
+        var other = dhcpService()
+        other.name = "Ethernet 2"
+        var elsewhere = pinnedService(noID)
+        elsewhere.name = "Thunderbolt"
+        elsewhere.device = "en7"
+        XCTAssertEqual(LeasePin.fallbackIndex(of: noID, in: [other, elsewhere, renamed]), 2)
+        XCTAssertNil(LeasePin.fallbackIndex(of: noID, in: [other, elsewhere]), "none set up as the pin on its device")
+        var twin = renamed
+        twin.name = "Dock Ethernet 2"
+        XCTAssertNil(LeasePin.fallbackIndex(of: noID, in: [renamed, twin]), "two such services: neither is known to be the pin")
+
+        // The entry follows the found service's name and learns its ID; the writes then use the
+        // new name, and the restore puts it back.
+        guard let following = LeasePin.following(noID, found: renamed) else { return XCTFail("the entry follows the rename") }
+        XCTAssertEqual(following.service, "Dock Ethernet")
+        XCTAssertEqual(following.serviceID, "X")
+        XCTAssertEqual(LeasePin.manualArguments(following)?[1], "Dock Ethernet")
+        XCTAssertNil(LeasePin.following(following, found: renamed), "nothing changed")
+        XCTAssertNil(LeasePin.following(following, found: nil))
+        let off = input(t0 + 60, entry: following, wanted: false, pinned: renamed)
+        XCTAssertEqual(LeasePin.decide(off, memory: LeasePinMemory()).0, .restore(.notWanted))
+        let plan = LeasePin.restorePlan(entry: following, service: renamed, follow: .none)
+        XCTAssertTrue(plan.setDHCP)
+        XCTAssertFalse(plan.unreadable)
+        XCTAssertEqual(LeasePin.dhcpArguments(service: following.service, clientID: plan.clientID), ["-setdhcp", "Dock Ethernet"])
+
+        // A renewal keeps the ID.
+        var renewing = entry
+        renewing.phase = .renewing
+        renewing.renewingSince = t0 + 1800
+        var renewedService = dhcpService(lease(3600, start: t0 + 1805), dns: .manual(["192.168.1.1"]))
+        renewedService.id = entry.serviceID
+        guard case .pin(let again, _, _) = LeasePin.decide(input(t0 + 1806, entry: renewing, pinned: renewedService),
+                                                          memory: LeasePinMemory()).0 else { return XCTFail("pinned again") }
+        XCTAssertEqual(again.serviceID, entry.serviceID)
+    }
+
+    /// The ID is a new, optional field of the record: an entry without it (or with one this
+    /// version cannot read) still reads, by its name; it is never printed.
+    func testTheServiceIDIsReadLenientlyAndNeverPrinted() throws {
+        var entry = firstPin().entry
+        entry.serviceID = "8A5A1D2C-0000-4000-8000-00000000000A"
+        let read = try JSONDecoder().decode(LeasePinEntry.self, from: JSONEncoder().encode(entry))
+        XCTAssertEqual(read, entry)
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(entry)) as? [String: Any])
+        object["serviceID"] = nil
+        let without = try JSONDecoder().decode(LeasePinEntry.self, from: JSONSerialization.data(withJSONObject: object))
+        XCTAssertNil(without.serviceID)
+        XCTAssertEqual(without.service, serviceName)
+        let encodedWithout = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(without)) as? [String: Any])
+        XCTAssertNil(encodedWithout["serviceID"], "written only when present")
+        for bad: Any in [7, "", "a/b", String(repeating: "A", count: 300)] {
+            object["serviceID"] = bad
+            let lenient = try JSONDecoder().decode(LeasePinEntry.self, from: JSONSerialization.data(withJSONObject: object))
+            XCTAssertNil(lenient.serviceID)
+            XCTAssertNil(lenient.unknownFields["serviceID"])
+        }
+        let text = "\(entry) " + String(reflecting: entry)
+        XCTAssertFalse(text.contains("8A5A1D2C"))
+        var service = dhcpService()
+        service.id = "8A5A1D2C-0000-4000-8000-00000000000A"
+        XCTAssertFalse(String(reflecting: service).contains("8A5A1D2C"))
+        XCTAssertFalse(String(reflecting: LeasePinListing(id: "8A5A1D2C", name: serviceName, device: "en0")).contains("8A5A1D2C"))
+    }
+
     // MARK: A helper restarted mid-way
 
     func testAHelperRestartedMidRenewalCarriesOnFromTheRecord() throws {
