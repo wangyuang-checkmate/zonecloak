@@ -297,6 +297,20 @@ except Exception:
 sys.exit(0 if eval(sys.argv[1]) else 1)' "$1"
 }
 
+# priv_smb_record_clear  "yes" when the helper's record holds no SMB original (neither
+# smbNetBIOSName nor smbServerDescription among its originals: with the generic name off, its own
+# restore is done and forgotten), "no" while one is there, "unreadable" when the record cannot be
+# read.
+priv_smb_record_clear() {
+  local status=0
+  priv_record_says "'smbNetBIOSName' not in o and 'smbServerDescription' not in o" || status=$?
+  case "$status" in
+    0) echo yes ;;
+    1) echo no ;;
+    *) echo unreadable ;;
+  esac
+}
+
 # priv_smb_expected KEY  What a take-back leaves of the SMB key (StopTakeBack, three-way): the
 # original the record holds for it ("absent" when it holds the key as not set), or, with no
 # original on record, the key as it reads now (nothing of it is the helper's to put back);
@@ -667,7 +681,7 @@ priv_smb_write() {
 # again: every check after this one counts on it.
 # [需核实: the spelling netbiosd derives by itself, when the helper finds its keys "ours" already]
 z3_priv_smb() {
-  local bad=0 with without back=false written=false recorded=false generic=false
+  local bad=0 with without back=false forgotten=false written=false recorded=false generic=false
   # The name fix as z3_fixes left it: the fixes to turn it off and on with.
   wait_status "s.get('fixes', {}).get('genericComputerName') == 'applied'" 60 priv-smb-names \
     || { echo "the generic computer name is not applied before the SMB check"; return 1; }
@@ -683,8 +697,17 @@ z3_priv_smb() {
   else
     echo "with the generic name off the computer name is not the field's again"; bad=1
   fi
-  # (2) Personal values, kept as they stand for a few readings (netbiosd done with the names).
+  # (2) Personal values, kept as they stand for a few readings: only once the helper's own restore
+  # with the fix off is done (no SMB original left on record: it writes the recorded originals
+  # back after the names, and forgets them), and netbiosd is done with the names.
   if [ "$back" = true ]; then
+    if lan_wait 60 yes priv_smb_record_clear; then
+      forgotten=true
+    else
+      echo "the helper's record still holds SMB originals 60 s after the generic name went off ($(priv_smb_record_clear)): its own restore is not done, and nothing is written"; bad=1
+    fi
+  fi
+  if [ "$forgotten" = true ]; then
     if ! priv_smb_settle stable; then
       echo "the SMB names did not settle within $priv_settle_limit s of the field's names put back"; bad=1
     elif priv_smb_write && priv_steady 10 5 ok priv_smb_as priv-smb-written-; then
@@ -715,7 +738,7 @@ z3_priv_smb() {
       echo "the helper's record does not hold the written SMB names as their originals ($(priv_smb_on_record_now)): 0.4.6's own SMB handling did not record them"; bad=1
     fi
   fi
-  z3_fact privSMB "phase=fixes" "namesBack:=$back" "written:=$written" "recorded:=$recorded" "generic:=$generic" \
+  z3_fact privSMB "phase=fixes" "namesBack:=$back" "originalsForgotten:=$forgotten" "written:=$written" "recorded:=$recorded" "generic:=$generic" \
     "netBIOSName=$(priv_smb_label NetBIOSName)" "serverDescription=$(priv_smb_label ServerDescription)"
   [ "$bad" -eq 0 ]
 }

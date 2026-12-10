@@ -5059,7 +5059,8 @@ class Z3PrivTests(unittest.TestCase):
         allowed = {"nb", "sd", "chrome", "firefox", "on", "off", "priv_policy_on", "gone", "rest", "recorded", "policy", "smb",
                    "before", "anchor", "back", "again", "word", "wired", "dropped", "passed", "refs_before", "refs_on",
                    "word_paused", "word_down", "word_back", "took", "word_revoked", "bad", "settled", "loaded", "priv_helper_lost",
-                   "held_back", "held", "kept", "restores", "smb_again", "booted", "written", "generic", "recorded_again"}
+                   "held_back", "held", "kept", "restores", "smb_again", "booted", "written", "generic", "recorded_again",
+                   "forgotten"}
         lines = self.priv.replace("\\\n", " ").splitlines()
         facts = [line for line in lines if re.match(r"\s*z3_fact ", line)]
         self.assertGreaterEqual(len(facts), 8)
@@ -5395,20 +5396,39 @@ PY
         self.assertIn('if [ -n "$priv_smb_on_record" ]; then', body)
         self.assertNotIn("released", body)
 
-    def exercise(self, mode="smb", keys=None, stuck=False, computer="MacBook Pro"):
+    def exercise(self, mode="smb", keys=None, stuck=False, computer="MacBook Pro", forget=None):
         """z3_priv_smb against the stand-in Mac as an update from 0.4.4 leaves it (the names and the
         keys the generic name's, nothing of the keys on record) and a stand-in helper: admin
         set-fixes without genericComputerName puts the field's computer name back (not with
         `stuck`); with it, the generic name, and per `mode` "smb" records each key that is not one
         of the generic name's as its original and writes its own forms (0.4.6), "netbiosd" records
         nothing and leaves the keys to a netbiosd that writes its own forms of the generic name (a
-        helper without SMB code), "none" records and writes nothing. Returns the output, the work
+        helper without SMB code), "none" records and writes nothing. With `forget` the record holds
+        SMB originals of an earlier fix-on, which the helper's own restore with the fix off forgets
+        `forget` seconds after the fix went off ("never": it never does). Every write of a key as
+        root is logged with the second it came at (world/writes). Returns the output, the work
         folder and the stand-in Mac."""
-        work, world = self.world(keys or self.NETBIOSD_FORMS, computer=computer,
-                                 originals={"computerName": {"value": "Jane Appleseed's MacBook Pro", "at": 1}}, written=False)
+        originals = {"computerName": {"value": "Jane Appleseed's MacBook Pro", "at": 1}}
+        if forget is not None:
+            originals.update({"smbNetBIOSName": {"value": "OLD-ORIGINAL", "at": 1},
+                              "smbServerDescription": {"value": "Old original", "at": 1}})
+        work, world = self.world(keys or self.NETBIOSD_FORMS, computer=computer, originals=originals, written=False)
         write(os.path.join(world, "mode"), mode)
         if stuck:
             write(os.path.join(world, "stuck"), "")
+        if forget not in (None, "never"):
+            write(os.path.join(world, "forget-after"), str(forget))
+        forget_fn = '''forget() {
+  [ -f "$world/forget-at" ] && [ "$(cat "$world/n" 2>/dev/null || echo 0)" -ge "$(cat "$world/forget-at")" ] || return 0
+  python3 - "$world/record.json" <<'PY'
+import json, sys
+record = json.load(open(sys.argv[1]))
+for key in ("smbNetBIOSName", "smbServerDescription"):
+    record["originals"].pop(key, None)
+json.dump(record, open(sys.argv[1], "w"))
+PY
+  rm -f "$world/forget-at"
+}'''
         helper_on = '''helper_on() {
   python3 - "$world" <<'PY'
 import json, os, sys
@@ -5431,18 +5451,21 @@ PY
             'work="%s"' % work, 'world="%s"' % world, 'data="%s"' % work, 'priv_record="$world/record.json"', "priv_smb_domain=smb",
             "field_computer=\"Jane Appleseed's MacBook Pro\"", "priv_settle_seconds=15", "priv_settle_limit=45", helper_on,
             re.search(r"(?m)^priv_smb_personal_description=.*$", self.priv).group(0),
-            'helper_off() { [ -f "$world/stuck" ] || printf "%s\\n" "$field_computer" >"$world/computer"; }',
+            'helper_off() { [ -f "$world/stuck" ] || printf "%s\\n" "$field_computer" >"$world/computer"; '
+            '[ ! -f "$world/forget-after" ] || echo $(( $(cat "$world/n" 2>/dev/null || echo 0) + $(cat "$world/forget-after") )) >"$world/forget-at"; }',
+            forget_fn,
             'set_fixes() { echo "$*" >>"$world/set"; case " $* " in *" genericComputerName "*) helper_on ;; *) helper_off ;; esac; }',
             'lan_fixes_with() { echo "locationServicesOff genericComputerName"; }', 'lan_fixes_without() { echo "locationServicesOff"; }',
             'wait_status() { :; }',
-            'sudo() { [ "$1" = -n ] && shift; case "$1 $2" in "cat "*) cat "$2" ;; '
-            '"/usr/bin/defaults write") [ "$3" = smb ] && [ "$5" = -string ] && printf "value:%s\\n" "$6" >"$world/smb-$4" ;; '
+            'sudo() { [ "$1" = -n ] && shift; case "$1 $2" in "cat "*) forget; cat "$2" ;; '
+            '"/usr/bin/defaults write") [ "$3" = smb ] && [ "$5" = -string ] && printf "value:%s\\n" "$6" >"$world/smb-$4" '
+            '&& echo "$(cat "$world/n" 2>/dev/null || echo 0) $4" >>"$world/writes" ;; '
             '"/usr/bin/defaults delete") rm -f "$world/smb-$4" ;; *) return 1 ;; esac; }',
             self.lan_wait(),
         )
         names = ("priv_netbios_form", "priv_smb_both", "priv_smb_form", "priv_smb_follows_field", "priv_smb_settle", "priv_names_field",
                  "priv_smb_write", "priv_steady", "priv_smb_as", "priv_smb_label", "priv_smb_generic_ok", "priv_smb_during_save",
-                 "priv_smb_on_record_now", "priv_smb_put_back", "z3_priv_smb")
+                 "priv_smb_on_record_now", "priv_smb_put_back", "priv_record_says", "priv_smb_record_clear", "z3_priv_smb")
         out = self.bash(*stubs + tuple(self.function(self.priv, name) for name in names) +
                         ('priv_smb_saved=""; priv_smb_written=""; priv_smb_on_record=""',
                          'z3_priv_smb; echo "RC=$?"; echo "SAVED=$priv_smb_saved WRITTEN=$priv_smb_written ONRECORD=$priv_smb_on_record"',
@@ -5455,7 +5478,7 @@ PY
         out, work, world = self.exercise()
         self.assertIn("RC=0", out, out)
         self.assertIn("SAVED=1 WRITTEN=1 ONRECORD=1", out)
-        self.assertIn("FACT privSMB phase=fixes namesBack:=true written:=true recorded:=true generic:=true "
+        self.assertIn("FACT privSMB phase=fixes namesBack:=true originalsForgotten:=true written:=true recorded:=true generic:=true "
                       "netBIOSName=helperForm serverDescription=helperForm", out)
         # Off first, then on again: the generic name wanted again at the end.
         calls = read(os.path.join(world, "set")).splitlines()
@@ -5498,7 +5521,7 @@ PY
         out, work, world = self.exercise(stuck=True)
         self.assertIn("RC=1", out)
         self.assertIn("with the generic name off the computer name is not the field's again", out)
-        self.assertIn("namesBack:=false written:=false", out)
+        self.assertIn("namesBack:=false originalsForgotten:=false written:=false", out)
         self.assertEqual(read(os.path.join(world, "set")).splitlines()[-1], "locationServicesOff genericComputerName")
         self.assertFalse(os.path.exists(os.path.join(work, "priv-smb-written-NetBIOSName")))
         self.assertIn("SAVED= WRITTEN=", out)
@@ -5506,6 +5529,41 @@ PY
         off = body.index('set_fixes $without || { echo "the fixes could not be chosen"; return 1; }\n')
         after = body[body.index("\n", off):body.index("set_fixes $with ")]
         self.assertNotIn("return", after, "no way out between the fix off and on again")
+
+    def test_the_personal_names_are_written_only_once_the_helpers_own_restore_is_done(self):
+        # With SMB originals on record, the fix off has the helper write them back after the names
+        # and forget them: a value written before that would be overwritten, or taken for the
+        # helper's. The check waits (60 s at most) until the record holds none, then settles.
+        out, work, world = self.exercise(forget=20)
+        self.assertIn("RC=0", out, out)
+        self.assertIn("originalsForgotten:=true written:=true recorded:=true", out)
+        # The check's own two writes (the clean-up's put-back after it writes too).
+        writes = read(os.path.join(world, "writes")).split()[:4]
+        self.assertEqual(writes[1::2], ["NetBIOSName", "ServerDescription"])
+        # Written after the forgetting (second 20) and netbiosd's settle after it.
+        self.assertTrue(all(int(at) > 20 + 10 for at in writes[0::2]), writes)
+        # Never forgotten: nothing written, said so, and the fix on again all the same.
+        out, work, world = self.exercise(forget="never")
+        self.assertIn("RC=1", out)
+        self.assertIn("the helper's record still holds SMB originals 60 s after the generic name went off (no)", out)
+        self.assertIn("namesBack:=true originalsForgotten:=false written:=false", out)
+        self.assertFalse(os.path.exists(os.path.join(world, "writes")))
+        self.assertEqual(read(os.path.join(world, "set")).splitlines()[-1], "locationServicesOff genericComputerName")
+        # Nothing on record from the start (an update from 0.4.4): written without waiting.
+        out, work, world = self.exercise()
+        self.assertTrue(all(int(at) < 20 for at in read(os.path.join(world, "writes")).split()[:4][0::2]))
+        # The order in the check itself: the record, then netbiosd's settle, then the write.
+        body = self.function(self.priv, "z3_priv_smb")
+        self.assertLess(body.index("lan_wait 60 yes priv_smb_record_clear"), body.index("priv_smb_settle stable"))
+        self.assertLess(body.index("priv_smb_settle stable"), body.index("priv_smb_write"))
+        clear = self.function(self.priv, "priv_smb_record_clear")
+        record = os.path.join(self.scratch(), "record.json")
+        for text, want in (('{"originals": {"computerName": {"value": "x", "at": 1}}}', "yes"),
+                           ('{"originals": {"smbNetBIOSName": {"value": "x", "at": 1}}}', "no"),
+                           ('{"originals": {"smbServerDescription": {"at": 1}}}', "no"), ("not json", "unreadable")):
+            write(record, text)
+            self.assertEqual(self.bash('priv_record="%s"' % record, 'sudo() { [ "$1" = -n ] && shift; "$@"; }',
+                                       self.function(self.priv, "priv_record_says"), clear, "priv_smb_record_clear").strip(), want, text)
 
     def test_the_smb_keys_are_put_back_as_they_were_before_they_were_written(self):
         # A key that was not set before the write is deleted again; one that was is written back;
