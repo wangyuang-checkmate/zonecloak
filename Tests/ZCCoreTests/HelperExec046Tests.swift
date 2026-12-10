@@ -204,4 +204,33 @@ final class HelperExec046Tests: XCTestCase {
         let empty = HelperExec046.policyValues(domains: ["com.google.Chrome": [:]])
         XCTAssertEqual(empty[BrowserPolicy.Key(domain: "com.google.Chrome", key: "WebRtcIPHandling")], .absent)
     }
+
+    // MARK: - The browser-prefs subcommand as the user
+
+    func testTheSubcommandRunsAsTheOwnerWithTheUsersHome() {
+        XCTAssertEqual(HelperExec046.browserPrefsArguments(action: .readChromeCountry, owner: "anna"),
+                       ["-H", "-u", "anna", HelperNames.appExecutable, "browser-prefs", "chrome-country-read"])
+        XCTAssertNil(HelperExec046.browserPrefsArguments(action: .readChromeCountry, owner: "root"))
+        XCTAssertNil(HelperExec046.browserPrefsArguments(action: .removeChromeCountry, owner: "-u"), "never an option")
+    }
+
+    func testTheSubcommandsAnswerIsReadWithinItsBound() {
+        let answer = BrowserPrefsResponse(outcome: .done, values: [:], restored: [])
+        let text = String(decoding: answer.encoded(), as: UTF8.self)
+        XCTAssertEqual(HelperExec046.browserPrefsResponse(output: text), answer)
+        XCTAssertEqual(HelperExec046.browserPrefsResponse(output: text + "\n"), answer, "one newline after it")
+        XCTAssertNil(HelperExec046.browserPrefsResponse(output: ""))
+        XCTAssertNil(HelperExec046.browserPrefsResponse(output: text + String(repeating: " ", count: BrowserPrefs.maxResponseBytes)))
+        XCTAssertNil(HelperExec046.browserPrefsResponse(output: "garbage"))
+    }
+
+    func testChromeRunsOnlyAsTheOwnersOwnProcess() {
+        let chrome = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+        XCTAssertEqual(HelperExec046.chromeRunning(processes: [(uid: 501, path: chrome)], owner: 501), true)
+        XCTAssertEqual(HelperExec046.chromeRunning(processes: [(uid: 502, path: chrome), (uid: 501, path: "/bin/zsh")], owner: 501), false,
+                       "another user's Chrome writes another Local State")
+        XCTAssertNil(HelperExec046.chromeRunning(processes: nil, owner: 501), "no process table: not known")
+        XCTAssertEqual(HelperExec046.chromeRunning(processes: [(uid: 501, path: nil)], owner: 501),
+                       BrowserPrefs.chromeRunning(processPaths: [nil]), "a path that cannot be read counts as BrowserPrefs says")
+    }
 }

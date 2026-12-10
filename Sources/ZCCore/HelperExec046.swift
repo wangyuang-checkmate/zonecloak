@@ -152,6 +152,33 @@ public enum HelperExec046 {
         }
         return out
     }
+
+    // MARK: The browser-prefs subcommand
+
+    /// `sudo` arguments that run the app's hidden subcommand (`BrowserPrefsAction`) as the owner,
+    /// with HOME set to the owner's (`-H`): it edits a file of the user's, as the user. `nil` for
+    /// an owner that is no plain account name (root among them).
+    public static func browserPrefsArguments(action: BrowserPrefsAction, owner: String) -> [String]? {
+        guard BrowserPolicy.isAccountName(owner) else { return nil }
+        return ["-H", "-u", owner, HelperNames.appExecutable] + action.arguments
+    }
+
+    /// The subcommand's answer as it printed it (with or without one newline after it); `nil` for
+    /// anything else, or more than `BrowserPrefs.maxResponseBytes`.
+    public static func browserPrefsResponse(output: String) -> BrowserPrefsResponse? {
+        var bytes = Array(output.utf8)
+        guard bytes.count <= BrowserPrefs.maxResponseBytes + 1 else { return nil }
+        if bytes.last == UInt8(ascii: "\n") { bytes.removeLast() }
+        return BrowserPrefsResponse(decoding: bytes)
+    }
+
+    /// Whether Chrome runs as the owner (`BrowserPrefs.chromeRunning` over the paths of the
+    /// owner's processes only: another user's Chrome writes another Local State). `nil` when the
+    /// process table could not be read.
+    public static func chromeRunning(processes: [(uid: UInt32, path: String?)]?, owner: UInt32) -> Bool? {
+        guard let processes = processes else { return nil }
+        return BrowserPrefs.chromeRunning(processPaths: processes.filter { $0.uid == owner }.map(\.path))
+    }
 }
 
 extension HelperFixes {
