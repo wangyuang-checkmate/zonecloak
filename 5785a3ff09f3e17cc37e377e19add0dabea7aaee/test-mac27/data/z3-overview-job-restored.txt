@@ -1,0 +1,47 @@
+[Overview (1)] | Apps | Time Zone | Privacy Check | Settings
+# Overview
+
+~ paused: Protected Apps Are Paused
+  Your VPN location hasn't been verified yet. Apps resume where they left off once the issues below are fixed.
+
+## Issues
+! Turn On TUN Mode
+  Traffic isn't going through the VPN.
+  (i) In your VPN client, turn on TUN mode (sometimes called enhanced mode) so every app uses the VPN.
+New privacy fixes are available
+  ZoneCloak can now hide what your local network hands out, stop apps from asking your router for your public address, and use a neutral time server.
+  [Turn On…] [Not Now]
+[Turn Off Protection…]
+
+## Connection
+VPN location: Waiting for the issues above
+VPN client: Not recognized
+Time zone: Follows VPN location
+> Details
+  State: Waiting for the issues above
+  Mode: Can't be read
+  DNS mode: Unknown
+
+Privacy Fixes · 5 of 6 applied ›
+  [Applied] Location Services off
+    Apps can't ask where your Mac is. Find My can't locate it either.
+  [Applied] Stored city removed
+    Apps can no longer read the city macOS stored.
+  [Applied] Generic computer name
+    Your computer name and host names show the model, not your name.
+  [Pending] IPv6 off on Wi‑Fi and Ethernet
+    Applied only while Wi‑Fi or Ethernet has a public IPv6 address from your provider and the network has IPv4. That isn't the case now.
+  [Applied] Region format follows VPN location
+    Number and date formats, units, the first day of the week and the region of your preferred languages follow your VPN location's country. Your language doesn't change.
+  [Applied] Wi‑Fi name hidden from ipconfig
+    ipconfig doesn't show the name of your Wi‑Fi network.
+  [Off] System DNS follows the VPN  [Turn On…]
+    When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Hide what your local network hands out  [Turn On…]
+    When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
+  [Off] Block apps from asking the router for your public address  [Turn On…]
+    When on, apps on your Mac can't ask your router for your public address outside the VPN. Turning it on requires an administrator password.
+  [Off] Use a neutral time server  [Turn On…]
+    When on, a regional network time server is replaced with Apple's general one. Turning it on requires an administrator password.
+  [Off] Mac's region follows the VPN  [Turn On…]
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.

@@ -1,0 +1,5 @@
+the helper's status did not come to say: s.get('fixes', {}).get('routerAddressQueriesBlocked') == 'applied' (within 60 s; last answer in data/z3-status-lan-router-on.json)
+a fresh install's router block is not in effect
+the anchor holds no rule
+datagrams left with the block on (NAT-PMP, PCP, SSDP): 3 3 0
+not checkable: tcpdump did not see every kind with the block off: 3 3 0
