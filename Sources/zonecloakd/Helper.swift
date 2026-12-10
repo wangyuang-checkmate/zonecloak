@@ -585,6 +585,8 @@ final class Helper {
     /// go on first: the DNS restore runs tools, and launchd waits for the end only so long.
     func stop() {
         dispatchPrecondition(condition: .onQueue(core))
+        // The stop's clock (`StopTakeBack.budget`): monotonic, from the handling of SIGTERM.
+        let stopStart = DispatchTime.now().uptimeNanoseconds
         if mode == .daemon, !HelperUpdate.thawsOnStop(marker: Helper.readUpdateMarker(), now: now) {
             log.write("stopped while an update is under way: the frozen processes stay on record for the new helper")
         } else {
@@ -598,7 +600,7 @@ final class Helper {
         // 0.4.6: the tunnel guard's anchor is flushed at every stop; the changes only 0.4.6 can
         // undo go back unless the Mac shuts down or an update to 0.4.6 or later is under way
         // (`StopTakeBack`, `Fixes046.swift`).
-        takeBackOnStop046()
+        takeBackOnStop046(since: stopStart)
         saveRecord()
         saveFixes()
         log.write("stop")

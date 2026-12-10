@@ -229,6 +229,16 @@ extension Helper {
             saveRecord()
             considerLeasePin("an administrator asked for a renewal")
             completion(true, "renewal started")
+        case .pauseTunnelGuard(let minutes):
+            // 0.4.6, for CI: the window's request, as root (`perform`, the same code the agent's
+            // request reaches). Labels only: the helper's log has the reasons.
+            guard let request = command.adminRequest else { completion(false, "refused"); return }
+            perform(request) { ok in
+                completion(ok, ok ? (minutes == 0 ? "tunnel guard pause ended" : "tunnel guard paused") : "refused (see the helper's log)")
+            }
+        case .resetBrowserCountry:
+            guard let request = command.adminRequest else { completion(false, "refused"); return }
+            perform(request) { ok in completion(ok, ok ? "browser country reset" : "refused (see the helper's log)") }
         case .thaw:
             // `AdminCLI.thaw` handles it without a helper; a running helper never lets the apps go
             // on behind its own lock (`HelperUpdate.adminThaw`).

@@ -49,10 +49,11 @@ extension FixReading {
         if extras.routerAdvertised, let services = facts.networkServices { facts.networkServices = withRouterAdvertisements(services) }
     }
 
-    /// Wi-Fi alone, for its own looks (`considerWiFiPower`) and the stop.
-    static func wifiFacts() -> FixFacts {
+    /// Wi-Fi alone, for its own looks (`considerWiFiPower`) and the stop (with the stop's
+    /// `timeout` for each tool, `StopTakeBack.timeout`).
+    static func wifiFacts(timeout: Double = 20) -> FixFacts {
         var facts = FixFacts(uplinkHasIPv4: false)
-        let wifi = wifiReading()
+        let wifi = wifiReading(timeout: timeout)
         facts.wifiPower = wifi.power
         facts.wiredUplink = wifi.wired
         return facts
@@ -114,11 +115,11 @@ extension FixReading {
     /// user's, and the user-level values of the keys it writes, read as the owner
     /// (`defaults export`, HOME the owner's). The mode is strict: the helper has no word of the
     /// user's on a TUN client.
-    static func browserPolicies(owner: String, home: String) -> FixFacts.BrowserPolicies {
+    static func browserPolicies(owner: String, home: String, timeout: Double = 20) -> FixFacts.BrowserPolicies {
         var installed: Set<HardenedBrowser> = []
         for browser in BrowserPolicy.browsers where isInstalled(browser, home: home) { installed.insert(browser) }
         var domains: [String: [String: PlistValue]?] = [:]
-        for domain in Set(BrowserPolicy.keysToRead.map(\.domain)) { domains[domain] = exportDomain(domain, owner: owner) }
+        for domain in Set(BrowserPolicy.keysToRead.map(\.domain)) { domains[domain] = exportDomain(domain, owner: owner, timeout: timeout) }
         return FixFacts.BrowserPolicies(installed: installed, firefoxLayers: firefoxLayers(owner: owner),
                                         values: HelperExec046.policyValues(domains: domains), mode: .strict)
     }
@@ -141,9 +142,9 @@ extension FixReading {
     /// data): nothing of the domain is then taken for absent. A domain that does not exist is
     /// empty. [需核实: `defaults export` of a domain that does not exist; where it fails, `defaults
     /// read` saying "does not exist" is taken for an empty one]
-    static func exportDomain(_ domain: String, owner: String) -> [String: PlistValue]? {
+    static func exportDomain(_ domain: String, owner: String, timeout: Double = 20) -> [String: PlistValue]? {
         guard let arguments = HelperExec046.exportArguments(domain: domain, owner: owner) else { return nil }
-        let exported = Runner.run("/usr/bin/sudo", arguments, timeout: 20)
+        let exported = Runner.run("/usr/bin/sudo", arguments, timeout: timeout)
         if exported.succeeded, let data = exported.output.data(using: .utf8),
            let object = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil),
            let dictionary = object as? [String: Any] {
@@ -155,7 +156,7 @@ extension FixReading {
             }
             return out
         }
-        let read = Runner.run("/usr/bin/sudo", ["-H", "-u", owner, "/usr/bin/defaults", "read", domain], timeout: 20)
+        let read = Runner.run("/usr/bin/sudo", ["-H", "-u", owner, "/usr/bin/defaults", "read", domain], timeout: timeout)
         if !read.timedOut, read.status > 0, read.errors.contains("does not exist") { return [:] }
         return nil
     }
@@ -239,10 +240,27 @@ enum PlistConvert {
 /// The app's hidden `browser-prefs` subcommand, run as the owner (Chrome's Local State is a file
 /// of the user's: root never edits it).
 enum BrowserPrefsCall {
-    /// Whether Chrome runs as the owner (`HelperExec046.chromeRunning`); `nil` when not known.
+    /// Whether Chrome runs as the owner (`HelperExec046.chromeRunning`); `nil` when not known. A
+    /// process whose path cannot be read because it is gone by now, or a zombie (it runs nothing:
+    /// `ProcessTable.runState`), is left out, as the app's `browser-prefs` leaves it out: one that
+    /// vanished never blocks the reset or its restore. A live one whose path cannot be read might
+    /// be Chrome.
     static func chromeRunning(owner: uid_t) -> Bool? {
         guard let table = ProcessTable.list() else { return nil }
-        let processes = table.filter { $0.uid == owner }.map { (uid: UInt32($0.uid), path: ProcessTable.path($0.pid)) }
+        let processes = table.filter { $0.uid == owner }.map { process -> (uid: UInt32, path: String?, gone: Bool) in
+            let path = ProcessTable.path(process.pid)
+            var gone = false
+            if path == nil {
+                if let state = ProcessTable.runState(process.pid) {
+                    // Another process under the same pid since the table: the one listed is gone.
+                    let reused = process.start.isFinite && state.start != process.start
+                    gone = state.status == ProcessTable.zombie || reused
+                } else {
+                    gone = true
+                }
+            }
+            return (uid: UInt32(process.uid), path: path, gone: gone)
+        }
         return HelperExec046.chromeRunning(processes: processes, owner: UInt32(owner))
     }
 
@@ -556,8 +574,14 @@ extension Helper {
     /// shuts down or an update to 0.4.6 or later is under way (`StopTakeBack.items`), what only
     /// 0.4.6 knows how to undo goes back, three-way: an older helper that starts next would never
     /// undo it. The fixes stay wanted: the next 0.4.6 start applies them again. Wi-Fi never comes
-    /// back on at a shutdown. Short time limits: launchd waits for the end only so long.
-    func takeBackOnStop046() {
+    /// back on at a shutdown.
+    ///
+    /// Time: launchd waits for the end only so long. `since` is the stop's start (monotonic
+    /// nanoseconds, `stop`); before each item `StopTakeBack.timeout(elapsed:)` gives the time limit
+    /// of every tool it runs, readers included, or `nil` once the budget is spent: that item and
+    /// every one after it are skipped, their entries stay on record (the next start, or
+    /// `restore-all`, has them), and the log names the skipped items by label.
+    func takeBackOnStop046(since: UInt64) {
         dispatchPrecondition(condition: .onQueue(core))
         guard mode == .daemon else { return }
         flushTunnelGuardOnStop()
@@ -566,19 +590,28 @@ extension Helper {
         let items = StopTakeBack.items(marker: fresh, willShutdown: Helper.willShutdown())
         guard items.count > 1 else { return }
         var back: [String] = []
-        if items.contains(.wifiPower), !record.originals.wifiPower.isEmpty {
-            let result = takeBack046(fixes: [.wifiOffWhileProtected], only: Helper.isWiFiTarget, owner: nil, inline: true, timeout: 5) {
-                FixReading.wifiFacts()
+        var skipped: [String] = []
+        // The time limit for the next item, or `nil` (and the label noted) once the budget is spent.
+        func limit(_ label: String) -> Double? {
+            if !skipped.isEmpty { skipped.append(label); return nil }
+            let tick = DispatchTime.now().uptimeNanoseconds
+            let elapsed = tick > since ? Double(tick - since) / 1_000_000_000 : 0
+            guard let t = StopTakeBack.timeout(elapsed: elapsed) else { skipped.append(label); return nil }
+            return t
+        }
+        if items.contains(.wifiPower), !record.originals.wifiPower.isEmpty, let t = limit("wifi") {
+            let result = takeBack046(fixes: [.wifiOffWhileProtected], only: Helper.isWiFiTarget, owner: nil, inline: true, timeout: t) {
+                FixReading.wifiFacts(timeout: t)
             }
             back.append("wifi \(result.done)/\(result.done + result.left)")
         }
-        if items.contains(.smbNames), record.originals.smbNetBIOSName != nil || record.originals.smbServerDescription != nil {
+        if items.contains(.smbNames), record.originals.smbNetBIOSName != nil || record.originals.smbServerDescription != nil, let t = limit("smb") {
             // The generic name says which values are the helper's: only from a reading already
             // made (system_profiler is too slow for a stop). Without it they stay on record.
             if case .some(let family) = FixReading.knownModelFamily() {
-                let result = takeBack046(fixes: [.genericComputerName], only: Helper.isSMBTarget, owner: nil, inline: true, timeout: 5) {
+                let result = takeBack046(fixes: [.genericComputerName], only: Helper.isSMBTarget, owner: nil, inline: true, timeout: t) {
                     var facts = FixFacts(uplinkHasIPv4: false, modelFamily: family)
-                    facts.smbNames = FixReading.smbNames(timeout: 5)
+                    facts.smbNames = FixReading.smbNames(timeout: t)
                     return facts
                 }
                 back.append("smb \(result.done)/\(result.done + result.left)")
@@ -586,19 +619,21 @@ extension Helper {
                 back.append("smb not read")
             }
         }
-        if items.contains(.browserPolicies), !record.originals.browserPolicies.isEmpty, let name = Helper.accountName(of: owner) {
+        if items.contains(.browserPolicies), !record.originals.browserPolicies.isEmpty, let name = Helper.accountName(of: owner),
+           let t = limit("browser policies") {
             let home = ownerHome
-            let result = takeBack046(fixes: [.browserWebRTCPolicy], only: Helper.isBrowserPolicyTarget, owner: name, inline: true, timeout: 5) {
+            let result = takeBack046(fixes: [.browserWebRTCPolicy], only: Helper.isBrowserPolicyTarget, owner: name, inline: true, timeout: t) {
                 var facts = FixFacts(uplinkHasIPv4: false)
-                facts.browserPolicies = FixReading.browserPolicies(owner: name, home: home)
+                facts.browserPolicies = FixReading.browserPolicies(owner: name, home: home, timeout: t)
                 return facts
             }
             back.append("browser policies \(result.done)/\(result.done + result.left)")
         }
-        if items.contains(.browserCountry), record.originals.browserCountry != nil {
-            back.append(restoreChromeCountry(inline: true, timeout: 5) ? "chrome country back" : "chrome country kept")
+        if items.contains(.browserCountry), record.originals.browserCountry != nil, let t = limit("chrome country") {
+            back.append(restoreChromeCountry(inline: true, timeout: t) ? "chrome country back" : "chrome country kept")
         }
         if !back.isEmpty { log.write("stop: 0.4.6's changes taken back: " + back.joined(separator: ", ")) }
+        if !skipped.isEmpty { log.write("stop: out of time, kept on record: " + skipped.joined(separator: ", ")) }
     }
 
     /// For the restore of everything, on the fixes queue, after no fix is wanted any more: the
@@ -621,12 +656,12 @@ extension Helper {
 
     /// After every save of the record: the undo list (`HelperExec046.undoText`) next to it, root
     /// 0600, written in one rename without following a link (`RootFiles.write`); removed when it
-    /// has no line. The SMB lines need the generic name: until a reading of the fixes gave it,
-    /// a list with SMB originals on record is left as it is. A failure is logged and does not
-    /// fail the save.
+    /// has no line. The SMB lines need the generic name: until a reading of the fixes gave it
+    /// (`runFixes`, `restoreFixes`, which write the list again as soon as they have it), the list
+    /// holds every other line and no SMB line (`UndoList.lines` with no generic name). A failure
+    /// is logged and does not fail the save. Wherever the record is touched (the core queue).
     func writeUndoList() {
         let originals = record.originals
-        if undoGeneric == nil, originals.smbNetBIOSName != nil || originals.smbServerDescription != nil { return }
         let text = HelperExec046.undoText(originals: originals, generic: undoGeneric, owner: owner == 0 ? nil : Int(owner))
         if let last = lastUndoText, last == text { return }
         let path = HelperNames.dataDirectory + "/undo-0.4.6.txt"
