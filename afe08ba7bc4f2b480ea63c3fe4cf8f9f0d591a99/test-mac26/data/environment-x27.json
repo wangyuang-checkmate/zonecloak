@@ -1,0 +1,94 @@
+{
+  "items" : [
+    {
+      "advice" : "Turn on TUN mode in your VPN client so every app's traffic goes through the VPN.",
+      "id" : "vpn",
+      "text" : "VPN: Traffic to the internet goes through Wi‑Fi or Ethernet, and no system proxy is set. Every app uses your real network. A router that proxies for your Mac can't be seen from here.",
+      "verdict" : "problem"
+    },
+    {
+      "id" : "ipv6",
+      "text" : "IPv6: There's no IPv6 route to the internet, so no IPv6 traffic can bypass the VPN.",
+      "verdict" : "good"
+    },
+    {
+      "id" : "ipv6Address",
+      "text" : "IPv6 address: No interface outside the tunnel has a public IPv6 address.",
+      "verdict" : "good"
+    },
+    {
+      "advice" : "Turn on TUN mode in your VPN client so every app's traffic goes through the VPN.",
+      "id" : "dns",
+      "text" : "DNS: At least one DNS server is reached through Wi‑Fi or Ethernet, outside the VPN. That server, usually your provider or router, sees the sites you look up. A DNS leak test on the web sees it too.",
+      "verdict" : "problem"
+    },
+    {
+      "advice" : "Once your VPN location is verified, ZoneCloak Helper sets the time zone to match it. Overview shows what it's waiting for.",
+      "id" : "zone",
+      "text" : "Time zone: ZoneCloak hasn't set a time zone for your VPN location yet, so there's nothing to compare.",
+      "verdict" : "info"
+    },
+    {
+      "advice" : "ZoneCloak Helper removes the stored city, one of the Privacy Fixes on Overview. If this stays after that, turn off Set time zone automatically, choose a city in your VPN location as Closest City, then check again.\nSystem Settings > General > Date & Time",
+      "id" : "city",
+      "text" : "Selected city: The city macOS stored isn't in the time zone apps should see. Apps can read the city and its coordinates without asking.",
+      "verdict" : "problem"
+    },
+    {
+      "id" : "location",
+      "text" : "Location Services: Off.",
+      "verdict" : "good"
+    },
+    {
+      "id" : "automaticZone",
+      "text" : "Automatic time zone: With Location Services off, it can't change the time zone.",
+      "verdict" : "good"
+    },
+    {
+      "id" : "computerName",
+      "text" : "Computer name: No person's name was found in it.",
+      "verdict" : "good"
+    },
+    {
+      "id" : "sip",
+      "text" : "System Integrity Protection: Off.",
+      "verdict" : "info"
+    },
+    {
+      "advice" : "Any app can read it from your Mac's hardware information, and Apple may use it for features limited to some regions. Turn on Mac's region follows the VPN in Privacy Fixes to make your Mac report your VPN location's region (needs System Integrity Protection off).",
+      "id" : "deviceRegion",
+      "text" : "Sales region: Any app can read which country or region your Mac was made for. It can't be compared with your VPN location yet.",
+      "verdict" : "info"
+    },
+    {
+      "advice" : "It can't be changed on your Mac. The way around it is in how your network is set up: put a travel router in front, or run the VPN on your router.",
+      "id" : "routerMAC",
+      "text" : "Router address: Any app can read your router's hardware address, and public Wi‑Fi location databases may look it up.",
+      "verdict" : "info"
+    },
+    {
+      "id" : "dhcp",
+      "text" : "Local network: It hands out only your router's own address for DNS, and no domain that names a provider.",
+      "verdict" : "good"
+    },
+    {
+      "id" : "names",
+      "text" : "Names: No network location, VPN configuration or automatic proxy configuration address looks like a place or a person.",
+      "verdict" : "good"
+    },
+    {
+      "advice" : "Don't give protected apps the Local Network permission.",
+      "id" : "bonjour",
+      "text" : "Bonjour: Any app can read, without asking, the names other devices on your network announce over Bonjour (such as “Someone's iPhone”).",
+      "verdict" : "info"
+    },
+    {
+      "advice" : "Turn off Share My Location on your iPhone, or choose another device as My Location in Find My.",
+      "id" : "findMy",
+      "text" : "Find My: The location people see in Find My may be the one your iPhone shares, whatever your Mac and VPN do.",
+      "verdict" : "info"
+    }
+  ],
+  "os" : "26.7.2 (25G332)",
+  "version" : "0.4.6"
+}
