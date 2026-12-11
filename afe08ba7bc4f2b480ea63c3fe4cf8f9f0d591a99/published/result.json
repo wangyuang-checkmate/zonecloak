@@ -1,0 +1,121 @@
+{
+ "commit": "afe08ba7bc4f2b480ea63c3fe4cf8f9f0d591a99",
+ "experiments": {
+  "channel": {
+   "data": [],
+   "summary": "installed copies are told of v0.4.6",
+   "verdict": "PASS"
+  },
+  "published": {
+   "data": [],
+   "summary": "v0.4.6 installs from its public address the way the README says, opens its window, its system helper answers and turns its default fixes on, its provenance is proven by the installed app, and it uninstalls without leftovers",
+   "verdict": "PASS"
+  }
+ },
+ "host": {
+  "browsers": {
+   "chrome": "158.0.8127.37",
+   "edge": "158.0.4370.33",
+   "firefox": "160.0.1",
+   "safari": "27.0.1"
+  },
+  "build": "26A434",
+  "machine": "arm64",
+  "managername": "Aqua",
+  "sip": "disabled",
+  "sip_raw": "system integrity protection status: disabled.",
+  "sw_vers": "27.0.1",
+  "swift": "Apple Swift version 6.4 (swiftlang-6.4.0.34.1 clang-2100.3.34.1)",
+  "system": "Darwin",
+  "xcode": "Xcode 27.1 Build version 27A9275"
+ },
+ "job": "published",
+ "mode": "full",
+ "status": "pass",
+ "steps": [
+  {
+   "log": "logs/install-from-the-public-address.txt",
+   "name": "install from the public address",
+   "seconds": 6,
+   "status": "pass"
+  },
+  {
+   "log": "logs/the-installed-version-is-0.4.6.txt",
+   "name": "the installed version is 0.4.6",
+   "seconds": 0,
+   "status": "pass"
+  },
+  {
+   "log": "logs/the-app-answers.txt",
+   "name": "the app answers",
+   "seconds": 2,
+   "status": "pass"
+  },
+  {
+   "log": "logs/the-window-is-open-after-the-installation.txt",
+   "name": "the window is open after the installation",
+   "seconds": 1,
+   "status": "pass"
+  },
+  {
+   "log": "logs/the-system-helper-answers.txt",
+   "name": "the system helper answers",
+   "seconds": 0,
+   "status": "pass"
+  },
+  {
+   "log": "logs/a-fresh-install-turns-its-default-fixes-on.txt",
+   "name": "a fresh install turns its default fixes on",
+   "seconds": 1,
+   "status": "pass"
+  },
+  {
+   "log": "logs/the-released-archive-and-its-provenance-from-the-public-address.txt",
+   "name": "the released archive and its provenance, from the public address",
+   "seconds": 3,
+   "status": "pass"
+  },
+  {
+   "log": "logs/the-installed-app-proves-the-archive-s-provenance-by-itself.txt",
+   "name": "the installed app proves the archive's provenance by itself",
+   "seconds": 1,
+   "status": "pass"
+  },
+  {
+   "log": "logs/the-update-channel-s-entry-for-v0.4.6.txt",
+   "name": "the update channel's entry for v0.4.6",
+   "seconds": 0,
+   "status": "pass"
+  },
+  {
+   "log": "logs/uninstall-with-the-released-uninstaller.txt",
+   "name": "uninstall with the released uninstaller",
+   "seconds": 14,
+   "status": "pass"
+  },
+  {
+   "log": "logs/nothing-installed-is-left.txt",
+   "name": "nothing installed is left",
+   "seconds": 0,
+   "status": "pass"
+  },
+  {
+   "log": "logs/the-published-check-left-the-channel-s-entry.txt",
+   "name": "the published check left the channel's entry",
+   "seconds": 0,
+   "status": "pass"
+  },
+  {
+   "log": "logs/installed-copies-hear-of-v0.4.6.txt",
+   "name": "installed copies hear of v0.4.6",
+   "seconds": 2,
+   "status": "pass"
+  },
+  {
+   "log": "logs/the-channel-can-be-read-without-credentials.txt",
+   "name": "the channel can be read without credentials",
+   "seconds": 0,
+   "status": "pass"
+  }
+ ]
+}
