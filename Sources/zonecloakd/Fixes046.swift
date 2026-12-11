@@ -498,7 +498,9 @@ extension Helper {
     /// `HelperFixes.netbiosdRestoreWait`. Round 6 stopped at the first reading that was not all
     /// generic, and netbiosd's later follow wrote over the restore (z3 on macOS 27, f4256be5).
     /// Reads only; the decision is ZCCore's. The clock is never set back (`MonotonicClock`).
-    static func waitForNetbiosdToSettle(generic: String) -> HelperFixes.NetbiosdWait {
+    /// Returns the last reading as well: what netbiosd changed since the names went back
+    /// (`HelperFixes.netbiosdWrote`) is judged against it.
+    static func waitForNetbiosdToSettle(generic: String) -> (wait: HelperFixes.NetbiosdWait, last: FixFacts.SMBNames?) {
         let start = MonotonicClock.seconds()
         var readings: [HelperFixes.NetbiosdReading] = []
         while true {
@@ -507,7 +509,7 @@ extension Helper {
             let state = HelperFixes.netbiosdSettled(readings: readings, generic: generic, start: start)
             switch state {
             case .wait: usleep(1_000_000)
-            case .settled, .outOfTime: return state
+            case .settled, .outOfTime: return (state, names)
             }
         }
     }

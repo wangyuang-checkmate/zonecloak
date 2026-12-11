@@ -178,9 +178,27 @@ extension HelperFixes {
     /// the write, it holds a form of the generic name or of a name at the recording instead, which
     /// netbiosd wrote over it. The original read is done; a value of any other shape, or none where
     /// there was one, is somebody else's and is left.
-    public static func smbRewrite(original: String?, found: String?, generic: String, namesAtRecording: SMBRecordingNames?) -> Bool {
+    ///
+    /// `withinFollow`: read within netbiosd's follow of the write (`netbiosdFollow` after it), when
+    /// any value other than the original is netbiosd's, whatever its shape (z3 on macOS 27,
+    /// f0a6c8c0: netbiosd's own value for a long name is no spelling of it). None where there was
+    /// one is still somebody else's.
+    public static func smbRewrite(original: String?, found: String?, generic: String, namesAtRecording: SMBRecordingNames?,
+                                  withinFollow: Bool = false) -> Bool {
         guard let found = found, found != original else { return false }
+        if withinFollow { return true }
         return smbHeldOurs(found, original: original, generic: generic, namesAtRecording: namesAtRecording)
+    }
+
+    /// The SMB keys netbiosd changed in its follow of names a restore wrote back: those whose value
+    /// differs between `before` (read before the names were written) and `after` (read once
+    /// netbiosd settled) and that hold a value now. Nothing when either reading could not be made.
+    public static func netbiosdWrote(before: FixFacts.SMBNames?, after: FixFacts.SMBNames?) -> Set<FixTarget> {
+        guard let before = before, let after = after else { return [] }
+        var wrote: Set<FixTarget> = []
+        if let now = after.netBIOSName, now != before.netBIOSName { wrote.insert(.smbNetBIOSName) }
+        if let now = after.serverDescription, now != before.serverDescription { wrote.insert(.smbServerDescription) }
+        return wrote
     }
 
     /// The SMB steps of a restore to carry out again after a reading taken once they were made
@@ -188,7 +206,7 @@ extension HelperFixes {
     /// original), each at most `smbRewriteLimit` times (`rewritten`: how often each was written
     /// again so far). None from a reading that could not be made, and none of another target.
     public static func smbRewrites(written: [FixStep], found: FixFacts.SMBNames?, generic: String, namesAtRecording: SMBRecordingNames?,
-                                   rewritten: [FixTarget: Int]) -> [FixStep] {
+                                   rewritten: [FixTarget: Int], withinFollow: Bool = false) -> [FixStep] {
         guard let found = found else { return [] }
         return written.filter { step in
             guard (rewritten[step.target] ?? 0) < smbRewriteLimit else { return false }
@@ -204,7 +222,8 @@ extension HelperFixes {
             case .smbServerDescription: value = found.serverDescription
             default: return false
             }
-            return smbRewrite(original: original, found: value, generic: generic, namesAtRecording: namesAtRecording)
+            return smbRewrite(original: original, found: value, generic: generic, namesAtRecording: namesAtRecording,
+                              withinFollow: withinFollow)
         }
     }
 

@@ -238,12 +238,18 @@ extension Helper {
         let generic = FixPlan.genericName(modelFamily: current.modelFamily)
         if HelperFixes.restoreWaitsForNetbiosd(steps, record: record) {
             let names: Set<FixTarget> = [.computerName, .localHostName, .hostName]
+            // The SMB keys as they read before the names go back: what netbiosd changes in its
+            // follow is its doing, whatever the shape (`HelperFixes.netbiosdWrote`).
+            let before = FixReading.smbNames()
             for step in steps where names.contains(step.target) {
                 if carryOut(step, restoring: true, location: &location, owner: extras.browserOwner) { done.append(step.target) }
             }
-            log.write("restore: netbiosd after the names: \(Helper.waitForNetbiosdToSettle(generic: generic).rawValue)")
+            let followed = Helper.waitForNetbiosdToSettle(generic: generic)
+            log.write("restore: netbiosd after the names: \(followed.wait.rawValue)")
             current = FixReading.facts(uplinkHasIPv4: current.uplinkHasIPv4, dns: dns, extras: extras)
-            record = core.sync { HelperFixes.fixRecord(originals: self.record.originals, current: current) }
+            let wrote = HelperFixes.netbiosdWrote(before: before, after: current.smbNames)
+            if !wrote.isEmpty { log.write("restore: netbiosd changed in its follow: " + wrote.map(\.label).sorted().joined(separator: ", ")) }
+            record = core.sync { HelperFixes.fixRecord(originals: self.record.originals, current: current, netbiosdWrote: wrote) }
             restore = FixPlan.restore(record: record, current: current, fixes: fixes)
             // The rest as usual (the DNS settings under their lock below), the names done.
             steps = restore.steps.filter { !names.contains($0.target) }
@@ -312,8 +318,9 @@ extension Helper {
         var deadline = MonotonicClock.seconds() + HelperFixes.netbiosdFollow
         while MonotonicClock.seconds() < deadline {
             usleep(1_000_000)
+            // Read within netbiosd's follow of the write: any other value is its doing.
             let again = HelperFixes.smbRewrites(written: written, found: FixReading.smbNames(), generic: generic,
-                                                namesAtRecording: namesAtRecording, rewritten: rewritten)
+                                                namesAtRecording: namesAtRecording, rewritten: rewritten, withinFollow: true)
             for step in again {
                 rewritten[step.target, default: 0] += 1
                 let made = carryOut(step, restoring: true, location: &location, owner: owner)
