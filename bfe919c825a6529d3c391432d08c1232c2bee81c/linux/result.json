@@ -14,13 +14,13 @@
   {
    "log": "logs/swift-build.txt",
    "name": "swift build",
-   "seconds": 72,
+   "seconds": 54,
    "status": "pass"
   },
   {
    "log": "logs/swift-test.txt",
    "name": "swift test",
-   "seconds": 228,
+   "seconds": 194,
    "status": "pass"
   },
   {
@@ -32,19 +32,19 @@
   {
    "log": "logs/beacon-tests.txt",
    "name": "beacon tests",
-   "seconds": 2,
+   "seconds": 1,
    "status": "pass"
   },
   {
    "log": "logs/installer-tests.txt",
    "name": "installer tests",
-   "seconds": 147,
+   "seconds": 143,
    "status": "pass"
   },
   {
    "log": "logs/release-path-tests.txt",
    "name": "release path tests",
-   "seconds": 345,
+   "seconds": 346,
    "status": "fail"
   },
   {
