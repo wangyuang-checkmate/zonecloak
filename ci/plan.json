@@ -1,5 +1,5 @@
 {
-  "mode": "z3",
+  "mode": "full",
   "release_probe": false,
   "builders": [
     {
@@ -10,6 +10,16 @@
     }
   ],
   "systems": [
+    {
+      "id": "mac15",
+      "runner": "macos-15",
+      "timeout": 120
+    },
+    {
+      "id": "mac26",
+      "runner": "macos-26",
+      "timeout": 120
+    },
     {
       "id": "mac27",
       "runner": "xcode-27",
