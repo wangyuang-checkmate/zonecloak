@@ -1,0 +1,5 @@
+dist/release/ZoneCloak-0.4.6-x27.zip.sigstore.json: provenance of f9de8b8635ac6da64c1da2cbd2cfc78ba12ff21af6eb5d4961b65e0aa353f619
+f9de8b8635ac6da64c1da2cbd2cfc78ba12ff21af6eb5d4961b65e0aa353f619  ZoneCloak-0.4.6-x27.zip
+7f221fe417b1d4b778152ee3c492f285a21ae0206bdff923d9caa35188f6152f  ZoneCloak-0.4.6-x27.zip.sigstore.json
+f671ba08fa18e973f256805aff885b7430e618a7a088e6b2aa054757948adb5a  install.sh
+53171ea4d02e39fd9fbb88b016ae5a6ee8b6b413de05e2425ba8d83add52401a  uninstall.sh

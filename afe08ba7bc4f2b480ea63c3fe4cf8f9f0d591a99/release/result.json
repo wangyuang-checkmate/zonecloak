@@ -1,0 +1,58 @@
+{
+ "commit": "afe08ba7bc4f2b480ea63c3fe4cf8f9f0d591a99",
+ "experiments": {},
+ "host": {},
+ "job": "release",
+ "mode": "full",
+ "status": "pass",
+ "steps": [
+  {
+   "log": "logs/find-the-built-app.txt",
+   "name": "find the built app",
+   "seconds": 0,
+   "status": "pass"
+  },
+  {
+   "log": "logs/collect-assets.txt",
+   "name": "collect assets",
+   "seconds": 0,
+   "status": "pass"
+  },
+  {
+   "log": "logs/installer-names-this-archive.txt",
+   "name": "installer names this archive",
+   "seconds": 0,
+   "status": "pass"
+  },
+  {
+   "log": "logs/checksums.txt",
+   "name": "checksums",
+   "seconds": 0,
+   "status": "pass"
+  },
+  {
+   "log": "logs/the-notes-and-the-README-give-this-release-s-install-command.txt",
+   "name": "the notes and the README give this release's install command",
+   "seconds": 0,
+   "status": "pass"
+  },
+  {
+   "log": "logs/the-tag-v0.4.6-does-not-exist-yet.txt",
+   "name": "the tag v0.4.6 does not exist yet",
+   "seconds": 2,
+   "status": "pass"
+  },
+  {
+   "log": "logs/the-provenance-of-the-archive-goes-out-with-it.txt",
+   "name": "the provenance of the archive goes out with it",
+   "seconds": 0,
+   "status": "pass"
+  },
+  {
+   "log": "logs/create-release-v0.4.6.txt",
+   "name": "create release v0.4.6",
+   "seconds": 4,
+   "status": "pass"
+  }
+ ]
+}
