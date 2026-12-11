@@ -2,7 +2,7 @@
 
 ZoneCloak 让整台 Mac 的系统时区跟随 VPN 出口。新打开的 App，以及绝大多数正在运行的 App（连已经打开的网页在内），当场就看到 VPN 出口所在的时区；少数只在启动时读一次时区的 App 要重新打开一次，窗口会把受保护的 App 里的这些列出来。VPN 断开、VPN 出口还没有确认，或者 VPN 出口换了地区时，它先把你指定的 App 暂停（停住它们的进程：不退出、不丢数据，它们自己的进程也不再发出任何请求），确认之后再恢复运行。围绕 VPN 出口，它还逐项检查、加固这台 Mac 让其他 App 看到的东西：定位服务、系统存储的城市、电脑名称、绕开隧道的 IPv6 和 DNS 等；做不到的如实列出。
 
-> **当前版本：0.4.5（预发布）。** 0.4.0 起 ZoneCloak 自己更新（见“自动更新”）：装着 0.4.0 到 0.4.4 的话，0.4.5 会自己装上，不用做任何事；更新上来的 Mac 不会自己打开新的隐私加固，“概览”的“待处理”里点一下即可。0.4.5 处理 macOS 在 VPN 之外仍能看出你大概在哪的几处：App 绕开 VPN 向路由器问公网地址、地区性的时间服务器、本地网络下发的 DNS 与域名（可选的固定租约）、这台 Mac 的销售地区（可选，需关闭 SIP 并批准内核扩展）、已存的无线局域网（可以忘记）；删掉了 App Store 地区检查（见发布说明）。从 0.3.x 或更早的版本更新，仍要粘贴一次下面的安装命令。
+> **当前版本：0.4.6（预发布）。** 0.4.0 起 ZoneCloak 自己更新（见“自动更新”）：装着 0.4.0 到 0.4.5 的话，0.4.6 会自己装上，不用做任何事。0.4.6 先在 CI 上探路，再做隐私加固（见“0.4.6 的隐私加固”）：隧道外断网、浏览器的 WebRTC 不绕过 VPN（这两项在 CI 上实测有效），以及保护开启时关闭无线局域网（CI 的 Mac 没有无线局域网，效果只能在你的 Mac 上确认），三项都是可选的、默认关，从旧版本更新上来的 Mac 也不会自动打开；电脑名称一项现在也管 Windows 网络名（NetBIOS）和文件共享的描述；“泄漏检测”多了几行（路由器通告的 DNS、像地名或人名的名字、打印机、自己添加的根证书、Bonjour、浏览器记着的国家）。证实不了的（系统的强制门户探测）没有做，写在“藏不住的东西”里。从 0.3.x 或更早的版本更新，仍要粘贴一次下面的安装命令。
 >
 > 0.3 换了做法。0.2 版在启动时把时区交给单个 App：只有经 ZoneCloak 启动的 App 带着目标时区，App 自己也能看出时区被改过。0.3 起由 ZoneCloak 助手（以 root 运行）直接设定系统时区：无论 App 怎么打开，读到的都是同一个系统时区，进程里没有任何时区变量。改系统时区需要管理员权限，所以安装时会用 `sudo` 询问一次密码。
 >
@@ -11,7 +11,7 @@ ZoneCloak 让整台 Mac 的系统时区跟随 VPN 出口。新打开的 App，�
 ## 需要什么
 
 - Apple 芯片的 Mac，macOS 15 或更新。
-- 一个管理员账户。一台 Mac 上只有安装它的那个账户能用，也只暂停这个账户的 App。安装和卸载要管理员密码；在窗口里，只有削弱或改写保护的操作才需要管理员密码（移除 App、关闭保护、手动设定时区、恢复跟随 VPN 出口、启用一项新的隐私加固），添加 App、打开保护、重试隐私加固和安装更新都不需要。
+- 一个管理员账户。一台 Mac 上只有安装它的那个账户能用，也只暂停这个账户的 App。安装和卸载要管理员密码；在窗口里，只有削弱或改写保护的操作才需要管理员密码（移除 App、关闭保护、手动设定时区、恢复跟随 VPN 出口、启用一项新的隐私加固、暂时放行隧道外断网、重置 Chrome 记着的国家），添加 App、打开保护、重试隐私加固和安装更新都不需要。
 - **Mullvad**（官方 App，连接着）：直接可用，不需要改任何设置。建议在 Mullvad 里打开 Lockdown 模式（它的断网保护）。被你放进 Mullvad 分流排除名单的受保护的 App 会绕开 VPN，窗口会指出来。
 - 或者一个开着 **TUN** 的 VPN 客户端：Clash Verge Rev、ClashX Meta、Clash Party、FlClash、Clash Nyanpasu、Hiddify、Surge、Stash 这类。需要保护时请用**全局模式**：规则模式下哪些连接直连，ZoneCloak 看不到，所以客户端不是全局模式时，受保护的 App 会被暂停。只开了系统代理、没有 TUN 时也一样。系统 DNS 也要走进隧道：用客户端“设置系统 DNS”一类的选项，或手动填写；网络自动分配的 DNS 会被系统绑定在无线局域网或以太网上，那样受保护的 App 会一直暂停，窗口会说明（“让 DNS 经过 VPN”）。
 - 不需要你填写任何东西。ZoneCloak 自己认出正在运行的客户端，找到它的只读控制接口（本地套接字、客户端自己的配置文件、常用端口），只读它的模式、TUN、节点和连接，从不改客户端的设置。读不到控制接口的客户端（v2rayN、sing-box、Loon、Quantumult X、Shadowrocket）开着 TUN 也能用，只是窗口里会写明哪些看不到；读不到控制接口时，ZoneCloak 看不出客户端是不是全局模式，也就不会因此暂停 App，请自己确认客户端在全局模式；VPN 出口和你原来所在的时区相同时，没有客户端的连接列表就无法确认（见下文）。
@@ -21,7 +21,7 @@ ZoneCloak 让整台 Mac 的系统时区跟随 VPN 出口。新打开的 App，�
 打开“终端”，粘贴这一行（不要加 `sudo`：安装器以你自己的身份运行，需要时自己调用 `sudo`）：
 
 ```bash
-curl -fsSL https://github.com/wangyuang-checkmate/zonecloak/releases/download/v0.4.5/install.sh | bash
+curl -fsSL https://github.com/wangyuang-checkmate/zonecloak/releases/download/v0.4.6/install.sh | bash
 ```
 
 安装器会做这些事（想先看再跑，就把脚本下载下来读一遍；用 `bash install.sh --dry-run` 运行，它只列出要做的事，不做任何改动）：
@@ -50,10 +50,10 @@ curl -fsSL https://github.com/wangyuang-checkmate/zonecloak/releases/download/v0
 卸载（“设置”页的“卸载 ZoneCloak…”也显示这条命令）：
 
 ```bash
-curl -fsSL https://github.com/wangyuang-checkmate/zonecloak/releases/download/v0.4.5/uninstall.sh | bash
+curl -fsSL https://github.com/wangyuang-checkmate/zonecloak/releases/download/v0.4.6/uninstall.sh | bash
 ```
 
-卸载器先请助手把它改过的东西逐一改回原样（各项隐私加固，然后系统时区；受保护的 App 在这期间暂停着，之后恢复运行），再删除助手、它的数据、授权规则、App、后台项目和状态目录。有哪一项没能改回，卸载器就什么都不删，并说明是哪一项；这时能改回的（通常包括系统时区）都已改回，保护也已关闭。查看之后可以重新运行，或加 `--force` 照样删除（那一项保持现状），经管道运行时写成 `curl -fsSL https://github.com/wangyuang-checkmate/zonecloak/releases/download/v0.4.5/uninstall.sh | bash -s -- --force`。加 `--dry-run` 只列出要做的事。
+卸载器先请助手把它改过的东西逐一改回原样（各项隐私加固，然后系统时区；受保护的 App 在这期间暂停着，之后恢复运行），再删除助手、它的数据、授权规则、App、后台项目和状态目录。有哪一项没能改回，卸载器就什么都不删，并说明是哪一项；这时能改回的（通常包括系统时区）都已改回，保护也已关闭。查看之后可以重新运行，或加 `--force` 照样删除（那一项保持现状），经管道运行时写成 `curl -fsSL https://github.com/wangyuang-checkmate/zonecloak/releases/download/v0.4.6/uninstall.sh | bash -s -- --force`。加 `--dry-run` 只列出要做的事。
 
 请直接用上面的命令卸载，不要先把 App 拖进废纸篓：那样助手还在运行，ZoneCloak 却不再向它报告，受保护的 App 会一直暂停着；之后再运行卸载命令，ZoneCloak 在你自己账户里改过的地区格式也没法自动改回，要到“系统设置 > 通用 > 语言与地区”里自己改。
 
@@ -97,9 +97,9 @@ curl -fsSL https://github.com/wangyuang-checkmate/zonecloak/releases/download/v0
 - **隐私加固**（卸载时改回；助手改的，原值记在只有 root 能读的记录里）：
   - 关闭定位服务（“查找”随之无法定位这台 Mac）。助手按这台 Mac 的硬件 UUID 改 locationd 的设置，再让 launchd 重新启动 locationd（`launchctl kickstart -k` 自 macOS 14.4 起对它不起作用）；没能让 locationd 重读时把写入撤回，这一项显示“无法启用”，下次启动再试（0.3.0 写了文件而没生效的，更新后只补一次重新启动 locationd）；开着 SIP 的 Mac 上能不能关掉，以你的 Mac 上“概览”和“隐私检查”的结果为准。助手关不掉时，窗口会请你到“系统设置 > 隐私与安全性 > 定位服务”里关掉，在那之前受保护的 App 暂停着；你自己重新打开定位服务，受保护的 App 也会被暂停，助手下次启动时（比如重启 Mac 后）会再把它关掉。
   - 删除系统存储的城市（“所选城市”及其经纬度，沙盒里的 App 不用授权也读得到）。所有用户共用的那一份由助手删除，卸载时改回；你自己账户里的那一份由 ZoneCloak 删除，不留副本（它写着你原来的城市和坐标），卸载后 macOS 会在你下次设定时区时重新写入。之后每次改时区都再看一遍；共用的那一份每分钟看一次，你账户里的那一份每 10 分钟看一次。
-  - 电脑名称、本地主机名和主机名改成机型名。原来没有设主机名的，也设上（否则内核里的主机名可能取自 DHCP 或运营商的反查名），卸载时再去掉；你后来自己改过的不动。
+  - 电脑名称、本地主机名和主机名改成机型名。原来没有设主机名的，也设上（否则内核里的主机名可能取自 DHCP 或运营商的反查名），卸载时再去掉；你后来自己改过的不动。0.4.6 起同时管 Windows 网络名（NetBIOS）和文件共享的描述（见“0.4.6 的隐私加固”）。
   - 不让 `ipconfig` 的详细模式说出无线局域网的名称。
-  - 无线局域网或以太网上有运营商分配的公网 IPv6、而网络又有 IPv4 时，关掉这些网卡的 IPv6（之后新出现的网卡，比如扩展坞的以太网，也一样）；到了没有 IPv4 的网络，马上改回。网络没有给 Mac 分配公网 IPv6 时无事可做：“概览”打开时跑一次只读的泄漏检测，确认之后这一行显示“暂不需要”。
+  - 无线局域网或以太网上有运营商分配的公网 IPv6、而网络又有 IPv4 时，关掉这些网卡的 IPv6（之后新出现的网卡，比如扩展坞的以太网，也一样）；到了没有 IPv4 的网络，马上改回。网络没有给 Mac 分配公网 IPv6 时无事可做：“概览”打开时跑一次只读的泄漏检测，确认之后这一行显示“暂不需要”。0.4.6 起，网络发来 IPv6 路由器通告时也关掉（见“0.4.6 的隐私加固”）[需核实：CI 上没有实测到]。
   - 地区格式跟随 VPN 出口所在的国家或地区（数字和日期的格式、单位、每周第一天随 macOS 的地区设定变化；你单独改过的单位或每周第一天保持不变），界面语言不变。“首选语言”里每一项的地区也随之改成 VPN 出口所在的国家或地区（0.4.1）：只换地区，语言和书写系统保留，例如“简体中文（中国）”变成“简体中文（日本）”；地区隐含另一种书写系统时把原来的写明（“中文（香港）”变成“繁体中文（日本）”）。只影响之后打开的 App。这一项由 ZoneCloak 在你自己的账户里改，原值记在它的状态文件里（见“信任模型”）。
   - 系统 DNS 跟随 VPN（0.4.4，可选，默认关；在“概览”>“隐私加固”里开启，开启和关闭都需要管理员密码）：只要 VPN 承载全部流量、并在这台 Mac 上应答 DNS 查询，助手把各个网络服务的 DNS 设成经过 VPN 的地址，DNS 查询不再发给本地网络（运营商）的服务器。改之前先把每个服务原来的设置记进只有 root 能读的记录并存盘，存不了就不改；VPN 不再承载全部流量、关掉这一项、关闭保护、助手停止或卸载时，立即改回原来的设置，期间你自己改过的设置不覆盖、也不改回。写上去后 15 秒内看不出它在应答，就改回原样，等网络或客户端变化后再试。开启后“无法隐藏的痕迹”里多一项：连接网络时 Mac 仍会向本地网络申请地址。生效期间切换网络位置时不做新的修改，回到原来的位置再改回；生效期间给网络服务改名或删掉它，这一项会停在“等待 VPN”，改名后的服务保留着当时的 DNS，要你把名字改回来或手动设置。
   - 阻止 App 向路由器查询公网地址（0.4.5，新装默认开；从 0.4.4 更新上来的 Mac 在“待处理”里点“开启…”）：任何 App 都能绕开 VPN、用 NAT-PMP、PCP 或 UPnP 向路由器问出你的真实公网地址。助手用 pf 的独立锚点（`com.apple/250.ZoneCloak`，不改 `/etc/pf.conf`）挡住物理网卡上发往这三个端口的数据报，并取得一个 pf 启用令牌；关闭或卸载时清空锚点、交还令牌。pf 的主规则集不再引用这个锚点时（`/etc/pf.conf` 被改过），这一项不算生效，并说明原因。代价：开启期间 App 无法通过 UPnP 发现局域网里的电视、音箱、媒体服务器和部分打印机，需要端口映射的游戏和下载工具也会受影响。
@@ -108,6 +108,22 @@ curl -fsSL https://github.com/wangyuang-checkmate/zonecloak/releases/download/v0
   - 隐藏本地网络下发的信息（0.4.5，可选，默认关）：把主物理网络服务从 DHCP 固定为同样的手动设置（地址、掩码、路由器），App 就读不到网络下发的 DNS 和域名；DNS 用路由器（它能应答时），否则用网络给的服务器，你自己设的 DNS 不碰。写之前先记账存盘；写后 10 秒内路由器不应答就改回、并且在换网络之前不再试。换了网络（路由器不见了或换了、链路断开超过 10 秒）立即改回自动获取；租约过半前改回自动获取一次、拿到新租约再固定；关闭、关闭保护、助手停止、全部还原、卸载时都改回。网络下发的原始数据只有在路由器上改才能根除。
   - Mac 的地区跟随 VPN（0.4.5，可选，默认关）：App 能从 I/O 注册表读到这台 Mac 的销售地区（如 `CH/A`）。开启后，助手把 App 自带的内核扩展装进 `/Library/Extensions` 并载入，由它把销售地区改成 VPN 出口所在国家的地区；关闭、全部还原、卸载时写回原值并卸下扩展。只在关闭了 SIP 的 Mac 上可用，第一次还要在“系统设置”>“隐私与安全性”里允许并重新启动（安全策略不允许第三方内核扩展时，窗口里有在“启动安全性实用工具”里放宽的步骤）。
 - **需要重新打开的 App**。实测原生 App、Chrome、Firefox、Safari 当场跟随系统时区，连已经打开的网页也会跟着变。Electron App 的主进程、用 Java 和 Go 写的 App 可能只在启动时读一次时区（尚未实测）；在 ZoneCloak 第一次设定时区之前就在运行的 App，也看到了那一次变化。这些受保护的 App 在“App”页标为“仍在使用旧时区”，“概览”的“待处理”里建议重新打开一次。
+
+## 0.4.6 的隐私加固
+
+0.4.6 先在 CI 的 Mac 上（macOS 15.8、26.7、27.0.1）逐项探路。隧道外断网和浏览器的 WebRTC 策略在 CI 上实测有效；保护开启时关闭无线局域网是退而求其次的办法，CI 的 Mac 没有无线局域网，效果只能在你的 Mac 上确认。三项新的隐私加固都是**可选的，默认关**，新装和更新上来的一样；**从旧版本更新上来的 Mac 不会自动打开它们**。它们不在“概览”的“待处理”里（那里的“有新的隐私加固可用”仍只针对 0.4.5 的几项），要用时在“概览”>“隐私加固”里各自的那一行打开，打开需要管理员密码；关掉、全部还原、卸载时改回原样（隧道外断网和关闭无线局域网在关闭保护时也撤销；浏览器的 WebRTC 策略不随保护开关变化，保护关着时仍写着），你中途自己改过的不动。
+
+- **隧道外断网**：隧道开着时，macOS 自己的服务（DNS、NetBIOS）和把连接绑在物理网卡上的 App 仍会从无线局域网或以太网直接出去（探路实测）。开启后，隧道承载全部流量时，助手用 pf 的另一个独立锚点（`com.apple/251.ZoneCloakTunnel`，不改 `/etc/pf.conf`，与 0.4.5 的锚点互不相干）丢掉物理网卡上除了发往 VPN 服务器、DHCP 和 IPv6 邻居发现以外的所有包；隧道一断、关闭保护、助手停止时立即撤销；助手意外退出（崩溃）时规则留在锚点里，直到 launchd 再次启动助手、它第一次查看时清空。
+  - **代价**：开着期间，局域网打印、投屏、AirDrop 以外的本地服务、走物理网卡的 DNS 都不通。连需要网页登录的网络（酒店、机场）时，点“暂时放行 5 分钟”（需要管理员密码），时间到了自动恢复。
+  - **条件**：要先让系统 DNS 走隧道（打开“系统 DNS 跟随 VPN”或客户端的 DNS 劫持），否则这一项一直等着。助手从路由表里找客户端为 VPN 服务器加的那条路由，找到之前不断网（否则隧道本身也会断）；基于 Network Extension 的 VPN 没有这条路由，这一项会一直写着“等待找到 VPN 服务器的地址”。Mullvad 的锁定模式已经在做同样的事，这时窗口会说明。
+  - **保险**：每次加上规则后，ZoneCloak 要在 90 秒内经隧道确认一次 VPN 出口，确认不了就撤销，10 分钟内不再试；连续 3 次确认不了，这一项显示“无法启用”（关掉再打开会重新试）。助手卡住 2 分钟时，独立的看门狗清空规则。
+- **保护开启时关闭无线局域网**：附近无线局域网信号里的国家码改不了（见“藏不住的东西”）；开启后，保护开着时助手关掉无线局域网，关闭保护或这一项时恢复原来的状态。**代价**：没有无线局域网。只在有线网络连着时才能开启；关掉之后有线网络断了，无线局域网仍关着（自己打开就又暴露了国家码），要用无线局域网请先关掉这一项。关机或重启时不打开它 [需核实：助手在关机时能否读到“正在关机”；读不到时，关机时会把无线局域网的电源改回，开机后几秒内再关掉]。效果只能在你的 Mac 上确认：CI 的 Mac 没有无线局域网。
+- **浏览器的 WebRTC 不绕过 VPN**：开启后，助手以你的身份给装着的 Chrome 和 Firefox 写入 WebRTC 策略（Chrome 的 `WebRtcIPHandling` 设为 `disable_non_proxied_udp`；Firefox 的 `Preferences` 策略），网页通话不再绕过 VPN 透露这台 Mac 和本地网络的地址；原值记在只有 root 能读的记录里，关掉时逐项改回，Firefox 策略里别人加的条目不动。重新打开浏览器后生效。**代价**：浏览器会显示“由你的单位管理”；部分视频通话会改走 TCP 或连不上。Edge 没有测过，不碰。
+- **重置 Chrome 记着的国家**（一次性操作）：Chrome 记着它上次看到的出口国家，网站可能据此判断你在哪里。“泄漏检测”发现它与 VPN 出口不一致时给出“重置 Chrome 记着的国家…”（需要管理员密码，先退出 Chrome）：助手把原值记下再删掉，Chrome 下次连着 VPN 打开时重新判断。全部还原和卸载时，只在 Chrome 还没有重新写入时放回原值。
+- **原有的两项改了**：“在无线局域网和以太网上关闭 IPv6”在网络发来 IPv6 路由器通告时也生效（通告里的 DNS 和搜索域任何 App 都读得到，关掉 IPv6 之后就读不到了）[需核实：CI 上没有发通告的路由器，放宽后的生效没有实测到]；“通用的电脑名称”同时把 Windows 网络名（NetBIOS）和文件共享的描述改成机型名，原值先记下，卸载时改回（macOS 会让这两项自己跟着电脑名称变，助手等它变完再写）。从已改过名称的旧版本更新上来的 Mac，这两项原来的值已经不可知，助手不记、也从不删除它们。
+- **“泄漏检测”的新行**（只读，只写结论）：IPv6 路由器通告里的 DNS；连上无线局域网时 macOS 可能绕开 VPN 的网络探测（说明）；网络位置、VPN 配置或代理自动配置地址里像地名或人名的名字；打印机的名字和位置说明；你自己添加的根证书；局域网里别的设备经 Bonjour 广播的名字（建议不要给受保护的 App“本地网络”权限）；浏览器记着的国家与 VPN 出口是否一致。
+- **助手停止时**：隧道外断网的规则每次都撤销。被 `launchctl bootout` 停掉时（比如手动装回 0.4.5），无线局域网的电源和浏览器策略也改回，下次 0.4.6 的助手启动时几秒内重新生效；关机、重启和更新到 0.4.6 或更新的版本时只撤销隧道外断网 [需核实：助手在关机时能否读到“正在关机”；读不到时，关机时无线局域网的电源和浏览器策略也改回，开机后几秒内重新生效]。Windows 网络名、文件共享描述和 Chrome 的重置不在停止时改回（理由与限制见“藏不住的东西”和[设计说明](docs/DESIGN.md)第 18 节）。
+- **助手的程序不在时卸载**：助手每次存好记录，都在旁边留一份卸载器读得懂的清单（`undo-0.4.6.txt`）。加 `--force` 卸载时，卸载器照它清空隧道外断网的锚点、恢复无线局域网的电源和文件共享的两项、删掉原来没有的 Chrome 策略；Firefox 的两项策略、原来有值的 Chrome 策略和 Chrome 记着的国家只列出来，要你手动改回（记录的副本里有原值）。
 
 ## 藏不住的东西
 
@@ -120,10 +136,24 @@ curl -fsSL https://github.com/wangyuang-checkmate/zonecloak/releases/download/v0
 - **时区变化本身**：正在运行的 App 能收到“时区变了”的通知，所以换地区时先暂停受保护的 App。`/etc/localtime` 的修改时间告诉 App 时区最近一次是什么时候变的；系统日志里较早的条目保留着原来的 UTC 偏移，卸载后新条目又是真实的偏移。
 - **Preboot 卷里的时区副本**：在开着 SIP 的 Mac 上，助手改不了它。
 - **ZoneCloak 和它的助手本身**：任何 App 都能看到装着 ZoneCloak 助手（它的后台项目和进程），也能看到你在用 VPN（隧道网卡、代理设置）。
-- **绕开隧道的连接**：把连接绑定到物理网卡的 App（例如通话类 App 收集 WebRTC 候选地址时），TUN 拦不住；只有客户端的断网保护能拦。App 向路由器询问公网 IP（NAT-PMP、PCP、UPnP）也拦不住，建议在路由器上关掉这些功能。
-- **Apple 用来判断地区的东西**：Apple 账户与 App Store 的地区、这台 Mac 出厂时的销售地区、附近无线局域网信号里的国家码。三样都不经过 VPN 和定位服务，开着 SIP 时任何第三方软件都改不了（销售地区在关闭 SIP 后可以改，见上）；“Apple 功能在你所在地区不可用”这类提示多半来自它们（Apple 没有公开用哪一样）。ZoneCloak 能做的是在“隐私检查”的“泄漏检测”里读出能读到的几样，并告诉你哪一样与 VPN 出口的国家不一致（只写结论，不写国家）：Apple 账户地区只能你自己在 Apple 账户里改；无线局域网的国家码可以关掉无线局域网、改用有线网络避开；机器的销售地区在关闭了 SIP 的 Mac 上可以用可选的“Mac 的地区跟随 VPN”改（开着 SIP 时改不了）。
+- **绕开隧道的连接**：把连接绑定到物理网卡的 App（例如通话类 App 收集 WebRTC 候选地址时），TUN 拦不住；只有客户端的断网保护，或可选的“隧道外断网”能拦（浏览器的网页通话另有可选的“浏览器的 WebRTC 不绕过 VPN”）。App 向路由器询问公网 IP（NAT-PMP、PCP、UPnP）也拦不住，建议在路由器上关掉这些功能。
+- **Apple 用来判断地区的东西**：Apple 账户与 App Store 的地区、这台 Mac 出厂时的销售地区、附近无线局域网信号里的国家码。三样都不经过 VPN 和定位服务，开着 SIP 时任何第三方软件都改不了（销售地区在关闭 SIP 后可以改，见上）；“Apple 功能在你所在地区不可用”这类提示多半来自它们（Apple 没有公开用哪一样）。ZoneCloak 能做的是在“隐私检查”的“泄漏检测”里读出能读到的几样，并告诉你哪一样与 VPN 出口的国家不一致（只写结论，不写国家）：Apple 账户地区只能你自己在 Apple 账户里改；无线局域网的国家码可以关掉无线局域网、改用有线网络避开（0.4.6 的可选“保护开启时关闭无线局域网”在保护开着时替你关掉）；机器的销售地区在关闭了 SIP 的 Mac 上可以用可选的“Mac 的地区跟随 VPN”改（开着 SIP 时改不了）。
 - **地图、天气、“查找”里的位置**：定位服务真的关掉时，这台 Mac 上的 App 拿不到位置；“查找”里“我”的位置常常是 iPhone 报上去的，要在 iPhone 上关掉“共享我的位置”，或把位置共享设成另一台设备。网关的 MAC 地址、DHCP 给的运营商 DNS 与域名、存过的无线局域网名称，任何 App 都读得到，也只能在“泄漏检测”里看到提示。
-- **其他**：浏览器的语言（地区会跟着 VPN 出口，但 WebKit 不管地区怎么写都把简体中文报成 `zh-CN`）、App Store 的地区、输入法、字体、硬件序列号、用户名、路由器的 MAC 地址。浏览器建议每个 VPN 出口用一个单独的配置。另一个 macOS 用户里运行的 App 不受 ZoneCloak 保护。
+- **系统的强制门户探测**：连上无线局域网时，macOS 会向 Apple 发一次探测（captive.apple.com），用来判断这个网络要不要网页登录；它可能绕开 VPN、直接从无线局域网出去 [需核实：CI 上看不到这次探测，请按下面的步骤在你的 Mac 上检查]。CI 的 Mac 只有以太网，在那里不论怎么设置都看不到这次探测，所以证实不了关掉它的办法有效，0.4.6 不改它。要避开它：用有线网络，或开启“保护开启时关闭无线局域网”。你可以在自己的 Mac 上检查（这是你的检查，只看不改）：连着无线局域网、隧道开着时，
+  1. 在“终端”里运行 `networksetup -listallhardwareports`，记下“Wi‑Fi”下面的 Device（通常是 `en0`）；
+  2. 运行下面这行（把 `en0` 换成上一步的名字），它只抓包、不改任何设置：
+
+     ```bash
+     sudo tcpdump -n -l -A -i en0 'udp port 53 or tcp port 80' | grep -i --line-buffered captive
+     ```
+  3. 在菜单栏里关掉无线局域网再打开，让 Mac 重新加入网络；
+  4. 有输出，说明探测或它的 DNS 查询从无线局域网网卡直接出去了，没有经过 VPN；按 Control-C 结束。输出里有地址，不要贴到公开的地方。没有输出不能证明没有探测 [需核实：探测在你的系统上走不走 HTTP、经不经系统 DNS]。
+- **DHCP 租约文件**：`/var/db/dhcpclient/leases/` 里有路由器的地址和硬件地址，但只有 root 能读，App（带不带沙盒都一样）读不到，无事可做。普通用户能用 `ipconfig getpacket` 读到网络下发的内容，0.4.5 的“隐藏本地网络下发的信息”已经覆盖。
+- **附近无线局域网信号里的国家码（802.11d）**：改不了（开着 SIP 时任何第三方软件都改不了，关着 SIP 也没有试过）。只有关掉无线局域网才藏得住：可选的“保护开启时关闭无线局域网”。
+- **路由器的硬件地址**：任何 App 都能从 ARP 表读到网关（路由器）的硬件地址；它可能被公开的无线局域网定位库查到 [推断]。这台 Mac 上改不了；真正的办法在网络结构上：把 VPN 放在一台单独的路由器上（或在前面再加一台旅行路由器）。
+- **这台 Mac 的习惯**：输入法、键盘布局、已安装的字体、Siri 的语言，以及崩溃报告里的 UTC 偏移，都可能透露你来自哪里。
+- **降级之后**：用 0.4.5 的安装命令装回 0.4.5 时，助手先把无线局域网的电源和浏览器策略改回、撤销隧道外断网；但 Chrome 记着的国家不会因此放回（Chrome 下次启动本来也会重新写入），Windows 网络名和文件共享描述保持通用名的形式（电脑名称这时仍是通用名，只放回这两项反而透露是谁的 Mac）。之后 0.4.5 自己改回名称时，macOS 会按改回的名称重新生成这两项，你原来在这两项里手动设过的值就没了。要完整地回到 0.4.5，请先用 0.4.6 的卸载命令卸载，再安装。
+- **其他**：浏览器的语言（地区会跟着 VPN 出口，但 WebKit 不管地区怎么写都把简体中文报成 `zh-CN`）、App Store 的地区、硬件序列号、用户名。浏览器建议每个 VPN 出口用一个单独的配置。另一个 macOS 用户里运行的 App 不受 ZoneCloak 保护。
 
 ZoneCloak 不伪造定位，不改 IP，不是反取证工具。
 
@@ -133,7 +163,7 @@ ZoneCloak 不伪造定位，不改 IP，不是反取证工具。
 
 | 系统 | 状态 |
 |---|---|
-| macOS 15.8、26.7、27.0.1 | 每次完整运行都跑一遍端到端：先装已发布的 0.4.4 并设好受保护的 App，再把本次构建的安装脚本像 README 那样经管道交给 bash 来更新（发布的就是这一份，压缩包由本地提供）；受保护的 App 在助手的记录里原样保留；在同一台 Mac 上起两个 mihomo 内核（一个当节点、直接出网，一个是开 TUN、全局模式经这个节点的客户端内核，假 IP DNS），并把系统 DNS 手动指到隧道里，VPN 出口经节点确认后系统时区跟过去；助手诊断的结果出现在“隐私检查”页；客户端内核停止后受保护的 App（一个测试用的 App 和 Safari，含它的网页进程）在 1 秒内全部暂停，暂停期间新打开的受保护的 App 一出现就被暂停，内核回来、VPN 出口重新确认后恢复运行；换节点时先暂停、确认后恢复运行；用测试钩子模拟注销（与系统的注销通知走同一段代码，没有真的注销）：恢复运行，会话继续后再暂停；管理员授权规则用测试程序实测（给对密码放行，没有密码或密码错误都拒绝，授权不被缓存；在窗口里点按钮、输入管理员密码的整条流程只能真实点击，CI 上没有跑）；最后以管道方式运行本次构建的卸载脚本：系统时区改回原样（其他账户读得到），助手、规则、App、后台项目都不留。窗口的五页以中文和英文各画一遍，泄漏检测在没有 VPN 的托管 Mac 上逐项判定。**更新**：用 runner 上现做的测试信任根（只有 root 能启用，窗口里亮红字），把同一份构建打成更高版本的包，经一个本机的“GitHub”替身走完检查、下载、助手校验、替换、新版本应答，受保护的 App 全程暂停；反例逐一被拒：篡改的包、另一个构件的证明、拿新版本的名字装旧版本或开发版、只坏一个签名（信封的密钥、信封内容、证书的签发者）、暂存时的符号链接和硬链接、重定向到名单外的主机；新助手起不来时退回原版本；已发布的 0.4.4 用它自己的更新器装上本次构建，手动再打开一次也没有后台项目缺失的提醒，新的后台项目由 launchd 拉起、没有登录项与扩展的提醒。**登录项与扩展**：关掉后台项目再手动打开 App 时出现提醒，只把开关打开后两分钟内 launchd 的后台项目接手、提醒消失。**隧道外不探测**：DNS 指向隧道外时抓包 75 秒，没有一条探测查询。**主机名与首选语言**：隐私加固后主机名是通用名、首选语言的地区换成 VPN 出口所在的国家（内置浏览器报告的语言随之改变），卸载后都回到原样。用 App 内置的校验器（只认正式信任）校验已发布的 0.3.1 压缩包和 GitHub 为它签发的真实证明。**Mullvad**：用官方安装包装上 Mullvad，检查识别、守护进程的归属、未连接和阻断状态下的暂停与建议、未连接时它的 DNS 不算经过 VPN。**本地网络（0.4.5）**：从 0.4.4 更新上来时新的加固一个都没被打开、“概览”出现“有新的隐私加固可用”；打开后物理网卡上抓不到发往路由器的 NAT-PMP、PCP、SSDP，关闭后三种都在、pf 回到原样；两行、第二行是地区服务器的 `/etc/ntp.conf` 被换成中性服务器，关闭后逐字节写回；固定租约开启后 DHCP 选项从系统里消失、仍能上网，续租、助手被停止后拉起、关闭后都回到原样；HideWiFiInfo 开、关、再开；内核扩展已打包，载入要用户批准（托管的 Mac 上没人点“允许”，只记录这一点）。发布之后，另在 macOS 27 上按 README 的原样命令全新安装（核对阻止路由器查询已生效、中性时间服务器已开启）和卸载一次 |
+| macOS 15.8、26.7、27.0.1 | 每次完整运行都跑一遍端到端：先装已发布的 0.4.4 并设好受保护的 App，再把本次构建的安装脚本像 README 那样经管道交给 bash 来更新（发布的就是这一份，压缩包由本地提供）；受保护的 App 在助手的记录里原样保留；在同一台 Mac 上起两个 mihomo 内核（一个当节点、直接出网，一个是开 TUN、全局模式经这个节点的客户端内核，假 IP DNS），并把系统 DNS 手动指到隧道里，VPN 出口经节点确认后系统时区跟过去；助手诊断的结果出现在“隐私检查”页；客户端内核停止后受保护的 App（一个测试用的 App 和 Safari，含它的网页进程）在 1 秒内全部暂停，暂停期间新打开的受保护的 App 一出现就被暂停，内核回来、VPN 出口重新确认后恢复运行；换节点时先暂停、确认后恢复运行；用测试钩子模拟注销（与系统的注销通知走同一段代码，没有真的注销）：恢复运行，会话继续后再暂停；管理员授权规则用测试程序实测（给对密码放行，没有密码或密码错误都拒绝，授权不被缓存；在窗口里点按钮、输入管理员密码的整条流程只能真实点击，CI 上没有跑）；最后以管道方式运行本次构建的卸载脚本：系统时区改回原样（其他账户读得到），助手、规则、App、后台项目都不留。窗口的五页以中文和英文各画一遍，泄漏检测在没有 VPN 的托管 Mac 上逐项判定。**更新**：用 runner 上现做的测试信任根（只有 root 能启用，窗口里亮红字），把同一份构建打成更高版本的包，经一个本机的“GitHub”替身走完检查、下载、助手校验、替换、新版本应答，受保护的 App 全程暂停；反例逐一被拒：篡改的包、另一个构件的证明、拿新版本的名字装旧版本或开发版、只坏一个签名（信封的密钥、信封内容、证书的签发者）、暂存时的符号链接和硬链接、重定向到名单外的主机；新助手起不来时退回原版本；已发布的 0.4.4 用它自己的更新器装上本次构建，手动再打开一次也没有后台项目缺失的提醒，新的后台项目由 launchd 拉起、没有登录项与扩展的提醒。**登录项与扩展**：关掉后台项目再手动打开 App 时出现提醒，只把开关打开后两分钟内 launchd 的后台项目接手、提醒消失。**隧道外不探测**：DNS 指向隧道外时抓包 75 秒，没有一条探测查询。**主机名与首选语言**：隐私加固后主机名是通用名、首选语言的地区换成 VPN 出口所在的国家（内置浏览器报告的语言随之改变），卸载后都回到原样。用 App 内置的校验器（只认正式信任）校验已发布的 0.3.1 压缩包和 GitHub 为它签发的真实证明。**Mullvad**：用官方安装包装上 Mullvad，检查识别、守护进程的归属、未连接和阻断状态下的暂停与建议、未连接时它的 DNS 不算经过 VPN。**本地网络（0.4.5）**：从 0.4.4 更新上来时新的加固一个都没被打开、“概览”出现“有新的隐私加固可用”；打开后物理网卡上抓不到发往路由器的 NAT-PMP、PCP、SSDP，关闭后三种都在、pf 回到原样；两行、第二行是地区服务器的 `/etc/ntp.conf` 被换成中性服务器，关闭后逐字节写回；固定租约开启后 DHCP 选项从系统里消失、仍能上网，续租、助手被停止后拉起、关闭后都回到原样；HideWiFiInfo 开、关、再开；内核扩展已打包，载入要用户批准（托管的 Mac 上没人点“允许”，只记录这一点）。**隐私加固（0.4.6，下面的结果来自 macOS 27.0.1 的运行）**：WebRTC 策略以用户身份写入 Chrome 和 Firefox，关掉后回到之前；Chrome 关着时重置它记着的国家，三个键没了、其余不变；隧道外断网加上后 pf 多一个引用，物理网卡上发往别处的包被丢弃、发往节点的放行，暂时放行和隧道断开时都撤销，没有确认的一次约 90 秒后撤销并进入等待期；没有无线局域网的 Mac 上“关闭无线局域网”一直等着、什么都不改；Windows 网络名和文件共享描述随通用名称变，助手被 bootout 时保持不变，重新拉起后其余各项重新生效；macOS 15、26 上的结果和卸载时这两项的最终结果以发布前的完整矩阵为准。发布之后，另在 macOS 27 上按 README 的原样命令全新安装（核对阻止路由器查询已生效、中性时间服务器已开启）和卸载一次 |
 | 更高的版本（含 27.3） | CI 没有对应的机器，以你 Mac 上的实际情况为准 |
 
 Mullvad 连接着的状态没有在 CI 上测过（没有账号）。连接着仍有不对的地方时，“隐私检查”页“泄漏检测”的“拷贝报告”里有一段不含隐私的 Mullvad 诊断。
@@ -154,7 +184,7 @@ Mullvad 连接着的状态没有在 CI 上测过（没有账号）。连接着�
 - 安装命令从本仓库的 Release 下载；压缩包由 GitHub Actions 从对应的提交构建，带构建来源证明。脚本内置的 SHA-256 只能发现下载损坏，不能防篡改；想验证来源，把压缩包下载下来后执行：
 
   ```bash
-  gh attestation verify ZoneCloak-0.4.5-x27.zip --repo wangyuang-checkmate/zonecloak
+  gh attestation verify ZoneCloak-0.4.6-x27.zip --repo wangyuang-checkmate/zonecloak
   ```
 - App 是 ad-hoc 签名、未公证的。用 `curl` 安装的文件不带隔离属性，所以不会经过 Gatekeeper 的检查；信任来自这个仓库和它的构建记录。
 - ZoneCloak 助手以 root 运行，所以它的门窄：它只接受安装时登记的那一份 App（按代码散列）在你的账户里发来的请求；没有管理员密码时，ZoneCloak 只能提交测得的 VPN 出口，不能指定时区；削弱或改写保护的更改（移除受保护的 App、关闭保护、手动设定时区、恢复跟随）每次都需要管理员密码。例外是注销、重启或关机开始时：ZoneCloak 不用管理员密码就让助手暂时不暂停 App（每次最多 3 分钟），好让 App 正常退出，这期间助手也不接受新的 VPN 出口。
@@ -248,8 +278,9 @@ The menu-bar menu shows the state, up to three Issues, then, when they can be us
 Protection… (or Turn On Protection), Open
 ZoneCloak, Settings… (⌘,), About ZoneCloak and Quit ZoneCloak (⌘Q); it never names a time zone. Check for
 Updates… is in the app menu and, as Check Now, in Settings > Software Update.
+0.4.6 adds three opt-in fixes, off by default and never turned on by an update (turn each on from its own row in Overview > Privacy Fixes; the Issues list does not offer them): Block traffic outside the tunnel (a pf anchor of its own, com.apple/251.ZoneCloakTunnel, lets the physical interfaces send only to the VPN server, DHCP and IPv6 neighbor discovery while the tunnel carries all traffic; printing on your network, casting and DNS outside the tunnel stop; lifted at once when the tunnel goes, with Allow for 5 Minutes for sign-in pages, a 90-second confirmation through the tunnel after each apply, and a watchdog), Turn off Wi‑Fi while protected (only with a wired network; the Wi‑Fi country code cannot be changed otherwise), and Browsers' WebRTC stays in the VPN (Chrome and Firefox policies written as you; the browsers then say they are managed). Chrome's remembered country can be reset once while Chrome is closed. IPv6 is also turned off where the network sends IPv6 router advertisements, and the generic computer name now covers the NetBIOS name and the file sharing description. New Leak Test lines: router-advertised DNS, the captive probe, names that look like a place or a person, printers, root certificates someone added, Bonjour, and the country a browser remembers. Not done, because CI could not show it works: turning off macOS's captive-portal probe (README gives a check you can run on your own Mac). A stop by launchctl bootout (a downgrade) takes back Wi‑Fi power and the browser policies; the NetBIOS name, the file sharing description and Chrome's reset stay, as explained in docs/DESIGN.md section 18.
 One account per Mac. A copy opened from the downloaded archive is not installed: its window says
-so and shows the install command, changes nothing until it is installed, and then quits by itself so that the installed ZoneCloak takes over. Version 0.4.5 is a prerelease,
+so and shows the install command, changes nothing until it is installed, and then quits by itself so that the installed ZoneCloak takes over. Version 0.4.6 is a prerelease,
 verified end to end on hosted runners with macOS 15.8, 26.7 and 27.0.1 (SIP off) with a real proxy
 node and a TUN client core; on a Mac with SIP on, Privacy Check (Helper Diagnostics) and Overview say what works
 there. Requirements: Apple silicon, macOS 15 or later, an administrator account. See
