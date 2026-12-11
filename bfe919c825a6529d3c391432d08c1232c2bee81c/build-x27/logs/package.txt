@@ -5,11 +5,11 @@
 /Users/runner/work/zonecloak/zonecloak/dist/stage/icons/compiled/partial-Info.plist
 --- actool exited with 0 and wrote:
 total 1696
-drwxr-xr-x  5 runner  staff     160 Dec 10 17:11 .
-drwxr-xr-x  7 runner  staff     224 Dec 10 17:11 ..
--rw-r--r--  1 runner  staff  824056 Dec 10 17:11 Assets.car
--rw-r--r--  1 runner  staff     302 Dec 10 17:11 partial-Info.plist
--rw-r--r--  1 runner  staff   35159 Dec 10 17:11 ZoneCloak.icns
+drwxr-xr-x  5 runner  staff     160 Dec 11 02:34 .
+drwxr-xr-x  7 runner  staff     224 Dec 11 02:34 ..
+-rw-r--r--  1 runner  staff  824056 Dec 11 02:34 Assets.car
+-rw-r--r--  1 runner  staff     302 Dec 11 02:34 partial-Info.plist
+-rw-r--r--  1 runner  staff   35159 Dec 11 02:34 ZoneCloak.icns
 --- its partial Info.plist:
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -38,9 +38,9 @@ dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbe.app: replacing existing signat
 dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app: replacing existing signature
 dist/stage/ZoneCloak.app: replacing existing signature
 --prepared:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app
+--validated:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app
 --prepared:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbe.app
 --validated:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbe.app
---validated:/Users/runner/work/zonecloak/zonecloak/dist/stage/ZoneCloak.app/Contents/Helpers/ZCProbeSandboxed.app
 dist/stage/ZoneCloak.app: valid on disk
 dist/stage/ZoneCloak.app: satisfies its Designated Requirement
 dist/stage/ZoneCloak.app/Contents/Library/Helpers/dev.lumen.helper: valid on disk
@@ -48,20 +48,20 @@ dist/stage/ZoneCloak.app/Contents/Library/Helpers/dev.lumen.helper: satisfies it
 {
  "builder": "x27",
  "cdhash": {
-  "app": "30389fc075dba0ffc5699b95218f9f9537b81768",
-  "helper": "a0c4629607683c6680f087c1c9ee6e3f373666aa"
+  "app": "d1c8e368183e781a59b238399fe08f5795c65947",
+  "helper": "21435d067da4072f19548ae12bd6fe041998ccd1"
  },
  "sdk": "27.2",
- "sha256": "fb1645c6cd39d168e7d06662ef66962add6aec842a78e6c046ab35821f5dbd44",
+ "sha256": "78795b30be0696bdb42f99f2427c0bbdd99ef462e134dac59aff8aef3749ad16",
  "swift": "Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)",
  "version": "0.4.6-dev",
  "xcode": "Xcode 27.2 Build version 27B52",
  "zip": "ZoneCloak-0.4.6-dev-x27.zip"
 }
-total 34784
-drwxr-xr-x  6 runner  staff       192 Dec 10 17:11 .
-drwxr-xr-x  4 runner  staff       128 Dec 10 17:11 ..
--rw-r--r--  1 runner  staff       427 Dec 10 17:11 build-x27.json
--rw-r--r--  1 runner  staff    101952 Dec 10 17:11 install.sh
--rwxr-xr-x  1 runner  staff     70424 Dec 10 17:11 uninstall.sh
--rw-r--r--  1 runner  staff  16712972 Dec 10 17:11 ZoneCloak-0.4.6-dev-x27.zip
+total 34064
+drwxr-xr-x  6 runner  staff       192 Dec 11 02:35 .
+drwxr-xr-x  4 runner  staff       128 Dec 11 02:34 ..
+-rw-r--r--  1 runner  staff       427 Dec 11 02:35 build-x27.json
+-rw-r--r--  1 runner  staff    101952 Dec 11 02:35 install.sh
+-rwxr-xr-x  1 runner  staff     70424 Dec 11 02:35 uninstall.sh
+-rw-r--r--  1 runner  staff  16712964 Dec 11 02:34 ZoneCloak-0.4.6-dev-x27.zip

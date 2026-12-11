@@ -25,31 +25,31 @@
   {
    "log": "logs/toolchain.txt",
    "name": "toolchain",
-   "seconds": 3,
+   "seconds": 2,
    "status": "pass"
   },
   {
    "log": "logs/sdk-grep.txt",
    "name": "sdk grep",
-   "seconds": 1,
+   "seconds": 0,
    "status": "pass"
   },
   {
    "log": "logs/swift-build.txt",
    "name": "swift build",
-   "seconds": 348,
+   "seconds": 313,
    "status": "pass"
   },
   {
    "log": "logs/package.txt",
    "name": "package",
-   "seconds": 33,
+   "seconds": 30,
    "status": "pass"
   },
   {
    "log": "logs/archives-for-the-update-scenario.txt",
    "name": "archives for the update scenario",
-   "seconds": 51,
+   "seconds": 57,
    "status": "pass"
   }
  ]
